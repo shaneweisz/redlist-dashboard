@@ -256,6 +256,30 @@ function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomput
   const searchInputRef = useRef<HTMLInputElement>(null);
   const searchContainerRef = useRef<HTMLDivElement>(null);
   const mapContainerRef = useRef<HTMLDivElement>(null);
+  // The hover tooltip follows the pointer, so it never sits over the place being
+  // read (a fixed spot at the top centre covered Europe). Moved through the DOM,
+  // not state: a re-render per mousemove would redraw every shape.
+  const cardRef = useRef<HTMLDivElement>(null);
+  const tooltipRef = useRef<HTMLDivElement>(null);
+  const pointerRef = useRef<{ x: number; y: number } | null>(null);
+  const placeTooltip = useCallback(() => {
+    const card = cardRef.current, tip = tooltipRef.current, pt = pointerRef.current;
+    if (!card || !tip || !pt) return;
+    const OFFSET = 14;
+    const { width: cw, height: ch } = card.getBoundingClientRect();
+    const { offsetWidth: tw, offsetHeight: th } = tip;
+    // Below-right of the pointer, flipped to the other side near the card's edges.
+    const x = pt.x + OFFSET + tw > cw ? pt.x - OFFSET - tw : pt.x + OFFSET;
+    const y = pt.y + OFFSET + th > ch ? pt.y - OFFSET - th : pt.y + OFFSET;
+    tip.style.transform = `translate(${Math.max(0, x)}px, ${Math.max(0, y)}px)`;
+    tip.style.visibility = "visible";
+  }, []);
+  const handlePointerMove = useCallback((e: React.MouseEvent) => {
+    const rect = cardRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    pointerRef.current = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+    placeTooltip();
+  }, [placeTooltip]);
 
   const filteredCountries = useMemo(() => {
     if (!searchQuery.trim()) return [];
@@ -465,7 +489,7 @@ function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomput
     // child in Chromium, so that combination silently collapses to content size
     // without this. Both are inert unless the actual parent matches their layout
     // mode, so having both covers each caller without affecting the other.
-    <div className="relative bg-white dark:bg-zinc-900 rounded-xl shadow-sm border border-zinc-200 dark:border-zinc-800 p-3 h-full flex-1 min-h-0 flex flex-col">
+    <div ref={cardRef} className="relative bg-white dark:bg-zinc-900 rounded-xl shadow-sm border border-zinc-200 dark:border-zinc-800 p-3 h-full flex-1 min-h-0 flex flex-col">
       {/* Header with controls */}
       <div className="flex items-center justify-between mb-1 gap-2">
         <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 shrink-0 flex items-center gap-1">
@@ -473,22 +497,6 @@ function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomput
           {titleInfo}
         </h2>
         <div className="flex items-center gap-2 flex-wrap min-w-0">
-          {showPlaceKindToggle && (
-            <div className={CHART_SEGMENTED_CLASS} role="group" aria-label="Show countries or ocean areas">
-              {(["countries", "ocean"] as const).map((kind) => (
-                <button
-                  key={kind}
-                  type="button"
-                  onClick={() => switchPlaceKind(kind)}
-                  aria-pressed={placeKind === kind}
-                  title={kind === "ocean" ? "FAO major fishing areas: where an assessment records a marine species" : "Countries an assessment records the species in"}
-                  className={chartSegmentClass(placeKind === kind)}
-                >
-                  {kind === "ocean" ? "Ocean" : "Countries"}
-                </button>
-              ))}
-            </div>
-          )}
           {/* Country search */}
           <div ref={searchContainerRef} className="relative">
             <div className={CHART_SEARCH_CLASS}>
@@ -616,7 +624,14 @@ function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomput
 
       {/* Hover tooltip (map view only) */}
       {viewMode === "map" && hoveredCountry && (
-        <div className="absolute top-12 left-1/2 -translate-x-1/2 z-10 bg-white dark:bg-zinc-800 px-3 py-2 rounded-lg shadow-lg text-sm text-zinc-700 dark:text-zinc-300 pointer-events-none border border-zinc-200 dark:border-zinc-700 min-w-[140px]">
+        <div
+          ref={(el) => {
+            tooltipRef.current = el;
+            // Placed as soon as it mounts, from the last pointer position; hidden until then.
+            if (el) placeTooltip();
+          }}
+          style={{ visibility: "hidden" }}
+          className="absolute top-0 left-0 z-20 bg-white dark:bg-zinc-800 px-3 py-2 rounded-lg shadow-lg text-sm text-zinc-700 dark:text-zinc-300 pointer-events-none border border-zinc-200 dark:border-zinc-700 min-w-[140px]">
           <div className="font-medium text-zinc-900 dark:text-zinc-100">{hoveredCountry}</div>
           {hoveredSpeciesStats || hoveredOccurrenceStats ? (
             <div className="mt-1 space-y-0.5">
@@ -704,7 +719,7 @@ function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomput
       )}
 
       {/* Map */}
-      <div className={viewMode === "list" ? "hidden" : "flex-1 rounded-lg overflow-hidden relative"} ref={mapContainerRef} style={{ touchAction: "none" }}>
+      <div className={viewMode === "list" ? "hidden" : "flex-1 rounded-lg overflow-hidden relative"} ref={mapContainerRef} style={{ touchAction: "none" }} onMouseMove={handlePointerMove}>
         {(loading || (colorMode === "occurrences" && !occurrenceStats)) && (
           <div className="absolute inset-0 flex items-center justify-center bg-white/50 dark:bg-zinc-900/50 z-10">
             <svg className="animate-spin h-5 w-5 text-zinc-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
@@ -896,17 +911,37 @@ function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomput
           users who'd rather scan/sort a list than read a map. Bottom-left,
           overlaying whichever of the two is currently showing (see the shared
           relative wrapper above), mirroring the zoom controls' bottom-right spot. */}
-      <div className={`absolute bottom-2 left-2 z-10 shadow-sm ${CHART_SEGMENTED_CLASS}`}>
-        {(["map", "list"] as const).map((mode) => (
-          <button
-            key={mode}
-            onClick={() => setViewMode(mode)}
-            aria-pressed={viewMode === mode}
-            className={`capitalize ${chartSegmentClass(viewMode === mode)}`}
-          >
-            {mode}
-          </button>
-        ))}
+      {/* Countries | Ocean sits beside it, off the header, which is full
+          in the narrow Country filter card. */}
+      <div className="absolute bottom-2 left-2 z-10 flex items-center gap-1.5">
+        <div className={`shadow-sm ${CHART_SEGMENTED_CLASS}`}>
+          {(["map", "list"] as const).map((mode) => (
+            <button
+              key={mode}
+              onClick={() => setViewMode(mode)}
+              aria-pressed={viewMode === mode}
+              className={`capitalize ${chartSegmentClass(viewMode === mode)}`}
+            >
+              {mode}
+            </button>
+          ))}
+        </div>
+        {showPlaceKindToggle && (
+          <div className={`shadow-sm ${CHART_SEGMENTED_CLASS}`} role="group" aria-label="Show countries or ocean areas">
+            {(["countries", "ocean"] as const).map((kind) => (
+              <button
+                key={kind}
+                type="button"
+                onClick={() => switchPlaceKind(kind)}
+                aria-pressed={placeKind === kind}
+                title={kind === "ocean" ? "FAO major fishing areas: where an assessment records a marine species" : "Countries an assessment records the species in"}
+                className={chartSegmentClass(placeKind === kind)}
+              >
+                {kind === "ocean" ? "Ocean" : "Countries"}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
       </div>
       {footer}
