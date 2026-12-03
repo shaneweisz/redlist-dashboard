@@ -10,6 +10,7 @@
  * that's fetched lazily per species (getAssessmentHistory) when a detail panel
  * opens. Search / summaries land in later steps.
  */
+import { faoPlaceCode } from "@/lib/fao-areas";
 import { matchKey, countsKeys, doubtKeys } from "@/lib/gbif-match";
 import { isCountNote } from "@/lib/count-note";
 import * as fs from "fs";
@@ -154,7 +155,7 @@ export interface PreviousAssessment {
 
 const ASSESSED_SELECT = `
   id, assessment_id, scientific_name, common_name, family, iucn_category AS category,
-  assessment_date, year_published, population_trend, countries, class_name, order_name,
+  assessment_date, year_published, population_trend, countries, fao_areas, class_name, order_name,
   taxon_group, gbif_species_key, gbif_georeferenced_records_count, gbif_georeferenced_records_since_assessment,
   gbif_all_records_count, gbif_all_records_since_assessment, count_note,
   openalex_works, bhl_works,
@@ -196,6 +197,8 @@ export function toSpeciesRow(r: Record<string, unknown>) {
     year_published: r.year_published ?? "",
     population_trend: r.population_trend ?? null,
     countries: splitList(r.countries),
+    // FAO major fishing areas as place codes (FAO27), beside its countries: lib/fao-areas.ts.
+    fao_areas: splitList(r.fao_areas).map(faoPlaceCode),
     class_name: r.class_name ?? null,
     order_name: r.order_name ?? null,
     taxon_group: taxonGroup,

@@ -46,7 +46,7 @@ beforeAll(async () => {
     FROM (VALUES (1, 'A1'), (2, 'A2'), (3, NULL)) t(sis, col_taxon_id)`, T.link);
   await copy(`SELECT sis::BIGINT AS sis_taxon_id, sis::BIGINT * 10 AS assessment_id, true AS is_latest, '2025' AS year_published,
       d::DATE AS assessment_date, 'VU' AS category, NULL::VARCHAR AS criteria, false AS possibly_extinct,
-      false AS possibly_extinct_in_the_wild, NULL::VARCHAR AS population_trend, ['CU']::VARCHAR[] AS countries,
+      false AS possibly_extinct_in_the_wild, NULL::VARCHAR AS population_trend, ['CU']::VARCHAR[] AS countries, ['31']::VARCHAR[] AS fao_areas,
       []::VARCHAR[] AS systems, []::VARCHAR[] AS growth_forms, NULL::VARCHAR AS movement_pattern, []::VARCHAR[] AS threat_codes,
       []::VARCHAR[] AS habitat_codes, NULL::VARCHAR AS assessors, NULL::VARCHAR AS reviewers, NULL::VARCHAR AS facilitators,
       NULL::VARCHAR AS contributors, NULL::VARCHAR AS institutions, name AS scientific_name, NULL::VARCHAR AS authority,

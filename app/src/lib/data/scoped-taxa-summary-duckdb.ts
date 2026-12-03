@@ -25,12 +25,17 @@ import { getTaxaSummary, type TaxaSummaryRow, type NodeSummary } from "./species
 import { NODE_INDEX, staticNodeSql } from "@/lib/taxonomy-utils";
 import { outdatedCutoffDate } from "@/lib/outdated";
 import { getDataSyncDate } from "@/lib/data-sync-date";
+import { faoAreaNumber } from "@/lib/fao-areas";
 
 // list_contains needs an exact-case match; countries are stored upper-case 2-letter
 // codes (same convention as the countries= URL filter elsewhere in the app). Exported
 // for unit tests (the DuckDB query itself is verified manually against live data —
 // see the scoped-taxa-summary-duckdb.test.ts file comment).
+// An FAO major fishing area is a place code too (FAO27, lib/fao-areas.ts), held
+// in its own column.
 export function countryWhere(cc: string): string {
+  const fao = faoAreaNumber(cc);
+  if (fao) return `list_contains(string_split(coalesce(fao_areas, ''), ';'), '${fao}')`;
   return `list_contains(string_split(coalesce(countries, ''), ';'), '${cc.toUpperCase().replace(/'/g, "''")}')`;
 }
 
@@ -171,7 +176,7 @@ export async function getScopedChildrenSummaries(where: string, parentNodeId: st
 
 /**
  * Live equivalent of country-stats.json for a region scope (lib/region-scope.ts):
- * per country, the region's assessed species native there and how many are
+ * per country and FAO area, the region's assessed species native there and how many are
  * outdated. A regional assessment lists the species' whole recorded range, so a
  * country outside the region can show a few.
  */
@@ -180,8 +185,10 @@ export async function getRegionCountryStats(region: string): Promise<Record<stri
   const cutoff = outdatedCutoffDate(getDataSyncDate()).toISOString().slice(0, 10);
   const rows = (await conn.runAndReadAll(
     `SELECT code, count(*)::INT AS species, count(*) FILTER (${outdatedSql(cutoff)})::INT AS outdated
-     FROM (SELECT unnest(string_split(countries, ';')) AS code, assessment_date FROM ${assessedSource(region)} WHERE countries IS NOT NULL)
-     GROUP BY code ORDER BY species DESC`
+     FROM (SELECT unnest(string_split(countries, ';')) AS code, assessment_date FROM ${assessedSource(region)} WHERE countries IS NOT NULL
+           UNION ALL
+           SELECT 'FAO' || unnest(string_split(fao_areas, ';')), assessment_date FROM ${assessedSource(region)} WHERE fao_areas IS NOT NULL)
+     WHERE code NOT IN ('', 'FAO') GROUP BY code ORDER BY species DESC`
   )).getRowObjects();
   return Object.fromEntries(rows.map((r) => [String(r.code), { species: Number(r.species), outdated: Number(r.outdated) }]));
 }

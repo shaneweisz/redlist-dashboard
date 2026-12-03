@@ -1,3 +1,4 @@
+import { FAO_PREFIX } from "@/lib/fao-areas";
 import { countNoteText } from "@/lib/count-note";
 import { DATA_VERSIONS } from "@/lib/data/data-versions";
 import { type RedListSpecies } from "@/hooks/useRedListSpeciesQuery";
@@ -13,6 +14,7 @@ const CSV_COLUMNS: { header: string; getValue: (s: RedListSpecies) => string }[]
   { header: "Year Published", getValue: (s) => s.year_published ?? "" },
   { header: "Population Trend", getValue: (s) => s.population_trend ?? "" },
   { header: "Countries", getValue: (s) => s.countries.join("; ") },
+  { header: "FAO Areas", getValue: (s) => (s.fao_areas ?? []).map((c) => c.slice(FAO_PREFIX.length)).join("; ") },
   // Both record modes, whichever the view shows: georeferenced (coordinates, no
   // geospatial issue) and all. Since-assessment counts start the day after the
   // assessment date.

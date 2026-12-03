@@ -95,7 +95,8 @@ export async function sync(opts: { from?: Stage; skipCompare?: boolean; baseline
 
   let done = step("inputs");
   const col = await ensureColInputs();
-  const inat = await ensureInatNames();
+  // INAT_NAMES pins a month already cached (e.g. 2026-11), as BHL_EXPORT pins BHL's export.
+  const inat = await ensureInatNames(process.env.INAT_NAMES || undefined);
   const snapshot = await ensureSnapshotCounts(resolveSnapshot());
   const matcher = await ensureMatcher(col.xr, col.nameUsage);
   // Literature: BHL's monthly export (downloaded if missing), and the OpenAlex

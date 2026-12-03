@@ -25,6 +25,8 @@ export interface RedListSpecies {
   year_published: string | null;
   population_trend: string | null;
   countries: string[];
+  /** Its FAO major fishing areas, as place codes (FAO27; lib/fao-areas.ts). Assessed species only. */
+  fao_areas?: string[];
   class_name: string | null;
   order_name: string | null;
   taxon_group: string;
