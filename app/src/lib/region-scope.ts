@@ -3,7 +3,7 @@
  * assessments (regional-assessed.parquet) instead of the global ones
  * (assessed.parquet). Global is the default and needs no parameter.
  *
- * The region is IUCN's scope name ("Europe", "Pan-Africa", "S. Africa FW"), so
+ * The region is IUCN's scope name ("Europe", "Gulf of Mexico"), so
  * the list of regions comes from the data, not from here.
  */
 
