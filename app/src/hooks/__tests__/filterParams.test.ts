@@ -1,6 +1,6 @@
 import { emptyGbifRanges } from "@/lib/gbif-records";
 import { describe, it, expect } from "vitest";
-import { parseParams, buildQs, mergeParamsIntoSearch, OWN_PARAM_NAMES, SPECIES_SCOPED_RESET } from "../useFilterParams";
+import { parseParams, buildQs, mergeParamsIntoSearch, OWN_PARAM_NAMES, SPECIES_SCOPED_RESET, scopeAppliesTo } from "../useFilterParams";
 import { ALL_HABITAT_SEASONS, ALL_HABITAT_IMPORTANCE, ALL_HABITAT_SUITABILITY } from "../../lib/habitat-filter";
 
 describe("parseParams", () => {
@@ -1211,5 +1211,21 @@ describe("triage selection in the URL", () => {
     // A taxa navigation's SPECIES_SCOPED_RESET leaves it (home → All Species
     // keeps a box made on home); RedListView's clearAllFilters drops it.
     expect(Object.keys(SPECIES_SCOPED_RESET)).not.toContain("triage");
+  });
+});
+
+// The region scope applies to the taxon view only (scopeAppliesTo).
+describe("region scope by layout", () => {
+  it("reads scope= in the taxon view", () => {
+    expect(parseParams("?scope=Europe").assessmentScope).toBe("Europe");
+  });
+  it.each(["ssc", "country", "table1a"])("ignores scope= under layout=%s", (layout) => {
+    expect(parseParams(`?layout=${layout}&scope=Europe`).assessmentScope).toBeNull();
+  });
+  it("applies only to no layout", () => {
+    expect(scopeAppliesTo(null)).toBe(true);
+    expect(scopeAppliesTo("ssc")).toBe(false);
+    expect(scopeAppliesTo("country")).toBe(false);
+    expect(scopeAppliesTo("table1a")).toBe(false);
   });
 });

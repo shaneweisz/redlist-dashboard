@@ -57,9 +57,19 @@ const pg = (sql: string) => `postgres_query('pg', ${lit(sql)})`;
 export const CURRENT_TAXON = `t.latest AND t.infra_name IS NULL AND t.subpopulation_name IS NULL`;
 export const GLOBAL_ASSESSMENT = `a.suppress = false AND EXISTS (
   SELECT 1 FROM assessment_scopes s WHERE s.assessment_id = a.id AND s.scope_lookup_id = 15)`;
-/** A regional assessment (Europe, Mediterranean, …): any scope but Global. Many are also tagged Global. */
+/**
+ * The regional scopes the Red List publishes (scope_lookup.code, as the API's
+ * /api/v4/scopes lists them): Europe, Mediterranean, Gulf of Mexico, Caribbean,
+ * Persian Gulf, Arabian Sea. The database also tags assessments with seven
+ * African scopes (Pan-Africa, Northern Africa, S. Africa FW, …) that are never
+ * published: the API and the website leave them off every assessment, so a
+ * global assessment tagged Pan-Africa + Northern Africa reads as Global only.
+ */
+export const PUBLISHED_REGIONAL_SCOPE_CODES = ["2", "4", "45433062", "45433063", "45433064", "100765562"];
+const PUBLISHED_REGIONAL_SCOPES = `SELECT id FROM scope_lookup WHERE code IN (${PUBLISHED_REGIONAL_SCOPE_CODES.map(lit).join(", ")})`;
+/** A regional assessment (Europe, Mediterranean, …): a published scope but Global. Many are also tagged Global. */
 export const REGIONAL_ASSESSMENT = `a.suppress = false AND EXISTS (
-  SELECT 1 FROM assessment_scopes s WHERE s.assessment_id = a.id AND s.scope_lookup_id <> 15)`;
+  SELECT 1 FROM assessment_scopes s WHERE s.assessment_id = a.id AND s.scope_lookup_id IN (${PUBLISHED_REGIONAL_SCOPES}))`;
 export type AssessmentScope = "global" | "regional";
 const inScope = (where: string) => `SELECT a.id FROM assessments a JOIN taxons t ON t.id = a.taxon_id WHERE ${CURRENT_TAXON} AND ${where}`;
 
@@ -125,7 +135,7 @@ export async function buildAssessments(assessmentsFile: string, scope: Assessmen
     JOIN assessments a ON a.taxon_id = t.id
     JOIN red_list_category_lookup rlc ON rlc.id = a.red_list_category_id
     LEFT JOIN population_trend_lookup pt ON pt.id = a.population_trend_id
-    ${regional ? `JOIN assessment_scopes rs ON rs.assessment_id = a.id AND rs.scope_lookup_id <> 15
+    ${regional ? `JOIN assessment_scopes rs ON rs.assessment_id = a.id AND rs.scope_lookup_id IN (${PUBLISHED_REGIONAL_SCOPES})
     JOIN scope_lookup sl ON sl.id = rs.scope_lookup_id` : ""}
     WHERE ${CURRENT_TAXON} AND ${SCOPE}`)}`);
 
