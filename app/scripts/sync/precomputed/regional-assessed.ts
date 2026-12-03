@@ -27,6 +27,11 @@
  *     assessment (a regional endemic's global assessment is also its regional
  *     one); otherwise null, as for an assessment with no date.
  *   - assessment_count: the years the species was assessed in that region.
+ *   - A region is kept only if at least one of its species' latest assessment
+ *     there isn't the species' global one. Caribbean and Arabian Sea are
+ *     only global assessments with an extra scope tag, so choosing them would
+ *     narrow the list without showing anything regional. They come back by
+ *     themselves once a regional assessment of their own is published.
  */
 import { lit, openDuckDB } from "../sql";
 import { output, parquet } from "../paths";
@@ -39,7 +44,11 @@ export async function buildRegionalAssessed(files: { regionalAssessments: string
   await conn.run(`COPY (
     WITH history AS (
       SELECT region, sis_taxon_id, count(DISTINCT year_published) AS n
-      FROM ${parquet(files.regionalAssessments)} GROUP BY ALL)
+      FROM ${parquet(files.regionalAssessments)} GROUP BY ALL),
+    own_assessments AS (
+      SELECT DISTINCT r.region FROM ${parquet(files.regionalAssessments)} r
+      LEFT JOIN ${parquet(files.assessed)} g ON g.id = r.sis_taxon_id
+      WHERE r.is_latest AND r.assessment_id IS DISTINCT FROM g.assessment_id)
     SELECT r.region, r.sis_taxon_id AS id, r.scientific_name,
            coalesce(g.common_name, nullif(r.common_name, '')) AS common_name,
            r.taxon_group, r.class_name, r.order_name, r.family,
@@ -70,7 +79,7 @@ export async function buildRegionalAssessed(files: { regionalAssessments: string
     FROM ${parquet(files.regionalAssessments)} r
     LEFT JOIN ${parquet(files.assessed)} g ON g.id = r.sis_taxon_id
     LEFT JOIN history h ON h.region = r.region AND h.sis_taxon_id = r.sis_taxon_id
-    WHERE r.is_latest
+    WHERE r.is_latest AND r.region IN (SELECT region FROM own_assessments)
     ORDER BY r.region, r.sis_taxon_id
   ) TO ${lit(output(out.assessed))} (FORMAT parquet, COMPRESSION zstd)`);
 
@@ -81,7 +90,7 @@ export async function buildRegionalAssessed(files: { regionalAssessments: string
            assessors, reviewers, facilitators, contributors, institutions
     FROM ${parquet(files.regionalAssessments)}
     WHERE year_published IS NOT NULL
-      AND (region, sis_taxon_id) IN (SELECT (region, sis_taxon_id) FROM ${parquet(files.regionalAssessments)} WHERE is_latest)
+      AND (region, sis_taxon_id) IN (SELECT (region, id) FROM ${parquet(out.assessed)})
     QUALIFY row_number() OVER (PARTITION BY region, sis_taxon_id, year_published ORDER BY is_latest DESC, assessment_date DESC NULLS LAST, assessment_id DESC) = 1
     ORDER BY region, sis_taxon_id, seq
   ) TO ${lit(output(out.history))} (FORMAT parquet, COMPRESSION zstd)`);

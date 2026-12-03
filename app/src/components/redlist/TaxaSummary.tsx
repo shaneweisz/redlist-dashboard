@@ -22,7 +22,7 @@ import { isLiveDrilldownNode, nextDynamicRank, isDynamicNodeId, dynamicNodeDispl
 import type { RedListSpecies } from "@/hooks/useRedListSpeciesQuery";
 import { prettifyQs } from "@/lib/query-string";
 import { buildBreakdownCorrectionMailto } from "@/lib/correction-email";
-import type { LayoutMode } from "@/hooks/useFilterParams";
+import { scopeAppliesTo, type LayoutMode } from "@/hooks/useFilterParams";
 import { sisRowKey } from "@/lib/species-row-key";
 // Reason labels are shared with the main dashboard's taxonomic-revision flag —
 // see lib/col-revision.ts (both surfaces must explain a reason the same way).
@@ -1788,7 +1788,8 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
   const regionOptions = assessmentScope && !regions.includes(assessmentScope) ? [assessmentScope, ...regions] : regions;
   // Which assessments everything on the page reads: IUCN's global ones, or one
   // region's (Europe, Mediterranean, …), assessed under the regional guidelines.
-  const scopeSelect = onAssessmentScopeChange ? (
+  // Only in the taxon view (useFilterParams' scopeAppliesTo).
+  const scopeSelect = onAssessmentScopeChange && scopeAppliesTo(layoutMode ?? null) ? (
     <span className="inline-flex items-center gap-2">
       <span className="text-sm font-medium text-zinc-600 dark:text-zinc-300">Scope</span>
       <select
