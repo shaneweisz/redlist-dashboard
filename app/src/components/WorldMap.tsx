@@ -492,10 +492,28 @@ function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomput
     <div ref={cardRef} className="relative bg-white dark:bg-zinc-900 rounded-xl shadow-sm border border-zinc-200 dark:border-zinc-800 p-3 h-full flex-1 min-h-0 flex flex-col">
       {/* Header with controls */}
       <div className="flex items-center justify-between mb-1 gap-2">
-        <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 shrink-0 flex items-center gap-1">
-          {ocean ? "Ocean" : "Country"}
-          {titleInfo}
-        </h2>
+        {/* The title picks what the map shows, as the Assessors card's title picks
+            a credit; plain text when there are no ocean areas to show. */}
+        {showPlaceKindToggle ? (
+          <span className="shrink-0 flex items-center gap-1">
+            <select
+              value={placeKind}
+              onChange={(e) => switchPlaceKind(e.target.value as PlaceKind)}
+              aria-label="Show countries or ocean areas"
+              title="Ocean: FAO major fishing areas, where an assessment records a marine species"
+              className={CHART_SELECT_CLASS}
+            >
+              <option value="countries">Country</option>
+              <option value="ocean">Ocean</option>
+            </select>
+            {titleInfo}
+          </span>
+        ) : (
+          <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 shrink-0 flex items-center gap-1">
+            Country
+            {titleInfo}
+          </h2>
+        )}
         <div className="flex items-center gap-2 flex-wrap min-w-0">
           {/* Country search */}
           <div ref={searchContainerRef} className="relative">
@@ -530,7 +548,7 @@ function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomput
                     searchInputRef.current?.blur();
                   }
                 }}
-                className={`${CHART_SEARCH_INPUT_CLASS} w-24`}
+                className={`${CHART_SEARCH_INPUT_CLASS} w-20`}
               />
             </div>
             {/* Search dropdown */}
@@ -911,37 +929,17 @@ function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomput
           users who'd rather scan/sort a list than read a map. Bottom-left,
           overlaying whichever of the two is currently showing (see the shared
           relative wrapper above), mirroring the zoom controls' bottom-right spot. */}
-      {/* Countries | Ocean sits beside it, off the header, which is full
-          in the narrow Country filter card. */}
-      <div className="absolute bottom-2 left-2 z-10 flex items-center gap-1.5">
-        <div className={`shadow-sm ${CHART_SEGMENTED_CLASS}`}>
-          {(["map", "list"] as const).map((mode) => (
-            <button
-              key={mode}
-              onClick={() => setViewMode(mode)}
-              aria-pressed={viewMode === mode}
-              className={`capitalize ${chartSegmentClass(viewMode === mode)}`}
-            >
-              {mode}
-            </button>
-          ))}
-        </div>
-        {showPlaceKindToggle && (
-          <div className={`shadow-sm ${CHART_SEGMENTED_CLASS}`} role="group" aria-label="Show countries or ocean areas">
-            {(["countries", "ocean"] as const).map((kind) => (
-              <button
-                key={kind}
-                type="button"
-                onClick={() => switchPlaceKind(kind)}
-                aria-pressed={placeKind === kind}
-                title={kind === "ocean" ? "FAO major fishing areas: where an assessment records a marine species" : "Countries an assessment records the species in"}
-                className={chartSegmentClass(placeKind === kind)}
-              >
-                {kind === "ocean" ? "Ocean" : "Countries"}
-              </button>
-            ))}
-          </div>
-        )}
+      <div className={`absolute bottom-2 left-2 z-10 shadow-sm ${CHART_SEGMENTED_CLASS}`}>
+        {(["map", "list"] as const).map((mode) => (
+          <button
+            key={mode}
+            onClick={() => setViewMode(mode)}
+            aria-pressed={viewMode === mode}
+            className={`capitalize ${chartSegmentClass(viewMode === mode)}`}
+          >
+            {mode}
+          </button>
+        ))}
       </div>
       </div>
       {footer}
