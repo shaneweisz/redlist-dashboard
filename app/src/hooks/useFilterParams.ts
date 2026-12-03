@@ -38,6 +38,17 @@ function parseLayoutMode(value: string | null): LayoutMode {
   return value && (LAYOUT_MODES as readonly string[]).includes(value) ? (value as LayoutMode) : null;
 }
 
+/**
+ * Whether the region scope (lib/region-scope.ts) applies to a layout: only the
+ * taxon view (no layout). Specialist Groups and Table 1a count global
+ * assessments by definition, and By Country maps a region's assessments over
+ * their whole ranges, so a scope there would be silently wrong. Elsewhere the
+ * Scope picker is hidden and a scope= in the URL is ignored.
+ */
+export function scopeAppliesTo(mode: LayoutMode): boolean {
+  return mode === null;
+}
+
 // The layout mode that scopes the taxa tree to a subset of species (as opposed
 // to re-arranging the whole tree, like Table 1a/SSC): it lands on a chooser
 // first and drills into the taxa table once a selection is made, with
@@ -353,7 +364,7 @@ export function parseParams(search: string) {
     // Endemics-only: restrict to species occurring in exactly one country.
     endemicsOnly: p.get("endemics") === "1",
     // Which assessments the whole dashboard reads: global (null) or a region's (lib/region-scope.ts).
-    assessmentScope: parseRegion(p.get(REGION_PARAM)),
+    assessmentScope: scopeAppliesTo(parseLayoutMode(layoutParam)) ? parseRegion(p.get(REGION_PARAM)) : null,
     growthForms: p.get("growthForms")
       ? new Set(p.get("growthForms")!.split(",").filter(Boolean))
       : new Set<string>(),
@@ -770,7 +781,8 @@ export function useFilterParams() {
       setState(prev => {
         // A deliberate, explicit mode choice overrides any "return to X"
         // memory exitLayoutModeForTaxon left behind — see originLayout's doc.
-        const next = { ...prev, layoutMode: mode, originLayout: null as LayoutMode };
+        const next = { ...prev, layoutMode: mode, originLayout: null as LayoutMode,
+          assessmentScope: scopeAppliesTo(mode) ? prev.assessmentScope : null };
         queueMicrotask(() => syncUrl(next, true)); // push so back button exits the mode
         return next;
       });
@@ -829,7 +841,8 @@ export function useFilterParams() {
   const returnToLayoutMode = useCallback(
     (mode: LayoutMode) => {
       setState(prev => {
-        const next = { ...prev, taxa: new Set<string>(), subgroups: new Set<string>(), layoutMode: mode, originLayout: null as LayoutMode, ...SPECIES_SCOPED_RESET };
+        const next = { ...prev, taxa: new Set<string>(), subgroups: new Set<string>(), layoutMode: mode, originLayout: null as LayoutMode, ...SPECIES_SCOPED_RESET,
+          assessmentScope: scopeAppliesTo(mode) ? prev.assessmentScope : null };
         queueMicrotask(() => syncUrl(next, true));
         return next;
       });
