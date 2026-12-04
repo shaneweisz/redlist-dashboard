@@ -22,6 +22,23 @@ const GEO_URL = "https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json";
 // FAO major fishing areas, drawn under the land in Ocean mode (lib/fao-areas.ts).
 const FAO_GEO_URL = "/maps/fao-areas.json";
 
+// Fetched once per page, as soon as a map that can switch to Ocean mounts, so
+// the switch draws the areas at once instead of leaving the sea empty while a
+// <Geographies> mounted on the switch fetches them.
+type GeoData = Exclude<React.ComponentProps<typeof Geographies>["geography"], string>;
+let faoGeoPromise: Promise<GeoData | null> | null = null;
+let faoGeoLoaded: GeoData | null = null;
+function loadFaoGeo(): Promise<GeoData | null> {
+  faoGeoPromise ??= fetch(FAO_GEO_URL)
+    .then((r) => (r.ok ? r.json() : null))
+    .then((g: GeoData | null) => (faoGeoLoaded = g))
+    .catch(() => {
+      faoGeoPromise = null; // let a later mount try again
+      return null;
+    });
+  return faoGeoPromise;
+}
+
 const SEARCHABLE_FAO_AREAS = FAO_AREA_CODES.map((code) => {
   const label = faoAreaLabel(code)!;
   return { code, label, haystack: `${label} fao ${code.slice(3)}`.toLowerCase() };
@@ -213,6 +230,13 @@ function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomput
   // Not Evaluated ones never), or an FAO area is already selected.
   const hasOceanStats = useMemo(() => Object.keys(speciesStats).some(isFaoCode), [speciesStats]);
   const showPlaceKindToggle = hasOceanStats || ocean;
+  const [faoGeo, setFaoGeo] = useState<GeoData | null>(faoGeoLoaded);
+  useEffect(() => {
+    if (!showPlaceKindToggle || faoGeo) return;
+    let live = true;
+    loadFaoGeo().then((g) => { if (live && g) setFaoGeo(g); });
+    return () => { live = false; };
+  }, [showPlaceKindToggle, faoGeo]);
   const switchPlaceKind = useCallback((kind: PlaceKind) => {
     setChosenKind(kind);
     if (selectedCountries.size > 0 && kind !== placeKind) onRegionsChange?.(new Set());
@@ -768,9 +792,12 @@ function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomput
                 is the only point where an overseas territory can still be cut
                 out of the parent shape it ships inside (French Guiana out of
                 France, say) — after this, each is an ordinary country feature. */}
-            {ocean && (
-              <Geographies geography={FAO_GEO_URL}>
-                {({ geographies }) => geographies.map((geo) => {
+            {/* Mounted whenever the areas are loaded, drawing nothing in
+                Country mode: <Geographies> parses its data in an effect, so
+                one mounted on the switch would still leave a blank frame. */}
+            {faoGeo && (
+              <Geographies geography={faoGeo}>
+                {({ geographies }) => !ocean ? null : geographies.map((geo) => {
                   const code = faoPlaceCode(String(geo.properties?.code));
                   const name = faoAreaLabel(code) ?? code;
                   const isSelected = selectedCountries.has(code);
