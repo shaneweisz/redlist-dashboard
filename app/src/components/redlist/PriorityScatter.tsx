@@ -15,6 +15,11 @@
  * up, one colour. Points there carry `describedYear`, and the caller passes
  * its own x title and no reference line.
  *
+ * With `rows`, the y axis is categorical instead: one row per person (an
+ * assessor, say), each species dotted once in every row that credits it, with
+ * a tick at the row's median age, so you can read how long ago each person's
+ * assessments were made. Plot y is then in row units (row i spans i..i+1).
+ *
  * Canvas rather than SVG: "All species" is ~175k dots. Hover and the drag box
  * are DOM overlays, so the canvas only redraws when the data or box changes.
  */
@@ -55,9 +60,13 @@ export type { TriageSelection, TriageRect } from "@/hooks/useFilterParams";
 /** A selection with its species worked out (see inTriageSelection): what the scatter draws. */
 export interface PriorityBox extends TriageSelection { keys: ReadonlySet<string> }
 
-export type YScale = "log" | "pct";
-/** Plot units up the y axis: log10(count + 1), or the percentage itself. */
-export const toPlotY = (value: number, scale: YScale) => (scale === "pct" ? value : Math.log10(value + 1));
+export type YScale = "log" | "pct" | "rows";
+/** Plot units up the y axis: log10(count + 1), or the percentage (or row position) itself. */
+export const toPlotY = (value: number, scale: YScale) => (scale === "log" ? Math.log10(value + 1) : value);
+/** A categorical y axis's row, top to bottom; its dots carry `value` = rowY(i, n). */
+export interface TriageRow { label: string; count: number }
+/** The plot y of row i of n (row 0 at the top), at the row's middle. */
+export const rowY = (i: number, n: number) => n - 1 - i + 0.5;
 /** A dot's place inside a box, in plot units (not its jittered pixel). */
 export const inTriageRect = (years: number, value: number, r: TriageRect, scale: YScale) => {
   const y = toPlotY(value, scale);
@@ -80,7 +89,7 @@ const DRAW_RANK: Record<string, number> = { LC: 0, NT: 1, DD: 2, VU: 3, EN: 4, C
 // metric's 20px-tall selects; rotated, they were hard to read). Below: the tick
 // labels, then the x title.
 const Y_TICKS = 40, X_TICKS = 16, Y_TITLE = 28, X_TITLE = 18;
-const M = { left: Y_TICKS, right: 12, top: Y_TITLE, bottom: X_TICKS + X_TITLE };
+const M_BASE = { left: Y_TICKS, right: 12, top: Y_TITLE, bottom: X_TICKS + X_TITLE };
 /** A dashed vertical line, labelled, at an x value. */
 export interface RefLine { at: number; label: string }
 /** The Red List's "needs updating" threshold (the summary table's 10+ yrs), the reassessment triage's line. */
@@ -108,7 +117,13 @@ function formatCount(n: number): string {
   return String(n);
 }
 
-export default function PriorityScatter({ points, colors, box, onBoxChange, onPointClick, selectedKey, yScale, yAxis, maxYears, maxValue, fill = false, xTitle = "Years since last assessed", refLine = NEEDS_UPDATING_LINE, highlight = null, showNewRecords = true }: {
+export default function PriorityScatter({ points, colors, box, onBoxChange, onPointClick, selectedKey, yScale, yAxis, maxYears, maxValue, fill = false, xTitle = "Years since last assessed", refLine = NEEDS_UPDATING_LINE, highlight = null, showNewRecords = true, rows = null, onRowClick, rowActive }: {
+  /** A categorical y axis (yScale "rows"): its rows, top to bottom. */
+  rows?: readonly TriageRow[] | null;
+  /** Clicking a row's label (e.g. filter the page to that assessor). */
+  onRowClick?: (label: string, multi: boolean) => void;
+  /** Is a row's label the page's current filter (drawn selected). */
+  rowActive?: (label: string) => boolean;
   /** A hover preview elsewhere on the page: only the dots it matches are drawn. */
   highlight?: ((p: PriorityPoint) => boolean) | null;
   /** The x axis title. */
@@ -141,6 +156,9 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
   const HEIGHT = fill ? Math.max(160, measuredHeight) : DEFAULT_HEIGHT;
   const [hover, setHover] = useState<{ p: PriorityPoint; px: number; py: number } | null>(null);
   const [drag, setDrag] = useState<{ x0: number; y0: number; x1: number; y1: number; add: boolean } | null>(null);
+  // Row labels need room on the left: up to ~30% of the chart, at most 160px.
+  const rowMode = yScale === "rows" && !!rows;
+  const M = useMemo(() => ({ ...M_BASE, left: rowMode ? Math.round(Math.min(160, Math.max(80, width * 0.3))) : M_BASE.left }), [rowMode, width]);
 
   useEffect(() => {
     const el = wrapRef.current;
@@ -158,7 +176,7 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
   // largest count's power of ten, or 100%.
   const scales = useMemo(() => {
     const xMax = Math.max(10, Math.ceil(maxYears + 0.25));
-    const yMax = yScale === "pct" ? 100 : Math.max(1, Math.ceil(toPlotY(maxValue, "log")));
+    const yMax = yScale === "pct" ? 100 : yScale === "rows" ? Math.max(1, maxValue) : Math.max(1, Math.ceil(toPlotY(maxValue, "log")));
     const plotW = Math.max(0, width - M.left - M.right);
     const plotH = HEIGHT - M.top - M.bottom;
     return {
@@ -168,7 +186,7 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
       ix: (px: number) => ((px - M.left) / plotW) * xMax,
       iy: (py: number) => ((M.top + plotH - py) / plotH) * yMax,
     };
-  }, [width, HEIGHT, maxYears, maxValue, yScale]);
+  }, [width, HEIGHT, maxYears, maxValue, yScale, M]);
 
   // Screen positions (with a little deterministic vertical jitter, so the many
   // species on the same count, above all 0, show as a band rather than a line),
@@ -178,10 +196,12 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
     const xy = new Float32Array(ordered.length * 2);
     const grid = new Map<number, number[]>();
     const cell = 12;
+    // In rows, spread the dots over most of their row's height (a strip plot).
+    const spread = yScale === "rows" ? Math.max(2, Math.min(14, (scales.plotH / scales.yMax) * 0.6)) : 6;
     ordered.forEach((p, i) => {
       let h = 0;
       for (let c = 0; c < p.key.length; c++) h = (h * 31 + p.key.charCodeAt(c)) | 0;
-      const jitter = ((h & 1023) / 1023 - 0.5) * 6;
+      const jitter = ((h & 1023) / 1023 - 0.5) * spread;
       const x = scales.sx(Math.min(p.years, scales.xMax)), y = scales.sy(Math.min(toPlotY(p.value, yScale), scales.yMax)) + jitter;
       xy[i * 2] = x; xy[i * 2 + 1] = y;
       const k = Math.floor(x / cell) * 10007 + Math.floor(y / cell);
@@ -213,7 +233,8 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
     for (const t of yTicks) {
       const y = Math.round(sy(t)) + 0.5;
       ctx.beginPath(); ctx.moveTo(M.left, y); ctx.lineTo(M.left + plotW, y); ctx.stroke();
-      ctx.fillText(yScale === "pct" ? `${t}%` : t === 0 ? "0" : formatCount(10 ** t), M.left - 6, y);
+      // Rows: just the lines between them (their labels are HTML, clickable).
+      if (yScale !== "rows") ctx.fillText(yScale === "pct" ? `${t}%` : t === 0 ? "0" : formatCount(10 ** t), M.left - 6, y);
     }
     ctx.textAlign = "center"; ctx.textBaseline = "top";
     // Every 5 years for assessments (≤ ~35); coarser for wider ranges (years
@@ -255,7 +276,29 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
       else { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); }
     }
     ctx.globalAlpha = 1;
-  }, [layout, scales, width, HEIGHT, box, colors, yScale, xTitle, refLine, highlight]);
+
+    // Rows: each row's median age, a dark tick across its band, over the
+    // dots: of the dots drawn, and with a selection, of the selected ones.
+    if (yScale === "rows") {
+      const byRow = new Map<number, number[]>();
+      for (const p of ordered) {
+        if ((highlight && !highlight(p)) || (box && !box.keys.has(p.key))) continue;
+        const a = byRow.get(p.value);
+        if (a) a.push(p.years); else byRow.set(p.value, [p.years]);
+      }
+      const half = Math.max(3, Math.min(9, (plotH / yMax) * 0.42));
+      ctx.save();
+      ctx.strokeStyle = document.documentElement.classList.contains("dark") ? "#fafafa" : "#18181b";
+      ctx.lineWidth = 2;
+      for (const [v, ys] of byRow) {
+        ys.sort((a, b) => a - b);
+        const mid = ys.length % 2 ? ys[(ys.length - 1) / 2] : (ys[ys.length / 2 - 1] + ys[ys.length / 2]) / 2;
+        const x = Math.round(sx(Math.min(mid, xMax))), y = sy(v);
+        ctx.beginPath(); ctx.moveTo(x, y - half); ctx.lineTo(x, y + half); ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }, [layout, scales, width, HEIGHT, box, colors, yScale, xTitle, refLine, highlight, M]);
 
   const localXY = (e: React.MouseEvent) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -425,6 +468,23 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
         onMouseMove={(e) => { e.stopPropagation(); setHover(null); }}>
         {yAxis}
       </div>
+      {/* A categorical y axis's row labels: each a button (filter to that row's person). */}
+      {rowMode && width > 0 && rows!.map((r, i) => {
+        const top = scales.sy(rowY(i, rows!.length) + 0.5), h = scales.sy(rowY(i, rows!.length) - 0.5) - top;
+        const active = rowActive?.(r.label) ?? false;
+        return (
+          <button key={r.label} type="button"
+            title={`${r.label}: ${r.count.toLocaleString()} species${onRowClick ? " (click to filter to them; ⌘/Ctrl-click to add)" : ""}`}
+            className={`absolute z-10 flex items-center justify-end gap-1 pr-1.5 text-[10px] leading-none text-right rounded-sm ${active ? "font-semibold text-zinc-900 dark:text-zinc-100 bg-zinc-200/70 dark:bg-zinc-700/70" : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800"}`}
+            style={{ left: 0, top, width: M.left - 2, height: h }}
+            onMouseDown={(e) => e.stopPropagation()}
+            onMouseMove={(e) => { e.stopPropagation(); setHover(null); }}
+            onClick={(e) => onRowClick?.(r.label, e.metaKey || e.ctrlKey)}>
+            <span className="truncate">{r.label}</span>
+            <span className="shrink-0 tabular-nums text-zinc-400 dark:text-zinc-500">{r.count.toLocaleString()}</span>
+          </button>
+        );
+      })}
       {/* The "needs updating" line's label at the plot's top: just right of
           the line, or, where the axis ends too soon after 10 years for it to
           fit (Birds), just left of it, ending at the line. */}
@@ -480,6 +540,10 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
                   <span className="font-semibold" style={{ color: colors[hover.p.category] }}>{hover.p.category}</span>
                   {hover.p.assessmentDate && <>{" · "}assessed {ageText(hover.p.assessmentDate)}</>}
                 </div>
+                {rowMode && (() => {
+                  const r = rows![rows!.length - 1 - Math.floor(hover.p.value)];
+                  return r ? <div className="text-zinc-500 dark:text-zinc-400 truncate">Row: {r.label}</div> : null;
+                })()}
                 {/* GBIF records in the species table's terms, spelt out: Total / New (since the assessment) / % new records. */}
                 <table className="mt-1 tabular-nums text-zinc-700 dark:text-zinc-300">
                   <tbody>

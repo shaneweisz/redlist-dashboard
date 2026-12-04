@@ -1207,6 +1207,15 @@ describe("triage selection in the URL", () => {
     expect(parseParams("?ty=nonsense").triageKey).toBeUndefined();
   });
 
+  it("round-trips a people y axis (tyg), ignores an unknown one, and clears it when unset", () => {
+    const parsed = parseParams("?taxa=mammals&tyg=assessors&tbox=9,12,15,20");
+    expect(parsed.triageGroup).toBe("assessors");
+    expect(new URLSearchParams(buildQs(parsed)).get("tyg")).toBe("assessors");
+    expect(parseParams("?tyg=nonsense").triageGroup).toBeUndefined();
+    // Switching back to GBIF records drops it from the URL.
+    expect(mergeParamsIntoSearch("?taxa=mammals&tyg=assessors", { ...parsed, triageGroup: undefined, triage: null })).toBe("?taxa=mammals");
+  });
+
   it("survives a taxa change's species reset (home's box carries to All Species)", () => {
     // A taxa navigation's SPECIES_SCOPED_RESET leaves it (home → All Species
     // keeps a box made on home); RedListView's clearAllFilters drops it.

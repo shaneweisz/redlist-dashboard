@@ -99,6 +99,14 @@ export interface TriageRect { x0: number; x1: number; y0: number; y1: number }
 export interface TriageSelection { rects: TriageRect[]; add: string[]; del: string[] }
 /** The selection's URL params: a view switch drops them (page.tsx). */
 export const TRIAGE_SELECTION_PARAMS = ["tbox", "tadd", "tdel"] as const;
+/**
+ * The reassessment triage's y axis when it isn't a GBIF metric: one row per
+ * person (or institution) credited on species' latest assessments, so each
+ * row shows how long ago that person's assessments were made. A box's y is
+ * then in row units (see RedListView's triageRows). In the URL: `tyg=`.
+ */
+export const TRIAGE_GROUPS = ["assessors", "reviewers", "facilitators", "institutions"] as const;
+export type TriageGroup = (typeof TRIAGE_GROUPS)[number];
 
 function parseTriageSelection(p: URLSearchParams): TriageSelection | null {
   const rects: TriageRect[] = [];
@@ -130,7 +138,7 @@ export const OWN_PARAM_NAMES = [
   "assessors", "reviewers", "facilitators", "contributors", "institutions",
   "search", "outdated",
   "species", "tab", "sort", "dir", "sort2", "dir2", "mapview", "mapsort", "mapdir",
-  ...TRIAGE_SELECTION_PARAMS, "ty", "tyn",
+  ...TRIAGE_SELECTION_PARAMS, "ty", "tyn", "tyg",
   GBIF_RECORDS_PARAM, GBIF_CHART_PARAM,
   ...Object.values(GBIF_RANGE_PARAM),
 ];
@@ -416,6 +424,7 @@ export function parseParams(search: string) {
     triage: parseTriageSelection(p),
     triageKey: p.get("ty") && (GBIF_RANGE_KEYS as readonly string[]).includes(p.get("ty")!) ? (p.get("ty") as GbifRangeKey) : undefined,
     triageNeMode: p.get("tyn") ? parseGbifRecordMode(p.get("tyn")) : undefined,
+    triageGroup: (TRIAGE_GROUPS as readonly string[]).includes(p.get("tyg") ?? "") ? (p.get("tyg") as TriageGroup) : undefined,
   };
 }
 
@@ -501,6 +510,7 @@ export function buildQs(state: {
   triage?: TriageSelection | null;
   triageKey?: GbifRangeKey;
   triageNeMode?: GbifRecordMode;
+  triageGroup?: TriageGroup;
 }): string {
   const p = new URLSearchParams();
   if (state.viewMode === "new-assessments") p.set("view", "new-assessments");
@@ -578,6 +588,7 @@ export function buildQs(state: {
   }
   if (state.triageKey) p.set("ty", state.triageKey);
   if (state.triageNeMode) p.set("tyn", state.triageNeMode);
+  if (state.triageGroup) p.set("tyg", state.triageGroup);
   const qs = prettifyQs(p.toString());
   return qs ? `?${qs}` : "";
 }
@@ -1270,12 +1281,13 @@ export function useFilterParams() {
   // The triage y axis (reassessment key, first-assessment record mode); a
   // change drops the selection, whose boxes are in the old axis' units.
   const setTriageAxis = useCallback(
-    (axis: { key?: GbifRangeKey; neMode?: GbifRecordMode }) => {
+    (axis: { key?: GbifRangeKey; neMode?: GbifRecordMode; group?: TriageGroup | undefined }) => {
       setState(prev => {
         const next = {
           ...prev,
           ...("key" in axis ? { triageKey: axis.key } : {}),
           ...("neMode" in axis ? { triageNeMode: axis.neMode } : {}),
+          ...("group" in axis ? { triageGroup: axis.group } : {}),
           triage: null,
         };
         queueMicrotask(() => syncUrl(next, false));
@@ -1459,6 +1471,7 @@ export function useFilterParams() {
     triageSelection: state.triage ?? null,
     triageKey: state.triageKey,
     triageNeMode: state.triageNeMode,
+    triageGroup: state.triageGroup,
     selectedAssessmentCounts: state.assessmentCounts,
     selectedSystems: state.systems,
     selectedPopulationTrends: state.populationTrends,
