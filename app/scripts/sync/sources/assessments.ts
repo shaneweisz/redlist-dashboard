@@ -11,6 +11,7 @@
  *   year_published, assessment_date, category, criteria
  *   possibly_extinct, possibly_extinct_in_the_wild, population_trend, movement_pattern
  *   countries           native, extant, country-level ISO codes
+ *   fao_areas           native, extant FAO major fishing areas ("27", "37", …)
  *   systems, growth_forms, threat_codes, habitat_codes
  *                       lists; a habitat is code:season:suitability:major
  *   assessors, reviewers, facilitators, contributors, institutions
@@ -31,6 +32,8 @@
  *   - taxon_group is the Table 1a group from IUCN's own lineage
  *     (scripts/lib/taxa.ts), so Table 1a's totals stay exact.
  *   - Countries are native, extant and country-level. Lists stay lists.
+ *   - FAO areas follow the same rule. Where an assessor left origin and presence
+ *     blank (about 1% of rows), the area is kept: a blank is not a "not native".
  *   - Dates are dates, never converted through a timezone.
  *   - An IUCN synonym claimed by more than one current species is dropped: it
  *     can't say which species it means.
@@ -162,6 +165,13 @@ export async function buildAssessments(assessmentsFile: string, scope: Assessmen
       JOIN legend_lookup leg ON leg.id = al.legend_id
       WHERE al.assessment_id IN (${IN_SCOPE}) AND leg.origin = 'Native' AND leg.presence = 'Extant' AND length(ll.code) = 2
       GROUP BY 1`)}),
+    fao_areas AS (SELECT * FROM ${pg(`
+      SELECT x.assessment_id, array_agg(DISTINCT l.code ORDER BY l.code) AS fao_areas
+      FROM assessment_faos x JOIN fao_lookup l ON l.id = x.fao_id
+      WHERE x.assessment_id IN (${IN_SCOPE})
+        AND coalesce(x.supplementary_fields->>'origin', 'Native') = 'Native'
+        AND coalesce(x.supplementary_fields->>'presence', 'Extant') = 'Extant'
+      GROUP BY 1`)}),
     systems AS (SELECT * FROM ${pg(`
       SELECT x.assessment_id, array_agg(DISTINCT regexp_replace(l.description->>'en', ' \\(=.*\\)', '')) AS systems
       FROM assessment_systems x JOIN system_lookup l ON l.id = x.system_lookup_id
@@ -188,9 +198,9 @@ export async function buildAssessments(assessmentsFile: string, scope: Assessmen
                CASE x.supplementary_fields->>'majorImportance' WHEN 'Yes' THEN '1' WHEN 'No' THEN '0' ELSE '-' END) AS habitat_codes
       FROM assessment_habitats x JOIN habitat_lookup l ON l.id = x.habitat_id
       WHERE x.assessment_id IN (${IN_SCOPE}) GROUP BY 1`)})
-    SELECT assessment_id, countries, systems, growth_forms, movement_pattern, threat_codes, habitat_codes
+    SELECT assessment_id, countries, fao_areas, systems, growth_forms, movement_pattern, threat_codes, habitat_codes
     FROM (SELECT DISTINCT assessment_id FROM assessment)
-    LEFT JOIN countries USING (assessment_id) LEFT JOIN systems USING (assessment_id) LEFT JOIN growth_forms USING (assessment_id)
+    LEFT JOIN countries USING (assessment_id) LEFT JOIN fao_areas USING (assessment_id) LEFT JOIN systems USING (assessment_id) LEFT JOIN growth_forms USING (assessment_id)
     LEFT JOIN movement USING (assessment_id) LEFT JOIN threats USING (assessment_id) LEFT JOIN habitats USING (assessment_id)`);
 
   // IUCN synonyms. A binomial claimed by more than one current species (as a
@@ -246,7 +256,7 @@ export async function buildAssessments(assessmentsFile: string, scope: Assessmen
            a.year_published, a.assessment_date, a.category, nullif(a.criteria, '') AS criteria,
            a.possibly_extinct, a.possibly_extinct_in_the_wild,
            CASE a.trend_code WHEN '0' THEN 'Increasing' WHEN '1' THEN 'Decreasing' WHEN '2' THEN 'Stable' WHEN '3' THEN 'Unknown' END AS population_trend,
-           l.countries, list_sort(l.systems) AS systems, list_sort(l.growth_forms) AS growth_forms, l.movement_pattern,
+           l.countries, l.fao_areas, list_sort(l.systems) AS systems, list_sort(l.growth_forms) AS growth_forms, l.movement_pattern,
            ${sortCodes("l.threat_codes")} AS threat_codes, ${sortCodes("l.habitat_codes")} AS habitat_codes,
            nullif(a.assessors, '') AS assessors, nullif(a.reviewers, '') AS reviewers, nullif(a.facilitators, '') AS facilitators,
            nullif(a.contributors, '') AS contributors, nullif(a.institutions, '') AS institutions,

@@ -30,6 +30,7 @@ import { LuPanelRightClose, LuPanelRightOpen, LuCircleHelp, LuDroplet, LuMapPin,
 import type { IconType } from "react-icons";
 import { type CountryStats } from "../WorldMap";
 import { ALPHA2_TO_NAME } from "@/lib/countries";
+import { inPlaces, placesOf, pickPlace, placeName } from "@/lib/fao-areas";
 import { CATEGORY_COLORS, TAXA, TAXA_BY_ID, THREATENED_CATEGORIES } from "@/config/taxa";
 import { speciesMatchesNode, getNodeDef, getViewRootForNode, findNode, matchesBreakdownName, breakdownDisplayName, COL_RELEASE_PLAIN } from "@/lib/taxonomy-utils";
 import { dynamicNodeDisplayName } from "@/lib/dynamic-taxon";
@@ -1998,7 +1999,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
    *  recorded in a selected country (the summary table's own rule). */
   const summarySpecies = useMemo(() => {
     if (!homeAllSpecies || !onCountryView || selectedCountries.size === 0) return homeAllSpecies;
-    return homeAllSpecies.filter((s) => s.countries.some((c) => selectedCountries.has(c)));
+    return homeAllSpecies.filter((s) => inPlaces(s, selectedCountries));
   }, [homeAllSpecies, onCountryView, selectedCountries]);
   // While the home triage is up, make All Species' record-mode copies
   // (inGbifMode, kept per row) in idle moments, a chunk at a time: a box or a
@@ -2745,7 +2746,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
     taxaFilteredSpecies.forEach(s => {
       if (s.category === "NE") return;
       if (!matchesSearch(s)) return;
-      if (selectedCountries.size > 0 && !s.countries.some(c => selectedCountries.has(c))) return;
+      if (selectedCountries.size > 0 && !inPlaces(s, selectedCountries)) return;
       if (selectedYearRanges.size > 0 && !matchesYearRangeFilter(s.assessment_date, selectedYearRanges)) return;
       if (selectedAssessmentYears.size > 0 && !matchesAssessmentYearFilter(s.assessment_date, selectedAssessmentYears)) return;
       if (!matchesGbifFilters(s)) return;
@@ -2800,7 +2801,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
   const matchesFilters = useCallback((s: Species, skip: ReadonlySet<FilterAxis>): boolean => {
     if (!skip.has("search") && !matchesSearch(s)) return false;
     if (!skip.has("categories") && selectedCategories.size > 0 && !selectedCategories.has(s.category)) return false;
-    if (!skip.has("countries") && selectedCountries.size > 0 && !s.countries.some(c => selectedCountries.has(c))) return false;
+    if (!skip.has("countries") && selectedCountries.size > 0 && !inPlaces(s, selectedCountries)) return false;
     // Year filters are gated on NE throughout: an unassessed species has no
     // assessment date to compare against.
     if (!skip.has("years") && s.category !== "NE" && selectedYearRanges.size > 0 && !matchesYearRangeFilter(s.assessment_date, selectedYearRanges)) return false;
@@ -3044,7 +3045,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
     previewOnTriage(`taxon:${id}`, TAXA.some((t) => t.id === id) ? (s) => s.taxon_id === id : (s) => speciesMatchesNode(s, id));
   }, [previewOnTriage]);
   const hoverCountry = useCallback((code: string | null) => {
-    previewOnTriage(code && `country:${code}`, (s) => s.countries.includes(code!));
+    previewOnTriage(code && `country:${code}`, (s) => placesOf(s).includes(code!));
   }, [previewOnTriage]);
   // One value of a filter, matched as selecting just it would (the filter
   // predicates above, given a one-value selection).
@@ -3147,7 +3148,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
     taxaFilteredSpecies.forEach(s => {
       if (s.category !== "NE") return;
       if (!matchesSearch(s)) return;
-      if (selectedCountries.size > 0 && !s.countries.some(c => selectedCountries.has(c))) return;
+      if (selectedCountries.size > 0 && !inPlaces(s, selectedCountries)) return;
       if (!matchesGbifFilters(s)) return;
       if (!matchesPriorityBox(s)) return;
       counts[describedYearBucket(s.described_year)]++;
@@ -3171,7 +3172,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
       if (!matchesFilters(s, SKIP_COUNTRIES)) return;
       // Gated on NE the same way the assessment-year filters above are, since NE species have no assessment.
       const outdated = s.category !== "NE" && isOutdated(s.assessment_date, dataAsOf);
-      s.countries.forEach(code => {
+      placesOf(s).forEach(code => {
         counts[code] = (counts[code] || 0) + 1;
         if (outdated) outdatedCounts[code] = (outdatedCounts[code] || 0) + 1;
       });
@@ -3202,7 +3203,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
     const outdatedCounts: Record<string, number> = {};
     taxaFilteredSpeciesBase.forEach(s => {
       const outdated = s.category !== "NE" && isOutdated(s.assessment_date, dataAsOf);
-      s.countries.forEach(code => {
+      placesOf(s).forEach(code => {
         counts[code] = (counts[code] || 0) + 1;
         if (outdated) outdatedCounts[code] = (outdatedCounts[code] || 0) + 1;
       });
@@ -3221,7 +3222,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
     taxaFilteredSpecies.forEach(s => {
       if (!matchesSearch(s)) return;
       if (selectedCategories.size > 0 && !selectedCategories.has(s.category)) return;
-      if (selectedCountries.size > 0 && !s.countries.some(c => selectedCountries.has(c))) return;
+      if (selectedCountries.size > 0 && !inPlaces(s, selectedCountries)) return;
       if (s.category !== "NE" && selectedYearRanges.size > 0 && !matchesYearRangeFilter(s.assessment_date, selectedYearRanges)) return;
       if (s.category !== "NE" && selectedAssessmentYears.size > 0 && !matchesAssessmentYearFilter(s.assessment_date, selectedAssessmentYears)) return;
       if (!matchesGbifFilters(s)) return;
@@ -3254,7 +3255,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
       if (!s.population_trend) return;
       if (!matchesSearch(s)) return;
       if (selectedCategories.size > 0 && !selectedCategories.has(s.category)) return;
-      if (selectedCountries.size > 0 && !s.countries.some(c => selectedCountries.has(c))) return;
+      if (selectedCountries.size > 0 && !inPlaces(s, selectedCountries)) return;
       if (s.category !== "NE" && selectedYearRanges.size > 0 && !matchesYearRangeFilter(s.assessment_date, selectedYearRanges)) return;
       if (s.category !== "NE" && selectedAssessmentYears.size > 0 && !matchesAssessmentYearFilter(s.assessment_date, selectedAssessmentYears)) return;
       if (!matchesGbifFilters(s)) return;
@@ -3285,7 +3286,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
       if (!s.movement_pattern) return;
       if (!matchesSearch(s)) return;
       if (selectedCategories.size > 0 && !selectedCategories.has(s.category)) return;
-      if (selectedCountries.size > 0 && !s.countries.some(c => selectedCountries.has(c))) return;
+      if (selectedCountries.size > 0 && !inPlaces(s, selectedCountries)) return;
       if (s.category !== "NE" && selectedYearRanges.size > 0 && !matchesYearRangeFilter(s.assessment_date, selectedYearRanges)) return;
       if (s.category !== "NE" && selectedAssessmentYears.size > 0 && !matchesAssessmentYearFilter(s.assessment_date, selectedAssessmentYears)) return;
       if (!matchesGbifFilters(s)) return;
@@ -3538,7 +3539,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
       const matchesDescribed = s.category !== "NE" || matchesDescribedYearFilter(s.described_year);
       const matchesObs = matchesGbifFilters(s);
       const matchesAssessmentCount = matchesAssessmentCountFilter(s.assessment_count);
-      const matchesCountry = selectedCountries.size === 0 || s.countries.some(c => selectedCountries.has(c));
+      const matchesCountry = selectedCountries.size === 0 || inPlaces(s, selectedCountries);
       const matchesSystem = selectedSystems.size === 0 || s.systems?.some(sys => selectedSystems.has(sys));
       const matchesTrend = selectedPopulationTrends.size === 0 || (s.population_trend != null && selectedPopulationTrends.has(s.population_trend));
       const matchesMovement = selectedMovementPatterns.size === 0 || (s.movement_pattern != null && selectedMovementPatterns.has(s.movement_pattern));
@@ -3711,22 +3712,12 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
   const singleSpeciesInstitutions = useMemo(() => singleSpecies ? getSpeciesInstitutions(singleSpecies) : [], [singleSpecies, getSpeciesInstitutions]);
 
   // Helper to get country display name
-  const getCountryName = (code: string) => ALPHA2_TO_NAME[code] || code;
+  const getCountryName = (code: string) => placeName(code, ALPHA2_TO_NAME);
 
   // Map selection handlers (Cmd/Ctrl+click for multi-select, regular click replaces)
   const handleCountrySelect = (countryCode: string, _countryName: string, event: React.MouseEvent) => {
     const isMultiSelect = event.metaKey || event.ctrlKey;
-    setSelectedCountries(prev => {
-      if (isMultiSelect) {
-        const next = new Set(prev);
-        if (next.has(countryCode)) next.delete(countryCode);
-        else next.add(countryCode);
-        return next;
-      } else {
-        if (prev.size === 1 && prev.has(countryCode)) return new Set();
-        return new Set([countryCode]);
-      }
-    });
+    setSelectedCountries(prev => pickPlace(prev, countryCode, isMultiSelect));
   };
 
 
@@ -4323,16 +4314,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
   const handleCountryDrilldown = useCallback(
     (code: string, _name: string, event: React.MouseEvent) => {
       const isMultiSelect = event.metaKey || event.ctrlKey;
-      enterCountryDrilldown(prev => {
-        if (isMultiSelect) {
-          const next = new Set(prev);
-          if (next.has(code)) next.delete(code);
-          else next.add(code);
-          return next;
-        }
-        if (prev.size === 1 && prev.has(code)) return new Set();
-        return new Set([code]);
-      });
+      enterCountryDrilldown(prev => pickPlace(prev, code, isMultiSelect));
     },
     [enterCountryDrilldown]
   );
@@ -4427,7 +4409,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
   const countryPillsContent = selectedCountries.size > 0 && (
     <div className="flex flex-wrap items-center gap-1.5">
       {[...selectedCountries]
-        .map(code => ({ code, name: ALPHA2_TO_NAME[code] ?? code }))
+        .map(code => ({ code, name: placeName(code, ALPHA2_TO_NAME) }))
         .sort((a, b) => a.name.localeCompare(b.name))
         .map(({ code, name }) => (
           <span
@@ -6510,7 +6492,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
                     if (!s.growth_forms?.length) return;
                     if (!matchesSearch(s)) return;
                     if (selectedCategories.size > 0 && !selectedCategories.has(s.category)) return;
-                    if (selectedCountries.size > 0 && !s.countries.some(c => selectedCountries.has(c))) return;
+                    if (selectedCountries.size > 0 && !inPlaces(s, selectedCountries)) return;
                     if (s.category !== "NE" && selectedYearRanges.size > 0 && !matchesYearRangeFilter(s.assessment_date, selectedYearRanges)) return;
                     if (s.category !== "NE" && selectedAssessmentYears.size > 0 && !matchesAssessmentYearFilter(s.assessment_date, selectedAssessmentYears)) return;
                     if (!matchesGbifFilters(s)) return;

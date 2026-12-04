@@ -17,7 +17,7 @@
  * Decisions:
  *   - One row per species and region: its latest assessment in that region.
  *   - The assessment's own columns (category, dates, criteria, countries,
- *     threats, habitats, credits, …) are the regional assessment's.
+ *     FAO areas, threats, habitats, credits, …) are the regional assessment's.
  *   - What belongs to the species, not the assessment (its CoL link, GBIF and
  *     literature counts, Specialist Group), is its global row's. A species with
  *     no global assessment has no link, so it is 'unlinked' with zero counts,
@@ -55,6 +55,7 @@ export async function buildRegionalAssessed(files: { regionalAssessments: string
            r.category AS iucn_category, r.assessment_id,
            CAST(r.assessment_date AS VARCHAR) AS assessment_date, r.year_published,
            ${list("r.countries")} AS countries,
+           ${list("r.fao_areas")} AS fao_areas,
            g.gbif_species_key,
            CASE WHEN g.id IS NULL THEN 'unlinked' ELSE g.count_note END AS count_note,
            g.match_reason, g.match_counts, g.match_doubts, g.match_note, g.match_records, g.match_review,

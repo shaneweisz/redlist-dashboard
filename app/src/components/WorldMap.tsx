@@ -11,6 +11,7 @@ import { geoArea, geoCentroid } from "d3-geo";
 import { IUCN_REGION_ORDER, matchingRegions, iucnRegionCountries } from "@/lib/regions";
 import { NAME_TO_ALPHA2, ALPHA2_TO_NAME } from "@/lib/countries";
 import { splitEmbeddedTerritories } from "@/lib/map-territories";
+import { FAO_AREA_CODES, faoAreaLabel, faoPlaceCode, isFaoCode, placeKindOf, type PlaceKind } from "@/lib/fao-areas";
 import CountryStatsList from "./CountryStatsList";
 import type { MapViewMode, MapSortKey } from "@/hooks/useFilterParams";
 import { DEFAULT_GBIF_RECORD_MODE, GBIF_RECORDS_PARAM, type GbifRecordMode } from "@/lib/gbif-records";
@@ -18,6 +19,30 @@ import { CHART_SEARCH_CLASS, CHART_SEARCH_INPUT_CLASS, CHART_SEGMENTED_CLASS, CH
 
 // Using the recommended TopoJSON from react-simple-maps
 const GEO_URL = "https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json";
+// FAO major fishing areas, drawn under the land in Ocean mode (lib/fao-areas.ts).
+const FAO_GEO_URL = "/maps/fao-areas.json";
+
+// Fetched once per page, as soon as a map that can switch to Ocean mounts, so
+// the switch draws the areas at once instead of leaving the sea empty while a
+// <Geographies> mounted on the switch fetches them.
+type GeoData = Exclude<React.ComponentProps<typeof Geographies>["geography"], string>;
+let faoGeoPromise: Promise<GeoData | null> | null = null;
+let faoGeoLoaded: GeoData | null = null;
+function loadFaoGeo(): Promise<GeoData | null> {
+  faoGeoPromise ??= fetch(FAO_GEO_URL)
+    .then((r) => (r.ok ? r.json() : null))
+    .then((g: GeoData | null) => (faoGeoLoaded = g))
+    .catch(() => {
+      faoGeoPromise = null; // let a later mount try again
+      return null;
+    });
+  return faoGeoPromise;
+}
+
+const SEARCHABLE_FAO_AREAS = FAO_AREA_CODES.map((code) => {
+  const label = faoAreaLabel(code)!;
+  return { code, label, haystack: `${label} fao ${code.slice(3)}`.toLowerCase() };
+});
 
 // What the shapes call each country, so a search for "Cabo Verde" or
 // "Dem. Rep. Congo" still finds it under its full name. More than one shape
@@ -195,6 +220,27 @@ function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomput
   const [loading, setLoading] = useState(!precomputedStats);
   const [occurrenceLoading, setOccurrenceLoading] = useState(false);
   const [colorMode, setColorMode] = useState<ColorMode>("species");
+  // Countries, or FAO areas (Ocean). A selection is of one kind, so it decides
+  // the mode while it holds anything; switching mode clears it.
+  const selectionKind = selectedCountries.size > 0 ? placeKindOf(selectedCountries) : null;
+  const [chosenKind, setChosenKind] = useState<PlaceKind>(selectionKind ?? "countries");
+  const placeKind: PlaceKind = selectionKind ?? chosenKind;
+  const ocean = placeKind === "ocean";
+  // Offered when the species shown record any FAO area (assessed marine species do;
+  // Not Evaluated ones never), or an FAO area is already selected.
+  const hasOceanStats = useMemo(() => Object.keys(speciesStats).some(isFaoCode), [speciesStats]);
+  const showPlaceKindToggle = hasOceanStats || ocean;
+  const [faoGeo, setFaoGeo] = useState<GeoData | null>(faoGeoLoaded);
+  useEffect(() => {
+    if (!showPlaceKindToggle || faoGeo) return;
+    let live = true;
+    loadFaoGeo().then((g) => { if (live && g) setFaoGeo(g); });
+    return () => { live = false; };
+  }, [showPlaceKindToggle, faoGeo]);
+  const switchPlaceKind = useCallback((kind: PlaceKind) => {
+    setChosenKind(kind);
+    if (selectedCountries.size > 0 && kind !== placeKind) onRegionsChange?.(new Set());
+  }, [selectedCountries, placeKind, onRegionsChange]);
   // Falls back to local state when uncontrolled (mapViewMode/onMapViewModeChange
   // omitted) — see the same pattern for sort just below.
   const [localViewMode, setLocalViewMode] = useState<MapViewMode>("map");
@@ -217,11 +263,11 @@ function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomput
   // since unlike GBIF occurrence counts they already reflect active filters.)
   useEffect(() => {
     setColorMode(mode => {
-      if (mode === "occurrences" && !showGbifToggle) return "species";
+      if (mode === "occurrences" && (!showGbifToggle || ocean)) return "species";
       if (mode === "outdated" && !showOutdatedMode) return "species";
       return mode;
     });
-  }, [showGbifToggle, showOutdatedMode]);
+  }, [showGbifToggle, showOutdatedMode, ocean]);
 
   // Zoom & pan state
   const [center, setCenter] = useState<[number, number]>(DEFAULT_CENTER);
@@ -234,12 +280,36 @@ function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomput
   const searchInputRef = useRef<HTMLInputElement>(null);
   const searchContainerRef = useRef<HTMLDivElement>(null);
   const mapContainerRef = useRef<HTMLDivElement>(null);
+  // The hover tooltip follows the pointer, so it never sits over the place being
+  // read (a fixed spot at the top centre covered Europe). Moved through the DOM,
+  // not state: a re-render per mousemove would redraw every shape.
+  const cardRef = useRef<HTMLDivElement>(null);
+  const tooltipRef = useRef<HTMLDivElement>(null);
+  const pointerRef = useRef<{ x: number; y: number } | null>(null);
+  const placeTooltip = useCallback(() => {
+    const card = cardRef.current, tip = tooltipRef.current, pt = pointerRef.current;
+    if (!card || !tip || !pt) return;
+    const OFFSET = 14;
+    const { width: cw, height: ch } = card.getBoundingClientRect();
+    const { offsetWidth: tw, offsetHeight: th } = tip;
+    // Below-right of the pointer, flipped to the other side near the card's edges.
+    const x = pt.x + OFFSET + tw > cw ? pt.x - OFFSET - tw : pt.x + OFFSET;
+    const y = pt.y + OFFSET + th > ch ? pt.y - OFFSET - th : pt.y + OFFSET;
+    tip.style.transform = `translate(${Math.max(0, x)}px, ${Math.max(0, y)}px)`;
+    tip.style.visibility = "visible";
+  }, []);
+  const handlePointerMove = useCallback((e: React.MouseEvent) => {
+    const rect = cardRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    pointerRef.current = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+    placeTooltip();
+  }, [placeTooltip]);
 
   const filteredCountries = useMemo(() => {
     if (!searchQuery.trim()) return [];
     const q = searchQuery.toLowerCase();
-    return SEARCHABLE_COUNTRIES.filter(c => c.haystack.includes(q)).slice(0, 8);
-  }, [searchQuery]);
+    return (ocean ? SEARCHABLE_FAO_AREAS : SEARCHABLE_COUNTRIES).filter(c => c.haystack.includes(q)).slice(0, 8);
+  }, [searchQuery, ocean]);
 
   // Selecting always works; zooming only when the country has a shape to
   // centre on (Antarctica is drawn but excluded from the map, and Gibraltar,
@@ -443,13 +513,31 @@ function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomput
     // child in Chromium, so that combination silently collapses to content size
     // without this. Both are inert unless the actual parent matches their layout
     // mode, so having both covers each caller without affecting the other.
-    <div className="relative bg-white dark:bg-zinc-900 rounded-xl shadow-sm border border-zinc-200 dark:border-zinc-800 p-3 h-full flex-1 min-h-0 flex flex-col">
+    <div ref={cardRef} className="relative bg-white dark:bg-zinc-900 rounded-xl shadow-sm border border-zinc-200 dark:border-zinc-800 p-3 h-full flex-1 min-h-0 flex flex-col">
       {/* Header with controls */}
       <div className="flex items-center justify-between mb-1 gap-2">
-        <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 shrink-0 flex items-center gap-1">
-          Country
-          {titleInfo}
-        </h2>
+        {/* The title picks what the map shows, as the Assessors card's title picks
+            a credit; plain text when there are no ocean areas to show. */}
+        {showPlaceKindToggle ? (
+          <span className="shrink-0 flex items-center gap-1">
+            <select
+              value={placeKind}
+              onChange={(e) => switchPlaceKind(e.target.value as PlaceKind)}
+              aria-label="Show countries or ocean areas"
+              title="Ocean: FAO major fishing areas, where an assessment records a marine species"
+              className={CHART_SELECT_CLASS}
+            >
+              <option value="countries">Country</option>
+              <option value="ocean">Ocean</option>
+            </select>
+            {titleInfo}
+          </span>
+        ) : (
+          <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 shrink-0 flex items-center gap-1">
+            Country
+            {titleInfo}
+          </h2>
+        )}
         <div className="flex items-center gap-2 flex-wrap min-w-0">
           {/* Country search */}
           <div ref={searchContainerRef} className="relative">
@@ -460,7 +548,7 @@ function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomput
               <input
                 ref={searchInputRef}
                 type="text"
-                placeholder="Search country..."
+                placeholder={ocean ? "Search area..." : "Search country..."}
                 value={searchQuery}
                 onChange={(e) => {
                   setSearchQuery(e.target.value);
@@ -484,7 +572,7 @@ function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomput
                     searchInputRef.current?.blur();
                   }
                 }}
-                className={`${CHART_SEARCH_INPUT_CLASS} w-24`}
+                className={`${CHART_SEARCH_INPUT_CLASS} w-20`}
               />
             </div>
             {/* Search dropdown */}
@@ -516,10 +604,10 @@ function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomput
             >
               <option value="species">{speciesLabel}</option>
               {showOutdatedMode && <option value="outdated">% Needs Updating</option>}
-              {showGbifToggle && <option value="occurrences"># GBIF Obs</option>}
+              {showGbifToggle && !ocean && <option value="occurrences"># GBIF Obs</option>}
             </select>
           )}
-          {onEndemicsToggle && (
+          {onEndemicsToggle && !ocean && (
             <button
               onClick={onEndemicsToggle}
               title="Show only species endemic to a single country"
@@ -529,7 +617,7 @@ function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomput
               Endemics
             </button>
           )}
-          {onRegionsChange && (
+          {onRegionsChange && !ocean && (
             <div className="relative" ref={regionMenuRef}>
               <button
                 type="button"
@@ -578,7 +666,14 @@ function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomput
 
       {/* Hover tooltip (map view only) */}
       {viewMode === "map" && hoveredCountry && (
-        <div className="absolute top-12 left-1/2 -translate-x-1/2 z-10 bg-white dark:bg-zinc-800 px-3 py-2 rounded-lg shadow-lg text-sm text-zinc-700 dark:text-zinc-300 pointer-events-none border border-zinc-200 dark:border-zinc-700 min-w-[140px]">
+        <div
+          ref={(el) => {
+            tooltipRef.current = el;
+            // Placed as soon as it mounts, from the last pointer position; hidden until then.
+            if (el) placeTooltip();
+          }}
+          style={{ visibility: "hidden" }}
+          className="absolute top-0 left-0 z-20 bg-white dark:bg-zinc-800 px-3 py-2 rounded-lg shadow-lg text-sm text-zinc-700 dark:text-zinc-300 pointer-events-none border border-zinc-200 dark:border-zinc-700 min-w-[140px]">
           <div className="font-medium text-zinc-900 dark:text-zinc-100">{hoveredCountry}</div>
           {hoveredSpeciesStats || hoveredOccurrenceStats ? (
             <div className="mt-1 space-y-0.5">
@@ -611,7 +706,7 @@ function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomput
                   </div>
                 </>
               )}
-              {showGbifToggle && (
+              {showGbifToggle && !ocean && (
               <div className="flex justify-between gap-4 text-xs">
                 <span className="text-zinc-500"># GBIF Obs</span>
                 {occurrenceLoading ? (
@@ -656,6 +751,7 @@ function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomput
             speciesLabel={speciesLabel}
             showOutdatedMode={showOutdatedMode}
             regionsFilter={activeRegions}
+            placeKind={placeKind}
             sortKey={sortKey}
             sortDir={sortDir}
             onSortChange={setSort}
@@ -665,7 +761,7 @@ function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomput
       )}
 
       {/* Map */}
-      <div className={viewMode === "list" ? "hidden" : "flex-1 rounded-lg overflow-hidden relative"} ref={mapContainerRef} style={{ touchAction: "none" }}>
+      <div className={viewMode === "list" ? "hidden" : "flex-1 rounded-lg overflow-hidden relative"} ref={mapContainerRef} style={{ touchAction: "none" }} onMouseMove={handlePointerMove}>
         {(loading || (colorMode === "occurrences" && !occurrenceStats)) && (
           <div className="absolute inset-0 flex items-center justify-center bg-white/50 dark:bg-zinc-900/50 z-10">
             <svg className="animate-spin h-5 w-5 text-zinc-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
@@ -696,6 +792,43 @@ function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomput
                 is the only point where an overseas territory can still be cut
                 out of the parent shape it ships inside (French Guiana out of
                 France, say) — after this, each is an ordinary country feature. */}
+            {/* Mounted whenever the areas are loaded, drawing nothing in
+                Country mode: <Geographies> parses its data in an effect, so
+                one mounted on the switch would still leave a blank frame. */}
+            {faoGeo && (
+              <Geographies geography={faoGeo}>
+                {({ geographies }) => !ocean ? null : geographies.map((geo) => {
+                  const code = faoPlaceCode(String(geo.properties?.code));
+                  const name = faoAreaLabel(code) ?? code;
+                  const isSelected = selectedCountries.has(code);
+                  return (
+                    <Geography
+                      key={geo.rsmKey}
+                      geography={geo}
+                      onMouseEnter={() => {
+                        setHoveredCountry(`${name} (FAO ${code.slice(3)})`);
+                        setHoveredCountryCode(code);
+                        if (selectOnHover) onCountryHover?.(code);
+                      }}
+                      onMouseLeave={() => {
+                        setHoveredCountry(null);
+                        setHoveredCountryCode(null);
+                        onCountryHover?.(null);
+                      }}
+                      onClick={(event) => onCountrySelect(code, name, event)}
+                      className="wm-geo"
+                      fill={getCountryColor(code, isSelected)}
+                      stroke="#ffffff"
+                      strokeWidth={0.75}
+                      style={{
+                        cursor: "pointer",
+                        "--geo-hover-fill": isSelected ? "#2563eb" : "#a3e635",
+                      } as React.CSSProperties}
+                    />
+                  );
+                })}
+              </Geographies>
+            )}
             <Geographies geography={GEO_URL} parseGeographies={splitEmbeddedTerritories}>
               {({ geographies }) => {
                 // Compute centroids from geometry on first load
@@ -717,11 +850,28 @@ function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomput
                   }
                 }
                 /* eslint-enable react-hooks/immutability */
+                // Antarctica isn't a place to pick, so it's left off; in Ocean mode
+                // it's drawn as land, or the Antarctic areas would end at a blank.
                 return geographies
-                  .filter((geo) => geo.properties?.name !== "Antarctica")
+                  .filter((geo) => ocean || geo.properties?.name !== "Antarctica")
                   .map((geo) => {
                   const countryName = geo.properties?.name;
                   const alpha2 = NAME_TO_ALPHA2[countryName];
+                  if (ocean) {
+                    // Land, for reference: not a place you can pick in Ocean mode,
+                    // and transparent to the pointer so a click on a coast reaches
+                    // the FAO area under it.
+                    return (
+                      <Geography
+                        key={geo.rsmKey}
+                        geography={geo}
+                        fill="#e4e4e7"
+                        stroke="#d4d4d8"
+                        strokeWidth={0.4}
+                        style={{ pointerEvents: "none" }}
+                      />
+                    );
+                  }
                   const isSelected = alpha2 ? selectedCountries.has(alpha2) : false;
                   const fillColor = getCountryColor(alpha2, isSelected);
 

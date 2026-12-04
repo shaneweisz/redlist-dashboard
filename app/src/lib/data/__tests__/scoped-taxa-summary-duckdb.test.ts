@@ -26,6 +26,15 @@ describe("countryWhere", () => {
   });
 });
 
+describe("countryWhere for an FAO area", () => {
+  it("reads the fao_areas column by the area's number", () => {
+    expect(countryWhere("FAO27")).toBe("list_contains(string_split(coalesce(fao_areas, ''), ';'), '27')");
+  });
+  it("treats a code that is not an FAO area as a country", () => {
+    expect(countryWhere("FAO99")).toContain("countries");
+  });
+});
+
 describe("countriesWhere", () => {
   it("matches countryWhere exactly for a single code", () => {
     expect(countriesWhere(["FR"])).toBe(countryWhere("FR"));

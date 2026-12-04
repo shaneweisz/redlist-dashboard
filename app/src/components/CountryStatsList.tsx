@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { FaFilter } from "react-icons/fa";
 import { CHART_INPUT_CLASS, ChartPager } from "@/components/redlist/chart-controls";
 import { type CountryStats } from "./WorldMap";
+import { isFaoCode, placeName, type PlaceKind } from "@/lib/fao-areas";
 import { ALPHA2_TO_NAME } from "@/lib/countries";
 import { iucnRegionCountries } from "@/lib/regions";
 
@@ -45,6 +46,8 @@ interface CountryStatsListProps {
   // already implies via its blue region highlight (see WorldMap's activeRegions).
   // Empty means no region narrowing.
   regionsFilter?: string[];
+  /** Which places it lists: countries, or FAO areas (lib/fao-areas.ts). */
+  placeKind?: PlaceKind;
   // Controlled sort (falls back to local state when omitted) so a sorted list
   // view is a shareable URL — see WorldMap's mapSortKey/mapSortDirection.
   sortKey?: SortKey;
@@ -169,6 +172,7 @@ export default function CountryStatsList({
   speciesLabel = "# Assessed",
   showOutdatedMode = true,
   regionsFilter = EMPTY_REGIONS,
+  placeKind = "countries",
   sortKey: controlledSortKey,
   sortDir: controlledSortDir,
   onSortChange,
@@ -267,15 +271,16 @@ export default function CountryStatsList({
 
   const rows = useMemo(() => {
     return Object.entries(stats)
-      .filter(([code, s]) => s.species > 0 && (!regionCodes || regionCodes.has(code)))
+      .filter(([code, s]) => s.species > 0 && isFaoCode(code) === (placeKind === "ocean")
+        && (placeKind === "ocean" || !regionCodes || regionCodes.has(code)))
       .map(([code, s]) => ({
         code,
-        name: ALPHA2_TO_NAME[code] ?? code,
+        name: placeName(code, ALPHA2_TO_NAME),
         species: s.species,
         outdated: s.outdated ?? 0,
         percentOutdated: percentOutdatedOf(s.species, s.outdated ?? 0),
       }));
-  }, [stats, regionCodes]);
+  }, [stats, regionCodes, placeKind]);
 
   const filteredRows = useMemo(() => {
     return rows.filter((r) =>
@@ -297,7 +302,7 @@ export default function CountryStatsList({
   // alternative to an effect that just resets state) via a second piece of
   // state, not a ref — this project's lint rules disallow mutating a ref
   // during render.
-  const resetKey = `${sortKey}|${sortDir}|${regionsFilter.join(",")}|${filteredRows.length}|${speciesFilter.min}|${speciesFilter.max}|${outdatedFilter.min}|${outdatedFilter.max}|${percentOutdatedFilter.min}|${percentOutdatedFilter.max}`;
+  const resetKey = `${placeKind}|${sortKey}|${sortDir}|${regionsFilter.join(",")}|${filteredRows.length}|${speciesFilter.min}|${speciesFilter.max}|${outdatedFilter.min}|${outdatedFilter.max}|${percentOutdatedFilter.min}|${percentOutdatedFilter.max}`;
   const [prevResetKey, setPrevResetKey] = useState(resetKey);
   if (prevResetKey !== resetKey) {
     setPrevResetKey(resetKey);
@@ -339,7 +344,7 @@ export default function CountryStatsList({
         <table className={`w-full table-fixed border-collapse ${dense ? "text-xs" : "text-sm"}`}>
           <thead className="sticky top-0 bg-zinc-50 dark:bg-zinc-900 border-b border-zinc-200 dark:border-zinc-800 z-10">
             <tr>
-              <SortHeader label="Country" active={sortKey === "name"} dir={sortDir} align="left" dense={dense} widthClass={showOutdatedMode ? "w-[28%]" : "w-1/2"} onClick={() => toggleSort("name")} />
+              <SortHeader label={placeKind === "ocean" ? "FAO area" : "Country"} active={sortKey === "name"} dir={sortDir} align="left" dense={dense} widthClass={showOutdatedMode ? "w-[28%]" : "w-1/2"} onClick={() => toggleSort("name")} />
               <SortHeader
                 label={speciesLabel}
                 active={sortKey === "species"}

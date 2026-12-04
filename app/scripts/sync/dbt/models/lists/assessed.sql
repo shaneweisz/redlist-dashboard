@@ -10,7 +10,7 @@
  *   scientific_name, common_name, taxon_group, class_name, order_name, family
  *   iucn_category, assessment_id, assessment_date, year_published, criteria,
  *   population_trend, movement_pattern, possibly_extinct, possibly_extinct_in_the_wild
- *   countries, systems, growth_forms, threat_codes, habitat_codes
+ *   countries, fao_areas, systems, growth_forms, threat_codes, habitat_codes
  *                            lists, ';'-joined (the app's filter SQL reads them so)
  *   gbif_species_key         see record_counts
  *   count_note               'unlinked' when it is linked to no CoL species, so
@@ -108,6 +108,7 @@ SELECT latest.sis_taxon_id AS id, latest.scientific_name,
        latest.category AS iucn_category, latest.assessment_id,
        CAST(latest.assessment_date AS VARCHAR) AS assessment_date, latest.year_published,
        {{ semicolon_list("latest.countries") }} AS countries,
+       {{ semicolon_list("latest.fao_areas") }} AS fao_areas,
        gbif.gbif_species_key,
        -- A species with no link of its own can still count other CoL names' records (a Red List synonym CoL holds as a species): that count is shown, flagged.
        CASE WHEN link.col_species_id IS NULL AND other.n IS NULL THEN 'unlinked'

@@ -213,7 +213,7 @@ DB_NAME=<new> npm run sync -- --baseline ../.sync2/data           # + Red List, 
 
 **Rolling back.** Revert the data PR's `latest-sync.txt` change; every earlier sync stays in R2.
 
-**Running parts.** `npm run sync -- --from <stage>` (`link`, `count`, `lists`, `precomputed`, `checks`) reuses the build's earlier tables, and refuses if the releases it resolves differ from the build's. `--skip-compare` skips the comparison; `--baseline <data dir>` compares against another build. `PIPELINE_BUILD_DIR` builds elsewhere; `GBIF_SNAPSHOT=<date>` pins a snapshot.
+**Running parts.** `npm run sync -- --from <stage>` (`link`, `count`, `lists`, `precomputed`, `checks`) reuses the build's earlier tables, and refuses if the releases it resolves differ from the build's. `--skip-compare` skips the comparison; `--baseline <data dir>` compares against another build. `PIPELINE_BUILD_DIR` builds elsewhere; `GBIF_SNAPSHOT=<date>` pins a snapshot. `BHL_EXPORT=<cache folder>` (e.g. `2026-11-01T12-49-51`, under `~/.cache/redlist-dashboard/bhl/`) and `INAT_NAMES=<YYYY-MM>` keep a cached month's BHL export and iNaturalist names instead of fetching this month's, for a sync that shouldn't move the literature or common names.
 
 ### Tracing a species
 

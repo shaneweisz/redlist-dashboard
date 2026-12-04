@@ -4,7 +4,8 @@
  *
  *   summaries/taxa-summary.json: one row per Table 1a group: assessed, by
  *     category, outdated, GBIF totals in both record modes, CoL described / NE.
- *   summaries/country-stats.json: per country, assessed species and outdated.
+ *   summaries/country-stats.json: per country, assessed species and outdated;
+ *     FAO major fishing areas too, keyed FAO<code> (FAO27).
  *   summaries/table1a-children-summaries.json, ssc-group-children-summaries.json:
  *     for every static tree node with children, one summary per child, with its
  *     CoL breakdown (split on the "ssc-" id prefix: Table 1a's rows and the SSC
@@ -93,12 +94,14 @@ export async function buildSummaries(
   const countries: Record<string, { species: number; outdated: number }> = {};
   for (const r of await all(conn, `
     SELECT cc, count(*) AS species, count(*) FILTER (${outdated}) AS outdated
-    FROM (SELECT unnest(string_split(countries, ';')) AS cc, assessment_date FROM assessed WHERE countries IS NOT NULL)
-    WHERE cc <> '' GROUP BY cc ORDER BY species DESC, cc`)) {
+    FROM (SELECT unnest(string_split(countries, ';')) AS cc, assessment_date FROM assessed WHERE countries IS NOT NULL
+          UNION ALL
+          SELECT 'FAO' || unnest(string_split(fao_areas, ';')), assessment_date FROM assessed WHERE fao_areas IS NOT NULL)
+    WHERE cc NOT IN ('', 'FAO') GROUP BY cc ORDER BY species DESC, cc`)) {
     countries[String(r.cc)] = { species: Number(r.species), outdated: Number(r.outdated) };
   }
   fs.writeFileSync(output(out.countryStats), JSON.stringify(countries, null, 2) + "\n");
-  console.log(`   ${Object.keys(countries).length} countries → ${out.countryStats}`);
+  console.log(`   ${Object.keys(countries).length} countries and FAO areas → ${out.countryStats}`);
 
   const children: Record<string, NodeSummary[]> = {};
   const counts = await nodeCounts(conn, outdated);
