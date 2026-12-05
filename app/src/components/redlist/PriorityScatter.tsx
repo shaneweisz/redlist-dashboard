@@ -15,10 +15,11 @@
  * up, one colour. Points there carry `describedYear`, and the caller passes
  * its own x title and no reference line.
  *
- * With `rows`, the y axis is categorical instead: one row per person (an
- * assessor, say), each species dotted once in every row that credits it, with
- * a tick at the row's median age, so you can read how long ago each person's
- * assessments were made. Plot y is then in row units (row i spans i..i+1).
+ * With `rows`, the y axis is categorical instead: one row per value (an
+ * assessor, a country, …; the caller pages through them), each species dotted
+ * once in every row it has, with a tick at the row's median age, so you can
+ * read how long ago each row's species were assessed. Plot y is then in row
+ * units (row i of n spans n-1-i..n-i), and a box names the rows it covers.
  *
  * Canvas rather than SVG: "All species" is ~175k dots. Hover and the drag box
  * are DOM overlays, so the canvas only redraws when the data or box changes.
@@ -45,6 +46,8 @@ export interface PriorityPoint {
   assessmentDate?: string;
   /** The year described (first-assessment triage): `years` then counts from it. */
   describedYear?: number;
+  /** On a categorical y axis, the key of the row this dot is in. */
+  row?: string;
 }
 
 /**
@@ -64,17 +67,36 @@ export type YScale = "log" | "pct" | "rows";
 /** Plot units up the y axis: log10(count + 1), or the percentage (or row position) itself. */
 export const toPlotY = (value: number, scale: YScale) => (scale === "log" ? Math.log10(value + 1) : value);
 /** A categorical y axis's row, top to bottom; its dots carry `value` = rowY(i, n). */
-export interface TriageRow { label: string; count: number }
+export interface TriageRow { key: string; label: string; count: number }
 /** The plot y of row i of n (row 0 at the top), at the row's middle. */
 export const rowY = (i: number, n: number) => n - 1 - i + 0.5;
 /** A dot's place inside a box, in plot units (not its jittered pixel). */
 export const inTriageRect = (years: number, value: number, r: TriageRect, scale: YScale) => {
+  if (r.rows) return false; // a categorical box: see inTriageRowRect
   const y = toPlotY(value, scale);
   return years >= r.x0 && years <= r.x1 && y >= r.y0 && y <= r.y1;
 };
+/** A dot in a categorical box: its row is one the box names, and its years in range. */
+export const inTriageRowRect = (years: number, rowKeys: readonly string[], r: TriageRect, rowSet?: ReadonlySet<string>) =>
+  !!r.rows && years >= r.x0 && years <= r.x1 && rowKeys.some((k) => (rowSet ? rowSet.has(k) : r.rows!.includes(k)));
+/** A point in a box, either kind. */
+export const pointInRect = (p: PriorityPoint, r: TriageRect, scale: YScale) =>
+  r.rows ? inTriageRowRect(p.years, p.row != null ? [p.row] : [], r) : inTriageRect(p.years, p.value, r, scale);
 /** A selection ready to test species against (its key lists as sets). */
-export interface TriageTest { rects: readonly TriageRect[]; add: ReadonlySet<string>; del: ReadonlySet<string> }
-export const triageTest = (sel: TriageSelection): TriageTest => ({ rects: sel.rects, add: new Set(sel.add), del: new Set(sel.del) });
+export interface TriageTest {
+  rects: readonly TriageRect[]; add: ReadonlySet<string>; del: ReadonlySet<string>;
+  /** Each categorical box's rows as a set (null for a y-range box). */
+  rowSets: readonly (ReadonlySet<string> | null)[];
+}
+export const triageTest = (sel: TriageSelection): TriageTest => ({
+  rects: sel.rects, add: new Set(sel.add), del: new Set(sel.del),
+  rowSets: sel.rects.map((r) => (r.rows ? new Set(r.rows) : null)),
+});
+/** Is a species in a selection on a categorical axis: its rows (`rowKeys`) and years against the boxes. */
+export function inTriageRowSelection(t: TriageTest, key: string, years: number, rowKeys: readonly string[]): boolean {
+  if (t.del.has(key)) return false;
+  return t.add.has(key) || t.rects.some((r, i) => inTriageRowRect(years, rowKeys, r, t.rowSets[i] ?? undefined));
+}
 /** Is a species (its key and plotted place) in the selection: in a box or
  *  ⌘-clicked in, and not ⌘-clicked out. One rule for the page's filter, the
  *  dots and a link's selection. */
@@ -120,10 +142,10 @@ function formatCount(n: number): string {
 export default function PriorityScatter({ points, colors, box, onBoxChange, onPointClick, selectedKey, yScale, yAxis, maxYears, maxValue, fill = false, xTitle = "Years since last assessed", refLine = NEEDS_UPDATING_LINE, highlight = null, showNewRecords = true, rows = null, onRowClick, rowActive }: {
   /** A categorical y axis (yScale "rows"): its rows, top to bottom. */
   rows?: readonly TriageRow[] | null;
-  /** Clicking a row's label (e.g. filter the page to that assessor). */
-  onRowClick?: (label: string, multi: boolean) => void;
-  /** Is a row's label the page's current filter (drawn selected). */
-  rowActive?: (label: string) => boolean;
+  /** Clicking a row's label (e.g. filter the page to that assessor), by row key. */
+  onRowClick?: (key: string, multi: boolean) => void;
+  /** Is a row (by key) the page's current filter (drawn selected). */
+  rowActive?: (key: string) => boolean;
   /** A hover preview elsewhere on the page: only the dots it matches are drawn. */
   highlight?: ((p: PriorityPoint) => boolean) | null;
   /** The x axis title. */
@@ -197,7 +219,8 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
     const grid = new Map<number, number[]>();
     const cell = 12;
     // In rows, spread the dots over most of their row's height (a strip plot).
-    const spread = yScale === "rows" ? Math.max(2, Math.min(14, (scales.plotH / scales.yMax) * 0.6)) : 6;
+    // (A few tall rows, as for realms, get a wide band rather than a thin line.)
+    const spread = yScale === "rows" ? Math.max(2, Math.min(120, (scales.plotH / scales.yMax) * 0.6)) : 6;
     ordered.forEach((p, i) => {
       let h = 0;
       for (let c = 0; c < p.key.length; c++) h = (h * 31 + p.key.charCodeAt(c)) | 0;
@@ -371,10 +394,19 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
       const top = Math.min(drag.y0, y), bottom = Math.max(drag.y0, y);
       // Plot units, to 3 decimals as in the URL, so a link reproduces it.
       const q = (v: number) => Math.round(v * 1000) / 1000;
-      const r = { x0: q(ix(left)), x1: q(ix(right)), y0: q(iy(bottom)), y1: q(iy(top)) };
+      let r: TriageRect = { x0: q(ix(left)), x1: q(ix(right)), y0: q(iy(bottom)), y1: q(iy(top)) };
+      if (rowMode) {
+        // A categorical box names the rows it touches, not a y range.
+        const covered = rows!.filter((_, i) => {
+          const bandTop = scales.sy(rowY(i, scales.yMax) + 0.5), bandBottom = scales.sy(rowY(i, scales.yMax) - 0.5);
+          return bandBottom > top && bandTop < bottom;
+        }).map((row) => row.key);
+        if (!covered.length) return;
+        r = { x0: r.x0, x1: r.x1, y0: 0, y1: 0, rows: covered };
+      }
       if (drag.add && box) {
         // Added to the selection: a dot ⌘-clicked out but inside the new box is back in.
-        const inR = new Set(points.filter((p) => inTriageRect(p.years, p.value, r, yScale)).map((p) => p.key));
+        const inR = new Set(points.filter((p) => pointInRect(p, r, yScale)).map((p) => p.key));
         onBoxChange({ rects: [...box.rects, r], add: box.add, del: box.del.filter((k) => !inR.has(k)) });
       } else {
         onBoxChange({ rects: [r], add: [], del: [] });
@@ -415,8 +447,24 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
     const cy = (v: number) => Math.min(Math.max(v, M.top - EDGE), M.top + plotH + EDGE);
     return { left: cx(l), top: cy(t), width: cx(r) - cx(l), height: cy(b) - cy(t) };
   };
+  // A categorical box is drawn over each run of its rows on this page.
   const boxPxs = box && width > 0
-    ? box.rects.map((r) => toRect(scales.sx(r.x0), scales.sy(r.y1), scales.sx(r.x1), scales.sy(r.y0))) : [];
+    ? box.rects.flatMap((r) => {
+      if (!r.rows) return [toRect(scales.sx(r.x0), scales.sy(r.y1), scales.sx(r.x1), scales.sy(r.y0))];
+      if (!rowMode) return [];
+      const want = new Set(r.rows), out: ReturnType<typeof toRect>[] = [];
+      let start = -1;
+      rows!.forEach((row, i) => {
+        const inBox = want.has(row.key);
+        if (inBox && start < 0) start = i;
+        if (start >= 0 && (!inBox || i === rows!.length - 1)) {
+          const end = inBox ? i : i - 1;
+          out.push(toRect(scales.sx(r.x0), scales.sy(rowY(start, scales.yMax) + 0.5), scales.sx(r.x1), scales.sy(rowY(end, scales.yMax) - 0.5)));
+          start = -1;
+        }
+      });
+      return out;
+    }) : [];
   const dragPx = drag
     ? toRect(Math.min(drag.x0, drag.x1), Math.min(drag.y0, drag.y1), Math.max(drag.x0, drag.x1), Math.max(drag.y0, drag.y1)) : null;
 
@@ -470,16 +518,16 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
       </div>
       {/* A categorical y axis's row labels: each a button (filter to that row's person). */}
       {rowMode && width > 0 && rows!.map((r, i) => {
-        const top = scales.sy(rowY(i, rows!.length) + 0.5), h = scales.sy(rowY(i, rows!.length) - 0.5) - top;
-        const active = rowActive?.(r.label) ?? false;
+        const top = scales.sy(rowY(i, scales.yMax) + 0.5), h = scales.sy(rowY(i, scales.yMax) - 0.5) - top;
+        const active = rowActive?.(r.key) ?? false;
         return (
-          <button key={r.label} type="button"
+          <button key={r.key} type="button"
             title={`${r.label}: ${r.count.toLocaleString()} species${onRowClick ? " (click to filter to them; ⌘/Ctrl-click to add)" : ""}`}
             className={`absolute z-10 flex items-center justify-end gap-1 pr-1.5 text-[10px] leading-none text-right rounded-sm ${active ? "font-semibold text-zinc-900 dark:text-zinc-100 bg-zinc-200/70 dark:bg-zinc-700/70" : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800"}`}
             style={{ left: 0, top, width: M.left - 2, height: h }}
             onMouseDown={(e) => e.stopPropagation()}
             onMouseMove={(e) => { e.stopPropagation(); setHover(null); }}
-            onClick={(e) => onRowClick?.(r.label, e.metaKey || e.ctrlKey)}>
+            onClick={(e) => onRowClick?.(r.key, e.metaKey || e.ctrlKey)}>
             <span className="truncate">{r.label}</span>
             <span className="shrink-0 tabular-nums text-zinc-400 dark:text-zinc-500">{r.count.toLocaleString()}</span>
           </button>
@@ -541,8 +589,8 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
                   {hover.p.assessmentDate && <>{" · "}assessed {ageText(hover.p.assessmentDate)}</>}
                 </div>
                 {rowMode && (() => {
-                  const r = rows![rows!.length - 1 - Math.floor(hover.p.value)];
-                  return r ? <div className="text-zinc-500 dark:text-zinc-400 truncate">Row: {r.label}</div> : null;
+                  const r = rows!.find((row) => row.key === hover.p.row);
+                  return r ? <div className="text-zinc-500 dark:text-zinc-400 truncate">{r.label}</div> : null;
                 })()}
                 {/* GBIF records in the species table's terms, spelt out: Total / New (since the assessment) / % new records. */}
                 <table className="mt-1 tabular-nums text-zinc-700 dark:text-zinc-300">

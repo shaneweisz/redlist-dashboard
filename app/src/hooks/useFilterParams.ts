@@ -94,25 +94,44 @@ const FILTER_RANKS: FilterRank[] = ["class", "order", "family", "genus", "specie
  * carries the boxes' meaning ("assessed 10-16 years ago, 1K-250K new
  * records"), not a frozen list. In the URL: `tbox=x0,x1,y0,y1;...`,
  * `tadd=key,...`, `tdel=key,...`.
+ *
+ * On a categorical y axis (assessors, countries, …: TRIAGE_GROUPS) a box
+ * names its rows instead of a y range: "these people, assessed x0-x1 years
+ * ago". So it holds whatever the rows' order or page, and reads as a chip.
+ * In the URL its tbox entry is just `x0,x1`, and its rows are the matching
+ * entry of `trows=key|key;key|...` (one entry per such box, in order).
  */
-export interface TriageRect { x0: number; x1: number; y0: number; y1: number }
+export interface TriageRect {
+  x0: number; x1: number; y0: number; y1: number;
+  /** A categorical axis' box: the row keys it covers (y0/y1 then unused, 0). */
+  rows?: string[];
+}
 export interface TriageSelection { rects: TriageRect[]; add: string[]; del: string[] }
 /** The selection's URL params: a view switch drops them (page.tsx). */
-export const TRIAGE_SELECTION_PARAMS = ["tbox", "tadd", "tdel"] as const;
+export const TRIAGE_SELECTION_PARAMS = ["tbox", "trows", "tadd", "tdel"] as const;
 /**
  * The reassessment triage's y axis when it isn't a GBIF metric: one row per
- * person (or institution) credited on species' latest assessments, so each
- * row shows how long ago that person's assessments were made. A box's y is
- * then in row units (see RedListView's triageRows). In the URL: `tyg=`.
+ * value of a many-valued field (a person or institution credited on species'
+ * latest assessments, a country, an FAO area, a realm), each species dotted
+ * in every row it has, so each row shows how long ago its species were
+ * assessed. Boxes then name their rows (TriageRect.rows). In the URL: `tyg=`.
  */
-export const TRIAGE_GROUPS = ["assessors", "reviewers", "facilitators", "institutions"] as const;
+export const TRIAGE_GROUPS = ["assessors", "reviewers", "facilitators", "institutions", "countries", "ocean", "realm"] as const;
 export type TriageGroup = (typeof TRIAGE_GROUPS)[number];
 
 function parseTriageSelection(p: URLSearchParams): TriageSelection | null {
   const rects: TriageRect[] = [];
+  const rowLists = (p.get("trows") ?? "").split(";").map((e) => e.split("|").filter(Boolean));
+  let nextRows = 0;
   for (const part of (p.get("tbox") ?? "").split(";")) {
     const n = part.split(",").map(Number);
-    if (n.length === 4 && n.every(Number.isFinite)) rects.push({ x0: n[0], x1: n[1], y0: n[2], y1: n[3] });
+    if (!n.every(Number.isFinite)) continue;
+    if (n.length === 4) rects.push({ x0: n[0], x1: n[1], y0: n[2], y1: n[3] });
+    else if (n.length === 2) {
+      // A categorical box: its rows are the next trows entry.
+      const rows = rowLists[nextRows++] ?? [];
+      if (rows.length) rects.push({ x0: n[0], x1: n[1], y0: 0, y1: 0, rows });
+    }
   }
   const list = (k: string) => (p.get(k) ?? "").split(",").filter(Boolean);
   const add = list("tadd"), del = list("tdel");
@@ -582,7 +601,9 @@ export function buildQs(state: {
   if (state.mapSortDirection === "asc") p.set("mapdir", "asc");
   if (state.triage) {
     const { rects, add, del } = state.triage;
-    if (rects.length) p.set("tbox", rects.map((r) => [r.x0, r.x1, r.y0, r.y1].map(roundTriage).join(",")).join(";"));
+    if (rects.length) p.set("tbox", rects.map((r) => (r.rows ? [r.x0, r.x1] : [r.x0, r.x1, r.y0, r.y1]).map(roundTriage).join(",")).join(";"));
+    const rowLists = rects.filter((r) => r.rows).map((r) => r.rows!.join("|"));
+    if (rowLists.length) p.set("trows", rowLists.join(";"));
     if (add.length) p.set("tadd", add.join(","));
     if (del.length) p.set("tdel", del.join(","));
   }
