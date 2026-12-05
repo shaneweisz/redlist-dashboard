@@ -25,3 +25,11 @@ describe("triage selection membership", () => {
     expect(inTriageSelection(t, "y", NaN, NaN, "log")).toBe(false);
   });
 });
+
+describe("dots ⌘-clicked out alone", () => {
+  it("leaves every other species in (the triage's filters test them)", () => {
+    const t = triageTest({ rects: [], add: [], del: ["out"] });
+    expect(inTriageSelection(t, "x", 5, 10, "log")).toBe(true);
+    expect(inTriageSelection(t, "out", 5, 10, "log")).toBe(false);
+  });
+});

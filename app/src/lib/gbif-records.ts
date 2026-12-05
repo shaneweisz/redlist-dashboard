@@ -161,13 +161,76 @@ export function gbifBucket(value: number | null, metric: GbifMetric): string | n
   return "10K+";
 }
 
+// ── Typed value ranges ──────────────────────────────────────────────────────
+//
+// Besides the chart's buckets, a selection can hold a value range, "lo~hi"
+// (inclusive; counts, or percentages for % New), as a box on the triage
+// scatter sets it. A selection's values are ORed, buckets and ranges alike.
+
+/** A selection value's range, if it is one ("530~3600000" → 530 to 3,600,000). */
+export function parseGbifValueRange(v: string): { lo: number; hi: number } | null {
+  const m = /^(\d+(?:\.\d+)?)~(\d+(?:\.\d+)?)$/.exec(v);
+  if (!m) return null;
+  const lo = Number(m[1]), hi = Number(m[2]);
+  return lo <= hi ? { lo, hi } : { lo: hi, hi: lo };
+}
+/** A range as a selection value: whole counts (rounded inward), or % to one decimal. */
+export function gbifValueRangeToken(lo: number, hi: number, metric: GbifMetric): string {
+  if (metric === "pctNew") {
+    const r = (v: number) => +Math.min(100, Math.max(0, v)).toFixed(1);
+    return `${r(lo)}~${r(hi)}`;
+  }
+  const a = Math.max(0, Math.ceil(lo - 1e-9)), b = Math.max(a, Math.floor(hi + 1e-9));
+  return `${a}~${b}`;
+}
+/** Each bucket's values, inclusive (open-ended ones to Infinity), for overlaps and drawing. */
+export function gbifBucketInterval(bucket: string, metric: GbifMetric): { lo: number; hi: number } | null {
+  const table: Record<string, [number, number]> = metric === "pctNew"
+    ? { "0%": [0, 0], "<10%": [0, 10], "10-25%": [10, 25], "25-50%": [25, 50], "50%+": [50, 100] }
+    : { "0": [0, 0], "1-10": [1, 10], "11-100": [11, 100], "101-1K": [101, 1000], "1K-10K": [1001, 10000], "10K+": [10001, Infinity] };
+  const t = table[bucket];
+  return t ? { lo: t[0], hi: t[1] } : null;
+}
+/** A selection value's interval: a range's own, or its bucket's. */
+export const gbifSelectionInterval = (v: string, metric: GbifMetric) => parseGbifValueRange(v) ?? gbifBucketInterval(v, metric);
+/** Does a value pass a selection (any of its buckets or ranges)? */
+export function inGbifSelection(value: number | null, metric: GbifMetric, sel: ReadonlySet<string>): boolean {
+  if (value == null) return false;
+  const b = gbifBucket(value, metric);
+  if (b != null && sel.has(b)) return true;
+  for (const v of sel) {
+    const r = parseGbifValueRange(v);
+    if (r && value >= r.lo && value <= r.hi) return true;
+  }
+  return false;
+}
+/** The chart's buckets a selection covers, for its bars: its buckets, and those its ranges overlap. */
+export function gbifSelectedBuckets(sel: ReadonlySet<string>, metric: GbifMetric): Set<string> {
+  const out = new Set<string>();
+  for (const v of sel) {
+    const r = parseGbifValueRange(v);
+    if (!r) { out.add(v); continue; }
+    for (const b of gbifBucketsFor(metric)) {
+      const i = gbifBucketInterval(b, metric)!;
+      if (i.lo <= r.hi && i.hi >= r.lo) out.add(b);
+    }
+  }
+  return out;
+}
+const compact = (n: number) => new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(n);
+/** A selection value for a chip: a bucket as is, a range as "530–3.6M" or "12–40%". */
+export function gbifSelectionLabel(v: string, metric: GbifMetric): string {
+  const r = parseGbifValueRange(v);
+  if (!r) return v;
+  return metric === "pctNew" ? `${r.lo}–${r.hi}%` : `${compact(r.lo)}–${compact(r.hi)}`;
+}
+
 /** Does a species pass every GBIF range selection (except `skip`, the chart's own)? */
 export function matchesGbifRanges(s: GbifRecordCounts, ranges: GbifRanges, skip?: GbifRangeKey): boolean {
   for (const key of GBIF_RANGE_KEYS) {
     const sel = ranges[key];
     if (key === skip || sel.size === 0) continue;
-    const b = gbifBucket(gbifMetricValue(s, key), gbifKeyParts(key).metric);
-    if (b == null || !sel.has(b)) return false;
+    if (!inGbifSelection(gbifMetricValue(s, key), gbifKeyParts(key).metric, sel)) return false;
   }
   return true;
 }

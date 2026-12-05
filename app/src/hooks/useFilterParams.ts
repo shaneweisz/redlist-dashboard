@@ -94,11 +94,30 @@ const FILTER_RANKS: FilterRank[] = ["class", "order", "family", "genus", "specie
  * carries the boxes' meaning ("assessed 10-16 years ago, 1K-250K new
  * records"), not a frozen list. In the URL: `tbox=x0,x1,y0,y1;...`,
  * `tadd=key,...`, `tdel=key,...`.
+ *
+ * A box drawn on the reassessment triage isn't kept here: it sets filters
+ * (RedListView's onTriageBoxChange): the Assessment Year filter (a month
+ * range) and the GBIF selection it plots (a value range), or on a categorical
+ * y axis that field's own filter. Boxes here are the first-assessment
+ * triage's, and older links'.
  */
-export interface TriageRect { x0: number; x1: number; y0: number; y1: number }
+export interface TriageRect {
+  x0: number; x1: number; y0: number; y1: number;
+  /** As drawn on a categorical axis: the row keys it covers, on its way to becoming filters. */
+  rows?: string[];
+}
 export interface TriageSelection { rects: TriageRect[]; add: string[]; del: string[] }
 /** The selection's URL params: a view switch drops them (page.tsx). */
 export const TRIAGE_SELECTION_PARAMS = ["tbox", "tadd", "tdel"] as const;
+/**
+ * The reassessment triage's y axis when it isn't a GBIF metric: one row per
+ * value of a many-valued field (a person or institution credited on species'
+ * latest assessments, a country, an FAO area, a realm), each species dotted
+ * in every row it has, so each row shows how long ago its species were
+ * assessed. A box there sets filters rather than a selection. In the URL: `tyg=`.
+ */
+export const TRIAGE_GROUPS = ["assessors", "reviewers", "facilitators", "institutions", "countries", "ocean", "realm"] as const;
+export type TriageGroup = (typeof TRIAGE_GROUPS)[number];
 
 function parseTriageSelection(p: URLSearchParams): TriageSelection | null {
   const rects: TriageRect[] = [];
@@ -108,7 +127,8 @@ function parseTriageSelection(p: URLSearchParams): TriageSelection | null {
   }
   const list = (k: string) => (p.get(k) ?? "").split(",").filter(Boolean);
   const add = list("tadd"), del = list("tdel");
-  return rects.length || add.length ? { rects, add, del } : null;
+  // Dots ⌘-clicked out alone are a selection too: out of the triage's filters.
+  return rects.length || add.length || del.length ? { rects, add, del } : null;
 }
 /** Plot units to 3 decimals: a box's edges to well under a pixel. */
 const roundTriage = (v: number) => Math.round(v * 1000) / 1000;
@@ -130,7 +150,7 @@ export const OWN_PARAM_NAMES = [
   "assessors", "reviewers", "facilitators", "contributors", "institutions",
   "search", "outdated",
   "species", "tab", "sort", "dir", "sort2", "dir2", "mapview", "mapsort", "mapdir",
-  ...TRIAGE_SELECTION_PARAMS, "ty", "tyn",
+  ...TRIAGE_SELECTION_PARAMS, "ty", "tyn", "tyg",
   GBIF_RECORDS_PARAM, GBIF_CHART_PARAM,
   ...Object.values(GBIF_RANGE_PARAM),
 ];
@@ -416,6 +436,7 @@ export function parseParams(search: string) {
     triage: parseTriageSelection(p),
     triageKey: p.get("ty") && (GBIF_RANGE_KEYS as readonly string[]).includes(p.get("ty")!) ? (p.get("ty") as GbifRangeKey) : undefined,
     triageNeMode: p.get("tyn") ? parseGbifRecordMode(p.get("tyn")) : undefined,
+    triageGroup: (TRIAGE_GROUPS as readonly string[]).includes(p.get("tyg") ?? "") ? (p.get("tyg") as TriageGroup) : undefined,
   };
 }
 
@@ -501,6 +522,7 @@ export function buildQs(state: {
   triage?: TriageSelection | null;
   triageKey?: GbifRangeKey;
   triageNeMode?: GbifRecordMode;
+  triageGroup?: TriageGroup;
 }): string {
   const p = new URLSearchParams();
   if (state.viewMode === "new-assessments") p.set("view", "new-assessments");
@@ -572,12 +594,14 @@ export function buildQs(state: {
   if (state.mapSortDirection === "asc") p.set("mapdir", "asc");
   if (state.triage) {
     const { rects, add, del } = state.triage;
-    if (rects.length) p.set("tbox", rects.map((r) => [r.x0, r.x1, r.y0, r.y1].map(roundTriage).join(",")).join(";"));
+    const kept = rects.filter((r) => !r.rows);
+    if (kept.length) p.set("tbox", kept.map((r) => [r.x0, r.x1, r.y0, r.y1].map(roundTriage).join(",")).join(";"));
     if (add.length) p.set("tadd", add.join(","));
     if (del.length) p.set("tdel", del.join(","));
   }
   if (state.triageKey) p.set("ty", state.triageKey);
   if (state.triageNeMode) p.set("tyn", state.triageNeMode);
+  if (state.triageGroup) p.set("tyg", state.triageGroup);
   const qs = prettifyQs(p.toString());
   return qs ? `?${qs}` : "";
 }
@@ -1270,12 +1294,13 @@ export function useFilterParams() {
   // The triage y axis (reassessment key, first-assessment record mode); a
   // change drops the selection, whose boxes are in the old axis' units.
   const setTriageAxis = useCallback(
-    (axis: { key?: GbifRangeKey; neMode?: GbifRecordMode }) => {
+    (axis: { key?: GbifRangeKey; neMode?: GbifRecordMode; group?: TriageGroup | undefined }) => {
       setState(prev => {
         const next = {
           ...prev,
           ...("key" in axis ? { triageKey: axis.key } : {}),
           ...("neMode" in axis ? { triageNeMode: axis.neMode } : {}),
+          ...("group" in axis ? { triageGroup: axis.group } : {}),
           triage: null,
         };
         queueMicrotask(() => syncUrl(next, false));
@@ -1459,6 +1484,7 @@ export function useFilterParams() {
     triageSelection: state.triage ?? null,
     triageKey: state.triageKey,
     triageNeMode: state.triageNeMode,
+    triageGroup: state.triageGroup,
     selectedAssessmentCounts: state.assessmentCounts,
     selectedSystems: state.systems,
     selectedPopulationTrends: state.populationTrends,
