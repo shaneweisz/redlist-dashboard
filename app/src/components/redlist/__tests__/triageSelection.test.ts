@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { inTriageSelection, inTriageRect, triageTest } from "../PriorityScatter";
+import { assessmentYearsForSpan, inTriageSelection, inTriageRect, triageTest } from "../PriorityScatter";
 
 describe("triage selection membership", () => {
   const box = { x0: 10, x1: 20, y0: 2, y1: 4 }; // log10(count + 1) from 2 to 4: ~99 to ~9,999
@@ -23,5 +23,16 @@ describe("triage selection membership", () => {
     const t = triageTest({ rects: [], add: ["x"], del: [] });
     expect(inTriageSelection(t, "x", NaN, NaN, "log")).toBe(true);
     expect(inTriageSelection(t, "y", NaN, NaN, "log")).toBe(false);
+  });
+});
+
+describe("a categorical box's years as Assessment Year filter keys", () => {
+  const now = new Date("2026-12-05T00:00:00Z");
+  it("covers every calendar year the span touches, oldest first", () => {
+    expect(assessmentYearsForSpan(8, 12, now)).toEqual(["2014", "2015", "2016", "2017", "2018"]);
+  });
+  it("takes the span either way round, and clamps a negative start to now", () => {
+    expect(assessmentYearsForSpan(12, 8, now)).toEqual(assessmentYearsForSpan(8, 12, now));
+    expect(assessmentYearsForSpan(-0.4, 0.5, now)).toEqual(["2026"]);
   });
 });

@@ -36,7 +36,7 @@ import { speciesMatchesNode, getNodeDef, getViewRootForNode, findNode, matchesBr
 import { dynamicNodeDisplayName } from "@/lib/dynamic-taxon";
 import { search } from "@/lib/search-shards/client";
 import ReviewerChart from "./ReviewerChart";
-import PriorityScatter, { inTriageRowSelection, inTriageSelection, rowY, triageTest, type PriorityBox, type PriorityPoint, type TriageRect, type TriageRow, type TriageSelection, type YScale } from "./PriorityScatter";
+import PriorityScatter, { assessmentYearsForSpan, inTriageRowSelection, inTriageSelection, rowY, triageTest, type PriorityBox, type PriorityPoint, type TriageRect, type TriageRow, type TriageSelection, type YScale } from "./PriorityScatter";
 import { CHART_SELECT_CLASS, CHART_SEGMENTED_CLASS, ChartChip, ChartPager, chartControlClass, chartSegmentClass, CHART_MENU_PANEL_CLASS } from "./chart-controls";
 import { ColLink, linkNames, NoMatchLine } from "@/components/redlist/revision-links";
 import { REVISION_BARS, visibleBars, barForReason, acceptedNameSentence, GENUS_DIFFERS_REASON, RENAMED_REASON, REVISION_REASON_SHORT, REVISION_REASON_SUMMARY, revisionReasons, matchesRevisionFilter, isFlagged, colUrl, colDatasetUrl, colTaxonUrl, splitSummary, lumpSentence, type SplitSummary, newRevisionTally, tallyRevision, barTotal, REVISION_CAVEAT, colReleaseNote, type ColRevision } from "@/lib/col-revision";
@@ -1370,6 +1370,17 @@ function chipSelection<T>(prev: Set<T>, value: T, e: React.MouseEvent): Set<T> {
 const GBIF_METRICS: readonly GbifMetric[] = ["total", "new", "pctNew"];
 /** The triage scatter's y metric, spelt out (its axis title is "GBIF records: [this ▾]"). */
 const TRIAGE_METRIC_LABEL: Record<GbifMetric, string> = { total: "Total", new: "New since assessment", pctNew: "% new since assessment" };
+/** Selected years as runs of consecutive years, newest first, each newest first: {2014..2016, 2021} → [["2021"], ["2016", "2015", "2014"]]. */
+function yearRuns(years: Iterable<string>): string[][] {
+  const sorted = [...years].sort((a, b) => Number(b) - Number(a));
+  const runs: string[][] = [];
+  for (const y of sorted) {
+    const last = runs[runs.length - 1];
+    if (last && Number(last[last.length - 1]) - Number(y) === 1) last.push(y);
+    else runs.push([y]);
+  }
+  return runs;
+}
 /** 1234 → "1.2K", 250000 → "250K": a triage chip's record counts. */
 const compactCount = (n: number) => new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(n);
 /** The reassessment triage's categorical y axes, as its picker names them, and their rows' noun. */
@@ -5744,17 +5755,39 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
     if (onHome) setSelectedTaxa(new Set(["all"]));
     else if (onCountryView) exitLayoutModeForTaxon("all", "country");
   };
-  const onTriageBoxChange = (sel: TriageSelection | null) => { if (sel) triageLeaveHome(); setTriageSelection(sel); };
+  const onTriageBoxChange = (sel: TriageSelection | null, opts?: { add: boolean }) => {
+    if (sel) triageLeaveHome();
+    const drawn = sel?.rects.find((r) => r.rows);
+    if (sel && drawn && triageFacet) {
+      // A box on a categorical axis is just filters: its rows go to the
+      // field's own filter (as a row click), its span to the Assessment Year
+      // filter, so it reads as ordinary chips and its link says what it
+      // means in dates. ⌘/Ctrl adds both to the filters already there. A box
+      // across the whole x axis leaves the years alone. Dots ⌘-clicked in or
+      // out stay the triage selection.
+      const rows = drawn.rows!;
+      const add = opts?.add ?? false;
+      triageFacet.set((prev: Set<string>) => {
+        const sameKind = [...prev].every((k) => rows.every((r) => isFaoCode(k) === isFaoCode(r)));
+        return add && sameKind ? new Set([...prev, ...rows]) : new Set(rows);
+      });
+      const wholeSpan = drawn.x0 <= 0.05 && drawn.x1 >= priorityExtent.maxYears;
+      if (!wholeSpan) {
+        const years = assessmentYearsForSpan(drawn.x0, drawn.x1);
+        setSelectedAssessmentYears((prev) => (add ? new Set([...prev, ...years]) : new Set(years)));
+      } else if (!add) setSelectedAssessmentYears(new Set());
+      const rest = { rects: sel.rects.filter((r) => !r.rows), add: sel.add, del: sel.del };
+      setTriageSelection(rest.rects.length || rest.add.length ? rest : null);
+      return;
+    }
+    setTriageSelection(sel);
+  };
   /** A triage box in words, for its chip: the box's fields and limits rather
-   *  than its plot units ("Kennerley, R. +4 · assessed 9–12 yrs ago",
-   *  "assessed 10–16 yrs ago · 1K–250K new records"). */
+   *  than its plot units ("assessed 10–16 yrs ago · 1K–250K new records").
+   *  (A categorical axis' boxes become ordinary filter chips instead.) */
   const triageRectLabel = (r: TriageRect): string => {
     const yrs = (v: number) => `${+Math.max(0, v).toFixed(v < 10 ? 1 : 0)}`;
     const span = `${isNewAssessments ? "described" : "assessed"} ${yrs(r.x0)}–${yrs(r.x1)} yrs ago`;
-    if (r.rows) {
-      const labels = r.rows.map((k) => triageFacet?.label(k) ?? k);
-      return `${labels.length > 2 ? `${labels[0]} +${labels.length - 1}` : labels.join(", ")} · ${span}`;
-    }
     if (triageScale === "pct") return `${span} · ${Math.max(0, Math.round(r.y0))}–${Math.min(100, Math.round(r.y1))}% new records`;
     const count = (y: number) => compactCount(Math.max(0, Math.round(10 ** y - 1)));
     const what = isNewAssessments ? "records" : gbifKeyParts(priorityKey).metric === "new" ? "new records" : "total records";
@@ -7081,13 +7114,15 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
                 <span className="text-sm">×</span>
               </button>
             ))}
-            {!isNewAssessments && Array.from(selectedAssessmentYears).sort((a, b) => Number(b) - Number(a)).map(year => (
+            {/* Consecutive years as one chip ("Assessed 2014–2018", as a triage
+                box sets them); × removes the run. */}
+            {!isNewAssessments && yearRuns(selectedAssessmentYears).map(run => (
               <button
-                key={`ay-${year}`}
-                onClick={() => setSelectedAssessmentYears(prev => { const next = new Set(prev); next.delete(year); return next; })}
+                key={`ay-${run[0]}`}
+                onClick={() => setSelectedAssessmentYears(prev => { const next = new Set(prev); run.forEach(y => next.delete(y)); return next; })}
                 className="px-3 py-1.5 text-sm font-medium rounded-full bg-blue-100 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400 flex items-center gap-1 hover:opacity-80"
               >
-                Assessed {year}
+                Assessed {run.length > 1 ? `${run[run.length - 1]}–${run[0]}` : run[0]}
                 <span className="text-sm">×</span>
               </button>
             ))}
@@ -7360,7 +7395,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
                 key={`triage-${i}`}
                 type="button"
                 onClick={() => removeTriagePart({ rect: i })}
-                title={r.rows ? `${triageTitle} box: ${r.rows.map((k) => triageFacet?.label(k) ?? k).join("; ")}` : `${triageTitle} box`}
+                title={`${triageTitle} box`}
                 className="px-3 py-1.5 text-sm font-medium rounded-full bg-zinc-800 text-white dark:bg-zinc-200 dark:text-zinc-900 flex items-center gap-1 hover:opacity-80"
               >
                 {triageRectLabel(r)}

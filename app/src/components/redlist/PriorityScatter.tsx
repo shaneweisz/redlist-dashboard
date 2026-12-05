@@ -19,7 +19,8 @@
  * assessor, a country, …; the caller pages through them), each species dotted
  * once in every row it has, with a tick at the row's median age, so you can
  * read how long ago each row's species were assessed. Plot y is then in row
- * units (row i of n spans n-1-i..n-i), and a box names the rows it covers.
+ * units (row i of n spans n-1-i..n-i), and a box dragged there names the
+ * rows it covers (TriageRect.rows) for the caller to turn into filters.
  *
  * Canvas rather than SVG: "All species" is ~175k dots. Hover and the drag box
  * are DOM overlays, so the canvas only redraws when the data or box changes.
@@ -60,6 +61,19 @@ export interface PriorityPoint {
 /** A selection as drawn: boxes in plot units (⌘/Ctrl-drag adds one), and
  *  dots ⌘/Ctrl-clicked in or out of them. Kept in the URL (useFilterParams). */
 export type { TriageSelection, TriageRect } from "@/hooks/useFilterParams";
+/**
+ * The calendar years a span of "years since assessed" covers, as the
+ * Assessment Year filter's keys: a box from 8 to 12 years ago, drawn in
+ * December 2026, covers assessments from December 2014 to December 2018,
+ * so 2014-2018. Snapping to whole years makes it a little wider than drawn,
+ * but it reads as dates and doesn't drift as time passes.
+ */
+export function assessmentYearsForSpan(x0: number, x1: number, now: Date = new Date()): string[] {
+  const YEAR_MS = 365.2425 * 86_400_000;
+  const from = new Date(now.getTime() - Math.max(x0, x1) * YEAR_MS).getUTCFullYear();
+  const to = new Date(now.getTime() - Math.max(0, Math.min(x0, x1)) * YEAR_MS).getUTCFullYear();
+  return Array.from({ length: Math.max(0, to - from + 1) }, (_, i) => String(from + i));
+}
 /** A selection with its species worked out (see inTriageSelection): what the scatter draws. */
 export interface PriorityBox extends TriageSelection { keys: ReadonlySet<string> }
 
@@ -166,7 +180,9 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
   showNewRecords?: boolean;
   box: PriorityBox | null;
   /** The selection as drawn, or null for none; the caller works out its species (`box`). */
-  onBoxChange: (sel: TriageSelection | null) => void;
+  /** `add`: ⌘/Ctrl was held, adding the new box rather than replacing. On a
+   *  categorical axis the new (last) box carries its rows (TriageRect.rows). */
+  onBoxChange: (sel: TriageSelection | null, opts?: { add: boolean }) => void;
   /** Clicking a dot: page and scroll the species table to this species. `added`: a ⌘/Ctrl-click that just added it to the selection. */
   onPointClick: (key: string, added?: boolean) => void;
   selectedKey?: string | null;
@@ -407,9 +423,9 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
       if (drag.add && box) {
         // Added to the selection: a dot ⌘-clicked out but inside the new box is back in.
         const inR = new Set(points.filter((p) => pointInRect(p, r, yScale)).map((p) => p.key));
-        onBoxChange({ rects: [...box.rects, r], add: box.add, del: box.del.filter((k) => !inR.has(k)) });
+        onBoxChange({ rects: [...box.rects, r], add: box.add, del: box.del.filter((k) => !inR.has(k)) }, { add: true });
       } else {
-        onBoxChange({ rects: [r], add: [], del: [] });
+        onBoxChange({ rects: [r], add: [], del: [] }, { add: drag.add });
       }
       return;
     }
@@ -447,24 +463,9 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
     const cy = (v: number) => Math.min(Math.max(v, M.top - EDGE), M.top + plotH + EDGE);
     return { left: cx(l), top: cy(t), width: cx(r) - cx(l), height: cy(b) - cy(t) };
   };
-  // A categorical box is drawn over each run of its rows on this page.
+  // (A categorical axis' boxes become filters as they're drawn: none to draw.)
   const boxPxs = box && width > 0
-    ? box.rects.flatMap((r) => {
-      if (!r.rows) return [toRect(scales.sx(r.x0), scales.sy(r.y1), scales.sx(r.x1), scales.sy(r.y0))];
-      if (!rowMode) return [];
-      const want = new Set(r.rows), out: ReturnType<typeof toRect>[] = [];
-      let start = -1;
-      rows!.forEach((row, i) => {
-        const inBox = want.has(row.key);
-        if (inBox && start < 0) start = i;
-        if (start >= 0 && (!inBox || i === rows!.length - 1)) {
-          const end = inBox ? i : i - 1;
-          out.push(toRect(scales.sx(r.x0), scales.sy(rowY(start, scales.yMax) + 0.5), scales.sx(r.x1), scales.sy(rowY(end, scales.yMax) - 0.5)));
-          start = -1;
-        }
-      });
-      return out;
-    }) : [];
+    ? box.rects.filter((r) => !r.rows).map((r) => toRect(scales.sx(r.x0), scales.sy(r.y1), scales.sx(r.x1), scales.sy(r.y0))) : [];
   const dragPx = drag
     ? toRect(Math.min(drag.x0, drag.x1), Math.min(drag.y0, drag.y1), Math.max(drag.x0, drag.x1), Math.max(drag.y0, drag.y1)) : null;
 

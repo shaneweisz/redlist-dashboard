@@ -1216,28 +1216,6 @@ describe("triage selection in the URL", () => {
     expect(mergeParamsIntoSearch("?taxa=mammals&tyg=assessors", { ...parsed, triageGroup: undefined, triage: null })).toBe("?taxa=mammals");
   });
 
-  it("round-trips a categorical box by its rows' names, alongside a y-range box", () => {
-    const sel = {
-      rects: [
-        { x0: 9, x1: 12.5, y0: 0, y1: 0, rows: ["Kennerley, R.", "Cassola, F."] },
-        { x0: 1, x1: 2, y0: 0, y1: 1 },
-        { x0: 0, x1: 3, y0: 0, y1: 0, rows: ["GB"] },
-      ],
-      add: [], del: [],
-    };
-    const qs = buildQs({ ...parseParams(""), triage: sel, triageGroup: "assessors" });
-    const out = new URLSearchParams(qs);
-    expect(out.get("tbox")).toBe("9,12.5;1,2,0,1;0,3");
-    expect(out.get("trows")).toBe("Kennerley, R.|Cassola, F.;GB");
-    expect(parseParams(qs).triage).toEqual(sel);
-    // Through the page's own URL merge, too (names with commas and spaces).
-    expect(parseParams(mergeParamsIntoSearch("", { ...parseParams(""), triage: sel })).triage).toEqual(sel);
-  });
-
-  it("drops a categorical box with no rows", () => {
-    expect(parseParams("?tbox=9,12").triage).toBeNull();
-  });
-
   it("survives a taxa change's species reset (home's box carries to All Species)", () => {
     // A taxa navigation's SPECIES_SCOPED_RESET leaves it (home → All Species
     // keeps a box made on home); RedListView's clearAllFilters drops it.
