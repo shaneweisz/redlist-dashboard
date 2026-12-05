@@ -13,7 +13,8 @@ import LiteratureTimeline from "../LiteratureTimeline";
 import { literatureColumnNote, literatureSearchUrl, literatureLinkHref, LITERATURE_LINK_NOTE } from "@/lib/literature";
 import { GBIF_CHECKLIST_KEY, gbifOccurrenceParams } from "@/lib/gbif";
 import { DEFAULT_GBIF_RECORD_MODE, GBIF_RECORD_MODES, GBIF_RECORD_MODE_LABEL, gbifRecordCount, gbifRecordsSinceAssessment, sinceAssessmentStart, type GbifRecordMode,
-  GBIF_RANGE_KEYS, GBIF_METRIC_LABEL, gbifRangeKeyLabel, gbifKeyParts, gbifBucketsFor, gbifBucket, gbifMetricValue, matchesGbifRanges, hasGbifRanges, type GbifRangeKey, type GbifMetric } from "@/lib/gbif-records";
+  GBIF_RANGE_KEYS, GBIF_METRIC_LABEL, gbifRangeKeyLabel, gbifKeyParts, gbifBucketsFor, gbifBucket, gbifMetricValue, matchesGbifRanges, hasGbifRanges, gbifSelectedBuckets, gbifSelectionLabel, gbifSelectionInterval, gbifValueRangeToken, inGbifSelection, type GbifRangeKey, type GbifMetric } from "@/lib/gbif-records";
+import { assessmentRangeForYearsAgo, assessmentSelectionYears, assessmentValueLabel, assessmentValueYearsAgo, inAssessmentSelection, parseAssessmentRange } from "@/lib/assessment-date-range";
 import { countNoteText } from "@/lib/count-note";
 import { MATCH_BARS, GROUP_COLOR, GROUP_TITLE, matchesMatchFilter, newMatchTally, tallyMatch, isFlagged as isMatchFlagged, isExact as isExactMatch, barLabel, barGroup, assessedHere, checklistBankUrl, type SpeciesMatch, type MatchGroup, type MatchReview, type SuggestedRecord } from "@/lib/gbif-match";
 import { DATA_VERSIONS } from "@/lib/data/data-versions";
@@ -36,7 +37,7 @@ import { speciesMatchesNode, getNodeDef, getViewRootForNode, findNode, matchesBr
 import { dynamicNodeDisplayName } from "@/lib/dynamic-taxon";
 import { search } from "@/lib/search-shards/client";
 import ReviewerChart from "./ReviewerChart";
-import PriorityScatter, { assessmentYearsForSpan, inTriageRowSelection, inTriageSelection, rowY, triageTest, type PriorityBox, type PriorityPoint, type TriageRect, type TriageRow, type TriageSelection, type YScale } from "./PriorityScatter";
+import PriorityScatter, { inTriageRowSelection, toPlotY, inTriageSelection, rowY, triageTest, type PriorityBox, type PriorityPoint, type TriageRect, type TriageRow, type TriageSelection, type YScale } from "./PriorityScatter";
 import { CHART_SELECT_CLASS, CHART_SEGMENTED_CLASS, ChartChip, ChartPager, chartControlClass, chartSegmentClass, CHART_MENU_PANEL_CLASS } from "./chart-controls";
 import { ColLink, linkNames, NoMatchLine } from "@/components/redlist/revision-links";
 import { REVISION_BARS, visibleBars, barForReason, acceptedNameSentence, GENUS_DIFFERS_REASON, RENAMED_REASON, REVISION_REASON_SHORT, REVISION_REASON_SUMMARY, revisionReasons, matchesRevisionFilter, isFlagged, colUrl, colDatasetUrl, colTaxonUrl, splitSummary, lumpSentence, type SplitSummary, newRevisionTally, tallyRevision, barTotal, REVISION_CAVEAT, colReleaseNote, type ColRevision } from "@/lib/col-revision";
@@ -558,7 +559,9 @@ type FilterAxis =
   | "search" | "categories" | "countries" | "years" | "assessmentYears" | "obs"
   | "assessmentCounts" | "systems" | "trends" | "movement" | "threats" | "criteria"
   | "habitat" | "endemics" | "growthForms" | "assessors" | "reviewers" | "facilitators"
-  | "contributors" | "institutions" | "revision" | "priority";
+  | "contributors" | "institutions" | "revision" | "priority"
+  // The GBIF selection the reassessment triage plots (priorityKey), its own y axis.
+  | "triageGbif";
 
 // Species-table column classes. Deliberately the same treatment as the taxa summary
 // table above it (TaxaSummary's numericThClasses and friends): sentence-case bold
@@ -604,6 +607,11 @@ const skipSet = (...axes: FilterAxis[]): ReadonlySet<FilterAxis> => new Set(axes
 const SKIP_YEARS = skipSet("years", "assessmentYears");
 const SKIP_OBS = skipSet("obs");
 const SKIP_PRIORITY = skipSet("priority");
+// The reassessment triage skips the filters on its own axes, so it can show
+// (dimmed) what they leave out: a box there sets the Assessment Year filter
+// and, on the GBIF y axis, the GBIF selection it plots.
+const SKIP_TRIAGE = skipSet("priority", "assessmentYears", "triageGbif");
+const SKIP_TRIAGE_ROWS = skipSet("priority", "assessmentYears");
 /** Wide enough for the Reassessment Triage sidebar beside a main column of ~900px
  *  or more. 1400px takes in common laptops (1440, 1470, 1512 CSS px); narrower,
  *  the chart stays in More Filters. Keep in step with the min-[1400px] widths
@@ -2288,11 +2296,11 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
   }, [selectedYearRanges]);
 
   // Helper to check if species matches specific assessment year(s) filter
+  // Its values are years (the chart's bars) or month ranges (a triage box): lib/assessment-date-range.
   const matchesAssessmentYearFilter = useCallback((assessmentDate: string | null, years: Set<string> = selectedAssessmentYears): boolean => {
     if (years.size === 0) return true;
     if (!assessmentDate) return false;
-    const year = String(new Date(assessmentDate).getFullYear());
-    return years.has(year);
+    return inAssessmentSelection(assessmentDate, years);
   }, [selectedAssessmentYears]);
 
   // Helper to check if species matches GBIF observation range filter
@@ -2884,7 +2892,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
     // assessment date to compare against.
     if (!skip.has("years") && s.category !== "NE" && selectedYearRanges.size > 0 && !matchesYearRangeFilter(s.assessment_date, selectedYearRanges)) return false;
     if (!skip.has("assessmentYears") && s.category !== "NE" && selectedAssessmentYears.size > 0 && !matchesAssessmentYearFilter(s.assessment_date, selectedAssessmentYears)) return false;
-    if (!matchesGbifFilters(s, skip.has("obs") ? gbifChartKey : undefined)) return false;
+    if (!matchesGbifFilters(s, skip.has("obs") ? gbifChartKey : skip.has("triageGbif") ? priorityKey : undefined)) return false;
     if (!skip.has("assessmentCounts") && selectedAssessmentCounts.size > 0 && !matchesAssessmentCountFilter(s.assessment_count, selectedAssessmentCounts)) return false;
     if (!skip.has("systems") && selectedSystems.size > 0 && !s.systems?.some(sys => selectedSystems.has(sys))) return false;
     if (!skip.has("trends") && selectedPopulationTrends.size > 0 && (!s.population_trend || !selectedPopulationTrends.has(s.population_trend))) return false;
@@ -2903,7 +2911,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
     if (!skip.has("priority") && !matchesPriorityBox(s)) return false;
     return true;
   }, [matchesSearch, selectedCategories, selectedCountries, selectedYearRanges, matchesYearRangeFilter,
-      selectedAssessmentYears, matchesAssessmentYearFilter, gbifChartKey, matchesGbifFilters,
+      selectedAssessmentYears, matchesAssessmentYearFilter, gbifChartKey, priorityKey, matchesGbifFilters,
       selectedAssessmentCounts, matchesAssessmentCountFilter, selectedSystems, selectedPopulationTrends,
       selectedMovementPatterns, matchesThreatFilter, selectedCriteria, endemicsOnly, selectedGrowthForms,
       matchesAssessorsFilter, matchesHabitatFilter, matchesReviewersFilter, matchesFacilitatorsFilter,
@@ -3027,7 +3035,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
     const eligible: { s: Species; years: number; keys: string[] }[] = [];
     for (const s of source) {
       const years = assessedYearsAgo(s);
-      if (years == null || (!summaryTriage && !matchesFilters(s, SKIP_PRIORITY))) continue;
+      if (years == null || (!summaryTriage && !matchesFilters(s, SKIP_TRIAGE_ROWS))) continue;
       const keys = triageFacet.keys(s);
       if (!keys.length) continue;
       eligible.push({ s, years, keys });
@@ -3077,7 +3085,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
     }
     for (const s of source) {
       const p = priorityOf(s, priorityKey);
-      if (!p || (!summaryTriage && !matchesFilters(s, SKIP_PRIORITY))) continue;
+      if (!p || (!summaryTriage && !matchesFilters(s, SKIP_TRIAGE))) continue;
       out.push({
         key: s.species_key, name: s.scientific_name, commonName: s.common_name, category: s.category,
         taxon: s.taxon_id, total: gbifRecordCount(s, mode), newRecords: gbifRecordsSinceAssessment(s, mode),
@@ -3145,19 +3153,52 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
   // Distinct species, over every page: on a categorical axis a species has a
   // dot in each of its rows, and a box's rows may be on other pages.
   const triageSpeciesCount = triageRowData ? triageRowData.eligible.length : triagePoints.length;
+  // The reassessment triage's box is its filters: the Assessment Year filter
+  // across, and on the GBIF y axis the GBIF selection it plots up (the dots
+  // skip both, SKIP_TRIAGE, so it can show what they leave out, dimmed). Drawn
+  // as the cross of their values' spans; either alone spans the other axis.
+  const triageGbifSel = !isNewAssessments && !triageFacet ? gbifRanges[priorityKey] : null;
+  const triageRangesActive = !isNewAssessments && (selectedAssessmentYears.size > 0 || (triageGbifSel?.size ?? 0) > 0);
+  const triageRangeRects = useMemo((): TriageRect[] => {
+    if (!triageRangesActive) return [];
+    const xs = selectedAssessmentYears.size
+      ? [...selectedAssessmentYears].map((v) => assessmentValueYearsAgo(v)).filter((x): x is { x0: number; x1: number } => x != null)
+      : [{ x0: -1, x1: 1e6 }];
+    const metric = gbifKeyParts(priorityKey).metric;
+    const ys = triageGbifSel?.size
+      ? [...triageGbifSel].map((v) => gbifSelectionInterval(v, metric)).filter((i): i is { lo: number; hi: number } => i != null)
+        .map((i) => ({ y0: toPlotY(i.lo, triageScale), y1: toPlotY(Math.min(i.hi, 1e12), triageScale) }))
+      : [{ y0: -1e6, y1: 1e6 }];
+    return xs.flatMap((x) => ys.map((y) => ({ ...x, ...y })));
+  }, [triageRangesActive, selectedAssessmentYears, triageGbifSel, priorityKey, triageScale]);
   /** The selection with its plotted species, for the scatter to draw. */
   const priorityBox = useMemo((): PriorityBox | null => {
-    if (!triageSelection || !triageT) return null;
+    if (isNewAssessments) {
+      if (!triageSelection || !triageT) return null;
+      const keys = new Set<string>();
+      for (const p of triagePoints) if (inTriageSelection(triageT, p.key, p.years, p.value, triageScale)) keys.add(p.key);
+      return { ...triageSelection, keys };
+    }
+    if (!triageRangesActive && !triageSelection) return null;
+    const metric = gbifKeyParts(priorityKey).metric;
+    const inRanges = (date: string | null, value: number | null) =>
+      matchesAssessmentYearFilter(date) && (!triageGbifSel?.size || inGbifSelection(value, metric, triageGbifSel));
     const keys = new Set<string>();
     if (triageRowData) {
       for (const { s, years, keys: rowKeys } of triageRowData.eligible) {
-        if (inTriageRowSelection(triageT, s.species_key, years, rowKeys)) keys.add(s.species_key);
+        if (inRanges(s.assessment_date, null) && (!triageT || inTriageRowSelection(triageT, s.species_key, years, rowKeys))) keys.add(s.species_key);
       }
     } else {
-      for (const p of triagePoints) if (inTriageSelection(triageT, p.key, p.years, p.value, triageScale)) keys.add(p.key);
+      for (const p of triagePoints) {
+        if (inRanges(p.assessmentDate ?? null, p.value) && (!triageT || inTriageSelection(triageT, p.key, p.years, p.value, triageScale))) keys.add(p.key);
+      }
     }
-    return { ...triageSelection, keys };
-  }, [triageSelection, triageT, triagePoints, triageScale, triageRowData]);
+    return {
+      rects: [...triageRangeRects, ...(triageSelection?.rects ?? [])],
+      add: triageSelection?.add ?? [], del: triageSelection?.del ?? [], keys,
+    };
+  }, [isNewAssessments, triageSelection, triageT, triagePoints, triageScale, triageRowData, triageRangesActive, triageRangeRects,
+    triageGbifSel, priorityKey, matchesAssessmentYearFilter]);
   const priorityInBox = priorityBox?.keys.size ?? 0;
   // Hovering anything a click would filter to previews it on the scatter:
   // only the matching dots are drawn. A summary table row (a taxon, or a
@@ -4199,7 +4240,8 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
   // "outdated" if it's on or before the cutoff year (coarser than the precise
   // isOutdated() threshold, since this chart only has year-level granularity).
   const assessmentYearSelectedItems = useMemo(() => {
-    if (selectedAssessmentYears.size > 0) return selectedAssessmentYears;
+    // A month range (from a triage box) lights the years it touches.
+    if (selectedAssessmentYears.size > 0) return assessmentSelectionYears(selectedAssessmentYears);
     if (!exactFilters.outdated) return selectedAssessmentYears;
     const cutoffYear = outdatedCutoffDate(dataAsOf).getFullYear();
     const wantOutdated = exactFilters.outdated === "yes";
@@ -4251,6 +4293,10 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
       }
     });
   };
+  /** The GBIF chart's selected bars: its buckets, and those a typed range (a triage box's) overlaps. */
+  const gbifChartSelectedItems = useMemo(
+    () => gbifSelectedBuckets(gbifRanges[gbifChartKey], gbifKeyParts(gbifChartKey).metric),
+    [gbifRanges, gbifChartKey]);
   // Handle GBIF observation range bar click
   const handleObsClick = (data: { payload?: { range?: string } }, event: React.MouseEvent) => {
     const range = data.payload?.range;
@@ -5636,7 +5682,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
       </div>
       <div className="flex flex-wrap items-center gap-1">
         {priorityBox && (
-          <button type="button" onClick={() => setTriageSelection(null)}
+          <button type="button" onClick={clearTriage}
             className={`inline-flex items-center gap-1 ${chartControlClass(true, "bg-zinc-800 text-white border-zinc-800 dark:bg-zinc-200 dark:text-zinc-900 dark:border-zinc-200")}`}>
             {priorityInBox.toLocaleString()} species selected <span aria-hidden>×</span>
           </button>
@@ -5755,32 +5801,55 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
     if (onHome) setSelectedTaxa(new Set(["all"]));
     else if (onCountryView) exitLayoutModeForTaxon("all", "country");
   };
+  /** Clear the triage: its selection, and on the reassessment triage the filters its box is. */
+  // (A declaration, so the triage's header above can use it.)
+  function clearTriage() {
+    setTriageSelection(null);
+    if (isNewAssessments) return;
+    setSelectedAssessmentYears(new Set());
+    if (!triageFacet) setGbifRanges(priorityKey, new Set());
+  }
   const onTriageBoxChange = (sel: TriageSelection | null, opts?: { add: boolean }) => {
-    if (sel) triageLeaveHome();
-    const drawn = sel?.rects.find((r) => r.rows);
-    if (sel && drawn && triageFacet) {
-      // A box on a categorical axis is just filters: its rows go to the
-      // field's own filter (as a row click), its span to the Assessment Year
-      // filter, so it reads as ordinary chips and its link says what it
-      // means in dates. ⌘/Ctrl adds both to the filters already there. A box
-      // across the whole x axis leaves the years alone. Dots ⌘-clicked in or
-      // out stay the triage selection.
-      const rows = drawn.rows!;
-      const add = opts?.add ?? false;
-      triageFacet.set((prev: Set<string>) => {
-        const sameKind = [...prev].every((k) => rows.every((r) => isFaoCode(k) === isFaoCode(r)));
-        return add && sameKind ? new Set([...prev, ...rows]) : new Set(rows);
-      });
-      const wholeSpan = drawn.x0 <= 0.05 && drawn.x1 >= priorityExtent.maxYears;
-      if (!wholeSpan) {
-        const years = assessmentYearsForSpan(drawn.x0, drawn.x1);
-        setSelectedAssessmentYears((prev) => (add ? new Set([...prev, ...years]) : new Set(years)));
-      } else if (!add) setSelectedAssessmentYears(new Set());
-      const rest = { rects: sel.rects.filter((r) => !r.rows), add: sel.add, del: sel.del };
-      setTriageSelection(rest.rects.length || rest.add.length ? rest : null);
+    if (isNewAssessments) { if (sel) triageLeaveHome(); setTriageSelection(sel); return; }
+    if (!sel) { clearTriage(); return; }
+    triageLeaveHome();
+    // Boxes from older links stay in the selection (a plain drag replaces them).
+    const legacy = triageSelection?.rects ?? [];
+    if (opts) {
+      // A box just drawn sets filters, each to the box's span on its axis:
+      // the Assessment Year filter to the months across it, and the GBIF
+      // selection it plots to the values up it, or on a categorical axis the
+      // field's own filter to its rows. A span across a whole axis sets
+      // nothing there. ⌘/Ctrl adds to the filters already there (so two boxes
+      // select every span of one with every span of the other).
+      const r = sel.rects[sel.rects.length - 1];
+      const add = opts.add;
+      const merge = (token: string) => (prev: Set<string>) => (add ? new Set([...prev, token]) : new Set([token]));
+      if (r.x0 <= 0.05 && r.x1 >= priorityExtent.maxYears) { if (!add) setSelectedAssessmentYears(new Set()); }
+      else setSelectedAssessmentYears(merge(assessmentRangeForYearsAgo(r.x0, r.x1)));
+      if (r.rows && triageFacet) {
+        const rows = r.rows;
+        triageFacet.set((prev: Set<string>) => {
+          const sameKind = [...prev].every((k) => rows.every((row) => isFaoCode(k) === isFaoCode(row)));
+          return add && sameKind ? new Set([...prev, ...rows]) : new Set(rows);
+        });
+      } else if (!triageFacet) {
+        const metric = gbifKeyParts(priorityKey).metric;
+        const top = triageScale === "pct" ? 100 : toPlotY(priorityExtent.maxValue, "log");
+        if (r.y0 <= 0 && r.y1 >= top) { if (!add) setGbifRanges(priorityKey, new Set()); }
+        else {
+          const value = (y: number) => (triageScale === "pct" ? y : 10 ** y - 1);
+          setGbifRanges(priorityKey, merge(gbifValueRangeToken(value(r.y0), value(r.y1), metric)));
+        }
+      }
+      const picks = { rects: add ? legacy : [], add: add ? sel.add : [], del: add ? sel.del : [] };
+      setTriageSelection(picks.rects.length || picks.add.length || picks.del.length ? picks : null);
       return;
     }
-    setTriageSelection(sel);
+    // A dot ⌘-clicked in or out. Under the box's filters only taking dots out
+    // (or back in) can work: the filters AND, so one outside them can't be added.
+    const next = { rects: legacy, add: triageRangesActive ? [] : sel.add, del: sel.del };
+    setTriageSelection(next.rects.length || next.add.length || next.del.length ? next : null);
   };
   /** A triage box in words, for its chip: the box's fields and limits rather
    *  than its plot units ("assessed 10–16 yrs ago · 1K–250K new records").
@@ -5881,7 +5950,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
               {homeNeTriage ? "Pick a group to plot"
                 : priorityBox ? (
                   <>
-                    <button type="button" onClick={() => setTriageSelection(null)} title="Clear the selection"
+                    <button type="button" onClick={clearTriage} title="Clear the selection"
                       className="font-semibold text-zinc-800 dark:text-zinc-100 hover:underline">
                       {priorityInBox.toLocaleString()} of {triageSpeciesCount.toLocaleString()} selected ×
                     </button>
@@ -6490,7 +6559,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
                   <FilterBarChart
                     data={gbifObsData}
                     dataKey="shortRange"
-                    selectedItems={gbifRanges[gbifChartKey]}
+                    selectedItems={gbifChartSelectedItems}
                     onBarClick={handleObsClick}
                     onRangeSelect={rangeSelectObsRanges}
                     onBarHover={barHover(`obs.${gbifChartKey}`, (r) => (s: Species) => gbifBucket(gbifMetricValue(s, gbifChartKey), gbifKeyParts(gbifChartKey).metric) === r)}
@@ -6577,7 +6646,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
                   <FilterBarChart
                     data={gbifObsData}
                     dataKey="shortRange"
-                    selectedItems={gbifRanges[gbifChartKey]}
+                    selectedItems={gbifChartSelectedItems}
                     onBarClick={handleObsClick}
                     onRangeSelect={rangeSelectObsRanges}
                     onBarHover={barHover(`obs.${gbifChartKey}`, (r) => (s: Species) => gbifBucket(gbifMetricValue(s, gbifChartKey), gbifKeyParts(gbifChartKey).metric) === r)}
@@ -7116,7 +7185,17 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
             ))}
             {/* Consecutive years as one chip ("Assessed 2014–2018", as a triage
                 box sets them); × removes the run. */}
-            {!isNewAssessments && yearRuns(selectedAssessmentYears).map(run => (
+            {!isNewAssessments && [...selectedAssessmentYears].filter(v => parseAssessmentRange(v)).map(v => (
+              <button
+                key={`ay-${v}`}
+                onClick={() => setSelectedAssessmentYears(prev => { const next = new Set(prev); next.delete(v); return next; })}
+                className="px-3 py-1.5 text-sm font-medium rounded-full bg-blue-100 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400 flex items-center gap-1 hover:opacity-80"
+              >
+                Assessed {assessmentValueLabel(v)}
+                <span className="text-sm">×</span>
+              </button>
+            ))}
+            {!isNewAssessments && yearRuns([...selectedAssessmentYears].filter(v => !parseAssessmentRange(v))).map(run => (
               <button
                 key={`ay-${run[0]}`}
                 onClick={() => setSelectedAssessmentYears(prev => { const next = new Set(prev); run.forEach(y => next.delete(y)); return next; })}
@@ -7142,7 +7221,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
                 onClick={() => setGbifRanges(key, (prev: Set<string>) => { const next = new Set(prev); next.delete(range); return next; })}
                 className="px-3 py-1.5 text-sm font-medium rounded-full bg-emerald-100 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-400 flex items-center gap-1 hover:opacity-80"
               >
-                GBIF {gbifRangeKeyLabel(key)}: {range}
+                GBIF {gbifRangeKeyLabel(key)}: {gbifSelectionLabel(range, gbifKeyParts(key).metric)}
                 <span className="text-sm">×</span>
               </button>
             )))}

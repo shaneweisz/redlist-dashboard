@@ -20,7 +20,7 @@
  * once in every row it has, with a tick at the row's median age, so you can
  * read how long ago each row's species were assessed. Plot y is then in row
  * units (row i of n spans n-1-i..n-i), and a box dragged there names the
- * rows it covers (TriageRect.rows) for the caller to turn into filters.
+ * rows it covers (TriageRect.rows).
  *
  * Canvas rather than SVG: "All species" is ~175k dots. Hover and the drag box
  * are DOM overlays, so the canvas only redraws when the data or box changes.
@@ -61,19 +61,6 @@ export interface PriorityPoint {
 /** A selection as drawn: boxes in plot units (⌘/Ctrl-drag adds one), and
  *  dots ⌘/Ctrl-clicked in or out of them. Kept in the URL (useFilterParams). */
 export type { TriageSelection, TriageRect } from "@/hooks/useFilterParams";
-/**
- * The calendar years a span of "years since assessed" covers, as the
- * Assessment Year filter's keys: a box from 8 to 12 years ago, drawn in
- * December 2026, covers assessments from December 2014 to December 2018,
- * so 2014-2018. Snapping to whole years makes it a little wider than drawn,
- * but it reads as dates and doesn't drift as time passes.
- */
-export function assessmentYearsForSpan(x0: number, x1: number, now: Date = new Date()): string[] {
-  const YEAR_MS = 365.2425 * 86_400_000;
-  const from = new Date(now.getTime() - Math.max(x0, x1) * YEAR_MS).getUTCFullYear();
-  const to = new Date(now.getTime() - Math.max(0, Math.min(x0, x1)) * YEAR_MS).getUTCFullYear();
-  return Array.from({ length: Math.max(0, to - from + 1) }, (_, i) => String(from + i));
-}
 /** A selection with its species worked out (see inTriageSelection): what the scatter draws. */
 export interface PriorityBox extends TriageSelection { keys: ReadonlySet<string> }
 
@@ -109,6 +96,7 @@ export const triageTest = (sel: TriageSelection): TriageTest => ({
 /** Is a species in a selection on a categorical axis: its rows (`rowKeys`) and years against the boxes. */
 export function inTriageRowSelection(t: TriageTest, key: string, years: number, rowKeys: readonly string[]): boolean {
   if (t.del.has(key)) return false;
+  if (!t.rects.length && !t.add.size) return true;
   return t.add.has(key) || t.rects.some((r, i) => inTriageRowRect(years, rowKeys, r, t.rowSets[i] ?? undefined));
 }
 /** Is a species (its key and plotted place) in the selection: in a box or
@@ -116,6 +104,8 @@ export function inTriageRowSelection(t: TriageTest, key: string, years: number, 
  *  dots and a link's selection. */
 export function inTriageSelection(t: TriageTest, key: string, years: number, value: number, scale: YScale): boolean {
   if (t.del.has(key)) return false;
+  // Only dots ⌘-clicked out (of the triage's filters, which test the rest): everything else is in.
+  if (!t.rects.length && !t.add.size) return true;
   return t.add.has(key) || t.rects.some((r) => inTriageRect(years, value, r, scale));
 }
 
@@ -180,8 +170,10 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
   showNewRecords?: boolean;
   box: PriorityBox | null;
   /** The selection as drawn, or null for none; the caller works out its species (`box`). */
-  /** `add`: ⌘/Ctrl was held, adding the new box rather than replacing. On a
-   *  categorical axis the new (last) box carries its rows (TriageRect.rows). */
+  /** `opts` comes with a box just drawn (the last of `sel.rects`; on a
+   *  categorical axis it carries its rows, TriageRect.rows); `add`: ⌘/Ctrl was
+   *  held, adding it rather than replacing. Without `opts`, a dot was ⌘-clicked
+   *  in or out, or the selection cleared (null). */
   onBoxChange: (sel: TriageSelection | null, opts?: { add: boolean }) => void;
   /** Clicking a dot: page and scroll the species table to this species. `added`: a ⌘/Ctrl-click that just added it to the selection. */
   onPointClick: (key: string, added?: boolean) => void;
@@ -463,7 +455,6 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
     const cy = (v: number) => Math.min(Math.max(v, M.top - EDGE), M.top + plotH + EDGE);
     return { left: cx(l), top: cy(t), width: cx(r) - cx(l), height: cy(b) - cy(t) };
   };
-  // (A categorical axis' boxes become filters as they're drawn: none to draw.)
   const boxPxs = box && width > 0
     ? box.rects.filter((r) => !r.rows).map((r) => toRect(scales.sx(r.x0), scales.sy(r.y1), scales.sx(r.x1), scales.sy(r.y0))) : [];
   const dragPx = drag

@@ -95,9 +95,11 @@ const FILTER_RANKS: FilterRank[] = ["class", "order", "family", "genus", "specie
  * records"), not a frozen list. In the URL: `tbox=x0,x1,y0,y1;...`,
  * `tadd=key,...`, `tdel=key,...`.
  *
- * A box on a categorical y axis (assessors, countries, …: TRIAGE_GROUPS)
- * isn't kept here: it sets that field's own filter and the Assessment Year
- * filter (RedListView's onTriageBoxChange), so it shows as ordinary chips.
+ * A box drawn on the reassessment triage isn't kept here: it sets filters
+ * (RedListView's onTriageBoxChange): the Assessment Year filter (a month
+ * range) and the GBIF selection it plots (a value range), or on a categorical
+ * y axis that field's own filter. Boxes here are the first-assessment
+ * triage's, and older links'.
  */
 export interface TriageRect {
   x0: number; x1: number; y0: number; y1: number;
@@ -125,7 +127,8 @@ function parseTriageSelection(p: URLSearchParams): TriageSelection | null {
   }
   const list = (k: string) => (p.get(k) ?? "").split(",").filter(Boolean);
   const add = list("tadd"), del = list("tdel");
-  return rects.length || add.length ? { rects, add, del } : null;
+  // Dots ⌘-clicked out alone are a selection too: out of the triage's filters.
+  return rects.length || add.length || del.length ? { rects, add, del } : null;
 }
 /** Plot units to 3 decimals: a box's edges to well under a pixel. */
 const roundTriage = (v: number) => Math.round(v * 1000) / 1000;

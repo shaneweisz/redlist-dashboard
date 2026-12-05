@@ -1202,8 +1202,10 @@ describe("triage selection in the URL", () => {
     expect(new URLSearchParams(buildQs(parsed)).get("tbox")).toBe("1.235,2,0,1");
   });
 
-  it("is null without boxes or added dots, and ignores an unknown y axis", () => {
-    expect(parseParams("?tdel=sis-1").triage).toBeNull();
+  it("is null with nothing in it, keeps dots ⌘-clicked out alone, and ignores an unknown y axis", () => {
+    expect(parseParams("?taxa=mammals").triage).toBeNull();
+    // Dots taken out of the reassessment triage's filters, with no box of their own.
+    expect(parseParams("?tdel=sis-1").triage).toEqual({ rects: [], add: [], del: ["sis-1"] });
     expect(parseParams("?ty=nonsense").triageKey).toBeUndefined();
   });
 
