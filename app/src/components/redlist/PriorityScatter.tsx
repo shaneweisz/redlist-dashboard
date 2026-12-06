@@ -17,8 +17,8 @@
  *
  * With `rows`, the y axis is categorical instead: one row per value (an
  * assessor, a country, …; the caller pages through them), each species dotted
- * once in every row it has, with a tick at the row's median age, so you can
- * read how long ago each row's species were assessed. Plot y is then in row
+ * once in every row it has, so you can read how long ago each row's species
+ * were assessed. Plot y is then in row
  * units (row i of n spans n-1-i..n-i), and a box dragged there names the
  * rows it covers (TriageRect.rows).
  *
@@ -166,7 +166,9 @@ function formatCount(n: number): string {
   return String(n);
 }
 
-export default function PriorityScatter({ points, colors, box, onBoxChange, onPointClick, selectedKey, yScale, yAxis, maxYears, maxValue, fill = false, xTitle = "Years since last assessed", refLine = NEEDS_UPDATING_LINE, highlight = null, showNewRecords = true, rows = null, onRowClick, rowActive, fullMaxYears, touchSelect = false, zoom = null, emptyNote = null }: {
+export default function PriorityScatter({ points, colors, box, onBoxChange, onPointClick, selectedKey, yScale, yAxis, maxYears, maxValue, fill = false, xTitle = "Years since last assessed", refLine = NEEDS_UPDATING_LINE, highlight = null, showNewRecords = true, rows = null, onRowClick, rowActive, fullMaxYears, touchSelect = false, zoom = null, emptyNote = null, yAxisRight = null }: {
+  /** Controls at the right of the title row (a categorical axis' pager). */
+  yAxisRight?: React.ReactNode;
   /** Shown over the plot when there are no dots (e.g. the filters leave none). */
   emptyNote?: React.ReactNode;
   /** A zoom window, in plot units: x in years, y (if given; never on a
@@ -429,27 +431,6 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
     }
     ctx.globalAlpha = 1;
 
-    // Rows: each row's median age, a dark tick across its band, over the
-    // dots: of the dots drawn, and with a selection, of the selected ones.
-    if (yScale === "rows") {
-      const byRow = new Map<number, number[]>();
-      for (const p of ordered) {
-        if ((highlight && !highlight(p)) || (box && !box.keys.has(p.key))) continue;
-        const a = byRow.get(p.value);
-        if (a) a.push(p.years); else byRow.set(p.value, [p.years]);
-      }
-      const half = Math.max(3, Math.min(9, (plotH / yMax) * 0.42));
-      ctx.save();
-      ctx.strokeStyle = document.documentElement.classList.contains("dark") ? "#fafafa" : "#18181b";
-      ctx.lineWidth = 2;
-      for (const [v, ys] of byRow) {
-        ys.sort((a, b) => a - b);
-        const mid = ys.length % 2 ? ys[(ys.length - 1) / 2] : (ys[ys.length / 2 - 1] + ys[ys.length / 2]) / 2;
-        const x = Math.round(sx(scales.zoomed ? mid : Math.min(mid, scales.xMax))), y = sy(v);
-        ctx.beginPath(); ctx.moveTo(x, y - half); ctx.lineTo(x, y + half); ctx.stroke();
-      }
-      ctx.restore();
-    }
     ctx.restore(); // the zoom's clip
   }, [layout, scales, width, HEIGHT, box, colors, yScale, xTitle, refLine, highlight, M]);
 
@@ -671,6 +652,13 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
         onMouseMove={(e) => { e.stopPropagation(); setHover(null); }}>
         {yAxis}
       </div>
+      {yAxisRight && (
+        <div className="absolute z-20 whitespace-nowrap cursor-default" style={{ right: 0, top: 0 }}
+          onPointerDown={(e) => e.stopPropagation()}
+          onMouseMove={(e) => { e.stopPropagation(); setHover(null); }}>
+          {yAxisRight}
+        </div>
+      )}
       {/* A categorical y axis's row labels: each a button (filter to that row's person). */}
       {rowMode && width > 0 && rows!.map((r, i) => {
         const top = scales.sy(rowY(i, scales.yMax) + 0.5), h = scales.sy(rowY(i, scales.yMax) - 0.5) - top;

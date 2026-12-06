@@ -31,6 +31,7 @@ import { LuMaximize2, LuZoomIn, LuZoomOut, LuPanelRightClose, LuPanelRightOpen, 
 import type { IconType } from "react-icons";
 import { type CountryStats } from "../WorldMap";
 import { ALPHA2_TO_NAME } from "@/lib/countries";
+import { creditMatcher } from "@/lib/credit-match";
 import { faoAreaLabel, inPlaces, isFaoCode, placesOf, pickPlace, placeName } from "@/lib/fao-areas";
 import { CATEGORY_COLORS, TAXA, TAXA_BY_ID, THREATENED_CATEGORIES } from "@/config/taxa";
 import { speciesMatchesNode, getNodeDef, getViewRootForNode, findNode, matchesBreakdownName, breakdownDisplayName, COL_RELEASE_PLAIN } from "@/lib/taxonomy-utils";
@@ -651,6 +652,15 @@ function cachedYearsSince(date: string): number {
   let y = yearsCache.get(date);
   if (y === undefined) { y = yearsSince(date); yearsCache.set(date, y); }
   return y;
+}
+
+/** The full names a credit field holds across a taxon (lower case), for a
+ *  filter's exact matches (lib/credit-match's creditMatcher); null with no selection. */
+function knownCredits(selected: Set<string>, get: (s: Species) => string[], species: readonly Species[]): Set<string> | null {
+  if (selected.size === 0) return null;
+  const known = new Set<string>();
+  for (const s of species) for (const n of get(s)) known.add(n.toLowerCase());
+  return known;
 }
 
 /** Years since an assessed species' latest assessment (0 for one dated after
@@ -2402,39 +2412,30 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
   // Case-insensitive SUBSTRING match, so a hand-written ?assessors= link can name
   // a person without their full spelling. (A chart click adds a full name, which substring-matches itself; the only
   // difference is the rare case where one full name is a substring of another.)
-  const matchesAssessorsFilter = useCallback((s: Species): boolean => {
-    if (selectedAssessors.size === 0) return true;
-    const sels = [...selectedAssessors].map(x => x.toLowerCase());
-    return getSpeciesAssessors(s).some(a => { const al = a.toLowerCase(); return sels.some(x => al.includes(x)); });
-  }, [selectedAssessors, getSpeciesAssessors]);
-
-  // Helper to check if species matches the reviewers filter (substring, as above).
-  const matchesReviewersFilter = useCallback((s: Species): boolean => {
-    if (selectedReviewers.size === 0) return true;
-    const sels = [...selectedReviewers].map(x => x.toLowerCase());
-    return getSpeciesReviewers(s).some(r => { const rl = r.toLowerCase(); return sels.some(x => rl.includes(x)); });
-  }, [selectedReviewers, getSpeciesReviewers]);
-
-  // Helper to check if species matches the facilitators filter (substring, as above).
-  const matchesFacilitatorsFilter = useCallback((s: Species): boolean => {
-    if (selectedFacilitators.size === 0) return true;
-    const sels = [...selectedFacilitators].map(x => x.toLowerCase());
-    return getSpeciesFacilitators(s).some(f => { const fl = f.toLowerCase(); return sels.some(x => fl.includes(x)); });
-  }, [selectedFacilitators, getSpeciesFacilitators]);
-
-  // Helper to check if species matches the contributors filter (substring, as above).
-  const matchesContributorsFilter = useCallback((s: Species): boolean => {
-    if (selectedContributors.size === 0) return true;
-    const sels = [...selectedContributors].map(x => x.toLowerCase());
-    return getSpeciesContributors(s).some(c => { const cl = c.toLowerCase(); return sels.some(x => cl.includes(x)); });
-  }, [selectedContributors, getSpeciesContributors]);
-
-  // Helper to check if species matches the institutions filter (substring, as above).
-  const matchesInstitutionsFilter = useCallback((s: Species): boolean => {
-    if (selectedInstitutions.size === 0) return true;
-    const sels = [...selectedInstitutions].map(x => x.toLowerCase());
-    return getSpeciesInstitutions(s).some(i => { const il = i.toLowerCase(); return sels.some(x => il.includes(x)); });
-  }, [selectedInstitutions, getSpeciesInstitutions]);
+  // A credit filter's names, as typed or picked: one that is someone's full
+  // name (credited somewhere in the taxon) matches only them, so picking
+  // "Pitman, N." doesn't also take "Pitman, N.C."; any other text matches as
+  // a substring, so a hand-written link can name someone partially.
+  const knownAssessors = useMemo(() => knownCredits(selectedAssessors, getSpeciesAssessors, taxaFilteredSpeciesBase), [selectedAssessors, getSpeciesAssessors, taxaFilteredSpeciesBase]);
+  const knownReviewers = useMemo(() => knownCredits(selectedReviewers, getSpeciesReviewers, taxaFilteredSpeciesBase), [selectedReviewers, getSpeciesReviewers, taxaFilteredSpeciesBase]);
+  const knownFacilitators = useMemo(() => knownCredits(selectedFacilitators, getSpeciesFacilitators, taxaFilteredSpeciesBase), [selectedFacilitators, getSpeciesFacilitators, taxaFilteredSpeciesBase]);
+  const knownContributors = useMemo(() => knownCredits(selectedContributors, getSpeciesContributors, taxaFilteredSpeciesBase), [selectedContributors, getSpeciesContributors, taxaFilteredSpeciesBase]);
+  const knownInstitutions = useMemo(() => knownCredits(selectedInstitutions, getSpeciesInstitutions, taxaFilteredSpeciesBase), [selectedInstitutions, getSpeciesInstitutions, taxaFilteredSpeciesBase]);
+  const assessorTest = useMemo(() => creditMatcher(selectedAssessors, knownAssessors), [selectedAssessors, knownAssessors]);
+  const reviewerTest = useMemo(() => creditMatcher(selectedReviewers, knownReviewers), [selectedReviewers, knownReviewers]);
+  const facilitatorTest = useMemo(() => creditMatcher(selectedFacilitators, knownFacilitators), [selectedFacilitators, knownFacilitators]);
+  const contributorTest = useMemo(() => creditMatcher(selectedContributors, knownContributors), [selectedContributors, knownContributors]);
+  const institutionTest = useMemo(() => creditMatcher(selectedInstitutions, knownInstitutions), [selectedInstitutions, knownInstitutions]);
+  const matchesAssessorsFilter = useCallback((s: Species): boolean =>
+    selectedAssessors.size === 0 || getSpeciesAssessors(s).some(assessorTest), [selectedAssessors, getSpeciesAssessors, assessorTest]);
+  const matchesReviewersFilter = useCallback((s: Species): boolean =>
+    selectedReviewers.size === 0 || getSpeciesReviewers(s).some(reviewerTest), [selectedReviewers, getSpeciesReviewers, reviewerTest]);
+  const matchesFacilitatorsFilter = useCallback((s: Species): boolean =>
+    selectedFacilitators.size === 0 || getSpeciesFacilitators(s).some(facilitatorTest), [selectedFacilitators, getSpeciesFacilitators, facilitatorTest]);
+  const matchesContributorsFilter = useCallback((s: Species): boolean =>
+    selectedContributors.size === 0 || getSpeciesContributors(s).some(contributorTest), [selectedContributors, getSpeciesContributors, contributorTest]);
+  const matchesInstitutionsFilter = useCallback((s: Species): boolean =>
+    selectedInstitutions.size === 0 || getSpeciesInstitutions(s).some(institutionTest), [selectedInstitutions, getSpeciesInstitutions, institutionTest]);
 
   // Possible-taxonomic-revision filter (#col-match): `colMatch` is the coarse
   // toggle — "flagged" = this species has no clean 1:1 Catalogue of Life match,
@@ -2674,19 +2675,19 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
   const triageGroupOn: TriageGroup | null = !isNewAssessments && triageGroup ? triageGroup : null;
   const triageFacet = useMemo(() => {
     if (!triageGroupOn) return null;
-    const people = (get: (s: Species) => string[], selected: Set<string>, set: typeof setSelectedAssessors) => ({
+    const people = (get: (s: Species) => string[], selected: Set<string>, set: typeof setSelectedAssessors, test: (name: string) => boolean) => ({
       get, label: (k: string) => k, selected, set,
-      // The people filters match by substring (matchesAssessorsFilter).
-      picked: (k: string) => [...selected].some((x) => k.toLowerCase().includes(x.toLowerCase())),
+      // As the people filters match (creditMatcher): a full name exactly, else a substring.
+      picked: (k: string) => selected.size > 0 && test(k),
     });
     const places = (get: (s: Species) => string[], label: (k: string) => string) => ({
       get, label, selected: selectedCountries, set: setSelectedCountries, picked: (k: string) => selectedCountries.has(k),
     });
     const f = {
-      assessors: () => people(getSpeciesAssessors, selectedAssessors, setSelectedAssessors),
-      reviewers: () => people(getSpeciesReviewers, selectedReviewers, setSelectedReviewers),
-      facilitators: () => people(getSpeciesFacilitators, selectedFacilitators, setSelectedFacilitators),
-      institutions: () => people(getSpeciesInstitutions, selectedInstitutions, setSelectedInstitutions),
+      assessors: () => people(getSpeciesAssessors, selectedAssessors, setSelectedAssessors, assessorTest),
+      reviewers: () => people(getSpeciesReviewers, selectedReviewers, setSelectedReviewers, reviewerTest),
+      facilitators: () => people(getSpeciesFacilitators, selectedFacilitators, setSelectedFacilitators, facilitatorTest),
+      institutions: () => people(getSpeciesInstitutions, selectedInstitutions, setSelectedInstitutions, institutionTest),
       countries: () => places((s) => s.countries, (k) => ALPHA2_TO_NAME[k] || k),
       ocean: () => places((s) => s.fao_areas ?? [], (k) => faoAreaLabel(k) ?? k),
       realm: () => ({
@@ -2709,6 +2710,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
     return { ...f, keys, group: triageGroupOn, axis };
   }, [triageGroupOn, getSpeciesAssessors, getSpeciesReviewers, getSpeciesFacilitators, getSpeciesInstitutions,
     selectedAssessors, selectedReviewers, selectedFacilitators, selectedInstitutions, selectedCountries, selectedSystems,
+    assessorTest, reviewerTest, facilitatorTest, institutionTest,
     setSelectedAssessors, setSelectedReviewers, setSelectedFacilitators, setSelectedInstitutions, setSelectedCountries, setSelectedSystems]);
   const changeTriageGroup = useCallback((g: TriageGroup | undefined) => setTriageAxis({ group: g }), [setTriageAxis]);
   const triageScale: YScale = triageFacet ? "rows" : !isNewAssessments && gbifKeyParts(priorityKey).metric === "pctNew" ? "pct" : "log";
@@ -5831,6 +5833,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
       colors={CATEGORY_COLORS}
       showNewRecords={showNewCounts}
       rows={triagePageRowsCounted}
+      yAxisRight={triageRowPager()}
       onRowClick={triageFacet ? onTriageRowClick : undefined}
       rowActive={triageFacet ? (key) => triageFacet.selected.has(key) : undefined}
       yAxis={
@@ -5980,6 +5983,15 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
   function triageZoomIn() {
     const rects = priorityBox?.rects ?? [];
     if (!rects.length) return;
+    // On a categorical axis, the rows picked (those the box covers) alone.
+    const rows = triageFacet && triageRowData && triageFacet.selected.size > 0
+      ? triageRowData.rows.filter((r) => triageFacet.picked(r.key)).map((r) => r.key) : [];
+    triageZoomTo(rects, rows.length ? rows : null);
+  }
+  /** Zoom to boxes (and, on a categorical axis, to rows): the magnifier's
+   *  zoom, and the one a drawn box or a row's click makes by itself. */
+  function triageZoomTo(rects: readonly TriageRect[], rows: string[] | null) {
+    if (!rects.length) return;
     const extent = isNewAssessments ? neExtent : priorityExtent;
     const xFull = Math.max(extent.fullMaxYears, Math.max(10, Math.ceil(extent.maxYears + 0.25)));
     let x0 = Math.max(0, Math.min(...rects.map((r) => r.x0)));
@@ -5987,11 +5999,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
     const xPad = Math.max(0.5, (x1 - x0) * 0.08);
     x0 = Math.max(0, x0 - xPad); x1 = Math.min(xFull + 0.5, x1 + xPad);
     const zoom: TriageZoom & { rows?: string[] } = { x0, x1: Math.max(x1, x0 + 1) };
-    // On a categorical axis, the rows picked (those the box covers) alone.
-    if (triageFacet && triageRowData && triageFacet.selected.size > 0) {
-      const rows = triageRowData.rows.filter((r) => triageFacet.picked(r.key)).map((r) => r.key);
-      if (rows.length) zoom.rows = rows;
-    }
+    if (triageFacet && rows?.length) zoom.rows = rows;
     if (!triageFacet) {
       const pct = !isNewAssessments && triageScale === "pct";
       const yFull = pct ? 100 : Math.max(1, Math.ceil(toPlotY(extent.maxValue, "log")));
@@ -6004,19 +6012,19 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
     }
     setTriageZoomState({ ctx: triageZoomCtx, zoom });
   }
-  /** A categorical axis' pager, below its last row: "‹ 1–10 of 159 assessors ›". */
+  /** A categorical axis' pager, at the title row's right: "‹ 1–10 of 159 ›". */
   function triageRowPager() {
     if (!triageRowData || !triageGroupOn || !triageRowsShown) return null;
     const n = triageRowsShown.length;
     const noun = (n === 1 ? TRIAGE_GROUP_NOUN_ONE : TRIAGE_GROUP_NOUN)[triageGroupOn];
     const text = n === 0 ? (triageRowSearch.trim() ? "No matches" : `No ${TRIAGE_GROUP_NOUN[triageGroupOn]}`)
       : triageRowPageCount > 1
-        ? `${(triageRowPage * triageRowsPerPage + 1).toLocaleString()}–${Math.min((triageRowPage + 1) * triageRowsPerPage, n).toLocaleString()} of ${n.toLocaleString()} ${TRIAGE_GROUP_NOUN[triageGroupOn]}`
+        ? `${(triageRowPage * triageRowsPerPage + 1).toLocaleString()}–${Math.min((triageRowPage + 1) * triageRowsPerPage, n).toLocaleString()} of ${n.toLocaleString()}`
         : triageRowSearch.trim() ? `${n.toLocaleString()} ${n === 1 ? "match" : "matches"}` : `${n.toLocaleString()} ${noun}`;
     const arrow = "w-7 h-6 inline-flex items-center justify-center rounded text-sm text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-30 disabled:hover:bg-transparent";
     return (
-      <div className="mt-1 flex items-center justify-center gap-1 text-[11px] text-zinc-500 dark:text-zinc-400"
-        title={`Rows: the ${TRIAGE_GROUP_NOUN[triageGroupOn]} of the species plotted, most species first. A dark tick marks each row's median. Click a name to filter to it.`}>
+      <div className="flex items-center gap-0.5 text-[11px] text-zinc-500 dark:text-zinc-400"
+        title={`Rows: the ${TRIAGE_GROUP_NOUN[triageGroupOn]} of the species plotted, most species first. Click a name to filter and zoom to it.`}>
         {triageRowPageCount > 1 && (
           <button type="button" aria-label="Previous rows" disabled={triageRowPage === 0} onClick={() => setTriageRowPage(triageRowPage - 1)} className={arrow}>‹</button>
         )}
@@ -6133,6 +6141,9 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
           setGbifRanges(priorityKey, merge(gbifValueRangeToken(value(r.y0), value(r.y1), metric)));
         }
       }
+      // A plain box zooms to itself (Reset zoom or Clear to see the rest); a
+      // ⌘-added one keeps the zoom, so you can go on adding in it.
+      if (!add) triageZoomTo([r], r.rows ?? null);
       const picks = { rects: add ? legacy : [], add: add ? sel.add : [], del: add ? sel.del : [] };
       setTriageSelection(picks.rects.length || picks.add.length || picks.del.length ? picks : null);
       return;
@@ -6168,14 +6179,22 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
   /** A categorical axis' row label: filter the page to that value, through
    *  the axis' own filter (⌘/Ctrl: add or remove it). Countries and FAO
    *  areas share the places filter, which holds one kind at a time. */
+  // A row's click is a box over that row, every year: it filters to it and
+  // zooms to it (⌘/Ctrl: adds it to, or takes it from, the rows picked and
+  // the zoom). Clicking the only row picked again clears it, and the zoom.
   const onTriageRowClick = (key: string, multi: boolean) => {
     if (!triageFacet) return;
     triageLeaveHome();
-    triageFacet.set((prev: Set<string>) => {
-      const sameKind = [...prev].every((k) => isFaoCode(k) === isFaoCode(key));
-      if (multi && sameKind) { const next = new Set(prev); if (next.has(key)) next.delete(key); else next.add(key); return next; }
-      return prev.size === 1 && prev.has(key) ? new Set<string>() : new Set([key]);
-    });
+    const prev = triageFacet.selected;
+    const sameKind = [...prev].every((k) => isFaoCode(k) === isFaoCode(key));
+    let next: Set<string>;
+    if (multi && sameKind) { next = new Set(prev); if (next.has(key)) next.delete(key); else next.add(key); }
+    else next = prev.size === 1 && prev.has(key) ? new Set<string>() : new Set([key]);
+    triageFacet.set(next);
+    if (next.size === 0) { setTriageZoomState(null); return; }
+    const allYears = [{ x0: -1, x1: 1e6, y0: -1e6, y1: 1e6 }];
+    if (!multi) triageZoomTo(allYears, [key]);
+    else if (triageZoom) triageZoomTo([{ x0: triageZoom.x0, x1: triageZoom.x1, y0: 0, y1: 0 }], [...next]);
   };
   /** The page makes room for the open sidebar (see the data-triage-column
    *  marker). The collapsed rail needs none: it sits in the page's own right
@@ -6279,9 +6298,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
           )}
           </div>
         </div>
-        {triagePlot(inOverlay)}
-        {!(triageExpanded && !inOverlay) && triageRowPager()}
-        {/* The legend, below the plot, by the x axis. 
+        {/* The legend, above the plot. 
             Each entry is also a filter: it drives the page's Conservation
             Status selection (same handler as that chart's bars: click to
             select one, again to clear, Cmd/Ctrl-click to add or remove), so
@@ -6315,12 +6332,8 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
         ) : (
         triageCategoryLegend()
         )}
-        {/* On a categorical axis, what a dot's height within its row is. */}
-        {triageFacet && !homeNeTriage && (
-          <div className="mt-1 text-[11px] text-zinc-500 dark:text-zinc-400">
-            Height in each row: ranked by total GBIF records, fewest at the bottom
-          </div>
-        )}
+        {triagePlot(inOverlay)}
+
     </>
   );
   // Expanded: the panel in a large overlay. Esc or the backdrop closes it.
@@ -7366,12 +7379,12 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
                   {!isNewAssessments && showPriority && !triageInSidebar && (
                     <div className="min-w-0 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3">
                       {triageHeader}
+                      {!triageExpanded && triageCategoryLegend()}
                       {triageExpanded ? triageExpandedPlaceholder
                         : speciesLoading && assessedSpecies.length === 0 ? (
                         <div className="h-[300px] flex items-center justify-center"><Spinner /></div>
                       ) : renderTriageScatter(false)}
-                      {!triageExpanded && triageRowPager()}
-                      {!triageExpanded && triageCategoryLegend()}
+
                     </div>
                   )}
 
