@@ -3073,6 +3073,19 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
   /** Row slots up the axis: a page's worth (so rows keep their height on the last page), or fewer if there are fewer rows. */
   const triageRowSlots = triageRowsShown ? Math.max(1, Math.min(triageRowsPerPage, triageRowsShown.length)) : 0;
 
+  /** On a categorical axis, the taxon's most GBIF records (the GBIF axis'
+   *  metric), filters ignored: the top of every row, so heights compare. */
+  const triageGbifMax = useMemo(() => {
+    if (!triageFacet) return 0;
+    let max = 0;
+    for (const s of summaryTriage ? (homeAllSpecies ?? []) : taxaFilteredSpeciesBase) {
+      if (assessedYearsAgo(s) == null) continue;
+      const v = gbifMetricValue(s, priorityKey);
+      if (v != null && v > max) max = v;
+    }
+    return max;
+  }, [triageFacet, summaryTriage, homeAllSpecies, taxaFilteredSpeciesBase, priorityKey]);
+
   // Triage scatter: every assessed species passing every filter but its own box.
   // On home and the Country view, straight from the cached list (see summarySpecies).
   const priorityPoints = useMemo((): PriorityPoint[] => {
@@ -3081,6 +3094,14 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
     const { mode } = gbifKeyParts(priorityKey);
     const source = summaryTriage ? (summarySpecies ?? []) : taxaFilteredSpecies;
     if (triageRowData && triagePageRows) {
+      // A dot's height within its row: its GBIF records (the GBIF axis'
+      // metric), on a log scale up to the taxon's most (or % New, linear).
+      const metric = gbifKeyParts(priorityKey).metric;
+      const top = Math.log10(triageGbifMax + 1) || 1;
+      const triageWithin = (s: Species) => {
+        const v = gbifMetricValue(s, priorityKey) ?? 0;
+        return metric === "pctNew" ? v / 100 : Math.log10(v + 1) / top;
+      };
       // A categorical axis: a dot per species in each of its rows on this page.
       const index = new Map(triagePageRows.map((r, i) => [r.key, i]));
       for (const { s, years, keys } of triageRowData.eligible) {
@@ -3091,6 +3112,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
             key: s.species_key, name: s.scientific_name, commonName: s.common_name, category: s.category,
             taxon: s.taxon_id, total: gbifRecordCount(s, mode), newRecords: gbifRecordsSinceAssessment(s, mode),
             assessmentDate: s.assessment_date!, years, value: rowY(i, triageRowSlots), row: k,
+            within: triageWithin(s),
           });
         }
       }
@@ -3106,7 +3128,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
       });
     }
     return out;
-  }, [taxaFilteredSpecies, matchesFilters, isNewAssessments, priorityKey, summaryTriage, summarySpecies, triageRowData, triagePageRows, triageRowSlots]);
+  }, [taxaFilteredSpecies, matchesFilters, isNewAssessments, priorityKey, summaryTriage, summarySpecies, triageRowData, triagePageRows, triageRowSlots, triageGbifMax]);
   const triageLegend = useMemo(() => {
     const plotted = new Set(priorityPoints.map((p) => p.category));
     return TRIAGE_LEGEND.filter((c) => !REGIONAL_ONLY_CATEGORIES.has(c) || plotted.has(c));
@@ -6107,6 +6129,23 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
             );
           })}
         </div>
+        )}
+        {/* On a categorical axis, what a dot's height within its row is, and its choice. */}
+        {triageFacet && !homeNeTriage && (
+          <div className="mt-1 flex flex-wrap items-center gap-1 text-[11px] text-zinc-500 dark:text-zinc-400">
+            Height in each row: GBIF records,
+            {showNewCounts ? (
+              <select aria-label="Which GBIF metric sets a dot's height in its row" value={gbifKeyParts(priorityKey).metric} className={CHART_SELECT_CLASS} style={FIT_CONTENT}
+                onChange={(e) => changePriorityKey(`${e.target.value as GbifMetric}.${gbifKeyParts(priorityKey).mode}`)}>
+                {GBIF_METRICS.map((m) => <option key={m} value={m}>{TRIAGE_METRIC_LABEL[m]}</option>)}
+              </select>
+            ) : <span>{TRIAGE_METRIC_LABEL.total}</span>}
+            <select aria-label="Which GBIF records set a dot's height in its row" value={gbifKeyParts(priorityKey).mode} className={CHART_SELECT_CLASS} style={FIT_CONTENT}
+              onChange={(e) => changePriorityKey(`${gbifKeyParts(priorityKey).metric}.${e.target.value as GbifRecordMode}`)}>
+              {GBIF_RECORD_MODES.map((m) => <option key={m} value={m}>{m === "all" ? "all records" : "georeferenced only"}</option>)}
+            </select>
+            <span>{gbifKeyParts(priorityKey).metric === "pctNew" ? "(0–100%, low to high)" : "(log, low to high)"}</span>
+          </div>
         )}
     </>
   );

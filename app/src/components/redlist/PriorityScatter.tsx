@@ -49,6 +49,9 @@ export interface PriorityPoint {
   describedYear?: number;
   /** On a categorical y axis, the key of the row this dot is in. */
   row?: string;
+  /** On a categorical y axis, the dot's height within its row, 0 (bottom) to 1
+   *  (top): its GBIF records, scaled by the caller. Without it, a jitter. */
+  within?: number;
 }
 
 /**
@@ -243,13 +246,19 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
     const xy = new Float32Array(ordered.length * 2);
     const grid = new Map<number, number[]>();
     const cell = 12;
-    // In rows, spread the dots over most of their row's height (a strip plot).
+    // In rows, the dots fill most of their row's height: placed by `within`
+    // (GBIF records, low to high) where given, else jittered (a strip plot).
     // (A few tall rows, as for realms, get a wide band rather than a thin line.)
-    const spread = yScale === "rows" ? Math.max(2, Math.min(120, (scales.plotH / scales.yMax) * 0.6)) : 6;
+    const rowPx = scales.plotH / scales.yMax;
+    const spread = yScale === "rows" ? Math.max(2, Math.min(160, rowPx * 0.8)) : 6;
     ordered.forEach((p, i) => {
       let h = 0;
       for (let c = 0; c < p.key.length; c++) h = (h * 31 + p.key.charCodeAt(c)) | 0;
-      const jitter = ((h & 1023) / 1023 - 0.5) * spread;
+      const noise = (h & 1023) / 1023 - 0.5;
+      // Placed: a pixel or so of jitter, so equal counts (all the 0s) don't hide one another.
+      const jitter = yScale === "rows" && p.within != null
+        ? -(Math.min(1, Math.max(0, p.within)) - 0.5) * spread + noise * 2
+        : noise * spread;
       const x = scales.sx(Math.min(p.years, scales.xMax)), y = scales.sy(Math.min(toPlotY(p.value, yScale), scales.yMax)) + jitter;
       xy[i * 2] = x; xy[i * 2 + 1] = y;
       const k = Math.floor(x / cell) * 10007 + Math.floor(y / cell);
