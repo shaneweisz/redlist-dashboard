@@ -1401,7 +1401,8 @@ const TRIAGE_GROUP_NOUN: Record<TriageGroup, string> = {
   countries: "countries", ocean: "FAO areas", realm: "realms",
 };
 /** Rows per page on a categorical y axis: fewer in home's shorter panel. */
-const TRIAGE_ROWS_PER_PAGE = 20, TRIAGE_ROWS_PER_PAGE_SHORT = 10, TRIAGE_ROWS_PER_PAGE_EXPANDED = 25;
+/** Rows a page on a categorical axis, everywhere: few, so each is tall and the page doesn't overwhelm. */
+const TRIAGE_ROWS_PER_PAGE = 10;
 /** Realms in their usual order, not by count. */
 const REALM_ORDER = ["Terrestrial", "Freshwater", "Marine"];
 /** The first-assessment triage's one colour (every dot is not evaluated):
@@ -3081,7 +3082,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
     const zoomRows = triageZoom?.rows ? new Set(triageZoom.rows) : null;
     return triageRowData.rows.filter((r) => (!zoomRows || zoomRows.has(r.key)) && (!q || r.label.toLowerCase().includes(q)));
   }, [triageRowData, triageRowSearch, triageZoom]);
-  const triageRowsPerPage = triageExpanded ? TRIAGE_ROWS_PER_PAGE_EXPANDED : summaryTriage ? TRIAGE_ROWS_PER_PAGE_SHORT : TRIAGE_ROWS_PER_PAGE;
+  const triageRowsPerPage = TRIAGE_ROWS_PER_PAGE;
   const triageRowCtx = triageRowsShown ? `${triageFacet?.group}|${triageRowsShown[0]?.key ?? ""}|${triageRowsPerPage}|${triageRowSearch}` : "";
   const [triageRowPageState, setTriageRowPageState] = useState<{ ctx: string; page: number }>({ ctx: "", page: 0 });
   const triageRowPageCount = triageRowsShown ? Math.max(1, Math.ceil(triageRowsShown.length / triageRowsPerPage)) : 1;
@@ -5944,6 +5945,30 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
   // Clear the triage: its selection, and what boxes set: the month and
   // GBIF value ranges, and the rows. Years and bands picked on the other
   // charts, and rows picked elsewhere, stay.
+  /** The category legend, each entry a filter (the Conservation Status
+   *  chart's handler): the sidebar's, the overlay's and the inline card's.
+   *  The hover clears on leaving the legend, not each entry: the gaps between
+   *  entries would otherwise flash the whole plot back between them. */
+  function triageCategoryLegend() {
+    return (
+        <div className="mt-2 flex flex-wrap gap-x-1 gap-y-0.5 text-[11px]" role="group" aria-label="Dot colour: Red List category. Click to filter."
+          onMouseLeave={() => previewOnTriage(null)}>
+          {triageLegend.map((c) => {
+            const active = selectedCategories.has(c);
+            const dimmed = selectedCategories.size > 0 && !active;
+            return (
+              <button key={c} type="button" aria-pressed={active}
+                onClick={(e) => { triageLeaveHome(); handleCategoryClick({ payload: { code: c } }, e); }}
+                onMouseEnter={() => previewOnTriage(`category:${c}`, (s) => s.category === c)}
+                title={`Show only ${c} · ⌘/Ctrl-click to add or remove`}
+                className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md cursor-pointer transition-colors hover:bg-zinc-100 dark:hover:bg-zinc-800 ${active ? "bg-zinc-100 dark:bg-zinc-800 font-semibold text-zinc-900 dark:text-zinc-100" : "text-zinc-600 dark:text-zinc-400"} ${dimmed ? "opacity-40" : ""}`}>
+                <span className="w-2 h-2 rounded-full" style={{ background: CATEGORY_COLORS[c] }} />{c}
+              </button>
+            );
+          })}
+        </div>
+    );
+  }
   // (A declaration, so the triage's header above can use it.)
   function clearTriage() {
     setTriageSelection(null);
@@ -6229,24 +6254,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
               : nePoints.length > 0 ? "Every species here has a year described" : "\u00a0"}
           </div>
         ) : (
-        // The hover clears on leaving the legend, not each entry: the gaps
-        // between entries would otherwise flash the whole plot back between them.
-        <div className="mt-2 flex flex-wrap gap-x-1 gap-y-0.5 text-[11px]" role="group" aria-label="Dot colour: Red List category. Click to filter."
-          onMouseLeave={() => previewOnTriage(null)}>
-          {triageLegend.map((c) => {
-            const active = selectedCategories.has(c);
-            const dimmed = selectedCategories.size > 0 && !active;
-            return (
-              <button key={c} type="button" aria-pressed={active}
-                onClick={(e) => { triageLeaveHome(); handleCategoryClick({ payload: { code: c } }, e); }}
-                onMouseEnter={() => previewOnTriage(`category:${c}`, (s) => s.category === c)}
-                title={`Show only ${c} · ⌘/Ctrl-click to add or remove`}
-                className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md cursor-pointer transition-colors hover:bg-zinc-100 dark:hover:bg-zinc-800 ${active ? "bg-zinc-100 dark:bg-zinc-800 font-semibold text-zinc-900 dark:text-zinc-100" : "text-zinc-600 dark:text-zinc-400"} ${dimmed ? "opacity-40" : ""}`}>
-                <span className="w-2 h-2 rounded-full" style={{ background: CATEGORY_COLORS[c] }} />{c}
-              </button>
-            );
-          })}
-        </div>
+        triageCategoryLegend()
         )}
         {/* On a categorical axis, what a dot's height within its row is, and its choice. */}
         {triageFacet && !homeNeTriage && (
@@ -7314,6 +7322,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
                         : speciesLoading && assessedSpecies.length === 0 ? (
                         <div className="h-[300px] flex items-center justify-center"><Spinner /></div>
                       ) : renderTriageScatter(false)}
+                      {!triageExpanded && triageCategoryLegend()}
                     </div>
                   )}
 
@@ -7323,7 +7332,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
               triage is a card at the bottom of More Filters: this, just below
               it, puts a way to it in view, opening it full screen, where a
               finger can draw boxes (PriorityScatter's touchSelect). */}
-          {!triageInSidebar && showPriority && (
+          {!triageInSidebar && showPriority && !moreFiltersOpen && (
             <button type="button" onClick={() => setTriageExpanded(true)}
               className="w-full flex items-center gap-2 px-3 py-2 text-left bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors">
               <MdScatterPlot aria-hidden size={18} className="shrink-0 text-zinc-500" />

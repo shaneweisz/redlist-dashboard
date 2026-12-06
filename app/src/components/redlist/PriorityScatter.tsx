@@ -499,10 +499,18 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
       let r: TriageRect = { x0: q(ix(left)), x1: q(toEdge ? fullMaxYears! + 0.01 : ix(right)), y0: q(iy(bottom)), y1: q(iy(top)) };
       if (rowMode) {
         // A categorical box names the rows it touches, not a y range.
-        const covered = rows!.filter((_, i) => {
+        // A row is in if the box covers its middle: one it only grazes at an
+        // edge isn't what was meant. A thin box inside one row takes the row
+        // it overlaps most.
+        const bands = rows!.map((row, i) => {
           const bandTop = scales.sy(rowY(i, scales.yMax) + 0.5), bandBottom = scales.sy(rowY(i, scales.yMax) - 0.5);
-          return bandBottom > top && bandTop < bottom;
-        }).map((row) => row.key);
+          return { key: row.key, mid: (bandTop + bandBottom) / 2, overlap: Math.min(bandBottom, bottom) - Math.max(bandTop, top) };
+        });
+        let covered = bands.filter((b) => b.mid >= top && b.mid <= bottom).map((b) => b.key);
+        if (!covered.length) {
+          const best = bands.reduce((a, b) => (b.overlap > a.overlap ? b : a), bands[0]);
+          if (best && best.overlap > 0) covered = [best.key];
+        }
         if (!covered.length) return;
         r = { x0: r.x0, x1: r.x1, y0: 0, y1: 0, rows: covered };
       }
