@@ -85,7 +85,11 @@ export type YScale = "log" | "pct" | "rows";
 /** Plot units up the y axis: log10(count + 1), or the percentage (or row position) itself. */
 export const toPlotY = (value: number, scale: YScale) => (scale === "log" ? Math.log10(value + 1) : value);
 /** A categorical y axis's row, top to bottom; its dots carry `value` = rowY(i, n). */
-export interface TriageRow { key: string; label: string; count: number }
+export interface TriageRow {
+  key: string; label: string; count: number;
+  /** With a selection, how many of the row's species are in it ("34 / 201"). */
+  selected?: number;
+}
 /** The plot y of row i of n (row 0 at the top), at the row's middle. */
 export const rowY = (i: number, n: number) => n - 1 - i + 0.5;
 /** A dot's place inside a box, in plot units (not its jittered pixel). */
@@ -162,7 +166,9 @@ function formatCount(n: number): string {
   return String(n);
 }
 
-export default function PriorityScatter({ points, colors, box, onBoxChange, onPointClick, selectedKey, yScale, yAxis, maxYears, maxValue, fill = false, xTitle = "Years since last assessed", refLine = NEEDS_UPDATING_LINE, highlight = null, showNewRecords = true, rows = null, onRowClick, rowActive, fullMaxYears, touchSelect = false, zoom = null }: {
+export default function PriorityScatter({ points, colors, box, onBoxChange, onPointClick, selectedKey, yScale, yAxis, maxYears, maxValue, fill = false, xTitle = "Years since last assessed", refLine = NEEDS_UPDATING_LINE, highlight = null, showNewRecords = true, rows = null, onRowClick, rowActive, fullMaxYears, touchSelect = false, zoom = null, emptyNote = null }: {
+  /** Shown over the plot when there are no dots (e.g. the filters leave none). */
+  emptyNote?: React.ReactNode;
   /** A zoom window, in plot units: x in years, y (if given; never on a
    *  categorical axis) in plot y. The axes span it; dots outside are cut off. */
   zoom?: TriageZoom | null;
@@ -229,12 +235,40 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
     return () => ro.disconnect();
   }, [fill]);
 
-  // Scales. X runs just past the taxon's oldest assessment (to the next whole
-  // year: rounding to 5 left up to five empty years at the right); Y to its
-  // largest count's power of ten, or 100%.
+  // The axes' whole extent. X runs just past the taxon's oldest assessment
+  // (to the next whole year: rounding to 5 left up to five empty years at
+  // the right); Y to its largest count's power of ten, or 100%.
+  const fullX = Math.max(10, Math.ceil(maxYears + 0.25));
+  const fullY = yScale === "pct" ? 100 : yScale === "rows" ? Math.max(1, maxValue) : Math.max(1, Math.ceil(toPlotY(maxValue, "log")));
+  // The zoom as shown: eased from the window before to the one asked for
+  // (~250ms), so zooming in or out keeps you oriented. Large plots jump, as
+  // redrawing them every frame would stutter.
+  const [shownZoom, setShownZoom] = useState<TriageZoom | null>(zoom);
+  const shownZoomRef = useRef<TriageZoom | null>(zoom);
+  useEffect(() => {
+    const full: TriageZoom = { x0: 0, x1: fullX, y0: 0, y1: fullY };
+    const from = shownZoomRef.current ?? full, to = zoom ?? full;
+    const set = (z: TriageZoom | null) => { shownZoomRef.current = z; setShownZoom(z); };
+    if (points.length > 30000 || (from.x0 === to.x0 && from.x1 === to.x1 && from.y0 === to.y0 && from.y1 === to.y1)) { set(zoom); return; }
+    const fy0 = from.y0 ?? 0, fy1 = from.y1 ?? fullY, ty0 = to.y0 ?? 0, ty1 = to.y1 ?? fullY;
+    const yAnimated = yScale !== "rows" && (from.y0 != null || to.y0 != null);
+    let raf = 0;
+    const start = performance.now();
+    const step = (now: number) => {
+      const t = Math.min(1, (now - start) / 250), e = 1 - (1 - t) ** 3;
+      const lerp = (a: number, b: number) => a + (b - a) * e;
+      if (t >= 1) { set(zoom); return; }
+      set({ x0: lerp(from.x0, to.x0), x1: lerp(from.x1, to.x1), ...(yAnimated ? { y0: lerp(fy0, ty0), y1: lerp(fy1, ty1) } : {}) });
+      raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [zoom, fullX, fullY, yScale]); // eslint-disable-line react-hooks/exhaustive-deps -- points.length only picks jump or ease
+
+  // Scales: the whole extent, or the zoom as shown.
   const scales = useMemo(() => {
-    const xMax = Math.max(10, Math.ceil(maxYears + 0.25));
-    const yMax = yScale === "pct" ? 100 : yScale === "rows" ? Math.max(1, maxValue) : Math.max(1, Math.ceil(toPlotY(maxValue, "log")));
+    const zoom = shownZoom;
+    const xMax = fullX, yMax = fullY;
     const plotW = Math.max(0, width - M.left - M.right);
     const plotH = HEIGHT - M.top - M.bottom;
     // The window shown: the whole extent, or the zoom (x always; y unless rows).
@@ -248,13 +282,15 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
       ix: (px: number) => xLo + ((px - M.left) / plotW) * (xHi - xLo),
       iy: (py: number) => yLo + ((M.top + plotH - py) / plotH) * (yHi - yLo),
     };
-  }, [width, HEIGHT, maxYears, maxValue, yScale, M, zoom]);
+  }, [width, HEIGHT, fullX, fullY, yScale, M, shownZoom]);
 
   // Screen positions (with a little deterministic vertical jitter, so the many
   // species on the same count, above all 0, show as a band rather than a line),
   // plus a coarse grid for hover hit-testing.
+  // Draw order (least concerning first, so threatened dots sit on top): its
+  // own memo, so an animated zoom only moves the dots.
+  const ordered = useMemo(() => [...points].sort((a, b) => (DRAW_RANK[a.category] ?? 0) - (DRAW_RANK[b.category] ?? 0)), [points]);
   const layout = useMemo(() => {
-    const ordered = [...points].sort((a, b) => (DRAW_RANK[a.category] ?? 0) - (DRAW_RANK[b.category] ?? 0));
     const xy = new Float32Array(ordered.length * 2);
     const grid = new Map<number, number[]>();
     const cell = 12;
@@ -284,8 +320,18 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
     // Dots past the axis' end (drawn at its edge), as distinct species.
     const older = new Set<string>();
     if (!scales.zoomed) for (const p of ordered) if (p.years > scales.xMax) older.add(p.key);
-    return { ordered, xy, grid, cell, olderCount: older.size };
-  }, [points, scales, yScale]);
+    // How crowded each dot's 12px cell is, for its opacity; and how many dots
+    // are in view, for their size.
+    const crowd = new Uint16Array(ordered.length);
+    let inView = 0;
+    for (const bucket of grid.values()) for (const i of bucket) crowd[i] = Math.min(65535, bucket.length);
+    const { plotW, plotH } = scales;
+    for (let i = 0; i < ordered.length; i++) {
+      const x = xy[i * 2], y = xy[i * 2 + 1];
+      if (x >= M.left - 4 && x <= M.left + plotW + 4 && y >= M.top - 4 && y <= M.top + plotH + 4) inView++;
+    }
+    return { ordered, xy, grid, cell, olderCount: older.size, crowd, inView };
+  }, [ordered, scales, yScale, M]);
 
   // Draw.
   useEffect(() => {
@@ -361,13 +407,21 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
     ctx.save();
     if (scales.zoomed) { ctx.beginPath(); ctx.rect(M.left - 4, M.top - 4, plotW + 8, plotH + 8); ctx.clip(); }
     const { ordered, xy } = layout;
-    const big = ordered.length > 20000;
-    const r = big ? 1.2 : 2.4;
+    // Dot size from the room each has: small on home's 175k, larger as a
+    // zoom or the expanded view leaves fewer dots per pixel. Squares when
+    // there are very many (cheaper to draw).
+    const { crowd, inView } = layout;
+    const big = inView > 20000;
+    const density = Math.max(1, inView) / Math.max(1, plotW * plotH);
+    const r = Math.min(3.2, Math.max(1.2, 0.42 / Math.sqrt(density)));
     for (let i = 0; i < ordered.length; i++) {
       const p = ordered[i];
       if (highlight && !highlight(p)) continue;
       const dim = box ? !box.keys.has(p.key) : false;
-      ctx.globalAlpha = dim ? 0.12 : big ? 0.5 : 0.75;
+      // Opacity eases off where dots pile up (the dense years, the 0 row), so
+      // a crowd reads as a gradient rather than a solid smear; a lone dot is solid.
+      const a = Math.min(0.85, Math.max(0.2, 0.9 * Math.sqrt(6 / Math.max(1, crowd[i]))));
+      ctx.globalAlpha = dim ? Math.min(0.12, a * 0.3) : a;
       ctx.fillStyle = colors[p.category] || "#a1a1aa";
       const x = xy[i * 2], y = xy[i * 2 + 1];
       if (big) ctx.fillRect(x - r, y - r, r * 2, r * 2);
@@ -602,6 +656,13 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
       onMouseLeave={() => setHover(null)}
     >
       <canvas ref={canvasRef} style={{ width: "100%", height: HEIGHT, display: "block" }} />
+      {points.length === 0 && emptyNote && width > 0 && (
+        <div className="absolute z-10 flex flex-col items-center justify-center gap-2 text-center text-xs text-zinc-500 dark:text-zinc-400"
+          style={{ left: M.left, top: M.top, width: scales.plotW, height: scales.plotH }}
+          onPointerDown={(e) => e.stopPropagation()}>
+          {emptyNote}
+        </div>
+      )}
       {/* The y axis title, horizontal above the plot's top-left corner. Its
           own events: picking an option must not start a drag or hover a dot. */}
       <div className="absolute z-20 whitespace-nowrap cursor-default"
@@ -623,7 +684,9 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
             onMouseMove={(e) => { e.stopPropagation(); setHover(null); }}
             onClick={(e) => onRowClick?.(r.key, e.metaKey || e.ctrlKey)}>
             <span className="truncate">{r.label}</span>
-            <span className="shrink-0 tabular-nums text-zinc-400 dark:text-zinc-500">{r.count.toLocaleString()}</span>
+            <span className="shrink-0 tabular-nums text-zinc-400 dark:text-zinc-500">
+              {r.selected != null ? <><span className="text-zinc-700 dark:text-zinc-200">{r.selected.toLocaleString()}</span>/{r.count.toLocaleString()}</> : r.count.toLocaleString()}
+            </span>
           </button>
         );
       })}

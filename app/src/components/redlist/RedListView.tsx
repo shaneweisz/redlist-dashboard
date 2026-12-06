@@ -3282,6 +3282,17 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
   }, [isNewAssessments, triageSelection, triageT, triagePoints, triageScale, triageRowData, triageRangesActive, triageRangeRects,
     triageGbifSel, priorityKey, matchesAssessmentYearFilter, triageFacet]);
   const priorityInBox = priorityBox?.keys.size ?? 0;
+  /** This page's rows, with a selection's count in each ("34 / 201"). */
+  const triagePageRowsCounted = useMemo(() => {
+    if (!triagePageRows || !priorityBox || !triageRowData) return triagePageRows;
+    const onPage = new Set(triagePageRows.map((r) => r.key));
+    const counts = new Map<string, number>();
+    for (const { s, keys } of triageRowData.eligible) {
+      if (!priorityBox.keys.has(s.species_key)) continue;
+      for (const k of keys) if (onPage.has(k)) counts.set(k, (counts.get(k) ?? 0) + 1);
+    }
+    return triagePageRows.map((r) => ({ ...r, selected: counts.get(r.key) ?? 0 }));
+  }, [triagePageRows, priorityBox, triageRowData]);
   const triageCanZoom = (priorityBox?.rects.length ?? 0) > 0;
   // Hovering anything a click would filter to previews it on the scatter:
   // only the matching dots are drawn. A summary table row (a taxon, or a
@@ -5766,6 +5777,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
         <span className="ml-2 text-[11px] text-zinc-500 dark:text-zinc-400">Drag to select · click a dot to show it in the table</span>
       </div>
       <div className="flex flex-wrap items-center gap-1">
+        {triageHelp()}
         {priorityBox && (
           <button type="button" onClick={clearTriage}
             className={`inline-flex items-center gap-1 ${chartControlClass(true, "bg-zinc-800 text-white border-zinc-800 dark:bg-zinc-200 dark:text-zinc-900 dark:border-zinc-200")}`}>
@@ -5798,7 +5810,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
       refLine={null}
       yAxis={
         <span className="inline-flex items-center gap-1 text-[11px] text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
-          GBIF records:
+          <span className="font-semibold text-zinc-700 dark:text-zinc-200" title="The y axis">Y</span> GBIF records,
           <select aria-label="Which GBIF records the scatter's y axis counts" value={neTriageMode} className={CHART_SELECT_CLASS} style={FIT_CONTENT}
             onChange={(e) => changeNeTriageMode(e.target.value as GbifRecordMode)}>
             {GBIF_RECORD_MODES.map((m) => <option key={m} value={m}>{m === "all" ? "all records" : "georeferenced only"}</option>)}
@@ -5813,6 +5825,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
       selectedKey={selectedSpeciesKey}
       yScale="log"
       zoom={triageZoom}
+      emptyNote={triageEmptyNote()}
       maxYears={neExtent.maxYears}
       fullMaxYears={neExtent.fullMaxYears}
       maxValue={neExtent.maxValue}
@@ -5823,7 +5836,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
       points={priorityPoints}
       colors={CATEGORY_COLORS}
       showNewRecords={showNewCounts}
-      rows={triagePageRows}
+      rows={triagePageRowsCounted}
       onRowClick={triageFacet ? onTriageRowClick : undefined}
       rowActive={triageFacet ? (key) => triageFacet.selected.has(key) : undefined}
       yAxis={
@@ -5832,6 +5845,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
         // or "[Assessor ▾] 1–20 of 1,234 ‹ ›", each select sized to its
         // chosen option where the browser supports it.
         <span className="inline-flex items-center gap-1 text-[11px] text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
+          <span className="font-semibold text-zinc-700 dark:text-zinc-200" title="The y axis">Y</span>
           <select aria-label="What the scatter's y axis shows" value={triageGroupOn ?? "gbif"} className={CHART_SELECT_CLASS} style={FIT_CONTENT}
             onChange={(e) => changeTriageGroup(e.target.value === "gbif" ? undefined : e.target.value as TriageGroup)}>
             <option value="gbif">GBIF records</option>
@@ -5863,7 +5877,6 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
                 className="w-28 px-1.5 py-0.5 text-[11px] rounded border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none focus:ring-1 focus:ring-zinc-400" />
             </>
           ) : <>
-          :
           {showNewCounts ? (
             <select aria-label="Which GBIF metric the scatter's y axis shows" value={gbifKeyParts(priorityKey).metric} className={CHART_SELECT_CLASS} style={FIT_CONTENT}
               onChange={(e) => changePriorityKey(`${e.target.value as GbifMetric}.${gbifKeyParts(priorityKey).mode}`)}>
@@ -5888,6 +5901,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
       selectedKey={selectedSpeciesKey}
       yScale={triageScale}
       zoom={triageZoom}
+      emptyNote={triageEmptyNote()}
       maxYears={priorityExtent.maxYears}
       fullMaxYears={priorityExtent.fullMaxYears}
       maxValue={priorityExtent.maxValue}
@@ -5951,8 +5965,9 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
    *  entries would otherwise flash the whole plot back between them. */
   function triageCategoryLegend() {
     return (
-        <div className="mt-2 flex flex-wrap gap-x-1 gap-y-0.5 text-[11px]" role="group" aria-label="Dot colour: Red List category. Click to filter."
+        <div className="mt-2 flex flex-wrap gap-x-0.5 gap-y-0.5 text-[11px]" role="group" aria-label="Dot colour: Red List category. Click to filter."
           onMouseLeave={() => previewOnTriage(null)}>
+          <span className="self-center mr-0.5 text-zinc-400 dark:text-zinc-500">Filter</span>
           {triageLegend.map((c) => {
             const active = selectedCategories.has(c);
             const dimmed = selectedCategories.size > 0 && !active;
@@ -5961,7 +5976,8 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
                 onClick={(e) => { triageLeaveHome(); handleCategoryClick({ payload: { code: c } }, e); }}
                 onMouseEnter={() => previewOnTriage(`category:${c}`, (s) => s.category === c)}
                 title={`Show only ${c} · ⌘/Ctrl-click to add or remove`}
-                className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md cursor-pointer transition-colors hover:bg-zinc-100 dark:hover:bg-zinc-800 ${active ? "bg-zinc-100 dark:bg-zinc-800 font-semibold text-zinc-900 dark:text-zinc-100" : "text-zinc-600 dark:text-zinc-400"} ${dimmed ? "opacity-40" : ""}`}>
+                // Pills, so they read as the buttons (filters) they are, not a key.
+                className={`inline-flex items-center gap-1 px-1 py-px rounded-full border cursor-pointer transition-colors hover:bg-zinc-100 dark:hover:bg-zinc-800 ${active ? "border-zinc-400 dark:border-zinc-500 bg-zinc-100 dark:bg-zinc-800 font-semibold text-zinc-900 dark:text-zinc-100" : "border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-400"} ${dimmed ? "opacity-40" : ""}`}>
                 <span className="w-2 h-2 rounded-full" style={{ background: CATEGORY_COLORS[c] }} />{c}
               </button>
             );
@@ -6012,6 +6028,50 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
       }
     }
     setTriageZoomState({ ctx: triageZoomCtx, zoom });
+  }
+  /** A "?" with every gesture, always to hand (the header's hints give way
+   *  to the selection). A <details> popover: no state, closes on a second click. */
+  function triageHelp() {
+    const rows = !!triageFacet;
+    const items: [string, string][] = [
+      ["Drag", rows ? "select the rows you cover (their middles) over those years" : "select a box: it sets the year and GBIF record filters"],
+      ["\u2318/Ctrl-drag", "add another box"],
+      ["Click a dot", "show it in the species table"],
+      ["\u2318/Ctrl-click a dot", "take it out of the selection (or back in)"],
+      ...(rows ? [["Click a name", "filter the page to it (\u2318/Ctrl to add)"] as [string, string]] : []),
+      ["Zoom in / out", "the magnifiers zoom to the box, and back"],
+      ["Clear / Esc", "clear what the box set"],
+      ["Expand", "a larger view (full screen on a phone)"],
+    ];
+    return (
+      <details className="relative">
+        <summary aria-label="How to use the triage" title="How to use the triage"
+          className="list-none [&::-webkit-details-marker]:hidden shrink-0 w-7 h-7 inline-flex items-center justify-center rounded-md text-sm font-semibold text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-800 dark:hover:text-zinc-100 cursor-pointer select-none">
+          ?
+        </summary>
+        <div className="absolute right-0 top-8 z-40 w-72 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-lg p-3 text-xs text-zinc-700 dark:text-zinc-300">
+          <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5">
+            {items.map(([k, v]) => (
+              <React.Fragment key={k}><dt className="font-semibold whitespace-nowrap text-zinc-900 dark:text-zinc-100">{k}</dt><dd>{v}</dd></React.Fragment>
+            ))}
+          </dl>
+        </div>
+      </details>
+    );
+  }
+  /** Over an empty plot: say so, and offer to clear what the triage set. */
+  function triageEmptyNote() {
+    return (
+      <>
+        <span>No species match the current filters.</span>
+        {triageHasSelection && (
+          <button type="button" onClick={clearTriage}
+            className="px-2 py-1 rounded-md border border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800">
+            Clear the triage&apos;s selection
+          </button>
+        )}
+      </>
+    );
   }
   /** The zoom buttons: to the box, and back out. (A declaration, so the
    *  triage's header above can use it.) */
@@ -6180,15 +6240,15 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
                       className="underline decoration-dotted underline-offset-2 hover:text-zinc-800 dark:hover:text-zinc-100">
                       ↓ table
                     </button>
-                    <span title="Hold ⌘ (Ctrl on Windows) and drag to add a box, or click a dot to add or remove it"> · ⌘ to add</span>
                   </>
-                ) : `${triageSpeciesCount.toLocaleString()} species plotted · drag to select · click a dot to open it`}
+                ) : `${triageSpeciesCount.toLocaleString()} species plotted · drag to select`}
             </div>
           </div>
           <div className="shrink-0 flex items-center gap-1">
           {/* Clearing the selection: what a box set (its filters, and on a
               categorical axis the rows' filter), and dots ⌘-clicked out. Esc
               too, while the pointer is over the panel. */}
+          {triageHelp()}
           {triageZoomButtons()}
           {triageHasSelection && (
             <button type="button" onClick={clearTriage} title="Clear the selection (Esc)"
