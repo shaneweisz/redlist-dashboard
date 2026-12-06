@@ -587,7 +587,8 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
       {layout.olderCount > 0 && width > 0 && (
         <div className="pointer-events-none absolute z-10 px-1 rounded text-[10px] leading-[14px] text-zinc-500 dark:text-zinc-400 bg-white/85 dark:bg-zinc-900/85 whitespace-nowrap"
           title={`${layout.olderCount.toLocaleString()} species older than ${scales.xMax} years, drawn at the edge`}
-          style={{ right: M.right, top: M.top + scales.plotH + X_TICKS + 1 }}>
+          // In the plot's bottom-right corner, clear of the centred x title on a narrow chart.
+          style={{ right: M.right + 2, top: M.top + scales.plotH - 16 }}>
           +{layout.olderCount.toLocaleString()} older →
         </div>
       )}
