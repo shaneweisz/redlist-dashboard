@@ -138,7 +138,11 @@ const DRAW_RANK: Record<string, number> = { LC: 0, NT: 1, DD: 2, VU: 3, EN: 4, C
 const Y_TICKS = 40, X_TICKS = 16, Y_TITLE = 28, X_TITLE = 18;
 const M_BASE = { left: Y_TICKS, right: 12, top: Y_TITLE, bottom: X_TICKS + X_TITLE };
 /** The scatter's zoom window (see PriorityScatter's `zoom`). */
-export interface TriageZoom { x0: number; x1: number; y0?: number; y1?: number }
+export interface TriageZoom {
+  x0: number; x1: number; y0?: number; y1?: number;
+  /** The x axis isn't zoomed (a zoom to rows alone): it stays whole, older dots pinned at its edge. */
+  xFull?: boolean;
+}
 /** A dashed vertical line, labelled, at an x value. */
 export interface RefLine { at: number; label: string }
 /** The Red List's "needs updating" threshold (the summary table's 10+ yrs), the reassessment triage's line. */
@@ -249,7 +253,8 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
   const shownZoomRef = useRef<TriageZoom | null>(zoom);
   useEffect(() => {
     const full: TriageZoom = { x0: 0, x1: fullX, y0: 0, y1: fullY };
-    const from = shownZoomRef.current ?? full, to = zoom ?? full;
+    const asShown = (z: TriageZoom | null) => (!z ? full : z.xFull ? { ...z, x0: 0, x1: fullX, xFull: undefined } : z);
+    const from = asShown(shownZoomRef.current), to = asShown(zoom);
     const set = (z: TriageZoom | null) => { shownZoomRef.current = z; setShownZoom(z); };
     if (points.length > 30000 || (from.x0 === to.x0 && from.x1 === to.x1 && from.y0 === to.y0 && from.y1 === to.y1)) { set(zoom); return; }
     const fy0 = from.y0 ?? 0, fy1 = from.y1 ?? fullY, ty0 = to.y0 ?? 0, ty1 = to.y1 ?? fullY;
@@ -274,11 +279,12 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
     const plotW = Math.max(0, width - M.left - M.right);
     const plotH = HEIGHT - M.top - M.bottom;
     // The window shown: the whole extent, or the zoom (x always; y unless rows).
-    const xLo = zoom ? zoom.x0 : 0, xHi = zoom ? zoom.x1 : xMax;
+    const xZoomed = !!zoom && !zoom.xFull;
+    const xLo = xZoomed ? zoom!.x0 : 0, xHi = xZoomed ? zoom!.x1 : xMax;
     const yZoomed = !!zoom && zoom.y0 != null && zoom.y1 != null && yScale !== "rows";
     const yLo = yZoomed ? zoom!.y0! : 0, yHi = yZoomed ? zoom!.y1! : yMax;
     return {
-      xMax, yMax, plotW, plotH, xLo, xHi, yLo, yHi, zoomed: !!zoom, yZoomed,
+      xMax, yMax, plotW, plotH, xLo, xHi, yLo, yHi, zoomed: xZoomed || yZoomed, yZoomed,
       sx: (years: number) => M.left + ((years - xLo) / (xHi - xLo)) * plotW,
       sy: (y: number) => M.top + plotH - ((y - yLo) / (yHi - yLo)) * plotH,
       ix: (px: number) => xLo + ((px - M.left) / plotW) * (xHi - xLo),
@@ -300,7 +306,10 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
     // (GBIF records, low to high) where given, else jittered (a strip plot).
     // (A few tall rows, as for realms, get a wide band rather than a thin line.)
     const rowPx = scales.plotH / scales.yMax;
-    const spread = yScale === "rows" ? Math.max(2, Math.min(160, rowPx * 0.8)) : 6;
+    // Placed by rank (within), the dots use the row's whole height (one row
+    // zoomed to fills the plot); jittered ones keep to a band.
+    const placed = ordered.some((p) => p.within != null);
+    const spread = yScale === "rows" ? Math.max(2, placed ? rowPx * 0.86 : Math.min(160, rowPx * 0.8)) : 6;
     ordered.forEach((p, i) => {
       let h = 0;
       for (let c = 0; c < p.key.length; c++) h = (h * 31 + p.key.charCodeAt(c)) | 0;
@@ -672,7 +681,12 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
             onMouseMove={(e) => { e.stopPropagation(); setHover(null); }}
             onClick={(e) => onRowClick?.(r.key, e.metaKey || e.ctrlKey)}>
             {/* Wrapped onto as many lines as the row has room for, not cut short. */}
-            <span className="min-w-0 break-words leading-[12px] overflow-hidden" style={{ display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: Math.max(1, Math.min(4, Math.floor((h - 4) / 12))) }}>{r.label}</span>
+            {/* The clamp sits on an inner block: on the flex item itself
+                the browser drops -webkit-box (blockified), so it didn't clamp. */}
+            <span className="min-w-0">
+              <span className="block break-words leading-[11px] overflow-hidden"
+                style={{ display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: Math.max(1, Math.min(4, Math.floor((h - 2) / 11))) }}>{r.label}</span>
+            </span>
             <span className="shrink-0 tabular-nums text-zinc-400 dark:text-zinc-500">
               {r.selected != null ? <><span className="text-zinc-700 dark:text-zinc-200">{r.selected.toLocaleString()}</span>/{r.count.toLocaleString()}</> : r.count.toLocaleString()}
             </span>

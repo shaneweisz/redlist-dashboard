@@ -2721,7 +2721,16 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
   const changeTriageGroup = useCallback((g: TriageGroup | "gbif") => setTriageAxis({ group: g === triageDefaultGroup ? undefined : g }), [setTriageAxis, triageDefaultGroup]);
   const triageScale: YScale = triageFacet ? "rows" : !isNewAssessments && gbifKeyParts(priorityKey).metric === "pctNew" ? "pct" : "log";
   const triageAsOfYear = (dataAsOf ?? new Date()).getFullYear();
-  const triageT = useMemo(() => (triageSelection ? triageTest(triageSelection) : null), [triageSelection]);
+  // The selection's test. On the reassessment triage a selection is only the
+  // dots ⌘-clicked in or out (its boxes become filters as they're drawn), so
+  // boxes in a link (tbox, the first-assessment triage's) count for nothing there.
+  // A reassessment selection with no dots in it (only a link's boxes) is none.
+  const triageSelectionEff = isNewAssessments ? triageSelection
+    : triageSelection && (triageSelection.add.length || triageSelection.del.length) ? triageSelection : null;
+  const triageT = useMemo(() => {
+    if (!triageSelectionEff) return null;
+    return triageTest(isNewAssessments ? triageSelectionEff : { ...triageSelectionEff, rects: [] });
+  }, [triageSelectionEff, isNewAssessments]);
   const matchesPriorityBox = useCallback((s: Species): boolean => {
     if (!triageT) return true;
     if (triageFacet) {
@@ -3258,7 +3267,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
       for (const p of triagePoints) if (inTriageSelection(triageT, p.key, p.years, p.value, triageScale)) keys.add(p.key);
       return { ...triageSelection, keys };
     }
-    if (!triageRangesActive && !triageSelection) return null;
+    if (!triageRangesActive && !triageSelectionEff) return null;
     const metric = gbifKeyParts(priorityKey).metric;
     const inRanges = (date: string | null, value: number | null) =>
       matchesAssessmentYearFilter(date) && (!triageGbifSel?.size || inGbifSelection(value, metric, triageGbifSel));
@@ -3278,11 +3287,11 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
       }
     }
     return {
-      rects: [...triageRangeRects, ...(triageSelection?.rects ?? [])],
+      rects: triageRangeRects,
       add: triageSelection?.add ?? [], del: triageSelection?.del ?? [], keys,
     };
   }, [isNewAssessments, triageSelection, triageT, triagePoints, triageScale, triageRowData, triageRangesActive, triageRangeRects,
-    triageGbifSel, priorityKey, matchesAssessmentYearFilter, triageFacet]);
+    triageGbifSel, priorityKey, matchesAssessmentYearFilter, triageFacet, triageSelectionEff]);
   const priorityInBox = priorityBox?.keys.size ?? 0;
   /** This page's rows, with a selection's count in each ("34 / 201"). */
   const triagePageRowsCounted = useMemo(() => {
@@ -5917,7 +5926,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
   const triageBoxRowsOn = !!triageFacet && triageBoxRows?.group === triageFacet.group
     && triageBoxRows.keys.some((k) => triageFacet.selected.has(k));
   /** Anything Clear would take off: a selection, or what a box set (its ranges, its rows). */
-  const triageHasSelection = isNewAssessments ? !!priorityBox : !!triageSelection || triageRangeTokens || triageBoxRowsOn;
+  const triageHasSelection = isNewAssessments ? !!priorityBox : !!triageSelectionEff || triageRangeTokens || triageBoxRowsOn;
   // Esc clears it while the pointer is over the panel (elsewhere Esc closes
   // popovers, and the page has no single focus to tie it to).
   const triagePointerInRef = useRef(false);
@@ -6005,6 +6014,8 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
     const xPad = Math.max(0.5, (x1 - x0) * 0.08);
     x0 = Math.max(0, x0 - xPad); x1 = Math.min(xFull + 0.5, x1 + xPad);
     const zoom: TriageZoom & { rows?: string[] } = { x0, x1: Math.max(x1, x0 + 1) };
+    // Every year (a row's click): leave the x axis whole, as unzoomed.
+    if (rects.every((r) => r.x0 <= 0 && r.x1 >= 1e5)) zoom.xFull = true;
     if (triageFacet && rows?.length) zoom.rows = rows;
     if (!triageFacet) {
       const pct = !isNewAssessments && triageScale === "pct";
@@ -6112,8 +6123,6 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
     // on a dot mustn't take filters, set here or on other charts, with it).
     if (!sel) { setTriageSelection(null); return; }
     triageLeaveHome();
-    // Boxes from older links stay in the selection (a plain drag replaces them).
-    const legacy = triageSelection?.rects ?? [];
     if (opts) {
       // A box just drawn sets filters, each to the box's span on its axis:
       // the Assessment Year filter to the months across it, and the GBIF
@@ -6150,27 +6159,21 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
       // A plain box zooms to itself (Reset zoom or Clear to see the rest); a
       // ⌘-added one keeps the zoom, so you can go on adding in it.
       if (!add) triageZoomTo([r], r.rows ?? null);
-      const picks = { rects: add ? legacy : [], add: add ? sel.add : [], del: add ? sel.del : [] };
-      setTriageSelection(picks.rects.length || picks.add.length || picks.del.length ? picks : null);
+      const picks = { rects: [], add: add ? sel.add : [], del: add ? sel.del : [] };
+      setTriageSelection(picks.add.length || picks.del.length ? picks : null);
       return;
     }
     // A dot ⌘-clicked in or out. Under the box's filters only taking dots out
     // (or back in) can work: the filters AND, so one outside them can't be added.
-    const next = { rects: legacy, add: triageRangesActive ? [] : sel.add, del: sel.del };
-    setTriageSelection(next.rects.length || next.add.length || next.del.length ? next : null);
+    const next = { rects: [], add: triageRangesActive ? [] : sel.add, del: sel.del };
+    setTriageSelection(next.add.length || next.del.length ? next : null);
   };
-  /** A triage box in words, for its chip: the box's fields and limits rather
-   *  than its plot units ("assessed Aug 2005–Aug 2014 · 1K–250K new records").
-   *  (A categorical axis' boxes become ordinary filter chips instead.) */
+  /** A first-assessment triage box in words, for its chip: its fields and
+   *  limits rather than plot units ("described 1950–1990 · 99–10K records").
+   *  (The reassessment triage's boxes become ordinary filter chips instead.) */
   const triageRectLabel = (r: TriageRect): string => {
-    // In dates, as the x axis reads: "assessed Aug 2005–Aug 2014", "described 1950–1990".
-    const span = isNewAssessments
-      ? `described ${triageAsOfYear - Math.round(r.x1)}–${triageAsOfYear - Math.round(r.x0)}`
-      : `assessed ${assessmentValueLabel(assessmentRangeForYearsAgo(r.x0, r.x1))}`;
-    if (triageScale === "pct") return `${span} · ${Math.max(0, Math.round(r.y0))}–${Math.min(100, Math.round(r.y1))}% new records`;
     const count = (y: number) => compactCount(Math.max(0, Math.round(10 ** y - 1)));
-    const what = isNewAssessments ? "records" : gbifKeyParts(priorityKey).metric === "new" ? "new records" : "total records";
-    return `${span} · ${count(r.y0)}–${count(r.y1)} ${what}`;
+    return `described ${triageAsOfYear - Math.round(r.x1)}–${triageAsOfYear - Math.max(0, Math.round(r.x0))} · ${count(r.y0)}–${count(r.y1)} records`;
   };
   /** Drop one triage box (a chip's ×), or the ⌘-clicked picks; nothing left clears the selection. */
   const removeTriagePart = (part: { rect: number } | "add" | "del") => {
@@ -6200,7 +6203,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
     if (next.size === 0) { setTriageZoomState(null); return; }
     const allYears = [{ x0: -1, x1: 1e6, y0: -1e6, y1: 1e6 }];
     if (!multi) triageZoomTo(allYears, [key]);
-    else if (triageZoom) triageZoomTo([{ x0: triageZoom.x0, x1: triageZoom.x1, y0: 0, y1: 0 }], [...next]);
+    else if (triageZoom) triageZoomTo(triageZoom.xFull ? allYears : [{ x0: triageZoom.x0, x1: triageZoom.x1, y0: 0, y1: 0 }], [...next]);
   };
   /** The page makes room for the open sidebar (see the data-triage-column
    *  marker). The collapsed rail needs none: it sits in the page's own right
@@ -7851,7 +7854,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
             ))}
             {/* The triage selection, a chip per box in its fields' terms (not
                 plot units), and one each for the dots ⌘-clicked in or out. */}
-            {triageSelection?.rects.map((r, i) => (
+            {isNewAssessments && triageSelection?.rects.map((r, i) => (
               <button
                 key={`triage-${i}`}
                 type="button"
