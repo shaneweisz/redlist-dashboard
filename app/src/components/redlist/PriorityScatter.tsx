@@ -133,6 +133,8 @@ const DRAW_RANK: Record<string, number> = { LC: 0, NT: 1, DD: 2, VU: 3, EN: 4, C
 // labels, then the x title.
 const Y_TICKS = 40, X_TICKS = 16, Y_TITLE = 28, X_TITLE = 18;
 const M_BASE = { left: Y_TICKS, right: 12, top: Y_TITLE, bottom: X_TICKS + X_TITLE };
+/** The scatter's zoom window (see PriorityScatter's `zoom`). */
+export interface TriageZoom { x0: number; x1: number; y0?: number; y1?: number }
 /** A dashed vertical line, labelled, at an x value. */
 export interface RefLine { at: number; label: string }
 /** The Red List's "needs updating" threshold (the summary table's 10+ yrs), the reassessment triage's line. */
@@ -160,7 +162,10 @@ function formatCount(n: number): string {
   return String(n);
 }
 
-export default function PriorityScatter({ points, colors, box, onBoxChange, onPointClick, selectedKey, yScale, yAxis, maxYears, maxValue, fill = false, xTitle = "Years since last assessed", refLine = NEEDS_UPDATING_LINE, highlight = null, showNewRecords = true, rows = null, onRowClick, rowActive, fullMaxYears, touchSelect = false }: {
+export default function PriorityScatter({ points, colors, box, onBoxChange, onPointClick, selectedKey, yScale, yAxis, maxYears, maxValue, fill = false, xTitle = "Years since last assessed", refLine = NEEDS_UPDATING_LINE, highlight = null, showNewRecords = true, rows = null, onRowClick, rowActive, fullMaxYears, touchSelect = false, zoom = null }: {
+  /** A zoom window, in plot units: x in years, y (if given; never on a
+   *  categorical axis) in plot y. The axes span it; dots outside are cut off. */
+  zoom?: TriageZoom | null;
   /** Touch drags draw boxes (the plot takes the gesture: a full-screen view).
    *  Otherwise a touch drag scrolls the page, and a tap still opens a dot. */
   touchSelect?: boolean;
@@ -232,14 +237,18 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
     const yMax = yScale === "pct" ? 100 : yScale === "rows" ? Math.max(1, maxValue) : Math.max(1, Math.ceil(toPlotY(maxValue, "log")));
     const plotW = Math.max(0, width - M.left - M.right);
     const plotH = HEIGHT - M.top - M.bottom;
+    // The window shown: the whole extent, or the zoom (x always; y unless rows).
+    const xLo = zoom ? zoom.x0 : 0, xHi = zoom ? zoom.x1 : xMax;
+    const yZoomed = !!zoom && zoom.y0 != null && zoom.y1 != null && yScale !== "rows";
+    const yLo = yZoomed ? zoom!.y0! : 0, yHi = yZoomed ? zoom!.y1! : yMax;
     return {
-      xMax, yMax, plotW, plotH,
-      sx: (years: number) => M.left + (years / xMax) * plotW,
-      sy: (y: number) => M.top + plotH - (y / yMax) * plotH,
-      ix: (px: number) => ((px - M.left) / plotW) * xMax,
-      iy: (py: number) => ((M.top + plotH - py) / plotH) * yMax,
+      xMax, yMax, plotW, plotH, xLo, xHi, yLo, yHi, zoomed: !!zoom, yZoomed,
+      sx: (years: number) => M.left + ((years - xLo) / (xHi - xLo)) * plotW,
+      sy: (y: number) => M.top + plotH - ((y - yLo) / (yHi - yLo)) * plotH,
+      ix: (px: number) => xLo + ((px - M.left) / plotW) * (xHi - xLo),
+      iy: (py: number) => yLo + ((M.top + plotH - py) / plotH) * (yHi - yLo),
     };
-  }, [width, HEIGHT, maxYears, maxValue, yScale, M]);
+  }, [width, HEIGHT, maxYears, maxValue, yScale, M, zoom]);
 
   // Screen positions (with a little deterministic vertical jitter, so the many
   // species on the same count, above all 0, show as a band rather than a line),
@@ -262,7 +271,11 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
       const jitter = yScale === "rows" && p.within != null
         ? -(Math.min(1, Math.max(0, p.within)) - 0.5) * spread + noise * 2
         : noise * spread;
-      const x = scales.sx(Math.min(p.years, scales.xMax)), y = scales.sy(Math.min(toPlotY(p.value, yScale), scales.yMax)) + jitter;
+      // Unzoomed, older than the axis pins to its edge (and above the top to
+      // it); zoomed, a dot is where it is, and the plot's clip cuts it off.
+      const px = scales.zoomed ? p.years : Math.min(p.years, scales.xMax);
+      const py = scales.yZoomed ? toPlotY(p.value, yScale) : Math.min(toPlotY(p.value, yScale), scales.yMax);
+      const x = scales.sx(px), y = scales.sy(py) + jitter;
       xy[i * 2] = x; xy[i * 2 + 1] = y;
       const k = Math.floor(x / cell) * 10007 + Math.floor(y / cell);
       const bucket = grid.get(k);
@@ -270,7 +283,7 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
     });
     // Dots past the axis' end (drawn at its edge), as distinct species.
     const older = new Set<string>();
-    for (const p of ordered) if (p.years > scales.xMax) older.add(p.key);
+    if (!scales.zoomed) for (const p of ordered) if (p.years > scales.xMax) older.add(p.key);
     return { ordered, xy, grid, cell, olderCount: older.size };
   }, [points, scales, yScale]);
 
@@ -284,7 +297,7 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
     if (!ctx) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, width, HEIGHT);
-    const { sx, sy, xMax, yMax, plotW, plotH } = scales;
+    const { sx, sy, yMax, plotW, plotH, xLo, xHi, yLo, yHi } = scales;
 
     // Grid and ticks.
     ctx.font = "10px ui-sans-serif, system-ui, sans-serif";
@@ -292,19 +305,38 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
     ctx.strokeStyle = "rgba(161, 161, 170, 0.18)";
     ctx.lineWidth = 1;
     ctx.textAlign = "right"; ctx.textBaseline = "middle";
-    const yTicks = yScale === "pct" ? [0, 25, 50, 75, 100] : Array.from({ length: yMax + 1 }, (_, e) => e);
-    for (const t of yTicks) {
+    // Ticks as [plot y, label]. Zoomed in, finer ones: 1-2-5 per decade
+    // when under two decades show, and percentages at a step to suit.
+    let yTicks: [number, string][];
+    if (yScale === "rows") yTicks = Array.from({ length: yMax + 1 }, (_, e) => [e, ""]);
+    else if (yScale === "pct") {
+      const step = scales.yZoomed ? [1, 2, 5, 10, 25].find((st) => (yHi - yLo) / st <= 8) ?? 25 : 25;
+      yTicks = [];
+      for (let t = Math.ceil(yLo / step) * step; t <= yHi + 1e-9; t += step) yTicks.push([t, `${+t.toFixed(1)}%`]);
+    } else if (scales.yZoomed) {
+      const ms = yHi - yLo < 2 ? [1, 2, 5] : [1];
+      yTicks = yLo <= 0 ? [[0, "0"]] : [];
+      for (let e = Math.max(0, Math.floor(yLo) - 1); e <= Math.ceil(yHi); e++) {
+        for (const m of ms) {
+          const v = m * 10 ** e, y = toPlotY(v, "log");
+          if (y >= yLo && y <= yHi) yTicks.push([y, formatCount(v)]);
+        }
+      }
+    } else yTicks = Array.from({ length: yMax + 1 }, (_, e) => [e, e === 0 ? "0" : formatCount(10 ** e)]);
+    for (const [t, label] of yTicks) {
       const y = Math.round(sy(t)) + 0.5;
       ctx.beginPath(); ctx.moveTo(M.left, y); ctx.lineTo(M.left + plotW, y); ctx.stroke();
       // Rows: just the lines between them (their labels are HTML, clickable).
-      if (yScale !== "rows") ctx.fillText(yScale === "pct" ? `${t}%` : t === 0 ? "0" : formatCount(10 ** t), M.left - 6, y);
+      if (label) ctx.fillText(label, M.left - 6, y);
     }
     ctx.textAlign = "center"; ctx.textBaseline = "top";
     // Every 5 years for assessments (≤ ~35); coarser for wider ranges (years
     // since described run to ~270), keeping to at most ~8 ticks.
-    const xStep = [5, 10, 25, 50, 100].find((step) => xMax / step <= 8) ?? 100;
-    for (let yr = 0; yr <= xMax; yr += xStep) {
-      ctx.fillText(`${yr}`, Math.round(sx(yr)) + 0.5, M.top + plotH + 5);
+    // Zoomed in, down to half-year steps.
+    const xSpan = xHi - xLo;
+    const xStep = (scales.zoomed ? [0.5, 1, 2, 5, 10, 25, 50, 100] : [5, 10, 25, 50, 100]).find((step) => xSpan / step <= 8) ?? 100;
+    for (let yr = Math.ceil(xLo / xStep - 1e-9) * xStep; yr <= xHi + 1e-9; yr += xStep) {
+      ctx.fillText(`${+yr.toFixed(1)}`, Math.round(sx(yr)) + 0.5, M.top + plotH + 5);
     }
 
     // The x axis title (the y one is an HTML overlay: it holds the y metric's selects).
@@ -315,7 +347,7 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
 
     // The "needs updating" threshold: a dashed line at 10 years, behind the
     // dots (its label is an HTML overlay, so it reads in both themes).
-    if (refLine && xMax > refLine.at) {
+    if (refLine && refLine.at > xLo && refLine.at < xHi) {
       const x = Math.round(sx(refLine.at)) + 0.5;
       ctx.save();
       ctx.strokeStyle = "rgba(113, 113, 122, 0.75)";
@@ -324,7 +356,10 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
       ctx.restore();
     }
 
-    // Dots.
+    // Dots, cut off at the plot's edges when zoomed (a few px of room for
+    // the 0 row's jitter below the axis).
+    ctx.save();
+    if (scales.zoomed) { ctx.beginPath(); ctx.rect(M.left - 4, M.top - 4, plotW + 8, plotH + 8); ctx.clip(); }
     const { ordered, xy } = layout;
     const big = ordered.length > 20000;
     const r = big ? 1.2 : 2.4;
@@ -356,11 +391,12 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
       for (const [v, ys] of byRow) {
         ys.sort((a, b) => a - b);
         const mid = ys.length % 2 ? ys[(ys.length - 1) / 2] : (ys[ys.length / 2 - 1] + ys[ys.length / 2]) / 2;
-        const x = Math.round(sx(Math.min(mid, xMax))), y = sy(v);
+        const x = Math.round(sx(scales.zoomed ? mid : Math.min(mid, scales.xMax))), y = sy(v);
         ctx.beginPath(); ctx.moveTo(x, y - half); ctx.lineTo(x, y + half); ctx.stroke();
       }
       ctx.restore();
     }
+    ctx.restore(); // the zoom's clip
   }, [layout, scales, width, HEIGHT, box, colors, yScale, xTitle, refLine, highlight, M]);
 
   const localXY = (e: React.MouseEvent) => {
@@ -459,7 +495,7 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
       // Plot units, to 3 decimals as in the URL, so a link reproduces it.
       const q = (v: number) => Math.round(v * 1000) / 1000;
       // A box dragged to the right edge takes in the older dots pinned there.
-      const toEdge = fullMaxYears != null && fullMaxYears > scales.xMax && right >= M.left + scales.plotW - 1;
+      const toEdge = !scales.zoomed && fullMaxYears != null && fullMaxYears > scales.xMax && right >= M.left + scales.plotW - 1;
       let r: TriageRect = { x0: q(ix(left)), x1: q(toEdge ? fullMaxYears! + 0.01 : ix(right)), y0: q(iy(bottom)), y1: q(iy(top)) };
       if (rowMode) {
         // A categorical box names the rows it touches, not a y range.
@@ -544,7 +580,7 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
   useLayoutEffect(() => {
     const w = needsLabelRef.current?.offsetWidth;
     if (w && w !== needsLabelW) setNeedsLabelW(w);
-  }, [needsLabelW, width, scales.xMax, refLine]);
+  }, [needsLabelW, width, scales.xLo, scales.xHi, refLine]);
 
   return (
     <div
@@ -595,7 +631,7 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
       {/* The "needs updating" line's label at the plot's top: just right of
           the line, or, where the axis ends too soon after 10 years for it to
           fit (Birds), just left of it, ending at the line. */}
-      {refLine && width > 0 && scales.xMax > refLine.at && (() => {
+      {refLine && width > 0 && refLine.at > scales.xLo && refLine.at < scales.xHi && (() => {
         const lineX = scales.sx(refLine.at);
         const fitsRight = lineX + 3 + needsLabelW <= M.left + scales.plotW;
         return (

@@ -27,7 +27,7 @@ import TaxaIcon from "../TaxaIcon";
 import PhotoCredit from "../PhotoCredit";
 import { MdScatterPlot } from "react-icons/md";
 import { FaInfoCircle } from "react-icons/fa";
-import { LuMaximize2, LuPanelRightClose, LuPanelRightOpen, LuCircleHelp, LuDroplet, LuMapPin, LuMountain, LuMountainSnow, LuMoveRight, LuRoute, LuShuffle, LuTrendingDown, LuTrendingUp, LuWaves } from "react-icons/lu";
+import { LuMaximize2, LuZoomIn, LuZoomOut, LuPanelRightClose, LuPanelRightOpen, LuCircleHelp, LuDroplet, LuMapPin, LuMountain, LuMountainSnow, LuMoveRight, LuRoute, LuShuffle, LuTrendingDown, LuTrendingUp, LuWaves } from "react-icons/lu";
 import type { IconType } from "react-icons";
 import { type CountryStats } from "../WorldMap";
 import { ALPHA2_TO_NAME } from "@/lib/countries";
@@ -37,7 +37,7 @@ import { speciesMatchesNode, getNodeDef, getViewRootForNode, findNode, matchesBr
 import { dynamicNodeDisplayName } from "@/lib/dynamic-taxon";
 import { search } from "@/lib/search-shards/client";
 import ReviewerChart from "./ReviewerChart";
-import PriorityScatter, { inTriageRowSelection, toPlotY, triageXExtent, inTriageSelection, rowY, triageTest, type PriorityBox, type PriorityPoint, type TriageRect, type TriageRow, type TriageSelection, type YScale } from "./PriorityScatter";
+import PriorityScatter, { inTriageRowSelection, toPlotY, triageXExtent, inTriageSelection, rowY, triageTest, type PriorityBox, type PriorityPoint, type TriageRect, type TriageRow, type TriageSelection, type TriageZoom, type YScale } from "./PriorityScatter";
 import { CHART_SELECT_CLASS, CHART_SEGMENTED_CLASS, ChartChip, ChartPager, chartControlClass, chartSegmentClass, CHART_MENU_PANEL_CLASS } from "./chart-controls";
 import { ColLink, linkNames, NoMatchLine } from "@/components/redlist/revision-links";
 import { REVISION_BARS, visibleBars, barForReason, acceptedNameSentence, GENUS_DIFFERS_REASON, RENAMED_REASON, REVISION_REASON_SHORT, REVISION_REASON_SUMMARY, revisionReasons, matchesRevisionFilter, isFlagged, colUrl, colDatasetUrl, colTaxonUrl, splitSummary, lumpSentence, type SplitSummary, newRevisionTally, tallyRevision, barTotal, REVISION_CAVEAT, colReleaseNote, type ColRevision } from "@/lib/col-revision";
@@ -3262,6 +3262,13 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
   }, [isNewAssessments, triageSelection, triageT, triagePoints, triageScale, triageRowData, triageRangesActive, triageRangeRects,
     triageGbifSel, priorityKey, matchesAssessmentYearFilter]);
   const priorityInBox = priorityBox?.keys.size ?? 0;
+  // Zoom: the axes narrowed to a box (its button, triageZoomIn), for room to
+  // tell dense dots apart and draw a finer box. A view, not in the URL; it
+  // resets when the axes or the taxon change.
+  const triageZoomCtx = `${isNewAssessments}|${triageGroupOn}|${priorityKey}|${neTriageMode}|${[...selectedTaxa].join()}|${[...selectedSubgroups].join()}`;
+  const [triageZoomState, setTriageZoomState] = useState<{ ctx: string; zoom: TriageZoom } | null>(null);
+  const triageZoom = triageZoomState?.ctx === triageZoomCtx ? triageZoomState.zoom : null;
+  const triageCanZoom = (priorityBox?.rects.length ?? 0) > 0;
   // Hovering anything a click would filter to previews it on the scatter:
   // only the matching dots are drawn. A summary table row (a taxon, or a
   // sub-group by node membership), a triage legend entry, a bar of any filter
@@ -5751,6 +5758,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
             {priorityInBox.toLocaleString()} species selected <span aria-hidden>×</span>
           </button>
         )}
+        {triageZoomButtons()}
         <button type="button" onClick={() => setTriageExpanded(true)} title={`Expand ${triageTitle}`} aria-label={`Expand ${triageTitle}`}
           className="w-7 h-7 inline-flex items-center justify-center rounded-md text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-800 dark:hover:text-zinc-100">
           <LuMaximize2 aria-hidden size={14} />
@@ -5790,6 +5798,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
       touchSelect={inOverlay}
       selectedKey={selectedSpeciesKey}
       yScale="log"
+      zoom={triageZoom}
       maxYears={neExtent.maxYears}
       fullMaxYears={neExtent.fullMaxYears}
       maxValue={neExtent.maxValue}
@@ -5864,6 +5873,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
       touchSelect={inOverlay}
       selectedKey={selectedSpeciesKey}
       yScale={triageScale}
+      zoom={triageZoom}
       maxYears={priorityExtent.maxYears}
       fullMaxYears={priorityExtent.fullMaxYears}
       maxValue={priorityExtent.maxValue}
@@ -5932,6 +5942,54 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
       triageFacet.set((prev: Set<string>) => new Set([...prev].filter((k) => !drop.has(k))));
     }
     setTriageBoxRows(null);
+    setTriageZoomState(null);
+  }
+  /** Zoom to the box: its span on each axis, a little wider; one unbounded
+   *  on an axis (a filter on the other alone) leaves that axis whole. On a
+   *  categorical axis, the years only. Up to the oldest pinned dots, so a box
+   *  dragged to the edge shows them where they are. */
+  function triageZoomIn() {
+    const rects = priorityBox?.rects ?? [];
+    if (!rects.length) return;
+    const extent = isNewAssessments ? neExtent : priorityExtent;
+    const xFull = Math.max(extent.fullMaxYears, Math.max(10, Math.ceil(extent.maxYears + 0.25)));
+    let x0 = Math.max(0, Math.min(...rects.map((r) => r.x0)));
+    let x1 = Math.min(xFull + 0.5, Math.max(...rects.map((r) => r.x1)));
+    const xPad = Math.max(0.5, (x1 - x0) * 0.08);
+    x0 = Math.max(0, x0 - xPad); x1 = Math.min(xFull + 0.5, x1 + xPad);
+    const zoom: TriageZoom = { x0, x1: Math.max(x1, x0 + 1) };
+    if (!triageFacet) {
+      const pct = !isNewAssessments && triageScale === "pct";
+      const yFull = pct ? 100 : Math.max(1, Math.ceil(toPlotY(extent.maxValue, "log")));
+      const lo = Math.min(...rects.map((r) => r.y0)), hi = Math.max(...rects.map((r) => r.y1));
+      if (lo > 0.01 || hi < yFull - 0.01) {
+        const yPad = Math.max(pct ? 2 : 0.15, (Math.min(hi, yFull) - Math.max(lo, 0)) * 0.08);
+        const y0 = Math.max(pct ? -2 : -0.15, Math.max(lo, 0) - yPad), y1 = Math.min(yFull, Math.min(hi, yFull) + yPad);
+        zoom.y0 = y0; zoom.y1 = Math.max(y1, y0 + (pct ? 5 : 0.5));
+      }
+    }
+    setTriageZoomState({ ctx: triageZoomCtx, zoom });
+  }
+  /** The zoom buttons: to the box, and back out. (A declaration, so the
+   *  triage's header above can use it.) */
+  function triageZoomButtons() {
+    return (
+    <>
+      {triageCanZoom && (
+        <button type="button" onClick={triageZoomIn} aria-label="Zoom to the box" title="Zoom to the box"
+          className="shrink-0 w-7 h-7 inline-flex items-center justify-center rounded-md text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-800 dark:hover:text-zinc-100">
+          <LuZoomIn aria-hidden size={15} />
+        </button>
+      )}
+      {triageZoom && (
+        // Icon-only like its neighbours (the header is narrow); highlighted while zoomed.
+        <button type="button" onClick={() => setTriageZoomState(null)} aria-label="Reset zoom" title="Reset zoom"
+          className="shrink-0 w-7 h-7 inline-flex items-center justify-center rounded-md bg-zinc-100 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-100 hover:bg-zinc-200 dark:hover:bg-zinc-700">
+          <LuZoomOut aria-hidden size={15} />
+        </button>
+      )}
+    </>
+    );
   }
   const onTriageBoxChange = (sel: TriageSelection | null, opts?: { add: boolean }) => {
     if (isNewAssessments) { if (sel) triageLeaveHome(); setTriageSelection(sel); return; }
@@ -6088,6 +6146,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
           {/* Clearing the selection: what a box set (its filters, and on a
               categorical axis the rows' filter), and dots ⌘-clicked out. Esc
               too, while the pointer is over the panel. */}
+          {triageZoomButtons()}
           {triageHasSelection && (
             <button type="button" onClick={clearTriage} title="Clear the selection (Esc)"
               className="h-7 px-2 inline-flex items-center gap-1 rounded-md border border-zinc-200 dark:border-zinc-700 text-xs font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800">
@@ -6963,18 +7022,6 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
               Habitat/Threats, Taxonomic revision, Reassessment Triage) lives behind the "More Filters"
               toggle below. No independently-scrollable panel here: nested
               scrollbars read as confusing, so this is plain click-to-expand. */}
-          {/* Where there's no sidebar (phones, tablets, narrower laptops), the
-              triage is a card at the bottom of More Filters: this puts a way
-              to it in view, opening it full screen, where a finger can draw
-              boxes (PriorityScatter's touchSelect). */}
-          {!triageInSidebar && showPriority && (
-            <button type="button" onClick={() => setTriageExpanded(true)}
-              className="w-full flex items-center gap-2 px-3 py-2 text-left bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors">
-              <MdScatterPlot aria-hidden size={18} className="shrink-0 text-zinc-500" />
-              <span className="min-w-0 flex-1 text-sm font-medium text-zinc-800 dark:text-zinc-100">{triageTitle}</span>
-              <LuMaximize2 aria-hidden size={14} className="shrink-0 text-zinc-500" />
-            </button>
-          )}
           {!isNewAssessments && (
             <>
                 <button
@@ -7253,6 +7300,18 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
                   )}
 
             </>
+          )}
+          {/* Where there's no sidebar (phones, tablets, narrower laptops), the
+              triage is a card at the bottom of More Filters: this, just below
+              it, puts a way to it in view, opening it full screen, where a
+              finger can draw boxes (PriorityScatter's touchSelect). */}
+          {!triageInSidebar && showPriority && (
+            <button type="button" onClick={() => setTriageExpanded(true)}
+              className="w-full flex items-center gap-2 px-3 py-2 text-left bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors">
+              <MdScatterPlot aria-hidden size={18} className="shrink-0 text-zinc-500" />
+              <span className="min-w-0 flex-1 text-sm font-medium text-zinc-800 dark:text-zinc-100">{triageTitle}</span>
+              <LuMaximize2 aria-hidden size={14} className="shrink-0 text-zinc-500" />
+            </button>
           )}
 
       {/* Species Table */}
