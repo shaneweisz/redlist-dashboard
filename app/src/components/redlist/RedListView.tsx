@@ -3098,18 +3098,6 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
   /** Row slots up the axis: a page's worth (so rows keep their height on the last page), or fewer if there are fewer rows. */
   const triageRowSlots = triageRowsShown ? Math.max(1, Math.min(triageRowsPerPage, triageRowsShown.length)) : 0;
 
-  /** On a categorical axis, the taxon's most GBIF records (the GBIF axis'
-   *  metric), filters ignored: the top of every row, so heights compare. */
-  const triageGbifMax = useMemo(() => {
-    if (!triageFacet) return 0;
-    let max = 0;
-    for (const s of summaryTriage ? (homeAllSpecies ?? []) : taxaFilteredSpeciesBase) {
-      if (assessedYearsAgo(s) == null) continue;
-      const v = gbifMetricValue(s, priorityKey);
-      if (v != null && v > max) max = v;
-    }
-    return max;
-  }, [triageFacet, summaryTriage, homeAllSpecies, taxaFilteredSpeciesBase, priorityKey]);
 
   // Triage scatter: every assessed species passing every filter but its own box.
   // On home and the Country view, straight from the cached list (see summarySpecies).
@@ -3119,27 +3107,29 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
     const { mode } = gbifKeyParts(priorityKey);
     const source = summaryTriage ? (summarySpecies ?? []) : taxaFilteredSpecies;
     if (triageRowData && triagePageRows) {
-      // A dot's height within its row: its GBIF records (the GBIF axis'
-      // metric), on a log scale up to the taxon's most (or % New, linear).
-      const metric = gbifKeyParts(priorityKey).metric;
-      const top = Math.log10(triageGbifMax + 1) || 1;
-      const triageWithin = (s: Species) => {
-        const v = gbifMetricValue(s, priorityKey) ?? 0;
-        return metric === "pctNew" ? v / 100 : Math.log10(v + 1) / top;
-      };
-      // A categorical axis: a dot per species in each of its rows on this page.
+      // A categorical axis: a dot per species in each of its rows on this
+      // page. Its height within the row: its rank by total GBIF records in
+      // that row, fewest at the bottom, spread evenly to fill the row (each
+      // row its own scale), so a batch assessed together doesn't bunch up.
       const index = new Map(triagePageRows.map((r, i) => [r.key, i]));
+      const byRow = new Map<string, PriorityPoint[]>();
       for (const { s, years, keys } of triageRowData.eligible) {
         for (const k of keys) {
           const i = index.get(k);
           if (i === undefined) continue;
-          out.push({
+          const p: PriorityPoint = {
             key: s.species_key, name: s.scientific_name, commonName: s.common_name, category: s.category,
             taxon: s.taxon_id, total: gbifRecordCount(s, mode), newRecords: gbifRecordsSinceAssessment(s, mode),
             assessmentDate: s.assessment_date!, years, value: rowY(i, triageRowSlots), row: k,
-            within: triageWithin(s),
-          });
+          };
+          out.push(p);
+          const list = byRow.get(k);
+          if (list) list.push(p); else byRow.set(k, [p]);
         }
+      }
+      for (const list of byRow.values()) {
+        list.sort((a, b) => (a.total ?? 0) - (b.total ?? 0) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+        list.forEach((p, r) => { p.within = (r + 0.5) / list.length; });
       }
       return out;
     }
@@ -3153,7 +3143,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
       });
     }
     return out;
-  }, [taxaFilteredSpecies, matchesFilters, isNewAssessments, priorityKey, summaryTriage, summarySpecies, triageRowData, triagePageRows, triageRowSlots, triageGbifMax]);
+  }, [taxaFilteredSpecies, matchesFilters, isNewAssessments, priorityKey, summaryTriage, summarySpecies, triageRowData, triagePageRows, triageRowSlots]);
   const triageLegend = useMemo(() => {
     const plotted = new Set(priorityPoints.map((p) => p.category));
     return TRIAGE_LEGEND.filter((c) => !REGIONAL_ONLY_CATEGORIES.has(c) || plotted.has(c));
@@ -5814,7 +5804,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
       refLine={null}
       yAxis={
         <span className="inline-flex items-center gap-1 text-[11px] text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
-          <span className="font-semibold text-zinc-700 dark:text-zinc-200" title="The y axis">Y</span> GBIF records,
+          GBIF records:
           <select aria-label="Which GBIF records the scatter's y axis counts" value={neTriageMode} className={CHART_SELECT_CLASS} style={FIT_CONTENT}
             onChange={(e) => changeNeTriageMode(e.target.value as GbifRecordMode)}>
             {GBIF_RECORD_MODES.map((m) => <option key={m} value={m}>{m === "all" ? "all records" : "georeferenced only"}</option>)}
@@ -5849,7 +5839,6 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
         // or "[Assessor ▾] 1–20 of 1,234 ‹ ›", each select sized to its
         // chosen option where the browser supports it.
         <span className="inline-flex items-center gap-1 text-[11px] text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
-          <span className="font-semibold text-zinc-700 dark:text-zinc-200" title="The y axis">Y</span>
           <select aria-label="What the scatter's y axis shows" value={triageGroupOn ?? "gbif"} className={CHART_SELECT_CLASS} style={FIT_CONTENT}
             onChange={(e) => changeTriageGroup(e.target.value === "gbif" ? undefined : e.target.value as TriageGroup)}>
             <option value="gbif">GBIF records</option>
@@ -5857,24 +5846,6 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
           </select>
           {triageRowData && triageGroupOn ? (
             <>
-              <span title={`Rows: the ${TRIAGE_GROUP_NOUN[triageGroupOn]} of the species plotted, most species first. A dark tick marks each row's median. Click a name to filter to it.`}>
-                {triageRowsShown!.length === 0 ? "none"
-                  : triageRowPageCount > 1
-                    ? `${(triageRowPage * triageRowsPerPage + 1).toLocaleString()}–${Math.min((triageRowPage + 1) * triageRowsPerPage, triageRowsShown!.length).toLocaleString()} of ${triageRowsShown!.length.toLocaleString()}`
-                    : triageRowSearch.trim()
-                      ? `${triageRowsShown!.length.toLocaleString()} ${triageRowsShown!.length === 1 ? "match" : "matches"}`
-                      : `${triageRowsShown!.length.toLocaleString()} ${(triageRowsShown!.length === 1 ? TRIAGE_GROUP_NOUN_ONE : TRIAGE_GROUP_NOUN)[triageGroupOn]}`}
-              </span>
-              {triageRowPageCount > 1 && (
-                <>
-                  <button type="button" aria-label="Previous rows" disabled={triageRowPage === 0}
-                    onClick={() => setTriageRowPage(triageRowPage - 1)}
-                    className="px-1.5 text-sm leading-4 rounded text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-30 disabled:hover:bg-transparent">‹</button>
-                  <button type="button" aria-label="Next rows" disabled={triageRowPage >= triageRowPageCount - 1}
-                    onClick={() => setTriageRowPage(triageRowPage + 1)}
-                    className="px-1.5 text-sm leading-4 rounded text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-30 disabled:hover:bg-transparent">›</button>
-                </>
-              )}
               <input type="search" value={triageRowSearch} onChange={(e) => setTriageRowSearch(e.target.value)}
                 placeholder={`Search ${TRIAGE_GROUP_NOUN[triageGroupOn]}…`}
                 aria-label={`Search the triage's ${TRIAGE_GROUP_NOUN[triageGroupOn]}`}
@@ -6032,6 +6003,29 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
       }
     }
     setTriageZoomState({ ctx: triageZoomCtx, zoom });
+  }
+  /** A categorical axis' pager, below its last row: "‹ 1–10 of 159 assessors ›". */
+  function triageRowPager() {
+    if (!triageRowData || !triageGroupOn || !triageRowsShown) return null;
+    const n = triageRowsShown.length;
+    const noun = (n === 1 ? TRIAGE_GROUP_NOUN_ONE : TRIAGE_GROUP_NOUN)[triageGroupOn];
+    const text = n === 0 ? (triageRowSearch.trim() ? "No matches" : `No ${TRIAGE_GROUP_NOUN[triageGroupOn]}`)
+      : triageRowPageCount > 1
+        ? `${(triageRowPage * triageRowsPerPage + 1).toLocaleString()}–${Math.min((triageRowPage + 1) * triageRowsPerPage, n).toLocaleString()} of ${n.toLocaleString()} ${TRIAGE_GROUP_NOUN[triageGroupOn]}`
+        : triageRowSearch.trim() ? `${n.toLocaleString()} ${n === 1 ? "match" : "matches"}` : `${n.toLocaleString()} ${noun}`;
+    const arrow = "w-7 h-6 inline-flex items-center justify-center rounded text-sm text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-30 disabled:hover:bg-transparent";
+    return (
+      <div className="mt-1 flex items-center justify-center gap-1 text-[11px] text-zinc-500 dark:text-zinc-400"
+        title={`Rows: the ${TRIAGE_GROUP_NOUN[triageGroupOn]} of the species plotted, most species first. A dark tick marks each row's median. Click a name to filter to it.`}>
+        {triageRowPageCount > 1 && (
+          <button type="button" aria-label="Previous rows" disabled={triageRowPage === 0} onClick={() => setTriageRowPage(triageRowPage - 1)} className={arrow}>‹</button>
+        )}
+        <span className="tabular-nums">{text}</span>
+        {triageRowPageCount > 1 && (
+          <button type="button" aria-label="Next rows" disabled={triageRowPage >= triageRowPageCount - 1} onClick={() => setTriageRowPage(triageRowPage + 1)} className={arrow}>›</button>
+        )}
+      </div>
+    );
   }
   /** A "?" with every gesture, always to hand (the header's hints give way
    *  to the selection). A <details> popover: no state, closes on a second click. */
@@ -6286,6 +6280,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
           </div>
         </div>
         {triagePlot(inOverlay)}
+        {!(triageExpanded && !inOverlay) && triageRowPager()}
         {/* The legend, below the plot, by the x axis. 
             Each entry is also a filter: it drives the page's Conservation
             Status selection (same handler as that chart's bars: click to
@@ -6320,21 +6315,10 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
         ) : (
         triageCategoryLegend()
         )}
-        {/* On a categorical axis, what a dot's height within its row is, and its choice. */}
+        {/* On a categorical axis, what a dot's height within its row is. */}
         {triageFacet && !homeNeTriage && (
-          <div className="mt-1 flex flex-wrap items-center gap-1 text-[11px] text-zinc-500 dark:text-zinc-400">
-            Height in each row: GBIF records,
-            {showNewCounts ? (
-              <select aria-label="Which GBIF metric sets a dot's height in its row" value={gbifKeyParts(priorityKey).metric} className={CHART_SELECT_CLASS} style={FIT_CONTENT}
-                onChange={(e) => changePriorityKey(`${e.target.value as GbifMetric}.${gbifKeyParts(priorityKey).mode}`)}>
-                {GBIF_METRICS.map((m) => <option key={m} value={m}>{TRIAGE_METRIC_LABEL[m]}</option>)}
-              </select>
-            ) : <span>{TRIAGE_METRIC_LABEL.total}</span>}
-            <select aria-label="Which GBIF records set a dot's height in its row" value={gbifKeyParts(priorityKey).mode} className={CHART_SELECT_CLASS} style={FIT_CONTENT}
-              onChange={(e) => changePriorityKey(`${gbifKeyParts(priorityKey).metric}.${e.target.value as GbifRecordMode}`)}>
-              {GBIF_RECORD_MODES.map((m) => <option key={m} value={m}>{m === "all" ? "all records" : "georeferenced only"}</option>)}
-            </select>
-            <span>{gbifKeyParts(priorityKey).metric === "pctNew" ? "(0–100%, low to high)" : "(log, low to high)"}</span>
+          <div className="mt-1 text-[11px] text-zinc-500 dark:text-zinc-400">
+            Height in each row: ranked by total GBIF records, fewest at the bottom
           </div>
         )}
     </>
@@ -7386,6 +7370,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
                         : speciesLoading && assessedSpecies.length === 0 ? (
                         <div className="h-[300px] flex items-center justify-center"><Spinner /></div>
                       ) : renderTriageScatter(false)}
+                      {!triageExpanded && triageRowPager()}
                       {!triageExpanded && triageCategoryLegend()}
                     </div>
                   )}
