@@ -6200,10 +6200,17 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
     if (multi && sameKind) { next = new Set(prev); if (next.has(key)) next.delete(key); else next.add(key); }
     else next = prev.size === 1 && prev.has(key) ? new Set<string>() : new Set([key]);
     triageFacet.set(next);
+    // Like a box's rows: Clear (and Esc) take them off again.
+    setTriageBoxRows(next.size ? { group: triageFacet.group, keys: [...next] } : null);
     if (next.size === 0) { setTriageZoomState(null); return; }
-    const allYears = [{ x0: -1, x1: 1e6, y0: -1e6, y1: 1e6 }];
-    if (!multi) triageZoomTo(allYears, [key]);
-    else if (triageZoom) triageZoomTo(triageZoom.xFull ? allYears : [{ x0: triageZoom.x0, x1: triageZoom.x1, y0: 0, y1: 0 }], [...next]);
+    // To the picked rows and the years their species span (their assessments' ages).
+    const rows = [...next];
+    let lo = Infinity, hi = -Infinity;
+    for (const e of triageRowData?.eligible ?? []) {
+      if (e.keys.some((k) => next.has(k))) { lo = Math.min(lo, e.years); hi = Math.max(hi, e.years); }
+    }
+    const span = lo <= hi ? [{ x0: lo, x1: hi, y0: 0, y1: 0 }] : [{ x0: -1, x1: 1e6, y0: -1e6, y1: 1e6 }];
+    if (!multi || triageZoom) triageZoomTo(span, rows);
   };
   /** The page makes room for the open sidebar (see the data-triage-column
    *  marker). The collapsed rail needs none: it sits in the page's own right

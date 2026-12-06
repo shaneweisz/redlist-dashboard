@@ -688,7 +688,8 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
                 style={{ display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: Math.max(1, Math.min(4, Math.floor((h - 2) / 11))) }}>{r.label}</span>
             </span>
             <span className="shrink-0 tabular-nums text-zinc-400 dark:text-zinc-500">
-              {r.selected != null ? <><span className="text-zinc-700 dark:text-zinc-200">{r.selected.toLocaleString()}</span>/{r.count.toLocaleString()}</> : r.count.toLocaleString()}
+              {/* Selected / total where some of the row is selected; else just the total. */}
+              {r.selected ? <><span className="text-zinc-700 dark:text-zinc-200">{r.selected.toLocaleString()}</span>/{r.count.toLocaleString()}</> : r.count.toLocaleString()}
             </span>
           </button>
         );

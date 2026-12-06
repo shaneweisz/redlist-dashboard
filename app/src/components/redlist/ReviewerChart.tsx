@@ -224,6 +224,7 @@ export default function AssessorChart({
             xAxisMax={globalMax}
             labelFormatter={(name) => name}
             yAxisTickMaxLength={yAxisTickMaxLength}
+            tickLines={2}
           />
         ) : (
           <span className="text-xs text-zinc-400">No {activeLabel} data</span>
