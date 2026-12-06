@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { inTriageSelection, inTriageRect, triageTest } from "../PriorityScatter";
+import { triageXExtent, inTriageSelection, inTriageRect, triageTest } from "../PriorityScatter";
 
 describe("triage selection membership", () => {
   const box = { x0: 10, x1: 20, y0: 2, y1: 4 }; // log10(count + 1) from 2 to 4: ~99 to ~9,999
@@ -32,4 +32,21 @@ describe("dots ⌘-clicked out alone", () => {
     expect(inTriageSelection(t, "x", 5, 10, "log")).toBe(true);
     expect(inTriageSelection(t, "out", 5, 10, "log")).toBe(false);
   });
+});
+
+describe("where the x axis ends", () => {
+  const spread = (n: number, max: number) => Array.from({ length: n }, (_, i) => (i / (n - 1)) * max);
+  it("runs to the oldest when the ages thin out gradually", () => {
+    expect(triageXExtent(spread(1000, 20))).toEqual({ axis: 20, full: 20 });
+  });
+  it("stops at the 99th percentile before a long thin tail", () => {
+    const ages = [...spread(995, 15), 28, 29, 30, 30.5, 31];
+    const x = triageXExtent(ages);
+    expect(x.full).toBe(31);
+    expect(x.axis).toBeLessThan(16);
+  });
+  it("keeps a short tail (under 2 years past the 99th percentile)", () => {
+    expect(triageXExtent([...spread(995, 15), 16, 16.2, 16.4, 16.6, 16.8]).axis).toBe(16.8);
+  });
+  it("is zero for nothing", () => expect(triageXExtent([])).toEqual({ axis: 0, full: 0 }));
 });

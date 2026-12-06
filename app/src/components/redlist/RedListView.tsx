@@ -37,7 +37,7 @@ import { speciesMatchesNode, getNodeDef, getViewRootForNode, findNode, matchesBr
 import { dynamicNodeDisplayName } from "@/lib/dynamic-taxon";
 import { search } from "@/lib/search-shards/client";
 import ReviewerChart from "./ReviewerChart";
-import PriorityScatter, { inTriageRowSelection, toPlotY, inTriageSelection, rowY, triageTest, type PriorityBox, type PriorityPoint, type TriageRect, type TriageRow, type TriageSelection, type YScale } from "./PriorityScatter";
+import PriorityScatter, { inTriageRowSelection, toPlotY, triageXExtent, inTriageSelection, rowY, triageTest, type PriorityBox, type PriorityPoint, type TriageRect, type TriageRow, type TriageSelection, type YScale } from "./PriorityScatter";
 import { CHART_SELECT_CLASS, CHART_SEGMENTED_CLASS, ChartChip, ChartPager, chartControlClass, chartSegmentClass, CHART_MENU_PANEL_CLASS } from "./chart-controls";
 import { ColLink, linkNames, NoMatchLine } from "@/components/redlist/revision-links";
 import { REVISION_BARS, visibleBars, barForReason, acceptedNameSentence, GENUS_DIFFERS_REASON, RENAMED_REASON, REVISION_REASON_SHORT, REVISION_REASON_SUMMARY, revisionReasons, matchesRevisionFilter, isFlagged, colUrl, colDatasetUrl, colTaxonUrl, splitSummary, lumpSentence, type SplitSummary, newRevisionTally, tallyRevision, barTotal, REVISION_CAVEAT, colReleaseNote, type ColRevision } from "@/lib/col-revision";
@@ -3113,22 +3113,22 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
   }, [priorityPoints]);
   // The axes' extents from the whole taxon, filters ignored, so applying or
   // changing a filter never rescales the chart and selections stay comparable.
+  // The x axis ends at the oldest assessment, or before a long thin tail (triageXExtent).
   const priorityExtent = useMemo(() => {
-    let maxYears = 0, maxValue = 0;
+    let maxValue = 0;
+    const ages: number[] = [];
     // All Species' on the Country view too, as a country is a filter.
     for (const s of summaryTriage ? (homeAllSpecies ?? []) : taxaFilteredSpeciesBase) {
-      if (triageFacet) {
-        const years = assessedYearsAgo(s);
-        if (years != null && years > maxYears) maxYears = years;
-        continue;
-      }
+      const years = assessedYearsAgo(s);
+      if (years == null) continue;
+      ages.push(years);
+      if (triageFacet) continue;
       const p = priorityOf(s, priorityKey);
-      if (!p) continue;
-      if (p.years > maxYears) maxYears = p.years;
-      if (p.value > maxValue) maxValue = p.value;
+      if (p && p.value > maxValue) maxValue = p.value;
     }
+    const x = triageXExtent(ages);
     // A categorical axis: one unit per row slot.
-    return { maxYears, maxValue: triageFacet ? triageRowSlots : maxValue };
+    return { maxYears: x.axis, fullMaxYears: x.full, maxValue: triageFacet ? triageRowSlots : maxValue };
   }, [taxaFilteredSpeciesBase, priorityKey, summaryTriage, homeAllSpecies, triageFacet, triageRowSlots]);
   // First-assessment triage (Awaiting 1st Assessment): every not-evaluated
   // species with a year described, passing every filter but its own box (the
@@ -3153,13 +3153,15 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
   }, [taxaFilteredSpecies, matchesFilters, matchesDescribedYearFilter, isNewAssessments, neTriageMode, triageAsOfYear]);
   // Its axes' extents from the whole taxon, filters ignored, as for priorityExtent.
   const neExtent = useMemo(() => {
-    let maxYears = 0, maxValue = 0;
+    let maxValue = 0;
+    const ages: number[] = [];
     for (const s of taxaFilteredSpeciesBase) {
       if (s.category !== "NE" || s.described_year == null) continue;
-      maxYears = Math.max(maxYears, triageAsOfYear - s.described_year);
+      ages.push(Math.max(0, triageAsOfYear - s.described_year));
       maxValue = Math.max(maxValue, gbifRecordCount(s, neTriageMode) ?? 0);
     }
-    return { maxYears, maxValue };
+    const x = triageXExtent(ages);
+    return { maxYears: x.axis, fullMaxYears: x.full, maxValue };
   }, [taxaFilteredSpeciesBase, neTriageMode, triageAsOfYear]);
   // The current view's triage points, for the selection's count.
   const triagePoints = isNewAssessments ? nePoints : priorityPoints;
@@ -5751,6 +5753,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
       selectedKey={selectedSpeciesKey}
       yScale="log"
       maxYears={neExtent.maxYears}
+      fullMaxYears={neExtent.fullMaxYears}
       maxValue={neExtent.maxValue}
     />
   ) : (
@@ -5823,6 +5826,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
       selectedKey={selectedSpeciesKey}
       yScale={triageScale}
       maxYears={priorityExtent.maxYears}
+      fullMaxYears={priorityExtent.fullMaxYears}
       maxValue={priorityExtent.maxValue}
     />
   );
@@ -5890,7 +5894,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
       const r = sel.rects[sel.rects.length - 1];
       const add = opts.add;
       const merge = (token: string) => (prev: Set<string>) => (add ? new Set([...prev, token]) : new Set([token]));
-      if (r.x0 <= 0.05 && r.x1 >= priorityExtent.maxYears) { if (!add) setSelectedAssessmentYears(new Set()); }
+      if (r.x0 <= 0.05 && r.x1 >= priorityExtent.fullMaxYears) { if (!add) setSelectedAssessmentYears(new Set()); }
       else setSelectedAssessmentYears(merge(assessmentRangeForYearsAgo(r.x0, r.x1)));
       if (r.rows && triageFacet) {
         const rows = r.rows;

@@ -61,6 +61,20 @@ export interface PriorityPoint {
 /** A selection as drawn: boxes in plot units (⌘/Ctrl-drag adds one), and
  *  dots ⌘/Ctrl-clicked in or out of them. Kept in the URL (useFilterParams). */
 export type { TriageSelection, TriageRect } from "@/hooks/useFilterParams";
+/**
+ * Where the x axis ends for a taxon's ages (years since assessed or
+ * described): at the oldest, unless the oldest 1% would stretch it a long way
+ * (past the 99th percentile by more than a quarter, and 2+ years). Then at
+ * the 99th percentile, and the few older drawn pinned at the right edge.
+ * `full`: the oldest, so a box dragged to the edge still takes them in.
+ */
+export function triageXExtent(years: ArrayLike<number>): { axis: number; full: number } {
+  if (!years.length) return { axis: 0, full: 0 };
+  const sorted = Float64Array.from(years).sort();
+  const full = sorted[sorted.length - 1];
+  const p99 = sorted[Math.floor(0.99 * (sorted.length - 1))];
+  return { axis: full - p99 > Math.max(2, 0.25 * p99) ? p99 : full, full };
+}
 /** A selection with its species worked out (see inTriageSelection): what the scatter draws. */
 export interface PriorityBox extends TriageSelection { keys: ReadonlySet<string> }
 
@@ -143,7 +157,10 @@ function formatCount(n: number): string {
   return String(n);
 }
 
-export default function PriorityScatter({ points, colors, box, onBoxChange, onPointClick, selectedKey, yScale, yAxis, maxYears, maxValue, fill = false, xTitle = "Years since last assessed", refLine = NEEDS_UPDATING_LINE, highlight = null, showNewRecords = true, rows = null, onRowClick, rowActive }: {
+export default function PriorityScatter({ points, colors, box, onBoxChange, onPointClick, selectedKey, yScale, yAxis, maxYears, maxValue, fill = false, xTitle = "Years since last assessed", refLine = NEEDS_UPDATING_LINE, highlight = null, showNewRecords = true, rows = null, onRowClick, rowActive, fullMaxYears }: {
+  /** The oldest age in the taxon, when the axis ends before it (triageXExtent):
+   *  older dots sit at the right edge, and a box dragged to it reaches them. */
+  fullMaxYears?: number;
   /** A categorical y axis (yScale "rows"): its rows, top to bottom. */
   rows?: readonly TriageRow[] | null;
   /** Clicking a row's label (e.g. filter the page to that assessor), by row key. */
@@ -239,7 +256,10 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
       const bucket = grid.get(k);
       if (bucket) bucket.push(i); else grid.set(k, [i]);
     });
-    return { ordered, xy, grid, cell };
+    // Dots past the axis' end (drawn at its edge), as distinct species.
+    const older = new Set<string>();
+    for (const p of ordered) if (p.years > scales.xMax) older.add(p.key);
+    return { ordered, xy, grid, cell, olderCount: older.size };
   }, [points, scales, yScale]);
 
   // Draw.
@@ -402,7 +422,9 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
       const top = Math.min(drag.y0, y), bottom = Math.max(drag.y0, y);
       // Plot units, to 3 decimals as in the URL, so a link reproduces it.
       const q = (v: number) => Math.round(v * 1000) / 1000;
-      let r: TriageRect = { x0: q(ix(left)), x1: q(ix(right)), y0: q(iy(bottom)), y1: q(iy(top)) };
+      // A box dragged to the right edge takes in the older dots pinned there.
+      const toEdge = fullMaxYears != null && fullMaxYears > scales.xMax && right >= M.left + scales.plotW - 1;
+      let r: TriageRect = { x0: q(ix(left)), x1: q(toEdge ? fullMaxYears! + 0.01 : ix(right)), y0: q(iy(bottom)), y1: q(iy(top)) };
       if (rowMode) {
         // A categorical box names the rows it touches, not a y range.
         const covered = rows!.filter((_, i) => {
@@ -525,6 +547,14 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
           </button>
         );
       })}
+      {/* The dots past the axis' end, pinned at its edge: how many, so they aren't mistaken for the edge's age. */}
+      {layout.olderCount > 0 && width > 0 && (
+        <div className="pointer-events-none absolute z-10 px-1 rounded text-[10px] leading-[14px] text-zinc-500 dark:text-zinc-400 bg-white/85 dark:bg-zinc-900/85 whitespace-nowrap"
+          title={`${layout.olderCount.toLocaleString()} species older than ${scales.xMax} years, drawn at the edge`}
+          style={{ right: M.right, top: M.top + scales.plotH + X_TICKS + 1 }}>
+          +{layout.olderCount.toLocaleString()} older →
+        </div>
+      )}
       {/* The "needs updating" line's label at the plot's top: just right of
           the line, or, where the axis ends too soon after 10 years for it to
           fit (Birds), just left of it, ending at the line. */}
