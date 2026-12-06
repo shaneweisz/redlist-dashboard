@@ -13,7 +13,7 @@ import LiteratureTimeline from "../LiteratureTimeline";
 import { literatureColumnNote, literatureSearchUrl, literatureLinkHref, LITERATURE_LINK_NOTE } from "@/lib/literature";
 import { GBIF_CHECKLIST_KEY, gbifOccurrenceParams } from "@/lib/gbif";
 import { DEFAULT_GBIF_RECORD_MODE, GBIF_RECORD_MODES, GBIF_RECORD_MODE_LABEL, gbifRecordCount, gbifRecordsSinceAssessment, sinceAssessmentStart, type GbifRecordMode,
-  GBIF_RANGE_KEYS, GBIF_METRIC_LABEL, gbifRangeKeyLabel, gbifKeyParts, gbifBucketsFor, gbifBucket, gbifMetricValue, matchesGbifRanges, hasGbifRanges, gbifSelectedBuckets, gbifSelectionLabel, gbifSelectionInterval, gbifValueRangeToken, inGbifSelection, type GbifRangeKey, type GbifMetric } from "@/lib/gbif-records";
+  GBIF_RANGE_KEYS, GBIF_METRIC_LABEL, gbifRangeKeyLabel, gbifKeyParts, gbifBucketsFor, gbifBucket, gbifMetricValue, matchesGbifRanges, hasGbifRanges, gbifSelectedBuckets, gbifSelectionLabel, gbifSelectionInterval, gbifValueRangeToken, inGbifSelection, parseGbifValueRange, type GbifRangeKey, type GbifMetric } from "@/lib/gbif-records";
 import { assessmentRangeForYearsAgo, assessmentSelectionYears, assessmentValueLabel, assessmentValueYearsAgo, inAssessmentSelection, parseAssessmentRange } from "@/lib/assessment-date-range";
 import { countNoteText } from "@/lib/count-note";
 import { MATCH_BARS, GROUP_COLOR, GROUP_TITLE, matchesMatchFilter, newMatchTally, tallyMatch, isFlagged as isMatchFlagged, isExact as isExactMatch, barLabel, barGroup, assessedHere, checklistBankUrl, type SpeciesMatch, type MatchGroup, type MatchReview, type SuggestedRecord } from "@/lib/gbif-match";
@@ -2958,7 +2958,9 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
     taxaFilteredSpeciesBase.forEach(s => {
       if (!matchesFilters(s, SKIP_YEARS)) return;
       if (!s.assessment_date || s.category === "NE") return;
-      const year = String(new Date(s.assessment_date).getFullYear());
+      // The date's own year, as the filter reads it (inAssessmentSelection):
+      // local time would put a 1 January date in the year before, west of UTC.
+      const year = s.assessment_date.slice(0, 4);
       counts[year] = (counts[year] || 0) + 1;
     });
     const total = Object.values(counts).reduce((sum, c) => sum + c, 0);
@@ -3218,8 +3220,11 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
         }
       });
     } else if (triageGbifSel?.size) {
+      // A one-value span (the 0 band) is padded to the dots' jitter, so the box shows.
+      const pad = triageScale === "pct" ? 1.5 : 0.12;
       ys = [...triageGbifSel].map((v) => gbifSelectionInterval(v, metric)).filter((i): i is { lo: number; hi: number } => i != null)
-        .map((i) => ({ y0: toPlotY(i.lo, triageScale), y1: toPlotY(Math.min(i.hi, 1e12), triageScale) }));
+        .map((i) => ({ y0: toPlotY(i.lo, triageScale), y1: toPlotY(Math.min(i.hi, 1e12), triageScale) }))
+        .map((y) => (y.y1 - y.y0 < pad ? { y0: y.y0 - pad, y1: y.y1 + pad } : y));
     } else ys = [{ y0: -1e6, y1: 1e6 }];
     return xs.flatMap((x) => ys.map((y) => ({ ...x, ...y })));
   }, [triageRangesActive, selectedAssessmentYears, triageGbifSel, priorityKey, triageScale, triageFacet, triagePageRows, triageRowSlots]);
@@ -3242,7 +3247,10 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
       }
     } else {
       for (const p of triagePoints) {
-        if (inRanges(p.assessmentDate ?? null, p.value) && (!triageT || inTriageSelection(triageT, p.key, p.years, p.value, triageScale))) keys.add(p.key);
+        // The raw value, as the page's filter reads it: a "new" metric has none
+        // without a since-assessment window (priorityOf draws those at 0).
+        const raw = metric === "total" || p.newRecords != null ? p.value : null;
+        if (inRanges(p.assessmentDate ?? null, raw) && (!triageT || inTriageSelection(triageT, p.key, p.years, p.value, triageScale))) keys.add(p.key);
       }
     }
     return {
@@ -5752,7 +5760,12 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
   // assessed × a GBIF metric, coloured by category, with the needs-updating
   // line) or the first-assessment triage (years since described × total GBIF
   // records, one colour, no reference line).
-  const renderTriageScatter = (fill: boolean) => isNewAssessments ? (
+  // In the expanded overlay (inOverlay): a touch drag draws a box, and a
+  // dot's plain click closes the overlay, so the table it opens is in view.
+  const triageDotClick = (inOverlay: boolean) => inOverlay
+    ? (key: string, added?: boolean) => { if (!added) setTriageExpanded(false); openSpeciesFromScatter(key, added); }
+    : openSpeciesFromScatter;
+  const renderTriageScatter = (fill: boolean, inOverlay = false) => isNewAssessments ? (
     <PriorityScatter
       fill={fill}
       points={nePoints}
@@ -5771,7 +5784,8 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
       box={priorityBox}
       highlight={triageHighlight}
       onBoxChange={onTriageBoxChange}
-      onPointClick={openSpeciesFromScatter}
+      onPointClick={triageDotClick(inOverlay)}
+      touchSelect={inOverlay}
       selectedKey={selectedSpeciesKey}
       yScale="log"
       maxYears={neExtent.maxYears}
@@ -5844,7 +5858,8 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
       box={priorityBox}
       highlight={triageHighlight}
       onBoxChange={onTriageBoxChange}
-      onPointClick={openSpeciesFromScatter}
+      onPointClick={triageDotClick(inOverlay)}
+      touchSelect={inOverlay}
       selectedKey={selectedSpeciesKey}
       yScale={triageScale}
       maxYears={priorityExtent.maxYears}
@@ -5867,9 +5882,18 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
     if (onHome) setSelectedTaxa(new Set(["all"]));
     else if (onCountryView) exitLayoutModeForTaxon("all", "country");
   };
-  /** Clear the triage: its selection, and on the reassessment triage the filters its box is. */
-  /** Anything to clear on the triage: a selection, its box's filters, or its rows' filter. */
-  const triageHasSelection = !!priorityBox || (triageFacet?.selected.size ?? 0) > 0;
+  // The rows a box last set on a categorical axis, so Clear takes off just
+  // those (not values picked in, say, the Assessors chart). Not in the URL:
+  // after a reload they're ordinary filter chips.
+  const [triageBoxRows, setTriageBoxRows] = useState<{ group: TriageGroup; keys: string[] } | null>(null);
+  /** The ranges a box sets (month ranges, GBIF value ranges), as opposed to a chart's years and bands. */
+  const triageRangeTokens = !isNewAssessments && (
+    [...selectedAssessmentYears].some((v) => parseAssessmentRange(v))
+    || (!triageFacet && [...gbifRanges[priorityKey]].some((v) => parseGbifValueRange(v))));
+  const triageBoxRowsOn = !!triageFacet && triageBoxRows?.group === triageFacet.group
+    && triageBoxRows.keys.some((k) => triageFacet.selected.has(k));
+  /** Anything Clear would take off: a selection, or what a box set (its ranges, its rows). */
+  const triageHasSelection = isNewAssessments ? !!priorityBox : !!triageSelection || triageRangeTokens || triageBoxRowsOn;
   // Esc clears it while the pointer is over the panel (elsewhere Esc closes
   // popovers, and the page has no single focus to tie it to).
   const triagePointerInRef = useRef(false);
@@ -5892,17 +5916,26 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [triageHoverOn, triageHasSelection, triageExpanded]);
+  // Clear the triage: its selection, and what boxes set: the month and
+  // GBIF value ranges, and the rows. Years and bands picked on the other
+  // charts, and rows picked elsewhere, stay.
   // (A declaration, so the triage's header above can use it.)
   function clearTriage() {
     setTriageSelection(null);
     if (isNewAssessments) return;
-    setSelectedAssessmentYears(new Set());
-    if (!triageFacet) setGbifRanges(priorityKey, new Set());
-    else triageFacet.set(new Set<string>());
+    setSelectedAssessmentYears((prev) => new Set([...prev].filter((v) => !parseAssessmentRange(v))));
+    if (!triageFacet) setGbifRanges(priorityKey, (prev: Set<string>) => new Set([...prev].filter((v) => !parseGbifValueRange(v))));
+    else if (triageBoxRows?.group === triageFacet.group) {
+      const drop = new Set(triageBoxRows.keys);
+      triageFacet.set((prev: Set<string>) => new Set([...prev].filter((k) => !drop.has(k))));
+    }
+    setTriageBoxRows(null);
   }
   const onTriageBoxChange = (sel: TriageSelection | null, opts?: { add: boolean }) => {
     if (isNewAssessments) { if (sel) triageLeaveHome(); setTriageSelection(sel); return; }
-    if (!sel) { clearTriage(); return; }
+    // A click off the dots: only the dots ⌘-clicked in or out go (a near miss
+    // on a dot mustn't take filters, set here or on other charts, with it).
+    if (!sel) { setTriageSelection(null); return; }
     triageLeaveHome();
     // Boxes from older links stay in the selection (a plain drag replaces them).
     const legacy = triageSelection?.rects ?? [];
@@ -5916,7 +5949,9 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
       const r = sel.rects[sel.rects.length - 1];
       const add = opts.add;
       const merge = (token: string) => (prev: Set<string>) => (add ? new Set([...prev, token]) : new Set([token]));
-      if (r.x0 <= 0.05 && r.x1 >= priorityExtent.fullMaxYears) { if (!add) setSelectedAssessmentYears(new Set()); }
+      // A box across a whole axis replaces the earlier box's range there (not a chart's picks).
+      const dropRanges = (isRange: (v: string) => unknown) => (prev: Set<string>) => new Set([...prev].filter((v) => !isRange(v)));
+      if (r.x0 <= 0.05 && r.x1 >= priorityExtent.fullMaxYears) { if (!add) setSelectedAssessmentYears(dropRanges(parseAssessmentRange)); }
       else setSelectedAssessmentYears(merge(assessmentRangeForYearsAgo(r.x0, r.x1)));
       if (r.rows && triageFacet) {
         const rows = r.rows;
@@ -5924,10 +5959,14 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
           const sameKind = [...prev].every((k) => rows.every((row) => isFaoCode(k) === isFaoCode(row)));
           return add && sameKind ? new Set([...prev, ...rows]) : new Set(rows);
         });
+        setTriageBoxRows((prev) => ({
+          group: triageFacet.group,
+          keys: add && prev?.group === triageFacet.group ? [...new Set([...prev.keys, ...rows])] : rows,
+        }));
       } else if (!triageFacet) {
         const metric = gbifKeyParts(priorityKey).metric;
         const top = triageScale === "pct" ? 100 : toPlotY(priorityExtent.maxValue, "log");
-        if (r.y0 <= 0 && r.y1 >= top) { if (!add) setGbifRanges(priorityKey, new Set()); }
+        if (r.y0 <= 0 && r.y1 >= top) { if (!add) setGbifRanges(priorityKey, dropRanges(parseGbifValueRange)); }
         else {
           const value = (y: number) => (triageScale === "pct" ? y : 10 ** y - 1);
           setGbifRanges(priorityKey, merge(gbifValueRangeToken(value(r.y0), value(r.y1), metric)));
@@ -6012,7 +6051,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
         <div className="h-full flex flex-col items-center justify-center gap-2 text-[11px] text-zinc-500 dark:text-zinc-400">
           <Spinner />{summaryTriage && "Loading all species…"}
         </div>
-      ) : renderTriageScatter(true)}
+      ) : renderTriageScatter(true, inOverlay)}
     </div>
   );
   /** The panel's contents: title, how-to or selection, its buttons, the plot
@@ -6150,13 +6189,17 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
     </>
   );
   // Expanded: the panel in a large overlay. Esc or the backdrop closes it.
-  const triageModal = triageExpanded ? (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+  // Only while the triage is on the page: a dot's click can move to a view without one.
+  const triageOnPage = triageSidebarShown
+    || (!triageInSidebar && (isNewAssessments ? !(isSingleSpecies && singleSpecies) : showPriority));
+  const triageModal = triageExpanded && triageOnPage ? (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 sm:p-4"
       onMouseDown={(e) => { if (e.target === e.currentTarget) setTriageExpanded(false); }}>
       <div role="dialog" aria-modal="true" aria-label={triageTitle}
         onMouseEnter={() => { triagePointerInRef.current = true; }}
         onMouseLeave={() => { triagePointerInRef.current = false; }}
-        className="w-[min(1400px,96vw)] h-[min(920px,92vh)] flex flex-col bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl shadow-2xl p-4">
+        // Full screen on a phone; a large card from sm up.
+        className="w-full h-[100dvh] sm:w-[min(1400px,96vw)] sm:h-[min(920px,92vh)] flex flex-col bg-white dark:bg-zinc-900 sm:border border-zinc-200 dark:border-zinc-800 sm:rounded-xl shadow-2xl p-3 sm:p-4">
         {triagePanelBody(true)}
       </div>
     </div>
@@ -6919,6 +6962,23 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
               Habitat/Threats, Taxonomic revision, Reassessment Triage) lives behind the "More Filters"
               toggle below. No independently-scrollable panel here: nested
               scrollbars read as confusing, so this is plain click-to-expand. */}
+          {/* Where there's no sidebar (phones, tablets, narrower laptops), the
+              triage is a card at the bottom of More Filters: this puts a way
+              to it in view, opening it full screen, where a finger can draw
+              boxes (PriorityScatter's touchSelect). */}
+          {!triageInSidebar && showPriority && (
+            <button type="button" onClick={() => setTriageExpanded(true)}
+              className="w-full flex items-center gap-2 px-3 py-2 text-left bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors">
+              <MdScatterPlot aria-hidden size={18} className="shrink-0 text-zinc-500" />
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-medium text-zinc-800 dark:text-zinc-100">{triageTitle}</span>
+                <span className="block text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
+                  {priorityBox ? `${priorityInBox.toLocaleString()} selected · ` : ""}Which species most need reassessing: years since assessed against GBIF records, or by assessor, country…
+                </span>
+              </span>
+              <LuMaximize2 aria-hidden size={14} className="shrink-0 text-zinc-500" />
+            </button>
+          )}
           {!isNewAssessments && (
             <>
                 <button
@@ -7227,7 +7287,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
               </svg>
             </div>
-            {(isNewAssessments || selectedTaxa.size > 0 || selectedSubgroups.size > 0 || selectedCategories.size > 0 || selectedYearRanges.size > 0 || selectedAssessmentYears.size > 0 || selectedDescribedYears.size > 0 || hasGbifRanges(gbifRanges) || selectedAssessmentCounts.size > 0 || selectedCountries.size > 0 || selectedSystems.size > 0 || endemicsOnly || selectedGrowthForms.size > 0 || selectedPopulationTrends.size > 0 || selectedMovementPatterns.size > 0 || selectedThreats.size > 0 || selectedCriteria.size > 0 || selectedHabitat.size > 0 || habitatBreadth || colMatch || selectedColReasons.size > 0 || selectedMatch.size > 0 || habitatImportanceActive || habitatSeasonsActive || habitatSuitabilityActive || selectedAssessors.size > 0 || selectedReviewers.size > 0 || selectedFacilitators.size > 0 || selectedContributors.size > 0 || selectedInstitutions.size > 0 || showOnlyStarred || exactFilters.outdated) && (
+            {(isNewAssessments || selectedTaxa.size > 0 || selectedSubgroups.size > 0 || selectedCategories.size > 0 || selectedYearRanges.size > 0 || selectedAssessmentYears.size > 0 || selectedDescribedYears.size > 0 || hasGbifRanges(gbifRanges) || selectedAssessmentCounts.size > 0 || selectedCountries.size > 0 || selectedSystems.size > 0 || endemicsOnly || selectedGrowthForms.size > 0 || selectedPopulationTrends.size > 0 || selectedMovementPatterns.size > 0 || selectedThreats.size > 0 || selectedCriteria.size > 0 || selectedHabitat.size > 0 || habitatBreadth || colMatch || selectedColReasons.size > 0 || selectedMatch.size > 0 || habitatImportanceActive || habitatSeasonsActive || habitatSuitabilityActive || selectedAssessors.size > 0 || selectedReviewers.size > 0 || selectedFacilitators.size > 0 || selectedContributors.size > 0 || selectedInstitutions.size > 0 || showOnlyStarred || exactFilters.outdated || !!triageSelection) && (
               <button
                 onClick={() => {
                   // The "Awaiting 1st assessment" chip is cleared with the rest,

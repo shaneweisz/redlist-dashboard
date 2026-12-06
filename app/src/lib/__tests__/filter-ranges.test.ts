@@ -42,6 +42,12 @@ describe("GBIF selection values: buckets and value ranges", () => {
     expect(parseGbifValueRange("530~3600000")).toEqual({ lo: 530, hi: 3600000 });
     expect(parseGbifValueRange("1K-10K")).toBeNull();
   });
+  it("keeps a thin box between two whole counts as drawn, matching nothing it doesn't cover", () => {
+    const t = gbifValueRangeToken(0.3, 0.9, "new");
+    expect(t).toBe("0.3~0.9");
+    expect(inGbifSelection(1, "new", new Set([t]))).toBe(false);
+    expect(inGbifSelection(0, "new", new Set([t]))).toBe(false);
+  });
   it("ORs buckets and ranges", () => {
     const sel = new Set(["0", "530~3600"]);
     expect(inGbifSelection(0, "new", sel)).toBe(true);

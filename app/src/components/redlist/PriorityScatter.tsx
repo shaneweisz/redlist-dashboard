@@ -160,7 +160,10 @@ function formatCount(n: number): string {
   return String(n);
 }
 
-export default function PriorityScatter({ points, colors, box, onBoxChange, onPointClick, selectedKey, yScale, yAxis, maxYears, maxValue, fill = false, xTitle = "Years since last assessed", refLine = NEEDS_UPDATING_LINE, highlight = null, showNewRecords = true, rows = null, onRowClick, rowActive, fullMaxYears }: {
+export default function PriorityScatter({ points, colors, box, onBoxChange, onPointClick, selectedKey, yScale, yAxis, maxYears, maxValue, fill = false, xTitle = "Years since last assessed", refLine = NEEDS_UPDATING_LINE, highlight = null, showNewRecords = true, rows = null, onRowClick, rowActive, fullMaxYears, touchSelect = false }: {
+  /** Touch drags draw boxes (the plot takes the gesture: a full-screen view).
+   *  Otherwise a touch drag scrolls the page, and a tap still opens a dot. */
+  touchSelect?: boolean;
   /** The oldest age in the taxon, when the axis ends before it (triageXExtent):
    *  older dots sit at the right edge, and a box dragged to it reaches them. */
   fullMaxYears?: number;
@@ -388,29 +391,53 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
   // below the plot, often off the chart, where leaving used to cancel it.
   // ⌘/Ctrl held at the start adds the drag's rectangle to the selection
   // (the dashboard's multi-select convention); without, it replaces it.
+  // Pointer events, so touch works too: with touchSelect a finger drag draws
+  // a box as the mouse does; without, a touch is only a tap (its drag is the
+  // page's scroll, which cancels it), so it never draws a box.
   const dragStart = useRef<{ x0: number; y0: number; add: boolean } | null>(null);
-  const onMouseDown = (e: React.MouseEvent) => {
+  const onPointerDown = (e: React.PointerEvent) => {
+    if (e.pointerType === "mouse" && e.button !== 0) return;
     const { x, y } = localXY(e);
     if (!inPlot(x, y)) return;
+    const tapOnly = e.pointerType === "touch" && !touchSelect;
     const rect = e.currentTarget.getBoundingClientRect();
-    const at = (ev: MouseEvent) => ({ x: ev.clientX - rect.left, y: ev.clientY - rect.top });
+    const at = (ev: PointerEvent) => ({ x: ev.clientX - rect.left, y: ev.clientY - rect.top });
     dragStart.current = { x0: x, y0: y, add: e.metaKey || e.ctrlKey };
-    setDrag({ x0: x, y0: y, x1: x, y1: y, add: e.metaKey || e.ctrlKey });
-    const move = (ev: MouseEvent) => {
+    if (!tapOnly) setDrag({ x0: x, y0: y, x1: x, y1: y, add: e.metaKey || e.ctrlKey });
+    const id = e.pointerId;
+    const stop = () => {
+      window.removeEventListener("pointermove", move, true);
+      window.removeEventListener("pointerup", up, true);
+      window.removeEventListener("pointercancel", cancel, true);
+    };
+    const move = (ev: PointerEvent) => {
       const start = dragStart.current;
-      if (!start) return;
+      if (!start || ev.pointerId !== id || tapOnly) return;
       const p = at(ev);
       setDrag({ ...start, x1: p.x, y1: p.y });
       setHover(null);
     };
-    const up = (ev: MouseEvent) => {
-      window.removeEventListener("mousemove", move, true);
-      window.removeEventListener("mouseup", up, true);
+    const up = (ev: PointerEvent) => {
+      if (ev.pointerId !== id) return;
+      stop();
       const p = at(ev);
+      const start = dragStart.current;
+      // A touch that moved was a scroll, not a box.
+      if (tapOnly && start && (Math.abs(p.x - start.x0) > 4 || Math.abs(p.y - start.y0) > 4)) {
+        dragStart.current = null;
+        return;
+      }
       finishDrag(p.x, p.y);
     };
-    window.addEventListener("mousemove", move, true);
-    window.addEventListener("mouseup", up, true);
+    const cancel = (ev: PointerEvent) => {
+      if (ev.pointerId !== id) return;
+      stop();
+      dragStart.current = null;
+      setDrag(null);
+    };
+    window.addEventListener("pointermove", move, true);
+    window.addEventListener("pointerup", up, true);
+    window.addEventListener("pointercancel", cancel, true);
   };
   const onMouseMove = (e: React.MouseEvent) => {
     if (dragStart.current) return; // followed on the window (onMouseDown)
@@ -525,8 +552,8 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
       // Not overflow-hidden: the boxes are clamped to the plot themselves, and
       // the tooltip may sit just past the chart's edge on a narrow screen.
       className={`relative select-none ${hover && !drag ? "cursor-pointer" : "cursor-crosshair"}`}
-      style={{ height: fill ? "100%" : HEIGHT }}
-      onMouseDown={onMouseDown}
+      style={{ height: fill ? "100%" : HEIGHT, touchAction: touchSelect ? "none" : "auto" }}
+      onPointerDown={onPointerDown}
       onMouseMove={onMouseMove}
       onMouseLeave={() => setHover(null)}
     >
@@ -535,7 +562,7 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
           own events: picking an option must not start a drag or hover a dot. */}
       <div className="absolute z-20 whitespace-nowrap cursor-default"
         style={{ left: 0, top: 0 }}
-        onMouseDown={(e) => e.stopPropagation()}
+        onPointerDown={(e) => e.stopPropagation()}
         onMouseMove={(e) => { e.stopPropagation(); setHover(null); }}>
         {yAxis}
       </div>
@@ -548,7 +575,7 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
             title={`${r.label}: ${r.count.toLocaleString()} species${onRowClick ? " (click to filter to them; ⌘/Ctrl-click to add)" : ""}`}
             className={`absolute z-10 flex items-center justify-end gap-1 pr-1.5 text-[10px] leading-none text-right rounded-sm ${active ? "font-semibold text-zinc-900 dark:text-zinc-100 bg-zinc-200/70 dark:bg-zinc-700/70" : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800"}`}
             style={{ left: 0, top, width: M.left - 2, height: h }}
-            onMouseDown={(e) => e.stopPropagation()}
+            onPointerDown={(e) => e.stopPropagation()}
             onMouseMove={(e) => { e.stopPropagation(); setHover(null); }}
             onClick={(e) => onRowClick?.(r.key, e.metaKey || e.ctrlKey)}>
             <span className="truncate">{r.label}</span>

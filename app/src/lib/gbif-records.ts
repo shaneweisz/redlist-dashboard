@@ -180,7 +180,10 @@ export function gbifValueRangeToken(lo: number, hi: number, metric: GbifMetric):
     const r = (v: number) => +Math.min(100, Math.max(0, v)).toFixed(1);
     return `${r(lo)}~${r(hi)}`;
   }
-  const a = Math.max(0, Math.ceil(lo - 1e-9)), b = Math.max(a, Math.floor(hi + 1e-9));
+  const a = Math.max(0, Math.ceil(lo - 1e-9)), b = Math.floor(hi + 1e-9);
+  // No whole count inside (a thin box between two): the box as drawn, which
+  // matches nothing, rather than a count it doesn't cover.
+  if (a > b) return `${+Math.max(0, lo).toFixed(2)}~${+Math.max(0, hi).toFixed(2)}`;
   return `${a}~${b}`;
 }
 /** Each bucket's values, inclusive (open-ended ones to Infinity), for overlaps and drawing. */
