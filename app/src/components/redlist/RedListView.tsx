@@ -27,7 +27,7 @@ import TaxaIcon from "../TaxaIcon";
 import PhotoCredit from "../PhotoCredit";
 import { MdScatterPlot } from "react-icons/md";
 import { FaInfoCircle } from "react-icons/fa";
-import { LuPanelRightClose, LuPanelRightOpen, LuCircleHelp, LuDroplet, LuMapPin, LuMountain, LuMountainSnow, LuMoveRight, LuRoute, LuShuffle, LuTrendingDown, LuTrendingUp, LuWaves } from "react-icons/lu";
+import { LuMaximize2, LuPanelRightClose, LuPanelRightOpen, LuCircleHelp, LuDroplet, LuMapPin, LuMountain, LuMountainSnow, LuMoveRight, LuRoute, LuShuffle, LuTrendingDown, LuTrendingUp, LuWaves } from "react-icons/lu";
 import type { IconType } from "react-icons";
 import { type CountryStats } from "../WorldMap";
 import { ALPHA2_TO_NAME } from "@/lib/countries";
@@ -37,7 +37,7 @@ import { speciesMatchesNode, getNodeDef, getViewRootForNode, findNode, matchesBr
 import { dynamicNodeDisplayName } from "@/lib/dynamic-taxon";
 import { search } from "@/lib/search-shards/client";
 import ReviewerChart from "./ReviewerChart";
-import PriorityScatter, { NEEDS_UPDATING_LINE_YEARS, inTriageRowSelection, toPlotY, inTriageSelection, rowY, triageTest, type PriorityBox, type PriorityPoint, type TriageRect, type TriageRow, type TriageSelection, type YScale } from "./PriorityScatter";
+import PriorityScatter, { inTriageRowSelection, toPlotY, inTriageSelection, rowY, triageTest, type PriorityBox, type PriorityPoint, type TriageRect, type TriageRow, type TriageSelection, type YScale } from "./PriorityScatter";
 import { CHART_SELECT_CLASS, CHART_SEGMENTED_CLASS, ChartChip, ChartPager, chartControlClass, chartSegmentClass, CHART_MENU_PANEL_CLASS } from "./chart-controls";
 import { ColLink, linkNames, NoMatchLine } from "@/components/redlist/revision-links";
 import { REVISION_BARS, visibleBars, barForReason, acceptedNameSentence, GENUS_DIFFERS_REASON, RENAMED_REASON, REVISION_REASON_SHORT, REVISION_REASON_SUMMARY, revisionReasons, matchesRevisionFilter, isFlagged, colUrl, colDatasetUrl, colTaxonUrl, splitSummary, lumpSentence, type SplitSummary, newRevisionTally, tallyRevision, barTotal, REVISION_CAVEAT, colReleaseNote, type ColRevision } from "@/lib/col-revision";
@@ -1401,7 +1401,7 @@ const TRIAGE_GROUP_NOUN: Record<TriageGroup, string> = {
   countries: "countries", ocean: "FAO areas", realm: "realms",
 };
 /** Rows per page on a categorical y axis: fewer in home's shorter panel. */
-const TRIAGE_ROWS_PER_PAGE = 20, TRIAGE_ROWS_PER_PAGE_SHORT = 10;
+const TRIAGE_ROWS_PER_PAGE = 20, TRIAGE_ROWS_PER_PAGE_SHORT = 10, TRIAGE_ROWS_PER_PAGE_EXPANDED = 25;
 /** Realms in their usual order, not by count. */
 const REALM_ORDER = ["Terrestrial", "Freshwater", "Marine"];
 /** The first-assessment triage's one colour (every dot is not evaluated):
@@ -3062,7 +3062,10 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
     const q = triageRowSearch.trim().toLowerCase();
     return q ? triageRowData.rows.filter((r) => r.label.toLowerCase().includes(q)) : triageRowData.rows;
   }, [triageRowData, triageRowSearch]);
-  const triageRowsPerPage = summaryTriage ? TRIAGE_ROWS_PER_PAGE_SHORT : TRIAGE_ROWS_PER_PAGE;
+  // Expanded: the triage in a large overlay (triageModal), for room to tell
+  // the dots apart; the sidebar keeps a placeholder, so the canvas is drawn once.
+  const [triageExpanded, setTriageExpanded] = useState(false);
+  const triageRowsPerPage = triageExpanded ? TRIAGE_ROWS_PER_PAGE_EXPANDED : summaryTriage ? TRIAGE_ROWS_PER_PAGE_SHORT : TRIAGE_ROWS_PER_PAGE;
   const triageRowCtx = triageRowsShown ? `${triageFacet?.group}|${triageRowsShown[0]?.key ?? ""}|${triageRowsPerPage}|${triageRowSearch}` : "";
   const [triageRowPageState, setTriageRowPageState] = useState<{ ctx: string; page: number }>({ ctx: "", page: 0 });
   const triageRowPageCount = triageRowsShown ? Math.max(1, Math.ceil(triageRowsShown.length / triageRowsPerPage)) : 1;
@@ -5718,6 +5721,10 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
             {priorityInBox.toLocaleString()} species selected <span aria-hidden>×</span>
           </button>
         )}
+        <button type="button" onClick={() => setTriageExpanded(true)} title={`Expand ${triageTitle}`} aria-label={`Expand ${triageTitle}`}
+          className="w-7 h-7 inline-flex items-center justify-center rounded-md text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-800 dark:hover:text-zinc-100">
+          <LuMaximize2 aria-hidden size={14} />
+        </button>
       </div>
     </div>
   );
@@ -5757,7 +5764,6 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
       points={priorityPoints}
       xTitle="Year of latest assessment"
       xYears={assessedYearsAgoOf}
-      refLine={NEEDS_UPDATING_LINE_YEARS}
       colors={CATEGORY_COLORS}
       showNewRecords={showNewCounts}
       rows={triagePageRows}
@@ -5850,8 +5856,15 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
   const triagePointerInRef = useRef(false);
   const clearTriageRef = useRef<() => void>(() => {});
   useEffect(() => { clearTriageRef.current = clearTriage; });
+  // Expanded, Esc closes the overlay instead.
   useEffect(() => {
-    if (!triageHoverOn || !triageHasSelection) return; // the sidebar is open
+    if (!triageExpanded) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setTriageExpanded(false); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [triageExpanded]);
+  useEffect(() => {
+    if (!triageHoverOn || !triageHasSelection || triageExpanded) return; // the sidebar is open
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || !triagePointerInRef.current) return;
       if (e.target instanceof HTMLElement && e.target.closest("input, textarea, select")) return;
@@ -5859,7 +5872,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [triageHoverOn, triageHasSelection]);
+  }, [triageHoverOn, triageHasSelection, triageExpanded]);
   // (A declaration, so the triage's header above can use it.)
   function clearTriage() {
     setTriageSelection(null);
@@ -5962,57 +5975,31 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
   const triageSidebarPlace = !summaryTriage || summaryCapped ? "sticky top-4 h-[calc(100vh-2rem)]" : "absolute inset-x-0 top-0 h-full";
   const triageSidebarStyle = summaryCapped ? { marginTop: summaryBox!.top }
     : summaryTriage && summaryBox?.height ? { top: summaryBox.top, height: summaryBox.height } : undefined;
-  // The plot fills the panel: home's table-high one, or a taxon's viewport-high one.
-  const triagePlot = homeNeTriage ? null : (
+  // The plot fills the panel: home's table-high one, a taxon's viewport-high
+  // one, or the overlay. While expanded, the sidebar holds a placeholder.
+  const triageExpandedPlaceholder = (
+    <div className="h-full min-h-[120px] flex flex-col items-center justify-center gap-2 text-[11px] text-zinc-500 dark:text-zinc-400">
+      Expanded
+      <button type="button" onClick={() => setTriageExpanded(false)}
+        className="px-2 py-1 rounded-md border border-zinc-200 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-200">
+        Bring it back here
+      </button>
+    </div>
+  );
+  const triagePlot = (inOverlay: boolean) => homeNeTriage ? null : (
     <div className="flex-1 min-h-0 mt-2">
-      {triageLoading ? (
+      {triageExpanded && !inOverlay ? triageExpandedPlaceholder
+        : triageLoading ? (
         <div className="h-full flex flex-col items-center justify-center gap-2 text-[11px] text-zinc-500 dark:text-zinc-400">
           <Spinner />{summaryTriage && "Loading all species…"}
         </div>
       ) : renderTriageScatter(true)}
     </div>
   );
-  const triageSidebar = triageSidebarShown ? (
-    triageSidebarCollapsed ? (
-      // Collapsed: a slim rail in the page's triage column, styled like the
-      // other cards and sticky like the open sidebar, its top level with the
-      // first charts. It reads as a closed panel (the convention of editor and
-      // design-tool side panels) rather than a tab on the window's edge: a
-      // scatter icon and the panel's name say what opening it shows, and its
-      // open-panel icon sits at the top, where the open sidebar's close-panel
-      // icon is. (Panel icons rather than chevrons: a lone ‹ or › reads either
-      // as "this way" or "move this way", so it looks backwards to some.)
-      // It's as tall as the open sidebar, so opening or closing it changes only
-      // the column's width, not its footprint (and it's a large target).
-      // The whole rail is the button. A box selection still filtering the page
-      // shows as a count, so a hidden filter is never invisible.
-      <button type="button" onClick={() => setTriageSidebarCollapsed(false)}
-        aria-expanded={false}
-        aria-label={`Show ${triageTitle}${priorityBox ? ` (${priorityInBox.toLocaleString()} species selected)` : ""}`}
-        title={isNewAssessments
-          ? "Show First Assessment Triage: years since described against GBIF records"
-          : "Show Reassessment Triage: years since assessment against GBIF records"}
-        style={triageSidebarStyle}
-        className={`${triageSidebarPlace} w-12 flex flex-col items-center gap-3 py-3 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl text-zinc-500 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-800 hover:text-zinc-800 dark:hover:text-zinc-100 cursor-pointer transition-colors`}>
-        <LuPanelRightOpen aria-hidden size={16} />
-        <MdScatterPlot aria-hidden size={18} />
-        <span className="[writing-mode:vertical-rl] rotate-180 text-sm font-semibold text-zinc-700 dark:text-zinc-200 whitespace-nowrap">{triageTitle}</span>
-        {priorityBox && (
-          <span className="[writing-mode:vertical-rl] rotate-180 text-[11px] font-medium px-0.5 py-1.5 rounded-md bg-zinc-800 text-white dark:bg-zinc-200 dark:text-zinc-900 whitespace-nowrap">
-            {priorityInBox.toLocaleString()} selected
-          </span>
-        )}
-      </button>
-    ) : (
-      // Off home: sticky, not fixed, it starts level with the page's top, then
-      // stays in view while the charts and table scroll past, the viewport's
-      // height, like a docked panel. On home: the summary table's height (see
-      // triageSidebarPlace). The plot fills it in both.
-      <aside data-triage-sidebar aria-label={triageTitle}
-        onMouseEnter={() => { triagePointerInRef.current = true; }}
-        onMouseLeave={() => { triagePointerInRef.current = false; }}
-        style={triageSidebarStyle}
-        className={`${triageSidebarPlace} flex flex-col bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-4`}>
+  /** The panel's contents: title, how-to or selection, its buttons, the plot
+   *  and the legend. In the sidebar, or the expanded overlay (inOverlay). */
+  const triagePanelBody = (inOverlay: boolean) => (
+    <>
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <div className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">{triageTitle}</div>
@@ -6047,15 +6034,32 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
               <span aria-hidden>×</span> Clear
             </button>
           )}
-          <button type="button" onClick={() => setTriageSidebarCollapsed(true)}
-            aria-expanded={true}
-            aria-label={`Hide ${triageTitle}`} title={`Hide ${triageTitle}`}
-            className="shrink-0 w-7 h-7 inline-flex items-center justify-center rounded-md text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-800 dark:hover:text-zinc-100">
-            <LuPanelRightClose aria-hidden size={16} />
-          </button>
+          {inOverlay ? (
+            <button type="button" onClick={() => setTriageExpanded(false)}
+              aria-label={`Close the expanded ${triageTitle}`} title="Close (Esc)"
+              className="shrink-0 w-7 h-7 inline-flex items-center justify-center rounded-md text-lg leading-none text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-800 dark:hover:text-zinc-100">
+              ×
+            </button>
+          ) : (
+            <>
+              {!homeNeTriage && (
+                <button type="button" onClick={() => setTriageExpanded(true)}
+                  aria-label={`Expand ${triageTitle}`} title={`Expand ${triageTitle}: more room to tell the dots apart`}
+                  className="shrink-0 w-7 h-7 inline-flex items-center justify-center rounded-md text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-800 dark:hover:text-zinc-100">
+                  <LuMaximize2 aria-hidden size={14} />
+                </button>
+              )}
+              <button type="button" onClick={() => setTriageSidebarCollapsed(true)}
+                aria-expanded={true}
+                aria-label={`Hide ${triageTitle}`} title={`Hide ${triageTitle}`}
+                className="shrink-0 w-7 h-7 inline-flex items-center justify-center rounded-md text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-800 dark:hover:text-zinc-100">
+                <LuPanelRightClose aria-hidden size={16} />
+              </button>
+            </>
+          )}
           </div>
         </div>
-        {triagePlot}
+        {triagePlot(inOverlay)}
         {/* The legend, below the plot, by the x axis. 
             Each entry is also a filter: it drives the page's Conservation
             Status selection (same handler as that chart's bars: click to
@@ -6107,6 +6111,62 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
           })}
         </div>
         )}
+    </>
+  );
+  // Expanded: the panel in a large overlay. Esc or the backdrop closes it.
+  const triageModal = triageExpanded ? (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+      onMouseDown={(e) => { if (e.target === e.currentTarget) setTriageExpanded(false); }}>
+      <div role="dialog" aria-modal="true" aria-label={triageTitle}
+        onMouseEnter={() => { triagePointerInRef.current = true; }}
+        onMouseLeave={() => { triagePointerInRef.current = false; }}
+        className="w-[min(1400px,96vw)] h-[min(920px,92vh)] flex flex-col bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl shadow-2xl p-4">
+        {triagePanelBody(true)}
+      </div>
+    </div>
+  ) : null;
+  const triageSidebar = triageSidebarShown ? (
+    triageSidebarCollapsed ? (
+      // Collapsed: a slim rail in the page's triage column, styled like the
+      // other cards and sticky like the open sidebar, its top level with the
+      // first charts. It reads as a closed panel (the convention of editor and
+      // design-tool side panels) rather than a tab on the window's edge: a
+      // scatter icon and the panel's name say what opening it shows, and its
+      // open-panel icon sits at the top, where the open sidebar's close-panel
+      // icon is. (Panel icons rather than chevrons: a lone ‹ or › reads either
+      // as "this way" or "move this way", so it looks backwards to some.)
+      // It's as tall as the open sidebar, so opening or closing it changes only
+      // the column's width, not its footprint (and it's a large target).
+      // The whole rail is the button. A box selection still filtering the page
+      // shows as a count, so a hidden filter is never invisible.
+      <button type="button" onClick={() => setTriageSidebarCollapsed(false)}
+        aria-expanded={false}
+        aria-label={`Show ${triageTitle}${priorityBox ? ` (${priorityInBox.toLocaleString()} species selected)` : ""}`}
+        title={isNewAssessments
+          ? "Show First Assessment Triage: years since described against GBIF records"
+          : "Show Reassessment Triage: years since assessment against GBIF records"}
+        style={triageSidebarStyle}
+        className={`${triageSidebarPlace} w-12 flex flex-col items-center gap-3 py-3 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl text-zinc-500 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-800 hover:text-zinc-800 dark:hover:text-zinc-100 cursor-pointer transition-colors`}>
+        <LuPanelRightOpen aria-hidden size={16} />
+        <MdScatterPlot aria-hidden size={18} />
+        <span className="[writing-mode:vertical-rl] rotate-180 text-sm font-semibold text-zinc-700 dark:text-zinc-200 whitespace-nowrap">{triageTitle}</span>
+        {priorityBox && (
+          <span className="[writing-mode:vertical-rl] rotate-180 text-[11px] font-medium px-0.5 py-1.5 rounded-md bg-zinc-800 text-white dark:bg-zinc-200 dark:text-zinc-900 whitespace-nowrap">
+            {priorityInBox.toLocaleString()} selected
+          </span>
+        )}
+      </button>
+    ) : (
+      // Off home: sticky, not fixed, it starts level with the page's top, then
+      // stays in view while the charts and table scroll past, the viewport's
+      // height, like a docked panel. On home: the summary table's height (see
+      // triageSidebarPlace). The plot fills it in both.
+      <aside data-triage-sidebar aria-label={triageTitle}
+        onMouseEnter={() => { triagePointerInRef.current = true; }}
+        onMouseLeave={() => { triagePointerInRef.current = false; }}
+        style={triageSidebarStyle}
+        className={`${triageSidebarPlace} flex flex-col bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-4`}>
+        {triagePanelBody(false)}
       </aside>
     )
   ) : null;
@@ -6743,7 +6803,8 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
               {neNoYear > 0 && (
                 <div className="mb-1 text-[11px] text-zinc-500 dark:text-zinc-400">{neNoYear.toLocaleString()} more with no year described aren&apos;t shown</div>
               )}
-              {speciesLoading && nePoints.length === 0 ? (
+              {triageExpanded ? triageExpandedPlaceholder
+                : speciesLoading && nePoints.length === 0 ? (
                 <div className="h-[300px] flex items-center justify-center"><Spinner /></div>
               ) : renderTriageScatter(false)}
             </div>
@@ -7092,7 +7153,8 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
                   {!isNewAssessments && showPriority && !triageInSidebar && (
                     <div className="min-w-0 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3">
                       {triageHeader}
-                      {speciesLoading && assessedSpecies.length === 0 ? (
+                      {triageExpanded ? triageExpandedPlaceholder
+                        : speciesLoading && assessedSpecies.length === 0 ? (
                         <div className="h-[300px] flex items-center justify-center"><Spinner /></div>
                       ) : renderTriageScatter(false)}
                     </div>
@@ -8428,6 +8490,8 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
       </div>
       </div>
       ))}
+
+      {triageModal}
 
       {/* Fixed image preview portal */}
       <div

@@ -120,8 +120,6 @@ const M_BASE = { left: Y_TICKS, right: 12, top: Y_TITLE, bottom: X_TICKS + X_TIT
 export interface RefLine { at: number; label: string }
 /** The Red List's "needs updating" threshold (the summary table's 10+ yrs), the reassessment triage's line. */
 export const NEEDS_UPDATING_LINE: RefLine = { at: 10, label: "Needs updating (10+ yrs) →" };
-/** The same line on a calendar-year x axis, where older is to the left. */
-export const NEEDS_UPDATING_LINE_YEARS: RefLine = { at: 10, label: "← Needs updating (10+ yrs)" };
 const DEFAULT_HEIGHT = 300;
 const HIT_RADIUS = 6;
 
@@ -146,9 +144,10 @@ function formatCount(n: number): string {
 }
 
 export default function PriorityScatter({ points, colors, box, onBoxChange, onPointClick, selectedKey, yScale, yAxis, maxYears, maxValue, fill = false, xTitle = "Years since last assessed", refLine = NEEDS_UPDATING_LINE, highlight = null, showNewRecords = true, rows = null, onRowClick, rowActive, xYears = null }: {
-  /** Show the x axis as calendar years: oldest on the left, ticks labelled by
-   *  year. The dots, boxes and selections stay in years-ago units; this maps
-   *  a year (its 1 January) to years ago, for the ticks. */
+  /** Label the x axis in calendar years, newest on the left (so the most
+   *  outdated stay to the right, the top right still the priority corner).
+   *  The dots, boxes and selections stay in years-ago units; this maps a year
+   *  (its 1 January) to years ago, for the ticks. */
   xYears?: ((year: number) => number) | null;
   /** A categorical y axis (yScale "rows"): its rows, top to bottom. */
   rows?: readonly TriageRow[] | null;
@@ -217,13 +216,12 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
     const plotH = HEIGHT - M.top - M.bottom;
     return {
       xMax, yMax, plotW, plotH,
-      // Calendar years run the other way: years ago grow to the left.
-      sx: (years: number) => (xYears ? M.left + plotW - (years / xMax) * plotW : M.left + (years / xMax) * plotW),
+      sx: (years: number) => M.left + (years / xMax) * plotW,
       sy: (y: number) => M.top + plotH - (y / yMax) * plotH,
-      ix: (px: number) => (xYears ? ((M.left + plotW - px) / plotW) * xMax : ((px - M.left) / plotW) * xMax),
+      ix: (px: number) => ((px - M.left) / plotW) * xMax,
       iy: (py: number) => ((M.top + plotH - py) / plotH) * yMax,
     };
-  }, [width, HEIGHT, maxYears, maxValue, yScale, M, xYears]);
+  }, [width, HEIGHT, maxYears, maxValue, yScale, M]);
 
   // Screen positions (with a little deterministic vertical jitter, so the many
   // species on the same count, above all 0, show as a band rather than a line),
@@ -419,8 +417,7 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
       const top = Math.min(drag.y0, y), bottom = Math.max(drag.y0, y);
       // Plot units, to 3 decimals as in the URL, so a link reproduces it.
       const q = (v: number) => Math.round(v * 1000) / 1000;
-      const xa = ix(left), xb = ix(right); // reversed on a calendar-year axis
-      let r: TriageRect = { x0: q(Math.min(xa, xb)), x1: q(Math.max(xa, xb)), y0: q(iy(bottom)), y1: q(iy(top)) };
+      let r: TriageRect = { x0: q(ix(left)), x1: q(ix(right)), y0: q(iy(bottom)), y1: q(iy(top)) };
       if (rowMode) {
         // A categorical box names the rows it touches, not a y range.
         const covered = rows!.filter((_, i) => {
@@ -474,10 +471,7 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
     return { left: cx(l), top: cy(t), width: cx(r) - cx(l), height: cy(b) - cy(t) };
   };
   const boxPxs = box && width > 0
-    ? box.rects.filter((r) => !r.rows).map((r) => {
-      const a = scales.sx(r.x0), b = scales.sx(r.x1);
-      return toRect(Math.min(a, b), scales.sy(r.y1), Math.max(a, b), scales.sy(r.y0));
-    }) : [];
+    ? box.rects.filter((r) => !r.rows).map((r) => toRect(scales.sx(r.x0), scales.sy(r.y1), scales.sx(r.x1), scales.sy(r.y0))) : [];
   const dragPx = drag
     ? toRect(Math.min(drag.x0, drag.x1), Math.min(drag.y0, drag.y1), Math.max(drag.x0, drag.x1), Math.max(drag.y0, drag.y1)) : null;
 
@@ -551,10 +545,7 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
           fit (Birds), just left of it, ending at the line. */}
       {refLine && width > 0 && scales.xMax > refLine.at && (() => {
         const lineX = scales.sx(refLine.at);
-        // On a calendar-year axis the outdated side is the left: the label goes there if it fits.
-        const fitsRight = xYears
-          ? lineX - 3 - needsLabelW < M.left
-          : lineX + 3 + needsLabelW <= M.left + scales.plotW;
+        const fitsRight = lineX + 3 + needsLabelW <= M.left + scales.plotW;
         return (
           <div ref={needsLabelRef}
             className="pointer-events-none absolute z-10 px-1 rounded text-[10px] leading-[14px] text-zinc-500 dark:text-zinc-400 bg-white/85 dark:bg-zinc-900/85 whitespace-nowrap"
