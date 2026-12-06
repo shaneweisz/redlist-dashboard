@@ -2033,13 +2033,11 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
   const onCountryView = selectedTaxa.size === 0 && layoutMode === "country" && urlSpecies == null;
   // Expanded: the triage in a large overlay (triageModal), for room to tell
   // the dots apart; the sidebar keeps a placeholder, so the canvas is drawn
-  // once. Without a sidebar (phones), it's the only place the triage opens.
+  // once. Without a sidebar (phones), it's where the triage opens.
   const [triageExpanded, setTriageExpanded] = useState(false);
-  // Home's triage: in the sidebar where there's room, else full screen once
-  // opened from its card (phones). Its All Species download starts only when
-  // it's opened: the rail opened, or the overlay.
-  const summaryTriage = (triageInSidebar || triageExpanded) && (onHome || onCountryView);
-  const summaryTriageOpen = summaryTriage && (triageInSidebar ? !triageSidebarCollapsed : triageExpanded) && !isNewAssessments;
+  // Home's triage is sidebar-only: All Species is too large a load for a phone.
+  const summaryTriage = triageInSidebar && (onHome || onCountryView);
+  const summaryTriageOpen = summaryTriage && !triageSidebarCollapsed && !isNewAssessments;
   const homeAllUrl = speciesApiUrl("all", "");
   useEffect(() => { if (summaryTriageOpen) cache.request(homeAllUrl); }, [summaryTriageOpen, homeAllUrl, cache.request]); // eslint-disable-line react-hooks/exhaustive-deps -- cache.request, as for the fetch effect below
   const homeAllEntry = cache.entries[homeAllUrl];
@@ -5878,7 +5876,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
   // shortcut) moves to All Species, the panel staying open beside it; a dot
   // opens in its own group (see openSpeciesFromScatter). In Awaiting 1st Assessment, home's panel offers the groups instead
   // (all not-evaluated species are too many to load at once).
-  const triageSidebarShown = (summaryTriage && triageInSidebar) || (wideTaxonLayout && (showPriority || isNewAssessments));
+  const triageSidebarShown = summaryTriage || (wideTaxonLayout && (showPriority || isNewAssessments));
   const homeNeTriage = summaryTriage && isNewAssessments;
   /** On home, move to All Species before a triage action filters the page. */
   // On the Country view, to All Species in its countries (as a taxon row's click does).
@@ -6194,7 +6192,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
   );
   // Expanded: the panel in a large overlay. Esc or the backdrop closes it.
   // Only while the triage is on the page: a dot's click can move to a view without one.
-  const triageOnPage = triageSidebarShown || summaryTriage
+  const triageOnPage = triageSidebarShown
     || (!triageInSidebar && (isNewAssessments ? !(isSingleSpecies && singleSpecies) : showPriority));
   const triageModal = triageExpanded && triageOnPage ? (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 sm:p-4"
@@ -6335,23 +6333,6 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
         }}
       />
       </div>
-      {/* Home without a sidebar (phones): a card opening the triage full
-          screen. Only opening it downloads All Species (summaryTriageOpen). */}
-      {!triageInSidebar && (onHome || onCountryView) && (
-        <button type="button" onClick={() => setTriageExpanded(true)}
-          className="mt-3 w-full flex items-center gap-2 px-3 py-2 text-left bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors">
-          <MdScatterPlot aria-hidden size={18} className="shrink-0 text-zinc-500" />
-          <span className="min-w-0 flex-1">
-            <span className="block text-sm font-medium text-zinc-800 dark:text-zinc-100">{triageTitle}</span>
-            <span className="block text-[11px] text-zinc-500 dark:text-zinc-400">
-              {isNewAssessments ? "Pick a group to see which species most need a first assessment"
-                : "Which species most need reassessing, across every group. Loads all assessed species: a large download."}
-            </span>
-          </span>
-          <LuMaximize2 aria-hidden size={14} className="shrink-0 text-zinc-500" />
-        </button>
-      )}
-
       {/* Error state */}
       {error && (
         <div className="bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 px-6 py-4 rounded-lg">
@@ -6990,12 +6971,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
             <button type="button" onClick={() => setTriageExpanded(true)}
               className="w-full flex items-center gap-2 px-3 py-2 text-left bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors">
               <MdScatterPlot aria-hidden size={18} className="shrink-0 text-zinc-500" />
-              <span className="min-w-0 flex-1">
-                <span className="block text-sm font-medium text-zinc-800 dark:text-zinc-100">{triageTitle}</span>
-                <span className="block text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
-                  {priorityBox ? `${priorityInBox.toLocaleString()} selected · ` : ""}Which species most need reassessing: years since assessed against GBIF records, or by assessor, country…
-                </span>
-              </span>
+              <span className="min-w-0 flex-1 text-sm font-medium text-zinc-800 dark:text-zinc-100">{triageTitle}</span>
               <LuMaximize2 aria-hidden size={14} className="shrink-0 text-zinc-500" />
             </button>
           )}
