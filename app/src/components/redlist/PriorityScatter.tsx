@@ -356,6 +356,16 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
     ctx.clearRect(0, 0, width, HEIGHT);
     const { sx, sy, yMax, plotW, plotH, xLo, xHi, yLo, yHi } = scales;
 
+    // "Needs updating": the plot right of its line (10+ years) tinted, behind
+    // everything, so the outdated side reads at a glance.
+    const dark = document.documentElement.classList.contains("dark");
+    const needsFrom = refLine && refLine.at < xHi ? Math.max(xLo, refLine.at) : null;
+    if (needsFrom != null) {
+      const x0 = sx(needsFrom);
+      ctx.fillStyle = dark ? "rgba(245, 158, 11, 0.10)" : "rgba(245, 158, 11, 0.08)";
+      ctx.fillRect(x0, M.top, M.left + plotW - x0, plotH);
+    }
+
     // Grid and ticks.
     ctx.font = "10px ui-sans-serif, system-ui, sans-serif";
     ctx.fillStyle = "#a1a1aa";
@@ -396,18 +406,39 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
       ctx.fillText(`${+yr.toFixed(1)}`, Math.round(sx(yr)) + 0.5, M.top + plotH + 5);
     }
 
-    // The x axis title (the y one is an HTML overlay: it holds the y metric's selects).
+    // The x axis title (the y one is an HTML overlay: it holds the y metric's
+    // selects), and on its line, under the tinted part, the "needs updating"
+    // label: out of the plot, in the tint's colour. The title takes the space
+    // left of the label.
     ctx.font = "11px ui-sans-serif, system-ui, sans-serif";
-    ctx.fillStyle = "#71717a";
     ctx.textBaseline = "bottom";
-    ctx.fillText(xTitle, M.left + plotW / 2, HEIGHT - 2);
+    const titleW = ctx.measureText(xTitle).width;
+    let titleX = M.left + plotW / 2, titleAlign: CanvasTextAlign = "center";
+    if (needsFrom != null && refLine) {
+      ctx.font = "600 11px ui-sans-serif, system-ui, sans-serif";
+      const labelW = ctx.measureText(refLine.label).width;
+      const regionX = sx(needsFrom);
+      // From the line, unless the title needs that room; never past the plot's end.
+      const labelX = Math.min(M.left + plotW - labelW, Math.max(regionX + 3, M.left + titleW + 14));
+      ctx.fillStyle = dark ? "#fbbf24" : "#b45309";
+      ctx.textAlign = "left";
+      ctx.fillText(refLine.label, labelX, HEIGHT - 2);
+      ctx.font = "11px ui-sans-serif, system-ui, sans-serif";
+      // Centred over the plot left of the label if it fits; else ending just
+      // before the label, running into the (empty) margin under the y labels.
+      if (labelX - M.left >= titleW + 16) titleX = M.left + (labelX - 10 - M.left) / 2;
+      else { titleX = labelX - 10; titleAlign = "right"; }
+    }
+    ctx.fillStyle = "#71717a";
+    ctx.textAlign = titleAlign;
+    ctx.fillText(xTitle, titleX, HEIGHT - 2);
 
     // The "needs updating" threshold: a dashed line at 10 years, behind the
-    // dots (its label is an HTML overlay, so it reads in both themes).
+    // dots, at the tint's edge (its label is on the x title's line).
     if (refLine && refLine.at > xLo && refLine.at < xHi) {
       const x = Math.round(sx(refLine.at)) + 0.5;
       ctx.save();
-      ctx.strokeStyle = "rgba(113, 113, 122, 0.75)";
+      ctx.strokeStyle = dark ? "rgba(251, 191, 36, 0.6)" : "rgba(180, 83, 9, 0.55)";
       ctx.setLineDash([4, 3]);
       ctx.beginPath(); ctx.moveTo(x, M.top); ctx.lineTo(x, M.top + plotH); ctx.stroke();
       ctx.restore();
@@ -626,13 +657,6 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
     setTipPos({ left, top });
   }, [hover, width, HEIGHT]);
   const selected = selectedKey ? layout.ordered.findIndex((p) => p.key === selectedKey) : -1;
-  // The needs-updating label's width, measured, to decide which side of its line it fits.
-  const needsLabelRef = useRef<HTMLDivElement>(null);
-  const [needsLabelW, setNeedsLabelW] = useState(140);
-  useLayoutEffect(() => {
-    const w = needsLabelRef.current?.offsetWidth;
-    if (w && w !== needsLabelW) setNeedsLabelW(w);
-  }, [needsLabelW, width, scales.xLo, scales.xHi, refLine]);
 
   return (
     <div
@@ -703,20 +727,6 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
           +{layout.olderCount.toLocaleString()} older →
         </div>
       )}
-      {/* The "needs updating" line's label at the plot's top: just right of
-          the line, or, where the axis ends too soon after 10 years for it to
-          fit (Birds), just left of it, ending at the line. */}
-      {refLine && width > 0 && refLine.at > scales.xLo && refLine.at < scales.xHi && (() => {
-        const lineX = scales.sx(refLine.at);
-        const fitsRight = lineX + 3 + needsLabelW <= M.left + scales.plotW;
-        return (
-          <div ref={needsLabelRef}
-            className="pointer-events-none absolute z-10 px-1 rounded text-[10px] leading-[14px] text-zinc-500 dark:text-zinc-400 bg-white/85 dark:bg-zinc-900/85 whitespace-nowrap"
-            style={{ left: fitsRight ? lineX + 3 : lineX - 3 - needsLabelW, top: M.top + 2 }}>
-            {refLine.label}
-          </div>
-        );
-      })()}
       {/* The selection's rectangles; while dragging, the new one too, and
           the old ones only if it adds to them (⌘/Ctrl). */}
       {[...(drag && !drag.add ? [] : boxPxs), ...(dragPx ? [dragPx] : [])].map((r, i) => (

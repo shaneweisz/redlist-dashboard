@@ -2672,11 +2672,13 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
   // facet: a species' row keys, a key's label, and the page filter a row's
   // click sets. Boxes name their rows (TriageRect.rows), so the rows can
   // follow the page's filters and be paged through (triageRowData, below).
-  // The triage opens on people: Assessors, or for a bird Facilitators (every
-  // bird assessment credits BirdLife International as its assessor), unless
-  // GBIF records is chosen (tyg=gbif).
-  const triageDefaultGroup: TriageGroup = birdsOnly ? "facilitators" : "assessors";
-  const triageGroupEff: TriageGroup | null = triageGroup === "gbif" ? null : triageGroup ?? triageDefaultGroup;
+  // The triage's default axis: GBIF records on home and the Country view
+  // (across every group), people in a taxon: Assessors, or for a bird
+  // Facilitators (every bird assessment credits BirdLife International as its
+  // assessor). A choice (tyg) holds over either.
+  const triageDefaultGroup: TriageGroup | "gbif" = onHome || onCountryView ? "gbif" : birdsOnly ? "facilitators" : "assessors";
+  const triageGroupSel = triageGroup ?? triageDefaultGroup;
+  const triageGroupEff: TriageGroup | null = triageGroupSel === "gbif" ? null : triageGroupSel;
   const triageGroupOn: TriageGroup | null = !isNewAssessments && triageGroupEff ? triageGroupEff : null;
   const triageFacet = useMemo(() => {
     if (!triageGroupOn) return null;
@@ -5912,8 +5914,12 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
   /** On home, move to All Species before a triage action filters the page. */
   // On the Country view, to All Species in its countries (as a taxon row's click does).
   const triageLeaveHome = () => {
+    if (!onHome && !onCountryView) return;
+    // Keep the axis it was used on: home's default (GBIF records) isn't a
+    // taxon's, so pin it rather than have the view switch under the box.
+    if (triageGroup === undefined && !isNewAssessments) setTriageAxis({ group: triageDefaultGroup });
     if (onHome) setSelectedTaxa(new Set(["all"]));
-    else if (onCountryView) exitLayoutModeForTaxon("all", "country");
+    else exitLayoutModeForTaxon("all", "country");
   };
   // The rows a box last set on a categorical axis, so Clear takes off just
   // those (not values picked in, say, the Assessors chart). Not in the URL:
