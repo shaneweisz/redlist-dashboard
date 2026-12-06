@@ -2696,7 +2696,12 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
       if (!k) { k = f.get(s); cache.set(s, k); }
       return k;
     };
-    return { ...f, keys, group: triageGroupOn };
+    // The page filter its rows set, skipped when the rows are built (as the
+    // triage skips its other axes' filters), so a box over some rows leaves
+    // the rows where they were rather than reordering them around the pick.
+    const axis: FilterAxis = { assessors: "assessors", reviewers: "reviewers", facilitators: "facilitators", institutions: "institutions",
+      countries: "countries", ocean: "countries", realm: "systems" }[triageGroupOn] as FilterAxis;
+    return { ...f, keys, group: triageGroupOn, axis };
   }, [triageGroupOn, getSpeciesAssessors, getSpeciesReviewers, getSpeciesFacilitators, getSpeciesInstitutions,
     selectedAssessors, selectedReviewers, selectedFacilitators, selectedInstitutions, selectedCountries, selectedSystems,
     setSelectedAssessors, setSelectedReviewers, setSelectedFacilitators, setSelectedInstitutions, setSelectedCountries, setSelectedSystems]);
@@ -3035,6 +3040,9 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
   // assessed species passing every filter but its own box), most species
   // first (realms in their usual order), with the species that have any.
   // Paged: the page resets when the axis or its rows' leader changes.
+  const triageRowsSkip = useMemo(
+    () => (triageFacet ? skipSet("priority", "assessmentYears", triageFacet.axis) : SKIP_TRIAGE_ROWS),
+    [triageFacet]);
   const triageRowData = useMemo(() => {
     if (isNewAssessments || !triageFacet) return null;
     const source = summaryTriage ? (summarySpecies ?? []) : taxaFilteredSpecies;
@@ -3042,7 +3050,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
     const eligible: { s: Species; years: number; keys: string[] }[] = [];
     for (const s of source) {
       const years = assessedYearsAgo(s);
-      if (years == null || (!summaryTriage && !matchesFilters(s, SKIP_TRIAGE_ROWS))) continue;
+      if (years == null || (!summaryTriage && !matchesFilters(s, triageRowsSkip))) continue;
       const keys = triageFacet.keys(s);
       if (!keys.length) continue;
       eligible.push({ s, years, keys });
@@ -3054,7 +3062,14 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
       .map(([key, count]) => ({ key, label: triageFacet.label(key), count }))
       .sort((a, b) => rank(a.key) - rank(b.key) || b.count - a.count || a.label.localeCompare(b.label));
     return { rows, eligible };
-  }, [isNewAssessments, triageFacet, summaryTriage, summarySpecies, taxaFilteredSpecies, matchesFilters]);
+  }, [isNewAssessments, triageFacet, summaryTriage, summarySpecies, taxaFilteredSpecies, matchesFilters, triageRowsSkip]);
+  // Zoom: the axes narrowed to a box (its button, triageZoomIn), for room to
+  // tell dense dots apart and draw a finer box; on a categorical axis, to the
+  // rows picked too (zoom.rows). A view, not in the URL; it resets when the
+  // axes or the taxon change.
+  const triageZoomCtx = `${isNewAssessments}|${triageGroupOn}|${priorityKey}|${neTriageMode}|${[...selectedTaxa].join()}|${[...selectedSubgroups].join()}`;
+  const [triageZoomState, setTriageZoomState] = useState<{ ctx: string; zoom: TriageZoom & { rows?: string[] } } | null>(null);
+  const triageZoom = triageZoomState?.ctx === triageZoomCtx ? triageZoomState.zoom : null;
   // A search narrows the rows to those whose name holds it (as the Assessors
   // chart's search does), then they're paged. Cleared on switching axis.
   const [triageRowSearchState, setTriageRowSearchState] = useState<{ group: TriageGroup | null; q: string }>({ group: null, q: "" });
@@ -3063,8 +3078,9 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
   const triageRowsShown = useMemo(() => {
     if (!triageRowData) return null;
     const q = triageRowSearch.trim().toLowerCase();
-    return q ? triageRowData.rows.filter((r) => r.label.toLowerCase().includes(q)) : triageRowData.rows;
-  }, [triageRowData, triageRowSearch]);
+    const zoomRows = triageZoom?.rows ? new Set(triageZoom.rows) : null;
+    return triageRowData.rows.filter((r) => (!zoomRows || zoomRows.has(r.key)) && (!q || r.label.toLowerCase().includes(q)));
+  }, [triageRowData, triageRowSearch, triageZoom]);
   const triageRowsPerPage = triageExpanded ? TRIAGE_ROWS_PER_PAGE_EXPANDED : summaryTriage ? TRIAGE_ROWS_PER_PAGE_SHORT : TRIAGE_ROWS_PER_PAGE;
   const triageRowCtx = triageRowsShown ? `${triageFacet?.group}|${triageRowsShown[0]?.key ?? ""}|${triageRowsPerPage}|${triageRowSearch}` : "";
   const [triageRowPageState, setTriageRowPageState] = useState<{ ctx: string; page: number }>({ ctx: "", page: 0 });
@@ -3199,7 +3215,8 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
   // skip both, SKIP_TRIAGE, so it can show what they leave out, dimmed). Drawn
   // as the cross of their values' spans; either alone spans the other axis.
   const triageGbifSel = !isNewAssessments && !triageFacet ? gbifRanges[priorityKey] : null;
-  const triageRangesActive = !isNewAssessments && (selectedAssessmentYears.size > 0 || (triageGbifSel?.size ?? 0) > 0);
+  const triageRangesActive = !isNewAssessments && (selectedAssessmentYears.size > 0 || (triageGbifSel?.size ?? 0) > 0
+    || (triageFacet?.selected.size ?? 0) > 0);
   const triageRangeRects = useMemo((): TriageRect[] => {
     if (!triageRangesActive) return [];
     const xs = selectedAssessmentYears.size
@@ -3245,7 +3262,9 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
     const keys = new Set<string>();
     if (triageRowData) {
       for (const { s, years, keys: rowKeys } of triageRowData.eligible) {
-        if (inRanges(s.assessment_date, null) && (!triageT || inTriageRowSelection(triageT, s.species_key, years, rowKeys))) keys.add(s.species_key);
+        // The rows' own filter too: the rows skip it (triageRowsSkip), the box shows it.
+        const inRows = !triageFacet || triageFacet.selected.size === 0 || rowKeys.some((k) => triageFacet.picked(k));
+        if (inRows && inRanges(s.assessment_date, null) && (!triageT || inTriageRowSelection(triageT, s.species_key, years, rowKeys))) keys.add(s.species_key);
       }
     } else {
       for (const p of triagePoints) {
@@ -3260,14 +3279,8 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
       add: triageSelection?.add ?? [], del: triageSelection?.del ?? [], keys,
     };
   }, [isNewAssessments, triageSelection, triageT, triagePoints, triageScale, triageRowData, triageRangesActive, triageRangeRects,
-    triageGbifSel, priorityKey, matchesAssessmentYearFilter]);
+    triageGbifSel, priorityKey, matchesAssessmentYearFilter, triageFacet]);
   const priorityInBox = priorityBox?.keys.size ?? 0;
-  // Zoom: the axes narrowed to a box (its button, triageZoomIn), for room to
-  // tell dense dots apart and draw a finer box. A view, not in the URL; it
-  // resets when the axes or the taxon change.
-  const triageZoomCtx = `${isNewAssessments}|${triageGroupOn}|${priorityKey}|${neTriageMode}|${[...selectedTaxa].join()}|${[...selectedSubgroups].join()}`;
-  const [triageZoomState, setTriageZoomState] = useState<{ ctx: string; zoom: TriageZoom } | null>(null);
-  const triageZoom = triageZoomState?.ctx === triageZoomCtx ? triageZoomState.zoom : null;
   const triageCanZoom = (priorityBox?.rects.length ?? 0) > 0;
   // Hovering anything a click would filter to previews it on the scatter:
   // only the matching dots are drawn. A summary table row (a taxon, or a
@@ -5957,7 +5970,12 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
     let x1 = Math.min(xFull + 0.5, Math.max(...rects.map((r) => r.x1)));
     const xPad = Math.max(0.5, (x1 - x0) * 0.08);
     x0 = Math.max(0, x0 - xPad); x1 = Math.min(xFull + 0.5, x1 + xPad);
-    const zoom: TriageZoom = { x0, x1: Math.max(x1, x0 + 1) };
+    const zoom: TriageZoom & { rows?: string[] } = { x0, x1: Math.max(x1, x0 + 1) };
+    // On a categorical axis, the rows picked (those the box covers) alone.
+    if (triageFacet && triageRowData && triageFacet.selected.size > 0) {
+      const rows = triageRowData.rows.filter((r) => triageFacet.picked(r.key)).map((r) => r.key);
+      if (rows.length) zoom.rows = rows;
+    }
     if (!triageFacet) {
       const pct = !isNewAssessments && triageScale === "pct";
       const yFull = pct ? 100 : Math.max(1, Math.ceil(toPlotY(extent.maxValue, "log")));
