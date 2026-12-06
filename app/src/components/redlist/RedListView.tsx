@@ -2674,11 +2674,9 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
   // follow the page's filters and be paged through (triageRowData, below).
   // The triage opens on people: Assessors, or for a bird Facilitators (every
   // bird assessment credits BirdLife International as its assessor), unless
-  // GBIF records is chosen (tyg=gbif), or a link carries a GBIF-axis box
-  // (tbox, from before people axes) that only means something there.
+  // GBIF records is chosen (tyg=gbif).
   const triageDefaultGroup: TriageGroup = birdsOnly ? "facilitators" : "assessors";
-  const triageGroupEff: TriageGroup | null = triageGroup === "gbif" ? null
-    : triageGroup ?? ((triageSelection?.rects.some((r) => !r.rows) ?? false) ? null : triageDefaultGroup);
+  const triageGroupEff: TriageGroup | null = triageGroup === "gbif" ? null : triageGroup ?? triageDefaultGroup;
   const triageGroupOn: TriageGroup | null = !isNewAssessments && triageGroupEff ? triageGroupEff : null;
   const triageFacet = useMemo(() => {
     if (!triageGroupOn) return null;
