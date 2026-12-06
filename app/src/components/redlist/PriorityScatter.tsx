@@ -671,7 +671,8 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
             onPointerDown={(e) => e.stopPropagation()}
             onMouseMove={(e) => { e.stopPropagation(); setHover(null); }}
             onClick={(e) => onRowClick?.(r.key, e.metaKey || e.ctrlKey)}>
-            <span className="truncate">{r.label}</span>
+            {/* Wrapped onto as many lines as the row has room for, not cut short. */}
+            <span className="min-w-0 break-words leading-[12px] overflow-hidden" style={{ display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: Math.max(1, Math.min(4, Math.floor((h - 4) / 12))) }}>{r.label}</span>
             <span className="shrink-0 tabular-nums text-zinc-400 dark:text-zinc-500">
               {r.selected != null ? <><span className="text-zinc-700 dark:text-zinc-200">{r.selected.toLocaleString()}</span>/{r.count.toLocaleString()}</> : r.count.toLocaleString()}
             </span>

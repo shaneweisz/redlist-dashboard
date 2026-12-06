@@ -1214,6 +1214,9 @@ describe("triage selection in the URL", () => {
     expect(parsed.triageGroup).toBe("assessors");
     expect(new URLSearchParams(buildQs(parsed)).get("tyg")).toBe("assessors");
     expect(parseParams("?tyg=nonsense").triageGroup).toBeUndefined();
+    // The GBIF records axis, chosen over the default people axis, is kept.
+    expect(parseParams("?tyg=gbif").triageGroup).toBe("gbif");
+    expect(new URLSearchParams(buildQs({ ...parseParams(""), triageGroup: "gbif" })).get("tyg")).toBe("gbif");
     // Switching back to GBIF records drops it from the URL.
     expect(mergeParamsIntoSearch("?taxa=mammals&tyg=assessors", { ...parsed, triageGroup: undefined, triage: null })).toBe("?taxa=mammals");
   });

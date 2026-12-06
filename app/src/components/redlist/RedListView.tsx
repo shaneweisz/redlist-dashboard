@@ -2672,7 +2672,14 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
   // facet: a species' row keys, a key's label, and the page filter a row's
   // click sets. Boxes name their rows (TriageRect.rows), so the rows can
   // follow the page's filters and be paged through (triageRowData, below).
-  const triageGroupOn: TriageGroup | null = !isNewAssessments && triageGroup ? triageGroup : null;
+  // The triage opens on people: Assessors, or for a bird Facilitators (every
+  // bird assessment credits BirdLife International as its assessor), unless
+  // GBIF records is chosen (tyg=gbif), or a link carries a GBIF-axis box
+  // (tbox, from before people axes) that only means something there.
+  const triageDefaultGroup: TriageGroup = birdsOnly ? "facilitators" : "assessors";
+  const triageGroupEff: TriageGroup | null = triageGroup === "gbif" ? null
+    : triageGroup ?? ((triageSelection?.rects.some((r) => !r.rows) ?? false) ? null : triageDefaultGroup);
+  const triageGroupOn: TriageGroup | null = !isNewAssessments && triageGroupEff ? triageGroupEff : null;
   const triageFacet = useMemo(() => {
     if (!triageGroupOn) return null;
     const people = (get: (s: Species) => string[], selected: Set<string>, set: typeof setSelectedAssessors, test: (name: string) => boolean) => ({
@@ -2712,7 +2719,8 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
     selectedAssessors, selectedReviewers, selectedFacilitators, selectedInstitutions, selectedCountries, selectedSystems,
     assessorTest, reviewerTest, facilitatorTest, institutionTest,
     setSelectedAssessors, setSelectedReviewers, setSelectedFacilitators, setSelectedInstitutions, setSelectedCountries, setSelectedSystems]);
-  const changeTriageGroup = useCallback((g: TriageGroup | undefined) => setTriageAxis({ group: g }), [setTriageAxis]);
+  // The default people axis is left out of the URL; GBIF records is kept (tyg=gbif).
+  const changeTriageGroup = useCallback((g: TriageGroup | "gbif") => setTriageAxis({ group: g === triageDefaultGroup ? undefined : g }), [setTriageAxis, triageDefaultGroup]);
   const triageScale: YScale = triageFacet ? "rows" : !isNewAssessments && gbifKeyParts(priorityKey).metric === "pctNew" ? "pct" : "log";
   const triageAsOfYear = (dataAsOf ?? new Date()).getFullYear();
   const triageT = useMemo(() => (triageSelection ? triageTest(triageSelection) : null), [triageSelection]);
@@ -5843,7 +5851,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
         // chosen option where the browser supports it.
         <span className="inline-flex items-center gap-1 text-[11px] text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
           <select aria-label="What the scatter's y axis shows" value={triageGroupOn ?? "gbif"} className={CHART_SELECT_CLASS} style={FIT_CONTENT}
-            onChange={(e) => changeTriageGroup(e.target.value === "gbif" ? undefined : e.target.value as TriageGroup)}>
+            onChange={(e) => changeTriageGroup(e.target.value as TriageGroup | "gbif")}>
             <option value="gbif">GBIF records</option>
             {TRIAGE_GROUPS.map((g) => <option key={g} value={g}>{TRIAGE_GROUP_LABEL[g]}</option>)}
           </select>
@@ -6298,7 +6306,8 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
           )}
           </div>
         </div>
-        {/* The legend, above the plot. 
+        {triagePlot(inOverlay)}
+        {/* The legend, below the plot. 
             Each entry is also a filter: it drives the page's Conservation
             Status selection (same handler as that chart's bars: click to
             select one, again to clear, Cmd/Ctrl-click to add or remove), so
@@ -6332,7 +6341,6 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
         ) : (
         triageCategoryLegend()
         )}
-        {triagePlot(inOverlay)}
 
     </>
   );
@@ -7379,11 +7387,11 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
                   {!isNewAssessments && showPriority && !triageInSidebar && (
                     <div className="min-w-0 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3">
                       {triageHeader}
-                      {!triageExpanded && triageCategoryLegend()}
                       {triageExpanded ? triageExpandedPlaceholder
                         : speciesLoading && assessedSpecies.length === 0 ? (
                         <div className="h-[300px] flex items-center justify-center"><Spinner /></div>
                       ) : renderTriageScatter(false)}
+                      {!triageExpanded && triageCategoryLegend()}
 
                     </div>
                   )}

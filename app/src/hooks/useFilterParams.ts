@@ -436,7 +436,9 @@ export function parseParams(search: string) {
     triage: parseTriageSelection(p),
     triageKey: p.get("ty") && (GBIF_RANGE_KEYS as readonly string[]).includes(p.get("ty")!) ? (p.get("ty") as GbifRangeKey) : undefined,
     triageNeMode: p.get("tyn") ? parseGbifRecordMode(p.get("tyn")) : undefined,
-    triageGroup: (TRIAGE_GROUPS as readonly string[]).includes(p.get("tyg") ?? "") ? (p.get("tyg") as TriageGroup) : undefined,
+    // Unset: the default people axis (RedListView); "gbif": the GBIF records axis, chosen.
+    triageGroup: p.get("tyg") === "gbif" ? "gbif" as const
+      : (TRIAGE_GROUPS as readonly string[]).includes(p.get("tyg") ?? "") ? (p.get("tyg") as TriageGroup) : undefined,
   };
 }
 
@@ -522,7 +524,7 @@ export function buildQs(state: {
   triage?: TriageSelection | null;
   triageKey?: GbifRangeKey;
   triageNeMode?: GbifRecordMode;
-  triageGroup?: TriageGroup;
+  triageGroup?: TriageGroup | "gbif";
 }): string {
   const p = new URLSearchParams();
   if (state.viewMode === "new-assessments") p.set("view", "new-assessments");
@@ -1294,7 +1296,7 @@ export function useFilterParams() {
   // The triage y axis (reassessment key, first-assessment record mode); a
   // change drops the selection, whose boxes are in the old axis' units.
   const setTriageAxis = useCallback(
-    (axis: { key?: GbifRangeKey; neMode?: GbifRecordMode; group?: TriageGroup | undefined }) => {
+    (axis: { key?: GbifRangeKey; neMode?: GbifRecordMode; group?: TriageGroup | "gbif" | undefined }) => {
       setState(prev => {
         const next = {
           ...prev,
