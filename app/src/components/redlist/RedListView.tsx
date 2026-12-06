@@ -2698,10 +2698,6 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
   const changeTriageGroup = useCallback((g: TriageGroup | undefined) => setTriageAxis({ group: g }), [setTriageAxis]);
   const triageScale: YScale = triageFacet ? "rows" : !isNewAssessments && gbifKeyParts(priorityKey).metric === "pctNew" ? "pct" : "log";
   const triageAsOfYear = (dataAsOf ?? new Date()).getFullYear();
-  // The triages' x axes read as calendar years (PriorityScatter's xYears):
-  // a year's 1 January in the dots' units, years ago.
-  const assessedYearsAgoOf = useCallback((year: number) => Math.max(0, yearsSince(`${year}-01-01`)), []);
-  const neYearsAgo = useCallback((year: number) => triageAsOfYear - year, [triageAsOfYear]);
   const triageT = useMemo(() => (triageSelection ? triageTest(triageSelection) : null), [triageSelection]);
   const matchesPriorityBox = useCallback((s: Species): boolean => {
     if (!triageT) return true;
@@ -5737,8 +5733,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
       fill={fill}
       points={nePoints}
       colors={NE_TRIAGE_COLORS}
-      xTitle="Year described"
-      xYears={neYearsAgo}
+      xTitle="Years since described"
       refLine={null}
       yAxis={
         <span className="inline-flex items-center gap-1 text-[11px] text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
@@ -5762,8 +5757,6 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
     <PriorityScatter
       fill={fill}
       points={priorityPoints}
-      xTitle="Year of latest assessment"
-      xYears={assessedYearsAgoOf}
       colors={CATEGORY_COLORS}
       showNewRecords={showNewCounts}
       rows={triagePageRows}

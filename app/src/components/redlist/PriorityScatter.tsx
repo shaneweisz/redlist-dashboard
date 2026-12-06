@@ -143,12 +143,7 @@ function formatCount(n: number): string {
   return String(n);
 }
 
-export default function PriorityScatter({ points, colors, box, onBoxChange, onPointClick, selectedKey, yScale, yAxis, maxYears, maxValue, fill = false, xTitle = "Years since last assessed", refLine = NEEDS_UPDATING_LINE, highlight = null, showNewRecords = true, rows = null, onRowClick, rowActive, xYears = null }: {
-  /** Label the x axis in calendar years, newest on the left (so the most
-   *  outdated stay to the right, the top right still the priority corner).
-   *  The dots, boxes and selections stay in years-ago units; this maps a year
-   *  (its 1 January) to years ago, for the ticks. */
-  xYears?: ((year: number) => number) | null;
+export default function PriorityScatter({ points, colors, box, onBoxChange, onPointClick, selectedKey, yScale, yAxis, maxYears, maxValue, fill = false, xTitle = "Years since last assessed", refLine = NEEDS_UPDATING_LINE, highlight = null, showNewRecords = true, rows = null, onRowClick, rowActive }: {
   /** A categorical y axis (yScale "rows"): its rows, top to bottom. */
   rows?: readonly TriageRow[] | null;
   /** Clicking a row's label (e.g. filter the page to that assessor), by row key. */
@@ -276,18 +271,8 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
     // Every 5 years for assessments (≤ ~35); coarser for wider ranges (years
     // since described run to ~270), keeping to at most ~8 ticks.
     const xStep = [5, 10, 25, 50, 100].find((step) => xMax / step <= 8) ?? 100;
-    if (xYears) {
-      // Calendar years at round steps, each at its 1 January, within the axis.
-      const thisYear = new Date().getUTCFullYear();
-      for (let y = Math.floor(thisYear / xStep) * xStep; ; y -= xStep) {
-        const ago = xYears(y);
-        if (ago > xMax) break;
-        if (ago >= 0) ctx.fillText(`${y}`, Math.round(sx(ago)) + 0.5, M.top + plotH + 5);
-      }
-    } else {
-      for (let yr = 0; yr <= xMax; yr += xStep) {
-        ctx.fillText(`${yr}`, Math.round(sx(yr)) + 0.5, M.top + plotH + 5);
-      }
+    for (let yr = 0; yr <= xMax; yr += xStep) {
+      ctx.fillText(`${yr}`, Math.round(sx(yr)) + 0.5, M.top + plotH + 5);
     }
 
     // The x axis title (the y one is an HTML overlay: it holds the y metric's selects).
@@ -344,7 +329,7 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
       }
       ctx.restore();
     }
-  }, [layout, scales, width, HEIGHT, box, colors, yScale, xTitle, refLine, highlight, M, xYears]);
+  }, [layout, scales, width, HEIGHT, box, colors, yScale, xTitle, refLine, highlight, M]);
 
   const localXY = (e: React.MouseEvent) => {
     const rect = e.currentTarget.getBoundingClientRect();
