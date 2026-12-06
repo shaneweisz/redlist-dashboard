@@ -37,7 +37,7 @@ import { speciesMatchesNode, getNodeDef, getViewRootForNode, findNode, matchesBr
 import { dynamicNodeDisplayName } from "@/lib/dynamic-taxon";
 import { search } from "@/lib/search-shards/client";
 import ReviewerChart from "./ReviewerChart";
-import PriorityScatter, { inTriageRowSelection, toPlotY, inTriageSelection, rowY, triageTest, type PriorityBox, type PriorityPoint, type TriageRect, type TriageRow, type TriageSelection, type YScale } from "./PriorityScatter";
+import PriorityScatter, { NEEDS_UPDATING_LINE_YEARS, inTriageRowSelection, toPlotY, inTriageSelection, rowY, triageTest, type PriorityBox, type PriorityPoint, type TriageRect, type TriageRow, type TriageSelection, type YScale } from "./PriorityScatter";
 import { CHART_SELECT_CLASS, CHART_SEGMENTED_CLASS, ChartChip, ChartPager, chartControlClass, chartSegmentClass, CHART_MENU_PANEL_CLASS } from "./chart-controls";
 import { ColLink, linkNames, NoMatchLine } from "@/components/redlist/revision-links";
 import { REVISION_BARS, visibleBars, barForReason, acceptedNameSentence, GENUS_DIFFERS_REASON, RENAMED_REASON, REVISION_REASON_SHORT, REVISION_REASON_SUMMARY, revisionReasons, matchesRevisionFilter, isFlagged, colUrl, colDatasetUrl, colTaxonUrl, splitSummary, lumpSentence, type SplitSummary, newRevisionTally, tallyRevision, barTotal, REVISION_CAVEAT, colReleaseNote, type ColRevision } from "@/lib/col-revision";
@@ -1401,7 +1401,7 @@ const TRIAGE_GROUP_NOUN: Record<TriageGroup, string> = {
   countries: "countries", ocean: "FAO areas", realm: "realms",
 };
 /** Rows per page on a categorical y axis: fewer in home's shorter panel. */
-const TRIAGE_ROWS_PER_PAGE = 20, TRIAGE_ROWS_PER_PAGE_SHORT = 12;
+const TRIAGE_ROWS_PER_PAGE = 20, TRIAGE_ROWS_PER_PAGE_SHORT = 10;
 /** Realms in their usual order, not by count. */
 const REALM_ORDER = ["Terrestrial", "Freshwater", "Marine"];
 /** The first-assessment triage's one colour (every dot is not evaluated):
@@ -2698,6 +2698,10 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
   const changeTriageGroup = useCallback((g: TriageGroup | undefined) => setTriageAxis({ group: g }), [setTriageAxis]);
   const triageScale: YScale = triageFacet ? "rows" : !isNewAssessments && gbifKeyParts(priorityKey).metric === "pctNew" ? "pct" : "log";
   const triageAsOfYear = (dataAsOf ?? new Date()).getFullYear();
+  // The triages' x axes read as calendar years (PriorityScatter's xYears):
+  // a year's 1 January in the dots' units, years ago.
+  const assessedYearsAgoOf = useCallback((year: number) => Math.max(0, yearsSince(`${year}-01-01`)), []);
+  const neYearsAgo = useCallback((year: number) => triageAsOfYear - year, [triageAsOfYear]);
   const triageT = useMemo(() => (triageSelection ? triageTest(triageSelection) : null), [triageSelection]);
   const matchesPriorityBox = useCallback((s: Species): boolean => {
     if (!triageT) return true;
@@ -3048,17 +3052,27 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
       .sort((a, b) => rank(a.key) - rank(b.key) || b.count - a.count || a.label.localeCompare(b.label));
     return { rows, eligible };
   }, [isNewAssessments, triageFacet, summaryTriage, summarySpecies, taxaFilteredSpecies, matchesFilters]);
+  // A search narrows the rows to those whose name holds it (as the Assessors
+  // chart's search does), then they're paged. Cleared on switching axis.
+  const [triageRowSearchState, setTriageRowSearchState] = useState<{ group: TriageGroup | null; q: string }>({ group: null, q: "" });
+  const triageRowSearch = triageRowSearchState.group === triageGroupOn ? triageRowSearchState.q : "";
+  const setTriageRowSearch = (q: string) => setTriageRowSearchState({ group: triageGroupOn, q });
+  const triageRowsShown = useMemo(() => {
+    if (!triageRowData) return null;
+    const q = triageRowSearch.trim().toLowerCase();
+    return q ? triageRowData.rows.filter((r) => r.label.toLowerCase().includes(q)) : triageRowData.rows;
+  }, [triageRowData, triageRowSearch]);
   const triageRowsPerPage = summaryTriage ? TRIAGE_ROWS_PER_PAGE_SHORT : TRIAGE_ROWS_PER_PAGE;
-  const triageRowCtx = triageRowData ? `${triageFacet?.group}|${triageRowData.rows[0]?.key ?? ""}|${triageRowsPerPage}` : "";
+  const triageRowCtx = triageRowsShown ? `${triageFacet?.group}|${triageRowsShown[0]?.key ?? ""}|${triageRowsPerPage}|${triageRowSearch}` : "";
   const [triageRowPageState, setTriageRowPageState] = useState<{ ctx: string; page: number }>({ ctx: "", page: 0 });
-  const triageRowPageCount = triageRowData ? Math.max(1, Math.ceil(triageRowData.rows.length / triageRowsPerPage)) : 1;
+  const triageRowPageCount = triageRowsShown ? Math.max(1, Math.ceil(triageRowsShown.length / triageRowsPerPage)) : 1;
   const triageRowPage = triageRowPageState.ctx === triageRowCtx ? Math.min(triageRowPageState.page, triageRowPageCount - 1) : 0;
   const setTriageRowPage = (page: number) => setTriageRowPageState({ ctx: triageRowCtx, page });
   const triagePageRows = useMemo(
-    () => triageRowData?.rows.slice(triageRowPage * triageRowsPerPage, (triageRowPage + 1) * triageRowsPerPage) ?? null,
-    [triageRowData, triageRowPage, triageRowsPerPage]);
+    () => triageRowsShown?.slice(triageRowPage * triageRowsPerPage, (triageRowPage + 1) * triageRowsPerPage) ?? null,
+    [triageRowsShown, triageRowPage, triageRowsPerPage]);
   /** Row slots up the axis: a page's worth (so rows keep their height on the last page), or fewer if there are fewer rows. */
-  const triageRowSlots = triageRowData ? Math.max(1, Math.min(triageRowsPerPage, triageRowData.rows.length)) : 0;
+  const triageRowSlots = triageRowsShown ? Math.max(1, Math.min(triageRowsPerPage, triageRowsShown.length)) : 0;
 
   // Triage scatter: every assessed species passing every filter but its own box.
   // On home and the Country view, straight from the cached list (see summarySpecies).
@@ -3165,12 +3179,27 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
       ? [...selectedAssessmentYears].map((v) => assessmentValueYearsAgo(v)).filter((x): x is { x0: number; x1: number } => x != null)
       : [{ x0: -1, x1: 1e6 }];
     const metric = gbifKeyParts(priorityKey).metric;
-    const ys = triageGbifSel?.size
-      ? [...triageGbifSel].map((v) => gbifSelectionInterval(v, metric)).filter((i): i is { lo: number; hi: number } => i != null)
-        .map((i) => ({ y0: toPlotY(i.lo, triageScale), y1: toPlotY(Math.min(i.hi, 1e12), triageScale) }))
-      : [{ y0: -1e6, y1: 1e6 }];
+    let ys: { y0: number; y1: number }[];
+    if (triageFacet && triagePageRows && triageFacet.selected.size > 0) {
+      // A categorical axis filtered to some rows: the box spans just those
+      // on this page, a band per run of them (none if they're on other pages).
+      ys = [];
+      let start = -1;
+      triagePageRows.forEach((row, i) => {
+        const on = triageFacet.picked(row.key);
+        if (on && start < 0) start = i;
+        if (start >= 0 && (!on || i === triagePageRows.length - 1)) {
+          const end = on ? i : i - 1;
+          ys.push({ y0: rowY(end, triageRowSlots) - 0.5, y1: rowY(start, triageRowSlots) + 0.5 });
+          start = -1;
+        }
+      });
+    } else if (triageGbifSel?.size) {
+      ys = [...triageGbifSel].map((v) => gbifSelectionInterval(v, metric)).filter((i): i is { lo: number; hi: number } => i != null)
+        .map((i) => ({ y0: toPlotY(i.lo, triageScale), y1: toPlotY(Math.min(i.hi, 1e12), triageScale) }));
+    } else ys = [{ y0: -1e6, y1: 1e6 }];
     return xs.flatMap((x) => ys.map((y) => ({ ...x, ...y })));
-  }, [triageRangesActive, selectedAssessmentYears, triageGbifSel, priorityKey, triageScale]);
+  }, [triageRangesActive, selectedAssessmentYears, triageGbifSel, priorityKey, triageScale, triageFacet, triagePageRows, triageRowSlots]);
   /** The selection with its plotted species, for the scatter to draw. */
   const priorityBox = useMemo((): PriorityBox | null => {
     if (isNewAssessments) {
@@ -5671,6 +5700,8 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
   })();
 
   const triageTitle = isNewAssessments ? "First Assessment Triage" : "Reassessment Triage";
+  /** Is the triage's data still on its way (its plot shows a spinner)? */
+  const triageLoading = summaryTriage ? !homeAllSpecies : speciesLoading && assessedSpecies.length === 0;
   // ── Reassessment Triage: shared between its inline card (narrow screens,
   // bottom of More Filters) and the ever-present sidebar (xl and up). Only one
   // is mounted at a time, so the ~175k-dot canvas is never drawn twice.
@@ -5699,7 +5730,8 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
       fill={fill}
       points={nePoints}
       colors={NE_TRIAGE_COLORS}
-      xTitle="Years since described"
+      xTitle="Year described"
+      xYears={neYearsAgo}
       refLine={null}
       yAxis={
         <span className="inline-flex items-center gap-1 text-[11px] text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
@@ -5723,6 +5755,9 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
     <PriorityScatter
       fill={fill}
       points={priorityPoints}
+      xTitle="Year of latest assessment"
+      xYears={assessedYearsAgoOf}
+      refLine={NEEDS_UPDATING_LINE_YEARS}
       colors={CATEGORY_COLORS}
       showNewRecords={showNewCounts}
       rows={triagePageRows}
@@ -5742,10 +5777,12 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
           {triageRowData && triageGroupOn ? (
             <>
               <span title={`Rows: the ${TRIAGE_GROUP_NOUN[triageGroupOn]} of the species plotted, most species first. A dark tick marks each row's median. Click a name to filter to it.`}>
-                {triageRowData.rows.length === 0 ? "none"
+                {triageRowsShown!.length === 0 ? "none"
                   : triageRowPageCount > 1
-                    ? `${(triageRowPage * triageRowsPerPage + 1).toLocaleString()}–${Math.min((triageRowPage + 1) * triageRowsPerPage, triageRowData.rows.length).toLocaleString()} of ${triageRowData.rows.length.toLocaleString()} ${TRIAGE_GROUP_NOUN[triageGroupOn]}`
-                    : `${triageRowData.rows.length.toLocaleString()} ${TRIAGE_GROUP_NOUN[triageGroupOn]}`}
+                    ? `${(triageRowPage * triageRowsPerPage + 1).toLocaleString()}–${Math.min((triageRowPage + 1) * triageRowsPerPage, triageRowsShown!.length).toLocaleString()} of ${triageRowsShown!.length.toLocaleString()}`
+                    : triageRowSearch.trim()
+                      ? `${triageRowsShown!.length.toLocaleString()} ${triageRowsShown!.length === 1 ? "match" : "matches"}`
+                      : `${triageRowsShown!.length.toLocaleString()} ${TRIAGE_GROUP_NOUN[triageGroupOn]}`}
               </span>
               {triageRowPageCount > 1 && (
                 <>
@@ -5757,6 +5794,10 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
                     className="px-1.5 text-sm leading-4 rounded text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-30 disabled:hover:bg-transparent">›</button>
                 </>
               )}
+              <input type="search" value={triageRowSearch} onChange={(e) => setTriageRowSearch(e.target.value)}
+                placeholder={`Search ${TRIAGE_GROUP_NOUN[triageGroupOn]}…`}
+                aria-label={`Search the triage's ${TRIAGE_GROUP_NOUN[triageGroupOn]}`}
+                className="w-28 px-1.5 py-0.5 text-[11px] rounded border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none focus:ring-1 focus:ring-zinc-400" />
             </>
           ) : <>
           :
@@ -5802,12 +5843,30 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
     else if (onCountryView) exitLayoutModeForTaxon("all", "country");
   };
   /** Clear the triage: its selection, and on the reassessment triage the filters its box is. */
+  /** Anything to clear on the triage: a selection, its box's filters, or its rows' filter. */
+  const triageHasSelection = !!priorityBox || (triageFacet?.selected.size ?? 0) > 0;
+  // Esc clears it while the pointer is over the panel (elsewhere Esc closes
+  // popovers, and the page has no single focus to tie it to).
+  const triagePointerInRef = useRef(false);
+  const clearTriageRef = useRef<() => void>(() => {});
+  useEffect(() => { clearTriageRef.current = clearTriage; });
+  useEffect(() => {
+    if (!triageHoverOn || !triageHasSelection) return; // the sidebar is open
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || !triagePointerInRef.current) return;
+      if (e.target instanceof HTMLElement && e.target.closest("input, textarea, select")) return;
+      clearTriageRef.current();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [triageHoverOn, triageHasSelection]);
   // (A declaration, so the triage's header above can use it.)
   function clearTriage() {
     setTriageSelection(null);
     if (isNewAssessments) return;
     setSelectedAssessmentYears(new Set());
     if (!triageFacet) setGbifRanges(priorityKey, new Set());
+    else triageFacet.set(new Set<string>());
   }
   const onTriageBoxChange = (sel: TriageSelection | null, opts?: { add: boolean }) => {
     if (isNewAssessments) { if (sel) triageLeaveHome(); setTriageSelection(sel); return; }
@@ -5852,11 +5911,13 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
     setTriageSelection(next.rects.length || next.add.length || next.del.length ? next : null);
   };
   /** A triage box in words, for its chip: the box's fields and limits rather
-   *  than its plot units ("assessed 10–16 yrs ago · 1K–250K new records").
+   *  than its plot units ("assessed Aug 2005–Aug 2014 · 1K–250K new records").
    *  (A categorical axis' boxes become ordinary filter chips instead.) */
   const triageRectLabel = (r: TriageRect): string => {
-    const yrs = (v: number) => `${+Math.max(0, v).toFixed(v < 10 ? 1 : 0)}`;
-    const span = `${isNewAssessments ? "described" : "assessed"} ${yrs(r.x0)}–${yrs(r.x1)} yrs ago`;
+    // In dates, as the x axis reads: "assessed Aug 2005–Aug 2014", "described 1950–1990".
+    const span = isNewAssessments
+      ? `described ${triageAsOfYear - Math.round(r.x1)}–${triageAsOfYear - Math.round(r.x0)}`
+      : `assessed ${assessmentValueLabel(assessmentRangeForYearsAgo(r.x0, r.x1))}`;
     if (triageScale === "pct") return `${span} · ${Math.max(0, Math.round(r.y0))}–${Math.min(100, Math.round(r.y1))}% new records`;
     const count = (y: number) => compactCount(Math.max(0, Math.round(10 ** y - 1)));
     const what = isNewAssessments ? "records" : gbifKeyParts(priorityKey).metric === "new" ? "new records" : "total records";
@@ -5901,6 +5962,16 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
   const triageSidebarPlace = !summaryTriage || summaryCapped ? "sticky top-4 h-[calc(100vh-2rem)]" : "absolute inset-x-0 top-0 h-full";
   const triageSidebarStyle = summaryCapped ? { marginTop: summaryBox!.top }
     : summaryTriage && summaryBox?.height ? { top: summaryBox.top, height: summaryBox.height } : undefined;
+  // The plot fills the panel: home's table-high one, or a taxon's viewport-high one.
+  const triagePlot = homeNeTriage ? null : (
+    <div className="flex-1 min-h-0 mt-2">
+      {triageLoading ? (
+        <div className="h-full flex flex-col items-center justify-center gap-2 text-[11px] text-zinc-500 dark:text-zinc-400">
+          <Spinner />{summaryTriage && "Loading all species…"}
+        </div>
+      ) : renderTriageScatter(true)}
+    </div>
+  );
   const triageSidebar = triageSidebarShown ? (
     triageSidebarCollapsed ? (
       // Collapsed: a slim rail in the page's triage column, styled like the
@@ -5938,6 +6009,8 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
       // height, like a docked panel. On home: the summary table's height (see
       // triageSidebarPlace). The plot fills it in both.
       <aside data-triage-sidebar aria-label={triageTitle}
+        onMouseEnter={() => { triagePointerInRef.current = true; }}
+        onMouseLeave={() => { triagePointerInRef.current = false; }}
         style={triageSidebarStyle}
         className={`${triageSidebarPlace} flex flex-col bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-4`}>
         <div className="flex items-start justify-between gap-2">
@@ -5948,12 +6021,12 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
                 down to it in the table. */}
             <div className="text-[11px] text-zinc-500 dark:text-zinc-400">
               {homeNeTriage ? "Pick a group to plot"
+                : triageLoading ? "Loading…"
                 : priorityBox ? (
                   <>
-                    <button type="button" onClick={clearTriage} title="Clear the selection"
-                      className="font-semibold text-zinc-800 dark:text-zinc-100 hover:underline">
-                      {priorityInBox.toLocaleString()} of {triageSpeciesCount.toLocaleString()} selected ×
-                    </button>
+                    <span className="font-semibold text-zinc-800 dark:text-zinc-100">
+                      {priorityInBox.toLocaleString()} of {triageSpeciesCount.toLocaleString()} selected
+                    </span>
                     {" · "}
                     <button type="button" onClick={() => speciesTableRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
                       className="underline decoration-dotted underline-offset-2 hover:text-zinc-800 dark:hover:text-zinc-100">
@@ -5964,14 +6037,26 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
                 ) : `${triageSpeciesCount.toLocaleString()} species plotted · drag to select · click a dot to open it`}
             </div>
           </div>
+          <div className="shrink-0 flex items-center gap-1">
+          {/* Clearing the selection: what a box set (its filters, and on a
+              categorical axis the rows' filter), and dots ⌘-clicked out. Esc
+              too, while the pointer is over the panel. */}
+          {triageHasSelection && (
+            <button type="button" onClick={clearTriage} title="Clear the selection (Esc)"
+              className="h-7 px-2 inline-flex items-center gap-1 rounded-md border border-zinc-200 dark:border-zinc-700 text-xs font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800">
+              <span aria-hidden>×</span> Clear
+            </button>
+          )}
           <button type="button" onClick={() => setTriageSidebarCollapsed(true)}
             aria-expanded={true}
             aria-label={`Hide ${triageTitle}`} title={`Hide ${triageTitle}`}
             className="shrink-0 w-7 h-7 inline-flex items-center justify-center rounded-md text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-800 dark:hover:text-zinc-100">
             <LuPanelRightClose aria-hidden size={16} />
           </button>
+          </div>
         </div>
-        {/* Legend first, so the colours are decoded before the dots are read.
+        {triagePlot}
+        {/* The legend, below the plot, by the x axis. 
             Each entry is also a filter: it drives the page's Conservation
             Status selection (same handler as that chart's bars: click to
             select one, again to clear, Cmd/Ctrl-click to add or remove), so
@@ -6022,17 +6107,6 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
           })}
         </div>
         )}
-        {!homeNeTriage && <>
-        {/* The plot fills the panel: home's table-high one, or a taxon's
-            viewport-high one. */}
-        <div className="flex-1 min-h-0 mt-2">
-          {(summaryTriage ? !homeAllSpecies : speciesLoading && assessedSpecies.length === 0) ? (
-            <div className="h-full flex flex-col items-center justify-center gap-2 text-[11px] text-zinc-500 dark:text-zinc-400">
-              <Spinner />{summaryTriage && "Loading all species…"}
-            </div>
-          ) : renderTriageScatter(true)}
-        </div>
-        </>}
       </aside>
     )
   ) : null;
