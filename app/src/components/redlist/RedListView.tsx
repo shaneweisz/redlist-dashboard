@@ -5483,6 +5483,9 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
   // ── Reassessment Triage: shared between its inline card (narrow screens,
   // bottom of More Filters) and the ever-present sidebar (xl and up). Only one
   // is mounted at a time, so the ~175k-dot canvas is never drawn twice.
+  // Until the species arrive there are no dots, so a count would read "0".
+  const triageLoading = summaryTriage ? !homeAllSpecies : speciesLoading && assessedSpecies.length === 0;
+  const selectedCountText = triageLoading ? "" : `${priorityInBox.toLocaleString()} `;
   const triageHeader = (
     <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 mb-1">
       <div className="min-w-0">
@@ -5493,7 +5496,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
         {priorityBox && (
           <button type="button" onClick={() => setTriageSelection(null)}
             className={`inline-flex items-center gap-1 ${chartControlClass(true, "bg-zinc-800 text-white border-zinc-800 dark:bg-zinc-200 dark:text-zinc-900 dark:border-zinc-200")}`}>
-            {priorityInBox.toLocaleString()} species selected <span aria-hidden>×</span>
+            {selectedCountText}species selected <span aria-hidden>×</span>
           </button>
         )}
       </div>
@@ -5614,7 +5617,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
       // shows as a count, so a hidden filter is never invisible.
       <button type="button" onClick={() => setTriageSidebarCollapsed(false)}
         aria-expanded={false}
-        aria-label={`Show ${triageTitle}${priorityBox ? ` (${priorityInBox.toLocaleString()} species selected)` : ""}`}
+        aria-label={`Show ${triageTitle}${priorityBox ? ` (${selectedCountText}species selected)` : ""}`}
         title={isNewAssessments
           ? "Show First Assessment Triage: years since described against GBIF records"
           : "Show Reassessment Triage: years since assessment against GBIF records"}
@@ -5625,7 +5628,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
         <span className="[writing-mode:vertical-rl] rotate-180 text-sm font-semibold text-zinc-700 dark:text-zinc-200 whitespace-nowrap">{triageTitle}</span>
         {priorityBox && (
           <span className="[writing-mode:vertical-rl] rotate-180 text-[11px] font-medium px-0.5 py-1.5 rounded-md bg-zinc-800 text-white dark:bg-zinc-200 dark:text-zinc-900 whitespace-nowrap">
-            {priorityInBox.toLocaleString()} selected
+            {selectedCountText}selected
           </span>
         )}
       </button>
@@ -5645,11 +5648,15 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
                 down to it in the table. */}
             <div className="text-[11px] text-zinc-500 dark:text-zinc-400">
               {homeNeTriage ? "Pick a group to plot"
+                : triageLoading ? "Loading species…"
                 : priorityBox ? (
                   <>
-                    <button type="button" onClick={() => setTriageSelection(null)} title="Clear the selection"
-                      className="font-semibold text-zinc-800 dark:text-zinc-100 hover:underline">
-                      {priorityInBox.toLocaleString()} of {triagePoints.length.toLocaleString()} selected ×
+                    <span className="font-semibold text-zinc-800 dark:text-zinc-100">
+                      {priorityInBox.toLocaleString()} of {triagePoints.length.toLocaleString()} selected
+                    </span>{" "}
+                    <button type="button" onClick={() => setTriageSelection(null)} title="Clear the selection (Esc)"
+                      className="inline-flex items-center gap-1 px-1.5 rounded-md font-medium bg-zinc-800 text-white hover:bg-zinc-700 dark:bg-zinc-200 dark:text-zinc-900 dark:hover:bg-zinc-300">
+                      Clear <span aria-hidden>×</span>
                     </button>
                     {" · "}
                     <button type="button" onClick={() => speciesTableRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
@@ -5668,7 +5675,18 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
             <LuPanelRightClose aria-hidden size={16} />
           </button>
         </div>
-        {/* Legend first, so the colours are decoded before the dots are read.
+        {!homeNeTriage && <>
+        {/* The plot fills the panel: home's table-high one, or a taxon's
+            viewport-high one. */}
+        <div className="flex-1 min-h-0 mt-2">
+          {triageLoading ? (
+            <div className="h-full flex flex-col items-center justify-center gap-2 text-[11px] text-zinc-500 dark:text-zinc-400">
+              <Spinner />{summaryTriage && "Loading all species…"}
+            </div>
+          ) : renderTriageScatter(true)}
+        </div>
+        </>}
+        {/* Legend under the plot, as a chart's key.
             Each entry is also a filter: it drives the page's Conservation
             Status selection (same handler as that chart's bars: click to
             select one, again to clear, Cmd/Ctrl-click to add or remove), so
@@ -5702,7 +5720,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
         ) : (
         // The hover clears on leaving the legend, not each entry: the gaps
         // between entries would otherwise flash the whole plot back between them.
-        <div className="mt-2 flex flex-wrap gap-x-1 gap-y-0.5 text-[11px]" role="group" aria-label="Dot colour: Red List category. Click to filter."
+        <div className="mt-1 flex flex-wrap justify-center gap-x-1 gap-y-0.5 text-[11px]" role="group" aria-label="Dot colour: Red List category. Click to filter."
           onMouseLeave={() => previewOnTriage(null)}>
           {triageLegend.map((c) => {
             const active = selectedCategories.has(c);
@@ -5719,17 +5737,6 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
           })}
         </div>
         )}
-        {!homeNeTriage && <>
-        {/* The plot fills the panel: home's table-high one, or a taxon's
-            viewport-high one. */}
-        <div className="flex-1 min-h-0 mt-2">
-          {(summaryTriage ? !homeAllSpecies : speciesLoading && assessedSpecies.length === 0) ? (
-            <div className="h-full flex flex-col items-center justify-center gap-2 text-[11px] text-zinc-500 dark:text-zinc-400">
-              <Spinner />{summaryTriage && "Loading all species…"}
-            </div>
-          ) : renderTriageScatter(true)}
-        </div>
-        </>}
       </aside>
     )
   ) : null;

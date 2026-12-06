@@ -372,8 +372,39 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
     const cy = (v: number) => Math.min(Math.max(v, M.top - EDGE), M.top + plotH + EDGE);
     return { left: cx(l), top: cy(t), width: cx(r) - cx(l), height: cy(b) - cy(t) };
   };
-  const boxPxs = box && width > 0
-    ? box.rects.map((r) => toRect(scales.sx(r.x0), scales.sy(r.y1), scales.sx(r.x1), scales.sy(r.y0))) : [];
+  // Each box as drawn, shrunk to the dots it selected (a box dragged past the
+  // axis to catch the 0-record row, or over empty plot, would otherwise stay
+  // as big as the drag). A box that selected nothing visible isn't drawn.
+  const boxPxs = useMemo(() => {
+    if (!box || width === 0) return [];
+    const PAD = 5;
+    const { ordered, xy } = layout;
+    return box.rects.flatMap((r) => {
+      let l = Infinity, t = Infinity, rt = -Infinity, b = -Infinity;
+      for (let i = 0; i < ordered.length; i++) {
+        const p = ordered[i];
+        if (!box.keys.has(p.key) || (highlight && !highlight(p)) || !inTriageRect(p.years, p.value, r, yScale)) continue;
+        const x = xy[i * 2], y = xy[i * 2 + 1];
+        if (x < l) l = x; if (x > rt) rt = x; if (y < t) t = y; if (y > b) b = y;
+      }
+      return l === Infinity ? [] : [toRect(l - PAD, t - PAD, rt + PAD, b + PAD)];
+    });
+    // toRect only reads scales.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [box, width, layout, highlight, yScale, scales]);
+
+  // Esc clears the selection (unless typing in a field, or inside a dialog).
+  useEffect(() => {
+    if (!box) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      const el = e.target as HTMLElement | null;
+      if (el?.closest("input, textarea, select, [contenteditable], [role=dialog]")) return;
+      onBoxChange(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [box, onBoxChange]);
   const dragPx = drag
     ? toRect(Math.min(drag.x0, drag.x1), Math.min(drag.y0, drag.y1), Math.max(drag.x0, drag.x1), Math.max(drag.y0, drag.y1)) : null;
 
