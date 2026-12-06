@@ -1396,6 +1396,10 @@ const TRIAGE_GROUP_LABEL: Record<TriageGroup, string> = {
   assessors: "Assessor", reviewers: "Reviewer", facilitators: "Facilitator", institutions: "Institution",
   countries: "Country", ocean: "Ocean (FAO area)", realm: "Realm",
 };
+const TRIAGE_GROUP_NOUN_ONE: Record<TriageGroup, string> = {
+  assessors: "assessor", reviewers: "reviewer", facilitators: "facilitator", institutions: "institution",
+  countries: "country", ocean: "FAO area", realm: "realm",
+};
 const TRIAGE_GROUP_NOUN: Record<TriageGroup, string> = {
   assessors: "assessors", reviewers: "reviewers", facilitators: "facilitators", institutions: "institutions",
   countries: "countries", ocean: "FAO areas", realm: "realms",
@@ -5859,7 +5863,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
                     ? `${(triageRowPage * triageRowsPerPage + 1).toLocaleString()}–${Math.min((triageRowPage + 1) * triageRowsPerPage, triageRowsShown!.length).toLocaleString()} of ${triageRowsShown!.length.toLocaleString()}`
                     : triageRowSearch.trim()
                       ? `${triageRowsShown!.length.toLocaleString()} ${triageRowsShown!.length === 1 ? "match" : "matches"}`
-                      : `${triageRowsShown!.length.toLocaleString()} ${TRIAGE_GROUP_NOUN[triageGroupOn]}`}
+                      : `${triageRowsShown!.length.toLocaleString()} ${(triageRowsShown!.length === 1 ? TRIAGE_GROUP_NOUN_ONE : TRIAGE_GROUP_NOUN)[triageGroupOn]}`}
               </span>
               {triageRowPageCount > 1 && (
                 <>
