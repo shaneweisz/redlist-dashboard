@@ -1294,8 +1294,8 @@ function filterChipGroup(label: string, grouped: boolean, pills: React.ReactElem
   if (React.Children.toArray(pills.props.children).length === 0) return null;
   return (
     <section className="w-full">
-      <h3 className="mb-1 text-[11px] font-medium uppercase tracking-wide text-zinc-400 dark:text-zinc-500">{label}</h3>
-      <div className="flex flex-wrap items-start gap-1.5">{pills}</div>
+      <h3 className="mb-1 px-1 text-[10px] font-medium uppercase tracking-wide text-zinc-400 dark:text-zinc-500">{label}</h3>
+      <div className="flex flex-col gap-1">{pills}</div>
     </section>
   );
 }
@@ -6797,7 +6797,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
   const filtersPanel = filtersPanelShown ? (
     <aside aria-label="Active filters"
       className="sticky top-4 max-h-[calc(100vh-2rem)] flex flex-col bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl">
-      <div className="px-4 pt-3 pb-2 border-b border-zinc-200 dark:border-zinc-800">
+      <div className="px-3 pt-3 pb-2 border-b border-zinc-200 dark:border-zinc-800">
         <div className="flex items-center gap-2">
           <h2 className="text-sm font-semibold text-zinc-800 dark:text-zinc-100">Filters</h2>
           {anyFilterActive && (
@@ -6812,7 +6812,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
           {speciesLoading && totalFiltered === 0 ? "Loading…" : `${totalFiltered.toLocaleString()} species`}
         </div>
       </div>
-      <div className="p-3 overflow-y-auto flex flex-col gap-3 [&_button]:text-left [&_button]:max-w-full [&_button]:text-xs [&_button]:px-2.5 [&_button]:py-1">
+      <div className="p-2 overflow-y-auto flex flex-col gap-2.5 [&_button]:w-full [&_button]:rounded-md [&_button]:text-left [&_button]:whitespace-normal [&_button]:break-words [&_button]:text-xs [&_button]:px-2 [&_button]:py-1 [&_button>span:last-child]:ml-auto">
         {activeFilterChips(true)}
         {!anyFilterActive && (
           <p className="text-xs text-zinc-500 dark:text-zinc-400">
@@ -6831,13 +6831,13 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
     // margin), level with the page's top: the summary table, on home and in a
     // taxon alike, so entering a taxon never moves it. Otherwise the wrapper
     // is display: contents, leaving the flex chain below as it was.
-    // With the Filters column too (12rem at the left, -ml), both open, the
+    // With the Filters column too (10rem at the left, -ml), both open, the
     // triage narrows to 24rem, leaving the page between them more room.
-    <div className={!triageSidebarShown && !filtersPanelShown ? "contents" : `${filtersPanelShown ? "-ml-[13rem] " : ""}${!triageSidebarShown
-      ? "grid grid-cols-[12rem_minmax(0,1fr)]"
+    <div className={!triageSidebarShown && !filtersPanelShown ? "contents" : `${filtersPanelShown ? "-ml-[11rem] " : ""}${!triageSidebarShown
+      ? "grid grid-cols-[10rem_minmax(0,1fr)]"
       : triageSidebarOpen
-      ? (filtersPanelShown ? "-mr-[25rem] grid grid-cols-[12rem_minmax(0,1fr)_24rem]" : "-mr-[27rem] grid grid-cols-[minmax(0,1fr)_26rem]")
-      : `-mr-[4rem] grid ${filtersPanelShown ? "grid-cols-[12rem_minmax(0,1fr)_3rem]" : "grid-cols-[minmax(0,1fr)_3rem]"}`} gap-4 ${summaryTriage ? "items-stretch" : "items-start"}${onCountryView && !countryPicked ? " flex-1 min-h-0" : ""}`}>
+      ? (filtersPanelShown ? "-mr-[25rem] grid grid-cols-[10rem_minmax(0,1fr)_24rem]" : "-mr-[27rem] grid grid-cols-[minmax(0,1fr)_26rem]")
+      : `-mr-[4rem] grid ${filtersPanelShown ? "grid-cols-[10rem_minmax(0,1fr)_3rem]" : "grid-cols-[minmax(0,1fr)_3rem]"}`} gap-4 ${summaryTriage ? "items-stretch" : "items-start"}${onCountryView && !countryPicked ? " flex-1 min-h-0" : ""}`}>
     {filtersPanel}
     <div className="space-y-1 min-w-0 flex-1 flex flex-col min-h-0">
       {/* Always show Taxa Summary table */}
