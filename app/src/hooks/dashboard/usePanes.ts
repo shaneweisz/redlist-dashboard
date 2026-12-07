@@ -5,8 +5,7 @@ import { PANES_COLUMN_QUERY } from "@/lib/dashboard/panes";
 import type { DashboardFiltersState } from "@/hooks/dashboard/useDashboardFilters";
 import type { DashboardSpeciesState } from "@/hooks/dashboard/useDashboardSpecies";
 
-/** What the panes layout keeps of its own: whether the species pane is
- *  shown (it stays once a species has been opened), whether the charts are folded to
+/** What the panes layout keeps of its own: whether the charts are folded to
  *  a rail beside an open species, whether the list is too (both: the species
  *  at full width), and whether the species pane shows the table or the
  *  triage scatter. The panes' sizes follow from the first and
@@ -29,19 +28,7 @@ export function usePanes(input: DashboardFiltersState & DashboardSpeciesState) {
     if (!panesActive || selectedSpeciesKey == null || prev.species !== selectedSpeciesKey || urlSpecies !== selectedSpeciesKey) return;
     if (prev.filterKey !== filterKey && prev.searchFilter === searchFilter) setSelectedSpeciesKey(null, { replace: true });
   }, [panesActive, filterKey, searchFilter, selectedSpeciesKey, setSelectedSpeciesKey, urlSpecies]);
-  // Once a species has been opened its pane stays, empty, when the species
-  // is closed: the charts and the list keep their places, and going back to
-  // the wide charts is asked for (closeDetail), not a side effect of closing.
-  const [paneKept, setPaneKept] = useState(selectedSpeciesKey != null);
-  const [seenKey, setSeenKey] = useState(selectedSpeciesKey);
-  if (seenKey !== selectedSpeciesKey) {
-    setSeenKey(selectedSpeciesKey);
-    if (selectedSpeciesKey != null) setPaneKept(true);
-  }
-  if (!panesActive && paneKept && selectedSpeciesKey == null) setPaneKept(false);
-  const detailShown = panesActive && (selectedSpeciesKey != null || paneKept);
-  const closeDetail = () => { setPaneKept(false); setSelectedSpeciesKey(null); };
-  // Beside the species pane the charts are a column where the window has the
+  // Beside an open species the charts are a column where the window has the
   // room for three panes, and can be folded to a rail there by their own
   // buttons (kept while species open and close); in a narrower window they
   // are always the rail.
@@ -56,32 +43,38 @@ export function usePanes(input: DashboardFiltersState & DashboardSpeciesState) {
    *  button: for that species and the ones stepped to from it, until it is
    *  closed (the list comes back with nothing open beside it). */
   const [listFoldWanted, setListFolded] = useState(false);
-  if (listFoldWanted && selectedSpeciesKey == null) setListFolded(false);
+  /** Full width folded the charts (they were not a rail already). */
+  const [foldedByWide, setFoldedByWide] = useState(false);
+  // Closing the species ends both: the list comes back, and so do charts
+  // that only full width had folded.
+  if (selectedSpeciesKey == null && (listFoldWanted || foldedByWide)) {
+    setListFolded(false);
+    if (foldedByWide) { setFoldWanted(false); setFoldedByWide(false); }
+  }
   const listFolded = listFoldWanted && selectedSpeciesKey != null;
   /** Full width: the charts and the list both rails. Asking for it folds
    *  both; leaving it brings the list back, and the charts too if it was
    *  full width that folded them. */
   const speciesWide = listFolded && chartsFolded;
-  const chartsFoldedByWide = useRef(false);
   /** The charts folded or brought back by their own buttons: a choice of
    *  the reader's, which leaving full width then leaves alone. */
-  const setChartsFolded = (folded: boolean) => { chartsFoldedByWide.current = false; setFoldWanted(folded); };
+  const setChartsFolded = (folded: boolean) => { setFoldedByWide(false); setFoldWanted(folded); };
   const setSpeciesWide = (wide: boolean) => {
     if (wide) {
-      chartsFoldedByWide.current = !foldWanted;
+      setFoldedByWide(!foldWanted);
       setFoldWanted(true);
       setListFolded(true);
     } else {
       setListFolded(false);
-      if (chartsFoldedByWide.current) setFoldWanted(false);
-      chartsFoldedByWide.current = false;
+      if (foldedByWide) setFoldWanted(false);
+      setFoldedByWide(false);
     }
   };
   /** What the species pane shows: two views of one list. */
   const [speciesView, setSpeciesView] = useState<"table" | "triage">("table");
   // The triage is drawn in the species pane whenever it is the view chosen.
   const panesTriageVisible = panesActive && speciesView === "triage";
-  return { detailShown, closeDetail, chartsFoldable, chartsFolded, setChartsFolded, listFolded, setListFolded, speciesWide, setSpeciesWide, speciesView, setSpeciesView, panesTriageVisible };
+  return { chartsFoldable, chartsFolded, setChartsFolded, listFolded, setListFolded, speciesWide, setSpeciesWide, speciesView, setSpeciesView, panesTriageVisible };
 }
 
 export type PanesHookState = ReturnType<typeof usePanes>;

@@ -78,9 +78,9 @@ export function RailFilterPills() {
   );
 }
 
-/** The species pane's header: how many species the filters leave, the
- *  Table | Scatter switch, and beside an open species the button that folds
- *  the list to a rail; under them, those filters. (The name filter is in the
+/** The species pane's header: how many species the filters leave; at its
+ *  right the Table | Scatter switch and, beside an open species, the button
+ *  that folds the list to a rail; under them, those filters. (The name filter is in the
  *  table, beside its Name heading.) */
 export function SpeciesPaneHeader() {
   const { selectedSpeciesKey, setListFolded, singleSpeciesPreview, speciesLoading, totalFiltered } = useDashboard();
@@ -91,14 +91,17 @@ export function SpeciesPaneHeader() {
           ? <><Spinner className="h-3.5 w-3.5 self-center" /><span className="text-sm font-semibold">Species</span></>
           : <><span className="text-base font-bold tabular-nums">{totalFiltered.toLocaleString()}</span><span className="text-sm font-semibold">species</span></>}
       </h2>
-      <SpeciesViewSwitch />
-      {selectedSpeciesKey != null && (
-        <button type="button" data-species-fold onClick={() => setListFolded(true)}
-          title="Fold the species list to a rail" aria-label="Fold the species list to a rail"
-          className="ml-auto p-1 rounded-md border border-zinc-200 dark:border-zinc-700 text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800">
-          <LuPanelLeftClose className="w-3.5 h-3.5" aria-hidden />
-        </button>
-      )}
+      {/* The pane's controls, at its right: which view, and the fold. */}
+      <div className="ml-auto flex items-center gap-2">
+        <SpeciesViewSwitch />
+        {selectedSpeciesKey != null && (
+          <button type="button" data-species-fold onClick={() => setListFolded(true)}
+            title="Fold the species list to a rail" aria-label="Fold the species list to a rail"
+            className="p-1 rounded-md border border-zinc-200 dark:border-zinc-700 text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800">
+            <LuPanelLeftClose className="w-3.5 h-3.5" aria-hidden />
+          </button>
+        )}
+      </div>
       <PaneFilterChips />
     </div>
   );

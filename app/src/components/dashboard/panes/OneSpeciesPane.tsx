@@ -29,7 +29,7 @@ function useSpeciesStepping() {
  *  list, the full width, and Close. ↑ and ↓ step too, unless the keys belong to a field or
  *  the map. */
 export function OneSpeciesHeader() {
-  const { closeDetail, paginatedSpecies, selectedSpeciesKey, setSelectedSpeciesKey, setSpeciesWide, sortedSpecies, speciesWide } = useDashboard();
+  const { paginatedSpecies, selectedSpeciesKey, setSelectedSpeciesKey, setSpeciesWide, sortedSpecies, speciesWide } = useDashboard();
   const { index, total, previous, next, goPrevious, goNext } = useSpeciesStepping();
   const s = paginatedSpecies.find((p) => p.species_key === selectedSpeciesKey) ?? sortedSpecies.find((p) => p.species_key === selectedSpeciesKey);
   useEffect(() => {
@@ -46,16 +46,6 @@ export function OneSpeciesHeader() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   });
-  // No species open (the last one was closed): the pane keeps its place,
-  // and closing it, which gives the charts its room, is asked for here.
-  if (selectedSpeciesKey == null) {
-    return (
-      <header className="shrink-0 flex items-center gap-2 min-h-11 px-3 py-1.5 border-b border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900">
-        <h2 className="text-sm text-zinc-500 dark:text-zinc-400">No species open</h2>
-        <button type="button" data-detail-close onClick={closeDetail} title="Close this panel: the charts take its room" className={`${BUTTON} ml-auto`}>Close panel <span aria-hidden>×</span></button>
-      </header>
-    );
-  }
   return (
     <header className="shrink-0 flex items-center gap-2 min-h-11 px-3 py-1.5 border-b border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900">
       <div className="min-w-0 flex items-baseline gap-2">
@@ -91,9 +81,7 @@ export function OneSpeciesHeader() {
 /** The open species' detail, filling the pane. */
 export function OneSpeciesBody() {
   const { activeDetailTab, listFolded, paginatedSpecies, selectedSpeciesKey, sortedSpecies, speciesDetails, speciesLoading } = useDashboard();
-  if (!selectedSpeciesKey) {
-    return <div data-detail-empty className="h-full flex items-center justify-center px-6 text-center text-sm text-zinc-400 dark:text-zinc-500">Choose a species in the list to open it here.</div>;
-  }
+  if (!selectedSpeciesKey) return null;
   const s = paginatedSpecies.find((p) => p.species_key === selectedSpeciesKey) ?? sortedSpecies.find((p) => p.species_key === selectedSpeciesKey);
   const found = !!s;
   // With the list folded away the GBIF tab is the map's fullscreen

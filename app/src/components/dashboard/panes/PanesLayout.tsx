@@ -1,6 +1,6 @@
 "use client";
 
-import { LuChartBar, LuList, LuMaximize2, LuPanelLeftClose, LuPanelLeftOpen } from "react-icons/lu";
+import { LuChartBar, LuList, LuPanelLeftClose, LuPanelLeftOpen } from "react-icons/lu";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { TaxonHeader } from "@/components/dashboard/TaxonHeader";
 import { FilterCharts } from "@/components/dashboard/FilterCharts";
@@ -61,12 +61,13 @@ function ChartsRailTaxon() {
  */
 export function PanesLayout() {
   const {
-    chartsFoldable, chartsFolded, closeDetail, detailShown, isNewAssessments, listFolded, selectedSpeciesKey,
-    setChartsFolded, setListFolded, totalFiltered,
+    chartsFoldable, chartsFolded, isNewAssessments, listFolded, selectedSpeciesKey, setChartsFolded,
+    setListFolded, setSelectedSpeciesKey, totalFiltered,
   } = useDashboard();
+  const speciesOpen = selectedSpeciesKey != null;
   // Where the column can show, the rail brings it back beside the species;
-  // where it cannot, the charts come back by closing the species' pane.
-  const railLabel = chartsFoldable ? "Show the charts" : selectedSpeciesKey != null ? "Close the species and show the charts" : "Show the charts";
+  // where it cannot, the charts come back by closing the species.
+  const railLabel = chartsFoldable ? "Show the charts" : "Close the species and show the charts";
   const CORNER = "p-1 rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800";
   const slots: PaneSlot[] = [
     {
@@ -75,25 +76,18 @@ export function PanesLayout() {
       narrow: CHARTS_COLUMN,
       rail: (
         <Rail data-charts-rail label={railLabel}
-          onClick={() => { if (chartsFoldable) setChartsFolded(false); else closeDetail(); }}>
+          onClick={() => { if (chartsFoldable) setChartsFolded(false); else setSelectedSpeciesKey(null); }}>
           <ChartsRailTaxon />
         </Rail>
       ),
       render: (size) => (
         <div className="@container relative p-2 space-y-2">
-          {/* In the header card's corner: the column's way back to the wide
-              charts (which closes the species' pane), and its way to the rail. */}
+          {/* The column's way to the rail, in the header card's corner. */}
           {size === "narrow" && (
-            <div className="absolute z-10 top-3.5 right-3.5 flex gap-1">
-              <button type="button" data-charts-expand onClick={closeDetail}
-                title="Expand the charts (closes the species pane)" aria-label="Expand the charts (closes the species pane)" className={CORNER}>
-                <LuMaximize2 className="w-3.5 h-3.5" aria-hidden />
-              </button>
-              <button type="button" data-charts-fold onClick={() => setChartsFolded(true)}
-                title="Fold the charts to a rail" aria-label="Fold the charts to a rail" className={CORNER}>
-                <LuPanelLeftClose className="w-3.5 h-3.5" aria-hidden />
-              </button>
-            </div>
+            <button type="button" data-charts-fold onClick={() => setChartsFolded(true)}
+              title="Fold the charts to a rail" aria-label="Fold the charts to a rail" className={`absolute z-10 top-3.5 right-3.5 ${CORNER}`}>
+              <LuPanelLeftClose className="w-3.5 h-3.5" aria-hidden />
+            </button>
           )}
           <TaxonHeader compact row={size === "open"} />
           <FilterCharts compact rows={size === "open"} />
@@ -108,7 +102,7 @@ export function PanesLayout() {
       // that name column mostly empty; at its least beside an open species,
       // which needs the width more. Species awaiting assessment have two
       // more columns (the literature counts), and the room for them.
-      width: detailShown ? (isNewAssessments ? "32rem" : "28rem")
+      width: speciesOpen ? (isNewAssessments ? "32rem" : "28rem")
         : isNewAssessments ? "clamp(32rem, 40vw, 36rem)" : "clamp(28rem, 40vw, 32rem)",
       // The list's rail: how many species it holds and the filters that
       // leave them.
@@ -129,5 +123,5 @@ export function PanesLayout() {
       render: () => <OneSpeciesBody />,
     },
   ];
-  return <PanesShell bar={<PanesBar />} sizes={paneSizes(detailShown, chartsFolded, listFolded)} slots={slots} />;
+  return <PanesShell bar={<PanesBar />} sizes={paneSizes(speciesOpen, chartsFolded, listFolded)} slots={slots} />;
 }

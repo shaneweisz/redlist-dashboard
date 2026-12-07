@@ -14,7 +14,7 @@ describe("paneSizes", () => {
     expect(paneSizes(true, true)).toEqual({ charts: "rail", species: "open", one: "open" });
   });
 
-  it("keeps the charts open while the species pane is not shown, folded or not", () => {
+  it("keeps the charts open while no species is, folded or not", () => {
     expect(paneSizes(false, true)).toEqual({ charts: "open", species: "open", one: "absent" });
     expect(paneSizes(false, false, true)).toEqual({ charts: "open", species: "open", one: "absent" });
   });
