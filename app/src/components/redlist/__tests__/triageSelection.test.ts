@@ -39,13 +39,22 @@ describe("where the x axis ends", () => {
   it("runs to the oldest when the ages thin out gradually", () => {
     expect(triageXExtent(spread(1000, 20))).toEqual({ axis: 20, full: 20 });
   });
-  it("stops at the 99th percentile before a long thin tail", () => {
+  it("leaves off a few stragglers far past the rest", () => {
     const ages = [...spread(995, 15), 28, 29, 30, 30.5, 31];
     const x = triageXExtent(ages);
     expect(x.full).toBe(31);
-    expect(x.axis).toBeLessThan(16);
+    expect(x.axis).toBe(15);
   });
-  it("keeps a short tail (under 2 years past the 99th percentile)", () => {
+  it("keeps a real batch near the end, leaving off only the lone straggler (Mammals)", () => {
+    // 6,000 within 15 years, 16 at 18 (a batch), 1 at 30.
+    const ages = [...spread(6000, 15), ...Array(16).fill(18.4), 30.3];
+    expect(triageXExtent(ages).axis).toBe(18.4);
+  });
+  it("keeps a tail too big to be stragglers (Reptiles: 66 at 26-30 years)", () => {
+    const ages = [...spread(10300, 20), ...Array(17).fill(26), ...Array(49).fill(30.3)];
+    expect(triageXExtent(ages).axis).toBe(30.3);
+  });
+  it("keeps a short tail (under 2 years past the rest)", () => {
     expect(triageXExtent([...spread(995, 15), 16, 16.2, 16.4, 16.6, 16.8]).axis).toBe(16.8);
   });
   it("is zero for nothing", () => expect(triageXExtent([])).toEqual({ axis: 0, full: 0 }));

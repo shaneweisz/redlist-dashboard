@@ -66,17 +66,22 @@ export interface PriorityPoint {
 export type { TriageSelection, TriageRect } from "@/hooks/useFilterParams";
 /**
  * Where the x axis ends for a taxon's ages (years since assessed or
- * described): at the oldest, unless the oldest 1% would stretch it a long way
- * (past the 99th percentile by more than a quarter, and 2+ years). Then at
- * the 99th percentile, and the few older drawn pinned at the right edge.
+ * described): at the oldest, unless a tiny tail of stragglers would stretch
+ * it a long way. The tail: the oldest 0.2% (at least 5); it's left off only
+ * if they sit well beyond the rest (past them by more than a quarter, and 2+
+ * years). Then the axis ends at the rest's oldest, the stragglers pinned at
+ * its right edge. So Mammals' one 30-year-old assessment is left off, but
+ * its 16 at 18 years, a real batch, stay on.
  * `full`: the oldest, so a box dragged to the edge still takes them in.
  */
 export function triageXExtent(years: ArrayLike<number>): { axis: number; full: number } {
   if (!years.length) return { axis: 0, full: 0 };
   const sorted = Float64Array.from(years).sort();
-  const full = sorted[sorted.length - 1];
-  const p99 = sorted[Math.floor(0.99 * (sorted.length - 1))];
-  return { axis: full - p99 > Math.max(2, 0.25 * p99) ? p99 : full, full };
+  const n = sorted.length, full = sorted[n - 1];
+  const tail = Math.max(5, Math.ceil(0.002 * n));
+  if (n <= tail) return { axis: full, full };
+  const rest = sorted[n - 1 - tail];
+  return { axis: full - rest > Math.max(2, 0.25 * rest) ? rest : full, full };
 }
 /** A selection with its species worked out (see inTriageSelection): what the scatter draws. */
 export interface PriorityBox extends TriageSelection { keys: ReadonlySet<string> }
