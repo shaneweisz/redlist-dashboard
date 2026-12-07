@@ -403,7 +403,7 @@ export function ActiveFilterChips({ grouped }: { grouped: boolean }) {
         onClick={() => setMatch(prev => { const n = new Set(prev); n.delete(k); return n; })}
         className="px-3 py-1.5 text-sm font-medium rounded-full bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-500 flex items-center gap-1 hover:opacity-80"
       >
-        {k === "flagged" ? "⚑ Flagged GBIF match" : `GBIF match: ${matchLabel(k)}`}
+        {k === "flagged" ? "⚑ Flagged CoL match" : `CoL match: ${matchLabel(k)}`}
         <span className="text-sm">×</span>
       </button>
     ))}

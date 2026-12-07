@@ -38,7 +38,8 @@ export function GbifMatchCard() {
       ? `${count(b.key).toLocaleString()} · ⚑${flaggedIn(b.key).toLocaleString()}` : count(b.key).toLocaleString() }));
   const selectedShort = new Set(bars.filter(b => selectedMatch.has(b.key)).map(b => b.label));
   const keyFor = new Map(bars.map(b => [b.label, b.key]));
-  const toggleFlagged = () => setMatch(prev => (prev.size === 1 && prev.has("flagged") ? new Set<string>() : new Set(["flagged"])));
+  // Flagged narrows whatever bars are selected, so it toggles on its own and a bar click keeps it.
+  const toggleFlagged = () => setMatch(prev => { const n = new Set(prev); if (n.has("flagged")) n.delete("flagged"); else n.add("flagged"); return n; });
   // Its doubts first (⚑), then its case and the split-off signal.
   const single: string[] = isSingleSpecies && singleSpecies
     ? keysOf(singleSpecies).filter(k => !k.startsWith("ne_")).sort((a, b) => Number(b.startsWith("f_")) - Number(a.startsWith("f_")))
@@ -58,7 +59,7 @@ export function GbifMatchCard() {
         {!isSingleSpecies && (
           <button type="button" onClick={toggleFlagged}
             className={chartControlClass(selectedMatch.has("flagged"), "bg-amber-600 text-white border-transparent")}
-            aria-pressed={selectedMatch.has("flagged")} title="Only species whose match has doubts">
+            aria-pressed={selectedMatch.has("flagged")} title="Only species whose match has doubts (within any bars selected)">
             ⚑ Flagged {matchTally.flagged.toLocaleString()}
           </button>
         )}
@@ -87,7 +88,7 @@ export function GbifMatchCard() {
               if (!k) return;
               const isMulti = event.metaKey || event.ctrlKey;
               setMatch(prev => {
-                const next = new Set(isMulti ? prev : [...prev].filter(x => x === k));
+                const next = new Set(isMulti ? prev : [...prev].filter(x => x === k || x === "flagged"));
                 if (next.has(k)) next.delete(k); else next.add(k);
                 return next;
               });

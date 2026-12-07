@@ -124,12 +124,21 @@ export const keysOf = (s: SpeciesMatch): string[] => [...(s.match_case ? [s.matc
   ...(s.match_doubt_keys?.length ? s.match_doubt_keys : s.count_note === "flagged" ? ["f_synonyms_only"] : []),
   ...(s.may_be_assessed?.length ? ["ne_candidate"] : []), ...(s.assessed_here?.length ? ["ne_assessed_here"] : [])];
 
-/** Does a species pass the reconciliation filter? `selected` holds keys (a case, a doubt, an NE note), or "flagged". */
+/**
+ * Does a species pass the reconciliation filter? `selected` holds keys (a case,
+ * the split-off signal, a doubt, an NE note), which any one matches, and
+ * "flagged", which narrows them: Lumped + Flagged is the flagged lumped species.
+ */
 export function matchesMatchFilter(s: SpeciesMatch, selected: ReadonlySet<string>): boolean {
-  if (selected.size === 0) return true;
+  if (selected.has("flagged") && !isFlagged(s)) return false;
   const keys = new Set<string>(keysOf(s));
-  for (const k of selected) if (k === "flagged" ? isFlagged(s) : keys.has(k)) return true;
-  return false;
+  let any = false;
+  for (const k of selected) {
+    if (k === "flagged") continue;
+    if (keys.has(k)) return true;
+    any = true;
+  }
+  return !any;
 }
 
 /** Species per case and NE note, how many of each are flagged, and the flagged total, for the species in view. */

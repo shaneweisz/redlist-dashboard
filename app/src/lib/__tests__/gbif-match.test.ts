@@ -55,6 +55,15 @@ describe("the filter and tally", () => {
     expect(matchesMatchFilter(splitOff, new Set(["flagged"]))).toBe(false);
     expect(matchesMatchFilter(same, new Set(["split_off"]))).toBe(false);
   });
+  it("narrows the selected bars by Flagged, rather than adding to them", () => {
+    const doubtedLump = { match_case: "lumped" as const, match_doubt_keys: doubtKeys({ match_doubts: "homonym" }) };
+    const both = new Set(["lumped", "flagged"]);
+    expect(matchesMatchFilter(doubtedLump, both)).toBe(true);
+    expect(matchesMatchFilter(lumped, both)).toBe(false);
+    expect(matchesMatchFilter(doubtedRename, both)).toBe(false);
+    // Bars still OR among themselves.
+    expect(matchesMatchFilter(doubtedRename, new Set(["lumped", "renamed", "flagged"]))).toBe(true);
+  });
   it("counts each case, how many of it are flagged, and the flagged total", () => {
     const t = newMatchTally();
     for (const s of [same, lumped, doubtedRename, synonymsOnly, ne, same, splitOff]) tallyMatch(t, s);
