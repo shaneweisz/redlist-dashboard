@@ -12,11 +12,12 @@ function useHasTriage(): boolean {
   return isNewAssessments ? !(isSingleSpecies && singleSpecies) : showPriority;
 }
 
-/** The species pane's Table | Triage switch, while it has the room for either. */
-export function SpeciesPaneControls({ shown }: { shown: PaneShown }) {
-  const { setSpeciesView, speciesView } = useDashboard();
+/** The species pane's Table | Triage switch, in the bar: there while the
+ *  pane has the room for either (no species open). */
+export function SpeciesViewSwitch() {
+  const { selectedSpeciesKey, setSpeciesView, speciesView } = useDashboard();
   const hasTriage = useHasTriage();
-  if (shown !== "large" || !hasTriage) return null;
+  if (selectedSpeciesKey != null || !hasTriage) return null;
   return (
     <div role="radiogroup" aria-label="Show the species as" className={CHART_SEGMENTED_CLASS}>
       {(["table", "triage"] as const).map((view) => (

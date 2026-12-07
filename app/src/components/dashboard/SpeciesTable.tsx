@@ -99,6 +99,7 @@ export function SpeciesTable({ condensed = false }: { condensed?: boolean } = {}
           place, composing with the pills beside it — distinct from the page
           header's SpeciesSearchBar, which navigates elsewhere instead of
           narrowing here (see DebouncedSearchInput's own doc comment). */}
+      {!panesActive && (
       <div className="p-3 md:p-4 border-b border-zinc-200 dark:border-zinc-800 rounded-t-xl">
         <div className="flex flex-wrap items-center gap-2 md:gap-4">
           <div className="relative flex-1 min-w-[140px] max-w-md">
@@ -156,6 +157,7 @@ export function SpeciesTable({ condensed = false }: { condensed?: boolean } = {}
           )}
         </div>
       </div>
+      )}
 
       {/* Species table */}
       {speciesLoading && assessedSpecies.length === 0 && !singleSpeciesPreview ? (
@@ -283,12 +285,38 @@ export function SpeciesTable({ condensed = false }: { condensed?: boolean } = {}
                 <>
             <tr>
               <th rowSpan={gbifHeadRows} className="border-b border-zinc-200 dark:border-zinc-700 sticky left-0 z-10 bg-zinc-50 dark:bg-zinc-800 px-2 py-3 text-center text-sm font-bold text-zinc-600 dark:text-zinc-300 w-10">
+                {/* In the panes the row above the table is gone: its Starred
+                    toggle is this column's heading, once anything is starred. */}
+                {panesActive && pinnedSpecies.length > 0 ? (
+                  <button type="button" onClick={() => setShowOnlyStarred(!showOnlyStarred)} aria-pressed={showOnlyStarred}
+                    title={showOnlyStarred ? "Showing starred species only: show all" : `Show only the ${pinnedSpecies.length.toLocaleString()} starred`}
+                    className={`block mx-auto rounded p-0.5 ${showOnlyStarred ? "text-amber-500" : "text-zinc-400 hover:text-amber-500"}`}>
+                    <svg className="w-4 h-4" fill={showOnlyStarred ? "currentColor" : "none"} stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" />
+                    </svg>
+                  </button>
+                ) : (
                 <svg className="w-4 h-4 mx-auto text-zinc-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" />
                 </svg>
+                )}
               </th>
-              <th rowSpan={gbifHeadRows} className="border-b border-zinc-200 dark:border-zinc-700 sticky left-[40px] z-10 bg-zinc-50 dark:bg-zinc-800 px-2 md:px-4 py-3 text-left text-sm font-bold text-zinc-600 dark:text-zinc-300">
-                Species
+              <th rowSpan={gbifHeadRows} className={`border-b border-zinc-200 dark:border-zinc-700 sticky left-[40px] z-10 bg-zinc-50 dark:bg-zinc-800 px-2 md:px-4 text-left text-sm font-bold text-zinc-600 dark:text-zinc-300 ${panesActive ? "py-2" : "py-3"}`}>
+                {/* In the panes the name filter is the column's heading (the
+                    column does not sort, so the field has the cell to itself). */}
+                {panesActive ? (
+                  <div className="relative max-w-xs font-normal">
+                    <DebouncedSearchInput
+                      onSearch={handleSearch}
+                      initialValue={searchFilter}
+                      placeholder="Species: filter by name..."
+                      className="w-full pl-8 pr-2 py-1.5 rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 placeholder-zinc-500 dark:placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-zinc-400 dark:focus:ring-zinc-500 text-sm"
+                    />
+                    <svg className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-400 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                    </svg>
+                  </div>
+                ) : "Species"}
               </th>
               {!isNewAssessments && (
               <th rowSpan={gbifHeadRows}
