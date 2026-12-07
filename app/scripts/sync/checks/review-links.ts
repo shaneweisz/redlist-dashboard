@@ -8,14 +8,12 @@
  * Built from: assessments, assessment_link, matches, taxa, usage_owner,
  * occurrences, rank_aliases; the releases from the sync.
  *
- * Columns, in groups, the ones a review reads first at the front:
+ * Columns, in groups, the ones read first at the front:
  *   at a glance    redlist_name, redlist_authority, col_taxon_name,
  *                  col_taxon_authorship, match_reason (how the Red List name
  *                  found its CoL record), col_treatment (what CoL makes of it),
  *                  counts (what the row counts), match_description (all of it
- *                  in a sentence, with the names, authors and ids), to_review
- *                  (why a person needs to look, when one does: the queue is
- *                  WHERE to_review IS NOT NULL)
+ *                  in a sentence, with the names, authors and ids)
  *   the Red List   sis_taxon_id, redlist_release, category, taxon_group, class,
  *                  order, family, assessment_date, redlist_synonyms (the names
  *                  the assessment lists as its synonyms, JSON)
@@ -87,7 +85,7 @@ export async function buildReviewLinks(T: Tables, releases: Releases): Promise<n
              l.role, ${lit(releases.colXr)} AS col_xr,
              l.col_taxon_id, tx.scientific_name AS col_taxon_name, tx.authorship AS col_taxon_authorship, tx.rank AS col_taxon_rank, tx.status AS col_taxon_status,
              l.col_species_id, sp.scientific_name AS col_species_name, sp.authorship AS col_species_authorship, sp.described_year AS col_described_year,
-             l.counts, l.relation, l.step, l.doubts, l.method, l.basis, l.match_reason, l.col_treatment, l.match_description, l.to_review, l.counted,
+             l.counts, l.relation, l.step, l.doubts, l.method, l.basis, l.match_reason, l.col_treatment, l.match_description, l.counted,
              CASE WHEN l.counted THEN c.records END AS records, CASE WHEN l.counted THEN c.georeferenced_records END AS georeferenced_records,
              CASE WHEN l.role = 'primary' THEN m.matcher_version END AS matcher_version,
              CASE WHEN l.role = 'primary' THEN m.matcher_col_id END AS matcher_col_id,
@@ -138,7 +136,7 @@ export async function buildReviewLinks(T: Tables, releases: Releases): Promise<n
     )
     SELECT
            -- 1. at a glance: what each side calls it, and why the link is what it is
-           redlist_name, redlist_authority, col_taxon_name, col_taxon_authorship, relation, doubts, match_reason, col_treatment, counts, match_description, to_review,
+           redlist_name, redlist_authority, col_taxon_name, col_taxon_authorship, relation, doubts, match_reason, col_treatment, counts, match_description,
            -- 2. the Red List
            sis_taxon_id, redlist_release, category, taxon_group, class, "order", family, assessment_date, redlist_synonyms,
            -- 3. CoL
@@ -155,7 +153,7 @@ export async function buildReviewLinks(T: Tables, releases: Releases): Promise<n
            genus_differs, epithet_differs, class_differs, order_differs, family_differs, author_year_differs,
            iucn_lists_col_name, described_after_assessment, lumped_with
     FROM checks
-    ORDER BY role DESC, to_review NULLS LAST, match_reason, sis_taxon_id, col_species_id
+    ORDER BY role DESC, doubts NULLS LAST, match_reason, sis_taxon_id, col_species_id
   ) TO ${lit(output(T.reviewLinks))} (FORMAT parquet, COMPRESSION zstd)`);
   const [r] = (await conn.runAndReadAll(`SELECT count(*) AS n FROM ${parquet(T.reviewLinks)}`)).getRowObjects();
   return Number(r.n);

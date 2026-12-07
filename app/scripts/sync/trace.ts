@@ -81,16 +81,14 @@ export async function trace(query: string, buildDir = BUILD_DIR): Promise<string
   say(); say("2. The selection");
   const links = await rows<{ role: string; counts: string; method: string; basis: string | null; match_reason: string | null; relation: string; step: number | null; doubts: string | null;
     col_treatment: string | null; match_description: string | null; counted: boolean;
-    taxon: string | null; taxon_rank: string | null; taxon_status: string | null; species: string | null; col_taxon_id: string | null; col_species_id: string | null;
-    to_review: string | null }>(conn, `
-    SELECT l.role, l.counts, l.method, l.basis, l.match_reason, l.relation, l.step, l.doubts, l.col_treatment, l.match_description, l.to_review, l.counted, l.col_taxon_id, l.col_species_id,
+    taxon: string | null; taxon_rank: string | null; taxon_status: string | null; species: string | null; col_taxon_id: string | null; col_species_id: string | null }>(conn, `
+    SELECT l.role, l.counts, l.method, l.basis, l.match_reason, l.relation, l.step, l.doubts, l.col_treatment, l.match_description, l.counted, l.col_taxon_id, l.col_species_id,
            t.scientific_name || coalesce(' ' || t.authorship, '') AS taxon, t.rank AS taxon_rank, t.status AS taxon_status,
            c.scientific_name || coalesce(' ' || c.authorship, '') AS species
     FROM ${pq(T.link)} l LEFT JOIN ${pq(T.taxa)} t ON t.col_id = l.col_taxon_id LEFT JOIN ${pq(T.taxa)} c ON c.col_id = l.col_species_id
     WHERE l.sis_taxon_id = ${s.sis} ORDER BY l.role DESC, l.counted DESC, l.col_species_id`);
   for (const l of links) {
     if (l.role === "primary") say(`  Step ${l.step ?? "?"}; doubts: ${l.doubts?.replace(/;/g, ", ") ?? "none"}`);
-    if (l.role === "primary" && l.to_review) say(`  To review: ${l.to_review}`);
     const where = !l.col_species_id ? "no CoL species"
       : l.col_taxon_id && l.col_taxon_id !== l.col_species_id ? `CoL taxon ${l.taxon} [${l.col_taxon_id}, ${l.taxon_status} ${l.taxon_rank}], in species ${l.species} [${l.col_species_id}]`
       : `CoL species ${l.species} [${l.col_species_id}]`;

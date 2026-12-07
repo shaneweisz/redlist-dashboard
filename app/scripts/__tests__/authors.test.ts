@@ -30,7 +30,7 @@ describe("compareAuthors", () => {
     ["Macfarlane", "Hemsl."],
     ["Hillebr.", "A.Gray"],
     ["(Lesson, 1831)", "(Vieillot, 1817)"],
-    // Real homonyms the queue caught on COL26.6 XR.
+    // Real homonyms found among the doubts on COL26.6 XR.
     ["Boisduval, 1833", "Herrich-Schäffer, 1844"],
     ["(Draparnaud, 1801)", "(O. F. Müller, 1774)"],
   ])("other: %s / %s", (a, b) => expect(compareAuthors(a, b)).toBe("other"));

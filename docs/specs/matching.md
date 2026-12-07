@@ -263,7 +263,7 @@ records are taken. The first seven are computed on the steps' records (steps
 | `split, authors unclear` | a *split into* record (not made *refused*) that no unqualified author of its synonym compares `same` with | a bare "L." can't rule out another author's species (*Vicia sepium* would count *V. dumetorum* L. for the Red List's *V. dumetorum* Thuill.) |
 | `synonym filed elsewhere` | a relation-3 synonym record with occurrences | part of another species' records count here |
 
-A species is **listed for review** when it has doubts or a reason. A homonym the citation settles has no doubt; its other groups
+A doubt is shown with the count; it doesn't stop the count. A homonym the citation settles has no doubt; its other groups
 stay on the NE list with a note, since the citation says they're other
 organisms.
 
