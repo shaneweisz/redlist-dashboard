@@ -379,8 +379,11 @@ export function useFilterParams() {
 
   // `push` adds a history entry, for a clear that is the user's own click
   // rather than part of a navigation that has already pushed one.
+  // `keepSubgroups`: the sub-groups are where in the taxonomy the page is (a
+  // family under its order), not a filter laid over it, for a caller whose
+  // Clear all leaves the taxon alone.
   const clearAllFilters = useCallback(
-    (opts?: { push?: boolean }) => change((prev) => ({ ...prev, ...clearedFilters() }), !!opts?.push),
+    (opts?: { push?: boolean; keepSubgroups?: boolean }) => change((prev) => ({ ...prev, ...clearedFilters(), ...(opts?.keepSubgroups ? { subgroups: prev.subgroups } : {}) }), !!opts?.push),
     [change]
   );
 

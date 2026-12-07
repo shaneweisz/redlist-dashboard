@@ -26,7 +26,7 @@ export function SpeciesTable({ condensed = false }: { condensed?: boolean } = {}
     panesActive,
     PAGE_SIZE, anyFilterActive, assessedSpecies, clearAllActiveFilters, currentPage, filtersPanelShown,
     gbifRecordMode, handleSearch, handleSort, isNewAssessments, neTruncation, pageSize, paginatedSpecies,
-    pinnedSpecies, searchFilter, setCurrentPage, setGbifRecordMode, setPageSize, setShowOnlyStarred,
+    pinnedSpecies, searchFilter, selectedSpeciesKey, sortedSpecies, setCurrentPage, setGbifRecordMode, setPageSize, setShowOnlyStarred,
     setSort2, showNewCounts, showOnlyStarred, singleSpeciesPreview, sortDirection, sortDirection2,
     sortField, sortField2, speciesLoading, speciesTableRef, tableScrollRef, totalFiltered, totalPages,
   } = useDashboard();
@@ -51,6 +51,12 @@ export function SpeciesTable({ condensed = false }: { condensed?: boolean } = {}
       </span>
     );
   };
+  // In the panes an open species is its own row with its detail below, in
+  // place of the rest of the table (and its pager); the row, clicked again,
+  // brings the table back.
+  const openOnly = panesActive && !condensed && selectedSpeciesKey != null;
+  const openSpecies = openOnly ? paginatedSpecies.find((p) => p.species_key === selectedSpeciesKey) ?? sortedSpecies.find((p) => p.species_key === selectedSpeciesKey) : undefined;
+  const rows = openOnly ? (openSpecies ? [openSpecies] : []) : paginatedSpecies;
   if (condensed) {
     return (
       <div className="h-full flex flex-col min-h-0">
@@ -380,8 +386,15 @@ export function SpeciesTable({ condensed = false }: { condensed?: boolean } = {}
             })()}
           </thead>
           <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
-            {paginatedSpecies.map((s) => <SpeciesRow key={s.species_key} s={s} />)}
-            {totalFiltered === 0 && !speciesLoading && (
+            {rows.map((s) => <SpeciesRow key={s.species_key} s={s} />)}
+            {openOnly && rows.length === 0 && (
+              <tr>
+                <td colSpan={isNewAssessments ? 6 : showNewCounts ? 7 : 5} className="px-4 py-8 text-center text-sm text-zinc-500">
+                  {speciesLoading ? <Spinner className="h-5 w-5 mx-auto" /> : "This species is not in the current list. Clear a filter, or close it."}
+                </td>
+              </tr>
+            )}
+            {!openOnly && totalFiltered === 0 && !speciesLoading && (
               <tr>
                 <td colSpan={isNewAssessments ? 6 : showNewCounts ? 7 : 5} className="px-4 py-8 text-center text-zinc-500">
                   No species found
@@ -394,7 +407,7 @@ export function SpeciesTable({ condensed = false }: { condensed?: boolean } = {}
       </div>
 
       {/* Pagination */}
-      {totalFiltered > 0 && (
+      {totalFiltered > 0 && !openOnly && (
         <div className="flex flex-col sm:flex-row items-center justify-between px-3 md:px-4 py-3 border-t border-zinc-200 dark:border-zinc-800 gap-2">
           <div className="flex items-center gap-3">
             <div className="text-xs md:text-sm text-zinc-500">

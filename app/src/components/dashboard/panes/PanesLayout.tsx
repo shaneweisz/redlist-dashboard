@@ -8,7 +8,6 @@ import { paneSizes } from "@/lib/dashboard/panes";
 import { PanesShell, type PaneSlot } from "@/components/dashboard/panes/PanesShell";
 import { PanesBar } from "@/components/dashboard/panes/PanesBar";
 import { SpeciesPaneBody, SpeciesPaneHeader } from "@/components/dashboard/panes/SpeciesPane";
-import { OneSpeciesBody, OneSpeciesHeader } from "@/components/dashboard/panes/OneSpeciesPane";
 
 /** A narrow pane's column: a readable list at the least, a little more on a wide screen. */
 const NARROW = "clamp(18.75rem, 19vw, 23rem)";
@@ -16,14 +15,14 @@ const NARROW = "clamp(18.75rem, 19vw, 23rem)";
 const LIST = "clamp(21rem, 25vw, 26rem)";
 
 /**
- * The dashboard as three panes, broad to specific: the charts that filter
- * (always a column at the left), the species they leave, and one species
- * while one is open. What each pane
- * holds is the classic page's own components, asked for their narrow form
- * where the pane is narrow.
+ * The dashboard as two panes: the charts that filter, at the left, and the
+ * species they leave. An open species is shown in the species pane, as its
+ * table row with its detail below. What each pane holds is the classic
+ * page's own components, asked for their narrow form where the pane is
+ * narrow.
  */
 export function PanesLayout() {
-  const { chartsExpanded, chartsRail, filtersBeyondTaxon, selectedSpeciesKey, setChartsExpanded, setChartsRail } = useDashboard();
+  const { chartsExpanded, chartsRail, filtersBeyondTaxon, setChartsExpanded, setChartsRail } = useDashboard();
   const CORNER = "p-1 rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800";
   const slots: PaneSlot[] = [
     {
@@ -74,13 +73,6 @@ export function PanesLayout() {
       header: <SpeciesPaneHeader />,
       render: (shown) => <SpeciesPaneBody shown={shown} />,
     },
-    {
-      id: "one",
-      label: "Species detail",
-      narrowWidth: LIST,
-      header: <OneSpeciesHeader />,
-      render: () => <OneSpeciesBody />,
-    },
   ];
-  return <PanesShell bar={<PanesBar />} sizes={paneSizes(selectedSpeciesKey != null, chartsExpanded, chartsRail)} slots={slots} />;
+  return <PanesShell bar={<PanesBar />} sizes={paneSizes(chartsExpanded, chartsRail)} slots={slots} />;
 }

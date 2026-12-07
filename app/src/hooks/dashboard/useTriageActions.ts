@@ -303,7 +303,7 @@ export function useTriageActions(input: DashboardFiltersState & DashboardSpecies
   /** The panes' Clear all: the filters go, the taxon in the breadcrumb and the
    *  view stay, as one history entry. */
   const clearFiltersKeepingTaxon = () => {
-    clearAllFilters({ push: true });
+    clearAllFilters({ push: true, keepSubgroups: true });
     setShowOnlyStarred(false);
     setExpandedThreat(new Set());
     setExpandedCriteria(new Set());

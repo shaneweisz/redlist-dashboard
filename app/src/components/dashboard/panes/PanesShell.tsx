@@ -57,7 +57,7 @@ export function PanesShell({ bar, sizes, slots }: {
               {size === "rail" ? slot.rail : (
                 <>
                   {slot.header}
-                  <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden">{slot.render(size)}</div>
+                  <div data-pane-scroll className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden">{slot.render(size)}</div>
                 </>
               )}
             </section>

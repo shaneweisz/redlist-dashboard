@@ -27,7 +27,6 @@ export function SpeciesRow({ s, condensed = false }: { s: Species; condensed?: b
   const {
     GBIF_FILTERS, colFilterActive, dataAsOf, dragOverSpecies, draggedSpecies, handleDragEnd,
     handleDragLeave, handleDragOver, handleDragStart, handleDrop, isNE, isNewAssessments, pinnedSet,
-    panesActive,
     selectedMatch, selectedSpeciesKey, setSelectedSpeciesKey, showNewCounts, showOnlyStarred,
     singleSpeciesPreview, speciesDetails, speciesLoading, togglePinned,
   } = useDashboard();
@@ -336,9 +335,9 @@ export function SpeciesRow({ s, condensed = false }: { s: Species; condensed?: b
       )}
       </>)}
     </tr>
-    {/* In the panes the open species has a pane of its own. */}
-    {selectedSpeciesKey === speciesKey && !panesActive && (
-      <tr>
+    {/* Not under a condensed row: the list is beside something else then. */}
+    {selectedSpeciesKey === speciesKey && !condensed && (
+      <tr data-one-species>
         <td colSpan={isNewAssessments ? 6 : showNewCounts ? 7 : 5} className="p-0 bg-zinc-50 dark:bg-zinc-800/30" style={{ width: 0 }}>
           <div style={{ width: 'var(--view-width, 100%)', maxWidth: '100%', transform: 'translateX(var(--scroll-left, 0px))' }}>
           <SpeciesDetail speciesKey={speciesKey} />

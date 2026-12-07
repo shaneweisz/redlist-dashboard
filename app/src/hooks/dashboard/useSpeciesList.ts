@@ -26,7 +26,7 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
     exitLayoutModeForTaxon, filterKey, getSpeciesAssessors, getSpeciesContributors, getSpeciesFacilitators,
     getSpeciesInstitutions, getSpeciesReviewers, habitatBreadth, habitatImportanceActive,
     habitatSeasonsActive, habitatSuitabilityActive, isNewAssessments, layoutMode,
-    matchesDescribedYearFilter, matchesFilters, onCountryView, onHome, pageSize, pinnedSet, pinnedSpecies,
+    matchesDescribedYearFilter, matchesFilters, onCountryView, onHome, pageSize, panesActive, pinnedSet, pinnedSpecies,
     priorityBox, selectedAssessmentCounts, selectedCriteria, selectedGrowthForms, selectedHabitat,
     selectedMovementPatterns, selectedPopulationTrends, selectedSpeciesKey, selectedSubgroups,
     selectedSystems, selectedTaxa, setAssessmentHistory, setCurrentPage, setSelectedCountries,
@@ -201,9 +201,10 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
     if (page !== currentPage) { setCurrentPage(page); return; }
     const row = document.querySelector(`[data-species-row="${CSS.escape(scrollToSpecies)}"]`);
     if (!row) return;
-    row.scrollIntoView({ behavior: "smooth", block: "start" });
+    // In the panes the open species is the pane's only row, already at its top.
+    if (!panesActive) row.scrollIntoView({ behavior: "smooth", block: "start" });
     setScrollToSpecies(null);
-  }, [scrollToSpecies, sortedSpecies, pageSize, currentPage, setCurrentPage]);
+  }, [scrollToSpecies, sortedSpecies, pageSize, currentPage, setCurrentPage, panesActive]);
   const singleSpeciesAssessors = useMemo(() => singleSpecies ? getSpeciesAssessors(singleSpecies) : [], [singleSpecies, getSpeciesAssessors]);
   const singleSpeciesReviewers = useMemo(() => singleSpecies ? getSpeciesReviewers(singleSpecies) : [], [singleSpecies, getSpeciesReviewers]);
   const singleSpeciesFacilitators = useMemo(() => singleSpecies ? getSpeciesFacilitators(singleSpecies) : [], [singleSpecies, getSpeciesFacilitators]);

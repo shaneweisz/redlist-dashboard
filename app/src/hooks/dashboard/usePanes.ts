@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { DashboardFiltersState } from "@/hooks/dashboard/useDashboardFilters";
 import type { DashboardSpeciesState } from "@/hooks/dashboard/useDashboardSpecies";
 
-/** What the three-pane layout keeps of its own: whether the charts are
+/** What the panes layout keeps of its own: whether the charts are
  *  expanded, and whether the species pane shows the table or the triage. The
  *  panes' sizes follow from these and the open species (lib/dashboard/panes.ts). */
 export function usePanes(input: DashboardFiltersState & DashboardSpeciesState) {
@@ -12,9 +12,9 @@ export function usePanes(input: DashboardFiltersState & DashboardSpeciesState) {
   const speciesOpen = selectedSpeciesKey != null;
   // A taxon opens on its charts; a link straight to a species opens on it.
   const [chartsWanted, setChartsWanted] = useState(!speciesOpen);
-  // A species opens from many places (a row, a dot, the URL, Back), and takes
-  // the room whichever: the charts are then collapsed for good, not waiting
-  // to spring back when it closes.
+  // A species opens from many places (a row, a dot, the URL, Back), and is
+  // shown in the species pane, which needs the room: the charts are then
+  // collapsed for good, not waiting to spring back when it closes.
   useEffect(() => { if (speciesOpen) setChartsWanted(false); }, [speciesOpen]);
   const chartsExpanded = chartsWanted && !speciesOpen;
   /** Expanding the charts takes the room from an open species, which closes. */
@@ -33,16 +33,15 @@ export function usePanes(input: DashboardFiltersState & DashboardSpeciesState) {
     setChartsWanted(false);
   };
   // A filter changed under an open species (a bar clicked in the charts
-  // column, a chip removed): the question has moved from this species to the
-  // list, so the species closes and the list takes the room. Not for the name
-  // filter, which is typed in the list beside the species, and not when the
-  // species arrived with the filters (a search result, Back).
+  // column, a chip removed, the name filter typed in): the question has moved
+  // from this species to the list, so the species closes and the list shows.
+  // Not when the species arrived with the filters (a search result, Back).
   const seen = useRef({ filterKey, searchFilter, species: selectedSpeciesKey });
   useEffect(() => {
     const prev = seen.current;
     seen.current = { filterKey, searchFilter, species: selectedSpeciesKey };
     if (!panesActive || selectedSpeciesKey == null || prev.species !== selectedSpeciesKey) return;
-    if (prev.filterKey !== filterKey && prev.searchFilter === searchFilter) setSelectedSpeciesKey(null);
+    if (prev.filterKey !== filterKey || prev.searchFilter !== searchFilter) setSelectedSpeciesKey(null);
   }, [panesActive, filterKey, searchFilter, selectedSpeciesKey, setSelectedSpeciesKey]);
   /** What the large species pane shows. */
   const [speciesView, setSpeciesView] = useState<"table" | "triage">("table");
