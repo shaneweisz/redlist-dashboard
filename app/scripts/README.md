@@ -41,7 +41,6 @@ The monthly data release. `sync.ts` is the whole sync, read top to bottom: one s
 | `occurrences.ts` | GBIF records per usage, georeferenced or not, by date; and by country |
 | `common-names.ts` | every common name CoL and iNaturalist give, and the one each would show |
 | `literature.ts` | each OpenAlex or BHL work's CoL binomials |
-| `specialist-groups.ts` | the SSC Specialist Groups' remits, from `src/config/specialist-groups.ts`, as tables dbt reads (written every run) |
 | **`link/`** | 2: which CoL species each assessed species is (`.sync/working/link/`) |
 | `matches.ts` | GBIF's matcher's answer for every Red List name |
 | `select.ts`, `select-inputs.ts`, `name-rules.ts` | the selection rule of docs/specs/matching.md, the build it reads (`npm run sync:select`), and its one name library |
@@ -49,7 +48,8 @@ The monthly data release. `sync.ts` is the whole sync, read top to bottom: one s
 | **`dbt/`** | 3 to 5: the SQL stages, as dbt models (dbt-oss with DuckDB, pinned in `pyproject.toml` and `uv.lock`); a model's `ref()`s are what it reads, its `_*.yml` holds its tests |
 | `models/sources.yml` | the tables the TypeScript stages wrote, as dbt sources |
 | `models/count/` | 3: `usage_owner` (the counting rule, as a table), `record_counts` (each species' totals, in both record modes and since its assessment), `paper_credits`, `paper_works`, `paper_counts` (its literature) |
-| `models/lists/` | 4: what the app reads, joins only: `assessed`, `assessment_history`, `species`, `ne`, `app_taxa`, `vernacular_names`, `specialist_group_species` |
+| `seeds/` | the SSC Specialist Groups and their remits (`specialist_groups.csv`, `specialist_group_rules.csv`), one row per name a group takes in or leaves out |
+| `models/lists/` | 4: what the app reads, joins only: `assessed`, `assessment_history`, `species`, `ne`, `app_taxa`, `vernacular_names`, `specialist_group_remits`, `specialist_group_species` |
 | `models/precomputed/` | 5: the CoL-differences card's tables (`col_split_candidates`, `col_synonym_assessed`, `col_to_assessed`) and the search bar's indexes (`name_index`, `rank_index`, `synonym_index`) |
 | `macros/`, `tests/` | shared SQL, and the tests that span models |
 | **`count/`** | |

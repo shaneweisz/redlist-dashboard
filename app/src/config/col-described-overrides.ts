@@ -10,21 +10,20 @@
  * automatically shows up in the tooltip note too, instead of two lists silently drifting.
  */
 
+import { SPECIALIST_GROUP_ONLY_NAMES } from "./specialist-groups";
+
 // Domestic forms and humans aren't here: they are left out of the described
 // species once, in the sync (scripts/sync/seeds/domesticated-and-humans.tsv, which
 // sets species/'s `described`), so every count and list agrees.
 
-// CoL lumps genus Bison entirely into Bos (no "Bison" genus exists in this release —
-// verified directly), so the Bison SG filter (genera: ["bison"]) matches zero CoL rows.
-// Override its CoL computation to match by species name instead of genus. The same two
-// names are kept out of every OTHER node (COL_EXCLUDE_ALL_NODES) so Afro-Asian Wild
-// Cattle SG, whose own genus filter (bos/bubalus/pseudoryx) would otherwise also
-// match them, doesn't double-count.
-export const COL_SPECIES_NAME_OVERRIDES: Record<string, string[]> = {
-  "ssc-bison": ["bos bison", "bos bonasus"],
-};
+// CoL lumps genus Bison into Bos, so the Bison SG's genus rule matches no CoL
+// species. Its `only` rules (scripts/sync/dbt/seeds/specialist_group_rules.csv)
+// name CoL's species instead, held by that group and kept out of every other
+// node (COL_EXCLUDE_ALL_NODES), so the Asian Wild Cattle SG's genus Bos doesn't
+// count them too.
+export const COL_SPECIES_NAME_OVERRIDES: Record<string, string[]> = SPECIALIST_GROUP_ONLY_NAMES;
 
-export const COL_EXCLUDE_ALL_NODES = [...COL_SPECIES_NAME_OVERRIDES["ssc-bison"]];
+export const COL_EXCLUDE_ALL_NODES = Object.values(COL_SPECIES_NAME_OVERRIDES).flat();
 
 // Short, human-readable explanations for the "# Described Species" hover tooltip —
 // only needed for nodes where the CoL-derived count involves one of the overrides

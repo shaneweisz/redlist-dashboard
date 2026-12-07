@@ -17,10 +17,8 @@ sources:
         description: sources/occurrences.ts
       - name: common_names
         description: sources/common-names.ts
-      - name: specialist_group_remits
-        description: sources/specialist-groups.ts (each SSC Specialist Group's remit)
       - name: rank_aliases
-        description: sources/specialist-groups.ts (IUCN/CoL class and order aliases)
+        description: sources/rank-aliases.ts (IUCN/CoL class and order aliases)
       - name: literature_mentions
         description: sources/literature.ts (each OpenAlex or BHL work's CoL binomials)
   - name: link
