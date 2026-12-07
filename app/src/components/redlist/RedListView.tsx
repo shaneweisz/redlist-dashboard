@@ -618,10 +618,6 @@ const SKIP_TRIAGE_ROWS = skipSet("priority", "assessmentYears");
  *  the chart stays in More Filters. Keep in step with the min-[1400px] widths
  *  in the grid below and page.tsx. */
 const SIDEBAR_QUERY = "(min-width: 1400px)";
-/** Wide enough for the Filters column (15rem + 1rem gap), the page at 56rem
- *  or more, and the open triage column (27rem), with the page's 2rem side
- *  padding: (15 + 1 + 56 + 27) × 16 + 64 = 1648px. */
-const FILTERS_ROOM_QUERY = "(min-width: 1648px)";
 const SKIP_ASSESSMENT_COUNTS = skipSet("assessmentCounts");
 const SKIP_COUNTRIES = skipSet("countries");
 // Threats, Criteria and Habitat additionally ignore the endemics and growth-form
@@ -1816,13 +1812,6 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
     () => false,
   );
   const triageInSidebar = isWide;
-  // Room for the Filters column beside an open triage sidebar too: the page
-  // keeps at least 56rem (see FILTERS_ROOM_QUERY).
-  const roomForFiltersAndTriage = useSyncExternalStore(
-    (cb) => { const mq = window.matchMedia(FILTERS_ROOM_QUERY); mq.addEventListener("change", cb); return () => mq.removeEventListener("change", cb); },
-    () => window.matchMedia(FILTERS_ROOM_QUERY).matches,
-    () => false,
-  );
   // The window's height, for capping the summary triage panel at it.
   const viewportHeight = useSyncExternalStore(
     (cb) => { window.addEventListener("resize", cb); return () => window.removeEventListener("resize", cb); },
@@ -6946,9 +6935,9 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
   );
   /** A sticky Filters column at the page's left, in a taxon on a wide screen:
    *  the active filters stay in view (and removable) while the charts and
-   *  table scroll, instead of only in the row above the table. Beside an open
-   *  triage sidebar only where both fit. */
-  const filtersPanelShown = wideTaxonLayout && (!triageSidebarOpen || roomForFiltersAndTriage);
+   *  table scroll, instead of only in the row above the table. It and the
+   *  triage sidebar can both be open: the page between them narrows. */
+  const filtersPanelShown = wideTaxonLayout;
   const filtersPanel = filtersPanelShown ? (
     <aside aria-label="Active filters"
       className="sticky top-4 max-h-[calc(100vh-2rem)] flex flex-col bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl">
@@ -6967,7 +6956,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
           {speciesLoading && totalFiltered === 0 ? "Loading…" : `${totalFiltered.toLocaleString()} species`}
         </div>
       </div>
-      <div className="p-3 overflow-y-auto flex flex-col gap-3 [&_button]:max-w-full [&_button]:text-xs [&_button]:px-2.5 [&_button]:py-1">
+      <div className="p-3 overflow-y-auto flex flex-col gap-3 [&_button]:text-left [&_button]:max-w-full [&_button]:text-xs [&_button]:px-2.5 [&_button]:py-1">
         {activeFilterChips(true)}
         {!anyFilterActive && (
           <p className="text-xs text-zinc-500 dark:text-zinc-400">
@@ -6986,11 +6975,13 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
     // margin), level with the page's top: the summary table, on home and in a
     // taxon alike, so entering a taxon never moves it. Otherwise the wrapper
     // is display: contents, leaving the flex chain below as it was.
-    <div className={!triageSidebarShown && !filtersPanelShown ? "contents" : `${filtersPanelShown ? "-ml-[16rem] " : ""}${!triageSidebarShown
-      ? "grid grid-cols-[15rem_minmax(0,1fr)]"
+    // With the Filters column too (12rem at the left, -ml), both open, the
+    // triage narrows to 24rem, leaving the page between them more room.
+    <div className={!triageSidebarShown && !filtersPanelShown ? "contents" : `${filtersPanelShown ? "-ml-[13rem] " : ""}${!triageSidebarShown
+      ? "grid grid-cols-[12rem_minmax(0,1fr)]"
       : triageSidebarOpen
-      ? `-mr-[27rem] grid ${filtersPanelShown ? "grid-cols-[15rem_minmax(0,1fr)_26rem]" : "grid-cols-[minmax(0,1fr)_26rem]"}`
-      : `-mr-[4rem] grid ${filtersPanelShown ? "grid-cols-[15rem_minmax(0,1fr)_3rem]" : "grid-cols-[minmax(0,1fr)_3rem]"}`} gap-4 ${summaryTriage ? "items-stretch" : "items-start"}${onCountryView && !countryPicked ? " flex-1 min-h-0" : ""}`}>
+      ? (filtersPanelShown ? "-mr-[25rem] grid grid-cols-[12rem_minmax(0,1fr)_24rem]" : "-mr-[27rem] grid grid-cols-[minmax(0,1fr)_26rem]")
+      : `-mr-[4rem] grid ${filtersPanelShown ? "grid-cols-[12rem_minmax(0,1fr)_3rem]" : "grid-cols-[minmax(0,1fr)_3rem]"}`} gap-4 ${summaryTriage ? "items-stretch" : "items-start"}${onCountryView && !countryPicked ? " flex-1 min-h-0" : ""}`}>
     {filtersPanel}
     <div className="space-y-1 min-w-0 flex-1 flex flex-col min-h-0">
       {/* Always show Taxa Summary table */}

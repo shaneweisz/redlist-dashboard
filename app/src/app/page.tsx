@@ -96,13 +96,14 @@ export default function RedListPage() {
           -mr. The side padding eases to match. (The collapsed rail needs no
           room: it sits in the page's own right margin.)
           Filters column: in a taxon on a wide screen, RedListView adds a
-          sticky 15rem Filters column at the page's left (data-filters-column:
+          sticky 12rem Filters column at the page's left (data-filters-column:
           "triage" beside the open sidebar, else "rail"), reaching into a
-          16rem left margin with a matching -ml. The set is centred as one:
-          107rem with the open sidebar, 84rem with the rail's 4rem. Where it's
-          tight, the page narrows (to 56rem at most; FILTERS_ROOM_QUERY). */}
+          13rem left margin with a matching -ml. Beside it the open sidebar
+          narrows to 24rem (a 25rem column). The set is centred as one:
+          102rem with the open sidebar, 81rem with the rail's 4rem. Where it's
+          tight, the page between them narrows. */}
       <div className="min-h-screen flex flex-col px-4 sm:px-6 pt-4 md:px-16 md:pt-8 md:has-[[data-triage-column]]:px-8 md:has-[[data-filters-column]]:px-8">
-        <main className="max-w-5xl has-[[data-triage-column]]:w-auto has-[[data-triage-column=open]]:ml-[max(0px,calc((100%_-_91rem)/2))] has-[[data-triage-column=open]]:mr-[calc(max(0px,calc((100%_-_91rem)/2))_+_27rem)] has-[[data-filters-column]]:w-auto has-[[data-filters-column=triage]]:ml-[calc(max(0px,calc((100%_-_107rem)/2))_+_16rem)] has-[[data-filters-column=triage]]:mr-[calc(max(0px,calc((100%_-_107rem)/2))_+_27rem)] has-[[data-filters-column=rail]]:ml-[calc(max(0px,calc((100%_-_84rem)/2))_+_16rem)] has-[[data-filters-column=rail]]:mr-[calc(max(0px,calc((100%_-_84rem)/2))_+_4rem)] w-full min-w-0 mx-auto flex-1 flex flex-col min-h-0">
+        <main className="max-w-5xl has-[[data-triage-column]]:w-auto has-[[data-triage-column=open]]:ml-[max(0px,calc((100%_-_91rem)/2))] has-[[data-triage-column=open]]:mr-[calc(max(0px,calc((100%_-_91rem)/2))_+_27rem)] has-[[data-filters-column]]:w-auto has-[[data-filters-column=triage]]:ml-[calc(max(0px,calc((100%_-_102rem)/2))_+_13rem)] has-[[data-filters-column=triage]]:mr-[calc(max(0px,calc((100%_-_102rem)/2))_+_25rem)] has-[[data-filters-column=rail]]:ml-[calc(max(0px,calc((100%_-_81rem)/2))_+_13rem)] has-[[data-filters-column=rail]]:mr-[calc(max(0px,calc((100%_-_81rem)/2))_+_4rem)] w-full min-w-0 mx-auto flex-1 flex flex-col min-h-0">
           {/* Header: two aligned rows (title | controls, subtitle | search).
               Globe sits inline with the title so the subtitle, controls and
               search bar share the same flush-left edge as the table below.
