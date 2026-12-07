@@ -19,8 +19,7 @@ import { useDashboard } from "@/components/dashboard/DashboardContext";
  *  Not for a searched species: its own header below says who it is, and the
  *  taxon's counts and view toggle describe the group, not it. */
 /** `compact`: the card's narrow form, the view cards under the title; with
- *  `row`, beside the title once the card's `@container` is 40rem wide (and
- *  clear of a control in the container's top-right corner). */
+ *  `row`, beside the title once the card's `@container` is 40rem wide. */
 export function TaxonHeader({ compact = false, row = false }: { compact?: boolean; row?: boolean } = {}) {
   const {
     assessmentScope, isSingleSpecies, layoutMode, neNoteOpen, neNoteRef, onViewModeChange,
@@ -96,7 +95,7 @@ export function TaxonHeader({ compact = false, row = false }: { compact?: boolea
   );
   if (rowPending) {
     return (
-      <div className={`bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl flex flex-col gap-3 ${compact ? `px-3 py-3 ${row ? "@[40rem]:flex-row @[40rem]:items-center @[40rem]:pr-11" : ""}` : "mb-4 px-4 py-3 md:flex-row md:items-center"}`}>
+      <div className={`bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl flex flex-col gap-3 ${compact ? `px-3 py-3 ${row ? "@[40rem]:flex-row @[40rem]:items-center" : ""}` : "mb-4 px-4 py-3 md:flex-row md:items-center"}`}>
         <div className="flex items-center gap-3 min-w-0 flex-1">
           <div className="w-20 h-20 bg-zinc-100 dark:bg-zinc-800 rounded flex items-center justify-center flex-shrink-0">
             <span className="inline-block animate-spin h-5 w-5 border-2 border-zinc-400 border-t-transparent rounded-full" aria-label="Loading" />
@@ -117,7 +116,7 @@ export function TaxonHeader({ compact = false, row = false }: { compact?: boolea
     ? (selectedRow.name.startsWith(taxonRank.name) ? taxonRank.rank : <>{taxonRank.rank} <i>{taxonRank.name}</i></>)
     : null;
   return (
-    <div className={`bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl flex flex-col gap-3 ${compact ? `px-3 py-3 ${row ? "@[40rem]:flex-row @[40rem]:items-center @[40rem]:pr-11" : ""}` : "mb-4 px-4 py-3 md:flex-row md:items-center"}`}>
+    <div className={`bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl flex flex-col gap-3 ${compact ? `px-3 py-3 ${row ? "@[40rem]:flex-row @[40rem]:items-center" : ""}` : "mb-4 px-4 py-3 md:flex-row md:items-center"}`}>
       <div className="flex items-center gap-3 min-w-0 flex-1">
         {taxonPhoto ? (
           <PhotoCredit

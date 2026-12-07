@@ -20,13 +20,13 @@ import { SpeciesRow } from "@/components/dashboard/SpeciesRow";
  *  column) the active filters above it, the sortable table, the pager. */
 /** `condensed`: a list's columns (the two-line date, one abbreviated GBIF
  *  total; New and % New are the scatter's to show) under sortable headings and over a small footer, with
- *  nothing above the table: the panes' form. There an open species is its
- *  own row with its detail below, in place of the other rows. */
+ *  nothing above the table: the panes' form. There the open species is
+ *  marked in the list and shown in a pane of its own. */
 export function SpeciesTable({ condensed = false }: { condensed?: boolean } = {}) {
   const {
     PAGE_SIZE, anyFilterActive, assessedSpecies, clearAllActiveFilters, currentPage, filtersPanelShown,
     gbifRecordMode, handleSearch, handleSort, isNewAssessments, neTruncation, pageSize, paginatedSpecies,
-    pinnedSpecies, searchFilter, selectedSpeciesKey, sortedSpecies, setCurrentPage, setGbifRecordMode, setPageSize, setShowOnlyStarred,
+    pinnedSpecies, searchFilter, setCurrentPage, setGbifRecordMode, setPageSize, setShowOnlyStarred,
     setSort2, showNewCounts, showOnlyStarred, singleSpeciesPreview, sortDirection, sortDirection2,
     sortField, sortField2, speciesLoading, speciesTableRef, tableScrollRef, totalFiltered, totalPages,
   } = useDashboard();
@@ -52,11 +52,6 @@ export function SpeciesTable({ condensed = false }: { condensed?: boolean } = {}
     );
   };
   if (condensed) {
-    // An open species is its own row with its detail below, in place of the
-    // other rows and the pager; the row, clicked again, brings them back.
-    const openOnly = selectedSpeciesKey != null;
-    const openSpecies = openOnly ? paginatedSpecies.find((p) => p.species_key === selectedSpeciesKey) ?? sortedSpecies.find((p) => p.species_key === selectedSpeciesKey) : undefined;
-    const rows = openOnly ? (openSpecies ? [openSpecies] : []) : paginatedSpecies;
     const columns = isNewAssessments ? 6 : 5;
     const TH = "py-1.5 cursor-pointer hover:text-zinc-900 dark:hover:text-zinc-100 whitespace-nowrap";
     return (
@@ -115,20 +110,15 @@ export function SpeciesTable({ condensed = false }: { condensed?: boolean } = {}
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
-                {rows.map((s) => <SpeciesRow key={s.species_key} s={s} condensed />)}
-                {openOnly && rows.length === 0 && (
-                  <tr><td colSpan={columns} className="px-4 py-8 text-center text-sm text-zinc-500">
-                    {speciesLoading ? <Spinner className="h-5 w-5 mx-auto" /> : "This species is not in the current list. Clear a filter, or close it."}
-                  </td></tr>
-                )}
-                {!openOnly && totalFiltered === 0 && !speciesLoading && (
+                {paginatedSpecies.map((s) => <SpeciesRow key={s.species_key} s={s} condensed />)}
+                {totalFiltered === 0 && !speciesLoading && (
                   <tr><td colSpan={columns} className="px-4 py-8 text-center text-zinc-500">No species found</td></tr>
                 )}
               </tbody>
             </table>
           )}
         </div>
-        {totalFiltered > 0 && !openOnly && (
+        {totalFiltered > 0 && (
           <div className="shrink-0 flex flex-wrap items-center gap-x-3 gap-y-1 px-2 py-1.5 border-t border-zinc-200 dark:border-zinc-800 text-xs text-zinc-500">
             <span className="tabular-nums whitespace-nowrap">
               {((currentPage - 1) * PAGE_SIZE + 1).toLocaleString()}-{Math.min(currentPage * PAGE_SIZE, totalFiltered).toLocaleString()} of {totalFiltered.toLocaleString()}

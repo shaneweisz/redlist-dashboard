@@ -40,7 +40,7 @@ export function SpeciesRow({ s, condensed = false }: { s: Species; condensed?: b
   return (
     <>
     <tr
-      className={`group hover:bg-zinc-50 dark:hover:bg-zinc-800/50 cursor-pointer ${selectedSpeciesKey === speciesKey ? "bg-zinc-100 dark:bg-zinc-800" : ""} ${isDragging ? "opacity-50" : ""} ${isDragOver ? "border-t-2 border-amber-500" : ""}`}
+      className={`group scroll-mt-8 hover:bg-zinc-50 dark:hover:bg-zinc-800/50 cursor-pointer ${selectedSpeciesKey === speciesKey ? "bg-zinc-100 dark:bg-zinc-800" : ""} ${isDragging ? "opacity-50" : ""} ${isDragOver ? "border-t-2 border-amber-500" : ""}`}
       data-species-row={speciesKey}
       onClick={() => { setSelectedSpeciesKey(selectedSpeciesKey === speciesKey ? null : speciesKey); }}
       draggable={isPinned && showOnlyStarred}
@@ -352,9 +352,10 @@ export function SpeciesRow({ s, condensed = false }: { s: Species; condensed?: b
       )}
       </>)}
     </tr>
-    {selectedSpeciesKey === speciesKey && (
+    {/* Not under a condensed row: the open species has a pane of its own then. */}
+    {selectedSpeciesKey === speciesKey && !condensed && (
       <tr data-one-species>
-        <td colSpan={isNewAssessments ? 6 : showNewCounts && !condensed ? 7 : 5} className="p-0 bg-zinc-50 dark:bg-zinc-800/30" style={{ width: 0 }}>
+        <td colSpan={isNewAssessments ? 6 : showNewCounts ? 7 : 5} className="p-0 bg-zinc-50 dark:bg-zinc-800/30" style={{ width: 0 }}>
           <div style={{ width: 'var(--view-width, 100%)', maxWidth: '100%', transform: 'translateX(var(--scroll-left, 0px))' }}>
           <SpeciesDetail speciesKey={speciesKey} />
           </div>

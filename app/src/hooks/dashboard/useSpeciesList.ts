@@ -201,7 +201,7 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
     if (page !== currentPage) { setCurrentPage(page); return; }
     const row = document.querySelector(`[data-species-row="${CSS.escape(scrollToSpecies)}"]`);
     if (!row) return;
-    // In the panes the open species is the pane's only row, already at its top.
+    // In the panes the species pane brings the open row into view itself.
     if (!panesActive) row.scrollIntoView({ behavior: "smooth", block: "start" });
     setScrollToSpecies(null);
   }, [scrollToSpecies, sortedSpecies, pageSize, currentPage, setCurrentPage, panesActive]);

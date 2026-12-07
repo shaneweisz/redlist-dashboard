@@ -22,9 +22,9 @@ import { MoreFilters } from "@/components/dashboard/MoreFilters";
 
 /** The charts of a selected taxon: a searched species' own header, the
  *  always-visible filter charts of the current view, and More Filters. */
-/** `compact`: the cards in their narrow form, one to a row, or with `rows`
- *  in the full form's rows of three and two. */
-export function FilterCharts({ compact = false, rows = false }: { compact?: boolean; rows?: boolean } = {}) {
+/** `compact`: the cards in their narrow form, in the full form's rows of
+ *  three and two (a `@container` narrower than 44rem has two and one). */
+export function FilterCharts({ compact = false }: { compact?: boolean } = {}) {
   const {
     assessedSpecies, assessmentYearData, assessmentYearSelectedItems, assessorReviewerMode, barHover,
     categoryDataWithPercent, creditChartData, creditNames, creditSelection, dataAsOf, describedYearBucket,
@@ -101,7 +101,7 @@ export function FilterCharts({ compact = false, rows = false }: { compact?: bool
 
     {/* Charts row 1: bar charts (new-assessments mode only shows GBIF Observations) */}
     {!isNewAssessments && (
-    <div className={`grid grid-cols-1 ${compact ? `gap-2 ${rows ? COMPACT_ROW[3] : ""}` : "sm:grid-cols-3 gap-4"}`}>
+    <div className={`grid grid-cols-1 ${compact ? `gap-2 ${COMPACT_ROW[3]}` : "sm:grid-cols-3 gap-4"}`}>
       {/* Conservation Status */}
       <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3 flex flex-col">
         <div className="flex items-center justify-between mb-1">
@@ -315,7 +315,7 @@ export function FilterCharts({ compact = false, rows = false }: { compact?: bool
         Charts row 1, and the rest (Threats, Triage, etc.) lives in More
         Filters (see CountryMapCard and ThreatsCard). */}
     {isNewAssessments && (
-    <div className={`grid grid-cols-1 ${compact ? `gap-2 ${rows ? COMPACT_ROW[3] : ""}` : "sm:grid-cols-3 gap-4"}`}>
+    <div className={`grid grid-cols-1 ${compact ? `gap-2 ${COMPACT_ROW[3]}` : "sm:grid-cols-3 gap-4"}`}>
       <CountryMapCard />
 
       {/* Year Described */}
@@ -401,7 +401,7 @@ export function FilterCharts({ compact = false, rows = false }: { compact?: bool
     {/* Country alongside the assessors/reviewers credits: always visible in
         reassessments mode, directly below Charts row 1. */}
     {!isNewAssessments && (
-        <div className={`grid grid-cols-1 ${compact ? (rows ? COMPACT_ROW[2] : "") : "md:grid-cols-2"} ${compact ? "gap-2" : "gap-3"}`}>
+        <div className={`grid grid-cols-1 ${compact ? COMPACT_ROW[2] : "md:grid-cols-2"} ${compact ? "gap-2" : "gap-3"}`}>
           <CountryMapCard />
           {isSingleSpecies && singleSpecies ? (() => {
             // Facilitators are absent on ~62% of latest assessments, and
@@ -500,7 +500,7 @@ export function FilterCharts({ compact = false, rows = false }: { compact?: bool
       </>
     )}
 
-    <MoreFilters compact={compact} rows={rows} />
+    <MoreFilters compact={compact} />
     <TriageOpenButton />
     </CompactChartsContext.Provider>
   );

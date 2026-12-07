@@ -20,7 +20,7 @@ import { TaxonomicRevisionCard } from "@/components/dashboard/TaxonomicRevisionC
 /** What the More Filters bar opens: growth form, realm, movement and trend,
  *  criteria and number of assessments, habitat and threats, the two
  *  reconciliation cards, and the triage where there is no sidebar for it. */
-export function MoreFilters({ compact = false, rows = false }: { compact?: boolean; rows?: boolean } = {}) {
+export function MoreFilters({ compact = false }: { compact?: boolean } = {}) {
   const {
     assessedSpecies, assessmentCountData, barHover, growthFormCounts, handleAssessmentCountClick,
     handleReassessedClick, hoverEnter, hoverLeave, isNewAssessments, isReassessedSelected, isSingleSpecies,
@@ -75,7 +75,7 @@ export function MoreFilters({ compact = false, rows = false }: { compact?: boole
 
         {/* Realm, Movement, and Trend as three columns in one row. Plain
             single-select chips (cmd/ctrl-click adds to the selection). */}
-        <div className={`grid grid-cols-1 ${compact ? (rows ? COMPACT_ROW[3] : "") : "md:grid-cols-3"} ${compact ? "gap-2" : "gap-3"}`}>
+        <div className={`grid grid-cols-1 ${compact ? COMPACT_ROW[3] : "md:grid-cols-3"} ${compact ? "gap-2" : "gap-3"}`}>
           {/* Realm */}
           <div className={compact ? CHIP_CARD_COMPACT : CHIP_CARD}>
             <span className={CHIP_CARD_TITLE}>Realm</span>
@@ -154,7 +154,7 @@ export function MoreFilters({ compact = false, rows = false }: { compact?: boole
         </div>
 
         {/* Assessment Criteria alongside Number of Assessments. */}
-        <div className={`grid grid-cols-1 ${compact ? (rows ? COMPACT_ROW[2] : "") : "md:grid-cols-2"} ${compact ? "gap-2" : "gap-3"}`}>
+        <div className={`grid grid-cols-1 ${compact ? COMPACT_ROW[2] : "md:grid-cols-2"} ${compact ? "gap-2" : "gap-3"}`}>
           {/* Criteria — top-level A-E bar chart (see criteriaCard);
               clicking a bar both selects it as a filter AND expands
               its next level below (number -> sub-clause -> roman
@@ -222,7 +222,7 @@ export function MoreFilters({ compact = false, rows = false }: { compact?: boole
         </div>
 
         {/* Habitat alongside Threats. */}
-        <div className={`grid grid-cols-1 ${compact ? (rows ? COMPACT_ROW[2] : "") : "md:grid-cols-2"} ${compact ? "gap-2" : "gap-3"}`}>
+        <div className={`grid grid-cols-1 ${compact ? COMPACT_ROW[2] : "md:grid-cols-2"} ${compact ? "gap-2" : "gap-3"}`}>
           <HabitatCard />
           <ThreatsCard />
         </div>
@@ -231,7 +231,7 @@ export function MoreFilters({ compact = false, rows = false }: { compact?: boole
             name was matched to CoL for GBIF's counts, and where CoL's
             taxonomy differs from the Red List's (assessed-only: an NE
             row has no assessment to differ from). */}
-        <div className={`grid grid-cols-1 ${compact ? (rows ? COMPACT_ROW[2] : "") : "md:grid-cols-2"} ${compact ? "gap-2" : "gap-3"}`}>
+        <div className={`grid grid-cols-1 ${compact ? COMPACT_ROW[2] : "md:grid-cols-2"} ${compact ? "gap-2" : "gap-3"}`}>
           <GbifMatchCard />
           {!isNewAssessments && <TaxonomicRevisionCard />}
         </div>
