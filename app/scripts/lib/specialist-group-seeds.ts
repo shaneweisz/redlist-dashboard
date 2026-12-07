@@ -54,10 +54,14 @@ export function parseCsv(text: string): Record<string, string>[] {
 /** The groups and rules, as the app reads them (no notes), with the hash of what decides membership. */
 export function readSpecialistGroupSeeds(dir = SEEDS_DIR): SpecialistGroupSeeds {
   const read = (f: string) => parseCsv(fs.readFileSync(path.join(dir, f), "utf-8"));
-  const groups: SeedGroup[] = read("specialist_groups.csv").map((g) => ({
-    id: g.group_id, section: g.section_id, name: g.name, taxonGroups: g.taxon_groups.split(" ").filter(Boolean),
-    catchAll: g.catch_all === "true", ...(g.source_url ? { sourceUrl: g.source_url } : {}),
-  }));
+  const groups: SeedGroup[] = read("specialist_groups.csv").map((g) => {
+    // Exactly as dbt must read it: DuckDB would also take TRUE, t or 1, which this wouldn't.
+    if (g.catch_all !== "true" && g.catch_all !== "false") throw new Error(`specialist_groups.csv: ${g.group_id}'s catch_all is "${g.catch_all}"; write true or false`);
+    return {
+      id: g.group_id, section: g.section_id, name: g.name, taxonGroups: g.taxon_groups.split(" ").filter(Boolean),
+      catchAll: g.catch_all === "true", ...(g.source_url ? { sourceUrl: g.source_url } : {}),
+    };
+  });
   const rules = read("specialist_group_rules.csv").map((r) => ({ group: r.group_id, rule: r.rule, rank: r.rank, name: r.name }) as SeedRule);
   const decides = JSON.stringify({
     groups: groups.map((g) => [g.id, g.section, g.taxonGroups, g.catchAll]),

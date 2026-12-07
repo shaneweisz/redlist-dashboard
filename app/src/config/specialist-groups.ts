@@ -61,7 +61,7 @@ function remit(group: (typeof SEEDS.groups)[number]): SpeciesFilter {
 
 function section(id: string, taxonGroups: string[]): TaxonomyNode {
   const children = SEEDS.groups.filter((g) => g.section === id).map((g): TaxonomyNode => ({
-    id: g.id, name: g.name, filter: remit(g), ...(g.sourceUrl ? { sourceUrl: g.sourceUrl } : {}),
+    id: g.id, name: g.name, filter: remit(g), ...(g.catchAll ? { catchAll: true } : {}), ...(g.sourceUrl ? { sourceUrl: g.sourceUrl } : {}),
   }));
   if (children.length === 0) throw new Error(`specialist-groups.seeds.json: no groups in section ${id}`);
   return { id, name: "SSC Specialist Groups", filter: { taxonGroups }, children };

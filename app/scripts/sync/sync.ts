@@ -66,7 +66,7 @@ import { MATCHING_CASES } from "./checks/fixtures/matching";
 import { buildReviewLinks } from "./checks/review-links";
 import { compare } from "./checks/compare";
 import { ensureBaseline, prodSync } from "./checks/baseline";
-import { BUILD_DIR, PUBLISH_DIR, REVIEW_DIR, WORKING_DIR, tables, parquet } from "./paths";
+import { BUILD_DIR, PUBLISH_DIR, REVIEW_DIR, WORKING_DIR, dbtDir, tables, parquet } from "./paths";
 import { openDuckDB, rows } from "./sql";
 
 const APP = path.join(__dirname, "..", "..");
@@ -122,12 +122,21 @@ export async function sync(opts: { from?: Stage; skipCompare?: boolean; baseline
       `Run from sources, or pin the build's XR (COL_XR_DATASET).`);
   }
   // The rank aliases come from the app's code, not the data, so they are written
-  // every run, as dbt reads the remit seeds every run: an edited remit takes effect
-  // whatever --from says. sync.json records which rules it was (the build checks it).
+  // every run, as dbt reads the remit seeds every run it builds: an edited remit
+  // takes effect from any stage up to precomputed. sync.json records the rules the
+  // build's lists were made from (the deploy build checks it); --from checks
+  // reuses those lists, so it refuses rules they weren't made from.
   await buildRankAliases(T.rankAliases);
   const seeds = readSpecialistGroupSeeds();
   if (seeds.rulesHash !== SEEDS_JSON_HASH) {
     throw new Error("sync: src/config/specialist-groups.seeds.json is behind the Specialist Group seeds; run `npm run seeds:json`");
+  }
+  const rulesFile = path.join(dbtDir(BUILD_DIR), "specialist-group-rules.txt");
+  if (!runs("precomputed")) {
+    const built = fs.existsSync(rulesFile) ? fs.readFileSync(rulesFile, "utf-8").trim() : "(not recorded)";
+    if (built !== seeds.rulesHash) {
+      throw new Error(`sync: the build's lists were made from Specialist Group rules ${built}, the seeds are ${seeds.rulesHash}; run from precomputed`);
+    }
   }
   manifest.specialist_group_rules = seeds.rulesHash;
   done();
@@ -170,6 +179,7 @@ export async function sync(opts: { from?: Stage; skipCompare?: boolean; baseline
     // seconds, and each model reads the ones before it.
     done = step("3 count, 4 lists, 5 precomputed SQL (dbt)");
     runDbt({ buildDir: BUILD_DIR, today: new Date().toISOString().slice(0, 10) });
+    fs.writeFileSync(rulesFile, `${seeds.rulesHash}\n`);
     await exportDbtTables(T, BUILD_DIR);
     // assessed.parquet's columns for each region, from the global rows it reuses.
     await buildRegionalAssessed({ regionalAssessments: T.regionalAssessments, assessed: T.assessed }, { assessed: T.regionalAssessed, history: T.regionalHistory });
