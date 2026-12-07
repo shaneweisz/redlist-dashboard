@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useAnchoredPopover } from "@/hooks/useAnchoredPopover";
 
 /**
  * Wraps a photo with its credit, which the photo's licence requires wherever
@@ -9,25 +10,29 @@ import { createPortal } from "react-dom";
  * always, smaller and fainter, on touchscreens, which have no hover) that
  * opens the credit text when clicked. Clicking elsewhere or pressing Escape closes it.
  *
- * Hover handlers for the photo (e.g. an enlarged preview) go on this wrapper
- * rather than the <img>, so moving onto the © doesn't count as leaving it.
+ * With `expandSrc` the photo itself is a button (a magnifier for a cursor)
+ * that opens a larger version beside it, with its caption and credit below:
+ * by a click, never on hover, so passing over a list of photos opens nothing.
  */
 export default function PhotoCredit({
   credit,
   children,
   className = "",
   iconSize = 16,
-  onMouseEnter,
-  onMouseLeave,
+  expandSrc,
+  caption,
 }: {
   credit: string | null | undefined;
   children: React.ReactNode;
   className?: string;
   /** Diameter of the © badge, in px. Smaller for tiny thumbnails. */
   iconSize?: number;
-  onMouseEnter?: (e: React.MouseEvent<HTMLSpanElement>) => void;
-  onMouseLeave?: (e: React.MouseEvent<HTMLSpanElement>) => void;
+  /** A larger version of the photo, shown when the photo is clicked. */
+  expandSrc?: string | null;
+  /** A line under the larger version, above its credit (e.g. the species' name). */
+  caption?: React.ReactNode;
 }) {
+  const { anchorRef: photoRef, popRef: bigRef, open: bigOpen, style: bigStyle, toggle: toggleBig } = useAnchoredPopover<HTMLButtonElement, HTMLSpanElement>(288);
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<{ top?: number; bottom?: number; left: number; maxWidth: number } | null>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -52,21 +57,38 @@ export default function PhotoCredit({
     };
   }, [open]);
 
-  if (!credit) {
-    return (
-      <span className={`relative inline-block ${className}`} onMouseEnter={onMouseEnter} onMouseLeave={onMouseLeave}>
+  const photo = !expandSrc ? children : (
+    <>
+      <button
+        ref={photoRef}
+        type="button"
+        aria-label="Enlarge the photo"
+        aria-expanded={bigOpen}
+        // The photo often sits inside a clickable row: don't trigger it.
+        onClick={(e) => { e.stopPropagation(); e.preventDefault(); toggleBig(); }}
+        className={`block rounded ${bigOpen ? "cursor-zoom-out" : "cursor-zoom-in"}`}
+      >
         {children}
-      </span>
-    );
+      </button>
+      {bigOpen && bigStyle && typeof document !== "undefined" && createPortal(
+        <span ref={bigRef} style={bigStyle} onClick={(e) => e.stopPropagation()}
+          className="block rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-1 shadow-2xl">
+          <img src={expandSrc} alt="" className="block w-full h-auto min-h-24 rounded bg-zinc-100 dark:bg-zinc-800" />
+          {caption && <span className="block px-1 pt-1 text-xs text-zinc-700 dark:text-zinc-300">{caption}</span>}
+          {credit && <span className="block px-1 py-0.5 text-[10px] leading-snug text-zinc-500 dark:text-zinc-400">{credit}</span>}
+        </span>,
+        document.body
+      )}
+    </>
+  );
+
+  if (!credit) {
+    return <span className={`relative inline-block ${className}`}>{photo}</span>;
   }
 
   return (
-    <span
-      className={`group/credit relative inline-block ${className}`}
-      onMouseEnter={onMouseEnter}
-      onMouseLeave={onMouseLeave}
-    >
-      {children}
+    <span className={`group/credit relative inline-block ${className}`}>
+      {photo}
       <button
         ref={buttonRef}
         type="button"
@@ -76,8 +98,6 @@ export default function PhotoCredit({
           // The photo often sits inside a clickable row: don't trigger it.
           e.stopPropagation();
           e.preventDefault();
-          // Opening the credit replaces any hover preview of the photo.
-          onMouseLeave?.(e as unknown as React.MouseEvent<HTMLSpanElement>);
           const r = e.currentTarget.getBoundingClientRect();
           // Starts at the ©'s left edge and runs right, kept inside the
           // window; below the ©, or above it near the bottom of the screen.

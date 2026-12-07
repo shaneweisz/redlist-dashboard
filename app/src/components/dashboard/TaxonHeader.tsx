@@ -8,7 +8,6 @@ import { FaInfoCircle } from "react-icons/fa";
 import { findNode } from "@/lib/taxonomy-utils";
 import { isScopeLayout } from "@/hooks/useFilterParams";
 
-import { showImagePreview, hideImagePreview } from "@/components/redlist/tooltips";
 import { NE_COUNT_NOTE } from "@/lib/dashboard/values";
 import {  } from "@/components/dashboard/parts";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
@@ -122,11 +121,10 @@ export function TaxonHeader({ compact = false, row = false }: { compact?: boolea
           <PhotoCredit
             credit={taxonPhoto.credit}
             className="flex-shrink-0"
-            // Same enlarged hover preview as the species header's photo.
-            onMouseEnter={(e) => showImagePreview(e.currentTarget.getBoundingClientRect(), taxonPhoto.url)}
-            onMouseLeave={hideImagePreview}
+            // Clicked, it opens larger, as a species' photo does.
+            expandSrc={taxonPhoto.url}
           >
-            <img src={taxonPhoto.url} alt="" className="block w-20 h-20 object-cover rounded cursor-pointer hover:ring-2 hover:ring-zinc-400" />
+            <img src={taxonPhoto.url} alt="" className="block w-20 h-20 object-cover rounded hover:ring-2 hover:ring-zinc-400" />
           </PhotoCredit>
         ) : (
           <div className="w-20 h-20 bg-zinc-100 dark:bg-zinc-800 rounded flex items-center justify-center flex-shrink-0">

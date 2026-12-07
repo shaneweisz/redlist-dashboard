@@ -12,7 +12,7 @@ import { REVISION_REASON_SUMMARY, revisionReasons, isFlagged, colTaxonUrl } from
 import { explainCriteria } from "@/lib/criteria";
 import { isOutdated } from "@/lib/outdated";
 
-import { showImagePreview, hideImagePreview, HoverTooltip, SelectableHoverTooltip } from "@/components/redlist/tooltips";
+import { HoverTooltip, SelectableHoverTooltip } from "@/components/redlist/tooltips";
 import { MatchFlag, prefetchColProvenance, RevisionTooltipContent } from "@/components/redlist/revision-tooltips";
 import { compactCount, speciesRowFacts, type Species } from "@/lib/dashboard/values";
 import { LiteratureCount, Spinner, TABLE_NUMBER_LINK } from "@/components/dashboard/parts";
@@ -87,17 +87,13 @@ export function SpeciesRow({ s, condensed = false }: { s: Species; condensed?: b
               credit={details.inatDefaultImage.attribution}
               className="flex-shrink-0"
               iconSize={12}
-              onMouseEnter={(e) => showImagePreview(
-                e.currentTarget.getBoundingClientRect(),
-                details.inatDefaultImage?.mediumUrl || details.inatDefaultImage?.squareUrl || "",
-                true,
-              )}
-              onMouseLeave={hideImagePreview}
+              expandSrc={details.inatDefaultImage.mediumUrl || details.inatDefaultImage.squareUrl}
+              caption={<><i>{s.scientific_name}</i>{s.common_name ? ` · ${s.common_name}` : ""}</>}
             >
               <img
                 src={details.inatDefaultImage.squareUrl}
                 alt=""
-                className="block w-8 h-8 md:w-10 md:h-10 object-cover rounded cursor-pointer hover:ring-2 hover:ring-red-400"
+                className="block w-8 h-8 md:w-10 md:h-10 object-cover rounded hover:ring-2 hover:ring-red-400"
               />
             </PhotoCredit>
           ) : (

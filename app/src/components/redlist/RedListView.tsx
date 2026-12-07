@@ -46,14 +46,6 @@ export default function RedListView(props: RedListViewProps = {}) {
     return (
       <DashboardContext.Provider value={dashboard}>
         <PanesLayout />
-        {/* Fixed image preview portal */}
-        <div
-          id="image-preview"
-          className="fixed z-[9999] w-48 h-48 rounded shadow-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 pointer-events-none overflow-hidden"
-          style={{ display: 'none' }}
-        >
-          <img alt="" className="block w-48 h-48 object-cover" />
-        </div>
       </DashboardContext.Provider>
     );
   }
@@ -146,15 +138,6 @@ export default function RedListView(props: RedListViewProps = {}) {
       ))}
 
       <TriageModal />
-
-      {/* Fixed image preview portal */}
-      <div
-        id="image-preview"
-        className="fixed z-[9999] w-48 h-48 rounded shadow-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 pointer-events-none overflow-hidden"
-        style={{ display: 'none' }}
-      >
-        <img alt="" className="block w-48 h-48 object-cover" />
-      </div>
     </div>
     {/* Capped, the cell ends where the table does, so the sticky panel stops level with it. */}
     {summaryTriage && triageSidebarShown ? <div className="relative" style={summaryCapped ? { height: summaryBox!.top + summaryBox!.height } : undefined}><TriageSidebar /></div> : <TriageSidebar />}

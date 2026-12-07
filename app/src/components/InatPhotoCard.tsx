@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useRef } from "react";
 import { createPortal } from "react-dom";
 import { formatLicense } from "@/lib/image-credit";
+import { useAnchoredPopover } from "@/hooks/useAnchoredPopover";
 
 export interface InatObservation {
   url: string;
@@ -110,39 +111,21 @@ function InatAudioCard({ obs, idx, onHover, onLeave }: { obs: InatObservation; i
   );
 }
 
-// iNat photo thumbnail with hover preview using portal (desktop only)
+/** The 500px version of an iNaturalist photo, for its enlarged view. */
+function getMediumUrl(url: string): string {
+  return url.replace(/\/original\./, '/medium.');
+}
+
+/**
+ * An iNaturalist observation's photo as a thumbnail. Clicked (its cursor a
+ * magnifier), it opens larger beside it, through a portal, with the
+ * observation's date, observer, place and licence and a link to it on
+ * iNaturalist; nothing opens on hover. `onHover` / `onLeave` are the
+ * caller's (the map marks the observation's point).
+ */
 export function InatPhotoWithPreview({ obs, idx, onHover, onLeave }: { obs: InatObservation; idx: number; onHover?: () => void; onLeave?: () => void }) {
-  const [isHovered, setIsHovered] = useState(false);
-  const [position, setPosition] = useState({ anchorTop: 0, left: 0, showBelow: false });
-  const [isTouchDevice, setIsTouchDevice] = useState(false);
-  const thumbRef = useRef<HTMLDivElement>(null);
+  const { anchorRef, popRef, open, style, toggle } = useAnchoredPopover<HTMLButtonElement, HTMLDivElement>(288);
   const hasAudio = !!obs.audioUrl;
-
-  useEffect(() => {
-    setIsTouchDevice('ontouchstart' in window || navigator.maxTouchPoints > 0); // eslint-disable-line react-hooks/set-state-in-effect -- detect on mount
-  }, []);
-
-  useEffect(() => {
-    if (isHovered && thumbRef.current && !isTouchDevice) {
-      const rect = thumbRef.current.getBoundingClientRect();
-      const viewportWidth = window.innerWidth;
-      const previewWidth = 208;
-
-      // Center horizontally on the thumbnail
-      let left = rect.left + rect.width / 2 - previewWidth / 2;
-      if (left < 8) left = 8;
-      if (left + previewWidth > viewportWidth - 8) {
-        left = viewportWidth - 8 - previewWidth;
-      }
-
-      // Prefer showing below; only show above if not enough room below
-      const previewHeight = 280;
-      const showBelow = rect.bottom + previewHeight + 8 < window.innerHeight;
-      const anchorTop = showBelow ? rect.bottom + 4 : rect.top - 4;
-
-      setPosition({ anchorTop, left, showBelow });
-    }
-  }, [isHovered, isTouchDevice, hasAudio]);
 
   // If this is an audio-only observation (no image), render the audio card
   if (!obs.imageUrl && obs.audioUrl) {
@@ -150,89 +133,80 @@ export function InatPhotoWithPreview({ obs, idx, onHover, onLeave }: { obs: Inat
   }
 
   return (
-    <div
-      ref={thumbRef}
-      className="aspect-[3/4] sm:aspect-square relative"
-      onMouseEnter={() => { if (!isTouchDevice) setIsHovered(true); onHover?.(); }}
-      onMouseLeave={() => { setIsHovered(false); onLeave?.(); }}
-    >
-      <a
-        href={obs.url}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="block w-full h-full"
-      >
-        {obs.imageUrl ? (
+    <div className="aspect-[3/4] sm:aspect-square relative" onMouseEnter={onHover} onMouseLeave={onLeave}>
+      {obs.imageUrl ? (
+        <button
+          ref={anchorRef}
+          type="button"
+          onClick={(e) => { e.stopPropagation(); toggle(); }}
+          aria-expanded={open}
+          aria-label={`Enlarge iNaturalist observation ${idx + 1}`}
+          className={`block w-full h-full ${open ? "cursor-zoom-out" : "cursor-zoom-in"}`}
+        >
           <img
             src={getThumbUrl(obs.imageUrl)}
             alt={`iNaturalist observation ${idx + 1}`}
-            className={`w-full h-full object-cover rounded ring-1 ring-zinc-200 dark:ring-zinc-700 transition-all ${isHovered ? 'ring-2 ring-blue-500' : ''}`}
+            className={`w-full h-full object-cover rounded transition-all ${open ? "ring-2 ring-blue-500" : "ring-1 ring-zinc-200 dark:ring-zinc-700 hover:ring-2 hover:ring-blue-500"}`}
           />
-        ) : (
+        </button>
+      ) : (
+        // Nothing to enlarge: the tile is the link to the observation.
+        <a href={obs.url} target="_blank" rel="noopener noreferrer" className="block w-full h-full">
           <div className="w-full h-full bg-zinc-100 dark:bg-zinc-800 rounded flex items-center justify-center text-zinc-400 text-xs">
             ?
           </div>
-        )}
-      </a>
+        </a>
+      )}
       {/* Audio badge for observations that have both image and audio */}
       {hasAudio && obs.imageUrl && (
-        <div className="absolute bottom-1 right-1 bg-black/60 rounded-full p-1" title="Has audio">
+        <div className="absolute bottom-1 right-1 bg-black/60 rounded-full p-1 pointer-events-none" title="Has audio">
           <svg className="w-3 h-3 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M19.114 5.636a9 9 0 010 12.728M16.463 8.288a5.25 5.25 0 010 7.424M6.75 8.25l4.72-4.72a.75.75 0 011.28.53v15.88a.75.75 0 01-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.01 9.01 0 012.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75z" />
           </svg>
         </div>
       )}
-      {!isTouchDevice && isHovered && (obs.imageUrl || obs.audioUrl) && typeof document !== 'undefined' && createPortal(
-        <div
-          className="fixed z-[99999]"
-          style={{
-            top: position.anchorTop,
-            left: position.left,
-            ...(position.showBelow ? {} : { transform: 'translateY(-100%)' }),
-          }}
-          onMouseEnter={() => setIsHovered(true)}
-          onMouseLeave={() => setIsHovered(false)}
-        >
-          <div className="bg-white dark:bg-zinc-900 rounded-lg shadow-2xl border border-zinc-200 dark:border-zinc-700 overflow-hidden w-52">
-            {obs.imageUrl && (
-              <a href={obs.url} target="_blank" rel="noopener noreferrer">
-                <img
-                  src={obs.imageUrl}
-                  alt={`iNaturalist observation ${idx + 1}`}
-                  className="w-full hover:opacity-90 cursor-pointer"
-                />
-              </a>
+      {open && style && obs.imageUrl && typeof document !== 'undefined' && createPortal(
+        <div ref={popRef} style={style}
+          className="bg-white dark:bg-zinc-900 rounded-lg shadow-2xl border border-zinc-200 dark:border-zinc-700">
+          <a href={obs.url} target="_blank" rel="noopener noreferrer" title="Open this observation on iNaturalist">
+            <img
+              src={getMediumUrl(obs.imageUrl)}
+              alt={`iNaturalist observation ${idx + 1}`}
+              className="block w-full h-auto min-h-24 rounded-t-lg bg-zinc-100 dark:bg-zinc-800 hover:opacity-90"
+            />
+          </a>
+          {hasAudio && (
+            <div className="px-2 pt-2">
+              <audio
+                controls
+                preload="none"
+                className="w-full h-8"
+                aria-label={`Audio for observation ${idx + 1}`}
+              >
+                <source src={obs.audioUrl!} />
+              </audio>
+            </div>
+          )}
+          <div className="p-2 text-xs space-y-1">
+            {obs.date && (
+              <div className="text-zinc-500 dark:text-zinc-400">{obs.date}</div>
             )}
-            {hasAudio && (
-              <div className="px-2 pt-2">
-                <audio
-                  controls
-                  preload="none"
-                  className="w-full h-8"
-                  aria-label={`Audio for observation ${idx + 1}`}
-                >
-                  <source src={obs.audioUrl!} />
-                </audio>
+            {obs.observer && (
+              <div className="text-zinc-700 dark:text-zinc-300 truncate">
+                <span className="text-zinc-400">by</span> {obs.observer}
               </div>
             )}
-            <div className="p-2 text-xs space-y-1">
-              {obs.date && (
-                <div className="text-zinc-500 dark:text-zinc-400">{obs.date}</div>
-              )}
-              {obs.observer && (
-                <div className="text-zinc-700 dark:text-zinc-300 truncate">
-                  <span className="text-zinc-400">by</span> {obs.observer}
-                </div>
-              )}
-              {obs.location && (
-                <div className="text-zinc-600 dark:text-zinc-400 truncate" title={obs.location}>
-                  {obs.location}
-                </div>
-              )}
-              {obs.license && (
-                <div className="text-[9px] text-zinc-400">{formatLicense(obs.license)}</div>
-              )}
-            </div>
+            {obs.location && (
+              <div className="text-zinc-600 dark:text-zinc-400 truncate" title={obs.location}>
+                {obs.location}
+              </div>
+            )}
+            {obs.license && (
+              <div className="text-[9px] text-zinc-400">{formatLicense(obs.license)}</div>
+            )}
+            <a href={obs.url} target="_blank" rel="noopener noreferrer" className="inline-block text-blue-600 dark:text-blue-400 hover:underline">
+              View on iNaturalist ↗
+            </a>
           </div>
         </div>,
         document.body
