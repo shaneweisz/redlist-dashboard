@@ -29,7 +29,7 @@ function useSpeciesStepping() {
  *  list, the full width, and Close. ↑ and ↓ step too, unless the keys belong to a field or
  *  the map. */
 export function OneSpeciesHeader() {
-  const { paginatedSpecies, selectedSpeciesKey, setSelectedSpeciesKey, setSpeciesWide, sortedSpecies, speciesWide } = useDashboard();
+  const { closeDetail, paginatedSpecies, selectedSpeciesKey, setSelectedSpeciesKey, setSpeciesWide, sortedSpecies, speciesWide } = useDashboard();
   const { index, total, previous, next, goPrevious, goNext } = useSpeciesStepping();
   const s = paginatedSpecies.find((p) => p.species_key === selectedSpeciesKey) ?? sortedSpecies.find((p) => p.species_key === selectedSpeciesKey);
   useEffect(() => {
@@ -46,6 +46,18 @@ export function OneSpeciesHeader() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   });
+  // No species open (the last one was closed): the pane keeps its place,
+  // and the way back to the wide charts is asked for here.
+  if (selectedSpeciesKey == null) {
+    return (
+      <header className="shrink-0 flex items-center gap-2 min-h-11 px-3 py-1.5 border-b border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900">
+        <h2 className="text-sm text-zinc-500 dark:text-zinc-400">No species open</h2>
+        <button type="button" data-detail-close onClick={closeDetail} title="Close this pane and give the charts its room" className={`${BUTTON} ml-auto inline-flex items-center gap-1.5`}>
+          <LuMaximize2 className="w-3.5 h-3.5" aria-hidden /> Expand the charts
+        </button>
+      </header>
+    );
+  }
   return (
     <header className="shrink-0 flex items-center gap-2 min-h-11 px-3 py-1.5 border-b border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900">
       <div className="min-w-0 flex items-baseline gap-2">
@@ -67,8 +79,8 @@ export function OneSpeciesHeader() {
         {/* The species at the window's full width, the charts and the list
             folded to rails: in place of a separate fullscreen page. */}
         <button type="button" data-species-wide onClick={() => setSpeciesWide(!speciesWide)} aria-pressed={speciesWide}
-          title={speciesWide ? "Show the species list again" : "Give this species the full width"}
-          aria-label={speciesWide ? "Show the species list again" : "Give this species the full width"}
+          title={speciesWide ? "Leave full width" : "Give this species the full width"}
+          aria-label={speciesWide ? "Leave full width" : "Give this species the full width"}
           className={`${BUTTON} !px-1.5`}>
           {speciesWide ? <LuMinimize2 className="w-3.5 h-3.5" aria-hidden /> : <LuMaximize2 className="w-3.5 h-3.5" aria-hidden />}
         </button>
@@ -80,14 +92,16 @@ export function OneSpeciesHeader() {
 
 /** The open species' detail, filling the pane. */
 export function OneSpeciesBody() {
-  const { activeDetailTab, paginatedSpecies, selectedSpeciesKey, sortedSpecies, speciesDetails, speciesLoading, speciesWide } = useDashboard();
-  if (!selectedSpeciesKey) return null;
+  const { activeDetailTab, listFolded, paginatedSpecies, selectedSpeciesKey, sortedSpecies, speciesDetails, speciesLoading } = useDashboard();
+  if (!selectedSpeciesKey) {
+    return <div data-detail-empty className="h-full flex items-center justify-center px-6 text-center text-sm text-zinc-400 dark:text-zinc-500">Choose a species in the list to open it here.</div>;
+  }
   const s = paginatedSpecies.find((p) => p.species_key === selectedSpeciesKey) ?? sortedSpecies.find((p) => p.species_key === selectedSpeciesKey);
   const found = !!s;
-  // At full width the GBIF tab is the map's fullscreen arrangement (the map
-  // and the record list side by side, a divider between them), which fills
-  // the pane's height instead of scrolling in it.
-  const fill = speciesWide && activeDetailTab === "gbif" && !!s && !!speciesRowFacts(s, speciesDetails[s.species_key]?.gbifUrl).gbifSpeciesKey;
+  // With the list folded away the GBIF tab is the map's fullscreen
+  // arrangement (the map and the record list side by side, a divider
+  // between them), which fills the pane's height instead of scrolling in it.
+  const fill = listFolded && activeDetailTab === "gbif" && !!s && !!speciesRowFacts(s, speciesDetails[s.species_key]?.gbifUrl).gbifSpeciesKey;
   if (!found) {
     return (
       <div className="h-full flex items-center justify-center text-sm text-zinc-500 dark:text-zinc-400">

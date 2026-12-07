@@ -1,6 +1,6 @@
 "use client";
 
-import { LuChartBar, LuList, LuPanelLeftClose, LuPanelLeftOpen } from "react-icons/lu";
+import { LuChartBar, LuList, LuMaximize2, LuPanelLeftClose, LuPanelLeftOpen } from "react-icons/lu";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { TaxonHeader } from "@/components/dashboard/TaxonHeader";
 import { FilterCharts } from "@/components/dashboard/FilterCharts";
@@ -54,40 +54,46 @@ function ChartsRailTaxon() {
  * species they leave as a list in a column, and one species while one is
  * open, at the list's right. Beside an open species the charts are one
  * narrow column, which folds to a rail (always the rail in a window without
- * the room); a species given the full width has the list as a rail too.
+ * the room), and the list folds to a rail of its own; a species given the
+ * full width has both as rails.
  * What each pane holds is the classic page's own components in their compact
  * forms.
  */
 export function PanesLayout() {
   const {
-    chartsFoldable, chartsFolded, isNewAssessments, selectedSpeciesKey, setChartsFolded,
-    setSelectedSpeciesKey, setSpeciesWide, speciesWide, totalFiltered,
+    chartsFoldable, chartsFolded, closeDetail, detailShown, isNewAssessments, listFolded, selectedSpeciesKey,
+    setChartsFolded, setListFolded, totalFiltered,
   } = useDashboard();
-  const speciesOpen = selectedSpeciesKey != null;
   // Where the column can show, the rail brings it back beside the species;
-  // where it cannot, the charts come back by closing the species.
-  const railLabel = chartsFoldable ? "Show the charts" : "Close the species and show the charts";
+  // where it cannot, the charts come back by closing the species' pane.
+  const railLabel = chartsFoldable ? "Show the charts" : selectedSpeciesKey != null ? "Close the species and show the charts" : "Show the charts";
+  const CORNER = "p-1 rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800";
   const slots: PaneSlot[] = [
     {
       id: "charts",
       label: "Charts",
       narrow: CHARTS_COLUMN,
       rail: (
-        // From a species at full width it brings the list back with it.
         <Rail data-charts-rail label={railLabel}
-          onClick={() => { if (chartsFoldable) { setChartsFolded(false); setSpeciesWide(false); } else setSelectedSpeciesKey(null); }}>
+          onClick={() => { if (chartsFoldable) setChartsFolded(false); else closeDetail(); }}>
           <ChartsRailTaxon />
         </Rail>
       ),
       render: (size) => (
         <div className="@container relative p-2 space-y-2">
-          {/* The column's way to the rail, in the header card's corner. */}
+          {/* In the header card's corner: the column's way back to the wide
+              charts (which closes the species' pane), and its way to the rail. */}
           {size === "narrow" && (
-            <button type="button" data-charts-fold onClick={() => setChartsFolded(true)}
-              title="Fold the charts to a rail" aria-label="Fold the charts to a rail"
-              className="absolute z-10 top-3.5 right-3.5 p-1 rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800">
-              <LuPanelLeftClose className="w-3.5 h-3.5" aria-hidden />
-            </button>
+            <div className="absolute z-10 top-3.5 right-3.5 flex gap-1">
+              <button type="button" data-charts-expand onClick={closeDetail}
+                title="Expand the charts (closes the species pane)" aria-label="Expand the charts (closes the species pane)" className={CORNER}>
+                <LuMaximize2 className="w-3.5 h-3.5" aria-hidden />
+              </button>
+              <button type="button" data-charts-fold onClick={() => setChartsFolded(true)}
+                title="Fold the charts to a rail" aria-label="Fold the charts to a rail" className={CORNER}>
+                <LuPanelLeftClose className="w-3.5 h-3.5" aria-hidden />
+              </button>
+            </div>
           )}
           <TaxonHeader compact row={size === "open"} />
           <FilterCharts compact rows={size === "open"} />
@@ -102,14 +108,14 @@ export function PanesLayout() {
       // that name column mostly empty; at its least beside an open species,
       // which needs the width more. Species awaiting assessment have two
       // more columns (the literature counts), and the room for them.
-      width: speciesOpen ? (isNewAssessments ? "32rem" : "28rem")
+      width: detailShown ? (isNewAssessments ? "32rem" : "28rem")
         : isNewAssessments ? "clamp(32rem, 40vw, 36rem)" : "clamp(28rem, 40vw, 32rem)",
-      // The rail of a species at full width: how many species the list
-      // holds and the filters that leave them.
+      // The list's rail: how many species it holds and the filters that
+      // leave them.
       rail: (
-        <Rail data-species-rail label="Show the species list" onClick={() => setSpeciesWide(false)}>
+        <Rail data-species-rail label="Show the species list" onClick={() => setListFolded(false)}>
           <LuList className="w-4 h-4 shrink-0" aria-hidden />
-          <span className={RAIL_NAME}>Species · {totalFiltered.toLocaleString()}</span>
+          <span className={`${RAIL_NAME} text-zinc-800 dark:text-zinc-200`}>{totalFiltered.toLocaleString()} species</span>
           <RailFilterPills />
         </Rail>
       ),
@@ -123,5 +129,5 @@ export function PanesLayout() {
       render: () => <OneSpeciesBody />,
     },
   ];
-  return <PanesShell bar={<PanesBar />} sizes={paneSizes(speciesOpen, chartsFolded, speciesWide)} slots={slots} />;
+  return <PanesShell bar={<PanesBar />} sizes={paneSizes(detailShown, chartsFolded, listFolded)} slots={slots} />;
 }

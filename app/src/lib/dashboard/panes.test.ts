@@ -14,13 +14,16 @@ describe("paneSizes", () => {
     expect(paneSizes(true, true)).toEqual({ charts: "rail", species: "open", one: "open" });
   });
 
-  it("keeps the charts open while no species is, folded or not", () => {
+  it("keeps the charts open while the species pane is not shown, folded or not", () => {
     expect(paneSizes(false, true)).toEqual({ charts: "open", species: "open", one: "absent" });
     expect(paneSizes(false, false, true)).toEqual({ charts: "open", species: "open", one: "absent" });
   });
 
-  it("folds the charts and the list to rails for a species given the full width", () => {
-    expect(paneSizes(true, false, true)).toEqual({ charts: "rail", species: "rail", one: "open" });
+  it("folds the list to a rail beside an open species, with the charts as they are", () => {
+    expect(paneSizes(true, false, true)).toEqual({ charts: "narrow", species: "rail", one: "open" });
+  });
+
+  it("has the charts and the list both rails for a species at full width", () => {
     expect(paneSizes(true, true, true)).toEqual({ charts: "rail", species: "rail", one: "open" });
   });
 });
