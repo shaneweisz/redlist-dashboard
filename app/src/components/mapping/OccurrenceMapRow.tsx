@@ -3,11 +3,10 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
-import { loadMapGL } from "@/lib/mapping/load-map";
 import Link from "next/link";
 import type { MapRef, ViewStateChangeEvent, MapLayerMouseEvent, MapTouchEvent } from "react-map-gl/maplibre";
 import { InatObservation, getThumbUrl, InatPhotoWithPreview } from "@/components/InatPhotoCard";
-import { type QualityFlag, QUALITY_FLAG_LABELS, QUALITY_FLAG_DESCRIPTIONS, QUALITY_FLAG_SOURCES } from "@/lib/mapping/quality-flags";
+import { type QualityFlag, QUALITY_FLAG_LABELS } from "@/lib/mapping/quality-flags";
 import {
   buildUncertaintyRings,
   dateToColor,
@@ -19,17 +18,9 @@ import {
   UNCERTAINTY_RING_MAX_M,
 } from "@/lib/mapping/occurrence-style";
 import {
-  classifyOccurrence,
-  defaultAppliedChecks,
-  defaultCheckedTypes,
-  filterRowCounts,
   formatBasis,
-  GBIF_BASIS_OF_RECORD,
   isOutsideNativeRange,
   isVascularPlantTaxonGroup,
-  passesRecordFilters,
-  type RecordFilters,
-  type RecordTypeKey,
 } from "@/lib/mapping/record-filter";
 import { fetchInstitutionName, knownInstitutionName } from "@/lib/mapping/grscicoll";
 import { duplicateOf } from "@/lib/mapping/georeferences";
@@ -58,30 +49,21 @@ import ListZoomControl, { LIST_ZOOM_DEFAULT } from "@/components/mapping/ListZoo
 import CompilerDialog from "@/components/mapping/CompilerDialog";
 import NearbySpeciesPanel from "@/components/mapping/NearbySpeciesPanel";
 import {
-  NEARBY_RADIUS_DEFAULT,
   NEARBY_SEARCH_COLOR,
-  NEARBY_PICKED_COLORS,
-  NEARBY_MAX_PICKED,
-  snapRadiusKm,
-  NEARBY_MAX_SEARCHES,
-  encodeNearbySearches,
-  decodeNearbySearches,
   groupNearbyFeatures,
   type NearbyPoint,
-  type NearbyRadiusKm,
 } from "@/lib/mapping/nearby-species";
-import { haversineMetres } from "@/lib/mapping/geo-distance";
 import { nearbyPointFields } from "@/lib/mapping/nearby-point-fields";
 import { BASEMAP_STYLES, type BasemapKey } from "@/lib/mapping/basemaps";
 import MapGeoreferenceEditor from "./MapGeoreferenceEditor";
-import type { OccurrenceFeature as OccurrenceFeatureType } from "./OccurrenceListTable";
+import { type OccurrenceFeature } from "@/lib/mapping/occurrence-types";
 import { isGeoreferenceable } from "./OccurrenceListTable";
 import { ELEVATION_ATTRIBUTION, elevationAt, formatElevation } from "@/lib/mapping/elevation";
 import { effortGroupFor } from "@/lib/mapping/sampling-effort";
 import {
   taxonGroups, groupKeyOf, groupNote, isClaimed, shapeSdf, shapeSvgPath,
   ALL_SHAPES, LEGEND_BOX, OTHER_SHAPE, SHAPE_IMAGE_PREFIX, HOLLOW_IMAGE_PREFIX, SHAPE_RADIUS, contextGroups, contextNote,
-  type ContextTaxon, type CountedTaxon, type Shape, type TaxonGroup,
+  type ContextTaxon, type Shape, type TaxonGroup,
 } from "@/lib/mapping/occurrence-taxa-groups";
 import { formatDistance, pathLengthMetres } from "@/lib/mapping/geo-distance";
 import {
@@ -100,14 +82,25 @@ import {
   type PointFileComparison,
   type PointFileImport,
 } from "@/lib/mapping/iucn-point-file";
-import { createEditRecovery, type EditRecovery } from "@/lib/mapping/edit-recovery";
+import { Layer, MapGL, MapLayerSlots, MapLibreMarker, MapPopup, ScaleControl, Source } from "./map-gl";
+import { MyLocationMarker, NearbyPointsLayer, NearbyRingLayers } from "./NearbyLayers";
+import { BasemapPicker, LocateButton } from "./MapCornerControls";
+import { beginRadiusDrag } from "@/lib/mapping/radius-drag";
 import { useAssessorEdits } from "@/hooks/mapping/useAssessorEdits";
+import { useRecordFilters } from "@/hooks/mapping/useRecordFilters";
+import { nearbyLayerKey, useNearbySearches } from "@/hooks/mapping/useNearbySearches";
+import {
+  BASIS_OF_RECORD_LOAD_MORE_BATCH,
+  OVERALL_LOAD_MORE_BATCH,
+  SAMPLE_SIZE,
+  useOccurrenceData,
+} from "@/hooks/mapping/useOccurrenceData";
 import { useMapOverlays } from "@/hooks/mapping/useMapOverlays";
 import { useDismissOnOutsideClick } from "@/hooks/mapping/useDismissOnOutsideClick";
 import MapOverlayMenu from "./overlays/MapOverlayMenu";
 import MapOverlayLegend from "./overlays/MapOverlayLegend";
 import SourceCitation from "./overlays/SourceCitation";
-import { MAP_LAYER_SLOTS, slotId } from "./overlays/layer-slots";
+import { slotId } from "./overlays/layer-slots";
 import {
   b1Threshold,
   b2Threshold,
@@ -125,31 +118,8 @@ import {
 // Fixed page size for iNat photo grid (2 columns x 5 rows)
 const INAT_PAGE_SIZE = 10;
 
-// Dynamically import MapLibre GL components
-const MapGL = dynamic(
-  loadMapGL,
-  { ssr: false }
-);
-const Source = dynamic(
-  () => import("react-map-gl/maplibre").then((mod) => mod.Source),
-  { ssr: false }
-);
-const Layer = dynamic(
-  () => import("react-map-gl/maplibre").then((mod) => mod.Layer),
-  { ssr: false }
-);
-const MapLibreMarker = dynamic(
-  () => import("react-map-gl/maplibre").then((mod) => mod.Marker),
-  { ssr: false }
-);
-const ScaleControl = dynamic(
-  () => import("react-map-gl/maplibre").then((mod) => mod.ScaleControl),
-  { ssr: false }
-);
-const MapPopup = dynamic(
-  () => import("react-map-gl/maplibre").then((mod) => mod.Popup),
-  { ssr: false }
-);
+// Client-only pieces, each loaded when first shown. The map's own (MapGL,
+// Source, Layer and the rest) come from ./map-gl.
 const MapImageTooltip = dynamic(
   () => import("./MapImageTooltip"),
   { ssr: false }
@@ -206,7 +176,6 @@ interface CountryPolygon {
 // The occurrence record shape is shared with the list view (which renders the
 // same records as table rows, including the Darwin Core fields a map dot has
 // nowhere to show), so it lives there.
-type OccurrenceFeature = OccurrenceFeatureType;
 
 /**
  * The assessor's own point on the map.
@@ -298,47 +267,6 @@ const UNCERTAINTY_OPTIONS = [
  */
 const UNCERTAINTY_RING_COLOR = "#334155";
 
-/**
- * One "what is near here" question: where it was asked, how wide, and of what.
- *
- * Its id is what the tab, the map's pin and the drawn layers all key off, so a
- * search can be closed or reordered without any of them following a position.
- */
-type NearbySearch = {
-  id: string;
-  lat: number;
-  lng: number;
-  /** The record it was opened from, named in the panel. "" when it was ground. */
-  recordName: string;
-  radiusKm: NearbyRadiusKm;
-  /** The neighbours this question has put on the map. */
-  picked: { key: string; name: string; commonName: string | null }[];
-};
-
-/**
- * What one drawn species is called on the map: the search, its radius and the
- * species. The radius is part of it because a species' records within 10 km are
- * a different set from its records within 50, and both are worth keeping.
- */
-function nearbyLayerKey(search: { id: string; radiusKm: number }, speciesKey: string) {
-  return `${search.id}|${search.radiusKm}|${speciesKey}`;
-}
-
-/** The set without a key — the same set when it never held it, so React can skip the render. */
-function withoutKey(set: Set<string>, key: string): Set<string> {
-  if (!set.has(key)) return set;
-  const next = new Set(set);
-  next.delete(key);
-  return next;
-}
-
-// How many records the first sample of each record set asks for. More of one
-// record type, or of everything, comes from the "load more" controls.
-const SAMPLE_SIZE = 300;
-
-// How many additional records to fetch per "Load more" click on a Basis of Record row.
-const BASIS_OF_RECORD_LOAD_MORE_BATCH = 200;
-
 // An even split between the map and the list, and the bounds the divider can
 // be dragged between — enough map to stay a map, enough list to stay a list.
 // Even rather than map-weighted: side by side, the list is a sixteen-column
@@ -346,35 +274,6 @@ const BASIS_OF_RECORD_LOAD_MORE_BATCH = 200;
 const FULLSCREEN_DEFAULT_MAP_PCT = 50;
 const FULLSCREEN_MIN_MAP_PCT = 20;
 const FULLSCREEN_MAX_MAP_PCT = 85;
-
-// How many additional records to fetch per click of the general "Load N more" button
-// next to the "Loaded X of Y" badge (all basis-of-record categories together).
-const OVERALL_LOAD_MORE_BATCH = 200;
-
-/** How many edited records to ask back by id at once; the route caps at 100. */
-const EDITED_IDS_PER_REQUEST = 100;
-
-/** What /api/occurrences answers with, as far as the map reads it. */
-interface OccurrencesResponse {
-  features?: OccurrenceFeature[];
-  metadata?: {
-    total?: number | null;
-    bbox?: [number, number, number, number] | null;
-    totals?: { mapped: number; issue: number; missing: number } | null;
-    taxa?: { counted: CountedTaxon[]; context: ContextTaxon[] } | null;
-    taxonTotals?: Record<string, number>;
-  };
-}
-
-/**
- * One request to /api/occurrences. Rejects on an error status: the route's
- * error body is JSON too, and read as an answer it is "no records".
- */
-async function fetchOccurrences(params: URLSearchParams, signal?: AbortSignal): Promise<OccurrencesResponse> {
-  const res = await fetch(`/api/occurrences?${params}`, { signal });
-  if (!res.ok) throw new Error(`occurrences HTTP ${res.status}`);
-  return res.json();
-}
 
 interface RecordTypeBreakdown {
   humanObservation: number;
@@ -499,39 +398,10 @@ export default function OccurrenceMapRow({
   dashboardSpeciesKey,
   onEmpty,
 }: OccurrenceMapRowProps) {
-  const [occurrences, setOccurrences] = useState<OccurrenceFeature[]>([]);
   const [breakdown, setBreakdown] = useState<RecordTypeBreakdown | null>(null);
-  const [loadingOccurrences, setLoadingOccurrences] = useState(true);
   const [loadingBreakdown, setLoadingBreakdown] = useState(true);
 
-  const [checkedTypes, setCheckedTypes] = useState(() => defaultCheckedTypes());
-
-  // Advanced filter state
-  const [maxUncertainty, setMaxUncertainty] = useState<number | null>(null);
-  // Custom max-uncertainty entry, shown instead of the preset <select> when active
-  const [customUncertaintyMode, setCustomUncertaintyMode] = useState(false);
-  const [customUncertaintyInput, setCustomUncertaintyInput] = useState("");
-  // Date-range filter — client-side, narrows the *already-loaded* sample to an
-  // eventDate window. null means "no restriction on that end" (mirrors
-  // maxUncertainty's null-means-off pattern); both start null so the slider's
-  // handles sit at the full loaded range until the user actually drags one.
-  const [dateRangeFrom, setDateRangeFrom] = useState<string | null>(null);
-  const [dateRangeTo, setDateRangeTo] = useState<string | null>(null);
-  // Coordinate-cleaning checks (zero/equal coords, GBIF HQ, duplicates — see
-  // src/lib/mapping/coordinate-cleaning.ts), individually toggleable. Default all off —
-  // opt-in, since these are plausibility heuristics with real false-positive risk
-  // (documented per-check), not the same as GBIF's own hasGeospatialIssue=false
-  // parsing-error filter, which stays on unconditionally upstream of this. No
-  // exceptions: not even null island or exact duplicates are trimmed before the
-  // assessor asks, so the viewer opens on everything GBIF holds for the species.
-  const [appliedChecks, setAppliedChecks] = useState<Record<QualityFlag, boolean>>(() =>
-    defaultAppliedChecks()
-  );
-  // Native range only — hide occurrences reported in a country outside this
-  // species' native range. Off by default (folded into the Coordinate cleaning
-  // dropdown below as an opt-in check, same as every other check there).
-  const [nativeRangeOnly, setNativeRangeOnly] = useState(false);
-  // Which native-range source backs the filter above. Defaults to "wcvp" (POWO)
+  // Which native-range source backs the "Native range only" check. Defaults to "wcvp" (POWO)
   // — the source issue #82 originally asked for by name — falling back to the
   // Red List assessment's own locations when this species has no WCVP match.
   // The two sources can genuinely disagree (e.g. Acorus calamus: WCVP treats it
@@ -604,6 +474,8 @@ export default function OccurrenceMapRow({
   // "gbif" | "excluded" | "file" | `nearby:<search id>` — the last of which
   // there can be several of at once, one per question asked of the map.
   const [listTab, setListTab] = useState<string>("gbif");
+  /** A nearby search's tab, or back to the records when the last one closes. */
+  const showNearbyTab = useCallback((searchId: string | null) => setListTab(searchId ? `nearby:${searchId}` : "gbif"), []);
 
   const [showRangeMetrics, setShowRangeMetrics] = useState(false);
   /**
@@ -726,76 +598,24 @@ export default function OccurrenceMapRow({
   );
   /** The label being typed in the right-click panel, before the pin exists. */
   const [newPinLabel, setNewPinLabel] = useState("");
-  /**
-   * The spots the "recorded nearby" panel is describing, one per question.
-   *
-   * A list rather than a single point, because the question people actually
-   * arrive with is comparative: what is around this record, and what is around
-   * the site a valley away that is being proposed for something. Each search
-   * keeps its own radius and its own drawn neighbours, takes a tab of its own,
-   * and is marked on the map — the active one's pin filled in, the rest waiting
-   * where they were asked.
-   *
-   * Held here rather than on pointQuery so a search outlives the popup that
-   * opened it: you ask what else is here, then carry on clicking around the map
-   * with the answer still up beside it.
-   */
-  const [nearbySearches, setNearbySearches] = useState<NearbySearch[]>([]);
-  /** The searches as they are now, for handlers that must not chase them. */
-  const nearbySearchesRef = useRef<NearbySearch[]>([]);
-
-  /** Which search the panel and the map are currently answering for. */
-  const [nearbyActiveId, setNearbyActiveId] = useState<string | null>(null);
-  /**
-   * The searches the link that opened this page was carrying.
-   *
-   * Fullscreen is a page of its own, so entering and leaving it is a real
-   * navigation and everything held in this component goes with it. The
-   * questions themselves ride across in `near`, put there by whichever link
-   * was clicked; read once, on mount, because after that this component owns
-   * them. What each search had drawn is not restored — that is a click, and
-   * species keys do not belong in an address bar.
-   */
-  useEffect(() => {
-    const carried = decodeNearbySearches(new URLSearchParams(window.location.search).get("near"));
-    if (carried.length === 0) return;
-    const restored = carried.map((at, i) => ({
-      id: `url${i}`,
-      recordName: "",
-      picked: [],
-      ...at,
-    }));
-    setNearbySearches(restored);
-    setNearbyActiveId(restored[restored.length - 1].id);
-    setListTab(`nearby:${restored[restored.length - 1].id}`);
-  }, []);
-  /**
-   * Each picked species' records, keyed by search, radius and species.
-   *
-   * The radius is in the key rather than being invalidated on change, so going
-   * 10 → 50 → 10 km redraws the first answer instead of asking GBIF for it
-   * again — and two searches over the same species keep their own sets, since
-   * they are different circles.
-   */
-  const [nearbyPoints, setNearbyPoints] = useState<Record<string, { points: NearbyPoint[]; total: number }>>({});
-  /**
-   * What has already been fetched, mirrored for the fetch effect to read.
-   *
-   * The effect must know what it is holding to avoid asking twice, but taking
-   * that as a dependency would restart it on its own results.
-   */
-  const nearbyPointsRef = useRef(nearbyPoints);
-  useEffect(() => {
-    nearbyPointsRef.current = nearbyPoints;
-  }, [nearbyPoints]);
-  /**
-   * The layers whose request failed, kept apart from the answers.
-   *
-   * A failure used to be stored as an empty answer, which the legend and the
-   * panel then reported as "0 records" for a species that may have hundreds
-   * here — and, being an answer, it was never asked for again.
-   */
-  const [nearbyFailed, setNearbyFailed] = useState<Set<string>>(() => new Set());
+  const {
+    nearbySearches,
+    nearbyActiveId,
+    setNearbyActiveId,
+    nearbyActive,
+    nearbyColors,
+    nearbyPoints,
+    nearbyFailed,
+    nearbyHidden,
+    setNearbyHidden,
+    openNearbySearch,
+    closeNearbySearch,
+    setNearbyRadius,
+    toggleNearbyPicked,
+    nearbyRingsGeoJson,
+    nearbyPointsGeoJson,
+    nearbyParam,
+  } = useNearbySearches(showNearbyTab);
   /**
    * The neighbours' records under the last click, and which of them is showing.
    *
@@ -807,15 +627,6 @@ export default function OccurrenceMapRow({
   const [nearbyShownGroup, setNearbyShownGroup] = useState<NearbyPoint[]>([]);
   const [nearbyShownIndex, setNearbyShownIndex] = useState(0);
   const nearbyShown = nearbyShownGroup[Math.min(nearbyShownIndex, nearbyShownGroup.length - 1)] ?? null;
-  /**
-   * Picked species currently switched off in the legend.
-   *
-   * Hiding is not un-picking: the list in the panel still shows what you chose
-   * and its colour, and the records are already fetched, so switching one back
-   * on is instant. It is the same distinction the map's own layers make between
-   * a checkbox and removing a thing.
-   */
-  const [nearbyHidden, setNearbyHidden] = useState<Set<string>>(new Set());
   /** Whether the legend's nearby-species list is rolled up. */
   const [nearbyLegendOpen, setNearbyLegendOpen] = useState(true);
   /** Whether the legend itself is showing, or rolled up to its title. */
@@ -917,151 +728,6 @@ export default function OccurrenceMapRow({
     );
   }, []);
 
-  /** The search the panel is showing, or null when none has been asked. */
-  const nearbyActive = useMemo(
-    () => nearbySearches.find((s) => s.id === nearbyActiveId) ?? null,
-    [nearbySearches, nearbyActiveId]
-  );
-  useEffect(() => {
-    nearbySearchesRef.current = nearbySearches;
-  }, [nearbySearches]);
-
-  /**
-   * A colour per picked species, by pick order.
-   *
-   * Held against the key rather than the list position so that dropping the
-   * first of three doesn't recolour the other two under the reader — the
-   * legend and the map would both change meaning without anything being asked
-   * for. A freed colour is handed to the next species picked.
-   */
-  const nearbyColors = useMemo(() => {
-    const out: Record<string, string> = {};
-    const taken = new Set<string>();
-    for (const p of nearbyActive?.picked ?? []) {
-      const free = NEARBY_PICKED_COLORS.find((c) => !taken.has(c)) ?? NEARBY_PICKED_COLORS[0];
-      out[p.key] = free;
-      taken.add(free);
-    }
-    return out;
-  }, [nearbyActive]);
-
-  /**
-   * Ask what is near a point.
-   *
-   * The same spot asked twice is the same question, so it comes forward rather
-   * than opening a second tab that would say the same thing — a record's panel
-   * and a right-click on the record's own dot are two ways to the same circle.
-   */
-  const openNearbySearch = useCallback(
-    (at: { lat: number; lng: number; recordName: string }) => {
-      // "The same spot" is generous — 5e-4° is about 50 m, three orders of
-      // magnitude inside the narrowest radius on offer, so two clicks at what
-      // anyone would call the same place ask one question rather than opening
-      // a pair of tabs whose answers are identical.
-      const same = nearbySearches.find(
-        (s) => Math.abs(s.lat - at.lat) < 5e-4 && Math.abs(s.lng - at.lng) < 5e-4
-      );
-      if (same) {
-        setNearbyActiveId(same.id);
-        setListTab(`nearby:${same.id}`);
-        return;
-      }
-      const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-      // Past a handful the tab strip stops being readable, so the oldest
-      // question makes way — the same bargain the picked-species palette makes.
-      setNearbySearches((prev) =>
-        [...prev, { id, ...at, radiusKm: NEARBY_RADIUS_DEFAULT, picked: [] }].slice(-NEARBY_MAX_SEARCHES)
-      );
-      setNearbyActiveId(id);
-      setListTab(`nearby:${id}`);
-    },
-    [nearbySearches]
-  );
-
-  /** Close one search; the tab strip falls back to the one beside it. */
-  const closeNearbySearch = useCallback(
-    (id: string) => {
-      const rest = nearbySearches.filter((s) => s.id !== id);
-      setNearbySearches(rest);
-      if (nearbyActiveId !== id) return;
-      const next = rest[rest.length - 1] ?? null;
-      setNearbyActiveId(next?.id ?? null);
-      setListTab(next ? `nearby:${next.id}` : "gbif");
-    },
-    [nearbySearches, nearbyActiveId]
-  );
-
-  const setNearbyRadius = useCallback((id: string, km: NearbyRadiusKm) => {
-    setNearbySearches((prev) => prev.map((s) => (s.id === id ? { ...s, radiusKm: km } : s)));
-  }, []);
-
-  const toggleNearbyPicked = useCallback(
-    (searchId: string, species: { key: string; name: string; commonName: string | null }) => {
-      setNearbySearches((prev) =>
-        prev.map((s) => {
-          if (s.id !== searchId) return s;
-          if (s.picked.some((p) => p.key === species.key)) {
-            setNearbyHidden((hidden) => {
-              const layer = nearbyLayerKey(s, species.key);
-              if (!hidden.has(layer)) return hidden;
-              const next = new Set(hidden);
-              next.delete(layer);
-              return next;
-            });
-            return { ...s, picked: s.picked.filter((p) => p.key !== species.key) };
-          }
-          // Past the palette the map stops being readable, so the oldest pick
-          // makes way rather than the newest being silently refused.
-          return { ...s, picked: [...s.picked, species].slice(-NEARBY_MAX_PICKED) };
-        })
-      );
-    },
-    []
-  );
-
-  /**
-   * One request per newly picked species, across every search.
-   *
-   * Keyed by search, radius and species, so nothing already held is asked for
-   * again: re-picking a species, going back to a radius, or returning to an
-   * earlier tab all draw from what is already here. Every search fetches, not
-   * only the one on screen, so switching tabs shows its neighbours at once.
-   */
-  useEffect(() => {
-    const controller = new AbortController();
-    for (const search of nearbySearches) {
-      for (const picked of search.picked) {
-        const layer = nearbyLayerKey(search, picked.key);
-        if (nearbyPointsRef.current[layer]) continue;
-        // Every run asks again for what it doesn't hold, a layer that failed
-        // last time included, so anything that changes the searches is a retry.
-        setNearbyFailed((prev) => withoutKey(prev, layer));
-        const params = new URLSearchParams({
-          lat: String(search.lat),
-          lng: String(search.lng),
-          radiusKm: String(search.radiusKm),
-          speciesKey: picked.key,
-        });
-        fetch(`/api/nearby-species/points?${params}`, { signal: controller.signal })
-          .then(async (r) => {
-            const body = await r.json();
-            if (!r.ok) throw new Error(body?.error ?? `Request failed (${r.status})`);
-            setNearbyPoints((prev) => ({
-              ...prev,
-              [layer]: { points: body.points ?? [], total: body.total ?? 0 },
-            }));
-          })
-          .catch((e: unknown) => {
-            if (e instanceof DOMException && e.name === "AbortError") return;
-            // A neighbour that won't draw shouldn't take the list down with it:
-            // its row stops saying "drawing…" and says it didn't load.
-            setNearbyFailed((prev) => new Set(prev).add(layer));
-          });
-      }
-    }
-    return () => controller.abort();
-  }, [nearbySearches]);
-
   // The record panel opened from a neighbour's dot belongs to the search that
   // drew it, so switching search or radius puts it away rather than leaving a
   // point described that the map is no longer drawing.
@@ -1072,42 +738,6 @@ export default function OccurrenceMapRow({
     if (nearbyShownGroup.length) setNearbyShownGroup([]);
   }
 
-  /** Every search's circle, tagged with whether it is the one being read. */
-  const nearbyRingsGeoJson = useMemo<GeoJSON.FeatureCollection>(
-    () => ({
-      type: "FeatureCollection",
-      features: nearbySearches.map((search) => ({
-        type: "Feature" as const,
-        properties: { id: search.id, active: search.id === nearbyActiveId },
-        geometry: uncertaintyCircle(search.lat, search.lng, search.radiusKm * 1000),
-      })),
-    }),
-    [nearbySearches, nearbyActiveId]
-  );
-
-  const nearbyPointsGeoJson = useMemo<GeoJSON.FeatureCollection>(
-    () => ({
-      type: "FeatureCollection",
-      // Keyed and indexed rather than carrying the record: MapLibre flattens
-      // feature properties through its tile encoding, so this pair is what
-      // survives to find the point again on a click. The colour rides along
-      // because one layer draws every picked species.
-      features: (nearbyActive?.picked ?? [])
-        .filter((p) => !nearbyHidden.has(nearbyLayerKey(nearbyActive!, p.key)))
-        .flatMap((p) =>
-        (nearbyPoints[nearbyLayerKey(nearbyActive!, p.key)]?.points ?? []).map((pt, i) => ({
-          type: "Feature" as const,
-          properties: {
-            nearbyKey: nearbyLayerKey(nearbyActive!, p.key),
-            nearbyIndex: i,
-            color: nearbyColors[p.key],
-          },
-          geometry: { type: "Point" as const, coordinates: [pt.lng, pt.lat] },
-        }))
-      ),
-    }),
-    [nearbyActive, nearbyPoints, nearbyColors, nearbyHidden]
-  );
   /** A pin whose label is being renamed in place. */
   const [renamingPin, setRenamingPin] = useState<string | null>(null);
   /**
@@ -1204,8 +834,7 @@ export default function OccurrenceMapRow({
   // The taxon token matters as much as the search text: the Not Evaluated view
   // won't list anything until the tree is narrowed (there are 1.8M unassessed
   // species), so `search=` on its own arrives at an empty dashboard.
-  /** The open searches, as the links carry them. */
-  const nearbyParam = useMemo(() => encodeNearbySearches(nearbySearches), [nearbySearches]);
+
 
   const dashboardHref = useMemo(() => {
     if (!scientificName) return "/";
@@ -1240,15 +869,6 @@ export default function OccurrenceMapRow({
 
   // GBIF points toggle (on by default)
   const [showGbif, setShowGbif] = useState(true);
-  /**
-   * The CoL taxa the species' count claims, and the species whose other
-   * records it leaves to them (the route's metadata.taxa; occurrence-taxa.ts).
-   * Where there is more than one name, each gets a marker shape and a legend
-   * row (lib/mapping/occurrence-taxa-groups.ts).
-   */
-  const [countedTaxa, setCountedTaxa] = useState<{ counted: CountedTaxon[]; context: ContextTaxon[] } | null>(null);
-  /** Each claimed taxon's own mapped total, by its key. */
-  const [taxonTotals, setTaxonTotals] = useState<Record<string, number>>({});
   /** Name groups switched off in the legend: the map only, like a neighbour's layer. */
   const [hiddenTaxonGroups, setHiddenTaxonGroups] = useState<Set<string>>(() => new Set());
   /**
@@ -1256,8 +876,7 @@ export default function OccurrenceMapRow({
    * it can be thousands of times the species' own records, and isn't counted.
    */
   const [showContext, setShowContext] = useState(false);
-  const [contextOccurrences, setContextOccurrences] = useState<OccurrenceFeature[] | null>(null);
-  const [contextTotal, setContextTotal] = useState<number | null>(null);
+  const hideContext = useCallback(() => setShowContext(false), []);
   /** Context species switched off in the legend. */
   const [hiddenContextGroups, setHiddenContextGroups] = useState<Set<string>>(() => new Set());
 
@@ -1493,109 +1112,8 @@ export default function OccurrenceMapRow({
     return m;
   }, [inatPhotos]);
 
-  // Total occurrences count (from API metadata)
-  const [totalOccurrences, setTotalOccurrences] = useState<number | null>(null);
-  // Bounding box from API: [minLon, minLat, maxLon, maxLat]
-  const [bbox, setBbox] = useState<[number, number, number, number] | null>(null);
-  // How far into GBIF's own (unfiltered, all-basis-of-record) result ordering we've
-  // paged — GBIF has no date-sort param (see api/occurrences/route.ts), but its default
-  // order is newest-year-first, so paging further with this offset surfaces the next
-  // oldest batch. Kept separate from occurrences.length, which also grows via
-  // loadMoreForCategory's per-category fetches and would desync from what GBIF's
-  // unfiltered ordering actually considers "next" if reused here.
-  const [generalOffset, setGeneralOffset] = useState(0);
-
-  // Records GBIF flags are always fetched: they have coordinates, so they
-  // belong with the rest and are hidden (or not) by a coordinate-cleaning check
-  // like any other suspect point, rather than by a separate opt-in.
-  //
-  // Off by default, like every other cleaning check: GBIF's flag is its own
-  // verdict on a record (a zero coordinate, a country that doesn't match the
-  // point, a swapped latitude), but whether a flagged point is wrong is the
-  // assessor's call, so the map opens on everything. Checking it hides them;
-  // unchecked they show in amber, and they are in the list either way.
-  const [hideGbifFlagged, setHideGbifFlagged] = useState(false);
-  const [recordSetTotals, setRecordSetTotals] = useState<{ mapped: number; issue: number; missing: number } | null>(null);
-
   /** Whether the list of edits made so far is open. */
   const [historyOpen, setHistoryOpen] = useState(false);
-
-  // The species the map is about now, for a response to check itself against
-  // when it arrives: a "load more" answered after the species changed belongs
-  // to the last one, and appending it would put another species' records on
-  // this map and into its point file.
-  const liveSpeciesRef = useRef(speciesKey);
-  useEffect(() => {
-    liveSpeciesRef.current = speciesKey;
-  }, [speciesKey]);
-  const appendOccurrences = useCallback((forSpecies: string, next: OccurrenceFeature[]) => {
-    if (liveSpeciesRef.current !== forSpecies) return false;
-    setOccurrences((prev) => {
-      const seen = new Set(prev.map((o) => o.properties.gbifID));
-      return [...prev, ...next.filter((f) => !seen.has(f.properties.gbifID))];
-    });
-    return true;
-  }, []);
-
-  // The first sample failed to load. Said on the map, with a way to ask again:
-  // an empty map with no message reads as "GBIF holds nothing for this species".
-  const [occurrencesError, setOccurrencesError] = useState(false);
-  const [occurrencesAttempt, setOccurrencesAttempt] = useState(0);
-  const retryOccurrences = useCallback(() => setOccurrencesAttempt((n) => n + 1), []);
-
-  // The first sample, fetched again for another species or on a retry.
-  useEffect(() => {
-    const controller = new AbortController();
-    setLoadingOccurrences(true);
-    setOccurrencesError(false);
-    const params = new URLSearchParams({
-      speciesKey,
-      limit: SAMPLE_SIZE.toString(),
-    });
-    if (countryCode) {
-      params.set("country", countryCode);
-    }
-    // Both of the sets that aren't plain mapped points: the ones GBIF flags,
-    // and the ones it has no coordinates for at all. Fetched in both modes —
-    // the record panel exists on the dashboard as well as fullscreen, and a
-    // herbarium sheet waiting to be georeferenced is exactly as readable in
-    // one as in the other.
-    params.set("includeMissing", "true");
-    params.set("includeIssues", "true");
-    fetchOccurrences(params, controller.signal)
-      .then((data) => {
-        setOccurrences(data.features ?? []);
-        setTotalOccurrences(data.metadata?.total ?? null);
-        setBbox(data.metadata?.bbox ?? null);
-        setRecordSetTotals(data.metadata?.totals ?? null);
-        setCountedTaxa(data.metadata?.taxa ?? null);
-        setTaxonTotals(data.metadata?.taxonTotals ?? {});
-        // How far the records-with-coordinates list has been paged, which is
-        // the sample size — not the number of records that came back. The
-        // unmapped set is fetched under its own limit and merged in, so
-        // the feature count covers both lists and, used as an offset,
-        // skipped everything between here and there on the next page.
-        setGeneralOffset(SAMPLE_SIZE);
-        setLoadingOccurrences(false);
-      })
-      .catch((err) => {
-        // Superseded by another species or a retry, which owns the state now.
-        if (controller.signal.aborted) return;
-        console.error(err);
-        // Nothing of the last species is left behind to be read as this one's.
-        setOccurrences([]);
-        setTotalOccurrences(null);
-        setBbox(null);
-        setRecordSetTotals(null);
-        setCountedTaxa(null);
-        setTaxonTotals({});
-        setOccurrencesError(true);
-        setLoadingOccurrences(false);
-      });
-    setContextOccurrences(null);
-    setContextTotal(null);
-    return () => controller.abort();
-  }, [speciesKey, countryCode, occurrencesAttempt]);
 
   // Another species starts with every name shown and the context off: reset
   // while rendering, as the point file is, not in an effect a frame late.
@@ -1607,178 +1125,33 @@ export default function OccurrenceMapRow({
     setHiddenContextGroups(new Set());
   }
 
-  // The context, once asked for: one sample, under the same limit.
-  useEffect(() => {
-    if (!showContext || contextOccurrences) return;
-    let live = true;
-    const params = new URLSearchParams({ speciesKey, scope: "context", limit: SAMPLE_SIZE.toString() });
-    if (countryCode) params.set("country", countryCode);
-    fetchOccurrences(params)
-      .then((data) => {
-        if (!live) return;
-        setContextOccurrences(data.features ?? []);
-        setContextTotal(data.metadata?.total ?? null);
-      })
-      .catch((err) => {
-        if (!live) return;
-        console.error(err);
-        // Unticked again rather than left waiting on an answer that isn't
-        // coming; ticking it is the retry.
-        setShowContext(false);
-      });
-    return () => {
-      live = false;
-    };
-  }, [showContext, contextOccurrences, speciesKey, countryCode]);
-
-  /**
-   * The records this assessor has edited, whether or not the sample holds them.
-   *
-   * Fetched back by id once the sample has landed, with none of the filters
-   * that might have been the reason a record was out of the sample in the first
-   * place. Which ids have been asked for, and seeing every chunk through, is
-   * lib/mapping/edit-recovery.ts — held in a ref so that this effect running
-   * again (as it does when a chunk lands) can't cut a request short.
-   */
-  const recoveryRef = useRef<{ species: string; recovery: EditRecovery } | null>(null);
-  useEffect(() => {
-    if (loadingOccurrences || occurrencesError) return;
-    if (recoveryRef.current?.species !== speciesKey) {
-      recoveryRef.current?.recovery.cancel();
-      recoveryRef.current = {
-        species: speciesKey,
-        recovery: createEditRecovery<OccurrenceFeature>({
-          chunkSize: EDITED_IDS_PER_REQUEST,
-          fetchChunk: async (ids) => {
-            const data = await fetchOccurrences(new URLSearchParams({ speciesKey, gbifIds: ids.join(",") }));
-            return data.features ?? [];
-          },
-          onRecords: (records) => appendOccurrences(speciesKey, records),
-        }),
-      };
-    }
-    const loaded = new Set(occurrences.map((o) => o.properties.gbifID));
-    const edited = new Set<number>();
-    for (const store of [georeferences, exclusions, assessorDates, assessorNotes]) {
-      for (const key of Object.keys(store)) {
-        const id = Number(key);
-        if (Number.isFinite(id) && id > 0 && !loaded.has(id)) edited.add(id);
-      }
-    }
-    if (edited.size > 0) void recoveryRef.current.recovery.request([...edited]);
-  }, [
+  const {
+    occurrences,
     loadingOccurrences,
     occurrencesError,
-    occurrences,
-    speciesKey,
+    retryOccurrences,
+    totalOccurrences,
+    recordSetTotals,
+    bbox,
+    countedTaxa,
+    taxonTotals,
+    contextOccurrences,
+    contextTotal,
+    loadMoreOverall,
+    loadingMoreOverall,
+    loadMoreForCategory,
+    loadingMoreCategory,
+    loadMoreMissing,
+    loadingMoreMissing,
+  } = useOccurrenceData(speciesKey, {
+    countryCode,
     georeferences,
     exclusions,
     assessorDates,
     assessorNotes,
-    appendOccurrences,
-  ]);
-  useEffect(
-    () => () => {
-      recoveryRef.current?.recovery.cancel();
-      // Cleared, so a remount starts a recovery of its own rather than
-      // inheriting one that will never deliver.
-      recoveryRef.current = null;
-    },
-    []
-  );
-
-  // Basis-of-record category currently fetching more records, if any (drives the
-  // per-row "Load more" spinner/disabled state in the dropdown).
-  const [loadingMoreCategory, setLoadingMoreCategory] = useState<string | null>(null);
-  // True while the general "Load N more" button (next to the "Loaded X of Y" badge)
-  // is fetching the next unfiltered batch — separate from loadingMoreCategory since
-  // this isn't scoped to one basis-of-record category.
-  const [loadingMoreOverall, setLoadingMoreOverall] = useState(false);
-  const [loadingMoreMissing, setLoadingMoreMissing] = useState(false);
-
-  // Records with no coordinates arrive as their own bounded sample, so a
-  // species with hundreds of unlocalised sheets doesn't stall the first paint.
-  // This pages that set alone, from however many are already loaded — driven
-  // from the record list's footer, which is the only place they can be read.
-  const loadMoreMissing = useCallback(() => {
-    setLoadingMoreMissing(true);
-    const loaded = occurrences.filter((o) => o.properties.coordinateStatus === "missing").length;
-    const params = new URLSearchParams({
-      speciesKey,
-      limit: SAMPLE_SIZE.toString(),
-      offset: loaded.toString(),
-      onlyMissing: "true",
-    });
-    if (countryCode) params.set("country", countryCode);
-    fetchOccurrences(params)
-      .then((data) => appendOccurrences(speciesKey, data.features ?? []))
-      .catch(console.error)
-      .finally(() => setLoadingMoreMissing(false));
-  }, [occurrences, speciesKey, countryCode, appendOccurrences]);
-
-  // Load another batch of just one basis-of-record category (e.g. "load 200 more
-  // Preserved specimen records"), independent of the overall sample-size selector —
-  // that reloads everything and is dominated by whichever category is most numerous.
-  // Offsets by how many of this category are already loaded, and de-dupes the merge
-  // by gbifID since the untargeted main fetch and this filtered one aren't guaranteed
-  // to line up by offset alone.
-  const loadMoreForCategory = useCallback((key: RecordTypeKey) => {
-    const gbifBasis = GBIF_BASIS_OF_RECORD[key];
-    setLoadingMoreCategory(key);
-    const alreadyLoaded = occurrences.filter((o) => classifyOccurrence(o) === key).length;
-    const params = new URLSearchParams({
-      speciesKey,
-      basisOfRecord: gbifBasis,
-      limit: BASIS_OF_RECORD_LOAD_MORE_BATCH.toString(),
-      offset: alreadyLoaded.toString(),
-    });
-    if (countryCode) {
-      params.set("country", countryCode);
-    }
-    fetchOccurrences(params)
-      .then((data) => appendOccurrences(speciesKey, data.features ?? []))
-      .catch(console.error)
-      .finally(() => setLoadingMoreCategory(null));
-  }, [occurrences, speciesKey, countryCode, appendOccurrences]);
-
-  // Load the next batch across all basis-of-record categories together — the general
-  // "Load N more" button next to the "Loaded X of Y" badge. Paginates via generalOffset
-  // rather than occurrences.length so per-category loads (loadMoreForCategory) don't
-  // desync it from GBIF's own unfiltered offset; de-dupes the merge by gbifID for the
-  // same reason (a record already pulled in by a per-category load may reappear here).
-  const loadMoreOverall = useCallback(() => {
-    setLoadingMoreOverall(true);
-    // One batch, not one per record set: the route pages the mapped and flagged
-    // sets as a single list under a single limit (see fetchGeoreferenced), so
-    // asking for 200 brings back 200 however they divide. It used to bring back
-    // 400 — the southern elephant seal, whose records are mostly flagged,
-    // jumped by 400 on a button that said 200.
-    const params = new URLSearchParams({
-      speciesKey,
-      limit: OVERALL_LOAD_MORE_BATCH.toString(),
-      offset: generalOffset.toString(),
-    });
-    if (countryCode) {
-      params.set("country", countryCode);
-    }
-    // The set this button's number is about: everything GBIF has coordinates
-    // for, flagged or not. Records without coordinates have their own clause
-    // and their own button, which pages them from their own offset — asking for
-    // them here moved a count this button says nothing about.
-    params.set("includeIssues", "true");
-    fetchOccurrences(params)
-      .then((data) => {
-        const newFeatures = data.features ?? [];
-        if (!appendOccurrences(speciesKey, newFeatures)) return;
-        // By what the route returned rather than by what was asked for: the
-        // last page of a species is short, and walking the cursor past its end
-        // would ask GBIF for records that aren't there.
-        setGeneralOffset((prev) => prev + newFeatures.length);
-        setTotalOccurrences(data.metadata?.total ?? null);
-      })
-      .catch(console.error)
-      .finally(() => setLoadingMoreOverall(false));
-  }, [generalOffset, speciesKey, countryCode, appendOccurrences]);
+    showContext,
+    onContextFailed: hideContext,
+  });
 
   // Fetch breakdown data
   useEffect(() => {
@@ -1941,35 +1314,35 @@ export default function OccurrenceMapRow({
   const powoRangeGeoJson = useMemo(() => buildRangeGeoJson(nativeCountriesWcvp), [buildRangeGeoJson, nativeCountriesWcvp]);
   const iucnRangeGeoJson = useMemo(() => buildRangeGeoJson(nativeCountriesRedList), [buildRangeGeoJson, nativeCountriesRedList]);
 
-  // The filters as one value, for the one predicate that reads them
-  // (lib/mapping/record-filter.ts) — the map's pipeline and every filter row's
-  // "shown of loaded" count ask the same question of it.
-  const recordFilters = useMemo<RecordFilters>(
-    () => ({
-      checkedTypes,
-      maxUncertainty,
-      appliedChecks,
-      hideGbifFlagged,
-      nativeRangeOnly,
-      nativeCountries: effectiveNativeCountries,
-      dateFrom: dateRangeFrom,
-      dateTo: dateRangeTo,
-    }),
-    [checkedTypes, maxUncertainty, appliedChecks, hideGbifFlagged, nativeRangeOnly, effectiveNativeCountries, dateRangeFrom, dateRangeTo]
-  );
-
-  // Every filter but the date range — kept as its own list so the date slider's
-  // track (sliderMinDate/sliderMaxDate below) spans what the other filters
-  // allow through, not a span already narrowed by where its own handles sit.
-  const dateFilterableOccurrences = useMemo(
-    () => occurrences.filter((o) => passesRecordFilters(o, recordFilters, { ignore: ["dateRange"] })),
-    [occurrences, recordFilters]
-  );
-
-  const filteredOccurrences = useMemo(() => {
-    if (dateRangeFrom == null && dateRangeTo == null) return dateFilterableOccurrences;
-    return dateFilterableOccurrences.filter((o) => passesRecordFilters(o, recordFilters));
-  }, [dateFilterableOccurrences, recordFilters, dateRangeFrom, dateRangeTo]);
+  const {
+    checkedTypes,
+    setCheckedTypes,
+    toggleType,
+    maxUncertainty,
+    setMaxUncertainty,
+    customUncertaintyMode,
+    setCustomUncertaintyMode,
+    customUncertaintyInput,
+    setCustomUncertaintyInput,
+    dateRangeFrom,
+    setDateRangeFrom,
+    dateRangeTo,
+    setDateRangeTo,
+    appliedChecks,
+    setAppliedChecks,
+    toggleCheck,
+    nativeRangeOnly,
+    setNativeRangeOnly,
+    hideGbifFlagged,
+    setHideGbifFlagged,
+    dateFilterableOccurrences,
+    filteredOccurrences,
+    flagDefs,
+    flagShownCounts,
+    gbifFlaggedCounts,
+    nativeRangeHiddenCount,
+    basisLoadedShownCounts,
+  } = useRecordFilters(occurrences, effectiveNativeCountries);
 
   // What the map draws and the export writes: everything the filters allow,
   // less anything struck out by hand. The list still shows all of it, greyed.
@@ -2283,35 +1656,6 @@ export default function OccurrenceMapRow({
   );
 
 
-  // What each filter row is deciding on its own: of the loaded records it
-  // concerns, how many would be on the map with that row alone switched off.
-  // One pass, one predicate, so no row can disagree with the map about a
-  // filter the others apply (see filterRowCounts).
-  const rowCounts = useMemo(() => filterRowCounts(occurrences, recordFilters), [occurrences, recordFilters]);
-  const gbifFlaggedCounts = rowCounts.gbifFlagged;
-  const nativeRangeHiddenCount = rowCounts.nativeRangeHidden;
-  const flagCounts = rowCounts.flagLoaded;
-  const flagShownCounts = rowCounts.flagShown;
-  // Distinct from pillDefs' counts, which are GBIF-wide totals from the server.
-  const basisLoadedShownCounts = rowCounts.basis;
-
-  const flagDefs = useMemo(
-    () =>
-      (Object.keys(QUALITY_FLAG_LABELS) as QualityFlag[]).map((key) => ({
-        key,
-        label: QUALITY_FLAG_LABELS[key],
-        description: QUALITY_FLAG_DESCRIPTIONS[key],
-        source: QUALITY_FLAG_SOURCES[key],
-        count: flagCounts[key] ?? 0,
-        shown: flagShownCounts[key] ?? 0,
-      })),
-    [flagCounts, flagShownCounts]
-  );
-
-  const toggleCheck = (key: QualityFlag) => {
-    setAppliedChecks((prev) => ({ ...prev, [key]: !prev[key] }));
-  };
-
   // Full date span of what's currently loaded and passing every filter except the
   // date-range filter itself — shared as the track bounds for both the split-view
   // before/after slider and the date-range filter slider below, so neither slider's
@@ -2443,10 +1787,6 @@ export default function OccurrenceMapRow({
     ];
   }, [breakdown]);
 
-
-  const toggleType = (key: RecordTypeKey) => {
-    setCheckedTypes((prev) => ({ ...prev, [key]: !prev[key] }));
-  };
 
   // The records as the circle and shape layers draw them, each carrying its own
   // colours and sizes. Which record is hovered is deliberately not in here: it
@@ -3672,34 +3012,18 @@ export default function OccurrenceMapRow({
                 e.preventDefault();
                 const map = mapRef.current?.getMap();
                 if (!map) return;
-                map.dragPan.disable();
-                draggingRadiusRef.current = nearbyActive.id;
-                setDraggingRadius(nearbyActive.id);
-
-                // The rest of the drag runs off the window, not off the map's
-                // own mousemove: that one is throttled per frame and coalesces
-                // a quick drag down to its first inch, which left the radius
-                // stopping twenty pixels in.
                 const search = nearbyActive;
-                const rect = map.getCanvas().getBoundingClientRect();
-                const onMove = (ev: PointerEvent) => {
-                  // Kept on the map. Unprojecting a point past the edge
-                  // extrapolates, and it extrapolates fast — a drag that
-                  // wandered off the side jumped from 10 km to 100.
-                  const x = Math.min(rect.width, Math.max(0, ev.clientX - rect.left));
-                  const y = Math.min(rect.height, Math.max(0, ev.clientY - rect.top));
-                  const at = map.unproject([x, y]);
-                  const km = haversineMetres([search.lng, search.lat], [at.lng, at.lat]) / 1000;
-                  setNearbyRadius(search.id, snapRadiusKm(km));
-                };
-                const onUp = () => {
-                  window.removeEventListener("pointermove", onMove);
-                  map.dragPan.enable();
-                  draggingRadiusRef.current = null;
-                  setDraggingRadius(null);
-                };
-                window.addEventListener("pointermove", onMove);
-                window.addEventListener("pointerup", onUp, { once: true });
+                draggingRadiusRef.current = search.id;
+                setDraggingRadius(search.id);
+                beginRadiusDrag(
+                  map,
+                  search,
+                  (km) => setNearbyRadius(search.id, km),
+                  () => {
+                    draggingRadiusRef.current = null;
+                    setDraggingRadius(null);
+                  }
+                );
               }}
               onDragStart={() => setPanning(true)}
               onDragEnd={() => setPanning(false)}
@@ -3726,19 +3050,8 @@ export default function OccurrenceMapRow({
                   {renderRangeMetrics()}
                 </MapToolsMenu>
               ) : null}
-              {/* The bands of MAP_LAYER_SLOTS, as hidden anchors. They mount
-                  before any overlay and never unmount, so every layer below
-                  has something stable to position itself against however the
-                  checkboxes were ticked. `visibility: none` keeps them out of
-                  the render entirely — they only hold a place in the order. */}
-              {MAP_LAYER_SLOTS.map((slot) => (
-                <Layer
-                  key={slot}
-                  id={slotId(slot, panelId)}
-                  type="background"
-                  layout={{ visibility: "none" }}
-                />
-              ))}
+              {/* The layer bands every layer below names with `beforeId`. */}
+              <MapLayerSlots panelId={panelId} />
               <MapOverlayLayers overlays={overlays} panelId={panelId} />
               {/* POWO / IUCN native-range overlays — shade the countries each
                   source considers native, purely informational (independent of
@@ -3865,78 +3178,15 @@ export default function OccurrenceMapRow({
                     Under the record layers rather than over them: it is the
                     question's boundary, not a thing to read. */}
                 {nearbySearches.length > 0 && (
-                  <Source id={`nearby-radius-${panelId}`} type="geojson" data={nearbyRingsGeoJson}>
-                    {/* Every question's circle, the one being read solid and
-                        the rest faint — asking a second question shouldn't take
-                        the first one's ground off the map, and two circles at
-                        equal weight leave you counting tabs to tell which list
-                        you are looking at. */}
-                    <Layer
-                      id={`nearby-radius-fill-${panelId}`}
-                      beforeId={slotId("nearby-radius", panelId)}
-                      type="fill"
-                      paint={{
-                        "fill-color": NEARBY_SEARCH_COLOR,
-                        "fill-opacity": ["case", ["get", "active"], 0.08, 0.03],
-                      }}
-                    />
-                    <Layer
-                      id={`nearby-radius-line-${panelId}`}
-                      beforeId={slotId("nearby-radius", panelId)}
-                      type="line"
-                      paint={{
-                        "line-color": NEARBY_SEARCH_COLOR,
-                        "line-width": ["case", ["get", "active"], 1.5, 1],
-                        "line-opacity": ["case", ["get", "active"], 1, 0.45],
-                        "line-dasharray": [3, 2],
-                      }}
-                    />
-                    {/* A wide, invisible line over the drawn one: the ring is
-                        dragged to change the radius, and a 1.5px target is not
-                        something anyone can catch. */}
-                    <Layer
-                      id={`nearby-radius-grab-${panelId}`}
-                      beforeId={slotId("nearby-radius", panelId)}
-                      type="line"
-                      paint={{ "line-color": NEARBY_SEARCH_COLOR, "line-width": 14, "line-opacity": 0.01 }}
-                    />
-                  </Source>
+                  <NearbyRingLayers panelId={panelId} data={nearbyRingsGeoJson} />
                 )}
               {/* The picked neighbour's own records. Above the radius they sit
                   inside and below everything the assessor is deciding about —
                   they are context for this map, not one of its own layers. */}
               {nearbyPointsGeoJson.features.length > 0 && (
-                <Source id={`nearby-points-${panelId}`} type="geojson" data={nearbyPointsGeoJson}>
-                  {/* Dots, in colours no other layer here uses — see
-                      NEARBY_PICKED_COLORS. They sit above the map's own records
-                      and carry a white ring, so a neighbour reads as a separate
-                      thing rather than merging into the points underneath. */}
-                  <Layer
-                    id={`nearby-points-circle-${panelId}`}
-                    beforeId={slotId("nearby-points", panelId)}
-                    type="circle"
-                    paint={{
-                      "circle-radius": 4.5,
-                      // One layer draws every picked species; the colour comes
-                      // off the feature so they don't need a layer each.
-                      "circle-color": ["get", "color"],
-                      "circle-stroke-width": 1.5,
-                      "circle-stroke-color": "#ffffff",
-                    }}
-                  />
-                </Source>
+                <NearbyPointsLayer panelId={panelId} data={nearbyPointsGeoJson} />
               )}
-              {/* Where the browser says you are. A map that flies somewhere and
-                  marks nothing leaves you to guess which pixel it meant, which
-                  is the one thing a locate button exists to settle. */}
-              {myLocation && (
-                <MapLibreMarker longitude={myLocation.lng} latitude={myLocation.lat} anchor="center">
-                  <span className="relative flex h-3 w-3">
-                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-blue-500 opacity-60" />
-                    <span className="relative inline-flex h-3 w-3 rounded-full border-2 border-white bg-blue-600 shadow" />
-                  </span>
-                </MapLibreMarker>
-              )}
+              {myLocation && <MyLocationMarker at={myLocation} />}
               {/* The centre each radius is measured from. The ring alone says
                   roughly where, and "roughly where" is what a reader is trying
                   to pin down when they ask what is near a point. The pin for
@@ -4774,41 +4024,7 @@ export default function OccurrenceMapRow({
           >
             {/* The basemap, on the map it paints. */}
             {!loadingOccurrences && mounted && (
-              basemapOpen ? (
-                <div className="flex flex-col gap-0.5 bg-white dark:bg-zinc-800 rounded-lg shadow-md border border-zinc-200 dark:border-zinc-700 p-1">
-                  {(Object.entries(BASEMAP_STYLES) as [BasemapKey, (typeof BASEMAP_STYLES)[BasemapKey]][]).map(([key, opt]) => (
-                    <button
-                      key={key}
-                      onClick={() => {
-                        setBasemap(key);
-                        // Choosing puts the list away: the map is what you
-                        // wanted to see.
-                        setBasemapOpen(false);
-                      }}
-                      className={`px-2 py-0.5 rounded text-left text-[10px] transition-colors ${
-                        basemap === key
-                          ? "bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 font-medium"
-                          : "text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-700"
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
-              ) : (
-                <button
-                  onClick={() => setBasemapOpen(true)}
-                  title={`Basemap: ${BASEMAP_STYLES[basemap].label}. Click to change.`}
-                  aria-label="Choose a basemap"
-                  className="p-1.5 rounded-lg bg-white dark:bg-zinc-800 shadow-md border border-zinc-200 dark:border-zinc-700 text-zinc-500 dark:text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200"
-                >
-                  {/* The stacked-sheets mark every map uses for this. */}
-                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 3l9 5-9 5-9-5 9-5z" />
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M3 13l9 5 9-5" />
-                  </svg>
-                </button>
-              )
+              <BasemapPicker basemap={basemap} onChange={setBasemap} open={basemapOpen} onOpenChange={setBasemapOpen} />
             )}
             {/* Back to the whole species, the way a map app's own button puts
                 you back. Fitting to the records is where the page started and
@@ -4830,33 +4046,8 @@ export default function OccurrenceMapRow({
               </button>
             )}
             {/* Under the basemap button, in the stack of things that act on the
-                map rather than describe it. The crosshair-in-a-ring every map
-                uses for this, and no label — a control this conventional does
-                not need one. */}
-            {mounted && !splitView && (
-              <button
-                onClick={findMe}
-                disabled={locating === "asking"}
-                title={
-                  locating === "denied"
-                    ? "Your browser wouldn't share a location"
-                    : "Go to your location"
-                }
-                aria-label="Go to your location"
-                className={`p-1.5 rounded-lg bg-white dark:bg-zinc-800 shadow-md border border-zinc-200 dark:border-zinc-700 hover:text-zinc-700 dark:hover:text-zinc-200 disabled:opacity-60 ${
-                  locating === "denied" ? "text-amber-600 dark:text-amber-400" : "text-zinc-500 dark:text-zinc-400"
-                }`}
-              >
-                <svg
-                  className={`w-3.5 h-3.5 ${locating === "asking" ? "animate-pulse" : ""}`}
-                  fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}
-                >
-                  <circle cx="12" cy="12" r="3.5" />
-                  <circle cx="12" cy="12" r="8" />
-                  <path strokeLinecap="round" d="M12 1.5v2.5M12 20v2.5M1.5 12h2.5M20 12h2.5" />
-                </svg>
-              </button>
-            )}
+                map rather than describe it. */}
+            {mounted && !splitView && <LocateButton locating={locating} onClick={findMe} />}
           </div>
         </div>
       </div>
@@ -6550,117 +5741,173 @@ export default function OccurrenceMapRow({
    * the exclusions and their reasons, the pins. So they are two labelled pairs
    * rather than four buttons in a row.
    */
-  const EDIT_TOOLS = (
-    <>
-      {/* Undo, redo, and what they'd act on. The count opens the history: the
-          table can hide the very rows an edit touched, so an undo with nothing
-          to say for itself would act off screen. */}
-      <div className="inline-flex items-center rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 overflow-hidden text-[11px] leading-[14px]">
-        <button
-          onClick={undoEdit}
-          disabled={!canUndo}
-          title={canUndo ? `Undo ${undoLabel ?? "the last edit"} (\u2318Z)` : "Nothing to undo"}
-          aria-label="Undo"
-          className="px-1.5 py-0.5 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-30 disabled:cursor-not-allowed"
-        >
-          <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M4 9h11a4 4 0 010 8h-5M4 9l4-4M4 9l4 4" />
-          </svg>
-        </button>
-        <button
-          onClick={redoEdit}
-          disabled={!canRedo}
-          title={canRedo ? `Redo ${redoLabel ?? "the last undone edit"} (\u21e7\u2318Z)` : "Nothing to redo"}
-          aria-label="Redo"
-          className="px-1.5 py-0.5 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-30 disabled:cursor-not-allowed border-l border-zinc-200 dark:border-zinc-700"
-        >
-          <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M20 9H9a4 4 0 000 8h5m6-8l-4-4m4 4l-4 4" />
-          </svg>
-        </button>
-        {editHistory.length > 0 && (
+  // Memoised, with the footer pieces below, so that the record list (a
+  // React.memo) is not re-rendered by what happens on the map: a pointer
+  // crossing it re-renders this component many times a second.
+  const EDIT_TOOLS = useMemo(
+    () => (
+      <>
+        {/* Undo, redo, and what they'd act on. The count opens the history: the
+            table can hide the very rows an edit touched, so an undo with nothing
+            to say for itself would act off screen. */}
+        <div className="inline-flex items-center rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 overflow-hidden text-[11px] leading-[14px]">
           <button
-            onClick={() => setHistoryOpen((v) => !v)}
-            title="Everything you've changed this session"
-            className="px-1.5 py-0.5 tabular-nums text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 border-l border-zinc-200 dark:border-zinc-700"
+            onClick={undoEdit}
+            disabled={!canUndo}
+            title={canUndo ? `Undo ${undoLabel ?? "the last edit"} (\u2318Z)` : "Nothing to undo"}
+            aria-label="Undo"
+            className="px-1.5 py-0.5 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-30 disabled:cursor-not-allowed"
           >
-            {editHistory.filter((h) => !h.undone).length}
+            <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M4 9h11a4 4 0 010 8h-5M4 9l4-4M4 9l4 4" />
+            </svg>
+          </button>
+          <button
+            onClick={redoEdit}
+            disabled={!canRedo}
+            title={canRedo ? `Redo ${redoLabel ?? "the last undone edit"} (\u21e7\u2318Z)` : "Nothing to redo"}
+            aria-label="Redo"
+            className="px-1.5 py-0.5 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-30 disabled:cursor-not-allowed border-l border-zinc-200 dark:border-zinc-700"
+          >
+            <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M20 9H9a4 4 0 000 8h5m6-8l-4-4m4 4l-4 4" />
+            </svg>
+          </button>
+          {editHistory.length > 0 && (
+            <button
+              onClick={() => setHistoryOpen((v) => !v)}
+              title="Everything you've changed this session"
+              className="px-1.5 py-0.5 tabular-nums text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 border-l border-zinc-200 dark:border-zinc-700"
+            >
+              {editHistory.filter((h) => !h.undone).length}
+            </button>
+          )}
+        </div>
+
+        {/* The point file: records, as CSV. */}
+        <div className="inline-flex items-center rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 overflow-hidden text-[11px] leading-[14px]">
+          <span
+            className="px-1.5 py-0.5 text-[9px] uppercase tracking-wide text-zinc-400 dark:text-zinc-500"
+            style={pointFile ? { color: POINT_FILE_COLOR } : undefined}
+          >
+            Points
+          </span>
+          <button
+            onClick={() => setPointFileOpen(true)}
+            title={
+              pointFile
+                ? `${pointFile.fileName} — ${pointFile.points.length.toLocaleString()} records on the map. Click to compare them against your own, or load a different file.`
+                : "Import a CSV of point records — one row per record, with decimal latitude and longitude columns. It goes on the map as its own layer, to compare against."
+            }
+            className="px-1.5 py-0.5 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 border-l border-zinc-200 dark:border-zinc-700"
+          >
+            Import
+          </button>
+          <button
+            onClick={() => setCompilerPrompt(true)}
+            disabled={exportablePoints.length === 0}
+            title={`Save the ${exportablePoints.length.toLocaleString()} counted records that have a position as an IUCN point file (CSV)`}
+            className="px-1.5 py-0.5 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 border-l border-zinc-200 dark:border-zinc-700 disabled:opacity-40 disabled:hover:bg-transparent"
+          >
+            Export
+          </button>
+        </div>
+
+        {/* The work: this browser's edits, as JSON. */}
+        <div className="inline-flex items-center rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 overflow-hidden text-[11px] leading-[14px]">
+          <span className="px-1.5 py-0.5 text-[9px] uppercase tracking-wide text-zinc-400 dark:text-zinc-500">
+            Work
+          </span>
+          <button
+            onClick={saveWork}
+            disabled={!hasWorkToSave}
+            title={
+              !hasWorkToSave
+                ? "Nothing to save yet — georeference, date or set aside a record, or pin a place"
+                : `Save your work on this species to a JSON file — ${savableSummary}${
+                    lastSavedAt ? `, last saved ${lastSavedAt.slice(11, 16)}` : ", never saved"
+                  }`
+            }
+            className={`px-1.5 py-0.5 border-l border-zinc-200 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-40 disabled:hover:bg-transparent ${
+              hasWorkToSave && !lastSavedAt
+                ? "text-amber-600 dark:text-amber-500"
+                : "text-zinc-500 dark:text-zinc-400"
+            }`}
+          >
+            Save
+          </button>
+          <button
+            onClick={() => restoreInputRef.current?.click()}
+            title="Put back the work from a JSON file you saved earlier — it replaces what this browser holds for this species"
+            className="px-1.5 py-0.5 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 border-l border-zinc-200 dark:border-zinc-700"
+          >
+            Restore
+          </button>
+          <input
+            ref={restoreInputRef}
+            type="file"
+            accept="application/json,.json"
+            className="hidden"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (file) readRestoreFile(file);
+            }}
+          />
+        </div>
+      </>
+    ),
+    [
+      undoEdit, canUndo, undoLabel, redoEdit, canRedo, redoLabel, editHistory, pointFile, exportablePoints,
+      saveWork, hasWorkToSave, savableSummary, lastSavedAt, readRestoreFile,
+    ]
+  );
+
+  /** Under the record list: its tab's own action, then the edit tools. */
+  const listFooterTools = useMemo(
+    () => (
+      <>
+        {listTab === "excluded" && (
+          <button
+            onClick={() => setConfirmPutAllBack(true)}
+            title="Count every excluded record again, forgetting the reasons given"
+            className={`inline-flex items-center gap-1 ${chartControlClass(false, "")}`}
+          >
+            <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M4 4v6h6M4 10a8 8 0 1 1 2 5.3" />
+            </svg>
+            Put all back
           </button>
         )}
-      </div>
-
-      {/* The point file: records, as CSV. */}
-      <div className="inline-flex items-center rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 overflow-hidden text-[11px] leading-[14px]">
-        <span
-          className="px-1.5 py-0.5 text-[9px] uppercase tracking-wide text-zinc-400 dark:text-zinc-500"
-          style={pointFile ? { color: POINT_FILE_COLOR } : undefined}
-        >
-          Points
-        </span>
-        <button
-          onClick={() => setPointFileOpen(true)}
-          title={
-            pointFile
-              ? `${pointFile.fileName} — ${pointFile.points.length.toLocaleString()} records on the map. Click to compare them against your own, or load a different file.`
-              : "Import a CSV of point records — one row per record, with decimal latitude and longitude columns. It goes on the map as its own layer, to compare against."
-          }
-          className="px-1.5 py-0.5 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 border-l border-zinc-200 dark:border-zinc-700"
-        >
-          Import
-        </button>
-        <button
-          onClick={() => setCompilerPrompt(true)}
-          disabled={exportablePoints.length === 0}
-          title={`Save the ${exportablePoints.length.toLocaleString()} counted records that have a position as an IUCN point file (CSV)`}
-          className="px-1.5 py-0.5 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 border-l border-zinc-200 dark:border-zinc-700 disabled:opacity-40 disabled:hover:bg-transparent"
-        >
-          Export
-        </button>
-      </div>
-
-      {/* The work: this browser's edits, as JSON. */}
-      <div className="inline-flex items-center rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 overflow-hidden text-[11px] leading-[14px]">
-        <span className="px-1.5 py-0.5 text-[9px] uppercase tracking-wide text-zinc-400 dark:text-zinc-500">
-          Work
-        </span>
-        <button
-          onClick={saveWork}
-          disabled={!hasWorkToSave}
-          title={
-            !hasWorkToSave
-              ? "Nothing to save yet — georeference, date or set aside a record, or pin a place"
-              : `Save your work on this species to a JSON file — ${savableSummary}${
-                  lastSavedAt ? `, last saved ${lastSavedAt.slice(11, 16)}` : ", never saved"
-                }`
-          }
-          className={`px-1.5 py-0.5 border-l border-zinc-200 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-40 disabled:hover:bg-transparent ${
-            hasWorkToSave && !lastSavedAt
-              ? "text-amber-600 dark:text-amber-500"
-              : "text-zinc-500 dark:text-zinc-400"
-          }`}
-        >
-          Save
-        </button>
-        <button
-          onClick={() => restoreInputRef.current?.click()}
-          title="Put back the work from a JSON file you saved earlier — it replaces what this browser holds for this species"
-          className="px-1.5 py-0.5 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 border-l border-zinc-200 dark:border-zinc-700"
-        >
-          Restore
-        </button>
-        <input
-          ref={restoreInputRef}
-          type="file"
-          accept="application/json,.json"
-          className="hidden"
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            e.target.value = "";
-            if (file) readRestoreFile(file);
-          }}
-        />
-      </div>
-    </>
+        {EDIT_TOOLS}
+      </>
+    ),
+    [listTab, EDIT_TOOLS, setConfirmPutAllBack]
+  );
+  /** Beside the list's count: the way to the records GBIF has no coordinates for. */
+  const listFooterCount = useMemo(
+    () =>
+      listTab === "gbif" && missingToLoad > 0 ? (
+        <>
+          {" "}·{" "}
+          <button
+            onClick={loadMoreMissing}
+            disabled={loadingMoreMissing}
+            title={`GBIF has no coordinates for ${(recordSetTotals?.missing ?? 0).toLocaleString()} records of this species — a locality description and nothing to map. ${missingLoadedCount.toLocaleString()} are in this table; the rest are a click away.`}
+            className="underline decoration-dotted hover:decoration-solid disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {loadingMoreMissing
+              ? "Loading…"
+              : `Load ${Math.min(SAMPLE_SIZE, missingToLoad).toLocaleString()} more without coordinates`}
+          </button>
+        </>
+      ) : undefined,
+    [listTab, missingToLoad, missingLoadedCount, loadMoreMissing, loadingMoreMissing, recordSetTotals]
+  );
+  const openRowMenu = useCallback(
+    (feature: OccurrenceFeature, at: { x: number; y: number }) =>
+      setRowMenu({ gbifID: feature.properties.gbifID, x: at.x, y: at.y }),
+    [setRowMenu]
   );
 
   /**
@@ -7807,43 +7054,9 @@ export default function OccurrenceMapRow({
                   onClearDate={clearAssessorDate}
                   duplicates={listTab === "gbif" ? duplicatesByPrimary : undefined}
                   onMarkDuplicate={listTab === "gbif" ? markDuplicates : undefined}
-                  onRowContextMenu={(feature, at) =>
-                    setRowMenu({ gbifID: feature.properties.gbifID, x: at.x, y: at.y })
-                  }
-                  footerExtra={
-                    <>
-                      {listTab === "excluded" && (
-                        <button
-                          onClick={() => setConfirmPutAllBack(true)}
-                          title="Count every excluded record again, forgetting the reasons given"
-                          className={`inline-flex items-center gap-1 ${chartControlClass(false, "")}`}
-                        >
-                          <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M4 4v6h6M4 10a8 8 0 1 1 2 5.3" />
-                          </svg>
-                          Put all back
-                        </button>
-                      )}
-                      {EDIT_TOOLS}
-                    </>
-                  }
-                  footerCountExtra={
-                    listTab === "gbif" && missingToLoad > 0 ? (
-                      <>
-                        {" "}·{" "}
-                        <button
-                          onClick={loadMoreMissing}
-                          disabled={loadingMoreMissing}
-                          title={`GBIF has no coordinates for ${(recordSetTotals?.missing ?? 0).toLocaleString()} records of this species — a locality description and nothing to map. ${missingLoadedCount.toLocaleString()} are in this table; the rest are a click away.`}
-                          className="underline decoration-dotted hover:decoration-solid disabled:opacity-50 disabled:cursor-not-allowed"
-                        >
-                          {loadingMoreMissing
-                            ? "Loading…"
-                            : `Load ${Math.min(SAMPLE_SIZE, missingToLoad).toLocaleString()} more without coordinates`}
-                        </button>
-                      </>
-                    ) : undefined
-                  }
+                  onRowContextMenu={openRowMenu}
+                  footerExtra={listFooterTools}
+                  footerCountExtra={listFooterCount}
                   excludedIds={excludedIds}
                   exclusions={exclusions}
                   onExclude={setPendingExclusion}

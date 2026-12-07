@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { QUALITY_FLAG_LABELS, type QualityFlag } from "@/lib/mapping/quality-flags";
 import { formatBasis } from "@/lib/mapping/record-filter";
@@ -23,6 +23,7 @@ import {
   chartControlClass,
   FOCUS_RING,
 } from "@/components/redlist/chart-controls";
+import type { OccurrenceFeature } from "@/lib/mapping/occurrence-types";
 
 /**
  * An inline cell editor's box: the compact control size, with the border
@@ -37,67 +38,6 @@ const RESET_LINK_CLASS = "text-[11px] text-zinc-500 hover:text-zinc-700 dark:hov
  * is the same records shown as rows, with the Darwin Core fields a map dot has
  * nowhere to put (locality, collector, catalogue number, …).
  */
-export interface OccurrenceFeature {
-  type: "Feature";
-  properties: {
-    gbifID: number;
-    species: string;
-    eventDate?: string;
-    recordedBy?: string;
-    country?: string;
-    countryCode?: string;
-    basisOfRecord?: string;
-    datasetKey?: string;
-    datasetName?: string;
-    publishingOrgKey?: string;
-    coordinateUncertaintyInMeters?: number | null;
-    year?: number | null;
-    month?: number | null;
-    institutionCode?: string;
-    /** typeStatus — holotype, isotype and the rest, where the record is one. */
-    typeStatus?: string;
-    /** GrSciColl's id for the holding institution — see grscicoll.ts. */
-    institutionKey?: string;
-    qualityFlags?: string[];
-    locality?: string;
-    verbatimLocality?: string;
-    stateProvince?: string;
-    elevation?: number | null;
-    depth?: number | null;
-    identifiedBy?: string;
-    collectionCode?: string;
-    catalogNumber?: string;
-    /** recordNumber — the collector's own number, which is what a label and a
-     *  field notebook agree on before any institution has catalogued it. */
-    recordNumber?: string;
-    establishmentMeans?: string;
-    verbatimElevation?: string;
-    /** The publisher's own record id — outlives a GBIF re-key. */
-    occurrenceID?: string;
-    /** The CoL name GBIF files the record under, and its species (lib/mapping/occurrence-taxa-groups.ts). */
-    colUsageKey?: string | null;
-    colUsageName?: string | null;
-    colUsageRank?: string | null;
-    colStatus?: string | null;
-    colSpeciesKey?: string | null;
-    colSpeciesName?: string | null;
-    colPath?: string[] | null;
-    /** Set on a context record (not this species', drawn beside it): why it is shown. */
-    context?: "rest" | "split";
-    /** Which record set this came from — see CoordinateStatus in the API route. */
-    coordinateStatus?: "mapped" | "issue" | "missing";
-    /** GBIF's own geospatial issues with this record's coordinates. */
-    gbifIssues?: string[];
-    /** Images attached to the record — a herbarium sheet's own photograph. */
-    images?: { url: string; title?: string; creator?: string; license?: string; rightsHolder?: string }[];
-  };
-  /** null when GBIF has no coordinates for the record — it exists as a locality
-   *  string only, which is what makes it a georeferencing candidate. */
-  geometry: {
-    type: "Point";
-    coordinates: [number, number];
-  } | null;
-}
 
 /**
  * The rest of the Darwin Core a GBIF occurrence carries, available from the
@@ -738,7 +678,7 @@ export function isGeoreferenceable(p: OccurrenceFeature["properties"]): boolean 
   return p.coordinateStatus === "missing" || p.coordinateStatus === "issue";
 }
 
-export default function OccurrenceListTable({
+function OccurrenceListTable({
   occurrences,
   loading,
   isOutsideNativeRange,
@@ -2399,3 +2339,10 @@ export default function OccurrenceListTable({
     </div>
   );
 }
+
+/**
+ * Memoised: the map beside it re-renders its parent on every pointer move, and
+ * a thousand rows of seventeen cells should not be re-rendered by that. Its
+ * props are kept stable for this (see where OccurrenceMapRow builds them).
+ */
+export default memo(OccurrenceListTable);
