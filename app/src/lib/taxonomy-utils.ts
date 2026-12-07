@@ -118,7 +118,7 @@ const DEFAULT_VIEW_ROOTS = new Set(TAXONOMY_VIEWS.default.roots);
 // (the Table 1a PDF) rather than a third-party citation (MDD, Reptile Database,
 // AmphibiaWeb, Eschmeyer, Zhang 2011, …) or a hand-typed approximation (the SSC
 // pilot groups). That's exactly the 8 default-view summary taxa plus Table 1a's own
-// 21 rows (28 taxon groups, with "insects" as one row) — every node one level deeper
+// 22 rows (29 taxon groups, with "insects" as one row) — every node one level deeper
 // (Rodents, Bats, Beetles, every SSC group, …) cites something else, which — unlike
 // the CoL-derived colDescribed figure — never gets automatically re-verified as the
 // underlying species data changes. Used to pick the "# Described" default per row:
@@ -183,6 +183,7 @@ const VIEW_ROOT_OVERRIDES: Record<string, string> = {
   "red_algae": "plantae",
   "mushrooms": "fungi",
   "brown_algae": "fungi",
+  "slime_moulds": "fungi",
 };
 
 /**

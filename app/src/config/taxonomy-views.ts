@@ -33,7 +33,7 @@ export const TAXONOMY_VIEWS: Record<string, TaxonomyView> = {
       "velvet_worms", "horseshoe_crabs", "other_invertebrates",
       "mosses", "ferns_and_allies", "gymnosperms", "flowering_plants",
       "green_algae", "red_algae",
-      "mushrooms", "brown_algae",
+      "mushrooms", "brown_algae", "slime_moulds",
     ],
     sections: [
       {
@@ -56,7 +56,7 @@ export const TAXONOMY_VIEWS: Record<string, TaxonomyView> = {
       },
       {
         title: "FUNGI & PROTISTS",
-        nodeIds: ["mushrooms", "brown_algae"],
+        nodeIds: ["mushrooms", "brown_algae", "slime_moulds"],
       },
     ],
   },

@@ -245,6 +245,7 @@ export const DYNAMIC_DRILLDOWN_ROOTS = new Set<string>([
   "red_algae", "pl-red_algae",
   "brown_algae", "fu-brown_algae",
   "mushrooms", "fu-mushrooms",
+  "slime_moulds", "fu-slime_moulds",
 ]);
 
 /** Is `id` (a bare root or a dynamic id under one) inside DYNAMIC_DRILLDOWN_ROOTS? */

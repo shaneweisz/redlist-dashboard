@@ -132,6 +132,7 @@ const ICON_MAP: Record<string, React.ComponentType<IconBaseProps>> = {
   green_algae: GiAlgae,
   red_algae: GiAlgae,
   brown_algae: GiAlgae,
+  slime_moulds: GiMushrooms,
 
   // Fungi subgroups
   mushrooms: GiMushroom,

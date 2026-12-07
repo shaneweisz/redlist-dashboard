@@ -31,6 +31,7 @@ export const DB_GROUP_TO_TAXON_ID: Record<string, string> = {
   red_algae: "plantae",
   brown_algae: "fungi",
   mushrooms: "fungi",
+  slime_moulds: "fungi",
 };
 
 /** Map a taxon group name to its display taxon ID. */

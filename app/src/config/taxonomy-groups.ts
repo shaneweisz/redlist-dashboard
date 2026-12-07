@@ -16,10 +16,13 @@ export const IUCN_SOURCE = `IUCN ${REDLIST_RELEASE}`;
 // (MolluscaBase, WoRMS, etc.) — a node's estimatedSourceUrl is that specific
 // citation, not this one, whenever the two differ.
 export const IUCN_SOURCE_URL = REDLIST_TABLE_1A_URL;
-export const COL_2025 = "Catalogue of Life 2025";
-export const COL_2025_URL = "https://doi.org/10.48580/dgnfb";
-export const CHRISTENHUSZ = "Christenhusz & Byng 2016, Phytotaxa 261(3)";
-export const CHRISTENHUSZ_URL = "https://doi.org/10.11646/phytotaxa.261.3.1";
+export const COL_2026 = "Catalogue of Life 2026-10-16";
+export const COL_2026_URL = "https://doi.org/10.48580/dgnfb";
+// Table 1a 2026-2 takes insects from an earlier CoL release than its other CoL groups.
+export const COL_INSECTS = "Catalogue of Life 2026-06-08";
+export const COL_INSECTS_URL = "https://www.checklistbank.org/dataset/316691/taxon/H6";
+export const BRYONAMES = "The Bryophyte Nomenclator 2026";
+export const BRYONAMES_URL = "https://www.bryonames.org/";
 export const SPECIES_FUNGORUM = "Species Fungorum Plus via Catalogue of Life";
 export const SPECIES_FUNGORUM_URL = "https://doi.org/10.48580/dg9ld-4hj";
 
@@ -62,7 +65,7 @@ export const TAXON_GROUP_NAMES: Record<string, string> = {
 // turned out clean when checked directly) — this comment is about why they
 // never had a STATIC one, not that they're undrillable today.
 
-// All 28 Table 1a taxon groups (Insects split into 8 order-based groups).
+// All 29 Table 1a taxon groups (Insects split into 8 order-based groups).
 //
 // These are also the parquet partition values every node's `taxonGroups` draws
 // from — species/ is hive-partitioned by taxon_group, and a node's filter compiles
@@ -71,7 +74,7 @@ export const TAXON_GROUP_NAMES: Record<string, string> = {
 // is named taxonGroups after the COLUMN rather than after Table 1a, so it keeps
 // matching the SQL if IUCN ever restructures that table.
 //
-// Deliberately 28 of the 29 partitions on disk: `other` (~119k rows — foraminifera,
+// Deliberately 29 of the 30 partitions on disk: `other` (~119k rows — foraminifera,
 // diatoms and the rest of the CoL universe outside the dashboard's remit) is a real
 // partition that NO node lists, so nothing reads it. That's intentional, not a gap,
 // but it does mean this is a curated subset rather than "every taxon_group value".
@@ -82,7 +85,7 @@ export const ALL_TAXON_GROUPS = [
   "other_invertebrates", "velvet_worms", "horseshoe_crabs",
   "flowering_plants", "gymnosperms", "ferns_and_allies", "mosses",
   "green_algae", "red_algae", "brown_algae",
-  "mushrooms",
+  "mushrooms", "slime_moulds",
 ];
 
 export const ALL_INVERTEBRATE_GROUPS = [
@@ -107,26 +110,26 @@ export const INSECTS_NODE: TaxonomyNode = {
   id: "insects",
   name: "Insects",
   filter: { taxonGroups: ALL_INSECT_GROUPS },
-  estimatedDescribed: 1_008_355,
-  estimatedSource: IUCN_SOURCE + " (" + COL_2025 + ")",
-  estimatedSourceUrl: IUCN_SOURCE_URL,
+  estimatedDescribed: 1_136_034,
+  estimatedSource: IUCN_SOURCE + " (" + COL_INSECTS + ")",
+  estimatedSourceUrl: COL_INSECTS_URL,
 };
 
 export const ARACHNIDA_NODE: TaxonomyNode = {
   id: "arachnids",
   name: "Arachnids",
   filter: { taxonGroups: ["arachnids"] },
-  estimatedDescribed: 98_006,
-  estimatedSource: IUCN_SOURCE + " (" + COL_2025 + ")",
-  estimatedSourceUrl: COL_2025_URL,
+  estimatedDescribed: 114_173,
+  estimatedSource: IUCN_SOURCE + " (" + COL_2026 + ")",
+  estimatedSourceUrl: COL_2026_URL,
 };
 
 export const MOLLUSCA_NODE: TaxonomyNode = {
   id: "molluscs",
   name: "Molluscs",
   filter: { taxonGroups: ["molluscs"] },
-  estimatedDescribed: 89_129,
-  estimatedSource: IUCN_SOURCE + " (MolluscaBase 2025)",
+  estimatedDescribed: 89_932,
+  estimatedSource: IUCN_SOURCE + " (MolluscaBase 2026)",
   estimatedSourceUrl: "http://www.molluscabase.org",
 };
 
@@ -134,17 +137,17 @@ export const CRUSTACEA_NODE: TaxonomyNode = {
   id: "crustaceans",
   name: "Crustaceans",
   filter: { taxonGroups: ["crustaceans"] },
-  estimatedDescribed: 83_805,
-  estimatedSource: IUCN_SOURCE + " (" + COL_2025 + "; World Ostracoda Database)",
-  estimatedSourceUrl: COL_2025_URL,
+  estimatedDescribed: 89_744,
+  estimatedSource: IUCN_SOURCE + " (" + COL_2026 + "; World Ostracoda Database)",
+  estimatedSourceUrl: COL_2026_URL,
 };
 
 export const CORALS_NODE: TaxonomyNode = {
   id: "corals",
   name: "Corals & Cnidarians",
   filter: { taxonGroups: ["corals"] },
-  estimatedDescribed: 5_695,
-  estimatedSource: IUCN_SOURCE + " (WoRMS 2025)",
+  estimatedDescribed: 5_728,
+  estimatedSource: IUCN_SOURCE + " (WoRMS 2026)",
   estimatedSourceUrl: "https://www.marinespecies.org",
 };
 
@@ -160,9 +163,9 @@ export const OTHER_INVERTEBRATES_NODE: TaxonomyNode = {
   id: "other_invertebrates",
   name: "Other Invertebrates",
   filter: { taxonGroups: ["other_invertebrates"] },
-  estimatedDescribed: 171_981,
+  estimatedDescribed: 272_861,
   estimatedSource: IUCN_SOURCE,
-  estimatedSourceUrl: COL_2025_URL,
+  estimatedSourceUrl: COL_2026_URL,
 };
 
 export const VELVET_WORMS_NODE: TaxonomyNode = {
@@ -216,16 +219,16 @@ export const MOSSES_NODE: TaxonomyNode = {
   id: "mosses",
   name: "Mosses, Liverworts & Hornworts",
   filter: { taxonGroups: ["mosses"] },
-  estimatedDescribed: 19_539,
-  estimatedSource: IUCN_SOURCE + " (" + CHRISTENHUSZ + ")",
-  estimatedSourceUrl: CHRISTENHUSZ_URL,
+  estimatedDescribed: 19_563,
+  estimatedSource: IUCN_SOURCE + " (" + BRYONAMES + ")",
+  estimatedSourceUrl: BRYONAMES_URL,
 };
 
 export const GREEN_ALGAE_NODE: TaxonomyNode = {
   id: "green_algae",
   name: "Green Algae",
   filter: { taxonGroups: ["green_algae"] },
-  estimatedDescribed: 14_739,
+  estimatedDescribed: 14_900,
   estimatedSource: IUCN_SOURCE,
   estimatedSourceUrl: IUCN_SOURCE_URL,
 };
@@ -234,7 +237,7 @@ export const RED_ALGAE_NODE: TaxonomyNode = {
   id: "red_algae",
   name: "Red Algae",
   filter: { taxonGroups: ["red_algae"] },
-  estimatedDescribed: 7_812,
+  estimatedDescribed: 7_858,
   estimatedSource: IUCN_SOURCE,
   estimatedSourceUrl: IUCN_SOURCE_URL,
 };
@@ -254,7 +257,17 @@ export const BROWN_ALGAE_NODE: TaxonomyNode = {
   id: "brown_algae",
   name: "Brown Algae",
   filter: { taxonGroups: ["brown_algae"] },
-  estimatedDescribed: 5_104,
+  estimatedDescribed: 5_125,
   estimatedSource: IUCN_SOURCE,
   estimatedSourceUrl: IUCN_SOURCE_URL,
+};
+
+// Table 1a's plasmodial slime moulds (class Myxogastrea), a row since 2026-2.
+export const SLIME_MOULDS_NODE: TaxonomyNode = {
+  id: "slime_moulds",
+  name: "Slime Moulds",
+  filter: { taxonGroups: ["slime_moulds"] },
+  estimatedDescribed: 1_339,
+  estimatedSource: IUCN_SOURCE + " (Nomenclatural Database of Eumycetozoa via Catalogue of Life)",
+  estimatedSourceUrl: "https://doi.org/10.48580/d39c",
 };

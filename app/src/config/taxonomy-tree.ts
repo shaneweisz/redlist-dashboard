@@ -13,7 +13,7 @@
  * IUCN API endpoints and GBIF keys stay separate in sync-script config.
  */
 
-import { IUCN_SOURCE, IUCN_SOURCE_URL, ALL_TAXON_GROUPS, ALL_INVERTEBRATE_GROUPS, ALL_PLANT_GROUPS, INSECTS_NODE, ARACHNIDA_NODE, MOLLUSCA_NODE, CRUSTACEA_NODE, CORALS_NODE, OTHER_INVERTEBRATES_NODE, VELVET_WORMS_NODE, HORSESHOE_CRABS_NODE, FLOWERING_PLANTS_NODE, GYMNOSPERMS_NODE, FERNS_AND_ALLIES_NODE, MOSSES_NODE, GREEN_ALGAE_NODE, RED_ALGAE_NODE, MUSHROOMS_NODE, BROWN_ALGAE_NODE } from "./taxonomy-groups";
+import { IUCN_SOURCE, IUCN_SOURCE_URL, ALL_TAXON_GROUPS, ALL_INVERTEBRATE_GROUPS, ALL_PLANT_GROUPS, INSECTS_NODE, ARACHNIDA_NODE, MOLLUSCA_NODE, CRUSTACEA_NODE, CORALS_NODE, OTHER_INVERTEBRATES_NODE, VELVET_WORMS_NODE, HORSESHOE_CRABS_NODE, FLOWERING_PLANTS_NODE, GYMNOSPERMS_NODE, FERNS_AND_ALLIES_NODE, MOSSES_NODE, GREEN_ALGAE_NODE, RED_ALGAE_NODE, MUSHROOMS_NODE, BROWN_ALGAE_NODE, SLIME_MOULDS_NODE } from "./taxonomy-groups";
 import { MAMMAL_SPECIALIST_GROUPS, REPTILE_SPECIALIST_GROUPS, FISH_SPECIALIST_GROUPS, INVERTEBRATE_SPECIALIST_GROUPS, PLANT_SPECIALIST_GROUPS, FUNGI_SPECIALIST_GROUPS } from "./specialist-groups";
 
 // ─── Types ───────────────────────────────────────────────────────────
@@ -100,7 +100,7 @@ export const TAXONOMY_TREE: TaxonomyNode = {
   id: "all",
   name: "All Species",
   filter: { taxonGroups: ALL_TAXON_GROUPS },
-  estimatedDescribed: 2_121_262,
+  estimatedDescribed: 2_374_735,
   estimatedSource: IUCN_SOURCE,
   estimatedSourceUrl: IUCN_SOURCE_URL,
   color: "#dc2626",
@@ -114,7 +114,7 @@ export const TAXONOMY_TREE: TaxonomyNode = {
       id: "mammals",
       name: "Mammals",
       filter: { taxonGroups: ["mammals"] },
-      estimatedDescribed: 6_854,
+      estimatedDescribed: 6_887,
       estimatedSource: IUCN_SOURCE,
       estimatedSourceUrl: IUCN_SOURCE_URL,
       color: "#f97316",
@@ -147,7 +147,7 @@ export const TAXONOMY_TREE: TaxonomyNode = {
       id: "reptiles",
       name: "Reptiles",
       filter: { taxonGroups: ["reptiles"] },
-      estimatedDescribed: 12_568,
+      estimatedDescribed: 12_687,
       estimatedSource: IUCN_SOURCE,
       estimatedSourceUrl: IUCN_SOURCE_URL,
       color: "#84cc16",
@@ -160,7 +160,7 @@ export const TAXONOMY_TREE: TaxonomyNode = {
       id: "amphibians",
       name: "Amphibians",
       filter: { taxonGroups: ["amphibians"] },
-      estimatedDescribed: 9_075,
+      estimatedDescribed: 9_135,
       estimatedSource: IUCN_SOURCE,
       estimatedSourceUrl: IUCN_SOURCE_URL,
       color: "#14b8a6",
@@ -180,7 +180,7 @@ export const TAXONOMY_TREE: TaxonomyNode = {
       id: "fishes",
       name: "Fishes",
       filter: { taxonGroups: ["fishes"] },
-      estimatedDescribed: 37_630,
+      estimatedDescribed: 37_799,
       estimatedSource: IUCN_SOURCE,
       estimatedSourceUrl: IUCN_SOURCE_URL,
       color: "#06b6d4",
@@ -240,6 +240,9 @@ export const TAXONOMY_TREE: TaxonomyNode = {
     // ─── MUSHROOMS ─────────────────────────────────────────────────────
     MUSHROOMS_NODE,
 
+    // ─── SLIME MOULDS (leaf) ───────────────────────────────────────────
+    SLIME_MOULDS_NODE,
+
     // SSC Specialist Groups (ssc-plant-groups): see specialist-groups.ts
     PLANT_SPECIALIST_GROUPS,
 
@@ -252,7 +255,7 @@ export const TAXONOMY_TREE: TaxonomyNode = {
       id: "invertebrates",
       name: "Invertebrates",
       filter: { taxonGroups: ALL_INVERTEBRATE_GROUPS },
-      estimatedDescribed: 1_457_195,
+      estimatedDescribed: 1_708_696,
       estimatedSource: IUCN_SOURCE,
       estimatedSourceUrl: IUCN_SOURCE_URL,
       color: "#78716c",
@@ -271,7 +274,7 @@ export const TAXONOMY_TREE: TaxonomyNode = {
       id: "plantae",
       name: "Plants",
       filter: { taxonGroups: ALL_PLANT_GROUPS },
-      estimatedDescribed: 424_003,
+      estimatedDescribed: 424_234,
       estimatedSource: IUCN_SOURCE,
       estimatedSourceUrl: IUCN_SOURCE_URL,
       color: "#22c55e",
@@ -287,14 +290,15 @@ export const TAXONOMY_TREE: TaxonomyNode = {
     {
       id: "fungi",
       name: "Fungi & Protists",
-      filter: { taxonGroups: ["mushrooms", "brown_algae"] },
-      estimatedDescribed: 162_752,
+      filter: { taxonGroups: ["mushrooms", "brown_algae", "slime_moulds"] },
+      estimatedDescribed: 164_112,
       estimatedSource: IUCN_SOURCE,
       estimatedSourceUrl: IUCN_SOURCE_URL,
       color: "#d97706",
       children: [
         prefixTree(MUSHROOMS_NODE, "fu-"),
         prefixTree(BROWN_ALGAE_NODE, "fu-"),
+        prefixTree(SLIME_MOULDS_NODE, "fu-"),
       ],
     },
   ],

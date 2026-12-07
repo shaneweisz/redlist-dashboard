@@ -13,52 +13,53 @@ import { REDLIST_RELEASE } from "../../src/config/redlist-release";
 
 const DATA_DIR = process.env.PIPELINE_DATA_DIR ?? path.join(__dirname, "../../data/sync");
 
-// Assessed-species counts per taxon group, from the official 2026-1 Table 1a
-// (https://nc.iucnredlist.org/redlist/content/attachment_files/2026-1_RL_Table1a.pdf,
-// "last updated 09 July 2026") cross-checked against our own synced totals.
-// Originally every group matched exactly except crustaceans, off by 2 — not
-// live-database drift as first assumed (both missing species are 1996 DD
-// assessments, not recent ones), but a real bug: IUCN's SIS DB had already
-// split 2 barnacle species out of the legacy "MAXILLOPODA" class into its
-// own "THEOCOSTRACA" class (their misspelling of Thecostraca), which
-// taxa.ts's crustaceans filterValues didn't list. Fixed in taxa.ts; see its
-// crustaceans comment. The IUCN Table 1a "Insects" row (14,531) is split
-// across the 8 order-based groups; they sum back to 14,531.
+// Assessed-species counts per taxon group, from the official 2026-2 Table 1a
+// (https://nc.iucnredlist.org/redlist/content/attachment_files/2026-2_RL_Table1a.pdf,
+// "last updated 3 December 2026"). Every row matches the sync's own totals
+// exactly. The Table 1a "Insects" row (14,679) is split across the 8
+// order-based groups, from the sync; they sum back to 14,679. Slime Moulds
+// (class Myxogastrea) is a row since 2026-2.
+//
+// Crustaceans once came up 2 short: IUCN's SIS database had split 2 barnacles
+// out of the legacy MAXILLOPODA class into "THEOCOSTRACA", its misspelling of
+// Thecostraca, which taxa.ts's crustaceans filter didn't list. 2026-2 corrects
+// the spelling; taxa.ts lists both.
 /** The release the numbers below were typed from. */
-const TABLE_1A_RELEASE = "2026-1";
+const TABLE_1A_RELEASE = "2026-2";
 const TABLE_1A: Record<string, number> = {
-  mammals: 6054,
+  mammals: 6060,
   birds: 11185,
-  reptiles: 10371,
-  amphibians: 8095,
-  fishes: 29371,
-  // Insects (Table 1a row = 14,531), split by order:
-  beetles: 2639,
-  butterflies_and_moths: 2396,
-  flies_and_mosquitoes: 431,
-  bees_wasps_and_ants: 934,
-  true_bugs: 93,
+  reptiles: 10405,
+  amphibians: 8099,
+  fishes: 30214,
+  // Insects (Table 1a row = 14,679), split by order:
+  beetles: 2729,
+  butterflies_and_moths: 2400,
+  flies_and_mosquitoes: 441,
+  bees_wasps_and_ants: 956,
+  true_bugs: 114,
   grasshoppers_crickets_locusts: 1501,
-  dragonflies_and_damselflies: 6229,
+  dragonflies_and_damselflies: 6230,
   other_insects: 308,
-  molluscs: 9957,
+  molluscs: 11264,
   crustaceans: 3410,
   corals: 916,
-  arachnids: 1057,
+  arachnids: 1155,
   velvet_worms: 11,
   horseshoe_crabs: 4,
-  other_invertebrates: 1153,
+  other_invertebrates: 1155,
   mosses: 327,
-  ferns_and_allies: 839,
-  gymnosperms: 1061,
-  flowering_plants: 76102,
+  ferns_and_allies: 840,
+  gymnosperms: 1062,
+  flowering_plants: 77621,
   green_algae: 18,
   red_algae: 78,
-  mushrooms: 1351,
+  mushrooms: 1567,
   brown_algae: 18,
+  slime_moulds: 2,
 };
 
-const TOTAL_EXPECTED = 175909;
+const TOTAL_EXPECTED = 180090;
 
 // Checks a sync's output, so it needs the data: npm test with app/data fetched,
 // or the sync's own checks (PIPELINE_DATA_DIR = its build). CI skips it.
