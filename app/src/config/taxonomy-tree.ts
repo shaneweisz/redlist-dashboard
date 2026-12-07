@@ -77,6 +77,9 @@ export interface TaxonomyNode {
    * Specialist Group's page on iucn.org) — distinct from estimatedSourceUrl,
    * which cites the described-species count specifically. */
   sourceUrl?: string;
+  /** A section's "No / Other SSC Group": it holds what its siblings don't
+   *  (childFilterSql), as the sync's specialist_group_remits decides. */
+  catchAll?: boolean;
   /** Arbitrary depth children */
   children?: TaxonomyNode[];
 }

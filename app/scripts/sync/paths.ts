@@ -48,7 +48,6 @@ export function tables(buildDir = BUILD_DIR) {
     occurrences: working("sources", "occurrences.parquet"),
     occurrenceCountries: working("sources", "occurrence_countries.parquet"),
     commonNames: working("sources", "common_names.parquet"),
-    specialistGroupRemits: working("sources", "specialist_group_remits.parquet"),
     rankAliases: working("sources", "rank_aliases.parquet"),
     literatureMentions: working("sources", "literature_mentions.parquet"),
     // 2. Link

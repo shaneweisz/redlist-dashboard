@@ -3,7 +3,7 @@
  * remit holds it, assessed (IUCN's names) or not (CoL's). Every count the "By
  * SSC Specialist Group" layout shows is a count of a group's rows here.
  *
- * Built from: specialist_group_remits and rank_aliases (sources/specialist-groups.ts),
+ * Built from: specialist_group_remits (the seeds' remits), rank_aliases (sources/rank-aliases.ts),
  * assessments (the latest), taxa (species/'s rows). lists/assessed and species/
  * carry each species' group as specialist_group.
  *
@@ -34,14 +34,14 @@
 
 WITH aliases AS (SELECT * FROM {{ source('sources', 'rank_aliases') }}),
 -- Names only their own group holds.
-excluded AS (SELECT coalesce(flatten(list(override_names)), []) AS names FROM {{ source('sources', 'specialist_group_remits') }}),
+excluded AS (SELECT coalesce(flatten(list(override_names)), []) AS names FROM {{ ref('specialist_group_remits') }}),
 -- Each remit, its class and order lists with the names they also match.
 remits AS (
   SELECT n.*,
     {%- for col, rank in [("class_in", "class"), ("class_out", "class"), ("order_in", "order"), ("order_out", "order")] %}
     list_concat(n.{{ col }}, coalesce((SELECT list(a.alias) FROM aliases a WHERE a.rank = '{{ rank }}' AND list_contains(n.{{ col }}, a.name)), [])) AS {{ col }}_x,
     {%- endfor %}
-  FROM {{ source('sources', 'specialist_group_remits') }} n
+  FROM {{ ref('specialist_group_remits') }} n
 ),
 species_rows AS (
   -- The assessed species (lists/assessed's rows) and the CoL species (species/'s),
