@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { PANES_MIN_WIDTH, PANES_QUERY, paneSizes } from "./panes";
 
 describe("paneSizes", () => {
-  it("gives the charts and the species half each", () => {
-    expect(paneSizes(false)).toEqual({ charts: "half", species: "half" });
+  it("has the charts and the species share the width", () => {
+    expect(paneSizes(false)).toEqual({ charts: "shared", species: "shared" });
   });
 
   it("folds the charts to a rail for an open species, which has the rest", () => {

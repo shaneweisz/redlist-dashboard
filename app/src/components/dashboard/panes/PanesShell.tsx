@@ -12,6 +12,9 @@ export interface PaneSlot {
   label: string;
   /** A row above the pane's content, where it has one of its own. */
   header?: ReactNode;
+  /** The pane's part of the width while it shares it: a weight against the
+   *  other panes', within a least and a most (CSS widths) where given. */
+  share: { weight: number; min?: string; max?: string };
   /** What the pane shows folded to a rail, where it can be. */
   rail?: ReactNode;
   render: () => ReactNode;
@@ -19,8 +22,8 @@ export interface PaneSlot {
 
 /**
  * A bar above a row of panes. It knows nothing of what the panes hold: it
- * gives each its share of the width (equal shares, but a rail its fixed
- * strip). A pane folded to a rail comes back scrolled to where it was.
+ * gives each its share of the width (a rail its fixed strip, a pane alone
+ * beside a rail the rest). A pane folded to a rail comes back scrolled to where it was.
  */
 export function PanesShell({ bar, sizes, slots }: {
   bar: ReactNode;
@@ -37,7 +40,9 @@ export function PanesShell({ bar, sizes, slots }: {
           return (
             <section key={slot.id}
               role="region" aria-label={slot.label} tabIndex={-1} data-pane={slot.id} data-pane-size={size}
-              style={size === "rail" ? { flex: `0 0 ${RAIL_WIDTH}` } : { flex: "1 1 0%" }}
+              style={size === "rail" ? { flex: `0 0 ${RAIL_WIDTH}` }
+                : size === "shared" ? { flex: `${slot.share.weight} 1 0%`, minWidth: slot.share.min, maxWidth: slot.share.max }
+                : { flex: "1 1 0%" }}
               className={`flex flex-col min-w-0 min-h-0 outline-none border-r border-zinc-200 dark:border-zinc-800 ${size === "rail" ? "bg-white dark:bg-zinc-900" : ""}`}>
               {size === "rail" ? slot.rail : (
                 <>
