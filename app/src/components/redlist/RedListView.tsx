@@ -2660,7 +2660,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
   // New in the page's record mode unless set. Under a region scope, Total only
   // (as the GBIF Records chart, showNewCounts): the since-assessment counts are
   // measured from the global assessment's date.
-  const priorityKeyParam: GbifRangeKey = triageKey ?? `new.${gbifRecordMode}`;
+  const priorityKeyParam: GbifRangeKey = triageKey ?? `total.${gbifRecordMode}`;
   const priorityKey: GbifRangeKey = showNewCounts ? priorityKeyParam : `total.${gbifKeyParts(priorityKeyParam).mode}`;
   const changePriorityKey = useCallback((k: GbifRangeKey) => setTriageAxis({ key: k }), [setTriageAxis]);
   // The first-assessment triage's (Awaiting 1st Assessment) y axis: total GBIF
@@ -5857,7 +5857,25 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
       colors={CATEGORY_COLORS}
       showNewRecords={showNewCounts}
       rows={triagePageRowsCounted}
-      yAxisRight={triageRowPager()}
+      // Right of the title row: a categorical axis' pager, or the GBIF axis'
+      // metric and record pickers.
+      yAxisRight={triageRowData ? triageRowPager() : (
+        <span className="inline-flex items-center gap-1 text-[11px] text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
+          {showNewCounts ? (
+            <select aria-label="Which GBIF metric the scatter's y axis shows" value={gbifKeyParts(priorityKey).metric} className={CHART_SELECT_CLASS} style={FIT_CONTENT}
+              onChange={(e) => changePriorityKey(`${e.target.value as GbifMetric}.${gbifKeyParts(priorityKey).mode}`)}>
+              {GBIF_METRICS.map((m) => <option key={m} value={m}>{TRIAGE_METRIC_LABEL[m]}</option>)}
+            </select>
+          ) : (
+            // Region scope: Total only (see priorityKey), so no metric to pick.
+            <span>{TRIAGE_METRIC_LABEL.total}</span>
+          )}
+          <select aria-label="Which GBIF records the scatter's y axis counts" value={gbifKeyParts(priorityKey).mode} className={CHART_SELECT_CLASS} style={FIT_CONTENT}
+            onChange={(e) => changePriorityKey(`${gbifKeyParts(priorityKey).metric}.${e.target.value as GbifRecordMode}`)}>
+            {GBIF_RECORD_MODES.map((m) => <option key={m} value={m}>{m === "all" ? "all records" : "georeferenced only"}</option>)}
+          </select>
+        </span>
+      )}
       onRowClick={triageFacet ? onTriageRowClick : undefined}
       rowActive={triageFacet ? (key) => triageFacet.selected.has(key) : undefined}
       yAxis={
@@ -5878,21 +5896,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
                 aria-label={`Search the triage's ${TRIAGE_GROUP_NOUN[triageGroupOn]}`}
                 className="w-28 px-1.5 py-0.5 text-[11px] rounded border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none focus:ring-1 focus:ring-zinc-400" />
             </>
-          ) : <>
-          {showNewCounts ? (
-            <select aria-label="Which GBIF metric the scatter's y axis shows" value={gbifKeyParts(priorityKey).metric} className={CHART_SELECT_CLASS} style={FIT_CONTENT}
-              onChange={(e) => changePriorityKey(`${e.target.value as GbifMetric}.${gbifKeyParts(priorityKey).mode}`)}>
-              {GBIF_METRICS.map((m) => <option key={m} value={m}>{TRIAGE_METRIC_LABEL[m]}</option>)}
-            </select>
-          ) : (
-            // Region scope: Total only (see priorityKey), so no metric to pick.
-            <span>{TRIAGE_METRIC_LABEL.total}</span>
-          )}
-          <select aria-label="Which GBIF records the scatter's y axis counts" value={gbifKeyParts(priorityKey).mode} className={CHART_SELECT_CLASS} style={FIT_CONTENT}
-            onChange={(e) => changePriorityKey(`${gbifKeyParts(priorityKey).metric}.${e.target.value as GbifRecordMode}`)}>
-            {GBIF_RECORD_MODES.map((m) => <option key={m} value={m}>{m === "all" ? "all records" : "georeferenced only"}</option>)}
-          </select>
-          </>}
+          ) : null}
         </span>
       }
       box={priorityBox}
@@ -5991,15 +5995,15 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
               </button>
             );
           })}
-          {/* The tinted side of the plot, as a filter like the categories: the
-              dashboard's "10+ yrs old" (outdated) filter, the Years chart's button. */}
+          {/* The dashed line's key, an entry like the categories (and, like
+              them, a filter: the dashboard's "10+ yrs old", the Years chart's button). */}
           {!isNewAssessments && (
             <button type="button" aria-pressed={isOutdatedSelected}
               onClick={() => { triageLeaveHome(); handleOutdatedClick(); }}
               onMouseEnter={() => previewOnTriage("outdated", (s) => !!s.assessment_date && isOutdated(s.assessment_date, dataAsOf))}
-              title="Assessed 10+ years ago: the Red List's needs-updating threshold (the tinted side of the plot). Click to show only these."
-              className={`ml-1 inline-flex items-center gap-1 px-1 py-px rounded-full border cursor-pointer transition-colors hover:bg-amber-50 dark:hover:bg-amber-900/20 ${isOutdatedSelected ? "border-amber-500 bg-amber-50 dark:bg-amber-900/30 font-semibold text-amber-800 dark:text-amber-300" : "border-amber-300/70 dark:border-amber-700/60 text-amber-700 dark:text-amber-400"}`}>
-              <span className="w-2.5 h-2 rounded-sm bg-amber-400/40 border border-dashed border-amber-600/70" />Needs updating (10+ yrs)
+              title="Right of the dashed line: assessed 10+ years ago, the Red List's needs-updating threshold. Click to show only these."
+              className={`inline-flex items-center gap-1 px-1 py-px rounded-full border cursor-pointer transition-colors hover:bg-zinc-100 dark:hover:bg-zinc-800 ${isOutdatedSelected ? "border-zinc-400 dark:border-zinc-500 bg-zinc-100 dark:bg-zinc-800 font-semibold text-zinc-900 dark:text-zinc-100" : "border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-400"} ${!isOutdatedSelected && exactFilters.outdated ? "opacity-40" : ""}`}>
+              <span aria-hidden className="h-2.5 border-l border-dashed border-zinc-500" />Needs updating (10+ yrs)
             </button>
           )}
         </div>

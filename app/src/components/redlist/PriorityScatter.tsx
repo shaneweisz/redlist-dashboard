@@ -367,7 +367,8 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
     const needsFrom = refLine && refLine.at < xHi ? Math.max(xLo, refLine.at) : null;
     if (needsFrom != null) {
       const x0 = sx(needsFrom);
-      ctx.fillStyle = dark ? "rgba(245, 158, 11, 0.10)" : "rgba(245, 158, 11, 0.08)";
+      // Neutral grey: the category colours (VU yellow, EN orange) stay the only colours.
+      ctx.fillStyle = dark ? "rgba(161, 161, 170, 0.08)" : "rgba(113, 113, 122, 0.06)";
       ctx.fillRect(x0, M.top, M.left + plotW - x0, plotH);
     }
 
@@ -424,7 +425,7 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
     if (refLine && refLine.at > xLo && refLine.at < xHi) {
       const x = Math.round(sx(refLine.at)) + 0.5;
       ctx.save();
-      ctx.strokeStyle = dark ? "rgba(251, 191, 36, 0.6)" : "rgba(180, 83, 9, 0.55)";
+      ctx.strokeStyle = "rgba(113, 113, 122, 0.75)";
       ctx.setLineDash([4, 3]);
       ctx.beginPath(); ctx.moveTo(x, M.top); ctx.lineTo(x, M.top + plotH); ctx.stroke();
       ctx.restore();

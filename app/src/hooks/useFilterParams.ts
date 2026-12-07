@@ -1127,7 +1127,7 @@ export function useFilterParams() {
         if (value && !prev.assessmentScope) {
           const isNewMetric = (k: GbifRangeKey) => gbifKeyParts(k).metric !== "total";
           const isNewSort = (f: SortField | null) => f === "newGbif" || f === "pctNewGbif";
-          const triageOnNew = isNewMetric(prev.triageKey ?? `new.${prev.gbifRecordMode ?? DEFAULT_GBIF_RECORD_MODE}`);
+          const triageOnNew = isNewMetric(prev.triageKey ?? `total.${prev.gbifRecordMode ?? DEFAULT_GBIF_RECORD_MODE}`);
           next = {
             ...next,
             gbifRanges: Object.fromEntries(GBIF_RANGE_KEYS.map((k) => [k, isNewMetric(k) ? new Set<string>() : prev.gbifRanges[k]])) as GbifRanges,
