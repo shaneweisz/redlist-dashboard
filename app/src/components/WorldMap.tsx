@@ -286,6 +286,16 @@ function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomput
   const searchInputRef = useRef<HTMLInputElement>(null);
   const searchContainerRef = useRef<HTMLDivElement>(null);
   const mapContainerRef = useRef<HTMLDivElement>(null);
+  // A pinch over the map never zooms the page: the map takes it (see
+  // ZOOM_EVENT_FILTER), but not at its zoom limit or over its controls,
+  // where the browser would. A plain scroll is left to the page.
+  useEffect(() => {
+    const el = mapContainerRef.current;
+    if (!el) return;
+    const handler = (e: WheelEvent) => { if (e.ctrlKey) e.preventDefault(); };
+    el.addEventListener("wheel", handler, { passive: false });
+    return () => el.removeEventListener("wheel", handler);
+  }, []);
   // The hover tooltip follows the pointer, so it never sits over the place being
   // read (a fixed spot at the top centre covered Europe). Moved through the DOM,
   // not state: a re-render per mousemove would redraw every shape.

@@ -184,11 +184,19 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
     const index = sortedSpecies.findIndex((s) => s.species_key === scrollToSpecies);
     if (index < 0) return; // not in the table (yet): wait for the next render
     const page = Math.floor(index / pageSize) + 1;
+    // In the panes the page is turned and that is all: the species pane
+    // brings the open row into view itself, and while the scatter is the
+    // view shown there is no row to wait for (waiting kept this alive, and
+    // the next page turned in the table was turned back).
+    if (panesActive) {
+      if (page !== currentPage) setCurrentPage(page);
+      setScrollToSpecies(null);
+      return;
+    }
     if (page !== currentPage) { setCurrentPage(page); return; }
     const row = document.querySelector(`[data-species-row="${CSS.escape(scrollToSpecies)}"]`);
     if (!row) return;
-    // In the panes the species pane brings the open row into view itself.
-    if (!panesActive) row.scrollIntoView({ behavior: "smooth", block: "start" });
+    row.scrollIntoView({ behavior: "smooth", block: "start" });
     setScrollToSpecies(null);
   }, [scrollToSpecies, sortedSpecies, pageSize, currentPage, setCurrentPage, panesActive]);
   const singleSpeciesAssessors = useMemo(() => singleSpecies ? getSpeciesAssessors(singleSpecies) : [], [singleSpecies, getSpeciesAssessors]);
@@ -261,13 +269,16 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
   // Auto-navigate to the page containing the URL-selected species
   useEffect(() => {
     if (urlSpeciesHandledRef.current || selectedSpeciesKey == null || sortedSpecies.length === 0) return;
+    // While the species is shown from a search result, ahead of its list,
+    // the list is that one row: its page there is not its page in the list.
+    if (singleSpeciesPreview) return;
     const idx = sortedSpecies.findIndex(s => s.species_key === selectedSpeciesKey);
     if (idx >= 0) {
       const page = Math.floor(idx / PAGE_SIZE) + 1;
       setCurrentPage(page);
       urlSpeciesHandledRef.current = true;
     }
-  }, [sortedSpecies, selectedSpeciesKey, isNewAssessments, PAGE_SIZE, setCurrentPage, urlSpeciesHandledRef]);
+  }, [sortedSpecies, selectedSpeciesKey, isNewAssessments, PAGE_SIZE, setCurrentPage, urlSpeciesHandledRef, singleSpeciesPreview]);
 
   const speciesDetails = useSpeciesRowDetails(pageRows, selectedSpeciesKey);
 

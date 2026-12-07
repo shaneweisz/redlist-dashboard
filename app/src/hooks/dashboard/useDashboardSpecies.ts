@@ -335,9 +335,9 @@ export function useDashboardSpecies(input: DashboardFiltersState) {
   const autoColSwitchedRef = useRef(false);
 
   // Wrap setters to sync with URL
-  const setSelectedSpeciesKey = useCallback((key: string | null) => {
+  const setSelectedSpeciesKey = useCallback((key: string | null, opts?: { replace?: boolean }) => {
     setSelectedSpeciesKeyRaw(key);
-    setSpeciesParam(key, "gbif");
+    setSpeciesParam(key, "gbif", opts?.replace === true);
     if (key != null) {
       setActiveDetailTabRaw("gbif");
       setVisitedTabs(new Set(["gbif"]));
@@ -420,7 +420,10 @@ export function useDashboardSpecies(input: DashboardFiltersState) {
     if (cached && cached.species_key === urlSpecies) {
       clearLastSearchResult();
       setSingleSpeciesPreview(previewFromSearchResult(cached));
-      urlSpeciesHandledRef.current = true;
+      // With `search=` the list is this one species, and there is no page
+      // to turn to. Without it (the panes open the species beside its
+      // group's whole list) the list still has to turn to the species' page.
+      urlSpeciesHandledRef.current = !!searchFilter;
       return;
     }
 

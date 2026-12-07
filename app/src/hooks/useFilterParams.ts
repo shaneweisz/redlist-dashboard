@@ -355,8 +355,11 @@ export function useFilterParams() {
   );
 
   const setSpeciesParam = useCallback(
-    (species: string | null, tab: DetailTabParam = "gbif") =>
-      change((prev) => ({ ...prev, species, tab: species != null ? tab : null }), true),
+    // A new history entry, unless `replace`: for a close that follows a
+    // change which has written over the current entry already. Closing what
+    // is not open changes nothing, and writes nothing.
+    (species: string | null, tab: DetailTabParam = "gbif", replace = false) =>
+      change((prev) => (species == null && prev.species == null ? prev : { ...prev, species, tab: species != null ? tab : null }), !replace),
     [change]
   );
 

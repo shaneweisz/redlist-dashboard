@@ -12,19 +12,23 @@ import type { DashboardSpeciesState } from "@/hooks/dashboard/useDashboardSpecie
  *  triage scatter. The panes' sizes follow from the first and
  *  the open species (lib/dashboard/panes.ts). */
 export function usePanes(input: DashboardFiltersState & DashboardSpeciesState) {
-  const { filterKey, panesActive, searchFilter, selectedSpeciesKey, setSelectedSpeciesKey } = input;
+  const { filterKey, panesActive, searchFilter, selectedSpeciesKey, setSelectedSpeciesKey, urlSpecies } = input;
   // A filter changed under an open species (a chip removed, a selection on
   // the scatter): the question has moved from this species to the list, so
   // the species closes and the charts come back. Not for the name filter,
   // which is typed in the list beside the species, and not when the species
-  // arrived with the filters (a search result, Back).
+  // arrived with the filters (a search result, Back): then the URL names
+  // another species than the one open, which is a render behind it.
+  // The filter wrote over the current history entry, and so does the close:
+  // Back goes to before the species was opened, not to it under a filter
+  // that may leave it out.
   const seen = useRef({ filterKey, searchFilter, species: selectedSpeciesKey });
   useEffect(() => {
     const prev = seen.current;
     seen.current = { filterKey, searchFilter, species: selectedSpeciesKey };
-    if (!panesActive || selectedSpeciesKey == null || prev.species !== selectedSpeciesKey) return;
-    if (prev.filterKey !== filterKey && prev.searchFilter === searchFilter) setSelectedSpeciesKey(null);
-  }, [panesActive, filterKey, searchFilter, selectedSpeciesKey, setSelectedSpeciesKey]);
+    if (!panesActive || selectedSpeciesKey == null || prev.species !== selectedSpeciesKey || urlSpecies !== selectedSpeciesKey) return;
+    if (prev.filterKey !== filterKey && prev.searchFilter === searchFilter) setSelectedSpeciesKey(null, { replace: true });
+  }, [panesActive, filterKey, searchFilter, selectedSpeciesKey, setSelectedSpeciesKey, urlSpecies]);
   // Once a species has been opened its pane stays, empty, when the species
   // is closed: the charts and the list keep their places, and going back to
   // the wide charts is asked for (closeDetail), not a side effect of closing.
@@ -46,7 +50,7 @@ export function usePanes(input: DashboardFiltersState & DashboardSpeciesState) {
     () => window.matchMedia(PANES_COLUMN_QUERY).matches,
     () => true,
   );
-  const [foldWanted, setChartsFolded] = useState(false);
+  const [foldWanted, setFoldWanted] = useState(false);
   const chartsFolded = !chartsFoldable || foldWanted;
   /** The list folded to a rail beside the open species, by the list's own
    *  button: for that species and the ones stepped to from it, until it is
@@ -59,14 +63,17 @@ export function usePanes(input: DashboardFiltersState & DashboardSpeciesState) {
    *  full width that folded them. */
   const speciesWide = listFolded && chartsFolded;
   const chartsFoldedByWide = useRef(false);
+  /** The charts folded or brought back by their own buttons: a choice of
+   *  the reader's, which leaving full width then leaves alone. */
+  const setChartsFolded = (folded: boolean) => { chartsFoldedByWide.current = false; setFoldWanted(folded); };
   const setSpeciesWide = (wide: boolean) => {
     if (wide) {
       chartsFoldedByWide.current = !foldWanted;
-      setChartsFolded(true);
+      setFoldWanted(true);
       setListFolded(true);
     } else {
       setListFolded(false);
-      if (chartsFoldedByWide.current) setChartsFolded(false);
+      if (chartsFoldedByWide.current) setFoldWanted(false);
       chartsFoldedByWide.current = false;
     }
   };

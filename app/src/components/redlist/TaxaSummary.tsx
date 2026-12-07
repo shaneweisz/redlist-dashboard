@@ -1883,6 +1883,7 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
     {!countryMode && showColumnMenu && createPortal(
       <div
         ref={menuRef}
+        data-taxa-column-menu
         className={`fixed ${CHART_MENU_PANEL_CLASS} z-[9999] py-1 min-w-[180px]`}
         style={{ top: menuPos.top, left: menuPos.left }}
       >

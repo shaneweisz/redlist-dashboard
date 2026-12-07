@@ -38,8 +38,11 @@ function SpeciesViewSwitch() {
  *  taxon) after them. The name filter has a pill here too: its field is the
  *  table's, and the scatter has none. Nothing when no filter is in force. */
 export function PaneFilterChips() {
-  const { clearFiltersKeepingTaxon, filtersBeyondTaxon, handleSearch, isNewAssessments, searchFilter } = useDashboard();
-  if (!filtersBeyondTaxon && !searchFilter && !isNewAssessments) return null;
+  const { assessmentScope, breakdownFilter, clearFiltersKeepingTaxon, filtersBeyondTaxon, handleSearch, isNewAssessments, searchFilter, selectedSubgroups } = useDashboard();
+  // A region scope and a breakdown's narrowing are chips too, though not
+  // filters Clear all removes.
+  const narrowed = !!assessmentScope || (!!breakdownFilter && selectedSubgroups.has(breakdownFilter.nodeId));
+  if (!filtersBeyondTaxon && !searchFilter && !isNewAssessments && !narrowed) return null;
   return (
     <div role="group" aria-label="Active filters" data-filter-strip
       className="basis-full min-w-0 flex flex-wrap items-center gap-1 [&_button]:whitespace-nowrap [&_button]:px-2 [&_button]:py-0.5 [&_button]:text-[11px] [&_button_span]:text-[11px]">
@@ -105,8 +108,26 @@ export function SpeciesPaneHeader() {
  *  pane at the right) is brought into view in the table once, wherever it
  *  was opened from: a step, a dot on the scatter, a link. */
 export function SpeciesPaneBody() {
-  const { paginatedSpecies, selectedSpeciesKey, speciesView, triagePointerInRef } = useDashboard();
+  const { error, isNewAssessments, neTruncation, paginatedSpecies, selectedSpeciesKey, speciesView, triagePointerInRef } = useDashboard();
   const hasTriage = useHasTriage();
+  // What the classic page says above its table: the list failed to load
+  // (not "0 species"), or is the first part of a group too large to load whole.
+  const notices = (error || neTruncation) ? (
+    <div className="shrink-0 px-3 pt-2 space-y-2">
+      {error && (
+        <div role="alert" data-species-error className="rounded-lg bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 px-3 py-2 text-xs">
+          <p className="font-medium">Failed to load {isNewAssessments ? "" : "Red List "}data</p>
+          <p className="mt-0.5">{error}</p>
+        </div>
+      )}
+      {neTruncation && (
+        <div data-ne-truncation className="rounded-lg border border-amber-300 bg-amber-50 dark:border-amber-700/50 dark:bg-amber-900/20 px-3 py-2 text-xs text-amber-800 dark:text-amber-200">
+          This group is very large: showing the first <strong>{neTruncation.shown.toLocaleString()}</strong>
+          {neTruncation.neTotal > neTruncation.shown ? <> of {neTruncation.neTotal.toLocaleString()}</> : null} not-evaluated species. Open a sub-group (a class or an order, say) to browse the rest.
+        </div>
+      )}
+    </div>
+  ) : null;
   const triage = speciesView === "triage" && hasTriage;
   const anchor = useRef<HTMLDivElement>(null);
   const shown = useRef<string | null>(null);
@@ -120,12 +141,18 @@ export function SpeciesPaneBody() {
   }, [selectedSpeciesKey, paginatedSpecies, triage]);
   if (triage) {
     return (
-      <div ref={anchor} className="h-full min-h-0 flex flex-col p-3"
+      <div ref={anchor} className="h-full min-h-0 flex flex-col"
         onMouseEnter={() => { triagePointerInRef.current = true; }}
         onMouseLeave={() => { triagePointerInRef.current = false; }}>
-        <TriagePanel />
+        {notices}
+        <div className="flex-1 min-h-0 flex flex-col p-3"><TriagePanel /></div>
       </div>
     );
   }
-  return <div ref={anchor} className="h-full bg-white dark:bg-zinc-900"><SpeciesTable condensed /></div>;
+  return (
+    <div ref={anchor} className="h-full min-h-0 flex flex-col bg-white dark:bg-zinc-900">
+      {notices}
+      <div className="flex-1 min-h-0"><SpeciesTable condensed /></div>
+    </div>
+  );
 }

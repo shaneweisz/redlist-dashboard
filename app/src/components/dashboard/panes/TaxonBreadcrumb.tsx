@@ -35,7 +35,13 @@ export function TaxonBreadcrumb() {
   const wrapRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
-    const onDown = (e: MouseEvent) => { if (!wrapRef.current?.contains(e.target as Node)) setOpenFor(null); };
+    // The table's Columns menu is drawn in the body, outside this wrapper,
+    // and is part of the picker all the same.
+    const onDown = (e: MouseEvent) => {
+      const target = e.target as Element;
+      if (wrapRef.current?.contains(target) || target.closest?.("[data-taxa-column-menu]")) return;
+      setOpenFor(null);
+    };
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpenFor(null); };
     document.addEventListener("mousedown", onDown);
     window.addEventListener("keydown", onKey);

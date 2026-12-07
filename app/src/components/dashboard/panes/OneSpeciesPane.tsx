@@ -107,5 +107,6 @@ export function OneSpeciesBody() {
       </div>
     );
   }
-  return <div data-one-species className={`${fill ? "h-full" : "min-h-full"} flex flex-col bg-zinc-50 dark:bg-zinc-800/30`}><SpeciesDetail speciesKey={selectedSpeciesKey} fill={fill} /></div>;
+  return <div data-one-species className={`${fill ? "h-full" : "min-h-full"} flex flex-col bg-zinc-50 dark:bg-zinc-800/30`}>{/* A mount per species, as a table row's detail is: the map's
+      own state (its split view and date, its filters) is one species'. */}<SpeciesDetail key={selectedSpeciesKey} speciesKey={selectedSpeciesKey} fill={fill} /></div>;
 }
