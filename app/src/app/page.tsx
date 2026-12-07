@@ -9,8 +9,7 @@ import { SpeciesSearchBar } from "../components/SpeciesSearchBar";
 import { ThemeToggle } from "../components/ThemeToggle";
 import { AuthStatus } from "../components/AuthStatus";
 import { useBrand } from "../components/BrandProvider";
-import { parseParams, TRIAGE_SELECTION_PARAMS, type ViewMode } from "../hooks/useFilterParams";
-import { prettifyQs } from "../lib/query-string";
+import { parseParams, mergeParamsIntoSearch, dashboardHref, type ViewMode } from "../hooks/useFilterParams";
 import { buildGeneralIssueUrl } from "../lib/github-issue";
 import { SpeciesCacheProvider } from "../contexts/SpeciesCacheContext";
 
@@ -51,18 +50,16 @@ export default function RedListPage() {
     if (viewMode === mode) return;
     setViewMode(mode);
     // Preserve the current taxa/subgroup/layout selection (and any other
-    // URL-only filters) across the switch — only the `view` param changes.
-    const params = new URLSearchParams(window.location.search);
-    if (mode === "reassessments") params.delete("view");
-    else params.set("view", "new-assessments");
-    // Except a triage selection: each view's triage plots different species
-    // on different axes, so a selection from one means nothing in the other.
-    for (const k of TRIAGE_SELECTION_PARAMS) params.delete(k);
-    // Re-serializing the whole query here would re-encode the taxa token's `~`/`:`
-    // that buildQs deliberately leaves bare, so the toggle briefly pushes an uglier
-    // URL than the one it replaced. Same treatment keeps it stable.
-    const qs = prettifyQs(params.toString());
-    window.history.pushState(null, "", qs ? `/?${qs}` : "/");
+    // filters, and params the dashboard does not own) across the switch — only
+    // the view changes. Except a triage selection: each view's triage plots
+    // different species on different axes, so a selection from one means
+    // nothing in the other.
+    const qs = mergeParamsIntoSearch(window.location.search, {
+      ...parseParams(window.location.search),
+      viewMode: mode,
+      triage: null,
+    });
+    window.history.pushState(null, "", `/${qs}`);
     window.dispatchEvent(new PopStateEvent("popstate"));
   };
 
@@ -115,19 +112,15 @@ export default function RedListPage() {
                   // default Assessed view (dropping any First Assessments choice),
                   // but keep the layout (Standard/Table 1a/SSC/Country) choice —
                   // same fields clearAllFiltersAndTaxa preserves minus `view`,
-                  // replicated here via raw URL params since this click lives
-                  // outside RedListView's useFilterParams instance. Falls back to
+                  // written as a URL since this click lives outside
+                  // RedListView's useFilterParams instance. Falls back to
                   // `origin` when `layout` itself is absent — a taxon drill-down
                   // out of Country View clears `layout` but leaves
                   // `origin=country` behind (see useFilterParams.ts's
                   // originLayout), so Home still lands back on that view instead
                   // of the generic default.
-                  const params = new URLSearchParams(window.location.search);
-                  const kept = new URLSearchParams();
-                  const layout = params.get("layout") || params.get("origin");
-                  if (layout) kept.set("layout", layout);
-                  const qs = kept.toString();
-                  window.history.pushState(null, "", qs ? `/?${qs}` : "/");
+                  const { layoutMode, originLayout } = parseParams(window.location.search);
+                  window.history.pushState(null, "", dashboardHref({ layoutMode: layoutMode ?? originLayout }));
                   window.dispatchEvent(new PopStateEvent("popstate"));
                 }}
                 className="[grid-area:title] flex items-center gap-2 min-w-0 text-left cursor-pointer hover:opacity-80 transition-opacity"

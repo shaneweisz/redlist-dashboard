@@ -1,22 +1,43 @@
 "use client";
 
 import { withRegion } from "@/lib/region-scope";
-import { loadAssessment } from "@/lib/redlist/assessment";
-import { loadThumbnail } from "@/lib/redlist/inat-thumbnail";
 import React, { useState, useEffect, useRef, useMemo, useCallback, useSyncExternalStore } from "react";
-import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
 import TaxaSummary, { type SelectedRow } from "./TaxaSummary";
 import { taxonRankName } from "@/lib/taxon-rank-name";
 import { parseDynamicNodeId } from "@/lib/dynamic-taxon";
 import LiteratureTimeline from "../LiteratureTimeline";
 import { literatureColumnNote, literatureSearchUrl, literatureLinkHref, LITERATURE_LINK_NOTE } from "@/lib/literature";
-import { GBIF_CHECKLIST_KEY, gbifOccurrenceParams } from "@/lib/gbif";
-import { DEFAULT_GBIF_RECORD_MODE, GBIF_RECORD_MODES, GBIF_RECORD_MODE_LABEL, gbifRecordCount, gbifRecordsSinceAssessment, sinceAssessmentStart, type GbifRecordMode,
-  GBIF_RANGE_KEYS, GBIF_METRIC_LABEL, gbifRangeKeyLabel, gbifKeyParts, gbifBucketsFor, gbifBucket, gbifMetricValue, matchesGbifRanges, hasGbifRanges, gbifSelectedBuckets, gbifSelectionLabel, gbifSelectionInterval, gbifValueRangeToken, inGbifSelection, parseGbifValueRange, type GbifRangeKey, type GbifMetric } from "@/lib/gbif-records";
-import { assessmentRangeForYearsAgo, assessmentSelectionYears, assessmentValueLabel, assessmentValueYearsAgo, inAssessmentSelection, parseAssessmentRange } from "@/lib/assessment-date-range";
+import { gbifOccurrenceParams } from "@/lib/gbif";
+import {
+  DEFAULT_GBIF_RECORD_MODE,
+  GBIF_RECORD_MODES,
+  GBIF_RECORD_MODE_LABEL,
+  gbifRecordCount,
+  gbifRecordsSinceAssessment,
+  sinceAssessmentStart,
+  type GbifRecordMode,
+  GBIF_RANGE_KEYS,
+  GBIF_METRIC_LABEL,
+  gbifRangeKeyLabel,
+  gbifKeyParts,
+  gbifBucketsFor,
+  gbifBucket,
+  gbifMetricValue,
+  matchesGbifRanges,
+  hasGbifRanges,
+  gbifSelectedBuckets,
+  gbifSelectionLabel,
+  gbifSelectionInterval,
+  gbifValueRangeToken,
+  inGbifSelection,
+  parseGbifValueRange,
+  type GbifRangeKey,
+  type GbifMetric,
+} from "@/lib/gbif-records";
+import { assessmentRangeForYearsAgo, assessmentSelectionYears, assessmentValueLabel, assessmentValueYearsAgo, parseAssessmentRange } from "@/lib/assessment-date-range";
 import { countNoteText } from "@/lib/count-note";
-import { MATCH_BARS, GROUP_COLOR, GROUP_TITLE, matchesMatchFilter, newMatchTally, tallyMatch, isFlagged as isMatchFlagged, isExact as isExactMatch, barLabel, barGroup, assessedHere, checklistBankUrl, type SpeciesMatch, type MatchGroup } from "@/lib/gbif-match";
+import { MATCH_BARS, GROUP_COLOR, GROUP_TITLE, matchesMatchFilter, newMatchTally, tallyMatch, isExact as isExactMatch, barLabel, type MatchGroup } from "@/lib/gbif-match";
 import { DATA_VERSIONS } from "@/lib/data/data-versions";
 import RedListAssessments from "../RedListAssessments";
 import ScopedRedListAssessments, { loadAssessmentScopes, loadScopeHistory } from "./ScopedRedListAssessments";
@@ -27,36 +48,40 @@ import { MdScatterPlot } from "react-icons/md";
 import { FaInfoCircle } from "react-icons/fa";
 import { LuMaximize2, LuZoomIn, LuZoomOut, LuPanelRightClose, LuPanelRightOpen, LuCircleHelp, LuDroplet, LuMapPin, LuMountain, LuMountainSnow, LuMoveRight, LuRoute, LuShuffle, LuTrendingDown, LuTrendingUp, LuWaves } from "react-icons/lu";
 import type { IconType } from "react-icons";
-import { type CountryStats } from "../WorldMap";
 import { ALPHA2_TO_NAME } from "@/lib/countries";
 import { creditMatcher } from "@/lib/credit-match";
 import { faoAreaLabel, inPlaces, isFaoCode, placesOf, pickPlace, placeName } from "@/lib/fao-areas";
-import { CATEGORY_COLORS, CATEGORY_ORDER, TAXA, TAXA_BY_ID, THREATENED_CATEGORIES } from "@/config/taxa";
+import { CATEGORY_COLORS, TAXA, TAXA_BY_ID, THREATENED_CATEGORIES } from "@/config/taxa";
 import { THREAT_CATEGORIES } from "@/lib/filter-vocab";
-import { nameSearchPredicate, yearRangeOf, YEAR_RANGES } from "@/lib/species-filters";
+import { nameSearchPredicate, yearRangeOf, YEAR_RANGES, speciesFilter, matchesYearRanges, matchesAssessmentYears, assessmentCountBucket, creditNames as creditNamesOf, type FilterAxis } from "@/lib/species-filters";
 import { speciesMatchesNode, getNodeDef, getViewRootForNode, findNode, matchesBreakdownName, breakdownDisplayName, COL_RELEASE_PLAIN } from "@/lib/taxonomy-utils";
 import { dynamicNodeDisplayName } from "@/lib/dynamic-taxon";
 import { search } from "@/lib/search-shards/client";
 import ReviewerChart from "./ReviewerChart";
 import PriorityScatter, { inTriageRowSelection, toPlotY, triageXExtent, inTriageSelection, rowY, triageTest, type PriorityBox, type PriorityPoint, type TriageRect, type TriageRow, type TriageSelection, type TriageZoom, type YScale } from "./PriorityScatter";
 import { CHART_SELECT_CLASS, CHART_SEGMENTED_CLASS, ChartChip, ChartPager, chartControlClass, chartSegmentClass, CHART_MENU_PANEL_CLASS } from "./chart-controls";
-import { ColLink, linkNames, NoMatchLine } from "@/components/redlist/revision-links";
-import { REVISION_BARS, visibleBars, barForReason, acceptedNameSentence, GENUS_DIFFERS_REASON, RENAMED_REASON, REVISION_REASON_SHORT, REVISION_REASON_SUMMARY, revisionReasons, matchesRevisionFilter, isFlagged, colUrl, colDatasetUrl, colTaxonUrl, splitSummary, lumpSentence, type SplitSummary, newRevisionTally, tallyRevision, barTotal, REVISION_CAVEAT, colReleaseNote, type ColRevision } from "@/lib/col-revision";
-import COL_RELEASE from "@/config/col-release.json";
-import type { ColProvenance } from "@/app/api/col/provenance/route";
-import { parseAssessors, parseInstitutions } from "@/lib/parseAssessors";
+import { REVISION_BARS, visibleBars, REVISION_REASON_SUMMARY, revisionReasons, matchesRevisionFilter, isFlagged, colTaxonUrl, newRevisionTally, tallyRevision, barTotal, REVISION_CAVEAT } from "@/lib/col-revision";
 import { iucnRegionCountries, matchingRegions } from "@/lib/regions";
 import { useFilterParams, isScopeLayout, TRIAGE_GROUPS, type SortField, type TriageGroup } from "@/hooks/useFilterParams";
+import { CRITERIA_CATEGORIES, findCriteriaNode, parseCriteriaCodes, explainCriteria, type CriteriaNode } from "@/lib/criteria";
 import { HABITAT_CATEGORIES } from "@/lib/habitat-classification";
 import { parseHabitatEntries, matchesHabitatFilter as matchesHabitatCriteria, coarseKnownCategories, isRestrictiveSelection, ALL_HABITAT_SEASONS, ALL_HABITAT_IMPORTANCE, ALL_HABITAT_SUITABILITY } from "@/lib/habitat-filter";
 import { type RedListSpecies } from "@/hooks/useRedListSpeciesQuery";
 import { useSpeciesCache } from "@/contexts/SpeciesCacheContext";
+import { usePinnedSpecies } from "@/hooks/usePinnedSpecies";
+import { useTaxonPhoto } from "@/hooks/useTaxonPhoto";
+import { useCountryLandingStats } from "@/hooks/useCountryLandingStats";
+import { useSpeciesRowDetails } from "@/hooks/useSpeciesRowDetails";
 import { isOutdated, outdatedCutoffDate, yearsSince } from "@/lib/outdated";
 
 import CandidatesTable from "../CandidatesTable";
 import type { CreditRole } from "@/lib/credit-candidates";
 import { getLastSearchResult, clearLastSearchResult, type SearchResult } from "../SpeciesSearchBar";
-import { migratePinnedSpecies } from "@/lib/species-row-key";
+import { compareBy } from "@/lib/species-sort";
+import { previewFromSearchResult } from "./species-preview";
+import { DebouncedSearchInput } from "./DebouncedSearchInput";
+import { showImagePreview, hideImagePreview, HoverTooltip, SelectableHoverTooltip } from "./tooltips";
+import { MatchFlag, prefetchColProvenance, prefetchColProvenanceAll, RevisionTooltipContent } from "./revision-tooltips";
 
 // Species list is served by the DuckDB/Parquet-backed /api/redlist/species route.
 const SPECIES_API = "/api/redlist/species";
@@ -169,159 +194,6 @@ function inGbifMode(s: Species, mode: GbifRecordMode): Species {
 }
 const inGbifModeMemo: Record<GbifRecordMode, WeakMap<Species, Species>> = { all: new WeakMap(), georeferenced: new WeakMap() };
 
-interface CriteriaNode {
-  code: string;
-  label: string;
-  children: CriteriaNode[];
-}
-
-// Roman-numeral sub-items shared by B1b/B1c/B2b/B2c ("continuing decline in" /
-// "extreme fluctuations in" — same list of 5 parameters either way).
-const ROMAN_NUMERAL_LABELS: Record<string, string> = {
-  i: "extent of occurrence",
-  ii: "area of occupancy",
-  iii: "area, extent, and/or quality of habitat",
-  iv: "number of locations or subpopulations",
-  v: "number of mature individuals",
-};
-function romanChildren(prefix: string, numerals: readonly string[]): CriteriaNode[] {
-  return numerals.map(r => ({ code: `${prefix}(${r})`, label: `${prefix}(${r}) — ${ROMAN_NUMERAL_LABELS[r]}`, children: [] }));
-}
-const B_ROMANS = ["i", "ii", "iii", "iv", "v"] as const;
-function bSubclauses(num: string): CriteriaNode[] {
-  return [
-    { code: `B${num}a`, label: `B${num}a — Severely fragmented or few locations`, children: [] },
-    { code: `B${num}b`, label: `B${num}b — Continuing decline in`, children: romanChildren(`B${num}b`, B_ROMANS) },
-    { code: `B${num}c`, label: `B${num}c — Extreme fluctuations in`, children: romanChildren(`B${num}c`, B_ROMANS) },
-  ];
-}
-function aSubclauses(num: string): CriteriaNode[] {
-  return [
-    { code: `A${num}a`, label: `A${num}a — Direct observation`, children: [] },
-    { code: `A${num}b`, label: `A${num}b — Index of abundance`, children: [] },
-    { code: `A${num}c`, label: `A${num}c — Decline in area of occupancy, extent of occurrence, and/or habitat quality`, children: [] },
-    { code: `A${num}d`, label: `A${num}d — Levels of exploitation`, children: [] },
-    { code: `A${num}e`, label: `A${num}e — Effects of introduced taxa, hybridization, pathogens, pollutants, competitors, or parasites`, children: [] },
-  ];
-}
-
-// IUCN Red List criteria (A-E), their numbered sub-criteria (A1-A4/B1-B2/C1-C2/D1-D2/E),
-// and — where the framework defines them — the sub-clause letters and roman-numeral
-// qualifiers beneath those. Depth varies genuinely by branch, not just by how far someone
-// bothered to fill it in: A's a-e are evidence types with no further split; B1/B2's a/b/c
-// share one vocabulary, with only b/c carrying the 5 roman-numeral "declining/fluctuating
-// in ___" qualifiers; C1 and D1/D2/E have no sub-clauses at all; C2's a/b differ from B's
-// a/b/c entirely (population structure vs. extreme fluctuations), with only a(i)/a(ii)
-// going one level deeper. See https://www.iucnredlist.org/resources/categories-and-criteria.
-const CRITERIA_CATEGORIES: CriteriaNode[] = [
-  { code: "A", label: "A — Population reduction", children: [
-    { code: "A1", label: "A1 — Past reduction, reversible & understood & ceased", children: aSubclauses("1") },
-    { code: "A2", label: "A2 — Past reduction, may not be reversible", children: aSubclauses("2") },
-    { code: "A3", label: "A3 — Future reduction projected", children: aSubclauses("3") },
-    { code: "A4", label: "A4 — Reduction, past and future", children: aSubclauses("4") },
-  ]},
-  { code: "B", label: "B — Small range", children: [
-    { code: "B1", label: "B1 — Extent of occurrence", children: bSubclauses("1") },
-    { code: "B2", label: "B2 — Area of occupancy", children: bSubclauses("2") },
-  ]},
-  { code: "C", label: "C — Small population & decline", children: [
-    { code: "C1", label: "C1 — Continuing decline (quantified rate)", children: [] },
-    { code: "C2", label: "C2 — Continuing decline (fragmented/fluctuating/subpopulations)", children: [
-      { code: "C2a", label: "C2a — Population structure", children: [
-        { code: "C2a(i)", label: "C2a(i) — No subpopulation estimated to contain more than X mature individuals", children: [] },
-        { code: "C2a(ii)", label: "C2a(ii) — ~100% of individuals in one subpopulation", children: [] },
-      ]},
-      { code: "C2b", label: "C2b — Extreme fluctuations in number of mature individuals", children: [] },
-    ]},
-  ]},
-  { code: "D", label: "D — Very small or restricted population", children: [
-    { code: "D1", label: "D1 — Very small population", children: [] },
-    { code: "D2", label: "D2 — Restricted area of occupancy / very few locations", children: [] },
-  ]},
-  { code: "E", label: "E — Quantitative analysis", children: [] },
-];
-
-function findCriteriaNode(nodes: CriteriaNode[], code: string): CriteriaNode | null {
-  for (const node of nodes) {
-    if (node.code === code) return node;
-    const found = findCriteriaNode(node.children, code);
-    if (found) return found;
-  }
-  return null;
-}
-
-// Splits a criteria string on top-level "; " or ", " separators — real assessment data
-// uses both inconsistently (e.g. "B1+2c, D2" alongside "A3c; B2b(iii)") — without
-// splitting on commas *inside* a roman-numeral group like "(i,ii,iii)".
-function splitCriteriaTopLevel(criteria: string): string[] {
-  const segments: string[] = [];
-  let depth = 0;
-  let current = "";
-  for (const ch of criteria) {
-    if (ch === "(") depth++;
-    if (ch === ")") depth--;
-    if ((ch === ";" || ch === ",") && depth === 0) {
-      segments.push(current);
-      current = "";
-    } else {
-      current += ch;
-    }
-  }
-  if (current) segments.push(current);
-  return segments.map(s => s.trim()).filter(Boolean);
-}
-
-// Parses a raw IUCN criteria string into every code it satisfies, at every level: top
-// letter, number (B1), sub-clause (B1a), and roman-numeral qualifier (B1b(iii)). E.g.
-// "B1ab(iii)+2ab(iii)" -> ["B1","B1a","B1b","B1b(iii)","B2","B2a","B2b","B2b(iii)"].
-// Handles two real-world conventions for "+N" continuations (both seen in production
-// data): full repetition ("B1ab(iii)+2ab(iii)", sub-clauses spelled out for each number)
-// and B's compact form ("B1+2c", sub-clauses given once for the whole chain) — the
-// compact form is only safe to assume for B, since B1/B2 share one sub-clause vocabulary,
-// unlike e.g. C1/C2 which don't (so "C1+2a(i)" must NOT retroactively give C1 a sub-clause
-// it doesn't have).
-function parseCriteriaCodes(criteria: string | null | undefined): string[] {
-  if (!criteria) return [];
-  const codes = new Set<string>();
-  for (const segment of splitCriteriaTopLevel(criteria)) {
-    const parts = segment.split("+").map(p => p.trim()).filter(Boolean);
-    if (parts.length === 0) continue;
-    let letter: string | null = null;
-    const parsed: { numberCode: string; rest: string }[] = [];
-    for (let i = 0; i < parts.length; i++) {
-      const part = parts[i];
-      const headMatch = i === 0 ? part.match(/^([A-E])(\d*)/) : part.match(/^(\d+)/);
-      if (!headMatch) { if (i === 0) break; else continue; }
-      if (i === 0) letter = headMatch[1];
-      if (!letter) continue;
-      const num = i === 0 ? headMatch[2] : headMatch[1];
-      parsed.push({ numberCode: letter + num, rest: part.slice(headMatch[0].length) });
-    }
-    if (letter === "B") {
-      const withRest = parsed.filter(p => p.rest !== "");
-      if (withRest.length === 1 && parsed.length > 1) {
-        const shared = withRest[0].rest;
-        for (const p of parsed) p.rest = shared;
-      }
-    }
-    for (const { numberCode, rest } of parsed) {
-      codes.add(numberCode);
-      const subRe = /([a-e])(?:\(([^)]*)\))?/g;
-      let sm: RegExpExecArray | null;
-      while ((sm = subRe.exec(rest)) !== null) {
-        const subCode = numberCode + sm[1];
-        codes.add(subCode);
-        if (sm[2]) {
-          for (const numeral of sm[2].split(",").map(x => x.trim()).filter(Boolean)) {
-            codes.add(`${subCode}(${numeral})`);
-          }
-        }
-      }
-    }
-  }
-  return [...codes];
-}
-
 // Season chip options for the Habitat card's season multi-select — full IUCN
 // labels (used for matching and as the button title) paired with a shorter
 // display label so five chips fit in a narrow card.
@@ -337,51 +209,6 @@ const HABITAT_SEASON_OPTIONS: { value: string; short: string }[] = [
 // covering all 3 possible parseHabitatEntries().importance values.
 type CreditChartMode = "assessors" | "reviewers" | "facilitators" | "contributors" | "institutions";
 
-/**
- * Ascending comparison of two species on one sortable column.
- *
- * Shared by the primary and the user-chosen secondary sort so "sort by X then
- * within that by Y" orders on Y exactly the way sorting by Y alone would.
- * Direction is applied by the caller (negating this) rather than passed in, so
- * the two levels can carry independent directions.
- *
- * Missing values compare as -1 throughout, which parks them at the bottom under
- * the desc default — matching how the table reads "no data" as "least".
- */
-/** A date string's time, parsed once per distinct date: sorting ~175k rows
- *  compares millions of times, over only a few thousand dates. 0 for none. */
-const dateMsCache = new Map<string, number>();
-function dateMs(date: string | null | undefined): number {
-  if (!date) return 0;
-  let t = dateMsCache.get(date);
-  if (t === undefined) { t = new Date(date).getTime(); dateMsCache.set(date, t); }
-  return t;
-}
-function compareBy(field: SortField, a: Species, b: Species): number {
-  switch (field) {
-    case "year":
-      return dateMs(a.assessment_date) - dateMs(b.assessment_date);
-    case "category":
-      return (CATEGORY_ORDER[a.category] ?? 99) - (CATEGORY_ORDER[b.category] ?? 99);
-    case "totalGbif":
-      return (a.gbif_records ?? -1) - (b.gbif_records ?? -1);
-    case "newGbif":
-      return (a.gbif_records_since_assessment ?? -1) - (b.gbif_records_since_assessment ?? -1);
-    case "pctNewGbif": {
-      const pct = (s: Species) =>
-        (s.gbif_records && s.gbif_records > 0 && s.gbif_records_since_assessment != null)
-          ? s.gbif_records_since_assessment / s.gbif_records : -1;
-      return pct(a) - pct(b);
-    }
-    case "describedYear":
-      return (a.described_year ?? -1) - (b.described_year ?? -1);
-    case "openalexWorks":
-      return (a.openalex_works ?? -1) - (b.openalex_works ?? -1);
-    case "bhlWorks":
-      return (a.bhl_works ?? -1) - (b.bhl_works ?? -1);
-  }
-}
-
 const HABITAT_IMPORTANCE_OPTIONS: { value: string; short: string }[] = [
   { value: "Major", short: "Major" },
   { value: "Not major", short: "Minor" },
@@ -395,133 +222,6 @@ const HABITAT_SUITABILITY_OPTIONS: { value: string; short: string }[] = [
   { value: "Marginal", short: "Marginal" },
   { value: "Unknown", short: "Unknown" },
 ];
-
-interface InatDefaultImage {
-  squareUrl: string | null;
-  mediumUrl: string | null;
-  /** iNaturalist's credit line, licence included. */
-  attribution?: string | null;
-}
-
-interface GbifMatchStatus {
-  matchType: string;
-  matchedName?: string;
-  matchedRank?: string;
-}
-
-interface SpeciesDetails {
-  criteria: string | null;
-  commonName: string | null;
-  gbifUrl: string | null;
-  gbifMatchStatus: GbifMatchStatus | null;
-  // undefined = still loading (show spinner), null = fetched, no image
-  inatDefaultImage: InatDefaultImage | null | undefined;
-  // Whether criteria/gbifMatchStatus have been fetched (to avoid re-fetching on null)
-  criteriaFetched?: boolean;
-  gbifMatchFetched?: boolean;
-}
-
-// A search hit as a species row: everything the search index knows, with the
-// assessment-only fields (trend, criteria, threats, assessors, …) left empty — the same
-// shape and the same absent-field handling as a Not-Evaluated row from the species list.
-// Lets the searched species be rendered before (or without) the taxon's own list.
-// Null for a search hit the table can't address — a GBIF species with no CoL link,
-// which is in no node's NE list to be previewed into. The search still navigates to
-// it by name; only the auto-opened detail panel is skipped.
-function previewFromSearchResult(r: SearchResult): RedListSpecies | null {
-  if (!r.species_key) return null;
-  return {
-    species_key: r.species_key,
-    sis_taxon_id: r.sis_taxon_id,
-    col_id: r.col_id,
-    assessment_id: r.assessment_id,
-    scientific_name: r.scientific_name,
-    common_name: r.common_name,
-    family: r.family,
-    category: r.category,
-    assessment_date: r.assessment_date,
-    year_published: null,
-    population_trend: null,
-    countries: r.countries,
-    class_name: r.class_name,
-    order_name: r.order_name,
-    taxon_group: r.taxon_group,
-    taxon_id: r.taxon_id,
-    described_year: null,
-    gbif_species_key: r.gbif_species_key,
-    gbif_georeferenced_records_count: r.gbif_georeferenced_records_count,
-    gbif_georeferenced_records_since_assessment: null,
-    latest_assessors: null,
-    latest_reviewers: null,
-    latest_facilitators: null,
-    latest_contributors: null,
-    latest_institutions: null,
-    previous_assessments: [],
-    systems: [],
-    growth_forms: [],
-    movement_pattern: null,
-    possibly_extinct: false,
-    possibly_extinct_in_the_wild: false,
-    criteria: null,
-    threat_codes: [],
-    habitat_codes: [],
-    assessment_count: null,
-  };
-}
-
-// Debounced search input — manages own state for instant typing, debounces parent updates.
-// Filters the currently-visible species table by name in place, composing with whatever
-// pill filters are already active (e.g. Mammals + EN + Mexico, then narrow to "mouse") —
-// distinct from the page header's SpeciesSearchBar, which navigates to a taxon/species
-// instead of narrowing the current view. Placeholder text keeps the two from reading as
-// duplicates of each other.
-function DebouncedSearchInput({
-  onSearch,
-  initialValue = "",
-  placeholder = "Filter by name...",
-  className,
-}: {
-  onSearch: (value: string) => void;
-  initialValue?: string;
-  placeholder?: string;
-  className?: string;
-}) {
-  const [localValue, setLocalValue] = useState(initialValue);
-
-  useEffect(() => {
-    setLocalValue(initialValue);
-  }, [initialValue]);
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      onSearch(localValue.toLowerCase());
-    }, 200);
-    return () => clearTimeout(timer);
-  }, [localValue, onSearch]);
-
-  return (
-    <input
-      type="text"
-      value={localValue}
-      onChange={(e) => setLocalValue(e.target.value)}
-      placeholder={placeholder}
-      className={className}
-    />
-  );
-}
-
-/**
- * The filter axes a cross-filter chart can opt out of — see matchesFilters.
- * Naming follows the URL params where they exist, so a skip set reads against
- * the address bar.
- */
-type FilterAxis =
-  | "search" | "categories" | "countries" | "years" | "assessmentYears" | "obs"
-  | "assessmentCounts" | "systems" | "trends" | "movement" | "threats" | "criteria"
-  | "habitat" | "endemics" | "growthForms" | "assessors" | "reviewers" | "facilitators"
-  | "contributors" | "institutions" | "revision" | "priority"
-  // The GBIF selection the reassessment triage plots (priorityKey), its own y axis.
-  | "triageGbif";
 
 // Species-table column classes. Deliberately the same treatment as the taxa summary
 // table above it (TaxaSummary's numericThClasses and friends): sentence-case bold
@@ -650,581 +350,6 @@ function priorityOf(s: Species, key: GbifRangeKey): { years: number; value: numb
   // belongs where a just-assessed species sits: nothing new, at 0 years.
   if (value == null && years < 0 && gbifRecordCount(s, gbifKeyParts(key).mode) != null) value = 0;
   return value == null ? null : { years: Math.max(0, years), value };
-}
-
-// Explain IUCN Red List criteria codes
-// See: https://www.iucnredlist.org/resources/categories-and-criteria
-function explainCriteria(criteria: string): string {
-  if (!criteria) return "";
-
-  const explanations: string[] = [];
-
-  // Criterion A: Population size reduction
-  if (criteria.includes("A1")) explanations.push("past population reduction, reversible");
-  else if (criteria.includes("A2")) explanations.push("past population reduction, may not be reversible");
-  else if (criteria.includes("A3")) explanations.push("future population reduction projected");
-  else if (criteria.includes("A4")) explanations.push("population reduction past & future");
-  else if (criteria.startsWith("A")) explanations.push("population reduction");
-
-  // Criterion B: Geographic range (small range + fragmented/declining/fluctuating)
-  if (criteria.includes("B1")) explanations.push("restricted extent of occurrence");
-  if (criteria.includes("B2")) explanations.push("restricted area of occupancy");
-
-  // Criterion C: Small population size and decline
-  if (criteria.startsWith("C") || criteria.includes("+C")) explanations.push("small declining population");
-
-  // Criterion D: Very small or restricted population
-  if (criteria.startsWith("D") || criteria.includes("+D")) explanations.push("very small/restricted population");
-
-  // Criterion E: Quantitative analysis
-  if (criteria.startsWith("E") || criteria.includes("+E")) explanations.push("extinction probability analysis");
-
-  return explanations.length > 0 ? ` (${explanations.join("; ")})` : "";
-}
-
-// The shared enlarged-photo preview (#image-preview, rendered once at the
-// bottom of RedListView). Placed above the anchor, or below it when
-// preferBelow and there's room. The photo's credit isn't here: it's the ©
-// on the photo itself (PhotoCredit), since this preview can't be clicked.
-function showImagePreview(anchor: DOMRect, src: string, preferBelow = false) {
-  const box = document.getElementById("image-preview");
-  const img = box?.querySelector("img");
-  if (!box || !img) return;
-  // One <img> is reused for every hover, and changing its src keeps painting
-  // the old bitmap until the new one decodes — so the previous species
-  // flashed up first. Hide it until the new src has loaded (an empty box beats
-  // the wrong species); the guard drops a late load from an earlier hover.
-  if (img.getAttribute("src") !== src) {
-    img.style.visibility = "hidden";
-    img.onload = () => {
-      if (img.getAttribute("src") === src) img.style.visibility = "visible";
-    };
-    img.src = src;
-    if (img.complete && img.naturalWidth > 0) img.style.visibility = "visible";
-  }
-  box.style.display = "block";
-  box.style.left = `${anchor.left}px`;
-  const h = box.offsetHeight;
-  const below = preferBelow && anchor.bottom + h + 8 < window.innerHeight;
-  box.style.top = below ? `${anchor.bottom + 8}px` : `${Math.max(8, anchor.top - h - 8)}px`;
-}
-
-function hideImagePreview() {
-  const box = document.getElementById("image-preview");
-  if (box) box.style.display = "none";
-}
-
-// Quick hover tooltip using portal
-function HoverTooltip({ children, text }: { children: React.ReactNode; text: string }) {
-  const [isHovered, setIsHovered] = useState(false);
-  const [position, setPosition] = useState({ top: 0, left: 0 });
-  const triggerRef = useRef<HTMLSpanElement>(null);
-
-  useEffect(() => {
-    if (isHovered && triggerRef.current) {
-      const rect = triggerRef.current.getBoundingClientRect();
-      setPosition({
-        top: rect.top - 8,
-        left: rect.left + rect.width / 2,
-      });
-    }
-  }, [isHovered]);
-
-  return (
-    <span
-      ref={triggerRef}
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => setIsHovered(false)}
-    >
-      {children}
-      {isHovered && typeof document !== 'undefined' && createPortal(
-        <div
-          className="fixed z-[99999] px-2 py-1 text-xs bg-zinc-800 text-zinc-200 rounded shadow-lg max-w-[250px] text-center"
-          style={{
-            top: position.top,
-            left: position.left,
-            transform: 'translateX(-50%) translateY(-100%)',
-          }}
-        >
-          {text}
-        </div>,
-        document.body
-      )}
-    </span>
-  );
-}
-
-
-// Beside a GBIF count whose match isn't one plain name, once a GBIF-match bar is selected: ⚑ (amber) when it is
-// flagged, else a faint ⓘ that darkens on row hover. Either opens the bare facts:
-// the Red List name, the CoL records involved (each linked to the release the sync
-// used) with how many records each holds, linked to them on GBIF.
-function MatchFlag({ s }: { s: SpeciesMatch & { gbif_species_key?: string | null; col_id?: string | null; scientific_name?: string;
-  sis_taxon_id?: number | null; assessment_id?: number | null } }) {
-  const link = "underline decoration-dotted decoration-zinc-500 hover:decoration-current hover:text-white";
-  // The Red List side: its name and authority, linked to the assessment.
-  const redListUrl = s.sis_taxon_id ? `https://www.iucnredlist.org/species/${s.sis_taxon_id}${s.assessment_id ? `/${s.assessment_id}` : ""}` : null;
-  const redListName = <><i>{s.scientific_name}</i>{s.redlist_authority ? ` ${s.redlist_authority}` : ""}</>;
-  const flagged = isMatchFlagged(s);
-  const cbl = (id: string, label: React.ReactNode) =>
-    <a className={link} href={checklistBankUrl(COL_RELEASE.key, id)} target="_blank" rel="noopener noreferrer">{label}</a>;
-  // An NE species an assessed one is part of, or shares its name with: a note, not a flag.
-  const here = s.assessed_here?.length ? (
-    <div className="text-zinc-300">
-      {s.assessed_here.map(assessedHere).map(({ name, kind }) => (
-        <div key={`${name}-${kind}`}>
-          {kind === "part of"
-            ? <><a className={link} href={`/?search=${encodeURIComponent(name)}`}><i>{name}</i></a>, assessed, is part of it in CoL; only the records under its own name count for it.</>
-            : <>The Red List&apos;s <a className={link} href={`/?search=${encodeURIComponent(name)}`}><i>{name}</i></a> has this name; its citation points to another CoL record.</>}
-        </div>
-      ))}
-    </div>
-  ) : null;
-  let content: React.ReactNode;
-  if (s.may_be_assessed?.length) {
-    content = (
-      <div className="text-left space-y-1">
-        <div className="font-semibold">⚑ May be an assessed species</div>
-        <div>
-          Red List: {s.may_be_assessed.map((n, i) => (
-            <span key={n}>{i > 0 ? ", " : ""}<a className={link} href={`/?search=${encodeURIComponent(n)}`}><i>{n}</i></a></span>
-          ))} <span className="text-zinc-400">· its match is in doubt, and this may be it</span>
-        </div>
-        {here}
-        {s.col_id && cbl(s.col_id, `This species in CoL (${COL_RELEASE.alias}) ↗`)}
-      </div>
-    );
-  } else if (here) {
-    content = (
-      <div className="text-left space-y-1 max-w-[360px]">
-        <div className="font-semibold">Not Evaluated, with a note</div>
-        {here}
-        {s.col_id && cbl(s.col_id, `This species in CoL (${COL_RELEASE.alias}) ↗`)}
-      </div>
-    );
-  } else if (s.match === "plain" && !s.match_records?.length && !s.match_doubt_keys?.length) {
-    // One name, accepted under it in CoL, nothing else counted: nothing to explain.
-    return null;
-  } else {
-    // Every doubt is a pill of its own, flagged first, then how it was matched and what the count includes.
-    const kinds = [...new Set([...(s.match_doubt_keys ?? []), s.match, ...(s.match_counts_keys ?? [])])]
-      .filter((k): k is NonNullable<typeof k> => !!k && k !== "plain" && k !== "none");
-    const records = s.match_records?.length ? s.match_records
-      : s.gbif_species_key ? [{ id: s.gbif_species_key, name: s.scientific_name ?? "", authorship: null, status: "", species: null, role: "counted" as const }] : [];
-    const split = records.some(r => r.records != null);
-    const gbif = (id: string) => `/api/gbif-link?key=${encodeURIComponent(id)}`;
-    const section = "text-[10px] uppercase tracking-wide text-zinc-400";
-    content = (
-      <div className="text-left w-[360px] max-w-full divide-y divide-zinc-700">
-        {/* What kind of match: the bar labels, the doubt first. */}
-        <div className="pb-1.5 flex flex-wrap gap-1">
-          {(kinds.length ? kinds : ["plain" as const]).map((k) => {
-            const doubt = barGroup(k) === "flagged";
-            return (
-              <span key={k} className={`px-1.5 py-px rounded text-[11px] font-medium ${doubt ? "bg-amber-500/20 text-amber-300" : "bg-zinc-700 text-zinc-200"}`}>
-                {doubt ? "⚑ " : ""}{k === "plain" ? "Matched" : barLabel(k)}
-              </span>
-            );
-          })}
-        </div>
-        {/* The Red List side. */}
-        <div className="py-1.5">
-          <div className={section}>Red List</div>
-          <div>{redListUrl ? <a className={link} href={redListUrl} target="_blank" rel="noopener noreferrer">{redListName}</a> : redListName}</div>
-          {!!s.redlist_synonyms?.length && (
-            <div className="text-[11px] text-zinc-400">lists as synonyms: {s.redlist_synonyms.map((n, i) => <span key={n}>{i > 0 ? ", " : ""}<i>{n}</i></span>)}</div>
-          )}
-        </div>
-        {/* CoL's records: each with its status beneath, and the records it holds on the right. */}
-        {records.length > 0 && (
-          <div className="pt-1.5">
-            <div className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 items-baseline">
-              <div className={section}>In CoL ({COL_RELEASE.alias})</div>
-              <div className={`${section} text-right`}>{split ? "All records" : ""}</div>
-              {records.map(r => (
-                <React.Fragment key={`${r.id}-${r.role}`}>
-                  <div className={`min-w-0 ${r.role === "not" ? "opacity-50" : ""}`}>
-                    <div>{cbl(r.id, <><i>{r.name}</i>{r.authorship ? ` ${r.authorship}` : ""}</>)}</div>
-                    {r.status && <div className="text-[11px] text-zinc-400">{r.status}{r.species && r.species !== r.name ? <> of <i>{r.species}</i></> : null}</div>}
-                  </div>
-                  <div className="text-right tabular-nums whitespace-nowrap">
-                    {r.role === "not"
-                      ? <span className="text-zinc-500" title="Not counted">—</span>
-                      : <a className={`${link} text-amber-300`} href={gbif(r.id)} target="_blank" rel="noopener noreferrer" title="Its records on GBIF">
-                          {r.records != null ? r.records.toLocaleString() : "counted"} ↗</a>}
-                  </div>
-                </React.Fragment>
-              ))}
-            </div>
-          </div>
-        )}
-      </div>
-    );
-  }
-  return (
-    <SelectableHoverTooltip content={content}>
-      {flagged
-        ? <span className="ml-1 text-amber-600 dark:text-amber-500 cursor-help" aria-label="Flagged match">⚑</span>
-        : <span className="ml-1 text-[10px] text-zinc-300 group-hover:text-zinc-500 dark:text-zinc-600 dark:group-hover:text-zinc-400 cursor-help" aria-label="How this count is made">ⓘ</span>}
-    </SelectableHoverTooltip>
-  );
-}
-
-// A HoverTooltip you can move the pointer INTO — so its content can be read at
-// leisure, selected and copied, and so links inside it are clickable. HoverTooltip closes the moment the pointer
-// leaves the trigger, which makes the gap between trigger and panel
-// uncrossable; this keeps the panel open while the pointer is over either, with
-// a short grace period covering the transit. Separate from HoverTooltip rather
-// than replacing it: this one costs a timer and a second set of handlers per
-// instance, and the ~40 plain tooltips (icons, badges, column headers) hold
-// nothing worth selecting.
-/** How long the panel will wait for `prepare` before opening regardless. Long
- *  enough for a warm ChecklistBank call (~90ms) plus slack, short enough that a
- *  slow or dead one never holds the tooltip hostage. */
-const PREPARE_MAX_WAIT_MS = 400;
-
-function SelectableHoverTooltip({ children, content, prepare }: {
-  children: React.ReactNode;
-  content: React.ReactNode;
-  /** Warm anything the panel needs before it opens, so nothing lands late and
-   *  reflows it. Bounded by PREPARE_MAX_WAIT_MS; failure is not a blocker. */
-  prepare?: () => Promise<unknown>;
-}) {
-  const [isOpen, setIsOpen] = useState(false);
-  const [position, setPosition] = useState({ top: 0, left: 0, maxHeight: 0 });
-  const triggerRef = useRef<HTMLSpanElement>(null);
-  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  // Bumped on every enter/leave so a resolving prepare() from an earlier hover
-  // can't open a panel the pointer has already left.
-  const hoverToken = useRef(0);
-
-  const open = () => {
-    if (closeTimer.current) clearTimeout(closeTimer.current);
-    if (triggerRef.current) {
-      const rect = triggerRef.current.getBoundingClientRect();
-      // The panel grows upward from the trigger, so its ceiling is the room above
-      // it. Paging keeps content bounded, but a full page opened from a row near
-      // the top of the viewport can still outgrow that — clamp so it can never
-      // render off-screen.
-      setPosition({ top: rect.top - 6, left: rect.left + rect.width / 2, maxHeight: Math.max(140, rect.top - 16) });
-    }
-    setIsOpen(true);
-  };
-
-  const enter = () => {
-    const token = ++hoverToken.current;
-    if (!prepare || isOpen) { open(); return; }
-    // Position now (the trigger's box is what it is), but hold the reveal until
-    // the panel's content is settled — otherwise the provenance block lands a
-    // beat later and shoves everything taller under the pointer.
-    let done = false;
-    const reveal = () => {
-      if (done || hoverToken.current !== token) return;
-      done = true;
-      open();
-    };
-    void prepare().then(reveal, reveal);
-    setTimeout(reveal, PREPARE_MAX_WAIT_MS);
-  };
-
-  // Grace period, not an immediate close: the pointer has to cross a few px of
-  // dead space to reach the panel, and every one of those frames is a mouseleave.
-  const scheduleClose = () => {
-    hoverToken.current++;
-    if (closeTimer.current) clearTimeout(closeTimer.current);
-    closeTimer.current = setTimeout(() => setIsOpen(false), 220);
-  };
-  useEffect(() => () => { if (closeTimer.current) clearTimeout(closeTimer.current); }, []);
-
-  return (
-    <span ref={triggerRef} onMouseEnter={enter} onMouseLeave={scheduleClose}>
-      {children}
-      {isOpen && typeof document !== "undefined" && createPortal(
-        <div
-          role="tooltip"
-          onMouseEnter={open}
-          onMouseLeave={scheduleClose}
-          className="fixed z-[99999] px-2 py-1.5 text-xs leading-relaxed bg-zinc-800 text-zinc-200 rounded shadow-lg max-w-[400px] text-left select-text cursor-text overflow-y-auto overscroll-contain"
-          style={{ top: position.top, left: position.left, maxHeight: position.maxHeight, transform: "translateX(-50%) translateY(-100%)" }}
-        >
-          {content}
-        </div>,
-        document.body
-      )}
-    </span>
-  );
-}
-
-
-// The ≠ tooltip's body. Every species it names links to that species' own
-// Catalogue of Life record — those names are the actionable part ("what is
-// Hedlundia minima?"), and a link per name beats one link on the flag, which
-// could only ever point at a single record.
-/** Provenance per CoL record, cached for the page's lifetime — the tooltip
- *  unmounts on every close, so without this a second hover refetches. */
-const colProvenanceCache = new Map<string, ColProvenance | null>();
-const colProvenanceInFlight = new Map<string, Promise<void>>();
-
-/**
- * Warm the cache for one CoL record. Awaited by the tooltip BEFORE it opens, so
- * the provenance block is there from the first frame rather than appearing a
- * moment later and shoving the panel taller — see SelectableHoverTooltip's
- * `prepare`. Never rejects: a failed lookup caches null and the block is simply
- * absent.
- */
-function prefetchColProvenance(colId: string): Promise<void> {
-  if (colProvenanceCache.has(colId)) return Promise.resolve();
-  const existing = colProvenanceInFlight.get(colId);
-  if (existing) return existing;
-  const p = fetch(`/api/col/provenance?colId=${encodeURIComponent(colId)}`)
-    .then((r) => (r.ok ? r.json() : null))
-    .catch(() => null)
-    .then((d: ColProvenance | null) => { colProvenanceCache.set(colId, d); })
-    .finally(() => { colProvenanceInFlight.delete(colId); });
-  colProvenanceInFlight.set(colId, p);
-  return p;
-}
-
-/**
- * Warm the cache for every ≠ on the current table page, a few lookups at a
- * time, so a hover opens the panel complete. Uncached, the route takes
- * 0.3-0.75s on prod (three ChecklistBank hops), longer than the tooltip will
- * wait, and a source block landing after the panel opened grew it upward under
- * the pointer. Only runs while the flags are shown (the CoL filter is on),
- * which caps it at one page of rows; `isCancelled` stops a page the reader
- * has already left from queueing more.
- */
-const COL_PROVENANCE_PREFETCH_CONCURRENCY = 3;
-async function prefetchColProvenanceAll(colIds: string[], isCancelled: () => boolean): Promise<void> {
-  const queue = colIds.filter((id) => !colProvenanceCache.has(id));
-  const worker = async () => {
-    while (queue.length > 0 && !isCancelled()) await prefetchColProvenance(queue.shift()!);
-  };
-  await Promise.all(Array.from({ length: COL_PROVENANCE_PREFETCH_CONCURRENCY }, worker));
-}
-
-/**
- * Where CoL's record came from — scrutiny, source dataset, and the record on the
- * source's own site. Usually `prepare` has already filled the cache before the
- * panel opened. When the lookup outran PREPARE_MAX_WAIT_MS (a cold API route or
- * a slow ChecklistBank), the panel opens without it and this block fills in
- * once the fetch lands: a late reflow beats the source never appearing until
- * the second hover, which is what reading the cache alone did.
- */
-function ColProvenanceBlock({ colId }: { colId: string }) {
-  const [, rerender] = useState(0);
-  useEffect(() => {
-    if (colProvenanceCache.has(colId)) return;
-    let live = true;
-    void prefetchColProvenance(colId).then(() => { if (live) rerender((n) => n + 1); });
-    return () => { live = false; };
-  }, [colId]);
-  const data = colProvenanceCache.get(colId);
-  if (!data) return null;
-  const source = [data.sourceAlias, data.sourceTitle].filter(Boolean).join(": ");
-  // Name only: CoL's scrutinizerDate is a batch timestamp, not the date this
-  // record was vetted, so pairing the two states something untrue.
-  const scrutiny = data.scrutinizer;
-  if (!source && !scrutiny && !data.link) return null;
-
-  const link = (href: string, text: string) => (
-    <a
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-      onClick={(e) => e.stopPropagation()}
-      className="text-blue-300 hover:text-blue-200 underline"
-    >
-      {text}
-    </a>
-  );
-  // The full URL wraps to two or three lines and says less than its host does.
-  let recordHost = "";
-  if (data.link) {
-    try { recordHost = new URL(data.link).hostname.replace(/^www\./, ""); } catch { recordHost = data.link; }
-  }
-
-  // A two-column grid rather than inline text: the label column sizes to the
-  // longest label, so the values line up instead of starting at three different
-  // places.
-  return (
-    <div className="mt-2 pt-2 border-t border-zinc-600/60 grid grid-cols-[max-content_1fr] gap-x-2 gap-y-0.5 text-[11px] text-zinc-400">
-      {scrutiny && (
-        <>
-          {/* Not CoL's own page label, "Taxonomic scrutiny" — that names the
-              activity and reads as a fragment once its date is gone. ColDP
-              defines the field as "the person who is the latest scrutinizer who
-              revised or reviewed the taxonomic concept", which is a person, so
-              the label is a person's. */}
-          <span className="text-zinc-500">Reviewed by:</span>
-          <span>{scrutiny}</span>
-        </>
-      )}
-      {source && (
-        <>
-          <span className="text-zinc-500">Source:</span>
-          <span>{data.sourceKey != null ? link(colDatasetUrl(data.sourceKey), source) : source}</span>
-        </>
-      )}
-      {data.link && (
-        <>
-          <span className="text-zinc-500">Original record:</span>
-          <span>{link(data.link, recordHost)}</span>
-        </>
-      )}
-    </div>
-  );
-}
-
-
-/** Split-off species per tooltip page. A handful of aggregates run long —
- *  Rubus fruticosus has 73 — and the list names every one of them rather than
- *  standing in for the tail, so it pages instead of growing without bound.
- *  Five keeps the panel to a glanceable height: entries wrap to two lines once
- *  the old name is long, which a page of ten often is. */
-const SPLIT_PAGE_SIZE = 5;
-
-function RevisionTooltipContent({ flag, name, category }: { flag: ColRevision; name: string; category?: string }) {
-  // Resets to the first page on every open: the panel is only mounted while the
-  // tooltip is up, so there is no stale page to come back to.
-  const [splitPage, setSplitPage] = useState(0);
-  // colLink/linkNames now live in revision-links.tsx, shared with the SSC
-  // panel's Explanation column so the same finding links the same way in both.
-  const colLink = (text: string, colId?: string) => <ColLink text={text} colId={colId} />;
-  // The row's own species is a link too, wherever its name appears in the
-  // sentence — for reasons that name no second species ("provisional",
-  // "extinct flag") it is the only record there is to open, and even where a
-  // second species IS named, "what does CoL say about THIS one" is the question
-  // the flag raises. A lump's lead also names the CoL species the group is filed
-  // under, which is the most useful target in it, so that gets linked too.
-  const linkSubject = (text: string): React.ReactNode => linkNames(text, [
-    { name, href: colTaxonUrl(flag, name) },
-    // For a lump, CoL's accepted name for the shared record — flag.colId IS that
-    // record, so it is the right target even when the name is nobody's own.
-    ...(flag.lumpedUnder && flag.colId ? [{ name: flag.lumpedUnder, href: colUrl(flag.colId) }] : []),
-  ]);
-
-  // A listed group — split-off species, or the other assessments sharing a
-  // lumped CoL record. Both name several species, both page, and in both the
-  // second name on each row is the evidence, so they render the same way.
-  const renderList = (key: string, summary: SplitSummary) => {
-    const pages = Math.ceil(summary.entries.length / SPLIT_PAGE_SIZE);
-    const from = splitPage * SPLIT_PAGE_SIZE;
-    const to = Math.min(from + SPLIT_PAGE_SIZE, summary.entries.length);
-    const step = (delta: number) => (e: React.MouseEvent) => {
-      e.preventDefault();
-      e.stopPropagation();
-      setSplitPage((p) => Math.min(pages - 1, Math.max(0, p + delta)));
-    };
-    const arrow = "px-1 text-zinc-300 hover:text-white disabled:text-zinc-600 disabled:hover:text-zinc-600";
-    return (
-      <span key={key}>
-        {linkSubject(summary.lead)}
-        <ul className="mt-1 space-y-0.5">
-          {summary.entries.slice(from, to).map((e) => (
-            <li key={e.name} className="flex gap-1.5">
-              <span aria-hidden className="text-zinc-500">•</span>
-              <span>
-                {colLink(e.name, e.colId)}
-                {e.category && <span className="text-zinc-400"> ({e.category})</span>}
-                {/* The old infraspecific name that now resolves to this species
-                    IS the evidence for the split, and CoL only shows it from
-                    this side — so link it too. */}
-                {e.previousName && (
-                  <span className="text-zinc-400"> — previously {colLink(e.previousName, e.previousColId)}</span>
-                )}
-              </span>
-            </li>
-          ))}
-        </ul>
-        {summary.entries.length > SPLIT_PAGE_SIZE && (
-          <div className="mt-1.5 flex items-center gap-1 text-[11px] text-zinc-400">
-            <button type="button" onClick={step(-1)} disabled={splitPage === 0} className={arrow} aria-label="Previous species">‹</button>
-            <span>{from + 1}–{to} of {summary.entries.length}</span>
-            <button type="button" onClick={step(1)} disabled={splitPage >= pages - 1} className={arrow} aria-label="More species">›</button>
-          </div>
-        )}
-      </span>
-    );
-  };
-
-  // The three signals are independent, so each renders on its own terms — a
-  // lumped species no longer carries a `reason` at all (see revisionReasons),
-  // which is why the lump list can't hang off one.
-  //
-  // Each carries the code it came from so the block can be headed with the same
-  // label the chart uses. Without it the tooltip states a finding without saying
-  // which finding, and a reader who filtered by a bar has no way to tell which
-  // sentence is the one they clicked.
-  const sentences: { code: string; node: React.ReactNode }[] = [];
-  const lump = lumpSentence(flag, name, category);
-  if (lump) {
-    sentences.push({ code: "lumped", node: (
-      <span key="lump">
-        {lump.before}
-        {lump.members.map((m, i) => (
-          <React.Fragment key={m.name}>
-            {i > 0 && (i === lump.members.length - 1 ? " and " : ", ")}
-            {colLink(m.name, m.colId)}
-            {m.category && <span className="text-zinc-400"> ({m.category})</span>}
-          </React.Fragment>
-        ))}
-        {lump.mid}
-        {lump.under && <>{", "}{colLink(lump.under.name, lump.under.colId)}</>}
-        {lump.after}
-      </span>
-    ) });
-  }
-  // NOT `else`: see revisionSentences. A species can be lumped AND carry a
-  // no-match reason, and its tooltip has to show every finding its own flag is
-  // filterable by, or a bar returns a row that never explains itself.
-  if (flag.reason != null && !(lump && flag.reason === "lumped")) {
-    sentences.push({ code: flag.reason, node: (
-      <span key="no-match">
-        <NoMatchLine
-          flag={flag}
-          subject={name}
-          extraTargets={flag.lumpedUnder && flag.colId ? [{ name: flag.lumpedUnder, href: colUrl(flag.colId) }] : []}
-        />
-      </span>
-    ) });
-  }
-  const accepted = acceptedNameSentence(flag, name);
-  if (accepted) {
-    sentences.push({ code: flag.genusDiffers ? GENUS_DIFFERS_REASON : RENAMED_REASON, node: (
-      <span key="accepted">
-        {linkSubject(accepted.before)}
-        {colLink(accepted.detail, flag.acceptedColId)}
-        {accepted.after}
-      </span>
-    ) });
-  }
-  const split = splitSummary(flag, name);
-  if (split) sentences.push({ code: "split", node: renderList("split", split) });
-
-  return (
-    <>
-      {/* One block per signal: a species can be both lumped and split, and the
-          two are separate findings rather than one running sentence. */}
-      <div className="space-y-2.5">
-        {sentences.map(({ code, node }, i) => (
-          <div key={i}>
-            <div className="text-[10px] font-semibold uppercase tracking-wide text-violet-300/90">
-              {/* The BAR's words, not the reason's: a reader who filtered by
-                  "No 1:1 CoL match" has to recognise the block it returned.
-                  The sentence under it still gives the specific reason. */}
-              {barForReason(code)?.label ?? REVISION_REASON_SHORT[code] ?? code}
-            </div>
-            <div className="mt-0.5">{node}</div>
-          </div>
-        ))}
-      </div>
-      <p className="mt-2 text-[11px] italic leading-snug text-zinc-400">{REVISION_CAVEAT}</p>
-      <p className="mt-1 text-[11px] italic leading-snug text-zinc-400">{colReleaseNote(COL_RELEASE)}</p>
-      {flag.colId && <ColProvenanceBlock colId={flag.colId} />}
-    </>
-  );
 }
 
 
@@ -1520,6 +645,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
     clearAllFilters,
     clearAllFiltersAndTaxa,
     resetFiltersForViewSwitch,
+    filters,
     filterKey,
     setViewMode: setUrlViewMode,
     species: urlSpecies, tab: urlTab,
@@ -2095,31 +1221,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
     return filtered.map((s) => inGbifMode(s, gbifRecordMode));
   }, [assessedSpecies, gbifRecordMode, selectedTaxa, selectedSubgroups, isNewAssessments, breakdownFilter]);
 
-  // The taxon header's photo. iNaturalist's own default photo for the taxon
-  // when it has one (looked up by the rank name, e.g. "Primates"). Otherwise,
-  // or for a group that isn't one clade (Fishes), the photo of its
-  // most-recorded species (by GBIF records) from its own list, Homo sapiens
-  // excluded. That species is chosen once per taxon, so the fallback photo
-  // doesn't change when the view switches to a different list.
-  // taxonPhoto: undefined while still looking, null when there's none.
-  const [repSpeciesByTaxon, setRepSpeciesByTaxon] = useState<Record<string, string>>({});
-  // Picked in the same render the list arrives (an effect would leave one
-  // render with a list but no pick), then remembered so it sticks.
-  const pickedSpecies = useMemo(() => {
-    let best: string | null = null;
-    let bestN = -1;
-    for (const sp of taxaFilteredSpeciesBase) {
-      if (sp.scientific_name === "Homo sapiens") continue;
-      const n = sp.gbif_all_records_count ?? sp.gbif_georeferenced_records_count ?? 0;
-      if (n > bestN) { best = sp.scientific_name; bestN = n; }
-    }
-    return best;
-  }, [taxaFilteredSpeciesBase]);
-  const repSpecies = selectedRow ? repSpeciesByTaxon[selectedRow.id] ?? pickedSpecies : null;
-  useEffect(() => {
-    if (!selectedRow || !pickedSpecies || repSpeciesByTaxon[selectedRow.id]) return;
-    setRepSpeciesByTaxon((prev) => ({ ...prev, [selectedRow.id]: pickedSpecies }));
-  }, [selectedRow, pickedSpecies, repSpeciesByTaxon]);
+  const resolvePhoto = useTaxonPhoto(taxaFilteredSpeciesBase, selectedRow, taxonRank);
   // Whether the current selection's species list has been fetched at all —
   // speciesLoading alone is also false in the render before the fetch starts,
   // which would otherwise read as "no species, show the icon".
@@ -2131,40 +1233,8 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
     const ids = isNewAssessments && selectedSubgroups.size > 0 ? [...selectedSubgroups] : [...selectedTaxa];
     return ids.every((t) => cache.entries[speciesApiUrl(t, categoryParam)]);
   }, [selectedTaxa, selectedSubgroups, isNewAssessments, cache.entries, speciesApiUrl]);
-  // Lookups cached by what was asked ("any:Primates", "sp:Macaca fascicularis"),
-  // so a stale result never shows for a new taxon and a photo already showing
-  // never flips back to the spinner. undefined = not answered yet, null = none.
-  const [photoResults, setPhotoResults] = useState<Record<string, { url: string; credit: string | null } | null>>({});
-  const ownKey = taxonRank ? `any:${taxonRank.name}` : null;
-  const spKey = repSpecies ? `sp:${repSpecies}` : null;
-  const ownPhoto = ownKey ? photoResults[ownKey] : null;
-  const needSpecies = !ownKey || ownPhoto === null;
-  useEffect(() => {
-    const wanted: [string, string, boolean][] = [];
-    if (ownKey && !(ownKey in photoResults)) wanted.push([ownKey, taxonRank!.name, true]);
-    if (needSpecies && spKey && !(spKey in photoResults)) wanted.push([spKey, repSpecies!, false]);
-    for (const [key, name, anyRank] of wanted) {
-      loadThumbnail(name, { anyRank }).then((img) => {
-        const url = img?.mediumUrl ?? img?.squareUrl ?? null;
-        setPhotoResults((prev) => ({ ...prev, [key]: url ? { url, credit: img?.attribution ?? null } : null }));
-      });
-    }
-  }, [ownKey, spKey, needSpecies, photoResults, taxonRank, repSpecies]);
   // Called from the header's render (below neTooLarge's declaration).
-  const resolveTaxonPhoto = (): { url: string; credit: string | null } | null | undefined => {
-    if (!selectedRow) return null;
-    if (ownKey) {
-      if (ownPhoto === undefined) return undefined;
-      if (ownPhoto) return { url: ownPhoto.url, credit: ownPhoto.credit };
-    }
-    if (spKey) {
-      const sp = photoResults[spKey];
-      if (sp === undefined) return undefined;
-      return sp ? { url: sp.url, credit: sp.credit } : null;
-    }
-    // No species picked: the list isn't in yet, or it's empty / too large to load.
-    return speciesListFetched || neTooLarge || error ? null : undefined;
-  };
+  const resolveTaxonPhoto = () => resolvePhoto(!!(speciesListFetched || neTooLarge || error));
 
 
   // Outdated is left out of taxaFilteredSpeciesBase (above) so the
@@ -2180,26 +1250,15 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
     return taxaFilteredSpeciesBase.filter(s => isOutdated(s.assessment_date, dataAsOf) === wantOutdated);
   }, [taxaFilteredSpeciesBase, exactFilters.outdated, dataAsOf]);
 
-  // Helper to check if species matches year range filter. Years are counted
-  // to dataAsOf, like the Outdated toggle and the summary table's counts: the
-  // "10-20 years" bar and Outdated then agree on which side of ten years a
-  // species is, where counting to today moved species between bars as the days
-  // since the last sync went by. The bars themselves are yearRangeOf's, which
-  // the chart's counts use too.
-  const matchesYearRangeFilter = useCallback((assessmentDate: string | null, yearRanges: Set<string> = selectedYearRanges): boolean => {
-    if (yearRanges.size === 0) return true;
-    if (!assessmentDate) return false;
-    const range = yearRangeOf(yearsSince(assessmentDate, dataAsOf));
-    return range != null && yearRanges.has(range);
-  }, [selectedYearRanges, dataAsOf]);
-
-  // Helper to check if species matches specific assessment year(s) filter
+  // The year filters for one bar's worth of selection (the charts' hover
+  // previews); the rules themselves are lib/species-filters'.
+  const matchesYearRangeFilter = useCallback(
+    (assessmentDate: string | null, yearRanges: Set<string>): boolean => matchesYearRanges(assessmentDate, yearRanges, dataAsOf),
+    [dataAsOf]);
   // Its values are years (the chart's bars) or month ranges (a triage box): lib/assessment-date-range.
-  const matchesAssessmentYearFilter = useCallback((assessmentDate: string | null, years: Set<string> = selectedAssessmentYears): boolean => {
-    if (years.size === 0) return true;
-    if (!assessmentDate) return false;
-    return inAssessmentSelection(assessmentDate, years);
-  }, [selectedAssessmentYears]);
+  const matchesAssessmentYearFilter = useCallback(
+    (assessmentDate: string | null, years: Set<string> = selectedAssessmentYears): boolean => matchesAssessmentYears(assessmentDate, years),
+    [selectedAssessmentYears]);
 
   // Helper to check if species matches GBIF observation range filter
   // Every GBIF Records selection (six: Total / New / % New, each all records or
@@ -2207,19 +1266,6 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
   // is the chart's own key, so its bars keep showing what clicking would select.
   const matchesGbifFilters = useCallback((s: Species, skip?: GbifRangeKey): boolean =>
     matchesGbifRanges(s, gbifRanges, skip), [gbifRanges]);
-
-  // Bucket a species' assessment_count into a chart-bar label. 5+ collapses the
-  // long tail (a handful of species have 8-9 historical assessments) into one bar.
-  const assessmentCountBucket = useCallback((count: number | null | undefined): string => {
-    const n = count ?? 1;
-    return n >= 5 ? "5+" : String(n);
-  }, []);
-
-  // Helper to check if species matches the number-of-assessments filter (#423 item 1)
-  const matchesAssessmentCountFilter = useCallback((count: number | null | undefined, counts: Set<string> = selectedAssessmentCounts): boolean => {
-    if (counts.size === 0) return true;
-    return counts.has(assessmentCountBucket(count));
-  }, [selectedAssessmentCounts, assessmentCountBucket]);
 
   // CoL description-year range bucket for a species (NE/new-assessments only).
   // "Unknown" covers names CoL has no datable source for (chiefly plants/fungi,
@@ -2240,36 +1286,18 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
     return buckets.has(describedYearBucket(year));
   }, [selectedDescribedYears, describedYearBucket]);
 
-  // Credits from the latest assessment. These are denormalized inline on the
-  // species list (latest_assessors/latest_reviewers/latest_facilitators/
-  // latest_contributors/latest_institutions) so the filters work without the
-  // full history array (which is fetched lazily for the detail panel).
-  const getSpeciesAssessors = useCallback((s: Species): string[] => {
-    return parseAssessors(s.latest_assessors);
-  }, []);
-
-  const getSpeciesReviewers = useCallback((s: Species): string[] => {
-    return parseAssessors(s.latest_reviewers);
-  }, []);
-
+  // The names on each credit line of the latest assessment (lib/species-filters).
+  const getSpeciesAssessors = creditNamesOf.assessors;
+  const getSpeciesReviewers = creditNamesOf.reviewers;
   // Facilitators are the individuals behind an organisational assessor. Every
   // bird assessment credits "BirdLife International" as the assessor, so the
   // assessor filter cannot pick out one person's work — the facilitator can.
-  const getSpeciesFacilitators = useCallback((s: Species): string[] => {
-    return parseAssessors(s.latest_facilitators);
-  }, []);
-
+  const getSpeciesFacilitators = creditNamesOf.facilitators;
   // Contributors are credited without being assessor or reviewer — workshop
   // participants, data providers. The longest of the credit lines by a distance
   // (~8.5 names per assessment), so this is the costliest getter to run.
-  const getSpeciesContributors = useCallback((s: Species): string[] => {
-    return parseAssessors(s.latest_contributors);
-  }, []);
-
-  // Institutions are organisations, not people — see parseInstitutions.
-  const getSpeciesInstitutions = useCallback((s: Species): string[] => {
-    return parseInstitutions(s.latest_institutions);
-  }, []);
+  const getSpeciesContributors = creditNamesOf.contributors;
+  const getSpeciesInstitutions = creditNamesOf.institutions;
 
   // Track which view is active in the years-since-assessed chart ("range" buckets vs specific year).
   // Defaults to "year" when a specific-year filter is already active (e.g. from URL).
@@ -2286,10 +1314,6 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
   const YEARS_PAGE_SIZE = 10;
   const [yearsPage, setYearsPage] = useState(0);
 
-  // Helper to check if species matches the assessors filter.
-  // Case-insensitive SUBSTRING match, so a hand-written ?assessors= link can name
-  // a person without their full spelling. (A chart click adds a full name, which substring-matches itself; the only
-  // difference is the rare case where one full name is a substring of another.)
   // A credit filter's names, as typed or picked: one that is someone's full
   // name (credited somewhere in the taxon) matches only them, so picking
   // "Pitman, N." doesn't also take "Pitman, N.C."; any other text matches as
@@ -2304,16 +1328,10 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
   const facilitatorTest = useMemo(() => creditMatcher(selectedFacilitators, knownFacilitators), [selectedFacilitators, knownFacilitators]);
   const contributorTest = useMemo(() => creditMatcher(selectedContributors, knownContributors), [selectedContributors, knownContributors]);
   const institutionTest = useMemo(() => creditMatcher(selectedInstitutions, knownInstitutions), [selectedInstitutions, knownInstitutions]);
-  const matchesAssessorsFilter = useCallback((s: Species): boolean =>
-    selectedAssessors.size === 0 || getSpeciesAssessors(s).some(assessorTest), [selectedAssessors, getSpeciesAssessors, assessorTest]);
-  const matchesReviewersFilter = useCallback((s: Species): boolean =>
-    selectedReviewers.size === 0 || getSpeciesReviewers(s).some(reviewerTest), [selectedReviewers, getSpeciesReviewers, reviewerTest]);
-  const matchesFacilitatorsFilter = useCallback((s: Species): boolean =>
-    selectedFacilitators.size === 0 || getSpeciesFacilitators(s).some(facilitatorTest), [selectedFacilitators, getSpeciesFacilitators, facilitatorTest]);
-  const matchesContributorsFilter = useCallback((s: Species): boolean =>
-    selectedContributors.size === 0 || getSpeciesContributors(s).some(contributorTest), [selectedContributors, getSpeciesContributors, contributorTest]);
-  const matchesInstitutionsFilter = useCallback((s: Species): boolean =>
-    selectedInstitutions.size === 0 || getSpeciesInstitutions(s).some(institutionTest), [selectedInstitutions, getSpeciesInstitutions, institutionTest]);
+  // The five, for the page's filter (speciesFilter) to match credits the same way.
+  const creditTests = useMemo(
+    () => ({ assessors: assessorTest, reviewers: reviewerTest, facilitators: facilitatorTest, contributors: contributorTest, institutions: institutionTest }),
+    [assessorTest, reviewerTest, facilitatorTest, contributorTest, institutionTest]);
 
   // Possible-taxonomic-revision filter (#col-match): `colMatch` is the coarse
   // toggle — "flagged" = this species has no clean 1:1 Catalogue of Life match,
@@ -2325,56 +1343,15 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
     (s: Species): boolean => matchesRevisionFilter(s.col_revision, colMatch, selectedColReasons),
     [colMatch, selectedColReasons],
   );
-  // The GBIF matching reconciliation card's filter (lib/gbif-match.ts) rides on the same predicate,
-  // so every chart's cross-filter applies it; each card's own tally skips its own half.
+  // The GBIF matching reconciliation card's filter (lib/gbif-match.ts) rides on the same axis
+  // ("revision", in speciesFilter), so every chart's cross-filter applies it; each card's own
+  // tally skips the axis and applies the other card's half, which is what these two are for.
   const matchesGbifMatch = useCallback((s: Species): boolean => matchesMatchFilter(s, selectedMatch), [selectedMatch]);
-  const matchesColFilter = useCallback(
-    (s: Species): boolean => matchesRevisionOnly(s) && matchesGbifMatch(s),
-    [matchesRevisionOnly, matchesGbifMatch],
-  );
 
   // Is either half of that filter active? The ≠ marker on a species row keys off
   // this — see the row itself for why the flag is opt-in rather than always on.
   const colFilterActive = colMatch != null || selectedColReasons.size > 0;
 
-  // Consolidates all 5 habitat-related filters into one predicate (rather than 5
-  // separate inline checks repeated at every filter site) since major/resident both
-  // need the full parsed entry list, not just codes — cheaper to parse once per
-  // species per call than to re-derive it 2-3x over.
-  // The specialists/exclude-minor/season/suitability logic itself lives in
-  // @/lib/habitat-filter (a pure function, unit tested) — this just binds it to
-  // the component's current filter state.
-  const matchesHabitatFilter = useCallback((s: Species): boolean =>
-    matchesHabitatCriteria(s.habitat_codes, {
-      selectedHabitat,
-      breadth: habitatBreadth,
-      importance: selectedHabitatImportance,
-      seasons: selectedHabitatSeasons,
-      suitability: selectedHabitatSuitability,
-    }),
-  [selectedHabitat, habitatBreadth, selectedHabitatImportance, selectedHabitatSeasons, selectedHabitatSuitability]);
-
-  // The threat filter, in one place — every chart's cross-filtered count and the
-  // species table itself run this, so they can't disagree about what a selected
-  // threat means. Two parts:
-  //  - the code match itself: prefix-based, so picking a top-level category
-  //    ("11") matches every sub-threat under it ("11.1", "11.4", …);
-  //  - the scope: under the default "threatened" scope a threat selection ALSO
-  //    excludes non-threatened species. IUCN's feedback is that threat coding is
-  //    only reliable for CR/EN/VU assessments, so filtering by a threat shouldn't
-  //    surface species whose threat data isn't trustworthy — and the Threats
-  //    chart's bars (see threatCounts) then count exactly the species that
-  //    clicking them selects. "All species" opts back in to the fuller data.
-  // Inert while nothing is selected: the scope narrows the threat axis, it is
-  // not a standing "threatened only" filter on the whole dashboard.
-  const matchesThreatFilter = useCallback((s: Species): boolean => {
-    if (selectedThreats.size === 0) return true;
-    if (threatsScope === "threatened" && !THREATENED_SET.has(s.category)) return false;
-    return s.threat_codes?.some(tc => Array.from(selectedThreats).some(sel => tc === sel || tc.startsWith(sel + "."))) ?? false;
-  }, [selectedThreats, threatsScope]);
-
-  // Species details cache (images, criteria, common names)
-  const [speciesDetails, setSpeciesDetails] = useState<Record<string, SpeciesDetails>>({});
   // Lazy assessment-history cache, keyed by sis_taxon_id. The species list no
   // longer carries the full history array; it's fetched when a detail row opens.
   const [assessmentHistory, setAssessmentHistory] = useState<Record<number, Species["previous_assessments"]>>({});
@@ -2636,99 +1613,15 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
   const [mounted, setMounted] = useState(false);
 
 
-  // Pinned species as ordered array (persisted to localStorage)
-  const [pinnedSpecies, setPinnedSpecies] = useState<string[]>([]);
-  const pinnedSet = useMemo(() => new Set(pinnedSpecies), [pinnedSpecies]); // For O(1) lookup
-
-  // Drag state for reordering pinned species
-  const [draggedSpecies, setDraggedSpecies] = useState<string | null>(null);
-  const [dragOverSpecies, setDragOverSpecies] = useState<string | null>(null);
-
-  const pinnedStorageKey = isNewAssessments ? "new-assessments-pinned-species" : "redlist-pinned-species";
-
   useEffect(() => {
     setMounted(true);
   }, []);
 
-  // Load pinned species from localStorage (re-load when viewMode changes)
-  useEffect(() => {
-    try {
-      const stored = localStorage.getItem(pinnedStorageKey);
-      // Pins were stored as numbers before the key was namespaced; migrate in place so
-      // existing pins survive (assessed ones exactly — see migratePinnedSpecies).
-      setPinnedSpecies(migratePinnedSpecies(stored ? JSON.parse(stored) : []));
-    } catch {
-      setPinnedSpecies([]);
-    }
-  }, [pinnedStorageKey]);
-
-  // Save pinned species to localStorage
-  const savePinnedSpecies = (newPinned: string[]) => {
-    setPinnedSpecies(newPinned);
-    try {
-      localStorage.setItem(pinnedStorageKey, JSON.stringify(newPinned));
-    } catch {
-      // Ignore localStorage errors
-    }
-  };
-
-  // Toggle pin status
-  const togglePinned = (speciesKey: string) => {
-    if (pinnedSet.has(speciesKey)) {
-      savePinnedSpecies(pinnedSpecies.filter(k => k !== speciesKey));
-    } else {
-      savePinnedSpecies([...pinnedSpecies, speciesKey]);
-    }
-  };
-
-  // Drag handlers for reordering
-  const handleDragStart = (e: React.DragEvent, speciesKey: string) => {
-    if (!pinnedSet.has(speciesKey)) return;
-    setDraggedSpecies(speciesKey);
-    e.dataTransfer.effectAllowed = 'move';
-  };
-
-  const handleDragOver = (e: React.DragEvent, speciesKey: string) => {
-    e.preventDefault();
-    if (!draggedSpecies || !pinnedSet.has(speciesKey)) return;
-    setDragOverSpecies(speciesKey);
-  };
-
-  const handleDragLeave = () => {
-    setDragOverSpecies(null);
-  };
-
-  const handleDrop = (e: React.DragEvent, targetId: string) => {
-    e.preventDefault();
-    if (!draggedSpecies || draggedSpecies === targetId) {
-      setDraggedSpecies(null);
-      setDragOverSpecies(null);
-      return;
-    }
-
-    const draggedIdx = pinnedSpecies.indexOf(draggedSpecies);
-    const targetIdx = pinnedSpecies.indexOf(targetId);
-
-    if (draggedIdx === -1 || targetIdx === -1) {
-      setDraggedSpecies(null);
-      setDragOverSpecies(null);
-      return;
-    }
-
-    // Reorder the array
-    const newPinned = [...pinnedSpecies];
-    newPinned.splice(draggedIdx, 1);
-    newPinned.splice(targetIdx, 0, draggedSpecies);
-    savePinnedSpecies(newPinned);
-
-    setDraggedSpecies(null);
-    setDragOverSpecies(null);
-  };
-
-  const handleDragEnd = () => {
-    setDraggedSpecies(null);
-    setDragOverSpecies(null);
-  };
+  const {
+    pinnedSpecies, pinnedSet, togglePinned,
+    draggedSpecies, dragOverSpecies,
+    handleDragStart, handleDragOver, handleDragLeave, handleDrop, handleDragEnd,
+  } = usePinnedSpecies(isNewAssessments);
 
   // ── Cross-filter chart data (client-computed) ────────────────────────
 
@@ -2737,53 +1630,23 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
 
   // ── One filter predicate for every cross-filter chart ────────────────
   //
-  // Each chart shows what WOULD match if you clicked a bar, so each applies
-  // every filter except the axis it is itself the control for — Threats applies
-  // everything but the threat selection, and so on. That used to be twelve
-  // hand-maintained copies of the same clause list, which drifted: the
-  // taxonomic-revision filter was added to all twelve and still missed the
-  // credits chart (a thirteenth copy in matchesNonCreditFilters), which then
-  // reported unfiltered counts until it was spotted.
+  // lib/species-filters' speciesFilter over the URL state: every chart, the
+  // chip counts and the species table go through it, each passing the axes it
+  // leaves out (the SKIP_* sets). The two that add to it say so where they do
+  // (the table: Year Described and starred; the Year Described chart keeps its
+  // own shorter list).
   //
-  // Now the clause list lives once and each caller passes the axes it skips, so
-  // "what does this chart deliberately ignore?" is a visible argument rather
-  // than an absence you have to notice. The skip sets below are exactly what the
-  // old inline chains did, quirks included — see SKIP_THREATS et al. Every
-  // chart, the chip counts and the species table go through it; the two that
-  // add to it say so where they do (the table: Year Described and starred;
-  // the Year Described chart keeps its own shorter list).
-  const matchesFilters = useCallback((s: Species, skip: ReadonlySet<FilterAxis>): boolean => {
-    if (!skip.has("search") && !matchesSearch(s)) return false;
-    if (!skip.has("categories") && selectedCategories.size > 0 && !selectedCategories.has(s.category)) return false;
-    if (!skip.has("countries") && selectedCountries.size > 0 && !inPlaces(s, selectedCountries)) return false;
-    // Year filters are gated on NE throughout: an unassessed species has no
-    // assessment date to compare against.
-    if (!skip.has("years") && s.category !== "NE" && selectedYearRanges.size > 0 && !matchesYearRangeFilter(s.assessment_date, selectedYearRanges)) return false;
-    if (!skip.has("assessmentYears") && s.category !== "NE" && selectedAssessmentYears.size > 0 && !matchesAssessmentYearFilter(s.assessment_date, selectedAssessmentYears)) return false;
-    if (!matchesGbifFilters(s, skip.has("obs") ? gbifChartKey : skip.has("triageGbif") ? priorityKey : undefined)) return false;
-    if (!skip.has("assessmentCounts") && selectedAssessmentCounts.size > 0 && !matchesAssessmentCountFilter(s.assessment_count, selectedAssessmentCounts)) return false;
-    if (!skip.has("systems") && selectedSystems.size > 0 && !s.systems?.some(sys => selectedSystems.has(sys))) return false;
-    if (!skip.has("trends") && selectedPopulationTrends.size > 0 && (!s.population_trend || !selectedPopulationTrends.has(s.population_trend))) return false;
-    if (!skip.has("movement") && selectedMovementPatterns.size > 0 && (!s.movement_pattern || !selectedMovementPatterns.has(s.movement_pattern))) return false;
-    if (!skip.has("threats") && !matchesThreatFilter(s)) return false;
-    if (!skip.has("criteria") && selectedCriteria.size > 0 && !parseCriteriaCodes(s.criteria).some(code => Array.from(selectedCriteria).some(sel => code === sel || code.startsWith(sel)))) return false;
-    if (!skip.has("endemics") && endemicsOnly && s.countries.length !== 1) return false;
-    if (!skip.has("growthForms") && selectedGrowthForms.size > 0 && !s.growth_forms?.some(gf => selectedGrowthForms.has(gf))) return false;
-    if (!skip.has("assessors") && !matchesAssessorsFilter(s)) return false;
-    if (!skip.has("habitat") && !matchesHabitatFilter(s)) return false;
-    if (!skip.has("reviewers") && !matchesReviewersFilter(s)) return false;
-    if (!skip.has("facilitators") && !matchesFacilitatorsFilter(s)) return false;
-    if (!skip.has("contributors") && !matchesContributorsFilter(s)) return false;
-    if (!skip.has("institutions") && !matchesInstitutionsFilter(s)) return false;
-    if (!skip.has("revision") && !matchesColFilter(s)) return false;
-    if (!skip.has("priority") && !matchesPriorityBox(s)) return false;
-    return true;
-  }, [matchesSearch, selectedCategories, selectedCountries, selectedYearRanges, matchesYearRangeFilter,
-      selectedAssessmentYears, matchesAssessmentYearFilter, gbifChartKey, priorityKey, matchesGbifFilters,
-      selectedAssessmentCounts, matchesAssessmentCountFilter, selectedSystems, selectedPopulationTrends,
-      selectedMovementPatterns, matchesThreatFilter, selectedCriteria, endemicsOnly, selectedGrowthForms,
-      matchesAssessorsFilter, matchesHabitatFilter, matchesReviewersFilter, matchesFacilitatorsFilter,
-      matchesContributorsFilter, matchesInstitutionsFilter, matchesColFilter, matchesPriorityBox]);
+  // Rebuilt when a filter changes (filterKey: the filters by value, so opening
+  // a species or sorting leaves every chart's memo alone), not when `filters`,
+  // the whole URL state, changes identity.
+  const activeFilter = useMemo(
+    () => speciesFilter(filters, { asOf: dataAsOf, gbifChartKey, triageGbifKey: priorityKey, creditTests, matchesTriage: matchesPriorityBox }),
+    [filterKey, dataAsOf, gbifChartKey, priorityKey, creditTests, matchesPriorityBox]); // eslint-disable-line react-hooks/exhaustive-deps -- filterKey stands for filters
+  const matchesFilters = activeFilter.matches;
+  const {
+    assessors: matchesAssessorsFilter, reviewers: matchesReviewersFilter, facilitators: matchesFacilitatorsFilter,
+    contributors: matchesContributorsFilter, institutions: matchesInstitutionsFilter,
+  } = activeFilter.credit;
 
   // Category chart: apply all filters EXCEPT category
   const categoryDataWithPercent = useMemo(() => {
@@ -3286,7 +2149,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
       ...r,
       label: `${r.count.toLocaleString()} (${total > 0 ? Math.round((r.count / total) * 100) : 0}%)`,
     }));
-  }, [taxaFilteredSpecies, assessmentCountBucket, matchesFilters]);
+  }, [taxaFilteredSpecies, matchesFilters]);
 
   // Year Described chart (NE / new-assessments only): per-bucket counts, cross-filtered
   // by search, country, GBIF records and the triage selection but NOT the described-year
@@ -3807,7 +2670,6 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
   };
 
 
-
   // Handle sort toggle
   // The ↓/↑ arrow in a sortable column header, plus a ①/② rank badge once a
   // secondary sort is active — with only one sort running the badge is noise, so
@@ -3893,161 +2755,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
     }
   }, [sortedSpecies, selectedSpeciesKey, isNewAssessments, PAGE_SIZE]);
 
-  // Populate basic speciesDetails from DB data (GBIF counts instant, no API calls)
-  // inatDefaultImage / openAlexPaperCount / papersAtAssessment are left as undefined → spinner
-  useEffect(() => {
-    setSpeciesDetails((prev) => {
-      const newDetails: Record<string, SpeciesDetails> = {};
-      for (const s of pageRows) {
-        if (prev[s.species_key]) continue; // Already have details
-
-        if (s.gbif_species_key) {
-          newDetails[s.species_key] = {
-            criteria: null,
-            commonName: s.common_name || null,
-            gbifUrl: `https://www.gbif.org/species/${s.gbif_species_key}`,
-            gbifMatchStatus: { matchType: 'EXACT' },
-            inatDefaultImage: undefined, // Loading — fetched per-page below
-          };
-        } else {
-          newDetails[s.species_key] = {
-            criteria: null,
-            commonName: s.common_name || null,
-            gbifUrl: null,
-            gbifMatchStatus: { matchType: 'NONE' },
-            inatDefaultImage: undefined, // Loading
-          };
-        }
-      }
-      return Object.keys(newDetails).length > 0 ? { ...prev, ...newDetails } : prev;
-    });
-  }, [pageRows]);
-
-  // Fetch iNat profile pic for visible species (lightweight per-page calls)
-  // Also resolve GBIF match status for species not found in CSV (HIGHERRANK vs NONE)
-  // Which rows have been asked for is kept in a ref, not read back from
-  // speciesDetails: this effect writes speciesDetails, and depending on it made
-  // every write (its own, a row's criteria arriving) abort the batch in flight
-  // and start it again.
-  const lightDetailsRequestedRef = useRef<Set<string>>(new Set());
-  useEffect(() => {
-    const requested = lightDetailsRequestedRef.current;
-    const speciesToFetch = pageRows.filter((s) => !requested.has(s.species_key));
-    if (speciesToFetch.length === 0) return;
-    for (const s of speciesToFetch) requested.add(s.species_key);
-
-    const controller = new AbortController();
-    const { signal } = controller;
-
-    async function fetchLightweightDetails() {
-      const promises = speciesToFetch.map(async (s) => {
-        try {
-          // In parallel: iNat image + GBIF match check for species not in CSV
-          const fetchPromises: [Promise<InatDefaultImage | null>, Promise<Response | null>] = [
-            // Through the shared loader (lib/redlist/inat-thumbnail): our own
-            // proxy route, so the edge cache is shared across visitors, at most
-            // four in flight, and one request per name for the whole page. A
-            // page of rows used to fire every thumbnail at once, which Sentry
-            // flagged as an N+1. Not batched into one request on purpose: the
-            // edge cache is per name, and a batch of names would rarely repeat.
-            loadThumbnail(s.scientific_name),
-            // Check GBIF match status for species missing from CSV
-            !s.gbif_species_key
-              ? fetch(
-                  // v2, with the classification the row already carries. v1
-                  // ignores checklistKey outright and hands back a Backbone
-                  // integer, which then builds a link that finds nothing.
-                  `https://api.gbif.org/v2/species/match?${new URLSearchParams({
-                    checklistKey: GBIF_CHECKLIST_KEY,
-                    scientificName: s.scientific_name,
-                    ...(s.class_name ? { class: s.class_name } : {}),
-                    ...(s.order_name ? { order: s.order_name } : {}),
-                    ...(s.family ? { family: s.family } : {}),
-                  })}`,
-                  { signal }
-                )
-              : Promise.resolve(null),
-          ];
-
-          const [inatDefaultImage, gbifMatchRes] = await Promise.all(fetchPromises);
-
-          let gbifMatchStatus: GbifMatchStatus | null = null;
-          if (gbifMatchRes?.ok) {
-            const gbifMatch = await gbifMatchRes.json();
-            gbifMatchStatus = {
-              matchType: gbifMatch.diagnostics?.matchType || 'NONE',
-              matchedName: gbifMatch.usage?.name,
-              matchedRank: gbifMatch.usage?.rank,
-            };
-          }
-
-          return { key: s.species_key, inatDefaultImage, gbifMatchStatus };
-        } catch {
-          return { key: s.species_key, inatDefaultImage: null, gbifMatchStatus: null };
-        }
-      });
-
-      const results = await Promise.all(promises);
-      if (signal.aborted) return;
-
-      const updates: Record<string, Partial<SpeciesDetails>> = {};
-      for (const r of results) {
-        updates[r.key] = {
-          inatDefaultImage: r.inatDefaultImage,
-          gbifMatchFetched: true,
-          ...(r.gbifMatchStatus ? { gbifMatchStatus: r.gbifMatchStatus } : {}),
-        };
-      }
-      setSpeciesDetails((prev) => {
-        const next = { ...prev };
-        for (const [key, update] of Object.entries(updates)) {
-          if (next[key]) {
-            next[key] = { ...next[key], ...update };
-          }
-        }
-        return next;
-      });
-    }
-
-    let finished = false;
-    fetchLightweightDetails().then(() => { finished = !signal.aborted; });
-    return () => {
-      controller.abort("cleanup");
-      // The page moved on before this batch landed, and its results are dropped
-      // with it: forget the rows were asked for, so coming back asks again.
-      if (!finished) for (const s of speciesToFetch) requested.delete(s.species_key);
-    };
-  }, [pageRows]);
-
-  // Fetch IUCN criteria on row expansion (lightweight — no GBIF calls; the map handles those)
-  useEffect(() => {
-    if (!selectedSpeciesKey) return;
-    const s = pageRows.find((sp) => sp.species_key === selectedSpeciesKey);
-    if (!s || s.category === "NE") return;
-    const existing = speciesDetails[s.species_key];
-    if (!existing || existing.criteriaFetched) return;
-
-    // Through the shared loader, which the Red List Assessments tab and the
-    // nearby-species panel also read: the same assessment was being fetched
-    // several times over on one row — three times here, because this effect
-    // re-runs as the details it writes arrive, and again by the tab when it was
-    // opened. One request now serves all of them, for the life of the page.
-    async function fetchCriteria() {
-      if (!s || !s.assessment_id) return;
-      const { assessment } = await loadAssessment(s.assessment_id);
-      if (!assessment) return;
-      setSpeciesDetails((prev) => ({
-        ...prev,
-        [s.species_key]: {
-          ...prev[s.species_key],
-          criteria: assessment.criteria || null,
-          criteriaFetched: true,
-        },
-      }));
-    }
-
-    fetchCriteria();
-  }, [selectedSpeciesKey, pageRows, speciesDetails]);
+  const speciesDetails = useSpeciesRowDetails(pageRows, selectedSpeciesKey);
 
   // Lazily fetch the full assessment history for the open species (the list
   // carries only the latest assessors/reviewers/facilitators; the history array is
@@ -4434,36 +3142,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
     [enterCountryDrilldown]
   );
 
-  // Country view's own per-country stats — a small precomputed, all-species
-  // aggregate (see data/country-stats.json), fetched once and cached for the
-  // session, NOT the client-side countryStatsForMap used elsewhere (that one
-  // requires the currently-browsed taxon's full species array to already be
-  // loaded, which is fine when you're already browsing e.g. Mammals for other
-  // reasons, but would mean downloading the entire "All Species" dataset just
-  // to show the landing map — multi-second blank-map delay for no reason,
-  // since this data never varies by taxon selection on the landing page).
-  // Kept per scope (global or a region), so switching scope fetches that scope's totals.
-  const [countryLandingByScope, setCountryLandingByScope] = useState<Record<string, CountryStats>>({});
-  const countryLandingStats = countryLandingByScope[assessmentScope ?? ""] ?? null;
-  // A scope whose request failed, so the card can say so and offer a retry: a
-  // failure used to be swallowed, leaving the map's spinner turning for good.
-  const [countryLandingFailed, setCountryLandingFailed] = useState<Record<string, boolean>>({});
-  const countryLandingError = !!countryLandingFailed[assessmentScope ?? ""];
-  useEffect(() => {
-    if (layoutMode !== "country" || countryLandingStats || countryLandingError) return;
-    const scopeKey = assessmentScope ?? "";
-    fetch(withRegion("/api/redlist/country-stats", assessmentScope))
-      .then(res => (res.ok ? res.json() : Promise.reject(new Error(`Country stats failed (${res.status})`))))
-      .then(data => {
-        if (!data?.stats) throw new Error("Country stats came back empty");
-        const shaped: CountryStats = {};
-        for (const [code, s] of Object.entries(data.stats as Record<string, { species: number; outdated: number }>)) {
-          shaped[code] = { occurrences: 0, species: s.species, outdated: s.outdated };
-        }
-        setCountryLandingByScope(prev => ({ ...prev, [scopeKey]: shaped }));
-      })
-      .catch(() => setCountryLandingFailed(prev => ({ ...prev, [scopeKey]: true })));
-  }, [layoutMode, countryLandingStats, countryLandingError, assessmentScope]);
+  const { countryLandingStats, countryLandingError, setCountryLandingFailed } = useCountryLandingStats(layoutMode, assessmentScope);
 
   // Country view landing page content — a promoted WorldMap (its own Map/List
   // toggle applies here too), passed into TaxaSummary rather than duplicating a

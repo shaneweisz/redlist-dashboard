@@ -5,6 +5,7 @@ import { countriesToRegions, regionColor, countryToRegion } from "@/lib/regions"
 import { ALPHA2_TO_NAME } from "@/lib/countries";
 import { CHART_SEGMENTED_CLASS, chartSegmentClass, chartControlClass, ChartPager } from "@/components/redlist/chart-controls";
 import { candidateScopeToken } from "@/lib/candidate-scope";
+import { dashboardHref, taxaSelectionForToken } from "@/lib/filter-params";
 import { CREDIT_ROLES, type CandidateRank, type CandidateTier, type CreditCandidate, type CreditRole } from "@/lib/credit-candidates";
 
 interface CandidatesResponse {
@@ -239,10 +240,7 @@ export default function CandidatesTable({ role, onRoleChange, species }: Candida
                   const taxa = candidateScopeToken(species.taxonGroup, activeRank, {
                     class: species.className, order: species.orderName, family: species.family, genus,
                   });
-                  window.open(
-                    `/?taxa=${encodeURIComponent(taxa)}&${role}=${encodeURIComponent(name).replace(/%2C/g, ",")}`,
-                    "_blank"
-                  );
+                  window.open(dashboardHref({ ...taxaSelectionForToken(taxa), [role]: new Set([name]) }), "_blank");
                 }}
               >
                 <td className="py-2 pr-3 text-zinc-700 dark:text-zinc-200 truncate max-w-[200px]" title={name}>

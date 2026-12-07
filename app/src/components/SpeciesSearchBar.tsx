@@ -1,12 +1,10 @@
 "use client";
 
-import { emptyGbifRanges } from "@/lib/gbif-records";
 import { useState, useEffect, useRef, useCallback } from "react";
-import { buildQs, type ViewMode } from "../hooks/useFilterParams";
+import { dashboardHref, type ViewMode } from "../hooks/useFilterParams";
 import { CATEGORY_COLORS } from "../config/taxa";
 import { findNode, getViewRootForNode } from "../lib/taxonomy-utils";
 import { search } from "../lib/search-shards/client";
-import { ALL_HABITAT_SEASONS, ALL_HABITAT_IMPORTANCE, ALL_HABITAT_SUITABILITY } from "../lib/habitat-filter";
 import {
   captureSearchNoResults,
   captureSearchResultSelected,
@@ -197,44 +195,16 @@ export function SpeciesSearchBar() {
       const subgroup = viewRoot && result.node_id !== viewRoot ? result.node_id : null;
 
       // Build URL with species selected — all filter state is driven from the URL
-      const qs = buildQs({
+      const href = dashboardHref({
         viewMode,
         taxa: new Set([viewRoot ?? result.taxon_id]),
-        subgroups: subgroup ? new Set([subgroup]) : new Set(),
-        categories: new Set(),
-        yearRanges: new Set(),
-        assessmentYears: new Set(),
-        describedYears: new Set(),
-        countries: new Set(),
-        gbifRanges: emptyGbifRanges(),
-        assessmentCounts: new Set(),
-        systems: new Set(),
-        populationTrends: new Set(),
-        movementPatterns: new Set(),
-        threats: new Set(),
-        criteria: new Set(),
-        habitat: new Set(),
-        habitatBreadth: null,
-        habitatImportance: new Set(ALL_HABITAT_IMPORTANCE),
-        habitatSeasons: new Set(ALL_HABITAT_SEASONS),
-        habitatSuitability: new Set(ALL_HABITAT_SUITABILITY),
-        endemicsOnly: false,
-        growthForms: new Set(),
-        assessors: new Set(),
-        reviewers: new Set(),
-        facilitators: new Set(),
-        contributors: new Set(),
-        institutions: new Set(),
+        subgroups: new Set(subgroup ? [subgroup] : []),
         search: result.scientific_name,
-        sortField: null,
-        sortField2: null,
-        sortDirection2: "desc" as const,
-        sortDirection: "desc",
         species: result.species_key,
         tab: "gbif",
       });
 
-      window.history.pushState(null, "", "/" + qs);
+      window.history.pushState(null, "", href);
       window.dispatchEvent(new PopStateEvent("popstate"));
 
       setQuery("");
@@ -271,43 +241,12 @@ export function SpeciesSearchBar() {
     const viewRoot = t.nodeId ? getViewRootForNode(t.nodeId) : null;
     const taxa = viewRoot ?? t.taxon;
     const subgroup = viewRoot && t.nodeId !== viewRoot ? t.nodeId : null;
-    const qs = buildQs({
+    const href = dashboardHref({
       viewMode: currentView,
       taxa: new Set([taxa]),
-      subgroups: subgroup ? new Set([subgroup]) : new Set(),
-      categories: new Set(),
-      yearRanges: new Set(),
-      assessmentYears: new Set(),
-      describedYears: new Set(),
-      countries: new Set(),
-      gbifRanges: emptyGbifRanges(),
-      assessmentCounts: new Set(),
-      systems: new Set(),
-      populationTrends: new Set(),
-      movementPatterns: new Set(),
-      threats: new Set(),
-      criteria: new Set(),
-      habitat: new Set(),
-      habitatBreadth: null,
-      habitatImportance: new Set(ALL_HABITAT_IMPORTANCE),
-      habitatSeasons: new Set(ALL_HABITAT_SEASONS),
-      habitatSuitability: new Set(ALL_HABITAT_SUITABILITY),
-      endemicsOnly: false,
-      growthForms: new Set(),
-      assessors: new Set(),
-      reviewers: new Set(),
-      facilitators: new Set(),
-      contributors: new Set(),
-      institutions: new Set(),
-      search: "",
-      sortField: null,
-      sortField2: null,
-      sortDirection2: "desc" as const,
-      sortDirection: "desc",
-      species: null,
-      tab: null,
+      subgroups: new Set(subgroup ? [subgroup] : []),
     });
-    window.history.pushState(null, "", "/" + qs);
+    window.history.pushState(null, "", href);
     window.dispatchEvent(new PopStateEvent("popstate"));
 
     setQuery("");

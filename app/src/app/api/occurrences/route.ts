@@ -6,6 +6,7 @@ import { occurrenceTaxa } from "@/lib/data/occurrence-taxa";
 import { getQualityFlags } from "@/lib/mapping/coordinate-cleaning";
 import { GBIF_CHECKLIST_KEY, GBIF_COORDINATE_NOTES, GBIF_GEOSPATIAL_ISSUES } from "@/lib/gbif";
 import { apiError, parseIntParam } from "@/lib/api-response";
+import type { CoordinateStatus, OccurrenceFeature, OccurrencesResponse } from "@/lib/mapping/occurrence-types";
 
 export const dynamic = "force-dynamic";
 
@@ -186,25 +187,6 @@ function passThrough(r: GbifRecord): Record<string, unknown> {
   return out;
 }
 
-/**
- * Which of the three record sets an occurrence belongs to.
- *
- * The viewer has always asked GBIF for `hasCoordinate=true&hasGeospatialIssue=false`,
- * i.e. only records it can put a dot on and trusts the position of. For a
- * well-collected species that is most of the record set; for an unassessed one
- * it can be a minority — Dioscorea biplicata has 58 GBIF records, of which 27
- * are mapped, 30 have no coordinates at all (herbarium sheets whose locality
- * was never georeferenced) and 1 is flagged. The other two sets are what an
- * assessor georeferences by hand, so they are fetchable on request.
- */
-export type CoordinateStatus =
-  /** Has coordinates GBIF is happy with — the only set the map used to show. */
-  | "mapped"
-  /** Has coordinates, but GBIF flags a geospatial issue with them. */
-  | "issue"
-  /** No coordinates at all: a locality string waiting to be georeferenced. */
-  | "missing";
-
 /** GBIF search params selecting one record set. */
 function bucketParams(base: URLSearchParams, bucket: CoordinateStatus): URLSearchParams {
   const params = new URLSearchParams(base);
@@ -378,7 +360,7 @@ function colFiling(r: GbifRecord) {
   };
 }
 
-function toFeatures(results: GbifRecord[]) {
+function toFeatures(results: GbifRecord[]): OccurrenceFeature[] {
   // De-duplicated by gbifID: the issue and missing queries overlap for records
   // whose coordinates were invalid enough that GBIF dropped them entirely.
   const seen = new Set<number>();
@@ -537,7 +519,7 @@ export async function GET(request: NextRequest) {
     const taxa = await occurrenceTaxa(speciesKey);
     const asked = context ? taxa.context.map((t) => t.key) : taxa.counted.map((t) => t.key);
     if (asked.length === 0) {
-      return NextResponse.json({ type: "FeatureCollection", features: [], metadata: { speciesKey, count: 0, total: 0, totals: { mapped: 0, issue: 0, missing: 0 }, bbox: null, taxa } }, { headers: CACHE_5M });
+      return NextResponse.json({ type: "FeatureCollection", features: [], metadata: { speciesKey, count: 0, total: 0, totals: { mapped: 0, issue: 0, missing: 0 }, bbox: null, taxa } } satisfies OccurrencesResponse, { headers: CACHE_5M });
     }
     const liveKeys = [...new Set((await Promise.all(asked.map((k) => liveGbifKeys(k)))).flat())];
     setKeys(baseParams, "taxonKey", liveKeys);
@@ -569,7 +551,7 @@ export async function GET(request: NextRequest) {
           type: "FeatureCollection",
           features: toFeatures(named.results),
           metadata: { speciesKey, count: named.results.length, requested: ids.length },
-        },
+        } satisfies OccurrencesResponse,
         { headers: CACHE_5M }
       );
     }
@@ -650,7 +632,7 @@ export async function GET(request: NextRequest) {
         taxa,
         taxonTotals,
       },
-    }, { headers: CACHE_5M });
+    } satisfies OccurrencesResponse, { headers: CACHE_5M });
   } catch (error) {
     // Reported and answered without a cache header, so the next request asks again.
     return apiError("occurrences", error, { message: "Could not load occurrences from GBIF", status: 502 });

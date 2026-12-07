@@ -30,12 +30,23 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { loadMapGL } from "@/lib/mapping/load-map";
 import type { MapRef, MapLayerMouseEvent } from "react-map-gl/maplibre";
 import NearbySpeciesPanel from "@/components/mapping/NearbySpeciesPanel";
+import { Layer, MapGL, MapLayerSlots, MapLibreMarker, ScaleControl, Source } from "./map-gl";
+import {
+  MyLocationMarker,
+  NearbyPointsLayer,
+  NearbyRingLayers,
+  nearbyPointsLayerId,
+  nearbyRingGrabLayerId,
+} from "./NearbyLayers";
+import { BasemapPicker, LocateButton } from "./MapCornerControls";
+import { useNearbyPoints } from "@/hooks/mapping/useNearbyPoints";
+import { assignPickedColors, nearbyPointsCollection, type NearbyLayerRequest } from "@/lib/mapping/nearby-layers";
+import { beginRadiusDrag } from "@/lib/mapping/radius-drag";
 import MapOverlayMenu from "@/components/mapping/overlays/MapOverlayMenu";
 import MapOverlayLegend from "@/components/mapping/overlays/MapOverlayLegend";
-import { MAP_LAYER_SLOTS, slotId } from "@/components/mapping/overlays/layer-slots";
+import { slotId } from "@/components/mapping/overlays/layer-slots";
 import { useMapOverlays } from "@/hooks/mapping/useMapOverlays";
 import { useDismissOnOutsideClick } from "@/hooks/mapping/useDismissOnOutsideClick";
 import { CHART_MENU_PANEL_CLASS, chartControlClass } from "@/components/redlist/chart-controls";
@@ -45,25 +56,17 @@ import { nearbyPointFields } from "@/lib/mapping/nearby-point-fields";
 import { ELEVATION_ATTRIBUTION, elevationAt, formatElevation } from "@/lib/mapping/elevation";
 import { GEOCODER_ATTRIBUTION, type Place } from "@/lib/mapping/geocode";
 import { geometryForGbif, type GbifGeometry } from "@/lib/mapping/gbif-geometry";
-import { haversineMetres } from "@/lib/mapping/geo-distance";
 import type { ProtectedArea } from "@/lib/mapping/protected-areas";
 import {
   NEARBY_RADIUS_DEFAULT,
   type NearbyScope,
   NEARBY_SEARCH_COLOR,
-  NEARBY_PICKED_COLORS,
   NEARBY_MAX_PICKED,
   groupNearbyFeatures,
-  snapRadiusKm,
   type NearbyPoint,
   type NearbyRadiusKm,
 } from "@/lib/mapping/nearby-species";
 
-const MapGL = dynamic(loadMapGL, { ssr: false });
-const Source = dynamic(() => import("react-map-gl/maplibre").then((mod) => mod.Source), { ssr: false });
-const Layer = dynamic(() => import("react-map-gl/maplibre").then((mod) => mod.Layer), { ssr: false });
-const MapLibreMarker = dynamic(() => import("react-map-gl/maplibre").then((mod) => mod.Marker), { ssr: false });
-const ScaleControl = dynamic(() => import("react-map-gl/maplibre").then((mod) => mod.ScaleControl), { ssr: false });
 const MapPlaceSearch = dynamic(() => import("./MapPlaceSearch"), { ssr: false });
 const MapOccurrenceTooltip = dynamic(() => import("./MapOccurrenceTooltip"), { ssr: false });
 const MapOverlayLayers = dynamic(() => import("./overlays/MapOverlayLayers"), { ssr: false });
@@ -106,8 +109,8 @@ type Clicked = {
   elevationLoading: boolean;
 };
 
-const RING_LAYER = `nearby-radius-grab-${PANEL}`;
-const POINTS_LAYER = `nearby-points-circle-${PANEL}`;
+const RING_LAYER = nearbyRingGrabLayerId(PANEL);
+const POINTS_LAYER = nearbyPointsLayerId(PANEL);
 
 /** Where the map looks before it knows anything: the whole world, once. */
 const WORLD_VIEW = { longitude: 10, latitude: 25, zoom: 1.4 };
@@ -196,10 +199,6 @@ const SearchIcon = () => (
   </svg>
 );
 
-/** A control on the map, styled as the species map styles its own. */
-const mapButtonClass =
-  "p-1.5 rounded-lg bg-white dark:bg-zinc-800 shadow-md border border-zinc-200 dark:border-zinc-700 hover:text-zinc-700 dark:hover:text-zinc-200 disabled:opacity-60";
-
 export default function NearbyMapView({
   /** A point in the URL, so a search can be linked to. */
   initial,
@@ -238,7 +237,6 @@ export default function NearbyMapView({
   const elevationQueryId = useRef(0);
 
   const [picked, setPicked] = useState<Picked[]>([]);
-  const [points, setPoints] = useState<Record<string, { points: NearbyPoint[]; total: number }>>({});
   /** The records under the last click, and which of them is showing. */
   const [shownGroup, setShownGroup] = useState<NearbyPoint[]>([]);
   const [shownIndex, setShownIndex] = useState(0);
@@ -251,26 +249,50 @@ export default function NearbyMapView({
   const [dragging, setDragging] = useState(false);
   const [panning, setPanning] = useState(false);
 
+  /**
+   * What ground the current question covers, as one string.
+   *
+   * Everything cached per-search hangs off this, so switching between a radius
+   * and a boundary can't hand one's records to the other. Named `ground` and
+   * not `scope`, which is a different thing entirely here — how much of what is
+   * recorded on this ground to ask about.
+   */
+  const ground = useMemo(
+    () =>
+      area
+        ? `area:${area.wkt}`
+        : search
+          ? `${search.lat.toFixed(4)},${search.lng.toFixed(4)}|${search.radiusKm}`
+          : "",
+    [area, search]
+  );
+
+  /**
+   * One request per picked species, for the ground being searched. Answers are
+   * kept by ground and species, so going back to a radius redraws what is
+   * already here; a species whose records failed to load is told apart from
+   * one with none (`failed`), and is asked for again when the search changes.
+   */
+  const requests = useMemo<NearbyLayerRequest[]>(
+    () =>
+      search
+        ? picked.map((p) => ({
+            key: pointsKey(ground, p.key),
+            speciesKey: p.key,
+            where: area ? { wkt: area.wkt } : { lat: search.lat, lng: search.lng, radiusKm: search.radiusKm },
+          }))
+        : [],
+    [picked, search, area, ground]
+  );
+  const { points, failed } = useNearbyPoints(requests);
+  /** The answers as they are now, for the click handler to read without chasing them. */
   const pointsRef = useRef(points);
   useEffect(() => {
     pointsRef.current = points;
   }, [points]);
-  /** The species whose records failed to load, kept apart from the answers:
-   *  stored as an empty answer, a failure read as "no records here" and was
-   *  never asked for again. */
-  const [failed, setFailed] = useState<Set<string>>(() => new Set());
 
   /** A colour per picked species, by pick order — see NEARBY_PICKED_COLORS. */
-  const colors = useMemo(() => {
-    const taken = new Set<string>();
-    const out: Record<string, string> = {};
-    for (const p of picked) {
-      const free = NEARBY_PICKED_COLORS.find((c) => !taken.has(c)) ?? NEARBY_PICKED_COLORS[0];
-      taken.add(free);
-      out[p.key] = free;
-    }
-    return out;
-  }, [picked]);
+  const colors = useMemo(() => assignPickedColors(picked), [picked]);
 
   /**
    * Takes the map to a point — now, or as soon as there is a map.
@@ -412,59 +434,6 @@ export default function NearbyMapView({
     );
   }, []);
 
-  /**
-   * What ground the current question covers, as one string.
-   *
-   * Everything cached per-search hangs off this, so switching between a radius
-   * and a boundary can't hand one's records to the other. Named `ground` and
-   * not `scope`, which is a different thing entirely here — how much of what is
-   * recorded on this ground to ask about.
-   */
-  const ground = useMemo(
-    () =>
-      area
-        ? `area:${area.wkt}`
-        : search
-          ? `${search.lat.toFixed(4)},${search.lng.toFixed(4)}|${search.radiusKm}`
-          : "",
-    [area, search]
-  );
-
-  /** Each picked species' records inside the search, fetched once per search. */
-  useEffect(() => {
-    if (!search) return;
-    const controller = new AbortController();
-    for (const p of picked) {
-      const key = pointsKey(ground, p.key);
-      if (pointsRef.current[key]) continue;
-      // Asked again on every run, so re-picking a species is the retry.
-      setFailed((prev) => {
-        if (!prev.has(key)) return prev;
-        const next = new Set(prev);
-        next.delete(key);
-        return next;
-      });
-      const params = new URLSearchParams({ speciesKey: p.key });
-      if (area) {
-        params.set("geometry", area.wkt);
-      } else {
-        params.set("lat", String(search.lat));
-        params.set("lng", String(search.lng));
-        params.set("radiusKm", String(search.radiusKm));
-      }
-      fetch(`/api/nearby-species/points?${params}`, { signal: controller.signal })
-        .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-        .then((data) => setPoints((prev) => ({ ...prev, [key]: { points: data.points ?? [], total: data.total ?? 0 } })))
-        // A species whose records won't load is drawn as nothing rather than
-        // left fetching forever, and its row says so.
-        .catch((e) => {
-          if (e?.name === "AbortError") return;
-          setFailed((prev) => new Set(prev).add(key));
-        });
-    }
-    return () => controller.abort();
-  }, [picked, search, area, ground]);
-
   const ringGeoJson = useMemo<GeoJSON.FeatureCollection>(
     () => ({
       type: "FeatureCollection",
@@ -472,7 +441,8 @@ export default function NearbyMapView({
         ? [
             {
               type: "Feature" as const,
-              properties: {},
+              // The only ring here, so the one being read.
+              properties: { active: true },
               geometry: uncertaintyCircle(search.lat, search.lng, search.radiusKm * 1000),
             },
           ]
@@ -482,21 +452,11 @@ export default function NearbyMapView({
   );
 
   const pointsGeoJson = useMemo<GeoJSON.FeatureCollection>(
-    () => ({
-      type: "FeatureCollection",
-      // Keyed and indexed rather than carrying the record: MapLibre flattens
-      // feature properties through its tile encoding, so this pair is what
-      // survives to find the point again on a click.
-      features: search
-        ? picked.flatMap((p) =>
-            (points[pointsKey(ground, p.key)]?.points ?? []).map((pt, i) => ({
-              type: "Feature" as const,
-              properties: { nearbyKey: pointsKey(ground, p.key), nearbyIndex: i, color: colors[p.key] },
-              geometry: { type: "Point" as const, coordinates: [pt.lng, pt.lat] },
-            }))
-          )
-        : [],
-    }),
+    () =>
+      nearbyPointsCollection(
+        search ? picked.map((p) => ({ key: pointsKey(ground, p.key), color: colors[p.key] })) : [],
+        points
+      ),
     [search, picked, points, colors, ground]
   );
 
@@ -747,36 +707,14 @@ export default function NearbyMapView({
             e.preventDefault();
             const map = mapRef.current?.getMap();
             if (!map) return;
-            map.dragPan.disable();
             setDragging(true);
-            const centre = search;
-            const rect = map.getCanvas().getBoundingClientRect();
-            // Off the window rather than the map's own mousemove: that one is
-            // throttled per frame and coalesces a quick drag down to its first
-            // inch, which left the radius stopping twenty pixels in.
-            const onMove = (ev: PointerEvent) => {
-              // Kept on the map. Unprojecting a point past the edge
-              // extrapolates, and it extrapolates fast.
-              const x = Math.min(rect.width, Math.max(0, ev.clientX - rect.left));
-              const y = Math.min(rect.height, Math.max(0, ev.clientY - rect.top));
-              const at = map.unproject([x, y]);
-              changeRadius(snapRadiusKm(haversineMetres([centre.lng, centre.lat], [at.lng, at.lat]) / 1000));
-            };
-            const onUp = () => {
-              window.removeEventListener("pointermove", onMove);
-              map.dragPan.enable();
-              setDragging(false);
-            };
-            window.addEventListener("pointermove", onMove);
-            window.addEventListener("pointerup", onUp, { once: true });
+            beginRadiusDrag(map, search, changeRadius, () => setDragging(false));
           }}
         >
           <ScaleControl position="bottom-right" />
           {/* The species map's layer bands, so every overlay sits at the same
               height here as there. See MAP_LAYER_SLOTS. */}
-          {MAP_LAYER_SLOTS.map((slot) => (
-            <Layer key={slot} id={slotId(slot, PANEL)} type="background" layout={{ visibility: "none" }} />
-          ))}
+          <MapLayerSlots panelId={PANEL} />
           <MapOverlayLayers overlays={overlays} panelId={PANEL} />
 
           {/* The boundary being searched, outlined. This is the geometry that
@@ -796,64 +734,15 @@ export default function NearbyMapView({
 
           {/* The circle the panel is describing, drawn to scale. */}
           {search && !area && (
-            <Source id="near-radius" type="geojson" data={ringGeoJson}>
-              <Layer
-                id="near-radius-fill"
-                beforeId={slotId("nearby-radius", PANEL)}
-                type="fill"
-                paint={{ "fill-color": NEARBY_SEARCH_COLOR, "fill-opacity": 0.08 }}
-              />
-              <Layer
-                id="near-radius-line"
-                beforeId={slotId("nearby-radius", PANEL)}
-                type="line"
-                paint={{
-                  "line-color": NEARBY_SEARCH_COLOR,
-                  "line-width": 1.5,
-                  "line-dasharray": [3, 2],
-                }}
-              />
-              {/* A wide, invisible line over the drawn one: the ring is dragged
-                  to change the radius, and a 1.5px target is not something
-                  anyone can catch. */}
-              <Layer
-                id={RING_LAYER}
-                beforeId={slotId("nearby-radius", PANEL)}
-                type="line"
-                paint={{ "line-color": NEARBY_SEARCH_COLOR, "line-width": 14, "line-opacity": 0.01 }}
-              />
-            </Source>
+            <NearbyRingLayers panelId={PANEL} data={ringGeoJson} />
           )}
 
           {/* A picked species' own records, in the colour the panel gave it. */}
           {pointsGeoJson.features.length > 0 && (
-            <Source id="near-points" type="geojson" data={pointsGeoJson}>
-              <Layer
-                id={POINTS_LAYER}
-                beforeId={slotId("nearby-points", PANEL)}
-                type="circle"
-                paint={{
-                  "circle-radius": 4.5,
-                  // One layer draws every picked species; the colour comes off
-                  // the feature so they don't need a layer each.
-                  "circle-color": ["get", "color"],
-                  "circle-stroke-width": 1.5,
-                  "circle-stroke-color": "#ffffff",
-                }}
-              />
-            </Source>
+            <NearbyPointsLayer panelId={PANEL} data={pointsGeoJson} />
           )}
 
-          {/* Where the browser says you are. A map that flies somewhere and
-              marks nothing leaves you to guess which pixel it meant. */}
-          {myLocation && (
-            <MapLibreMarker longitude={myLocation.lng} latitude={myLocation.lat} anchor="center">
-              <span className="relative flex h-3 w-3">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-blue-500 opacity-60" />
-                <span className="relative inline-flex h-3 w-3 rounded-full border-2 border-white bg-blue-600 shadow" />
-              </span>
-            </MapLibreMarker>
-          )}
+          {myLocation && <MyLocationMarker at={myLocation} />}
 
           {/* The centre the radius is measured from. The ring alone says roughly
               where, and "roughly where" is what a reader is trying to pin down. */}
@@ -983,59 +872,8 @@ export default function NearbyMapView({
         {/* Top-right stack, as on the species map: the basemap, then the
             control that goes to where the reader is. */}
         <div data-map-corner="top-right" className="absolute right-2 top-2 z-[1000] flex flex-col items-end gap-1.5 max-w-[85%]">
-          {basemapOpen ? (
-            <div className="flex flex-col gap-0.5 bg-white dark:bg-zinc-800 rounded-lg shadow-md border border-zinc-200 dark:border-zinc-700 p-1">
-              {(Object.entries(BASEMAP_STYLES) as [BasemapKey, (typeof BASEMAP_STYLES)[BasemapKey]][]).map(([key, opt]) => (
-                <button
-                  key={key}
-                  onClick={() => {
-                    setBasemap(key);
-                    setBasemapOpen(false);
-                  }}
-                  className={`px-2 py-0.5 rounded text-left text-[10px] transition-colors ${
-                    basemap === key
-                      ? "bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 font-medium"
-                      : "text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-700"
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
-          ) : (
-            <button
-              onClick={() => setBasemapOpen(true)}
-              title={`Basemap: ${BASEMAP_STYLES[basemap].label}. Click to change.`}
-              aria-label="Choose a basemap"
-              className={`${mapButtonClass} text-zinc-500 dark:text-zinc-400`}
-            >
-              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M12 3l9 5-9 5-9-5 9-5z" />
-                <path strokeLinecap="round" strokeLinejoin="round" d="M3 13l9 5 9-5" />
-              </svg>
-            </button>
-          )}
-          <button
-            onClick={goToMe}
-            disabled={locating === "asking"}
-            title={locating === "denied" ? "Your browser wouldn't share a location" : "Go to your location"}
-            aria-label="Go to your location"
-            className={`${mapButtonClass} ${
-              locating === "denied" ? "text-amber-600 dark:text-amber-400" : "text-zinc-500 dark:text-zinc-400"
-            }`}
-          >
-            <svg
-              className={`w-3.5 h-3.5 ${locating === "asking" ? "animate-pulse" : ""}`}
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              strokeWidth={2}
-            >
-              <circle cx="12" cy="12" r="3.5" />
-              <circle cx="12" cy="12" r="8" />
-              <path strokeLinecap="round" d="M12 1.5v2.5M12 20v2.5M1.5 12h2.5M20 12h2.5" />
-            </svg>
-          </button>
+          <BasemapPicker basemap={basemap} onChange={setBasemap} open={basemapOpen} onOpenChange={setBasemapOpen} />
+          <LocateButton locating={locating} onClick={goToMe} />
         </div>
 
         {/* Bottom-left, as on the species map: what each overlay's colours
