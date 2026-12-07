@@ -209,6 +209,12 @@ interface WorldMapProps {
 
 const DEFAULT_CENTER: [number, number] = [10, 10];
 const DEFAULT_ZOOM = 1.5;
+/** Which events move the map: a drag, a touch, and a pinch (wheel + ctrlKey). */
+const ZOOM_EVENT_FILTER = (e: Event) => {
+  const m = e as MouseEvent;
+  if (e.type === "wheel") return m.ctrlKey;
+  return e.type !== "dblclick" && !m.ctrlKey && !m.button;
+};
 const MIN_ZOOM = 1.0;
 const MAX_ZOOM = 8.0;
 
@@ -280,6 +286,16 @@ function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomput
   const searchInputRef = useRef<HTMLInputElement>(null);
   const searchContainerRef = useRef<HTMLDivElement>(null);
   const mapContainerRef = useRef<HTMLDivElement>(null);
+  // A pinch over the map never zooms the page: the map takes it (see
+  // ZOOM_EVENT_FILTER), but not at its zoom limit or over its controls,
+  // where the browser would. A plain scroll is left to the page.
+  useEffect(() => {
+    const el = mapContainerRef.current;
+    if (!el) return;
+    const handler = (e: WheelEvent) => { if (e.ctrlKey) e.preventDefault(); };
+    el.addEventListener("wheel", handler, { passive: false });
+    return () => el.removeEventListener("wheel", handler);
+  }, []);
   // The hover tooltip follows the pointer, so it never sits over the place being
   // read (a fixed spot at the top centre covered Europe). Moved through the DOM,
   // not state: a re-render per mousemove would redraw every shape.
@@ -341,14 +357,6 @@ function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomput
     setZoom((z: number) => Math.max(z / 1.5, MIN_ZOOM));
   }, []);
 
-  // Prevent trackpad zoom/scroll from zooming the whole page when over the map
-  useEffect(() => {
-    const el = mapContainerRef.current;
-    if (!el) return;
-    const handler = (e: WheelEvent) => e.preventDefault();
-    el.addEventListener("wheel", handler, { passive: false });
-    return () => el.removeEventListener("wheel", handler);
-  }, []);
 
   // Close search dropdown on outside click
   useEffect(() => {
@@ -783,6 +791,12 @@ function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomput
             zoom={zoom}
             minZoom={MIN_ZOOM}
             maxZoom={MAX_ZOOM}
+            // A scroll and a double click do not zoom: the map sits in a page
+            // (or a pane) that scrolls, and a scroll passing over it kept
+            // zooming it by accident. A pinch does (on a trackpad it arrives
+            // as a wheel event with ctrlKey, and unhandled it would zoom the
+            // whole page), as do the + and − buttons; a drag pans.
+            filterZoomEvent={ZOOM_EVENT_FILTER}
             onMoveEnd={({ coordinates, zoom: z }) => {
               if (coordinates) setCenter(coordinates as [number, number]);
               if (z !== undefined) setZoom(z);

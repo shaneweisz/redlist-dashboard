@@ -618,6 +618,9 @@ export const FILTER_SCHEMA = {
     write: () => {}, // written by sortField2
   }),
   mapViewMode: choice("mapview", ["list"], "map", { role: "view" }) as Param<MapViewMode>,
+  // Which interface shows a taxon's charts and species: the classic page (null)
+  // or the three panes. A way of looking, so Clear all and a view switch keep it.
+  uiMode: choice("ui", ["panes"], null, { role: "view" }),
   // Which GBIF records every count counts (all, the default, or georeferenced).
   // A measure rather than a filter, so clearing filters leaves it alone.
   gbifRecordMode: custom<GbifRecordMode>({

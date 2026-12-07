@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import { loadAssessment } from "@/lib/redlist/assessment";
-import { loadThumbnail } from "@/lib/redlist/inat-thumbnail";
+import { cachedThumbnail, loadThumbnail } from "@/lib/redlist/inat-thumbnail";
 import { GBIF_CHECKLIST_KEY } from "@/lib/gbif";
 import type { RedListSpecies } from "@/hooks/useRedListSpeciesQuery";
 
@@ -30,6 +30,9 @@ export interface SpeciesDetails {
   criteriaFetched?: boolean;
   gbifMatchFetched?: boolean;
 }
+
+/** How long a page of rows must stay up before its photos are requested. */
+const ROWS_SETTLE_MS = 350;
 
 /**
  * What a species row shows beyond the list's own columns, for the rows on the
@@ -80,7 +83,6 @@ export function useSpeciesRowDetails(pageRows: RedListSpecies[], selectedSpecies
     const requested = lightDetailsRequestedRef.current;
     const speciesToFetch = pageRows.filter((s) => !requested.has(s.species_key));
     if (speciesToFetch.length === 0) return;
-    for (const s of speciesToFetch) requested.add(s.species_key);
 
     const controller = new AbortController();
     const { signal } = controller;
@@ -155,13 +157,24 @@ export function useSpeciesRowDetails(pageRows: RedListSpecies[], selectedSpecies
       });
     }
 
+    // The rows have to stay a moment before their photos are asked for: a name
+    // being typed into the filter puts a different page of rows up at each
+    // pause, and every one of those pages used to request its ten photos. Rows
+    // whose photos are already held (a page come back to) are not kept waiting.
+    const settleMs = speciesToFetch.every((s) => s.gbif_species_key && cachedThumbnail(s.scientific_name) !== undefined) ? 0 : ROWS_SETTLE_MS;
+    let started = false;
     let finished = false;
-    fetchLightweightDetails().then(() => { finished = !signal.aborted; });
+    const timer = setTimeout(() => {
+      started = true;
+      for (const s of speciesToFetch) requested.add(s.species_key);
+      fetchLightweightDetails().then(() => { finished = !signal.aborted; });
+    }, settleMs);
     return () => {
+      clearTimeout(timer);
       controller.abort("cleanup");
       // The page moved on before this batch landed, and its results are dropped
       // with it: forget the rows were asked for, so coming back asks again.
-      if (!finished) for (const s of speciesToFetch) requested.delete(s.species_key);
+      if (started && !finished) for (const s of speciesToFetch) requested.delete(s.species_key);
     };
   }, [pageRows]);
 

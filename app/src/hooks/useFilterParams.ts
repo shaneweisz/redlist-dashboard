@@ -355,8 +355,11 @@ export function useFilterParams() {
   );
 
   const setSpeciesParam = useCallback(
-    (species: string | null, tab: DetailTabParam = "gbif") =>
-      change((prev) => ({ ...prev, species, tab: species != null ? tab : null }), true),
+    // A new history entry, unless `replace`: for a close that follows a
+    // change which has written over the current entry already. Closing what
+    // is not open changes nothing, and writes nothing.
+    (species: string | null, tab: DetailTabParam = "gbif", replace = false) =>
+      change((prev) => (species == null && prev.species == null ? prev : { ...prev, species, tab: species != null ? tab : null }), !replace),
     [change]
   );
 
@@ -366,8 +369,13 @@ export function useFilterParams() {
     [change]
   );
 
+  // `push` adds a history entry, for a clear that is the user's own click
+  // rather than part of a navigation that has already pushed one.
+  // `keepSubgroups`: the sub-groups are where in the taxonomy the page is (a
+  // family under its order), not a filter laid over it, for a caller whose
+  // Clear all leaves the taxon alone.
   const clearAllFilters = useCallback(
-    () => change((prev) => ({ ...prev, ...clearedFilters() }), false),
+    (opts?: { push?: boolean; keepSubgroups?: boolean }) => change((prev) => ({ ...prev, ...clearedFilters(), ...(opts?.keepSubgroups ? { subgroups: prev.subgroups } : {}) }), !!opts?.push),
     [change]
   );
 
@@ -438,6 +446,7 @@ export function useFilterParams() {
     sortField2: state.sortField2,
     sortDirection2: state.sortDirection2,
     mapViewMode: state.mapViewMode,
+    uiMode: state.uiMode,
     gbifRecordMode: state.gbifRecordMode,
     mapSortKey: state.mapSortKey,
     mapSortDirection: state.mapSortDirection,

@@ -3,38 +3,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 
-// The shared enlarged-photo preview (#image-preview, rendered once at the
-// bottom of RedListView). Placed above the anchor, or below it when
-// preferBelow and there's room. The photo's credit isn't here: it's the ©
-// on the photo itself (PhotoCredit), since this preview can't be clicked.
-export function showImagePreview(anchor: DOMRect, src: string, preferBelow = false) {
-  const box = document.getElementById("image-preview");
-  const img = box?.querySelector("img");
-  if (!box || !img) return;
-  // One <img> is reused for every hover, and changing its src keeps painting
-  // the old bitmap until the new one decodes — so the previous species
-  // flashed up first. Hide it until the new src has loaded (an empty box beats
-  // the wrong species); the guard drops a late load from an earlier hover.
-  if (img.getAttribute("src") !== src) {
-    img.style.visibility = "hidden";
-    img.onload = () => {
-      if (img.getAttribute("src") === src) img.style.visibility = "visible";
-    };
-    img.src = src;
-    if (img.complete && img.naturalWidth > 0) img.style.visibility = "visible";
-  }
-  box.style.display = "block";
-  box.style.left = `${anchor.left}px`;
-  const h = box.offsetHeight;
-  const below = preferBelow && anchor.bottom + h + 8 < window.innerHeight;
-  box.style.top = below ? `${anchor.bottom + 8}px` : `${Math.max(8, anchor.top - h - 8)}px`;
-}
-
-export function hideImagePreview() {
-  const box = document.getElementById("image-preview");
-  if (box) box.style.display = "none";
-}
-
 // Quick hover tooltip using portal
 export function HoverTooltip({ children, text }: { children: React.ReactNode; text: string }) {
   const [isHovered, setIsHovered] = useState(false);

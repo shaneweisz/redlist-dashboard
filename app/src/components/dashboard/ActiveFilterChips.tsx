@@ -20,7 +20,11 @@ import { useDashboard } from "@/components/dashboard/DashboardContext";
 
 /** Every active filter as a removable pill: above the table as one row,
  *  or in the sticky Filters column grouped under its field's name. */
-export function ActiveFilterChips({ grouped }: { grouped: boolean }) {
+export function ActiveFilterChips({ grouped, omitTaxon = false }: {
+  grouped: boolean;
+  /** Leave out the taxon and group pills, where a breadcrumb already says them. */
+  omitTaxon?: boolean;
+}) {
   const {
     assessmentScope, breakdownFilter, endemicsOnly, exactFilters, gbifRanges, getCountryName,
     habitatBreadth, habitatImportanceActive, habitatSeasonsActive, habitatSuitabilityActive,
@@ -74,7 +78,7 @@ export function ActiveFilterChips({ grouped }: { grouped: boolean }) {
     )}
   </>)}
   {filterChipGroup("Taxon", grouped, <>
-    {Array.from(selectedTaxa).map(taxonId => (
+    {!omitTaxon && Array.from(selectedTaxa).map(taxonId => (
       <button
         key={taxonId}
         onClick={() => setSelectedTaxa(prev => { const next = new Set(prev); next.delete(taxonId); return next; })}
@@ -85,7 +89,7 @@ export function ActiveFilterChips({ grouped }: { grouped: boolean }) {
         <span className="text-sm">×</span>
       </button>
     ))}
-    {Array.from(selectedSubgroups).map(sgId => {
+    {!omitTaxon && Array.from(selectedSubgroups).map(sgId => {
       const sgInfo = getNodeDef(sgId);
       return (
         <button

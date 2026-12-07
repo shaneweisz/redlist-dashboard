@@ -2,6 +2,7 @@
 
 import { useDashboardFilters } from "@/hooks/dashboard/useDashboardFilters";
 import { useDashboardSpecies } from "@/hooks/dashboard/useDashboardSpecies";
+import { usePanes } from "@/hooks/dashboard/usePanes";
 import { useTriageData } from "@/hooks/dashboard/useTriageData";
 import { useChartData } from "@/hooks/dashboard/useChartData";
 import { useSpeciesList } from "@/hooks/dashboard/useSpeciesList";
@@ -16,7 +17,8 @@ import type { DashboardProps } from "@/hooks/dashboard/types";
 export function useDashboardState(props: DashboardProps = {}) {
   const filters = useDashboardFilters(props);
   const species = { ...filters, ...useDashboardSpecies(filters) };
-  const triage = { ...species, ...useTriageData(species) };
+  const panes = { ...species, ...usePanes(species) };
+  const triage = { ...panes, ...useTriageData(panes) };
   const charts = { ...triage, ...useChartData(triage) };
   const list = { ...charts, ...useSpeciesList(charts) };
   const actions = { ...list, ...useFilterActions(list) };

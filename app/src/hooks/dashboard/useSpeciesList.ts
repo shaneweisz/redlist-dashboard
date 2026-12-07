@@ -24,11 +24,11 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
     exitLayoutModeForTaxon, filterKey, getSpeciesAssessors, getSpeciesContributors, getSpeciesFacilitators,
     getSpeciesInstitutions, getSpeciesReviewers, habitatBreadth, habitatImportanceActive,
     habitatSeasonsActive, habitatSuitabilityActive, isNewAssessments, layoutMode,
-    matchesDescribedYearFilter, matchesFilters, onCountryView, onHome, pageSize, pinnedSet, pinnedSpecies,
+    matchesDescribedYearFilter, matchesFilters, onCountryView, pageSize, panesActive, pinnedSet, pinnedSpecies,
     priorityBox, selectedAssessmentCounts, selectedCriteria, selectedGrowthForms, selectedHabitat,
     selectedMovementPatterns, selectedPopulationTrends, selectedSpeciesKey, selectedSubgroups,
     selectedSystems, selectedTaxa, setAssessmentHistory, setCurrentPage, setSelectedCountries,
-    setSelectedSpeciesKey, setSelectedTaxa, setSort, setSort2, setSynonymsBySpecies, setTriageSelection,
+    setSelectedSpeciesKey, setSort, setSort2, setSynonymsBySpecies, setTriageSelection,
     showOnlyStarred, singleSpeciesPreview, sortDirection, sortDirection2, sortField, sortField2,
     speciesApiUrl, synonymsBySpecies, taxaFilteredSpecies, triageInSidebar, triagePoints, urlSpecies,
     urlSpeciesHandledRef, visitedTabs, error, resolvePhoto, speciesListFetched,
@@ -167,30 +167,38 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
   // species isn't in the table, so the box is cleared first.
   const [scrollToSpecies, setScrollToSpecies] = useState<string | null>(null);
   const openSpeciesFromScatter = useCallback((key: string, added?: boolean) => {
-    // On home there's no species table: the dot opens in its own group's
-    // table (Fishes for a fish), a fraction of All Species' work to build
-    // (the rows are already cached, in the All Species list). A ⌘-click that
-    // added it to a selection goes to All Species with the selection instead.
-    // The Country view does the same, keeping its countries.
+    // On the Country view there's no species table: the dot opens in its
+    // own group's table (Fishes for a fish), keeping the countries, a
+    // fraction of All Species' work to build (the rows are already cached,
+    // in the All Species list). A ⌘-click that added it to a selection goes
+    // to All Species with the selection instead.
     const taxon = added ? "all" : triagePoints.find((p) => p.key === key)?.taxon ?? "all";
-    if (onHome) setSelectedTaxa(new Set([taxon]));
-    else if (onCountryView) exitLayoutModeForTaxon(taxon, "country");
+    if (onCountryView) exitLayoutModeForTaxon(taxon, "country");
     // A dot outside the selection drops it (not one a ⌘-click just added).
     if (!added && priorityBox && !priorityBox.keys.has(key)) setTriageSelection(null);
     setSelectedSpeciesKey(key);
     setScrollToSpecies(key);
-  }, [setSelectedSpeciesKey, onHome, onCountryView, setSelectedTaxa, exitLayoutModeForTaxon, triagePoints, priorityBox, setTriageSelection]);
+  }, [setSelectedSpeciesKey, onCountryView, exitLayoutModeForTaxon, triagePoints, priorityBox, setTriageSelection]);
   useEffect(() => {
     if (!scrollToSpecies) return;
     const index = sortedSpecies.findIndex((s) => s.species_key === scrollToSpecies);
     if (index < 0) return; // not in the table (yet): wait for the next render
     const page = Math.floor(index / pageSize) + 1;
+    // In the panes the page is turned and that is all: the species pane
+    // brings the open row into view itself, and while the scatter is the
+    // view shown there is no row to wait for (waiting kept this alive, and
+    // the next page turned in the table was turned back).
+    if (panesActive) {
+      if (page !== currentPage) setCurrentPage(page);
+      setScrollToSpecies(null);
+      return;
+    }
     if (page !== currentPage) { setCurrentPage(page); return; }
     const row = document.querySelector(`[data-species-row="${CSS.escape(scrollToSpecies)}"]`);
     if (!row) return;
     row.scrollIntoView({ behavior: "smooth", block: "start" });
     setScrollToSpecies(null);
-  }, [scrollToSpecies, sortedSpecies, pageSize, currentPage, setCurrentPage]);
+  }, [scrollToSpecies, sortedSpecies, pageSize, currentPage, setCurrentPage, panesActive]);
   const singleSpeciesAssessors = useMemo(() => singleSpecies ? getSpeciesAssessors(singleSpecies) : [], [singleSpecies, getSpeciesAssessors]);
   const singleSpeciesReviewers = useMemo(() => singleSpecies ? getSpeciesReviewers(singleSpecies) : [], [singleSpecies, getSpeciesReviewers]);
   const singleSpeciesFacilitators = useMemo(() => singleSpecies ? getSpeciesFacilitators(singleSpecies) : [], [singleSpecies, getSpeciesFacilitators]);
@@ -261,13 +269,16 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
   // Auto-navigate to the page containing the URL-selected species
   useEffect(() => {
     if (urlSpeciesHandledRef.current || selectedSpeciesKey == null || sortedSpecies.length === 0) return;
+    // While the species is shown from a search result, ahead of its list,
+    // the list is that one row: its page there is not its page in the list.
+    if (singleSpeciesPreview) return;
     const idx = sortedSpecies.findIndex(s => s.species_key === selectedSpeciesKey);
     if (idx >= 0) {
       const page = Math.floor(idx / PAGE_SIZE) + 1;
       setCurrentPage(page);
       urlSpeciesHandledRef.current = true;
     }
-  }, [sortedSpecies, selectedSpeciesKey, isNewAssessments, PAGE_SIZE, setCurrentPage, urlSpeciesHandledRef]);
+  }, [sortedSpecies, selectedSpeciesKey, isNewAssessments, PAGE_SIZE, setCurrentPage, urlSpeciesHandledRef, singleSpeciesPreview]);
 
   const speciesDetails = useSpeciesRowDetails(pageRows, selectedSpeciesKey);
 

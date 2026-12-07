@@ -22,19 +22,19 @@ export function useTriageActions(input: DashboardFiltersState & DashboardSpecies
   const {
     assessedSpecies, clearAllFiltersAndTaxa, endemicsOnly, exactFilters, exitLayoutModeForTaxon,
     gbifRanges, habitatBreadth, habitatImportanceActive, habitatSeasonsActive, habitatSuitabilityActive,
-    homeAllSpecies, isNewAssessments, isSingleSpecies, neExtent, onCountryView, onHome, onViewModeChange,
+    homeAllSpecies, isNewAssessments, isSingleSpecies, neExtent, onCountryView, onViewModeChange,
     openSpeciesFromScatter, previewOnTriage, priorityBox, priorityExtent, priorityKey,
     selectedAssessmentCounts, selectedAssessmentYears, selectedAssessors, selectedCategories,
     selectedContributors, selectedCountries, selectedCriteria, selectedDescribedYears,
     selectedFacilitators, selectedGrowthForms, selectedHabitat, selectedInstitutions, selectedMatch,
     selectedMovementPatterns, selectedPopulationTrends, selectedReviewers, selectedSubgroups,
     selectedSystems, selectedTaxa, selectedThreats, selectedYearRanges, setExpandedCriteria,
-    setExpandedHabitat, setExpandedThreat, setGbifRanges, setSelectedAssessmentYears, setSelectedTaxa,
-    setShowOnlyStarred, setTriageAxis, setTriageExpanded, setTriageSelection, setTriageZoomState,
+    setExpandedHabitat, setExpandedThreat, setGbifRanges, setSelectedAssessmentYears,     setShowOnlyStarred, setTriageAxis, setTriageExpanded, setTriageSelection, setTriageZoomState,
     showOnlyStarred, showPriority, singleSpecies, skipClearOnTaxaChangeRef, speciesLoading, summaryBox,
     summaryTriage, triageAsOfYear, triageDefaultGroup, triageExpanded, triageFacet, triageGroup,
     triageHoverOn, triageInSidebar, triageRangesActive, triageRowData, triageScale, triageSelection,
     triageSelectionEff, triageSidebarCollapsed, triageZoom, triageZoomCtx, viewportHeight, wideTaxonLayout,
+    clearAllFilters,
   } = input;
   const triageTitle = isNewAssessments ? "First Assessment Triage" : "Reassessment Triage";
   /** Is the triage's data still on its way (its plot shows a spinner)? */
@@ -50,22 +50,22 @@ export function useTriageActions(input: DashboardFiltersState & DashboardSpecies
     : openSpeciesFromScatter;
   // Beside a taxon's section (wideTaxonLayout: a taxon selected, not a scope
   // layout or a single species), in either view, each with its own chart; and
-  // on the home summary, so it's always to hand. Home has no species table for
-  // it to filter, so there anything that filters (a box, a legend entry, the
+  // beside the Country view's summary. That view has no species table for it
+  // to filter, so there anything that filters (a box, a legend entry, the
   // shortcut) moves to All Species, the panel staying open beside it; a dot
-  // opens in its own group (see openSpeciesFromScatter). In Awaiting 1st Assessment, home's panel offers the groups instead
-  // (all not-evaluated species are too many to load at once).
+  // opens in its own group (see openSpeciesFromScatter). In Awaiting 1st
+  // Assessment that panel offers the groups instead (all not-evaluated
+  // species are too many to load at once). The landing page has no triage.
   const triageSidebarShown = summaryTriage || (wideTaxonLayout && (showPriority || isNewAssessments));
   const homeNeTriage = summaryTriage && isNewAssessments;
-  /** On home, move to All Species before a triage action filters the page. */
-  // On the Country view, to All Species in its countries (as a taxon row's click does).
+  /** On the Country view, move to All Species in its countries (as a taxon
+   *  row's click does) before a triage action filters the page. */
   const triageLeaveHome = () => {
-    if (!onHome && !onCountryView) return;
-    // Keep the axis it was used on: home's default (GBIF records) isn't a
+    if (!onCountryView) return;
+    // Keep the axis it was used on: the summary's default (GBIF records) isn't a
     // taxon's, so pin it rather than have the view switch under the box.
     if (triageGroup === undefined && !isNewAssessments) setTriageAxis({ group: triageDefaultGroup });
-    if (onHome) setSelectedTaxa(new Set(["all"]));
-    else exitLayoutModeForTaxon("all", "country");
+    exitLayoutModeForTaxon("all", "country");
   };
   // The rows a box last set on a categorical axis, so Clear takes off just
   // those (not values picked in, say, the Assessors chart). Not in the URL:
@@ -259,7 +259,7 @@ export function useTriageActions(input: DashboardFiltersState & DashboardSpecies
    *  marker). The collapsed rail needs none: it sits in the page's own right
    *  margin, so entering a taxon doesn't move the page. */
   const triageSidebarOpen = triageSidebarShown && !triageSidebarCollapsed;
-  // Where the rail and panel sit. On home and the Country view, the summary
+  // Where the rail and panel sit. On the Country view, the summary
   // content's height (in a stretched grid cell, so the panel never makes the
   // row taller): the page doesn't grow for it. That is capped at the
   // viewport's, sticky, for a table taller than the window (SSC groups,
@@ -277,8 +277,10 @@ export function useTriageActions(input: DashboardFiltersState & DashboardSpecies
   const triageOnPage = triageSidebarShown
     || (!triageInSidebar && (isNewAssessments ? !(isSingleSpecies && singleSpecies) : showPriority));
 
+  /** A filter other than the taxon and the view: what the panes' bar shows as chips. */
+  const filtersBeyondTaxon = selectedCategories.size > 0 || selectedYearRanges.size > 0 || selectedAssessmentYears.size > 0 || selectedDescribedYears.size > 0 || hasGbifRanges(gbifRanges) || selectedAssessmentCounts.size > 0 || selectedCountries.size > 0 || selectedSystems.size > 0 || endemicsOnly || selectedGrowthForms.size > 0 || selectedPopulationTrends.size > 0 || selectedMovementPatterns.size > 0 || selectedThreats.size > 0 || selectedCriteria.size > 0 || selectedHabitat.size > 0 || habitatBreadth || selectedMatch.size > 0 || habitatImportanceActive || habitatSeasonsActive || habitatSuitabilityActive || selectedAssessors.size > 0 || selectedReviewers.size > 0 || selectedFacilitators.size > 0 || selectedContributors.size > 0 || selectedInstitutions.size > 0 || showOnlyStarred || exactFilters.outdated || !!triageSelection;
   /** Any filter narrowing the list, the taxon and the Awaiting 1st assessment view included. */
-  const anyFilterActive = isNewAssessments || selectedTaxa.size > 0 || selectedSubgroups.size > 0 || selectedCategories.size > 0 || selectedYearRanges.size > 0 || selectedAssessmentYears.size > 0 || selectedDescribedYears.size > 0 || hasGbifRanges(gbifRanges) || selectedAssessmentCounts.size > 0 || selectedCountries.size > 0 || selectedSystems.size > 0 || endemicsOnly || selectedGrowthForms.size > 0 || selectedPopulationTrends.size > 0 || selectedMovementPatterns.size > 0 || selectedThreats.size > 0 || selectedCriteria.size > 0 || selectedHabitat.size > 0 || habitatBreadth || selectedMatch.size > 0 || habitatImportanceActive || habitatSeasonsActive || habitatSuitabilityActive || selectedAssessors.size > 0 || selectedReviewers.size > 0 || selectedFacilitators.size > 0 || selectedContributors.size > 0 || selectedInstitutions.size > 0 || showOnlyStarred || exactFilters.outdated || !!triageSelection;
+  const anyFilterActive = isNewAssessments || selectedTaxa.size > 0 || selectedSubgroups.size > 0 || filtersBeyondTaxon;
   /** Clear all: every filter and the taxon, back to assessed species. */
   const clearAllActiveFilters = () => {
     // The "Awaiting 1st assessment" chip is cleared with the rest,
@@ -297,6 +299,15 @@ export function useTriageActions(input: DashboardFiltersState & DashboardSpecies
     setExpandedCriteria(new Set());
     setExpandedHabitat(new Set());
   };
+  /** The panes' Clear all: the filters go, the taxon in the breadcrumb and the
+   *  view stay, as one history entry. */
+  const clearFiltersKeepingTaxon = () => {
+    clearAllFilters({ push: true, keepSubgroups: true });
+    setShowOnlyStarred(false);
+    setExpandedThreat(new Set());
+    setExpandedCriteria(new Set());
+    setExpandedHabitat(new Set());
+  };
   /** A sticky Filters column at the page's left, in a taxon on a wide screen:
    *  the active filters stay in view (and removable) while the charts and
    *  table scroll, instead of only in the row above the table. It and the
@@ -308,7 +319,7 @@ export function useTriageActions(input: DashboardFiltersState & DashboardSpecies
     cancelLegendPreviewClear, clearLegendPreviewSoon, triageHasSelection, triagePointerInRef, clearTriage,
     triageZoomIn, onTriageBoxChange, triageRectLabel, removeTriagePart, onTriageRowClick, triageSidebarOpen,
     summaryCapped, triageSidebarPlace, triageSidebarStyle, triageOnPage, anyFilterActive,
-    clearAllActiveFilters, filtersPanelShown,
+    clearAllActiveFilters, filtersPanelShown, filtersBeyondTaxon, clearFiltersKeepingTaxon,
   };
 }
 

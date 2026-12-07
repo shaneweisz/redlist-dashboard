@@ -33,18 +33,19 @@ import {
 } from "@/lib/dashboard/values";
 import {  } from "@/components/dashboard/parts";
 import type { DashboardFiltersState } from "@/hooks/dashboard/useDashboardFilters";
+import type { PanesHookState } from "@/hooks/dashboard/usePanes";
 import type { DashboardSpeciesState } from "@/hooks/dashboard/useDashboardSpecies";
 import { createHoverPreviewStore } from "@/lib/dashboard/hover-preview";
 
 /** What the triage plots: its axes, the species as points or grouped rows,
  *  the box drawn on it, and what a hover elsewhere on the page previews. */
-export function useTriageData(input: DashboardFiltersState & DashboardSpeciesState) {
+export function useTriageData(input: DashboardFiltersState & DashboardSpeciesState & PanesHookState) {
   const {
     YEARS_PAGE_SIZE, assessorTest, birdsOnly, creditTests, dataAsOf, facilitatorTest, filterKey, filters,
     gbifChartKey, gbifRanges, gbifRecordMode, getSpeciesAssessors, getSpeciesContributors,
     getSpeciesFacilitators, getSpeciesInstitutions, getSpeciesReviewers, habitatBreadth, homeAllSpecies,
     institutionTest, isNewAssessments, matchesAssessmentYearFilter, matchesDescribedYearFilter,
-    onCountryView, onHome, reviewerTest, searchFilter, selectedAssessmentYears, selectedAssessors,
+    onCountryView, reviewerTest, searchFilter, selectedAssessmentYears, selectedAssessors,
     selectedCountries, selectedFacilitators, selectedHabitatImportance, selectedHabitatSeasons,
     selectedHabitatSuitability, selectedInstitutions, selectedReviewers, selectedSubgroups, selectedSystems,
     selectedTaxa, setSelectedAssessors, setSelectedCountries, setSelectedFacilitators,
@@ -52,6 +53,7 @@ export function useTriageData(input: DashboardFiltersState & DashboardSpeciesSta
     showNewCounts, singleSpeciesPreview, summarySpecies, summaryTriage, taxaFilteredSpeciesBase,
     taxaFilteredSpeciesNoPreview, threatsScope, triageGroup, triageInSidebar, triageKey, triageNeMode,
     triageSelection, triageSidebarCollapsed, yearsChartMode, yearsPage,
+    panesActive, panesTriageVisible,
   } = input;
   // Fold the searched species (?species=, previewed from the cached search result) into the
   // species set the charts and table are built from, so the single-species view resolves
@@ -88,11 +90,11 @@ export function useTriageData(input: DashboardFiltersState & DashboardSpeciesSta
   // facet: a species' row keys, a key's label, and the page filter a row's
   // click sets. Boxes name their rows (TriageRect.rows), so the rows can
   // follow the page's filters and be paged through (triageRowData, below).
-  // The triage's default axis: GBIF records on home and the Country view
+  // The triage's default axis: GBIF records on the Country view
   // (across every group), people in a taxon: Assessors, or for a bird
   // Facilitators (every bird assessment credits BirdLife International as its
   // assessor). A choice (tyg) holds over either.
-  const triageDefaultGroup: TriageGroup | "gbif" = onHome || onCountryView ? "gbif" : birdsOnly ? "facilitators" : "assessors";
+  const triageDefaultGroup: TriageGroup | "gbif" = onCountryView ? "gbif" : birdsOnly ? "facilitators" : "assessors";
   const triageGroupSel = triageGroup ?? triageDefaultGroup;
   const triageGroupEff: TriageGroup | null = triageGroupSel === "gbif" ? null : triageGroupSel;
   const triageGroupOn: TriageGroup | null = !isNewAssessments && triageGroupEff ? triageGroupEff : null;
@@ -393,7 +395,7 @@ export function useTriageData(input: DashboardFiltersState & DashboardSpeciesSta
   const triageRowSlots = triageRowsShown ? Math.max(1, Math.min(triageRowsPerPage, triageRowsShown.length)) : 0;
 
   // Triage scatter: every assessed species passing every filter but its own box.
-  // On home and the Country view, straight from the cached list (see summarySpecies).
+  // On the Country view, straight from the cached list (see summarySpecies).
   const priorityPoints = useMemo((): PriorityPoint[] => {
     if (isNewAssessments) return [];
     const out: PriorityPoint[] = [];
@@ -596,7 +598,7 @@ export function useTriageData(input: DashboardFiltersState & DashboardSpeciesSta
   // re-renders as the pointer moves, not the charts and table under it.
   const [hoverStore] = useState(() => createHoverPreviewStore<Species>());
   // Only while the panel is open: closed, a hover sets nothing (and costs no render).
-  const triageHoverOn = triageInSidebar && !triageSidebarCollapsed;
+  const triageHoverOn = panesActive ? panesTriageVisible : triageInSidebar && !triageSidebarCollapsed;
   // A click on a hovered row navigates, and its row may never see the pointer
   // leave: a preview belongs to the selection it was made under, and one
   // made under another is ignored (activePreview).
@@ -654,10 +656,9 @@ export function useTriageData(input: DashboardFiltersState & DashboardSpeciesSta
     assessors: getSpeciesAssessors, reviewers: getSpeciesReviewers, facilitators: getSpeciesFacilitators,
     contributors: getSpeciesContributors, institutions: getSpeciesInstitutions,
   };
-  // On home the sidebar is the summary table's height (its card, not the
-  // caption line below it), measured as the table loads and resizes. On the
-  // Country view it is level with the map's card, or with a picked country's
-  // map and table (not the pills above them, nor the caption below).
+  // On the Country view the sidebar is level with the map's card, or with a
+  // picked country's map and table (not the pills above them, nor the
+  // caption below), measured as they load and resize.
   const summaryWrapRef = useRef<HTMLDivElement>(null);
   const [summaryBox, setSummaryBox] = useState<{ top: number; height: number } | null>(null);
   const countryPicked = selectedCountries.size > 0;
@@ -667,7 +668,7 @@ export function useTriageData(input: DashboardFiltersState & DashboardSpeciesSta
     const ro = new ResizeObserver(() => measure());
     let observed: HTMLElement | null = null;
     function measure() {
-      const el = wrap!.querySelector<HTMLElement>(onCountryView ? "[data-country-content]" : "[data-summary-table]");
+      const el = wrap!.querySelector<HTMLElement>("[data-country-content]");
       if (el && el !== observed) { if (observed) ro.unobserve(observed); ro.observe(el); observed = el; }
       if (!el) { setSummaryBox(null); return; }
       const r = el.getBoundingClientRect();
@@ -682,7 +683,7 @@ export function useTriageData(input: DashboardFiltersState & DashboardSpeciesSta
     measure();
     if (observed) mo.disconnect();
     return () => { ro.disconnect(); mo.disconnect(); };
-  }, [summaryTriage, onCountryView, countryPicked]);
+  }, [summaryTriage, countryPicked]);
   // Each plotted dot's species, for matching a hover against.
   const triagePointSpecies = useMemo(() => {
     const byKey = new Map<string, Species>();

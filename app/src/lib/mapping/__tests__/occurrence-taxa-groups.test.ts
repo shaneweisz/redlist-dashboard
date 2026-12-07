@@ -54,7 +54,7 @@ describe("taxonGroups", () => {
   it("gives five names a shape each, in order, and folds the rest into a shared plus", () => {
     const many = Array.from({ length: 7 }, (_, i): ColFiling => ({ colUsageKey: `S${i}`, colUsageName: `Name ${i}`, colStatus: "SYNONYM", colSpeciesKey: "NZ6J", colSpeciesName: "Butorides striata" }));
     const groups = taxonGroups(many, butorides);
-    expect(groups.map((g) => g.shape)).toEqual(["circle", "triangle", "square", "star", "triangle-down", "plus", "plus"]);
+    expect(groups.map((g) => g.shape)).toEqual(["circle", "triangle", "square", "triangle-down", "bar", "plus", "plus"]);
     expect(groups.map((g) => g.other)).toEqual([false, false, false, false, false, true, true]);
   });
 });

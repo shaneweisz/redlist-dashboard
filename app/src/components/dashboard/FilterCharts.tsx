@@ -11,10 +11,10 @@ import ReviewerChart from "@/components/redlist/ReviewerChart";
 import { CHART_SELECT_CLASS, ChartPager, chartControlClass } from "@/components/redlist/chart-controls";
 import { isOutdated, outdatedCutoffDate } from "@/lib/outdated";
 
-import { showImagePreview, hideImagePreview, HoverTooltip } from "@/components/redlist/tooltips";
+import { HoverTooltip } from "@/components/redlist/tooltips";
 import { MatchFlag } from "@/components/redlist/revision-tooltips";
 import { THREATENED_SET, formatSingleGbif, formatTimeSince, type Species } from "@/lib/dashboard/values";
-import { FilterBarChart, GbifChartControls, Spinner, YearBarChart } from "@/components/dashboard/parts";
+import { COMPACT_ROW, CompactChartsContext, FilterBarChart, GbifChartControls, Spinner, YearBarChart } from "@/components/dashboard/parts";
 import { NeTriageCard, TriageOpenButton } from "@/components/dashboard/Triage";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { CountryMapCard, gbifSnapshotInfo } from "@/components/dashboard/CountryMapCard";
@@ -22,7 +22,10 @@ import { MoreFilters } from "@/components/dashboard/MoreFilters";
 
 /** The charts of a selected taxon: a searched species' own header, the
  *  always-visible filter charts of the current view, and More Filters. */
-export function FilterCharts() {
+/** `compact`: the cards in their narrow form, one to a row, or with `rows`
+ *  in the full form's rows of three and two (a `@container` narrower than
+ *  44rem has two and one). */
+export function FilterCharts({ compact = false, rows = false }: { compact?: boolean; rows?: boolean } = {}) {
   const {
     assessedSpecies, assessmentYearData, assessmentYearSelectedItems, assessorReviewerMode, barHover,
     categoryDataWithPercent, creditChartData, creditNames, creditSelection, dataAsOf, describedYearBucket,
@@ -36,11 +39,11 @@ export function FilterCharts() {
     selectedDescribedYears, selectedMatch, setAssessorReviewerMode, setGbifChartKey, setMoreFiltersOpen,
     setYearsChartMode, setYearsPage, showNewCounts, showPriority, singleSpecies, singleSpeciesAssessors,
     singleSpeciesContributors, singleSpeciesFacilitators, singleSpeciesInstitutions, singleSpeciesReviewers,
-    speciesDetails, speciesLoading, taxaFilteredSpecies, triageInSidebar, urlSpecies,
+    speciesDetails, speciesLoading, taxaFilteredSpecies, panesActive, triageInSidebar, urlSpecies,
     yearRangeSelectedItems, yearsChartMode, yearsGlobalMax, yearsPage, yearsTotalPages,
   } = useDashboard();
   return (
-    <>
+    <CompactChartsContext.Provider value={compact}>
     {/* Single species header — skeleton while loading */}
     {!isSingleSpecies && urlSpecies != null && speciesLoading && (
       <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl px-5 py-4 flex items-center gap-4 animate-pulse">
@@ -66,16 +69,12 @@ export function FilterCharts() {
             <PhotoCredit
               credit={details.inatDefaultImage.attribution}
               className="flex-shrink-0"
-              onMouseEnter={(e) => showImagePreview(
-                e.currentTarget.getBoundingClientRect(),
-                details.inatDefaultImage?.mediumUrl || details.inatDefaultImage?.squareUrl || "",
-              )}
-              onMouseLeave={hideImagePreview}
+              expandSrc={details.inatDefaultImage.mediumUrl || details.inatDefaultImage.squareUrl}
             >
               <img
                 src={details.inatDefaultImage.mediumUrl || details.inatDefaultImage.squareUrl}
                 alt=""
-                className="block w-24 h-24 object-cover rounded cursor-pointer hover:ring-2 hover:ring-red-400"
+                className="block w-24 h-24 object-cover rounded hover:ring-2 hover:ring-red-400"
               />
             </PhotoCredit>
           ) : (
@@ -99,7 +98,7 @@ export function FilterCharts() {
 
     {/* Charts row 1: bar charts (new-assessments mode only shows GBIF Observations) */}
     {!isNewAssessments && (
-    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+    <div className={`grid grid-cols-1 ${compact ? `gap-2 ${rows ? COMPACT_ROW[3] : ""}` : "sm:grid-cols-3 gap-4"}`}>
       {/* Conservation Status */}
       <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3 flex flex-col">
         <div className="flex items-center justify-between mb-1">
@@ -272,8 +271,8 @@ export function FilterCharts() {
 
       {/* GBIF Records */}
       <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3 flex flex-col">
-        <div className="flex items-center justify-between mb-1">
-          <span className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 flex items-center gap-1">GBIF Records{gbifSnapshotInfo}</span>
+        <div className={`flex items-center justify-between mb-1 ${compact ? "flex-wrap gap-y-1" : ""}`}>
+          <span className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 flex items-center gap-1 whitespace-nowrap">GBIF Records{gbifSnapshotInfo}</span>
           <GbifChartControls value={gbifChartKey} onChange={setGbifChartKey} showMetric={showNewCounts} />
         </div>
         <div className="flex-1 min-h-[150px] flex items-center justify-center">
@@ -313,7 +312,7 @@ export function FilterCharts() {
         Charts row 1, and the rest (Threats, Triage, etc.) lives in More
         Filters (see CountryMapCard and ThreatsCard). */}
     {isNewAssessments && (
-    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+    <div className={`grid grid-cols-1 ${compact ? `gap-2 ${rows ? COMPACT_ROW[3] : ""}` : "sm:grid-cols-3 gap-4"}`}>
       <CountryMapCard />
 
       {/* Year Described */}
@@ -359,8 +358,8 @@ export function FilterCharts() {
 
       {/* GBIF Records */}
       <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3 flex flex-col">
-        <div className="flex items-center justify-between mb-1">
-          <span className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 flex items-center gap-1">GBIF Records{gbifSnapshotInfo}</span>
+        <div className={`flex items-center justify-between mb-1 ${compact ? "flex-wrap gap-y-1" : ""}`}>
+          <span className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 flex items-center gap-1 whitespace-nowrap">GBIF Records{gbifSnapshotInfo}</span>
           <GbifChartControls value={gbifChartKey} onChange={setGbifChartKey} showMetric={showNewCounts} />
         </div>
         <div style={{ height: 180 }} className="flex items-center justify-center">
@@ -399,7 +398,7 @@ export function FilterCharts() {
     {/* Country alongside the assessors/reviewers credits: always visible in
         reassessments mode, directly below Charts row 1. */}
     {!isNewAssessments && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div className={`grid grid-cols-1 ${compact ? (rows ? COMPACT_ROW[2] : "") : "md:grid-cols-2"} ${compact ? "gap-2" : "gap-3"}`}>
           <CountryMapCard />
           {isSingleSpecies && singleSpecies ? (() => {
             // Facilitators are absent on ~62% of latest assessments, and
@@ -423,7 +422,7 @@ export function FilterCharts() {
                 : []),
             ];
             return (
-            <div className={`grid grid-cols-1 gap-3 ${cards.length >= 3 ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
+            <div className={`grid grid-cols-1 gap-3 ${compact ? "" : cards.length >= 3 ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
               {cards.map(({ title, names }) => (
                 <div key={title} className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3 flex flex-col">
                   <div className="flex items-center justify-between mb-1">
@@ -469,7 +468,7 @@ export function FilterCharts() {
         Habitat/Threats, Taxonomic revision, Reassessment Triage) lives behind the "More Filters"
         toggle below. No independently-scrollable panel here: nested
         scrollbars read as confusing, so this is plain click-to-expand. */}
-    {!isNewAssessments && (
+    {!isNewAssessments && !panesActive && (
       <>
           <button
             onClick={() => setMoreFiltersOpen(prev => !prev)}
@@ -486,7 +485,7 @@ export function FilterCharts() {
                 taxaFilteredSpecies.some(s => s.growth_forms?.length) && "Growth form",
                 "Realm", "Movement", "Trend", "Criteria", "Number of assessments",
                 "Habitat", "Threats", "Catalogue of Life match",
-                showPriority && !triageInSidebar && "Reassessment triage",
+                showPriority && !triageInSidebar && !panesActive && "Reassessment triage",
               ].filter(Boolean).join(", ")}
             </span>
             {moreFiltersActive > 0 && (
@@ -498,8 +497,8 @@ export function FilterCharts() {
       </>
     )}
 
-    <MoreFilters />
+    <MoreFilters compact={compact} rows={rows} />
     <TriageOpenButton />
-    </>
+    </CompactChartsContext.Provider>
   );
 }

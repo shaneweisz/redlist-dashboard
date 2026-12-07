@@ -24,7 +24,7 @@ import { type SynInfo } from "@/hooks/dashboard/types";
 export function useDashboardSpecies(input: DashboardFiltersState) {
   const {
     breakdownFilter, cache, dataAsOf, exactFilters, gbifRanges, gbifRecordMode, isNewAssessments,
-    onCountryView, onHome, searchFilter, selectedAssessmentYears, selectedAssessors,
+    onCountryView, searchFilter, selectedAssessmentYears, selectedAssessors,
     selectedContributors, selectedCountries, selectedDescribedYears, selectedFacilitators,
     selectedInstitutions, selectedMatch, selectedReviewers, selectedRow, selectedSubgroups, selectedTaxa,
     setSpeciesParam, setTabParam, speciesApiUrl, taxonRank, triageInSidebar, triageSidebarCollapsed,
@@ -34,8 +34,11 @@ export function useDashboardSpecies(input: DashboardFiltersState) {
   // the dots apart; the sidebar keeps a placeholder, so the canvas is drawn
   // once. Without a sidebar (phones), it's where the triage opens.
   const [triageExpanded, setTriageExpanded] = useState(false);
-  // Home's triage is sidebar-only: All Species is too large a load for a phone.
-  const summaryTriage = triageInSidebar && (onHome || onCountryView);
+  // The triage beside a summary table, before any taxon is chosen: on the
+  // Country view only. The landing page has none (the triage is a view of a
+  // taxon's species, and the landing page is the way into a taxon).
+  // Sidebar-only: every species is too large a load for a phone.
+  const summaryTriage = triageInSidebar && onCountryView;
   const summaryTriageOpen = summaryTriage && !triageSidebarCollapsed && !isNewAssessments;
   const homeAllUrl = speciesApiUrl("all", "");
   useEffect(() => { if (summaryTriageOpen) cache.request(homeAllUrl); }, [summaryTriageOpen, homeAllUrl, cache.request]); // eslint-disable-line react-hooks/exhaustive-deps -- cache.request, as for the fetch effect below
@@ -47,7 +50,7 @@ export function useDashboardSpecies(input: DashboardFiltersState) {
     if (!homeAllSpecies || !onCountryView || selectedCountries.size === 0) return homeAllSpecies;
     return homeAllSpecies.filter((s) => inPlaces(s, selectedCountries));
   }, [homeAllSpecies, onCountryView, selectedCountries]);
-  // While the home triage is up, make All Species' record-mode copies
+  // While the summary triage is up, make All Species' record-mode copies
   // (inGbifMode, kept per row) in idle moments, a chunk at a time: a box or a
   // dot then moves to All Species or a group without making them all at once.
   useEffect(() => {
@@ -332,9 +335,9 @@ export function useDashboardSpecies(input: DashboardFiltersState) {
   const autoColSwitchedRef = useRef(false);
 
   // Wrap setters to sync with URL
-  const setSelectedSpeciesKey = useCallback((key: string | null) => {
+  const setSelectedSpeciesKey = useCallback((key: string | null, opts?: { replace?: boolean }) => {
     setSelectedSpeciesKeyRaw(key);
-    setSpeciesParam(key, "gbif");
+    setSpeciesParam(key, "gbif", opts?.replace === true);
     if (key != null) {
       setActiveDetailTabRaw("gbif");
       setVisitedTabs(new Set(["gbif"]));
@@ -417,7 +420,10 @@ export function useDashboardSpecies(input: DashboardFiltersState) {
     if (cached && cached.species_key === urlSpecies) {
       clearLastSearchResult();
       setSingleSpeciesPreview(previewFromSearchResult(cached));
-      urlSpeciesHandledRef.current = true;
+      // With `search=` the list is this one species, and there is no page
+      // to turn to. Without it (the panes open the species beside its
+      // group's whole list) the list still has to turn to the species' page.
+      urlSpeciesHandledRef.current = !!searchFilter;
       return;
     }
 

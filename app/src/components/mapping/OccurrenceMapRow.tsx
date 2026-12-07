@@ -332,6 +332,14 @@ interface OccurrenceMapRowProps {
   /** Render as the fullscreen page: map above, record list below, filling the
    *  height given to it. Driven by the /mapping/<key> route. */
   fullscreen?: boolean;
+  /** The iNaturalist photos start as a slim rail at the map's left, opened
+   *  to the two-column grid by a click: for a narrow placement, where the
+   *  map needs the width. */
+  photosRail?: boolean;
+  /** Offer the link to the fullscreen page (/mapping/<key>), and from it
+   *  the way back. Off where the species is given the width in place, the
+   *  fullscreen arrangement switched by `fullscreen` itself. */
+  fullscreenLink?: boolean;
   /** Called once the occurrence data has loaded and there are no records to show,
    * letting the parent fall back to another tab (e.g. Catalogue of Life). */
   onEmpty?: () => void;
@@ -395,10 +403,15 @@ export default function OccurrenceMapRow({
   nativeCountriesRedList,
   previousAssessments,
   fullscreen: fullscreenProp,
+  photosRail = false,
+  fullscreenLink = true,
   dashboardTaxonToken,
   dashboardSpeciesKey,
   onEmpty,
 }: OccurrenceMapRowProps) {
+  const inatPageSize = INAT_PAGE_SIZE;
+  const [photosOpen, setPhotosOpen] = useState(false);
+  const photosAsRail = photosRail && !photosOpen;
   const [breakdown, setBreakdown] = useState<RecordTypeBreakdown | null>(null);
   const [loadingBreakdown, setLoadingBreakdown] = useState(true);
 
@@ -416,21 +429,6 @@ export default function OccurrenceMapRow({
   const [wcvpPowoId, setWcvpPowoId] = useState<string | null>(null);
   const [loadingWcvpRange, setLoadingWcvpRange] = useState(false);
   const [colorByDate, setColorByDate] = useState(true);
-  /** The spanner beside GBIF points: how they're coloured, and split view. */
-  const [gbifOptionsOpen, setGbifOptionsOpen] = useState(false);
-  const gbifOptionsRef = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
-    if (!gbifOptionsOpen) return;
-    // Capture, so a click elsewhere closes it before that thing acts — but not
-    // a click inside the menu, which would tear it down before its own button
-    // ever fired.
-    const close = (e: MouseEvent) => {
-      if (gbifOptionsRef.current?.contains(e.target as Node)) return;
-      setGbifOptionsOpen(false);
-    };
-    document.addEventListener("click", close, true);
-    return () => document.removeEventListener("click", close, true);
-  }, [gbifOptionsOpen]);
   // The street map by default. Imagery answers a question you ask about one
   // record — what is on the ground where this point sits — and the map opens
   // on a species' whole range, where the question is where the records are at
@@ -630,8 +628,9 @@ export default function OccurrenceMapRow({
   const nearbyShown = nearbyShownGroup[Math.min(nearbyShownIndex, nearbyShownGroup.length - 1)] ?? null;
   /** Whether the legend's nearby-species list is rolled up. */
   const [nearbyLegendOpen, setNearbyLegendOpen] = useState(true);
-  /** Whether the legend itself is showing, or rolled up to its title. */
-  const [legendOpen, setLegendOpen] = useState(true);
+  /** Whether the legend itself is showing, or rolled up to its title (as it
+   *  starts: the map first, its key a click away). */
+  const [legendOpen, setLegendOpen] = useState(false);
   /**
    * The search whose ring is being dragged, and whether the pointer is over one.
    *
@@ -1117,7 +1116,10 @@ export default function OccurrenceMapRow({
   // Another species starts with every name shown and the context off: reset
   // while rendering, as the point file is, not in an effect a frame late.
   const [taxaShownFor, setTaxaShownFor] = useState(speciesKey);
+  /** The map asked for where there is nothing of the species to put on it. */
+  const [mapWanted, setMapWanted] = useState(false);
   if (taxaShownFor !== speciesKey) {
+    setMapWanted(false);
     setTaxaShownFor(speciesKey);
     setHiddenTaxonGroups(new Set());
     setShowContext(false);
@@ -1264,8 +1266,8 @@ export default function OccurrenceMapRow({
   // (and with it the fetch) changes.
   useEffect(() => {
     setInatPage(0);
-    fetchInatPhotos(0, INAT_PAGE_SIZE);
-  }, [fetchInatPhotos]);
+    fetchInatPhotos(0, inatPageSize);
+  }, [fetchInatPhotos, inatPageSize]);
 
   // Which native-country list actually backs the filter right now, per the
   // selected source. Only "wcvp" when this species has a real WCVP match —
@@ -2860,6 +2862,29 @@ export default function OccurrenceMapRow({
           initialViewState: { longitude: 0, latitude: 20, zoom: 1.5 },
         };
 
+    if (mapHidden) {
+      const unmapped = recordSetTotals?.missing ?? 0;
+      return (
+        <div data-no-map className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800/60 px-3 py-2.5 text-xs text-zinc-600 dark:text-zinc-300">
+          <svg className="h-4 w-4 shrink-0 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8} aria-hidden>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
+            <path strokeLinecap="round" d="M4 4l16 16" />
+          </svg>
+          <p className="min-w-0 flex-1 basis-64">
+            {unmapped > 0 ? (
+              <><strong className="font-semibold text-zinc-800 dark:text-zinc-100">No map: {unmapped === 1 ? "the one GBIF record has" : <>none of the {unmapped.toLocaleString()} GBIF records has</>} coordinates.</strong>{" "}
+                {unmapped === 1 ? "It is" : "They are"} in the list below, with the locality each was given.</>
+            ) : (
+              <strong className="font-semibold text-zinc-800 dark:text-zinc-100">No map: GBIF has no records of this species.</strong>
+            )}
+          </p>
+          <button type="button" onClick={() => setMapWanted(true)} className="shrink-0 underline decoration-dotted hover:decoration-solid text-zinc-500 dark:text-zinc-400">
+            Show the map anyway
+          </button>
+        </div>
+      );
+    }
+
     return (
       <div className={`occurrence-map flex-1 flex flex-col rounded-lg overflow-hidden border border-zinc-200 dark:border-zinc-700 relative isolate z-0${fullscreen ? " min-h-0" : ""}`}>
         {/* What is loaded, in a thin row above the map rather than a badge
@@ -2933,7 +2958,9 @@ export default function OccurrenceMapRow({
           fullscreen
             ? "flex-1 min-h-[240px]"
             : splitView
-              ? "h-[250px] sm:h-auto sm:min-h-[400px]"
+              // One over the other (a narrow container) each map is the
+              // shorter; a minimum, not a height, since the box flexes.
+              ? "h-[250px] sm:h-auto sm:min-h-[250px] @xl:min-h-[400px]"
               : "h-[300px] sm:h-auto sm:min-h-[450px]"
         } sm:flex-1 relative`}>
           {loadingOccurrences ? (
@@ -4078,6 +4105,12 @@ export default function OccurrenceMapRow({
   // collapse them into one column rather than showing the same number twice.
   const isFullSample = georeferencedTotal == null || georeferencedTotal <= georeferencedLoadedCount;
 
+  // GBIF holds no record of the species with coordinates: an empty world map
+  // reads as a map that failed, so a line says so in its place, and the
+  // record list (where the records without coordinates are) follows. The map
+  // comes back when it is asked for, or has something else to draw.
+  const nothingToMap = !loadingOccurrences && !occurrencesError && !splitView && totalOccurrences != null && georeferencedTotal === 0;
+
   // What's in the Overlays dropdown, for its "N of M" badge. Context layers
   // only now: the species' own records have their own panel on the map, and
   // EOO/AOO is drawn from them there too.
@@ -4088,6 +4121,7 @@ export default function OccurrenceMapRow({
     showPowoRangeOverlay,
     ...(hasIucnNativeRange ? [showIucnRangeOverlay] : []),
   ];
+  const mapHidden = nothingToMap && !mapWanted && !showContext && !overlayToggleValues.some(Boolean);
 
   /**
    * EOO and AOO, and the switch that turns them on.
@@ -5258,7 +5292,7 @@ export default function OccurrenceMapRow({
     <div
       ref={legendRef}
       className={`group/legend relative flex flex-col bg-white dark:bg-zinc-800 rounded-lg shadow-md border border-zinc-200 dark:border-zinc-700 py-1 ${
-        legendOpen ? (legendSize ? "" : "w-64") : "w-auto"
+        legendOpen ? (legendSize ? "max-w-full" : "w-64 max-w-full") : "w-auto"
       }`}
       style={legendOpen && legendSize ? { width: legendSize.w, height: legendSize.h } : undefined}
     >
@@ -5394,69 +5428,33 @@ export default function OccurrenceMapRow({
           style={{ background: "#4ade80", border: "1.5px solid #16a34a" }}
         />
         <span className="shrink-0 text-zinc-700 dark:text-zinc-200">GBIF records</span>
-        {/* What to do with this layer, behind one icon: the two colourings and
-            the split. They were a link under the row and a card of their own
-            below the panel, which spent three lines of a legend on controls
-            rather than on the key. */}
+        {/* How the points are coloured, as one switch on the row it colours.
+            It was a menu, with the split view in it: drawn inside the corner
+            stack, which scrolls, the menu was cut off and neither entry could
+            be reached. The split view is a button in the toolbar now. */}
         {!label && assessmentYear && (
-          <span ref={gbifOptionsRef} className="relative shrink-0">
-            <button
-              onClick={(e) => {
-                // Inside the row's <label>, so a plain click would land on the
-                // checkbox and take the layer off the map.
-                e.preventDefault();
-                e.stopPropagation();
-                setGbifOptionsOpen((v) => !v);
-              }}
-              title="How these points are coloured, and split view"
-              aria-label="GBIF records options"
-              className="block text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300"
-            >
-              <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M14.7 6.3a4 4 0 0 0 5 5l-9.4 9.4a2.1 2.1 0 0 1-3-3l9.4-9.4a4 4 0 0 0-5-5l2.9 2.9-2.1 2.1-2.9-2.9a4 4 0 0 0 5 5z"
-                />
-              </svg>
-            </button>
-            {gbifOptionsOpen && (
-              <span
-                onClick={(e) => { e.preventDefault(); e.stopPropagation(); }}
-                className="absolute left-0 bottom-5 z-[1002] block w-max rounded-md border border-zinc-200 bg-white p-1 shadow-lg dark:border-zinc-700 dark:bg-zinc-800"
-              >
-                <button
-                  onClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    setColorByDate(!colorByDate);
-                    setGbifOptionsOpen(false);
-                  }}
-                  className="block w-full rounded px-1.5 py-1 text-left text-[11px] text-zinc-700 hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-700"
-                >
-                  {colorByDate ? "Colour by assessment date" : "Colour by date"}
-                </button>
-                {!splitView && (
-                  <button
-                    onClick={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      if (!splitDate && assessmentDate) setSplitDate(assessmentDate.split("T")[0]);
-                      setSplitView(true);
-                      setGbifOptionsOpen(false);
-                    }}
-                    className="flex w-full items-center gap-1.5 rounded px-1.5 py-1 text-left text-[11px] text-zinc-700 hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-700"
-                  >
-                    <svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
-                      <rect x="1" y="2" width="14" height="12" rx="1.5" />
-                      <line x1="8" y1="2" x2="8" y2="14" />
-                    </svg>
-                    Split view
-                  </button>
-                )}
-              </span>
-            )}
-          </span>
+          <button
+            type="button"
+            data-colour-by-date
+            aria-pressed={colorByDate}
+            onClick={(e) => {
+              // Inside the row's <label>, so a plain click would land on the
+              // checkbox and take the layer off the map.
+              e.preventDefault();
+              e.stopPropagation();
+              setColorByDate(!colorByDate);
+            }}
+            title={colorByDate ? "Coloured by date. Click to colour by before and after the assessment" : "Coloured by before and after the assessment. Click to colour by date"}
+            aria-label="Colour the points by date"
+            className={`block shrink-0 rounded p-0.5 ${colorByDate ? "text-blue-600 dark:text-blue-400" : "text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300"}`}
+          >
+            <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M12 3a9 9 0 100 18c1.1 0 2-.9 2-2 0-.5-.2-1-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1.1.9-2 2-2h2.4c2 0 3.6-1.6 3.6-3.6C21 6.5 17 3 12 3z" />
+              <circle cx="7.5" cy="11.5" r="1" fill="currentColor" stroke="none" />
+              <circle cx="10.5" cy="7.5" r="1" fill="currentColor" stroke="none" />
+              <circle cx="15" cy="7.5" r="1" fill="currentColor" stroke="none" />
+            </svg>
+          </button>
         )}
         {/* The colour key on the same row as the name it belongs to, which is
             what the panel was widened for. */}
@@ -6002,7 +6000,13 @@ export default function OccurrenceMapRow({
         <div className={`flex flex-col gap-2${fullscreen ? " flex-1 min-h-0" : ""}`}>
           {/* Filter dropdowns + sample-size summary, merged into one row (summary on
               the left) — sit above the map itself, not a separate header bar */}
-          <div className="p-2 bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800">
+          {/* A container: the controls' labels and summaries show by the row's
+              own width, not the window's, so the row stays on one line where
+              the map is given part of a wide window (a pane) as it does in
+              all of a narrow one. Narrowest, icons alone; then short labels
+              with each control's count; from 43rem the full labels; from
+              48rem Fullscreen's label too. */}
+          <div className="@container p-2 bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800">
             {/* `relative` here is what the dropdowns anchor to below lg — see
                 the `lg:relative` on each control's wrapper. */}
             <div className="relative flex flex-wrap items-center gap-2">
@@ -6017,10 +6021,11 @@ export default function OccurrenceMapRow({
                   <svg className="w-3.5 h-3.5 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                     <path strokeLinecap="round" strokeLinejoin="round" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
                   </svg>
-                  <span className="hidden lg:inline">Basis of Record</span>
+                  <span className="hidden @lg:inline @[43rem]:hidden">Basis</span>
+                  <span className="hidden @[43rem]:inline">Basis of Record</span>
                   {!loadingBreakdown && (
-                    <span className="hidden lg:inline text-[10px] text-zinc-400 tabular-nums">
-                      Selected {pillDefs.filter(p => checkedTypes[p.key]).length} of {pillDefs.length}
+                    <span className="hidden @lg:inline text-[10px] text-zinc-400 tabular-nums">
+                      {pillDefs.filter(p => checkedTypes[p.key]).length} of {pillDefs.length}
                     </span>
                   )}
                   <svg className={`w-3 h-3 text-zinc-400 transition-transform ${filtersOpen ? "rotate-180" : ""}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -6147,10 +6152,11 @@ export default function OccurrenceMapRow({
                     <circle cx="12" cy="12" r="7" strokeLinecap="round" strokeLinejoin="round" />
                     <path strokeLinecap="round" strokeLinejoin="round" d="M12 2v3M12 19v3M2 12h3M19 12h3" />
                   </svg>
-                  <span className="hidden lg:inline">Coordinate cleaning</span>
-                  <span className="hidden lg:inline text-[10px] text-zinc-400 tabular-nums">
+                  <span className="hidden @lg:inline @[43rem]:hidden">Cleaning</span>
+                  <span className="hidden @[43rem]:inline">Coordinate cleaning</span>
+                  <span className="hidden @lg:inline text-[10px] text-zinc-400 tabular-nums">
                     {/* Counts every row in the dropdown, GBIF's own verdict included */}
-                    Applied {flagDefs.filter((d) => appliedChecks[d.key]).length + (hideGbifFlagged ? 1 : 0) + (hasNativeRangeData && nativeRangeOnly ? 1 : 0)} of {flagDefs.length + 1 + (hasNativeRangeData ? 1 : 0)}
+                    {flagDefs.filter((d) => appliedChecks[d.key]).length + (hideGbifFlagged ? 1 : 0) + (hasNativeRangeData && nativeRangeOnly ? 1 : 0)} of {flagDefs.length + 1 + (hasNativeRangeData ? 1 : 0)}
                     {maxUncertainty != null && ` · ≤ ${formatUncertainty(maxUncertainty)}`}
                   </span>
                   <svg className={`w-3 h-3 text-zinc-400 transition-transform ${cleaningFilterOpen ? "rotate-180" : ""}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -6426,8 +6432,9 @@ export default function OccurrenceMapRow({
                     <rect x="3" y="4" width="18" height="17" rx="2" strokeLinecap="round" strokeLinejoin="round" />
                     <path strokeLinecap="round" strokeLinejoin="round" d="M3 9h18M8 2v4M16 2v4" />
                   </svg>
-                  <span className="hidden lg:inline">Date range</span>
-                  <span className="hidden lg:inline text-[10px] text-zinc-400 tabular-nums">
+                  <span className="hidden @lg:inline @[43rem]:hidden">Date</span>
+                  <span className="hidden @[43rem]:inline">Date range</span>
+                  <span className="hidden @lg:inline text-[10px] text-zinc-400 tabular-nums">
                     {dateRangeFrom == null && dateRangeTo == null
                       ? "All dates"
                       : `${dateRangeFrom ?? sliderMinDate} – ${dateRangeTo ?? sliderMaxDate}`}
@@ -6645,8 +6652,8 @@ export default function OccurrenceMapRow({
                     <path strokeLinecap="round" strokeLinejoin="round" d="M12 3l9 5-9 5-9-5 9-5z" />
                     <path strokeLinecap="round" strokeLinejoin="round" d="M3 13l9 5 9-5" />
                   </svg>
-                  <span className="hidden lg:inline">Overlays</span>
-                  <span className="hidden lg:inline text-[10px] text-zinc-400 tabular-nums">
+                  <span className="hidden @lg:inline">Overlays</span>
+                  <span className="hidden @lg:inline text-[10px] text-zinc-400 tabular-nums">
                     {overlayToggleValues.filter(Boolean).length} of {overlayToggleValues.length}
                   </span>
                   <svg className={`w-3 h-3 text-zinc-400 transition-transform ${overlaysOpen ? "rotate-180" : ""}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -6659,6 +6666,30 @@ export default function OccurrenceMapRow({
                   </div>
                 )}
               </div>
+              {/* Split view: two maps, the records before a date and after it
+                  (the assessment's, to start). A way of looking at the map,
+                  so it is here with the map's other controls, not in the
+                  legend's menu, where it was out of sight and out of reach. */}
+              {assessmentYear && !nothingToMap && (
+                <button
+                  type="button"
+                  data-split-view
+                  aria-pressed={splitView}
+                  aria-label="Split view"
+                  onClick={() => {
+                    if (!splitView && !splitDate && assessmentDate) setSplitDate(assessmentDate.split("T")[0]);
+                    setSplitView(!splitView);
+                  }}
+                  title="Two maps side by side: the records before a date and after it (the assessment's date, to start)"
+                  className={`inline-flex items-center gap-1 ${chartControlClass(splitView, "bg-zinc-100 border-zinc-400 text-zinc-800 dark:bg-zinc-800 dark:border-zinc-500 dark:text-zinc-100")}`}
+                >
+                  <svg className="w-3.5 h-3.5 text-zinc-400" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden>
+                    <rect x="1" y="2" width="14" height="12" rx="1.5" />
+                    <line x1="8" y1="2" x2="8" y2="14" />
+                  </svg>
+                  <span className="hidden @lg:inline">Split view</span>
+                </button>
+              )}
               {/* Everything to the right of the filters: actions rather
                   than filters, kept together so they don't scatter when
                   some of them are hidden. */}
@@ -6688,7 +6719,7 @@ export default function OccurrenceMapRow({
                     it can be copied, opened in a new tab, and shared, and the
                     page it opens skips every dashboard query. In fullscreen the
                     same slot becomes the way out — one button, not two. */}
-                {fullscreen ? (
+                {fullscreen ? fullscreenLink && (
                   <Link
                     href={dashboardHref}
                     title="Back to this species on the dashboard"
@@ -6699,7 +6730,7 @@ export default function OccurrenceMapRow({
                     </svg>
                     Exit fullscreen
                   </Link>
-                ) : (
+                ) : fullscreenLink && (
                   <Link
                     href={`/mapping/${encodeURIComponent(speciesKey)}${
                       nearbyParam ? `?near=${encodeURIComponent(nearbyParam)}` : ""
@@ -6710,7 +6741,7 @@ export default function OccurrenceMapRow({
                     <svg className="w-3.5 h-3.5 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                       <path strokeLinecap="round" strokeLinejoin="round" d="M4 8V5a1 1 0 011-1h3m8 0h3a1 1 0 011 1v3m0 8v3a1 1 0 01-1 1h-3m-8 0H5a1 1 0 01-1-1v-3" />
                     </svg>
-                    <span className="hidden lg:inline">Fullscreen</span>
+                    <span className="hidden @3xl:inline">Fullscreen</span>
                   </Link>
                 )}
               </div>
@@ -6722,7 +6753,8 @@ export default function OccurrenceMapRow({
             ref={splitRef}
             className={
               fullscreen
-                ? "flex flex-1 min-h-0 flex-row"
+                // With no map the line that says so sits over the list.
+                ? `flex flex-1 min-h-0 ${mapHidden ? "flex-col gap-2" : "flex-row"}`
                 // Wrapping, so the record panel drops to a line of its own under
                 // the photos and the map rather than squeezing in beside them.
                 // Cheaper than restructuring the DOM, and it keeps one set of
@@ -6738,20 +6770,52 @@ export default function OccurrenceMapRow({
                 and nothing else, and the photo grid plays the same
                 hover-to-highlight role the list does there. */}
             {!fullscreen && (!breakdown || breakdown.iNaturalist > 0) && (
-            <div className="order-2 sm:order-none sm:w-44 shrink-0 flex flex-col gap-2">
+            <div className={`order-2 shrink-0 flex flex-col gap-2 sm:order-none ${photosAsRail ? "sm:w-9" : "sm:w-44"}`}>
+              {/* The rail: the panel's name up its side, opening the grid. */}
+              {photosAsRail && (inatPhotos.length > 0 || loadingInatPhotos || inatPhotosFailed) && (
+                <button
+                  type="button"
+                  data-inat-rail
+                  aria-expanded={false}
+                  title="Show iNaturalist photos"
+                  onClick={() => setPhotosOpen(true)}
+                  className="flex-1 flex sm:flex-col items-center gap-2 px-2 py-2 bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-800 hover:text-zinc-800 dark:hover:text-zinc-100"
+                >
+                  <svg className="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+                    <rect x="3" y="5" width="18" height="14" rx="2" strokeLinecap="round" strokeLinejoin="round" />
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M3 16l5-5 4 4 3-3 6 6" />
+                  </svg>
+                  <span className="text-[11px] font-medium whitespace-nowrap sm:[writing-mode:vertical-rl] sm:rotate-180">
+                    iNaturalist photos{inatTotalCount > 0 ? ` · ${inatTotalCount.toLocaleString()}` : ""}
+                  </span>
+                </button>
+              )}
               {/* iNat photo grid — only shown when photos exist or loading */}
-              {(inatPhotos.length > 0 || loadingInatPhotos || inatPhotosFailed) && (
+              {!photosAsRail && (inatPhotos.length > 0 || loadingInatPhotos || inatPhotosFailed) && (
                 <div className="flex flex-col bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800 overflow-hidden relative z-10">
                   {/* Header */}
-                  <div className="px-2 py-1.5 text-xs sm:text-[10px] font-medium text-zinc-500 dark:text-zinc-400 text-center border-b border-zinc-100 dark:border-zinc-800">
+                  <div className="relative px-2 py-1.5 text-xs sm:text-[10px] font-medium text-zinc-500 dark:text-zinc-400 text-center border-b border-zinc-100 dark:border-zinc-800">
                     iNaturalist Observations
+                    {photosRail && (
+                      <button
+                        type="button"
+                        aria-label="Hide iNaturalist photos"
+                        title="Hide iNaturalist photos"
+                        onClick={() => setPhotosOpen(false)}
+                        className="absolute right-0.5 top-1/2 -translate-y-1/2 p-1 rounded hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-800 dark:hover:text-zinc-100"
+                      >
+                        <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
+                        </svg>
+                      </button>
+                    )}
                   </div>
                   {inatPhotos.length > 0 ? (
                     <>
                       {/* Photos — 5-col x 2-row grid on mobile (full-width column there),
                           2-col x 5-row once the sidebar narrows to w-44 at sm+ */}
                       <div className={`grid grid-cols-5 sm:grid-cols-2 gap-1 p-1.5 ${loadingInatPhotos ? "opacity-50" : ""}`}>
-                        {inatPhotos.slice(0, INAT_PAGE_SIZE).map((obs, idx) => (
+                        {inatPhotos.slice(0, inatPageSize).map((obs, idx) => (
                           <div key={`${inatPage}-${idx}`} className="aspect-square">
                             <InatPhotoWithPreview
                               obs={obs}
@@ -6763,21 +6827,21 @@ export default function OccurrenceMapRow({
                         ))}
                       </div>
                       {/* Pagination */}
-                      {inatTotalCount > INAT_PAGE_SIZE && (
+                      {inatTotalCount > inatPageSize && (
                         <div className="flex items-center justify-center px-1.5 py-1 border-t border-zinc-100 dark:border-zinc-800">
                           <ChartPager
-                            label={`${inatPage + 1}/${Math.ceil(inatTotalCount / INAT_PAGE_SIZE)}`}
+                            label={`${inatPage + 1}/${Math.ceil(inatTotalCount / inatPageSize)}`}
                             canPrev={inatPage > 0 && !loadingInatPhotos}
-                            canNext={(inatPage + 1) * INAT_PAGE_SIZE < inatTotalCount && !loadingInatPhotos}
+                            canNext={(inatPage + 1) * inatPageSize < inatTotalCount && !loadingInatPhotos}
                             onPrev={() => {
                               const newPage = inatPage - 1;
                               setInatPage(newPage);
-                              fetchInatPhotos(newPage, INAT_PAGE_SIZE);
+                              fetchInatPhotos(newPage, inatPageSize);
                             }}
                             onNext={() => {
                               const newPage = inatPage + 1;
                               setInatPage(newPage);
-                              fetchInatPhotos(newPage, INAT_PAGE_SIZE);
+                              fetchInatPhotos(newPage, inatPageSize);
                             }}
                           />
                         </div>
@@ -6789,7 +6853,7 @@ export default function OccurrenceMapRow({
                       <button
                         type="button"
                         className="text-blue-600 dark:text-blue-400 hover:underline"
-                        onClick={() => fetchInatPhotos(inatPage, INAT_PAGE_SIZE)}
+                        onClick={() => fetchInatPhotos(inatPage, inatPageSize)}
                       >
                         Try again
                       </button>
@@ -6809,16 +6873,16 @@ export default function OccurrenceMapRow({
 
             {/* Map(s) — takes remaining width, stretches to match left column */}
             <div
-              className={`order-1 sm:order-none flex-1 min-w-0 flex flex-col gap-2${fullscreen ? " min-h-0" : ""}`}
+              className={`order-1 sm:order-none ${fullscreen && mapHidden ? "flex-none" : "flex-1"} min-w-0 flex flex-col gap-2${fullscreen ? " min-h-0" : ""}`}
               // Fullscreen shares its width (or height) with the record
               // panel: two thirds by default, and whatever the divider has been
               // dragged to after that. On the dashboard the panel sits below
               // the map, so the map keeps the whole row — a share of it left
               // dead space to the right of the canvas.
-              style={fullscreen ? { flex: `0 0 ${splitPct}%` } : undefined}
+              style={fullscreen && !mapHidden ? { flex: `0 0 ${splitPct}%` } : undefined}
             >
                 {splitView && splitDate ? (
-                  <div className="flex flex-col gap-2">
+                  <div className={`@container flex flex-col gap-2${fullscreen ? " flex-1 min-h-0" : ""}`}>
                     {/* Split view control bar */}
                     <div className="flex flex-wrap items-center gap-2 px-2 py-1.5 bg-zinc-100 dark:bg-zinc-800 rounded-lg text-xs text-zinc-600 dark:text-zinc-300">
                       <span className="font-medium">Split view</span>
@@ -6845,6 +6909,19 @@ export default function OccurrenceMapRow({
                           Reset to assessment date
                         </button>
                       )}
+                      {/* What is loaded, which the single map says above itself:
+                          the two maps divide a sample, and one of them empty
+                          may only mean its records are not loaded yet. */}
+                      <span className="whitespace-nowrap text-[11px] text-zinc-500 dark:text-zinc-400">
+                        {isFullSample ? (
+                          <>All {(georeferencedTotal ?? 0).toLocaleString()} records with coordinates</>
+                        ) : (
+                          <>Loaded {georeferencedLoadedCount.toLocaleString()} of {(georeferencedTotal ?? 0).toLocaleString()} with coordinates ·{" "}
+                            <button onClick={loadMoreOverall} disabled={loadingMoreOverall} className="underline decoration-dotted hover:decoration-solid disabled:opacity-50">
+                              {loadingMoreOverall ? "Loading…" : "load more"}
+                            </button></>
+                        )}
+                      </span>
                       <button
                         onClick={() => setSplitView(false)}
                         className="ml-auto p-1.5 sm:p-0.5 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors"
@@ -6855,9 +6932,13 @@ export default function OccurrenceMapRow({
                         </svg>
                       </button>
                     </div>
-                    <div className="flex flex-col sm:flex-row gap-2">
-                      {renderMapPanel(preAssessmentOccs, bbox, `Before ${splitDate} (${preAssessmentOccs.length})`, "before")}
-                      {renderMapPanel(postAssessmentOccs, bbox, `After ${splitDate} (${postAssessmentOccs.length})`, "after")}
+                    {/* Side by side where each map has the width for it (the
+                        container's, not the window's: in a pane the window
+                        says nothing), one over the other where not. The
+                        counts are of what each map draws. */}
+                    <div className={`flex flex-col @xl:flex-row gap-2${fullscreen ? " flex-1 min-h-0" : ""}`}>
+                      {renderMapPanel(preAssessmentOccs, bbox, `Before ${splitDate} (${preAssessmentOccs.filter(hasPosition).length.toLocaleString()})`, "before")}
+                      {renderMapPanel(postAssessmentOccs, bbox, `After ${splitDate} (${postAssessmentOccs.filter(hasPosition).length.toLocaleString()})`, "after")}
                     </div>
                   </div>
                 ) : (
@@ -6921,7 +7002,7 @@ export default function OccurrenceMapRow({
                 question. On the dashboard they are stacked in a page that
                 scrolls, and the panel is resized from its own bottom edge
                 instead. */}
-              {fullscreen && (
+              {fullscreen && !mapHidden && (
               <div
                 role="separator"
                 aria-orientation="vertical"

@@ -15,8 +15,9 @@
  *
  * Shapes, in order (ggplot2's order, and the research behind it: a shape is told
  * from a circle by its points, so the most pointed comes first): circle,
- * triangle, square, star, inverted triangle. No diamond, which imported point
- * files already draw, and no hexagon, which at a 5px dot is a circle. Each is
+ * triangle, square, inverted triangle, bar. No diamond, which imported point
+ * files already draw, no hexagon, which at a 5px dot is a circle, and no star,
+ * which reads as a rating or a favourite rather than as a name. Each is
  * sized to look as big as the circle (shapeScale), so no name looks more
  * prominent than another. Five is about
  * as many as a reader can hold; a sixth name and beyond share a plus, as
@@ -40,7 +41,7 @@ export interface CountedTaxon {
   speciesKey: string;
 }
 
-export const SHAPES = ["circle", "triangle", "square", "star", "triangle-down"] as const;
+export const SHAPES = ["circle", "triangle", "square", "triangle-down", "bar"] as const;
 /** The marker every name past the fifth shares. */
 export const OTHER_SHAPE = "plus";
 export type Shape = (typeof SHAPES)[number] | typeof OTHER_SHAPE;
@@ -256,7 +257,7 @@ export function shapePolygon(shape: Shape): [number, number][] | null {
       case "triangle": return ring(3, -Math.PI / 2);
       case "triangle-down": return ring(3, Math.PI / 2);
       case "square": return ring(4, Math.PI / 4);
-      case "star": return ring(10, -Math.PI / 2, (i) => (i % 2 ? 0.5 : 1));
+      case "bar": return [[-1, -0.42], [1, -0.42], [1, 0.42], [-1, 0.42]];
       case "plus": {
         const w = 0.36;
         return [[-w, -1], [w, -1], [w, -w], [1, -w], [1, w], [w, w], [w, 1], [-w, 1], [-w, w], [-1, w], [-1, -w], [-w, -w]];

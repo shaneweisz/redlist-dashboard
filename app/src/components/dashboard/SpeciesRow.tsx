@@ -11,16 +11,19 @@ import { CATEGORY_COLORS } from "@/config/taxa";
 import { explainCriteria } from "@/lib/criteria";
 import { isOutdated } from "@/lib/outdated";
 
-import { showImagePreview, hideImagePreview, HoverTooltip } from "@/components/redlist/tooltips";
+import { HoverTooltip } from "@/components/redlist/tooltips";
 import { MatchFlag } from "@/components/redlist/revision-tooltips";
-import { speciesRowFacts, type Species } from "@/lib/dashboard/values";
+import { compactCount, speciesRowFacts, type Species } from "@/lib/dashboard/values";
 import { LiteratureCount, Spinner, TABLE_NUMBER_LINK } from "@/components/dashboard/parts";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { SpeciesDetail } from "@/components/dashboard/SpeciesDetail";
 
 /** One species in the table: its cells, and under them its detail while it is
  *  the open one. */
-export function SpeciesRow({ s }: { s: Species }) {
+/** `condensed`: star, photo, name, category, the assessment date on two lines (or
+ *  the year described) and the GBIF total, for a narrow list (and, for
+ *  species awaiting assessment, the two literature counts). */
+export function SpeciesRow({ s, condensed = false }: { s: Species; condensed?: boolean }) {
   const {
     GBIF_FILTERS, dataAsOf, dragOverSpecies, draggedSpecies, handleDragEnd,
     handleDragLeave, handleDragOver, handleDragStart, handleDrop, isNE, isNewAssessments, pinnedSet,
@@ -36,7 +39,7 @@ export function SpeciesRow({ s }: { s: Species }) {
   return (
     <>
     <tr
-      className={`group hover:bg-zinc-50 dark:hover:bg-zinc-800/50 cursor-pointer ${selectedSpeciesKey === speciesKey ? "bg-zinc-100 dark:bg-zinc-800" : ""} ${isDragging ? "opacity-50" : ""} ${isDragOver ? "border-t-2 border-amber-500" : ""}`}
+      className={`group scroll-mt-8 hover:bg-zinc-50 dark:hover:bg-zinc-800/50 cursor-pointer ${selectedSpeciesKey === speciesKey ? "bg-zinc-100 dark:bg-zinc-800" : ""} ${isDragging ? "opacity-50" : ""} ${isDragOver ? "border-t-2 border-amber-500" : ""}`}
       data-species-row={speciesKey}
       onClick={() => { setSelectedSpeciesKey(selectedSpeciesKey === speciesKey ? null : speciesKey); }}
       draggable={isPinned && showOnlyStarred}
@@ -46,7 +49,8 @@ export function SpeciesRow({ s }: { s: Species }) {
       onDrop={(e) => handleDrop(e, speciesKey)}
       onDragEnd={handleDragEnd}
     >
-      <td className={`sticky left-0 z-10 px-2 py-2 text-center ${selectedSpeciesKey === speciesKey ? "bg-zinc-100 dark:bg-zinc-800" : "bg-white dark:bg-zinc-900"}`}>
+      {(
+      <td className={`${condensed ? "pl-2 py-1.5" : "sticky left-0 z-10 px-2 py-2"} text-center ${selectedSpeciesKey === speciesKey ? "bg-zinc-100 dark:bg-zinc-800" : "bg-white dark:bg-zinc-900"}`}>
         <div className="flex items-center justify-center gap-1">
           {isPinned && showOnlyStarred && (
             <span className="cursor-grab text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300" title="Drag to reorder">
@@ -60,16 +64,17 @@ export function SpeciesRow({ s }: { s: Species }) {
               e.stopPropagation();
               togglePinned(speciesKey);
             }}
-            className={`p-1 rounded transition-colors ${isPinned ? "text-amber-500 hover:text-amber-600" : "text-zinc-300 hover:text-amber-400 dark:text-zinc-600 dark:hover:text-amber-400"}`}
+            className={`${condensed ? "p-0.5" : "p-1"} rounded transition-colors ${isPinned ? "text-amber-500 hover:text-amber-600" : "text-zinc-300 hover:text-amber-400 dark:text-zinc-600 dark:hover:text-amber-400"}`}
             title={isPinned ? "Unpin species" : "Pin species"}
           >
-            <svg className="w-4 h-4" fill={isPinned ? "currentColor" : "none"} stroke="currentColor" viewBox="0 0 24 24">
+            <svg className={condensed ? "w-3.5 h-3.5" : "w-4 h-4"} fill={isPinned ? "currentColor" : "none"} stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" />
             </svg>
           </button>
         </div>
       </td>
-      <td className={`sticky left-[40px] z-10 px-2 md:px-4 py-2 ${selectedSpeciesKey === speciesKey ? "bg-zinc-100 dark:bg-zinc-800" : "bg-white dark:bg-zinc-900"}`}>
+      )}
+      <td className={`${condensed ? "w-full max-w-0 px-2 py-1.5" : "sticky left-[40px] z-10 px-2 md:px-4 py-2"} ${selectedSpeciesKey === speciesKey ? "bg-zinc-100 dark:bg-zinc-800" : "bg-white dark:bg-zinc-900"}`}>
         <div className="flex items-center gap-2">
           {/* iNat profile pic */}
           {details?.inatDefaultImage === undefined ? (
@@ -81,17 +86,13 @@ export function SpeciesRow({ s }: { s: Species }) {
               credit={details.inatDefaultImage.attribution}
               className="flex-shrink-0"
               iconSize={12}
-              onMouseEnter={(e) => showImagePreview(
-                e.currentTarget.getBoundingClientRect(),
-                details.inatDefaultImage?.mediumUrl || details.inatDefaultImage?.squareUrl || "",
-                true,
-              )}
-              onMouseLeave={hideImagePreview}
+              expandSrc={details.inatDefaultImage.mediumUrl || details.inatDefaultImage.squareUrl}
+              caption={<><i>{s.scientific_name}</i>{s.common_name ? ` · ${s.common_name}` : ""}</>}
             >
               <img
                 src={details.inatDefaultImage.squareUrl}
                 alt=""
-                className="block w-8 h-8 md:w-10 md:h-10 object-cover rounded cursor-pointer hover:ring-2 hover:ring-red-400"
+                className="block w-8 h-8 md:w-10 md:h-10 object-cover rounded hover:ring-2 hover:ring-red-400"
               />
             </PhotoCredit>
           ) : (
@@ -100,13 +101,23 @@ export function SpeciesRow({ s }: { s: Species }) {
             </div>
           )}
           <div className="min-w-0">
+            {condensed ? (
+              // The compact row has no room beside its count, so the match
+              // flag (opt-in, once a Catalogue of Life match bar is chosen)
+              // follows the name.
+              <span className="flex items-center min-w-0">
+                <span className="italic font-medium text-zinc-900 dark:text-zinc-100 text-xs md:text-sm truncate">{s.scientific_name}</span>
+                {selectedMatch.size > 0 && <span className="shrink-0" onClick={(e) => e.stopPropagation()}><MatchFlag s={s} /></span>}
+              </span>
+            ) : (
             <span
               className="italic font-medium text-zinc-900 dark:text-zinc-100 text-xs md:text-sm"
             >
               {s.scientific_name}
             </span>
+            )}
             {s.common_name && (
-              <div className="text-zinc-500 dark:text-zinc-400 text-xs truncate max-w-[140px] md:max-w-none">
+              <div className={`text-zinc-500 dark:text-zinc-400 text-xs truncate ${condensed ? "" : "max-w-[140px] md:max-w-none"}`}>
                 {s.common_name}
               </div>
             )}
@@ -114,7 +125,7 @@ export function SpeciesRow({ s }: { s: Species }) {
         </div>
       </td>
       {!isNewAssessments && (
-      <td className="px-2 md:px-4 py-3 whitespace-nowrap">
+      <td className={`${condensed ? "px-1 py-1.5 text-center" : "px-2 md:px-4 py-3"} whitespace-nowrap`}>
         {(() => {
           const criteria = s.criteria ?? details?.criteria;
           return criteria && !["DD", "LC", "NT", "EX", "EW", "NE"].includes(s.category) ? (
@@ -144,6 +155,38 @@ export function SpeciesRow({ s }: { s: Species }) {
         })()}
       </td>
       )}
+      {condensed && (<>
+      {/* The date in a narrow column, on two lines: day and month over the year. */}
+      <td className="px-1 py-1.5 text-right text-xs leading-tight tabular-nums text-zinc-600 dark:text-zinc-400 whitespace-nowrap">
+        {isNewAssessments
+          ? (s.described_year ?? <span className="text-zinc-400">—</span>)
+          : s.assessment_date && !isNE(s) ? (() => {
+              const d = new Date(s.assessment_date);
+              return <>{d.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}<br />{d.getFullYear()}</>;
+            })() : <span className="text-zinc-400">—</span>}
+      </td>
+      {/* The counts abbreviated (20.3K), exact in their tooltips, and links
+          to the same GBIF searches as the full table's. */}
+      <td className={`${isNewAssessments ? "px-1" : "pl-1 pr-3"} py-1.5 text-right text-xs tabular-nums text-zinc-600 dark:text-zinc-400 whitespace-nowrap`}>
+        {s.gbif_records == null || s.count_note === "unlinked" ? <span className="text-zinc-400">—</span>
+          : s.gbif_species_key ? (
+            <a href={`/api/gbif-link?key=${s.gbif_species_key}&${GBIF_FILTERS}`} target="_blank" rel="noopener noreferrer"
+              className={TABLE_NUMBER_LINK} title={`${s.gbif_records.toLocaleString()} GBIF records: open them on GBIF`}
+              onClick={(e) => e.stopPropagation()}>
+              {compactCount(s.gbif_records)}
+            </a>
+          ) : <span title={`${s.gbif_records.toLocaleString()} GBIF records`}>{compactCount(s.gbif_records)}</span>}
+      </td>
+      {isNewAssessments && (<>
+        <td className="px-1 py-1.5 text-right text-xs tabular-nums text-zinc-600 dark:text-zinc-400 whitespace-nowrap">
+          <LiteratureCount n={s.openalex_works} title={LITERATURE_LINK_NOTE.openalex} href={literatureLinkHref(s)} />
+        </td>
+        <td className="pl-1 pr-2 py-1.5 text-right text-xs tabular-nums text-zinc-600 dark:text-zinc-400 whitespace-nowrap">
+          <LiteratureCount n={s.bhl_works} title={LITERATURE_LINK_NOTE.bhl} href={literatureSearchUrl("bhl", s.scientific_name)} />
+        </td>
+      </>)}
+      </>)}
+      {!condensed && (<>
       {!isNewAssessments && (
       <td className="px-2 md:px-4 py-3 text-zinc-600 dark:text-zinc-400 whitespace-nowrap">
         {isNE(s) ? <span className="text-zinc-400">N/A</span> : (
@@ -274,9 +317,11 @@ export function SpeciesRow({ s }: { s: Species }) {
       </td>
       </>
       )}
+      </>)}
     </tr>
-    {selectedSpeciesKey === speciesKey && (
-      <tr>
+    {/* Not under a condensed row: the open species has a pane of its own then. */}
+    {selectedSpeciesKey === speciesKey && !condensed && (
+      <tr data-one-species>
         <td colSpan={isNewAssessments ? 6 : showNewCounts ? 7 : 5} className="p-0 bg-zinc-50 dark:bg-zinc-800/30" style={{ width: 0 }}>
           <div style={{ width: 'var(--view-width, 100%)', maxWidth: '100%', transform: 'translateX(var(--scroll-left, 0px))' }}>
           <SpeciesDetail speciesKey={speciesKey} />

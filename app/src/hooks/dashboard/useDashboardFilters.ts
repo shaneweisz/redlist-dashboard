@@ -1,5 +1,7 @@
 "use client";
 
+import { PANES_QUERY } from "@/lib/dashboard/panes";
+import { getViewRootForNode } from "@/lib/taxonomy-utils";
 import { withRegion } from "@/lib/region-scope";
 import React, { useState, useEffect, useRef, useMemo, useCallback, useSyncExternalStore } from "react";
 import { type SelectedRow } from "@/components/redlist/TaxaSummary";
@@ -115,6 +117,7 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
     exactFilters, setExactFilters,
     sortField, sortDirection, setSort,
     mapViewMode, mapSortKey, mapSortDirection, setMapViewMode, setMapSort,
+    uiMode,
     clearAllFilters,
     clearAllFiltersAndTaxa,
     resetFiltersForViewSwitch,
@@ -327,14 +330,27 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
   }, [selectedTaxa, clearAllFilters, fromPopstateRef]);
 
   const [showOnlyStarred, setShowOnlyStarred] = useState(false);
-  const [moreFiltersOpen, setMoreFiltersOpen] = useState(false);
+  const [moreFiltersToggled, setMoreFiltersOpen] = useState(false);
   // Reassessment Triage as an ever-present sidebar on wide screens.
   const isWide = useSyncExternalStore(
     (cb) => { const mq = window.matchMedia(SIDEBAR_QUERY); mq.addEventListener("change", cb); return () => mq.removeEventListener("change", cb); },
     () => window.matchMedia(SIDEBAR_QUERY).matches,
     () => false,
   );
-  const triageInSidebar = isWide;
+  // The three-pane layout (ui=panes): where a taxon's charts and table show,
+  // in a window wide enough for three columns. Everywhere else the classic
+  // page renders and the flag just stays in the URL.
+  const panesFit = useSyncExternalStore(
+    (cb) => { const mq = window.matchMedia(PANES_QUERY); mq.addEventListener("change", cb); return () => mq.removeEventListener("change", cb); },
+    () => window.matchMedia(PANES_QUERY).matches,
+    () => false,
+  );
+  const panesActive = uiMode === "panes" && panesFit && selectedTaxa.size > 0 && !isScopeLayout(layoutMode);
+  // The panes scroll, so every filter card is simply there: no More Filters fold.
+  const moreFiltersOpen = panesActive || moreFiltersToggled;
+  // In the panes the triage lives in the species pane, so there is no sidebar
+  // (nor the Filters column that comes with it).
+  const triageInSidebar = isWide && !panesActive;
   // The window's height, for capping the summary triage panel at it.
   const viewportHeight = useSyncExternalStore(
     (cb) => { window.addEventListener("resize", cb); return () => window.removeEventListener("resize", cb); },
@@ -528,7 +544,39 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
   const onHome = selectedTaxa.size === 0 && !isScopeLayout(layoutMode) && urlSpecies == null;
   const onCountryView = selectedTaxa.size === 0 && layoutMode === "country" && urlSpecies == null;
 
+  /** A summary-table row below the top level, or a breadcrumb level: go to it. */
+  const toggleSubgroup = (sgId: string) => {
+    // Clicking a view root ancestor → clear subgroups to show its children.
+    // If the currently-selected subgroup is an SSC group, we got here by
+    // drilling out of SSC groups mode — return to that flat table instead
+    // of falling through to the plain taxon tree view.
+    if (selectedTaxa.has(sgId)) {
+      if ([...selectedSubgroups].some(id => id.startsWith("ssc-"))) {
+        returnToLayoutMode("ssc");
+        return;
+      }
+      setSelectedSubgroups(new Set());
+      return;
+    }
+    const wasSelected = selectedSubgroups.has(sgId);
+    if (wasSelected) {
+      // Already selected — no-op (TaxaSummary handles expand/collapse,
+      // ancestors handle navigation)
+      return;
+    } else {
+      // Selecting: set exactly this one subgroup
+      setSelectedSubgroups(new Set([sgId]));
+      // Ensure the correct view root is selected for species fetching
+      const viewRoot = getViewRootForNode(sgId);
+      if (viewRoot && (!selectedTaxa.has(viewRoot) || selectedTaxa.size !== 1)) {
+        skipClearOnTaxaChangeRef.current = true;
+        setSelectedTaxa(new Set([viewRoot]));
+      }
+    }
+  };
+
   return {
+    panesActive, uiMode, toggleSubgroup, clearAllFilters,
     viewMode, onViewModeChange, isNewAssessments, selectedRow, setSelectedRow, neNoteOpen, setNeNoteOpen,
     neNoteRef, taxonRank, dataAsOf, tableScrollRef, layoutMode, setLayoutMode, navigateToTaxonSubgroup,
     exitLayoutModeForTaxon, returnToLayoutMode, enterCountryDrilldown, selectedTaxa, setSelectedTaxa,

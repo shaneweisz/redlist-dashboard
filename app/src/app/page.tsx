@@ -1,5 +1,6 @@
 "use client";
 
+import { goHome } from "@/lib/dashboard/go-home";
 import { useState, useEffect } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -9,7 +10,7 @@ import { SpeciesSearchBar } from "../components/SpeciesSearchBar";
 import { ThemeToggle } from "../components/ThemeToggle";
 import { AuthStatus } from "../components/AuthStatus";
 import { useBrand } from "../components/BrandProvider";
-import { parseParams, mergeParamsIntoSearch, dashboardHref, type ViewMode } from "../hooks/useFilterParams";
+import { parseParams, mergeParamsIntoSearch, type ViewMode } from "../hooks/useFilterParams";
 import { buildGeneralIssueUrl } from "../lib/github-issue";
 import { SpeciesCacheProvider } from "../contexts/SpeciesCacheContext";
 
@@ -63,8 +64,11 @@ export default function RedListPage() {
     window.dispatchEvent(new PopStateEvent("popstate"));
   };
 
+  // The three-pane layout (RedListView renders a [data-panes-layout] layer
+  // over the whole window) brings its own bar: the header and footers here are
+  // taken out while it shows, and the page behind it does not scroll.
   return (
-    <div className="flex flex-col bg-zinc-50 dark:bg-zinc-950">
+    <div className="group/page flex flex-col bg-zinc-50 dark:bg-zinc-950 has-[[data-panes-layout]]:h-screen has-[[data-panes-layout]]:overflow-hidden">
       {/* This inner region is pinned to min-h-screen (not just min-h-screen on
           the outer wrapper) so that when page content is short — e.g. Country
           View's map-only landing state — it's forced to fill exactly one
@@ -103,26 +107,11 @@ export default function RedListPage() {
               Title and controls (theme toggle, sign-in) share a row even on
               mobile — only subtitle and search drop to their own full-width
               rows below that on narrow screens. */}
-          <div className="mb-[0.9rem] md:mb-[1.35rem]">
+          <div className="mb-[0.9rem] md:mb-[1.35rem] group-has-[[data-panes-layout]]/page:hidden">
             <div className="min-w-0 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 sm:gap-y-3 [grid-template-areas:'title_controls'_'subtitle_subtitle'_'search_search'] sm:[grid-template-areas:'title_controls'_'subtitle_search']">
               <button
                 type="button"
-                onClick={() => {
-                  // "Go home": drop every filter/selection AND reset back to the
-                  // default Assessed view (dropping any First Assessments choice),
-                  // but keep the layout (Standard/Table 1a/SSC/Country) choice —
-                  // same fields clearAllFiltersAndTaxa preserves minus `view`,
-                  // written as a URL since this click lives outside
-                  // RedListView's useFilterParams instance. Falls back to
-                  // `origin` when `layout` itself is absent — a taxon drill-down
-                  // out of Country View clears `layout` but leaves
-                  // `origin=country` behind (see useFilterParams.ts's
-                  // originLayout), so Home still lands back on that view instead
-                  // of the generic default.
-                  const { layoutMode, originLayout } = parseParams(window.location.search);
-                  window.history.pushState(null, "", dashboardHref({ layoutMode: layoutMode ?? originLayout }));
-                  window.dispatchEvent(new PopStateEvent("popstate"));
-                }}
+                onClick={goHome}
                 className="[grid-area:title] flex items-center gap-2 min-w-0 text-left cursor-pointer hover:opacity-80 transition-opacity"
                 title="Back to home"
               >
@@ -153,7 +142,7 @@ export default function RedListPage() {
           </SpeciesCacheProvider>
         </main>
 
-        <footer className="max-w-xl mx-auto w-full shrink-0 mt-2 pb-4 pt-4 border-t border-zinc-200 dark:border-zinc-800">
+        <footer className="max-w-xl mx-auto w-full shrink-0 mt-2 pb-4 pt-4 border-t border-zinc-200 dark:border-zinc-800 group-has-[[data-panes-layout]]/page:hidden">
           <p className="text-center text-xs text-zinc-400 dark:text-zinc-500">
             Questions, feedback, or feature requests? Contact{" "}
             <a
@@ -203,7 +192,7 @@ export default function RedListPage() {
           plain sibling below the min-h-screen box above, not part of its
           flex distribution, so it always starts exactly at the one-viewport
           mark and only comes into view on scroll when that box is short. */}
-      <div className="max-w-xl mx-auto w-full px-4 sm:px-6 md:px-16 pb-4 md:pb-8">
+      <div className="max-w-xl mx-auto w-full px-4 sm:px-6 md:px-16 pb-4 md:pb-8 group-has-[[data-panes-layout]]/page:hidden">
         <p className="text-center text-xs text-zinc-400 dark:text-zinc-500 mt-3">
           This dashboard is part of a{" "}
           <a

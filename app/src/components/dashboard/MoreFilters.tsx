@@ -6,7 +6,7 @@ import { ChartChip, chartControlClass } from "@/components/redlist/chart-control
 
 import { chipSelection, type Species } from "@/lib/dashboard/values";
 import {
-  CHIP_CARD, CHIP_CARD_TITLE, FilterBarChart, MOVEMENT_CHIPS, REALM_CHIPS, Spinner, TREND_CHIPS,
+  CHIP_CARD, CHIP_CARD_COMPACT, COMPACT_ROW, CHIP_CARD_TITLE, FilterBarChart, MOVEMENT_CHIPS, REALM_CHIPS, Spinner, TREND_CHIPS,
 } from "@/components/dashboard/parts";
 import { MoreFiltersTriageCard } from "@/components/dashboard/Triage";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
@@ -19,7 +19,7 @@ import { GbifMatchCard } from "@/components/dashboard/GbifMatchCard";
 /** What the More Filters bar opens: growth form, realm, movement and trend,
  *  criteria and number of assessments, habitat and threats, the two
  *  reconciliation cards, and the triage where there is no sidebar for it. */
-export function MoreFilters() {
+export function MoreFilters({ compact = false, rows = false }: { compact?: boolean; rows?: boolean } = {}) {
   const {
     assessedSpecies, assessmentCountData, barHover, growthFormCounts, handleAssessmentCountClick,
     handleReassessedClick, hoverEnter, hoverLeave, isNewAssessments, isReassessedSelected, isSingleSpecies,
@@ -74,9 +74,9 @@ export function MoreFilters() {
 
         {/* Realm, Movement, and Trend as three columns in one row. Plain
             single-select chips (cmd/ctrl-click adds to the selection). */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <div className={`grid grid-cols-1 ${compact ? (rows ? COMPACT_ROW[3] : "") : "md:grid-cols-3"} ${compact ? "gap-2" : "gap-3"}`}>
           {/* Realm */}
-          <div className={CHIP_CARD}>
+          <div className={compact ? CHIP_CARD_COMPACT : CHIP_CARD}>
             <span className={CHIP_CARD_TITLE}>Realm</span>
             <div className="flex flex-wrap gap-1" onMouseLeave={hoverLeave}>
               {speciesLoading && assessedSpecies.length === 0 ? (
@@ -100,7 +100,7 @@ export function MoreFilters() {
 
           {/* Movement Patterns */}
           {!isNewAssessments && (
-            <div className={CHIP_CARD}>
+            <div className={compact ? CHIP_CARD_COMPACT : CHIP_CARD}>
               <span className={CHIP_CARD_TITLE}>Movement</span>
               <div className="flex flex-wrap gap-1" onMouseLeave={hoverLeave}>
                 {speciesLoading && assessedSpecies.length === 0 ? (
@@ -129,7 +129,7 @@ export function MoreFilters() {
           )}
 
           {/* Trend */}
-          <div className={CHIP_CARD}>
+          <div className={compact ? CHIP_CARD_COMPACT : CHIP_CARD}>
             <span className={CHIP_CARD_TITLE}>Trend</span>
             <div className="flex flex-wrap gap-1" onMouseLeave={hoverLeave}>
               {speciesLoading && assessedSpecies.length === 0 ? (
@@ -153,7 +153,7 @@ export function MoreFilters() {
         </div>
 
         {/* Assessment Criteria alongside Number of Assessments. */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div className={`grid grid-cols-1 ${compact ? (rows ? COMPACT_ROW[2] : "") : "md:grid-cols-2"} ${compact ? "gap-2" : "gap-3"}`}>
           {/* Criteria — top-level A-E bar chart (see criteriaCard);
               clicking a bar both selects it as a filter AND expands
               its next level below (number -> sub-clause -> roman
@@ -221,14 +221,14 @@ export function MoreFilters() {
         </div>
 
         {/* Habitat alongside Threats. */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div className={`grid grid-cols-1 ${compact ? (rows ? COMPACT_ROW[2] : "") : "md:grid-cols-2"} ${compact ? "gap-2" : "gap-3"}`}>
           <HabitatCard />
           <ThreatsCard />
         </div>
 
         {/* How CoL holds each Red List species, and so what GBIF's count
             is (assessed-only: an NE row has no Red List name to match). */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div className={`grid grid-cols-1 ${compact ? (rows ? COMPACT_ROW[2] : "") : "md:grid-cols-2"} ${compact ? "gap-2" : "gap-3"}`}>
           <GbifMatchCard />
         </div>
 
