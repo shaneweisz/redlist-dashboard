@@ -5,8 +5,8 @@
  * `name` is the assessed species' IUCN name. Cases about the Not Evaluated
  * list name the CoL species to look for in `expect.neListed`.
  *
- * `confirmed` is the releases a case last passed on, and on which its `why` was
- * checked: where that why no longer (fully) holds there, it ends with an update. A case failing on those same releases is a regression in the code; one
+ * `confirmed` is the releases on which a case's `why` was last checked; a later
+ * build it passes unchanged doesn't move it: where that why no longer (fully) holds there, it ends with an update. A case failing on those same releases is a regression in the code; one
  * failing on newer ones may be the data moving (CoL renamed the species, a
  * snapshot dropped records), and needs checking against the new releases, then
  * `confirmed` updated. The snapshot counts only for a case about records.
@@ -37,7 +37,11 @@ const SPEC_SOURCE = "docs/specs/matching.md; link/select.ts";
 /** Cases added on 12 November 2026, one per link rule no case showed yet; same releases. */
 const NOVEMBER_12: Versions = NOVEMBER_2026;
 
-/** Cases rechecked when CoL moved to COL26.10 XR (the December 2026 snapshot), with an update each. */
+/**
+ * Cases that failed when CoL moved to COL26.10 XR (the December 2026 snapshot) and were
+ * rechecked there, each with an update, and cases added on it. A case that passed
+ * unchanged keeps the releases its `why` was last checked on.
+ */
 const DECEMBER_2026: Versions = { redlist: "2026-1", col: "COL26.10 XR", snapshot: "2026-12-01" };
 
 export interface MatchCase {
@@ -145,7 +149,7 @@ export const MATCHING_CASES: MatchCase[] = [
     why: "No answer; two Schltdl. synonyms under two species, which the citation's abbreviation compares only as unclear: step 6 takes both. Update (2026-12, COL26.10 XR): CoL dropped the synonym under Prunus tenella; the one under Prunus ledebouriana is the link, flagged as the abbreviation still compares only as unclear.",
     source: SPEC_SOURCE,
     confirmed: DECEMBER_2026,
-    expect: { linkedTo: "Prunus ledebouriana", doubts: ["other authors"] },
+    expect: { linkedTo: "Prunus ledebouriana", doubts: ["other authors"], selected: [{ name: "Prunus ledebouriana", relation: "is" }] },
   },
   {
     name: "Galaxias sp. nov. 'Verlorenvlei'",
@@ -298,7 +302,7 @@ export const MATCHING_CASES: MatchCase[] = [
     why: "Has an ambiguous synonym in CoL; the breakdown once reported it under whichever target the scan reached first. Update (2026-12, COL26.10 XR): CoL dropped the accepted Andropogon virginicus L.; the L. synonym leads to Anatherum virginicum, which the citation picks over Trinius's ambiguous synonym.",
     source: "col-breakdown.ts syn_in_checklist",
     confirmed: DECEMBER_2026,
-    expect: { linkedTo: "Anatherum virginicum", hasRecords: true, rules: ["exact, homonym, author decides", "other group"] },
+    expect: { linkedTo: "Anatherum virginicum", hasRecords: true, doubts: [], rules: ["exact, homonym, author decides", "other group"] },
   },
 
   // ── Two organisms that look alike ──────────────────────────────────────────
@@ -449,7 +453,7 @@ export const MATCHING_CASES: MatchCase[] = [
     why: "COL26.10's curators fold it into Albizia umbellata, but GBIF files its records under the XR's Cathormion umbellatum. Read against the curated release its XR was built from, the checklist leaves it accepted, so it links where its records are. Update (2026-12, COL26.10 XR): The XR now folds it into Albizia umbellata too, and the snapshot files its records there: that species is the link. Its subspecies moniliforme no longer sits under it, so its ~3,000 records no longer count.",
     source: "inputs/col-checklist.ts (the XR's own curated release)",
     confirmed: DECEMBER_2026,
-    expect: { linkedTo: "Albizia umbellata", linkedAuthorship: "(Vahl) E.J.M.Koenen", hasRecords: true },
+    expect: { linkedTo: "Albizia umbellata", linkedAuthorship: "(Vahl) E.J.M.Koenen", minRecords: 150 },
   },
   {
     name: "Cladorhynchus leucocephalus",
@@ -470,7 +474,7 @@ export const MATCHING_CASES: MatchCase[] = [
   {
     name: "Dasycercus hillieri",
     authority: "(O. Thomas, 1905)",
-    why: "CoL's Dasycercus cristicauda covers both IUCN species; each keeps its own records. Update (2026-11, COL26.6 XR, matching spec): CoL also holds it as Phascogale hillieri Thomas, 1905, provisionally accepted, a Red List synonym; that copy counts whole, and as its is row it is now the GBIF key. Update (2026-12, COL26.10 XR): CoL accepts Dasycercus hillieri again, with Phascogale hillieri as its synonym: an exact, unique match, counted whole.",
+    why: "CoL's Dasycercus cristicauda covered both IUCN species; each kept its own records. Update (2026-11, COL26.6 XR, matching spec): CoL also holds it as Phascogale hillieri Thomas, 1905, provisionally accepted, a Red List synonym; that copy counts whole, and as its is row it is now the GBIF key. Update (2026-12, COL26.10 XR): CoL accepts Dasycercus hillieri again, with Phascogale hillieri as its synonym: an exact, unique match, counted whole.",
     source: "docs/specs/matching.md; link/select.ts",
     confirmed: DECEMBER_2026,
     expect: { linkedTo: "Dasycercus hillieri", linkedAuthorship: "(O. Thomas, 1905)", gbifKeyName: "Dasycercus hillieri", hasRecords: true, selected: [{ name: "Dasycercus hillieri", relation: "is" }] },
@@ -478,9 +482,9 @@ export const MATCHING_CASES: MatchCase[] = [
   {
     name: "Dasycercus cristicauda",
     authority: "(Krefft, 1867)",
-    why: "The other half of the Dasycercus pair.",
+    why: "The other half of the Dasycercus pair. Update (2026-12, COL26.10 XR): CoL accepts Dasycercus hillieri again, so there is no pair: each IUCN species links to its own CoL species, and this one counts whole.",
     source: "precomputed/col-revisions.ts",
-    confirmed: NOVEMBER_2026,
+    confirmed: DECEMBER_2026,
     expect: { linkedTo: "Dasycercus cristicauda", linkedAuthorship: "(Krefft, 1867)", gbifKeyName: "Dasycercus cristicauda", hasRecords: true },
   },
   {
