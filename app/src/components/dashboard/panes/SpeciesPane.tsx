@@ -33,7 +33,7 @@ function SpeciesViewSwitch() {
   );
 }
 
-/** The filters in force, as the classic page's removable pills on a line of
+/** The filters in force, as removable pills on a line of
  *  their own that wraps (every one shows), with Clear all (which keeps the
  *  taxon) after them. The name filter has a pill here too: its field is the
  *  table's, and the scatter has none. Nothing when no filter is in force. */
@@ -46,7 +46,7 @@ export function PaneFilterChips() {
   return (
     <div role="group" aria-label="Active filters" data-filter-strip
       className="basis-full min-w-0 flex flex-wrap items-center gap-1 [&_button]:whitespace-nowrap [&_button]:px-2 [&_button]:py-0.5 [&_button]:text-[11px] [&_button_span]:text-[11px]">
-      <ActiveFilterChips grouped={false} omitTaxon />
+      <ActiveFilterChips omitTaxon />
       {!!searchFilter && (
         <button type="button" onClick={() => handleSearch("")} title="Remove the name filter"
           className="font-medium rounded-full bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 flex items-center gap-1 hover:opacity-80">
@@ -70,7 +70,7 @@ export function RailFilterPills() {
   return (
     <div inert aria-hidden data-rail-filters
       className="min-h-0 flex flex-col items-center gap-1 overflow-hidden [&_button]:shrink-0 [&_button]:[writing-mode:vertical-rl] [&_button]:rotate-180 [&_button]:max-h-36 [&_button]:overflow-hidden [&_button]:whitespace-nowrap [&_button]:px-0.5 [&_button]:py-1.5 [&_button]:text-[11px] [&_button_span]:hidden">
-      <ActiveFilterChips grouped={false} omitTaxon />
+      <ActiveFilterChips omitTaxon />
       {!!searchFilter && (
         <button type="button" className="font-medium rounded-full bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">Name: {searchFilter}</button>
       )}
@@ -113,7 +113,7 @@ export function SpeciesPaneHeader() {
 export function SpeciesPaneBody() {
   const { error, isNewAssessments, neTruncation, paginatedSpecies, selectedSpeciesKey, speciesView, triagePointerInRef } = useDashboard();
   const hasTriage = useHasTriage();
-  // What the classic page says above its table: the list failed to load
+  // Above the list: it failed to load
   // (not "0 species"), or is the first part of a group too large to load whole.
   const notices = (error || neTruncation) ? (
     <div className="shrink-0 px-3 pt-2 space-y-2">
@@ -155,7 +155,7 @@ export function SpeciesPaneBody() {
   return (
     <div ref={anchor} className="h-full min-h-0 flex flex-col bg-white dark:bg-zinc-900">
       {notices}
-      <div className="flex-1 min-h-0"><SpeciesTable condensed /></div>
+      <div className="flex-1 min-h-0"><SpeciesTable /></div>
     </div>
   );
 }

@@ -21,8 +21,8 @@ export function PanesBar() {
         <span className="text-base font-bold text-zinc-900 dark:text-zinc-100 whitespace-nowrap">{brand.title}</span>
       </button>
       <TaxonBreadcrumb />
-      <div className="ml-auto flex items-center gap-3">
-        <div className="[&>div]:!w-80 2xl:[&>div]:!w-[26rem]"><SpeciesSearchBar /></div>
+      <div className="ml-auto min-w-0 flex items-center gap-3 max-sm:basis-full">
+        <div className="min-w-0 max-sm:flex-1 max-sm:[&>div]:!w-full sm:[&>div]:!w-80 2xl:[&>div]:!w-[26rem]"><SpeciesSearchBar /></div>
         <ThemeToggle />
         <AuthStatus />
       </div>

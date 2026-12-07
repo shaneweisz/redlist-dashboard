@@ -7,7 +7,7 @@ import { chartControlClass } from "@/components/redlist/chart-controls";
 
 import { HoverTooltip } from "@/components/redlist/tooltips";
 import { type Species } from "@/lib/dashboard/values";
-import { FilterBarChart, SINGLE_EMPTY, STATIC_TAG, Spinner, useCompactCharts } from "@/components/dashboard/parts";
+import { FilterBarChart, SINGLE_EMPTY, STATIC_TAG, Spinner } from "@/components/dashboard/parts";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 
 const CASE_COLOR = "#a1a1aa";
@@ -26,7 +26,6 @@ export function GbifMatchCard() {
     assessedSpecies, barHover, isSingleSpecies, matchTally, selectedMatch, setMatch, singleSpecies,
     speciesLoading,
   } = useDashboard();
-  const compact = useCompactCharts();
   const loading = speciesLoading && assessedSpecies.length === 0;
   const count = (k: string) => matchTally.counts[k] ?? 0;
   const flaggedIn = (k: string) => matchTally.flaggedIn[k] ?? 0;
@@ -47,7 +46,7 @@ export function GbifMatchCard() {
     : [];
   return (
     <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3 flex flex-col">
-      <div className={`flex items-center justify-between mb-1 min-h-[24px] ${compact ? "flex-wrap gap-x-2 gap-y-1" : "gap-2"}`}>
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 mb-1 min-h-[24px]">
         <span className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 flex items-center gap-1">
           Catalogue of Life match
           <HoverTooltip text={`GBIF counts records by Catalogue of Life (CoL) name. Each grey bar is how CoL holds the Red List species, which decides what its count includes. ${MATCH_CASES.map(c => `${c.label}: ${c.counts}`).join(" ")} ${SPLIT_OFF.label}: ${SPLIT_OFF.counts} Flagged (⚑): the match has doubts, so the count may include another species' records, or miss some.`}>
@@ -79,7 +78,7 @@ export function GbifMatchCard() {
           )}
         </div>
       ) : barData.length > 0 ? (
-        <div style={{ height: Math.max(30, barData.length * (compact ? 34 : 24)) }}>
+        <div style={{ height: Math.max(30, barData.length * 34) }}>
           <FilterBarChart
             data={barData}
             dataKey="code"
@@ -99,8 +98,8 @@ export function GbifMatchCard() {
               return k ? (s: Species) => matchesMatchFilter(s, new Set([k])) : null;
             })}
             barColor={CASE_COLOR}
-            yAxisWidth={compact ? 132 : 190}
-            rightMargin={compact ? 64 : 90}
+            yAxisWidth={132}
+            rightMargin={64}
             labelFormatter={(short: string) => short}
           />
         </div>

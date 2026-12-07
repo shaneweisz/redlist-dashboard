@@ -446,7 +446,6 @@ export function useFilterParams() {
     sortField2: state.sortField2,
     sortDirection2: state.sortDirection2,
     mapViewMode: state.mapViewMode,
-    uiMode: state.uiMode,
     gbifRecordMode: state.gbifRecordMode,
     mapSortKey: state.mapSortKey,
     mapSortDirection: state.mapSortDirection,

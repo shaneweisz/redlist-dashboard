@@ -29,7 +29,7 @@ function useSpeciesStepping() {
  *  list, the full width, and Close. ↑ and ↓ step too, unless the keys belong to a field or
  *  the map. */
 export function OneSpeciesHeader() {
-  const { paginatedSpecies, selectedSpeciesKey, setSelectedSpeciesKey, setSpeciesWide, sortedSpecies, speciesWide } = useDashboard();
+  const { paginatedSpecies, selectedSpeciesKey, setSelectedSpeciesKey, setSpeciesWide, singlePane, sortedSpecies, speciesWide } = useDashboard();
   const { index, total, previous, next, goPrevious, goNext } = useSpeciesStepping();
   const s = paginatedSpecies.find((p) => p.species_key === selectedSpeciesKey) ?? sortedSpecies.find((p) => p.species_key === selectedSpeciesKey);
   useEffect(() => {
@@ -47,7 +47,7 @@ export function OneSpeciesHeader() {
     return () => window.removeEventListener("keydown", onKey);
   });
   return (
-    <header className="shrink-0 flex items-center gap-2 min-h-11 px-3 py-1.5 border-b border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900">
+    <header className="shrink-0 flex flex-wrap items-center gap-x-2 gap-y-1 min-h-11 px-3 py-1.5 border-b border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900">
       <div className="min-w-0 flex items-baseline gap-2">
         <h2 className="min-w-0 truncate text-sm font-semibold italic text-zinc-900 dark:text-zinc-100">{s?.scientific_name ?? "Species"}</h2>
         {s?.common_name && <span className="min-w-0 truncate text-xs text-zinc-500 dark:text-zinc-400">{s.common_name}</span>}
@@ -66,12 +66,14 @@ export function OneSpeciesHeader() {
         <button type="button" onClick={goNext} disabled={!next} title="Next species in the list (↓)" className={BUTTON}>Next</button>
         {/* The species at the window's full width, the charts and the list
             folded to rails: in place of a separate fullscreen page. */}
+        {!singlePane && (
         <button type="button" data-species-wide onClick={() => setSpeciesWide(!speciesWide)} aria-pressed={speciesWide}
           title={speciesWide ? "Leave full width" : "Give this species the full width"}
           aria-label={speciesWide ? "Leave full width" : "Give this species the full width"}
           className={`${BUTTON} !px-1.5`}>
           {speciesWide ? <LuMinimize2 className="w-3.5 h-3.5" aria-hidden /> : <LuMaximize2 className="w-3.5 h-3.5" aria-hidden />}
         </button>
+        )}
         <button type="button" onClick={() => setSelectedSpeciesKey(null)} title="Close this species" className={BUTTON}>Close <span aria-hidden>×</span></button>
       </div>
     </header>

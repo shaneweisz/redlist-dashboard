@@ -33,4 +33,12 @@ describe("the width queries", () => {
     expect(PANES_QUERY).toBe(`(min-width: ${PANES_MIN_WIDTH}px)`);
     expect(PANES_COLUMN_QUERY).toBe(`(min-width: ${PANES_COLUMN_MIN_WIDTH}px)`);
   });
+
+  it("shows one pane at a time in a narrow window: the one chosen, or the open species", () => {
+    expect(paneSizes(false, false, false, "charts")).toEqual({ charts: "open", species: "absent", one: "absent" });
+    expect(paneSizes(false, false, false, "species")).toEqual({ charts: "absent", species: "open", one: "absent" });
+    expect(paneSizes(true, false, false, "species")).toEqual({ charts: "absent", species: "absent", one: "open" });
+    // Folds are a wide window's: they change nothing here.
+    expect(paneSizes(true, true, true, "charts")).toEqual({ charts: "absent", species: "absent", one: "open" });
+  });
 });

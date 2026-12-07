@@ -122,10 +122,7 @@ export const SKIP_TRIAGE = skipSet("priority", "assessmentYears", "triageGbif");
 
 export const SKIP_TRIAGE_ROWS = skipSet("priority", "assessmentYears");
 
-/** Wide enough for the Reassessment Triage sidebar beside a main column of ~900px
- *  or more. 1400px takes in common laptops (1440, 1470, 1512 CSS px); narrower,
- *  the chart stays in More Filters. Keep in step with the min-[1400px] widths
- *  in the grid below and page.tsx. */
+/** Wide enough for the Country view's triage sidebar beside its summary. */
 export const SIDEBAR_QUERY = "(min-width: 1400px)";
 
 export const SKIP_ASSESSMENT_COUNTS = skipSet("assessmentCounts");

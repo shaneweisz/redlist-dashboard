@@ -5,7 +5,7 @@ import { loadAssessmentScopes, loadScopeHistory } from "@/components/redlist/Sco
 import { ALPHA2_TO_NAME } from "@/lib/countries";
 import { pickPlace, placeName } from "@/lib/fao-areas";
 import { findNode } from "@/lib/taxonomy-utils";
-import { isScopeLayout, type SortField } from "@/hooks/useFilterParams";
+import { type SortField } from "@/hooks/useFilterParams";
 import { useSpeciesRowDetails } from "@/hooks/useSpeciesRowDetails";
 
 import { compareBy } from "@/lib/species-sort";
@@ -22,15 +22,15 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
   const {
     PAGE_SIZE, assessmentHistory, assessmentScope, cache, currentPage,
     exitLayoutModeForTaxon, filterKey, getSpeciesAssessors, getSpeciesContributors, getSpeciesFacilitators,
-    getSpeciesInstitutions, getSpeciesReviewers, habitatBreadth, habitatImportanceActive,
-    habitatSeasonsActive, habitatSuitabilityActive, isNewAssessments, layoutMode,
+    getSpeciesInstitutions, getSpeciesReviewers, 
+    isNewAssessments, 
     matchesDescribedYearFilter, matchesFilters, onCountryView, pageSize, panesActive, pinnedSet, pinnedSpecies,
-    priorityBox, selectedAssessmentCounts, selectedCriteria, selectedGrowthForms, selectedHabitat,
-    selectedMovementPatterns, selectedPopulationTrends, selectedSpeciesKey, selectedSubgroups,
-    selectedSystems, selectedTaxa, setAssessmentHistory, setCurrentPage, setSelectedCountries,
+    priorityBox, 
+    selectedSpeciesKey, selectedSubgroups,
+    selectedTaxa, setAssessmentHistory, setCurrentPage, setSelectedCountries,
     setSelectedSpeciesKey, setSort, setSort2, setSynonymsBySpecies, setTriageSelection,
     showOnlyStarred, singleSpeciesPreview, sortDirection, sortDirection2, sortField, sortField2,
-    speciesApiUrl, synonymsBySpecies, taxaFilteredSpecies, triageInSidebar, triagePoints, urlSpecies,
+    speciesApiUrl, synonymsBySpecies, taxaFilteredSpecies, triagePoints, urlSpecies,
     urlSpeciesHandledRef, visitedTabs, error, resolvePhoto, speciesListFetched,
   } = input;
   // ── Client-side filtering and sorting ──────────────────────────────
@@ -152,14 +152,6 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
   const isSingleSpecies = filteredSpecies.length === 1 && urlSpecies != null && !priorityBox;
   const singleSpecies = isSingleSpecies ? filteredSpecies[0] : null;
   const showPriority = !isNewAssessments && !(isSingleSpecies && singleSpecies);
-  // Filters set inside the More Filters panel, for the count on its toggle.
-  const moreFiltersActive = selectedGrowthForms.size + selectedHabitat.size + (habitatBreadth ? 1 : 0)
-    + (habitatImportanceActive ? 1 : 0) + (habitatSeasonsActive ? 1 : 0) + (habitatSuitabilityActive ? 1 : 0)
-    + selectedAssessmentCounts.size + selectedSystems.size + selectedMovementPatterns.size
-    + selectedPopulationTrends.size + selectedCriteria.size + (priorityBox ? 1 : 0);
-  // The page is wide (see the data-wide-taxon-layout marker) for any taxon's
-  // section on a sidebar-wide screen, in either view: not for a single species.
-  const wideTaxonLayout = triageInSidebar && selectedTaxa.size > 0 && !isScopeLayout(layoutMode) && !(isSingleSpecies && singleSpecies);
 
   // Clicking a dot on the triage scatter opens that species in the table and
   // scrolls to it: turn to the page it is on, then scroll once the row renders.
@@ -326,7 +318,7 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
 
   return {
     sortedSpecies, neTruncation, neTooLarge, resolveTaxonPhoto, totalFiltered, totalPages, paginatedSpecies,
-    isSingleSpecies, singleSpecies, showPriority, moreFiltersActive, wideTaxonLayout,
+    isSingleSpecies, singleSpecies, showPriority,
     openSpeciesFromScatter, singleSpeciesAssessors, singleSpeciesReviewers, singleSpeciesFacilitators,
     singleSpeciesContributors, singleSpeciesInstitutions, getCountryName, handleCountrySelect, handleSort,
     speciesDetails,

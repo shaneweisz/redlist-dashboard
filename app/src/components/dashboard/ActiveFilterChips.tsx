@@ -15,13 +15,10 @@ import { HABITAT_CATEGORIES } from "@/lib/habitat-classification";
 import {
   HABITAT_IMPORTANCE_OPTIONS, HABITAT_SEASON_OPTIONS, HABITAT_SUITABILITY_OPTIONS, yearRuns,
 } from "@/lib/dashboard/values";
-import { filterChipGroup } from "@/components/dashboard/parts";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 
-/** Every active filter as a removable pill: above the table as one row,
- *  or in the sticky Filters column grouped under its field's name. */
-export function ActiveFilterChips({ grouped, omitTaxon = false }: {
-  grouped: boolean;
+/** Every active filter as a removable pill, field by field. */
+export function ActiveFilterChips({ omitTaxon = false }: {
   /** Leave out the taxon and group pills, where a breadcrumb already says them. */
   omitTaxon?: boolean;
 }) {
@@ -46,7 +43,7 @@ export function ActiveFilterChips({ grouped, omitTaxon = false }: {
   } = useDashboard();
   return (
   <>
-  {filterChipGroup("View", grouped, <>
+  {/* View */}
     {/* The Not Evaluated view is itself a narrowing of the list, so it
         gets a chip like any filter; Assessed is the default and has none.
         Removing it switches back to the Assessed view. */}
@@ -76,8 +73,7 @@ export function ActiveFilterChips({ grouped, omitTaxon = false }: {
         <span className="text-sm">×</span>
       </button>
     )}
-  </>)}
-  {filterChipGroup("Taxon", grouped, <>
+  {/* Taxon */}
     {!omitTaxon && Array.from(selectedTaxa).map(taxonId => (
       <button
         key={taxonId}
@@ -112,8 +108,7 @@ export function ActiveFilterChips({ grouped, omitTaxon = false }: {
         <span className="text-sm">×</span>
       </button>
     )}
-  </>)}
-  {filterChipGroup("Category", grouped, <>
+  {/* Category */}
     {!isNewAssessments && Array.from(selectedCategories).map(cat => (
       <button
         key={cat}
@@ -125,8 +120,7 @@ export function ActiveFilterChips({ grouped, omitTaxon = false }: {
         <span className="text-sm">×</span>
       </button>
     ))}
-  </>)}
-  {filterChipGroup("Assessment", grouped, <>
+  {/* Assessment */}
     {!isNewAssessments && Array.from(selectedYearRanges).map(range => (
       <button
         key={range}
@@ -188,8 +182,7 @@ export function ActiveFilterChips({ grouped, omitTaxon = false }: {
         <span className="text-sm">×</span>
       </button>
     )}
-  </>)}
-  {filterChipGroup("GBIF records", grouped, <>
+  {/* GBIF records */}
     {GBIF_RANGE_KEYS.flatMap(key => Array.from(gbifRanges[key]).map((range: string) => (
       <button
         key={`${key}-${range}`}
@@ -200,8 +193,7 @@ export function ActiveFilterChips({ grouped, omitTaxon = false }: {
         <span className="text-sm">×</span>
       </button>
     )))}
-  </>)}
-  {filterChipGroup("Where", grouped, <>
+  {/* Where */}
     {(() => {
       if (selectedCountries.size === 0) return null;
       // A selection that exactly covers whole IUCN regions reads as those
@@ -259,8 +251,7 @@ export function ActiveFilterChips({ grouped, omitTaxon = false }: {
         <span className="text-sm">×</span>
       </button>
     ))}
-  </>)}
-  {filterChipGroup("Traits", grouped, <>
+  {/* Traits */}
     {Array.from(selectedGrowthForms).map(gf => (
       <button
         key={`gf-${gf}`}
@@ -291,8 +282,7 @@ export function ActiveFilterChips({ grouped, omitTaxon = false }: {
         <span className="text-sm">×</span>
       </button>
     ))}
-  </>)}
-  {filterChipGroup("Threats", grouped, <>
+  {/* Threats */}
     {Array.from(selectedThreats).map(code => {
       const cat = THREAT_CATEGORIES.find(c => c.code === code);
       const sub = !cat ? THREAT_CATEGORIES.flatMap(c => c.children).find(c => c.code === code) : null;
@@ -337,8 +327,7 @@ export function ActiveFilterChips({ grouped, omitTaxon = false }: {
         </button>
       );
     })}
-  </>)}
-  {filterChipGroup("Habitat", grouped, <>
+  {/* Habitat */}
     {Array.from(selectedHabitat).map(code => {
       const cat = HABITAT_CATEGORIES.find(c => c.code === code);
       const sub = !cat ? HABITAT_CATEGORIES.flatMap(c => c.children).find(c => c.code === code) : null;
@@ -399,8 +388,7 @@ export function ActiveFilterChips({ grouped, omitTaxon = false }: {
         <span className="text-sm">×</span>
       </button>
     ))}
-  </>)}
-  {filterChipGroup("Taxonomic matching", grouped, <>
+  {/* Taxonomic matching */}
     {[...selectedMatch].map(k => (
       <button
         key={`match-${k}`}
@@ -411,8 +399,7 @@ export function ActiveFilterChips({ grouped, omitTaxon = false }: {
         <span className="text-sm">×</span>
       </button>
     ))}
-  </>)}
-  {filterChipGroup("Triage", grouped, <>
+  {/* Triage */}
     {/* The triage selection, a chip per box in its fields' terms (not
         plot units), and one each for the dots ⌘-clicked in or out. */}
     {isNewAssessments && triageSelection?.rects.map((r, i) => (
@@ -441,8 +428,7 @@ export function ActiveFilterChips({ grouped, omitTaxon = false }: {
         <span className="text-sm">×</span>
       </button>
     )}
-  </>)}
-  {filterChipGroup("People", grouped, <>
+  {/* People */}
     {!isNewAssessments && Array.from(selectedAssessors).map(name => (
       <button
         key={`a-${name}`}
@@ -499,40 +485,6 @@ export function ActiveFilterChips({ grouped, omitTaxon = false }: {
         <span className="text-sm shrink-0">×</span>
       </button>
     ))}
-  </>)}
   </>
-);
-}
-
-export function FiltersColumn() {
-  const { anyFilterActive, clearAllActiveFilters, filtersPanelShown, speciesLoading, totalFiltered } = useDashboard();
-  if (!filtersPanelShown) return null;
-  return (
-  <aside aria-label="Active filters"
-    className="sticky top-4 max-h-[calc(100vh-2rem)] flex flex-col bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl">
-    <div className="px-3 pt-3 pb-2 border-b border-zinc-200 dark:border-zinc-800">
-      <div className="flex items-center gap-2">
-        <h2 className="text-sm font-semibold text-zinc-800 dark:text-zinc-100">Filters</h2>
-        {anyFilterActive && (
-          <button type="button" onClick={clearAllActiveFilters}
-            title="Reset all filters and the selected taxon, and go back to assessed species"
-            className="ml-auto text-xs font-medium text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100">
-            Clear all
-          </button>
-        )}
-      </div>
-      <div className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400 tabular-nums">
-        {speciesLoading && totalFiltered === 0 ? "Loading…" : `${totalFiltered.toLocaleString()} species`}
-      </div>
-    </div>
-    <div className="p-2 overflow-y-auto flex flex-col gap-2.5 [&_button]:w-full [&_button]:rounded-md [&_button]:text-left [&_button]:whitespace-normal [&_button]:break-words [&_button]:text-xs [&_button]:px-2 [&_button]:py-1 [&_button>span:last-child]:ml-auto">
-      <ActiveFilterChips grouped />
-      {!anyFilterActive && (
-        <p className="text-xs text-zinc-500 dark:text-zinc-400">
-          None yet. Click a bar, a country or a chip, or draw a box on the triage.
-        </p>
-      )}
-    </div>
-  </aside>
 );
 }

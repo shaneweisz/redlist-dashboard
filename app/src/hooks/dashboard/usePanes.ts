@@ -11,7 +11,7 @@ import type { DashboardSpeciesState } from "@/hooks/dashboard/useDashboardSpecie
  *  triage scatter. The panes' sizes follow from the first and
  *  the open species (lib/dashboard/panes.ts). */
 export function usePanes(input: DashboardFiltersState & DashboardSpeciesState) {
-  const { filterKey, panesActive, searchFilter, selectedSpeciesKey, setSelectedSpeciesKey, urlSpecies } = input;
+  const { filterKey, panesActive, panesSingle, searchFilter, selectedSpeciesKey, setSelectedSpeciesKey, urlSpecies } = input;
   // A filter changed under an open species (a chip removed, a selection on
   // the scatter): the question has moved from this species to the list, so
   // the species closes and the charts come back. Not for the name filter,
@@ -51,7 +51,7 @@ export function usePanes(input: DashboardFiltersState & DashboardSpeciesState) {
     setListFolded(false);
     if (foldedByWide) { setFoldWanted(false); setFoldedByWide(false); }
   }
-  const listFolded = listFoldWanted && selectedSpeciesKey != null;
+  const listFolded = listFoldWanted && selectedSpeciesKey != null && !panesSingle;
   /** Full width: the charts and the list both rails. Asking for it folds
    *  both; leaving it brings the list back, and the charts too if it was
    *  full width that folded them. */
@@ -70,11 +70,16 @@ export function usePanes(input: DashboardFiltersState & DashboardSpeciesState) {
       setFoldedByWide(false);
     }
   };
+  /** In a window with room for one pane: the charts or the list. A species
+   *  is opened from the list, so closing it comes back to the list. */
+  const [singleWanted, setSinglePane] = useState<"charts" | "species">("charts");
+  if (panesSingle && selectedSpeciesKey != null && singleWanted !== "species") setSinglePane("species");
+  const singlePane = panesSingle ? singleWanted : null;
   /** What the species pane shows: two views of one list. */
   const [speciesView, setSpeciesView] = useState<"table" | "triage">("table");
   // The triage is drawn in the species pane whenever it is the view chosen.
   const panesTriageVisible = panesActive && speciesView === "triage";
-  return { chartsFoldable, chartsFolded, setChartsFolded, listFolded, setListFolded, speciesWide, setSpeciesWide, speciesView, setSpeciesView, panesTriageVisible };
+  return { singlePane, setSinglePane, chartsFoldable, chartsFolded, setChartsFolded, listFolded, setListFolded, speciesWide, setSpeciesWide, speciesView, setSpeciesView, panesTriageVisible };
 }
 
 export type PanesHookState = ReturnType<typeof usePanes>;

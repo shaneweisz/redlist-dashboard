@@ -6,9 +6,8 @@ import { ChartChip, chartControlClass } from "@/components/redlist/chart-control
 
 import { chipSelection, type Species } from "@/lib/dashboard/values";
 import {
-  CHIP_CARD, CHIP_CARD_COMPACT, COMPACT_ROW, CHIP_CARD_TITLE, FilterBarChart, MOVEMENT_CHIPS, REALM_CHIPS, Spinner, TREND_CHIPS,
+  CHIP_CARD, COMPACT_ROW, CHIP_CARD_TITLE, FilterBarChart, MOVEMENT_CHIPS, REALM_CHIPS, Spinner, TREND_CHIPS,
 } from "@/components/dashboard/parts";
-import { MoreFiltersTriageCard } from "@/components/dashboard/Triage";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { singleTags } from "@/components/dashboard/drilldown";
 import { CriteriaCard } from "@/components/dashboard/CriteriaCard";
@@ -16,19 +15,19 @@ import { HabitatCard } from "@/components/dashboard/HabitatCard";
 import { ThreatsCard } from "@/components/dashboard/ThreatsCard";
 import { GbifMatchCard } from "@/components/dashboard/GbifMatchCard";
 
-/** What the More Filters bar opens: growth form, realm, movement and trend,
- *  criteria and number of assessments, habitat and threats, the two
- *  reconciliation cards, and the triage where there is no sidebar for it. */
-export function MoreFilters({ compact = false, rows = false }: { compact?: boolean; rows?: boolean } = {}) {
+/** The further filter cards of assessed species, below the first rows:
+ *  growth form, realm, movement and trend, criteria and number of
+ *  assessments, habitat and threats, and the Catalogue of Life match card. */
+export function MoreFilters({ rows = false }: { rows?: boolean } = {}) {
   const {
     assessedSpecies, assessmentCountData, barHover, growthFormCounts, handleAssessmentCountClick,
     handleReassessedClick, hoverEnter, hoverLeave, isNewAssessments, isReassessedSelected, isSingleSpecies,
-    moreFiltersOpen, movementPatternCounts, populationTrendCounts, rangeSelectAssessmentCounts, realmCounts,
+    movementPatternCounts, populationTrendCounts, rangeSelectAssessmentCounts, realmCounts,
     selectedAssessmentCounts, selectedGrowthForms, selectedMovementPatterns, selectedPopulationTrends,
     selectedSystems, setSelectedGrowthForms, setSelectedMovementPatterns, setSelectedPopulationTrends,
     setSelectedSystems, singleSpecies, speciesLoading,
   } = useDashboard();
-  if (!(!isNewAssessments && moreFiltersOpen)) return null;
+  if (isNewAssessments) return null;
   return (
     <>
         {/* Growth Form (plants/fungi only) */}
@@ -74,9 +73,9 @@ export function MoreFilters({ compact = false, rows = false }: { compact?: boole
 
         {/* Realm, Movement, and Trend as three columns in one row. Plain
             single-select chips (cmd/ctrl-click adds to the selection). */}
-        <div className={`grid grid-cols-1 ${compact ? (rows ? COMPACT_ROW[3] : "") : "md:grid-cols-3"} ${compact ? "gap-2" : "gap-3"}`}>
+        <div className={`grid grid-cols-1 ${rows ? COMPACT_ROW[3] : ""} gap-2`}>
           {/* Realm */}
-          <div className={compact ? CHIP_CARD_COMPACT : CHIP_CARD}>
+          <div className={CHIP_CARD}>
             <span className={CHIP_CARD_TITLE}>Realm</span>
             <div className="flex flex-wrap gap-1" onMouseLeave={hoverLeave}>
               {speciesLoading && assessedSpecies.length === 0 ? (
@@ -100,7 +99,7 @@ export function MoreFilters({ compact = false, rows = false }: { compact?: boole
 
           {/* Movement Patterns */}
           {!isNewAssessments && (
-            <div className={compact ? CHIP_CARD_COMPACT : CHIP_CARD}>
+            <div className={CHIP_CARD}>
               <span className={CHIP_CARD_TITLE}>Movement</span>
               <div className="flex flex-wrap gap-1" onMouseLeave={hoverLeave}>
                 {speciesLoading && assessedSpecies.length === 0 ? (
@@ -129,7 +128,7 @@ export function MoreFilters({ compact = false, rows = false }: { compact?: boole
           )}
 
           {/* Trend */}
-          <div className={compact ? CHIP_CARD_COMPACT : CHIP_CARD}>
+          <div className={CHIP_CARD}>
             <span className={CHIP_CARD_TITLE}>Trend</span>
             <div className="flex flex-wrap gap-1" onMouseLeave={hoverLeave}>
               {speciesLoading && assessedSpecies.length === 0 ? (
@@ -153,7 +152,7 @@ export function MoreFilters({ compact = false, rows = false }: { compact?: boole
         </div>
 
         {/* Assessment Criteria alongside Number of Assessments. */}
-        <div className={`grid grid-cols-1 ${compact ? (rows ? COMPACT_ROW[2] : "") : "md:grid-cols-2"} ${compact ? "gap-2" : "gap-3"}`}>
+        <div className={`grid grid-cols-1 ${rows ? COMPACT_ROW[2] : ""} gap-2`}>
           {/* Criteria — top-level A-E bar chart (see criteriaCard);
               clicking a bar both selects it as a filter AND expands
               its next level below (number -> sub-clause -> roman
@@ -221,18 +220,16 @@ export function MoreFilters({ compact = false, rows = false }: { compact?: boole
         </div>
 
         {/* Habitat alongside Threats. */}
-        <div className={`grid grid-cols-1 ${compact ? (rows ? COMPACT_ROW[2] : "") : "md:grid-cols-2"} ${compact ? "gap-2" : "gap-3"}`}>
+        <div className={`grid grid-cols-1 ${rows ? COMPACT_ROW[2] : ""} gap-2`}>
           <HabitatCard />
           <ThreatsCard />
         </div>
 
         {/* How CoL holds each Red List species, and so what GBIF's count
             is (assessed-only: an NE row has no Red List name to match). */}
-        <div className={`grid grid-cols-1 ${compact ? (rows ? COMPACT_ROW[2] : "") : "md:grid-cols-2"} ${compact ? "gap-2" : "gap-3"}`}>
+        <div className={`grid grid-cols-1 ${rows ? COMPACT_ROW[2] : ""} gap-2`}>
           <GbifMatchCard />
         </div>
-
-          <MoreFiltersTriageCard />
 
     </>
   );

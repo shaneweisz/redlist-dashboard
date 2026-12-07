@@ -59,8 +59,8 @@ export function renderInlineDrilldown(
 }
 
 // Threats card — reassessments mode only (new-assessments shows Geospatial
-// GBIF Records instead, in Charts row 2). Lives in More Filters, not the
-// primary view — see the More Filters section below.
+// GBIF Records instead, in Charts row 2). One of the further cards (see
+// MoreFilters).
 // One species: its own coded classes as a list (category, then the
 // sub-classes under it), not a chart of single-species bars. Codes deeper
 // than the scheme's second level fold into their second-level parent.

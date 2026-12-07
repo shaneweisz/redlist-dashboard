@@ -51,7 +51,7 @@ export function useTriageData(input: DashboardFiltersState & DashboardSpeciesSta
     selectedTaxa, setSelectedAssessors, setSelectedCountries, setSelectedFacilitators,
     setSelectedInstitutions, setSelectedReviewers, setSelectedSystems, setTriageAxis, setYearsPage,
     showNewCounts, singleSpeciesPreview, summarySpecies, summaryTriage, taxaFilteredSpeciesBase,
-    taxaFilteredSpeciesNoPreview, threatsScope, triageGroup, triageInSidebar, triageKey, triageNeMode,
+    taxaFilteredSpeciesNoPreview, threatsScope, triageGroup, triageKey, triageNeMode,
     triageSelection, triageSidebarCollapsed, yearsChartMode, yearsPage,
     panesActive, panesTriageVisible,
   } = input;
@@ -598,7 +598,7 @@ export function useTriageData(input: DashboardFiltersState & DashboardSpeciesSta
   // re-renders as the pointer moves, not the charts and table under it.
   const [hoverStore] = useState(() => createHoverPreviewStore<Species>());
   // Only while the panel is open: closed, a hover sets nothing (and costs no render).
-  const triageHoverOn = panesActive ? panesTriageVisible : triageInSidebar && !triageSidebarCollapsed;
+  const triageHoverOn = panesActive ? panesTriageVisible : summaryTriage && !triageSidebarCollapsed;
   // A click on a hovered row navigates, and its row may never see the pointer
   // leave: a preview belongs to the selection it was made under, and one
   // made under another is ignored (activePreview).

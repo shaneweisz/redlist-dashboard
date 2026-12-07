@@ -14,18 +14,16 @@ import { isOutdated, outdatedCutoffDate } from "@/lib/outdated";
 import { HoverTooltip } from "@/components/redlist/tooltips";
 import { MatchFlag } from "@/components/redlist/revision-tooltips";
 import { THREATENED_SET, formatSingleGbif, formatTimeSince, type Species } from "@/lib/dashboard/values";
-import { COMPACT_ROW, CompactChartsContext, FilterBarChart, GbifChartControls, Spinner, YearBarChart } from "@/components/dashboard/parts";
-import { NeTriageCard, TriageOpenButton } from "@/components/dashboard/Triage";
+import { COMPACT_ROW, FilterBarChart, GbifChartControls, Spinner, YearBarChart } from "@/components/dashboard/parts";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { CountryMapCard, gbifSnapshotInfo } from "@/components/dashboard/CountryMapCard";
 import { MoreFilters } from "@/components/dashboard/MoreFilters";
 
-/** The charts of a selected taxon: a searched species' own header, the
- *  always-visible filter charts of the current view, and More Filters. */
-/** `compact`: the cards in their narrow form, one to a row, or with `rows`
- *  in the full form's rows of three and two (a `@container` narrower than
- *  44rem has two and one). */
-export function FilterCharts({ compact = false, rows = false }: { compact?: boolean; rows?: boolean } = {}) {
+/** The charts of a selected taxon, each a filter: the cards of the current
+ *  view, then (for assessed species) the further ones. One card to a row in
+ *  a narrow column, or with `rows` in rows of three and two (a `@container`
+ *  narrower than 44rem has two and one). */
+export function FilterCharts({ rows = false }: { rows?: boolean } = {}) {
   const {
     assessedSpecies, assessmentYearData, assessmentYearSelectedItems, assessorReviewerMode, barHover,
     categoryDataWithPercent, creditChartData, creditNames, creditSelection, dataAsOf, describedYearBucket,
@@ -33,17 +31,17 @@ export function FilterCharts({ compact = false, rows = false }: { compact?: bool
     handleCategoryClick, handleDescribedYearClick, handleObsClick, handleOutdatedClick,
     handleThreatenedClick, handleYearClick, hoverEnter, hoverLeave, isNewAssessments, isOutdatedSelected,
     isSingleSpecies, isThreatenedSelected, makeAssessorClick, makeAssessorToggle, makeRangeSelect,
-    matchesAssessmentYearFilter, matchesYearRangeFilter, moreFiltersActive, moreFiltersOpen,
+    matchesAssessmentYearFilter, matchesYearRangeFilter, 
     paginatedAssessmentYearsData, rangeSelectAssessmentYears, rangeSelectCategories,
     rangeSelectDescribedYears, rangeSelectObsRanges, rangeSelectYearRanges, selectedCategories,
-    selectedDescribedYears, selectedMatch, setAssessorReviewerMode, setGbifChartKey, setMoreFiltersOpen,
-    setYearsChartMode, setYearsPage, showNewCounts, showPriority, singleSpecies, singleSpeciesAssessors,
+    selectedDescribedYears, selectedMatch, setAssessorReviewerMode, setGbifChartKey, 
+    setYearsChartMode, setYearsPage, showNewCounts, singleSpecies, singleSpeciesAssessors,
     singleSpeciesContributors, singleSpeciesFacilitators, singleSpeciesInstitutions, singleSpeciesReviewers,
-    speciesDetails, speciesLoading, taxaFilteredSpecies, panesActive, triageInSidebar, urlSpecies,
+    speciesDetails, speciesLoading, urlSpecies,
     yearRangeSelectedItems, yearsChartMode, yearsGlobalMax, yearsPage, yearsTotalPages,
   } = useDashboard();
   return (
-    <CompactChartsContext.Provider value={compact}>
+    <>
     {/* Single species header — skeleton while loading */}
     {!isSingleSpecies && urlSpecies != null && speciesLoading && (
       <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl px-5 py-4 flex items-center gap-4 animate-pulse">
@@ -98,7 +96,7 @@ export function FilterCharts({ compact = false, rows = false }: { compact?: bool
 
     {/* Charts row 1: bar charts (new-assessments mode only shows GBIF Observations) */}
     {!isNewAssessments && (
-    <div className={`grid grid-cols-1 ${compact ? `gap-2 ${rows ? COMPACT_ROW[3] : ""}` : "sm:grid-cols-3 gap-4"}`}>
+    <div className={`grid grid-cols-1 gap-2 ${rows ? COMPACT_ROW[3] : ""}`}>
       {/* Conservation Status */}
       <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3 flex flex-col">
         <div className="flex items-center justify-between mb-1">
@@ -271,7 +269,7 @@ export function FilterCharts({ compact = false, rows = false }: { compact?: bool
 
       {/* GBIF Records */}
       <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3 flex flex-col">
-        <div className={`flex items-center justify-between mb-1 ${compact ? "flex-wrap gap-y-1" : ""}`}>
+        <div className="flex flex-wrap items-center justify-between gap-y-1 mb-1">
           <span className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 flex items-center gap-1 whitespace-nowrap">GBIF Records{gbifSnapshotInfo}</span>
           <GbifChartControls value={gbifChartKey} onChange={setGbifChartKey} showMetric={showNewCounts} />
         </div>
@@ -312,7 +310,7 @@ export function FilterCharts({ compact = false, rows = false }: { compact?: bool
         Charts row 1, and the rest (Threats, Triage, etc.) lives in More
         Filters (see CountryMapCard and ThreatsCard). */}
     {isNewAssessments && (
-    <div className={`grid grid-cols-1 ${compact ? `gap-2 ${rows ? COMPACT_ROW[3] : ""}` : "sm:grid-cols-3 gap-4"}`}>
+    <div className={`grid grid-cols-1 gap-2 ${rows ? COMPACT_ROW[3] : ""}`}>
       <CountryMapCard />
 
       {/* Year Described */}
@@ -358,7 +356,7 @@ export function FilterCharts({ compact = false, rows = false }: { compact?: bool
 
       {/* GBIF Records */}
       <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3 flex flex-col">
-        <div className={`flex items-center justify-between mb-1 ${compact ? "flex-wrap gap-y-1" : ""}`}>
+        <div className="flex flex-wrap items-center justify-between gap-y-1 mb-1">
           <span className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 flex items-center gap-1 whitespace-nowrap">GBIF Records{gbifSnapshotInfo}</span>
           <GbifChartControls value={gbifChartKey} onChange={setGbifChartKey} showMetric={showNewCounts} />
         </div>
@@ -393,12 +391,10 @@ export function FilterCharts({ compact = false, rows = false }: { compact?: bool
     </div>
     )}
 
-    <NeTriageCard />
-
     {/* Country alongside the assessors/reviewers credits: always visible in
         reassessments mode, directly below Charts row 1. */}
     {!isNewAssessments && (
-        <div className={`grid grid-cols-1 ${compact ? (rows ? COMPACT_ROW[2] : "") : "md:grid-cols-2"} ${compact ? "gap-2" : "gap-3"}`}>
+        <div className={`grid grid-cols-1 ${rows ? COMPACT_ROW[2] : ""} gap-2`}>
           <CountryMapCard />
           {isSingleSpecies && singleSpecies ? (() => {
             // Facilitators are absent on ~62% of latest assessments, and
@@ -422,7 +418,7 @@ export function FilterCharts({ compact = false, rows = false }: { compact?: bool
                 : []),
             ];
             return (
-            <div className={`grid grid-cols-1 gap-3 ${compact ? "" : cards.length >= 3 ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
+            <div className="grid grid-cols-1 gap-3">
               {cards.map(({ title, names }) => (
                 <div key={title} className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3 flex flex-col">
                   <div className="flex items-center justify-between mb-1">
@@ -462,43 +458,7 @@ export function FilterCharts({ compact = false, rows = false }: { compact?: bool
         </div>
     )}
 
-    {/* Charts row 1 and the Country / Assessors row are the always-visible
-        filter rows in reassessments mode. Everything else (Growth Form,
-        Realm/Movement/Trend, Assessment Criteria / Number of Assessments,
-        Habitat/Threats, Taxonomic revision, Reassessment Triage) lives behind the "More Filters"
-        toggle below. No independently-scrollable panel here: nested
-        scrollbars read as confusing, so this is plain click-to-expand. */}
-    {!isNewAssessments && !panesActive && (
-      <>
-          <button
-            onClick={() => setMoreFiltersOpen(prev => !prev)}
-            className="w-full flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-zinc-700 dark:text-zinc-300 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors"
-          >
-            <svg className={`w-3.5 h-3.5 transition-transform ${moreFiltersOpen ? "rotate-90" : ""}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-            </svg>
-            <span className="shrink-0">More Filters</span>
-            {/* What's inside, in panel order (#523): "More Filters" alone hid
-                Habitat and Threats from anyone who didn't open it. */}
-            <span className="hidden sm:block min-w-0 truncate font-normal text-zinc-400 dark:text-zinc-500">
-              · {[
-                taxaFilteredSpecies.some(s => s.growth_forms?.length) && "Growth form",
-                "Realm", "Movement", "Trend", "Criteria", "Number of assessments",
-                "Habitat", "Threats", "Catalogue of Life match",
-                showPriority && !triageInSidebar && !panesActive && "Reassessment triage",
-              ].filter(Boolean).join(", ")}
-            </span>
-            {moreFiltersActive > 0 && (
-              <span className="shrink-0 ml-1 px-1.5 py-0.5 text-[10px] rounded-full bg-zinc-200 dark:bg-zinc-700 text-zinc-600 dark:text-zinc-300">
-                {moreFiltersActive} active
-              </span>
-            )}
-          </button>
-      </>
-    )}
-
-    <MoreFilters compact={compact} rows={rows} />
-    <TriageOpenButton />
-    </CompactChartsContext.Provider>
+    <MoreFilters rows={rows} />
+    </>
   );
 }

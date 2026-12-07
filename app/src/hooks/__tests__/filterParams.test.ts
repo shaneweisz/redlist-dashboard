@@ -923,6 +923,14 @@ describe("mergeParamsIntoSearch", () => {
     expect(params.get("utm_source")).toBe("newsletter");
   });
 
+  it("drops a retired param from an old link (ui=panes, from when the panes were an option)", () => {
+    const qs = mergeParamsIntoSearch("?taxa=birds&ui=panes&utm_source=newsletter", { ...emptyState, taxa: new Set(["birds"]) });
+    const params = new URLSearchParams(qs);
+    expect(params.has("ui")).toBe(false);
+    expect(params.get("taxa")).toBe("birds");
+    expect(params.get("utm_source")).toBe("newsletter");
+  });
+
   it("with no foreign params, matches buildQs's own output exactly", () => {
     const state = { ...emptyState, taxa: new Set(["birds"]), categories: new Set(["CR", "EN"]) };
     expect(mergeParamsIntoSearch("", state)).toBe(buildQs(state));
@@ -1377,7 +1385,6 @@ const SCHEMA_SAMPLES: { [K in keyof FilterState]: Partial<FilterState> & Pick<Fi
   sortField2: { sortField2: "totalGbif" },
   sortDirection2: { sortField2: "totalGbif", sortDirection2: "asc" },
   mapViewMode: { mapViewMode: "list" },
-  uiMode: { uiMode: "panes" },
   gbifRecordMode: { gbifRecordMode: "georeferenced" },
   gbifChartKey: { gbifChartKey: "pctNew.all" },
   mapSortKey: { mapSortKey: "outdated" },
@@ -1450,7 +1457,10 @@ describe("every schema field", () => {
     // Read, never written: legacy links' `subgroups=`, the `region=` shorthand, and the
     // retired CoL-differences card's params (read as match keys).
     const readOnly = ["subgroups", "region", "colMatch", "colReasons"];
-    expect([...written, ...readOnly].sort()).toEqual([...OWN_PARAM_NAMES].sort());
+    // Neither read nor written, but still the dashboard's to drop from an old
+    // link: `ui=panes`, from when the panes were an option.
+    const retired = ["ui"];
+    expect([...written, ...readOnly, ...retired].sort()).toEqual([...OWN_PARAM_NAMES].sort());
   });
 });
 
