@@ -5978,9 +5978,12 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
    *  entries would otherwise flash the whole plot back between them. */
   function triageCategoryLegend() {
     return (
-        <div className="mt-2 flex flex-wrap gap-x-0.5 gap-y-0.5 text-[11px]" role="group" aria-label="Dot colour: Red List category. Click to filter."
+        <div className="mt-2 flex items-start gap-1 text-[11px]" role="group" aria-label="Dot colour: Red List category. Click to filter."
           onMouseLeave={() => previewOnTriage(null)}>
-          <span className="self-center mr-0.5 text-zinc-400 dark:text-zinc-500">Filter</span>
+          {/* "Filter" a column of its own, the entries wrapping beside it, so
+              one on a second line starts under the first, not under the label. */}
+          <span className="shrink-0 leading-[20px] text-zinc-400 dark:text-zinc-500">Filter</span>
+          <div className="flex flex-wrap gap-x-0.5 gap-y-0.5">
           {triageLegend.map((c) => {
             const active = selectedCategories.has(c);
             const dimmed = selectedCategories.size > 0 && !active;
@@ -6003,9 +6006,13 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
               onMouseEnter={() => previewOnTriage("outdated", (s) => !!s.assessment_date && isOutdated(s.assessment_date, dataAsOf))}
               title="Right of the dashed line: assessed 10+ years ago, the Red List's needs-updating threshold. Click to show only these."
               className={`inline-flex items-center gap-1 px-1 py-px rounded-full border cursor-pointer transition-colors hover:bg-zinc-100 dark:hover:bg-zinc-800 ${isOutdatedSelected ? "border-zinc-400 dark:border-zinc-500 bg-zinc-100 dark:bg-zinc-800 font-semibold text-zinc-900 dark:text-zinc-100" : "border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-400"} ${!isOutdatedSelected && exactFilters.outdated ? "opacity-40" : ""}`}>
-              <span aria-hidden className="h-2.5 border-l border-dashed border-zinc-500" />Needs updating (10+ yrs)
+              {/* The plot's dashed red line, drawn bold enough to read as a key. */}
+              <svg aria-hidden width="4" height="13" className="shrink-0 text-red-600 dark:text-red-400">
+                <line x1="2" y1="0.5" x2="2" y2="12.5" stroke="currentColor" strokeWidth="2" strokeDasharray="3 2" />
+              </svg>Needs updating (10+ yrs)
             </button>
           )}
+          </div>
         </div>
     );
   }

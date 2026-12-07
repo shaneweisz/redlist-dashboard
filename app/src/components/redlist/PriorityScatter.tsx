@@ -372,8 +372,9 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
     const needsFrom = refLine && refLine.at < xHi ? Math.max(xLo, refLine.at) : null;
     if (needsFrom != null) {
       const x0 = sx(needsFrom);
-      // Neutral grey: the category colours (VU yellow, EN orange) stay the only colours.
-      ctx.fillStyle = dark ? "rgba(161, 161, 170, 0.08)" : "rgba(113, 113, 122, 0.06)";
+      // The "red zone": a faint wash, faint enough that the CR and EN dots
+      // (red, orange-red) still stand out on it.
+      ctx.fillStyle = dark ? "rgba(239, 68, 68, 0.09)" : "rgba(239, 68, 68, 0.05)";
       ctx.fillRect(x0, M.top, M.left + plotW - x0, plotH);
     }
 
@@ -426,11 +427,12 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
     ctx.fillText(xTitle, M.left + plotW / 2, HEIGHT - 2);
 
     // The "needs updating" threshold: a dashed line at 10 years, behind the
-    // dots, at the tint's edge (its label is on the x title's line).
+    // dots, at the tint's edge, in red (its key is in the legend).
     if (refLine && refLine.at > xLo && refLine.at < xHi) {
       const x = Math.round(sx(refLine.at)) + 0.5;
       ctx.save();
-      ctx.strokeStyle = "rgba(113, 113, 122, 0.75)";
+      ctx.strokeStyle = dark ? "rgba(248, 113, 113, 0.85)" : "rgba(220, 38, 38, 0.7)";
+      ctx.lineWidth = 1.5;
       ctx.setLineDash([4, 3]);
       ctx.beginPath(); ctx.moveTo(x, M.top); ctx.lineTo(x, M.top + plotH); ctx.stroke();
       ctx.restore();
