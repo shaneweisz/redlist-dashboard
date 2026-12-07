@@ -6910,13 +6910,13 @@ export default function OccurrenceMapRow({
                         </button>
                       )}
                       {/* What is loaded, which the single map says above itself:
-                          the sample is the newest records first, so the map
-                          of the older ones is the emptier until more are in. */}
+                          the two maps divide a sample, and one of them empty
+                          may only mean its records are not loaded yet. */}
                       <span className="whitespace-nowrap text-[11px] text-zinc-500 dark:text-zinc-400">
                         {isFullSample ? (
                           <>All {(georeferencedTotal ?? 0).toLocaleString()} records with coordinates</>
                         ) : (
-                          <>Newest {georeferencedLoadedCount.toLocaleString()} of {(georeferencedTotal ?? 0).toLocaleString()} with coordinates ·{" "}
+                          <>Loaded {georeferencedLoadedCount.toLocaleString()} of {(georeferencedTotal ?? 0).toLocaleString()} with coordinates ·{" "}
                             <button onClick={loadMoreOverall} disabled={loadingMoreOverall} className="underline decoration-dotted hover:decoration-solid disabled:opacity-50">
                               {loadingMoreOverall ? "Loading…" : "load more"}
                             </button></>
