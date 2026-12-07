@@ -4,6 +4,7 @@ import { useCallback, useEffect } from "react";
 import { LuMaximize2, LuMinimize2 } from "react-icons/lu";
 import { CATEGORY_COLORS } from "@/config/taxa";
 import { pageOfIndex, speciesStep } from "@/lib/dashboard/species-step";
+import { speciesRowFacts } from "@/lib/dashboard/values";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { SpeciesDetail } from "@/components/dashboard/SpeciesDetail";
 import { Spinner } from "@/components/dashboard/parts";
@@ -79,9 +80,14 @@ export function OneSpeciesHeader() {
 
 /** The open species' detail, filling the pane. */
 export function OneSpeciesBody() {
-  const { paginatedSpecies, selectedSpeciesKey, sortedSpecies, speciesLoading } = useDashboard();
+  const { activeDetailTab, paginatedSpecies, selectedSpeciesKey, sortedSpecies, speciesDetails, speciesLoading, speciesWide } = useDashboard();
   if (!selectedSpeciesKey) return null;
-  const found = paginatedSpecies.some((p) => p.species_key === selectedSpeciesKey) || sortedSpecies.some((p) => p.species_key === selectedSpeciesKey);
+  const s = paginatedSpecies.find((p) => p.species_key === selectedSpeciesKey) ?? sortedSpecies.find((p) => p.species_key === selectedSpeciesKey);
+  const found = !!s;
+  // At full width the GBIF tab is the map's fullscreen arrangement (the map
+  // and the record list side by side, a divider between them), which fills
+  // the pane's height instead of scrolling in it.
+  const fill = speciesWide && activeDetailTab === "gbif" && !!s && !!speciesRowFacts(s, speciesDetails[s.species_key]?.gbifUrl).gbifSpeciesKey;
   if (!found) {
     return (
       <div className="h-full flex items-center justify-center text-sm text-zinc-500 dark:text-zinc-400">
@@ -89,5 +95,5 @@ export function OneSpeciesBody() {
       </div>
     );
   }
-  return <div data-one-species className="min-h-full flex flex-col bg-zinc-50 dark:bg-zinc-800/30"><SpeciesDetail speciesKey={selectedSpeciesKey} /></div>;
+  return <div data-one-species className={`${fill ? "h-full" : "min-h-full"} flex flex-col bg-zinc-50 dark:bg-zinc-800/30`}><SpeciesDetail speciesKey={selectedSpeciesKey} fill={fill} /></div>;
 }

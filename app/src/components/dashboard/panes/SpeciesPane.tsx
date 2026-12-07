@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { DebouncedSearchInput } from "@/components/redlist/DebouncedSearchInput";
+import { ActiveFilterChips } from "@/components/dashboard/ActiveFilterChips";
 import { Spinner } from "@/components/dashboard/parts";
 import { CHART_SEGMENTED_CLASS, chartSegmentClass } from "@/components/redlist/chart-controls";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
@@ -32,12 +32,53 @@ function SpeciesViewSwitch() {
   );
 }
 
+/** The filters in force, as the classic page's removable pills in one line
+ *  that scrolls sideways, with Clear all (which keeps the taxon) after them.
+ *  The name filter has a pill here too: its field is the table's, and the
+ *  scatter has none. */
+export function PaneFilterChips() {
+  const { clearFiltersKeepingTaxon, filtersBeyondTaxon, handleSearch, searchFilter } = useDashboard();
+  return (
+    <div role="group" aria-label="Active filters" data-filter-strip className="min-w-0 flex-1 flex items-center gap-1.5">
+      <div className="min-w-0 flex-1 flex flex-nowrap items-center gap-1 overflow-x-auto [scrollbar-width:thin] [&_button]:shrink-0 [&_button]:whitespace-nowrap [&_button]:px-2 [&_button]:py-0.5 [&_button]:text-[11px] [&_button_span]:text-[11px]">
+        <ActiveFilterChips grouped={false} omitTaxon />
+        {!!searchFilter && (
+          <button type="button" onClick={() => handleSearch("")} title="Remove the name filter"
+            className="font-medium rounded-full bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 flex items-center gap-1 hover:opacity-80">
+            Name: {searchFilter} <span>×</span>
+          </button>
+        )}
+      </div>
+      {(filtersBeyondTaxon || !!searchFilter) && (
+        <button type="button" onClick={clearFiltersKeepingTaxon} title="Remove every filter; the taxon stays"
+          className="shrink-0 px-1.5 py-0.5 text-[11px] font-medium rounded-full whitespace-nowrap text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800">
+          Clear all
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** The same filters up the species pane's rail: pills to read, not to press
+ *  (the rail around them is one button, which brings the list back). */
+export function RailFilterPills() {
+  const { searchFilter } = useDashboard();
+  return (
+    <div inert aria-hidden data-rail-filters
+      className="min-h-0 flex flex-col items-center gap-1 overflow-hidden [&_button]:shrink-0 [&_button]:[writing-mode:vertical-rl] [&_button]:rotate-180 [&_button]:max-h-36 [&_button]:overflow-hidden [&_button]:whitespace-nowrap [&_button]:px-0.5 [&_button]:py-1.5 [&_button]:text-[11px] [&_button_span]:hidden">
+      <ActiveFilterChips grouped={false} omitTaxon />
+      {!!searchFilter && (
+        <button type="button" className="font-medium rounded-full bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">Name: {searchFilter}</button>
+      )}
+    </div>
+  );
+}
+
 /** The species pane's header row: its name, how many species the filters
- *  leave, the Table | Scatter switch and the name filter. */
+ *  leave, the Table | Scatter switch and those filters. (The name filter is
+ *  in the table, beside its Name heading.) */
 export function SpeciesPaneHeader() {
-  const {
-    handleSearch, searchFilter, singleSpeciesPreview, speciesLoading, totalFiltered,
-  } = useDashboard();
+  const { singleSpeciesPreview, speciesLoading, totalFiltered } = useDashboard();
   return (
     <div className="shrink-0 flex items-center gap-2 min-h-11 px-3 py-1.5 bg-white dark:bg-zinc-900 border-b border-zinc-200 dark:border-zinc-800">
       <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Species</h2>
@@ -45,17 +86,7 @@ export function SpeciesPaneHeader() {
         {speciesLoading && totalFiltered === 0 && !singleSpeciesPreview ? <Spinner className="h-3.5 w-3.5" /> : totalFiltered.toLocaleString()}
       </span>
       <SpeciesViewSwitch />
-      <div className="relative min-w-0 flex-1 max-w-xs ml-auto">
-        <DebouncedSearchInput
-          onSearch={handleSearch}
-          initialValue={searchFilter}
-          placeholder="Filter by name..."
-          className="w-full pl-7 pr-2 py-1 rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 placeholder-zinc-500 dark:placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-zinc-400 dark:focus:ring-zinc-500 text-xs"
-        />
-        <svg className="absolute left-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-zinc-400 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-        </svg>
-      </div>
+      <PaneFilterChips />
     </div>
   );
 }

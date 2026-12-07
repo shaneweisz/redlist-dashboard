@@ -101,11 +101,21 @@ export function SpeciesRow({ s, condensed = false }: { s: Species; condensed?: b
             </div>
           )}
           <div className="min-w-0">
+            {condensed ? (
+              // The compact row has no room beside its count, so the match
+              // flag (opt-in, once a Catalogue of Life match bar is chosen)
+              // follows the name.
+              <span className="flex items-center min-w-0">
+                <span className="italic font-medium text-zinc-900 dark:text-zinc-100 text-xs md:text-sm truncate">{s.scientific_name}</span>
+                {selectedMatch.size > 0 && <span className="shrink-0" onClick={(e) => e.stopPropagation()}><MatchFlag s={s} /></span>}
+              </span>
+            ) : (
             <span
-              className={`italic font-medium text-zinc-900 dark:text-zinc-100 text-xs md:text-sm ${condensed ? "block truncate" : ""}`}
+              className="italic font-medium text-zinc-900 dark:text-zinc-100 text-xs md:text-sm"
             >
               {s.scientific_name}
             </span>
+            )}
             {s.common_name && (
               <div className={`text-zinc-500 dark:text-zinc-400 text-xs truncate ${condensed ? "" : "max-w-[140px] md:max-w-none"}`}>
                 {s.common_name}

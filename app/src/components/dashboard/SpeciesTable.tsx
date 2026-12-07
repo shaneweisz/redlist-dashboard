@@ -59,9 +59,8 @@ export function SpeciesTable({ condensed = false }: { condensed?: boolean } = {}
     return (
       <div className="h-full flex flex-col min-h-0">
         <div data-species-scroll className={`flex-1 min-h-0 overflow-y-auto transition-opacity duration-150 ${speciesLoading && !singleSpeciesPreview ? "opacity-50" : ""}`}>
-          {speciesLoading && assessedSpecies.length === 0 && !singleSpeciesPreview ? (
-            <div className="flex items-center justify-center py-12"><Spinner className="h-6 w-6" /></div>
-          ) : (
+          {/* The table stays up while a list loads: its heading holds the
+              name filter, which must keep its focus. */}
             <table className="w-full table-fixed text-sm">
               <colgroup>
                 <col className="w-8" /><col />
@@ -87,7 +86,23 @@ export function SpeciesTable({ condensed = false }: { condensed?: boolean } = {}
                       </svg>
                     )}
                   </th>
-                  <th className="px-2 py-1.5 text-left">Name</th>
+                  {/* The name filter, beside the heading of the column it searches. */}
+                  <th className="px-2 py-1 text-left">
+                    <div className="flex items-center gap-2">
+                      <span>Name</span>
+                      <div className="relative min-w-0 flex-1 max-w-52 font-normal">
+                        <DebouncedSearchInput
+                          onSearch={handleSearch}
+                          initialValue={searchFilter}
+                          placeholder="Filter by name..."
+                          className="w-full pl-6 pr-2 py-0.5 rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-zinc-400 dark:focus:ring-zinc-500"
+                        />
+                        <svg className="absolute left-1.5 top-1/2 -translate-y-1/2 w-3 h-3 text-zinc-400 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                        </svg>
+                      </div>
+                    </div>
+                  </th>
                   {!isNewAssessments && (
                     <th className={`px-1 text-center ${TH}`} title="Sort by category" onClick={(e) => handleSort("category", e)}>
                       Cat. <SortIndicator field="category" />
@@ -113,12 +128,14 @@ export function SpeciesTable({ condensed = false }: { condensed?: boolean } = {}
               </thead>
               <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
                 {paginatedSpecies.map((s) => <SpeciesRow key={s.species_key} s={s} condensed />)}
+                {speciesLoading && assessedSpecies.length === 0 && !singleSpeciesPreview && (
+                  <tr><td colSpan={columns} className="py-12"><span className="flex justify-center"><Spinner className="h-6 w-6" /></span></td></tr>
+                )}
                 {totalFiltered === 0 && !speciesLoading && (
                   <tr><td colSpan={columns} className="px-4 py-8 text-center text-zinc-500">No species found</td></tr>
                 )}
               </tbody>
             </table>
-          )}
         </div>
         {totalFiltered > 0 && (
           <div className="shrink-0 border-t border-zinc-200 dark:border-zinc-800 text-xs text-zinc-500 dark:text-zinc-400">

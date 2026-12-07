@@ -15,7 +15,9 @@ import { useDashboard } from "@/components/dashboard/DashboardContext";
  *  literature, its Red List assessments, CITES, Catalogue of Life and the
  *  suggested assessors. It is the content only: whatever shows it (the
  *  table's expanded row today) supplies the box. */
-export function SpeciesDetail({ speciesKey }: { speciesKey: string }) {
+/** `fill`: the GBIF tab's map in its fullscreen arrangement, filling the
+ *  height of a box that has one (the panes' species at full width). */
+export function SpeciesDetail({ speciesKey, fill = false }: { speciesKey: string; fill?: boolean }) {
   const {
     activeDetailTab, assessmentHistory, assessmentScope, candidateRole, handleOccurrenceEmpty,
     isNewAssessments, mounted, paginatedSpecies, panesActive, setActiveDetailTab, setCandidateRole, sortedSpecies,
@@ -94,10 +96,10 @@ export function SpeciesDetail({ speciesKey }: { speciesKey: string }) {
             )}
       </div>
       {/* Content — overflow-hidden so child components don't extend past viewport */}
-      <div style={{ overflow: 'hidden', width: '100%' }}>
+      <div style={{ overflow: 'hidden', width: '100%' }} className={fill ? "flex-1 min-h-0" : undefined}>
       {gbifSpeciesKey ? (
         (visitedTabs.has("gbif")) && (
-        <div style={{ display: activeDetailTab === "gbif" ? undefined : "none" }}>
+        <div className={fill ? "h-full" : undefined} style={{ display: activeDetailTab === "gbif" ? undefined : "none" }}>
           {/* nativeCountriesRedList is withheld for Not
               Evaluated species: there is no assessment, so
               `countries` there is derived from the GBIF
@@ -119,6 +121,7 @@ export function SpeciesDetail({ speciesKey }: { speciesKey: string }) {
             previousAssessments={(s.sis_taxon_id ? assessmentHistory[s.sis_taxon_id] : null) ?? s.previous_assessments}
             onEmpty={s.category === "NE" ? handleOccurrenceEmpty : undefined}
             photosRail={panesActive}
+            fullscreen={fill}
             fullscreenLink={!panesActive}
           />
         </div>

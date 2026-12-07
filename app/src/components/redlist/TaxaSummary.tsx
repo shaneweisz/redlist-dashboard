@@ -2305,7 +2305,7 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
               )}
 
               {/* Separator - hide when only "All Species" is selected */}
-              {!selectedTaxa.has("all") && (
+              {(!selectedTaxa.has("all") || fullTable) && (
                 <tr>
                   <td colSpan={visibleColCount} className="p-0">
                     <div className="border-b-2 border-zinc-200 dark:border-zinc-700" />
@@ -2314,7 +2314,7 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
               )}
 
               {/* Per-taxon rows with expandable subgroups */}
-              {selectedTaxa.has("all")
+              {selectedTaxa.has("all") && !fullTable
                 ? null
                 : selectedSubgroups.size > 0 && selectedTaxa.size > 0 && !taxaExpanded && !fullTable
                   ? /* When subgroups are selected, show ancestor breadcrumbs + selected subgroup */
