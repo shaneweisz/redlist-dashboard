@@ -2,7 +2,7 @@
 // by RedListView. (The data is fetched inline in RedListView; this module is the
 // canonical type definition imported across the app.)
 
-import type { MatchKey, CountsKey, DoubtKey, NoteRecord } from "@/lib/gbif-match";
+import type { MatchCase, DoubtKey, NoteRecord } from "@/lib/gbif-match";
 import type { CountNote } from "@/lib/count-note";
 import type { ColRevision } from "@/lib/col-revision";
 
@@ -55,10 +55,9 @@ export interface RedListSpecies {
   bhl_works?: number | null;
   /** Why its count needs a caveat (src/lib/count-note.ts): linked to no CoL species yet, or a flagged match. */
   count_note?: CountNote | null;
-  /** How its count was matched, and what else it counts (src/lib/gbif-match.ts). */
-  match?: MatchKey | null;
-  match_counts_keys?: CountsKey[];
-  /** Every doubt about its match, as bar keys (docs/specs/matching.md, "Doubts"). */
+  /** How CoL holds it (src/lib/gbif-match.ts). */
+  match_case?: MatchCase | null;
+  /** Every doubt about its match, as keys (docs/specs/matching.md, "Doubts"). */
   match_doubt_keys?: DoubtKey[];
   match_other_names?: number | null;
   /** The Red List's authority and listed synonyms, where there is a match note. */

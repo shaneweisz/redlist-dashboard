@@ -1,11 +1,8 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
-import { isFlagged as isMatchFlagged, barLabel, barGroup, assessedHere, checklistBankUrl, type SpeciesMatch } from "@/lib/gbif-match";
-import { ColLink, linkNames, NoMatchLine } from "@/components/redlist/revision-links";
-import { barForReason, acceptedNameSentence, GENUS_DIFFERS_REASON, RENAMED_REASON, REVISION_REASON_SHORT, colUrl, colDatasetUrl, colTaxonUrl, splitSummary, lumpSentence, type SplitSummary, REVISION_CAVEAT, colReleaseNote, type ColRevision } from "@/lib/col-revision";
+import React from "react";
+import { isFlagged as isMatchFlagged, matchLabel, assessedHere, checklistBankUrl, keysOf, SPLIT_OFF, type SpeciesMatch } from "@/lib/gbif-match";
 import COL_RELEASE from "@/config/col-release.json";
-import type { ColProvenance } from "@/app/api/col/provenance/route";
 import { dashboardHref } from "@/hooks/useFilterParams";
 import { SelectableHoverTooltip } from "./tooltips";
 
@@ -20,6 +17,8 @@ export function MatchFlag({ s }: { s: SpeciesMatch & { gbif_species_key?: string
   const redListUrl = s.sis_taxon_id ? `https://www.iucnredlist.org/species/${s.sis_taxon_id}${s.assessment_id ? `/${s.assessment_id}` : ""}` : null;
   const redListName = <><i>{s.scientific_name}</i>{s.redlist_authority ? ` ${s.redlist_authority}` : ""}</>;
   const flagged = isMatchFlagged(s);
+  // The species CoL split off it, not counted here (col-revisions.json).
+  const splitOff = s.col_revision?.splitInto ?? [];
   const cbl = (id: string, label: React.ReactNode) =>
     <a className={link} href={checklistBankUrl(COL_RELEASE.key, id)} target="_blank" rel="noopener noreferrer">{label}</a>;
   // An NE species an assessed one is part of, or shares its name with: a note, not a flag.
@@ -56,13 +55,12 @@ export function MatchFlag({ s }: { s: SpeciesMatch & { gbif_species_key?: string
         {s.col_id && cbl(s.col_id, `This species in CoL (${COL_RELEASE.alias}) ↗`)}
       </div>
     );
-  } else if (s.match === "plain" && !s.match_records?.length && !s.match_doubt_keys?.length) {
-    // One name, accepted under it in CoL, nothing else counted: nothing to explain.
+  } else if (s.match_case === "same" && !s.match_records?.length && !s.match_doubt_keys?.length && !splitOff.length) {
+    // One name, accepted under it in CoL, nothing else counted, nothing split off: nothing to explain.
     return null;
   } else {
-    // Every doubt is a pill of its own, flagged first, then how it was matched and what the count includes.
-    const kinds = [...new Set([...(s.match_doubt_keys ?? []), s.match, ...(s.match_counts_keys ?? [])])]
-      .filter((k): k is NonNullable<typeof k> => !!k && k !== "plain" && k !== "none");
+    // Every doubt is a pill of its own, flagged, then how CoL holds it, and the split-off signal.
+    const kinds = keysOf(s).filter((k) => !k.startsWith("ne_")).sort((a, b) => Number(b.startsWith("f_")) - Number(a.startsWith("f_")));
     const records = s.match_records?.length ? s.match_records
       : s.gbif_species_key ? [{ id: s.gbif_species_key, name: s.scientific_name ?? "", authorship: null, status: "", species: null, role: "counted" as const }] : [];
     const split = records.some(r => r.records != null);
@@ -70,17 +68,17 @@ export function MatchFlag({ s }: { s: SpeciesMatch & { gbif_species_key?: string
     const section = "text-[10px] uppercase tracking-wide text-zinc-400";
     content = (
       <div className="text-left w-[360px] max-w-full divide-y divide-zinc-700">
-        {/* What kind of match: the bar labels, the doubt first. */}
-        <div className="pb-1.5 flex flex-wrap gap-1">
-          {(kinds.length ? kinds : ["plain" as const]).map((k) => {
-            const doubt = barGroup(k) === "flagged";
+        {/* What kind of match: the doubts first, then the case. */}
+        {kinds.length > 0 && <div className="pb-1.5 flex flex-wrap gap-1">
+          {kinds.map((k) => {
+            const doubt = k.startsWith("f_");
             return (
               <span key={k} className={`px-1.5 py-px rounded text-[11px] font-medium ${doubt ? "bg-amber-500/20 text-amber-300" : "bg-zinc-700 text-zinc-200"}`}>
-                {doubt ? "⚑ " : ""}{k === "plain" ? "Matched" : barLabel(k)}
+                {doubt ? "⚑ " : ""}{matchLabel(k)}
               </span>
             );
           })}
-        </div>
+        </div>}
         {/* The Red List side. */}
         <div className="py-1.5">
           <div className={section}>Red List</div>
@@ -112,6 +110,20 @@ export function MatchFlag({ s }: { s: SpeciesMatch & { gbif_species_key?: string
             </div>
           </div>
         )}
+        {/* The species CoL raised out of it, each with the old name that now resolves there: the evidence. */}
+        {splitOff.length > 0 && (
+          <div className="pt-1.5">
+            <div className={section}>{SPLIT_OFF.label}, not counted</div>
+            <ul className="max-h-40 overflow-y-auto space-y-0.5">
+              {splitOff.map(e => (
+                <li key={e.name}>
+                  {e.colId ? cbl(e.colId, <i>{e.name}</i>) : <i>{e.name}</i>}
+                  {e.previousName && <span className="text-[11px] text-zinc-400"> · previously {e.previousColId ? cbl(e.previousColId, <i>{e.previousName}</i>) : <i>{e.previousName}</i>}</span>}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </div>
     );
   }
@@ -121,274 +133,5 @@ export function MatchFlag({ s }: { s: SpeciesMatch & { gbif_species_key?: string
         ? <span className="ml-1 text-amber-600 dark:text-amber-500 cursor-help" aria-label="Flagged match">⚑</span>
         : <span className="ml-1 text-[10px] text-zinc-300 group-hover:text-zinc-500 dark:text-zinc-600 dark:group-hover:text-zinc-400 cursor-help" aria-label="How this count is made">ⓘ</span>}
     </SelectableHoverTooltip>
-  );
-}
-
-// The ≠ tooltip's body. Every species it names links to that species' own
-// Catalogue of Life record — those names are the actionable part ("what is
-// Hedlundia minima?"), and a link per name beats one link on the flag, which
-// could only ever point at a single record.
-/** Provenance per CoL record, cached for the page's lifetime — the tooltip
- *  unmounts on every close, so without this a second hover refetches. */
-const colProvenanceCache = new Map<string, ColProvenance | null>();
-const colProvenanceInFlight = new Map<string, Promise<void>>();
-
-/**
- * Warm the cache for one CoL record. Awaited by the tooltip BEFORE it opens, so
- * the provenance block is there from the first frame rather than appearing a
- * moment later and shoving the panel taller — see SelectableHoverTooltip's
- * `prepare`. Never rejects: a failed lookup caches null and the block is simply
- * absent.
- */
-export function prefetchColProvenance(colId: string): Promise<void> {
-  if (colProvenanceCache.has(colId)) return Promise.resolve();
-  const existing = colProvenanceInFlight.get(colId);
-  if (existing) return existing;
-  const p = fetch(`/api/col/provenance?colId=${encodeURIComponent(colId)}`)
-    .then((r) => (r.ok ? r.json() : null))
-    .catch(() => null)
-    .then((d: ColProvenance | null) => { colProvenanceCache.set(colId, d); })
-    .finally(() => { colProvenanceInFlight.delete(colId); });
-  colProvenanceInFlight.set(colId, p);
-  return p;
-}
-
-/**
- * Warm the cache for every ≠ on the current table page, a few lookups at a
- * time, so a hover opens the panel complete. Uncached, the route takes
- * 0.3-0.75s on prod (three ChecklistBank hops), longer than the tooltip will
- * wait, and a source block landing after the panel opened grew it upward under
- * the pointer. Only runs while the flags are shown (the CoL filter is on),
- * which caps it at one page of rows; `isCancelled` stops a page the reader
- * has already left from queueing more.
- */
-const COL_PROVENANCE_PREFETCH_CONCURRENCY = 3;
-export async function prefetchColProvenanceAll(colIds: string[], isCancelled: () => boolean): Promise<void> {
-  const queue = colIds.filter((id) => !colProvenanceCache.has(id));
-  const worker = async () => {
-    while (queue.length > 0 && !isCancelled()) await prefetchColProvenance(queue.shift()!);
-  };
-  await Promise.all(Array.from({ length: COL_PROVENANCE_PREFETCH_CONCURRENCY }, worker));
-}
-
-/**
- * Where CoL's record came from — scrutiny, source dataset, and the record on the
- * source's own site. Usually `prepare` has already filled the cache before the
- * panel opened. When the lookup outran PREPARE_MAX_WAIT_MS (a cold API route or
- * a slow ChecklistBank), the panel opens without it and this block fills in
- * once the fetch lands: a late reflow beats the source never appearing until
- * the second hover, which is what reading the cache alone did.
- */
-function ColProvenanceBlock({ colId }: { colId: string }) {
-  const [, rerender] = useState(0);
-  useEffect(() => {
-    if (colProvenanceCache.has(colId)) return;
-    let live = true;
-    void prefetchColProvenance(colId).then(() => { if (live) rerender((n) => n + 1); });
-    return () => { live = false; };
-  }, [colId]);
-  const data = colProvenanceCache.get(colId);
-  if (!data) return null;
-  const source = [data.sourceAlias, data.sourceTitle].filter(Boolean).join(": ");
-  // Name only: CoL's scrutinizerDate is a batch timestamp, not the date this
-  // record was vetted, so pairing the two states something untrue.
-  const scrutiny = data.scrutinizer;
-  if (!source && !scrutiny && !data.link) return null;
-
-  const link = (href: string, text: string) => (
-    <a
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-      onClick={(e) => e.stopPropagation()}
-      className="text-blue-300 hover:text-blue-200 underline"
-    >
-      {text}
-    </a>
-  );
-  // The full URL wraps to two or three lines and says less than its host does.
-  let recordHost = "";
-  if (data.link) {
-    try { recordHost = new URL(data.link).hostname.replace(/^www\./, ""); } catch { recordHost = data.link; }
-  }
-
-  // A two-column grid rather than inline text: the label column sizes to the
-  // longest label, so the values line up instead of starting at three different
-  // places.
-  return (
-    <div className="mt-2 pt-2 border-t border-zinc-600/60 grid grid-cols-[max-content_1fr] gap-x-2 gap-y-0.5 text-[11px] text-zinc-400">
-      {scrutiny && (
-        <>
-          {/* Not CoL's own page label, "Taxonomic scrutiny" — that names the
-              activity and reads as a fragment once its date is gone. ColDP
-              defines the field as "the person who is the latest scrutinizer who
-              revised or reviewed the taxonomic concept", which is a person, so
-              the label is a person's. */}
-          <span className="text-zinc-500">Reviewed by:</span>
-          <span>{scrutiny}</span>
-        </>
-      )}
-      {source && (
-        <>
-          <span className="text-zinc-500">Source:</span>
-          <span>{data.sourceKey != null ? link(colDatasetUrl(data.sourceKey), source) : source}</span>
-        </>
-      )}
-      {data.link && (
-        <>
-          <span className="text-zinc-500">Original record:</span>
-          <span>{link(data.link, recordHost)}</span>
-        </>
-      )}
-    </div>
-  );
-}
-
-/** Split-off species per tooltip page. A handful of aggregates run long —
- *  Rubus fruticosus has 73 — and the list names every one of them rather than
- *  standing in for the tail, so it pages instead of growing without bound.
- *  Five keeps the panel to a glanceable height: entries wrap to two lines once
- *  the old name is long, which a page of ten often is. */
-const SPLIT_PAGE_SIZE = 5;
-
-export function RevisionTooltipContent({ flag, name, category }: { flag: ColRevision; name: string; category?: string }) {
-  // Resets to the first page on every open: the panel is only mounted while the
-  // tooltip is up, so there is no stale page to come back to.
-  const [splitPage, setSplitPage] = useState(0);
-  // colLink/linkNames now live in revision-links.tsx, shared with the SSC
-  // panel's Explanation column so the same finding links the same way in both.
-  const colLink = (text: string, colId?: string) => <ColLink text={text} colId={colId} />;
-  // The row's own species is a link too, wherever its name appears in the
-  // sentence — for reasons that name no second species ("provisional",
-  // "extinct flag") it is the only record there is to open, and even where a
-  // second species IS named, "what does CoL say about THIS one" is the question
-  // the flag raises. A lump's lead also names the CoL species the group is filed
-  // under, which is the most useful target in it, so that gets linked too.
-  const linkSubject = (text: string): React.ReactNode => linkNames(text, [
-    { name, href: colTaxonUrl(flag, name) },
-    // For a lump, CoL's accepted name for the shared record — flag.colId IS that
-    // record, so it is the right target even when the name is nobody's own.
-    ...(flag.lumpedUnder && flag.colId ? [{ name: flag.lumpedUnder, href: colUrl(flag.colId) }] : []),
-  ]);
-
-  // A listed group — split-off species, or the other assessments sharing a
-  // lumped CoL record. Both name several species, both page, and in both the
-  // second name on each row is the evidence, so they render the same way.
-  const renderList = (key: string, summary: SplitSummary) => {
-    const pages = Math.ceil(summary.entries.length / SPLIT_PAGE_SIZE);
-    const from = splitPage * SPLIT_PAGE_SIZE;
-    const to = Math.min(from + SPLIT_PAGE_SIZE, summary.entries.length);
-    const step = (delta: number) => (e: React.MouseEvent) => {
-      e.preventDefault();
-      e.stopPropagation();
-      setSplitPage((p) => Math.min(pages - 1, Math.max(0, p + delta)));
-    };
-    const arrow = "px-1 text-zinc-300 hover:text-white disabled:text-zinc-600 disabled:hover:text-zinc-600";
-    return (
-      <span key={key}>
-        {linkSubject(summary.lead)}
-        <ul className="mt-1 space-y-0.5">
-          {summary.entries.slice(from, to).map((e) => (
-            <li key={e.name} className="flex gap-1.5">
-              <span aria-hidden className="text-zinc-500">•</span>
-              <span>
-                {colLink(e.name, e.colId)}
-                {e.category && <span className="text-zinc-400"> ({e.category})</span>}
-                {/* The old infraspecific name that now resolves to this species
-                    IS the evidence for the split, and CoL only shows it from
-                    this side — so link it too. */}
-                {e.previousName && (
-                  <span className="text-zinc-400"> — previously {colLink(e.previousName, e.previousColId)}</span>
-                )}
-              </span>
-            </li>
-          ))}
-        </ul>
-        {summary.entries.length > SPLIT_PAGE_SIZE && (
-          <div className="mt-1.5 flex items-center gap-1 text-[11px] text-zinc-400">
-            <button type="button" onClick={step(-1)} disabled={splitPage === 0} className={arrow} aria-label="Previous species">‹</button>
-            <span>{from + 1}–{to} of {summary.entries.length}</span>
-            <button type="button" onClick={step(1)} disabled={splitPage >= pages - 1} className={arrow} aria-label="More species">›</button>
-          </div>
-        )}
-      </span>
-    );
-  };
-
-  // The three signals are independent, so each renders on its own terms — a
-  // lumped species no longer carries a `reason` at all (see revisionReasons),
-  // which is why the lump list can't hang off one.
-  //
-  // Each carries the code it came from so the block can be headed with the same
-  // label the chart uses. Without it the tooltip states a finding without saying
-  // which finding, and a reader who filtered by a bar has no way to tell which
-  // sentence is the one they clicked.
-  const sentences: { code: string; node: React.ReactNode }[] = [];
-  const lump = lumpSentence(flag, name, category);
-  if (lump) {
-    sentences.push({ code: "lumped", node: (
-      <span key="lump">
-        {lump.before}
-        {lump.members.map((m, i) => (
-          <React.Fragment key={m.name}>
-            {i > 0 && (i === lump.members.length - 1 ? " and " : ", ")}
-            {colLink(m.name, m.colId)}
-            {m.category && <span className="text-zinc-400"> ({m.category})</span>}
-          </React.Fragment>
-        ))}
-        {lump.mid}
-        {lump.under && <>{", "}{colLink(lump.under.name, lump.under.colId)}</>}
-        {lump.after}
-      </span>
-    ) });
-  }
-  // NOT `else`: see revisionSentences. A species can be lumped AND carry a
-  // no-match reason, and its tooltip has to show every finding its own flag is
-  // filterable by, or a bar returns a row that never explains itself.
-  if (flag.reason != null && !(lump && flag.reason === "lumped")) {
-    sentences.push({ code: flag.reason, node: (
-      <span key="no-match">
-        <NoMatchLine
-          flag={flag}
-          subject={name}
-          extraTargets={flag.lumpedUnder && flag.colId ? [{ name: flag.lumpedUnder, href: colUrl(flag.colId) }] : []}
-        />
-      </span>
-    ) });
-  }
-  const accepted = acceptedNameSentence(flag, name);
-  if (accepted) {
-    sentences.push({ code: flag.genusDiffers ? GENUS_DIFFERS_REASON : RENAMED_REASON, node: (
-      <span key="accepted">
-        {linkSubject(accepted.before)}
-        {colLink(accepted.detail, flag.acceptedColId)}
-        {accepted.after}
-      </span>
-    ) });
-  }
-  const split = splitSummary(flag, name);
-  if (split) sentences.push({ code: "split", node: renderList("split", split) });
-
-  return (
-    <>
-      {/* One block per signal: a species can be both lumped and split, and the
-          two are separate findings rather than one running sentence. */}
-      <div className="space-y-2.5">
-        {sentences.map(({ code, node }, i) => (
-          <div key={i}>
-            <div className="text-[10px] font-semibold uppercase tracking-wide text-violet-300/90">
-              {/* The BAR's words, not the reason's: a reader who filtered by
-                  "No 1:1 CoL match" has to recognise the block it returned.
-                  The sentence under it still gives the specific reason. */}
-              {barForReason(code)?.label ?? REVISION_REASON_SHORT[code] ?? code}
-            </div>
-            <div className="mt-0.5">{node}</div>
-          </div>
-        ))}
-      </div>
-      <p className="mt-2 text-[11px] italic leading-snug text-zinc-400">{REVISION_CAVEAT}</p>
-      <p className="mt-1 text-[11px] italic leading-snug text-zinc-400">{colReleaseNote(COL_RELEASE)}</p>
-      {flag.colId && <ColProvenanceBlock colId={flag.colId} />}
-    </>
   );
 }

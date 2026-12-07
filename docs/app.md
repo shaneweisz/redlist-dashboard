@@ -35,7 +35,6 @@ No route reads the Red List database: that only happens in the sync. Supabase ho
 |---|---|---|
 | `/api/redlist/taxa-breakdown-live` | parquet: the three col-*, species/, assessed, assessment_link, taxa | the breakdown popover on a live drill-down node |
 | `/api/redlist/col-taxon-ids-live` | parquet: taxa | the popover's CoL links (split out so the breakdown doesn't wait on it) |
-| `/api/col/provenance` | ChecklistBank | a species' CoL source line |
 
 ### Search
 
@@ -48,7 +47,7 @@ No route reads the Red List database: that only happens in the sync. Supabase ho
 
 These routes ask GBIF's live API, which re-indexes against a newer CoL release a few times a year, between our syncs. So each asks with `liveGbifKeys(key)` (`src/lib/gbif-live-keys.ts`): when GBIF's matcher runs a newer release than our data, both our id and the id GBIF's matcher gives our name there, if that answer really is our name (a respelling allowed; another author's accepted species not). GBIF ORs the two, so a species' records are found while GBIF is still re-filing them, and after. Links to gbif.org go through `/api/gbif-link` for the same reason. Nothing in the sync is involved.
 
-An assessed species linked to no CoL species yet (waiting in the sync's match queue) carries `count_note = 'unlinked'` in `assessed.parquet`: nothing is counted, so Total and New GBIF show a dash with the reason on hover (`src/lib/count-note.ts`), not a 0 that reads as "no records exist".
+An assessed species the rules link to no CoL species carries `count_note = 'unlinked'` in `assessed.parquet`: nothing is counted, so Total and New GBIF show a dash with the reason on hover (`src/lib/count-note.ts`), not a 0 that reads as "no records exist".
 
 | Route | Reads | Called by |
 |---|---|---|

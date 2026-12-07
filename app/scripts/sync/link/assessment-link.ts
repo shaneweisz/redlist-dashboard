@@ -31,11 +31,12 @@
  *                  synonym, other spelling | lumped, unassessed | lumped, assessed | split;
  *                  a covered row's, the record's CoL status
  *   match_description  the row in a sentence, with names, authors and ids
- *   to_review      why a person needs to look (the queue), on the primary row
  *   match_note, match_records  for a match that isn't plain: why, in sentences, and the CoL records named
+ *   match_case     on the primary row, how CoL holds the species (caseOf; docs/specs/matching.md "Cases"):
+ *                  same name | different genus | renamed | lumped | split | another assessment | no match
  */
 
-import { sameName } from "./name-rules";
+import { orthographicallySame, sameName } from "./name-rules";
 import { oneOwnerPerUsage, type LinkRow } from "./rules";
 import { selectEvery, type ColRecord, type ColSpecies, type Selected, type Selection, type SpeciesInput } from "./select";
 import { loadInputs } from "./select-inputs";
@@ -50,7 +51,6 @@ export interface LinkSummary {
   unlinked: number;
   steps: Record<string, number>;
   doubts: Record<string, number>;
-  queue: Record<string, number>;
 }
 
 const status = (s: string | null) => (s ?? "").toLowerCase().replace(/_/g, " ");
@@ -74,6 +74,9 @@ export async function buildLink(
   const root = await partOfRoots(conn, T.taxa, partOf);
 
   const links: LinkRow[] = [];
+  // The CoL species each taken record leads to, by id: caseOf compares its name with the Red List's.
+  const colSpeciesName = new Map<string, string>();
+  for (const sel of selections) for (const x of sel.selected) if (x.record.species) colSpeciesName.set(x.record.species.id, x.record.species.name);
   const notes = new Map<number, { note: string; records: NoteRecord[] }>();
   for (const sel of selections) {
     const sp = species.get(sel.sis)!;
@@ -95,13 +98,20 @@ export async function buildLink(
     l.match_description = `${l.match_description ?? ""} Counts nothing: ${o ? `${species.get(o)?.name ?? "?"} (SIS ${o})` : "another assessed species"} claims the same record.`.trim();
   }
 
+  // The case is read from the rows as they stand after the one-owner pass, which
+  // can turn a taken record into a duplicate.
+  const rowsBySis = new Map<number, LinkRow[]>();
+  for (const l of links) rowsBySis.set(l.sis_taxon_id, [...(rowsBySis.get(l.sis_taxon_id) ?? []), l]);
+  const cases = new Map([...rowsBySis].map(([sis, rs]) => [sis, caseOf(rs, species.get(sis)!.name, colSpeciesName)]));
+
   await writeTable(conn, "link_rows", { sis_taxon_id: "BIGINT", role: "VARCHAR", relation: "VARCHAR", col_species_id: "VARCHAR", col_taxon_id: "VARCHAR",
     counts: "VARCHAR", method: "VARCHAR", basis: "VARCHAR", step: "INTEGER", doubts: "VARCHAR",
-    match_reason: "VARCHAR", col_treatment: "VARCHAR", match_description: "VARCHAR", to_review: "VARCHAR", counted: "BOOLEAN",
-    match_note: "VARCHAR", match_records: "VARCHAR" },
+    match_reason: "VARCHAR", col_treatment: "VARCHAR", match_description: "VARCHAR", counted: "BOOLEAN",
+    match_note: "VARCHAR", match_records: "VARCHAR", match_case: "VARCHAR" },
     links.map((l) => {
       const n = l.role === "primary" ? notes.get(l.sis_taxon_id) : undefined;
-      return { ...l, counts: l.counted ? counts(l.relation) : "nothing", match_note: n?.note ?? null, match_records: n ? JSON.stringify(n.records) : null };
+      return { ...l, counts: l.counted ? counts(l.relation) : "nothing", match_note: n?.note ?? null, match_records: n ? JSON.stringify(n.records) : null,
+        match_case: l.role === "primary" ? cases.get(l.sis_taxon_id)! : null };
     }));
   await conn.run(`COPY (SELECT * FROM link_rows ORDER BY sis_taxon_id, role DESC, col_species_id) TO ${lit(output(out.link))} (FORMAT parquet, COMPRESSION zstd)`);
 
@@ -112,11 +122,46 @@ export async function buildLink(
     unlinked: primary.filter((l) => !l.col_species_id).length,
     steps: tally(selections.map((s) => String(s.step))),
     doubts: tally(selections.flatMap((s) => s.doubts)),
-    queue: Object.fromEntries(Object.entries(tally(primary.map((l) => l.to_review?.replace(/ \(.*\)$/, "") ?? null))).sort((a, b) => b[1] - a[1])),
   };
-  const listed = primary.filter((l) => l.to_review).length;
-  console.log(`   steps ${Object.entries(summary.steps).map(([k, v]) => `${k}: ${v.toLocaleString()}`).join(", ")}; ${listed.toLocaleString()} listed for review`);
+  const doubted = selections.filter((s) => s.doubts.length > 0).length;
+  console.log(`   steps ${Object.entries(summary.steps).map(([k, v]) => `${k}: ${v.toLocaleString()}`).join(", ")}; ${doubted.toLocaleString()} with doubts, ${summary.unlinked.toLocaleString()} unlinked`);
   return summary;
+}
+
+/**
+ * How CoL holds a species, from its link rows: the first that applies.
+ *   - nothing taken (no is, part of or split into record): "another assessment" when a
+ *     record was refused or another assessed species owns it, else "no match";
+ *   - a split-into record: "split";
+ *   - no is record: "lumped" (only records under its own name count);
+ *   - the is record's CoL species has the Red List name up to the codes' spelling
+ *     rules (nanus / nana), or the primary record was found as a spelling variant
+ *     and CoL holds it as accepted or as a spelling of it: "same name";
+ *   - that species keeps the epithet, by the same rules, under another genus:
+ *     "different genus";
+ *   - else "renamed".
+ * The first is record that counts decides the name: the primary's, unless the
+ * one-owner pass gave its record to another species, so a covered duplicate's
+ * name never overrides the primary's.
+ */
+export function caseOf(rows: LinkRow[], redListName: string, colSpeciesName: Map<string, string>): string {
+  if (!rows.some((r) => r.relation === "is" || r.relation === "part of" || r.relation === "split into")) {
+    return rows.some((r) => r.relation === "refused" || r.relation === "duplicate") ? "another assessment" : "no match";
+  }
+  if (rows.some((r) => r.relation === "split into")) return "split";
+  const is = rows.find((r) => r.relation === "is");
+  if (!is) return "lumped";
+  const name = is.col_species_id ? colSpeciesName.get(is.col_species_id) : undefined;
+  // Every is record leads to a CoL species (select.ts): one that doesn't is a bug, not a case.
+  if (!name) throw new Error(`caseOf: ${redListName}'s is record ${is.col_taxon_id} leads to no CoL species`);
+  if (sameName(name, redListName) || orthographicallySame(name, redListName)) return "same name";
+  // A spelling the codes' rules don't fold (catesbeianus / catesbeiana), which the matcher found as one and CoL keeps as it.
+  if (is.role === "primary" && (is.col_treatment === "synonym, other spelling"
+    || (is.col_treatment === "accepted" && is.match_reason?.startsWith("spelling variant")))) return "same name";
+  // The CoL epithet under the Red List's genus: one name with it, so only the genus differs.
+  const [genus] = redListName.trim().split(/\s+/);
+  const epithet = name.trim().split(/\s+/).slice(1).join(" ");
+  return epithet && orthographicallySame(`${genus} ${epithet}`, redListName) ? "different genus" : "renamed";
 }
 
 /** One species' rows: its records (the first the primary row), then candidate rows. */
@@ -141,9 +186,9 @@ export function speciesRows(sel: Selection, sp: SpeciesInput, root: Map<string, 
   const doubts = sel.doubts.length ? sel.doubts.join(";") : null;
   const steps = sel.selected.filter((x) => x.basis !== "synonym");
   const primaryRecord = steps[0]?.record ?? null;
-  const base = { sis_taxon_id: sel.sis, step: null as number | null, doubts: null as string | null, to_review: null as string | null };
+  const base = { sis_taxon_id: sel.sis, step: null as number | null, doubts: null as string | null };
 
-  const primaryFields = { ...base, role: "primary" as const, step: sel.step, doubts, to_review: sel.toReview };
+  const primaryFields = { ...base, role: "primary" as const, step: sel.step, doubts };
   if (!primaryRecord) {
     out.push({ ...primaryFields, col_species_id: null, col_taxon_id: null, relation: "none", method: "unmatched", basis: null,
       match_reason: sel.reason ?? "no candidate", col_treatment: null,
@@ -232,7 +277,7 @@ function nothingDescription(sel: Selection, sp: SpeciesInput): string {
   if (sel.reason === "informal or qualified name") return `${sp.name}${sp.authority ? ` ${sp.authority}` : ""} is an informal or qualified name; nothing is counted.`;
   const m = sp.match;
   const said = !m?.answer ? "The matcher found no CoL record" : `The matcher answered ${fmt(m.answer)}, ${status(m.answer.rank)}`;
-  return `${said}, and no CoL species record has the name. Waiting: ${sel.toReview ?? "no candidate"}.`;
+  return `${said}, and no CoL species record has the name. Nothing is counted.`;
 }
 
 /** A CoL record a match note names, for the app to link to. */

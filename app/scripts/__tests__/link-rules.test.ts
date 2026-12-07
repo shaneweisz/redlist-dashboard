@@ -8,7 +8,7 @@ import { oneOwnerPerUsage, type LinkRow } from "../sync/link/rules";
 
 const row = (sis: number, taxon: string, over: Partial<LinkRow> = {}): LinkRow => ({
   sis_taxon_id: sis, role: "primary", col_species_id: taxon, col_taxon_id: taxon, relation: "is", method: "accepted", basis: "matcher",
-  step: 3, doubts: null, match_reason: null, col_treatment: null, match_description: null, to_review: null,
+  step: 3, doubts: null, match_reason: null, col_treatment: null, match_description: null,
   counted: true, ...over,
 });
 const owner = (links: LinkRow[], flagged: number[] = [], exact: number[] = []) => {

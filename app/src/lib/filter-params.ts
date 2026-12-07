@@ -18,6 +18,7 @@ import { ALL_HABITAT_SEASONS, ALL_HABITAT_IMPORTANCE, ALL_HABITAT_SUITABILITY } 
 import { parseSpeciesParam } from "@/lib/species-row-key";
 import { prettifyQs } from "@/lib/query-string";
 import { DEFAULT_GBIF_RECORD_MODE, GBIF_RECORDS_PARAM, parseGbifRecordMode, type GbifRecordMode, GBIF_RANGE_KEYS, GBIF_RANGE_PARAM, GBIF_CHART_PARAM, DEFAULT_GBIF_CHART_KEY, parseGbifChartKey, type GbifRangeKey, type GbifRanges } from "@/lib/gbif-records";
+import { migrateMatchKeys } from "@/lib/gbif-match";
 
 // --- Types ---
 
@@ -497,16 +498,18 @@ export const FILTER_SCHEMA = {
   // the opt-out ("all"). Absent/unrecognised therefore means threatened.
   threatsScope: choice("threatsScope", ["all"], "threatened", { role: "filter", tracked: ["threat_scope", "recorded"] }) as Param<ThreatsScope>,
   criteria: valueSet("criteria", { role: "filter", tracked: ["criteria", "recorded"] }),
-  // Catalogue of Life match state — "flagged" = no clean 1:1 CoL match (a
-  // possible taxonomic revision since the assessment), "clean" = its mirror
-  // image. Any other/missing value means no filter. colReasons narrows
-  // "flagged" to specific reasons (see lib/col-revision.ts); it implies
-  // flagged on its own, so the two are independent params, like
-  // habitat/habitatBreadth.
-  colMatch: choice("colMatch", ["flagged", "clean"], null, { role: "filter", tracked: ["col_match", "recorded"] }),
-  colReasons: valueSet("colReasons", { role: "filter", tracked: ["col_match_reason", "withheld"] }),
-  // GBIF match filter (lib/gbif-match.ts): bar keys, or "unconfirmed"/"confirmed".
-  match: valueSet("match", { role: "filter", tracked: ["gbif_match", "recorded"] }),
+  // GBIF match filter (lib/gbif-match.ts): cases, the split-off signal, doubts,
+  // or "flagged". Also reads a link made before the cases (old match keys, and
+  // the retired CoL-differences card's colMatch/colReasons) as today's keys;
+  // the next write drops those params.
+  match: custom<Set<string>>({
+    names: ["match", "colMatch", "colReasons"],
+    role: "filter",
+    tracked: [{ param: "match", event: "gbif_match", values: "recorded" }],
+    parse: (p) => migrateMatchKeys((p.get("match") ?? "").split(",").filter(Boolean),
+      (p.get("colReasons") ?? "").split(",").filter(Boolean), p.get("colMatch")),
+    write: (p, value) => { if (value.size > 0) p.set("match", [...value].join(",")); },
+  }),
   habitat: valueSet("habitat", { role: "filter", tracked: ["habitat", "recorded"] }),
   // Habitat breadth: "specialist" = exactly one known coarse habitat category,
   // "generalist" = two or more. Any other/missing value means no filter.

@@ -5,7 +5,6 @@ import { useMemo, useCallback } from "react";
 import { newMatchTally, tallyMatch } from "@/lib/gbif-match";
 import { inPlaces, placesOf } from "@/lib/fao-areas";
 import { assessmentCountBucket } from "@/lib/species-filters";
-import { newRevisionTally, tallyRevision } from "@/lib/col-revision";
 import { parseCriteriaCodes } from "@/lib/criteria";
 import { parseHabitatEntries, coarseKnownCategories } from "@/lib/habitat-filter";
 import { isOutdated } from "@/lib/outdated";
@@ -27,8 +26,8 @@ export function useChartData(input: DashboardFiltersState & DashboardSpeciesStat
     getSpeciesFacilitators, getSpeciesInstitutions, getSpeciesReviewers, habitatBreadth,
     habitatImportanceActive, habitatSeasonsActive, habitatSuitabilityActive, isNewAssessments,
     matchesAssessorsFilter, matchesContributorsFilter, matchesFacilitatorsFilter, matchesFilters,
-    matchesGbifFilters, matchesGbifMatch, matchesInstitutionsFilter, matchesPriorityBox,
-    matchesReviewersFilter, matchesRevisionOnly, matchesSearch, moreFiltersOpen, selectedCountries,
+    matchesGbifFilters, matchesInstitutionsFilter, matchesPriorityBox,
+    matchesReviewersFilter, matchesSearch, moreFiltersOpen, selectedCountries,
     selectedHabitatImportance, selectedHabitatSeasons, selectedHabitatSuitability, setSelectedCountries,
     taxaFilteredSpecies, taxaFilteredSpeciesBase, threatsScope,
   } = input;
@@ -219,36 +218,15 @@ export function useChartData(input: DashboardFiltersState & DashboardSpeciesStat
     return { criteriaCounts: counts, criteriaTotal: total };
   }, [taxaFilteredSpecies, matchesFilters]);
 
-  // Taxonomic-revision counts: apply every filter EXCEPT this chart's own two
-  // (colMatch/colReasons — hence no matchesColFilter here), so each reason bar
-  // stays visible and comparable once one of them is picked, and the
-  // Flagged/Clean toggle keeps showing what it WOULD select. Same
-  // "cross-filter, minus my own axis" rule as threatCounts/criteriaCounts.
-  //
-  // The six no-match reasons partition their own set, but "Split" is an
-  // orthogonal property, so the seven bars together don't partition the flagged
-  // species — see RevisionTally for why forcing them to would be worse. The
-  // tally carries the overlap so the card can show the arithmetic rather than
-  // leave a 1.5% gap for someone to find. Species-level totals DO partition:
-  // flagged + clean is every in-view species.
-  const colTally = useMemo(() => {
-    const tally = newRevisionTally();
-    taxaFilteredSpecies.forEach(s => {
-      if (!matchesFilters(s, SKIP_REVISION) || !matchesGbifMatch(s)) return;
-      tallyRevision(tally, s.col_revision);
-    });
-    return tally;
-  }, [taxaFilteredSpecies, matchesFilters, matchesGbifMatch]);
-
   // GBIF matching reconciliation counts: every filter except the card's own.
   const matchTally = useMemo(() => {
     const tally = newMatchTally();
     taxaFilteredSpecies.forEach(s => {
-      if (!matchesFilters(s, SKIP_REVISION) || !matchesRevisionOnly(s)) return;
+      if (!matchesFilters(s, SKIP_REVISION)) return;
       tallyMatch(tally, s);
     });
     return tally;
-  }, [taxaFilteredSpecies, matchesFilters, matchesRevisionOnly]);
+  }, [taxaFilteredSpecies, matchesFilters]);
 
   // Habitat counts: apply all filters EXCEPT habitat (all 4 dimensions — code
   // selection, specialists/major/resident toggles — so the drill-down counts and
@@ -374,7 +352,7 @@ export function useChartData(input: DashboardFiltersState & DashboardSpeciesStat
   return {
     assessmentCountData, describedYearData, countryStatsForMap, countryStatsForMapTotal, realmCounts,
     populationTrendCounts, movementPatternCounts, growthFormCounts, threatCounts, threatTotal,
-    criteriaCounts, criteriaTotal, colTally, matchTally, habitatCounts, habitatTotal, handleRegionsChange,
+    criteriaCounts, criteriaTotal, matchTally, habitatCounts, habitatTotal, handleRegionsChange,
     creditChartData,
   };
 }

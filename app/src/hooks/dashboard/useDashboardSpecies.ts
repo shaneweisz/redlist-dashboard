@@ -8,7 +8,6 @@ import { inPlaces } from "@/lib/fao-areas";
 import { matchesYearRanges, matchesAssessmentYears, creditNames as creditNamesOf } from "@/lib/species-filters";
 import { speciesMatchesNode, findNode, matchesBreakdownName } from "@/lib/taxonomy-utils";
 import { search } from "@/lib/search-shards/client";
-import { matchesRevisionFilter } from "@/lib/col-revision";
 import { type RedListSpecies } from "@/hooks/useRedListSpeciesQuery";
 import { useTaxonPhoto } from "@/hooks/useTaxonPhoto";
 import { isOutdated } from "@/lib/outdated";
@@ -24,8 +23,8 @@ import { type SynInfo } from "@/hooks/dashboard/types";
  *  the charts and table share, and which species is open on which tab. */
 export function useDashboardSpecies(input: DashboardFiltersState) {
   const {
-    breakdownFilter, cache, colMatch, dataAsOf, exactFilters, gbifRanges, gbifRecordMode, isNewAssessments,
-    onCountryView, onHome, searchFilter, selectedAssessmentYears, selectedAssessors, selectedColReasons,
+    breakdownFilter, cache, dataAsOf, exactFilters, gbifRanges, gbifRecordMode, isNewAssessments,
+    onCountryView, onHome, searchFilter, selectedAssessmentYears, selectedAssessors,
     selectedContributors, selectedCountries, selectedDescribedYears, selectedFacilitators,
     selectedInstitutions, selectedMatch, selectedReviewers, selectedRow, selectedSubgroups, selectedTaxa,
     setSpeciesParam, setTabParam, speciesApiUrl, taxonRank, triageInSidebar, triageSidebarCollapsed,
@@ -309,24 +308,10 @@ export function useDashboardSpecies(input: DashboardFiltersState) {
     () => ({ assessors: assessorTest, reviewers: reviewerTest, facilitators: facilitatorTest, contributors: contributorTest, institutions: institutionTest }),
     [assessorTest, reviewerTest, facilitatorTest, contributorTest, institutionTest]);
 
-  // Possible-taxonomic-revision filter (#col-match): `colMatch` is the coarse
-  // toggle — "flagged" = this species has no clean 1:1 Catalogue of Life match,
-  // "clean" = it does — and `selectedColReasons` narrows the flagged bucket to
-  // specific reasons (lumped, subspecies, not-in-checklist…). Selecting a reason
-  // implies flagged, so it doesn't need the toggle set as well. Same shape as
-  // habitatBreadth + selectedHabitat.
-  const matchesRevisionOnly = useCallback(
-    (s: Species): boolean => matchesRevisionFilter(s.col_revision, colMatch, selectedColReasons),
-    [colMatch, selectedColReasons],
-  );
-  // The GBIF matching reconciliation card's filter (lib/gbif-match.ts) rides on the same axis
-  // ("revision", in speciesFilter), so every chart's cross-filter applies it; each card's own
-  // tally skips the axis and applies the other card's half, which is what these two are for.
+  // The GBIF matching reconciliation card's filter (lib/gbif-match.ts), the "revision" axis of
+  // speciesFilter: every chart's cross-filter applies it, and the card's own tally skips it.
   const matchesGbifMatch = useCallback((s: Species): boolean => matchesMatchFilter(s, selectedMatch), [selectedMatch]);
 
-  // Is either half of that filter active? The ≠ marker on a species row keys off
-  // this — see the row itself for why the flag is opt-in rather than always on.
-  const colFilterActive = colMatch != null || selectedColReasons.size > 0;
 
   // Lazy assessment-history cache, keyed by sis_taxon_id. The species list no
   // longer carries the full history array; it's fetched when a detail row opens.
@@ -472,7 +457,7 @@ export function useDashboardSpecies(input: DashboardFiltersState) {
     describedYearBucket, matchesDescribedYearFilter, getSpeciesAssessors, getSpeciesReviewers,
     getSpeciesFacilitators, getSpeciesContributors, getSpeciesInstitutions, yearsChartMode,
     setYearsChartMode, YEARS_PAGE_SIZE, yearsPage, setYearsPage, assessorTest, reviewerTest,
-    facilitatorTest, institutionTest, creditTests, matchesRevisionOnly, matchesGbifMatch, colFilterActive,
+    facilitatorTest, institutionTest, creditTests, matchesGbifMatch,
     assessmentHistory, setAssessmentHistory, synonymsBySpecies, setSynonymsBySpecies, selectedSpeciesKey,
     activeDetailTab, visitedTabs, urlSpeciesHandledRef, setSelectedSpeciesKey, setActiveDetailTab,
     handleOccurrenceEmpty, singleSpeciesPreview,

@@ -25,7 +25,7 @@ const resolve = <T,>(updater: Updater<T>, prev: T): T =>
  * history entry.
  */
 export type PlainField = Exclude<keyof FilterState,
-  | "viewMode" | "layoutMode" | "originLayout" | "taxa" | "subgroups" | "assessmentScope" | "colMatch"
+  | "viewMode" | "layoutMode" | "originLayout" | "taxa" | "subgroups" | "assessmentScope"
   | "species" | "tab" | "sortField" | "sortDirection" | "sortField2" | "sortDirection2"
   | "gbifRanges" | "mapSortKey" | "mapSortDirection" | "triageKey" | "triageNeMode" | "triageGroup">;
 
@@ -244,16 +244,6 @@ export function useFilterParams() {
     [change]
   );
 
-  const setColMatch = useCallback(
-    (value: FilterState["colMatch"]) => change((prev) => (
-      // Leaving the flagged bucket makes a reason narrowing meaningless, so
-      // clear it rather than leaving an invisible filter behind a toggle the
-      // user just switched off.
-      { ...prev, colMatch: value, colReasons: value === "flagged" ? prev.colReasons : new Set<string>() }
-    ), false),
-    [change]
-  );
-
   // A view of different data rather than a filter, so Clear all keeps it (like layout).
   const setAssessmentScope = useCallback(
     (value: string | null) => change((prev) => {
@@ -291,7 +281,6 @@ export function useFilterParams() {
   const setSelectedThreats = useFieldSetter(change, "threats");
   const setThreatsScope = useFieldSetter(change, "threatsScope");
   const setSelectedCriteria = useFieldSetter(change, "criteria");
-  const setColReasons = useFieldSetter(change, "colReasons");
   const setMatch = useFieldSetter(change, "match");
   const setSelectedHabitat = useFieldSetter(change, "habitat");
   const setHabitatBreadth = useFieldSetter(change, "habitatBreadth");
@@ -431,8 +420,6 @@ export function useFilterParams() {
     selectedThreats: state.threats,
     threatsScope: state.threatsScope,
     selectedCriteria: state.criteria,
-    colMatch: state.colMatch,
-    selectedColReasons: state.colReasons,
     selectedMatch: state.match ?? new Set<string>(),
     selectedHabitat: state.habitat,
     habitatBreadth: state.habitatBreadth,
@@ -461,8 +448,6 @@ export function useFilterParams() {
     mapSortKey: state.mapSortKey,
     mapSortDirection: state.mapSortDirection,
 
-    setColMatch,
-    setColReasons,
     setMatch,
     setViewMode,
     setLayoutMode,

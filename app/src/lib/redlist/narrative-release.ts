@@ -13,7 +13,7 @@
  *   npm run upload-narratives-to-r2 # writes narratives/<release>/
  *   …then change the line below, in the same PR.
  */
-export const NARRATIVE_RELEASE = "2026-1";
+export const NARRATIVE_RELEASE = "2026-2";
 
 /** Where a narrative parquet lives in the data bucket, for this release. */
 export function narrativeKey(name: string): string {

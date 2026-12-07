@@ -51,6 +51,7 @@ const KINGDOM_NAME: Record<string, string> = {
   C: "Chromista",
   F: "Fungi",
   P: "Plantae",
+  Z: "Protozoa",
 };
 
 /**
@@ -97,6 +98,10 @@ const RETIRED_NAMES: Record<string, { resolveAs?: string; coveredBy?: string; wh
   HETEROKONTOPHYTA: {
     resolveAs: "Phaeophyceae",
     why: "IUCN's phylum for brown algae; CoL's equivalent is Ochrophyta, but every assessed species in this group is class Phaeophyceae, which is what the group actually means",
+  },
+  MYXOGASTREA: {
+    resolveAs: "Myxomycetes",
+    why: "IUCN's class for the plasmodial slime moulds; CoL calls it Myxomycetes, where both assessed species (Badhamia calcaripes, Didymium aquatile) sit",
   },
 };
 

@@ -5,8 +5,8 @@
  * `name` is the assessed species' IUCN name. Cases about the Not Evaluated
  * list name the CoL species to look for in `expect.neListed`.
  *
- * `confirmed` is the releases a case last passed on, and on which its `why` was
- * checked: where that why no longer (fully) holds there, it ends with an update. A case failing on those same releases is a regression in the code; one
+ * `confirmed` is the releases on which a case's `why` was last checked; a later
+ * build it passes unchanged doesn't move it: where that why no longer (fully) holds there, it ends with an update. A case failing on those same releases is a regression in the code; one
  * failing on newer ones may be the data moving (CoL renamed the species, a
  * snapshot dropped records), and needs checking against the new releases, then
  * `confirmed` updated. The snapshot counts only for a case about records.
@@ -36,6 +36,16 @@ const SPEC_SOURCE = "docs/specs/matching.md; link/select.ts";
 
 /** Cases added on 12 November 2026, one per link rule no case showed yet; same releases. */
 const NOVEMBER_12: Versions = NOVEMBER_2026;
+
+/**
+ * Cases that failed when CoL moved to COL26.10 XR (the December 2026 snapshot) and were
+ * rechecked there, each with an update, and cases added on it. A case that passed
+ * unchanged keeps the releases its `why` was last checked on.
+ */
+const DECEMBER_2026: Versions = { redlist: "2026-1", col: "COL26.10 XR", snapshot: "2026-12-01" };
+
+/** The Red List's 2026-2 release, on the same CoL release and snapshot. */
+const REDLIST_2026_2: Versions = { redlist: "2026-2", col: "COL26.10 XR", snapshot: "2026-12-01" };
 
 export interface MatchCase {
   name: string;
@@ -99,18 +109,18 @@ export const MATCHING_CASES: MatchCase[] = [
   {
     name: "Cygnus buccinator",
     authority: "Richardson, 1832",
-    why: "CoL holds the trumpeter swan as an accepted Richardson, 1831 and a provisional 1832 copy in one class: copies, both counted.",
+    why: "CoL holds the trumpeter swan as an accepted Richardson, 1831 and a provisional 1832 copy in one class: copies, both counted. Update (2026-12, COL26.10 XR): CoL dropped the provisional 1832 copy: one record, counted whole.",
     source: SPEC_SOURCE,
-    confirmed: MATCHING_SPEC,
-    expect: { doubts: [], selected: [{ name: "Cygnus buccinator", authorship: "Richardson, 1831", relation: "is" }, { name: "Cygnus buccinator", authorship: "Richardson, 1832", relation: "is" }], rules: ["exact, duplicate in CoL"] },
+    confirmed: DECEMBER_2026,
+    expect: { doubts: [], selected: [{ name: "Cygnus buccinator", authorship: "Richardson, 1831", relation: "is" }] },
   },
   {
     name: "Vireo chivi",
     authority: "(Vieillot, 1817)",
-    why: "CoL accepts it with no authorship, and also files (Vieillot, 1817) under V. olivaceus: the citation can't contradict either, so both are taken, as a homonym.",
+    why: "CoL accepts it with no authorship, and also files (Vieillot, 1817) under V. olivaceus: the citation can't contradict either, so both are taken, as a homonym. Update (2026-12, COL26.10 XR): CoL dropped the authorless accepted Vireo chivi; only the (Vieillot, 1817) synonym under V. olivaceus is left, so it counts the records under its own name, with no doubt.",
     source: SPEC_SOURCE,
-    confirmed: MATCHING_SPEC,
-    expect: { doubts: ["homonym"], selected: [{ name: "Vireo chivi", relation: "is" }, { name: "Vireo olivaceus chivi", relation: "part of" }], rules: ["name under another species"] },
+    confirmed: DECEMBER_2026,
+    expect: { doubts: [], selected: [{ name: "Vireo olivaceus chivi", relation: "part of" }] },
   },
   {
     name: "Lycaena clarki",
@@ -139,10 +149,10 @@ export const MATCHING_CASES: MatchCase[] = [
   {
     name: "Amygdalus ledebouriana",
     authority: "Schlecht.",
-    why: "No answer; two Schltdl. synonyms under two species, which the citation's abbreviation compares only as unclear: step 6 takes both.",
+    why: "No answer; two Schltdl. synonyms under two species, which the citation's abbreviation compares only as unclear: step 6 takes both. Update (2026-12, COL26.10 XR): CoL dropped the synonym under Prunus tenella; the one under Prunus ledebouriana is the link, flagged as the abbreviation still compares only as unclear.",
     source: SPEC_SOURCE,
-    confirmed: MATCHING_SPEC,
-    expect: { doubts: ["chosen by the citation", "homonym", "other authors"], rules: ["CoL duplicate"] },
+    confirmed: DECEMBER_2026,
+    expect: { linkedTo: "Prunus ledebouriana", doubts: ["other authors"], selected: [{ name: "Prunus ledebouriana", relation: "is" }] },
   },
   {
     name: "Galaxias sp. nov. 'Verlorenvlei'",
@@ -170,10 +180,10 @@ export const MATCHING_CASES: MatchCase[] = [
   {
     name: "Hoplocephalus bungaroides",
     authority: "(Schlegel, 1837)",
-    why: "Wagler, 1830 synonyms sit under it and under Ophiophagus bungarus, the king cobra; the citation contradicts Wagler, so the copy test joins nothing and the king cobra's group stays out, noted on the Not Evaluated list.",
+    why: "Wagler, 1830 synonyms sit under it and under Ophiophagus bungarus, the king cobra; the citation contradicts Wagler, so the copy test joins nothing and the king cobra's group stays out, noted on the Not Evaluated list. Update (2026-12, COL26.10 XR): CoL dropped the Wagler synonym under the king cobra; only the one under Hoplocephalus bungaroides is left, a copy counted with it.",
     source: SPEC_SOURCE,
-    confirmed: MATCHING_SPEC,
-    expect: { doubts: [], maxRecords: 10_000, rules: ["exact, homonym, author decides", "other group"] },
+    confirmed: DECEMBER_2026,
+    expect: { doubts: [], maxRecords: 10_000, rules: ["exact, duplicate in CoL"] },
   },
   {
     name: "Elymus farctus",
@@ -220,10 +230,10 @@ export const MATCHING_CASES: MatchCase[] = [
   {
     name: "Hylatomus pileatus",
     authority: "(Linnaeus, 1758)",
-    why: "IUCN's genus for the Pileated Woodpecker; GBIF files its 5.4M records under Dryocopus pileatus. Ranking keys by match order showed 156.",
+    why: "IUCN's genus for the Pileated Woodpecker; GBIF files its 5.4M records under Dryocopus pileatus. Ranking keys by match order showed 156. Update (2026-12, COL26.10 XR): CoL dropped its own accepted Hylatomus pileatus; the name is only a synonym of Dryocopus pileatus, which counts whole.",
     source: "docs/specs/matching.md; link/select.ts",
-    confirmed: NOVEMBER_2026,
-    expect: { gbifKeyName: "Dryocopus pileatus", minRecords: 1_000_000, neListed: { "Dryocopus pileatus": false }, doubts: [], selected: [{ name: "Dryocopus pileatus", relation: "is" }], rules: ["CoL duplicate"] },
+    confirmed: DECEMBER_2026,
+    expect: { gbifKeyName: "Dryocopus pileatus", minRecords: 1_000_000, neListed: { "Dryocopus pileatus": false }, doubts: [], selected: [{ name: "Dryocopus pileatus", relation: "is" }] },
   },
   {
     name: "Drepanis coccinea",
@@ -236,10 +246,10 @@ export const MATCHING_CASES: MatchCase[] = [
   {
     name: "Pica nutalli",
     authority: "(Audubon, 1837)",
-    why: "Spelling variant of nuttallii (same authorship, one edit). Update (2026-11, COL26.6 XR): CoL now spells the accepted name Pica nutallii and holds Pica nutalli as its own synonym, so the link goes through a CoL synonym rather than a respelling. Update (2026-11, COL26.6 XR): CoL also holds it, outside its curated core, as Pica nuttalli with no author and 121,763 records, which counted for nothing until the twin rule read respellings.",
+    why: "Spelling variant of nuttallii (same authorship, one edit). Update (2026-11, COL26.6 XR): CoL now spells the accepted name Pica nutallii and holds Pica nutalli as its own synonym, so the link goes through a CoL synonym rather than a respelling. Update (2026-11, COL26.6 XR): CoL also holds it, outside its curated core, as Pica nuttalli with no author and 121,763 records, which counted for nothing until the twin rule read respellings. Update (2026-12, COL26.10 XR): CoL dropped the authorless Pica nuttalli, so there is no respelled copy left: the synonym counts Pica nutallii whole.",
     source: "link/name-rules.ts sameOrganism",
-    confirmed: NOVEMBER_2026,
-    expect: { minRecords: 50_000, neListed: { "Pica nuttallii": false, "Pica nuttalli": false }, rules: ["CoL duplicate, respelled"] },
+    confirmed: DECEMBER_2026,
+    expect: { minRecords: 50_000, neListed: { "Pica nuttallii": false, "Pica nuttalli": false } },
   },
   {
     name: "Sminthopsis fuliginosa",
@@ -284,18 +294,26 @@ export const MATCHING_CASES: MatchCase[] = [
   {
     name: "Verreauxia africana",
     authority: "(Verreaux & Verreaux, 1855)",
-    why: "Linked to CoL's non-Base Verreauxia africana; its IUCN synonym Sasia africana is CoL's Base name for the same bird and must not reappear as Not Evaluated.",
+    why: "Linked to CoL's non-Base Verreauxia africana; its IUCN synonym Sasia africana is CoL's Base name for the same bird and must not reappear as Not Evaluated. Update (2026-12, COL26.10 XR): CoL dropped the provisional copy and holds Verreauxia africana as a synonym of Sasia africana, now the link.",
     source: "link/select.ts (synonym records)",
-    confirmed: NOVEMBER_2026,
-    expect: { linkedTo: "Verreauxia africana", linkedAuthorship: "(Verreaux & Verreaux, 1855)", hasRecords: true, neListed: { "Sasia africana": false } },
+    confirmed: DECEMBER_2026,
+    expect: { linkedTo: "Sasia africana", hasRecords: true, neListed: { "Sasia africana": false } },
   },
   {
-    name: "Andropogon virginicus",
-    authority: "L.",
-    why: "Has an ambiguous synonym in CoL; the breakdown once reported it under whichever target the scan reached first.",
+    name: "Anatherum virginicum",
+    authority: "(L.) Spreng.",
+    why: "Was Andropogon virginicus L., which has an ambiguous synonym in CoL; the breakdown once reported it under whichever target the scan reached first. Update (2026-12, COL26.10 XR): CoL dropped the accepted Andropogon virginicus L.; the L. synonym leads to Anatherum virginicum, which the citation picked over Trinius's ambiguous synonym. Update (2026-12, Red List 2026-2): the Red List renamed it Anatherum virginicum, CoL's name, so it links exactly; Trinius's Andropogon virginicus, a Red List synonym CoL files under it, counts as part of it (one record).",
     source: "col-breakdown.ts syn_in_checklist",
-    confirmed: NOVEMBER_2026,
-    expect: { linkedTo: "Andropogon virginicus", linkedAuthorship: "L.", hasRecords: true },
+    confirmed: REDLIST_2026_2,
+    expect: { linkedTo: "Anatherum virginicum", hasRecords: true, doubts: ["synonym filed elsewhere"], rules: ["exact, duplicate in CoL", "Red List synonym, filed elsewhere"] },
+  },
+  {
+    name: "Akodon boliviensis",
+    authority: "Meyen, 1833",
+    why: "CoL holds the name twice: Meyen's accepted species and a synonym under Akodon polopi (described 2010). The author picks Meyen's; the copy under A. polopi is an other group, a note, and A. polopi, assessed itself, keeps its own records. Took over the other-group case from Andropogon virginicus when the Red List renamed that one to CoL's name in 2026-2.",
+    source: "link/assessment-link.ts (other_group)",
+    confirmed: REDLIST_2026_2,
+    expect: { linkedTo: "Akodon boliviensis", linkedAuthorship: "Meyen, 1833", hasRecords: true, doubts: [], rules: ["exact, homonym, author decides", "other group"] },
   },
 
   // ── Two organisms that look alike ──────────────────────────────────────────
@@ -326,10 +344,10 @@ export const MATCHING_CASES: MatchCase[] = [
   {
     name: "Agrotis sabine",
     authority: "Brandstetter, 2010",
-    why: "GBIF's matcher put it on Agrotis sabura Mabille, 1888 (a synonym of Agrotis lasserrei), neither that name nor a spelling the codes allow (#490). Until 2026-11 it had no link; now the matcher's answer counts, flagged, since a different spelling may be another species. If it is wrong, a decision corrects it. Update (2026-11, COL26.6 XR, matching spec): Agrotis lasserrei is assessed too, so the record is refused: it counts nothing, with the doubts.",
+    why: "GBIF's matcher put it on Agrotis sabura Mabille, 1888 (a synonym of Agrotis lasserrei), neither that name nor a spelling the codes allow (#490). Until 2026-11 it had no link; now the matcher's answer counts, flagged, since a different spelling may be another species. If it is wrong, a decision corrects it. Update (2026-11, COL26.6 XR, matching spec): Agrotis lasserrei is assessed too, so the record is refused: it counts nothing, with the doubts. Update (2026-12, COL26.10 XR): CoL now accepts Agrotis sabine Brandstetter, 2010 itself: an exact, unique match with records, no doubt.",
     source: "docs/specs/matching.md; link/select.ts",
-    confirmed: NOVEMBER_12,
-    expect: { linkedTo: "Agrotis lasserrei", doubts: ["other authors", "other spelling", "counts nothing"], selected: [{ name: "Agrotis sabura", relation: "refused" }] },
+    confirmed: DECEMBER_2026,
+    expect: { linkedTo: "Agrotis sabine", doubts: [], selected: [{ name: "Agrotis sabine", relation: "is" }] },
   },
 
   // ── Lumped: a synonym in CoL keeps its own records ─────────────────────────
@@ -427,10 +445,10 @@ export const MATCHING_CASES: MatchCase[] = [
   {
     name: "Utricularia ochroleuca",
     authority: "R.Hartm.",
-    why: "CoL holds it twice, once with the hybrid sign (Utricularia × ochroleuca, 7,000 records) and once without (none). Twins are matched with the hybrid sign set aside.",
+    why: "CoL holds it twice, once with the hybrid sign (Utricularia × ochroleuca, 7,000 records) and once without (none). Twins are matched with the hybrid sign set aside. Update (2026-12, COL26.10 XR): CoL holds it once, as Utricularia × ochroleuca: an exact, unique match.",
     source: "link/select.ts (copies)",
-    confirmed: NOVEMBER_2026,
-    expect: { minRecords: 5_000, rules: ["CoL duplicate"] },
+    confirmed: DECEMBER_2026,
+    expect: { minRecords: 5_000 },
   },
   {
     name: "Frullania azorica",
@@ -443,10 +461,10 @@ export const MATCHING_CASES: MatchCase[] = [
   {
     name: "Cathormion umbellatum",
     authority: "(Vahl) Kosterm.",
-    why: "COL26.10's curators fold it into Albizia umbellata, but GBIF files its records under the XR's Cathormion umbellatum. Read against the curated release its XR was built from, the checklist leaves it accepted, so it links where its records are.",
+    why: "COL26.10's curators fold it into Albizia umbellata, but GBIF files its records under the XR's Cathormion umbellatum. Read against the curated release its XR was built from, the checklist leaves it accepted, so it links where its records are. Update (2026-12, COL26.10 XR): The XR now folds it into Albizia umbellata too, and the snapshot files its records there: that species is the link. Its subspecies moniliforme no longer sits under it, so its ~3,000 records no longer count.",
     source: "inputs/col-checklist.ts (the XR's own curated release)",
-    confirmed: NOVEMBER_2026,
-    expect: { linkedTo: "Cathormion umbellatum", linkedAuthorship: "(Vahl) Kosterm.", minRecords: 500 },
+    confirmed: DECEMBER_2026,
+    expect: { linkedTo: "Albizia umbellata", linkedAuthorship: "(Vahl) E.J.M.Koenen", minRecords: 150 },
   },
   {
     name: "Cladorhynchus leucocephalus",
@@ -467,17 +485,17 @@ export const MATCHING_CASES: MatchCase[] = [
   {
     name: "Dasycercus hillieri",
     authority: "(O. Thomas, 1905)",
-    why: "CoL's Dasycercus cristicauda covers both IUCN species; each keeps its own records. Update (2026-11, COL26.6 XR, matching spec): CoL also holds it as Phascogale hillieri Thomas, 1905, provisionally accepted, a Red List synonym; that copy counts whole, and as its is row it is now the GBIF key.",
+    why: "CoL's Dasycercus cristicauda covered both IUCN species; each kept its own records. Update (2026-11, COL26.6 XR, matching spec): CoL also holds it as Phascogale hillieri Thomas, 1905, provisionally accepted, a Red List synonym; that copy counts whole, and as its is row it is now the GBIF key. Update (2026-12, COL26.10 XR): CoL accepts Dasycercus hillieri again, with Phascogale hillieri as its synonym: an exact, unique match, counted whole.",
     source: "docs/specs/matching.md; link/select.ts",
-    confirmed: NOVEMBER_2026,
-    expect: { linkedTo: "Dasycercus cristicauda", linkedAuthorship: "(Krefft, 1867)", gbifKeyName: "Phascogale hillieri", hasRecords: true, selected: [{ name: "Dasycercus hillieri", relation: "part of" }, { name: "Phascogale hillieri", relation: "is" }] },
+    confirmed: DECEMBER_2026,
+    expect: { linkedTo: "Dasycercus hillieri", linkedAuthorship: "(O. Thomas, 1905)", gbifKeyName: "Dasycercus hillieri", hasRecords: true, selected: [{ name: "Dasycercus hillieri", relation: "is" }] },
   },
   {
     name: "Dasycercus cristicauda",
     authority: "(Krefft, 1867)",
-    why: "The other half of the Dasycercus pair.",
+    why: "The other half of the Dasycercus pair. Update (2026-12, COL26.10 XR): CoL accepts Dasycercus hillieri again, so there is no pair: each IUCN species links to its own CoL species, and this one counts whole.",
     source: "precomputed/col-revisions.ts",
-    confirmed: NOVEMBER_2026,
+    confirmed: DECEMBER_2026,
     expect: { linkedTo: "Dasycercus cristicauda", linkedAuthorship: "(Krefft, 1867)", gbifKeyName: "Dasycercus cristicauda", hasRecords: true },
   },
   {
@@ -617,10 +635,10 @@ export const MATCHING_CASES: MatchCase[] = [
   {
     name: "Brachistus stramoniifolius",
     authority: "(Kunth) Miers",
-    why: "Assessed under an old genus; CoL's Witheringia stramoniifolia (stramonifolia in the release) is the same plant and must not reappear as Not Evaluated. Update (2026-11, COL26.6 XR): The release spelling is a separate XR usage, Witheringia stramonifolia Kunth, not a checklist name of the linked one, and it is on the Not Evaluated list (266 records): the fixture checks only the stramoniifolia spelling.",
+    why: "Assessed under an old genus; CoL's Witheringia stramoniifolia (stramonifolia in the release) is the same plant and must not reappear as Not Evaluated. Update (2026-11, COL26.6 XR): The release spelling is a separate XR usage, Witheringia stramonifolia Kunth, not a checklist name of the linked one, and it is on the Not Evaluated list (266 records): the fixture checks only the stramoniifolia spelling. Update (2026-12, COL26.10 XR): CoL dropped the stramoniifolia spelling; the link is Witheringia stramonifolia Kunth, by spelling variant.",
     source: "sources/taxa.ts checklist_name",
-    confirmed: NOVEMBER_2026,
-    expect: { linkedTo: "Witheringia stramoniifolia", linkedAuthorship: "Kunth", neListed: { "Witheringia stramoniifolia": false, "Witheringia stramonifolia": false } },
+    confirmed: DECEMBER_2026,
+    expect: { linkedTo: "Witheringia stramonifolia", linkedAuthorship: "Kunth", neListed: { "Witheringia stramonifolia": false } },
   },
   {
     name: "Syllepte belialis",
@@ -631,20 +649,20 @@ export const MATCHING_CASES: MatchCase[] = [
   },
   // ── One case per link rule: each rule a build applies needs one (check-fixtures.ts uncoveredRules) ──
   {
-    name: "Charadrius nivosus",
+    name: "Anarhynchus nivosus",
     authority: "(Cassin, 1858)",
-    why: "CoL holds the snowy plover twice, as Charadrius and Anarhynchus nivosus (Cassin, 1858), two accepted species, and the Red List lists neither as the other's synonym. A rule counted the same epithet and dated author in one family under another genus as one organism; the agent audit (2026-11-12) found it wrong for 7 of 20 (Atractus / Apostolepis collaris, both Peracca, 1897, are two snakes), so it was dropped: nothing direct says the two are one, so Anarhynchus nivosus's 196,733 records no longer count for the plover. That copy is outside CoL's curated core, so it isn't listed as unassessed either.",
+    why: "CoL holds the snowy plover twice, as Charadrius and Anarhynchus nivosus (Cassin, 1858), two accepted species, and the Red List lists neither as the other's synonym. A rule counted the same epithet and dated author in one family under another genus as one organism; the agent audit (2026-11-12) found it wrong for 7 of 20 (Atractus / Apostolepis collaris, both Peracca, 1897, are two snakes), so it was dropped: nothing direct says the two are one, so Anarhynchus nivosus's 196,733 records no longer counted for the plover. That copy is outside CoL's curated core, so it isn't listed as unassessed either. Update (2026-12, Red List 2026-2): the Red List renamed it Anarhynchus nivosus with Charadrius nivosus as its synonym, so it links exactly and both copies count, through the Red List's own synonym rather than a rule.",
     source: "link/select.ts (no rule for another genus)",
-    confirmed: NOVEMBER_12,
-    expect: { linkedTo: "Charadrius nivosus", maxRecords: 100_000, neListed: { "Anarhynchus nivosus": false }, rules: ["exact, unique"] },
+    confirmed: REDLIST_2026_2,
+    expect: { linkedTo: "Anarhynchus nivosus", hasRecords: true, neListed: { "Anarhynchus nivosus": false, "Charadrius nivosus": false }, rules: ["exact, unique", "CoL duplicate, Red List synonym"] },
   },
   {
     name: "Turraeanthus africana",
     authority: "(Welw.) Pellegr.",
-    why: "CoL spells it africanus, a Latin ending the codes treat as the same name, and holds that name twice (accepted and provisional), so both count.",
+    why: "CoL spells it africanus, a Latin ending the codes treat as the same name, and holds that name twice (accepted and provisional), so both count. Update (2026-12, COL26.10 XR): CoL dropped the provisional copy: one record, a spelling variant.",
     source: "link/select.ts; link/name-rules.ts",
-    confirmed: NOVEMBER_12,
-    expect: { linkedTo: "Turraeanthus africanus", hasRecords: true, rules: ["spelling variant, duplicate in CoL"] },
+    confirmed: DECEMBER_2026,
+    expect: { linkedTo: "Turraeanthus africanus", hasRecords: true },
   },
   {
     name: "Elaphoglossum urbanii",
@@ -665,15 +683,15 @@ export const MATCHING_CASES: MatchCase[] = [
   {
     name: "Sipyloidea brevicerci",
     authority: "Hasenpusch & Brock, 2007",
-    why: "CoL holds the name as an accepted species and as a synonym of a Brazilian stick insect: it says both that it is a species and that it is another one. The matcher's answer is the link now, flagged: flagged, and queued for review. The agent pilot found the answer wrong (the accepted record, 4XQT5, is the species): a decision should correct it. Update (2026-11, COL26.6 XR, matching spec): the two records share a citation, so they are copies of one group: the accepted species counts whole, and the records under its name in the other species count too. No doubt.",
+    why: "CoL holds the name as an accepted species and as a synonym of a Brazilian stick insect: it says both that it is a species and that it is another one. The matcher's answer is the link now, flagged. The agent pilot found the answer wrong (the accepted record, 4XQT5, is the species): a decision should correct it. Update (2026-11, COL26.6 XR, matching spec): the two records share a citation, so they are copies of one group: the accepted species counts whole, and the records under its name in the other species count too. No doubt. Update (2026-12, COL26.10 XR): CoL dropped the synonym under Tersomia brasiliensis: the accepted species alone, counted whole.",
     source: "docs/specs/matching.md; link/select.ts",
-    confirmed: NOVEMBER_12,
-    expect: { assessed: true, doubts: [], selected: [{ name: "Sipyloidea brevicerci", relation: "is" }, { name: "Sipyloidea brevicerci", relation: "part of" }], rules: ["exact, duplicate in CoL", "CoL duplicate"] },
+    confirmed: DECEMBER_2026,
+    expect: { assessed: true, doubts: [], selected: [{ name: "Sipyloidea brevicerci", relation: "is" }] },
   },
   {
     name: "Cantharellus ochraceus",
     authority: "Gillet",
-    why: "CoL marks the name an ambiguous synonym: it doesn't say which species it is. The matcher's answer is the link now, flagged: flagged, and queued for review.",
+    why: "CoL marks the name an ambiguous synonym: it doesn't say which species it is. The matcher's answer is the link now, flagged.",
     source: "docs/specs/matching.md; link/select.ts",
     confirmed: NOVEMBER_12,
     expect: { assessed: true, doubts: ["homonym", "other authors", "ambiguous synonym"], rules: ["candidate"] },
@@ -681,7 +699,7 @@ export const MATCHING_CASES: MatchCase[] = [
   {
     name: "Galium palustre",
     authority: "L.",
-    why: "CoL holds Linnaeus's and M.Bieb.'s Galium palustre, leading to two species, and the matcher can't say which the Red List means. The matcher's answer is the link now, flagged: flagged, and queued for review. The citation (L.) can't rule M.Bieb.'s out on its own: a bare initial is unclear to compareAuthors, so no author pick. The agent pilot found the answer wrong (3F682, under Hydrogalium palustre, is the species): a decision should correct it. Update (2026-11, COL26.6 XR, matching spec): the answer and Linnaeus's record both count (step 4), only records under their own name, with the doubts.",
+    why: "CoL holds Linnaeus's and M.Bieb.'s Galium palustre, leading to two species, and the matcher can't say which the Red List means. The matcher's answer is the link now, flagged. The citation (L.) can't rule M.Bieb.'s out on its own: a bare initial is unclear to compareAuthors, so no author pick. The agent pilot found the answer wrong (3F682, under Hydrogalium palustre, is the species): a decision should correct it. Update (2026-11, COL26.6 XR, matching spec): the answer and Linnaeus's record both count (step 4), only records under their own name, with the doubts.",
     source: "docs/specs/matching.md; link/select.ts",
     confirmed: NOVEMBER_12,
     expect: { assessed: true, doubts: ["homonym", "ambiguous synonym"], selected: [{ name: "Galium palustre", authorship: "L.", relation: "part of" }, { name: "Galium palustre", authorship: "M.Bieb.", relation: "part of" }] },
@@ -713,10 +731,10 @@ export const MATCHING_CASES: MatchCase[] = [
   {
     name: "Chalepoxenus muellerianus",
     authority: "(Finzi, 1922)",
-    why: "CoL holds it as an accepted species and, by the same authors, as a synonym of Temnothorax muellerianus; the matcher answers the synonym, so the link is flagged. The CoL species Chalepoxenus muellerianus may be the same one, so it is a candidate: listed on the NE list, flagged as possibly this assessed species, not hidden. Update (2026-11, COL26.6 XR, matching spec): the synonym and the accepted record share a citation, so they are copies of one group and both count whole; no doubt, and no candidate.",
+    why: "CoL holds it as an accepted species and, by the same authors, as a synonym of Temnothorax muellerianus; the matcher answers the synonym, so the link is flagged. The CoL species Chalepoxenus muellerianus may be the same one, so it is a candidate: listed on the NE list, flagged as possibly this assessed species, not hidden. Update (2026-11, COL26.6 XR, matching spec): the synonym and the accepted record share a citation, so they are copies of one group and both count whole; no doubt, and no candidate. Update (2026-12, COL26.10 XR): CoL dropped the accepted Chalepoxenus muellerianus: the synonym counts Temnothorax muellerianus whole.",
     source: "docs/specs/matching.md; link/select.ts",
-    confirmed: NOVEMBER_12,
-    expect: { linkedTo: "Temnothorax muellerianus", doubts: [], selected: [{ name: "Temnothorax muellerianus", relation: "is" }, { name: "Chalepoxenus muellerianus", relation: "is" }] },
+    confirmed: DECEMBER_2026,
+    expect: { linkedTo: "Temnothorax muellerianus", doubts: [], selected: [{ name: "Temnothorax muellerianus", relation: "is" }] },
   },
   {
     name: "Heliotropium aff. wagneri",
@@ -728,7 +746,7 @@ export const MATCHING_CASES: MatchCase[] = [
   {
     name: "Kuhlia rubens",
     authority: "(Spinola, 1807)",
-    why: "The matcher is less than fully sure of its answer, a synonym of Apogon imberbis. The matcher's answer is the link now, flagged: flagged, and queued for review. The agent pilot agreed with it. Update (2026-11, COL26.6 XR, matching spec): its doubt is that the matcher places the record outside the Red List's lineage (classification −20), not its confidence.",
+    why: "The matcher is less than fully sure of its answer, a synonym of Apogon imberbis. The matcher's answer is the link now, flagged. The agent pilot agreed with it. Update (2026-11, COL26.6 XR, matching spec): its doubt is that the matcher places the record outside the Red List's lineage (classification −20), not its confidence.",
     source: "docs/specs/matching.md; link/select.ts",
     confirmed: NOVEMBER_12,
     expect: { linkedTo: "Apogon imberbis", doubts: ["placed elsewhere"], rules: ["Red List synonym, filed elsewhere"] },
@@ -744,31 +762,31 @@ export const MATCHING_CASES: MatchCase[] = [
   {
     name: "Rubus fruticosus",
     authority: "L.",
-    why: "The bramble: CoL files the name as a synonym under three species (L., G.N.Jones and Loureiro's), so the matcher answers only the genus. The Red List cites L., which matches only Linnaeus's record, a synonym of Rubus plicatus: that one counts, flagged, as a pick the matcher didn't make; the other two citations don't. Before, the link owned all three (counting Loureiro's Vietnamese Rubus), then none.",
+    why: "The bramble: CoL files the name as a synonym under three species (L., G.N.Jones and Loureiro's), so the matcher answers only the genus. The Red List cites L., which matches only Linnaeus's record, a synonym of Rubus plicatus: that one counts, flagged, as a pick the matcher didn't make; the other two citations don't. Before, the link owned all three (counting Loureiro's Vietnamese Rubus), then none. Update (2026-12, COL26.10 XR): CoL now files Rubus fruticosus L. under Dasiphora fruticosa, the shrubby cinquefoil (seemingly confusing it with Potentilla fruticosa L.), and drops the record under Rubus plicatus. The citation picks that record, so the bramble counts the cinquefoil whole, flagged. Kept as the rules' answer: a CoL error, not a rule to write.",
     source: "docs/specs/matching.md; link/select.ts",
-    confirmed: NOVEMBER_12,
-    expect: { linkedTo: "Rubus plicatus", doubts: ["chosen by the citation"], rules: ["candidate"], selected: [{ name: "Rubus fruticosus", authorship: "L.", relation: "part of" }] },
+    confirmed: DECEMBER_2026,
+    expect: { linkedTo: "Dasiphora fruticosa", doubts: ["chosen by the citation"], rules: ["candidate"], selected: [{ name: "Dasiphora fruticosa", relation: "is" }] },
   },
   {
     name: "Pleurothallis elegantula",
     authority: "Cogn.",
-    why: "CoL holds two Pleurothallis elegantula Cogn., synonyms of different species, so the matcher answers only the genus and the citation can't choose either. No count. Update (2026-11, COL26.6 XR, matching spec): the two records share a citation, so they are copies: both count their own name, with the doubts, and the Red List's synonym Specklinia elegantula (Cogn.) Luer, filed under Pabstiella elegantula (Cogn.) Luer with the same original author, counts that species whole.",
+    why: "CoL holds two Pleurothallis elegantula Cogn., synonyms of different species, so the matcher answers only the genus and the citation can't choose either. No count. Update (2026-11, COL26.6 XR, matching spec): the two records share a citation, so they are copies: both count their own name, with the doubts, and the Red List's synonym Specklinia elegantula (Cogn.) Luer, filed under Pabstiella elegantula (Cogn.) Luer with the same original author, counts that species whole. Update (2026-12, COL26.10 XR): CoL swapped which species each record leads to; the counts are the same.",
     source: "docs/specs/matching.md; link/select.ts",
-    confirmed: NOVEMBER_12,
-    expect: { linkedTo: "Pabstiella elegantula", doubts: ["chosen by the citation", "ambiguous synonym"], selected: [{ name: "Pabstiella elegantula", relation: "is" }] },
+    confirmed: DECEMBER_2026,
+    expect: { doubts: ["chosen by the citation", "ambiguous synonym"], selected: [{ name: "Pabstiella elegantula", relation: "is" }], rules: ["name under another species"] },
   },
   {
     name: "Allanaspides helonomus",
     authority: "Swain, Wilson, Hickman & Ong, 1970",
-    why: "CoL holds it twice by the same authors: accepted, and provisionally (the matcher's answer). Provisional is CoL's doubt about the taxonomy, not about which records are this species', so both copies count, as for any species CoL holds twice. Until 2026-11 a provisional answer waited, then was flagged.",
+    why: "CoL holds it twice by the same authors: accepted, and provisionally (the matcher's answer). Provisional is CoL's doubt about the taxonomy, not about which records are this species', so both copies count, as for any species CoL holds twice. Until 2026-11 a provisional answer waited, then was flagged. Update (2026-12, COL26.10 XR): CoL dropped the provisional copy: an exact, unique match.",
     source: "link/select.ts (copies)",
-    confirmed: NOVEMBER_12,
-    expect: { linkedTo: "Allanaspides helonomus", hasRecords: true, rules: ["exact, duplicate in CoL", "CoL duplicate"] },
+    confirmed: DECEMBER_2026,
+    expect: { linkedTo: "Allanaspides helonomus", hasRecords: true },
   },
   {
     name: "Bulimulus eschariferus",
     authority: "(Ancey, 1887)",
-    why: "The only CoL name spelt like it is Sowerby's (1838), a synonym of Naesiotus eschariferus: another author, so perhaps another snail. The matcher's answer is the link now, flagged: flagged, and queued for review.",
+    why: "The only CoL name spelt like it is Sowerby's (1838), a synonym of Naesiotus eschariferus: another author, so perhaps another snail. The matcher's answer is the link now, flagged.",
     source: "docs/specs/matching.md; link/select.ts",
     confirmed: NOVEMBER_12,
     expect: { linkedTo: "Naesiotus eschariferus", doubts: ["other authors"] },
@@ -776,9 +794,41 @@ export const MATCHING_CASES: MatchCase[] = [
   {
     name: "Vestia roschitzi",
     authority: "(Brancsik, 1890)",
-    why: "CoL holds the name only as a synonym that leads to no species. Update (2026-11, COL26.6 XR, matching spec): CoL now also holds it provisionally accepted (7FR8X) and as an ambiguous synonym of Pavlovicia roschitzi, which the Red List's synonym Vestiella roschitzi Brancsik, 1890 leads to: all count, with the doubts.",
+    why: "CoL holds the name only as a synonym that leads to no species. Update (2026-11, COL26.6 XR, matching spec): CoL now also holds it provisionally accepted (7FR8X) and as an ambiguous synonym of Pavlovicia roschitzi, which the Red List's synonym Vestiella roschitzi Brancsik, 1890 leads to: all count, with the doubts. Update (2026-12, COL26.10 XR): CoL dropped the provisional record and holds the name only as a synonym of Pavlovicia roschitzi, which counts whole.",
     source: "docs/specs/matching.md; link/select.ts",
-    confirmed: NOVEMBER_12,
-    expect: { linkedTo: "Pavlovicia roschitzi", doubts: ["chosen by the citation", "ambiguous synonym"], selected: [{ name: "Vestia roschitzi", relation: "is" }, { name: "Pavlovicia roschitzi", relation: "is" }] },
+    confirmed: DECEMBER_2026,
+    expect: { linkedTo: "Pavlovicia roschitzi", doubts: ["chosen by the citation"], selected: [{ name: "Pavlovicia roschitzi", relation: "is" }] },
+  },
+  {
+    name: "Miconia ramboi",
+    authority: "Brade",
+    why: "CoL holds it twice by the same author, accepted (42P9T) and provisionally (6RGDY): copies, both counted. It shows the CoL duplicate rule since COL26.10 XR dropped the copies of the cases that showed it before (Hylatomus pileatus, Utricularia ochroleuca, Allanaspides helonomus).",
+    source: "link/select.ts (copies)",
+    confirmed: DECEMBER_2026,
+    expect: { linkedTo: "Miconia ramboi", hasRecords: true, doubts: [], rules: ["exact, duplicate in CoL", "CoL duplicate"] },
+  },
+  {
+    name: "Phylloscopus sibilatrix",
+    authority: "(Bechstein, 1793)",
+    why: "The wood warbler: CoL accepts it as Phylloscopus sibillatrix (Bechstein, 1792) and holds the Red List's spelling as its synonym. The respelled accepted record is a copy of the same bird, so both count. It shows the rule since COL26.10 XR dropped Pica nuttalli, the case before.",
+    source: "link/select.ts (copies); link/name-rules.ts",
+    confirmed: DECEMBER_2026,
+    expect: { linkedTo: "Phylloscopus sibillatrix", minRecords: 100_000, doubts: [], neListed: { "Phylloscopus sibillatrix": false }, rules: ["CoL duplicate, respelled"] },
+  },
+  {
+    name: "Persicaria glabrum",
+    authority: "(Willd.) M.Gómez",
+    why: "CoL spells it glabra, a Latin ending the codes treat as the same name, and holds that name more than once (accepted, and as synonyms by other authors under it): one species, counted whole. It shows the rule since COL26.10 XR dropped Turraeanthus africanus's copy, the case before.",
+    source: "link/select.ts; link/name-rules.ts",
+    confirmed: DECEMBER_2026,
+    expect: { linkedTo: "Persicaria glabra", hasRecords: true, doubts: [], rules: ["spelling variant, duplicate in CoL"] },
+  },
+  {
+    name: "Synima cordieri",
+    authority: "(F.Muell.) Radlk.",
+    why: "CoL holds only Synima cordierorum, by the same authors; GBIF's matcher guesses that spelling, which is not the same name by the codes' rules, so it counts flagged: a different spelling may be another species. It shows the doubt since COL26.10 XR accepted Agrotis sabine, the case before.",
+    source: "docs/specs/matching.md; link/select.ts",
+    confirmed: DECEMBER_2026,
+    expect: { linkedTo: "Synima cordierorum", hasRecords: true, doubts: ["other spelling"] },
   },
 ];

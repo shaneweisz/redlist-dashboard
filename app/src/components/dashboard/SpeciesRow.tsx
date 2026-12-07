@@ -8,12 +8,11 @@ import { DATA_VERSIONS } from "@/lib/data/data-versions";
 import TaxaIcon from "@/components/TaxaIcon";
 import PhotoCredit from "@/components/PhotoCredit";
 import { CATEGORY_COLORS } from "@/config/taxa";
-import { REVISION_REASON_SUMMARY, revisionReasons, isFlagged, colTaxonUrl } from "@/lib/col-revision";
 import { explainCriteria } from "@/lib/criteria";
 import { isOutdated } from "@/lib/outdated";
 
-import { HoverTooltip, SelectableHoverTooltip } from "@/components/redlist/tooltips";
-import { MatchFlag, prefetchColProvenance, RevisionTooltipContent } from "@/components/redlist/revision-tooltips";
+import { HoverTooltip } from "@/components/redlist/tooltips";
+import { MatchFlag } from "@/components/redlist/revision-tooltips";
 import { compactCount, speciesRowFacts, type Species } from "@/lib/dashboard/values";
 import { LiteratureCount, Spinner, TABLE_NUMBER_LINK } from "@/components/dashboard/parts";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
@@ -26,7 +25,7 @@ import { SpeciesDetail } from "@/components/dashboard/SpeciesDetail";
  *  species awaiting assessment, the two literature counts). */
 export function SpeciesRow({ s, condensed = false }: { s: Species; condensed?: boolean }) {
   const {
-    GBIF_FILTERS, colFilterActive, dataAsOf, dragOverSpecies, draggedSpecies, handleDragEnd,
+    GBIF_FILTERS, dataAsOf, dragOverSpecies, draggedSpecies, handleDragEnd,
     handleDragLeave, handleDragOver, handleDragStart, handleDrop, isNE, isNewAssessments, pinnedSet,
     selectedMatch, selectedSpeciesKey, setSelectedSpeciesKey, showNewCounts, showOnlyStarred,
     singleSpeciesPreview, speciesDetails, speciesLoading, togglePinned,
@@ -107,44 +106,6 @@ export function SpeciesRow({ s, condensed = false }: { s: Species; condensed?: b
             >
               {s.scientific_name}
             </span>
-            {/* Possible-taxonomic-revision flag — see the
-                "Taxonomic differences from Catalogue of Life"
-                filter card. It opens the
-                CoL record the flag is about: the tooltip says what
-                CoL did, and the obvious next question is "show
-                me", which the filter chart already answers for the
-                "give me all of these" case. A species can carry
-                both signals, hence a list of sentences.
-
-                Shown only while that card is actually filtering
-                (colFilterActive). The flag answers a question the
-                reader has to have asked — "which of these differ
-                from CoL, and how?" — and on the unfiltered table
-                it was answering it unprompted, putting a caveat
-                about a second checklist beside names in a list
-                that is otherwise about assessments. Once a
-                flagged/clean or reason filter is on, the marker
-                earns its place: it says which signal each row
-                matched on, which is exactly what was asked.
-                Showing it on every row was tried in #607 and
-                backed out for now. */}
-            {colFilterActive && isFlagged(s.col_revision) && (
-              <SelectableHoverTooltip
-                content={<RevisionTooltipContent flag={s.col_revision!} name={s.scientific_name} category={s.category} />}
-                prepare={s.col_revision!.colId ? () => prefetchColProvenance(s.col_revision!.colId!) : undefined}
-              >
-                <a
-                  href={colTaxonUrl(s.col_revision!, s.scientific_name)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={(e) => e.stopPropagation()}
-                  aria-label={`Differs from Catalogue of Life — ${revisionReasons(s.col_revision!).map(r => REVISION_REASON_SUMMARY[r] ?? r).join("; ")}. Open in Catalogue of Life`}
-                  className="ml-1 align-middle text-violet-600 dark:text-violet-400 hover:text-violet-700 dark:hover:text-violet-300 text-xs"
-                >
-                  ≠
-                </a>
-              </SelectableHoverTooltip>
-            )}
             {s.common_name && (
               <div className={`text-zinc-500 dark:text-zinc-400 text-xs truncate ${condensed ? "" : "max-w-[140px] md:max-w-none"}`}>
                 {s.common_name}

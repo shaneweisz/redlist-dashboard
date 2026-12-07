@@ -10,7 +10,6 @@
  */
 import { THREATENED_CATEGORIES } from "@/config/taxa";
 import type { RedListSpecies } from "@/hooks/useRedListSpeciesQuery";
-import { matchesRevisionFilter } from "@/lib/col-revision";
 import { inAssessmentSelection } from "@/lib/assessment-date-range";
 import { creditMatcher } from "@/lib/credit-match";
 import { parseCriteriaCodes } from "@/lib/criteria";
@@ -189,7 +188,7 @@ export type SpeciesFilters = Pick<FilterState,
   | "search" | "categories" | "countries" | "yearRanges" | "assessmentYears" | "gbifRanges"
   | "assessmentCounts" | "systems" | "populationTrends" | "movementPatterns" | "threats" | "threatsScope"
   | "criteria" | "habitat" | "habitatBreadth" | "habitatImportance" | "habitatSeasons" | "habitatSuitability"
-  | "endemicsOnly" | "growthForms" | CreditAxis | "colMatch" | "colReasons" | "match">;
+  | "endemicsOnly" | "growthForms" | CreditAxis | "match">;
 
 /** What the predicate needs beside the filters themselves. */
 export interface SpeciesFilterContext {
@@ -274,11 +273,8 @@ export function speciesFilter(f: SpeciesFilters, ctx: SpeciesFilterContext): Spe
     if (!skip.has("facilitators") && !credit.facilitators(s)) return false;
     if (!skip.has("contributors") && !credit.contributors(s)) return false;
     if (!skip.has("institutions") && !credit.institutions(s)) return false;
-    // "revision" is two cards' filters as one axis: the possible-taxonomic-
-    // revision filter (colMatch + colReasons, lib/col-revision.ts) and the
-    // GBIF matching card's (lib/gbif-match.ts). Each card's own tally skips
-    // the axis and applies the other half itself.
-    if (!skip.has("revision") && !(matchesRevisionFilter(s.col_revision, f.colMatch, f.colReasons) && matchesMatchFilter(s, f.match))) return false;
+    // "revision": the GBIF matching card's filter (lib/gbif-match.ts); the card's own tally skips it.
+    if (!skip.has("revision") && !matchesMatchFilter(s, f.match)) return false;
     if (!skip.has("priority") && matchesTriage && !matchesTriage(s)) return false;
     return true;
   };

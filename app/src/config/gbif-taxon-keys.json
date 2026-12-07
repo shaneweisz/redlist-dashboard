@@ -293,7 +293,7 @@
       "rank": "order",
       "taxonKey": "3HS",
       "matchedName": "Mantodea",
-      "matchType": "HIGHERRANK",
+      "matchType": "EXACT",
       "ancestors": [
         "CS5HF",
         "N",
@@ -329,13 +329,6 @@
         "L2655",
         "H6"
       ]
-    },
-    {
-      "redlistName": "ISOPTERA",
-      "rank": "order",
-      "taxonKey": null,
-      "matchedName": "Insecta",
-      "matchType": "HIGHERRANK"
     },
     {
       "redlistName": "EPHEMEROPTERA",
@@ -521,7 +514,7 @@
     {
       "redlistName": "OSTRACODA",
       "rank": "class",
-      "taxonKey": "B8TXJ",
+      "taxonKey": "62299",
       "matchedName": "Ostracoda",
       "matchType": "EXACT",
       "ancestors": [
@@ -701,7 +694,7 @@
       "rank": "class",
       "taxonKey": "KZS5W",
       "matchedName": "Collembola",
-      "matchType": "SEARCH",
+      "matchType": "EXACT",
       "ancestors": [
         "CS5HF",
         "N",
@@ -830,6 +823,19 @@
         "N",
         "CHN",
         "7NF2T"
+      ]
+    },
+    {
+      "redlistName": "CRINOIDEA",
+      "rank": "class",
+      "taxonKey": "B8V3S",
+      "matchedName": "Crinoidea",
+      "matchType": "EXACT",
+      "ancestors": [
+        "CS5HF",
+        "N",
+        "CHN",
+        "87BR6"
       ]
     }
   ],
@@ -979,7 +985,7 @@
     {
       "redlistName": "CHLOROPHYTA",
       "rank": "phylum",
-      "taxonKey": "CGV7L",
+      "taxonKey": "3C",
       "matchedName": "Chlorophyta",
       "matchType": "EXACT",
       "ancestors": [
@@ -990,7 +996,7 @@
     {
       "redlistName": "CHAROPHYTA",
       "rank": "phylum",
-      "taxonKey": "KZS5S",
+      "taxonKey": "37",
       "matchedName": "Charophyta",
       "matchType": "EXACT",
       "ancestors": [
@@ -1003,7 +1009,7 @@
     {
       "redlistName": "RHODOPHYTA",
       "rank": "phylum",
-      "taxonKey": "L2MHG",
+      "taxonKey": "RH2",
       "matchedName": "Rhodophyta",
       "matchType": "EXACT",
       "ancestors": [
@@ -1040,7 +1046,7 @@
     {
       "redlistName": "HETEROKONTOPHYTA",
       "rank": "phylum",
-      "taxonKey": "7NF4S",
+      "taxonKey": "RCWTK",
       "matchedName": "Phaeophyceae",
       "matchType": "EXACT",
       "ancestors": [
@@ -1049,6 +1055,22 @@
         "D3MRQ",
         "D3MRV",
         "5H"
+      ]
+    }
+  ],
+  "slime_moulds": [
+    {
+      "redlistName": "MYXOGASTREA",
+      "rank": "class",
+      "taxonKey": "F2",
+      "matchedName": "Myxomycetes",
+      "matchType": "EXACT",
+      "ancestors": [
+        "CS5HF",
+        "Z",
+        "VPXCV",
+        "622B2",
+        "VQ49S"
       ]
     }
   ]

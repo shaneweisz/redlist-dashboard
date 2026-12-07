@@ -15,8 +15,7 @@
  *                 src/lib/data/sync-layout.ts says
  *     review/     what a person reads before publishing: changes/ (the
  *                 comparison with production) and links.parquet (every link,
- *                 with the names, versions and evidence to check it; to_review
- *                 marks the ones that need a person)
+ *                 with the names, versions and evidence to check it)
  *   A full run starts all three empty, so nothing an older version wrote survives.
  */
 

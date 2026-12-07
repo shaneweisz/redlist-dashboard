@@ -9,7 +9,7 @@
  * Bump it when IUCN publishes: docs/sync.md, "When IUCN publishes a release",
  * lists what else moves with it.
  */
-export const REDLIST_RELEASE = "2026-1";
+export const REDLIST_RELEASE = "2026-2";
 
 /** The release's Postgres database, as the restored dumps are named: redlist_2026_1. */
 export const REDLIST_RELEASE_DATABASE = `redlist_${REDLIST_RELEASE.replace(/-/g, "_")}`;

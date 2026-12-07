@@ -15,7 +15,6 @@ import { CriteriaCard } from "@/components/dashboard/CriteriaCard";
 import { HabitatCard } from "@/components/dashboard/HabitatCard";
 import { ThreatsCard } from "@/components/dashboard/ThreatsCard";
 import { GbifMatchCard } from "@/components/dashboard/GbifMatchCard";
-import { TaxonomicRevisionCard } from "@/components/dashboard/TaxonomicRevisionCard";
 
 /** What the More Filters bar opens: growth form, realm, movement and trend,
  *  criteria and number of assessments, habitat and threats, the two
@@ -227,13 +226,10 @@ export function MoreFilters({ compact = false, rows = false }: { compact?: boole
           <ThreatsCard />
         </div>
 
-        {/* The two reconciliation cards side by side: how each Red List
-            name was matched to CoL for GBIF's counts, and where CoL's
-            taxonomy differs from the Red List's (assessed-only: an NE
-            row has no assessment to differ from). */}
+        {/* How CoL holds each Red List species, and so what GBIF's count
+            is (assessed-only: an NE row has no Red List name to match). */}
         <div className={`grid grid-cols-1 ${compact ? (rows ? COMPACT_ROW[2] : "") : "md:grid-cols-2"} ${compact ? "gap-2" : "gap-3"}`}>
           <GbifMatchCard />
-          {!isNewAssessments && <TaxonomicRevisionCard />}
         </div>
 
           <MoreFiltersTriageCard />

@@ -24,7 +24,6 @@ export interface LinkRow {
   match_reason: string | null;
   col_treatment: string | null;
   match_description: string | null;
-  to_review: string | null;
   counted: boolean;
 }
 

@@ -484,7 +484,7 @@ export function FilterCharts({ compact = false, rows = false }: { compact?: bool
               · {[
                 taxaFilteredSpecies.some(s => s.growth_forms?.length) && "Growth form",
                 "Realm", "Movement", "Trend", "Criteria", "Number of assessments",
-                "Habitat", "Threats", "GBIF matching", "Taxonomic differences",
+                "Habitat", "Threats", "Catalogue of Life match",
                 showPriority && !triageInSidebar && !panesActive && "Reassessment triage",
               ].filter(Boolean).join(", ")}
             </span>

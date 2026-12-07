@@ -140,7 +140,7 @@ when a record of one and a record of the other are copies and the citation
 contradicts neither (compares `other` with neither). *Why*: CoL often holds a duplicate with
 no authorship or a year off (*Harpia harpyja*), and GBIF files under both. A
 contradicted record joins nothing (*Hoplocephalus bungaroides*'s Wagler
-record under *Ophiophagus bungarus*).
+record under *Ophiophagus bungarus*, in COL26.6 XR).
 
 A group **matches** when one of its records compares `same` with the
 citation. The answer is **contradicted** when it compares `other`. *A* is the
@@ -263,9 +263,44 @@ records are taken. The first seven are computed on the steps' records (steps
 | `split, authors unclear` | a *split into* record (not made *refused*) that no unqualified author of its synonym compares `same` with | a bare "L." can't rule out another author's species (*Vicia sepium* would count *V. dumetorum* L. for the Red List's *V. dumetorum* Thuill.) |
 | `synonym filed elsewhere` | a relation-3 synonym record with occurrences | part of another species' records count here |
 
-A species is **listed for review** when it has doubts or a reason. A homonym the citation settles has no doubt; its other groups
+A doubt is shown with the count; it doesn't stop the count. A homonym the citation settles has no doubt; its other groups
 stay on the NE list with a note, since the citation says they're other
 organisms.
+
+## Cases
+
+Each assessed species is in one **case**: how CoL holds it, which decides what
+its count includes. The link decides it from the relations of its records, the
+first that applies (`caseOf` in `link/assessment-link.ts`), and publishes it on
+the primary row as `match_case`:
+
+| Case | When | Counts | Example |
+|---|---|---|---|
+| `no match` | no record is *is*, *part of* or *split into*, and none is *refused* or a duplicate another species owns | nothing | *Galaxias* sp. nov. 'Verlorenvlei' |
+| `another assessment` | likewise, but a record was *refused* or is owned by another assessed species: CoL's species is assessed separately | nothing | *Lycaena clarki* |
+| `split` | a *split into* record | every species it is split into | *Butorides striata* |
+| `lumped` | no *is* record: only *part of* | the records under its own name | *Zosterops simplex* |
+| `same name` | the first *is* record's species has the Red List's name under the codes' spelling rules, or the record is a spelling variant CoL holds as accepted or as a spelling of the name | the whole CoL species | *Panthera leo* |
+| `different genus` | that species has the same epithet (by its stem, so *wattsi* is *wattsii*) under another genus | the whole CoL species | *Sorbus greenii* (*Aria greenii*) |
+| `renamed` | that species has another epithet | the whole CoL species | *Dovyalis caffra* (*Dovyalis afra*) |
+
+The first *is* record that counts decides the name: the primary's, unless
+another species owns its record, so a covered duplicate's name never overrides
+the primary's.
+
+`renamed` is rare (33 species in December 2026): a Red List name CoL holds as a
+synonym of a species with another epithet is usually *part of* it, so `lumped`,
+since only the records under its own name count.
+
+The case says what is counted; the doubts say whether that may be wrong. A
+species with doubts is **flagged** whatever its case.
+
+Beside the cases, the dashboard shows one signal that is not about the count:
+**species split off in CoL**, Not Evaluated species CoL has raised out of an
+assessed one (an old infraspecific name of it, now a synonym, resolves to them;
+`col_split_candidates`). Their records are not in the assessed species' count,
+whatever its case: *Giraffa camelopardalis* is `same name`, and *Giraffa
+tippelskirchi* is split off it.
 
 ## Counting and the NE list
 
@@ -336,28 +371,28 @@ untaken group's species for the NE list's notes.
 
 ## Examples
 
-Each is a fixture case. "Taken" is the records and the step.
+Each is a fixture case, as CoL holds it in COL26.10 XR. "Taken" is the records and the step.
 
 | Red List | Answer | Other candidates | Taken (step) | Doubts |
 |---|---|---|---|---|
 | *Panthera leo* (Linnaeus, 1758) | accepted | — | answer (3) | — |
 | *Sorbus greenii* T.C.G.Rich | synonym of *Aria greenii* | — | answer, *is* (3) | — |
-| *Cygnus buccinator* Richardson, 1832 | Richardson, 1831 | provisional, 1832 (copy) | both (3) | — |
+| *Miconia ramboi* Brade | accepted | provisional, Brade (copy) | both (3) | — |
 | *Weinmannia heterophylla* Ruiz & Pav. | Kunth (contradicted) | "Ruiz & Pav. ex López" (matches) | López (3) | chosen by the citation, ambiguous synonym |
-| *Rubus fruticosus* L. | HIGHERRANK | L. under *R. plicatus* (matches); G.N.Jones; Lour. | L. (3) | chosen by the citation |
+| *Rubus fruticosus* L. | HIGHERRANK | L. under *Dasiphora fruticosa* (matches; a CoL error); G.N.Jones; Lour. | L. (3) | chosen by the citation |
 | *Galium palustre* L. | M.Bieb. | L. (matches); Pourr. ex Willk. & Lange | answer, L. (3) | homonym, ambiguous synonym |
-| *Vireo chivi* (Vieillot, 1817) | accepted, no authorship | (Vieillot, 1817) under *V. olivaceus* | both (3) | homonym |
+| *Vireo chivi* (Vieillot, 1817) | synonym under *V. olivaceus chivi* | — | answer, *part of* (3) | — |
 | *Lycaena clarki* Clark & Dickson, 1971 | synonym of *Aloeides clarki*, also assessed | — | answer, *refused* (3) | counts nothing |
 | *Turdus rubrocanus* Hodgson, 1846 | Gray & Gray, 1847 (contradicted) | "Hodgson, BH, 1844" under *Philepitta castanea* | answer (4) | homonym, other authors |
-| *Agrotis sabine* Brandstetter, 2010 | VARIANT *A. sabura* Mabille | — | answer, *refused* (4) | other authors, other spelling, counts nothing |
+| *Synima cordieri* (F.Muell.) Radlk. | VARIANT *S. cordierorum* | — | answer (3) | other spelling |
 | *Palaina martensi* (Adams, 1866) | HIGHERRANK | (H. Adams, 1867); (Andreae, 1902) | H. Adams (5) | chosen by the citation, homonym |
-| *Amygdalus ledebouriana* Schlecht. | — | two "Schltdl." synonyms | both (5) | chosen by the citation, homonym, other authors |
+| *Amygdalus ledebouriana* Schlecht. | "Schltdl." synonym of *Prunus ledebouriana* | — | answer (4) | other authors |
 | *Kuhlia rubens* (Spinola, 1807) | synonym of *Apogon imberbis*, −20 | — | answer (3) | placed elsewhere |
 | *Galaxias* sp. nov. 'Verlorenvlei' | HIGHERRANK | — | nothing (1) | — |
 | *Ampedus karpathicus* (Buysson, 1885) | misapplied | — | nothing (2), and *A. suecicus* Palm, 1976, *split into* | — |
 | *Lepilemur jamesorum* Louis Jr. et al., 2006 | synonym of *L. jamesi*, same citation | — | answer, *is* (3) | — |
 | *Butorides striata* (Linnaeus, 1758) | accepted | — | answer (3), and *B. virescens*, *split into* | — |
-| *Hoplocephalus bungaroides* (Schlegel, 1837) | accepted | Wagler, 1830 synonyms under it and under *Ophiophagus bungarus* (contradicted: no join) | answer and the Wagler synonym under it (3) | — |
+| *Hoplocephalus bungaroides* (Schlegel, 1837) | accepted | Wagler, 1830 synonym under it | answer (3) | — |
 
 ## Not done, and why
 

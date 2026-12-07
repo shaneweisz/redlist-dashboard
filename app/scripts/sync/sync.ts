@@ -21,7 +21,7 @@
  *   2 link       which CoL species each assessed species is (link/)
  *   3 count      whose records each GBIF usage's are (dbt/models/count/)
  *   4 lists      what the app reads, joins only (dbt/models/lists/)
- *   5 precomputed  the app's own queries, run ahead of time: the CoL-differences
+ *   5 precomputed  the app's own queries, run ahead of time: the CoL
  *                tables and search indexes in SQL (dbt/models/precomputed/), the
  *                summaries and revisions with the app's code (precomputed/)
  *   6 checks     fixtures and data tests (either stops the sync), then the
@@ -195,7 +195,7 @@ export async function sync(opts: { from?: Stage; skipCompare?: boolean; baseline
     // time with the app's code so a precomputed number matches its live one.
     done = step("5 precomputed (app code)");
     const colDifferences = { splitCandidates: T.splitCandidates, synonymAssessed: T.synonymAssessed, colToAssessed: T.colToAssessed };
-    await buildColRevisions({ ...colDifferences, species: T.species, link: T.appLink, assessed: T.assessed, appTaxa: T.appTaxa }, T.colRevisions);
+    await buildColRevisions({ ...colDifferences, species: T.species, link: T.appLink, appTaxa: T.appTaxa }, T.colRevisions);
     await buildSummaries({ ...colDifferences, assessed: T.assessed, ne: T.ne, species: T.species, link: T.appLink, appTaxa: T.appTaxa,
       specialistGroupSpecies: T.specialistGroupSpecies },
       { taxaSummary: T.taxaSummary, countryStats: T.countryStats, table1aChildren: T.table1aChildren, sscChildren: T.sscChildren });
@@ -209,7 +209,7 @@ export async function sync(opts: { from?: Stage; skipCompare?: boolean; baseline
   Object.assign(manifest, await describeBuild(T, matcher));
   // Every link with its names, versions and evidence, for a person to review.
   const reviewed = await buildReviewLinks(T, { redlist: REDLIST_DB.replace(/^redlist_/, "").replace(/_/g, "-"), colXr: col.xr.alias });
-  console.log(`   ${reviewed.toLocaleString()} links written for review (${T.reviewLinks})`);
+  console.log(`   ${reviewed.toLocaleString()} links written, with names, for reading (${T.reviewLinks})`);
   const conn = await openDuckDB();
   const obs = await observe(conn, PUBLISH_DIR, MATCHING_CASES, T.assessments);
   const failed = MATCHING_CASES.filter((c) => mismatches(c, obs.get(c.name)!).length > 0);
@@ -274,9 +274,6 @@ async function describeBuild(T: ReturnType<typeof tables>, matcher: { version: s
   const byBasis = await tally(`SELECT coalesce(basis, 'none') AS k, count(*)::INT AS n FROM ${link} WHERE role = 'primary' GROUP BY 1 ORDER BY 2 DESC`);
   const steps = await tally(`SELECT step::VARCHAR AS k, count(*)::INT AS n FROM ${link} WHERE role = 'primary' GROUP BY 1 ORDER BY 1`);
   const doubts = await tally(`SELECT d AS k, count(*)::INT AS n FROM (SELECT unnest(string_split(doubts, ';')) AS d FROM ${link} WHERE role = 'primary') GROUP BY 1 ORDER BY 2 DESC`);
-  // The queue: the species listed for review, by kind.
-  const queue = await tally(`SELECT regexp_replace(to_review, ' \\(.*\\)$', '') AS k, count(*)::INT AS n FROM ${link}
-    WHERE role = 'primary' AND to_review IS NOT NULL GROUP BY 1 ORDER BY 2 DESC, 1`);
   // Occurrences counted for no one: filed outside the release's species.
   const [unowned] = await rows<{ n: number }>(conn, `SELECT coalesce(sum(o.n), 0)::BIGINT AS n FROM ${parquet(T.occurrences)} o
     ANTI JOIN ${parquet(T.usageOwner)} w ON w.usage_key = o.usage_key`);
@@ -289,7 +286,7 @@ async function describeBuild(T: ReturnType<typeof tables>, matcher: { version: s
   return {
     redlist: { database: REDLIST_DB, assessed_species: rl.species, newest_published: rl.newest },
     matching: { matcher: matcher.version, xr: matcher.datasetKey, gbif_matcher: await gbifMatcherSha(), by_basis: byBasis, steps, doubts,
-      unowned: Number(unowned.n), queue },
+      unowned: Number(unowned.n) },
   };
 }
 
