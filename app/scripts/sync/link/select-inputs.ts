@@ -3,7 +3,7 @@
  * runs every species: selectAll(). `npm run sync:select` prints the result.
  *
  * Read from the build: sources/assessments.parquet (is_latest), sources/taxa.parquet,
- * sources/occurrences.parquet and link/matches.parquet; and seeds/ai-reviews.tsv.
+ * sources/occurrences.parquet and link/matches.parquet.
  */
 
 import * as path from "path";
@@ -11,7 +11,6 @@ import { type DuckDBConnection } from "@duckdb/node-api";
 import { openDuckDB, rows, writeTable } from "../sql";
 import { tables, parquet, BUILD_DIR } from "../paths";
 import { orthographicKey, sameNameKey } from "./name-rules";
-import { readReviews, type Review } from "./ai-reviews";
 import { selectEvery, type ColRecord, type ColSpecies, type Release, type Selection, type SpeciesInput } from "./select";
 
 /** taxa's status and rank in the matcher's forms (synonym → SYNONYM, provisionally accepted → PROVISIONALLY_ACCEPTED). */
@@ -31,14 +30,10 @@ const toRecord = (t: TaxaRow, classification: number | null = null): ColRecord =
 export interface Inputs {
   species: SpeciesInput[];
   release: Omit<Release, "wholeBySteps">;
-  /** seeds/ai-reviews.tsv. */
-  reviews: Map<number, Review[]>;
 }
 
 /** Everything select() reads, from the build's tables. */
-export async function loadInputs(t = tables(), conn?: DuckDBConnection,
-  /** Further names whose CoL records to load (the reviewers' facts: the Red List names and the answers'). */
-  extraNames: string[] = []): Promise<Inputs> {
+export async function loadInputs(t = tables(), conn?: DuckDBConnection): Promise<Inputs> {
   conn ??= await openDuckDB();
   const taxa = parquet(t.taxa);
 
@@ -65,7 +60,6 @@ export async function loadInputs(t = tables(), conn?: DuckDBConnection,
   const wanted = new Set<string>(), wantedKeys = new Set<string>();
   const want = (n: string) => { wanted.add(sameNameKey(n)); const k = orthographicKey(n); if (k) wantedKeys.add(k); };
   for (const s of parsed) for (const y of s.synonyms) want(y.name);
-  for (const n of extraNames) want(n);
   // Names whose orthographic key is wanted: every species-rank name, keyed here, as the key is name-rules.ts's.
   const names = new Set<string>(wanted);
   const nameKeys = await rows<{ name: string }>(conn, `SELECT DISTINCT scientific_name AS name FROM ${taxa} WHERE rank = 'species'`);
@@ -92,9 +86,8 @@ export async function loadInputs(t = tables(), conn?: DuckDBConnection,
     return [...out.values()];
   };
 
-  // Occurrences under each pool record, and under the species each leads to: its own and three levels below it.
-  // (The species' counts are for the reviewers, whose answers are compared by what they count; the rules read only records'.)
-  const rootIds = new Set(pool.flatMap((r) => (r.sp_id ? [r.col_id, r.sp_id] : [r.col_id])));
+  // Occurrences under each pool record: its own and three levels below it.
+  const rootIds = new Set(pool.map((r) => r.col_id));
   await writeTable(conn, "pool_ids", { id: "VARCHAR" }, [...rootIds].map((id) => ({ id })));
   const occurrences = new Map((await rows<{ id: string; n: number }>(conn, `
     WITH RECURSIVE down(root, id, depth) AS (
@@ -134,7 +127,7 @@ export async function loadInputs(t = tables(), conn?: DuckDBConnection,
 
   const assessedNames = new Set(species.map((s) => sameNameKey(s.name)));
   return {
-    species: input, reviews: readReviews(),
+    species: input,
     release: {
       assessedNames, recordsNamed,
       occurrencesUnder: (id) => occurrences.get(id) ?? 0,
@@ -146,7 +139,7 @@ export async function loadInputs(t = tables(), conn?: DuckDBConnection,
 /** Every species' selection, from the build in `buildDir`. */
 export async function selectAll(buildDir = BUILD_DIR): Promise<{ selections: Selection[]; inputs: Inputs }> {
   const inputs = await loadInputs(tables(buildDir));
-  return { selections: selectEvery(inputs.species, inputs.release, inputs.reviews), inputs };
+  return { selections: selectEvery(inputs.species, inputs.release), inputs };
 }
 
 /** What `npm run sync:select` prints for one species. */

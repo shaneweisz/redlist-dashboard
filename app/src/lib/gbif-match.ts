@@ -22,7 +22,7 @@ export type MatchKey =
 
 /** One bar per doubt the sync can give (docs/specs/matching.md, "Doubts"). */
 export type DoubtKey = "f_author_pick" | "f_homonym" | "f_other_authors" | "f_spelling" | "f_ambiguous" | "f_confidence"
-  | "f_counts_nothing" | "f_split_unclear" | "f_filed_elsewhere" | "f_reviewer_other";
+  | "f_counts_nothing" | "f_split_unclear" | "f_filed_elsewhere";
 
 /** The sync's doubt → its bar. */
 const DOUBT_KEY: Record<string, DoubtKey> = {
@@ -35,12 +35,14 @@ const DOUBT_KEY: Record<string, DoubtKey> = {
   "counts nothing": "f_counts_nothing",
   "split, authors unclear": "f_split_unclear",
   "synonym filed elsewhere": "f_filed_elsewhere",
-  "reviewer suggests other records": "f_reviewer_other",
 };
+
+/** Doubts the sync no longer gives, still in syncs published before it stopped: not shown. */
+const RETIRED_DOUBTS = new Set(["reviewer suggests other records"]);
 
 /** A species' doubts, from assessed.parquet's match_doubts (';'-joined), as bar keys. */
 export function doubtKeys(r: { match_doubts?: unknown }): DoubtKey[] {
-  const doubts = typeof r.match_doubts === "string" ? r.match_doubts.split(";").filter(Boolean) : [];
+  const doubts = typeof r.match_doubts === "string" ? r.match_doubts.split(";").filter((d) => d && !RETIRED_DOUBTS.has(d)) : [];
   return [...new Set(doubts.map((d) => DOUBT_KEY[d] ?? "f_ambiguous"))];
 }
 
@@ -63,7 +65,6 @@ export const MATCH_BARS: MatchBar[] = [
   { key: "f_counts_nothing", label: "No records counted", group: "flagged" },
   { key: "f_split_unclear", label: "Split, authors unclear", group: "flagged" },
   { key: "f_filed_elsewhere", label: "Synonym filed elsewhere", group: "flagged" },
-  { key: "f_reviewer_other", label: "AI reviewer suggests other records", group: "flagged" },
   { key: "f_synonyms_only", label: "Only its synonyms matched", group: "flagged" },
   { key: "ne_candidate", label: "Not Evaluated, may be assessed", group: "flagged" },
   { key: "ne_assessed_here", label: "Not Evaluated, includes an assessed species", group: "includes" },
@@ -124,26 +125,6 @@ export interface NoteRecord {
   records?: number | null;
 }
 
-/** A record an AI taxonomic reviewer would count instead: a whole CoL species, or the records under one name (part of). */
-export interface SuggestedRecord {
-  /** The species' name, or the record's name and authorship. */
-  label: string;
-  relation: "is" | "split into" | "part of";
-  /** For part of, the CoL species the record is filed under. */
-  species: string | null;
-  /** Its GBIF records when reviewed. */
-  records: number;
-}
-
-/** The AI taxonomic reviewers' answers for a species they checked (the sync's match_review; docs/specs/matching.md, "AI taxonomic review"). */
-export interface MatchReview {
-  /** The model, e.g. claude-opus-5-5. */
-  model: string;
-  date: string;
-  /** In order, reviewer 1 first. Each transcript is at /ai-review/<transcript>?sis=<id>. */
-  reviewers: { finding: "agrees" | "other records" | "can't tell"; records: SuggestedRecord[]; reason: string; transcript: string }[];
-}
-
 /** The species' match facts as the list carries them. */
 export interface SpeciesMatch {
   match?: MatchKey | null;
@@ -160,7 +141,6 @@ export interface SpeciesMatch {
   assessed_here?: string[];
   /** A match that isn't plain: the CoL records it is about. */
   match_records?: NoteRecord[];
-  match_review?: MatchReview;
 }
 
 export const isFlagged = (s: SpeciesMatch) => GROUP.get(s.match ?? "plain") === "flagged" || !!s.match_doubt_keys?.length || !!s.may_be_assessed?.length;
