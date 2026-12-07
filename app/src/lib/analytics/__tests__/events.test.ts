@@ -73,6 +73,36 @@ describe("activeFilters", () => {
     expect(activeFilters(`?categories=${long}`).risk_category).toHaveLength(100);
   });
 
+  // The counted parameters and their value policy are declared in the filter
+  // schema, beside each filter. This is the same list written out, so a new
+  // filter being counted, or a value starting to be recorded, has to be stated
+  // here too: the privacy line is never moved by a schema edit alone.
+  it("counts exactly these parameters, and withholds exactly these values", () => {
+    expect(FILTER_PARAMS).toEqual({
+      countries: "country", region: "region", taxa: "taxon", subgroups: "subgroup",
+      categories: "risk_category", years: "assessment_age", assessmentYears: "assessment_year",
+      describedYears: "described_year",
+      gbifTotal: "gbif_records", gbifTotalGeo: "gbif_records_georeferenced",
+      gbifNew: "gbif_new_records", gbifNewGeo: "gbif_new_records_georeferenced",
+      gbifPctNew: "gbif_pct_new_records", gbifPctNewGeo: "gbif_pct_new_records_georeferenced",
+      assessmentCounts: "assessment_count", systems: "system", trends: "population_trend",
+      movement: "movement_pattern", threats: "threat", criteria: "criteria", habitat: "habitat",
+      habitatBreadth: "habitat_breadth", habitatImportance: "habitat_importance",
+      habitatSeasons: "habitat_season", habitatSuitability: "habitat_suitability",
+      threatsScope: "threat_scope", match: "gbif_match", endemics: "endemics_only",
+      growthForms: "growth_form", colMatch: "col_match", colReasons: "col_match_reason",
+      assessors: "assessor", reviewers: "reviewer", facilitators: "facilitator",
+      contributors: "contributor", institutions: "institution", outdated: "outdated",
+    });
+    const withheld = Object.keys(FILTER_PARAMS).filter((param) => {
+      const [value] = Object.values(activeFilters(`?${param}=1`));
+      return value === null;
+    });
+    expect(withheld.sort()).toEqual([
+      "assessors", "colReasons", "contributors", "facilitators", "institutions", "reviewers", "subgroups",
+    ]);
+  });
+
   // Guards the decoupling claim in the module doc: every param we count must
   // still be a param the filter hook actually owns.
   it("only names params that useFilterParams owns", () => {

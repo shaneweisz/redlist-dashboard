@@ -1,5 +1,6 @@
 "use client";
 
+import { mergeParamsIntoSearch, taxaSelectionForToken } from "@/lib/filter-params";
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
@@ -838,17 +839,15 @@ export default function OccurrenceMapRow({
 
   const dashboardHref = useMemo(() => {
     if (!scientificName) return "/";
-    const params = new URLSearchParams({ search: scientificName });
-    if (category === "NE") params.set("view", "new-assessments");
-    if (dashboardTaxonToken) params.set("taxa", dashboardTaxonToken);
-    // Open the row itself, on the tab you were just looking at — the dashboard
-    // already reads both of these from the URL.
-    if (dashboardSpeciesKey) {
-      params.set("species", dashboardSpeciesKey);
-      params.set("tab", "gbif");
-    }
-    if (nearbyParam) params.set("near", nearbyParam);
-    return `/?${params}`;
+    // The dashboard's own URL builder, so this link can't drift from what it
+    // reads. Opens the row itself, on the GBIF tab (its default).
+    return "/" + mergeParamsIntoSearch(nearbyParam ? `?near=${encodeURIComponent(nearbyParam)}` : "", {
+      search: scientificName,
+      viewMode: category === "NE" ? "new-assessments" : "reassessments",
+      ...(dashboardTaxonToken ? taxaSelectionForToken(dashboardTaxonToken) : {}),
+      species: dashboardSpeciesKey ?? null,
+      tab: "gbif",
+    });
   }, [scientificName, category, dashboardTaxonToken, dashboardSpeciesKey, nearbyParam]);
   // Share of the fullscreen width given to the map, as a percentage, dragged
   // from the divider between the map and the list beside it.

@@ -1,4 +1,5 @@
 import posthog from "posthog-js";
+import { TRACKED_FILTER_PARAMS } from "@/lib/filter-params";
 
 /**
  * Product analytics for #524: which searches people run, and which filters they
@@ -23,71 +24,28 @@ const enabled = () =>
 /**
  * URL params that are filters worth counting, mapped to the event-facing name.
  *
- * Deliberately a subset of useFilterParams' OWN_PARAM_NAMES: that list also
- * carries pure view state (`layout`, `tab`, `sort`, `mapview`, the open
- * `species`), which says nothing about which *filters* are popular and would
- * bury the signal in navigation noise.
+ * Read off the filter schema (lib/filter-params.ts), where each counted
+ * parameter names its event and its value policy beside the filter itself.
+ * Deliberately a subset of OWN_PARAM_NAMES: the schema also carries pure view
+ * state (`layout`, `tab`, `sort`, `mapview`, the open `species`), which says
+ * nothing about which *filters* are popular and would bury the signal in
+ * navigation noise, so those entries declare nothing to track.
  */
-export const FILTER_PARAMS: Record<string, string> = {
-  countries: "country",
-  region: "region",
-  taxa: "taxon",
-  subgroups: "subgroup",
-  categories: "risk_category",
-  years: "assessment_age",
-  assessmentYears: "assessment_year",
-  describedYears: "described_year",
-  gbifTotal: "gbif_records",
-  gbifTotalGeo: "gbif_records_georeferenced",
-  gbifNew: "gbif_new_records",
-  gbifNewGeo: "gbif_new_records_georeferenced",
-  gbifPctNew: "gbif_pct_new_records",
-  gbifPctNewGeo: "gbif_pct_new_records_georeferenced",
-  assessmentCounts: "assessment_count",
-  systems: "system",
-  trends: "population_trend",
-  movement: "movement_pattern",
-  threats: "threat",
-  criteria: "criteria",
-  habitat: "habitat",
-  habitatBreadth: "habitat_breadth",
-  habitatImportance: "habitat_importance",
-  habitatSeasons: "habitat_season",
-  habitatSuitability: "habitat_suitability",
-  threatsScope: "threat_scope",
-  match: "gbif_match",
-  endemics: "endemics_only",
-  growthForms: "growth_form",
-  colMatch: "col_match",
-  colReasons: "col_match_reason",
-  assessors: "assessor",
-  reviewers: "reviewer",
-  facilitators: "facilitator",
-  contributors: "contributor",
-  institutions: "institution",
-  outdated: "outdated",
-};
+export const FILTER_PARAMS: Record<string, string> = Object.fromEntries(
+  TRACKED_FILTER_PARAMS.map((t) => [t.param, t.event])
+);
 
 /**
- * Filters whose VALUE may be captured alongside the name.
- *
- * The line is drawn at personal data about third parties: `assessors`,
- * `reviewers`, `facilitators`, `contributors` and `institutions` hold the names
- * of real people (and their employers) who assessed a species. "Which
- * assessors are being looked up" is a record of interest in named individuals,
- * so only the fact that the assessor filter was used is recorded, never who.
- *
- * `subgroups` and `colReasons` are omitted for a duller reason: their values are
- * opaque generated node ids, so they would be cardinality without meaning.
+ * Filters whose VALUE may be captured alongside the name: the ones the schema
+ * marks "recorded". Every counted filter states its policy there (there is no
+ * default), and the reasons for withholding (names of real people; opaque
+ * generated ids) are on the schema's ValuePolicy. The test beside this module
+ * lists the withheld parameters by name, so a change of policy is a change to
+ * that test.
  */
-const FILTER_VALUE_SAFE = new Set([
-  "countries", "region", "taxa", "categories", "years", "assessmentYears",
-  "describedYears", "gbifTotal", "gbifTotalGeo", "gbifNew", "gbifNewGeo", "gbifPctNew", "gbifPctNewGeo",
-  "assessmentCounts", "systems", "trends",
-  "movement", "threats", "criteria", "habitat", "habitatBreadth", "endemics",
-  "habitatImportance", "habitatSeasons", "habitatSuitability", "threatsScope", "match",
-  "growthForms", "colMatch", "outdated",
-]);
+const FILTER_VALUE_SAFE = new Set(
+  TRACKED_FILTER_PARAMS.filter((t) => t.values === "recorded").map((t) => t.param)
+);
 
 /** A value long enough to be a pasted list is truncated rather than stored whole. */
 const MAX_VALUE_LENGTH = 100;
@@ -96,8 +54,9 @@ const MAX_VALUE_LENGTH = 100;
  * Which filter params are set in a query string, and (where safe) to what.
  *
  * Reads the URL rather than the hook's state object so it stays decoupled from
- * that ~50-field shape: a new filter param becomes countable by adding one line
- * to FILTER_PARAMS, with no risk of reading a field that no longer exists.
+ * that ~50-field shape: a new filter param becomes countable by naming its
+ * event in the filter schema, with no risk of reading a field that no longer
+ * exists.
  */
 export function activeFilters(search: string): Record<string, string | null> {
   const params = new URLSearchParams(search);

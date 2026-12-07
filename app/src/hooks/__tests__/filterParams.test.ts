@@ -1,6 +1,6 @@
 import { emptyGbifRanges } from "@/lib/gbif-records";
 import { describe, it, expect } from "vitest";
-import { parseParams, buildQs, mergeParamsIntoSearch, OWN_PARAM_NAMES, SPECIES_SCOPED_RESET, scopeAppliesTo, clearedFilters, viewSwitchReset, VIEW_SWITCH_KEEPS, filterKey } from "../useFilterParams";
+import { parseParams, buildQs, mergeParamsIntoSearch, OWN_PARAM_NAMES, SPECIES_SCOPED_RESET, scopeAppliesTo, clearedFilters, viewSwitchReset, VIEW_SWITCH_KEEPS, filterKey, FILTER_SCHEMA, dashboardHref, serializeBreakdown, taxaSelectionForNode, taxaSelectionForToken, type FilterState } from "../useFilterParams";
 import { ALL_HABITAT_SEASONS, ALL_HABITAT_IMPORTANCE, ALL_HABITAT_SUITABILITY } from "../../lib/habitat-filter";
 
 describe("parseParams", () => {
@@ -1315,5 +1315,169 @@ describe("filterKey", () => {
     const base = key("?taxa=mammals&categories=CR");
     expect(key("?taxa=mammals&categories=CR&species=sis-1&tab=redlist")).toBe(base);
     expect(key("?taxa=mammals&categories=CR&sort=category&dir=asc&sort2=totalGbif")).toBe(base);
+  });
+});
+
+// One sample (a value off its default) per schema field, with whatever other
+// field its URL form needs beside it. Typed over every field, so a filter added
+// to the schema fails to compile here until it has a sample, and from then on
+// is covered by each test below without being named in any of them.
+const SCHEMA_SAMPLES: { [K in keyof FilterState]: Partial<FilterState> & Pick<FilterState, K> } = {
+  viewMode: { viewMode: "new-assessments" },
+  layoutMode: { layoutMode: "ssc" },
+  originLayout: { originLayout: "country" },
+  taxa: { taxa: new Set(["mammals"]) },
+  subgroups: { taxa: new Set(["mammals"]), subgroups: new Set(["ssc-small-mammal"]) },
+  categories: { categories: new Set(["CR", "EN"]) },
+  yearRanges: { yearRanges: new Set(["10-20 years"]) },
+  assessmentYears: { assessmentYears: new Set(["2019"]) },
+  describedYears: { describedYears: new Set(["2010-2019"]) },
+  countries: { countries: new Set(["BR", "MG"]) },
+  gbifRanges: { gbifRanges: { ...emptyGbifRanges(), "new.georeferenced": new Set(["1-10"]) } },
+  assessmentCounts: { assessmentCounts: new Set(["2"]) },
+  systems: { systems: new Set(["Marine"]) },
+  populationTrends: { populationTrends: new Set(["Decreasing"]) },
+  movementPatterns: { movementPatterns: new Set(["Full Migrant"]) },
+  threats: { threats: new Set(["5"]) },
+  threatsScope: { threatsScope: "all" },
+  criteria: { criteria: new Set(["B1"]) },
+  colMatch: { colMatch: "flagged" },
+  colReasons: { colReasons: new Set(["lumped"]) },
+  match: { match: new Set(["unconfirmed"]) },
+  habitat: { habitat: new Set(["1"]) },
+  habitatBreadth: { habitatBreadth: "specialist" },
+  habitatImportance: { habitatImportance: new Set(["Major"]) },
+  habitatSeasons: { habitatSeasons: new Set(["Resident"]) },
+  habitatSuitability: { habitatSuitability: new Set(["Suitable"]) },
+  breakdown: { breakdown: { nodeId: "mammals~order:rodentia", rank: "family", name: "Muridae" } },
+  endemicsOnly: { endemicsOnly: true },
+  assessmentScope: { assessmentScope: "Europe" },
+  growthForms: { growthForms: new Set(["Tree"]) },
+  assessors: { assessors: new Set(["Smith, J.", "Jones, A."]) },
+  reviewers: { reviewers: new Set(["Smith, J."]) },
+  facilitators: { facilitators: new Set(["Smith, J."]) },
+  contributors: { contributors: new Set(["Smith, J."]) },
+  institutions: { institutions: new Set(["Royal Botanic Gardens, Kew"]) },
+  search: { search: "Panthera leo" },
+  outdated: { outdated: "yes" },
+  species: { species: "sis-15951" },
+  tab: { species: "sis-15951", tab: "redlist" },
+  sortField: { sortField: "category" },
+  sortDirection: { sortDirection: "asc" },
+  sortField2: { sortField2: "totalGbif" },
+  sortDirection2: { sortField2: "totalGbif", sortDirection2: "asc" },
+  mapViewMode: { mapViewMode: "list" },
+  gbifRecordMode: { gbifRecordMode: "georeferenced" },
+  gbifChartKey: { gbifChartKey: "pctNew.all" },
+  mapSortKey: { mapSortKey: "outdated" },
+  mapSortDirection: { mapSortDirection: "asc" },
+  triage: { triage: { rects: [{ x0: 10, x1: 15.5, y0: 3, y1: 5 }], add: ["sis-1"], del: ["sis-2"] } },
+  triageKey: { triageKey: "pctNew.all" },
+  triageNeMode: { triageNeMode: "georeferenced" },
+};
+
+describe("every schema field", () => {
+  const fields = Object.keys(FILTER_SCHEMA) as (keyof FilterState)[];
+  const empty = parseParams("");
+
+  it("has a sample that is off its default", () => {
+    expect(Object.keys(SCHEMA_SAMPLES).sort()).toEqual([...fields].sort());
+    for (const field of fields) expect(SCHEMA_SAMPLES[field][field], field).not.toEqual(empty[field]);
+  });
+
+  it.each(fields)("%s survives the URL: written, read back the same", (field) => {
+    const qs = buildQs(SCHEMA_SAMPLES[field]);
+    expect(qs, field).not.toBe("");
+    const back = parseParams(qs);
+    expect(back[field]).toEqual(SCHEMA_SAMPLES[field][field]);
+    // And nothing else moved: every other field is the sample's own or the default.
+    expect(back).toEqual({ ...empty, ...SCHEMA_SAMPLES[field] });
+    expect(buildQs(back)).toBe(qs);
+  });
+
+  it.each(fields)("%s writes only parameters the schema lists for it, all of them owned", (field) => {
+    // mergeParamsIntoSearch deletes OWN_PARAM_NAMES before writing: a parameter
+    // written but not owned would survive being cleared.
+    const alone = new Set(new URLSearchParams(buildQs(SCHEMA_SAMPLES[field])).keys());
+    for (const other of Object.keys(SCHEMA_SAMPLES[field]) as (keyof FilterState)[]) {
+      if (other === field) continue;
+      for (const k of new URLSearchParams(buildQs({ [other]: SCHEMA_SAMPLES[field][other] })).keys()) alone.delete(k);
+    }
+    // sort/sort2 write their direction's parameter, so the pair's names count together.
+    const pair: Partial<Record<keyof FilterState, keyof FilterState>> = { sortField: "sortDirection", sortField2: "sortDirection2", sortDirection: "sortField", sortDirection2: "sortField2", subgroups: "taxa" };
+    const allowed = [...FILTER_SCHEMA[field].names, ...(pair[field] ? FILTER_SCHEMA[pair[field]!].names : [])];
+    for (const name of alone) {
+      expect(allowed, `${field} wrote ${name}`).toContain(name);
+      expect(OWN_PARAM_NAMES).toContain(name);
+    }
+  });
+
+  it.each(fields)("%s is reset by Clear all, counted as a filter and kept by a view switch as its role says", (field) => {
+    const { role, keptOnViewSwitch } = FILTER_SCHEMA[field] as { role: string; keptOnViewSwitch?: boolean };
+    const state = { ...empty, ...SCHEMA_SAMPLES[field] };
+    const cleared = { ...state, ...clearedFilters() };
+    const clears = role === "filter" || role === "session";
+    if (clears) expect(cleared[field]).toEqual(empty[field]);
+    else expect(cleared[field]).toBe(state[field]);
+
+    const switched = { ...state, ...viewSwitchReset() };
+    if (clears && !keptOnViewSwitch) expect(switched[field]).toEqual(empty[field]);
+    else expect(switched[field]).toBe(state[field]);
+
+    const isFilter = role === "filter" || role === "taxa";
+    const base = { ...empty, ...SCHEMA_SAMPLES[field], [field]: empty[field] };
+    if (isFilter) expect(filterKey(state)).not.toBe(filterKey(base));
+    else expect(filterKey(state)).toBe(filterKey(base));
+  });
+
+  it("the parameters the schema lists are exactly the ones the URL can carry", () => {
+    const all: Partial<FilterState> = Object.assign({}, ...fields.map((f) => SCHEMA_SAMPLES[f]), {
+      gbifRanges: Object.fromEntries(Object.keys(emptyGbifRanges()).map((k) => [k, new Set(["1-10"])])),
+    });
+    const written = [...new URLSearchParams(buildQs(all)).keys()];
+    // Read, never written: legacy links' `subgroups=` and the `region=` shorthand.
+    const readOnly = ["subgroups", "region"];
+    expect([...written, ...readOnly].sort()).toEqual([...OWN_PARAM_NAMES].sort());
+  });
+});
+
+describe("dashboardHref", () => {
+  it("is the bare path for the default state", () => {
+    expect(dashboardHref({})).toBe("/");
+  });
+
+  it("names only the fields given, in buildQs' own form", () => {
+    expect(dashboardHref({ search: "Panthera leo" })).toBe("/?search=Panthera+leo");
+    expect(dashboardHref({ taxa: new Set(["mammals"]), species: "sis-15951", tab: "gbif" })).toBe("/?taxa=mammals&species=sis-15951");
+    const state = parseParams("?view=new-assessments&taxa=rodentia&categories=CR&species=col-ABC&tab=redlist");
+    expect(dashboardHref(state)).toBe(`/${buildQs(state)}`);
+  });
+
+  it("links to a node of the taxa tree by its internal id", () => {
+    // A display root is its own selection; a node below one is the root plus
+    // itself as the sub-group, written as the one flat token.
+    expect(dashboardHref(taxaSelectionForNode("mammals"))).toBe("/?taxa=mammals");
+    expect(dashboardHref(taxaSelectionForNode("inv-corals"))).toBe("/?taxa=corals");
+    expect(dashboardHref(taxaSelectionForNode("mammals~order:rodentia"))).toBe("/?taxa=mammals~rodentia");
+    expect(dashboardHref({ viewMode: "new-assessments", ...taxaSelectionForNode("ssc-small-mammal"), species: "col-ABC" }))
+      .toBe("/?view=new-assessments&taxa=ssc-small-mammal&species=col-ABC");
+    // What the link selects is what clicking the row selects.
+    expect(parseParams("?taxa=corals")).toMatchObject(taxaSelectionForNode("inv-corals"));
+  });
+
+  it("carries a breakdown row, with its id list", () => {
+    const row = { nodeId: "mammals~order:rodentia", rank: "family" as const, name: "Muridae" };
+    expect(serializeBreakdown(row)).toBe("mammals~order:rodentia:family:Muridae");
+    expect(serializeBreakdown({ ...row, onlyIds: [1, 2] })).toBe("mammals~order:rodentia:family:Muridae:only:1,2");
+    expect(serializeBreakdown({ ...row, onlyIds: [], excludeIds: [3] })).toBe("mammals~order:rodentia:family:Muridae:excl:3");
+    const href = dashboardHref({ ...taxaSelectionForNode(row.nodeId), breakdown: { ...row, onlyIds: [1, 2] } });
+    expect(href).toBe("/?taxa=mammals~rodentia&bd=mammals~order:rodentia:family:Muridae:only:1,2");
+    expect(parseParams(href.slice(1)).breakdown).toEqual({ ...row, onlyIds: [1, 2] });
+  });
+
+  it("links to a taxa token with a credit filter (the candidates table's rows)", () => {
+    const href = dashboardHref({ ...taxaSelectionForToken("mammals~rodentia"), assessors: new Set(["Smith, J."]) });
+    expect(href).toBe("/?taxa=mammals~rodentia&assessors=Smith,+J.");
+    expect([...parseParams(href.slice(1)).assessors]).toEqual(["Smith, J."]);
   });
 });
