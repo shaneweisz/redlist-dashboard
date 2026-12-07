@@ -31,7 +31,6 @@
  *                  synonym, other spelling | lumped, unassessed | lumped, assessed | split;
  *                  a covered row's, the record's CoL status
  *   match_description  the row in a sentence, with names, authors and ids
- *   to_review      why a person needs to look (the queue), on the primary row
  *   match_note, match_records  for a match that isn't plain: why, in sentences, and the CoL records named
  */
 
@@ -50,7 +49,6 @@ export interface LinkSummary {
   unlinked: number;
   steps: Record<string, number>;
   doubts: Record<string, number>;
-  queue: Record<string, number>;
 }
 
 const status = (s: string | null) => (s ?? "").toLowerCase().replace(/_/g, " ");
@@ -97,7 +95,7 @@ export async function buildLink(
 
   await writeTable(conn, "link_rows", { sis_taxon_id: "BIGINT", role: "VARCHAR", relation: "VARCHAR", col_species_id: "VARCHAR", col_taxon_id: "VARCHAR",
     counts: "VARCHAR", method: "VARCHAR", basis: "VARCHAR", step: "INTEGER", doubts: "VARCHAR",
-    match_reason: "VARCHAR", col_treatment: "VARCHAR", match_description: "VARCHAR", to_review: "VARCHAR", counted: "BOOLEAN",
+    match_reason: "VARCHAR", col_treatment: "VARCHAR", match_description: "VARCHAR", counted: "BOOLEAN",
     match_note: "VARCHAR", match_records: "VARCHAR" },
     links.map((l) => {
       const n = l.role === "primary" ? notes.get(l.sis_taxon_id) : undefined;
@@ -112,10 +110,9 @@ export async function buildLink(
     unlinked: primary.filter((l) => !l.col_species_id).length,
     steps: tally(selections.map((s) => String(s.step))),
     doubts: tally(selections.flatMap((s) => s.doubts)),
-    queue: Object.fromEntries(Object.entries(tally(primary.map((l) => l.to_review?.replace(/ \(.*\)$/, "") ?? null))).sort((a, b) => b[1] - a[1])),
   };
-  const listed = primary.filter((l) => l.to_review).length;
-  console.log(`   steps ${Object.entries(summary.steps).map(([k, v]) => `${k}: ${v.toLocaleString()}`).join(", ")}; ${listed.toLocaleString()} listed for review`);
+  const doubted = selections.filter((s) => s.doubts.length > 0).length;
+  console.log(`   steps ${Object.entries(summary.steps).map(([k, v]) => `${k}: ${v.toLocaleString()}`).join(", ")}; ${doubted.toLocaleString()} with doubts, ${summary.unlinked.toLocaleString()} unlinked`);
   return summary;
 }
 
@@ -141,9 +138,9 @@ export function speciesRows(sel: Selection, sp: SpeciesInput, root: Map<string, 
   const doubts = sel.doubts.length ? sel.doubts.join(";") : null;
   const steps = sel.selected.filter((x) => x.basis !== "synonym");
   const primaryRecord = steps[0]?.record ?? null;
-  const base = { sis_taxon_id: sel.sis, step: null as number | null, doubts: null as string | null, to_review: null as string | null };
+  const base = { sis_taxon_id: sel.sis, step: null as number | null, doubts: null as string | null };
 
-  const primaryFields = { ...base, role: "primary" as const, step: sel.step, doubts, to_review: sel.toReview };
+  const primaryFields = { ...base, role: "primary" as const, step: sel.step, doubts };
   if (!primaryRecord) {
     out.push({ ...primaryFields, col_species_id: null, col_taxon_id: null, relation: "none", method: "unmatched", basis: null,
       match_reason: sel.reason ?? "no candidate", col_treatment: null,
@@ -232,7 +229,7 @@ function nothingDescription(sel: Selection, sp: SpeciesInput): string {
   if (sel.reason === "informal or qualified name") return `${sp.name}${sp.authority ? ` ${sp.authority}` : ""} is an informal or qualified name; nothing is counted.`;
   const m = sp.match;
   const said = !m?.answer ? "The matcher found no CoL record" : `The matcher answered ${fmt(m.answer)}, ${status(m.answer.rank)}`;
-  return `${said}, and no CoL species record has the name. Waiting: ${sel.toReview ?? "no candidate"}.`;
+  return `${said}, and no CoL species record has the name. Nothing is counted.`;
 }
 
 /** A CoL record a match note names, for the app to link to. */

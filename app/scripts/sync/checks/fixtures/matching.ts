@@ -672,7 +672,7 @@ export const MATCHING_CASES: MatchCase[] = [
   {
     name: "Sipyloidea brevicerci",
     authority: "Hasenpusch & Brock, 2007",
-    why: "CoL holds the name as an accepted species and as a synonym of a Brazilian stick insect: it says both that it is a species and that it is another one. The matcher's answer is the link now, flagged: flagged, and queued for review. The agent pilot found the answer wrong (the accepted record, 4XQT5, is the species): a decision should correct it. Update (2026-11, COL26.6 XR, matching spec): the two records share a citation, so they are copies of one group: the accepted species counts whole, and the records under its name in the other species count too. No doubt. Update (2026-12, COL26.10 XR): CoL dropped the synonym under Tersomia brasiliensis: the accepted species alone, counted whole.",
+    why: "CoL holds the name as an accepted species and as a synonym of a Brazilian stick insect: it says both that it is a species and that it is another one. The matcher's answer is the link now, flagged. The agent pilot found the answer wrong (the accepted record, 4XQT5, is the species): a decision should correct it. Update (2026-11, COL26.6 XR, matching spec): the two records share a citation, so they are copies of one group: the accepted species counts whole, and the records under its name in the other species count too. No doubt. Update (2026-12, COL26.10 XR): CoL dropped the synonym under Tersomia brasiliensis: the accepted species alone, counted whole.",
     source: "docs/specs/matching.md; link/select.ts",
     confirmed: DECEMBER_2026,
     expect: { assessed: true, doubts: [], selected: [{ name: "Sipyloidea brevicerci", relation: "is" }] },
@@ -680,7 +680,7 @@ export const MATCHING_CASES: MatchCase[] = [
   {
     name: "Cantharellus ochraceus",
     authority: "Gillet",
-    why: "CoL marks the name an ambiguous synonym: it doesn't say which species it is. The matcher's answer is the link now, flagged: flagged, and queued for review.",
+    why: "CoL marks the name an ambiguous synonym: it doesn't say which species it is. The matcher's answer is the link now, flagged.",
     source: "docs/specs/matching.md; link/select.ts",
     confirmed: NOVEMBER_12,
     expect: { assessed: true, doubts: ["homonym", "other authors", "ambiguous synonym"], rules: ["candidate"] },
@@ -688,7 +688,7 @@ export const MATCHING_CASES: MatchCase[] = [
   {
     name: "Galium palustre",
     authority: "L.",
-    why: "CoL holds Linnaeus's and M.Bieb.'s Galium palustre, leading to two species, and the matcher can't say which the Red List means. The matcher's answer is the link now, flagged: flagged, and queued for review. The citation (L.) can't rule M.Bieb.'s out on its own: a bare initial is unclear to compareAuthors, so no author pick. The agent pilot found the answer wrong (3F682, under Hydrogalium palustre, is the species): a decision should correct it. Update (2026-11, COL26.6 XR, matching spec): the answer and Linnaeus's record both count (step 4), only records under their own name, with the doubts.",
+    why: "CoL holds Linnaeus's and M.Bieb.'s Galium palustre, leading to two species, and the matcher can't say which the Red List means. The matcher's answer is the link now, flagged. The citation (L.) can't rule M.Bieb.'s out on its own: a bare initial is unclear to compareAuthors, so no author pick. The agent pilot found the answer wrong (3F682, under Hydrogalium palustre, is the species): a decision should correct it. Update (2026-11, COL26.6 XR, matching spec): the answer and Linnaeus's record both count (step 4), only records under their own name, with the doubts.",
     source: "docs/specs/matching.md; link/select.ts",
     confirmed: NOVEMBER_12,
     expect: { assessed: true, doubts: ["homonym", "ambiguous synonym"], selected: [{ name: "Galium palustre", authorship: "L.", relation: "part of" }, { name: "Galium palustre", authorship: "M.Bieb.", relation: "part of" }] },
@@ -735,7 +735,7 @@ export const MATCHING_CASES: MatchCase[] = [
   {
     name: "Kuhlia rubens",
     authority: "(Spinola, 1807)",
-    why: "The matcher is less than fully sure of its answer, a synonym of Apogon imberbis. The matcher's answer is the link now, flagged: flagged, and queued for review. The agent pilot agreed with it. Update (2026-11, COL26.6 XR, matching spec): its doubt is that the matcher places the record outside the Red List's lineage (classification −20), not its confidence.",
+    why: "The matcher is less than fully sure of its answer, a synonym of Apogon imberbis. The matcher's answer is the link now, flagged. The agent pilot agreed with it. Update (2026-11, COL26.6 XR, matching spec): its doubt is that the matcher places the record outside the Red List's lineage (classification −20), not its confidence.",
     source: "docs/specs/matching.md; link/select.ts",
     confirmed: NOVEMBER_12,
     expect: { linkedTo: "Apogon imberbis", doubts: ["placed elsewhere"], rules: ["Red List synonym, filed elsewhere"] },
@@ -775,7 +775,7 @@ export const MATCHING_CASES: MatchCase[] = [
   {
     name: "Bulimulus eschariferus",
     authority: "(Ancey, 1887)",
-    why: "The only CoL name spelt like it is Sowerby's (1838), a synonym of Naesiotus eschariferus: another author, so perhaps another snail. The matcher's answer is the link now, flagged: flagged, and queued for review.",
+    why: "The only CoL name spelt like it is Sowerby's (1838), a synonym of Naesiotus eschariferus: another author, so perhaps another snail. The matcher's answer is the link now, flagged.",
     source: "docs/specs/matching.md; link/select.ts",
     confirmed: NOVEMBER_12,
     expect: { linkedTo: "Naesiotus eschariferus", doubts: ["other authors"] },

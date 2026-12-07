@@ -84,8 +84,6 @@ export interface Selection {
   groups: number;
   /** The CoL species of the groups not taken (for candidate rows and the NE list's notes). */
   untakenSpecies: ColSpecies[];
-  /** Listed for review: to_review's text, or null. */
-  toReview: string | null;
 }
 
 // ── Definitions ───────────────────────────────────────────────────────────────
@@ -120,14 +118,14 @@ export function select(sp: SpeciesInput, release: Release): Selection {
   const citation = citationOf(sp.authority);
   const me: TaxonName = { scientificName: sp.name, authorship: citation };
   const anotherAssessed = (n: string | null | undefined) => !!n && !sameName(n, sp.name) && release.assessedNames.has(sameNameKey(n));
-  const res: Selection = { sis: sp.sis, step: 3, reason: null, doubts: [], selected: [], groups: 0, untakenSpecies: [], toReview: null };
+  const res: Selection = { sis: sp.sis, step: 3, reason: null, doubts: [], selected: [], groups: 0, untakenSpecies: [] };
 
   const cands = candidates(sp);
 
   // 1. Informal or qualified name.
   if (INFORMAL_NAME.test(sp.name) || (citation && QUALIFIED_CITATION.test(citation))) {
     res.step = 1; res.reason = "informal or qualified name";
-    return finish(res);
+    return res;
   }
 
   const cmp = (r: ColRecord) => compareAuthors(citation, r.authorship);
@@ -190,12 +188,6 @@ export function select(sp: SpeciesInput, release: Release): Selection {
   }
 
   synonymRecords(sp, res, taken, relationOf, release, citation, anotherAssessed);
-  return finish(res);
-}
-
-/** to_review: the first doubt (with them all), else the reason. */
-function finish(res: Selection): Selection {
-  res.toReview = res.doubts.length ? `${res.doubts[0]} (${res.doubts.join("; ")})` : res.reason;
   return res;
 }
 

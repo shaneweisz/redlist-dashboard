@@ -68,7 +68,7 @@ A run builds into `.sync/` at the repo root, in three folders, by what you do wi
   publish/     exactly what sync:publish uploads and what the app reads: lists/ taxonomy/ search/ summaries/,
                sync.json, sync.log
   review/      what you read before publishing: changes/ (report.md, the comparison with production),
-               and links.parquet (every link, readable; to_review marks the ones waiting for a person)
+               and links.parquet (every link, readable, with its doubts)
 ```
 
 A full run empties all three first, so nothing an older version wrote survives. Downloaded inputs stay in `~/.cache/redlist-dashboard/`, shared by every checkout.
@@ -129,11 +129,11 @@ From sync `2026-11-04T16-18-27Z`, georeferenced records.
 
 (The diagram predates the spec; `docs/diagrams/link_flow.py` is to be redrawn from it.)
 
-**The review queue.** `assessment_link.to_review` (on the primary row) says why a person needs to look: the first doubt with all of them, or the reason nothing was taken. The rules settle every species; there are no overrides, so the queue is where a rule change starts: many species queued for one reason are a rule to change. `.sync/review/links.parquet` has every row with the names, versions and evidence beside it. `sync.json`'s `matching` records the counts by basis, step and doubt, and the queue by kind.
+**Changing a rule.** The rules settle every species, with no overrides and no queue. A doubt is what a reader sees (⚑, with its sentence), not a work item. A rule changes when a count is found wrong: trace the species (`npm run sync:trace`, or `.sync/review/links.parquet`, which has every row with the names, versions and evidence beside it), change the rule in [the spec](specs/matching.md) and the code, and add a fixture. Many species with the same doubt may point to a rule worth changing. `sync.json`'s `matching` records the counts by basis, step and doubt.
 
-**What the app shows of a match.** `lists/assessed.parquet` carries each species' `match_reason`, `match_doubts`, `match_counts`, `match_treatment`, `match_other_names`, and for any match that isn't one plain name, `match_records`: the CoL records involved, each counted, also counted, or named only, with its share of the all-records count (the records under it, or under a usage below it no closer listed record claims; what none claims is listed by the CoL species it falls under, so the shares sum to the count). The GBIF matching reconciliation card has a bar per doubt (⚑) and per kind of match; once a bar is selected the app marks each count (⚑ in doubt, ⓘ otherwise), and the marker's tooltip shows the Red List name and each CoL record with its share and links to ChecklistBank and GBIF. `match_note` keeps the same facts in sentences for reviewers.
+**What the app shows of a match.** `lists/assessed.parquet` carries each species' `match_reason`, `match_doubts`, `match_counts`, `match_treatment`, `match_other_names`, and for any match that isn't one plain name, `match_records`: the CoL records involved, each counted, also counted, or named only, with its share of the all-records count (the records under it, or under a usage below it no closer listed record claims; what none claims is listed by the CoL species it falls under, so the shares sum to the count). The GBIF matching reconciliation card has a bar per doubt (⚑) and per kind of match; once a bar is selected the app marks each count (⚑ in doubt, ⓘ otherwise), and the marker's tooltip shows the Red List name and each CoL record with its share and links to ChecklistBank and GBIF. `match_note` keeps the same facts in sentences.
 
-`.sync/review/links.parquet` columns a review reads first:
+`.sync/review/links.parquet` columns to read first:
 
 | Column | Answers | Values |
 |---|---|---|
@@ -192,7 +192,7 @@ uvx --from awscli aws s3 sync s3://gbif-open-data-eu-central-1/occurrence/<date>
 # 2. Build and check (about five minutes once inputs are cached)
 cd app && npm run sync
 
-# 3. Read .sync/review/changes/report.md, and the links waiting for a person: .sync/review/links.parquet WHERE to_review IS NOT NULL
+# 3. Read .sync/review/changes/report.md
 
 # 4. Publish: copies .sync/publish/ into app/data/sync, uploads it to a new syncs/<timestamp>/, bumps latest-sync.txt
 npm run sync:publish
@@ -257,7 +257,7 @@ $ npm run sync:trace -- "Cipangopaludina chinensis"
   ...
 ```
 
-Everything it prints is in the build's tables, so anything it shows can be checked with DuckDB directly: `matches.parquet` holds the matcher's answers and points (`matcher_score`, and the candidates in `alternatives`, each with its `score`: both JSON text), the accepted species each synonym leads to and each candidate's lineage (kingdom to family), and the matching-ws release and XR that answered (`matcher_version`, `matcher_xr`), and `assessment_link.parquet` the link rows, with `match_reason`, `col_treatment`, `counts`, `match_description` and `to_review`.
+Everything it prints is in the build's tables, so anything it shows can be checked with DuckDB directly: `matches.parquet` holds the matcher's answers and points (`matcher_score`, and the candidates in `alternatives`, each with its `score`: both JSON text), the accepted species each synonym leads to and each candidate's lineage (kingdom to family), and the matching-ws release and XR that answered (`matcher_version`, `matcher_xr`), and `assessment_link.parquet` the link rows, with `match_reason`, `col_treatment`, `counts` and `match_description`.
 
 ## Decisions and known limits
 
