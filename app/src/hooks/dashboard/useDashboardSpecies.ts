@@ -24,20 +24,21 @@ import { type SynInfo } from "@/hooks/dashboard/types";
 export function useDashboardSpecies(input: DashboardFiltersState) {
   const {
     breakdownFilter, cache, dataAsOf, exactFilters, gbifRanges, gbifRecordMode, isNewAssessments,
-    onCountryView, onHome, searchFilter, selectedAssessmentYears, selectedAssessors,
+    onCountryView, searchFilter, selectedAssessmentYears, selectedAssessors,
     selectedContributors, selectedCountries, selectedDescribedYears, selectedFacilitators,
     selectedInstitutions, selectedMatch, selectedReviewers, selectedRow, selectedSubgroups, selectedTaxa,
     setSpeciesParam, setTabParam, speciesApiUrl, taxonRank, triageInSidebar, triageSidebarCollapsed,
-    uiMode, urlSpecies, urlTab,
+    urlSpecies, urlTab,
   } = input;
   // Expanded: the triage in a large overlay (triageModal), for room to tell
   // the dots apart; the sidebar keeps a placeholder, so the canvas is drawn
   // once. Without a sidebar (phones), it's where the triage opens.
   const [triageExpanded, setTriageExpanded] = useState(false);
-  // Home's triage is sidebar-only: All Species is too large a load for a phone.
-  // Not on home while the panes are asked for: there the triage is a view
-  // of a taxon's species, and home is the way into a taxon.
-  const summaryTriage = triageInSidebar && ((onHome && uiMode !== "panes") || onCountryView);
+  // The triage beside a summary table, before any taxon is chosen: on the
+  // Country view only. The landing page has none (the triage is a view of a
+  // taxon's species, and the landing page is the way into a taxon).
+  // Sidebar-only: every species is too large a load for a phone.
+  const summaryTriage = triageInSidebar && onCountryView;
   const summaryTriageOpen = summaryTriage && !triageSidebarCollapsed && !isNewAssessments;
   const homeAllUrl = speciesApiUrl("all", "");
   useEffect(() => { if (summaryTriageOpen) cache.request(homeAllUrl); }, [summaryTriageOpen, homeAllUrl, cache.request]); // eslint-disable-line react-hooks/exhaustive-deps -- cache.request, as for the fetch effect below
@@ -49,7 +50,7 @@ export function useDashboardSpecies(input: DashboardFiltersState) {
     if (!homeAllSpecies || !onCountryView || selectedCountries.size === 0) return homeAllSpecies;
     return homeAllSpecies.filter((s) => inPlaces(s, selectedCountries));
   }, [homeAllSpecies, onCountryView, selectedCountries]);
-  // While the home triage is up, make All Species' record-mode copies
+  // While the summary triage is up, make All Species' record-mode copies
   // (inGbifMode, kept per row) in idle moments, a chunk at a time: a box or a
   // dot then moves to All Species or a group without making them all at once.
   useEffect(() => {

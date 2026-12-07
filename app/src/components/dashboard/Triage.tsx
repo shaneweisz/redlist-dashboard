@@ -311,7 +311,7 @@ function useTriageParts() {
     );
   }
 
-  // The plot fills the panel: home's table-high one, a taxon's viewport-high
+  // The plot fills the panel: the Country view's content-high one, a taxon's viewport-high
   // one, or the overlay. While expanded, the sidebar holds a placeholder.
   const triageExpandedPlaceholder = (
     <div className="h-full min-h-[120px] flex flex-col items-center justify-center gap-2 text-[11px] text-zinc-500 dark:text-zinc-400">
@@ -408,7 +408,7 @@ function useTriageParts() {
             the table, the other charts and these dots all follow. Unselected
             entries dim while a selection is active, as that chart's bars do. */}
         {homeNeTriage ? (
-          // Awaiting 1st Assessment on home: "all" can't be loaded, so the
+          // Awaiting 1st Assessment beside a summary: "all" can't be loaded, so the
           // panel offers the groups. Picking one moves the page to it, the
           // panel still open, plotting it.
           <div className="mt-4 text-sm text-zinc-600 dark:text-zinc-300">
@@ -484,9 +484,9 @@ function useTriageParts() {
         )}
       </button>
     ) : (
-      // Off home: sticky, not fixed, it starts level with the page's top, then
+      // Beside a taxon: sticky, not fixed, it starts level with the page's top, then
       // stays in view while the charts and table scroll past, the viewport's
-      // height, like a docked panel. On home: the summary table's height (see
+      // height, like a docked panel. On the Country view: its content's height (see
       // triageSidebarPlace). The plot fills it in both.
       <aside data-triage-sidebar aria-label={triageTitle}
         onMouseEnter={() => { triagePointerInRef.current = true; }}
