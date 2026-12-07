@@ -10,7 +10,7 @@
  */
 import { describe, it, expect } from "vitest";
 import { buildUncertaintyRings, UNCERTAINTY_RING_MAX_M } from "@/lib/mapping/occurrence-style";
-import type { OccurrenceFeature } from "../OccurrenceListTable";
+import type { OccurrenceFeature } from "@/lib/mapping/occurrence-types";
 
 /** A record at a position, with whatever uncertainty the test is about. */
 function record(
