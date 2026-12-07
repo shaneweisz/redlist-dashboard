@@ -11,6 +11,8 @@
 import { THREATENED_CATEGORIES } from "@/config/taxa";
 import type { RedListSpecies } from "@/hooks/useRedListSpeciesQuery";
 import { matchesRevisionFilter } from "@/lib/col-revision";
+import { inAssessmentSelection } from "@/lib/assessment-date-range";
+import { creditMatcher } from "@/lib/credit-match";
 import { parseCriteriaCodes } from "@/lib/criteria";
 import { inPlaces } from "@/lib/fao-areas";
 import type { FilterState } from "@/lib/filter-params";
@@ -77,11 +79,14 @@ export function matchesYearRanges(assessmentDate: string | null, ranges: Readonl
   return range != null && ranges.has(range);
 }
 
-/** Was the assessment made in one of the selected calendar years? */
+/**
+ * Was the assessment made in one of the selected values? They are calendar
+ * years (the chart's bars) or month ranges (a triage box): lib/assessment-date-range.
+ */
 export function matchesAssessmentYears(assessmentDate: string | null, years: ReadonlySet<string>): boolean {
   if (years.size === 0) return true;
   if (!assessmentDate) return false;
-  return years.has(String(new Date(assessmentDate).getFullYear()));
+  return inAssessmentSelection(assessmentDate, years);
 }
 
 /**
@@ -149,16 +154,22 @@ type CreditedSpecies = Pick<RedListSpecies,
   "latest_assessors" | "latest_reviewers" | "latest_facilitators" | "latest_contributors" | "latest_institutions">;
 
 /**
- * A credit filter. Case-insensitive SUBSTRING match, so a hand-written
- * ?assessors= link can name a person without their full spelling. (A chart
- * click adds a full name, which substring-matches itself; the only difference
- * is the rare case where one full name is a substring of another.)
+ * A credit filter: a species passes when one of its names does. How a name
+ * matches is lib/credit-match's creditMatcher: a selection that is someone's
+ * full name matches only them, any other text as a case-insensitive
+ * substring, so a hand-written ?assessors= link can name a person without
+ * their full spelling. Which selections are full names depends on the names
+ * credited across the taxon, so the view builds `test` from those; without
+ * one every selection is a substring.
  */
-export function creditPredicate(axis: CreditAxis, selected: ReadonlySet<string>): (s: CreditedSpecies) => boolean {
+export function creditPredicate(
+  axis: CreditAxis,
+  selected: ReadonlySet<string>,
+  test: (name: string) => boolean = creditMatcher(selected, null),
+): (s: CreditedSpecies) => boolean {
   if (selected.size === 0) return () => true;
-  const wanted = [...selected].map(x => x.toLowerCase());
   const names = creditNames[axis];
-  return (s) => names(s).some(name => { const lower = name.toLowerCase(); return wanted.some(x => lower.includes(x)); });
+  return (s) => names(s).some(test);
 }
 
 /**
@@ -169,7 +180,9 @@ export function creditPredicate(axis: CreditAxis, selected: ReadonlySet<string>)
 export type FilterAxis =
   | "search" | "categories" | "countries" | "years" | "assessmentYears" | "obs"
   | "assessmentCounts" | "systems" | "trends" | "movement" | "threats" | "criteria"
-  | "habitat" | "endemics" | "growthForms" | CreditAxis | "revision" | "priority";
+  | "habitat" | "endemics" | "growthForms" | CreditAxis | "revision" | "priority"
+  // The GBIF selection the reassessment triage plots (its own y axis).
+  | "triageGbif";
 
 /** The URL-state fields the predicate reads (a subset of useFilterParams' `filters`). */
 export type SpeciesFilters = Pick<FilterState,
@@ -184,6 +197,10 @@ export interface SpeciesFilterContext {
   asOf: Date | undefined;
   /** The GBIF Records chart's own selection key: what skipping "obs" leaves out. */
   gbifChartKey: GbifRangeKey;
+  /** The key the reassessment triage plots: what skipping "triageGbif" leaves out. */
+  triageGbifKey?: GbifRangeKey;
+  /** Each credit filter's name test, from the names credited across the taxon (see creditPredicate). */
+  creditTests?: Partial<Record<CreditAxis, (name: string) => boolean>>;
   /** The triage scatter's selection ("priority"), which is the view's to work out. */
   matchesTriage?: (s: RedListSpecies) => boolean;
 }
@@ -212,11 +229,11 @@ export interface SpeciesFilter {
 export function speciesFilter(f: SpeciesFilters, ctx: SpeciesFilterContext): SpeciesFilter {
   const matchesSearch = nameSearchPredicate(f.search);
   const credit: SpeciesFilter["credit"] = {
-    assessors: creditPredicate("assessors", f.assessors),
-    reviewers: creditPredicate("reviewers", f.reviewers),
-    facilitators: creditPredicate("facilitators", f.facilitators),
-    contributors: creditPredicate("contributors", f.contributors),
-    institutions: creditPredicate("institutions", f.institutions),
+    assessors: creditPredicate("assessors", f.assessors, ctx.creditTests?.assessors),
+    reviewers: creditPredicate("reviewers", f.reviewers, ctx.creditTests?.reviewers),
+    facilitators: creditPredicate("facilitators", f.facilitators, ctx.creditTests?.facilitators),
+    contributors: creditPredicate("contributors", f.contributors, ctx.creditTests?.contributors),
+    institutions: creditPredicate("institutions", f.institutions, ctx.creditTests?.institutions),
   };
   const habitat = {
     selectedHabitat: f.habitat,
@@ -239,7 +256,8 @@ export function speciesFilter(f: SpeciesFilters, ctx: SpeciesFilterContext): Spe
     // or georeferenced) must hold, the way assessors and reviewers combine.
     // Skipping "obs" leaves out only the chart's own key, so its bars keep
     // showing what clicking would select.
-    if (!matchesGbifRanges(s, f.gbifRanges, skip.has("obs") ? ctx.gbifChartKey : undefined)) return false;
+    // The reassessment triage likewise leaves out the key it plots ("triageGbif").
+    if (!matchesGbifRanges(s, f.gbifRanges, skip.has("obs") ? ctx.gbifChartKey : skip.has("triageGbif") ? ctx.triageGbifKey : undefined)) return false;
     if (!skip.has("assessmentCounts") && f.assessmentCounts.size > 0 && !f.assessmentCounts.has(assessmentCountBucket(s.assessment_count))) return false;
     if (!skip.has("systems") && f.systems.size > 0 && !s.systems?.some(sys => f.systems.has(sys))) return false;
     if (!skip.has("trends") && f.populationTrends.size > 0 && (!s.population_trend || !f.populationTrends.has(s.population_trend))) return false;

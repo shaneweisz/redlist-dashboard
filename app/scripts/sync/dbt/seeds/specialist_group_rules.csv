@@ -1,0 +1,969 @@
+group_id,rule,rank,name,note
+ssc-african-elephant,in,genus,loxodonta,
+ssc-asian-elephant,in,genus,elephas,
+ssc-african-rhino,in,genus,diceros,
+ssc-african-rhino,in,genus,ceratotherium,
+ssc-asian-rhino,in,genus,rhinoceros,
+ssc-asian-rhino,in,genus,dicerorhinus,
+ssc-afro-asian-wild-cattle,in,genus,bos,
+ssc-afro-asian-wild-cattle,in,genus,bubalus,
+ssc-afro-asian-wild-cattle,in,genus,pseudoryx,
+ssc-afro-asian-wild-cattle,out,species,bos primigenius,The aurochs (EX): not one of the nine Asian wild cattle the group names. No/Other's.
+ssc-afrotheria,in,order,afrosoricida,
+ssc-afrotheria,in,order,macroscelidea,
+ssc-afrotheria,in,order,hyracoidea,
+ssc-afrotheria,in,order,tubulidentata,
+ssc-anteater-sloth-armadillo,in,order,pilosa,
+ssc-anteater-sloth-armadillo,in,order,cingulata,
+ssc-antelope,in,family,bovidae,
+ssc-antelope,out,genus,bos,"Asian Wild Cattle, Bison or Caprinae SG's."
+ssc-antelope,out,genus,bubalus,"Asian Wild Cattle, Bison or Caprinae SG's."
+ssc-antelope,out,genus,pseudoryx,"Asian Wild Cattle, Bison or Caprinae SG's."
+ssc-antelope,out,genus,bison,"Asian Wild Cattle, Bison or Caprinae SG's."
+ssc-antelope,out,genus,capra,"Asian Wild Cattle, Bison or Caprinae SG's."
+ssc-antelope,out,genus,ovis,"Asian Wild Cattle, Bison or Caprinae SG's."
+ssc-antelope,out,genus,ovibos,"Asian Wild Cattle, Bison or Caprinae SG's."
+ssc-antelope,out,genus,rupicapra,"Asian Wild Cattle, Bison or Caprinae SG's."
+ssc-antelope,out,genus,naemorhedus,"Asian Wild Cattle, Bison or Caprinae SG's."
+ssc-antelope,out,genus,capricornis,"Asian Wild Cattle, Bison or Caprinae SG's."
+ssc-antelope,out,genus,oreamnos,"Asian Wild Cattle, Bison or Caprinae SG's."
+ssc-antelope,out,genus,budorcas,"Asian Wild Cattle, Bison or Caprinae SG's."
+ssc-antelope,out,genus,pantholops,"Asian Wild Cattle, Bison or Caprinae SG's."
+ssc-antelope,out,genus,ammotragus,"Asian Wild Cattle, Bison or Caprinae SG's."
+ssc-antelope,out,genus,hemitragus,"Asian Wild Cattle, Bison or Caprinae SG's."
+ssc-antelope,out,genus,nilgiritragus,"Asian Wild Cattle, Bison or Caprinae SG's."
+ssc-antelope,out,genus,arabitragus,"Asian Wild Cattle, Bison or Caprinae SG's."
+ssc-antelope,out,genus,pseudois,"Asian Wild Cattle, Bison or Caprinae SG's."
+ssc-antelope,also,species,antilocapra americana,"Pronghorn (Antilocapridae), named by the group."
+ssc-antelope,also,species,hyemoschus aquaticus,"Water Chevrotain (Tragulidae), named by the group."
+ssc-antelope,also,species,camelus ferus,"Wild Camel (Camelidae), named by the group."
+ssc-australasian-marsupial-monotreme,in,order,diprotodontia,
+ssc-australasian-marsupial-monotreme,in,order,dasyuromorphia,
+ssc-australasian-marsupial-monotreme,in,order,peramelemorphia,
+ssc-australasian-marsupial-monotreme,in,order,notoryctemorphia,
+ssc-australasian-marsupial-monotreme,in,order,monotremata,
+ssc-bat,in,order,chiroptera,
+ssc-bear,in,family,ursidae,
+ssc-bear,out,species,ursus maritimus,Polar Bear SG's.
+ssc-polar-bear,in,species,ursus maritimus,
+ssc-bison,in,genus,bison,
+ssc-bison,only,species,bos bison,"CoL files Bison under Bos: its name for the species, held by the Bison SG and no other group."
+ssc-bison,only,species,bos bonasus,"CoL files Bison under Bos: its name for the species, held by the Bison SG and no other group."
+ssc-canid,in,family,canidae,
+ssc-caprinae,in,genus,capra,
+ssc-caprinae,in,genus,ovis,
+ssc-caprinae,in,genus,ovibos,
+ssc-caprinae,in,genus,rupicapra,
+ssc-caprinae,in,genus,naemorhedus,
+ssc-caprinae,in,genus,capricornis,
+ssc-caprinae,in,genus,oreamnos,
+ssc-caprinae,in,genus,budorcas,
+ssc-caprinae,in,genus,pantholops,
+ssc-caprinae,in,genus,ammotragus,
+ssc-caprinae,in,genus,hemitragus,
+ssc-caprinae,in,genus,nilgiritragus,
+ssc-caprinae,in,genus,arabitragus,
+ssc-caprinae,in,genus,pseudois,
+ssc-cat,in,family,felidae,
+ssc-cetacean,in,family,balaenidae,
+ssc-cetacean,in,family,balaenopteridae,
+ssc-cetacean,in,family,eschrichtiidae,
+ssc-cetacean,in,family,physeteridae,
+ssc-cetacean,in,family,kogiidae,
+ssc-cetacean,in,family,ziphiidae,
+ssc-cetacean,in,family,hyperoodontidae,
+ssc-cetacean,in,family,neobalaenidae,
+ssc-cetacean,in,family,delphinidae,
+ssc-cetacean,in,family,monodontidae,
+ssc-cetacean,in,family,phocoenidae,
+ssc-cetacean,in,family,iniidae,
+ssc-cetacean,in,family,lipotidae,
+ssc-cetacean,in,family,platanistidae,
+ssc-cetacean,in,family,pontoporiidae,
+ssc-deer,in,family,cervidae,
+ssc-deer,in,family,moschidae,
+ssc-deer,in,family,tragulidae,
+ssc-deer,out,species,hyemoschus aquaticus,Antelope SG's.
+ssc-equid,in,family,equidae,
+ssc-giraffe-okapi,in,family,giraffidae,
+ssc-hippo,in,family,hippopotamidae,
+ssc-hyaena,in,family,hyaenidae,
+ssc-lagomorph,in,order,lagomorpha,
+ssc-new-world-marsupial,in,order,didelphimorphia,
+ssc-new-world-marsupial,in,order,paucituberculata,
+ssc-new-world-marsupial,in,order,microbiotheria,
+ssc-otter,in,genus,lutra,
+ssc-otter,in,genus,pteronura,
+ssc-otter,in,genus,aonyx,
+ssc-otter,in,genus,lutrogale,
+ssc-otter,in,genus,enhydra,
+ssc-otter,in,genus,hydrictis,
+ssc-otter,in,genus,lontra,
+ssc-pangolin,in,order,pholidota,
+ssc-peccary,in,family,tayassuidae,
+ssc-pinniped,in,family,otariidae,
+ssc-pinniped,in,family,phocidae,
+ssc-pinniped,in,family,odobenidae,
+ssc-primate,in,order,primates,
+ssc-sirenia,in,order,sirenia,
+ssc-small-carnivore,in,family,mustelidae,
+ssc-small-carnivore,in,family,viverridae,
+ssc-small-carnivore,in,family,herpestidae,
+ssc-small-carnivore,in,family,eupleridae,
+ssc-small-carnivore,in,family,procyonidae,
+ssc-small-carnivore,in,family,mephitidae,
+ssc-small-carnivore,in,family,nandiniidae,
+ssc-small-carnivore,in,family,prionodontidae,
+ssc-small-carnivore,in,family,ailuridae,
+ssc-small-carnivore,out,genus,lutra,Otter SG's.
+ssc-small-carnivore,out,genus,pteronura,Otter SG's.
+ssc-small-carnivore,out,genus,aonyx,Otter SG's.
+ssc-small-carnivore,out,genus,lutrogale,Otter SG's.
+ssc-small-carnivore,out,genus,enhydra,Otter SG's.
+ssc-small-carnivore,out,genus,hydrictis,Otter SG's.
+ssc-small-carnivore,out,genus,lontra,Otter SG's.
+ssc-small-mammal,in,order,rodentia,
+ssc-small-mammal,in,order,eulipotyphla,
+ssc-small-mammal,in,order,scandentia,
+ssc-tapir,in,family,tapiridae,
+ssc-wild-camelid,in,genus,lama,
+ssc-wild-camelid,in,genus,vicugna,
+ssc-wild-pig,in,family,suidae,
+ssc-other-mammals,out,order,proboscidea,The elephant groups name their genera.
+ssc-other-mammals,out,family,rhinocerotidae,The rhino groups name their genera.
+ssc-other-mammals,also,species,bos primigenius,"The aurochs: Bovidae, but left out by the Asian Wild Cattle SG."
+ssc-crocodile,in,family,crocodylidae,
+ssc-crocodile,in,family,alligatoridae,
+ssc-crocodile,in,family,gavialidae,
+ssc-tortoise-freshwater-turtle,in,family,geoemydidae,
+ssc-tortoise-freshwater-turtle,in,family,testudinidae,
+ssc-tortoise-freshwater-turtle,in,family,chelidae,
+ssc-tortoise-freshwater-turtle,in,family,emydidae,
+ssc-tortoise-freshwater-turtle,in,family,kinosternidae,
+ssc-tortoise-freshwater-turtle,in,family,trionychidae,
+ssc-tortoise-freshwater-turtle,in,family,pelomedusidae,
+ssc-tortoise-freshwater-turtle,in,family,podocnemididae,
+ssc-tortoise-freshwater-turtle,in,family,chelydridae,
+ssc-tortoise-freshwater-turtle,in,family,platysternidae,
+ssc-tortoise-freshwater-turtle,in,family,dermatemydidae,
+ssc-tortoise-freshwater-turtle,in,family,carettochelyidae,
+ssc-marine-turtle,in,family,cheloniidae,
+ssc-marine-turtle,in,family,dermochelyidae,
+ssc-skink,in,family,scincidae,
+ssc-chameleon,in,family,chamaeleonidae,
+ssc-monitor-lizard,in,family,varanidae,
+ssc-monitor-lizard,in,family,lanthanotidae,
+ssc-iguana,in,family,iguanidae,
+ssc-anoline-lizard,in,genus,anolis,
+ssc-anoline-lizard,in,genus,dactyloa,Split from Anolis (Nicholson et al. 2012).
+ssc-anoline-lizard,in,genus,norops,Split from Anolis (Nicholson et al. 2012).
+ssc-anoline-lizard,in,genus,ctenonotus,Split from Anolis (Nicholson et al. 2012).
+ssc-anoline-lizard,in,genus,deiroptyx,Split from Anolis (Nicholson et al. 2012).
+ssc-viper,in,family,viperidae,
+ssc-sea-snake,in,genus,hydrophis,
+ssc-sea-snake,in,genus,laticauda,
+ssc-sea-snake,in,genus,microcephalophis,
+ssc-sea-snake,in,genus,aipysurus,
+ssc-sea-snake,in,genus,emydocephalus,
+ssc-sea-snake,in,genus,hydrelaps,
+ssc-sea-snake,in,genus,ephalophis,
+ssc-sea-snake,in,genus,parahydrophis,
+ssc-sea-snake,in,genus,enhydrina,Synonymised into Hydrophis; listed because the GRA lists it.
+ssc-sea-snake,in,genus,kerilia,Synonymised into Hydrophis; listed because the GRA lists it.
+ssc-sea-snake,in,genus,kolpophis,Synonymised into Hydrophis; listed because the GRA lists it.
+ssc-sea-snake,in,genus,lapemis,Synonymised into Hydrophis; listed because the GRA lists it.
+ssc-sea-snake,in,genus,pelamis,Synonymised into Hydrophis; listed because the GRA lists it.
+ssc-sea-snake,in,genus,thalassophis,Synonymised into Hydrophis; listed because the GRA lists it.
+ssc-gekkota,in,family,gekkonidae,
+ssc-gekkota,in,family,eublepharidae,
+ssc-gekkota,in,family,phyllodactylidae,
+ssc-gekkota,in,family,sphaerodactylidae,
+ssc-gekkota,in,family,diplodactylidae,
+ssc-gekkota,in,family,carphodactylidae,
+ssc-gekkota,in,family,pygopodidae,
+ssc-snake,in,family,acrochordidae,
+ssc-snake,in,family,aniliidae,
+ssc-snake,in,family,anomalepididae,
+ssc-snake,in,family,anomochilidae,
+ssc-snake,in,family,boidae,
+ssc-snake,in,family,bolyeridae,
+ssc-snake,in,family,calabariidae,
+ssc-snake,in,family,calamariidae,
+ssc-snake,in,family,candoiidae,
+ssc-snake,in,family,charinaidae,
+ssc-snake,in,family,colubridae,
+ssc-snake,in,family,cyclocoridae,
+ssc-snake,in,family,cylindrophiidae,
+ssc-snake,in,family,dipsadidae,
+ssc-snake,in,family,elapidae,
+ssc-snake,in,family,erycidae,
+ssc-snake,in,family,gerrhopilidae,
+ssc-snake,in,family,grayiidae,
+ssc-snake,in,family,homalopsidae,
+ssc-snake,in,family,lamprophiidae,
+ssc-snake,in,family,leptotyphlopidae,
+ssc-snake,in,family,loxocemidae,
+ssc-snake,in,family,micrelapidae,
+ssc-snake,in,family,natricidae,
+ssc-snake,in,family,pareidae,
+ssc-snake,in,family,prosymnidae,
+ssc-snake,in,family,psammodynastidae,Split from Pseudaspididae by the GRA; not in our data yet.
+ssc-snake,in,family,psammophiidae,
+ssc-snake,in,family,pseudaspididae,
+ssc-snake,in,family,pseudoxenodontidae,
+ssc-snake,in,family,pseudoxyrhophiidae,
+ssc-snake,in,family,pythonidae,
+ssc-snake,in,family,sanziniidae,
+ssc-snake,in,family,sibynophiidae,
+ssc-snake,in,family,tropidophiidae,
+ssc-snake,in,family,typhlopidae,
+ssc-snake,in,family,ungaliophiidae,
+ssc-snake,in,family,uropeltidae,
+ssc-snake,in,family,xenodermidae,
+ssc-snake,in,family,xenopeltidae,
+ssc-snake,in,family,xenotyphlopidae,
+ssc-snake,in,family,atractaspididae,Our data's spelling of the GRA's Atractaspidae.
+ssc-snake,in,family,xenophidiidae,Our data's spelling of the GRA's Xenophiidae.
+ssc-snake,in,family,bolyeriidae,Our data's spelling of the GRA's Bolyeridae.
+ssc-snake,out,genus,hydrophis,Sea Snake SG's.
+ssc-snake,out,genus,laticauda,Sea Snake SG's.
+ssc-snake,out,genus,microcephalophis,Sea Snake SG's.
+ssc-snake,out,genus,aipysurus,Sea Snake SG's.
+ssc-snake,out,genus,emydocephalus,Sea Snake SG's.
+ssc-snake,out,genus,hydrelaps,Sea Snake SG's.
+ssc-snake,out,genus,ephalophis,Sea Snake SG's.
+ssc-snake,out,genus,parahydrophis,Sea Snake SG's.
+ssc-snake,out,genus,enhydrina,Sea Snake SG's.
+ssc-snake,out,genus,kerilia,Sea Snake SG's.
+ssc-snake,out,genus,kolpophis,Sea Snake SG's.
+ssc-snake,out,genus,lapemis,Sea Snake SG's.
+ssc-snake,out,genus,pelamis,Sea Snake SG's.
+ssc-snake,out,genus,thalassophis,Sea Snake SG's.
+ssc-lizard-tuatara-rla,in,family,agamidae,
+ssc-lizard-tuatara-rla,in,family,alopoglossidae,
+ssc-lizard-tuatara-rla,in,family,amphisbaenidae,
+ssc-lizard-tuatara-rla,in,family,anguidae,
+ssc-lizard-tuatara-rla,in,family,anniellidae,
+ssc-lizard-tuatara-rla,in,family,bipedidae,
+ssc-lizard-tuatara-rla,in,family,blanidae,
+ssc-lizard-tuatara-rla,in,family,cadeidae,
+ssc-lizard-tuatara-rla,in,family,cordylidae,
+ssc-lizard-tuatara-rla,in,family,corytophanidae,
+ssc-lizard-tuatara-rla,in,family,crotaphytidae,
+ssc-lizard-tuatara-rla,in,family,dibamidae,
+ssc-lizard-tuatara-rla,in,family,diploglossidae,
+ssc-lizard-tuatara-rla,in,family,gerrhosauridae,
+ssc-lizard-tuatara-rla,in,family,gymnophthalmidae,
+ssc-lizard-tuatara-rla,in,family,helodermatidae,
+ssc-lizard-tuatara-rla,in,family,hoplocercidae,
+ssc-lizard-tuatara-rla,in,family,lacertidae,
+ssc-lizard-tuatara-rla,in,family,leiosauridae,
+ssc-lizard-tuatara-rla,in,family,liolaemidae,
+ssc-lizard-tuatara-rla,in,family,opluridae,
+ssc-lizard-tuatara-rla,in,family,phrynosomatidae,
+ssc-lizard-tuatara-rla,in,family,polychrotidae,
+ssc-lizard-tuatara-rla,in,family,rhineuridae,
+ssc-lizard-tuatara-rla,in,family,shinisauridae,
+ssc-lizard-tuatara-rla,in,family,sphenodontidae,The tuatara.
+ssc-lizard-tuatara-rla,in,family,teiidae,
+ssc-lizard-tuatara-rla,in,family,tropiduridae,
+ssc-lizard-tuatara-rla,in,family,xantusiidae,
+ssc-lizard-tuatara-rla,in,family,xenosauridae,
+ssc-lizard-tuatara-rla,in,family,trogonophidae,The Red List's and CoL's spelling of the GRA's Trogonophiidae.
+ssc-lizard-tuatara-rla,in,family,leiocephalidae,Our data's family for species the GRA files under Tropiduridae.
+ssc-shark,in,class,chondrichthyes,
+ssc-shark,in,class,elasmobranchii,
+ssc-shark,in,class,holocephali,
+ssc-shark,out,species,isurus desori,A fossil mako (Oligocene/Miocene).
+ssc-shark,out,species,oxyrhina hastalis,A fossil mako (Oligocene/Miocene).
+ssc-shark,out,species,carcharhinus spec,"A placeholder, not a species."
+ssc-grouper-wrasse,in,family,serranidae,
+ssc-grouper-wrasse,in,family,epinephelidae,Split from Serranidae; our data carries both.
+ssc-grouper-wrasse,in,family,labridae,
+ssc-grouper-wrasse,in,family,scaridae,
+ssc-snapper-seabream-grunt,in,family,lutjanidae,
+ssc-snapper-seabream-grunt,in,family,sparidae,
+ssc-snapper-seabream-grunt,in,family,haemulidae,
+ssc-snapper-seabream-grunt,in,family,nemipteridae,
+ssc-snapper-seabream-grunt,in,family,lethrinidae,
+ssc-snapper-seabream-grunt,in,family,caesionidae,
+ssc-seahorse-pipefish-seadragon,in,family,syngnathidae,
+ssc-seahorse-pipefish-seadragon,in,family,solenostomidae,
+ssc-seahorse-pipefish-seadragon,in,family,aulostomidae,
+ssc-seahorse-pipefish-seadragon,in,family,fistulariidae,
+ssc-seahorse-pipefish-seadragon,in,family,centriscidae,
+ssc-sciaenid,in,family,sciaenidae,
+ssc-salmonid,in,family,salmonidae,
+ssc-tuna-billfish,in,family,scombridae,
+ssc-tuna-billfish,in,family,istiophoridae,
+ssc-tuna-billfish,in,family,xiphiidae,
+ssc-sturgeon,in,family,acipenseridae,
+ssc-sturgeon,in,family,polyodontidae,
+ssc-anguillid-eel,in,family,anguillidae,
+ssc-spider-scorpion,in,order,araneae,
+ssc-spider-scorpion,in,order,scorpiones,
+ssc-butterfly,in,family,papilionidae,
+ssc-butterfly,in,family,pieridae,
+ssc-butterfly,in,family,nymphalidae,
+ssc-butterfly,in,family,lycaenidae,
+ssc-butterfly,in,family,riodinidae,
+ssc-butterfly,in,family,hesperiidae,
+ssc-butterfly,in,family,hedylidae,
+ssc-butterfly,in,family,saturniidae,
+ssc-grasshopper,in,order,orthoptera,
+ssc-grasshopper,in,order,phasmida,
+ssc-grasshopper,in,order,mantodea,
+ssc-wild-bee,in,family,apidae,
+ssc-wild-bee,in,family,halictidae,
+ssc-wild-bee,in,family,megachilidae,
+ssc-wild-bee,in,family,andrenidae,
+ssc-wild-bee,in,family,colletidae,
+ssc-wild-bee,in,family,melittidae,
+ssc-wild-bee,in,family,stenotritidae,
+ssc-mayfly-stonefly-caddisfly,in,order,ephemeroptera,
+ssc-mayfly-stonefly-caddisfly,in,order,plecoptera,
+ssc-mayfly-stonefly-caddisfly,in,order,trichoptera,
+ssc-ant,in,family,formicidae,
+ssc-freshwater-crustacean,in,family,astacidae,
+ssc-freshwater-crustacean,in,family,cambaridae,
+ssc-freshwater-crustacean,in,family,parastacidae,
+ssc-freshwater-crustacean,in,family,aeglidae,
+ssc-freshwater-crustacean,in,family,potamidae,
+ssc-freshwater-crustacean,in,family,potamonautidae,
+ssc-freshwater-crustacean,in,family,gecarcinucidae,
+ssc-freshwater-crustacean,in,family,pseudothelphusidae,
+ssc-freshwater-crustacean,in,family,trichodactylidae,
+ssc-freshwater-crustacean,in,family,atyidae,
+ssc-freshwater-crustacean,in,family,gecarcinidae,Land crabs.
+ssc-freshwater-crustacean,in,family,desmocarididae,Freshwater-only shrimp (De Grave et al. 2015).
+ssc-freshwater-crustacean,in,family,euryrhynchidae,Freshwater-only shrimp (De Grave et al. 2015).
+ssc-freshwater-crustacean,in,family,typhlocarididae,Freshwater-only shrimp (De Grave et al. 2015).
+ssc-freshwater-crustacean,in,family,xiphocarididae,Freshwater-only shrimp (De Grave et al. 2015).
+ssc-freshwater-crustacean,also,species,arachnochium kulsiense,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,arachnochium mirabile,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,calathaemon holthuisi,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,coutierella tonkinensis,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,creaseria morleyi,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,cryphiops brasiliensis,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,cryphiops caementarius,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,cryphiops luscus,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,cryphiops perspicax,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,cryphiops sbordonii,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,cryphiops villalobosi,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,exopalaemon annandalei,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,exopalaemon mani,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,exopalaemon modestus,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,exopalaemon xinjiangensis,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,leptocarpus fluminicola,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,leptocarpus kempi,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,leptocarpus potamiscus,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,leptopalaemon gagadjui,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,leptopalaemon gibbosus,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,leptopalaemon glabrus,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,leptopalaemon gudjangah,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,leptopalaemon magelensis,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium acanthochirus,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium acanthurus,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium acherontium,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium aemulum,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium agwi,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium ahkowi,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium altifrons,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium amazonicum,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium americanum,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium amplimanus,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium andamanicum,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium aracamuni,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium asperulum,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium assamense,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium atabapense,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium auratum,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium australe,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium australiense,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium banjarae,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium bariense,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium birmanicum,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium bombayense,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium borellii,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium brasiliense,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium brevicarpum,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium bullatum,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium cacharense,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium caledonicum,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium callirrhoe,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium canarae,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium carcinus,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium catonium,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium cavernicola,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium chevalieri,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium clymene,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium cocoense,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium cortezi,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium cosolapaense,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium cowlesi,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium crebrum,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium crenulatum,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium dalatense,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium dayanum,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium denticulatum,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium depressimanum,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium dienbienphuense,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium dierythrum,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium digitus,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium digueti,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium dolatum,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium dolichodactylus,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium duri,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium dux,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium edentatum,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium elatum,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium elegantum,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium empulipke,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium equidens,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium esculentum,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium faustinum,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium felicinum,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium ferreirai,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium feunteuni,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium foai,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium forcipatum,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium formosense,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium fukienense,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium gallus,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium gangeticum,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium glabrum,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium gracilirostre,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium grandimanus,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium gua,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium guangxiense,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium gurudeve,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium hainanense,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium hancocki,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium handschini,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium hendersodayanum,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium hendersoni,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium heterochirus,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium heterorhynchos,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium hildebrandti,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium hirsutimanus,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium hirtimanus,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium hobbsi,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium horstii,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium hungi,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium idae,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium idella,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium iheringi,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium inca,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium indicum,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium inflatum,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium inpa,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium insulare,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium jacatepecense,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium jacobsoni,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium japonicum,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium jaroense,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium jayasreei,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium jelskii,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium jiangxiense,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium johnsoni,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium joppae,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium kelianense,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium kempi,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium kistnense,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium koombooloomba,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium kulkarnii,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium kunjuramani,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium lamarrei,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium lanatum,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium lanceifrons,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium lanchesteri,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium lar,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium latidactylus,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium latimanus,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium lepidactyloides,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium lepidactylus,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium leptodactylus,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium leucodactylus,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium lingyunense,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium lopopodus,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium lorentzi,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium lucifugum,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium lujae,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium macrobrachion,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium maculatum,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium madhusoodani,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium malayanum,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium malcolmsonii,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium mammillodactylus,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium manipurense,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium manningi,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium mazatecum,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium meridionale,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium michoacanus,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium microps,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium mieni,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium minutum,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium miyakoense,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium moorei,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium naso,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium nattereri,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium natulorum,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium neglectum,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium nepalense,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium niloticum,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium niphanae,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium nipponense,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium nobilii,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium novaehollandiae,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium oaxacae,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium occidentale,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium oenone,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium ohione,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium olfersii,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium oxyphilus,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium panamense,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium patheinense,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium patsa,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium pectinatum,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium peguense,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium pentazona,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium petersii,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium petiti,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium pilimanus,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium pilosum,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium placidulum,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium placidum,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium platycheles,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium platyrostris,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium poeti,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium potiuna,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium prabhakarani,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium praecox,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium pumilum,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium purpureamanus,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium quelchi,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium raridens,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium rathbunae,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium reyesi,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium rhodochir,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium rodriguezi,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium rogersi,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium rosenbergii,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium rostratum,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium rude,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium sabanus,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium saigonense,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium sankollii,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium santanderensis,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium sbordonii,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium scabriculum,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium scorteccii,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium shaoi,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium shokitai,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium sintangense,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium sirindhorn,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium siwalikense,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium sollaudii,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium spinipes,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium spinosum,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium srilankense,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium striatum,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium sulcatus,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium sulcicarpale,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium sundaicum,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium suongae,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium superbum,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium surinamicum,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium tenellum,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium tenuirostrum,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium thai,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium therezieni,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium thuylami,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium thysi,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium tiwarii,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium tolmerum,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium totonacum,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium transandicum,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium tratense,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium trichodactylum,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium tuxtlaense,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium unikarnatakae,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium urayang,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium veliense,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium venustum,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium vicconi,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium vietnamiense,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium villalobosi,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium villosimanus,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium vollenhoveni,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium walvanense,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium wannanense,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium weberi,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium yui,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,macrobrachium zariquieyi,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,neopalaemon nahuatlus,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,palaemon antennarius,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,palaemon capensis,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,palaemon minos,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,palaemonetes antrorum,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,palaemonetes argentinus,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,palaemonetes australis,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,palaemonetes carteri,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,palaemonetes cummingi,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,palaemonetes hobbsi,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,palaemonetes ivonicus,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,palaemonetes kadiakensis,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,palaemonetes lindsayi,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,palaemonetes mercedae,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,palaemonetes mesogenitor,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,palaemonetes mesopotamicus,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,palaemonetes mexicanus,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,palaemonetes paludosus,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,palaemonetes sinensis,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,palaemonetes suttkusi,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,palaemonetes texanus,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,palaemonetes turcorum,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,pseudopalaemon amazonensis,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,pseudopalaemon bouvieri,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,pseudopalaemon chryseus,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,pseudopalaemon funchiae,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,pseudopalaemon gouldingi,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,pseudopalaemon iquitoensis,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,pseudopalaemon nigramnis,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,tenuipedium palaemonoides,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,troglindicus phreaticus,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,troglocubanus calcis,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,troglocubanus eigenmanni,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,troglocubanus gibarensis,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,troglocubanus inermis,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,troglocubanus jamaicensis,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,troglomexicanus huastecae,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,troglomexicanus perezfarfanteae,Palaemonidae the Red List tags Freshwater.
+ssc-freshwater-crustacean,also,species,troglomexicanus tamaulipasensis,Palaemonidae the Red List tags Freshwater.
+ssc-hoverfly,in,family,syrphidae,
+ssc-coral,in,order,scleractinia,
+ssc-firefly,in,family,lampyridae,
+ssc-dung-beetle,in,genus,baraudia,Geotrupidae
+ssc-dung-beetle,in,genus,pseudotrypocopris,Geotrupidae
+ssc-dung-beetle,in,genus,renaudtrupes,Geotrupidae
+ssc-dung-beetle,in,genus,silphotrupes,Geotrupidae
+ssc-dung-beetle,in,genus,allotrypes,Geotrupidae
+ssc-dung-beetle,in,genus,anoplotrupes,Geotrupidae
+ssc-dung-beetle,in,genus,athyreus,Geotrupidae
+ssc-dung-beetle,in,genus,australobolbus,Geotrupidae
+ssc-dung-beetle,in,genus,blackbolbus,Geotrupidae
+ssc-dung-beetle,in,genus,blackburnium,Geotrupidae
+ssc-dung-beetle,in,genus,bolbaffer,Geotrupidae
+ssc-dung-beetle,in,genus,bolbaffroides,Geotrupidae
+ssc-dung-beetle,in,genus,bolbapium,Geotrupidae
+ssc-dung-beetle,in,genus,bolbelasmus,Geotrupidae
+ssc-dung-beetle,in,genus,bolbobaineus,Geotrupidae
+ssc-dung-beetle,in,genus,bolbocerastes,Geotrupidae
+ssc-dung-beetle,in,genus,bolboceratex,Geotrupidae
+ssc-dung-beetle,in,genus,bolbocerodema,Geotrupidae
+ssc-dung-beetle,in,genus,bolboceroides,Geotrupidae
+ssc-dung-beetle,in,genus,bolbocerosoma,Geotrupidae
+ssc-dung-beetle,in,genus,bolbochromus,Geotrupidae
+ssc-dung-beetle,in,genus,bolbogonium,Geotrupidae
+ssc-dung-beetle,in,genus,bolbohamatum,Geotrupidae
+ssc-dung-beetle,in,genus,bolboleaus,Geotrupidae
+ssc-dung-beetle,in,genus,bolborhachium,Geotrupidae
+ssc-dung-beetle,in,genus,bolborhinum,Geotrupidae
+ssc-dung-beetle,in,genus,bolborhombus,Geotrupidae
+ssc-dung-beetle,in,genus,bolbotrypes,Geotrupidae
+ssc-dung-beetle,in,genus,bradycinetulus,Geotrupidae
+ssc-dung-beetle,in,genus,ceratophyus,Geotrupidae
+ssc-dung-beetle,in,genus,ceratotrupes,Geotrupidae
+ssc-dung-beetle,in,genus,chelotrupes,Geotrupidae
+ssc-dung-beetle,in,genus,cnemotrupes,Geotrupidae
+ssc-dung-beetle,in,genus,elephastomus,Geotrupidae
+ssc-dung-beetle,in,genus,enoplotrupes,Geotrupidae
+ssc-dung-beetle,in,genus,eubolbitus,Geotrupidae
+ssc-dung-beetle,in,genus,eucanthus,Geotrupidae
+ssc-dung-beetle,in,genus,frickius,Geotrupidae
+ssc-dung-beetle,in,genus,geohowdenius,Geotrupidae
+ssc-dung-beetle,in,genus,geotrupes,Geotrupidae
+ssc-dung-beetle,in,genus,gilletinus,Geotrupidae
+ssc-dung-beetle,in,genus,halffterius,Geotrupidae
+ssc-dung-beetle,in,genus,haplogeotrupes,Geotrupidae
+ssc-dung-beetle,in,genus,jekelius,Geotrupidae
+ssc-dung-beetle,in,genus,lethrus,Geotrupidae
+ssc-dung-beetle,in,genus,megatrupes,Geotrupidae
+ssc-dung-beetle,in,genus,meridiobolbus,Geotrupidae
+ssc-dung-beetle,in,genus,mimobolbus,Geotrupidae
+ssc-dung-beetle,in,genus,mycotrupes,Geotrupidae
+ssc-dung-beetle,in,genus,namibiobolbus,Geotrupidae
+ssc-dung-beetle,in,genus,namibiotrupes,Geotrupidae
+ssc-dung-beetle,in,genus,neoathyreus,Geotrupidae
+ssc-dung-beetle,in,genus,odonteus,Geotrupidae
+ssc-dung-beetle,in,genus,odontotrypes,Geotrupidae
+ssc-dung-beetle,in,genus,onthotrupes,Geotrupidae
+ssc-dung-beetle,in,genus,peltotrupes,Geotrupidae
+ssc-dung-beetle,in,genus,pereirabolbus,Geotrupidae
+ssc-dung-beetle,in,genus,phelotrupes,Geotrupidae
+ssc-dung-beetle,in,genus,prototrupes,Geotrupidae
+ssc-dung-beetle,in,genus,pseudoathyreus,Geotrupidae
+ssc-dung-beetle,in,genus,sericotrupes,Geotrupidae
+ssc-dung-beetle,in,genus,stenaspidius,Geotrupidae
+ssc-dung-beetle,in,genus,taurocerastes,Geotrupidae
+ssc-dung-beetle,in,genus,thorectes,Geotrupidae
+ssc-dung-beetle,in,genus,trypocopris,Geotrupidae
+ssc-dung-beetle,in,genus,typhaeus,Geotrupidae
+ssc-dung-beetle,in,genus,zefevazia,Geotrupidae
+ssc-dung-beetle,in,genus,zuninoeus,Geotrupidae
+ssc-dung-beetle,in,genus,afrodrepanus,Scarabaeinae
+ssc-dung-beetle,in,genus,agamopus,Scarabaeinae
+ssc-dung-beetle,in,genus,aliuscanthoniola,Scarabaeinae
+ssc-dung-beetle,in,genus,allogymnopleurus,Scarabaeinae
+ssc-dung-beetle,in,genus,amietina,Scarabaeinae
+ssc-dung-beetle,in,genus,amphistomus,Scarabaeinae
+ssc-dung-beetle,in,genus,anisocanthon,Scarabaeinae
+ssc-dung-beetle,in,genus,anomiopsoides,Scarabaeinae
+ssc-dung-beetle,in,genus,anomiopus,Scarabaeinae
+ssc-dung-beetle,in,genus,anonychonitis,Scarabaeinae
+ssc-dung-beetle,in,genus,aphengium,Scarabaeinae
+ssc-dung-beetle,in,genus,aphengoecus,Scarabaeinae
+ssc-dung-beetle,in,genus,apotolamprus,Scarabaeinae
+ssc-dung-beetle,in,genus,aptenocanthon,Scarabaeinae
+ssc-dung-beetle,in,genus,aptychonitis,Scarabaeinae
+ssc-dung-beetle,in,genus,ateuchetus,Scarabaeinae
+ssc-dung-beetle,in,genus,ateuchus,Scarabaeinae
+ssc-dung-beetle,in,genus,attavicinus,Scarabaeinae
+ssc-dung-beetle,in,genus,aulacopris,Scarabaeinae
+ssc-dung-beetle,in,genus,ausmontins,Scarabaeinae
+ssc-dung-beetle,in,genus,bdelyropsis,Scarabaeinae
+ssc-dung-beetle,in,genus,bdelyrus,Scarabaeinae
+ssc-dung-beetle,in,genus,besourenga,Scarabaeinae
+ssc-dung-beetle,in,genus,bohepilissus,Scarabaeinae
+ssc-dung-beetle,in,genus,bolbites,Scarabaeinae
+ssc-dung-beetle,in,genus,boletoscapter,Scarabaeinae
+ssc-dung-beetle,in,genus,boreocanthon,Scarabaeinae
+ssc-dung-beetle,in,genus,bradypodidium,Scarabaeinae
+ssc-dung-beetle,in,genus,bubas,Scarabaeinae
+ssc-dung-beetle,in,genus,byrrhidium,Scarabaeinae
+ssc-dung-beetle,in,genus,caccobiomorphus,Scarabaeinae
+ssc-dung-beetle,in,genus,caccobius,Scarabaeinae
+ssc-dung-beetle,in,genus,cambefortius,Scarabaeinae
+ssc-dung-beetle,in,genus,canthidium,Scarabaeinae
+ssc-dung-beetle,in,genus,canthochilum,Scarabaeinae
+ssc-dung-beetle,in,genus,canthodimorpha,Scarabaeinae
+ssc-dung-beetle,in,genus,canthon,Scarabaeinae
+ssc-dung-beetle,in,genus,canthonella,Scarabaeinae
+ssc-dung-beetle,in,genus,canthonidia,Scarabaeinae
+ssc-dung-beetle,in,genus,catharsius,Scarabaeinae
+ssc-dung-beetle,in,genus,cephalodesmius,Scarabaeinae
+ssc-dung-beetle,in,genus,chalcocopris,Scarabaeinae
+ssc-dung-beetle,in,genus,chalconotus,Scarabaeinae
+ssc-dung-beetle,in,genus,cheironitis,Scarabaeinae
+ssc-dung-beetle,in,genus,circellium,Scarabaeinae
+ssc-dung-beetle,in,genus,cleptocaccobius,Scarabaeinae
+ssc-dung-beetle,in,genus,clypeodrepanus,Scarabaeinae
+ssc-dung-beetle,in,genus,copris,Scarabaeinae
+ssc-dung-beetle,in,genus,coproecus,Scarabaeinae
+ssc-dung-beetle,in,genus,coprophanaeus,Scarabaeinae
+ssc-dung-beetle,in,genus,coptodactyla,Scarabaeinae
+ssc-dung-beetle,in,genus,coptorhina,Scarabaeinae
+ssc-dung-beetle,in,genus,cryptocanthon,Scarabaeinae
+ssc-dung-beetle,in,genus,cyptochirus,Scarabaeinae
+ssc-dung-beetle,in,genus,delopleurus,Scarabaeinae
+ssc-dung-beetle,in,genus,deltochilum,Scarabaeinae
+ssc-dung-beetle,in,genus,deltorhinum,Scarabaeinae
+ssc-dung-beetle,in,genus,deltorrhinum,Scarabaeinae
+ssc-dung-beetle,in,genus,demarziella,Scarabaeinae
+ssc-dung-beetle,in,genus,dendropaemon,Scarabaeinae
+ssc-dung-beetle,in,genus,diabroctis,Scarabaeinae
+ssc-dung-beetle,in,genus,diastellopalpus,Scarabaeinae
+ssc-dung-beetle,in,genus,dichotomius,Scarabaeinae
+ssc-dung-beetle,in,genus,dicranocara,Scarabaeinae
+ssc-dung-beetle,in,genus,digitonthophagus,Scarabaeinae
+ssc-dung-beetle,in,genus,diorygopyx,Scarabaeinae
+ssc-dung-beetle,in,genus,drepanocerus,Scarabaeinae
+ssc-dung-beetle,in,genus,drepanoplatynus,Scarabaeinae
+ssc-dung-beetle,in,genus,drogo,Scarabaeinae
+ssc-dung-beetle,in,genus,dwesasilvasedis,Scarabaeinae
+ssc-dung-beetle,in,genus,endroedyolus,Scarabaeinae
+ssc-dung-beetle,in,genus,eodrepanus,Scarabaeinae
+ssc-dung-beetle,in,genus,epilissus,Scarabaeinae
+ssc-dung-beetle,in,genus,epirinus,Scarabaeinae
+ssc-dung-beetle,in,genus,escarabaeus,Scarabaeinae
+ssc-dung-beetle,in,genus,eucranium,Scarabaeinae
+ssc-dung-beetle,in,genus,eudinopus,Scarabaeinae
+ssc-dung-beetle,in,genus,euoniticellus,Scarabaeinae
+ssc-dung-beetle,in,genus,euonthophagus,Scarabaeinae
+ssc-dung-beetle,in,genus,eurysternus,Scarabaeinae
+ssc-dung-beetle,in,genus,eutrichillum,Scarabaeinae
+ssc-dung-beetle,in,genus,feeridium,Scarabaeinae
+ssc-dung-beetle,in,genus,frankenbergerius,Scarabaeinae
+ssc-dung-beetle,in,genus,garreta,Scarabaeinae
+ssc-dung-beetle,in,genus,genieridium,Scarabaeinae
+ssc-dung-beetle,in,genus,gilletellus,Scarabaeinae
+ssc-dung-beetle,in,genus,glyphoderus,Scarabaeinae
+ssc-dung-beetle,in,genus,gromphas,Scarabaeinae
+ssc-dung-beetle,in,genus,gymnopleurus,Scarabaeinae
+ssc-dung-beetle,in,genus,gyronotus,Scarabaeinae
+ssc-dung-beetle,in,genus,hammondantus,Scarabaeinae
+ssc-dung-beetle,in,genus,hamonthophagus,Scarabaeinae
+ssc-dung-beetle,in,genus,hansreia,Scarabaeinae
+ssc-dung-beetle,in,genus,haroldius,Scarabaeinae
+ssc-dung-beetle,in,genus,helictopleurus,Scarabaeinae
+ssc-dung-beetle,in,genus,heliocopris,Scarabaeinae
+ssc-dung-beetle,in,genus,heteroclitopus,Scarabaeinae
+ssc-dung-beetle,in,genus,heteronitis,Scarabaeinae
+ssc-dung-beetle,in,genus,holocephalus,Scarabaeinae
+ssc-dung-beetle,in,genus,homocopris,Scarabaeinae
+ssc-dung-beetle,in,genus,hyalonthophagus,Scarabaeinae
+ssc-dung-beetle,in,genus,isocopris,Scarabaeinae
+ssc-dung-beetle,in,genus,ixodina,Scarabaeinae
+ssc-dung-beetle,in,genus,kheper,Scarabaeinae
+ssc-dung-beetle,in,genus,kolbeellus,Scarabaeinae
+ssc-dung-beetle,in,genus,kurtops,Scarabaeinae
+ssc-dung-beetle,in,genus,latodrepanus,Scarabaeinae
+ssc-dung-beetle,in,genus,lepanus,Scarabaeinae
+ssc-dung-beetle,in,genus,liatongus,Scarabaeinae
+ssc-dung-beetle,in,genus,litocopris,Scarabaeinae
+ssc-dung-beetle,in,genus,macroderes,Scarabaeinae
+ssc-dung-beetle,in,genus,malagoniella,Scarabaeinae
+ssc-dung-beetle,in,genus,martinezidium,Scarabaeinae
+ssc-dung-beetle,in,genus,matthewsius,Scarabaeinae
+ssc-dung-beetle,in,genus,megalonitis,Scarabaeinae
+ssc-dung-beetle,in,genus,megatharsis,Scarabaeinae
+ssc-dung-beetle,in,genus,megathopa,Scarabaeinae
+ssc-dung-beetle,in,genus,megathoposoma,Scarabaeinae
+ssc-dung-beetle,in,genus,melanocanthon,Scarabaeinae
+ssc-dung-beetle,in,genus,mentophilus,Scarabaeinae
+ssc-dung-beetle,in,genus,metacatharsius,Scarabaeinae
+ssc-dung-beetle,in,genus,microcopris,Scarabaeinae
+ssc-dung-beetle,in,genus,milichus,Scarabaeinae
+ssc-dung-beetle,in,genus,mimonthophagus,Scarabaeinae
+ssc-dung-beetle,in,genus,mnematidium,Scarabaeinae
+ssc-dung-beetle,in,genus,mnematium,Scarabaeinae
+ssc-dung-beetle,in,genus,monoplistes,Scarabaeinae
+ssc-dung-beetle,in,genus,namakwanus,Scarabaeinae
+ssc-dung-beetle,in,genus,namaphilus,Scarabaeinae
+ssc-dung-beetle,in,genus,nanos,Scarabaeinae
+ssc-dung-beetle,in,genus,nebulasilvius,Scarabaeinae
+ssc-dung-beetle,in,genus,neonitis,Scarabaeinae
+ssc-dung-beetle,in,genus,odontoloma,Scarabaeinae
+ssc-dung-beetle,in,genus,oniticellus,Scarabaeinae
+ssc-dung-beetle,in,genus,onitis,Scarabaeinae
+ssc-dung-beetle,in,genus,onoreidium,Scarabaeinae
+ssc-dung-beetle,in,genus,ontherus,Scarabaeinae
+ssc-dung-beetle,in,genus,onthophagus,Scarabaeinae
+ssc-dung-beetle,in,genus,onychothecus,Scarabaeinae
+ssc-dung-beetle,in,genus,oruscatus,Scarabaeinae
+ssc-dung-beetle,in,genus,outenikwanus,Scarabaeinae
+ssc-dung-beetle,in,genus,oxysternon,Scarabaeinae
+ssc-dung-beetle,in,genus,pachylomera,Scarabaeinae
+ssc-dung-beetle,in,genus,pachysoma,Scarabaeinae
+ssc-dung-beetle,in,genus,panelus,Scarabaeinae
+ssc-dung-beetle,in,genus,paracanthon,Scarabaeinae
+ssc-dung-beetle,in,genus,paragymnopleurus,Scarabaeinae
+ssc-dung-beetle,in,genus,paraixodina,Scarabaeinae
+ssc-dung-beetle,in,genus,paraphytus,Scarabaeinae
+ssc-dung-beetle,in,genus,parascatonomus,Scarabaeinae
+ssc-dung-beetle,in,genus,parateuchus,Scarabaeinae
+ssc-dung-beetle,in,genus,parvuhowdenius,Scarabaeinae
+ssc-dung-beetle,in,genus,peckolus,Scarabaeinae
+ssc-dung-beetle,in,genus,pedaria,Scarabaeinae
+ssc-dung-beetle,in,genus,pedaridium,Scarabaeinae
+ssc-dung-beetle,in,genus,phalops,Scarabaeinae
+ssc-dung-beetle,in,genus,phanaeus,Scarabaeinae
+ssc-dung-beetle,in,genus,platyonitis,Scarabaeinae
+ssc-dung-beetle,in,genus,proagoderus,Scarabaeinae
+ssc-dung-beetle,in,genus,pseudocanthon,Scarabaeinae
+ssc-dung-beetle,in,genus,pseudochironitis,Scarabaeinae
+ssc-dung-beetle,in,genus,pseudopedaria,Scarabaeinae
+ssc-dung-beetle,in,genus,pseudosaproecius,Scarabaeinae
+ssc-dung-beetle,in,genus,pycnopanelus,Scarabaeinae
+ssc-dung-beetle,in,genus,saphobius,Scarabaeinae
+ssc-dung-beetle,in,genus,sarophorus,Scarabaeinae
+ssc-dung-beetle,in,genus,sauvagesinella,Scarabaeinae
+ssc-dung-beetle,in,genus,scarabaeolus,Scarabaeinae
+ssc-dung-beetle,in,genus,scarabaeus,Scarabaeinae
+ssc-dung-beetle,in,genus,scatimus,Scarabaeinae
+ssc-dung-beetle,in,genus,scatonomus,Scarabaeinae
+ssc-dung-beetle,in,genus,sceliages,Scarabaeinae
+ssc-dung-beetle,in,genus,scybalocanthon,Scarabaeinae
+ssc-dung-beetle,in,genus,scybalophagus,Scarabaeinae
+ssc-dung-beetle,in,genus,silvaphilus,Scarabaeinae
+ssc-dung-beetle,in,genus,sinapisoma,Scarabaeinae
+ssc-dung-beetle,in,genus,sisyphus,Scarabaeinae
+ssc-dung-beetle,in,genus,stiptopodius,Scarabaeinae
+ssc-dung-beetle,in,genus,sulcophanaeus,Scarabaeinae
+ssc-dung-beetle,in,genus,sylvicanthon,Scarabaeinae
+ssc-dung-beetle,in,genus,synapsis,Scarabaeinae
+ssc-dung-beetle,in,genus,temnoplectron,Scarabaeinae
+ssc-dung-beetle,in,genus,tesserodon,Scarabaeinae
+ssc-dung-beetle,in,genus,tesserodoniella,Scarabaeinae
+ssc-dung-beetle,in,genus,thyregis,Scarabaeinae
+ssc-dung-beetle,in,genus,tiaronthophagus,Scarabaeinae
+ssc-dung-beetle,in,genus,tibiodrepanus,Scarabaeinae
+ssc-dung-beetle,in,genus,tiniocellus,Scarabaeinae
+ssc-dung-beetle,in,genus,tomogonus,Scarabaeinae
+ssc-dung-beetle,in,genus,tragiscus,Scarabaeinae
+ssc-dung-beetle,in,genus,trichillidium,Scarabaeinae
+ssc-dung-beetle,in,genus,trichillum,Scarabaeinae
+ssc-dung-beetle,in,genus,trichonthophagus,Scarabaeinae
+ssc-dung-beetle,in,genus,tropidonitis,Scarabaeinae
+ssc-dung-beetle,in,genus,upsa,Scarabaeinae
+ssc-dung-beetle,in,genus,uroxys,Scarabaeinae
+ssc-dung-beetle,in,genus,versicorpus,Scarabaeinae
+ssc-dung-beetle,in,genus,xinidium,Scarabaeinae
+ssc-dung-beetle,in,genus,zonocopris,Scarabaeinae
+ssc-sea-cucumber,in,class,holothuroidea,
+ssc-earthworm,in,order,crassiclitellata,
+ssc-earthworm,in,order,moniligastrida,
+ssc-sponge,in,class,demospongiae,
+ssc-sponge,in,class,hexactinellida,
+ssc-sponge,in,class,calcarea,
+ssc-other-invertebrates,out,family,geotrupidae,The Dung Beetle SG names Geotrupidae by genus; a genus missing from its list stays out of No/Other too.
+ssc-orchid,in,family,orchidaceae,
+ssc-cactus-succulent,in,family,cactaceae,
+ssc-cactus-succulent,in,family,didiereaceae,
+ssc-palm,in,family,arecaceae,
+ssc-carnivorous-plant,in,family,droseraceae,
+ssc-carnivorous-plant,in,family,nepenthaceae,
+ssc-carnivorous-plant,in,family,sarraceniaceae,
+ssc-carnivorous-plant,in,family,lentibulariaceae,
+ssc-carnivorous-plant,in,family,byblidaceae,
+ssc-carnivorous-plant,in,family,roridulaceae,
+ssc-carnivorous-plant,in,family,cephalotaceae,
+ssc-carnivorous-plant,in,family,drosophyllaceae,
+ssc-conifer,in,order,pinales,
+ssc-cycad,in,order,cycadales,
+ssc-seagrass,in,genus,amphibolis,Cymodoceaceae
+ssc-seagrass,in,genus,cymodocea,Cymodoceaceae
+ssc-seagrass,in,genus,halodule,Cymodoceaceae
+ssc-seagrass,in,genus,syringodium,Cymodoceaceae
+ssc-seagrass,in,genus,thalassodendron,Cymodoceaceae
+ssc-seagrass,in,genus,oceana,Cymodoceaceae (split from Cymodocea; not in our data yet)
+ssc-seagrass,in,genus,posidonia,Posidoniaceae
+ssc-seagrass,in,genus,heterozostera,Zosteraceae
+ssc-seagrass,in,genus,nanozostera,Zosteraceae
+ssc-seagrass,in,genus,phyllospadix,Zosteraceae
+ssc-seagrass,in,genus,zostera,Zosteraceae
+ssc-seagrass,in,genus,ruppia,Ruppiaceae
+ssc-seagrass,in,genus,enhalus,Hydrocharitaceae (marine)
+ssc-seagrass,in,genus,halophila,Hydrocharitaceae (marine)
+ssc-seagrass,in,genus,thalassia,Hydrocharitaceae (marine)
+ssc-cup-fungus-truffle,in,order,pezizales,
+ssc-chytrid-zygomycete-downy-mildew-myxomycete,in,class,chytridiomycetes,
+ssc-chytrid-zygomycete-downy-mildew-myxomycete,in,class,mucoromycetes,
+ssc-chytrid-zygomycete-downy-mildew-myxomycete,in,class,zoopagomycetes,
+ssc-chytrid-zygomycete-downy-mildew-myxomycete,in,class,oomycetes,
+ssc-chytrid-zygomycete-downy-mildew-myxomycete,in,class,myxomycetes,
+ssc-lichen,in,class,lecanoromycetes,
+ssc-mushroom-bracket-puffball,in,class,agaricomycetes,
+ssc-rust-smut,in,order,pucciniales,Rusts.
+ssc-rust-smut,in,order,ustilaginales,Smuts.
+ssc-rust-smut,in,order,urocystidales,Smuts.
+ssc-rust-smut,in,order,violaceomycetales,Smuts.
+ssc-rust-smut,in,order,uleiellales,Smuts.
+ssc-rust-smut,in,order,entylomatales,Smuts.
+ssc-rust-smut,in,order,exobasidiales,Smuts.
+ssc-rust-smut,in,order,tilletiales,Smuts.
+ssc-rust-smut,in,order,doassansiales,Smuts.
+ssc-rust-smut,in,order,georgefischeriales,Smuts.
+ssc-rust-smut,in,order,microstromatales,Smuts.
+ssc-rust-smut,in,order,ceraceosorales,Smuts.
+ssc-rust-smut,in,order,robbauerales,Smuts.

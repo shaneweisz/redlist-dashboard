@@ -4,6 +4,7 @@ import {
   matchesThreats, matchesCriteria, creditNames, creditPredicate, speciesFilter, type FilterAxis, type SpeciesFilters,
 } from "../species-filters";
 import { parseParams } from "../filter-params";
+import { creditMatcher } from "../credit-match";
 import type { RedListSpecies } from "@/hooks/useRedListSpeciesQuery";
 
 const lion = { scientific_name: "Panthera leo", common_name: "Lion" };
@@ -90,6 +91,14 @@ describe("matchesAssessmentYears", () => {
     expect(matchesAssessmentYears(null, new Set(["2019"]))).toBe(false);
     expect(matchesAssessmentYears(null, new Set())).toBe(true);
   });
+
+  it("reads the date's own year, and a month range as a triage box sets it", () => {
+    // Local time would put a 1 January date in the year before, west of UTC.
+    expect(matchesAssessmentYears("2019-01-01", new Set(["2019"]))).toBe(true);
+    expect(matchesAssessmentYears("2016-03-15", new Set(["2014-03~2018-11"]))).toBe(true);
+    expect(matchesAssessmentYears("2018-12-01", new Set(["2014-03~2018-11"]))).toBe(false);
+    expect(matchesAssessmentYears("2018-12-01", new Set(["2014-03~2018-11", "2018"]))).toBe(true);
+  });
 });
 
 describe("assessmentCountBucket", () => {
@@ -154,6 +163,18 @@ describe("creditPredicate", () => {
     expect(creditPredicate("facilitators", new Set(["x"]))(s)).toBe(false);
     expect(creditPredicate("facilitators", new Set())(s)).toBe(true);
   });
+
+  it("matches a full name exactly when the view's test knows it as one", () => {
+    const other = { ...s, latest_assessors: "Pitman, N.C." };
+    const picked = new Set(["Pitman, N."]);
+    // Without the taxon's names every selection is a substring.
+    expect(creditPredicate("assessors", picked)(other)).toBe(true);
+    const test = creditMatcher(picked, new Set(["pitman, n.", "pitman, n.c."]));
+    expect(creditPredicate("assessors", picked, test)(other)).toBe(false);
+    expect(creditPredicate("assessors", picked, test)({ ...s, latest_assessors: "Pitman, N. & Smith, J.A." })).toBe(true);
+    // No selection passes everything, whatever the test says.
+    expect(creditPredicate("assessors", new Set(), () => false)(other)).toBe(true);
+  });
 });
 
 describe("speciesFilter", () => {
@@ -172,6 +193,25 @@ describe("speciesFilter", () => {
   const none: ReadonlySet<FilterAxis> = new Set();
   const filter = (qs: string, matchesTriage?: (s: RedListSpecies) => boolean) =>
     speciesFilter(parseParams(qs), { asOf: AS_OF, gbifChartKey: "total.all", matchesTriage });
+
+  it("leaves out the triage's own GBIF selection only when asked to (triageGbif)", () => {
+    const f = speciesFilter(parseParams("?gbifTotal=0&gbifNew=1-10"), { asOf: AS_OF, gbifChartKey: "new.all", triageGbifKey: "total.all" });
+    const few = species({ gbif_all_records_since_assessment: 5 });
+    expect(f.matches(few, none)).toBe(false);
+    expect(f.matches(few, new Set<FilterAxis>(["triageGbif"]))).toBe(true);
+    // The other selection still holds; and the chart's own skip wins over the triage's.
+    expect(f.matches(lion, new Set<FilterAxis>(["triageGbif"]))).toBe(false);
+    expect(f.matches(few, new Set<FilterAxis>(["obs", "triageGbif"]))).toBe(false);
+  });
+
+  it("matches credits by the view's name tests when given", () => {
+    const f = speciesFilter(parseParams("?assessors=Bauer"), {
+      asOf: AS_OF, gbifChartKey: "total.all", creditTests: { assessors: (name) => name === "Nobody" },
+    });
+    expect(f.matches(lion, none)).toBe(false);
+    expect(f.credit.assessors(lion)).toBe(false);
+    expect(f.matches(lion, new Set<FilterAxis>(["assessors"]))).toBe(true);
+  });
 
   it("keeps every species with no filter set", () => {
     expect(filter("").matches(lion, none)).toBe(true);

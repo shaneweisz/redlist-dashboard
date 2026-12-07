@@ -95,11 +95,30 @@ const FILTER_RANKS: FilterRank[] = ["class", "order", "family", "genus", "specie
  * carries the boxes' meaning ("assessed 10-16 years ago, 1K-250K new
  * records"), not a frozen list. In the URL: `tbox=x0,x1,y0,y1;...`,
  * `tadd=key,...`, `tdel=key,...`.
+ *
+ * A box drawn on the reassessment triage isn't kept here: it sets filters
+ * (RedListView's onTriageBoxChange): the Assessment Year filter (a month
+ * range) and the GBIF selection it plots (a value range), or on a categorical
+ * y axis that field's own filter. Boxes here are the first-assessment
+ * triage's, and older links'.
  */
-export interface TriageRect { x0: number; x1: number; y0: number; y1: number }
+export interface TriageRect {
+  x0: number; x1: number; y0: number; y1: number;
+  /** As drawn on a categorical axis: the row keys it covers, on its way to becoming filters. */
+  rows?: string[];
+}
 export interface TriageSelection { rects: TriageRect[]; add: string[]; del: string[] }
 /** The selection's URL params. */
 const TRIAGE_SELECTION_PARAMS = ["tbox", "tadd", "tdel"] as const;
+/**
+ * The reassessment triage's y axis when it isn't a GBIF metric: one row per
+ * value of a many-valued field (a person or institution credited on species'
+ * latest assessments, a country, an FAO area, a realm), each species dotted
+ * in every row it has, so each row shows how long ago its species were
+ * assessed. A box there sets filters rather than a selection. In the URL: `tyg=`.
+ */
+export const TRIAGE_GROUPS = ["assessors", "reviewers", "facilitators", "institutions", "countries", "ocean", "realm"] as const;
+export type TriageGroup = (typeof TRIAGE_GROUPS)[number];
 
 function parseTriageSelection(p: URLSearchParams): TriageSelection | null {
   const rects: TriageRect[] = [];
@@ -109,7 +128,8 @@ function parseTriageSelection(p: URLSearchParams): TriageSelection | null {
   }
   const list = (k: string) => (p.get(k) ?? "").split(",").filter(Boolean);
   const add = list("tadd"), del = list("tdel");
-  return rects.length || add.length ? { rects, add, del } : null;
+  // Dots ⌘-clicked out alone are a selection too: out of the triage's filters.
+  return rects.length || add.length || del.length ? { rects, add, del } : null;
 }
 /** Plot units to 3 decimals: a box's edges to well under a pixel. */
 const roundTriage = (v: number) => Math.round(v * 1000) / 1000;
@@ -620,7 +640,8 @@ export const FILTER_SCHEMA = {
     write: (p, value) => {
       if (!value) return;
       const { rects, add, del } = value;
-      if (rects.length) p.set("tbox", rects.map((r) => [r.x0, r.x1, r.y0, r.y1].map(roundTriage).join(",")).join(";"));
+      const kept = rects.filter((r) => !r.rows);
+      if (kept.length) p.set("tbox", kept.map((r) => [r.x0, r.x1, r.y0, r.y1].map(roundTriage).join(",")).join(";"));
       if (add.length) p.set("tadd", add.join(","));
       if (del.length) p.set("tdel", del.join(","));
     },
@@ -639,6 +660,14 @@ export const FILTER_SCHEMA = {
     role: "view",
     parse: (p) => (p.get("tyn") ? parseGbifRecordMode(p.get("tyn")) : undefined),
     write: (p, value) => { if (value) p.set("tyn", value); },
+  }),
+  // Unset: the default people axis (RedListView); "gbif": the GBIF records axis, chosen.
+  triageGroup: custom<TriageGroup | "gbif" | undefined>({
+    names: ["tyg"],
+    role: "view",
+    parse: (p) => (p.get("tyg") === "gbif" ? "gbif" as const
+      : (TRIAGE_GROUPS as readonly string[]).includes(p.get("tyg") ?? "") ? (p.get("tyg") as TriageGroup) : undefined),
+    write: (p, value) => { if (value) p.set("tyg", value); },
   }),
 };
 

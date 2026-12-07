@@ -6,7 +6,7 @@ import { DEFAULT_GBIF_RECORD_MODE, type GbifRecordMode, GBIF_RANGE_KEYS, DEFAULT
 import {
   parseParams, mergeParamsIntoSearch, clearedFilters, viewSwitchReset, filterKey, scopeAppliesTo, SPECIES_SCOPED_RESET,
   type FilterState, type ViewMode, type LayoutMode, type DetailTabParam, type MapSortKey, type ExactFilters,
-  type SortField,
+  type SortField, type TriageGroup,
 } from "@/lib/filter-params";
 
 // The URL format itself (the schema of fields, parseParams, buildQs and what
@@ -27,7 +27,7 @@ const resolve = <T,>(updater: Updater<T>, prev: T): T =>
 export type PlainField = Exclude<keyof FilterState,
   | "viewMode" | "layoutMode" | "originLayout" | "taxa" | "subgroups" | "assessmentScope" | "colMatch"
   | "species" | "tab" | "sortField" | "sortDirection" | "sortField2" | "sortDirection2"
-  | "gbifRanges" | "mapSortKey" | "mapSortDirection" | "triageKey" | "triageNeMode">;
+  | "gbifRanges" | "mapSortKey" | "mapSortDirection" | "triageKey" | "triageNeMode" | "triageGroup">;
 
 /** How every setter changes the state: see useFilterParams' `change`. */
 type Change = (step: (prev: FilterState) => FilterState, push: boolean) => void;
@@ -266,7 +266,7 @@ export function useFilterParams() {
       if (!value || prev.assessmentScope) return next;
       const isNewMetric = (k: GbifRangeKey) => gbifKeyParts(k).metric !== "total";
       const isNewSort = (f: SortField | null) => f === "newGbif" || f === "pctNewGbif";
-      const triageOnNew = isNewMetric(prev.triageKey ?? `new.${prev.gbifRecordMode ?? DEFAULT_GBIF_RECORD_MODE}`);
+      const triageOnNew = isNewMetric(prev.triageKey ?? `total.${prev.gbifRecordMode ?? DEFAULT_GBIF_RECORD_MODE}`);
       return {
         ...next,
         gbifRanges: Object.fromEntries(GBIF_RANGE_KEYS.map((k) => [k, isNewMetric(k) ? new Set<string>() : prev.gbifRanges[k]])) as GbifRanges,
@@ -349,10 +349,11 @@ export function useFilterParams() {
   // The triage y axis (reassessment key, first-assessment record mode); a
   // change drops the selection, whose boxes are in the old axis' units.
   const setTriageAxis = useCallback(
-    (axis: { key?: GbifRangeKey; neMode?: GbifRecordMode }) => change((prev) => ({
+    (axis: { key?: GbifRangeKey; neMode?: GbifRecordMode; group?: TriageGroup | "gbif" | undefined }) => change((prev) => ({
       ...prev,
       ...("key" in axis ? { triageKey: axis.key } : {}),
       ...("neMode" in axis ? { triageNeMode: axis.neMode } : {}),
+      ...("group" in axis ? { triageGroup: axis.group } : {}),
       triage: null,
     }), false),
     [change]
@@ -417,6 +418,7 @@ export function useFilterParams() {
     triageSelection: state.triage ?? null,
     triageKey: state.triageKey,
     triageNeMode: state.triageNeMode,
+    triageGroup: state.triageGroup,
     selectedAssessmentCounts: state.assessmentCounts,
     selectedSystems: state.systems,
     selectedPopulationTrends: state.populationTrends,

@@ -10,8 +10,9 @@ import { parseParams, buildQs } from "../useFilterParams";
  * URLs, what parseParams reads and what is written back.
  *
  * The expected values in fixtures/filter-url-bytes.json were captured from the
- * hand-written parseParams/buildQs before they were derived from the filter
- * schema, so this is the proof that the schema changed no URL. A shared link is
+ * hand-written parseParams/buildQs (main's, as of the triage rework that added
+ * `tyg`) rather than from the filter schema that now derives them, so this is
+ * the proof that the schema changed no URL. A shared link is
  * a URL someone already holds: a deliberate format change regenerates the file
  * (UPDATE_URL_FIXTURE=1 npx vitest run src/hooks) and shows up as its diff.
  */
@@ -38,7 +39,7 @@ const POOLS: { [K in keyof State]?: State[K][] } = {
   originLayout: ["table1a", "ssc", "country"],
   categories: [set("CR"), set("EN", "CR", "VU"), set("DD")],
   yearRanges: [set("<1 year"), set("10-20 years", "20+ years")],
-  assessmentYears: [set("2023"), set("2019", "2008")],
+  assessmentYears: [set("2023"), set("2019", "2008"), set("2014-03~2018-11"), set("2021", "2009-01~2009-01")],
   describedYears: [set("2010-2019"), set("<1800", "1800-1849")],
   countries: [set("BR"), set("ZA", "MG", "FAO27")],
   assessmentCounts: [set("1"), set("2", "5+")],
@@ -88,13 +89,19 @@ const POOLS: { [K in keyof State]?: State[K][] } = {
     { rects: [{ x0: 1.23456, x1: 2, y0: 0.0004, y1: 99.9996 }, { x0: 0, x1: 1, y0: 2, y1: 3 }], add: ["sis-1", "col-AB"], del: ["sis-2"] },
     { rects: [], add: ["sis-9"], del: [] },
     { rects: [], add: [], del: ["sis-3"] },
+    // Boxes on a categorical axis name their rows and are on their way to
+    // becoming filters: not written. One beside a plain box leaves the plain one.
+    { rects: [{ x0: 2, x1: 9, y0: 0, y1: 4, rows: ["Hoffmann, M.", "BR"] }], add: [], del: [] },
+    { rects: [{ x0: 2, x1: 9, y0: 0, y1: 4, rows: ["FAO27"] }, { x0: 3, x1: 4, y0: 1, y1: 2 }], add: [], del: ["sis-4", "col-CD"] },
   ],
   triageKey: ["pctNew.all", "new.georeferenced"],
   triageNeMode: ["georeferenced", "all"],
+  triageGroup: ["gbif", "assessors", "reviewers", "facilitators", "institutions", "countries", "ocean", "realm"],
 };
 
 const TAXA_TOKENS = ["mammals", "birds,reptiles", "rodentia", "corals", "plants", "mammals~order:carnivora~family:felidae", "all"];
-const GBIF_BUCKETS = [set("1-10"), set("0", "10K+"), set("<10%", "50%+")];
+// Chart bands, and the value ranges a triage box sets ("530~3600000", "12.5~80").
+const GBIF_BUCKETS = [set("1-10"), set("0", "10K+"), set("<10%", "50%+"), set("530~3600000"), set("12.5~80", "1-10")];
 
 function taxaOf(tokens: string): Pick<State, "taxa" | "subgroups"> {
   const { taxa, subgroups } = parseParams(`?taxa=${tokens}`);
@@ -185,6 +192,17 @@ const HAND_WRITTEN_URLS = [
   "?tdel=sis-2",
   "?tbox=10,15.5,3,5&ty=pctNew.all&tyn=georeferenced",
   "?ty=nonsense&tyn=nonsense",
+  "?taxa=mammals&tyg=assessors&tbox=9,12,15,20",
+  "?taxa=mammals&tyg=countries",
+  "?tyg=gbif",
+  "?tyg=nonsense",
+  "?tyg=GBIF",
+  "?taxa=birds&tyg=ocean&countries=FAO27&assessmentYears=2014-03~2018-11",
+  "?taxa=mammals&ty=total.all&tyg=gbif&gbifTotal=530~3600000&assessmentYears=2009-01~2011-06,2020",
+  "?view=new-assessments&taxa=amphibians&tyg=realm&tyn=all&tbox=20,60,1,3&tadd=col-AB",
+  "?tadd=sis-1",
+  "?tdel=sis-1,sis-2&tyg=facilitators",
+  "?tbox=1,2,3&tdel=sis-5",
   "?bd=ssc-small-mammal:order:rodentia",
   "?bd=mammals~order:rodentia:family:Muridae:only:1,2,x",
   "?bd=mammals~order:rodentia:family:Muridae:excl:",

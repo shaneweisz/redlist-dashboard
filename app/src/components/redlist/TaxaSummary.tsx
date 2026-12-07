@@ -642,9 +642,11 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
   // Which assessments everything on the page reads: IUCN's global ones, or one
   // region's (Europe, Mediterranean, …), assessed under the regional guidelines.
   // Only in the taxon view (useFilterParams' scopeAppliesTo).
+  // On a phone Scope and View stack (see the controls row below), their
+  // labels one width so the selects line up, each select the row's width.
   const scopeSelect = onAssessmentScopeChange && scopeAppliesTo(layoutMode ?? null) ? (
-    <span className="inline-flex items-center gap-2">
-      <span className="text-sm font-medium text-zinc-600 dark:text-zinc-300">Scope</span>
+    <span className="flex sm:inline-flex items-center gap-2">
+      <span className="w-12 sm:w-auto shrink-0 text-sm font-medium text-zinc-600 dark:text-zinc-300">Scope</span>
       <select
         value={assessmentScope ?? ""}
         onChange={(e) => onAssessmentScopeChange(e.target.value || null)}
@@ -652,7 +654,7 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
         title="Global Red List assessments, or one region's (assessed under IUCN's regional guidelines)"
         // Fixed to fit the longest region name, so the picker doesn't widen when
         // the regions arrive after it is drawn.
-        className="w-40 text-sm bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 rounded-md px-2 py-1 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 cursor-pointer focus:outline-none focus:ring-1 focus:ring-zinc-400 dark:focus:ring-zinc-500"
+        className="flex-1 min-w-0 sm:flex-none sm:w-40 text-sm bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 rounded-md px-2 py-1 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 cursor-pointer focus:outline-none focus:ring-1 focus:ring-zinc-400 dark:focus:ring-zinc-500"
       >
         <option value="">Global</option>
         {regionOptions.map((r) => <option key={r} value={r}>{r}</option>)}
@@ -661,8 +663,8 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
   ) : null;
 
   const layoutModeSelect = (
-    <span className="inline-flex items-center gap-2">
-      <span className="text-sm font-medium text-zinc-600 dark:text-zinc-300">View</span>
+    <span className="flex sm:inline-flex items-center gap-2">
+      <span className="w-12 sm:w-auto shrink-0 text-sm font-medium text-zinc-600 dark:text-zinc-300">View</span>
       <select
         value={layoutMode ?? "taxonomic"}
         onChange={(e) => {
@@ -687,7 +689,7 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
           }
           onLayoutModeChange(v === "taxonomic" ? null : (v as LayoutMode));
         }}
-        className="text-sm bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 rounded-md px-2 py-1 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 cursor-pointer focus:outline-none focus:ring-1 focus:ring-zinc-400 dark:focus:ring-zinc-500"
+        className="flex-1 min-w-0 sm:flex-none text-sm bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 rounded-md px-2 py-1 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 cursor-pointer focus:outline-none focus:ring-1 focus:ring-zinc-400 dark:focus:ring-zinc-500"
       >
         <option value="taxonomic">By Taxon</option>
         <option value="country" disabled={isNewAssessments} title={isNewAssessments ? "Not available for First Assessments — Not Evaluated species have no location data" : undefined}>
@@ -2426,10 +2428,8 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
           {countryMode ? "Click a country or ocean area to view its species, Cmd/Ctrl+click to multi-select."
             : "Click to filter, use charts and search to explore species. Cmd/Ctrl+click to multi-select."}
         </span>
-        {/* Wraps (Scope above View, both to the right) where the two pickers
-            don't fit side by side: at phone width they ran ~55px past the
-            right edge and made the whole page scroll sideways. */}
-        <span className="inline-flex flex-wrap justify-end items-center gap-x-1.5 gap-y-1 max-w-full ml-auto pr-3 sm:pr-0">
+        {/* On a phone the pickers stack, full width; from sm up, side by side at the right. */}
+        <span className="flex flex-col items-stretch w-full px-3 gap-1.5 sm:inline-flex sm:flex-row sm:items-center sm:w-auto sm:px-0 sm:ml-auto">
           {/* Assessed/Not Evaluated toggle used to be paired here too, but it's
               a scope control that matters just as much (more, really) once
               you've drilled into a specific taxon as it does on this landing

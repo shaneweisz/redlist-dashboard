@@ -260,7 +260,7 @@ export function claimEligibleSiblingsSql(children: TaxonomyNode[], excludeIdx: n
  */
 export function childFilterSql(children: TaxonomyNode[], index: number): string {
   const own = filterToSql(children[index].filter);
-  if (!children[index].filter.excludeClasses?.length) return own;
+  if (!children[index].catchAll) return own;
   const claimed = claimEligibleSiblingsSql(children, index);
   return claimed ? `(${own}) AND NOT (${claimed})` : own;
 }
