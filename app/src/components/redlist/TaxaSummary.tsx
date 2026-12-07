@@ -195,12 +195,29 @@ const isExpandable = (id: string) => hasChildren(id) || (isLiveDrilldownNode(id)
 // Expand affordance for tree rows: a chevron that points right when collapsed and rotates
 // down when expanded, so it's obvious a row drills into sub-groups. Leaf rows get a
 // same-width spacer to keep names aligned with their expandable siblings.
-const expandToggle = (expandable: boolean, expanded: boolean) =>
+// With `onToggle` the chevron is a button of its own: it opens or closes the
+// row's sub-groups and nothing else, so a tree can be looked down without the
+// page filtering to each level on the way. Clicking the rest of the row is
+// what selects it.
+const expandToggle = (expandable: boolean, expanded: boolean, onToggle?: () => void) =>
   expandable ? (
+    onToggle ? (
+      <button
+        type="button"
+        aria-expanded={expanded}
+        aria-label={expanded ? "Hide sub-groups" : "Show sub-groups"}
+        title={expanded ? "Hide sub-groups" : "Show sub-groups (click the name to filter to it)"}
+        onClick={(e) => { e.stopPropagation(); onToggle(); }}
+        className="flex-shrink-0 -m-1.5 p-1.5 rounded text-zinc-400 dark:text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-100 hover:bg-zinc-200/70 dark:hover:bg-zinc-700"
+      >
+        <FaChevronRight aria-hidden className={`block w-2.5 h-2.5 transition-transform duration-150 ${expanded ? "rotate-90" : ""}`} />
+      </button>
+    ) : (
     <FaChevronRight
       aria-hidden
       className={`flex-shrink-0 w-2.5 h-2.5 text-zinc-400 dark:text-zinc-500 transition-transform duration-150 ${expanded ? "rotate-90" : ""}`}
     />
+    )
   ) : (
     <span aria-hidden className="flex-shrink-0 w-2.5" />
   );
@@ -1487,7 +1504,7 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
               indented correctly as an ancestor, then its own selected child
               Gerbillus resetting to 0 instead of continuing one step further). */}
           <div className="flex items-center gap-2" style={{ paddingLeft: `${depth * 20}px` }}>
-            {expandToggle(isExpandable(sg.id), expandedTaxa.has(sg.id))}
+            {expandToggle(isExpandable(sg.id), expandedTaxa.has(sg.id), () => toggleExpand(sg.id))}
             <TaxaIcon taxonId={sg.id} size={18} className="flex-shrink-0" style={{ color: taxon.color }} />
             <span className="font-medium text-sm md:text-base text-zinc-900 dark:text-zinc-100">{sg.name}</span>
             {isLoadingSgSubs && (
@@ -1582,7 +1599,7 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
         >
           <td className={`${stickyClasses} ${taxonCellPad} whitespace-nowrap w-0 ${isSgSelected ? "bg-violet-50 dark:bg-violet-900/20" : "bg-white dark:bg-zinc-900"}`}>
             <div className="flex items-center gap-2" style={{ paddingLeft: `${(depth - 1) * 20}px` }}>
-              {expandToggle(sgHasChildren, isSgExpanded)}
+              {expandToggle(sgHasChildren, isSgExpanded, () => toggleExpand(sg.id))}
               <TaxaIcon taxonId={sg.id} size={depth === 1 ? 16 : 14} className="flex-shrink-0" style={{ color: parentColor, opacity: isSgSelected ? 1 : 0.6 }} />
               <span className={`text-sm ${isSgSelected ? "font-medium text-violet-700 dark:text-violet-300" : "text-zinc-700 dark:text-zinc-300"}`}>{sg.name}</span>
               {isLoadingSgSubs && (
@@ -1682,7 +1699,7 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
             <div className="flex items-center gap-2">
               {/* Only show the expand chevron once the taxon is selected — on the landing
                   page a click selects (doesn't expand yet), so a chevron there misleads. */}
-              {expandToggle(hasSubgroups && isSelected, isExpanded)}
+              {expandToggle(hasSubgroups && isSelected, isExpanded, () => toggleExpand(taxon.id))}
               <TaxaIcon taxonId={taxon.id} size={22} className="flex-shrink-0" style={{ color: taxon.color }} />
               <span className="font-medium text-sm md:text-base text-zinc-900 dark:text-zinc-100">{taxon.name}</span>
               {isLoadingSubs && (
