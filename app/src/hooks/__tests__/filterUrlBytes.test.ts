@@ -78,6 +78,7 @@ const POOLS: { [K in keyof State]?: State[K][] } = {
   sortField2: ["year", "category", "totalGbif", "bhlWorks"],
   sortDirection2: ["asc"],
   mapViewMode: ["list"],
+  uiMode: ["panes"],
   gbifRecordMode: ["georeferenced"],
   gbifChartKey: ["pctNew.all", "new.georeferenced", "total.georeferenced"],
   mapSortKey: ["name", "outdated", "percentOutdated"],

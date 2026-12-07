@@ -18,7 +18,7 @@ import { useDashboard } from "@/components/dashboard/DashboardContext";
  *  branch so you can still switch back from that prompt.
  *  Not for a searched species: its own header below says who it is, and the
  *  taxon's counts and view toggle describe the group, not it. */
-export function TaxonHeader() {
+export function TaxonHeader({ compact = false }: { compact?: boolean } = {}) {
   const {
     assessmentScope, isSingleSpecies, layoutMode, neNoteOpen, neNoteRef, onViewModeChange,
     resolveTaxonPhoto, selectedRow, selectedSubgroups, selectedTaxa, setNeNoteOpen, speciesListFetched,
@@ -37,7 +37,7 @@ export function TaxonHeader() {
     // the other sinks into the grey track. At this size an inverted
     // (solid black) fill outweighed the page, so selection is elevation,
     // border and full-contrast text instead. Small switches keep the fill.
-    <div role="tablist" aria-label="View" className={`flex gap-1 p-1 rounded-xl bg-zinc-100 dark:bg-zinc-800/70 text-sm ${inCard ? "w-full md:w-[33rem] shrink-0" : ""}`}>
+    <div role="tablist" aria-label="View" className={`flex gap-1 p-1 rounded-xl bg-zinc-100 dark:bg-zinc-800/70 text-sm ${inCard ? (compact ? "w-full" : "w-full md:w-[33rem] shrink-0") : ""}`}>
       {([
         ["reassessments", "Species Assessed", selectedRow?.assessed],
         ["new-assessments", "Awaiting 1st Assessment", selectedRow?.notEvaluated],
@@ -48,7 +48,7 @@ export function TaxonHeader() {
           role="tab"
           aria-selected={viewMode === mode}
           onClick={() => onViewModeChange(mode)}
-          className={`flex-1 px-3 py-1.5 rounded-lg border transition-colors ${
+          className={`flex-1 ${compact ? "px-1.5" : "px-3"} py-1.5 rounded-lg border transition-colors ${
             viewMode === mode
               ? "bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-700 shadow-sm text-zinc-900 dark:text-zinc-100"
               : "border-transparent text-zinc-500 dark:text-zinc-400 hover:bg-zinc-200/60 dark:hover:bg-zinc-700/50 hover:text-zinc-700 dark:hover:text-zinc-200"
@@ -56,7 +56,7 @@ export function TaxonHeader() {
         >
           {/* Card-style: a small header, the count big underneath (as
               the single-species stat cards do). */}
-          <span className={`flex items-center justify-center gap-1 text-xs font-medium whitespace-nowrap ${viewMode === mode ? "text-zinc-500 dark:text-zinc-400" : ""}`}>
+          <span className={`flex items-center justify-center gap-1 text-xs font-medium ${compact ? "leading-tight min-h-8" : "whitespace-nowrap"} ${viewMode === mode ? "text-zinc-500 dark:text-zinc-400" : ""}`}>
             {label}
             {/* The Not Evaluated count is the CoL backbone's described
                 species minus those matched to an assessment, so it
@@ -80,7 +80,7 @@ export function TaxonHeader() {
             )}
           </span>
           {count != null ? (
-            <span className="block text-2xl sm:text-3xl font-bold tabular-nums leading-tight">
+            <span className={`block ${compact ? "text-xl" : "text-2xl sm:text-3xl"} font-bold tabular-nums leading-tight`}>
               {count.toLocaleString()}
             </span>
           ) : rowPending ? (
@@ -93,7 +93,7 @@ export function TaxonHeader() {
   );
   if (rowPending) {
     return (
-      <div className="mb-4 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl px-4 py-3 flex flex-col md:flex-row md:items-center gap-3">
+      <div className={`bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl flex flex-col gap-3 ${compact ? "px-3 py-3" : "mb-4 px-4 py-3 md:flex-row md:items-center"}`}>
         <div className="flex items-center gap-3 min-w-0 flex-1">
           <div className="w-20 h-20 bg-zinc-100 dark:bg-zinc-800 rounded flex items-center justify-center flex-shrink-0">
             <span className="inline-block animate-spin h-5 w-5 border-2 border-zinc-400 border-t-transparent rounded-full" aria-label="Loading" />
@@ -105,7 +105,7 @@ export function TaxonHeader() {
     );
   }
   // No single selected row (a multi-select) → just the toggle, full width.
-  if (!selectedRow) return <div className="mb-4">{toggle}</div>;
+  if (!selectedRow) return <div className={compact ? undefined : "mb-4"}>{toggle}</div>;
   // Taxon header, laid out like the single-species header: photo (or the
   // taxon's icon) and name on the left, the toggle on the right.
   const rootId = parseDynamicNodeId(selectedRow.id)?.rootId ?? selectedRow.id;
@@ -114,7 +114,7 @@ export function TaxonHeader() {
     ? (selectedRow.name.startsWith(taxonRank.name) ? taxonRank.rank : <>{taxonRank.rank} <i>{taxonRank.name}</i></>)
     : null;
   return (
-    <div className="mb-4 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl px-4 py-3 flex flex-col md:flex-row md:items-center gap-3">
+    <div className={`bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl flex flex-col gap-3 ${compact ? "px-3 py-3" : "mb-4 px-4 py-3 md:flex-row md:items-center"}`}>
       <div className="flex items-center gap-3 min-w-0 flex-1">
         {taxonPhoto ? (
           <PhotoCredit

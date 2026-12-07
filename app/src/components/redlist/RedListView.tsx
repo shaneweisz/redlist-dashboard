@@ -1,17 +1,13 @@
 "use client";
 
 import React from "react";
-import TaxaSummary from "./TaxaSummary";
-import { ALPHA2_TO_NAME } from "@/lib/countries";
-import { placeName } from "@/lib/fao-areas";
 import { TAXA } from "@/config/taxa";
-import { getViewRootForNode } from "@/lib/taxonomy-utils";
 import { useDashboardState } from "@/hooks/dashboard/useDashboardState";
 import { DashboardContext } from "@/components/dashboard/DashboardContext";
 import { isScopeLayout } from "@/hooks/useFilterParams";
 
-import {  } from "@/lib/dashboard/values";
-import { Spinner, WorldMap } from "@/components/dashboard/parts";
+import { DashboardTaxaSummary } from "@/components/dashboard/DashboardTaxaSummary";
+import { PanesLayout } from "@/components/dashboard/panes/PanesLayout";
 import { FiltersColumn } from "@/components/dashboard/ActiveFilterChips";
 import { TriageModal, TriageSidebar } from "@/components/dashboard/Triage";
 import { TaxonHeader } from "@/components/dashboard/TaxonHeader";
@@ -29,106 +25,11 @@ interface RedListViewProps {
 export default function RedListView(props: RedListViewProps = {}) {
   const dashboard = useDashboardState(props);
   const {
-    assessmentScope, countryLandingError, countryLandingStats, countryPicked, countryScope,
-    enterCountryDrilldown, error, filtersPanelShown, gbifRecordMode, handleCountryDrilldown,
-    handleCountryRemove, handleRegionsChange, handleToggleTaxon, hoverCountry, hoverTaxon, isNewAssessments,
-    layoutMode, mapSortDirection, mapSortKey, mapViewMode, navigateToTaxonSubgroup, neTooLarge,
-    onCountryView, returnToLayoutMode, selectedCountries, selectedSubgroups, selectedTaxa,
-    setAssessmentScope, setCountryLandingFailed, setLayoutMode, setMapSort, setMapViewMode, setSelectedRow,
-    setSelectedSubgroups, setSelectedTaxa, singleSpeciesPreview, skipClearOnTaxaChangeRef, summaryBox,
-    summaryCapped, summaryTriage, summaryWrapRef, triageHoverOn, triageSidebarOpen, triageSidebarShown,
-    viewMode,
+    countryPicked, countryScope, error, filtersPanelShown, handleToggleTaxon, isNewAssessments,
+    layoutMode, neTooLarge, onCountryView, panesActive, selectedTaxa,
+    singleSpeciesPreview, summaryBox, summaryCapped, summaryTriage, summaryWrapRef,
+    triageSidebarOpen, triageSidebarShown,
   } = dashboard;
-
-  // Country view landing page content — a promoted WorldMap (its own Map/List
-  // toggle applies here too), passed into TaxaSummary rather than duplicating a
-  // second dynamic-import + prop-wiring of WorldMap there. Region-select
-  // behaves the same as the normal "Charts row 2" map below: a region just
-  // selects all its countries at once (handleRegionFilter), same as any other
-  // multi-country selection. No endemics toggle here — the country-scoped
-  // taxa summary is a live per-country DuckDB query that doesn't take an
-  // endemics parameter, so the button would have nothing to actually filter.
-  // Before countryLandingStats has actually arrived, don't mount WorldMap at
-  // all — passing it an empty stats object rendered every country in its
-  // no-data (white) fill for a beat before the real colors popped in. A
-  // spinner card matching WorldMap's own root sizing (h-full flex-1 min-h-0)
-  // avoids any layout jump when it's swapped in for the real map.
-  const countryModeContent = countryLandingStats ? (
-    <WorldMap
-      gbifRecordMode={gbifRecordMode}
-      selectedCountries={selectedCountries}
-      onCountrySelect={handleCountryDrilldown}
-      selectOnHover={triageHoverOn}
-      onCountryHover={hoverCountry}
-      precomputedStats={countryLandingStats}
-      selectedTaxa={selectedTaxa}
-      speciesLabel={isNewAssessments ? "# Unassessed" : undefined}
-      showOutdatedMode={!isNewAssessments}
-      showGbifToggle={false}
-      onRegionsChange={handleRegionsChange}
-      mapViewMode={mapViewMode}
-      onMapViewModeChange={setMapViewMode}
-      mapSortKey={mapSortKey}
-      mapSortDirection={mapSortDirection}
-      onMapSortChange={setMapSort}
-    />
-  ) : (
-    <div className="relative bg-white dark:bg-zinc-900 rounded-xl shadow-sm border border-zinc-200 dark:border-zinc-800 p-3 h-full flex-1 min-h-0 flex flex-col items-center justify-center">
-      {countryLandingError ? (
-        <div className="text-center text-sm text-zinc-600 dark:text-zinc-400" role="alert">
-          <p>The country map&apos;s data failed to load.</p>
-          <button
-            type="button"
-            onClick={() => setCountryLandingFailed(prev => ({ ...prev, [assessmentScope ?? ""]: false }))}
-            className="mt-2 underline decoration-dotted hover:text-zinc-900 dark:hover:text-zinc-100"
-          >
-            Try again
-          </button>
-        </div>
-      ) : (
-        <Spinner className="h-8 w-8" />
-      )}
-    </div>
-  );
-
-  // Selection chips — rendered by TaxaSummary in a dedicated row of its own,
-  // above the table, once at least one country is locked in (the table only
-  // mounts once something's selected — see TaxaSummary's countryScoped
-  // gate). One chip per selected country (not collapsed into a region name,
-  // unlike the atop-table "France ×" chip elsewhere), each individually
-  // removable via handleCountryRemove, plus "Clear all" once there's more
-  // than one.
-  const countryPillsContent = selectedCountries.size > 0 && (
-    <div className="flex flex-wrap items-center gap-1.5">
-      {[...selectedCountries]
-        .map(code => ({ code, name: placeName(code, ALPHA2_TO_NAME) }))
-        .sort((a, b) => a.name.localeCompare(b.name))
-        .map(({ code, name }) => (
-          <span
-            key={code}
-            className="inline-flex items-center gap-1 pl-3 pr-2 py-1.5 rounded-full bg-zinc-100 dark:bg-zinc-800 text-sm font-medium text-zinc-700 dark:text-zinc-300 max-w-full"
-          >
-            <span className="truncate">{name}</span>
-            <button
-              onClick={() => handleCountryRemove(code)}
-              className="shrink-0 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors"
-              title={`Remove ${name}`}
-              aria-label={`Remove ${name}`}
-            >
-              ×
-            </button>
-          </span>
-        ))}
-      {selectedCountries.size > 1 && (
-        <button
-          onClick={() => enterCountryDrilldown(new Set())}
-          className="text-sm text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300 underline decoration-dotted transition-colors"
-        >
-          Clear all
-        </button>
-      )}
-    </div>
-  );
 
   // On a sidebar-wide screen, the page reaches past its right edge (-mr: the
   // triage column plus its 1rem gap) as two columns: everything at the
@@ -139,6 +40,23 @@ export default function RedListView(props: RedListViewProps = {}) {
   // is display: contents, leaving the flex chain below as it was.
   // With the Filters column too (10rem at the left, -ml), both open, the
   // triage narrows to 24rem, leaving the page between them more room.
+  // The three panes, where they apply (see panesActive). The too-large prompt
+  // has no charts or list to put in them, so it stays on the classic page.
+  if (panesActive && !(neTooLarge && !singleSpeciesPreview)) {
+    return (
+      <DashboardContext.Provider value={dashboard}>
+        <PanesLayout />
+        {/* Fixed image preview portal */}
+        <div
+          id="image-preview"
+          className="fixed z-[9999] w-48 h-48 rounded shadow-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 pointer-events-none overflow-hidden"
+          style={{ display: 'none' }}
+        >
+          <img alt="" className="block w-48 h-48 object-cover" />
+        </div>
+      </DashboardContext.Provider>
+    );
+  }
   return (
     <DashboardContext.Provider value={dashboard}>
     <div className={!triageSidebarShown && !filtersPanelShown ? "contents" : `${filtersPanelShown ? "-ml-[11rem] " : ""}${!triageSidebarShown
@@ -163,59 +81,7 @@ export default function RedListView(props: RedListViewProps = {}) {
       <div ref={summaryWrapRef}
         className={layoutMode === "country" && !countryScope ? "flex-1 min-h-0 flex flex-col" : undefined}
       >
-      <TaxaSummary
-        gbifRecordMode={gbifRecordMode}
-        onToggleTaxon={handleToggleTaxon}
-        selectedTaxa={selectedTaxa}
-        selectedSubgroups={selectedSubgroups}
-        disableAllSpecies={isNewAssessments}
-        viewMode={viewMode}
-        layoutMode={layoutMode}
-        onLayoutModeChange={setLayoutMode}
-        countryModeContent={countryModeContent}
-        countryPillsContent={countryPillsContent}
-        countryScope={countryScope}
-        assessmentScope={assessmentScope}
-        onAssessmentScopeChange={setAssessmentScope}
-        onSelectedRow={setSelectedRow}
-        onHoverTaxon={hoverTaxon}
-        onToggleSubgroup={(sgId) => {
-          // Clicking a view root ancestor → clear subgroups to show its children.
-          // If the currently-selected subgroup is an SSC group, we got here by
-          // drilling out of SSC groups mode — return to that flat table instead
-          // of falling through to the plain taxon tree view.
-          if (selectedTaxa.has(sgId)) {
-            if ([...selectedSubgroups].some(id => id.startsWith("ssc-"))) {
-              returnToLayoutMode("ssc");
-              return;
-            }
-            setSelectedSubgroups(new Set());
-            return;
-          }
-          const wasSelected = selectedSubgroups.has(sgId);
-          if (wasSelected) {
-            // Already selected — no-op (TaxaSummary handles expand/collapse,
-            // ancestors handle navigation)
-            return;
-          } else {
-            // Selecting: set exactly this one subgroup
-            setSelectedSubgroups(new Set([sgId]));
-            // Ensure the correct view root is selected for species fetching
-            const viewRoot = getViewRootForNode(sgId);
-            if (viewRoot && (!selectedTaxa.has(viewRoot) || selectedTaxa.size !== 1)) {
-              skipClearOnTaxaChangeRef.current = true;
-              setSelectedTaxa(new Set([viewRoot]));
-            }
-          }
-        }}
-        onNavigateToSubgroup={(taxonId, subgroupId) => {
-          // Navigate directly to a taxon + subgroup atomically (avoids clearAllFilters race,
-          // and pushes a single history entry so one back-press undoes the whole navigation —
-          // including exiting Table 1a/SSC groups mode, which this also clears)
-          skipClearOnTaxaChangeRef.current = true;
-          navigateToTaxonSubgroup(taxonId, subgroupId);
-        }}
-      />
+      <DashboardTaxaSummary />
       </div>
       {/* Error state */}
       {error && (

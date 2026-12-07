@@ -22,7 +22,8 @@ import { MoreFilters } from "@/components/dashboard/MoreFilters";
 
 /** The charts of a selected taxon: a searched species' own header, the
  *  always-visible filter charts of the current view, and More Filters. */
-export function FilterCharts() {
+/** `compact`: one column of cards, for a narrow pane. */
+export function FilterCharts({ compact = false }: { compact?: boolean } = {}) {
   const {
     assessedSpecies, assessmentYearData, assessmentYearSelectedItems, assessorReviewerMode, barHover,
     categoryDataWithPercent, creditChartData, creditNames, creditSelection, dataAsOf, describedYearBucket,
@@ -36,7 +37,7 @@ export function FilterCharts() {
     selectedDescribedYears, selectedMatch, setAssessorReviewerMode, setGbifChartKey, setMoreFiltersOpen,
     setYearsChartMode, setYearsPage, showNewCounts, showPriority, singleSpecies, singleSpeciesAssessors,
     singleSpeciesContributors, singleSpeciesFacilitators, singleSpeciesInstitutions, singleSpeciesReviewers,
-    speciesDetails, speciesLoading, taxaFilteredSpecies, triageInSidebar, urlSpecies,
+    speciesDetails, speciesLoading, taxaFilteredSpecies, panesActive, triageInSidebar, urlSpecies,
     yearRangeSelectedItems, yearsChartMode, yearsGlobalMax, yearsPage, yearsTotalPages,
   } = useDashboard();
   return (
@@ -99,7 +100,7 @@ export function FilterCharts() {
 
     {/* Charts row 1: bar charts (new-assessments mode only shows GBIF Observations) */}
     {!isNewAssessments && (
-    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+    <div className={`grid grid-cols-1 ${compact ? "gap-2" : "sm:grid-cols-3 gap-4"}`}>
       {/* Conservation Status */}
       <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3 flex flex-col">
         <div className="flex items-center justify-between mb-1">
@@ -313,7 +314,7 @@ export function FilterCharts() {
         Charts row 1, and the rest (Threats, Triage, etc.) lives in More
         Filters (see CountryMapCard and ThreatsCard). */}
     {isNewAssessments && (
-    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+    <div className={`grid grid-cols-1 ${compact ? "gap-2" : "sm:grid-cols-3 gap-4"}`}>
       <CountryMapCard />
 
       {/* Year Described */}
@@ -399,7 +400,7 @@ export function FilterCharts() {
     {/* Country alongside the assessors/reviewers credits: always visible in
         reassessments mode, directly below Charts row 1. */}
     {!isNewAssessments && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div className={`grid grid-cols-1 ${compact ? "" : "md:grid-cols-2"} gap-3`}>
           <CountryMapCard />
           {isSingleSpecies && singleSpecies ? (() => {
             // Facilitators are absent on ~62% of latest assessments, and
@@ -423,7 +424,7 @@ export function FilterCharts() {
                 : []),
             ];
             return (
-            <div className={`grid grid-cols-1 gap-3 ${cards.length >= 3 ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
+            <div className={`grid grid-cols-1 gap-3 ${compact ? "" : cards.length >= 3 ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
               {cards.map(({ title, names }) => (
                 <div key={title} className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3 flex flex-col">
                   <div className="flex items-center justify-between mb-1">
@@ -486,7 +487,7 @@ export function FilterCharts() {
                 taxaFilteredSpecies.some(s => s.growth_forms?.length) && "Growth form",
                 "Realm", "Movement", "Trend", "Criteria", "Number of assessments",
                 "Habitat", "Threats", "GBIF matching", "Taxonomic differences",
-                showPriority && !triageInSidebar && "Reassessment triage",
+                showPriority && !triageInSidebar && !panesActive && "Reassessment triage",
               ].filter(Boolean).join(", ")}
             </span>
             {moreFiltersActive > 0 && (
@@ -498,7 +499,7 @@ export function FilterCharts() {
       </>
     )}
 
-    <MoreFilters />
+    <MoreFilters compact={compact} />
     <TriageOpenButton />
     </>
   );

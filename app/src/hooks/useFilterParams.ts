@@ -377,8 +377,10 @@ export function useFilterParams() {
     [change]
   );
 
+  // `push` adds a history entry, for a clear that is the user's own click
+  // rather than part of a navigation that has already pushed one.
   const clearAllFilters = useCallback(
-    () => change((prev) => ({ ...prev, ...clearedFilters() }), false),
+    (opts?: { push?: boolean }) => change((prev) => ({ ...prev, ...clearedFilters() }), !!opts?.push),
     [change]
   );
 
@@ -451,6 +453,7 @@ export function useFilterParams() {
     sortField2: state.sortField2,
     sortDirection2: state.sortDirection2,
     mapViewMode: state.mapViewMode,
+    uiMode: state.uiMode,
     gbifRecordMode: state.gbifRecordMode,
     mapSortKey: state.mapSortKey,
     mapSortDirection: state.mapSortDirection,

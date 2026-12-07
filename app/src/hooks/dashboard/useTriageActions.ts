@@ -35,6 +35,7 @@ export function useTriageActions(input: DashboardFiltersState & DashboardSpecies
     summaryTriage, triageAsOfYear, triageDefaultGroup, triageExpanded, triageFacet, triageGroup,
     triageHoverOn, triageInSidebar, triageRangesActive, triageRowData, triageScale, triageSelection,
     triageSelectionEff, triageSidebarCollapsed, triageZoom, triageZoomCtx, viewportHeight, wideTaxonLayout,
+    clearAllFilters,
   } = input;
   const triageTitle = isNewAssessments ? "First Assessment Triage" : "Reassessment Triage";
   /** Is the triage's data still on its way (its plot shows a spinner)? */
@@ -277,8 +278,10 @@ export function useTriageActions(input: DashboardFiltersState & DashboardSpecies
   const triageOnPage = triageSidebarShown
     || (!triageInSidebar && (isNewAssessments ? !(isSingleSpecies && singleSpecies) : showPriority));
 
+  /** A filter other than the taxon and the view: what the panes' bar shows as chips. */
+  const filtersBeyondTaxon = selectedCategories.size > 0 || selectedYearRanges.size > 0 || selectedAssessmentYears.size > 0 || selectedDescribedYears.size > 0 || hasGbifRanges(gbifRanges) || selectedAssessmentCounts.size > 0 || selectedCountries.size > 0 || selectedSystems.size > 0 || endemicsOnly || selectedGrowthForms.size > 0 || selectedPopulationTrends.size > 0 || selectedMovementPatterns.size > 0 || selectedThreats.size > 0 || selectedCriteria.size > 0 || selectedHabitat.size > 0 || habitatBreadth || colMatch || selectedColReasons.size > 0 || selectedMatch.size > 0 || habitatImportanceActive || habitatSeasonsActive || habitatSuitabilityActive || selectedAssessors.size > 0 || selectedReviewers.size > 0 || selectedFacilitators.size > 0 || selectedContributors.size > 0 || selectedInstitutions.size > 0 || showOnlyStarred || exactFilters.outdated || !!triageSelection;
   /** Any filter narrowing the list, the taxon and the Awaiting 1st assessment view included. */
-  const anyFilterActive = isNewAssessments || selectedTaxa.size > 0 || selectedSubgroups.size > 0 || selectedCategories.size > 0 || selectedYearRanges.size > 0 || selectedAssessmentYears.size > 0 || selectedDescribedYears.size > 0 || hasGbifRanges(gbifRanges) || selectedAssessmentCounts.size > 0 || selectedCountries.size > 0 || selectedSystems.size > 0 || endemicsOnly || selectedGrowthForms.size > 0 || selectedPopulationTrends.size > 0 || selectedMovementPatterns.size > 0 || selectedThreats.size > 0 || selectedCriteria.size > 0 || selectedHabitat.size > 0 || habitatBreadth || colMatch || selectedColReasons.size > 0 || selectedMatch.size > 0 || habitatImportanceActive || habitatSeasonsActive || habitatSuitabilityActive || selectedAssessors.size > 0 || selectedReviewers.size > 0 || selectedFacilitators.size > 0 || selectedContributors.size > 0 || selectedInstitutions.size > 0 || showOnlyStarred || exactFilters.outdated || !!triageSelection;
+  const anyFilterActive = isNewAssessments || selectedTaxa.size > 0 || selectedSubgroups.size > 0 || filtersBeyondTaxon;
   /** Clear all: every filter and the taxon, back to assessed species. */
   const clearAllActiveFilters = () => {
     // The "Awaiting 1st assessment" chip is cleared with the rest,
@@ -297,6 +300,15 @@ export function useTriageActions(input: DashboardFiltersState & DashboardSpecies
     setExpandedCriteria(new Set());
     setExpandedHabitat(new Set());
   };
+  /** The panes' Clear all: the filters go, the taxon in the breadcrumb and the
+   *  view stay, as one history entry. */
+  const clearFiltersKeepingTaxon = () => {
+    clearAllFilters({ push: true });
+    setShowOnlyStarred(false);
+    setExpandedThreat(new Set());
+    setExpandedCriteria(new Set());
+    setExpandedHabitat(new Set());
+  };
   /** A sticky Filters column at the page's left, in a taxon on a wide screen:
    *  the active filters stay in view (and removable) while the charts and
    *  table scroll, instead of only in the row above the table. It and the
@@ -308,7 +320,7 @@ export function useTriageActions(input: DashboardFiltersState & DashboardSpecies
     cancelLegendPreviewClear, clearLegendPreviewSoon, triageHasSelection, triagePointerInRef, clearTriage,
     triageZoomIn, onTriageBoxChange, triageRectLabel, removeTriagePart, onTriageRowClick, triageSidebarOpen,
     summaryCapped, triageSidebarPlace, triageSidebarStyle, triageOnPage, anyFilterActive,
-    clearAllActiveFilters, filtersPanelShown,
+    clearAllActiveFilters, filtersPanelShown, filtersBeyondTaxon, clearFiltersKeepingTaxon,
   };
 }
 

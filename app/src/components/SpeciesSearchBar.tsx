@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef, useCallback } from "react";
-import { dashboardHref, type ViewMode } from "../hooks/useFilterParams";
+import { dashboardHref, parseParams, type ViewMode } from "../hooks/useFilterParams";
 import { CATEGORY_COLORS } from "../config/taxa";
 import { findNode, getViewRootForNode } from "../lib/taxonomy-utils";
 import { search } from "../lib/search-shards/client";
@@ -197,6 +197,7 @@ export function SpeciesSearchBar() {
       // Build URL with species selected — all filter state is driven from the URL
       const href = dashboardHref({
         viewMode,
+        uiMode: parseParams(window.location.search).uiMode,
         taxa: new Set([viewRoot ?? result.taxon_id]),
         subgroups: new Set(subgroup ? [subgroup] : []),
         search: result.scientific_name,
@@ -243,6 +244,7 @@ export function SpeciesSearchBar() {
     const subgroup = viewRoot && t.nodeId !== viewRoot ? t.nodeId : null;
     const href = dashboardHref({
       viewMode: currentView,
+      uiMode: parseParams(window.location.search).uiMode,
       taxa: new Set([taxa]),
       subgroups: new Set(subgroup ? [subgroup] : []),
     });

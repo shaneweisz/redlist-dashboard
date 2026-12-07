@@ -21,10 +21,12 @@ import { SpeciesDetail } from "@/components/dashboard/SpeciesDetail";
 
 /** One species in the table: its cells, and under them its detail while it is
  *  the open one. */
-export function SpeciesRow({ s }: { s: Species }) {
+/** `condensed`: photo, name and category only, for a narrow list. */
+export function SpeciesRow({ s, condensed = false }: { s: Species; condensed?: boolean }) {
   const {
     GBIF_FILTERS, colFilterActive, dataAsOf, dragOverSpecies, draggedSpecies, handleDragEnd,
     handleDragLeave, handleDragOver, handleDragStart, handleDrop, isNE, isNewAssessments, pinnedSet,
+    panesActive,
     selectedMatch, selectedSpeciesKey, setSelectedSpeciesKey, showNewCounts, showOnlyStarred,
     singleSpeciesPreview, speciesDetails, speciesLoading, togglePinned,
   } = useDashboard();
@@ -47,6 +49,7 @@ export function SpeciesRow({ s }: { s: Species }) {
       onDrop={(e) => handleDrop(e, speciesKey)}
       onDragEnd={handleDragEnd}
     >
+      {!condensed && (
       <td className={`sticky left-0 z-10 px-2 py-2 text-center ${selectedSpeciesKey === speciesKey ? "bg-zinc-100 dark:bg-zinc-800" : "bg-white dark:bg-zinc-900"}`}>
         <div className="flex items-center justify-center gap-1">
           {isPinned && showOnlyStarred && (
@@ -70,7 +73,8 @@ export function SpeciesRow({ s }: { s: Species }) {
           </button>
         </div>
       </td>
-      <td className={`sticky left-[40px] z-10 px-2 md:px-4 py-2 ${selectedSpeciesKey === speciesKey ? "bg-zinc-100 dark:bg-zinc-800" : "bg-white dark:bg-zinc-900"}`}>
+      )}
+      <td className={`${condensed ? "w-full max-w-0 px-2 py-1.5" : "sticky left-[40px] z-10 px-2 md:px-4 py-2"} ${selectedSpeciesKey === speciesKey ? "bg-zinc-100 dark:bg-zinc-800" : "bg-white dark:bg-zinc-900"}`}>
         <div className="flex items-center gap-2">
           {/* iNat profile pic */}
           {details?.inatDefaultImage === undefined ? (
@@ -102,7 +106,7 @@ export function SpeciesRow({ s }: { s: Species }) {
           )}
           <div className="min-w-0">
             <span
-              className="italic font-medium text-zinc-900 dark:text-zinc-100 text-xs md:text-sm"
+              className={`italic font-medium text-zinc-900 dark:text-zinc-100 text-xs md:text-sm ${condensed ? "block truncate" : ""}`}
             >
               {s.scientific_name}
             </span>
@@ -145,7 +149,7 @@ export function SpeciesRow({ s }: { s: Species }) {
               </SelectableHoverTooltip>
             )}
             {s.common_name && (
-              <div className="text-zinc-500 dark:text-zinc-400 text-xs truncate max-w-[140px] md:max-w-none">
+              <div className={`text-zinc-500 dark:text-zinc-400 text-xs truncate ${condensed ? "" : "max-w-[140px] md:max-w-none"}`}>
                 {s.common_name}
               </div>
             )}
@@ -153,7 +157,7 @@ export function SpeciesRow({ s }: { s: Species }) {
         </div>
       </td>
       {!isNewAssessments && (
-      <td className="px-2 md:px-4 py-3 whitespace-nowrap">
+      <td className={`${condensed ? "px-2 py-1.5 text-right" : "px-2 md:px-4 py-3"} whitespace-nowrap`}>
         {(() => {
           const criteria = s.criteria ?? details?.criteria;
           return criteria && !["DD", "LC", "NT", "EX", "EW", "NE"].includes(s.category) ? (
@@ -183,6 +187,7 @@ export function SpeciesRow({ s }: { s: Species }) {
         })()}
       </td>
       )}
+      {!condensed && (<>
       {!isNewAssessments && (
       <td className="px-2 md:px-4 py-3 text-zinc-600 dark:text-zinc-400 whitespace-nowrap">
         {isNE(s) ? <span className="text-zinc-400">N/A</span> : (
@@ -313,8 +318,10 @@ export function SpeciesRow({ s }: { s: Species }) {
       </td>
       </>
       )}
+      </>)}
     </tr>
-    {selectedSpeciesKey === speciesKey && (
+    {/* In the panes the open species has a pane of its own. */}
+    {selectedSpeciesKey === speciesKey && !panesActive && (
       <tr>
         <td colSpan={isNewAssessments ? 6 : showNewCounts ? 7 : 5} className="p-0 bg-zinc-50 dark:bg-zinc-800/30" style={{ width: 0 }}>
           <div style={{ width: 'var(--view-width, 100%)', maxWidth: '100%', transform: 'translateX(var(--scroll-left, 0px))' }}>

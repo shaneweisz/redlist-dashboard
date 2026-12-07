@@ -1,0 +1,84 @@
+"use client";
+
+import { useCallback, useEffect } from "react";
+import { CATEGORY_COLORS } from "@/config/taxa";
+import { pageOfIndex, speciesStep } from "@/lib/dashboard/species-step";
+import { useDashboard } from "@/components/dashboard/DashboardContext";
+import { SpeciesDetail } from "@/components/dashboard/SpeciesDetail";
+import { Spinner } from "@/components/dashboard/parts";
+
+const BUTTON = "px-2 py-1 text-xs font-medium rounded-md border border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-40 disabled:hover:bg-transparent";
+
+/** Previous and next through the current sorted list, turning the table's
+ *  page with it so the open species stays in the list beside it. */
+function useSpeciesStepping() {
+  const { PAGE_SIZE, selectedSpeciesKey, setCurrentPage, setSelectedSpeciesKey, sortedSpecies } = useDashboard();
+  const step = speciesStep(sortedSpecies, selectedSpeciesKey);
+  const open = useCallback((key: string | null) => {
+    if (!key) return;
+    const index = sortedSpecies.findIndex((s) => s.species_key === key);
+    setCurrentPage(pageOfIndex(index, PAGE_SIZE));
+    setSelectedSpeciesKey(key);
+  }, [sortedSpecies, PAGE_SIZE, setCurrentPage, setSelectedSpeciesKey]);
+  return { ...step, total: sortedSpecies.length, goPrevious: () => open(step.previous), goNext: () => open(step.next) };
+}
+
+/** The one-species pane's header: who it is, a way to its neighbours in the
+ *  list, and Close. ↑ and ↓ step too, unless the keys belong to a field or
+ *  the map. */
+export function OneSpeciesHeader() {
+  const { paginatedSpecies, selectedSpeciesKey, setSelectedSpeciesKey, sortedSpecies } = useDashboard();
+  const { index, total, previous, next, goPrevious, goNext } = useSpeciesStepping();
+  const s = paginatedSpecies.find((p) => p.species_key === selectedSpeciesKey) ?? sortedSpecies.find((p) => p.species_key === selectedSpeciesKey);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      const target = e.target instanceof HTMLElement ? e.target : null;
+      if (target?.closest("input, textarea, select, [contenteditable], [role=listbox], [role=menu], .maplibregl-map")) return;
+      const key = e.key === "ArrowUp" ? previous : next;
+      if (!key) return;
+      e.preventDefault();
+      if (e.key === "ArrowUp") goPrevious(); else goNext();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+  return (
+    <header className="shrink-0 flex items-center gap-2 min-h-11 px-3 py-1.5 border-b border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900">
+      <div className="min-w-0 flex items-baseline gap-2">
+        <h2 className="min-w-0 truncate text-sm font-semibold italic text-zinc-900 dark:text-zinc-100">{s?.scientific_name ?? "Species"}</h2>
+        {s?.common_name && <span className="min-w-0 truncate text-xs text-zinc-500 dark:text-zinc-400">{s.common_name}</span>}
+      </div>
+      {s && s.category !== "NE" && (
+        <span className="shrink-0 px-2 py-0.5 text-xs font-medium rounded"
+          style={s.category === "EX" || s.category === "EW"
+            ? { backgroundColor: CATEGORY_COLORS[s.category], color: "#fff" }
+            : { backgroundColor: CATEGORY_COLORS[s.category] + "20", color: CATEGORY_COLORS[s.category] }}>
+          {s.category}
+        </span>
+      )}
+      <div className="ml-auto flex items-center gap-1.5 shrink-0">
+        {index >= 0 && <span className="mr-1 text-xs tabular-nums text-zinc-500 dark:text-zinc-400">{(index + 1).toLocaleString()} of {total.toLocaleString()}</span>}
+        <button type="button" onClick={goPrevious} disabled={!previous} title="Previous species in the list (↑)" className={BUTTON}>Previous</button>
+        <button type="button" onClick={goNext} disabled={!next} title="Next species in the list (↓)" className={BUTTON}>Next</button>
+        <button type="button" onClick={() => setSelectedSpeciesKey(null)} title="Close this species" className={BUTTON}>Close <span aria-hidden>×</span></button>
+      </div>
+    </header>
+  );
+}
+
+/** The open species' detail, filling the pane. */
+export function OneSpeciesBody() {
+  const { paginatedSpecies, selectedSpeciesKey, sortedSpecies, speciesLoading } = useDashboard();
+  if (!selectedSpeciesKey) return null;
+  const found = paginatedSpecies.some((p) => p.species_key === selectedSpeciesKey) || sortedSpecies.some((p) => p.species_key === selectedSpeciesKey);
+  if (!found) {
+    return (
+      <div className="h-full flex items-center justify-center text-sm text-zinc-500 dark:text-zinc-400">
+        {speciesLoading ? <Spinner /> : "This species is not in the current list. Clear a filter, or close it."}
+      </div>
+    );
+  }
+  return <div data-one-species className="min-h-full flex flex-col bg-zinc-50 dark:bg-zinc-800/30"><SpeciesDetail speciesKey={selectedSpeciesKey} /></div>;
+}

@@ -18,8 +18,11 @@ import { SpeciesRow } from "@/components/dashboard/SpeciesRow";
 
 /** The species list: name search, starred toggle and (without the Filters
  *  column) the active filters above it, the sortable table, the pager. */
-export function SpeciesTable() {
+/** `condensed`: the list alone (photo, name, category) with a small pager,
+ *  for a narrow pane or beside the triage. */
+export function SpeciesTable({ condensed = false }: { condensed?: boolean } = {}) {
   const {
+    panesActive,
     PAGE_SIZE, anyFilterActive, assessedSpecies, clearAllActiveFilters, currentPage, filtersPanelShown,
     gbifRecordMode, handleSearch, handleSort, isNewAssessments, neTruncation, pageSize, paginatedSpecies,
     pinnedSpecies, searchFilter, setCurrentPage, setGbifRecordMode, setPageSize, setShowOnlyStarred,
@@ -47,6 +50,44 @@ export function SpeciesTable() {
       </span>
     );
   };
+  if (condensed) {
+    return (
+      <div className="h-full flex flex-col min-h-0">
+        <div className={`flex-1 min-h-0 overflow-y-auto transition-opacity duration-150 ${speciesLoading && !singleSpeciesPreview ? "opacity-50" : ""}`}>
+          {speciesLoading && assessedSpecies.length === 0 && !singleSpeciesPreview ? (
+            <div className="flex items-center justify-center py-12"><Spinner className="h-6 w-6" /></div>
+          ) : (
+            <table className="w-full table-fixed text-sm">
+              <colgroup><col />{!isNewAssessments && <col className="w-14" />}</colgroup>
+              <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
+                {paginatedSpecies.map((s) => <SpeciesRow key={s.species_key} s={s} condensed />)}
+                {totalFiltered === 0 && !speciesLoading && (
+                  <tr><td colSpan={2} className="px-4 py-8 text-center text-zinc-500">No species found</td></tr>
+                )}
+              </tbody>
+            </table>
+          )}
+        </div>
+        {totalFiltered > 0 && (
+          <div className="shrink-0 flex items-center justify-between gap-2 px-2 py-1.5 border-t border-zinc-200 dark:border-zinc-800 text-xs text-zinc-500">
+            <span className="tabular-nums whitespace-nowrap">
+              {((currentPage - 1) * PAGE_SIZE + 1).toLocaleString()}-{Math.min(currentPage * PAGE_SIZE, totalFiltered).toLocaleString()} of {totalFiltered.toLocaleString()}
+            </span>
+            {totalPages > 1 && (
+              <ChartPager
+                label={`${currentPage.toLocaleString()} / ${totalPages.toLocaleString()}`}
+                canPrev={currentPage > 1}
+                canNext={currentPage < totalPages}
+                onPrev={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                onNext={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                noun="page"
+              />
+            )}
+          </div>
+        )}
+      </div>
+    );
+  }
   return (
     <div ref={speciesTableRef} className="scroll-mt-4 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl">
       {/* Applied filters — every currently-active filter (including the
@@ -75,7 +116,7 @@ export function SpeciesTable() {
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
             </svg>
           </div>
-          {!filtersPanelShown && anyFilterActive && (
+          {!filtersPanelShown && !panesActive && anyFilterActive && (
             <button
               onClick={clearAllActiveFilters}
               title="Reset all filters and the selected taxon, and go back to assessed species"
@@ -102,7 +143,8 @@ export function SpeciesTable() {
               <span className="hidden sm:inline">Starred</span> ({pinnedSpecies.length})
             </button>
           )}
-          {!filtersPanelShown && <ActiveFilterChips grouped={false} />}
+          {!filtersPanelShown && !panesActive && <ActiveFilterChips grouped={false} />}
+          {!panesActive && (
           <span className="ml-auto text-sm md:text-base font-semibold text-zinc-700 dark:text-zinc-300 tabular-nums flex items-center gap-2">
             {speciesLoading && totalFiltered === 0 && !singleSpeciesPreview ? (
               <Spinner className="h-4 w-4" />
@@ -111,6 +153,7 @@ export function SpeciesTable() {
               <>{totalFiltered.toLocaleString()} species</>
             )}
           </span>
+          )}
         </div>
       </div>
 

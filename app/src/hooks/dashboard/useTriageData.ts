@@ -33,12 +33,13 @@ import {
 } from "@/lib/dashboard/values";
 import {  } from "@/components/dashboard/parts";
 import type { DashboardFiltersState } from "@/hooks/dashboard/useDashboardFilters";
+import type { PanesHookState } from "@/hooks/dashboard/usePanes";
 import type { DashboardSpeciesState } from "@/hooks/dashboard/useDashboardSpecies";
 import { createHoverPreviewStore } from "@/lib/dashboard/hover-preview";
 
 /** What the triage plots: its axes, the species as points or grouped rows,
  *  the box drawn on it, and what a hover elsewhere on the page previews. */
-export function useTriageData(input: DashboardFiltersState & DashboardSpeciesState) {
+export function useTriageData(input: DashboardFiltersState & DashboardSpeciesState & PanesHookState) {
   const {
     YEARS_PAGE_SIZE, assessorTest, birdsOnly, creditTests, dataAsOf, facilitatorTest, filterKey, filters,
     gbifChartKey, gbifRanges, gbifRecordMode, getSpeciesAssessors, getSpeciesContributors,
@@ -52,6 +53,7 @@ export function useTriageData(input: DashboardFiltersState & DashboardSpeciesSta
     showNewCounts, singleSpeciesPreview, summarySpecies, summaryTriage, taxaFilteredSpeciesBase,
     taxaFilteredSpeciesNoPreview, threatsScope, triageGroup, triageInSidebar, triageKey, triageNeMode,
     triageSelection, triageSidebarCollapsed, yearsChartMode, yearsPage,
+    panesActive, panesTriageVisible,
   } = input;
   // Fold the searched species (?species=, previewed from the cached search result) into the
   // species set the charts and table are built from, so the single-species view resolves
@@ -596,7 +598,7 @@ export function useTriageData(input: DashboardFiltersState & DashboardSpeciesSta
   // re-renders as the pointer moves, not the charts and table under it.
   const [hoverStore] = useState(() => createHoverPreviewStore<Species>());
   // Only while the panel is open: closed, a hover sets nothing (and costs no render).
-  const triageHoverOn = triageInSidebar && !triageSidebarCollapsed;
+  const triageHoverOn = panesActive ? panesTriageVisible : triageInSidebar && !triageSidebarCollapsed;
   // A click on a hovered row navigates, and its row may never see the pointer
   // leave: a preview belongs to the selection it was made under, and one
   // made under another is ignored (activePreview).
