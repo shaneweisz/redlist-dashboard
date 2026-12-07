@@ -21,8 +21,8 @@ import { SpeciesDetail } from "@/components/dashboard/SpeciesDetail";
 
 /** One species in the table: its cells, and under them its detail while it is
  *  the open one. */
-/** `condensed`: photo, name (the assessment date, or year described, and
- *  common name under it), category and the GBIF total, for a narrow list. */
+/** `condensed`: photo, name (common name, then the assessment date or year
+ *  described, under it), category and the GBIF total, for a narrow list. */
 export function SpeciesRow({ s, condensed = false }: { s: Species; condensed?: boolean }) {
   const {
     GBIF_FILTERS, colFilterActive, dataAsOf, dragOverSpecies, draggedSpecies, handleDragEnd,
@@ -150,17 +150,17 @@ export function SpeciesRow({ s, condensed = false }: { s: Species; condensed?: b
               </SelectableHoverTooltip>
             )}
             {condensed ? (
-              // The date the list sorts by, then the common name in what is left.
-              <div className="text-zinc-500 dark:text-zinc-400 text-xs truncate">
+              // The common name, then the date the list sorts by on a line of its own.
+              <>
+                {s.common_name && <div className="text-zinc-500 dark:text-zinc-400 text-xs truncate">{s.common_name}</div>}
                 {isNewAssessments
-                  ? s.described_year != null && <span className="tabular-nums">Described {s.described_year}</span>
+                  ? s.described_year != null && <div className="text-zinc-400 dark:text-zinc-500 text-[11px] tabular-nums truncate">Described {s.described_year}</div>
                   : s.assessment_date && !isNE(s) && (
-                    <span className="tabular-nums">
-                      {new Date(s.assessment_date).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
-                    </span>
+                    <div className="text-zinc-400 dark:text-zinc-500 text-[11px] tabular-nums truncate">
+                      Assessed {new Date(s.assessment_date).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
+                    </div>
                   )}
-                {s.common_name && <>{(isNewAssessments ? s.described_year != null : s.assessment_date && !isNE(s)) && " · "}{s.common_name}</>}
-              </div>
+              </>
             ) : s.common_name && (
               <div className="text-zinc-500 dark:text-zinc-400 text-xs truncate max-w-[140px] md:max-w-none">
                 {s.common_name}
