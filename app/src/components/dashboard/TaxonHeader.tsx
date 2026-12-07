@@ -45,16 +45,25 @@ export function TaxonHeader({ compact: compactCard = false, row = false }: { com
       {([
         ["reassessments", "Species Assessed", selectedRow?.assessed],
         ["new-assessments", "Awaiting 1st Assessment", selectedRow?.notEvaluated],
-      ] as const).filter(([mode]) => !(assessmentScope && mode === "new-assessments")).map(([mode, label, count]) => (
+      ] as const).filter(([mode]) => !(assessmentScope && mode === "new-assessments")).map(([mode, label, count]) => {
+        // A view with no species in it is not a way anywhere: its card is
+        // not a button (aria-disabled rather than disabled, so the note on
+        // the Awaiting card still opens). The view being shown stays as it is.
+        const empty = count === 0 && viewMode !== mode;
+        return (
         <button
           key={mode}
           type="button"
           role="tab"
           aria-selected={viewMode === mode}
-          onClick={() => onViewModeChange(mode)}
+          aria-disabled={empty || undefined}
+          title={empty ? (mode === "new-assessments" ? "No species awaiting a first assessment here" : "No assessed species here") : undefined}
+          onClick={() => { if (!empty) onViewModeChange(mode); }}
           className={`flex-1 ${compact ? "px-1.5" : "px-3"} py-1.5 rounded-lg border transition-colors ${
             viewMode === mode
               ? "bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-700 shadow-sm text-zinc-900 dark:text-zinc-100"
+              : empty
+              ? "border-transparent text-zinc-400 dark:text-zinc-500 cursor-default"
               : "border-transparent text-zinc-500 dark:text-zinc-400 hover:bg-zinc-200/60 dark:hover:bg-zinc-700/50 hover:text-zinc-700 dark:hover:text-zinc-200"
           }`}
         >
@@ -94,7 +103,8 @@ export function TaxonHeader({ compact: compactCard = false, row = false }: { com
             <span className="block text-2xl sm:text-3xl font-bold leading-tight invisible" aria-hidden="true">0</span>
           ) : null}
         </button>
-      ))}
+        );
+      })}
     </div>
   );
   if (rowPending) {
