@@ -15,9 +15,9 @@ function useHasTriage(): boolean {
   return isNewAssessments ? !(isSingleSpecies && singleSpecies) : showPriority;
 }
 
-/** The species pane's Table | Triage switch, in the bar: there while no
- *  species is open. */
-export function SpeciesViewSwitch() {
+/** The species pane's Table | Scatter switch, in its header row: there while
+ *  no species is open. The scatter is the triage's, two views of one list. */
+function SpeciesViewSwitch() {
   const { selectedSpeciesKey, setSpeciesView, speciesView } = useDashboard();
   const hasTriage = useHasTriage();
   if (selectedSpeciesKey != null || !hasTriage) return null;
@@ -26,7 +26,7 @@ export function SpeciesViewSwitch() {
       {(["table", "triage"] as const).map((view) => (
         <button key={view} type="button" role="radio" aria-checked={speciesView === view}
           onClick={() => setSpeciesView(view)} className={chartSegmentClass(speciesView === view)}>
-          {view === "table" ? "Table" : "Triage"}
+          {view === "table" ? "Table" : "Scatter"}
         </button>
       ))}
     </div>
@@ -92,6 +92,7 @@ export function SpeciesPaneHeader() {
       <span data-species-count className="text-xs tabular-nums text-zinc-500 dark:text-zinc-400 whitespace-nowrap flex items-center">
         {speciesLoading && totalFiltered === 0 && !singleSpeciesPreview ? <Spinner className="h-3.5 w-3.5" /> : totalFiltered.toLocaleString()}
       </span>
+      <SpeciesViewSwitch />
       <div className="relative min-w-0 flex-1 max-w-xs ml-auto">
         <DebouncedSearchInput
           onSearch={handleSearch}

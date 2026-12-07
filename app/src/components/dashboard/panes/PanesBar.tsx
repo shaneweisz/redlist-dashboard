@@ -7,7 +7,6 @@ import { AuthStatus } from "@/components/AuthStatus";
 import { useBrand } from "@/components/BrandProvider";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { ActiveFilterChips } from "@/components/dashboard/ActiveFilterChips";
-import { SpeciesViewSwitch } from "@/components/dashboard/panes/SpeciesPane";
 import { TaxonBreadcrumb } from "@/components/dashboard/panes/TaxonBreadcrumb";
 import { goHome } from "@/lib/dashboard/go-home";
 
@@ -37,7 +36,6 @@ export function PanesBar() {
         )}
       </div>
       <div className="ml-auto flex items-center gap-3">
-        <SpeciesViewSwitch />
         <div className="[&>div]:!w-80 2xl:[&>div]:!w-[26rem]"><SpeciesSearchBar /></div>
         <ThemeToggle />
         <AuthStatus />
