@@ -153,7 +153,7 @@ export async function buildReviewLinks(T: Tables, releases: Releases): Promise<n
            genus_differs, epithet_differs, class_differs, order_differs, family_differs, author_year_differs,
            iucn_lists_col_name, described_after_assessment, lumped_with
     FROM checks
-    ORDER BY role DESC, doubts NULLS LAST, match_reason, sis_taxon_id, col_species_id
+    ORDER BY role DESC, (doubts IS NULL AND col_species_id IS NOT NULL), doubts NULLS LAST, match_reason, sis_taxon_id, col_species_id
   ) TO ${lit(output(T.reviewLinks))} (FORMAT parquet, COMPRESSION zstd)`);
   const [r] = (await conn.runAndReadAll(`SELECT count(*) AS n FROM ${parquet(T.reviewLinks)}`)).getRowObjects();
   return Number(r.n);

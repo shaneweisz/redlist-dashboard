@@ -112,7 +112,7 @@ export async function buildLink(
     doubts: tally(selections.flatMap((s) => s.doubts)),
   };
   const doubted = selections.filter((s) => s.doubts.length > 0).length;
-  console.log(`   steps ${Object.entries(summary.steps).map(([k, v]) => `${k}: ${v.toLocaleString()}`).join(", ")}; ${doubted.toLocaleString()} with doubts`);
+  console.log(`   steps ${Object.entries(summary.steps).map(([k, v]) => `${k}: ${v.toLocaleString()}`).join(", ")}; ${doubted.toLocaleString()} with doubts, ${summary.unlinked.toLocaleString()} unlinked`);
   return summary;
 }
 
