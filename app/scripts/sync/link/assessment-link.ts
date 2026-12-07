@@ -4,7 +4,7 @@
  * select.ts; this writes it, with the labels and sentences the app and a
  * reviewer read. Its columns are the link's contract with the rest of the sync.
  *
- * Built from: taxa, assessments, occurrences, matches, seeds/ai-reviews.tsv.
+ * Built from: taxa, assessments, occurrences, matches.
  *
  * Columns:
  *   sis_taxon_id
@@ -33,16 +33,12 @@
  *   match_description  the row in a sentence, with names, authors and ids
  *   to_review      why a person needs to look (the queue), on the primary row
  *   match_note, match_records  for a match that isn't plain: why, in sentences, and the CoL records named
- *   match_review   the AI taxonomic reviewers' answers, for a species they checked: JSON
- *                  {model, date, reviewers: [{finding, records: [{label, relation, species,
- *                  records}], reason, transcript}]}
  */
 
 import { sameName } from "./name-rules";
 import { oneOwnerPerUsage, type LinkRow } from "./rules";
 import { selectEvery, type ColRecord, type ColSpecies, type Selected, type Selection, type SpeciesInput } from "./select";
 import { loadInputs } from "./select-inputs";
-import { REVIEW_DOUBT, type Review, type SuggestedRecord } from "./ai-reviews";
 import { output, parquet, tables } from "../paths";
 import { lit, openDuckDB, rows, writeTable } from "../sql";
 
@@ -71,7 +67,7 @@ export async function buildLink(
   const conn = await openDuckDB();
   const T = { ...tables(), taxa: inputs.taxa, assessments: inputs.assessments, matches: inputs.matches, ...(inputs.occurrences ? { occurrences: inputs.occurrences } : {}) };
   const loaded = await loadInputs(T, conn);
-  const selections = selectEvery(loaded.species, loaded.release, loaded.reviews);
+  const selections = selectEvery(loaded.species, loaded.release);
   const species = new Map(loaded.species.map((s) => [s.sis, s]));
 
   const partOf = [...new Set(selections.flatMap((s) => s.selected.filter((x) => x.relation === "part of").map((x) => x.record.id)))];
@@ -87,13 +83,7 @@ export async function buildLink(
     if (n) notes.set(sel.sis, n);
   }
 
-  // The AI taxonomic reviewers' answers, for the species whose reviews apply.
-  const review = new Map<number, string>();
-  for (const sel of selections) if (sel.reviews) review.set(sel.sis, JSON.stringify({ model: sel.reviews[0].model, date: sel.reviews[0].date,
-    reviewers: sel.reviews.map((r) => ({ finding: r.finding, records: r.records.map(({ label, relation, species, records }) => ({ label, relation, species, records })),
-      reason: r.reason, transcript: r.transcript })) }));
-  // A review's doubt is left out: a review never changes what is counted.
-  const flagged = new Set(selections.filter((s) => s.doubts.some((d) => d !== REVIEW_DOUBT)).map((s) => s.sis));
+  const flagged = new Set(selections.filter((s) => s.doubts.length > 0).map((s) => s.sis));
   const exactName = new Set(selections.filter((s) => s.selected[0] && sameName(s.selected[0].record.name, species.get(s.sis)!.name)
     && s.selected[0].record.name.trim() === species.get(s.sis)!.name.trim()).map((s) => s.sis));
   const lost = oneOwnerPerUsage(links, flagged, exactName);
@@ -108,11 +98,10 @@ export async function buildLink(
   await writeTable(conn, "link_rows", { sis_taxon_id: "BIGINT", role: "VARCHAR", relation: "VARCHAR", col_species_id: "VARCHAR", col_taxon_id: "VARCHAR",
     counts: "VARCHAR", method: "VARCHAR", basis: "VARCHAR", step: "INTEGER", doubts: "VARCHAR",
     match_reason: "VARCHAR", col_treatment: "VARCHAR", match_description: "VARCHAR", to_review: "VARCHAR", counted: "BOOLEAN",
-    match_note: "VARCHAR", match_records: "VARCHAR", match_review: "VARCHAR" },
+    match_note: "VARCHAR", match_records: "VARCHAR" },
     links.map((l) => {
       const n = l.role === "primary" ? notes.get(l.sis_taxon_id) : undefined;
-      return { ...l, counts: l.counted ? counts(l.relation) : "nothing", match_note: n?.note ?? null, match_records: n ? JSON.stringify(n.records) : null,
-        match_review: l.role === "primary" ? review.get(l.sis_taxon_id) ?? null : null };
+      return { ...l, counts: l.counted ? counts(l.relation) : "nothing", match_note: n?.note ?? null, match_records: n ? JSON.stringify(n.records) : null };
     }));
   await conn.run(`COPY (SELECT * FROM link_rows ORDER BY sis_taxon_id, role DESC, col_species_id) TO ${lit(output(out.link))} (FORMAT parquet, COMPRESSION zstd)`);
 
@@ -263,26 +252,7 @@ const DOUBT_SENTENCE: Record<string, (sp: SpeciesInput, sel: Selection) => strin
   "counts nothing": () => "Every record taken leads to a species the Red List assesses separately, so nothing counts.",
   "split, authors unclear": () => "A Red List synonym CoL holds as its own species counts whole, but its authors can't be told apart from another species'.",
   "synonym filed elsewhere": () => "A Red List synonym is filed in CoL under a species that isn't this one; only the records under that name count.",
-  [REVIEW_DOUBT]: (_sp, sel) => reviewSentence(sel.reviews ?? []),
 };
-
-/** A suggested record in words: a whole CoL species, or the records under one name. */
-export const suggestedWords = (r: Pick<SuggestedRecord, "label" | "relation" | "species" | "records">) =>
-  `${r.relation === "part of" ? `the records under ${r.label}${r.species ? ` (which CoL files under ${r.species})` : ""}` : `all of CoL's ${r.label}`}, ${r.records.toLocaleString("en-US")} GBIF records`;
-
-/** What the AI taxonomic reviewers said, in a sentence: both agree, both suggest the same records, or each reviewer's answer. */
-export function reviewSentence(rs: Review[]): string {
-  if (!rs.length) return "";
-  const when = ` (${rs[0].model}, ${rs[0].date})`;
-  const both = rs.length === 2 ? "Both" : "All";
-  const suggests = (r: Review) => (r.records.length ? `would count ${r.records.map(suggestedWords).join("; ")}` : "would count nothing");
-  if (rs.every((r) => r.finding === "agrees")) return `${both} AI taxonomic reviewers agree with these records${when}.`;
-  const key = (r: Review) => r.records.map((x) => `${x.id}:${x.relation}`).sort().join(",");
-  if (rs.every((r) => r.finding === "other records") && rs.every((r) => key(r) === key(rs[0])))
-    return `${both} AI taxonomic reviewers suggest other records${when}: they ${suggests(rs[0])}. The count follows the rules.`;
-  const said = rs.map((r) => `reviewer ${r.reviewer} ${r.finding === "agrees" ? "agrees with these records" : r.finding === "can't tell" ? "couldn't tell" : suggests(r)}`);
-  return `AI taxonomic review${when}: ${said.join("; ")}.${rs.some((r) => r.finding === "other records") ? " The count follows the rules." : ""}`;
-}
 
 /** match_note and match_records: for a match that isn't plain, why in sentences, and the records named. */
 export function matchNote(sel: Selection, sp: SpeciesInput): { note: string; records: NoteRecord[] } | null {
@@ -294,8 +264,6 @@ export function matchNote(sel: Selection, sp: SpeciesInput): { note: string; rec
   for (const r of candidatesNotTaken(sel, sp)) records.push(rec(r, "not"));
 
   for (const d of sel.doubts) sentences.push(DOUBT_SENTENCE[d](sp, sel));
-  // A review with no other records (every reviewer agrees, or some couldn't tell): said after the doubts it was about.
-  if (sel.reviews && !sel.doubts.includes(REVIEW_DOUBT)) sentences.push(reviewSentence(sel.reviews));
   const first = sel.selected[0];
   if (sentences.length === 0 && first && first.basis !== "synonym") {
     if (!sameName(first.record.name, sp.name)) sentences.push(`CoL spells it ${first.record.name}, not ${sp.name}: the naming codes treat the two as one name.`);

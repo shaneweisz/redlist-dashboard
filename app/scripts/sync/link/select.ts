@@ -16,7 +16,6 @@
 import {
   compareAuthors, orthographicallySame, sameName, sameNameKey, sameOrganism, isCoLRespelling, type TaxonName,
 } from "./name-rules";
-import { answerKey, reviewBasis, REVIEW_DOUBT, type Review } from "./ai-reviews";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -68,9 +67,9 @@ export interface Selected { record: ColRecord; relation: Relation; relationStep:
 
 export type Doubt =
   | "chosen by the citation" | "homonym" | "other authors" | "other spelling" | "ambiguous synonym" | "placed elsewhere"
-  | "counts nothing" | "split, authors unclear" | "synonym filed elsewhere" | typeof REVIEW_DOUBT;
+  | "counts nothing" | "split, authors unclear" | "synonym filed elsewhere";
 export const DOUBTS: Doubt[] = ["chosen by the citation", "homonym", "other authors", "other spelling", "ambiguous synonym",
-  "placed elsewhere", "counts nothing", "split, authors unclear", "synonym filed elsewhere", REVIEW_DOUBT];
+  "placed elsewhere", "counts nothing", "split, authors unclear", "synonym filed elsewhere"];
 
 export type Reason = "informal or qualified name" | "no candidate";
 
@@ -85,12 +84,8 @@ export interface Selection {
   groups: number;
   /** The CoL species of the groups not taken (for candidate rows and the NE list's notes). */
   untakenSpecies: ColSpecies[];
-  /** The candidates' CoL species names, sorted: part of a review's basis. */
-  candidateSpecies: string[];
   /** Listed for review: to_review's text, or null. */
   toReview: string | null;
-  /** The AI taxonomic reviewers' answers, where they apply: shown beside the records, never counted. */
-  reviews?: Review[];
 }
 
 // ── Definitions ───────────────────────────────────────────────────────────────
@@ -125,11 +120,9 @@ export function select(sp: SpeciesInput, release: Release): Selection {
   const citation = citationOf(sp.authority);
   const me: TaxonName = { scientificName: sp.name, authorship: citation };
   const anotherAssessed = (n: string | null | undefined) => !!n && !sameName(n, sp.name) && release.assessedNames.has(sameNameKey(n));
-  const res: Selection = { sis: sp.sis, step: 3, reason: null, doubts: [], selected: [], groups: 0, untakenSpecies: [],
-    candidateSpecies: [], toReview: null };
+  const res: Selection = { sis: sp.sis, step: 3, reason: null, doubts: [], selected: [], groups: 0, untakenSpecies: [], toReview: null };
 
   const cands = candidates(sp);
-  res.candidateSpecies = [...new Set(cands.map((r) => r.species!.name))].sort();
 
   // 1. Informal or qualified name.
   if (INFORMAL_NAME.test(sp.name) || (citation && QUALIFIED_CITATION.test(citation))) {
@@ -314,10 +307,6 @@ function synonymRecords(sp: SpeciesInput, res: Selection, taken: ColRecord[], re
   if (filedElsewhere) res.doubts.push("synonym filed elsewhere");
 }
 
-/** A selection's records as answerKey reads them. */
-export const answerRecords = (s: Selection) => s.selected.map((x) => ({ name: x.record.name, authorship: x.record.authorship, status: x.record.status,
-  species: x.record.species?.name ?? null, relation: x.relation }));
-
 /** The CoL species a selection counts whole: its *is* and *split into* records' species. */
 export const countedWhole = (s: Selection) => s.selected.filter((x) => x.relation === "is" || x.relation === "split into").map((x) => x.record.species!.id);
 
@@ -326,9 +315,7 @@ export const countedWhole = (s: Selection) => s.selected.filter((x) => x.relatio
  * which CoL species each assessed species' steps count whole, then each
  * species in full.
  */
-export function selectEvery(species: SpeciesInput[], release: Omit<Release, "wholeBySteps">,
-  /** The AI taxonomic reviews, applied while the rules give the answer and basis they were given (ai-reviews.ts). */
-  reviews: Map<number, Review[]> = new Map()): Selection[] {
+export function selectEvery(species: SpeciesInput[], release: Omit<Release, "wholeBySteps">): Selection[] {
   const wholeBySteps = new Map<string, Set<number>>();
   const firstPass: Release = { ...release, wholeBySteps: new Map() };
   for (const sp of species) {
@@ -337,19 +324,5 @@ export function selectEvery(species: SpeciesInput[], release: Omit<Release, "who
     }
   }
   const full: Release = { ...release, wholeBySteps };
-  return species.map((sp) => {
-    const s = select(sp, full);
-    const rs = reviews.get(sp.sis);
-    if (!rs?.length) return s;
-    const answer = answerKey(answerRecords(s)), basis = reviewBasis(sp, s);
-    if (!rs.every((r) => r.rulesAnswer === answer && r.basis === basis)) return s;
-    s.reviews = rs;
-    // Every reviewer agrees: the species leaves the review list, keeping its doubts. One suggests other records: a doubt.
-    if (rs.every((r) => r.finding === "agrees")) s.toReview = null;
-    else if (rs.some((r) => r.finding === "other records")) {
-      s.doubts.push(REVIEW_DOUBT);
-      s.toReview = `${REVIEW_DOUBT} (${rs.map((r) => r.finding).join("; ")})`;
-    }
-    return s;
-  });
+  return species.map((sp) => select(sp, full));
 }

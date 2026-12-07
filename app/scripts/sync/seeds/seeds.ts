@@ -3,9 +3,6 @@
  * with its reason. Kept as data rather than code so that "what was decided, and
  * why" is a list you can read in one place.
  *
- *   ai-reviews.tsv           the AI taxonomic reviewers' answers on the species
- *                            listed for review, one row per reviewer (link/ai-reviews.ts,
- *                            docs/specs/matching.md); shown, never counted
  *   domesticated-and-humans.tsv
  *                            species never listed as Not Evaluated: domestic
  *                            forms, whose wild relatives are what IUCN assesses,

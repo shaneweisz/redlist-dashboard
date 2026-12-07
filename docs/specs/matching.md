@@ -30,10 +30,8 @@ in CoL, so it counts *Aria greenii*'s records.
 
 **Doubts are flagged, not hidden.** Where the names leave real doubt, such as a
 homonym the citation can't settle, we still show a count, and flag the match
-(the GBIF matching card lists why). Two independent AI taxonomic reviewers
-check these matches and say whether they would count the same records. Their
-answers are shown beside the match. They never change the count: the rules
-alone decide it, with no exceptions for single species.
+(the GBIF matching card lists why). The rules alone decide the count, with
+no exceptions for single species.
 
 **Its limits.** It works by names, not by how each group's experts draw the
 species, because for most groups CoL follows another checklist than the Red
@@ -66,8 +64,7 @@ follows another source than the Red List Authority ([Garnett et al.
 **Principles.** Use what GBIF uses (candidates come from GBIF's matcher,
 matching-ws, asked with kingdom to family as hints and no authority). Show,
 with doubts, rather than hide. No rule for one case, and no exceptions: a
-species the rules can't settle stays flagged, with the AI taxonomic reviewers'
-answers beside it.
+species the rules can't settle stays flagged.
 Deterministic, fast on the saved matcher answers, and traceable (`npm run
 sync:trace -- "<name or SIS id>"`).
 
@@ -82,8 +79,7 @@ species' name, authorship, class, kingdom and phylum, and the occurrences
 GBIF files under it and the records below it. Statuses use the
 matcher's forms (`SYNONYM`, `AMBIGUOUS_SYNONYM`, `MISAPPLIED`). Ids are
 strings, ordered by code unit (an arbitrary but fixed order). The
-**assessed names** are every species' `name`. The AI taxonomic reviews come
-from `seeds/ai-reviews.tsv`.
+**assessed names** are every species' `name`.
 
 ## Name tests
 
@@ -253,8 +249,7 @@ In 1 and 2, *s* being another assessed name makes the record **refused**.
 
 A doubt marks a species whose records may be wrong; it never changes which
 records are taken. The first seven are computed on the steps' records (steps
-3 to 5), the next two on synonym records (steps 2 to 5), and the last from
-the AI taxonomic reviews (*AI taxonomic review*), listed in this order:
+3 to 5), and the last two on synonym records (steps 2 to 5), listed in this order:
 
 | Doubt | Holds when | Why it's a doubt |
 |---|---|---|
@@ -267,11 +262,8 @@ the AI taxonomic reviews (*AI taxonomic review*), listed in this order:
 | `counts nothing` | every one of the steps' records is *refused* (synonym records may still count) | the Red List's own name counts nothing |
 | `split, authors unclear` | a *split into* record (not made *refused*) that no unqualified author of its synonym compares `same` with | a bare "L." can't rule out another author's species (*Vicia sepium* would count *V. dumetorum* L. for the Red List's *V. dumetorum* Thuill.) |
 | `synonym filed elsewhere` | a relation-3 synonym record with occurrences | part of another species' records count here |
-| `reviewer suggests other records` | a reviewer of a review that applies would count other records | an independent check disagrees with the records; the count follows the rules |
 
-A species is **listed for review** when it has doubts or a reason, until
-every AI taxonomic reviewer agrees with its records (see *AI taxonomic
-review*). A homonym the citation settles has no doubt; its other groups
+A species is **listed for review** when it has doubts or a reason. A homonym the citation settles has no doubt; its other groups
 stay on the NE list with a note, since the citation says they're other
 organisms.
 
@@ -310,7 +302,7 @@ relation; a *refused* record claims nothing. The row of its first step record
 (never a synonym record) is its **primary** row, and the rest are
 **covered**; a species with no step record has no primary row. Where two
 assessed species claim one CoL taxon, the stronger claim wins, first by:
-primary row before covered; no doubts (other than a review's) before
+primary row before covered; no doubts before
 doubts; *is*, *split into*, *part of*; the species
 whose primary row's record has its Red List name as written; the lower SIS id. The
 loser's row counts nothing. (This is the one place a doubt affects
@@ -330,53 +322,6 @@ settled elsewhere.
 
 The build stops if a record has two owners, or a described species is
 neither counted whole nor on the NE list.
-
-## AI taxonomic review
-
-Two **AI taxonomic reviewers** check each species listed for review (`npm
-run sync:ai-review -- review`, outside the sync). Each is an agent with web
-search, asked independently (other batch-mates, other order), that reads the
-species' facts, not our answer, and says which of its CoL records it would
-count, or *can't tell*. A review never changes the records: the sync reads
-the committed `seeds/ai-reviews.tsv` and shows each reviewer's answer beside
-the rules', so a build stays reproducible.
-
-Each answer is read as counting would read it (a *part of* on a record that
-is itself its CoL species is *is*; any relation on a record leading to no
-species is *part of*). A reviewer **agrees** when its answer counts what the
-rules count: the same CoL species counted whole (with records or not) and
-the same *part of* records, outside those, with records. It suggests **other
-records** when it counts something else and cites a source; else it **can't
-tell** (also: no answer, a record it wasn't given, or a change without a
-source). One row per species and reviewer, with its finding, the records it
-would count (each CoL species it counts whole, and each *part of* record,
-with their GBIF records when reviewed), its reason, sources and transcript
-(the whole conversation, kept so it can be audited), the model, date and
-`context` (the CoL XR, GBIF snapshot, matcher version and prompt), and what
-it was given: the rules' answer by its records' names, authorship, status and
-species, and a hash of the rest (the Red List name, citation and synonyms,
-the candidates' species, the rules' doubts).
-
-A species' reviews **apply** while the rules give that answer and that hash.
-When every reviewer agrees, the species leaves the review list; it keeps its
-doubts and its flag. When one suggests other records, the species gets the
-doubt `reviewer suggests other records`, which never weakens its claim in a
-clash (*Counting*). Otherwise it stays listed as it was. Either way its match
-note says what each reviewer found. A species whose reviews apply isn't asked
-again; a new homonym, candidate, synonym or answer lists it again.
-
-**Over time.** Each answer is cached by reviewer, keyed by the species' facts
-without the occurrence counts, the prompt and the model, so a run pays only
-for species whose facts changed. A release, a Red List update or a matcher
-version asks again only what it moves; a new snapshot changes counts, not
-answers. A new model or prompt asks nothing by itself: reviews are re-asked
-by a run that chooses them (by `context`), which isn't built yet. The
-taxonomic notes are facts the reviewers read but not part of the hash, so a
-re-assessment that changes only its notes doesn't list a species again.
-
-The reviewers' disagreements are the to-do list for these rules: many of one
-kind (the review run prints them by doubt and by what changes) are a rule to
-change, which then applies everywhere. One-off exceptions aren't written.
 
 ## Output
 
@@ -438,8 +383,7 @@ Each is a fixture case. "Taken" is the records and the step.
 ## How it's checked
 
 - **Tests and fixtures**: every example and every doubt is a fixture case,
-  run on every build. A fixture states what the rules do; where the AI
-  taxonomic reviewers disagree with one, its review says so.
+  run on every build. A fixture states what the rules do.
 - **Rebuild check** (`npm run sync:rebuild-check`): an agent given only this
   spec, `name-rules.ts` and the inputs rewrites the rule in a sealed folder,
   and its output is compared with `select.ts` species by species. With
@@ -452,11 +396,3 @@ Each is a fixture case. "Taken" is the records and the step.
   check counts with `count/owners.ts`, a copy of `usage_owner.sql`'s rule, so
   the two are compared on a whole build and must give every CoL usage the
   same owner.
-- **The AI taxonomic reviewers** (`npm run sync:ai-review`,
-  `checks/ai-review.ts`): an agent with web search says which records it would
-  count for each species, from the facts alone, and code compares it with
-  ours. `review` writes the reviews (*AI taxonomic review*); `first` and
-  `changed` score the rules without writing anything. A rule change merges
-  only if, among the species it changes, no taxonomic group has fewer judged
-  right, unless each species lost becomes a fixture with its correct answer.
-  Release moves are scored and reported, never gated.
