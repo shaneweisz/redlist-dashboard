@@ -265,7 +265,7 @@ describe("redListSource", () => {
     const result = await redListSource.fetch({ ...QUERY, assessmentId: "243434007" });
 
     expect(lastUrl).toContain("/api/v4/assessment/243434007");
-    expect((lastInit?.headers as Record<string, string>).Authorization).toBe("test-redlist-key");
+    expect((lastInit?.headers as Record<string, string>).Authorization).toBe("Bearer test-redlist-key");
     expect(result.upstreamTotal).toBe(2);
     // The Red List's citation of itself is boilerplate, not species evidence.
     expect(result.works.map((w) => w.title)).not.toContain(

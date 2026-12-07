@@ -10,6 +10,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { S3Client, GetObjectCommand } from "@aws-sdk/client-s3";
 import { isOverlayAsset } from "@/lib/mapping/map-overlays";
+import { apiError } from "@/lib/api-response";
 
 let r2Client: S3Client | null = null;
 
@@ -85,7 +86,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ ass
     if (encoding) headers["Content-Encoding"] = encoding;
     return new NextResponse(new Uint8Array(body), { headers });
   } catch (error) {
-    console.error(`Failed to serve overlay ${asset}:`, error);
-    return NextResponse.json({ error: "Overlay unavailable" }, { status: 502 });
+    // Reported and answered without a cache header, so the next request asks again.
+    return apiError("overlays", error, { message: "Overlay unavailable", status: 502 });
   }
 }

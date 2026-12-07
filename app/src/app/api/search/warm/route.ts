@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import { warmConnection } from "@/lib/data/species-duckdb";
-import { CACHE_5M } from "@/lib/cache-headers";
 
 /**
  * GET /api/search/warm
@@ -19,5 +18,7 @@ export async function GET() {
   } catch {
     // Best-effort warm-up; the search request will surface any real error.
   }
-  return NextResponse.json({ ok: true }, { headers: CACHE_5M });
+  // no-store: the point is to reach a function and warm its container. Cached
+  // at the edge, most page loads were answered there and warmed nothing.
+  return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
 }

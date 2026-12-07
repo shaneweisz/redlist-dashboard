@@ -21,6 +21,7 @@ import { findNode } from "@/lib/taxonomy-utils";
 import { buildDynamicNodeId, dynamicNodeDisplayName } from "@/lib/dynamic-taxon";
 import { ensureVernacularNamesLoaded } from "@/lib/data/vernacular-names";
 import { CACHE_5M } from "@/lib/cache-headers";
+import { apiError } from "@/lib/api-response";
 
 /** "flowering_plants" -> "Flowering Plants", for a group with no tree node. */
 const titleCase = (s: string) =>
@@ -94,8 +95,7 @@ export async function handleCandidatesRequest(request: NextRequest): Promise<Nex
       { headers: CACHE_5M },
     );
   } catch (error) {
-    console.error(`${role} candidates error:`, error);
-    const message = error instanceof Error ? error.message : "Unknown error";
-    return NextResponse.json({ error: `${role} candidates query failed: ${message}` }, { status: 500 });
+    // Reported and answered without a cache header, so the next request asks again.
+    return apiError("credit-candidates", error, { message: "Candidates query failed" });
   }
 }

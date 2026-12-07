@@ -13,6 +13,18 @@ describe("safeRedirectPath", () => {
     expect(safeRedirectPath("https://evil.com")).toBe("/");
   });
 
+  it("rejects control characters, which browsers strip before following a URL", () => {
+    // "/<tab>/evil.com" is "//evil.com" once the tab is dropped.
+    expect(safeRedirectPath("/\t/evil.com")).toBe("/");
+    expect(safeRedirectPath("/\n/evil.com")).toBe("/");
+    expect(safeRedirectPath("/\r\n/evil.com")).toBe("/");
+    expect(safeRedirectPath("/ok\u0000")).toBe("/");
+  });
+
+  it("rejects a backslash anywhere in the path", () => {
+    expect(safeRedirectPath("/a\\..\\evil.com")).toBe("/");
+  });
+
   it("defaults to the home page when absent or empty", () => {
     expect(safeRedirectPath(null)).toBe("/");
     expect(safeRedirectPath(undefined)).toBe("/");

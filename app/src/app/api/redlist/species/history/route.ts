@@ -11,10 +11,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { getAssessmentHistory, getRegionalScopes } from "@/lib/data/species-duckdb";
 import { parseRegion, REGION_PARAM } from "@/lib/region-scope";
 import { CACHE_5M } from "@/lib/cache-headers";
+import { apiError, parseId } from "@/lib/api-response";
 
 export async function GET(request: NextRequest) {
-  const id = Number(request.nextUrl.searchParams.get("id"));
-  if (!Number.isFinite(id) || id <= 0) {
+  const id = parseId(request.nextUrl.searchParams.get("id"));
+  if (id == null) {
     return NextResponse.json({ error: "missing or invalid id" }, { status: 400 });
   }
   try {
@@ -35,8 +36,7 @@ export async function GET(request: NextRequest) {
     ];
     return NextResponse.json({ previous_assessments, scopes }, { headers: CACHE_5M });
   } catch (error) {
-    console.error("history query error:", error);
-    const message = error instanceof Error ? error.message : "Unknown error";
-    return NextResponse.json({ error: `history query failed: ${message}` }, { status: 500 });
+    // Reported and answered without a cache header, so the next request asks again.
+    return apiError("species/history", error, { message: "History query failed" });
   }
 }

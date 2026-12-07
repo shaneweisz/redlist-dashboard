@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { CACHE_5M } from "@/lib/cache-headers";
+import { apiError, parseIntParam } from "@/lib/api-response";
+import { inatJson } from "@/lib/inat-fetch";
 
 // iNaturalist-direct observation feed, keyed by scientific name rather than a
 // GBIF taxonKey. This powers the iNat photo grid for species that GBIF's
@@ -51,31 +53,32 @@ export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams;
   const name = searchParams.get("name");
   // iNat paginates with 1-based page; the client sends a 0-based page index.
-  const page = parseInt(searchParams.get("page") || "0", 10);
+  const page = parseIntParam(searchParams.get("page"), { def: 0, max: 10_000 });
   // iNat caps per_page at 200.
-  const perPage = Math.min(parseInt(searchParams.get("per_page") || "10", 10), 200);
+  const perPage = parseIntParam(searchParams.get("per_page"), { def: 10, min: 1, max: 200, clamp: true });
   // geo=true returns georeferenced observations (for the map), regardless of
   // whether they carry a photo; otherwise we return only observations with
   // media (for the photo grid).
   const geo = searchParams.get("geo") === "true";
 
-  if (!name) {
+  if (!name || name.length > 200) {
     return NextResponse.json(
       { error: "name parameter is required" },
       { status: 400 }
     );
   }
+  if (page == null || perPage == null) {
+    return NextResponse.json({ error: "page and per_page must be whole numbers" }, { status: 400 });
+  }
 
   try {
     // Step 1: Resolve the iNaturalist taxon id from the scientific name (exact match).
-    const taxaResp = await fetch(
-      `https://api.inaturalist.org/v1/taxa?q=${encodeURIComponent(name)}&rank=species,subspecies&per_page=5`
+    // Both lookups throw when iNaturalist fails, so a throttled request is an
+    // error the client can retry, not "no observations" cached at the edge.
+    const taxaData = await inatJson<{ results?: { id: number; name?: string }[] }>(
+      `/taxa?q=${encodeURIComponent(name)}&rank=species,subspecies&per_page=5`
     );
-    if (!taxaResp.ok) {
-      return NextResponse.json({ observations: [], totalCount: 0, inatTaxonId: null }, { headers: CACHE_5M });
-    }
-    const taxaData = await taxaResp.json();
-    const taxon = (taxaData.results || []).find((t: { name?: string }) => t.name === name);
+    const taxon = (taxaData.results || []).find((t) => t.name === name);
     if (!taxon) {
       return NextResponse.json({ observations: [], totalCount: 0, inatTaxonId: null }, { headers: CACHE_5M });
     }
@@ -90,13 +93,7 @@ export async function GET(request: NextRequest) {
       per_page: perPage.toString(),
       page: (page + 1).toString(),
     });
-    const obsResp = await fetch(
-      `https://api.inaturalist.org/v1/observations?${obsParams}`
-    );
-    if (!obsResp.ok) {
-      return NextResponse.json({ observations: [], totalCount: 0, inatTaxonId }, { headers: CACHE_5M });
-    }
-    const obsData = await obsResp.json();
+    const obsData = await inatJson<{ total_results?: number; results?: InatApiObservation[] }>(`/observations?${obsParams}`);
     const totalCount: number = obsData.total_results || 0;
 
     const observations: InatObservation[] = (obsData.results || [])
@@ -134,10 +131,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({ observations, totalCount, inatTaxonId }, { headers: CACHE_5M });
   } catch (error) {
-    console.error("Error fetching iNat observations:", error);
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Unknown error" },
-      { status: 500 }
-    );
+    // Reported and answered without a cache header, so the next request asks again.
+    return apiError("inat/observations", error, { message: "Could not load iNaturalist observations", status: 502 });
   }
 }

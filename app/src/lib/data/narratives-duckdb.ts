@@ -40,6 +40,7 @@ import {
   type ParsedQuery,
 } from "@/lib/redlist/narrative-query";
 import { taxaScopeSql } from "@/lib/taxa-scope-sql";
+import { sqlLit } from "@/lib/taxonomy-sql";
 
 export interface NarrativeHit {
   assessment_id: number;
@@ -94,9 +95,7 @@ function narrativeUri(name: string): string {
 }
 
 /** A string, safe to drop into SQL. */
-function lit(s: string): string {
-  return `'${s.replace(/'/g, "''")}'`;
-}
+const lit = sqlLit;
 
 /** A prefix, safe to drop into a LIKE. */
 function likeLit(s: string): string {
@@ -472,8 +471,11 @@ export async function searchNarratives(opts: {
   const conn = await getConn();
   const index = narrativeUri("narrative-index.parquet");
   const narratives = narrativeUri("narratives.parquet");
-  const limit = Math.min(50, Math.max(1, opts.limit ?? 20));
-  const offset = Math.max(0, opts.offset ?? 0);
+  // Both are written into the SQL, so a NaN (which Math.min/max pass through)
+  // must not get this far whatever the caller did.
+  const whole = (n: number | undefined, def: number) => (Number.isFinite(n) ? Math.trunc(n as number) : def);
+  const limit = Math.min(50, Math.max(1, whole(opts.limit, 20)));
+  const offset = Math.max(0, whole(opts.offset, 0));
   const [stats, total, avgLength] = await Promise.all([
     statsFor(parsed),
     assessmentCount(),

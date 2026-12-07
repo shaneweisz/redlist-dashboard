@@ -3,6 +3,7 @@ import { CACHE_1H } from "@/lib/cache-headers";
 import {
   DEFAULT_PER_SOURCE_LIMIT,
   getLiteraturePool,
+  isDegraded,
 } from "@/lib/literature/aggregate";
 import {
   assessmentSortStamp,
@@ -10,6 +11,7 @@ import {
   findMarkerPosition,
   paginate,
 } from "@/lib/literature/timeline";
+import { apiError } from "@/lib/api-response";
 
 /**
  * Literature timeline API
@@ -37,6 +39,8 @@ import {
 
 const DEFAULT_PER_PAGE = 10;
 const MAX_PER_PAGE = 50;
+/** Longer than any scientific name; bounds a string six upstream APIs are asked for. */
+const MAX_NAME_LENGTH = 200;
 
 export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams;
@@ -45,7 +49,7 @@ export async function GET(request: NextRequest) {
   const assessmentYear = searchParams.get("assessmentYear");
   const assessmentId = searchParams.get("assessmentId");
 
-  if (!scientificName) {
+  if (!scientificName || scientificName.length > MAX_NAME_LENGTH) {
     return NextResponse.json(
       { error: "Query parameter 'scientificName' is required" },
       { status: 400 },
@@ -97,13 +101,12 @@ export async function GET(request: NextRequest) {
         sources: pool.sources,
         cached,
       },
-      { headers: CACHE_1H },
+      // A pool missing a source is kept ten minutes in memory (aggregate.ts);
+      // an hour at the edge would undo that.
+      isDegraded(pool) ? undefined : { headers: CACHE_1H },
     );
   } catch (error) {
-    console.error("Literature timeline error:", error);
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Search failed" },
-      { status: 500 },
-    );
+    // Reported and answered without a cache header, so the next request asks again.
+    return apiError("literature", error, { message: "Literature search failed" });
   }
 }

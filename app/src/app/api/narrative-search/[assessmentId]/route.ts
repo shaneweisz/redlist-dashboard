@@ -11,14 +11,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { CACHE_1H } from "@/lib/cache-headers";
 import { getNarrative } from "@/lib/data/narratives-duckdb";
+import { apiError, parseId } from "@/lib/api-response";
 
 export async function GET(
   _request: NextRequest,
   { params }: { params: Promise<{ assessmentId: string }> }
 ) {
   const { assessmentId } = await params;
-  const id = Number(assessmentId);
-  if (!Number.isInteger(id) || id <= 0) {
+  const id = parseId(assessmentId);
+  if (id == null) {
     return NextResponse.json({ error: "assessment id must be a positive integer" }, { status: 400 });
   }
 
@@ -29,10 +30,7 @@ export async function GET(
     }
     return NextResponse.json(narrative, { headers: CACHE_1H });
   } catch (error) {
-    console.error("narrative fetch failed:", error);
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Failed" },
-      { status: 500 }
-    );
+    // Reported and answered without a cache header, so the next request asks again.
+    return apiError("narrative-search/[assessmentId]", error, { message: "Could not load the narrative" });
   }
 }

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getLiveBreakdown } from "@/lib/data/live-breakdown";
 import { CACHE_1H } from "@/lib/cache-headers";
+import { apiError } from "@/lib/api-response";
 
 // Live, on-demand no-match diagnostic breakdown — see live-breakdown.ts's doc
 // comment. Fetched lazily by TaxaSummary.tsx's BreakdownList only when a user
@@ -12,14 +13,15 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const breakdown = await getLiveBreakdown(nodeId);
-    if (!breakdown) {
+    const result = await getLiveBreakdown(nodeId);
+    if (!result) {
       return NextResponse.json({ error: "Unknown node" }, { status: 404 });
     }
-    return NextResponse.json({ breakdown }, { headers: CACHE_1H });
+    // A breakdown computed without its detail tables is still worth showing,
+    // but not worth an hour in the edge cache.
+    return NextResponse.json({ breakdown: result.breakdown }, result.degraded ? undefined : { headers: CACHE_1H });
   } catch (error) {
-    console.error(`Live breakdown error for ${nodeId}:`, error);
-    const message = error instanceof Error ? error.message : "Unknown error";
-    return NextResponse.json({ error: `Breakdown failed: ${message}` }, { status: 500 });
+    // Reported and answered without a cache header, so the next request asks again.
+    return apiError("taxa-breakdown-live", error, { message: "Breakdown failed" });
   }
 }

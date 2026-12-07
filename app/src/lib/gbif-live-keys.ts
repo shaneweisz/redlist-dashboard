@@ -39,6 +39,7 @@
 import COL_RELEASE from "@/config/col-release.json";
 import { compareAuthors, oneTypo, type AuthorVerdict } from "@/lib/authors";
 import { canonicalEpithet } from "@/lib/name-parts";
+import { externalFetch } from "@/lib/external-fetch";
 import { gbifJson } from "@/lib/gbif-fetch";
 
 const HOUR = 60 * 60 * 1000;
@@ -71,8 +72,8 @@ function gbifRelease(): Promise<string | null> {
 /** Our id's name, authorship and rank in our release, or null if it doesn't have the id (a group key from another release). */
 function usage(release: string, id: string): Promise<Usage | null> {
   return cached(`usage|${release}|${id}`, async () => {
-    const res = await fetch(`https://api.checklistbank.org/dataset/${release}/nameusage/${encodeURIComponent(id)}`,
-      { headers: { Accept: "application/json" }, cache: "no-store" });
+    const res = await externalFetch(`https://api.checklistbank.org/dataset/${release}/nameusage/${encodeURIComponent(id)}`,
+      { timeoutMs: 8_000, retries: 1 });
     if (res.status === 404) return null;
     if (!res.ok) throw new Error(`ChecklistBank returned HTTP ${res.status}`);
     const u = (await res.json()) as { name?: { scientificName?: string; authorship?: string; rank?: string } };
@@ -128,7 +129,10 @@ export async function liveGbifKeys(key: string, ourRelease: string = COL_RELEASE
     if (!ours) return [key];
     const theirs = await liveMatch(ours);
     return theirs && theirs !== key ? [key, theirs] : [key];
-  } catch {
+  } catch (error) {
+    // Our own id is still a right answer whenever the two releases file the
+    // species alike, which is nearly always; logged so the rest can be traced.
+    console.error(`liveGbifKeys: falling back to ${key} alone:`, error);
     return [key];
   }
 }

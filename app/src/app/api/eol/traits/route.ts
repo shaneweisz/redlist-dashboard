@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { CACHE_1H } from "@/lib/cache-headers";
+import { apiError } from "@/lib/api-response";
+import { externalFetch } from "@/lib/external-fetch";
 
 const EOL_CYPHER_API = "https://eol.org/service/cypher";
 
@@ -196,12 +198,8 @@ export async function GET(request: NextRequest) {
 
   try {
     const url = `${EOL_CYPHER_API}?${new URLSearchParams({ query, format: "cypher" })}`;
-    const resp = await fetch(url, {
-      headers: {
-        Authorization: `JWT ${token}`,
-        "User-Agent": "RedListDashboard/1.0 (+https://github.com/shaneweisz/redlist-dashboard)",
-      },
-    });
+    // Identified and bounded by the shared fetch; asked once, as before.
+    const resp = await externalFetch(url, { headers: { Authorization: `JWT ${token}` }, timeoutMs: 15_000 });
     if (!resp.ok) {
       return NextResponse.json({ error: `EOL TraitBank error: ${resp.status}` }, { status: resp.status });
     }
@@ -267,10 +265,7 @@ export async function GET(request: NextRequest) {
     traitsCache.set(pageId, { data: result, timestamp: Date.now() });
     return NextResponse.json(result, { headers: CACHE_1H });
   } catch (error) {
-    console.error("Error fetching EOL trait data:", error);
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Unknown error" },
-      { status: 500 }
-    );
+    // Reported and answered without a cache header, so the next request asks again.
+    return apiError("eol/traits", error, { message: "Could not load EOL trait data", status: 502 });
   }
 }

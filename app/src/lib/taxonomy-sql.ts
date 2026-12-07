@@ -265,8 +265,20 @@ export function childFilterSql(children: TaxonomyNode[], index: number): string 
   return claimed ? `(${own}) AND NOT (${claimed})` : own;
 }
 
+/**
+ * A value as a SQL string literal: the one place a quote is doubled.
+ *
+ * For where a value has to be written into the SQL text (a predicate built as
+ * a string and passed between modules, an IN list); bind a parameter wherever
+ * the query is run in the same place the value arrives. DuckDB reads no
+ * backslash escapes inside '...', so doubling the quote is the whole of it.
+ */
+export function sqlLit(value: string): string {
+  return `'${value.replace(/'/g, "''")}'`;
+}
+
 export function sqlStrList(vals: string[]): string {
-  return vals.map((v) => `'${v.toLowerCase().replace(/'/g, "''")}'`).join(", ");
+  return vals.map((v) => sqlLit(v.toLowerCase())).join(", ");
 }
 
 // See config/col-described-overrides.ts for what these are and why — shared with the

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { S3Client, GetObjectCommand, ListObjectsV2Command } from "@aws-sdk/client-s3";
-import { CACHE_1H } from "@/lib/cache-headers";
+import { apiError, gatedJson } from "@/lib/api-response";
 import { createClient } from "@/lib/supabase/server";
 import { isAdmin } from "@/lib/auth/roles";
 
@@ -68,6 +68,10 @@ export async function GET(
   { params }: { params: Promise<{ key: string }> }
 ) {
   const { key: sisTaxonId } = await params;
+  // It becomes part of an object key and a listing prefix.
+  if (!/^\d+$/.test(sisTaxonId)) {
+    return NextResponse.json({ error: "Invalid SIS taxon ID" }, { status: 400 });
+  }
 
   const supabase = await createClient();
   const {
@@ -80,7 +84,8 @@ export async function GET(
   // Check in-memory cache
   const cached = metaCache.get(sisTaxonId);
   if (cached && Date.now() - cached.timestamp < CACHE_DURATION) {
-    return NextResponse.json(cached.data, { headers: CACHE_1H });
+    // Admins only, so never the shared edge cache (lib/api-response.ts).
+    return gatedJson(cached.data);
   }
 
   try {
@@ -118,7 +123,7 @@ export async function GET(
 
     metaCache.set(sisTaxonId, { data, timestamp: Date.now() });
 
-    return NextResponse.json(data, { headers: CACHE_1H });
+    return gatedJson(data);
   } catch (error: unknown) {
     const name = error instanceof Error ? error.name : "";
     if (name === "NoSuchKey") {
@@ -127,10 +132,6 @@ export async function GET(
         { status: 404 }
       );
     }
-    console.error("Error fetching AOH metadata from R2:", error);
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Unknown error" },
-      { status: 500 }
-    );
+    return apiError("aoh/metadata", error, { message: "Could not load the AOH metadata" });
   }
 }

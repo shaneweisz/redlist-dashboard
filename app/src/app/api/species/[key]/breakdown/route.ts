@@ -4,6 +4,7 @@ import { GBIF_CHECKLIST_KEY } from "@/lib/gbif";
 import { gbifJson } from "@/lib/gbif-fetch";
 import { setKeys } from "@/lib/gbif-live-keys";
 import { countedGbifKeys } from "@/lib/data/occurrence-taxa";
+import { apiError } from "@/lib/api-response";
 
 const GBIF_SEARCH = "https://api.gbif.org/v1/occurrence/search";
 
@@ -88,6 +89,13 @@ export async function GET(
   // Get current filters to match the species list query
   const maxUncertainty = searchParams.get("maxUncertainty");
   const dataSource = searchParams.get("dataSource");
+
+  // These key the in-process cache below and go into GBIF's query, so they are
+  // held to what they can be: an id, a country code, a number of metres.
+  if (!/^[A-Za-z0-9]{1,20}$/.test(speciesKey) || (country && !/^[A-Za-z0-9-]{2,8}$/.test(country)) ||
+      (maxUncertainty && !/^\d{1,9}$/.test(maxUncertainty)) || (dataSource && dataSource.length > 40)) {
+    return NextResponse.json({ error: "Invalid species key or filter" }, { status: 400 });
+  }
 
   // Build cache key including filters
   const cacheKey = `${speciesKey}-${country || "global"}-${maxUncertainty || ""}-${dataSource || ""}`;
@@ -236,12 +244,7 @@ export async function GET(
 
     return NextResponse.json(breakdown, { headers: CACHE_5M });
   } catch (error) {
-    // Not cached: a failure here is GBIF's, and transient. The next request
-    // should ask again rather than be served this one for an hour.
-    console.error(`Error fetching record breakdown for ${speciesKey}:`, error);
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Unknown error" },
-      { status: 502 }
-    );
+    // Reported and answered without a cache header, so the next request asks again.
+    return apiError("breakdown", error, { message: "Could not load the record breakdown from GBIF", status: 502 });
   }
 }
