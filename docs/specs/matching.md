@@ -140,7 +140,7 @@ when a record of one and a record of the other are copies and the citation
 contradicts neither (compares `other` with neither). *Why*: CoL often holds a duplicate with
 no authorship or a year off (*Harpia harpyja*), and GBIF files under both. A
 contradicted record joins nothing (*Hoplocephalus bungaroides*'s Wagler
-record under *Ophiophagus bungarus*).
+record under *Ophiophagus bungarus*, in COL26.6 XR).
 
 A group **matches** when one of its records compares `same` with the
 citation. The answer is **contradicted** when it compares `other`. *A* is the
@@ -336,28 +336,28 @@ untaken group's species for the NE list's notes.
 
 ## Examples
 
-Each is a fixture case. "Taken" is the records and the step.
+Each is a fixture case, as CoL holds it in COL26.10 XR. "Taken" is the records and the step.
 
 | Red List | Answer | Other candidates | Taken (step) | Doubts |
 |---|---|---|---|---|
 | *Panthera leo* (Linnaeus, 1758) | accepted | — | answer (3) | — |
 | *Sorbus greenii* T.C.G.Rich | synonym of *Aria greenii* | — | answer, *is* (3) | — |
-| *Cygnus buccinator* Richardson, 1832 | Richardson, 1831 | provisional, 1832 (copy) | both (3) | — |
+| *Miconia ramboi* Brade | accepted | provisional, Brade (copy) | both (3) | — |
 | *Weinmannia heterophylla* Ruiz & Pav. | Kunth (contradicted) | "Ruiz & Pav. ex López" (matches) | López (3) | chosen by the citation, ambiguous synonym |
-| *Rubus fruticosus* L. | HIGHERRANK | L. under *R. plicatus* (matches); G.N.Jones; Lour. | L. (3) | chosen by the citation |
+| *Rubus fruticosus* L. | HIGHERRANK | L. under *Dasiphora fruticosa* (matches; a CoL error); G.N.Jones; Lour. | L. (3) | chosen by the citation |
 | *Galium palustre* L. | M.Bieb. | L. (matches); Pourr. ex Willk. & Lange | answer, L. (3) | homonym, ambiguous synonym |
-| *Vireo chivi* (Vieillot, 1817) | accepted, no authorship | (Vieillot, 1817) under *V. olivaceus* | both (3) | homonym |
+| *Vireo chivi* (Vieillot, 1817) | synonym under *V. olivaceus chivi* | — | answer, *part of* (3) | — |
 | *Lycaena clarki* Clark & Dickson, 1971 | synonym of *Aloeides clarki*, also assessed | — | answer, *refused* (3) | counts nothing |
 | *Turdus rubrocanus* Hodgson, 1846 | Gray & Gray, 1847 (contradicted) | "Hodgson, BH, 1844" under *Philepitta castanea* | answer (4) | homonym, other authors |
-| *Agrotis sabine* Brandstetter, 2010 | VARIANT *A. sabura* Mabille | — | answer, *refused* (4) | other authors, other spelling, counts nothing |
+| *Synima cordieri* (F.Muell.) Radlk. | VARIANT *S. cordierorum* | — | answer (3) | other spelling |
 | *Palaina martensi* (Adams, 1866) | HIGHERRANK | (H. Adams, 1867); (Andreae, 1902) | H. Adams (5) | chosen by the citation, homonym |
-| *Amygdalus ledebouriana* Schlecht. | — | two "Schltdl." synonyms | both (5) | chosen by the citation, homonym, other authors |
+| *Amygdalus ledebouriana* Schlecht. | "Schltdl." synonym of *Prunus ledebouriana* | — | answer (4) | other authors |
 | *Kuhlia rubens* (Spinola, 1807) | synonym of *Apogon imberbis*, −20 | — | answer (3) | placed elsewhere |
 | *Galaxias* sp. nov. 'Verlorenvlei' | HIGHERRANK | — | nothing (1) | — |
 | *Ampedus karpathicus* (Buysson, 1885) | misapplied | — | nothing (2), and *A. suecicus* Palm, 1976, *split into* | — |
 | *Lepilemur jamesorum* Louis Jr. et al., 2006 | synonym of *L. jamesi*, same citation | — | answer, *is* (3) | — |
 | *Butorides striata* (Linnaeus, 1758) | accepted | — | answer (3), and *B. virescens*, *split into* | — |
-| *Hoplocephalus bungaroides* (Schlegel, 1837) | accepted | Wagler, 1830 synonyms under it and under *Ophiophagus bungarus* (contradicted: no join) | answer and the Wagler synonym under it (3) | — |
+| *Hoplocephalus bungaroides* (Schlegel, 1837) | accepted | Wagler, 1830 synonym under it | answer (3) | — |
 
 ## Not done, and why
 
