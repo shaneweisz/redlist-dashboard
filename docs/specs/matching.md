@@ -280,12 +280,13 @@ the primary row as `match_case`:
 | `another assessment` | likewise, but a record was *refused* or is owned by another assessed species: CoL's species is assessed separately | nothing | *Lycaena clarki* |
 | `split` | a *split into* record | every species it is split into | *Butorides striata* |
 | `lumped` | no *is* record: only *part of* | the records under its own name | *Zosterops simplex* |
-| `same name` | the first *is* record's species has the Red List's name, or CoL holds that record as accepted or as a spelling of the name | the whole CoL species | *Panthera leo* |
+| `same name` | the first *is* record's species has the Red List's name under the codes' spelling rules, or the record is a spelling variant CoL holds as accepted or as a spelling of the name | the whole CoL species | *Panthera leo* |
 | `different genus` | that species has the same epithet (by its stem, so *wattsi* is *wattsii*) under another genus | the whole CoL species | *Sorbus greenii* (*Aria greenii*) |
 | `renamed` | that species has another epithet | the whole CoL species | *Dovyalis caffra* (*Dovyalis afra*) |
 
-Only the first *is* record decides the name: a covered duplicate's name says
-nothing about how CoL names the species.
+The first *is* record that counts decides the name: the primary's, unless
+another species owns its record, so a covered duplicate's name never overrides
+the primary's.
 
 `renamed` is rare (33 species in December 2026): a Red List name CoL holds as a
 synonym of a species with another epithet is usually *part of* it, so `lumped`,

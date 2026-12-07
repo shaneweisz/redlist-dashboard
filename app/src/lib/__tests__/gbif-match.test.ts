@@ -81,6 +81,7 @@ describe("links made before the cases", () => {
     expect(migrateMatchKeys(["f_author_pick", "lumped"])).toEqual(new Set(["f_author_pick", "lumped"]));
     expect(migrateMatchKeys([], ["split", "genus_differs", "infraspecific"], "flagged")).toEqual(new Set(["split_off", "genus"]));
     expect(migrateMatchKeys([], [], "clean")).toEqual(new Set(["same"]));
+    expect(migrateMatchKeys([], [], "flagged")).toEqual(new Set(["genus", "renamed", "lumped", "split", "elsewhere", "none", "split_off"]));
   });
   it("reads them from a URL", () => {
     expect(parseParams("?match=exact").match).toEqual(new Set(["same"]));

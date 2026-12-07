@@ -165,6 +165,8 @@ export function migrateMatchKeys(match: Iterable<string>, colReasons: Iterable<s
   for (const k of match) { const m = CURRENT.has(k) ? k : LEGACY_MATCH[k]; if (m) out.add(m); }
   for (const k of colReasons) { const m = LEGACY_COL_REASON[k]; if (m) out.add(m); }
   if (colMatch === "clean") out.add("same");
+  // "Differs from CoL" on its own: every case but same name, and the split-offs.
+  if (colMatch === "flagged" && out.size === 0) for (const k of ["genus", "renamed", "lumped", "split", "elsewhere", "none", SPLIT_OFF.key]) out.add(k);
   return out;
 }
 

@@ -38,6 +38,14 @@ describe("caseOf", () => {
     expect(caseOf([row("is", "ARIA", { col_treatment: "synonym, other name" }), row("is", "SORB", { role: "covered", match_reason: "CoL duplicate, respelled" })],
       "Sorbus greenii", names)).toBe("different genus");
   });
+  it("keeps a matcher's spelling variant as the same name, but not any accepted record", () => {
+    const n = new Map([["CAT", "Aquarana catesbeiana"], ["OTHER", "Aquarana grylio"]]);
+    expect(caseOf([row("is", "CAT", { match_reason: "spelling variant" })], "Aquarana catesbeianus", n)).toBe("same name");
+    expect(caseOf([row("is", "OTHER", { basis: "synonym" })], "Aquarana catesbeianus", n)).toBe("renamed");
+  });
+  it("refuses an is record that leads to no CoL species", () => {
+    expect(() => caseOf([row("is", "NONE")], "Panthera leo", names)).toThrow(/leads to no CoL species/);
+  });
   it("normalises the hybrid sign on both sides", () => {
     const hy = new Map([["H", "Sorbus × arranensis"]]);
     expect(caseOf([row("is", "H", { col_treatment: "synonym, other name" })], "Sorbus ×arranensis", hy)).toBe("same name");

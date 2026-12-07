@@ -135,13 +135,14 @@ export async function buildLink(
  *   - a split-into record: "split";
  *   - no is record: "lumped" (only records under its own name count);
  *   - the is record's CoL species has the Red List name up to the codes' spelling
- *     rules (nanus / nana), or CoL holds the primary record under its own name or
- *     as a spelling of it: "same name";
+ *     rules (nanus / nana), or the primary record was found as a spelling variant
+ *     and CoL holds it as accepted or as a spelling of it: "same name";
  *   - that species keeps the epithet, by the same rules, under another genus:
  *     "different genus";
  *   - else "renamed".
- * Only the first is record decides the name: a covered duplicate's name says
- * nothing about how CoL names the species.
+ * The first is record that counts decides the name: the primary's, unless the
+ * one-owner pass gave its record to another species, so a covered duplicate's
+ * name never overrides the primary's.
  */
 export function caseOf(rows: LinkRow[], redListName: string, colSpeciesName: Map<string, string>): string {
   if (!rows.some((r) => r.relation === "is" || r.relation === "part of" || r.relation === "split into")) {
@@ -151,8 +152,12 @@ export function caseOf(rows: LinkRow[], redListName: string, colSpeciesName: Map
   const is = rows.find((r) => r.relation === "is");
   if (!is) return "lumped";
   const name = is.col_species_id ? colSpeciesName.get(is.col_species_id) : undefined;
-  if (!name || sameName(name, redListName) || orthographicallySame(name, redListName)) return "same name";
-  if (is.role === "primary" && (is.col_treatment === "accepted" || is.col_treatment === "synonym, other spelling")) return "same name";
+  // Every is record leads to a CoL species (select.ts): one that doesn't is a bug, not a case.
+  if (!name) throw new Error(`caseOf: ${redListName}'s is record ${is.col_taxon_id} leads to no CoL species`);
+  if (sameName(name, redListName) || orthographicallySame(name, redListName)) return "same name";
+  // A spelling the codes' rules don't fold (catesbeianus / catesbeiana), which the matcher found as one and CoL keeps as it.
+  if (is.role === "primary" && (is.col_treatment === "synonym, other spelling"
+    || (is.col_treatment === "accepted" && is.match_reason?.startsWith("spelling variant")))) return "same name";
   // The CoL epithet under the Red List's genus: one name with it, so only the genus differs.
   const [genus] = redListName.trim().split(/\s+/);
   const epithet = name.trim().split(/\s+/).slice(1).join(" ");
