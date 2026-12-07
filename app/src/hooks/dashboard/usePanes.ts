@@ -4,38 +4,15 @@ import { useEffect, useRef, useState } from "react";
 import type { DashboardFiltersState } from "@/hooks/dashboard/useDashboardFilters";
 import type { DashboardSpeciesState } from "@/hooks/dashboard/useDashboardSpecies";
 
-/** What the panes layout keeps of its own: whether the charts are
- *  expanded, and whether the species pane shows the table or the triage. The
- *  panes' sizes follow from these and the open species (lib/dashboard/panes.ts). */
+/** What the panes layout keeps of its own: whether the species pane shows
+ *  the table or the triage. The panes' sizes follow from the open species
+ *  alone (lib/dashboard/panes.ts). */
 export function usePanes(input: DashboardFiltersState & DashboardSpeciesState) {
   const { filterKey, panesActive, searchFilter, selectedSpeciesKey, setSelectedSpeciesKey } = input;
-  const speciesOpen = selectedSpeciesKey != null;
-  // A taxon opens on its charts; a link straight to a species opens on it.
-  const [chartsWanted, setChartsWanted] = useState(!speciesOpen);
-  // A species opens from many places (a row, a dot, the URL, Back), and is
-  // shown in the species pane, which needs the room: the charts are then
-  // collapsed for good, not waiting to spring back when it closes.
-  useEffect(() => { if (speciesOpen) setChartsWanted(false); }, [speciesOpen]);
-  const chartsExpanded = chartsWanted && !speciesOpen;
-  /** Expanding the charts takes the room from an open species, which closes. */
-  const setChartsExpanded = (expanded: boolean) => {
-    if (expanded && speciesOpen) setSelectedSpeciesKey(null);
-    if (expanded) setChartsRail(false);
-    setChartsWanted(expanded);
-  };
-  /** The charts folded to a rail at the left: only ever by its own buttons,
-   *  so it stays as it is while species open and close. */
-  const [chartsRailWanted, setChartsRail] = useState(false);
-  const chartsRail = chartsRailWanted && !chartsExpanded;
-  /** Gives the species list the room: the charts collapse, an open species closes. */
-  const expandSpecies = () => {
-    if (speciesOpen) setSelectedSpeciesKey(null);
-    setChartsWanted(false);
-  };
-  // A filter changed under an open species (a bar clicked in the charts
-  // column, a chip removed, the name filter typed in): the question has moved
-  // from this species to the list, so the species closes and the list shows.
-  // Not when the species arrived with the filters (a search result, Back).
+  // A filter changed under an open species (a chip removed, the name filter
+  // typed in): the question has moved from this species to the list, so the
+  // species closes and the list shows. Not when the species arrived with the
+  // filters (a search result, Back).
   const seen = useRef({ filterKey, searchFilter, species: selectedSpeciesKey });
   useEffect(() => {
     const prev = seen.current;
@@ -43,12 +20,12 @@ export function usePanes(input: DashboardFiltersState & DashboardSpeciesState) {
     if (!panesActive || selectedSpeciesKey == null || prev.species !== selectedSpeciesKey) return;
     if (prev.filterKey !== filterKey || prev.searchFilter !== searchFilter) setSelectedSpeciesKey(null);
   }, [panesActive, filterKey, searchFilter, selectedSpeciesKey, setSelectedSpeciesKey]);
-  /** What the large species pane shows. */
+  /** What the species pane shows while no species is open. */
   const [speciesView, setSpeciesView] = useState<"table" | "triage">("table");
-  // The triage is drawn in the species pane while that pane has the room:
-  // only then is a hover elsewhere worth previewing on it.
-  const panesTriageVisible = panesActive && speciesView === "triage" && !speciesOpen && !chartsExpanded;
-  return { chartsExpanded, setChartsExpanded, chartsRail, setChartsRail, expandSpecies, speciesView, setSpeciesView, panesTriageVisible };
+  // The triage is drawn in the species pane while no species is open: only
+  // then is a hover on a chart worth previewing on it.
+  const panesTriageVisible = panesActive && speciesView === "triage" && selectedSpeciesKey == null;
+  return { speciesView, setSpeciesView, panesTriageVisible };
 }
 
 export type PanesHookState = ReturnType<typeof usePanes>;

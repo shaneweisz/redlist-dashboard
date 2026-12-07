@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
-import { LuMaximize2 } from "react-icons/lu";
 import { pageOfIndex, speciesStep } from "@/lib/dashboard/species-step";
 import { DebouncedSearchInput } from "@/components/redlist/DebouncedSearchInput";
 import { Spinner } from "@/components/dashboard/parts";
@@ -9,7 +8,6 @@ import { CHART_SEGMENTED_CLASS, chartSegmentClass } from "@/components/redlist/c
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { SpeciesTable } from "@/components/dashboard/SpeciesTable";
 import { TriagePanel } from "@/components/dashboard/Triage";
-import type { PaneShown } from "@/components/dashboard/panes/PanesShell";
 
 /** Whether this view has a triage to switch to: not for a single searched species. */
 function useHasTriage(): boolean {
@@ -18,18 +16,16 @@ function useHasTriage(): boolean {
 }
 
 /** The species pane's Table | Triage switch, in the bar: there while no
- *  species is open. With the charts expanded neither is showing, and
- *  choosing one gives the species pane the room. */
+ *  species is open. */
 export function SpeciesViewSwitch() {
-  const { chartsExpanded, selectedSpeciesKey, setChartsExpanded, setSpeciesView, speciesView } = useDashboard();
+  const { selectedSpeciesKey, setSpeciesView, speciesView } = useDashboard();
   const hasTriage = useHasTriage();
   if (selectedSpeciesKey != null || !hasTriage) return null;
-  const showing = chartsExpanded ? null : speciesView;
   return (
     <div role="radiogroup" aria-label="Show the species as" className={CHART_SEGMENTED_CLASS}>
       {(["table", "triage"] as const).map((view) => (
-        <button key={view} type="button" role="radio" aria-checked={showing === view}
-          onClick={() => { setSpeciesView(view); if (chartsExpanded) setChartsExpanded(false); }} className={chartSegmentClass(showing === view)}>
+        <button key={view} type="button" role="radio" aria-checked={speciesView === view}
+          onClick={() => setSpeciesView(view)} className={chartSegmentClass(speciesView === view)}>
           {view === "table" ? "Table" : "Triage"}
         </button>
       ))}
@@ -84,14 +80,12 @@ function SpeciesStepper() {
 }
 
 /** The species pane's header row: its name, how many species the filters
- *  leave, the name filter and, while the pane is a column, a way to give it
- *  the room; while a species is open, the way through and out of it. */
+ *  leave and the name filter; while a species is open, the way through and
+ *  out of it. */
 export function SpeciesPaneHeader() {
   const {
-    chartsExpanded, expandSpecies, handleSearch, searchFilter, selectedSpeciesKey, singleSpeciesPreview,
-    speciesLoading, totalFiltered,
+    handleSearch, searchFilter, selectedSpeciesKey, singleSpeciesPreview, speciesLoading, totalFiltered,
   } = useDashboard();
-  const narrow = chartsExpanded;
   return (
     <div className="shrink-0 flex items-center gap-2 min-h-11 px-3 py-1.5 bg-white dark:bg-zinc-900 border-b border-zinc-200 dark:border-zinc-800">
       <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Species</h2>
@@ -110,55 +104,41 @@ export function SpeciesPaneHeader() {
         </svg>
       </div>
       {selectedSpeciesKey != null && <SpeciesStepper />}
-      {narrow && (
-        <button type="button" onClick={expandSpecies} title="Expand the species list" aria-label="Expand the species list"
-          className="shrink-0 p-1 rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800">
-          <LuMaximize2 className="w-3.5 h-3.5" aria-hidden />
-        </button>
-      )}
     </div>
   );
 }
 
-/** The species: the full table, or the triage with a condensed list beside
- *  it; narrow, the condensed list alone. An open species takes the pane
- *  from either view (its row, its detail below), and closing it gives the
- *  view back where it was scrolled to. */
-export function SpeciesPaneBody({ shown }: { shown: PaneShown }) {
+/** The species: the table, or the triage. An open species takes the pane
+ *  from either (its row, its detail below), and closing it gives the view
+ *  back where it was scrolled to. */
+export function SpeciesPaneBody() {
   const { selectedSpeciesKey, speciesView, triagePointerInRef } = useDashboard();
   const hasTriage = useHasTriage();
   const speciesOpen = selectedSpeciesKey != null;
   const anchor = useRef<HTMLDivElement>(null);
   const listScroll = useRef(0);
-  // The pane's scroller is the shell's. The list's position is kept as it is
-  // scrolled, since by the time a species has opened the content under the
-  // scroller has already changed.
+  // The table scrolls in itself, under its headings. Its position is kept as
+  // it is scrolled, since by the time a species has opened the rows under
+  // the scroller have already changed.
   useEffect(() => {
-    const scroller = anchor.current?.closest<HTMLElement>("[data-pane-scroll]");
+    const scroller = anchor.current?.querySelector<HTMLElement>("[data-species-scroll]");
     if (!scroller || speciesOpen) return;
     const onScroll = () => { listScroll.current = scroller.scrollTop; };
     scroller.addEventListener("scroll", onScroll, { passive: true });
     return () => scroller.removeEventListener("scroll", onScroll);
-  }, [speciesOpen]);
+  }, [speciesOpen, speciesView]);
   useLayoutEffect(() => {
-    const scroller = anchor.current?.closest<HTMLElement>("[data-pane-scroll]");
+    const scroller = anchor.current?.querySelector<HTMLElement>("[data-species-scroll]");
     if (scroller) scroller.scrollTop = speciesOpen ? 0 : listScroll.current;
   }, [speciesOpen, selectedSpeciesKey]);
-  if (shown === "narrow") return <div ref={anchor} className="h-full"><SpeciesTable condensed /></div>;
-  if (speciesOpen) return <div ref={anchor} className="p-3"><SpeciesTable /></div>;
-  if (speciesView === "triage" && hasTriage) {
+  if (!speciesOpen && speciesView === "triage" && hasTriage) {
     return (
-      <div ref={anchor} className="h-full flex min-h-0">
-        <div className="flex-1 min-w-0 min-h-0 flex flex-col p-4"
-          onMouseEnter={() => { triagePointerInRef.current = true; }}
-          onMouseLeave={() => { triagePointerInRef.current = false; }}>
-          <TriagePanel />
-        </div>
-        <div className="w-[21rem] shrink-0 min-h-0 border-l border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900">
-          <SpeciesTable condensed />
-        </div>
+      <div ref={anchor} className="h-full min-h-0 flex flex-col p-3"
+        onMouseEnter={() => { triagePointerInRef.current = true; }}
+        onMouseLeave={() => { triagePointerInRef.current = false; }}>
+        <TriagePanel />
       </div>
     );
   }
-  return <div ref={anchor} className="p-3"><SpeciesTable /></div>;
+  return <div ref={anchor} className="h-full bg-white dark:bg-zinc-900"><SpeciesTable condensed /></div>;
 }

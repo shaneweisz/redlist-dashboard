@@ -21,7 +21,7 @@ import { SpeciesDetail } from "@/components/dashboard/SpeciesDetail";
 
 /** One species in the table: its cells, and under them its detail while it is
  *  the open one. */
-/** `condensed`: photo, name, category, the assessment date on two lines (or
+/** `condensed`: every column at a list's scale: star, photo, name, category, the assessment date on two lines (or
  *  the year described) and the GBIF total, for a narrow list. */
 export function SpeciesRow({ s, condensed = false }: { s: Species; condensed?: boolean }) {
   const {
@@ -49,8 +49,8 @@ export function SpeciesRow({ s, condensed = false }: { s: Species; condensed?: b
       onDrop={(e) => handleDrop(e, speciesKey)}
       onDragEnd={handleDragEnd}
     >
-      {!condensed && (
-      <td className={`sticky left-0 z-10 px-2 py-2 text-center ${selectedSpeciesKey === speciesKey ? "bg-zinc-100 dark:bg-zinc-800" : "bg-white dark:bg-zinc-900"}`}>
+      {(
+      <td className={`${condensed ? "pl-2 py-1.5" : "sticky left-0 z-10 px-2 py-2"} text-center ${selectedSpeciesKey === speciesKey ? "bg-zinc-100 dark:bg-zinc-800" : "bg-white dark:bg-zinc-900"}`}>
         <div className="flex items-center justify-center gap-1">
           {isPinned && showOnlyStarred && (
             <span className="cursor-grab text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300" title="Drag to reorder">
@@ -64,10 +64,10 @@ export function SpeciesRow({ s, condensed = false }: { s: Species; condensed?: b
               e.stopPropagation();
               togglePinned(speciesKey);
             }}
-            className={`p-1 rounded transition-colors ${isPinned ? "text-amber-500 hover:text-amber-600" : "text-zinc-300 hover:text-amber-400 dark:text-zinc-600 dark:hover:text-amber-400"}`}
+            className={`${condensed ? "p-0.5" : "p-1"} rounded transition-colors ${isPinned ? "text-amber-500 hover:text-amber-600" : "text-zinc-300 hover:text-amber-400 dark:text-zinc-600 dark:hover:text-amber-400"}`}
             title={isPinned ? "Unpin species" : "Pin species"}
           >
-            <svg className="w-4 h-4" fill={isPinned ? "currentColor" : "none"} stroke="currentColor" viewBox="0 0 24 24">
+            <svg className={condensed ? "w-3.5 h-3.5" : "w-4 h-4"} fill={isPinned ? "currentColor" : "none"} stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" />
             </svg>
           </button>
@@ -197,10 +197,48 @@ export function SpeciesRow({ s, condensed = false }: { s: Species; condensed?: b
               return <>{d.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}<br />{d.getFullYear()}</>;
             })() : <span className="text-zinc-400">—</span>}
       </td>
-      <td className="pl-1 pr-2 py-1.5 text-right text-xs tabular-nums text-zinc-600 dark:text-zinc-400 whitespace-nowrap"
-        title={s.gbif_records != null && s.count_note !== "unlinked" ? `${s.gbif_records.toLocaleString()} GBIF records` : undefined}>
-        {s.gbif_records != null && s.count_note !== "unlinked" ? compactCount(s.gbif_records) : <span className="text-zinc-400">—</span>}
+      {/* The counts abbreviated (20.3K), exact in their tooltips, and links
+          to the same GBIF searches as the full table's. */}
+      <td className="px-1 py-1.5 text-right text-xs tabular-nums text-zinc-600 dark:text-zinc-400 whitespace-nowrap">
+        {s.gbif_records == null || s.count_note === "unlinked" ? <span className="text-zinc-400">—</span>
+          : s.gbif_species_key ? (
+            <a href={`/api/gbif-link?key=${s.gbif_species_key}&${GBIF_FILTERS}`} target="_blank" rel="noopener noreferrer"
+              className={TABLE_NUMBER_LINK} title={`${s.gbif_records.toLocaleString()} GBIF records: open them on GBIF`}
+              onClick={(e) => e.stopPropagation()}>
+              {compactCount(s.gbif_records)}
+            </a>
+          ) : <span title={`${s.gbif_records.toLocaleString()} GBIF records`}>{compactCount(s.gbif_records)}</span>}
       </td>
+      {showNewCounts && (() => {
+        const total = s.gbif_records;
+        const newObs = isNE(s) || s.count_note === "unlinked" ? null : s.gbif_records_since_assessment;
+        const since = sinceAssessmentStart(s.assessment_date);
+        const key = details?.gbifUrl?.split("/").pop() ?? s.gbif_species_key;
+        const pct = total && newObs != null ? (newObs / total) * 100 : null;
+        return (<>
+          <td className="px-1 py-1.5 text-right text-xs tabular-nums text-zinc-600 dark:text-zinc-400 whitespace-nowrap">
+            {newObs == null ? <span className="text-zinc-400">—</span>
+              : key && since ? (
+                <a href={`/api/gbif-link?key=${key}&eventDate=${since},*&${GBIF_FILTERS}`} target="_blank" rel="noopener noreferrer"
+                  className={TABLE_NUMBER_LINK} title={`${newObs.toLocaleString()} records since the assessment: open them on GBIF`}
+                  onClick={(e) => e.stopPropagation()}>
+                  {compactCount(newObs)}
+                </a>
+              ) : <span title={`${newObs.toLocaleString()} records since the assessment`}>{compactCount(newObs)}</span>}
+          </td>
+          <td className="pl-1 pr-2 py-1.5 text-right text-xs tabular-nums text-zinc-600 dark:text-zinc-400 whitespace-nowrap">
+            {pct == null ? <span className="text-zinc-400">—</span> : `${pct < 1 && pct > 0 ? "<1" : Math.round(pct)}%`}
+          </td>
+        </>);
+      })()}
+      {isNewAssessments && (<>
+        <td className="px-1 py-1.5 text-right text-xs tabular-nums text-zinc-600 dark:text-zinc-400 whitespace-nowrap">
+          <LiteratureCount n={s.openalex_works} title={LITERATURE_LINK_NOTE.openalex} href={literatureLinkHref(s)} />
+        </td>
+        <td className="pl-1 pr-2 py-1.5 text-right text-xs tabular-nums text-zinc-600 dark:text-zinc-400 whitespace-nowrap">
+          <LiteratureCount n={s.bhl_works} title={LITERATURE_LINK_NOTE.bhl} href={literatureSearchUrl("bhl", s.scientific_name)} />
+        </td>
+      </>)}
       </>)}
       {!condensed && (<>
       {!isNewAssessments && (
@@ -335,8 +373,7 @@ export function SpeciesRow({ s, condensed = false }: { s: Species; condensed?: b
       )}
       </>)}
     </tr>
-    {/* Not under a condensed row: the list is beside something else then. */}
-    {selectedSpeciesKey === speciesKey && !condensed && (
+    {selectedSpeciesKey === speciesKey && (
       <tr data-one-species>
         <td colSpan={isNewAssessments ? 6 : showNewCounts ? 7 : 5} className="p-0 bg-zinc-50 dark:bg-zinc-800/30" style={{ width: 0 }}>
           <div style={{ width: 'var(--view-width, 100%)', maxWidth: '100%', transform: 'translateX(var(--scroll-left, 0px))' }}>

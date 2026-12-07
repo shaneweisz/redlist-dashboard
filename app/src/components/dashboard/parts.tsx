@@ -130,6 +130,9 @@ export const CHIP_CARD_COMPACT = "flex flex-col gap-1.5 bg-white dark:bg-zinc-90
 /** Whether the filter cards are drawn in a narrow column (the panes' charts
  *  pane), where a card has about 260px: set by FilterCharts, read by cards
  *  that size themselves for a wider page. */
+/** Compact cards two to a row, for a pane wide enough for two: an odd last
+ *  card takes its row. Added to a `grid grid-cols-1` of compact cards. */
+export const COMPACT_TWO_UP = "!grid-cols-2 [&>*:last-child:nth-child(odd)]:col-span-2";
 export const CompactChartsContext = React.createContext(false);
 export const useCompactCharts = () => React.useContext(CompactChartsContext);
 

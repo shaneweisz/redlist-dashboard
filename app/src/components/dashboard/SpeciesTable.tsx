@@ -18,12 +18,12 @@ import { SpeciesRow } from "@/components/dashboard/SpeciesRow";
 
 /** The species list: name search, starred toggle and (without the Filters
  *  column) the active filters above it, the sortable table, the pager. */
-/** `condensed`: the list alone (photo, name with its date, category, GBIF
- *  total) under sortable headings, with a small pager, for a narrow pane or
- *  beside the triage. */
+/** `condensed`: the same columns at a list's scale (two-line dates,
+ *  abbreviated counts) under sortable headings and over a small footer, with
+ *  nothing above the table: the panes' form. There an open species is its
+ *  own row with its detail below, in place of the other rows. */
 export function SpeciesTable({ condensed = false }: { condensed?: boolean } = {}) {
   const {
-    panesActive,
     PAGE_SIZE, anyFilterActive, assessedSpecies, clearAllActiveFilters, currentPage, filtersPanelShown,
     gbifRecordMode, handleSearch, handleSort, isNewAssessments, neTruncation, pageSize, paginatedSpecies,
     pinnedSpecies, searchFilter, selectedSpeciesKey, sortedSpecies, setCurrentPage, setGbifRecordMode, setPageSize, setShowOnlyStarred,
@@ -51,64 +51,119 @@ export function SpeciesTable({ condensed = false }: { condensed?: boolean } = {}
       </span>
     );
   };
-  // In the panes an open species is its own row with its detail below, in
-  // place of the rest of the table (and its pager); the row, clicked again,
-  // brings the table back.
-  const openOnly = panesActive && !condensed && selectedSpeciesKey != null;
-  const openSpecies = openOnly ? paginatedSpecies.find((p) => p.species_key === selectedSpeciesKey) ?? sortedSpecies.find((p) => p.species_key === selectedSpeciesKey) : undefined;
-  const rows = openOnly ? (openSpecies ? [openSpecies] : []) : paginatedSpecies;
   if (condensed) {
+    // An open species is its own row with its detail below, in place of the
+    // other rows and the pager; the row, clicked again, brings them back.
+    const openOnly = selectedSpeciesKey != null;
+    const openSpecies = openOnly ? paginatedSpecies.find((p) => p.species_key === selectedSpeciesKey) ?? sortedSpecies.find((p) => p.species_key === selectedSpeciesKey) : undefined;
+    const rows = openOnly ? (openSpecies ? [openSpecies] : []) : paginatedSpecies;
+    const columns = isNewAssessments ? 6 : showNewCounts ? 7 : 5;
+    const TH = "py-1.5 cursor-pointer hover:text-zinc-900 dark:hover:text-zinc-100 whitespace-nowrap";
     return (
       <div className="h-full flex flex-col min-h-0">
-        <div className={`flex-1 min-h-0 overflow-y-auto transition-opacity duration-150 ${speciesLoading && !singleSpeciesPreview ? "opacity-50" : ""}`}>
+        <div data-species-scroll className={`flex-1 min-h-0 overflow-y-auto transition-opacity duration-150 ${speciesLoading && !singleSpeciesPreview ? "opacity-50" : ""}`}>
           {speciesLoading && assessedSpecies.length === 0 && !singleSpeciesPreview ? (
             <div className="flex items-center justify-center py-12"><Spinner className="h-6 w-6" /></div>
           ) : (
             <table className="w-full table-fixed text-sm">
-              <colgroup><col />{!isNewAssessments && <col className="w-11" />}<col className="w-14" /><col className="w-14" /></colgroup>
-              {/* The same sorts and name filter as the full table's headings.
-                  */}
-              <thead className="sticky top-0 z-10 bg-zinc-50 dark:bg-zinc-800 text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 select-none">
+              <colgroup>
+                <col className="w-8" /><col />
+                {!isNewAssessments && <col className="w-12" />}
+                <col className="w-16" /><col className="w-16" />
+                {showNewCounts && <><col className="w-16" /><col className="w-16" /></>}
+                {isNewAssessments && <><col className="w-20" /><col className="w-16" /></>}
+              </colgroup>
+              {/* Every column of the full table, at the list's scale; the
+                  star heading is its Starred toggle, once anything is starred. */}
+              <thead className="sticky top-0 z-20 bg-zinc-50 dark:bg-zinc-800 text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 select-none">
                 <tr className="border-b border-zinc-200 dark:border-zinc-700">
+                  <th className="pl-2 py-1.5 text-center">
+                    {pinnedSpecies.length > 0 ? (
+                      <button type="button" onClick={() => setShowOnlyStarred(!showOnlyStarred)} aria-pressed={showOnlyStarred}
+                        title={showOnlyStarred ? "Showing starred species only: show all" : `Show only the ${pinnedSpecies.length.toLocaleString()} starred`}
+                        className={`block mx-auto rounded p-0.5 ${showOnlyStarred ? "text-amber-500" : "text-zinc-400 hover:text-amber-500"}`}>
+                        <svg className="w-3.5 h-3.5" fill={showOnlyStarred ? "currentColor" : "none"} stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" />
+                        </svg>
+                      </button>
+                    ) : (
+                      <svg className="w-3.5 h-3.5 mx-auto text-zinc-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-label="Starred">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" />
+                      </svg>
+                    )}
+                  </th>
                   <th className="px-2 py-1.5 text-left">Name</th>
                   {!isNewAssessments && (
-                    <th className="px-1 py-1.5 text-center cursor-pointer hover:text-zinc-900 dark:hover:text-zinc-100" title="Sort by category" onClick={(e) => handleSort("category", e)}>
+                    <th className={`px-1 text-center ${TH}`} title="Sort by category" onClick={(e) => handleSort("category", e)}>
                       Cat. <SortIndicator field="category" />
                     </th>
                   )}
-                  <th className="px-1 py-1.5 text-right cursor-pointer hover:text-zinc-900 dark:hover:text-zinc-100 whitespace-nowrap"
+                  <th className={`px-1 text-right ${TH}`}
                     title={isNewAssessments ? "Sort by the year described" : "Sort by assessment date"}
                     onClick={(e) => handleSort(isNewAssessments ? "describedYear" : "year", e)}>
                     {isNewAssessments ? "Descr." : "Date"} <SortIndicator field={isNewAssessments ? "describedYear" : "year"} />
                   </th>
-                  <th className="pl-1 pr-2 py-1.5 text-right cursor-pointer hover:text-zinc-900 dark:hover:text-zinc-100 whitespace-nowrap" title="Sort by total GBIF records" onClick={(e) => handleSort("totalGbif", e)}>
+                  <th className={`px-1 text-right ${TH}`} title="GBIF records in all: sort" onClick={(e) => handleSort("totalGbif", e)}>
                     GBIF <SortIndicator field="totalGbif" />
                   </th>
+                  {showNewCounts && (<>
+                    <th className={`px-1 text-right ${TH}`} title="GBIF records dated after the assessment date: sort" onClick={(e) => handleSort("newGbif", e)}>
+                      New <SortIndicator field="newGbif" />
+                    </th>
+                    <th className={`pl-1 pr-2 text-right ${TH}`} title="New records as a share of all: sort" onClick={(e) => handleSort("pctNewGbif", e)}>
+                      % New <SortIndicator field="pctNewGbif" />
+                    </th>
+                  </>)}
+                  {isNewAssessments && (<>
+                    <th className={`px-1 text-right ${TH}`} title={`${literatureColumnNote("openalex", DATA_VERSIONS.openalex)} Sort`} onClick={(e) => handleSort("openalexWorks", e)}>
+                      OpenAlex <SortIndicator field="openalexWorks" />
+                    </th>
+                    <th className={`pl-1 pr-2 text-right ${TH}`} title={`${literatureColumnNote("bhl", DATA_VERSIONS.bhl)} Sort`} onClick={(e) => handleSort("bhlWorks", e)}>
+                      BHL <SortIndicator field="bhlWorks" />
+                    </th>
+                  </>)}
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
-                {paginatedSpecies.map((s) => <SpeciesRow key={s.species_key} s={s} condensed />)}
-                {totalFiltered === 0 && !speciesLoading && (
-                  <tr><td colSpan={4} className="px-4 py-8 text-center text-zinc-500">No species found</td></tr>
+                {rows.map((s) => <SpeciesRow key={s.species_key} s={s} condensed />)}
+                {openOnly && rows.length === 0 && (
+                  <tr><td colSpan={columns} className="px-4 py-8 text-center text-sm text-zinc-500">
+                    {speciesLoading ? <Spinner className="h-5 w-5 mx-auto" /> : "This species is not in the current list. Clear a filter, or close it."}
+                  </td></tr>
+                )}
+                {!openOnly && totalFiltered === 0 && !speciesLoading && (
+                  <tr><td colSpan={columns} className="px-4 py-8 text-center text-zinc-500">No species found</td></tr>
                 )}
               </tbody>
             </table>
           )}
         </div>
-        {totalFiltered > 0 && (
-          <div className="shrink-0 flex items-center justify-between gap-2 px-2 py-1.5 border-t border-zinc-200 dark:border-zinc-800 text-xs text-zinc-500">
+        {totalFiltered > 0 && !openOnly && (
+          <div className="shrink-0 flex flex-wrap items-center gap-x-3 gap-y-1 px-2 py-1.5 border-t border-zinc-200 dark:border-zinc-800 text-xs text-zinc-500">
             <span className="tabular-nums whitespace-nowrap">
               {((currentPage - 1) * PAGE_SIZE + 1).toLocaleString()}-{Math.min(currentPage * PAGE_SIZE, totalFiltered).toLocaleString()} of {totalFiltered.toLocaleString()}
             </span>
+            <label className="flex items-center gap-1">
+              Rows
+              <select value={pageSize} onChange={(e) => { setPageSize(Number(e.target.value)); setCurrentPage(1); }}
+                className="rounded border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-1 py-0.5 text-xs text-zinc-700 dark:text-zinc-200">
+                {[10, 25, 50, 100].map((n) => <option key={n} value={n}>{n}</option>)}
+              </select>
+            </label>
+            {setGbifRecordMode && (
+              <span className="flex items-center gap-1.5">GBIF counts <GbifRecordModeToggle mode={gbifRecordMode} onChange={setGbifRecordMode} /></span>
+            )}
             {totalPages > 1 && (
-              <ChartPager
-                label={`${currentPage.toLocaleString()} / ${totalPages.toLocaleString()}`}
-                canPrev={currentPage > 1}
-                canNext={currentPage < totalPages}
-                onPrev={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                onNext={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                noun="page"
-              />
+              <span className="ml-auto">
+                <ChartPager
+                  label={`${currentPage.toLocaleString()} / ${totalPages.toLocaleString()}`}
+                  canPrev={currentPage > 1}
+                  canNext={currentPage < totalPages}
+                  onPrev={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                  onNext={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                  noun="page"
+                />
+              </span>
             )}
           </div>
         )}
@@ -126,7 +181,6 @@ export function SpeciesTable({ condensed = false }: { condensed?: boolean } = {}
           place, composing with the pills beside it — distinct from the page
           header's SpeciesSearchBar, which navigates elsewhere instead of
           narrowing here (see DebouncedSearchInput's own doc comment). */}
-      {!panesActive && (
       <div className="p-3 md:p-4 border-b border-zinc-200 dark:border-zinc-800 rounded-t-xl">
         <div className="flex flex-wrap items-center gap-2 md:gap-4">
           <div className="relative flex-1 min-w-[140px] max-w-md">
@@ -144,7 +198,7 @@ export function SpeciesTable({ condensed = false }: { condensed?: boolean } = {}
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
             </svg>
           </div>
-          {!filtersPanelShown && !panesActive && anyFilterActive && (
+          {!filtersPanelShown && anyFilterActive && (
             <button
               onClick={clearAllActiveFilters}
               title="Reset all filters and the selected taxon, and go back to assessed species"
@@ -171,8 +225,7 @@ export function SpeciesTable({ condensed = false }: { condensed?: boolean } = {}
               <span className="hidden sm:inline">Starred</span> ({pinnedSpecies.length})
             </button>
           )}
-          {!filtersPanelShown && !panesActive && <ActiveFilterChips grouped={false} />}
-          {!panesActive && (
+          {!filtersPanelShown && <ActiveFilterChips grouped={false} />}
           <span className="ml-auto text-sm md:text-base font-semibold text-zinc-700 dark:text-zinc-300 tabular-nums flex items-center gap-2">
             {speciesLoading && totalFiltered === 0 && !singleSpeciesPreview ? (
               <Spinner className="h-4 w-4" />
@@ -181,10 +234,8 @@ export function SpeciesTable({ condensed = false }: { condensed?: boolean } = {}
               <>{totalFiltered.toLocaleString()} species</>
             )}
           </span>
-          )}
         </div>
       </div>
-      )}
 
       {/* Species table */}
       {speciesLoading && assessedSpecies.length === 0 && !singleSpeciesPreview ? (
@@ -312,23 +363,11 @@ export function SpeciesTable({ condensed = false }: { condensed?: boolean } = {}
                 <>
             <tr>
               <th rowSpan={gbifHeadRows} className="border-b border-zinc-200 dark:border-zinc-700 sticky left-0 z-10 bg-zinc-50 dark:bg-zinc-800 px-2 py-3 text-center text-sm font-bold text-zinc-600 dark:text-zinc-300 w-10">
-                {/* In the panes the row above the table is gone: its Starred
-                    toggle is this column's heading, once anything is starred. */}
-                {panesActive && pinnedSpecies.length > 0 ? (
-                  <button type="button" onClick={() => setShowOnlyStarred(!showOnlyStarred)} aria-pressed={showOnlyStarred}
-                    title={showOnlyStarred ? "Showing starred species only: show all" : `Show only the ${pinnedSpecies.length.toLocaleString()} starred`}
-                    className={`block mx-auto rounded p-0.5 ${showOnlyStarred ? "text-amber-500" : "text-zinc-400 hover:text-amber-500"}`}>
-                    <svg className="w-4 h-4" fill={showOnlyStarred ? "currentColor" : "none"} stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" />
-                    </svg>
-                  </button>
-                ) : (
                 <svg className="w-4 h-4 mx-auto text-zinc-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" />
                 </svg>
-                )}
               </th>
-              <th rowSpan={gbifHeadRows} className={`border-b border-zinc-200 dark:border-zinc-700 sticky left-[40px] z-10 bg-zinc-50 dark:bg-zinc-800 px-2 md:px-4 text-left text-sm font-bold text-zinc-600 dark:text-zinc-300 ${panesActive ? "py-2" : "py-3"}`}>
+              <th rowSpan={gbifHeadRows} className="border-b border-zinc-200 dark:border-zinc-700 sticky left-[40px] z-10 bg-zinc-50 dark:bg-zinc-800 px-2 md:px-4 py-3 text-left text-sm font-bold text-zinc-600 dark:text-zinc-300">
                 Species
               </th>
               {!isNewAssessments && (
@@ -386,15 +425,8 @@ export function SpeciesTable({ condensed = false }: { condensed?: boolean } = {}
             })()}
           </thead>
           <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
-            {rows.map((s) => <SpeciesRow key={s.species_key} s={s} />)}
-            {openOnly && rows.length === 0 && (
-              <tr>
-                <td colSpan={isNewAssessments ? 6 : showNewCounts ? 7 : 5} className="px-4 py-8 text-center text-sm text-zinc-500">
-                  {speciesLoading ? <Spinner className="h-5 w-5 mx-auto" /> : "This species is not in the current list. Clear a filter, or close it."}
-                </td>
-              </tr>
-            )}
-            {!openOnly && totalFiltered === 0 && !speciesLoading && (
+            {paginatedSpecies.map((s) => <SpeciesRow key={s.species_key} s={s} />)}
+            {totalFiltered === 0 && !speciesLoading && (
               <tr>
                 <td colSpan={isNewAssessments ? 6 : showNewCounts ? 7 : 5} className="px-4 py-8 text-center text-zinc-500">
                   No species found
@@ -407,7 +439,7 @@ export function SpeciesTable({ condensed = false }: { condensed?: boolean } = {}
       </div>
 
       {/* Pagination */}
-      {totalFiltered > 0 && !openOnly && (
+      {totalFiltered > 0 && (
         <div className="flex flex-col sm:flex-row items-center justify-between px-3 md:px-4 py-3 border-t border-zinc-200 dark:border-zinc-800 gap-2">
           <div className="flex items-center gap-3">
             <div className="text-xs md:text-sm text-zinc-500">

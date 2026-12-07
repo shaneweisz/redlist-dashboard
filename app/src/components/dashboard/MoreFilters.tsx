@@ -6,7 +6,7 @@ import { ChartChip, chartControlClass } from "@/components/redlist/chart-control
 
 import { chipSelection, type Species } from "@/lib/dashboard/values";
 import {
-  CHIP_CARD, CHIP_CARD_COMPACT, CHIP_CARD_TITLE, FilterBarChart, MOVEMENT_CHIPS, REALM_CHIPS, Spinner, TREND_CHIPS,
+  CHIP_CARD, CHIP_CARD_COMPACT, COMPACT_TWO_UP, CHIP_CARD_TITLE, FilterBarChart, MOVEMENT_CHIPS, REALM_CHIPS, Spinner, TREND_CHIPS,
 } from "@/components/dashboard/parts";
 import { MoreFiltersTriageCard } from "@/components/dashboard/Triage";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
@@ -20,7 +20,8 @@ import { TaxonomicRevisionCard } from "@/components/dashboard/TaxonomicRevisionC
 /** What the More Filters bar opens: growth form, realm, movement and trend,
  *  criteria and number of assessments, habitat and threats, the two
  *  reconciliation cards, and the triage where there is no sidebar for it. */
-export function MoreFilters({ compact = false }: { compact?: boolean } = {}) {
+export function MoreFilters({ compact = false, twoUp = false }: { compact?: boolean; twoUp?: boolean } = {}) {
+  const two = twoUp ? COMPACT_TWO_UP : "";
   const {
     assessedSpecies, assessmentCountData, barHover, growthFormCounts, handleAssessmentCountClick,
     handleReassessedClick, hoverEnter, hoverLeave, isNewAssessments, isReassessedSelected, isSingleSpecies,
@@ -75,7 +76,7 @@ export function MoreFilters({ compact = false }: { compact?: boolean } = {}) {
 
         {/* Realm, Movement, and Trend as three columns in one row. Plain
             single-select chips (cmd/ctrl-click adds to the selection). */}
-        <div className={`grid grid-cols-1 ${compact ? "" : "md:grid-cols-3"} gap-3`}>
+        <div className={`grid grid-cols-1 ${compact ? two : "md:grid-cols-3"} ${compact ? "gap-2" : "gap-3"}`}>
           {/* Realm */}
           <div className={compact ? CHIP_CARD_COMPACT : CHIP_CARD}>
             <span className={CHIP_CARD_TITLE}>Realm</span>
@@ -154,7 +155,7 @@ export function MoreFilters({ compact = false }: { compact?: boolean } = {}) {
         </div>
 
         {/* Assessment Criteria alongside Number of Assessments. */}
-        <div className={`grid grid-cols-1 ${compact ? "" : "md:grid-cols-2"} gap-3`}>
+        <div className={`grid grid-cols-1 ${compact ? two : "md:grid-cols-2"} ${compact ? "gap-2" : "gap-3"}`}>
           {/* Criteria — top-level A-E bar chart (see criteriaCard);
               clicking a bar both selects it as a filter AND expands
               its next level below (number -> sub-clause -> roman
@@ -222,7 +223,7 @@ export function MoreFilters({ compact = false }: { compact?: boolean } = {}) {
         </div>
 
         {/* Habitat alongside Threats. */}
-        <div className={`grid grid-cols-1 ${compact ? "" : "md:grid-cols-2"} gap-3`}>
+        <div className={`grid grid-cols-1 ${compact ? two : "md:grid-cols-2"} ${compact ? "gap-2" : "gap-3"}`}>
           <HabitatCard />
           <ThreatsCard />
         </div>
@@ -231,7 +232,7 @@ export function MoreFilters({ compact = false }: { compact?: boolean } = {}) {
             name was matched to CoL for GBIF's counts, and where CoL's
             taxonomy differs from the Red List's (assessed-only: an NE
             row has no assessment to differ from). */}
-        <div className={`grid grid-cols-1 ${compact ? "" : "md:grid-cols-2"} gap-3`}>
+        <div className={`grid grid-cols-1 ${compact ? two : "md:grid-cols-2"} ${compact ? "gap-2" : "gap-3"}`}>
           <GbifMatchCard />
           {!isNewAssessments && <TaxonomicRevisionCard />}
         </div>
