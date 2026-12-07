@@ -20,8 +20,13 @@ export function usePanes(input: DashboardFiltersState & DashboardSpeciesState) {
   /** Expanding the charts takes the room from an open species, which closes. */
   const setChartsExpanded = (expanded: boolean) => {
     if (expanded && speciesOpen) setSelectedSpeciesKey(null);
+    if (expanded) setChartsRail(false);
     setChartsWanted(expanded);
   };
+  /** The charts folded to a rail at the left: only ever by its own buttons,
+   *  so it stays as it is while species open and close. */
+  const [chartsRailWanted, setChartsRail] = useState(false);
+  const chartsRail = chartsRailWanted && !chartsExpanded;
   /** Gives the species list the room: the charts collapse, an open species closes. */
   const expandSpecies = () => {
     if (speciesOpen) setSelectedSpeciesKey(null);
@@ -44,7 +49,7 @@ export function usePanes(input: DashboardFiltersState & DashboardSpeciesState) {
   // The triage is drawn in the species pane while that pane has the room:
   // only then is a hover elsewhere worth previewing on it.
   const panesTriageVisible = panesActive && speciesView === "triage" && !speciesOpen && !chartsExpanded;
-  return { chartsExpanded, setChartsExpanded, expandSpecies, speciesView, setSpeciesView, panesTriageVisible };
+  return { chartsExpanded, setChartsExpanded, chartsRail, setChartsRail, expandSpecies, speciesView, setSpeciesView, panesTriageVisible };
 }
 
 export type PanesHookState = ReturnType<typeof usePanes>;

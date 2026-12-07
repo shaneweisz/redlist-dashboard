@@ -38,6 +38,20 @@ describe("paneSizes with the charts expanded", () => {
   });
 });
 
+describe("paneSizes with the charts folded to a rail", () => {
+  it("leaves the room to the species list", () => {
+    expect(paneSizes(false, false, true)).toEqual({ charts: "rail", species: "large", one: "absent" });
+  });
+
+  it("leaves the room to an open species", () => {
+    expect(paneSizes(true, false, true)).toEqual({ charts: "rail", species: "narrow", one: "large" });
+  });
+
+  it("gives way to expanded charts", () => {
+    expect(paneSizes(false, true, true).charts).toBe("large");
+  });
+});
+
 describe("PANES_QUERY", () => {
   it("is the minimum width as a media query", () => {
     expect(PANES_QUERY).toBe(`(min-width: ${PANES_MIN_WIDTH}px)`);
