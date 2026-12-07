@@ -4,6 +4,7 @@ import { gbifOccurrenceParams, gbifTaxonKeysForGroup } from "@/lib/gbif";
 import { gbifJson } from "@/lib/gbif-fetch";
 import { liveGbifKeys, setKeys } from "@/lib/gbif-live-keys";
 import { GBIF_RECORDS_PARAM, parseGbifRecordMode } from "@/lib/gbif-records";
+import { apiError } from "@/lib/api-response";
 
 interface CountryStats {
   [countryCode: string]: {
@@ -79,10 +80,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({ stats, cached: false }, { headers: CACHE_1H });
   } catch (error) {
-    console.error("Error fetching country stats:", error);
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Unknown error" },
-      { status: 502 }
-    );
+    // Reported and answered without a cache header, so the next request asks again.
+    return apiError("country/stats", error, { message: "Could not load country stats from GBIF", status: 502 });
   }
 }

@@ -1,0 +1,143 @@
+/**
+ * How an occurrence record is drawn and dated: which records have a position,
+ * which are newer than the assessment, what colour a date gets, and the ring a
+ * stated GPS uncertainty makes on the ground.
+ *
+ * Pure, so the map component can stay a component and these can be tested
+ * without loading it. Typed against the few fields each function reads rather
+ * than the whole record, so nothing here depends on a component's types.
+ */
+import { uncertaintyCircle } from "./georeferences";
+
+type Positioned = { geometry: { type: "Point"; coordinates: [number, number] } | null };
+
+/** A record GBIF has coordinates for, i.e. one the map can actually draw. */
+export function hasPosition<T extends Positioned>(o: T): o is T & { geometry: NonNullable<T["geometry"]> } {
+  return o.geometry != null;
+}
+
+/** A metres value for display, e.g. in the custom-uncertainty badge. */
+export function formatUncertainty(meters: number): string {
+  if (meters >= 1000) {
+    const km = meters / 1000;
+    return `${Number.isInteger(km) ? km : km.toFixed(1)}km`;
+  }
+  return `${meters}m`;
+}
+
+/**
+ * The widest radius drawn as a ring, in metres.
+ *
+ * GBIF carries figures in the thousands of kilometres — a country or a province
+ * recorded as a point, with its own extent as the uncertainty. There is nothing
+ * to draw for those: `uncertaintyCircle` offsets degrees about a centre, which
+ * stops meaning anything long before a continent, and a ring that wraps the
+ * globe is a shape over the whole map rather than a fact about one record. So
+ * they are left off and counted in the note under the toggle instead — which is
+ * the more useful form anyway, since "this record's radius is 2,000km" is a
+ * verdict on the record, not something you need to see to scale.
+ *
+ * 500km is well past any GPS reading and past the widest preset in the
+ * uncertainty filter (50km), so nothing an assessor is weighing point by point
+ * falls foul of it.
+ */
+export const UNCERTAINTY_RING_MAX_M = 500_000;
+
+/** Whether a stated figure is one there's a ring to draw for. */
+export function isDrawableUncertainty(metres: number | null | undefined): metres is number {
+  return metres != null && metres > 0 && metres <= UNCERTAINTY_RING_MAX_M;
+}
+
+/**
+ * Each record's stated GPS uncertainty as a ring on the ground.
+ *
+ * Only the records that state one: a record with no figure gets no ring, which
+ * is why the toggle says how many of them there are. An absent radius means
+ * nobody wrote the precision down, not that the point is exact, and a map that
+ * drew nothing for both cases would say the opposite.
+ *
+ * 36 segments, not the 64 `uncertaintyCircle` defaults to. A georeference is one
+ * circle an assessor is placing by hand and wants smooth; these are up to a few
+ * thousand at once, most of them a few pixels across, where the extra vertices
+ * cost more than they show.
+ */
+export function buildUncertaintyRings(
+  panelOccurrences: readonly (Positioned & {
+    properties: { gbifID: number; coordinateUncertaintyInMeters?: number | null };
+  })[]
+): GeoJSON.FeatureCollection {
+  const features: GeoJSON.Feature[] = [];
+  for (const o of panelOccurrences) {
+    if (!hasPosition(o)) continue;
+    const metres = o.properties.coordinateUncertaintyInMeters;
+    if (!isDrawableUncertainty(metres)) continue;
+    const [lon, lat] = o.geometry.coordinates;
+    features.push({
+      type: "Feature",
+      properties: { gbifID: o.properties.gbifID },
+      geometry: uncertaintyCircle(lat, lon, metres, 36),
+    });
+  }
+  return { type: "FeatureCollection", features };
+}
+
+/**
+ * Whether a record is "new": recorded after the assessment date. The full date
+ * is compared when the record has one, the year otherwise.
+ */
+export function isAfterAssessment(
+  eventDate: string | undefined | null,
+  year: number | undefined | null,
+  assessmentDate: string | undefined | null,
+  assessmentYear: number | undefined | null,
+): boolean {
+  if (!assessmentDate) return true;
+  if (eventDate) {
+    return new Date(eventDate) > new Date(assessmentDate);
+  }
+  if (year != null && assessmentYear != null) {
+    return year > assessmentYear;
+  }
+  return false;
+}
+
+/** An eventDate (or a bare year) as a timestamp, for placing it on the colour scale. */
+export function dateToNumeric(eventDate?: string | null, year?: number | null): number | null {
+  if (eventDate) {
+    const ts = new Date(eventDate).getTime();
+    if (!isNaN(ts)) return ts;
+  }
+  if (year != null) return new Date(year, 0, 1).getTime();
+  return null;
+}
+
+/**
+ * A comparable yyyy-mm-dd key for the date-range filter: the full eventDate
+ * when there is one, otherwise Jan 1 of `year` (the fallback the split view's
+ * before/after partition uses). A record with neither can't be placed in a
+ * date window, so it has no key and is left out whenever the filter is active.
+ */
+export function occurrenceDateKey(o: { properties: { eventDate?: string; year?: number | null } }): string | null {
+  const e = o.properties.eventDate;
+  if (e && e.length >= 10) return e.slice(0, 10);
+  if (o.properties.year != null) return `${String(o.properties.year).padStart(4, "0")}-01-01`;
+  return null;
+}
+
+// A fixed, absolute scale, so the same year is the same colour on every
+// species' map: a continuous hue from orange-red (20) to green (130), anchored
+// so the last twenty years span the whole of it.
+const COLOR_SCALE_MIN_YEAR = new Date().getFullYear() - 20;
+const COLOR_SCALE_MAX_YEAR = new Date().getFullYear();
+const COLOR_SCALE_MIN_TS = new Date(COLOR_SCALE_MIN_YEAR, 0, 1).getTime();
+const COLOR_SCALE_MAX_TS = new Date(COLOR_SCALE_MAX_YEAR, 0, 1).getTime();
+
+/** A date's colour on that scale. Anything older than twenty years is orange-red. */
+export function dateToColor(dateNum: number): { stroke: string; fill: string } {
+  const t = Math.max(0, Math.min(1, (dateNum - COLOR_SCALE_MIN_TS) / (COLOR_SCALE_MAX_TS - COLOR_SCALE_MIN_TS)));
+  const hue = Math.round(20 + t * 110);
+  return {
+    stroke: `hsl(${hue}, 75%, 30%)`,
+    fill: `hsl(${hue}, 75%, 50%)`,
+  };
+}

@@ -6,8 +6,8 @@
  * Protected areas, tree cover loss and its drivers, IUCN habitat classes,
  * ecoregions and GBIF sampling effort are about the ground, not about any
  * species, so they behave the same on every map that draws them: the species
- * map, and /map, which asks of a place what the species map asks of a record.
- * They lived inside the species map until /map wanted them too, and a second
+ * map, and /mapping, which asks of a place what the species map asks of a record.
+ * They lived inside the species map until /mapping wanted them too, and a second
  * copy would have drifted from the first the first time either was fixed.
  *
  * This holds which layers are on and the answers a left click got from them.
@@ -86,7 +86,7 @@ export function useMapOverlays({
    * How finely WDPA is asked to draw a clicked boundary, in degrees. Left to
    * the service it follows the screen's pixel size, which is right for an
    * outline that is only drawn; a boundary that will be *searched* wants the
-   * same shape whoever asks — see /map.
+   * same shape whoever asks — see /mapping.
    */
   areaBoundaryOffset?: number;
 }) {

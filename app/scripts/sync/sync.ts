@@ -94,6 +94,10 @@ export async function sync(opts: { from?: Stage; skipCompare?: boolean; baseline
   const manifest: Record<string, unknown> = { built_at: new Date().toISOString(), commit: git("rev-parse", "HEAD"),
     dirty: git("status", "--porcelain", "--", "scripts", "src").length > 0, ...(from > 0 ? { from: opts.from } : {}) };
   console.log(`sync ${manifest.built_at} at ${String(manifest.commit).slice(0, 8)}${manifest.dirty ? " (uncommitted changes)" : ""}`);
+  // Before anything is built: a run that stops part-way must not leave an earlier
+  // run's passing sync.json beside its half-rewritten files (--from keeps publish/).
+  // publish.ts uploads only a manifest whose status is "passed".
+  writeManifest(T.syncJson, manifest, "running");
 
   let done = step("inputs");
   const col = await ensureColInputs();
@@ -213,19 +217,19 @@ export async function sync(opts: { from?: Stage; skipCompare?: boolean; baseline
   const versions = buildVersions(manifest as Parameters<typeof buildVersions>[0]);
   manifest.fixtures = { cases: MATCHING_CASES.length, failed: failed.map((c) => ({ name: c.name, kind: failureKind(c, versions) })) };
   if (failed.length > 0) {
-    writeManifest(T.syncJson, manifest);
+    writeManifest(T.syncJson, manifest, "failed");
     throw new Error(`sync: ${failed.length} matching fixtures fail:\n  ${failed.map((c) => `${c.name}: ${mismatches(c, obs.get(c.name)!).join("; ")}\n    ${failureKind(c, versions)}`).join("\n  ")}`);
   }
   // Every rule the link applied needs a named case to read it by.
   const uncovered = uncoveredRules(MATCHING_CASES, await rulesInBuild(conn, PUBLISH_DIR));
   if (uncovered.length > 0) {
-    writeManifest(T.syncJson, manifest);
+    writeManifest(T.syncJson, manifest, "failed");
     throw new Error(`sync: link rules with no matching fixture (add a species to fixtures/matching.ts):\n  ${uncovered.join("\n  ")}`);
   }
   const groupMismatches = await specialistGroupMismatches(conn, T);
   manifest.specialist_groups = { mismatches: groupMismatches };
   if (groupMismatches.length > 0) {
-    writeManifest(T.syncJson, manifest);
+    writeManifest(T.syncJson, manifest, "failed");
     throw new Error(`sync: specialist_group_species disagrees with taxonomy-sql.ts's remits:\n  ${groupMismatches.join("\n  ")}`);
   }
   console.log("   specialist_group_species agrees with taxonomy-sql.ts's remits for every Specialist Group");
@@ -243,7 +247,7 @@ export async function sync(opts: { from?: Stage; skipCompare?: boolean; baseline
   process.stderr.write(tests.stderr ?? "");
   manifest.data_tests = { files: DATA_TESTS, passed: tests.status === 0 };
   if (tests.status !== 0) {
-    writeManifest(T.syncJson, manifest);
+    writeManifest(T.syncJson, manifest, "failed");
     throw new Error("sync: the data tests fail against this build (output above)");
   }
   if (!opts.skipCompare) {
@@ -255,7 +259,7 @@ export async function sync(opts: { from?: Stage; skipCompare?: boolean; baseline
   }
   done();
 
-  writeManifest(T.syncJson, manifest);
+  writeManifest(T.syncJson, manifest, "passed");
   console.log(`\nBuilt ${PUBLISH_DIR}. Review the report, then: npm run sync:publish`);
 }
 
@@ -298,7 +302,12 @@ async function gbifMatcherSha(): Promise<string> {
   } catch { return "unknown"; }
 }
 
-function writeManifest(file: string, manifest: Record<string, unknown>): void {
+/**
+ * Write sync.json with the run's status: "running" from its first moment,
+ * "failed" where a check stops it, "passed" only once every check has.
+ */
+function writeManifest(file: string, manifest: Record<string, unknown>, status: "running" | "failed" | "passed"): void {
+  manifest.status = status;
   fs.writeFileSync(file, JSON.stringify(manifest, null, 2) + "\n");
 }
 

@@ -22,7 +22,7 @@ import { canonicalizeTaxonId, mapTaxonId } from "@/lib/data/taxonomy-constants";
 import { dedupeByRowKey, pickTaxa } from "@/lib/search-shards/rank";
 import { getTaxaSummary, getColRevisions, type CreditSource, type HistoryMap } from "@/lib/data/species-store";
 import { isDynamicNodeId, dynamicNodeFilter, buildDynamicNodeId, rankOrderFor, isLiveDrilldownNode, type DynamicRank, type DynamicSegment } from "@/lib/dynamic-taxon";
-import { filterToSql, GENUS_SQL } from "@/lib/taxonomy-sql";
+import { filterToSql, sqlLit, GENUS_SQL } from "@/lib/taxonomy-sql";
 import { sisRowKey, colRowKey, speciesRowKey, type SpeciesRowKey } from "@/lib/species-row-key";
 
 const DATA_DIR = path.join(process.cwd(), "data", "sync");
@@ -48,7 +48,7 @@ export function parquetUri(name: string): string {
  */
 export function assessedSource(region?: string | null): string {
   if (!region) return `read_parquet('${parquetUri("assessed.parquet")}')`;
-  return `(SELECT * EXCLUDE (region) FROM read_parquet('${parquetUri("regional-assessed.parquet")}') WHERE region = '${region.replace(/'/g, "''")}')`;
+  return `(SELECT * EXCLUDE (region) FROM read_parquet('${parquetUri("regional-assessed.parquet")}') WHERE region = ${sqlLit(region)})`;
 }
 
 let connPromise: Promise<DuckDBConnection> | null = null;
@@ -68,7 +68,9 @@ export async function getConn(): Promise<DuckDBConnection> {
         `);
       }
       return conn;
-    })();
+      // Forgotten on failure (as the helper tables below are), so one failed
+      // set-up doesn't leave every later query in this container rejecting.
+    })().catch((e) => { connPromise = null; throw e; });
   }
   return connPromise;
 }
@@ -791,22 +793,21 @@ export async function searchSpecies(query: string, limit = 10): Promise<SearchRe
   // reassessments (sis id), NE → new-assessments/its own node — and carries the matched synonym
   // for the UI. Graceful no-op if the index isn't in this sync prefix.
   const synUri = parquetUri("synonym-index.parquet");
-  const synLo = `'${query.toLowerCase().replace(/'/g, "''")}'`;
   const need = lim - fast.length;
   const synCols = `synonym_name, accepted_name, accepted_col_id, taxon_group, sis_id, category`;
   try {
     let synRows = (await conn.runAndReadAll(
       `SELECT ${synCols} FROM read_parquet('${synUri}')
-       WHERE synonym_name_lower >= ${synLo} AND synonym_name_lower < ${synLo} || chr(1114111)
-       ORDER BY synonym_name_lower LIMIT ${need * 3 + 5}`, {})).getRowObjects();
+       WHERE synonym_name_lower >= $q AND synonym_name_lower < $q || chr(1114111)
+       ORDER BY synonym_name_lower LIMIT ${need * 3 + 5}`, { q: query.toLowerCase() })).getRowObjects();
     // Substring backstop (the query appears mid-name, not as a prefix) full-scans the whole
     // 77MB index over R2 with no pruning, so only fall back to it when the prefix-range found
     // nothing at all — not merely when it returned fewer than `need`.
     if (synRows.length === 0) {
       synRows = (await conn.runAndReadAll(
         `SELECT ${synCols} FROM read_parquet('${synUri}')
-         WHERE synonym_name_lower LIKE '%' || ${synLo} || '%' AND synonym_name_lower NOT LIKE ${synLo} || '%'
-         ORDER BY synonym_name_lower LIMIT ${need * 3 + 5}`, {})).getRowObjects();
+         WHERE synonym_name_lower LIKE '%' || $q || '%' AND synonym_name_lower NOT LIKE $q || '%'
+         ORDER BY synonym_name_lower LIMIT ${need * 3 + 5}`, { q: query.toLowerCase() })).getRowObjects();
     }
     // synonym-index.parquet carries no lineage columns, so NE hits get theirs (and with it
     // their node_id) from one follow-up lookup below rather than a per-row query.
@@ -1000,7 +1001,7 @@ export async function getUnassessedByGbifKeys(keys: readonly string[]): Promise<
 > {
   if (!keys.length) return [];
   const conn = await getConn();
-  const list = keys.map((k) => `'${String(k).replace(/'/g, "''")}'`).join(",");
+  const list = keys.map((k) => sqlLit(String(k))).join(",");
   const rows = (
     await conn.runAndReadAll(`
       SELECT gbif_species_key, scientific_name, common_name, taxon_group, class_name
@@ -1037,7 +1038,7 @@ export async function getAssessedByGbifKeys(keys: readonly string[]): Promise<
 > {
   if (!keys.length) return [];
   const conn = await getConn();
-  const list = keys.map((k) => `'${String(k).replace(/'/g, "''")}'`).join(",");
+  const list = keys.map((k) => sqlLit(String(k))).join(",");
   const rows = (
     await conn.runAndReadAll(`
       SELECT id, gbif_species_key, scientific_name, common_name, taxon_group,
@@ -1210,45 +1211,6 @@ function historyRow(pa: Record<string, unknown>): PreviousAssessment {
     contributors: (pa.contributors as string) ?? null,
     institutions: (pa.institutions as string) ?? null,
   });
-}
-
-// ─── CoL backbone: arbitrary-rank species listing (#271, Phase 3) ────────────
-
-export interface BackboneSpecies { col_id: string; scientific_name: string; }
-
-// All CoL accepted species under any taxon, matched at ANY rank (kingdom →
-// genus) against the denormalized lineage — e.g. ?taxon=Felidae lists every cat
-// species in the tree of life, most of them Not Evaluated. The hand-curated tree
-// can only drill into predefined nodes; this works for any taxon CoL knows.
-// (Uses the denormalized lineage columns, not the parent_id chain — the raw CoL
-// parent tree skips/collapses ranks, so lineage is the reliable basis.)
-export async function getSpeciesUnder(taxon: string, limit = 50): Promise<{
-  taxon: string; matched_rank: string | null; total: number; sample: BackboneSpecies[];
-}> {
-  const conn = await getConn();
-  const sp = `read_parquet('${parquetUri("species/**/*.parquet")}', hive_partitioning=true)`;
-  const t = taxon.toLowerCase();
-  // Arbitrary-rank lineage match over the extant universe. species/ is partitioned by
-  // taxon_group, not by clade, so an arbitrary rank can't prune — it full-scans. (This
-  // is a power-user endpoint not wired into the UI; the hot path is querySpecies.)
-  const where = `$t IN (kingdom, phylum, class_name, order_name, family, genus) AND described`;
-  const params: Record<string, string> = { t };
-  const lim = Math.min(Math.max(limit, 1), 200);
-  const head = (await conn.runAndReadAll(
-    `SELECT count(*) AS total,
-            min(CASE WHEN genus=$t THEN 'genus' WHEN family=$t THEN 'family' WHEN order_name=$t THEN 'order'
-                     WHEN class_name=$t THEN 'class' WHEN phylum=$t THEN 'phylum' WHEN kingdom=$t THEN 'kingdom' END) AS matched_rank
-     FROM ${sp} WHERE ${where}`, params,
-  )).getRowObjects();
-  const total = Number(head[0].total);
-  if (total === 0) return { taxon, matched_rank: null, total: 0, sample: [] };
-  const rows = (await conn.runAndReadAll(
-    `SELECT col_id, scientific_name FROM ${sp} WHERE ${where} ORDER BY scientific_name LIMIT ${lim}`, params,
-  )).getRowObjects();
-  return {
-    taxon, matched_rank: (head[0].matched_rank as string) ?? null, total,
-    sample: rows.map((r) => ({ col_id: String(r.col_id), scientific_name: String(r.scientific_name) })),
-  };
 }
 
 // ─── Higher-rank taxon suggestions (search-bar autocomplete) ─────────────────

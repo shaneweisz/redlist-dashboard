@@ -23,6 +23,7 @@ import {
   nearbyPointsUrl,
   type NearbyPoint,
 } from "@/lib/mapping/nearby-species";
+import { apiError } from "@/lib/api-response";
 
 interface GbifOccurrence {
   key?: number;
@@ -127,8 +128,7 @@ export async function GET(request: NextRequest) {
       { headers: CACHE_1H }
     );
   } catch (error) {
-    console.error("Nearby points lookup failed", error);
-    const message = error instanceof Error ? error.message : "Unknown error";
-    return NextResponse.json({ error: `Nearby points lookup failed: ${message}` }, { status: 502 });
+    // Reported and answered without a cache header, so the next request asks again.
+    return apiError("nearby-species/points", error, { message: "Nearby points lookup failed", status: 502 });
   }
 }

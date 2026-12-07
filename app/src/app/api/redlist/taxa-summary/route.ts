@@ -7,6 +7,7 @@ import { CACHE_1H } from "@/lib/cache-headers";
 import { parseRegion, REGION_PARAM } from "@/lib/region-scope";
 import { GBIF_RECORD_MODES, GBIF_RECORDS_PARAM, parseGbifRecordMode, type GbifRecordMode } from "@/lib/gbif-records";
 import type { TaxaSummaryRow } from "@/lib/data/species-store";
+import { apiError } from "@/lib/api-response";
 
 interface TaxonSummary {
   id: string;
@@ -264,11 +265,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({ taxa, scoped }, { headers: CACHE_1H });
   } catch (error) {
-    console.error("Taxa summary error:", error);
-    const message = error instanceof Error ? error.message : "Unknown error";
-    return NextResponse.json(
-      { error: `Taxa summary failed: ${message}` },
-      { status: 500 }
-    );
+    // Reported and answered without a cache header, so the next request asks again.
+    return apiError("taxa-summary", error, { message: "Taxa summary failed" });
   }
 }

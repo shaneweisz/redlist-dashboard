@@ -249,4 +249,21 @@ describe("GET /api/literature", () => {
     );
     expect(response.headers.get("Cache-Control")).toBe("public, s-maxage=3600");
   });
+
+  it("leaves the edge cache header off a timeline a source failed to contribute to", async () => {
+    // The pool is kept ten minutes in memory when degraded; an hour at the edge
+    // would serve the gap to everyone long after the source recovered.
+    stubSources({ openAlexStatus: 500 });
+    const response = await GET(
+      new NextRequest("http://localhost/api/literature?scientificName=Panthera%20leo"),
+    );
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Cache-Control")).toBeUndefined();
+  });
+
+  it("rejects a name too long to be one", async () => {
+    stubSources();
+    const { status } = await get(`scientificName=${"a".repeat(201)}`);
+    expect(status).toBe(400);
+  });
 });

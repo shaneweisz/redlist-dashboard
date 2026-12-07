@@ -1,6 +1,6 @@
 import { emptyGbifRanges } from "@/lib/gbif-records";
 import { describe, it, expect } from "vitest";
-import { parseParams, buildQs, mergeParamsIntoSearch, OWN_PARAM_NAMES, SPECIES_SCOPED_RESET, scopeAppliesTo } from "../useFilterParams";
+import { parseParams, buildQs, mergeParamsIntoSearch, OWN_PARAM_NAMES, SPECIES_SCOPED_RESET, scopeAppliesTo, clearedFilters, viewSwitchReset, VIEW_SWITCH_KEEPS, filterKey } from "../useFilterParams";
 import { ALL_HABITAT_SEASONS, ALL_HABITAT_IMPORTANCE, ALL_HABITAT_SUITABILITY } from "../../lib/habitat-filter";
 
 describe("parseParams", () => {
@@ -1241,5 +1241,93 @@ describe("region scope by layout", () => {
     expect(scopeAppliesTo("ssc")).toBe(false);
     expect(scopeAppliesTo("country")).toBe(false);
     expect(scopeAppliesTo("table1a")).toBe(false);
+  });
+});
+
+// A link with every kind of filter set, for the resets below.
+const FILTERED = "?taxa=mammals&categories=CR&years=10-20+years&countries=BR&threats=5&threatsScope=all"
+  + "&colMatch=flagged&colReasons=lumped&match=flagged&outdated=yes&sort=category&sort2=totalGbif"
+  + "&habitat=1&endemics=1&assessors=Smith&search=leo&species=sis-1&tab=redlist&tbox=1,2,3,4";
+
+describe("clearedFilters", () => {
+  it("leaves no filter in the URL when applied over a filtered state", () => {
+    const cleared = { ...parseParams(FILTERED), ...clearedFilters() };
+    expect(buildQs(cleared)).toBe("?taxa=mammals");
+  });
+
+  it("puts every filter back to what an empty URL parses to", () => {
+    const empty = parseParams("");
+    const cleared = clearedFilters();
+    for (const key of Object.keys(cleared) as (keyof typeof cleared)[]) {
+      expect(cleared[key], key).toEqual(empty[key]);
+    }
+  });
+
+  it("does not touch the taxa, the view, the layout or the record mode", () => {
+    const keys = Object.keys(clearedFilters());
+    for (const kept of ["taxa", "viewMode", "layoutMode", "assessmentScope", "gbifRecordMode", "gbifChartKey", "mapViewMode"]) {
+      expect(keys).not.toContain(kept);
+    }
+  });
+});
+
+describe("viewSwitchReset", () => {
+  it("is Clear all's list less what the switch keeps, and nothing else", () => {
+    const all = Object.keys(clearedFilters());
+    const expected = all.filter((k) => !(VIEW_SWITCH_KEEPS as readonly string[]).includes(k));
+    expect(Object.keys(viewSwitchReset()).sort()).toEqual(expected.sort());
+  });
+
+  it("clears the filters the hand-kept list had missed", () => {
+    // outdated=yes carried into First Assessments put "Needs updating" over
+    // species that have never been assessed.
+    const next = { ...parseParams(FILTERED), ...viewSwitchReset() };
+    expect(next.outdated).toBe(null);
+    expect(next.colMatch).toBe(null);
+    expect(next.colReasons.size).toBe(0);
+    expect(next.match.size).toBe(0);
+    expect(next.sortField2).toBe(null);
+    expect(next.threatsScope).toBe("threatened");
+    expect(next.categories.size).toBe(0);
+  });
+
+  it("keeps the sub-group, its breakdown row and the searched species", () => {
+    const before = parseParams("?taxa=rodentia&bd=mammals~order:rodentia:family:Muridae&search=Mus+musculus&species=sis-1&tab=redlist");
+    const next = { ...before, ...viewSwitchReset() };
+    expect(next.subgroups).toBe(before.subgroups);
+    expect(next.breakdown).toEqual(before.breakdown);
+    expect(next.search).toBe("Mus musculus");
+    expect(next.species).toBe("sis-1");
+    expect(next.tab).toBe("redlist");
+    expect(next.taxa).toBe(before.taxa);
+  });
+});
+
+describe("filterKey", () => {
+  const key = (qs: string) => filterKey(parseParams(qs));
+
+  it("is the same for the same filters, whatever order their values are in", () => {
+    expect(key("?taxa=mammals&categories=CR,EN")).toBe(key("?categories=EN,CR&taxa=mammals"));
+  });
+
+  it("changes with every filter Clear all resets, and with the taxa", () => {
+    const base = key("?taxa=mammals");
+    for (const qs of [
+      "?taxa=birds", "?taxa=mammals&categories=CR", "?taxa=mammals&years=10-20+years", "?taxa=mammals&countries=BR",
+      "?taxa=mammals&threats=5", "?taxa=mammals&threats=5&threatsScope=all", "?taxa=mammals&criteria=B1",
+      "?taxa=mammals&habitat=1", "?taxa=mammals&habitatBreadth=specialist", "?taxa=mammals&habitatSeasons=Resident",
+      "?taxa=mammals&colMatch=flagged", "?taxa=mammals&colReasons=lumped", "?taxa=mammals&match=flagged",
+      "?taxa=mammals&outdated=yes", "?taxa=mammals&endemics=1", "?taxa=mammals&growthForms=Tree",
+      "?taxa=mammals&facilitators=Smith", "?taxa=mammals&institutions=Kew", "?taxa=mammals&search=leo",
+      "?taxa=mammals&gbifTotal=1-10", "?taxa=mammals&tbox=1,2,3,4", "?taxa=mammals&assessmentCounts=2",
+    ]) {
+      expect(key(qs), qs).not.toBe(base);
+    }
+  });
+
+  it("is unchanged by opening a species, switching its tab, or sorting", () => {
+    const base = key("?taxa=mammals&categories=CR");
+    expect(key("?taxa=mammals&categories=CR&species=sis-1&tab=redlist")).toBe(base);
+    expect(key("?taxa=mammals&categories=CR&sort=category&dir=asc&sort2=totalGbif")).toBe(base);
   });
 });

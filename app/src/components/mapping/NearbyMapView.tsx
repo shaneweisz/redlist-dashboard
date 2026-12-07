@@ -37,6 +37,7 @@ import MapOverlayMenu from "@/components/mapping/overlays/MapOverlayMenu";
 import MapOverlayLegend from "@/components/mapping/overlays/MapOverlayLegend";
 import { MAP_LAYER_SLOTS, slotId } from "@/components/mapping/overlays/layer-slots";
 import { useMapOverlays } from "@/hooks/mapping/useMapOverlays";
+import { useDismissOnOutsideClick } from "@/hooks/mapping/useDismissOnOutsideClick";
 import { CHART_MENU_PANEL_CLASS, chartControlClass } from "@/components/redlist/chart-controls";
 import { BASEMAP_STYLES, type BasemapKey } from "@/lib/mapping/basemaps";
 import { uncertaintyCircle } from "@/lib/mapping/georeferences";
@@ -217,14 +218,7 @@ export default function NearbyMapView({
   const overlays = useMapOverlays({ defaultEffortGroup: "all", areaBoundaryOffset: SEARCH_BOUNDARY_OFFSET });
   const [overlaysOpen, setOverlaysOpen] = useState(false);
   const overlaysRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!overlaysOpen) return;
-    const handler = (e: MouseEvent) => {
-      if (overlaysRef.current && !overlaysRef.current.contains(e.target as Node)) setOverlaysOpen(false);
-    };
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
-  }, [overlaysOpen]);
+  useDismissOnOutsideClick(overlaysRef, overlaysOpen, () => setOverlaysOpen(false));
 
   /** The question on screen: null until one has been asked. */
   const [search, setSearch] = useState<Search | null>(initial);
@@ -261,6 +255,10 @@ export default function NearbyMapView({
   useEffect(() => {
     pointsRef.current = points;
   }, [points]);
+  /** The species whose records failed to load, kept apart from the answers:
+   *  stored as an empty answer, a failure read as "no records here" and was
+   *  never asked for again. */
+  const [failed, setFailed] = useState<Set<string>>(() => new Set());
 
   /** A colour per picked species, by pick order — see NEARBY_PICKED_COLORS. */
   const colors = useMemo(() => {
@@ -439,6 +437,13 @@ export default function NearbyMapView({
     for (const p of picked) {
       const key = pointsKey(ground, p.key);
       if (pointsRef.current[key]) continue;
+      // Asked again on every run, so re-picking a species is the retry.
+      setFailed((prev) => {
+        if (!prev.has(key)) return prev;
+        const next = new Set(prev);
+        next.delete(key);
+        return next;
+      });
       const params = new URLSearchParams({ speciesKey: p.key });
       if (area) {
         params.set("geometry", area.wkt);
@@ -451,10 +456,10 @@ export default function NearbyMapView({
         .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
         .then((data) => setPoints((prev) => ({ ...prev, [key]: { points: data.points ?? [], total: data.total ?? 0 } })))
         // A species whose records won't load is drawn as nothing rather than
-        // left fetching forever; the legend says "0 of —" and the row stays.
+        // left fetching forever, and its row says so.
         .catch((e) => {
           if (e?.name === "AbortError") return;
-          setPoints((prev) => ({ ...prev, [key]: { points: [], total: 0 } }));
+          setFailed((prev) => new Set(prev).add(key));
         });
     }
     return () => controller.abort();
@@ -503,10 +508,14 @@ export default function NearbyMapView({
         return {
           key: p.key,
           color: colors[p.key],
-          drawn: got ? { shown: got.points.length, total: got.total } : null,
+          drawn: got
+            ? { shown: got.points.length, total: got.total }
+            : search && failed.has(pointsKey(ground, p.key))
+              ? ("failed" as const)
+              : null,
         };
       }),
-    [picked, points, colors, search, ground]
+    [picked, points, failed, colors, search, ground]
   );
 
   /**

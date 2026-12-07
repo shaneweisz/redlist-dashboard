@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
 import { getDataSyncDate } from "@/lib/data-sync-date";
 import { CACHE_1H } from "@/lib/cache-headers";
+import { apiError } from "@/lib/api-response";
 
 export async function GET() {
   try {
     return NextResponse.json({ dataAsOf: getDataSyncDate().toISOString() }, { headers: CACHE_1H });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Unknown error";
-    return NextResponse.json({ error: `data-sync-date failed: ${message}` }, { status: 500 });
+    // Reported and answered without a cache header, so the next request asks again.
+    return apiError("data-sync-date", error, { message: "data-sync-date failed" });
   }
 }

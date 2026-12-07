@@ -30,6 +30,7 @@
  */
 import { getConn, parquetUri } from "@/lib/data/species-duckdb";
 import { liveGbifKeys } from "@/lib/gbif-live-keys";
+import { sqlLit } from "@/lib/taxonomy-sql";
 
 export type CountedRelation = "is" | "split into" | "part of";
 
@@ -142,7 +143,7 @@ export function occurrenceTaxa(gbifSpeciesKey: string): Promise<OccurrenceTaxa> 
 export async function ownersOfSpeciesKeys(keys: readonly string[]): Promise<Map<string, string>> {
   if (!keys.length) return new Map();
   const conn = await getConn();
-  const list = keys.map((k) => `'${String(k).replace(/'/g, "''")}'`).join(",");
+  const list = keys.map((k) => sqlLit(String(k))).join(",");
   const rows = (await conn.runAndReadAll(`
     SELECT l.col_species_id AS key, min(a.gbif_species_key) AS owner
     FROM read_parquet('${parquetUri("assessment_link.parquet")}') l

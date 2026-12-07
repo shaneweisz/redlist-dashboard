@@ -24,6 +24,9 @@ export default function OccurrencePanel(props: {
 }) {
   return (
     <OccurrenceMapRow
+      // One instance per species: everything the map holds — filters, edits in
+      // progress, requests in flight — is about the species it mounted with.
+      key={props.speciesKey}
       speciesKey={props.speciesKey}
       mounted
       fullscreen

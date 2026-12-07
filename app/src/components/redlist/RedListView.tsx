@@ -21,8 +21,6 @@ import { DATA_VERSIONS } from "@/lib/data/data-versions";
 import RedListAssessments from "../RedListAssessments";
 import ScopedRedListAssessments, { loadAssessmentScopes, loadScopeHistory } from "./ScopedRedListAssessments";
 import CitesSummary from "../CitesSummary";
-import WikipediaSummary from "../WikipediaSummary";
-import EolSummary from "../EolSummary";
 import TaxaIcon from "../TaxaIcon";
 import PhotoCredit from "../PhotoCredit";
 import { MdScatterPlot } from "react-icons/md";
@@ -33,7 +31,9 @@ import { type CountryStats } from "../WorldMap";
 import { ALPHA2_TO_NAME } from "@/lib/countries";
 import { creditMatcher } from "@/lib/credit-match";
 import { faoAreaLabel, inPlaces, isFaoCode, placesOf, pickPlace, placeName } from "@/lib/fao-areas";
-import { CATEGORY_COLORS, TAXA, TAXA_BY_ID, THREATENED_CATEGORIES } from "@/config/taxa";
+import { CATEGORY_COLORS, CATEGORY_ORDER, TAXA, TAXA_BY_ID, THREATENED_CATEGORIES } from "@/config/taxa";
+import { THREAT_CATEGORIES } from "@/lib/filter-vocab";
+import { nameSearchPredicate, yearRangeOf, YEAR_RANGES } from "@/lib/species-filters";
 import { speciesMatchesNode, getNodeDef, getViewRootForNode, findNode, matchesBreakdownName, breakdownDisplayName, COL_RELEASE_PLAIN } from "@/lib/taxonomy-utils";
 import { dynamicNodeDisplayName } from "@/lib/dynamic-taxon";
 import { search } from "@/lib/search-shards/client";
@@ -103,6 +103,11 @@ const InatObservationsPanel = dynamic(
   { ssr: false }
 );
 
+// The two hidden tabs' panels (SHOW_WIKIPEDIA_TAB, SHOW_EOL_TAB): loaded only
+// if their tab is ever opened, so they cost the main bundle nothing while off.
+const WikipediaSummary = dynamic(() => import("../WikipediaSummary"), { ssr: false });
+const EolSummary = dynamic(() => import("../EolSummary"), { ssr: false });
+
 // Dynamically import WorldMap to avoid SSR issues
 const WorldMap = dynamic(
   () => import("../WorldMap"),
@@ -163,48 +168,6 @@ function inGbifMode(s: Species, mode: GbifRecordMode): Species {
   return out;
 }
 const inGbifModeMemo: Record<GbifRecordMode, WeakMap<Species, Species>> = { all: new WeakMap(), georeferenced: new WeakMap() };
-
-/** IUCN threat classification hierarchy */
-const THREAT_CATEGORIES: { code: string; label: string; children: { code: string; label: string }[] }[] = [
-  { code: "1", label: "Development", children: [
-    { code: "1.1", label: "Housing & urban areas" }, { code: "1.2", label: "Commercial & industrial areas" }, { code: "1.3", label: "Tourism & recreation areas" },
-  ]},
-  { code: "2", label: "Agriculture", children: [
-    { code: "2.1", label: "Crops" }, { code: "2.2", label: "Wood & pulp plantations" }, { code: "2.3", label: "Livestock farming & ranching" }, { code: "2.4", label: "Aquaculture" },
-  ]},
-  { code: "3", label: "Energy & Mining", children: [
-    { code: "3.1", label: "Oil & gas drilling" }, { code: "3.2", label: "Mining & quarrying" }, { code: "3.3", label: "Renewable energy" },
-  ]},
-  { code: "4", label: "Transport", children: [
-    { code: "4.1", label: "Roads & railroads" }, { code: "4.2", label: "Utility & service lines" }, { code: "4.3", label: "Shipping lanes" }, { code: "4.4", label: "Flight paths" },
-  ]},
-  { code: "5", label: "Harvesting", children: [
-    { code: "5.1", label: "Hunting & trapping" }, { code: "5.2", label: "Gathering plants" }, { code: "5.3", label: "Logging & wood harvesting" }, { code: "5.4", label: "Fishing & harvesting" },
-  ]},
-  { code: "6", label: "Disturbance", children: [
-    { code: "6.1", label: "Recreational activities" }, { code: "6.2", label: "War & military" }, { code: "6.3", label: "Work & other activities" },
-  ]},
-  { code: "7", label: "System modifications", children: [
-    { code: "7.1", label: "Fire & fire suppression" }, { code: "7.2", label: "Dams & water management" }, { code: "7.3", label: "Other modifications" },
-  ]},
-  { code: "8", label: "Invasive species", children: [
-    { code: "8.1", label: "Invasive non-native species" }, { code: "8.2", label: "Problematic native species" }, { code: "8.3", label: "Introduced genetic material" }, { code: "8.4", label: "Unknown origin species" }, { code: "8.5", label: "Viral/prion diseases" }, { code: "8.6", label: "Diseases of unknown cause" },
-  ]},
-  { code: "9", label: "Pollution", children: [
-    { code: "9.1", label: "Domestic & urban waste water" }, { code: "9.2", label: "Industrial & military effluents" }, { code: "9.3", label: "Agricultural & forestry effluents" },
-    { code: "9.4", label: "Garbage & solid waste" }, { code: "9.5", label: "Air-borne pollutants" }, { code: "9.6", label: "Excess energy (light, thermal, noise)" },
-  ]},
-  { code: "10", label: "Geological events", children: [
-    { code: "10.1", label: "Volcanoes" }, { code: "10.2", label: "Earthquakes/tsunamis" }, { code: "10.3", label: "Avalanches/landslides" },
-  ]},
-  { code: "11", label: "Climate change", children: [
-    { code: "11.1", label: "Habitat shifting & alteration" }, { code: "11.2", label: "Droughts" }, { code: "11.3", label: "Temperature extremes" }, { code: "11.4", label: "Storms & flooding" }, { code: "11.5", label: "Other impacts" },
-  ]},
-  { code: "12", label: "Other", children: [
-    { code: "12.1", label: "Other threat" },
-  ]},
-];
-
 
 interface CriteriaNode {
   code: string;
@@ -373,10 +336,6 @@ const HABITAT_SEASON_OPTIONS: { value: string; short: string }[] = [
 // Importance dropdown options — same checkbox-multi-select shape as season,
 // covering all 3 possible parseHabitatEntries().importance values.
 type CreditChartMode = "assessors" | "reviewers" | "facilitators" | "contributors" | "institutions";
-
-const CATEGORY_ORDER: Record<string, number> = {
-  EX: 0, EW: 1, CR: 2, EN: 3, VU: 4, NT: 5, LC: 6, DD: 7, NE: 8,
-};
 
 /**
  * Ascending comparison of two species on one sortable column.
@@ -620,6 +579,15 @@ const SKIP_TRIAGE_ROWS = skipSet("priority", "assessmentYears");
 const SIDEBAR_QUERY = "(min-width: 1400px)";
 const SKIP_ASSESSMENT_COUNTS = skipSet("assessmentCounts");
 const SKIP_COUNTRIES = skipSet("countries");
+// The charts and chip rows that used to carry their own copy of the clause
+// list, each leaving out only its own axis; and the species table, which
+// leaves out nothing.
+const SKIP_CATEGORIES = skipSet("categories");
+const SKIP_SYSTEMS = skipSet("systems");
+const SKIP_TRENDS = skipSet("trends");
+const SKIP_MOVEMENT = skipSet("movement");
+const SKIP_GROWTH_FORMS = skipSet("growthForms");
+const SKIP_NONE = skipSet();
 // Threats, Criteria and Habitat additionally ignore the endemics and growth-form
 // toggles. That is inherited behaviour, not a principle — preserved here so this
 // refactor changes no number, and now at least visible rather than buried in
@@ -1431,16 +1399,12 @@ interface RedListViewProps {
   // Assessment toggle in the taxon header. Being that prominent, the mode is a
   // persistent choice: browsing to another taxon keeps it.
   onViewModeChange?: (mode: "reassessments" | "new-assessments") => void;
-  sharedTaxa?: Set<string>;
-  sharedSubgroups?: Set<string>;
-  onTaxaChange?: (taxa: Set<string>) => void;
-  onSubgroupsChange?: (subgroups: Set<string>) => void;
 }
 
 // Info note on the toggle's Not Evaluated count.
 const NE_COUNT_NOTE = `Counted according to the taxonomy of ${COL_RELEASE_PLAIN}.`;
 
-export default function RedListView({ viewMode = "reassessments", onViewModeChange, sharedTaxa, sharedSubgroups, onTaxaChange, onSubgroupsChange }: RedListViewProps = {}) {
+export default function RedListView({ viewMode = "reassessments", onViewModeChange }: RedListViewProps = {}) {
   const isNewAssessments = viewMode === "new-assessments";
   // The selected taxon row (name + counts), reported by TaxaSummary, for the
   // taxon header beside the wide toggle.
@@ -1458,9 +1422,10 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
   }, [neNoteOpen]);
   const taxonRank = useMemo(() => (selectedRow ? taxonRankName(selectedRow.id) : null), [selectedRow]);
 
-  // The ">10 yrs old" outdated threshold is computed against this everywhere
-  // in this component (species filtering, the by-year chart, the map, the
-  // toggle's tooltip) instead of "today" — TaxaSummary's own table numbers
+  // The ">10 yrs old" outdated threshold, and the Years Since Assessed bars and
+  // their filter, are computed against this everywhere in this component
+  // (species filtering, the charts, the map, the toggle's tooltip) instead of
+  // "today" (the triage scatter's x axis alone still counts to today) — TaxaSummary's own table numbers
   // (data/taxa-summary.json) are baked in at the last sync, not live, so
   // computing "outdated" against today's wall-clock date here would drift
   // further from the table's counts the longer it's been since the last
@@ -1541,6 +1506,8 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
     mapViewMode, mapSortKey, mapSortDirection, setMapViewMode, setMapSort,
     clearAllFilters,
     clearAllFiltersAndTaxa,
+    resetFiltersForViewSwitch,
+    filterKey,
     setViewMode: setUrlViewMode,
     species: urlSpecies, tab: urlTab,
     setSpeciesParam, setTabParam,
@@ -1584,28 +1551,6 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
     if (isNewAssessments && isScopeLayout(layoutMode)) setLayoutMode(null);
   }, [isNewAssessments, layoutMode, setLayoutMode]);
 
-  // Initialize from shared state on mount (when switching from another view)
-  const initializedRef = useRef(false);
-  useEffect(() => {
-    if (initializedRef.current) return;
-    initializedRef.current = true;
-    if (sharedTaxa && sharedTaxa.size > 0 && selectedTaxa.size === 0) {
-      setSelectedTaxa(sharedTaxa);
-    }
-    if (sharedSubgroups && sharedSubgroups.size > 0 && selectedSubgroups.size === 0) {
-      setSelectedSubgroups(sharedSubgroups);
-    }
-  }, [sharedTaxa, sharedSubgroups, selectedTaxa, selectedSubgroups, setSelectedTaxa, setSelectedSubgroups]);
-
-  // Sync taxa/subgroup changes up to parent
-  useEffect(() => {
-    onTaxaChange?.(selectedTaxa);
-  }, [selectedTaxa, onTaxaChange]);
-
-  useEffect(() => {
-    onSubgroupsChange?.(selectedSubgroups);
-  }, [selectedSubgroups, onSubgroupsChange]);
-
   // Sync viewMode prop to URL params (skip initial mount to avoid overwriting URL before page hydrates)
   const viewModeInitializedRef = useRef(false);
   useEffect(() => {
@@ -1626,40 +1571,16 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
   useEffect(() => {
     if (prevViewModeRef.current === viewMode) return;
     prevViewModeRef.current = viewMode;
-    // Clear assessment-specific filters (preserve search + species so search-bar navigation survives mode
-    // switch; also preserve selectedSubgroups — new-assessments mode fetches a selected sub-group directly
-    // (see the fetch effect below), so e.g. toggling Unassessed while viewing an SSC group should stay
-    // scoped to that group, not fall back to all of Mammals)
-    setSelectedCategories(new Set());
-    setSelectedYearRanges(new Set());
-    setSelectedAssessmentYears(new Set());
-    setSelectedDescribedYears(new Set());
-    setSelectedCountries(new Set());
-    for (const key of GBIF_RANGE_KEYS) setGbifRanges(key, new Set());
-    setSelectedAssessmentCounts(new Set());
-    setSelectedSystems(new Set());
-    setSelectedPopulationTrends(new Set());
-    setSelectedMovementPatterns(new Set());
-    setSelectedThreats(new Set());
+    // The filters go back to their defaults, less what the switch keeps (the
+    // sub-group, and the searched species): the hook's viewSwitchReset, which
+    // is derived from Clear all's own list so the two cannot drift. One state
+    // update and one URL write, where this used to call each setter in turn.
+    resetFiltersForViewSwitch();
     setExpandedThreat(new Set());
-    setSelectedCriteria(new Set());
     setExpandedCriteria(new Set());
-    setSelectedHabitat(new Set());
     setExpandedHabitat(new Set());
-    setHabitatBreadth(null);
-    setSelectedHabitatImportance(new Set(ALL_HABITAT_IMPORTANCE));
-    setSelectedHabitatSeasons(new Set(ALL_HABITAT_SEASONS));
-    setSelectedHabitatSuitability(new Set(ALL_HABITAT_SUITABILITY));
-    setEndemicsOnly(false);
-    setSelectedGrowthForms(new Set());
-    setSelectedAssessors(new Set());
-    setSelectedReviewers(new Set());
-    setSelectedFacilitators(new Set());
-    setSelectedContributors(new Set());
-    setSelectedInstitutions(new Set());
-    setSort(null, "desc");
     setShowOnlyStarred(false);
-  }, [viewMode, setSelectedTaxa, setSelectedCategories, setSelectedYearRanges, setSelectedAssessmentYears, setSelectedDescribedYears, setSelectedCountries, setGbifRanges, setSelectedAssessmentCounts, setSelectedSystems, setSelectedPopulationTrends, setSelectedMovementPatterns, setSelectedThreats, setSelectedCriteria, setSelectedHabitat, setHabitatBreadth, setSelectedHabitatImportance, setSelectedHabitatSeasons, setSelectedHabitatSuitability, setEndemicsOnly, setSelectedGrowthForms, setSelectedAssessors, setSelectedReviewers, setSelectedFacilitators, setSelectedContributors, setSelectedInstitutions, setSort]);
+  }, [viewMode, resetFiltersForViewSwitch]);
 
   // Set by the navigations that already produce a complete, fully-specified
   // state in one atomic update (a sub-group selection that also moves the view
@@ -1771,14 +1692,17 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
     // leaving the previous taxon's filters applied to the new one.
     const fromPopstate = fromPopstateRef.current;
     fromPopstateRef.current = false;
+    // The skip flag likewise, and for the same reason: raised by a navigation
+    // that then leaves the taxa as they were (Clear all from a sub-group whose
+    // taxa are already empty), it used to survive the contents check below and
+    // swallow the next genuine taxon change's reset.
+    const skipClear = skipClearOnTaxaChangeRef.current;
+    skipClearOnTaxaChangeRef.current = false;
     // Skip if taxa haven't actually changed (same reference or same contents)
     if (prev === selectedTaxa) return;
     if (prev.size === selectedTaxa.size && [...selectedTaxa].every(t => prev.has(t))) return;
     // Skip clearing when taxa changed as a side-effect of subgroup selection
-    if (skipClearOnTaxaChangeRef.current) {
-      skipClearOnTaxaChangeRef.current = false;
-      return;
-    }
+    if (skipClear) return;
     // Skip clearing when the taxa change came from URL navigation (popstate) —
     // the URL already contains the complete state (e.g. from search bar navigation).
     if (fromPopstate) return;
@@ -2243,22 +2167,18 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
     return taxaFilteredSpeciesBase.filter(s => isOutdated(s.assessment_date, dataAsOf) === wantOutdated);
   }, [taxaFilteredSpeciesBase, exactFilters.outdated, dataAsOf]);
 
-  // Helper to check if species matches year range filter
+  // Helper to check if species matches year range filter. Years are counted
+  // to dataAsOf, like the Outdated toggle and the summary table's counts: the
+  // "10-20 years" bar and Outdated then agree on which side of ten years a
+  // species is, where counting to today moved species between bars as the days
+  // since the last sync went by. The bars themselves are yearRangeOf's, which
+  // the chart's counts use too.
   const matchesYearRangeFilter = useCallback((assessmentDate: string | null, yearRanges: Set<string> = selectedYearRanges): boolean => {
     if (yearRanges.size === 0) return true;
     if (!assessmentDate) return false;
-    const years = yearsSince(assessmentDate);
-    for (const range of yearRanges) {
-      switch (range) {
-        case "<1 year": if (years < 1) return true; break;
-        case "1-5 years": if (years >= 1 && years < 5) return true; break;
-        case "5-10 years": if (years >= 5 && years < 10) return true; break;
-        case "10-20 years": if (years >= 10 && years < 20) return true; break;
-        case "20+ years": if (years >= 20) return true; break;
-      }
-    }
-    return false;
-  }, [selectedYearRanges]);
+    const range = yearRangeOf(yearsSince(assessmentDate, dataAsOf));
+    return range != null && yearRanges.has(range);
+  }, [selectedYearRanges, dataAsOf]);
 
   // Helper to check if species matches specific assessment year(s) filter
   // Its values are years (the chart's bars) or month ranges (a triage box): lib/assessment-date-range.
@@ -2468,7 +2388,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
   // Wrap setters to sync with URL
   const setSelectedSpeciesKey = useCallback((key: string | null) => {
     setSelectedSpeciesKeyRaw(key);
-    setSpeciesParam(key, key != null ? "gbif" : "gbif");
+    setSpeciesParam(key, "gbif");
     if (key != null) {
       setActiveDetailTabRaw("gbif");
       setVisitedTabs(new Set(["gbif"]));
@@ -2799,56 +2719,9 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
 
   // ── Cross-filter chart data (client-computed) ────────────────────────
 
-  const matchesSearch = useCallback((s: Species) => {
-    if (!searchFilter) return true;
-    return s.scientific_name.toLowerCase().includes(searchFilter) ||
-      !!s.common_name?.toLowerCase().includes(searchFilter);
-  }, [searchFilter]);
+  // Case-insensitive whatever casing the URL carries (see nameSearchPredicate).
+  const matchesSearch = useMemo(() => nameSearchPredicate(searchFilter), [searchFilter]);
 
-  // Category chart: apply all filters EXCEPT category
-  const categoryDataWithPercent = useMemo(() => {
-    const counts: Record<string, number> = {};
-    taxaFilteredSpecies.forEach(s => {
-      if (s.category === "NE") return;
-      if (!matchesSearch(s)) return;
-      if (selectedCountries.size > 0 && !inPlaces(s, selectedCountries)) return;
-      if (selectedYearRanges.size > 0 && !matchesYearRangeFilter(s.assessment_date, selectedYearRanges)) return;
-      if (selectedAssessmentYears.size > 0 && !matchesAssessmentYearFilter(s.assessment_date, selectedAssessmentYears)) return;
-      if (!matchesGbifFilters(s)) return;
-      if (selectedAssessmentCounts.size > 0 && !matchesAssessmentCountFilter(s.assessment_count, selectedAssessmentCounts)) return;
-      if (selectedSystems.size > 0 && !s.systems?.some(sys => selectedSystems.has(sys))) return;
-      if (selectedPopulationTrends.size > 0 && (!s.population_trend || !selectedPopulationTrends.has(s.population_trend))) return;
-      if (selectedMovementPatterns.size > 0 && (!s.movement_pattern || !selectedMovementPatterns.has(s.movement_pattern))) return;
-      if (!matchesThreatFilter(s)) return;
-      if (selectedCriteria.size > 0 && !parseCriteriaCodes(s.criteria).some(code => Array.from(selectedCriteria).some(sel => code === sel || code.startsWith(sel)))) return;
-      if (endemicsOnly && s.countries.length !== 1) return;
-      if (selectedGrowthForms.size > 0 && !s.growth_forms?.some(gf => selectedGrowthForms.has(gf))) return;
-      if (!matchesAssessorsFilter(s)) return;
-      if (!matchesHabitatFilter(s)) return;
-      if (!matchesReviewersFilter(s)) return;
-      if (!matchesFacilitatorsFilter(s)) return;
-      if (!matchesContributorsFilter(s)) return;
-      if (!matchesInstitutionsFilter(s)) return;
-      if (!matchesColFilter(s)) return;
-      if (!matchesPriorityBox(s)) return;
-      counts[s.category] = (counts[s.category] || 0) + 1;
-    });
-    // RE and NA exist only in regional assessments (lib/region-scope.ts): shown when present.
-    const DISPLAY_ORDER = ["EX", "EW", "RE", "CR", "EN", "VU", "NT", "LC", "DD", "NA"]
-      .filter((code) => (code !== "RE" && code !== "NA") || counts[code]);
-    const total = DISPLAY_ORDER.reduce((sum, code) => sum + (counts[code] || 0), 0);
-    return DISPLAY_ORDER.map(code => ({
-      code,
-      name: code,
-      count: counts[code] || 0,
-      color: CATEGORY_COLORS[code] || "#999",
-      percent: total > 0 ? Math.round(((counts[code] || 0) / total) * 100) : 0,
-      label: `${(counts[code] || 0).toLocaleString()} (${total > 0 ? Math.round(((counts[code] || 0) / total) * 100) : 0}%)`,
-    }));
-  }, [taxaFilteredSpecies, selectedCountries, selectedYearRanges, selectedSystems, selectedPopulationTrends, selectedMovementPatterns, matchesThreatFilter, selectedCriteria, matchesHabitatFilter, endemicsOnly, selectedGrowthForms, matchesSearch, matchesAssessorsFilter, matchesReviewersFilter, matchesFacilitatorsFilter, matchesContributorsFilter, matchesInstitutionsFilter, matchesColFilter, matchesPriorityBox, matchesGbifFilters, selectedAssessmentCounts, matchesAssessmentCountFilter, matchesYearRangeFilter, selectedAssessmentYears, matchesAssessmentYearFilter]);
-
-  // Year chart: apply all filters EXCEPT year range AND outdated (see
-  // taxaFilteredSpeciesBase above) — buckets align exactly with the
   // ── One filter predicate for every cross-filter chart ────────────────
   //
   // Each chart shows what WOULD match if you clicked a bar, so each applies
@@ -2862,7 +2735,10 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
   // Now the clause list lives once and each caller passes the axes it skips, so
   // "what does this chart deliberately ignore?" is a visible argument rather
   // than an absence you have to notice. The skip sets below are exactly what the
-  // old inline chains did, quirks included — see SKIP_THREATS et al.
+  // old inline chains did, quirks included — see SKIP_THREATS et al. Every
+  // chart, the chip counts and the species table go through it; the two that
+  // add to it say so where they do (the table: Year Described and starred;
+  // the Year Described chart keeps its own shorter list).
   const matchesFilters = useCallback((s: Species, skip: ReadonlySet<FilterAxis>): boolean => {
     if (!skip.has("search") && !matchesSearch(s)) return false;
     if (!skip.has("categories") && selectedCategories.size > 0 && !selectedCategories.has(s.category)) return false;
@@ -2896,33 +2772,51 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
       matchesAssessorsFilter, matchesHabitatFilter, matchesReviewersFilter, matchesFacilitatorsFilter,
       matchesContributorsFilter, matchesInstitutionsFilter, matchesColFilter, matchesPriorityBox]);
 
+  // Category chart: apply all filters EXCEPT category
+  const categoryDataWithPercent = useMemo(() => {
+    const counts: Record<string, number> = {};
+    taxaFilteredSpecies.forEach(s => {
+      if (s.category === "NE") return;
+      if (!matchesFilters(s, SKIP_CATEGORIES)) return;
+      counts[s.category] = (counts[s.category] || 0) + 1;
+    });
+    // RE and NA exist only in regional assessments (lib/region-scope.ts): shown when present.
+    const DISPLAY_ORDER = ["EX", "EW", "RE", "CR", "EN", "VU", "NT", "LC", "DD", "NA"]
+      .filter((code) => (code !== "RE" && code !== "NA") || counts[code]);
+    const total = DISPLAY_ORDER.reduce((sum, code) => sum + (counts[code] || 0), 0);
+    return DISPLAY_ORDER.map(code => ({
+      code,
+      name: code,
+      count: counts[code] || 0,
+      color: CATEGORY_COLORS[code] || "#999",
+      percent: total > 0 ? Math.round(((counts[code] || 0) / total) * 100) : 0,
+      label: `${(counts[code] || 0).toLocaleString()} (${total > 0 ? Math.round(((counts[code] || 0) / total) * 100) : 0}%)`,
+    }));
+  }, [taxaFilteredSpecies, matchesFilters]);
+
+  // Year chart: apply all filters EXCEPT year range AND outdated (see
+  // taxaFilteredSpeciesBase above) — buckets align exactly with the
   // isOutdated() threshold (>10 years) so the Outdated toggle mutes rather than
   // zeroes out the buckets that don't match.
   const assessmentYearData = useMemo(() => {
-    const now = new Date();
-    const ranges = [
-      { range: "<1 year", shortRange: "<1y", count: 0, minYear: 0 },
-      { range: "1-5 years", shortRange: "1-5y", count: 0, minYear: 1 },
-      { range: "5-10 years", shortRange: "5-10y", count: 0, minYear: 5 },
-      { range: "10-20 years", shortRange: "10-20y", count: 0, minYear: 10 },
-      { range: "20+ years", shortRange: ">20y", count: 0, minYear: 20 },
-    ];
+    const ranges = YEAR_RANGES.map((r) => ({ ...r, count: 0 }));
+    const byRange: Record<string, number> = Object.fromEntries(ranges.map((r, i) => [r.range, i]));
     taxaFilteredSpeciesBase.forEach(s => {
       if (!matchesFilters(s, SKIP_YEARS)) return;
       if (!s.assessment_date || s.category === "NE") return;
-      const years = yearsSince(s.assessment_date, now);
-      if (years < 1) ranges[0].count++;
-      else if (years < 5) ranges[1].count++;
-      else if (years < 10) ranges[2].count++;
-      else if (years < 20) ranges[3].count++;
-      else ranges[4].count++;
+      // To dataAsOf, and by the same rule as a bar click filters by (see
+      // matchesYearRangeFilter), so a bar selects exactly what it counts.
+      const range = yearRangeOf(yearsSince(s.assessment_date, dataAsOf));
+      if (range != null) ranges[byRange[range]].count++;
     });
     const total = ranges.reduce((sum, r) => sum + r.count, 0);
     return ranges.map(r => ({
       ...r,
       label: `${r.count.toLocaleString()} (${total > 0 ? Math.round((r.count / total) * 100) : 0}%)`,
     }));
-  }, [taxaFilteredSpeciesBase, matchesFilters]);
+  }, [taxaFilteredSpeciesBase, matchesFilters, dataAsOf]);
+
+  // Assessments-by-year chart  }, [taxaFilteredSpeciesBase, matchesFilters]);
 
   // Assessments-by-year chart: apply all filters EXCEPT the year-based ones
   // (selectedYearRanges, selectedAssessmentYears) AND outdated. The Range bucket
@@ -3382,8 +3276,9 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
   }, [taxaFilteredSpecies, assessmentCountBucket, matchesFilters]);
 
   // Year Described chart (NE / new-assessments only): per-bucket counts, cross-filtered
-  // by every OTHER active filter (search, country, GBIF obs) but NOT the described-year
-  // selection itself. Only NE rows carry described_year; in new-assessments all rows are NE.
+  // by search, country, GBIF records and the triage selection but NOT the described-year
+  // selection itself. Its own short list on purpose, not matchesFilters: left as it was
+  // so no count moves, though the other filters an NE row can carry would narrow it too. Only NE rows carry described_year; in new-assessments all rows are NE.
   const describedYearData = useMemo(() => {
     const buckets = ["pre-1900", "1900-1949", "1950-1999", "2000-2009", "2010-2019", "2020+", "Unknown"];
     const counts: Record<string, number> = Object.fromEntries(buckets.map(b => [b, 0]));
@@ -3419,20 +3314,13 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
         if (outdated) outdatedCounts[code] = (outdatedCounts[code] || 0) + 1;
       });
     });
-    const sorted = Object.entries(counts)
-      .sort((a, b) => {
-        const nameA = ALPHA2_TO_NAME[a[0]] || a[0];
-        const nameB = ALPHA2_TO_NAME[b[0]] || b[0];
-        return nameA.localeCompare(nameB);
-      })
-      .map(([code]) => code);
     const statsForMap = Object.fromEntries(
       Object.entries(counts).map(([code, count]) => [
         code,
         { occurrences: 0, species: count, outdated: outdatedCounts[code] || 0 }
       ])
     );
-    return { countryCounts: counts, uniqueCountries: sorted, countryStatsForMap: statsForMap };
+    return { countryStatsForMap: statsForMap };
   }, [taxaFilteredSpecies, dataAsOf, matchesFilters]);
 
   // True per-country totals — taxon/subgroup selection only, no other filters —
@@ -3462,95 +3350,50 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
   const realmCounts = useMemo(() => {
     const counts: Record<string, number> = { Terrestrial: 0, Freshwater: 0, Marine: 0 };
     taxaFilteredSpecies.forEach(s => {
-      if (!matchesSearch(s)) return;
-      if (selectedCategories.size > 0 && !selectedCategories.has(s.category)) return;
-      if (selectedCountries.size > 0 && !inPlaces(s, selectedCountries)) return;
-      if (s.category !== "NE" && selectedYearRanges.size > 0 && !matchesYearRangeFilter(s.assessment_date, selectedYearRanges)) return;
-      if (s.category !== "NE" && selectedAssessmentYears.size > 0 && !matchesAssessmentYearFilter(s.assessment_date, selectedAssessmentYears)) return;
-      if (!matchesGbifFilters(s)) return;
-      if (selectedAssessmentCounts.size > 0 && !matchesAssessmentCountFilter(s.assessment_count, selectedAssessmentCounts)) return;
-      if (selectedPopulationTrends.size > 0 && (!s.population_trend || !selectedPopulationTrends.has(s.population_trend))) return;
-      if (selectedMovementPatterns.size > 0 && (!s.movement_pattern || !selectedMovementPatterns.has(s.movement_pattern))) return;
-      if (!matchesThreatFilter(s)) return;
-      if (selectedCriteria.size > 0 && !parseCriteriaCodes(s.criteria).some(code => Array.from(selectedCriteria).some(sel => code === sel || code.startsWith(sel)))) return;
-      if (endemicsOnly && s.countries.length !== 1) return;
-      if (selectedGrowthForms.size > 0 && !s.growth_forms?.some(gf => selectedGrowthForms.has(gf))) return;
-      if (!matchesAssessorsFilter(s)) return;
-      if (!matchesHabitatFilter(s)) return;
-      if (!matchesReviewersFilter(s)) return;
-      if (!matchesFacilitatorsFilter(s)) return;
-      if (!matchesContributorsFilter(s)) return;
-      if (!matchesInstitutionsFilter(s)) return;
-      if (!matchesColFilter(s)) return;
-      if (!matchesPriorityBox(s)) return;
+      if (!matchesFilters(s, SKIP_SYSTEMS)) return;
       for (const sys of s.systems ?? []) {
         if (sys in counts) counts[sys]++;
       }
     });
     return counts;
-  }, [taxaFilteredSpecies, selectedCategories, selectedCountries, selectedYearRanges, selectedPopulationTrends, selectedMovementPatterns, matchesThreatFilter, selectedCriteria, matchesHabitatFilter, matchesSearch, matchesAssessorsFilter, matchesReviewersFilter, matchesFacilitatorsFilter, matchesContributorsFilter, matchesInstitutionsFilter, matchesColFilter, matchesPriorityBox, endemicsOnly, matchesGbifFilters, selectedAssessmentCounts, matchesAssessmentCountFilter, matchesYearRangeFilter, selectedGrowthForms, selectedAssessmentYears, matchesAssessmentYearFilter]);
+  }, [taxaFilteredSpecies, matchesFilters]);
 
   // Population trend counts: apply all filters EXCEPT population trend
   const populationTrendCounts = useMemo(() => {
     const counts: Record<string, number> = {};
     taxaFilteredSpecies.forEach(s => {
       if (!s.population_trend) return;
-      if (!matchesSearch(s)) return;
-      if (selectedCategories.size > 0 && !selectedCategories.has(s.category)) return;
-      if (selectedCountries.size > 0 && !inPlaces(s, selectedCountries)) return;
-      if (s.category !== "NE" && selectedYearRanges.size > 0 && !matchesYearRangeFilter(s.assessment_date, selectedYearRanges)) return;
-      if (s.category !== "NE" && selectedAssessmentYears.size > 0 && !matchesAssessmentYearFilter(s.assessment_date, selectedAssessmentYears)) return;
-      if (!matchesGbifFilters(s)) return;
-      if (selectedAssessmentCounts.size > 0 && !matchesAssessmentCountFilter(s.assessment_count, selectedAssessmentCounts)) return;
-      if (selectedSystems.size > 0 && !s.systems?.some(sys => selectedSystems.has(sys))) return;
-      if (selectedMovementPatterns.size > 0 && (!s.movement_pattern || !selectedMovementPatterns.has(s.movement_pattern))) return;
-      if (!matchesThreatFilter(s)) return;
-      if (selectedCriteria.size > 0 && !parseCriteriaCodes(s.criteria).some(code => Array.from(selectedCriteria).some(sel => code === sel || code.startsWith(sel)))) return;
-      if (endemicsOnly && s.countries.length !== 1) return;
-      if (selectedGrowthForms.size > 0 && !s.growth_forms?.some(gf => selectedGrowthForms.has(gf))) return;
-      if (!matchesAssessorsFilter(s)) return;
-      if (!matchesHabitatFilter(s)) return;
-      if (!matchesReviewersFilter(s)) return;
-      if (!matchesFacilitatorsFilter(s)) return;
-      if (!matchesContributorsFilter(s)) return;
-      if (!matchesInstitutionsFilter(s)) return;
-      if (!matchesColFilter(s)) return;
-      if (!matchesPriorityBox(s)) return;
+      if (!matchesFilters(s, SKIP_TRENDS)) return;
       counts[s.population_trend] = (counts[s.population_trend] || 0) + 1;
     });
     return counts;
-  }, [taxaFilteredSpecies, selectedCategories, selectedCountries, selectedYearRanges, selectedSystems, selectedMovementPatterns, matchesThreatFilter, selectedCriteria, matchesHabitatFilter, matchesSearch, matchesAssessorsFilter, matchesReviewersFilter, matchesFacilitatorsFilter, matchesContributorsFilter, matchesInstitutionsFilter, matchesColFilter, matchesPriorityBox, endemicsOnly, matchesGbifFilters, selectedAssessmentCounts, matchesAssessmentCountFilter, matchesYearRangeFilter, selectedGrowthForms, selectedAssessmentYears, matchesAssessmentYearFilter]);
+  }, [taxaFilteredSpecies, matchesFilters]);
 
   // Movement pattern counts: apply all filters EXCEPT movement pattern
   const movementPatternCounts = useMemo(() => {
     const counts: Record<string, number> = {};
     taxaFilteredSpecies.forEach(s => {
       if (!s.movement_pattern) return;
-      if (!matchesSearch(s)) return;
-      if (selectedCategories.size > 0 && !selectedCategories.has(s.category)) return;
-      if (selectedCountries.size > 0 && !inPlaces(s, selectedCountries)) return;
-      if (s.category !== "NE" && selectedYearRanges.size > 0 && !matchesYearRangeFilter(s.assessment_date, selectedYearRanges)) return;
-      if (s.category !== "NE" && selectedAssessmentYears.size > 0 && !matchesAssessmentYearFilter(s.assessment_date, selectedAssessmentYears)) return;
-      if (!matchesGbifFilters(s)) return;
-      if (selectedAssessmentCounts.size > 0 && !matchesAssessmentCountFilter(s.assessment_count, selectedAssessmentCounts)) return;
-      if (selectedSystems.size > 0 && !s.systems?.some(sys => selectedSystems.has(sys))) return;
-      if (selectedPopulationTrends.size > 0 && (!s.population_trend || !selectedPopulationTrends.has(s.population_trend))) return;
-      if (!matchesThreatFilter(s)) return;
-      if (selectedCriteria.size > 0 && !parseCriteriaCodes(s.criteria).some(code => Array.from(selectedCriteria).some(sel => code === sel || code.startsWith(sel)))) return;
-      if (endemicsOnly && s.countries.length !== 1) return;
-      if (selectedGrowthForms.size > 0 && !s.growth_forms?.some(gf => selectedGrowthForms.has(gf))) return;
-      if (!matchesAssessorsFilter(s)) return;
-      if (!matchesHabitatFilter(s)) return;
-      if (!matchesReviewersFilter(s)) return;
-      if (!matchesFacilitatorsFilter(s)) return;
-      if (!matchesContributorsFilter(s)) return;
-      if (!matchesInstitutionsFilter(s)) return;
-      if (!matchesColFilter(s)) return;
-      if (!matchesPriorityBox(s)) return;
+      if (!matchesFilters(s, SKIP_MOVEMENT)) return;
       counts[s.movement_pattern] = (counts[s.movement_pattern] || 0) + 1;
     });
     return counts;
-  }, [taxaFilteredSpecies, selectedCategories, selectedCountries, selectedYearRanges, selectedSystems, selectedPopulationTrends, matchesThreatFilter, selectedCriteria, matchesHabitatFilter, matchesSearch, matchesAssessorsFilter, matchesReviewersFilter, matchesFacilitatorsFilter, matchesContributorsFilter, matchesInstitutionsFilter, matchesColFilter, matchesPriorityBox, endemicsOnly, matchesGbifFilters, selectedAssessmentCounts, matchesAssessmentCountFilter, matchesYearRangeFilter, selectedGrowthForms, selectedAssessmentYears, matchesAssessmentYearFilter]);
+  }, [taxaFilteredSpecies, matchesFilters]);
+
+  // Growth form counts: apply all filters EXCEPT growth form. A memo, not worked
+  // out in the chip row's render as it was: that walked every species of the
+  // taxon on each render, hover previews included.
+  const growthFormCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    // Only while its row is on screen (More Filters, open, in Reassessments).
+    if (isNewAssessments || !moreFiltersOpen) return [];
+    taxaFilteredSpecies.forEach(s => {
+      if (!s.growth_forms?.length) return;
+      if (!matchesFilters(s, SKIP_GROWTH_FORMS)) return;
+      for (const gf of s.growth_forms) counts[gf] = (counts[gf] || 0) + 1;
+    });
+    return Object.entries(counts).sort((a, b) => b[1] - a[1]);
+  }, [taxaFilteredSpecies, matchesFilters, isNewAssessments, moreFiltersOpen]);
 
   // Threat counts: apply all filters EXCEPT threats (count species per prefix, deduplicated)
   // Threat counts per code, plus the denominator (`threatTotal`) for percentages:
@@ -3703,9 +3546,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
   // The region picker hands back a whole country set (a union of the regions
   // ticked), so this is a straight assignment — regions are not their own piece
   // of state, they are just a fast way to select countries.
-  const handleRegionsChange = useCallback((countries: Set<string>) => {
-    setSelectedCountries(countries);
-  }, [setSelectedCountries]);
+  const handleRegionsChange = setSelectedCountries;
 
   // The credit chart counts names over the same filtered species set whichever
   // credit type is selected: every active filter EXCEPT the credit filter the
@@ -3715,10 +3556,8 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
   // Every filter EXCEPT the five credit ones, for the credit chart — which
   // cross-filters against the other four credits separately (see buildCreditChart).
   //
-  // This restates the same clause list the per-chart memos above run inline, and
-  // that duplication is a live trap: the taxonomic-revision filter was added to
-  // all twelve inline chains and silently missed here, leaving the credits chart
-  // reporting unfiltered counts. Anything added to one belongs in the other.
+  // Through matchesFilters like every other chart: as its own copy of the clause
+  // list this once missed a filter the others had gained.
   const matchesNonCreditFilters = useCallback(
     (s: Species): boolean => matchesFilters(s, SKIP_CREDITS),
     [matchesFilters]);
@@ -3774,35 +3613,14 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
 
   // ── Client-side filtering and sorting ──────────────────────────────
   const { filteredSpecies, sortedSpecies } = useMemo(() => {
-    const filtered = taxaFilteredSpecies.filter((s) => {
-      const matchesCategory = selectedCategories.size === 0 || selectedCategories.has(s.category);
-      const matchesYear = s.category === "NE" || (matchesYearRangeFilter(s.assessment_date) && matchesAssessmentYearFilter(s.assessment_date));
-      // Described-year applies to NE rows only (the only ones carrying described_year).
-      const matchesDescribed = s.category !== "NE" || matchesDescribedYearFilter(s.described_year);
-      const matchesObs = matchesGbifFilters(s);
-      const matchesAssessmentCount = matchesAssessmentCountFilter(s.assessment_count);
-      const matchesCountry = selectedCountries.size === 0 || inPlaces(s, selectedCountries);
-      const matchesSystem = selectedSystems.size === 0 || s.systems?.some(sys => selectedSystems.has(sys));
-      const matchesTrend = selectedPopulationTrends.size === 0 || (s.population_trend != null && selectedPopulationTrends.has(s.population_trend));
-      const matchesMovement = selectedMovementPatterns.size === 0 || (s.movement_pattern != null && selectedMovementPatterns.has(s.movement_pattern));
-      const matchesThreat = matchesThreatFilter(s);
-      const matchesCriteria = selectedCriteria.size === 0 || parseCriteriaCodes(s.criteria).some(code => Array.from(selectedCriteria).some(sel => code === sel || code.startsWith(sel)));
-      const matchesHabitat = matchesHabitatFilter(s);
-      const matchesEndemic = !endemicsOnly || s.countries.length === 1;
-      const matchesGrowth = selectedGrowthForms.size === 0 || s.growth_forms?.some(gf => selectedGrowthForms.has(gf));
-      const matchesSearch =
-        !searchFilter ||
-        s.scientific_name.toLowerCase().includes(searchFilter) ||
-        s.common_name?.toLowerCase().includes(searchFilter);
-      const matchesAssessor = matchesAssessorsFilter(s);
-      const matchesReviewer = matchesReviewersFilter(s);
-      const matchesFacilitator = matchesFacilitatorsFilter(s);
-      const matchesContributor = matchesContributorsFilter(s);
-      const matchesInstitution = matchesInstitutionsFilter(s);
-      const matchesCol = matchesColFilter(s) && matchesPriorityBox(s);
-      const matchesStarred = !showOnlyStarred || pinnedSet.has(s.species_key);
-      return matchesCategory && matchesYear && matchesDescribed && matchesObs && matchesAssessmentCount && matchesCountry && matchesSystem && matchesTrend && matchesMovement && matchesThreat && matchesCriteria && matchesHabitat && matchesEndemic && matchesGrowth && matchesSearch && matchesAssessor && matchesReviewer && matchesFacilitator && matchesContributor && matchesInstitution && matchesCol && matchesStarred;
-    });
+    // Every filter (matchesFilters, skipping nothing), plus two the charts
+    // don't apply: the Year Described selection, on NE rows only (the only
+    // ones carrying described_year; the triage scatter applies it too), and
+    // Starred.
+    const filtered = taxaFilteredSpecies.filter((s) =>
+      matchesFilters(s, SKIP_NONE)
+      && (s.category !== "NE" || matchesDescribedYearFilter(s.described_year))
+      && (!showOnlyStarred || pinnedSet.has(s.species_key)));
 
     const sorted = [...filtered].sort((a, b) => {
       if (showOnlyStarred) {
@@ -3837,7 +3655,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
     });
 
     return { filteredSpecies: filtered, sortedSpecies: sorted };
-  }, [taxaFilteredSpecies, selectedCategories, selectedCountries, selectedSystems, selectedPopulationTrends, selectedMovementPatterns, matchesThreatFilter, selectedCriteria, matchesHabitatFilter, endemicsOnly, selectedGrowthForms, searchFilter, showOnlyStarred, pinnedSet, pinnedSpecies, sortField, sortDirection, sortField2, sortDirection2, matchesAssessorsFilter, matchesReviewersFilter, matchesFacilitatorsFilter, matchesContributorsFilter, matchesInstitutionsFilter, matchesColFilter, matchesPriorityBox, isNewAssessments, matchesGbifFilters, matchesAssessmentCountFilter, matchesYearRangeFilter, matchesAssessmentYearFilter, matchesDescribedYearFilter]);
+  }, [taxaFilteredSpecies, matchesFilters, matchesDescribedYearFilter, showOnlyStarred, pinnedSet, pinnedSpecies, sortField, sortDirection, sortField2, sortDirection2, isNewAssessments]);
 
   // Giant aggregates (insects, invertebrates…) are capped at 400k server-side; surface
   // a banner so the list reads as "showing N of M — drill into a sub-group for the rest".
@@ -3872,9 +3690,11 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
   // ── Client-side pagination ─────────────────────────────────────────
   const totalFiltered = filteredSpecies.length;
   const totalPages = Math.ceil(sortedSpecies.length / PAGE_SIZE);
-  const paginatedSpeciesBase = sortedSpecies.slice(
-    (currentPage - 1) * PAGE_SIZE,
-    currentPage * PAGE_SIZE
+  // Memoised: as a bare slice this was a new array on every render, which made
+  // paginatedSpecies new too and re-ran every effect keyed on the page's rows.
+  const paginatedSpeciesBase = useMemo(
+    () => sortedSpecies.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE),
+    [sortedSpecies, currentPage, PAGE_SIZE]
   );
 
   // Include single-species preview at the top of the page when bulk data hasn't loaded yet
@@ -3887,6 +3707,17 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
     }
     return [singleSpeciesPreview, ...paginatedSpeciesBase];
   }, [paginatedSpeciesBase, singleSpeciesPreview]);
+
+  // The page's rows for the per-row data effects below (thumbnails, criteria,
+  // history, synonyms), changing identity only when the page shows different
+  // species. paginatedSpecies itself is rebuilt by anything that re-filters or
+  // re-sorts to the same rows (a record-mode switch, a filter that drops
+  // nothing on this page), and each rebuild used to abort the page's requests
+  // in flight and start them again. The effects read only what identifies a
+  // species (its keys, names, classification, category), which such a rebuild
+  // doesn't change, so rows from an earlier build of the same page serve.
+  const pageRowsKey = paginatedSpecies.map((s) => s.species_key).join("|");
+  const pageRows = useMemo(() => paginatedSpecies, [pageRowsKey]); // eslint-disable-line react-hooks/exhaustive-deps -- keyed on the rows' keys, see above
 
   // The CoL records behind this page's ≠ markers, as one string so the effect
   // below re-runs when the page's flags change, not on every render.
@@ -4025,14 +3856,17 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
     setCurrentPage(1);
   };
 
-  // Reset to page 1 when filters change
+  // Reset to page 1 when any filter changes. Keyed on the hook's one
+  // serialised filter key, not a hand-kept list of filters: the list named a
+  // dozen and the rest (threats, habitat, criteria, three of the credits, the
+  // CoL and GBIF match filters...) left the table part-way through a new list.
   useEffect(() => {
     setCurrentPage(1);
-  }, [selectedTaxa, selectedCategories, selectedYearRanges, selectedAssessmentYears, selectedDescribedYears, gbifRanges, selectedAssessors, selectedReviewers, searchFilter, selectedCountries, showOnlyStarred, triageSelection]);
-  // And whenever the page is past the last one: a filter not listed above
-  // (threats, habitat, ...) narrowing the table left it on an empty page.
+  }, [filterKey, showOnlyStarred]);
+  // And whenever the page is past the last one (a shorter list from something
+  // that isn't a filter: the record mode, the view).
   useEffect(() => {
-    if (currentPage > Math.max(1, totalPages)) setCurrentPage(1); // eslint-disable-line react-hooks/set-state-in-effect -- corrects a page the filters left out of range
+    if (currentPage > Math.max(1, totalPages)) setCurrentPage(1); // eslint-disable-line react-hooks/set-state-in-effect -- corrects a page left out of range
   }, [currentPage, totalPages]);
 
   // Auto-navigate to the page containing the URL-selected species
@@ -4049,44 +3883,45 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
   // Populate basic speciesDetails from DB data (GBIF counts instant, no API calls)
   // inatDefaultImage / openAlexPaperCount / papersAtAssessment are left as undefined → spinner
   useEffect(() => {
-    const newDetails: Record<string, SpeciesDetails> = {};
-    for (const s of paginatedSpecies) {
-      if (speciesDetails[s.species_key]) continue; // Already have details
+    setSpeciesDetails((prev) => {
+      const newDetails: Record<string, SpeciesDetails> = {};
+      for (const s of pageRows) {
+        if (prev[s.species_key]) continue; // Already have details
 
-      if (s.gbif_species_key) {
-        newDetails[s.species_key] = {
-          criteria: null,
-          commonName: s.common_name || null,
-          gbifUrl: `https://www.gbif.org/species/${s.gbif_species_key}`,
-          gbifMatchStatus: { matchType: 'EXACT' },
-          inatDefaultImage: undefined, // Loading — fetched per-page below
-        };
-      } else {
-        newDetails[s.species_key] = {
-          criteria: null,
-          commonName: s.common_name || null,
-          gbifUrl: null,
-          gbifMatchStatus: { matchType: 'NONE' },
-          inatDefaultImage: undefined, // Loading
-        };
+        if (s.gbif_species_key) {
+          newDetails[s.species_key] = {
+            criteria: null,
+            commonName: s.common_name || null,
+            gbifUrl: `https://www.gbif.org/species/${s.gbif_species_key}`,
+            gbifMatchStatus: { matchType: 'EXACT' },
+            inatDefaultImage: undefined, // Loading — fetched per-page below
+          };
+        } else {
+          newDetails[s.species_key] = {
+            criteria: null,
+            commonName: s.common_name || null,
+            gbifUrl: null,
+            gbifMatchStatus: { matchType: 'NONE' },
+            inatDefaultImage: undefined, // Loading
+          };
+        }
       }
-    }
-    if (Object.keys(newDetails).length > 0) {
-      setSpeciesDetails((prev) => ({ ...prev, ...newDetails }));
-    }
-  }, [paginatedSpecies, speciesDetails]);
+      return Object.keys(newDetails).length > 0 ? { ...prev, ...newDetails } : prev;
+    });
+  }, [pageRows]);
 
   // Fetch iNat profile pic for visible species (lightweight per-page calls)
   // Also resolve GBIF match status for species not found in CSV (HIGHERRANK vs NONE)
+  // Which rows have been asked for is kept in a ref, not read back from
+  // speciesDetails: this effect writes speciesDetails, and depending on it made
+  // every write (its own, a row's criteria arriving) abort the batch in flight
+  // and start it again.
+  const lightDetailsRequestedRef = useRef<Set<string>>(new Set());
   useEffect(() => {
-    const speciesToFetch = paginatedSpecies.filter(
-      (s) => {
-        const d = speciesDetails[s.species_key];
-        // Fetch if we have basic details but inatDefaultImage is still undefined (not yet fetched)
-        return d && d.inatDefaultImage === undefined;
-      }
-    );
+    const requested = lightDetailsRequestedRef.current;
+    const speciesToFetch = pageRows.filter((s) => !requested.has(s.species_key));
     if (speciesToFetch.length === 0) return;
+    for (const s of speciesToFetch) requested.add(s.species_key);
 
     const controller = new AbortController();
     const { signal } = controller;
@@ -4161,14 +3996,20 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
       });
     }
 
-    fetchLightweightDetails();
-    return () => controller.abort("cleanup");
-  }, [paginatedSpecies, speciesDetails]);
+    let finished = false;
+    fetchLightweightDetails().then(() => { finished = !signal.aborted; });
+    return () => {
+      controller.abort("cleanup");
+      // The page moved on before this batch landed, and its results are dropped
+      // with it: forget the rows were asked for, so coming back asks again.
+      if (!finished) for (const s of speciesToFetch) requested.delete(s.species_key);
+    };
+  }, [pageRows]);
 
   // Fetch IUCN criteria on row expansion (lightweight — no GBIF calls; the map handles those)
   useEffect(() => {
     if (!selectedSpeciesKey) return;
-    const s = paginatedSpecies.find((sp) => sp.species_key === selectedSpeciesKey);
+    const s = pageRows.find((sp) => sp.species_key === selectedSpeciesKey);
     if (!s || s.category === "NE") return;
     const existing = speciesDetails[s.species_key];
     if (!existing || existing.criteriaFetched) return;
@@ -4193,14 +4034,14 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
     }
 
     fetchCriteria();
-  }, [selectedSpeciesKey, paginatedSpecies, speciesDetails]);
+  }, [selectedSpeciesKey, pageRows, speciesDetails]);
 
   // Lazily fetch the full assessment history for the open species (the list
   // carries only the latest assessors/reviewers/facilitators; the history array is
   // fetched here on demand for the Red List Assessments tab).
   useEffect(() => {
     if (!selectedSpeciesKey) return;
-    const s = paginatedSpecies.find((sp) => sp.species_key === selectedSpeciesKey);
+    const s = pageRows.find((sp) => sp.species_key === selectedSpeciesKey);
     const sis = s?.sis_taxon_id;
     if (!s || s.category === "NE" || !sis || assessmentHistory[sis]) return;
     let aborted = false;
@@ -4216,14 +4057,14 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
       }
     })();
     return () => { aborted = true; };
-  }, [selectedSpeciesKey, paginatedSpecies, assessmentHistory, assessmentScope]);
+  }, [selectedSpeciesKey, pageRows, assessmentHistory, assessmentScope]);
 
   // Lazily fetch CoL synonyms for the open species — only once the CoL tab is opened.
   // Keyed by the row key, which already encodes which id the lookup uses (`col-…` →
   // by CoL id, `sis-…` → resolved server-side through assessment_link).
   useEffect(() => {
     if (selectedSpeciesKey == null || !visitedTabs.has("col")) return;
-    const s = paginatedSpecies.find((sp) => sp.species_key === selectedSpeciesKey);
+    const s = pageRows.find((sp) => sp.species_key === selectedSpeciesKey);
     const key = s?.species_key ?? null;
     if (!s || !key || synonymsBySpecies[key]) return;
     const qs = s.col_id ? `col=${encodeURIComponent(s.col_id)}` : `sis=${s.sis_taxon_id}`;
@@ -4235,7 +4076,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
       } catch { /* panel falls back to empty */ }
     })();
     return () => { aborted = true; };
-  }, [selectedSpeciesKey, visitedTabs, paginatedSpecies, synonymsBySpecies]);
+  }, [selectedSpeciesKey, visitedTabs, pageRows, synonymsBySpecies]);
 
   // Handle category bar click (Cmd/Ctrl+click for multi-select, regular click replaces)
   const handleCategoryClick = (data: { payload?: { code?: string } }, event: React.MouseEvent) => {
@@ -4500,7 +4341,6 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
   const GBIF_FILTERS = gbifOccurrenceParams({}, { mode: gbifRecordMode }).toString();
   // Every kingdom counts the same record types (gbif-records.ts), so the link
   // beside a count is the same filter whatever the species.
-  const gbifFiltersFor = (_taxonGroup?: string) => GBIF_FILTERS;
   const isNE = (s: Species) => s.category === "NE";
 
   // GBIF occurrence counts aren't filterable per-country/category/etc. — only show
@@ -4592,21 +4432,25 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
   // Kept per scope (global or a region), so switching scope fetches that scope's totals.
   const [countryLandingByScope, setCountryLandingByScope] = useState<Record<string, CountryStats>>({});
   const countryLandingStats = countryLandingByScope[assessmentScope ?? ""] ?? null;
+  // A scope whose request failed, so the card can say so and offer a retry: a
+  // failure used to be swallowed, leaving the map's spinner turning for good.
+  const [countryLandingFailed, setCountryLandingFailed] = useState<Record<string, boolean>>({});
+  const countryLandingError = !!countryLandingFailed[assessmentScope ?? ""];
   useEffect(() => {
-    if (layoutMode !== "country" || countryLandingStats) return;
+    if (layoutMode !== "country" || countryLandingStats || countryLandingError) return;
     const scopeKey = assessmentScope ?? "";
     fetch(withRegion("/api/redlist/country-stats", assessmentScope))
-      .then(res => (res.ok ? res.json() : null))
+      .then(res => (res.ok ? res.json() : Promise.reject(new Error(`Country stats failed (${res.status})`))))
       .then(data => {
-        if (!data?.stats) return;
+        if (!data?.stats) throw new Error("Country stats came back empty");
         const shaped: CountryStats = {};
         for (const [code, s] of Object.entries(data.stats as Record<string, { species: number; outdated: number }>)) {
           shaped[code] = { occurrences: 0, species: s.species, outdated: s.outdated };
         }
         setCountryLandingByScope(prev => ({ ...prev, [scopeKey]: shaped }));
       })
-      .catch(() => {});
-  }, [layoutMode, countryLandingStats, assessmentScope]);
+      .catch(() => setCountryLandingFailed(prev => ({ ...prev, [scopeKey]: true })));
+  }, [layoutMode, countryLandingStats, countryLandingError, assessmentScope]);
 
   // Country view landing page content — a promoted WorldMap (its own Map/List
   // toggle applies here too), passed into TaxaSummary rather than duplicating a
@@ -4642,7 +4486,20 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
     />
   ) : (
     <div className="relative bg-white dark:bg-zinc-900 rounded-xl shadow-sm border border-zinc-200 dark:border-zinc-800 p-3 h-full flex-1 min-h-0 flex flex-col items-center justify-center">
-      <Spinner className="h-8 w-8" />
+      {countryLandingError ? (
+        <div className="text-center text-sm text-zinc-600 dark:text-zinc-400" role="alert">
+          <p>The country map&apos;s data failed to load.</p>
+          <button
+            type="button"
+            onClick={() => setCountryLandingFailed(prev => ({ ...prev, [assessmentScope ?? ""]: false }))}
+            className="mt-2 underline decoration-dotted hover:text-zinc-900 dark:hover:text-zinc-100"
+          >
+            Try again
+          </button>
+        </div>
+      ) : (
+        <Spinner className="h-8 w-8" />
+      )}
     </div>
   );
 
@@ -7160,36 +7017,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
                       </div>
                     );
                   }
-                  // Compute growth form counts cross-filtered (exclude own filter)
-                  const gfCounts: Record<string, number> = {};
-                  taxaFilteredSpecies.forEach(s => {
-                    if (!s.growth_forms?.length) return;
-                    if (!matchesSearch(s)) return;
-                    if (selectedCategories.size > 0 && !selectedCategories.has(s.category)) return;
-                    if (selectedCountries.size > 0 && !inPlaces(s, selectedCountries)) return;
-                    if (s.category !== "NE" && selectedYearRanges.size > 0 && !matchesYearRangeFilter(s.assessment_date, selectedYearRanges)) return;
-                    if (s.category !== "NE" && selectedAssessmentYears.size > 0 && !matchesAssessmentYearFilter(s.assessment_date, selectedAssessmentYears)) return;
-                    if (!matchesGbifFilters(s)) return;
-                    if (selectedAssessmentCounts.size > 0 && !matchesAssessmentCountFilter(s.assessment_count, selectedAssessmentCounts)) return;
-                    if (selectedSystems.size > 0 && !s.systems?.some(sys => selectedSystems.has(sys))) return;
-                    if (selectedPopulationTrends.size > 0 && (!s.population_trend || !selectedPopulationTrends.has(s.population_trend))) return;
-                    if (selectedMovementPatterns.size > 0 && (!s.movement_pattern || !selectedMovementPatterns.has(s.movement_pattern))) return;
-                    if (!matchesThreatFilter(s)) return;
-                    if (selectedCriteria.size > 0 && !parseCriteriaCodes(s.criteria).some(code => Array.from(selectedCriteria).some(sel => code === sel || code.startsWith(sel)))) return;
-                    if (endemicsOnly && s.countries.length !== 1) return;
-                    if (!matchesAssessorsFilter(s)) return;
-                    if (!matchesHabitatFilter(s)) return;
-                    if (!matchesReviewersFilter(s)) return;
-                    if (!matchesFacilitatorsFilter(s)) return;
-                    if (!matchesContributorsFilter(s)) return;
-                    if (!matchesInstitutionsFilter(s)) return;
-      if (!matchesColFilter(s)) return;
-      if (!matchesPriorityBox(s)) return;
-                    for (const gf of s.growth_forms) {
-                      gfCounts[gf] = (gfCounts[gf] || 0) + 1;
-                    }
-                  });
-                  const sorted = Object.entries(gfCounts).sort((a, b) => b[1] - a[1]);
+                  const sorted = growthFormCounts;
                   if (sorted.length === 0) return null;
                   return (
                     <div className="flex items-start gap-2 bg-zinc-50 dark:bg-zinc-800/50 border border-zinc-200 dark:border-zinc-700 rounded-lg px-3 py-2">
@@ -7455,7 +7283,6 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
                   // the taxa will change, since that's the only time it's read.
                   if (selectedTaxa.size > 0) skipClearOnTaxaChangeRef.current = true;
                   clearAllFiltersAndTaxa({ replace: switchView });
-                  setTriageSelection(null);
                   setShowOnlyStarred(false);
                   setExpandedThreat(new Set());
                   setExpandedCriteria(new Set());
@@ -8371,7 +8198,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
                       ) : s.gbif_records != null && s.gbif_species_key ? (
                         <>
                         <a
-                          href={`/api/gbif-link?key=${s.gbif_species_key}&${gbifFiltersFor(s.taxon_group)}`}
+                          href={`/api/gbif-link?key=${s.gbif_species_key}&${GBIF_FILTERS}`}
                           target="_blank"
                           rel="noopener noreferrer"
                           className={TABLE_NUMBER_LINK}
@@ -8410,7 +8237,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
                         if (key && since) {
                           return (
                             <a
-                              href={`/api/gbif-link?key=${key}&eventDate=${since},*&${gbifFiltersFor(s.taxon_group)}`}
+                              href={`/api/gbif-link?key=${key}&eventDate=${since},*&${GBIF_FILTERS}`}
                               target="_blank"
                               rel="noopener noreferrer"
                               className={TABLE_NUMBER_LINK}

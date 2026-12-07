@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { CACHE_1H } from "@/lib/cache-headers";
+import { apiError } from "@/lib/api-response";
+import { externalFetch } from "@/lib/external-fetch";
 
 const EOL_API = "https://eol.org/api";
+/** EOL assembles a page slowly; past this it is not coming. */
+const EOL_TIMEOUT_MS = 15_000;
 
 // Identify ourselves honestly to EOL (their API Terms ask callers to observe
 // rate limits; an identifying UA lets EOL contact/throttle us if needed).
@@ -112,9 +116,9 @@ export async function GET(request: NextRequest) {
 
   try {
     // Step 1: resolve the scientific name to an EOL page id.
-    const searchResp = await fetch(
+    const searchResp = await externalFetch(
       `${EOL_API}/search/1.0.json?q=${encodeURIComponent(name)}&page=1`,
-      { headers: EOL_HEADERS }
+      { headers: EOL_HEADERS, timeoutMs: EOL_TIMEOUT_MS }
     );
     if (!searchResp.ok) {
       return NextResponse.json({ error: `EOL search error: ${searchResp.status}` }, { status: searchResp.status });
@@ -136,11 +140,11 @@ export async function GET(request: NextRequest) {
     }
 
     // Step 2: fetch page details (images, texts, vernacular names, providers).
-    const pageResp = await fetch(
+    const pageResp = await externalFetch(
       `${EOL_API}/pages/1.0/${match.id}.json?details=true&images_per_page=12` +
         `&texts_per_page=20&maps_per_page=0&videos_per_page=0&sounds_per_page=0` +
         `&vetted=0&common_names=true&taxonomy=true&language=en`,
-      { headers: EOL_HEADERS }
+      { headers: EOL_HEADERS, timeoutMs: EOL_TIMEOUT_MS }
     );
     if (!pageResp.ok) {
       return NextResponse.json({ error: `EOL pages error: ${pageResp.status}` }, { status: pageResp.status });
@@ -222,10 +226,7 @@ export async function GET(request: NextRequest) {
     eolCache.set(cacheKey, { data: result, timestamp: Date.now() });
     return NextResponse.json(result, { headers: CACHE_1H });
   } catch (error) {
-    console.error("Error fetching EOL data:", error);
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Unknown error" },
-      { status: 500 }
-    );
+    // Reported and answered without a cache header, so the next request asks again.
+    return apiError("eol", error, { message: "Could not load EOL data", status: 502 });
   }
 }

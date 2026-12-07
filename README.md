@@ -124,7 +124,7 @@ Live external APIs:
 ### Red List data
 - **Source**: the IUCN Red List Postgres database, read (read-only) straight into `assessments.parquet` by the sync
 - **Coverage**: 28 taxonomic groups across vertebrates, invertebrates, plants, fungi, and algae
-- **Version**: Red List 2026-1
+- **Version**: the release `app/src/config/redlist-release.ts` names (2026-1 as of December 2026), shown in the app's footer
 - **Fields**: species name, IUCN category (CR/EN/VU/etc.), assessment date, historical assessments, population trend, range countries, criteria, habitats, threats
 
 ### GBIF integration
@@ -195,14 +195,20 @@ The data lives in a private R2 bucket rather than in the repo, so the first step
 | `npm run test:coverage` | app | Tests with a coverage report (scoped to the `src` logic layer; HTML in `coverage/`) |
 | `npm run fetch-data-from-r2` | build | Download the sync pinned in `app/latest-sync.txt` into `app/data/sync/` |
 | `npm run fetch-duckdb-ext` | build | Pre-fetch DuckDB's `httpfs` extension for Vercel's runtime |
-| `npm run build-species-lists` / `build-search-shards` / `build-tree-children` | build | The pre-built static files (each runs in `prebuild`) |
+| `npm run build-prebuilt` | build | The pre-built static files, reused from the build cache when the sync and the code that builds them are unchanged (runs in `prebuild`) |
+| `npm run build-species-lists` / `build-search-shards` / `build-tree-children` | build | Each pre-built set on its own |
 | `npm run sync` | sync | Build and check a data release from the inputs |
 | `npm run sync:publish` | sync | Copy the build into `app/data/sync/`, upload it, bump `app/latest-sync.txt` |
 | `npm run sync:compare` | sync | Compare a data directory with the sync production serves |
+| `npm run sync:trace -- "<species>"` | sync | Why one species is linked as it is, and what its count is made of |
+| `npm run sync:select` | sync | Print every species' selection from the build |
+| `npm run sync:lineage` | sync | Serve dbt's docs for the build: each model's SQL, tests and lineage |
+| `npm run sync:owners-check` / `sync:rebuild-check` | sync | Checks run by hand after a change to the counting or matching rules |
+| `npm run sync:openalex` | sync | Read a new OpenAlex release in full (days; once per release) |
 | `npm run upload-data-to-r2` | sync | Upload `app/data/sync/` as a new timestamped sync (`sync:publish` runs it) |
 | `npm run build-narratives` / `upload-narratives-to-r2` | publish | The narrative-search parquets, once per Red List release |
 
-Everything else runs with `npx tsx scripts/<folder>/<script>.ts`; [`app/scripts/README.md`](app/scripts/README.md) lists every script by folder.
+The scripts without an npm name (maps, config, the pre-built files' checks) run with `npx tsx scripts/<folder>/<script>.ts`; [`app/scripts/README.md`](app/scripts/README.md) lists every script by folder.
 
 ## Environment Variables
 
@@ -241,7 +247,7 @@ DB_USER=your_db_user
 DB_PASSWORD=your_db_password
 ```
 
-`app/.env.example` carries the same list with fuller commentary on each.
+`app/.env.example` carries the same list with fuller commentary on each, and the variables only the sync reads (its pins and ports).
 
 ## Repo Automation
 
@@ -255,7 +261,7 @@ Contributor conventions (PR descriptions, UI verification, worktrees, screenshot
 
 ## Tech Stack
 
-- **Next.js 16** / **React 19** / **TypeScript 5** — app framework
+- **Next.js 16** / **React 19** / **TypeScript 6** — app framework
 - **Tailwind CSS 4** — styling
 - **DuckDB** (`@duckdb/node-api`) — Parquet query layer behind the API routes
 - **Recharts** — charts

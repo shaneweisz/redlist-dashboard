@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { QUALITY_FLAG_LABELS, type QualityFlag } from "@/lib/mapping/coordinate-cleaning";
+import { QUALITY_FLAG_LABELS, type QualityFlag } from "@/lib/mapping/quality-flags";
+import { formatBasis } from "@/lib/mapping/record-filter";
 import { browserLanguage, googleTranslateUrl, languageName } from "@/lib/mapping/translate";
 import LinkifiedText from "./LinkifiedText";
 import { formatGbifIssue } from "@/lib/gbif";
@@ -274,23 +275,6 @@ function saveColumnPrefs(prefs: ColumnPrefs) {
   }
 }
 
-
-export const BASIS_LABELS: Record<string, string> = {
-  HUMAN_OBSERVATION: "Human observation",
-  MACHINE_OBSERVATION: "Machine observation",
-  OBSERVATION: "Observation",
-  PRESERVED_SPECIMEN: "Preserved specimen",
-  FOSSIL_SPECIMEN: "Fossil specimen",
-  LIVING_SPECIMEN: "Living specimen",
-  MATERIAL_SAMPLE: "Material sample",
-  MATERIAL_CITATION: "Material citation",
-  OCCURRENCE: "Occurrence",
-};
-
-function formatBasis(basis?: string): string {
-  if (!basis) return "";
-  return BASIS_LABELS[basis] ?? basis.replace(/_/g, " ").toLowerCase();
-}
 
 /** Date part only — GBIF eventDates carry a time component we never show. */
 function formatDate(p: OccurrenceFeature["properties"]): string {

@@ -43,9 +43,9 @@ The design has one idea: **every number comes from four tables, by one rule.** T
 | 1 sources | `sources/` | each input as one clean table: `taxa`, `assessments`, `occurrences`, `occurrence_countries`, `common_names`, `literature_mentions`, the IUCN/CoL class and order aliases |
 | 2 link | `link/` | which CoL species each assessed species is: `matches`, then `assessment_link` |
 | 3 count | `dbt/models/count/` | whose records each GBIF usage's are: `usage_owner`, then each species' totals in `record_counts`, and its literature works in `paper_counts` (credited through the same ownership; a bare name in a paper goes to the species CoL accepts under it, so another author's synonym of that name filed elsewhere doesn't make it ambiguous) |
-| 4 lists | `dbt/models/lists/` | what the app reads, joins only: `assessed`, assessment history, `species/`, `ne`, the app's `taxa`, `specialist_group_remits`, `specialist_group_species` |
+| 4 lists | `dbt/models/lists/` | what the app reads, joins only: `assessed`, assessment history, `species/`, `ne`, the app's `taxa`, `specialist_group_remits`, `specialist_group_species`. The regional lists (`regional-assessed`, `regional-assessments`) are built from `assessed` straight after, by `precomputed/regional-assessed.ts` |
 | 5 precomputed | `dbt/models/precomputed/`, `precomputed/` | the app's own queries run ahead of time: the CoL-differences tables and search indexes (SQL), then the summaries and CoL revision flags with the app's own code, so a precomputed number is the one its live view computes |
-| 6 checks | `checks/` | fixtures and data tests (either stops the sync), the comparison with production |
+| 6 checks | `checks/` | fixtures and data tests (either stops the sync), the comparison with production. `sync.json` says `running` from a run's first moment and `passed` only after these; `sync:publish` uploads nothing else |
 
 Stages meet at a single table: `assessment_link` out of link, `usage_owner` out of count. Their columns are each stage's contract with the rest, so the inside of a stage can be rewritten without touching the others.
 
@@ -165,18 +165,19 @@ Every *described* CoL species (`species/`'s `described`: accepted, curated, not 
 
 | Folder | What |
 |---|---|
-| `lists/` | `assessed.parquet` (one row per assessed species), `regional-assessed.parquet` (the same columns plus `region`, one row per species and region, from regional assessments; the dashboard reads it under `?scope=`), `assessments.parquet` (history), `regional-assessments.parquet` (the same per region, for the Red List tab's scope switch), `ne.parquet`, `species/` (every accepted CoL species, by group) |
+| `lists/` | `assessed.parquet` (one row per assessed species), `regional-assessed.parquet` (the same columns plus `region`, one row per species and region, from regional assessments; the dashboard reads it under `?scope=`), `assessments.parquet` (history), `regional-assessments.parquet` (the same per region, for the Red List tab's scope switch), `ne.parquet`, `species/` (every accepted CoL species, by group), `literature-works.parquet` (the OpenAlex and BHL works behind each literature count) |
 | `taxonomy/` | the app's `taxa` and `assessment_link`, the CoL-differences files, the tree's common names |
 | `search/` | the name, rank and synonym indexes |
 | `summaries/` | per-group and per-country totals |
 | | `sync.json` (every input version and check result) and `sync.log` (everything the run printed) |
 
-Two files go into the repo instead, because client code imports them at build time: `src/config/col-release.json` and `src/config/col-taxon-ids.json`. That is why a data PR after a CoL release move touches `src/config/` too.
+Three files go into the repo instead, because client code imports them at build time: `src/config/col-release.json`, `src/config/col-taxon-ids.json` and `src/config/col-taxon-aliases.json`. The sync rewrites them in the working tree on every run (in the precomputed stage, before the checks), so `git status` after a sync shows whether they moved; that is why a data PR after a CoL release move touches `src/config/` too.
 
 ## Checks
 
 - **Invariants stop the build**: the Red List session is read-only, the snapshot complete, each GBIF usage counts towards at most one species, every domesticated-species name is an accepted CoL species, Specialist Group membership covers its sections, and the occurrence table holds exactly the snapshot's records.
 - **Matching fixtures stop the build**: `checks/fixtures/matching.ts` holds the named cases, each a species that once showed the wrong number, or an example of the spec, with what must stay true of it: the link, the GBIF key, the records, the NE list, its doubts (exactly) and the records it counts with their relations (`selected`). **Every label and doubt has one:** the build stops if it gives any species a `match_reason` or doubt no case names, so a new rule arrives with a real species to read it by. Expectations are by name, since CoL renumbers about 2% of ids each release, with the authorities that tell homonyms apart, compared as authors. Each says which releases it last passed on (`confirmed`), so a failure says whether it is a regression in the code or the data moving; a `why` that no longer holds ends with an update saying when, against which release, and what the data shows now.
+- **Only a run that passed is published**: `sync.json` carries the run's `status`: `running` from the start of every run (a `--from` run included, so a run that stops part-way never leaves an earlier run's passing record beside its half-rewritten files), `failed` where a check stopped it, `passed` at the end. `npm run sync:publish` refuses anything but `passed` (`publishRefusal` in `publish.ts`). `npm run upload-data-to-r2` on its own has no such gate: it uploads whatever is in `app/data/sync/`.
 - **Data tests stop publishing**: assessed totals per group against IUCN's Table 1a, the tree's summaries against its config, and so on (`DATA_TESTS` in `sync.ts`). When the Red List publishes, `validate-table1a.test.ts` fails until updated: that is its job.
 - **The comparison is for review**: `checks/compare.ts` diffs the new sync against production's, field by field, and gives each difference a reason from `compare/reasons.ts` or marks it unexplained. A reason must be bounded by what the change predicts, or it can hide a bug. Read the unexplained list by size, **falls first**: a number dropping is where a matching regression shows.
 
@@ -199,20 +200,41 @@ npm run sync:publish
 # 5. Open the data PR with the git add line it prints. Merging it is what goes live.
 ```
 
-Needs Docker (the matcher), uv (dbt), the Red List Postgres (`DB_*` in `app/.env.local`), and R2 credentials.
+**What the sync needs on the machine.**
+
+- The GBIF snapshot mirror under `~/Data/gbif/<date>/` (~255 GiB; `GBIF_SNAPSHOT_ROOT` moves it), and room for `~/Data/bhl/` (2.5 GB) and `~/.cache/redlist-dashboard/` (the CoL releases, the matcher's index, the reduced snapshot and OpenAlex works, DuckDB's spill files).
+- One OpenAlex release already read (`npm run sync:openalex`, days, once per release).
+- Memory: the steps set DuckDB limits of 64 GB (96 GB for the one-off reduction of a new snapshot), and 16 to 20 threads; they are written in `sql.ts`, `inputs/gbif-snapshot.ts`, `inputs/openalex-snapshot.ts` and `dbt/profiles.yml`, not configurable.
+- Docker, running (the matcher is built with Maven and served in a container, on `MATCHER_PORT`, default 8190).
+- [uv](https://docs.astral.sh/uv/) (it installs the pinned dbt on first use), and `curl`, `unzip`, `rsync` and `git` on the PATH.
+- The Red List Postgres, reachable with `DB_*` in `app/.env.local`, and the R2 credentials (`R2_*`) to compare with production and to publish. `app/.env.example` lists every variable.
+- `git fetch` first: the comparison's baseline is the sync `origin/main` names.
+
+Not pinned, so a later run of the same month can differ: the iNaturalist names and BHL export are whatever is current (`INAT_NAMES`, `BHL_EXPORT` keep a cached one), the XR is the one GBIF indexes that day (`COL_XR_DATASET` pins it), and the matcher's Docker base images are tags. Each version used is recorded in `sync.json`.
 
 **When CoL moves.** A new XR renumbers about 2% of ids and moves names between species, so expect a few thousand link and count differences that month. The sync takes the XR GBIF indexes now, but a snapshot is filed under the XR GBIF indexed when it was made; between GBIF moving and the next snapshot they disagree, and the build stops. For that month, set `COL_XR_DATASET` to the snapshot's XR (the one `src/config/col-release.json` names).
 
-**When IUCN publishes.** Point `DB_NAME` at the new database and update `validate-table1a.test.ts`. When both move in one month, build one change at a time so each comparison explains one source:
+Once the sync has moved to the new XR, also regenerate the group root keys the world map's GBIF layer asks GBIF with, since CoL ids move between releases: from `app/`, `npx tsx scripts/config/derive-gbif-taxon-keys.ts` reports what would change and `--write` rewrites `src/config/gbif-taxon-keys.json`. It asks GBIF's live API, so it needs GBIF to be indexing that XR. Commit it with the data PR.
+
+**When IUCN publishes a release.** The release is named once, `REDLIST_RELEASE` in `app/src/config/redlist-release.ts`; the sync's default database (`redlist_<release>`, unless `DB_NAME` says otherwise) and the Table 1a citation follow it.
+
+1. Restore the new database and bump `REDLIST_RELEASE`.
+2. Retype `TABLE_1A`, `TOTAL_EXPECTED` and `TABLE_1A_RELEASE` in `scripts/__tests__/validate-table1a.test.ts` from the new Table 1a; it fails until they match, in CI as soon as the release is bumped and in the sync's checks against the data.
+3. Update the described-species estimates on the taxonomy tree's nodes (`src/config/taxonomy-groups.ts`, `taxonomy-tree.ts`) from the same table.
+4. Run the sync and read the comparison: this month it is mostly the Red List.
+5. Rebuild and upload the narratives (`npm run build-narratives`, `npm run upload-narratives-to-r2`) and bump `NARRATIVE_RELEASE` (`src/lib/redlist/narrative-release.ts`) in the same PR.
+6. Range maps, if the release changed them: `scripts/maps/upload-range-maps.ts`.
+
+When the Red List and CoL both move in one month, build one change at a time so each comparison explains one source:
 
 ```bash
 PIPELINE_BUILD_DIR=../.sync2 npm run sync                        # snapshot + XR, against production
-DB_NAME=<new> npm run sync -- --baseline ../.sync2/data           # + Red List, against that
+DB_NAME=<new> npm run sync -- --baseline ../.sync2/publish        # + Red List, against that
 ```
 
-**Rolling back.** Revert the data PR's `latest-sync.txt` change; every earlier sync stays in R2.
+**Rolling back.** Revert the data PR: its `latest-sync.txt` change and, if it carried one, its `src/config/` change, which belongs to that sync's CoL release. Every earlier sync stays in R2.
 
-**Running parts.** `npm run sync -- --from <stage>` (`link`, `count`, `lists`, `precomputed`, `checks`) reuses the build's earlier tables, and refuses if the releases it resolves differ from the build's. `--skip-compare` skips the comparison; `--baseline <data dir>` compares against another build. `PIPELINE_BUILD_DIR` builds elsewhere; `GBIF_SNAPSHOT=<date>` pins a snapshot. `BHL_EXPORT=<cache folder>` (e.g. `2026-11-01T12-49-51`, under `~/.cache/redlist-dashboard/bhl/`) and `INAT_NAMES=<YYYY-MM>` keep a cached month's BHL export and iNaturalist names instead of fetching this month's, for a sync that shouldn't move the literature or common names.
+**Running parts.** `npm run sync -- --from <stage>` (`link`, `count`, `lists`, `precomputed`, `checks`) reuses the build's earlier tables, and refuses if the releases it resolves differ from the build's. `--skip-compare` skips the comparison; `--baseline <data dir>` compares against another build (its `publish/` folder, or a fetched `app/data/sync`). `PIPELINE_BUILD_DIR` builds elsewhere; `GBIF_SNAPSHOT=<date>` pins a snapshot. `npm run sync:publish -- --no-upload` copies the build into `app/data/sync/` without uploading, to try it in the app first. `npm run sync:compare` runs the comparison alone (`--baseline`, `--candidate`, `--out`, `--report-only`), and `npm run sync:owners-check` checks the counting rule's TypeScript copy against `usage_owner` on the build. `BHL_EXPORT=<cache folder>` (e.g. `2026-11-01T12-49-51`, under `~/.cache/redlist-dashboard/bhl/`) and `INAT_NAMES=<YYYY-MM>` keep a cached month's BHL export and iNaturalist names instead of fetching this month's, for a sync that shouldn't move the literature or common names.
 
 ### Tracing a species
 
@@ -229,8 +251,6 @@ $ npm run sync:trace -- "Cipangopaludina chinensis"
     points: name 110, authorship 0, classification 50, rank 6, status -1 = 165
   Other candidates it weighed:
     Cipangopaludina chinensis (Gray, 1834) [VHXLS, provisionally_accepted species]: name 110, ..., status -5 = 161
-  Decision (decisions.tsv), by fixture, reviewed, 2026-11-10: checks/fixtures/matching.ts: CoL provisionally accepts exactly this name; …
-    is: Cipangopaludina chinensis (Gray, 1834) [VHXLS, provisionally accepted, of Cipangopaludina chinensis]
 2. The selection
   Step 1; doubts: none
   primary  CoL species Cipangopaludina chinensis (Gray, 1834) [VHXLS]
@@ -247,7 +267,7 @@ Choices made on purpose:
 - **Only a species counted whole leaves the NE list**: a record counted only under its own name, or refused, leaves the rest of its species there, with a note.
 - **Outdated is as of the sync date**, so a page's numbers don't drift between syncs.
 - **One CoL release for everything**, named in the footer.
-- **Every decision is a seed**, with its reason, not a constant in code.
+- **Every decision the sync applies to a species is a seed**, with its reason, not a constant in code. What defines a group rather than decides a species is config in `app/src/config/`: the described-species overrides (`col-described-overrides.ts`), the Table 1a group definitions (`scripts/lib/taxa.ts`).
 
 Known limits (sync of 16 November 2026):
 

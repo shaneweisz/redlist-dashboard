@@ -32,12 +32,14 @@
  * route rather than being fetched from the browser.
  *
  * Cached twice over: an edge cache on the response, and process-lifetime maps
- * here. CoL only changes this on a release, and the sector→source hop is shared
+ * here (answers only: a lookup ChecklistBank failed is neither). CoL only changes this on a release, and the sector→source hop is shared
  * by every species from the same source, so a family's worth of hovers costs one
  * extra call rather than one each.
  */
 import { NextRequest, NextResponse } from "next/server";
 import { CACHE_1H } from "@/lib/cache-headers";
+import { reportDegraded } from "@/lib/api-response";
+import { externalFetch } from "@/lib/external-fetch";
 import COL_RELEASE from "@/config/col-release.json";
 
 /** The pinned CoL release — the one every flag was computed from, so the
@@ -92,19 +94,24 @@ function isDeadSourceLink(link: string): boolean {
   }
 }
 
+/** Thrown by getJson when ChecklistBank did not answer the question (as opposed to answering "no such record"). */
+class Unavailable extends Error {}
+
+/**
+ * One ChecklistBank document, or null when it says there is none (404).
+ * Anything else (a timeout, a 5xx, throttling) throws Unavailable: the two are
+ * cached differently, so they must not look alike.
+ */
 async function getJson(path: string): Promise<Record<string, unknown> | null> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  let res: Response;
   try {
-    const res = await fetch(`${API}${path}`, { signal: controller.signal, headers: { accept: "application/json" } });
-    return res.ok ? ((await res.json()) as Record<string, unknown>) : null;
-  } catch {
-    // A slow or unreachable ChecklistBank must not break the tooltip — the
-    // caller renders the rest and simply omits this block.
-    return null;
-  } finally {
-    clearTimeout(timer);
+    res = await externalFetch(`${API}${path}`, { timeoutMs: TIMEOUT_MS });
+  } catch (error) {
+    throw new Unavailable(String(error));
   }
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Unavailable(`ChecklistBank returned HTTP ${res.status}`);
+  return (await res.json()) as Record<string, unknown>;
 }
 
 export async function GET(request: NextRequest) {
@@ -113,33 +120,46 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "colId required" }, { status: 400 });
   }
 
-  const taxon = await getJson(`/dataset/${COL_DATASET}/taxon/${colId}`);
-  if (!taxon) return NextResponse.json({}, { headers: CACHE_1H });
-
   const out: ColProvenance = {};
-  if (typeof taxon.scrutinizer === "string") out.scrutinizer = taxon.scrutinizer;
-  if (typeof taxon.link === "string" && !isDeadSourceLink(taxon.link)) out.link = taxon.link;
+  try {
+    const taxon = await getJson(`/dataset/${COL_DATASET}/taxon/${colId}`);
+    // CoL has no such record: a real answer, so it is cached like one.
+    if (!taxon) return NextResponse.json({}, { headers: CACHE_1H });
 
-  const sectorKey = typeof taxon.sectorKey === "number" ? taxon.sectorKey : null;
-  if (sectorKey != null) {
-    if (!sectorToSource.has(sectorKey)) {
-      const sector = await getJson(`/dataset/${COL_DATASET}/sector/${sectorKey}`);
-      sectorToSource.set(sectorKey, typeof sector?.subjectDatasetKey === "number" ? sector.subjectDatasetKey : null);
-    }
-    const sourceKey = sectorToSource.get(sectorKey) ?? null;
-    if (sourceKey != null) {
-      if (!sourceMeta.has(sourceKey)) {
-        const src = await getJson(`/dataset/${COL_DATASET}/source/${sourceKey}`);
-        sourceMeta.set(sourceKey, {
-          alias: typeof src?.alias === "string" ? src.alias : undefined,
-          title: typeof src?.title === "string" ? src.title : undefined,
-        });
+    if (typeof taxon.scrutinizer === "string") out.scrutinizer = taxon.scrutinizer;
+    if (typeof taxon.link === "string" && !isDeadSourceLink(taxon.link)) out.link = taxon.link;
+
+    const sectorKey = typeof taxon.sectorKey === "number" ? taxon.sectorKey : null;
+    if (sectorKey != null) {
+      // Only an answer is remembered. A failed lookup stored here would hide
+      // the source of every species in that sector until the container died.
+      if (!sectorToSource.has(sectorKey)) {
+        const sector = await getJson(`/dataset/${COL_DATASET}/sector/${sectorKey}`);
+        sectorToSource.set(sectorKey, typeof sector?.subjectDatasetKey === "number" ? sector.subjectDatasetKey : null);
       }
-      const meta = sourceMeta.get(sourceKey);
-      if (meta?.alias != null) out.sourceAlias = meta.alias;
-      if (meta?.title != null) out.sourceTitle = meta.title;
-      out.sourceKey = sourceKey;
+      const sourceKey = sectorToSource.get(sectorKey) ?? null;
+      if (sourceKey != null) {
+        if (!sourceMeta.has(sourceKey)) {
+          const src = await getJson(`/dataset/${COL_DATASET}/source/${sourceKey}`);
+          sourceMeta.set(sourceKey, {
+            alias: typeof src?.alias === "string" ? src.alias : undefined,
+            title: typeof src?.title === "string" ? src.title : undefined,
+          });
+        }
+        const meta = sourceMeta.get(sourceKey);
+        if (meta?.alias != null) out.sourceAlias = meta.alias;
+        if (meta?.title != null) out.sourceTitle = meta.title;
+        out.sourceKey = sourceKey;
+      }
     }
+  } catch (error) {
+    if (!(error instanceof Unavailable)) throw error;
+    // A slow or unreachable ChecklistBank must not break the tooltip: it
+    // renders what was gathered and omits the rest. But what was gathered is
+    // incomplete, so it goes out with no cache header and the next hover asks
+    // again, rather than the edge serving the gap to everyone for an hour.
+    reportDegraded("col/provenance", error);
+    return NextResponse.json(out);
   }
 
   return NextResponse.json(out, { headers: CACHE_1H });

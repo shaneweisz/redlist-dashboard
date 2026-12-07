@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { CACHE_5M } from "@/lib/cache-headers";
-import { GBIF_USER_AGENT } from "@/lib/gbif-fetch";
+import { gbifJson } from "@/lib/gbif-fetch";
 import { liveGbifKeys, setKeys } from "@/lib/gbif-live-keys";
 import { occurrenceTaxa } from "@/lib/data/occurrence-taxa";
 import { getQualityFlags } from "@/lib/mapping/coordinate-cleaning";
 import { GBIF_CHECKLIST_KEY, GBIF_COORDINATE_NOTES, GBIF_GEOSPATIAL_ISSUES } from "@/lib/gbif";
+import { apiError, parseIntParam } from "@/lib/api-response";
 
 export const dynamic = "force-dynamic";
 
@@ -16,10 +17,12 @@ export const dynamic = "force-dynamic";
  * season. The client chunks; this is the cap on each chunk.
  */
 const MAX_IDS_PER_REQUEST = 100;
+/** The most records one request returns (the client pages past it). */
+const MAX_LIMIT = 5000;
+/** A CoL id or a legacy GBIF backbone key: it keys caches and goes into upstream URLs. */
+const SPECIES_KEY = /^[A-Za-z0-9]{1,20}$/;
 
 const GBIF_PAGE_LIMIT = 300; // GBIF API max per request
-const GBIF_MAX_RETRIES = 4;
-const GBIF_BACKOFF_MS = 300;
 
 type GbifRecord = {
   key: number;
@@ -237,32 +240,17 @@ function classify(r: GbifRecord, geospatialIssues: string[]): CoordinateStatus {
  * non-default checklistKey appears to make each request more expensive for
  * GBIF to answer, so this got easier to trigger after the Catalogue of Life
  * migration.
- *
- * The status goes in the message because response.statusText is empty over
- * HTTP/2, which is what Node's fetch negotiates — the original error read
- * "GBIF API error: " with nothing after it, and hid the 429 for two rounds of
- * debugging.
  */
 async function gbifSearch(
   params: URLSearchParams
 ): Promise<{ count: number; results: GbifRecord[]; endOfRecords: boolean }> {
-  for (let attempt = 0; attempt <= GBIF_MAX_RETRIES; attempt++) {
-    const response = await fetch(`https://api.gbif.org/v1/occurrence/search?${params}`, {
-      // Identified, because this route is by far the app's heaviest GBIF
-      // consumer — several queries at once, paged 300 at a time — and an
-      // anonymous caller doing that from a shared egress address is exactly
-      // what GBIF has no way to contact.
-      headers: { "User-Agent": GBIF_USER_AGENT },
-      cache: "no-store",
-    });
-    if (response.ok) return response.json();
-    const retryable = response.status === 429 || response.status >= 500;
-    if (!retryable || attempt === GBIF_MAX_RETRIES) {
-      throw new Error(`GBIF API error: HTTP ${response.status} ${response.statusText}`.trim());
-    }
-    await new Promise((r) => setTimeout(r, 2 ** attempt * GBIF_BACKOFF_MS));
-  }
-  throw new Error("GBIF API error: exhausted retries");
+  // Identified and backed off by the shared helper (lib/gbif-fetch.ts), which
+  // also retries a dropped connection and bounds the wait; this route is by
+  // far the app's heaviest GBIF consumer, several queries at once, paged 300
+  // at a time.
+  return (await gbifJson(`https://api.gbif.org/v1/occurrence/search?${params}`)) as {
+    count: number; results: GbifRecord[]; endOfRecords: boolean;
+  };
 }
 
 /**
@@ -484,13 +472,17 @@ export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams;
   const speciesKey = searchParams.get("speciesKey");
   const country = searchParams.get("country");
-  const limit = Math.min(parseInt(searchParams.get("limit") || "500"), 5000);
+  // null for anything that is not a whole number of at least 1: answered 400
+  // below. It used to fall through as NaN or a negative, fetch nothing, and
+  // come back as a cacheable "this species has 0 records".
+  const askedLimit = parseIntParam(searchParams.get("limit"), { def: 500, min: 1 });
+  const limit = Math.min(askedLimit ?? 0, MAX_LIMIT);
   const maxUncertainty = searchParams.get("maxUncertainty");
   // Optional: fetch more records of just one basis-of-record category (e.g. "load
   // more Preserved specimen records" from the Basis of Record dropdown), starting
   // after the given offset within that category's own GBIF result set.
   const basisOfRecord = searchParams.get("basisOfRecord");
-  const offset = Math.max(0, parseInt(searchParams.get("offset") || "0"));
+  const offset = parseIntParam(searchParams.get("offset"), { def: 0, min: 0 });
   // Opt-in record sets: GBIF records the viewer has always filtered out, either
   // because they carry no coordinates or because GBIF distrusts the ones they
   // carry. Both are candidates for manual georeferencing, so they're fetchable.
@@ -520,9 +512,15 @@ export async function GET(request: NextRequest) {
     .filter((v) => Number.isFinite(v) && v > 0)
     .slice(0, MAX_IDS_PER_REQUEST);
 
-  if (!speciesKey) {
+  if (!speciesKey || !SPECIES_KEY.test(speciesKey)) {
     return NextResponse.json(
       { error: "speciesKey parameter is required" },
+      { status: 400 }
+    );
+  }
+  if (askedLimit == null || offset == null) {
+    return NextResponse.json(
+      { error: "limit must be a whole number of at least 1, and offset one of at least 0" },
       { status: 400 }
     );
   }
@@ -654,10 +652,7 @@ export async function GET(request: NextRequest) {
       },
     }, { headers: CACHE_5M });
   } catch (error) {
-    console.error("Error fetching occurrences:", error);
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Unknown error" },
-      { status: 500 }
-    );
+    // Reported and answered without a cache header, so the next request asks again.
+    return apiError("occurrences", error, { message: "Could not load occurrences from GBIF", status: 502 });
   }
 }

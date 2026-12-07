@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { ownsUndoShortcut, undoShortcutAction, type UndoScope } from "@/lib/mapping/undo-shortcut";
 import {
   canRedo as canRedoOf,
   canUndo as canUndoOf,
@@ -61,9 +62,16 @@ export interface AssessorEdits {
  * attached runs to hundreds of kilobytes, and fifty of them would exhaust the
  * browser storage the data itself lives in.
  */
+/** Every mounted map's reading of itself, for deciding whose a shortcut is. */
+const mountedScopes = new Set<() => UndoScope>();
+
 export function useAssessorEdits(
   speciesKey: string,
-  options: { onStorageError?: () => void } = {}
+  options: {
+    onStorageError?: () => void;
+    /** The map's own element, so the undo shortcut knows which map it is for. */
+    scope?: RefObject<HTMLElement | null>;
+  } = {}
 ) {
   const load = (key: string): AssessorEdits => ({
     georeferences: loadGeoreferences(key),
@@ -154,8 +162,24 @@ export function useAssessorEdits(
    * Cmd/Ctrl-Z, and shift for redo — but never while a field has focus. Undo in
    * a text box belongs to the text box; taking it would make the notes field
    * lose a sentence and a georeference at the same time.
+   *
+   * Only for the map the reader is working in, and only when there is
+   * something to undo: see lib/mapping/undo-shortcut.ts.
    */
+  const canUndo = canUndoOf(history);
+  const canRedo = canRedoOf(history);
+  const scope = options.scope;
   useEffect(() => {
+    const read = (): UndoScope => {
+      const el = scope?.current;
+      // Without an element to ask, behave as the only map there is.
+      if (!el) return { visible: !scope, engaged: false };
+      return {
+        visible: el.getClientRects().length > 0,
+        engaged: el.matches(":hover") || el.contains(document.activeElement),
+      };
+    };
+    mountedScopes.add(read);
     const handler = (e: KeyboardEvent) => {
       if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "z") return;
       const active = document.activeElement;
@@ -166,13 +190,21 @@ export function useAssessorEdits(
       ) {
         return;
       }
+      const mine = read();
+      const all = [...mountedScopes].map((other) => (other === read ? mine : other()));
+      if (!ownsUndoShortcut(mine, all)) return;
+      const action = undoShortcutAction({ shift: e.shiftKey }, { canUndo, canRedo });
+      if (!action) return;
       e.preventDefault();
-      if (e.shiftKey) redo();
+      if (action === "redo") redo();
       else undo();
     };
     document.addEventListener("keydown", handler);
-    return () => document.removeEventListener("keydown", handler);
-  }, [undo, redo]);
+    return () => {
+      mountedScopes.delete(read);
+      document.removeEventListener("keydown", handler);
+    };
+  }, [undo, redo, canUndo, canRedo, scope]);
 
   const lines = useMemo(() => historyLines(history), [history]);
 
@@ -186,8 +218,8 @@ export function useAssessorEdits(
     undo,
     redo,
     jumpBack,
-    canUndo: canUndoOf(history),
-    canRedo: canRedoOf(history),
+    canUndo,
+    canRedo,
     undoLabel: undoLabelOf(history),
     redoLabel: redoLabelOf(history),
     history: lines,

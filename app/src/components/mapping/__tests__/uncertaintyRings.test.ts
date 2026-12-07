@@ -9,7 +9,7 @@
  * about a centre stops meaning anything.
  */
 import { describe, it, expect } from "vitest";
-import { buildUncertaintyRings, UNCERTAINTY_RING_MAX_M } from "../OccurrenceMapRow";
+import { buildUncertaintyRings, UNCERTAINTY_RING_MAX_M } from "@/lib/mapping/occurrence-style";
 import type { OccurrenceFeature } from "../OccurrenceListTable";
 
 /** A record at a position, with whatever uncertainty the test is about. */

@@ -10,7 +10,7 @@ vi.mock("next/server", () => {
     NextRequest: MockNextRequest,
     NextResponse: {
       json(body: unknown, init?: { status?: number; headers?: Record<string, string> }) {
-        return { _body: body, status: init?.status ?? 200, async json() { return body; } };
+        return { _body: body, status: init?.status ?? 200, headers: init?.headers ?? {}, async json() { return body; } };
       },
     },
   };
@@ -43,7 +43,8 @@ async function callRoute(url: string, fetchImpl: (u: string) => Promise<Response
   vi.stubGlobal("fetch", vi.fn(async (u: string) => { calls.push(String(u)); return fetchImpl(String(u)); }));
   const { GET } = await import("../route");
   const res = await GET(new NextRequest(url));
-  return { body: (await res.json()) as Record<string, unknown>, status: res.status, calls };
+  const headers = (res as unknown as { headers: Record<string, string> }).headers;
+  return { body: (await res.json()) as Record<string, unknown>, status: res.status, calls, headers };
 }
 
 const happyPath = async (u: string) =>
@@ -104,9 +105,36 @@ describe("/api/col/provenance", () => {
   it("degrades to an empty object when ChecklistBank fails, rather than erroring", async () => {
     // The tooltip renders the rest and omits the block; a 500 here would take
     // the whole panel down with it.
-    const { body, status } = await callRoute(`${URL_BASE}?colId=7FDLW`, async () => json(null, 503));
+    const { body, status, headers } = await callRoute(`${URL_BASE}?colId=7FDLW`, async () => json(null, 503));
     expect(status).toBe(200);
     expect(body).toEqual({});
+    // And never cached: the edge would serve the gap to everyone for an hour.
+    expect(headers).not.toHaveProperty("Cache-Control");
+  });
+
+  it("caches a record CoL does not have, which is an answer and not a failure", async () => {
+    const { body, headers } = await callRoute(`${URL_BASE}?colId=7FDLW`, async () => json(null, 404));
+    expect(body).toEqual({});
+    expect(headers).toHaveProperty("Cache-Control");
+  });
+
+  it("does not remember a sector lookup that failed", async () => {
+    vi.resetModules();
+    let sectorUp = false;
+    const calls: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (u: string) => {
+      calls.push(String(u));
+      if (String(u).includes("/sector/")) return sectorUp ? json(SECTOR) : json(null, 503);
+      return String(u).includes("/source/") ? json(SOURCE) : json(taxon());
+    }));
+    const { GET } = await import("../route");
+    const first = await GET(new NextRequest(`${URL_BASE}?colId=AAA`));
+    // What was gathered before the failure still goes out, uncached.
+    expect(await first.json()).toMatchObject({ scrutinizer: "Bieler, Rüdiger" });
+    expect((first as unknown as { headers: Record<string, string> }).headers).not.toHaveProperty("Cache-Control");
+    sectorUp = true;
+    const second = await GET(new NextRequest(`${URL_BASE}?colId=AAA`));
+    expect(await second.json()).toMatchObject({ sourceTitle: "MolluscaBase" });
   });
 
   it("omits a section CoL has nothing for", async () => {

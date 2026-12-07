@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef, useMemo } from "react";
 import dynamic from "next/dynamic";
 import type { FeatureCollection, Feature } from "geojson";
+import { slotId } from "@/components/mapping/overlays/layer-slots";
 
 const Source = dynamic(
   () => import("react-map-gl/maplibre").then((mod) => mod.Source),
@@ -122,28 +123,41 @@ export default function RangeMapLayer({
   const [error, setError] = useState(false);
   const fetchedRef = useRef<number | null>(null);
 
+  // The parent's callbacks, as they are now. Read through a ref so the fetch
+  // below depends only on what it fetches: as dependencies, a callback written
+  // inline by the parent restarted the request on every one of its renders
+  // until the first answer landed, and each late answer reported its
+  // categories again over whatever the reader had since chosen.
+  const callbacks = useRef({ onLoadingChange, onCategoriesChange, onNotFound, onSimplificationChange, onPolygonsChange });
+  useEffect(() => {
+    callbacks.current = { onLoadingChange, onCategoriesChange, onNotFound, onSimplificationChange, onPolygonsChange };
+  });
+
   useEffect(() => {
     if (!visible || !assessmentId || fetchedRef.current === assessmentId) return;
 
-    // Use a microtask to avoid synchronous setState in effect body
     const controller = new AbortController();
+    let settled = false;
+    // Use a microtask to avoid synchronous setState in effect body
     Promise.resolve().then(() => {
+      if (controller.signal.aborted) return;
       setLoading(true);
       setError(false);
-      onLoadingChange?.(true);
-      onNotFound?.(false);
+      callbacks.current.onLoadingChange?.(true);
+      callbacks.current.onNotFound?.(false);
     });
 
     fetch(`/api/species/${assessmentId}/range-map`, { signal: controller.signal })
       .then((res) => {
         if (res.status === 404) {
-          onNotFound?.(true);
+          callbacks.current.onNotFound?.(true);
           throw new Error("404");
         }
         if (!res.ok) throw new Error(`${res.status}`);
         return res.json();
       })
       .then((data: RangeGeoJSONResponse) => {
+        if (controller.signal.aborted) return;
         // Add _catKey property to each feature for data-driven styling
         for (const feature of data.features) {
           const presence = feature.properties?.presence ?? 1;
@@ -157,7 +171,7 @@ export default function RangeMapLayer({
         fetchedRef.current = assessmentId;
 
         // Report simplification info to parent
-        onSimplificationChange?.(data.simplification ?? null);
+        callbacks.current.onSimplificationChange?.(data.simplification ?? null);
 
         // Extract categories
         const catMap = new Map<string, { presence: number; origin: number; count: number }>();
@@ -187,14 +201,27 @@ export default function RangeMapLayer({
           if (b.key === "1-1") return 1;
           return a.label.localeCompare(b.label);
         });
-        onCategoriesChange?.(categories);
+        callbacks.current.onCategoriesChange?.(categories);
       })
-      .catch(() => setError(true))
+      .catch(() => {
+        if (!controller.signal.aborted) setError(true);
+      })
       .finally(() => {
+        if (controller.signal.aborted) return;
+        settled = true;
         setLoading(false);
-        onLoadingChange?.(false);
+        callbacks.current.onLoadingChange?.(false);
       });
-  }, [visible, assessmentId, onLoadingChange, onCategoriesChange, onNotFound, onSimplificationChange]);
+    return () => {
+      controller.abort();
+      // Hidden, or about another assessment, before the answer came: nothing
+      // is loading any more, and the parent's spinner shouldn't say otherwise.
+      if (!settled) {
+        setLoading(false);
+        callbacks.current.onLoadingChange?.(false);
+      }
+    };
+  }, [visible, assessmentId]);
 
   // Split into polygon and point features, filtered by visible categories
   const { polygonData, pointData, colorExpr } = useMemo(() => {
@@ -232,9 +259,8 @@ export default function RangeMapLayer({
   }, [geojson, visibleCategories]);
 
   useEffect(() => {
-    onPolygonsChange?.(polygonData?.features ?? null);
-    return () => onPolygonsChange?.(null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    callbacks.current.onPolygonsChange?.(polygonData?.features ?? null);
+    return () => callbacks.current.onPolygonsChange?.(null);
   }, [polygonData]);
 
   if (!visible || error || !polygonData || !colorExpr) return null;
@@ -243,6 +269,9 @@ export default function RangeMapLayer({
   const sourceIdPolygons = `range-polygons-${panelId}`;
   const sourceIdPoints = `range-points-${panelId}`;
 
+  // Every layer joins the "ranges" band of the map's layer stack. Without a
+  // band a layer lands on top of whatever is already mounted, and this one
+  // mounts on a checkbox, after the records it should sit beneath.
   return (
     <>
       {/* Polygon/MultiPolygon features — fill + outline */}
@@ -250,6 +279,7 @@ export default function RangeMapLayer({
         <Source id={sourceIdPolygons} type="geojson" data={polygonData}>
           <Layer
             id={`range-fill-${panelId}`}
+            beforeId={slotId("ranges", panelId)}
             type="fill"
             paint={{
               "fill-color": colorExpr as unknown as string,
@@ -258,6 +288,7 @@ export default function RangeMapLayer({
           />
           <Layer
             id={`range-line-${panelId}`}
+            beforeId={slotId("ranges", panelId)}
             type="line"
             paint={{
               "line-color": colorExpr as unknown as string,
@@ -272,6 +303,7 @@ export default function RangeMapLayer({
         <Source id={sourceIdPoints} type="geojson" data={pointData!}>
           <Layer
             id={`range-circles-${panelId}`}
+            beforeId={slotId("ranges", panelId)}
             type="circle"
             paint={{
               "circle-radius": 4,

@@ -9,7 +9,7 @@
  * beside the boundaries it names rather than over them.
  *
  * A map can put something of its own above the sections (`header`), and an
- * action under each protected area (`areaAction`): /map uses both to offer the
+ * action under each protected area (`areaAction`): /mapping uses both to offer the
  * nearby-species search, of the point and of the area.
  *
  * Rendered inside the map, and imported with `ssr: false`.
@@ -26,9 +26,9 @@ import { hasForestAnswer } from "@/lib/mapping/forest-point-query";
 import { FOREST_LOSS_CANOPY_THRESHOLD } from "@/lib/mapping/forest-loss";
 import { oneEarthEcoregionUrl } from "@/lib/mapping/map-overlays";
 import { EFFORT_GROUP_LABELS, formatEffort, gbifSearchUrl } from "@/lib/mapping/sampling-effort";
-// The table's own labels, so a basis of record is worded the same wherever it
-// appears.
-import { BASIS_LABELS } from "@/components/mapping/OccurrenceListTable";
+// The record list's own labels, so a basis of record is worded the same
+// wherever it appears.
+import { BASIS_LABELS } from "@/lib/mapping/record-filter";
 
 /** The callout's width while a protected area's full record is open — wide
  *  enough for WDPA's labels and values to sit side by side. */

@@ -4,6 +4,7 @@
  */
 import { NextResponse } from "next/server";
 import { CACHE_1H } from "@/lib/cache-headers";
+import { reportDegraded } from "@/lib/api-response";
 import { getConn, parquetUri } from "@/lib/data/species-duckdb";
 
 export async function GET() {
@@ -14,8 +15,11 @@ export async function GET() {
     )).getRowObjects();
     return NextResponse.json({ regions: rows.map((r) => ({ region: String(r.region), species: Number(r.species) })) }, { headers: CACHE_1H });
   } catch (error) {
-    // A sync without the regional file: no regions, so no scope picker.
-    console.error("regions error:", error);
-    return NextResponse.json({ regions: [] }, { headers: CACHE_1H });
+    // A sync without the regional file has no regions, so no scope picker: the
+    // page still works, hence a 200. But the same catch sees a passing R2
+    // error, so this answer is not cached, or one blip would hide the picker
+    // from everyone for an hour.
+    reportDegraded("redlist/regions", error);
+    return NextResponse.json({ regions: [] });
   }
 }

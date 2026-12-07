@@ -1,13 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
 import { searchSpecies, suggestTaxa } from "@/lib/data/species-duckdb";
 import { CACHE_5M } from "@/lib/cache-headers";
+import { apiError, parseIntParam } from "@/lib/api-response";
+
+/** Longer than any scientific or common name. */
+const MAX_QUERY_LENGTH = 100;
 
 export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams;
   const query = searchParams.get("q") || "";
-  const limit = Math.min(Math.max(parseInt(searchParams.get("limit") || "10", 10) || 10, 1), 50);
+  const limit = parseIntParam(searchParams.get("limit"), { def: 10, min: 1, max: 50, clamp: true }) ?? 10;
 
-  if (query.length < 2) {
+  // Over the cap is answered like too short: nothing to find. A name that long
+  // matches nothing, and unmatched queries are the ones that fall through to
+  // the full scans of species/ and the synonym index.
+  if (query.length < 2 || query.length > MAX_QUERY_LENGTH) {
     return NextResponse.json({ results: [], taxa: [] }, { headers: CACHE_5M });
   }
 
@@ -20,11 +27,7 @@ export async function GET(request: NextRequest) {
     ]);
     return NextResponse.json({ results, taxa }, { headers: CACHE_5M });
   } catch (error) {
-    console.error("Search error:", error);
-    const message = error instanceof Error ? error.message : "Unknown error";
-    return NextResponse.json(
-      { error: `Search failed: ${message}` },
-      { status: 500 }
-    );
+    // Reported and answered without a cache header, so the next request asks again.
+    return apiError("search", error, { message: "Search failed" });
   }
 }

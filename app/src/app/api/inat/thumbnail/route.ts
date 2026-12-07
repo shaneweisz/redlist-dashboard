@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { CACHE_1H } from "@/lib/cache-headers";
+import { apiError } from "@/lib/api-response";
+import { inatJson } from "@/lib/inat-fetch";
 
 // Default-photo lookup for the species table's thumbnail column, keyed by
 // scientific name. Proxied (rather than called directly from the browser)
@@ -15,12 +17,21 @@ interface InatDefaultImage {
   attribution: string | null;
 }
 
+interface InatTaxon {
+  name?: string;
+  matched_term?: string;
+  default_photo?: { square_url?: string; medium_url?: string; url?: string; attribution?: string } | null;
+}
+
+/** Longer than any scientific name; bounds what is sent on to iNaturalist. */
+const MAX_NAME_LENGTH = 200;
+
 export async function GET(request: NextRequest) {
   const name = request.nextUrl.searchParams.get("name");
   // rank=any looks up a higher taxon (an order, a class) for the taxon header;
   // the default stays species-only, as the species table needs.
   const anyRank = request.nextUrl.searchParams.get("rank") === "any";
-  if (!name) {
+  if (!name || name.length > MAX_NAME_LENGTH) {
     return NextResponse.json({ error: "name parameter is required" }, { status: 400 });
   }
 
@@ -41,15 +52,13 @@ export async function GET(request: NextRequest) {
     // synonym matches without reopening the Monachus-style false-positive
     // bug (matched_term for the unrelated "monachus" taxa is their own name,
     // not the full queried binomial).
-    const taxaResp = await fetch(
-      `https://api.inaturalist.org/v1/taxa?q=${encodeURIComponent(name)}${anyRank ? "" : "&rank=species"}&per_page=10`
+    // Throws when iNaturalist fails: "no photo" is cached for an hour, and a
+    // throttled lookup is not that.
+    const taxaData = await inatJson<{ results?: InatTaxon[] }>(
+      `/taxa?q=${encodeURIComponent(name)}${anyRank ? "" : "&rank=species"}&per_page=10`
     );
-    if (!taxaResp.ok) {
-      return NextResponse.json({ inatDefaultImage: null }, { headers: CACHE_1H });
-    }
-    const taxaData = await taxaResp.json();
     const match = (taxaData.results || []).find(
-      (t: { name?: string; matched_term?: string }) => t.name === name || t.matched_term === name
+      (t) => t.name === name || t.matched_term === name
     );
     const defaultPhoto = match?.default_photo;
 
@@ -63,10 +72,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({ inatDefaultImage }, { headers: CACHE_1H });
   } catch (error) {
-    console.error("Error fetching iNat thumbnail:", error);
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Unknown error" },
-      { status: 500 }
-    );
+    // Reported and answered without a cache header, so the next request asks again.
+    return apiError("inat/thumbnail", error, { message: "Could not load the iNaturalist thumbnail", status: 502 });
   }
 }

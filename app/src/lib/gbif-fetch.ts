@@ -9,55 +9,30 @@
  *
  * Identifying ourselves also gives GBIF somewhere to go if we ever do something
  * expensive by accident: a name and a repository in the User-Agent is the
- * difference between a mail asking us to stop and a silent block. The literature
- * adapters have done this from the start (lib/literature/sources/http.ts); this
- * is the same idea for the GBIF routes.
+ * difference between a mail asking us to stop and a silent block.
+ *
+ * The request itself is lib/external-fetch.ts, shared with every other
+ * upstream; this file is GBIF's settings for it.
  */
+import { externalJson, USER_AGENT } from "@/lib/external-fetch";
 
 /** Who we are, for anyone reading GBIF's logs. */
-export const GBIF_USER_AGENT =
-  "RedListDashboard/1.0 (+https://github.com/shaneweisz/redlist-dashboard; mailto:sw984@cam.ac.uk)";
+export const GBIF_USER_AGENT = USER_AGENT;
 
 const MAX_RETRIES = 3;
 const BACKOFF_MS = 400;
+/** A wide facet over a large taxon takes GBIF several seconds; a hung one never answers. */
+const TIMEOUT_MS = 25_000;
 
 /**
  * One GBIF request, identified and backed off.
  *
- * 429 and 5xx are retried with exponential backoff, and `Retry-After` is
- * obeyed when GBIF sends one — it knows better than our arithmetic does how
- * long it wants to be left alone. Everything else throws immediately; retrying
- * a 400 is just asking the same bad question again.
- *
- * The status goes in the message because `statusText` is empty over HTTP/2,
- * which is what Node's fetch negotiates — an earlier version of this error read
- * "GBIF returned " with nothing after it and hid a 429 completely.
+ * 429, 5xx and dropped connections are retried with exponential backoff, and
+ * `Retry-After` is obeyed. Everything else throws immediately ("GBIF returned
+ * HTTP 400"); retrying a 400 is just asking the same bad question again. A
+ * failure always throws: it is never an empty result a caller could cache as a
+ * zero.
  */
-export async function gbifJson(url: string): Promise<unknown> {
-  for (let attempt = 0; ; attempt++) {
-    let response: Response;
-    try {
-      response = await fetch(url, {
-        headers: { Accept: "application/json", "User-Agent": GBIF_USER_AGENT },
-        cache: "no-store",
-      });
-    } catch (err) {
-      // A connection that drops before any status ("fetch failed", reset) is
-      // as transient as a 503, and used to escape the backoff entirely.
-      if (attempt === MAX_RETRIES) throw err;
-      await new Promise((resolve) => setTimeout(resolve, 2 ** attempt * BACKOFF_MS));
-      continue;
-    }
-    if (response.ok) return response.json();
-
-    const retryable = response.status === 429 || response.status >= 500;
-    if (!retryable || attempt === MAX_RETRIES) {
-      throw new Error(`GBIF returned HTTP ${response.status}`);
-    }
-    const retryAfter = Number(response.headers.get("Retry-After"));
-    const wait = Number.isFinite(retryAfter) && retryAfter > 0
-      ? Math.min(retryAfter * 1000, 5_000)
-      : 2 ** attempt * BACKOFF_MS;
-    await new Promise((resolve) => setTimeout(resolve, wait));
-  }
+export function gbifJson(url: string): Promise<unknown> {
+  return externalJson("GBIF", url, { retries: MAX_RETRIES, backoffMs: BACKOFF_MS, timeoutMs: TIMEOUT_MS });
 }

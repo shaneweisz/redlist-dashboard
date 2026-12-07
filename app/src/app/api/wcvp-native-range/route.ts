@@ -2,6 +2,7 @@ import * as path from "path";
 import { NextRequest, NextResponse } from "next/server";
 import { DuckDBInstance, type DuckDBConnection } from "@duckdb/node-api";
 import { CACHE_5M } from "@/lib/cache-headers";
+import { apiError } from "@/lib/api-response";
 
 /**
  * Looks up a species' native-country list (ISO 3166-1 alpha-2) from Kew's World
@@ -27,24 +28,30 @@ async function getConn(): Promise<DuckDBConnection> {
     connPromise = (async () => {
       const instance = await DuckDBInstance.create(":memory:");
       return instance.connect();
-    })();
+      // Forgotten on failure, so the next request tries again.
+    })().catch((e) => { connPromise = null; throw e; });
   }
   return connPromise;
 }
 
 export async function GET(request: NextRequest) {
   const name = request.nextUrl.searchParams.get("name");
-  if (!name) {
+  if (!name || name.length > 200) {
     return NextResponse.json({ error: "name parameter is required" }, { status: 400 });
   }
-  const conn = await getConn();
-  const result = await conn.runAndReadAll(
-    `SELECT countries, powo_id FROM read_parquet($path) WHERE name = $name`,
-    { path: PARQUET_PATH, name }
-  );
-  // DuckDB LIST columns come back from getRowObjects() as { items: [...] }, not a plain array.
-  const rows = result.getRowObjects() as unknown as { countries: { items: string[] }; powo_id: string | null }[];
-  const countries = rows.length > 0 ? rows[0].countries.items : null;
-  const powoId = rows.length > 0 ? rows[0].powo_id : null;
-  return NextResponse.json({ countries, powoId }, { headers: CACHE_5M });
+  try {
+    const conn = await getConn();
+    const result = await conn.runAndReadAll(
+      `SELECT countries, powo_id FROM read_parquet($path) WHERE name = $name`,
+      { path: PARQUET_PATH, name }
+    );
+    // DuckDB LIST columns come back from getRowObjects() as { items: [...] }, not a plain array
+    // (and as null for a NULL list, which reads the same as "no native range known").
+    const rows = result.getRowObjects() as unknown as { countries: { items: string[] } | null; powo_id: string | null }[];
+    const countries = rows.length > 0 ? (rows[0].countries?.items ?? null) : null;
+    const powoId = rows.length > 0 ? rows[0].powo_id : null;
+    return NextResponse.json({ countries, powoId }, { headers: CACHE_5M });
+  } catch (error) {
+    return apiError("wcvp-native-range", error, { message: "Native range lookup failed" });
+  }
 }

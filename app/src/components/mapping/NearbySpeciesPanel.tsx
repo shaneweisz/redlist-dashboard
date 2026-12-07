@@ -93,8 +93,12 @@ interface Props {
    */
   scope?: NearbyScope;
   onScopeChange?: (scope: NearbyScope) => void;
-  /** The neighbours the map is drawing, with the colour each was given. */
-  picked: { key: string; color: string; drawn: { shown: number; total: number } | null }[];
+  /**
+   * The neighbours the map is drawing, with the colour each was given. `drawn`
+   * is null while a species' records are on their way and "failed" when they
+   * didn't come: a failure isn't "no records here", and mustn't read as one.
+   */
+  picked: { key: string; color: string; drawn: { shown: number; total: number } | "failed" | null }[];
   onTogglePick: (species: { key: string; name: string; commonName: string | null }) => void;
   onClose: () => void;
 }
@@ -927,6 +931,8 @@ export default function NearbySpeciesPanel({
                                   title={
                                     pick.drawn == null
                                       ? "Drawing this species' records"
+                                      : pick.drawn === "failed"
+                                        ? "Couldn't load this species' records. Click the row twice to try again."
                                       : pick.drawn.total > pick.drawn.shown
                                         ? `${pick.drawn.shown} of ${pick.drawn.total} records drawn`
                                         : `All ${pick.drawn.shown} drawn`
@@ -934,6 +940,8 @@ export default function NearbySpeciesPanel({
                                 >
                                   {pick.drawn == null ? (
                                     <Spinner />
+                                  ) : pick.drawn === "failed" ? (
+                                    "not loaded"
                                   ) : pick.drawn.total > pick.drawn.shown ? (
                                     `${pick.drawn.shown}/${pick.drawn.total}`
                                   ) : (

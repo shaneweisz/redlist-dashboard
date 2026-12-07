@@ -7,7 +7,7 @@
  * check is component state, off by default too; see OccurrenceMapRow.)
  */
 import { describe, it, expect } from "vitest";
-import { defaultCheckedTypes, defaultAppliedChecks } from "../OccurrenceMapRow";
+import { defaultCheckedTypes, defaultAppliedChecks } from "@/lib/mapping/record-filter";
 
 describe("defaultCheckedTypes", () => {
   it("selects every record type", () => {

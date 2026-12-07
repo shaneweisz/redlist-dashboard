@@ -1,6 +1,5 @@
 {#- Our taxon_group → iNaturalist's kingdom, for matching names within a kingdom.
-    The same mapping as inatKingdomSql in inputs/inat-names.ts, which
-    precomputed/search-index.ts still uses until that stage moves here. -#}
+    The one copy of the mapping: assessed, ne and name_index use it. -#}
 {% macro inat_kingdom(taxon_group) -%}
 CASE
     WHEN {{ taxon_group }} IN ('flowering_plants','gymnosperms','ferns_and_allies','mosses','green_algae','red_algae') THEN 'Plantae'

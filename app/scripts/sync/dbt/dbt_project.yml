@@ -1,4 +1,4 @@
-# The sync's SQL transforms: count and lists so far (docs/sync.md). sync.ts
+# The sync's SQL transforms: count, lists and the precomputed stage's SQL tables (docs/sync.md). sync.ts
 # runs `dbt build` between the TypeScript stages, against the tables the
 # stages before it wrote, and exports what the app reads afterwards.
 name: redlist_sync
