@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { CACHE_1H } from "@/lib/cache-headers";
 import { decodeHtmlEntities } from "@/lib/html-text";
+import { apiError, parseId } from "@/lib/api-response";
+import { fetchIucnAssessment } from "@/lib/redlist/iucn-api";
 
 // Cache for assessment details (1 hour)
 const assessmentCache = new Map<
@@ -8,16 +10,6 @@ const assessmentCache = new Map<
   { data: object; timestamp: number }
 >();
 const CACHE_DURATION = 60 * 60 * 1000;
-
-async function fetchWithAuth(url: string): Promise<Response> {
-  const apiKey = process.env.RED_LIST_API_KEY;
-  if (!apiKey) {
-    throw new Error("RED_LIST_API_KEY environment variable not set");
-  }
-  return fetch(url, {
-    headers: { Authorization: `Bearer ${apiKey}` },
-  });
-}
 
 // IUCN API v4 uses { en: "text" } for description fields
 function getLocalizedText(
@@ -54,9 +46,9 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
-  const assessmentId = parseInt(id, 10);
+  const assessmentId = parseId(id);
 
-  if (isNaN(assessmentId)) {
+  if (assessmentId == null) {
     return NextResponse.json(
       { error: "Invalid assessment ID" },
       { status: 400 }
@@ -70,9 +62,7 @@ export async function GET(
   }
 
   try {
-    const response = await fetchWithAuth(
-      `https://api.iucnredlist.org/api/v4/assessment/${assessmentId}`
-    );
+    const response = await fetchIucnAssessment(assessmentId);
 
     if (!response.ok) {
       if (response.status === 404) {
@@ -352,10 +342,6 @@ export async function GET(
 
     return NextResponse.json(result, { headers: CACHE_1H });
   } catch (error) {
-    console.error("Error fetching assessment:", error);
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Unknown error" },
-      { status: 500 }
-    );
+    return apiError("assessment", error, { message: "Could not load the assessment" });
   }
 }

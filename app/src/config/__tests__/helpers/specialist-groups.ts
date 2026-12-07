@@ -1,9 +1,9 @@
 /**
- * Which SSC Specialist Groups a species is in, for tests of the remits in
- * taxonomy-tree.ts, decided by the sync's own model (specialist_group_species,
- * scripts/sync/dbt/models/lists/) rather than a copy of its rules: the remits are
- * written out as the sync writes them, dbt compiles the model once, and each call
- * runs that SQL over the rows given, as assessed species.
+ * Which SSC Specialist Groups a species is in, for tests of the remits, decided by
+ * the sync's own model (specialist_group_species, scripts/sync/dbt/models/lists/)
+ * rather than a copy of its rules: dbt builds the remits from the seeds once,
+ * compiles the model, and each call runs that SQL over the rows given, as
+ * assessed species.
  *
  * Needs uv (dbt runs through it), as the count/lists tests do.
  */
@@ -11,9 +11,9 @@ import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
 import { DuckDBInstance, type DuckDBConnection } from "@duckdb/node-api";
-import { buildSpecialistGroups } from "../../../../scripts/sync/sources/specialist-groups";
-import { compileDbtModel } from "../../../../scripts/sync/dbt";
-import { tables } from "../../../../scripts/sync/paths";
+import { buildRankAliases } from "../../../../scripts/sync/sources/rank-aliases";
+import { buildDbtModels, compileDbtModel } from "../../../../scripts/sync/dbt";
+import { dbtDir, tables } from "../../../../scripts/sync/paths";
 import { isSpecialistGroup, speciesMatchesNode } from "@/lib/taxonomy-utils";
 
 export interface SpeciesRow {
@@ -31,9 +31,12 @@ function ready() {
   setup ??= (async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "specialist-groups-"));
     const T = tables(dir);
-    await buildSpecialistGroups({ remits: T.specialistGroupRemits, rankAliases: T.rankAliases });
+    await buildRankAliases(T.rankAliases);
+    buildDbtModels(dir, "specialist_group_remits");
     const sql = compileDbtModel("specialist_group_species", dir);
     const conn = await (await DuckDBInstance.create(":memory:")).connect();
+    // The compiled SQL reads the remits from dbt's database, as "sync".
+    await conn.run(`ATTACH '${path.join(dbtDir(dir), "sync.duckdb")}' AS sync (READ_ONLY)`);
     // The model reads CoL species from taxa too; the rows here are all assessed.
     await conn.run(`COPY (SELECT NULL::VARCHAR AS col_id, NULL::VARCHAR AS taxon_group, NULL::VARCHAR AS class_name,
         NULL::VARCHAR AS order_name, NULL::VARCHAR AS family, NULL::VARCHAR AS scientific_name,

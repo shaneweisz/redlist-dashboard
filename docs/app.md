@@ -13,7 +13,7 @@ No route reads the Red List database: that only happens in the sync. Supabase ho
 
 ## The routes
 
-42 handlers under `app/src/app`. "Parquet" and "JSON" are the sync's files (see [sync.md](sync.md#what-the-app-reads)).
+40 route handlers under `app/src/app`: 39 under `api/`, and `auth/callback`. "Parquet" and "JSON" are the sync's files (see [sync.md](sync.md#what-the-app-reads)).
 
 ### Species lists and summaries
 
@@ -21,6 +21,7 @@ No route reads the Red List database: that only happens in the sync. Supabase ho
 |---|---|---|
 | `/api/redlist/species` | parquet: assessed, species/, ne, assessment_link; JSON: taxa-summary, col-revisions | the species table, through `SpeciesCacheContext`, **only when the prebuilt species list can't answer** (an arbitrary rank, or a failed file load) |
 | `/api/redlist/species/history` | parquet: assessments | the detail panel's history |
+| `/api/redlist/regions` | parquet: regional-assessed | the region scope picker (the regions that have assessments of their own) |
 | `/api/redlist/synonyms` | parquet: assessment_link, taxa | the detail panel's CoL tab |
 | `/api/redlist/taxa-summary` | JSON: taxa-summary; parquet (assessed) when scoped to a country | the summary table |
 | `/api/redlist/taxa-subgroups` | JSON: the children summaries; parquet when scoped, or for live drill-down | the summary table's expands, **when the prebuilt tree can't** (a country scope) |
@@ -36,7 +37,7 @@ No route reads the Red List database: that only happens in the sync. Supabase ho
 | `/api/redlist/col-taxon-ids-live` | parquet: taxa | the popover's CoL links (split out so the breakdown doesn't wait on it) |
 | `/api/col/provenance` | ChecklistBank | a species' CoL source line |
 
-### Search and agents
+### Search
 
 | Route | Reads | Called by |
 |---|---|---|
@@ -52,6 +53,8 @@ An assessed species linked to no CoL species yet (waiting in the sync's match qu
 | Route | Reads | Called by |
 |---|---|---|
 | `/api/occurrences` | GBIF | the occurrence map |
+| `/api/gbif-link` | parquet: assessment_link (the taxa a count claims); GBIF's matcher | every link to gbif.org, as a redirect |
+| `/api/literature-link` | parquet: literature-works; OpenAlex | the literature counts' links, as a redirect to OpenAlex filtered to the works counted |
 | `/api/species/[key]/breakdown` | GBIF | the map's record-type breakdown and iNat count |
 | `/api/species/[key]/inat-photos` | GBIF (iNat dataset) | the map's photo strip |
 | `/api/country/stats` | GBIF | the world map's GBIF layer |
@@ -74,7 +77,6 @@ An assessed species linked to no CoL species yet (waiting in the sync's match qu
 Found while mapping the routes, checked against the code. Nothing here is changed yet.
 
 **Nothing calls these.**
-- `/api/taxa/species`: no caller in `src/`, and `getSpeciesUnder` behind it is used nowhere else.
 - `/api/eol` and `/api/eol/traits`: the EOL tab is switched off (`SHOW_EOL_TAB = false` in `RedListView.tsx`).
 
 **Work nobody reads.**

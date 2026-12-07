@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { CACHE_1H } from "@/lib/cache-headers";
 import { normalizeUnit, parseReportedQty, type CompactRecord } from "@/lib/cites-trade";
+import { apiError } from "@/lib/api-response";
+import { externalFetch } from "@/lib/external-fetch";
 
 // NOTE: This hits the CITES Trade DB web interface's JSON endpoint, not an
 // official API. It may break if CITES changes their frontend. No stable public
@@ -19,6 +21,8 @@ const FETCH_START_YEAR = 1975;
 // We therefore fetch in small year-windows and concatenate — each window is
 // small enough to return complete, reproducible data.
 const FETCH_CHUNK_YEARS = 5;
+/** A five-year chunk for a heavily traded taxon takes the Trade Database several seconds. */
+const CHUNK_TIMEOUT_MS = 20_000;
 
 /** Error that carries the upstream HTTP status so the route can propagate it. */
 class CitesTradeError extends Error {
@@ -99,7 +103,9 @@ async function fetchTradeChunk(
   for (let attempt = 0; attempt < 3; attempt++) {
     if (attempt > 0) await sleep(300 * attempt);
     try {
-      const resp = await fetch(url, { headers: { Accept: "application/json" } });
+      // The retrying is this loop's (it retries any failure, as it always
+      // has); the shared fetch adds the User-Agent and a bound on the wait.
+      const resp = await externalFetch(url, { timeoutMs: CHUNK_TIMEOUT_MS });
       if (!resp.ok) throw new CitesTradeError(resp.status);
       const data = await resp.json();
       return (data?.shipment_comptab_export?.rows as TradeRow[]) ?? [];
@@ -122,7 +128,7 @@ async function fetchTradeChunk(
 export async function GET(request: NextRequest) {
   const taxonId = request.nextUrl.searchParams.get("taxon_id");
 
-  if (!taxonId || !/^\d+$/.test(taxonId)) {
+  if (!taxonId || !/^\d{1,12}$/.test(taxonId)) {
     return NextResponse.json(
       { error: "taxon_id must be a numeric value" },
       { status: 400 }
@@ -168,11 +174,10 @@ export async function GET(request: NextRequest) {
     tradeCache.set(cacheKey, { data: result, timestamp: Date.now() });
     return NextResponse.json(result, { headers: CACHE_1H });
   } catch (error) {
-    console.error("Error fetching CITES trade data:", error);
-    const status = error instanceof CitesTradeError ? error.status : 500;
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Unknown error" },
-      { status }
-    );
+    // The upstream's status is passed on (the client tells a 404 from an
+    // outage); the message is ours either way.
+    return error instanceof CitesTradeError
+      ? apiError("cites/trade", error, { status: error.status, message: error.message })
+      : apiError("cites/trade", error, { status: 502, message: "Could not load CITES trade data" });
   }
 }

@@ -13,11 +13,49 @@ vi.mock("@/lib/data/species-store", async (importOriginal) => ({
 }));
 
 import { resolveWhere, toSpeciesRow, nodeIdForSpecies } from "@/lib/data/species-duckdb";
+import { taxaScopeSql } from "@/lib/taxa-scope-sql";
 import { speciesRowKey, parseSpeciesRowKey, parseSpeciesParam, migratePinnedSpecies } from "@/lib/species-row-key";
 
 // Unit tests for the parity-critical pure logic of the DuckDB read layer (#261):
 // the taxon→SQL resolver and the row→SpeciesRow mapping. (Full v1-vs-v2 parity is
 // verified manually against the live data — it can't run in CI without the R2 data.)
+
+// The app has two taxon → SQL translators, and they are not interchangeable.
+// resolveWhere (species lists) narrows to a node's taxon GROUPS and leaves the
+// rest of the node's filter to the browser, which holds the rows; taxaScopeSql
+// (narrative search) has no rows to refine and must narrow all the way itself.
+// These pin where the two agree and where they differ, so a change to one is a
+// decision about the other and not an accident.
+describe("resolveWhere vs taxaScopeSql", () => {
+  /** resolveWhere's predicate with its parameters written in, for comparing. */
+  const inlined = (taxon: string) => {
+    const { clauses, params } = resolveWhere(taxon);
+    return clauses.join(" AND ").replace(/\$(\w+)/g, (_, k) => `'${params[k]}'`);
+  };
+
+  it("agree on a display root: its taxon group", () => {
+    expect(inlined("mammals")).toBe("taxon_group = ANY(string_split('mammals', '|'))");
+    expect(taxaScopeSql("mammals")).toBe("taxon_group IN ('mammals')");
+  });
+
+  it("agree on a live-drilldown id: both go through filterToSql", () => {
+    const id = "mammals~order:rodentia~family:muridae";
+    expect(taxaScopeSql(id)).toBe(inlined(id));
+  });
+
+  it("differ on a Specialist Group: the list takes its whole taxon group, the search only its remit", () => {
+    // The species list is narrowed to the remit in the browser (specialist_group
+    // on each row); the search narrows in SQL.
+    expect(inlined("ssc-orchid")).toContain("taxon_group = ANY(");
+    expect(inlined("ssc-orchid")).not.toContain("specialist_group");
+    expect(taxaScopeSql("ssc-orchid")).toBe("specialist_group = 'ssc-orchid'");
+  });
+
+  it("differ on an arbitrary rank only in null handling, which the lowercased columns make moot", () => {
+    expect(inlined("turdidae")).toContain("family = 'turdidae'");
+    expect(taxaScopeSql("turdidae")).toContain("coalesce(lower(family), '') = 'turdidae'");
+  });
+});
 
 describe("resolveWhere", () => {
   it("returns no predicate for 'all'", () => {

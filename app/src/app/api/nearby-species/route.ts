@@ -32,6 +32,7 @@ import {
   type NearbyResult,
   type NearbySpecies,
 } from "@/lib/mapping/nearby-species";
+import { apiError, reportDegraded } from "@/lib/api-response";
 
 /** GBIF facet counts come back as { name: <speciesKey>, count: n }. */
 interface GbifFacetCount {
@@ -105,7 +106,10 @@ export async function GET(request: NextRequest) {
     const facetKeys = counts.map((c) => String(c.name));
     const byKey = creditToOwners(
       new Map(counts.map((c) => [String(c.name), c.count])),
-      await ownersOfSpeciesKeys(facetKeys).catch(() => new Map<string, string>()),
+      await ownersOfSpeciesKeys(facetKeys).catch((error) => {
+        reportDegraded("nearby-species owners", error);
+        return new Map<string, string>();
+      }),
     );
     if (exclude) byKey.delete(exclude);
 
@@ -178,9 +182,8 @@ export async function GET(request: NextRequest) {
     };
     return NextResponse.json(result, { headers: CACHE_1H });
   } catch (error) {
-    console.error("Nearby species lookup failed", error);
-    const message = error instanceof Error ? error.message : "Unknown error";
-    return NextResponse.json({ error: `Nearby species lookup failed: ${message}` }, { status: 502 });
+    // Reported and answered without a cache header, so the next request asks again.
+    return apiError("nearby-species", error, { message: "Nearby species lookup failed", status: 502 });
   }
 }
 

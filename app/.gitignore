@@ -40,14 +40,12 @@ yarn-error.log*
 # A sync's data, fetched from private R2 by scripts/build/fetch-data-from-r2.ts
 # (and by prebuild). Run `npm run fetch-data-from-r2` after cloning. None of it
 # is committed: app/latest-sync.txt is the only pointer to it in git.
-# Build-time caches for the sync scripts; never published (see fetch-gbif-species).
-/.sync-cache/
+/data/
 
 # Generated at build time by scripts/build/ (species lists, search shards, tree) — never commit.
 /public/prebuilt/
-/data/
 
-# DuckDB httpfs extension — vendored at build time by scripts/fetch-duckdb-ext.ts
+# DuckDB httpfs extension — vendored at build time by scripts/build/fetch-duckdb-ext.ts
 # (downloaded, not committed; traced into the v2 function via next.config).
 /duckdb-ext/
 
@@ -62,8 +60,11 @@ next-env.d.ts
 # Sentry Config File
 .env.sentry-build-plugin
 
-# Written by the sync's regression phase; surfaced in the weekly PR body, not committed.
-/sync-regressions.md
-
 # DuckDB spill files (the sync points its own at ~/.cache/redlist-dashboard/duckdb-tmp)
 /.tmp/
+
+# The old weekly sync's report: nothing writes it now, but checkouts still hold one.
+/sync-regressions.md
+
+# Scratch folder of scripts/maps/fetch-wcvp-native-range.ts (removed when it finishes)
+/.wcvp-tmp/

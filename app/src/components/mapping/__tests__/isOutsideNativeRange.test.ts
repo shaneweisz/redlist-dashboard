@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { isOutsideNativeRange } from "../OccurrenceMapRow";
+import { isOutsideNativeRange } from "@/lib/mapping/record-filter";
 
 // ---------------------------------------------------------------------------
 // isOutsideNativeRange — flags an occurrence whose reported country isn't in

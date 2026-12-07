@@ -509,4 +509,23 @@ describe("/api/cites", () => {
     expect(body.nativeCountries).toEqual([]);
     expect(body.extinctCountries).toEqual([]);
   });
+  it("does not cache an answer whose legislation call failed, which reads like 'no listings'", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url.includes("/cites_legislation")) return jsonResponse({}, 503);
+      if (url.includes("/distributions")) return jsonResponse(DISTRIBUTIONS);
+      return jsonResponse({ taxon_concepts: [ACCEPTED_CONCEPT] });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const { GET } = await importRoute();
+    const res = await GET(makeRequest({ name: "Manis gigantea" }));
+    const body = await res.json();
+    expect(res.status).toBe(200);
+    expect(body).toMatchObject({ found: true, degraded: true, currentListings: [] });
+    expect(res.headers.get("Cache-Control")).toBeUndefined();
+    // Nor remembered in the process: the next request asks Species+ again.
+    const calls = fetchMock.mock.calls.length;
+    await GET(makeRequest({ name: "Manis gigantea" }));
+    expect(fetchMock.mock.calls.length).toBeGreaterThan(calls);
+  });
 });

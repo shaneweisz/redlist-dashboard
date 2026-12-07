@@ -44,10 +44,6 @@ export default function RedListPage() {
     return () => window.removeEventListener("popstate", syncFromUrl);
   }, []);
 
-  // Shared taxa/subgroup state that persists across view switches
-  const [sharedTaxa, setSharedTaxa] = useState<Set<string>>(new Set());
-  const [sharedSubgroups, setSharedSubgroups] = useState<Set<string>>(new Set());
-
   // View-mode switch. RedListView renders the control itself (the wide
   // Reassessments / First Assessments toggle above its filter charts) and
   // calls back here.
@@ -160,10 +156,6 @@ export default function RedListPage() {
             <RedListView
               viewMode={viewMode}
               onViewModeChange={handleViewModeChange}
-              sharedTaxa={sharedTaxa}
-              sharedSubgroups={sharedSubgroups}
-              onTaxaChange={setSharedTaxa}
-              onSubgroupsChange={setSharedSubgroups}
             />
           </SpeciesCacheProvider>
         </main>

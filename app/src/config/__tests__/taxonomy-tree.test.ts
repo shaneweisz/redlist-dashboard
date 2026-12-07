@@ -461,7 +461,8 @@ describe("SSC Specialist Groups tree", () => {
     for (const row of cases) {
       expect(await holds({ ...row, taxon_group: "mammals" }, "ssc-other-mammals"), row.scientific_name).toBe(false);
     }
-  });
+    // One DuckDB query per case: about 5s in all, which CI's coverage run pushes past the default.
+  }, 30_000);
 
   it("ssc-other-mammals catches a genuinely uncovered species (colugo, no dedicated SSC group)", async () => {
     const colugo = { class_name: "Mammalia", order_name: "Dermoptera", family: "Cynocephalidae", scientific_name: "Galeopterus variegatus", taxon_group: "mammals" };

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { shouldSkipRequest, toCacheEntry, type SpeciesCacheEntry } from "../species-cache-logic";
+import { shouldSkipRequest, toCacheEntry, withoutError, type SpeciesCacheEntry } from "../species-cache-logic";
 import { type RedListSpecies } from "@/hooks/useRedListSpeciesQuery";
 
 const emptyEntry: SpeciesCacheEntry = { species: [], truncated: false, tooLarge: false, neTotal: null };
@@ -59,5 +59,23 @@ describe("toCacheEntry", () => {
   it("keeps a provided neTotal, including 0", () => {
     expect(toCacheEntry({ neTotal: 0 }).neTotal).toBe(0);
     expect(toCacheEntry({ neTotal: 42 }).neTotal).toBe(42);
+  });
+});
+
+describe("withoutError", () => {
+  it("drops the url's error when a new request for it starts", () => {
+    const errors = { "/api/species?taxon=birds": "Species API returned 500", "/api/species?taxon=mammals": "boom" };
+    expect(withoutError(errors, "/api/species?taxon=birds")).toEqual({ "/api/species?taxon=mammals": "boom" });
+  });
+
+  it("leaves the other urls' errors, and the input object, untouched", () => {
+    const errors = { "/api/species?taxon=birds": "Species API returned 500" };
+    withoutError(errors, "/api/species?taxon=birds");
+    expect(errors).toEqual({ "/api/species?taxon=birds": "Species API returned 500" });
+  });
+
+  it("returns the same object when the url has no error, so nothing re-renders", () => {
+    const errors = { "/api/species?taxon=mammals": "boom" };
+    expect(withoutError(errors, "/api/species?taxon=birds")).toBe(errors);
   });
 });

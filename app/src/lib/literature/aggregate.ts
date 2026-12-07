@@ -80,6 +80,15 @@ export function clearLiteratureCache(): void {
   inFlight.clear();
 }
 
+/**
+ * A pool some source failed to contribute to. It is still worth showing, but
+ * it is kept only briefly here and must not be cached anywhere else for longer
+ * (the route leaves the edge-cache header off it).
+ */
+export function isDegraded(pool: LiteraturePool): boolean {
+  return pool.sources.some((s) => s.status === "error" || s.status === "rate_limited");
+}
+
 export async function getLiteraturePool(
   scientificName: string,
   assessmentId: string | null = null,
@@ -95,12 +104,9 @@ export async function getLiteraturePool(
 
   const request = buildPool(scientificName, assessmentId, perSourceLimit)
     .then((pool) => {
-      const degraded = pool.sources.some(
-        (s) => s.status === "error" || s.status === "rate_limited",
-      );
       poolCache.set(key, {
         pool,
-        expiresAt: Date.now() + (degraded ? DEGRADED_TTL_MS : CACHE_TTL_MS),
+        expiresAt: Date.now() + (isDegraded(pool) ? DEGRADED_TTL_MS : CACHE_TTL_MS),
       });
       evictOldest();
       return pool;

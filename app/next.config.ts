@@ -141,9 +141,8 @@ const nextConfig: NextConfig = {
     "/api/literature-link": DUCKDB_TRACE,
     "/api/search": DUCKDB_TRACE,
     "/api/search/warm": DUCKDB_TRACE,
-    "/api/taxa/species": DUCKDB_TRACE,
     "/api/redlist/synonyms": DUCKDB_TRACE,
-    // Under ?region= it computes the map's totals live from regional-assessed.parquet in R2.
+    // Under ?scope= it computes the map's totals live from regional-assessed.parquet in R2.
     "/api/redlist/country-stats": DUCKDB_TRACE,
     // The scope picker's regions, from regional-assessed.parquet in R2.
     "/api/redlist/regions": DUCKDB_TRACE,
@@ -181,6 +180,13 @@ const nextConfig: NextConfig = {
     // index, word list and prose from R2 over the same DuckDB connection
     // (the [assessmentId] route expands one result), so both need
     // the dlopen'd .so and the sync pointer like every route above.
+    // NOTE the second key is written with brackets, which the /mapping/* note
+    // above says a glob reads as a character class matching nothing. The child
+    // route does work in production, presumably because these keys are matched
+    // as "contains" and the parent key just above covers it too. Not verified
+    // against a production build, so both keys are left exactly as they were
+    // (here and in the excludes below); if this is ever touched, write it as
+    // "/api/narrative-search/*" and sum the function's .nft.json to check.
     "/api/narrative-search": DUCKDB_TRACE,
     "/api/narrative-search/[assessmentId]": DUCKDB_TRACE,
     // Live no-match diagnostic breakdown for dynamic taxonomic-drilldown nodes
@@ -230,13 +236,12 @@ const nextConfig: NextConfig = {
     // gated on assessed.parquet NOT existing locally.
     "/api/redlist/taxa-summary": ONLY_SUMMARIES,
     "/api/redlist/taxa-subgroups": ONLY_SUMMARIES,
-    // Reads only the small precomputed country-stats.json (no DuckDB — this is
-    // a static aggregate, not a live query, see species-store.ts's getCountryStats).
+    // Reads the small precomputed country-stats.json; under ?scope= it queries
+    // regional-assessed.parquet in R2 instead (hence the include above), so all
+    // parquets stay out, as for the two summaries routes.
     "/api/redlist/country-stats": ONLY_SMALL_SUMMARIES,
-    // Backbone tree navigation queries taxa.parquet in R2 (httpfs) — no local data.
-    "/api/taxa/species": ["**/data/**"],
     // Reads assessed/assessment_link/species/taxa entirely from R2 (httpfs) — no
-    // local data, same as /api/redlist/synonyms and /api/taxa/species above.
+    // local data, same as /api/redlist/synonyms above.
     "/api/redlist/taxa-breakdown-live": ["**/data/**"],
     // Reads only taxa.parquet, entirely from R2 (httpfs) — no local data,
     // same as taxa-breakdown-live above (without this, Next traces the whole

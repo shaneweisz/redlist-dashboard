@@ -468,6 +468,98 @@ export const SPECIES_SCOPED_RESET: Pick<
   breakdown: null,
 };
 
+/**
+ * Every filter at its default: what "Clear all" resets. The one list, so the
+ * resets built on it (Clear all with and without the taxa, the view switch)
+ * cannot drift apart: a filter added here is cleared by all of them.
+ *
+ * Not here on purpose: the taxa (clearAllFiltersAndTaxa adds them), and the
+ * choices that are not filters (view, layout, the region scope, the record
+ * mode, the charts' own axes, the map's view and sort).
+ */
+export function clearedFilters() {
+  return {
+    subgroups: new Set<string>(),
+    categories: new Set<string>(),
+    yearRanges: new Set<string>(),
+    assessmentYears: new Set<string>(),
+    describedYears: new Set<string>(),
+    countries: new Set<string>(),
+    gbifRanges: emptyGbifRanges(),
+    assessmentCounts: new Set<string>(),
+    systems: new Set<string>(),
+    populationTrends: new Set<string>(),
+    movementPatterns: new Set<string>(),
+    threats: new Set<string>(),
+    threatsScope: "threatened" as ThreatsScope,
+    criteria: new Set<string>(),
+    colMatch: null,
+    colReasons: new Set<string>(),
+    match: new Set<string>(),
+    habitat: new Set<string>(),
+    habitatBreadth: null,
+    habitatImportance: new Set<string>(ALL_HABITAT_IMPORTANCE),
+    habitatSeasons: new Set<string>(ALL_HABITAT_SEASONS),
+    habitatSuitability: new Set<string>(ALL_HABITAT_SUITABILITY),
+    breakdown: null,
+    endemicsOnly: false,
+    growthForms: new Set<string>(),
+    assessors: new Set<string>(),
+    reviewers: new Set<string>(),
+    facilitators: new Set<string>(),
+    contributors: new Set<string>(),
+    institutions: new Set<string>(),
+    search: "",
+    ...EMPTY_EXACT_FILTERS,
+    sortField: null,
+    sortDirection: "desc" as const,
+    sortField2: null,
+    sortDirection2: "desc" as const,
+    species: null,
+    tab: null,
+    triage: null,
+  } satisfies Partial<ReturnType<typeof parseParams>>;
+}
+
+/**
+ * What switching between Reassessments and First Assessments keeps of the
+ * filters: where the user is (the sub-group and its breakdown row, which the
+ * other view lists too) and the species the search bar opened (`search`,
+ * `species`, `tab`), so a search-bar jump survives the switch.
+ */
+export const VIEW_SWITCH_KEEPS = ["subgroups", "breakdown", "search", "species", "tab"] as const;
+
+/**
+ * The view switch's reset: every filter Clear all resets, less VIEW_SWITCH_KEEPS.
+ * Derived, not listed: a hand-kept second list had fallen behind (the Outdated
+ * toggle, the CoL and GBIF match filters and the secondary sort survived a
+ * switch, so "Needs updating" could sit over never-assessed species).
+ */
+export function viewSwitchReset() {
+  const reset: Partial<ReturnType<typeof clearedFilters>> = clearedFilters();
+  for (const key of VIEW_SWITCH_KEEPS) delete reset[key];
+  return reset;
+}
+
+/** Fields Clear all resets that are not filters: what is open, and the order. */
+const NOT_FILTERS: ReadonlySet<string> = new Set(["species", "tab", "sortField", "sortDirection", "sortField2", "sortDirection2"]);
+
+/**
+ * The filters in force, as one string: equal for equal filters, whatever order
+ * their values were picked in. For anything that must react to "a filter
+ * changed" without naming each filter (the species table going back to page
+ * 1). Built from clearedFilters' own keys plus the taxa, so a new filter is
+ * part of it without being added here. Opening a species, a tab, or sorting
+ * leaves it unchanged.
+ */
+export function filterKey(state: ReturnType<typeof parseParams>): string {
+  const keys = ["taxa", ...Object.keys(clearedFilters()).filter((k) => !NOT_FILTERS.has(k))] as (keyof typeof state)[];
+  return JSON.stringify(
+    keys.map((k) => state[k] ?? null),
+    (_k, v) => (v instanceof Set ? [...v].sort() : v),
+  );
+}
+
 export function buildQs(state: {
   viewMode: ViewMode;
   layoutMode?: LayoutMode;
@@ -1215,13 +1307,13 @@ export function useFilterParams() {
     [syncUrl]
   );
 
-  // Stable identity (keyed on the 7 primitive fields) so consumers can use it as a
+  // Stable identity (keyed on its one field) so consumers can use it as a
   // memo/effect dep without recomputing every render.
   const exactFilters = useMemo<ExactFilters>(() => ({
     outdated: state.outdated,
   }), [state.outdated]);
 
-  // Patch one or more exact URL-only filters (outdated / obs / year bounds).
+  // Patch the exact filters (the Outdated toggle).
   const setExactFilters = useCallback(
     (patch: Partial<ExactFilters>) => {
       setState(prev => {
@@ -1370,48 +1462,7 @@ export function useFilterParams() {
 
   const clearAllFilters = useCallback(() => {
     setState(prev => {
-      const next = {
-        ...prev,
-        subgroups: new Set<string>(),
-        categories: new Set<string>(),
-        yearRanges: new Set<string>(),
-        assessmentYears: new Set<string>(),
-        describedYears: new Set<string>(),
-        countries: new Set<string>(),
-        gbifRanges: emptyGbifRanges(),
-        assessmentCounts: new Set<string>(),
-        systems: new Set<string>(),
-        populationTrends: new Set<string>(),
-        movementPatterns: new Set<string>(),
-        threats: new Set<string>(),
-        threatsScope: "threatened" as ThreatsScope,
-        criteria: new Set<string>(),
-        colMatch: null,
-        colReasons: new Set<string>(),
-        match: new Set<string>(),
-        habitat: new Set<string>(),
-        habitatBreadth: null,
-        habitatImportance: new Set<string>(ALL_HABITAT_IMPORTANCE),
-        habitatSeasons: new Set<string>(ALL_HABITAT_SEASONS),
-        habitatSuitability: new Set<string>(ALL_HABITAT_SUITABILITY),
-        breakdown: null,
-        endemicsOnly: false,
-        growthForms: new Set<string>(),
-        assessors: new Set<string>(),
-        reviewers: new Set<string>(),
-        facilitators: new Set<string>(),
-        contributors: new Set<string>(),
-        institutions: new Set<string>(),
-        search: "",
-        ...EMPTY_EXACT_FILTERS,
-        sortField: null,
-        sortDirection: "desc" as const,
-        sortField2: null,
-        sortDirection2: "desc" as const,
-        species: null,
-        tab: null,
-        triage: null,
-      };
+      const next = { ...prev, ...clearedFilters() };
       queueMicrotask(() => syncUrl(next, false));
       return next;
     });
@@ -1422,53 +1473,23 @@ export function useFilterParams() {
   // switching back from Not Evaluated) so one back-press still undoes it all.
   const clearAllFiltersAndTaxa = useCallback((opts?: { replace?: boolean }) => {
     setState(prev => {
-      const next = {
-        ...prev,
-        taxa: new Set<string>(),
-        subgroups: new Set<string>(),
-        categories: new Set<string>(),
-        yearRanges: new Set<string>(),
-        assessmentYears: new Set<string>(),
-        describedYears: new Set<string>(),
-        countries: new Set<string>(),
-        gbifRanges: emptyGbifRanges(),
-        assessmentCounts: new Set<string>(),
-        systems: new Set<string>(),
-        populationTrends: new Set<string>(),
-        movementPatterns: new Set<string>(),
-        threats: new Set<string>(),
-        threatsScope: "threatened" as ThreatsScope,
-        criteria: new Set<string>(),
-        colMatch: null,
-        colReasons: new Set<string>(),
-        match: new Set<string>(),
-        habitat: new Set<string>(),
-        habitatBreadth: null,
-        habitatImportance: new Set<string>(ALL_HABITAT_IMPORTANCE),
-        habitatSeasons: new Set<string>(ALL_HABITAT_SEASONS),
-        habitatSuitability: new Set<string>(ALL_HABITAT_SUITABILITY),
-        breakdown: null,
-        endemicsOnly: false,
-        growthForms: new Set<string>(),
-        assessors: new Set<string>(),
-        reviewers: new Set<string>(),
-        facilitators: new Set<string>(),
-        contributors: new Set<string>(),
-        institutions: new Set<string>(),
-        search: "",
-        ...EMPTY_EXACT_FILTERS,
-        sortField: null,
-        sortDirection: "desc" as const,
-        sortField2: null,
-        sortDirection2: "desc" as const,
-        species: null,
-        tab: null,
-        triage: null,
-      };
+      const next = { ...prev, taxa: new Set<string>(), ...clearedFilters() };
       queueMicrotask(() => syncUrl(next, !opts?.replace));
       return next;
     });
   }, [syncUrl]);
+
+  // The view switch's reset (see viewSwitchReset): one state update and one
+  // URL write, in place, as the page has already pushed the switch's entry.
+  const resetFiltersForViewSwitch = useCallback(() => {
+    setState(prev => {
+      const next = { ...prev, ...viewSwitchReset() };
+      queueMicrotask(() => syncUrl(next, false));
+      return next;
+    });
+  }, [syncUrl]);
+
+  const currentFilterKey = useMemo(() => filterKey(state), [state]);
 
   return {
     viewMode: state.viewMode,
@@ -1573,6 +1594,8 @@ export function useFilterParams() {
     fromPopstateRef,
     clearAllFilters,
     clearAllFiltersAndTaxa,
+    resetFiltersForViewSwitch,
+    filterKey: currentFilterKey,
     species: state.species,
     tab: state.tab,
     setSpeciesParam,

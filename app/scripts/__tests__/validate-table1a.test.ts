@@ -1,5 +1,6 @@
 /**
- * Validates taxa-summary.json against IUCN Table 1a (2026-1).
+ * Validates taxa-summary.json against IUCN Table 1a, for the release
+ * src/config/redlist-release.ts names.
  *
  * Requires data files from sync.ts to be present.
  */
@@ -8,6 +9,7 @@ import { describe, it, expect } from "vitest";
 import * as fs from "fs";
 import * as path from "path";
 import { syncPath } from "../../src/lib/data/sync-layout";
+import { REDLIST_RELEASE } from "../../src/config/redlist-release";
 
 const DATA_DIR = process.env.PIPELINE_DATA_DIR ?? path.join(__dirname, "../../data/sync");
 
@@ -22,7 +24,9 @@ const DATA_DIR = process.env.PIPELINE_DATA_DIR ?? path.join(__dirname, "../../da
 // taxa.ts's crustaceans filterValues didn't list. Fixed in taxa.ts; see its
 // crustaceans comment. The IUCN Table 1a "Insects" row (14,531) is split
 // across the 8 order-based groups; they sum back to 14,531.
-const TABLE_1A_2026_1: Record<string, number> = {
+/** The release the numbers below were typed from. */
+const TABLE_1A_RELEASE = "2026-1";
+const TABLE_1A: Record<string, number> = {
   mammals: 6054,
   birds: 11185,
   reptiles: 10371,
@@ -60,7 +64,14 @@ const TOTAL_EXPECTED = 175909;
 // or the sync's own checks (PIPELINE_DATA_DIR = its build). CI skips it.
 const summaryPath = path.join(DATA_DIR, syncPath("taxa-summary.json"));
 
-describe.skipIf(!fs.existsSync(summaryPath))("taxa_summary vs Table 1a (2026-1)", () => {
+// Runs without data, so CI catches a release bump that left the numbers behind.
+describe("Table 1a's numbers", () => {
+  it("are the ones for the release the dashboard is built on", () => {
+    expect(TABLE_1A_RELEASE, "REDLIST_RELEASE moved: retype TABLE_1A and TOTAL_EXPECTED from the new Table 1a, then TABLE_1A_RELEASE").toBe(REDLIST_RELEASE);
+  });
+});
+
+describe.skipIf(!fs.existsSync(summaryPath))(`taxa_summary vs Table 1a (${TABLE_1A_RELEASE})`, () => {
   it("total_assessed per table1a_taxon_group matches Table 1a expected values", () => {
 
     const data = JSON.parse(fs.readFileSync(summaryPath, "utf-8")) as Array<{
@@ -76,7 +87,7 @@ describe.skipIf(!fs.existsSync(summaryPath))("taxa_summary vs Table 1a (2026-1)"
     }
 
     let totalActual = 0;
-    for (const [taxon, expected] of Object.entries(TABLE_1A_2026_1)) {
+    for (const [taxon, expected] of Object.entries(TABLE_1A)) {
       const assessed = actual.get(taxon);
       expect(assessed, `${taxon}: expected ${expected}, got ${assessed}`).toBe(expected);
       totalActual += assessed ?? 0;

@@ -18,7 +18,7 @@
  * whatever order it mounted in. Within a band the mount order still decides,
  * which is what the JSX order is for.
  *
- * Shared by the species map and /map, so a layer the two have in common sits
+ * Shared by the species map and /mapping, so a layer the two have in common sits
  * at the same height on both.
  */
 export const MAP_LAYER_SLOTS = [
@@ -30,7 +30,9 @@ export const MAP_LAYER_SLOTS = [
   /** Above the loss it classifies — this is the layer that says why. */
   "loss-drivers",
   "protected-areas",
-  /** POWO/IUCN native range polygons. */
+  /** The area-of-habitat raster, under the range it is habitat within. */
+  "aoh",
+  /** The published range map, and the POWO/IUCN native range polygons. */
   "ranges",
   /** The nearby search's radius: the question's boundary, under its answers. */
   "nearby-radius",

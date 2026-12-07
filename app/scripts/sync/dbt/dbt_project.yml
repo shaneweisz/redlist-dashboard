@@ -1,4 +1,4 @@
-# The sync's SQL transforms: count and lists so far (docs/sync.md). sync.ts
+# The sync's SQL transforms: count, lists and the precomputed stage's SQL tables (docs/sync.md). sync.ts
 # runs `dbt build` between the TypeScript stages, against the tables the
 # stages before it wrote, and exports what the app reads afterwards.
 name: redlist_sync
@@ -6,6 +6,8 @@ version: "1.0.0"
 profile: redlist_sync
 model-paths: ["models"]
 macro-paths: ["macros"]
+# Hand-kept tables: the SSC Specialist Groups and their remits (seeds/_seeds.yml).
+seed-paths: ["seeds"]
 
 vars:
   # The day the sync counts "since the assessment" up to (sync.ts passes it).
@@ -14,3 +16,11 @@ vars:
 models:
   redlist_sync:
     +materialized: table
+
+seeds:
+  redlist_sync:
+    # Read as written: no type guessing, so a name like "true" or "null" stays text.
+    specialist_groups:
+      +column_types: {group_id: varchar, section_id: varchar, name: varchar, taxon_groups: varchar, catch_all: boolean, source_url: varchar, note: varchar}
+    specialist_group_rules:
+      +column_types: {group_id: varchar, rule: varchar, rank: varchar, name: varchar, note: varchar}

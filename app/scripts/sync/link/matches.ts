@@ -46,7 +46,7 @@
  *     duplicate the records aren't on (Melospiza melodia (Wilson, 1810), not the
  *     accepted "(A. Wilson, 1810)"). Measured on COL26.6 XR: 301 species lost
  *     42.6M records that way, 9 gained 404. The authority is used after the
- *     match instead: accept-match.ts compares it against the alternatives to
+ *     match instead: select.ts compares it against the alternatives to
  *     tell homonyms apart.
  *   - Nothing here decides anything; assessment-link.ts does.
  *   - Answers are cached by query, matcher version and XR under

@@ -9,13 +9,13 @@
  * hammering the endpoint with retries.
  */
 
+import { USER_AGENT as SHARED_USER_AGENT } from "@/lib/external-fetch";
 import type { SourceResult, SourceStatus } from "../types";
 
 /** Contact address sent to APIs that ask for one (OpenAlex's "polite pool"). */
 export const CONTACT_EMAIL = "sw984@cam.ac.uk";
 
-export const USER_AGENT =
-  `RedListDashboard/1.0 (+https://github.com/shaneweisz/redlist-dashboard; mailto:${CONTACT_EMAIL})`;
+export const USER_AGENT = SHARED_USER_AGENT;
 
 /**
  * Default per-source budget. Sources run in parallel, each on its own clock,

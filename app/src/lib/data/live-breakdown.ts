@@ -13,9 +13,12 @@
  * data/col-split-candidates.parquet, data/col-synonym-assessed.parquet and
  * data/col-to-assessed.parquet (~6K / ~173K rows), loaded here once per warm
  * server connection. If they can't be read, a breakdown degrades to no
- * noMatchDetails/splitDetails rather than failing the request.
+ * noMatchDetails/splitDetails rather than failing the request: it is flagged
+ * `degraded` so the route doesn't cache it, and the load is tried again on the
+ * next request.
  */
 import { getConn, parquetUri, ensureNeHelpers } from "./species-duckdb";
+import { reportDegraded } from "@/lib/api-response";
 import { ensureVernacularNamesLoaded } from "./vernacular-names";
 import {
   computeBreakdownEntry,
@@ -24,25 +27,28 @@ import {
 } from "./col-breakdown";
 import { dynamicNodeFilter, isDynamicNodeId, dynamicNodeMatchValue, parseDynamicNodeId } from "@/lib/dynamic-taxon";
 import { NODE_INDEX } from "@/lib/taxonomy-utils";
-import type { NodeFilter } from "@/lib/taxonomy-sql";
+import { sqlLit, type NodeFilter } from "@/lib/taxonomy-sql";
 
 let helpersPromise: Promise<{ hasTaxa: boolean }> | null = null;
 async function ensureColMatchHelpers(conn: Awaited<ReturnType<typeof getConn>>): Promise<{ hasTaxa: boolean }> {
   if (!helpersPromise) {
     helpersPromise = (async () => {
       await ensureNeHelpers(conn); // ne_assessed_col_ids
-      try {
-        await conn.run(`CREATE TEMP TABLE split_candidates AS SELECT * FROM read_parquet('${parquetUri("col-split-candidates.parquet")}')`);
-        await conn.run(`CREATE TEMP TABLE synonym_assessed AS SELECT * FROM read_parquet('${parquetUri("col-synonym-assessed.parquet")}')`);
-        await conn.run(`CREATE TEMP TABLE col_to_assessed AS SELECT * FROM read_parquet('${parquetUri("col-to-assessed.parquet")}')`);
-        return { hasTaxa: true };
-      } catch (e) {
-        console.error("live-breakdown: CoL match helpers unavailable, degrading:", e);
-        return { hasTaxa: false };
-      }
+      // OR REPLACE: a load that failed part-way is retried on the next request
+      // (below), and must not trip over the tables it did manage to create.
+      await conn.run(`CREATE OR REPLACE TEMP TABLE split_candidates AS SELECT * FROM read_parquet('${parquetUri("col-split-candidates.parquet")}')`);
+      await conn.run(`CREATE OR REPLACE TEMP TABLE synonym_assessed AS SELECT * FROM read_parquet('${parquetUri("col-synonym-assessed.parquet")}')`);
+      await conn.run(`CREATE OR REPLACE TEMP TABLE col_to_assessed AS SELECT * FROM read_parquet('${parquetUri("col-to-assessed.parquet")}')`);
+      return { hasTaxa: true };
     })().catch((e) => { helpersPromise = null; throw e; });
   }
-  return helpersPromise;
+  // The degraded answer is for this request only. It used to be what the
+  // promise resolved to, so one passing R2 error at first use left every
+  // breakdown without its details for as long as the container lived.
+  return helpersPromise.catch((e) => {
+    reportDegraded("live-breakdown helpers", e);
+    return { hasTaxa: false };
+  });
 }
 
 /**
@@ -62,7 +68,7 @@ async function resolveLiveColTaxonIds(
   pairs: { rank: string; name: string }[],
 ): Promise<Record<string, string>> {
   if (!pairs.length) return {};
-  const values = pairs.map((p) => `('${p.rank}', '${p.name.toLowerCase().replace(/'/g, "''")}')`).join(", ");
+  const values = pairs.map((p) => `(${sqlLit(p.rank)}, ${sqlLit(p.name.toLowerCase())})`).join(", ");
   const rows = await (await conn.run(`
     WITH pairs(rank, name) AS (VALUES ${values})
     SELECT p.rank AS rank, p.name AS name, b.col_id AS col_id
@@ -81,7 +87,7 @@ async function resolveLiveColTaxonIds(
  * already each their own separate node/request, not multiple names under one
  * parent the way a static multi-name SSC group is.
  */
-export async function getLiveBreakdown(nodeId: string): Promise<BreakdownEntry | null> {
+export async function getLiveBreakdown(nodeId: string): Promise<{ breakdown: BreakdownEntry; degraded: boolean } | null> {
   const filter: NodeFilter | undefined = isDynamicNodeId(nodeId) ? (dynamicNodeFilter(nodeId) ?? undefined) : NODE_INDEX.get(nodeId)?.filter;
   if (!filter) return null;
 
@@ -105,7 +111,8 @@ export async function getLiveBreakdown(nodeId: string): Promise<BreakdownEntry |
   // common name, "muridae (mice)" never equals a row's family "muridae", so the
   // breakdown's species-list click-through silently returned zero species.
   const name = isDynamicNodeId(nodeId) ? dynamicNodeMatchValue(nodeId) : (NODE_INDEX.get(nodeId)?.name ?? nodeId);
-  return computeBreakdownEntry(ctx, name, filter, isDynamicNodeId(nodeId) ? undefined : nodeId);
+  const breakdown = await computeBreakdownEntry(ctx, name, filter, isDynamicNodeId(nodeId) ? undefined : nodeId);
+  return { breakdown, degraded: !hasTaxa };
 }
 
 /**
@@ -118,19 +125,14 @@ export async function getLiveBreakdown(nodeId: string): Promise<BreakdownEntry |
  * every ancestor-chain link (e.g. the rank/name header shown while the
  * breakdown table is still loading) well before the slower breakdown itself
  * comes back, instead of both arriving together only once the slow query
- * finishes. Degrades to an empty map (unlinked plain text) if taxa.parquet
- * is unavailable.
+ * finishes. Throws if taxa.parquet can't be read: the route answers with an
+ * empty map (unlinked plain text) but, knowing it was a failure, uncached.
  */
 export async function getLiveColTaxonIds(nodeId: string): Promise<Record<string, string>> {
   if (!isDynamicNodeId(nodeId)) return {};
   const segments = parseDynamicNodeId(nodeId)?.segments ?? [];
   const pairs = segments.filter((s) => s.value !== "").map((s) => ({ rank: s.rank, name: s.value }));
   if (!pairs.length) return {};
-  try {
-    const conn = await getConn();
-    return await resolveLiveColTaxonIds(conn, parquetUri("taxa.parquet"), pairs);
-  } catch (e) {
-    console.error(`getLiveColTaxonIds: taxa.parquet unavailable for ${nodeId}, degrading:`, e);
-    return {};
-  }
+  const conn = await getConn();
+  return resolveLiveColTaxonIds(conn, parquetUri("taxa.parquet"), pairs);
 }

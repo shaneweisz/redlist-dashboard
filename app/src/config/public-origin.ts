@@ -12,12 +12,27 @@
  * Location they leave the site entirely. Only a single leading slash is
  * same-origin.
  *
+ * A check on the first two characters alone is not enough: browsers drop tabs
+ * and newlines from a URL before reading it, so "/<tab>/evil.com" is
+ * "//evil.com" by the time it is followed. So control characters and
+ * backslashes are refused anywhere, and the value must still resolve to this
+ * origin when parsed the way a browser parses it.
+ *
  * Takes `unknown` because one caller is `formData.get("next")`, which is a
  * `File` rather than a string if the field name ever collides with an upload.
  */
+/** Any origin: only whether a parsed `next` stays on it is read. */
+const PLACEHOLDER_ORIGIN = "http://same-origin.invalid";
+
 export function safeRedirectPath(next: unknown): string {
   if (typeof next !== "string") return "/";
-  if (!next || next[0] !== "/" || next[1] === "/" || next[1] === "\\") return "/";
+  if (!next || next[0] !== "/" || next[1] === "/") return "/";
+  if (/[\u0000-\u001f\u007f\\]/.test(next)) return "/";
+  try {
+    if (new URL(next, PLACEHOLDER_ORIGIN).origin !== PLACEHOLDER_ORIGIN) return "/";
+  } catch {
+    return "/";
+  }
   return next;
 }
 

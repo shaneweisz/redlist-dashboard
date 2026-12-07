@@ -6,15 +6,16 @@
  * inside the Invertebrates, Plants and Fungi wrappers.
  */
 import type { TaxonomyNode } from "./taxonomy-tree";
+import { REDLIST_RELEASE, REDLIST_TABLE_1A_URL } from "./redlist-release";
 
 // ─── Sources ─────────────────────────────────────────────────────────
 
-export const IUCN_SOURCE = "IUCN 2026-1";
+export const IUCN_SOURCE = `IUCN ${REDLIST_RELEASE}`;
 // Exported so the "# Described" info popover (TaxaSummary.tsx) can link to the
 // official Table 1a PDF itself, in addition to a node's own specific citation
 // (MolluscaBase, WoRMS, etc.) — a node's estimatedSourceUrl is that specific
 // citation, not this one, whenever the two differ.
-export const IUCN_SOURCE_URL = "https://nc.iucnredlist.org/redlist/content/attachment_files/2026-1_RL_Table1a.pdf";
+export const IUCN_SOURCE_URL = REDLIST_TABLE_1A_URL;
 export const COL_2025 = "Catalogue of Life 2025";
 export const COL_2025_URL = "https://doi.org/10.48580/dgnfb";
 export const CHRISTENHUSZ = "Christenhusz & Byng 2016, Phytotaxa 261(3)";

@@ -6,6 +6,7 @@ import { findNode, hasChildren } from "@/lib/taxonomy-utils";
 import { isLiveDrilldownNode, nextDynamicRank } from "@/lib/dynamic-taxon";
 import { CACHE_1H } from "@/lib/cache-headers";
 import { parseRegion, REGION_PARAM } from "@/lib/region-scope";
+import { apiError } from "@/lib/api-response";
 
 /** Upper bound on `nodeIds=` — the SSC groups table asks for 6. */
 const MAX_NODE_IDS = 20;
@@ -68,11 +69,7 @@ export async function GET(request: NextRequest) {
     const subgroupsByNode = Object.fromEntries(unique.map((id, i) => [id, lists[i]]));
     return NextResponse.json({ subgroupsByNode, scoped }, { headers: CACHE_1H });
   } catch (error) {
-    console.error(`Node children summary error for ${nodeId ?? nodeIds.join(",")}:`, error);
-    const message = error instanceof Error ? error.message : "Unknown error";
-    return NextResponse.json(
-      { error: `Node summary failed: ${message}` },
-      { status: 500 }
-    );
+    // Reported and answered without a cache header, so the next request asks again.
+    return apiError("taxa-subgroups", error, { message: "Node summary failed" });
   }
 }

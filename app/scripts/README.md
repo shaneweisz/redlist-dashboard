@@ -16,46 +16,62 @@ Tests for all of them are in [`__tests__/`](__tests__).
 
 ## sync/
 
-The monthly data release. `sync.ts` is the whole sync, read top to bottom: one section per stage, each builder given the tables it reads. Every builder's file starts with its table's description (what a row is, what it is built from, its columns, its decisions) ([docs/sync.md](../../docs/sync.md) explains the design). `npm run sync -- --from <stage>` reruns from a stage on.
+The monthly data release. `sync.ts` is the whole sync, read top to bottom: one section per stage, each builder given the tables it reads. Every builder's file starts with its table's description (what a row is, what it is built from, its columns, its decisions) ([docs/sync.md](../../docs/sync.md) explains the design). The sources and link stages are TypeScript; count, lists and the precomputed stage's SQL tables are dbt models (`dbt/`); the summaries and CoL revision flags are TypeScript again, because they run the app's own code. `npm run sync -- --from <stage>` reruns from a stage on.
 
 | | |
 |---|---|
-| `sync.ts` | the recipe: inputs, then the six stages, then `sync.json` |
+| `sync.ts` | the recipe: inputs, then the six stages, then `sync.json` (which starts every run as `running` and ends `passed` only when every check has) |
+| `paths.ts` | where the cache (`~/.cache/redlist-dashboard/`) and the build (`.sync/` at the repo root: `working/`, `publish/`, `review/`) live, and the name of every file a sync builds |
+| `sql.ts` | `openDuckDB` and small SQL helpers for the TypeScript stages |
+| `dbt.ts` | runs `dbt build` (through uv) between the TypeScript stages, and writes its tables out as the files everything after reads, sorted and partitioned for the app |
+| `sources-releases.ts` | the releases the sources stage built from, so `--from` refuses to reuse tables from other releases |
+| `publish.ts`, `upload-data-to-r2.ts` | `npm run sync:publish`: refuse a build whose `sync.json` isn't `passed`, copy `.sync/publish/` into `app/data/sync/`, upload it as a new `syncs/<timestamp>/` and bump `app/latest-sync.txt` |
 | `trace.ts` | `npm run sync:trace -- "<name or SIS id>"`: why one species is linked as it is, and what its count is made of, from a build |
-| `paths.ts` | where the cache and the build live (`~/.cache/redlist-dashboard/`), and the name of every file a sync builds |
-| `sql.ts` | `openDuckDB` and small SQL helpers |
-| `publish.ts`, `upload-data-to-r2.ts` | copy a finished build into `app/data/sync/` and upload it as a new sync |
+| `lineage.ts` | `npm run sync:lineage`: serves dbt's docs for the build (every model's SQL, columns, tests and lineage graph) |
 | **`inputs/`** | fetch and cache each input, by version |
-| `col.ts`, `col-xr.ts`, `col-checklist.ts` | Catalogue of Life: the XR GBIF indexes, the curated checklist, Base sources |
-| `inat-names.ts` | iNaturalist's English common names |
-| `gbif-snapshot.ts` | the GBIF snapshot mirror: found, checked complete, reduced once to per-usage counts |
-| `matcher.ts` | GBIF's name matcher (matching-ws), built and served in Docker |
-| **`sources/`** | 1: each input as one clean table |
+| `col.ts`, `col-xr.ts`, `col-checklist.ts` | Catalogue of Life: the XR GBIF indexes and the curated checklist it was built from; `col.ts` also writes `src/config/col-release.json` |
+| `inat-names.ts` | iNaturalist's English common names, per calendar month |
+| `gbif-snapshot.ts` | the GBIF snapshot mirror (`~/Data/gbif/<date>/`): found, checked complete, reduced once to per-usage counts |
+| `matcher.ts` | GBIF's name matcher (matching-ws), built, indexed and served in Docker |
+| `bhl.ts` | the Biodiversity Heritage Library's monthly export (`~/Data/bhl/`), reduced to the binomials on each page |
+| `openalex-snapshot.ts` | `npm run sync:openalex`: reads an OpenAlex works release in full (days); a sync only uses one already read |
+| **`sources/`** | 1: each input as one clean table (`.sync/working/sources/`) |
 | `taxa.ts`, `taxon-groups.ts` | every CoL usage, with its species and Table 1a group |
-| `assessments.ts` | every global assessment, from the Red List database (read-only) |
+| `assessments.ts` | every global assessment, from the Red List database (read-only); run a second time for the regional ones |
 | `occurrences.ts` | GBIF records per usage, georeferenced or not, by date; and by country |
 | `common-names.ts` | every common name CoL and iNaturalist give, and the one each would show |
-| **`link/`** | 2: which CoL species each assessed species is |
+| `literature.ts` | each OpenAlex or BHL work's CoL binomials |
+| **`link/`** | 2: which CoL species each assessed species is (`.sync/working/link/`) |
 | `matches.ts` | GBIF's matcher's answer for every Red List name |
-| `select.ts`, `select-inputs.ts`, `name-rules.ts` | the selection rule of docs/specs/matching.md, the build it reads, and its one name library |
-| `decisions.ts`, `assessment-link.ts`, `rules.ts` | seeds/decisions.tsv; the link table, one row per record; one owner per record |
-| **`count/`** | 3: whose records each GBIF usage's are |
-| `usage-owners.ts` | `usage_owner`: the counting rule, as a table |
-| `record-counts.ts` | each species' totals, in both record modes and since its assessment |
-| **`lists/`** | 4: what the app reads, joins only: `assessed.ts`, `assessment-history.ts`, `species.ts`, `ne.ts`, `app-taxonomy.ts`, `vernacular-names.ts` |
-| **`precomputed/`** | 5: the app's own queries, run ahead of time |
-| `col-differences.ts`, `col-revisions.ts` | the CoL-differences card's tables and per-species flags |
+| `select.ts`, `select-inputs.ts`, `name-rules.ts` | the selection rule of docs/specs/matching.md, the build it reads (`npm run sync:select`), and its one name library |
+| `assessment-link.ts`, `rules.ts` | `assessment_link`, one row per record; one owner per record |
+| **`dbt/`** | 3 to 5: the SQL stages, as dbt models (dbt-oss with DuckDB, pinned in `pyproject.toml` and `uv.lock`); a model's `ref()`s are what it reads, its `_*.yml` holds its tests |
+| `models/sources.yml` | the tables the TypeScript stages wrote, as dbt sources |
+| `models/count/` | 3: `usage_owner` (the counting rule, as a table), `record_counts` (each species' totals, in both record modes and since its assessment), `paper_credits`, `paper_works`, `paper_counts` (its literature) |
+| `seeds/` | the SSC Specialist Groups and their remits (`specialist_groups.csv`, `specialist_group_rules.csv`), one row per name a group takes in or leaves out |
+| `models/lists/` | 4: what the app reads, joins only: `assessed`, `assessment_history`, `species`, `ne`, `app_taxa`, `vernacular_names`, `specialist_group_remits`, `specialist_group_species` |
+| `models/precomputed/` | 5: the CoL-differences card's tables (`col_split_candidates`, `col_synonym_assessed`, `col_to_assessed`) and the search bar's indexes (`name_index`, `rank_index`, `synonym_index`) |
+| `macros/`, `tests/` | shared SQL, and the tests that span models |
+| **`count/`** | |
+| `owners.ts` | the counting rule a second time, in TypeScript, for the rebuild check; `__tests__/owners-agree.test.ts` and `checks/owners-check.ts` hold it to `usage_owner.sql` |
+| **`precomputed/`** | 5: the app's own queries, run ahead of time with the app's code |
+| `regional-assessed.ts` | `assessed.parquet`'s columns per region, and the regional history (run with the dbt step, from `lists/assessed`) |
+| `col-differences.ts`, `col-revisions.ts` | load the CoL-differences tables; the per-species revision flags |
 | `summaries.ts` | per-group, per-country and per-tree-node totals |
-| `search-index.ts`, `synonym-index.ts` | the search bar's indexes |
-| `col-taxon-ids.ts` | the CoL id of every taxonomy-tree name (written into `src/config/`) |
+| `col-taxon-ids.ts` | the CoL id of every taxonomy-tree name (written into `src/config/`: `col-taxon-ids.json`, `col-taxon-aliases.json`) |
 | **`checks/`** | 6: what a build is held to before it is published |
-| `check-fixtures.ts`, `fixtures/matching.ts` | 50 named matching cases |
-| `compare.ts`, `compare/`, `baseline.ts` | the field-by-field comparison with the sync production serves |
-| **`seeds/`** | every decision a person made, one TSV per kind, each row with its reason (`seeds.ts` lists them) |
+| `check-fixtures.ts`, `fixtures/matching.ts` | the named matching cases, and that every link rule has one (either stops the sync) |
+| `specialist-groups.ts` | `specialist_group_species` against the app's own remit filters (stops the sync) |
+| `compare.ts`, `compare/`, `baseline.ts` | the field-by-field comparison with the sync production serves (`npm run sync:compare`; for review, never stops it) |
+| `owners-check.ts` | `npm run sync:owners-check`: `count/owners.ts` against `usage_owner` on a whole build, by hand |
+| `rebuild-check.ts` | `npm run sync:rebuild-check`: an agent rebuilds the selection from the spec alone, by hand after a rule change |
+| **`seeds/`** | every decision the sync applies, one TSV per kind, each row with its reason (`seeds.ts` lists them) |
+
+The data tests the checks stage runs (`DATA_TESTS` in `sync.ts`) are ordinary vitest files that skip without a sync's data, which is why CI skips them.
 
 ## config/
 
-`derive-gbif-taxon-keys.ts`: by hand, with `--write`, when CoL moves: the group root keys the country-stats route queries GBIF with (`src/config/gbif-taxon-keys.json`).
+`derive-gbif-taxon-keys.ts`: by hand, when CoL moves ([docs/sync.md](../../docs/sync.md#running-it-each-month), "When CoL moves"): the group root keys `/api/country/stats` queries GBIF with (`src/config/gbif-taxon-keys.json`). Without `--write` it only reports; it asks GBIF's live API, so run it once GBIF indexes the new release.
 
 ## build/
 

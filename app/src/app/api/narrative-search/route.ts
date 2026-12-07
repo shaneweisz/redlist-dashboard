@@ -16,32 +16,39 @@
 import { NextRequest, NextResponse } from "next/server";
 import { CACHE_1H } from "@/lib/cache-headers";
 import { searchNarratives } from "@/lib/data/narratives-duckdb";
+import { apiError, parseIntParam } from "@/lib/api-response";
+
+/** The query language caps at eight terms (narrative-query.ts); nothing real is longer. */
+const MAX_QUERY_LENGTH = 300;
 
 export async function GET(request: NextRequest) {
   const sp = request.nextUrl.searchParams;
   const q = (sp.get("q") ?? "").trim();
-  if (q.length < 2) {
+  if (q.length < 2 || q.length > MAX_QUERY_LENGTH) {
     return NextResponse.json(
-      { error: "q is required, and must be at least two characters" },
+      { error: `q is required, and must be between 2 and ${MAX_QUERY_LENGTH} characters` },
       { status: 400 }
     );
+  }
+  // Whole numbers or nothing: a NaN here used to reach the SQL as "LIMIT NaN".
+  const limit = parseIntParam(sp.get("limit"), { def: 20, min: 1, max: 50, clamp: true });
+  const offset = parseIntParam(sp.get("offset"), { def: 0, min: 0, max: 1_000_000 });
+  if (limit == null || offset == null) {
+    return NextResponse.json({ error: "limit and offset must be whole numbers" }, { status: 400 });
   }
 
   try {
     const started = Date.now();
     const result = await searchNarratives({
       query: q,
-      limit: sp.get("limit") ? Number(sp.get("limit")) : undefined,
-      offset: sp.get("offset") ? Number(sp.get("offset")) : undefined,
+      limit,
+      offset,
       fuzzy: sp.get("fuzzy") === "true",
       taxa: sp.get("taxa"),
     });
     return NextResponse.json({ ...result, ms: Date.now() - started }, { headers: CACHE_1H });
   } catch (error) {
-    console.error("narrative search failed:", error);
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Search failed" },
-      { status: 500 }
-    );
+    // Reported and answered without a cache header, so the next request asks again.
+    return apiError("narrative-search", error, { message: "Search failed" });
   }
 }

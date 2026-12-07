@@ -3,6 +3,7 @@ import { getCountryStats } from "@/lib/data/species-store";
 import { getRegionCountryStats } from "@/lib/data/scoped-taxa-summary-duckdb";
 import { parseRegion, REGION_PARAM } from "@/lib/region-scope";
 import { CACHE_1H } from "@/lib/cache-headers";
+import { apiError } from "@/lib/api-response";
 
 /**
  * Per-country totals across ALL species (unfiltered by taxon) — the
@@ -20,11 +21,7 @@ export async function GET(request: NextRequest) {
     const stats = region ? await getRegionCountryStats(region) : getCountryStats();
     return NextResponse.json({ stats }, { headers: CACHE_1H });
   } catch (error) {
-    console.error("Country stats error:", error);
-    const message = error instanceof Error ? error.message : "Unknown error";
-    return NextResponse.json(
-      { error: `Country stats failed: ${message}` },
-      { status: 500 }
-    );
+    // Reported and answered without a cache header, so the next request asks again.
+    return apiError("redlist/country-stats", error, { message: "Country stats failed" });
   }
 }

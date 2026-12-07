@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { S3Client, GetObjectCommand, ListObjectsV2Command } from "@aws-sdk/client-s3";
 import { createClient } from "@/lib/supabase/server";
 import { isAdmin } from "@/lib/auth/roles";
+import { apiError, GATED_CACHE_1H } from "@/lib/api-response";
 
 let r2Client: S3Client | null = null;
 
@@ -69,6 +70,10 @@ export async function GET(
   { params }: { params: Promise<{ key: string }> }
 ) {
   const { key: sisTaxonId } = await params;
+  // It becomes part of an object key and a listing prefix.
+  if (!/^\d+$/.test(sisTaxonId)) {
+    return NextResponse.json({ error: "Invalid SIS taxon ID" }, { status: 400 });
+  }
 
   const supabase = await createClient();
   const {
@@ -111,10 +116,8 @@ export async function GET(
 
     return new NextResponse(Buffer.from(body), {
       status: 200,
-      headers: {
-        "Content-Type": "image/png",
-        "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=60",
-      },
+      // Admins only, so never the shared edge cache (lib/api-response.ts).
+      headers: { "Content-Type": "image/png", ...GATED_CACHE_1H },
     });
   } catch (error: unknown) {
     const name = error instanceof Error ? error.name : "";
@@ -124,10 +127,6 @@ export async function GET(
         { status: 404 }
       );
     }
-    console.error("Error fetching AOH PNG from R2:", error);
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Unknown error" },
-      { status: 500 }
-    );
+    return apiError("aoh", error, { message: "Could not load the AOH map" });
   }
 }

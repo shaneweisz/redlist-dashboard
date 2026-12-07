@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { CACHE_1H } from "@/lib/cache-headers";
 import { GBIF_CHECKLIST_KEY } from "@/lib/gbif";
+import { apiError } from "@/lib/api-response";
+import { UpstreamError } from "@/lib/external-fetch";
+import { gbifJson } from "@/lib/gbif-fetch";
+import { inatJson } from "@/lib/inat-fetch";
 
 interface InatContributor {
   login: string;
@@ -26,48 +30,35 @@ export async function GET(
       // v2 match keyed by usageKey: v1/species/{key} only understands the legacy
       // Backbone's integer keys and returns 400 for a Catalogue of Life id, which
       // this route then turned into an empty result with a one-hour cache header.
-      const gbifResp = await fetch(
-        `https://api.gbif.org/v2/species/match?${new URLSearchParams({
-          checklistKey: GBIF_CHECKLIST_KEY,
-          usageKey: key,
-        })}`
-      );
-      if (!gbifResp.ok) {
-        return NextResponse.json({ observers: [], identifiers: [] }, { headers: CACHE_1H });
+      try {
+        const gbifData = (await gbifJson(
+          `https://api.gbif.org/v2/species/match?${new URLSearchParams({
+            checklistKey: GBIF_CHECKLIST_KEY,
+            usageKey: key,
+          })}`
+        )) as { usage?: { canonicalName?: string } };
+        canonicalName = gbifData.usage?.canonicalName;
+      } catch (error) {
+        // A key GBIF does not know is a real "nobody to list"; anything else
+        // (throttling, an outage) is a failure and must not be cached as one.
+        if (!(error instanceof UpstreamError && (error.status === 400 || error.status === 404))) throw error;
       }
-      const gbifData = await gbifResp.json();
-      canonicalName = gbifData.usage?.canonicalName;
     }
     if (!canonicalName) {
       return NextResponse.json({ observers: [], identifiers: [] }, { headers: CACHE_1H });
     }
 
     // Step 2: Search iNaturalist for the taxon by exact name
-    const taxaResp = await fetch(
-      `https://api.inaturalist.org/v1/taxa?q=${encodeURIComponent(canonicalName)}&rank=species,subspecies&per_page=5`
+    const taxaData = await inatJson<{ results?: { id: number; name?: string }[] }>(
+      `/taxa?q=${encodeURIComponent(canonicalName)}&rank=species,subspecies&per_page=5`
     );
-    if (!taxaResp.ok) {
-      return NextResponse.json({ observers: [], identifiers: [] }, { headers: CACHE_1H });
-    }
-    const taxaData = await taxaResp.json();
-    const taxon = (taxaData.results || []).find(
-      (t: { name?: string }) => t.name === canonicalName
-    );
+    const taxon = (taxaData.results || []).find((t) => t.name === canonicalName);
     if (!taxon) {
       return NextResponse.json({ observers: [], identifiers: [] }, { headers: CACHE_1H });
     }
     const inatTaxonId: number = taxon.id;
 
     // Step 3: Fetch top observers and identifiers in parallel
-    const [observersResp, identifiersResp] = await Promise.all([
-      fetch(
-        `https://api.inaturalist.org/v1/observations/observers?taxon_id=${inatTaxonId}&per_page=500&order_by=observation_count`
-      ),
-      fetch(
-        `https://api.inaturalist.org/v1/observations/identifiers?taxon_id=${inatTaxonId}&per_page=500`
-      ),
-    ]);
-
     const parseContributors = (
       data: { results?: Array<{ observation_count?: number; count?: number; user: { login: string; name?: string; icon?: string } }> },
       countField: "observation_count" | "count"
@@ -79,31 +70,25 @@ export async function GET(
         iconUrl: r.user.icon || null,
       }));
 
-    let observers: InatContributor[] = [];
-    let totalObservers = 0;
-    if (observersResp.ok) {
-      const observersData = await observersResp.json();
-      totalObservers = observersData.total_results || 0;
-      observers = parseContributors(observersData, "observation_count");
-    }
+    // Either failing fails the request: an empty chart cached for an hour
+    // would read as "nobody has observed this".
+    type Contributors = Parameters<typeof parseContributors>[0] & { total_results?: number };
+    const [observersData, identifiersData] = await Promise.all([
+      inatJson<Contributors>(`/observations/observers?taxon_id=${inatTaxonId}&per_page=500&order_by=observation_count`),
+      inatJson<Contributors>(`/observations/identifiers?taxon_id=${inatTaxonId}&per_page=500`),
+    ]);
 
-    let identifiers: InatContributor[] = [];
-    let totalIdentifiers = 0;
-    if (identifiersResp.ok) {
-      const identifiersData = await identifiersResp.json();
-      totalIdentifiers = identifiersData.total_results || 0;
-      identifiers = parseContributors(identifiersData, "count");
-    }
+    const totalObservers = observersData.total_results || 0;
+    const observers = parseContributors(observersData, "observation_count");
+    const totalIdentifiers = identifiersData.total_results || 0;
+    const identifiers = parseContributors(identifiersData, "count");
 
     return NextResponse.json(
       { observers, totalObservers, identifiers, totalIdentifiers, inatTaxonId },
       { headers: CACHE_1H }
     );
   } catch (error) {
-    console.error("Error fetching iNat top observers:", error);
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Unknown error" },
-      { status: 500 }
-    );
+    // Reported and answered without a cache header, so the next request asks again.
+    return apiError("inat-top-observers", error, { message: "Could not load iNaturalist contributors", status: 502 });
   }
 }

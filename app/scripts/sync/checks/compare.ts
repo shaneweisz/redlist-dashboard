@@ -35,7 +35,7 @@ export interface CompareOptions {
   rules?: ReasonRule[];
   /**
    * The GBIF snapshot the candidate counted. A sync passes it: it compares before
-   * writing the candidate's sync.json, so the file can't say yet.
+   * recording it in the candidate's sync.json, so the file can't say yet.
    */
   candidateSnapshot?: string;
 }

@@ -13,7 +13,8 @@
 
 import { cleanText, formatAuthors, parseDate, toSortStamp } from "../normalize";
 import type { LiteratureWork, SourceAdapter, SourceQuery, SourceResult } from "../types";
-import { failed, fetchJson, unconfigured } from "./http";
+import { fetchIucnAssessment, iucnApiKey } from "@/lib/redlist/iucn-api";
+import { failed, SourceHttpError, unconfigured } from "./http";
 
 interface RedListReference {
   author?: string | null;
@@ -80,14 +81,15 @@ export const redListSource: SourceAdapter = {
       };
     }
 
-    const apiKey = process.env.RED_LIST_API_KEY;
-    if (!apiKey) return unconfigured("RED_LIST_API_KEY");
+    if (!iucnApiKey()) return unconfigured("RED_LIST_API_KEY");
 
     try {
-      const data = await fetchJson<RedListAssessment>(
-        `https://api.iucnredlist.org/api/v4/assessment/${encodeURIComponent(assessmentId)}`,
-        { signal, headers: { Authorization: apiKey } },
-      );
+      const response = await fetchIucnAssessment(assessmentId, signal);
+      if (response.status === 429 || response.status === 503) {
+        throw new SourceHttpError("rate_limited", `HTTP ${response.status}`);
+      }
+      if (!response.ok) throw new SourceHttpError("error", `HTTP ${response.status}`);
+      const data = (await response.json()) as RedListAssessment;
       const references = (data.references ?? []).filter((r) => !isSelfCitation(r));
       const label = provenanceLabel(data);
       const works = references

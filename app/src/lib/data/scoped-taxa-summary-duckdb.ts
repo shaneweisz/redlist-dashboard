@@ -23,6 +23,7 @@
 import { getConn, assessedSource } from "./species-duckdb";
 import { getTaxaSummary, type TaxaSummaryRow, type NodeSummary } from "./species-store";
 import { NODE_INDEX, staticNodeSql } from "@/lib/taxonomy-utils";
+import { sqlLit } from "@/lib/taxonomy-sql";
 import { outdatedCutoffDate } from "@/lib/outdated";
 import { getDataSyncDate } from "@/lib/data-sync-date";
 import { faoAreaNumber } from "@/lib/fao-areas";
@@ -36,7 +37,7 @@ import { faoAreaNumber } from "@/lib/fao-areas";
 export function countryWhere(cc: string): string {
   const fao = faoAreaNumber(cc);
   if (fao) return `list_contains(string_split(coalesce(fao_areas, ''), ';'), '${fao}')`;
-  return `list_contains(string_split(coalesce(countries, ''), ';'), '${cc.toUpperCase().replace(/'/g, "''")}')`;
+  return `list_contains(string_split(coalesce(countries, ''), ';'), ${sqlLit(cc.toUpperCase())})`;
 }
 
 // One or more country codes — a single country, a whole IUCN region, or an

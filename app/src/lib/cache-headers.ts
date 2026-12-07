@@ -6,6 +6,12 @@
  *
  * Browser cache (max-age) is kept short so users still get fresh-ish data
  * on hard refresh, while the edge absorbs most repeat traffic.
+ *
+ * Both are `public`: the edge serves one user's response to the next. So they
+ * are for answers that are the same for everyone and that are answers. A
+ * response behind a sign-in check takes GATED_CACHE_1H (lib/api-response.ts)
+ * instead, and a fallback sent because something upstream failed takes no
+ * cache header at all.
  */
 
 /** 1 hour edge cache — for data that changes infrequently (species lists, stats, assessments). */

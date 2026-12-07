@@ -44,11 +44,12 @@
 
 import { type DuckDBConnection } from "@duckdb/node-api";
 import { TAXA_DEFINITIONS } from "../../lib/taxa";
+import { REDLIST_RELEASE_DATABASE } from "../../../src/config/redlist-release";
 import { output } from "../paths";
 import { lit, openDuckDB } from "../sql";
 
-/** The Red List database a sync reads unless DB_NAME says otherwise. */
-export const REDLIST_DB = process.env.DB_NAME ?? "redlist_2026_1";
+/** The Red List database a sync reads unless DB_NAME says otherwise: the release src/config/redlist-release.ts names. */
+export const REDLIST_DB = process.env.DB_NAME ?? REDLIST_RELEASE_DATABASE;
 
 /** assessment_credits.credit_type_id → the column it fills. */
 const CREDIT_TYPES = { 1: "assessors", 2: "reviewers", 3: "contributors", 4: "facilitators", 5: "institutions" } as const;

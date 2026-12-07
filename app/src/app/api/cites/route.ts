@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { CACHE_1H } from "@/lib/cache-headers";
+import { apiError, reportDegraded } from "@/lib/api-response";
+import { externalFetch } from "@/lib/external-fetch";
 
 const SPECIES_PLUS_API = "https://api.speciesplus.net/api/v1";
 
@@ -12,8 +14,11 @@ function getApiKey(): string | null {
 }
 
 async function fetchCites(path: string, apiKey: string): Promise<Response> {
-  return fetch(`${SPECIES_PLUS_API}${path}`, {
+  // Asked once: Species+ is keyed to us and rate-limited, and each caller below
+  // reads a non-OK status its own way.
+  return externalFetch(`${SPECIES_PLUS_API}${path}`, {
     headers: { "X-Authentication-Token": apiKey },
+    timeoutMs: 10_000,
   });
 }
 
@@ -93,10 +98,13 @@ interface CitesDistribution {
  * - CITES legislation (current listings, quotas, suspensions)
  * - distribution countries
  */
+/** Longer than any scientific name; bounds the cache key and what is sent on. */
+const MAX_NAME_LENGTH = 200;
+
 export async function GET(request: NextRequest) {
   const name = request.nextUrl.searchParams.get("name");
 
-  if (!name) {
+  if (!name || name.length > MAX_NAME_LENGTH) {
     return NextResponse.json(
       { error: "name parameter is required" },
       { status: 400 }
@@ -278,13 +286,20 @@ export async function GET(request: NextRequest) {
       })),
     };
 
+    // A failed legislation or distribution call leaves its lists empty, which
+    // reads exactly like "no listings, no range". That answer goes out (the
+    // rest of the panel is still right) but is neither remembered here nor
+    // cached at the edge, so the next request asks again.
+    if (!legislationResp.ok || !distributionsResp.ok) {
+      reportDegraded("cites", new Error(
+        `Species+ legislation HTTP ${legislationResp.status}, distributions HTTP ${distributionsResp.status}`));
+      return NextResponse.json({ ...result, degraded: true });
+    }
+
     citesCache.set(cacheKey, { data: result, timestamp: Date.now() });
     return NextResponse.json(result, { headers: CACHE_1H });
   } catch (error) {
-    console.error("Error fetching CITES data:", error);
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Unknown error" },
-      { status: 500 }
-    );
+    // Reported and answered without a cache header, so the next request asks again.
+    return apiError("cites", error, { message: "Could not load CITES data", status: 502 });
   }
 }

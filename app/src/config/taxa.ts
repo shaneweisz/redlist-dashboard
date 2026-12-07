@@ -1,125 +1,71 @@
 /**
- * Taxa configuration for IUCN Red List and GBIF data
+ * The eight display groups the dashboard's taxon picker offers, and the Red
+ * List categories' names, colours and order.
  *
- * Each taxon has:
- * - id: Unique identifier used in API routes
+ * Each group has:
+ * - id: Unique identifier used in API routes and URLs
  * - name: Display name
- * - apiEndpoint: IUCN API endpoint path (kingdom or class)
- * - estimatedDescribed: Estimated number of described species (hardcoded for now)
- * - estimatedSource: Source/citation for the estimate
- * GBIF keys are deliberately NOT here. They live in the generated
+ * - color: Theme color for UI elements
+ *
+ * Described-species estimates are not here: they are on the taxonomy tree's
+ * nodes (taxonomy-groups.ts, taxonomy-tree.ts), which is what the summary table
+ * reads. GBIF keys are deliberately NOT here either. They live in the generated
  * src/config/gbif-taxon-keys.json, derived from the Red List group definitions in
  * scripts/lib/taxa.ts, and are read via gbifTaxonKeysForGroup(). A second copy in
  * this file went stale when the pipeline moved to Catalogue of Life and silently
  * emptied the world map's occurrence layer.
- * - color: Theme color for UI elements
  */
 
 export interface TaxonConfig {
   id: string;
   name: string;
-  apiEndpoint: string; // Primary API endpoint
-  apiEndpoints?: string[]; // Multiple API endpoints for combined taxa (e.g., Fishes = Actinopterygii + Chondrichthyes)
-  estimatedDescribed: number;
-  estimatedSource: string;
-  estimatedSourceUrl?: string;
   color: string;
-  icon?: string;
 }
-
-// Estimated described species from IUCN Red List Table 1a (version 2026-1)
-// Source: https://nc.iucnredlist.org/redlist/content/attachment_files/2026-1_RL_Table1a.pdf
-// Note: these estimatedDescribed/estimatedSource fields are no longer read for
-// display — the landing page's "# Described Species" now comes from
-// taxonomy-tree.ts's own estimatedDescribed via /api/redlist/taxa-summary (see
-// route.ts's use of findNode). Kept in sync anyway so this file (still used
-// elsewhere for id/name/color/gbif keys) doesn't carry stale numbers.
-const IUCN_SOURCE = "IUCN 2026-1";
-const IUCN_SOURCE_URL = "https://nc.iucnredlist.org/redlist/content/attachment_files/2026-1_RL_Table1a.pdf";
 
 export const TAXA: TaxonConfig[] = [
   {
     id: "all",
     name: "All Species",
-    apiEndpoint: "kingdom/Animalia", // Not used directly
-    estimatedDescribed: 2121262, // Sum of all taxa
-    estimatedSource: "IUCN 2026-1",
-    estimatedSourceUrl: "https://nc.iucnredlist.org/redlist/content/attachment_files/2026-1_RL_Table1a.pdf",
     color: "#dc2626", // red-600
   },
   {
     id: "mammals",
     name: "Mammals",
-    apiEndpoint: "class/Mammalia",
-    estimatedDescribed: 6854,
-    estimatedSource: IUCN_SOURCE,
-    estimatedSourceUrl: IUCN_SOURCE_URL,
     color: "#f97316", // orange-500
   },
   {
     id: "birds",
     name: "Birds",
-    apiEndpoint: "class/Aves",
-    estimatedDescribed: 11185,
-    estimatedSource: IUCN_SOURCE,
-    estimatedSourceUrl: IUCN_SOURCE_URL,
     color: "#3b82f6", // blue-500
   },
   {
     id: "reptiles",
     name: "Reptiles",
-    apiEndpoint: "class/Reptilia",
-    estimatedDescribed: 12568,
-    estimatedSource: IUCN_SOURCE,
-    estimatedSourceUrl: IUCN_SOURCE_URL,
     color: "#84cc16", // lime-500
   },
   {
     id: "amphibians",
     name: "Amphibians",
-    apiEndpoint: "class/Amphibia",
-    estimatedDescribed: 9075,
-    estimatedSource: IUCN_SOURCE,
-    estimatedSourceUrl: IUCN_SOURCE_URL,
     color: "#14b8a6", // teal-500
   },
   {
     id: "fishes",
     name: "Fishes",
-    apiEndpoint: "class/Actinopterygii",
-    apiEndpoints: ["class/Actinopterygii", "class/Chondrichthyes"],
-    estimatedDescribed: 37630,
-    estimatedSource: IUCN_SOURCE,
-    estimatedSourceUrl: IUCN_SOURCE_URL,
     color: "#06b6d4", // cyan-500
   },
   {
     id: "invertebrates",
     name: "Invertebrates",
-    apiEndpoint: "class/Insecta",
-    apiEndpoints: ["class/Insecta", "class/Arachnida", "class/Gastropoda", "class/Bivalvia", "class/Malacostraca", "class/Anthozoa"],
-    estimatedDescribed: 1457195, // IUCN invertebrates subtotal
-    estimatedSource: IUCN_SOURCE,
-    estimatedSourceUrl: IUCN_SOURCE_URL,
     color: "#78716c", // stone-500
   },
   {
     id: "plantae",
     name: "Plants",
-    apiEndpoint: "kingdom/Plantae",
-    estimatedDescribed: 424003,
-    estimatedSource: IUCN_SOURCE,
-    estimatedSourceUrl: IUCN_SOURCE_URL,
     color: "#22c55e", // green-500
   },
   {
     id: "fungi",
     name: "Fungi & Protists",
-    apiEndpoint: "phylum/Ascomycota",
-    apiEndpoints: ["phylum/Ascomycota", "phylum/Basidiomycota"],
-    estimatedDescribed: 162752, // IUCN fungi & protists subtotal
-    estimatedSource: IUCN_SOURCE,
-    estimatedSourceUrl: IUCN_SOURCE_URL,
     color: "#d97706", // amber-600
   },
 ];

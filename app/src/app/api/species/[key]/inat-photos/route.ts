@@ -3,6 +3,7 @@ import { CACHE_5M } from "@/lib/cache-headers";
 import { GBIF_CHECKLIST_KEY } from "@/lib/gbif";
 import { gbifJson } from "@/lib/gbif-fetch";
 import { liveGbifKeys, setKeys } from "@/lib/gbif-live-keys";
+import { apiError, parseIntParam } from "@/lib/api-response";
 
 interface InatObservation {
   url: string;
@@ -29,8 +30,12 @@ export async function GET(
   const speciesKey = key;
   const searchParams = request.nextUrl.searchParams;
   const country = searchParams.get("country");
-  const offset = parseInt(searchParams.get("offset") || "0", 10);
-  const limit = parseInt(searchParams.get("limit") || "10", 10);
+  // GBIF serves at most 300 records a page.
+  const offset = parseIntParam(searchParams.get("offset"), { def: 0, min: 0, max: 100_000 });
+  const limit = parseIntParam(searchParams.get("limit"), { def: 10, min: 1, max: 300, clamp: true });
+  if (!/^[A-Za-z0-9]{1,20}$/.test(speciesKey) || offset == null || limit == null) {
+    return NextResponse.json({ error: "Invalid species key, offset or limit" }, { status: 400 });
+  }
 
   try {
     const queryParams = new URLSearchParams({
@@ -116,10 +121,7 @@ export async function GET(
 
     return NextResponse.json({ observations, totalCount }, { headers: CACHE_5M });
   } catch (error) {
-    console.error(`Error fetching iNat photos for ${speciesKey}:`, error);
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Unknown error" },
-      { status: 502 }
-    );
+    // Reported and answered without a cache header, so the next request asks again.
+    return apiError("inat-photos", error, { message: "Could not load iNaturalist photos from GBIF", status: 502 });
   }
 }
