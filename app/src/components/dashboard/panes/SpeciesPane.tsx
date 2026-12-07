@@ -33,9 +33,9 @@ export function SpeciesViewSwitch() {
 /** The species: the full table, or the triage with a condensed list beside
  *  it; narrow, the condensed list alone. */
 export function SpeciesPaneBody({ shown }: { shown: PaneShown }) {
-  const { speciesView, triagePointerInRef } = useDashboard();
+  const { expandSpecies, speciesView, triagePointerInRef } = useDashboard();
   const hasTriage = useHasTriage();
-  if (shown === "narrow") return <SpeciesTable condensed />;
+  if (shown === "narrow") return <SpeciesTable condensed onExpand={expandSpecies} />;
   if (speciesView === "triage" && hasTriage) {
     return (
       <div className="h-full flex min-h-0">

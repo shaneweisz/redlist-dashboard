@@ -332,7 +332,7 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
   }, [selectedTaxa, clearAllFilters, fromPopstateRef]);
 
   const [showOnlyStarred, setShowOnlyStarred] = useState(false);
-  const [moreFiltersOpen, setMoreFiltersOpen] = useState(false);
+  const [moreFiltersToggled, setMoreFiltersOpen] = useState(false);
   // Reassessment Triage as an ever-present sidebar on wide screens.
   const isWide = useSyncExternalStore(
     (cb) => { const mq = window.matchMedia(SIDEBAR_QUERY); mq.addEventListener("change", cb); return () => mq.removeEventListener("change", cb); },
@@ -348,6 +348,8 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
     () => false,
   );
   const panesActive = uiMode === "panes" && panesFit && selectedTaxa.size > 0 && !isScopeLayout(layoutMode);
+  // The panes scroll, so every filter card is simply there: no More Filters fold.
+  const moreFiltersOpen = panesActive || moreFiltersToggled;
   // In the panes the triage lives in the species pane, so there is no sidebar
   // (nor the Filters column that comes with it).
   const triageInSidebar = isWide && !panesActive;

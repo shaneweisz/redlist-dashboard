@@ -341,14 +341,6 @@ function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomput
     setZoom((z: number) => Math.max(z / 1.5, MIN_ZOOM));
   }, []);
 
-  // Prevent trackpad zoom/scroll from zooming the whole page when over the map
-  useEffect(() => {
-    const el = mapContainerRef.current;
-    if (!el) return;
-    const handler = (e: WheelEvent) => e.preventDefault();
-    el.addEventListener("wheel", handler, { passive: false });
-    return () => el.removeEventListener("wheel", handler);
-  }, []);
 
   // Close search dropdown on outside click
   useEffect(() => {
@@ -783,6 +775,11 @@ function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomput
             zoom={zoom}
             minZoom={MIN_ZOOM}
             maxZoom={MAX_ZOOM}
+            // The wheel and a double click do not zoom: the map sits in a page
+            // (or a pane) that scrolls, and a scroll passing over it kept
+            // zooming it by accident. The + and − buttons zoom; a drag still
+            // pans, and two fingers still pinch on a touch screen.
+            filterZoomEvent={(e) => e.type !== "wheel" && e.type !== "dblclick" && !(e as MouseEvent).ctrlKey && !(e as MouseEvent).button}
             onMoveEnd={({ coordinates, zoom: z }) => {
               if (coordinates) setCenter(coordinates as [number, number]);
               if (z !== undefined) setZoom(z);

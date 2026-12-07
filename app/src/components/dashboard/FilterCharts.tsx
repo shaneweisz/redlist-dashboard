@@ -470,7 +470,7 @@ export function FilterCharts({ compact = false }: { compact?: boolean } = {}) {
         Habitat/Threats, Taxonomic revision, Reassessment Triage) lives behind the "More Filters"
         toggle below. No independently-scrollable panel here: nested
         scrollbars read as confusing, so this is plain click-to-expand. */}
-    {!isNewAssessments && (
+    {!isNewAssessments && !panesActive && (
       <>
           <button
             onClick={() => setMoreFiltersOpen(prev => !prev)}

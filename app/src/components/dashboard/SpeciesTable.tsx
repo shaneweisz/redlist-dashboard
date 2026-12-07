@@ -12,16 +12,18 @@ import {  } from "@/lib/dashboard/values";
 import {
   GbifRecordModeToggle, SPECIES_TH, SPECIES_TH_LABEL, SPECIES_TH_NOWRAP, SPECIES_TH_SORTABLE, Spinner,
 } from "@/components/dashboard/parts";
+import { LuMaximize2 } from "react-icons/lu";
 import { ActiveFilterChips } from "@/components/dashboard/ActiveFilterChips";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { SpeciesRow } from "@/components/dashboard/SpeciesRow";
 
 /** The species list: name search, starred toggle and (without the Filters
  *  column) the active filters above it, the sortable table, the pager. */
-/** `condensed`: the list alone (photo, name, category, year, GBIF total)
- *  under sortable headings, with a small pager,
+/** `condensed`: the list alone (photo, name with its date, category, GBIF
+ *  total) under sortable headings, with a small pager; `onExpand` adds a
+ *  button there that gives the list the room,
  *  for a narrow pane or beside the triage. */
-export function SpeciesTable({ condensed = false }: { condensed?: boolean } = {}) {
+export function SpeciesTable({ condensed = false, onExpand }: { condensed?: boolean; onExpand?: () => void } = {}) {
   const {
     panesActive,
     PAGE_SIZE, anyFilterActive, assessedSpecies, clearAllActiveFilters, currentPage, filtersPanelShown,
@@ -59,28 +61,37 @@ export function SpeciesTable({ condensed = false }: { condensed?: boolean } = {}
             <div className="flex items-center justify-center py-12"><Spinner className="h-6 w-6" /></div>
           ) : (
             <table className="w-full table-fixed text-sm">
-              <colgroup><col />{!isNewAssessments && <col className="w-11" />}<col className="w-11" /><col className="w-14" /></colgroup>
-              {/* The same sorts and name filter as the full table's headings. */}
+              <colgroup><col />{!isNewAssessments && <col className="w-11" />}<col className="w-14" /></colgroup>
+              {/* The same sorts and name filter as the full table's headings.
+                  The date sits under each name, so its sort sits by the filter. */}
               <thead className="sticky top-0 z-10 bg-zinc-50 dark:bg-zinc-800 text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 select-none">
                 <tr className="border-b border-zinc-200 dark:border-zinc-700">
                   <th className="px-2 py-1.5 text-left font-normal">
-                    <DebouncedSearchInput
-                      onSearch={handleSearch}
-                      initialValue={searchFilter}
-                      placeholder="Species: filter by name..."
-                      className="w-full px-2 py-1 rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 placeholder-zinc-500 dark:placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-zinc-400 dark:focus:ring-zinc-500 text-xs"
-                    />
+                    <div className="flex items-center gap-1.5">
+                      {onExpand && (
+                        <button type="button" onClick={onExpand} title="Expand the species list" aria-label="Expand the species list"
+                          className="shrink-0 p-1 rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800">
+                          <LuMaximize2 className="w-3.5 h-3.5" aria-hidden />
+                        </button>
+                      )}
+                      <DebouncedSearchInput
+                        onSearch={handleSearch}
+                        initialValue={searchFilter}
+                        placeholder="Filter by name..."
+                        className="min-w-0 flex-1 px-2 py-1 rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 placeholder-zinc-500 dark:placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-zinc-400 dark:focus:ring-zinc-500 text-xs"
+                      />
+                      <button type="button" className="shrink-0 font-semibold whitespace-nowrap hover:text-zinc-900 dark:hover:text-zinc-100"
+                        title={isNewAssessments ? "Sort by the year described" : "Sort by assessment date"}
+                        onClick={(e) => handleSort(isNewAssessments ? "describedYear" : "year", e)}>
+                        {isNewAssessments ? "Described" : "Date"} <SortIndicator field={isNewAssessments ? "describedYear" : "year"} />
+                      </button>
+                    </div>
                   </th>
                   {!isNewAssessments && (
                     <th className="px-1 py-1.5 text-center cursor-pointer hover:text-zinc-900 dark:hover:text-zinc-100" title="Sort by category" onClick={(e) => handleSort("category", e)}>
                       Cat. <SortIndicator field="category" />
                     </th>
                   )}
-                  <th className="px-1 py-1.5 text-right cursor-pointer hover:text-zinc-900 dark:hover:text-zinc-100 whitespace-nowrap"
-                    title={isNewAssessments ? "Sort by the year described" : "Sort by assessment date"}
-                    onClick={(e) => handleSort(isNewAssessments ? "describedYear" : "year", e)}>
-                    Year <SortIndicator field={isNewAssessments ? "describedYear" : "year"} />
-                  </th>
                   <th className="pl-1 pr-2 py-1.5 text-right cursor-pointer hover:text-zinc-900 dark:hover:text-zinc-100 whitespace-nowrap" title="Sort by total GBIF records" onClick={(e) => handleSort("totalGbif", e)}>
                     GBIF <SortIndicator field="totalGbif" />
                   </th>
@@ -89,7 +100,7 @@ export function SpeciesTable({ condensed = false }: { condensed?: boolean } = {}
               <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
                 {paginatedSpecies.map((s) => <SpeciesRow key={s.species_key} s={s} condensed />)}
                 {totalFiltered === 0 && !speciesLoading && (
-                  <tr><td colSpan={4} className="px-4 py-8 text-center text-zinc-500">No species found</td></tr>
+                  <tr><td colSpan={3} className="px-4 py-8 text-center text-zinc-500">No species found</td></tr>
                 )}
               </tbody>
             </table>
