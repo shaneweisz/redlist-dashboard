@@ -28,8 +28,6 @@
  *                            species, role), from assessment_link, plus each counted
  *                            record's share of the all-records count (records), and
  *                            the CoL species holding the rest of the count, if any
- *   match_review             the AI taxonomic reviewers' answers, for a species they
- *                            checked (JSON, link/assessment-link.ts)
  *   redlist_authority, redlist_synonyms
  *                            the Red List's authority and its listed synonyms
  *                            (';'-joined), where there is a match note
@@ -114,7 +112,7 @@ SELECT latest.sis_taxon_id AS id, latest.scientific_name,
        CASE WHEN link.col_species_id IS NULL AND other.n IS NULL THEN 'unlinked'
             WHEN link.col_species_id IS NULL OR link.doubts IS NOT NULL THEN 'flagged' END AS count_note,
        link.match_reason, link.counts AS match_counts, link.doubts AS match_doubts,
-       link.match_note, mr.records AS match_records, link.match_review,
+       link.match_note, mr.records AS match_records,
        -- Shown beside a match note (the panel's Red List line); not needed otherwise.
        CASE WHEN link.match_note IS NOT NULL THEN latest.authority END AS redlist_authority,
        CASE WHEN link.match_note IS NOT NULL THEN array_to_string([regexp_replace(trim(x.name), '\s+', ' ', 'g') FOR x IN latest.synonyms], ';') END AS redlist_synonyms,

@@ -14,8 +14,7 @@
  * and runs `claude -p` there with only Read, Write, Edit and Bash, no web, no
  * settings or MCP servers, HOME set to the folder. Its out.json is compared with
  * select.ts species by species, and its log kept, with every file it read and
- * every command it ran listed, and any path outside the folder called out. The
- * rules alone are compared: the AI taxonomic reviews are left out of ours.
+ * every command it ran listed, and any path outside the folder called out.
  *
  * --counting checks the spec's "Counting and the NE list" the same way, apart
  * from selection: the folder holds the spec, select.ts's selection for every

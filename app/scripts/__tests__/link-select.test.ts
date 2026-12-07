@@ -5,7 +5,6 @@
 import { describe, it, expect } from "vitest";
 import { select, selectEvery, type ColRecord, type ColSpecies, type Release, type SpeciesInput } from "../sync/link/select";
 import { sameNameKey } from "../sync/link/name-rules";
-import { reviewBasis, REVIEW_DOUBT, type Review } from "../sync/link/ai-reviews";
 
 const sp = (id: string, name: string, authorship: string | null, cls = "aves"): ColSpecies =>
   ({ id, name, authorship, class: cls, kingdom: "animalia", phylum: "chordata" });
@@ -254,54 +253,8 @@ describe("selectEvery", () => {
     const a = species("Panthera leo", null, acc(leo), [], { sis: 1, synonyms: [{ name: "Felis tigris", authors: [] }] });
     const b = species("Panthera tigris", null, acc(tig), [], { sis: 2 });
     const r = { ...release([rec("FT", "Felis tigris", null, "SYNONYM", tig)]) } as Omit<Release, "wholeBySteps">;
-    const [sa] = selectEvery([a, b], r, new Map());
+    const [sa] = selectEvery([a, b], r);
     // Panthera tigris is another assessed name too; either way the record isn't added.
     expect(ids(sa)).toEqual(["L:is"]);
-  });
-
-  it("a review applies only while the rules give the answer and basis it was given, and never changes the records", () => {
-    const leo = sp("L", "Panthera leo", "(Linnaeus, 1758)");
-    const a = species("Panthera leo", "(Gray, 1867)", acc(leo));  // other authors: listed
-    const r = release() as Omit<Release, "wholeBySteps">;
-    const basis = reviewBasis(a, selectEvery([a], r)[0]);
-    const rv = (rulesAnswer: string, findings: Review["finding"][] = ["agrees", "agrees"], b = basis) => new Map([[1, findings.map((finding, i): Review => ({
-      sis: 1, redlistName: "Panthera leo", reviewer: i + 1, finding, records: [], reason: "r", sources: [], rulesAnswer, basis: b, model: "m", date: "2026-11-26", transcript: "", context: "" }))]]);
-    const L = "Panthera leo linnaeus 1758 [accepted, of Panthera leo]: is", X = "Panthera leo linnaeus 1758 [synonym, of Panthera leo]: is";
-    expect(selectEvery([a], r)[0].toReview).toMatch(/^other authors/);
-    expect(selectEvery([a], r, rv(L))[0].toReview).toBeNull();
-    expect(selectEvery([a], r, rv(X))[0].toReview).toMatch(/^other authors/);
-    const u = selectEvery([a], r, rv(L, ["agrees", "other records"]))[0];
-    expect(u.doubts).toEqual(["other authors", REVIEW_DOUBT]);
-    expect(u.toReview).toBe(`${REVIEW_DOUBT} (agrees; other records)`);
-    expect(u.selected.map((x) => x.record.id)).toEqual(["L"]);
-    // A release that renumbers the record keeps the review.
-    const moved = species("Panthera leo", "(Gray, 1867)", acc({ ...leo, id: "L2" }));
-    expect(selectEvery([moved], r, rv(L))[0].toReview).toBeNull();
-    // A new synonym or another basis: the review no longer applies.
-    const synonym = { ...a, synonyms: [{ name: "Felis leo", authors: ["Linnaeus, 1758"] }] };
-    expect(selectEvery([synonym], r, rv(L))[0].toReview).toMatch(/^other authors/);
-    expect(selectEvery([a], r, rv(L, ["agrees", "agrees"], "something else"))[0].toReview).toMatch(/^other authors/);
-  });
-});
-
-describe("review notes", () => {
-  it("say what the AI taxonomic reviewers found: both agree, both suggest the same, or each reviewer", async () => {
-    const { matchNote } = await import("../sync/link/assessment-link");
-    const leo = sp("L", "Panthera leo", "(Linnaeus, 1758)");
-    const a = species("Panthera leo", "(Gray, 1867)", acc(leo));
-    const r = release() as Omit<Release, "wholeBySteps">;
-    const s0 = selectEvery([a], r)[0];
-    const given = { rulesAnswer: "Panthera leo linnaeus 1758 [accepted, of Panthera leo]: is", basis: reviewBasis(a, s0) };
-    const tigris = { id: "T", relation: "split into" as const, label: "Panthera tigris", status: "accepted", species: "Panthera tigris", records: 1234 };
-    const part = { id: "P", relation: "part of" as const, label: "Felis leo L.", status: "synonym", species: "Panthera pardus", records: 7 };
-    const rv = (...xs: [Review["finding"], Review["records"]][]) => new Map([[1, xs.map(([finding, records], i): Review => ({
-      sis: 1, redlistName: "Panthera leo", reviewer: i + 1, finding, records, reason: "r", sources: [], ...given, model: "claude-opus-5-5", date: "2026-11-25", transcript: "", context: "" }))]]);
-    const note = (m: Map<number, Review[]>) => matchNote(selectEvery([a], r, m)[0], a)!.note;
-    expect(note(rv(["agrees", []], ["agrees", []]))).toContain("Both AI taxonomic reviewers agree with these records (claude-opus-5-5, 2026-11-25).");
-    expect(note(rv(["other records", [tigris]], ["other records", [tigris]])))
-      .toContain("Both AI taxonomic reviewers suggest other records (claude-opus-5-5, 2026-11-25): they would count all of CoL's Panthera tigris, 1,234 GBIF records. The count follows the rules.");
-    expect(note(rv(["agrees", []], ["other records", [part]])))
-      .toContain("reviewer 1 agrees with these records; reviewer 2 would count the records under Felis leo L. (which CoL files under Panthera pardus), 7 GBIF records. The count follows the rules.");
-    expect(note(rv(["agrees", []], ["can't tell", []]))).toContain("reviewer 1 agrees with these records; reviewer 2 couldn't tell.");
   });
 });

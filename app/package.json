@@ -18,7 +18,6 @@
     "sync:trace": "npx tsx scripts/sync/trace.ts",
     "sync:select": "npx tsx scripts/sync/link/select-inputs.ts",
     "sync:rebuild-check": "npx tsx scripts/sync/checks/rebuild-check.ts",
-    "sync:ai-review": "npx tsx scripts/sync/checks/ai-review.ts",
     "sync:owners-check": "npx tsx scripts/sync/checks/owners-check.ts",
     "sync:compare": "npx tsx scripts/sync/checks/compare.ts",
     "seeds:json": "npx tsx scripts/lib/specialist-group-seeds.ts",

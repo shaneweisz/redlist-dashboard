@@ -7,7 +7,7 @@ flowchart LR
   col[Catalogue of Life] --> taxa
   rl[Red List] --> assessments
   gbif[GBIF snapshot] --> occurrences
-  seeds["seeds/<br/>decisions and AI reviews"] --> link
+  seeds["seeds/<br/>decisions"] --> link
   taxa --> link
   assessments --> link
   link["<b>link</b><br/>assessment_link<br/>which CoL species each<br/>assessed species is"] --> count
@@ -49,7 +49,7 @@ The design has one idea: **every number comes from four tables, by one rule.** T
 
 Stages meet at a single table: `assessment_link` out of link, `usage_owner` out of count. Their columns are each stage's contract with the rest, so the inside of a stage can be rewritten without touching the others.
 
-- **`seeds/`** holds every decision the sync applies, one file per kind and one row per decision with its reason: `ai-reviews.tsv` (the AI taxonomic reviewers' answers on the species listed for review, shown beside the records and never counted), `domesticated-and-humans.tsv` (domestic forms and humans), and the taxonomy tree's CoL homonyms and equivalents.
+- **`seeds/`** holds every decision the sync applies, one file per kind and one row per decision with its reason: `domesticated-and-humans.tsv` (domestic forms and humans), and the taxonomy tree's CoL homonyms and equivalents.
 - **`dbt/seeds/`** holds the SSC Specialist Groups (`specialist_groups.csv`) and their remits (`specialist_group_rules.csv`: one row per name a group takes in or leaves out, with its reason), as dbt seeds. A section's "No / Other SSC Group" lists only what it adds: the other groups' names are its exclusions, derived. The app reads the same rows, from `src/config/specialist-groups.seeds.json`, which `npm run seeds:json` writes (a test fails while it is behind). A remit changes the counts only with a resync, so a remit PR carries its sync: sync.json records the rules the sync applied, and the build refuses a sync of other rules than the repo's.
 - **Count, lists and the precomputed SQL are dbt models** (`dbt/`, dbt-oss with DuckDB, installed by uv on first use). A model's `ref()`s are what it reads; its `.yml` holds its tests. `npm run sync:lineage` serves dbt's docs for the build: every model's SQL, columns, tests and lineage graph. By hand, from `app/scripts/sync/dbt`:
 
@@ -123,15 +123,13 @@ From sync `2026-11-04T16-18-27Z`, georeferenced records.
 
 **The rules are [docs/specs/matching.md](specs/matching.md)**, the source of truth: which CoL records each assessed species is (with a relation: *is*, *part of*, *split into* or *refused*), its doubts, the counting rule and the Not Evaluated list. This section is how to run and review it.
 
-`link/`: `matches.ts` asks GBIF's matcher, matching-ws, running locally against the XR the sync uses, with the Red List lineage as hints and no authority; `select.ts` is the spec's selection, over `name-rules.ts`, the one name library; `select-inputs.ts` reads the build into it (`npm run sync:select` prints every species' selection); `ai-reviews.ts` reads `seeds/ai-reviews.tsv`; `assessment-link.ts` writes `assessment_link`, one row per record. The hardest part, and the most likely place for a wrong number: a species matched to the wrong CoL species shows someone else's records.
+`link/`: `matches.ts` asks GBIF's matcher, matching-ws, running locally against the XR the sync uses, with the Red List lineage as hints and no authority; `select.ts` is the spec's selection, over `name-rules.ts`, the one name library; `select-inputs.ts` reads the build into it (`npm run sync:select` prints every species' selection); `assessment-link.ts` writes `assessment_link`, one row per record. The hardest part, and the most likely place for a wrong number: a species matched to the wrong CoL species shows someone else's records.
 
 ![How an assessed species is linked](https://f005.backblazeb2.com/file/dashboard-pr-screenshots/pr-639-gbif-match/46-link-flow.png)
 
 (The diagram predates the spec; `docs/diagrams/link_flow.py` is to be redrawn from it.)
 
-**AI taxonomic review.** The rules settle every species; there are no overrides. Where they are in doubt, two AI taxonomic reviewers check: `npm run sync:ai-review -- review` (outside the sync; asks each species listed for review whose reviews don't apply, in two independent runs, priced first) writes one row per species and reviewer to **`seeds/ai-reviews.tsv`**: it agrees with the rules, suggests other records (listed, with their GBIF records), or can't tell, with its reason and sources; commit it. The sync shows the reviews in the match tooltip and never counts them. When both agree the species leaves the review list; when one suggests other records it gets the doubt `reviewer suggests other records`, which the dashboard flags as "AI reviewer suggests other records". Every row names the call behind it (`transcript`): the whole conversation, its searches, the pages it read and its answer, uploaded to a private B2 bucket (`B2_TRANSCRIPTS_*` in `app/.env.local`) after a scan for secrets, before the row is written; the dashboard links each one (`/ai-review/<key>`), and `npm run sync:trace -- "<species>"` shows them. A review is keyed by the rules' answer by names (CoL ids move) and a hash of what the reviewers were given; a release that changes either lists the species again, and the next run asks it again. The run prints the patterns among the suggestions: many of one kind are a rule to change.
-
-**The review queue.** `assessment_link.to_review` (on the primary row) says why a person needs to look: the first doubt with all of them, or the reason nothing was taken; cleared when both AI taxonomic reviewers agree. `.sync/review/links.parquet` has every row with the names, versions and evidence beside it. `sync.json`'s `matching` records the counts by basis, step and doubt, and the queue by kind.
+**The review queue.** `assessment_link.to_review` (on the primary row) says why a person needs to look: the first doubt with all of them, or the reason nothing was taken. The rules settle every species; there are no overrides, so the queue is where a rule change starts: many species queued for one reason are a rule to change. `.sync/review/links.parquet` has every row with the names, versions and evidence beside it. `sync.json`'s `matching` records the counts by basis, step and doubt, and the queue by kind.
 
 **What the app shows of a match.** `lists/assessed.parquet` carries each species' `match_reason`, `match_doubts`, `match_counts`, `match_treatment`, `match_other_names`, and for any match that isn't one plain name, `match_records`: the CoL records involved, each counted, also counted, or named only, with its share of the all-records count (the records under it, or under a usage below it no closer listed record claims; what none claims is listed by the CoL species it falls under, so the shares sum to the count). The GBIF matching reconciliation card has a bar per doubt (⚑) and per kind of match; once a bar is selected the app marks each count (⚑ in doubt, ⓘ otherwise), and the marker's tooltip shows the Red List name and each CoL record with its share and links to ChecklistBank and GBIF. `match_note` keeps the same facts in sentences for reviewers.
 
@@ -145,7 +143,7 @@ From sync `2026-11-04T16-18-27Z`, georeferenced records.
 | `counts` | what the row counts | `the whole CoL species`, `only records under its own name`, `nothing` |
 | `match_description` | the row in one sentence, with names, authors and ids | "GBIF's matcher answered *Sorbus greenii* T.C.G.Rich [..], synonym of *Aria greenii* … Counts every record of *Aria greenii*." |
 
-**Accuracy** is measured outside the sync by the AI taxonomic reviewers (the spec's last section): `npm run sync:ai-review -- first` (or `changed --baseline <old.json>` for a rule change). **A rule change** is checked by `npm run sync:rebuild-check`, which has an agent rebuild the selection from the spec alone and compares.
+**A rule change** is checked by `npm run sync:rebuild-check`, which has an agent rebuild the selection from the spec alone and compares.
 
 ### Versions
 
@@ -220,7 +218,7 @@ DB_NAME=<new> npm run sync -- --baseline ../.sync2/data           # + Red List, 
 
 `npm run sync:trace -- "<Red List name or SIS id>"` prints why a species is linked as it is, from the build, in the order the sync decides it:
 
-1. **The name:** GBIF's matcher's answer, and the points it gave it and every other candidate (name, authorship, classification, rank, status), and the AI taxonomic reviews if there are any, with each one's searches and pages.
+1. **The name:** GBIF's matcher's answer, and the points it gave it and every other candidate (name, authorship, classification, rank, status).
 2. **The selection:** the step, the doubts, and each link row: the CoL taxon and species it names, its relation, `match_reason`, `col_treatment` and `counts`, and its description.
 3. **The count:** every CoL record whose GBIF records count for it, and the totals the app shows.
 

@@ -1,6 +1,6 @@
 /**
- * One headless Claude Code run (`claude -p`), as the rebuild check and the AI reviewers
- * use it: no settings, no MCP servers, only the tools named, in a folder of its
+ * One headless Claude Code run (`claude -p`), as the rebuild check
+ * uses it: no settings, no MCP servers, only the tools named, in a folder of its
  * own. It logs in with CLAUDE_CODE_OAUTH_TOKEN (app/.env.local, from `claude
  * setup-token`), so HOME can point at the run's own folder.
  */
