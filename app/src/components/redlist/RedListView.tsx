@@ -5945,6 +5945,14 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
     || (!triageFacet && [...gbifRanges[priorityKey]].some((v) => parseGbifValueRange(v))));
   const triageBoxRowsOn = !!triageFacet && triageBoxRows?.group === triageFacet.group
     && triageBoxRows.keys.some((k) => triageFacet.selected.has(k));
+  // The legend's hover preview clears a beat after the pointer leaves the
+  // pills (so the gap between two doesn't flash the plot): its timer.
+  const legendClearTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cancelLegendPreviewClear = () => { if (legendClearTimer.current) { clearTimeout(legendClearTimer.current); legendClearTimer.current = null; } };
+  const clearLegendPreviewSoon = () => {
+    if (legendClearTimer.current) return;
+    legendClearTimer.current = setTimeout(() => { legendClearTimer.current = null; previewOnTriage(null); }, 80);
+  };
   /** Anything Clear would take off: a selection, or what a box set (its ranges, its rows). */
   const triageHasSelection = isNewAssessments ? !!priorityBox : !!triageSelectionEff || triageRangeTokens || triageBoxRowsOn;
   // Esc clears it while the pointer is over the panel (elsewhere Esc closes
@@ -5974,12 +5982,15 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
   // charts, and rows picked elsewhere, stay.
   /** The category legend, each entry a filter (the Conservation Status
    *  chart's handler): the sidebar's, the overlay's and the inline card's.
-   *  The hover clears on leaving the legend, not each entry: the gaps between
-   *  entries would otherwise flash the whole plot back between them. */
+   *  A pill's hover previews its species on the plot; off the pills it clears. */
   function triageCategoryLegend() {
     return (
         <div className="mt-2 flex items-start gap-1 text-[11px]" role="group" aria-label="Dot colour: Red List category. Click to filter."
-          onMouseLeave={() => previewOnTriage(null)}>
+          // Off a pill (the label, the space beside them, or out of the
+          // legend) the preview clears after a beat; a pill's hover cancels
+          // that, so crossing the 2px gap between two doesn't flash the plot.
+          onMouseMove={(e) => { if (!(e.target as HTMLElement).closest("button")) clearLegendPreviewSoon(); }}
+          onMouseLeave={() => { cancelLegendPreviewClear(); previewOnTriage(null); }}>
           {/* "Filter" a column of its own, the entries wrapping beside it, so
               one on a second line starts under the first, not under the label. */}
           <span className="shrink-0 leading-[20px] text-zinc-400 dark:text-zinc-500">Filter</span>
@@ -5990,7 +6001,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
             return (
               <button key={c} type="button" aria-pressed={active}
                 onClick={(e) => { triageLeaveHome(); handleCategoryClick({ payload: { code: c } }, e); }}
-                onMouseEnter={() => previewOnTriage(`category:${c}`, (s) => s.category === c)}
+                onMouseEnter={() => { cancelLegendPreviewClear(); previewOnTriage(`category:${c}`, (s) => s.category === c); }}
                 title={`Show only ${c} · ⌘/Ctrl-click to add or remove`}
                 // Pills, so they read as the buttons (filters) they are, not a key.
                 className={`inline-flex items-center gap-1 px-1 py-px rounded-full border cursor-pointer transition-colors hover:bg-zinc-100 dark:hover:bg-zinc-800 ${active ? "border-zinc-400 dark:border-zinc-500 bg-zinc-100 dark:bg-zinc-800 font-semibold text-zinc-900 dark:text-zinc-100" : "border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-400"} ${dimmed ? "opacity-40" : ""}`}>
@@ -6003,7 +6014,7 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
           {!isNewAssessments && (
             <button type="button" aria-pressed={isOutdatedSelected}
               onClick={() => { triageLeaveHome(); handleOutdatedClick(); }}
-              onMouseEnter={() => previewOnTriage("outdated", (s) => !!s.assessment_date && isOutdated(s.assessment_date, dataAsOf))}
+              onMouseEnter={() => { cancelLegendPreviewClear(); previewOnTriage("outdated", (s) => !!s.assessment_date && isOutdated(s.assessment_date, dataAsOf)); }}
               title="Right of the dashed line: assessed 10+ years ago, the Red List's needs-updating threshold. Click to show only these."
               className={`inline-flex items-center gap-1 px-1 py-px rounded-full border cursor-pointer transition-colors hover:bg-zinc-100 dark:hover:bg-zinc-800 ${isOutdatedSelected ? "border-zinc-400 dark:border-zinc-500 bg-zinc-100 dark:bg-zinc-800 font-semibold text-zinc-900 dark:text-zinc-100" : "border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-400"} ${!isOutdatedSelected && exactFilters.outdated ? "opacity-40" : ""}`}>
               {/* The plot's dashed red line, drawn bold enough to read as a key. */}
