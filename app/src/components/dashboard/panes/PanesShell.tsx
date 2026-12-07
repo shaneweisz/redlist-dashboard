@@ -15,9 +15,11 @@ export interface PaneSlot {
   /** The pane's width (CSS) where it is a column of a set width; a pane
    *  without one has what the others leave. */
   width?: string;
+  /** Width (CSS) of the pane as a narrow column, where it can be one. */
+  narrow?: string;
   /** What the pane shows folded to a rail, where it can be. */
   rail?: ReactNode;
-  render: () => ReactNode;
+  render: (size: PaneSize) => ReactNode;
 }
 
 /**
@@ -42,7 +44,7 @@ export function PanesShell({ bar, sizes, slots }: {
           return (
             <section key={slot.id}
               role="region" aria-label={slot.label} tabIndex={-1} data-pane={slot.id} data-pane-size={size}
-              style={{ flex: size === "rail" ? `0 0 ${RAIL_WIDTH}` : slot.width ? `0 0 ${slot.width}` : "1 1 0%" }}
+              style={{ flex: size === "rail" ? `0 0 ${RAIL_WIDTH}` : size === "narrow" ? `0 0 ${slot.narrow}` : slot.width ? `0 0 ${slot.width}` : "1 1 0%" }}
               className={`flex flex-col min-w-0 min-h-0 outline-none border-r border-zinc-200 dark:border-zinc-800 ${size === "rail" ? "bg-white dark:bg-zinc-900" : ""}`}>
               {size === "rail" ? slot.rail : (
                 <>
@@ -57,7 +59,7 @@ export function PanesShell({ bar, sizes, slots }: {
                       requestAnimationFrame(() => { if (el.isConnected && el.scrollTop === 0) el.scrollTop = top; });
                     }}
                     onScroll={(e) => scrolled.current.set(slot.id, e.currentTarget.scrollTop)}
-                    className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden">{slot.render()}</div>
+                    className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden">{slot.render(size)}</div>
                 </>
               )}
             </section>

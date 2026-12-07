@@ -1,12 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { PANES_COLUMN_QUERY } from "@/lib/dashboard/panes";
 import type { DashboardFiltersState } from "@/hooks/dashboard/useDashboardFilters";
 import type { DashboardSpeciesState } from "@/hooks/dashboard/useDashboardSpecies";
 
-/** What the panes layout keeps of its own: whether the species pane shows
- *  the table or the triage scatter. The panes' sizes follow from the open
- *  species alone (lib/dashboard/panes.ts). */
+/** What the panes layout keeps of its own: whether the charts are folded to
+ *  a rail beside an open species, and whether the species pane shows the
+ *  table or the triage scatter. The panes' sizes follow from the first and
+ *  the open species (lib/dashboard/panes.ts). */
 export function usePanes(input: DashboardFiltersState & DashboardSpeciesState) {
   const { filterKey, panesActive, searchFilter, selectedSpeciesKey, setSelectedSpeciesKey } = input;
   // A filter changed under an open species (a chip removed, a selection on
@@ -21,11 +23,22 @@ export function usePanes(input: DashboardFiltersState & DashboardSpeciesState) {
     if (!panesActive || selectedSpeciesKey == null || prev.species !== selectedSpeciesKey) return;
     if (prev.filterKey !== filterKey && prev.searchFilter === searchFilter) setSelectedSpeciesKey(null);
   }, [panesActive, filterKey, searchFilter, selectedSpeciesKey, setSelectedSpeciesKey]);
+  // Beside an open species the charts are a column where the window has the
+  // room for three panes, and can be folded to a rail there by their own
+  // buttons (kept while species open and close); in a narrower window they
+  // are always the rail.
+  const chartsFoldable = useSyncExternalStore(
+    (cb) => { const mq = window.matchMedia(PANES_COLUMN_QUERY); mq.addEventListener("change", cb); return () => mq.removeEventListener("change", cb); },
+    () => window.matchMedia(PANES_COLUMN_QUERY).matches,
+    () => true,
+  );
+  const [foldWanted, setChartsFolded] = useState(false);
+  const chartsFolded = !chartsFoldable || foldWanted;
   /** What the species pane shows: two views of one list. */
   const [speciesView, setSpeciesView] = useState<"table" | "triage">("table");
   // The triage is drawn in the species pane whenever it is the view chosen.
   const panesTriageVisible = panesActive && speciesView === "triage";
-  return { speciesView, setSpeciesView, panesTriageVisible };
+  return { chartsFoldable, chartsFolded, setChartsFolded, speciesView, setSpeciesView, panesTriageVisible };
 }
 
 export type PanesHookState = ReturnType<typeof usePanes>;

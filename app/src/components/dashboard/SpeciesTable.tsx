@@ -3,6 +3,7 @@
 import React from "react";
 import { literatureColumnNote } from "@/lib/literature";
 import { DATA_VERSIONS } from "@/lib/data/data-versions";
+import { LuChevronLeft, LuChevronRight } from "react-icons/lu";
 import { ChartPager } from "@/components/redlist/chart-controls";
 import { type SortField } from "@/hooks/useFilterParams";
 
@@ -53,6 +54,7 @@ export function SpeciesTable({ condensed = false }: { condensed?: boolean } = {}
   };
   if (condensed) {
     const columns = isNewAssessments ? 6 : 5;
+    const PAGE_BUTTON = "inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md border border-zinc-300 dark:border-zinc-600 bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-40 disabled:hover:bg-white dark:disabled:hover:bg-zinc-900";
     const TH = "py-1.5 cursor-pointer hover:text-zinc-900 dark:hover:text-zinc-100 whitespace-nowrap";
     return (
       <div className="h-full flex flex-col min-h-0">
@@ -119,32 +121,37 @@ export function SpeciesTable({ condensed = false }: { condensed?: boolean } = {}
           )}
         </div>
         {totalFiltered > 0 && (
-          <div className="shrink-0 flex flex-wrap items-center gap-x-3 gap-y-1 px-2 py-1.5 border-t border-zinc-200 dark:border-zinc-800 text-xs text-zinc-500">
-            <span className="tabular-nums whitespace-nowrap">
-              {((currentPage - 1) * PAGE_SIZE + 1).toLocaleString()}-{Math.min(currentPage * PAGE_SIZE, totalFiltered).toLocaleString()} of {totalFiltered.toLocaleString()}
-            </span>
-            <label className="flex items-center gap-1">
-              Rows
-              <select value={pageSize} onChange={(e) => { setPageSize(Number(e.target.value)); setCurrentPage(1); }}
-                className="rounded border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-1 py-0.5 text-xs text-zinc-700 dark:text-zinc-200">
-                {[10, 25, 50, 100].map((n) => <option key={n} value={n}>{n}</option>)}
-              </select>
-            </label>
-            {setGbifRecordMode && (
-              <span className="flex items-center gap-1.5">GBIF counts <GbifRecordModeToggle mode={gbifRecordMode} onChange={setGbifRecordMode} /></span>
-            )}
-            {totalPages > 1 && (
-              <span className="ml-auto">
-                <ChartPager
-                  label={`${currentPage.toLocaleString()} / ${totalPages.toLocaleString()}`}
-                  canPrev={currentPage > 1}
-                  canNext={currentPage < totalPages}
-                  onPrev={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                  onNext={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                  noun="page"
-                />
+          <div className="shrink-0 border-t border-zinc-200 dark:border-zinc-800 text-xs text-zinc-500 dark:text-zinc-400">
+            {/* The pages, first and largest: Previous and Next at the list's
+                edges, where it is between them. */}
+            <nav aria-label="Pages of species" className="flex items-center justify-between gap-2 px-2 py-1.5">
+              {totalPages > 1 && (
+                <button type="button" onClick={() => setCurrentPage((p) => Math.max(1, p - 1))} disabled={currentPage <= 1} className={PAGE_BUTTON}>
+                  <LuChevronLeft aria-hidden className="w-3.5 h-3.5" /> Previous
+                </button>
+              )}
+              <span className="flex-1 text-center tabular-nums whitespace-nowrap" aria-live="polite" aria-atomic="true">
+                {totalPages > 1 && <><span className="font-semibold text-zinc-800 dark:text-zinc-100">Page {currentPage.toLocaleString()} of {totalPages.toLocaleString()}</span> · </>}
+                {((currentPage - 1) * PAGE_SIZE + 1).toLocaleString()}-{Math.min(currentPage * PAGE_SIZE, totalFiltered).toLocaleString()} of {totalFiltered.toLocaleString()}
               </span>
-            )}
+              {totalPages > 1 && (
+                <button type="button" onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))} disabled={currentPage >= totalPages} className={PAGE_BUTTON}>
+                  Next <LuChevronRight aria-hidden className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </nav>
+            <div className="flex items-center justify-between gap-3 px-2 py-1.5 border-t border-zinc-100 dark:border-zinc-800/70">
+              <label className="flex items-center gap-1">
+                Rows
+                <select value={pageSize} onChange={(e) => { setPageSize(Number(e.target.value)); setCurrentPage(1); }}
+                  className="rounded border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-1 py-0.5 text-xs text-zinc-700 dark:text-zinc-200">
+                  {[10, 25, 50, 100].map((n) => <option key={n} value={n}>{n}</option>)}
+                </select>
+              </label>
+              {setGbifRecordMode && (
+                <span className="ml-auto flex items-center gap-1.5">GBIF counts <GbifRecordModeToggle mode={gbifRecordMode} onChange={setGbifRecordMode} /></span>
+              )}
+            </div>
           </div>
         )}
       </div>

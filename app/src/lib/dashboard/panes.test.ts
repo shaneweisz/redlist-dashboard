@@ -1,18 +1,27 @@
 import { describe, expect, it } from "vitest";
-import { PANES_MIN_WIDTH, PANES_QUERY, paneSizes } from "./panes";
+import { PANES_COLUMN_MIN_WIDTH, PANES_COLUMN_QUERY, PANES_MIN_WIDTH, PANES_QUERY, paneSizes } from "./panes";
 
 describe("paneSizes", () => {
   it("shows the charts and the species list, and no species pane, until one is open", () => {
     expect(paneSizes(false)).toEqual({ charts: "open", species: "open", one: "absent" });
   });
 
-  it("folds the charts to a rail for an open species, beside the list", () => {
-    expect(paneSizes(true)).toEqual({ charts: "rail", species: "open", one: "open" });
+  it("narrows the charts to a column beside an open species", () => {
+    expect(paneSizes(true)).toEqual({ charts: "narrow", species: "open", one: "open" });
+  });
+
+  it("folds the charts to a rail beside an open species when asked", () => {
+    expect(paneSizes(true, true)).toEqual({ charts: "rail", species: "open", one: "open" });
+  });
+
+  it("keeps the charts open while no species is, folded or not", () => {
+    expect(paneSizes(false, true)).toEqual({ charts: "open", species: "open", one: "absent" });
   });
 });
 
-describe("PANES_QUERY", () => {
-  it("is the minimum width as a media query", () => {
+describe("the width queries", () => {
+  it("are the minimum widths as media queries", () => {
     expect(PANES_QUERY).toBe(`(min-width: ${PANES_MIN_WIDTH}px)`);
+    expect(PANES_COLUMN_QUERY).toBe(`(min-width: ${PANES_COLUMN_MIN_WIDTH}px)`);
   });
 });
