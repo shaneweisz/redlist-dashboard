@@ -77,7 +77,9 @@ export function TaxonHeader({ compact: compactCard = false, row = false }: { com
                 onClick={(e) => { e.stopPropagation(); setNeNoteOpen((o) => !o); }}
               >
                 <FaInfoCircle size={11} className="opacity-70" aria-hidden="true" />
-                <span role="tooltip" className={`pointer-events-none absolute bottom-full right-0 mb-2 w-64 rounded-lg bg-zinc-800 dark:bg-zinc-700 px-3 py-2 text-left text-xs font-normal text-white shadow-lg ${neNoteOpen ? "opacity-100" : "opacity-0"} group-hover/info:opacity-100 transition-opacity z-50 whitespace-normal`}>
+                {/* In a pane the card is at the top of a box that scrolls, which
+                    would cut a note opening upward: it opens under the icon there. */}
+                <span role="tooltip" className={`pointer-events-none absolute ${compactCard ? "top-full mt-2" : "bottom-full mb-2"} right-0 w-64 rounded-lg bg-zinc-800 dark:bg-zinc-700 px-3 py-2 text-left text-xs font-normal text-white shadow-lg ${neNoteOpen ? "opacity-100" : "opacity-0"} group-hover/info:opacity-100 transition-opacity z-50 whitespace-normal`}>
                   {NE_COUNT_NOTE}
                 </span>
               </span>
