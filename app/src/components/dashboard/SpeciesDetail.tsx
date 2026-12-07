@@ -18,7 +18,7 @@ import { useDashboard } from "@/components/dashboard/DashboardContext";
 export function SpeciesDetail({ speciesKey }: { speciesKey: string }) {
   const {
     activeDetailTab, assessmentHistory, assessmentScope, candidateRole, handleOccurrenceEmpty,
-    isNewAssessments, mounted, paginatedSpecies, setActiveDetailTab, setCandidateRole, sortedSpecies,
+    isNewAssessments, mounted, paginatedSpecies, panesActive, setActiveDetailTab, setCandidateRole, sortedSpecies,
     speciesDetails, synonymsBySpecies, visitedTabs,
   } = useDashboard();
   const s = paginatedSpecies.find((p) => p.species_key === speciesKey) ?? sortedSpecies.find((p) => p.species_key === speciesKey);
@@ -118,6 +118,7 @@ export function SpeciesDetail({ speciesKey }: { speciesKey: string }) {
             nativeCountriesRedList={s.category === "NE" ? undefined : s.countries}
             previousAssessments={(s.sis_taxon_id ? assessmentHistory[s.sis_taxon_id] : null) ?? s.previous_assessments}
             onEmpty={s.category === "NE" ? handleOccurrenceEmpty : undefined}
+            photosColumn={panesActive}
           />
         </div>
         )

@@ -116,8 +116,10 @@ import {
   type Georeference,
 } from "@/lib/mapping/georeferences";
 
-// Fixed page size for iNat photo grid (2 columns x 5 rows)
+// Page size for the iNat photo grid: 2 columns x 5 rows, or one column of 5
+// (photosColumn).
 const INAT_PAGE_SIZE = 10;
+const INAT_COLUMN_PAGE_SIZE = 5;
 
 // Client-only pieces, each loaded when first shown. The map's own (MapGL,
 // Source, Layer and the rest) come from ./map-gl.
@@ -332,6 +334,10 @@ interface OccurrenceMapRowProps {
   /** Render as the fullscreen page: map above, record list below, filling the
    *  height given to it. Driven by the /mapping/<key> route. */
   fullscreen?: boolean;
+  /** The iNaturalist photos as one column at the map's right (five to a
+   *  page), rather than two columns at its left: for a narrow placement,
+   *  where the map needs the width. */
+  photosColumn?: boolean;
   /** Called once the occurrence data has loaded and there are no records to show,
    * letting the parent fall back to another tab (e.g. Catalogue of Life). */
   onEmpty?: () => void;
@@ -395,10 +401,12 @@ export default function OccurrenceMapRow({
   nativeCountriesRedList,
   previousAssessments,
   fullscreen: fullscreenProp,
+  photosColumn = false,
   dashboardTaxonToken,
   dashboardSpeciesKey,
   onEmpty,
 }: OccurrenceMapRowProps) {
+  const inatPageSize = photosColumn ? INAT_COLUMN_PAGE_SIZE : INAT_PAGE_SIZE;
   const [breakdown, setBreakdown] = useState<RecordTypeBreakdown | null>(null);
   const [loadingBreakdown, setLoadingBreakdown] = useState(true);
 
@@ -1264,8 +1272,8 @@ export default function OccurrenceMapRow({
   // (and with it the fetch) changes.
   useEffect(() => {
     setInatPage(0);
-    fetchInatPhotos(0, INAT_PAGE_SIZE);
-  }, [fetchInatPhotos]);
+    fetchInatPhotos(0, inatPageSize);
+  }, [fetchInatPhotos, inatPageSize]);
 
   // Which native-country list actually backs the filter right now, per the
   // selected source. Only "wcvp" when this species has a real WCVP match —
@@ -6002,7 +6010,11 @@ export default function OccurrenceMapRow({
         <div className={`flex flex-col gap-2${fullscreen ? " flex-1 min-h-0" : ""}`}>
           {/* Filter dropdowns + sample-size summary, merged into one row (summary on
               the left) — sit above the map itself, not a separate header bar */}
-          <div className="p-2 bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800">
+          {/* A container: the controls' labels and summaries show by the row's
+              own width, not the window's, so the row stays on one line where
+              the map is given part of a wide window (a pane) as it does in
+              all of a narrow one. */}
+          <div className="@container p-2 bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800">
             {/* `relative` here is what the dropdowns anchor to below lg — see
                 the `lg:relative` on each control's wrapper. */}
             <div className="relative flex flex-wrap items-center gap-2">
@@ -6017,9 +6029,9 @@ export default function OccurrenceMapRow({
                   <svg className="w-3.5 h-3.5 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                     <path strokeLinecap="round" strokeLinejoin="round" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
                   </svg>
-                  <span className="hidden lg:inline">Basis of Record</span>
+                  <span className="hidden @lg:inline">Basis of Record</span>
                   {!loadingBreakdown && (
-                    <span className="hidden lg:inline text-[10px] text-zinc-400 tabular-nums">
+                    <span className="hidden @4xl:inline text-[10px] text-zinc-400 tabular-nums">
                       Selected {pillDefs.filter(p => checkedTypes[p.key]).length} of {pillDefs.length}
                     </span>
                   )}
@@ -6147,8 +6159,8 @@ export default function OccurrenceMapRow({
                     <circle cx="12" cy="12" r="7" strokeLinecap="round" strokeLinejoin="round" />
                     <path strokeLinecap="round" strokeLinejoin="round" d="M12 2v3M12 19v3M2 12h3M19 12h3" />
                   </svg>
-                  <span className="hidden lg:inline">Coordinate cleaning</span>
-                  <span className="hidden lg:inline text-[10px] text-zinc-400 tabular-nums">
+                  <span className="hidden @lg:inline">Coordinate cleaning</span>
+                  <span className="hidden @4xl:inline text-[10px] text-zinc-400 tabular-nums">
                     {/* Counts every row in the dropdown, GBIF's own verdict included */}
                     Applied {flagDefs.filter((d) => appliedChecks[d.key]).length + (hideGbifFlagged ? 1 : 0) + (hasNativeRangeData && nativeRangeOnly ? 1 : 0)} of {flagDefs.length + 1 + (hasNativeRangeData ? 1 : 0)}
                     {maxUncertainty != null && ` · ≤ ${formatUncertainty(maxUncertainty)}`}
@@ -6426,8 +6438,8 @@ export default function OccurrenceMapRow({
                     <rect x="3" y="4" width="18" height="17" rx="2" strokeLinecap="round" strokeLinejoin="round" />
                     <path strokeLinecap="round" strokeLinejoin="round" d="M3 9h18M8 2v4M16 2v4" />
                   </svg>
-                  <span className="hidden lg:inline">Date range</span>
-                  <span className="hidden lg:inline text-[10px] text-zinc-400 tabular-nums">
+                  <span className="hidden @lg:inline">Date range</span>
+                  <span className="hidden @4xl:inline text-[10px] text-zinc-400 tabular-nums">
                     {dateRangeFrom == null && dateRangeTo == null
                       ? "All dates"
                       : `${dateRangeFrom ?? sliderMinDate} – ${dateRangeTo ?? sliderMaxDate}`}
@@ -6645,8 +6657,8 @@ export default function OccurrenceMapRow({
                     <path strokeLinecap="round" strokeLinejoin="round" d="M12 3l9 5-9 5-9-5 9-5z" />
                     <path strokeLinecap="round" strokeLinejoin="round" d="M3 13l9 5 9-5" />
                   </svg>
-                  <span className="hidden lg:inline">Overlays</span>
-                  <span className="hidden lg:inline text-[10px] text-zinc-400 tabular-nums">
+                  <span className="hidden @lg:inline">Overlays</span>
+                  <span className="hidden @4xl:inline text-[10px] text-zinc-400 tabular-nums">
                     {overlayToggleValues.filter(Boolean).length} of {overlayToggleValues.length}
                   </span>
                   <svg className={`w-3 h-3 text-zinc-400 transition-transform ${overlaysOpen ? "rotate-180" : ""}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -6710,7 +6722,7 @@ export default function OccurrenceMapRow({
                     <svg className="w-3.5 h-3.5 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                       <path strokeLinecap="round" strokeLinejoin="round" d="M4 8V5a1 1 0 011-1h3m8 0h3a1 1 0 011 1v3m0 8v3a1 1 0 01-1 1h-3m-8 0H5a1 1 0 01-1-1v-3" />
                     </svg>
-                    <span className="hidden lg:inline">Fullscreen</span>
+                    <span className="hidden @2xl:inline">Fullscreen</span>
                   </Link>
                 )}
               </div>
@@ -6738,20 +6750,20 @@ export default function OccurrenceMapRow({
                 and nothing else, and the photo grid plays the same
                 hover-to-highlight role the list does there. */}
             {!fullscreen && (!breakdown || breakdown.iNaturalist > 0) && (
-            <div className="order-2 sm:order-none sm:w-44 shrink-0 flex flex-col gap-2">
+            <div className={`order-2 shrink-0 flex flex-col gap-2 ${photosColumn ? "sm:order-1 sm:w-24" : "sm:order-none sm:w-44"}`}>
               {/* iNat photo grid — only shown when photos exist or loading */}
               {(inatPhotos.length > 0 || loadingInatPhotos || inatPhotosFailed) && (
                 <div className="flex flex-col bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800 overflow-hidden relative z-10">
                   {/* Header */}
                   <div className="px-2 py-1.5 text-xs sm:text-[10px] font-medium text-zinc-500 dark:text-zinc-400 text-center border-b border-zinc-100 dark:border-zinc-800">
-                    iNaturalist Observations
+                    {photosColumn ? "iNaturalist" : "iNaturalist Observations"}
                   </div>
                   {inatPhotos.length > 0 ? (
                     <>
                       {/* Photos — 5-col x 2-row grid on mobile (full-width column there),
                           2-col x 5-row once the sidebar narrows to w-44 at sm+ */}
-                      <div className={`grid grid-cols-5 sm:grid-cols-2 gap-1 p-1.5 ${loadingInatPhotos ? "opacity-50" : ""}`}>
-                        {inatPhotos.slice(0, INAT_PAGE_SIZE).map((obs, idx) => (
+                      <div className={`grid grid-cols-5 ${photosColumn ? "sm:grid-cols-1" : "sm:grid-cols-2"} gap-1 p-1.5 ${loadingInatPhotos ? "opacity-50" : ""}`}>
+                        {inatPhotos.slice(0, inatPageSize).map((obs, idx) => (
                           <div key={`${inatPage}-${idx}`} className="aspect-square">
                             <InatPhotoWithPreview
                               obs={obs}
@@ -6763,21 +6775,21 @@ export default function OccurrenceMapRow({
                         ))}
                       </div>
                       {/* Pagination */}
-                      {inatTotalCount > INAT_PAGE_SIZE && (
+                      {inatTotalCount > inatPageSize && (
                         <div className="flex items-center justify-center px-1.5 py-1 border-t border-zinc-100 dark:border-zinc-800">
                           <ChartPager
-                            label={`${inatPage + 1}/${Math.ceil(inatTotalCount / INAT_PAGE_SIZE)}`}
+                            label={`${inatPage + 1}/${Math.ceil(inatTotalCount / inatPageSize)}`}
                             canPrev={inatPage > 0 && !loadingInatPhotos}
-                            canNext={(inatPage + 1) * INAT_PAGE_SIZE < inatTotalCount && !loadingInatPhotos}
+                            canNext={(inatPage + 1) * inatPageSize < inatTotalCount && !loadingInatPhotos}
                             onPrev={() => {
                               const newPage = inatPage - 1;
                               setInatPage(newPage);
-                              fetchInatPhotos(newPage, INAT_PAGE_SIZE);
+                              fetchInatPhotos(newPage, inatPageSize);
                             }}
                             onNext={() => {
                               const newPage = inatPage + 1;
                               setInatPage(newPage);
-                              fetchInatPhotos(newPage, INAT_PAGE_SIZE);
+                              fetchInatPhotos(newPage, inatPageSize);
                             }}
                           />
                         </div>
@@ -6789,7 +6801,7 @@ export default function OccurrenceMapRow({
                       <button
                         type="button"
                         className="text-blue-600 dark:text-blue-400 hover:underline"
-                        onClick={() => fetchInatPhotos(inatPage, INAT_PAGE_SIZE)}
+                        onClick={() => fetchInatPhotos(inatPage, inatPageSize)}
                       >
                         Try again
                       </button>
@@ -6957,7 +6969,7 @@ export default function OccurrenceMapRow({
               className={
                 fullscreen
                   ? "order-3 sm:order-none flex flex-col gap-2 min-w-0 flex-1 min-h-0"
-                  : "order-3 sm:order-none flex w-full sm:basis-full flex-col gap-2 min-w-0"
+                  : `order-3 ${photosColumn ? "sm:order-2" : "sm:order-none"} flex w-full sm:basis-full flex-col gap-2 min-w-0`
               }
               style={fullscreen ? undefined : { height: listHeightPx }}
             >
