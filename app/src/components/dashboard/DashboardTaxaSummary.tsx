@@ -8,7 +8,7 @@ import { useDashboard } from "@/components/dashboard/DashboardContext";
 
 /** The summary table of taxa, wired to the dashboard: the page's first block
  *  in the classic layout, the breadcrumb's picker in the panes. */
-export function DashboardTaxaSummary() {
+export function DashboardTaxaSummary({ fullTable = false, onReselect }: { fullTable?: boolean; onReselect?: () => void } = {}) {
   const {
     assessmentScope, countryLandingError, countryLandingStats, countryScope, enterCountryDrilldown,
     gbifRecordMode, handleCountryDrilldown, handleCountryRemove, handleRegionsChange, handleToggleTaxon,
@@ -110,6 +110,8 @@ export function DashboardTaxaSummary() {
 
   return (
     <TaxaSummary
+      fullTable={fullTable}
+      onReselect={onReselect}
       gbifRecordMode={gbifRecordMode}
       onToggleTaxon={handleToggleTaxon}
       selectedTaxa={selectedTaxa}

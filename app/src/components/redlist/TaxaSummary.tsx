@@ -135,6 +135,12 @@ interface Props {
   onToggleSubgroup: (subgroupId: string) => void;
   /** Navigate directly to a taxon + subgroup (used by Table 1a click-through) */
   onNavigateToSubgroup?: (taxonId: string, subgroupId: string) => void;
+  /** Always every taxon's row, whatever is selected, the selected one
+   *  marked: the table as a picker to change taxon with, not the page's
+   *  record of where it is. */
+  fullTable?: boolean;
+  /** With `fullTable`: the row of the taxon already shown was clicked. */
+  onReselect?: () => void;
   disableAllSpecies?: boolean;
   viewMode?: "reassessments" | "new-assessments";
   /** Table 1a mode / SSC groups mode / country-view landing page — URL-synced
@@ -336,7 +342,7 @@ const COLUMN_LABELS: Record<ColumnId, string> = {
 // column's source instead; enable it to see both counts side by side.
 const DEFAULT_HIDDEN: ColumnId[] = ["colDescribed", "colNe", "gbifUnassessed", "totalGbifObs", "breakdown"];
 
-export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgroups, onToggleSubgroup, onNavigateToSubgroup, disableAllSpecies, viewMode = "reassessments", layoutMode, onLayoutModeChange, countryModeContent, countryPillsContent, countryScope, onSelectedRow, onHoverTaxon, gbifRecordMode = DEFAULT_GBIF_RECORD_MODE, assessmentScope = null, onAssessmentScopeChange }: Props) {
+export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgroups, onToggleSubgroup, onNavigateToSubgroup, fullTable = false, onReselect, disableAllSpecies, viewMode = "reassessments", layoutMode, onLayoutModeChange, countryModeContent, countryPillsContent, countryScope, onSelectedRow, onHoverTaxon, gbifRecordMode = DEFAULT_GBIF_RECORD_MODE, assessmentScope = null, onAssessmentScopeChange }: Props) {
   const isNewAssessments = viewMode === "new-assessments";
   const router = useRouter();
   const [rawTaxa, setTaxa] = useState<TaxonSummary[]>([]);
@@ -1679,6 +1685,13 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
           onMouseLeave={() => onHoverTaxon?.(null)}
           onClick={(e) => {
             if (!taxon.available) return;
+            // As a picker, the row of the taxon the page is in goes to that
+            // taxon itself (out of a sub-group), or reports the reselection;
+            // its sub-groups open by the chevron alone.
+            if (fullTable && isSelected && selectedTaxa.size === 1 && !e.metaKey && !e.ctrlKey) {
+              if (selectedSubgroups.size > 0) onToggleSubgroup(taxon.id); else onReselect?.();
+              return;
+            }
             if (e.metaKey || e.ctrlKey) setTaxaExpanded(true);
             onToggleTaxon(taxon.id, e);
             if (hasSubgroups) {
@@ -1697,9 +1710,10 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
         >
           <td className={`${stickyClasses} ${taxonCellPad} whitespace-nowrap w-0 ${isSelected ? "bg-zinc-100 dark:bg-zinc-800" : "bg-white dark:bg-zinc-900"}`}>
             <div className="flex items-center gap-2">
-              {/* Only show the expand chevron once the taxon is selected — on the landing
-                  page a click selects (doesn't expand yet), so a chevron there misleads. */}
-              {expandToggle(hasSubgroups && isSelected, isExpanded, () => toggleExpand(taxon.id))}
+              {/* The chevron is a button of its own, so it is there before the
+                  taxon is selected too: its sub-groups can be opened, and one
+                  of them chosen, straight from the landing table. */}
+              {expandToggle(hasSubgroups && taxon.available, isExpanded, () => toggleExpand(taxon.id))}
               <TaxaIcon taxonId={taxon.id} size={22} className="flex-shrink-0" style={{ color: taxon.color }} />
               <span className="font-medium text-sm md:text-base text-zinc-900 dark:text-zinc-100">{taxon.name}</span>
               {isLoadingSubs && (
@@ -2302,7 +2316,7 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
               {/* Per-taxon rows with expandable subgroups */}
               {selectedTaxa.has("all")
                 ? null
-                : selectedSubgroups.size > 0 && selectedTaxa.size > 0 && !taxaExpanded
+                : selectedSubgroups.size > 0 && selectedTaxa.size > 0 && !taxaExpanded && !fullTable
                   ? /* When subgroups are selected, show ancestor breadcrumbs + selected subgroup */
                     (() => {
                       const rows: React.ReactNode[] = [];
@@ -2416,7 +2430,7 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
                       }
                       return rows;
                     })()
-                  : (selectedTaxa.size > 0 && !taxaExpanded
+                  : (selectedTaxa.size > 0 && !taxaExpanded && !fullTable
                     ? perTaxa
                         .filter((taxon) => selectedTaxa.has(taxon.id))
                         .map((taxon) => renderTaxonWithSubgroups(taxon, true))

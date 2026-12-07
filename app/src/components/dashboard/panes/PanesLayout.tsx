@@ -48,7 +48,7 @@ export function PanesLayout() {
             className="absolute z-10 top-3.5 right-3.5 p-1 rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800">
             {chartsColumn ? <LuPanelLeftOpen className="w-3.5 h-3.5" aria-hidden /> : <LuPanelLeftClose className="w-3.5 h-3.5" aria-hidden />}
           </button>
-          <TaxonHeader compact />
+          <TaxonHeader compact row />
           <FilterCharts compact rows={size !== "narrow"} />
         </div>
       ),
