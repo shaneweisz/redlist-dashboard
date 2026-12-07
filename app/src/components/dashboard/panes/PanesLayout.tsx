@@ -7,27 +7,23 @@ import { FilterCharts } from "@/components/dashboard/FilterCharts";
 import { paneSizes } from "@/lib/dashboard/panes";
 import { PanesShell, type PaneSlot } from "@/components/dashboard/panes/PanesShell";
 import { PanesBar } from "@/components/dashboard/panes/PanesBar";
-import { SpeciesPaneBody } from "@/components/dashboard/panes/SpeciesPane";
-import { TriagePaneBody, useHasTriage } from "@/components/dashboard/panes/TriagePane";
+import { SpeciesPaneBody, SpeciesPaneHeader } from "@/components/dashboard/panes/SpeciesPane";
 import { OneSpeciesBody, OneSpeciesHeader } from "@/components/dashboard/panes/OneSpeciesPane";
 
 /** A narrow pane's column: a readable list at the least, a little more on a wide screen. */
 const NARROW = "clamp(18.75rem, 19vw, 23rem)";
 /** The species list as a column: room for a name, category, year and GBIF total. */
 const LIST = "clamp(21rem, 25vw, 26rem)";
-/** The triage as an open panel: the classic sidebar's width. */
-const TRIAGE = "26rem";
 
 /**
- * The dashboard as panes, broad to specific: the charts that filter, the
- * species they leave, and one species while one is open; then the triage, a
- * tool beside them. What each pane
+ * The dashboard as three panes, broad to specific: the charts that filter
+ * (always a column at the left), the species they leave, and one species
+ * while one is open. What each pane
  * holds is the classic page's own components, asked for their narrow form
  * where the pane is narrow.
  */
 export function PanesLayout() {
-  const { chartsExpanded, selectedSpeciesKey, setChartsExpanded, triagePane, triageTitle } = useDashboard();
-  const hasTriage = useHasTriage();
+  const { chartsExpanded, selectedSpeciesKey, setChartsExpanded } = useDashboard();
   const slots: PaneSlot[] = [
     {
       id: "charts",
@@ -52,6 +48,7 @@ export function PanesLayout() {
       id: "species",
       label: "Species",
       narrowWidth: LIST,
+      header: <SpeciesPaneHeader />,
       render: (shown) => <SpeciesPaneBody shown={shown} />,
     },
     {
@@ -61,12 +58,6 @@ export function PanesLayout() {
       header: <OneSpeciesHeader />,
       render: () => <OneSpeciesBody />,
     },
-    {
-      id: "triage",
-      label: triageTitle,
-      narrowWidth: TRIAGE,
-      render: (shown) => <TriagePaneBody shown={shown} />,
-    },
   ];
-  return <PanesShell bar={<PanesBar />} sizes={paneSizes(selectedSpeciesKey != null, chartsExpanded, hasTriage ? triagePane : "absent")} slots={slots} />;
+  return <PanesShell bar={<PanesBar />} sizes={paneSizes(selectedSpeciesKey != null, chartsExpanded)} slots={slots} />;
 }

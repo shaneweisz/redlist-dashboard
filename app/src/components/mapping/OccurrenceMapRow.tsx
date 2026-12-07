@@ -116,10 +116,8 @@ import {
   type Georeference,
 } from "@/lib/mapping/georeferences";
 
-// Page size for the iNat photo grid: 2 columns x 5 rows, or one column of 5
-// (photosColumn).
+// Fixed page size for iNat photo grid (2 columns x 5 rows)
 const INAT_PAGE_SIZE = 10;
-const INAT_COLUMN_PAGE_SIZE = 5;
 
 // Client-only pieces, each loaded when first shown. The map's own (MapGL,
 // Source, Layer and the rest) come from ./map-gl.
@@ -334,10 +332,10 @@ interface OccurrenceMapRowProps {
   /** Render as the fullscreen page: map above, record list below, filling the
    *  height given to it. Driven by the /mapping/<key> route. */
   fullscreen?: boolean;
-  /** The iNaturalist photos as one column at the map's left (five to a
-   *  page), rather than two columns: for a narrow placement,
-   *  where the map needs the width. */
-  photosColumn?: boolean;
+  /** The iNaturalist photos start as a slim rail at the map's left, opened
+   *  to the two-column grid by a click: for a narrow placement, where the
+   *  map needs the width. */
+  photosRail?: boolean;
   /** Called once the occurrence data has loaded and there are no records to show,
    * letting the parent fall back to another tab (e.g. Catalogue of Life). */
   onEmpty?: () => void;
@@ -401,12 +399,14 @@ export default function OccurrenceMapRow({
   nativeCountriesRedList,
   previousAssessments,
   fullscreen: fullscreenProp,
-  photosColumn = false,
+  photosRail = false,
   dashboardTaxonToken,
   dashboardSpeciesKey,
   onEmpty,
 }: OccurrenceMapRowProps) {
-  const inatPageSize = photosColumn ? INAT_COLUMN_PAGE_SIZE : INAT_PAGE_SIZE;
+  const inatPageSize = INAT_PAGE_SIZE;
+  const [photosOpen, setPhotosOpen] = useState(false);
+  const photosAsRail = photosRail && !photosOpen;
   const [breakdown, setBreakdown] = useState<RecordTypeBreakdown | null>(null);
   const [loadingBreakdown, setLoadingBreakdown] = useState(true);
 
@@ -6755,19 +6755,51 @@ export default function OccurrenceMapRow({
                 and nothing else, and the photo grid plays the same
                 hover-to-highlight role the list does there. */}
             {!fullscreen && (!breakdown || breakdown.iNaturalist > 0) && (
-            <div className={`order-2 shrink-0 flex flex-col gap-2 sm:order-none ${photosColumn ? "sm:w-24" : "sm:w-44"}`}>
+            <div className={`order-2 shrink-0 flex flex-col gap-2 sm:order-none ${photosAsRail ? "sm:w-9" : "sm:w-44"}`}>
+              {/* The rail: the panel's name up its side, opening the grid. */}
+              {photosAsRail && (inatPhotos.length > 0 || loadingInatPhotos || inatPhotosFailed) && (
+                <button
+                  type="button"
+                  data-inat-rail
+                  aria-expanded={false}
+                  title="Show iNaturalist photos"
+                  onClick={() => setPhotosOpen(true)}
+                  className="flex-1 flex sm:flex-col items-center gap-2 px-2 py-2 bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-800 hover:text-zinc-800 dark:hover:text-zinc-100"
+                >
+                  <svg className="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+                    <rect x="3" y="5" width="18" height="14" rx="2" strokeLinecap="round" strokeLinejoin="round" />
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M3 16l5-5 4 4 3-3 6 6" />
+                  </svg>
+                  <span className="text-[11px] font-medium whitespace-nowrap sm:[writing-mode:vertical-rl] sm:rotate-180">
+                    iNaturalist photos{inatTotalCount > 0 ? ` · ${inatTotalCount.toLocaleString()}` : ""}
+                  </span>
+                </button>
+              )}
               {/* iNat photo grid — only shown when photos exist or loading */}
-              {(inatPhotos.length > 0 || loadingInatPhotos || inatPhotosFailed) && (
+              {!photosAsRail && (inatPhotos.length > 0 || loadingInatPhotos || inatPhotosFailed) && (
                 <div className="flex flex-col bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800 overflow-hidden relative z-10">
                   {/* Header */}
-                  <div className="px-2 py-1.5 text-xs sm:text-[10px] font-medium text-zinc-500 dark:text-zinc-400 text-center border-b border-zinc-100 dark:border-zinc-800">
-                    {photosColumn ? "iNaturalist" : "iNaturalist Observations"}
+                  <div className="relative px-2 py-1.5 text-xs sm:text-[10px] font-medium text-zinc-500 dark:text-zinc-400 text-center border-b border-zinc-100 dark:border-zinc-800">
+                    iNaturalist Observations
+                    {photosRail && (
+                      <button
+                        type="button"
+                        aria-label="Hide iNaturalist photos"
+                        title="Hide iNaturalist photos"
+                        onClick={() => setPhotosOpen(false)}
+                        className="absolute right-0.5 top-1/2 -translate-y-1/2 p-1 rounded hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-800 dark:hover:text-zinc-100"
+                      >
+                        <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
+                        </svg>
+                      </button>
+                    )}
                   </div>
                   {inatPhotos.length > 0 ? (
                     <>
                       {/* Photos — 5-col x 2-row grid on mobile (full-width column there),
                           2-col x 5-row once the sidebar narrows to w-44 at sm+ */}
-                      <div className={`grid grid-cols-5 ${photosColumn ? "sm:grid-cols-1" : "sm:grid-cols-2"} gap-1 p-1.5 ${loadingInatPhotos ? "opacity-50" : ""}`}>
+                      <div className={`grid grid-cols-5 sm:grid-cols-2 gap-1 p-1.5 ${loadingInatPhotos ? "opacity-50" : ""}`}>
                         {inatPhotos.slice(0, inatPageSize).map((obs, idx) => (
                           <div key={`${inatPage}-${idx}`} className="aspect-square">
                             <InatPhotoWithPreview

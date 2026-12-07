@@ -3,7 +3,7 @@
 import React, { useMemo, useSyncExternalStore } from "react";
 import { GBIF_RECORD_MODES, type GbifRecordMode, gbifKeyParts, type GbifMetric } from "@/lib/gbif-records";
 import { MdScatterPlot } from "react-icons/md";
-import { LuMaximize2, LuMinimize2, LuZoomIn, LuZoomOut, LuPanelRightClose, LuPanelRightOpen } from "react-icons/lu";
+import { LuMaximize2, LuZoomIn, LuZoomOut, LuPanelRightClose, LuPanelRightOpen } from "react-icons/lu";
 import { CATEGORY_COLORS, TAXA } from "@/config/taxa";
 import PriorityScatter from "@/components/redlist/PriorityScatter";
 import { CHART_SELECT_CLASS, chartControlClass } from "@/components/redlist/chart-controls";
@@ -22,7 +22,7 @@ import { activePreview, previewHighlight } from "@/lib/dashboard/hover-preview";
  *  screen overlay and the cards in the page. */
 function useTriageParts() {
   const {
-    panesActive, setTriagePane, triagePane,
+    panesActive,
     cancelLegendPreviewClear, changeNeTriageMode, changePriorityKey, changeTriageGroup,
     clearLegendPreviewSoon, clearTriage, dataAsOf, exactFilters, handleCategoryClick, handleOutdatedClick,
     handleToggleTaxon, homeNeTriage, isNewAssessments, isOutdatedSelected, neExtent, neNoYear, nePoints,
@@ -381,25 +381,7 @@ function useTriageParts() {
               className="shrink-0 w-7 h-7 inline-flex items-center justify-center rounded-md text-lg leading-none text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-800 dark:hover:text-zinc-100">
               ×
             </button>
-          ) : panesActive ? (
-            // In the panes the panel is a pane: it expands to take the room,
-            // goes back to its panel, or folds to a rail.
-            <>
-              <button type="button" onClick={() => setTriagePane(triagePane === "expanded" ? "open" : "expanded")}
-                aria-pressed={triagePane === "expanded"}
-                aria-label={triagePane === "expanded" ? `Collapse ${triageTitle} to a panel` : `Expand ${triageTitle}`}
-                title={triagePane === "expanded" ? `Collapse ${triageTitle} to a panel` : `Expand ${triageTitle}: more room to tell the dots apart`}
-                className="shrink-0 w-7 h-7 inline-flex items-center justify-center rounded-md text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-800 dark:hover:text-zinc-100">
-                {triagePane === "expanded" ? <LuMinimize2 aria-hidden size={14} /> : <LuMaximize2 aria-hidden size={14} />}
-              </button>
-              <button type="button" onClick={() => setTriagePane("rail")}
-                aria-expanded={true}
-                aria-label={`Hide ${triageTitle}`} title={`Hide ${triageTitle}`}
-                className="shrink-0 w-7 h-7 inline-flex items-center justify-center rounded-md text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-800 dark:hover:text-zinc-100">
-                <LuPanelRightClose aria-hidden size={16} />
-              </button>
-            </>
-          ) : (
+          ) : panesActive ? null : (
             <>
               {!homeNeTriage && (
                 <button type="button" onClick={() => setTriageExpanded(true)}

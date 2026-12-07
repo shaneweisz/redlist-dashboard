@@ -118,7 +118,7 @@ export function SpeciesDetail({ speciesKey }: { speciesKey: string }) {
             nativeCountriesRedList={s.category === "NE" ? undefined : s.countries}
             previousAssessments={(s.sis_taxon_id ? assessmentHistory[s.sis_taxon_id] : null) ?? s.previous_assessments}
             onEmpty={s.category === "NE" ? handleOccurrenceEmpty : undefined}
-            photosColumn={panesActive}
+            photosRail={panesActive}
           />
         </div>
         )

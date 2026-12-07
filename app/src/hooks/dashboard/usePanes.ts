@@ -1,56 +1,31 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { PANES_ROOMY_QUERY, triageBesideSpecies, triageClosesSpecies, type TriagePane } from "@/lib/dashboard/panes";
+import { useEffect, useRef, useState } from "react";
 import type { DashboardFiltersState } from "@/hooks/dashboard/useDashboardFilters";
 import type { DashboardSpeciesState } from "@/hooks/dashboard/useDashboardSpecies";
 
-const roomyNow = () => window.matchMedia(PANES_ROOMY_QUERY).matches;
-
-/** What the pane layout keeps of its own: whether the charts are expanded and
- *  how the triage pane is shown. The panes' sizes follow from these and the
- *  open species (lib/dashboard/panes.ts). */
+/** What the three-pane layout keeps of its own: whether the charts are
+ *  expanded, and whether the species pane shows the table or the triage. The
+ *  panes' sizes follow from these and the open species (lib/dashboard/panes.ts). */
 export function usePanes(input: DashboardFiltersState & DashboardSpeciesState) {
   const { filterKey, panesActive, searchFilter, selectedSpeciesKey, setSelectedSpeciesKey } = input;
   const speciesOpen = selectedSpeciesKey != null;
-  const roomy = useSyncExternalStore(
-    (cb) => { const mq = window.matchMedia(PANES_ROOMY_QUERY); mq.addEventListener("change", cb); return () => mq.removeEventListener("change", cb); },
-    roomyNow,
-    () => false,
-  );
   // A taxon opens on its charts; a link straight to a species opens on it.
   const [chartsWanted, setChartsWanted] = useState(!speciesOpen);
-  // The triage starts open where the window has room for it beside the rest.
-  const [triageWanted, setTriageWanted] = useState<TriagePane>(() => (typeof window !== "undefined" && roomyNow() ? "open" : "rail"));
   // A species opens from many places (a row, a dot, the URL, Back), and takes
   // the room whichever: the charts are then collapsed for good, not waiting
-  // to spring back when it closes, and the triage makes way where it must.
-  useEffect(() => {
-    if (!speciesOpen) return;
-    setChartsWanted(false);
-    setTriageWanted((t) => triageBesideSpecies(t, roomyNow()));
-  }, [speciesOpen]);
-  const triagePane: TriagePane = speciesOpen ? triageBesideSpecies(triageWanted, roomy) : triageWanted;
-  const chartsExpanded = chartsWanted && !speciesOpen && triagePane !== "expanded";
-  /** Expanding the charts takes the room from an open species, which closes,
-   *  and from an expanded triage, which goes back to its panel. */
+  // to spring back when it closes.
+  useEffect(() => { if (speciesOpen) setChartsWanted(false); }, [speciesOpen]);
+  const chartsExpanded = chartsWanted && !speciesOpen;
+  /** Expanding the charts takes the room from an open species, which closes. */
   const setChartsExpanded = (expanded: boolean) => {
     if (expanded && speciesOpen) setSelectedSpeciesKey(null);
-    if (expanded) setTriageWanted((t) => (t === "expanded" ? "open" : t));
     setChartsWanted(expanded);
   };
-  /** Gives the species list the room: the charts collapse, an open species
-   *  closes, an expanded triage goes back to its panel. */
+  /** Gives the species list the room: the charts collapse, an open species closes. */
   const expandSpecies = () => {
     if (speciesOpen) setSelectedSpeciesKey(null);
     setChartsWanted(false);
-    setTriageWanted((t) => (t === "expanded" ? "open" : t));
-  };
-  /** Rail, open panel or expanded. Opening it without room for a species
-   *  beside it, or expanding it, closes an open species. */
-  const setTriagePane = (next: TriagePane) => {
-    if (speciesOpen && triageClosesSpecies(next, roomy)) setSelectedSpeciesKey(null);
-    setTriageWanted(next);
   };
   // A filter changed under an open species (a bar clicked in the charts
   // column, a chip removed): the question has moved from this species to the
@@ -64,10 +39,12 @@ export function usePanes(input: DashboardFiltersState & DashboardSpeciesState) {
     if (!panesActive || selectedSpeciesKey == null || prev.species !== selectedSpeciesKey) return;
     if (prev.filterKey !== filterKey && prev.searchFilter === searchFilter) setSelectedSpeciesKey(null);
   }, [panesActive, filterKey, searchFilter, selectedSpeciesKey, setSelectedSpeciesKey]);
-  // The triage is drawn while its pane is more than a rail: only then is a
-  // hover elsewhere worth previewing on it.
-  const panesTriageVisible = panesActive && triagePane !== "rail";
-  return { chartsExpanded, setChartsExpanded, expandSpecies, triagePane, setTriagePane, panesTriageVisible };
+  /** What the large species pane shows. */
+  const [speciesView, setSpeciesView] = useState<"table" | "triage">("table");
+  // The triage is drawn in the species pane while that pane has the room:
+  // only then is a hover elsewhere worth previewing on it.
+  const panesTriageVisible = panesActive && speciesView === "triage" && !speciesOpen && !chartsExpanded;
+  return { chartsExpanded, setChartsExpanded, expandSpecies, speciesView, setSpeciesView, panesTriageVisible };
 }
 
 export type PanesHookState = ReturnType<typeof usePanes>;

@@ -12,7 +12,6 @@ import {  } from "@/lib/dashboard/values";
 import {
   GbifRecordModeToggle, SPECIES_TH, SPECIES_TH_LABEL, SPECIES_TH_NOWRAP, SPECIES_TH_SORTABLE, Spinner,
 } from "@/components/dashboard/parts";
-import { LuMaximize2 } from "react-icons/lu";
 import { ActiveFilterChips } from "@/components/dashboard/ActiveFilterChips";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { SpeciesRow } from "@/components/dashboard/SpeciesRow";
@@ -20,10 +19,9 @@ import { SpeciesRow } from "@/components/dashboard/SpeciesRow";
 /** The species list: name search, starred toggle and (without the Filters
  *  column) the active filters above it, the sortable table, the pager. */
 /** `condensed`: the list alone (photo, name with its date, category, GBIF
- *  total) under sortable headings, with a small pager; `onExpand` adds a
- *  button there that gives the list the room,
- *  for a narrow pane or beside the triage. */
-export function SpeciesTable({ condensed = false, onExpand }: { condensed?: boolean; onExpand?: () => void } = {}) {
+ *  total) under sortable headings, with a small pager, for a narrow pane or
+ *  beside the triage. */
+export function SpeciesTable({ condensed = false }: { condensed?: boolean } = {}) {
   const {
     panesActive,
     PAGE_SIZE, anyFilterActive, assessedSpecies, clearAllActiveFilters, currentPage, filtersPanelShown,
@@ -66,22 +64,7 @@ export function SpeciesTable({ condensed = false, onExpand }: { condensed?: bool
                   */}
               <thead className="sticky top-0 z-10 bg-zinc-50 dark:bg-zinc-800 text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 select-none">
                 <tr className="border-b border-zinc-200 dark:border-zinc-700">
-                  <th className="px-2 py-1.5 text-left font-normal">
-                    <div className="flex items-center gap-1.5">
-                      {onExpand && (
-                        <button type="button" onClick={onExpand} title="Expand the species list" aria-label="Expand the species list"
-                          className="shrink-0 p-1 rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800">
-                          <LuMaximize2 className="w-3.5 h-3.5" aria-hidden />
-                        </button>
-                      )}
-                      <DebouncedSearchInput
-                        onSearch={handleSearch}
-                        initialValue={searchFilter}
-                        placeholder="Filter by name..."
-                        className="min-w-0 flex-1 px-2 py-1 rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 placeholder-zinc-500 dark:placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-zinc-400 dark:focus:ring-zinc-500 text-xs"
-                      />
-                    </div>
-                  </th>
+                  <th className="px-2 py-1.5 text-left">Name</th>
                   {!isNewAssessments && (
                     <th className="px-1 py-1.5 text-center cursor-pointer hover:text-zinc-900 dark:hover:text-zinc-100" title="Sort by category" onClick={(e) => handleSort("category", e)}>
                       Cat. <SortIndicator field="category" />
@@ -340,21 +323,7 @@ export function SpeciesTable({ condensed = false, onExpand }: { condensed?: bool
                 )}
               </th>
               <th rowSpan={gbifHeadRows} className={`border-b border-zinc-200 dark:border-zinc-700 sticky left-[40px] z-10 bg-zinc-50 dark:bg-zinc-800 px-2 md:px-4 text-left text-sm font-bold text-zinc-600 dark:text-zinc-300 ${panesActive ? "py-2" : "py-3"}`}>
-                {/* In the panes the name filter is the column's heading (the
-                    column does not sort, so the field has the cell to itself). */}
-                {panesActive ? (
-                  <div className="relative max-w-xs font-normal">
-                    <DebouncedSearchInput
-                      onSearch={handleSearch}
-                      initialValue={searchFilter}
-                      placeholder="Species: filter by name..."
-                      className="w-full pl-8 pr-2 py-1.5 rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 placeholder-zinc-500 dark:placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-zinc-400 dark:focus:ring-zinc-500 text-sm"
-                    />
-                    <svg className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-400 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                    </svg>
-                  </div>
-                ) : "Species"}
+                Species
               </th>
               {!isNewAssessments && (
               <th rowSpan={gbifHeadRows}
