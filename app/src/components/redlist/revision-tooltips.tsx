@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { isFlagged as isMatchFlagged, barLabel, barGroup, assessedHere, checklistBankUrl, type SpeciesMatch } from "@/lib/gbif-match";
+import { isFlagged as isMatchFlagged, matchLabel, assessedHere, checklistBankUrl, type SpeciesMatch } from "@/lib/gbif-match";
 import { ColLink, linkNames, NoMatchLine } from "@/components/redlist/revision-links";
 import { barForReason, acceptedNameSentence, GENUS_DIFFERS_REASON, RENAMED_REASON, REVISION_REASON_SHORT, colUrl, colDatasetUrl, colTaxonUrl, splitSummary, lumpSentence, type SplitSummary, REVISION_CAVEAT, colReleaseNote, type ColRevision } from "@/lib/col-revision";
 import COL_RELEASE from "@/config/col-release.json";
@@ -56,13 +56,12 @@ export function MatchFlag({ s }: { s: SpeciesMatch & { gbif_species_key?: string
         {s.col_id && cbl(s.col_id, `This species in CoL (${COL_RELEASE.alias}) ↗`)}
       </div>
     );
-  } else if (s.match === "plain" && !s.match_records?.length && !s.match_doubt_keys?.length) {
+  } else if (s.match_case === "same" && !s.match_records?.length && !s.match_doubt_keys?.length) {
     // One name, accepted under it in CoL, nothing else counted: nothing to explain.
     return null;
   } else {
-    // Every doubt is a pill of its own, flagged first, then how it was matched and what the count includes.
-    const kinds = [...new Set([...(s.match_doubt_keys ?? []), s.match, ...(s.match_counts_keys ?? [])])]
-      .filter((k): k is NonNullable<typeof k> => !!k && k !== "plain" && k !== "none");
+    // Every doubt is a pill of its own, flagged, then how CoL holds it.
+    const kinds: string[] = [...(s.match_doubt_keys ?? []), ...(s.match_case ? [s.match_case] : [])];
     const records = s.match_records?.length ? s.match_records
       : s.gbif_species_key ? [{ id: s.gbif_species_key, name: s.scientific_name ?? "", authorship: null, status: "", species: null, role: "counted" as const }] : [];
     const split = records.some(r => r.records != null);
@@ -70,13 +69,13 @@ export function MatchFlag({ s }: { s: SpeciesMatch & { gbif_species_key?: string
     const section = "text-[10px] uppercase tracking-wide text-zinc-400";
     content = (
       <div className="text-left w-[360px] max-w-full divide-y divide-zinc-700">
-        {/* What kind of match: the bar labels, the doubt first. */}
+        {/* What kind of match: the doubts first, then the case. */}
         <div className="pb-1.5 flex flex-wrap gap-1">
-          {(kinds.length ? kinds : ["plain" as const]).map((k) => {
-            const doubt = barGroup(k) === "flagged";
+          {kinds.map((k) => {
+            const doubt = k.startsWith("f_");
             return (
               <span key={k} className={`px-1.5 py-px rounded text-[11px] font-medium ${doubt ? "bg-amber-500/20 text-amber-300" : "bg-zinc-700 text-zinc-200"}`}>
-                {doubt ? "⚑ " : ""}{k === "plain" ? "Matched" : barLabel(k)}
+                {doubt ? "⚑ " : ""}{matchLabel(k)}
               </span>
             );
           })}

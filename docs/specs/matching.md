@@ -267,6 +267,24 @@ A doubt is shown with the count; it doesn't stop the count. A homonym the citati
 stay on the NE list with a note, since the citation says they're other
 organisms.
 
+## Cases
+
+Each assessed species is in one **case**: how CoL holds it, which decides what
+its count includes. It is read from the relations of its records, the first
+that applies, and published as `match_case`:
+
+| Case | When | Counts | Example |
+|---|---|---|---|
+| `no match` | no record is *is*, *part of* or *split into*, and none is *refused* or a duplicate another species owns | nothing | *Galaxias* sp. nov. 'Verlorenvlei' |
+| `another assessment` | likewise, but a record was *refused* or is owned by another assessed species: CoL's species is assessed separately | nothing | *Lycaena clarki* |
+| `split` | a *split into* record | every species it is split into | *Butorides striata* |
+| `lumped` | no *is* record: only *part of* | the records under its own name | *Zosterops simplex* |
+| `same name` | an *is* record whose species has the Red List's name, or a spelling of it the rules accept | the whole CoL species | *Panthera leo* |
+| `renamed` | an *is* record, under another name | the whole CoL species | *Sorbus greenii* (*Aria greenii*) |
+
+The case says what is counted; the doubts say whether that may be wrong. A
+species with doubts is **flagged** whatever its case.
+
 ## Counting and the NE list
 
 A CoL species is **counted whole** by an assessed species with an *is* or

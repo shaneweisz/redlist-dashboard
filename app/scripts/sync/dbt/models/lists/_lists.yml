@@ -1,4 +1,14 @@
 models:
+  - name: assessed
+    columns:
+      - name: match_case
+        description: How CoL holds the species (docs/specs/matching.md, "Cases").
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['same name', 'renamed', 'lumped', 'split', 'another assessment', 'no match']
+
   - name: specialist_group_remits
     description: Each SSC Specialist Group's remit, from the seeds (see the header in specialist_group_remits.sql).
     columns:

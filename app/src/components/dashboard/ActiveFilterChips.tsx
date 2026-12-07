@@ -3,7 +3,7 @@
 import React from "react";
 import { GBIF_RANGE_KEYS, gbifRangeKeyLabel, gbifKeyParts, gbifSelectionLabel } from "@/lib/gbif-records";
 import { assessmentValueLabel, parseAssessmentRange } from "@/lib/assessment-date-range";
-import { barLabel } from "@/lib/gbif-match";
+import { matchLabel } from "@/lib/gbif-match";
 import { CATEGORY_COLORS, TAXA_BY_ID } from "@/config/taxa";
 import { THREAT_CATEGORIES } from "@/lib/filter-vocab";
 import { getNodeDef, breakdownDisplayName } from "@/lib/taxonomy-utils";
@@ -409,7 +409,7 @@ export function ActiveFilterChips({ grouped }: { grouped: boolean }) {
         onClick={() => setMatch(prev => { const n = new Set(prev); n.delete(k); return n; })}
         className="px-3 py-1.5 text-sm font-medium rounded-full bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-500 flex items-center gap-1 hover:opacity-80"
       >
-        {k === "flagged" ? "⚑ Flagged GBIF match" : k === "exact" ? "Exact GBIF match" : `GBIF match: ${barLabel(k)}`}
+        {k === "flagged" ? "⚑ Flagged GBIF match" : `GBIF match: ${matchLabel(k)}`}
         <span className="text-sm">×</span>
       </button>
     ))}
