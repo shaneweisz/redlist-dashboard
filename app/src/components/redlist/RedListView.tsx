@@ -3169,6 +3169,10 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
   }, [priorityPoints]);
   // The axes' extents from the whole taxon, filters ignored, so applying or
   // changing a filter never rescales the chart and selections stay comparable.
+  // The x axis widened past its trim to the oldest ("+N older"), per view and taxon.
+  const triageAllYearsCtx = `${isNewAssessments}|${[...selectedTaxa].join()}|${[...selectedSubgroups].join()}`;
+  const [triageAllYearsState, setTriageAllYearsState] = useState<string | null>(null);
+  const triageAllYears = triageAllYearsState === triageAllYearsCtx;
   // The x axis ends at the oldest assessment, or before a long thin tail (triageXExtent).
   const priorityExtent = useMemo(() => {
     let maxValue = 0;
@@ -3183,9 +3187,9 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
       if (p && p.value > maxValue) maxValue = p.value;
     }
     const x = triageXExtent(ages);
-    // A categorical axis: one unit per row slot.
-    return { maxYears: x.axis, fullMaxYears: x.full, maxValue: triageFacet ? triageRowSlots : maxValue };
-  }, [taxaFilteredSpeciesBase, priorityKey, summaryTriage, homeAllSpecies, triageFacet, triageRowSlots]);
+    // A categorical axis: one unit per row slot. Widened ("+N older"): to the oldest.
+    return { maxYears: triageAllYears ? x.full : x.axis, fullMaxYears: x.full, trimmed: x.axis < x.full, maxValue: triageFacet ? triageRowSlots : maxValue };
+  }, [taxaFilteredSpeciesBase, priorityKey, summaryTriage, homeAllSpecies, triageFacet, triageRowSlots, triageAllYears]);
   // First-assessment triage (Awaiting 1st Assessment): every not-evaluated
   // species with a year described, passing every filter but its own box (the
   // Year Described selection included), years since described across and its
@@ -3217,8 +3221,8 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
       maxValue = Math.max(maxValue, gbifRecordCount(s, neTriageMode) ?? 0);
     }
     const x = triageXExtent(ages);
-    return { maxYears: x.axis, fullMaxYears: x.full, maxValue };
-  }, [taxaFilteredSpeciesBase, neTriageMode, triageAsOfYear]);
+    return { maxYears: triageAllYears ? x.full : x.axis, fullMaxYears: x.full, trimmed: x.axis < x.full, maxValue };
+  }, [taxaFilteredSpeciesBase, neTriageMode, triageAsOfYear, triageAllYears]);
   // The current view's triage points, for the selection's count.
   const triagePoints = isNewAssessments ? nePoints : priorityPoints;
   // Distinct species, over every page: on a categorical axis a species has a
@@ -5841,6 +5845,9 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
       emptyNote={triageEmptyNote()}
       maxYears={neExtent.maxYears}
       fullMaxYears={neExtent.fullMaxYears}
+      olderShown={triageAllYears && neExtent.trimmed}
+      onShowOlder={() => setTriageAllYearsState(triageAllYearsCtx)}
+      onFitOlder={() => setTriageAllYearsState(null)}
       maxValue={neExtent.maxValue}
     />
   ) : (
@@ -5899,6 +5906,9 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
       emptyNote={triageEmptyNote()}
       maxYears={priorityExtent.maxYears}
       fullMaxYears={priorityExtent.fullMaxYears}
+      olderShown={triageAllYears && priorityExtent.trimmed}
+      onShowOlder={() => setTriageAllYearsState(triageAllYearsCtx)}
+      onFitOlder={() => setTriageAllYearsState(null)}
       maxValue={priorityExtent.maxValue}
     />
   );
@@ -5981,6 +5991,17 @@ export default function RedListView({ viewMode = "reassessments", onViewModeChan
               </button>
             );
           })}
+          {/* The tinted side of the plot, as a filter like the categories: the
+              dashboard's "10+ yrs old" (outdated) filter, the Years chart's button. */}
+          {!isNewAssessments && (
+            <button type="button" aria-pressed={isOutdatedSelected}
+              onClick={() => { triageLeaveHome(); handleOutdatedClick(); }}
+              onMouseEnter={() => previewOnTriage("outdated", (s) => !!s.assessment_date && isOutdated(s.assessment_date, dataAsOf))}
+              title="Assessed 10+ years ago: the Red List's needs-updating threshold (the tinted side of the plot). Click to show only these."
+              className={`ml-1 inline-flex items-center gap-1 px-1 py-px rounded-full border cursor-pointer transition-colors hover:bg-amber-50 dark:hover:bg-amber-900/20 ${isOutdatedSelected ? "border-amber-500 bg-amber-50 dark:bg-amber-900/30 font-semibold text-amber-800 dark:text-amber-300" : "border-amber-300/70 dark:border-amber-700/60 text-amber-700 dark:text-amber-400"}`}>
+              <span className="w-2.5 h-2 rounded-sm bg-amber-400/40 border border-dashed border-amber-600/70" />Needs updating (10+ yrs)
+            </button>
+          )}
         </div>
     );
   }

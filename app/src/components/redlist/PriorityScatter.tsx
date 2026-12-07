@@ -170,7 +170,12 @@ function formatCount(n: number): string {
   return String(n);
 }
 
-export default function PriorityScatter({ points, colors, box, onBoxChange, onPointClick, selectedKey, yScale, yAxis, maxYears, maxValue, fill = false, xTitle = "Years since last assessed", refLine = NEEDS_UPDATING_LINE, highlight = null, showNewRecords = true, rows = null, onRowClick, rowActive, fullMaxYears, touchSelect = false, zoom = null, emptyNote = null, yAxisRight = null }: {
+export default function PriorityScatter({ points, colors, box, onBoxChange, onPointClick, selectedKey, yScale, yAxis, maxYears, maxValue, fill = false, xTitle = "Years since last assessed", refLine = NEEDS_UPDATING_LINE, highlight = null, showNewRecords = true, rows = null, onRowClick, rowActive, fullMaxYears, touchSelect = false, zoom = null, emptyNote = null, yAxisRight = null, onShowOlder, onFitOlder, olderShown = false }: {
+  /** Widen a trimmed x axis to the oldest (the "+N older" button), and back ("fit"). */
+  onShowOlder?: () => void;
+  onFitOlder?: () => void;
+  /** The axis is widened to the oldest (shows "fit" rather than "+N older"). */
+  olderShown?: boolean;
   /** Controls at the right of the title row (a categorical axis' pager). */
   yAxisRight?: React.ReactNode;
   /** Shown over the plot when there are no dots (e.g. the filters leave none). */
@@ -407,31 +412,12 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
     }
 
     // The x axis title (the y one is an HTML overlay: it holds the y metric's
-    // selects), and on its line, under the tinted part, the "needs updating"
-    // label: out of the plot, in the tint's colour. The title takes the space
-    // left of the label.
+    // selects). The "needs updating" side's key is in the legend, not here.
     ctx.font = "11px ui-sans-serif, system-ui, sans-serif";
     ctx.textBaseline = "bottom";
-    const titleW = ctx.measureText(xTitle).width;
-    let titleX = M.left + plotW / 2, titleAlign: CanvasTextAlign = "center";
-    if (needsFrom != null && refLine) {
-      ctx.font = "600 11px ui-sans-serif, system-ui, sans-serif";
-      const labelW = ctx.measureText(refLine.label).width;
-      const regionX = sx(needsFrom);
-      // From the line, unless the title needs that room; never past the plot's end.
-      const labelX = Math.min(M.left + plotW - labelW, Math.max(regionX + 3, M.left + titleW + 14));
-      ctx.fillStyle = dark ? "#fbbf24" : "#b45309";
-      ctx.textAlign = "left";
-      ctx.fillText(refLine.label, labelX, HEIGHT - 2);
-      ctx.font = "11px ui-sans-serif, system-ui, sans-serif";
-      // Centred over the plot left of the label if it fits; else ending just
-      // before the label, running into the (empty) margin under the y labels.
-      if (labelX - M.left >= titleW + 16) titleX = M.left + (labelX - 10 - M.left) / 2;
-      else { titleX = labelX - 10; titleAlign = "right"; }
-    }
     ctx.fillStyle = "#71717a";
-    ctx.textAlign = titleAlign;
-    ctx.fillText(xTitle, titleX, HEIGHT - 2);
+    ctx.textAlign = "center";
+    ctx.fillText(xTitle, M.left + plotW / 2, HEIGHT - 2);
 
     // The "needs updating" threshold: a dashed line at 10 years, behind the
     // dots, at the tint's edge (its label is on the x title's line).
@@ -719,13 +705,17 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
         );
       })}
       {/* The dots past the axis' end, pinned at its edge: how many, so they aren't mistaken for the edge's age. */}
-      {layout.olderCount > 0 && width > 0 && (
-        <div className="pointer-events-none absolute z-10 px-1 rounded text-[10px] leading-[14px] text-zinc-500 dark:text-zinc-400 bg-white/85 dark:bg-zinc-900/85 whitespace-nowrap"
-          title={`${layout.olderCount.toLocaleString()} species older than ${scales.xMax} years, drawn at the edge`}
-          // In the plot's bottom-right corner, clear of the centred x title on a narrow chart.
-          style={{ right: M.right + 2, top: M.top + scales.plotH - 16 }}>
-          +{layout.olderCount.toLocaleString()} older →
-        </div>
+      {/* The dots past a trimmed axis' end, pinned at its edge: how many, and a
+          button to widen the axis to them; once widened, one to trim it back. */}
+      {width > 0 && ((layout.olderCount > 0 && onShowOlder) || olderShown) && (
+        <button type="button"
+          onClick={olderShown ? onFitOlder : onShowOlder}
+          onPointerDown={(e) => e.stopPropagation()}
+          title={olderShown ? "Trim the axis to where most assessments are" : `Widen the axis to the ${layout.olderCount.toLocaleString()} species assessed more than ${scales.xMax} years ago, drawn at the edge`}
+          className="absolute z-10 px-1.5 rounded border border-zinc-200 dark:border-zinc-700 text-[10px] leading-[14px] text-zinc-600 dark:text-zinc-300 bg-white/90 dark:bg-zinc-900/90 whitespace-nowrap hover:bg-zinc-100 dark:hover:bg-zinc-800"
+          style={{ right: M.right + 2, top: M.top + scales.plotH - 18 }}>
+          {olderShown ? "\u2190 fit" : `+${layout.olderCount.toLocaleString()} older \u2192`}
+        </button>
       )}
       {/* The selection's rectangles; while dragging, the new one too, and
           the old ones only if it adds to them (⌘/Ctrl). */}
