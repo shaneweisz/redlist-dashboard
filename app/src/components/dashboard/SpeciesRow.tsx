@@ -14,14 +14,15 @@ import { isOutdated } from "@/lib/outdated";
 
 import { showImagePreview, hideImagePreview, HoverTooltip, SelectableHoverTooltip } from "@/components/redlist/tooltips";
 import { MatchFlag, prefetchColProvenance, RevisionTooltipContent } from "@/components/redlist/revision-tooltips";
-import { speciesRowFacts, type Species } from "@/lib/dashboard/values";
+import { compactCount, speciesRowFacts, type Species } from "@/lib/dashboard/values";
 import { LiteratureCount, Spinner, TABLE_NUMBER_LINK } from "@/components/dashboard/parts";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { SpeciesDetail } from "@/components/dashboard/SpeciesDetail";
 
 /** One species in the table: its cells, and under them its detail while it is
  *  the open one. */
-/** `condensed`: photo, name and category only, for a narrow list. */
+/** `condensed`: photo, name, category, the assessment year (or the year
+ *  described) and the GBIF total, for a narrow list. */
 export function SpeciesRow({ s, condensed = false }: { s: Species; condensed?: boolean }) {
   const {
     GBIF_FILTERS, colFilterActive, dataAsOf, dragOverSpecies, draggedSpecies, handleDragEnd,
@@ -157,7 +158,7 @@ export function SpeciesRow({ s, condensed = false }: { s: Species; condensed?: b
         </div>
       </td>
       {!isNewAssessments && (
-      <td className={`${condensed ? "px-2 py-1.5 text-right" : "px-2 md:px-4 py-3"} whitespace-nowrap`}>
+      <td className={`${condensed ? "px-1 py-1.5 text-center" : "px-2 md:px-4 py-3"} whitespace-nowrap`}>
         {(() => {
           const criteria = s.criteria ?? details?.criteria;
           return criteria && !["DD", "LC", "NT", "EX", "EW", "NE"].includes(s.category) ? (
@@ -187,6 +188,18 @@ export function SpeciesRow({ s, condensed = false }: { s: Species; condensed?: b
         })()}
       </td>
       )}
+      {condensed && (<>
+      <td className="px-1 py-1.5 text-right text-xs tabular-nums text-zinc-600 dark:text-zinc-400 whitespace-nowrap"
+        title={isNewAssessments ? undefined : s.assessment_date ? `Assessed ${new Date(s.assessment_date).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}` : undefined}>
+        {isNewAssessments
+          ? (s.described_year ?? <span className="text-zinc-400">—</span>)
+          : s.assessment_date && !isNE(s) ? new Date(s.assessment_date).getFullYear() : <span className="text-zinc-400">—</span>}
+      </td>
+      <td className="pl-1 pr-2 py-1.5 text-right text-xs tabular-nums text-zinc-600 dark:text-zinc-400 whitespace-nowrap"
+        title={s.gbif_records != null && s.count_note !== "unlinked" ? `${s.gbif_records.toLocaleString()} GBIF records` : undefined}>
+        {s.gbif_records != null && s.count_note !== "unlinked" ? compactCount(s.gbif_records) : <span className="text-zinc-400">—</span>}
+      </td>
+      </>)}
       {!condensed && (<>
       {!isNewAssessments && (
       <td className="px-2 md:px-4 py-3 text-zinc-600 dark:text-zinc-400 whitespace-nowrap">

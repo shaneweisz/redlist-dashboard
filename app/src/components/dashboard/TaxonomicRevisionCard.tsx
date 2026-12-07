@@ -6,7 +6,7 @@ import { REVISION_BARS, visibleBars, matchesRevisionFilter, barTotal, REVISION_C
 
 import { HoverTooltip } from "@/components/redlist/tooltips";
 import { type Species } from "@/lib/dashboard/values";
-import { FilterBarChart, SINGLE_EMPTY, STATIC_TAG, Spinner } from "@/components/dashboard/parts";
+import { FilterBarChart, SINGLE_EMPTY, STATIC_TAG, Spinner, useCompactCharts } from "@/components/dashboard/parts";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 
 export function TaxonomicRevisionCard() {
@@ -14,6 +14,7 @@ export function TaxonomicRevisionCard() {
     assessedSpecies, barHover, colMatch, colTally, isSingleSpecies, rangeSelectColReasons,
     selectedColReasons, setColMatch, setColReasons, singleSpecies, speciesLoading,
   } = useDashboard();
+  const compact = useCompactCharts();
   const loading = speciesLoading && assessedSpecies.length === 0;
   const barSelected = (bar: (typeof REVISION_BARS)[number]) =>
     bar.reasons.some(r => selectedColReasons.has(r));
@@ -40,7 +41,7 @@ export function TaxonomicRevisionCard() {
     chartControlClass(active, `${activeColor} text-white border-transparent`);
   return (
     <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3 flex flex-col">
-      <div className="flex items-center justify-between gap-2 mb-1 min-h-[24px]">
+      <div className={`flex items-center justify-between mb-1 min-h-[24px] ${compact ? "flex-wrap gap-x-2 gap-y-1" : "gap-2"}`}>
         <span className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 flex items-center gap-1">
           Taxonomic differences from Catalogue of Life
           <HoverTooltip text="Assessed species whose name Catalogue of Life treats differently: either the IUCN name has no clean one-to-one match in the current Catalogue of Life checklist (lumped, now a subspecies, or not in the checklist yet), or Catalogue of Life now recognises species likely split out of it. Two checklists can differ without either being wrong — the Red List assesses the taxon its assessors scoped, Catalogue of Life maintains a nomenclatural checklist — so this says where they differ, not who is right. The split signal is a name-pattern heuristic. The no-match half is the same diagnostic the SSC group view shows as 'No 1:1 CoL Match'.">
@@ -89,7 +90,7 @@ export function TaxonomicRevisionCard() {
         </div>
       ) : barData.length > 0 ? (
         <>
-          <div style={{ height: Math.max(90, barData.length * 26) }}>
+          <div style={{ height: Math.max(90, barData.length * (compact ? 34 : 26)) }}>
             <FilterBarChart
               data={barData}
               dataKey="code"
@@ -125,8 +126,8 @@ export function TaxonomicRevisionCard() {
                 if (reasons.length) rangeSelectColReasons(reasons, event);
               }}
               barColor="#7c3aed"
-              yAxisWidth={180}
-              rightMargin={60}
+              yAxisWidth={compact ? 132 : 180}
+              rightMargin={compact ? 40 : 60}
               // Just the label. It used to append the reason's one-line
               // summary, which made the hover box 635px wide inside a 506px
               // card — covering every bar, so you could not see which one you

@@ -14,7 +14,7 @@ import { isOutdated, outdatedCutoffDate } from "@/lib/outdated";
 import { showImagePreview, hideImagePreview, HoverTooltip } from "@/components/redlist/tooltips";
 import { MatchFlag } from "@/components/redlist/revision-tooltips";
 import { THREATENED_SET, formatSingleGbif, formatTimeSince, type Species } from "@/lib/dashboard/values";
-import { FilterBarChart, GbifChartControls, Spinner, YearBarChart } from "@/components/dashboard/parts";
+import { CompactChartsContext, FilterBarChart, GbifChartControls, Spinner, YearBarChart } from "@/components/dashboard/parts";
 import { NeTriageCard, TriageOpenButton } from "@/components/dashboard/Triage";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { CountryMapCard, gbifSnapshotInfo } from "@/components/dashboard/CountryMapCard";
@@ -41,7 +41,7 @@ export function FilterCharts({ compact = false }: { compact?: boolean } = {}) {
     yearRangeSelectedItems, yearsChartMode, yearsGlobalMax, yearsPage, yearsTotalPages,
   } = useDashboard();
   return (
-    <>
+    <CompactChartsContext.Provider value={compact}>
     {/* Single species header — skeleton while loading */}
     {!isSingleSpecies && urlSpecies != null && speciesLoading && (
       <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl px-5 py-4 flex items-center gap-4 animate-pulse">
@@ -273,8 +273,8 @@ export function FilterCharts({ compact = false }: { compact?: boolean } = {}) {
 
       {/* GBIF Records */}
       <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3 flex flex-col">
-        <div className="flex items-center justify-between mb-1">
-          <span className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 flex items-center gap-1">GBIF Records{gbifSnapshotInfo}</span>
+        <div className={`flex items-center justify-between mb-1 ${compact ? "flex-wrap gap-y-1" : ""}`}>
+          <span className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 flex items-center gap-1 whitespace-nowrap">GBIF Records{gbifSnapshotInfo}</span>
           <GbifChartControls value={gbifChartKey} onChange={setGbifChartKey} showMetric={showNewCounts} />
         </div>
         <div className="flex-1 min-h-[150px] flex items-center justify-center">
@@ -360,8 +360,8 @@ export function FilterCharts({ compact = false }: { compact?: boolean } = {}) {
 
       {/* GBIF Records */}
       <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3 flex flex-col">
-        <div className="flex items-center justify-between mb-1">
-          <span className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 flex items-center gap-1">GBIF Records{gbifSnapshotInfo}</span>
+        <div className={`flex items-center justify-between mb-1 ${compact ? "flex-wrap gap-y-1" : ""}`}>
+          <span className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 flex items-center gap-1 whitespace-nowrap">GBIF Records{gbifSnapshotInfo}</span>
           <GbifChartControls value={gbifChartKey} onChange={setGbifChartKey} showMetric={showNewCounts} />
         </div>
         <div style={{ height: 180 }} className="flex items-center justify-center">
@@ -501,6 +501,6 @@ export function FilterCharts({ compact = false }: { compact?: boolean } = {}) {
 
     <MoreFilters compact={compact} />
     <TriageOpenButton />
-    </>
+    </CompactChartsContext.Provider>
   );
 }

@@ -71,6 +71,12 @@ const DENSE_MAX_HEIGHT = 340; // available box below which the compact scale kic
 const DENSE_ROW_H = 25; // text-xs + py-1 + border, pre-paint fallback only
 const ROW_H = 37; // text-sm + py-2 + border, likewise
 const MIN_ROWS = 3; // never page fewer than this, however short the box
+// Below this width (a card in a narrow column, about 260px) four columns with
+// their sort carets and filter icons leave a header label some 20px, so it
+// broke to a letter a line. There the list keeps Country, the count and the
+// percentage: the "# Needs Updating" count and the per-column filter icons
+// wait for a wider card.
+const NARROW_MAX_WIDTH = 340;
 
 function percentOutdatedOf(species: number, outdated: number): number {
   return species > 0 ? (outdated / species) * 100 : 0;
@@ -83,6 +89,7 @@ function SortHeader({
   align = "right",
   widthClass,
   dense,
+  narrow,
   onClick,
   filterButton,
 }: {
@@ -92,6 +99,7 @@ function SortHeader({
   align?: "left" | "right";
   widthClass?: string;
   dense?: boolean;
+  narrow?: boolean;
   onClick: () => void;
   filterButton?: React.ReactNode;
 }) {
@@ -106,14 +114,14 @@ function SortHeader({
     // the label in a flex rather than trailing its last word, so they stay put
     // however the text breaks.
     <th
-      className={`font-medium text-zinc-500 dark:text-zinc-400 cursor-pointer select-none hover:text-zinc-700 dark:hover:text-zinc-200 ${dense ? "text-xs px-2 py-1" : "text-sm px-3 py-2"} ${align === "left" ? "text-left" : "text-right"} ${widthClass ?? ""}`}
+      className={`font-medium text-zinc-500 dark:text-zinc-400 cursor-pointer select-none hover:text-zinc-700 dark:hover:text-zinc-200 ${narrow ? "text-xs px-1.5 py-1" : dense ? "text-xs px-2 py-1" : "text-sm px-3 py-2"} ${align === "left" ? "text-left" : "text-right"} ${widthClass ?? ""}`}
       onClick={onClick}
       aria-sort={active ? (dir === "asc" ? "ascending" : "descending") : undefined}
     >
       <span className={`flex items-center gap-0.5 ${align === "left" ? "justify-start" : "justify-end"}`}>
         <span className="leading-tight break-words min-w-0">{label}</span>
-        <span className="w-3 shrink-0 text-zinc-400">{active ? (dir === "asc" ? "▲" : "▼") : ""}</span>
-        {filterButton}
+        {(!narrow || active) && <span className="w-3 shrink-0 text-zinc-400">{active ? (dir === "asc" ? "▲" : "▼") : ""}</span>}
+        {!narrow && filterButton}
       </span>
     </th>
   );
@@ -233,14 +241,15 @@ export default function CountryStatsList({
   // absolutely-filled parent minus the pagination footer — never from the rows
   // inside it — so measuring here can't feed back into what it measures.
   const viewportRef = useRef<HTMLDivElement>(null);
-  const [fit, setFit] = useState<{ rows: number; dense: boolean }>({ rows: MIN_ROWS, dense: false });
+  const [fit, setFit] = useState<{ rows: number; dense: boolean; narrow: boolean }>({ rows: MIN_ROWS, dense: false, narrow: false });
   useEffect(() => {
     const el = viewportRef.current;
     if (!el) return;
     const measure = () => {
       const avail = el.clientHeight;
       if (avail <= 0) return; // hidden (display:none) — keep the last real fit
-      const dense = avail < DENSE_MAX_HEIGHT;
+      const narrow = el.clientWidth < NARROW_MAX_WIDTH;
+      const dense = narrow || avail < DENSE_MAX_HEIGHT;
       const headH = el.querySelector("thead")?.getBoundingClientRect().height ?? 0;
       // The rendered row is the honest height (padding, border, whatever the
       // text wraps to); the constants only stand in before the first paint, and
@@ -249,7 +258,7 @@ export default function CountryStatsList({
         el.querySelector("tbody tr[data-country-row]")?.getBoundingClientRect().height ||
         (dense ? DENSE_ROW_H : ROW_H);
       const rows = Math.max(MIN_ROWS, Math.floor((avail - headH) / rowH));
-      setFit(prev => (prev.rows === rows && prev.dense === dense ? prev : { rows, dense }));
+      setFit(prev => (prev.rows === rows && prev.dense === dense && prev.narrow === narrow ? prev : { rows, dense, narrow }));
     };
     measure();
     const ro = new ResizeObserver(measure);
@@ -258,8 +267,11 @@ export default function CountryStatsList({
     // fit.dense re-measures once the compact scale has actually rendered (the
     // viewport's own height doesn't change, so the observer wouldn't fire);
     // the column set changes the header's height by changing where it wraps.
-  }, [fit.dense, showOutdatedMode, speciesLabel]);
+  }, [fit.dense, fit.narrow, showOutdatedMode, speciesLabel]);
   const pageSize = fit.rows;
+  const narrow = fit.narrow;
+  /** The "# Needs Updating" count column: not in the narrow form. */
+  const showOutdatedCount = showOutdatedMode && !narrow;
   const dense = fit.dense;
 
   const regionCodes = useMemo(
@@ -326,7 +338,7 @@ export default function CountryStatsList({
   }
 
   const openFilterConfig = openFilterKey ? filterConfigs[openFilterKey] : null;
-  const cellPad = dense ? "px-2 py-1" : "px-3 py-2";
+  const cellPad = narrow ? "px-1.5 py-1" : dense ? "px-2 py-1" : "px-3 py-2";
 
   return (
     <div className="flex-1 min-h-0 flex flex-col rounded-lg border border-zinc-200 dark:border-zinc-800">
@@ -344,13 +356,14 @@ export default function CountryStatsList({
         <table className={`w-full table-fixed border-collapse ${dense ? "text-xs" : "text-sm"}`}>
           <thead className="sticky top-0 bg-zinc-50 dark:bg-zinc-900 border-b border-zinc-200 dark:border-zinc-800 z-10">
             <tr>
-              <SortHeader label={placeKind === "ocean" ? "FAO area" : "Country"} active={sortKey === "name"} dir={sortDir} align="left" dense={dense} widthClass={showOutdatedMode ? "w-[28%]" : "w-1/2"} onClick={() => toggleSort("name")} />
+              <SortHeader label={placeKind === "ocean" ? "FAO area" : "Country"} active={sortKey === "name"} dir={sortDir} align="left" dense={dense} narrow={narrow} widthClass={!showOutdatedMode ? "w-1/2" : narrow ? "w-[36%]" : "w-[28%]"} onClick={() => toggleSort("name")} />
               <SortHeader
                 label={speciesLabel}
                 active={sortKey === "species"}
                 dir={sortDir}
                 dense={dense}
-                widthClass={showOutdatedMode ? "w-[24%]" : "w-1/2"}
+                narrow={narrow}
+                widthClass={!showOutdatedMode ? "w-1/2" : narrow ? "w-[32%]" : "w-[24%]"}
                 onClick={() => toggleSort("species")}
                 filterButton={
                   <FilterIconButton
@@ -360,7 +373,7 @@ export default function CountryStatsList({
                   />
                 }
               />
-              {showOutdatedMode && (
+              {showOutdatedCount && (
                 <SortHeader
                   label="# Needs Updating"
                   active={sortKey === "outdated"}
@@ -383,7 +396,8 @@ export default function CountryStatsList({
                   active={sortKey === "percentOutdated"}
                   dir={sortDir}
                   dense={dense}
-                  widthClass="w-[24%]"
+                  narrow={narrow}
+                  widthClass={narrow ? "w-[32%]" : "w-[24%]"}
                   onClick={() => toggleSort("percentOutdated")}
                   filterButton={
                     <FilterIconButton
@@ -413,7 +427,7 @@ export default function CountryStatsList({
                     <span className="block truncate" title={row.name}>{row.name}</span>
                   </td>
                   <td className={`${cellPad} text-right tabular-nums text-zinc-700 dark:text-zinc-300 whitespace-nowrap`}>{row.species.toLocaleString()}</td>
-                  {showOutdatedMode && (
+                  {showOutdatedCount && (
                     <td className={`${cellPad} text-right tabular-nums text-zinc-700 dark:text-zinc-300 whitespace-nowrap`}>{row.outdated.toLocaleString()}</td>
                   )}
                   {showOutdatedMode && (
@@ -424,7 +438,7 @@ export default function CountryStatsList({
             })}
             {sorted.length === 0 && (
               <tr>
-                <td colSpan={showOutdatedMode ? 4 : 2} className="px-2 py-8 text-center text-zinc-400 text-sm">
+                <td colSpan={!showOutdatedMode ? 2 : narrow ? 3 : 4} className="px-2 py-8 text-center text-zinc-400 text-sm">
                   No data
                 </td>
               </tr>

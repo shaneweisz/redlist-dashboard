@@ -10,7 +10,7 @@ describe("paneSizes", () => {
     expect(paneSizes(true)).toEqual({ charts: "narrow", species: "narrow", one: "large" });
   });
 
-  it("keeps the charts a narrow column either way", () => {
+  it("keeps the charts a narrow column either way, unless expanded", () => {
     expect(paneSizes(false).charts).toBe("narrow");
     expect(paneSizes(true).charts).toBe("narrow");
   });
@@ -18,6 +18,22 @@ describe("paneSizes", () => {
   it("always has exactly one large pane", () => {
     for (const open of [false, true]) {
       expect(Object.values(paneSizes(open)).filter((s) => s === "large")).toHaveLength(1);
+    }
+  });
+});
+
+describe("paneSizes with the charts expanded", () => {
+  it("gives the charts the room and narrows the list", () => {
+    expect(paneSizes(false, true)).toEqual({ charts: "large", species: "narrow", one: "absent" });
+  });
+
+  it("still gives an open species the room", () => {
+    expect(paneSizes(true, true)).toEqual({ charts: "narrow", species: "narrow", one: "large" });
+  });
+
+  it("always has exactly one large pane", () => {
+    for (const open of [false, true]) {
+      expect(Object.values(paneSizes(open, true)).filter((s) => s === "large")).toHaveLength(1);
     }
   });
 });

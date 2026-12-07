@@ -124,6 +124,14 @@ export const TABLE_NUMBER_LINK = "text-zinc-700 dark:text-zinc-300 underline dec
 
 /** The Realm / Movement / Trend cards: a row of chips beside the title. */
 export const CHIP_CARD = "flex items-center gap-2 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3";
+/** In a narrow column: the title above its chips, not beside them. */
+export const CHIP_CARD_COMPACT = "flex flex-col gap-1.5 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3";
+
+/** Whether the filter cards are drawn in a narrow column (the panes' charts
+ *  pane), where a card has about 260px: set by FilterCharts, read by cards
+ *  that size themselves for a wider page. */
+export const CompactChartsContext = React.createContext(false);
+export const useCompactCharts = () => React.useContext(CompactChartsContext);
 
 export const CHIP_CARD_TITLE = "text-sm font-semibold text-zinc-900 dark:text-zinc-100 shrink-0 w-20";
 

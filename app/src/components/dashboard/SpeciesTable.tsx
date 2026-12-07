@@ -18,7 +18,8 @@ import { SpeciesRow } from "@/components/dashboard/SpeciesRow";
 
 /** The species list: name search, starred toggle and (without the Filters
  *  column) the active filters above it, the sortable table, the pager. */
-/** `condensed`: the list alone (photo, name, category) with a small pager,
+/** `condensed`: the list alone (photo, name, category, year, GBIF total)
+ *  under sortable headings, with a small pager,
  *  for a narrow pane or beside the triage. */
 export function SpeciesTable({ condensed = false }: { condensed?: boolean } = {}) {
   const {
@@ -58,11 +59,37 @@ export function SpeciesTable({ condensed = false }: { condensed?: boolean } = {}
             <div className="flex items-center justify-center py-12"><Spinner className="h-6 w-6" /></div>
           ) : (
             <table className="w-full table-fixed text-sm">
-              <colgroup><col />{!isNewAssessments && <col className="w-14" />}</colgroup>
+              <colgroup><col />{!isNewAssessments && <col className="w-11" />}<col className="w-11" /><col className="w-14" /></colgroup>
+              {/* The same sorts and name filter as the full table's headings. */}
+              <thead className="sticky top-0 z-10 bg-zinc-50 dark:bg-zinc-800 text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 select-none">
+                <tr className="border-b border-zinc-200 dark:border-zinc-700">
+                  <th className="px-2 py-1.5 text-left font-normal">
+                    <DebouncedSearchInput
+                      onSearch={handleSearch}
+                      initialValue={searchFilter}
+                      placeholder="Species: filter by name..."
+                      className="w-full px-2 py-1 rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 placeholder-zinc-500 dark:placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-zinc-400 dark:focus:ring-zinc-500 text-xs"
+                    />
+                  </th>
+                  {!isNewAssessments && (
+                    <th className="px-1 py-1.5 text-center cursor-pointer hover:text-zinc-900 dark:hover:text-zinc-100" title="Sort by category" onClick={(e) => handleSort("category", e)}>
+                      Cat. <SortIndicator field="category" />
+                    </th>
+                  )}
+                  <th className="px-1 py-1.5 text-right cursor-pointer hover:text-zinc-900 dark:hover:text-zinc-100 whitespace-nowrap"
+                    title={isNewAssessments ? "Sort by the year described" : "Sort by assessment date"}
+                    onClick={(e) => handleSort(isNewAssessments ? "describedYear" : "year", e)}>
+                    Year <SortIndicator field={isNewAssessments ? "describedYear" : "year"} />
+                  </th>
+                  <th className="pl-1 pr-2 py-1.5 text-right cursor-pointer hover:text-zinc-900 dark:hover:text-zinc-100 whitespace-nowrap" title="Sort by total GBIF records" onClick={(e) => handleSort("totalGbif", e)}>
+                    GBIF <SortIndicator field="totalGbif" />
+                  </th>
+                </tr>
+              </thead>
               <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
                 {paginatedSpecies.map((s) => <SpeciesRow key={s.species_key} s={s} condensed />)}
                 {totalFiltered === 0 && !speciesLoading && (
-                  <tr><td colSpan={2} className="px-4 py-8 text-center text-zinc-500">No species found</td></tr>
+                  <tr><td colSpan={4} className="px-4 py-8 text-center text-zinc-500">No species found</td></tr>
                 )}
               </tbody>
             </table>

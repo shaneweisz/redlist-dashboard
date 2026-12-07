@@ -6,7 +6,7 @@ import { chartControlClass } from "@/components/redlist/chart-controls";
 
 import { HoverTooltip } from "@/components/redlist/tooltips";
 import { type Species } from "@/lib/dashboard/values";
-import { FilterBarChart, SINGLE_EMPTY, STATIC_TAG, Spinner } from "@/components/dashboard/parts";
+import { FilterBarChart, SINGLE_EMPTY, STATIC_TAG, Spinner, useCompactCharts } from "@/components/dashboard/parts";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 
 // Taxonomic differences from Catalogue of Life — the SSC-group view's "No 1:1 CoL
@@ -23,6 +23,7 @@ export function GbifMatchCard() {
     assessedSpecies, barHover, isSingleSpecies, matchTally, selectedMatch, setMatch, singleSpecies,
     speciesLoading,
   } = useDashboard();
+  const compact = useCompactCharts();
   const loading = speciesLoading && assessedSpecies.length === 0;
   const bars = MATCH_BARS.filter(b => (matchTally.counts[b.key] ?? 0) > 0 || selectedMatch.has(b.key));
   const barData = bars.map(b => ({ code: b.label, rawCode: b.key, count: matchTally.counts[b.key] ?? 0,
@@ -38,7 +39,7 @@ export function GbifMatchCard() {
     : [];
   return (
     <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3 flex flex-col">
-      <div className="flex items-center justify-between gap-2 mb-1 min-h-[24px]">
+      <div className={`flex items-center justify-between mb-1 min-h-[24px] ${compact ? "flex-wrap gap-x-2 gap-y-1" : "gap-2"}`}>
         <span className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 flex items-center gap-1">
           GBIF matching reconciliation
           <HoverTooltip text="GBIF counts records by Catalogue of Life (CoL) name. Exact: the Red List name appears once in CoL, accepted or as a synonym of one species. The bars show every other case. Whether CoL agrees with the Red List's taxonomy is the other card's question.">
@@ -86,7 +87,7 @@ export function GbifMatchCard() {
                   <span className="font-semibold" style={{ color: g === "flagged" ? GROUP_COLOR.flagged : undefined }}>{GROUP_TITLE[g].title}</span>
                   <span>: {GROUP_TITLE[g].sub}</span>
                 </div>
-                <div style={{ height: Math.max(30, rows.length * 24) }}>
+                <div style={{ height: Math.max(30, rows.length * (compact ? 34 : 24)) }}>
                   <FilterBarChart
                     data={rows}
                     dataKey="code"
@@ -106,8 +107,8 @@ export function GbifMatchCard() {
                       return k ? (s: Species) => matchesMatchFilter(s, new Set([k])) : null;
                     })}
                     barColor={GROUP_COLOR[g]}
-                    yAxisWidth={190}
-                    rightMargin={60}
+                    yAxisWidth={compact ? 132 : 190}
+                    rightMargin={compact ? 40 : 60}
                     labelFormatter={(short: string) => short}
                   />
                 </div>

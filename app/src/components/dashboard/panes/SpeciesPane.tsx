@@ -15,9 +15,9 @@ function useHasTriage(): boolean {
 /** The species pane's Table | Triage switch, in the bar: there while the
  *  pane has the room for either (no species open). */
 export function SpeciesViewSwitch() {
-  const { selectedSpeciesKey, setSpeciesView, speciesView } = useDashboard();
+  const { chartsExpanded, selectedSpeciesKey, setSpeciesView, speciesView } = useDashboard();
   const hasTriage = useHasTriage();
-  if (selectedSpeciesKey != null || !hasTriage) return null;
+  if (selectedSpeciesKey != null || chartsExpanded || !hasTriage) return null;
   return (
     <div role="radiogroup" aria-label="Show the species as" className={CHART_SEGMENTED_CLASS}>
       {(["table", "triage"] as const).map((view) => (
@@ -44,7 +44,7 @@ export function SpeciesPaneBody({ shown }: { shown: PaneShown }) {
           onMouseLeave={() => { triagePointerInRef.current = false; }}>
           <TriagePanel />
         </div>
-        <div className="w-[19rem] shrink-0 min-h-0 border-l border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900">
+        <div className="w-[21rem] shrink-0 min-h-0 border-l border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900">
           <SpeciesTable condensed />
         </div>
       </div>

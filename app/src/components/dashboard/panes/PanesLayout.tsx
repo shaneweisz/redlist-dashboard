@@ -1,5 +1,6 @@
 "use client";
 
+import { LuMaximize2, LuMinimize2 } from "react-icons/lu";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { TaxonHeader } from "@/components/dashboard/TaxonHeader";
 import { FilterCharts } from "@/components/dashboard/FilterCharts";
@@ -11,6 +12,8 @@ import { OneSpeciesBody, OneSpeciesHeader } from "@/components/dashboard/panes/O
 
 /** A narrow pane's column: a readable list at the least, a little more on a wide screen. */
 const NARROW = "clamp(18.75rem, 19vw, 23rem)";
+/** The species list as a column: room for a name, category, year and GBIF total. */
+const LIST = "clamp(21rem, 25vw, 26rem)";
 
 /**
  * The dashboard as three panes, broad to specific: the charts that filter
@@ -20,32 +23,40 @@ const NARROW = "clamp(18.75rem, 19vw, 23rem)";
  * where the pane is narrow.
  */
 export function PanesLayout() {
-  const { selectedSpeciesKey } = useDashboard();
+  const { chartsExpanded, selectedSpeciesKey, setChartsExpanded } = useDashboard();
   const slots: PaneSlot[] = [
     {
       id: "charts",
       label: "Charts",
       narrowWidth: NARROW,
-      render: () => (
-        <div className="p-2 space-y-2">
-          <TaxonHeader compact />
-          <FilterCharts compact />
+      render: (shown) => (
+        <div className={`relative ${shown === "narrow" ? "p-2 space-y-2" : "p-4 space-y-3"}`}>
+          {/* No title row to hold it: the control sits in the header card's corner. */}
+          <button type="button" onClick={() => setChartsExpanded(!chartsExpanded)}
+            aria-pressed={chartsExpanded}
+            title={chartsExpanded ? "Collapse the charts to a column" : "Expand the charts"}
+            aria-label={chartsExpanded ? "Collapse the charts to a column" : "Expand the charts"}
+            className={`absolute z-10 ${shown === "narrow" ? "top-3.5 right-3.5" : "top-6 right-6"} p-1 rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800`}>
+            {chartsExpanded ? <LuMinimize2 className="w-3.5 h-3.5" aria-hidden /> : <LuMaximize2 className="w-3.5 h-3.5" aria-hidden />}
+          </button>
+          <TaxonHeader compact={shown === "narrow"} />
+          <FilterCharts compact={shown === "narrow"} />
         </div>
       ),
     },
     {
       id: "species",
       label: "Species",
-      narrowWidth: NARROW,
+      narrowWidth: LIST,
       render: (shown) => <SpeciesPaneBody shown={shown} />,
     },
     {
       id: "one",
       label: "Species detail",
-      narrowWidth: NARROW,
+      narrowWidth: LIST,
       header: <OneSpeciesHeader />,
       render: () => <OneSpeciesBody />,
     },
   ];
-  return <PanesShell bar={<PanesBar />} sizes={paneSizes(selectedSpeciesKey != null)} slots={slots} />;
+  return <PanesShell bar={<PanesBar />} sizes={paneSizes(selectedSpeciesKey != null, chartsExpanded)} slots={slots} />;
 }

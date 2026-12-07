@@ -6,7 +6,7 @@ import { ChartChip, chartControlClass } from "@/components/redlist/chart-control
 
 import { chipSelection, type Species } from "@/lib/dashboard/values";
 import {
-  CHIP_CARD, CHIP_CARD_TITLE, FilterBarChart, MOVEMENT_CHIPS, REALM_CHIPS, Spinner, TREND_CHIPS,
+  CHIP_CARD, CHIP_CARD_COMPACT, CHIP_CARD_TITLE, FilterBarChart, MOVEMENT_CHIPS, REALM_CHIPS, Spinner, TREND_CHIPS,
 } from "@/components/dashboard/parts";
 import { MoreFiltersTriageCard } from "@/components/dashboard/Triage";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
@@ -77,7 +77,7 @@ export function MoreFilters({ compact = false }: { compact?: boolean } = {}) {
             single-select chips (cmd/ctrl-click adds to the selection). */}
         <div className={`grid grid-cols-1 ${compact ? "" : "md:grid-cols-3"} gap-3`}>
           {/* Realm */}
-          <div className={CHIP_CARD}>
+          <div className={compact ? CHIP_CARD_COMPACT : CHIP_CARD}>
             <span className={CHIP_CARD_TITLE}>Realm</span>
             <div className="flex flex-wrap gap-1" onMouseLeave={hoverLeave}>
               {speciesLoading && assessedSpecies.length === 0 ? (
@@ -101,7 +101,7 @@ export function MoreFilters({ compact = false }: { compact?: boolean } = {}) {
 
           {/* Movement Patterns */}
           {!isNewAssessments && (
-            <div className={CHIP_CARD}>
+            <div className={compact ? CHIP_CARD_COMPACT : CHIP_CARD}>
               <span className={CHIP_CARD_TITLE}>Movement</span>
               <div className="flex flex-wrap gap-1" onMouseLeave={hoverLeave}>
                 {speciesLoading && assessedSpecies.length === 0 ? (
@@ -130,7 +130,7 @@ export function MoreFilters({ compact = false }: { compact?: boolean } = {}) {
           )}
 
           {/* Trend */}
-          <div className={CHIP_CARD}>
+          <div className={compact ? CHIP_CARD_COMPACT : CHIP_CARD}>
             <span className={CHIP_CARD_TITLE}>Trend</span>
             <div className="flex flex-wrap gap-1" onMouseLeave={hoverLeave}>
               {speciesLoading && assessedSpecies.length === 0 ? (
