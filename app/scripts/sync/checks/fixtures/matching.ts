@@ -44,6 +44,9 @@ const NOVEMBER_12: Versions = NOVEMBER_2026;
  */
 const DECEMBER_2026: Versions = { redlist: "2026-1", col: "COL26.10 XR", snapshot: "2026-12-01" };
 
+/** The Red List's 2026-2 release, on the same CoL release and snapshot. */
+const REDLIST_2026_2: Versions = { redlist: "2026-2", col: "COL26.10 XR", snapshot: "2026-12-01" };
+
 export interface MatchCase {
   name: string;
   /** The Red List's authority for it: with the name, which species the case is about. */
@@ -297,12 +300,20 @@ export const MATCHING_CASES: MatchCase[] = [
     expect: { linkedTo: "Sasia africana", hasRecords: true, neListed: { "Sasia africana": false } },
   },
   {
-    name: "Andropogon virginicus",
-    authority: "L.",
-    why: "Has an ambiguous synonym in CoL; the breakdown once reported it under whichever target the scan reached first. Update (2026-12, COL26.10 XR): CoL dropped the accepted Andropogon virginicus L.; the L. synonym leads to Anatherum virginicum, which the citation picks over Trinius's ambiguous synonym.",
+    name: "Anatherum virginicum",
+    authority: "(L.) Spreng.",
+    why: "Was Andropogon virginicus L., which has an ambiguous synonym in CoL; the breakdown once reported it under whichever target the scan reached first. Update (2026-12, COL26.10 XR): CoL dropped the accepted Andropogon virginicus L.; the L. synonym leads to Anatherum virginicum, which the citation picked over Trinius's ambiguous synonym. Update (2026-12, Red List 2026-2): the Red List renamed it Anatherum virginicum, CoL's name, so it links exactly; Trinius's Andropogon virginicus, a Red List synonym CoL files under it, counts as part of it (one record).",
     source: "col-breakdown.ts syn_in_checklist",
-    confirmed: DECEMBER_2026,
-    expect: { linkedTo: "Anatherum virginicum", hasRecords: true, doubts: [], rules: ["exact, homonym, author decides", "other group"] },
+    confirmed: REDLIST_2026_2,
+    expect: { linkedTo: "Anatherum virginicum", hasRecords: true, doubts: ["synonym filed elsewhere"], rules: ["exact, duplicate in CoL", "Red List synonym, filed elsewhere"] },
+  },
+  {
+    name: "Akodon boliviensis",
+    authority: "Meyen, 1833",
+    why: "CoL holds the name twice: Meyen's accepted species and a synonym under Akodon polopi (described 2010). The author picks Meyen's; the copy under A. polopi is an other group, a note, and A. polopi, assessed itself, keeps its own records. Took over the other-group case from Andropogon virginicus when the Red List renamed that one to CoL's name in 2026-2.",
+    source: "link/assessment-link.ts (other_group)",
+    confirmed: REDLIST_2026_2,
+    expect: { linkedTo: "Akodon boliviensis", linkedAuthorship: "Meyen, 1833", hasRecords: true, doubts: [], rules: ["exact, homonym, author decides", "other group"] },
   },
 
   // ── Two organisms that look alike ──────────────────────────────────────────
@@ -638,12 +649,12 @@ export const MATCHING_CASES: MatchCase[] = [
   },
   // ── One case per link rule: each rule a build applies needs one (check-fixtures.ts uncoveredRules) ──
   {
-    name: "Charadrius nivosus",
+    name: "Anarhynchus nivosus",
     authority: "(Cassin, 1858)",
-    why: "CoL holds the snowy plover twice, as Charadrius and Anarhynchus nivosus (Cassin, 1858), two accepted species, and the Red List lists neither as the other's synonym. A rule counted the same epithet and dated author in one family under another genus as one organism; the agent audit (2026-11-12) found it wrong for 7 of 20 (Atractus / Apostolepis collaris, both Peracca, 1897, are two snakes), so it was dropped: nothing direct says the two are one, so Anarhynchus nivosus's 196,733 records no longer count for the plover. That copy is outside CoL's curated core, so it isn't listed as unassessed either.",
+    why: "CoL holds the snowy plover twice, as Charadrius and Anarhynchus nivosus (Cassin, 1858), two accepted species, and the Red List lists neither as the other's synonym. A rule counted the same epithet and dated author in one family under another genus as one organism; the agent audit (2026-11-12) found it wrong for 7 of 20 (Atractus / Apostolepis collaris, both Peracca, 1897, are two snakes), so it was dropped: nothing direct says the two are one, so Anarhynchus nivosus's 196,733 records no longer counted for the plover. That copy is outside CoL's curated core, so it isn't listed as unassessed either. Update (2026-12, Red List 2026-2): the Red List renamed it Anarhynchus nivosus with Charadrius nivosus as its synonym, so it links exactly and both copies count, through the Red List's own synonym rather than a rule.",
     source: "link/select.ts (no rule for another genus)",
-    confirmed: NOVEMBER_12,
-    expect: { linkedTo: "Charadrius nivosus", maxRecords: 100_000, neListed: { "Anarhynchus nivosus": false }, rules: ["exact, unique"] },
+    confirmed: REDLIST_2026_2,
+    expect: { linkedTo: "Anarhynchus nivosus", hasRecords: true, neListed: { "Anarhynchus nivosus": false, "Charadrius nivosus": false }, rules: ["exact, unique", "CoL duplicate, Red List synonym"] },
   },
   {
     name: "Turraeanthus africana",

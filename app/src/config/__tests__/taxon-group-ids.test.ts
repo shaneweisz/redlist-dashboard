@@ -1,5 +1,5 @@
 /**
- * The 28 Table 1a group ids are written in several places, each for a reason
+ * The 29 Table 1a group ids are written in several places, each for a reason
  * (IUCN's lineage rule, CoL's lineage rule, the tree, the display groups, the
  * GBIF keys). Nothing derives one from another, so this asserts they name the
  * same groups: a group added to or renamed in one place fails here until the
@@ -24,8 +24,8 @@ const GROUPS = sorted(TAXA_DEFINITIONS.map((t) => t.id));
 
 describe("the Table 1a group ids", () => {
   it("are 28, each defined once", () => {
-    expect(TAXA_DEFINITIONS).toHaveLength(28);
-    expect(GROUPS).toHaveLength(28);
+    expect(TAXA_DEFINITIONS).toHaveLength(29);
+    expect(GROUPS).toHaveLength(29);
   });
 
   it("are the groups the CoL lineage rule assigns unassessed species to, plus 'other'", () => {
@@ -36,7 +36,7 @@ describe("the Table 1a group ids", () => {
 
   it("are the taxonomy tree's taxon groups", () => {
     expect(sorted(ALL_TAXON_GROUPS)).toEqual(GROUPS);
-    expect(ALL_TAXON_GROUPS).toHaveLength(28);
+    expect(ALL_TAXON_GROUPS).toHaveLength(29);
     // Every node's filter draws from them, and between them the nodes use them all.
     const used = new Set<string>();
     const walk = (n: TaxonomyNode) => { for (const g of n.filter.taxonGroups) used.add(g); n.children?.forEach(walk); };

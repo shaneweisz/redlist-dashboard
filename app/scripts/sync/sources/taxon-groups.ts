@@ -9,7 +9,7 @@
  * mosses = note 8; ferns & allies = note 9; brown algae = Phaeophyceae (the
  * brown seaweeds, not all Ochrophytina, which includes diatoms). Evaluated top
  * down: specific groups before the animalia/kingdom catch-alls. Anything
- * outside the 28 groups is 'other' and isn't surfaced.
+ * outside the 29 groups is 'other' and isn't surfaced.
  *
  * Expects lowercased lineage columns kingdom, phylum, class_name, order_name.
  */
@@ -43,5 +43,6 @@ export const TAXON_GROUP_CASE = `
     WHEN phylum = 'rhodophyta' THEN 'red_algae'
     WHEN kingdom = 'fungi' THEN 'mushrooms'
     WHEN class_name = 'phaeophyceae' THEN 'brown_algae'
+    WHEN class_name = 'myxomycetes' THEN 'slime_moulds'
     ELSE 'other'
   END`;

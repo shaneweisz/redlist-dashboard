@@ -286,8 +286,8 @@ describe("getTaxonGroupsForNode", () => {
     expect(groups).toContain("crustaceans");
   });
 
-  it("returns all 28 groups for 'all'", async () => {
-    expect(getTaxonGroupsForNode("all").length).toBe(28);
+  it("returns all 29 groups for 'all'", async () => {
+    expect(getTaxonGroupsForNode("all").length).toBe(29);
   });
 });
 
@@ -1327,14 +1327,14 @@ describe("default view taxon group coverage", () => {
     }
   });
 
-  it("all 28 Table 1a taxon groups are covered by exactly one default view root", async () => {
+  it("all 29 Table 1a taxon groups are covered by exactly one default view root", async () => {
     const allTaxonGroups = new Set<string>();
     for (const rootId of defaultRoots) {
       for (const group of findNode(rootId)!.filter.taxonGroups) {
         allTaxonGroups.add(group);
       }
     }
-    expect(allTaxonGroups.size).toBe(28);
+    expect(allTaxonGroups.size).toBe(29);
   });
 
   it("brown_algae is in fungi, not plantae", async () => {

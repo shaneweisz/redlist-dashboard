@@ -17,7 +17,7 @@ export interface RedlistQuery {
 export interface Taxon {
   id: string;
   name: string;
-  /** Catalogue of Life kingdom key: N=Animalia, C=Chromista, F=Fungi, P=Plantae. */
+  /** Catalogue of Life kingdom key: N=Animalia, C=Chromista, F=Fungi, P=Plantae, Z=Protozoa. */
   kingdomKey: string;
   redlist: RedlistQuery[];
 }
@@ -44,7 +44,7 @@ const OTHER_INSECT_ORDERS_REDLIST = [
 // TAXA
 // =============================================================================
 
-/** The 28 groups, in Table 1a order. */
+/** The 29 groups, in Table 1a order. */
 export const TAXA_DEFINITIONS: Taxon[] = [
   // ── Vertebrates ──
   {
@@ -119,7 +119,7 @@ export const TAXA_DEFINITIONS: Taxon[] = [
     // starts using those class names. Missing THEOCOSTRACA silently dropped 2
     // barnacle species (Armatobalanus nefrens, Menesiniella aquila) from every
     // crustaceans fetch.
-    redlist: [{ filterColumn: "class_name", filterValues: ["MALACOSTRACA", "MAXILLOPODA", "BRANCHIOPODA", "OSTRACODA", "HEXANAUPLIA", "THEOCOSTRACA"] }],
+    redlist: [{ filterColumn: "class_name", filterValues: ["MALACOSTRACA", "MAXILLOPODA", "BRANCHIOPODA", "OSTRACODA", "HEXANAUPLIA", "THEOCOSTRACA", "THECOSTRACA"] }],
   },
   {
     id: "arachnids", name: "Arachnids", kingdomKey: "N",
@@ -142,12 +142,12 @@ export const TAXA_DEFINITIONS: Taxon[] = [
     redlist: [
       // Non-coral Anthozoa (filtered by order to separate from corals in class ANTHOZOA)
       { filterColumn: "order_name", filterValues: [
-        "ACTINIARIA", "ZOANTHARIA", "PENICILLARIA", "MALACALCYONCAEA", "SCLERALCYONACEA",
+        "ACTINIARIA", "ZOANTHARIA", "PENICILLARIA", "MALACALCYONCAEA", "MALACALCYONACEA", "SCLERALCYONACEA",
       ] },
       { filterColumn: "class_name", filterValues: [
         "HOLOTHUROIDEA", "CLITELLATA", "DIPLOPODA", "COLLEMBOLA", "CHILOPODA",
         "DEMOSPONGIAE", "HEXACTINELLIDA", "HYDROZOA", "NEMERTEA",
-        "ASTEROIDEA", "CALCAREA", "POLYCHAETA", "TURBELLARIA", "ECHINOIDEA",
+        "ASTEROIDEA", "CALCAREA", "POLYCHAETA", "TURBELLARIA", "ECHINOIDEA", "CRINOIDEA",
       ] },
     ],
   },
@@ -186,6 +186,11 @@ export const TAXA_DEFINITIONS: Taxon[] = [
   {
     id: "brown_algae", name: "Brown Algae", kingdomKey: "C",
     redlist: [{ filterColumn: "phylum_name", filterValues: ["HETEROKONTOPHYTA"] }],
+  },
+  {
+    // Table 1a note 12: plasmodial slime moulds, class Myxogastrea (Myxomycetes in CoL).
+    id: "slime_moulds", name: "Slime Moulds", kingdomKey: "Z",
+    redlist: [{ filterColumn: "class_name", filterValues: ["MYXOGASTREA"] }],
   },
 ];
 
