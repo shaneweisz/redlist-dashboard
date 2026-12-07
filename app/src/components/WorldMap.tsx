@@ -209,6 +209,12 @@ interface WorldMapProps {
 
 const DEFAULT_CENTER: [number, number] = [10, 10];
 const DEFAULT_ZOOM = 1.5;
+/** Which events move the map: a drag, a touch, and a pinch (wheel + ctrlKey). */
+const ZOOM_EVENT_FILTER = (e: Event) => {
+  const m = e as MouseEvent;
+  if (e.type === "wheel") return m.ctrlKey;
+  return e.type !== "dblclick" && !m.ctrlKey && !m.button;
+};
 const MIN_ZOOM = 1.0;
 const MAX_ZOOM = 8.0;
 
@@ -775,11 +781,12 @@ function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomput
             zoom={zoom}
             minZoom={MIN_ZOOM}
             maxZoom={MAX_ZOOM}
-            // The wheel and a double click do not zoom: the map sits in a page
+            // A scroll and a double click do not zoom: the map sits in a page
             // (or a pane) that scrolls, and a scroll passing over it kept
-            // zooming it by accident. The + and − buttons zoom; a drag still
-            // pans, and two fingers still pinch on a touch screen.
-            filterZoomEvent={(e) => e.type !== "wheel" && e.type !== "dblclick" && !(e as MouseEvent).ctrlKey && !(e as MouseEvent).button}
+            // zooming it by accident. A pinch does (on a trackpad it arrives
+            // as a wheel event with ctrlKey, and unhandled it would zoom the
+            // whole page), as do the + and − buttons; a drag pans.
+            filterZoomEvent={ZOOM_EVENT_FILTER}
             onMoveEnd={({ coordinates, zoom: z }) => {
               if (coordinates) setCenter(coordinates as [number, number]);
               if (z !== undefined) setZoom(z);

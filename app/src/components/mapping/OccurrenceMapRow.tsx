@@ -336,8 +336,9 @@ interface OccurrenceMapRowProps {
    *  to the two-column grid by a click: for a narrow placement, where the
    *  map needs the width. */
   photosRail?: boolean;
-  /** Offer the link to the fullscreen page (/mapping/<key>). Off where the
-   *  species is given the width in place. */
+  /** Offer the link to the fullscreen page (/mapping/<key>), and from it
+   *  the way back. Off where the species is given the width in place, the
+   *  fullscreen arrangement switched by `fullscreen` itself. */
   fullscreenLink?: boolean;
   /** Called once the occurrence data has loaded and there are no records to show,
    * letting the parent fall back to another tab (e.g. Catalogue of Life). */
@@ -642,8 +643,9 @@ export default function OccurrenceMapRow({
   const nearbyShown = nearbyShownGroup[Math.min(nearbyShownIndex, nearbyShownGroup.length - 1)] ?? null;
   /** Whether the legend's nearby-species list is rolled up. */
   const [nearbyLegendOpen, setNearbyLegendOpen] = useState(true);
-  /** Whether the legend itself is showing, or rolled up to its title. */
-  const [legendOpen, setLegendOpen] = useState(true);
+  /** Whether the legend itself is showing, or rolled up to its title (as it
+   *  starts: the map first, its key a click away). */
+  const [legendOpen, setLegendOpen] = useState(false);
   /**
    * The search whose ring is being dragged, and whether the pointer is over one.
    *
@@ -6709,7 +6711,7 @@ export default function OccurrenceMapRow({
                     it can be copied, opened in a new tab, and shared, and the
                     page it opens skips every dashboard query. In fullscreen the
                     same slot becomes the way out — one button, not two. */}
-                {fullscreen ? (
+                {fullscreen ? fullscreenLink && (
                   <Link
                     href={dashboardHref}
                     title="Back to this species on the dashboard"
