@@ -12,16 +12,12 @@ import { useDashboard } from "@/components/dashboard/DashboardContext";
 
 const CASE_COLOR = "#a1a1aa";
 const NONE_COLOR = "#d4d4d8";
-const FLAG_COLOR = "#d97706";
 
 // GBIF matching reconciliation: how CoL holds each Red List species, one bar per
 // case (docs/specs/matching.md, "Cases"), and the header's flagged count: the
 // species whose match has doubts. A case bar's hover says what its count is; the
-// species rows' ⚑ / ⓘ say which doubts.
-const NE_BARS = [
-  { key: "ne_candidate", label: matchLabel("ne_candidate"), color: FLAG_COLOR },
-  { key: "ne_assessed_here", label: matchLabel("ne_assessed_here"), color: CASE_COLOR },
-];
+// species rows' ⚑ / ⓘ say which doubts. Assessed species only: the card isn't
+// in the Not Evaluated view.
 
 export function GbifMatchCard() {
   const {
@@ -31,19 +27,16 @@ export function GbifMatchCard() {
   const loading = speciesLoading && assessedSpecies.length === 0;
   const count = (k: string) => matchTally.counts[k] ?? 0;
   const flaggedIn = (k: string) => matchTally.flaggedIn[k] ?? 0;
-  const bars = [
-    ...MATCH_CASES.map(c => ({ key: c.key as string, label: c.label, color: c.key === "none" || c.key === "elsewhere" ? NONE_COLOR : CASE_COLOR })),
-    ...NE_BARS,
-  ].filter(b => count(b.key) > 0 || selectedMatch.has(b.key));
+  const bars = MATCH_CASES.map(c => ({ key: c.key as string, label: c.label, color: c.key === "none" || c.key === "elsewhere" ? NONE_COLOR : CASE_COLOR }))
+    .filter(b => count(b.key) > 0 || selectedMatch.has(b.key));
   const barData = bars.map(b => ({ code: b.label, rawCode: b.key, count: count(b.key), color: b.color,
     label: flaggedIn(b.key) > 0 && flaggedIn(b.key) < count(b.key)
       ? `${count(b.key).toLocaleString()} · ⚑${flaggedIn(b.key).toLocaleString()}` : count(b.key).toLocaleString() }));
   const selectedShort = new Set(bars.filter(b => selectedMatch.has(b.key)).map(b => b.label));
   const keyFor = new Map(bars.map(b => [b.label, b.key]));
   const toggleFlagged = () => setMatch(prev => (prev.size === 1 && prev.has("flagged") ? new Set<string>() : new Set(["flagged"])));
-  const single = isSingleSpecies && singleSpecies
-    ? [...(singleSpecies.match_doubt_keys ?? []), ...(singleSpecies.match_case ? [singleSpecies.match_case] : []),
-       ...(singleSpecies.may_be_assessed?.length ? ["ne_candidate"] : []), ...(singleSpecies.assessed_here?.length ? ["ne_assessed_here"] : [])]
+  const single: string[] = isSingleSpecies && singleSpecies
+    ? [...(singleSpecies.match_doubt_keys ?? []), ...(singleSpecies.match_case ? [singleSpecies.match_case] : [])]
     : [];
   return (
     <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3 flex flex-col">
@@ -72,7 +65,7 @@ export function GbifMatchCard() {
         <div style={{ height: 120 }} className="flex flex-col items-center justify-center gap-2 text-center px-2">
           {single.length > 0 ? (
             <div className="flex flex-wrap justify-center gap-1">
-              {single.map(k => <span key={k} className={STATIC_TAG}>{k.startsWith("f_") || k === "ne_candidate" ? "⚑ " : ""}{matchLabel(k)}</span>)}
+              {single.map(k => <span key={k} className={STATIC_TAG}>{k.startsWith("f_") ? "⚑ " : ""}{matchLabel(k)}</span>)}
             </div>
           ) : (
             <span className={SINGLE_EMPTY}>No match data</span>
