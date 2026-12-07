@@ -21,6 +21,7 @@ export default function PhotoCredit({
   iconSize = 16,
   expandSrc,
   caption,
+  iconAlways = false,
 }: {
   credit: string | null | undefined;
   children: React.ReactNode;
@@ -31,6 +32,9 @@ export default function PhotoCredit({
   expandSrc?: string | null;
   /** A line under the larger version, above its credit (e.g. the species' name). */
   caption?: React.ReactNode;
+  /** Show the © without waiting for a hover: on an enlarged photo, where it
+   *  is the only sign of the credit. */
+  iconAlways?: boolean;
 }) {
   const { anchorRef: photoRef, popRef: bigRef, open: bigOpen, style: bigStyle, toggle: toggleBig } = useAnchoredPopover<HTMLButtonElement, HTMLSpanElement>(288);
   const [open, setOpen] = useState(false);
@@ -73,9 +77,11 @@ export default function PhotoCredit({
       {bigOpen && bigStyle && typeof document !== "undefined" && createPortal(
         <span ref={bigRef} style={bigStyle} onClick={(e) => e.stopPropagation()}
           className="block rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-1 shadow-2xl">
-          <img src={expandSrc} alt="" className="block w-full h-auto min-h-24 max-h-[min(20rem,45vh)] object-contain rounded bg-zinc-100 dark:bg-zinc-800" />
-          {caption && <span className="block px-1 pt-1 text-xs text-zinc-700 dark:text-zinc-300">{caption}</span>}
-          {credit && <span className="block px-1 py-0.5 text-[10px] leading-snug text-zinc-500 dark:text-zinc-400">{credit}</span>}
+          {/* The credit stays behind its ©, in the photo's corner, as on the photo itself. */}
+          <PhotoCredit credit={credit} className="!block" iconSize={18} iconAlways>
+            <img src={expandSrc} alt="" className="block w-full h-auto min-h-24 max-h-[min(20rem,45vh)] object-contain rounded bg-zinc-100 dark:bg-zinc-800" />
+          </PhotoCredit>
+          {caption && <span className="block px-1 pt-1 pb-0.5 text-xs text-zinc-700 dark:text-zinc-300">{caption}</span>}
         </span>,
         document.body
       )}
@@ -112,7 +118,7 @@ export default function PhotoCredit({
         // On touchscreens it's always visible (no hover to reveal it), so it's
         // shrunk and faded there to sit quietly on the photo.
         className={`absolute bottom-0.5 right-0.5 flex origin-bottom-right items-center justify-center rounded-full bg-black/60 text-white leading-none cursor-pointer transition-opacity hover:bg-black/80 [@media(hover:none)]:scale-75 [@media(hover:none)]:bg-black/40 ${
-          open ? "opacity-100" : "opacity-0 group-hover/credit:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-60"
+          open || iconAlways ? "opacity-100" : "opacity-0 group-hover/credit:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-60"
         }`}
       >
         ©

@@ -4,6 +4,7 @@ import { useState, useRef } from "react";
 import { createPortal } from "react-dom";
 import { formatLicense } from "@/lib/image-credit";
 import { useAnchoredPopover } from "@/hooks/useAnchoredPopover";
+import PhotoCredit from "@/components/PhotoCredit";
 
 export interface InatObservation {
   url: string;
@@ -119,8 +120,8 @@ function getMediumUrl(url: string): string {
 /**
  * An iNaturalist observation's photo as a thumbnail. Clicked (its cursor a
  * magnifier), it opens larger beside it, through a portal, with the
- * observation's date, observer, place and licence and a link to it on
- * iNaturalist; nothing opens on hover. `onHover` / `onLeave` are the
+ * observation's date, observer and place, a link to it on iNaturalist, and
+ * its credit behind a © in the photo's corner; nothing opens on hover. `onHover` / `onLeave` are the
  * caller's (the map marks the observation's point).
  */
 export function InatPhotoWithPreview({ obs, idx, onHover, onLeave }: { obs: InatObservation; idx: number; onHover?: () => void; onLeave?: () => void }) {
@@ -168,13 +169,18 @@ export function InatPhotoWithPreview({ obs, idx, onHover, onLeave }: { obs: Inat
       {open && style && obs.imageUrl && typeof document !== 'undefined' && createPortal(
         <div ref={popRef} style={style}
           className="bg-white dark:bg-zinc-900 rounded-lg shadow-2xl border border-zinc-200 dark:border-zinc-700">
-          <a href={obs.url} target="_blank" rel="noopener noreferrer" title="Open this observation on iNaturalist">
-            <img
-              src={getMediumUrl(obs.imageUrl)}
-              alt={`iNaturalist observation ${idx + 1}`}
-              className="block w-full h-auto min-h-24 max-h-[min(20rem,45vh)] object-contain rounded-t-lg bg-zinc-100 dark:bg-zinc-800 hover:opacity-90"
-            />
-          </a>
+          {/* The photo's credit (observer and licence) behind a © in its
+              corner, opened by a click, as on a taxon's photo. */}
+          <PhotoCredit className="!block" iconSize={18} iconAlways
+            credit={[obs.observer ? `© ${obs.observer}` : null, obs.license ? formatLicense(obs.license) : null].filter(Boolean).join(", ") || null}>
+            <a href={obs.url} target="_blank" rel="noopener noreferrer" title="Open this observation on iNaturalist">
+              <img
+                src={getMediumUrl(obs.imageUrl)}
+                alt={`iNaturalist observation ${idx + 1}`}
+                className="block w-full h-auto min-h-24 max-h-[min(20rem,45vh)] object-contain rounded-t-lg bg-zinc-100 dark:bg-zinc-800 hover:opacity-90"
+              />
+            </a>
+          </PhotoCredit>
           {hasAudio && (
             <div className="px-2 pt-2">
               <audio
@@ -200,9 +206,6 @@ export function InatPhotoWithPreview({ obs, idx, onHover, onLeave }: { obs: Inat
               <div className="text-zinc-600 dark:text-zinc-400 truncate" title={obs.location}>
                 {obs.location}
               </div>
-            )}
-            {obs.license && (
-              <div className="text-[9px] text-zinc-400">{formatLicense(obs.license)}</div>
             )}
             <a href={obs.url} target="_blank" rel="noopener noreferrer" className="inline-block text-blue-600 dark:text-blue-400 hover:underline">
               View on iNaturalist ↗
