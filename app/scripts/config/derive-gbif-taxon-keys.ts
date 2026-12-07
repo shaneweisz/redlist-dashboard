@@ -18,7 +18,7 @@
  *   1. COVERAGE  — every class/order the Red List assigns to a group resolves to a
  *                  key. An unresolved name is a group silently missing species.
  *   2. NO OVERLAP — no key in a group is an ancestor of another in the same group.
- *                  Overlapping keys double-count in the year-bucketed count phase.
+ *                  Overlapping keys double-count wherever each key is queried and summed.
  *
  * Keys come from GBIF, never from a local copy of the checklist. The reason is NOT
  * that GBIF holds usages our export lacks — every one of the 140,482 GBIF keys our
@@ -40,7 +40,8 @@ import { TAXA_DEFINITIONS, type Taxon } from "../lib/taxa";
 import { loadEnvFiles, delay } from "../lib/utils";
 import { COL_XR_CHECKLIST_KEY } from "../../src/lib/gbif";
 
-const OUT_PATH = path.join(__dirname, "..", "..", "..", "src", "config", "gbif-taxon-keys.json");
+// app/src/config: this file is two folders below app/.
+const OUT_PATH = path.join(__dirname, "..", "..", "src", "config", "gbif-taxon-keys.json");
 const REQUEST_DELAY = 120;
 const MAX_RETRIES = 4;
 
@@ -272,8 +273,8 @@ async function resolveForValue(
 }
 
 /**
- * A key must not be an ancestor of another key in the same group: the count phase
- * runs one query per key and sums, so an ancestor/descendant pair counts its
+ * A key must not be an ancestor of another key in the same group: the app
+ * runs one GBIF query per key and sums, so an ancestor/descendant pair counts its
  * overlap twice.
  */
 export function pruneDescendants(keys: DerivedKey[]): { kept: DerivedKey[]; pruned: Array<{ key: DerivedKey; insideOf: DerivedKey }> } {
@@ -323,7 +324,7 @@ export async function run(write: boolean = false): Promise<void> {
     const derived = await deriveForTaxon(taxon);
 
     // A key inside another key in the same group is redundant, and worse than
-    // redundant: the count phase queries each key and sums, so the overlap gets
+    // redundant: the app queries GBIF for each key and sums, so the overlap gets
     // counted twice. IUCN's classes are often CoL's orders (Isoetopsida is the
     // order Isoetales inside Lycopodiopsida), so this is common, not exceptional.
     const { kept, pruned } = pruneDescendants(derived);

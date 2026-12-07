@@ -31,11 +31,11 @@ export interface Versions {
 const NOVEMBER_2026: Versions = { redlist: "2026-1", col: "COL26.6 XR", snapshot: "2026-11-01" };
 
 /** The matching spec's cases (docs/specs/matching.md), added on 23 November 2026; same releases. */
-const MATCHING_SPEC: Versions = { redlist: "2026-1", col: "COL26.6 XR", snapshot: "2026-11-01" };
+const MATCHING_SPEC: Versions = NOVEMBER_2026;
 const SPEC_SOURCE = "docs/specs/matching.md; link/select.ts";
 
 /** Cases added on 12 November 2026, one per link rule no case showed yet; same releases. */
-const NOVEMBER_12: Versions = { redlist: "2026-1", col: "COL26.6 XR", snapshot: "2026-11-01" };
+const NOVEMBER_12: Versions = NOVEMBER_2026;
 
 export interface MatchCase {
   name: string;

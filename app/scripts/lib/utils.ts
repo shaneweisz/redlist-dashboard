@@ -1,10 +1,10 @@
 /**
- * Shared utilities for sync scripts.
+ * Shared utilities for the scripts.
  *
  * - Environment loading
  * - JSONL logging
- * - CSV read/write
  * - Concurrency helpers
+ * - Where a sync's files and the narratives are (DATA_DIR, NARRATIVES_DIR)
  */
 
 import * as fs from "fs";

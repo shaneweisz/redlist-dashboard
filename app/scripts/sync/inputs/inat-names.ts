@@ -9,7 +9,7 @@
  * sampled species agreed with its API; the eighth differs by region). The read
  * models use preferred_name after IUCN's own name; the search index uses all.
  *
- * Names are matched within a kingdom (inatKingdomSql), since one binomial can
+ * Names are matched within a kingdom (dbt/macros/inat_kingdom.sql), since one binomial can
  * name a plant and an animal; the ~83 iNaturalist repeats within a kingdom are
  * dropped rather than guessed between. The export carries no restrictive
  * licence, and the dashboard credits iNaturalist among its name sources.
@@ -23,15 +23,6 @@ import { openDuckDB } from "../sql";
 
 const EXPORT_URL = "https://www.inaturalist.org/taxa/inaturalist-taxonomy.dwca.zip";
 const FILES = ["taxa.csv", "VernacularNames-english.csv"];
-
-/** Our taxon_group → iNaturalist's kingdom, for matching names within a kingdom. */
-export function inatKingdomSql(taxonGroupCol: string): string {
-  return `CASE
-    WHEN ${taxonGroupCol} IN ('flowering_plants','gymnosperms','ferns_and_allies','mosses','green_algae','red_algae') THEN 'Plantae'
-    WHEN ${taxonGroupCol} = 'mushrooms' THEN 'Fungi'
-    WHEN ${taxonGroupCol} = 'brown_algae' THEN 'Chromista'
-    ELSE 'Animalia' END`;
-}
 
 /** This month's names, downloaded if they aren't cached yet. Returns the parquet's path. */
 export async function ensureInatNames(month = new Date().toISOString().slice(0, 7)): Promise<string> {

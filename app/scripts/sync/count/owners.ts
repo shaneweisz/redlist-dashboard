@@ -1,8 +1,10 @@
 /**
- * Who each CoL record's GBIF records count for: count/usage_owner.sql's rule
- * (docs/specs/matching.md, "Counting and the NE list"), in TypeScript, so the
- * rebuild check's counting can be compared without a sync. The two are kept
- * the same by checks/owners-check.ts, which compares them on a whole build.
+ * Who each CoL record's GBIF records count for: the rule of
+ * dbt/models/count/usage_owner.sql (docs/specs/matching.md, "Counting and the
+ * NE list"), in TypeScript, so the rebuild check's counting can be compared
+ * without a sync. The two are kept the same by __tests__/owners-agree.test.ts,
+ * which gives both the same rows, and by checks/owners-check.ts, which compares
+ * them on a whole build.
  *
  * The first that applies:
  *   1. Part of: a part-of row's record (its col_taxon_id) owns itself and what
