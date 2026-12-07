@@ -21,7 +21,7 @@ Only the two highlighted stages make judgements. If a number looks wrong, the ca
 
 Every table and what it reads, which shows how many moving parts there are behind those five boxes:
 
-![Every table in the sync](https://f005.backblazeb2.com/file/dashboard-pr-screenshots/pr-629-retire-matching-passes/02-sync-overview.png)
+![Every table in the sync](https://f005.backblazeb2.com/file/dashboard-pr-screenshots/pr-681-specialist-group-seeds/01-sync-overview.png)
 
 Generated: `python3 -I docs/diagrams/sync_overview.py <out.dot>`, then `neato -n2 -Tpng -Gdpi=110`.
 
