@@ -1246,7 +1246,7 @@ describe("region scope by layout", () => {
 
 // A link with every kind of filter set, for the resets below.
 const FILTERED = "?taxa=mammals&categories=CR&years=10-20+years&countries=BR&threats=5&threatsScope=all"
-  + "&colMatch=flagged&colReasons=lumped&match=flagged&outdated=yes&sort=category&sort2=totalGbif"
+  + "&match=flagged&outdated=yes&sort=category&sort2=totalGbif"
   + "&habitat=1&endemics=1&assessors=Smith&search=leo&species=sis-1&tab=redlist&tbox=1,2,3,4";
 
 describe("clearedFilters", () => {
@@ -1283,8 +1283,6 @@ describe("viewSwitchReset", () => {
     // species that have never been assessed.
     const next = { ...parseParams(FILTERED), ...viewSwitchReset() };
     expect(next.outdated).toBe(null);
-    expect(next.colMatch).toBe(null);
-    expect(next.colReasons.size).toBe(0);
     expect(next.match.size).toBe(0);
     expect(next.sortField2).toBe(null);
     expect(next.threatsScope).toBe("threatened");
@@ -1316,7 +1314,7 @@ describe("filterKey", () => {
       "?taxa=birds", "?taxa=mammals&categories=CR", "?taxa=mammals&years=10-20+years", "?taxa=mammals&countries=BR",
       "?taxa=mammals&threats=5", "?taxa=mammals&threats=5&threatsScope=all", "?taxa=mammals&criteria=B1",
       "?taxa=mammals&habitat=1", "?taxa=mammals&habitatBreadth=specialist", "?taxa=mammals&habitatSeasons=Resident",
-      "?taxa=mammals&colMatch=flagged", "?taxa=mammals&colReasons=lumped", "?taxa=mammals&match=flagged",
+      "?taxa=mammals&match=flagged",
       "?taxa=mammals&outdated=yes", "?taxa=mammals&endemics=1", "?taxa=mammals&growthForms=Tree",
       "?taxa=mammals&facilitators=Smith", "?taxa=mammals&institutions=Kew", "?taxa=mammals&search=leo",
       "?taxa=mammals&gbifTotal=1-10", "?taxa=mammals&tbox=1,2,3,4", "?taxa=mammals&assessmentCounts=2",
@@ -1355,9 +1353,7 @@ const SCHEMA_SAMPLES: { [K in keyof FilterState]: Partial<FilterState> & Pick<Fi
   threats: { threats: new Set(["5"]) },
   threatsScope: { threatsScope: "all" },
   criteria: { criteria: new Set(["B1"]) },
-  colMatch: { colMatch: "flagged" },
-  colReasons: { colReasons: new Set(["lumped"]) },
-  match: { match: new Set(["unconfirmed"]) },
+  match: { match: new Set(["flagged"]) },
   habitat: { habitat: new Set(["1"]) },
   habitatBreadth: { habitatBreadth: "specialist" },
   habitatImportance: { habitatImportance: new Set(["Major"]) },
@@ -1450,8 +1446,9 @@ describe("every schema field", () => {
       gbifRanges: Object.fromEntries(Object.keys(emptyGbifRanges()).map((k) => [k, new Set(["1-10"])])),
     });
     const written = [...new URLSearchParams(buildQs(all)).keys()];
-    // Read, never written: legacy links' `subgroups=` and the `region=` shorthand.
-    const readOnly = ["subgroups", "region"];
+    // Read, never written: legacy links' `subgroups=`, the `region=` shorthand, and the
+    // retired CoL-differences card's params (read as match keys).
+    const readOnly = ["subgroups", "region", "colMatch", "colReasons"];
     expect([...written, ...readOnly].sort()).toEqual([...OWN_PARAM_NAMES].sort());
   });
 });

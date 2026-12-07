@@ -20,12 +20,12 @@ import type { FilterActionsState } from "@/hooks/dashboard/useFilterActions";
  *  where its sidebar sits; and clearing every filter at once. */
 export function useTriageActions(input: DashboardFiltersState & DashboardSpeciesState & TriageDataState & ChartDataState & SpeciesListState & FilterActionsState) {
   const {
-    assessedSpecies, clearAllFiltersAndTaxa, colMatch, endemicsOnly, exactFilters, exitLayoutModeForTaxon,
+    assessedSpecies, clearAllFiltersAndTaxa, endemicsOnly, exactFilters, exitLayoutModeForTaxon,
     gbifRanges, habitatBreadth, habitatImportanceActive, habitatSeasonsActive, habitatSuitabilityActive,
     homeAllSpecies, isNewAssessments, isSingleSpecies, neExtent, onCountryView, onHome, onViewModeChange,
     openSpeciesFromScatter, previewOnTriage, priorityBox, priorityExtent, priorityKey,
     selectedAssessmentCounts, selectedAssessmentYears, selectedAssessors, selectedCategories,
-    selectedColReasons, selectedContributors, selectedCountries, selectedCriteria, selectedDescribedYears,
+    selectedContributors, selectedCountries, selectedCriteria, selectedDescribedYears,
     selectedFacilitators, selectedGrowthForms, selectedHabitat, selectedInstitutions, selectedMatch,
     selectedMovementPatterns, selectedPopulationTrends, selectedReviewers, selectedSubgroups,
     selectedSystems, selectedTaxa, selectedThreats, selectedYearRanges, setExpandedCriteria,
@@ -278,7 +278,7 @@ export function useTriageActions(input: DashboardFiltersState & DashboardSpecies
     || (!triageInSidebar && (isNewAssessments ? !(isSingleSpecies && singleSpecies) : showPriority));
 
   /** Any filter narrowing the list, the taxon and the Awaiting 1st assessment view included. */
-  const anyFilterActive = isNewAssessments || selectedTaxa.size > 0 || selectedSubgroups.size > 0 || selectedCategories.size > 0 || selectedYearRanges.size > 0 || selectedAssessmentYears.size > 0 || selectedDescribedYears.size > 0 || hasGbifRanges(gbifRanges) || selectedAssessmentCounts.size > 0 || selectedCountries.size > 0 || selectedSystems.size > 0 || endemicsOnly || selectedGrowthForms.size > 0 || selectedPopulationTrends.size > 0 || selectedMovementPatterns.size > 0 || selectedThreats.size > 0 || selectedCriteria.size > 0 || selectedHabitat.size > 0 || habitatBreadth || colMatch || selectedColReasons.size > 0 || selectedMatch.size > 0 || habitatImportanceActive || habitatSeasonsActive || habitatSuitabilityActive || selectedAssessors.size > 0 || selectedReviewers.size > 0 || selectedFacilitators.size > 0 || selectedContributors.size > 0 || selectedInstitutions.size > 0 || showOnlyStarred || exactFilters.outdated || !!triageSelection;
+  const anyFilterActive = isNewAssessments || selectedTaxa.size > 0 || selectedSubgroups.size > 0 || selectedCategories.size > 0 || selectedYearRanges.size > 0 || selectedAssessmentYears.size > 0 || selectedDescribedYears.size > 0 || hasGbifRanges(gbifRanges) || selectedAssessmentCounts.size > 0 || selectedCountries.size > 0 || selectedSystems.size > 0 || endemicsOnly || selectedGrowthForms.size > 0 || selectedPopulationTrends.size > 0 || selectedMovementPatterns.size > 0 || selectedThreats.size > 0 || selectedCriteria.size > 0 || selectedHabitat.size > 0 || habitatBreadth || selectedMatch.size > 0 || habitatImportanceActive || habitatSeasonsActive || habitatSuitabilityActive || selectedAssessors.size > 0 || selectedReviewers.size > 0 || selectedFacilitators.size > 0 || selectedContributors.size > 0 || selectedInstitutions.size > 0 || showOnlyStarred || exactFilters.outdated || !!triageSelection;
   /** Clear all: every filter and the taxon, back to assessed species. */
   const clearAllActiveFilters = () => {
     // The "Awaiting 1st assessment" chip is cleared with the rest,

@@ -29,7 +29,7 @@ Clickable charts cross-filter the species table and each other:
 - **Criteria** — the IUCN criteria under which species were listed
 - **Habitat**, **Systems**, **Threats** — from the assessment record. Threats are scoped to threatened species (CR/EN/VU) by default, since IUCN's guidance is that threat coding on non-threatened assessments isn't reliable enough to chart
 - **Credits** — all five SIS credit types: assessors, reviewers, contributors, facilitators and institutions. Facilitators matter most for birds, where every assessment is credited to "BirdLife International" and the facilitator line is the only one that names a person
-- **Taxonomic differences from Catalogue of Life** — assessed species CoL has split, lumped, placed at a different rank, accepts under a different name, or holds no clean 1:1 match for
+- **Catalogue of Life match** — how CoL holds each assessed species, which decides what GBIF counts for it: same name, different genus, renamed, lumped, split, counted for another assessment, or no match; the species CoL has split off one without counting; and ⚑ the matches with doubts
 
 Charts support multi-select (Cmd/Ctrl+click), Shift+drag to sweep a range of bars, and cross-filter with the search bar. Filter state lives in the URL, so a filtered view is linkable.
 
@@ -139,7 +139,7 @@ The key innovation — linking assessment data to real-world observations:
 CoL supplies the described-species universe behind the new-assessments view — the species CoL knows about that haven't been assessed for the Red List yet — plus the synonym index that makes searching an outdated name work.
 
 ### Versions
-Every sync uses one release of each source, recorded in its `sync.json` and named in the app's footer: a Red List version, a GBIF occurrence snapshot, and the CoL release that snapshot is filed under (with the curated release that XR was built from). CoL's newer releases aren't mixed in, so counts, the Not Evaluated list and the CoL-differences card always describe one taxonomy; GBIF re-indexes against a newer CoL a few times a year, and the next sync follows. See "Versions" in [docs/sync.md](docs/sync.md#versions).
+Every sync uses one release of each source, recorded in its `sync.json` and named in the app's footer: a Red List version, a GBIF occurrence snapshot, and the CoL release that snapshot is filed under (with the curated release that XR was built from). CoL's newer releases aren't mixed in, so counts, the Not Evaluated list and the Catalogue of Life match card always describe one taxonomy; GBIF re-indexes against a newer CoL a few times a year, and the next sync follows. See "Versions" in [docs/sync.md](docs/sync.md#versions).
 
 ## How data reaches the dashboard
 

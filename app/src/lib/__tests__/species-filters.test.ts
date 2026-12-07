@@ -187,7 +187,7 @@ describe("speciesFilter", () => {
     latest_assessors: "Bauer, H. & Packer, C.", latest_reviewers: "Hoffmann, M.", latest_facilitators: null, latest_contributors: null,
     latest_institutions: null, previous_assessments: [], systems: ["Terrestrial"], growth_forms: [], movement_pattern: "Not a Migrant",
     possibly_extinct: false, possibly_extinct_in_the_wild: false, criteria: "A2abcd", threat_codes: ["5.1.1", "2.3"],
-    habitat_codes: ["1.5:R:S:1", "2.1:R:S:-"], assessment_count: 6, ...over,
+    habitat_codes: ["1.5:R:S:1", "2.1:R:S:-"], assessment_count: 6, match_case: "same", ...over,
   } as RedListSpecies);
   const lion = species({});
   const none: ReadonlySet<FilterAxis> = new Set();
@@ -241,7 +241,7 @@ describe("speciesFilter", () => {
     ["facilitators", "", "?facilitators=Nobody"],
     ["contributors", "", "?contributors=Nobody"],
     ["institutions", "", "?institutions=Nobody"],
-    ["revision", "?colMatch=clean", "?colMatch=flagged"],
+    ["revision", "?match=same", "?match=flagged"],
   ];
 
   it.each(AXES)("%s: applies the filter, and leaves it out when skipped", (axis, pass, fail) => {
@@ -287,12 +287,6 @@ describe("speciesFilter", () => {
     expect(filter("").matches(lc, none)).toBe(true);
     expect(filter("?threats=5").matches(lc, none)).toBe(false);
     expect(filter("?threats=5&threatsScope=all").matches(lc, none)).toBe(true);
-  });
-
-  it("the revision axis is both cards' filters: skipping it skips both", () => {
-    const f = filter("?colMatch=flagged&match=flagged");
-    expect(f.matches(lion, none)).toBe(false);
-    expect(f.matches(lion, new Set<FilterAxis>(["revision"]))).toBe(true);
   });
 
   it("exposes each credit filter on its own, for the credits chart", () => {

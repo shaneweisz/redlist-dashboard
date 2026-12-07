@@ -48,7 +48,7 @@
  *
  * Decisions:
  *   - Evidence, not verdicts: a difference is a reason to look. The comparisons
- *     are raw, looser than the CoL-differences card's: for finding links to
+ *     are raw, looser than the SSC view's CoL panel: for finding links to
  *     check, a false alarm costs a look, a missed one a wrong link.
  *   - Sorted primary rows first, those to review first among them, then by
  *     match_reason.

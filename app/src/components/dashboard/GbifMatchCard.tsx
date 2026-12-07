@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { MATCH_CASES, matchLabel, matchesMatchFilter } from "@/lib/gbif-match";
+import { MATCH_CASES, SPLIT_OFF, keysOf, matchLabel, matchesMatchFilter } from "@/lib/gbif-match";
 
 import { chartControlClass } from "@/components/redlist/chart-controls";
 
@@ -12,12 +12,14 @@ import { useDashboard } from "@/components/dashboard/DashboardContext";
 
 const CASE_COLOR = "#a1a1aa";
 const NONE_COLOR = "#d4d4d8";
+// The old CoL-differences card's violet: a fact about CoL's taxonomy, not a case.
+const SPLIT_OFF_COLOR = "#8b5cf6";
 
-// GBIF matching reconciliation: how CoL holds each Red List species, one bar per
-// case (docs/specs/matching.md, "Cases"), and the header's flagged count: the
-// species whose match has doubts. A case bar's hover says what its count is; the
-// species rows' ⚑ / ⓘ say which doubts. Assessed species only: the card isn't
-// in the Not Evaluated view.
+// Catalogue of Life match: how CoL holds each Red List species, one bar per case
+// (docs/specs/matching.md, "Cases"); then the species CoL split off one that its
+// count leaves out; and the header's flagged count, the species whose match has
+// doubts. The species rows' ⚑ / ⓘ say which doubts. Assessed species only: the
+// card isn't in the Not Evaluated view.
 
 export function GbifMatchCard() {
   const {
@@ -27,23 +29,26 @@ export function GbifMatchCard() {
   const loading = speciesLoading && assessedSpecies.length === 0;
   const count = (k: string) => matchTally.counts[k] ?? 0;
   const flaggedIn = (k: string) => matchTally.flaggedIn[k] ?? 0;
-  const bars = MATCH_CASES.map(c => ({ key: c.key as string, label: c.label, color: c.key === "none" || c.key === "elsewhere" ? NONE_COLOR : CASE_COLOR }))
-    .filter(b => count(b.key) > 0 || selectedMatch.has(b.key));
+  const bars = [
+    ...MATCH_CASES.map(c => ({ key: c.key as string, label: c.label, color: c.key === "none" || c.key === "elsewhere" ? NONE_COLOR : CASE_COLOR })),
+    { key: SPLIT_OFF.key as string, label: SPLIT_OFF.label, color: SPLIT_OFF_COLOR },
+  ].filter(b => count(b.key) > 0 || selectedMatch.has(b.key));
   const barData = bars.map(b => ({ code: b.label, rawCode: b.key, count: count(b.key), color: b.color,
-    label: flaggedIn(b.key) > 0 && flaggedIn(b.key) < count(b.key)
+    label: flaggedIn(b.key) > 0 && b.key !== SPLIT_OFF.key
       ? `${count(b.key).toLocaleString()} · ⚑${flaggedIn(b.key).toLocaleString()}` : count(b.key).toLocaleString() }));
   const selectedShort = new Set(bars.filter(b => selectedMatch.has(b.key)).map(b => b.label));
   const keyFor = new Map(bars.map(b => [b.label, b.key]));
   const toggleFlagged = () => setMatch(prev => (prev.size === 1 && prev.has("flagged") ? new Set<string>() : new Set(["flagged"])));
+  // Its doubts first (⚑), then its case and the split-off signal.
   const single: string[] = isSingleSpecies && singleSpecies
-    ? [...(singleSpecies.match_doubt_keys ?? []), ...(singleSpecies.match_case ? [singleSpecies.match_case] : [])]
+    ? keysOf(singleSpecies).filter(k => !k.startsWith("ne_")).sort((a, b) => Number(b.startsWith("f_")) - Number(a.startsWith("f_")))
     : [];
   return (
     <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3 flex flex-col">
       <div className="flex items-center justify-between gap-2 mb-1 min-h-[24px]">
         <span className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 flex items-center gap-1">
-          GBIF matching reconciliation
-          <HoverTooltip text={`GBIF counts records by Catalogue of Life (CoL) name. Each bar is how CoL holds the Red List species, which decides what its count includes. ${MATCH_CASES.map(c => `${c.label}: ${c.counts}`).join(" ")} Flagged (⚑): the match has doubts, so the count may include another species' records, or miss some. Whether CoL agrees with the Red List's taxonomy is the other card's question.`}>
+          Catalogue of Life match
+          <HoverTooltip text={`GBIF counts records by Catalogue of Life (CoL) name. Each grey bar is how CoL holds the Red List species, which decides what its count includes. ${MATCH_CASES.map(c => `${c.label}: ${c.counts}`).join(" ")} ${SPLIT_OFF.label}: ${SPLIT_OFF.counts} Flagged (⚑): the match has doubts, so the count may include another species' records, or miss some.`}>
             <svg className="w-3 h-3 text-zinc-400 dark:text-zinc-500 cursor-help" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <circle cx="12" cy="12" r="10" />
               <path d="M12 16v-4M12 8h.01" />
@@ -58,7 +63,7 @@ export function GbifMatchCard() {
           </button>
         )}
       </div>
-      <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mb-2">Is the GBIF count the right records?</p>
+      <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mb-2">How CoL holds each species, and so what GBIF counts for it</p>
       {loading ? (
         <div style={{ height: 150 }} className="flex items-center justify-center"><Spinner className="h-4 w-4" /></div>
       ) : isSingleSpecies && singleSpecies ? (

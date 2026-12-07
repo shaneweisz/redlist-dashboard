@@ -90,7 +90,7 @@ describe("activeFilters", () => {
       habitatBreadth: "habitat_breadth", habitatImportance: "habitat_importance",
       habitatSeasons: "habitat_season", habitatSuitability: "habitat_suitability",
       threatsScope: "threat_scope", match: "gbif_match", endemics: "endemics_only",
-      growthForms: "growth_form", colMatch: "col_match", colReasons: "col_match_reason",
+      growthForms: "growth_form",
       assessors: "assessor", reviewers: "reviewer", facilitators: "facilitator",
       contributors: "contributor", institutions: "institution", outdated: "outdated",
     });
@@ -99,7 +99,7 @@ describe("activeFilters", () => {
       return value === null;
     });
     expect(withheld.sort()).toEqual([
-      "assessors", "colReasons", "contributors", "facilitators", "institutions", "reviewers", "subgroups",
+      "assessors", "contributors", "facilitators", "institutions", "reviewers", "subgroups",
     ]);
   });
 

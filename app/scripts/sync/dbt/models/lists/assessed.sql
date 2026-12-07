@@ -36,8 +36,9 @@
  *                            other spelling | lumped, …
  *   match_other_names        how many other CoL names' records count for it too
  *                            (covered rows that count), 0 when none
- *   match_case               how CoL holds it, in one word (docs/specs/matching.md,
- *                            "Cases"): same name | renamed | lumped | split |
+ *   match_case               how CoL holds it, in one word, from the link's primary
+ *                            row (docs/specs/matching.md, "Cases"): same name |
+ *                            different genus | renamed | lumped | split |
  *                            another assessment | no match
  *   gbif_georeferenced_records_count, gbif_all_records_count
  *   gbif_georeferenced_records_since_assessment, gbif_all_records_since_assessment
@@ -96,21 +97,6 @@ unlisted AS (
   LEFT JOIN {{ source('sources', 'taxa') }} t ON t.col_id = g.id
   GROUP BY g.sis
 ),
--- How CoL holds each species, from its link rows' relations (docs/specs/matching.md, "Cases").
-cases AS (
-  SELECT l.sis_taxon_id AS sis,
-         bool_or(l.relation IN ('is', 'part of', 'split into')) AS taken,
-         bool_or(l.relation = 'split into') AS split,
-         bool_or(l.relation = 'is') AS whole,
-         bool_or(l.relation IN ('refused', 'duplicate')) AS elsewhere,
-         -- An is record under the Red List's own name, or a spelling of it the rules accept.
-         bool_or(l.relation = 'is' AND (lower(replace(t.scientific_name, '× ', '')) = lower(a.scientific_name)
-                 OR l.match_reason LIKE 'spelling variant%' OR l.match_reason LIKE '%respelled%')) AS same_name
-  FROM {{ source('link', 'assessment_link') }} l
-  JOIN {{ source('sources', 'assessments') }} a ON a.sis_taxon_id = l.sis_taxon_id AND a.is_latest
-  LEFT JOIN {{ source('sources', 'taxa') }} t ON t.col_id = l.col_species_id
-  GROUP BY 1
-),
 match_records AS (
   SELECT note.sis, to_json(list_concat(
            list_transform(note.recs, lambda r: struct_insert(r, records := CASE WHEN r.role <> 'not' THEN coalesce(p.n[r.id], 0) END)),
@@ -136,11 +122,7 @@ SELECT latest.sis_taxon_id AS id, latest.scientific_name,
        CASE WHEN link.match_note IS NOT NULL THEN array_to_string([regexp_replace(trim(x.name), '\s+', ' ', 'g') FOR x IN latest.synonyms], ';') END AS redlist_synonyms,
        CASE WHEN link.col_treatment <> 'accepted' THEN link.col_treatment END AS match_treatment,
        coalesce(other.n, 0)::INTEGER AS match_other_names,
-       CASE WHEN NOT coalesce(cases.taken, false) THEN CASE WHEN cases.elsewhere THEN 'another assessment' ELSE 'no match' END
-            WHEN cases.split THEN 'split'
-            WHEN NOT cases.whole THEN 'lumped'
-            WHEN cases.same_name THEN 'same name'
-            ELSE 'renamed' END AS match_case,
+       link.match_case,
        coalesce(gbif.georef, 0) AS gbif_georeferenced_records_count,
        coalesce(gbif.all_records, 0) AS gbif_all_records_count,
        CASE WHEN gbif.sis_taxon_id IS NOT NULL THEN gbif.georef_since
@@ -170,7 +152,6 @@ LEFT JOIN {{ ref('paper_counts') }} {{ src }} ON {{ src }}.source = '{{ src }}' 
 {%- endfor %}
 LEFT JOIN {{ source('link', 'assessment_link') }} link ON link.sis_taxon_id = latest.sis_taxon_id AND link.role = 'primary'
 LEFT JOIN match_records mr ON mr.sis = latest.sis_taxon_id
-LEFT JOIN cases ON cases.sis = latest.sis_taxon_id
 LEFT JOIN (SELECT sis_taxon_id, count(*) AS n FROM {{ source('link', 'assessment_link') }} WHERE role = 'covered' AND counted GROUP BY 1) other
   ON other.sis_taxon_id = latest.sis_taxon_id
 LEFT JOIN (SELECT sis_taxon_id, count(*) AS n FROM {{ ref('assessment_history') }} GROUP BY 1) history

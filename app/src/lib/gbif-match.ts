@@ -7,13 +7,17 @@
  * docs/specs/matching.md, "Cases"), and may be flagged: its match has doubts, so
  * the count may include another species' records, or miss some. The doubts say
  * why (a species can have several); the card shows the cases and the flagged count.
+ *
+ * Beside the cases, one signal that isn't about the count: CoL has split species
+ * off it that the count doesn't include (a subspecies CoL raised to a species,
+ * still on the Not Evaluated list), from the sync's col-revisions.json.
  */
 
 /** How CoL holds an assessed species: the sync's match_case. */
-export type MatchCase = "same" | "renamed" | "lumped" | "split" | "elsewhere" | "none";
+export type MatchCase = "same" | "genus" | "renamed" | "lumped" | "split" | "elsewhere" | "none";
 
 const CASE_OF: Record<string, MatchCase> = {
-  "same name": "same", "renamed": "renamed", "lumped": "lumped", "split": "split",
+  "same name": "same", "different genus": "genus", "renamed": "renamed", "lumped": "lumped", "split": "split",
   "another assessment": "elsewhere", "no match": "none",
 };
 
@@ -25,12 +29,17 @@ export function matchCase(r: { match_case?: unknown }): MatchCase | null {
 /** The cases, in the card's order, each with what its count is. */
 export const MATCH_CASES: { key: MatchCase; label: string; counts: string }[] = [
   { key: "same", label: "Same name in CoL", counts: "CoL holds the Red List name as a species (also when it holds it twice, or the author citation picks among namesakes): the whole CoL species counts." },
-  { key: "renamed", label: "Renamed in CoL", counts: "CoL holds the name as a synonym of one species: that whole species counts." },
+  { key: "genus", label: "Different genus in CoL", counts: "CoL holds the name as a synonym of the same epithet in another genus: that whole species counts." },
+  { key: "renamed", label: "Renamed in CoL", counts: "CoL holds the name as a synonym of a species with another epithet: that whole species counts." },
   { key: "lumped", label: "Lumped in CoL", counts: "CoL holds it inside a broader species: only the records under its own name count." },
   { key: "split", label: "Split in CoL", counts: "CoL holds as species what the Red List includes in it: all of them count." },
   { key: "elsewhere", label: "Counted for another assessment", counts: "CoL's record leads to a species the Red List assesses separately: nothing counts here." },
   { key: "none", label: "No match", counts: "No CoL record has the name: no count is shown." },
 ];
+
+/** The signal beside the cases: CoL splits species off it that aren't counted here. */
+export const SPLIT_OFF = { key: "split_off", label: "Species split off in CoL",
+  counts: "CoL has raised a part of it (usually a subspecies) to a species of its own, which the Red List hasn't assessed: those records aren't in the count. Any case can have these." } as const;
 
 /** One key per doubt the sync can give (docs/specs/matching.md, "Doubts"). */
 export type DoubtKey = "f_author_pick" | "f_homonym" | "f_other_authors" | "f_spelling" | "f_ambiguous" | "f_confidence"
@@ -64,11 +73,12 @@ export type NeKey = "ne_candidate" | "ne_assessed_here";
 const LABEL = new Map<string, string>([
   ...MATCH_CASES.map((c) => [c.key, c.label] as [string, string]),
   ...Object.values(DOUBTS).map((d) => [d.key, d.label] as [string, string]),
+  [SPLIT_OFF.key, SPLIT_OFF.label],
   ["ne_candidate", "Not Evaluated, may be assessed"],
   ["ne_assessed_here", "Not Evaluated, includes an assessed species"],
   ["f_synonyms_only", "Only its synonyms matched"],
 ]);
-/** A filter key's label: a case, a doubt, or an NE note. */
+/** A filter key's label: a case, the split-off signal, a doubt, or an NE note. */
 export const matchLabel = (k: string) => LABEL.get(k) ?? k;
 
 /** An NE species' assessed_here item ("<name> (part of | same name)") as its name and why. */
@@ -101,13 +111,17 @@ export interface SpeciesMatch {
   assessed_here?: string[];
   /** A match that isn't plain: the CoL records it is about. */
   match_records?: NoteRecord[];
+  /** The species CoL split off it, not counted here (col-revisions.json). */
+  col_revision?: { splitInto?: readonly { name: string; colId?: string; previousName?: string; previousColId?: string }[] } | null;
 }
 
 /** Flagged: its match has doubts, it counts only other names' records, or (NE) an assessed species may be it. */
 export const isFlagged = (s: SpeciesMatch) => !!s.match_doubt_keys?.length || s.count_note === "flagged" || !!s.may_be_assessed?.length;
 
-/** Every key a species is under: its case, its doubts, and the NE notes. */
-const keysOf = (s: SpeciesMatch): string[] => [...(s.match_case ? [s.match_case] : []), ...(s.match_doubt_keys ?? []),
+/** Every key a species is under: its case, the split-off signal, its doubts (or, flagged with none, f_synonyms_only), and the NE notes. */
+export const keysOf = (s: SpeciesMatch): string[] => [...(s.match_case ? [s.match_case] : []),
+  ...(s.col_revision?.splitInto?.length ? [SPLIT_OFF.key] : []),
+  ...(s.match_doubt_keys?.length ? s.match_doubt_keys : s.count_note === "flagged" ? ["f_synonyms_only"] : []),
   ...(s.may_be_assessed?.length ? ["ne_candidate"] : []), ...(s.assessed_here?.length ? ["ne_assessed_here"] : [])];
 
 /** Does a species pass the reconciliation filter? `selected` holds keys (a case, a doubt, an NE note), or "flagged". */
@@ -130,6 +144,28 @@ export function tallyMatch(t: ReturnType<typeof newMatchTally>, s: SpeciesMatch)
     if (flagged) t.flaggedIn[k] = (t.flaggedIn[k] ?? 0) + 1;
   }
   if (flagged) t.flagged++;
+}
+
+/**
+ * A link made before the cases, as today's keys: the old card's bars
+ * (match=plain…), its Exact toggle (match=exact), and the retired CoL-differences
+ * card's params (colReasons=…, colMatch=clean). A key with no counterpart is
+ * dropped rather than kept, since it would match nothing and empty the list.
+ */
+const LEGACY_MATCH: Record<string, string> = {
+  exact: "same", plain: "same", author: "same", duplicate: "same", variant: "same",
+  own_name: "lumped", f_synonyms_only: "f_synonyms_only", unconfirmed: "flagged",
+};
+const LEGACY_COL_REASON: Record<string, string> = {
+  split: SPLIT_OFF.key, lumped: "lumped", genus_differs: "genus", renamed: "renamed", unmatched: "none",
+};
+const CURRENT = new Set<string>(["flagged", ...LABEL.keys()]);
+export function migrateMatchKeys(match: Iterable<string>, colReasons: Iterable<string> = [], colMatch: string | null = null): Set<string> {
+  const out = new Set<string>();
+  for (const k of match) { const m = CURRENT.has(k) ? k : LEGACY_MATCH[k]; if (m) out.add(m); }
+  for (const k of colReasons) { const m = LEGACY_COL_REASON[k]; if (m) out.add(m); }
+  if (colMatch === "clean") out.add("same");
+  return out;
 }
 
 /** A CoL record in the release the sync linked against (ChecklistBank). */
