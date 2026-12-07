@@ -336,6 +336,9 @@ interface OccurrenceMapRowProps {
    *  to the two-column grid by a click: for a narrow placement, where the
    *  map needs the width. */
   photosRail?: boolean;
+  /** Offer the link to the fullscreen page (/mapping/<key>). Off where the
+   *  species is given the width in place. */
+  fullscreenLink?: boolean;
   /** Called once the occurrence data has loaded and there are no records to show,
    * letting the parent fall back to another tab (e.g. Catalogue of Life). */
   onEmpty?: () => void;
@@ -400,6 +403,7 @@ export default function OccurrenceMapRow({
   previousAssessments,
   fullscreen: fullscreenProp,
   photosRail = false,
+  fullscreenLink = true,
   dashboardTaxonToken,
   dashboardSpeciesKey,
   onEmpty,
@@ -6716,7 +6720,7 @@ export default function OccurrenceMapRow({
                     </svg>
                     Exit fullscreen
                   </Link>
-                ) : (
+                ) : fullscreenLink && (
                   <Link
                     href={`/mapping/${encodeURIComponent(speciesKey)}${
                       nearbyParam ? `?near=${encodeURIComponent(nearbyParam)}` : ""

@@ -119,6 +119,7 @@ export function SpeciesDetail({ speciesKey }: { speciesKey: string }) {
             previousAssessments={(s.sis_taxon_id ? assessmentHistory[s.sis_taxon_id] : null) ?? s.previous_assessments}
             onEmpty={s.category === "NE" ? handleOccurrenceEmpty : undefined}
             photosRail={panesActive}
+            fullscreenLink={!panesActive}
           />
         </div>
         )

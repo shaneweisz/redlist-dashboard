@@ -6,8 +6,8 @@ import type { DashboardFiltersState } from "@/hooks/dashboard/useDashboardFilter
 import type { DashboardSpeciesState } from "@/hooks/dashboard/useDashboardSpecies";
 
 /** What the panes layout keeps of its own: whether the charts are folded to
- *  a rail beside an open species, and whether the species pane shows the
- *  table or the triage scatter. The panes' sizes follow from the first and
+ *  a rail beside an open species, whether that species has the full width,
+ *  and whether the species pane shows the table or the triage scatter. The panes' sizes follow from the first and
  *  the open species (lib/dashboard/panes.ts). */
 export function usePanes(input: DashboardFiltersState & DashboardSpeciesState) {
   const { filterKey, panesActive, searchFilter, selectedSpeciesKey, setSelectedSpeciesKey } = input;
@@ -34,11 +34,17 @@ export function usePanes(input: DashboardFiltersState & DashboardSpeciesState) {
   );
   const [foldWanted, setChartsFolded] = useState(false);
   const chartsFolded = !chartsFoldable || foldWanted;
+  /** The open species has the full width, the charts and the list both
+   *  rails: for that species and the ones stepped to from it, until it is
+   *  closed (the list comes back with nothing open beside it). */
+  const [wideFor, setWideFor] = useState(false);
+  if (wideFor && selectedSpeciesKey == null) setWideFor(false);
+  const speciesWide = wideFor && selectedSpeciesKey != null;
   /** What the species pane shows: two views of one list. */
   const [speciesView, setSpeciesView] = useState<"table" | "triage">("table");
   // The triage is drawn in the species pane whenever it is the view chosen.
   const panesTriageVisible = panesActive && speciesView === "triage";
-  return { chartsFoldable, chartsFolded, setChartsFolded, speciesView, setSpeciesView, panesTriageVisible };
+  return { chartsFoldable, chartsFolded, setChartsFolded, speciesWide, setSpeciesWide: setWideFor, speciesView, setSpeciesView, panesTriageVisible };
 }
 
 export type PanesHookState = ReturnType<typeof usePanes>;

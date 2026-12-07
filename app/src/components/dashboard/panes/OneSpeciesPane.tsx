@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect } from "react";
+import { LuMaximize2, LuMinimize2 } from "react-icons/lu";
 import { CATEGORY_COLORS } from "@/config/taxa";
 import { pageOfIndex, speciesStep } from "@/lib/dashboard/species-step";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
@@ -24,10 +25,10 @@ function useSpeciesStepping() {
 }
 
 /** The one-species pane's header: who it is, a way to its neighbours in the
- *  list, and Close. ↑ and ↓ step too, unless the keys belong to a field or
+ *  list, the full width, and Close. ↑ and ↓ step too, unless the keys belong to a field or
  *  the map. */
 export function OneSpeciesHeader() {
-  const { paginatedSpecies, selectedSpeciesKey, setSelectedSpeciesKey, sortedSpecies } = useDashboard();
+  const { paginatedSpecies, selectedSpeciesKey, setSelectedSpeciesKey, setSpeciesWide, sortedSpecies, speciesWide } = useDashboard();
   const { index, total, previous, next, goPrevious, goNext } = useSpeciesStepping();
   const s = paginatedSpecies.find((p) => p.species_key === selectedSpeciesKey) ?? sortedSpecies.find((p) => p.species_key === selectedSpeciesKey);
   useEffect(() => {
@@ -62,6 +63,14 @@ export function OneSpeciesHeader() {
         {index >= 0 && <span className="mr-1 text-xs tabular-nums text-zinc-500 dark:text-zinc-400">{(index + 1).toLocaleString()} of {total.toLocaleString()}</span>}
         <button type="button" onClick={goPrevious} disabled={!previous} title="Previous species in the list (↑)" className={BUTTON}>Previous</button>
         <button type="button" onClick={goNext} disabled={!next} title="Next species in the list (↓)" className={BUTTON}>Next</button>
+        {/* The species at the window's full width, the charts and the list
+            folded to rails: in place of a separate fullscreen page. */}
+        <button type="button" data-species-wide onClick={() => setSpeciesWide(!speciesWide)} aria-pressed={speciesWide}
+          title={speciesWide ? "Show the species list again" : "Give this species the full width"}
+          aria-label={speciesWide ? "Show the species list again" : "Give this species the full width"}
+          className={`${BUTTON} !px-1.5`}>
+          {speciesWide ? <LuMinimize2 className="w-3.5 h-3.5" aria-hidden /> : <LuMaximize2 className="w-3.5 h-3.5" aria-hidden />}
+        </button>
         <button type="button" onClick={() => setSelectedSpeciesKey(null)} title="Close this species" className={BUTTON}>Close <span aria-hidden>×</span></button>
       </div>
     </header>

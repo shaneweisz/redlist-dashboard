@@ -1,6 +1,6 @@
 "use client";
 
-import { LuChartBar, LuPanelLeftClose, LuPanelLeftOpen } from "react-icons/lu";
+import { LuChartBar, LuList, LuPanelLeftClose, LuPanelLeftOpen } from "react-icons/lu";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { TaxonHeader } from "@/components/dashboard/TaxonHeader";
 import { FilterCharts } from "@/components/dashboard/FilterCharts";
@@ -18,14 +18,16 @@ const CHARTS_COLUMN = "clamp(18.75rem, 19vw, 23rem)";
  * species they leave as a list in a column, and one species while one is
  * open, at the list's right. Beside an open species the charts are one
  * narrow column, which folds to a rail (always the rail in a window without
- * the room). What each pane holds is the classic page's own components in
+ * the room); a species given the full width has the list as a rail too. What each pane holds is the classic page's own components in
  * their compact forms.
  */
 export function PanesLayout() {
   const {
     chartsFoldable, chartsFolded, filtersBeyondTaxon, isNewAssessments, selectedSpeciesKey, setChartsFolded,
-    setSelectedSpeciesKey,
+    setSelectedSpeciesKey, setSpeciesWide, speciesWide, totalFiltered,
   } = useDashboard();
+  const RAIL = "flex-1 flex flex-col items-center gap-2 py-3 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-800 hover:text-zinc-900 dark:hover:text-zinc-100";
+  const RAIL_NAME = "text-xs font-semibold tracking-wide [writing-mode:vertical-rl] rotate-180";
   const speciesOpen = selectedSpeciesKey != null;
   // Where the column can show, the rail brings it back beside the species;
   // where it cannot, the charts come back by closing the species.
@@ -39,15 +41,16 @@ export function PanesLayout() {
       // dot says filters are in force (they are named in the bar above).
       rail: (
         <button type="button" data-charts-rail
-          onClick={() => { if (chartsFoldable) setChartsFolded(false); else setSelectedSpeciesKey(null); }}
+          // From a species at full width it brings the list back with it.
+          onClick={() => { if (chartsFoldable) { setChartsFolded(false); setSpeciesWide(false); } else setSelectedSpeciesKey(null); }}
           title={railLabel} aria-label={railLabel}
-          className="flex-1 flex flex-col items-center gap-2 py-3 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-800 hover:text-zinc-900 dark:hover:text-zinc-100">
+          className={RAIL}>
           <LuPanelLeftOpen className="w-4 h-4 shrink-0" aria-hidden />
           <span className="relative">
             <LuChartBar className="w-4 h-4" aria-hidden />
             {filtersBeyondTaxon && <span aria-hidden className="absolute -top-1 -right-1 w-1.5 h-1.5 rounded-full bg-blue-500" />}
           </span>
-          <span className="text-xs font-semibold tracking-wide [writing-mode:vertical-rl] rotate-180">Charts{filtersBeyondTaxon ? " (filtered)" : ""}</span>
+          <span className={RAIL_NAME}>Charts{filtersBeyondTaxon ? " (filtered)" : ""}</span>
         </button>
       ),
       render: (size) => (
@@ -75,6 +78,16 @@ export function PanesLayout() {
       // more columns (the literature counts), and the room for them.
       width: speciesOpen ? (isNewAssessments ? "32rem" : "28rem")
         : isNewAssessments ? "clamp(32rem, 40vw, 36rem)" : "clamp(28rem, 40vw, 32rem)",
+      // The rail of a species at full width: the list's name and how many
+      // it holds, the whole of it a button that brings the list back.
+      rail: (
+        <button type="button" data-species-rail onClick={() => setSpeciesWide(false)}
+          title="Show the species list" aria-label="Show the species list" className={RAIL}>
+          <LuPanelLeftOpen className="w-4 h-4 shrink-0" aria-hidden />
+          <LuList className="w-4 h-4" aria-hidden />
+          <span className={RAIL_NAME}>Species · {totalFiltered.toLocaleString()}</span>
+        </button>
+      ),
       header: <SpeciesPaneHeader />,
       render: () => <SpeciesPaneBody />,
     },
@@ -85,5 +98,5 @@ export function PanesLayout() {
       render: () => <OneSpeciesBody />,
     },
   ];
-  return <PanesShell bar={<PanesBar />} sizes={paneSizes(speciesOpen, chartsFolded)} slots={slots} />;
+  return <PanesShell bar={<PanesBar />} sizes={paneSizes(speciesOpen, chartsFolded, speciesWide)} slots={slots} />;
 }
