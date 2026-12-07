@@ -34,3 +34,14 @@ export function toCacheEntry(data: {
     neTotal: data.neTotal ?? null,
   };
 }
+
+// The errors map without `url`'s entry (the same object when there is none, so
+// no re-render). Applied when a request for `url` starts: an error belongs to
+// the attempt that failed, and without this a retry that then succeeded still
+// showed "Failed to load" beside the rows it had just loaded.
+export function withoutError(errors: Record<string, string>, url: string): Record<string, string> {
+  if (!(url in errors)) return errors;
+  const next = { ...errors };
+  delete next[url];
+  return next;
+}

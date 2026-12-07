@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import * as Sentry from "@sentry/nextjs";
-import { shouldSkipRequest, toCacheEntry, type SpeciesCacheEntry } from "./species-cache-logic";
+import { shouldSkipRequest, toCacheEntry, withoutError, type SpeciesCacheEntry } from "./species-cache-logic";
 import { speciesEntryFromFiles } from "@/lib/species-lists/loader";
 
 export type { SpeciesCacheEntry };
@@ -51,6 +51,7 @@ export function SpeciesCacheProvider({ children }: { children: ReactNode }) {
     const controller = new AbortController();
     abortControllersRef.current[url] = controller;
     setLoadingUrls(prev => new Set(prev).add(url));
+    setErrors(prev => withoutError(prev, url));
     const fromRoute = () => fetch(url, { signal: controller.signal })
       .then(async res => {
         if (!res.ok) {

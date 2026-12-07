@@ -18,6 +18,7 @@ import {
 } from "@/lib/taxonomy-utils";
 import { TAXONOMY_VIEWS } from "@/config/taxonomy-views";
 import { IUCN_SOURCE_URL } from "@/config/taxonomy-groups";
+import { REDLIST_RELEASE } from "@/config/redlist-release";
 import { isLiveDrilldownNode, nextDynamicRank, isDynamicNodeId, dynamicNodeDisplayName, dynamicNodeFilter, dynamicNodeRankInfo, parseDynamicNodeId } from "@/lib/dynamic-taxon";
 import type { RedListSpecies } from "@/hooks/useRedListSpeciesQuery";
 import { prettifyQs } from "@/lib/query-string";
@@ -216,6 +217,9 @@ function withGbifMode<T extends { gbifByMode?: Record<GbifRecordMode, Partial<T>
 // Any static tree node with children is expandable — plus any node under a live
 // taxonomic-drilldown root (see dynamic-taxon.ts) that isn't already at genus
 // rank (a leaf; further drilling happens via the existing species-list view).
+/** A row's counts: in (false), on their way (true), or their request failed. */
+type PendingState = boolean | "failed";
+
 const isExpandable = (id: string) => hasChildren(id) || (isLiveDrilldownNode(id) && nextDynamicRank(id) !== null);
 
 // Expand affordance for tree rows: a chevron that points right when collapsed and rotates
@@ -282,7 +286,10 @@ function OutdatedInfoIcon() {
 // Spinner shown in place of a count/bar the drill-down is still fetching. Same
 // markup as the one beside a row's name while its children load, so a row waiting
 // on a live-drilldown fetch spins the same way wherever the waiting shows up.
-function PendingSpinner({ className = "h-3.5 w-3.5" }: { className?: string }) {
+function PendingSpinner({ className = "h-3.5 w-3.5", failed = false }: { className?: string; failed?: boolean }) {
+  // A request that failed has nothing on its way: say so, in the count's slot,
+  // where the spinner would otherwise turn for good.
+  if (failed) return <span className="text-sm text-zinc-400 cursor-help" title="These counts failed to load. Collapse and expand the group, or reload, to try again.">—</span>;
   return (
     <svg className={`animate-spin ${className} text-zinc-400`} viewBox="0 0 24 24" fill="none" aria-label="Loading">
       <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
@@ -1133,7 +1140,7 @@ function DescribedSourceInfoIcon({ describedSource, setDescribedSource }: { desc
           <p>
             {describedSource === "col"
               ? `Described species from the ${COL_RELEASE_LABEL} backbone`
-              : "Estimates from IUCN Red List Table 1a (2026-1)"}
+              : `Estimates from IUCN Red List Table 1a (${REDLIST_RELEASE})`}
           </p>
           <p className="mt-1">
             <a
@@ -1507,6 +1514,9 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
     () => Object.fromEntries(Object.entries(rawSubgroupData).map(([k, subs]) => [k, withNeCount(subs, gbifRecordMode)])),
     [rawSubgroupData, gbifRecordMode]);
   const [loadingSubgroups, setLoadingSubgroups] = useState<Set<string>>(new Set());
+  // Nodes whose children request failed: their rows show a dash, not a spinner
+  // that never stops (see isSummaryPending). Cleared when the node is asked again.
+  const [failedSubgroups, setFailedSubgroups] = useState<Set<string>>(new Set());
 
   // The selected row, for RedListView's taxon header: the one selected
   // sub-group if there is one, else the one selected taxon. Reported as
@@ -1702,7 +1712,17 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
   const ensureSubgroupData = useCallback(async (taxonId: string) => {
     if (subgroupDataRef.current[taxonId] || loadingSubgroupsRef.current.has(taxonId)) return;
     setLoadingSubgroups((prev) => new Set(prev).add(taxonId));
+    setFailedSubgroups((prev) => {
+      if (!prev.has(taxonId)) return prev;
+      const next = new Set(prev);
+      next.delete(taxonId);
+      return next;
+    });
     const requestScopeKey = scopeKey;
+    const failed = () => {
+      // A stale scope's failure says nothing about the scope now on screen.
+      if (scopeKeyRef.current === requestScopeKey) setFailedSubgroups((prev) => new Set(prev).add(taxonId));
+    };
     try {
       // Unscoped live-drilldown expands come from the pre-built tree files (one
       // download per root, shared by every expand under it — lib/tree-children); the
@@ -1714,15 +1734,22 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
           return;
         }
       }
-      const res = await fetch(`/api/redlist/taxa-subgroups?nodeId=${taxonId}${scopeQs ? `&${scopeQs}` : ""}`);
+      const res = await fetch(`/api/redlist/taxa-subgroups?nodeId=${encodeURIComponent(taxonId)}${scopeQs ? `&${scopeQs}` : ""}`);
       // Bail if the country changed while this was in flight — scopeKey
       // changing already clears subgroupData wholesale (see the effect
       // above), and applying this now-stale response would silently
       // re-add wrongly-scoped numbers for taxonId right after that clear.
-      if (res.ok && scopeKeyRef.current === requestScopeKey) {
+      if (!res.ok) {
+        failed();
+      } else if (scopeKeyRef.current === requestScopeKey) {
         const data = await res.json();
         setSubgroupData((prev) => ({ ...prev, [taxonId]: data.subgroups }));
       }
+    } catch {
+      // A network failure, or a body that isn't JSON: the same to the reader as
+      // a failed response, and callers fire this without awaiting it, so a
+      // throw here was an unhandled rejection.
+      failed();
     } finally {
       setLoadingSubgroups((prev) => {
         const next = new Set(prev);
@@ -1740,10 +1767,11 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
   // the user (show a loading state, not a misleading zero). The immediate parent
   // (getAncestors(id)[0]) is the right bucket regardless of static or dynamic id —
   // both delegate through the same getAncestors contract.
-  const isSummaryPending = useCallback((id: string): boolean => {
+  const isSummaryPending = useCallback((id: string): PendingState => {
     const parentId = getAncestors(id)[0];
-    return parentId != null && !(parentId in subgroupData);
-  }, [subgroupData]);
+    if (parentId == null || parentId in subgroupData) return false;
+    return failedSubgroups.has(parentId) ? "failed" : true;
+  }, [subgroupData, failedSubgroups]);
 
   // Fetch subgroup data when a taxon is expanded
   const toggleExpand = useCallback(async (taxonId: string) => {
@@ -1851,6 +1879,7 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
   const table1aData = useMemo(() => rawTable1aData?.map((sec) => ({ ...sec, rows: withGbifMode(sec.rows, gbifRecordMode) })) ?? null,
     [rawTable1aData, gbifRecordMode]);
   const [table1aLoading, setTable1aLoading] = useState(false);
+  const [table1aFailed, setTable1aFailed] = useState(false);
 
   // "# Described" source toggle (#272/#274): IUCN Table 1a estimates vs the CoL
   // backbone described count. For the 8 summary taxa + Table 1a's own rows — the
@@ -1907,18 +1936,31 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
   // setTable1aLoading(true) commits, cancelling the very fetch it just started.
   const table1aFetchStartedRef = useRef(false);
   useEffect(() => {
-    if (!table1aMode || rawTable1aData || table1aFetchStartedRef.current) return;
+    if (!table1aMode || rawTable1aData || table1aFailed || table1aFetchStartedRef.current) return;
     table1aFetchStartedRef.current = true;
     setTable1aLoading(true);
     const requestScopeKey = scopeKey;
     fetch(`/api/redlist/taxa-summary?table1a=true${scopeQs ? `&${scopeQs}` : ""}`)
-      .then(res => res.ok ? res.json() : null)
+      .then(res => (res.ok ? res.json() : Promise.reject(new Error(`Table 1a failed (${res.status})`))))
       // scopeKey changing already resets table1aData/table1aFetchStartedRef
       // (see the effect above) so a fresh fetch can start — but doesn't cancel
       // THIS one, so skip applying it if it resolves after that happened.
-      .then(data => { if (data && scopeKeyRef.current === requestScopeKey) setTable1aData(data.sections); })
-      .finally(() => setTable1aLoading(false));
-  }, [table1aMode, rawTable1aData, scopeKey, scopeQs]);
+      .then(data => { if (scopeKeyRef.current === requestScopeKey) setTable1aData(data.sections); })
+      // A failure shows the table's "failed to load" row (flatLoadFailed), whose
+      // Try again lowers the failed flag: with the started flag lowered here,
+      // that asks again. A failure used to leave the table empty, the started
+      // flag raised and nothing to retry with (and, for a network error, an
+      // unhandled rejection).
+      .catch(() => {
+        if (scopeKeyRef.current !== requestScopeKey) return;
+        table1aFetchStartedRef.current = false;
+        setTable1aFailed(true);
+      })
+      // Only this scope's own request ends its loading state: an older one,
+      // finishing after the scope moved on, used to clear the flag while the
+      // new request was still out.
+      .finally(() => { if (scopeKeyRef.current === requestScopeKey) setTable1aLoading(false); });
+  }, [table1aMode, rawTable1aData, table1aFailed, scopeKey, scopeQs]);
 
   // SSC groups mode — same flat-table layout as Table 1a mode, sourced from
   // the precomputed SSC wrapper nodes' children instead of the top-level
@@ -1927,10 +1969,11 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
   const sscData = useMemo(() => rawSscData?.map((sec) => ({ ...sec, rows: withNeCount(sec.rows, gbifRecordMode) })) ?? null,
     [rawSscData, gbifRecordMode]);
   const [sscLoading, setSscLoading] = useState(false);
+  const [sscFailed, setSscFailed] = useState(false);
   const sscFetchStartedRef = useRef(false);
 
   useEffect(() => {
-    if (!sscMode || rawSscData || sscFetchStartedRef.current) return;
+    if (!sscMode || rawSscData || sscFailed || sscFetchStartedRef.current) return;
     sscFetchStartedRef.current = true;
     setSscLoading(true);
     const requestScopeKey = scopeKey;
@@ -1939,7 +1982,7 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
     // per section, which Sentry flagged as an N+1.
     const nodeIds = SSC_SECTIONS.map((section) => section.nodeId).join(",");
     fetch(`/api/redlist/taxa-subgroups?nodeIds=${nodeIds}${scopeQs ? `&${scopeQs}` : ""}`)
-      .then(res => (res.ok ? res.json() : null))
+      .then(res => (res.ok ? res.json() : Promise.reject(new Error(`SSC groups failed (${res.status})`))))
       .then((data: { subgroupsByNode?: Record<string, SubGroupSummary[]> } | null): Table1aSectionData[] =>
         SSC_SECTIONS.flatMap((section) => {
           const subgroups = data?.subgroupsByNode?.[section.nodeId];
@@ -1975,13 +2018,21 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
       // changing already reset sscData/sscFetchStartedRef, but didn't cancel
       // this in-flight request.
       .then((sections) => { if (scopeKeyRef.current === requestScopeKey) setSscData(sections); })
-      .finally(() => setSscLoading(false));
-  }, [sscMode, rawSscData, scopeKey, scopeQs]);
+      // As for Table 1a above: say so, allow a retry, and leave another
+      // scope's loading state alone.
+      .catch(() => {
+        if (scopeKeyRef.current !== requestScopeKey) return;
+        sscFetchStartedRef.current = false;
+        setSscFailed(true);
+      })
+      .finally(() => { if (scopeKeyRef.current === requestScopeKey) setSscLoading(false); });
+  }, [sscMode, rawSscData, sscFailed, scopeKey, scopeQs]);
 
   // Shared flat-table data source for whichever mode (Table 1a / SSC groups) is active
   const flatMode = table1aMode || sscMode;
   const flatDataAll = table1aMode ? table1aData : sscData;
   const flatLoading = table1aMode ? table1aLoading : sscLoading;
+  const flatLoadFailed = table1aMode ? table1aFailed : sscFailed;
 
   // SSC groups mode only: a free-text filter over the ~100 specialist group rows.
   // Table 1a's handful of rows fit on one screen and need no filter, so the box
@@ -2023,9 +2074,12 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
     prevScopeKeyRef.current = scopeKey;
     setTable1aData(null);
     table1aFetchStartedRef.current = false;
+    setTable1aFailed(false);
     setSscData(null);
     sscFetchStartedRef.current = false;
+    setSscFailed(false);
     setSubgroupData({});
+    setFailedSubgroups(new Set());
   }, [scopeKey, scopeQs]);
 
   // Collapse all when returning to landing page (no taxa selected)
@@ -2084,6 +2138,10 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
     const controller = new AbortController();
     async function fetchTaxa() {
       setLoading(true);
+      // An error belongs to the request that failed: left set, one failed
+      // scope kept the error box up in place of the table for good, through
+      // every later scope that loaded.
+      setError(null);
       try {
         const res = await fetch(`/api/redlist/taxa-summary${scopeQs ? `?${scopeQs}` : ""}`, { signal: controller.signal });
         if (!res.ok) throw new Error("Failed to load taxa");
@@ -2247,10 +2305,10 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
   // Not-Evaluated cell doesn't flash a misleading "0" for the several seconds a
   // live-drilldown fetch can take. Nothing is drawn in the bar track: an empty
   // track reads as a real 0%, which is the misreading this exists to avoid.
-  const renderPendingBar = () => (
+  const renderPendingBar = (failed = false) => (
     <div className="flex items-center gap-1.5 sm:gap-3 min-w-[150px] sm:min-w-[230px] md:min-w-[250px]">
       <span className="w-[48px] sm:w-[60px] flex-shrink-0 flex justify-end">
-        <PendingSpinner />
+        <PendingSpinner failed={failed} />
       </span>
     </div>
   );
@@ -2340,11 +2398,11 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
   // thing to say about a number that's on its way (it's the headline column in the
   // new-assessments view). Only the two callers that know about isSummaryPending
   // pass it; everywhere else "—" still means what it always did.
-  const colNeCell = (ne: number | undefined, described: number | undefined, opts?: { bold?: boolean; isAllRow?: boolean; pending?: boolean }) =>
+  const colNeCell = (ne: number | undefined, described: number | undefined, opts?: { bold?: boolean; isAllRow?: boolean; pending?: PendingState }) =>
     isVisible("colNe") ? (
       <td className={flexTdClasses}>
         {opts?.pending ? (
-          renderPendingBar()
+          renderPendingBar(opts.pending === "failed")
         ) : ne == null ? (
           <span className="text-sm text-zinc-400">—</span>
         ) : (
@@ -2479,7 +2537,7 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
   };
 
   // Render an ancestor context row with full data — clicking navigates to that level.
-  const renderAncestorRow = (sg: SubGroupSummary, color: string, depth: number, topTaxonId: string, isViewRoot: boolean, isPending = false) => {
+  const renderAncestorRow = (sg: SubGroupSummary, color: string, depth: number, topTaxonId: string, isViewRoot: boolean, isPending: PendingState = false) => {
     const { value: sgDescribed, source: sgDescribedSource } = resolveDescribed(sg.id, sg.estimatedDescribed, sg.colDescribed);
     const sgPctAssessed = sgDescribed > 0 ? (sg.totalAssessed / sgDescribed) * 100 : 0;
     const sgPctOutdated = sg.totalAssessed > 0 ? (sg.outdated / sg.totalAssessed) * 100 : 0;
@@ -2532,7 +2590,7 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
         {isVisible("described") && (
           <td className={numericTdNoDividerClasses}>
             {isPending && sgDescribed === 0 ? (
-              <span className="inline-flex w-12 justify-end"><PendingSpinner /></span>
+              <span className="inline-flex w-12 justify-end"><PendingSpinner failed={isPending === "failed"} /></span>
             ) : (
               <span className="text-sm text-zinc-700 dark:text-zinc-300 tabular-nums inline-flex items-center gap-1">
                 {sgDescribed.toLocaleString()}
@@ -2544,13 +2602,13 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
         {colDescribedCell(sg.colDescribed)}
         {isVisible("assessed") && (
           <td className={flexTdClasses}>
-            {isPending ? renderPendingBar() : renderAssessedBar(sgPctAssessed, sg.totalAssessed)}
+            {isPending ? renderPendingBar(isPending === "failed") : renderAssessedBar(sgPctAssessed, sg.totalAssessed)}
           </td>
         )}
         {isVisible("outdated") && (
           <td className={flexTdClasses}>
             {isPending
-              ? renderPendingBar()
+              ? renderPendingBar(isPending === "failed")
               : sg.totalAssessed > 0
                 ? renderBar(sgPctOutdated, getOutdatedBarColor(sgPctOutdated), false, sg.outdated)
                 : <span className="text-sm text-zinc-400">—</span>}
@@ -2559,7 +2617,7 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
         {isVisible("gbifUnassessed") && (
           <td className={flexTdClasses}>
             {isPending
-              ? renderPendingBar()
+              ? renderPendingBar(isPending === "failed")
               : sg.gbifNeSpeciesCount > 0 && sgDescribed > 0
                 ? renderBar((sg.gbifNeSpeciesCount / sgDescribed) * 100, "#3b82f6", false, sg.gbifNeSpeciesCount)
                 : <span className="text-sm text-zinc-400">—</span>}
@@ -2579,7 +2637,7 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
   };
 
   // Render a standalone subgroup row (used when table is collapsed to a selected subgroup)
-  const renderCollapsedSubgroupRow = (taxon: TaxonSummary, sg: SubGroupSummary, depth: number, isPending = false) => {
+  const renderCollapsedSubgroupRow = (taxon: TaxonSummary, sg: SubGroupSummary, depth: number, isPending: PendingState = false) => {
     const { value: sgDescribed, source: sgDescribedSource } = resolveDescribed(sg.id, sg.estimatedDescribed, sg.colDescribed);
     const sgPctAssessed = sgDescribed > 0 ? (sg.totalAssessed / sgDescribed) * 100 : 0;
     const sgPctOutdated = sg.totalAssessed > 0 ? (sg.outdated / sg.totalAssessed) * 100 : 0;
@@ -2616,7 +2674,7 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
         {isVisible("described") && (
           <td className={numericTdNoDividerClasses}>
             {isPending && sgDescribed === 0 ? (
-              <span className="inline-flex w-12 justify-end"><PendingSpinner /></span>
+              <span className="inline-flex w-12 justify-end"><PendingSpinner failed={isPending === "failed"} /></span>
             ) : (
               <span className="text-sm md:text-base text-zinc-700 dark:text-zinc-300 tabular-nums inline-flex items-center gap-1">
                 {sgDescribed.toLocaleString()}
@@ -2628,13 +2686,13 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
         {colDescribedCell(sg.colDescribed)}
         {isVisible("assessed") && (
           <td className={flexTdClasses}>
-            {isPending ? renderPendingBar() : renderAssessedBar(sgPctAssessed, sg.totalAssessed)}
+            {isPending ? renderPendingBar(isPending === "failed") : renderAssessedBar(sgPctAssessed, sg.totalAssessed)}
           </td>
         )}
         {isVisible("outdated") && (
           <td className={flexTdClasses}>
             {isPending
-              ? renderPendingBar()
+              ? renderPendingBar(isPending === "failed")
               : sg.totalAssessed > 0
                 ? renderBar(sgPctOutdated, getOutdatedBarColor(sgPctOutdated), false, sg.outdated)
                 : <span className="text-sm text-zinc-400">—</span>}
@@ -2643,7 +2701,7 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
         {isVisible("gbifUnassessed") && (
           <td className={flexTdClasses}>
             {isPending
-              ? renderPendingBar()
+              ? renderPendingBar(isPending === "failed")
               : sg.gbifNeSpeciesCount > 0 && sgDescribed > 0
                 ? renderBar((sg.gbifNeSpeciesCount / sgDescribed) * 100, "#3b82f6", false, sg.gbifNeSpeciesCount)
                 : <span className="text-sm text-zinc-400">—</span>}
@@ -3067,6 +3125,19 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
                     </svg>
                     {table1aMode ? "Loading Table 1a data…" : "Loading SSC groups data…"}
                   </div>
+                </td>
+              </tr>
+            ) : flatLoadFailed ? (
+              <tr>
+                <td colSpan={visibleColCount} className={`${cellPad} text-center text-sm text-zinc-500 dark:text-zinc-400 py-6`} role="alert">
+                  {table1aMode ? "Table 1a" : "The SSC groups"} failed to load.{" "}
+                  <button
+                    type="button"
+                    onClick={() => (table1aMode ? setTable1aFailed(false) : setSscFailed(false))}
+                    className="underline decoration-dotted hover:text-zinc-900 dark:hover:text-zinc-100"
+                  >
+                    Try again
+                  </button>
                 </td>
               </tr>
             ) : flatData && flatData.length === 0 && groupFilterActive ? (
@@ -3530,7 +3601,10 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
           {countryMode ? "Click a country or ocean area to view its species, Cmd/Ctrl+click to multi-select."
             : "Click to filter, use charts and search to explore species. Cmd/Ctrl+click to multi-select."}
         </span>
-        <span className="inline-flex items-center gap-1.5 ml-auto pr-3 sm:pr-0">
+        {/* Wraps (Scope above View, both to the right) where the two pickers
+            don't fit side by side: at phone width they ran ~55px past the
+            right edge and made the whole page scroll sideways. */}
+        <span className="inline-flex flex-wrap justify-end items-center gap-x-1.5 gap-y-1 max-w-full ml-auto pr-3 sm:pr-0">
           {/* Assessed/Not Evaluated toggle used to be paired here too, but it's
               a scope control that matters just as much (more, really) once
               you've drilled into a specific taxon as it does on this landing
