@@ -1,5 +1,5 @@
 /**
- * The CoL-differences card's tables, loaded for the builders that query them
+ * The CoL tables (the SSC view's no-match panel, the split-off bar), loaded for the builders that query them
  * with the app's own code (summaries.ts, col-revisions.ts). The tables are dbt
  * models (dbt/models/precomputed/col_split_candidates.sql, col_synonym_assessed.sql,
  * col_to_assessed.sql); the app loads the files exactly as this does.

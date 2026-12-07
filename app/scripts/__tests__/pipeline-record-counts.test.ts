@@ -41,7 +41,8 @@ beforeAll(async () => {
       CASE WHEN sis = 2 THEN 'The matcher places a record taken in a different part of the tree.' END AS match_note,
       CASE WHEN sis = 2 THEN '[{"id":"S2","name":"Astur two","authorship":null,"status":"synonym","species":"Accipiter two","role":"counted"},'
         || '{"id":"Z9","name":"Astur two","authorship":"Other","status":"synonym","species":"Accipiter nine","role":"not"}]' END AS match_records,
-      CASE WHEN col_taxon_id IS NOT NULL THEN 'accepted' END AS col_treatment
+      CASE WHEN col_taxon_id IS NOT NULL THEN 'accepted' END AS col_treatment,
+      CASE WHEN col_taxon_id IS NULL THEN 'no match' ELSE 'same name' END AS match_case
     FROM (VALUES (1, 'A1'), (2, 'A2'), (3, NULL)) t(sis, col_taxon_id)`, T.link);
   await copy(`SELECT sis::BIGINT AS sis_taxon_id, sis::BIGINT * 10 AS assessment_id, true AS is_latest, '2025' AS year_published,
       d::DATE AS assessment_date, 'VU' AS category, NULL::VARCHAR AS criteria, false AS possibly_extinct,

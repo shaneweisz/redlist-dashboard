@@ -5,12 +5,10 @@ import { loadAssessmentScopes, loadScopeHistory } from "@/components/redlist/Sco
 import { ALPHA2_TO_NAME } from "@/lib/countries";
 import { pickPlace, placeName } from "@/lib/fao-areas";
 import { findNode } from "@/lib/taxonomy-utils";
-import { isFlagged } from "@/lib/col-revision";
 import { isScopeLayout, type SortField } from "@/hooks/useFilterParams";
 import { useSpeciesRowDetails } from "@/hooks/useSpeciesRowDetails";
 
 import { compareBy } from "@/lib/species-sort";
-import { prefetchColProvenanceAll } from "@/components/redlist/revision-tooltips";
 import { SKIP_NONE, type Species } from "@/lib/dashboard/values";
 import {  } from "@/components/dashboard/parts";
 import type { DashboardFiltersState } from "@/hooks/dashboard/useDashboardFilters";
@@ -22,7 +20,7 @@ import type { ChartDataState } from "@/hooks/dashboard/useChartData";
  *  sorting, and the lazily fetched per-row details. */
 export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesState & TriageDataState & ChartDataState) {
   const {
-    PAGE_SIZE, assessmentHistory, assessmentScope, cache, colFilterActive, currentPage,
+    PAGE_SIZE, assessmentHistory, assessmentScope, cache, currentPage,
     exitLayoutModeForTaxon, filterKey, getSpeciesAssessors, getSpeciesContributors, getSpeciesFacilitators,
     getSpeciesInstitutions, getSpeciesReviewers, habitatBreadth, habitatImportanceActive,
     habitatSeasonsActive, habitatSuitabilityActive, isNewAssessments, layoutMode,
@@ -145,17 +143,6 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
   const pageRowsKey = paginatedSpecies.map((s) => s.species_key).join("|");
   const pageRows = useMemo(() => paginatedSpecies, [pageRowsKey]); // eslint-disable-line react-hooks/exhaustive-deps -- keyed on the rows' keys, see above
 
-  // The CoL records behind this page's ≠ markers, as one string so the effect
-  // below re-runs when the page's flags change, not on every render.
-  const pageFlagColIds = colFilterActive
-    ? [...new Set(paginatedSpecies.flatMap((s) => (isFlagged(s.col_revision) && s.col_revision!.colId ? [s.col_revision!.colId] : [])))].join(",")
-    : "";
-  useEffect(() => {
-    if (!pageFlagColIds) return;
-    let cancelled = false;
-    void prefetchColProvenanceAll(pageFlagColIds.split(","), () => cancelled);
-    return () => { cancelled = true; };
-  }, [pageFlagColIds]);
 
   // ── Single species mode: show info card instead of charts ──────────
   // Only activate when arrived via the main search bar (which sets the

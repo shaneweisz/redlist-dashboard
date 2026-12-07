@@ -3,12 +3,11 @@
 import React from "react";
 import { GBIF_RANGE_KEYS, gbifRangeKeyLabel, gbifKeyParts, gbifSelectionLabel } from "@/lib/gbif-records";
 import { assessmentValueLabel, parseAssessmentRange } from "@/lib/assessment-date-range";
-import { barLabel } from "@/lib/gbif-match";
+import { matchLabel } from "@/lib/gbif-match";
 import { CATEGORY_COLORS, TAXA_BY_ID } from "@/config/taxa";
 import { THREAT_CATEGORIES } from "@/lib/filter-vocab";
 import { getNodeDef, breakdownDisplayName } from "@/lib/taxonomy-utils";
 import { dynamicNodeDisplayName } from "@/lib/dynamic-taxon";
-import { REVISION_BARS, REVISION_REASON_SUMMARY } from "@/lib/col-revision";
 import { iucnRegionCountries, matchingRegions } from "@/lib/regions";
 import { CRITERIA_CATEGORIES, findCriteriaNode } from "@/lib/criteria";
 import { HABITAT_CATEGORIES } from "@/lib/habitat-classification";
@@ -23,15 +22,15 @@ import { useDashboard } from "@/components/dashboard/DashboardContext";
  *  or in the sticky Filters column grouped under its field's name. */
 export function ActiveFilterChips({ grouped }: { grouped: boolean }) {
   const {
-    assessmentScope, breakdownFilter, colMatch, endemicsOnly, exactFilters, gbifRanges, getCountryName,
+    assessmentScope, breakdownFilter, endemicsOnly, exactFilters, gbifRanges, getCountryName,
     habitatBreadth, habitatImportanceActive, habitatSeasonsActive, habitatSuitabilityActive,
     isNewAssessments, onViewModeChange, removeTriagePart, selectedAssessmentCounts, selectedAssessmentYears,
-    selectedAssessors, selectedCategories, selectedColReasons, selectedContributors, selectedCountries,
+    selectedAssessors, selectedCategories, selectedContributors, selectedCountries,
     selectedCriteria, selectedDescribedYears, selectedFacilitators, selectedGrowthForms, selectedHabitat,
     selectedHabitatImportance, selectedHabitatSeasons, selectedHabitatSuitability, selectedInstitutions,
     selectedMatch, selectedMovementPatterns, selectedPopulationTrends, selectedReviewers, selectedSubgroups,
     selectedSystems, selectedTaxa, selectedThreats, selectedYearRanges, setAssessmentScope,
-    setBreakdownFilter, setColMatch, setColReasons, setEndemicsOnly, setExactFilters, setGbifRanges,
+    setBreakdownFilter, setEndemicsOnly, setExactFilters, setGbifRanges,
     setHabitatBreadth, setMatch, setSelectedAssessmentCounts, setSelectedAssessmentYears,
     setSelectedAssessors, setSelectedCategories, setSelectedContributors, setSelectedCountries,
     setSelectedCriteria, setSelectedDescribedYears, setSelectedFacilitators, setSelectedGrowthForms,
@@ -398,44 +397,13 @@ export function ActiveFilterChips({ grouped }: { grouped: boolean }) {
     ))}
   </>)}
   {filterChipGroup("Taxonomic matching", grouped, <>
-    {/* Taxonomic-revision chips. colReasons implies flagged, so when
-        reasons are picked they ARE the chips — a redundant "Flagged"
-        chip beside them would need its own × that means something
-        different (clear the toggle, keep the reasons?), which is a
-        distinction without a use. */}
     {[...selectedMatch].map(k => (
       <button
         key={`match-${k}`}
         onClick={() => setMatch(prev => { const n = new Set(prev); n.delete(k); return n; })}
         className="px-3 py-1.5 text-sm font-medium rounded-full bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-500 flex items-center gap-1 hover:opacity-80"
       >
-        {k === "flagged" ? "⚑ Flagged GBIF match" : k === "exact" ? "Exact GBIF match" : `GBIF match: ${barLabel(k)}`}
-        <span className="text-sm">×</span>
-      </button>
-    ))}
-    {selectedColReasons.size === 0 && colMatch && (
-      <button
-        onClick={() => setColMatch(null)}
-        className="px-3 py-1.5 text-sm font-medium rounded-full bg-violet-100 text-violet-700 dark:bg-violet-900/30 dark:text-violet-400 flex items-center gap-1 hover:opacity-80"
-      >
-        {colMatch === "flagged" ? "≠ Differs from Catalogue of Life" : "Clean CoL match"}
-        <span className="text-sm">×</span>
-      </button>
-    )}
-    {/* One chip per BAR, not per reason: "No 1:1 CoL match" covers six
-        reasons, and six chips for one click would read as six filters. */}
-    {REVISION_BARS.filter(bar => bar.reasons.some(r => selectedColReasons.has(r))).map(bar => (
-      <button
-        key={`col-bar-${bar.key}`}
-        onClick={() => setColReasons(prev => {
-          const next = new Set(prev);
-          bar.reasons.forEach(r => next.delete(r));
-          return next;
-        })}
-        title={bar.reasons.map(r => REVISION_REASON_SUMMARY[r]).filter(Boolean).join("; ")}
-        className="px-3 py-1.5 text-sm font-medium rounded-full bg-violet-100 text-violet-700 dark:bg-violet-900/30 dark:text-violet-400 flex items-center gap-1 hover:opacity-80"
-      >
-        ≠ {bar.label}
+        {k === "flagged" ? "⚑ Flagged CoL match" : `CoL match: ${matchLabel(k)}`}
         <span className="text-sm">×</span>
       </button>
     ))}

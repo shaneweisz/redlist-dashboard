@@ -267,6 +267,41 @@ A doubt is shown with the count; it doesn't stop the count. A homonym the citati
 stay on the NE list with a note, since the citation says they're other
 organisms.
 
+## Cases
+
+Each assessed species is in one **case**: how CoL holds it, which decides what
+its count includes. The link decides it from the relations of its records, the
+first that applies (`caseOf` in `link/assessment-link.ts`), and publishes it on
+the primary row as `match_case`:
+
+| Case | When | Counts | Example |
+|---|---|---|---|
+| `no match` | no record is *is*, *part of* or *split into*, and none is *refused* or a duplicate another species owns | nothing | *Galaxias* sp. nov. 'Verlorenvlei' |
+| `another assessment` | likewise, but a record was *refused* or is owned by another assessed species: CoL's species is assessed separately | nothing | *Lycaena clarki* |
+| `split` | a *split into* record | every species it is split into | *Butorides striata* |
+| `lumped` | no *is* record: only *part of* | the records under its own name | *Zosterops simplex* |
+| `same name` | the first *is* record's species has the Red List's name under the codes' spelling rules, or the record is a spelling variant CoL holds as accepted or as a spelling of the name | the whole CoL species | *Panthera leo* |
+| `different genus` | that species has the same epithet (by its stem, so *wattsi* is *wattsii*) under another genus | the whole CoL species | *Sorbus greenii* (*Aria greenii*) |
+| `renamed` | that species has another epithet | the whole CoL species | *Dovyalis caffra* (*Dovyalis afra*) |
+
+The first *is* record that counts decides the name: the primary's, unless
+another species owns its record, so a covered duplicate's name never overrides
+the primary's.
+
+`renamed` is rare (33 species in December 2026): a Red List name CoL holds as a
+synonym of a species with another epithet is usually *part of* it, so `lumped`,
+since only the records under its own name count.
+
+The case says what is counted; the doubts say whether that may be wrong. A
+species with doubts is **flagged** whatever its case.
+
+Beside the cases, the dashboard shows one signal that is not about the count:
+**species split off in CoL**, Not Evaluated species CoL has raised out of an
+assessed one (an old infraspecific name of it, now a synonym, resolves to them;
+`col_split_candidates`). Their records are not in the assessed species' count,
+whatever its case: *Giraffa camelopardalis* is `same name`, and *Giraffa
+tippelskirchi* is split off it.
+
 ## Counting and the NE list
 
 A CoL species is **counted whole** by an assessed species with an *is* or

@@ -14,7 +14,7 @@
  * Every other level of the tree is answered live (live-taxa-children.ts).
  *
  * Built from: lists/assessed, lists/ne, lists/species, assessment_link,
- * taxonomy/taxa, specialist_group_species and the CoL-differences tables; the
+ * taxonomy/taxa, specialist_group_species and the CoL tables; the
  * taxonomy tree (src/config/taxonomy-tree.ts).
  *
  * Decisions:

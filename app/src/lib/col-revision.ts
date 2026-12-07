@@ -10,27 +10,16 @@
  *     split out of this one. Its CoL match is usually clean; the revision is
  *     that CoL has carved new species off it.
  *
- * They are near-disjoint in practice (72 of ~8.7k flagged species carry both),
- * but they ARE independent, so the filter chart's bars do not partition the
- * flagged set — a species with both counts toward two bars, the same way the
- * Criteria and Habitat charts already work.
- *
- * Two surfaces read the wording:
- *  - the SSC-group view's per-group "No 1:1 CoL Match" panel (TaxaSummary.tsx),
- *    which shows the explanation in a narrow table cell, beside a column that
- *    already names the species (it has its own, separate split display);
- *  - the main assessed dashboard's "Taxonomic differences from Catalogue of
- *    Life" filter chart + per-row flag (RedListView.tsx), where the explanation
- *    stands alone in a tooltip and so has to name the species itself.
- *
- * Hence noMatchSentence's `subject`: one switch, one set of verbs and nouns, two
- * framings — rather than two independently-drifting sets of wording.
+ * The SSC-group view's per-group "No 1:1 CoL Match" panel (TaxaSummary.tsx)
+ * reads the first; the dashboard's Catalogue of Life match card reads only the
+ * second (as its split-off signal, lib/gbif-match.ts), since how CoL holds an
+ * assessed species there is the link's match_case.
  */
 
 import { isGenusMove } from "@/lib/name-parts";
 
 /** The "split" pseudo-reason: not a no-match reason (those come from
- *  classifyNoMatch), but it sits alongside them as a bar and a filter value. */
+ *  classifyNoMatch), the species CoL split off an assessed one. */
 export const SPLIT_REASON = "split";
 
 /**
@@ -49,173 +38,6 @@ export const SPLIT_REASON = "split";
 export const GENUS_DIFFERS_REASON = "genus_differs";
 export const RENAMED_REASON = "renamed";
 
-/** Reason codes, in the order the filter chart lists them: most likely to
- *  reflect a real taxonomic revision first, bookkeeping gaps last. */
-export const REVISION_REASONS = [
-  SPLIT_REASON,
-  "lumped",
-  GENUS_DIFFERS_REASON,
-  RENAMED_REASON,
-  "infraspecific",
-  "unmatched",
-  "missing_from_backbone",
-  "classified_elsewhere",
-] as const;
-
-/**
- * The bars the chart draws, in axis order.
- *
- * Every bar is currently exactly one reason, and the indirection still earns
- * its place: REVISION_REASON_SHORT has to label the reasons the card does NOT
- * draw as well, because the SSC group panel renders those. Six bars, nine
- * labelled reasons — genuinely different sets. It also means a bar covering
- * several reasons is a data change here rather than a rewrite in RedListView.
- *
- * There was such a bar, briefly: "No 1:1 CoL match", covering not_in_base,
- * provisional and synonym_of. Its claim was that the assessment corresponded to
- * no single accepted CoL species, so our CoL columns for it could not be
- * trusted. The claim is false of all three, for one reason:
- *
- *   CoL holds each of them exactly ONCE, and we already use that record.
- *
- * GBIF's occurrence index is built on CoL's extended release, so an XR-only
- * col_id is as usable as a curated one. 920 not_in_base, 327 provisional and 75
- * synonym_of species carry live GBIF occurrence counts — 11.2M records reaching
- * the dashboard through links the bar was simultaneously calling "no match".
- *
- * synonym_of was the last to go and looked the most like a real failure: the
- * matched record is XR-only while the CURATED release files that name as a
- * synonym of a different accepted species, which reads as two candidates. It is
- * not. Synonymy means one taxon under two names, so the extended release
- * resolves the assessment to exactly one species and the curated release
- * resolves it to exactly one species. There is no reading on which it maps to
- * zero or to two. All 117 of its matched link rows are ACCEPTED in XR.
- *
- * What is left is the only case that fails on arity: CoL holds no record of the
- * name at any status, in any release. Zero candidates.
- */
-export const REVISION_BARS: readonly { key: string; label: string; reasons: readonly string[] }[] = [
-  { key: SPLIT_REASON, label: "Split on CoL", reasons: [SPLIT_REASON] },
-  { key: "lumped", label: "Lumped on CoL", reasons: ["lumped"] },
-  { key: GENUS_DIFFERS_REASON, label: "Different genus on CoL", reasons: [GENUS_DIFFERS_REASON] },
-  { key: RENAMED_REASON, label: "Different name on CoL", reasons: [RENAMED_REASON] },
-  { key: "unmatched", label: "No CoL match", reasons: ["unmatched"] },
-  { key: "infraspecific", label: "Below species on CoL", reasons: ["infraspecific"] },
-  // Zero in every sync so far; the chart drops empty bars, so they cost nothing
-  // until they fire. A reason with no bar would be diagnosed and then silently
-  // dropped from the card, which is what the one-bar-per-reason test prevents.
-  { key: "missing_from_backbone", label: "Dangling link", reasons: ["missing_from_backbone"] },
-  { key: "classified_elsewhere", label: "Reclassified", reasons: ["classified_elsewhere"] },
-];
-
-/**
- * The bars to draw, commonest first.
- *
- * An empty bar is drawn ONLY when it is the one selected. Cross-filtering can
- * drive the bar you just clicked to zero, and dropping it then would leave
- * nothing on the card to click to undo the filter. Keeping every empty bar
- * whenever anything at all was selected is the wrong reading of that rule: it
- * put "Dangling link" and "Reclassified" — zero in every sync so far — onto the
- * card the moment any filter was applied.
- */
-export function visibleBars(
-  counts: Readonly<Record<string, number>>,
-  selected: ReadonlySet<string>,
-): { bar: (typeof REVISION_BARS)[number]; count: number; selected: boolean }[] {
-  return REVISION_BARS
-    .map((bar) => ({
-      bar,
-      count: bar.reasons.reduce((n, r) => n + (counts[r] ?? 0), 0),
-      selected: bar.reasons.some((r) => selected.has(r)),
-    }))
-    .filter((b) => b.count > 0 || b.selected)
-    .sort((a, b) => b.count - a.count);
-}
-
-/** The bar a reason is drawn under, for labelling a tooltip block with the same
- *  words the chart uses — a reader who filtered by a bar has to recognise it. */
-export function barForReason(reason: string): { key: string; label: string } | null {
-  const bar = REVISION_BARS.find((b) => b.reasons.includes(reason));
-  return bar ? { key: bar.key, label: bar.label } : null;
-}
-
-/**
- * Diagnosed by classifyNoMatch but deliberately NOT flagged on the dashboard.
- *
- * "extinct_unconfirmed" means CoL's record for the name is flagged extinct
- * while the IUCN category isn't EX/EW. Two things disqualify it from a card
- * about taxonomic differences:
- *
- *  - It isn't a taxonomic difference. It is a disagreement about whether the
- *    species still exists, which is a data-quality observation about CoL.
- *  - It is mostly wrong. Of the 60 it caught, 25 were Least Concern or Near
- *    Threatened — species that by definition are not extinct — and 14 of those
- *    were Columba, where CoL flags 16 of the genus's 35 accepted species
- *    extinct, including the common and abundant C. arquatrix and C. elphinstonii.
- *    That is one contaminated upstream block, not a signal.
- *
- * "not_in_base" (2,113), "provisional" (494) and "synonym_of" (88) are the other
- * three, and they are ONE case: CoL holds the record exactly once, at species
- * rank, under a col_id we already use. What varies is only how CoL's two release
- * products file it — absent from the curated checklist, in it with a hedged
- * status, or in it as a synonym of another accepted species.
- *
- * All three shipped as bars, were dropped, then briefly came back under a "No
- * 1:1 CoL match" bar. The return was the mistake, and what makes it one is the
- * plainest fact in this file: GBIF's occurrence index is BUILT on CoL's extended
- * release, so an XR-only col_id is exactly as usable as a curated one — and we
- * use it. 920 not_in_base, 327 provisional and 75 synonym_of species carry live
- * GBIF occurrence counts on the dashboard: 11.2 million records pulled through
- * links the bar was simultaneously calling "no match".
- *
- * So the bar's claim was false of them. Their match IS 1:1. What differs is
- * which CoL product carries it and how CoL files it there — CoL's editorial
- * state, not the arity of our mapping, and nothing a Red List assessor can act
- * on. They also cost the reader CoL's product vocabulary: "XR", "Base" and
- * "provisionally accepted" name CoL's releases and internal statuses, which an
- * assessor has no reason to know, and at 2,113 not_in_base was large enough to
- * crowd the signals that do carry an action.
- *
- * synonym_of held out longest because it reads as two candidates: we match an
- * XR-only record while the curated release files that name as a synonym of a
- * DIFFERENT accepted species. But synonymy means one taxon under two names, so
- * each release resolves the assessment to exactly one species — never zero,
- * never two. All 117 of its matched link rows are accepted in XR. It is also
- * the case an earlier commit had already rejected on its own merits: a synonym
- * leaves the taxon, and so the assessment, alone.
- *
- * A measurement that looks decisive and is not, recorded so nobody redoes it:
- * 433 of the 494 provisional records ARE in the curated checklist, against 29 of
- * the 2,113 not_in_base ones — which reads as grounds for treating the two
- * differently. It measures how confident CoL is in a record. The bar asks
- * whether WE can map the assessment to one species. Both answer yes.
- *
- * The counter-argument, and why it resolves: sampling showed not_in_base names
- * often ARE synonyms in current usage (80% sit in a genus the curated checklist
- * covers thoroughly). But wherever that can actually be established the
- * classifier already reports it as synonym_of, which names the accepted species
- * and IS flagged. not_in_base is precisely the residue where we cannot say.
- *
- * What this does leave: col_described counts only in_base records, so these
- * 2,607 assessed species sit in the numerator with no denominator entry. Against
- * a ~2.4M denominator that is noise, and it wants a coverage-table footnote
- * rather than a flag on a species row.
- *
- * All three still exist, and the SSC group view still reports them: there they
- * sit in a panel explicitly about CoL-match diagnostics, which is the right home
- * for "CoL says something odd here".
- *
- * Worth knowing separately: a false extinct flag also drops the species from
- * col_described, since the extant universe is `extinct IS NOT TRUE OR IUCN says
- * EX/EW`. 103 assessed species are excluded that way — a real undercount that
- * predates this feature and wants its own fix.
- */
-export const UNFLAGGED_REASONS = ["extinct_unconfirmed", "not_in_base", "provisional", "synonym_of"] as const;
-
-export type RevisionReasonCode = (typeof REVISION_REASONS)[number];
-
-/** Short label for a chart axis / filter chip. Kept to a couple of words —
- *  the sentence below is what a tooltip or table cell shows. */
 /**
  * The reason code a row is LABELLED and COUNTED under.
  *
@@ -337,67 +159,6 @@ export const REVISION_REASON_SHORT: Record<string, string> = {
   classified_elsewhere: "Reclassified",
 };
 
-/**
- * One line of context for the short label, for the bar chart's own tooltip.
- *
- * Every line is reported speech — "Catalogue of Life says", not "this species
- * is". The card exists because two checklists disagree, and a bar that states
- * CoL's position as the fact of the matter has quietly picked the winner. That
- * is the reading the whole feature is trying not to invite, and a one-line
- * hover is exactly where it slips in unnoticed.
- *
- * The two that don't say "says" are about what CoL contains rather than what it
- * claims — an absent record isn't an assertion anyone has to be right about.
- */
-export const REVISION_REASON_SUMMARY: Record<string, string> = {
-  split: "Catalogue of Life says species have been split out of this one",
-  genus_differs: "Catalogue of Life's curated release uses a different genus for this species",
-  renamed: "Catalogue of Life's curated release accepts a different name for this species",
-  lumped: "Catalogue of Life says this is one species with another assessment",
-  synonym_of: "Catalogue of Life says it accepts a different name for this species",
-  infraspecific: "Catalogue of Life says this is a subspecies, variety or form of another species",
-  not_in_base: "Catalogue of Life has this in its extended release only, not its curated checklist",
-  provisional: "Catalogue of Life says it accepts this name only provisionally",
-  extinct_unconfirmed: "Catalogue of Life says the name is extinct; the assessment says otherwise",
-  unmatched: "Catalogue of Life has no species record under this name",
-  missing_from_backbone: "Catalogue of Life's record for this no longer resolves",
-  classified_elsewhere: "Catalogue of Life says it belongs in a different group",
-};
-
-/**
- * The standing caveat, shown on the chart and in every flag tooltip.
- *
- * This feature reports what Catalogue of Life says, and CoL is demonstrably
- * wrong sometimes — it recognises two Dasycercus species where the 2023
- * revision, the Mammal Diversity Database and IUCN itself all recognise six,
- * and it flags Columba arquatrix extinct. A reader who takes a flag as a
- * correction to an assessment has misread it, so the UI says so rather than
- * relying on them to infer it.
- */
-export const REVISION_CAVEAT =
-  "Flagged for information only — Catalogue of Life can be out of date or incorrect.";
-
-const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-
-/**
- * Which CoL release every flag describes, for the tooltip. Flags come from the
- * same matching that assigns each species its GBIF records, so they follow the
- * release the GBIF snapshot was built on (col-release.json), not the newest
- * one. catalogueoflife.org only ever shows the newest, so between a CoL release
- * and the snapshot that catches up with it, a flag's link can open a record
- * that no longer says what the flag does — Dasycercus hillieri was a synonym of
- * D. cristicauda in COL26.6 XR and its own species in COL26.10 XR. Naming the
- * release turns that from a contradiction into CoL having moved on.
- *
- * The month is spelled out from a fixed list rather than toLocaleDateString,
- * so server and client render the same string.
- */
-export function colReleaseNote(release: { alias: string; issued: string }): string {
-  const [year, month] = release.issued.split("-").map(Number);
-  const when = MONTHS[month - 1] ? ` (${MONTHS[month - 1]} ${year})` : "";
-  return `As of ${release.alias}${when}, the Catalogue of Life release this dashboard's GBIF data is matched to. catalogueoflife.org shows the latest release, which may differ.`;
-}
-
 /** The per-species flag the dashboard carries on every assessed row (null when
  *  the species has neither signal — the large majority). */
 export interface ColRevision {
@@ -451,95 +212,6 @@ export interface ColRevision {
   colGroup?: string;
 }
 
-/** Does this species carry any revision signal at all? */
-export function isFlagged(flag: ColRevision | null | undefined): boolean {
-  return flag != null && (flag.reason != null || (flag.splitInto?.length ?? 0) > 0
-    || (flag.lumpedWith?.length ?? 0) > 0 || flag.acceptedName != null);
-}
-
-/**
- * Every bar this species belongs in — one per signal it carries, so a species
- * with more than one counts toward each.
- *
- * Three independent signals: it has been split, it shares a CoL record with
- * other assessments (lumped), and it has no clean 1:1 match for some other
- * reason. Lumping is derived from the group rather than from `reason` on
- * purpose: EVERY assessment sharing the record is equally affected, and which
- * one the classifier happens to call "lumped" is an accepted-name tie-break, not
- * a fact about the taxonomy — CoL's 347N2 is both Dasycercus cristicauda (EX)
- * and Dasycercus hillieri (LC), and neither assessment is the odd one out.
- */
-export function revisionReasons(flag: ColRevision): string[] {
-  const out: string[] = [];
-  if (flag.splitInto?.length) out.push(SPLIT_REASON);
-  // Either source counts: the group (what the dashboard ships) or the
-  // classifier's own label (what the SSC panel's data carries, and what an
-  // artifact built before the group was collected would have). Without the
-  // fallback such a flag would be flagged but sit in no bar, so nothing could
-  // select it.
-  if (flag.lumpedWith?.length || flag.reason === "lumped") out.push("lumped");
-  if (flag.acceptedName != null) out.push(flag.genusDiffers ? GENUS_DIFFERS_REASON : RENAMED_REASON);
-  if (flag.reason != null && flag.reason !== "lumped") out.push(flag.reason);
-  return out;
-}
-
-/**
- * The dashboard's filter predicate. `colMatch` is the coarse toggle
- * ("flagged"/"clean"/no filter); `reasons` narrows the flagged bucket, and
- * implies flagged on its own, so it wins when both are set.
- */
-export function matchesRevisionFilter(
-  flag: ColRevision | null | undefined,
-  colMatch: "flagged" | "clean" | null,
-  reasons: Set<string>,
-): boolean {
-  if (reasons.size > 0) return flag != null && revisionReasons(flag).some((r) => reasons.has(r));
-  if (colMatch === "flagged") return isFlagged(flag);
-  if (colMatch === "clean") return !isFlagged(flag);
-  return true;
-}
-
-/**
- * Running totals behind the filter chart.
- *
- * The no-match reasons partition their own set — classifyNoMatch gives a species
- * exactly one — but split and lumped are orthogonal properties, so the bars
- * together do not partition the flagged species. Forcing them to would mean
- * making a bar disagree with the rows clicking it returns, or dropping a true
- * fact about a species. So the bars stay honest and the overlap is stated under
- * the chart instead.
- */
-export interface RevisionTally {
-  /** Species per signal — what each bar shows, and exactly what clicking it selects. */
-  counts: Record<string, number>;
-  /** Distinct species carrying at least one signal. */
-  flagged: number;
-  /** Species carrying neither. flagged + clean === every species tallied. */
-  clean: number;
-  /** Species carrying more than one signal — the amount by which the bars
-   *  over-total `flagged`, which is what the card explains under the chart. */
-  multiSignal: number;
-}
-
-export function newRevisionTally(): RevisionTally {
-  return { counts: {}, flagged: 0, clean: 0, multiSignal: 0 };
-}
-
-/** Fold one species' flag into a tally. Mutates — this runs once per species in
- *  a memo over the whole in-view list, so it deliberately allocates nothing. */
-export function tallyRevision(t: RevisionTally, flag: ColRevision | null | undefined): void {
-  if (!isFlagged(flag)) { t.clean++; return; }
-  t.flagged++;
-  const reasons = revisionReasons(flag!);
-  for (const reason of reasons) t.counts[reason] = (t.counts[reason] ?? 0) + 1;
-  if (reasons.length > 1) t.multiSignal++;
-}
-
-/** Total across the bars — `flagged` plus one for each extra signal carried. */
-export function barTotal(t: RevisionTally): number {
-  return Object.values(t.counts).reduce((a, b) => a + b, 0);
-}
-
 /**
  * The explanation split into parts, so the SAME wording serves a plain-text
  * tooltip and a rendering where `detail` is a link to that species. `detail` is
@@ -561,22 +233,6 @@ export interface SplitEntry {
   previousColId?: string;
   /** IUCN category, shown for lump-group members. */
   category?: string;
-}
-
-/**
- * The split explanation as a list, so every name in it can be a link to its own
- * CoL record — both the species and the old name behind it. Showing the old name
- * is what makes the inference checkable: CoL's site has no view of "names that
- * used to sit under this species and now resolve elsewhere", so without it a
- * reader has to reconstruct the derivation (see col_split_candidates.sql's worked
- * example).
- */
-export interface SplitSummary {
-  lead: string;
-  /** Every species split out of this one — not capped. The tooltip scrolls
-   *  instead, so a long tail (Rubus fruticosus has 73) stays readable without
-   *  the list quietly standing in for names it doesn't show. */
-  entries: SplitEntry[];
 }
 
 const COL = "Catalogue of Life";
@@ -728,149 +384,6 @@ export function noMatchSentence(flag: ColRevision, subject: string | null): NoMa
 }
 
 /**
- * The split half of the flag, in parts so each split-off species can be linked
- * to its own CoL record, or null when there is none.
- *
- * Deliberately hedged ("likely"): the underlying signal is a name-pattern
- * heuristic — CoL keeps the old subspecies name as a synonym when a subspecies
- * is promoted — not a confirmed taxonomic changelog. See the sync's col_split_candidates.sql
- * in col-breakdown.ts.
- */
-export function splitSummary(flag: ColRevision, subject: string): SplitSummary | null {
-  const names = flag.splitInto ?? [];
-  if (names.length === 0) return null;
-  // The species itself is one of the species the old concept split into, so the
-  // count is names.length + 1 even though only the OTHERS are listed — which is
-  // what "the other species" / "the others" is doing at the end of the lead.
-  const total = names.length + 1;
-  return {
-    lead: `${COL} suggests ${subject} is split into ${total} separate species`
-      + `, so this assessment may cover populations now assigned to `
-      + (names.length === 1 ? "the other species:" : "the others:"),
-    entries: names,
-  };
-}
-
-/** The lump explanation. One sentence, with the assessments kept as their own
- *  values so each can be a link to its CoL record. */
-export interface LumpSentence {
-  before: string;
-  /** Every assessment CoL files under one species, this one first. */
-  members: { name: string; colId?: string; category?: string }[];
-  mid: string;
-  /** CoL's name for the merged species — its own part, so it can be a link. */
-  under?: { name: string; colId?: string };
-  after: string;
-}
-
-/**
- * The lump half of the flag: IUCN assesses several species that CoL files as
- * one. Reads as a single sentence rather than a list, because the finding is one
- * fact — these are the same species to CoL — and the IUCN categories carry it:
- * "Dasycercus cristicauda (EX) and Dasycercus hillieri (LC)" is the whole
- * problem in one line.
- *
- * The subject is included, first, since the sentence is about the group and it
- * is one of them. Returns null when the group isn't known (an older artifact, or
- * the SSC panel's data, which carries only the tie-break winner) — callers fall
- * back to noMatchSentence.
- */
-export function lumpSentence(
-  flag: ColRevision,
-  subject: string,
-  subjectCategory?: string,
-): LumpSentence | null {
-  const others = flag.lumpedWith ?? [];
-  if (others.length === 0) return null;
-  return {
-    before: `${COL} treats `,
-    members: [
-      { name: subject, colId: flag.colId, ...(subjectCategory ? { category: subjectCategory } : {}) },
-      // A member with no synonym record of its own — typically CoL's accepted
-      // name — links to the shared record, which IS its record.
-      ...others.map((o) => (o.colId ? o : { ...o, colId: flag.colId })),
-    ],
-    mid: " as a single species",
-    // Named even when it repeats one of the members: the first mention is "an
-    // assessment", this one is "what CoL calls the merged species".
-    ...(flag.lumpedUnder ? { under: { name: flag.lumpedUnder, colId: flag.colId } } : {}),
-    after: ".",
-  };
-}
-
-/** The lump sentence as one plain string, for a context that can't hold links. */
-export function flattenLump(l: LumpSentence | null): string | null {
-  if (!l) return null;
-  const parts = l.members.map((m) => (m.category ? `${m.name} (${m.category})` : m.name));
-  const joined = parts.length > 1
-    ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`
-    : parts[0];
-  return `${l.before}${joined}${l.mid}${l.under ? `, ${l.under.name}` : ""}${l.after}`;
-}
-
-/** The summary flattened to one plain string, for a context that can't hold links. */
-export function splitSentence(flag: ColRevision, subject: string): string | null {
-  return flattenSummary(splitSummary(flag, subject));
-}
-
-/** A list summary as one plain string, for a context that can't hold links. */
-export function flattenSummary(s: SplitSummary | null): string | null {
-  if (!s) return null;
-  const listed = s.entries.map((e) =>
-    e.previousName ? `${e.name} (previously ${e.previousName})`
-      : e.category ? `${e.name} (${e.category})`
-      : e.name);
-  return `${s.lead} ${listed.join("; ")}.`;
-}
-
-/** The whole flag as plain sentences — one per signal it carries. */
-export function revisionSentences(flag: ColRevision, subject: string): string[] {
-  const out: string[] = [];
-  const lump = flattenLump(lumpSentence(flag, subject));
-  if (lump) out.push(lump);
-  // NOT `else`: a lump and a no-match reason are independent findings, and 69
-  // species carry both (Fukomys damarensis is lumped with Cryptomys natalensis
-  // AND ranked a subspecies of Cryptomys hottentotus). Skipping the reason left
-  // a species selectable by a bar whose finding its own tooltip never showed.
-  // The only reason to skip is "lumped" WHEN the group sentence already said it;
-  // without a group (the SSC panel's data) that reason still needs its own line.
-  if (flag.reason != null && !(lump && flag.reason === "lumped")) {
-    const { before, detail, after } = noMatchSentence(flag, subject);
-    out.push(`${before}${detail ?? ""}${after}`);
-  }
-  const accepted = acceptedNameSentence(flag, subject);
-  if (accepted) out.push(`${accepted.before}${accepted.detail}${accepted.after}`);
-  const split = splitSentence(flag, subject);
-  if (split) out.push(split);
-  return out;
-}
-
-/**
- * "CoL's curated release accepts a different name for this species", in parts so
- * the accepted name can be a link to its own CoL record.
- *
- * Reported speech throughout, like every other sentence here: CoL accepts a
- * name, it does not establish one. Two checklists can differ permanently on a
- * species concept without either being wrong, and the card says so beneath.
- */
-export function acceptedNameSentence(
-  flag: ColRevision,
-  subject: string | null = null,
-): { before: string; detail: string; after: string } | null {
-  if (flag.acceptedName == null) return null;
-  const name = flag.acceptedName;
-  if (subject == null) {
-    // The SSC panel names the species in the column beside this one.
-    return flag.genusDiffers
-      ? { before: `${COL} uses another genus: `, detail: name, after: "" }
-      : { before: `${COL} accepts `, detail: name, after: "" };
-  }
-  return flag.genusDiffers
-    ? { before: `${COL} uses a different genus for ${subject}, accepting `, detail: name, after: "." }
-    : { before: `${COL} accepts a different name for ${subject}: `, detail: name, after: "." };
-}
-
-/**
  * Why a Catalogue of Life species has no IUCN assessment, where we can say —
  * the Not Evaluated half of the same panel, in the same voice as the no-match
  * half above: a checkable statement about CoL's record, with the related
@@ -916,12 +429,6 @@ export function noMatchDetailColId(flag: ColRevision): string | undefined {
   return canonicalReason(flag.reason) === "classified_elsewhere" ? flag.colId : undefined;
 }
 
-/** The sentence as one plain string, for a `title`/tooltip that can't hold a link. */
-export function noMatchExplanation(flag: ColRevision, subject: string | null = null): string {
-  const { before, detail, after } = noMatchSentence(flag, subject);
-  return `${before}${detail ?? ""}${after}`;
-}
-
 /**
  * Where the ≠ sends you: the CoL record this flag is about — the one that
  * disagrees with the assessment, or the species' own record for a split-only
@@ -931,11 +438,6 @@ export function noMatchExplanation(flag: ColRevision, subject: string | null = n
 /** A CoL record's public page. */
 export function colUrl(colId: string): string {
   return `https://www.catalogueoflife.org/data/taxon/${colId}`;
-}
-
-/** A source dataset's page on CoL — where a record came from. */
-export function colDatasetUrl(key: number): string {
-  return `https://www.catalogueoflife.org/data/dataset/${key}`;
 }
 
 export function colTaxonUrl(flag: ColRevision, scientificName: string): string {

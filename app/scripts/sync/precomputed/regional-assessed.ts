@@ -61,6 +61,7 @@ export async function buildRegionalAssessed(files: { regionalAssessments: string
            g.match_reason, g.match_counts, g.match_doubts, g.match_note, g.match_records,
            g.redlist_authority, g.redlist_synonyms, g.match_treatment,
            coalesce(g.match_other_names, 0)::INTEGER AS match_other_names,
+           CASE WHEN g.id IS NULL THEN 'no match' ELSE g.match_case END AS match_case,
            coalesce(g.gbif_georeferenced_records_count, 0) AS gbif_georeferenced_records_count,
            coalesce(g.gbif_all_records_count, 0) AS gbif_all_records_count,
            ${sameAssessment("gbif_georeferenced_records_since_assessment")},

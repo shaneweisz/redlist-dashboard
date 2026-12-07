@@ -19,7 +19,7 @@
  *
  * Also context: the CoL species split from it, where CoL raised a subspecies of
  * the Red List species to a species of its own (col-split-candidates, the
- * evidence behind the CoL-differences card's "split"). *Giraffa camelopardalis*
+ * evidence behind the matching card's "Species split off in CoL"). *Giraffa camelopardalis*
  * is assessed as one species; CoL holds *G. giraffa*, *G. reticulata* and
  * *G. tippelskirchi*, each keeping an old *G. camelopardalis* subspecies as a
  * synonym. The count doesn't take them (they are on the NE list, needing their
@@ -74,7 +74,7 @@ export async function loadOccurrenceTaxa(gbifSpeciesKey: string): Promise<Occurr
       FROM read_parquet('${parquetUri("assessment_link.parquet")}')
       WHERE sis_taxon_id = $sis AND counted AND relation IN ('is', 'split into', 'part of')
       ORDER BY role = 'primary' DESC, relation, col_taxon_id`, { sis: Number(sis) }),
-    // As the CoL-differences card reads it: the likeliest parent only (rn = 1),
+    // As the split-off bar reads it: the likeliest parent only (rn = 1),
     // and only species on the NE list, the described ones needing their own
     // assessment (a provisionally accepted *Giraffa senaariensis* is neither).
     conn.runAndReadAll(`

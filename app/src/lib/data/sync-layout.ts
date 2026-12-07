@@ -9,7 +9,7 @@
  *               history, the Not Evaluated list, the CoL species universe,
  *               and the OpenAlex works behind each literature count
  *   taxonomy/   the CoL taxonomy and the links to it, and what the
- *               CoL-differences card and the tree's labels need
+ *               SSC view's CoL panel, the split-off bar and the tree's labels need
  *   search/     the search bar's indexes
  *   summaries/  per-group and per-place totals, precomputed
  *   sync.json   (top level) every input version and check result

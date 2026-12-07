@@ -11,7 +11,7 @@
  * opens. Search / summaries land in later steps.
  */
 import { faoPlaceCode } from "@/lib/fao-areas";
-import { matchKey, countsKeys, doubtKeys } from "@/lib/gbif-match";
+import { matchCase, doubtKeys } from "@/lib/gbif-match";
 import { isCountNote } from "@/lib/count-note";
 import * as fs from "fs";
 import * as path from "path";
@@ -161,7 +161,7 @@ const ASSESSED_SELECT = `
   taxon_group, gbif_species_key, gbif_georeferenced_records_count, gbif_georeferenced_records_since_assessment,
   gbif_all_records_count, gbif_all_records_since_assessment, count_note,
   openalex_works, bhl_works,
-  match_reason, match_counts, match_doubts, match_other_names, match_records, match_treatment, redlist_authority, redlist_synonyms,
+  match_case, match_doubts, match_other_names, match_records, redlist_authority, redlist_synonyms,
   systems, growth_forms, movement_pattern, possibly_extinct, possibly_extinct_in_the_wild,
   criteria, threat_codes, habitat_codes, latest_assessors, latest_reviewers, latest_facilitators,
   latest_contributors, latest_institutions,
@@ -218,9 +218,8 @@ export function toSpeciesRow(r: Record<string, unknown>) {
     // Literature works mentioning it (the sync's paper_counts): OpenAlex and BHL.
     openalex_works: num(r.openalex_works),
     bhl_works: num(r.bhl_works),
-    // How its count was matched (src/lib/gbif-match.ts): one key, plus what else it counts.
-    match: matchKey(r),
-    match_counts_keys: countsKeys(r),
+    // How CoL holds it (src/lib/gbif-match.ts).
+    match_case: matchCase(r),
     // Only where there are doubts, to keep the list slim.
     ...(r.match_doubts ? { match_doubt_keys: doubtKeys(r) } : {}),
     match_other_names: num(r.match_other_names),

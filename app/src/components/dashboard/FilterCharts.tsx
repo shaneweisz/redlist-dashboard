@@ -485,7 +485,7 @@ export function FilterCharts() {
               · {[
                 taxaFilteredSpecies.some(s => s.growth_forms?.length) && "Growth form",
                 "Realm", "Movement", "Trend", "Criteria", "Number of assessments",
-                "Habitat", "Threats", "GBIF matching", "Taxonomic differences",
+                "Habitat", "Threats", "Catalogue of Life match",
                 showPriority && !triageInSidebar && "Reassessment triage",
               ].filter(Boolean).join(", ")}
             </span>

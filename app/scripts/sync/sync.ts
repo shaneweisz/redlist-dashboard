@@ -21,7 +21,7 @@
  *   2 link       which CoL species each assessed species is (link/)
  *   3 count      whose records each GBIF usage's are (dbt/models/count/)
  *   4 lists      what the app reads, joins only (dbt/models/lists/)
- *   5 precomputed  the app's own queries, run ahead of time: the CoL-differences
+ *   5 precomputed  the app's own queries, run ahead of time: the CoL
  *                tables and search indexes in SQL (dbt/models/precomputed/), the
  *                summaries and revisions with the app's code (precomputed/)
  *   6 checks     fixtures and data tests (either stops the sync), then the
@@ -195,7 +195,7 @@ export async function sync(opts: { from?: Stage; skipCompare?: boolean; baseline
     // time with the app's code so a precomputed number matches its live one.
     done = step("5 precomputed (app code)");
     const colDifferences = { splitCandidates: T.splitCandidates, synonymAssessed: T.synonymAssessed, colToAssessed: T.colToAssessed };
-    await buildColRevisions({ ...colDifferences, species: T.species, link: T.appLink, assessed: T.assessed, appTaxa: T.appTaxa }, T.colRevisions);
+    await buildColRevisions({ ...colDifferences, species: T.species, link: T.appLink, appTaxa: T.appTaxa }, T.colRevisions);
     await buildSummaries({ ...colDifferences, assessed: T.assessed, ne: T.ne, species: T.species, link: T.appLink, appTaxa: T.appTaxa,
       specialistGroupSpecies: T.specialistGroupSpecies },
       { taxaSummary: T.taxaSummary, countryStats: T.countryStats, table1aChildren: T.table1aChildren, sscChildren: T.sscChildren });

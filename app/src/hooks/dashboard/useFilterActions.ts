@@ -28,7 +28,7 @@ export function useFilterActions(input: DashboardFiltersState & DashboardSpecies
     selectedAssessors, selectedCategories, selectedContributors, selectedCountries, selectedCriteria,
     selectedFacilitators, selectedGrowthForms, selectedHabitat, selectedInstitutions,
     selectedMovementPatterns, selectedPopulationTrends, selectedReviewers, selectedSubgroups,
-    selectedSystems, selectedTaxa, selectedThreats, selectedYearRanges, setColReasons, setExactFilters,
+    selectedSystems, selectedTaxa, selectedThreats, selectedYearRanges, setExactFilters,
     setGbifRanges, setSelectedAssessmentCounts, setSelectedAssessmentYears, setSelectedAssessors,
     setSelectedCategories, setSelectedContributors, setSelectedDescribedYears, setSelectedFacilitators,
     setSelectedInstitutions, setSelectedReviewers, setSelectedYearRanges, showOnlyStarred,
@@ -229,7 +229,6 @@ export function useFilterActions(input: DashboardFiltersState & DashboardSpecies
   const rangeSelectObsRanges = useMemo(() => makeRangeSelect((u) => setGbifRanges(gbifChartKey, u)), [makeRangeSelect, setGbifRanges, gbifChartKey]);
   const rangeSelectDescribedYears = useMemo(() => makeRangeSelect(setSelectedDescribedYears), [makeRangeSelect, setSelectedDescribedYears]);
   const rangeSelectAssessmentCounts = useMemo(() => makeRangeSelect(setSelectedAssessmentCounts), [makeRangeSelect, setSelectedAssessmentCounts]);
-  const rangeSelectColReasons = useMemo(() => makeRangeSelect(setColReasons), [makeRangeSelect, setColReasons]);
 
   // Toggle a single assessor/reviewer in/out of selection (used by search list)
   const makeAssessorToggle = useCallback((setter: SetSelection) => (code: string) => {
@@ -380,7 +379,7 @@ export function useFilterActions(input: DashboardFiltersState & DashboardSpecies
     handleAssessmentYearClick, gbifChartSelectedItems, handleObsClick, handleAssessmentCountClick,
     isReassessedSelected, handleReassessedClick, handleDescribedYearClick, makeRangeSelect,
     rangeSelectCategories, rangeSelectYearRanges, rangeSelectAssessmentYears, rangeSelectObsRanges,
-    rangeSelectDescribedYears, rangeSelectAssessmentCounts, rangeSelectColReasons, makeAssessorToggle,
+    rangeSelectDescribedYears, rangeSelectAssessmentCounts, makeAssessorToggle,
     creditSelection, makeAssessorClick, GBIF_FILTERS, isNE, showGbifToggle, countryScope,
     handleCountryDrilldown, handleCountryRemove, countryLandingStats, countryLandingError,
     setCountryLandingFailed,

@@ -36,6 +36,10 @@
  *                            other spelling | lumped, …
  *   match_other_names        how many other CoL names' records count for it too
  *                            (covered rows that count), 0 when none
+ *   match_case               how CoL holds it, in one word, from the link's primary
+ *                            row (docs/specs/matching.md, "Cases"): same name |
+ *                            different genus | renamed | lumped | split |
+ *                            another assessment | no match
  *   gbif_georeferenced_records_count, gbif_all_records_count
  *   gbif_georeferenced_records_since_assessment, gbif_all_records_since_assessment
  *   openalex_works, openalex_works_since_assessment, bhl_works, bhl_works_since_assessment
@@ -118,6 +122,7 @@ SELECT latest.sis_taxon_id AS id, latest.scientific_name,
        CASE WHEN link.match_note IS NOT NULL THEN array_to_string([regexp_replace(trim(x.name), '\s+', ' ', 'g') FOR x IN latest.synonyms], ';') END AS redlist_synonyms,
        CASE WHEN link.col_treatment <> 'accepted' THEN link.col_treatment END AS match_treatment,
        coalesce(other.n, 0)::INTEGER AS match_other_names,
+       link.match_case,
        coalesce(gbif.georef, 0) AS gbif_georeferenced_records_count,
        coalesce(gbif.all_records, 0) AS gbif_all_records_count,
        CASE WHEN gbif.sis_taxon_id IS NOT NULL THEN gbif.georef_since
