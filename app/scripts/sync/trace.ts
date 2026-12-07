@@ -3,7 +3,7 @@
  * of, read from a build. The whole chain, in the order the sync makes it:
  *
  *   1. the name: GBIF's matcher's answer for the Red List name, with the points
- *      it gave each candidate, and the AI taxonomic reviews if there are any (ai-reviews.tsv)
+ *      it gave each candidate
  *   2. the selection (link/select.ts, docs/specs/matching.md): the step, the
  *      doubts, and each record taken with its relation, basis, match_reason,
  *      col_treatment, what it counts, and its description
@@ -15,12 +15,9 @@
  */
 import * as fs from "fs";
 import * as path from "path";
-import { BUILD_DIR, CACHE_ROOT, tables } from "./paths";
-import { readTranscript, summarise } from "./checks/ai-review-transcripts";
+import { BUILD_DIR, tables } from "./paths";
 import { openDuckDB, rows, lit } from "./sql";
-import { readReviews, formatRecord } from "./link/ai-reviews";
 import { syncPath } from "../../src/lib/data/sync-layout";
-import { loadEnvFiles } from "../lib/utils";
 
 type Score = { name: number | null; authorship: number | null; classification: number | null; rank: number | null; status: number | null; total: number | null } | null;
 
@@ -79,18 +76,6 @@ export async function trace(query: string, buildDir = BUILD_DIR): Promise<string
       if (alts.length > 8) say(`    … and ${alts.length - 8} more`);
     }
   }
-  for (const v of readReviews().get(s.sis) ?? []) {
-    say(`  AI taxonomic reviewer ${v.reviewer} (ai-reviews.tsv, ${v.model}, ${v.date}): ${v.finding}, on the rules' answer (${v.rulesAnswer})`);
-    for (const x of v.records) say(`    would count ${formatRecord(x)}`);
-    say(`    why: ${v.reason}`);
-    const t = await readTranscript(v.transcript, path.join(CACHE_ROOT, "ai-review-cache"));
-    if (!t) { say(`    transcript ${v.transcript} not found locally or in the bucket`); continue; }
-    const r = summarise(t, s.sis, s.name);
-    say(`    transcript ${v.transcript}: ${r.searches.length} searches and ${r.fetches.length} pages for it (${r.others} for the batch's other species)`);
-    for (const q of r.searches) say(`    searched: ${q}`);
-    for (const u of r.fetches) say(`    read: ${u}`);
-    if (r.answer) say(`    answered: ${JSON.stringify(r.answer).slice(0, 600)}`);
-  }
 
   // ── 2. The selection
   say(); say("2. The selection");
@@ -133,7 +118,6 @@ export async function trace(query: string, buildDir = BUILD_DIR): Promise<string
 
 const isDirectRun = process.argv[1]?.endsWith("sync/trace.ts") || process.argv[1]?.endsWith("sync/trace.js");
 if (isDirectRun) {
-  loadEnvFiles(); // the transcripts bucket, for a transcript not cached here
   const q = process.argv.slice(2).join(" ").trim();
   if (!q) { console.error('Usage: npm run sync:trace -- "<Red List name or SIS id>"'); process.exit(1); }
   trace(q).then((s) => console.log(s)).catch((e) => { console.error(e.message ?? e); process.exit(1); });

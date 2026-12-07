@@ -18,9 +18,9 @@ describe("matchKey", () => {
       .toEqual(["f_counts_nothing", "f_split_unclear", "f_filed_elsewhere", "f_confidence"]);
     expect(doubtKeys({ match_doubts: null })).toEqual([]);
   });
-  it("an AI reviewer's suggestion is a doubt of its own", () => {
-    expect(matchKey({ match_reason: "exact, unique", match_doubts: "other authors;reviewer suggests other records" })).toBe("f_other_authors");
-    expect(doubtKeys({ match_doubts: "other authors;reviewer suggests other records" })).toEqual(["f_other_authors", "f_reviewer_other"]);
+  it("drops a doubt the sync no longer gives, from syncs published before", () => {
+    expect(matchKey({ match_reason: "exact, unique", match_doubts: "reviewer suggests other records" })).toBe("plain");
+    expect(doubtKeys({ match_doubts: "other authors;reviewer suggests other records" })).toEqual(["f_other_authors"]);
   });
 });
 
