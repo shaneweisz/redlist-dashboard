@@ -18,8 +18,8 @@ import { SpeciesRow } from "@/components/dashboard/SpeciesRow";
 
 /** The species list: name search, starred toggle and (without the Filters
  *  column) the active filters above it, the sortable table, the pager. */
-/** `condensed`: the same columns at a list's scale (two-line dates,
- *  abbreviated counts) under sortable headings and over a small footer, with
+/** `condensed`: a list's columns (the two-line date, one abbreviated GBIF
+ *  total; New and % New are the scatter's to show) under sortable headings and over a small footer, with
  *  nothing above the table: the panes' form. There an open species is its
  *  own row with its detail below, in place of the other rows. */
 export function SpeciesTable({ condensed = false }: { condensed?: boolean } = {}) {
@@ -57,7 +57,7 @@ export function SpeciesTable({ condensed = false }: { condensed?: boolean } = {}
     const openOnly = selectedSpeciesKey != null;
     const openSpecies = openOnly ? paginatedSpecies.find((p) => p.species_key === selectedSpeciesKey) ?? sortedSpecies.find((p) => p.species_key === selectedSpeciesKey) : undefined;
     const rows = openOnly ? (openSpecies ? [openSpecies] : []) : paginatedSpecies;
-    const columns = isNewAssessments ? 6 : showNewCounts ? 7 : 5;
+    const columns = isNewAssessments ? 6 : 5;
     const TH = "py-1.5 cursor-pointer hover:text-zinc-900 dark:hover:text-zinc-100 whitespace-nowrap";
     return (
       <div className="h-full flex flex-col min-h-0">
@@ -70,11 +70,9 @@ export function SpeciesTable({ condensed = false }: { condensed?: boolean } = {}
                 <col className="w-8" /><col />
                 {!isNewAssessments && <col className="w-12" />}
                 <col className="w-16" /><col className="w-16" />
-                {showNewCounts && <><col className="w-16" /><col className="w-16" /></>}
                 {isNewAssessments && <><col className="w-20" /><col className="w-16" /></>}
               </colgroup>
-              {/* Every column of the full table, at the list's scale; the
-                  star heading is its Starred toggle, once anything is starred. */}
+              {/* The star heading is its Starred toggle, once anything is starred. */}
               <thead className="sticky top-0 z-20 bg-zinc-50 dark:bg-zinc-800 text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 select-none">
                 <tr className="border-b border-zinc-200 dark:border-zinc-700">
                   <th className="pl-2 py-1.5 text-center">
@@ -103,17 +101,9 @@ export function SpeciesTable({ condensed = false }: { condensed?: boolean } = {}
                     onClick={(e) => handleSort(isNewAssessments ? "describedYear" : "year", e)}>
                     {isNewAssessments ? "Descr." : "Date"} <SortIndicator field={isNewAssessments ? "describedYear" : "year"} />
                   </th>
-                  <th className={`px-1 text-right ${TH}`} title="GBIF records in all: sort" onClick={(e) => handleSort("totalGbif", e)}>
+                  <th className={`${isNewAssessments ? "px-1" : "pl-1 pr-3"} text-right ${TH}`} title="GBIF records in all: sort" onClick={(e) => handleSort("totalGbif", e)}>
                     GBIF <SortIndicator field="totalGbif" />
                   </th>
-                  {showNewCounts && (<>
-                    <th className={`px-1 text-right ${TH}`} title="GBIF records dated after the assessment date: sort" onClick={(e) => handleSort("newGbif", e)}>
-                      New <SortIndicator field="newGbif" />
-                    </th>
-                    <th className={`pl-1 pr-2 text-right ${TH}`} title="New records as a share of all: sort" onClick={(e) => handleSort("pctNewGbif", e)}>
-                      % New <SortIndicator field="pctNewGbif" />
-                    </th>
-                  </>)}
                   {isNewAssessments && (<>
                     <th className={`px-1 text-right ${TH}`} title={`${literatureColumnNote("openalex", DATA_VERSIONS.openalex)} Sort`} onClick={(e) => handleSort("openalexWorks", e)}>
                       OpenAlex <SortIndicator field="openalexWorks" />

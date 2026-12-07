@@ -21,8 +21,9 @@ import { SpeciesDetail } from "@/components/dashboard/SpeciesDetail";
 
 /** One species in the table: its cells, and under them its detail while it is
  *  the open one. */
-/** `condensed`: every column at a list's scale: star, photo, name, category, the assessment date on two lines (or
- *  the year described) and the GBIF total, for a narrow list. */
+/** `condensed`: star, photo, name, category, the assessment date on two lines (or
+ *  the year described) and the GBIF total, for a narrow list (and, for
+ *  species awaiting assessment, the two literature counts). */
 export function SpeciesRow({ s, condensed = false }: { s: Species; condensed?: boolean }) {
   const {
     GBIF_FILTERS, colFilterActive, dataAsOf, dragOverSpecies, draggedSpecies, handleDragEnd,
@@ -199,7 +200,7 @@ export function SpeciesRow({ s, condensed = false }: { s: Species; condensed?: b
       </td>
       {/* The counts abbreviated (20.3K), exact in their tooltips, and links
           to the same GBIF searches as the full table's. */}
-      <td className="px-1 py-1.5 text-right text-xs tabular-nums text-zinc-600 dark:text-zinc-400 whitespace-nowrap">
+      <td className={`${isNewAssessments ? "px-1" : "pl-1 pr-3"} py-1.5 text-right text-xs tabular-nums text-zinc-600 dark:text-zinc-400 whitespace-nowrap`}>
         {s.gbif_records == null || s.count_note === "unlinked" ? <span className="text-zinc-400">—</span>
           : s.gbif_species_key ? (
             <a href={`/api/gbif-link?key=${s.gbif_species_key}&${GBIF_FILTERS}`} target="_blank" rel="noopener noreferrer"
@@ -209,28 +210,6 @@ export function SpeciesRow({ s, condensed = false }: { s: Species; condensed?: b
             </a>
           ) : <span title={`${s.gbif_records.toLocaleString()} GBIF records`}>{compactCount(s.gbif_records)}</span>}
       </td>
-      {showNewCounts && (() => {
-        const total = s.gbif_records;
-        const newObs = isNE(s) || s.count_note === "unlinked" ? null : s.gbif_records_since_assessment;
-        const since = sinceAssessmentStart(s.assessment_date);
-        const key = details?.gbifUrl?.split("/").pop() ?? s.gbif_species_key;
-        const pct = total && newObs != null ? (newObs / total) * 100 : null;
-        return (<>
-          <td className="px-1 py-1.5 text-right text-xs tabular-nums text-zinc-600 dark:text-zinc-400 whitespace-nowrap">
-            {newObs == null ? <span className="text-zinc-400">—</span>
-              : key && since ? (
-                <a href={`/api/gbif-link?key=${key}&eventDate=${since},*&${GBIF_FILTERS}`} target="_blank" rel="noopener noreferrer"
-                  className={TABLE_NUMBER_LINK} title={`${newObs.toLocaleString()} records since the assessment: open them on GBIF`}
-                  onClick={(e) => e.stopPropagation()}>
-                  {compactCount(newObs)}
-                </a>
-              ) : <span title={`${newObs.toLocaleString()} records since the assessment`}>{compactCount(newObs)}</span>}
-          </td>
-          <td className="pl-1 pr-2 py-1.5 text-right text-xs tabular-nums text-zinc-600 dark:text-zinc-400 whitespace-nowrap">
-            {pct == null ? <span className="text-zinc-400">—</span> : `${pct < 1 && pct > 0 ? "<1" : Math.round(pct)}%`}
-          </td>
-        </>);
-      })()}
       {isNewAssessments && (<>
         <td className="px-1 py-1.5 text-right text-xs tabular-nums text-zinc-600 dark:text-zinc-400 whitespace-nowrap">
           <LiteratureCount n={s.openalex_works} title={LITERATURE_LINK_NOTE.openalex} href={literatureLinkHref(s)} />
@@ -375,7 +354,7 @@ export function SpeciesRow({ s, condensed = false }: { s: Species; condensed?: b
     </tr>
     {selectedSpeciesKey === speciesKey && (
       <tr data-one-species>
-        <td colSpan={isNewAssessments ? 6 : showNewCounts ? 7 : 5} className="p-0 bg-zinc-50 dark:bg-zinc-800/30" style={{ width: 0 }}>
+        <td colSpan={isNewAssessments ? 6 : showNewCounts && !condensed ? 7 : 5} className="p-0 bg-zinc-50 dark:bg-zinc-800/30" style={{ width: 0 }}>
           <div style={{ width: 'var(--view-width, 100%)', maxWidth: '100%', transform: 'translateX(var(--scroll-left, 0px))' }}>
           <SpeciesDetail speciesKey={speciesKey} />
           </div>
