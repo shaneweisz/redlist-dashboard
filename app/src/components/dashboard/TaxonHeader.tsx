@@ -1,0 +1,156 @@
+"use client";
+
+import React from "react";
+import { parseDynamicNodeId } from "@/lib/dynamic-taxon";
+import TaxaIcon from "@/components/TaxaIcon";
+import PhotoCredit from "@/components/PhotoCredit";
+import { FaInfoCircle } from "react-icons/fa";
+import { findNode } from "@/lib/taxonomy-utils";
+import { isScopeLayout } from "@/hooks/useFilterParams";
+
+import { showImagePreview, hideImagePreview } from "@/components/redlist/tooltips";
+import { NE_COUNT_NOTE } from "@/lib/dashboard/values";
+import {  } from "@/components/dashboard/parts";
+import { useDashboard } from "@/components/dashboard/DashboardContext";
+
+/** Wide view-mode toggle, directly above the filter charts it switches.
+ *  Same visibility as the charts block below, and outside its "too large"
+ *  branch so you can still switch back from that prompt.
+ *  Not for a searched species: its own header below says who it is, and the
+ *  taxon's counts and view toggle describe the group, not it. */
+export function TaxonHeader() {
+  const {
+    assessmentScope, isSingleSpecies, layoutMode, neNoteOpen, neNoteRef, onViewModeChange,
+    resolveTaxonPhoto, selectedRow, selectedSubgroups, selectedTaxa, setNeNoteOpen, speciesListFetched,
+    speciesLoading, taxonRank, urlSpecies, viewMode,
+  } = useDashboard();
+  if (!(onViewModeChange && selectedTaxa.size > 0 && !isScopeLayout(layoutMode) && !(urlSpecies != null && (isSingleSpecies || speciesLoading)))) return null;
+  // One taxon selected but its row not reported yet (fresh load): hold
+  // the header card's place with a placeholder rather than showing the
+  // bare bar and swapping the card in. Gives up once the species list is
+  // in, for a selection the summary table never reports a row for.
+  const singleSelection = selectedSubgroups.size === 1 || (selectedSubgroups.size === 0 && selectedTaxa.size === 1);
+  const rowPending = !selectedRow && singleSelection && !speciesListFetched;
+  const inCard = !!selectedRow || rowPending;
+  const toggle = (
+    // A raised card on a recessed track: the chosen view is a white card,
+    // the other sinks into the grey track. At this size an inverted
+    // (solid black) fill outweighed the page, so selection is elevation,
+    // border and full-contrast text instead. Small switches keep the fill.
+    <div role="tablist" aria-label="View" className={`flex gap-1 p-1 rounded-xl bg-zinc-100 dark:bg-zinc-800/70 text-sm ${inCard ? "w-full md:w-[33rem] shrink-0" : ""}`}>
+      {([
+        ["reassessments", "Species Assessed", selectedRow?.assessed],
+        ["new-assessments", "Awaiting 1st Assessment", selectedRow?.notEvaluated],
+      ] as const).filter(([mode]) => !(assessmentScope && mode === "new-assessments")).map(([mode, label, count]) => (
+        <button
+          key={mode}
+          type="button"
+          role="tab"
+          aria-selected={viewMode === mode}
+          onClick={() => onViewModeChange(mode)}
+          className={`flex-1 px-3 py-1.5 rounded-lg border transition-colors ${
+            viewMode === mode
+              ? "bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-700 shadow-sm text-zinc-900 dark:text-zinc-100"
+              : "border-transparent text-zinc-500 dark:text-zinc-400 hover:bg-zinc-200/60 dark:hover:bg-zinc-700/50 hover:text-zinc-700 dark:hover:text-zinc-200"
+          }`}
+        >
+          {/* Card-style: a small header, the count big underneath (as
+              the single-species stat cards do). */}
+          <span className={`flex items-center justify-center gap-1 text-xs font-medium whitespace-nowrap ${viewMode === mode ? "text-zinc-500 dark:text-zinc-400" : ""}`}>
+            {label}
+            {/* The Not Evaluated count is the CoL backbone's described
+                species minus those matched to an assessment, so it
+                depends on CoL's taxonomy. Hover tooltip (not a link or
+                button: it sits inside the tab button). */}
+            {mode === "new-assessments" && (
+              <span
+                ref={neNoteRef}
+                className="relative group/info inline-flex p-1 -m-1"
+                aria-label={NE_COUNT_NOTE}
+                // Tap opens it on touchscreens, where there's no hover.
+                // stopPropagation: the icon sits inside the tab button,
+                // so a tap must not also switch the view.
+                onClick={(e) => { e.stopPropagation(); setNeNoteOpen((o) => !o); }}
+              >
+                <FaInfoCircle size={11} className="opacity-70" aria-hidden="true" />
+                <span role="tooltip" className={`pointer-events-none absolute bottom-full right-0 mb-2 w-64 rounded-lg bg-zinc-800 dark:bg-zinc-700 px-3 py-2 text-left text-xs font-normal text-white shadow-lg ${neNoteOpen ? "opacity-100" : "opacity-0"} group-hover/info:opacity-100 transition-opacity z-50 whitespace-normal`}>
+                  {NE_COUNT_NOTE}
+                </span>
+              </span>
+            )}
+          </span>
+          {count != null ? (
+            <span className="block text-2xl sm:text-3xl font-bold tabular-nums leading-tight">
+              {count.toLocaleString()}
+            </span>
+          ) : rowPending ? (
+            // Hold the number line's height until the count arrives.
+            <span className="block text-2xl sm:text-3xl font-bold leading-tight invisible" aria-hidden="true">0</span>
+          ) : null}
+        </button>
+      ))}
+    </div>
+  );
+  if (rowPending) {
+    return (
+      <div className="mb-4 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl px-4 py-3 flex flex-col md:flex-row md:items-center gap-3">
+        <div className="flex items-center gap-3 min-w-0 flex-1">
+          <div className="w-20 h-20 bg-zinc-100 dark:bg-zinc-800 rounded flex items-center justify-center flex-shrink-0">
+            <span className="inline-block animate-spin h-5 w-5 border-2 border-zinc-400 border-t-transparent rounded-full" aria-label="Loading" />
+          </div>
+          <div className="h-5 w-32 bg-zinc-100 dark:bg-zinc-800 rounded animate-pulse" />
+        </div>
+        {toggle}
+      </div>
+    );
+  }
+  // No single selected row (a multi-select) → just the toggle, full width.
+  if (!selectedRow) return <div className="mb-4">{toggle}</div>;
+  // Taxon header, laid out like the single-species header: photo (or the
+  // taxon's icon) and name on the left, the toggle on the right.
+  const rootId = parseDynamicNodeId(selectedRow.id)?.rootId ?? selectedRow.id;
+  const taxonPhoto = resolveTaxonPhoto();
+  const rankLine = taxonRank
+    ? (selectedRow.name.startsWith(taxonRank.name) ? taxonRank.rank : <>{taxonRank.rank} <i>{taxonRank.name}</i></>)
+    : null;
+  return (
+    <div className="mb-4 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl px-4 py-3 flex flex-col md:flex-row md:items-center gap-3">
+      <div className="flex items-center gap-3 min-w-0 flex-1">
+        {taxonPhoto ? (
+          <PhotoCredit
+            credit={taxonPhoto.credit}
+            className="flex-shrink-0"
+            // Same enlarged hover preview as the species header's photo.
+            onMouseEnter={(e) => showImagePreview(e.currentTarget.getBoundingClientRect(), taxonPhoto.url)}
+            onMouseLeave={hideImagePreview}
+          >
+            <img src={taxonPhoto.url} alt="" className="block w-20 h-20 object-cover rounded cursor-pointer hover:ring-2 hover:ring-zinc-400" />
+          </PhotoCredit>
+        ) : (
+          <div className="w-20 h-20 bg-zinc-100 dark:bg-zinc-800 rounded flex items-center justify-center flex-shrink-0">
+            {taxonPhoto === undefined ? (
+              <span className="inline-block animate-spin h-5 w-5 border-2 border-zinc-400 border-t-transparent rounded-full" aria-label="Loading photo" />
+            ) : (
+              <TaxaIcon taxonId={selectedRow.id} size={36} style={{ color: findNode(rootId)?.color }} />
+            )}
+          </div>
+        )}
+        <div className="min-w-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="font-semibold text-lg text-zinc-900 dark:text-zinc-100 truncate">{selectedRow.name}</span>
+            {/* Under a region scope everything on the page is that region's
+                assessments: said on the card every taxon opens with, in the
+                words of the list's chip, so it can't be read as global. */}
+            {assessmentScope && (
+              <span className="shrink-0 px-2 py-0.5 text-xs font-medium rounded-full bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
+                {assessmentScope} assessments
+              </span>
+            )}
+          </div>
+          {rankLine && <div className="text-sm text-zinc-500 dark:text-zinc-400 truncate">{rankLine}</div>}
+        </div>
+      </div>
+      {toggle}
+    </div>
+  );
+}
