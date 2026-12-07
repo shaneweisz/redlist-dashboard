@@ -336,7 +336,7 @@ untaken group's species for the NE list's notes.
 
 ## Examples
 
-Each is a fixture case. "Taken" is the records and the step.
+Each is a fixture case, as CoL held it in COL26.6 XR; where COL26.10 XR changed that (*Cygnus buccinator*, *Rubus fruticosus*, *Vireo chivi*, *Agrotis sabine*, *Amygdalus ledebouriana*, *Hoplocephalus bungaroides*), the case's update says how. "Taken" is the records and the step.
 
 | Red List | Answer | Other candidates | Taken (step) | Doubts |
 |---|---|---|---|---|
