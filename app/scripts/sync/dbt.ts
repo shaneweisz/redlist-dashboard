@@ -39,6 +39,16 @@ export function runDbt(opts: { buildDir: string; today: string; select?: string;
   dbt(opts, ["test", "--select", ...units]);
 }
 
+/** Load the seeds and build the models `select` names, without their tests: for a
+ *  test that runs a model over rows of its own (compileDbtModel). */
+export function buildDbtModels(buildDir: string, select: string): void {
+  fs.mkdirSync(dbtDir(buildDir), { recursive: true });
+  fs.mkdirSync(DUCKDB_TMP, { recursive: true });
+  const opts = { buildDir, today: new Date().toISOString().slice(0, 10), quiet: true };
+  dbt(opts, ["seed"]);
+  dbt(opts, ["run", "--select", ...select.split(/\s+/)]);
+}
+
 /** The environment and arguments dbt runs with for the build in `buildDir`. */
 export function dbtInvocation(buildDir: string, today: string, command: string[]): { args: string[]; env: NodeJS.ProcessEnv } {
   return {

@@ -1,0 +1,76 @@
+seeds:
+  - name: specialist_groups
+    description: >
+      The SSC Specialist Groups, one row each, in the order the "By SSC Specialist
+      Group" layout lists them. Edit here, then `npm run seeds:json` (the app reads
+      the same rows, src/config/specialist-groups.seeds.json) and resync: the
+      counts change only with the next sync, and the build refuses a sync made
+      from other seeds.
+    columns:
+      - name: group_id
+        description: The group's id, as the app's URLs carry it ("ssc-bat").
+        data_tests: [unique, not_null]
+      - name: section_id
+        description: >
+          The layout section it is in (ssc-groups is the mammals'); sections are
+          defined in src/config/specialist-groups.ts.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [ssc-groups, ssc-reptile-groups, ssc-fish-groups, ssc-invertebrate-groups, ssc-plant-groups, ssc-fungi-groups]
+      - name: name
+        description: The name the dashboard shows.
+        data_tests: [not_null]
+      - name: taxon_groups
+        description: The IUCN groups its species come from, separated by spaces.
+        data_tests: [not_null]
+      - name: catch_all
+        description: >
+          Its section's "No / Other SSC Group": it holds its IUCN groups' species
+          that no other group of the section holds. Its rules list only what it
+          adds to that: the other groups' rules are its exclusions.
+        data_tests: [not_null]
+      - name: source_url
+        description: The group's own page, or its iucn.org listing.
+      - name: note
+        description: Where the remit comes from, and any judgement made reading it.
+
+  - name: specialist_group_rules
+    description: >
+      Each group's remit, one row per name. A species is in a group when it is in
+      one of the group's IUCN groups, an `in` rule of each rank that has any names
+      it (all species, when there are none), and no `out` rule does.
+    columns:
+      - name: group_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('specialist_groups')
+                field: group_id
+      - name: rule
+        description: >
+          in: the remit names it. out: the remit leaves it out. also: a species the
+          group holds whatever its other rules say (Antelope SG's Pronghorn).
+          only: a species the group holds and no other group does (CoL's names
+          for the bison, which it files under Bos).
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [in, out, also, only]
+      - name: rank
+        description: class, order, family, genus, or species (also and only are always species).
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [class, order, family, genus, species]
+      - name: name
+        description: >
+          The name, lowercased: a species as "genus epithet". Class and order names
+          also match the names CoL gives them (rank_aliases).
+        data_tests: [not_null]
+      - name: note
+        description: Why, where the group's note doesn't say.

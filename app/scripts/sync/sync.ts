@@ -50,7 +50,9 @@ import { buildCommonNames } from "./sources/common-names";
 import { buildLiteratureMentions, localOpenAlexWorks } from "./sources/literature";
 import { ensureBhlMentions } from "./inputs/bhl";
 import { listOpenAlexWorks } from "./inputs/openalex-snapshot";
-import { buildSpecialistGroups } from "./sources/specialist-groups";
+import { buildRankAliases } from "./sources/rank-aliases";
+import { readSpecialistGroupSeeds } from "../lib/specialist-group-seeds";
+import { rulesHash as SEEDS_JSON_HASH } from "../../src/config/specialist-groups.seeds.json";
 import { buildRegionalAssessed } from "./precomputed/regional-assessed";
 import { askMatcher } from "./link/matches";
 import { buildLink } from "./link/assessment-link";
@@ -119,9 +121,15 @@ export async function sync(opts: { from?: Stage; skipCompare?: boolean; baseline
     if (why) throw new Error(`sync: --from ${opts.from} would reuse tables built from other releases (${why}). ` +
       `Run from sources, or pin the build's XR (COL_XR_DATASET).`);
   }
-  // The Specialist Groups' remits come from the app's config, not the data, so
-  // they are written every run: an edited remit takes effect whatever --from says.
-  await buildSpecialistGroups({ remits: T.specialistGroupRemits, rankAliases: T.rankAliases });
+  // The rank aliases come from the app's code, not the data, so they are written
+  // every run, as dbt reads the remit seeds every run: an edited remit takes effect
+  // whatever --from says. sync.json records which rules it was (the build checks it).
+  await buildRankAliases(T.rankAliases);
+  const seeds = readSpecialistGroupSeeds();
+  if (seeds.rulesHash !== SEEDS_JSON_HASH) {
+    throw new Error("sync: src/config/specialist-groups.seeds.json is behind the Specialist Group seeds; run `npm run seeds:json`");
+  }
+  manifest.specialist_group_rules = seeds.rulesHash;
   done();
 
   if (runs("sources")) {

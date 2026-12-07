@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "prebuild": "npm run fetch-data-from-r2 && npm run fetch-duckdb-ext && npm run build-prebuilt",
+    "prebuild": "npm run fetch-data-from-r2 && npx tsx scripts/build/check-specialist-group-seeds.ts && npm run fetch-duckdb-ext && npm run build-prebuilt",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
@@ -21,6 +21,7 @@
     "sync:ai-review": "npx tsx scripts/sync/checks/ai-review.ts",
     "sync:owners-check": "npx tsx scripts/sync/checks/owners-check.ts",
     "sync:compare": "npx tsx scripts/sync/checks/compare.ts",
+    "seeds:json": "npx tsx scripts/lib/specialist-group-seeds.ts",
     "upload-data-to-r2": "npx tsx scripts/sync/upload-data-to-r2.ts",
     "fetch-data-from-r2": "npx tsx scripts/build/fetch-data-from-r2.ts",
     "fetch-duckdb-ext": "npx tsx scripts/build/fetch-duckdb-ext.ts",

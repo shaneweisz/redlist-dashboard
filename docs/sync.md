@@ -40,16 +40,17 @@ The design has one idea: **every number comes from four tables, by one rule.** T
 | Stage | Folder | What it does |
 |---|---|---|
 | inputs | `inputs/` | fetch and cache each input: CoL, iNaturalist names, the GBIF snapshot (reduced once to per-usage counts), the matcher, BHL's names |
-| 1 sources | `sources/` | each input as one clean table: `taxa`, `assessments`, `occurrences`, `occurrence_countries`, `common_names`, `literature_mentions`, the Specialist Groups' remits |
+| 1 sources | `sources/` | each input as one clean table: `taxa`, `assessments`, `occurrences`, `occurrence_countries`, `common_names`, `literature_mentions`, the IUCN/CoL class and order aliases |
 | 2 link | `link/` | which CoL species each assessed species is: `matches`, then `assessment_link` |
 | 3 count | `dbt/models/count/` | whose records each GBIF usage's are: `usage_owner`, then each species' totals in `record_counts`, and its literature works in `paper_counts` (credited through the same ownership; a bare name in a paper goes to the species CoL accepts under it, so another author's synonym of that name filed elsewhere doesn't make it ambiguous) |
-| 4 lists | `dbt/models/lists/` | what the app reads, joins only: `assessed`, assessment history, `species/`, `ne`, the app's `taxa`, `specialist_group_species` |
+| 4 lists | `dbt/models/lists/` | what the app reads, joins only: `assessed`, assessment history, `species/`, `ne`, the app's `taxa`, `specialist_group_remits`, `specialist_group_species` |
 | 5 precomputed | `dbt/models/precomputed/`, `precomputed/` | the app's own queries run ahead of time: the CoL-differences tables and search indexes (SQL), then the summaries and CoL revision flags with the app's own code, so a precomputed number is the one its live view computes |
 | 6 checks | `checks/` | fixtures and data tests (either stops the sync), the comparison with production |
 
 Stages meet at a single table: `assessment_link` out of link, `usage_owner` out of count. Their columns are each stage's contract with the rest, so the inside of a stage can be rewritten without touching the others.
 
 - **`seeds/`** holds every decision the sync applies, one file per kind and one row per decision with its reason: `ai-reviews.tsv` (the AI taxonomic reviewers' answers on the species listed for review, shown beside the records and never counted), `domesticated-and-humans.tsv` (domestic forms and humans), and the taxonomy tree's CoL homonyms and equivalents.
+- **`dbt/seeds/`** holds the SSC Specialist Groups (`specialist_groups.csv`) and their remits (`specialist_group_rules.csv`: one row per name a group takes in or leaves out, with its reason), as dbt seeds. A section's "No / Other SSC Group" lists only what it adds: the other groups' names are its exclusions, derived. The app reads the same rows, from `src/config/specialist-groups.seeds.json`, which `npm run seeds:json` writes (a test fails while it is behind). A remit changes the counts only with a resync, so a remit PR carries its sync: sync.json records the rules the sync applied, and the build refuses a sync of other rules than the repo's.
 - **Count, lists and the precomputed SQL are dbt models** (`dbt/`, dbt-oss with DuckDB, installed by uv on first use). A model's `ref()`s are what it reads; its `.yml` holds its tests. `npm run sync:lineage` serves dbt's docs for the build: every model's SQL, columns, tests and lineage graph. By hand, from `app/scripts/sync/dbt`:
 
 ```bash

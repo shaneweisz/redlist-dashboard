@@ -10,7 +10,7 @@ import * as path from "path";
 import { DuckDBInstance, type DuckDBConnection } from "@duckdb/node-api";
 import { tables, output } from "../sync/paths";
 import { runDbt, exportDbtTables } from "../sync/dbt";
-import { buildSpecialistGroups } from "../sync/sources/specialist-groups";
+import { buildRankAliases } from "../sync/sources/rank-aliases";
 
 let tmp: string;
 let conn: DuckDBConnection;
@@ -86,9 +86,9 @@ beforeAll(async () => {
       'W1' AS paper, 'x' AS name WHERE false`, T.literatureMentions);
 
   const today = "2026-11-06";
-  // The real Specialist Groups' remits; dbt's unit test (dbt/models/lists/_lists.yml)
-  // checks specialist_group_species's rules on its own rows once the models are built.
-  await buildSpecialistGroups({ remits: T.specialistGroupRemits, rankAliases: T.rankAliases });
+  // The real Specialist Groups' remits (dbt's seeds); dbt's unit test
+  // (dbt/models/lists/_lists.yml) checks specialist_group_species's rules on its own rows.
+  await buildRankAliases(T.rankAliases);
   runDbt({ buildDir: tmp, today, quiet: true });
   await exportDbtTables(T, tmp);
   for (const r of (await conn.runAndReadAll(`SELECT * FROM read_parquet('${tables(tmp).assessed}')`)).getRowObjects()) {
