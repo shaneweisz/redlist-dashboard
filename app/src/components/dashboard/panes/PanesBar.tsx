@@ -8,7 +8,6 @@ import { useBrand } from "@/components/BrandProvider";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { ActiveFilterChips } from "@/components/dashboard/ActiveFilterChips";
 import { Spinner } from "@/components/dashboard/parts";
-import { SpeciesViewSwitch } from "@/components/dashboard/panes/SpeciesPane";
 import { TaxonBreadcrumb } from "@/components/dashboard/panes/TaxonBreadcrumb";
 import { goHome } from "@/lib/dashboard/go-home";
 
@@ -38,7 +37,6 @@ export function PanesBar() {
         )}
       </div>
       <div className="ml-auto flex items-center gap-3">
-        <SpeciesViewSwitch />
         <span className="text-sm font-semibold tabular-nums text-zinc-700 dark:text-zinc-300 whitespace-nowrap flex items-center">
           {speciesLoading && totalFiltered === 0 && !singleSpeciesPreview ? <Spinner className="h-4 w-4" /> : <>{totalFiltered.toLocaleString()} species</>}
         </span>

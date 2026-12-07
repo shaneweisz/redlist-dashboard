@@ -3,8 +3,9 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import type { PaneId, PaneSize } from "@/lib/dashboard/panes";
 
-/** How a pane's content is asked to draw itself: with room, or in its narrow column. */
-export type PaneShown = "large" | "narrow";
+/** How a pane's content is asked to draw itself: with room, in its narrow
+ *  column, or as a rail that only says what it is. */
+export type PaneShown = "large" | "narrow" | "rail";
 
 export interface PaneSlot {
   id: PaneId;
@@ -16,6 +17,8 @@ export interface PaneSlot {
   narrowWidth: string;
   render: (shown: PaneShown) => ReactNode;
 }
+
+const RAIL_WIDTH = "3rem";
 
 /**
  * A bar above a row of panes, one of them large. It knows nothing of what
@@ -47,7 +50,7 @@ export function PanesShell({ bar, sizes, slots }: {
             <section key={slot.id}
               ref={(el) => { if (el) regions.current.set(slot.id, el); else regions.current.delete(slot.id); }}
               role="region" aria-label={slot.label} tabIndex={-1} data-pane={slot.id} data-pane-size={size}
-              style={size === "large" ? { flex: "1 1 0%" } : { flex: `0 0 ${slot.narrowWidth}` }}
+              style={size === "large" ? { flex: "1 1 0%" } : { flex: `0 0 ${size === "rail" ? RAIL_WIDTH : slot.narrowWidth}` }}
               className={`flex flex-col min-w-0 min-h-0 outline-none border-r border-zinc-200 dark:border-zinc-800 ${size === "large" ? "" : "bg-white dark:bg-zinc-900"}`}>
               {slot.header}
               <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden">{slot.render(size)}</div>
