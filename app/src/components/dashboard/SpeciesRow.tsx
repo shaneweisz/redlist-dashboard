@@ -21,8 +21,8 @@ import { SpeciesDetail } from "@/components/dashboard/SpeciesDetail";
 
 /** One species in the table: its cells, and under them its detail while it is
  *  the open one. */
-/** `condensed`: photo, name (common name, then the assessment date or year
- *  described, under it), category and the GBIF total, for a narrow list. */
+/** `condensed`: photo, name, category, the assessment date on two lines (or
+ *  the year described) and the GBIF total, for a narrow list. */
 export function SpeciesRow({ s, condensed = false }: { s: Species; condensed?: boolean }) {
   const {
     GBIF_FILTERS, colFilterActive, dataAsOf, dragOverSpecies, draggedSpecies, handleDragEnd,
@@ -149,20 +149,8 @@ export function SpeciesRow({ s, condensed = false }: { s: Species; condensed?: b
                 </a>
               </SelectableHoverTooltip>
             )}
-            {condensed ? (
-              // The common name, then the date the list sorts by on a line of its own.
-              <>
-                {s.common_name && <div className="text-zinc-500 dark:text-zinc-400 text-xs truncate">{s.common_name}</div>}
-                {isNewAssessments
-                  ? s.described_year != null && <div className="text-zinc-400 dark:text-zinc-500 text-[11px] tabular-nums truncate">Described {s.described_year}</div>
-                  : s.assessment_date && !isNE(s) && (
-                    <div className="text-zinc-400 dark:text-zinc-500 text-[11px] tabular-nums truncate">
-                      Assessed {new Date(s.assessment_date).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
-                    </div>
-                  )}
-              </>
-            ) : s.common_name && (
-              <div className="text-zinc-500 dark:text-zinc-400 text-xs truncate max-w-[140px] md:max-w-none">
+            {s.common_name && (
+              <div className={`text-zinc-500 dark:text-zinc-400 text-xs truncate ${condensed ? "" : "max-w-[140px] md:max-w-none"}`}>
                 {s.common_name}
               </div>
             )}
@@ -201,6 +189,15 @@ export function SpeciesRow({ s, condensed = false }: { s: Species; condensed?: b
       </td>
       )}
       {condensed && (<>
+      {/* The date in a narrow column, on two lines: day and month over the year. */}
+      <td className="px-1 py-1.5 text-right text-xs leading-tight tabular-nums text-zinc-600 dark:text-zinc-400 whitespace-nowrap">
+        {isNewAssessments
+          ? (s.described_year ?? <span className="text-zinc-400">—</span>)
+          : s.assessment_date && !isNE(s) ? (() => {
+              const d = new Date(s.assessment_date);
+              return <>{d.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}<br />{d.getFullYear()}</>;
+            })() : <span className="text-zinc-400">—</span>}
+      </td>
       <td className="pl-1 pr-2 py-1.5 text-right text-xs tabular-nums text-zinc-600 dark:text-zinc-400 whitespace-nowrap"
         title={s.gbif_records != null && s.count_note !== "unlinked" ? `${s.gbif_records.toLocaleString()} GBIF records` : undefined}>
         {s.gbif_records != null && s.count_note !== "unlinked" ? compactCount(s.gbif_records) : <span className="text-zinc-400">—</span>}

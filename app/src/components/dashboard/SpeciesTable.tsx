@@ -61,9 +61,9 @@ export function SpeciesTable({ condensed = false, onExpand }: { condensed?: bool
             <div className="flex items-center justify-center py-12"><Spinner className="h-6 w-6" /></div>
           ) : (
             <table className="w-full table-fixed text-sm">
-              <colgroup><col />{!isNewAssessments && <col className="w-11" />}<col className="w-14" /></colgroup>
+              <colgroup><col />{!isNewAssessments && <col className="w-11" />}<col className="w-14" /><col className="w-14" /></colgroup>
               {/* The same sorts and name filter as the full table's headings.
-                  The date sits under each name, so its sort sits by the filter. */}
+                  */}
               <thead className="sticky top-0 z-10 bg-zinc-50 dark:bg-zinc-800 text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 select-none">
                 <tr className="border-b border-zinc-200 dark:border-zinc-700">
                   <th className="px-2 py-1.5 text-left font-normal">
@@ -80,11 +80,6 @@ export function SpeciesTable({ condensed = false, onExpand }: { condensed?: bool
                         placeholder="Filter by name..."
                         className="min-w-0 flex-1 px-2 py-1 rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 placeholder-zinc-500 dark:placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-zinc-400 dark:focus:ring-zinc-500 text-xs"
                       />
-                      <button type="button" className="shrink-0 font-semibold whitespace-nowrap hover:text-zinc-900 dark:hover:text-zinc-100"
-                        title={isNewAssessments ? "Sort by the year described" : "Sort by assessment date"}
-                        onClick={(e) => handleSort(isNewAssessments ? "describedYear" : "year", e)}>
-                        {isNewAssessments ? "Described" : "Date"} <SortIndicator field={isNewAssessments ? "describedYear" : "year"} />
-                      </button>
                     </div>
                   </th>
                   {!isNewAssessments && (
@@ -92,6 +87,11 @@ export function SpeciesTable({ condensed = false, onExpand }: { condensed?: bool
                       Cat. <SortIndicator field="category" />
                     </th>
                   )}
+                  <th className="px-1 py-1.5 text-right cursor-pointer hover:text-zinc-900 dark:hover:text-zinc-100 whitespace-nowrap"
+                    title={isNewAssessments ? "Sort by the year described" : "Sort by assessment date"}
+                    onClick={(e) => handleSort(isNewAssessments ? "describedYear" : "year", e)}>
+                    {isNewAssessments ? "Descr." : "Date"} <SortIndicator field={isNewAssessments ? "describedYear" : "year"} />
+                  </th>
                   <th className="pl-1 pr-2 py-1.5 text-right cursor-pointer hover:text-zinc-900 dark:hover:text-zinc-100 whitespace-nowrap" title="Sort by total GBIF records" onClick={(e) => handleSort("totalGbif", e)}>
                     GBIF <SortIndicator field="totalGbif" />
                   </th>
@@ -100,7 +100,7 @@ export function SpeciesTable({ condensed = false, onExpand }: { condensed?: bool
               <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
                 {paginatedSpecies.map((s) => <SpeciesRow key={s.species_key} s={s} condensed />)}
                 {totalFiltered === 0 && !speciesLoading && (
-                  <tr><td colSpan={3} className="px-4 py-8 text-center text-zinc-500">No species found</td></tr>
+                  <tr><td colSpan={4} className="px-4 py-8 text-center text-zinc-500">No species found</td></tr>
                 )}
               </tbody>
             </table>

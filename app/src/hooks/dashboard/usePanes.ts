@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { DashboardFiltersState } from "@/hooks/dashboard/useDashboardFilters";
 import type { DashboardSpeciesState } from "@/hooks/dashboard/useDashboardSpecies";
 
@@ -8,7 +8,7 @@ import type { DashboardSpeciesState } from "@/hooks/dashboard/useDashboardSpecie
  *  expanded, and whether the species pane shows the table or the triage. The
  *  panes' sizes follow from these and the open species (lib/dashboard/panes.ts). */
 export function usePanes(input: DashboardFiltersState & DashboardSpeciesState) {
-  const { panesActive, selectedSpeciesKey, setSelectedSpeciesKey } = input;
+  const { filterKey, panesActive, searchFilter, selectedSpeciesKey, setSelectedSpeciesKey } = input;
   const speciesOpen = selectedSpeciesKey != null;
   // A taxon opens on its charts; a link straight to a species opens on it.
   const [chartsWanted, setChartsWanted] = useState(!speciesOpen);
@@ -27,6 +27,18 @@ export function usePanes(input: DashboardFiltersState & DashboardSpeciesState) {
     if (speciesOpen) setSelectedSpeciesKey(null);
     setChartsWanted(false);
   };
+  // A filter changed under an open species (a bar clicked in the charts
+  // column, a chip removed): the question has moved from this species to the
+  // list, so the species closes and the list takes the room. Not for the name
+  // filter, which is typed in the list beside the species, and not when the
+  // species arrived with the filters (a search result, Back).
+  const seen = useRef({ filterKey, searchFilter, species: selectedSpeciesKey });
+  useEffect(() => {
+    const prev = seen.current;
+    seen.current = { filterKey, searchFilter, species: selectedSpeciesKey };
+    if (!panesActive || selectedSpeciesKey == null || prev.species !== selectedSpeciesKey) return;
+    if (prev.filterKey !== filterKey && prev.searchFilter === searchFilter) setSelectedSpeciesKey(null);
+  }, [panesActive, filterKey, searchFilter, selectedSpeciesKey, setSelectedSpeciesKey]);
   /** What the large species pane shows. */
   const [speciesView, setSpeciesView] = useState<"table" | "triage">("table");
   // The triage is drawn in the species pane while that pane has the room:

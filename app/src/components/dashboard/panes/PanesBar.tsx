@@ -42,7 +42,7 @@ export function PanesBar() {
         <span className="text-sm font-semibold tabular-nums text-zinc-700 dark:text-zinc-300 whitespace-nowrap flex items-center">
           {speciesLoading && totalFiltered === 0 && !singleSpeciesPreview ? <Spinner className="h-4 w-4" /> : <>{totalFiltered.toLocaleString()} species</>}
         </span>
-        <div className="[&>div]:!w-60 2xl:[&>div]:!w-80"><SpeciesSearchBar /></div>
+        <div className="[&>div]:!w-80 2xl:[&>div]:!w-[26rem]"><SpeciesSearchBar /></div>
         <ThemeToggle />
         <AuthStatus />
       </div>
