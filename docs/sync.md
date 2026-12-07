@@ -223,7 +223,51 @@ Once the sync has moved to the new XR, also regenerate the group root keys the w
 3. Update the described-species estimates on the taxonomy tree's nodes (`src/config/taxonomy-groups.ts`, `taxonomy-tree.ts`) from the same table.
 4. Run the sync and read the comparison: this month it is mostly the Red List.
 5. Rebuild and upload the narratives (`npm run build-narratives`, `npm run upload-narratives-to-r2`) and bump `NARRATIVE_RELEASE` (`src/lib/redlist/narrative-release.ts`) in the same PR.
-6. Range maps, if the release changed them: `scripts/maps/upload-range-maps.ts`.
+6. Upload the range maps of the release's new assessments (below).
+
+**Range maps for a release.** Maps live in the `dashboard-maps` bucket under `iucn-range-maps/<assessment id>.json`, and the uploader skips ids already there, so a release only needs the maps of assessments new since the last upload (for 2026-2, 11,543 of 153,584). The usual local restore has no geometry, and the dump's `assessment_ranges` is about 150 GB restored, so restore only the rows those assessments need, into a PostGIS container. From `app/`:
+
+```bash
+# 1. Which assessments need a map: reads the restore without geometry and lists R2 (under a minute)
+npx tsx scripts/maps/upload-range-maps.ts --list-missing > /tmp/missing.txt
+
+# 2. PostGIS 16 to match the dump (Homebrew's postgis builds only for Postgres 18+, and the
+#    official image has no arm64 build, so it runs under emulation)
+docker run -d --platform linux/amd64 --name redlist-geo -p 5434:5432 \
+  -e POSTGRES_HOST_AUTH_METHOD=trust -e POSTGRES_USER=$USER -v redlist-geo-data:/var/lib/postgresql/data \
+  postgis/postgis:16-3.5
+DUMP=~/Data/RedList/<release dump>.backup
+GEO="psql -h localhost -p 5434 -d redlist_geo"
+psql -h localhost -p 5434 -d postgres -c "create database redlist_geo" && $GEO -c "create extension postgis"
+for t in assessment_ranges assessment_points; do
+  pg_restore -s -t $t -f - $DUMP | sed -n '/CREATE TABLE/,/);/p' | sed -E 's/ DEFAULT nextval\([^)]*\)//'
+done | $GEO
+pg_dump -d <local restore> -t assessments -t taxons -t assessment_scopes --no-owner --no-privileges \
+  | sed -E "s/ DEFAULT nextval\('[^']*'::regclass\)//" | $GEO   # errors about lookup tables and sequences are expected
+
+# 3. Stream the geometry out of the dump, keeping the listed assessments' rows (assessment_id is the
+#    second column). Python, reading only each line's start: the rows are whole polygons as hex, and
+#    awk, splitting every one into fields, was hours slower. About 15 minutes for 2026-2.
+cat > /tmp/keep.py <<'PY'
+import sys
+ids = {l.strip().encode() for l in open(sys.argv[1])}
+copying = False
+for line in sys.stdin.buffer:
+    if copying and line == b"\\.\n": copying = False
+    elif copying:
+        if line[:64].split(b"\t", 2)[1] not in ids: continue
+    elif line.startswith(b"COPY "): copying = True
+    sys.stdout.buffer.write(line)
+PY
+for t in assessment_points assessment_ranges; do
+  pg_restore -a -t $t -f - $DUMP | python3 -I /tmp/keep.py /tmp/missing.txt | $GEO -v ON_ERROR_STOP=1
+done
+$GEO -c "create index on assessment_ranges(assessment_id); create index on assessment_points(assessment_id); analyze"
+```
+
+Then upload with `DB_PORT=5434` and `DB_NAME=redlist_geo` in `.env.local` (the scripts' env loader overrides variables set on the command line): `npx tsx scripts/maps/upload-range-maps.ts`, after a few with `--ids` first. About 100 maps a minute. `--list-missing` again should then print none. Remove the container and its volume afterwards (`docker rm -f redlist-geo && docker volume rm redlist-geo-data`).
+
+Maps of superseded assessments stay in the bucket: the app asks for the current assessment's id, so they are never read.
 
 When the Red List and CoL both move in one month, build one change at a time so each comparison explains one source:
 

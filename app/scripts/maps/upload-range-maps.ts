@@ -20,13 +20,17 @@
  * (lib/redlist-db.ts).
  *
  * Prerequisites:
- *   1. The Red List database with geometry (the SSH tunnel; the local restore has none)
+ *   1. The Red List database with geometry. The usual local restore has none;
+ *      docs/sync.md ("Range maps for a release") restores just the geometry
+ *      the upload needs into a PostGIS container.
  *   2. Environment variables: DB_*, R2_*
  *
  * Usage:
  *   npx tsx scripts/maps/upload-range-maps.ts                    # all taxa
  *   npx tsx scripts/maps/upload-range-maps.ts mammalia aves      # specific taxa
  *   npx tsx scripts/maps/upload-range-maps.ts --ids 280792135    # specific assessment IDs
+ *   npx tsx scripts/maps/upload-range-maps.ts --list-missing     # print the ids with a map
+ *                                                                # but none in R2 (no geometry needed)
  */
 
 import { Client } from "pg";
@@ -64,8 +68,11 @@ const ORIGIN_LABELS: Record<number, string> = {
   6: "Assisted Colonisation",
 };
 
-async function listExistingKeys(r2: S3Client, bucket: string): Promise<Set<string>> {
-  const keys = new Set<string>();
+/** The assessment ids with a range map in R2, from its keys: {id}.json
+ *  (full resolution) or {id}_s{tolerance}.json (simplified). A set of ids,
+ *  so each lookup is one hash, not a scan of every key. */
+async function listExistingKeys(r2: S3Client, bucket: string): Promise<Set<number>> {
+  const ids = new Set<number>();
   let continuationToken: string | undefined;
 
   do {
@@ -78,22 +85,17 @@ async function listExistingKeys(r2: S3Client, bucket: string): Promise<Set<strin
       })
     );
     for (const obj of response.Contents ?? []) {
-      if (obj.Key) keys.add(obj.Key);
+      const m = obj.Key?.slice(R2_PREFIX.length + 1).match(/^(\d+)(?:_s[\d.]+)?\.json$/);
+      if (m) ids.add(Number(m[1]));
     }
     continuationToken = response.IsTruncated ? response.NextContinuationToken : undefined;
   } while (continuationToken);
 
-  return keys;
+  return ids;
 }
 
-/** Check if any R2 key starts with the given prefix (handles both simplified and unsimplified filenames) */
-function hasExistingUpload(existingKeys: Set<string>, assessmentId: number): boolean {
-  const prefix = `${R2_PREFIX}/${assessmentId}`;
-  for (const key of existingKeys) {
-    // Match {id}.json or {id}_s{tolerance}.json
-    if (key === `${prefix}.json` || key.startsWith(`${prefix}_s`)) return true;
-  }
-  return false;
+function hasExistingUpload(existingIds: Set<number>, assessmentId: number): boolean {
+  return existingIds.has(assessmentId);
 }
 
 interface RangeGeoJSON {
@@ -282,7 +284,7 @@ async function uploadBatch(
   r2: S3Client,
   bucket: string,
   assessmentIds: number[],
-  existingKeys: Set<string>,
+  existingKeys: Set<number>,
   logger: SyncLogger,
   nameMap: Map<number, string> = new Map(),
 ): Promise<{ uploaded: number; skipped: number; existing: number; failed: number }> {
@@ -360,7 +362,7 @@ export async function run(opts: {
   const db = await connectRedListDb();
   console.log("  Connected to database");
 
-  let existingKeys: Set<string>;
+  let existingKeys: Set<number>;
   if (opts.force) {
     existingKeys = new Set();
     console.log("  Force mode: re-uploading all species");
@@ -415,6 +417,28 @@ async function main() {
   const args = process.argv.slice(2);
   const force = args.includes("--force");
   const filteredArgs = args.filter((a) => a !== "--force");
+
+  // The latest global assessments with a map but none in R2, one id per
+  // line on stdout. Reads only assessments, so the restore without
+  // geometry will do: it says which geometry to restore for the upload.
+  if (filteredArgs[0] === "--list-missing") {
+    const bucket = process.env.R2_MAPS_BUCKET_NAME;
+    if (!bucket) throw new Error("Missing R2_MAPS_BUCKET_NAME");
+    const existingKeys = await listExistingKeys(r2Client(), bucket);
+    const db = await connectRedListDb();
+    let mapped = 0;
+    const missing: number[] = [];
+    for (const taxon of getTaxa()) {
+      for (const { assessmentId } of await mappedAssessments(db, taxon)) {
+        mapped++;
+        if (!hasExistingUpload(existingKeys, assessmentId)) missing.push(assessmentId);
+      }
+    }
+    await db.end();
+    for (const id of missing) console.log(id);
+    console.error(`${missing.length} of ${mapped} mapped assessments have no range map in R2`);
+    return;
+  }
 
   // Direct assessment ID mode: --ids 123 456
   if (filteredArgs[0] === "--ids") {
