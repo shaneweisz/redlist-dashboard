@@ -82,7 +82,9 @@ export default function AssessorChart({
   // Give that one mode a wider axis and a longer cap.
   const isInstitutions = viewMode === "institutions";
   const yAxisWidth = isInstitutions ? 230 : 150;
-  const yAxisTickMaxLength = isInstitutions ? 36 : 22;
+  // Caps well past a name's length: the axis wraps a long name onto a second
+  // line, so "Álvarez-Castañeda, S.T." shows whole rather than cut at 22.
+  const yAxisTickMaxLength = isInstitutions ? 60 : 40;
 
   // Global max for consistent bar scaling across pages
   const globalMax = activeData.length > 0 ? activeData[0].count : 0;
@@ -222,6 +224,7 @@ export default function AssessorChart({
             xAxisMax={globalMax}
             labelFormatter={(name) => name}
             yAxisTickMaxLength={yAxisTickMaxLength}
+            tickLines={2}
           />
         ) : (
           <span className="text-xs text-zinc-400">No {activeLabel} data</span>

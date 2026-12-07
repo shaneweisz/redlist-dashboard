@@ -39,6 +39,10 @@ interface FilterBarChartProps {
   highlightedItems?: Set<string>;
   /** Truncate Y axis labels to this many characters */
   yAxisTickMaxLength?: number;
+  /** Wrap each label onto at most this many lines that fit a bar's row (an
+   *  ellipsis past them; the full label on hover), rather than the axis'
+   *  own wrapping, which runs as many lines as a label needs, over the next bar. */
+  tickLines?: number;
   /**
    * Shift+drag across the chart to select every bar swept over. Receives the
    * bars' keys (code, falling back to range — the same key `selectedItems`
@@ -66,6 +70,7 @@ export default function FilterBarChart({
   xAxisMax,
   highlightedItems,
   yAxisTickMaxLength,
+  tickLines,
   onRangeSelect,
   onBarHover,
 }: FilterBarChartProps) {
@@ -196,7 +201,10 @@ export default function FilterBarChart({
           <YAxis
             type="category"
             dataKey={dataKey}
-            tick={{ fontSize: 11, fill: "#a1a1aa" }}
+            tick={tickLines ? (props) => (
+              <WrappedTick x={Number(props.x)} y={Number(props.y)} label={String(props.payload?.value ?? "")}
+                lines={tickLines} width={yAxisWidth + Math.min(0, leftMargin) - 8} />
+            ) : { fontSize: 11, fill: "#a1a1aa" }}
             tickLine={false}
             axisLine={false}
             width={yAxisWidth}
@@ -236,5 +244,42 @@ export default function FilterBarChart({
         </BarChart>
       </ResponsiveContainer>
     </div>
+  );
+}
+
+// Text widths for WrappedTick, measured on one shared canvas.
+let tickCtx: CanvasRenderingContext2D | null = null;
+const TICK_FONT = "10.5px ui-sans-serif, system-ui, sans-serif";
+function textWidth(t: string): number {
+  if (typeof document === "undefined") return t.length * 5.5;
+  if (!tickCtx) { tickCtx = document.createElement("canvas").getContext("2d"); if (tickCtx) tickCtx.font = TICK_FONT; }
+  return tickCtx ? tickCtx.measureText(t).width : t.length * 5.5;
+}
+
+/** An axis label wrapped by words into at most `lines` lines of `width`px,
+ *  the last ending in "…" if more would be needed; centred on its bar, at a
+ *  line height that keeps two lines inside a bar's row. Hover: the full label. */
+function WrappedTick({ x, y, label, lines, width }: { x: number; y: number; label: string; lines: number; width: number }) {
+  const out: string[] = [];
+  let cur = "";
+  for (const word of label.split(/\s+/)) {
+    const next = cur ? `${cur} ${word}` : word;
+    if (textWidth(next) <= width || !cur) cur = next;
+    else { out.push(cur); cur = word; }
+  }
+  if (cur) out.push(cur);
+  if (out.length > lines) {
+    let last = out.slice(lines - 1).join(" ");
+    while (last.length > 1 && textWidth(last + "…") > width) last = last.slice(0, -1);
+    out.splice(lines - 1, out.length, last.trimEnd() + "…");
+  }
+  const lh = 11;
+  return (
+    <text x={x} y={y} textAnchor="end" fill="#a1a1aa" style={{ font: TICK_FONT }}>
+      <title>{label}</title>
+      {out.map((line, i) => (
+        <tspan key={i} x={x} dy={i === 0 ? `${-((out.length - 1) * lh) / 2 + 3.5}px` : `${lh}px`}>{line}</tspan>
+      ))}
+    </text>
   );
 }
