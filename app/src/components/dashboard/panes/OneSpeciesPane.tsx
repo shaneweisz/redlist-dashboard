@@ -47,14 +47,12 @@ export function OneSpeciesHeader() {
     return () => window.removeEventListener("keydown", onKey);
   });
   // No species open (the last one was closed): the pane keeps its place,
-  // and the way back to the wide charts is asked for here.
+  // and closing it, which gives the charts its room, is asked for here.
   if (selectedSpeciesKey == null) {
     return (
       <header className="shrink-0 flex items-center gap-2 min-h-11 px-3 py-1.5 border-b border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900">
         <h2 className="text-sm text-zinc-500 dark:text-zinc-400">No species open</h2>
-        <button type="button" data-detail-close onClick={closeDetail} title="Close this pane and give the charts its room" className={`${BUTTON} ml-auto inline-flex items-center gap-1.5`}>
-          <LuMaximize2 className="w-3.5 h-3.5" aria-hidden /> Expand the charts
-        </button>
+        <button type="button" data-detail-close onClick={closeDetail} title="Close this panel: the charts take its room" className={`${BUTTON} ml-auto`}>Close panel <span aria-hidden>×</span></button>
       </header>
     );
   }
