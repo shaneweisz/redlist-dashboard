@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { isVascularPlantTaxonGroup } from "../OccurrenceMapRow";
+import { isVascularPlantTaxonGroup } from "@/lib/mapping/record-filter";
 
 // ---------------------------------------------------------------------------
 // isVascularPlantTaxonGroup — gates the POWO/WCVP native-range fetch, since WCVP

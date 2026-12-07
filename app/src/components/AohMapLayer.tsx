@@ -1,8 +1,17 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef } from "react";
 import dynamic from "next/dynamic";
-import type { MapRef } from "react-map-gl/maplibre";
+import { slotId } from "@/components/mapping/overlays/layer-slots";
+
+const Source = dynamic(
+  () => import("react-map-gl/maplibre").then((mod) => mod.Source),
+  { ssr: false }
+);
+const Layer = dynamic(
+  () => import("react-map-gl/maplibre").then((mod) => mod.Layer),
+  { ssr: false }
+);
 
 
 interface AohMetadata {
@@ -30,34 +39,34 @@ interface AohMapLayerProps {
   taxonGroup: string;
   visible: boolean;
   panelId?: string;
-  mapRef: React.RefObject<MapRef | null>;
   onLoadingChange?: (loading: boolean) => void;
 }
 
-function AohMapLayerInner({ sisTaxonId, taxonGroup, visible, panelId = "main", mapRef, onLoadingChange }: AohMapLayerProps) {
+function AohMapLayerInner({ sisTaxonId, taxonGroup, visible, panelId = "main", onLoadingChange }: AohMapLayerProps) {
   const [metadata, setMetadata] = useState<AohMetadata | null>(null);
   const [pngUrl, setPngUrl] = useState<string | null>(null);
   const [imageCoords, setImageCoords] = useState<[[number, number], [number, number], [number, number], [number, number]] | null>(null);
   const [loading, setLoading] = useState(false);
   const fetchedRef = useRef<number | null>(null);
 
-  // Track whether the image source has been added to the map for cleanup
-  const addedSourceRef = useRef(false);
-
   useEffect(() => {
     if (!visible || !sisTaxonId || fetchedRef.current === sisTaxonId) return;
 
+    const controller = new AbortController();
+    let settled = false;
     Promise.resolve().then(() => {
+      if (controller.signal.aborted) return;
       setLoading(true);
       onLoadingChange?.(true);
     });
 
-    fetch(`/api/species/${sisTaxonId}/aoh/metadata`)
+    fetch(`/api/species/${sisTaxonId}/aoh/metadata`, { signal: controller.signal })
       .then((res) => {
         if (!res.ok) throw new Error(`${res.status}`);
         return res.json();
       })
       .then((data: AohMetadata) => {
+        if (controller.signal.aborted) return;
         setMetadata(data);
         fetchedRef.current = sisTaxonId;
 
@@ -74,89 +83,47 @@ function AohMapLayerInner({ sisTaxonId, taxonGroup, visible, panelId = "main", m
         }
       })
       .catch(() => {
-        // Silent fail
+        // No AOH for this species, or not allowed to see it: the layer simply
+        // doesn't draw.
       })
       .finally(() => {
+        if (controller.signal.aborted) return;
+        settled = true;
         setLoading(false);
         onLoadingChange?.(false);
       });
-  }, [visible, sisTaxonId, taxonGroup, onLoadingChange]);
-
-  // Clean up the image source when unmounting or hiding, since MapLibre
-  // image sources can't be reactively updated as easily as geojson sources
-  const cleanupSource = useCallback(() => {
-    const map = mapRef.current?.getMap();
-    if (!map || !addedSourceRef.current) return;
-    const sourceId = `aoh-image-${panelId}`;
-    const layerId = `aoh-raster-${panelId}`;
-    if (map.getLayer(layerId)) map.removeLayer(layerId);
-    if (map.getSource(sourceId)) map.removeSource(sourceId);
-    addedSourceRef.current = false;
-  }, [mapRef, panelId]);
-
-  // Add the image source imperatively since react-map-gl's Source doesn't
-  // support the `image` type with coordinates well
-  useEffect(() => {
-    const map = mapRef.current?.getMap();
-    if (!map || !visible || !pngUrl || !imageCoords) return;
-
-    const sourceId = `aoh-image-${panelId}`;
-    const layerId = `aoh-raster-${panelId}`;
-
-    const addImageLayer = () => {
-      if (map.getSource(sourceId)) {
-        // Update existing source
-        (map.getSource(sourceId) as maplibregl.ImageSource).updateImage({
-          url: pngUrl,
-          coordinates: imageCoords,
-        });
-      } else {
-        map.addSource(sourceId, {
-          type: "image",
-          url: pngUrl,
-          coordinates: imageCoords,
-        });
-        addedSourceRef.current = true;
-      }
-      if (!map.getLayer(layerId)) {
-        // Insert before occurrence circles so AOH renders underneath
-        const occLayerId = `occ-circles-${panelId}`;
-        const beforeLayer = map.getLayer(occLayerId) ? occLayerId : undefined;
-        map.addLayer(
-          {
-            id: layerId,
-            type: "raster",
-            source: sourceId,
-            paint: { "raster-opacity": 0.7 },
-          },
-          beforeLayer
-        );
+    return () => {
+      controller.abort();
+      if (!settled) {
+        setLoading(false);
+        onLoadingChange?.(false);
       }
     };
-
-    if (map.isStyleLoaded()) {
-      addImageLayer();
-    } else {
-      map.once("styledata", addImageLayer);
-    }
-
-    return cleanupSource;
-  }, [visible, pngUrl, imageCoords, mapRef, panelId, cleanupSource]);
-
-  // Toggle visibility
-  useEffect(() => {
-    const map = mapRef.current?.getMap();
-    if (!map) return;
-    const layerId = `aoh-raster-${panelId}`;
-    if (map.getLayer(layerId)) {
-      map.setLayoutProperty(layerId, "visibility", visible ? "visible" : "none");
-    }
-  }, [visible, mapRef, panelId]);
+  }, [visible, sisTaxonId, taxonGroup, onLoadingChange]);
 
   if (!visible || loading) return null;
 
+  // Declared rather than added to the map by hand, so the layer belongs to
+  // the map it is rendered inside. Added through a shared map ref it went to
+  // whichever map held the ref: in split view both panels' rasters landed on
+  // the "before" map. It sits in its own band of the layer stack, under the
+  // range outline and the records.
+  const raster =
+    pngUrl && imageCoords ? (
+      <Source id={`aoh-image-${panelId}`} type="image" url={pngUrl} coordinates={imageCoords}>
+        <Layer
+          id={`aoh-raster-${panelId}`}
+          beforeId={slotId("aoh", panelId)}
+          type="raster"
+          paint={{ "raster-opacity": 0.7 }}
+        />
+      </Source>
+    ) : null;
+
   if (metadata && metadata.bounds) {
     return (
+      <>
+      {raster}
       <div className="absolute bottom-8 right-2 z-[1000] bg-white dark:bg-zinc-800 px-2.5 py-2 rounded shadow text-xs text-zinc-600 dark:text-zinc-300 space-y-1">
         <div className="font-medium text-zinc-800 dark:text-zinc-100">Area of Habitat</div>
         <div>AOH: {metadata.aoh_total.toLocaleString(undefined, { maximumFractionDigits: 0 })} km&sup2;</div>
@@ -176,14 +143,12 @@ function AohMapLayerInner({ sisTaxonId, taxonGroup, visible, panelId = "main", m
           </div>
         )}
       </div>
+      </>
     );
   }
 
   return null;
 }
-
-// Need to import maplibregl type for ImageSource
-import type * as maplibregl from "maplibre-gl";
 
 const AohMapLayer = dynamic(
   () => Promise.resolve(AohMapLayerInner),

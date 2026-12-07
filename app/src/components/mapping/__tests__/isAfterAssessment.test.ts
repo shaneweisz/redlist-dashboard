@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { isAfterAssessment } from "../OccurrenceMapRow";
+import { isAfterAssessment } from "@/lib/mapping/occurrence-style";
 
 // ---------------------------------------------------------------------------
 // isAfterAssessment — determines if an occurrence is after the assessment date
