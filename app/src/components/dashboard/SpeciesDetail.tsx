@@ -8,9 +8,6 @@ import CitesSummary from "@/components/CitesSummary";
 
 import CandidatesTable from "@/components/CandidatesTable";
 import { SHOW_EOL_TAB, SHOW_WIKIPEDIA_TAB, speciesRowFacts } from "@/lib/dashboard/values";
-import { speciesTabs } from "@/lib/dashboard/species-tabs";
-import { SpeciesTabBar } from "@/components/dashboard/SpeciesTabBar";
-import { ColSynonyms } from "@/components/dashboard/ColSynonyms";
 import { EolSummary, InatObservationsPanel, OccurrenceMapRow, WikipediaSummary } from "@/components/dashboard/parts";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 
@@ -30,11 +27,72 @@ export function SpeciesDetail({ speciesKey }: { speciesKey: string }) {
   const { assessmentYear, gbifSpeciesKey, candidateSpecies } = speciesRowFacts(s, details?.gbifUrl);
   return (
     <>
-      <SpeciesTabBar
-        tabs={speciesTabs({ gbif: !!gbifSpeciesKey, assessed: s.category !== "NE", dated: !!assessmentYear })}
-        active={activeDetailTab}
-        onChange={setActiveDetailTab}
-      />
+      {/* Tab bar */}
+      <div className="flex flex-wrap items-center border-b border-zinc-200 dark:border-zinc-700" onClick={(e) => e.stopPropagation()}>
+            <button
+              className={`shrink-0 px-2 sm:px-4 py-2 text-sm font-medium whitespace-nowrap transition-colors ${activeDetailTab === "gbif" ? "text-zinc-900 dark:text-zinc-100 border-b-2 border-zinc-800 dark:border-zinc-200" : "text-zinc-500 dark:text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-300"}`}
+              onClick={() => setActiveDetailTab("gbif")}
+            >
+              {gbifSpeciesKey ? "GBIF" : "iNaturalist"}
+            </button>
+            {(assessmentYear || s.category === "NE") && (
+              <button
+                className={`shrink-0 px-2 sm:px-4 py-2 text-sm font-medium whitespace-nowrap transition-colors ${activeDetailTab === "literature" ? "text-zinc-900 dark:text-zinc-100 border-b-2 border-zinc-800 dark:border-zinc-200" : "text-zinc-500 dark:text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-300"}`}
+                onClick={() => setActiveDetailTab("literature")}
+              >
+                Literature
+              </button>
+            )}
+            {s.category !== "NE" && (
+              <button
+                className={`shrink-0 px-2 sm:px-4 py-2 text-sm font-medium whitespace-nowrap transition-colors ${activeDetailTab === "redlist" ? "text-zinc-900 dark:text-zinc-100 border-b-2 border-zinc-800 dark:border-zinc-200" : "text-zinc-500 dark:text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-300"}`}
+                onClick={() => setActiveDetailTab("redlist")}
+              >
+                {/* The full name costs a phone most of the
+                    tab strip on its own. */}
+                <span className="sm:hidden">Red List</span>
+                <span className="hidden sm:inline">IUCN Red List Assessments</span>
+              </button>
+            )}
+            <button
+              className={`shrink-0 px-2 sm:px-4 py-2 text-sm font-medium whitespace-nowrap transition-colors ${activeDetailTab === "cites" ? "text-zinc-900 dark:text-zinc-100 border-b-2 border-zinc-800 dark:border-zinc-200" : "text-zinc-500 dark:text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-300"}`}
+              onClick={() => setActiveDetailTab("cites")}
+            >
+              CITES
+            </button>
+            <button
+              className={`shrink-0 px-2 sm:px-4 py-2 text-sm font-medium whitespace-nowrap transition-colors ${activeDetailTab === "col" ? "text-zinc-900 dark:text-zinc-100 border-b-2 border-zinc-800 dark:border-zinc-200" : "text-zinc-500 dark:text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-300"}`}
+              onClick={() => setActiveDetailTab("col")}
+            >
+              {/* The full name is a third of a phone's tab strip. */}
+              <span className="sm:hidden">CoL</span>
+              <span className="hidden sm:inline">Catalogue of Life</span>
+            </button>
+            {SHOW_EOL_TAB && (
+              <button
+                className={`shrink-0 px-2 sm:px-4 py-2 text-sm font-medium whitespace-nowrap transition-colors ${activeDetailTab === "eol" ? "text-zinc-900 dark:text-zinc-100 border-b-2 border-zinc-800 dark:border-zinc-200" : "text-zinc-500 dark:text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-300"}`}
+                onClick={() => setActiveDetailTab("eol")}
+              >
+                Encyclopedia of Life
+              </button>
+            )}
+            {SHOW_WIKIPEDIA_TAB && (
+              <button
+                className={`shrink-0 px-2 sm:px-4 py-2 text-sm font-medium whitespace-nowrap transition-colors ${activeDetailTab === "wikipedia" ? "text-zinc-900 dark:text-zinc-100 border-b-2 border-zinc-800 dark:border-zinc-200" : "text-zinc-500 dark:text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-300"}`}
+                onClick={() => setActiveDetailTab("wikipedia")}
+              >
+                Wikipedia
+              </button>
+            )}
+            {s.category === "NE" && (
+              <button
+                className={`shrink-0 px-2 sm:px-4 py-2 text-sm font-medium whitespace-nowrap transition-colors ${activeDetailTab === "candidates" ? "text-zinc-900 dark:text-zinc-100 border-b-2 border-zinc-800 dark:border-zinc-200" : "text-zinc-500 dark:text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-300"}`}
+                onClick={() => setActiveDetailTab("candidates")}
+              >
+                Suggested Experts
+              </button>
+            )}
+      </div>
       {/* Content — overflow-hidden so child components don't extend past viewport */}
       <div style={{ overflow: 'hidden', width: '100%' }}>
       {gbifSpeciesKey ? (
@@ -84,7 +142,53 @@ export function SpeciesDetail({ speciesKey }: { speciesKey: string }) {
         const syn = synonymsBySpecies[s.species_key];
         return (
         <div style={{ display: activeDetailTab === "col" ? undefined : "none" }}>
-          <ColSynonyms syn={syn} scientificName={s.scientific_name} />
+          {!syn ? (
+            <div className="flex items-center justify-center p-8">
+              <svg className="w-5 h-5 animate-spin text-zinc-400" fill="none" viewBox="0 0 24 24">
+                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+              </svg>
+            </div>
+          ) : !syn.col_id ? (
+            <div className="text-sm text-zinc-400 italic p-4">No Catalogue of Life match for <span className="italic">{s.scientific_name}</span>.</div>
+          ) : (
+            <div className="p-4 text-sm space-y-3">
+              <div>
+                <div className="text-xs uppercase tracking-wider text-zinc-400 mb-1">{syn.held_as ? "In Catalogue of Life" : "Accepted name (CoL)"}</div>
+                <span className="italic text-zinc-900 dark:text-zinc-100">{syn.accepted_name ?? s.scientific_name}</span>
+                {syn.accepted_authorship && <span className="text-zinc-500 dark:text-zinc-400"> {syn.accepted_authorship}</span>}
+                {syn.held_as && (
+                  <div className="text-zinc-500 dark:text-zinc-400 mt-0.5">
+                    {syn.held_as.status.includes("synonym") ? "a synonym CoL folds into " : `a ${syn.held_as.rank} of `}
+                    <span className="italic">{syn.held_as.species_name}</span>
+                  </div>
+                )}
+              </div>
+              <div>
+                <div className="text-xs uppercase tracking-wider text-zinc-400 mb-1">Synonyms ({syn.synonyms.length})</div>
+                {syn.synonyms.length === 0 ? (
+                  <div className="text-zinc-500 dark:text-zinc-400">No synonyms recorded.</div>
+                ) : (
+                  <ul className="space-y-0.5">
+                    {syn.synonyms.map((x, i) => (
+                      <li key={i}>
+                        <span className="italic text-zinc-700 dark:text-zinc-300">{x.name}</span>
+                        {x.authorship && <span className="text-zinc-500 dark:text-zinc-400"> {x.authorship}</span>}
+                        {x.status === "ambiguous synonym" && <span className="ml-1 text-xs text-amber-600 dark:text-amber-500">(ambiguous)</span>}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+              <a
+                href={`https://www.catalogueoflife.org/data/taxon/${syn.col_id}`}
+                target="_blank" rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-blue-600 dark:text-blue-400 hover:underline"
+              >
+                View on Catalogue of Life ↗
+              </a>
+            </div>
+          )}
         </div>
         );
       })()}

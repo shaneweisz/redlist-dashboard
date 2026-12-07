@@ -1,6 +1,6 @@
 "use client";
 
-import { fullscreenHref } from "@/lib/dashboard/species-tabs";
+import { mergeParamsIntoSearch, taxaSelectionForToken } from "@/lib/filter-params";
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
@@ -323,8 +323,12 @@ interface OccurrenceMapRowProps {
    * RedListView's own history fetch, so may still be empty/stale on first render
    * of this tab — markers just don't appear yet in that case. */
   previousAssessments?: { year: string; date: string | null; category?: string; criteria?: string | null }[];
-  /** Told the nearby searches as a URL value (null for none) as they change. */
-  onNearbyChange?: (near: string | null) => void;
+  /** The species' node in the taxonomy, as the dashboard's `taxa` URL token —
+   *  needed to send someone back to a filtered dashboard rather than a bare one. */
+  dashboardTaxonToken?: string | null;
+  /** The dashboard's row id for this species, so leaving fullscreen lands on
+   *  the row already open rather than on a list to hunt through. */
+  dashboardSpeciesKey?: string | null;
   /** Render as the fullscreen page: map above, record list below, filling the
    *  height given to it. Driven by the /mapping/<key> route. */
   fullscreen?: boolean;
@@ -396,7 +400,8 @@ export default function OccurrenceMapRow({
   previousAssessments,
   fullscreen: fullscreenProp,
   photosRail = false,
-  onNearbyChange,
+  dashboardTaxonToken,
+  dashboardSpeciesKey,
   onEmpty,
 }: OccurrenceMapRowProps) {
   const inatPageSize = INAT_PAGE_SIZE;
@@ -832,9 +837,26 @@ export default function OccurrenceMapRow({
   // that way when told to.
   const fullscreen = !!fullscreenProp;
 
-  // The page around a fullscreen map links back to the dashboard, and takes
-  // the nearby searches with it.
-  useEffect(() => { onNearbyChange?.(nearbyParam || null); }, [onNearbyChange, nearbyParam]);
+  // Leaving fullscreen returns to this species on the dashboard, not the
+  // landing page — a shared link is usually the first thing someone sees, and
+  // dropping them into an unfiltered dashboard loses the species they came for.
+  // The taxon token matters as much as the search text: the Not Evaluated view
+  // won't list anything until the tree is narrowed (there are 1.8M unassessed
+  // species), so `search=` on its own arrives at an empty dashboard.
+
+
+  const dashboardHref = useMemo(() => {
+    if (!scientificName) return "/";
+    // The dashboard's own URL builder, so this link can't drift from what it
+    // reads. Opens the row itself, on the GBIF tab (its default).
+    return "/" + mergeParamsIntoSearch(nearbyParam ? `?near=${encodeURIComponent(nearbyParam)}` : "", {
+      search: scientificName,
+      viewMode: category === "NE" ? "new-assessments" : "reassessments",
+      ...(dashboardTaxonToken ? taxaSelectionForToken(dashboardTaxonToken) : {}),
+      species: dashboardSpeciesKey ?? null,
+      tab: "gbif",
+    });
+  }, [scientificName, category, dashboardTaxonToken, dashboardSpeciesKey, nearbyParam]);
   // Share of the fullscreen width given to the map, as a percentage, dragged
   // from the divider between the map and the list beside it.
   const [splitPct, setSplitPct] = useState(FULLSCREEN_DEFAULT_MAP_PCT);
@@ -6681,16 +6703,25 @@ export default function OccurrenceMapRow({
                     reading the table, and it belongs with the other one. */}
                 {/* Fullscreen is a page of its own, so this is a real link:
                     it can be copied, opened in a new tab, and shared, and the
-                    page it opens skips every dashboard query. The way back out
-                    is that page's, beside its tabs. */}
-                {!fullscreen && (
+                    page it opens skips every dashboard query. In fullscreen the
+                    same slot becomes the way out — one button, not two. */}
+                {fullscreen ? (
                   <Link
-                    href={fullscreenHref(speciesKey, {
-                      near: nearbyParam,
-                      // Back out of fullscreen to the layout it was opened from.
-                      panes: new URLSearchParams(window.location.search).get("ui") === "panes",
-                    })}
-                    title="Open this species fullscreen, on its own shareable page"
+                    href={dashboardHref}
+                    title="Back to this species on the dashboard"
+                    className={`inline-flex items-center gap-1 shrink-0 ${chartControlClass(false, "")}`}
+                  >
+                    <svg className="w-3.5 h-3.5 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M9 4H6a2 2 0 00-2 2v3m0 6v3a2 2 0 002 2h3m6 0h3a2 2 0 002-2v-3m0-6V6a2 2 0 00-2-2h-3" />
+                    </svg>
+                    Exit fullscreen
+                  </Link>
+                ) : (
+                  <Link
+                    href={`/mapping/${encodeURIComponent(speciesKey)}${
+                      nearbyParam ? `?near=${encodeURIComponent(nearbyParam)}` : ""
+                    }`}
+                    title="Open the map and record list fullscreen, on their own shareable page"
                     className={`hidden sm:inline-flex items-center gap-1 shrink-0 ${chartControlClass(false, "")}`}
                   >
                     <svg className="w-3.5 h-3.5 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>

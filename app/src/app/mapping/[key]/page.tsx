@@ -1,7 +1,6 @@
 /**
- * One species fullscreen, addressed by GBIF species key: /mapping/6CX6F. The
- * occurrence map and record list, and beside them the species' other tabs
- * (`?tab=literature`), each loaded when opened.
+ * The occurrence map and record list on their own page, addressed by GBIF
+ * species key: /mapping/6CX6F.
  *
  * It exists to be linked and shared, and to load quickly — the dashboard's own
  * queries (species lists, taxa summaries, country stats) aren't run at all
@@ -11,7 +10,7 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { getSpeciesByGbifKey } from "@/lib/data/species-duckdb";
-import FullscreenSpecies from "./FullscreenSpecies";
+import OccurrencePanel from "./OccurrencePanel";
 import MapPageHeader from "@/components/mapping/MapPageHeader";
 
 export const dynamic = "force-dynamic";
@@ -31,12 +30,8 @@ export async function generateMetadata({
   };
 }
 
-export default async function OccurrencesPage({ params, searchParams }: {
-  params: Promise<{ key: string }>;
-  searchParams: Promise<{ tab?: string; ui?: string }>;
-}) {
+export default async function OccurrencesPage({ params }: { params: Promise<{ key: string }> }) {
   const { key } = await params;
-  const { tab, ui } = await searchParams;
   const species = await getSpeciesByGbifKey(key);
   if (!species) notFound();
 
@@ -48,7 +43,22 @@ export default async function OccurrencesPage({ params, searchParams }: {
         italicTitle
       />
       <div className="flex-1 min-h-0">
-        <FullscreenSpecies species={species} initialTab={tab ?? null} panes={ui === "panes"} />
+        <OccurrencePanel
+          speciesKey={species.gbif_species_key}
+          scientificName={species.scientific_name}
+          taxonGroup={species.taxon_group}
+          category={species.category}
+          criteria={species.criteria}
+          assessmentId={species.assessment_id}
+          assessmentDate={species.assessment_date}
+          sisTaxonId={species.sis_taxon_id}
+          // Only a real assessment has an IUCN native range. An unassessed
+          // species' countries are derived from GBIF itself, so passing them
+          // would dress the occurrence data up as an independent source.
+          nativeCountriesRedList={species.assessed ? species.countries : undefined}
+          dashboardTaxonToken={species.node_id}
+          dashboardSpeciesKey={species.dashboard_row_key}
+        />
       </div>
     </div>
   );

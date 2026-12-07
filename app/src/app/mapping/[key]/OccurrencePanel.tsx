@@ -19,7 +19,8 @@ export default function OccurrencePanel(props: {
   assessmentDate: string | null;
   sisTaxonId: number | null;
   nativeCountriesRedList?: string[];
-  onNearbyChange?: (near: string | null) => void;
+  dashboardTaxonToken?: string | null;
+  dashboardSpeciesKey?: string | null;
 }) {
   return (
     <OccurrenceMapRow
@@ -38,7 +39,8 @@ export default function OccurrencePanel(props: {
       taxonGroup={props.taxonGroup}
       scientificName={props.scientificName}
       nativeCountriesRedList={props.nativeCountriesRedList}
-      onNearbyChange={props.onNearbyChange}
+      dashboardTaxonToken={props.dashboardTaxonToken}
+      dashboardSpeciesKey={props.dashboardSpeciesKey}
     />
   );
 }

@@ -913,11 +913,6 @@ export async function getSpeciesByGbifKey(gbifSpeciesKey: string): Promise<{
   criteria: string | null;
   countries: string[];
   assessed: boolean;
-  /** Its Catalogue of Life id, where the row carries one (an unassessed species'). */
-  col_id: string | null;
-  class_name: string | null;
-  order_name: string | null;
-  family: string | null;
   /** Taxonomic node this species sits under, as the dashboard's `taxa` URL
    *  token — the Not Evaluated view can't list anything without one. */
   node_id: string | null;
@@ -958,10 +953,6 @@ export async function getSpeciesByGbifKey(gbifSpeciesKey: string): Promise<{
     criteria: (r.criteria as string) ?? null,
     countries: splitList(r.countries),
     assessed: !!r.assessed,
-    col_id: colId,
-    class_name: str(r.class_name),
-    order_name: str(r.order_name),
-    family: str(r.family),
     // Built by the one helper that decides what a row key is, rather than
     // derived here.
     dashboard_row_key: speciesRowKey({ sis_taxon_id: sisTaxonId, col_id: colId }),
