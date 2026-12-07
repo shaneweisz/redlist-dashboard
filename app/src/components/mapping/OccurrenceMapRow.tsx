@@ -1131,7 +1131,10 @@ export default function OccurrenceMapRow({
   // Another species starts with every name shown and the context off: reset
   // while rendering, as the point file is, not in an effect a frame late.
   const [taxaShownFor, setTaxaShownFor] = useState(speciesKey);
+  /** The map asked for where there is nothing of the species to put on it. */
+  const [mapWanted, setMapWanted] = useState(false);
   if (taxaShownFor !== speciesKey) {
+    setMapWanted(false);
     setTaxaShownFor(speciesKey);
     setHiddenTaxonGroups(new Set());
     setShowContext(false);
@@ -2874,6 +2877,29 @@ export default function OccurrenceMapRow({
           initialViewState: { longitude: 0, latitude: 20, zoom: 1.5 },
         };
 
+    if (mapHidden) {
+      const unmapped = recordSetTotals?.missing ?? 0;
+      return (
+        <div data-no-map className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800/60 px-3 py-2.5 text-xs text-zinc-600 dark:text-zinc-300">
+          <svg className="h-4 w-4 shrink-0 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8} aria-hidden>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
+            <path strokeLinecap="round" d="M4 4l16 16" />
+          </svg>
+          <p className="min-w-0 flex-1 basis-64">
+            {unmapped > 0 ? (
+              <><strong className="font-semibold text-zinc-800 dark:text-zinc-100">No map: {unmapped === 1 ? "the one GBIF record has" : <>none of the {unmapped.toLocaleString()} GBIF records has</>} coordinates.</strong>{" "}
+                {unmapped === 1 ? "It is" : "They are"} in the list below, with the locality each was given.</>
+            ) : (
+              <strong className="font-semibold text-zinc-800 dark:text-zinc-100">No map: GBIF has no records of this species.</strong>
+            )}
+          </p>
+          <button type="button" onClick={() => setMapWanted(true)} className="shrink-0 underline decoration-dotted hover:decoration-solid text-zinc-500 dark:text-zinc-400">
+            Show the map anyway
+          </button>
+        </div>
+      );
+    }
+
     return (
       <div className={`occurrence-map flex-1 flex flex-col rounded-lg overflow-hidden border border-zinc-200 dark:border-zinc-700 relative isolate z-0${fullscreen ? " min-h-0" : ""}`}>
         {/* What is loaded, in a thin row above the map rather than a badge
@@ -4092,6 +4118,12 @@ export default function OccurrenceMapRow({
   // collapse them into one column rather than showing the same number twice.
   const isFullSample = georeferencedTotal == null || georeferencedTotal <= georeferencedLoadedCount;
 
+  // GBIF holds no record of the species with coordinates: an empty world map
+  // reads as a map that failed, so a line says so in its place, and the
+  // record list (where the records without coordinates are) follows. The map
+  // comes back when it is asked for, or has something else to draw.
+  const nothingToMap = !loadingOccurrences && !occurrencesError && !splitView && totalOccurrences != null && georeferencedTotal === 0;
+
   // What's in the Overlays dropdown, for its "N of M" badge. Context layers
   // only now: the species' own records have their own panel on the map, and
   // EOO/AOO is drawn from them there too.
@@ -4102,6 +4134,7 @@ export default function OccurrenceMapRow({
     showPowoRangeOverlay,
     ...(hasIucnNativeRange ? [showIucnRangeOverlay] : []),
   ];
+  const mapHidden = nothingToMap && !mapWanted && !showContext && !overlayToggleValues.some(Boolean);
 
   /**
    * EOO and AOO, and the switch that turns them on.
@@ -6745,7 +6778,8 @@ export default function OccurrenceMapRow({
             ref={splitRef}
             className={
               fullscreen
-                ? "flex flex-1 min-h-0 flex-row"
+                // With no map the line that says so sits over the list.
+                ? `flex flex-1 min-h-0 ${mapHidden ? "flex-col gap-2" : "flex-row"}`
                 // Wrapping, so the record panel drops to a line of its own under
                 // the photos and the map rather than squeezing in beside them.
                 // Cheaper than restructuring the DOM, and it keeps one set of
@@ -6864,13 +6898,13 @@ export default function OccurrenceMapRow({
 
             {/* Map(s) — takes remaining width, stretches to match left column */}
             <div
-              className={`order-1 sm:order-none flex-1 min-w-0 flex flex-col gap-2${fullscreen ? " min-h-0" : ""}`}
+              className={`order-1 sm:order-none ${fullscreen && mapHidden ? "flex-none" : "flex-1"} min-w-0 flex flex-col gap-2${fullscreen ? " min-h-0" : ""}`}
               // Fullscreen shares its width (or height) with the record
               // panel: two thirds by default, and whatever the divider has been
               // dragged to after that. On the dashboard the panel sits below
               // the map, so the map keeps the whole row — a share of it left
               // dead space to the right of the canvas.
-              style={fullscreen ? { flex: `0 0 ${splitPct}%` } : undefined}
+              style={fullscreen && !mapHidden ? { flex: `0 0 ${splitPct}%` } : undefined}
             >
                 {splitView && splitDate ? (
                   <div className="flex flex-col gap-2">
@@ -6976,7 +7010,7 @@ export default function OccurrenceMapRow({
                 question. On the dashboard they are stacked in a page that
                 scrolls, and the panel is resized from its own bottom edge
                 instead. */}
-              {fullscreen && (
+              {fullscreen && !mapHidden && (
               <div
                 role="separator"
                 aria-orientation="vertical"

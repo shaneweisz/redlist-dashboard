@@ -194,6 +194,11 @@ function bucketParams(base: URLSearchParams, bucket: CoordinateStatus): URLSearc
     params.set("hasCoordinate", "true");
     params.set("hasGeospatialIssue", "false");
   } else if (bucket === "issue") {
+    // With coordinates: a record whose coordinates GBIF found too wrong to
+    // keep is flagged too, and belongs to the set with none (it is in that
+    // one as well). Counted here it promised records to map that never came:
+    // "Loaded 0 of 103 records with coordinates" for a species with none.
+    params.set("hasCoordinate", "true");
     params.set("hasGeospatialIssue", "true");
   } else {
     params.set("hasCoordinate", "false");
