@@ -73,7 +73,7 @@ export default function PhotoCredit({
       {bigOpen && bigStyle && typeof document !== "undefined" && createPortal(
         <span ref={bigRef} style={bigStyle} onClick={(e) => e.stopPropagation()}
           className="block rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-1 shadow-2xl">
-          <img src={expandSrc} alt="" className="block w-full h-auto min-h-24 rounded bg-zinc-100 dark:bg-zinc-800" />
+          <img src={expandSrc} alt="" className="block w-full h-auto min-h-24 max-h-[min(20rem,45vh)] object-contain rounded bg-zinc-100 dark:bg-zinc-800" />
           {caption && <span className="block px-1 pt-1 text-xs text-zinc-700 dark:text-zinc-300">{caption}</span>}
           {credit && <span className="block px-1 py-0.5 text-[10px] leading-snug text-zinc-500 dark:text-zinc-400">{credit}</span>}
         </span>,

@@ -172,7 +172,7 @@ export function InatPhotoWithPreview({ obs, idx, onHover, onLeave }: { obs: Inat
             <img
               src={getMediumUrl(obs.imageUrl)}
               alt={`iNaturalist observation ${idx + 1}`}
-              className="block w-full h-auto min-h-24 rounded-t-lg bg-zinc-100 dark:bg-zinc-800 hover:opacity-90"
+              className="block w-full h-auto min-h-24 max-h-[min(20rem,45vh)] object-contain rounded-t-lg bg-zinc-100 dark:bg-zinc-800 hover:opacity-90"
             />
           </a>
           {hasAudio && (
