@@ -7,6 +7,11 @@ import { inatJson } from "@/lib/inat-fetch";
 // scientific name. Proxied (rather than called directly from the browser)
 // so repeat visits share Vercel's edge cache instead of every client hitting
 // iNaturalist directly for the same handful of species on every page load.
+//
+// The matched taxon's id and observation count ride along at no extra cost
+// (the same /taxa lookup returns them): the GBIF tab's "no GBIF match" note
+// uses them to say how many iNaturalist observations there are, and link
+// straight to them.
 
 interface InatDefaultImage {
   squareUrl: string | null;
@@ -17,7 +22,15 @@ interface InatDefaultImage {
   attribution: string | null;
 }
 
+/** Every observation of the taxon on iNaturalist, research grade or not. */
+interface InatTaxonCount {
+  id: number;
+  observationsCount: number;
+}
+
 interface InatTaxon {
+  id?: number;
+  observations_count?: number;
   name?: string;
   matched_term?: string;
   default_photo?: { square_url?: string; medium_url?: string; url?: string; attribution?: string } | null;
@@ -70,7 +83,10 @@ export async function GET(request: NextRequest) {
         }
       : null;
 
-    return NextResponse.json({ inatDefaultImage }, { headers: CACHE_1H });
+    const inatTaxon: InatTaxonCount | null =
+      match?.id != null ? { id: match.id, observationsCount: match.observations_count ?? 0 } : null;
+
+    return NextResponse.json({ inatDefaultImage, inatTaxon }, { headers: CACHE_1H });
   } catch (error) {
     // Reported and answered without a cache header, so the next request asks again.
     return apiError("inat/thumbnail", error, { message: "Could not load the iNaturalist thumbnail", status: 502 });

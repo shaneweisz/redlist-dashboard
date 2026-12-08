@@ -9,9 +9,15 @@
  */
 /** attribution: iNaturalist's credit line for the photo, licence included. */
 export type InatThumbnail = { squareUrl: string | null; mediumUrl: string | null; attribution?: string | null } | null;
+/** The matched iNaturalist taxon and its observation count (all quality grades). */
+export type InatTaxonCount = { id: number; observationsCount: number } | null;
 
-const cache = new Map<string, InatThumbnail>();
-const inFlight = new Map<string, Promise<InatThumbnail>>();
+/** One lookup answers both: the photo, and the taxon it belongs to. */
+type Entry = { image: InatThumbnail; taxon: InatTaxonCount };
+const NONE: Entry = { image: null, taxon: null };
+
+const cache = new Map<string, Entry>();
+const inFlight = new Map<string, Promise<Entry>>();
 
 /**
  * At most a few in the air at once, the rest queued.
@@ -44,11 +50,29 @@ function withLimit<T>(work: () => Promise<T>): Promise<T> {
 
 /** What is already held for this name, if it has been asked for. */
 export function cachedThumbnail(name: string, opts?: { anyRank?: boolean }): InatThumbnail | undefined {
-  return cache.get(opts?.anyRank ? `any:${name}` : name);
+  return cache.get(opts?.anyRank ? `any:${name}` : name)?.image;
 }
 
 /** anyRank: look up a higher taxon (order, class...) rather than a species. */
 export function loadThumbnail(name: string, opts?: { anyRank?: boolean }): Promise<InatThumbnail> {
+  return loadEntry(name, opts).then((e) => e.image);
+}
+
+/** What is already held for this species' iNaturalist taxon, if it has been asked for. */
+export function cachedInatTaxon(name: string): InatTaxonCount | undefined {
+  return cache.get(name)?.taxon;
+}
+
+/**
+ * The species' iNaturalist taxon and observation count, from the same lookup
+ * (and cache) as its thumbnail, so a species already in the table costs nothing.
+ * null when iNaturalist has no exact match, or could not be reached.
+ */
+export function loadInatTaxon(name: string): Promise<InatTaxonCount> {
+  return loadEntry(name).then((e) => e.taxon);
+}
+
+function loadEntry(name: string, opts?: { anyRank?: boolean }): Promise<Entry> {
   const key = opts?.anyRank ? `any:${name}` : name;
   const held = cache.get(key);
   if (held !== undefined) return Promise.resolve(held);
@@ -56,18 +80,21 @@ export function loadThumbnail(name: string, opts?: { anyRank?: boolean }): Promi
   if (already) return already;
 
   const p = withLimit(() => fetch(`/api/inat/thumbnail?name=${encodeURIComponent(name)}${opts?.anyRank ? "&rank=any" : ""}`))
-    .then((r) => (r.ok ? r.json() : { inatDefaultImage: null }))
+    .then((r) => (r.ok ? r.json() : null))
     .then((body) => {
-      const image = (body?.inatDefaultImage ?? null) as InatThumbnail;
-      cache.set(key, image);
-      return image;
+      const entry: Entry = {
+        image: (body?.inatDefaultImage ?? null) as InatThumbnail,
+        taxon: (body?.inatTaxon ?? null) as InatTaxonCount,
+      };
+      cache.set(key, entry);
+      return entry;
     })
     // A species iNaturalist has no photo for and a request that failed look the
     // same to the reader — an icon — so a failure is cached like an absence
     // rather than retried on every scroll.
     .catch(() => {
-      cache.set(key, null);
-      return null;
+      cache.set(key, NONE);
+      return NONE;
     })
     .finally(() => inFlight.delete(key));
 
