@@ -12,6 +12,7 @@ import { PanesShell, type PaneSlot } from "@/components/dashboard/panes/PanesShe
 import { PanesBar } from "@/components/dashboard/panes/PanesBar";
 import { RailFilterPills, SpeciesPaneBody, SpeciesPaneHeader } from "@/components/dashboard/panes/SpeciesPane";
 import { OneSpeciesBody, OneSpeciesHeader } from "@/components/dashboard/panes/OneSpeciesPane";
+import { TooLargePrompt } from "@/components/dashboard/panes/TooLargePrompt";
 
 /** The charts as one narrow column: a readable card at the least, a little more on a wide screen. */
 const CHARTS_COLUMN = "clamp(18.75rem, 19vw, 23rem)";
@@ -55,14 +56,14 @@ function ChartsRailTaxon() {
  * open, at the list's right. Beside an open species the charts are one
  * narrow column, which folds to a rail (always the rail in a window without
  * the room), and the list folds to a rail of its own; a species given the
- * full width has both as rails.
- * What each pane holds is the classic page's own components in their compact
- * forms.
+ * full width has both as rails. In a window too narrow for that there is one
+ * pane at a time, the charts or the list by a switch at the window's
+ * bottom edge.
  */
 export function PanesLayout() {
   const {
-    chartsFoldable, chartsFolded, isNewAssessments, listFolded, selectedSpeciesKey, setChartsFolded,
-    setListFolded, setSelectedSpeciesKey, totalFiltered,
+    chartsFoldable, chartsFolded, isNewAssessments, listFolded, neTooLarge, selectedSpeciesKey, setChartsFolded,
+    setListFolded, setSelectedSpeciesKey, setSinglePane, singlePane, singleSpeciesPreview, speciesLoading, totalFiltered,
   } = useDashboard();
   const speciesOpen = selectedSpeciesKey != null;
   // Where the column can show, the rail brings it back beside the species;
@@ -89,8 +90,8 @@ export function PanesLayout() {
               <LuPanelLeftClose className="w-3.5 h-3.5" aria-hidden />
             </button>
           )}
-          <TaxonHeader compact row={size === "open"} />
-          <FilterCharts compact rows={size === "open"} />
+          <TaxonHeader row={size === "open"} />
+          <FilterCharts rows={size === "open"} />
         </div>
       ),
     },
@@ -123,5 +124,49 @@ export function PanesLayout() {
       render: () => <OneSpeciesBody />,
     },
   ];
-  return <PanesShell bar={<PanesBar />} sizes={paneSizes(speciesOpen, chartsFolded, listFolded)} slots={slots} />;
+  // A group with too many not-evaluated species to list has no charts or
+  // list to put in panes: its header (the way back to the assessed view)
+  // and the prompt to pick a part of it.
+  if (neTooLarge && !singleSpeciesPreview) {
+    return (
+      <div data-panes-layout className="fixed inset-0 z-30 flex flex-col bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100">
+        <PanesBar />
+        <div className="flex-1 min-h-0 overflow-y-auto">
+          <div className="@container mx-auto max-w-4xl p-2 space-y-2">
+            <TaxonHeader row />
+            <TooLargePrompt />
+          </div>
+        </div>
+      </div>
+    );
+  }
+  // One pane at a time: which of the two, by a switch pinned at the window's
+  // bottom edge, in reach of a thumb. The list's tab says what it is, with
+  // how many species the filters leave beside its name. The open species has
+  // the window to itself, and its Close comes back here.
+  const foot = singlePane && !speciesOpen ? (
+    <div role="tablist" aria-label="Show" data-pane-switch
+      className="shrink-0 flex gap-1 px-2 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] bg-white dark:bg-zinc-900 border-t border-zinc-200 dark:border-zinc-800">
+      {([["charts", "Charts", LuChartBar], ["species", "Species list", LuList]] as const).map(([id, label, Icon]) => {
+        const selected = singlePane === id;
+        return (
+          <button key={id} type="button" role="tab" aria-selected={selected} onClick={() => setSinglePane(id)}
+            className={`flex-1 min-w-0 flex items-center justify-center gap-1.5 px-3 py-2 rounded-md text-sm font-medium ${selected
+              ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900"
+              : "text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800"}`}>
+            <Icon className="w-4 h-4 shrink-0" aria-hidden />
+            {label}
+            {id === "species" && !(speciesLoading && totalFiltered === 0) && (
+              <span data-pane-switch-count className={`px-1.5 py-px rounded-full text-xs tabular-nums ${selected
+                ? "bg-white/20 dark:bg-zinc-900/15"
+                : "bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300"}`}>
+                {totalFiltered.toLocaleString()}
+              </span>
+            )}
+          </button>
+        );
+      })}
+    </div>
+  ) : null;
+  return <PanesShell bar={<PanesBar />} foot={foot} single={!!singlePane} sizes={paneSizes(speciesOpen, chartsFolded, listFolded, singlePane)} slots={slots} />;
 }

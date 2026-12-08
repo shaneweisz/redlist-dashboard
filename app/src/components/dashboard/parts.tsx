@@ -59,47 +59,6 @@ export function Spinner({ className = "" }: { className?: string }) {
   );
 }
 
-// Species-table column classes. Deliberately the same treatment as the taxa summary
-// table above it (TaxaSummary's numericThClasses and friends): sentence-case bold
-// headers rather than the small-caps tracked ones this table used, so the two read as
-// one system instead of two unrelated tables stacked on a page.
-//
-// No column rules, where that table has them: its cells are composites (count, bar,
-// percent), so a rule is what shows where one column's three parts end, while every
-// cell here is a single value that alignment and padding already separate. Ruling them
-// only laid a grid over the data.
-//
-// Written out in full rather than composed from fragments — Tailwind only sees class
-// names it can read literally in the source.
-export const SPECIES_TH = "px-2 md:px-4 py-3 text-sm font-bold text-zinc-600 dark:text-zinc-300";
-
-export const SPECIES_TH_SORTABLE = "cursor-pointer hover:text-zinc-900 dark:hover:text-zinc-100 select-none";
-
-// Spelled-out headers ("GBIF Records Since Assessment") are wider than the numbers
-// under them, and six nowrap headers pushed the table past its container on a normal
-// laptop — a horizontal scrollbar to read a column title, while the data itself fits.
-// So the long ones wrap inside a width the values still fit in, which costs a header
-// line and buys back ~250px. The taxa summary table wraps its own headers the same way
-// (numericThWrapClasses). Short ones (Category) keep one line.
-//
-// A fixed width, not a max: as a max it was only an upper bound, so once the table came
-// under width pressure the column squeezed below it and "GBIF Records Since Assessment"
-// broke onto a third line.
-//
-// Each label carries its own width — the narrowest box that still fits the wider of the
-// two lines it should break into, measured at this size and weight:
-//
-//   Assessment / Date               84   ("Assessment" 83)
-//   Total / New / % New           one line each, under the GBIF Records heading
-//   Year Described                  104  (one line, 102 — new-assessments has the room)
-//
-// One shared width would have to be the largest of them, which is what left Assessment
-// Date and Total GBIF Records ~50px wider than their text and put a gutter of dead space
-// between the date and the number beside it.
-export const SPECIES_TH_LABEL = "leading-tight";
-
-export const SPECIES_TH_NOWRAP = "whitespace-nowrap";
-
 /** A select only as wide as its chosen option (CSS field-sizing; not yet in every browser's types). */
 export const FIT_CONTENT = { fieldSizing: "content" } as React.CSSProperties;
 
@@ -123,23 +82,19 @@ export const FIT_CONTENT = { fieldSizing: "content" } as React.CSSProperties;
 export const TABLE_NUMBER_LINK = "text-zinc-700 dark:text-zinc-300 underline decoration-dotted decoration-zinc-300 dark:decoration-zinc-600 underline-offset-2 hover:text-blue-600 dark:hover:text-blue-400 hover:decoration-solid hover:decoration-current";
 
 /** The Realm / Movement / Trend cards: a row of chips beside the title. */
-export const CHIP_CARD = "flex items-center gap-2 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3";
-/** In a narrow column: the title above its chips, not beside them. */
-export const CHIP_CARD_COMPACT = "flex flex-col gap-1.5 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3";
+/** A card of filter chips: its title above them. */
+export const CHIP_CARD = "flex flex-col gap-1.5 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3";
 
-/** Whether the filter cards are drawn in a narrow column (the panes' charts
- *  pane), where a card has about 260px: set by FilterCharts, read by cards
- *  that size themselves for a wider page. */
-/** Compact cards in the classic page's rows (three to a row, or two), for a
- *  pane with the width for them: a row of three is two and one (the third
- *  taking its row) until the pane, a `@container`, is 44rem wide. Added to a
- *  `grid grid-cols-1` of compact cards. */
+/** The cards in rows (three to a row, or two), for a pane with the width for
+ *  them. The pane is a `@container`: under 36rem (a phone, where two cards
+ *  side by side leave no room for a bar beside its label) the cards stay one
+ *  below the other; from there a row of three is two and one (the third
+ *  taking its row) until the pane is 44rem wide. Added to a `grid
+ *  grid-cols-1` of cards. */
 export const COMPACT_ROW = {
-  2: "!grid-cols-2",
-  3: "!grid-cols-2 [&>*:last-child:nth-child(odd)]:col-span-2 @[44rem]:!grid-cols-3 @[44rem]:[&>*:last-child:nth-child(odd)]:col-span-1",
+  2: "@[36rem]:!grid-cols-2",
+  3: "@[36rem]:!grid-cols-2 @[36rem]:[&>*:last-child:nth-child(odd)]:col-span-2 @[44rem]:!grid-cols-3 @[44rem]:[&>*:last-child:nth-child(odd)]:col-span-1",
 } as const;
-export const CompactChartsContext = React.createContext(false);
-export const useCompactCharts = () => React.useContext(CompactChartsContext);
 
 export const CHIP_CARD_TITLE = "text-sm font-semibold text-zinc-900 dark:text-zinc-100 shrink-0 w-20";
 
@@ -168,19 +123,6 @@ export const TREND_CHIPS = [
   { value: "Decreasing", icon: LuTrendingDown },
   { value: "Unknown", icon: LuCircleHelp },
 ] as const;
-
-/** One field's pills in the Filters column: its name over them, or nothing
- *  when none is active. In the row above the table, just the pills. */
-export function filterChipGroup(label: string, grouped: boolean, pills: React.ReactElement<{ children?: React.ReactNode }>) {
-  if (!grouped) return pills;
-  if (React.Children.toArray(pills.props.children).length === 0) return null;
-  return (
-    <section className="w-full">
-      <h3 className="mb-1 px-1 text-[10px] font-medium uppercase tracking-wide text-zinc-400 dark:text-zinc-500">{label}</h3>
-      <div className="flex flex-col gap-1">{pills}</div>
-    </section>
-  );
-}
 
 export function GbifChartControls({ value, onChange, showMetric, what = "the chart" }: {
   value: GbifRangeKey; onChange: (k: GbifRangeKey) => void; showMetric: boolean;

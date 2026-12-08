@@ -33,6 +33,10 @@ export function TaxonBreadcrumb() {
   const [openFor, setOpenFor] = useState<string | null>(null);
   const open = openFor === selectionKey;
   const wrapRef = useRef<HTMLDivElement>(null);
+  // In a narrow window the crumbs scroll sideways: the current taxon (the
+  // last crumb, and the picker's button) stays in view.
+  const navRef = useRef<HTMLElement>(null);
+  useEffect(() => { const el = navRef.current; if (el) el.scrollLeft = el.scrollWidth; }, [selectionKey]);
   useEffect(() => {
     if (!open) return;
     // The table's Columns menu is drawn in the body, outside this wrapper,
@@ -57,10 +61,12 @@ export function TaxonBreadcrumb() {
   };
   const last = path.length - 1;
   return (
-    <div ref={wrapRef} className="relative min-w-0">
-      <nav aria-label="Taxon" className="flex items-center gap-0.5 p-0.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800/60 text-sm">
+    // In a narrow window the picker hangs from the bar, at the window's
+    // width, not from the breadcrumb (which starts part-way along it).
+    <div ref={wrapRef} className="min-[1100px]:relative min-w-0 max-w-full">
+      <nav aria-label="Taxon" ref={navRef} className="flex items-center gap-0.5 p-0.5 overflow-x-auto rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800/60 text-sm">
         {path.map((crumb, i) => (
-          <span key={i} className="flex items-center gap-0.5 min-w-0">
+          <span key={i} className="flex items-center gap-0.5 shrink-0 min-[1100px]:shrink min-w-0">
             {i > 0 && <span aria-hidden className="text-zinc-400 dark:text-zinc-500">/</span>}
             {i < last ? (
               <button type="button" onClick={(e) => go(crumb, e)}
@@ -86,7 +92,7 @@ export function TaxonBreadcrumb() {
         ))}
       </nav>
       <div role="dialog" aria-label="Choose a taxon" hidden={!open}
-        className="absolute left-0 top-full mt-1.5 z-50 w-[min(64rem,calc(100vw-2rem))] max-h-[75vh] overflow-auto rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 shadow-2xl p-3">
+        className="absolute left-2 right-2 min-[1100px]:left-0 min-[1100px]:right-auto top-full mt-1.5 z-50 min-[1100px]:w-[min(64rem,calc(100vw-2rem))] max-h-[75vh] overflow-auto rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 shadow-2xl p-3">
         {/* The whole summary table: every taxon's row to switch to, each
             with a chevron down into its sub-groups. */}
         <DashboardTaxaSummary fullTable onReselect={() => setOpenFor(null)} />

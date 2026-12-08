@@ -57,21 +57,6 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
       .catch(() => {});
   }, []);
 
-  // The species table scrolls horizontally on narrow screens, so an expanded
-  // detail row's `<td colSpan>` is as wide as the (often off-screen) table, not
-  // the viewport. Expose the scroll container's *visible* width as a CSS var so
-  // the detail panel can size itself to fit the screen instead of overflowing.
-  const tableScrollCleanupRef = useRef<(() => void) | null>(null);
-  const tableScrollRef = useCallback((el: HTMLDivElement | null) => {
-    tableScrollCleanupRef.current?.();
-    tableScrollCleanupRef.current = null;
-    if (!el) return;
-    const update = () => el.style.setProperty("--view-width", `${el.clientWidth}px`);
-    update();
-    const ro = new ResizeObserver(update);
-    ro.observe(el);
-    tableScrollCleanupRef.current = () => ro.disconnect();
-  }, []);
   // Filters synced with URL search params for shareable links
   const {
     layoutMode, setLayoutMode,
@@ -117,7 +102,6 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
     exactFilters, setExactFilters,
     sortField, sortDirection, setSort,
     mapViewMode, mapSortKey, mapSortDirection, setMapViewMode, setMapSort,
-    uiMode,
     clearAllFilters,
     clearAllFiltersAndTaxa,
     resetFiltersForViewSwitch,
@@ -330,27 +314,23 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
   }, [selectedTaxa, clearAllFilters, fromPopstateRef]);
 
   const [showOnlyStarred, setShowOnlyStarred] = useState(false);
-  const [moreFiltersToggled, setMoreFiltersOpen] = useState(false);
-  // Reassessment Triage as an ever-present sidebar on wide screens.
-  const isWide = useSyncExternalStore(
+  // Wide enough for the Country view's triage as a sidebar beside its summary
+  // (a taxon's triage is the species pane's Scatter view).
+  const triageInSidebar = useSyncExternalStore(
     (cb) => { const mq = window.matchMedia(SIDEBAR_QUERY); mq.addEventListener("change", cb); return () => mq.removeEventListener("change", cb); },
     () => window.matchMedia(SIDEBAR_QUERY).matches,
     () => false,
   );
-  // The three-pane layout (ui=panes): where a taxon's charts and table show,
-  // in a window wide enough for three columns. Everywhere else the classic
-  // page renders and the flag just stays in the URL.
+  // The panes layout: where a taxon's charts and species show.
+  // In a window wide enough they are side by side; in a narrower one there
+  // is one pane at a time (panesSingle).
   const panesFit = useSyncExternalStore(
     (cb) => { const mq = window.matchMedia(PANES_QUERY); mq.addEventListener("change", cb); return () => mq.removeEventListener("change", cb); },
     () => window.matchMedia(PANES_QUERY).matches,
     () => false,
   );
-  const panesActive = uiMode === "panes" && panesFit && selectedTaxa.size > 0 && !isScopeLayout(layoutMode);
-  // The panes scroll, so every filter card is simply there: no More Filters fold.
-  const moreFiltersOpen = panesActive || moreFiltersToggled;
-  // In the panes the triage lives in the species pane, so there is no sidebar
-  // (nor the Filters column that comes with it).
-  const triageInSidebar = isWide && !panesActive;
+  const panesActive = selectedTaxa.size > 0 && !isScopeLayout(layoutMode);
+  const panesSingle = panesActive && !panesFit;
   // The window's height, for capping the summary triage panel at it.
   const viewportHeight = useSyncExternalStore(
     (cb) => { window.addEventListener("resize", cb); return () => window.removeEventListener("resize", cb); },
@@ -360,8 +340,6 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
   // Always starts collapsed: the sidebar is opt-in on every visit, opened
   // from its rail, and not remembered.
   const [triageSidebarCollapsed, setTriageSidebarCollapsed] = useState(true);
-  /** The species table's card, for the triage selection's "↓ table" link. */
-  const speciesTableRef = useRef<HTMLDivElement>(null);
   // Set, not a single string (like expandedCriteria below) — multi-selecting
   // two top-level threats (cmd-click) should show pills below BOTH, not just
   // whichever was clicked last.
@@ -576,9 +554,9 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
   };
 
   return {
-    panesActive, uiMode, toggleSubgroup, clearAllFilters,
+    panesActive, panesSingle, toggleSubgroup, clearAllFilters,
     viewMode, onViewModeChange, isNewAssessments, selectedRow, setSelectedRow, neNoteOpen, setNeNoteOpen,
-    neNoteRef, taxonRank, dataAsOf, tableScrollRef, layoutMode, setLayoutMode, navigateToTaxonSubgroup,
+    neNoteRef, taxonRank, dataAsOf, layoutMode, setLayoutMode, navigateToTaxonSubgroup,
     exitLayoutModeForTaxon, returnToLayoutMode, enterCountryDrilldown, selectedTaxa, setSelectedTaxa,
     selectedSubgroups, setSelectedSubgroups, selectedCategories, setSelectedCategories, selectedYearRanges,
     setSelectedYearRanges, selectedAssessmentYears, setSelectedAssessmentYears, selectedDescribedYears,
@@ -600,8 +578,8 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
     setMapSort, clearAllFiltersAndTaxa, filters, filterKey, urlSpecies, urlTab, setSpeciesParam,
     setTabParam, showNewCounts, gbifChartKey, habitatImportanceActive, habitatSeasonsActive,
     habitatSuitabilityActive, cache, speciesApiUrl, skipClearOnTaxaChangeRef, handleToggleTaxon,
-    showOnlyStarred, setShowOnlyStarred, moreFiltersOpen, setMoreFiltersOpen, triageInSidebar,
-    viewportHeight, triageSidebarCollapsed, setTriageSidebarCollapsed, speciesTableRef, expandedThreat,
+    showOnlyStarred, setShowOnlyStarred, triageInSidebar,
+    viewportHeight, triageSidebarCollapsed, setTriageSidebarCollapsed, expandedThreat,
     setExpandedThreat, expandedCriteria, setExpandedCriteria, expandedHabitat, setExpandedHabitat,
     habitatPage, setHabitatPage, HABITAT_PAGE_SIZE, assessorReviewerMode, setAssessorReviewerMode,
     birdsOnly, candidateRole, setCandidateRole, threatsScopeMenuOpen, setThreatsScopeMenuOpen,

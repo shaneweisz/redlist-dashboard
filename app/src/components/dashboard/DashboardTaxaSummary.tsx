@@ -6,8 +6,8 @@ import { placeName } from "@/lib/fao-areas";
 import { Spinner, WorldMap } from "@/components/dashboard/parts";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 
-/** The summary table of taxa, wired to the dashboard: the page's first block
- *  in the classic layout, the breadcrumb's picker in the panes. */
+/** The summary table of taxa, wired to the dashboard: the landing page and
+ *  the Country view, and (`fullTable`) the breadcrumb's picker in the panes. */
 export function DashboardTaxaSummary({ fullTable = false, onReselect }: { fullTable?: boolean; onReselect?: () => void } = {}) {
   const {
     assessmentScope, countryLandingError, countryLandingStats, countryScope, enterCountryDrilldown,

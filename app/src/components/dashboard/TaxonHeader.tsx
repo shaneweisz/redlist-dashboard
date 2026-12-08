@@ -17,10 +17,9 @@ import { useDashboard } from "@/components/dashboard/DashboardContext";
  *  branch so you can still switch back from that prompt.
  *  Not for a searched species: its own header below says who it is, and the
  *  taxon's counts and view toggle describe the group, not it. */
-/** `compact`: the card's narrow form, the view cards under the title; with
- *  `row`, at the classic page's size, beside the title once the card's
- *  `@container` is 40rem wide. */
-export function TaxonHeader({ compact: compactCard = false, row = false }: { compact?: boolean; row?: boolean } = {}) {
+/** The view cards sit under the title; with `row` (a pane with the width),
+ *  larger and beside the title once the card's `@container` is 40rem wide. */
+export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
   const {
     assessmentScope, isSingleSpecies, layoutMode, neNoteOpen, neNoteRef, onViewModeChange,
     resolveTaxonPhoto, selectedRow, selectedSubgroups, selectedTaxa, setNeNoteOpen, speciesListFetched,
@@ -35,13 +34,13 @@ export function TaxonHeader({ compact: compactCard = false, row = false }: { com
   const rowPending = !selectedRow && singleSelection && !speciesListFetched;
   const inCard = !!selectedRow || rowPending;
   // The view cards' own type and padding: small only in the narrow column.
-  const compact = compactCard && !row;
+  const compact = !row;
   const toggle = (
     // A raised card on a recessed track: the chosen view is a white card,
     // the other sinks into the grey track. At this size an inverted
     // (solid black) fill outweighed the page, so selection is elevation,
     // border and full-contrast text instead. Small switches keep the fill.
-    <div role="tablist" aria-label="View" className={`flex gap-1 p-1 rounded-xl bg-zinc-100 dark:bg-zinc-800/70 text-sm ${inCard ? (compactCard ? (row ? "w-full @[40rem]:w-[26rem] @[52rem]:w-[33rem] shrink-0" : "w-full") : "w-full md:w-[33rem] shrink-0") : ""}`}>
+    <div role="tablist" aria-label="View" className={`flex gap-1 p-1 rounded-xl bg-zinc-100 dark:bg-zinc-800/70 text-sm ${inCard ? (row ? "w-full @[40rem]:w-[26rem] @[52rem]:w-[33rem] shrink-0" : "w-full") : ""}`}>
       {([
         ["reassessments", "Species Assessed", selectedRow?.assessed],
         ["new-assessments", "Awaiting 1st Assessment", selectedRow?.notEvaluated],
@@ -88,7 +87,7 @@ export function TaxonHeader({ compact: compactCard = false, row = false }: { com
                 <FaInfoCircle size={11} className="opacity-70" aria-hidden="true" />
                 {/* In a pane the card is at the top of a box that scrolls, which
                     would cut a note opening upward: it opens under the icon there. */}
-                <span role="tooltip" className={`pointer-events-none absolute ${compactCard ? "top-full mt-2" : "bottom-full mb-2"} right-0 w-64 rounded-lg bg-zinc-800 dark:bg-zinc-700 px-3 py-2 text-left text-xs font-normal text-white shadow-lg ${neNoteOpen ? "opacity-100" : "opacity-0"} group-hover/info:opacity-100 transition-opacity z-50 whitespace-normal`}>
+                <span role="tooltip" className={`pointer-events-none absolute top-full mt-2 right-0 w-64 rounded-lg bg-zinc-800 dark:bg-zinc-700 px-3 py-2 text-left text-xs font-normal text-white shadow-lg ${neNoteOpen ? "opacity-100" : "opacity-0"} group-hover/info:opacity-100 transition-opacity z-50 whitespace-normal`}>
                   {NE_COUNT_NOTE}
                 </span>
               </span>
@@ -109,7 +108,7 @@ export function TaxonHeader({ compact: compactCard = false, row = false }: { com
   );
   if (rowPending) {
     return (
-      <div className={`bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl flex flex-col gap-3 ${compactCard ? `px-3 py-3 ${row ? "@[40rem]:flex-row @[40rem]:items-center" : ""}` : "mb-4 px-4 py-3 md:flex-row md:items-center"}`}>
+      <div className={`bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl flex flex-col gap-3 px-3 py-3 ${row ? "@[40rem]:flex-row @[40rem]:items-center" : ""}`}>
         <div className="flex items-center gap-3 min-w-0 flex-1">
           <div className="w-20 h-20 bg-zinc-100 dark:bg-zinc-800 rounded flex items-center justify-center flex-shrink-0">
             <span className="inline-block animate-spin h-5 w-5 border-2 border-zinc-400 border-t-transparent rounded-full" aria-label="Loading" />
@@ -121,7 +120,7 @@ export function TaxonHeader({ compact: compactCard = false, row = false }: { com
     );
   }
   // No single selected row (a multi-select) → just the toggle, full width.
-  if (!selectedRow) return <div className={compactCard ? undefined : "mb-4"}>{toggle}</div>;
+  if (!selectedRow) return <div>{toggle}</div>;
   // Taxon header, laid out like the single-species header: photo (or the
   // taxon's icon) and name on the left, the toggle on the right.
   const rootId = parseDynamicNodeId(selectedRow.id)?.rootId ?? selectedRow.id;
@@ -130,7 +129,7 @@ export function TaxonHeader({ compact: compactCard = false, row = false }: { com
     ? (selectedRow.name.startsWith(taxonRank.name) ? taxonRank.rank : <>{taxonRank.rank} <i>{taxonRank.name}</i></>)
     : null;
   return (
-    <div className={`bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl flex flex-col gap-3 ${compactCard ? `px-3 py-3 ${row ? "@[40rem]:flex-row @[40rem]:items-center" : ""}` : "mb-4 px-4 py-3 md:flex-row md:items-center"}`}>
+    <div className={`bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl flex flex-col gap-3 px-3 py-3 ${row ? "@[40rem]:flex-row @[40rem]:items-center" : ""}`}>
       <div className="flex items-center gap-3 min-w-0 flex-1">
         {taxonPhoto ? (
           <PhotoCredit

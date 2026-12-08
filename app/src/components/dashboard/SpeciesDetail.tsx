@@ -13,14 +13,13 @@ import { useDashboard } from "@/components/dashboard/DashboardContext";
 
 /** Everything known about one species, under its tabs: GBIF records, the
  *  literature, its Red List assessments, CITES, Catalogue of Life and the
- *  suggested assessors. It is the content only: whatever shows it (the
- *  table's expanded row today) supplies the box. */
-/** `fill`: the GBIF tab's map in its fullscreen arrangement, filling the
- *  height of a box that has one (the panes' species at full width). */
+ *  suggested assessors. It is the content only: the one-species pane
+ *  supplies the box. `fill`: the GBIF tab's map in its fullscreen
+ *  arrangement, filling the pane's height (the species at full width). */
 export function SpeciesDetail({ speciesKey, fill = false }: { speciesKey: string; fill?: boolean }) {
   const {
     activeDetailTab, assessmentHistory, assessmentScope, candidateRole, handleOccurrenceEmpty,
-    isNewAssessments, mounted, paginatedSpecies, panesActive, setActiveDetailTab, setCandidateRole, sortedSpecies,
+    isNewAssessments, mounted, paginatedSpecies, setActiveDetailTab, setCandidateRole, sortedSpecies,
     speciesDetails, synonymsBySpecies, visitedTabs,
   } = useDashboard();
   const s = paginatedSpecies.find((p) => p.species_key === speciesKey) ?? sortedSpecies.find((p) => p.species_key === speciesKey);
@@ -120,9 +119,10 @@ export function SpeciesDetail({ speciesKey, fill = false }: { speciesKey: string
             nativeCountriesRedList={s.category === "NE" ? undefined : s.countries}
             previousAssessments={(s.sis_taxon_id ? assessmentHistory[s.sis_taxon_id] : null) ?? s.previous_assessments}
             onEmpty={s.category === "NE" ? handleOccurrenceEmpty : undefined}
-            photosRail={panesActive}
+            photosRail
             fullscreen={fill}
-            fullscreenLink={!panesActive}
+            // Full width is the pane's own button, not the page of its own.
+            fullscreenLink={false}
           />
         </div>
         )

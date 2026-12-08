@@ -27,7 +27,7 @@ export function useChartData(input: DashboardFiltersState & DashboardSpeciesStat
     habitatImportanceActive, habitatSeasonsActive, habitatSuitabilityActive, isNewAssessments,
     matchesAssessorsFilter, matchesContributorsFilter, matchesFacilitatorsFilter, matchesFilters,
     matchesGbifFilters, matchesInstitutionsFilter, matchesPriorityBox,
-    matchesReviewersFilter, matchesSearch, moreFiltersOpen, selectedCountries,
+    matchesReviewersFilter, matchesSearch, selectedCountries,
     selectedHabitatImportance, selectedHabitatSeasons, selectedHabitatSuitability, setSelectedCountries,
     taxaFilteredSpecies, taxaFilteredSpeciesBase, threatsScope,
   } = input;
@@ -149,10 +149,10 @@ export function useChartData(input: DashboardFiltersState & DashboardSpeciesStat
   // out in the chip row's render as it was: that walked every species of the
   // taxon on each render, hover previews included.
   const growthFormCounts = useMemo(() => {
-    // Only while its row is on screen (More Filters, open, in Reassessments).
-    if (isNewAssessments || !moreFiltersOpen) return [];
+    // Only where its row shows (assessed species).
+    if (isNewAssessments) return [];
     return tallyGrowthForms(taxaFilteredSpecies, (s) => matchesFilters(s, SKIP_GROWTH_FORMS));
-  }, [taxaFilteredSpecies, matchesFilters, isNewAssessments, moreFiltersOpen]);
+  }, [taxaFilteredSpecies, matchesFilters, isNewAssessments]);
 
   // Threat counts: apply all filters EXCEPT threats (count species per prefix, deduplicated)
   // Threat counts per code, plus the denominator (`threatTotal`) for percentages:

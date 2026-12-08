@@ -20,20 +20,20 @@ import type { FilterActionsState } from "@/hooks/dashboard/useFilterActions";
  *  where its sidebar sits; and clearing every filter at once. */
 export function useTriageActions(input: DashboardFiltersState & DashboardSpeciesState & TriageDataState & ChartDataState & SpeciesListState & FilterActionsState) {
   const {
-    assessedSpecies, clearAllFiltersAndTaxa, endemicsOnly, exactFilters, exitLayoutModeForTaxon,
+    assessedSpecies, endemicsOnly, exactFilters, exitLayoutModeForTaxon,
     gbifRanges, habitatBreadth, habitatImportanceActive, habitatSeasonsActive, habitatSuitabilityActive,
-    homeAllSpecies, isNewAssessments, isSingleSpecies, neExtent, onCountryView, onViewModeChange,
+    homeAllSpecies, isNewAssessments, neExtent, onCountryView, 
     openSpeciesFromScatter, previewOnTriage, priorityBox, priorityExtent, priorityKey,
     selectedAssessmentCounts, selectedAssessmentYears, selectedAssessors, selectedCategories,
     selectedContributors, selectedCountries, selectedCriteria, selectedDescribedYears,
     selectedFacilitators, selectedGrowthForms, selectedHabitat, selectedInstitutions, selectedMatch,
-    selectedMovementPatterns, selectedPopulationTrends, selectedReviewers, selectedSubgroups,
-    selectedSystems, selectedTaxa, selectedThreats, selectedYearRanges, setExpandedCriteria,
+    selectedMovementPatterns, selectedPopulationTrends, selectedReviewers, 
+    selectedSystems, selectedThreats, selectedYearRanges, setExpandedCriteria,
     setExpandedHabitat, setExpandedThreat, setGbifRanges, setSelectedAssessmentYears,     setShowOnlyStarred, setTriageAxis, setTriageExpanded, setTriageSelection, setTriageZoomState,
-    showOnlyStarred, showPriority, singleSpecies, skipClearOnTaxaChangeRef, speciesLoading, summaryBox,
+    showOnlyStarred, speciesLoading, summaryBox,
     summaryTriage, triageAsOfYear, triageDefaultGroup, triageExpanded, triageFacet, triageGroup,
-    triageHoverOn, triageInSidebar, triageRangesActive, triageRowData, triageScale, triageSelection,
-    triageSelectionEff, triageSidebarCollapsed, triageZoom, triageZoomCtx, viewportHeight, wideTaxonLayout,
+    triageHoverOn, triageRangesActive, triageRowData, triageScale, triageSelection,
+    triageSelectionEff, triageSidebarCollapsed, triageZoom, triageZoomCtx, viewportHeight,
     clearAllFilters,
   } = input;
   const triageTitle = isNewAssessments ? "First Assessment Triage" : "Reassessment Triage";
@@ -48,15 +48,14 @@ export function useTriageActions(input: DashboardFiltersState & DashboardSpecies
   const triageDotClick = (inOverlay: boolean) => inOverlay
     ? (key: string, added?: boolean) => { if (!added) setTriageExpanded(false); openSpeciesFromScatter(key, added); }
     : openSpeciesFromScatter;
-  // Beside a taxon's section (wideTaxonLayout: a taxon selected, not a scope
-  // layout or a single species), in either view, each with its own chart; and
-  // beside the Country view's summary. That view has no species table for it
-  // to filter, so there anything that filters (a box, a legend entry, the
-  // shortcut) moves to All Species, the panel staying open beside it; a dot
-  // opens in its own group (see openSpeciesFromScatter). In Awaiting 1st
-  // Assessment that panel offers the groups instead (all not-evaluated
-  // species are too many to load at once). The landing page has no triage.
-  const triageSidebarShown = summaryTriage || (wideTaxonLayout && (showPriority || isNewAssessments));
+  // As a sidebar: beside the Country view's summary, on a sidebar-wide
+  // screen (a taxon's triage is the species pane's Scatter view). That view
+  // has no species list for it to filter, so there anything that filters (a
+  // box, a legend entry, the shortcut) moves to All Species; a dot opens in
+  // its own group (see openSpeciesFromScatter). In Awaiting 1st Assessment
+  // that panel offers the groups instead (all not-evaluated species are too
+  // many to load at once). The landing page has no triage.
+  const triageSidebarShown = summaryTriage;
   const homeNeTriage = summaryTriage && isNewAssessments;
   /** On the Country view, move to All Species in its countries (as a taxon
    *  row's click does) before a triage action filters the page. */
@@ -259,48 +258,25 @@ export function useTriageActions(input: DashboardFiltersState & DashboardSpecies
    *  marker). The collapsed rail needs none: it sits in the page's own right
    *  margin, so entering a taxon doesn't move the page. */
   const triageSidebarOpen = triageSidebarShown && !triageSidebarCollapsed;
-  // Where the rail and panel sit. On the Country view, the summary
-  // content's height (in a stretched grid cell, so the panel never makes the
-  // row taller): the page doesn't grow for it. That is capped at the
-  // viewport's, sticky, for a table taller than the window (SSC groups,
-  // Table 1a), so the panel stays in view beside it as in a taxon. Until
-  // measured, the cell's height. Elsewhere the viewport's height, sticky, like
-  // a docked panel beside the long page.
+  // Where the rail and panel sit: the summary content's height (in a
+  // stretched grid cell, so the panel never makes the row taller), so the
+  // page doesn't grow for it. That is capped at the viewport's, sticky, for
+  // a summary taller than the window, so the panel stays in view beside it.
+  // Until measured, the cell's height.
   // Sticky only when capped: a shorter panel's cell also holds the caption
   // below the table, so a sticky panel would drift down against the table.
   const summaryCapped = summaryTriage && summaryBox != null && summaryBox.height > viewportHeight - 32;
-  const triageSidebarPlace = !summaryTriage || summaryCapped ? "sticky top-4 h-[calc(100vh-2rem)]" : "absolute inset-x-0 top-0 h-full";
+  const triageSidebarPlace = summaryCapped ? "sticky top-4 h-[calc(100vh-2rem)]" : "absolute inset-x-0 top-0 h-full";
   const triageSidebarStyle = summaryCapped ? { marginTop: summaryBox!.top }
-    : summaryTriage && summaryBox?.height ? { top: summaryBox.top, height: summaryBox.height } : undefined;
+    : summaryBox?.height ? { top: summaryBox.top, height: summaryBox.height } : undefined;
   // Expanded: the panel in a large overlay. Esc or the backdrop closes it.
   // Only while the triage is on the page: a dot's click can move to a view without one.
-  const triageOnPage = triageSidebarShown
-    || (!triageInSidebar && (isNewAssessments ? !(isSingleSpecies && singleSpecies) : showPriority));
+  const triageOnPage = triageSidebarShown;
 
-  /** A filter other than the taxon and the view: what the panes' bar shows as chips. */
+  /** A filter other than the taxon and the view: what the species pane shows as chips. */
   const filtersBeyondTaxon = selectedCategories.size > 0 || selectedYearRanges.size > 0 || selectedAssessmentYears.size > 0 || selectedDescribedYears.size > 0 || hasGbifRanges(gbifRanges) || selectedAssessmentCounts.size > 0 || selectedCountries.size > 0 || selectedSystems.size > 0 || endemicsOnly || selectedGrowthForms.size > 0 || selectedPopulationTrends.size > 0 || selectedMovementPatterns.size > 0 || selectedThreats.size > 0 || selectedCriteria.size > 0 || selectedHabitat.size > 0 || habitatBreadth || selectedMatch.size > 0 || habitatImportanceActive || habitatSeasonsActive || habitatSuitabilityActive || selectedAssessors.size > 0 || selectedReviewers.size > 0 || selectedFacilitators.size > 0 || selectedContributors.size > 0 || selectedInstitutions.size > 0 || showOnlyStarred || exactFilters.outdated || !!triageSelection;
-  /** Any filter narrowing the list, the taxon and the Awaiting 1st assessment view included. */
-  const anyFilterActive = isNewAssessments || selectedTaxa.size > 0 || selectedSubgroups.size > 0 || filtersBeyondTaxon;
-  /** Clear all: every filter and the taxon, back to assessed species. */
-  const clearAllActiveFilters = () => {
-    // The "Awaiting 1st assessment" chip is cleared with the rest,
-    // like every other chip in this row. View first: its handler
-    // pushes the entry and re-reads the URL, and the clear below
-    // then replaces that entry, so one back-press undoes the lot.
-    const switchView = isNewAssessments && !!onViewModeChange;
-    if (switchView) onViewModeChange("reassessments");
-    // Already a complete clear, so the taxa-change effect needn't
-    // run its own pass (a second history entry). Only raised when
-    // the taxa will change, since that's the only time it's read.
-    if (selectedTaxa.size > 0) skipClearOnTaxaChangeRef.current = true;
-    clearAllFiltersAndTaxa({ replace: switchView });
-    setShowOnlyStarred(false);
-    setExpandedThreat(new Set());
-    setExpandedCriteria(new Set());
-    setExpandedHabitat(new Set());
-  };
-  /** The panes' Clear all: the filters go, the taxon in the breadcrumb and the
-   *  view stay, as one history entry. */
+  /** Clear all: the filters go, the taxon in the breadcrumb and the view
+   *  stay, as one history entry. */
   const clearFiltersKeepingTaxon = () => {
     clearAllFilters({ push: true, keepSubgroups: true });
     setShowOnlyStarred(false);
@@ -308,18 +284,13 @@ export function useTriageActions(input: DashboardFiltersState & DashboardSpecies
     setExpandedCriteria(new Set());
     setExpandedHabitat(new Set());
   };
-  /** A sticky Filters column at the page's left, in a taxon on a wide screen:
-   *  the active filters stay in view (and removable) while the charts and
-   *  table scroll, instead of only in the row above the table. It and the
-   *  triage sidebar can both be open: the page between them narrows. */
-  const filtersPanelShown = wideTaxonLayout;
 
   return {
     triageTitle, triageLoading, triageDotClick, triageSidebarShown, homeNeTriage, triageLeaveHome,
     cancelLegendPreviewClear, clearLegendPreviewSoon, triageHasSelection, triagePointerInRef, clearTriage,
     triageZoomIn, onTriageBoxChange, triageRectLabel, removeTriagePart, onTriageRowClick, triageSidebarOpen,
-    summaryCapped, triageSidebarPlace, triageSidebarStyle, triageOnPage, anyFilterActive,
-    clearAllActiveFilters, filtersPanelShown, filtersBeyondTaxon, clearFiltersKeepingTaxon,
+    summaryCapped, triageSidebarPlace, triageSidebarStyle, triageOnPage,
+    filtersBeyondTaxon, clearFiltersKeepingTaxon,
   };
 }
 

@@ -618,9 +618,6 @@ export const FILTER_SCHEMA = {
     write: () => {}, // written by sortField2
   }),
   mapViewMode: choice("mapview", ["list"], "map", { role: "view" }) as Param<MapViewMode>,
-  // Which interface shows a taxon's charts and species: the classic page (null)
-  // or the three panes. A way of looking, so Clear all and a view switch keep it.
-  uiMode: choice("ui", ["panes"], null, { role: "view" }),
   // Which GBIF records every count counts (all, the default, or georeferenced).
   // A measure rather than a filter, so clearing filters leaves it alone.
   gbifRecordMode: custom<GbifRecordMode>({
@@ -690,13 +687,18 @@ const fieldsWithRole = (...roles: Role[]) => FIELDS.filter((f) => roles.includes
 
 // --- Derived from the schema ---
 
+/** Parameters the dashboard once wrote and no longer reads (`ui=panes`
+ *  chose the panes while they were an option; they are the only interface
+ *  now). Still its own, so the next write drops one from an old link. */
+const RETIRED_PARAM_NAMES = ["ui"];
+
 /**
  * Every param name the dashboard's URL state reads or writes — used by the
  * hook's syncUrl to know which keys in the URL belong to it, so it can merge
  * its own writes into the URL without clobbering params it doesn't own (utm_*
  * and the like).
  */
-export const OWN_PARAM_NAMES: string[] = [...new Set(FIELDS.flatMap((f) => param(f).names))];
+export const OWN_PARAM_NAMES: string[] = [...new Set([...FIELDS.flatMap((f) => param(f).names), ...RETIRED_PARAM_NAMES])];
 
 /** The URL parameters analytics counts as filters, each with its value policy. */
 export const TRACKED_FILTER_PARAMS: TrackedParam[] = FIELDS.flatMap((f) => param(f).tracked ?? []);

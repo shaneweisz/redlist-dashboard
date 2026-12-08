@@ -109,8 +109,7 @@ function SortHeader({
     // "# Needs U…" beside an ellipsed "% Needs …" leaves the two indistinguishable.
     // Two lines cost ~16px of header once, which the row fit below accounts for;
     // in Country View's full-width panel there's room for one line and nothing
-    // wraps at all. Same call the species table's long headers make (see
-    // RedListView's SPECIES_TH_LABEL). The sort caret and filter icon sit beside
+    // wraps at all. The sort caret and filter icon sit beside
     // the label in a flex rather than trailing its last word, so they stay put
     // however the text breaks.
     <th
