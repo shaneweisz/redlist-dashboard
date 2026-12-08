@@ -8,7 +8,8 @@ import CitesSummary from "@/components/CitesSummary";
 
 import CandidatesTable from "@/components/CandidatesTable";
 import { SHOW_EOL_TAB, SHOW_WIKIPEDIA_TAB, speciesRowFacts } from "@/lib/dashboard/values";
-import { EolSummary, InatObservationsPanel, OccurrenceMapRow, WikipediaSummary } from "@/components/dashboard/parts";
+import { EolSummary, OccurrenceMapRow, WikipediaSummary } from "@/components/dashboard/parts";
+import NoGbifMatch from "@/components/dashboard/NoGbifMatch";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 
 /** Everything known about one species, under its tabs: GBIF records, the
@@ -34,7 +35,7 @@ export function SpeciesDetail({ speciesKey, fill = false }: { speciesKey: string
               className={`shrink-0 px-2 sm:px-4 py-2 text-sm font-medium whitespace-nowrap transition-colors ${activeDetailTab === "gbif" ? "text-zinc-900 dark:text-zinc-100 border-b-2 border-zinc-800 dark:border-zinc-200" : "text-zinc-500 dark:text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-300"}`}
               onClick={() => setActiveDetailTab("gbif")}
             >
-              {gbifSpeciesKey ? "GBIF" : "iNaturalist"}
+              GBIF
             </button>
             {(assessmentYear || s.category === "NE") && (
               <button
@@ -128,7 +129,7 @@ export function SpeciesDetail({ speciesKey, fill = false }: { speciesKey: string
         )
       ) : (visitedTabs.has("gbif")) && (
         <div style={{ display: activeDetailTab === "gbif" ? undefined : "none" }}>
-          <InatObservationsPanel scientificName={s.scientific_name} mounted={mounted} onEmpty={s.category === "NE" ? handleOccurrenceEmpty : undefined} />
+          <NoGbifMatch scientificName={s.scientific_name} onEmpty={s.category === "NE" ? handleOccurrenceEmpty : undefined} />
         </div>
       )}
       {(assessmentYear || s.category === "NE") && (visitedTabs.has("literature")) && (
