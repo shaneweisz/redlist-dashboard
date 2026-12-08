@@ -744,8 +744,8 @@ function SpeciesSheet({
           </div>
           <a href={inatUrl} target="_blank" rel="noopener noreferrer" className={link}>
             <span>
-              Identify it on iNaturalist
-              <span className="block text-[12px] text-zinc-500">Photos, range and similar species</span>
+              Photos &amp; lookalikes
+              <span className="block text-[12px] text-zinc-500">More photos and similar species, on iNaturalist</span>
             </span>
             <span aria-hidden>↗</span>
           </a>
