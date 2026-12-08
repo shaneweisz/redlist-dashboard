@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { CACHE_1H } from "@/lib/cache-headers";
+import { CACHE_1D } from "@/lib/cache-headers";
 import { apiError } from "@/lib/api-response";
 import { inatJson } from "@/lib/inat-fetch";
 
@@ -18,6 +18,7 @@ interface InatDefaultImage {
 }
 
 interface InatTaxon {
+  id?: number;
   name?: string;
   matched_term?: string;
   default_photo?: { square_url?: string; medium_url?: string; url?: string; attribution?: string } | null;
@@ -70,7 +71,13 @@ export async function GET(request: NextRequest) {
         }
       : null;
 
-    return NextResponse.json({ inatDefaultImage }, { headers: CACHE_1H });
+    // The taxon's own page too, for "how do I tell it apart": iNaturalist's
+    // taxon page has its photos, range and similar species. Sent even when
+    // there's no photo, which is when it's most needed.
+    //
+    // A day at the edge: a default photo stays the same for months, and every
+    // miss here is a call to iNaturalist's API on behalf of everyone.
+    return NextResponse.json({ inatDefaultImage, inatTaxonId: match?.id ?? null }, { headers: CACHE_1D });
   } catch (error) {
     // Reported and answered without a cache header, so the next request asks again.
     return apiError("inat/thumbnail", error, { message: "Could not load the iNaturalist thumbnail", status: 502 });

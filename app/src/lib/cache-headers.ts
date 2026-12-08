@@ -19,6 +19,15 @@ export const CACHE_1H = {
   "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=60",
 };
 
+/**
+ * 1 day edge cache, a week stale — for lookups that almost never change and
+ * that cost a third party something each time: a species' default iNaturalist
+ * photo is the same photo for months, and every miss is a call to their API.
+ */
+export const CACHE_1D = {
+  "Cache-Control": "public, s-maxage=86400, stale-while-revalidate=604800",
+};
+
 /** 5 minute edge cache — for data derived from live external APIs (search, occurrences). */
 export const CACHE_5M = {
   "Cache-Control": "public, s-maxage=300, stale-while-revalidate=60",

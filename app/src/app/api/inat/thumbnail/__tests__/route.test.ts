@@ -11,14 +11,16 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("/api/inat/thumbnail", () => {
   it("caches a photo, and a species iNaturalist has none for", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => respond(200, { results: [{ name: "Panthera leo", default_photo: { square_url: "s.jpg", medium_url: "m.jpg" } }] })));
+    vi.stubGlobal("fetch", vi.fn(async () => respond(200, { results: [{ id: 41964, name: "Panthera leo", default_photo: { square_url: "s.jpg", medium_url: "m.jpg" } }] })));
     const found = await call();
-    expect((await found.json()).inatDefaultImage).toMatchObject({ squareUrl: "s.jpg" });
+    const body = await found.json();
+    expect(body.inatDefaultImage).toMatchObject({ squareUrl: "s.jpg" });
+    expect(body.inatTaxonId).toBe(41964);
     expect(found.headers.get("Cache-Control")).toContain("s-maxage");
 
     vi.stubGlobal("fetch", vi.fn(async () => respond(200, { results: [] })));
     const none = await call();
-    expect(await none.json()).toEqual({ inatDefaultImage: null });
+    expect(await none.json()).toEqual({ inatDefaultImage: null, inatTaxonId: null });
     expect(none.headers.get("Cache-Control")).toContain("s-maxage");
   });
 

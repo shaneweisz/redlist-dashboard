@@ -8,14 +8,15 @@
  * The rules (what a place is, how ticks and shared links are encoded) are in
  * lib/checklist; this is the page around them.
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import TaxaIcon from "@/components/TaxaIcon";
 import { CATEGORY_COLORS, normalizeCategory } from "@/config/taxa";
 import { useNearbySpeciesResult } from "@/hooks/mapping/useNearbySpeciesResult";
-import { NEARBY_SCOPE_LABELS, type NearbySpecies } from "@/lib/mapping/nearby-species";
-import { compactCount, TOP_LEVEL_GROUPS, topLevelGroupName, topLevelGroupOf } from "@/lib/mapping/explore-species";
+import { NEARBY_SCOPE_LABELS, nearbyGbifSiteUrl, type NearbySpecies } from "@/lib/mapping/nearby-species";
+import { categoryLabel, compactCount, TOP_LEVEL_GROUPS, topLevelGroupName, topLevelGroupOf } from "@/lib/mapping/explore-species";
 import { search } from "@/lib/search-shards/client";
+import { cachedInatTaxonId, cachedThumbnail, loadThumbnail, type InatThumbnail } from "@/lib/redlist/inat-thumbnail";
 import {
   addSpecies,
   CHECKLIST_SORT_LABELS,
@@ -33,14 +34,7 @@ import {
   type ChecklistSort,
   type ChecklistSpecies,
 } from "@/lib/checklist/checklist";
-import {
-  deleteChecklist,
-  findByPlace,
-  listChecklists,
-  loadChecklist,
-  newChecklistId,
-  saveChecklist,
-} from "@/lib/checklist/storage";
+import { deleteChecklist, findByPlace, listChecklists, loadChecklist, newChecklistId, saveChecklist } from "@/lib/checklist/storage";
 
 /** Kept out of render, where the purity lint can't tell a click handler from a render. */
 const now = () => Date.now();
@@ -55,7 +49,10 @@ const slim = (s: NearbySpecies): ChecklistSpecies => ({
 });
 
 /** What the address opens: a checklist (yours, or a shared one to look at), or the list of yours. */
-function opening(params: Record<string, string>): { list: Checklist | null; shared: boolean } {
+function opening(params: Record<string, string>): {
+  list: Checklist | null;
+  shared: boolean;
+} {
   const storage = window.localStorage;
   const sp = new URLSearchParams(params);
   if (params.id) {
@@ -78,7 +75,15 @@ function opening(params: Record<string, string>): { list: Checklist | null; shar
   };
   // Someone else's sightings: shown, not saved, until they're made a copy of.
   if (params.seen || params.add) {
-    return { list: { ...fresh, id: "", seen: decodeSightings(params.seen ?? null), added: decodeAdded(params.add ?? null) }, shared: true };
+    return {
+      list: {
+        ...fresh,
+        id: "",
+        seen: decodeSightings(params.seen ?? null),
+        added: decodeAdded(params.add ?? null),
+      },
+      shared: true,
+    };
   }
   // The same place again resumes the checklist started there.
   return { list: findByPlace(storage, place) ?? fresh, shared: false };
@@ -86,7 +91,10 @@ function opening(params: Record<string, string>): { list: Checklist | null; shar
 
 function when(at: number): string {
   const d = new Date(at);
-  const time = d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  const time = d.toLocaleTimeString(undefined, {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
   return d.toDateString() === new Date().toDateString()
     ? time
     : `${d.toLocaleDateString(undefined, { day: "numeric", month: "short" })} ${time}`;
@@ -98,12 +106,7 @@ export default function ChecklistApp({ params }: { params: Record<string, string
 
   if (!list) return <YourChecklists />;
   return (
-    <ChecklistPage
-      key={list.id || "shared"}
-      list={list}
-      shared={shared}
-      onChange={(next) => setState({ list: next, shared: false })}
-    />
+    <ChecklistPage key={list.id || "shared"} list={list} shared={shared} onChange={(next) => setState({ list: next, shared: false })} />
   );
 }
 
@@ -163,7 +166,7 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
         sort,
         group: group ? (s) => topLevelGroupOf(s.taxonGroup) === group : undefined,
       }),
-    [all, list.seen, query, show, sort, group]
+    [all, list.seen, query, show, sort, group],
   );
 
   // Every tick and untick can be taken back, exactly: an untick by mistake
@@ -182,13 +185,24 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
     if (shared) return;
     const was = seenAt.get(key);
     onChange(toggleSeen(list, key, now()));
-    setUndo({ prev: list, label: was ? `Unticked ${nameOf(key)} (#${was.n})` : `Ticked ${nameOf(key)} (#${list.seen.length + 1})` });
+    setUndo({
+      prev: list,
+      label: was ? `Unticked ${nameOf(key)} (#${was.n})` : `Ticked ${nameOf(key)} (#${list.seen.length + 1})`,
+    });
   };
   const add = (s: ChecklistSpecies) => {
     onChange(addSpecies(list, s, now()));
     setUndo({ prev: list, label: `Added ${displayName(s)}` });
     setQuery("");
   };
+  /** The place's records on gbif.org — all of them, or one species'. */
+  const gbifUrl = (speciesKey?: string) =>
+    nearbyGbifSiteUrl({
+      ...(place.wkt ? { wkt: place.wkt } : { lat: place.lat, lng: place.lng, radiusKm: place.radiusKm }),
+      speciesKey,
+    });
+  const [info, setInfo] = useState<ChecklistSpecies | null>(null);
+  const closeInfo = useCallback(() => setInfo(null), []);
   // Reordering the sightings: their order on its own, nothing else in the way.
   const [ordering, setOrdering] = useState(false);
   const editingOrder = ordering && !shared && list.seen.length > 1;
@@ -196,11 +210,27 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
   const seenRows = useMemo(() => checklistRows(all, list.seen, { show: "seen", sort: "seen" }), [all, list.seen]);
   const keepCopy = () => {
     const now = Date.now();
-    onChange({ ...list, id: newChecklistId(), expected, truncated, created: now, updated: now });
+    onChange({
+      ...list,
+      id: newChecklistId(),
+      expected,
+      truncated,
+      created: now,
+      updated: now,
+    });
   };
   const startOwn = () => {
     const now = Date.now();
-    onChange({ ...list, id: newChecklistId(), seen: [], added: [], expected, truncated, created: now, updated: now });
+    onChange({
+      ...list,
+      id: newChecklistId(),
+      seen: [],
+      added: [],
+      expected,
+      truncated,
+      created: now,
+      updated: now,
+    });
   };
 
   const seenCount = list.seen.length;
@@ -214,7 +244,10 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
           <button onClick={keepCopy} className="rounded-full bg-emerald-700 px-3 py-1 font-medium text-white hover:bg-emerald-800">
             Keep a copy
           </button>
-          <button onClick={startOwn} className="rounded-full border border-emerald-300 px-3 py-1 hover:bg-emerald-100 dark:border-emerald-700 dark:hover:bg-emerald-900">
+          <button
+            onClick={startOwn}
+            className="rounded-full border border-emerald-300 px-3 py-1 hover:bg-emerald-100 dark:border-emerald-700 dark:hover:bg-emerald-900"
+          >
             Start my own
           </button>
         </div>
@@ -232,7 +265,8 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
             </Link>
             {!shared && (
               <>
-                {" "}·{" "}
+                {" "}
+                ·{" "}
                 <Link href="/checklist" className="hover:underline">
                   All checklists
                 </Link>
@@ -258,7 +292,9 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
               onClick={() => setOrdering((o) => !o)}
               aria-pressed={editingOrder}
               className={`whitespace-nowrap rounded-full px-2.5 py-0.5 text-[13px] ${
-                editingOrder ? "bg-emerald-700 font-medium text-white" : "text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950"
+                editingOrder
+                  ? "bg-emerald-700 font-medium text-white"
+                  : "text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950"
               }`}
             >
               {editingOrder ? "Done" : "Edit order"}
@@ -266,14 +302,27 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
           )}
         </div>
         <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
-          <div className="h-full rounded-full bg-emerald-600 transition-[width]" style={{ width: total ? `${(seenCount / total) * 100}%` : 0 }} />
+          <div
+            className="h-full rounded-full bg-emerald-600 transition-[width]"
+            style={{ width: total ? `${(seenCount / total) * 100}%` : 0 }}
+          />
         </div>
       </div>
 
       {/* Find, filter, order — none of which applies while the order itself is being edited. */}
-      <div hidden={editingOrder} className="sticky top-0 z-10 -mx-4 mt-4 space-y-2 border-b border-zinc-100 bg-white/95 px-4 pb-2 pt-2 backdrop-blur dark:border-zinc-800 dark:bg-zinc-900/95">
+      <div
+        hidden={editingOrder}
+        className="sticky top-0 z-10 -mx-4 mt-4 space-y-2 border-b border-zinc-100 bg-white/95 px-4 pb-2 pt-2 backdrop-blur dark:border-zinc-800 dark:bg-zinc-900/95"
+      >
         <div className="relative">
-          <svg className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+          <svg
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            strokeWidth={2}
+            aria-hidden
+          >
             <circle cx="11" cy="11" r="7" />
             <path strokeLinecap="round" d="M20 20l-3.5-3.5" />
           </svg>
@@ -344,28 +393,74 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
           {Array.from({ length: 8 }, (_, i) => (
             <li key={i} className="flex items-center gap-3 py-3">
               <span className="h-6 w-6 rounded-full bg-zinc-100 dark:bg-zinc-800" />
-              <span className="h-3.5 flex-1 animate-pulse rounded bg-zinc-100 dark:bg-zinc-800" style={{ maxWidth: `${40 + ((i * 17) % 40)}%` }} />
+              <span
+                className="h-3.5 flex-1 animate-pulse rounded bg-zinc-100 dark:bg-zinc-800"
+                style={{ maxWidth: `${40 + ((i * 17) % 40)}%` }}
+              />
             </li>
           ))}
         </ul>
       ) : editingOrder ? (
         <ul className="mt-1 divide-y divide-zinc-100 dark:divide-zinc-800">
           {seenRows.map((s, i) => (
-            <OrderRow key={s.key} s={s} seen={seenAt.get(s.key)!} first={i === 0} last={i === seenRows.length - 1} onMove={(by) => move(s.key, by)} />
+            <OrderRow
+              key={s.key}
+              s={s}
+              seen={seenAt.get(s.key)!}
+              first={i === 0}
+              last={i === seenRows.length - 1}
+              onMove={(by) => move(s.key, by)}
+            />
           ))}
         </ul>
       ) : (
-        <ul className="mt-1 divide-y divide-zinc-100 dark:divide-zinc-800">
-          {rows.map((s) => (
-            <Row key={s.key} s={s} seen={seenAt.get(s.key)} added={addedKeys.has(s.key)} onTick={shared ? undefined : () => tick(s.key)} />
-          ))}
-        </ul>
+        <>
+          {/* What the numbers are: records shared to GBIF from this place — linked, so they can be looked at. */}
+          <div className="mt-2 flex items-center gap-3 pr-9 text-[11px] font-medium uppercase tracking-wide text-zinc-400 dark:text-zinc-500">
+            <span className="flex-1 pl-14">Species</span>
+            <a
+              href={gbifUrl()}
+              target="_blank"
+              rel="noopener noreferrer"
+              title={`Observations and specimens of each species shared to GBIF, ${place.wkt ? "inside the area" : `within ${place.radiusKm} km`}`}
+              className="hover:text-zinc-600 hover:underline dark:hover:text-zinc-300"
+            >
+              GBIF records ↗
+            </a>
+          </div>
+          <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
+            {rows.map((s) => (
+              <Row
+                key={s.key}
+                s={s}
+                seen={seenAt.get(s.key)}
+                added={addedKeys.has(s.key)}
+                onTick={shared ? undefined : () => tick(s.key)}
+                onInfo={() => setInfo(s)}
+              />
+            ))}
+          </ul>
+        </>
       )}
       {expected && rows.length === 0 && !query && !editingOrder && (
-        <p className="py-10 text-center text-[14px] text-zinc-500">{show === "seen" ? "Nothing ticked yet." : "Nothing left to see — well done."}</p>
+        <p className="py-10 text-center text-[14px] text-zinc-500">
+          {show === "seen" ? "Nothing ticked yet." : "Nothing left to see — well done."}
+        </p>
       )}
 
       {!shared && !editingOrder && <AddSpecies query={query} known={all} onAdd={add} />}
+
+      {info && (
+        <SpeciesSheet
+          s={info}
+          seen={seenAt.get(info.key)}
+          added={addedKeys.has(info.key)}
+          onTick={shared ? undefined : () => tick(info.key)}
+          gbifUrl={info.records && !info.key.startsWith("name:") ? gbifUrl(info.key) : null}
+          where={place.wkt ? "in the area" : `within ${place.radiusKm} km`}
+          onClose={closeInfo}
+        />
+      )}
 
       {undo && (
         <div role="status" className="fixed inset-x-0 bottom-5 z-30 flex justify-center px-4">
@@ -386,8 +481,9 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
 
       {expected && (
         <p className="mt-8 text-[12px] leading-relaxed text-zinc-400 dark:text-zinc-500">
-          Expected from GBIF records{truncated ? `, the ${expected.length.toLocaleString()} most recorded` : ""}. Saved in this browser —
-          share a link to move it to another device.
+          Expected from GBIF records
+          {truncated ? `, the ${expected.length.toLocaleString()} most recorded` : ""}. Saved in this browser — share a link to move it to
+          another device.
         </p>
       )}
     </main>
@@ -419,16 +515,71 @@ function Title({ title, onRename }: { title: string; onRename?: (title: string) 
       {head}
       {/* The last word and the pencil wrap together, so the pencil is never a line of its own. */}
       <span className="whitespace-nowrap">
-      {last}
-      {onRename && (
-        <button onClick={() => setEditing(true)} aria-label="Rename" title="Rename" className="ml-1.5 inline-flex translate-y-[-2px] align-middle text-zinc-300 hover:text-zinc-500 dark:text-zinc-600">
-          <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" />
-          </svg>
-        </button>
-      )}
+        {last}
+        {onRename && (
+          <button
+            onClick={() => setEditing(true)}
+            aria-label="Rename"
+            title="Rename"
+            className="ml-1.5 inline-flex translate-y-[-2px] align-middle text-zinc-300 hover:text-zinc-500 dark:text-zinc-600"
+          >
+            <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" />
+            </svg>
+          </button>
+        )}
       </span>
     </h1>
+  );
+}
+
+/**
+ * A species' iNaturalist photo, asked for once the row is near the screen.
+ *
+ * The same lookup as the species table and the map's panel (one cached route,
+ * a few requests at a time), so a checklist of thousands only ever asks about
+ * the rows actually scrolled past. The photo itself comes from iNaturalist's
+ * open-data image store, not its API.
+ */
+function ChecklistPhoto({ s, size = 44, large = false }: { s: ChecklistSpecies; size?: number; large?: boolean }) {
+  // `large` fills its container's width instead, 4:3, for the species sheet.
+  const [image, setImage] = useState<InatThumbnail | undefined>(() => cachedThumbnail(s.name));
+  const [near, setNear] = useState(() => cachedThumbnail(s.name) !== undefined);
+  const box = useRef<HTMLSpanElement | null>(null);
+
+  useEffect(() => {
+    if (near || !box.current) return;
+    const observer = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && setNear(true), {
+      rootMargin: "300px",
+    });
+    observer.observe(box.current);
+    return () => observer.disconnect();
+  }, [near]);
+
+  useEffect(() => {
+    if (!near || image !== undefined) return;
+    let live = true;
+    loadThumbnail(s.name).then((next) => live && setImage(next));
+    return () => {
+      live = false;
+    };
+  }, [near, image, s.name]);
+
+  const src = large ? (image?.mediumUrl ?? image?.squareUrl) : image?.squareUrl;
+  return (
+    <span
+      ref={box}
+      className={`flex shrink-0 items-center justify-center overflow-hidden bg-zinc-100 text-zinc-400 dark:bg-zinc-800 dark:text-zinc-500 ${
+        large ? "aspect-[4/3] w-full" : "rounded-lg"
+      }`}
+      style={large ? undefined : { width: size, height: size }}
+    >
+      {src ? (
+        <img src={src} alt="" loading="lazy" className="h-full w-full object-cover" />
+      ) : (
+        <TaxaIcon taxonId={topLevelGroupOf(s.taxonGroup)} size={large ? 64 : Math.round(size * 0.4)} />
+      )}
+    </span>
   );
 }
 
@@ -437,23 +588,61 @@ function Row({
   seen,
   added,
   onTick,
+  onInfo,
 }: {
   s: ChecklistSpecies;
   seen?: { n: number; at: number };
   added: boolean;
   onTick?: () => void;
+  onInfo: () => void;
 }) {
   const c = normalizeCategory(s.category);
   const threatened = c === "CR" || c === "EN" || c === "VU";
   return (
     // Thousands of rows: the browser lays out only the ones near the screen.
-    <li style={{ contentVisibility: "auto", containIntrinsicSize: "auto 56px" }}>
+    <li className="flex items-center gap-3 py-2" style={{ contentVisibility: "auto", containIntrinsicSize: "auto 60px" }}>
+      {/* The photo opens what it is and how to tell it apart; the rest of the row ticks it. */}
+      <button onClick={onInfo} aria-label={`About ${displayName(s)}`} className="shrink-0 rounded-lg hover:opacity-80">
+        <ChecklistPhoto s={s} />
+      </button>
       <button
         onClick={onTick}
         disabled={!onTick}
         aria-pressed={!!seen}
-        className="flex w-full items-center gap-3 py-2.5 text-left disabled:cursor-default"
+        aria-label={`${displayName(s)}: ${seen ? "seen" : "not seen"}`}
+        className="flex min-w-0 flex-1 items-center gap-3 text-left disabled:cursor-default"
       >
+        <span className="min-w-0 flex-1">
+          <span className={`block truncate text-[15px] ${seen ? "font-medium" : ""}`}>
+            {displayName(s)}
+            {threatened && (
+              <span
+                className="ml-1.5 inline-block translate-y-[-1px] rounded px-1 text-[10px] font-semibold"
+                style={{
+                  color: CATEGORY_COLORS[c],
+                  backgroundColor: `${CATEGORY_COLORS[c]}1f`,
+                }}
+              >
+                {c}
+              </span>
+            )}
+          </span>
+          <span className="block truncate text-[12px] text-zinc-500 dark:text-zinc-400">
+            {s.common && <i>{s.name}</i>}
+            {s.common && (seen || added) && " · "}
+            {seen ? (
+              <span className="tabular-nums text-emerald-700 dark:text-emerald-400">
+                #{seen.n} · {when(seen.at)}
+              </span>
+            ) : (
+              added && "added by you"
+            )}
+          </span>
+        </span>
+        {/* Under the list's "GBIF records" heading. */}
+        <span className="w-12 shrink-0 text-right text-[13px] tabular-nums text-zinc-500 dark:text-zinc-400">
+          {s.records ? compactCount(s.records) : "–"}
+        </span>
         <span
           className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-[1.5px] transition-colors ${
             seen ? "border-emerald-600 bg-emerald-600 text-white" : "border-zinc-300 dark:border-zinc-600"
@@ -465,33 +654,138 @@ function Row({
             </svg>
           )}
         </span>
-        <span className="min-w-0 flex-1">
-          <span className={`block truncate text-[15px] ${seen ? "font-medium" : ""}`}>
-            {displayName(s)}
-            {threatened && (
-              <span
-                className="ml-1.5 inline-block translate-y-[-1px] rounded px-1 text-[10px] font-semibold"
-                style={{ color: CATEGORY_COLORS[c], backgroundColor: `${CATEGORY_COLORS[c]}1f` }}
-              >
-                {c}
-              </span>
-            )}
-          </span>
-          {s.common && <span className="block truncate text-[12px] italic text-zinc-500 dark:text-zinc-400">{s.name}</span>}
-        </span>
-        <span className="shrink-0 text-right text-[12px] tabular-nums text-zinc-400 dark:text-zinc-500">
-          {seen ? (
-            <span className="text-emerald-700 dark:text-emerald-400">
-              #{seen.n} · {when(seen.at)}
-            </span>
-          ) : added ? (
-            "added"
-          ) : (
-            `${compactCount(s.records)} rec.`
-          )}
-        </span>
       </button>
     </li>
+  );
+}
+
+/**
+ * What a species is, and where to go to tell it apart — opened from its photo.
+ *
+ * Identification is iNaturalist's: its taxon page has the photos people
+ * actually took, the range, and a "similar species" tab of what it's mistaken
+ * for, which is the question in the field. The map of its records here is ours.
+ */
+function SpeciesSheet({
+  s,
+  seen,
+  added,
+  onTick,
+  gbifUrl,
+  where,
+  onClose,
+}: {
+  s: ChecklistSpecies;
+  seen?: { n: number; at: number };
+  added: boolean;
+  onTick?: () => void;
+  /** This species' records in the place on gbif.org, when it has any. */
+  gbifUrl: string | null;
+  where: string;
+  onClose: () => void;
+}) {
+  // Known once the photo lookup has answered; until then, iNaturalist's own search finds it.
+  const [taxonId, setTaxonId] = useState(() => cachedInatTaxonId(s.name));
+  const image = cachedThumbnail(s.name);
+  useEffect(() => {
+    if (taxonId !== undefined) return;
+    let live = true;
+    loadThumbnail(s.name).then(() => live && setTaxonId(cachedInatTaxonId(s.name) ?? null));
+    return () => {
+      live = false;
+    };
+  }, [taxonId, s.name]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  const inatUrl = taxonId
+    ? `https://www.inaturalist.org/taxa/${taxonId}`
+    : `https://www.inaturalist.org/taxa/search?q=${encodeURIComponent(s.name)}`;
+  const link =
+    "flex items-center justify-between rounded-xl border border-zinc-200 px-3.5 py-2.5 text-[14px] hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-800";
+
+  return (
+    <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/40 sm:items-center" onClick={onClose}>
+      <div
+        role="dialog"
+        aria-label={displayName(s)}
+        onClick={(e) => e.stopPropagation()}
+        className="max-h-[90vh] w-full max-w-md overflow-y-auto overflow-x-hidden rounded-t-2xl bg-white pb-[max(1rem,env(safe-area-inset-bottom))] dark:bg-zinc-900 sm:rounded-2xl"
+      >
+        <div className="relative">
+          <ChecklistPhoto s={s} large />
+          <button
+            onClick={onClose}
+            aria-label="Close"
+            className="absolute right-3 top-3 rounded-full bg-black/50 p-1.5 text-white hover:bg-black/70"
+          >
+            <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+              <path strokeLinecap="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+          {image?.attribution && (
+            <span className="absolute inset-x-0 bottom-0 truncate bg-gradient-to-t from-black/60 to-transparent px-3 pb-1.5 pt-4 text-[10px] text-white/90">
+              {image.attribution} · iNaturalist
+            </span>
+          )}
+        </div>
+        <div className="space-y-3 px-4 pt-3">
+          <div>
+            <h2 className="text-lg font-semibold leading-tight">{displayName(s)}</h2>
+            <p className="text-[13px] text-zinc-500 dark:text-zinc-400">
+              {s.common && <i>{s.name}</i>}
+              {s.common && " · "}
+              {categoryLabel(s.category)}
+              {added && !s.records ? " · added by you" : ""}
+            </p>
+          </div>
+          <a href={inatUrl} target="_blank" rel="noopener noreferrer" className={link}>
+            <span>
+              Identify it on iNaturalist
+              <span className="block text-[12px] text-zinc-500">Photos, range and similar species</span>
+            </span>
+            <span aria-hidden>↗</span>
+          </a>
+          {gbifUrl && (
+            <a href={gbifUrl} target="_blank" rel="noopener noreferrer" className={link}>
+              <span>
+                {s.records.toLocaleString()} GBIF record
+                {s.records === 1 ? "" : "s"} {where}
+                <span className="block text-[12px] text-zinc-500">The observations and specimens behind it, on GBIF</span>
+              </span>
+              <span aria-hidden>↗</span>
+            </a>
+          )}
+          {!s.key.startsWith("name:") && (
+            <a href={`/mapping/${encodeURIComponent(s.key)}`} target="_blank" rel="noopener noreferrer" className={link}>
+              <span>
+                Where it&apos;s been recorded
+                <span className="block text-[12px] text-zinc-500">All its records, on this site&apos;s map</span>
+              </span>
+              <span aria-hidden>↗</span>
+            </a>
+          )}
+          {onTick && (
+            <button
+              onClick={() => {
+                onTick();
+                onClose();
+              }}
+              className={`w-full rounded-xl px-4 py-2.5 text-[14px] font-medium ${
+                seen
+                  ? "border border-zinc-200 text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-200"
+                  : "bg-emerald-700 text-white hover:bg-emerald-800"
+              }`}
+            >
+              {seen ? `Seen (#${seen.n}) — untick` : "Mark as seen"}
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -509,10 +803,13 @@ function OrderRow({
   last: boolean;
   onMove: (by: -1 | 1) => void;
 }) {
-  const arrow = "flex h-8 w-8 items-center justify-center rounded-full border border-zinc-200 text-zinc-600 hover:bg-zinc-50 disabled:opacity-25 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800";
+  const arrow =
+    "flex h-8 w-8 items-center justify-center rounded-full border border-zinc-200 text-zinc-600 hover:bg-zinc-50 disabled:opacity-25 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800";
   return (
     <li className="flex items-center gap-3 py-2">
-      <span className="w-7 shrink-0 text-center text-[13px] font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">#{seen.n}</span>
+      <span className="w-7 shrink-0 text-center text-[13px] font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">
+        #{seen.n}
+      </span>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[15px]">{displayName(s)}</span>
         <span className="block truncate text-[12px] text-zinc-500 dark:text-zinc-400">{when(seen.at)}</span>
@@ -552,7 +849,10 @@ function Segmented<T extends string>({ value, onChange, options }: { value: T; o
 
 /** Species the search finds that aren't on the list, to add as seen. */
 function AddSpecies({ query, known, onAdd }: { query: string; known: readonly ChecklistSpecies[]; onAdd: (s: ChecklistSpecies) => void }) {
-  const [found, setFound] = useState<{ q: string; species: ChecklistSpecies[] } | null>(null);
+  const [found, setFound] = useState<{
+    q: string;
+    species: ChecklistSpecies[];
+  } | null>(null);
   const q = query.trim();
 
   useEffect(() => {
@@ -571,7 +871,7 @@ function AddSpecies({ query, known, onAdd }: { query: string; known: readonly Ch
               category: r.category,
               records: 0,
             })),
-          })
+          }),
         )
         .catch(() => {});
     }, 250);
