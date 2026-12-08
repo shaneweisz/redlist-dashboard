@@ -14,6 +14,7 @@ import TaxaIcon from "@/components/TaxaIcon";
 import PhotoCredit from "@/components/PhotoCredit";
 import { CATEGORY_COLORS, normalizeCategory } from "@/config/taxa";
 import { useNearbySpeciesResult } from "@/hooks/mapping/useNearbySpeciesResult";
+import { useSettledInView } from "@/hooks/useSettledInView";
 import { NEARBY_SCOPE_LABELS, nearbyGbifSiteUrl, type NearbySpecies } from "@/lib/mapping/nearby-species";
 import { categoryLabel, compactCount, TOP_LEVEL_GROUPS, topLevelGroupName, topLevelGroupOf } from "@/lib/mapping/explore-species";
 import { search } from "@/lib/search-shards/client";
@@ -445,7 +446,7 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
               title={`Observations and specimens of each species shared to GBIF, ${place.wkt ? "inside the area" : `within ${place.radiusKm} km`}`}
               className="hover:text-zinc-600 hover:underline dark:hover:text-zinc-300"
             >
-              GBIF records ↗
+              GBIF records
             </a>
           </div>
           <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
@@ -544,11 +545,11 @@ function Title({ title, onRename }: { title: string; onRename?: (title: string) 
           setEditing(false);
         }}
         onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
-        className="-mx-1 w-full rounded-md bg-zinc-50 px-1 text-xl font-semibold tracking-tight outline-none dark:bg-zinc-800"
+        className="-mx-1 w-full rounded-md bg-zinc-50 px-1 text-lg sm:text-xl font-semibold tracking-tight outline-none dark:bg-zinc-800"
       />
     );
   return (
-    <h1 className="text-xl font-semibold leading-snug tracking-tight">
+    <h1 className="text-lg font-semibold leading-snug tracking-tight sm:text-xl">
       {head}
       {/* The last word and the pencil wrap together, so the pencil is never a line of its own. */}
       <span className="whitespace-nowrap">
@@ -581,17 +582,9 @@ function Title({ title, onRename }: { title: string; onRename?: (title: string) 
 function ChecklistPhoto({ s, size = 44, large = false }: { s: ChecklistSpecies; size?: number; large?: boolean }) {
   // `large` fills its container's width instead, 4:3, for the species sheet.
   const [image, setImage] = useState<InatThumbnail | undefined>(() => cachedThumbnail(s.name));
-  const [near, setNear] = useState(() => cachedThumbnail(s.name) !== undefined);
   const box = useRef<HTMLSpanElement | null>(null);
-
-  useEffect(() => {
-    if (near || !box.current) return;
-    const observer = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && setNear(true), {
-      rootMargin: "300px",
-    });
-    observer.observe(box.current);
-    return () => observer.disconnect();
-  }, [near]);
+  // Asked for once the row has stayed near the screen, not as a scroll flies past it.
+  const near = useSettledInView(box, { skip: image !== undefined });
 
   useEffect(() => {
     if (!near || image !== undefined) return;
@@ -620,6 +613,28 @@ function ChecklistPhoto({ s, size = 44, large = false }: { s: ChecklistSpecies; 
   );
 }
 
+/**
+ * The Red List category as the site shows it — the code, tinted in its
+ * colour — on every row, Not Evaluated included: whether a species has been
+ * assessed at all is part of what this dashboard is about. Threatened ones
+ * still stand out by colour. The pale colours (VU yellow, NT lime) are
+ * darkened for the text alone, which they're unreadable as on white.
+ */
+const TAG_TEXT: Record<string, string> = { VU: "#a16207", NT: "#4d7c0f", LC: "#15803d", NE: "#71717a", DD: "#52525b" };
+function CategoryTag({ category }: { category: string }) {
+  const c = normalizeCategory(category);
+  const colour = CATEGORY_COLORS[c] ?? CATEGORY_COLORS.NE;
+  return (
+    <span
+      title={categoryLabel(category)}
+      className="ml-1.5 inline-block shrink-0 rounded px-1 text-[10px] font-semibold"
+      style={{ color: TAG_TEXT[c] ?? colour, backgroundColor: `${colour}26` }}
+    >
+      {c}
+    </span>
+  );
+}
+
 function Row({
   s,
   seen,
@@ -633,8 +648,6 @@ function Row({
   onTick?: () => void;
   onInfo: () => void;
 }) {
-  const c = normalizeCategory(s.category);
-  const threatened = c === "CR" || c === "EN" || c === "VU";
   return (
     // Thousands of rows: the browser lays out only the ones near the screen.
     <li className="flex items-center gap-3 py-2" style={{ contentVisibility: "auto", containIntrinsicSize: "auto 60px" }}>
@@ -650,19 +663,10 @@ function Row({
         className="flex min-w-0 flex-1 items-center gap-3 text-left disabled:cursor-default"
       >
         <span className="min-w-0 flex-1">
-          <span className={`block truncate text-[15px] ${seen ? "font-medium" : ""}`}>
-            {displayName(s)}
-            {threatened && (
-              <span
-                className="ml-1.5 inline-block translate-y-[-1px] rounded px-1 text-[10px] font-semibold"
-                style={{
-                  color: CATEGORY_COLORS[c],
-                  backgroundColor: `${CATEGORY_COLORS[c]}1f`,
-                }}
-              >
-                {c}
-              </span>
-            )}
+          {/* The name gives way to the tag, not the other way round. */}
+          <span className={`flex items-center text-[15px] ${seen ? "font-medium" : ""}`}>
+            <span className="min-w-0 truncate">{displayName(s)}</span>
+            <CategoryTag category={s.category} />
           </span>
           <span className="block truncate text-[12px] text-zinc-500 dark:text-zinc-400">
             {s.common && <i>{s.name}</i>}

@@ -22,6 +22,7 @@ import { TAXON_GROUP_NAMES } from "@/config/taxonomy-groups";
 import { AssessmentSections } from "@/components/redlist/AssessmentSections";
 import TaxaIcon from "@/components/TaxaIcon";
 import { cachedThumbnail, loadThumbnail, type InatThumbnail } from "@/lib/redlist/inat-thumbnail";
+import { useSettledInView } from "@/hooks/useSettledInView";
 import {
   cachedAssessment,
   loadAssessment,
@@ -327,22 +328,10 @@ export function Thumbnail({
   large?: boolean;
 }) {
   const [image, setImage] = useState<InatThumbnail | undefined>(() => cachedThumbnail(name));
-  const [seen, setSeen] = useState(() => cachedThumbnail(name) !== undefined);
   const box = useRef<HTMLSpanElement | null>(null);
-
-  useEffect(() => {
-    if (seen || !box.current) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((e) => e.isIntersecting)) setSeen(true);
-      },
-      // A little ahead of the scroll, so a row is usually holding its photo by
-      // the time it arrives rather than filling in under the reader.
-      { rootMargin: "200px" }
-    );
-    observer.observe(box.current);
-    return () => observer.disconnect();
-  }, [seen]);
+  // Asked for once the row has stayed near the screen — a flick down a long
+  // list asks for what it stops on, not for every row it passes.
+  const seen = useSettledInView(box, { skip: image !== undefined });
 
   useEffect(() => {
     if (!seen || image !== undefined) return;
