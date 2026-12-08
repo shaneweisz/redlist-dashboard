@@ -357,12 +357,21 @@ export default function ExploreSpeciesPanel({
                 </span>
               )}
               {loading && !error && <Spinner />}
-              <label className="ml-auto inline-flex items-center gap-1 text-[12px] text-zinc-500 dark:text-zinc-400">
+              {/* A sort icon on a phone, with the native list behind it; the
+                  current order named from tablet width up. */}
+              <label
+                title={`Sort: ${EXPLORE_SORT_LABELS[sort]}`}
+                className="relative ml-auto inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-white px-1.5 py-0.5 text-[12px] text-zinc-700 dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-100"
+              >
+                <svg className="h-3.5 w-3.5 text-zinc-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M7 4v16m0 0l-3-3m3 3l3-3M17 20V4m0 0l-3 3m3-3l3 3" />
+                </svg>
+                <span className="max-sm:hidden">{EXPLORE_SORT_LABELS[sort]}</span>
                 <select
                   aria-label="Sort"
                   value={sort}
                   onChange={(e) => setSort(e.target.value as ExploreSort)}
-                  className="rounded-md border border-zinc-200 bg-white px-1 py-0.5 text-[12px] text-zinc-800 dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-100"
+                  className="absolute inset-0 cursor-pointer opacity-0"
                 >
                   {(Object.keys(EXPLORE_SORT_LABELS) as ExploreSort[]).map((k) => (
                     <option key={k} value={k}>
