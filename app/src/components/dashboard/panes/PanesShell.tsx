@@ -28,20 +28,19 @@ export interface PaneSlot {
  * the rest) and leaves out an absent one. A pane folded to a rail, or left
  * for another in a narrow window, comes back scrolled to where it was.
  */
-export function PanesShell({ bar, sizes, slots, single = false, under }: {
+export function PanesShell({ bar, sizes, slots, single = false, foot }: {
   bar: ReactNode;
   sizes: Record<PaneId, PaneSize>;
   slots: PaneSlot[];
   /** One pane at a time (a narrow window): the pane shown has the width. */
   single?: boolean;
-  /** A row between the bar and the panes. */
-  under?: ReactNode;
+  /** A row pinned under the panes, at the window's bottom edge. */
+  foot?: ReactNode;
 }) {
   const scrolled = useRef(new Map<PaneId, number>());
   return (
     <div data-panes-layout className="fixed inset-0 z-30 flex flex-col bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100">
       {bar}
-      {under}
       <div className="flex-1 min-h-0 flex">
         {slots.map((slot) => {
           const size = sizes[slot.id];
@@ -71,6 +70,7 @@ export function PanesShell({ bar, sizes, slots, single = false, under }: {
           );
         })}
       </div>
+      {foot}
     </div>
   );
 }
