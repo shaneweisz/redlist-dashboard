@@ -13,12 +13,14 @@ import { useAnchoredPopover } from "@/hooks/useAnchoredPopover";
  * With `expandSrc` the photo itself is a button (a magnifier for a cursor)
  * that opens a larger version beside it, with its caption and credit below:
  * by a click, never on hover, so passing over a list of photos opens nothing.
+ * The small photo then carries no © of its own: the credit is on the larger
+ * version, one click away, and a © on a thumbnail is mostly clutter.
  */
 export default function PhotoCredit({
   credit,
   children,
   className = "",
-  iconSize = 16,
+  iconSize = 14,
   expandSrc,
   caption,
   iconAlways = false,
@@ -33,7 +35,7 @@ export default function PhotoCredit({
   /** A line under the larger version, above its credit (e.g. the species' name). */
   caption?: React.ReactNode;
   /** Show the © without waiting for a hover: on an enlarged photo, where it
-   *  is the only sign of the credit. */
+   *  is the only sign of the credit. It's kept faint there until hovered. */
   iconAlways?: boolean;
 }) {
   const { anchorRef: photoRef, popRef: bigRef, open: bigOpen, style: bigStyle, toggle: toggleBig } = useAnchoredPopover<HTMLButtonElement, HTMLSpanElement>(288);
@@ -78,7 +80,7 @@ export default function PhotoCredit({
         <span ref={bigRef} style={bigStyle} onClick={(e) => e.stopPropagation()}
           className="block rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-1 shadow-2xl">
           {/* The credit stays behind its ©, in the photo's corner, as on the photo itself. */}
-          <PhotoCredit credit={credit} className="!block" iconSize={18} iconAlways>
+          <PhotoCredit credit={credit} className="!block" iconAlways>
             <img src={expandSrc} alt="" className="block w-full h-auto min-h-24 max-h-[min(20rem,45vh)] object-contain rounded bg-zinc-100 dark:bg-zinc-800" />
           </PhotoCredit>
           {caption && <span className="block px-1 pt-1 pb-0.5 text-xs text-zinc-700 dark:text-zinc-300">{caption}</span>}
@@ -88,7 +90,8 @@ export default function PhotoCredit({
     </>
   );
 
-  if (!credit) {
+  // A photo that opens larger shows its credit there, not on the thumbnail.
+  if (!credit || expandSrc) {
     return <span className={`relative inline-block ${className}`}>{photo}</span>;
   }
 
@@ -117,8 +120,13 @@ export default function PhotoCredit({
         style={{ width: iconSize, height: iconSize, fontSize: Math.round(iconSize * 0.7) }}
         // On touchscreens it's always visible (no hover to reveal it), so it's
         // shrunk and faded there to sit quietly on the photo.
-        className={`absolute bottom-0.5 right-0.5 flex origin-bottom-right items-center justify-center rounded-full bg-black/60 text-white leading-none cursor-pointer transition-opacity hover:bg-black/80 [@media(hover:none)]:scale-75 [@media(hover:none)]:bg-black/40 ${
-          open || iconAlways ? "opacity-100" : "opacity-0 group-hover/credit:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-60"
+        className={`absolute bottom-1 right-1 flex origin-bottom-right items-center justify-center rounded-full text-white leading-none cursor-pointer transition-opacity hover:bg-black/80 [@media(hover:none)]:scale-75 [@media(hover:none)]:bg-black/40 ${
+          iconAlways ? "bg-black/40" : "bg-black/60"
+        } ${
+          open ? "opacity-100"
+            // Always there on an enlarged photo, but faint until the photo is hovered.
+            : iconAlways ? "opacity-50 group-hover/credit:opacity-90 focus-visible:opacity-100"
+            : "opacity-0 group-hover/credit:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-60"
         }`}
       >
         ©

@@ -347,9 +347,8 @@ function Thumbnail({ name, taxonGroup }: { name: string; taxonGroup: string }) {
     <span ref={box} className="flex h-5 w-5 shrink-0 items-center justify-center">
       {image?.squareUrl ? (
         // A click opens the photo larger (fixed to the viewport, since this
-        // row is inside a panel that scrolls and clips); the © (bottom-right,
-        // on hover) opens its credit.
-        <PhotoCredit credit={image.attribution} iconSize={10} expandSrc={image.mediumUrl ?? image.squareUrl} caption={<i>{name}</i>}>
+        // row is inside a panel that scrolls and clips), with its credit there.
+        <PhotoCredit credit={image.attribution} expandSrc={image.mediumUrl ?? image.squareUrl} caption={<i>{name}</i>}>
           <img
             src={image.squareUrl}
             alt=""

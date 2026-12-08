@@ -78,7 +78,6 @@ export function SpeciesRow({ s }: { s: Species }) {
             <PhotoCredit
               credit={details.inatDefaultImage.attribution}
               className="flex-shrink-0"
-              iconSize={12}
               expandSrc={details.inatDefaultImage.mediumUrl || details.inatDefaultImage.squareUrl}
               caption={<><i>{s.scientific_name}</i>{s.common_name ? ` · ${s.common_name}` : ""}</>}
             >
