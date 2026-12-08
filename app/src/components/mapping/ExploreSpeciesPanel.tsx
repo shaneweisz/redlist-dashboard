@@ -18,8 +18,8 @@
  *  - The filters are the three things a visitor actually narrows by — kind of
  *    animal or plant, threatened or not, and "just this park" when the point is
  *    inside a protected area — as chips that show their counts, not menus.
- *  - Tapping a card opens it in place: a bigger photo, the links out, what the
- *    assessment says, and its records drawn on the map.
+ *  - Tapping a card opens it in place: a bigger photo, its threats, its
+ *    records drawn on the map, and the dashboard's own Red List tab.
  *
  * Fetching, photos and the assessment reader are the neighbours panel's own,
  * shared rather than copied.
@@ -28,13 +28,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CATEGORY_COLORS, normalizeCategory } from "@/config/taxa";
 import TaxaIcon from "@/components/TaxaIcon";
+import ScopedRedListAssessments from "@/components/redlist/ScopedRedListAssessments";
 import { useNearbySpeciesResult } from "@/hooks/mapping/useNearbySpeciesResult";
 import {
-  SpeciesDetail,
   Spinner,
   Thumbnail,
-  redListUrl,
-  taxonLabel,
   topThreats,
 } from "@/components/mapping/NearbySpeciesPanel";
 import {
@@ -50,7 +48,6 @@ import {
 } from "@/lib/mapping/nearby-species";
 import {
   EXPLORE_SORT_LABELS,
-  RECORDED_LEVEL_LABELS,
   categoryLabel,
   compactCount,
   displayName,
@@ -152,7 +149,6 @@ function SpeciesCard({
   const threats = topThreats(s);
   const name = displayName(s);
   const hasCommon = name !== s.scientific_name;
-  const url = redListUrl(s);
   const card = useRef<HTMLDivElement | null>(null);
 
   return (
@@ -204,12 +200,12 @@ function SpeciesCard({
 
       {open && (
         <div className="space-y-2 border-t border-zinc-100 px-3 pb-3 pt-2 text-[12px] leading-snug dark:border-zinc-700">
-          <p className="text-zinc-600 dark:text-zinc-300">
-            <span className="font-medium">{RECORDED_LEVEL_LABELS[level]}</span> — {s.records.toLocaleString()} GBIF{" "}
-            {s.records === 1 ? "record" : "records"}. {taxonLabel(s.taxon_group)}
-            {s.assessment_year ? `, assessed ${categoryLabel(s.category)} in ${s.assessment_year}` : ""}
-            {s.criteria ? ` (${s.criteria})` : ""}.
-          </p>
+          {s.assessment_year && (
+            <p className="text-zinc-600 dark:text-zinc-300">
+              Assessed {categoryLabel(s.category)} in {s.assessment_year}
+              {s.criteria ? ` (${s.criteria})` : ""}.
+            </p>
+          )}
           {threats.length > 0 && (
             <div>
               <span className="font-medium text-zinc-700 dark:text-zinc-200">Threats: </span>
@@ -236,14 +232,19 @@ function SpeciesCard({
             <a href={gbifUrl} target="_blank" rel="noopener noreferrer" className={chip(false)}>
               Records on GBIF ↗
             </a>
-            {url && (
-              <a href={url} target="_blank" rel="noopener noreferrer" className={chip(false)}>
-                Red List page ↗
-              </a>
-            )}
           </div>
-          {s.assessment_id != null && (
-            <SpeciesDetail assessmentId={s.assessment_id} assessmentYear={s.assessment_year} redListHref={null} />
+          {/* The dashboard's own Red List tab — timeline, scopes, the
+              assessment's sections and its link out — rather than a second
+              reader of the same assessment kept in step with it by hand. */}
+          {s.sis_taxon_id != null && s.assessment_id != null && normalizeCategory(s.category) !== "NE" && (
+            <div className="-mx-3 border-t border-zinc-100 dark:border-zinc-700">
+              <ScopedRedListAssessments
+                sisTaxonId={s.sis_taxon_id}
+                pageScope={null}
+                current={{ assessmentId: s.assessment_id, category: s.category, date: null }}
+                globalHistory={null}
+              />
+            </div>
           )}
         </div>
       )}

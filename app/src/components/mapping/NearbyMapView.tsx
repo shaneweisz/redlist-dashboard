@@ -41,6 +41,13 @@ import {
   nearbyRingGrabLayerId,
 } from "./NearbyLayers";
 import { BasemapPicker, LocateButton, LocateNotice } from "./MapCornerControls";
+import MapToolsMenu from "./MapToolsMenu";
+import {
+  buildUncertaintyRings,
+  UNCERTAINTY_RING_COLOR,
+  uncertaintyCoverage,
+  uncertaintyNote,
+} from "@/lib/mapping/occurrence-style";
 import { useLocate } from "@/hooks/mapping/useLocate";
 import { locationAlreadyGranted } from "@/lib/mapping/locate";
 import { useNearbyPoints } from "@/hooks/mapping/useNearbyPoints";
@@ -561,6 +568,33 @@ export default function NearbyMapView({
     [search, area]
   );
 
+  /** The species map's GPS uncertainty rings, for the records drawn here. */
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const [showUncertainty, setShowUncertainty] = useState(false);
+  const drawnPoints = useMemo(
+    () => (search ? picked.flatMap((p) => points[pointsKey(ground, p.key)]?.points ?? []) : []),
+    [search, picked, points, ground]
+  );
+  const uncertaintyRings = useMemo(
+    () =>
+      showUncertainty
+        ? buildUncertaintyRings(
+            drawnPoints.map((pt) => ({
+              geometry: { type: "Point" as const, coordinates: [pt.lng, pt.lat] },
+              properties: { gbifID: pt.gbifID, coordinateUncertaintyInMeters: pt.uncertaintyMetres },
+            }))
+          )
+        : null,
+    [showUncertainty, drawnPoints]
+  );
+  const uncertaintyNoteText = useMemo(
+    () =>
+      picked.length === 0
+        ? "Open a species in the list to draw its records, then their rings."
+        : uncertaintyNote(uncertaintyCoverage(drawnPoints.map((pt) => pt.uncertaintyMetres))),
+    [picked.length, drawnPoints]
+  );
+
   const pointsGeoJson = useMemo<GeoJSON.FeatureCollection>(
     () =>
       nearbyPointsCollection(
@@ -644,7 +678,22 @@ export default function NearbyMapView({
       // A marker's own click is not the map's: MapLibre listens on the whole
       // container, so a click on the place pin reaches here too.
       if ((e.originalEvent?.target as HTMLElement | null)?.closest(".maplibregl-marker")) return;
-      const hits = (e.features ?? []).filter((f) => String(f.layer?.id ?? "") === POINTS_LAYER);
+      // A finger is not a cursor: MapLibre only reports features under the
+      // exact pixel tapped, and on a phone that missed a 5px dot nearly every
+      // time, so the tap fell through to "ask about this spot". The records are
+      // looked for in a fingertip-sized box around the tap instead (a few px
+      // with a mouse, where the pointer is already precise).
+      const slop = coarse ? 14 : 3;
+      const map = mapRef.current?.getMap();
+      const hits = map?.getLayer(POINTS_LAYER)
+        ? map.queryRenderedFeatures(
+            [
+              [e.point.x - slop, e.point.y - slop],
+              [e.point.x + slop, e.point.y + slop],
+            ],
+            { layers: [POINTS_LAYER] }
+          )
+        : (e.features ?? []).filter((f) => String(f.layer?.id ?? "") === POINTS_LAYER);
       if (hits.length) {
         const group = groupNearbyFeatures(hits, pointsRef.current);
         if (group.length) {
@@ -661,7 +710,7 @@ export default function NearbyMapView({
       setPlacePin(null);
       openAt(e.lngLat.lng, e.lngLat.lat);
     },
-    [openAt]
+    [openAt, coarse]
   );
 
   const goToPlace = useCallback(
@@ -825,6 +874,33 @@ export default function NearbyMapView({
           }}
         >
           <ScaleControl position="bottom-right" />
+          {/* The species map's tools button, with the one tool that applies
+              here: each drawn record's stated GPS uncertainty, as a ring. */}
+          {search && (
+            <MapToolsMenu
+              open={toolsOpen}
+              onToggle={() => setToolsOpen((v) => !v)}
+              uncertainty={showUncertainty}
+              onUncertaintyToggle={() => setShowUncertainty((v) => !v)}
+              uncertaintyNote={uncertaintyNoteText}
+            />
+          )}
+          {uncertaintyRings && (
+            <Source id="nearby-uncertainty" type="geojson" data={uncertaintyRings}>
+              <Layer
+                id="nearby-uncertainty-casing"
+                beforeId={slotId("uncertainty", PANEL)}
+                type="line"
+                paint={{ "line-color": "#ffffff", "line-width": 3, "line-opacity": 0.5 }}
+              />
+              <Layer
+                id="nearby-uncertainty-line"
+                beforeId={slotId("uncertainty", PANEL)}
+                type="line"
+                paint={{ "line-color": UNCERTAINTY_RING_COLOR, "line-width": 1.25, "line-opacity": 0.8, "line-dasharray": [3, 2] }}
+              />
+            </Source>
+          )}
           {/* The species map's layer bands, so every overlay sits at the same
               height here as there. See MAP_LAYER_SLOTS. */}
           <MapLayerSlots panelId={PANEL} />

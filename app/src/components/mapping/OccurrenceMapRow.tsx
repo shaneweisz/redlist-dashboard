@@ -15,8 +15,9 @@ import {
   formatUncertainty,
   hasPosition,
   isAfterAssessment,
-  isDrawableUncertainty,
-  UNCERTAINTY_RING_MAX_M,
+  UNCERTAINTY_RING_COLOR,
+  uncertaintyCoverage,
+  uncertaintyNote,
 } from "@/lib/mapping/occurrence-style";
 import {
   formatBasis,
@@ -257,17 +258,7 @@ const UNCERTAINTY_OPTIONS = [
   { label: "\u2264 50km", value: 50000 },
 ] as const;
 
-/**
- * The colour of the GPS uncertainty rings.
- *
- * Slate rather than a hue of its own: the ring isn't another layer to read
- * against the records, it is the same record drawn at the precision it actually
- * has, so it should recede behind the dot at its centre. It is drawn over a
- * white casing because a dark ring alone disappears into the satellite basemap,
- * which is the basemap you reach for precisely when you are asking whether a
- * point can be believed.
- */
-const UNCERTAINTY_RING_COLOR = "#334155";
+
 
 // An even split between the map and the list, and the bounds the divider can
 // be dragged between — enough map to stay a map, enough list to stay a list.
@@ -1890,65 +1881,18 @@ export default function OccurrenceMapRow({
     return built;
   }, []);
 
-  /**
-   * How many of the drawn records got a ring, how many state no radius at all,
-   * how many state one too wide to draw, and the widest ring on the map.
-   *
-   * All of it goes under the toggle, because the rings on their own are
-   * misleading in the directions that matter: a point with no ring hasn't been
-   * shown to be precise, a record whose radius is a whole country is the least
-   * trustworthy one there and the only one with nothing drawn for it, and the
-   * widest ring is usually what you opened this to find.
-   */
-  const uncertaintyCoverage = useMemo(() => {
-    let drawn = 0;
-    let ringed = 0;
-    let tooWide = 0;
-    let largestRing = 0;
-    for (const o of mappedOccurrences) {
-      if (!hasPosition(o)) continue;
-      drawn++;
-      const u = o.properties.coordinateUncertaintyInMeters;
-      if (u == null || !(u > 0)) continue;
-      // Stated, but not drawable — the same test the ring builder applies, so
-      // the count under the toggle can't drift from what's on the map.
-      if (!isDrawableUncertainty(u)) {
-        tooWide++;
-        continue;
-      }
-      ringed++;
-      if (u > largestRing) largestRing = u;
-    }
-    return { drawn, ringed, tooWide, largestRing };
-  }, [mappedOccurrences]);
-
-  /** The coverage above, in words, for under the toggle that draws the rings. */
-  const uncertaintyNote = useMemo(() => {
-    if (!showGbif) return "GBIF's records are hidden — tick them back on to see the rings.";
-    const { drawn, ringed, tooWide, largestRing } = uncertaintyCoverage;
-    if (drawn === 0) return "No records on the map to draw a radius for.";
-    const parts: string[] = [];
-    if (ringed === 0) {
-      parts.push(
-        tooWide > 0
-          ? "None of these records state a radius narrow enough to draw."
-          : "None of these records state a radius."
-      );
-    } else {
-      parts.push(
-        `${ringed.toLocaleString()} of ${drawn.toLocaleString()} drawn records state a radius — the widest is ${formatUncertainty(largestRing)}.`
-      );
-    }
-    if (tooWide > 0) {
-      parts.push(
-        `${tooWide.toLocaleString()} state one over ${formatUncertainty(UNCERTAINTY_RING_MAX_M)} — a locality that size is a point in name only.`
-      );
-    }
-    if (ringed < drawn) {
-      parts.push("A record with no ring isn't a precise one; it's one whose precision nobody recorded.");
-    }
-    return parts.join(" ");
-  }, [showGbif, uncertaintyCoverage]);
+  /** How many drawn records got a ring, and the note under the toggle saying so — see uncertaintyNote. */
+  const uncertaintyNoteText = useMemo(
+    () =>
+      showGbif
+        ? uncertaintyNote(
+            uncertaintyCoverage(
+              mappedOccurrences.filter(hasPosition).map((o) => o.properties.coordinateUncertaintyInMeters)
+            )
+          )
+        : "GBIF's records are hidden — tick them back on to see the rings.",
+    [showGbif, mappedOccurrences]
+  );
 
   // FitBounds helper using map ref
   const fitMapToBbox = useCallback((bbox: [number, number, number, number]) => {
@@ -3060,7 +3004,7 @@ export default function OccurrenceMapRow({
                   onMeasureToggle={() => setMeasure(measure ? null : [])}
                   uncertainty={showUncertainty}
                   onUncertaintyToggle={() => setShowUncertainty((v) => !v)}
-                  uncertaintyNote={uncertaintyNote}
+                  uncertaintyNote={uncertaintyNoteText}
                 >
                   {renderRangeMetrics()}
                 </MapToolsMenu>

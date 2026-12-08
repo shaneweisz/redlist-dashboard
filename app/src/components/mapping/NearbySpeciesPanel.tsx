@@ -141,7 +141,7 @@ const SECTION_ORDER = [
  * the codes on the row say which pressures were ticked, and this says how each
  * was scored and what the assessors wrote about it.
  */
-export function SpeciesDetail({
+function SpeciesDetail({
   assessmentId,
   assessmentYear,
   redListHref,
@@ -418,7 +418,7 @@ export function topThreats(s: NearbySpecies): [string, string, string][] {
  * and printed raw they arrived as "grasshoppers crickets locusts". Anything
  * unknown is at least given capitals rather than its underscores.
  */
-export function taxonLabel(taxonGroup: string): string {
+function taxonLabel(taxonGroup: string): string {
   return (
     findNode(taxonGroup)?.name ??
     TAXON_GROUP_NAMES[taxonGroup] ??
@@ -427,7 +427,7 @@ export function taxonLabel(taxonGroup: string): string {
 }
 
 /** The species' page on iucnredlist.org, where an assessment is read in full. */
-export function redListUrl(s: NearbySpecies): string | null {
+function redListUrl(s: NearbySpecies): string | null {
   if (s.sis_taxon_id == null) return null;
   return s.assessment_id == null
     ? `https://www.iucnredlist.org/species/${s.sis_taxon_id}`

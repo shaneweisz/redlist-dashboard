@@ -26,13 +26,6 @@ export function recordedLevel(records: number, maxRecords: number): 1 | 2 | 3 | 
   return 1;
 }
 
-export const RECORDED_LEVEL_LABELS: Record<1 | 2 | 3 | 4, string> = {
-  4: "Very often recorded here",
-  3: "Often recorded here",
-  2: "Sometimes recorded here",
-  1: "Rarely recorded here",
-};
-
 export type ExploreSort = "recorded" | "threatened" | "name";
 
 export const EXPLORE_SORT_LABELS: Record<ExploreSort, string> = {

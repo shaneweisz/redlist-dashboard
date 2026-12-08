@@ -141,3 +141,77 @@ export function dateToColor(dateNum: number): { stroke: string; fill: string } {
     fill: `hsl(${hue}, 75%, 50%)`,
   };
 }
+
+/**
+ * The colour of the GPS uncertainty rings.
+ *
+ * Slate rather than a hue of its own: the ring isn't another layer to read
+ * against the records, it is the same record drawn at the precision it actually
+ * has, so it should recede behind the dot at its centre. It is drawn over a
+ * white casing because a dark ring alone disappears into the satellite basemap,
+ * which is the basemap you reach for precisely when you are asking whether a
+ * point can be believed.
+ */
+export const UNCERTAINTY_RING_COLOR = "#334155";
+
+export interface UncertaintyCoverage {
+  drawn: number;
+  ringed: number;
+  tooWide: number;
+  largestRing: number;
+}
+
+/**
+ * How many of the drawn records got a ring, how many state no radius at all,
+ * how many state one too wide to draw, and the widest ring on the map — from
+ * each drawn record's stated radius.
+ *
+ * All of it goes under the toggle, because the rings on their own are
+ * misleading in the directions that matter: a point with no ring hasn't been
+ * shown to be precise, a record whose radius is a whole country is the least
+ * trustworthy one there and the only one with nothing drawn for it, and the
+ * widest ring is usually what you opened this to find.
+ */
+export function uncertaintyCoverage(radii: readonly (number | null | undefined)[]): UncertaintyCoverage {
+  let ringed = 0;
+  let tooWide = 0;
+  let largestRing = 0;
+  for (const u of radii) {
+    if (u == null || !(u > 0)) continue;
+    // Stated, but not drawable — the same test the ring builder applies, so
+    // the count under the toggle can't drift from what's on the map.
+    if (!isDrawableUncertainty(u)) {
+      tooWide++;
+      continue;
+    }
+    ringed++;
+    if (u > largestRing) largestRing = u;
+  }
+  return { drawn: radii.length, ringed, tooWide, largestRing };
+}
+
+/** The coverage above, in words, for under the toggle that draws the rings. */
+export function uncertaintyNote({ drawn, ringed, tooWide, largestRing }: UncertaintyCoverage): string {
+  if (drawn === 0) return "No records on the map to draw a radius for.";
+  const parts: string[] = [];
+  if (ringed === 0) {
+    parts.push(
+      tooWide > 0
+        ? "None of these records state a radius narrow enough to draw."
+        : "None of these records state a radius."
+    );
+  } else {
+    parts.push(
+      `${ringed.toLocaleString()} of ${drawn.toLocaleString()} drawn records state a radius — the widest is ${formatUncertainty(largestRing)}.`
+    );
+  }
+  if (tooWide > 0) {
+    parts.push(
+      `${tooWide.toLocaleString()} state one over ${formatUncertainty(UNCERTAINTY_RING_MAX_M)} — a locality that size is a point in name only.`
+    );
+  }
+  if (ringed < drawn) {
+    parts.push("A record with no ring isn't a precise one; it's one whose precision nobody recorded.");
+  }
+  return parts.join(" ");
+}
