@@ -11,6 +11,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import TaxaIcon from "@/components/TaxaIcon";
+import PhotoCredit from "@/components/PhotoCredit";
 import { CATEGORY_COLORS, normalizeCategory } from "@/config/taxa";
 import { useNearbySpeciesResult } from "@/hooks/mapping/useNearbySpeciesResult";
 import { NEARBY_SCOPE_LABELS, nearbyGbifSiteUrl, type NearbySpecies } from "@/lib/mapping/nearby-species";
@@ -716,7 +717,10 @@ function SpeciesSheet({
         className="max-h-[90vh] w-full max-w-md overflow-y-auto overflow-x-hidden rounded-t-2xl bg-white pb-[max(1rem,env(safe-area-inset-bottom))] dark:bg-zinc-900 sm:rounded-2xl"
       >
         <div className="relative">
-          <ChecklistPhoto s={s} large />
+          {/* The site's usual credit: a faint © in the corner that opens the photographer and licence. */}
+          <PhotoCredit credit={image?.attribution ? `${image.attribution} · iNaturalist` : null} className="!block" iconSize={20} iconAlways>
+            <ChecklistPhoto s={s} large />
+          </PhotoCredit>
           <button
             onClick={onClose}
             aria-label="Close"
@@ -726,11 +730,6 @@ function SpeciesSheet({
               <path strokeLinecap="round" d="M6 18L18 6M6 6l12 12" />
             </svg>
           </button>
-          {image?.attribution && (
-            <span className="absolute inset-x-0 bottom-0 truncate bg-gradient-to-t from-black/60 to-transparent px-3 pb-1.5 pt-4 text-[10px] text-white/90">
-              {image.attribution} · iNaturalist
-            </span>
-          )}
         </div>
         <div className="space-y-3 px-4 pt-3">
           <div>
