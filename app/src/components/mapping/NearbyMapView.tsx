@@ -236,8 +236,8 @@ export default function NearbyMapView({
   // opened with, and Threatened is one tap away in the panel.
   const [scope, setScope] = useState<NearbyScope>(initial?.scope ?? initialScope);
 
-  /** Who the current search is about, for the panel's headline. */
-  const [searchFrom, setSearchFrom] = useState<"you" | string | null>(null);
+  /** The place-search name the current search was chosen by, for the panel's headline. */
+  const [searchFrom, setSearchFrom] = useState<string | null>(null);
   /** The protected area the search point is inside, when it is one. */
   const [insideArea, setInsideArea] = useState<{ site: ProtectedArea; ready: GbifGeometry; at: { lat: number; lng: number } } | null>(null);
   /** The results panel's share of the height, which its handle drags. */
@@ -415,7 +415,7 @@ export default function NearbyMapView({
       setPlacePin(null);
       closeCallout();
       askAt(at.lat, at.lng, radiusKm);
-      setSearchFrom("you");
+      setSearchFrom(null);
       // After the results panel has taken its share of the height: flown first,
       // the map shrank under the flight and the ring landed off the bottom.
       setTimeout(() => flyTo(at.lat, at.lng), 50);
@@ -722,7 +722,7 @@ export default function NearbyMapView({
         <button
           onClick={() => {
             askAt(clicked.lat, clicked.lng, radiusKm);
-            setSearchFrom(clicked.name === "Your location" ? "you" : clicked.name);
+            setSearchFrom(clicked.name === "Your location" ? null : clicked.name);
             closeCallout();
           }}
           title={`${SCOPE_NOUN[scope][0].toUpperCase()}${SCOPE_NOUN[scope].slice(1)} with GBIF records within ${radiusKm} km of this point, and the threats their assessments cite`}

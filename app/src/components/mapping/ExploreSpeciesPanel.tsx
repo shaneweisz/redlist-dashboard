@@ -9,8 +9,9 @@
  * usually a visitor's: *what could I see here?* So the answer is shaped for
  * that:
  *
- *  - The headline is the count and the place, in words ("214 species near
- *    you"), not coordinates.
+ *  - The headline is the count in words ("214 species", "in Table Mountain
+ *    National Park", "near Kirstenbosch" for a searched place), not
+ *    coordinates — and never "near you", since the ring can have moved.
  *  - Each species is a card led by its photo and the name people know it by;
  *    the binomial is underneath, the category is spelled out, and how often it
  *    is recorded here is a four-step meter rather than a raw count.
@@ -72,8 +73,12 @@ const EXPLORE_SCOPE_NOUNS: Record<ExploreScope, string> = {
 interface Props {
   lat: number;
   lng: number;
-  /** Where the question was asked from, for the headline: "you", a place name, or nothing. */
-  placeName: "you" | string | null;
+  /**
+   * The place search's name for the point, when it was chosen that way. Not
+   * "you": the ring can be anywhere by the time the list is read, and the
+   * radius line under the headline already says where the search is.
+   */
+  placeName: string | null;
   radiusKm: NearbyRadiusKm;
   onRadiusChange: (km: NearbyRadiusKm) => void;
   /** Searching a protected area's boundary instead of the circle. */
@@ -288,13 +293,7 @@ export default function ExploreSpeciesPanel({
   // it arrives in a link, reads as All here.
   const shownScope: ExploreScope = scope === "threatened" || scope === "unassessed" ? scope : "all";
   const noun = EXPLORE_SCOPE_NOUNS[shownScope];
-  const where = area
-    ? `in ${area.name}`
-    : placeName === "you"
-      ? "near you"
-      : placeName
-        ? `near ${placeName}`
-        : "here";
+  const where = area ? ` in ${area.name}` : placeName ? ` near ${placeName}` : "";
 
   const open = (s: NearbySpecies, el: HTMLElement | null) => {
     const opening = openKey !== s.gbif_species_key;
@@ -321,11 +320,13 @@ export default function ExploreSpeciesPanel({
               {result ? (
                 <>
                   {result.species.length.toLocaleString()}
-                  {result.truncated ? "+" : ""} {noun} {where}
+                  {result.truncated ? "+" : ""} {noun}
+                  {where}
                 </>
               ) : (
                 <>
-                  Finding {noun} {where}…
+                  Finding {noun}
+                  {where}…
                 </>
               )}
             </h2>
