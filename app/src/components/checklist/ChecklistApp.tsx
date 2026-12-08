@@ -24,6 +24,7 @@ import {
   decodeSightings,
   defaultTitle,
   displayName,
+  moveSighting,
   placeFromParams,
   placeParams,
   shareHref,
@@ -165,13 +166,34 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
     [all, list.seen, query, show, sort, group]
   );
 
+  // Every tick and untick can be taken back, exactly: an untick by mistake
+  // would otherwise lose its place in the order, and its time.
+  const [undo, setUndo] = useState<{ prev: Checklist; label: string } | null>(null);
+  useEffect(() => {
+    if (!undo) return;
+    const t = window.setTimeout(() => setUndo(null), 6000);
+    return () => window.clearTimeout(t);
+  }, [undo]);
+  const nameOf = (key: string) => {
+    const s = all.find((x) => x.key === key);
+    return s ? displayName(s) : "species";
+  };
   const tick = (key: string) => {
-    if (!shared) onChange(toggleSeen(list, key, now()));
+    if (shared) return;
+    const was = seenAt.get(key);
+    onChange(toggleSeen(list, key, now()));
+    setUndo({ prev: list, label: was ? `Unticked ${nameOf(key)} (#${was.n})` : `Ticked ${nameOf(key)} (#${list.seen.length + 1})` });
   };
   const add = (s: ChecklistSpecies) => {
-    onChange(addSpecies(list, s, Date.now()));
+    onChange(addSpecies(list, s, now()));
+    setUndo({ prev: list, label: `Added ${displayName(s)}` });
     setQuery("");
   };
+  // Reordering the sightings: their order on its own, nothing else in the way.
+  const [ordering, setOrdering] = useState(false);
+  const editingOrder = ordering && !shared && list.seen.length > 1;
+  const move = (key: string, by: -1 | 1) => onChange(moveSighting(list, key, by, now()));
+  const seenRows = useMemo(() => checklistRows(all, list.seen, { show: "seen", sort: "seen" }), [all, list.seen]);
   const keepCopy = () => {
     const now = Date.now();
     onChange({ ...list, id: newChecklistId(), expected, truncated, created: now, updated: now });
@@ -231,14 +253,25 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
             </span>
           </span>
           {fetched.error && !expected && <span className="text-red-600">Couldn&apos;t load the list</span>}
+          {!shared && list.seen.length > 1 && (
+            <button
+              onClick={() => setOrdering((o) => !o)}
+              aria-pressed={editingOrder}
+              className={`whitespace-nowrap rounded-full px-2.5 py-0.5 text-[13px] ${
+                editingOrder ? "bg-emerald-700 font-medium text-white" : "text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950"
+              }`}
+            >
+              {editingOrder ? "Done" : "Edit order"}
+            </button>
+          )}
         </div>
         <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
           <div className="h-full rounded-full bg-emerald-600 transition-[width]" style={{ width: total ? `${(seenCount / total) * 100}%` : 0 }} />
         </div>
       </div>
 
-      {/* Find, filter, order */}
-      <div className="sticky top-0 z-10 -mx-4 mt-4 space-y-2 border-b border-zinc-100 bg-white/95 px-4 pb-2 pt-2 backdrop-blur dark:border-zinc-800 dark:bg-zinc-900/95">
+      {/* Find, filter, order — none of which applies while the order itself is being edited. */}
+      <div hidden={editingOrder} className="sticky top-0 z-10 -mx-4 mt-4 space-y-2 border-b border-zinc-100 bg-white/95 px-4 pb-2 pt-2 backdrop-blur dark:border-zinc-800 dark:bg-zinc-900/95">
         <div className="relative">
           <svg className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
             <circle cx="11" cy="11" r="7" />
@@ -315,6 +348,12 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
             </li>
           ))}
         </ul>
+      ) : editingOrder ? (
+        <ul className="mt-1 divide-y divide-zinc-100 dark:divide-zinc-800">
+          {seenRows.map((s, i) => (
+            <OrderRow key={s.key} s={s} seen={seenAt.get(s.key)!} first={i === 0} last={i === seenRows.length - 1} onMove={(by) => move(s.key, by)} />
+          ))}
+        </ul>
       ) : (
         <ul className="mt-1 divide-y divide-zinc-100 dark:divide-zinc-800">
           {rows.map((s) => (
@@ -322,11 +361,28 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
           ))}
         </ul>
       )}
-      {expected && rows.length === 0 && !query && (
+      {expected && rows.length === 0 && !query && !editingOrder && (
         <p className="py-10 text-center text-[14px] text-zinc-500">{show === "seen" ? "Nothing ticked yet." : "Nothing left to see — well done."}</p>
       )}
 
-      {!shared && <AddSpecies query={query} known={all} onAdd={add} />}
+      {!shared && !editingOrder && <AddSpecies query={query} known={all} onAdd={add} />}
+
+      {undo && (
+        <div role="status" className="fixed inset-x-0 bottom-5 z-30 flex justify-center px-4">
+          <div className="flex max-w-md items-center gap-3 rounded-full bg-zinc-900 py-2 pl-4 pr-2 text-[13px] text-white shadow-lg dark:bg-zinc-100 dark:text-zinc-900">
+            <span className="truncate">{undo.label}</span>
+            <button
+              onClick={() => {
+                onChange({ ...undo.prev, updated: now() });
+                setUndo(null);
+              }}
+              className="shrink-0 rounded-full px-3 py-1 font-semibold text-emerald-300 hover:bg-white/10 dark:text-emerald-700 dark:hover:bg-black/5"
+            >
+              Undo
+            </button>
+          </div>
+        </div>
+      )}
 
       {expected && (
         <p className="mt-8 text-[12px] leading-relaxed text-zinc-400 dark:text-zinc-500">
@@ -434,6 +490,42 @@ function Row({
             `${compactCount(s.records)} rec.`
           )}
         </span>
+      </button>
+    </li>
+  );
+}
+
+/** A sighting in "Edit order": where it sits, and arrows to move it. */
+function OrderRow({
+  s,
+  seen,
+  first,
+  last,
+  onMove,
+}: {
+  s: ChecklistSpecies;
+  seen: { n: number; at: number };
+  first: boolean;
+  last: boolean;
+  onMove: (by: -1 | 1) => void;
+}) {
+  const arrow = "flex h-8 w-8 items-center justify-center rounded-full border border-zinc-200 text-zinc-600 hover:bg-zinc-50 disabled:opacity-25 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800";
+  return (
+    <li className="flex items-center gap-3 py-2">
+      <span className="w-7 shrink-0 text-center text-[13px] font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">#{seen.n}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-[15px]">{displayName(s)}</span>
+        <span className="block truncate text-[12px] text-zinc-500 dark:text-zinc-400">{when(seen.at)}</span>
+      </span>
+      <button onClick={() => onMove(-1)} disabled={first} aria-label={`Move ${displayName(s)} earlier`} className={arrow}>
+        <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M6 15l6-6 6 6" />
+        </svg>
+      </button>
+      <button onClick={() => onMove(1)} disabled={last} aria-label={`Move ${displayName(s)} later`} className={arrow}>
+        <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M6 9l6 6 6-6" />
+        </svg>
       </button>
     </li>
   );

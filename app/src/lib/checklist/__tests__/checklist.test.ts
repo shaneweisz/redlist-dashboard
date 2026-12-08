@@ -12,6 +12,7 @@ import {
   samePlace,
   shareHref,
   toggleSeen,
+  moveSighting,
   type Checklist,
   type ChecklistSpecies,
 } from "../checklist";
@@ -79,6 +80,13 @@ describe("sightings in the address", () => {
     expect(encoded.length).toBeLessThan(50);
     expect(decodeSightings(encoded)).toEqual(seen);
   });
+  it("keeps each sighting's time when the order was edited out of time order", () => {
+    const seen = [
+      { key: "B", at: Date.UTC(2026, 11, 8, 9, 42) },
+      { key: "A", at: Date.UTC(2026, 11, 8, 9, 15) },
+    ];
+    expect(decodeSightings(encodeSightings(seen))).toEqual(seen);
+  });
   it("shrugs off garbage and repeats", () => {
     expect(decodeSightings("A.zz,A.1,,B")).toEqual([
       { key: "A", at: parseInt("zz", 36) * 60_000 },
@@ -113,6 +121,14 @@ describe("ticking", () => {
     l = toggleSeen(l, "A", 4);
     expect(l.seen.map((s) => s.key)).toEqual(["B", "C"]);
     expect(l.updated).toBe(4);
+  });
+  it("moves a sighting within the order, keeping its time, and stops at the ends", () => {
+    const l = list({ seen: [{ key: "A", at: 1 }, { key: "B", at: 2 }, { key: "C", at: 3 }] });
+    expect(moveSighting(l, "C", -1, 9).seen).toEqual([{ key: "A", at: 1 }, { key: "C", at: 3 }, { key: "B", at: 2 }]);
+    expect(moveSighting(l, "A", 1, 9).seen.map((s) => s.key)).toEqual(["B", "A", "C"]);
+    expect(moveSighting(l, "A", -1, 9)).toBe(l);
+    expect(moveSighting(l, "C", 1, 9)).toBe(l);
+    expect(moveSighting(l, "Z", 1, 9)).toBe(l);
   });
   it("adds an unexpected species once, and ticks it", () => {
     let l = addSpecies(list({ expected: [species("A", 5)] }), species("Z", 0), 1);

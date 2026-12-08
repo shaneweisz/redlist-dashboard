@@ -113,7 +113,8 @@ export function checklistHref(place: ChecklistPlace, title?: string | null): str
 // `seen=` is the sightings in order: each one `<key>.<minutes>`, where the
 // first entry's minutes are since the epoch and every later one's are since the
 // sighting before it, in base 36 — so a day's list costs a few characters a
-// species, not a JSON blob. `add=` is the species added by hand, which the
+// species, not a JSON blob. A step is negative ("-1a") once the order has been
+// edited, since the order is what's kept and each sighting keeps its own time. `add=` is the species added by hand, which the
 // recipient's expected list won't hold: `<key>~<binomial>~<common>~<group>`.
 // Keys never contain `.`, `,` or `~` (GBIF keys are alphanumeric; a hand-added
 // species without one is keyed by its binomial).
@@ -125,7 +126,8 @@ export function encodeSightings(seen: readonly Sighting[]): string {
   return seen
     .map((s) => {
       const m = Math.round(s.at / MINUTE);
-      const out = `${s.key}.${Math.max(0, m - prev).toString(36)}`;
+      // Negative when the order was edited to put a later sighting first.
+      const out = `${s.key}.${(m - prev).toString(36)}`;
       prev = m;
       return out;
     })
@@ -187,6 +189,20 @@ export function toggleSeen(list: Checklist, key: string, now: number): Checklist
   const seen = list.seen.some((s) => s.key === key)
     ? list.seen.filter((s) => s.key !== key)
     : [...list.seen, { key, at: now }];
+  return { ...list, seen, updated: now };
+}
+
+/**
+ * Moves a sighting one place earlier (-1) or later (+1) in the order — for a
+ * tick made in the wrong order. Its time stays its own: the order is what was
+ * wrong, not the clock.
+ */
+export function moveSighting(list: Checklist, key: string, by: -1 | 1, now: number): Checklist {
+  const i = list.seen.findIndex((s) => s.key === key);
+  const j = i + by;
+  if (i < 0 || j < 0 || j >= list.seen.length) return list;
+  const seen = [...list.seen];
+  [seen[i], seen[j]] = [seen[j], seen[i]];
   return { ...list, seen, updated: now };
 }
 
