@@ -26,6 +26,8 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { checklistHref } from "@/lib/checklist/checklist";
 import { CATEGORY_COLORS, normalizeCategory } from "@/config/taxa";
 import TaxaIcon from "@/components/TaxaIcon";
 import ScopedRedListAssessments from "@/components/redlist/ScopedRedListAssessments";
@@ -354,16 +356,27 @@ export default function ExploreSpeciesPanel({
                 </label>
               )}
               {result && (
-                <span title={`${result.totalRecords.toLocaleString()} GBIF records in this search`}>
+                <span className="max-sm:hidden" title={`${result.totalRecords.toLocaleString()} GBIF records in this search`}>
                   · {compactCount(result.totalRecords)} records
                 </span>
               )}
               {loading && !error && <Spinner />}
+              {/* The same list, the whole of it, as something to tick off. */}
+              <Link
+                href={checklistHref({ lat, lng, radiusKm, wkt: area?.wkt, scope: shownScope }, area?.name ?? placeName)}
+                title="Open this list as a checklist to tick off what you see"
+                className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-full border border-zinc-200 px-2 py-0.5 text-[12px] font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-600 dark:text-zinc-200 dark:hover:bg-zinc-700"
+              >
+                <svg className="h-3.5 w-3.5 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2" />
+                </svg>
+                Checklist
+              </Link>
               {/* A sort icon on a phone, with the native list behind it; the
                   current order named from tablet width up. */}
               <label
                 title={`Sort: ${EXPLORE_SORT_LABELS[sort]}`}
-                className="relative ml-auto inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-white px-1.5 py-0.5 text-[12px] text-zinc-700 dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-100"
+                className="relative inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-white px-1.5 py-0.5 text-[12px] text-zinc-700 dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-100"
               >
                 <svg className="h-3.5 w-3.5 text-zinc-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M7 4v16m0 0l-3-3m3 3l3-3M17 20V4m0 0l-3 3m3-3l3 3" />

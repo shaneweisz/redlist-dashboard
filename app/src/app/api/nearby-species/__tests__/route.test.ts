@@ -1,0 +1,76 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { NextRequest } from "next/server";
+
+vi.mock("@/lib/data/species-duckdb", () => ({
+  getAssessedByGbifKeys: async () => [],
+  getUnassessedByGbifKeys: async (keys: string[]) =>
+    keys.map((k) => ({ gbif_species_key: k, scientific_name: `Sp ${k}`, common_name: null, taxon_group: "Aves", class_name: null })),
+}));
+vi.mock("@/lib/data/occurrence-taxa", () => ({
+  ownersOfSpeciesKeys: async () => new Map(),
+  creditToOwners: (byKey: Map<string, number>) => byKey,
+}));
+
+const { GET } = await import("../route");
+
+const facet = (from: number, n: number) => ({
+  count: 1,
+  facets: [{ counts: Array.from({ length: n }, (_, i) => ({ name: `K${from + i}`, count: 10_000 - from - i })) }],
+});
+const call = (limit?: number) =>
+  GET(new NextRequest(`http://localhost/api/nearby-species?lat=0&lng=0&radiusKm=10&scope=all${limit ? `&limit=${limit}` : ""}`));
+
+/** Answers GBIF: `pages` facet sizes by offset; `fail` offsets error. */
+function gbif(pages: Record<number, number>, fail: number[] = []) {
+  const asked: string[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) => {
+      const u = new URL(url);
+      if (!u.searchParams.get("facet")) return Response.json({ count: 123 });
+      const offset = Number(u.searchParams.get("facetOffset") ?? 0);
+      asked.push(String(offset));
+      if (fail.includes(offset)) return new Response("no", { status: 500 });
+      return Response.json(facet(offset, pages[offset] ?? 0));
+    })
+  );
+  return asked;
+}
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe("/api/nearby-species checklist paging", () => {
+  it("asks for one page when the first isn't full", async () => {
+    const asked = gbif({ 0: 200 });
+    const body = await (await call(5000)).json();
+    expect(asked).toEqual(["0"]);
+    expect(body.species).toHaveLength(200);
+    expect(body.truncated).toBe(false);
+  });
+
+  it("asks for the rest when the first is full, and joins them", async () => {
+    const asked = gbif({ 0: 1000, 1000: 1000, 2000: 300 });
+    const body = await (await call(5000)).json();
+    expect(asked.sort()).toEqual(["0", "1000", "2000", "3000", "4000"]);
+    expect(body.species).toHaveLength(2300);
+    expect(body.truncated).toBe(false);
+  });
+
+  it("keeps what it has when a later page fails, marked as cut short", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    gbif({ 0: 1000, 1000: 1000, 2000: 300 }, [2000]);
+    const res = await call(5000);
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.species).toHaveLength(2000);
+    expect(body.truncated).toBe(true);
+  }, 20_000);
+
+  it("leaves the panel's request at one page of 300", async () => {
+    const asked = gbif({ 0: 300 });
+    const body = await (await call()).json();
+    expect(asked).toEqual(["0"]);
+    expect(body.truncated).toBe(true);
+  });
+});

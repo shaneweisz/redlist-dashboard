@@ -11,6 +11,8 @@
 export type InatThumbnail = { squareUrl: string | null; mediumUrl: string | null; attribution?: string | null } | null;
 
 const cache = new Map<string, InatThumbnail>();
+/** iNaturalist's id for the name, when the lookup matched one — for linking to its page. */
+const taxonIds = new Map<string, number | null>();
 const inFlight = new Map<string, Promise<InatThumbnail>>();
 
 /**
@@ -47,6 +49,11 @@ export function cachedThumbnail(name: string, opts?: { anyRank?: boolean }): Ina
   return cache.get(opts?.anyRank ? `any:${name}` : name);
 }
 
+/** iNaturalist's taxon id for a species name, once its photo has been looked up. */
+export function cachedInatTaxonId(name: string): number | null | undefined {
+  return taxonIds.get(name);
+}
+
 /** anyRank: look up a higher taxon (order, class...) rather than a species. */
 export function loadThumbnail(name: string, opts?: { anyRank?: boolean }): Promise<InatThumbnail> {
   const key = opts?.anyRank ? `any:${name}` : name;
@@ -59,6 +66,7 @@ export function loadThumbnail(name: string, opts?: { anyRank?: boolean }): Promi
     .then((r) => (r.ok ? r.json() : { inatDefaultImage: null }))
     .then((body) => {
       const image = (body?.inatDefaultImage ?? null) as InatThumbnail;
+      taxonIds.set(key, typeof body?.inatTaxonId === "number" ? body.inatTaxonId : null);
       cache.set(key, image);
       return image;
     })

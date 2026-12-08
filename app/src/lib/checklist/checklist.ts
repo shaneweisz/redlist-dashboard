@@ -1,0 +1,280 @@
+/**
+ * A species checklist for a place: the species GBIF has records for there,
+ * which you tick off as you see them.
+ *
+ * There is no account behind it. A checklist lives in this browser's
+ * localStorage, and is shared as a link: the place (so the recipient's page
+ * asks for the same expected list), and optionally the sightings, compactly
+ * encoded in the address. A link is the whole of it, so sharing works the same
+ * for someone signed in or not, and nothing about a holiday is stored
+ * anywhere but the phone it was ticked on.
+ *
+ * Pure functions only — the page (components/checklist) does the storage
+ * and the fetching through these.
+ */
+import { parseScope, snapRadiusKm, type NearbyRadiusKm, type NearbyScope } from "@/lib/mapping/nearby-species";
+
+/** Where a checklist's expected species come from: a circle, or a boundary. */
+export interface ChecklistPlace {
+  lat: number;
+  lng: number;
+  radiusKm: NearbyRadiusKm;
+  /** A protected area's boundary, as prepared for GBIF (see gbif-geometry). */
+  wkt?: string;
+  scope: NearbyScope;
+}
+
+/** One expected species, slimmed to what a checklist row shows. */
+export interface ChecklistSpecies {
+  /** GBIF species key, or `name:<binomial>` for an added species GBIF has no key for. */
+  key: string;
+  name: string;
+  common: string | null;
+  taxonGroup: string;
+  category: string;
+  /** GBIF records in the place; 0 for a species added by hand. */
+  records: number;
+}
+
+export interface Sighting {
+  key: string;
+  /** When it was ticked, ms since the epoch. */
+  at: number;
+}
+
+export interface Checklist {
+  id: string;
+  title: string;
+  place: ChecklistPlace;
+  /** In the order they were seen. */
+  seen: Sighting[];
+  /** Species ticked that weren't on the expected list. */
+  added: ChecklistSpecies[];
+  /**
+   * The expected list as it was first fetched — kept so the list doesn't shift
+   * under a half-finished holiday as GBIF gains records, and so it opens
+   * without a signal.
+   */
+  expected: ChecklistSpecies[] | null;
+  /** How many `expected` holds — kept beside it, so a list of checklists needn't read the lists. */
+  expectedCount?: number;
+  /** Whether `expected` is only the commonest, the search having hit its limit. */
+  truncated: boolean;
+  created: number;
+  updated: number;
+}
+
+// ── The address ─────────────────────────────────────────────────────────────
+
+/** `?lat=&lng=&r=&scope=&area=&name=` → the place, or null when there isn't one. */
+export function placeFromParams(sp: URLSearchParams): ChecklistPlace | null {
+  const lat = Number(sp.get("lat"));
+  const lng = Number(sp.get("lng"));
+  if (!sp.get("lat") || !sp.get("lng") || !Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  if (Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
+  const wkt = sp.get("area") || undefined;
+  return {
+    lat: Number(lat.toFixed(3)),
+    lng: Number(lng.toFixed(3)),
+    radiusKm: snapRadiusKm(sp.get("r")),
+    ...(wkt ? { wkt } : {}),
+    // No scope is everything, as on the map.
+    scope: sp.get("scope") ? parseScope(sp.get("scope")) : "all",
+  };
+}
+
+export function placeParams(place: ChecklistPlace): URLSearchParams {
+  const p = new URLSearchParams({ lat: place.lat.toFixed(3), lng: place.lng.toFixed(3) });
+  if (place.wkt) p.set("area", place.wkt);
+  else p.set("r", String(place.radiusKm));
+  if (place.scope !== "all") p.set("scope", place.scope);
+  return p;
+}
+
+/** Two places that would ask for the same expected list. */
+export const samePlace = (a: ChecklistPlace, b: ChecklistPlace) =>
+  placeParams(a).toString() === placeParams(b).toString();
+
+/** "Around 33.963° S, 18.404° E" — a title for a place nobody named. */
+export function defaultTitle(place: ChecklistPlace): string {
+  const lat = `${Math.abs(place.lat).toFixed(3)}° ${place.lat < 0 ? "S" : "N"}`;
+  const lng = `${Math.abs(place.lng).toFixed(3)}° ${place.lng < 0 ? "W" : "E"}`;
+  // The radius is in the line under the title already.
+  return `${place.wkt ? "Area at" : "Around"} ${lat}, ${lng}`;
+}
+
+/** The link that opens a checklist for a place, from the map. */
+export function checklistHref(place: ChecklistPlace, title?: string | null): string {
+  const p = placeParams(place);
+  if (title) p.set("name", title);
+  return `/checklist?${p}`;
+}
+
+// ── Sharing sightings ───────────────────────────────────────────────────────
+//
+// `seen=` is the sightings in order: each one `<key>.<minutes>`, where the
+// first entry's minutes are since the epoch and every later one's are since the
+// sighting before it, in base 36 — so a day's list costs a few characters a
+// species, not a JSON blob. A step is negative ("-1a") once the order has been
+// edited, since the order is what's kept and each sighting keeps its own time.
+//
+// `add=` names every species seen: `<key>~<binomial>~<common>~<group>~<category>~<records>`.
+// The recipient's page fetches the expected list afresh, and it needn't hold
+// everything the sender's did — GBIF moves on, a long list's cut-off moves
+// with it, and species added by hand were never on it — so a sighting the
+// link only gave a key for could be counted but never shown.
+// Keys never contain `.`, `,` or `~` (GBIF keys are alphanumeric; a hand-added
+// species without one is keyed by its binomial).
+
+const MINUTE = 60_000;
+
+export function encodeSightings(seen: readonly Sighting[]): string {
+  let prev = 0;
+  return seen
+    .map((s) => {
+      const m = Math.round(s.at / MINUTE);
+      // Negative when the order was edited to put a later sighting first.
+      const out = `${s.key}.${(m - prev).toString(36)}`;
+      prev = m;
+      return out;
+    })
+    .join(",");
+}
+
+export function decodeSightings(value: string | null): Sighting[] {
+  if (!value) return [];
+  const out: Sighting[] = [];
+  const keys = new Set<string>();
+  let prev = 0;
+  for (const part of value.split(",")) {
+    const dot = part.lastIndexOf(".");
+    const key = dot > 0 ? part.slice(0, dot) : part;
+    const delta = dot > 0 ? parseInt(part.slice(dot + 1), 36) : NaN;
+    // The step counts even for an entry that's dropped: every later time is
+    // relative to it.
+    prev = Number.isFinite(delta) ? prev + delta : prev;
+    if (!key || keys.has(key)) continue;
+    keys.add(key);
+    out.push({ key, at: prev * MINUTE });
+  }
+  return out;
+}
+
+const clean = (s: string) => s.replace(/[~,]/g, " ").trim();
+
+export function encodeAdded(species: readonly ChecklistSpecies[]): string {
+  return species
+    .map((s) => [s.key, s.name, s.common ?? "", s.taxonGroup, s.category, String(s.records || "")].map(clean).join("~"))
+    .join(",");
+}
+
+export function decodeAdded(value: string | null): ChecklistSpecies[] {
+  if (!value) return [];
+  return value.split(",").flatMap((part) => {
+    const [key, name, common, taxonGroup, category, records] = part.split("~");
+    if (!key || !name) return [];
+    const n = Number(records);
+    return [
+      { key, name, common: common || null, taxonGroup: taxonGroup ?? "", category: category || "NE", records: Number.isFinite(n) && n > 0 ? n : 0 },
+    ];
+  });
+}
+
+/**
+ * The link to share: the place and its title always; the sightings only when
+ * asked to share them, so "send my mum the same list" and "show her what I
+ * saw" are both one tap.
+ */
+export function shareHref(origin: string, list: Checklist, withSightings: boolean): string {
+  const p = placeParams(list.place);
+  p.set("name", list.title);
+  if (withSightings && list.seen.length) {
+    const known = new Map([...(list.expected ?? []), ...list.added].map((s) => [s.key, s]));
+    // Only what can be named: a sighting this list can't show can't be shared either.
+    const seen = list.seen.filter((s) => known.has(s.key));
+    p.set("seen", encodeSightings(seen));
+    if (seen.length) p.set("add", encodeAdded(seen.map((s) => known.get(s.key)!)));
+  }
+  return `${origin}/checklist?${p}`;
+}
+
+// ── Ticking ─────────────────────────────────────────────────────────────────
+
+/** Seen ↔ not seen. Unticking drops it from the order; ticking puts it last. */
+export function toggleSeen(list: Checklist, key: string, now: number): Checklist {
+  const seen = list.seen.some((s) => s.key === key)
+    ? list.seen.filter((s) => s.key !== key)
+    : [...list.seen, { key, at: now }];
+  return { ...list, seen, updated: now };
+}
+
+/**
+ * Moves a sighting one place earlier (-1) or later (+1) in the order — for a
+ * tick made in the wrong order. Its time stays its own: the order is what was
+ * wrong, not the clock.
+ */
+export function moveSighting(
+  list: Checklist,
+  key: string,
+  by: -1 | 1,
+  now: number,
+  /** Which sightings are on screen: a move skips over any that aren't. */
+  shown: (key: string) => boolean = () => true
+): Checklist {
+  const i = list.seen.findIndex((s) => s.key === key);
+  if (i < 0) return list;
+  let j = i + by;
+  while (j >= 0 && j < list.seen.length && !shown(list.seen[j].key)) j += by;
+  if (j < 0 || j >= list.seen.length) return list;
+  const seen = [...list.seen];
+  [seen[i], seen[j]] = [seen[j], seen[i]];
+  return { ...list, seen, updated: now };
+}
+
+/** A species that wasn't expected, added and ticked in one go. */
+export function addSpecies(list: Checklist, species: ChecklistSpecies, now: number): Checklist {
+  const known = list.added.some((a) => a.key === species.key) || list.expected?.some((e) => e.key === species.key);
+  const added = known ? list.added : [...list.added, species];
+  const seen = list.seen.some((s) => s.key === species.key) ? list.seen : [...list.seen, { key: species.key, at: now }];
+  return { ...list, added, seen, updated: now };
+}
+
+// ── Reading the list ────────────────────────────────────────────────────────
+
+export type ChecklistSort = "records" | "name" | "seen";
+
+export const CHECKLIST_SORT_LABELS: Record<ChecklistSort, string> = {
+  records: "Most recorded",
+  name: "A–Z",
+  seen: "Order seen",
+};
+
+export const displayName = (s: Pick<ChecklistSpecies, "common" | "name">) => s.common?.trim() || s.name;
+
+/**
+ * The rows to show: expected and added together, narrowed by a search and a
+ * filter, in the order asked for. "Order seen" puts the sightings first, in
+ * the order they happened, and the rest after them by records.
+ */
+export function checklistRows(
+  species: readonly ChecklistSpecies[],
+  seen: readonly Sighting[],
+  opts: { query?: string; show?: "all" | "seen" | "unseen"; sort: ChecklistSort; group?: (s: ChecklistSpecies) => boolean }
+): ChecklistSpecies[] {
+  const order = new Map(seen.map((s, i) => [s.key, i]));
+  const q = opts.query?.trim().toLowerCase();
+  const rows = species.filter(
+    (s) =>
+      (!q || s.name.toLowerCase().includes(q) || (s.common?.toLowerCase().includes(q) ?? false)) &&
+      (opts.show !== "seen" || order.has(s.key)) &&
+      (opts.show !== "unseen" || !order.has(s.key)) &&
+      (!opts.group || opts.group(s))
+  );
+  const byRecords = (a: ChecklistSpecies, b: ChecklistSpecies) =>
+    b.records - a.records || displayName(a).localeCompare(displayName(b));
+  if (opts.sort === "name") rows.sort((a, b) => displayName(a).localeCompare(displayName(b)));
+  else if (opts.sort === "seen")
+    rows.sort((a, b) => (order.get(a.key) ?? Infinity) - (order.get(b.key) ?? Infinity) || byRecords(a, b));
+  else rows.sort(byRecords);
+  return rows;
+}
