@@ -31,7 +31,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import type { MapRef, MapLayerMouseEvent } from "react-map-gl/maplibre";
-import NearbySpeciesPanel from "@/components/mapping/NearbySpeciesPanel";
+import ExploreSpeciesPanel from "@/components/mapping/ExploreSpeciesPanel";
 import { Layer, MapGL, MapLayerSlots, MapLibreMarker, ScaleControl, Source } from "./map-gl";
 import {
   MyLocationMarker,
@@ -40,7 +40,16 @@ import {
   nearbyPointsLayerId,
   nearbyRingGrabLayerId,
 } from "./NearbyLayers";
-import { BasemapPicker, LocateButton } from "./MapCornerControls";
+import { BasemapPicker, LocateButton, LocateNotice } from "./MapCornerControls";
+import MapToolsMenu from "./MapToolsMenu";
+import {
+  buildUncertaintyRings,
+  UNCERTAINTY_RING_COLOR,
+  uncertaintyCoverage,
+  uncertaintyNote,
+} from "@/lib/mapping/occurrence-style";
+import { useLocate } from "@/hooks/mapping/useLocate";
+import { locationAlreadyGranted } from "@/lib/mapping/locate";
 import { useNearbyPoints } from "@/hooks/mapping/useNearbyPoints";
 import { assignPickedColors, nearbyPointsCollection, type NearbyLayerRequest } from "@/lib/mapping/nearby-layers";
 import { beginRadiusDrag } from "@/lib/mapping/radius-drag";
@@ -56,7 +65,7 @@ import { nearbyPointFields } from "@/lib/mapping/nearby-point-fields";
 import { ELEVATION_ATTRIBUTION, elevationAt, formatElevation } from "@/lib/mapping/elevation";
 import { GEOCODER_ATTRIBUTION, type Place } from "@/lib/mapping/geocode";
 import { geometryForGbif, type GbifGeometry } from "@/lib/mapping/gbif-geometry";
-import type { ProtectedArea } from "@/lib/mapping/protected-areas";
+import { identifyProtectedAreas, type ProtectedArea } from "@/lib/mapping/protected-areas";
 import {
   NEARBY_RADIUS_DEFAULT,
   type NearbyScope,
@@ -125,14 +134,6 @@ const WORLD_VIEW = { longitude: 10, latitude: 25, zoom: 1.4 };
  */
 const PLACE_ZOOM = 9;
 
-/** A real fix is worth waiting ten seconds for; a minute-old one is not stale
- *  for a question asked at 10 km and up. */
-const GEOLOCATION_OPTIONS: PositionOptions = {
-  enableHighAccuracy: true,
-  timeout: 10000,
-  maximumAge: 60000,
-};
-
 /**
  * How finely WDPA is asked to draw a boundary here, in degrees (about 22 m).
  *
@@ -167,6 +168,7 @@ const snapToGrid = (degrees: number) => Number(degrees.toFixed(SEARCH_GRID_DECIM
 const SCOPE_NOUN: Record<NearbyScope, string> = {
   threatened: "threatened species",
   assessed: "assessed species",
+  unassessed: "not-evaluated species",
   all: "species",
 };
 
@@ -202,11 +204,19 @@ const SearchIcon = () => (
 export default function NearbyMapView({
   /** A point in the URL, so a search can be linked to. */
   initial,
+  nearMe = false,
+  initialScope = "all",
 }: {
   initial: { lat: number; lng: number; radiusKm: NearbyRadiusKm; scope: NearbyScope } | null;
+  /** Opened as /mapping?near=me: find the reader and search around them straight away. */
+  nearMe?: boolean;
+  /** The scope in the address when it names no point. */
+  initialScope?: NearbyScope;
 }) {
   const mapRef = useRef<MapRef | null>(null);
-  const [basemap, setBasemap] = useState<BasemapKey>("streets");
+  // Satellite with place names: what is actually on the ground is the point
+  // of asking about a place, and the labels keep it findable.
+  const [basemap, setBasemap] = useState<BasemapKey>("hybrid");
   const [basemapOpen, setBasemapOpen] = useState(false);
 
   /**
@@ -221,19 +231,43 @@ export default function NearbyMapView({
 
   /** The question on screen: null until one has been asked. */
   const [search, setSearch] = useState<Search | null>(initial);
+  const searchRef = useRef(search);
+  useEffect(() => {
+    searchRef.current = search;
+  }, [search]);
   /** The radius the next search will use, which the panel also edits. */
   const [radiusKm, setRadiusKm] = useState<NearbyRadiusKm>(initial?.radiusKm ?? NEARBY_RADIUS_DEFAULT);
 
   /** How much of what is here to ask about — see NEARBY_SCOPES. */
-  const [scope, setScope] = useState<NearbyScope>(initial?.scope ?? "threatened");
+  // Everything first: "what could I see here" is the question this map is
+  // opened with, and Threatened is one tap away in the panel.
+  const [scope, setScope] = useState<NearbyScope>(initial?.scope ?? initialScope);
 
-  const [locating, setLocating] = useState<"idle" | "asking" | "denied">("idle");
+  /** The place-search name the current search was chosen by, for the panel's headline. */
+  const [searchFrom, setSearchFrom] = useState<string | null>(null);
+  /** The protected area the search point is inside, when it is one. */
+  const [insideArea, setInsideArea] = useState<{ site: ProtectedArea; ready: GbifGeometry; at: { lat: number; lng: number } } | null>(null);
+  /** The results panel's share of the height, which its handle drags. */
+  // More of a phone's height to the list: the map there is for orientation,
+  // the list is what's being read.
+  const [panelFrac, setPanelFrac] = useState(() => (window.innerWidth < 640 ? 0.6 : 0.5));
+  const layoutRef = useRef<HTMLDivElement>(null);
+  /** Touch screens are tapped, not clicked — and the help line should say so. */
+  // The view is client-only (ssr: false), so the media query can be read up front.
+  const [coarse] = useState(() => window.matchMedia("(pointer: coarse)").matches);
+
+  const locator = useLocate();
+  const locateMe = locator.locate;
   const [myLocation, setMyLocation] = useState<{ lat: number; lng: number } | null>(null);
   /** Where a place search landed, marked so it can be compared with the ring. */
   const [placePin, setPlacePin] = useState<Place | null>(null);
   const [previewPlace, setPreviewPlace] = useState<Place | null>(null);
   /** The point the callout is about, until it is searched or put away. */
   const [clicked, setClicked] = useState<Clicked | null>(null);
+  const clickedRef = useRef(clicked);
+  useEffect(() => {
+    clickedRef.current = clicked;
+  }, [clicked]);
   const elevationQueryId = useRef(0);
 
   const [picked, setPicked] = useState<Picked[]>([]);
@@ -366,25 +400,105 @@ export default function NearbyMapView({
    * look around your own area first — at the protected areas near you, say —
    * and the search is one click away in the callout it opens.
    */
-  const goToMe = useCallback(() => {
-    if (!navigator.geolocation) {
-      setLocating("denied");
+  const goToMe = useCallback(async () => {
+    const at = await locateMe();
+    if (!at) return;
+    setMyLocation({ lat: at.lat, lng: at.lng });
+    setPlacePin(null);
+    flyTo(at.lat, at.lng);
+    openAt(at.lng, at.lat, "Your location");
+  }, [flyTo, openAt, locateMe]);
+
+  /**
+   * "What's threatened around me", in one tap — the question most people open
+   * the map with, and on a phone the hardest to reach: find the crosshair,
+   * wait, find the callout, tap its row. Unlike the corner button this one is
+   * *named* for the search, so doing it on arrival is what it promises.
+   */
+  /** Takes the search to a fix: centre, marker, headline, and the map after the panel has opened. */
+  const searchAtFix = useCallback(
+    (at: { lat: number; lng: number }) => {
+      setMyLocation({ lat: at.lat, lng: at.lng });
+      setPlacePin(null);
+      closeCallout();
+      askAt(at.lat, at.lng, radiusKm);
+      setSearchFrom(null);
+      // After the results panel has taken its share of the height: flown first,
+      // the map shrank under the flight and the ring landed off the bottom.
+      setTimeout(() => flyTo(at.lat, at.lng), 50);
+    },
+    [flyTo, askAt, closeCallout, radiusKm]
+  );
+
+  const searchNearMe = useCallback(async () => {
+    const at = await locateMe();
+    if (at) searchAtFix(at);
+  }, [locateMe, searchAtFix]);
+
+  /**
+   * Someone who has already let this site see their location is taken there on
+   * arrival: no prompt is shown, since the browser only answers silently once
+   * permission is granted. Anyone else opens on the world and is asked only
+   * when they press something.
+   */
+  const startedNearMe = useRef(false);
+  useEffect(() => {
+    if (initial || startedNearMe.current) return;
+    startedNearMe.current = true;
+    // Asked for by the address itself — a bookmark or a home-screen icon —
+    // so the prompt is what the reader came for.
+    if (nearMe) {
+      searchNearMe();
       return;
     }
-    setLocating("asking");
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setLocating("idle");
-        const { latitude: lat, longitude: lng } = pos.coords;
-        setMyLocation({ lat, lng });
-        setPlacePin(null);
-        flyTo(lat, lng);
-        openAt(lng, lat, "Your location");
+    locationAlreadyGranted().then((granted) => {
+      if (!granted) return;
+      locateMe().then((at) => {
+        // Not if the reader has already gone somewhere in the meantime.
+        if (!at || clickedRef.current || searchRef.current) return;
+        searchAtFix(at);
+      });
+    });
+  }, [initial, nearMe, searchNearMe, searchAtFix, locateMe]);
+
+  /**
+   * Is the search point inside a protected area? Asked of WDPA for every circle
+   * search, whatever the overlay shows, so the panel can offer "just in this
+   * park" — the question a visitor standing in one actually has. The extent is
+   * a small box around the point rather than the map's, so the answer doesn't
+   * depend on how far out the map happened to be when it was asked.
+   */
+  useEffect(() => {
+    if (!search || area) return;
+    const controller = new AbortController();
+    const d = 0.02;
+    identifyProtectedAreas(
+      {
+        lng: search.lng,
+        lat: search.lat,
+        bounds: [search.lng - d, search.lat - d, search.lng + d, search.lat + d],
+        width: 400,
+        height: 400,
+        tolerance: 1,
+        maxAllowableOffset: SEARCH_BOUNDARY_OFFSET,
       },
-      () => setLocating("denied"),
-      GEOLOCATION_OPTIONS
-    );
-  }, [flyTo, openAt]);
+      controller.signal
+    )
+      .then((areas) => {
+        for (const site of areas) {
+          if (!site.geometry) continue;
+          const ready = geometryForGbif(site.geometry, { baseUrlBytes: 400, focus: [search.lng, search.lat] });
+          if (ready) {
+            setInsideArea({ site, ready, at: { lat: search.lat, lng: search.lng } });
+            return;
+          }
+        }
+      })
+      .catch(() => {});
+    return () => controller.abort();
+    // The point and whether it's a circle are the question; the rest of `search` (radius) isn't.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search?.lat, search?.lng, area]);
 
   /**
    * A link that carries its own coordinates already named a place, so it opens
@@ -404,7 +518,10 @@ export default function NearbyMapView({
       url.searchParams.set("lat", search.lat.toFixed(5));
       url.searchParams.set("lng", search.lng.toFixed(5));
       url.searchParams.set("r", String(search.radiusKm));
-      if (scope === "threatened") url.searchParams.delete("scope");
+      // Answered: the address is now the point, and reloading it should show
+      // this search rather than ask for a location again.
+      url.searchParams.delete("near");
+      if (scope === "all") url.searchParams.delete("scope");
       else url.searchParams.set("scope", scope);
     } else {
       url.searchParams.delete("lat");
@@ -449,6 +566,33 @@ export default function NearbyMapView({
         : [],
     }),
     [search, area]
+  );
+
+  /** The species map's GPS uncertainty rings, for the records drawn here. */
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const [showUncertainty, setShowUncertainty] = useState(false);
+  const drawnPoints = useMemo(
+    () => (search ? picked.flatMap((p) => points[pointsKey(ground, p.key)]?.points ?? []) : []),
+    [search, picked, points, ground]
+  );
+  const uncertaintyRings = useMemo(
+    () =>
+      showUncertainty
+        ? buildUncertaintyRings(
+            drawnPoints.map((pt) => ({
+              geometry: { type: "Point" as const, coordinates: [pt.lng, pt.lat] },
+              properties: { gbifID: pt.gbifID, coordinateUncertaintyInMeters: pt.uncertaintyMetres },
+            }))
+          )
+        : null,
+    [showUncertainty, drawnPoints]
+  );
+  const uncertaintyNoteText = useMemo(
+    () =>
+      picked.length === 0
+        ? "Open a species in the list to draw its records, then their rings."
+        : uncertaintyNote(uncertaintyCoverage(drawnPoints.map((pt) => pt.uncertaintyMetres))),
+    [picked.length, drawnPoints]
   );
 
   const pointsGeoJson = useMemo<GeoJSON.FeatureCollection>(
@@ -534,7 +678,22 @@ export default function NearbyMapView({
       // A marker's own click is not the map's: MapLibre listens on the whole
       // container, so a click on the place pin reaches here too.
       if ((e.originalEvent?.target as HTMLElement | null)?.closest(".maplibregl-marker")) return;
-      const hits = (e.features ?? []).filter((f) => String(f.layer?.id ?? "") === POINTS_LAYER);
+      // A finger is not a cursor: MapLibre only reports features under the
+      // exact pixel tapped, and on a phone that missed a 5px dot nearly every
+      // time, so the tap fell through to "ask about this spot". The records are
+      // looked for in a fingertip-sized box around the tap instead (a few px
+      // with a mouse, where the pointer is already precise).
+      const slop = coarse ? 14 : 3;
+      const map = mapRef.current?.getMap();
+      const hits = map?.getLayer(POINTS_LAYER)
+        ? map.queryRenderedFeatures(
+            [
+              [e.point.x - slop, e.point.y - slop],
+              [e.point.x + slop, e.point.y + slop],
+            ],
+            { layers: [POINTS_LAYER] }
+          )
+        : (e.features ?? []).filter((f) => String(f.layer?.id ?? "") === POINTS_LAYER);
       if (hits.length) {
         const group = groupNearbyFeatures(hits, pointsRef.current);
         if (group.length) {
@@ -551,7 +710,7 @@ export default function NearbyMapView({
       setPlacePin(null);
       openAt(e.lngLat.lng, e.lngLat.lat);
     },
-    [openAt]
+    [openAt, coarse]
   );
 
   const goToPlace = useCallback(
@@ -612,6 +771,7 @@ export default function NearbyMapView({
         <button
           onClick={() => {
             askAt(clicked.lat, clicked.lng, radiusKm);
+            setSearchFrom(clicked.name === "Your location" ? null : clicked.name);
             closeCallout();
           }}
           title={`${SCOPE_NOUN[scope][0].toUpperCase()}${SCOPE_NOUN[scope].slice(1)} with GBIF records within ${radiusKm} km of this point, and the threats their assessments cite`}
@@ -626,7 +786,7 @@ export default function NearbyMapView({
   } : null;
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-2 p-2">
+    <div ref={layoutRef} className="flex h-full min-h-0 flex-col gap-2 p-2">
       {/* The toolbar above the map, as on the species map: the overlays live
           here rather than as buttons on the map they describe. */}
       <div className="relative flex flex-wrap items-center gap-2">
@@ -657,8 +817,10 @@ export default function NearbyMapView({
             </div>
           )}
         </div>
-        <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
-          Click anywhere on the map to see what&apos;s there and show nearby {SCOPE_NOUN[scope]}.
+        {/* Once a search is up the list says what to do next, and on a phone
+            this line is height the list could use. */}
+        <span className={`text-[11px] text-zinc-500 dark:text-zinc-400 ${search ? "max-sm:hidden" : ""}`}>
+          {coarse ? "Tap" : "Click"} anywhere on the map to see what&apos;s there and the species recorded nearby.
         </span>
       </div>
 
@@ -712,6 +874,33 @@ export default function NearbyMapView({
           }}
         >
           <ScaleControl position="bottom-right" />
+          {/* The species map's tools button, with the one tool that applies
+              here: each drawn record's stated GPS uncertainty, as a ring. */}
+          {search && (
+            <MapToolsMenu
+              open={toolsOpen}
+              onToggle={() => setToolsOpen((v) => !v)}
+              uncertainty={showUncertainty}
+              onUncertaintyToggle={() => setShowUncertainty((v) => !v)}
+              uncertaintyNote={uncertaintyNoteText}
+            />
+          )}
+          {uncertaintyRings && (
+            <Source id="nearby-uncertainty" type="geojson" data={uncertaintyRings}>
+              <Layer
+                id="nearby-uncertainty-casing"
+                beforeId={slotId("uncertainty", PANEL)}
+                type="line"
+                paint={{ "line-color": "#ffffff", "line-width": 3, "line-opacity": 0.5 }}
+              />
+              <Layer
+                id="nearby-uncertainty-line"
+                beforeId={slotId("uncertainty", PANEL)}
+                type="line"
+                paint={{ "line-color": UNCERTAINTY_RING_COLOR, "line-width": 1.25, "line-opacity": 0.8, "line-dasharray": [3, 2] }}
+              />
+            </Source>
+          )}
           {/* The species map's layer bands, so every overlay sits at the same
               height here as there. See MAP_LAYER_SLOTS. */}
           <MapLayerSlots panelId={PANEL} />
@@ -873,18 +1062,39 @@ export default function NearbyMapView({
             control that goes to where the reader is. */}
         <div data-map-corner="top-right" className="absolute right-2 top-2 z-[1000] flex flex-col items-end gap-1.5 max-w-[85%]">
           <BasemapPicker basemap={basemap} onChange={setBasemap} open={basemapOpen} onOpenChange={setBasemapOpen} />
-          <LocateButton locating={locating} onClick={goToMe} />
+          <LocateButton locating={locator.state} onClick={goToMe} />
         </div>
+
+        {/* Why locating failed, across the top under the controls where the
+            button that failed is — not in a tooltip a phone can't show. */}
+        {locator.message && (
+          <div className="absolute left-2 right-14 top-12 z-[1001]">
+            <LocateNotice message={locator.message} onRetry={goToMe} onDismiss={locator.dismiss} />
+          </div>
+        )}
+
+        {/* The one-tap version of the question, until one has been asked. */}
+        {!search && !clicked && (
+          <div className="pointer-events-none absolute inset-x-0 bottom-16 z-[1000] flex justify-center">
+            <button
+              onClick={searchNearMe}
+              disabled={locator.asking}
+              className="pointer-events-auto inline-flex items-center gap-2 rounded-full border border-zinc-200 bg-white px-4 py-2.5 text-sm font-medium text-zinc-800 shadow-lg hover:bg-zinc-50 disabled:opacity-80 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
+            >
+              <svg className={`h-4 w-4 text-blue-600 dark:text-blue-400 ${locator.asking ? "animate-pulse" : ""}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <circle cx="12" cy="12" r="3.5" />
+                <circle cx="12" cy="12" r="8" />
+                <path strokeLinecap="round" d="M12 1.5v2.5M12 20v2.5M1.5 12h2.5M20 12h2.5" />
+              </svg>
+              {locator.asking ? "Finding you…" : "Species near me"}
+            </button>
+          </div>
+        )}
 
         {/* Bottom-left, as on the species map: what each overlay's colours
             mean. Bounded to the map and scrolled, so a tall legend on a short
             map can't climb out of it. */}
         <div className="absolute bottom-2 left-2 z-[1000] flex flex-col items-start gap-1.5 max-w-[90%] max-h-[calc(100%-1rem)] overflow-y-auto overscroll-contain [&>*]:shrink-0">
-          {locating === "denied" && (
-            <p className="rounded-md bg-amber-50 px-2 py-1 text-[11px] text-amber-800 shadow dark:bg-amber-900/40 dark:text-amber-200">
-              Your browser wouldn&apos;t share a location. Search for a place, or click anywhere on the map.
-            </p>
-          )}
           <MapOverlayLegend overlays={overlays} />
           <p className="text-[10px] text-zinc-500 dark:text-zinc-400">{GEOCODER_ATTRIBUTION}</p>
         </div>
@@ -894,38 +1104,68 @@ export default function NearbyMapView({
           "twelve species within 10 km" and look at where they are when the list
           is on top of them. */}
       {search && (
-        <div className="h-[45%] min-h-0 shrink-0">
-          <NearbySpeciesPanel
-            lat={search.lat}
-            lng={search.lng}
-            recordName={placePin?.name ?? ""}
-            radiusKm={search.radiusKm}
-            onRadiusChange={changeRadius}
-            area={
-              area && {
-                name: area.site.name,
-                wkt: area.wkt,
-                simplified: area.simplified,
-                polygons: area.polygons,
-                sourcePolygons: area.sourcePolygons,
+        <div className="relative flex min-h-0 shrink-0 flex-col" style={{ height: `${panelFrac * 100}%` }}>
+          {/* The handle between map and list: drag to trade one for the other,
+              and it settles on a third, a half or nearly all of it. */}
+          <div
+            role="separator"
+            aria-orientation="horizontal"
+            aria-label="Resize the species list"
+            onPointerDown={(e) => {
+              const box = layoutRef.current?.getBoundingClientRect();
+              if (!box) return;
+              const handle = e.currentTarget;
+              handle.setPointerCapture(e.pointerId);
+              const toFrac = (y: number) => Math.min(0.9, Math.max(0.2, (box.bottom - y) / box.height));
+              const move = (ev: PointerEvent) => setPanelFrac(toFrac(ev.clientY));
+              const up = (ev: PointerEvent) => {
+                const f = toFrac(ev.clientY);
+                setPanelFrac([0.3, 0.5, 0.85].reduce((best, snap) => (Math.abs(snap - f) < Math.abs(best - f) ? snap : best)));
+                handle.removeEventListener("pointermove", move);
+                handle.removeEventListener("pointerup", up);
+                mapRef.current?.resize();
+              };
+              handle.addEventListener("pointermove", move);
+              handle.addEventListener("pointerup", up);
+            }}
+            className="flex h-4 shrink-0 cursor-row-resize touch-none items-center justify-center"
+          >
+            <span className="h-1 w-10 rounded-full bg-zinc-300 dark:bg-zinc-600" />
+          </div>
+          <div className="min-h-0 flex-1">
+            <ExploreSpeciesPanel
+              lat={search.lat}
+              lng={search.lng}
+              placeName={searchFrom}
+              radiusKm={search.radiusKm}
+              onRadiusChange={changeRadius}
+              area={area && { name: area.site.name, wkt: area.wkt, simplified: area.simplified }}
+              onClearArea={() => {
+                setArea(null);
+                setPicked([]);
+                setShownGroup([]);
+              }}
+              insideArea={
+                insideArea && insideArea.at.lat === search.lat && insideArea.at.lng === search.lng
+                  ? {
+                      name: insideArea.site.name,
+                      onSearch: () => searchSite(insideArea.site, insideArea.ready, insideArea.at),
+                    }
+                  : null
               }
-            }
-            scope={scope}
-            onScopeChange={setScope}
-            onClearArea={() => {
-              setArea(null);
-              setPicked([]);
-              setShownGroup([]);
-            }}
-            picked={pickedForPanel}
-            onTogglePick={togglePick}
-            onClose={() => {
-              setSearch(null);
-              setArea(null);
-              setPicked([]);
-              setShownGroup([]);
-            }}
-          />
+              scope={scope}
+              onScopeChange={setScope}
+              picked={pickedForPanel}
+              onTogglePick={togglePick}
+              onClose={() => {
+                setSearch(null);
+                setArea(null);
+                setPicked([]);
+                setShownGroup([]);
+                setSearchFrom(null);
+              }}
+            />
+          </div>
         </div>
       )}
     </div>

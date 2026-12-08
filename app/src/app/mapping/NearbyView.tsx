@@ -15,8 +15,12 @@ const NearbyMapView = dynamic(() => import("@/components/mapping/NearbyMapView")
 
 export default function NearbyView({
   initial,
+  nearMe,
+  initialScope,
 }: {
   initial: { lat: number; lng: number; radiusKm: NearbyRadiusKm; scope: NearbyScope } | null;
+  nearMe: boolean;
+  initialScope: NearbyScope;
 }) {
-  return <NearbyMapView initial={initial} />;
+  return <NearbyMapView initial={initial} nearMe={nearMe} initialScope={initialScope} />;
 }

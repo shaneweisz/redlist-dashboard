@@ -31,8 +31,9 @@ export default function MapToolsMenu({
 }: {
   open: boolean;
   onToggle: () => void;
-  measuring: boolean;
-  onMeasureToggle: () => void;
+  /** Left out on a map with no measuring tool (/mapping), which then offers only the rings. */
+  measuring?: boolean;
+  onMeasureToggle?: () => void;
   /** Whether each record's stated GPS uncertainty is drawn around it. */
   uncertainty: boolean;
   onUncertaintyToggle: () => void;
@@ -75,7 +76,7 @@ export default function MapToolsMenu({
     <div className="absolute right-2 z-[999] flex flex-col items-end gap-1.5" style={{ top: offset }}>
       <button
         onClick={onToggle}
-        title={open ? "Hide the map tools" : "Map tools: EOO/AOO, measuring and GPS uncertainty"}
+        title={open ? "Hide the map tools" : onMeasureToggle ? "Map tools: EOO/AOO, measuring and GPS uncertainty" : "Map tools: GPS uncertainty"}
         aria-label="Map tools"
         className={`p-1.5 rounded-lg shadow-md border transition-colors ${
           // Lit while a tool is on, not only while the panel is open: both of
@@ -102,6 +103,7 @@ export default function MapToolsMenu({
           style={{ maxHeight }}
         >
           {children}
+          {onMeasureToggle && (
           <button
             onClick={onMeasureToggle}
             className={`flex items-center gap-1.5 w-full px-1.5 py-1 rounded-md text-[11px] leading-[14px] transition-colors ${
@@ -115,6 +117,7 @@ export default function MapToolsMenu({
             </svg>
             {measuring ? "Measuring — click two points" : "Measure a distance"}
           </button>
+          )}
           {/* Under measuring, and next to it rather than among the filters,
               because it's the same kind of thing: a way of interrogating the
               points already on the map, switched on while you're asking and off

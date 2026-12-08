@@ -213,15 +213,18 @@ describe("scopes", () => {
     expect(params(undefined)).toEqual(["CR", "EN", "VU"]);
     expect(params(NEARBY_SCOPE_CATEGORIES.threatened)).toEqual(["CR", "EN", "VU"]);
     expect(params(NEARBY_SCOPE_CATEGORIES.all)).toEqual([]);
-    // Every category but NE, and short codes only — the long spellings and NE
-    // are accepted by GBIF and match nothing (checked against the live API).
+    // Every category but NE, and short codes only — the long spellings are
+    // accepted by GBIF and match nothing (checked against the live API).
     expect(params(NEARBY_SCOPE_CATEGORIES.assessed)).toEqual(["CR", "EN", "VU", "NT", "LC", "DD", "EX", "EW"]);
     expect(NEARBY_SCOPE_CATEGORIES.assessed).not.toContain("NE");
+    // NE does match once the CoL checklist key is sent, which the facet always does.
+    expect(params(NEARBY_SCOPE_CATEGORIES.unassessed)).toEqual(["NE"]);
   });
 
   it("reads a scope from a URL, and falls back to the narrow one", () => {
     expect(parseScope("assessed")).toBe("assessed");
     expect(parseScope("all")).toBe("all");
+    expect(parseScope("unassessed")).toBe("unassessed");
     expect(parseScope("threatened")).toBe("threatened");
     // Anything else is the default, which is the one that spends the facet
     // limit on the species worth seeing.

@@ -111,18 +111,20 @@ export const NEARBY_CATEGORIES = ["CR", "EN", "VU"] as const;
  * matters here", which is why the narrow scope stays the default and the panel
  * says when a list was truncated.
  */
-export const NEARBY_SCOPES = ["threatened", "assessed", "all"] as const;
+export const NEARBY_SCOPES = ["threatened", "assessed", "unassessed", "all"] as const;
 export type NearbyScope = (typeof NEARBY_SCOPES)[number];
 
 export const NEARBY_SCOPE_LABELS: Record<NearbyScope, string> = {
   threatened: "Threatened",
   assessed: "Assessed",
+  unassessed: "Not evaluated",
   all: "All species",
 };
 
 export const NEARBY_SCOPE_HINTS: Record<NearbyScope, string> = {
   threatened: "Critically Endangered, Endangered and Vulnerable species only",
   assessed: "Every species carrying a Red List assessment, whatever its category",
+  unassessed: "Species with GBIF records here but no Red List assessment yet",
   all: "Everything GBIF has records for here, assessed or not",
 };
 
@@ -131,12 +133,16 @@ export const NEARBY_SCOPE_HINTS: Record<NearbyScope, string> = {
  *
  * "Assessed" is spelled out as every category rather than "not NE" because the
  * parameter is a positive filter — and GBIF takes only the short codes, checked
- * against the live API: NE and the long spellings (EXTINCT, LEAST_CONCERN)
- * are accepted and match nothing.
+ * against the live API: the long spellings (EXTINCT, LEAST_CONCERN) are
+ * accepted and match nothing. NE does match, with the CoL checklist key the
+ * facet sends (286,032 records in a 10 km Cape Town circle, December 2026), and
+ * is what "unassessed" narrows on — GBIF's NE is its lagging snapshot, so the
+ * route still drops any species this dashboard holds an assessment for.
  */
 export const NEARBY_SCOPE_CATEGORIES: Record<NearbyScope, readonly string[] | null> = {
   threatened: NEARBY_CATEGORIES,
   assessed: ["CR", "EN", "VU", "NT", "LC", "DD", "EX", "EW"],
+  unassessed: ["NE"],
   all: null,
 };
 
