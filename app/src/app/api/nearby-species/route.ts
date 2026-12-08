@@ -8,6 +8,9 @@
  * the search is narrowed on GBIF's Red List categories but never labelled with
  * them.
  *
+ * `limit=5000` asks for the whole list rather than the panel's commonest 300 —
+ * the checklist page, which is about ticking off the rare ones too.
+ *
  * `exclude` is the GBIF key of the species whose map this is: it is trivially
  * its own neighbour, and its own threats would dominate the summary it is meant
  * to be compared against.
@@ -26,9 +29,9 @@ import {
   parseScope,
   whereParams,
   type NearbyWhere,
-  NEARBY_FACET_LIMIT,
+  parseListLimit,
   snapRadiusKm,
-  nearbyFacetUrl,
+  nearbyFacetUrls,
   type NearbyResult,
   type NearbySpecies,
 } from "@/lib/mapping/nearby-species";
@@ -51,6 +54,7 @@ export async function GET(request: NextRequest) {
   const exclude = sp.get("exclude");
   const geometry = sp.get("geometry");
   const scope = parseScope(sp.get("scope"));
+  const limit = parseListLimit(sp.get("limit"));
 
   let where: NearbyWhere;
   let lat = Number(sp.get("lat"));
@@ -86,8 +90,12 @@ export async function GET(request: NextRequest) {
     // unfiltered total is the denominator that says how hard anyone has looked
     // here at all. A radius with 40 threatened records out of 40 total is a
     // different claim from 40 out of 400,000.
-    const [faceted, all] = (await Promise.all([
-      gbifJson(nearbyFacetUrl({ ...where, categories: NEARBY_SCOPE_CATEGORIES[scope] })),
+    const [pages, all] = (await Promise.all([
+      Promise.all(
+        nearbyFacetUrls({ ...where, categories: NEARBY_SCOPE_CATEGORIES[scope], limit }).map(
+          (url) => gbifJson(url) as Promise<GbifSearchResponse>
+        )
+      ),
       gbifJson(
         `https://api.gbif.org/v1/occurrence/search?${new URLSearchParams({
           ...whereParams(where),
@@ -96,9 +104,10 @@ export async function GET(request: NextRequest) {
           limit: "0",
         })}`
       ),
-    ])) as [GbifSearchResponse, GbifSearchResponse];
+    ])) as [GbifSearchResponse[], GbifSearchResponse];
 
-    const counts: GbifFacetCount[] = faceted?.facets?.[0]?.counts ?? [];
+    const faceted = pages[0];
+    const counts: GbifFacetCount[] = pages.flatMap((p) => p?.facets?.[0]?.counts ?? []);
     // GBIF facets by CoL species; a Red List species can count several (a
     // split's other species), so each key's records go to the assessed species
     // that counts it whole (occurrence-taxa.ts), and its points route asks for
@@ -181,7 +190,7 @@ export async function GET(request: NextRequest) {
       scope,
       species,
       unmatched: byKey.size - species.length,
-      truncated: counts.length >= NEARBY_FACET_LIMIT,
+      truncated: counts.length >= limit,
     };
     return NextResponse.json(result, { headers: CACHE_1H });
   } catch (error) {

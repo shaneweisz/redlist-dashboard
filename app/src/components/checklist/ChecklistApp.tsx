@@ -1,0 +1,631 @@
+"use client";
+
+/**
+ * A species checklist: everything with GBIF records at a place, to tick off as
+ * it's seen. Built for a phone on holiday — one column, big rows, a tick is a
+ * single tap anywhere on the row, and the order things were seen in is kept.
+ *
+ * The rules (what a place is, how ticks and shared links are encoded) are in
+ * lib/checklist; this is the page around them.
+ */
+import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import TaxaIcon from "@/components/TaxaIcon";
+import { CATEGORY_COLORS, normalizeCategory } from "@/config/taxa";
+import { useNearbySpeciesResult } from "@/hooks/mapping/useNearbySpeciesResult";
+import { NEARBY_SCOPE_LABELS, type NearbySpecies } from "@/lib/mapping/nearby-species";
+import { compactCount, TOP_LEVEL_GROUPS, topLevelGroupName, topLevelGroupOf } from "@/lib/mapping/explore-species";
+import { search } from "@/lib/search-shards/client";
+import {
+  addSpecies,
+  CHECKLIST_SORT_LABELS,
+  checklistRows,
+  decodeAdded,
+  decodeSightings,
+  defaultTitle,
+  displayName,
+  placeFromParams,
+  placeParams,
+  shareHref,
+  toggleSeen,
+  type Checklist,
+  type ChecklistSort,
+  type ChecklistSpecies,
+} from "@/lib/checklist/checklist";
+import {
+  deleteChecklist,
+  findByPlace,
+  listChecklists,
+  loadChecklist,
+  newChecklistId,
+  saveChecklist,
+} from "@/lib/checklist/storage";
+
+/** Kept out of render, where the purity lint can't tell a click handler from a render. */
+const now = () => Date.now();
+
+const slim = (s: NearbySpecies): ChecklistSpecies => ({
+  key: s.gbif_species_key,
+  name: s.scientific_name,
+  common: s.common_name,
+  taxonGroup: s.taxon_group,
+  category: s.category,
+  records: s.records,
+});
+
+/** What the address opens: a checklist (yours, or a shared one to look at), or the list of yours. */
+function opening(params: Record<string, string>): { list: Checklist | null; shared: boolean } {
+  const storage = window.localStorage;
+  const sp = new URLSearchParams(params);
+  if (params.id) {
+    const mine = loadChecklist(storage, params.id);
+    if (mine) return { list: mine, shared: false };
+  }
+  const place = placeFromParams(sp);
+  if (!place) return { list: null, shared: false };
+  const now = Date.now();
+  const fresh: Checklist = {
+    id: newChecklistId(),
+    title: params.name?.trim() || defaultTitle(place),
+    place,
+    seen: [],
+    added: [],
+    expected: null,
+    truncated: false,
+    created: now,
+    updated: now,
+  };
+  // Someone else's sightings: shown, not saved, until they're made a copy of.
+  if (params.seen || params.add) {
+    return { list: { ...fresh, id: "", seen: decodeSightings(params.seen ?? null), added: decodeAdded(params.add ?? null) }, shared: true };
+  }
+  // The same place again resumes the checklist started there.
+  return { list: findByPlace(storage, place) ?? fresh, shared: false };
+}
+
+function when(at: number): string {
+  const d = new Date(at);
+  const time = d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  return d.toDateString() === new Date().toDateString()
+    ? time
+    : `${d.toLocaleDateString(undefined, { day: "numeric", month: "short" })} ${time}`;
+}
+
+export default function ChecklistApp({ params }: { params: Record<string, string> }) {
+  const [state, setState] = useState(() => opening(params));
+  const { list, shared } = state;
+
+  if (!list) return <YourChecklists />;
+  return (
+    <ChecklistPage
+      key={list.id || "shared"}
+      list={list}
+      shared={shared}
+      onChange={(next) => setState({ list: next, shared: false })}
+    />
+  );
+}
+
+function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: boolean; onChange: (l: Checklist) => void }) {
+  const { place } = list;
+  const fetched = useNearbySpeciesResult({
+    lat: place.lat,
+    lng: place.lng,
+    radiusKm: place.radiusKm,
+    area: place.wkt ? { wkt: place.wkt } : null,
+    scope: place.scope,
+    full: true,
+    enabled: !list.expected,
+  });
+  const fetchedSlim = useMemo(() => fetched.result?.species.map(slim) ?? null, [fetched.result]);
+  const expected = list.expected ?? fetchedSlim;
+  const truncated = list.expected ? list.truncated : (fetched.result?.truncated ?? false);
+
+  // Kept, and the address made this checklist's own, whenever it changes —
+  // with the expected list once it's arrived, so it opens offline next time.
+  useEffect(() => {
+    if (shared) return;
+    saveChecklist(window.localStorage, { ...list, expected, truncated });
+    const p = placeParams(list.place);
+    p.set("name", list.title);
+    window.history.replaceState(null, "", `/checklist?id=${list.id}&${p}`);
+  }, [list, shared, expected, truncated]);
+
+  const all = useMemo(() => {
+    const exp = expected ?? [];
+    const keys = new Set(exp.map((s) => s.key));
+    return [...exp, ...list.added.filter((a) => !keys.has(a.key))];
+  }, [expected, list.added]);
+  const seenAt = useMemo(() => new Map(list.seen.map((s, i) => [s.key, { n: i + 1, at: s.at }])), [list.seen]);
+  const addedKeys = useMemo(() => new Set(list.added.map((a) => a.key)), [list.added]);
+
+  const [query, setQuery] = useState("");
+  const [show, setShow] = useState<"all" | "unseen" | "seen">("all");
+  const [sort, setSort] = useState<ChecklistSort>("records");
+  const [group, setGroup] = useState<string | null>(null);
+
+  const groups = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const s of all) counts.set(topLevelGroupOf(s.taxonGroup), (counts.get(topLevelGroupOf(s.taxonGroup)) ?? 0) + 1);
+    const pos = (id: string) => {
+      const i = TOP_LEVEL_GROUPS.findIndex((g) => g.id === id);
+      return i === -1 ? 99 : i;
+    };
+    return [...counts.entries()].sort((a, b) => pos(a[0]) - pos(b[0]));
+  }, [all]);
+
+  const rows = useMemo(
+    () =>
+      checklistRows(all, list.seen, {
+        query,
+        show,
+        sort,
+        group: group ? (s) => topLevelGroupOf(s.taxonGroup) === group : undefined,
+      }),
+    [all, list.seen, query, show, sort, group]
+  );
+
+  const tick = (key: string) => {
+    if (!shared) onChange(toggleSeen(list, key, now()));
+  };
+  const add = (s: ChecklistSpecies) => {
+    onChange(addSpecies(list, s, Date.now()));
+    setQuery("");
+  };
+  const keepCopy = () => {
+    const now = Date.now();
+    onChange({ ...list, id: newChecklistId(), expected, truncated, created: now, updated: now });
+  };
+  const startOwn = () => {
+    const now = Date.now();
+    onChange({ ...list, id: newChecklistId(), seen: [], added: [], expected, truncated, created: now, updated: now });
+  };
+
+  const seenCount = list.seen.length;
+  const total = all.length;
+
+  return (
+    <main className="mx-auto w-full max-w-2xl flex-1 px-4 pb-24 pt-4">
+      {shared && (
+        <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-[13px] text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-100">
+          <span className="mr-auto">A shared checklist — {seenCount} seen.</span>
+          <button onClick={keepCopy} className="rounded-full bg-emerald-700 px-3 py-1 font-medium text-white hover:bg-emerald-800">
+            Keep a copy
+          </button>
+          <button onClick={startOwn} className="rounded-full border border-emerald-300 px-3 py-1 hover:bg-emerald-100 dark:border-emerald-700 dark:hover:bg-emerald-900">
+            Start my own
+          </button>
+        </div>
+      )}
+
+      {/* Title and progress */}
+      <div className="flex items-start gap-2">
+        <div className="min-w-0 flex-1">
+          <Title title={list.title} onRename={shared ? undefined : (title) => onChange({ ...list, title, updated: now() })} />
+          <p className="mt-0.5 text-[13px] text-zinc-500 dark:text-zinc-400">
+            {place.wkt ? "Inside the protected area" : `Within ${place.radiusKm} km`}
+            {place.scope !== "all" && ` · ${NEARBY_SCOPE_LABELS[place.scope]}`} ·{" "}
+            <Link href={`/mapping?${placeParams({ ...place, wkt: undefined })}`} className="hover:underline">
+              Map
+            </Link>
+            {!shared && (
+              <>
+                {" "}·{" "}
+                <Link href="/checklist" className="hover:underline">
+                  All checklists
+                </Link>
+              </>
+            )}
+          </p>
+        </div>
+        <ShareButton list={{ ...list, expected }} />
+      </div>
+
+      <div className="mt-4">
+        <div className="flex items-baseline justify-between text-[13px]">
+          <span>
+            <span className="text-base font-semibold tabular-nums">{seenCount}</span>
+            <span className="text-zinc-500 dark:text-zinc-400">
+              {" "}
+              of {expected ? `${total.toLocaleString()}${truncated ? "+" : ""}` : "…"} seen
+            </span>
+          </span>
+          {fetched.error && !expected && <span className="text-red-600">Couldn&apos;t load the list</span>}
+        </div>
+        <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
+          <div className="h-full rounded-full bg-emerald-600 transition-[width]" style={{ width: total ? `${(seenCount / total) * 100}%` : 0 }} />
+        </div>
+      </div>
+
+      {/* Find, filter, order */}
+      <div className="sticky top-0 z-10 -mx-4 mt-4 space-y-2 border-b border-zinc-100 bg-white/95 px-4 pb-2 pt-2 backdrop-blur dark:border-zinc-800 dark:bg-zinc-900/95">
+        <div className="relative">
+          <svg className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+            <circle cx="11" cy="11" r="7" />
+            <path strokeLinecap="round" d="M20 20l-3.5-3.5" />
+          </svg>
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={shared ? "Search" : "Search, or add a species"}
+            aria-label="Search species"
+            className="w-full rounded-full border border-zinc-200 bg-zinc-50 py-2 pl-9 pr-3 text-[15px] outline-none focus:border-zinc-400 focus:bg-white dark:border-zinc-700 dark:bg-zinc-800 dark:focus:border-zinc-500"
+          />
+        </div>
+        <div className="flex items-center gap-2">
+          <Segmented
+            value={show}
+            onChange={setShow}
+            options={[
+              ["all", "All"],
+              ["unseen", "To see"],
+              ["seen", "Seen"],
+            ]}
+          />
+          <label className="ml-auto inline-flex items-center gap-1 text-[13px] text-zinc-600 dark:text-zinc-300">
+            <svg className="h-3.5 w-3.5 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M7 4v16m0 0l-3-3m3 3l3-3M17 20V4m0 0l-3 3m3-3l3 3" />
+            </svg>
+            <select
+              aria-label="Order"
+              value={sort}
+              onChange={(e) => setSort(e.target.value as ChecklistSort)}
+              className="bg-transparent text-[13px] outline-none"
+            >
+              {(Object.keys(CHECKLIST_SORT_LABELS) as ChecklistSort[]).map((k) => (
+                <option key={k} value={k}>
+                  {CHECKLIST_SORT_LABELS[k]}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        {groups.length > 1 && (
+          <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none]">
+            {groups.map(([g, n]) => {
+              const on = group === g;
+              return (
+                <button
+                  key={g}
+                  onClick={() => setGroup(on ? null : g)}
+                  aria-pressed={on}
+                  className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-[12px] ${
+                    on
+                      ? "border-zinc-800 bg-zinc-800 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-900"
+                      : "border-zinc-200 text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                  }`}
+                >
+                  <TaxaIcon taxonId={g} size={12} />
+                  {topLevelGroupName(g)} <span className="opacity-60">{n.toLocaleString()}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* The list */}
+      {!expected && !fetched.error ? (
+        <ul className="mt-2" aria-busy>
+          {Array.from({ length: 8 }, (_, i) => (
+            <li key={i} className="flex items-center gap-3 py-3">
+              <span className="h-6 w-6 rounded-full bg-zinc-100 dark:bg-zinc-800" />
+              <span className="h-3.5 flex-1 animate-pulse rounded bg-zinc-100 dark:bg-zinc-800" style={{ maxWidth: `${40 + ((i * 17) % 40)}%` }} />
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <ul className="mt-1 divide-y divide-zinc-100 dark:divide-zinc-800">
+          {rows.map((s) => (
+            <Row key={s.key} s={s} seen={seenAt.get(s.key)} added={addedKeys.has(s.key)} onTick={shared ? undefined : () => tick(s.key)} />
+          ))}
+        </ul>
+      )}
+      {expected && rows.length === 0 && !query && (
+        <p className="py-10 text-center text-[14px] text-zinc-500">{show === "seen" ? "Nothing ticked yet." : "Nothing left to see — well done."}</p>
+      )}
+
+      {!shared && <AddSpecies query={query} known={all} onAdd={add} />}
+
+      {expected && (
+        <p className="mt-8 text-[12px] leading-relaxed text-zinc-400 dark:text-zinc-500">
+          Expected from GBIF records{truncated ? `, the ${expected.length.toLocaleString()} most recorded` : ""}. Saved in this browser —
+          share a link to move it to another device.
+        </p>
+      )}
+    </main>
+  );
+}
+
+/** The name, wrapping as long as it likes; tap to rename your own. */
+function Title({ title, onRename }: { title: string; onRename?: (title: string) => void }) {
+  const [editing, setEditing] = useState(false);
+  const cut = title.lastIndexOf(" ") + 1;
+  const [head, last] = [title.slice(0, cut), title.slice(cut)];
+  if (editing && onRename)
+    return (
+      <input
+        autoFocus
+        aria-label="Checklist name"
+        defaultValue={title}
+        onBlur={(e) => {
+          const next = e.target.value.trim();
+          if (next && next !== title) onRename(next);
+          setEditing(false);
+        }}
+        onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+        className="-mx-1 w-full rounded-md bg-zinc-50 px-1 text-xl font-semibold tracking-tight outline-none dark:bg-zinc-800"
+      />
+    );
+  return (
+    <h1 className="text-xl font-semibold leading-snug tracking-tight">
+      {head}
+      {/* The last word and the pencil wrap together, so the pencil is never a line of its own. */}
+      <span className="whitespace-nowrap">
+      {last}
+      {onRename && (
+        <button onClick={() => setEditing(true)} aria-label="Rename" title="Rename" className="ml-1.5 inline-flex translate-y-[-2px] align-middle text-zinc-300 hover:text-zinc-500 dark:text-zinc-600">
+          <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" />
+          </svg>
+        </button>
+      )}
+      </span>
+    </h1>
+  );
+}
+
+function Row({
+  s,
+  seen,
+  added,
+  onTick,
+}: {
+  s: ChecklistSpecies;
+  seen?: { n: number; at: number };
+  added: boolean;
+  onTick?: () => void;
+}) {
+  const c = normalizeCategory(s.category);
+  const threatened = c === "CR" || c === "EN" || c === "VU";
+  return (
+    // Thousands of rows: the browser lays out only the ones near the screen.
+    <li style={{ contentVisibility: "auto", containIntrinsicSize: "auto 56px" }}>
+      <button
+        onClick={onTick}
+        disabled={!onTick}
+        aria-pressed={!!seen}
+        className="flex w-full items-center gap-3 py-2.5 text-left disabled:cursor-default"
+      >
+        <span
+          className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-[1.5px] transition-colors ${
+            seen ? "border-emerald-600 bg-emerald-600 text-white" : "border-zinc-300 dark:border-zinc-600"
+          }`}
+        >
+          {seen && (
+            <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3} aria-hidden>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+            </svg>
+          )}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className={`block truncate text-[15px] ${seen ? "font-medium" : ""}`}>
+            {displayName(s)}
+            {threatened && (
+              <span
+                className="ml-1.5 inline-block translate-y-[-1px] rounded px-1 text-[10px] font-semibold"
+                style={{ color: CATEGORY_COLORS[c], backgroundColor: `${CATEGORY_COLORS[c]}1f` }}
+              >
+                {c}
+              </span>
+            )}
+          </span>
+          {s.common && <span className="block truncate text-[12px] italic text-zinc-500 dark:text-zinc-400">{s.name}</span>}
+        </span>
+        <span className="shrink-0 text-right text-[12px] tabular-nums text-zinc-400 dark:text-zinc-500">
+          {seen ? (
+            <span className="text-emerald-700 dark:text-emerald-400">
+              #{seen.n} · {when(seen.at)}
+            </span>
+          ) : added ? (
+            "added"
+          ) : (
+            `${compactCount(s.records)} rec.`
+          )}
+        </span>
+      </button>
+    </li>
+  );
+}
+
+function Segmented<T extends string>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: [T, string][] }) {
+  return (
+    <span className="inline-flex rounded-full bg-zinc-100 p-0.5 dark:bg-zinc-800">
+      {options.map(([v, label]) => (
+        <button
+          key={v}
+          onClick={() => onChange(v)}
+          aria-pressed={v === value}
+          className={`rounded-full px-3 py-0.5 text-[13px] ${
+            v === value ? "bg-white font-medium shadow-sm dark:bg-zinc-700" : "text-zinc-500 dark:text-zinc-400"
+          }`}
+        >
+          {label}
+        </button>
+      ))}
+    </span>
+  );
+}
+
+/** Species the search finds that aren't on the list, to add as seen. */
+function AddSpecies({ query, known, onAdd }: { query: string; known: readonly ChecklistSpecies[]; onAdd: (s: ChecklistSpecies) => void }) {
+  const [found, setFound] = useState<{ q: string; species: ChecklistSpecies[] } | null>(null);
+  const q = query.trim();
+
+  useEffect(() => {
+    if (q.length < 2) return;
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      search(q, 8, controller.signal)
+        .then(({ results }) =>
+          setFound({
+            q,
+            species: results.map((r) => ({
+              key: r.gbif_species_key ?? `name:${r.scientific_name}`,
+              name: r.scientific_name,
+              common: r.common_name,
+              taxonGroup: r.taxon_group,
+              category: r.category,
+              records: 0,
+            })),
+          })
+        )
+        .catch(() => {});
+    }, 250);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [q]);
+
+  const knownKeys = useMemo(() => new Set(known.map((k) => k.key)), [known]);
+  const knownNames = useMemo(() => new Set(known.map((k) => k.name.toLowerCase())), [known]);
+  if (q.length < 2 || found?.q !== q) return null;
+  const extra = found.species.filter((s) => !knownKeys.has(s.key) && !knownNames.has(s.name.toLowerCase()));
+  if (!extra.length) return null;
+
+  return (
+    <section className="mt-6">
+      <h2 className="text-[12px] font-medium uppercase tracking-wide text-zinc-400">Not on this list</h2>
+      <ul className="mt-1 divide-y divide-zinc-100 dark:divide-zinc-800">
+        {extra.map((s) => (
+          <li key={s.key} className="flex items-center gap-3 py-2.5">
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[15px]">{displayName(s)}</span>
+              {s.common && <span className="block truncate text-[12px] italic text-zinc-500">{s.name}</span>}
+            </span>
+            <button
+              onClick={() => onAdd(s)}
+              className="shrink-0 rounded-full border border-zinc-300 px-3 py-1 text-[13px] hover:bg-zinc-50 dark:border-zinc-600 dark:hover:bg-zinc-800"
+            >
+              + Seen
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function ShareButton({ list }: { list: Checklist }) {
+  const [open, setOpen] = useState(false);
+  const [done, setDone] = useState<string | null>(null);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
+  }, [open]);
+
+  const share = async (withSightings: boolean) => {
+    setOpen(false);
+    const url = shareHref(window.location.origin, list, withSightings);
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: list.title, url });
+        return;
+      }
+    } catch (e) {
+      if (e instanceof DOMException && e.name === "AbortError") return;
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      setDone("Link copied");
+    } catch {
+      window.prompt("Copy this link", url);
+    }
+    window.setTimeout(() => setDone(null), 2000);
+  };
+
+  return (
+    <div ref={ref} className="relative shrink-0">
+      <button
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 px-3 py-1.5 text-[13px] hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-800"
+      >
+        <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M12 3v12m0-12l-4 4m4-4l4 4M5 13v6a2 2 0 002 2h10a2 2 0 002-2v-6" />
+        </svg>
+        {done ?? "Share"}
+      </button>
+      {open && (
+        <div className="absolute right-0 z-20 mt-1 w-56 overflow-hidden rounded-xl border border-zinc-200 bg-white py-1 text-[14px] shadow-lg dark:border-zinc-700 dark:bg-zinc-800">
+          <button onClick={() => share(false)} className="block w-full px-3 py-2 text-left hover:bg-zinc-50 dark:hover:bg-zinc-700">
+            Empty checklist
+            <span className="block text-[12px] text-zinc-500">The same list, for someone to tick</span>
+          </button>
+          <button
+            onClick={() => share(true)}
+            disabled={!list.seen.length}
+            className="block w-full px-3 py-2 text-left hover:bg-zinc-50 disabled:opacity-40 dark:hover:bg-zinc-700"
+          >
+            With my sightings
+            <span className="block text-[12px] text-zinc-500">{list.seen.length} seen, in order</span>
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** /checklist on its own: the checklists kept in this browser. */
+function YourChecklists() {
+  const [lists, setLists] = useState(() => listChecklists(window.localStorage));
+  return (
+    <main className="mx-auto w-full max-w-2xl flex-1 px-4 pb-24 pt-6">
+      <h1 className="text-xl font-semibold tracking-tight">Your checklists</h1>
+      {lists.length === 0 ? (
+        <p className="mt-3 text-[14px] text-zinc-500 dark:text-zinc-400">
+          None yet. Search a place on the{" "}
+          <Link href="/mapping" className="text-emerald-700 hover:underline dark:text-emerald-400">
+            Species Near You
+          </Link>{" "}
+          map and open its list as a checklist.
+        </p>
+      ) : (
+        <ul className="mt-3 divide-y divide-zinc-100 dark:divide-zinc-800">
+          {lists.map((l) => {
+            const total = (l.expected?.length ?? 0) + l.added.filter((a) => !l.expected?.some((e) => e.key === a.key)).length;
+            return (
+              <li key={l.id} className="flex items-center gap-3 py-3">
+                <Link href={`/checklist?id=${l.id}&${placeParams(l.place)}`} className="min-w-0 flex-1">
+                  <span className="block truncate text-[15px] font-medium">{l.title}</span>
+                  <span className="block text-[12px] text-zinc-500 dark:text-zinc-400">
+                    {l.seen.length} of {total ? total.toLocaleString() : "…"} seen · {new Date(l.updated).toLocaleDateString()}
+                  </span>
+                </Link>
+                <button
+                  onClick={() => {
+                    if (!window.confirm(`Delete “${l.title}”?`)) return;
+                    deleteChecklist(window.localStorage, l.id);
+                    setLists(listChecklists(window.localStorage));
+                  }}
+                  aria-label={`Delete ${l.title}`}
+                  className="rounded-full p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-600 dark:hover:bg-zinc-800"
+                >
+                  <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+                    <path strokeLinecap="round" d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </main>
+  );
+}

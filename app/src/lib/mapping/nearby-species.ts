@@ -159,6 +159,33 @@ export function parseScope(value: unknown): NearbyScope {
  */
 export const NEARBY_FACET_LIMIT = 300;
 
+/**
+ * How many species a checklist asks for. A checklist is the whole list, not
+ * the top of it: a 10 km circle in Cape Town holds over 4,000 species with
+ * records, and "the 300 commonest" would leave out exactly the ones worth
+ * ticking. GBIF serves a facet at most 1,000 at a time, so this is five pages,
+ * asked together.
+ */
+export const NEARBY_CHECKLIST_LIMIT = 5000;
+export const GBIF_FACET_PAGE = 1000;
+
+/** `?limit=` on the route: the panel's default, or the checklist's whole list. Nothing in between. */
+export function parseListLimit(value: unknown): number {
+  return String(value) === String(NEARBY_CHECKLIST_LIMIT) ? NEARBY_CHECKLIST_LIMIT : NEARBY_FACET_LIMIT;
+}
+
+/** The facet requests a list of `limit` species takes, one per GBIF page. */
+export function nearbyFacetUrls(
+  opts: NearbyWhere & { categories?: readonly string[] | null; limit: number }
+): string[] {
+  const { limit, ...rest } = opts;
+  const urls: string[] = [];
+  for (let offset = 0; offset < limit; offset += GBIF_FACET_PAGE) {
+    urls.push(nearbyFacetUrl({ ...rest, facetLimit: Math.min(GBIF_FACET_PAGE, limit - offset), facetOffset: offset }));
+  }
+  return urls;
+}
+
 export const NEARBY_STALENESS_NOTE =
   "Found via GBIF's own Red List categories, which lag this dashboard's; categories and threats shown are from the current assessment.";
 
@@ -480,6 +507,8 @@ export function nearbyFacetUrl(
     /** Undefined means the threatened three; null means no filter at all. */
     categories?: readonly string[] | null;
     facetLimit?: number;
+    /** Where in the facet to start: GBIF pages it 1,000 species at a time. */
+    facetOffset?: number;
   }
 ): string {
   const params = new URLSearchParams({
@@ -492,6 +521,7 @@ export function nearbyFacetUrl(
     hasGeospatialIssue: "false",
     facet: "speciesKey",
     facetLimit: String(opts.facetLimit ?? NEARBY_FACET_LIMIT),
+    ...(opts.facetOffset ? { facetOffset: String(opts.facetOffset) } : {}),
     // Only the facet is wanted; the records themselves are never read.
     limit: "0",
   });

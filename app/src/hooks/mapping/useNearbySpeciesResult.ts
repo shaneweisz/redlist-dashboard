@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { NearbyRadiusKm, NearbyResult, NearbyScope } from "@/lib/mapping/nearby-species";
+import { NEARBY_CHECKLIST_LIMIT, type NearbyRadiusKm, type NearbyResult, type NearbyScope } from "@/lib/mapping/nearby-species";
 
 /**
  * The species recorded around a point (or inside a boundary), fetched from
@@ -21,6 +21,8 @@ export function useNearbySpeciesResult({
   area,
   scope,
   excludeGbifKey,
+  full = false,
+  enabled = true,
 }: {
   lat: number;
   lng: number;
@@ -28,12 +30,17 @@ export function useNearbySpeciesResult({
   area?: { wkt: string } | null;
   scope: NearbyScope;
   excludeGbifKey?: string | null;
+  /** The whole list (a checklist), not the panel's commonest few hundred. */
+  full?: boolean;
+  /** False to ask nothing (a checklist that already holds its list). */
+  enabled?: boolean;
 }) {
   const [answer, setAnswer] = useState<{ key: string; result?: NearbyResult; error?: string } | null>(null);
-  const key = `${lat},${lng},${area ? area.wkt : radiusKm},${scope},${excludeGbifKey ?? ""}`;
+  const key = `${lat},${lng},${area ? area.wkt : radiusKm},${scope},${excludeGbifKey ?? ""},${full}`;
   const wkt = area?.wkt;
 
   useEffect(() => {
+    if (!enabled) return;
     // A radius switched twice quickly would otherwise be free to land in the
     // order the network felt like, not the order it was asked in.
     const controller = new AbortController();
@@ -48,6 +55,7 @@ export function useNearbySpeciesResult({
       else params.set("radiusKm", String(radiusKm));
       if (scope !== "threatened") params.set("scope", scope);
       if (excludeGbifKey) params.set("exclude", excludeGbifKey);
+      if (full) params.set("limit", String(NEARBY_CHECKLIST_LIMIT));
       fetch(`/api/nearby-species?${params}`, { signal: controller.signal })
         .then(async (r) => {
           const body = await r.json();
@@ -63,7 +71,7 @@ export function useNearbySpeciesResult({
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [lat, lng, radiusKm, wkt, scope, excludeGbifKey, key]);
+  }, [lat, lng, radiusKm, wkt, scope, excludeGbifKey, full, enabled, key]);
 
   return {
     loading: answer?.key !== key,
