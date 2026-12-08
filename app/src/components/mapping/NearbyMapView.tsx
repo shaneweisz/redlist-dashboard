@@ -161,6 +161,7 @@ const snapToGrid = (degrees: number) => Number(degrees.toFixed(SEARCH_GRID_DECIM
 const SCOPE_NOUN: Record<NearbyScope, string> = {
   threatened: "threatened species",
   assessed: "assessed species",
+  unassessed: "not-evaluated species",
   all: "species",
 };
 

@@ -38,6 +38,7 @@ import {
 } from "@/components/mapping/NearbySpeciesPanel";
 import {
   NEARBY_RADII_KM,
+  NEARBY_SCOPE_LABELS,
   NEARBY_RECORDS_NOTE,
   NEARBY_SEARCH_COLOR,
   NEARBY_STALENESS_NOTE,
@@ -59,6 +60,14 @@ import {
   topLevelGroupOf,
   type ExploreSort,
 } from "@/lib/mapping/explore-species";
+
+const EXPLORE_SCOPES = ["all", "threatened", "unassessed"] as const;
+type ExploreScope = (typeof EXPLORE_SCOPES)[number];
+const EXPLORE_SCOPE_NOUNS: Record<ExploreScope, string> = {
+  all: "species",
+  threatened: "threatened species",
+  unassessed: "not-evaluated species",
+};
 
 interface Props {
   lat: number;
@@ -275,8 +284,10 @@ export default function ExploreSpeciesPanel({
   );
   const maxRecords = useMemo(() => species.reduce((m, s) => Math.max(m, s.records), 0), [species]);
 
-  const threatenedOnly = scope === "threatened";
-  const noun = threatenedOnly ? "threatened species" : "species";
+  // The three questions a visitor asks; the species map's "assessed" scope, if
+  // it arrives in a link, reads as All here.
+  const shownScope: ExploreScope = scope === "threatened" || scope === "unassessed" ? scope : "all";
+  const noun = EXPLORE_SCOPE_NOUNS[shownScope];
   const where = area
     ? `in ${area.name}`
     : placeName === "you"
@@ -354,8 +365,8 @@ export default function ExploreSpeciesPanel({
         {/* Threatened or not, and the park — the two narrowings that change what is asked. */}
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="inline-flex rounded-full border border-zinc-200 bg-zinc-100 p-0.5 dark:border-zinc-600 dark:bg-zinc-700">
-            {(["all", "threatened"] as const).map((option) => {
-              const on = option === "threatened" ? threatenedOnly : !threatenedOnly;
+            {EXPLORE_SCOPES.map((option) => {
+              const on = option === shownScope;
               return (
                 <button
                   key={option}
@@ -365,7 +376,7 @@ export default function ExploreSpeciesPanel({
                     on ? "bg-white font-medium shadow-sm dark:bg-zinc-900" : "text-zinc-500 dark:text-zinc-300"
                   }`}
                 >
-                  {option === "all" ? "All species" : "Threatened"}
+                  {NEARBY_SCOPE_LABELS[option]}
                 </button>
               );
             })}
@@ -466,7 +477,7 @@ export default function ExploreSpeciesPanel({
               {result.truncated && (
                 <span className="text-amber-700 dark:text-amber-400">
                   Showing the {result.species.length} most-recorded — there are more here
-                  {!threatenedOnly && "; switch to Threatened to see the rarer ones that matter most"}.{" "}
+                  {shownScope !== "threatened" && "; switch to Threatened to see the rarer ones that matter most"}.{" "}
                 </span>
               )}
               {NEARBY_RECORDS_NOTE} {NEARBY_STALENESS_NOTE}

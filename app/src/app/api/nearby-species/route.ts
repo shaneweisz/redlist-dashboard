@@ -114,7 +114,10 @@ export async function GET(request: NextRequest) {
     if (exclude) byKey.delete(exclude);
 
     const assessed = await getAssessedByGbifKeys([...byKey.keys()]);
-    const matched: NearbySpecies[] = assessed
+    // Asked of GBIF as NE, but our assessments decide: one GBIF hasn't caught up
+    // with is assessed, and doesn't belong under "not evaluated".
+    if (scope === "unassessed") for (const a of assessed) byKey.delete(a.gbif_species_key);
+    const matched: NearbySpecies[] = (scope === "unassessed" ? [] : assessed)
       // Our own category decides, not GBIF's. Theirs is a lagging snapshot and
       // is only good enough to narrow the search; a species it still calls
       // threatened may have been down-listed since, and the panel would then
@@ -135,7 +138,7 @@ export async function GET(request: NextRequest) {
     // two are defined by having an assessment, so a second parquet scan would
     // be a scan whose every row is then discarded.
     const unassessed: NearbySpecies[] =
-      scope === "all"
+      scope === "all" || scope === "unassessed"
         ? (
             await getUnassessedByGbifKeys(
               [...byKey.keys()].filter((k) => !matched.some((m) => m.gbif_species_key === k))
