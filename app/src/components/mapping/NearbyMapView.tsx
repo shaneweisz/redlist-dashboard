@@ -31,7 +31,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import type { MapRef, MapLayerMouseEvent } from "react-map-gl/maplibre";
-import NearbySpeciesPanel from "@/components/mapping/NearbySpeciesPanel";
+import ExploreSpeciesPanel from "@/components/mapping/ExploreSpeciesPanel";
 import { Layer, MapGL, MapLayerSlots, MapLibreMarker, ScaleControl, Source } from "./map-gl";
 import {
   MyLocationMarker,
@@ -58,7 +58,7 @@ import { nearbyPointFields } from "@/lib/mapping/nearby-point-fields";
 import { ELEVATION_ATTRIBUTION, elevationAt, formatElevation } from "@/lib/mapping/elevation";
 import { GEOCODER_ATTRIBUTION, type Place } from "@/lib/mapping/geocode";
 import { geometryForGbif, type GbifGeometry } from "@/lib/mapping/gbif-geometry";
-import type { ProtectedArea } from "@/lib/mapping/protected-areas";
+import { identifyProtectedAreas, type ProtectedArea } from "@/lib/mapping/protected-areas";
 import {
   NEARBY_RADIUS_DEFAULT,
   type NearbyScope,
@@ -196,8 +196,14 @@ const SearchIcon = () => (
 export default function NearbyMapView({
   /** A point in the URL, so a search can be linked to. */
   initial,
+  nearMe = false,
+  initialScope = "all",
 }: {
   initial: { lat: number; lng: number; radiusKm: NearbyRadiusKm; scope: NearbyScope } | null;
+  /** Opened as /mapping?near=me: find the reader and search around them straight away. */
+  nearMe?: boolean;
+  /** The scope in the address when it names no point. */
+  initialScope?: NearbyScope;
 }) {
   const mapRef = useRef<MapRef | null>(null);
   // Satellite with place names: what is actually on the ground is the point
@@ -225,7 +231,22 @@ export default function NearbyMapView({
   const [radiusKm, setRadiusKm] = useState<NearbyRadiusKm>(initial?.radiusKm ?? NEARBY_RADIUS_DEFAULT);
 
   /** How much of what is here to ask about — see NEARBY_SCOPES. */
-  const [scope, setScope] = useState<NearbyScope>(initial?.scope ?? "threatened");
+  // Everything first: "what could I see here" is the question this map is
+  // opened with, and Threatened is one tap away in the panel.
+  const [scope, setScope] = useState<NearbyScope>(initial?.scope ?? initialScope);
+
+  /** Who the current search is about, for the panel's headline. */
+  const [searchFrom, setSearchFrom] = useState<"you" | string | null>(null);
+  /** The protected area the search point is inside, when it is one. */
+  const [insideArea, setInsideArea] = useState<{ site: ProtectedArea; ready: GbifGeometry; at: { lat: number; lng: number } } | null>(null);
+  /** The results panel's share of the height, which its handle drags. */
+  // More of a phone's height to the list: the map there is for orientation,
+  // the list is what's being read.
+  const [panelFrac, setPanelFrac] = useState(() => (window.innerWidth < 640 ? 0.6 : 0.5));
+  const layoutRef = useRef<HTMLDivElement>(null);
+  /** Touch screens are tapped, not clicked — and the help line should say so. */
+  // The view is client-only (ssr: false), so the media query can be read up front.
+  const [coarse] = useState(() => window.matchMedia("(pointer: coarse)").matches);
 
   const locator = useLocate();
   const locateMe = locator.locate;
@@ -386,17 +407,25 @@ export default function NearbyMapView({
    * wait, find the callout, tap its row. Unlike the corner button this one is
    * *named* for the search, so doing it on arrival is what it promises.
    */
+  /** Takes the search to a fix: centre, marker, headline, and the map after the panel has opened. */
+  const searchAtFix = useCallback(
+    (at: { lat: number; lng: number }) => {
+      setMyLocation({ lat: at.lat, lng: at.lng });
+      setPlacePin(null);
+      closeCallout();
+      askAt(at.lat, at.lng, radiusKm);
+      setSearchFrom("you");
+      // After the results panel has taken its share of the height: flown first,
+      // the map shrank under the flight and the ring landed off the bottom.
+      setTimeout(() => flyTo(at.lat, at.lng), 50);
+    },
+    [flyTo, askAt, closeCallout, radiusKm]
+  );
+
   const searchNearMe = useCallback(async () => {
     const at = await locateMe();
-    if (!at) return;
-    setMyLocation({ lat: at.lat, lng: at.lng });
-    setPlacePin(null);
-    closeCallout();
-    askAt(at.lat, at.lng, radiusKm);
-    // After the results panel has taken its share of the height: flown first,
-    // the map shrank under the flight and the ring landed off the bottom.
-    setTimeout(() => flyTo(at.lat, at.lng), 50);
-  }, [flyTo, askAt, closeCallout, radiusKm, locateMe]);
+    if (at) searchAtFix(at);
+  }, [locateMe, searchAtFix]);
 
   /**
    * Someone who has already let this site see their location is taken there on
@@ -408,16 +437,60 @@ export default function NearbyMapView({
   useEffect(() => {
     if (initial || startedNearMe.current) return;
     startedNearMe.current = true;
+    // Asked for by the address itself — a bookmark or a home-screen icon —
+    // so the prompt is what the reader came for.
+    if (nearMe) {
+      searchNearMe();
+      return;
+    }
     locationAlreadyGranted().then((granted) => {
       if (!granted) return;
       locateMe().then((at) => {
         // Not if the reader has already gone somewhere in the meantime.
         if (!at || clickedRef.current || searchRef.current) return;
-        setMyLocation({ lat: at.lat, lng: at.lng });
-        flyTo(at.lat, at.lng);
+        searchAtFix(at);
       });
     });
-  }, [initial, flyTo, locateMe]);
+  }, [initial, nearMe, searchNearMe, searchAtFix, locateMe]);
+
+  /**
+   * Is the search point inside a protected area? Asked of WDPA for every circle
+   * search, whatever the overlay shows, so the panel can offer "just in this
+   * park" — the question a visitor standing in one actually has. The extent is
+   * a small box around the point rather than the map's, so the answer doesn't
+   * depend on how far out the map happened to be when it was asked.
+   */
+  useEffect(() => {
+    if (!search || area) return;
+    const controller = new AbortController();
+    const d = 0.02;
+    identifyProtectedAreas(
+      {
+        lng: search.lng,
+        lat: search.lat,
+        bounds: [search.lng - d, search.lat - d, search.lng + d, search.lat + d],
+        width: 400,
+        height: 400,
+        tolerance: 1,
+        maxAllowableOffset: SEARCH_BOUNDARY_OFFSET,
+      },
+      controller.signal
+    )
+      .then((areas) => {
+        for (const site of areas) {
+          if (!site.geometry) continue;
+          const ready = geometryForGbif(site.geometry, { baseUrlBytes: 400, focus: [search.lng, search.lat] });
+          if (ready) {
+            setInsideArea({ site, ready, at: { lat: search.lat, lng: search.lng } });
+            return;
+          }
+        }
+      })
+      .catch(() => {});
+    return () => controller.abort();
+    // The point and whether it's a circle are the question; the rest of `search` (radius) isn't.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search?.lat, search?.lng, area]);
 
   /**
    * A link that carries its own coordinates already named a place, so it opens
@@ -437,7 +510,10 @@ export default function NearbyMapView({
       url.searchParams.set("lat", search.lat.toFixed(5));
       url.searchParams.set("lng", search.lng.toFixed(5));
       url.searchParams.set("r", String(search.radiusKm));
-      if (scope === "threatened") url.searchParams.delete("scope");
+      // Answered: the address is now the point, and reloading it should show
+      // this search rather than ask for a location again.
+      url.searchParams.delete("near");
+      if (scope === "all") url.searchParams.delete("scope");
       else url.searchParams.set("scope", scope);
     } else {
       url.searchParams.delete("lat");
@@ -645,6 +721,7 @@ export default function NearbyMapView({
         <button
           onClick={() => {
             askAt(clicked.lat, clicked.lng, radiusKm);
+            setSearchFrom(clicked.name === "Your location" ? "you" : clicked.name);
             closeCallout();
           }}
           title={`${SCOPE_NOUN[scope][0].toUpperCase()}${SCOPE_NOUN[scope].slice(1)} with GBIF records within ${radiusKm} km of this point, and the threats their assessments cite`}
@@ -659,7 +736,7 @@ export default function NearbyMapView({
   } : null;
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-2 p-2">
+    <div ref={layoutRef} className="flex h-full min-h-0 flex-col gap-2 p-2">
       {/* The toolbar above the map, as on the species map: the overlays live
           here rather than as buttons on the map they describe. */}
       <div className="relative flex flex-wrap items-center gap-2">
@@ -690,8 +767,10 @@ export default function NearbyMapView({
             </div>
           )}
         </div>
-        <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
-          Click anywhere on the map to see what&apos;s there and show nearby {SCOPE_NOUN[scope]}.
+        {/* Once a search is up the list says what to do next, and on a phone
+            this line is height the list could use. */}
+        <span className={`text-[11px] text-zinc-500 dark:text-zinc-400 ${search ? "max-sm:hidden" : ""}`}>
+          {coarse ? "Tap" : "Click"} anywhere on the map to see what&apos;s there and the species recorded nearby.
         </span>
       </div>
 
@@ -925,12 +1004,12 @@ export default function NearbyMapView({
               disabled={locator.asking}
               className="pointer-events-auto inline-flex items-center gap-2 rounded-full border border-zinc-200 bg-white px-4 py-2.5 text-sm font-medium text-zinc-800 shadow-lg hover:bg-zinc-50 disabled:opacity-80 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
             >
-              <svg className={`h-4 w-4 text-red-600 dark:text-red-400 ${locator.asking ? "animate-pulse" : ""}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <svg className={`h-4 w-4 text-blue-600 dark:text-blue-400 ${locator.asking ? "animate-pulse" : ""}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 <circle cx="12" cy="12" r="3.5" />
                 <circle cx="12" cy="12" r="8" />
                 <path strokeLinecap="round" d="M12 1.5v2.5M12 20v2.5M1.5 12h2.5M20 12h2.5" />
               </svg>
-              {locator.asking ? "Finding you…" : `${SCOPE_NOUN[scope][0].toUpperCase()}${SCOPE_NOUN[scope].slice(1)} near me`}
+              {locator.asking ? "Finding you…" : "Species near me"}
             </button>
           </div>
         )}
@@ -948,38 +1027,68 @@ export default function NearbyMapView({
           "twelve species within 10 km" and look at where they are when the list
           is on top of them. */}
       {search && (
-        <div className="h-[45%] min-h-0 shrink-0">
-          <NearbySpeciesPanel
-            lat={search.lat}
-            lng={search.lng}
-            recordName={placePin?.name ?? ""}
-            radiusKm={search.radiusKm}
-            onRadiusChange={changeRadius}
-            area={
-              area && {
-                name: area.site.name,
-                wkt: area.wkt,
-                simplified: area.simplified,
-                polygons: area.polygons,
-                sourcePolygons: area.sourcePolygons,
+        <div className="relative flex min-h-0 shrink-0 flex-col" style={{ height: `${panelFrac * 100}%` }}>
+          {/* The handle between map and list: drag to trade one for the other,
+              and it settles on a third, a half or nearly all of it. */}
+          <div
+            role="separator"
+            aria-orientation="horizontal"
+            aria-label="Resize the species list"
+            onPointerDown={(e) => {
+              const box = layoutRef.current?.getBoundingClientRect();
+              if (!box) return;
+              const handle = e.currentTarget;
+              handle.setPointerCapture(e.pointerId);
+              const toFrac = (y: number) => Math.min(0.9, Math.max(0.2, (box.bottom - y) / box.height));
+              const move = (ev: PointerEvent) => setPanelFrac(toFrac(ev.clientY));
+              const up = (ev: PointerEvent) => {
+                const f = toFrac(ev.clientY);
+                setPanelFrac([0.3, 0.5, 0.85].reduce((best, snap) => (Math.abs(snap - f) < Math.abs(best - f) ? snap : best)));
+                handle.removeEventListener("pointermove", move);
+                handle.removeEventListener("pointerup", up);
+                mapRef.current?.resize();
+              };
+              handle.addEventListener("pointermove", move);
+              handle.addEventListener("pointerup", up);
+            }}
+            className="flex h-4 shrink-0 cursor-row-resize touch-none items-center justify-center"
+          >
+            <span className="h-1 w-10 rounded-full bg-zinc-300 dark:bg-zinc-600" />
+          </div>
+          <div className="min-h-0 flex-1">
+            <ExploreSpeciesPanel
+              lat={search.lat}
+              lng={search.lng}
+              placeName={searchFrom}
+              radiusKm={search.radiusKm}
+              onRadiusChange={changeRadius}
+              area={area && { name: area.site.name, wkt: area.wkt, simplified: area.simplified }}
+              onClearArea={() => {
+                setArea(null);
+                setPicked([]);
+                setShownGroup([]);
+              }}
+              insideArea={
+                insideArea && insideArea.at.lat === search.lat && insideArea.at.lng === search.lng
+                  ? {
+                      name: insideArea.site.name,
+                      onSearch: () => searchSite(insideArea.site, insideArea.ready, insideArea.at),
+                    }
+                  : null
               }
-            }
-            scope={scope}
-            onScopeChange={setScope}
-            onClearArea={() => {
-              setArea(null);
-              setPicked([]);
-              setShownGroup([]);
-            }}
-            picked={pickedForPanel}
-            onTogglePick={togglePick}
-            onClose={() => {
-              setSearch(null);
-              setArea(null);
-              setPicked([]);
-              setShownGroup([]);
-            }}
-          />
+              scope={scope}
+              onScopeChange={setScope}
+              picked={pickedForPanel}
+              onTogglePick={togglePick}
+              onClose={() => {
+                setSearch(null);
+                setArea(null);
+                setPicked([]);
+                setShownGroup([]);
+                setSearchFrom(null);
+              }}
+            />
+          </div>
         </div>
       )}
     </div>

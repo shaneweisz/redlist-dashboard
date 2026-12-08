@@ -51,7 +51,8 @@ export default async function MapPage({
           lat: Number(lat.toFixed(3)),
           lng: Number(lng.toFixed(3)),
           radiusKm: snapRadiusKm(one("r")),
-          scope: parseScope(one("scope")),
+          // No scope in the address is everything — the map's default.
+          scope: one("scope") ? parseScope(one("scope")) : "all",
         }
       : null;
 
@@ -59,7 +60,7 @@ export default async function MapPage({
     <div className="flex h-screen flex-col bg-white dark:bg-zinc-900">
       <MapPageHeader title="Map" />
       <div className="min-h-0 flex-1">
-        <NearbyView initial={initial} />
+        <NearbyView initial={initial} nearMe={one("near") === "me"} initialScope={one("scope") ? parseScope(one("scope")) : "all"} />
       </div>
     </div>
   );
