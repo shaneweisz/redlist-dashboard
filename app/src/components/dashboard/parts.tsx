@@ -86,12 +86,14 @@ export const TABLE_NUMBER_LINK = "text-zinc-700 dark:text-zinc-300 underline dec
 export const CHIP_CARD = "flex flex-col gap-1.5 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3";
 
 /** The cards in rows (three to a row, or two), for a pane with the width for
- *  them: a row of three is two and one (the third taking its row) until the
- *  pane, a `@container`, is 44rem wide. Added to a `grid grid-cols-1` of
- *  cards. */
+ *  them. The pane is a `@container`: under 36rem (a phone, where two cards
+ *  side by side leave no room for a bar beside its label) the cards stay one
+ *  below the other; from there a row of three is two and one (the third
+ *  taking its row) until the pane is 44rem wide. Added to a `grid
+ *  grid-cols-1` of cards. */
 export const COMPACT_ROW = {
-  2: "!grid-cols-2",
-  3: "!grid-cols-2 [&>*:last-child:nth-child(odd)]:col-span-2 @[44rem]:!grid-cols-3 @[44rem]:[&>*:last-child:nth-child(odd)]:col-span-1",
+  2: "@[36rem]:!grid-cols-2",
+  3: "@[36rem]:!grid-cols-2 @[36rem]:[&>*:last-child:nth-child(odd)]:col-span-2 @[44rem]:!grid-cols-3 @[44rem]:[&>*:last-child:nth-child(odd)]:col-span-1",
 } as const;
 
 export const CHIP_CARD_TITLE = "text-sm font-semibold text-zinc-900 dark:text-zinc-100 shrink-0 w-20";
