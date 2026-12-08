@@ -40,7 +40,9 @@ import {
   nearbyPointsLayerId,
   nearbyRingGrabLayerId,
 } from "./NearbyLayers";
-import { BasemapPicker, LocateButton } from "./MapCornerControls";
+import { BasemapPicker, LocateButton, LocateNotice } from "./MapCornerControls";
+import { useLocate } from "@/hooks/mapping/useLocate";
+import { locationAlreadyGranted } from "@/lib/mapping/locate";
 import { useNearbyPoints } from "@/hooks/mapping/useNearbyPoints";
 import { assignPickedColors, nearbyPointsCollection, type NearbyLayerRequest } from "@/lib/mapping/nearby-layers";
 import { beginRadiusDrag } from "@/lib/mapping/radius-drag";
@@ -125,14 +127,6 @@ const WORLD_VIEW = { longitude: 10, latitude: 25, zoom: 1.4 };
  */
 const PLACE_ZOOM = 9;
 
-/** A real fix is worth waiting ten seconds for; a minute-old one is not stale
- *  for a question asked at 10 km and up. */
-const GEOLOCATION_OPTIONS: PositionOptions = {
-  enableHighAccuracy: true,
-  timeout: 10000,
-  maximumAge: 60000,
-};
-
 /**
  * How finely WDPA is asked to draw a boundary here, in degrees (about 22 m).
  *
@@ -206,7 +200,9 @@ export default function NearbyMapView({
   initial: { lat: number; lng: number; radiusKm: NearbyRadiusKm; scope: NearbyScope } | null;
 }) {
   const mapRef = useRef<MapRef | null>(null);
-  const [basemap, setBasemap] = useState<BasemapKey>("streets");
+  // Satellite with place names: what is actually on the ground is the point
+  // of asking about a place, and the labels keep it findable.
+  const [basemap, setBasemap] = useState<BasemapKey>("hybrid");
   const [basemapOpen, setBasemapOpen] = useState(false);
 
   /**
@@ -221,19 +217,28 @@ export default function NearbyMapView({
 
   /** The question on screen: null until one has been asked. */
   const [search, setSearch] = useState<Search | null>(initial);
+  const searchRef = useRef(search);
+  useEffect(() => {
+    searchRef.current = search;
+  }, [search]);
   /** The radius the next search will use, which the panel also edits. */
   const [radiusKm, setRadiusKm] = useState<NearbyRadiusKm>(initial?.radiusKm ?? NEARBY_RADIUS_DEFAULT);
 
   /** How much of what is here to ask about — see NEARBY_SCOPES. */
   const [scope, setScope] = useState<NearbyScope>(initial?.scope ?? "threatened");
 
-  const [locating, setLocating] = useState<"idle" | "asking" | "denied">("idle");
+  const locator = useLocate();
+  const locateMe = locator.locate;
   const [myLocation, setMyLocation] = useState<{ lat: number; lng: number } | null>(null);
   /** Where a place search landed, marked so it can be compared with the ring. */
   const [placePin, setPlacePin] = useState<Place | null>(null);
   const [previewPlace, setPreviewPlace] = useState<Place | null>(null);
   /** The point the callout is about, until it is searched or put away. */
   const [clicked, setClicked] = useState<Clicked | null>(null);
+  const clickedRef = useRef(clicked);
+  useEffect(() => {
+    clickedRef.current = clicked;
+  }, [clicked]);
   const elevationQueryId = useRef(0);
 
   const [picked, setPicked] = useState<Picked[]>([]);
@@ -366,25 +371,53 @@ export default function NearbyMapView({
    * look around your own area first — at the protected areas near you, say —
    * and the search is one click away in the callout it opens.
    */
-  const goToMe = useCallback(() => {
-    if (!navigator.geolocation) {
-      setLocating("denied");
-      return;
-    }
-    setLocating("asking");
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setLocating("idle");
-        const { latitude: lat, longitude: lng } = pos.coords;
-        setMyLocation({ lat, lng });
-        setPlacePin(null);
-        flyTo(lat, lng);
-        openAt(lng, lat, "Your location");
-      },
-      () => setLocating("denied"),
-      GEOLOCATION_OPTIONS
-    );
-  }, [flyTo, openAt]);
+  const goToMe = useCallback(async () => {
+    const at = await locateMe();
+    if (!at) return;
+    setMyLocation({ lat: at.lat, lng: at.lng });
+    setPlacePin(null);
+    flyTo(at.lat, at.lng);
+    openAt(at.lng, at.lat, "Your location");
+  }, [flyTo, openAt, locateMe]);
+
+  /**
+   * "What's threatened around me", in one tap — the question most people open
+   * the map with, and on a phone the hardest to reach: find the crosshair,
+   * wait, find the callout, tap its row. Unlike the corner button this one is
+   * *named* for the search, so doing it on arrival is what it promises.
+   */
+  const searchNearMe = useCallback(async () => {
+    const at = await locateMe();
+    if (!at) return;
+    setMyLocation({ lat: at.lat, lng: at.lng });
+    setPlacePin(null);
+    closeCallout();
+    askAt(at.lat, at.lng, radiusKm);
+    // After the results panel has taken its share of the height: flown first,
+    // the map shrank under the flight and the ring landed off the bottom.
+    setTimeout(() => flyTo(at.lat, at.lng), 50);
+  }, [flyTo, askAt, closeCallout, radiusKm, locateMe]);
+
+  /**
+   * Someone who has already let this site see their location is taken there on
+   * arrival: no prompt is shown, since the browser only answers silently once
+   * permission is granted. Anyone else opens on the world and is asked only
+   * when they press something.
+   */
+  const startedNearMe = useRef(false);
+  useEffect(() => {
+    if (initial || startedNearMe.current) return;
+    startedNearMe.current = true;
+    locationAlreadyGranted().then((granted) => {
+      if (!granted) return;
+      locateMe().then((at) => {
+        // Not if the reader has already gone somewhere in the meantime.
+        if (!at || clickedRef.current || searchRef.current) return;
+        setMyLocation({ lat: at.lat, lng: at.lng });
+        flyTo(at.lat, at.lng);
+      });
+    });
+  }, [initial, flyTo, locateMe]);
 
   /**
    * A link that carries its own coordinates already named a place, so it opens
@@ -873,18 +906,39 @@ export default function NearbyMapView({
             control that goes to where the reader is. */}
         <div data-map-corner="top-right" className="absolute right-2 top-2 z-[1000] flex flex-col items-end gap-1.5 max-w-[85%]">
           <BasemapPicker basemap={basemap} onChange={setBasemap} open={basemapOpen} onOpenChange={setBasemapOpen} />
-          <LocateButton locating={locating} onClick={goToMe} />
+          <LocateButton locating={locator.state} onClick={goToMe} />
         </div>
+
+        {/* Why locating failed, across the top under the controls where the
+            button that failed is — not in a tooltip a phone can't show. */}
+        {locator.message && (
+          <div className="absolute left-2 right-14 top-12 z-[1001]">
+            <LocateNotice message={locator.message} onRetry={goToMe} onDismiss={locator.dismiss} />
+          </div>
+        )}
+
+        {/* The one-tap version of the question, until one has been asked. */}
+        {!search && !clicked && (
+          <div className="pointer-events-none absolute inset-x-0 bottom-16 z-[1000] flex justify-center">
+            <button
+              onClick={searchNearMe}
+              disabled={locator.asking}
+              className="pointer-events-auto inline-flex items-center gap-2 rounded-full border border-zinc-200 bg-white px-4 py-2.5 text-sm font-medium text-zinc-800 shadow-lg hover:bg-zinc-50 disabled:opacity-80 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
+            >
+              <svg className={`h-4 w-4 text-red-600 dark:text-red-400 ${locator.asking ? "animate-pulse" : ""}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <circle cx="12" cy="12" r="3.5" />
+                <circle cx="12" cy="12" r="8" />
+                <path strokeLinecap="round" d="M12 1.5v2.5M12 20v2.5M1.5 12h2.5M20 12h2.5" />
+              </svg>
+              {locator.asking ? "Finding you…" : `${SCOPE_NOUN[scope][0].toUpperCase()}${SCOPE_NOUN[scope].slice(1)} near me`}
+            </button>
+          </div>
+        )}
 
         {/* Bottom-left, as on the species map: what each overlay's colours
             mean. Bounded to the map and scrolled, so a tall legend on a short
             map can't climb out of it. */}
         <div className="absolute bottom-2 left-2 z-[1000] flex flex-col items-start gap-1.5 max-w-[90%] max-h-[calc(100%-1rem)] overflow-y-auto overscroll-contain [&>*]:shrink-0">
-          {locating === "denied" && (
-            <p className="rounded-md bg-amber-50 px-2 py-1 text-[11px] text-amber-800 shadow dark:bg-amber-900/40 dark:text-amber-200">
-              Your browser wouldn&apos;t share a location. Search for a place, or click anywhere on the map.
-            </p>
-          )}
           <MapOverlayLegend overlays={overlays} />
           <p className="text-[10px] text-zinc-500 dark:text-zinc-400">{GEOCODER_ATTRIBUTION}</p>
         </div>

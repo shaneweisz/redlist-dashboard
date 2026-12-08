@@ -85,7 +85,8 @@ import {
 } from "@/lib/mapping/iucn-point-file";
 import { Layer, MapGL, MapLayerSlots, MapLibreMarker, MapPopup, ScaleControl, Source } from "./map-gl";
 import { MyLocationMarker, NearbyPointsLayer, NearbyRingLayers } from "./NearbyLayers";
-import { BasemapPicker, LocateButton } from "./MapCornerControls";
+import { BasemapPicker, LocateButton, LocateNotice } from "./MapCornerControls";
+import { useLocate } from "@/hooks/mapping/useLocate";
 import { beginRadiusDrag } from "@/lib/mapping/radius-drag";
 import { useAssessorEdits } from "@/hooks/mapping/useAssessorEdits";
 import { useRecordFilters } from "@/hooks/mapping/useRecordFilters";
@@ -691,8 +692,9 @@ export default function OccurrenceMapRow({
     },
     []
   );
-  /** Where the browser says the reader is, once they've asked. */
-  const [locating, setLocating] = useState<"idle" | "asking" | "denied">("idle");
+  /** Where the browser says the reader is, once they've asked — or why it won't. */
+  const locator = useLocate();
+  const locateMe = locator.locate;
   /** Where the browser last said the reader was, marked on the map. */
   const [myLocation, setMyLocation] = useState<{ lat: number; lng: number } | null>(null);
 
@@ -704,29 +706,16 @@ export default function OccurrenceMapRow({
    * not give it without a prompt, so this is a button rather than anything
    * that happens on load.
    */
-  const findMe = useCallback(() => {
-    if (!navigator.geolocation) {
-      setLocating("denied");
-      return;
-    }
-    setLocating("asking");
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setLocating("idle");
-        const { latitude: lat, longitude: lng } = pos.coords;
-        // Takes you there and stops. Listing what is threatened around you is a
-        // question you then ask of the spot, with the same right click as
-        // anywhere else — doing it on arrival made one button do two things,
-        // and the second was rarely the one being asked for.
-        setMyLocation({ lat, lng });
-        mapRef.current?.flyTo({ center: [lng, lat], zoom: 11, duration: 900 });
-      },
-      // Denied, or no fix. Either way the map cannot help and says so rather
-      // than leaving the button spinning.
-      () => setLocating("denied"),
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
-    );
-  }, []);
+  const findMe = useCallback(async () => {
+    const at = await locateMe();
+    if (!at) return;
+    // Takes you there and stops. Listing what is threatened around you is a
+    // question you then ask of the spot, with the same right click as
+    // anywhere else — doing it on arrival made one button do two things,
+    // and the second was rarely the one being asked for.
+    setMyLocation({ lat: at.lat, lng: at.lng });
+    mapRef.current?.flyTo({ center: [at.lng, at.lat], zoom: 11, duration: 900 });
+  }, [locateMe]);
 
   // The record panel opened from a neighbour's dot belongs to the search that
   // drew it, so switching search or radius puts it away rather than leaving a
@@ -4073,7 +4062,12 @@ export default function OccurrenceMapRow({
             )}
             {/* Under the basemap button, in the stack of things that act on the
                 map rather than describe it. */}
-            {mounted && !splitView && <LocateButton locating={locating} onClick={findMe} />}
+            {mounted && !splitView && <LocateButton locating={locator.state} onClick={findMe} />}
+            {mounted && !splitView && locator.message && (
+              <div className="w-72 max-w-full">
+                <LocateNotice message={locator.message} onRetry={findMe} onDismiss={locator.dismiss} />
+              </div>
+            )}
           </div>
         </div>
       </div>
