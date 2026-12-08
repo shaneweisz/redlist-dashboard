@@ -351,8 +351,26 @@ export default function ExploreSpeciesPanel({
                   </select>
                 </label>
               )}
-              {result && <span>· from {result.totalRecords.toLocaleString()} GBIF records</span>}
+              {result && (
+                <span title={`${result.totalRecords.toLocaleString()} GBIF records in this search`}>
+                  · {compactCount(result.totalRecords)} records
+                </span>
+              )}
               {loading && !error && <Spinner />}
+              <label className="ml-auto inline-flex items-center gap-1 text-[12px] text-zinc-500 dark:text-zinc-400">
+                <select
+                  aria-label="Sort"
+                  value={sort}
+                  onChange={(e) => setSort(e.target.value as ExploreSort)}
+                  className="rounded-md border border-zinc-200 bg-white px-1 py-0.5 text-[12px] text-zinc-800 dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-100"
+                >
+                  {(Object.keys(EXPLORE_SORT_LABELS) as ExploreSort[]).map((k) => (
+                    <option key={k} value={k}>
+                      {EXPLORE_SORT_LABELS[k]}
+                    </option>
+                  ))}
+                </select>
+              </label>
             </div>
           </div>
           <button onClick={onClose} aria-label="Close" className="rounded-full p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-600 dark:hover:bg-zinc-700">
@@ -381,20 +399,6 @@ export default function ExploreSpeciesPanel({
               );
             })}
           </span>
-          <label className="ml-auto inline-flex items-center gap-1 text-[12px] text-zinc-500 dark:text-zinc-400">
-            Sort
-            <select
-              value={sort}
-              onChange={(e) => setSort(e.target.value as ExploreSort)}
-              className="rounded-md border border-zinc-200 bg-white px-1 py-0.5 text-[12px] text-zinc-800 dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-100"
-            >
-              {(Object.keys(EXPLORE_SORT_LABELS) as ExploreSort[]).map((k) => (
-                <option key={k} value={k}>
-                  {EXPLORE_SORT_LABELS[k]}
-                </option>
-              ))}
-            </select>
-          </label>
         </div>
 
         {/* What kind of thing, with how many of each — a row that scrolls sideways on a phone. */}
