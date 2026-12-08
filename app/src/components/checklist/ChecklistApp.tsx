@@ -128,9 +128,14 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
 
   // Kept, and the address made this checklist's own, whenever it changes —
   // with the expected list once it's arrived, so it opens offline next time.
+  //
+  // Not until it's been used, though: a checklist opened just to look would
+  // otherwise leave thousands of species in storage, and a few of those fill
+  // the browser's quota for the one actually taken on holiday.
   useEffect(() => {
     if (shared) return;
-    saveChecklist(window.localStorage, { ...list, expected, truncated });
+    const touched = list.seen.length > 0 || list.added.length > 0 || list.updated > list.created;
+    if (touched) saveChecklist(window.localStorage, { ...list, expected, truncated });
     const p = placeParams(list.place);
     p.set("name", list.title);
     window.history.replaceState(null, "", `/checklist?id=${list.id}&${p}`);
@@ -141,7 +146,15 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
     const keys = new Set(exp.map((s) => s.key));
     return [...exp, ...list.added.filter((a) => !keys.has(a.key))];
   }, [expected, list.added]);
-  const seenAt = useMemo(() => new Map(list.seen.map((s, i) => [s.key, { n: i + 1, at: s.at }])), [list.seen]);
+  // The sightings that are on the list. A link from an older version, or a
+  // list refetched since, can name a species the list no longer holds; it's
+  // kept, but not counted or numbered, so "5 seen" is always five ticked rows.
+  const shownSeen = useMemo(() => {
+    if (!expected) return list.seen;
+    const keys = new Set(all.map((s) => s.key));
+    return list.seen.filter((s) => keys.has(s.key));
+  }, [expected, all, list.seen]);
+  const seenAt = useMemo(() => new Map(shownSeen.map((s, i) => [s.key, { n: i + 1, at: s.at }])), [shownSeen]);
   const addedKeys = useMemo(() => new Set(list.added.map((a) => a.key)), [list.added]);
 
   const [query, setQuery] = useState("");
@@ -178,6 +191,12 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
     const t = window.setTimeout(() => setUndo(null), 6000);
     return () => window.clearTimeout(t);
   }, [undo]);
+  // Undo puts back the list as it was before the tick, so anything else done
+  // since — a rename, a move, a copy — makes it stale: it goes.
+  const change = (next: Checklist) => {
+    setUndo(null);
+    onChange(next);
+  };
   const nameOf = (key: string) => {
     const s = all.find((x) => x.key === key);
     return s ? displayName(s) : "species";
@@ -188,7 +207,7 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
     onChange(toggleSeen(list, key, now()));
     setUndo({
       prev: list,
-      label: was ? `Unticked ${nameOf(key)} (#${was.n})` : `Ticked ${nameOf(key)} (#${list.seen.length + 1})`,
+      label: was ? `Unticked ${nameOf(key)} (#${was.n})` : `Ticked ${nameOf(key)} (#${shownSeen.length + 1})`,
     });
   };
   const add = (s: ChecklistSpecies) => {
@@ -206,12 +225,12 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
   const closeInfo = useCallback(() => setInfo(null), []);
   // Reordering the sightings: their order on its own, nothing else in the way.
   const [ordering, setOrdering] = useState(false);
-  const editingOrder = ordering && !shared && list.seen.length > 1;
-  const move = (key: string, by: -1 | 1) => onChange(moveSighting(list, key, by, now()));
+  const editingOrder = ordering && !shared && shownSeen.length > 1;
+  const move = (key: string, by: -1 | 1) => change(moveSighting(list, key, by, now(), (k) => seenAt.has(k)));
   const seenRows = useMemo(() => checklistRows(all, list.seen, { show: "seen", sort: "seen" }), [all, list.seen]);
   const keepCopy = () => {
     const now = Date.now();
-    onChange({
+    change({
       ...list,
       id: newChecklistId(),
       expected,
@@ -222,7 +241,7 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
   };
   const startOwn = () => {
     const now = Date.now();
-    onChange({
+    change({
       ...list,
       id: newChecklistId(),
       seen: [],
@@ -234,7 +253,7 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
     });
   };
 
-  const seenCount = list.seen.length;
+  const seenCount = shownSeen.length;
   const total = all.length;
 
   return (
@@ -257,7 +276,7 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
       {/* Title and progress */}
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
-          <Title title={list.title} onRename={shared ? undefined : (title) => onChange({ ...list, title, updated: now() })} />
+          <Title title={list.title} onRename={shared ? undefined : (title) => change({ ...list, title, updated: now() })} />
           <p className="mt-0.5 text-[13px] text-zinc-500 dark:text-zinc-400">
             {place.wkt ? "Inside the protected area" : `Within ${place.radiusKm} km`}
             {place.scope !== "all" && ` · ${NEARBY_SCOPE_LABELS[place.scope]}`} ·{" "}
@@ -288,7 +307,7 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
             </span>
           </span>
           {fetched.error && !expected && <span className="text-red-600">Couldn&apos;t load the list</span>}
-          {!shared && list.seen.length > 1 && (
+          {!shared && shownSeen.length > 1 && (
             <button
               onClick={() => setOrdering((o) => !o)}
               aria-pressed={editingOrder}
@@ -417,7 +436,7 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
       ) : (
         <>
           {/* What the numbers are: records shared to GBIF from this place — linked, so they can be looked at. */}
-          <div className="mt-2 flex items-center gap-3 pr-9 text-[11px] font-medium uppercase tracking-wide text-zinc-400 dark:text-zinc-500">
+          <div hidden={all.length === 0} className="mt-2 flex items-center gap-3 pr-9 text-[11px] font-medium uppercase tracking-wide text-zinc-400 dark:text-zinc-500">
             <span className="flex-1 pl-14">Species</span>
             <a
               href={gbifUrl()}
@@ -443,10 +462,27 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
           </ul>
         </>
       )}
-      {expected && rows.length === 0 && !query && !editingOrder && (
-        <p className="py-10 text-center text-[14px] text-zinc-500">
-          {show === "seen" ? "Nothing ticked yet." : "Nothing left to see — well done."}
-        </p>
+      {expected && all.length === 0 && !editingOrder ? (
+        // Nothing on GBIF is not nothing there: most places are barely recorded.
+        <div className="py-10 text-center text-[14px] text-zinc-500">
+          <p className="font-medium text-zinc-700 dark:text-zinc-300">No species recorded here on GBIF yet.</p>
+          <p className="mt-1">
+            That says how little anyone has recorded here, not what lives here. Try a wider radius on the{" "}
+            <Link href={`/mapping?${placeParams({ ...place, wkt: undefined })}`} className="text-emerald-700 hover:underline dark:text-emerald-400">
+              map
+            </Link>
+            {shared ? "." : ", or search above to add what you see."}
+          </p>
+        </div>
+      ) : (
+        expected &&
+        rows.length === 0 &&
+        !query &&
+        !editingOrder && (
+          <p className="py-10 text-center text-[14px] text-zinc-500">
+            {show === "seen" ? "Nothing ticked yet." : "Nothing left to see — well done."}
+          </p>
+        )
       )}
 
       {!shared && !editingOrder && <AddSpecies query={query} known={all} onAdd={add} />}
@@ -630,13 +666,13 @@ function Row({
           </span>
           <span className="block truncate text-[12px] text-zinc-500 dark:text-zinc-400">
             {s.common && <i>{s.name}</i>}
-            {s.common && (seen || added) && " · "}
+            {s.common && (seen || (added && !s.records)) && " · "}
             {seen ? (
               <span className="tabular-nums text-emerald-700 dark:text-emerald-400">
                 #{seen.n} · {when(seen.at)}
               </span>
             ) : (
-              added && "added by you"
+              added && !s.records && "added by hand"
             )}
           </span>
         </span>
@@ -738,7 +774,7 @@ function SpeciesSheet({
               {s.common && <i>{s.name}</i>}
               {s.common && " · "}
               {categoryLabel(s.category)}
-              {added && !s.records ? " · added by you" : ""}
+              {added && !s.records ? " · added by hand" : ""}
             </p>
           </div>
           <a href={inatUrl} target="_blank" rel="noopener noreferrer" className={link}>
@@ -990,7 +1026,7 @@ function YourChecklists() {
       ) : (
         <ul className="mt-3 divide-y divide-zinc-100 dark:divide-zinc-800">
           {lists.map((l) => {
-            const total = (l.expected?.length ?? 0) + l.added.filter((a) => !l.expected?.some((e) => e.key === a.key)).length;
+            const total = (l.expectedCount ?? 0) + l.added.length;
             return (
               <li key={l.id} className="flex items-center gap-3 py-3">
                 <Link href={`/checklist?id=${l.id}&${placeParams(l.place)}`} className="min-w-0 flex-1">

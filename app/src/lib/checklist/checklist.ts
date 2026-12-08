@@ -56,6 +56,8 @@ export interface Checklist {
    * without a signal.
    */
   expected: ChecklistSpecies[] | null;
+  /** How many `expected` holds — kept beside it, so a list of checklists needn't read the lists. */
+  expectedCount?: number;
   /** Whether `expected` is only the commonest, the search having hit its limit. */
   truncated: boolean;
   created: number;
@@ -114,8 +116,13 @@ export function checklistHref(place: ChecklistPlace, title?: string | null): str
 // first entry's minutes are since the epoch and every later one's are since the
 // sighting before it, in base 36 — so a day's list costs a few characters a
 // species, not a JSON blob. A step is negative ("-1a") once the order has been
-// edited, since the order is what's kept and each sighting keeps its own time. `add=` is the species added by hand, which the
-// recipient's expected list won't hold: `<key>~<binomial>~<common>~<group>`.
+// edited, since the order is what's kept and each sighting keeps its own time.
+//
+// `add=` names every species seen: `<key>~<binomial>~<common>~<group>~<category>~<records>`.
+// The recipient's page fetches the expected list afresh, and it needn't hold
+// everything the sender's did — GBIF moves on, a long list's cut-off moves
+// with it, and species added by hand were never on it — so a sighting the
+// link only gave a key for could be counted but never shown.
 // Keys never contain `.`, `,` or `~` (GBIF keys are alphanumeric; a hand-added
 // species without one is keyed by its binomial).
 
@@ -143,8 +150,10 @@ export function decodeSightings(value: string | null): Sighting[] {
     const dot = part.lastIndexOf(".");
     const key = dot > 0 ? part.slice(0, dot) : part;
     const delta = dot > 0 ? parseInt(part.slice(dot + 1), 36) : NaN;
-    if (!key || keys.has(key)) continue;
+    // The step counts even for an entry that's dropped: every later time is
+    // relative to it.
     prev = Number.isFinite(delta) ? prev + delta : prev;
+    if (!key || keys.has(key)) continue;
     keys.add(key);
     out.push({ key, at: prev * MINUTE });
   }
@@ -153,16 +162,21 @@ export function decodeSightings(value: string | null): Sighting[] {
 
 const clean = (s: string) => s.replace(/[~,]/g, " ").trim();
 
-export function encodeAdded(added: readonly ChecklistSpecies[]): string {
-  return added.map((s) => [s.key, s.name, s.common ?? "", s.taxonGroup].map(clean).join("~")).join(",");
+export function encodeAdded(species: readonly ChecklistSpecies[]): string {
+  return species
+    .map((s) => [s.key, s.name, s.common ?? "", s.taxonGroup, s.category, String(s.records || "")].map(clean).join("~"))
+    .join(",");
 }
 
 export function decodeAdded(value: string | null): ChecklistSpecies[] {
   if (!value) return [];
   return value.split(",").flatMap((part) => {
-    const [key, name, common, taxonGroup] = part.split("~");
+    const [key, name, common, taxonGroup, category, records] = part.split("~");
     if (!key || !name) return [];
-    return [{ key, name, common: common || null, taxonGroup: taxonGroup ?? "", category: "NE", records: 0 }];
+    const n = Number(records);
+    return [
+      { key, name, common: common || null, taxonGroup: taxonGroup ?? "", category: category || "NE", records: Number.isFinite(n) && n > 0 ? n : 0 },
+    ];
   });
 }
 
@@ -175,9 +189,11 @@ export function shareHref(origin: string, list: Checklist, withSightings: boolea
   const p = placeParams(list.place);
   p.set("name", list.title);
   if (withSightings && list.seen.length) {
-    p.set("seen", encodeSightings(list.seen));
-    const addedSeen = list.added.filter((a) => list.seen.some((s) => s.key === a.key));
-    if (addedSeen.length) p.set("add", encodeAdded(addedSeen));
+    const known = new Map([...(list.expected ?? []), ...list.added].map((s) => [s.key, s]));
+    // Only what can be named: a sighting this list can't show can't be shared either.
+    const seen = list.seen.filter((s) => known.has(s.key));
+    p.set("seen", encodeSightings(seen));
+    if (seen.length) p.set("add", encodeAdded(seen.map((s) => known.get(s.key)!)));
   }
   return `${origin}/checklist?${p}`;
 }
@@ -197,10 +213,19 @@ export function toggleSeen(list: Checklist, key: string, now: number): Checklist
  * tick made in the wrong order. Its time stays its own: the order is what was
  * wrong, not the clock.
  */
-export function moveSighting(list: Checklist, key: string, by: -1 | 1, now: number): Checklist {
+export function moveSighting(
+  list: Checklist,
+  key: string,
+  by: -1 | 1,
+  now: number,
+  /** Which sightings are on screen: a move skips over any that aren't. */
+  shown: (key: string) => boolean = () => true
+): Checklist {
   const i = list.seen.findIndex((s) => s.key === key);
-  const j = i + by;
-  if (i < 0 || j < 0 || j >= list.seen.length) return list;
+  if (i < 0) return list;
+  let j = i + by;
+  while (j >= 0 && j < list.seen.length && !shown(list.seen[j].key)) j += by;
+  if (j < 0 || j >= list.seen.length) return list;
   const seen = [...list.seen];
   [seen[i], seen[j]] = [seen[j], seen[i]];
   return { ...list, seen, updated: now };

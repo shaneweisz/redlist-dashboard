@@ -87,29 +87,38 @@ describe("sightings in the address", () => {
     ];
     expect(decodeSightings(encodeSightings(seen))).toEqual(seen);
   });
-  it("shrugs off garbage and repeats", () => {
-    expect(decodeSightings("A.zz,A.1,,B")).toEqual([
+  it("shrugs off garbage and repeats, keeping a dropped repeat's step", () => {
+    // The repeat of A is dropped, but B's time is still relative to it.
+    expect(decodeSightings("A.zz,A.1,,B.2")).toEqual([
       { key: "A", at: parseInt("zz", 36) * 60_000 },
-      { key: "B", at: parseInt("zz", 36) * 60_000 },
+      { key: "B", at: (parseInt("zz", 36) + 3) * 60_000 },
     ]);
     expect(decodeSightings(null)).toEqual([]);
   });
-  it("carries added species with their names, stripped of separators", () => {
-    const added = [{ ...species("K1", 0, "Grey, heron"), taxonGroup: "Aves", category: "NE" }];
-    expect(decodeAdded(encodeAdded(added))).toEqual([{ ...added[0], common: "Grey  heron" }]);
+  it("carries species with their names, category and records, stripped of separators", () => {
+    const named = [
+      { ...species("K1", 0, "Grey, heron"), category: "NE" },
+      { ...species("K2", 1234, "Leopard", "mammals"), category: "VU" },
+    ];
+    expect(decodeAdded(encodeAdded(named))).toEqual([{ ...named[0], common: "Grey  heron" }, named[1]]);
+    // A link from before category and records were sent still reads.
+    expect(decodeAdded("K3~Genus K3~~Aves")).toEqual([{ ...species("K3", 0), category: "NE" }]);
   });
   it("shares the place always, and the sightings only when asked", () => {
     const l = list({
-      seen: [{ key: "A", at: 60_000 }, { key: "X", at: 120_000 }],
+      seen: [{ key: "A", at: 60_000 }, { key: "X", at: 120_000 }, { key: "GONE", at: 180_000 }],
+      expected: [species("A", 50, "Aardvark"), species("B", 9)],
       added: [species("X", 0), species("Y", 0)],
     });
     const empty = new URL(shareHref("https://d.org", l, false));
     expect(empty.searchParams.get("seen")).toBeNull();
     expect(empty.searchParams.get("name")).toBe("Cape Town");
     const full = new URL(shareHref("https://d.org", l, true));
+    // A sighting the list can't name isn't shared: the recipient couldn't show it.
     expect(decodeSightings(full.searchParams.get("seen")).map((s) => s.key)).toEqual(["A", "X"]);
-    // Only the added species that were seen; Y was added and unticked.
-    expect(decodeAdded(full.searchParams.get("add")).map((s) => s.key)).toEqual(["X"]);
+    // Every species seen is named, expected or added, so the recipient can show
+    // it whatever their own fetch of the list holds; Y was added and unticked.
+    expect(decodeAdded(full.searchParams.get("add"))).toEqual([species("A", 50, "Aardvark"), species("X", 0)]);
   });
 });
 
@@ -129,6 +138,12 @@ describe("ticking", () => {
     expect(moveSighting(l, "A", -1, 9)).toBe(l);
     expect(moveSighting(l, "C", 1, 9)).toBe(l);
     expect(moveSighting(l, "Z", 1, 9)).toBe(l);
+  });
+  it("moves a sighting past any that aren't shown", () => {
+    const l = list({ seen: [{ key: "A", at: 1 }, { key: "H", at: 2 }, { key: "B", at: 3 }] });
+    const shown = (k: string) => k !== "H";
+    expect(moveSighting(l, "B", -1, 9, shown).seen.map((s) => s.key)).toEqual(["B", "H", "A"]);
+    expect(moveSighting(l, "A", -1, 9, shown)).toBe(l);
   });
   it("adds an unexpected species once, and ticks it", () => {
     let l = addSpecies(list({ expected: [species("A", 5)] }), species("Z", 0), 1);
@@ -181,15 +196,35 @@ describe("storage", () => {
   it("saves, finds by place, lists newest first, deletes", () => {
     const s = memory();
     s.setItem("other", "x");
-    saveChecklist(s, list({ id: "a", updated: 1 }));
+    saveChecklist(s, list({ id: "a", updated: 1, expected: [species("A", 5)] }));
     saveChecklist(s, list({ id: "b", updated: 2, place: { ...place, radiusKm: 25 } }));
-    expect(loadChecklist(s, "a")?.id).toBe("a");
-    expect(listChecklists(s).map((l) => l.id)).toEqual(["b", "a"]);
-    expect(findByPlace(s, place)?.id).toBe("a");
+    expect(loadChecklist(s, "a")?.expected).toEqual([species("A", 5)]);
+    // Listing reads only the small entries: the counts, not the lists.
+    expect(listChecklists(s).map((l) => [l.id, l.expected, l.expectedCount])).toEqual([
+      ["b", null, undefined],
+      ["a", null, 1],
+    ]);
+    expect(findByPlace(s, place)?.expected).toEqual([species("A", 5)]);
     deleteChecklist(s, "a");
     expect(findByPlace(s, place)).toBeNull();
+    expect([...Array(s.length).keys()].map((i) => s.key(i))).toEqual(["other", "checklist:v1:b"]);
   });
-  it("drops the cached expected list, not the ticks, when storage is full", () => {
+  it("writes the expected list once, not on every tick", () => {
+    const s = memory();
+    const writes: string[] = [];
+    const setItem = s.setItem;
+    s.setItem = (k, v) => {
+      writes.push(k);
+      setItem(k, v);
+    };
+    const l = list({ id: "a", expected: [species("A", 5), species("B", 4)] });
+    saveChecklist(s, l);
+    saveChecklist(s, toggleSeen(l, "A", 1));
+    saveChecklist(s, toggleSeen(l, "B", 2));
+    expect(writes.filter((k) => k.includes("expected"))).toHaveLength(1);
+    expect(loadChecklist(s, "a")?.seen).toEqual([{ key: "B", at: 2 }]);
+  });
+  it("keeps the ticks, not the expected list, when storage is full", () => {
     const s = memory(400);
     const big = list({ id: "a", seen: [{ key: "A", at: 1 }], expected: Array.from({ length: 50 }, (_, i) => species(`K${i}`, i)) });
     expect(saveChecklist(s, big)).toBe(true);
