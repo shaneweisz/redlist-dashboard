@@ -171,7 +171,7 @@ export function InatPhotoWithPreview({ obs, idx, onHover, onLeave }: { obs: Inat
           className="bg-white dark:bg-zinc-900 rounded-lg shadow-2xl border border-zinc-200 dark:border-zinc-700">
           {/* The photo's credit (observer and licence) behind a © in its
               corner, opened by a click, as on a taxon's photo. */}
-          <PhotoCredit className="!block" iconSize={18} iconAlways
+          <PhotoCredit className="!block" iconAlways
             credit={[obs.observer ? `© ${obs.observer}` : null, obs.license ? formatLicense(obs.license) : null].filter(Boolean).join(", ") || null}>
             <a href={obs.url} target="_blank" rel="noopener noreferrer" title="Open this observation on iNaturalist">
               <img
