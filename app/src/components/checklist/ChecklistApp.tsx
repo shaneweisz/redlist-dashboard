@@ -639,6 +639,8 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
   const online = useOnline();
   const total = listed.length;
   const widerLoading = widerOn && !wider && !fetchedWider.error;
+  /** The list isn't in yet: the place's own, or the 100 km one just switched to. */
+  const listLoading = (!expected && !fetched.error) || widerLoading;
 
   return (
     <main className="mx-auto w-full max-w-2xl flex-1 px-4 pb-24 pt-4">
@@ -799,28 +801,18 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
 
       <div className="mt-4">
         <div className="flex items-center gap-2 text-[13px]">
-          <span>
-            <span className="text-base font-semibold tabular-nums">{seenCount}</span>
-            <span className="text-zinc-500 dark:text-zinc-400">
-              {" "}
-              of{" "}
-              {expected ? (
-                `${total.toLocaleString()}${truncated ? "+" : ""}`
-              ) : fetched.error ? (
-                "…"
-              ) : (
-                <Spinner label="Counting the species recorded here" />
-              )}{" "}
-              seen
-            </span>
-            {/* Still the place's own count: what's within 100 km is on its way. */}
-            {widerLoading && (
-              <>
+          {/* While the list is on its way, a spinner alone: no count until there's one to give. */}
+          {listLoading ? (
+            <Spinner label={widerLoading ? `Loading what's recorded within ${WIDER_KM} km` : "Counting the species recorded here"} />
+          ) : (
+            <span>
+              <span className="text-base font-semibold tabular-nums">{seenCount}</span>
+              <span className="text-zinc-500 dark:text-zinc-400">
                 {" "}
-                <Spinner label={`Adding what's recorded within ${WIDER_KM} km`} />
-              </>
-            )}
-          </span>
+                of {expected ? `${total.toLocaleString()}${truncated ? "+" : ""}` : "…"} seen
+              </span>
+            </span>
+          )}
           {fetched.error && !expected && <span className="text-red-600">Couldn&apos;t load the list</span>}
           {saveFailed && <span className="text-red-600">Storage full — not saved</span>}
           {/* What the count is of: this place, or with what's recorded within 100 km too. */}
@@ -963,8 +955,9 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
               </svg>
             </Chip>
           )}
-          {groups.length > 1 && <span className="mx-0.5 h-5 w-px shrink-0 bg-zinc-200 dark:bg-zinc-700" aria-hidden />}
+          {groups.length > 1 && !listLoading && <span className="mx-0.5 h-5 w-px shrink-0 bg-zinc-200 dark:bg-zinc-700" aria-hidden />}
           {groups.length > 1 &&
+            !listLoading &&
             groups.map(([g, n]) => (
               <Chip key={g} on={group === g} onClick={() => setGroup(group === g ? null : g)}>
                 <TaxaIcon taxonId={g} size={12} />
@@ -975,7 +968,7 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
       </div>
 
       {/* The list */}
-      {!expected && !fetched.error ? (
+      {listLoading ? (
         <ul className="mt-2" aria-busy>
           {Array.from({ length: 8 }, (_, i) => (
             <li key={i} className="flex items-center gap-3 py-3">
@@ -1035,11 +1028,8 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
           ) : (
             <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">{rows.map(row)}</ul>
           )}
-          {widerOn && !wider && (
-            <p className="flex items-center justify-center gap-2 py-4 text-[13px] text-zinc-500" aria-busy={!fetchedWider.error}>
-              {!fetchedWider.error && <Spinner />}
-              {fetchedWider.error ? "Couldn't load what's within 100 km." : `Adding what's recorded within ${WIDER_KM} km…`}
-            </p>
+          {widerOn && fetchedWider.error && (
+            <p className="py-4 text-center text-[13px] text-zinc-500">Couldn&apos;t load what&apos;s within {WIDER_KM} km.</p>
           )}
           {/* At 10 km, what a search finds further out — it's when something's just been seen that they matter. */}
           {searchedExtras.length > 0 && (
