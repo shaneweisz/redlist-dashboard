@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import type { MapRef } from "react-map-gl/maplibre";
 import { Layer, MapGL, Source } from "@/components/mapping/map-gl";
 import { BASEMAP_STYLES } from "@/lib/mapping/basemaps";
-import { circleRing, placeShape, type ChecklistPlace, type Fix } from "@/lib/checklist/checklist";
+import { circleRing, placeShape, widerCentre, type ChecklistPlace, type Fix } from "@/lib/checklist/checklist";
 
 /** A sighting with somewhere to put it. */
 export interface MappedSighting {
@@ -24,21 +24,22 @@ const YOU = "#2563eb";
  */
 export default function ChecklistMap({
   place,
-  wider,
+  widerKm,
   you,
   sightings,
 }: {
   place: ChecklistPlace;
-  /** The 100 km circle's centre, when the list is at 100 km. */
-  wider: { lat: number; lng: number; km: number } | null;
+  /** The wider circle's radius, when the list is of that. */
+  widerKm: number | null;
   you: Fix | null;
   sightings: MappedSighting[];
 }) {
   const shape = useMemo(() => placeShape(place), [place]);
-  const widerShape = useMemo<GeoJSON.Polygon | null>(
-    () => (wider ? { type: "Polygon", coordinates: circleRing(wider.lat, wider.lng, wider.km * 1000) } : null),
-    [wider],
-  );
+  const widerShape = useMemo<GeoJSON.Polygon | null>(() => {
+    if (!widerKm) return null;
+    const c = widerCentre(place);
+    return { type: "Polygon", coordinates: circleRing(c.lat, c.lng, widerKm * 1000) };
+  }, [place, widerKm]);
   // Framed on what the list is of: the place, or the 100 km circle around it.
   const bounds = useMemo(() => {
     const points = (widerShape ? widerShape.coordinates : shape.coordinates.flat()).flat();

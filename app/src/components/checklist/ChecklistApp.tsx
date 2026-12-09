@@ -83,7 +83,9 @@ const slim = (s: NearbySpecies): ChecklistSpecies => ({
 
 /** A share link's "made" date ("2026-12-09"), if it's one. */
 function madeOn(value?: string): number | undefined {
-  const at = value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? Date.parse(value) : NaN;
+  const m = value?.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  // As a day here: Date.parse would read it as UTC midnight, the day before west of Greenwich.
+  const at = m ? new Date(+m[1], +m[2] - 1, +m[3]).getTime() : NaN;
   return Number.isFinite(at) && at <= Date.now() ? at : undefined;
 }
 
@@ -208,7 +210,7 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
   const [showMe, setShowMe] = useState(false);
   const [recording, setRecording] = useState(() => !shared && window.localStorage.getItem(LOCATE_KEY) === "1");
   const locating = showMe || recording;
-  const [you, setYou] = useState<(Fix & { t: number }) | null>(null);
+  const [you, setYou] = useState<Fix | null>(null);
   const [locateFailed, setLocateFailed] = useState<string | null>(null);
   useEffect(() => {
     if (!locating) return;
@@ -216,7 +218,7 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
     if (!geo) return;
     const id = geo.watchPosition(
       (p) => {
-        setYou({ lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy, t: Date.now() });
+        setYou({ lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy });
         setLocateFailed(null);
       },
       (e) =>
@@ -225,7 +227,12 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
         ),
       { enableHighAccuracy: true, maximumAge: 30_000, timeout: 60_000 },
     );
-    return () => geo.clearWatch(id);
+    return () => {
+      geo.clearWatch(id);
+      // Off: not shown, nor kept, where you were when it was on.
+      setYou(null);
+      setLocateFailed(null);
+    };
   }, [locating]);
   const setRecord = (on: boolean) => {
     if (on) window.localStorage.setItem(LOCATE_KEY, "1");
@@ -286,6 +293,11 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
     return list.seen.filter((s) => keys.has(s.key));
   }, [expected, all, list.seen]);
   const seenAt = useMemo(() => new Map(shownSeen.map((s, i) => [s.key, { n: i + 1, at: s.at, where: s.where }])), [shownSeen]);
+  // The ticks with a place, for the map: kept the same between renders, so it isn't redrawn on each.
+  const mapped = useMemo(() => {
+    const names = new Map(all.map((s) => [s.key, displayName(s)]));
+    return shownSeen.flatMap((s, i) => (s.where ? [{ n: i + 1, name: names.get(s.key) ?? "species", where: s.where }] : []));
+  }, [all, shownSeen]);
   const addedKeys = useMemo(() => new Set(list.added.map((a) => a.key)), [list.added]);
 
   const [show, setShow] = useState<"all" | "unseen" | "seen">("all");
@@ -358,8 +370,8 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
     const s = all.find((x) => x.key === key);
     return s ? displayName(s) : "species";
   };
-  /** Where a new tick was made, from a fix of the last two minutes, when location is on. */
-  const located = (next: Checklist, key: string) => (recording && you && now() - you.t < 120_000 ? placeSighting(next, key, you) : next);
+  /** Where a new tick was made, when location is on: the last fix, which a phone standing still doesn't renew. */
+  const located = (next: Checklist, key: string) => (recording && you ? placeSighting(next, key, you) : next);
   const tick = (key: string) => {
     if (shared) return;
     const was = seenAt.get(key);
@@ -367,7 +379,9 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
     setUndo(was ? { prev: list, label: `Unticked ${nameOf(key)}` } : null);
   };
   const add = (s: ChecklistSpecies) => {
-    onChange(located(addSpecies(list, s, now()), s.key));
+    // One ticked before keeps the place it had, or hadn't, then.
+    const next = addSpecies(list, s, now());
+    onChange(seenAt.has(s.key) ? next : located(next, s.key));
     setUndo({ prev: list, label: `Added ${displayName(s)}` });
     setQuery("");
   };
@@ -543,12 +557,7 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
       {mapOpen && (
         <section className="mt-3 overflow-hidden rounded-xl border border-zinc-200 dark:border-zinc-700">
           <div className="relative h-64 bg-zinc-200 dark:bg-zinc-800">
-            <ChecklistMap
-              place={place}
-              wider={widerOn ? { ...widerCentre(place), km: WIDER_KM } : null}
-              you={showMe ? you : null}
-              sightings={shownSeen.flatMap((s, i) => (s.where ? [{ n: i + 1, name: nameOf(s.key), where: s.where }] : []))}
-            />
+            <ChecklistMap place={place} widerKm={widerOn ? WIDER_KM : null} you={showMe ? you : null} sightings={mapped} />
           </div>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-[12px] text-zinc-500 dark:text-zinc-400">
             <label className="flex cursor-pointer items-center gap-1.5 text-zinc-700 dark:text-zinc-200">
@@ -836,7 +845,8 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
           here={hereWords}
           widerCount={hasWider ? (wider ? all.length + extras.length : null) : undefined}
           saving={saving}
-          ready={!!expected && (!hasWider || !!wider)}
+          // Without the 100 km list if it couldn't be had: the list there is worth keeping on its own.
+          ready={!!expected && (!hasWider || !!wider || !!fetchedWider.error)}
           onSave={saveOffline}
           onClose={() => setOfflineOpen(false)}
         />

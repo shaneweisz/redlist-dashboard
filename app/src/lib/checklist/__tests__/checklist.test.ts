@@ -119,8 +119,12 @@ describe("sightings in the address", () => {
     const empty = new URL(shareHref("https://d.org", l, false));
     expect(empty.searchParams.get("seen")).toBeNull();
     expect(empty.searchParams.get("name")).toBe("Cape Town");
-    // Dated, as GBIF's records of the place will have grown by the time it's opened.
-    expect(empty.searchParams.get("made")).toBe(new Date(l.created).toISOString().slice(0, 10));
+    // Dated, as GBIF's records of the place will have grown by the time it's opened:
+    // the day where it was made, so west of Greenwich an evening's list isn't dated tomorrow.
+    const d = new Date(l.created);
+    expect(empty.searchParams.get("made")).toBe(
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`,
+    );
     const full = new URL(shareHref("https://d.org", l, true));
     // A sighting the list can't name isn't shared: the recipient couldn't show it.
     expect(decodeSightings(full.searchParams.get("seen")).map((s) => s.key)).toEqual(["A", "X"]);

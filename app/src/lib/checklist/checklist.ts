@@ -229,7 +229,9 @@ export function shareHref(origin: string, list: Checklist, withSightings: boolea
   const p = placeParams(list.place);
   p.set("name", list.title);
   // When it was made: GBIF keeps growing, so the same place lists more later.
-  p.set("made", new Date(list.created).toISOString().slice(0, 10));
+  // The day where it was made, not in UTC, which is a day off for half the world.
+  const made = new Date(list.created);
+  p.set("made", `${made.getFullYear()}-${String(made.getMonth() + 1).padStart(2, "0")}-${String(made.getDate()).padStart(2, "0")}`);
   if (withSightings && list.seen.length) {
     const known = new Map([...(list.expected ?? []), ...list.added].map((s) => [s.key, s]));
     // Only what can be named: a sighting this list can't show can't be shared either.
