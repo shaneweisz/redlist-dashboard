@@ -66,6 +66,7 @@ import { nearbyPointFields } from "@/lib/mapping/nearby-point-fields";
 import { ELEVATION_ATTRIBUTION, elevationAt, formatElevation } from "@/lib/mapping/elevation";
 import { GEOCODER_ATTRIBUTION, isParkKind, radiusForPlace, type Place } from "@/lib/mapping/geocode";
 import { checklistHref } from "@/lib/checklist/checklist";
+import { placeChecklistHref } from "@/lib/checklist/from-place";
 import { useRouter } from "next/navigation";
 import { geometryForGbif, type GbifGeometry } from "@/lib/mapping/gbif-geometry";
 import { identifyProtectedAreas, type ProtectedArea } from "@/lib/mapping/protected-areas";
@@ -757,30 +758,7 @@ export default function NearbyMapView({
    */
   const router = useRouter();
   const checklistFor = useCallback(
-    async (place: Place) => {
-      const lat = snapToGrid(place.lat);
-      const lng = snapToGrid(place.lng);
-      const km = radiusForPlace(place, NEARBY_RADII_KM, radiusKm);
-      if (isParkKind(place.kind)) {
-        const d = 0.02;
-        const areas = await identifyProtectedAreas({
-          lng,
-          lat,
-          bounds: [lng - d, lat - d, lng + d, lat + d],
-          width: 400,
-          height: 400,
-          tolerance: 1,
-          maxAllowableOffset: SEARCH_BOUNDARY_OFFSET,
-          // Not waited on for ever: WDPA is slow at the best of times, and with a weak
-          // signal the circle around the park is the checklist worth having now.
-        }, AbortSignal.timeout(15_000)).catch(() => []);
-        for (const site of areas) {
-          const ready = site.geometry && geometryForGbif(site.geometry, { baseUrlBytes: 400, focus: [lng, lat] });
-          if (ready) return router.push(checklistHref({ lat, lng, radiusKm: km, wkt: ready.wkt, scope }, site.name));
-        }
-      }
-      router.push(checklistHref({ lat, lng, radiusKm: km, scope }, place.name));
-    },
+    async (place: Place) => router.push(await placeChecklistHref(place, { fallbackKm: radiusKm, scope })),
     [radiusKm, scope, router]
   );
   useEffect(() => {
