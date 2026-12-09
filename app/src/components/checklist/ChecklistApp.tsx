@@ -1431,7 +1431,7 @@ function SpeciesSheet({ s, added, where, onClose }: { s: ChecklistSpecies; added
             {/* Why its row is faded: a few records is where most mistakes are, and plenty of real species too. */}
             {rarelyRecorded(s) && (
               <p className="mt-1 text-[13px] text-zinc-500 dark:text-zinc-400">
-                So few records: possibly a misidentification or an error in location, or just rarely recorded.
+                Few records: possibly a misidentification or an error in location, or just rarely recorded.
               </p>
             )}
           </div>
