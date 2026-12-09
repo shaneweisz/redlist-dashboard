@@ -579,7 +579,13 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
         <section className="mt-3 overflow-hidden rounded-xl border border-zinc-200 dark:border-zinc-700">
           <div className="relative h-64 bg-zinc-200 dark:bg-zinc-800">
             <MapOrNote>
-              <ChecklistMap place={place} widerKm={widerOn ? WIDER_KM : null} you={showMe ? you : null} sightings={mapped} />
+              <ChecklistMap
+                place={place}
+                widerKm={widerOn ? WIDER_KM : null}
+                you={showMe ? you : null}
+                sightings={mapped}
+                keepAs={list.offline && !shared ? list.id : null}
+              />
             </MapOrNote>
           </div>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-[12px] text-zinc-500 dark:text-zinc-400">

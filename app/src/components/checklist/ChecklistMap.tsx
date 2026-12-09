@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { MapRef } from "react-map-gl/maplibre";
 import { Layer, MapGL, Source } from "@/components/mapping/map-gl";
 import { BASEMAP_STYLES } from "@/lib/mapping/basemaps";
@@ -11,6 +11,37 @@ export interface MappedSighting {
   n: number;
   name: string;
   where: Fix;
+}
+
+/** A picture of the imagery as it was framed, and the four corners it covers (top-left first, clockwise). */
+interface Snapshot {
+  url: string;
+  coords: [[number, number], [number, number], [number, number], [number, number]];
+}
+
+/**
+ * Pictures of the imagery, one per checklist saved for offline. Not under the
+ * "checklist-" name: the service worker clears caches of that name it doesn't
+ * know.
+ */
+const SNAPSHOTS = "map-snapshots-v1";
+const snapshotKey = (id: string) => `/checklist-map-snapshot/${encodeURIComponent(id)}`;
+
+async function readSnapshot(id: string): Promise<Snapshot | null> {
+  try {
+    const res = await (await caches.open(SNAPSHOTS)).match(snapshotKey(id));
+    return res ? ((await res.json()) as Snapshot) : null;
+  } catch {
+    return null;
+  }
+}
+
+async function writeSnapshot(id: string, snap: Snapshot): Promise<void> {
+  try {
+    await (await caches.open(SNAPSHOTS)).put(snapshotKey(id), new Response(JSON.stringify(snap)));
+  } catch {
+    // No room, or no Cache API: offline it's the outline on grey, as before.
+  }
 }
 
 const AREA = "#10b981";
@@ -27,12 +58,19 @@ export default function ChecklistMap({
   widerKm,
   you,
   sightings,
+  keepAs,
 }: {
   place: ChecklistPlace;
   /** The wider circle's radius, when the list is of that. */
   widerKm: number | null;
   you: Fix | null;
   sightings: MappedSighting[];
+  /**
+   * The checklist's id, when it's saved for offline: the imagery is then kept
+   * as one picture of the view, and drawn under the live imagery, so with no
+   * signal it's still there (blurrier past the zoom it was kept at).
+   */
+  keepAs: string | null;
 }) {
   const shape = useMemo(() => placeShape(place), [place]);
   const widerShape = useMemo<GeoJSON.Polygon | null>(() => {
@@ -84,12 +122,60 @@ export default function ChecklistMap({
     map.current?.fitBounds(bounds, { padding: 20, duration: 400 });
   }, [bounds]);
 
+  // The kept picture, if there is one.
+  const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
+  useEffect(() => {
+    if (keepAs) readSnapshot(keepAs).then(setSnapshot);
+  }, [keepAs]);
+
+  // A picture taken once a visit, when every imagery tile has come in: one that
+  // failed would keep a grey hole, or the old picture showing through.
+  const tileFailed = useRef(false);
+  const taken = useRef(false);
+  const takeSnapshot = () => {
+    const m = map.current?.getMap();
+    if (!m || !keepAs || taken.current || tileFailed.current || !m.loaded() || !m.areTilesLoaded()) return;
+    taken.current = true;
+    // The imagery alone: what's drawn on it is drawn live, so a kept blue dot would be where you were.
+    const drawn = m
+      .getStyle()
+      .layers.map((l) => l.id)
+      .filter((id) => id.startsWith("cl-") && id !== "cl-snapshot");
+    for (const id of drawn) m.setLayoutProperty(id, "visibility", "none");
+    // Read in the frame just drawn: the canvas isn't kept between frames.
+    m.once("render", () => {
+      for (const id of drawn) m.setLayoutProperty(id, "visibility", "visible");
+      try {
+        const { clientWidth: w, clientHeight: h } = m.getContainer();
+        const corner = (x: number, y: number) => m.unproject([x, y]).toArray() as [number, number];
+        const snap: Snapshot = {
+          url: m.getCanvas().toDataURL("image/jpeg", 0.75),
+          coords: [corner(0, 0), corner(w, 0), corner(w, h), corner(0, h)],
+        };
+        writeSnapshot(keepAs, snap);
+      } catch {
+        // A canvas the browser won't read back: nothing kept.
+      }
+    });
+    m.triggerRepaint();
+  };
+  // Saved for offline while the map's already showing: taken now.
+  useEffect(() => {
+    taken.current = false;
+    takeSnapshot();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [keepAs]);
+
   return (
     <>
       <MapGL
         ref={map}
         initialViewState={{ bounds, fitBoundsOptions: { padding: 20 } }}
         onLoad={() => map.current?.fitBounds(bounds, { padding: 20, duration: 0 })}
+        onIdle={takeSnapshot}
+        onError={(e) => {
+          if ((e as { sourceId?: string }).sourceId?.startsWith("basemap")) tileFailed.current = true;
+        }}
         // MapLibre's own credit opens over a third of a map this small; said in a line instead.
         attributionControl={false}
         mapStyle={BASEMAP_STYLES.hybrid.style}
@@ -97,6 +183,11 @@ export default function ChecklistMap({
         dragRotate={false}
         touchPitch={false}
       >
+        {snapshot && (
+          <Source id="cl-snapshot" type="image" url={snapshot.url} coordinates={snapshot.coords}>
+            <Layer id="cl-snapshot" type="raster" beforeId="basemap-layer-0" />
+          </Source>
+        )}
         {widerShape && (
           <Source id="cl-wider" type="geojson" data={widerShape}>
             <Layer
@@ -130,9 +221,9 @@ export default function ChecklistMap({
           </Source>
         )}
       </MapGL>
-      {!online && (
-        // The imagery isn't kept offline (it's Esri's, and a 10 km area at every zoom is far more than a phone wants
-        // to hold); the outline, you and your sightings are drawn without it.
+      {!online && !snapshot && (
+        // The imagery itself isn't kept offline (it's Esri's, and a 10 km area at every zoom is far more than a phone
+        // wants to hold), only the one picture of it above, once a list is saved for offline.
         <span className="pointer-events-none absolute left-1/2 top-2 -translate-x-1/2 rounded-full bg-white/90 px-2.5 py-0.5 text-[11px] text-zinc-600 shadow-sm">
           No imagery without a signal
         </span>
