@@ -456,14 +456,36 @@ export function inSections(
 }
 
 /**
+ * Fewer GBIF records than this here and a species is "rarely recorded": shown
+ * faded, and hidden when asked. One or two records is where most mistakes sit
+ * (a misidentification, a captive animal, a wrong coordinate), though plenty of
+ * real but under-recorded species do too, so they're never hidden by default.
+ * Checked against Karoo National Park's own lists: a cut-off of 5 would have
+ * hidden 24 of the 55 reptiles and frogs both lists agree on; 3 hides far fewer.
+ */
+export const FEW_RECORDS = 3;
+
+/** Recorded here, but only once or twice. A species added by hand (no records) isn't. */
+export function rarelyRecorded(s: Pick<ChecklistSpecies, "records">): boolean {
+  return s.records > 0 && s.records < FEW_RECORDS;
+}
+
+/**
  * The rows to show: expected and added together, narrowed by a search and a
- * filter, in the order asked for. "Order seen" puts the sightings first, in
+ * filter, in the order asked for. Hiding the rarely recorded leaves the ones
+ * already seen, and a search still finds them. "Order seen" puts the sightings first, in
  * the order they happened, and the rest after them by records.
  */
 export function checklistRows(
   species: readonly ChecklistSpecies[],
   seen: readonly Sighting[],
-  opts: { query?: string; show?: "all" | "seen" | "unseen"; sort: ChecklistSort; group?: (s: ChecklistSpecies) => boolean }
+  opts: {
+    query?: string;
+    show?: "all" | "seen" | "unseen";
+    sort: ChecklistSort;
+    group?: (s: ChecklistSpecies) => boolean;
+    hideRare?: boolean;
+  }
 ): ChecklistSpecies[] {
   const order = new Map(seen.map((s, i) => [s.key, i]));
   const q = opts.query?.trim().toLowerCase();
@@ -472,7 +494,8 @@ export function checklistRows(
       (!q || s.name.toLowerCase().includes(q) || (s.common?.toLowerCase().includes(q) ?? false)) &&
       (opts.show !== "seen" || order.has(s.key)) &&
       (opts.show !== "unseen" || !order.has(s.key)) &&
-      (!opts.group || opts.group(s))
+      (!opts.group || opts.group(s)) &&
+      (!opts.hideRare || !!q || order.has(s.key) || !rarelyRecorded(s))
   );
   const byRecords = (a: ChecklistSpecies, b: ChecklistSpecies) =>
     b.records - a.records || displayName(a).localeCompare(displayName(b));
