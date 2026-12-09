@@ -7,6 +7,9 @@
 let own = "";
 
 export const ownAddress = () => own;
+export const forgetOwnAddress = () => {
+  own = "";
+};
 export function setOwnAddress(query: string): void {
   own = new URLSearchParams(query).toString();
   window.history.replaceState(null, "", `/checklist?${query}`);

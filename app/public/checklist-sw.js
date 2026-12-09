@@ -40,7 +40,14 @@ self.addEventListener("message", (event) => {
     (async () => {
       const cache = await caches.open(SHELL);
       for (const url of urls) {
-        if (await cache.match(url)) continue;
+        // Already kept: moved to the back, so the trim (oldest first) takes
+        // what no page loads any more, not the framework every deploy shares.
+        const held = await cache.match(url);
+        if (held) {
+          await cache.delete(url);
+          await cache.put(url, held);
+          continue;
+        }
         try {
           const res = await fetch(url, { credentials: "same-origin" });
           if (res.ok) await cache.put(url, res);
@@ -61,10 +68,11 @@ self.addEventListener("fetch", (event) => {
   if (req.mode === "navigate" && sameOrigin(req.url) && url.pathname === "/checklist") {
     event.respondWith(page(req));
   } else if (sameOrigin(req.url) && url.pathname.startsWith("/_next/static/")) {
-    event.respondWith(kept(SHELL, req, () => fetch(req), MAX_SHELL));
+    // Trimmed only from the page's "keep" message, once what it uses is marked fresh.
+    event.respondWith(kept(SHELL, req, () => fetch(req)));
   } else if (sameOrigin(req.url) && url.pathname === "/api/inat/thumbnail") {
-    // Only answers worth keeping: a failed lookup is asked again next time.
-    event.respondWith(kept(PHOTOS, req, () => fetch(req), MAX_PHOTOS));
+    // Only answers worth keeping: a failed lookup, or "no photo yet", is asked again next time.
+    event.respondWith(kept(PHOTOS, req, () => fetch(req), MAX_PHOTOS, hasPhoto));
   } else if (PHOTO_HOSTS.includes(url.hostname)) {
     // Asked for with CORS where the host allows it (the open-data store
     // does), so what's kept is a real response rather than an opaque one,
@@ -97,18 +105,26 @@ async function page(req) {
 }
 
 /** What's kept if it is, else fetched and kept. */
-async function kept(name, req, get, max) {
+async function kept(name, req, get, max, worthKeeping) {
   const cache = await caches.open(name);
   // The photo store varies on Origin, which an <img> doesn't send and the
   // request that kept it did.
   const held = await cache.match(req.url, { ignoreVary: true });
   if (held) return held;
   const res = await get();
-  if (res.ok || res.type === "opaque") {
+  if ((res.ok || res.type === "opaque") && (!worthKeeping || (await worthKeeping(res.clone())))) {
     await cache.put(req.url, res.clone());
-    trim(name, max);
+    if (max) trim(name, max);
   }
   return res;
+}
+
+async function hasPhoto(res) {
+  try {
+    return !!(await res.json())?.inatDefaultImage;
+  } catch {
+    return false;
+  }
 }
 
 async function trim(name, max) {

@@ -72,31 +72,58 @@ export function findByPlace(storage: Storage, place: ChecklistPlace): Checklist 
 export function saveChecklist(storage: Storage, list: Checklist): boolean {
   const { expected, wider, ...rest } = list;
   const stored = readLight(storage, PREFIX + list.id);
-  const storedCount = stored?.expectedCount ?? stored?.expected?.length;
-  let expectedCount = storedCount;
-  if (expected && storedCount !== expected.length) {
+  const counts = {
+    expectedCount: stored?.expectedCount ?? stored?.expected?.length,
+    widerCount: stored?.widerCount,
+  };
+  const writeLight = () => {
+    storage.setItem(PREFIX + list.id, JSON.stringify({ ...rest, expected: null, ...counts }));
+  };
+  // The ticks first, while there's room: the lists can be fetched again.
+  try {
+    writeLight();
+  } catch {
+    // Full: let this checklist's long lists go to make room, and try again.
+    storage.removeItem(WIDER + list.id);
+    storage.removeItem(EXPECTED + list.id);
+    counts.expectedCount = counts.widerCount = undefined;
+    try {
+      writeLight();
+    } catch {
+      return false;
+    }
+    return true;
+  }
+  let changed = false;
+  if (expected && counts.expectedCount !== expected.length) {
+    changed = true;
     try {
       storage.setItem(EXPECTED + list.id, JSON.stringify(expected));
-      expectedCount = expected.length;
+      counts.expectedCount = expected.length;
     } catch {
-      expectedCount = undefined;
+      storage.removeItem(EXPECTED + list.id);
+      counts.expectedCount = undefined;
     }
   }
-  let widerCount = stored?.widerCount;
-  if (wider && widerCount !== wider.length) {
+  if (wider && counts.widerCount !== wider.length) {
+    changed = true;
     try {
       storage.setItem(WIDER + list.id, JSON.stringify(wider));
-      widerCount = wider.length;
+      counts.widerCount = wider.length;
     } catch {
-      widerCount = undefined;
+      storage.removeItem(WIDER + list.id);
+      counts.widerCount = undefined;
     }
   }
-  try {
-    storage.setItem(PREFIX + list.id, JSON.stringify({ ...rest, expected: null, expectedCount, widerCount }));
-    return true;
-  } catch {
-    return false;
+  // The counts say what's actually stored; the entry is small, so it fits where it did.
+  if (changed) {
+    try {
+      writeLight();
+    } catch {
+      return false;
+    }
   }
+  return true;
 }
 
 export function deleteChecklist(storage: Storage, id: string): void {

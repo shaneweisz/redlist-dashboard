@@ -210,6 +210,16 @@ describe("storage", () => {
     deleteChecklist(s, "w");
     expect(s.length).toBe(0);
   });
+  it("keeps the ticks when the long lists don't fit, letting them go", () => {
+    const s = memory(400);
+    const big = Array.from({ length: 20 }, (_, i) => species(`S${i}`, i));
+    expect(saveChecklist(s, list({ id: "q", expected: big, wider: big, seen: [{ key: "S1", at: 1 }] }))).toBe(true);
+    const back = loadChecklist(s, "q")!;
+    expect(back.seen).toEqual([{ key: "S1", at: 1 }]);
+    expect(back.expected).toBeNull();
+    expect(back.wider).toBeNull();
+    expect(back.expectedCount).toBeUndefined();
+  });
   it("saves, finds by place, lists newest first, deletes", () => {
     const s = memory();
     s.setItem("other", "x");
@@ -269,6 +279,15 @@ describe("offline", () => {
     expect(p.get("keep")).toBe("1");
     expect(decodeSightings(p.get("seen"))).toEqual([{ key: "A", at: 60_000 }]);
     expect(decodeAdded(p.get("add"))[0].common).toBe("Ant");
+  });
+  it("carries species added but unticked, and falls back to the bare address when too long", () => {
+    const l = list({ id: "k3y45", added: [species("H", 0, "Hand")], seen: [] });
+    const p = new URLSearchParams(homeScreenHref(l).split("?")[1]);
+    expect(decodeAdded(p.get("add")).map((x) => x.key)).toEqual(["H"]);
+    const short = new URLSearchParams(homeScreenHref(l, 50).split("?")[1]);
+    expect(short.get("add")).toBeNull();
+    expect(short.get("id")).toBe("k3y45");
+    expect(short.get("keep")).toBe("1");
   });
   it("fetches photos ahead for the most recorded, and everything seen", () => {
     const expected = [species("A", 1), species("B", 50), species("C", 9)];

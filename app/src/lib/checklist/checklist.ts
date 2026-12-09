@@ -217,11 +217,21 @@ export function shareHref(origin: string, list: Checklist, withSightings: boolea
  * this carries it across. Where storage is shared (Android), the id finds the
  * list already there and the rest is ignored.
  */
-export function homeScreenHref(list: Checklist): string {
-  const url = new URL(shareHref("https://x", list, true));
-  url.searchParams.set("id", list.id);
-  url.searchParams.set("keep", "1");
-  return `${url.pathname}?${url.searchParams}`;
+export function homeScreenHref(list: Checklist, maxLength = Infinity): string {
+  const p = placeParams(list.place);
+  p.set("name", list.title);
+  p.set("id", list.id);
+  p.set("keep", "1");
+  const bare = `/checklist?${p}`;
+  const known = new Map([...(list.expected ?? []), ...list.added].map((s) => [s.key, s]));
+  const seen = list.seen.filter((s) => known.has(s.key));
+  if (seen.length) p.set("seen", encodeSightings(seen));
+  // Everything added, ticked or not, and everything seen, so it can be named.
+  const named = new Map([...list.added, ...seen.map((s) => known.get(s.key)!)].map((s) => [s.key, s]));
+  if (named.size) p.set("add", encodeAdded([...named.values()]));
+  const full = `/checklist?${p}`;
+  // A long list's sightings would make an address too long to fetch the manifest by.
+  return full.length <= maxLength ? full : bare;
 }
 
 /** Whether a checklist would be lost by not saving it: used, or saved for offline. */

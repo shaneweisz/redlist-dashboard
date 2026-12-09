@@ -12,7 +12,7 @@
 import { Suspense, useState } from "react";
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
-import { ownAddress } from "./own-address";
+import { forgetOwnAddress, ownAddress } from "./own-address";
 
 const ChecklistApp = dynamic(() => import("./ChecklistApp"), { ssr: false });
 
@@ -23,7 +23,11 @@ function Keyed() {
   // The address the checklist wrote for itself is not a new one to open.
   const address = useSearchParams().toString();
   const [key, setKey] = useState(address);
-  if (address !== key && address !== ownAddress()) setKey(address);
+  if (address !== key && address !== ownAddress()) {
+    // Somewhere else now: what the last checklist wrote is just an address again (Back to it reopens it).
+    forgetOwnAddress();
+    setKey(address);
+  }
   return <ChecklistApp key={key} address={key} />;
 }
 

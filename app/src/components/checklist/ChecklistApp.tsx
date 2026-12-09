@@ -53,6 +53,8 @@ import {
 
 /** The wider circle a checklist offers the likely species its own one missed. */
 const WIDER_KM = 100;
+/** Past this, a home-screen copy opens with the checklist's id and place only — an address any host will take. */
+const MANIFEST_START_MAX = 4000;
 
 /** Kept out of render, where the purity lint can't tell a click handler from a render. */
 const now = () => Date.now();
@@ -168,6 +170,8 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
   const hasWider = !place.wkt && place.radiusKm < WIDER_KM;
   const [widerOpen, setWiderOpen] = useState(false);
   const [saving, setSaving] = useState<{ done: number; of: number } | null>(null);
+  // The browser's storage full even after letting the long lists go: said, not hidden.
+  const [saveFailed, setSaveFailed] = useState(false);
   const fetchedWider = useNearbySpeciesResult({
     lat: place.lat,
     lng: place.lng,
@@ -189,14 +193,16 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
   // the browser's quota for the one actually taken on holiday.
   useEffect(() => {
     if (shared) return;
-    if (isTouched(list)) saveChecklist(window.localStorage, { ...list, expected, truncated, wider });
+    // What storage said, shown: the write is the external system this effect syncs to.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (isTouched(list)) setSaveFailed(!saveChecklist(window.localStorage, { ...list, expected, truncated, wider }));
     const p = placeParams(list.place);
     p.set("name", list.title);
     setOwnAddress(`id=${list.id}&${p}`);
     // Added to a home screen, it opens into this checklist, sightings and all.
     document
       .querySelector('link[rel="manifest"]')
-      ?.setAttribute("href", `/checklist/manifest?start=${encodeURIComponent(homeScreenHref({ ...list, expected }))}`);
+      ?.setAttribute("href", `/checklist/manifest?start=${encodeURIComponent(homeScreenHref({ ...list, expected }, MANIFEST_START_MAX))}`);
   }, [list, shared, expected, truncated, wider]);
 
   const all = useMemo(() => {
@@ -240,6 +246,11 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
       }),
     [all, list.seen, query, show, sort, group],
   );
+  // How many the 100 km list adds, whatever's searched for.
+  const widerExtra = useMemo(() => {
+    const keys = new Set(all.map((s) => s.key));
+    return wider?.filter((s) => !keys.has(s.key)).length ?? 0;
+  }, [wider, all]);
   // The 100 km list less what's on this one, under the same search and filter.
   const widerRows = useMemo(() => {
     if (!wider) return null;
@@ -318,6 +329,9 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
   // Saving for offline: the list kept now, ticks or not; the 100 km list
   // fetched; the photos of the likeliest species fetched ahead, slowly.
   const [offlineOpen, setOfflineOpen] = useState(false);
+  // One run of photo fetching at a time, stopped when the checklist is left.
+  const photoRun = useRef<AbortController | null>(null);
+  useEffect(() => () => photoRun.current?.abort(), []);
   const saveOffline = () => {
     if (!expected) return;
     askToKeepStorage();
@@ -326,8 +340,11 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
       ...list.added,
       ...list.seen.flatMap((x) => all.find((s) => s.key === x.key) ?? []),
     ]);
+    photoRun.current?.abort();
+    const run = new AbortController();
+    photoRun.current = run;
     setSaving({ done: 0, of: species.length });
-    savePhotos(species, (done) => setSaving({ done, of: species.length }), new AbortController().signal).catch(() => {});
+    savePhotos(species, (done) => !run.signal.aborted && setSaving({ done, of: species.length }), run.signal).catch(() => {});
   };
   // Once the 100 km list has come in, it's saved with the rest.
   const savedOffline = !!list.offline;
@@ -444,6 +461,7 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
             </span>
           </span>
           {fetched.error && !expected && <span className="text-red-600">Couldn&apos;t load the list</span>}
+          {saveFailed && <span className="text-red-600">Storage full — not saved</span>}
           {!shared && shownSeen.length > 1 && (
             <button
               onClick={() => setOrdering((o) => !o)}
@@ -639,13 +657,13 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
         />
       )}
 
-      {!shared && !editingOrder && <AddSpecies query={query} known={all} matches={rows.length + (widerRows?.length ?? 0)} onAdd={add} />}
+      {!shared && !editingOrder && <AddSpecies query={query} known={[...all, ...(wider ?? [])]} onAdd={add} />}
 
       {offlineOpen && (
         <OfflineSheet
           saved={savedOffline}
           count={total}
-          widerCount={hasWider ? (wider ? (widerRows?.length ?? 0) : null) : undefined}
+          widerCount={hasWider ? (wider ? widerExtra : null) : undefined}
           saving={saving}
           ready={!!expected}
           onSave={saveOffline}
@@ -1244,7 +1262,7 @@ function PrintSheet({
     <div className="checklist-print">
       <h1>{title}</h1>
       <p className="print-meta">
-        {where} · {rows.length.toLocaleString()} species recorded on GBIF · printed{" "}
+        {where} · {rows.length.toLocaleString()} species · printed{" "}
         {new Date().toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" })}
       </p>
       {section(rows)}
@@ -1323,13 +1341,11 @@ function Segmented<T extends string>({ value, onChange, options }: { value: T; o
 function AddSpecies({
   query,
   known,
-  matches,
   onAdd,
 }: {
   query: string;
+  /** Everything on the page, whatever it's filtered to: the list, and the 100 km one. */
   known: readonly ChecklistSpecies[];
-  /** How many rows on the page the search matches. */
-  matches: number;
   onAdd: (s: ChecklistSpecies) => void;
 }) {
   const [found, setFound] = useState<{
@@ -1371,12 +1387,14 @@ function AddSpecies({
 
   const knownKeys = useMemo(() => new Set(known.map((k) => k.key)), [known]);
   const knownNames = useMemo(() => new Set(known.map((k) => k.name.toLowerCase())), [known]);
+  // Already on the page under this name, scientific or common — hidden by a filter, perhaps, but there.
+  const onPage = useMemo(() => checklistRows(known, [], { query, sort: "name" }).length > 0, [known, query]);
   if (q.length < 2 || found?.q !== q) return null;
   const extra = found.species.filter((s) => !knownKeys.has(s.key) && !knownNames.has(s.name.toLowerCase()));
   // Nothing found anywhere (or no signal to look): the name as typed, so a
   // sighting is never lost to a search that can't help.
   const typed: ChecklistSpecies | null =
-    q.length >= 3 && !extra.length && !matches && !knownNames.has(q.toLowerCase())
+    q.length >= 3 && !extra.length && !onPage
       ? { key: `name:${q.replace(/[.,~]/g, " ").trim()}`, name: q, common: null, taxonGroup: "", category: "NE", records: 0 }
       : null;
   if (!extra.length && !typed) return null;
