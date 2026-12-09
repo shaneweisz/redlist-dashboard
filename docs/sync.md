@@ -83,7 +83,7 @@ Each is cached under `~/.cache/redlist-dashboard/` and fetched again only when i
 | **CoL curated release** | which species are curated, and which usages it holds | the one the XR was built from | `inputs/col-checklist.ts` |
 | **IUCN Red List Postgres** | every global assessment, taxonomy, synonyms, credits | the database named by `DB_NAME` | `sources/assessments.ts` |
 | **GBIF monthly snapshot** | every occurrence record, keyed by CoL id | newest mirrored date under `~/Data/gbif/` | `inputs/gbif-snapshot.ts` |
-| iNaturalist taxonomy | one English common name per species | the calendar month | `inputs/inat-names.ts` |
+| iNaturalist taxonomy | one English common name per species, and per order and family (preferred to CoL's in the tree's labels and checklist headings) | the calendar month | `inputs/inat-names.ts` |
 | GBIF's name matcher | matching-ws, run locally in Docker | pinned (v1.0.12), indexed once per XR | `inputs/matcher.ts` |
 | OpenAlex works | papers whose title or abstract names a CoL binomial | the newest release read in full; reading one takes days, so a sync never starts it (`npm run sync:openalex`; on a new machine run it once before the first sync, and it builds the CoL taxa it needs) | `inputs/openalex-snapshot.ts` |
 | Biodiversity Heritage Library | the binomials BHL's name-finding confirmed on each scanned page | its monthly TSV export (2.5 GB, under `~/Data/bhl/`) | `inputs/bhl.ts` |

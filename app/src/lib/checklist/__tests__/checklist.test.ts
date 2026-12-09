@@ -385,9 +385,25 @@ describe("inSections", () => {
     const rows = [sp("A", "b"), sp("B", "a")];
     expect(inSections(rows, (s) => s.family, (n) => (n === "b" ? 0 : 1)).map((x) => x.name)).toEqual(["b", "a"]);
   });
-  it("tells a list kept before order and family were carried", () => {
+  it("names a section in English from any of its rows that has one, and never 'Not known'", () => {
+    const rows = [
+      { ...sp("A", "Sturnidae"), familyCommon: null },
+      { ...sp("B", "Sturnidae"), familyCommon: "Starlings" },
+      { ...sp("C", null), familyCommon: "Unrelated" },
+    ];
+    const sections = inSections(rows, (s) => s.family, undefined, (s) => s.familyCommon);
+    expect(sections.map((x) => [x.name, x.common])).toEqual([
+      ["Sturnidae", "Starlings"],
+      ["Not known", null],
+    ]);
+    expect(inSections(rows, (s) => s.family)[0].common).toBeNull();
+  });
+  it("tells a list kept before order and family, or their names, were carried", () => {
     expect(lacksTaxonomy([species("A", 1)])).toBe(true);
-    expect(lacksTaxonomy([sp("A", null)])).toBe(false);
+    // Order and family, but kept before their English names came with them.
+    expect(lacksTaxonomy([sp("A", null)])).toBe(true);
+    expect(lacksTaxonomy([{ ...sp("A", null), familyCommon: null }])).toBe(false);
+    expect(lacksTaxonomy([{ ...sp("A", "Sturnidae"), familyCommon: "Starlings" }])).toBe(false);
     expect(lacksTaxonomy([])).toBe(false);
   });
 });

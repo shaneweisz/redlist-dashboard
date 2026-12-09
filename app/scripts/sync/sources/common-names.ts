@@ -41,7 +41,7 @@ import { lit, openDuckDB } from "../sql";
 import { output, parquet } from "../paths";
 
 export async function buildCommonNames(
-  inputs: { colVernacularNames: string; taxa: string; inatNames: string },
+  inputs: { colVernacularNames: string; taxa: string; inatNames: string; inatHigherNames: string },
   commonNamesFile: string,
 ): Promise<void> {
   const conn = await openDuckDB();
@@ -113,6 +113,8 @@ export async function buildCommonNames(
     SELECT 'inat', 'name', NULL, 'species', scientific_name, kingdom, unnest(names) FROM ${parquet(inputs.inatNames)}
     UNION ALL
     SELECT 'inat', 'display', NULL, 'species', scientific_name, kingdom, preferred_name FROM ${parquet(inputs.inatNames)}
+    UNION ALL
+    SELECT 'inat', 'display', NULL, rank, scientific_name, NULL, name FROM ${parquet(inputs.inatHigherNames)}
     ORDER BY source, kind, col_id, scientific_name, name
   ) TO ${lit(output(commonNamesFile))} (FORMAT parquet, COMPRESSION zstd)`);
 

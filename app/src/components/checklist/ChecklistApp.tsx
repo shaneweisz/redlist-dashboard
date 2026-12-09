@@ -111,6 +111,8 @@ const slim = (s: NearbySpecies): ChecklistSpecies => ({
   records: s.records,
   order: capitalised(s.order_name),
   family: capitalised(s.family),
+  orderCommon: s.order_common,
+  familyCommon: s.family_common,
 });
 
 /** "passeriformes" as it's written: the data keeps ranks in lower case. */
@@ -255,9 +257,12 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
   const [fetchedAt] = useState(now);
   const expected = useMemo(() => {
     if (!list.expected || !fetchedSlim || !lacksTaxonomy(list.expected)) return list.expected ?? fetchedSlim;
-    // The kept list, with order and family from the fresh one; its counts stay as they were kept.
+    // The kept list, with order and family (and their names) from the fresh one; its counts stay as they were kept.
     const fresh = new Map(fetchedSlim.map((s) => [s.key, s]));
-    return list.expected.map((s) => ({ ...s, order: fresh.get(s.key)?.order ?? null, family: fresh.get(s.key)?.family ?? null }));
+    return list.expected.map((s) => {
+      const f = fresh.get(s.key);
+      return { ...s, order: f?.order ?? null, family: f?.family ?? null, orderCommon: f?.orderCommon, familyCommon: f?.familyCommon };
+    });
   }, [list.expected, fetchedSlim]);
   const truncated = list.expected ? list.truncated : (fetched.result?.truncated ?? false);
 
@@ -421,7 +426,12 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
           (s) => topLevelGroupName(topLevelGroupOf(s.taxonGroup)),
           (name) => TOP_LEVEL_GROUPS.findIndex((g) => g.name === name) >>> 0,
         )
-      : inSections(rows, (s) => (by === "order" ? s.order : s.family));
+      : inSections(
+          rows,
+          (s) => (by === "order" ? s.order : s.family),
+          undefined,
+          (s) => (by === "order" ? s.orderCommon : s.familyCommon),
+        );
   const sections = useMemo(
     () => (grouping === "none" ? null : sectionsBy(grouping)),
     // sectionsBy reads only rows.
@@ -961,8 +971,12 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
             sections.map((sec) => (
               <section key={sec.name}>
                 <h2 className="mt-4 flex items-baseline gap-2 border-b border-zinc-200 pb-1 text-[13px] font-semibold text-zinc-800 dark:border-zinc-700 dark:text-zinc-100">
-                  {sec.name}
-                  <span className="text-[12px] font-normal text-zinc-500 dark:text-zinc-400">
+                  <span className="min-w-0 truncate">
+                    {sec.name}
+                    {/* Its English name, where it has one: "Sturnidae · Starlings". */}
+                    {sec.common && <span className="font-normal text-zinc-600 dark:text-zinc-300"> · {sec.common}</span>}
+                  </span>
+                  <span className="ml-auto shrink-0 text-[12px] font-normal text-zinc-500 dark:text-zinc-400">
                     {sec.rows.filter((x) => seenAt.has(x.key)).length} of {sec.rows.length.toLocaleString()} seen
                   </span>
                 </h2>
@@ -1423,7 +1437,7 @@ function PrintSheet({
   title: string;
   where: string;
   count: number;
-  sections: { name: string; rows: ChecklistSpecies[] }[];
+  sections: { name: string; common: string | null; rows: ChecklistSpecies[] }[];
   /** The map as it was framed on screen, when it was showing. */
   map: string | null;
   link: string;
@@ -1439,7 +1453,8 @@ function PrintSheet({
       {sections.map((sec) => (
         <section key={sec.name} className="print-group">
           <h3>
-            {sec.name} <span>{sec.rows.length.toLocaleString()}</span>
+            {sec.name}
+            {sec.common && <span className="print-common"> · {sec.common}</span>} <span>{sec.rows.length.toLocaleString()}</span>
           </h3>
           <ul>
             {sec.rows.map((s) => (

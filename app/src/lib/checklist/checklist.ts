@@ -40,6 +40,9 @@ export interface ChecklistSpecies {
    */
   order?: string | null;
   family?: string | null;
+  /** Their English names ("Perching birds", "Starlings"); null where there's none, absent where not yet asked. */
+  orderCommon?: string | null;
+  familyCommon?: string | null;
 }
 
 export interface Sighting {
@@ -420,8 +423,12 @@ export const CHECKLIST_GROUPING_LABELS: Record<ChecklistGrouping, string> = {
   family: "By family",
 };
 
-/** Whether a list kept before order and family were carried needs them fetched to be grouped by them. */
-export const lacksTaxonomy = (species: readonly ChecklistSpecies[]) => species.length > 0 && species.every((s) => s.family === undefined);
+/**
+ * Whether a list kept before order and family (and their English names) were
+ * carried needs them fetched to be grouped by them.
+ */
+export const lacksTaxonomy = (species: readonly ChecklistSpecies[]) =>
+  species.length > 0 && species.every((s) => s.family === undefined || s.familyCommon === undefined);
 
 /**
  * The rows in headed sections, each keeping the order the rows came in.
@@ -432,7 +439,9 @@ export function inSections(
   rows: readonly ChecklistSpecies[],
   sectionOf: (s: ChecklistSpecies) => string | null | undefined,
   rank?: (section: string) => number,
-): { name: string; rows: ChecklistSpecies[] }[] {
+  /** A section's English name, from any of its rows that has one. */
+  commonOf?: (s: ChecklistSpecies) => string | null | undefined,
+): { name: string; common: string | null; rows: ChecklistSpecies[] }[] {
   const UNKNOWN = "Not known";
   const sections = new Map<string, ChecklistSpecies[]>();
   for (const s of rows) {
@@ -443,7 +452,7 @@ export function inSections(
   }
   return [...sections.entries()]
     .sort(([a], [b]) => (a === UNKNOWN ? 1 : 0) - (b === UNKNOWN ? 1 : 0) || (rank ? rank(a) - rank(b) : 0) || a.localeCompare(b))
-    .map(([name, rows]) => ({ name, rows }));
+    .map(([name, rows]) => ({ name, common: (name !== UNKNOWN && commonOf && rows.map(commonOf).find(Boolean)) || null, rows }));
 }
 
 /**

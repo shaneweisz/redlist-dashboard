@@ -371,6 +371,10 @@ input[type="range"].dual-range-thumb:focus-visible::-moz-range-thumb {
     font-weight: 600;
     break-after: avoid;
   }
+  .checklist-print .print-group h3 .print-common {
+    font-weight: 400;
+    color: #333;
+  }
   .checklist-print ul {
     columns: 2;
     column-gap: 16pt;
