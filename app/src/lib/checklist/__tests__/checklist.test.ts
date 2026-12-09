@@ -8,14 +8,18 @@ import {
   defaultTitle,
   encodeAdded,
   encodeSightings,
+  homeScreenHref,
+  isTouched,
   placeFromParams,
   samePlace,
   shareHref,
   toggleSeen,
+  widerCentre,
   moveSighting,
   type Checklist,
   type ChecklistSpecies,
 } from "../checklist";
+import { photosToSave } from "../offline";
 import { findByPlace, listChecklists, loadChecklist, newChecklistId, saveChecklist, deleteChecklist } from "../storage";
 
 const sp = (s: string) => new URLSearchParams(s);
@@ -193,6 +197,38 @@ describe("storage", () => {
       clear: () => m.clear(),
     };
   }
+  it("moves an older entry's inline expected list out on its first save", () => {
+    const s = memory();
+    const old = list({ id: "o", expected: [species("A", 5), species("B", 4)] });
+    s.setItem("checklist:v1:o", JSON.stringify(old));
+    const back = loadChecklist(s, "o")!;
+    saveChecklist(s, { ...back, seen: [{ key: "A", at: 1 }] });
+    expect(loadChecklist(s, "o")!.expected?.map((x) => x.key)).toEqual(["A", "B"]);
+  });
+  it("keeps the 100 km list beside the expected one, and deletes both", () => {
+    const s = memory();
+    saveChecklist(s, list({ id: "w", expected: [species("A", 5)], wider: [species("B", 9), species("C", 2)] }));
+    const back = loadChecklist(s, "w")!;
+    expect(back.wider?.map((x) => x.key)).toEqual(["B", "C"]);
+    expect(listChecklists(s)[0].wider).toBeNull();
+    // Written once: a tick doesn't rewrite it.
+    const writes: string[] = [];
+    const spy = { ...s, setItem: (k: string, v: string) => (writes.push(k), s.setItem(k, v)) } as Storage;
+    saveChecklist(spy, { ...back, seen: [{ key: "A", at: 1 }] });
+    expect(writes).toEqual(["checklist:v1:w"]);
+    deleteChecklist(s, "w");
+    expect(s.length).toBe(0);
+  });
+  it("keeps the ticks when the long lists don't fit, letting them go", () => {
+    const s = memory(400);
+    const big = Array.from({ length: 20 }, (_, i) => species(`S${i}`, i));
+    expect(saveChecklist(s, list({ id: "q", expected: big, wider: big, seen: [{ key: "S1", at: 1 }] }))).toBe(true);
+    const back = loadChecklist(s, "q")!;
+    expect(back.seen).toEqual([{ key: "S1", at: 1 }]);
+    expect(back.expected).toBeNull();
+    expect(back.wider).toBeNull();
+    expect(back.expectedCount).toBeUndefined();
+  });
   it("saves, finds by place, lists newest first, deletes", () => {
     const s = memory();
     s.setItem("other", "x");
@@ -234,5 +270,52 @@ describe("storage", () => {
   });
   it("makes short, url-safe ids", () => {
     expect(newChecklistId()).toMatch(/^[a-z2-9]{10}$/);
+  });
+});
+
+describe("offline", () => {
+  it("counts a list saved for offline as worth keeping, ticked or not", () => {
+    expect(isTouched(list())).toBe(false);
+    expect(isTouched(list({ offline: 5 }))).toBe(true);
+    expect(isTouched(list({ seen: [{ key: "A", at: 1 }] }))).toBe(true);
+  });
+  it("opens a home-screen copy into the same list, sightings and all", () => {
+    const l = list({ id: "k3y45", expected: [species("A", 5, "Ant")], seen: [{ key: "A", at: 60_000 }] });
+    const href = homeScreenHref(l);
+    expect(href.startsWith("/checklist?")).toBe(true);
+    const p = new URLSearchParams(href.split("?")[1]);
+    expect(p.get("id")).toBe("k3y45");
+    expect(p.get("keep")).toBe("1");
+    expect(decodeSightings(p.get("seen"))).toEqual([{ key: "A", at: 60_000 }]);
+    // An expected species isn't carried as an added one, or it'd be counted twice.
+    expect(p.get("add")).toBeNull();
+  });
+  it("carries species added but unticked, and falls back to the bare address when too long", () => {
+    const l = list({ id: "k3y45", added: [species("H", 0, "Hand")], seen: [] });
+    const p = new URLSearchParams(homeScreenHref(l).split("?")[1]);
+    expect(decodeAdded(p.get("add")).map((x) => x.key)).toEqual(["H"]);
+    const short = new URLSearchParams(homeScreenHref(l, 50).split("?")[1]);
+    expect(short.get("add")).toBeNull();
+    expect(short.get("id")).toBe("k3y45");
+    expect(short.get("keep")).toBe("1");
+  });
+  it("fetches photos ahead for the most recorded, and everything seen", () => {
+    const expected = [species("A", 1), species("B", 50), species("C", 9)];
+    const picked = photosToSave(expected, [species("Z", 0)], 2);
+    expect(picked.map((s) => s.key)).toEqual(["Z", "B", "C"]);
+  });
+});
+
+describe("widerCentre", () => {
+  it("reads vertices, not loose numbers, so a Z value or exponent can't shift them", () => {
+    const wkt = "POLYGON Z((22 -32 5, 23 -32 5, 23 -33.5 5, 2.2e1 -33.5 5, 22 -32 5))";
+    expect(widerCentre({ lat: 0, lng: 0, radiusKm: 10, scope: "all", wkt })).toEqual({ lat: -32.75, lng: 22.5 });
+  });
+  it("centres a boundary's 100 km circle on the middle of its extent", () => {
+    const wkt = "POLYGON((22.0 -32.0, 23.0 -32.0, 23.0 -33.5, 22.0 -33.5, 22.0 -32.0))";
+    expect(widerCentre({ lat: -32.1, lng: 22.1, radiusKm: 10, scope: "all", wkt })).toEqual({ lat: -32.75, lng: 22.5 });
+  });
+  it("keeps a circle's own centre", () => {
+    expect(widerCentre({ lat: -33.9, lng: 18.4, radiusKm: 10, scope: "all" })).toEqual({ lat: -33.9, lng: 18.4 });
   });
 });

@@ -313,3 +313,79 @@ input[type="range"].dual-range-thumb:focus-visible::-moz-range-thumb {
 .tf-geo:focus-visible {
   fill: var(--geo-hover-fill);
 }
+
+/*
+ * A checklist's printout (PrintSheet in components/checklist). Built into
+ * <body> only while printing; everything else on the page is left out of the
+ * print, and it of the screen. Black on white whatever the theme, small type
+ * in two columns, so a few hundred species is a few pages, not dozens.
+ */
+.checklist-print {
+  display: none;
+}
+@media print {
+  @page {
+    margin: 12mm;
+  }
+  body:has(> .checklist-print) > :not(.checklist-print) {
+    display: none !important;
+  }
+  body:has(> .checklist-print) {
+    background: #fff !important;
+  }
+  .checklist-print {
+    display: block;
+    color: #000;
+    font-size: 9pt;
+    line-height: 1.3;
+  }
+  .checklist-print h1 {
+    font-size: 15pt;
+    font-weight: 600;
+  }
+  .checklist-print h2 {
+    margin-top: 12pt;
+    font-size: 12pt;
+    font-weight: 600;
+  }
+  .checklist-print h2 span,
+  .checklist-print h3 span {
+    font-weight: 400;
+    color: #666;
+  }
+  .checklist-print .print-meta {
+    margin: 2pt 0 8pt;
+    color: #555;
+    font-size: 8pt;
+  }
+  .checklist-print .print-link {
+    margin-top: 12pt;
+    word-break: break-all;
+  }
+  .checklist-print .print-group h3 {
+    margin: 8pt 0 3pt;
+    font-size: 10pt;
+    font-weight: 600;
+    break-after: avoid;
+  }
+  .checklist-print ul {
+    columns: 2;
+    column-gap: 16pt;
+  }
+  .checklist-print li {
+    display: flex;
+    gap: 5pt;
+    padding: 1.5pt 0;
+    break-inside: avoid;
+  }
+  .checklist-print li i {
+    color: #555;
+  }
+  .checklist-print .print-box {
+    flex: none;
+    width: 8pt;
+    height: 8pt;
+    margin-top: 1.5pt;
+    border: 0.75pt solid #000;
+  }
+}

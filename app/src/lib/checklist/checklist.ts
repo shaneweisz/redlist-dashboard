@@ -60,6 +60,16 @@ export interface Checklist {
   expectedCount?: number;
   /** Whether `expected` is only the commonest, the search having hit its limit. */
   truncated: boolean;
+  /**
+   * The commonest species recorded within 100 km — the likely ones a small
+   * circle's records missed. Fetched when that section is first opened (or the
+   * list is saved for offline), then kept like `expected`.
+   */
+  wider?: ChecklistSpecies[] | null;
+  /** How many `wider` holds, beside it like `expectedCount`. */
+  widerCount?: number;
+  /** When it was saved to use without a signal: kept even if nothing's ticked yet. */
+  offline?: number;
   created: number;
   updated: number;
 }
@@ -94,6 +104,23 @@ export function placeParams(place: ChecklistPlace): URLSearchParams {
 /** Two places that would ask for the same expected list. */
 export const samePlace = (a: ChecklistPlace, b: ChecklistPlace) =>
   placeParams(a).toString() === placeParams(b).toString();
+
+/**
+ * Where the 100 km circle is centred: the middle of a boundary's extent, so it covers a
+ * park evenly whichever point it was searched from; a circle's own centre otherwise.
+ */
+export function widerCentre(place: ChecklistPlace): { lat: number; lng: number } {
+  // Each vertex is "lng lat" (and maybe more), between commas and brackets.
+  const points = (place.wkt ?? "")
+    .split(/[(),]/)
+    .map((v) => v.trim().split(/\s+/).map(Number))
+    .filter((v) => v.length >= 2 && Number.isFinite(v[0]) && Number.isFinite(v[1]));
+  if (!points.length) return { lat: place.lat, lng: place.lng };
+  const lngs = points.map((v) => v[0]);
+  const lats = points.map((v) => v[1]);
+  const mid = (v: number[]) => +((Math.min(...v) + Math.max(...v)) / 2).toFixed(4);
+  return { lat: mid(lats), lng: mid(lngs) };
+}
 
 /** "Around 33.963° S, 18.404° E" — a title for a place nobody named. */
 export function defaultTitle(place: ChecklistPlace): string {
@@ -197,6 +224,36 @@ export function shareHref(origin: string, list: Checklist, withSightings: boolea
   }
   return `${origin}/checklist?${p}`;
 }
+
+/**
+ * The address a phone's home-screen copy opens: this checklist, sightings and
+ * all, marked as the owner's own (`keep`).
+ *
+ * On an iPhone the home-screen app has storage of its own, apart from
+ * Safari's, so a list kept in Safari isn't there the first time it opens —
+ * this carries it across. Where storage is shared (Android), the id finds the
+ * list already there and the rest is ignored.
+ */
+export function homeScreenHref(list: Checklist, maxLength = Infinity): string {
+  const p = placeParams(list.place);
+  p.set("name", list.title);
+  p.set("id", list.id);
+  p.set("keep", "1");
+  const bare = `/checklist?${p}`;
+  const known = new Map([...(list.expected ?? []), ...list.added].map((s) => [s.key, s]));
+  const seen = list.seen.filter((s) => known.has(s.key));
+  if (seen.length) p.set("seen", encodeSightings(seen));
+  // Everything added, ticked or not. Only those: an expected species in it
+  // would open as an added one, and be counted twice.
+  if (list.added.length) p.set("add", encodeAdded(list.added));
+  const full = `/checklist?${p}`;
+  // A long list's sightings would make an address too long to fetch the manifest by.
+  return full.length <= maxLength ? full : bare;
+}
+
+/** Whether a checklist would be lost by not saving it: used, or saved for offline. */
+export const isTouched = (list: Checklist) =>
+  list.seen.length > 0 || list.added.length > 0 || list.updated > list.created || !!list.offline;
 
 // ── Ticking ─────────────────────────────────────────────────────────────────
 

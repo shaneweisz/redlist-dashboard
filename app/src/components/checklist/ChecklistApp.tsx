@@ -2,13 +2,15 @@
 
 /**
  * A species checklist: everything with GBIF records at a place, to tick off as
- * it's seen. Built for a phone on holiday — one column, big rows, a tick is a
- * single tap anywhere on the row, and the order things were seen in is kept.
+ * it's seen. Built for a phone on holiday, and laid out like a paper list — one
+ * column, a square box on the left of each species to tick it (the rest of the
+ * row opens the species), and the order things were seen in kept.
  *
  * The rules (what a place is, how ticks and shared links are encoded) are in
  * lib/checklist; this is the page around them.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal, flushSync } from "react-dom";
 import Link from "next/link";
 import TaxaIcon from "@/components/TaxaIcon";
 import PhotoCredit from "@/components/PhotoCredit";
@@ -26,6 +28,9 @@ import {
   decodeSightings,
   defaultTitle,
   displayName,
+  homeScreenHref,
+  isTouched,
+  widerCentre,
   moveSighting,
   placeFromParams,
   placeParams,
@@ -35,7 +40,23 @@ import {
   type ChecklistSort,
   type ChecklistSpecies,
 } from "@/lib/checklist/checklist";
+import { setOwnAddress } from "./own-address";
 import { deleteChecklist, findByPlace, listChecklists, loadChecklist, newChecklistId, saveChecklist } from "@/lib/checklist/storage";
+import {
+  askToKeepStorage,
+  canWorkOffline,
+  isIOS,
+  isStandalone,
+  OFFLINE_PHOTOS,
+  photosToSave,
+  savePhotos,
+  startOfflineSupport,
+} from "@/lib/checklist/offline";
+
+/** The wider circle a checklist offers the likely species its own one missed. */
+const WIDER_KM = 100;
+/** Past this, a home-screen copy opens with the checklist's id and place only — an address any host will take. */
+const MANIFEST_START_MAX = 4000;
 
 /** Kept out of render, where the purity lint can't tell a click handler from a render. */
 const now = () => Date.now();
@@ -63,6 +84,26 @@ function opening(params: Record<string, string>): {
   const place = placeFromParams(sp);
   if (!place) return { list: null, shared: false };
   const now = Date.now();
+  // A phone's home-screen copy opening for the first time, with the list it
+  // was added from in its address (homeScreenHref): the owner's own, kept.
+  // Only there: in a browser, a link with keep in it is someone's list to look at, not to take.
+  if (params.keep && params.id && /^[a-z0-9]{6,20}$/.test(params.id) && isStandalone()) {
+    return {
+      list: {
+        id: params.id,
+        title: params.name?.trim() || defaultTitle(place),
+        place,
+        seen: decodeSightings(params.seen ?? null),
+        added: decodeAdded(params.add ?? null),
+        expected: null,
+        truncated: false,
+        created: now,
+        updated: now,
+        offline: now,
+      },
+      shared: false,
+    };
+  }
   const fresh: Checklist = {
     id: newChecklistId(),
     title: params.name?.trim() || defaultTitle(place),
@@ -101,9 +142,10 @@ function when(at: number): string {
     : `${d.toLocaleDateString(undefined, { day: "numeric", month: "short" })} ${time}`;
 }
 
-export default function ChecklistApp({ params }: { params: Record<string, string> }) {
-  const [state, setState] = useState(() => opening(params));
+export default function ChecklistApp({ address }: { address: string }) {
+  const [state, setState] = useState(() => opening(Object.fromEntries(new URLSearchParams(address))));
   const { list, shared } = state;
+  useEffect(startOfflineSupport, []);
 
   if (!list) return <YourChecklists />;
   return (
@@ -126,6 +168,29 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
   const expected = list.expected ?? fetchedSlim;
   const truncated = list.expected ? list.truncated : (fetched.result?.truncated ?? false);
 
+  // 100 km: the likely species a small circle's (or a park's) records missed,
+  // shown alongside it. Asked for only when it's switched to, searched, or the
+  // list saved for offline.
+  const hasWider = !!place.wkt || place.radiusKm < WIDER_KM;
+  const [reach, setReach] = useState<"here" | "wider">("here");
+  const widerOn = hasWider && reach === "wider";
+  const [query, setQuery] = useState("");
+  const [saving, setSaving] = useState<{ done: number; of: number } | null>(null);
+  // Asked for here, now: the 100 km list is fetched for it.
+  const [savedList, setSavedList] = useState(false);
+  // The browser's storage full even after letting the long lists go: said, not hidden.
+  const [saveFailed, setSaveFailed] = useState(false);
+  const centre = widerCentre(place);
+  const fetchedWider = useNearbySpeciesResult({
+    lat: centre.lat,
+    lng: centre.lng,
+    radiusKm: WIDER_KM,
+    scope: place.scope,
+    full: true,
+    enabled: hasWider && !list.wider && (widerOn || savedList || query.trim().length >= 2),
+  });
+  const wider = useMemo(() => list.wider ?? fetchedWider.result?.species.map(slim) ?? null, [list.wider, fetchedWider.result]);
+
   // Kept, and the address made this checklist's own, whenever it changes —
   // with the expected list once it's arrived, so it opens offline next time.
   //
@@ -134,12 +199,24 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
   // the browser's quota for the one actually taken on holiday.
   useEffect(() => {
     if (shared) return;
-    const touched = list.seen.length > 0 || list.added.length > 0 || list.updated > list.created;
-    if (touched) saveChecklist(window.localStorage, { ...list, expected, truncated });
+    // The 100 km list is kept only when it's wanted for the trip or in use: fetched
+    // for a search, it would otherwise take a second long list's room per checklist.
+    const keepWider = list.offline || reach === "wider" ? wider : null;
+    // What storage said, shown: the write is the external system this effect syncs to.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (isTouched(list)) setSaveFailed(!saveChecklist(window.localStorage, { ...list, expected, truncated, wider: keepWider }));
     const p = placeParams(list.place);
     p.set("name", list.title);
-    window.history.replaceState(null, "", `/checklist?id=${list.id}&${p}`);
-  }, [list, shared, expected, truncated]);
+    setOwnAddress(`id=${list.id}&${p}`);
+    // Added to a home screen, it opens into this checklist, sightings and all;
+    // the plain manifest again once it's left, so another page doesn't open this one.
+    const manifest = document.querySelector('link[rel="manifest"]');
+    manifest?.setAttribute(
+      "href",
+      `/checklist/manifest?start=${encodeURIComponent(homeScreenHref({ ...list, expected }, MANIFEST_START_MAX))}`,
+    );
+    return () => manifest?.setAttribute("href", "/checklist/manifest");
+  }, [list, shared, expected, truncated, wider, reach]);
 
   const all = useMemo(() => {
     const exp = expected ?? [];
@@ -157,31 +234,56 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
   const seenAt = useMemo(() => new Map(shownSeen.map((s, i) => [s.key, { n: i + 1, at: s.at }])), [shownSeen]);
   const addedKeys = useMemo(() => new Set(list.added.map((a) => a.key)), [list.added]);
 
-  const [query, setQuery] = useState("");
   const [show, setShow] = useState<"all" | "unseen" | "seen">("all");
   const [sort, setSort] = useState<ChecklistSort>("records");
   const [group, setGroup] = useState<string | null>(null);
 
+  // What the 100 km list adds to this one.
+  const extras = useMemo(() => {
+    if (!wider) return [];
+    const keys = new Set(all.map((s) => s.key));
+    return wider.filter((s) => !keys.has(s.key));
+  }, [wider, all]);
+  const extraKeys = useMemo(() => new Set(extras.map((s) => s.key)), [extras]);
+  // On screen: this list, and at 100 km the extras with it.
+  const listed = useMemo(() => (widerOn ? [...all, ...extras] : all), [widerOn, all, extras]);
+
   const groups = useMemo(() => {
     const counts = new Map<string, number>();
-    for (const s of all) counts.set(topLevelGroupOf(s.taxonGroup), (counts.get(topLevelGroupOf(s.taxonGroup)) ?? 0) + 1);
+    for (const s of listed) counts.set(topLevelGroupOf(s.taxonGroup), (counts.get(topLevelGroupOf(s.taxonGroup)) ?? 0) + 1);
     const pos = (id: string) => {
       const i = TOP_LEVEL_GROUPS.findIndex((g) => g.id === id);
       return i === -1 ? 99 : i;
     };
     return [...counts.entries()].sort((a, b) => pos(a[0]) - pos(b[0]));
-  }, [all]);
+  }, [listed]);
 
-  const rows = useMemo(
-    () =>
-      checklistRows(all, list.seen, {
-        query,
-        show,
-        sort,
-        group: group ? (s) => topLevelGroupOf(s.taxonGroup) === group : undefined,
-      }),
+  const groupTest = group ? (s: ChecklistSpecies) => topLevelGroupOf(s.taxonGroup) === group : undefined;
+  const localRows = useMemo(
+    () => checklistRows(all, list.seen, { query, show, sort, group: groupTest }),
+    // groupTest is group, as a function.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [all, list.seen, query, show, sort, group],
   );
+  // The extras under the same search and filter — none are seen (ticking one
+  // adds it to this list), and their counts are the wider circle's, so they
+  // follow this list's rows rather than mixing in by records.
+  const extraRows = useMemo(
+    () =>
+      show === "seen" || (!widerOn && !query.trim())
+        ? []
+        : checklistRows(extras, [], { query, sort: sort === "name" ? "name" : "records", group: groupTest }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [extras, widerOn, query, show, sort, group],
+  );
+  /** The rows of the list, extras included at 100 km: A–Z merges them in, any other order puts them after. */
+  const rows = useMemo(() => {
+    if (!widerOn || !extraRows.length) return localRows;
+    const merged = [...localRows, ...extraRows];
+    return sort === "name" ? merged.sort((a, b) => displayName(a).localeCompare(displayName(b))) : merged;
+  }, [widerOn, localRows, extraRows, sort]);
+  /** At 10 km, a search still finds the extras: shown below the list, apart. */
+  const searchedExtras = widerOn ? [] : extraRows;
 
   // Every tick and untick can be taken back, exactly: an untick by mistake
   // would otherwise lose its place in the order, and its time.
@@ -215,6 +317,55 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
     setUndo({ prev: list, label: `Added ${displayName(s)}` });
     setQuery("");
   };
+  // Ticked from "also within 100 km": it joins this list, as an added species
+  // — its records were from the wider circle, not this one, so none are shown.
+  const tickWider = (s: ChecklistSpecies) => {
+    if (shared) return;
+    onChange(addSpecies(list, { ...s, records: 0 }, now()));
+    setUndo({ prev: list, label: `Ticked ${displayName(s)} (#${shownSeen.length + 1})` });
+  };
+
+  // Print / save as PDF: a paper copy of what's on screen. The sheet is only
+  // built while printing — thousands of rows aren't worth keeping in the page.
+  const [printing, setPrinting] = useState(false);
+  useEffect(() => {
+    // The browser's own Print (⌘P) too, not just the button.
+    const before = () => flushSync(() => setPrinting(true));
+    const after = () => setPrinting(false);
+    window.addEventListener("beforeprint", before);
+    window.addEventListener("afterprint", after);
+    return () => {
+      window.removeEventListener("beforeprint", before);
+      window.removeEventListener("afterprint", after);
+    };
+  }, []);
+  const print = () => {
+    flushSync(() => setPrinting(true));
+    window.print();
+  };
+
+  // Saving for offline: the list kept now, ticks or not; the 100 km list
+  // fetched; the photos of the likeliest species fetched ahead, slowly.
+  const [offlineOpen, setOfflineOpen] = useState(false);
+  // One run of photo fetching at a time, stopped when the checklist is left.
+  const photoRun = useRef<AbortController | null>(null);
+  useEffect(() => () => photoRun.current?.abort(), []);
+  const saveOffline = (withPhotos: boolean) => {
+    if (!expected) return;
+    askToKeepStorage();
+    change({ ...list, offline: now() });
+    setSavedList(true);
+    if (!withPhotos) return;
+    const species = photosToSave(expected, [...list.added, ...list.seen.flatMap((x) => all.find((s) => s.key === x.key) ?? [])]);
+    photoRun.current?.abort();
+    const run = new AbortController();
+    photoRun.current = run;
+    setSaving({ done: 0, of: species.length });
+    savePhotos(species, (done) => !run.signal.aborted && setSaving({ done, of: species.length }), run.signal).catch(() => {});
+  };
+  // Once the 100 km list has come in, it's saved with the rest.
+  const savedOffline = !!list.offline;
+
   /** The place's records on gbif.org — all of them, or one species'. */
   const gbifUrl = (speciesKey?: string) =>
     nearbyGbifSiteUrl({
@@ -254,7 +405,7 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
   };
 
   const seenCount = shownSeen.length;
-  const total = all.length;
+  const total = listed.length;
 
   return (
     <main className="mx-auto w-full max-w-2xl flex-1 px-4 pb-24 pt-4">
@@ -278,8 +429,13 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
         <div className="min-w-0 flex-1">
           <Title title={list.title} onRename={shared ? undefined : (title) => change({ ...list, title, updated: now() })} />
           <p className="mt-0.5 text-[13px] text-zinc-500 dark:text-zinc-400">
-            {place.wkt ? "Inside the protected area" : `Within ${place.radiusKm} km`}
-            {place.scope !== "all" && ` · ${NEARBY_SCOPE_LABELS[place.scope]}`} ·{" "}
+            {/* Where, unless the toggle by the count says it; and how much of it. */}
+            {[
+              !hasWider && (place.wkt ? "Inside the protected area" : `Within ${place.radiusKm} km`),
+              place.scope !== "all" && NEARBY_SCOPE_LABELS[place.scope],
+            ]
+              .filter(Boolean)
+              .map((t) => `${t} · `)}
             <Link href={`/mapping?${placeParams({ ...place, wkt: undefined })}`} className="hover:underline">
               Map
             </Link>
@@ -292,13 +448,40 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
                 </Link>
               </>
             )}
+            {!shared && canWorkOffline() && (
+              <>
+                {" "}
+                ·{" "}
+                <button
+                  onClick={() => setOfflineOpen(true)}
+                  title={savedOffline ? "Saved for offline" : "Save for offline"}
+                  className={`inline-flex items-baseline gap-0.5 hover:underline ${savedOffline ? "text-emerald-700 dark:text-emerald-400" : ""}`}
+                >
+                  {savedOffline ? (
+                    "✓"
+                  ) : (
+                    <svg
+                      className="h-3 w-3 self-center"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                      stroke="currentColor"
+                      strokeWidth={2.5}
+                      aria-hidden
+                    >
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v11m0 0l-4-4m4 4l4-4M5 20h14" />
+                    </svg>
+                  )}
+                  Offline
+                </button>
+              </>
+            )}
           </p>
         </div>
-        <ShareButton list={{ ...list, expected }} />
+        <ShareButton list={{ ...list, expected }} printCount={expected ? rows.length : null} onPrint={print} />
       </div>
 
       <div className="mt-4">
-        <div className="flex items-baseline justify-between text-[13px]">
+        <div className="flex items-center gap-2 text-[13px]">
           <span>
             <span className="text-base font-semibold tabular-nums">{seenCount}</span>
             <span className="text-zinc-500 dark:text-zinc-400">
@@ -307,11 +490,26 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
             </span>
           </span>
           {fetched.error && !expected && <span className="text-red-600">Couldn&apos;t load the list</span>}
+          {saveFailed && <span className="text-red-600">Storage full — not saved</span>}
+          {/* What the count is of: this place, or with what's recorded within 100 km too. */}
+          {hasWider && (
+            <span className="ml-auto">
+              <Segmented
+                small
+                value={reach}
+                onChange={setReach}
+                options={[
+                  ["here", place.wkt ? "In the area" : `${place.radiusKm} km`],
+                  ["wider", `${WIDER_KM} km`],
+                ]}
+              />
+            </span>
+          )}
           {!shared && shownSeen.length > 1 && (
             <button
               onClick={() => setOrdering((o) => !o)}
               aria-pressed={editingOrder}
-              className={`whitespace-nowrap rounded-full px-2.5 py-0.5 text-[13px] ${
+              className={`whitespace-nowrap rounded-full px-2.5 py-0.5 text-[13px] ${hasWider ? "" : "ml-auto"} ${
                 editingOrder
                   ? "bg-emerald-700 font-medium text-white"
                   : "text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950"
@@ -436,8 +634,11 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
       ) : (
         <>
           {/* What the numbers are: records shared to GBIF from this place — linked, so they can be looked at. */}
-          <div hidden={all.length === 0} className="mt-2 flex items-center gap-3 pr-9 text-[11px] font-medium uppercase tracking-wide text-zinc-400 dark:text-zinc-500">
-            <span className="flex-1 pl-14">Species</span>
+          <div
+            hidden={rows.length === 0}
+            className="mt-2 flex items-center gap-3 text-[11px] font-medium uppercase tracking-wide text-zinc-400 dark:text-zinc-500"
+          >
+            <span className="flex-1 pl-24">Species</span>
             <a
               href={gbifUrl()}
               target="_blank"
@@ -449,28 +650,60 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
             </a>
           </div>
           <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
-            {rows.map((s) => (
-              <Row
-                key={s.key}
-                s={s}
-                seen={seenAt.get(s.key)}
-                added={addedKeys.has(s.key)}
-                onTick={shared ? undefined : () => tick(s.key)}
-                onInfo={() => setInfo(s)}
-              />
-            ))}
+            {rows.map((s) => {
+              const far = extraKeys.has(s.key);
+              return (
+                <Row
+                  key={s.key}
+                  s={s}
+                  seen={seenAt.get(s.key)}
+                  added={addedKeys.has(s.key)}
+                  far={far}
+                  onTick={shared ? undefined : far ? () => tickWider(s) : () => tick(s.key)}
+                  onInfo={() => setInfo(s)}
+                />
+              );
+            })}
           </ul>
+          {widerOn && !wider && (
+            <p className="py-4 text-center text-[13px] text-zinc-500" aria-busy={!fetchedWider.error}>
+              {fetchedWider.error ? "Couldn't load what's within 100 km." : `Adding what's recorded within ${WIDER_KM} km…`}
+            </p>
+          )}
+          {/* At 10 km, what a search finds further out — it's when something's just been seen that they matter. */}
+          {searchedExtras.length > 0 && (
+            <section className="mt-4">
+              <h2 className="text-[12px] font-medium uppercase tracking-wide text-zinc-400">Within {WIDER_KM} km</h2>
+              <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
+                {searchedExtras.map((s) => (
+                  <Row key={s.key} s={s} added={false} far onTick={shared ? undefined : () => tickWider(s)} onInfo={() => setInfo(s)} />
+                ))}
+              </ul>
+            </section>
+          )}
         </>
       )}
-      {expected && all.length === 0 && !editingOrder ? (
+      {expected && listed.length === 0 && !editingOrder ? (
         // Nothing on GBIF is not nothing there: most places are barely recorded.
         <div className="py-10 text-center text-[14px] text-zinc-500">
           <p className="font-medium text-zinc-700 dark:text-zinc-300">No species recorded here on GBIF yet.</p>
           <p className="mt-1">
-            That says how little anyone has recorded here, not what lives here. Try a wider radius on the{" "}
-            <Link href={`/mapping?${placeParams({ ...place, wkt: undefined })}`} className="text-emerald-700 hover:underline dark:text-emerald-400">
-              map
-            </Link>
+            That says how little anyone has recorded here, not what lives here.{" "}
+            {hasWider && !widerOn ? (
+              <button onClick={() => setReach("wider")} className="text-emerald-700 hover:underline dark:text-emerald-400">
+                See what&apos;s recorded within {WIDER_KM} km
+              </button>
+            ) : (
+              <>
+                Try a wider radius on the{" "}
+                <Link
+                  href={`/mapping?${placeParams({ ...place, wkt: undefined })}`}
+                  className="text-emerald-700 hover:underline dark:text-emerald-400"
+                >
+                  map
+                </Link>
+              </>
+            )}
             {shared ? "." : ", or search above to add what you see."}
           </p>
         </div>
@@ -485,19 +718,55 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
         )
       )}
 
-      {!shared && !editingOrder && <AddSpecies query={query} known={all} onAdd={add} />}
+      {!shared && !editingOrder && <AddSpecies query={query} known={[...all, ...(wider ?? [])]} onAdd={add} />}
 
-      {info && (
-        <SpeciesSheet
-          s={info}
-          seen={seenAt.get(info.key)}
-          added={addedKeys.has(info.key)}
-          onTick={shared ? undefined : () => tick(info.key)}
-          gbifUrl={info.records && !info.key.startsWith("name:") ? gbifUrl(info.key) : null}
-          where={place.wkt ? "in the area" : `within ${place.radiusKm} km`}
-          onClose={closeInfo}
+      {offlineOpen && (
+        <OfflineSheet
+          savedAt={list.offline}
+          count={all.length}
+          widerCount={hasWider ? (wider ? extras.length : null) : undefined}
+          saving={saving}
+          ready={!!expected}
+          onSave={saveOffline}
+          onClose={() => setOfflineOpen(false)}
         />
       )}
+
+      {printing &&
+        expected &&
+        createPortal(
+          <PrintSheet
+            title={list.title}
+            where={place.wkt ? "Inside the protected area" : `Within ${place.radiusKm} km`}
+            rows={localRows}
+            wider={widerOn ? extraRows : []}
+            link={shareHref(window.location.origin, { ...list, expected }, false)}
+          />,
+          document.body,
+        )}
+
+      {info &&
+        (() => {
+          // Opened from "also within 100 km": its records are the wider circle's.
+          const fromWider = !all.some((s) => s.key === info.key);
+          return (
+            <SpeciesSheet
+              s={info}
+              seen={seenAt.get(info.key)}
+              added={addedKeys.has(info.key)}
+              onTick={shared ? undefined : fromWider ? () => tickWider(info) : () => tick(info.key)}
+              gbifUrl={
+                !info.records || info.key.startsWith("name:")
+                  ? null
+                  : fromWider
+                    ? nearbyGbifSiteUrl({ ...widerCentre(place), radiusKm: WIDER_KM, speciesKey: info.key })
+                    : gbifUrl(info.key)
+              }
+              where={fromWider ? `within ${WIDER_KM} km` : place.wkt ? "in the area" : `within ${place.radiusKm} km`}
+              onClose={closeInfo}
+            />
+          );
+        })()}
 
       {undo && (
         <div role="status" className="fixed inset-x-0 bottom-5 z-30 flex justify-center px-4">
@@ -594,7 +863,9 @@ function ChecklistPhoto({ s, size = 44, large = false }: { s: ChecklistSpecies; 
     };
   }, [near, image, s.name]);
 
-  const src = large ? (image?.mediumUrl ?? image?.squareUrl) : image?.squareUrl;
+  // Offline, the larger photo may not have been kept where the small one was.
+  const [mediumFailed, setMediumFailed] = useState(false);
+  const src = large && !mediumFailed ? (image?.mediumUrl ?? image?.squareUrl) : image?.squareUrl;
   return (
     <span
       ref={box}
@@ -604,7 +875,17 @@ function ChecklistPhoto({ s, size = 44, large = false }: { s: ChecklistSpecies; 
       style={large ? undefined : { width: size, height: size }}
     >
       {src ? (
-        <img src={src} alt="" loading="lazy" className="h-full w-full object-cover" />
+        <img
+          src={src}
+          alt=""
+          loading="lazy"
+          onError={() => {
+            // Kept by the service worker as a failure it couldn't see: let it go.
+            navigator.serviceWorker?.controller?.postMessage({ type: "drop", url: src });
+            if (large && !mediumFailed) setMediumFailed(true);
+          }}
+          className="h-full w-full object-cover"
+        />
       ) : (
         <TaxaIcon taxonId={topLevelGroupOf(s.taxonGroup)} size={large ? 64 : Math.round(size * 0.4)} />
       )}
@@ -616,57 +897,68 @@ function Row({
   s,
   seen,
   added,
+  far = false,
   onTick,
   onInfo,
 }: {
   s: ChecklistSpecies;
   seen?: { n: number; at: number };
   added: boolean;
+  /** From the 100 km list: its records are the wider circle's, said so and greyed. */
+  far?: boolean;
   onTick?: () => void;
   onInfo: () => void;
 }) {
   return (
     // Thousands of rows: the browser lays out only the ones near the screen.
-    <li className="flex items-center gap-3 py-2" style={{ contentVisibility: "auto", containIntrinsicSize: "auto 60px" }}>
-      {/* The photo opens what it is and how to tell it apart; the rest of the row ticks it. */}
-      <button onClick={onInfo} aria-label={`About ${displayName(s)}`} className="shrink-0 rounded-lg hover:opacity-80">
-        <ChecklistPhoto s={s} />
-      </button>
+    <li className="flex items-center gap-2 py-2" style={{ contentVisibility: "auto", containIntrinsicSize: "auto 60px" }}>
+      {/* The box ticks it — a paper checklist's square, with a thumb-sized target around it. */}
       <button
         onClick={onTick}
         disabled={!onTick}
         aria-pressed={!!seen}
         aria-label={`${displayName(s)}: ${seen ? "seen" : "not seen"}`}
-        className="flex min-w-0 flex-1 items-center gap-3 text-left disabled:cursor-default"
+        className="-ml-2 flex h-10 w-10 shrink-0 items-center justify-center disabled:cursor-default"
       >
+        <span
+          className={`flex h-[22px] w-[22px] items-center justify-center rounded-[5px] border-2 transition-colors ${
+            seen ? "border-emerald-600 bg-emerald-600 text-white" : "border-zinc-400 dark:border-zinc-500"
+          }`}
+        >
+          {seen && (
+            <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3.5} aria-hidden>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+            </svg>
+          )}
+        </span>
+      </button>
+      {/* Everything else opens it: the photo larger, what it is, and how to tell it apart. */}
+      <button onClick={onInfo} aria-label={`About ${displayName(s)}`} className="group flex min-w-0 flex-1 items-center gap-3 text-left">
+        <span className="shrink-0 rounded-lg group-hover:opacity-80">
+          <ChecklistPhoto s={s} />
+        </span>
         <span className="min-w-0 flex-1">
           <span className={`block truncate text-[15px] ${seen ? "font-medium" : ""}`}>{displayName(s)}</span>
           <span className="block truncate text-[12px] text-zinc-500 dark:text-zinc-400">
             {s.common && <i>{s.name}</i>}
-            {s.common && (seen || (added && !s.records)) && " · "}
+            {s.common && (seen || far || (added && !s.records)) && " · "}
             {seen ? (
               <span className="tabular-nums text-emerald-700 dark:text-emerald-400">
                 #{seen.n} · {when(seen.at)}
               </span>
+            ) : far ? (
+              `within ${WIDER_KM} km`
             ) : (
-              added && !s.records && "added by hand"
+              added && !s.records && "added"
             )}
           </span>
         </span>
-        {/* Under the list's "GBIF records" heading. */}
-        <span className="w-12 shrink-0 text-right text-[13px] tabular-nums text-zinc-500 dark:text-zinc-400">
-          {s.records ? compactCount(s.records) : "–"}
-        </span>
+        {/* Under the list's "GBIF records" heading; the wider circle's, faintly, for one from 100 km. */}
         <span
-          className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-[1.5px] transition-colors ${
-            seen ? "border-emerald-600 bg-emerald-600 text-white" : "border-zinc-300 dark:border-zinc-600"
-          }`}
+          title={far ? `GBIF records within ${WIDER_KM} km` : undefined}
+          className={`w-12 shrink-0 text-right text-[13px] tabular-nums ${far ? "text-zinc-300 dark:text-zinc-600" : "text-zinc-500 dark:text-zinc-400"}`}
         >
-          {seen && (
-            <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3} aria-hidden>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-            </svg>
-          )}
+          {s.records ? compactCount(s.records) : "–"}
         </span>
       </button>
     </li>
@@ -731,7 +1023,12 @@ function SpeciesSheet({
       >
         <div className="relative">
           {/* The site's usual credit: a faint © in the corner that opens the photographer and licence. */}
-          <PhotoCredit credit={image?.attribution ? `${image.attribution} · iNaturalist` : null} className="!block" iconSize={20} iconAlways>
+          <PhotoCredit
+            credit={image?.attribution ? `${image.attribution} · iNaturalist` : null}
+            className="!block"
+            iconSize={20}
+            iconAlways
+          >
             <ChecklistPhoto s={s} large />
           </PhotoCredit>
           <button
@@ -751,7 +1048,7 @@ function SpeciesSheet({
               {s.common && <i>{s.name}</i>}
               {s.common && " · "}
               {categoryLabel(s.category)}
-              {added && !s.records ? " · added by hand" : ""}
+              {added && !s.records ? " · added" : ""}
             </p>
           </div>
           <a href={inatUrl} target="_blank" rel="noopener noreferrer" className={link}>
@@ -801,6 +1098,194 @@ function SpeciesSheet({
   );
 }
 
+/** Saving a checklist to use without a signal, and what that keeps. */
+function OfflineSheet({
+  savedAt,
+  count,
+  widerCount,
+  saving,
+  ready,
+  onSave,
+  onClose,
+}: {
+  /** When it was last saved for offline, if it has been. */
+  savedAt?: number;
+  count: number;
+  /** The 100 km list: undefined when there isn't one, null until it's in. */
+  widerCount: number | null | undefined;
+  saving: { done: number; of: number } | null;
+  ready: boolean;
+  onSave: (withPhotos: boolean) => void;
+  onClose: () => void;
+}) {
+  // Opt in: a few hundred requests to iNaturalist, worth it only to someone
+  // who wants the pictures in the field.
+  const [withPhotos, setWithPhotos] = useState(false);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  const ios = isIOS() && !isStandalone();
+  const saved = savedAt !== undefined;
+  const photosDone = !!saving && saving.done >= saving.of;
+
+  return (
+    <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/40 sm:items-center" onClick={onClose}>
+      <div
+        role="dialog"
+        aria-label="Use offline"
+        onClick={(e) => e.stopPropagation()}
+        className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-white px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 dark:bg-zinc-900 sm:rounded-2xl"
+      >
+        <div className="flex items-start justify-between gap-3">
+          <h2 className="text-lg font-semibold leading-tight">Use it without a signal</h2>
+          <button
+            onClick={onClose}
+            aria-label="Close"
+            className="-mr-1 rounded-full p-1 text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+          >
+            <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+              <path strokeLinecap="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+        {/* Where it stands, said once — not a status mark beside every line. */}
+        {saved && (
+          <p className="mt-2 rounded-xl bg-emerald-50 px-3 py-2 text-[13px] text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100">
+            ✓ Saved on this phone, {new Date(savedAt).toLocaleDateString(undefined, { day: "numeric", month: "short" })}
+          </p>
+        )}
+        <p className="mt-2 text-[13px] text-zinc-500 dark:text-zinc-400">
+          Save it on this phone before you go. Ticking, ordering and searching the list all work offline, and a species that isn&apos;t on
+          it can be added by name.
+        </p>
+        <p className="mt-3 text-[14px]">
+          Saves the list — {count.toLocaleString()} species
+          {widerCount !== undefined &&
+            (widerCount !== null
+              ? `, and ${widerCount.toLocaleString()} more within ${WIDER_KM} km`
+              : `, and what's within ${WIDER_KM} km`)}
+          .
+        </p>
+        {/* The one choice: photos, which cost a few hundred requests to iNaturalist. */}
+        <label className="mt-3 flex cursor-pointer items-start gap-2.5 rounded-xl border border-zinc-200 px-3 py-2.5 text-[14px] dark:border-zinc-700">
+          <input
+            type="checkbox"
+            checked={withPhotos || photosDone}
+            disabled={!!saving}
+            onChange={(e) => setWithPhotos(e.target.checked)}
+            className="mt-0.5 h-4 w-4 shrink-0 accent-emerald-600"
+          />
+          <span className="flex-1">
+            Photos too
+            <span className="block text-[12px] text-zinc-500">
+              {photosDone
+                ? "Saved."
+                : `The ${OFFLINE_PHOTOS} most recorded, and everything you've seen — about half a megabyte. Without them, a photo shows offline only if you've scrolled past it with a signal.`}
+            </span>
+            {saving && !photosDone && (
+              <>
+                <span className="mt-1.5 block h-1 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
+                  <span
+                    className="block h-full bg-emerald-600 transition-[width]"
+                    style={{ width: `${(saving.done / saving.of) * 100}%` }}
+                  />
+                </span>
+                <span className="text-[12px] tabular-nums text-zinc-500">
+                  {saving.done} of {saving.of}
+                </span>
+              </>
+            )}
+          </span>
+        </label>
+        {ios && (
+          <p className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-[13px] text-amber-900 dark:bg-amber-950 dark:text-amber-100">
+            On iPhone, also add it to your Home Screen: tap Share, then <b>Add to Home Screen</b>, and open it from there on the trip.
+            Safari clears what a site has saved after a week unused; the Home Screen app keeps it.
+          </p>
+        )}
+        <button
+          onClick={() => onSave(withPhotos)}
+          disabled={!ready || (!!saving && !photosDone)}
+          className="mt-4 w-full rounded-xl bg-emerald-700 px-4 py-2.5 text-[14px] font-medium text-white hover:bg-emerald-800 disabled:opacity-50"
+        >
+          {!ready ? "Loading the list…" : saving && !photosDone ? "Saving…" : saved ? "Save again" : "Save for offline"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The paper copy: what's on screen, grouped (birds, mammals…), two columns of
+ * empty boxes to tick with a pen. Only in the printout — see globals.css.
+ */
+function PrintSheet({
+  title,
+  where,
+  rows,
+  wider,
+  link,
+}: {
+  title: string;
+  where: string;
+  rows: readonly ChecklistSpecies[];
+  wider: readonly ChecklistSpecies[];
+  link: string;
+}) {
+  const byGroup = (list: readonly ChecklistSpecies[]) => {
+    const groups = new Map<string, ChecklistSpecies[]>();
+    for (const s of list) {
+      const g = topLevelGroupOf(s.taxonGroup);
+      groups.set(g, [...(groups.get(g) ?? []), s]);
+    }
+    const pos = (id: string) => {
+      const i = TOP_LEVEL_GROUPS.findIndex((g) => g.id === id);
+      return i === -1 ? 99 : i;
+    };
+    return [...groups.entries()].sort((a, b) => pos(a[0]) - pos(b[0]));
+  };
+  const section = (list: readonly ChecklistSpecies[]) =>
+    byGroup(list).map(([g, species]) => (
+      <section key={g} className="print-group">
+        <h3>
+          {topLevelGroupName(g)} <span>{species.length.toLocaleString()}</span>
+        </h3>
+        <ul>
+          {species.map((s) => (
+            <li key={s.key}>
+              <span className="print-box" />
+              <span>
+                {displayName(s)}
+                {s.common && <i> {s.name}</i>}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </section>
+    ));
+  return (
+    <div className="checklist-print">
+      <h1>{title}</h1>
+      <p className="print-meta">
+        {where} · {(rows.length + wider.length).toLocaleString()} species · printed{" "}
+        {new Date().toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" })}
+      </p>
+      {section(rows)}
+      {wider.length > 0 && (
+        <>
+          <h2>
+            Also recorded within {WIDER_KM} km <span>{wider.length.toLocaleString()}</span>
+          </h2>
+          {section(wider)}
+        </>
+      )}
+      <p className="print-meta print-link">{link}</p>
+    </div>
+  );
+}
+
 /** A sighting in "Edit order": where it sits, and arrows to move it. */
 function OrderRow({
   s,
@@ -840,15 +1325,25 @@ function OrderRow({
   );
 }
 
-function Segmented<T extends string>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: [T, string][] }) {
+function Segmented<T extends string>({
+  value,
+  onChange,
+  options,
+  small = false,
+}: {
+  value: T;
+  onChange: (v: T) => void;
+  options: [T, string][];
+  small?: boolean;
+}) {
   return (
-    <span className="inline-flex rounded-full bg-zinc-100 p-0.5 dark:bg-zinc-800">
+    <span className={`inline-flex rounded-full bg-zinc-100 p-0.5 dark:bg-zinc-800 ${small ? "align-middle" : ""}`}>
       {options.map(([v, label]) => (
         <button
           key={v}
           onClick={() => onChange(v)}
           aria-pressed={v === value}
-          className={`rounded-full px-3 py-0.5 text-[13px] ${
+          className={`rounded-full ${small ? "px-2 text-[12px]" : "px-3 py-0.5 text-[13px]"} ${
             v === value ? "bg-white font-medium shadow-sm dark:bg-zinc-700" : "text-zinc-500 dark:text-zinc-400"
           }`}
         >
@@ -860,10 +1355,21 @@ function Segmented<T extends string>({ value, onChange, options }: { value: T; o
 }
 
 /** Species the search finds that aren't on the list, to add as seen. */
-function AddSpecies({ query, known, onAdd }: { query: string; known: readonly ChecklistSpecies[]; onAdd: (s: ChecklistSpecies) => void }) {
+function AddSpecies({
+  query,
+  known,
+  onAdd,
+}: {
+  query: string;
+  /** Everything on the page, whatever it's filtered to: the list, and the 100 km one. */
+  known: readonly ChecklistSpecies[];
+  onAdd: (s: ChecklistSpecies) => void;
+}) {
   const [found, setFound] = useState<{
     q: string;
     species: ChecklistSpecies[];
+    /** The search couldn't be reached — offline, usually. */
+    failed?: boolean;
   } | null>(null);
   const q = query.trim();
 
@@ -885,7 +1391,10 @@ function AddSpecies({ query, known, onAdd }: { query: string; known: readonly Ch
             })),
           }),
         )
-        .catch(() => {});
+        .catch((e: unknown) => {
+          if (e instanceof DOMException && e.name === "AbortError") return;
+          setFound({ q, species: [], failed: true });
+        });
     }, 250);
     return () => {
       window.clearTimeout(timer);
@@ -895,9 +1404,17 @@ function AddSpecies({ query, known, onAdd }: { query: string; known: readonly Ch
 
   const knownKeys = useMemo(() => new Set(known.map((k) => k.key)), [known]);
   const knownNames = useMemo(() => new Set(known.map((k) => k.name.toLowerCase())), [known]);
+  // Already on the page under this name, scientific or common — hidden by a filter, perhaps, but there.
+  const onPage = useMemo(() => checklistRows(known, [], { query, sort: "name" }).length > 0, [known, query]);
   if (q.length < 2 || found?.q !== q) return null;
   const extra = found.species.filter((s) => !knownKeys.has(s.key) && !knownNames.has(s.name.toLowerCase()));
-  if (!extra.length) return null;
+  // Nothing found anywhere (or no signal to look): the name as typed, so a
+  // sighting is never lost to a search that can't help.
+  const typed: ChecklistSpecies | null =
+    q.length >= 3 && !extra.length && !onPage
+      ? { key: `name:${q.replace(/[.,~]/g, " ").trim()}`, name: q, common: null, taxonGroup: "", category: "NE", records: 0 }
+      : null;
+  if (!extra.length && !typed) return null;
 
   return (
     <section className="mt-6">
@@ -917,12 +1434,28 @@ function AddSpecies({ query, known, onAdd }: { query: string; known: readonly Ch
             </button>
           </li>
         ))}
+        {typed && (
+          <li className="flex items-center gap-3 py-2.5">
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[15px]">“{q}”</span>
+              <span className="block truncate text-[12px] text-zinc-500">
+                {found.failed ? "No signal to look it up — add it by name" : "Not found in the species search — add it by name"}
+              </span>
+            </span>
+            <button
+              onClick={() => onAdd(typed)}
+              className="shrink-0 rounded-full border border-zinc-300 px-3 py-1 text-[13px] hover:bg-zinc-50 dark:border-zinc-600 dark:hover:bg-zinc-800"
+            >
+              + Seen
+            </button>
+          </li>
+        )}
       </ul>
     </section>
   );
 }
 
-function ShareButton({ list }: { list: Checklist }) {
+function ShareButton({ list, printCount, onPrint }: { list: Checklist; printCount: number | null; onPrint: () => void }) {
   const [open, setOpen] = useState(false);
   const [done, setDone] = useState<string | null>(null);
   const ref = useRef<HTMLDivElement>(null);
@@ -980,6 +1513,20 @@ function ShareButton({ list }: { list: Checklist }) {
             With my sightings
             <span className="block text-[12px] text-zinc-500">{list.seen.length} seen, in order</span>
           </button>
+          <div className="my-1 border-t border-zinc-100 dark:border-zinc-700" />
+          <button
+            onClick={() => {
+              setOpen(false);
+              onPrint();
+            }}
+            disabled={!printCount}
+            className="block w-full px-3 py-2 text-left hover:bg-zinc-50 disabled:opacity-40 dark:hover:bg-zinc-700"
+          >
+            Print or save as PDF
+            <span className="block text-[12px] text-zinc-500">
+              {printCount ? `${printCount.toLocaleString()} species, with tick boxes` : "Nothing to print"}
+            </span>
+          </button>
         </div>
       )}
     </div>
@@ -1010,6 +1557,7 @@ function YourChecklists() {
                   <span className="block truncate text-[15px] font-medium">{l.title}</span>
                   <span className="block text-[12px] text-zinc-500 dark:text-zinc-400">
                     {l.seen.length} of {total ? total.toLocaleString() : "…"} seen · {new Date(l.updated).toLocaleDateString()}
+                    {l.offline ? " · saved offline" : ""}
                   </span>
                 </Link>
                 <button

@@ -14,6 +14,8 @@ import { samePlace } from "./checklist";
 
 const PREFIX = "checklist:v1:";
 const EXPECTED = "checklist-expected:v1:";
+/** The "also within 100 km" list, fetched when that section is first opened. */
+const WIDER = "checklist-wider:v1:";
 
 function readLight(storage: Storage, key: string): Checklist | null {
   try {
@@ -30,12 +32,17 @@ export function loadChecklist(storage: Storage, id: string): Checklist | null {
   const list = readLight(storage, PREFIX + id);
   if (!list) return null;
   // An entry from before the split carries its list inline.
-  if (list.expected) return list;
+  const wider = readList(storage, WIDER + id);
+  if (list.expected) return { ...list, wider };
+  return { ...list, expected: readList(storage, EXPECTED + id), wider };
+}
+
+function readList(storage: Storage, key: string): ChecklistSpecies[] | null {
   try {
-    const raw = storage.getItem(EXPECTED + id);
-    return { ...list, expected: raw ? (JSON.parse(raw) as ChecklistSpecies[]) : null };
+    const raw = storage.getItem(key);
+    return raw ? (JSON.parse(raw) as ChecklistSpecies[]) : null;
   } catch {
-    return { ...list, expected: null };
+    return null;
   }
 }
 
@@ -46,7 +53,7 @@ export function listChecklists(storage: Storage): Checklist[] {
     const key = storage.key(i);
     if (!key?.startsWith(PREFIX)) continue;
     const list = readLight(storage, key);
-    if (list) out.push({ ...list, expectedCount: list.expectedCount ?? list.expected?.length, expected: null });
+    if (list) out.push({ ...list, expectedCount: list.expectedCount ?? list.expected?.length, expected: null, wider: null });
   }
   return out.sort((a, b) => b.updated - a.updated);
 }
@@ -63,29 +70,68 @@ export function findByPlace(storage: Storage, place: ChecklistPlace): Checklist 
  * it can be fetched again, a morning's ticks can't.
  */
 export function saveChecklist(storage: Storage, list: Checklist): boolean {
-  const { expected, ...rest } = list;
+  const { expected, wider, ...rest } = list;
   const stored = readLight(storage, PREFIX + list.id);
-  const storedCount = stored?.expectedCount ?? stored?.expected?.length;
-  let expectedCount = storedCount;
-  if (expected && storedCount !== expected.length) {
+  const counts = {
+    // Not an older entry's inline list's length: the entry is rewritten without
+    // it, so it's written on its own below.
+    expectedCount: stored?.expectedCount,
+    widerCount: stored?.widerCount,
+  };
+  const writeLight = () => {
+    storage.setItem(PREFIX + list.id, JSON.stringify({ ...rest, expected: null, ...counts }));
+  };
+  // The ticks first, while there's room: the lists can be fetched again.
+  try {
+    writeLight();
+  } catch {
+    // Full: let this checklist's long lists go to make room, and try again.
+    storage.removeItem(WIDER + list.id);
+    storage.removeItem(EXPECTED + list.id);
+    counts.expectedCount = counts.widerCount = undefined;
+    try {
+      writeLight();
+    } catch {
+      return false;
+    }
+    return true;
+  }
+  let changed = false;
+  if (expected && counts.expectedCount !== expected.length) {
+    changed = true;
     try {
       storage.setItem(EXPECTED + list.id, JSON.stringify(expected));
-      expectedCount = expected.length;
+      counts.expectedCount = expected.length;
     } catch {
-      expectedCount = undefined;
+      storage.removeItem(EXPECTED + list.id);
+      counts.expectedCount = undefined;
     }
   }
-  try {
-    storage.setItem(PREFIX + list.id, JSON.stringify({ ...rest, expected: null, expectedCount }));
-    return true;
-  } catch {
-    return false;
+  if (wider && counts.widerCount !== wider.length) {
+    changed = true;
+    try {
+      storage.setItem(WIDER + list.id, JSON.stringify(wider));
+      counts.widerCount = wider.length;
+    } catch {
+      storage.removeItem(WIDER + list.id);
+      counts.widerCount = undefined;
+    }
   }
+  // The counts say what's actually stored; the entry is small, so it fits where it did.
+  if (changed) {
+    try {
+      writeLight();
+    } catch {
+      return false;
+    }
+  }
+  return true;
 }
 
 export function deleteChecklist(storage: Storage, id: string): void {
   storage.removeItem(PREFIX + id);
   storage.removeItem(EXPECTED + id);
+  storage.removeItem(WIDER + id);
 }
 
 /** Short and URL-safe; only has to be unique within one browser. */

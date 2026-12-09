@@ -84,12 +84,64 @@ interface Props {
   area?: { name: string; wkt: string; simplified: boolean } | null;
   onClearArea?: () => void;
   /** The protected area the point sits inside, when it does — offered as a filter. */
-  insideArea?: { name: string; onSearch: () => void } | null;
+  insideArea?: { name: string; wkt: string; onSearch: () => void } | null;
   scope: NearbyScope;
   onScopeChange: (scope: NearbyScope) => void;
   picked: { key: string; color: string; drawn: { shown: number; total: number } | "failed" | null }[];
   onTogglePick: (species: { key: string; name: string; commonName: string | null }) => void;
   onClose: () => void;
+}
+
+const CHECKLIST_ICON = (
+  <svg className="h-3.5 w-3.5 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+    <path strokeLinecap="round" strokeLinejoin="round" d="M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2" />
+  </svg>
+);
+
+/**
+ * "Checklist": this list as one to tick off. Inside a protected area it asks
+ * which — the park's boundary, or the circle — so a park searched by name is
+ * one tap from its checklist.
+ */
+function ChecklistButton({ circle, park, radiusKm }: { circle: string; park: { name: string; href: string } | null; radiusKm: number }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
+  }, [open]);
+  const look =
+    "inline-flex shrink-0 items-center gap-1 rounded-full border border-zinc-200 px-2 py-0.5 text-[12px] font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-600 dark:text-zinc-200 dark:hover:bg-zinc-700";
+  if (!park)
+    return (
+      <Link href={circle} title="Open this list as a checklist to tick off what you see" className={`ml-auto ${look}`}>
+        {CHECKLIST_ICON}
+        Checklist
+      </Link>
+    );
+  const item = "block px-3 py-2 hover:bg-zinc-50 dark:hover:bg-zinc-700";
+  return (
+    <div ref={ref} className="relative ml-auto">
+      <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className={look}>
+        {CHECKLIST_ICON}
+        Checklist
+      </button>
+      {open && (
+        <div className="absolute right-0 z-30 mt-1 w-60 overflow-hidden rounded-xl border border-zinc-200 bg-white py-1 text-[13px] shadow-lg dark:border-zinc-700 dark:bg-zinc-800">
+          <Link href={park.href} className={item}>
+            <span className="block truncate font-medium text-zinc-800 dark:text-zinc-100">{park.name}</span>
+            <span className="block text-[12px] text-zinc-500">Inside its boundary</span>
+          </Link>
+          <Link href={circle} className={item}>
+            <span className="block font-medium text-zinc-800 dark:text-zinc-100">Within {radiusKm} km of here</span>
+            <span className="block text-[12px] text-zinc-500">The circle on the map</span>
+          </Link>
+        </div>
+      )}
+    </div>
+  );
 }
 
 /** The chip look shared by every filter in the header. */
@@ -361,17 +413,20 @@ export default function ExploreSpeciesPanel({
                 </span>
               )}
               {loading && !error && <Spinner />}
-              {/* The same list, the whole of it, as something to tick off. */}
-              <Link
-                href={checklistHref({ lat, lng, radiusKm, wkt: area?.wkt, scope: shownScope }, area?.name ?? placeName)}
-                title="Open this list as a checklist to tick off what you see"
-                className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-full border border-zinc-200 px-2 py-0.5 text-[12px] font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-600 dark:text-zinc-200 dark:hover:bg-zinc-700"
-              >
-                <svg className="h-3.5 w-3.5 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2" />
-                </svg>
-                Checklist
-              </Link>
+              {/* The same list, the whole of it, as something to tick off — or,
+                  standing in a park, the park's, straight from here. */}
+              <ChecklistButton
+                circle={checklistHref({ lat, lng, radiusKm, wkt: area?.wkt, scope: shownScope }, area?.name ?? placeName)}
+                park={
+                  insideArea && !area
+                    ? {
+                        name: insideArea.name,
+                        href: checklistHref({ lat, lng, radiusKm, wkt: insideArea.wkt, scope: shownScope }, insideArea.name),
+                      }
+                    : null
+                }
+                radiusKm={radiusKm}
+              />
               {/* A sort icon on a phone, with the native list behind it; the
                   current order named from tablet width up. */}
               <label
