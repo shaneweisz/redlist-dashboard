@@ -21,7 +21,7 @@ import { NODE_INDEX, getTaxonGroupsForNode, getAncestors, stripNodePrefix } from
 import { canonicalizeTaxonId, mapTaxonId } from "@/lib/data/taxonomy-constants";
 import { dedupeByRowKey, pickTaxa } from "@/lib/search-shards/rank";
 import { getTaxaSummary, getColRevisions, type CreditSource, type HistoryMap } from "@/lib/data/species-store";
-import { isDynamicNodeId, dynamicNodeFilter, buildDynamicNodeId, rankOrderFor, isLiveDrilldownNode, type DynamicRank, type DynamicSegment } from "@/lib/dynamic-taxon";
+import { isDynamicNodeId, dynamicNodeFilter, buildDynamicNodeId, rankOrderFor, isLiveDrilldownNode, COMMON_NAME_BY_VALUE, type DynamicRank, type DynamicSegment } from "@/lib/dynamic-taxon";
 import { filterToSql, sqlLit, GENUS_SQL } from "@/lib/taxonomy-sql";
 import { sisRowKey, colRowKey, speciesRowKey, type SpeciesRowKey } from "@/lib/species-row-key";
 
@@ -996,6 +996,8 @@ export async function getUnassessedByGbifKeys(keys: readonly string[]): Promise<
     common_name: string | null;
     taxon_group: string;
     class_name: string | null;
+    order_name: string | null;
+    family: string | null;
   }[]
 > {
   if (!keys.length) return [];
@@ -1003,7 +1005,7 @@ export async function getUnassessedByGbifKeys(keys: readonly string[]): Promise<
   const list = keys.map((k) => sqlLit(String(k))).join(",");
   const rows = (
     await conn.runAndReadAll(`
-      SELECT gbif_species_key, scientific_name, common_name, taxon_group, class_name
+      SELECT gbif_species_key, scientific_name, common_name, taxon_group, class_name, order_name, family
       FROM '${parquetUri("ne.parquet")}'
       WHERE gbif_species_key IN (${list})`)
   ).getRowObjects();
@@ -1013,7 +1015,41 @@ export async function getUnassessedByGbifKeys(keys: readonly string[]): Promise<
     common_name: (r.common_name as string) ?? null,
     taxon_group: String(r.taxon_group ?? ""),
     class_name: str(r.class_name),
+    order_name: str(r.order_name),
+    family: str(r.family),
   }));
+}
+
+/**
+ * English names for classes, orders, families and genera, by lower-cased
+ * scientific name ("accipitridae" → "Hawks, Eagles, and Kites"): the sync's
+ * vernacular-names.json (CoL's names, as the taxonomy tree's labels use them),
+ * with the dashboard's own picks over them ("coleoptera" → "Beetles").
+ *
+ * Read once per warm container: from disk in dev, from R2 on Vercel, where
+ * routes that bundle none of data/ (nearby-species) can't open the file.
+ * Forgotten on failure, so a later request tries again.
+ */
+let higherNamesPromise: Promise<Record<string, string>> | null = null;
+export function getHigherTaxonNames(): Promise<Record<string, string>> {
+  if (!higherNamesPromise) {
+    higherNamesPromise = (async () => {
+      const uri = parquetUri("vernacular-names.json");
+      let text: string;
+      if (USE_R2) {
+        const conn = await getConn();
+        const rows = (await conn.runAndReadAll(`SELECT content FROM read_text('${uri}')`)).getRowObjects();
+        text = String(rows[0]?.content ?? "{}");
+      } else {
+        text = fs.readFileSync(uri, "utf-8");
+      }
+      return { ...(JSON.parse(text) as Record<string, string>), ...COMMON_NAME_BY_VALUE };
+    })().catch((e) => {
+      higherNamesPromise = null;
+      throw e;
+    });
+  }
+  return higherNamesPromise;
 }
 
 export async function getAssessedByGbifKeys(keys: readonly string[]): Promise<
@@ -1023,6 +1059,8 @@ export async function getAssessedByGbifKeys(keys: readonly string[]): Promise<
     common_name: string | null;
     taxon_group: string;
     class_name: string | null;
+    order_name: string | null;
+    family: string | null;
     category: string;
     criteria: string | null;
     threat_codes: string[];
@@ -1041,7 +1079,7 @@ export async function getAssessedByGbifKeys(keys: readonly string[]): Promise<
   const rows = (
     await conn.runAndReadAll(`
       SELECT id, gbif_species_key, scientific_name, common_name, taxon_group,
-             class_name, iucn_category AS category, criteria, threat_codes,
+             class_name, order_name, family, iucn_category AS category, criteria, threat_codes,
              assessment_id, CAST(assessment_date AS VARCHAR) AS assessment_date
       FROM '${parquetUri("assessed.parquet")}'
       WHERE gbif_species_key IN (${list})`)
@@ -1054,6 +1092,8 @@ export async function getAssessedByGbifKeys(keys: readonly string[]): Promise<
       common_name: (r.common_name as string) ?? null,
       taxon_group: String(r.taxon_group ?? ""),
       class_name: str(r.class_name),
+      order_name: str(r.order_name),
+      family: str(r.family),
       category: String(r.category ?? ""),
       criteria: (r.criteria as string) ?? null,
       // ";"-separated in the parquet, written by sources/assessments.ts.

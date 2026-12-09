@@ -31,7 +31,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import type { MapRef, MapLayerMouseEvent } from "react-map-gl/maplibre";
-import ExploreSpeciesPanel from "@/components/mapping/ExploreSpeciesPanel";
+import Link from "next/link";
+import ExploreSpeciesPanel, { CHECKLIST_ICON } from "@/components/mapping/ExploreSpeciesPanel";
 import { Layer, MapGL, MapLayerSlots, MapLibreMarker, ScaleControl, Source } from "./map-gl";
 import {
   MyLocationMarker,
@@ -844,9 +845,22 @@ export default function NearbyMapView({
           className="mt-1 -mx-1 flex w-[calc(100%+0.5rem)] items-center gap-1.5 rounded px-1 py-1 text-left hover:bg-zinc-100 dark:hover:bg-zinc-700"
         >
           <SearchIcon />
-          <span className="flex-1">Show nearby {SCOPE_NOUN[scope]}</span>
+          <span className="flex-1">Show {SCOPE_NOUN[scope]} recorded nearby</span>
           <span className="shrink-0 tabular-nums text-[10px] text-zinc-400">{radiusKm} km</span>
         </button>
+        {/* Or straight to the list as a checklist, as a place search result offers. */}
+        <Link
+          href={checklistHref(
+            { lat: snapToGrid(clicked.lat), lng: snapToGrid(clicked.lng), radiusKm, scope },
+            clicked.name === "Your location" ? null : clicked.name
+          )}
+          title={`A checklist of the ${SCOPE_NOUN[scope]} with GBIF records within ${radiusKm} km of this point, to tick off what you see`}
+          className="-mx-1 flex w-[calc(100%+0.5rem)] items-center gap-1.5 rounded px-1 py-1 text-left text-emerald-800 hover:bg-emerald-50 dark:text-emerald-200 dark:hover:bg-emerald-950"
+        >
+          {CHECKLIST_ICON}
+          <span className="flex-1">Make a checklist</span>
+          <span className="shrink-0 tabular-nums text-[10px] text-zinc-400">{radiusKm} km</span>
+        </Link>
       </div>
     ),
   } : null;
@@ -1043,22 +1057,35 @@ export default function NearbyMapView({
             overlays={overlays}
             panelId={PANEL}
             header={calloutHeader}
-            // Wide enough for "Show nearby threatened species" and its radius
-            // on one line.
-            width={260}
+            // Wide enough for "Show not-evaluated species recorded nearby" and
+            // its radius on one line, and still inside a phone's width.
+            width={300}
             areaAction={(site) => {
               const at = overlays.clickedAreas;
               const ready = readyAreas.get(site.sitePid);
               if (!at) return null;
               return ready ? (
+                <>
                 <button
                   onClick={() => searchSite(site, ready, { lat: at.lat, lng: at.lng })}
                   title={`${SCOPE_NOUN[scope][0].toUpperCase()}${SCOPE_NOUN[scope].slice(1)} with GBIF records inside this site's boundary`}
                   className="mt-0.5 -mx-1 flex items-center gap-1.5 rounded px-1 py-0.5 text-left text-zinc-700 hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-700"
                 >
                   <SearchIcon />
-                  Show {SCOPE_NOUN[scope]} in here
+                  Show {SCOPE_NOUN[scope]} recorded in here
                 </button>
+                <Link
+                  href={checklistHref(
+                    { lat: snapToGrid(at.lat), lng: snapToGrid(at.lng), radiusKm, wkt: ready.wkt, scope },
+                    site.name
+                  )}
+                  title={`A checklist of the ${SCOPE_NOUN[scope]} with GBIF records inside this site's boundary, to tick off what you see`}
+                  className="-mx-1 flex items-center gap-1.5 rounded px-1 py-0.5 text-left text-emerald-800 hover:bg-emerald-50 dark:text-emerald-200 dark:hover:bg-emerald-950"
+                >
+                  {CHECKLIST_ICON}
+                  Make a checklist
+                </Link>
+                </>
               ) : (
                 // Either WDPA holds this one as a point with no outline at all —
                 // it does that for the smallest sites — or the boundary is past

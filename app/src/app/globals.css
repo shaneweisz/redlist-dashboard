@@ -352,6 +352,15 @@ input[type="range"].dual-range-thumb:focus-visible::-moz-range-thumb {
     color: #555;
     font-size: 8pt;
   }
+  .checklist-print .print-map {
+    display: block;
+    width: 100%;
+    max-height: 95mm;
+    margin: 0 0 6pt;
+    object-fit: cover;
+    border: 0.5pt solid #999;
+    break-inside: avoid;
+  }
   .checklist-print .print-link {
     margin-top: 12pt;
     word-break: break-all;
@@ -361,6 +370,10 @@ input[type="range"].dual-range-thumb:focus-visible::-moz-range-thumb {
     font-size: 10pt;
     font-weight: 600;
     break-after: avoid;
+  }
+  .checklist-print .print-group h3 .print-common {
+    font-weight: 400;
+    color: #333;
   }
   .checklist-print ul {
     columns: 2;

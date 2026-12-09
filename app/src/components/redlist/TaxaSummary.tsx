@@ -707,7 +707,7 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
           // It has no taxon selection to carry over and no counts to lay out,
           // so it is a route rather than a layout of this table.
           if (v === "near") {
-            router.push("/mapping");
+            router.push("/nearby");
             return;
           }
           onLayoutModeChange(v === "taxonomic" ? null : (v as LayoutMode));
@@ -720,7 +720,7 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
         </option>
         <option value="ssc">By Specialist Group</option>
         <option value="text">By Assessment Text</option>
-        <option value="near">Species Near You</option>
+        <option value="near">Nearby Species</option>
         <option value="table1a">Table 1a</option>
       </select>
     </span>

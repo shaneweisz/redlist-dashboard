@@ -3,6 +3,7 @@ import { NextRequest } from "next/server";
 
 vi.mock("@/lib/data/species-duckdb", () => ({
   getAssessedByGbifKeys: async () => [],
+  getHigherTaxonNames: async () => ({}),
   getUnassessedByGbifKeys: async (keys: string[]) =>
     keys.map((k) => ({ gbif_species_key: k, scientific_name: `Sp ${k}`, common_name: null, taxon_group: "Aves", class_name: null })),
 }));

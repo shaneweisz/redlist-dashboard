@@ -1,5 +1,5 @@
 /**
- * The map on its own, about a place rather than a species: /mapping.
+ * The map on its own, about a place rather than a species: /nearby.
  *
  * The same map as /mapping/<species key> with no species in the address — so
  * the same overlays, toolbar and callouts, and none of the records.
@@ -9,8 +9,8 @@
  * which is the right doorway for an assessor working a taxon and the wrong one
  * for everybody else — the question names a place, and until /near-me the only
  * way to ask it was to pick some species you didn't care about and click one
- * of its dots. It was /near-me until it carried the same overlays as the
- * species map; links to the old address are redirected here (next.config.ts).
+ * of its dots. It was /near-me, then /mapping (an address that named how it
+ * works, not what it's for); links to both are redirected here (next.config.ts).
  *
  * A route of its own rather than a card on the dashboard, for the same reason
  * /narrative-search is: it wants the whole window (a map with a
@@ -27,7 +27,7 @@ import NearbyView from "./NearbyView";
 import { snapRadiusKm, parseScope } from "@/lib/mapping/nearby-species";
 
 export const metadata: Metadata = {
-  title: "Species Near You",
+  title: "Nearby Species",
   description:
     "Protected areas, habitat, forest loss, ecoregions and GBIF sampling effort at any point — and the threatened species with GBIF records nearby, with the threats their Red List assessments cite.",
 };
@@ -60,7 +60,7 @@ export default async function MapPage({
   // the browser's toolbars hidden, which put the map's bottom edge behind them.
   return (
     <div className="flex h-dvh flex-col bg-white dark:bg-zinc-900">
-      <MapPageHeader title="Species Near You" />
+      <MapPageHeader title="Nearby Species" />
       <div className="min-h-0 flex-1">
         <NearbyView initial={initial} nearMe={one("near") === "me"} initialScope={one("scope") ? parseScope(one("scope")) : "all"} />
       </div>

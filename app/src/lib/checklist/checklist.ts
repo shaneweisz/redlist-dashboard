@@ -34,6 +34,15 @@ export interface ChecklistSpecies {
   category: string;
   /** GBIF records in the place; 0 for a species added by hand. */
   records: number;
+  /**
+   * Its order and family ("Passeriformes", "Sturnidae"), for grouping. Absent
+   * on a list kept before they were carried; null where the data has none.
+   */
+  order?: string | null;
+  family?: string | null;
+  /** Their English names ("Perching birds", "Starlings"); null where there's none, absent where not yet asked. */
+  orderCommon?: string | null;
+  familyCommon?: string | null;
 }
 
 export interface Sighting {
@@ -368,6 +377,22 @@ export function moveSighting(
   return { ...list, seen, updated: now };
 }
 
+/**
+ * Puts the sightings on screen into a new order — a drag in "Edit order". Those
+ * not on screen keep their places; the shown ones fill the shown slots in the
+ * order given. Times stay their own, as with moveSighting.
+ */
+export function reorderSightings(list: Checklist, order: string[], now: number): Checklist {
+  const shown = new Set(order);
+  const byKey = new Map(list.seen.map((s) => [s.key, s]));
+  const next = order.filter((k) => byKey.has(k));
+  if (next.length !== order.length) return list;
+  let i = 0;
+  const seen = list.seen.map((s) => (shown.has(s.key) ? byKey.get(next[i++])! : s));
+  if (seen.every((s, j) => s === list.seen[j])) return list;
+  return { ...list, seen, updated: now };
+}
+
 /** A species that wasn't expected, added and ticked in one go. */
 export function addSpecies(list: Checklist, species: ChecklistSpecies, now: number): Checklist {
   const known = list.added.some((a) => a.key === species.key) || list.expected?.some((e) => e.key === species.key);
@@ -387,6 +412,48 @@ export const CHECKLIST_SORT_LABELS: Record<ChecklistSort, string> = {
 };
 
 export const displayName = (s: Pick<ChecklistSpecies, "common" | "name">) => s.common?.trim() || s.name;
+
+/** How the list can be split into headed sections, if at all. */
+export type ChecklistGrouping = "none" | "group" | "order" | "family";
+
+export const CHECKLIST_GROUPING_LABELS: Record<ChecklistGrouping, string> = {
+  none: "No groups",
+  group: "By group",
+  order: "By order",
+  family: "By family",
+};
+
+/**
+ * Whether a list kept before order and family (and their English names) were
+ * carried needs them fetched to be grouped by them.
+ */
+export const lacksTaxonomy = (species: readonly ChecklistSpecies[]) =>
+  species.length > 0 && species.every((s) => s.family === undefined || s.familyCommon === undefined);
+
+/**
+ * The rows in headed sections, each keeping the order the rows came in.
+ * Sections by `rank` where given (the broad groups' own order), else
+ * alphabetically; what has no section ("Not known") last.
+ */
+export function inSections(
+  rows: readonly ChecklistSpecies[],
+  sectionOf: (s: ChecklistSpecies) => string | null | undefined,
+  rank?: (section: string) => number,
+  /** A section's English name, from any of its rows that has one. */
+  commonOf?: (s: ChecklistSpecies) => string | null | undefined,
+): { name: string; common: string | null; rows: ChecklistSpecies[] }[] {
+  const UNKNOWN = "Not known";
+  const sections = new Map<string, ChecklistSpecies[]>();
+  for (const s of rows) {
+    const name = sectionOf(s) || UNKNOWN;
+    const list = sections.get(name);
+    if (list) list.push(s);
+    else sections.set(name, [s]);
+  }
+  return [...sections.entries()]
+    .sort(([a], [b]) => (a === UNKNOWN ? 1 : 0) - (b === UNKNOWN ? 1 : 0) || (rank ? rank(a) - rank(b) : 0) || a.localeCompare(b))
+    .map(([name, rows]) => ({ name, common: (name !== UNKNOWN && commonOf && rows.map(commonOf).find(Boolean)) || null, rows }));
+}
 
 /**
  * The rows to show: expected and added together, narrowed by a search and a

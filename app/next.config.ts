@@ -90,7 +90,8 @@ const nextConfig: NextConfig = {
     ];
   },
   // /near-me became /mapping when it took on the species map's overlays — the
-  // same map as /mapping/<species key>, with no species in the address. Permanent,
+  // same map as /mapping/<species key>, with no species in the address — and then
+  // /nearby, a name for what it's for. /mapping/<species key> stays. Permanent,
   // so a link someone saved or sent keeps working and search engines move with
   // it; the query string (a shared search's ?lat=&lng=&r=) is carried across.
   async redirects() {
@@ -117,7 +118,8 @@ const nextConfig: NextConfig = {
         destination: "https://dashforlife.org/:path*",
         permanent: true,
       },
-      { source: "/near-me", destination: "/mapping", permanent: true },
+      { source: "/near-me", destination: "/nearby", permanent: true },
+      { source: "/mapping", destination: "/nearby", permanent: true },
       // Comparison Mode (two dashboards side by side) was removed; a saved link
       // opens the dashboard, its first panel's taxa=/filters carried across.
       { source: "/compare", destination: "/", permanent: true },

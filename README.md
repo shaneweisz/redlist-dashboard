@@ -116,7 +116,7 @@ Live external APIs:
   BHL / CORE /      → historical scans, repository theses and reports,
   Google Books        printed floras (each optional — enabled by its own key)
   EOL TraitBank     → trait data for the EOL tab (hidden behind a flag)
-  Photon / OSM      → place search on the occurrence map and /mapping
+  Photon / OSM      → place search on the occurrence map and /nearby
 ```
 
 ## How the Data Works

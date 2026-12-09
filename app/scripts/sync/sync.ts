@@ -118,7 +118,7 @@ export async function sync(opts: { from?: Stage; skipCompare?: boolean; baseline
   manifest.literature = { openalex: openalex.release, openalex_newest: newestOpenAlex, bhl: bhl.month };
   manifest.col = { xr: col.xr, checklist: col.checklist };
   manifest.gbif = { snapshot: snapshot.snapshot, citation: snapshot.citation, sourceRows: snapshot.sourceRows };
-  manifest.inat = path.basename(path.dirname(inat));
+  manifest.inat = path.basename(path.dirname(inat.species));
   const releases = { xr: col.xr.key, checklist: col.checklist.key, snapshot: snapshot.snapshot, openalex: openalex.release, bhl: bhl.version };
   if (from > 0) {
     const why = sourcesMismatch(readSourcesReleases(T.sourcesReleases), releases);
@@ -161,7 +161,7 @@ export async function sync(opts: { from?: Stage; skipCompare?: boolean; baseline
     await buildAssessments(T.regionalAssessments, "regional");
     await buildOccurrences({ snapshotCounts: snapshot.dir, sourceRows: snapshot.sourceRows, taxa: T.taxa },
       { occurrences: T.occurrences, occurrenceCountries: T.occurrenceCountries });
-    await buildCommonNames({ colVernacularNames: col.vernacularNames, taxa: T.taxa, inatNames: inat }, T.commonNames);
+    await buildCommonNames({ colVernacularNames: col.vernacularNames, taxa: T.taxa, inatNames: inat.species, inatHigherNames: inat.higher }, T.commonNames);
     const mentions = await buildLiteratureMentions({ taxa: T.taxa, openalex, bhlMentions: bhl.mentions }, T.literatureMentions);
     console.log(`   literature: ${mentions.openalex.toLocaleString()} OpenAlex mentions (${openalex.release}), ${mentions.bhl.toLocaleString()} BHL (${bhl.month})`);
     writeSourcesReleases(T.sourcesReleases, releases);

@@ -429,6 +429,12 @@ export interface NearbySpecies {
   criteria: string | null;
   taxon_group: string;
   class_name: string | null;
+  /** For grouping a checklist; lower case as the data has them. */
+  order_name?: string | null;
+  family?: string | null;
+  /** Their English names, where there are any ("Perching birds", "Starlings"). */
+  order_common?: string | null;
+  family_common?: string | null;
   threat_codes: string[];
   /** Year of the assessment, not of its publication. */
   assessment_year: number | null;

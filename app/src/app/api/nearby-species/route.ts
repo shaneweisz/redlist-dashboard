@@ -20,7 +20,7 @@ import { CACHE_1H } from "@/lib/cache-headers";
 import { gbifJson } from "@/lib/gbif-fetch";
 import { normalizeCategory } from "@/config/taxa";
 import { threatTags } from "@/lib/mapping/nearby-threats";
-import { getAssessedByGbifKeys, getUnassessedByGbifKeys } from "@/lib/data/species-duckdb";
+import { getAssessedByGbifKeys, getHigherTaxonNames, getUnassessedByGbifKeys } from "@/lib/data/species-duckdb";
 import { creditToOwners, ownersOfSpeciesKeys } from "@/lib/data/occurrence-taxa";
 import { isPolygonWkt, GBIF_URL_BUDGET } from "@/lib/mapping/gbif-geometry";
 import {
@@ -191,6 +191,19 @@ export async function GET(request: NextRequest) {
           categoryRank(a.category) - categoryRank(b.category) ||
           a.scientific_name.localeCompare(b.scientific_name)
       );
+
+    // The order's and family's English names, for a checklist's section headings:
+    // where the names couldn't be had, left out (not null), so a list kept from
+    // this answer asks again rather than keeping "none".
+    const names = await getHigherTaxonNames().catch((error) => {
+      reportDegraded("nearby-species higher names", error);
+      return null;
+    });
+    if (names)
+      for (const s of species) {
+        s.order_common = (s.order_name && names[s.order_name.toLowerCase()]) || null;
+        s.family_common = (s.family && names[s.family.toLowerCase()]) || null;
+      }
 
     const result: NearbyResult = {
       lat,

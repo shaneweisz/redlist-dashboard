@@ -3,6 +3,8 @@ import {
   addSpecies,
   checklistHref,
   checklistText,
+  inSections,
+  lacksTaxonomy,
   checklistRows,
   decodeAdded,
   decodeSightings,
@@ -19,6 +21,7 @@ import {
   placeShape,
   placeSighting,
   moveSighting,
+  reorderSightings,
   type Checklist,
   type ChecklistSpecies,
 } from "../checklist";
@@ -368,3 +371,58 @@ describe("checklistText", () => {
   });
 });
 
+describe("inSections", () => {
+  const sp = (key: string, family: string | null | undefined) => ({ ...species(key, 1), family });
+  it("splits rows into sections, alphabetically, keeping each section's order and putting the unknown last", () => {
+    const rows = [sp("A", "Sturnidae"), sp("B", null), sp("C", "Ardeidae"), sp("D", "Sturnidae")];
+    expect(inSections(rows, (s) => s.family).map((x) => [x.name, x.rows.map((r) => r.key)])).toEqual([
+      ["Ardeidae", ["C"]],
+      ["Sturnidae", ["A", "D"]],
+      ["Not known", ["B"]],
+    ]);
+  });
+  it("orders by rank when given", () => {
+    const rows = [sp("A", "b"), sp("B", "a")];
+    expect(inSections(rows, (s) => s.family, (n) => (n === "b" ? 0 : 1)).map((x) => x.name)).toEqual(["b", "a"]);
+  });
+  it("names a section in English from any of its rows that has one, and never 'Not known'", () => {
+    const rows = [
+      { ...sp("A", "Sturnidae"), familyCommon: null },
+      { ...sp("B", "Sturnidae"), familyCommon: "Starlings" },
+      { ...sp("C", null), familyCommon: "Unrelated" },
+    ];
+    const sections = inSections(rows, (s) => s.family, undefined, (s) => s.familyCommon);
+    expect(sections.map((x) => [x.name, x.common])).toEqual([
+      ["Sturnidae", "Starlings"],
+      ["Not known", null],
+    ]);
+    expect(inSections(rows, (s) => s.family)[0].common).toBeNull();
+  });
+  it("tells a list kept before order and family, or their names, were carried", () => {
+    expect(lacksTaxonomy([species("A", 1)])).toBe(true);
+    // Order and family, but kept before their English names came with them.
+    expect(lacksTaxonomy([sp("A", null)])).toBe(true);
+    expect(lacksTaxonomy([{ ...sp("A", null), familyCommon: null }])).toBe(false);
+    expect(lacksTaxonomy([{ ...sp("A", "Sturnidae"), familyCommon: "Starlings" }])).toBe(false);
+    expect(lacksTaxonomy([])).toBe(false);
+  });
+});
+
+describe("reorderSightings", () => {
+  const l = list({ seen: ["A", "B", "C", "D"].map((key, i) => ({ key, at: i })) });
+  it("moves one sighting several places at once, times kept", () => {
+    expect(reorderSightings(l, ["D", "A", "B", "C"], 9).seen).toEqual([
+      { key: "D", at: 3 },
+      { key: "A", at: 0 },
+      { key: "B", at: 1 },
+      { key: "C", at: 2 },
+    ]);
+  });
+  it("leaves sightings that aren't on screen where they are", () => {
+    expect(reorderSightings(l, ["C", "A"], 9).seen.map((s) => s.key)).toEqual(["C", "B", "A", "D"]);
+  });
+  it("changes nothing for the same order, or a key it doesn't know", () => {
+    expect(reorderSightings(l, ["A", "B", "C", "D"], 9)).toBe(l);
+    expect(reorderSightings(l, ["A", "Z"], 9)).toBe(l);
+  });
+});

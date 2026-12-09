@@ -92,7 +92,7 @@ interface Props {
   onClose: () => void;
 }
 
-const CHECKLIST_ICON = (
+export const CHECKLIST_ICON = (
   <svg className="h-3.5 w-3.5 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
     <path strokeLinecap="round" strokeLinejoin="round" d="M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2" />
   </svg>
