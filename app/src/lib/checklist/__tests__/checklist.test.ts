@@ -15,6 +15,8 @@ import {
   shareHref,
   toggleSeen,
   widerCentre,
+  placeShape,
+  placeSighting,
   moveSighting,
   type Checklist,
   type ChecklistSpecies,
@@ -319,5 +321,32 @@ describe("widerCentre", () => {
   });
   it("keeps a circle's own centre", () => {
     expect(widerCentre({ lat: -33.9, lng: 18.4, radiusKm: 10, scope: "all" })).toEqual({ lat: -33.9, lng: 18.4 });
+  });
+});
+
+describe("placeShape", () => {
+  const at = { lat: -32, lng: 22, radiusKm: 10 as const };
+  it("reads a polygon with a hole, and a multipolygon", () => {
+    const poly = placeShape({ ...at, wkt: "POLYGON((22 -32, 23 -32, 23 -33, 22 -32),(22.2 -32.2, 22.3 -32.2, 22.3 -32.3, 22.2 -32.2))" });
+    expect(poly.coordinates).toHaveLength(1);
+    expect(poly.coordinates[0]).toHaveLength(2);
+    const multi = placeShape({ ...at, wkt: "MULTIPOLYGON(((22 -32, 23 -32, 23 -33, 22 -32)),((24 -32, 25 -32, 25 -33, 24 -32)))" });
+    expect(multi.coordinates).toHaveLength(2);
+    expect(multi.coordinates[1][0][0]).toEqual([24, -32]);
+  });
+  it("draws a circle about its radius from the centre", () => {
+    const ring = placeShape(at).coordinates[0][0];
+    expect(ring[0][1]).toBeCloseTo(-32, 5);
+    // 10 km east, at 32° S: about 0.106° of longitude.
+    expect(ring[0][0] - 22).toBeCloseTo(0.106, 2);
+  });
+});
+
+describe("placeSighting", () => {
+  it("records where on the sighting, rounded, and nowhere in a share link", () => {
+    let l = toggleSeen(list({}), "A", 60_000);
+    l = placeSighting(l, "A", { lat: -33.9612345, lng: 18.4031234, acc: 12.4 });
+    expect(l.seen[0].where).toEqual({ lat: -33.96123, lng: 18.40312, acc: 12 });
+    expect(encodeSightings(l.seen)).not.toContain("33.96");
   });
 });

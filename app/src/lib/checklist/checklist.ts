@@ -40,6 +40,19 @@ export interface Sighting {
   key: string;
   /** When it was ticked, ms since the epoch. */
   at: number;
+  /**
+   * Where, when the owner turned location on: kept on this device only —
+   * share links carry the key and time, not where someone was standing.
+   */
+  where?: Fix;
+}
+
+/** A position, and how far off it may be. */
+export interface Fix {
+  lat: number;
+  lng: number;
+  /** Metres, as the phone reported it. */
+  acc: number;
 }
 
 export interface Checklist {
@@ -265,6 +278,53 @@ export function toggleSeen(list: Checklist, key: string, now: number): Checklist
     ? list.seen.filter((s) => s.key !== key)
     : [...list.seen, { key, at: now }];
   return { ...list, seen, updated: now };
+}
+
+/** Puts where it was seen on a sighting just made; one that has a place keeps it. */
+export function placeSighting(list: Checklist, key: string, where: Fix): Checklist {
+  const round = (v: number) => Math.round(v * 1e5) / 1e5;
+  const at = { lat: round(where.lat), lng: round(where.lng), acc: Math.round(where.acc) };
+  return { ...list, seen: list.seen.map((s) => (s.key === key && !s.where ? { ...s, where: at } : s)) };
+}
+
+/**
+ * The place's outline, for a map: its boundary, or its circle. A boundary is
+ * the WKT sent to GBIF, a POLYGON or MULTIPOLYGON of "lng lat" pairs.
+ */
+export function placeShape(place: Pick<ChecklistPlace, "lat" | "lng" | "radiusKm" | "wkt">): GeoJSON.MultiPolygon {
+  const wkt = place.wkt?.trim() ?? "";
+  const body = wkt.replace(/^[A-Z ]+/i, "").trim();
+  const multi = /^MULTIPOLYGON/i.test(wkt);
+  // "((ring),(hole))" for a polygon; "(((ring)),((ring)))" for several.
+  const polygons = (multi ? body.slice(1, -1).split(/\)\s*\)\s*,\s*\(\s*\(/) : [body])
+    .map((polygon) =>
+      polygon
+        .replace(/^[\s(]+|[\s)]+$/g, "")
+        .split(/\)\s*,\s*\(/)
+        .map((ring) =>
+          ring
+            .split(",")
+            .map((v) => v.trim().split(/\s+/).map(Number))
+            .filter((v) => v.length >= 2 && Number.isFinite(v[0]) && Number.isFinite(v[1]))
+            .map((v) => [v[0], v[1]]),
+        )
+        .filter((ring) => ring.length >= 3),
+    )
+    .filter((polygon) => polygon.length);
+  if (polygons.length) return { type: "MultiPolygon", coordinates: polygons };
+  return { type: "MultiPolygon", coordinates: [circleRing(place.lat, place.lng, place.radiusKm * 1000)] };
+}
+
+/** A circle on the ground, as a polygon's rings. */
+export function circleRing(lat: number, lng: number, metres: number, segments = 96): number[][][] {
+  const perLat = 111_320;
+  const perLng = perLat * Math.max(Math.cos((lat * Math.PI) / 180), 1e-6);
+  const ring: number[][] = [];
+  for (let i = 0; i <= segments; i++) {
+    const a = (i / segments) * 2 * Math.PI;
+    ring.push([lng + (metres * Math.cos(a)) / perLng, lat + (metres * Math.sin(a)) / perLat]);
+  }
+  return [ring];
 }
 
 /**

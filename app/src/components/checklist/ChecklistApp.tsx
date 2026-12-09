@@ -12,6 +12,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal, flushSync } from "react-dom";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import TaxaIcon from "@/components/TaxaIcon";
 import PhotoCredit from "@/components/PhotoCredit";
 import { useNearbySpeciesResult } from "@/hooks/mapping/useNearbySpeciesResult";
@@ -36,9 +37,11 @@ import {
   placeParams,
   shareHref,
   toggleSeen,
+  placeSighting,
   type Checklist,
   type ChecklistSort,
   type ChecklistSpecies,
+  type Fix,
 } from "@/lib/checklist/checklist";
 import { setOwnAddress } from "./own-address";
 import { deleteChecklist, findByPlace, listChecklists, loadChecklist, newChecklistId, saveChecklist } from "@/lib/checklist/storage";
@@ -57,6 +60,11 @@ import {
 const WIDER_KM = 100;
 /** Past this, a home-screen copy opens with the checklist's id and place only — an address any host will take. */
 const MANIFEST_START_MAX = 4000;
+
+// MapLibre only when the map is opened: it's the heaviest thing the page could load.
+const ChecklistMap = dynamic(() => import("./ChecklistMap"), { ssr: false });
+/** Whether ticks are kept with where they were made (on this device). */
+const LOCATE_KEY = "checklist-locate";
 
 /** Kept out of render, where the purity lint can't tell a click handler from a render. */
 const now = () => Date.now();
@@ -189,6 +197,35 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
   const [saving, setSaving] = useState<{ done: number; of: number } | null>(null);
   // Open, or saved for offline: the 100 km list is fetched for it, so both go on the trip.
   const [offlineOpen, setOfflineOpen] = useState(false);
+  const [mapOpen, setMapOpen] = useState(false);
+  // Location, once turned on: shown on the map, and kept with each tick. On
+  // until turned off, on every checklist — it's a way of keeping the list.
+  const [locating, setLocating] = useState(() => !shared && window.localStorage.getItem(LOCATE_KEY) === "1");
+  const [you, setYou] = useState<(Fix & { t: number }) | null>(null);
+  const [locateFailed, setLocateFailed] = useState<string | null>(null);
+  useEffect(() => {
+    if (!locating) return;
+    const geo = navigator.geolocation;
+    if (!geo) return;
+    const id = geo.watchPosition(
+      (p) => {
+        setYou({ lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy, t: Date.now() });
+        setLocateFailed(null);
+      },
+      (e) =>
+        setLocateFailed(
+          e.code === 1 ? "Location is blocked for this site — allow it in your browser's settings." : "Still looking for your location…",
+        ),
+      { enableHighAccuracy: true, maximumAge: 30_000, timeout: 60_000 },
+    );
+    return () => geo.clearWatch(id);
+  }, [locating]);
+  const setLocation = (on: boolean) => {
+    if (on) window.localStorage.setItem(LOCATE_KEY, "1");
+    else window.localStorage.removeItem(LOCATE_KEY);
+    setLocating(on);
+    if (!on) setYou(null);
+  };
   // The browser's storage full even after letting the long lists go: said, not hidden.
   const [saveFailed, setSaveFailed] = useState(false);
   const centre = widerCentre(place);
@@ -242,7 +279,7 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
     const keys = new Set(all.map((s) => s.key));
     return list.seen.filter((s) => keys.has(s.key));
   }, [expected, all, list.seen]);
-  const seenAt = useMemo(() => new Map(shownSeen.map((s, i) => [s.key, { n: i + 1, at: s.at }])), [shownSeen]);
+  const seenAt = useMemo(() => new Map(shownSeen.map((s, i) => [s.key, { n: i + 1, at: s.at, where: s.where }])), [shownSeen]);
   const addedKeys = useMemo(() => new Set(list.added.map((a) => a.key)), [list.added]);
 
   const [show, setShow] = useState<"all" | "unseen" | "seen">("all");
@@ -315,14 +352,16 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
     const s = all.find((x) => x.key === key);
     return s ? displayName(s) : "species";
   };
+  /** Where a new tick was made, from a fix of the last two minutes, when location is on. */
+  const located = (next: Checklist, key: string) => (locating && you && now() - you.t < 120_000 ? placeSighting(next, key, you) : next);
   const tick = (key: string) => {
     if (shared) return;
     const was = seenAt.get(key);
-    onChange(toggleSeen(list, key, now()));
+    onChange(was ? toggleSeen(list, key, now()) : located(toggleSeen(list, key, now()), key));
     setUndo(was ? { prev: list, label: `Unticked ${nameOf(key)}` } : null);
   };
   const add = (s: ChecklistSpecies) => {
-    onChange(addSpecies(list, s, now()));
+    onChange(located(addSpecies(list, s, now()), s.key));
     setUndo({ prev: list, label: `Added ${displayName(s)}` });
     setQuery("");
   };
@@ -330,7 +369,7 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
   // — its records were from the wider circle, not this one, so none are shown.
   const tickWider = (s: ChecklistSpecies) => {
     if (shared) return;
-    onChange(addSpecies(list, { ...s, records: 0 }, now()));
+    onChange(located(addSpecies(list, { ...s, records: 0 }, now()), s.key));
     setUndo(null);
   };
 
@@ -450,9 +489,9 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
             ]
               .filter(Boolean)
               .map((t) => `${t} · `)}
-            <Link href={`/mapping?${placeParams({ ...place, wkt: undefined })}`} className="hover:underline">
+            <button onClick={() => setMapOpen((o) => !o)} aria-expanded={mapOpen} className="hover:underline">
               Map
-            </Link>
+            </button>
             {!shared && (
               <>
                 {" "}
@@ -493,6 +532,41 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
         </div>
         <ShareButton list={{ ...list, expected }} printCount={expected ? rows.length : null} onPrint={print} />
       </div>
+
+      {mapOpen && (
+        <section className="mt-3 overflow-hidden rounded-xl border border-zinc-200 dark:border-zinc-700">
+          <div className="relative h-64 bg-zinc-200 dark:bg-zinc-800">
+            <ChecklistMap
+              place={place}
+              wider={widerOn ? { ...widerCentre(place), km: WIDER_KM } : null}
+              you={locating ? you : null}
+              sightings={shownSeen.flatMap((s, i) => (s.where ? [{ n: i + 1, name: nameOf(s.key), where: s.where }] : []))}
+            />
+          </div>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-[12px] text-zinc-500 dark:text-zinc-400">
+            {!shared && (
+              <label className="flex cursor-pointer items-center gap-1.5 text-zinc-700 dark:text-zinc-200">
+                <input
+                  type="checkbox"
+                  checked={locating}
+                  onChange={(e) => setLocation(e.target.checked)}
+                  className="h-3.5 w-3.5 accent-emerald-600"
+                />
+                Use my location
+              </label>
+            )}
+            {locating && (locateFailed || !you) && <span className="text-amber-700">{locateFailed ?? "Finding you…"}</span>}
+            <Link href={`/mapping?${placeParams({ ...place, wkt: undefined })}`} className="ml-auto hover:underline">
+              Explore the map →
+            </Link>
+            {!shared && (
+              <p className="w-full text-[11px] text-zinc-400">
+                Shows where you are, and keeps where you tick each species — on this phone only, not in links you share.
+              </p>
+            )}
+          </div>
+        </section>
+      )}
 
       <div className="mt-4">
         <div className="flex items-center gap-2 text-[13px]">
@@ -777,11 +851,7 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
               seen={seenAt.get(info.key)}
               added={addedKeys.has(info.key)}
               onTick={shared ? undefined : fromWider ? () => tickWider(info) : () => tick(info.key)}
-              gbifUrl={
-                !info.records || info.key.startsWith("name:")
-                  ? null
-                  : gbifUrl(info.key, wide)
-              }
+              gbifUrl={!info.records || info.key.startsWith("name:") ? null : gbifUrl(info.key, wide)}
               where={wide ? `within ${WIDER_KM} km` : hereWords}
               onClose={closeInfo}
             />
@@ -1002,7 +1072,7 @@ function SpeciesSheet({
   onClose,
 }: {
   s: ChecklistSpecies;
-  seen?: { n: number; at: number };
+  seen?: { n: number; at: number; where?: Fix };
   added: boolean;
   onTick?: () => void;
   /** This species' records in the place on gbif.org, when it has any. */
@@ -1111,6 +1181,11 @@ function SpeciesSheet({
             >
               {seen ? `Seen (#${seen.n}) — untick` : "Mark as seen"}
             </button>
+          )}
+          {seen?.where && (
+            <p className="mt-2 text-center text-[12px] tabular-nums text-zinc-500">
+              Ticked {when(seen.at)} at {seen.where.lat.toFixed(5)}, {seen.where.lng.toFixed(5)} · ±{seen.where.acc} m
+            </p>
           )}
         </div>
       </div>
@@ -1245,17 +1320,7 @@ function OfflineSheet({
  * The paper copy: what's on screen, grouped (birds, mammals…), two columns of
  * empty boxes to tick with a pen. Only in the printout — see globals.css.
  */
-function PrintSheet({
-  title,
-  where,
-  rows,
-  link,
-}: {
-  title: string;
-  where: string;
-  rows: readonly ChecklistSpecies[];
-  link: string;
-}) {
+function PrintSheet({ title, where, rows, link }: { title: string; where: string; rows: readonly ChecklistSpecies[]; link: string }) {
   const byGroup = (list: readonly ChecklistSpecies[]) => {
     const groups = new Map<string, ChecklistSpecies[]>();
     for (const s of list) {
