@@ -15,7 +15,7 @@ import Link from "next/link";
 import dynamic from "next/dynamic";
 import TaxaIcon from "@/components/TaxaIcon";
 import PhotoCredit from "@/components/PhotoCredit";
-import { CATEGORY_COLORS, normalizeCategory } from "@/config/taxa";
+import { CATEGORY_COLORS, THREATENED_CATEGORIES, normalizeCategory } from "@/config/taxa";
 import { useNearbySpeciesResult } from "@/hooks/mapping/useNearbySpeciesResult";
 import { useSettledInView } from "@/hooks/useSettledInView";
 import { NEARBY_SCOPE_LABELS, nearbyGbifSiteUrl, type NearbySpecies } from "@/lib/mapping/nearby-species";
@@ -55,6 +55,7 @@ import {
 } from "@/lib/checklist/checklist";
 import { setOwnAddress } from "./own-address";
 import { deleteChecklist, findByPlace, listChecklists, loadChecklist, newChecklistId, saveChecklist } from "@/lib/checklist/storage";
+import NewChecklist from "./NewChecklist";
 import {
   askToKeepStorage,
   canWorkOffline,
@@ -131,8 +132,17 @@ const pill = (on = false) =>
       : "border-zinc-300 text-zinc-700 hover:bg-zinc-50 dark:border-zinc-600 dark:text-zinc-200 dark:hover:bg-zinc-800"
   }`;
 
-/** How the list was last grouped, kept across lists: it's a way of reading, not a property of one. */
-const GROUPING_KEY = "checklist-grouping";
+/** Where a species stands on the Red List, as the list can be narrowed to. */
+type Standing = "threatened" | "unevaluated";
+const STANDING_LABELS: Record<Standing, string> = { threatened: "Threatened", unevaluated: "Not evaluated" };
+const standingOf = (s: ChecklistSpecies): Standing | null => {
+  const c = normalizeCategory(s.category ?? "");
+  return THREATENED_CATEGORIES.includes(c as (typeof THREATENED_CATEGORIES)[number])
+    ? "threatened"
+    : !c || c === "NE"
+      ? "unevaluated"
+      : null;
+};
 
 /** A share link's "made" date ("2026-12-09"), if it's one. */
 function madeOn(value?: string): number | undefined {
@@ -236,14 +246,8 @@ export default function ChecklistApp({ address }: { address: string }) {
 
 function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: boolean; onChange: (l: Checklist) => void }) {
   const { place } = list;
-  const [grouping, setGroupingState] = useState<ChecklistGrouping>(() => {
-    const kept = window.localStorage.getItem(GROUPING_KEY);
-    return kept && kept in CHECKLIST_GROUPING_LABELS ? (kept as ChecklistGrouping) : "none";
-  });
-  const setGrouping = (g: ChecklistGrouping) => {
-    window.localStorage.setItem(GROUPING_KEY, g);
-    setGroupingState(g);
-  };
+  // Every list opens ungrouped: one list, most recorded first.
+  const [grouping, setGrouping] = useState<ChecklistGrouping>("none");
   // A list kept before order and family were carried is fetched again to be grouped by them.
   const needsTaxonomy = (grouping === "order" || grouping === "family") && !!list.expected && lacksTaxonomy(list.expected);
   const fetched = useNearbySpeciesResult({
@@ -383,6 +387,8 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
   const [show, setShow] = useState<"all" | "unseen" | "seen">("all");
   const [sort, setSort] = useState<ChecklistSort>("records");
   const [group, setGroup] = useState<string | null>(null);
+  const [standing, setStanding] = useState<Standing | null>(null);
+  const [arranging, setArranging] = useState(false);
 
   // What the 100 km list adds to this one.
   const extras = useMemo(() => {
@@ -413,13 +419,29 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
     return [...counts.entries()].sort((a, b) => pos(a[0]) - pos(b[0]));
   }, [listed]);
 
-  const groupTest = group ? (s: ChecklistSpecies) => topLevelGroupOf(s.taxonGroup) === group : undefined;
+  /** How many of each standing; a chip only where it narrows the list. */
+  const standings = useMemo(() => {
+    const counts = new Map<Standing, number>();
+    for (const s of listed) {
+      const st = standingOf(s);
+      if (st) counts.set(st, (counts.get(st) ?? 0) + 1);
+    }
+    return (Object.keys(STANDING_LABELS) as Standing[]).flatMap((st) => {
+      const n = counts.get(st) ?? 0;
+      return n > 0 && n < listed.length ? [[st, n] as const] : [];
+    });
+  }, [listed]);
+
+  const groupTest =
+    group || standing
+      ? (s: ChecklistSpecies) => (!group || topLevelGroupOf(s.taxonGroup) === group) && (!standing || standingOf(s) === standing)
+      : undefined;
   /** The rows of the list: at 100 km the extras in among the rest, all by their 100 km counts. */
   const rows = useMemo(
     () => checklistRows(listed, list.seen, { query, show, sort, group: groupTest }),
-    // groupTest is group, as a function.
+    // groupTest is group and standing, as a function.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [listed, list.seen, query, show, sort, group],
+    [listed, list.seen, query, show, sort, group, standing],
   );
   /** The rows in headed sections, when grouped; for print, by broad group when they aren't. */
   const sectionsBy = (by: Exclude<ChecklistGrouping, "none">) =>
@@ -448,7 +470,7 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
         ? []
         : checklistRows(extras, [], { query, sort: sort === "name" ? "name" : "records", group: groupTest }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [extras, widerOn, query, show, sort, group],
+    [extras, widerOn, query, show, sort, group, standing],
   );
 
   // What one more tap can't put back is offered back, quietly: an untick
@@ -617,6 +639,8 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
   const online = useOnline();
   const total = listed.length;
   const widerLoading = widerOn && !wider && !fetchedWider.error;
+  /** The list isn't in yet: the place's own, or the 100 km one just switched to. */
+  const listLoading = (!expected && !fetched.error) || widerLoading;
 
   return (
     <main className="mx-auto w-full max-w-2xl flex-1 px-4 pb-24 pt-4">
@@ -777,28 +801,18 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
 
       <div className="mt-4">
         <div className="flex items-center gap-2 text-[13px]">
-          <span>
-            <span className="text-base font-semibold tabular-nums">{seenCount}</span>
-            <span className="text-zinc-500 dark:text-zinc-400">
-              {" "}
-              of{" "}
-              {expected ? (
-                `${total.toLocaleString()}${truncated ? "+" : ""}`
-              ) : fetched.error ? (
-                "…"
-              ) : (
-                <Spinner label="Counting the species recorded here" />
-              )}{" "}
-              seen
-            </span>
-            {/* Still the place's own count: what's within 100 km is on its way. */}
-            {widerLoading && (
-              <>
+          {/* While the list is on its way, a spinner alone: no count until there's one to give. */}
+          {listLoading ? (
+            <Spinner label={widerLoading ? `Loading what's recorded within ${WIDER_KM} km` : "Counting the species recorded here"} />
+          ) : (
+            <span>
+              <span className="text-base font-semibold tabular-nums">{seenCount}</span>
+              <span className="text-zinc-500 dark:text-zinc-400">
                 {" "}
-                <Spinner label={`Adding what's recorded within ${WIDER_KM} km`} />
-              </>
-            )}
-          </span>
+                of {expected ? `${total.toLocaleString()}${truncated ? "+" : ""}` : "…"} seen
+              </span>
+            </span>
+          )}
           {fetched.error && !expected && <span className="text-red-600">Couldn&apos;t load the list</span>}
           {saveFailed && <span className="text-red-600">Storage full — not saved</span>}
           {/* What the count is of: this place, or with what's recorded within 100 km too. */}
@@ -842,28 +856,87 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
         hidden={editingOrder}
         className="sticky top-0 z-10 -mx-4 mt-4 space-y-2 border-b border-zinc-100 bg-white/95 px-4 pb-2 pt-2 backdrop-blur dark:border-zinc-800 dark:bg-zinc-900/95"
       >
-        <div className="relative">
-          <svg
-            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400"
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
-            strokeWidth={2}
-            aria-hidden
+        <div className="flex items-center gap-2">
+          <div className="relative min-w-0 flex-1">
+            <svg
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              strokeWidth={2}
+              aria-hidden
+            >
+              <circle cx="11" cy="11" r="7" />
+              <path strokeLinecap="round" d="M20 20l-3.5-3.5" />
+            </svg>
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={shared ? "Search" : "Search, or add a species"}
+              aria-label="Search species"
+              className="w-full rounded-full border border-zinc-200 bg-zinc-50 py-2 pl-9 pr-3 text-[15px] outline-none focus:border-zinc-400 focus:bg-white dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:focus:border-zinc-500 dark:focus:bg-zinc-900"
+            />
+          </div>
+          {/* Status, sort and grouping, put away: set now and then, not reached for while walking. */}
+          <button
+            onClick={() => setArranging((o) => !o)}
+            aria-expanded={arranging}
+            aria-label="Filter, sort and group"
+            title="Filter, sort and group"
+            className={`relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full border ${
+              arranging
+                ? "border-emerald-600 bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200"
+                : "border-zinc-200 text-zinc-600 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+            }`}
           >
-            <circle cx="11" cy="11" r="7" />
-            <path strokeLinecap="round" d="M20 20l-3.5-3.5" />
-          </svg>
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={shared ? "Search" : "Search, or add a species"}
-            aria-label="Search species"
-            className="w-full rounded-full border border-zinc-200 bg-zinc-50 py-2 pl-9 pr-3 text-[15px] outline-none focus:border-zinc-400 focus:bg-white dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:focus:border-zinc-500 dark:focus:bg-zinc-900"
-          />
+            <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+              <path strokeLinecap="round" d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0" />
+              <circle cx="16" cy="6" r="2" />
+              <circle cx="10" cy="12" r="2" />
+              <circle cx="18" cy="18" r="2" />
+            </svg>
+            {/* A dot when the list isn't in its usual order, so it's not forgotten. */}
+            {(sort !== "records" || grouping !== "none" || standing) && !arranging && (
+              <span className="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-emerald-600" aria-hidden />
+            )}
+          </button>
         </div>
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+        {arranging && (
+          <div className="space-y-1.5 rounded-xl bg-zinc-50 p-2.5 dark:bg-zinc-800/60">
+            {standings.length > 0 && (
+              <div className="flex items-center gap-2">
+                <span className="w-12 shrink-0 text-[12px] text-zinc-500 dark:text-zinc-400">Status</span>
+                <Segmented
+                  value={standing ?? "any"}
+                  onChange={(v) => setStanding(v === "any" ? null : v)}
+                  options={[
+                    ["any", "All"],
+                    ...standings.map(([st, n]) => [st, `${STANDING_LABELS[st]} ${n.toLocaleString()}`] as [Standing, string]),
+                  ]}
+                />
+              </div>
+            )}
+            <div className="flex items-center gap-2">
+              <span className="w-12 shrink-0 text-[12px] text-zinc-500 dark:text-zinc-400">Sort</span>
+              <Segmented
+                value={sort}
+                onChange={setSort}
+                options={(Object.keys(CHECKLIST_SORT_LABELS) as ChecklistSort[]).map((k) => [k, CHECKLIST_SORT_LABELS[k]])}
+              />
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="w-12 shrink-0 text-[12px] text-zinc-500 dark:text-zinc-400">Group</span>
+              <Segmented
+                value={grouping}
+                onChange={setGrouping}
+                options={(Object.keys(CHECKLIST_GROUPING_LABELS) as ChecklistGrouping[]).map((k) => [k, GROUPING_SHORT[k]])}
+              />
+            </div>
+          </div>
+        )}
+        {/* What's shown: seen or not, standing on the Red List, kind of animal — one row of chips. */}
+        <div className="-mx-4 flex items-center gap-1.5 overflow-x-auto px-4 [scrollbar-width:none]">
           <Segmented
             value={show}
             onChange={setShow}
@@ -873,63 +946,29 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
               ["seen", "Seen"],
             ]}
           />
-          <div className="ml-auto flex items-center gap-2">
-            <label className="inline-flex items-center gap-1 text-[13px] text-zinc-600 dark:text-zinc-300">
-              <select
-                aria-label="Sort"
-                value={sort}
-                onChange={(e) => setSort(e.target.value as ChecklistSort)}
-                className="bg-transparent text-[13px] outline-none"
-              >
-                {(Object.keys(CHECKLIST_SORT_LABELS) as ChecklistSort[]).map((k) => (
-                  <option key={k} value={k}>
-                    {CHECKLIST_SORT_LABELS[k]}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="inline-flex items-center gap-1 text-[13px] text-zinc-600 dark:text-zinc-300">
-              <select
-                aria-label="Group"
-                value={grouping}
-                onChange={(e) => setGrouping(e.target.value as ChecklistGrouping)}
-                className="bg-transparent text-[13px] outline-none"
-              >
-                {(Object.keys(CHECKLIST_GROUPING_LABELS) as ChecklistGrouping[]).map((k) => (
-                  <option key={k} value={k}>
-                    {CHECKLIST_GROUPING_LABELS[k]}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
+          {/* A status filter, while on, said here too: it's tucked away, so it mustn't be forgotten. */}
+          {standing && (
+            <Chip on onClick={() => setStanding(null)}>
+              {STANDING_LABELS[standing]}
+              <svg className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-label="clear">
+                <path strokeLinecap="round" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </Chip>
+          )}
+          {groups.length > 1 && !listLoading && <span className="mx-0.5 h-5 w-px shrink-0 bg-zinc-200 dark:bg-zinc-700" aria-hidden />}
+          {groups.length > 1 &&
+            !listLoading &&
+            groups.map(([g, n]) => (
+              <Chip key={g} on={group === g} onClick={() => setGroup(group === g ? null : g)}>
+                <TaxaIcon taxonId={g} size={12} />
+                {topLevelGroupName(g)} <span className="opacity-60">{n.toLocaleString()}</span>
+              </Chip>
+            ))}
         </div>
-        {groups.length > 1 && (
-          <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none]">
-            {groups.map(([g, n]) => {
-              const on = group === g;
-              return (
-                <button
-                  key={g}
-                  onClick={() => setGroup(on ? null : g)}
-                  aria-pressed={on}
-                  className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-[12px] ${
-                    on
-                      ? "border-zinc-800 bg-zinc-800 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-900"
-                      : "border-zinc-200 text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
-                  }`}
-                >
-                  <TaxaIcon taxonId={g} size={12} />
-                  {topLevelGroupName(g)} <span className="opacity-60">{n.toLocaleString()}</span>
-                </button>
-              );
-            })}
-          </div>
-        )}
       </div>
 
       {/* The list */}
-      {!expected && !fetched.error ? (
+      {listLoading ? (
         <ul className="mt-2" aria-busy>
           {Array.from({ length: 8 }, (_, i) => (
             <li key={i} className="flex items-center gap-3 py-3">
@@ -989,11 +1028,8 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
           ) : (
             <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">{rows.map(row)}</ul>
           )}
-          {widerOn && !wider && (
-            <p className="flex items-center justify-center gap-2 py-4 text-[13px] text-zinc-500" aria-busy={!fetchedWider.error}>
-              {!fetchedWider.error && <Spinner />}
-              {fetchedWider.error ? "Couldn't load what's within 100 km." : `Adding what's recorded within ${WIDER_KM} km…`}
-            </p>
+          {widerOn && fetchedWider.error && (
+            <p className="py-4 text-center text-[13px] text-zinc-500">Couldn&apos;t load what&apos;s within {WIDER_KM} km.</p>
           )}
           {/* At 10 km, what a search finds further out — it's when something's just been seen that they matter. */}
           {searchedExtras.length > 0 && (
@@ -1714,6 +1750,26 @@ function Spinner({ label }: { label?: string }) {
   );
 }
 
+/** The grouping choices, short enough to sit side by side. */
+const GROUPING_SHORT: Record<ChecklistGrouping, string> = { none: "None", group: "Group", order: "Order", family: "Family" };
+
+/** A filter that's on or off: dark when on. */
+function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      onClick={onClick}
+      aria-pressed={on}
+      className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-1 text-[12px] ${
+        on
+          ? "border-zinc-800 bg-zinc-800 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-900"
+          : "border-zinc-200 text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
+      }`}
+    >
+      {children}
+    </button>
+  );
+}
+
 function Segmented<T extends string>({
   value,
   onChange,
@@ -1943,17 +1999,15 @@ function YourChecklists() {
   const [lists, setLists] = useState(() => listChecklists(window.localStorage));
   return (
     <main className="mx-auto w-full max-w-2xl flex-1 px-4 pb-24 pt-6">
-      <h1 className="text-xl font-semibold tracking-tight">Your checklists</h1>
+      <h1 className="text-xl font-semibold tracking-tight">Checklists</h1>
+      <NewChecklist last={lists[0]?.place ?? null} />
+      <h2 className="mt-8 text-[15px] font-semibold">Your checklists</h2>
       {lists.length === 0 ? (
-        <p className="mt-3 text-[14px] text-zinc-500 dark:text-zinc-400">
-          None yet. Search a place on the{" "}
-          <Link href="/nearby" className="text-emerald-700 hover:underline dark:text-emerald-400">
-            Nearby Species
-          </Link>{" "}
-          map and open its list as a checklist.
+        <p className="mt-2 text-[14px] text-zinc-500 dark:text-zinc-400">
+          None yet. The ones you make are kept on this device, and can be saved for use offline.
         </p>
       ) : (
-        <ul className="mt-3 divide-y divide-zinc-100 dark:divide-zinc-800">
+        <ul className="mt-1 divide-y divide-zinc-100 dark:divide-zinc-800">
           {lists.map((l) => {
             const total = (l.expectedCount ?? 0) + l.added.length;
             return (
