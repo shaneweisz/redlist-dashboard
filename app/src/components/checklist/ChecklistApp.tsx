@@ -936,7 +936,7 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
               <>
                 Try a wider radius on the{" "}
                 <Link
-                  href={`/mapping?${placeParams({ ...place, wkt: undefined })}`}
+                  href={`/nearby?${placeParams({ ...place, wkt: undefined })}`}
                   className="text-emerald-700 hover:underline dark:text-emerald-400"
                 >
                   map
@@ -1807,8 +1807,8 @@ function YourChecklists() {
       {lists.length === 0 ? (
         <p className="mt-3 text-[14px] text-zinc-500 dark:text-zinc-400">
           None yet. Search a place on the{" "}
-          <Link href="/mapping" className="text-emerald-700 hover:underline dark:text-emerald-400">
-            Species Near You
+          <Link href="/nearby" className="text-emerald-700 hover:underline dark:text-emerald-400">
+            Nearby Species
           </Link>{" "}
           map and open its list as a checklist.
         </p>
