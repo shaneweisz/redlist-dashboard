@@ -890,6 +890,8 @@ export default function NearbyMapView({
 
       <div className="relative isolate z-0 min-h-0 flex-1 overflow-hidden rounded-lg border border-zinc-200 dark:border-zinc-700">
         <MapGL
+          // The search's credit with the imagery's, in MapLibre's own: a line of its own sat under that one.
+          attributionControl={{ compact: true, customAttribution: GEOCODER_ATTRIBUTION }}
           ref={mapRef}
           initialViewState={WORLD_VIEW}
           mapStyle={BASEMAP_STYLES[basemap].style}
@@ -904,6 +906,9 @@ export default function NearbyMapView({
           }}
           onLoad={() => {
             mapReady.current = true;
+            // On a phone MapLibre opens the credits out, three lines under "Species near me"; folded behind
+            // their (i) instead, as they are once the map's been moved.
+            mapRef.current?.getContainer().querySelector(".maplibregl-compact-show")?.classList.remove("maplibregl-compact-show");
             const pending = pendingCentre.current;
             if (!pending) return;
             pendingCentre.current = null;
@@ -1163,7 +1168,6 @@ export default function NearbyMapView({
             map can't climb out of it. */}
         <div className="absolute bottom-2 left-2 z-[1000] flex flex-col items-start gap-1.5 max-w-[90%] max-h-[calc(100%-1rem)] overflow-y-auto overscroll-contain [&>*]:shrink-0">
           <MapOverlayLegend overlays={overlays} />
-          <p className="text-[10px] text-zinc-500 dark:text-zinc-400">{GEOCODER_ATTRIBUTION}</p>
         </div>
       </div>
 

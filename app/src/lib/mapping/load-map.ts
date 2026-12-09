@@ -19,6 +19,25 @@ export function mapWorkerUrl(): string {
 }
 
 /**
+ * With no signal, the worker as a blob of the script the checklist's service
+ * worker kept: a page's fetch() is answered from that cache, but a worker
+ * started from the URL itself was seen to go to the network and fail, leaving
+ * the map blank. Online, the plain URL, as before.
+ */
+async function offlineSafeWorkerUrl(): Promise<string> {
+  const url = mapWorkerUrl();
+  if (navigator.onLine) return url;
+  try {
+    const res = await fetch(url);
+    if (!res.ok) return url;
+    // Never revoked: MapLibre starts its workers from it whenever it needs one.
+    return URL.createObjectURL(new Blob([await res.text()], { type: "text/javascript" }));
+  } catch {
+    return url;
+  }
+}
+
+/**
  * react-map-gl's <Map>, loaded only after MapLibre knows where its worker is.
  *
  * MapLibre 6 ships its web worker as a separate file and finds it relative to
@@ -44,7 +63,7 @@ export async function loadMapGL() {
     import("maplibre-gl"),
     import("react-map-gl/maplibre"),
   ]);
-  maplibre.setWorkerUrl(mapWorkerUrl());
+  maplibre.setWorkerUrl(await offlineSafeWorkerUrl());
   const Map = reactMapGL.Map;
 
   function SingleWorldMap({ ref, onLoad, onResize, minZoom, ...props }: MapProps & { ref?: Ref<MapRef> }) {
