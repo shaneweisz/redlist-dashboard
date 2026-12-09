@@ -18,6 +18,13 @@ interface MapPlaceSearchProps {
   onSelect: (place: Place) => void;
   /** Pointing at a candidate marks it on the map, without moving the camera. */
   onPreview: (place: Place | null) => void;
+  /**
+   * Always a field, across the top, rather than a magnifier in the corner: on
+   * the map that starts from a place, finding the place is the first thing to
+   * do, not an occasional one.
+   */
+  wide?: boolean;
+  placeholder?: string;
 }
 
 /**
@@ -34,10 +41,17 @@ interface MapPlaceSearchProps {
  * naming two different things it accepts is harder to read than one naming the
  * thing it's for; pasting coordinates is a habit people already have.
  */
-export default function MapPlaceSearch({ getCentre, onSelect, onPreview }: MapPlaceSearchProps) {
+export default function MapPlaceSearch({
+  getCentre,
+  onSelect,
+  onPreview,
+  wide = false,
+  placeholder = "Search for a locality",
+}: MapPlaceSearchProps) {
   const [query, setQuery] = useState("");
   /** Whether the field is showing, or just the magnifier that opens it. */
-  const [open, setOpen] = useState(false);
+  const [opened, setOpen] = useState(false);
+  const open = wide || opened;
   const [results, setResults] = useState<Place[]>([]);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -108,8 +122,8 @@ export default function MapPlaceSearch({ getCentre, onSelect, onPreview }: MapPl
   // Opened, it should be ready to type into: the click that opened it was the
   // reader already reaching for the keyboard.
   useEffect(() => {
-    if (open) inputRef.current?.focus();
-  }, [open]);
+    if (opened) inputRef.current?.focus();
+  }, [opened]);
 
   const choose = (place: Place) => {
     onPreview(null);
@@ -135,8 +149,8 @@ export default function MapPlaceSearch({ getCentre, onSelect, onPreview }: MapPl
   }
 
   return (
-    <div ref={rootRef as React.Ref<HTMLDivElement>} className="w-56 max-w-[80vw]">
-      <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-600 shadow-md focus-within:border-blue-400 focus-within:ring-1 focus-within:ring-blue-400 transition-colors">
+    <div ref={rootRef as React.Ref<HTMLDivElement>} className={wide ? "w-full max-w-md" : "w-56 max-w-[80vw]"}>
+      <div className={`flex items-center gap-1.5 ${wide ? "px-3 py-2 rounded-full" : "px-2.5 py-1.5 rounded-lg"} bg-white dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-600 shadow-md focus-within:border-blue-400 focus-within:ring-1 focus-within:ring-blue-400 transition-colors`}>
         <svg className="w-4 h-4 shrink-0 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
           <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z" />
         </svg>
@@ -171,8 +185,8 @@ export default function MapPlaceSearch({ getCentre, onSelect, onPreview }: MapPl
               }
             }
           }}
-          placeholder="Search for a locality"
-          className="flex-1 min-w-0 bg-transparent text-[13px] text-zinc-800 dark:text-zinc-100 placeholder:text-zinc-500 dark:placeholder:text-zinc-400 focus:outline-none"
+          placeholder={placeholder}
+          className={`flex-1 min-w-0 bg-transparent ${wide ? "text-[16px] sm:text-[14px]" : "text-[13px]"} text-zinc-800 dark:text-zinc-100 placeholder:text-zinc-500 dark:placeholder:text-zinc-400 focus:outline-none`}
         />
         {query !== "" && (
           <>
@@ -210,7 +224,7 @@ export default function MapPlaceSearch({ getCentre, onSelect, onPreview }: MapPl
       </div>
 
       {showResults && (coordinates || results.length > 0 || loading || failed || query.trim().length >= 2) && (
-        <div className="mt-1 rounded-lg bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 shadow-lg overflow-hidden text-xs">
+        <div className={`mt-1 rounded-lg bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 shadow-lg overflow-hidden ${wide ? "text-[13px]" : "text-xs"}`}>
           {coordinates ? (
             <button
               onClick={() =>

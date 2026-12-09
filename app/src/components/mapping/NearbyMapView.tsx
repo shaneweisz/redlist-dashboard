@@ -63,11 +63,12 @@ import { BASEMAP_STYLES, type BasemapKey } from "@/lib/mapping/basemaps";
 import { uncertaintyCircle } from "@/lib/mapping/georeferences";
 import { nearbyPointFields } from "@/lib/mapping/nearby-point-fields";
 import { ELEVATION_ATTRIBUTION, elevationAt, formatElevation } from "@/lib/mapping/elevation";
-import { GEOCODER_ATTRIBUTION, type Place } from "@/lib/mapping/geocode";
+import { GEOCODER_ATTRIBUTION, isParkKind, radiusForPlace, type Place } from "@/lib/mapping/geocode";
 import { geometryForGbif, type GbifGeometry } from "@/lib/mapping/gbif-geometry";
 import { identifyProtectedAreas, type ProtectedArea } from "@/lib/mapping/protected-areas";
 import {
   NEARBY_RADIUS_DEFAULT,
+  NEARBY_RADII_KM,
   type NearbyScope,
   NEARBY_SEARCH_COLOR,
   NEARBY_MAX_PICKED,
@@ -713,15 +714,46 @@ export default function NearbyMapView({
     [openAt, coarse]
   );
 
+  /**
+   * A place searched for by name is asked about at once: what's recorded
+   * there is what the search was for. The circle fits the place — a city's
+   * extent, an address's garden — and a park is searched inside its boundary
+   * once WDPA has said which park the point is in.
+   */
+  const parkWanted = useRef<{ lat: number; lng: number } | null>(null);
   const goToPlace = useCallback(
     (place: Place) => {
+      const km = radiusForPlace(place, NEARBY_RADII_KM, radiusKm);
       setPlacePin(place);
       setPreviewPlace(null);
-      flyTo(place.lat, place.lng);
-      openAt(place.lng, place.lat, place.name);
+      closeCallout();
+      setRadiusKm(km);
+      askAt(place.lat, place.lng, km);
+      setSearchFrom(null);
+      parkWanted.current = isParkKind(place.kind) ? { lat: snapToGrid(place.lat), lng: snapToGrid(place.lng) } : null;
+      // After the results panel has taken its share of the height, as for a fix.
+      setTimeout(() => {
+        const map = mapRef.current?.getMap();
+        if (!map) return flyTo(place.lat, place.lng);
+        const dLat = km / 111.32;
+        const dLng = km / (111.32 * Math.max(Math.cos((place.lat * Math.PI) / 180), 0.01));
+        map.fitBounds(
+          [
+            [place.lng - dLng, place.lat - dLat],
+            [place.lng + dLng, place.lat + dLat],
+          ],
+          { padding: 30, duration: 900 }
+        );
+      }, 50);
     },
-    [flyTo, openAt]
+    [flyTo, askAt, closeCallout, radiusKm]
   );
+  useEffect(() => {
+    const want = parkWanted.current;
+    if (!want || !insideArea || insideArea.at.lat !== want.lat || insideArea.at.lng !== want.lng) return;
+    parkWanted.current = null;
+    searchSite(insideArea.site, insideArea.ready, insideArea.at);
+  }, [insideArea, searchSite]);
 
   /**
    * Whether the click landed in a protected area — or might have, while WDPA is
@@ -1045,8 +1077,10 @@ export default function NearbyMapView({
 
         {/* Finding a different place, top-left, where the species map keeps the
             same control. */}
-        <div className="absolute left-2 top-2 z-[1000] flex flex-col items-start gap-1.5">
+        <div className="absolute left-2 right-14 top-2 z-[1000] flex flex-col items-start gap-1.5">
           <MapPlaceSearch
+            wide
+            placeholder="Search a place, park or address"
             getCentre={() => {
               const map = mapRef.current;
               if (!map) return undefined;
