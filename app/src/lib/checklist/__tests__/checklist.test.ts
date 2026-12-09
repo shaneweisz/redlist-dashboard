@@ -6,6 +6,7 @@ import {
   inSections,
   lacksTaxonomy,
   checklistRows,
+  rarelyRecorded,
   decodeAdded,
   decodeSightings,
   defaultTitle,
@@ -189,6 +190,12 @@ describe("checklistRows", () => {
     expect(keys(checklistRows(all, seen, { sort: "records", query: "genus c" }))).toEqual(["C"]);
     expect(keys(checklistRows(all, seen, { sort: "records", query: "aard" }))).toEqual(["B"]);
     expect(keys(checklistRows(all, seen, { sort: "records", group: (s) => s.taxonGroup === "Plantae" }))).toEqual(["C"]);
+  });
+});
+
+describe("rarelyRecorded", () => {
+  it("is one to three records, not none (added by hand) and not four", () => {
+    expect([0, 1, 2, 3, 4].map((records) => rarelyRecorded({ records }))).toEqual([false, true, true, true, false]);
   });
 });
 

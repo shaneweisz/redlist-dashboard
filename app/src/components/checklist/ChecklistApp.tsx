@@ -15,6 +15,7 @@ import Link from "next/link";
 import dynamic from "next/dynamic";
 import TaxaIcon from "@/components/TaxaIcon";
 import PhotoCredit from "@/components/PhotoCredit";
+import { CATEGORY_COLORS, normalizeCategory } from "@/config/taxa";
 import { useNearbySpeciesResult } from "@/hooks/mapping/useNearbySpeciesResult";
 import { useSettledInView } from "@/hooks/useSettledInView";
 import { NEARBY_SCOPE_LABELS, nearbyGbifSiteUrl, type NearbySpecies } from "@/lib/mapping/nearby-species";
@@ -34,6 +35,8 @@ import {
   displayName,
   inSections,
   lacksTaxonomy,
+  FEW_RECORDS,
+  rarelyRecorded,
   type ChecklistGrouping,
   homeScreenHref,
   isTouched,
@@ -1201,6 +1204,28 @@ function ChecklistPhoto({ s, size = 44, large = false }: { s: ChecklistSpecies; 
   );
 }
 
+/**
+ * The Red List category as the site shows it — the code, tinted in its
+ * colour — on every row, Not Evaluated included: whether a species has been
+ * assessed at all is part of what this dashboard is about. Threatened ones
+ * still stand out by colour. The pale colours (VU yellow, NT lime) are
+ * darkened for the text alone, which they're unreadable as on white.
+ */
+const TAG_TEXT: Record<string, string> = { VU: "#a16207", NT: "#4d7c0f", LC: "#15803d", NE: "#71717a", DD: "#52525b" };
+function CategoryTag({ category }: { category: string }) {
+  const c = normalizeCategory(category);
+  const colour = CATEGORY_COLORS[c] ?? CATEGORY_COLORS.NE;
+  return (
+    <span
+      title={categoryLabel(category)}
+      className="ml-1.5 inline-block shrink-0 rounded px-1 text-[10px] font-semibold"
+      style={{ color: TAG_TEXT[c] ?? colour, backgroundColor: `${colour}26` }}
+    >
+      {c}
+    </span>
+  );
+}
+
 function Row({
   s,
   seen,
@@ -1217,6 +1242,8 @@ function Row({
   onTick?: () => void;
   onInfo: () => void;
 }) {
+  // Recorded here only a few times, and not seen yet: maybe a mistake, maybe just little recorded.
+  const faded = !seen && rarelyRecorded(s);
   return (
     // Thousands of rows: the browser lays out only the ones near the screen.
     <li className="flex items-center gap-2 py-2" style={{ contentVisibility: "auto", containIntrinsicSize: "auto 60px" }}>
@@ -1241,7 +1268,11 @@ function Row({
         </span>
       </button>
       {/* The photo opens it: larger, what it is, and how to tell it apart. */}
-      <button onClick={onInfo} aria-label={`About ${displayName(s)}`} className="shrink-0 rounded-lg hover:opacity-80">
+      <button
+        onClick={onInfo}
+        aria-label={`About ${displayName(s)}`}
+        className={`shrink-0 rounded-lg hover:opacity-80 ${faded ? "opacity-50" : ""}`}
+      >
         <ChecklistPhoto s={s} />
       </button>
       {/* The name ticks it too — the biggest target in the row is the thing done most. Where
@@ -1254,7 +1285,11 @@ function Row({
         className="flex min-w-0 flex-1 items-center gap-3 text-left"
       >
         <span className="min-w-0 flex-1">
-          <span className={`block truncate text-[15px] ${seen ? "font-medium" : ""}`}>{displayName(s)}</span>
+          {/* The name gives way to the tag, not the other way round. */}
+          <span className={`flex items-center text-[15px] ${seen ? "font-medium" : ""}`}>
+            <span className={`min-w-0 truncate ${faded ? "text-zinc-400 dark:text-zinc-500" : ""}`}>{displayName(s)}</span>
+            <CategoryTag category={s.category} />
+          </span>
           <span className="block truncate text-[12px] text-zinc-500 dark:text-zinc-400">
             {s.common && <i>{s.name}</i>}
             {s.common && (seen || beyond || (added && !s.records)) && " · "}
@@ -1270,7 +1305,10 @@ function Row({
           </span>
         </span>
         {/* Under the list's "GBIF records" heading, of the area it names. */}
-        <span className="w-12 shrink-0 text-right text-[13px] tabular-nums text-zinc-500 dark:text-zinc-400">
+        <span
+          title={faded ? `Only ${FEW_RECORDS} or fewer GBIF records here: may be a mistake, or just little recorded` : undefined}
+          className="w-12 shrink-0 text-right text-[13px] tabular-nums text-zinc-500 dark:text-zinc-400"
+        >
           {s.records ? compactCount(s.records) : "–"}
         </span>
       </button>
@@ -1415,6 +1453,12 @@ function SpeciesSheet({ s, added, where, onClose }: { s: ChecklistSpecies; added
               {categoryLabel(s.category)}
               {s.records ? ` · ${s.records.toLocaleString()} GBIF record${s.records === 1 ? "" : "s"} ${where}` : added ? " · added" : ""}
             </p>
+            {/* Why its row is faded: a few records is where most mistakes are, and plenty of real species too. */}
+            {rarelyRecorded(s) && (
+              <p className="mt-1 text-[13px] text-zinc-500 dark:text-zinc-400">
+                Few records: possibly a misidentification or an error in location, or just rarely recorded.
+              </p>
+            )}
           </div>
         </div>
       </div>

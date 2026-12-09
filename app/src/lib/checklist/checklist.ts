@@ -456,6 +456,18 @@ export function inSections(
 }
 
 /**
+ * Recorded here only a few times (1 to 3): shown faded in the list. Most
+ * mistakes sit here (a misidentification, a captive animal, a mistyped
+ * coordinate), but so do real, little-recorded species, so they're faded and
+ * never hidden. A species added by hand (no records) isn't faded.
+ */
+export const FEW_RECORDS = 3;
+
+export function rarelyRecorded(s: Pick<ChecklistSpecies, "records">): boolean {
+  return s.records > 0 && s.records <= FEW_RECORDS;
+}
+
+/**
  * The rows to show: expected and added together, narrowed by a search and a
  * filter, in the order asked for. "Order seen" puts the sightings first, in
  * the order they happened, and the rest after them by records.
