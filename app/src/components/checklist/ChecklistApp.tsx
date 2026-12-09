@@ -541,6 +541,7 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
         beyond={far ? (place.wkt ? "outside the area" : `beyond ${place.radiusKm} km`) : undefined}
         onTick={shared ? undefined : far ? () => tickWider(s) : () => tick(s.key)}
         onInfo={() => setInfo(s)}
+        gbifHref={gbifHrefOf(s, widerOn || far)}
       />
     );
   };
@@ -603,6 +604,8 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
           : { lat: place.lat, lng: place.lng, radiusKm: place.radiusKm }),
       speciesKey,
     });
+  /** A species' own records behind its count, where it has a GBIF key and a count to look into. */
+  const gbifHrefOf = (s: ChecklistSpecies, wide: boolean) => (s.records && !s.key.startsWith("name:") ? gbifUrl(s.key, wide) : undefined);
   const [info, setInfo] = useState<ChecklistSpecies | null>(null);
   const closeInfo = useCallback(() => setInfo(null), []);
   // Reordering the sightings: their order on its own, nothing else in the way.
@@ -1044,6 +1047,7 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
                     beyond={`within ${WIDER_KM} km`}
                     onTick={shared ? undefined : () => tickWider(s)}
                     onInfo={() => setInfo(s)}
+                    gbifHref={gbifHrefOf(s, true)}
                   />
                 ))}
               </ul>
@@ -1108,7 +1112,13 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
           const fromWider = !all.some((s) => s.key === info.key);
           const wide = widerOn || fromWider;
           return (
-            <SpeciesSheet s={info} added={addedKeys.has(info.key)} where={wide ? `within ${WIDER_KM} km` : hereWords} onClose={closeInfo} />
+            <SpeciesSheet
+              s={info}
+              added={addedKeys.has(info.key)}
+              where={wide ? `within ${WIDER_KM} km` : hereWords}
+              gbifHref={gbifHrefOf(info, wide)}
+              onClose={closeInfo}
+            />
           );
         })()}
 
@@ -1269,6 +1279,7 @@ function Row({
   beyond,
   onTick,
   onInfo,
+  gbifHref,
 }: {
   s: ChecklistSpecies;
   seen?: { n: number; at: number };
@@ -1277,6 +1288,8 @@ function Row({
   beyond?: string;
   onTick?: () => void;
   onInfo: () => void;
+  /** Its records on gbif.org, behind the count: to look at for yourself when one seems odd. */
+  gbifHref?: string;
 }) {
   // Recorded here only a few times, and not seen yet: maybe a mistake, maybe just little recorded.
   const faded = !seen && rarelyRecorded(s);
@@ -1340,14 +1353,28 @@ function Row({
             )}
           </span>
         </span>
-        {/* Under the list's "GBIF records" heading, of the area it names. */}
-        <span
-          title={faded ? `Only ${FEW_RECORDS} or fewer GBIF records here: may be a mistake, or just little recorded` : undefined}
-          className="w-12 shrink-0 text-right text-[13px] tabular-nums text-zinc-500 dark:text-zinc-400"
+      </button>
+      {/* Under the list's "GBIF records" heading, of the area it names — and opens them, to check for yourself. */}
+      {gbifHref ? (
+        <a
+          href={gbifHref}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={`${s.records.toLocaleString()} GBIF records of ${displayName(s)}: open on GBIF`}
+          title={
+            faded
+              ? `Only ${FEW_RECORDS} or fewer GBIF records here: may be a mistake, or just little recorded. Open them on GBIF.`
+              : "Open these records on GBIF"
+          }
+          className="-mr-2 flex h-10 w-14 shrink-0 items-center justify-end pr-2 text-[13px] tabular-nums text-zinc-500 underline decoration-zinc-300 decoration-dotted underline-offset-4 hover:text-emerald-700 hover:decoration-emerald-600 dark:text-zinc-400 dark:decoration-zinc-600"
         >
+          {compactCount(s.records)}
+        </a>
+      ) : (
+        <span className="w-12 shrink-0 text-right text-[13px] tabular-nums text-zinc-500 dark:text-zinc-400">
           {s.records ? compactCount(s.records) : "–"}
         </span>
-      </button>
+      )}
     </li>
   );
 }
@@ -1358,7 +1385,20 @@ function Row({
  * species: ticking is the list's, and a sighting's time and place are edited
  * with the others, in "Edit sightings".
  */
-function SpeciesSheet({ s, added, where, onClose }: { s: ChecklistSpecies; added: boolean; where: string; onClose: () => void }) {
+function SpeciesSheet({
+  s,
+  added,
+  where,
+  gbifHref,
+  onClose,
+}: {
+  s: ChecklistSpecies;
+  added: boolean;
+  where: string;
+  /** Its records here on gbif.org, to look at for yourself: who recorded it, when, where, with what evidence. */
+  gbifHref?: string;
+  onClose: () => void;
+}) {
   // Known once the photo lookup has answered; until then, iNaturalist's own search finds it.
   const [taxonId, setTaxonId] = useState(() => cachedInatTaxonId(s.name));
   const image = cachedThumbnail(s.name);
@@ -1487,12 +1527,33 @@ function SpeciesSheet({ s, added, where, onClose }: { s: ChecklistSpecies; added
               {s.common && <i>{s.name}</i>}
               {s.common && " · "}
               {categoryLabel(s.category)}
-              {s.records ? ` · ${s.records.toLocaleString()} GBIF record${s.records === 1 ? "" : "s"} ${where}` : added ? " · added" : ""}
+              {s.records ? (
+                <>
+                  {" · "}
+                  {gbifHref ? (
+                    <a
+                      href={gbifHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-emerald-700 underline decoration-emerald-700/30 underline-offset-2 hover:decoration-emerald-700 dark:text-emerald-400"
+                    >
+                      {s.records.toLocaleString()} GBIF record{s.records === 1 ? "" : "s"} {where}
+                    </a>
+                  ) : (
+                    `${s.records.toLocaleString()} GBIF record${s.records === 1 ? "" : "s"} ${where}`
+                  )}
+                </>
+              ) : added ? (
+                " · added"
+              ) : (
+                ""
+              )}
             </p>
             {/* Why its row is faded: a few records is where most mistakes are, and plenty of real species too. */}
             {rarelyRecorded(s) && (
               <p className="mt-1 text-[13px] text-zinc-500 dark:text-zinc-400">
                 Few records: possibly a misidentification or an error in location, or just rarely recorded.
+                {gbifHref && " Tap the count to look at them on GBIF."}
               </p>
             )}
           </div>
