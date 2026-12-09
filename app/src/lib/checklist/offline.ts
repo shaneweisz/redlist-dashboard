@@ -38,7 +38,7 @@ export function startOfflineSupport(): void {
 export const canWorkOffline = () => typeof navigator !== "undefined" && "serviceWorker" in navigator;
 
 /** How many photos "Save for offline" fetches ahead: the commonest species, and every one seen. */
-export const OFFLINE_PHOTOS = 200;
+export const OFFLINE_PHOTOS = 100;
 
 /** The species whose photos are fetched ahead, likeliest first. */
 export function photosToSave(

@@ -105,6 +105,19 @@ export function placeParams(place: ChecklistPlace): URLSearchParams {
 export const samePlace = (a: ChecklistPlace, b: ChecklistPlace) =>
   placeParams(a).toString() === placeParams(b).toString();
 
+/**
+ * Where the 100 km circle is centred: the middle of a boundary's extent, so it covers a
+ * park evenly whichever point it was searched from; a circle's own centre otherwise.
+ */
+export function widerCentre(place: ChecklistPlace): { lat: number; lng: number } {
+  const nums = place.wkt?.match(/-?\d+(?:\.\d+)?/g)?.map(Number) ?? [];
+  if (nums.length < 2) return { lat: place.lat, lng: place.lng };
+  const lngs = nums.filter((_, i) => i % 2 === 0);
+  const lats = nums.filter((_, i) => i % 2 === 1);
+  const mid = (v: number[]) => +((Math.min(...v) + Math.max(...v)) / 2).toFixed(4);
+  return { lat: mid(lats), lng: mid(lngs) };
+}
+
 /** "Around 33.963° S, 18.404° E" — a title for a place nobody named. */
 export function defaultTitle(place: ChecklistPlace): string {
   const lat = `${Math.abs(place.lat).toFixed(3)}° ${place.lat < 0 ? "S" : "N"}`;

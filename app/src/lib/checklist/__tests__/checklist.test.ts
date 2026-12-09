@@ -14,6 +14,7 @@ import {
   samePlace,
   shareHref,
   toggleSeen,
+  widerCentre,
   moveSighting,
   type Checklist,
   type ChecklistSpecies,
@@ -293,5 +294,15 @@ describe("offline", () => {
     const expected = [species("A", 1), species("B", 50), species("C", 9)];
     const picked = photosToSave(expected, [species("Z", 0)], 2);
     expect(picked.map((s) => s.key)).toEqual(["Z", "B", "C"]);
+  });
+});
+
+describe("widerCentre", () => {
+  it("centres a boundary's 100 km circle on the middle of its extent", () => {
+    const wkt = "POLYGON((22.0 -32.0, 23.0 -32.0, 23.0 -33.5, 22.0 -33.5, 22.0 -32.0))";
+    expect(widerCentre({ lat: -32.1, lng: 22.1, radiusKm: 10, scope: "all", wkt })).toEqual({ lat: -32.75, lng: 22.5 });
+  });
+  it("keeps a circle's own centre", () => {
+    expect(widerCentre({ lat: -33.9, lng: 18.4, radiusKm: 10, scope: "all" })).toEqual({ lat: -33.9, lng: 18.4 });
   });
 });

@@ -30,6 +30,7 @@ import {
   displayName,
   homeScreenHref,
   isTouched,
+  widerCentre,
   moveSighting,
   placeFromParams,
   placeParams,
@@ -178,9 +179,10 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
   const [savedList, setSavedList] = useState(false);
   // The browser's storage full even after letting the long lists go: said, not hidden.
   const [saveFailed, setSaveFailed] = useState(false);
+  const centre = widerCentre(place);
   const fetchedWider = useNearbySpeciesResult({
-    lat: place.lat,
-    lng: place.lng,
+    lat: centre.lat,
+    lng: centre.lng,
     radiusKm: WIDER_KM,
     scope: place.scope,
     full: true,
@@ -749,7 +751,7 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
                 !info.records || info.key.startsWith("name:")
                   ? null
                   : fromWider
-                    ? nearbyGbifSiteUrl({ lat: place.lat, lng: place.lng, radiusKm: WIDER_KM, speciesKey: info.key })
+                    ? nearbyGbifSiteUrl({ ...widerCentre(place), radiusKm: WIDER_KM, speciesKey: info.key })
                     : gbifUrl(info.key)
               }
               where={fromWider ? `within ${WIDER_KM} km` : place.wkt ? "in the area" : `within ${place.radiusKm} km`}
@@ -1168,7 +1170,7 @@ function OfflineSheet({
             <span className="block text-[12px] text-zinc-500">
               {photosDone
                 ? "Saved."
-                : `The ${OFFLINE_PHOTOS} most recorded, and everything you've seen — about 1 MB. Without them, a photo shows offline only if you've scrolled past it with a signal.`}
+                : `The ${OFFLINE_PHOTOS} most recorded, and everything you've seen — about half a megabyte. Without them, a photo shows offline only if you've scrolled past it with a signal.`}
             </span>
             {saving && !photosDone && (
               <>
