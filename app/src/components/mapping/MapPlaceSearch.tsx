@@ -29,6 +29,9 @@ interface MapPlaceSearchProps {
   onChecklist?: (place: Place) => Promise<void> | void;
 }
 
+/** How long a place search is waited for before saying it couldn't be reached. */
+const SEARCH_TIMEOUT_MS = 12_000;
+
 /**
  * Finds the locality written on a specimen label.
  *
@@ -43,6 +46,7 @@ interface MapPlaceSearchProps {
  * naming two different things it accepts is harder to read than one naming the
  * thing it's for; pasting coordinates is a habit people already have.
  */
+
 export default function MapPlaceSearch({
   getCentre,
   onSelect,
@@ -79,7 +83,15 @@ export default function MapPlaceSearch({
       return;
     }
     const controller = new AbortController();
+    // Given up on after a while: on a weak signal the request can hang for
+    // minutes, and "Searching…" for ever reads as broken rather than slow.
+    let timedOut = false;
+    let giveUp: number | undefined;
     const timer = window.setTimeout(() => {
+      giveUp = window.setTimeout(() => {
+        timedOut = true;
+        controller.abort();
+      }, SEARCH_TIMEOUT_MS);
       setLoading(true);
       setFailed(false);
       const centre = getCentre?.();
@@ -90,11 +102,13 @@ export default function MapPlaceSearch({
         signal: controller.signal,
       })
         .then((places) => {
+          window.clearTimeout(giveUp);
           setResults(places);
           setLoading(false);
         })
         .catch((error) => {
-          if (error?.name === "AbortError") return;
+          window.clearTimeout(giveUp);
+          if (error?.name === "AbortError" && !timedOut) return;
           setResults([]);
           setFailed(true);
           setLoading(false);
@@ -102,6 +116,7 @@ export default function MapPlaceSearch({
     }, 350);
     return () => {
       window.clearTimeout(timer);
+      window.clearTimeout(giveUp);
       controller.abort();
     };
     // The map moves constantly; re-searching because it did would be noise.
@@ -251,7 +266,7 @@ export default function MapPlaceSearch({
           ) : loading ? (
             <div className="px-2 py-1.5 text-zinc-400">Searching…</div>
           ) : failed ? (
-            <div className="px-2 py-1.5 text-amber-600 dark:text-amber-400">Couldn&apos;t reach the search service.</div>
+            <div className="px-2 py-1.5 text-amber-600 dark:text-amber-400">Couldn&apos;t reach the search service. Check your signal, then try again.</div>
           ) : results.length === 0 ? (
             <div className="px-2 py-1.5 text-zinc-400">No places found.</div>
           ) : (

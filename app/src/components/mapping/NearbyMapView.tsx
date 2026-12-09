@@ -770,7 +770,9 @@ export default function NearbyMapView({
           height: 400,
           tolerance: 1,
           maxAllowableOffset: SEARCH_BOUNDARY_OFFSET,
-        }).catch(() => []);
+          // Not waited on for ever: WDPA is slow at the best of times, and with a weak
+          // signal the circle around the park is the checklist worth having now.
+        }, AbortSignal.timeout(15_000)).catch(() => []);
         for (const site of areas) {
           const ready = site.geometry && geometryForGbif(site.geometry, { baseUrlBytes: 400, focus: [lng, lat] });
           if (ready) return router.push(checklistHref({ lat, lng, radiusKm: km, wkt: ready.wkt, scope }, site.name));
