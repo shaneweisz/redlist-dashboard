@@ -886,12 +886,12 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
               className="w-full rounded-full border border-zinc-200 bg-zinc-50 py-2 pl-9 pr-3 text-[15px] outline-none focus:border-zinc-400 focus:bg-white dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:focus:border-zinc-500 dark:focus:bg-zinc-900"
             />
           </div>
-          {/* Sort and grouping, put away: set once, not reached for while walking. */}
+          {/* Status, sort and grouping, put away: set now and then, not reached for while walking. */}
           <button
             onClick={() => setArranging((o) => !o)}
             aria-expanded={arranging}
-            aria-label="Sort and group"
-            title="Sort and group"
+            aria-label="Filter, sort and group"
+            title="Filter, sort and group"
             className={`relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full border ${
               arranging
                 ? "border-emerald-600 bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200"
@@ -905,13 +905,26 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
               <circle cx="18" cy="18" r="2" />
             </svg>
             {/* A dot when the list isn't in its usual order, so it's not forgotten. */}
-            {(sort !== "records" || grouping !== "none") && !arranging && (
+            {(sort !== "records" || grouping !== "none" || standing) && !arranging && (
               <span className="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-emerald-600" aria-hidden />
             )}
           </button>
         </div>
         {arranging && (
           <div className="space-y-1.5 rounded-xl bg-zinc-50 p-2.5 dark:bg-zinc-800/60">
+            {standings.length > 0 && (
+              <div className="flex items-center gap-2">
+                <span className="w-12 shrink-0 text-[12px] text-zinc-500 dark:text-zinc-400">Status</span>
+                <Segmented
+                  value={standing ?? "any"}
+                  onChange={(v) => setStanding(v === "any" ? null : v)}
+                  options={[
+                    ["any", "All"],
+                    ...standings.map(([st, n]) => [st, `${STANDING_LABELS[st]} ${n.toLocaleString()}`] as [Standing, string]),
+                  ]}
+                />
+              </div>
+            )}
             <div className="flex items-center gap-2">
               <span className="w-12 shrink-0 text-[12px] text-zinc-500 dark:text-zinc-400">Sort</span>
               <Segmented
@@ -941,13 +954,15 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
               ["seen", "Seen"],
             ]}
           />
-          {standings.length > 0 && <span className="mx-0.5 h-5 w-px shrink-0 bg-zinc-200 dark:bg-zinc-700" aria-hidden />}
-          {standings.map(([st, n]) => (
-            <Chip key={st} on={standing === st} onClick={() => setStanding(standing === st ? null : st)}>
-              {st === "threatened" && <span className="h-2 w-2 rounded-full" style={{ backgroundColor: CATEGORY_COLORS.EN }} aria-hidden />}
-              {STANDING_LABELS[st]} <span className="opacity-60">{n.toLocaleString()}</span>
+          {/* A status filter, while on, said here too: it's tucked away, so it mustn't be forgotten. */}
+          {standing && (
+            <Chip on onClick={() => setStanding(null)}>
+              {STANDING_LABELS[standing]}
+              <svg className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-label="clear">
+                <path strokeLinecap="round" d="M6 18L18 6M6 6l12 12" />
+              </svg>
             </Chip>
-          ))}
+          )}
           {groups.length > 1 && <span className="mx-0.5 h-5 w-px shrink-0 bg-zinc-200 dark:bg-zinc-700" aria-hidden />}
           {groups.length > 1 &&
             groups.map(([g, n]) => (
