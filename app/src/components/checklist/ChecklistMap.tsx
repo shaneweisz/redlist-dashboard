@@ -47,6 +47,8 @@ async function writeSnapshot(id: string, snap: Snapshot): Promise<void> {
 
 const AREA = "#10b981";
 const YOU = "#2563eb";
+/** What a printed map leaves out: you, and where each sighting was. */
+const PERSONAL_LAYERS = ["cl-seen-dots", "cl-you-acc", "cl-you-dot"];
 
 /**
  * The checklist's place from above: its outline over satellite imagery, the
@@ -131,6 +133,10 @@ export default function ChecklistMap({
       new Promise((resolve) => {
         const m = map.current?.getMap();
         if (!m) return resolve(null);
+        // The area, not where you are or where each tick was made: a printed
+        // checklist goes to other people, and is for ticking afresh.
+        const personal = PERSONAL_LAYERS.filter((id) => m.getLayer(id));
+        for (const id of personal) m.setLayoutProperty(id, "visibility", "none");
         // Read in the frame just drawn: the canvas isn't kept between frames.
         m.once("render", () => {
           try {
@@ -138,6 +144,8 @@ export default function ChecklistMap({
           } catch {
             // Imagery the browser won't let be read back: printed without the map.
             resolve(null);
+          } finally {
+            for (const id of personal) if (m.getLayer(id)) m.setLayoutProperty(id, "visibility", "visible");
           }
         });
         m.triggerRepaint();

@@ -55,7 +55,6 @@ import {
   canWorkOffline,
   isIOS,
   isStandalone,
-  OFFLINE_PHOTOS,
   photosToSave,
   keepWhatsLoaded,
   savePhotos,
@@ -91,8 +90,10 @@ class MapOrNote extends Component<{ children: ReactNode }, { failed: boolean }> 
     );
   }
 }
-/** Whether ticks are kept with where they were made (on this device). */
-const LOCATE_KEY = "checklist-record-where";
+/** The iPhone Home Screen tip, once dismissed. */
+const HOME_TIP_KEY = "checklist-home-tip-seen";
+/** Whether one list's ticks are kept with where they were made (on this device). */
+const recordKey = (id: string) => `checklist-record-where:${id}`;
 
 /** Kept out of render, where the purity lint can't tell a click handler from a render. */
 const now = () => Date.now();
@@ -257,18 +258,19 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
   const widerOn = hasWider && reach === "wider";
   const [query, setQuery] = useState("");
   const [saving, setSaving] = useState<{ done: number; of: number } | null>(null);
-  // Open, or saved for offline: the 100 km list is fetched for it, so both go on the trip.
-  const [offlineOpen, setOfflineOpen] = useState(false);
+  // Asked to save for offline, and waiting on the 100 km list to save it with: both go on the trip.
+  const [wantSave, setWantSave] = useState(false);
   // Open from the start: where the list is of is the first thing to see.
   const [mapOpen, setMapOpen] = useState(true);
-  // Two choices, both off until made: where you are on the map ("Show me"),
-  // and where each tick is made, kept with it ("Save where I tick"). Apart,
-  // since a tick is often one forgotten at the time and made later, elsewhere.
-  // Saving stays on, on every checklist, until turned off: it's a way of
-  // keeping lists; showing is for now.
-  const [showMe, setShowMe] = useState(false);
-  const [recording, setRecording] = useState(() => !shared && window.localStorage.getItem(LOCATE_KEY) === "1");
-  const locating = showMe || recording;
+  // Two choices: where you are on the map ("Show me"), and where each tick is
+  // made, kept with it ("Save where I tick"). Apart, since a tick is often one
+  // forgotten at the time and made later, elsewhere. Showing is on: the map is
+  // for finding your way in the place. Saving is off until turned on, and then
+  // stays on for that list alone.
+  const [showMe, setShowMe] = useState(true);
+  const [recording, setRecording] = useState(() => !shared && window.localStorage.getItem(recordKey(list.id)) === "1");
+  // Only asked while the map's open to show it, or while ticks are kept with it.
+  const locating = (showMe && mapOpen) || recording;
   const [you, setYou] = useState<Fix | null>(null);
   const [locateFailed, setLocateFailed] = useState<string | null>(null);
   useEffect(() => {
@@ -294,8 +296,8 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
     };
   }, [locating]);
   const setRecord = (on: boolean) => {
-    if (on) window.localStorage.setItem(LOCATE_KEY, "1");
-    else window.localStorage.removeItem(LOCATE_KEY);
+    if (on) window.localStorage.setItem(recordKey(list.id), "1");
+    else window.localStorage.removeItem(recordKey(list.id));
     setRecording(on);
   };
   // The browser's storage full even after letting the long lists go: said, not hidden.
@@ -307,7 +309,7 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
     radiusKm: WIDER_KM,
     scope: place.scope,
     full: true,
-    enabled: hasWider && !list.wider && (widerOn || offlineOpen || !!list.offline || query.trim().length >= 2),
+    enabled: hasWider && !list.wider && (widerOn || wantSave || !!list.offline || query.trim().length >= 2),
   });
   const wider = useMemo(() => list.wider ?? fetchedWider.result?.species.map(slim) ?? null, [list.wider, fetchedWider.result]);
 
@@ -513,12 +515,13 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
   // One run of photo fetching at a time, stopped when the checklist is left.
   const photoRun = useRef<AbortController | null>(null);
   useEffect(() => () => photoRun.current?.abort(), []);
-  const saveOffline = (withPhotos: boolean) => {
+  // One tap: the list, both reaches, and the photos of the likeliest species
+  // (about half a megabyte) — no choices to make before a trip.
+  const saveOffline = () => {
     if (!expected) return;
     askToKeepStorage();
     keepWhatsLoaded().catch(() => {});
     change({ ...list, offline: now() });
-    if (!withPhotos) return;
     const species = photosToSave(expected, [...list.added, ...list.seen.flatMap((x) => all.find((s) => s.key === x.key) ?? [])]);
     photoRun.current?.abort();
     const run = new AbortController();
@@ -528,6 +531,20 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
   };
   // Once the 100 km list has come in, it's saved with the rest.
   const savedOffline = !!list.offline;
+  // Without the 100 km list if it couldn't be had: the list there is worth keeping on its own.
+  const readyToSave = !!expected && (!hasWider || !!wider || !!fetchedWider.error);
+  useEffect(() => {
+    if (!wantSave || !readyToSave) return;
+    setWantSave(false);
+    saveOffline();
+    // Run when the save's asked for and when what it waits on comes in; saveOffline is new every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wantSave, readyToSave]);
+  const photosSaving = !!saving && saving.done < saving.of;
+  const savingOffline = wantSave || photosSaving;
+  // iPhone browsers can clear a site's storage after a week unused; a Home Screen app keeps it.
+  const [homeTipShown, setHomeTipShown] = useState(() => window.localStorage.getItem(HOME_TIP_KEY) !== "1");
+  const homeTip = savedOffline && !savingOffline && homeTipShown && isIOS() && !isStandalone();
 
   /** The place's records on gbif.org — all of them, or one species'. */
   /** GBIF's own records behind a count: of this place, or of the 100 km circle. */
@@ -575,6 +592,7 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
   const seenCount = shownSeen.length;
   const online = useOnline();
   const total = listed.length;
+  const widerLoading = widerOn && !wider && !fetchedWider.error;
 
   return (
     <main className="mx-auto w-full max-w-2xl flex-1 px-4 pb-24 pt-4">
@@ -631,8 +649,19 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
           Map
         </button>
         {!shared && canWorkOffline() && (
-          <button onClick={() => setOfflineOpen(true)} className={pill(savedOffline)}>
-            {savedOffline ? (
+          <button
+            onClick={() => setWantSave(true)}
+            disabled={savingOffline}
+            title={
+              savedOffline
+                ? `Saved on this phone ${day(list.offline!)}. Tap to save it again.`
+                : "Save the list and its photos on this phone"
+            }
+            className={pill(savedOffline && !savingOffline)}
+          >
+            {savingOffline ? (
+              <Spinner />
+            ) : savedOffline ? (
               <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
               </svg>
@@ -642,11 +671,39 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
               </svg>
             )}
             {/* Saved for use offline, not "you are offline": that's the banner's to say. */}
-            {savedOffline ? "Saved offline" : "Save offline"}
+            {savingOffline ? (
+              <>
+                <span className="tabular-nums">{`Saving${photosSaving ? ` ${Math.round((saving!.done / saving!.of) * 100)}%` : ""}…`}</span>
+              </>
+            ) : savedOffline ? (
+              "Saved offline"
+            ) : (
+              "Save offline"
+            )}
           </button>
         )}
         <ShareButton list={{ ...list, expected }} printCount={expected ? rows.length : null} onPrint={print} />
       </div>
+      {homeTip && (
+        <p className="mt-3 flex items-start gap-2 rounded-xl bg-amber-50 px-3 py-2 text-[13px] text-amber-900 dark:bg-amber-950 dark:text-amber-100">
+          <span className="flex-1">
+            Also add this page to your Home Screen and open it from there on the trip, or your phone may clear it after a week unused: your
+            browser&apos;s own share icon, then <b>Add to Home Screen</b>.
+          </span>
+          <button
+            onClick={() => {
+              window.localStorage.setItem(HOME_TIP_KEY, "1");
+              setHomeTipShown(false);
+            }}
+            aria-label="Dismiss"
+            className="-mr-1 rounded-full p-0.5 text-amber-700 hover:bg-amber-100 dark:text-amber-300 dark:hover:bg-amber-900"
+          >
+            <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+              <path strokeLinecap="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </p>
+      )}
 
       {mapOpen && (
         <section className="mt-3 overflow-hidden rounded-xl border border-zinc-200 dark:border-zinc-700">
@@ -700,8 +757,23 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
             <span className="text-base font-semibold tabular-nums">{seenCount}</span>
             <span className="text-zinc-500 dark:text-zinc-400">
               {" "}
-              of {expected ? `${total.toLocaleString()}${truncated ? "+" : ""}` : "…"} seen
+              of{" "}
+              {expected ? (
+                `${total.toLocaleString()}${truncated ? "+" : ""}`
+              ) : fetched.error ? (
+                "…"
+              ) : (
+                <Spinner label="Counting the species recorded here" />
+              )}{" "}
+              seen
             </span>
+            {/* Still the place's own count: what's within 100 km is on its way. */}
+            {widerLoading && (
+              <>
+                {" "}
+                <Spinner label={`Adding what's recorded within ${WIDER_KM} km`} />
+              </>
+            )}
           </span>
           {fetched.error && !expected && <span className="text-red-600">Couldn&apos;t load the list</span>}
           {saveFailed && <span className="text-red-600">Storage full — not saved</span>}
@@ -767,7 +839,7 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
             className="w-full rounded-full border border-zinc-200 bg-zinc-50 py-2 pl-9 pr-3 text-[15px] outline-none focus:border-zinc-400 focus:bg-white dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:focus:border-zinc-500 dark:focus:bg-zinc-900"
           />
         </div>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
           <Segmented
             value={show}
             onChange={setShow}
@@ -777,11 +849,8 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
               ["seen", "Seen"],
             ]}
           />
-          <div className="ml-auto flex items-center gap-3">
+          <div className="ml-auto flex items-center gap-2">
             <label className="inline-flex items-center gap-1 text-[13px] text-zinc-600 dark:text-zinc-300">
-              <svg className="h-3.5 w-3.5 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M7 4v16m0 0l-3-3m3 3l3-3M17 20V4m0 0l-3 3m3-3l3 3" />
-              </svg>
               <select
                 aria-label="Sort"
                 value={sort}
@@ -796,9 +865,6 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
               </select>
             </label>
             <label className="inline-flex items-center gap-1 text-[13px] text-zinc-600 dark:text-zinc-300">
-              <svg className="h-3.5 w-3.5 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h10M4 18h7" />
-              </svg>
               <select
                 aria-label="Group"
                 value={grouping}
@@ -898,7 +964,8 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
             <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">{rows.map(row)}</ul>
           )}
           {widerOn && !wider && (
-            <p className="py-4 text-center text-[13px] text-zinc-500" aria-busy={!fetchedWider.error}>
+            <p className="flex items-center justify-center gap-2 py-4 text-[13px] text-zinc-500" aria-busy={!fetchedWider.error}>
+              {!fetchedWider.error && <Spinner />}
               {fetchedWider.error ? "Couldn't load what's within 100 km." : `Adding what's recorded within ${WIDER_KM} km…`}
             </p>
           )}
@@ -958,20 +1025,6 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
       )}
 
       {!shared && !editingOrder && <AddSpecies query={query} known={[...all, ...(wider ?? [])]} onAdd={add} />}
-
-      {offlineOpen && (
-        <OfflineSheet
-          savedAt={list.offline}
-          count={all.length}
-          here={hereWords}
-          widerCount={hasWider ? (wider ? all.length + extras.length : null) : undefined}
-          saving={saving}
-          // Without the 100 km list if it couldn't be had: the list there is worth keeping on its own.
-          ready={!!expected && (!hasWider || !!wider || !!fetchedWider.error)}
-          onSave={saveOffline}
-          onClose={() => setOfflineOpen(false)}
-        />
-      )}
 
       {printing &&
         expected &&
@@ -1361,129 +1414,6 @@ function SpeciesSheet({
   );
 }
 
-/** Saving a checklist to use without a signal, and what that keeps. */
-function OfflineSheet({
-  savedAt,
-  count,
-  here,
-  widerCount,
-  saving,
-  ready,
-  onSave,
-  onClose,
-}: {
-  /** When it was last saved for offline, if it has been. */
-  savedAt?: number;
-  count: number;
-  /** Where the list is of: "within 10 km", "in the area". */
-  here: string;
-  /** What the list holds at 100 km, as the toggle counts it: undefined when there isn't one, null until it's in. */
-  widerCount: number | null | undefined;
-  saving: { done: number; of: number } | null;
-  ready: boolean;
-  onSave: (withPhotos: boolean) => void;
-  onClose: () => void;
-}) {
-  // Opt in: a few hundred requests to iNaturalist, worth it only to someone
-  // who wants the pictures in the field.
-  const [withPhotos, setWithPhotos] = useState(false);
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
-  const ios = isIOS() && !isStandalone();
-  const saved = savedAt !== undefined;
-  const photosDone = !!saving && saving.done >= saving.of;
-
-  return (
-    <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/40 sm:items-center" onClick={onClose}>
-      <div
-        role="dialog"
-        aria-label="Use offline"
-        onClick={(e) => e.stopPropagation()}
-        className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-white px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 dark:bg-zinc-900 sm:rounded-2xl"
-      >
-        <div className="flex items-start justify-between gap-3">
-          <h2 className="text-lg font-semibold leading-tight">Use it without a signal</h2>
-          <button
-            onClick={onClose}
-            aria-label="Close"
-            className="-mr-1 rounded-full p-1 text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800"
-          >
-            <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
-              <path strokeLinecap="round" d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
-        {/* Where it stands, said once — not a status mark beside every line. */}
-        {saved && (
-          <p className="mt-2 rounded-xl bg-emerald-50 px-3 py-2 text-[13px] text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100">
-            ✓ Saved on this phone, {new Date(savedAt).toLocaleDateString(undefined, { day: "numeric", month: "short" })}
-          </p>
-        )}
-        <p className="mt-2 text-[13px] text-zinc-500 dark:text-zinc-400">
-          Save it on this phone before you go. Ticking, ordering and searching the list all work offline, and a species that isn&apos;t on
-          it can be added by name.
-        </p>
-        <p className="mt-3 text-[14px]">
-          Saves {count.toLocaleString()} species {here}
-          {widerCount !== undefined && (
-            <>
-              , and {widerCount !== null ? widerCount.toLocaleString() : "…"} within {WIDER_KM} km
-            </>
-          )}
-          .
-        </p>
-        {/* The one choice: photos, which cost a few hundred requests to iNaturalist. */}
-        <label className="mt-3 flex cursor-pointer items-start gap-2.5 rounded-xl border border-zinc-200 px-3 py-2.5 text-[14px] dark:border-zinc-700">
-          <input
-            type="checkbox"
-            checked={withPhotos || photosDone}
-            disabled={!!saving}
-            onChange={(e) => setWithPhotos(e.target.checked)}
-            className="mt-0.5 h-4 w-4 shrink-0 accent-emerald-600"
-          />
-          <span className="flex-1">
-            Photos too
-            <span className="block text-[12px] text-zinc-500">
-              {photosDone
-                ? "Saved."
-                : `The ${OFFLINE_PHOTOS} most recorded, and everything you've seen — about half a megabyte. Without them, a photo shows offline only if you've scrolled past it with a signal.`}
-            </span>
-            {saving && !photosDone && (
-              <>
-                <span className="mt-1.5 block h-1 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
-                  <span
-                    className="block h-full bg-emerald-600 transition-[width]"
-                    style={{ width: `${(saving.done / saving.of) * 100}%` }}
-                  />
-                </span>
-                <span className="text-[12px] tabular-nums text-zinc-500">
-                  {saving.done} of {saving.of}
-                </span>
-              </>
-            )}
-          </span>
-        </label>
-        {ios && (
-          <p className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-[13px] text-amber-900 dark:bg-amber-950 dark:text-amber-100">
-            On iPhone, also add it to your Home Screen: tap Share, then <b>Add to Home Screen</b>, and open it from there on the trip.
-            Safari clears what a site has saved after a week unused; the Home Screen app keeps it.
-          </p>
-        )}
-        <button
-          onClick={() => onSave(withPhotos)}
-          disabled={!ready || (!!saving && !photosDone)}
-          className="mt-4 w-full rounded-xl bg-emerald-700 px-4 py-2.5 text-[14px] font-medium text-white hover:bg-emerald-800 disabled:opacity-50"
-        >
-          {!ready ? "Loading the lists…" : saving && !photosDone ? "Saving…" : saved ? "Save again" : "Save for offline"}
-        </button>
-      </div>
-    </div>
-  );
-}
-
 /**
  * The paper copy: what's on screen, grouped (birds, mammals…), two columns of
  * empty boxes to tick with a pen. Only in the printout — see globals.css.
@@ -1574,6 +1504,23 @@ function OrderRow({
   );
 }
 
+/** Something on its way: a count, or a list. Named for a screen reader when it stands in for one. */
+function Spinner({ label }: { label?: string }) {
+  return (
+    <svg
+      className="inline-block h-3.5 w-3.5 animate-spin align-[-2px] text-emerald-600"
+      viewBox="0 0 24 24"
+      fill="none"
+      role={label ? "img" : undefined}
+      aria-label={label}
+      aria-hidden={label ? undefined : true}
+    >
+      <circle cx="12" cy="12" r="9" stroke="currentColor" strokeOpacity={0.25} strokeWidth={3} />
+      <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" strokeWidth={3} strokeLinecap="round" />
+    </svg>
+  );
+}
+
 function Segmented<T extends string>({
   value,
   onChange,
@@ -1592,7 +1539,7 @@ function Segmented<T extends string>({
           key={v}
           onClick={() => onChange(v)}
           aria-pressed={v === value}
-          className={`whitespace-nowrap rounded-full ${small ? "px-2 text-[12px]" : "px-3 py-0.5 text-[13px]"} ${
+          className={`whitespace-nowrap rounded-full ${small ? "px-2 text-[12px]" : "px-2.5 py-0.5 text-[13px]"} ${
             v === value ? "bg-white font-medium shadow-sm dark:bg-zinc-700" : "text-zinc-500 dark:text-zinc-400"
           }`}
         >
@@ -1829,6 +1776,7 @@ function YourChecklists() {
                   onClick={() => {
                     if (!window.confirm(`Delete “${l.title}”?`)) return;
                     deleteChecklist(window.localStorage, l.id);
+                    window.localStorage.removeItem(recordKey(l.id));
                     setLists(listChecklists(window.localStorage));
                   }}
                   aria-label={`Delete ${l.title}`}
