@@ -215,6 +215,8 @@ export function decodeAdded(value: string | null): ChecklistSpecies[] {
 export function shareHref(origin: string, list: Checklist, withSightings: boolean): string {
   const p = placeParams(list.place);
   p.set("name", list.title);
+  // When it was made: GBIF keeps growing, so the same place lists more later.
+  p.set("made", new Date(list.created).toISOString().slice(0, 10));
   if (withSightings && list.seen.length) {
     const known = new Map([...(list.expected ?? []), ...list.added].map((s) => [s.key, s]));
     // Only what can be named: a sighting this list can't show can't be shared either.
