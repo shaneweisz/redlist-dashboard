@@ -15,7 +15,7 @@ import Link from "next/link";
 import dynamic from "next/dynamic";
 import TaxaIcon from "@/components/TaxaIcon";
 import PhotoCredit from "@/components/PhotoCredit";
-import { CATEGORY_COLORS, normalizeCategory } from "@/config/taxa";
+import { CATEGORY_COLORS, THREATENED_CATEGORIES, normalizeCategory } from "@/config/taxa";
 import { useNearbySpeciesResult } from "@/hooks/mapping/useNearbySpeciesResult";
 import { useSettledInView } from "@/hooks/useSettledInView";
 import { NEARBY_SCOPE_LABELS, nearbyGbifSiteUrl, type NearbySpecies } from "@/lib/mapping/nearby-species";
@@ -132,8 +132,17 @@ const pill = (on = false) =>
       : "border-zinc-300 text-zinc-700 hover:bg-zinc-50 dark:border-zinc-600 dark:text-zinc-200 dark:hover:bg-zinc-800"
   }`;
 
-/** How the list was last grouped, kept across lists: it's a way of reading, not a property of one. */
-const GROUPING_KEY = "checklist-grouping";
+/** Where a species stands on the Red List, as the list can be narrowed to. */
+type Standing = "threatened" | "unevaluated";
+const STANDING_LABELS: Record<Standing, string> = { threatened: "Threatened", unevaluated: "Not evaluated" };
+const standingOf = (s: ChecklistSpecies): Standing | null => {
+  const c = normalizeCategory(s.category ?? "");
+  return THREATENED_CATEGORIES.includes(c as (typeof THREATENED_CATEGORIES)[number])
+    ? "threatened"
+    : !c || c === "NE"
+      ? "unevaluated"
+      : null;
+};
 
 /** A share link's "made" date ("2026-12-09"), if it's one. */
 function madeOn(value?: string): number | undefined {
@@ -237,14 +246,8 @@ export default function ChecklistApp({ address }: { address: string }) {
 
 function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: boolean; onChange: (l: Checklist) => void }) {
   const { place } = list;
-  const [grouping, setGroupingState] = useState<ChecklistGrouping>(() => {
-    const kept = window.localStorage.getItem(GROUPING_KEY);
-    return kept && kept in CHECKLIST_GROUPING_LABELS ? (kept as ChecklistGrouping) : "none";
-  });
-  const setGrouping = (g: ChecklistGrouping) => {
-    window.localStorage.setItem(GROUPING_KEY, g);
-    setGroupingState(g);
-  };
+  // Every list opens ungrouped: one list, most recorded first.
+  const [grouping, setGrouping] = useState<ChecklistGrouping>("none");
   // A list kept before order and family were carried is fetched again to be grouped by them.
   const needsTaxonomy = (grouping === "order" || grouping === "family") && !!list.expected && lacksTaxonomy(list.expected);
   const fetched = useNearbySpeciesResult({
@@ -384,6 +387,8 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
   const [show, setShow] = useState<"all" | "unseen" | "seen">("all");
   const [sort, setSort] = useState<ChecklistSort>("records");
   const [group, setGroup] = useState<string | null>(null);
+  const [standing, setStanding] = useState<Standing | null>(null);
+  const [arranging, setArranging] = useState(false);
 
   // What the 100 km list adds to this one.
   const extras = useMemo(() => {
@@ -414,13 +419,29 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
     return [...counts.entries()].sort((a, b) => pos(a[0]) - pos(b[0]));
   }, [listed]);
 
-  const groupTest = group ? (s: ChecklistSpecies) => topLevelGroupOf(s.taxonGroup) === group : undefined;
+  /** How many of each standing; a chip only where it narrows the list. */
+  const standings = useMemo(() => {
+    const counts = new Map<Standing, number>();
+    for (const s of listed) {
+      const st = standingOf(s);
+      if (st) counts.set(st, (counts.get(st) ?? 0) + 1);
+    }
+    return (Object.keys(STANDING_LABELS) as Standing[]).flatMap((st) => {
+      const n = counts.get(st) ?? 0;
+      return n > 0 && n < listed.length ? [[st, n] as const] : [];
+    });
+  }, [listed]);
+
+  const groupTest =
+    group || standing
+      ? (s: ChecklistSpecies) => (!group || topLevelGroupOf(s.taxonGroup) === group) && (!standing || standingOf(s) === standing)
+      : undefined;
   /** The rows of the list: at 100 km the extras in among the rest, all by their 100 km counts. */
   const rows = useMemo(
     () => checklistRows(listed, list.seen, { query, show, sort, group: groupTest }),
-    // groupTest is group, as a function.
+    // groupTest is group and standing, as a function.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [listed, list.seen, query, show, sort, group],
+    [listed, list.seen, query, show, sort, group, standing],
   );
   /** The rows in headed sections, when grouped; for print, by broad group when they aren't. */
   const sectionsBy = (by: Exclude<ChecklistGrouping, "none">) =>
@@ -449,7 +470,7 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
         ? []
         : checklistRows(extras, [], { query, sort: sort === "name" ? "name" : "records", group: groupTest }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [extras, widerOn, query, show, sort, group],
+    [extras, widerOn, query, show, sort, group, standing],
   );
 
   // What one more tap can't put back is offered back, quietly: an untick
@@ -843,28 +864,74 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
         hidden={editingOrder}
         className="sticky top-0 z-10 -mx-4 mt-4 space-y-2 border-b border-zinc-100 bg-white/95 px-4 pb-2 pt-2 backdrop-blur dark:border-zinc-800 dark:bg-zinc-900/95"
       >
-        <div className="relative">
-          <svg
-            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400"
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
-            strokeWidth={2}
-            aria-hidden
+        <div className="flex items-center gap-2">
+          <div className="relative min-w-0 flex-1">
+            <svg
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              strokeWidth={2}
+              aria-hidden
+            >
+              <circle cx="11" cy="11" r="7" />
+              <path strokeLinecap="round" d="M20 20l-3.5-3.5" />
+            </svg>
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={shared ? "Search" : "Search, or add a species"}
+              aria-label="Search species"
+              className="w-full rounded-full border border-zinc-200 bg-zinc-50 py-2 pl-9 pr-3 text-[15px] outline-none focus:border-zinc-400 focus:bg-white dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:focus:border-zinc-500 dark:focus:bg-zinc-900"
+            />
+          </div>
+          {/* Sort and grouping, put away: set once, not reached for while walking. */}
+          <button
+            onClick={() => setArranging((o) => !o)}
+            aria-expanded={arranging}
+            aria-label="Sort and group"
+            title="Sort and group"
+            className={`relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full border ${
+              arranging
+                ? "border-emerald-600 bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200"
+                : "border-zinc-200 text-zinc-600 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+            }`}
           >
-            <circle cx="11" cy="11" r="7" />
-            <path strokeLinecap="round" d="M20 20l-3.5-3.5" />
-          </svg>
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={shared ? "Search" : "Search, or add a species"}
-            aria-label="Search species"
-            className="w-full rounded-full border border-zinc-200 bg-zinc-50 py-2 pl-9 pr-3 text-[15px] outline-none focus:border-zinc-400 focus:bg-white dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:focus:border-zinc-500 dark:focus:bg-zinc-900"
-          />
+            <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+              <path strokeLinecap="round" d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0" />
+              <circle cx="16" cy="6" r="2" />
+              <circle cx="10" cy="12" r="2" />
+              <circle cx="18" cy="18" r="2" />
+            </svg>
+            {/* A dot when the list isn't in its usual order, so it's not forgotten. */}
+            {(sort !== "records" || grouping !== "none") && !arranging && (
+              <span className="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-emerald-600" aria-hidden />
+            )}
+          </button>
         </div>
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+        {arranging && (
+          <div className="space-y-1.5 rounded-xl bg-zinc-50 p-2.5 dark:bg-zinc-800/60">
+            <div className="flex items-center gap-2">
+              <span className="w-12 shrink-0 text-[12px] text-zinc-500 dark:text-zinc-400">Sort</span>
+              <Segmented
+                value={sort}
+                onChange={setSort}
+                options={(Object.keys(CHECKLIST_SORT_LABELS) as ChecklistSort[]).map((k) => [k, CHECKLIST_SORT_LABELS[k]])}
+              />
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="w-12 shrink-0 text-[12px] text-zinc-500 dark:text-zinc-400">Group</span>
+              <Segmented
+                value={grouping}
+                onChange={setGrouping}
+                options={(Object.keys(CHECKLIST_GROUPING_LABELS) as ChecklistGrouping[]).map((k) => [k, GROUPING_SHORT[k]])}
+              />
+            </div>
+          </div>
+        )}
+        {/* What's shown: seen or not, standing on the Red List, kind of animal — one row of chips. */}
+        <div className="-mx-4 flex items-center gap-1.5 overflow-x-auto px-4 [scrollbar-width:none]">
           <Segmented
             value={show}
             onChange={setShow}
@@ -874,59 +941,22 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
               ["seen", "Seen"],
             ]}
           />
-          <div className="ml-auto flex items-center gap-2">
-            <label className="inline-flex items-center gap-1 text-[13px] text-zinc-600 dark:text-zinc-300">
-              <select
-                aria-label="Sort"
-                value={sort}
-                onChange={(e) => setSort(e.target.value as ChecklistSort)}
-                className="bg-transparent text-[13px] outline-none"
-              >
-                {(Object.keys(CHECKLIST_SORT_LABELS) as ChecklistSort[]).map((k) => (
-                  <option key={k} value={k}>
-                    {CHECKLIST_SORT_LABELS[k]}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="inline-flex items-center gap-1 text-[13px] text-zinc-600 dark:text-zinc-300">
-              <select
-                aria-label="Group"
-                value={grouping}
-                onChange={(e) => setGrouping(e.target.value as ChecklistGrouping)}
-                className="bg-transparent text-[13px] outline-none"
-              >
-                {(Object.keys(CHECKLIST_GROUPING_LABELS) as ChecklistGrouping[]).map((k) => (
-                  <option key={k} value={k}>
-                    {CHECKLIST_GROUPING_LABELS[k]}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
+          {standings.length > 0 && <span className="mx-0.5 h-5 w-px shrink-0 bg-zinc-200 dark:bg-zinc-700" aria-hidden />}
+          {standings.map(([st, n]) => (
+            <Chip key={st} on={standing === st} onClick={() => setStanding(standing === st ? null : st)}>
+              {st === "threatened" && <span className="h-2 w-2 rounded-full" style={{ backgroundColor: CATEGORY_COLORS.EN }} aria-hidden />}
+              {STANDING_LABELS[st]} <span className="opacity-60">{n.toLocaleString()}</span>
+            </Chip>
+          ))}
+          {groups.length > 1 && <span className="mx-0.5 h-5 w-px shrink-0 bg-zinc-200 dark:bg-zinc-700" aria-hidden />}
+          {groups.length > 1 &&
+            groups.map(([g, n]) => (
+              <Chip key={g} on={group === g} onClick={() => setGroup(group === g ? null : g)}>
+                <TaxaIcon taxonId={g} size={12} />
+                {topLevelGroupName(g)} <span className="opacity-60">{n.toLocaleString()}</span>
+              </Chip>
+            ))}
         </div>
-        {groups.length > 1 && (
-          <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none]">
-            {groups.map(([g, n]) => {
-              const on = group === g;
-              return (
-                <button
-                  key={g}
-                  onClick={() => setGroup(on ? null : g)}
-                  aria-pressed={on}
-                  className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-[12px] ${
-                    on
-                      ? "border-zinc-800 bg-zinc-800 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-900"
-                      : "border-zinc-200 text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
-                  }`}
-                >
-                  <TaxaIcon taxonId={g} size={12} />
-                  {topLevelGroupName(g)} <span className="opacity-60">{n.toLocaleString()}</span>
-                </button>
-              );
-            })}
-          </div>
-        )}
       </div>
 
       {/* The list */}
@@ -1712,6 +1742,26 @@ function Spinner({ label }: { label?: string }) {
       <circle cx="12" cy="12" r="9" stroke="currentColor" strokeOpacity={0.25} strokeWidth={3} />
       <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" strokeWidth={3} strokeLinecap="round" />
     </svg>
+  );
+}
+
+/** The grouping choices, short enough to sit side by side. */
+const GROUPING_SHORT: Record<ChecklistGrouping, string> = { none: "None", group: "Group", order: "Order", family: "Family" };
+
+/** A filter that's on or off: dark when on. */
+function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      onClick={onClick}
+      aria-pressed={on}
+      className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-1 text-[12px] ${
+        on
+          ? "border-zinc-800 bg-zinc-800 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-900"
+          : "border-zinc-200 text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
+      }`}
+    >
+      {children}
+    </button>
   );
 }
 
