@@ -14,12 +14,6 @@ export const OccurrenceMapRow = dynamic(
   { ssr: false }
 );
 
-// iNat-only observations panel, shown when a species has no GBIF backbone match
-export const InatObservationsPanel = dynamic(
-  () => import("@/components/InatObservationsPanel"),
-  { ssr: false }
-);
-
 // The two hidden tabs' panels (SHOW_WIKIPEDIA_TAB, SHOW_EOL_TAB): loaded only
 // if their tab is ever opened, so they cost the main bundle nothing while off.
 export const WikipediaSummary = dynamic(() => import("@/components/WikipediaSummary"), { ssr: false });

@@ -58,8 +58,8 @@ An assessed species the rules link to no CoL species carries `count_note = 'unli
 | `/api/species/[key]/inat-photos` | GBIF (iNat dataset) | the map's photo strip |
 | `/api/country/stats` | GBIF | the world map's GBIF layer |
 | `/api/nearby-species`, `/points` | GBIF, then parquet (assessed, ne) | the nearby-species panel and map |
-| `/api/inat/observations`, `/api/inat/thumbnail` | iNaturalist | the iNat tab; table thumbnails |
-| `/api/species/[key]/inat-top-observers` | iNaturalist | the iNat tab's contributors chart |
+| `/api/inat/thumbnail` | iNaturalist | table thumbnails; the no-GBIF-match note's observation count |
+| `/api/inat/research-grade-count` | iNaturalist | the no-GBIF-match note's research-grade count |
 | `/api/redlist/assessment/[id]` | IUCN Red List API v4 | the Red List tab, nearby panel, narrative search |
 | `/api/literature` | OpenAlex, Zenodo, CORE, BHL, Google Books, IUCN API | the literature timeline |
 | `/api/cites`, `/api/cites/trade` | CITES Species+, trade.cites.org | the CITES tab |
@@ -80,7 +80,6 @@ Found while mapping the routes, checked against the code. Nothing here is change
 
 **Work nobody reads.**
 - `/api/species/[key]/breakdown` makes a third GBIF request for recent iNat observations (`recentInatObservations`), which no component reads.
-- `/api/species/[key]/inat-top-observers` has a GBIF name lookup for when no name is passed, but its one caller always passes the name, and `[key]` is always 0.
 
 **Fallbacks the prebuilt files now mostly answer.** `/api/redlist/species`, `/api/search` (and `/warm`, which primes it) and unscoped `/api/redlist/taxa-subgroups` sit behind the prebuilt files. They are still needed for what the files don't cover (arbitrary ranks, substring search, country scopes),; but `/warm` now primes a path few searches reach.
 
@@ -88,8 +87,7 @@ Found while mapping the routes, checked against the code. Nothing here is change
 
 **The same thing written several times.**
 - Four routes build their own R2 client (`overlays/[asset]`, `range-map`, `aoh`, `aoh/metadata`); `aoh` and `aoh/metadata` repeat the same key lookup ("Mirror of findAohPngKey") and admin check.
-- Three iNat routes repeat the same exact-name taxon lookup, and two (`/api/inat/observations`, `/api/species/[key]/inat-photos`) return the same observation shape from different upstreams.
 - `/api/wcvp-native-range` opens its own DuckDB instance; `/api/occurrences` has its own GBIF retry loop instead of `gbifJson`.
 - `/api/auth/me` is fetched by both `MeProvider` and `OccurrenceMapRow`.
 
-**Names that mislead.** `/api/country/stats` (GBIF counts) beside `/api/redlist/country-stats` (assessment totals). Under `/api/species/[key]/`, `[key]` is an assessment id (`range-map`), a SIS id (`aoh`), a GBIF/CoL key (`breakdown`, `inat-photos`), or always 0 (`inat-top-observers`).
+**Names that mislead.** `/api/country/stats` (GBIF counts) beside `/api/redlist/country-stats` (assessment totals). Under `/api/species/[key]/`, `[key]` is an assessment id (`range-map`), a SIS id (`aoh`), or a GBIF/CoL key (`breakdown`, `inat-photos`).
