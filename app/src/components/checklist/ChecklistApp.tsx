@@ -15,6 +15,7 @@ import Link from "next/link";
 import dynamic from "next/dynamic";
 import TaxaIcon from "@/components/TaxaIcon";
 import PhotoCredit from "@/components/PhotoCredit";
+import { CATEGORY_COLORS, normalizeCategory } from "@/config/taxa";
 import { useNearbySpeciesResult } from "@/hooks/mapping/useNearbySpeciesResult";
 import { useSettledInView } from "@/hooks/useSettledInView";
 import { NEARBY_SCOPE_LABELS, nearbyGbifSiteUrl, type NearbySpecies } from "@/lib/mapping/nearby-species";
@@ -1203,6 +1204,28 @@ function ChecklistPhoto({ s, size = 44, large = false }: { s: ChecklistSpecies; 
   );
 }
 
+/**
+ * The Red List category as the site shows it — the code, tinted in its
+ * colour — on every row, Not Evaluated included: whether a species has been
+ * assessed at all is part of what this dashboard is about. Threatened ones
+ * still stand out by colour. The pale colours (VU yellow, NT lime) are
+ * darkened for the text alone, which they're unreadable as on white.
+ */
+const TAG_TEXT: Record<string, string> = { VU: "#a16207", NT: "#4d7c0f", LC: "#15803d", NE: "#71717a", DD: "#52525b" };
+function CategoryTag({ category }: { category: string }) {
+  const c = normalizeCategory(category);
+  const colour = CATEGORY_COLORS[c] ?? CATEGORY_COLORS.NE;
+  return (
+    <span
+      title={categoryLabel(category)}
+      className="ml-1.5 inline-block shrink-0 rounded px-1 text-[10px] font-semibold"
+      style={{ color: TAG_TEXT[c] ?? colour, backgroundColor: `${colour}26` }}
+    >
+      {c}
+    </span>
+  );
+}
+
 function Row({
   s,
   seen,
@@ -1262,8 +1285,10 @@ function Row({
         className="flex min-w-0 flex-1 items-center gap-3 text-left"
       >
         <span className="min-w-0 flex-1">
-          <span className={`block truncate text-[15px] ${seen ? "font-medium" : ""} ${faded ? "text-zinc-400 dark:text-zinc-500" : ""}`}>
-            {displayName(s)}
+          {/* The name gives way to the tag, not the other way round. */}
+          <span className={`flex items-center text-[15px] ${seen ? "font-medium" : ""}`}>
+            <span className={`min-w-0 truncate ${faded ? "text-zinc-400 dark:text-zinc-500" : ""}`}>{displayName(s)}</span>
+            <CategoryTag category={s.category} />
           </span>
           <span className="block truncate text-[12px] text-zinc-500 dark:text-zinc-400">
             {s.common && <i>{s.name}</i>}
