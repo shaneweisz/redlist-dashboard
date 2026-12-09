@@ -55,6 +55,7 @@ import {
 } from "@/lib/checklist/checklist";
 import { setOwnAddress } from "./own-address";
 import { deleteChecklist, findByPlace, listChecklists, loadChecklist, newChecklistId, saveChecklist } from "@/lib/checklist/storage";
+import NewChecklist from "./NewChecklist";
 import {
   askToKeepStorage,
   canWorkOffline,
@@ -1943,17 +1944,15 @@ function YourChecklists() {
   const [lists, setLists] = useState(() => listChecklists(window.localStorage));
   return (
     <main className="mx-auto w-full max-w-2xl flex-1 px-4 pb-24 pt-6">
-      <h1 className="text-xl font-semibold tracking-tight">Your checklists</h1>
+      <h1 className="text-xl font-semibold tracking-tight">Checklists</h1>
+      <NewChecklist last={lists[0]?.place ?? null} />
+      <h2 className="mt-8 text-[15px] font-semibold">Your checklists</h2>
       {lists.length === 0 ? (
-        <p className="mt-3 text-[14px] text-zinc-500 dark:text-zinc-400">
-          None yet. Search a place on the{" "}
-          <Link href="/nearby" className="text-emerald-700 hover:underline dark:text-emerald-400">
-            Nearby Species
-          </Link>{" "}
-          map and open its list as a checklist.
+        <p className="mt-2 text-[14px] text-zinc-500 dark:text-zinc-400">
+          None yet. The ones you make are kept on this device, and can be saved for use offline.
         </p>
       ) : (
-        <ul className="mt-3 divide-y divide-zinc-100 dark:divide-zinc-800">
+        <ul className="mt-1 divide-y divide-zinc-100 dark:divide-zinc-800">
           {lists.map((l) => {
             const total = (l.expectedCount ?? 0) + l.added.length;
             return (

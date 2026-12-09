@@ -720,7 +720,7 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
         </option>
         <option value="ssc">By Specialist Group</option>
         <option value="text">By Assessment Text</option>
-        <option value="near">Nearby Species</option>
+        <option value="near">By Location</option>
         <option value="table1a">Table 1a</option>
       </select>
     </span>

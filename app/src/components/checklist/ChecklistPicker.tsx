@@ -39,7 +39,7 @@ export default function ChecklistPicker({
 }) {
   const map = useRef<MapRef | null>(null);
   const [pin, setPin] = useState<{ lat: number; lng: number } | null>(null);
-  const [km, setKm] = useState<NearbyRadiusKm>(5);
+  const [km, setKm] = useState<NearbyRadiusKm>(10);
   /** The parks at the pin: null while WDPA is being asked; "failed" if it couldn't say. */
   const [parks, setParks] = useState<ParkHere[] | null | "failed">([]);
   const [note, setNote] = useState<string | null>(null);
@@ -64,24 +64,39 @@ export default function ChecklistPicker({
 
   const onClick = useCallback((e: MapLayerMouseEvent) => drop(e.lngLat.lat, e.lngLat.lng), [drop]);
 
-  const flyTo = (lat: number, lng: number, zoom = 11) => map.current?.flyTo({ center: [lng, lat], zoom, duration: 900 });
-
   const hereMe = async () => {
     setNote("Finding you…");
     const fix = await locate();
     if (!fix.ok) return setNote(locateFailureMessage(fix.reason, platformOf(navigator.userAgent, navigator.maxTouchPoints)));
-    flyTo(fix.lat, fix.lng, 11);
     drop(fix.lat, fix.lng);
   };
 
   const parkList = Array.isArray(parks) ? parks : [];
+  const ring = useMemo(() => (pin ? circleRing(pin.lat, pin.lng, km * 1000) : null), [pin, km]);
   const circle = useMemo(
-    () =>
-      pin
-        ? ({ type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: circleRing(pin.lat, pin.lng, km * 1000) } } as const)
-        : null,
-    [pin, km]
+    () => (pin ? ({ type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: ring! } } as const) : null),
+    [pin, ring],
   );
+  // The whole circle in view, clear of the search above and the card below:
+  // moved only when some of it is out of sight, so a tap nearby doesn't jump.
+  useEffect(() => {
+    const m = map.current;
+    if (!m || !ring) return;
+    const xs = ring[0].map((c) => c[0]);
+    const ys = ring[0].map((c) => c[1]);
+    const box: [[number, number], [number, number]] = [
+      [Math.min(...xs), Math.min(...ys)],
+      [Math.max(...xs), Math.max(...ys)],
+    ];
+    const padding = { top: 80, bottom: 200, left: 24, right: 24 };
+    const fits = [box[0], box[1]].every(([lng, lat]) => {
+      const pt = m.project([lng, lat]);
+      const { width, height } = m.getContainer().getBoundingClientRect();
+      return pt.x >= padding.left && pt.x <= width - padding.right && pt.y >= padding.top && pt.y <= height - padding.bottom;
+    });
+    if (!fits) m.fitBounds(box, { padding, duration: 700 });
+  }, [ring]);
+
   const parkOutline = parkList[0]?.ready.geometry ?? null;
 
   return (
@@ -148,12 +163,7 @@ export default function ChecklistPicker({
             const c = m.getCenter();
             return { lat: c.lat, lng: c.lng, zoom: m.getZoom() };
           }}
-          onSelect={(place: Place) => {
-            const b = place.bbox;
-            if (b) map.current?.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: 40, duration: 900, maxZoom: 13 });
-            else flyTo(place.lat, place.lng, 12);
-            drop(place.lat, place.lng);
-          }}
+          onSelect={(place: Place) => drop(place.lat, place.lng)}
           onPreview={() => {}}
           onChecklist={async (place: Place) => onGo(await placeChecklistHref(place, { fallbackKm: km }))}
         />
@@ -171,7 +181,7 @@ export default function ChecklistPicker({
       </button>
 
       {/* What the pin makes: the park it's in, or a circle around it. */}
-      <div className="absolute inset-x-3 bottom-3 z-10 rounded-xl bg-white/95 p-3 shadow-lg backdrop-blur dark:bg-zinc-900/95">
+      <div className="absolute inset-x-3 bottom-8 z-10 rounded-xl bg-white/95 p-3 shadow-lg backdrop-blur dark:bg-zinc-900/95">
         {note && <p className="mb-2 text-[13px] text-zinc-600 dark:text-zinc-300">{note}</p>}
         {!pin ? (
           <p className="text-[13px] text-zinc-600 dark:text-zinc-300">

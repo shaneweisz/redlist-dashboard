@@ -57,32 +57,40 @@ export default function NewChecklist({ last }: { last: ChecklistPlace | null }) 
         </p>
       ) : (
         <>
-          <div className="mt-2">
-            <MapPlaceSearch wide placeholder="Search a place, park or address" onSelect={fromPlace} onPreview={() => {}} />
-          </div>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <button onClick={fromHere} disabled={busy} className={button}>
-              <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
-                <circle cx="12" cy="12" r="4" />
-                <path strokeLinecap="round" d="M12 2v3M12 19v3M2 12h3M19 12h3" />
-              </svg>
-              Use my location
-            </button>
-            <button onClick={() => setPicking((p) => !p)} aria-expanded={picking} className={button}>
-              <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
-                <path strokeLinejoin="round" d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14" />
-              </svg>
-              Pick on a map
-            </button>
-          </div>
-          {note && <p className="mt-2 text-[13px] text-zinc-600 dark:text-zinc-300">{note}</p>}
-          {picking && (
-            <div className="mt-3">
-              <ChecklistPicker
-                start={last ? { lat: last.lat, lng: last.lng, zoom: 9 } : { lat: 0, lng: 20, zoom: 1.5 }}
-                onGo={go}
-              />
+          {picking ? (
+            <div className="mt-2">
+              <button onClick={() => setPicking(false)} className={button}>
+                <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M15 18l-6-6 6-6" />
+                </svg>
+                Back
+              </button>
+              <div className="mt-3">
+                <ChecklistPicker start={last ? { lat: last.lat, lng: last.lng, zoom: 9 } : { lat: 0, lng: 20, zoom: 1.5 }} onGo={go} />
+              </div>
             </div>
+          ) : (
+            <>
+              <div className="mt-2">
+                <MapPlaceSearch wide placeholder="Search a place, park or address" onSelect={fromPlace} onPreview={() => {}} />
+              </div>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button onClick={fromHere} disabled={busy} className={button}>
+                  <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+                    <circle cx="12" cy="12" r="4" />
+                    <path strokeLinecap="round" d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+                  </svg>
+                  Use my location
+                </button>
+                <button onClick={() => setPicking(true)} className={button}>
+                  <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+                    <path strokeLinejoin="round" d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14" />
+                  </svg>
+                  Pick on a map
+                </button>
+              </div>
+              {note && <p className="mt-2 text-[13px] text-zinc-600 dark:text-zinc-300">{note}</p>}
+            </>
           )}
         </>
       )}

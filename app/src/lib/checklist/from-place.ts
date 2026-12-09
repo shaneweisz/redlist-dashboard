@@ -42,7 +42,7 @@ export async function parksAt(lat: number, lng: number, signal?: AbortSignal): P
       tolerance: 1,
       maxAllowableOffset: PARK_BOUNDARY_OFFSET,
     },
-    signal
+    signal,
   );
   const out: ParkHere[] = [];
   for (const site of areas) {
@@ -64,7 +64,7 @@ export function circleChecklistHref(
   at: { lat: number; lng: number },
   radiusKm: NearbyRadiusKm,
   title?: string | null,
-  scope: NearbyScope = "all"
+  scope: NearbyScope = "all",
 ): string {
   return checklistHref({ lat: snapToGrid(at.lat), lng: snapToGrid(at.lng), radiusKm, scope }, title);
 }
@@ -73,10 +73,7 @@ export function circleChecklistHref(
  * A search result's checklist: a park's own boundary when WDPA has one at its
  * point, else the circle that fits the place.
  */
-export async function placeChecklistHref(
-  place: Place,
-  opts: { fallbackKm: NearbyRadiusKm; scope?: NearbyScope }
-): Promise<string> {
+export async function placeChecklistHref(place: Place, opts: { fallbackKm: NearbyRadiusKm; scope?: NearbyScope }): Promise<string> {
   const scope = opts.scope ?? "all";
   const at = { lat: snapToGrid(place.lat), lng: snapToGrid(place.lng) };
   const km = radiusForPlace(place, NEARBY_RADII_KM, opts.fallbackKm);
