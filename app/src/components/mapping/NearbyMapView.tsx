@@ -1149,6 +1149,7 @@ export default function NearbyMapView({
                 insideArea && insideArea.at.lat === search.lat && insideArea.at.lng === search.lng
                   ? {
                       name: insideArea.site.name,
+                      wkt: insideArea.ready.wkt,
                       onSearch: () => searchSite(insideArea.site, insideArea.ready, insideArea.at),
                     }
                   : null
