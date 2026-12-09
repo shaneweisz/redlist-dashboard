@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useOnline } from "@/lib/checklist/offline";
 import type { MapRef } from "react-map-gl/maplibre";
 import { Layer, MapGL, MapPopup, Source } from "@/components/mapping/map-gl";
 import { BASEMAP_STYLES } from "@/lib/mapping/basemaps";
@@ -59,6 +60,7 @@ export default function ChecklistMap({
   you,
   sightings,
   keepAs,
+  captureRef,
 }: {
   place: ChecklistPlace;
   /** The wider circle's radius, when the list is of that. */
@@ -71,6 +73,8 @@ export default function ChecklistMap({
    * signal it's still there (blurrier past the zoom it was kept at).
    */
   keepAs: string | null;
+  /** Filled with a way to read the map as a picture, outline and all: for printing. */
+  captureRef?: RefObject<(() => Promise<string | null>) | null>;
 }) {
   const shape = useMemo(() => placeShape(place), [place]);
   const widerShape = useMemo<GeoJSON.Polygon | null>(() => {
@@ -110,11 +114,7 @@ export default function ChecklistMap({
     [you],
   );
 
-  const online = useSyncExternalStore(
-    onConnectionChange,
-    () => navigator.onLine,
-    () => true,
-  );
+  const online = useOnline();
 
   // And framed again when that changes — the 10 km | 100 km toggle.
   const map = useRef<MapRef | null>(null);
@@ -124,6 +124,28 @@ export default function ChecklistMap({
 
   // A tapped sighting, named.
   const [picked, setPicked] = useState<{ n: number; name: string; lng: number; lat: number } | null>(null);
+
+  useEffect(() => {
+    if (!captureRef) return;
+    captureRef.current = () =>
+      new Promise((resolve) => {
+        const m = map.current?.getMap();
+        if (!m) return resolve(null);
+        // Read in the frame just drawn: the canvas isn't kept between frames.
+        m.once("render", () => {
+          try {
+            resolve(m.getCanvas().toDataURL("image/jpeg", 0.85));
+          } catch {
+            // Imagery the browser won't let be read back: printed without the map.
+            resolve(null);
+          }
+        });
+        m.triggerRepaint();
+      });
+    return () => {
+      captureRef.current = null;
+    };
+  }, [captureRef]);
 
   // The kept picture, if there is one.
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
@@ -252,13 +274,4 @@ export default function ChecklistMap({
       </span>
     </>
   );
-}
-
-function onConnectionChange(changed: () => void) {
-  window.addEventListener("online", changed);
-  window.addEventListener("offline", changed);
-  return () => {
-    window.removeEventListener("online", changed);
-    window.removeEventListener("offline", changed);
-  };
 }

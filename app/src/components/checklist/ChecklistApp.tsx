@@ -29,7 +29,11 @@ import {
   decodeSightings,
   defaultTitle,
   checklistText,
+  CHECKLIST_GROUPING_LABELS,
   displayName,
+  inSections,
+  lacksTaxonomy,
+  type ChecklistGrouping,
   homeScreenHref,
   isTouched,
   widerCentre,
@@ -55,6 +59,7 @@ import {
   photosToSave,
   keepWhatsLoaded,
   savePhotos,
+  useOnline,
   startOfflineSupport,
 } from "@/lib/checklist/offline";
 
@@ -101,7 +106,25 @@ const slim = (s: NearbySpecies): ChecklistSpecies => ({
   taxonGroup: s.taxon_group,
   category: s.category,
   records: s.records,
+  order: capitalised(s.order_name),
+  family: capitalised(s.family),
 });
+
+/** "passeriformes" as it's written: the data keeps ranks in lower case. */
+function capitalised(rank?: string | null): string | null {
+  return rank ? rank.charAt(0).toUpperCase() + rank.slice(1) : null;
+}
+
+/** The page's buttons: outlined pills, filled when what they open is open, or done. */
+const pill = (on = false) =>
+  `inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[13px] font-medium transition-colors ${
+    on
+      ? "border-emerald-600 bg-emerald-50 text-emerald-800 dark:border-emerald-500 dark:bg-emerald-950 dark:text-emerald-200"
+      : "border-zinc-300 text-zinc-700 hover:bg-zinc-50 dark:border-zinc-600 dark:text-zinc-200 dark:hover:bg-zinc-800"
+  }`;
+
+/** How the list was last grouped, kept across lists: it's a way of reading, not a property of one. */
+const GROUPING_KEY = "checklist-grouping";
 
 /** A share link's "made" date ("2026-12-09"), if it's one. */
 function madeOn(value?: string): number | undefined {
@@ -196,6 +219,16 @@ export default function ChecklistApp({ address }: { address: string }) {
 
 function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: boolean; onChange: (l: Checklist) => void }) {
   const { place } = list;
+  const [grouping, setGroupingState] = useState<ChecklistGrouping>(() => {
+    const kept = window.localStorage.getItem(GROUPING_KEY);
+    return kept && kept in CHECKLIST_GROUPING_LABELS ? (kept as ChecklistGrouping) : "none";
+  });
+  const setGrouping = (g: ChecklistGrouping) => {
+    window.localStorage.setItem(GROUPING_KEY, g);
+    setGroupingState(g);
+  };
+  // A list kept before order and family were carried is fetched again to be grouped by them.
+  const needsTaxonomy = (grouping === "order" || grouping === "family") && !!list.expected && lacksTaxonomy(list.expected);
   const fetched = useNearbySpeciesResult({
     lat: place.lat,
     lng: place.lng,
@@ -203,12 +236,17 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
     area: place.wkt ? { wkt: place.wkt } : null,
     scope: place.scope,
     full: true,
-    enabled: !list.expected,
+    enabled: !list.expected || needsTaxonomy,
   });
   const fetchedSlim = useMemo(() => fetched.result?.species.map(slim) ?? null, [fetched.result]);
   // When a list not yet kept was fetched: today, near enough.
   const [fetchedAt] = useState(now);
-  const expected = list.expected ?? fetchedSlim;
+  const expected = useMemo(() => {
+    if (!list.expected || !fetchedSlim || !lacksTaxonomy(list.expected)) return list.expected ?? fetchedSlim;
+    // The kept list, with order and family from the fresh one; its counts stay as they were kept.
+    const fresh = new Map(fetchedSlim.map((s) => [s.key, s]));
+    return list.expected.map((s) => ({ ...s, order: fresh.get(s.key)?.order ?? null, family: fresh.get(s.key)?.family ?? null }));
+  }, [list.expected, fetchedSlim]);
   const truncated = list.expected ? list.truncated : (fetched.result?.truncated ?? false);
 
   // 100 km: the likely species a small circle's (or a park's) records missed,
@@ -362,6 +400,21 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [listed, list.seen, query, show, sort, group],
   );
+  /** The rows in headed sections, when grouped; for print, by broad group when they aren't. */
+  const sectionsBy = (by: Exclude<ChecklistGrouping, "none">) =>
+    by === "group"
+      ? inSections(
+          rows,
+          (s) => topLevelGroupName(topLevelGroupOf(s.taxonGroup)),
+          (name) => TOP_LEVEL_GROUPS.findIndex((g) => g.name === name) >>> 0,
+        )
+      : inSections(rows, (s) => (by === "order" ? s.order : s.family));
+  const sections = useMemo(
+    () => (grouping === "none" ? null : sectionsBy(grouping)),
+    // sectionsBy reads only rows.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [rows, grouping],
+  );
   /** At 10 km, a search still finds the extras: shown below the list, apart, with their 100 km counts. */
   const searchedExtras = useMemo(
     () =>
@@ -428,8 +481,30 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
       window.removeEventListener("afterprint", after);
     };
   }, []);
-  const print = () => {
-    flushSync(() => setPrinting(true));
+  /** One species in the list. */
+  const row = (s: ChecklistSpecies) => {
+    const far = extraKeys.has(s.key);
+    return (
+      <Row
+        key={s.key}
+        s={s}
+        seen={seenAt.get(s.key)}
+        added={addedKeys.has(s.key)}
+        beyond={far ? (place.wkt ? "outside the area" : `beyond ${place.radiusKm} km`) : undefined}
+        onTick={shared ? undefined : far ? () => tickWider(s) : () => tick(s.key)}
+        onInfo={() => setInfo(s)}
+      />
+    );
+  };
+  // The map on paper too, as it's framed on screen: read off its canvas when Print is pressed.
+  const captureMap = useRef<(() => Promise<string | null>) | null>(null);
+  const [printMap, setPrintMap] = useState<string | null>(null);
+  const print = async () => {
+    const shot = mapOpen && captureMap.current ? await captureMap.current() : null;
+    flushSync(() => {
+      setPrintMap(shot);
+      setPrinting(true);
+    });
     window.print();
   };
 
@@ -498,6 +573,7 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
   };
 
   const seenCount = shownSeen.length;
+  const online = useOnline();
   const total = listed.length;
 
   return (
@@ -519,59 +595,56 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
         </div>
       )}
 
-      {/* Title and progress */}
-      <div className="flex items-start gap-2">
-        <div className="min-w-0 flex-1">
-          <Title title={list.title} onRename={shared ? undefined : (title) => change({ ...list, title, updated: now() })} />
-          <p className="mt-0.5 text-[13px] text-zinc-500 dark:text-zinc-400">
-            {/* Where, unless the toggle by the count says it; and how much of it. */}
-            {[
-              !hasWider && (place.wkt ? "Inside the protected area" : `Within ${place.radiusKm} km`),
-              place.scope !== "all" && NEARBY_SCOPE_LABELS[place.scope],
-            ]
-              .filter(Boolean)
-              .map((t) => `${t} · `)}
-            <button onClick={() => setMapOpen((o) => !o)} aria-expanded={mapOpen} className="hover:underline">
-              Map
-            </button>
-            {!shared && (
-              <>
-                {" "}
-                ·{" "}
-                <Link href="/checklist" className="hover:underline">
-                  All checklists
-                </Link>
-              </>
+      {!online && (
+        // The phone's connection, said apart from whether this list is saved for offline.
+        <p className="mb-3 rounded-lg bg-zinc-100 px-3 py-2 text-[13px] text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
+          No signal. Ticks are kept on this phone{savedOffline ? "; this list is saved for offline." : "."}
+        </p>
+      )}
+      {/* Where this is, what it is, and what can be done with it: things to press look like buttons. */}
+      {!shared && (
+        <Link
+          href="/checklist"
+          className="mb-1 inline-flex items-center gap-0.5 text-[13px] text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-100"
+        >
+          <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M15 6l-6 6 6 6" />
+          </svg>
+          My checklists
+        </Link>
+      )}
+      <Title title={list.title} onRename={shared ? undefined : (title) => change({ ...list, title, updated: now() })} />
+      <p className="mt-0.5 text-[13px] text-zinc-500 dark:text-zinc-400">
+        {[
+          place.wkt ? "Inside the protected area" : `Within ${place.radiusKm} km`,
+          place.scope !== "all" && NEARBY_SCOPE_LABELS[place.scope],
+          !shared && `started ${day(list.created)}`,
+        ]
+          .filter(Boolean)
+          .join(" · ")}
+      </p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button onClick={() => setMapOpen((o) => !o)} aria-pressed={mapOpen} className={pill(mapOpen)}>
+          <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2zm0 0v14m6-12v14" />
+          </svg>
+          Map
+        </button>
+        {!shared && canWorkOffline() && (
+          <button onClick={() => setOfflineOpen(true)} className={pill(savedOffline)}>
+            {savedOffline ? (
+              <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+              </svg>
+            ) : (
+              <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v11m0 0l-4-4m4 4l4-4M5 20h14" />
+              </svg>
             )}
-            {!shared && canWorkOffline() && (
-              <>
-                {" "}
-                ·{" "}
-                <button
-                  onClick={() => setOfflineOpen(true)}
-                  title={savedOffline ? "Saved for offline" : "Save for offline"}
-                  className={`inline-flex items-baseline gap-0.5 hover:underline ${savedOffline ? "text-emerald-700 dark:text-emerald-400" : ""}`}
-                >
-                  {savedOffline ? (
-                    "✓"
-                  ) : (
-                    <svg
-                      className="h-3 w-3 self-center"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      stroke="currentColor"
-                      strokeWidth={2.5}
-                      aria-hidden
-                    >
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v11m0 0l-4-4m4 4l4-4M5 20h14" />
-                    </svg>
-                  )}
-                  Offline
-                </button>
-              </>
-            )}
-          </p>
-        </div>
+            {/* Saved for use offline, not "you are offline": that's the banner's to say. */}
+            {savedOffline ? "Saved offline" : "Save offline"}
+          </button>
+        )}
         <ShareButton list={{ ...list, expected }} printCount={expected ? rows.length : null} onPrint={print} />
       </div>
 
@@ -585,6 +658,7 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
                 you={showMe ? you : null}
                 sightings={mapped}
                 keepAs={list.offline && !shared ? list.id : null}
+                captureRef={captureMap}
               />
             </MapOrNote>
           </div>
@@ -693,7 +767,7 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
             className="w-full rounded-full border border-zinc-200 bg-zinc-50 py-2 pl-9 pr-3 text-[15px] outline-none focus:border-zinc-400 focus:bg-white dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:focus:border-zinc-500 dark:focus:bg-zinc-900"
           />
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
           <Segmented
             value={show}
             onChange={setShow}
@@ -703,23 +777,42 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
               ["seen", "Seen"],
             ]}
           />
-          <label className="ml-auto inline-flex items-center gap-1 text-[13px] text-zinc-600 dark:text-zinc-300">
-            <svg className="h-3.5 w-3.5 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M7 4v16m0 0l-3-3m3 3l3-3M17 20V4m0 0l-3 3m3-3l3 3" />
-            </svg>
-            <select
-              aria-label="Order"
-              value={sort}
-              onChange={(e) => setSort(e.target.value as ChecklistSort)}
-              className="bg-transparent text-[13px] outline-none"
-            >
-              {(Object.keys(CHECKLIST_SORT_LABELS) as ChecklistSort[]).map((k) => (
-                <option key={k} value={k}>
-                  {CHECKLIST_SORT_LABELS[k]}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="ml-auto flex items-center gap-3">
+            <label className="inline-flex items-center gap-1 text-[13px] text-zinc-600 dark:text-zinc-300">
+              <svg className="h-3.5 w-3.5 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M7 4v16m0 0l-3-3m3 3l3-3M17 20V4m0 0l-3 3m3-3l3 3" />
+              </svg>
+              <select
+                aria-label="Sort"
+                value={sort}
+                onChange={(e) => setSort(e.target.value as ChecklistSort)}
+                className="bg-transparent text-[13px] outline-none"
+              >
+                {(Object.keys(CHECKLIST_SORT_LABELS) as ChecklistSort[]).map((k) => (
+                  <option key={k} value={k}>
+                    {CHECKLIST_SORT_LABELS[k]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="inline-flex items-center gap-1 text-[13px] text-zinc-600 dark:text-zinc-300">
+              <svg className="h-3.5 w-3.5 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h10M4 18h7" />
+              </svg>
+              <select
+                aria-label="Group"
+                value={grouping}
+                onChange={(e) => setGrouping(e.target.value as ChecklistGrouping)}
+                className="bg-transparent text-[13px] outline-none"
+              >
+                {(Object.keys(CHECKLIST_GROUPING_LABELS) as ChecklistGrouping[]).map((k) => (
+                  <option key={k} value={k}>
+                    {CHECKLIST_GROUPING_LABELS[k]}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
         </div>
         {groups.length > 1 && (
           <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none]">
@@ -789,22 +882,21 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
               GBIF records {areaWords}
             </a>
           </div>
-          <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
-            {rows.map((s) => {
-              const far = extraKeys.has(s.key);
-              return (
-                <Row
-                  key={s.key}
-                  s={s}
-                  seen={seenAt.get(s.key)}
-                  added={addedKeys.has(s.key)}
-                  beyond={far ? (place.wkt ? "outside the area" : `beyond ${place.radiusKm} km`) : undefined}
-                  onTick={shared ? undefined : far ? () => tickWider(s) : () => tick(s.key)}
-                  onInfo={() => setInfo(s)}
-                />
-              );
-            })}
-          </ul>
+          {sections ? (
+            sections.map((sec) => (
+              <section key={sec.name}>
+                <h2 className="mt-4 flex items-baseline gap-2 border-b border-zinc-200 pb-1 text-[13px] font-semibold text-zinc-800 dark:border-zinc-700 dark:text-zinc-100">
+                  {sec.name}
+                  <span className="text-[12px] font-normal text-zinc-500 dark:text-zinc-400">
+                    {sec.rows.filter((x) => seenAt.has(x.key)).length} of {sec.rows.length.toLocaleString()} seen
+                  </span>
+                </h2>
+                <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">{sec.rows.map(row)}</ul>
+              </section>
+            ))
+          ) : (
+            <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">{rows.map(row)}</ul>
+          )}
           {widerOn && !wider && (
             <p className="py-4 text-center text-[13px] text-zinc-500" aria-busy={!fetchedWider.error}>
               {fetchedWider.error ? "Couldn't load what's within 100 km." : `Adding what's recorded within ${WIDER_KM} km…`}
@@ -887,7 +979,9 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
           <PrintSheet
             title={list.title}
             where={widerOn ? `Within ${WIDER_KM} km` : place.wkt ? "Inside the protected area" : `Within ${place.radiusKm} km`}
-            rows={rows}
+            count={rows.length}
+            sections={sectionsBy(grouping === "none" ? "group" : grouping)}
+            map={printMap}
             link={shareHref(window.location.origin, { ...list, expected }, false)}
           />,
           document.body,
@@ -1394,46 +1488,48 @@ function OfflineSheet({
  * The paper copy: what's on screen, grouped (birds, mammals…), two columns of
  * empty boxes to tick with a pen. Only in the printout — see globals.css.
  */
-function PrintSheet({ title, where, rows, link }: { title: string; where: string; rows: readonly ChecklistSpecies[]; link: string }) {
-  const byGroup = (list: readonly ChecklistSpecies[]) => {
-    const groups = new Map<string, ChecklistSpecies[]>();
-    for (const s of list) {
-      const g = topLevelGroupOf(s.taxonGroup);
-      groups.set(g, [...(groups.get(g) ?? []), s]);
-    }
-    const pos = (id: string) => {
-      const i = TOP_LEVEL_GROUPS.findIndex((g) => g.id === id);
-      return i === -1 ? 99 : i;
-    };
-    return [...groups.entries()].sort((a, b) => pos(a[0]) - pos(b[0]));
-  };
-  const section = (list: readonly ChecklistSpecies[]) =>
-    byGroup(list).map(([g, species]) => (
-      <section key={g} className="print-group">
-        <h3>
-          {topLevelGroupName(g)} <span>{species.length.toLocaleString()}</span>
-        </h3>
-        <ul>
-          {species.map((s) => (
-            <li key={s.key}>
-              <span className="print-box" />
-              <span>
-                {displayName(s)}
-                {s.common && <i> {s.name}</i>}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </section>
-    ));
+function PrintSheet({
+  title,
+  where,
+  count,
+  sections,
+  map,
+  link,
+}: {
+  title: string;
+  where: string;
+  count: number;
+  sections: { name: string; rows: ChecklistSpecies[] }[];
+  /** The map as it was framed on screen, when it was showing. */
+  map: string | null;
+  link: string;
+}) {
   return (
     <div className="checklist-print">
       <h1>{title}</h1>
       <p className="print-meta">
-        {where} · {rows.length.toLocaleString()} species · printed{" "}
+        {where} · {count.toLocaleString()} species · printed{" "}
         {new Date().toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" })}
       </p>
-      {section(rows)}
+      {map && <img src={map} alt="" className="print-map" />}
+      {sections.map((sec) => (
+        <section key={sec.name} className="print-group">
+          <h3>
+            {sec.name} <span>{sec.rows.length.toLocaleString()}</span>
+          </h3>
+          <ul>
+            {sec.rows.map((s) => (
+              <li key={s.key}>
+                <span className="print-box" />
+                <span>
+                  {displayName(s)}
+                  {s.common && <i> {s.name}</i>}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
       <p className="print-meta print-link">{link}</p>
     </div>
   );
@@ -1496,7 +1592,7 @@ function Segmented<T extends string>({
           key={v}
           onClick={() => onChange(v)}
           aria-pressed={v === value}
-          className={`rounded-full ${small ? "px-2 text-[12px]" : "px-3 py-0.5 text-[13px]"} ${
+          className={`whitespace-nowrap rounded-full ${small ? "px-2 text-[12px]" : "px-3 py-0.5 text-[13px]"} ${
             v === value ? "bg-white font-medium shadow-sm dark:bg-zinc-700" : "text-zinc-500 dark:text-zinc-400"
           }`}
         >
@@ -1654,11 +1750,7 @@ function ShareButton({ list, printCount, onPrint }: { list: Checklist; printCoun
 
   return (
     <div ref={ref} className="relative shrink-0">
-      <button
-        onClick={() => setOpen((o) => !o)}
-        aria-expanded={open}
-        className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 px-3 py-1.5 text-[13px] hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-800"
-      >
+      <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className={pill()}>
         <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
           <path strokeLinecap="round" strokeLinejoin="round" d="M12 3v12m0-12l-4 4m4-4l4 4M5 13v6a2 2 0 002 2h10a2 2 0 002-2v-6" />
         </svg>

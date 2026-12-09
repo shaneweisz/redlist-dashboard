@@ -996,6 +996,8 @@ export async function getUnassessedByGbifKeys(keys: readonly string[]): Promise<
     common_name: string | null;
     taxon_group: string;
     class_name: string | null;
+    order_name: string | null;
+    family: string | null;
   }[]
 > {
   if (!keys.length) return [];
@@ -1003,7 +1005,7 @@ export async function getUnassessedByGbifKeys(keys: readonly string[]): Promise<
   const list = keys.map((k) => sqlLit(String(k))).join(",");
   const rows = (
     await conn.runAndReadAll(`
-      SELECT gbif_species_key, scientific_name, common_name, taxon_group, class_name
+      SELECT gbif_species_key, scientific_name, common_name, taxon_group, class_name, order_name, family
       FROM '${parquetUri("ne.parquet")}'
       WHERE gbif_species_key IN (${list})`)
   ).getRowObjects();
@@ -1013,6 +1015,8 @@ export async function getUnassessedByGbifKeys(keys: readonly string[]): Promise<
     common_name: (r.common_name as string) ?? null,
     taxon_group: String(r.taxon_group ?? ""),
     class_name: str(r.class_name),
+    order_name: str(r.order_name),
+    family: str(r.family),
   }));
 }
 
@@ -1023,6 +1027,8 @@ export async function getAssessedByGbifKeys(keys: readonly string[]): Promise<
     common_name: string | null;
     taxon_group: string;
     class_name: string | null;
+    order_name: string | null;
+    family: string | null;
     category: string;
     criteria: string | null;
     threat_codes: string[];
@@ -1041,7 +1047,7 @@ export async function getAssessedByGbifKeys(keys: readonly string[]): Promise<
   const rows = (
     await conn.runAndReadAll(`
       SELECT id, gbif_species_key, scientific_name, common_name, taxon_group,
-             class_name, iucn_category AS category, criteria, threat_codes,
+             class_name, order_name, family, iucn_category AS category, criteria, threat_codes,
              assessment_id, CAST(assessment_date AS VARCHAR) AS assessment_date
       FROM '${parquetUri("assessed.parquet")}'
       WHERE gbif_species_key IN (${list})`)
@@ -1054,6 +1060,8 @@ export async function getAssessedByGbifKeys(keys: readonly string[]): Promise<
       common_name: (r.common_name as string) ?? null,
       taxon_group: String(r.taxon_group ?? ""),
       class_name: str(r.class_name),
+      order_name: str(r.order_name),
+      family: str(r.family),
       category: String(r.category ?? ""),
       criteria: (r.criteria as string) ?? null,
       // ";"-separated in the parquet, written by sources/assessments.ts.

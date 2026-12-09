@@ -8,6 +8,7 @@
  * list kept even before anything's ticked, and the photos of the species
  * likeliest to be seen, fetched ahead.
  */
+import { useSyncExternalStore } from "react";
 import { mapWorkerUrl } from "@/lib/mapping/load-map";
 import { loadThumbnail } from "@/lib/redlist/inat-thumbnail";
 import type { ChecklistSpecies } from "./checklist";
@@ -114,3 +115,20 @@ export const isStandalone = () =>
 /** An iPhone or iPad, where only a home-screen app's storage outlasts a week away. */
 export const isIOS = () =>
   /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+
+/**
+ * Whether the browser says it has a connection. A phone with no signal can
+ * still say it has, so this is for telling someone, never for deciding.
+ */
+export function useOnline(): boolean {
+  return useSyncExternalStore(onConnectionChange, () => navigator.onLine, () => true);
+}
+
+function onConnectionChange(changed: () => void) {
+  window.addEventListener("online", changed);
+  window.addEventListener("offline", changed);
+  return () => {
+    window.removeEventListener("online", changed);
+    window.removeEventListener("offline", changed);
+  };
+}

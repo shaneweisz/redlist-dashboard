@@ -3,6 +3,8 @@ import {
   addSpecies,
   checklistHref,
   checklistText,
+  inSections,
+  lacksTaxonomy,
   checklistRows,
   decodeAdded,
   decodeSightings,
@@ -365,6 +367,27 @@ describe("checklistText", () => {
     expect(checklistText(l, "https://d.org/x", (at) => `t${at}`)).toBe(
       ["Cape Town: 2 species seen", "", "1. Genus B · t2", "2. Aardvark (Genus A) · t1", "", "https://d.org/x"].join("\n"),
     );
+  });
+});
+
+describe("inSections", () => {
+  const sp = (key: string, family: string | null | undefined) => ({ ...species(key, 1), family });
+  it("splits rows into sections, alphabetically, keeping each section's order and putting the unknown last", () => {
+    const rows = [sp("A", "Sturnidae"), sp("B", null), sp("C", "Ardeidae"), sp("D", "Sturnidae")];
+    expect(inSections(rows, (s) => s.family).map((x) => [x.name, x.rows.map((r) => r.key)])).toEqual([
+      ["Ardeidae", ["C"]],
+      ["Sturnidae", ["A", "D"]],
+      ["Not known", ["B"]],
+    ]);
+  });
+  it("orders by rank when given", () => {
+    const rows = [sp("A", "b"), sp("B", "a")];
+    expect(inSections(rows, (s) => s.family, (n) => (n === "b" ? 0 : 1)).map((x) => x.name)).toEqual(["b", "a"]);
+  });
+  it("tells a list kept before order and family were carried", () => {
+    expect(lacksTaxonomy([species("A", 1)])).toBe(true);
+    expect(lacksTaxonomy([sp("A", null)])).toBe(false);
+    expect(lacksTaxonomy([])).toBe(false);
   });
 });
 
