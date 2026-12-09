@@ -113,7 +113,8 @@ function ChecklistButton({ circle, park, radiusKm }: { circle: string; park: { n
     return () => document.removeEventListener("pointerdown", close);
   }, [open]);
   const look =
-    "inline-flex shrink-0 items-center gap-1 rounded-full border border-zinc-200 px-2 py-0.5 text-[12px] font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-600 dark:text-zinc-200 dark:hover:bg-zinc-700";
+    // Tinted, as the one thing here that takes the list somewhere: out into the field.
+    "inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-[12px] font-medium text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-200 dark:hover:bg-emerald-900";
   if (!park)
     return (
       <Link href={circle} title="Open this list as a checklist to tick off what you see" className={`ml-auto ${look}`}>

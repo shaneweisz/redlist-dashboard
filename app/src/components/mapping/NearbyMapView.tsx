@@ -63,11 +63,14 @@ import { BASEMAP_STYLES, type BasemapKey } from "@/lib/mapping/basemaps";
 import { uncertaintyCircle } from "@/lib/mapping/georeferences";
 import { nearbyPointFields } from "@/lib/mapping/nearby-point-fields";
 import { ELEVATION_ATTRIBUTION, elevationAt, formatElevation } from "@/lib/mapping/elevation";
-import { GEOCODER_ATTRIBUTION, type Place } from "@/lib/mapping/geocode";
+import { GEOCODER_ATTRIBUTION, isParkKind, radiusForPlace, type Place } from "@/lib/mapping/geocode";
+import { checklistHref } from "@/lib/checklist/checklist";
+import { useRouter } from "next/navigation";
 import { geometryForGbif, type GbifGeometry } from "@/lib/mapping/gbif-geometry";
 import { identifyProtectedAreas, type ProtectedArea } from "@/lib/mapping/protected-areas";
 import {
   NEARBY_RADIUS_DEFAULT,
+  NEARBY_RADII_KM,
   type NearbyScope,
   NEARBY_SEARCH_COLOR,
   NEARBY_MAX_PICKED,
@@ -713,15 +716,78 @@ export default function NearbyMapView({
     [openAt, coarse]
   );
 
+  /**
+   * A place searched for by name is asked about at once: what's recorded
+   * there is what the search was for. The circle fits the place — a city's
+   * extent, an address's garden — and a park is searched inside its boundary
+   * once WDPA has said which park the point is in.
+   */
+  const parkWanted = useRef<{ lat: number; lng: number } | null>(null);
   const goToPlace = useCallback(
     (place: Place) => {
+      const km = radiusForPlace(place, NEARBY_RADII_KM, radiusKm);
       setPlacePin(place);
       setPreviewPlace(null);
-      flyTo(place.lat, place.lng);
-      openAt(place.lng, place.lat, place.name);
+      closeCallout();
+      setRadiusKm(km);
+      askAt(place.lat, place.lng, km);
+      setSearchFrom(null);
+      parkWanted.current = isParkKind(place.kind) ? { lat: snapToGrid(place.lat), lng: snapToGrid(place.lng) } : null;
+      // After the results panel has taken its share of the height, as for a fix.
+      setTimeout(() => {
+        const map = mapRef.current?.getMap();
+        if (!map) return flyTo(place.lat, place.lng);
+        const dLat = km / 111.32;
+        const dLng = km / (111.32 * Math.max(Math.cos((place.lat * Math.PI) / 180), 0.01));
+        map.fitBounds(
+          [
+            [place.lng - dLng, place.lat - dLat],
+            [place.lng + dLng, place.lat + dLat],
+          ],
+          { padding: 30, duration: 900 }
+        );
+      }, 50);
     },
-    [flyTo, openAt]
+    [flyTo, askAt, closeCallout, radiusKm]
   );
+  /**
+   * A checklist of a search result, without stopping at the map: a park's own
+   * boundary when WDPA has one at its point, else the circle that fits it.
+   */
+  const router = useRouter();
+  const checklistFor = useCallback(
+    async (place: Place) => {
+      const lat = snapToGrid(place.lat);
+      const lng = snapToGrid(place.lng);
+      const km = radiusForPlace(place, NEARBY_RADII_KM, radiusKm);
+      if (isParkKind(place.kind)) {
+        const d = 0.02;
+        const areas = await identifyProtectedAreas({
+          lng,
+          lat,
+          bounds: [lng - d, lat - d, lng + d, lat + d],
+          width: 400,
+          height: 400,
+          tolerance: 1,
+          maxAllowableOffset: SEARCH_BOUNDARY_OFFSET,
+          // Not waited on for ever: WDPA is slow at the best of times, and with a weak
+          // signal the circle around the park is the checklist worth having now.
+        }, AbortSignal.timeout(15_000)).catch(() => []);
+        for (const site of areas) {
+          const ready = site.geometry && geometryForGbif(site.geometry, { baseUrlBytes: 400, focus: [lng, lat] });
+          if (ready) return router.push(checklistHref({ lat, lng, radiusKm: km, wkt: ready.wkt, scope }, site.name));
+        }
+      }
+      router.push(checklistHref({ lat, lng, radiusKm: km, scope }, place.name));
+    },
+    [radiusKm, scope, router]
+  );
+  useEffect(() => {
+    const want = parkWanted.current;
+    if (!want || !insideArea || insideArea.at.lat !== want.lat || insideArea.at.lng !== want.lng) return;
+    parkWanted.current = null;
+    searchSite(insideArea.site, insideArea.ready, insideArea.at);
+  }, [insideArea, searchSite]);
 
   /**
    * Whether the click landed in a protected area — or might have, while WDPA is
@@ -826,6 +892,8 @@ export default function NearbyMapView({
 
       <div className="relative isolate z-0 min-h-0 flex-1 overflow-hidden rounded-lg border border-zinc-200 dark:border-zinc-700">
         <MapGL
+          // The search's credit with the imagery's, in MapLibre's own: a line of its own sat under that one.
+          attributionControl={{ compact: true, customAttribution: GEOCODER_ATTRIBUTION }}
           ref={mapRef}
           initialViewState={WORLD_VIEW}
           mapStyle={BASEMAP_STYLES[basemap].style}
@@ -840,6 +908,9 @@ export default function NearbyMapView({
           }}
           onLoad={() => {
             mapReady.current = true;
+            // On a phone MapLibre opens the credits out, three lines under "Species near me"; folded behind
+            // their (i) instead, as they are once the map's been moved.
+            mapRef.current?.getContainer().querySelector(".maplibregl-compact-show")?.classList.remove("maplibregl-compact-show");
             const pending = pendingCentre.current;
             if (!pending) return;
             pendingCentre.current = null;
@@ -1045,8 +1116,11 @@ export default function NearbyMapView({
 
         {/* Finding a different place, top-left, where the species map keeps the
             same control. */}
-        <div className="absolute left-2 top-2 z-[1000] flex flex-col items-start gap-1.5">
+        <div className="absolute left-2 right-14 top-2 z-[1000] flex flex-col items-start gap-1.5">
           <MapPlaceSearch
+            wide
+            placeholder="Search a place, park or address"
+            onChecklist={checklistFor}
             getCentre={() => {
               const map = mapRef.current;
               if (!map) return undefined;
@@ -1096,7 +1170,6 @@ export default function NearbyMapView({
             map can't climb out of it. */}
         <div className="absolute bottom-2 left-2 z-[1000] flex flex-col items-start gap-1.5 max-w-[90%] max-h-[calc(100%-1rem)] overflow-y-auto overscroll-contain [&>*]:shrink-0">
           <MapOverlayLegend overlays={overlays} />
-          <p className="text-[10px] text-zinc-500 dark:text-zinc-400">{GEOCODER_ATTRIBUTION}</p>
         </div>
       </div>
 

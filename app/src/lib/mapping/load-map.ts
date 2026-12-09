@@ -10,6 +10,35 @@ export function worldFillingMinZoom(width: number): number {
 }
 
 /**
+ * Where the bundler put MapLibre's worker (see below). Also handed to the
+ * checklist's service worker to keep: MapLibre fetches it itself, so it never
+ * shows among the page's own loads, and without it a map offline is blank.
+ */
+export function mapWorkerUrl(): string {
+  return new URL("maplibre-gl/dist/maplibre-gl-worker.mjs", import.meta.url).toString();
+}
+
+/**
+ * The worker as a blob of its script, fetched as a page fetches anything, so
+ * the checklist's service worker answers it with no signal. A worker started
+ * from the URL itself was seen to skip that cache, go to the network and fail,
+ * leaving the map blank; and a phone with no signal often still says it's
+ * online, so this is done always rather than only when it says it isn't. The
+ * script names no file of its own, so it runs the same from a blob.
+ */
+async function workerBlobUrl(): Promise<string> {
+  const url = mapWorkerUrl();
+  try {
+    const res = await fetch(url);
+    if (!res.ok) return url;
+    // Never revoked: MapLibre starts its workers from it whenever it needs one.
+    return URL.createObjectURL(new Blob([await res.text()], { type: "text/javascript" }));
+  } catch {
+    return url;
+  }
+}
+
+/**
  * react-map-gl's <Map>, loaded only after MapLibre knows where its worker is.
  *
  * MapLibre 6 ships its web worker as a separate file and finds it relative to
@@ -35,7 +64,7 @@ export async function loadMapGL() {
     import("maplibre-gl"),
     import("react-map-gl/maplibre"),
   ]);
-  maplibre.setWorkerUrl(new URL("maplibre-gl/dist/maplibre-gl-worker.mjs", import.meta.url).toString());
+  maplibre.setWorkerUrl(await workerBlobUrl());
   const Map = reactMapGL.Map;
 
   function SingleWorldMap({ ref, onLoad, onResize, minZoom, ...props }: MapProps & { ref?: Ref<MapRef> }) {

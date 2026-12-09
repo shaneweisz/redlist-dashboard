@@ -59,7 +59,9 @@ export function useNearbySpeciesResult({
       fetch(`/api/nearby-species?${params}`, { signal: controller.signal })
         .then(async (r) => {
           const body = await r.json();
-          if (!r.ok) throw new Error(body?.error ?? `Request failed (${r.status})`);
+          // An answer without a species list is a failure however it arrived: the
+          // panel and the checklist both read the list straight off it.
+          if (!r.ok || !Array.isArray(body?.species)) throw new Error(body?.error ?? `Request failed (${r.status})`);
           setAnswer({ key, result: body as NearbyResult });
         })
         .catch((e: unknown) => {

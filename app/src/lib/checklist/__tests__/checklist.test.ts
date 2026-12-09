@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   addSpecies,
   checklistHref,
+  checklistText,
   checklistRows,
   decodeAdded,
   decodeSightings,
@@ -15,6 +16,8 @@ import {
   shareHref,
   toggleSeen,
   widerCentre,
+  placeShape,
+  placeSighting,
   moveSighting,
   type Checklist,
   type ChecklistSpecies,
@@ -117,6 +120,12 @@ describe("sightings in the address", () => {
     const empty = new URL(shareHref("https://d.org", l, false));
     expect(empty.searchParams.get("seen")).toBeNull();
     expect(empty.searchParams.get("name")).toBe("Cape Town");
+    // Dated, as GBIF's records of the place will have grown by the time it's opened:
+    // the day where it was made, so west of Greenwich an evening's list isn't dated tomorrow.
+    const d = new Date(l.created);
+    expect(empty.searchParams.get("made")).toBe(
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`,
+    );
     const full = new URL(shareHref("https://d.org", l, true));
     // A sighting the list can't name isn't shared: the recipient couldn't show it.
     expect(decodeSightings(full.searchParams.get("seen")).map((s) => s.key)).toEqual(["A", "X"]);
@@ -319,3 +328,43 @@ describe("widerCentre", () => {
     expect(widerCentre({ lat: -33.9, lng: 18.4, radiusKm: 10, scope: "all" })).toEqual({ lat: -33.9, lng: 18.4 });
   });
 });
+
+describe("placeShape", () => {
+  const at = { lat: -32, lng: 22, radiusKm: 10 as const };
+  it("reads a polygon with a hole, and a multipolygon", () => {
+    const poly = placeShape({ ...at, wkt: "POLYGON((22 -32, 23 -32, 23 -33, 22 -32),(22.2 -32.2, 22.3 -32.2, 22.3 -32.3, 22.2 -32.2))" });
+    expect(poly.coordinates).toHaveLength(1);
+    expect(poly.coordinates[0]).toHaveLength(2);
+    const multi = placeShape({ ...at, wkt: "MULTIPOLYGON(((22 -32, 23 -32, 23 -33, 22 -32)),((24 -32, 25 -32, 25 -33, 24 -32)))" });
+    expect(multi.coordinates).toHaveLength(2);
+    expect(multi.coordinates[1][0][0]).toEqual([24, -32]);
+  });
+  it("draws a circle about its radius from the centre", () => {
+    const ring = placeShape(at).coordinates[0][0];
+    expect(ring[0][1]).toBeCloseTo(-32, 5);
+    // 10 km east, at 32° S: about 0.106° of longitude.
+    expect(ring[0][0] - 22).toBeCloseTo(0.106, 2);
+  });
+});
+
+describe("placeSighting", () => {
+  it("records where on the sighting, rounded, and nowhere in a share link", () => {
+    let l = toggleSeen(list({}), "A", 60_000);
+    l = placeSighting(l, "A", { lat: -33.9612345, lng: 18.4031234, acc: 12.4 });
+    expect(l.seen[0].where).toEqual({ lat: -33.96123, lng: 18.40312, acc: 12 });
+    expect(encodeSightings(l.seen)).not.toContain("33.96");
+  });
+});
+
+describe("checklistText", () => {
+  it("lists what was seen, in order, with when, and the link last", () => {
+    const l = list({
+      seen: [{ key: "B", at: 2 }, { key: "A", at: 1 }, { key: "GONE", at: 3 }],
+      expected: [species("A", 50, "Aardvark"), species("B", 9)],
+    });
+    expect(checklistText(l, "https://d.org/x", (at) => `t${at}`)).toBe(
+      ["Cape Town: 2 species seen", "", "1. Genus B · t2", "2. Aardvark (Genus A) · t1", "", "https://d.org/x"].join("\n"),
+    );
+  });
+});
+

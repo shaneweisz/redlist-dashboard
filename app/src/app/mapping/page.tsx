@@ -56,8 +56,10 @@ export default async function MapPage({
         }
       : null;
 
+  // The visible height (dvh), not 100vh: on a phone 100vh is the height with
+  // the browser's toolbars hidden, which put the map's bottom edge behind them.
   return (
-    <div className="flex h-screen flex-col bg-white dark:bg-zinc-900">
+    <div className="flex h-dvh flex-col bg-white dark:bg-zinc-900">
       <MapPageHeader title="Species Near You" />
       <div className="min-h-0 flex-1">
         <NearbyView initial={initial} nearMe={one("near") === "me"} initialScope={one("scope") ? parseScope(one("scope")) : "all"} />

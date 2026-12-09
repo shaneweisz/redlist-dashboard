@@ -8,6 +8,7 @@
  * list kept even before anything's ticked, and the photos of the species
  * likeliest to be seen, fetched ahead.
  */
+import { mapWorkerUrl } from "@/lib/mapping/load-map";
 import { loadThumbnail } from "@/lib/redlist/inat-thumbnail";
 import type { ChecklistSpecies } from "./checklist";
 
@@ -23,15 +24,25 @@ export function startOfflineSupport(): void {
   if (!("serviceWorker" in navigator)) return;
   navigator.serviceWorker
     .register(SW_URL, { scope: "/checklist" })
-    .then(() => navigator.serviceWorker.ready)
-    .then((reg) => {
-      const urls = performance
-        .getEntriesByType("resource")
-        .map((e) => e.name)
-        .filter((u) => u.startsWith(`${location.origin}/_next/static/`));
-      reg.active?.postMessage({ type: "keep", urls: ["/checklist", ...urls] });
-    })
+    .then(keepWhatsLoaded)
     .catch(() => {});
+}
+
+/**
+ * Hands the service worker everything this page has loaded so far. Again on
+ * "Save for offline": the map's scripts arrive after the page, and may have
+ * come before the worker was running.
+ */
+export function keepWhatsLoaded(): Promise<void> {
+  if (!("serviceWorker" in navigator)) return Promise.resolve();
+  return navigator.serviceWorker.ready.then((reg) => {
+    const urls = performance
+      .getEntriesByType("resource")
+      .map((e) => e.name)
+      .filter((u) => u.startsWith(`${location.origin}/_next/static/`));
+    // MapLibre's worker: fetched by MapLibre, so not among the page's own loads.
+    reg.active?.postMessage({ type: "keep", urls: ["/checklist", mapWorkerUrl(), ...urls] });
+  });
 }
 
 /** Whether this browser can keep the page itself (a service worker), not just the list. */

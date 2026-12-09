@@ -6,6 +6,7 @@ import {
   parsePhotonResponse,
   savePins,
   searchUrl,
+  radiusForPlace,
   type Place,
 } from "../geocode";
 
@@ -252,5 +253,21 @@ describe("googleMapsSearchUrl", () => {
     expect(new URL(googleMapsSearchUrl("  raudal de Yuruparí  ")).searchParams.get("query")).toBe(
       "raudal de Yuruparí"
     );
+  });
+});
+
+describe("radiusForPlace", () => {
+  const radii = [1, 2, 5, 10, 25, 50, 100] as const;
+  it("gives an address the smallest circle", () => {
+    expect(radiusForPlace({ lat: -26.15, lng: 28.01, kind: "house" }, radii, 10)).toBe(1);
+  });
+  it("sizes a city's circle to its extent", () => {
+    // Cambridge, about 9 × 8 km.
+    expect(radiusForPlace({ lat: 52.2, lng: 0.12, kind: "city", bbox: [0.07, 52.16, 0.19, 52.24] }, radii, 10)).toBe(5);
+    // A big metro: the largest there is.
+    expect(radiusForPlace({ lat: -33.9, lng: 18.4, kind: "city", bbox: [17.5, -34.5, 19.5, -33.0] }, radii, 10)).toBe(100);
+  });
+  it("keeps the fallback for a point with no extent", () => {
+    expect(radiusForPlace({ lat: 0, lng: 0, kind: "peak" }, radii, 10)).toBe(10);
   });
 });

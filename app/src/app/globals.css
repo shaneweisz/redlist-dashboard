@@ -343,12 +343,6 @@ input[type="range"].dual-range-thumb:focus-visible::-moz-range-thumb {
     font-size: 15pt;
     font-weight: 600;
   }
-  .checklist-print h2 {
-    margin-top: 12pt;
-    font-size: 12pt;
-    font-weight: 600;
-  }
-  .checklist-print h2 span,
   .checklist-print h3 span {
     font-weight: 400;
     color: #666;

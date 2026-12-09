@@ -215,3 +215,28 @@ export function savePins(speciesKey: string, places: PinnedPlace[]): boolean {
     return false;
   }
 }
+
+/** OSM kinds that are a single address or building: a garden's worth of circle. */
+const ADDRESS_KINDS = new Set(["house", "building", "residential", "street", "road", "yes", "apartments", "detached", "terrace"]);
+/** OSM kinds that are a protected area, whose boundary is the place. */
+const PARK_KINDS = new Set(["protected_area", "national_park", "nature_reserve"]);
+
+/** Whether a search result is a park or reserve, so its boundary is worth asking for. */
+export const isParkKind = (kind?: string) => !!kind && PARK_KINDS.has(kind);
+
+/**
+ * The circle a search result is asked about with: one that covers a place with
+ * an extent (a city, a suburb), the smallest for an address, else `fallback`.
+ * Picked from `radii` (ascending), the largest when nothing is big enough.
+ */
+export function radiusForPlace<R extends number>(place: Pick<Place, "lat" | "lng" | "kind" | "bbox">, radii: readonly R[], fallback: R): R {
+  if (place.kind && ADDRESS_KINDS.has(place.kind)) return radii[0];
+  if (!place.bbox) return fallback;
+  const [w, s, e, n] = place.bbox;
+  // From the point to the extent's farthest edge: a circle reaching every edge
+  // covers most of a city, whose corners are mostly suburbs and fields anyway.
+  const kmPerLng = 111.32 * Math.cos((place.lat * Math.PI) / 180);
+  // Within a tenth is near enough: a city is no tidy rectangle round its centre.
+  const want = 0.9 * Math.max((n - place.lat) * 111.32, (place.lat - s) * 111.32, (e - place.lng) * kmPerLng, (place.lng - w) * kmPerLng);
+  return radii.find((r) => r >= want) ?? radii[radii.length - 1];
+}
