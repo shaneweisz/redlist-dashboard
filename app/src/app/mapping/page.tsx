@@ -27,7 +27,7 @@ import NearbyView from "./NearbyView";
 import { snapRadiusKm, parseScope } from "@/lib/mapping/nearby-species";
 
 export const metadata: Metadata = {
-  title: "Map",
+  title: "Species Near You",
   description:
     "Protected areas, habitat, forest loss, ecoregions and GBIF sampling effort at any point — and the threatened species with GBIF records nearby, with the threats their Red List assessments cite.",
 };
@@ -51,15 +51,16 @@ export default async function MapPage({
           lat: Number(lat.toFixed(3)),
           lng: Number(lng.toFixed(3)),
           radiusKm: snapRadiusKm(one("r")),
-          scope: parseScope(one("scope")),
+          // No scope in the address is everything — the map's default.
+          scope: one("scope") ? parseScope(one("scope")) : "all",
         }
       : null;
 
   return (
     <div className="flex h-screen flex-col bg-white dark:bg-zinc-900">
-      <MapPageHeader title="Map" />
+      <MapPageHeader title="Species Near You" />
       <div className="min-h-0 flex-1">
-        <NearbyView initial={initial} />
+        <NearbyView initial={initial} nearMe={one("near") === "me"} initialScope={one("scope") ? parseScope(one("scope")) : "all"} />
       </div>
     </div>
   );

@@ -22,6 +22,7 @@ import { TAXON_GROUP_NAMES } from "@/config/taxonomy-groups";
 import { AssessmentSections } from "@/components/redlist/AssessmentSections";
 import TaxaIcon from "@/components/TaxaIcon";
 import { cachedThumbnail, loadThumbnail, type InatThumbnail } from "@/lib/redlist/inat-thumbnail";
+import { useSettledInView } from "@/hooks/useSettledInView";
 import {
   cachedAssessment,
   loadAssessment,
@@ -41,10 +42,10 @@ import {
   NEARBY_STALENESS_NOTE,
   nearbyGbifSiteUrl,
   type NearbyRadiusKm,
-  type NearbyResult,
   type NearbySpecies,
 } from "@/lib/mapping/nearby-species";
 import PhotoCredit from "@/components/PhotoCredit";
+import { useNearbySpeciesResult } from "@/hooks/mapping/useNearbySpeciesResult";
 import {
   CHART_MENU_PANEL_CLASS,
   CHART_SEGMENTED_CLASS,
@@ -313,24 +314,24 @@ function FilterMenu({
  * for a hundred photos to show the twelve on screen is most of a request
  * budget spent on nothing.
  */
-function Thumbnail({ name, taxonGroup }: { name: string; taxonGroup: string }) {
+export function Thumbnail({
+  name,
+  taxonGroup,
+  size = 20,
+  large = false,
+}: {
+  name: string;
+  taxonGroup: string;
+  /** Rendered size in px. */
+  size?: number;
+  /** Use the medium image rather than the 75px square: for a big card. */
+  large?: boolean;
+}) {
   const [image, setImage] = useState<InatThumbnail | undefined>(() => cachedThumbnail(name));
-  const [seen, setSeen] = useState(() => cachedThumbnail(name) !== undefined);
   const box = useRef<HTMLSpanElement | null>(null);
-
-  useEffect(() => {
-    if (seen || !box.current) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((e) => e.isIntersecting)) setSeen(true);
-      },
-      // A little ahead of the scroll, so a row is usually holding its photo by
-      // the time it arrives rather than filling in under the reader.
-      { rootMargin: "200px" }
-    );
-    observer.observe(box.current);
-    return () => observer.disconnect();
-  }, [seen]);
+  // Asked for once the row has stayed near the screen — a flick down a long
+  // list asks for what it stops on, not for every row it passes.
+  const seen = useSettledInView(box, { skip: image !== undefined });
 
   useEffect(() => {
     if (!seen || image !== undefined) return;
@@ -344,16 +345,17 @@ function Thumbnail({ name, taxonGroup }: { name: string; taxonGroup: string }) {
   }, [seen, image, name]);
 
   return (
-    <span ref={box} className="flex h-5 w-5 shrink-0 items-center justify-center">
+    <span ref={box} className="flex shrink-0 items-center justify-center" style={{ width: size, height: size }}>
       {image?.squareUrl ? (
         // A click opens the photo larger (fixed to the viewport, since this
         // row is inside a panel that scrolls and clips), with its credit there.
         <PhotoCredit credit={image.attribution} expandSrc={image.mediumUrl ?? image.squareUrl} caption={<i>{name}</i>}>
           <img
-            src={image.squareUrl}
+            src={large ? (image.mediumUrl ?? image.squareUrl) : image.squareUrl}
             alt=""
             title={name}
-            className="block h-5 w-5 rounded object-cover hover:ring-2 hover:ring-blue-400"
+            style={{ width: size, height: size }}
+            className={`block object-cover hover:ring-2 hover:ring-blue-400 ${size > 24 ? "rounded-lg" : "rounded"}`}
             loading="lazy"
           />
         </PhotoCredit>
@@ -362,7 +364,7 @@ function Thumbnail({ name, taxonGroup }: { name: string; taxonGroup: string }) {
         // a species iNaturalist has no photo of — a grey square that never
         // resolves reads as something broken.
         <span className="text-zinc-300 dark:text-zinc-600">
-          <TaxaIcon taxonId={taxonGroup} size={13} />
+          <TaxaIcon taxonId={taxonGroup} size={Math.round(size * 0.65)} />
         </span>
       )}
     </span>
@@ -370,7 +372,7 @@ function Thumbnail({ name, taxonGroup }: { name: string; taxonGroup: string }) {
 }
 
 /** The panel's one busy indicator, used wherever it waits on a service. */
-function Spinner() {
+export function Spinner() {
   return (
     <span
       className="inline-block w-2.5 h-2.5 rounded-full border border-current border-t-transparent animate-spin"
@@ -385,7 +387,7 @@ function Spinner() {
  * Returns [code, label, what it covers] — the third being the sub-level tags
  * that rolled into it, so the detail is a hover away rather than gone.
  */
-function topThreats(s: NearbySpecies): [string, string, string][] {
+export function topThreats(s: NearbySpecies): [string, string, string][] {
   const byTop = new Map<string, string[]>();
   for (const t of s.threat_tags) {
     const top = t.code.split(".")[0];
@@ -457,57 +459,11 @@ export default function NearbySpeciesPanel({
     [onTogglePick, pickedByKey]
   );
 
-  /**
-   * The answer, tagged with the question it answers.
-   *
-   * Loading isn't state of its own: it's "what I'm holding doesn't match what's
-   * being asked", which the tag makes a comparison rather than a flag to keep in
-   * step. That also settles what the panel shows mid-flight — switching 10 km to
-   * 50 km blanks the old list instead of leaving it up, labelled 50, until the
-   * new one lands.
-   */
-  const [answer, setAnswer] = useState<{ key: string; result?: NearbyResult; error?: string } | null>(null);
-
   /** What this list is of, in the words the header and the footer both use. */
   const subject =
     scope === "threatened" ? "Threatened species" : scope === "assessed" ? "Assessed species" : "Species";
 
-  const key = `${lat},${lng},${area ? area.wkt : radiusKm},${scope},${excludeGbifKey ?? ""}`;
-  const loading = answer?.key !== key;
-  const result = answer?.key === key ? answer.result : undefined;
-  const error = answer?.key === key ? answer.error : undefined;
-
-  useEffect(() => {
-    // A radius switched twice quickly would otherwise be free to land in the
-    // order the network felt like, not the order it was asked in.
-    const controller = new AbortController();
-    // Held for a moment first. The radius is dragged on the map a kilometre at
-    // a time, and asking GBIF to facet a radius search for every frame of that
-    // is dozens of queries to answer the one the reader stops on.
-    const timer = window.setTimeout(() => {
-      const params = new URLSearchParams({ lat: String(lat), lng: String(lng) });
-      // A boundary replaces the radius rather than narrowing it; sending both
-      // would ask GBIF for the part of the park within 10 km of the click.
-      if (area) params.set("geometry", area.wkt);
-      else params.set("radiusKm", String(radiusKm));
-      if (scope !== "threatened") params.set("scope", scope);
-      if (excludeGbifKey) params.set("exclude", excludeGbifKey);
-      fetch(`/api/nearby-species?${params}`, { signal: controller.signal })
-        .then(async (r) => {
-          const body = await r.json();
-          if (!r.ok) throw new Error(body?.error ?? `Request failed (${r.status})`);
-          setAnswer({ key, result: body as NearbyResult });
-        })
-        .catch((e: unknown) => {
-          if (e instanceof DOMException && e.name === "AbortError") return;
-          setAnswer({ key, error: e instanceof Error ? e.message : "Lookup failed" });
-        });
-    }, 300);
-    return () => {
-      window.clearTimeout(timer);
-      controller.abort();
-    };
-  }, [lat, lng, radiusKm, area, scope, excludeGbifKey, key]);
+  const { loading, result, error } = useNearbySpeciesResult({ lat, lng, radiusKm, area, scope, excludeGbifKey });
 
   // A radius that returns no birds should not keep offering a Birds chip, so
   // the row is rebuilt from each answer.

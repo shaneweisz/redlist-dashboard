@@ -111,18 +111,20 @@ export const NEARBY_CATEGORIES = ["CR", "EN", "VU"] as const;
  * matters here", which is why the narrow scope stays the default and the panel
  * says when a list was truncated.
  */
-export const NEARBY_SCOPES = ["threatened", "assessed", "all"] as const;
+export const NEARBY_SCOPES = ["threatened", "assessed", "unassessed", "all"] as const;
 export type NearbyScope = (typeof NEARBY_SCOPES)[number];
 
 export const NEARBY_SCOPE_LABELS: Record<NearbyScope, string> = {
   threatened: "Threatened",
   assessed: "Assessed",
+  unassessed: "Not evaluated",
   all: "All species",
 };
 
 export const NEARBY_SCOPE_HINTS: Record<NearbyScope, string> = {
   threatened: "Critically Endangered, Endangered and Vulnerable species only",
   assessed: "Every species carrying a Red List assessment, whatever its category",
+  unassessed: "Species with GBIF records here but no Red List assessment yet",
   all: "Everything GBIF has records for here, assessed or not",
 };
 
@@ -131,12 +133,16 @@ export const NEARBY_SCOPE_HINTS: Record<NearbyScope, string> = {
  *
  * "Assessed" is spelled out as every category rather than "not NE" because the
  * parameter is a positive filter — and GBIF takes only the short codes, checked
- * against the live API: NE and the long spellings (EXTINCT, LEAST_CONCERN)
- * are accepted and match nothing.
+ * against the live API: the long spellings (EXTINCT, LEAST_CONCERN) are
+ * accepted and match nothing. NE does match, with the CoL checklist key the
+ * facet sends (286,032 records in a 10 km Cape Town circle, December 2026), and
+ * is what "unassessed" narrows on — GBIF's NE is its lagging snapshot, so the
+ * route still drops any species this dashboard holds an assessment for.
  */
 export const NEARBY_SCOPE_CATEGORIES: Record<NearbyScope, readonly string[] | null> = {
   threatened: NEARBY_CATEGORIES,
   assessed: ["CR", "EN", "VU", "NT", "LC", "DD", "EX", "EW"],
+  unassessed: ["NE"],
   all: null,
 };
 
@@ -152,6 +158,33 @@ export function parseScope(value: unknown): NearbyScope {
  * the ceiling here is the panel, which stops being readable long before it.
  */
 export const NEARBY_FACET_LIMIT = 300;
+
+/**
+ * How many species a checklist asks for. A checklist is the whole list, not
+ * the top of it: a 10 km circle in Cape Town holds over 4,000 species with
+ * records, and "the 300 commonest" would leave out exactly the ones worth
+ * ticking. GBIF serves a facet at most 1,000 at a time, so this is five pages,
+ * asked together.
+ */
+export const NEARBY_CHECKLIST_LIMIT = 5000;
+export const GBIF_FACET_PAGE = 1000;
+
+/** `?limit=` on the route: the panel's default, or the checklist's whole list. Nothing in between. */
+export function parseListLimit(value: unknown): number {
+  return String(value) === String(NEARBY_CHECKLIST_LIMIT) ? NEARBY_CHECKLIST_LIMIT : NEARBY_FACET_LIMIT;
+}
+
+/** The facet requests a list of `limit` species takes, one per GBIF page. */
+export function nearbyFacetUrls(
+  opts: NearbyWhere & { categories?: readonly string[] | null; limit: number }
+): string[] {
+  const { limit, ...rest } = opts;
+  const urls: string[] = [];
+  for (let offset = 0; offset < limit; offset += GBIF_FACET_PAGE) {
+    urls.push(nearbyFacetUrl({ ...rest, facetLimit: Math.min(GBIF_FACET_PAGE, limit - offset), facetOffset: offset }));
+  }
+  return urls;
+}
 
 export const NEARBY_STALENESS_NOTE =
   "Found via GBIF's own Red List categories, which lag this dashboard's; categories and threats shown are from the current assessment.";
@@ -474,6 +507,8 @@ export function nearbyFacetUrl(
     /** Undefined means the threatened three; null means no filter at all. */
     categories?: readonly string[] | null;
     facetLimit?: number;
+    /** Where in the facet to start: GBIF pages it 1,000 species at a time. */
+    facetOffset?: number;
   }
 ): string {
   const params = new URLSearchParams({
@@ -486,6 +521,7 @@ export function nearbyFacetUrl(
     hasGeospatialIssue: "false",
     facet: "speciesKey",
     facetLimit: String(opts.facetLimit ?? NEARBY_FACET_LIMIT),
+    ...(opts.facetOffset ? { facetOffset: String(opts.facetOffset) } : {}),
     // Only the facet is wanted; the records themselves are never read.
     limit: "0",
   });

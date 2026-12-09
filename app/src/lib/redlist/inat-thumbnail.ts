@@ -9,15 +9,13 @@
  */
 /** attribution: iNaturalist's credit line for the photo, licence included. */
 export type InatThumbnail = { squareUrl: string | null; mediumUrl: string | null; attribution?: string | null } | null;
+
+const cache = new Map<string, InatThumbnail>();
 /** The matched iNaturalist taxon and its observation count (all quality grades). */
 export type InatTaxonCount = { id: number; observationsCount: number } | null;
-
-/** One lookup answers both: the photo, and the taxon it belongs to. */
-type Entry = { image: InatThumbnail; taxon: InatTaxonCount };
-const NONE: Entry = { image: null, taxon: null };
-
-const cache = new Map<string, Entry>();
-const inFlight = new Map<string, Promise<Entry>>();
+/** iNaturalist's taxon for the name, when the lookup matched one — for linking to its page and its count. */
+const taxa = new Map<string, InatTaxonCount>();
+const inFlight = new Map<string, Promise<InatThumbnail>>();
 
 /**
  * At most a few in the air at once, the rest queued.
@@ -50,17 +48,18 @@ function withLimit<T>(work: () => Promise<T>): Promise<T> {
 
 /** What is already held for this name, if it has been asked for. */
 export function cachedThumbnail(name: string, opts?: { anyRank?: boolean }): InatThumbnail | undefined {
-  return cache.get(opts?.anyRank ? `any:${name}` : name)?.image;
+  return cache.get(opts?.anyRank ? `any:${name}` : name);
 }
 
-/** anyRank: look up a higher taxon (order, class...) rather than a species. */
-export function loadThumbnail(name: string, opts?: { anyRank?: boolean }): Promise<InatThumbnail> {
-  return loadEntry(name, opts).then((e) => e.image);
+/** iNaturalist's taxon id for a species name, once its photo has been looked up. */
+export function cachedInatTaxonId(name: string): number | null | undefined {
+  const t = taxa.get(name);
+  return t === undefined ? undefined : (t?.id ?? null);
 }
 
 /** What is already held for this species' iNaturalist taxon, if it has been asked for. */
 export function cachedInatTaxon(name: string): InatTaxonCount | undefined {
-  return cache.get(name)?.taxon;
+  return taxa.get(name);
 }
 
 /**
@@ -69,10 +68,11 @@ export function cachedInatTaxon(name: string): InatTaxonCount | undefined {
  * null when iNaturalist has no exact match, or could not be reached.
  */
 export function loadInatTaxon(name: string): Promise<InatTaxonCount> {
-  return loadEntry(name).then((e) => e.taxon);
+  return loadThumbnail(name).then(() => taxa.get(name) ?? null);
 }
 
-function loadEntry(name: string, opts?: { anyRank?: boolean }): Promise<Entry> {
+/** anyRank: look up a higher taxon (order, class...) rather than a species. */
+export function loadThumbnail(name: string, opts?: { anyRank?: boolean }): Promise<InatThumbnail> {
   const key = opts?.anyRank ? `any:${name}` : name;
   const held = cache.get(key);
   if (held !== undefined) return Promise.resolve(held);
@@ -80,21 +80,24 @@ function loadEntry(name: string, opts?: { anyRank?: boolean }): Promise<Entry> {
   if (already) return already;
 
   const p = withLimit(() => fetch(`/api/inat/thumbnail?name=${encodeURIComponent(name)}${opts?.anyRank ? "&rank=any" : ""}`))
-    .then((r) => (r.ok ? r.json() : null))
+    .then((r) => (r.ok ? r.json() : { inatDefaultImage: null }))
     .then((body) => {
-      const entry: Entry = {
-        image: (body?.inatDefaultImage ?? null) as InatThumbnail,
-        taxon: (body?.inatTaxon ?? null) as InatTaxonCount,
-      };
-      cache.set(key, entry);
-      return entry;
+      const image = (body?.inatDefaultImage ?? null) as InatThumbnail;
+      taxa.set(
+        key,
+        typeof body?.inatTaxonId === "number"
+          ? { id: body.inatTaxonId, observationsCount: typeof body.inatObservationsCount === "number" ? body.inatObservationsCount : 0 }
+          : null,
+      );
+      cache.set(key, image);
+      return image;
     })
     // A species iNaturalist has no photo for and a request that failed look the
     // same to the reader — an icon — so a failure is cached like an absence
     // rather than retried on every scroll.
     .catch(() => {
-      cache.set(key, NONE);
-      return NONE;
+      cache.set(key, null);
+      return null;
     })
     .finally(() => inFlight.delete(key));
 

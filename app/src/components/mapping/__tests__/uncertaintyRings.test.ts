@@ -97,3 +97,17 @@ describe("buildUncertaintyRings", () => {
     expect(buildUncertaintyRings([noPosition]).features).toHaveLength(0);
   });
 });
+
+import { uncertaintyCoverage, uncertaintyNote } from "@/lib/mapping/occurrence-style";
+
+describe("uncertaintyCoverage / uncertaintyNote", () => {
+  it("counts rings, missing radii and radii too wide to draw, and says so", () => {
+    const c = uncertaintyCoverage([30, 2500, null, 0, 900_000]);
+    expect(c).toEqual({ drawn: 5, ringed: 2, tooWide: 1, largestRing: 2500 });
+    const note = uncertaintyNote(c);
+    expect(note).toMatch(/^2 of 5 drawn records state a radius/);
+    expect(note).toMatch(/1 state one over/);
+    expect(note).toMatch(/nobody recorded/);
+    expect(uncertaintyNote(uncertaintyCoverage([]))).toBe("No records on the map to draw a radius for.");
+  });
+});

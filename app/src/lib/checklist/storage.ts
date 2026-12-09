@@ -1,0 +1,94 @@
+/**
+ * Checklists in this browser's localStorage.
+ *
+ * Each checklist is two entries. The small one — title, place, sightings — is
+ * rewritten on every tick. The expected list, which can be thousands of species
+ * and half a megabyte, sits under a key of its own and is written once: so a
+ * tick doesn't re-serialise it, and listing the checklists (or finding the one
+ * for a place) never has to parse it.
+ *
+ * Takes the Storage it works on, so the tests can hand it a Map-backed one.
+ */
+import type { Checklist, ChecklistPlace, ChecklistSpecies } from "./checklist";
+import { samePlace } from "./checklist";
+
+const PREFIX = "checklist:v1:";
+const EXPECTED = "checklist-expected:v1:";
+
+function readLight(storage: Storage, key: string): Checklist | null {
+  try {
+    const raw = storage.getItem(key);
+    const list = raw ? (JSON.parse(raw) as Checklist) : null;
+    return list && typeof list.id === "string" && list.place ? list : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The whole checklist, its expected list included. */
+export function loadChecklist(storage: Storage, id: string): Checklist | null {
+  const list = readLight(storage, PREFIX + id);
+  if (!list) return null;
+  // An entry from before the split carries its list inline.
+  if (list.expected) return list;
+  try {
+    const raw = storage.getItem(EXPECTED + id);
+    return { ...list, expected: raw ? (JSON.parse(raw) as ChecklistSpecies[]) : null };
+  } catch {
+    return { ...list, expected: null };
+  }
+}
+
+/** Every checklist here, most recently changed first — without their expected lists. */
+export function listChecklists(storage: Storage): Checklist[] {
+  const out: Checklist[] = [];
+  for (let i = 0; i < storage.length; i++) {
+    const key = storage.key(i);
+    if (!key?.startsWith(PREFIX)) continue;
+    const list = readLight(storage, key);
+    if (list) out.push({ ...list, expectedCount: list.expectedCount ?? list.expected?.length, expected: null });
+  }
+  return out.sort((a, b) => b.updated - a.updated);
+}
+
+/** This place's checklist, if one was started here — so the map's button resumes it. */
+export function findByPlace(storage: Storage, place: ChecklistPlace): Checklist | null {
+  const found = listChecklists(storage).find((l) => samePlace(l.place, place));
+  return found ? loadChecklist(storage, found.id) : null;
+}
+
+/**
+ * Saves it, and says whether the sightings were kept. The expected list is
+ * written only when it isn't stored yet; if storage is full it's left out —
+ * it can be fetched again, a morning's ticks can't.
+ */
+export function saveChecklist(storage: Storage, list: Checklist): boolean {
+  const { expected, ...rest } = list;
+  const stored = readLight(storage, PREFIX + list.id);
+  const storedCount = stored?.expectedCount ?? stored?.expected?.length;
+  let expectedCount = storedCount;
+  if (expected && storedCount !== expected.length) {
+    try {
+      storage.setItem(EXPECTED + list.id, JSON.stringify(expected));
+      expectedCount = expected.length;
+    } catch {
+      expectedCount = undefined;
+    }
+  }
+  try {
+    storage.setItem(PREFIX + list.id, JSON.stringify({ ...rest, expected: null, expectedCount }));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function deleteChecklist(storage: Storage, id: string): void {
+  storage.removeItem(PREFIX + id);
+  storage.removeItem(EXPECTED + id);
+}
+
+/** Short and URL-safe; only has to be unique within one browser. */
+export function newChecklistId(random: () => number = Math.random): string {
+  return Array.from({ length: 10 }, () => "abcdefghijkmnpqrstuvwxyz23456789"[Math.floor(random() * 32)]).join("");
+}

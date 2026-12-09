@@ -8,6 +8,10 @@ import {
   encodeNearbySearches,
   decodeNearbySearches,
   nearbyFacetUrl,
+  nearbyFacetUrls,
+  parseListLimit,
+  NEARBY_CHECKLIST_LIMIT,
+  NEARBY_FACET_LIMIT,
   nearbyGbifSiteUrl,
   groupNearbyFeatures,
   NEARBY_SCOPES,
@@ -213,15 +217,18 @@ describe("scopes", () => {
     expect(params(undefined)).toEqual(["CR", "EN", "VU"]);
     expect(params(NEARBY_SCOPE_CATEGORIES.threatened)).toEqual(["CR", "EN", "VU"]);
     expect(params(NEARBY_SCOPE_CATEGORIES.all)).toEqual([]);
-    // Every category but NE, and short codes only — the long spellings and NE
-    // are accepted by GBIF and match nothing (checked against the live API).
+    // Every category but NE, and short codes only — the long spellings are
+    // accepted by GBIF and match nothing (checked against the live API).
     expect(params(NEARBY_SCOPE_CATEGORIES.assessed)).toEqual(["CR", "EN", "VU", "NT", "LC", "DD", "EX", "EW"]);
     expect(NEARBY_SCOPE_CATEGORIES.assessed).not.toContain("NE");
+    // NE does match once the CoL checklist key is sent, which the facet always does.
+    expect(params(NEARBY_SCOPE_CATEGORIES.unassessed)).toEqual(["NE"]);
   });
 
   it("reads a scope from a URL, and falls back to the narrow one", () => {
     expect(parseScope("assessed")).toBe("assessed");
     expect(parseScope("all")).toBe("all");
+    expect(parseScope("unassessed")).toBe("unassessed");
     expect(parseScope("threatened")).toBe("threatened");
     // Anything else is the default, which is the one that spends the facet
     // limit on the species worth seeing.
@@ -266,5 +273,24 @@ describe("snapRadiusKm", () => {
     expect(snapRadiusKm("")).toBe(NEARBY_RADIUS_DEFAULT);
     expect(snapRadiusKm(0)).toBe(NEARBY_RADIUS_DEFAULT);
     expect(snapRadiusKm(-5)).toBe(NEARBY_RADIUS_DEFAULT);
+  });
+});
+
+describe("checklist limit", () => {
+  it("only honours the checklist's own limit", () => {
+    expect(parseListLimit("5000")).toBe(NEARBY_CHECKLIST_LIMIT);
+    expect(parseListLimit("100000")).toBe(NEARBY_FACET_LIMIT);
+    expect(parseListLimit(null)).toBe(NEARBY_FACET_LIMIT);
+  });
+  it("pages the facet a thousand at a time", () => {
+    const urls = nearbyFacetUrls({ lat: 0, lng: 0, radiusKm: 10, categories: null, limit: NEARBY_CHECKLIST_LIMIT }).map((u) => new URL(u).searchParams);
+    expect(urls.map((p) => [p.get("facetOffset"), p.get("facetLimit")])).toEqual([
+      [null, "1000"],
+      ["1000", "1000"],
+      ["2000", "1000"],
+      ["3000", "1000"],
+      ["4000", "1000"],
+    ]);
+    expect(nearbyFacetUrls({ lat: 0, lng: 0, radiusKm: 10, limit: NEARBY_FACET_LIMIT })).toHaveLength(1);
   });
 });
