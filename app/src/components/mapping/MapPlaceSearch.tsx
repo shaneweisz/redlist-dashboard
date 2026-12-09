@@ -25,6 +25,8 @@ interface MapPlaceSearchProps {
    */
   wide?: boolean;
   placeholder?: string;
+  /** Offered on each result: straight to a checklist of that place. */
+  onChecklist?: (place: Place) => Promise<void> | void;
 }
 
 /**
@@ -47,7 +49,10 @@ export default function MapPlaceSearch({
   onPreview,
   wide = false,
   placeholder = "Search for a locality",
+  onChecklist,
 }: MapPlaceSearchProps) {
+  /** The result whose checklist is being made — a park's boundary is looked up first. */
+  const [making, setMaking] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   /** Whether the field is showing, or just the magnifier that opens it. */
   const [opened, setOpen] = useState(false);
@@ -252,23 +257,44 @@ export default function MapPlaceSearch({
           ) : (
             <div onMouseLeave={() => onPreview(null)}>
               {results.map((place) => (
-                <button
+                <div
                   key={place.id}
-                  onClick={() => choose(place)}
-                  onMouseEnter={() => onPreview(place)}
-                  onMouseLeave={() => onPreview(null)}
-                  onFocus={() => onPreview(place)}
-                  onBlur={() => onPreview(null)}
-                  className="block w-full text-left px-2 py-1.5 hover:bg-zinc-50 dark:hover:bg-zinc-700 border-b border-zinc-100 dark:border-zinc-700 last:border-b-0"
+                  className="flex items-center border-b border-zinc-100 dark:border-zinc-700 last:border-b-0"
                 >
-                  <span className="text-zinc-800 dark:text-zinc-100">{place.name}</span>
-                  {place.kind && (
-                    <span className="ml-1 text-[10px] text-zinc-400">{formatKind(place.kind)}</span>
+                  <button
+                    onClick={() => choose(place)}
+                    onMouseEnter={() => onPreview(place)}
+                    onMouseLeave={() => onPreview(null)}
+                    onFocus={() => onPreview(place)}
+                    onBlur={() => onPreview(null)}
+                    className="block min-w-0 flex-1 text-left px-2 py-1.5 hover:bg-zinc-50 dark:hover:bg-zinc-700"
+                  >
+                    <span className="text-zinc-800 dark:text-zinc-100">{place.name}</span>
+                    {place.kind && (
+                      <span className="ml-1 text-[10px] text-zinc-400">{formatKind(place.kind)}</span>
+                    )}
+                    {place.context && (
+                      <span className="block text-[10px] text-zinc-400 truncate">{place.context}</span>
+                    )}
+                  </button>
+                  {onChecklist && (
+                    <button
+                      onClick={async () => {
+                        setMaking(place.id);
+                        try {
+                          await onChecklist(place);
+                        } finally {
+                          setMaking(null);
+                        }
+                      }}
+                      disabled={making !== null}
+                      title={`A checklist of what's recorded in ${place.name}`}
+                      className="mx-1.5 shrink-0 rounded-full border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-800 hover:bg-emerald-100 disabled:opacity-60 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-200"
+                    >
+                      {making === place.id ? "…" : "Checklist"}
+                    </button>
                   )}
-                  {place.context && (
-                    <span className="block text-[10px] text-zinc-400 truncate">{place.context}</span>
-                  )}
-                </button>
+                </div>
               ))}
               <div className="px-2 py-1 text-[9px] text-zinc-400 bg-zinc-50 dark:bg-zinc-900/40">
                 {GEOCODER_ATTRIBUTION}

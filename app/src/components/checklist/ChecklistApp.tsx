@@ -834,7 +834,7 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
           savedAt={list.offline}
           count={all.length}
           here={hereWords}
-          widerCount={hasWider ? (wider ? wider.length : null) : undefined}
+          widerCount={hasWider ? (wider ? all.length + extras.length : null) : undefined}
           saving={saving}
           ready={!!expected && (!hasWider || !!wider)}
           onSave={saveOffline}
@@ -1244,7 +1244,7 @@ function OfflineSheet({
   count: number;
   /** Where the list is of: "within 10 km", "in the area". */
   here: string;
-  /** The 100 km list: undefined when there isn't one, null until it's in. */
+  /** What the list holds at 100 km, as the toggle counts it: undefined when there isn't one, null until it's in. */
   widerCount: number | null | undefined;
   saving: { done: number; of: number } | null;
   ready: boolean;

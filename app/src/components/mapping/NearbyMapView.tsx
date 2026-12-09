@@ -64,6 +64,8 @@ import { uncertaintyCircle } from "@/lib/mapping/georeferences";
 import { nearbyPointFields } from "@/lib/mapping/nearby-point-fields";
 import { ELEVATION_ATTRIBUTION, elevationAt, formatElevation } from "@/lib/mapping/elevation";
 import { GEOCODER_ATTRIBUTION, isParkKind, radiusForPlace, type Place } from "@/lib/mapping/geocode";
+import { checklistHref } from "@/lib/checklist/checklist";
+import { useRouter } from "next/navigation";
 import { geometryForGbif, type GbifGeometry } from "@/lib/mapping/gbif-geometry";
 import { identifyProtectedAreas, type ProtectedArea } from "@/lib/mapping/protected-areas";
 import {
@@ -748,6 +750,36 @@ export default function NearbyMapView({
     },
     [flyTo, askAt, closeCallout, radiusKm]
   );
+  /**
+   * A checklist of a search result, without stopping at the map: a park's own
+   * boundary when WDPA has one at its point, else the circle that fits it.
+   */
+  const router = useRouter();
+  const checklistFor = useCallback(
+    async (place: Place) => {
+      const lat = snapToGrid(place.lat);
+      const lng = snapToGrid(place.lng);
+      const km = radiusForPlace(place, NEARBY_RADII_KM, radiusKm);
+      if (isParkKind(place.kind)) {
+        const d = 0.02;
+        const areas = await identifyProtectedAreas({
+          lng,
+          lat,
+          bounds: [lng - d, lat - d, lng + d, lat + d],
+          width: 400,
+          height: 400,
+          tolerance: 1,
+          maxAllowableOffset: SEARCH_BOUNDARY_OFFSET,
+        }).catch(() => []);
+        for (const site of areas) {
+          const ready = site.geometry && geometryForGbif(site.geometry, { baseUrlBytes: 400, focus: [lng, lat] });
+          if (ready) return router.push(checklistHref({ lat, lng, radiusKm: km, wkt: ready.wkt, scope }, site.name));
+        }
+      }
+      router.push(checklistHref({ lat, lng, radiusKm: km, scope }, place.name));
+    },
+    [radiusKm, scope, router]
+  );
   useEffect(() => {
     const want = parkWanted.current;
     if (!want || !insideArea || insideArea.at.lat !== want.lat || insideArea.at.lng !== want.lng) return;
@@ -1081,6 +1113,7 @@ export default function NearbyMapView({
           <MapPlaceSearch
             wide
             placeholder="Search a place, park or address"
+            onChecklist={checklistFor}
             getCentre={() => {
               const map = mapRef.current;
               if (!map) return undefined;
