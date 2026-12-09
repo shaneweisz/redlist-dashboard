@@ -21,6 +21,7 @@ import {
   placeShape,
   placeSighting,
   moveSighting,
+  reorderSightings,
   type Checklist,
   type ChecklistSpecies,
 } from "../checklist";
@@ -391,3 +392,21 @@ describe("inSections", () => {
   });
 });
 
+describe("reorderSightings", () => {
+  const l = list({ seen: ["A", "B", "C", "D"].map((key, i) => ({ key, at: i })) });
+  it("moves one sighting several places at once, times kept", () => {
+    expect(reorderSightings(l, ["D", "A", "B", "C"], 9).seen).toEqual([
+      { key: "D", at: 3 },
+      { key: "A", at: 0 },
+      { key: "B", at: 1 },
+      { key: "C", at: 2 },
+    ]);
+  });
+  it("leaves sightings that aren't on screen where they are", () => {
+    expect(reorderSightings(l, ["C", "A"], 9).seen.map((s) => s.key)).toEqual(["C", "B", "A", "D"]);
+  });
+  it("changes nothing for the same order, or a key it doesn't know", () => {
+    expect(reorderSightings(l, ["A", "B", "C", "D"], 9)).toBe(l);
+    expect(reorderSightings(l, ["A", "Z"], 9)).toBe(l);
+  });
+});

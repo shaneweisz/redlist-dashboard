@@ -38,6 +38,7 @@ import {
   isTouched,
   widerCentre,
   moveSighting,
+  reorderSightings,
   placeFromParams,
   placeParams,
   shareHref,
@@ -205,6 +206,12 @@ function when(at: number): string {
   });
   // Always with the day: a list kept over a trip has sightings from several.
   return `${d.toLocaleDateString(undefined, { day: "numeric", month: "short" })} ${time}`;
+}
+
+/** A time as a datetime-local input holds it: the phone's own clock, to the minute. */
+function localInput(at: number): string {
+  const d = new Date(at - new Date(at).getTimezoneOffset() * 60_000);
+  return d.toISOString().slice(0, 16);
 }
 
 export default function ChecklistApp({ address }: { address: string }) {
@@ -918,18 +925,7 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
           ))}
         </ul>
       ) : editingOrder ? (
-        <ul className="mt-1 divide-y divide-zinc-100 dark:divide-zinc-800">
-          {seenRows.map((s, i) => (
-            <OrderRow
-              key={s.key}
-              s={s}
-              seen={seenAt.get(s.key)!}
-              first={i === 0}
-              last={i === seenRows.length - 1}
-              onMove={(by) => move(s.key, by)}
-            />
-          ))}
-        </ul>
+        <OrderList rows={seenRows} seenAt={seenAt} onMove={move} onReorder={(order) => change(reorderSightings(list, order, now()))} />
       ) : (
         <>
           {/* What the numbers are: records shared to GBIF from this place — linked, so they can be looked at. */}
@@ -1058,6 +1054,16 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
                       change({
                         ...list,
                         seen: list.seen.map((x) => (x.key === info.key ? { key: x.key, at: x.at } : x)),
+                        updated: now(),
+                      })
+              }
+              onSetWhen={
+                shared
+                  ? undefined
+                  : (at) =>
+                      change({
+                        ...list,
+                        seen: list.seen.map((x) => (x.key === info.key ? { ...x, at } : x)),
                         updated: now(),
                       })
               }
@@ -1235,11 +1241,19 @@ function Row({
           )}
         </span>
       </button>
-      {/* Everything else opens it: the photo larger, what it is, and how to tell it apart. */}
-      <button onClick={onInfo} aria-label={`About ${displayName(s)}`} className="group flex min-w-0 flex-1 items-center gap-3 text-left">
-        <span className="shrink-0 rounded-lg group-hover:opacity-80">
-          <ChecklistPhoto s={s} />
-        </span>
+      {/* The photo opens it: larger, what it is, and how to tell it apart. */}
+      <button onClick={onInfo} aria-label={`About ${displayName(s)}`} className="shrink-0 rounded-lg hover:opacity-80">
+        <ChecklistPhoto s={s} />
+      </button>
+      {/* The name ticks it too — the biggest target in the row is the thing done most. Where
+          there's no ticking (a shared list) it opens it instead. The box above says it to a
+          screen reader, so this one doesn't again. */}
+      <button
+        onClick={onTick ?? onInfo}
+        tabIndex={onTick ? -1 : undefined}
+        aria-hidden={onTick ? true : undefined}
+        className="flex min-w-0 flex-1 items-center gap-3 text-left"
+      >
         <span className="min-w-0 flex-1">
           <span className={`block truncate text-[15px] ${seen ? "font-medium" : ""}`}>{displayName(s)}</span>
           <span className="block truncate text-[12px] text-zinc-500 dark:text-zinc-400">
@@ -1278,6 +1292,7 @@ function SpeciesSheet({
   added,
   onTick,
   onForgetWhere,
+  onSetWhen,
   gbifUrl,
   where,
   onClose,
@@ -1288,12 +1303,16 @@ function SpeciesSheet({
   onTick?: () => void;
   /** Drops where it was ticked: one ticked later, elsewhere, has the wrong place. */
   onForgetWhere?: () => void;
+  /** Changes when it was seen: one ticked later has the wrong time too. */
+  onSetWhen?: (at: number) => void;
   /** This species' records in the place on gbif.org, when it has any. */
   gbifUrl: string | null;
   where: string;
   onClose: () => void;
 }) {
   // Known once the photo lookup has answered; until then, iNaturalist's own search finds it.
+  // No later than now: a sighting can be moved back to when it was made, not ahead.
+  const [openedAt] = useState(() => Date.now());
   const [taxonId, setTaxonId] = useState(() => cachedInatTaxonId(s.name));
   const image = cachedThumbnail(s.name);
   useEffect(() => {
@@ -1395,9 +1414,29 @@ function SpeciesSheet({
               {seen ? `Seen (#${seen.n}) — untick` : "Mark as seen"}
             </button>
           )}
-          {seen?.where && (
+          {seen && (
             <p className="mt-2 text-center text-[12px] tabular-nums text-zinc-500">
-              Ticked {when(seen.at)} at {seen.where.lat.toFixed(5)}, {seen.where.lng.toFixed(5)} · ±{seen.where.acc} m
+              Seen{" "}
+              {onSetWhen ? (
+                <input
+                  type="datetime-local"
+                  aria-label="When it was seen"
+                  value={localInput(seen.at)}
+                  max={localInput(openedAt)}
+                  onChange={(e) => {
+                    const at = new Date(e.target.value).getTime();
+                    if (Number.isFinite(at)) onSetWhen(at);
+                  }}
+                  className="rounded-md border border-zinc-200 bg-transparent px-1.5 py-0.5 text-[12px] text-zinc-700 dark:border-zinc-700 dark:text-zinc-200"
+                />
+              ) : (
+                when(seen.at)
+              )}
+            </p>
+          )}
+          {seen?.where && (
+            <p className="mt-1 text-center text-[12px] tabular-nums text-zinc-500">
+              At {seen.where.lat.toFixed(5)}, {seen.where.lng.toFixed(5)} · ±{seen.where.acc} m
               {onForgetWhere && (
                 <>
                   {" · "}
@@ -1465,42 +1504,149 @@ function PrintSheet({
   );
 }
 
-/** A sighting in "Edit order": where it sits, and arrows to move it. */
-function OrderRow({
-  s,
-  seen,
-  first,
-  last,
+/**
+ * "Edit order": the sightings, each dragged by its handle to where it belongs —
+ * a tick made late, put back where it was seen. The way phones' own lists do
+ * it: hold the grip, the row lifts and follows the finger, the others make
+ * room, and it lands where it's let go. Near the top or bottom of the screen
+ * the page scrolls, so a sighting can go anywhere in a long list.
+ *
+ * Without a pointer: the grip takes the arrow keys, and a screen reader gets
+ * "earlier" and "later" buttons it can reach that the eye doesn't need.
+ */
+function OrderList({
+  rows,
+  seenAt,
   onMove,
+  onReorder,
 }: {
-  s: ChecklistSpecies;
-  seen: { n: number; at: number };
-  first: boolean;
-  last: boolean;
-  onMove: (by: -1 | 1) => void;
+  rows: ChecklistSpecies[];
+  seenAt: Map<string, { n: number; at: number }>;
+  onMove: (key: string, by: -1 | 1) => void;
+  onReorder: (order: string[]) => void;
 }) {
-  const arrow =
-    "flex h-8 w-8 items-center justify-center rounded-full border border-zinc-200 text-zinc-600 hover:bg-zinc-50 disabled:opacity-25 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800";
+  const listRef = useRef<HTMLUListElement>(null);
+  const pointer = useRef({ startY: 0, clientY: 0, frame: 0 });
+  // The row being dragged, how far, and where every row was (page coordinates) when it began.
+  const [drag, setDrag] = useState<{ i: number; dy: number; slots: { top: number; h: number }[] } | null>(null);
+
+  // Where the dragged row would land: past every other row whose middle it has passed.
+  const to = (() => {
+    if (!drag) return -1;
+    const me = drag.slots[drag.i];
+    const mid = me.top + me.h / 2 + drag.dy;
+    let t = 0;
+    drag.slots.forEach((r, k) => {
+      if (k !== drag.i && r.top + r.h / 2 < mid) t++;
+    });
+    return t;
+  })();
+
+  const follow = () => {
+    const p = pointer.current;
+    // Near an edge of the screen, the page scrolls under the finger.
+    const edge = 72;
+    const speed =
+      p.clientY < edge ? -(edge - p.clientY) / 4 : p.clientY > window.innerHeight - edge ? (p.clientY - window.innerHeight + edge) / 4 : 0;
+    if (speed) window.scrollBy(0, speed);
+    setDrag((d) => d && { ...d, dy: p.clientY + window.scrollY - p.startY });
+    p.frame = requestAnimationFrame(follow);
+  };
+
+  const start = (i: number, e: React.PointerEvent) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const slots = [...(listRef.current?.children ?? [])].map((el) => {
+      const r = el.getBoundingClientRect();
+      return { top: r.top + window.scrollY, h: r.height };
+    });
+    pointer.current = { startY: e.clientY + window.scrollY, clientY: e.clientY, frame: requestAnimationFrame(follow) };
+    navigator.vibrate?.(10);
+    setDrag({ i, dy: 0, slots });
+  };
+  const end = () => {
+    cancelAnimationFrame(pointer.current.frame);
+    if (drag && to !== drag.i) {
+      const order = rows.map((r) => r.key);
+      const [key] = order.splice(drag.i, 1);
+      order.splice(to, 0, key);
+      onReorder(order);
+    }
+    setDrag(null);
+  };
+  useEffect(() => () => cancelAnimationFrame(pointer.current.frame), []);
+
+  const lifted = drag ? drag.slots[drag.i].h : 0;
   return (
-    <li className="flex items-center gap-3 py-2">
-      <span className="w-7 shrink-0 text-center text-[13px] font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">
-        #{seen.n}
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-[15px]">{displayName(s)}</span>
-        <span className="block truncate text-[12px] text-zinc-500 dark:text-zinc-400">{when(seen.at)}</span>
-      </span>
-      <button onClick={() => onMove(-1)} disabled={first} aria-label={`Move ${displayName(s)} earlier`} className={arrow}>
-        <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
-          <path strokeLinecap="round" strokeLinejoin="round" d="M6 15l6-6 6 6" />
-        </svg>
-      </button>
-      <button onClick={() => onMove(1)} disabled={last} aria-label={`Move ${displayName(s)} later`} className={arrow}>
-        <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
-          <path strokeLinecap="round" strokeLinejoin="round" d="M6 9l6 6 6-6" />
-        </svg>
-      </button>
-    </li>
+    <ul ref={listRef} className="mt-1 divide-y divide-zinc-100 dark:divide-zinc-800">
+      {rows.map((s, i) => {
+        const seen = seenAt.get(s.key)!;
+        const dragging = drag?.i === i;
+        // The others step aside for it: up if it has passed them going down, down if going up.
+        const shift = !drag || dragging ? 0 : drag.i < i && i <= to ? -lifted : to <= i && i < drag.i ? lifted : 0;
+        const name = displayName(s);
+        return (
+          <li
+            key={s.key}
+            className={`relative flex items-center gap-3 bg-white py-2 dark:bg-zinc-900 ${
+              dragging
+                ? "z-10 rounded-lg shadow-lg ring-1 ring-zinc-200 dark:ring-zinc-700"
+                : drag
+                  ? "transition-transform duration-150"
+                  : ""
+            }`}
+            style={{ transform: `translateY(${dragging ? drag.dy : shift}px)${dragging ? " scale(1.02)" : ""}` }}
+          >
+            <span className="w-7 shrink-0 text-center text-[13px] font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">
+              #{dragging ? seenAt.get(rows[to].key)!.n : seen.n + Math.sign(shift)}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[15px]">{name}</span>
+              <span className="block truncate text-[12px] text-zinc-500 dark:text-zinc-400">{when(seen.at)}</span>
+            </span>
+            <button onClick={() => onMove(s.key, -1)} disabled={i === 0} className="sr-only">
+              Move {name} earlier
+            </button>
+            <button onClick={() => onMove(s.key, 1)} disabled={i === rows.length - 1} className="sr-only">
+              Move {name} later
+            </button>
+            {/* The grip: a thumb-sized target that holds the page still while it's dragged. */}
+            <button
+              aria-label={`Drag to reorder ${name}, or use the arrow keys`}
+              onPointerDown={(e) => start(i, e)}
+              onPointerMove={(e) => {
+                pointer.current.clientY = e.clientY;
+              }}
+              onPointerUp={end}
+              onPointerCancel={end}
+              onKeyDown={(e) => {
+                if (e.key === "ArrowUp" && i > 0) {
+                  e.preventDefault();
+                  onMove(s.key, -1);
+                }
+                if (e.key === "ArrowDown" && i < rows.length - 1) {
+                  e.preventDefault();
+                  onMove(s.key, 1);
+                }
+              }}
+              className={`-mr-2 flex h-11 w-11 shrink-0 touch-none select-none items-center justify-center rounded-lg text-zinc-400 hover:bg-zinc-50 hover:text-zinc-600 dark:hover:bg-zinc-800 ${
+                dragging ? "cursor-grabbing text-zinc-600" : "cursor-grab"
+              }`}
+            >
+              <svg className="h-5 w-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+                {[6, 12, 18].map((y) => (
+                  <g key={y}>
+                    <circle cx="9" cy={y} r="1.6" />
+                    <circle cx="15" cy={y} r="1.6" />
+                  </g>
+                ))}
+              </svg>
+            </button>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 

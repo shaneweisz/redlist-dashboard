@@ -374,6 +374,22 @@ export function moveSighting(
   return { ...list, seen, updated: now };
 }
 
+/**
+ * Puts the sightings on screen into a new order — a drag in "Edit order". Those
+ * not on screen keep their places; the shown ones fill the shown slots in the
+ * order given. Times stay their own, as with moveSighting.
+ */
+export function reorderSightings(list: Checklist, order: string[], now: number): Checklist {
+  const shown = new Set(order);
+  const byKey = new Map(list.seen.map((s) => [s.key, s]));
+  const next = order.filter((k) => byKey.has(k));
+  if (next.length !== order.length) return list;
+  let i = 0;
+  const seen = list.seen.map((s) => (shown.has(s.key) ? byKey.get(next[i++])! : s));
+  if (seen.every((s, j) => s === list.seen[j])) return list;
+  return { ...list, seen, updated: now };
+}
+
 /** A species that wasn't expected, added and ticked in one go. */
 export function addSpecies(list: Checklist, species: ChecklistSpecies, now: number): Checklist {
   const known = list.added.some((a) => a.key === species.key) || list.expected?.some((e) => e.key === species.key);
