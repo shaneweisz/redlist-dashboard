@@ -20,6 +20,7 @@ import { useSettledInView } from "@/hooks/useSettledInView";
 import { NEARBY_SCOPE_LABELS, nearbyGbifSiteUrl, type NearbySpecies } from "@/lib/mapping/nearby-species";
 import { categoryLabel, compactCount, TOP_LEVEL_GROUPS, topLevelGroupName, topLevelGroupOf } from "@/lib/mapping/explore-species";
 import { search } from "@/lib/search-shards/client";
+import type { InatPhoto } from "@/app/api/inat/photos/route";
 import { cachedInatTaxonId, cachedThumbnail, loadThumbnail, type InatThumbnail } from "@/lib/redlist/inat-thumbnail";
 import {
   addSpecies,
@@ -213,6 +214,9 @@ function localInput(at: number): string {
   const d = new Date(at - new Date(at).getTimezoneOffset() * 60_000);
   return d.toISOString().slice(0, 16);
 }
+
+/** iNaturalist's id for a photo, from any size of its URL: .../photos/<id>/medium.jpg. */
+const photoId = (url?: string | null) => Number(url?.match(/\/photos\/(\d+)\//)?.[1]) || null;
 
 export default function ChecklistApp({ address }: { address: string }) {
   const [state, setState] = useState(() => opening(Object.fromEntries(new URLSearchParams(address))));
@@ -1310,9 +1314,9 @@ function SpeciesSheet({
   where: string;
   onClose: () => void;
 }) {
-  // Known once the photo lookup has answered; until then, iNaturalist's own search finds it.
   // No later than now: a sighting can be moved back to when it was made, not ahead.
   const [openedAt] = useState(() => Date.now());
+  // Known once the photo lookup has answered; until then, iNaturalist's own search finds it.
   const [taxonId, setTaxonId] = useState(() => cachedInatTaxonId(s.name));
   const image = cachedThumbnail(s.name);
   useEffect(() => {
@@ -1323,6 +1327,33 @@ function SpeciesSheet({
       live = false;
     };
   }, [taxonId, s.name]);
+  // More of it, from iNaturalist's own picks for the species, once its id is known:
+  // swiped through here rather than on another site. Without a signal, the one photo.
+  const [more, setMore] = useState<InatPhoto[]>([]);
+  useEffect(() => {
+    if (!taxonId) return;
+    let live = true;
+    fetch(`/api/inat/photos?id=${taxonId}`)
+      .then((r) => (r.ok ? r.json() : { photos: [] }))
+      .then((d: { photos: InatPhoto[] }) => {
+        // The first is usually the one already showing: not twice.
+        const shown = photoId(image?.mediumUrl ?? image?.squareUrl);
+        if (live) setMore(d.photos.filter((p) => p.id !== shown));
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+    // The photo already showing is read once, when the others come in.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [taxonId]);
+  const [slide, setSlide] = useState(0);
+  const strip = useRef<HTMLDivElement>(null);
+  const slides = 1 + more.length;
+  const go = (by: -1 | 1) => {
+    const el = strip.current;
+    if (el) el.scrollTo({ left: Math.max(0, Math.min(slides - 1, slide + by)) * el.clientWidth, behavior: "smooth" });
+  };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     document.addEventListener("keydown", onKey);
@@ -1344,15 +1375,64 @@ function SpeciesSheet({
         className="max-h-[90vh] w-full max-w-md overflow-y-auto overflow-x-hidden rounded-t-2xl bg-white pb-[max(1rem,env(safe-area-inset-bottom))] dark:bg-zinc-900 sm:rounded-2xl"
       >
         <div className="relative">
-          {/* The site's usual credit: a faint © in the corner that opens the photographer and licence. */}
-          <PhotoCredit
-            credit={image?.attribution ? `${image.attribution} · iNaturalist` : null}
-            className="!block"
-            iconSize={20}
-            iconAlways
+          {/* Swiped through, one photo a screen wide; each with its own credit, a faint © in its corner. */}
+          <div
+            ref={strip}
+            onScroll={(e) => setSlide(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}
+            className="flex snap-x snap-mandatory overflow-x-auto [scrollbar-width:none]"
           >
-            <ChecklistPhoto s={s} large />
-          </PhotoCredit>
+            <div className="w-full shrink-0 snap-center">
+              <PhotoCredit
+                credit={image?.attribution ? `${image.attribution} · iNaturalist` : null}
+                className="!block"
+                iconSize={20}
+                iconAlways
+              >
+                <ChecklistPhoto s={s} large />
+              </PhotoCredit>
+            </div>
+            {more.map((p) => (
+              <div key={p.id} className="w-full shrink-0 snap-center">
+                <PhotoCredit credit={p.attribution ? `${p.attribution} · iNaturalist` : null} className="!block" iconSize={20} iconAlways>
+                  <span className="block aspect-[4/3] w-full bg-zinc-100 dark:bg-zinc-800">
+                    <img src={p.mediumUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
+                  </span>
+                </PhotoCredit>
+              </div>
+            ))}
+          </div>
+          {slides > 1 && (
+            <>
+              <span className="pointer-events-none absolute bottom-2 left-1/2 flex -translate-x-1/2 gap-1.5" aria-hidden>
+                {Array.from({ length: slides }, (_, i) => (
+                  <span key={i} className={`h-1.5 w-1.5 rounded-full shadow ${i === slide ? "bg-white" : "bg-white/50"}`} />
+                ))}
+              </span>
+              {/* With a mouse there's no swipe: arrows, where there's somewhere to go. */}
+              {slide > 0 && (
+                <button
+                  onClick={() => go(-1)}
+                  aria-label="Previous photo"
+                  className="absolute left-2 top-1/2 hidden -translate-y-1/2 rounded-full bg-black/50 p-1.5 text-white hover:bg-black/70 pointer-fine:block"
+                >
+                  <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M15 6l-6 6 6 6" />
+                  </svg>
+                </button>
+              )}
+              {slide < slides - 1 && (
+                <button
+                  onClick={() => go(1)}
+                  aria-label="Next photo"
+                  className="absolute right-2 top-1/2 hidden -translate-y-1/2 rounded-full bg-black/50 p-1.5 text-white hover:bg-black/70 pointer-fine:block"
+                >
+                  <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M9 6l6 6-6 6" />
+                  </svg>
+                </button>
+              )}
+            </>
+          )}
           <button
             onClick={onClose}
             aria-label="Close"
@@ -1375,8 +1455,8 @@ function SpeciesSheet({
           </div>
           <a href={inatUrl} target="_blank" rel="noopener noreferrer" className={link}>
             <span>
-              Photos &amp; lookalikes
-              <span className="block text-[12px] text-zinc-500">More photos and similar species, on iNaturalist</span>
+              Lookalikes &amp; more photos
+              <span className="block text-[12px] text-zinc-500">Similar species, its range and observations, on iNaturalist</span>
             </span>
             <span aria-hidden>↗</span>
           </a>
