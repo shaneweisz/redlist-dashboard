@@ -110,10 +110,14 @@ export const samePlace = (a: ChecklistPlace, b: ChecklistPlace) =>
  * park evenly whichever point it was searched from; a circle's own centre otherwise.
  */
 export function widerCentre(place: ChecklistPlace): { lat: number; lng: number } {
-  const nums = place.wkt?.match(/-?\d+(?:\.\d+)?/g)?.map(Number) ?? [];
-  if (nums.length < 2) return { lat: place.lat, lng: place.lng };
-  const lngs = nums.filter((_, i) => i % 2 === 0);
-  const lats = nums.filter((_, i) => i % 2 === 1);
+  // Each vertex is "lng lat" (and maybe more), between commas and brackets.
+  const points = (place.wkt ?? "")
+    .split(/[(),]/)
+    .map((v) => v.trim().split(/\s+/).map(Number))
+    .filter((v) => v.length >= 2 && Number.isFinite(v[0]) && Number.isFinite(v[1]));
+  if (!points.length) return { lat: place.lat, lng: place.lng };
+  const lngs = points.map((v) => v[0]);
+  const lats = points.map((v) => v[1]);
   const mid = (v: number[]) => +((Math.min(...v) + Math.max(...v)) / 2).toFixed(4);
   return { lat: mid(lats), lng: mid(lngs) };
 }
@@ -239,9 +243,9 @@ export function homeScreenHref(list: Checklist, maxLength = Infinity): string {
   const known = new Map([...(list.expected ?? []), ...list.added].map((s) => [s.key, s]));
   const seen = list.seen.filter((s) => known.has(s.key));
   if (seen.length) p.set("seen", encodeSightings(seen));
-  // Everything added, ticked or not, and everything seen, so it can be named.
-  const named = new Map([...list.added, ...seen.map((s) => known.get(s.key)!)].map((s) => [s.key, s]));
-  if (named.size) p.set("add", encodeAdded([...named.values()]));
+  // Everything added, ticked or not. Only those: an expected species in it
+  // would open as an added one, and be counted twice.
+  if (list.added.length) p.set("add", encodeAdded(list.added));
   const full = `/checklist?${p}`;
   // A long list's sightings would make an address too long to fetch the manifest by.
   return full.length <= maxLength ? full : bare;

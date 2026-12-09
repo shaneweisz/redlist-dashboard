@@ -34,6 +34,12 @@ self.addEventListener("activate", (event) => {
 
 /** The page asks for what it loaded before this worker was running (the first visit) to be kept. */
 self.addEventListener("message", (event) => {
+  // A photo that failed to show: an opaque answer can't say it was an error,
+  // so the page says so, and the next look asks the host again.
+  if (event.data?.type === "drop" && typeof event.data.url === "string") {
+    event.waitUntil(caches.open(PHOTOS).then((c) => c.delete(event.data.url, { ignoreVary: true })));
+    return;
+  }
   if (event.data?.type !== "keep") return;
   const urls = (event.data.urls || []).filter((u) => typeof u === "string" && sameOrigin(u));
   event.waitUntil(
@@ -95,7 +101,7 @@ async function page(req) {
     const res = await fetch(req);
     // Every /checklist address is the same page — what it shows comes from the
     // address and localStorage, in the browser — so one copy serves them all.
-    if (res.ok) await cache.put("/checklist", res.clone());
+    if (res.ok) await put(cache, "/checklist", res.clone());
     return res;
   } catch (e) {
     const held = await cache.match("/checklist");
@@ -113,10 +119,20 @@ async function kept(name, req, get, max, worthKeeping) {
   if (held) return held;
   const res = await get();
   if ((res.ok || res.type === "opaque") && (!worthKeeping || (await worthKeeping(res.clone())))) {
-    await cache.put(req.url, res.clone());
-    if (max) trim(name, max);
+    // Kept only if there's room: what came from the network is shown either way.
+    if ((await put(cache, req.url, res.clone())) && max) trim(name, max).catch(() => {});
   }
   return res;
+}
+
+/** Kept if the browser has room; whether it was. */
+async function put(cache, url, res) {
+  try {
+    await cache.put(url, res);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 async function hasPhoto(res) {

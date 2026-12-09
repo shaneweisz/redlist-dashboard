@@ -86,7 +86,8 @@ function opening(params: Record<string, string>): {
   const now = Date.now();
   // A phone's home-screen copy opening for the first time, with the list it
   // was added from in its address (homeScreenHref): the owner's own, kept.
-  if (params.keep && params.id && /^[a-z0-9]{6,20}$/.test(params.id)) {
+  // Only there: in a browser, a link with keep in it is someone's list to look at, not to take.
+  if (params.keep && params.id && /^[a-z0-9]{6,20}$/.test(params.id) && isStandalone()) {
     return {
       list: {
         id: params.id,
@@ -198,17 +199,24 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
   // the browser's quota for the one actually taken on holiday.
   useEffect(() => {
     if (shared) return;
+    // The 100 km list is kept only when it's wanted for the trip or in use: fetched
+    // for a search, it would otherwise take a second long list's room per checklist.
+    const keepWider = list.offline || reach === "wider" ? wider : null;
     // What storage said, shown: the write is the external system this effect syncs to.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (isTouched(list)) setSaveFailed(!saveChecklist(window.localStorage, { ...list, expected, truncated, wider }));
+    if (isTouched(list)) setSaveFailed(!saveChecklist(window.localStorage, { ...list, expected, truncated, wider: keepWider }));
     const p = placeParams(list.place);
     p.set("name", list.title);
     setOwnAddress(`id=${list.id}&${p}`);
-    // Added to a home screen, it opens into this checklist, sightings and all.
-    document
-      .querySelector('link[rel="manifest"]')
-      ?.setAttribute("href", `/checklist/manifest?start=${encodeURIComponent(homeScreenHref({ ...list, expected }, MANIFEST_START_MAX))}`);
-  }, [list, shared, expected, truncated, wider]);
+    // Added to a home screen, it opens into this checklist, sightings and all;
+    // the plain manifest again once it's left, so another page doesn't open this one.
+    const manifest = document.querySelector('link[rel="manifest"]');
+    manifest?.setAttribute(
+      "href",
+      `/checklist/manifest?start=${encodeURIComponent(homeScreenHref({ ...list, expected }, MANIFEST_START_MAX))}`,
+    );
+    return () => manifest?.setAttribute("href", "/checklist/manifest");
+  }, [list, shared, expected, truncated, wider, reach]);
 
   const all = useMemo(() => {
     const exp = expected ?? [];
@@ -871,7 +879,11 @@ function ChecklistPhoto({ s, size = 44, large = false }: { s: ChecklistSpecies; 
           src={src}
           alt=""
           loading="lazy"
-          onError={large && !mediumFailed ? () => setMediumFailed(true) : undefined}
+          onError={() => {
+            // Kept by the service worker as a failure it couldn't see: let it go.
+            navigator.serviceWorker?.controller?.postMessage({ type: "drop", url: src });
+            if (large && !mediumFailed) setMediumFailed(true);
+          }}
           className="h-full w-full object-cover"
         />
       ) : (
@@ -1257,7 +1269,7 @@ function PrintSheet({
     <div className="checklist-print">
       <h1>{title}</h1>
       <p className="print-meta">
-        {where} · {rows.length.toLocaleString()} species · printed{" "}
+        {where} · {(rows.length + wider.length).toLocaleString()} species · printed{" "}
         {new Date().toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" })}
       </p>
       {section(rows)}

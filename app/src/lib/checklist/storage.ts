@@ -73,7 +73,9 @@ export function saveChecklist(storage: Storage, list: Checklist): boolean {
   const { expected, wider, ...rest } = list;
   const stored = readLight(storage, PREFIX + list.id);
   const counts = {
-    expectedCount: stored?.expectedCount ?? stored?.expected?.length,
+    // Not an older entry's inline list's length: the entry is rewritten without
+    // it, so it's written on its own below.
+    expectedCount: stored?.expectedCount,
     widerCount: stored?.widerCount,
   };
   const writeLight = () => {
