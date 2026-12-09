@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   addSpecies,
   checklistHref,
+  checklistText,
   checklistRows,
   decodeAdded,
   decodeSightings,
@@ -354,3 +355,16 @@ describe("placeSighting", () => {
     expect(encodeSightings(l.seen)).not.toContain("33.96");
   });
 });
+
+describe("checklistText", () => {
+  it("lists what was seen, in order, with when, and the link last", () => {
+    const l = list({
+      seen: [{ key: "B", at: 2 }, { key: "A", at: 1 }, { key: "GONE", at: 3 }],
+      expected: [species("A", 50, "Aardvark"), species("B", 9)],
+    });
+    expect(checklistText(l, "https://d.org/x", (at) => `t${at}`)).toBe(
+      ["Cape Town: 2 species seen", "", "1. Genus B · t2", "2. Aardvark (Genus A) · t1", "", "https://d.org/x"].join("\n"),
+    );
+  });
+});
+

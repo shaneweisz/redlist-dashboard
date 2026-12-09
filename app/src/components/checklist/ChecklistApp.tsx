@@ -9,7 +9,7 @@
  * The rules (what a place is, how ticks and shared links are encoded) are in
  * lib/checklist; this is the page around them.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Component, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal, flushSync } from "react-dom";
 import Link from "next/link";
 import dynamic from "next/dynamic";
@@ -28,6 +28,7 @@ import {
   decodeAdded,
   decodeSightings,
   defaultTitle,
+  checklistText,
   displayName,
   homeScreenHref,
   isTouched,
@@ -64,6 +65,27 @@ const MANIFEST_START_MAX = 4000;
 
 // MapLibre in its own chunk, after the list: it's the heaviest thing on the page.
 const ChecklistMap = dynamic(() => import("./ChecklistMap"), { ssr: false });
+
+/**
+ * The map, or a line saying it couldn't be drawn: a map that fails (its script
+ * not kept for offline, a phone's WebGL refusing) takes only itself away, not
+ * the checklist under it.
+ */
+class MapOrNote extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    return this.state.failed ? (
+      <p className="flex h-full items-center justify-center px-6 text-center text-[13px] text-zinc-500 dark:text-zinc-400">
+        The map couldn&apos;t load here. The list works as ever.
+      </p>
+    ) : (
+      this.props.children
+    );
+  }
+}
 /** Whether ticks are kept with where they were made (on this device). */
 const LOCATE_KEY = "checklist-record-where";
 
@@ -157,9 +179,8 @@ function when(at: number): string {
     hour: "2-digit",
     minute: "2-digit",
   });
-  return d.toDateString() === new Date().toDateString()
-    ? time
-    : `${d.toLocaleDateString(undefined, { day: "numeric", month: "short" })} ${time}`;
+  // Always with the day: a list kept over a trip has sightings from several.
+  return `${d.toLocaleDateString(undefined, { day: "numeric", month: "short" })} ${time}`;
 }
 
 export default function ChecklistApp({ address }: { address: string }) {
@@ -557,7 +578,9 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
       {mapOpen && (
         <section className="mt-3 overflow-hidden rounded-xl border border-zinc-200 dark:border-zinc-700">
           <div className="relative h-64 bg-zinc-200 dark:bg-zinc-800">
-            <ChecklistMap place={place} widerKm={widerOn ? WIDER_KM : null} you={showMe ? you : null} sightings={mapped} />
+            <MapOrNote>
+              <ChecklistMap place={place} widerKm={widerOn ? WIDER_KM : null} you={showMe ? you : null} sightings={mapped} />
+            </MapOrNote>
           </div>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-[12px] text-zinc-500 dark:text-zinc-400">
             <label className="flex cursor-pointer items-center gap-1.5 text-zinc-700 dark:text-zinc-200">
@@ -661,7 +684,7 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
             onChange={(e) => setQuery(e.target.value)}
             placeholder={shared ? "Search" : "Search, or add a species"}
             aria-label="Search species"
-            className="w-full rounded-full border border-zinc-200 bg-zinc-50 py-2 pl-9 pr-3 text-[15px] outline-none focus:border-zinc-400 focus:bg-white dark:border-zinc-700 dark:bg-zinc-800 dark:focus:border-zinc-500"
+            className="w-full rounded-full border border-zinc-200 bg-zinc-50 py-2 pl-9 pr-3 text-[15px] outline-none focus:border-zinc-400 focus:bg-white dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:focus:border-zinc-500 dark:focus:bg-zinc-900"
           />
         </div>
         <div className="flex items-center gap-2">
@@ -1611,6 +1634,18 @@ function ShareButton({ list, printCount, onPrint }: { list: Checklist; printCoun
     window.setTimeout(() => setDone(null), 2000);
   };
 
+  const copyText = async () => {
+    setOpen(false);
+    const text = checklistText(list, shareHref(window.location.origin, list, true), when);
+    try {
+      await navigator.clipboard.writeText(text);
+      setDone("Copied");
+    } catch {
+      window.prompt("Copy this", text);
+    }
+    window.setTimeout(() => setDone(null), 2000);
+  };
+
   return (
     <div ref={ref} className="relative shrink-0">
       <button
@@ -1636,6 +1671,14 @@ function ShareButton({ list, printCount, onPrint }: { list: Checklist; printCoun
           >
             With my sightings
             <span className="block text-[12px] text-zinc-500">{list.seen.length} seen, in order</span>
+          </button>
+          <button
+            onClick={copyText}
+            disabled={!list.seen.length}
+            className="block w-full px-3 py-2 text-left hover:bg-zinc-50 disabled:opacity-40 dark:hover:bg-zinc-700"
+          >
+            Copy as text
+            <span className="block text-[12px] text-zinc-500">What you&apos;ve seen, to paste anywhere</span>
           </button>
           <div className="my-1 border-t border-zinc-100 dark:border-zinc-700" />
           <button

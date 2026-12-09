@@ -243,6 +243,22 @@ export function shareHref(origin: string, list: Checklist, withSightings: boolea
 }
 
 /**
+ * The sightings as plain text, to paste into a message or a notebook: the
+ * place, then each species seen, in order, with when, and the link to the
+ * list itself last. Only what can be named, as with the link.
+ */
+export function checklistText(list: Checklist, link: string, when: (at: number) => string): string {
+  const known = new Map([...(list.expected ?? []), ...list.added].map((s) => [s.key, s]));
+  const seen = list.seen.filter((s) => known.has(s.key));
+  const lines = seen.map((x, i) => {
+    const s = known.get(x.key)!;
+    const name = s.common?.trim() ? `${s.common.trim()} (${s.name})` : s.name;
+    return `${i + 1}. ${name} · ${when(x.at)}`;
+  });
+  return [`${list.title}: ${seen.length} species seen`, "", ...lines, "", link].join("\n");
+}
+
+/**
  * The address a phone's home-screen copy opens: this checklist, sightings and
  * all, marked as the owner's own (`keep`).
  *

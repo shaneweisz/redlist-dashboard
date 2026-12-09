@@ -19,14 +19,15 @@ export function mapWorkerUrl(): string {
 }
 
 /**
- * With no signal, the worker as a blob of the script the checklist's service
- * worker kept: a page's fetch() is answered from that cache, but a worker
- * started from the URL itself was seen to go to the network and fail, leaving
- * the map blank. Online, the plain URL, as before.
+ * The worker as a blob of its script, fetched as a page fetches anything, so
+ * the checklist's service worker answers it with no signal. A worker started
+ * from the URL itself was seen to skip that cache, go to the network and fail,
+ * leaving the map blank; and a phone with no signal often still says it's
+ * online, so this is done always rather than only when it says it isn't. The
+ * script names no file of its own, so it runs the same from a blob.
  */
-async function offlineSafeWorkerUrl(): Promise<string> {
+async function workerBlobUrl(): Promise<string> {
   const url = mapWorkerUrl();
-  if (navigator.onLine) return url;
   try {
     const res = await fetch(url);
     if (!res.ok) return url;
@@ -63,7 +64,7 @@ export async function loadMapGL() {
     import("maplibre-gl"),
     import("react-map-gl/maplibre"),
   ]);
-  maplibre.setWorkerUrl(await offlineSafeWorkerUrl());
+  maplibre.setWorkerUrl(await workerBlobUrl());
   const Map = reactMapGL.Map;
 
   function SingleWorldMap({ ref, onLoad, onResize, minZoom, ...props }: MapProps & { ref?: Ref<MapRef> }) {
