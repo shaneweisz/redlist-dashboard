@@ -1071,7 +1071,6 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
                         updated: now(),
                       })
               }
-              gbifUrl={!info.records || info.key.startsWith("name:") ? null : gbifUrl(info.key, wide)}
               where={wide ? `within ${WIDER_KM} km` : hereWords}
               onClose={closeInfo}
             />
@@ -1284,11 +1283,9 @@ function Row({
 }
 
 /**
- * What a species is, and where to go to tell it apart — opened from its photo.
- *
- * Identification is iNaturalist's: its taxon page has the photos people
- * actually took, the range, and a "similar species" tab of what it's mistaken
- * for, which is the question in the field. The map of its records here is ours.
+ * What a species is — opened from its photo: iNaturalist's photos of it to
+ * swipe through, what it is, how often it's recorded here, and the sighting.
+ * Kept to what's useful with the phone in one hand; no links out.
  */
 function SpeciesSheet({
   s,
@@ -1297,7 +1294,6 @@ function SpeciesSheet({
   onTick,
   onForgetWhere,
   onSetWhen,
-  gbifUrl,
   where,
   onClose,
 }: {
@@ -1309,8 +1305,6 @@ function SpeciesSheet({
   onForgetWhere?: () => void;
   /** Changes when it was seen: one ticked later has the wrong time too. */
   onSetWhen?: (at: number) => void;
-  /** This species' records in the place on gbif.org, when it has any. */
-  gbifUrl: string | null;
   where: string;
   onClose: () => void;
 }) {
@@ -1359,12 +1353,6 @@ function SpeciesSheet({
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [onClose]);
-
-  const inatUrl = taxonId
-    ? `https://www.inaturalist.org/taxa/${taxonId}`
-    : `https://www.inaturalist.org/taxa/search?q=${encodeURIComponent(s.name)}`;
-  const link =
-    "flex items-center justify-between rounded-xl border border-zinc-200 px-3.5 py-2.5 text-[14px] hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-800";
 
   return (
     <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/40 sm:items-center" onClick={onClose}>
@@ -1450,35 +1438,9 @@ function SpeciesSheet({
               {s.common && <i>{s.name}</i>}
               {s.common && " · "}
               {categoryLabel(s.category)}
-              {added && !s.records ? " · added" : ""}
+              {s.records ? ` · ${s.records.toLocaleString()} GBIF record${s.records === 1 ? "" : "s"} ${where}` : added ? " · added" : ""}
             </p>
           </div>
-          <a href={inatUrl} target="_blank" rel="noopener noreferrer" className={link}>
-            <span>
-              Lookalikes &amp; more photos
-              <span className="block text-[12px] text-zinc-500">Similar species, its range and observations, on iNaturalist</span>
-            </span>
-            <span aria-hidden>↗</span>
-          </a>
-          {gbifUrl && (
-            <a href={gbifUrl} target="_blank" rel="noopener noreferrer" className={link}>
-              <span>
-                {s.records.toLocaleString()} GBIF record
-                {s.records === 1 ? "" : "s"} {where}
-                <span className="block text-[12px] text-zinc-500">The observations and specimens behind it, on GBIF</span>
-              </span>
-              <span aria-hidden>↗</span>
-            </a>
-          )}
-          {!s.key.startsWith("name:") && (
-            <a href={`/mapping/${encodeURIComponent(s.key)}`} target="_blank" rel="noopener noreferrer" className={link}>
-              <span>
-                Where it&apos;s been recorded
-                <span className="block text-[12px] text-zinc-500">All its records, on this site&apos;s map</span>
-              </span>
-              <span aria-hidden>↗</span>
-            </a>
-          )}
           {onTick && (
             <button
               onClick={() => {
