@@ -2,8 +2,9 @@
 
 /**
  * A species checklist: everything with GBIF records at a place, to tick off as
- * it's seen. Built for a phone on holiday — one column, big rows, a tick is a
- * single tap anywhere on the row, and the order things were seen in is kept.
+ * it's seen. Built for a phone on holiday, and laid out like a paper list — one
+ * column, a square box on the left of each species to tick it (the rest of the
+ * row opens the species), and the order things were seen in kept.
  *
  * The rules (what a place is, how ticks and shared links are encoded) are in
  * lib/checklist; this is the page around them.
@@ -593,9 +594,9 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
           {/* What the numbers are: records shared to GBIF from this place — linked, so they can be looked at. */}
           <div
             hidden={rows.length === 0}
-            className="mt-2 flex items-center gap-3 pr-9 text-[11px] font-medium uppercase tracking-wide text-zinc-400 dark:text-zinc-500"
+            className="mt-2 flex items-center gap-3 text-[11px] font-medium uppercase tracking-wide text-zinc-400 dark:text-zinc-500"
           >
-            <span className="flex-1 pl-14">Species</span>
+            <span className="flex-1 pl-24">Species</span>
             <a
               href={gbifUrl()}
               target="_blank"
@@ -843,18 +844,32 @@ function Row({
 }) {
   return (
     // Thousands of rows: the browser lays out only the ones near the screen.
-    <li className="flex items-center gap-3 py-2" style={{ contentVisibility: "auto", containIntrinsicSize: "auto 60px" }}>
-      {/* The photo opens what it is and how to tell it apart; the rest of the row ticks it. */}
-      <button onClick={onInfo} aria-label={`About ${displayName(s)}`} className="shrink-0 rounded-lg hover:opacity-80">
-        <ChecklistPhoto s={s} />
-      </button>
+    <li className="flex items-center gap-2 py-2" style={{ contentVisibility: "auto", containIntrinsicSize: "auto 60px" }}>
+      {/* The box ticks it — a paper checklist's square, with a thumb-sized target around it. */}
       <button
         onClick={onTick}
         disabled={!onTick}
         aria-pressed={!!seen}
         aria-label={`${displayName(s)}: ${seen ? "seen" : "not seen"}`}
-        className="flex min-w-0 flex-1 items-center gap-3 text-left disabled:cursor-default"
+        className="-ml-2 flex h-10 w-10 shrink-0 items-center justify-center disabled:cursor-default"
       >
+        <span
+          className={`flex h-[22px] w-[22px] items-center justify-center rounded-[5px] border-2 transition-colors ${
+            seen ? "border-emerald-600 bg-emerald-600 text-white" : "border-zinc-400 dark:border-zinc-500"
+          }`}
+        >
+          {seen && (
+            <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3.5} aria-hidden>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+            </svg>
+          )}
+        </span>
+      </button>
+      {/* Everything else opens it: the photo larger, what it is, and how to tell it apart. */}
+      <button onClick={onInfo} aria-label={`About ${displayName(s)}`} className="group flex min-w-0 flex-1 items-center gap-3 text-left">
+        <span className="shrink-0 rounded-lg group-hover:opacity-80">
+          <ChecklistPhoto s={s} />
+        </span>
         <span className="min-w-0 flex-1">
           <span className={`block truncate text-[15px] ${seen ? "font-medium" : ""}`}>{displayName(s)}</span>
           <span className="block truncate text-[12px] text-zinc-500 dark:text-zinc-400">
@@ -872,17 +887,6 @@ function Row({
         {/* Under the list's "GBIF records" heading. */}
         <span className="w-12 shrink-0 text-right text-[13px] tabular-nums text-zinc-500 dark:text-zinc-400">
           {s.records ? compactCount(s.records) : "–"}
-        </span>
-        <span
-          className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-[1.5px] transition-colors ${
-            seen ? "border-emerald-600 bg-emerald-600 text-white" : "border-zinc-300 dark:border-zinc-600"
-          }`}
-        >
-          {seen && (
-            <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3} aria-hidden>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-            </svg>
-          )}
         </span>
       </button>
     </li>
@@ -1079,8 +1083,8 @@ function WiderSection({
           <p className="py-4 text-[13px] text-zinc-500">Nothing more within {WIDER_KM} km — this list has it all.</p>
         ) : (
           <>
-            <div className="mt-1 flex items-center gap-3 pr-9 text-[11px] font-medium uppercase tracking-wide text-zinc-400 dark:text-zinc-500">
-              <span className="flex-1 pl-14">Tick one to add it</span>
+            <div className="mt-1 flex items-center gap-3 text-[11px] font-medium uppercase tracking-wide text-zinc-400 dark:text-zinc-500">
+              <span className="flex-1 pl-24">Tick one to add it</span>
               <a
                 href={gbifUrl}
                 target="_blank"
