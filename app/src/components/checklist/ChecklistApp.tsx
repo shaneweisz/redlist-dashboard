@@ -34,6 +34,7 @@ import {
   displayName,
   inSections,
   lacksTaxonomy,
+  FEW_RECORDS,
   rarelyRecorded,
   type ChecklistGrouping,
   homeScreenHref,
@@ -131,8 +132,6 @@ const pill = (on = false) =>
 
 /** How the list was last grouped, kept across lists: it's a way of reading, not a property of one. */
 const GROUPING_KEY = "checklist-grouping";
-/** "1" while species recorded only once or twice here are hidden, on every list. */
-const HIDE_RARE_KEY = "checklist-hide-rare";
 
 /** A share link's "made" date ("2026-12-09"), if it's one. */
 function madeOn(value?: string): number | undefined {
@@ -383,12 +382,6 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
   const [show, setShow] = useState<"all" | "unseen" | "seen">("all");
   const [sort, setSort] = useState<ChecklistSort>("records");
   const [group, setGroup] = useState<string | null>(null);
-  const [hideRare, setHideRareState] = useState(() => window.localStorage.getItem(HIDE_RARE_KEY) === "1");
-  const setHideRare = (on: boolean) => {
-    if (on) window.localStorage.setItem(HIDE_RARE_KEY, "1");
-    else window.localStorage.removeItem(HIDE_RARE_KEY);
-    setHideRareState(on);
-  };
 
   // What the 100 km list adds to this one.
   const extras = useMemo(() => {
@@ -422,19 +415,11 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
   const groupTest = group ? (s: ChecklistSpecies) => topLevelGroupOf(s.taxonGroup) === group : undefined;
   /** The rows of the list: at 100 km the extras in among the rest, all by their 100 km counts. */
   const rows = useMemo(
-    () => checklistRows(listed, list.seen, { query, show, sort, group: groupTest, hideRare }),
+    () => checklistRows(listed, list.seen, { query, show, sort, group: groupTest }),
     // groupTest is group, as a function.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [listed, list.seen, query, show, sort, group, hideRare],
+    [listed, list.seen, query, show, sort, group],
   );
-  /** How many in view are recorded only once or twice here and not yet seen: faded, or hidden. A search shows them all. */
-  const rareCount = useMemo(() => {
-    if (query.trim()) return 0;
-    const seenKeys = new Set(list.seen.map((x) => x.key));
-    return listed.filter((s) => rarelyRecorded(s) && !seenKeys.has(s.key) && show !== "seen" && (!groupTest || groupTest(s))).length;
-    // groupTest is group, as a function.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [listed, list.seen, query, show, group]);
   /** The rows in headed sections, when grouped; for print, by broad group when they aren't. */
   const sectionsBy = (by: Exclude<ChecklistGrouping, "none">) =>
     by === "group"
@@ -968,20 +953,6 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
         />
       ) : (
         <>
-          {/* One or two records is where most mistakes are (a misidentification, a captive animal, a wrong
-              place), and plenty of real but little-recorded species too: faded, so neither is lost. */}
-          {rareCount > 0 && (
-            <p className="mt-2 text-[12px] text-zinc-500 dark:text-zinc-400">
-              {rareCount.toLocaleString()} species recorded only once or twice {areaWords}{" "}
-              {rareCount === 1 ? "is" : "are"} {hideRare ? "hidden." : "faded: some may be mistakes."}{" "}
-              <button
-                onClick={() => setHideRare(!hideRare)}
-                className="font-medium text-emerald-700 underline-offset-2 hover:underline dark:text-emerald-400"
-              >
-                {hideRare ? "Show them" : "Hide them"}
-              </button>
-            </p>
-          )}
           {/* What the numbers are: records shared to GBIF from this place — linked, so they can be looked at. */}
           <div
             hidden={rows.length === 0}
@@ -1248,7 +1219,7 @@ function Row({
   onTick?: () => void;
   onInfo: () => void;
 }) {
-  // Recorded only once or twice here, and not seen yet: maybe a mistake, maybe just little recorded.
+  // Recorded here only a few times, and not seen yet: maybe a mistake, maybe just little recorded.
   const faded = !seen && rarelyRecorded(s);
   return (
     // Thousands of rows: the browser lays out only the ones near the screen.
@@ -1309,7 +1280,10 @@ function Row({
           </span>
         </span>
         {/* Under the list's "GBIF records" heading, of the area it names. */}
-        <span className="w-12 shrink-0 text-right text-[13px] tabular-nums text-zinc-500 dark:text-zinc-400">
+        <span
+          title={faded ? `Only ${FEW_RECORDS} or fewer GBIF records here: may be a mistake, or just little recorded` : undefined}
+          className="w-12 shrink-0 text-right text-[13px] tabular-nums text-zinc-500 dark:text-zinc-400"
+        >
           {s.records ? compactCount(s.records) : "–"}
         </span>
       </button>
@@ -1454,6 +1428,12 @@ function SpeciesSheet({ s, added, where, onClose }: { s: ChecklistSpecies; added
               {categoryLabel(s.category)}
               {s.records ? ` · ${s.records.toLocaleString()} GBIF record${s.records === 1 ? "" : "s"} ${where}` : added ? " · added" : ""}
             </p>
+            {/* Why its row is faded: a few records is where most mistakes are, and plenty of real species too. */}
+            {rarelyRecorded(s) && (
+              <p className="mt-1 text-[13px] text-zinc-500 dark:text-zinc-400">
+                So few records: possibly a misidentification or an error in location, or just rarely recorded.
+              </p>
+            )}
           </div>
         </div>
       </div>

@@ -191,18 +191,11 @@ describe("checklistRows", () => {
     expect(keys(checklistRows(all, seen, { sort: "records", query: "aard" }))).toEqual(["B"]);
     expect(keys(checklistRows(all, seen, { sort: "records", group: (s) => s.taxonGroup === "Plantae" }))).toEqual(["C"]);
   });
-  it("hides the rarely recorded when asked, but not what's been seen or searched for", () => {
-    const few = [species("A", 10, "Zebra"), species("B", 2, "Nile Monitor"), species("C", 1, "Oystercatcher"), species("D", 0, "Added")];
-    const seenC = [{ key: "C", at: 1 }];
-    expect(keys(checklistRows(few, seenC, { sort: "records" }))).toEqual(["A", "B", "C", "D"]);
-    expect(keys(checklistRows(few, seenC, { sort: "records", hideRare: true }))).toEqual(["A", "C", "D"]);
-    expect(keys(checklistRows(few, seenC, { sort: "records", hideRare: true, query: "nile" }))).toEqual(["B"]);
-  });
 });
 
 describe("rarelyRecorded", () => {
-  it("is one or two records, not none (added by hand) and not three", () => {
-    expect([0, 1, 2, 3].map((records) => rarelyRecorded({ records }))).toEqual([false, true, true, false]);
+  it("is one to three records, not none (added by hand) and not four", () => {
+    expect([0, 1, 2, 3, 4].map((records) => rarelyRecorded({ records }))).toEqual([false, true, true, true, false]);
   });
 });
 
