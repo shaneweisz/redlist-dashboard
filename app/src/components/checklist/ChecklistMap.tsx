@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { MapRef } from "react-map-gl/maplibre";
-import { Layer, MapGL, Source } from "@/components/mapping/map-gl";
+import { Layer, MapGL, MapPopup, Source } from "@/components/mapping/map-gl";
 import { BASEMAP_STYLES } from "@/lib/mapping/basemaps";
 import { circleRing, placeShape, widerCentre, type ChecklistPlace, type Fix } from "@/lib/checklist/checklist";
 
@@ -122,6 +122,9 @@ export default function ChecklistMap({
     map.current?.fitBounds(bounds, { padding: 20, duration: 400 });
   }, [bounds]);
 
+  // A tapped sighting, named.
+  const [picked, setPicked] = useState<{ n: number; name: string; lng: number; lat: number } | null>(null);
+
   // The kept picture, if there is one.
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   useEffect(() => {
@@ -173,6 +176,15 @@ export default function ChecklistMap({
         initialViewState={{ bounds, fitBoundsOptions: { padding: 20 } }}
         onLoad={() => map.current?.fitBounds(bounds, { padding: 20, duration: 0 })}
         onIdle={takeSnapshot}
+        interactiveLayerIds={["cl-seen-dots"]}
+        onClick={(e) => {
+          const f = e.features?.[0];
+          setPicked(
+            f && f.geometry.type === "Point"
+              ? { n: f.properties.n, name: f.properties.name, lng: f.geometry.coordinates[0], lat: f.geometry.coordinates[1] }
+              : null,
+          );
+        }}
         onError={(e) => {
           if ((e as { sourceId?: string }).sourceId?.startsWith("basemap")) tileFailed.current = true;
         }}
@@ -219,6 +231,13 @@ export default function ChecklistMap({
               paint={{ "circle-radius": 6, "circle-color": YOU, "circle-stroke-color": "#ffffff", "circle-stroke-width": 2 }}
             />
           </Source>
+        )}
+        {picked && (
+          <MapPopup longitude={picked.lng} latitude={picked.lat} offset={8} closeButton={false} closeOnClick={false}>
+            <span className="text-[12px] text-zinc-800">
+              <span className="font-semibold text-emerald-700">#{picked.n}</span> {picked.name}
+            </span>
+          </MapPopup>
         )}
       </MapGL>
       {!online && !snapshot && (
