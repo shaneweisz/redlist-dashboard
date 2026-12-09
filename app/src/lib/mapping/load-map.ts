@@ -10,6 +10,15 @@ export function worldFillingMinZoom(width: number): number {
 }
 
 /**
+ * Where the bundler put MapLibre's worker (see below). Also handed to the
+ * checklist's service worker to keep: MapLibre fetches it itself, so it never
+ * shows among the page's own loads, and without it a map offline is blank.
+ */
+export function mapWorkerUrl(): string {
+  return new URL("maplibre-gl/dist/maplibre-gl-worker.mjs", import.meta.url).toString();
+}
+
+/**
  * react-map-gl's <Map>, loaded only after MapLibre knows where its worker is.
  *
  * MapLibre 6 ships its web worker as a separate file and finds it relative to
@@ -35,7 +44,7 @@ export async function loadMapGL() {
     import("maplibre-gl"),
     import("react-map-gl/maplibre"),
   ]);
-  maplibre.setWorkerUrl(new URL("maplibre-gl/dist/maplibre-gl-worker.mjs", import.meta.url).toString());
+  maplibre.setWorkerUrl(mapWorkerUrl());
   const Map = reactMapGL.Map;
 
   function SingleWorldMap({ ref, onLoad, onResize, minZoom, ...props }: MapProps & { ref?: Ref<MapRef> }) {

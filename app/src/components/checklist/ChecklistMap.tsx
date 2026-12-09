@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import type { MapRef } from "react-map-gl/maplibre";
 import { Layer, MapGL, Source } from "@/components/mapping/map-gl";
 import { BASEMAP_STYLES } from "@/lib/mapping/basemaps";
@@ -19,8 +19,8 @@ const YOU = "#2563eb";
 /**
  * The checklist's place from above: its outline over satellite imagery, the
  * 100 km circle when that's what the list is of, where you are, and where
- * each species was ticked. Loaded only when opened — MapLibre is the heaviest
- * thing on the page, and most visits never look.
+ * each species was ticked. Loaded in its own chunk, after the list: MapLibre
+ * is the heaviest thing on the page.
  */
 export default function ChecklistMap({
   place,
@@ -69,6 +69,12 @@ export default function ChecklistMap({
           }
         : null,
     [you],
+  );
+
+  const online = useSyncExternalStore(
+    onConnectionChange,
+    () => navigator.onLine,
+    () => true,
   );
 
   // And framed again when that changes — the 10 km | 100 km toggle.
@@ -123,9 +129,25 @@ export default function ChecklistMap({
           </Source>
         )}
       </MapGL>
+      {!online && (
+        // The imagery isn't kept offline (it's Esri's, and a 10 km area at every zoom is far more than a phone wants
+        // to hold); the outline, you and your sightings are drawn without it.
+        <span className="pointer-events-none absolute left-1/2 top-2 -translate-x-1/2 rounded-full bg-white/90 px-2.5 py-0.5 text-[11px] text-zinc-600 shadow-sm">
+          No imagery without a signal
+        </span>
+      )}
       <span className="pointer-events-none absolute bottom-0.5 right-1 text-[9px] text-white/80 drop-shadow">
         Imagery © Esri · MapLibre
       </span>
     </>
   );
+}
+
+function onConnectionChange(changed: () => void) {
+  window.addEventListener("online", changed);
+  window.addEventListener("offline", changed);
+  return () => {
+    window.removeEventListener("online", changed);
+    window.removeEventListener("offline", changed);
+  };
 }

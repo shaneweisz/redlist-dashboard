@@ -52,6 +52,7 @@ import {
   isStandalone,
   OFFLINE_PHOTOS,
   photosToSave,
+  keepWhatsLoaded,
   savePhotos,
   startOfflineSupport,
 } from "@/lib/checklist/offline";
@@ -61,7 +62,7 @@ const WIDER_KM = 100;
 /** Past this, a home-screen copy opens with the checklist's id and place only — an address any host will take. */
 const MANIFEST_START_MAX = 4000;
 
-// MapLibre only when the map is opened: it's the heaviest thing the page could load.
+// MapLibre in its own chunk, after the list: it's the heaviest thing on the page.
 const ChecklistMap = dynamic(() => import("./ChecklistMap"), { ssr: false });
 /** Whether ticks are kept with where they were made (on this device). */
 const LOCATE_KEY = "checklist-record-where";
@@ -197,7 +198,8 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
   const [saving, setSaving] = useState<{ done: number; of: number } | null>(null);
   // Open, or saved for offline: the 100 km list is fetched for it, so both go on the trip.
   const [offlineOpen, setOfflineOpen] = useState(false);
-  const [mapOpen, setMapOpen] = useState(false);
+  // Open from the start: where the list is of is the first thing to see.
+  const [mapOpen, setMapOpen] = useState(true);
   // Two choices, both off until made: where you are on the map ("Show me"),
   // and where each tick is made, kept with it ("Save where I tick"). Apart,
   // since a tick is often one forgotten at the time and made later, elsewhere.
@@ -404,6 +406,7 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
   const saveOffline = (withPhotos: boolean) => {
     if (!expected) return;
     askToKeepStorage();
+    keepWhatsLoaded().catch(() => {});
     change({ ...list, offline: now() });
     if (!withPhotos) return;
     const species = photosToSave(expected, [...list.added, ...list.seen.flatMap((x) => all.find((s) => s.key === x.key) ?? [])]);
@@ -568,9 +571,6 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
                 Save where I tick
               </label>
             )}
-            <Link href={`/mapping?${placeParams({ ...place, wkt: undefined })}`} className="ml-auto hover:underline">
-              Explore the map →
-            </Link>
             {locating && (locateFailed || !you) && <p className="w-full text-amber-700">{locateFailed ?? "Finding you…"}</p>}
             {recording && (
               <p className="w-full text-[11px] text-zinc-400">
