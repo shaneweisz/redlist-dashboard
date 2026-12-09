@@ -572,7 +572,7 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
   const closeInfo = useCallback(() => setInfo(null), []);
   // Reordering the sightings: their order on its own, nothing else in the way.
   const [ordering, setOrdering] = useState(false);
-  const editingOrder = ordering && !shared && shownSeen.length > 1;
+  const editingOrder = ordering && !shared && shownSeen.length > 0;
   const move = (key: string, by: -1 | 1) => change(moveSighting(list, key, by, now(), (k) => seenAt.has(k)));
   const seenRows = useMemo(() => checklistRows(all, list.seen, { show: "seen", sort: "seen" }), [all, list.seen]);
   const keepCopy = () => {
@@ -755,7 +755,7 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
             {recording && (
               <p className="w-full text-[11px] text-zinc-400">
                 Each tick keeps where you were when you made it, on this phone only — not in links you share. Ticked one later, somewhere
-                else? Open it and remove the location.
+                else? Remove its location in Edit sightings.
               </p>
             )}
           </div>
@@ -802,7 +802,7 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
               />
             </span>
           )}
-          {!shared && shownSeen.length > 1 && (
+          {!shared && shownSeen.length > 0 && (
             <button
               onClick={() => setOrdering((o) => !o)}
               aria-pressed={editingOrder}
@@ -812,7 +812,7 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
                   : "text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950"
               }`}
             >
-              {editingOrder ? "Done" : "Edit order"}
+              {editingOrder ? "Done" : "Edit sightings"}
             </button>
           )}
         </div>
@@ -929,7 +929,16 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
           ))}
         </ul>
       ) : editingOrder ? (
-        <OrderList rows={seenRows} seenAt={seenAt} onMove={move} onReorder={(order) => change(reorderSightings(list, order, now()))} />
+        <OrderList
+          rows={seenRows}
+          seenAt={seenAt}
+          onMove={move}
+          onReorder={(order) => change(reorderSightings(list, order, now()))}
+          onSetWhen={(key, at) => change({ ...list, seen: list.seen.map((x) => (x.key === key ? { ...x, at } : x)), updated: now() })}
+          onForgetWhere={(key) =>
+            change({ ...list, seen: list.seen.map((x) => (x.key === key ? { key: x.key, at: x.at } : x)), updated: now() })
+          }
+        />
       ) : (
         <>
           {/* What the numbers are: records shared to GBIF from this place — linked, so they can be looked at. */}
@@ -1046,34 +1055,7 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
           const fromWider = !all.some((s) => s.key === info.key);
           const wide = widerOn || fromWider;
           return (
-            <SpeciesSheet
-              s={info}
-              seen={seenAt.get(info.key)}
-              added={addedKeys.has(info.key)}
-              onTick={shared ? undefined : fromWider ? () => tickWider(info) : () => tick(info.key)}
-              onForgetWhere={
-                shared
-                  ? undefined
-                  : () =>
-                      change({
-                        ...list,
-                        seen: list.seen.map((x) => (x.key === info.key ? { key: x.key, at: x.at } : x)),
-                        updated: now(),
-                      })
-              }
-              onSetWhen={
-                shared
-                  ? undefined
-                  : (at) =>
-                      change({
-                        ...list,
-                        seen: list.seen.map((x) => (x.key === info.key ? { ...x, at } : x)),
-                        updated: now(),
-                      })
-              }
-              where={wide ? `within ${WIDER_KM} km` : hereWords}
-              onClose={closeInfo}
-            />
+            <SpeciesSheet s={info} added={addedKeys.has(info.key)} where={wide ? `within ${WIDER_KM} km` : hereWords} onClose={closeInfo} />
           );
         })()}
 
@@ -1284,32 +1266,11 @@ function Row({
 
 /**
  * What a species is — opened from its photo: iNaturalist's photos of it to
- * swipe through, what it is, how often it's recorded here, and the sighting.
- * Kept to what's useful with the phone in one hand; no links out.
+ * swipe through, what it is, and how often it's recorded here. Only the
+ * species: ticking is the list's, and a sighting's time and place are edited
+ * with the others, in "Edit sightings".
  */
-function SpeciesSheet({
-  s,
-  seen,
-  added,
-  onTick,
-  onForgetWhere,
-  onSetWhen,
-  where,
-  onClose,
-}: {
-  s: ChecklistSpecies;
-  seen?: { n: number; at: number; where?: Fix };
-  added: boolean;
-  onTick?: () => void;
-  /** Drops where it was ticked: one ticked later, elsewhere, has the wrong place. */
-  onForgetWhere?: () => void;
-  /** Changes when it was seen: one ticked later has the wrong time too. */
-  onSetWhen?: (at: number) => void;
-  where: string;
-  onClose: () => void;
-}) {
-  // No later than now: a sighting can be moved back to when it was made, not ahead.
-  const [openedAt] = useState(() => Date.now());
+function SpeciesSheet({ s, added, where, onClose }: { s: ChecklistSpecies; added: boolean; where: string; onClose: () => void }) {
   // Known once the photo lookup has answered; until then, iNaturalist's own search finds it.
   const [taxonId, setTaxonId] = useState(() => cachedInatTaxonId(s.name));
   const image = cachedThumbnail(s.name);
@@ -1441,54 +1402,6 @@ function SpeciesSheet({
               {s.records ? ` · ${s.records.toLocaleString()} GBIF record${s.records === 1 ? "" : "s"} ${where}` : added ? " · added" : ""}
             </p>
           </div>
-          {onTick && (
-            <button
-              onClick={() => {
-                onTick();
-                onClose();
-              }}
-              className={`w-full rounded-xl px-4 py-2.5 text-[14px] font-medium ${
-                seen
-                  ? "border border-zinc-200 text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-200"
-                  : "bg-emerald-700 text-white hover:bg-emerald-800"
-              }`}
-            >
-              {seen ? `Seen (#${seen.n}) — untick` : "Mark as seen"}
-            </button>
-          )}
-          {seen && (
-            <p className="mt-2 text-center text-[12px] tabular-nums text-zinc-500">
-              Seen{" "}
-              {onSetWhen ? (
-                <input
-                  type="datetime-local"
-                  aria-label="When it was seen"
-                  value={localInput(seen.at)}
-                  max={localInput(openedAt)}
-                  onChange={(e) => {
-                    const at = new Date(e.target.value).getTime();
-                    if (Number.isFinite(at)) onSetWhen(at);
-                  }}
-                  className="rounded-md border border-zinc-200 bg-transparent px-1.5 py-0.5 text-[12px] text-zinc-700 dark:border-zinc-700 dark:text-zinc-200"
-                />
-              ) : (
-                when(seen.at)
-              )}
-            </p>
-          )}
-          {seen?.where && (
-            <p className="mt-1 text-center text-[12px] tabular-nums text-zinc-500">
-              At {seen.where.lat.toFixed(5)}, {seen.where.lng.toFixed(5)} · ±{seen.where.acc} m
-              {onForgetWhere && (
-                <>
-                  {" · "}
-                  <button onClick={onForgetWhere} className="text-zinc-600 underline hover:text-zinc-800 dark:text-zinc-300">
-                    Remove location
-                  </button>
-                </>
-              )}
-            </p>
-          )}
         </div>
       </div>
     </div>
@@ -1547,7 +1460,7 @@ function PrintSheet({
 }
 
 /**
- * "Edit order": the sightings, each dragged by its handle to where it belongs —
+ * "Edit sightings": the sightings, each dragged by its handle to where it belongs —
  * a tick made late, put back where it was seen. The way phones' own lists do
  * it: hold the grip, the row lifts and follows the finger, the others make
  * room, and it lands where it's let go. Near the top or bottom of the screen
@@ -1561,12 +1474,20 @@ function OrderList({
   seenAt,
   onMove,
   onReorder,
+  onSetWhen,
+  onForgetWhere,
 }: {
   rows: ChecklistSpecies[];
-  seenAt: Map<string, { n: number; at: number }>;
+  seenAt: Map<string, { n: number; at: number; where?: Fix }>;
   onMove: (key: string, by: -1 | 1) => void;
   onReorder: (order: string[]) => void;
+  /** Changes when one was seen: a tick made later has the wrong time. */
+  onSetWhen: (key: string, at: number) => void;
+  /** Drops where one was ticked: a tick made later, elsewhere, has the wrong place. */
+  onForgetWhere: (key: string) => void;
 }) {
+  // No later than now: a sighting can be moved back to when it was made, not ahead.
+  const [openedAt] = useState(() => Date.now());
   const listRef = useRef<HTMLUListElement>(null);
   const pointer = useRef({ startY: 0, clientY: 0, frame: 0 });
   // The row being dragged, how far, and where every row was (page coordinates) when it began.
@@ -1645,7 +1566,32 @@ function OrderList({
             </span>
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[15px]">{name}</span>
-              <span className="block truncate text-[12px] text-zinc-500 dark:text-zinc-400">{when(seen.at)}</span>
+              <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] text-zinc-500 dark:text-zinc-400">
+                <input
+                  type="datetime-local"
+                  aria-label={`When ${name} was seen`}
+                  value={localInput(seen.at)}
+                  max={localInput(openedAt)}
+                  onChange={(e) => {
+                    const at = new Date(e.target.value).getTime();
+                    if (Number.isFinite(at)) onSetWhen(s.key, at);
+                  }}
+                  className="rounded-md border border-zinc-200 bg-transparent px-1 py-0.5 text-[12px] tabular-nums text-zinc-700 dark:border-zinc-700 dark:text-zinc-200"
+                />
+                {seen.where && (
+                  <button
+                    onClick={() => onForgetWhere(s.key)}
+                    title={`Ticked at ${seen.where.lat.toFixed(5)}, ${seen.where.lng.toFixed(5)} (±${seen.where.acc} m)`}
+                    className="inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                  >
+                    <svg className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M12 21s-7-6.5-7-11a7 7 0 0114 0c0 4.5-7 11-7 11z" />
+                      <circle cx="12" cy="10" r="2.5" />
+                    </svg>
+                    Remove location
+                  </button>
+                )}
+              </span>
             </span>
             <button onClick={() => onMove(s.key, -1)} disabled={i === 0} className="sr-only">
               Move {name} earlier
