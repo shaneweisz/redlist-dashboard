@@ -8,6 +8,8 @@ import {
   defaultTitle,
   encodeAdded,
   encodeSightings,
+  homeScreenHref,
+  isTouched,
   placeFromParams,
   samePlace,
   shareHref,
@@ -16,6 +18,7 @@ import {
   type Checklist,
   type ChecklistSpecies,
 } from "../checklist";
+import { photosToSave } from "../offline";
 import { findByPlace, listChecklists, loadChecklist, newChecklistId, saveChecklist, deleteChecklist } from "../storage";
 
 const sp = (s: string) => new URLSearchParams(s);
@@ -193,6 +196,20 @@ describe("storage", () => {
       clear: () => m.clear(),
     };
   }
+  it("keeps the 100 km list beside the expected one, and deletes both", () => {
+    const s = memory();
+    saveChecklist(s, list({ id: "w", expected: [species("A", 5)], wider: [species("B", 9), species("C", 2)] }));
+    const back = loadChecklist(s, "w")!;
+    expect(back.wider?.map((x) => x.key)).toEqual(["B", "C"]);
+    expect(listChecklists(s)[0].wider).toBeNull();
+    // Written once: a tick doesn't rewrite it.
+    const writes: string[] = [];
+    const spy = { ...s, setItem: (k: string, v: string) => (writes.push(k), s.setItem(k, v)) } as Storage;
+    saveChecklist(spy, { ...back, seen: [{ key: "A", at: 1 }] });
+    expect(writes).toEqual(["checklist:v1:w"]);
+    deleteChecklist(s, "w");
+    expect(s.length).toBe(0);
+  });
   it("saves, finds by place, lists newest first, deletes", () => {
     const s = memory();
     s.setItem("other", "x");
@@ -234,5 +251,28 @@ describe("storage", () => {
   });
   it("makes short, url-safe ids", () => {
     expect(newChecklistId()).toMatch(/^[a-z2-9]{10}$/);
+  });
+});
+
+describe("offline", () => {
+  it("counts a list saved for offline as worth keeping, ticked or not", () => {
+    expect(isTouched(list())).toBe(false);
+    expect(isTouched(list({ offline: 5 }))).toBe(true);
+    expect(isTouched(list({ seen: [{ key: "A", at: 1 }] }))).toBe(true);
+  });
+  it("opens a home-screen copy into the same list, sightings and all", () => {
+    const l = list({ id: "k3y45", expected: [species("A", 5, "Ant")], seen: [{ key: "A", at: 60_000 }] });
+    const href = homeScreenHref(l);
+    expect(href.startsWith("/checklist?")).toBe(true);
+    const p = new URLSearchParams(href.split("?")[1]);
+    expect(p.get("id")).toBe("k3y45");
+    expect(p.get("keep")).toBe("1");
+    expect(decodeSightings(p.get("seen"))).toEqual([{ key: "A", at: 60_000 }]);
+    expect(decodeAdded(p.get("add"))[0].common).toBe("Ant");
+  });
+  it("fetches photos ahead for the most recorded, and everything seen", () => {
+    const expected = [species("A", 1), species("B", 50), species("C", 9)];
+    const picked = photosToSave(expected, [species("Z", 0)], 2);
+    expect(picked.map((s) => s.key)).toEqual(["Z", "B", "C"]);
   });
 });

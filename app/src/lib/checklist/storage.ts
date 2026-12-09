@@ -14,6 +14,8 @@ import { samePlace } from "./checklist";
 
 const PREFIX = "checklist:v1:";
 const EXPECTED = "checklist-expected:v1:";
+/** The "also within 100 km" list, fetched when that section is first opened. */
+const WIDER = "checklist-wider:v1:";
 
 function readLight(storage: Storage, key: string): Checklist | null {
   try {
@@ -30,12 +32,17 @@ export function loadChecklist(storage: Storage, id: string): Checklist | null {
   const list = readLight(storage, PREFIX + id);
   if (!list) return null;
   // An entry from before the split carries its list inline.
-  if (list.expected) return list;
+  const wider = readList(storage, WIDER + id);
+  if (list.expected) return { ...list, wider };
+  return { ...list, expected: readList(storage, EXPECTED + id), wider };
+}
+
+function readList(storage: Storage, key: string): ChecklistSpecies[] | null {
   try {
-    const raw = storage.getItem(EXPECTED + id);
-    return { ...list, expected: raw ? (JSON.parse(raw) as ChecklistSpecies[]) : null };
+    const raw = storage.getItem(key);
+    return raw ? (JSON.parse(raw) as ChecklistSpecies[]) : null;
   } catch {
-    return { ...list, expected: null };
+    return null;
   }
 }
 
@@ -46,7 +53,7 @@ export function listChecklists(storage: Storage): Checklist[] {
     const key = storage.key(i);
     if (!key?.startsWith(PREFIX)) continue;
     const list = readLight(storage, key);
-    if (list) out.push({ ...list, expectedCount: list.expectedCount ?? list.expected?.length, expected: null });
+    if (list) out.push({ ...list, expectedCount: list.expectedCount ?? list.expected?.length, expected: null, wider: null });
   }
   return out.sort((a, b) => b.updated - a.updated);
 }
@@ -63,7 +70,7 @@ export function findByPlace(storage: Storage, place: ChecklistPlace): Checklist 
  * it can be fetched again, a morning's ticks can't.
  */
 export function saveChecklist(storage: Storage, list: Checklist): boolean {
-  const { expected, ...rest } = list;
+  const { expected, wider, ...rest } = list;
   const stored = readLight(storage, PREFIX + list.id);
   const storedCount = stored?.expectedCount ?? stored?.expected?.length;
   let expectedCount = storedCount;
@@ -75,8 +82,17 @@ export function saveChecklist(storage: Storage, list: Checklist): boolean {
       expectedCount = undefined;
     }
   }
+  let widerCount = stored?.widerCount;
+  if (wider && widerCount !== wider.length) {
+    try {
+      storage.setItem(WIDER + list.id, JSON.stringify(wider));
+      widerCount = wider.length;
+    } catch {
+      widerCount = undefined;
+    }
+  }
   try {
-    storage.setItem(PREFIX + list.id, JSON.stringify({ ...rest, expected: null, expectedCount }));
+    storage.setItem(PREFIX + list.id, JSON.stringify({ ...rest, expected: null, expectedCount, widerCount }));
     return true;
   } catch {
     return false;
@@ -86,6 +102,7 @@ export function saveChecklist(storage: Storage, list: Checklist): boolean {
 export function deleteChecklist(storage: Storage, id: string): void {
   storage.removeItem(PREFIX + id);
   storage.removeItem(EXPECTED + id);
+  storage.removeItem(WIDER + id);
 }
 
 /** Short and URL-safe; only has to be unique within one browser. */

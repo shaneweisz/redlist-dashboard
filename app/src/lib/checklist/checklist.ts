@@ -60,6 +60,16 @@ export interface Checklist {
   expectedCount?: number;
   /** Whether `expected` is only the commonest, the search having hit its limit. */
   truncated: boolean;
+  /**
+   * The commonest species recorded within 100 km — the likely ones a small
+   * circle's records missed. Fetched when that section is first opened (or the
+   * list is saved for offline), then kept like `expected`.
+   */
+  wider?: ChecklistSpecies[] | null;
+  /** How many `wider` holds, beside it like `expectedCount`. */
+  widerCount?: number;
+  /** When it was saved to use without a signal: kept even if nothing's ticked yet. */
+  offline?: number;
   created: number;
   updated: number;
 }
@@ -197,6 +207,26 @@ export function shareHref(origin: string, list: Checklist, withSightings: boolea
   }
   return `${origin}/checklist?${p}`;
 }
+
+/**
+ * The address a phone's home-screen copy opens: this checklist, sightings and
+ * all, marked as the owner's own (`keep`).
+ *
+ * On an iPhone the home-screen app has storage of its own, apart from
+ * Safari's, so a list kept in Safari isn't there the first time it opens —
+ * this carries it across. Where storage is shared (Android), the id finds the
+ * list already there and the rest is ignored.
+ */
+export function homeScreenHref(list: Checklist): string {
+  const url = new URL(shareHref("https://x", list, true));
+  url.searchParams.set("id", list.id);
+  url.searchParams.set("keep", "1");
+  return `${url.pathname}?${url.searchParams}`;
+}
+
+/** Whether a checklist would be lost by not saving it: used, or saved for offline. */
+export const isTouched = (list: Checklist) =>
+  list.seen.length > 0 || list.added.length > 0 || list.updated > list.created || !!list.offline;
 
 // ── Ticking ─────────────────────────────────────────────────────────────────
 
