@@ -712,7 +712,7 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
 
       {offlineOpen && (
         <OfflineSheet
-          saved={savedOffline}
+          savedAt={list.offline}
           count={all.length}
           widerCount={hasWider ? (wider ? extras.length : null) : undefined}
           saving={saving}
@@ -1086,7 +1086,7 @@ function SpeciesSheet({
 
 /** Saving a checklist to use without a signal, and what that keeps. */
 function OfflineSheet({
-  saved,
+  savedAt,
   count,
   widerCount,
   saving,
@@ -1094,7 +1094,8 @@ function OfflineSheet({
   onSave,
   onClose,
 }: {
-  saved: boolean;
+  /** When it was last saved for offline, if it has been. */
+  savedAt?: number;
   count: number;
   /** The 100 km list: undefined when there isn't one, null until it's in. */
   widerCount: number | null | undefined;
@@ -1112,18 +1113,8 @@ function OfflineSheet({
     return () => document.removeEventListener("keydown", onKey);
   }, [onClose]);
   const ios = isIOS() && !isStandalone();
-  const photosDone = saving && saving.done >= saving.of;
-  const item = "flex items-start gap-2.5";
-  const mark = (ok: boolean) => (
-    <span
-      className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] ${
-        ok ? "bg-emerald-600 text-white" : "border border-zinc-300 dark:border-zinc-600"
-      }`}
-      aria-hidden
-    >
-      {ok ? "✓" : ""}
-    </span>
-  );
+  const saved = savedAt !== undefined;
+  const photosDone = !!saving && saving.done >= saving.of;
 
   return (
     <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/40 sm:items-center" onClick={onClose}>
@@ -1145,56 +1136,55 @@ function OfflineSheet({
             </svg>
           </button>
         </div>
-        <p className="mt-1 text-[13px] text-zinc-500 dark:text-zinc-400">
+        {/* Where it stands, said once — not a status mark beside every line. */}
+        {saved && (
+          <p className="mt-2 rounded-xl bg-emerald-50 px-3 py-2 text-[13px] text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100">
+            ✓ Saved on this phone, {new Date(savedAt).toLocaleDateString(undefined, { day: "numeric", month: "short" })}
+          </p>
+        )}
+        <p className="mt-2 text-[13px] text-zinc-500 dark:text-zinc-400">
           Save it on this phone before you go. Ticking, ordering and searching the list all work offline, and a species that isn&apos;t on
           it can be added by name.
         </p>
-        <ul className="mt-3 space-y-2 text-[14px]">
-          <li className={item}>
-            {mark(saved)}
-            <span>The list — {count.toLocaleString()} species</span>
-          </li>
-          {widerCount !== undefined && (
-            <li className={item}>
-              {mark(saved && widerCount !== null)}
-              <span>
-                Also within {WIDER_KM} km
-                {widerCount !== null ? ` — ${widerCount.toLocaleString()}` : saved ? " — saving…" : ""}
-              </span>
-            </li>
-          )}
-          <li>
-            <label className={`${item} cursor-pointer`}>
-              <input
-                type="checkbox"
-                checked={withPhotos || !!photosDone}
-                disabled={!!saving}
-                onChange={(e) => setWithPhotos(e.target.checked)}
-                className="mt-0.5 h-4 w-4 shrink-0 accent-emerald-600"
-              />
-              <span className="flex-1">
-                Also photos of the {OFFLINE_PHOTOS} most recorded, and everything you&apos;ve seen
-                <span className="text-zinc-500"> · about 1 MB</span>
-                {saving && !photosDone && (
-                  <>
-                    <span className="mt-1 block h-1 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
-                      <span
-                        className="block h-full bg-emerald-600 transition-[width]"
-                        style={{ width: `${(saving.done / saving.of) * 100}%` }}
-                      />
-                    </span>
-                    <span className="text-[12px] tabular-nums text-zinc-500">
-                      {saving.done} of {saving.of}
-                    </span>
-                  </>
-                )}
-                <span className="block text-[12px] text-zinc-500">
-                  Without them, a photo shows offline only if you&apos;ve scrolled past it with a signal.
+        <p className="mt-3 text-[14px]">
+          Saves the list — {count.toLocaleString()} species
+          {widerCount !== undefined &&
+            (widerCount !== null
+              ? `, and ${widerCount.toLocaleString()} more within ${WIDER_KM} km`
+              : `, and what's within ${WIDER_KM} km`)}
+          .
+        </p>
+        {/* The one choice: photos, which cost a few hundred requests to iNaturalist. */}
+        <label className="mt-3 flex cursor-pointer items-start gap-2.5 rounded-xl border border-zinc-200 px-3 py-2.5 text-[14px] dark:border-zinc-700">
+          <input
+            type="checkbox"
+            checked={withPhotos || photosDone}
+            disabled={!!saving}
+            onChange={(e) => setWithPhotos(e.target.checked)}
+            className="mt-0.5 h-4 w-4 shrink-0 accent-emerald-600"
+          />
+          <span className="flex-1">
+            Photos too
+            <span className="block text-[12px] text-zinc-500">
+              {photosDone
+                ? "Saved."
+                : `The ${OFFLINE_PHOTOS} most recorded, and everything you've seen — about 1 MB. Without them, a photo shows offline only if you've scrolled past it with a signal.`}
+            </span>
+            {saving && !photosDone && (
+              <>
+                <span className="mt-1.5 block h-1 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
+                  <span
+                    className="block h-full bg-emerald-600 transition-[width]"
+                    style={{ width: `${(saving.done / saving.of) * 100}%` }}
+                  />
                 </span>
-              </span>
-            </label>
-          </li>
-        </ul>
+                <span className="text-[12px] tabular-nums text-zinc-500">
+                  {saving.done} of {saving.of}
+                </span>
+              </>
+            )}
+          </span>
+        </label>
         {ios && (
           <p className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-[13px] text-amber-900 dark:bg-amber-950 dark:text-amber-100">
             On iPhone, also add it to your Home Screen: tap Share, then <b>Add to Home Screen</b>, and open it from there on the trip.
