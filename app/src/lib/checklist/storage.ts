@@ -7,6 +7,10 @@
  * tick doesn't re-serialise it, and listing the checklists (or finding the one
  * for a place) never has to parse it.
  *
+ * Where the browser has IndexedDB the long lists are kept there instead
+ * (list-store.ts), and only the small entry is here; the long-list entries
+ * below are then what an older checklist still holds, and the fallback.
+ *
  * Takes the Storage it works on, so the tests can hand it a Map-backed one.
  */
 import type { Checklist, ChecklistPlace, ChecklistSpecies } from "./checklist";
@@ -68,15 +72,47 @@ export function findByPlace(storage: Storage, place: ChecklistPlace): Checklist 
  * Saves it, and says whether the sightings were kept. The expected list is
  * written only when it isn't stored yet; if storage is full it's left out —
  * it can be fetched again, a morning's ticks can't.
+ *
+ * `lists: "elsewhere"` saves the ticks only: the long lists are kept in
+ * IndexedDB (list-store.ts) where the browser has it, and this entry just
+ * carries how long they are, for the list of checklists to show.
+ *
+ * `rewrite` writes the long lists here whatever the entry says is stored: for
+ * when IndexedDB was to have them and wouldn't, and the counts are of lists
+ * that are nowhere.
  */
-export function saveChecklist(storage: Storage, list: Checklist): boolean {
+export function saveChecklist(
+  storage: Storage,
+  list: Checklist,
+  opts: { lists?: "here" | "elsewhere"; rewrite?: boolean } = {},
+): boolean {
   const { expected, wider, ...rest } = list;
   const stored = readLight(storage, PREFIX + list.id);
+  if (opts.lists === "elsewhere") {
+    const counts = {
+      expectedCount: expected?.length ?? stored?.expectedCount ?? stored?.expected?.length,
+      widerCount: wider?.length ?? stored?.widerCount,
+    };
+    const write = () => storage.setItem(PREFIX + list.id, JSON.stringify({ ...rest, expected: null, ...counts }));
+    try {
+      write();
+    } catch {
+      // Full: an older version's copy of this checklist's long lists goes, as it
+      // would have then — the ticks matter more, and the page holds the lists.
+      dropStoredLists(storage, list.id);
+      try {
+        write();
+      } catch {
+        return false;
+      }
+    }
+    return true;
+  }
   const counts = {
     // Not an older entry's inline list's length: the entry is rewritten without
     // it, so it's written on its own below.
-    expectedCount: stored?.expectedCount,
-    widerCount: stored?.widerCount,
+    expectedCount: opts.rewrite ? undefined : stored?.expectedCount,
+    widerCount: opts.rewrite ? undefined : stored?.widerCount,
   };
   const writeLight = () => {
     storage.setItem(PREFIX + list.id, JSON.stringify({ ...rest, expected: null, ...counts }));
@@ -126,6 +162,15 @@ export function saveChecklist(storage: Storage, list: Checklist): boolean {
     }
   }
   return true;
+}
+
+/**
+ * Lets go of the long lists kept here, once they're in IndexedDB instead: a
+ * checklist made before they moved gives its megabyte of localStorage back.
+ */
+export function dropStoredLists(storage: Storage, id: string): void {
+  storage.removeItem(EXPECTED + id);
+  storage.removeItem(WIDER + id);
 }
 
 export function deleteChecklist(storage: Storage, id: string): void {

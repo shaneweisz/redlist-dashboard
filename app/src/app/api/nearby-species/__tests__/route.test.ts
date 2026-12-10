@@ -66,6 +66,8 @@ describe("/api/nearby-species checklist paging", () => {
     const body = await res.json();
     expect(body.species).toHaveLength(2000);
     expect(body.truncated).toBe(true);
+    // Not kept at the edge: the next request should get the whole list.
+    expect(res.headers.get("Cache-Control")).toBeNull();
   }, 20_000);
 
   it("leaves the panel's request at one page of 300", async () => {
@@ -73,5 +75,17 @@ describe("/api/nearby-species checklist paging", () => {
     const body = await (await call()).json();
     expect(asked).toEqual(["0"]);
     expect(body.truncated).toBe(true);
+  });
+
+  it("sends a checklist's species without the assessment detail, and the panel's with it", async () => {
+    gbif({ 0: 3 });
+    const [slim] = (await (await call(5000)).json()).species;
+    expect(Object.keys(slim).sort()).toEqual(
+      ["category", "common_name", "family_common", "gbif_species_key", "order_common", "records", "scientific_name", "taxon_group"].sort()
+    );
+    gbif({ 0: 3 });
+    const [whole] = (await (await call()).json()).species;
+    expect(whole).toHaveProperty("threat_tags");
+    expect(whole).toHaveProperty("assessment_id");
   });
 });

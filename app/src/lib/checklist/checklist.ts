@@ -468,6 +468,13 @@ export function rarelyRecorded(s: Pick<ChecklistSpecies, "records">): boolean {
 }
 
 /**
+ * Names in the reader's own alphabet. One collator, made once: a list of
+ * thousands is sorted again whenever it's filtered, and `localeCompare` sets a
+ * new one up for every pair it compares.
+ */
+const byName = new Intl.Collator();
+
+/**
  * The rows to show: expected and added together, narrowed by a search and a
  * filter, in the order asked for. "Order seen" puts the sightings first, in
  * the order they happened, and the rest after them by records.
@@ -487,8 +494,8 @@ export function checklistRows(
       (!opts.group || opts.group(s))
   );
   const byRecords = (a: ChecklistSpecies, b: ChecklistSpecies) =>
-    b.records - a.records || displayName(a).localeCompare(displayName(b));
-  if (opts.sort === "name") rows.sort((a, b) => displayName(a).localeCompare(displayName(b)));
+    b.records - a.records || byName.compare(displayName(a), displayName(b));
+  if (opts.sort === "name") rows.sort((a, b) => byName.compare(displayName(a), displayName(b)));
   else if (opts.sort === "seen")
     rows.sort((a, b) => (order.get(a.key) ?? Infinity) - (order.get(b.key) ?? Infinity) || byRecords(a, b));
   else rows.sort(byRecords);

@@ -458,7 +458,35 @@ export interface NearbySpecies {
   dashboard_row_key: string | null;
 }
 
-export interface NearbyResult {
+/**
+ * What a checklist keeps of a species: who it is, where it sits in the tree,
+ * its category and how often it's recorded. The whole list is thousands of
+ * these, read on a phone, so the assessment's detail (criteria, threats, ids)
+ * the panel shows is left off — it was over half of what was sent.
+ */
+export const NEARBY_CHECKLIST_FIELDS = [
+  "gbif_species_key",
+  "scientific_name",
+  "common_name",
+  "taxon_group",
+  "category",
+  "records",
+  "order_name",
+  "family",
+  "order_common",
+  "family_common",
+] as const satisfies readonly (keyof NearbySpecies)[];
+export type NearbyChecklistSpecies = Pick<NearbySpecies, (typeof NEARBY_CHECKLIST_FIELDS)[number]>;
+
+/** A species cut down to what a checklist keeps. */
+export function checklistFields(s: NearbySpecies): NearbyChecklistSpecies {
+  const out: Partial<Record<keyof NearbyChecklistSpecies, unknown>> = {};
+  // A name that couldn't be had stays absent, not null: see the route on order_common.
+  for (const f of NEARBY_CHECKLIST_FIELDS) if (s[f] !== undefined) out[f] = s[f];
+  return out as NearbyChecklistSpecies;
+}
+
+export interface NearbyResult<S = NearbySpecies> {
   lat: number;
   lng: number;
   /** Set for a radius search; absent when a boundary was searched instead. */
@@ -471,7 +499,7 @@ export interface NearbyResult {
   scope: NearbyScope;
   /** Records in the radius belonging to the categories asked for. */
   categoryRecords: number;
-  species: NearbySpecies[];
+  species: S[];
   /** Species GBIF returned that this dashboard's data doesn't carry a row for. */
   unmatched: number;
   /** The facet hit its limit, so the list is the commonest, not all of them. */
