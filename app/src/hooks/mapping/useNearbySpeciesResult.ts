@@ -29,7 +29,6 @@ export function useNearbySpeciesResult<Full extends boolean = false>({
   scope,
   excludeGbifKey,
   full,
-  month,
   enabled = true,
 }: {
   lat: number;
@@ -43,17 +42,12 @@ export function useNearbySpeciesResult<Full extends boolean = false>({
    * each species then only what a checklist keeps (NearbyChecklistSpecies).
    */
   full?: Full;
-  /**
-   * With `full`: the month it is (1–12), to have each species' records around
-   * it in the last ten years too, which a checklist ranks by.
-   */
-  month?: number;
   /** False to ask nothing (a checklist that already holds its list). */
   enabled?: boolean;
 }) {
   type Result = NearbyResult<Full extends true ? NearbyChecklistSpecies : NearbySpecies>;
   const [answer, setAnswer] = useState<{ key: string; result?: Result; error?: string } | null>(null);
-  const key = `${lat},${lng},${area ? area.wkt : radiusKm},${scope},${excludeGbifKey ?? ""},${!!full},${month ?? ""}`;
+  const key = `${lat},${lng},${area ? area.wkt : radiusKm},${scope},${excludeGbifKey ?? ""},${!!full}`;
   const wkt = area?.wkt;
 
   useEffect(() => {
@@ -73,7 +67,6 @@ export function useNearbySpeciesResult<Full extends boolean = false>({
       if (scope !== "threatened") params.set("scope", scope);
       if (excludeGbifKey) params.set("exclude", excludeGbifKey);
       if (full) params.set("limit", String(NEARBY_CHECKLIST_LIMIT));
-      if (full && month) params.set("month", String(month));
       fetch(`/api/nearby-species?${params}`, { signal: controller.signal })
         .then(async (r) => {
           const body = await r.json();
@@ -91,7 +84,7 @@ export function useNearbySpeciesResult<Full extends boolean = false>({
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [lat, lng, radiusKm, wkt, scope, excludeGbifKey, full, month, enabled, key]);
+  }, [lat, lng, radiusKm, wkt, scope, excludeGbifKey, full, enabled, key]);
 
   return {
     loading: answer?.key !== key,

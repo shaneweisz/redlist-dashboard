@@ -514,11 +514,3 @@ describe("windowing", () => {
     expect(rowsBetween(rowOffsets([]), 0, 100)).toEqual([0, 0]);
   });
 });
-
-describe("In season", () => {
-  it("sorts by the records at this time of year, then by all records, a species with no such count last", () => {
-    const of = (key: string, season: number | undefined, records = 100) => ({ ...species(key, records), season });
-    const list = [of("None", 0), of("Few", 2), of("Added", undefined), of("Most", 60), of("Tie, more recorded", 2, 500)];
-    expect(checklistRows(list, [], { sort: "season" }).map((r) => r.key)).toEqual(["Most", "Tie, more recorded", "Few", "None", "Added"]);
-  });
-});
