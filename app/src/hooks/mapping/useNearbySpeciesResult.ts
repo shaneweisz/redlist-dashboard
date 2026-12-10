@@ -1,7 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { NEARBY_CHECKLIST_LIMIT, type NearbyRadiusKm, type NearbyResult, type NearbyScope } from "@/lib/mapping/nearby-species";
+import {
+  NEARBY_CHECKLIST_LIMIT,
+  type NearbyChecklistSpecies,
+  type NearbyRadiusKm,
+  type NearbyResult,
+  type NearbyScope,
+  type NearbySpecies,
+} from "@/lib/mapping/nearby-species";
 
 /**
  * The species recorded around a point (or inside a boundary), fetched from
@@ -14,14 +21,14 @@ import { NEARBY_CHECKLIST_LIMIT, type NearbyRadiusKm, type NearbyResult, type Ne
  * 50 km blanks the old list instead of leaving it up, labelled 50, until the
  * new one lands.
  */
-export function useNearbySpeciesResult({
+export function useNearbySpeciesResult<Full extends boolean = false>({
   lat,
   lng,
   radiusKm,
   area,
   scope,
   excludeGbifKey,
-  full = false,
+  full,
   enabled = true,
 }: {
   lat: number;
@@ -30,13 +37,17 @@ export function useNearbySpeciesResult({
   area?: { wkt: string } | null;
   scope: NearbyScope;
   excludeGbifKey?: string | null;
-  /** The whole list (a checklist), not the panel's commonest few hundred. */
-  full?: boolean;
+  /**
+   * The whole list (a checklist), not the panel's commonest few hundred — and
+   * each species then only what a checklist keeps (NearbyChecklistSpecies).
+   */
+  full?: Full;
   /** False to ask nothing (a checklist that already holds its list). */
   enabled?: boolean;
 }) {
-  const [answer, setAnswer] = useState<{ key: string; result?: NearbyResult; error?: string } | null>(null);
-  const key = `${lat},${lng},${area ? area.wkt : radiusKm},${scope},${excludeGbifKey ?? ""},${full}`;
+  type Result = NearbyResult<Full extends true ? NearbyChecklistSpecies : NearbySpecies>;
+  const [answer, setAnswer] = useState<{ key: string; result?: Result; error?: string } | null>(null);
+  const key = `${lat},${lng},${area ? area.wkt : radiusKm},${scope},${excludeGbifKey ?? ""},${!!full}`;
   const wkt = area?.wkt;
 
   useEffect(() => {
@@ -62,7 +73,7 @@ export function useNearbySpeciesResult({
           // An answer without a species list is a failure however it arrived: the
           // panel and the checklist both read the list straight off it.
           if (!r.ok || !Array.isArray(body?.species)) throw new Error(body?.error ?? `Request failed (${r.status})`);
-          setAnswer({ key, result: body as NearbyResult });
+          setAnswer({ key, result: body as Result });
         })
         .catch((e: unknown) => {
           if (e instanceof DOMException && e.name === "AbortError") return;

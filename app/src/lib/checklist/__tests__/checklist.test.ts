@@ -27,7 +27,8 @@ import {
   type ChecklistSpecies,
 } from "../checklist";
 import { photosToSave } from "../offline";
-import { findByPlace, listChecklists, loadChecklist, newChecklistId, saveChecklist, deleteChecklist } from "../storage";
+import { findByPlace, listChecklists, loadChecklist, newChecklistId, saveChecklist, deleteChecklist, dropStoredLists } from "../storage";
+import { rowOffsets, rowsBetween } from "../windowing";
 
 const sp = (s: string) => new URLSearchParams(s);
 const species = (key: string, records: number, common: string | null = null, taxonGroup = "Aves"): ChecklistSpecies => ({
@@ -238,6 +239,30 @@ describe("storage", () => {
     deleteChecklist(s, "w");
     expect(s.length).toBe(0);
   });
+  it("saves only the ticks when the long lists are kept elsewhere, with how long they are", () => {
+    const s = memory();
+    const l = list({ id: "e", expected: [species("A", 5), species("B", 4)], wider: [species("C", 9)], seen: [{ key: "A", at: 1 }] });
+    expect(saveChecklist(s, l, { lists: "elsewhere" })).toBe(true);
+    expect(s.length).toBe(1);
+    const back = loadChecklist(s, "e")!;
+    expect(back.seen).toEqual([{ key: "A", at: 1 }]);
+    expect(back.expected).toBeNull();
+    expect(listChecklists(s)[0].expectedCount).toBe(2);
+    // A later tick, before the lists are read back, keeps the count.
+    saveChecklist(s, { ...back, seen: [] }, { lists: "elsewhere" });
+    expect(listChecklists(s)[0].expectedCount).toBe(2);
+  });
+  it("lets go of an older checklist's long lists once they're kept elsewhere, not its ticks", () => {
+    const s = memory();
+    saveChecklist(s, list({ id: "m", expected: [species("A", 5)], wider: [species("B", 9)], seen: [{ key: "A", at: 1 }] }));
+    expect(s.length).toBe(3);
+    const back = loadChecklist(s, "m")!;
+    saveChecklist(s, back, { lists: "elsewhere" });
+    dropStoredLists(s, "m");
+    expect(s.length).toBe(1);
+    expect(loadChecklist(s, "m")!.seen).toEqual([{ key: "A", at: 1 }]);
+    expect(listChecklists(s)[0].expectedCount).toBe(1);
+  });
   it("keeps the ticks when the long lists don't fit, letting them go", () => {
     const s = memory(400);
     const big = Array.from({ length: 20 }, (_, i) => species(`S${i}`, i));
@@ -431,5 +456,26 @@ describe("reorderSightings", () => {
   it("changes nothing for the same order, or a key it doesn't know", () => {
     expect(reorderSightings(l, ["A", "B", "C", "D"], 9)).toBe(l);
     expect(reorderSightings(l, ["A", "Z"], 9)).toBe(l);
+  });
+});
+
+describe("windowing", () => {
+  // A heading (45) and three rows (61), twice.
+  const offsets = rowOffsets([45, 61, 61, 61, 45, 61, 61, 61]);
+  it("puts each row where the ones before it end", () => {
+    expect(offsets).toEqual([0, 45, 106, 167, 228, 273, 334, 395, 456]);
+    expect(rowOffsets([])).toEqual([0]);
+  });
+  it("finds the rows that overlap a stretch of the list", () => {
+    expect(rowsBetween(offsets, 0, 100)).toEqual([0, 2]);
+    expect(rowsBetween(offsets, 50, 230)).toEqual([1, 5]);
+    // A row that only touches the edge isn't in it.
+    expect(rowsBetween(offsets, 45, 106)).toEqual([1, 2]);
+    expect(rowsBetween(offsets, -500, 5000)).toEqual([0, 8]);
+  });
+  it("is empty past either end, and for an empty list", () => {
+    expect(rowsBetween(offsets, -300, -100)).toEqual([0, 0]);
+    expect(rowsBetween(offsets, 900, 1200)).toEqual([8, 8]);
+    expect(rowsBetween(rowOffsets([]), 0, 100)).toEqual([0, 0]);
   });
 });

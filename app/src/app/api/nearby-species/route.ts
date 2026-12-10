@@ -9,7 +9,9 @@
  * them.
  *
  * `limit=5000` asks for the whole list rather than the panel's commonest 300 —
- * the checklist page, which is about ticking off the rare ones too.
+ * the checklist page, which is about ticking off the rare ones too. Its species
+ * come without the assessment detail (NEARBY_CHECKLIST_FIELDS): a list that long
+ * is ticked off, not read into.
  *
  * `exclude` is the GBIF key of the species whose map this is: it is trivially
  * its own neighbour, and its own threats would dominate the summary it is meant
@@ -25,6 +27,9 @@ import { creditToOwners, ownersOfSpeciesKeys } from "@/lib/data/occurrence-taxa"
 import { isPolygonWkt, GBIF_URL_BUDGET } from "@/lib/mapping/gbif-geometry";
 import {
   NEARBY_CATEGORIES,
+  NEARBY_CHECKLIST_LIMIT,
+  checklistFields,
+  type NearbyChecklistSpecies,
   NEARBY_SCOPE_CATEGORIES,
   parseScope,
   whereParams,
@@ -205,7 +210,9 @@ export async function GET(request: NextRequest) {
         s.family_common = (s.family && names[s.family.toLowerCase()]) || null;
       }
 
-    const result: NearbyResult = {
+    // A checklist's list is thousands long and is only ever ticked off: it's sent
+    // without the assessment detail the panel reads (see NEARBY_CHECKLIST_FIELDS).
+    const result: NearbyResult<NearbySpecies | NearbyChecklistSpecies> = {
       lat,
       lng,
       radiusKm,
@@ -213,7 +220,7 @@ export async function GET(request: NextRequest) {
       totalRecords: all?.count ?? 0,
       categoryRecords: faceted?.count ?? 0,
       scope,
-      species,
+      species: limit === NEARBY_CHECKLIST_LIMIT ? species.map(checklistFields) : species,
       unmatched: byKey.size - species.length,
       truncated: counts.length >= limit || tailFailed,
     };

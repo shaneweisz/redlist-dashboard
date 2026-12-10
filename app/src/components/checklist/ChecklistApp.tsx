@@ -18,7 +18,7 @@ import PhotoCredit from "@/components/PhotoCredit";
 import { CATEGORY_COLORS, THREATENED_CATEGORIES, normalizeCategory } from "@/config/taxa";
 import { useNearbySpeciesResult } from "@/hooks/mapping/useNearbySpeciesResult";
 import { useSettledInView } from "@/hooks/useSettledInView";
-import { NEARBY_SCOPE_LABELS, nearbyGbifSiteUrl, type NearbySpecies } from "@/lib/mapping/nearby-species";
+import { NEARBY_SCOPE_LABELS, nearbyGbifSiteUrl, type NearbyChecklistSpecies } from "@/lib/mapping/nearby-species";
 import { categoryLabel, compactCount, TOP_LEVEL_GROUPS, topLevelGroupName, topLevelGroupOf } from "@/lib/mapping/explore-species";
 import { search } from "@/lib/search-shards/client";
 import type { InatPhoto } from "@/app/api/inat/photos/route";
@@ -54,8 +54,18 @@ import {
   type Fix,
 } from "@/lib/checklist/checklist";
 import { setOwnAddress } from "./own-address";
-import { deleteChecklist, findByPlace, listChecklists, loadChecklist, newChecklistId, saveChecklist } from "@/lib/checklist/storage";
+import {
+  deleteChecklist,
+  dropStoredLists,
+  findByPlace,
+  listChecklists,
+  loadChecklist,
+  newChecklistId,
+  saveChecklist,
+} from "@/lib/checklist/storage";
+import { deleteLists, isKept, readLists, writeLists } from "@/lib/checklist/list-store";
 import NewChecklist from "./NewChecklist";
+import WindowedList from "./WindowedList";
 import {
   askToKeepStorage,
   canWorkOffline,
@@ -96,6 +106,17 @@ class MapOrNote extends Component<{ children: ReactNode }, { failed: boolean }> 
     );
   }
 }
+/**
+ * How tall the list's rows are drawn, in pixels: a species (its 44 px photo,
+ * 8 px above and below, and the line under it) and a section's heading. Fixed,
+ * so the list can work out which rows are near the screen without measuring.
+ */
+const ROW_HEIGHT = 61;
+const HEAD_HEIGHT = 45;
+/** One line of the list: a species, or the heading of a section of them. */
+type ListItem = { row: ChecklistSpecies } | { head: { name: string; common: string | null; rows: ChecklistSpecies[] } };
+const itemHeight = (item: ListItem) => ("head" in item ? HEAD_HEIGHT : ROW_HEIGHT);
+
 /** The iPhone Home Screen tip, once dismissed. */
 const HOME_TIP_KEY = "checklist-home-tip-seen";
 /** Whether one list's ticks are kept with where they were made (on this device). */
@@ -106,7 +127,7 @@ const now = () => Date.now();
 /** "9 Dec 2026". */
 const day = (at: number) => new Date(at).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 
-const slim = (s: NearbySpecies): ChecklistSpecies => ({
+const slim = (s: NearbyChecklistSpecies): ChecklistSpecies => ({
   key: s.gbif_species_key,
   name: s.scientific_name,
   common: s.common_name,
@@ -237,14 +258,56 @@ export default function ChecklistApp({ address }: { address: string }) {
   const [state, setState] = useState(() => opening(Object.fromEntries(new URLSearchParams(address))));
   const { list, shared } = state;
   useEffect(startOfflineSupport, []);
+  // Where the long lists are kept is found out by asking IndexedDB for this
+  // checklist's: they come back in a moment, or it can't be used here and
+  // they're in localStorage as they always were.
+  const [store, setStore] = useState<ListStore>("checking");
+  const [openedId] = useState(() => (list && !shared ? list.id : ""));
+  useEffect(() => {
+    let live = true;
+    readLists(openedId).then(
+      (kept) => {
+        if (!live) return;
+        setState((was) =>
+          was.list && was.list.id === openedId && (kept.expected || kept.wider)
+            ? { ...was, list: { ...was.list, expected: was.list.expected ?? kept.expected, wider: was.list.wider ?? kept.wider } }
+            : was,
+        );
+        setStore("idb");
+      },
+      () => live && setStore("local"),
+    );
+    return () => {
+      live = false;
+    };
+  }, [openedId]);
 
   if (!list) return <YourChecklists />;
   return (
-    <ChecklistPage key={list.id || "shared"} list={list} shared={shared} onChange={(next) => setState({ list: next, shared: false })} />
+    <ChecklistPage
+      key={list.id || "shared"}
+      list={list}
+      shared={shared}
+      store={store}
+      onChange={(next) => setState({ list: next, shared: false })}
+    />
   );
 }
 
-function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: boolean; onChange: (l: Checklist) => void }) {
+/** Where a checklist's long lists are kept: not known yet, IndexedDB, or (without it) localStorage. */
+type ListStore = "checking" | "idb" | "local";
+
+function ChecklistPage({
+  list,
+  shared,
+  store,
+  onChange,
+}: {
+  list: Checklist;
+  shared: boolean;
+  store: ListStore;
+  onChange: (l: Checklist) => void;
+}) {
   const { place } = list;
   // Every list opens ungrouped: one list, most recorded first.
   const [grouping, setGrouping] = useState<ChecklistGrouping>("none");
@@ -257,7 +320,8 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
     area: place.wkt ? { wkt: place.wkt } : null,
     scope: place.scope,
     full: true,
-    enabled: !list.expected || needsTaxonomy,
+    // Not until it's known the list isn't kept on this phone already.
+    enabled: store !== "checking" && (!list.expected || needsTaxonomy),
   });
   const fetchedSlim = useMemo(() => fetched.result?.species.map(slim) ?? null, [fetched.result]);
   // When a list not yet kept was fetched: today, near enough.
@@ -332,7 +396,7 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
     radiusKm: WIDER_KM,
     scope: place.scope,
     full: true,
-    enabled: hasWider && !list.wider && (widerOn || wantSave || !!list.offline || query.trim().length >= 2),
+    enabled: store !== "checking" && hasWider && !list.wider && (widerOn || wantSave || !!list.offline || query.trim().length >= 2),
   });
   const wider = useMemo(() => list.wider ?? fetchedWider.result?.species.map(slim) ?? null, [list.wider, fetchedWider.result]);
 
@@ -347,9 +411,25 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
     // The 100 km list is kept only when it's wanted for the trip or in use: fetched
     // for a search, it would otherwise take a second long list's room per checklist.
     const keepWider = list.offline || reach === "wider" ? wider : null;
-    // What storage said, shown: the write is the external system this effect syncs to.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (isTouched(list)) setSaveFailed(!saveChecklist(window.localStorage, { ...list, expected, truncated, wider: keepWider }));
+    if (isTouched(list)) {
+      const whole = { ...list, expected, truncated, wider: keepWider };
+      // What storage said, shown: the write is the external system this effect syncs to.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setSaveFailed(!saveChecklist(window.localStorage, whole, { lists: store === "local" ? "here" : "elsewhere" }));
+      // The long lists go to IndexedDB, each once: then any copy an older version
+      // left in localStorage is let go. If it won't take them, localStorage does.
+      if (store === "idb") {
+        const fresh = {
+          expected: expected && !isKept(list.id, expected) ? expected : undefined,
+          wider: keepWider && !isKept(list.id, keepWider) ? keepWider : undefined,
+        };
+        if (fresh.expected || fresh.wider)
+          writeLists(list.id, fresh).then(
+            () => dropStoredLists(window.localStorage, list.id),
+            () => void saveChecklist(window.localStorage, whole),
+          );
+      }
+    }
     const p = placeParams(list.place);
     p.set("name", list.title);
     setOwnAddress(`id=${list.id}&${p}`);
@@ -361,7 +441,7 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
       `/checklist/manifest?start=${encodeURIComponent(homeScreenHref({ ...list, expected }, MANIFEST_START_MAX))}`,
     );
     return () => manifest?.setAttribute("href", "/checklist/manifest");
-  }, [list, shared, expected, truncated, wider, reach]);
+  }, [list, shared, store, expected, truncated, wider, reach]);
 
   const all = useMemo(() => {
     const exp = expected ?? [];
@@ -462,6 +542,11 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
     // sectionsBy reads only rows.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [rows, grouping],
+  );
+  /** The list as one run of rows, headings among them, for the window to draw from. */
+  const items = useMemo<ListItem[]>(
+    () => (sections ? sections.flatMap((sec) => [{ head: sec }, ...sec.rows.map((s) => ({ row: s }))]) : rows.map((s) => ({ row: s }))),
+    [sections, rows],
   );
   /** At 10 km, a search still finds the extras: shown below the list, apart, with their 100 km counts. */
   const searchedExtras = useMemo(
@@ -1012,25 +1097,27 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
               GBIF records {areaWords}
             </a>
           </div>
-          {sections ? (
-            sections.map((sec) => (
-              <section key={sec.name}>
-                <h2 className="mt-4 flex items-baseline gap-2 border-b border-zinc-200 pb-1 text-[13px] font-semibold text-zinc-800 dark:border-zinc-700 dark:text-zinc-100">
-                  <span className="min-w-0 truncate">
-                    {sec.name}
-                    {/* Its English name, where it has one: "Sturnidae · Starlings". */}
-                    {sec.common && <span className="font-normal text-zinc-600 dark:text-zinc-300"> · {sec.common}</span>}
-                  </span>
-                  <span className="ml-auto shrink-0 text-[12px] font-normal text-zinc-500 dark:text-zinc-400">
-                    {sec.rows.filter((x) => seenAt.has(x.key)).length} of {sec.rows.length.toLocaleString()} seen
-                  </span>
-                </h2>
-                <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">{sec.rows.map(row)}</ul>
-              </section>
-            ))
-          ) : (
-            <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">{rows.map(row)}</ul>
-          )}
+          {/* Only the rows near the screen are in the page: see WindowedList. */}
+          <WindowedList items={items} heightOf={itemHeight}>
+            {(item) =>
+              "head" in item ? (
+                <li key={`head:${item.head.name}`} className="flex items-end" style={{ height: HEAD_HEIGHT }}>
+                  <h2 className="flex min-w-0 flex-1 items-baseline gap-2 border-b border-zinc-200 pb-1 text-[13px] font-semibold text-zinc-800 dark:border-zinc-700 dark:text-zinc-100">
+                    <span className="min-w-0 truncate">
+                      {item.head.name}
+                      {/* Its English name, where it has one: "Sturnidae · Starlings". */}
+                      {item.head.common && <span className="font-normal text-zinc-600 dark:text-zinc-300"> · {item.head.common}</span>}
+                    </span>
+                    <span className="ml-auto shrink-0 text-[12px] font-normal text-zinc-500 dark:text-zinc-400">
+                      {item.head.rows.filter((x) => seenAt.has(x.key)).length} of {item.head.rows.length.toLocaleString()} seen
+                    </span>
+                  </h2>
+                </li>
+              ) : (
+                row(item.row)
+              )
+            }
+          </WindowedList>
           {widerOn && fetchedWider.error && (
             <p className="py-4 text-center text-[13px] text-zinc-500">Couldn&apos;t load what&apos;s within {WIDER_KM} km.</p>
           )}
@@ -1038,7 +1125,7 @@ function ChecklistPage({ list, shared, onChange }: { list: Checklist; shared: bo
           {searchedExtras.length > 0 && (
             <section className="mt-4">
               <h2 className="text-[12px] font-medium uppercase tracking-wide text-zinc-400">Within {WIDER_KM} km</h2>
-              <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
+              <ul>
                 {searchedExtras.map((s) => (
                   <Row
                     key={s.key}
@@ -1294,8 +1381,11 @@ function Row({
   // Recorded here only a few times, and not seen yet: maybe a mistake, maybe just little recorded.
   const faded = !seen && rarelyRecorded(s);
   return (
-    // Thousands of rows: the browser lays out only the ones near the screen.
-    <li className="flex items-center gap-2 py-2" style={{ contentVisibility: "auto", containIntrinsicSize: "auto 60px" }}>
+    // A fixed height, its bottom line included: the list is windowed by it (ROW_HEIGHT).
+    <li
+      className="flex items-center gap-2 border-b border-zinc-100 dark:border-zinc-800"
+      style={{ height: ROW_HEIGHT }}
+    >
       {/* The box ticks it — a paper checklist's square, with a thumb-sized target around it. */}
       <button
         onClick={onTick}
@@ -2084,6 +2174,7 @@ function YourChecklists() {
                   onClick={() => {
                     if (!window.confirm(`Delete “${l.title}”?`)) return;
                     deleteChecklist(window.localStorage, l.id);
+                    deleteLists(l.id).catch(() => {});
                     window.localStorage.removeItem(recordKey(l.id));
                     setLists(listChecklists(window.localStorage));
                   }}
