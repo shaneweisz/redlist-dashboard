@@ -737,7 +737,11 @@ function ChecklistPage({
 
   const seenCount = shownSeen.length;
   const online = useOnline();
-  const total = listed.length;
+  // With a kind chosen (the Birds chip), the count and the bar are that kind's:
+  // "3 of 345 birds" is a morning's progress, where "3 of 4,786" never moves.
+  const counted = useMemo(() => (group ? listed.filter((s) => topLevelGroupOf(s.taxonGroup) === group) : listed), [listed, group]);
+  const total = counted.length;
+  const seenCounted = useMemo(() => (group ? counted.filter((s) => seenAt.has(s.key)).length : seenCount), [group, counted, seenAt, seenCount]);
   const widerLoading = widerOn && !wider && !fetchedWider.error;
   /** The list isn't in yet: the place's own, or the 100 km one just switched to. */
   const listLoading = (!expected && !fetched.error) || widerLoading;
@@ -900,53 +904,57 @@ function ChecklistPage({
       )}
 
       <div className="mt-4">
-        <div className="flex items-center gap-2 text-[13px]">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-[13px]">
           {/* While the list is on its way, a spinner alone: no count until there's one to give. */}
           {listLoading ? (
             <Spinner label={widerLoading ? `Loading what's recorded within ${WIDER_KM} km` : "Counting the species recorded here"} />
           ) : (
-            <span>
-              <span className="text-base font-semibold tabular-nums">{seenCount}</span>
+            <span className="whitespace-nowrap">
+              <span className="text-base font-semibold tabular-nums">{seenCounted}</span>
               <span className="text-zinc-500 dark:text-zinc-400">
                 {" "}
-                of {expected ? `${total.toLocaleString()}${truncated ? "+" : ""}` : "…"} seen
+                of {expected ? `${total.toLocaleString()}${truncated ? "+" : ""}` : "…"}
+                {group ? ` ${topLevelGroupName(group).toLowerCase()}` : ""} seen
               </span>
             </span>
           )}
           {fetched.error && !expected && <span className="text-red-600">Couldn&apos;t load the list</span>}
           {saveFailed && <span className="text-red-600">Storage full — not saved</span>}
-          {/* What the count is of: this place, or with what's recorded within 100 km too. */}
-          {hasWider && (
-            <span className="ml-auto">
-              <Segmented
-                small
-                value={reach}
-                onChange={setReach}
-                options={[
-                  ["here", place.wkt ? "In the area" : `${place.radiusKm} km`],
-                  ["wider", `${WIDER_KM} km`],
-                ]}
-              />
-            </span>
-          )}
-          {!shared && shownSeen.length > 0 && (
-            <button
-              onClick={() => setOrdering((o) => !o)}
-              aria-pressed={editingOrder}
-              className={`whitespace-nowrap rounded-full px-2.5 py-0.5 text-[13px] ${hasWider ? "" : "ml-auto"} ${
-                editingOrder
-                  ? "bg-emerald-700 font-medium text-white"
-                  : "text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950"
-              }`}
-            >
-              {editingOrder ? "Done" : "Edit sightings"}
-            </button>
-          )}
+          {/* The count stays on one line; these sit beside it where there's room, under it where there isn't. */}
+          <span className="ml-auto flex items-center gap-2">
+            {/* What the count is of: this place, or with what's recorded within 100 km too. */}
+            {hasWider && (
+              <span>
+                <Segmented
+                  small
+                  value={reach}
+                  onChange={setReach}
+                  options={[
+                    ["here", place.wkt ? "In the area" : `${place.radiusKm} km`],
+                    ["wider", `${WIDER_KM} km`],
+                  ]}
+                />
+              </span>
+            )}
+            {!shared && shownSeen.length > 0 && (
+              <button
+                onClick={() => setOrdering((o) => !o)}
+                aria-pressed={editingOrder}
+                className={`whitespace-nowrap rounded-full px-2.5 py-0.5 text-[13px] ${
+                  editingOrder
+                    ? "bg-emerald-700 font-medium text-white"
+                    : "text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950"
+                }`}
+              >
+                {editingOrder ? "Done" : "Edit sightings"}
+              </button>
+            )}
+          </span>
         </div>
         <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
           <div
             className="h-full rounded-full bg-emerald-600 transition-[width]"
-            style={{ width: total ? `${(seenCount / total) * 100}%` : 0 }}
+            style={{ width: total ? `${(seenCounted / total) * 100}%` : 0 }}
           />
         </div>
       </div>
