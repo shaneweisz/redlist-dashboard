@@ -71,6 +71,10 @@ export function loadInatTaxon(name: string): Promise<InatTaxonCount> {
   return loadThumbnail(name).then(() => taxa.get(name) ?? null);
 }
 
+/** Where a name's photo is looked up: our own route in front of iNaturalist. */
+export const thumbnailLookupUrl = (name: string, opts?: { anyRank?: boolean }) =>
+  `/api/inat/thumbnail?name=${encodeURIComponent(name)}${opts?.anyRank ? "&rank=any" : ""}`;
+
 /** anyRank: look up a higher taxon (order, class...) rather than a species. */
 export function loadThumbnail(name: string, opts?: { anyRank?: boolean }): Promise<InatThumbnail> {
   const key = opts?.anyRank ? `any:${name}` : name;
@@ -79,7 +83,7 @@ export function loadThumbnail(name: string, opts?: { anyRank?: boolean }): Promi
   const already = inFlight.get(key);
   if (already) return already;
 
-  const p = withLimit(() => fetch(`/api/inat/thumbnail?name=${encodeURIComponent(name)}${opts?.anyRank ? "&rank=any" : ""}`))
+  const p = withLimit(() => fetch(thumbnailLookupUrl(name, opts)))
     .then((r) => (r.ok ? r.json() : { inatDefaultImage: null }))
     .then((body) => {
       const image = (body?.inatDefaultImage ?? null) as InatThumbnail;

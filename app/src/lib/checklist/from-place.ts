@@ -80,7 +80,12 @@ export async function placeChecklistHref(place: Place, opts: { fallbackKm: Nearb
   if (isParkKind(place.kind)) {
     // Not waited on for ever: WDPA is slow at the best of times, and with a weak
     // signal the circle around the park is the checklist worth having now.
-    const parks = await parksAt(at.lat, at.lng, AbortSignal.timeout(15_000)).catch(() => []);
+    // (A controller and a timer, not AbortSignal.timeout: older Safari hasn't got it.)
+    const giveUp = new AbortController();
+    const timer = setTimeout(() => giveUp.abort(), 15_000);
+    const parks = await parksAt(at.lat, at.lng, giveUp.signal)
+      .catch(() => [])
+      .finally(() => clearTimeout(timer));
     if (parks[0]) return parkChecklistHref(parks[0], at, scope);
   }
   return circleChecklistHref(at, km, place.name, scope);

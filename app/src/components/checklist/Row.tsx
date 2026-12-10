@@ -6,7 +6,7 @@ import TaxaIcon from "@/components/TaxaIcon";
 import { CATEGORY_COLORS, normalizeCategory } from "@/config/taxa";
 import { useSettledInView } from "@/hooks/useSettledInView";
 import { categoryLabel, compactCount, topLevelGroupOf } from "@/lib/mapping/explore-species";
-import { cachedThumbnail, loadThumbnail, type InatThumbnail } from "@/lib/redlist/inat-thumbnail";
+import { cachedThumbnail, loadThumbnail, thumbnailLookupUrl, type InatThumbnail } from "@/lib/redlist/inat-thumbnail";
 import { displayName, type Likelihood, FEW_RECORDS, rarelyRecorded, type ChecklistSpecies } from "@/lib/checklist/checklist";
 import { when } from "./controls";
 
@@ -75,6 +75,15 @@ export function ChecklistPhoto({ s, size = 44, large = false }: { s: ChecklistSp
           onError={() => {
             // Kept by the service worker as a failure it couldn't see: let it go.
             navigator.serviceWorker?.controller?.postMessage({ type: "drop", url: src });
+            // And the lookup that named it, or a photo since taken down is all this
+            // phone is ever told of. Not for the larger photo (the small one may be
+            // kept and fine), and not offline, where nothing failed but the signal.
+            if (!(large && !mediumFailed) && navigator.onLine) {
+              navigator.serviceWorker?.controller?.postMessage({
+                type: "drop",
+                url: new URL(thumbnailLookupUrl(s.name), window.location.origin).href,
+              });
+            }
             if (large && !mediumFailed) setMediumFailed(true);
           }}
           className="h-full w-full object-cover"

@@ -94,20 +94,31 @@ function sameOrigin(u) {
   return new URL(u, self.location.href).origin === self.location.origin;
 }
 
-/** The page from the network when there is one (and kept), else the last copy kept. */
+/** How long the network gets to answer for the page before the kept copy is shown instead. */
+const PAGE_WAIT_MS = 4000;
+
+/**
+ * The page from the network when it answers (and kept), else the last copy
+ * kept. With a copy in hand the network isn't waited on for long: a phone with
+ * one bar says it's online and then takes a minute to fail.
+ */
 async function page(req) {
   const cache = await caches.open(SHELL);
-  try {
-    const res = await fetch(req);
+  const held = await cache.match("/checklist");
+  const fresh = fetch(req).then(async (res) => {
     // Every /checklist address is the same page — what it shows comes from the
     // address and localStorage, in the browser — so one copy serves them all.
     if (res.ok) await put(cache, "/checklist", res.clone());
     return res;
-  } catch (e) {
-    const held = await cache.match("/checklist");
-    if (held) return held;
-    throw e;
-  }
+  });
+  if (!held) return fresh;
+  // Still kept for next time if it arrives after the wait.
+  fresh.catch(() => {});
+  let timer;
+  const late = new Promise((resolve) => {
+    timer = setTimeout(() => resolve(held), PAGE_WAIT_MS);
+  });
+  return Promise.race([fresh.catch(() => held), late]).finally(() => clearTimeout(timer));
 }
 
 /** What's kept if it is, else fetched and kept. */
