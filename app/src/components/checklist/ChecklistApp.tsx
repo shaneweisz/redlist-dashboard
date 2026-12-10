@@ -672,7 +672,10 @@ function ChecklistPage({
   // — its records were from the wider circle, not this one, so none are shown.
   const tickWider = (s: ChecklistSpecies) => {
     if (shared) return;
-    onChange(located(addSpecies(list, { ...s, records: 0 }, now()), s.key));
+    // Its counts are the 100 km circle's, not this place's: carried, they'd be
+    // ranked against the place's own and push its species down the list.
+    const { season: _wider, ...rest } = s;
+    onChange(located(addSpecies(list, { ...rest, records: 0 }, now()), s.key));
     setUndo(null);
   };
 
