@@ -416,11 +416,40 @@ export function geometryForGbif(
       .filter((p): p is GeoJSON.Position[][] => p !== null)
       .sort((a, b) => Math.abs(signedArea(b[0])) - Math.abs(signedArea(a[0])));
 
-  /** The parcels of `polygons` that don't run into one another, in order. */
+  /**
+   * Whether `inner` sits inside `outer`'s outline without a hole of `outer`'s to
+   * sit in. Asked only of parcels whose outlines don't cross, so one vertex
+   * answers for the whole ring.
+   *
+   * A parcel inside another is normal in the source: Addo's main block has a
+   * hole around 28 farms that are each a parcel of the park. It is valid for as
+   * long as the hole is there, and simplifying is what takes the hole away —
+   * shrunk past the farm, or dropped for crossing its shell — while the farm,
+   * four or five vertices, comes through untouched. GBIF then refuses the lot:
+   * "Invalid geometry: Nested shells at or near point (25.2589, -33.0919)".
+   * Nothing crosses anything, so no crossing test sees it.
+   *
+   * Dropping the inner parcel loses no ground. With the hole gone the outer
+   * parcel already covers it, and the hole going is the over-search the hole
+   * rule above accepts.
+   */
+  const nests = (outer: GeoJSON.Position[][], inner: GeoJSON.Position[][]): boolean => {
+    const point = inner[0][0] as [number, number];
+    if (!contains(outer[0], point)) return false;
+    const hole = outer.slice(1).find((ring) => contains(ring, point));
+    // In a hole, and clear of its edge: a parcel that straddles the hole it
+    // should be inside overlaps the outer parcel, which is as invalid.
+    return !hole || ringsCross(hole, inner[0]);
+  };
+
+  /** The parcels of `polygons` that neither run into one another nor sit inside one another, in order. */
   const disjoint = (polygons: GeoJSON.Position[][][]): GeoJSON.Position[][][] => {
     const out: GeoJSON.Position[][][] = [];
     for (const polygon of polygons) {
-      if (out.every((kept) => !ringsCross(kept[0], polygon[0]))) out.push(polygon);
+      const clear = out.every(
+        (kept) => !ringsCross(kept[0], polygon[0]) && !nests(kept, polygon) && !nests(polygon, kept)
+      );
+      if (clear) out.push(polygon);
     }
     return out;
   };

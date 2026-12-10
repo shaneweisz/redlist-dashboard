@@ -143,6 +143,34 @@ describe("geometryForGbif", () => {
     expect(geometryForGbif(mp([[shell, inside]]))!.geometry.coordinates[0].length).toBe(2);
   });
 
+  it("drops a parcel left inside another when the hole it sat in is gone", () => {
+    // GBIF: "Nested shells". Addo and Table Mountain both have parcels inside a
+    // hole of a bigger parcel; simplifying loses the hole and keeps the parcel.
+    const shell = box(0, 0, 10, 10);
+    const farm = box(4, 4, 5, 5);
+    const nested = geometryForGbif(mp([[shell], [farm]]))!;
+    expect(nested.wkt.startsWith("POLYGON")).toBe(true);
+    expect(nested.polygons).toBe(1);
+    expect(nested.sourcePolygons).toBe(2);
+    expect(nested.simplified).toBe(true);
+
+    // Whichever is listed first: the outer one is what's kept.
+    const reversed = geometryForGbif(mp([[farm], [shell]]))!;
+    expect(reversed.polygons).toBe(1);
+    expect(Math.abs(signedArea(reversed.geometry.coordinates[0][0]))).toBe(200);
+
+    // With the hole still there it is a valid boundary, and both are searched.
+    const hole = [...box(3, 3, 6, 6)].reverse();
+    const inHole = geometryForGbif(mp([[shell, hole], [farm]]))!;
+    expect(inHole.polygons).toBe(2);
+    expect(inHole.geometry.coordinates[0].length).toBe(2);
+
+    // A parcel that reaches past the hole it should be inside overlaps the
+    // outer parcel, and goes.
+    const straddling = box(5, 5, 7, 7);
+    expect(geometryForGbif(mp([[shell, hole], [straddling]]))!.polygons).toBe(1);
+  });
+
   it("rejects a ring that touches itself, as GBIF does", () => {
     // Not over-strict: JTS applies the OGC rule, under which a ring meeting
     // itself at a point is invalid even though nothing crosses — "Invalid
@@ -237,6 +265,9 @@ describe("live GBIF", () => {
     // the tolerance ladder, and the one that exposed both the touching-vertex
     // and zero-area-ring bugs.
     ["Kruger, South Africa", 31.5, -24.0],
+    // 42 parcels, 28 of them farms inside one hole of the main block. The hole
+    // doesn't survive simplifying and a farm does: "Nested shells".
+    ["Addo, South Africa", 25.7, -33.35],
   ];
 
   for (const [label, lng, lat] of sites) {
