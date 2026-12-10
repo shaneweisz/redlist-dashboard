@@ -330,8 +330,6 @@ function ChecklistPage({
     enabled: store !== "checking" && (!list.expected || needsTaxonomy),
   });
   const fetchedSlim = useMemo(() => fetched.result?.species.map(slim) ?? null, [fetched.result]);
-  // When a list not yet kept was fetched: today, near enough.
-  const [fetchedAt] = useState(now);
   const expected = useMemo(() => {
     if (!list.expected || !fetchedSlim || !lacksTaxonomy(list.expected)) return list.expected ?? fetchedSlim;
     // The kept list, with order and family (and their names) from the fresh one; its counts stay as they were kept.
@@ -913,7 +911,18 @@ function ChecklistPage({
               <span className="text-base font-semibold tabular-nums">{seenCounted}</span>
               <span className="text-zinc-500 dark:text-zinc-400">
                 {" "}
-                of {expected ? `${total.toLocaleString()}${truncated ? "+" : ""}` : "…"}
+                of{" "}
+                {/* "+" on the whole list only, where it was cut off at the most recorded. A kind's
+                    count is short of a few species recorded once or twice at most: not worth a "+". */}
+                {!expected ? (
+                  "…"
+                ) : truncated && !group ? (
+                  <span title={`The ${total.toLocaleString()} most recorded species here: more have a record or two`}>
+                    {total.toLocaleString()}+
+                  </span>
+                ) : (
+                  total.toLocaleString()
+                )}
                 {group ? ` ${topLevelGroupName(group).toLowerCase()}` : ""} seen
               </span>
             </span>
@@ -1246,16 +1255,6 @@ function ChecklistPage({
         </div>
       )}
 
-      {expected && (
-        <p className="mt-8 text-[12px] leading-relaxed text-zinc-400 dark:text-zinc-500">
-          {/* GBIF keeps growing: the date says which records this list is of. */}
-          Expected from GBIF records as of {day(list.expected ? list.created : fetchedAt)}
-          {truncated ? `, the ${expected.length.toLocaleString()} most recorded` : ""}.{" "}
-          {shared
-            ? "Fetched now, so it can differ from the list it was shared from."
-            : "Saved in this browser — share a link to move it to another device."}
-        </p>
-      )}
     </main>
   );
 }
