@@ -28,6 +28,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { checklistHref } from "@/lib/checklist/checklist";
+import { usePlaceChecklist } from "@/hooks/checklist/usePlaceChecklist";
 import { CATEGORY_COLORS, normalizeCategory } from "@/config/taxa";
 import TaxaIcon from "@/components/TaxaIcon";
 import ScopedRedListAssessments from "@/components/redlist/ScopedRedListAssessments";
@@ -98,53 +99,6 @@ export const CHECKLIST_ICON = (
   </svg>
 );
 
-/**
- * "Checklist": this list as one to tick off. Inside a protected area it asks
- * which — the park's boundary, or the circle — so a park searched by name is
- * one tap from its checklist.
- */
-function ChecklistButton({ circle, park, radiusKm }: { circle: string; park: { name: string; href: string } | null; radiusKm: number }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
-    document.addEventListener("pointerdown", close);
-    return () => document.removeEventListener("pointerdown", close);
-  }, [open]);
-  const look =
-    // Tinted, as the one thing here that takes the list somewhere: out into the field.
-    "inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-[12px] font-medium text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-200 dark:hover:bg-emerald-900";
-  if (!park)
-    return (
-      <Link href={circle} title="Open this list as a checklist to tick off what you see" className={`ml-auto ${look}`}>
-        {CHECKLIST_ICON}
-        Checklist
-      </Link>
-    );
-  const item = "block px-3 py-2 hover:bg-zinc-50 dark:hover:bg-zinc-700";
-  return (
-    <div ref={ref} className="relative ml-auto">
-      <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className={look}>
-        {CHECKLIST_ICON}
-        Checklist
-      </button>
-      {open && (
-        <div className="absolute right-0 z-30 mt-1 w-60 overflow-hidden rounded-xl border border-zinc-200 bg-white py-1 text-[13px] shadow-lg dark:border-zinc-700 dark:bg-zinc-800">
-          <Link href={park.href} className={item}>
-            <span className="block truncate font-medium text-zinc-800 dark:text-zinc-100">{park.name}</span>
-            <span className="block text-[12px] text-zinc-500">Inside its boundary</span>
-          </Link>
-          <Link href={circle} className={item}>
-            <span className="block font-medium text-zinc-800 dark:text-zinc-100">Within {radiusKm} km of here</span>
-            <span className="block text-[12px] text-zinc-500">The circle on the map</span>
-          </Link>
-        </div>
-      )}
-    </div>
-  );
-}
-
 /** The chip look shared by every filter in the header. */
 const chip = (on: boolean) =>
   `inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-[12px] transition-colors ${
@@ -192,6 +146,8 @@ function SpeciesCard({
   onOpen,
   pick,
   gbifUrl,
+  seen,
+  onTick,
 }: {
   s: NearbySpecies;
   maxRecords: number;
@@ -199,6 +155,9 @@ function SpeciesCard({
   onOpen: (el: HTMLElement | null) => void;
   pick: Props["picked"][number] | undefined;
   gbifUrl: string;
+  seen: boolean;
+  /** Ticking it off, when the list is being ticked. */
+  onTick: (() => void) | null;
 }) {
   const level = recordedLevel(s.records, maxRecords);
   const threats = topThreats(s);
@@ -226,6 +185,30 @@ function SpeciesCard({
         }}
         className="flex cursor-pointer items-center gap-3 p-2"
       >
+        {onTick && (
+          <button
+            aria-pressed={seen}
+            aria-label={`${name}: ${seen ? "seen" : "not seen"}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              onTick();
+            }}
+            onKeyDown={(e) => e.stopPropagation()}
+            className="-m-2 shrink-0 p-2"
+          >
+            <span
+              className={`flex h-6 w-6 items-center justify-center rounded-md border-2 ${
+                seen ? "border-emerald-600 bg-emerald-600 text-white" : "border-zinc-300 bg-white dark:border-zinc-500 dark:bg-zinc-800"
+              }`}
+            >
+              {seen && (
+                <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3} aria-hidden>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                </svg>
+              )}
+            </span>
+          </button>
+        )}
         <Thumbnail name={s.scientific_name} taxonGroup={s.taxon_group} size={open ? 96 : 56} large={open} />
         <div className="min-w-0 flex-1">
           <div className="truncate text-[14px] font-semibold leading-tight text-zinc-900 dark:text-zinc-50" title={name}>
@@ -351,6 +334,19 @@ export default function ExploreSpeciesPanel({
   const noun = EXPLORE_SCOPE_NOUNS[shownScope];
   const where = area ? ` in ${area.name}` : placeName ? ` near ${placeName}` : "";
 
+  // Ticking the list off, into the checklist this browser keeps for the place:
+  // the same one /checklist opens, so either page carries on from the other.
+  const areaWkt = area?.wkt;
+  const place = useMemo(
+    () => ({ lat, lng, radiusKm, wkt: areaWkt, scope: shownScope }),
+    [lat, lng, radiusKm, areaWkt, shownScope]
+  );
+  const checklistTitle = area?.name ?? placeName;
+  const checklist = usePlaceChecklist(place, checklistTitle);
+  // On once asked for, and from the start where there are ticks to show.
+  const [tickChoice, setTickChoice] = useState<boolean | null>(null);
+  const ticking = tickChoice ?? checklist.seen.size > 0;
+
   const open = (s: NearbySpecies, el: HTMLElement | null) => {
     const opening = openKey !== s.gbif_species_key;
     setOpenKey(opening ? s.gbif_species_key : null);
@@ -414,20 +410,20 @@ export default function ExploreSpeciesPanel({
                 </span>
               )}
               {loading && !error && <Spinner />}
-              {/* The same list, the whole of it, as something to tick off — or,
-                  standing in a park, the park's, straight from here. */}
-              <ChecklistButton
-                circle={checklistHref({ lat, lng, radiusKm, wkt: area?.wkt, scope: shownScope }, area?.name ?? placeName)}
-                park={
-                  insideArea && !area
-                    ? {
-                        name: insideArea.name,
-                        href: checklistHref({ lat, lng, radiusKm, wkt: insideArea.wkt, scope: shownScope }, insideArea.name),
-                      }
-                    : null
-                }
-                radiusKm={radiusKm}
-              />
+              {/* The same list as one to tick off, here: no other page to go to first. */}
+              <button
+                onClick={() => setTickChoice(!ticking)}
+                aria-pressed={ticking}
+                title={ticking ? "Stop ticking species off" : "Tick off the species you see"}
+                className={`ml-auto inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[12px] font-medium ${
+                  ticking
+                    ? "border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-700"
+                    : "border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-200 dark:hover:bg-emerald-900"
+                }`}
+              >
+                {CHECKLIST_ICON}
+                {ticking ? "Ticking" : "Tick off"}
+              </button>
               {/* A sort icon on a phone, with the native list behind it; the
                   current order named from tablet width up. */}
               <label
@@ -479,6 +475,24 @@ export default function ExploreSpeciesPanel({
               );
             })}
           </span>
+          {ticking && (
+            <span className="ml-auto flex items-center gap-2 text-[12px]">
+              {checklist.saveFailed ? (
+                <span className="text-amber-700 dark:text-amber-400">Couldn&apos;t save that tick</span>
+              ) : (
+                <span className="text-zinc-600 dark:text-zinc-300">
+                  <span className="font-semibold text-zinc-900 dark:text-zinc-50">{checklist.seen.size}</span> seen
+                </span>
+              )}
+              {/* The whole list (this is its commonest), to keep offline, share or print. */}
+              <Link
+                href={checklistHref(place, checklistTitle)}
+                className="font-medium text-emerald-700 hover:underline dark:text-emerald-400"
+              >
+                Full checklist
+              </Link>
+            </span>
+          )}
         </div>
 
         {/* What kind of thing, with how many of each — a row that scrolls sideways on a phone. */}
@@ -550,6 +564,8 @@ export default function ExploreSpeciesPanel({
                     open={openKey === s.gbif_species_key}
                     onOpen={(el) => open(s, el)}
                     pick={pickedByKey.get(s.gbif_species_key)}
+                    seen={checklist.seen.has(s.gbif_species_key)}
+                    onTick={ticking ? () => checklist.tick(s.gbif_species_key) : null}
                     gbifUrl={nearbyGbifSiteUrl(
                       area ? { wkt: area.wkt, speciesKey: s.gbif_species_key } : { lat, lng, radiusKm, speciesKey: s.gbif_species_key }
                     )}
