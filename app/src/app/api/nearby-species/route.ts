@@ -35,6 +35,8 @@ import {
   whereParams,
   type NearbyWhere,
   parseListLimit,
+  parseMonth,
+  seasonAround,
   snapRadiusKm,
   nearbyFacetUrls,
   GBIF_FACET_PAGE,
@@ -61,6 +63,10 @@ export async function GET(request: NextRequest) {
   const geometry = sp.get("geometry");
   const scope = parseScope(sp.get("scope"));
   const limit = parseListLimit(sp.get("limit"));
+  // A checklist says what month it is where it's being made, and gets each species'
+  // records around that month over the last ten years beside its records in all.
+  const month = limit === NEARBY_CHECKLIST_LIMIT ? parseMonth(sp.get("month")) : null;
+  const season = month ? seasonAround(month, new Date().getUTCFullYear()) : undefined;
 
   let where: NearbyWhere;
   let lat = Number(sp.get("lat"));
@@ -97,7 +103,19 @@ export async function GET(request: NextRequest) {
     // here at all. A radius with 40 threatened records out of 40 total is a
     // different claim from 40 out of 400,000.
     const [first, ...rest] = nearbyFacetUrls({ ...where, categories: NEARBY_SCOPE_CATEGORIES[scope], limit });
-    const [faceted, all] = (await Promise.all([
+    const [seasonFirst, ...seasonRest] = season
+      ? nearbyFacetUrls({ ...where, categories: NEARBY_SCOPE_CATEGORIES[scope], limit, season })
+      : [];
+    // The season's facet beside the main one. It only ranks the list, so failing
+    // costs the ranking, not the list: caught here, and the answer says so below.
+    let seasonFailed = false;
+    const orNone = (asked: Promise<unknown>) =>
+      (asked as Promise<GbifSearchResponse>).catch((error) => {
+        reportDegraded("nearby-species season", error);
+        seasonFailed = true;
+        return null;
+      });
+    const [faceted, all, seasonal] = (await Promise.all([
       gbifJson(first),
       gbifJson(
         `https://api.gbif.org/v1/occurrence/search?${new URLSearchParams({
@@ -107,7 +125,8 @@ export async function GET(request: NextRequest) {
           limit: "0",
         })}`
       ),
-    ])) as [GbifSearchResponse, GbifSearchResponse];
+      seasonFirst ? orNone(gbifJson(seasonFirst)) : null,
+    ])) as [GbifSearchResponse, GbifSearchResponse, GbifSearchResponse | null];
 
     // A checklist's later pages, asked for only when the first came back full —
     // most places have fewer than a thousand species, and four empty pages are
@@ -115,28 +134,37 @@ export async function GET(request: NextRequest) {
     // tail, not the whole list: what's held is still the commonest species,
     // and it's marked as cut short.
     const firstCounts: GbifFacetCount[] = faceted?.facets?.[0]?.counts ?? [];
+    const seasonFirstCounts: GbifFacetCount[] = seasonal?.facets?.[0]?.counts ?? [];
     let tailFailed = false;
-    const later =
+    const [later, seasonLater] = await Promise.all([
       rest.length && firstCounts.length >= GBIF_FACET_PAGE
-        ? await Promise.allSettled(rest.map((url) => gbifJson(url) as Promise<GbifSearchResponse>))
-        : [];
+        ? Promise.allSettled(rest.map((url) => gbifJson(url) as Promise<GbifSearchResponse>))
+        : [],
+      seasonRest.length && seasonFirstCounts.length >= GBIF_FACET_PAGE
+        ? Promise.all(seasonRest.map((url) => orNone(gbifJson(url))))
+        : [],
+    ]);
     const laterCounts = later.flatMap((r) => {
       if (r.status === "rejected") tailFailed = true;
       return r.status === "fulfilled" ? (r.value?.facets?.[0]?.counts ?? []) : [];
     });
+    const seasonCounts = [...seasonFirstCounts, ...seasonLater.flatMap((r) => r?.facets?.[0]?.counts ?? [])];
     const counts: GbifFacetCount[] = [...firstCounts, ...laterCounts];
     // GBIF facets by CoL species; a Red List species can count several (a
     // split's other species), so each key's records go to the assessed species
     // that counts it whole (occurrence-taxa.ts), and its points route asks for
     // the same taxa. A key nothing counts stays as itself.
     const facetKeys = counts.map((c) => String(c.name));
-    const byKey = creditToOwners(
-      new Map(counts.map((c) => [String(c.name), c.count])),
-      await ownersOfSpeciesKeys(facetKeys).catch((error) => {
-        reportDegraded("nearby-species owners", error);
-        return new Map<string, string>();
-      }),
-    );
+    const owners = await ownersOfSpeciesKeys(facetKeys).catch((error) => {
+      reportDegraded("nearby-species owners", error);
+      return new Map<string, string>();
+    });
+    const byKey = creditToOwners(new Map(counts.map((c) => [String(c.name), c.count])), owners);
+    // The season's counts, credited the same way. Part of them is worse than none
+    // (a species on a page that failed would read as never recorded now), so a
+    // failure leaves the list without them.
+    const seasonByKey =
+      season && !seasonFailed ? creditToOwners(new Map(seasonCounts.map((c) => [String(c.name), c.count])), owners) : null;
     if (exclude) byKey.delete(exclude);
 
     const assessed = await getAssessedByGbifKeys([...byKey.keys()]);
@@ -200,6 +228,8 @@ export async function GET(request: NextRequest) {
     // The order's and family's English names, for a checklist's section headings:
     // where the names couldn't be had, left out (not null), so a list kept from
     // this answer asks again rather than keeping "none".
+    if (seasonByKey) for (const s of species) s.season = seasonByKey.get(s.gbif_species_key) ?? 0;
+
     const names = await getHigherTaxonNames().catch((error) => {
       reportDegraded("nearby-species higher names", error);
       return null;
@@ -223,10 +253,11 @@ export async function GET(request: NextRequest) {
       species: limit === NEARBY_CHECKLIST_LIMIT ? species.map(checklistFields) : species,
       unmatched: byKey.size - species.length,
       truncated: counts.length >= limit || tailFailed,
+      ...(seasonByKey ? { season } : {}),
     };
-    // A list cut short because GBIF failed part-way isn't the answer: not kept at
+    // A list cut short (or left unranked) because GBIF failed part-way isn't the answer: not kept at
     // the edge for the next hour's checklists of this place to be made from.
-    return NextResponse.json(result, tailFailed ? undefined : { headers: CACHE_1H });
+    return NextResponse.json(result, tailFailed || seasonFailed ? undefined : { headers: CACHE_1H });
   } catch (error) {
     // Reported and answered without a cache header, so the next request asks again.
     return apiError("nearby-species", error, { message: "Nearby species lookup failed", status: 502 });

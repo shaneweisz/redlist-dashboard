@@ -174,9 +174,42 @@ export function parseListLimit(value: unknown): number {
   return String(value) === String(NEARBY_CHECKLIST_LIMIT) ? NEARBY_CHECKLIST_LIMIT : NEARBY_FACET_LIMIT;
 }
 
+/**
+ * "At this time of year, lately": the three months around one, over the last
+ * ten years. A checklist asks for each species' records within it as well as
+ * in all, because "recorded here" and "likely to be seen here this week" are
+ * different lists — a winter tern with hundreds of records has none in
+ * December, and a species last collected in 1950 has none at all.
+ *
+ * Three months, not one: a single month of a small group's records is too few
+ * to rank by. Ten years: long enough to have records, short enough to be the
+ * place as it is.
+ */
+export interface NearbySeason {
+  /** The month asked about, 1–12. */
+  month: number;
+  /** It and the months either side, as GBIF is asked for them. */
+  months: number[];
+  fromYear: number;
+  toYear: number;
+}
+
+const SEASON_YEARS = 10;
+
+export function seasonAround(month: number, year: number): NearbySeason {
+  const wrap = (m: number) => ((m - 1 + 12) % 12) + 1;
+  return { month, months: [wrap(month - 1), month, wrap(month + 1)], fromYear: year - SEASON_YEARS + 1, toYear: year };
+}
+
+/** `?month=` on the route: 1–12, or null for anything else (no season asked for). */
+export function parseMonth(value: unknown): number | null {
+  const n = typeof value === "string" && /^\d{1,2}$/.test(value) ? Number(value) : NaN;
+  return n >= 1 && n <= 12 ? n : null;
+}
+
 /** The facet requests a list of `limit` species takes, one per GBIF page. */
 export function nearbyFacetUrls(
-  opts: NearbyWhere & { categories?: readonly string[] | null; limit: number }
+  opts: NearbyWhere & { categories?: readonly string[] | null; limit: number; season?: NearbySeason }
 ): string[] {
   const { limit, ...rest } = opts;
   const urls: string[] = [];
@@ -453,6 +486,12 @@ export interface NearbySpecies {
   threat_tags: { code: string; label: string }[];
   /** GBIF records for this species inside the radius. */
   records: number;
+  /**
+   * Those of them at this time of year, lately (the result's `season`). Only
+   * on a checklist's list that asked for it; absent where it wasn't asked or
+   * couldn't be had, which is not the same as none.
+   */
+  season?: number;
   sis_taxon_id: number | null;
   /** `species=` param for the dashboard, when the species has a row there. */
   dashboard_row_key: string | null;
@@ -471,6 +510,7 @@ export const NEARBY_CHECKLIST_FIELDS = [
   "taxon_group",
   "category",
   "records",
+  "season",
   "order_name",
   "family",
   "order_common",
@@ -504,6 +544,8 @@ export interface NearbyResult<S = NearbySpecies> {
   unmatched: number;
   /** The facet hit its limit, so the list is the commonest, not all of them. */
   truncated: boolean;
+  /** What each species' `season` count is of, when the list carries them. */
+  season?: NearbySeason;
 }
 
 /**
@@ -543,6 +585,8 @@ export function nearbyFacetUrl(
     facetLimit?: number;
     /** Where in the facet to start: GBIF pages it 1,000 species at a time. */
     facetOffset?: number;
+    /** Only records at this time of year, lately. */
+    season?: NearbySeason;
   }
 ): string {
   const params = new URLSearchParams({
@@ -564,6 +608,10 @@ export function nearbyFacetUrl(
   const categories = opts.categories === undefined ? NEARBY_CATEGORIES : opts.categories;
   for (const c of categories ?? []) {
     params.append("iucnRedListCategory", c);
+  }
+  if (opts.season) {
+    params.set("year", `${opts.season.fromYear},${opts.season.toYear}`);
+    for (const m of opts.season.months) params.append("month", String(m));
   }
   return `https://api.gbif.org/v1/occurrence/search?${params}`;
 }
