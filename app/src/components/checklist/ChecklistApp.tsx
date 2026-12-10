@@ -282,6 +282,8 @@ export default function ChecklistApp({ address }: { address: string }) {
     };
   }, [openedId]);
 
+  const listsRefused = useCallback(() => setStore("local"), []);
+
   if (!list) return <YourChecklists />;
   return (
     <ChecklistPage
@@ -289,6 +291,7 @@ export default function ChecklistApp({ address }: { address: string }) {
       list={list}
       shared={shared}
       store={store}
+      onListsRefused={listsRefused}
       onChange={(next) => setState({ list: next, shared: false })}
     />
   );
@@ -301,11 +304,14 @@ function ChecklistPage({
   list,
   shared,
   store,
+  onListsRefused,
   onChange,
 }: {
   list: Checklist;
   shared: boolean;
   store: ListStore;
+  /** IndexedDB wouldn't keep a list: they're kept in localStorage instead from now. */
+  onListsRefused: () => void;
   onChange: (l: Checklist) => void;
 }) {
   const { place } = list;
@@ -417,7 +423,8 @@ function ChecklistPage({
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setSaveFailed(!saveChecklist(window.localStorage, whole, { lists: store === "local" ? "here" : "elsewhere" }));
       // The long lists go to IndexedDB, each once: then any copy an older version
-      // left in localStorage is let go. If it won't take them, localStorage does.
+      // left in localStorage is let go. If it won't take them, localStorage does,
+      // now and from here on.
       if (store === "idb") {
         const fresh = {
           expected: expected && !isKept(list.id, expected) ? expected : undefined,
@@ -426,7 +433,10 @@ function ChecklistPage({
         if (fresh.expected || fresh.wider)
           writeLists(list.id, fresh).then(
             () => dropStoredLists(window.localStorage, list.id),
-            () => void saveChecklist(window.localStorage, whole),
+            () => {
+              saveChecklist(window.localStorage, whole, { rewrite: true });
+              onListsRefused();
+            },
           );
       }
     }
@@ -441,7 +451,7 @@ function ChecklistPage({
       `/checklist/manifest?start=${encodeURIComponent(homeScreenHref({ ...list, expected }, MANIFEST_START_MAX))}`,
     );
     return () => manifest?.setAttribute("href", "/checklist/manifest");
-  }, [list, shared, store, expected, truncated, wider, reach]);
+  }, [list, shared, store, onListsRefused, expected, truncated, wider, reach]);
 
   const all = useMemo(() => {
     const exp = expected ?? [];
@@ -543,6 +553,8 @@ function ChecklistPage({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [rows, grouping],
   );
+  /** Everything that needn't be added by name: this list, and what's within 100 km. */
+  const known = useMemo(() => [...all, ...(wider ?? [])], [all, wider]);
   /** The list as one run of rows, headings among them, for the window to draw from. */
   const items = useMemo<ListItem[]>(
     () => (sections ? sections.flatMap((sec) => [{ head: sec }, ...sec.rows.map((s) => ({ row: s }))]) : rows.map((s) => ({ row: s }))),
@@ -1177,7 +1189,7 @@ function ChecklistPage({
         )
       )}
 
-      {!shared && !editingOrder && <AddSpecies query={query} known={[...all, ...(wider ?? [])]} onAdd={add} />}
+      {!shared && !editingOrder && <AddSpecies query={query} known={known} onAdd={add} />}
 
       {printing &&
         expected &&
@@ -2001,7 +2013,8 @@ function AddSpecies({
   const knownKeys = useMemo(() => new Set(known.map((k) => k.key)), [known]);
   const knownNames = useMemo(() => new Set(known.map((k) => k.name.toLowerCase())), [known]);
   // Already on the page under this name, scientific or common — hidden by a filter, perhaps, but there.
-  const onPage = useMemo(() => checklistRows(known, [], { query, sort: "name" }).length > 0, [known, query]);
+  // Only looked for once there's something typed: it's a pass over every species.
+  const onPage = useMemo(() => q.length >= 2 && checklistRows(known, [], { query, sort: "name" }).length > 0, [known, query, q]);
   if (q.length < 2 || found?.q !== q) return null;
   const extra = found.species.filter((s) => !knownKeys.has(s.key) && !knownNames.has(s.name.toLowerCase()));
   // Nothing found anywhere (or no signal to look): the name as typed, so a

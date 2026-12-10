@@ -224,7 +224,9 @@ export async function GET(request: NextRequest) {
       unmatched: byKey.size - species.length,
       truncated: counts.length >= limit || tailFailed,
     };
-    return NextResponse.json(result, { headers: CACHE_1H });
+    // A list cut short because GBIF failed part-way isn't the answer: not kept at
+    // the edge for the next hour's checklists of this place to be made from.
+    return NextResponse.json(result, tailFailed ? undefined : { headers: CACHE_1H });
   } catch (error) {
     // Reported and answered without a cache header, so the next request asks again.
     return apiError("nearby-species", error, { message: "Nearby species lookup failed", status: 502 });

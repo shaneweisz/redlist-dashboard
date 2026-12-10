@@ -263,6 +263,41 @@ describe("storage", () => {
     expect(loadChecklist(s, "m")!.seen).toEqual([{ key: "A", at: 1 }]);
     expect(listChecklists(s)[0].expectedCount).toBe(1);
   });
+  it("writes the long lists here after all when asked to, though the entry counted them as kept elsewhere", () => {
+    const s = memory();
+    const l = list({ id: "f", expected: [species("A", 5), species("B", 4)], seen: [{ key: "A", at: 1 }] });
+    saveChecklist(s, l, { lists: "elsewhere" });
+    // The counts are there, the lists aren't: a plain save would take the counts' word for it.
+    saveChecklist(s, l);
+    expect(loadChecklist(s, "f")!.expected).toBeNull();
+    saveChecklist(s, l, { rewrite: true });
+    expect(loadChecklist(s, "f")!.expected?.map((x) => x.key)).toEqual(["A", "B"]);
+  });
+  it("keeps a tick when storage is full of an older version's long lists, letting them go", () => {
+    const s = memory();
+    const big = Array.from({ length: 20 }, (_, i) => species(`S${i}`, i));
+    saveChecklist(s, list({ id: "t", expected: big }));
+    const back = loadChecklist(s, "t")!;
+    // Room for nothing new until the old list goes.
+    let full = true;
+    const tight = {
+      ...s,
+      get length() {
+        return s.length;
+      },
+      setItem: (k: string, v: string) => {
+        if (full) throw new DOMException("full", "QuotaExceededError");
+        s.setItem(k, v);
+      },
+      removeItem: (k: string) => {
+        full = false;
+        s.removeItem(k);
+      },
+    } as Storage;
+    expect(saveChecklist(tight, { ...back, seen: [{ key: "S1", at: 1 }] }, { lists: "elsewhere" })).toBe(true);
+    expect(loadChecklist(s, "t")!.seen).toEqual([{ key: "S1", at: 1 }]);
+    expect(s.length).toBe(1);
+  });
   it("keeps the ticks when the long lists don't fit, letting them go", () => {
     const s = memory(400);
     const big = Array.from({ length: 20 }, (_, i) => species(`S${i}`, i));

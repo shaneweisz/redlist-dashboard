@@ -76,8 +76,16 @@ export function findByPlace(storage: Storage, place: ChecklistPlace): Checklist 
  * `lists: "elsewhere"` saves the ticks only: the long lists are kept in
  * IndexedDB (list-store.ts) where the browser has it, and this entry just
  * carries how long they are, for the list of checklists to show.
+ *
+ * `rewrite` writes the long lists here whatever the entry says is stored: for
+ * when IndexedDB was to have them and wouldn't, and the counts are of lists
+ * that are nowhere.
  */
-export function saveChecklist(storage: Storage, list: Checklist, opts: { lists?: "here" | "elsewhere" } = {}): boolean {
+export function saveChecklist(
+  storage: Storage,
+  list: Checklist,
+  opts: { lists?: "here" | "elsewhere"; rewrite?: boolean } = {},
+): boolean {
   const { expected, wider, ...rest } = list;
   const stored = readLight(storage, PREFIX + list.id);
   if (opts.lists === "elsewhere") {
@@ -85,18 +93,26 @@ export function saveChecklist(storage: Storage, list: Checklist, opts: { lists?:
       expectedCount: expected?.length ?? stored?.expectedCount ?? stored?.expected?.length,
       widerCount: wider?.length ?? stored?.widerCount,
     };
+    const write = () => storage.setItem(PREFIX + list.id, JSON.stringify({ ...rest, expected: null, ...counts }));
     try {
-      storage.setItem(PREFIX + list.id, JSON.stringify({ ...rest, expected: null, ...counts }));
-      return true;
+      write();
     } catch {
-      return false;
+      // Full: an older version's copy of this checklist's long lists goes, as it
+      // would have then — the ticks matter more, and the page holds the lists.
+      dropStoredLists(storage, list.id);
+      try {
+        write();
+      } catch {
+        return false;
+      }
     }
+    return true;
   }
   const counts = {
     // Not an older entry's inline list's length: the entry is rewritten without
     // it, so it's written on its own below.
-    expectedCount: stored?.expectedCount,
-    widerCount: stored?.widerCount,
+    expectedCount: opts.rewrite ? undefined : stored?.expectedCount,
+    widerCount: opts.rewrite ? undefined : stored?.widerCount,
   };
   const writeLight = () => {
     storage.setItem(PREFIX + list.id, JSON.stringify({ ...rest, expected: null, ...counts }));

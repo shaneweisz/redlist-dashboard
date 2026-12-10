@@ -23,14 +23,23 @@ export interface StoredLists {
   wider: ChecklistSpecies[] | null;
 }
 
+/**
+ * How long IndexedDB gets to open. Some browsers (WebKit in a few versions,
+ * some in-app ones) leave the request unanswered for ever; the page waits on
+ * this before it fetches anything, so past this it's taken as a no.
+ */
+const OPEN_TIMEOUT_MS = 2000;
+
 let opened: Promise<IDBDatabase> | null = null;
 
 function open(): Promise<IDBDatabase> {
   opened ??= new Promise<IDBDatabase>((resolve, reject) => {
     if (typeof indexedDB === "undefined") return reject(new Error("no IndexedDB"));
     const request = indexedDB.open(DB, 1);
+    const giveUp = setTimeout(() => reject(new Error("IndexedDB didn't answer")), OPEN_TIMEOUT_MS);
     request.onupgradeneeded = () => request.result.createObjectStore(STORE);
     request.onsuccess = () => {
+      clearTimeout(giveUp);
       // Another tab upgrading, or the browser clearing storage: let go, and open again when next asked.
       request.result.onversionchange = request.result.onclose = () => {
         request.result.close();

@@ -66,6 +66,8 @@ describe("/api/nearby-species checklist paging", () => {
     const body = await res.json();
     expect(body.species).toHaveLength(2000);
     expect(body.truncated).toBe(true);
+    // Not kept at the edge: the next request should get the whole list.
+    expect(res.headers.get("Cache-Control")).toBeNull();
   }, 20_000);
 
   it("leaves the panel's request at one page of 300", async () => {
