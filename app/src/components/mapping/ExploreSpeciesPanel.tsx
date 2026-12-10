@@ -30,6 +30,7 @@ import Link from "next/link";
 import { checklistHref } from "@/lib/checklist/checklist";
 import { CATEGORY_COLORS, normalizeCategory } from "@/config/taxa";
 import TaxaIcon from "@/components/TaxaIcon";
+import { Segmented, chipClass } from "@/components/FilterControls";
 import ScopedRedListAssessments from "@/components/redlist/ScopedRedListAssessments";
 import { useNearbySpeciesResult } from "@/hooks/mapping/useNearbySpeciesResult";
 import {
@@ -55,7 +56,7 @@ import {
   displayName,
   recordedLevel,
   sortSpecies,
-  TOP_LEVEL_GROUPS,
+  topLevelGroupCounts,
   topLevelGroupName,
   topLevelGroupOf,
   type ExploreSort,
@@ -144,14 +145,6 @@ function ChecklistButton({ circle, park, radiusKm }: { circle: string; park: { n
     </div>
   );
 }
-
-/** The chip look shared by every filter in the header. */
-const chip = (on: boolean) =>
-  `inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-[12px] transition-colors ${
-    on
-      ? "border-zinc-800 bg-zinc-800 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-900"
-      : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
-  }`;
 
 /** Four bars, filled to how often the species is recorded here. */
 function RecordedMeter({ level }: { level: 1 | 2 | 3 | 4 }) {
@@ -284,7 +277,7 @@ function SpeciesCard({
                 )}
               </span>
             )}
-            <a href={gbifUrl} target="_blank" rel="noopener noreferrer" className={chip(false)}>
+            <a href={gbifUrl} target="_blank" rel="noopener noreferrer" className={chipClass(false)}>
               Records on GBIF ↗
             </a>
           </div>
@@ -324,19 +317,7 @@ export default function ExploreSpeciesPanel({
   }, [result]);
 
   const species = useMemo(() => result?.species ?? [], [result]);
-  const groups = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const s of species) {
-      const top = topLevelGroupOf(s.taxon_group);
-      counts.set(top, (counts.get(top) ?? 0) + 1);
-    }
-    // In the dashboard's own order, so Birds is always where it was last time.
-    const position = (id: string) => {
-      const i = TOP_LEVEL_GROUPS.findIndex((g) => g.id === id);
-      return i === -1 ? TOP_LEVEL_GROUPS.length : i;
-    };
-    return [...counts.entries()].sort((a, b) => position(a[0]) - position(b[0]));
-  }, [species]);
+  const groups = useMemo(() => topLevelGroupCounts(species.map((s) => s.taxon_group)), [species]);
   // A group the new answer doesn't have stops filtering, rather than emptying the list.
   const activeGroup = group && groups.some(([g]) => g === group) ? group : null;
   const shown = useMemo(
@@ -462,30 +443,18 @@ export default function ExploreSpeciesPanel({
 
         {/* Threatened or not, and the park — the two narrowings that change what is asked. */}
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="inline-flex rounded-full border border-zinc-200 bg-zinc-100 p-0.5 dark:border-zinc-600 dark:bg-zinc-700">
-            {EXPLORE_SCOPES.map((option) => {
-              const on = option === shownScope;
-              return (
-                <button
-                  key={option}
-                  onClick={() => onScopeChange(option)}
-                  aria-pressed={on}
-                  className={`rounded-full px-2.5 py-0.5 text-[12px] ${
-                    on ? "bg-white font-medium shadow-sm dark:bg-zinc-900" : "text-zinc-500 dark:text-zinc-300"
-                  }`}
-                >
-                  {NEARBY_SCOPE_LABELS[option]}
-                </button>
-              );
-            })}
-          </span>
+          <Segmented
+            value={shownScope}
+            onChange={onScopeChange}
+            options={EXPLORE_SCOPES.map((option) => [option, NEARBY_SCOPE_LABELS[option]])}
+          />
         </div>
 
         {/* What kind of thing, with how many of each — a row that scrolls sideways on a phone. */}
         {(groups.length > 1 || (insideArea && !area)) && (
           <div className="-mx-3 flex gap-1.5 overflow-x-auto px-3 pb-0.5 [scrollbar-width:none]">
             {insideArea && !area && (
-            <button onClick={insideArea.onSearch} className={`${chip(false)} border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950 dark:text-emerald-200`} title={`Only species recorded inside ${insideArea.name}`}>
+            <button onClick={insideArea.onSearch} className={`${chipClass(false)} border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950 dark:text-emerald-200`} title={`Only species recorded inside ${insideArea.name}`}>
               <svg className="h-3.5 w-3.5 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6l7-3z" />
               </svg>
@@ -493,11 +462,11 @@ export default function ExploreSpeciesPanel({
             </button>
           )}
 
-            {groups.length > 1 && <button onClick={() => setGroup(null)} className={chip(activeGroup == null)} aria-pressed={activeGroup == null}>
+            {groups.length > 1 && <button onClick={() => setGroup(null)} className={chipClass(activeGroup == null)} aria-pressed={activeGroup == null}>
               All <span className="opacity-60">{species.length}</span>
             </button>}
             {groups.length > 1 && groups.map(([g, n]) => (
-              <button key={g} onClick={() => setGroup(activeGroup === g ? null : g)} className={chip(activeGroup === g)} aria-pressed={activeGroup === g}>
+              <button key={g} onClick={() => setGroup(activeGroup === g ? null : g)} className={chipClass(activeGroup === g)} aria-pressed={activeGroup === g}>
                 <TaxaIcon taxonId={g} size={13} />
                 {topLevelGroupName(g)} <span className="opacity-60">{n}</span>
               </button>
