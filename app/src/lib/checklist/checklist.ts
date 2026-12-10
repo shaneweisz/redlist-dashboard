@@ -35,12 +35,6 @@ export interface ChecklistSpecies {
   /** GBIF records in the place; 0 for a species added by hand. */
   records: number;
   /**
-   * Those of them at the time of year the list was made, in the ten years
-   * before (the list's `seasonMonth`): what "In season" sorts by. Absent
-   * on a species added by hand, and on a list kept before these were carried.
-   */
-  season?: number;
-  /**
    * Its order and family ("Passeriformes", "Sturnidae"), for grouping. Absent
    * on a list kept before they were carried; null where the data has none.
    */
@@ -88,8 +82,6 @@ export interface Checklist {
   expectedCount?: number;
   /** Whether `expected` is only the commonest, the search having hit its limit. */
   truncated: boolean;
-  /** The month (1–12) the expected species' `season` counts are around, when they carry them. */
-  seasonMonth?: number;
   /**
    * The commonest species recorded within 100 km — the likely ones a small
    * circle's records missed. Fetched when that section is first opened (or the
@@ -424,11 +416,10 @@ export function addSpecies(list: Checklist, species: ChecklistSpecies, now: numb
 
 // ── Reading the list ────────────────────────────────────────────────────────
 
-export type ChecklistSort = "records" | "season" | "name" | "seen";
+export type ChecklistSort = "records" | "name" | "seen";
 
 export const CHECKLIST_SORT_LABELS: Record<ChecklistSort, string> = {
   records: "Most recorded",
-  season: "In season",
   name: "A–Z",
   seen: "Order seen",
 };
@@ -499,9 +490,7 @@ const byName = new Intl.Collator();
 /**
  * The rows to show: expected and added together, narrowed by a search and a
  * filter, in the order asked for. "Order seen" puts the sightings first, in
- * the order they happened, and the rest after them by records. "In season" is
- * by the records at this time of year (`season`), a species without that
- * count (added by hand) last.
+ * the order they happened, and the rest after them by records.
  */
 export function checklistRows(
   species: readonly ChecklistSpecies[],
@@ -522,7 +511,6 @@ export function checklistRows(
   if (opts.sort === "name") rows.sort((a, b) => byName.compare(displayName(a), displayName(b)));
   else if (opts.sort === "seen")
     rows.sort((a, b) => (order.get(a.key) ?? Infinity) - (order.get(b.key) ?? Infinity) || byRecords(a, b));
-  else if (opts.sort === "season") rows.sort((a, b) => (b.season ?? -1) - (a.season ?? -1) || byRecords(a, b));
   else rows.sort(byRecords);
   return rows;
 }

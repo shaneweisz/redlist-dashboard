@@ -69,8 +69,6 @@ class MapOrNote extends Component<{ children: ReactNode }, { failed: boolean }> 
 type ListItem = { row: ChecklistSpecies } | { head: { name: string; common: string | null; rows: ChecklistSpecies[] } };
 const itemHeight = (item: ListItem) => ("head" in item ? HEAD_HEIGHT : ROW_HEIGHT);
 
-const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-
 /** The iPhone Home Screen tip, once dismissed. */
 const HOME_TIP_KEY = "checklist-home-tip-seen";
 
@@ -84,8 +82,6 @@ const slim = (s: NearbyChecklistSpecies): ChecklistSpecies => ({
   taxonGroup: s.taxon_group,
   category: s.category,
   records: s.records,
-  // Absent where the answer came without them: not "none recorded".
-  ...(s.season === undefined ? {} : { season: s.season }),
   order: capitalised(s.order_name),
   family: capitalised(s.family),
   orderCommon: s.order_common,
@@ -245,8 +241,6 @@ function ChecklistPage({
   const [grouping, setGrouping] = useState<ChecklistGrouping>("none");
   // A list kept before order and family were carried is fetched again to be grouped by them.
   const needsTaxonomy = (grouping === "order" || grouping === "family") && !!list.expected && lacksTaxonomy(list.expected);
-  // The month it is, here: the list can be sorted by what's recorded around it.
-  const [month] = useState(() => new Date().getMonth() + 1);
   const fetched = useNearbySpeciesResult({
     lat: place.lat,
     lng: place.lng,
@@ -254,7 +248,6 @@ function ChecklistPage({
     area: place.wkt ? { wkt: place.wkt } : null,
     scope: place.scope,
     full: true,
-    month,
     // Not until it's known the list isn't kept on this phone already.
     enabled: store !== "checking" && (!list.expected || needsTaxonomy),
   });
@@ -269,8 +262,6 @@ function ChecklistPage({
     });
   }, [list.expected, fetchedSlim]);
   const truncated = list.expected ? list.truncated : (fetched.result?.truncated ?? false);
-  /** The month the species' season counts are around: the one the list was made in. */
-  const seasonMonth = list.expected ? list.seasonMonth : fetched.result?.season?.month;
 
   // 100 km: the likely species a small circle's (or a park's) records missed,
   // shown alongside it. Asked for only when it's switched to, searched, or the
@@ -331,8 +322,6 @@ function ChecklistPage({
     radiusKm: WIDER_KM,
     scope: place.scope,
     full: true,
-    // The month the list's own seasonal counts are around, so both are of the same season.
-    month: seasonMonth ?? month,
     enabled: store !== "checking" && hasWider && !list.wider && (widerOn || wantSave || !!list.offline || query.trim().length >= 2),
   });
   const wider = useMemo(() => list.wider ?? fetchedWider.result?.species.map(slim) ?? null, [list.wider, fetchedWider.result]);
@@ -349,7 +338,7 @@ function ChecklistPage({
     // for a search, it would otherwise take a second long list's room per checklist.
     const keepWider = list.offline || reach === "wider" ? wider : null;
     if (isTouched(list)) {
-      const whole = { ...list, expected, truncated, seasonMonth, wider: keepWider };
+      const whole = { ...list, expected, truncated, wider: keepWider };
       // What storage said, shown: the write is the external system this effect syncs to.
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setSaveFailed(!saveChecklist(window.localStorage, whole, { lists: store === "local" ? "here" : "elsewhere" }));
@@ -382,7 +371,7 @@ function ChecklistPage({
       `/checklist/manifest?start=${encodeURIComponent(homeScreenHref({ ...list, expected }, MANIFEST_START_MAX))}`,
     );
     return () => manifest?.setAttribute("href", "/checklist/manifest");
-  }, [list, shared, store, onListsRefused, expected, truncated, seasonMonth, wider, reach]);
+  }, [list, shared, store, onListsRefused, expected, truncated, wider, reach]);
 
   const all = useMemo(() => {
     const exp = expected ?? [];
@@ -406,7 +395,7 @@ function ChecklistPage({
   const addedKeys = useMemo(() => new Set(list.added.map((a) => a.key)), [list.added]);
 
   const [show, setShow] = useState<"all" | "unseen" | "seen">("all");
-  const [sortChoice, setSort] = useState<ChecklistSort>("records");
+  const [sort, setSort] = useState<ChecklistSort>("records");
   const [group, setGroup] = useState<string | null>(null);
   const [standing, setStanding] = useState<Standing | null>(null);
   const [arranging, setArranging] = useState(false);
@@ -418,27 +407,13 @@ function ChecklistPage({
     return wider.filter((s) => !keys.has(s.key));
   }, [wider, all]);
   const extraKeys = useMemo(() => new Set(extras.map((s) => s.key)), [extras]);
-  const widerByKey = useMemo(() => new Map((wider ?? []).map((s) => [s.key, s])), [wider]);
+  const widerRecords = useMemo(() => new Map((wider ?? []).map((s) => [s.key, s.records])), [wider]);
   // On screen: this list, and at 100 km the extras with it — and every count
   // then the 100 km one, so the numbers are all of the same area, and sort as one.
   const listed = useMemo(
-    () =>
-      widerOn
-        ? [
-            ...all.map((s) => {
-              const w = widerByKey.get(s.key);
-              return w ? { ...s, records: w.records, season: w.season } : s;
-            }),
-            ...extras,
-          ]
-        : all,
-    [widerOn, all, extras, widerByKey],
+    () => (widerOn ? [...all.map((s) => (widerRecords.has(s.key) ? { ...s, records: widerRecords.get(s.key)! } : s)), ...extras] : all),
+    [widerOn, all, extras, widerRecords],
   );
-  /** Whether the list carries records by time of year: one kept before they were doesn't. */
-  const hasSeason = useMemo(() => listed.some((s) => s.season !== undefined), [listed]);
-  const sort = sortChoice === "season" && !hasSeason ? "records" : sortChoice;
-  /** "around December": the time of year the seasonal counts are of. */
-  const seasonWords = seasonMonth ? `around ${MONTHS[seasonMonth - 1]}` : "at this time of year";
   /** What "here" is, in words: the place's own area. */
   const hereWords = place.wkt ? "in the area" : `within ${place.radiusKm} km`;
   /** What the counts are of, as the toggle says. */
@@ -549,10 +524,7 @@ function ChecklistPage({
   // — its records were from the wider circle, not this one, so none are shown.
   const tickWider = (s: ChecklistSpecies) => {
     if (shared) return;
-    // Its counts are the 100 km circle's, not this place's: carried, they'd be
-    // sorted in among the place's own, at the top of "In season".
-    const { season: _wider, ...rest } = s;
-    onChange(located(addSpecies(list, { ...rest, records: 0 }, now()), s.key));
+    onChange(located(addSpecies(list, { ...s, records: 0 }, now()), s.key));
     setUndo(null);
   };
 
@@ -580,7 +552,6 @@ function ChecklistPage({
         seen={seenAt.get(s.key)}
         added={addedKeys.has(s.key)}
         beyond={far ? (place.wkt ? "outside the area" : `beyond ${place.radiusKm} km`) : undefined}
-        inSeason={sort === "season" ? seasonWords : undefined}
         onTick={shared ? undefined : far ? () => tickWider(s) : () => tick(s.key)}
         onInfo={() => setInfo(s)}
         gbifHref={gbifHrefOf(s, widerOn || far)}
@@ -662,7 +633,6 @@ function ChecklistPage({
       id: newChecklistId(),
       expected,
       truncated,
-      seasonMonth,
       created: now,
       updated: now,
     });
@@ -676,7 +646,6 @@ function ChecklistPage({
       added: [],
       expected,
       truncated,
-      seasonMonth,
       created: now,
       updated: now,
     });
@@ -988,11 +957,7 @@ function ChecklistPage({
               <Segmented
                 value={sort}
                 onChange={setSort}
-                options={(Object.keys(CHECKLIST_SORT_LABELS) as ChecklistSort[])
-                  // By time of year only where the list has those counts.
-                  .filter((k) => k !== "season" || hasSeason)
-                  // Named for its month where that's known: short enough for the row, and says which.
-                  .map((k) => [k, k === "season" && seasonMonth ? `In ${MONTHS[seasonMonth - 1].slice(0, 3)}` : CHECKLIST_SORT_LABELS[k]])}
+                options={(Object.keys(CHECKLIST_SORT_LABELS) as ChecklistSort[]).map((k) => [k, CHECKLIST_SORT_LABELS[k]])}
               />
             </div>
             <div className="flex items-center gap-2">
@@ -1073,10 +1038,10 @@ function ChecklistPage({
               href={gbifUrl()}
               target="_blank"
               rel="noopener noreferrer"
-              title={`Observations and specimens of each species shared to GBIF, ${areaWords}${sort === "season" ? `: those ${seasonWords}, in the last ten years` : ""}`}
+              title={`Observations and specimens of each species shared to GBIF, ${areaWords}`}
               className="hover:text-zinc-600 hover:underline dark:hover:text-zinc-300"
             >
-              {sort === "season" ? `Records ${seasonWords}` : `GBIF records ${areaWords}`}
+              GBIF records {areaWords}
             </a>
           </div>
           {/* Only the rows near the screen are in the page: see WindowedList. */}

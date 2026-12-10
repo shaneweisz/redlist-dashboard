@@ -108,15 +108,12 @@ export function Row({
   seen,
   added,
   beyond,
-  inSeason,
   onTick,
   onInfo,
   gbifHref,
 }: {
   s: ChecklistSpecies;
   seen?: { n: number; at: number };
-  /** "around December", when the list is sorted by it: the count shown is then of that time of year. */
-  inSeason?: string;
   added: boolean;
   /** Not recorded in the place itself, only further out: said, under its name. */
   beyond?: string;
@@ -127,8 +124,6 @@ export function Row({
 }) {
   // Recorded here only a few times, and not seen yet: maybe a mistake, maybe just little recorded.
   const faded = !seen && rarelyRecorded(s);
-  // Sorted by time of year, the count is that time of year's: the order is then the numbers'.
-  const count = inSeason && s.season !== undefined ? s.season : s.records;
   return (
     // A fixed height, its bottom line included: the list is windowed by it (ROW_HEIGHT).
     <li
@@ -199,7 +194,7 @@ export function Row({
           href={gbifHref}
           target="_blank"
           rel="noopener noreferrer"
-          aria-label={`${count.toLocaleString()} GBIF records of ${displayName(s)}${inSeason ? ` ${inSeason}` : ""}: open on GBIF`}
+          aria-label={`${s.records.toLocaleString()} GBIF records of ${displayName(s)}: open on GBIF`}
           title={
             faded
               ? `Only ${FEW_RECORDS} or fewer GBIF records here: may be a mistake, or just little recorded. Open them on GBIF.`
@@ -207,7 +202,7 @@ export function Row({
           }
           className="-mr-2 flex h-10 w-14 shrink-0 items-center justify-end pr-2 text-[13px] tabular-nums text-zinc-500 underline decoration-zinc-300 decoration-dotted underline-offset-4 hover:text-emerald-700 hover:decoration-emerald-600 dark:text-zinc-400 dark:decoration-zinc-600"
         >
-          {compactCount(count)}
+          {compactCount(s.records)}
         </a>
       ) : (
         <span className="w-12 shrink-0 text-right text-[13px] tabular-nums text-zinc-500 dark:text-zinc-400">
