@@ -9,7 +9,8 @@ import { useState } from "react";
 import dynamic from "next/dynamic";
 import { useOnline } from "@/lib/checklist/offline";
 import { circleChecklistHref, placeChecklistHref } from "@/lib/checklist/from-place";
-import { isParkKind, type Place } from "@/lib/mapping/geocode";
+import { isParkKind, radiusForPlace, type Place } from "@/lib/mapping/geocode";
+import { NEARBY_RADII_KM } from "@/lib/mapping/nearby-species";
 import { locate, locateFailureMessage, platformOf } from "@/lib/mapping/locate";
 import type { ChecklistPlace } from "@/lib/checklist/checklist";
 
@@ -34,7 +35,12 @@ export default function NewChecklist({ last }: { last: ChecklistPlace | null }) 
   const fromPlace = async (place: Place) => {
     setBusy(true);
     setNote(isParkKind(place.kind) ? `Finding the boundary of ${place.name}…` : null);
-    go(await placeChecklistHref(place, { fallbackKm: HERE_KM }));
+    try {
+      go(await placeChecklistHref(place, { fallbackKm: HERE_KM }));
+    } catch {
+      // Whatever went wrong finding a boundary, the circle around the place is still a checklist.
+      go(circleChecklistHref(place, radiusForPlace(place, NEARBY_RADII_KM, HERE_KM), place.name));
+    }
   };
 
   const fromHere = async () => {

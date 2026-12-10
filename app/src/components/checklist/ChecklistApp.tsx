@@ -35,6 +35,8 @@ import { YourChecklists } from "./YourChecklists";
 import { Spinner, now, pill, recordKey } from "./controls";
 import { Chip, Segmented } from "@/components/FilterControls";
 
+/** How many of a search's matches from the wider circle are drawn under the list. */
+const SEARCHED_EXTRAS_MAX = 30;
 /** The wider circle a checklist offers the likely species its own one missed. */
 const WIDER_KM = 100;
 /** Past this, a home-screen copy opens with the checklist's id and place only — an address any host will take. */
@@ -471,7 +473,7 @@ function ChecklistPage({
     [sections, rows],
   );
   /** At 10 km, a search still finds the extras: shown below the list, apart, with their 100 km counts. */
-  const searchedExtras = useMemo(
+  const allSearchedExtras = useMemo(
     () =>
       widerOn || show === "seen" || !query.trim()
         ? []
@@ -479,6 +481,10 @@ function ChecklistPage({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [extras, widerOn, query, show, sort, group, standing],
   );
+
+  // Only the first of them are drawn: these rows aren't windowed, and one
+  // letter matches thousands of a wider list. More letters bring the rest up.
+  const searchedExtras = useMemo(() => allSearchedExtras.slice(0, SEARCHED_EXTRAS_MAX), [allSearchedExtras]);
 
   // What one more tap can't put back is offered back, quietly: an untick
   // (which loses its place in the order, and its time) and an added species.
@@ -1065,7 +1071,11 @@ function ChecklistPage({
           {/* At 10 km, what a search finds further out — it's when something's just been seen that they matter. */}
           {searchedExtras.length > 0 && (
             <section className="mt-4">
-              <h2 className="text-[12px] font-medium uppercase tracking-wide text-zinc-400">Within {WIDER_KM} km</h2>
+              <h2 className="text-[12px] font-medium uppercase tracking-wide text-zinc-400">
+                Within {WIDER_KM} km
+                {allSearchedExtras.length > searchedExtras.length &&
+                  ` · first ${searchedExtras.length} of ${allSearchedExtras.length.toLocaleString()}`}
+              </h2>
               <ul>
                 {searchedExtras.map((s) => (
                   <Row

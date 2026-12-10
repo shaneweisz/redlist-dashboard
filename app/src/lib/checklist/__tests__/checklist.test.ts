@@ -138,6 +138,24 @@ describe("sightings in the address", () => {
     // it whatever their own fetch of the list holds; Y was added and unticked.
     expect(decodeAdded(full.searchParams.get("add"))).toEqual([species("A", 50, "Aardvark"), species("X", 0)]);
   });
+  it("names only the species added by hand once the link would be too long to carry", () => {
+    const expected = Array.from({ length: 200 }, (_, i) => species(`K${i}`, 500 - i, `Some Long Common Name ${i}`));
+    const l = list({
+      seen: [...expected.map((s, i) => ({ key: s.key, at: 60_000 * (i + 1) })), { key: "X", at: 60_000 * 300 }],
+      expected,
+      added: [species("X", 0)],
+    });
+    const href = shareHref("https://d.org", l, true);
+    expect(href.length).toBeLessThan(6000);
+    const link = new URL(href);
+    // Every sighting is still there, in order, by key…
+    expect(decodeSightings(link.searchParams.get("seen"))).toHaveLength(201);
+    // …and the one the recipient's expected list can't name is named.
+    expect(decodeAdded(link.searchParams.get("add"))).toEqual([species("X", 0)]);
+    // A short list is named in full, as ever.
+    const short = new URL(shareHref("https://d.org", { ...l, seen: l.seen.slice(0, 3) }, true));
+    expect(decodeAdded(short.searchParams.get("add"))).toHaveLength(3);
+  });
 });
 
 describe("ticking", () => {

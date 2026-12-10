@@ -233,8 +233,15 @@ export function decodeAdded(value: string | null): ChecklistSpecies[] {
  * The link to share: the place and its title always; the sightings only when
  * asked to share them, so "send my mum the same list" and "show her what I
  * saw" are both one tap.
+ *
+ * Every sighting is named in full (`add=`) so the recipient sees it whatever
+ * their own expected list holds. That's some ninety characters a species, and
+ * a long trip's link would be past what hosts and messaging apps will carry:
+ * over `maxLength`, only the species added by hand are named, and the rest go
+ * by key alone, which the recipient's expected list names for all but a few.
  */
-export function shareHref(origin: string, list: Checklist, withSightings: boolean): string {
+export const SHARE_LINK_MAX = 6000;
+export function shareHref(origin: string, list: Checklist, withSightings: boolean, maxLength = SHARE_LINK_MAX): string {
   const p = placeParams(list.place);
   p.set("name", list.title);
   // When it was made: GBIF keeps growing, so the same place lists more later.
@@ -247,6 +254,12 @@ export function shareHref(origin: string, list: Checklist, withSightings: boolea
     const seen = list.seen.filter((s) => known.has(s.key));
     p.set("seen", encodeSightings(seen));
     if (seen.length) p.set("add", encodeAdded(seen.map((s) => known.get(s.key)!)));
+    if (`${origin}/checklist?${p}`.length > maxLength) {
+      const byHand = new Set(list.added.map((s) => s.key));
+      const named = seen.filter((s) => byHand.has(s.key)).map((s) => known.get(s.key)!);
+      if (named.length) p.set("add", encodeAdded(named));
+      else p.delete("add");
+    }
   }
   return `${origin}/checklist?${p}`;
 }
