@@ -4,7 +4,6 @@ import {
   checklistHref,
   checklistText,
   inSections,
-  likelihoods,
   lacksTaxonomy,
   checklistRows,
   rarelyRecorded,
@@ -534,32 +533,10 @@ describe("windowing", () => {
   });
 });
 
-describe("likelihoods", () => {
-  const of = (key: string, season: number | undefined, taxonGroup = "birds") => ({ ...species(key, 100), taxonGroup, season });
-  const groupOf = (s: { taxonGroup: string }) => s.taxonGroup;
-  it("calls likely the species that make up 95% of a kind's records at this time of year, with at least three", () => {
-    // 60 + 30 = 90% of 100: the third (8) starts under 95%, so it's in; the fourth starts at 98%.
-    const got = likelihoods([of("A", 60), of("B", 30), of("C", 8), of("D", 2), of("E", 0)], groupOf);
-    expect(Object.fromEntries(got)).toEqual({ A: "likely", B: "likely", C: "likely", D: "possible", E: "unlikely" });
-  });
-  it("has nothing likely on a couple of records, however large a share they are", () => {
-    expect(Object.fromEntries(likelihoods([of("A", 2), of("B", 1), of("C", 0)], groupOf))).toEqual({
-      A: "possible",
-      B: "possible",
-      C: "unlikely",
-    });
-  });
-  it("ranks each kind against itself, and leaves out a species with no season count", () => {
-    const got = likelihoods([of("Bird", 5000), of("Rare bird", 4), of("Mammal", 40, "mammals"), of("Added", undefined)], groupOf);
-    expect(got.get("Mammal")).toBe("likely");
-    expect(got.get("Rare bird")).toBe("possible");
-    expect(got.has("Added")).toBe(false);
-  });
-  it("sorts likely first, then possible, unlikely, and those with no likelihood, each by its season's records", () => {
-    const list = [of("U", 0), of("P", 2), of("L2", 30), of("N", undefined), of("L1", 60), of("C", 8)];
-    const rows = checklistRows(list, [], { sort: "likely", likelihood: likelihoods(list, groupOf) });
-    expect(rows.map((r) => r.key)).toEqual(["L1", "L2", "C", "P", "U", "N"]);
-    // Without likelihoods to go by, it's by records.
-    expect(checklistRows(list, [], { sort: "likely" }).map((r) => r.key)).toEqual(["C", "L1", "L2", "N", "P", "U"]);
+describe("In season", () => {
+  it("sorts by the records at this time of year, then by all records, a species with no such count last", () => {
+    const of = (key: string, season: number | undefined, records = 100) => ({ ...species(key, records), season });
+    const list = [of("None", 0), of("Few", 2), of("Added", undefined), of("Most", 60), of("Tie, more recorded", 2, 500)];
+    expect(checklistRows(list, [], { sort: "season" }).map((r) => r.key)).toEqual(["Most", "Tie, more recorded", "Few", "None", "Added"]);
   });
 });
