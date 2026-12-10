@@ -1073,7 +1073,8 @@ function ChecklistPage({
                 options={(Object.keys(CHECKLIST_SORT_LABELS) as ChecklistSort[])
                   // By time of year only where the list has those counts.
                   .filter((k) => k !== "season" || hasSeason)
-                  .map((k) => [k, CHECKLIST_SORT_LABELS[k]])}
+                  // Named for its month where that's known: short enough for the row, and says which.
+                  .map((k) => [k, k === "season" && seasonMonth ? `In ${MONTHS[seasonMonth - 1].slice(0, 3)}` : CHECKLIST_SORT_LABELS[k]])}
               />
             </div>
             <div className="flex items-center gap-2">
@@ -1157,7 +1158,7 @@ function ChecklistPage({
               title={`Observations and specimens of each species shared to GBIF, ${areaWords}${sort === "season" ? `: those ${seasonWords}, in the last ten years` : ""}`}
               className="hover:text-zinc-600 hover:underline dark:hover:text-zinc-300"
             >
-              GBIF records {sort === "season" ? seasonWords : areaWords}
+              {sort === "season" ? `Records ${seasonWords}` : `GBIF records ${areaWords}`}
             </a>
           </div>
           {/* Only the rows near the screen are in the page: see WindowedList. */}
