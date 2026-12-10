@@ -7,7 +7,7 @@ import { CATEGORY_COLORS, normalizeCategory } from "@/config/taxa";
 import { useSettledInView } from "@/hooks/useSettledInView";
 import { categoryLabel, compactCount, topLevelGroupOf } from "@/lib/mapping/explore-species";
 import { cachedThumbnail, loadThumbnail, type InatThumbnail } from "@/lib/redlist/inat-thumbnail";
-import { displayName, type Likelihood, FEW_RECORDS, rarelyRecorded, type ChecklistSpecies } from "@/lib/checklist/checklist";
+import { displayName, FEW_RECORDS, rarelyRecorded, type ChecklistSpecies } from "@/lib/checklist/checklist";
 import { when } from "./controls";
 
 /**
@@ -17,20 +17,6 @@ import { when } from "./controls";
  */
 export const ROW_HEIGHT = 61;
 export const HEAD_HEIGHT = 45;
-
-/**
- * Why a species mightn't be there to see, for fading its row: unlikely at this
- * time of year, where the list has likelihoods; where it hasn't (one kept
- * before they were carried), recorded only a few times.
- */
-export type Doubt = "season" | "few";
-export const doubtOf = (s: ChecklistSpecies, likelihood: ReadonlyMap<string, Likelihood>): Doubt | null =>
-  likelihood.size ? (likelihood.get(s.key) === "unlikely" ? "season" : null) : rarelyRecorded(s) ? "few" : null;
-export const DOUBT_NOTES: Record<Doubt, string> = {
-  season:
-    "Not recorded here at this time of year in the last ten years: out of season, long gone, a passing rarity, or a mistake.",
-  few: `Only ${FEW_RECORDS} or fewer GBIF records here: may be a mistake, or just little recorded.`,
-};
 
 /**
  * A species' iNaturalist photo, asked for once the row is near the screen.
@@ -113,15 +99,15 @@ export function Row({
   seen,
   added,
   beyond,
-  doubt,
+  inSeason,
   onTick,
   onInfo,
   gbifHref,
 }: {
   s: ChecklistSpecies;
   seen?: { n: number; at: number };
-  /** Why it mightn't be here to see, if there's a reason: its row is faded, and the count says why. */
-  doubt?: Doubt | null;
+  /** "around December", when the list is sorted by it: the count shown is then of that time of year. */
+  inSeason?: string;
   added: boolean;
   /** Not recorded in the place itself, only further out: said, under its name. */
   beyond?: string;
@@ -130,8 +116,10 @@ export function Row({
   /** Its records on gbif.org, behind the count: to look at for yourself when one seems odd. */
   gbifHref?: string;
 }) {
-  // In doubt, and not seen yet: faded, never hidden.
-  const faded = !seen && !!doubt;
+  // Recorded here only a few times, and not seen yet: maybe a mistake, maybe just little recorded.
+  const faded = !seen && rarelyRecorded(s);
+  // Sorted by time of year, the count is that time of year's: the order is then the numbers'.
+  const count = inSeason && s.season !== undefined ? s.season : s.records;
   return (
     // A fixed height, its bottom line included: the list is windowed by it (ROW_HEIGHT).
     <li
@@ -202,13 +190,15 @@ export function Row({
           href={gbifHref}
           target="_blank"
           rel="noopener noreferrer"
-          aria-label={`${s.records.toLocaleString()} GBIF records of ${displayName(s)}: open on GBIF`}
+          aria-label={`${count.toLocaleString()} GBIF records of ${displayName(s)}${inSeason ? ` ${inSeason}` : ""}: open on GBIF`}
           title={
-            faded ? `${DOUBT_NOTES[doubt!]} Open its records on GBIF.` : "Open these records on GBIF"
+            faded
+              ? `Only ${FEW_RECORDS} or fewer GBIF records here: may be a mistake, or just little recorded. Open them on GBIF.`
+              : "Open these records on GBIF"
           }
           className="-mr-2 flex h-10 w-14 shrink-0 items-center justify-end pr-2 text-[13px] tabular-nums text-zinc-500 underline decoration-zinc-300 decoration-dotted underline-offset-4 hover:text-emerald-700 hover:decoration-emerald-600 dark:text-zinc-400 dark:decoration-zinc-600"
         >
-          {compactCount(s.records)}
+          {compactCount(count)}
         </a>
       ) : (
         <span className="w-12 shrink-0 text-right text-[13px] tabular-nums text-zinc-500 dark:text-zinc-400">

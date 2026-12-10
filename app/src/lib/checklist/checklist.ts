@@ -36,7 +36,7 @@ export interface ChecklistSpecies {
   records: number;
   /**
    * Those of them at the time of year the list was made, in the ten years
-   * before (the list's `seasonMonth`): what its likelihood is read from. Absent
+   * before (the list's `seasonMonth`): what "In season" sorts by. Absent
    * on a species added by hand, and on a list kept before these were carried.
    */
   season?: number;
@@ -411,11 +411,11 @@ export function addSpecies(list: Checklist, species: ChecklistSpecies, now: numb
 
 // ── Reading the list ────────────────────────────────────────────────────────
 
-export type ChecklistSort = "likely" | "records" | "name" | "seen";
+export type ChecklistSort = "records" | "season" | "name" | "seen";
 
 export const CHECKLIST_SORT_LABELS: Record<ChecklistSort, string> = {
-  likely: "Likely",
   records: "Most recorded",
+  season: "In season",
   name: "A–Z",
   seen: "Order seen",
 };
@@ -465,9 +465,7 @@ export function inSections(
 }
 
 /**
- * Recorded here only a few times (1 to 3): shown faded in the list — where the
- * list has no likelihoods to go by (one kept before they were carried; with
- * them, it's the unlikely that are faded). Most
+ * Recorded here only a few times (1 to 3): shown faded in the list. Most
  * mistakes sit here (a misidentification, a captive animal, a mistyped
  * coordinate), but so do real, little-recorded species, so they're faded and
  * never hidden. A species added by hand (no records) isn't faded.
@@ -477,62 +475,6 @@ export const FEW_RECORDS = 3;
 export function rarelyRecorded(s: Pick<ChecklistSpecies, "records">): boolean {
   return s.records > 0 && s.records <= FEW_RECORDS;
 }
-
-// ── How likely ──────────────────────────────────────────────────────────────
-
-/**
- * How likely a species is to be met in the place at this time of year, as far
- * as records can say: from its `season` count, the records of it there around
- * this month in the last ten years.
- *
- * Against its own kind, not across them: birds are recorded a hundred times
- * more than mammals, so a count that makes a bird scarce makes a mammal the
- * commonest there is. Within a kind (birds, plants, …):
- *
- *  - likely: one of the species that between them are 95% of the kind's
- *    records at this time of year, most recorded first — and with at least
- *    three, so a kind with a handful of records in all has nothing "likely".
- *  - possible: recorded at this time of year, but not one of those.
- *  - unlikely: not recorded at this time of year in ten years. A migrant out
- *    of season, a species last collected long ago, a vagrant, or a mistake.
- *
- * For a 10 km circle on Table Mountain in December that's 99 birds likely, 143
- * possible and 103 unlikely, of 345 — Antarctic Tern (176 recent records, none
- * in summer) among the last.
- */
-export type Likelihood = "likely" | "possible" | "unlikely";
-
-export const LIKELY_SHARE = 0.95;
-export const LIKELY_MIN_RECORDS = 3;
-
-/** Each species' likelihood; nothing for one without a `season` count. */
-export function likelihoods(
-  species: readonly ChecklistSpecies[],
-  groupOf: (s: ChecklistSpecies) => string,
-): Map<string, Likelihood> {
-  const kinds = new Map<string, ChecklistSpecies[]>();
-  for (const s of species) {
-    if (s.season === undefined) continue;
-    const kind = groupOf(s);
-    const list = kinds.get(kind);
-    if (list) list.push(s);
-    else kinds.set(kind, [s]);
-  }
-  const out = new Map<string, Likelihood>();
-  for (const list of kinds.values()) {
-    const total = list.reduce((n, s) => n + s.season!, 0);
-    let before = 0;
-    for (const s of [...list].sort((a, b) => b.season! - a.season!)) {
-      const n = s.season!;
-      out.set(s.key, n === 0 ? "unlikely" : n >= LIKELY_MIN_RECORDS && before < LIKELY_SHARE * total ? "likely" : "possible");
-      before += n;
-    }
-  }
-  return out;
-}
-
-/** Most likely first; a species with no likelihood (added by hand) after those that have one. */
-const LIKELIHOOD_ORDER: Record<Likelihood | "none", number> = { likely: 0, possible: 1, unlikely: 2, none: 3 };
 
 /**
  * Names in the reader's own alphabet. One collator, made once: a list of
@@ -544,20 +486,14 @@ const byName = new Intl.Collator();
 /**
  * The rows to show: expected and added together, narrowed by a search and a
  * filter, in the order asked for. "Order seen" puts the sightings first, in
- * the order they happened, and the rest after them by records. "Likely"
- * puts the likely first, then the possible, then the unlikely.
+ * the order they happened, and the rest after them by records. "In season" is
+ * by the records at this time of year (`season`), a species without that
+ * count (added by hand) last.
  */
 export function checklistRows(
   species: readonly ChecklistSpecies[],
   seen: readonly Sighting[],
-  opts: {
-    query?: string;
-    show?: "all" | "seen" | "unseen";
-    sort: ChecklistSort;
-    group?: (s: ChecklistSpecies) => boolean;
-    /** For "likely": each species' likelihood (see likelihoods). Without it, that sort is by records. */
-    likelihood?: ReadonlyMap<string, Likelihood>;
-  }
+  opts: { query?: string; show?: "all" | "seen" | "unseen"; sort: ChecklistSort; group?: (s: ChecklistSpecies) => boolean }
 ): ChecklistSpecies[] {
   const order = new Map(seen.map((s, i) => [s.key, i]));
   const q = opts.query?.trim().toLowerCase();
@@ -573,10 +509,7 @@ export function checklistRows(
   if (opts.sort === "name") rows.sort((a, b) => byName.compare(displayName(a), displayName(b)));
   else if (opts.sort === "seen")
     rows.sort((a, b) => (order.get(a.key) ?? Infinity) - (order.get(b.key) ?? Infinity) || byRecords(a, b));
-  else if (opts.sort === "likely" && opts.likelihood) {
-    const tier = (s: ChecklistSpecies) => LIKELIHOOD_ORDER[opts.likelihood!.get(s.key) ?? "none"];
-    // Within a likelihood, by the records it was read from; then as "Most recorded".
-    rows.sort((a, b) => tier(a) - tier(b) || (b.season ?? 0) - (a.season ?? 0) || byRecords(a, b));
-  } else rows.sort(byRecords);
+  else if (opts.sort === "season") rows.sort((a, b) => (b.season ?? -1) - (a.season ?? -1) || byRecords(a, b));
+  else rows.sort(byRecords);
   return rows;
 }

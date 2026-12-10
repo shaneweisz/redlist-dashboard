@@ -6,8 +6,8 @@ import PhotoCredit from "@/components/PhotoCredit";
 import { categoryLabel } from "@/lib/mapping/explore-species";
 import type { InatPhoto } from "@/app/api/inat/photos/route";
 import { cachedInatTaxonId, cachedThumbnail, loadThumbnail } from "@/lib/redlist/inat-thumbnail";
-import { displayName, type ChecklistSpecies } from "@/lib/checklist/checklist";
-import { ChecklistPhoto, DOUBT_NOTES, type Doubt } from "./Row";
+import { displayName, rarelyRecorded, type ChecklistSpecies } from "@/lib/checklist/checklist";
+import { ChecklistPhoto } from "./Row";
 
 /** iNaturalist's id for a photo, from any size of its URL: .../photos/<id>/medium.jpg. */
 const photoId = (url?: string | null) => Number(url?.match(/\/photos\/(\d+)\//)?.[1]) || null;
@@ -21,13 +21,11 @@ const photoId = (url?: string | null) => Number(url?.match(/\/photos\/(\d+)\//)?
 export function SpeciesSheet({
   s,
   added,
-  doubt,
   where,
   gbifHref,
   onClose,
 }: {
   s: ChecklistSpecies;
-  doubt?: Doubt | null;
   added: boolean;
   where: string;
   /** Its records here on gbif.org, to look at for yourself: who recorded it, when, where, with what evidence. */
@@ -184,11 +182,11 @@ export function SpeciesSheet({
                 ""
               )}
             </p>
-            {/* Why its row is faded. */}
-            {doubt && (
+            {/* Why its row is faded: a few records is where most mistakes are, and plenty of real species too. */}
+            {rarelyRecorded(s) && (
               <p className="mt-1 text-[13px] text-zinc-500 dark:text-zinc-400">
-                {DOUBT_NOTES[doubt]}
-                {gbifHref && " Tap the count to look at its records on GBIF."}
+                Few records: possibly a misidentification or an error in location, or just rarely recorded.
+                {gbifHref && " Tap the count to look at them on GBIF."}
               </p>
             )}
           </div>
