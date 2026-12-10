@@ -83,3 +83,20 @@ export function topLevelGroupOf(taxonGroup: string): string {
 export function topLevelGroupName(id: string): string {
   return TOP_LEVEL_GROUPS.find((g) => g.id === id)?.name ?? "Other";
 }
+
+/**
+ * How many of each top-level group a list holds, in the dashboard's own order
+ * (so Birds is always where it was last time), anything else last.
+ */
+export function topLevelGroupCounts(taxonGroups: readonly string[]): [id: string, count: number][] {
+  const counts = new Map<string, number>();
+  for (const g of taxonGroups) {
+    const top = topLevelGroupOf(g);
+    counts.set(top, (counts.get(top) ?? 0) + 1);
+  }
+  const position = (id: string) => {
+    const i = TOP_LEVEL_GROUPS.findIndex((g) => g.id === id);
+    return i === -1 ? TOP_LEVEL_GROUPS.length : i;
+  };
+  return [...counts.entries()].sort((a, b) => position(a[0]) - position(b[0]));
+}

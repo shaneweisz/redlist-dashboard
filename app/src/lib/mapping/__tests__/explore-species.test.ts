@@ -35,7 +35,7 @@ describe("labels", () => {
   });
 });
 
-import { TOP_LEVEL_GROUPS, topLevelGroupOf } from "../explore-species";
+import { TOP_LEVEL_GROUPS, topLevelGroupCounts, topLevelGroupOf } from "../explore-species";
 
 describe("topLevelGroupOf", () => {
   it("rolls the Red List groups up to the dashboard's eight", () => {
@@ -47,5 +47,16 @@ describe("topLevelGroupOf", () => {
     expect(topLevelGroupOf("butterflies_and_moths")).toBe("invertebrates");
     expect(topLevelGroupOf("birds")).toBe("birds");
     expect(topLevelGroupOf("something_new")).toBe("other");
+  });
+});
+
+describe("topLevelGroupCounts", () => {
+  it("counts by top-level group, in the dashboard's order, anything else last", () => {
+    expect(topLevelGroupCounts(["flowering_plants", "something_new", "birds", "gymnosperms", "birds", "mammals"])).toEqual([
+      ["mammals", 1],
+      ["birds", 2],
+      ["plantae", 2],
+      ["other", 1],
+    ]);
   });
 });
