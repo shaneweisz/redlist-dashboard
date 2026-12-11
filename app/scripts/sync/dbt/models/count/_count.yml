@@ -24,6 +24,130 @@ models:
                 values: ['openalex', 'bhl']
 
 unit_tests:
+  - name: usage_owner_whole_species
+    description: >
+      S has a synonym SY and a subspecies SS (with its own synonym SSY); O is another species and N a record leading nowhere. Species 1's is row takes every usage of S; the unassessed O owns itself; N counts for no one.
+    model: usage_owner
+    given:
+      - input: source('sources', 'taxa')
+        format: sql
+        rows: |
+          SELECT * FROM (VALUES
+            ('S', NULL, 'S'), ('SY', 'S', 'S'), ('SS', 'S', 'S'), ('SSY', 'SS', 'S'), ('O', NULL, 'O'), ('N', NULL, NULL)
+          ) t(col_id, parent_id, species_id)
+      - input: source('link', 'assessment_link')
+        format: sql
+        rows: |
+          SELECT * FROM (VALUES
+            (1::BIGINT, 'is', 'the whole CoL species', 'S', 'S'), (99, 'is', 'nothing', 'X', NULL)
+          ) t(sis_taxon_id, relation, counts, col_taxon_id, col_species_id)
+    expect:
+      rows:
+        - {usage_key: S, sis_taxon_id: 1, link_usage_id: S, col_id: null}
+        - {usage_key: SY, sis_taxon_id: 1, link_usage_id: S, col_id: null}
+        - {usage_key: SS, sis_taxon_id: 1, link_usage_id: S, col_id: null}
+        - {usage_key: SSY, sis_taxon_id: 1, link_usage_id: S, col_id: null}
+        - {usage_key: O, sis_taxon_id: null, link_usage_id: null, col_id: O}
+
+  - name: usage_owner_part_of_keeps_the_rest
+    description: >
+      Species 2 is part of S through its subspecies SS: it owns SS and what lies under it, and species 1, whose is row names S, counts the rest.
+    model: usage_owner
+    given:
+      - input: source('sources', 'taxa')
+        format: sql
+        rows: |
+          SELECT * FROM (VALUES
+            ('S', NULL, 'S'), ('SY', 'S', 'S'), ('SS', 'S', 'S'), ('SSY', 'SS', 'S'), ('O', NULL, 'O'), ('N', NULL, NULL)
+          ) t(col_id, parent_id, species_id)
+      - input: source('link', 'assessment_link')
+        format: sql
+        rows: |
+          SELECT * FROM (VALUES
+            (1::BIGINT, 'is', 'the whole CoL species', 'S', 'S'), (2, 'part of', 'only records under its own name', 'SS', 'S')
+          ) t(sis_taxon_id, relation, counts, col_taxon_id, col_species_id)
+    expect:
+      rows:
+        - {usage_key: S, sis_taxon_id: 1, link_usage_id: S, col_id: null}
+        - {usage_key: SY, sis_taxon_id: 1, link_usage_id: S, col_id: null}
+        - {usage_key: SS, sis_taxon_id: 2, link_usage_id: SS, col_id: null}
+        - {usage_key: SSY, sis_taxon_id: 2, link_usage_id: SS, col_id: null}
+        - {usage_key: O, sis_taxon_id: null, link_usage_id: null, col_id: O}
+
+  - name: usage_owner_part_of_alone_leaves_species_unassessed
+    description: >
+      With only species 2's part-of row on SS, the rest of S stays with S, unassessed (a part-of row never takes the rest of its species).
+    model: usage_owner
+    given:
+      - input: source('sources', 'taxa')
+        format: sql
+        rows: |
+          SELECT * FROM (VALUES
+            ('S', NULL, 'S'), ('SY', 'S', 'S'), ('SS', 'S', 'S'), ('SSY', 'SS', 'S'), ('O', NULL, 'O'), ('N', NULL, NULL)
+          ) t(col_id, parent_id, species_id)
+      - input: source('link', 'assessment_link')
+        format: sql
+        rows: |
+          SELECT * FROM (VALUES
+            (2::BIGINT, 'part of', 'only records under its own name', 'SS', 'S')
+          ) t(sis_taxon_id, relation, counts, col_taxon_id, col_species_id)
+    expect:
+      rows:
+        - {usage_key: S, sis_taxon_id: null, link_usage_id: null, col_id: S}
+        - {usage_key: SY, sis_taxon_id: null, link_usage_id: null, col_id: S}
+        - {usage_key: SS, sis_taxon_id: 2, link_usage_id: SS, col_id: null}
+        - {usage_key: SSY, sis_taxon_id: 2, link_usage_id: SS, col_id: null}
+        - {usage_key: O, sis_taxon_id: null, link_usage_id: null, col_id: O}
+
+  - name: usage_owner_nearest_root_then_lower_sis
+    description: >
+      Species 4 is part of S itself and species 5 and 6 are both part of SS: a usage goes to the nearest root claiming it, then to the lower SIS id. Nothing is left for S as a species.
+    model: usage_owner
+    given:
+      - input: source('sources', 'taxa')
+        format: sql
+        rows: |
+          SELECT * FROM (VALUES
+            ('S', NULL, 'S'), ('SY', 'S', 'S'), ('SS', 'S', 'S'), ('SSY', 'SS', 'S'), ('O', NULL, 'O'), ('N', NULL, NULL)
+          ) t(col_id, parent_id, species_id)
+      - input: source('link', 'assessment_link')
+        format: sql
+        rows: |
+          SELECT * FROM (VALUES
+            (4::BIGINT, 'part of', 'only records under its own name', 'S', 'S'), (6, 'part of', 'only records under its own name', 'SS', 'S'), (5, 'part of', 'only records under its own name', 'SS', 'S')
+          ) t(sis_taxon_id, relation, counts, col_taxon_id, col_species_id)
+    expect:
+      rows:
+        - {usage_key: S, sis_taxon_id: 4, link_usage_id: S, col_id: null}
+        - {usage_key: SY, sis_taxon_id: 4, link_usage_id: S, col_id: null}
+        - {usage_key: SS, sis_taxon_id: 5, link_usage_id: SS, col_id: null}
+        - {usage_key: SSY, sis_taxon_id: 5, link_usage_id: SS, col_id: null}
+        - {usage_key: O, sis_taxon_id: null, link_usage_id: null, col_id: O}
+
+  - name: usage_owner_is_row_counting_nothing
+    description: >
+      An is row that counts nothing (species 9 on O) takes no records, and O, named by it, counts for no one either.
+    model: usage_owner
+    given:
+      - input: source('sources', 'taxa')
+        format: sql
+        rows: |
+          SELECT * FROM (VALUES
+            ('S', NULL, 'S'), ('SY', 'S', 'S'), ('SS', 'S', 'S'), ('SSY', 'SS', 'S'), ('O', NULL, 'O'), ('N', NULL, NULL)
+          ) t(col_id, parent_id, species_id)
+      - input: source('link', 'assessment_link')
+        format: sql
+        rows: |
+          SELECT * FROM (VALUES
+            (9::BIGINT, 'is', 'nothing', 'O', 'O')
+          ) t(sis_taxon_id, relation, counts, col_taxon_id, col_species_id)
+    expect:
+      rows:
+        - {usage_key: S, sis_taxon_id: null, link_usage_id: null, col_id: S}
+        - {usage_key: SY, sis_taxon_id: null, link_usage_id: null, col_id: S}
+        - {usage_key: SS, sis_taxon_id: null, link_usage_id: null, col_id: S}
+        - {usage_key: SSY, sis_taxon_id: null, link_usage_id: null, col_id: S}
+
   - name: paper_credits_rules
     description: >
       Who a mention counts for. Species 1 is named by its own name and by a

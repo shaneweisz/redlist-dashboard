@@ -1,7 +1,8 @@
 # Matching and counting: which CoL records and GBIF occurrences represent a Red List species
 
-*   **Status:** Implemented (2026-11-23, `link/select.ts`); rebuilt from the
-    spec alone (2026-11-26, `npm run sync:rebuild-check`)
+*   **Status:** Implemented (2026-11-23, `link/select.ts`); on 2026-11-26 an
+    agent given only this spec rebuilt the same selection (the rebuild check,
+    removed in #716 with the AI reviewers' other tooling)
 *   **Releases:** Red List 2026-1, CoL COL26.6 XR (ChecklistBank 315557),
     GBIF snapshot 2026-11-01
 
@@ -419,15 +420,5 @@ Each is a fixture case, as CoL holds it in COL26.10 XR. "Taken" is the records a
 
 - **Tests and fixtures**: every example and every doubt is a fixture case,
   run on every build. A fixture states what the rules do.
-- **Rebuild check** (`npm run sync:rebuild-check`): an agent given only this
-  spec, `name-rules.ts` and the inputs rewrites the rule in a sealed folder,
-  and its output is compared with `select.ts` species by species. With
-  `--counting` it is given select.ts's selection, the CoL taxa and the GBIF
-  records under each usage instead, and writes every species' record count
-  from *Counting and the NE list*, compared with the sync's. Run after a
-  change to these rules or a release move; a disagreement is a gap here, a
-  bug there, or an unstated rule.
-- **One counting rule** (`npm run sync:owners-check`): the counting rebuild
-  check counts with `count/owners.ts`, a copy of `usage_owner.sql`'s rule, so
-  the two are compared on a whole build and must give every CoL usage the
-  same owner.
+- **The counting rule** is `usage_owner.sql`, once: its dbt unit tests hold
+  the rule's cases, and the build refuses a usage with two owners.

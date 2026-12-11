@@ -143,8 +143,6 @@ From sync `2026-11-04T16-18-27Z`, georeferenced records.
 | `counts` | what the row counts | `the whole CoL species`, `only records under its own name`, `nothing` |
 | `match_description` | the row in one sentence, with names, authors and ids | "GBIF's matcher answered *Sorbus greenii* T.C.G.Rich [..], synonym of *Aria greenii* … Counts every record of *Aria greenii*." |
 
-**A rule change** is checked by `npm run sync:rebuild-check`, which has an agent rebuild the selection from the spec alone and compares.
-
 ### Versions
 
 ![The versions a sync holds together](https://f005.backblazeb2.com/file/dashboard-pr-screenshots/pr-629-retire-matching-passes/03-versions.png)
@@ -278,7 +276,7 @@ DB_NAME=<new> npm run sync -- --baseline ../.sync2/publish        # + Red List, 
 
 **Rolling back.** Revert the data PR: its `latest-sync.txt` change and, if it carried one, its `src/config/` change, which belongs to that sync's CoL release. Every earlier sync stays in R2.
 
-**Running parts.** `npm run sync -- --from <stage>` (`link`, `count`, `lists`, `precomputed`, `checks`) reuses the build's earlier tables, and refuses if the releases it resolves differ from the build's. `--skip-compare` skips the comparison; `--baseline <data dir>` compares against another build (its `publish/` folder, or a fetched `app/data/sync`). `PIPELINE_BUILD_DIR` builds elsewhere; `GBIF_SNAPSHOT=<date>` pins a snapshot. `npm run sync:publish -- --no-upload` copies the build into `app/data/sync/` without uploading, to try it in the app first. `npm run sync:compare` runs the comparison alone (`--baseline`, `--candidate`, `--out`, `--report-only`), and `npm run sync:owners-check` checks the counting rule's TypeScript copy against `usage_owner` on the build. `BHL_EXPORT=<cache folder>` (e.g. `2026-11-01T12-49-51`, under `~/.cache/redlist-dashboard/bhl/`) and `INAT_NAMES=<YYYY-MM>` keep a cached month's BHL export and iNaturalist names instead of fetching this month's, for a sync that shouldn't move the literature or common names.
+**Running parts.** `npm run sync -- --from <stage>` (`link`, `count`, `lists`, `precomputed`, `checks`) reuses the build's earlier tables, and refuses if the releases it resolves differ from the build's. `--skip-compare` skips the comparison; `--baseline <data dir>` compares against another build (its `publish/` folder, or a fetched `app/data/sync`). `PIPELINE_BUILD_DIR` builds elsewhere; `GBIF_SNAPSHOT=<date>` pins a snapshot. `npm run sync:publish -- --no-upload` copies the build into `app/data/sync/` without uploading, to try it in the app first. `npm run sync:compare` runs the comparison alone (`--baseline`, `--candidate`, `--out`, `--report-only`). `BHL_EXPORT=<cache folder>` (e.g. `2026-11-01T12-49-51`, under `~/.cache/redlist-dashboard/bhl/`) and `INAT_NAMES=<YYYY-MM>` keep a cached month's BHL export and iNaturalist names instead of fetching this month's, for a sync that shouldn't move the literature or common names.
 
 ### Tracing a species
 

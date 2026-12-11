@@ -1,8 +1,6 @@
 /**
- * The name functions docs/specs/matching.md is written against, and the only
- * library an implementation of that spec may use (checks/rebuild-check.ts
- * bundles this file alone). It imports only src/lib/authors.ts and
- * src/lib/name-parts.ts.
+ * The name functions docs/specs/matching.md is written against. It imports
+ * only src/lib/authors.ts and src/lib/name-parts.ts.
  *
  *   compareAuthors(a, b)        same | other | unclear (src/lib/authors.ts)
  *   normaliseAuthorship(a)      a citation with brackets, punctuation and spacing set aside

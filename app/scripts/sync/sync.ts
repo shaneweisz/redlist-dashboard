@@ -280,7 +280,7 @@ async function describeBuild(T: ReturnType<typeof tables>, matcher: { version: s
   // Every described species is counted whole by an assessed species or keeps its
   // own record (it is on the NE list): none may count for no one.
   const hidden = await rows<{ name: string }>(conn, `SELECT s.scientific_name AS name FROM ${parquet(T.species)} s
-    WHERE s.described AND s.col_id NOT IN (SELECT col_species_id FROM ${link} WHERE relation IN ('is', 'split into'))
+    WHERE s.described AND s.col_id NOT IN (SELECT col_species_id FROM ${link} WHERE relation IN ('is', 'split into') AND col_species_id IS NOT NULL)
       AND NOT EXISTS (SELECT 1 FROM ${parquet(T.usageOwner)} w WHERE w.usage_key = s.col_id AND w.col_id = s.col_id) ORDER BY 1`);
   if (hidden.length > 0) throw new Error(`sync: ${hidden.length} described species are neither counted whole nor own their record: ${hidden.slice(0, 5).map((h) => h.name).join(", ")}`);
   return {

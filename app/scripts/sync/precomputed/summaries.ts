@@ -148,7 +148,7 @@ async function groupSummaries(conn: DuckDBConnection, inputs: { species: string;
   // The group's described CoL species, and the ones no assessed species counts whole (the NE list).
   const col = new Map((await all(conn, `
     SELECT taxon_group, count(*) FILTER (described) AS described,
-           count(*) FILTER (described AND col_id NOT IN (SELECT col_species_id FROM ${parquet(inputs.link)} WHERE relation IN ('is', 'split into'))) AS ne
+           count(*) FILTER (described AND col_id NOT IN (SELECT col_species_id FROM ${parquet(inputs.link)} WHERE relation IN ('is', 'split into') AND col_species_id IS NOT NULL)) AS ne
     FROM ${parquet(inputs.species)} GROUP BY taxon_group`)).map((r) => [String(r.taxon_group), r]));
   const rows: TaxonSummaryRow[] = [];
   for (const taxon of getTaxa()) {

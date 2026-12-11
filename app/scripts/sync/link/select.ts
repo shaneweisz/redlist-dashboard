@@ -2,7 +2,7 @@
  * The selection rule of docs/specs/matching.md: for one assessed species, the
  * CoL records that represent it, each with its relation, and the species'
  * doubts or the reason nothing was taken. This code is what the rule does and
- * the spec is what it is meant to do: the rebuild check and the tests keep the
+ * the spec is what it is meant to do: the fixtures and the tests keep the
  * two in step. Section names below are the spec's headings.
  *
  * select() is pure: a species and the release's lookups.

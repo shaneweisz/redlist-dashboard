@@ -53,9 +53,10 @@ SELECT t.col_id, l.sis_taxon_id, l.col_taxon_id, NULL
 FROM taxa t JOIN link l ON l.col_taxon_id = t.species_id AND l.counts = 'the whole CoL species'
 WHERE t.col_id NOT IN (SELECT usage_key FROM lumped)
 UNION ALL
--- 3. A species no link row names: its own.
+-- 3. A species no link row names: its own. (IS NOT NULL: one NULL in a NOT IN list
+-- would make the test unknown for every species, and leave them all uncounted.)
 SELECT t.col_id, NULL, NULL, t.species_id
 FROM taxa t
 WHERE t.species_id IS NOT NULL
   AND t.col_id NOT IN (SELECT usage_key FROM lumped)
-  AND t.species_id NOT IN (SELECT col_species_id FROM link WHERE relation IN ('is', 'split into'))
+  AND t.species_id NOT IN (SELECT col_species_id FROM link WHERE relation IN ('is', 'split into') AND col_species_id IS NOT NULL)
