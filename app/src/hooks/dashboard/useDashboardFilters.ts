@@ -209,6 +209,12 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
       return;
     }
     if (isScopeLayout(layoutMode)) setLayoutMode(null);
+    // The All Species row under the Specialist Groups or Table 1a table:
+    // All Species, leaving that layout, in one history entry.
+    if ((layoutMode === "ssc" || layoutMode === "table1a") && taxonId === "all" && selectedTaxa.size === 0 && !isMulti) {
+      exitLayoutModeForTaxon("all", layoutMode);
+      return;
+    }
 
     // "all" row behavior:
     // - If anything is selected (nested view), return to landing page

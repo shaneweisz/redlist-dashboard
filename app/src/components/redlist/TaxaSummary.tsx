@@ -54,8 +54,6 @@ interface Table1aSectionData {
   catchAllId?: string;
 }
 
-// SSC groups mode: how many groups each taxon shows before its "Show N more" row.
-const SSC_ROWS_COLLAPSED = 2;
 
 // SSC groups mode — one section per taxon that has an SSC pilot built out.
 // Add an entry here (nodeId, parentTaxon, title, catch-all id) when a new
@@ -71,6 +69,9 @@ const SSC_SECTIONS: { nodeId: string; parentTaxon: string; title: string; catchA
   { nodeId: "ssc-plant-groups", parentTaxon: "plantae", title: "PLANT SPECIALIST GROUPS", catchAllId: "ssc-other-plants" },
   { nodeId: "ssc-fungi-groups", parentTaxon: "fungi", title: "FUNGI SPECIALIST GROUPS", catchAllId: "ssc-other-fungi" },
 ];
+
+/** An SSC section's title as a row's name: "MAMMAL SPECIALIST GROUPS" → "Mammal Specialist Groups". */
+const sectionLabel = (title: string) => title.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
 
 // The Scope picker's regions (lib/region-scope.ts): one request per session,
 // started when this module loads so it is usually back before the toolbar draws.
@@ -514,10 +515,14 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
   // # Described instead.
   const autoScroll = useCallback((el: HTMLDivElement) => {
     if (window.innerWidth < 768) {
-      const firstDataTh = el.querySelector('thead th:nth-child(2)') as HTMLElement;
-      if (firstDataTh) {
-        el.scrollLeft = firstDataTh.offsetWidth;
-      }
+      // To where # Red List Assessed starts just right of the sticky name
+      // column (the name column's width alone left part of # Described
+      // showing when that column is narrower than it, as in the SSC view).
+      const nameTh = el.querySelector('thead th:nth-child(1)') as HTMLElement | null;
+      const firstDataTh = el.querySelector('thead th:nth-child(2)') as HTMLElement | null;
+      const nextTh = el.querySelector('thead th:nth-child(3)') as HTMLElement | null;
+      if (nameTh && firstDataTh && nextTh) el.scrollLeft = nextTh.offsetLeft - nameTh.offsetWidth;
+      else if (firstDataTh) el.scrollLeft = firstDataTh.offsetWidth;
     } else {
       el.scrollLeft = el.scrollWidth - el.clientWidth;
     }
@@ -810,13 +815,13 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
             colBreakdown: sg.colBreakdown,
             parentTaxon: section.parentTaxon,
           }));
-          // Sort by # assessed descending, but pin the remainder/catch-all row
-          // to the bottom regardless of its own count — it reads as an appendix,
-          // not one of the named specialist groups.
+          // Biggest backlog first: by # needs updating, then # assessed. The
+          // remainder/catch-all row is pinned to the bottom regardless of its
+          // own count — it reads as an appendix, not one of the named groups.
           rows.sort((a, b) => {
             if (a.group === section.catchAllId) return 1;
             if (b.group === section.catchAllId) return -1;
-            return b.totalAssessed - a.totalAssessed;
+            return b.outdated - a.outdated || b.totalAssessed - a.totalAssessed;
           });
           return [{ title: section.title, rows, catchAllId: section.catchAllId }];
         })
@@ -846,8 +851,9 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
   // isn't offered there — and the query is cleared on leaving SSC mode so coming
   // back doesn't land on a mysteriously short table.
   const [groupFilter, setGroupFilter] = useState("");
-  // SSC view: each taxon shows its first SSC_ROWS_COLLAPSED groups until its
-  // "Show N more" row is clicked. Keyed by section title.
+  // SSC view: each taxon's section is one row, its groups shown under it once
+  // its chevron (or the row) is clicked, as the home table's sub-groups are.
+  // Keyed by section title.
   const [sscExpandedSections, setSscExpandedSections] = useState<Set<string>>(new Set());
   useEffect(() => { if (!sscMode) setGroupFilter(""); }, [sscMode]);
 
@@ -1747,7 +1753,7 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
       <tr className="bg-zinc-50 dark:bg-zinc-800 border-b border-zinc-200 dark:border-zinc-700">
         <th className={`${stickyClasses} bg-zinc-50 dark:bg-zinc-800 ${taxonCellPad} ${flatMode ? "text-left" : "text-center"} text-sm font-bold text-zinc-600 dark:text-zinc-300 whitespace-nowrap w-0 ${flatMode ? "max-w-[160px] sm:max-w-[240px] lg:max-w-[300px]" : ""}`}>
           <div className={`flex items-center gap-1.5 ${flatMode ? "justify-start" : "justify-center"}`}>
-            Taxonomic Group
+            {sscMode ? "Specialist Group" : "Taxonomic Group"}
             {/* Country View always shows the same fixed 3 columns — nothing to
                 toggle, so the columns menu button doesn't apply there. */}
             {!countryMode && (
@@ -2006,30 +2012,60 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
                   const subGbifObs = rows.some((r) => r.totalGbifObservations != null)
                     ? rows.reduce((s, r) => s + (r.totalGbifObservations ?? 0), 0) : undefined;
 
+                  // SSC: the section's taxon (its rows' parent), and whether it is open.
+                  const sectionTaxon = rows[0]?.parentTaxon ?? "all";
+                  const sectionOpen = groupFilterActive || sscExpandedSections.has(section.title);
+                  const toggleSscSection = () => setSscExpandedSections((prev) => {
+                    const next = new Set(prev);
+                    if (next.has(section.title)) next.delete(section.title); else next.add(section.title);
+                    return next;
+                  });
+                  // Subtotals in the SSC view's rows are in the rows' own weight (a
+                  // taxon row's), in Table 1a's section bands semibold.
+                  const subWeight = sscMode ? undefined : "font-semibold";
                   return (
                     <React.Fragment key={section.title}>
                       {/* Section header — shows the section's subtotals directly, so they're
                           visible without scrolling past every row to reach the bottom. */}
-                      <tr className="bg-zinc-100 dark:bg-zinc-800/80 border-b border-zinc-200 dark:border-zinc-700">
+                      {/* In the SSC view a section is a row like the home table's
+                          taxa: chevron, icon and name, its groups folded under it
+                          (a group-name search shows every match). */}
+                      <tr
+                        className={sscMode
+                          ? "border-t border-zinc-100 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-800/50 cursor-pointer"
+                          : "bg-zinc-100 dark:bg-zinc-800/80 border-b border-zinc-200 dark:border-zinc-700"}
+                        onClick={sscMode && !groupFilterActive ? toggleSscSection : undefined}
+                      >
+                        {sscMode ? (
+                          <td className={`${stickyClasses} ${taxonCellPad} whitespace-nowrap w-0 bg-white dark:bg-zinc-900`}>
+                            <div className="flex items-center gap-2">
+                              {expandToggle(!groupFilterActive, sectionOpen, toggleSscSection)}
+                              <TaxaIcon taxonId={sectionTaxon} size={22} className="flex-shrink-0" style={{ color: findNode(sectionTaxon)?.color }} />
+                              <span title={sectionLabel(section.title)} className="font-medium text-sm md:text-base text-zinc-900 dark:text-zinc-100">{findNode(sectionTaxon)?.name ?? sectionLabel(section.title)}</span>
+                              <span className="text-xs text-zinc-400 dark:text-zinc-500 tabular-nums whitespace-nowrap">{rows.length.toLocaleString()} groups</span>
+                            </div>
+                          </td>
+                        ) : (
                         <td className={`${stickyClasses} ${taxonCellPad} whitespace-nowrap w-0 bg-zinc-100 dark:bg-zinc-800/80`}>
                           <span className="text-xs font-bold text-zinc-600 dark:text-zinc-300 uppercase tracking-wider">
                             {section.title}
                           </span>
                         </td>
+                        )}
                         {isVisible("described") && (
                           <td className={numericTdNoDividerClasses}>
-                            <span className="text-sm font-semibold text-zinc-700 dark:text-zinc-300 tabular-nums">{subDescribed.toLocaleString()}</span>
+                            <span className={`${sscMode ? "text-sm md:text-base" : "text-sm font-semibold"} text-zinc-700 dark:text-zinc-300 tabular-nums`}>{subDescribed.toLocaleString()}</span>
                           </td>
                         )}
                         {colDescribedCell(subColDescribed, true)}
                         {isVisible("assessed") && (
                           <td className={flexTdClasses}>
-                            {renderAssessedBar(subPctAssessed, subAssessed, { fontWeight: "font-semibold" })}
+                            {renderAssessedBar(subPctAssessed, subAssessed, subWeight ? { fontWeight: subWeight } : undefined)}
                           </td>
                         )}
                         {isVisible("outdated") && (
                           <td className={flexTdClasses}>
-                            {subAssessed > 0 ? renderBar(subPctOutdated, getOutdatedBarColor(subPctOutdated), false, subOutdated, "font-semibold") : <span className="text-sm text-zinc-400">—</span>}
+                            {subAssessed > 0 ? renderBar(subPctOutdated, getOutdatedBarColor(subPctOutdated), false, subOutdated, subWeight) : <span className="text-sm text-zinc-400">—</span>}
                           </td>
                         )}
                         {isVisible("gbifUnassessed") && (
@@ -2111,30 +2147,10 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
                           }}
                         >
                           <td className={`${stickyClasses} ${taxonCellPad} whitespace-nowrap w-0 max-w-[160px] sm:max-w-[240px] lg:max-w-[300px] bg-white dark:bg-zinc-900`}>
-                            <span className="flex items-center gap-1.5 pl-4 min-w-0">
-                              <span className="text-sm md:text-base text-zinc-900 dark:text-zinc-100 truncate" title={row.name}>
+                            <span className={`flex items-center gap-1.5 ${sscMode ? "pl-9" : "pl-4"} min-w-0`}>
+                              <span className={`${sscMode ? "text-sm" : "text-sm md:text-base"} text-zinc-900 dark:text-zinc-100 truncate`} title={row.name}>
                                 {row.name}
                               </span>
-                              {(() => {
-                                const sourceUrl = findNode(row.group)?.sourceUrl;
-                                if (!sourceUrl) return null;
-                                return (
-                                  <span className="relative group/row-src flex-shrink-0">
-                                    <a
-                                      href={sourceUrl}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      className="text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors"
-                                      onClick={(e) => e.stopPropagation()}
-                                    >
-                                      <FaInfoCircle size={10} />
-                                    </a>
-                                    <span className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1 px-2 py-1 text-xs text-white bg-zinc-800 dark:bg-zinc-700 rounded whitespace-nowrap opacity-0 invisible group-hover/row-src:opacity-100 group-hover/row-src:visible z-50 shadow-lg pointer-events-none">
-                                      View official IUCN page
-                                    </span>
-                                  </span>
-                                );
-                              })()}
                             </span>
                           </td>
                           {isVisible("described") && (
@@ -2181,46 +2197,22 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
                         </tr>
                         );
                         const ordered = catchAllRow ? [...namedRows, catchAllRow] : namedRows;
-                        // A group-name search shows every match; otherwise an SSC section
-                        // starts at its top SSC_ROWS_COLLAPSED groups.
-                        const collapsible = isSscSection && !groupFilterActive && ordered.length > SSC_ROWS_COLLAPSED;
-                        const expanded = sscExpandedSections.has(section.title);
-                        const shownRows = collapsible && !expanded ? ordered.slice(0, SSC_ROWS_COLLAPSED) : ordered;
-                        const hiddenCount = ordered.length - SSC_ROWS_COLLAPSED;
-                        return (
-                          <>
-                            {shownRows.map(renderGroupRow)}
-                            {collapsible && (
-                              <tr
-                                className="hover:bg-zinc-50 dark:hover:bg-zinc-800/50 cursor-pointer"
-                                onClick={() => setSscExpandedSections((prev) => {
-                                  const next = new Set(prev);
-                                  if (next.has(section.title)) next.delete(section.title); else next.add(section.title);
-                                  return next;
-                                })}
-                              >
-                                <td colSpan={visibleColCount} className={`${taxonCellPad} bg-white dark:bg-zinc-900`}>
-                                  <span className="inline-flex items-center gap-1.5 pl-4 text-sm text-zinc-500 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-200">
-                                    <FaChevronRight size={10} className={`transition-transform ${expanded ? "rotate-90" : ""}`} aria-hidden />
-                                    {expanded ? "Show fewer" : `Show ${hiddenCount} more`}
-                                  </span>
-                                </td>
-                              </tr>
-                            )}
-                          </>
-                        );
+                        // An SSC section shows its groups once opened; Table 1a's always.
+                        return <>{(!isSscSection || sectionOpen) && ordered.map(renderGroupRow)}</>;
                       })()}
-                      {/* Gap between sections */}
-                      {si < flatData.length - 1 && (
+                      {/* Gap between Table 1a's sections (the SSC view's are rows) */}
+                      {!sscMode && si < flatData.length - 1 && (
                         <tr><td colSpan={visibleColCount} className="p-0"><div className="h-1" /></td></tr>
                       )}
                     </React.Fragment>
                   );
                 })}
-                {/* Grand TOTAL row */}
+                {/* Grand TOTAL row: in the SSC view, All Species (what it sums is
+                    every species, not the groups above) — a row like the home
+                    table's, and a way into All Species. */}
                 {renderRow(
-                  "total",
-                  "TOTAL",
+                  sscMode ? "all" : "total",
+                  sscMode ? "All Species" : "TOTAL",
                   "#22c55e",
                   totalDescribed,
                   totalAssessed,
@@ -2424,6 +2416,8 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 mt-1.5">
         <span className="hidden sm:inline pl-3 md:pl-4 text-sm text-zinc-400 dark:text-zinc-500">
           {countryMode ? "Click a country or ocean area to view its species, Cmd/Ctrl+click to multi-select."
+            : sscMode ? "Open a taxon's groups with its chevron; click a group to view its species."
+            : table1aMode ? "Click a group to view its species."
             : "Click to filter, use charts and search to explore species. Cmd/Ctrl+click to multi-select."}
         </span>
         {/* On a phone the pickers stack, full width; from sm up, side by side at the right. */}

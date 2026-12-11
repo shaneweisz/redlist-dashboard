@@ -83,30 +83,28 @@ export function DashboardTaxaSummary({ fullTable = false, onReselect, layoutOver
   // removable via handleCountryRemove, plus "Clear all" once there's more
   // than one.
   const countryPillsContent = selectedCountries.size > 0 && (
-    <div className="flex flex-wrap items-center gap-1.5">
+    // The panes' chips (PaneFilterChips): the whole chip removes it.
+    <div role="group" aria-label="Picked countries" className="flex flex-wrap items-center gap-1">
       {[...selectedCountries]
         .map(code => ({ code, name: placeName(code, ALPHA2_TO_NAME) }))
         .sort((a, b) => a.name.localeCompare(b.name))
         .map(({ code, name }) => (
-          <span
+          <button
             key={code}
-            className="inline-flex items-center gap-1 pl-3 pr-2 py-1.5 rounded-full bg-zinc-100 dark:bg-zinc-800 text-sm font-medium text-zinc-700 dark:text-zinc-300 max-w-full"
+            type="button"
+            onClick={() => handleCountryRemove(code)}
+            title={`Remove ${name}`}
+            className="inline-flex items-center gap-1 max-w-full px-2 py-0.5 rounded-full bg-zinc-100 dark:bg-zinc-800 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:opacity-80"
           >
             <span className="truncate">{name}</span>
-            <button
-              onClick={() => handleCountryRemove(code)}
-              className="shrink-0 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors"
-              title={`Remove ${name}`}
-              aria-label={`Remove ${name}`}
-            >
-              ×
-            </button>
-          </span>
+            <span aria-hidden className="shrink-0">×</span>
+          </button>
         ))}
       {selectedCountries.size > 1 && (
         <button
+          type="button"
           onClick={() => enterCountryDrilldown(new Set())}
-          className="text-sm text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300 underline decoration-dotted transition-colors"
+          className="px-2 py-0.5 rounded-full text-xs font-medium text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800"
         >
           Clear all
         </button>
