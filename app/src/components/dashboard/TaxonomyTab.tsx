@@ -16,9 +16,11 @@ import { type SynInfo } from "@/hooks/dashboard/types";
  *   2. IUCN Red List: the name and authority, its synonyms (the ones the link
  *      was made from, with authorities), and the taxonomic notes, when any.
  *   3. Catalogue of Life: the records the count is made of, each with its
- *      status and its GBIF records, and the species CoL split off it, not
- *      counted.
+ *      status, the Red List name it carries, and its GBIF records.
+ *   4. Not counted, when there's any: records a search for these names also
+ *      finds that belong to other species, and the species CoL split off it.
  *
+ * Hovering a name in one section lights up the same name in the others.
  * The row carries all of it, so it shows at once. Two details follow from one
  * lookup of our own data (/api/redlist/synonyms), with nothing waiting on them:
  * the taxonomic notes (the release's narratives.parquet) and a plain match's
@@ -27,13 +29,53 @@ import { type SynInfo } from "@/hooks/dashboard/types";
  * The list's ⚑ and the open species' ⚑ both open this tab.
  */
 export function TaxonomyTab({ s, syn }: { s: Species; syn: SynInfo | undefined }) {
+  const [hover, setHover] = React.useState<string | null>(null);
+  const records = colRecords(s, syn);
+  const rl = s.category !== "NE" ? redListNames(s) : new Map<string, RedListName>();
+  const h: Hover = { key: hover, set: setHover };
   return (
     <div className="p-4 text-sm space-y-5 max-w-3xl">
       <CountSection s={s} />
-      {s.category !== "NE" && <RedListSection s={s} syn={syn} />}
-      <ColSection s={s} syn={syn} />
+      {s.category !== "NE" && <RedListSection s={s} syn={syn} h={h} />}
+      <ColSection s={s} records={records.filter((r) => r.role !== "not")} rl={rl} h={h} />
+      <NotCountedSection s={s} records={records.filter((r) => r.role === "not")} rl={rl} h={h} />
     </div>
   );
+}
+
+/** The name hovered in any section, so the same name lights up in the others. */
+type Hover = { key: string | null; set: (k: string | null) => void };
+
+/** One spelling for comparing names: case, spacing and a subgenus in brackets don't count. */
+const nameKey = (n: string) => n.toLowerCase().replace(/\([^)]*\)/g, " ").replace(/\s+/g, " ").trim();
+/** One spelling for comparing authorities: brackets, punctuation and spacing don't count. */
+const authKey = (a: string | null | undefined) => (a ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "");
+
+type RedListName = { label: "Red List name" | "Red List synonym"; authority: string | null };
+function redListNames(s: Species): Map<string, RedListName> {
+  const m = new Map<string, RedListName>();
+  for (const x of s.redlist_synonyms ?? []) m.set(nameKey(x.name), { label: "Red List synonym", authority: x.authority });
+  m.set(nameKey(s.scientific_name), { label: "Red List name", authority: s.redlist_authority ?? null });
+  return m;
+}
+
+/** Props that make a name light up with its namesakes, and light them up on hover. */
+function hoverProps(h: Hover, name: string) {
+  const k = nameKey(name);
+  return {
+    onMouseEnter: () => h.set(k), onMouseLeave: () => h.set(null),
+    className: `-mx-1 px-1 rounded transition-colors ${h.key === k ? "bg-sky-100 dark:bg-sky-900/50" : ""}`,
+  };
+}
+
+/** The CoL records the match names; a plain match names none, so the one it counts through, holding the whole count. */
+function colRecords(s: Species, syn: SynInfo | undefined): NoteRecord[] {
+  if (s.match_records?.length) return s.match_records;
+  const colId = s.gbif_species_key ?? s.col_id ?? null;
+  if (!colId || s.count_note === "unlinked") return [];
+  return [{ id: colId, name: syn?.col_id === colId && syn.accepted_name ? syn.accepted_name : s.scientific_name,
+    authorship: syn?.col_id === colId ? syn.accepted_authorship : null, status: "", species: null, role: "counted",
+    records: s.gbif_all_records_count ?? null }];
 }
 
 const HEADING = "text-xs uppercase tracking-wider text-zinc-400 mb-1.5";
@@ -78,7 +120,7 @@ function CountSection({ s }: { s: Species }) {
 }
 
 /** The Red List's side: the name with its authority, its synonyms with theirs, the taxonomic notes. */
-function RedListSection({ s, syn }: { s: Species; syn: SynInfo | undefined }) {
+function RedListSection({ s, syn, h }: { s: Species; syn: SynInfo | undefined; h: Hover }) {
   // From the row, so at once; the notes follow from the lookup, when there are any.
   const synonyms = s.redlist_synonyms ?? [];
   const authority = s.redlist_authority ?? null;
@@ -88,19 +130,19 @@ function RedListSection({ s, syn }: { s: Species; syn: SynInfo | undefined }) {
   return (
     <section>
       <div className={HEADING}>IUCN Red List</div>
-      <div className="text-zinc-900 dark:text-zinc-100">
+      <div className="text-zinc-900 dark:text-zinc-100"><span {...hoverProps(h, s.scientific_name)}>
         {url ? <a className={LINK} href={url} target="_blank" rel="noopener noreferrer">{name}</a> : name}
-      </div>
+      </span></div>
       <div className="mt-2">
         <div className={SUB}>Synonyms{synonyms.length ? ` (${synonyms.length})` : ""}</div>
         {synonyms.length === 0 ? <div className={MUTED}>None listed.</div>
           : (
             <ul className="space-y-0.5">
               {synonyms.map((x) => (
-                <li key={x.name}>
+                <li key={x.name}><span {...hoverProps(h, x.name)}>
                   <i className="text-zinc-700 dark:text-zinc-300">{x.name}</i>
                   {x.authority && <span className={MUTED}> {x.authority}</span>}
-                </li>
+                </span></li>
               ))}
             </ul>
           )}
@@ -108,7 +150,7 @@ function RedListSection({ s, syn }: { s: Species; syn: SynInfo | undefined }) {
       {notes && (
         <div className="mt-2">
           <div className={SUB}>Taxonomic notes</div>
-          <p className="whitespace-pre-wrap text-zinc-700 dark:text-zinc-300">{notes}</p>
+          <ClampedText text={notes} />
         </div>
       )}
     </section>
@@ -140,18 +182,51 @@ function NeNotes({ s }: { s: Species }) {
   );
 }
 
+/** Text cut to three lines, with "Show all" when there's more. */
+function ClampedText({ text }: { text: string }) {
+  const ref = React.useRef<HTMLParagraphElement>(null);
+  const [open, setOpen] = React.useState(false);
+  const [more, setMore] = React.useState(false);
+  React.useLayoutEffect(() => {
+    const el = ref.current;
+    if (el && !open) setMore(el.scrollHeight > el.clientHeight + 1);
+  }, [text, open]);
+  return (
+    <div>
+      <p ref={ref} className={`whitespace-pre-wrap text-zinc-700 dark:text-zinc-300 ${open ? "" : "line-clamp-3"}`}>{text}</p>
+      {(more || open) && (
+        <button type="button" className={`mt-0.5 text-xs ${LINK} ${MUTED}`} onClick={() => setOpen((o) => !o)}>
+          {open ? "Show less" : "Show all"}
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** A record's name, linked to ChecklistBank, with the line under it: the Red List name it carries, then CoL's status. */
+function RecordName({ r, rl, h, notCounted }: { r: NoteRecord; rl: Map<string, RedListName>; h: Hover; notCounted?: boolean }) {
+  const own = rl.get(nameKey(r.name));
+  // A namesake: the Red List's name by other authors, so another species.
+  const namesake = own && own.authority && r.authorship && authKey(own.authority) !== authKey(r.authorship);
+  const tag = own && (namesake && notCounted ? `Same name as ${own.label === "Red List name" ? "the" : "a"} ${own.label}, by other authors` : own.label);
+  return (
+    <>
+      <div><span {...hoverProps(h, r.name)}>{cbl(r.id, <><i>{r.name}</i>{r.authorship ? <span className={MUTED}> {r.authorship}</span> : null}</>)}</span></div>
+      {(tag || r.status) && (
+        <div className={`text-xs ${MUTED}`}>
+          {tag}{tag && r.status ? " · " : ""}
+          {r.status && <>CoL: {r.status}{r.species && r.species !== r.name ? <> of <i>{r.species}</i></> : null}</>}
+        </div>
+      )}
+    </>
+  );
+}
+
 /** Catalogue of Life's side: the records the count is made of, with the GBIF records each holds. */
-function ColSection({ s, syn }: { s: Species; syn: SynInfo | undefined }) {
+function ColSection({ s, records, rl, h }: { s: Species; records: NoteRecord[]; rl: Map<string, RedListName>; h: Hover }) {
   const total = s.gbif_all_records_count ?? null;
-  // A plain match lists no records: the one it counts through, holding the whole count.
-  const colId = s.gbif_species_key ?? s.col_id ?? null;
-  const records: NoteRecord[] = s.match_records?.length ? s.match_records
-    : colId && s.count_note !== "unlinked"
-      ? [{ id: colId, name: syn?.col_id === colId && syn.accepted_name ? syn.accepted_name : s.scientific_name,
-          authorship: syn?.col_id === colId ? syn.accepted_authorship : null, status: "", species: null, role: "counted", records: total }]
-      : [];
-  const counted = records.filter((r) => r.role !== "not");
-  const splitOff = s.col_revision?.splitInto ?? [];
+  // Which Red List name each record carries says something only when the match isn't plain.
+  const tagged = s.match_records?.length ? rl : new Map<string, RedListName>();
   return (
     <section>
       <div className={HEADING}>Catalogue of Life ({COL_RELEASE.alias})</div>
@@ -165,21 +240,16 @@ function ColSection({ s, syn }: { s: Species; syn: SynInfo | undefined }) {
           </thead>
           <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
             {records.map((r) => (
-              <tr key={`${r.id}-${r.role}`} className={r.role === "not" ? "opacity-60" : undefined}>
-                <td className="py-1 pr-4 align-top">
-                  <div>{cbl(r.id, <><i>{r.name}</i>{r.authorship ? <span className={MUTED}> {r.authorship}</span> : null}</>)}</div>
-                  {r.status && <div className={`text-xs ${MUTED}`}>{r.status}{r.species && r.species !== r.name ? <> of <i>{r.species}</i></> : null}</div>}
-                </td>
+              <tr key={r.id}>
+                <td className="py-1 pr-4 align-top"><RecordName r={r} rl={tagged} h={h} /></td>
                 <td className="py-1 text-right align-top tabular-nums whitespace-nowrap">
-                  {r.role === "not"
-                    ? <span className={`text-xs ${MUTED}`}>not counted</span>
-                    : <a className={LINK} href={`/api/gbif-link?key=${encodeURIComponent(r.id)}`} target="_blank" rel="noopener noreferrer" title="Its records on GBIF">
-                        {r.records != null ? r.records.toLocaleString() : "counted"} ↗
-                      </a>}
+                  <a className={LINK} href={`/api/gbif-link?key=${encodeURIComponent(r.id)}`} target="_blank" rel="noopener noreferrer" title="Its records on GBIF">
+                    {r.records != null ? r.records.toLocaleString() : "counted"} ↗
+                  </a>
                 </td>
               </tr>
             ))}
-            {counted.length > 1 && total != null && (
+            {records.length > 1 && total != null && (
               <tr>
                 <td className={`pt-1 pr-4 ${SUB}`}>Counted in all</td>
                 <td className="pt-1 text-right tabular-nums font-medium">{total.toLocaleString()}</td>
@@ -188,9 +258,36 @@ function ColSection({ s, syn }: { s: Species; syn: SynInfo | undefined }) {
           </tbody>
         </table>
       )}
+    </section>
+  );
+}
+
+/**
+ * What a search for these names also finds in CoL, and why it isn't counted:
+ * records that belong to other species, and species CoL split off this one.
+ * Shown so a reader who looks a name up on GBIF knows why the numbers differ.
+ */
+function NotCountedSection({ s, records, rl, h }: { s: Species; records: NoteRecord[]; rl: Map<string, RedListName>; h: Hover }) {
+  const splitOff = s.col_revision?.splitInto ?? [];
+  if (!records.length && !splitOff.length) return null;
+  return (
+    <section>
+      <div className={HEADING}>Not counted</div>
+      <p className={`${MUTED} mb-2`}>Named in Catalogue of Life beside this species, but left out of its count.</p>
+      {records.length > 0 && (
+        <div className="mb-3">
+          <div className={SUB}>
+            Records with a Red List name that CoL files under another species: a namesake by other authors, or a species the Red List
+            assesses on its own. A name search on GBIF finds them, so it can show more records than this page.
+          </div>
+          <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
+            {records.map((r) => <li key={r.id} className="py-1"><RecordName r={r} rl={rl} h={h} notCounted /></li>)}
+          </ul>
+        </div>
+      )}
       {splitOff.length > 0 && (
-        <div className="mt-3">
-          <div className={SUB}>{SPLIT_OFF.label}, not counted: they need assessments of their own</div>
+        <div>
+          <div className={SUB}>{SPLIT_OFF.label}, usually raised from its subspecies: species of their own, which need Red List assessments of their own.</div>
           <ul className="space-y-0.5">
             {splitOff.map((e) => (
               <li key={e.name}>
