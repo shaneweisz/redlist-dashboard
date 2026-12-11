@@ -170,9 +170,11 @@ export function SpeciesRow({ s }: { s: Species }) {
         // New only in the wide list, where it has the room.
         const withNew = wide && showNew;
         const LAST = NUM.replace("px-1", "pl-1 pr-3");
-        const GROUP = `${NUM} border-l border-zinc-100 dark:border-zinc-800`;
+        // The wide list's groups are set apart by space, not lines: a
+        // group's last cell has the gap after it (the table's last, its edge).
+        const GROUP_END = NUM.replace("px-1", "pl-1 pr-5");
         return (<>
-          <td className={!isNewAssessments && !withNew && !wide ? LAST : NUM}>
+          <td className={!isNewAssessments && !wide ? LAST : wide && !withNew ? GROUP_END : NUM}>
             {s.gbif_records == null || s.count_note === "unlinked" ? DASH
               : s.gbif_species_key ? (
                 <a href={`/api/gbif-link?key=${s.gbif_species_key}&${GBIF_FILTERS}`} target="_blank" rel="noopener noreferrer"
@@ -183,7 +185,7 @@ export function SpeciesRow({ s }: { s: Species }) {
               ) : <span title={`${s.gbif_records.toLocaleString()} GBIF records`}>{compactCount(s.gbif_records)}</span>}
           </td>
           {withNew && (
-            <td className={NUM}>
+            <td className={GROUP_END}>
               {newObs == null ? DASH
                 : s.gbif_species_key && since ? (
                   <a href={`/api/gbif-link?key=${s.gbif_species_key}&eventDate=${since},*&${GBIF_FILTERS}`} target="_blank" rel="noopener noreferrer"
@@ -194,18 +196,18 @@ export function SpeciesRow({ s }: { s: Species }) {
                 ) : <span title={`${newObs.toLocaleString()} GBIF records since the assessment`}>{compactCount(newObs)}</span>}
             </td>
           )}
-          {/* The wide list's literature groups, each its total, since the
-              assessment, and that as a share, like the GBIF group. */}
+          {/* The wide list's literature groups, each its total and since the
+              assessment, like the GBIF group. */}
           {wide && (<>
-            <td className={GROUP}>
+            <td className={withNew ? NUM : GROUP_END}>
               <LiteratureCount n={s.openalex_works} title={LITERATURE_LINK_NOTE.openalex} href={literatureLinkHref(s)} />
             </td>
             {withNew && (
-              <td className={NUM}>
+              <td className={GROUP_END}>
                 <LiteratureCount n={s.openalex_works_since_assessment} title={`${LITERATURE_LINK_NOTE.openalex} Since the assessment.`} href={literatureLinkHref(s, since)} />
               </td>
             )}
-            <td className={withNew ? GROUP : `${LAST} border-l border-zinc-100 dark:border-zinc-800`}>
+            <td className={withNew ? NUM : LAST}>
               <LiteratureCount n={s.bhl_works} title={LITERATURE_LINK_NOTE.bhl} href={literatureSearchUrl("bhl", s.scientific_name)} />
             </td>
             {/* BHL has no search by date to link to. */}

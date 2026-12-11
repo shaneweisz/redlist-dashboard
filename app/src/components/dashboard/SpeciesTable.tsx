@@ -78,7 +78,11 @@ export function SpeciesTable() {
               {!isNewAssessments && <col className="w-12" />}
               {wide && <col className="w-28" />}
               <col className="w-16" />
-              {wide ? groups.map((g) => <React.Fragment key={g.label}><col className="w-14" />{showNew && <col className="w-14" />}</React.Fragment>) : <col className="w-16" />}
+              {/* A group's last column has the gap to the next group (w-[4.5rem]: its padding, pr-5). */}
+              {wide ? groups.map((g, i) => {
+                const end = i < groups.length - 1 ? "w-[4.5rem]" : "w-14";
+                return <React.Fragment key={g.label}><col className={showNew ? "w-14" : end} />{showNew && <col className={end} />}</React.Fragment>;
+              }) : <col className="w-16" />}
               {isNewAssessments && <><col className="w-20" /><col className="w-16" /></>}
             </colgroup>
             {/* The star heading is its Starred toggle, once anything is starred. */}
@@ -129,8 +133,9 @@ export function SpeciesTable() {
                 </th>
                 {wide ? groups.map((g, i) => (
                   <th key={g.label} colSpan={perGroup} title={g.title}
-                    className={`pt-1.5 pb-0.5 text-center whitespace-nowrap ${i > 0 ? "border-l border-zinc-200 dark:border-zinc-700" : ""} ${i === groups.length - 1 ? "pr-2" : ""}`}>
-                    {g.label}
+                    className={`pt-1.5 pb-0 pl-1 ${i < groups.length - 1 ? "pr-5" : "pr-3"} text-right whitespace-nowrap`}>
+                    {/* The rule under a group's name spans its columns: the grouping, without lines between them. */}
+                    <span className="block pb-0.5 border-b border-zinc-300 dark:border-zinc-600">{g.label}</span>
                   </th>
                 )) : (<>
                   <th className={`${isNewAssessments ? "px-1" : "pl-1 pr-3"} text-right ${TH}`} title="GBIF records in all: sort" onClick={(e) => handleSort("totalGbif", e)}>
@@ -150,11 +155,11 @@ export function SpeciesTable() {
                 <tr className="border-b border-zinc-200 dark:border-zinc-700 font-normal">
                   {groups.map((g, i) => (
                     <React.Fragment key={g.label}>
-                      <th className={`${!showNew && i === groups.length - 1 ? "pl-1 pr-3" : "px-1"} text-right ${TH} ${i > 0 ? "border-l border-zinc-200 dark:border-zinc-700" : ""}`} title={`${g.label}, in all: sort`} onClick={(e) => handleSort(g.total, e)}>
+                      <th className={`${showNew ? "px-1" : i < groups.length - 1 ? "pl-1 pr-5" : "pl-1 pr-3"} text-right ${TH}`} title={`${g.label}, in all: sort`} onClick={(e) => handleSort(g.total, e)}>
                         Total <SortIndicator field={g.total} />
                       </th>
                       {showNew && (
-                        <th className={`${i === groups.length - 1 ? "pl-1 pr-3" : "px-1"} text-right ${TH}`} title={`${g.label} since the assessment date: sort`} onClick={(e) => handleSort(g.fresh, e)}>
+                        <th className={`${i < groups.length - 1 ? "pl-1 pr-5" : "pl-1 pr-3"} text-right ${TH}`} title={`${g.label} since the assessment date: sort`} onClick={(e) => handleSort(g.fresh, e)}>
                           New <SortIndicator field={g.fresh} />
                         </th>
                       )}
