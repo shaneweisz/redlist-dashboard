@@ -79,6 +79,22 @@ export function decodeColumns<T = Record<string, unknown>>(data: ColumnarSpecies
 export type SpeciesListKind = "assessed" | "ne";
 export const speciesListFileName = (group: string, kind: SpeciesListKind) => `${group}.${kind}.json.br`;
 
+/**
+ * The Taxonomy tab's own fields. The build keeps them out of the assessed list
+ * files, which they would grow by a third, and writes them per group to
+ * `<group>.taxonomy.json.br` (rows of sis_taxon_id plus these), which the
+ * browser fetches once the list has loaded.
+ */
+export const TAXONOMY_FIELDS = ["redlist_authority", "redlist_synonyms", "taxonomic_notes", "col_name", "col_authorship"] as const;
+export interface TaxonomyFields {
+  redlist_authority?: string;
+  redlist_synonyms?: { name: string; authority: string | null }[];
+  taxonomic_notes?: string;
+  col_name?: string;
+  col_authorship?: string;
+}
+export const taxonomyFileName = (group: string) => `${group}.taxonomy.json.br`;
+
 export interface SpeciesListManifest {
   v: 1;
   /** Sync timestamp the files were built from (= latest-sync.txt). */
@@ -86,6 +102,8 @@ export interface SpeciesListManifest {
   groups: Record<string, {
     assessed: { rows: number; bytes: number };
     ne: { rows: number; bytes: number };
+    /** The group's Taxonomy-tab fields (taxonomyFileName); absent in files built before the split. */
+    taxonomy?: { rows: number; bytes: number };
     /**
      * Every class and order name in the group, lowercased (assessed ∪ NE). Lets the
      * browser load only the groups a dynamic drilldown node can match — e.g.

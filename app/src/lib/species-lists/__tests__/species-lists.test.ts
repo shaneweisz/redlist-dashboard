@@ -146,3 +146,28 @@ describe("group downloads", () => {
     await expect(retry).resolves.toHaveLength(1);
   });
 });
+
+describe("taxonomy files", () => {
+  it("loads a group's Taxonomy-tab fields by sis_taxon_id, once", async () => {
+    const manifest = { ...MANIFEST, groups: { ...MANIFEST.groups, mammals: { ...MANIFEST.groups.mammals, taxonomy: { rows: 1, bytes: 1 } } } };
+    const seen: string[] = [];
+    vi.stubGlobal("fetch", vi.fn((url: string) => {
+      const name = url.split("/").pop()!;
+      if (name === "manifest.json") return Promise.resolve(new Response(JSON.stringify(manifest)));
+      seen.push(name);
+      return Promise.resolve(new Response(JSON.stringify(encodeColumns([
+        { sis_taxon_id: 7, redlist_authority: "L.", taxonomic_notes: "A note." }]))));
+    }));
+    const a = await loader.loadTaxonomy("mammals");
+    const b = await loader.loadTaxonomy("mammals");
+    expect(a).toBe(b);
+    expect(seen).toEqual(["mammals.taxonomy.json.br"]);
+    expect(a.get(7)).toEqual({ redlist_authority: "L.", taxonomic_notes: "A note." });
+  });
+
+  it("answers empty, with no download, for files built before the split", async () => {
+    const m = await loader.loadTaxonomy("mammals");
+    expect(m.size).toBe(0);
+    expect(requested).toEqual([]);
+  });
+});
