@@ -89,7 +89,8 @@ export function ensureNeHelpers(conn: DuckDBConnection): Promise<void> {
       const linkUri = parquetUri("assessment_link.parquet");
       const neUri = parquetUri("ne.parquet");
       await conn.run(`CREATE TEMP TABLE ne_assessed_col_ids AS
-        SELECT DISTINCT col_species_id AS col_id FROM read_parquet('${linkUri}') WHERE relation IN ('is', 'split into')`);
+        SELECT DISTINCT col_species_id AS col_id FROM read_parquet('${linkUri}')
+        WHERE relation IN ('is', 'split into') AND col_species_id IS NOT NULL`); // read with NOT IN, where one NULL empties the list
       // ne.parquet is one row per col_id already (its GBIF key IS the col_id).
       await conn.run(`CREATE TEMP TABLE ne_gbif_by_col AS
         SELECT col_id, gbif_species_key, gbif_georeferenced_records_count, gbif_all_records_count,

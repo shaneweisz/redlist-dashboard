@@ -52,8 +52,6 @@ The monthly data release. `sync.ts` is the whole sync, read top to bottom: one s
 | `models/lists/` | 4: what the app reads, joins only: `assessed`, `assessment_history`, `species`, `ne`, `app_taxa`, `vernacular_names`, `specialist_group_remits`, `specialist_group_species` |
 | `models/precomputed/` | 5: the split-off signal's CoL table (`col_split_candidates`) and the search bar's indexes (`name_index`, `rank_index`, `synonym_index`) |
 | `macros/`, `tests/` | shared SQL, and the tests that span models |
-| **`count/`** | |
-| `owners.ts` | the counting rule a second time, in TypeScript, for the rebuild check; `__tests__/owners-agree.test.ts` and `checks/owners-check.ts` hold it to `usage_owner.sql` |
 | **`precomputed/`** | 5: the app's own queries, run ahead of time with the app's code |
 | `regional-assessed.ts` | `assessed.parquet`'s columns per region, and the regional history (run with the dbt step, from `lists/assessed`) |
 | `col-revisions.ts` | the species CoL split off each assessed one |
@@ -63,8 +61,6 @@ The monthly data release. `sync.ts` is the whole sync, read top to bottom: one s
 | `check-fixtures.ts`, `fixtures/matching.ts` | the named matching cases, and that every link rule has one (either stops the sync) |
 | `specialist-groups.ts` | `specialist_group_species` against the app's own remit filters (stops the sync) |
 | `compare.ts`, `compare/`, `baseline.ts` | the field-by-field comparison with the sync production serves (`npm run sync:compare`; for review, never stops it) |
-| `owners-check.ts` | `npm run sync:owners-check`: `count/owners.ts` against `usage_owner` on a whole build, by hand |
-| `rebuild-check.ts` | `npm run sync:rebuild-check`: an agent rebuilds the selection from the spec alone, by hand after a rule change |
 | **`seeds/`** | every decision the sync applies, one TSV per kind, each row with its reason (`seeds.ts` lists them) |
 
 The data tests the checks stage runs (`DATA_TESTS` in `sync.ts`) are ordinary vitest files that skip without a sync's data, which is why CI skips them.
