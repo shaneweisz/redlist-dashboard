@@ -49,6 +49,10 @@ export function compareBy(field: SortField, a: Species, b: Species): number {
       return (a.bhl_works ?? -1) - (b.bhl_works ?? -1);
     case "newOpenalex":
       return (a.openalex_works_since_assessment ?? -1) - (b.openalex_works_since_assessment ?? -1);
+    case "assessmentCount":
+      return (a.assessment_count ?? -1) - (b.assessment_count ?? -1);
+    case "countryCount":
+      return (a.countries?.length ?? -1) - (b.countries?.length ?? -1);
     case "newBhl":
       return (a.bhl_works_since_assessment ?? -1) - (b.bhl_works_since_assessment ?? -1);
   }

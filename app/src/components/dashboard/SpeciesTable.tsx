@@ -56,7 +56,7 @@ export function SpeciesTable() {
   // measured from the global assessment's date.
   const showNew = !assessmentScope;
   const perGroup = showNew ? 2 : 1;
-  const columns = wide ? 5 + 3 * perGroup : isNewAssessments ? 6 : 5;
+  const columns = wide ? 8 + 3 * perGroup : isNewAssessments ? 6 : 5;
   // The wide list's three groups, each its total and since the assessment.
   const groups: { label: string; title: string; total: SortField; fresh: SortField }[] = [
     { label: "GBIF records", title: "Records on GBIF; New: dated after the assessment date.", total: "totalGbif", fresh: "newGbif" },
@@ -75,9 +75,11 @@ export function SpeciesTable() {
           <table className="w-full table-fixed text-sm">
             <colgroup>
               <col className="w-8" /><col />
-              {!isNewAssessments && <col className="w-12" />}
-              {wide && <col className="w-28" />}
-              <col className="w-16" />
+              {!isNewAssessments && <col className={wide ? "w-[4.5rem]" : "w-12"} />}
+              {wide && <col className="w-24" />}
+              <col className={wide ? "w-[5.5rem]" : "w-16"} />
+              {/* Assessments, realm, countries. */}
+              {wide && <><col className="w-[5.5rem]" /><col className="w-14" /><col className="w-28" /></>}
               {/* A group's last column has the gap to the next group (w-[4.5rem]: its padding, pr-5). */}
               {wide ? groups.map((g, i) => {
                 const end = i < groups.length - 1 ? "w-[4.5rem]" : "w-14";
@@ -122,15 +124,25 @@ export function SpeciesTable() {
                 </th>
                 {!isNewAssessments && (
                   <th rowSpan={span} className={`px-1 text-center ${TH}`} title="Sort by category" onClick={(e) => handleSort("category", e)}>
-                    Cat. <SortIndicator field="category" />
+                    {wide ? "Category" : "Cat."} <SortIndicator field="category" />
                   </th>
                 )}
-                {wide && <th rowSpan={2} className="px-1 py-1.5 text-left whitespace-nowrap" title="The criteria the category was assessed under">Criteria</th>}
-                <th rowSpan={span} className={`px-1 text-right ${TH}`}
+                {wide && <th rowSpan={2} className="px-1 py-1.5 text-left whitespace-nowrap" title="The Red List criteria the category was assessed under">Criteria</th>}
+                {/* The wide list's headings have two rows, so a long name wraps in place of its abbreviation. */}
+                <th rowSpan={span} className={`px-1 text-right ${TH} ${wide ? "!whitespace-normal leading-tight" : ""}`}
                   title={isNewAssessments ? "Sort by the year described" : "Sort by assessment date"}
                   onClick={(e) => handleSort(isNewAssessments ? "describedYear" : "year", e)}>
-                  {isNewAssessments ? "Descr." : "Date"} <SortIndicator field={isNewAssessments ? "describedYear" : "year"} />
+                  {isNewAssessments ? "Descr." : wide ? "Assessment date" : "Date"} <SortIndicator field={isNewAssessments ? "describedYear" : "year"} />
                 </th>
+                {wide && (<>
+                  <th rowSpan={2} className={`px-1 text-right ${TH}`} title="Times assessed for the Red List: sort" onClick={(e) => handleSort("assessmentCount", e)}>
+                    Assessments <SortIndicator field="assessmentCount" />
+                  </th>
+                  <th rowSpan={2} className="px-1 py-1.5 text-center whitespace-nowrap" title="Terrestrial, freshwater or marine, as the assessment records it">Realm</th>
+                  <th rowSpan={2} className={`pl-3 pr-1 text-left ${TH}`} title="Countries the assessment records it in: sort by how many" onClick={(e) => handleSort("countryCount", e)}>
+                    Countries <SortIndicator field="countryCount" />
+                  </th>
+                </>)}
                 {wide ? groups.map((g, i) => (
                   <th key={g.label} colSpan={perGroup} title={g.title}
                     className={`pt-1.5 pb-0 pl-1 ${i < groups.length - 1 ? "pr-5" : "pr-3"} text-right whitespace-nowrap`}>

@@ -11,7 +11,7 @@ import { HoverTooltip } from "@/components/redlist/tooltips";
 import { MatchFlag } from "@/components/redlist/revision-tooltips";
 import { compactCount, type Species } from "@/lib/dashboard/values";
 import { sinceAssessmentStart } from "@/lib/gbif-records";
-import { LiteratureCount, TABLE_NUMBER_LINK } from "@/components/dashboard/parts";
+import { LiteratureCount, REALM_CHIPS, TABLE_NUMBER_LINK } from "@/components/dashboard/parts";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 
 /** One species in the list: star, photo, name, category, the assessment date
@@ -21,7 +21,7 @@ import { useDashboard } from "@/components/dashboard/DashboardContext";
  *  its detail is the pane beside the list. */
 export function SpeciesRow({ s }: { s: Species }) {
   const {
-    GBIF_FILTERS, assessmentScope, dragOverSpecies, draggedSpecies, handleDragEnd,
+    GBIF_FILTERS, assessmentScope, dragOverSpecies, getCountryName, draggedSpecies, handleDragEnd,
     handleDragLeave, handleDragOver, handleDragStart, handleDrop, isNE, isNewAssessments, listWide, pinnedSet,
     selectedMatch, selectedSpeciesKey, setSelectedSpeciesKey, showOnlyStarred,
     speciesDetails, togglePinned,
@@ -161,6 +161,27 @@ export function SpeciesRow({ s }: { s: Species }) {
               return <>{d.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}<br />{d.getFullYear()}</>;
             })() : <span className="text-zinc-400">—</span>}
       </td>
+      {/* The wide list's assessments, realm and countries: how often it has
+          been assessed, and where the assessment says it lives (the first
+          few country codes, every name in the tooltip). */}
+      {wide && (() => {
+        const realms = REALM_CHIPS.filter((r) => s.systems?.includes(r.value));
+        const codes = s.countries ?? [];
+        const SHOWN = 3;
+        return (<>
+          <td className={NUM}>{s.assessment_count ?? DASH}</td>
+          <td className="px-1 py-1.5 text-center whitespace-nowrap text-zinc-500 dark:text-zinc-400" title={realms.map((r) => r.value).join(", ") || undefined}>
+            {realms.length ? realms.map((r) => <r.icon key={r.value} className="inline w-3.5 h-3.5 mx-px" aria-label={r.value} />) : DASH}
+          </td>
+          <td className="pl-3 pr-1 py-1.5 text-[13px] text-zinc-600 dark:text-zinc-400 whitespace-nowrap truncate"
+            title={codes.length ? `${codes.length} ${codes.length === 1 ? "country" : "countries"}: ${codes.map(getCountryName).join(", ")}` : undefined}>
+            {codes.length === 0 ? DASH : (<>
+              <span className="tabular-nums">{codes.length}</span>
+              <span className="ml-1.5 text-xs text-zinc-400 dark:text-zinc-500">{codes.slice(0, SHOWN).join(" ")}{codes.length > SHOWN ? ` +${codes.length - SHOWN}` : ""}</span>
+            </>)}
+          </td>
+        </>);
+      })()}
       {/* The counts abbreviated (20.3K), exact in their tooltips, and links
           to the same GBIF searches as the full table's. The last cell of a
           row has the wider right padding. */}
