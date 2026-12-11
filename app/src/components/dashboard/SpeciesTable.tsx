@@ -82,7 +82,7 @@ export function SpeciesTable() {
               {isNewAssessments && <><col className="w-20" /><col className="w-16" /></>}
             </colgroup>
             {/* The star heading is its Starred toggle, once anything is starred. */}
-            <thead className="sticky top-0 z-20 bg-zinc-50 dark:bg-zinc-800 text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 select-none">
+            <thead className="sticky top-0 z-20 bg-zinc-50 dark:bg-zinc-800 text-xs font-semibold text-zinc-500 dark:text-zinc-400 select-none">
               <tr className={wide ? "" : "border-b border-zinc-200 dark:border-zinc-700"}>
                 <th rowSpan={span} className="pl-2 py-1.5 text-center">
                   {pinnedSpecies.length > 0 ? (

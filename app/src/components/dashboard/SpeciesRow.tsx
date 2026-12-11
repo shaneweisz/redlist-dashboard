@@ -34,7 +34,7 @@ export function SpeciesRow({ s }: { s: Species }) {
   const wide = listWide && !isNewAssessments;
   // A region scope shows totals only (the table's heading says why).
   const showNew = !assessmentScope;
-  const NUM = "px-1 py-1.5 text-right text-xs tabular-nums text-zinc-600 dark:text-zinc-400 whitespace-nowrap";
+  const NUM = "px-1 py-1.5 text-right text-[13px] tabular-nums text-zinc-600 dark:text-zinc-400 whitespace-nowrap";
   const DASH = <span className="text-zinc-400">—</span>;
   return (
     <>
@@ -108,7 +108,7 @@ export function SpeciesRow({ s }: { s: Species }) {
               {selectedMatch.size > 0 && <span className="shrink-0" onClick={(e) => e.stopPropagation()}><MatchFlag s={s} /></span>}
             </span>
             {s.common_name && (
-              <div className="text-zinc-500 dark:text-zinc-400 text-xs truncate">
+              <div className="text-zinc-500 dark:text-zinc-400 text-[13px] truncate">
                 {s.common_name}
               </div>
             )}
@@ -148,12 +148,12 @@ export function SpeciesRow({ s }: { s: Species }) {
       )}
       {/* The wide list's criteria, beside the category. */}
       {wide && (
-        <td className="px-1 py-1.5 text-xs text-zinc-600 dark:text-zinc-400 truncate" title={s.criteria ? `${s.criteria}${explainCriteria(s.criteria)}` : undefined}>
+        <td className="px-1 py-1.5 text-[13px] text-zinc-600 dark:text-zinc-400 truncate" title={s.criteria ? `${s.criteria}${explainCriteria(s.criteria)}` : undefined}>
           {s.criteria ?? DASH}
         </td>
       )}
       {/* The date in a narrow column, on two lines: day and month over the year. */}
-      <td className="px-1 py-1.5 text-right text-xs leading-tight tabular-nums text-zinc-600 dark:text-zinc-400 whitespace-nowrap">
+      <td className="px-1 py-1.5 text-right text-[13px] leading-tight tabular-nums text-zinc-600 dark:text-zinc-400 whitespace-nowrap">
         {isNewAssessments
           ? (s.described_year ?? <span className="text-zinc-400">—</span>)
           : s.assessment_date && !isNE(s) ? (() => {
@@ -214,10 +214,10 @@ export function SpeciesRow({ s }: { s: Species }) {
         </>);
       })()}
       {isNewAssessments && (<>
-        <td className="px-1 py-1.5 text-right text-xs tabular-nums text-zinc-600 dark:text-zinc-400 whitespace-nowrap">
+        <td className="px-1 py-1.5 text-right text-[13px] tabular-nums text-zinc-600 dark:text-zinc-400 whitespace-nowrap">
           <LiteratureCount n={s.openalex_works} title={LITERATURE_LINK_NOTE.openalex} href={literatureLinkHref(s)} />
         </td>
-        <td className="pl-1 pr-2 py-1.5 text-right text-xs tabular-nums text-zinc-600 dark:text-zinc-400 whitespace-nowrap">
+        <td className="pl-1 pr-2 py-1.5 text-right text-[13px] tabular-nums text-zinc-600 dark:text-zinc-400 whitespace-nowrap">
           <LiteratureCount n={s.bhl_works} title={LITERATURE_LINK_NOTE.bhl} href={literatureSearchUrl("bhl", s.scientific_name)} />
         </td>
       </>)}
