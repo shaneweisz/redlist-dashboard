@@ -1,8 +1,9 @@
 import type React from "react";
 
-// Catalogue of Life synonyms for the open species (detail panel's CoL tab), fetched lazily.
-export type SynInfo = { col_id: string | null; accepted_name: string | null; accepted_authorship: string | null; synonyms: { name: string; authorship: string | null; status: string }[];
-  held_as?: { rank: string; status: string; species_name: string } | null };
+// The Taxonomy tab's lookup for a Not Evaluated species: its CoL record's authorship (an assessed row carries its own), fetched lazily.
+export type SynInfo = { col_id: string | null; accepted_name: string | null; accepted_authorship: string | null;
+  /** The lookup failed: say so rather than wait on it. */
+  failed?: boolean };
 
 // Assessors and reviewers each get their own chart, so the click/toggle
 // handlers are parameterised by which selection setter they target.

@@ -9,8 +9,9 @@
  * server never runs a species-list query for the dashboard.
  *
  * Group files are cached here at module level, so every URL, every compare-mode panel
- * and the TaxaSummary species popover share one download per group. There is no
- * background prefetch: a cold click costs ~0.3-2.6s (plants, the largest), and loading
+ * and the TaxaSummary species popover share one download per group. The only background
+ * fetch is a loaded group's Taxonomy-tab fields (loadTaxonomy), in idle time. No other
+ * prefetch: a cold click costs ~0.3-2.6s (plants, the largest), and loading
  * every group up front would cost hundreds of MB of browser memory and bandwidth nobody
  * asked for.
  *
@@ -28,6 +29,8 @@ import type { SpeciesCacheEntry } from "@/contexts/species-cache-logic";
 import {
   decodeColumns,
   speciesListFileName,
+  taxonomyFileName,
+  type TaxonomyFields,
   type ColumnarSpeciesList,
   type SpeciesListKind,
   type SpeciesListManifest,
@@ -96,10 +99,40 @@ export function loadGroup(group: string, kind: SpeciesListKind): Promise<RedList
         return res.json() as Promise<ColumnarSpeciesList>;
       })
       .then((data) => decodeColumns<RedListSpecies>(data));
+    // Once the list is in, its Taxonomy-tab fields, when the browser is idle: ready before a tab opens.
+    if (kind === "assessed") load.then(() => whenIdle(() => { prefetchTaxonomy(group); }), () => {});
     load.catch(() => groupLoads.delete(key)); // a later request retries
     groupLoads.set(key, load);
   }
   return load;
+}
+
+// ─── Taxonomy-tab fields ──────────────────────────────────────────────────
+
+const whenIdle = (f: () => void) =>
+  typeof requestIdleCallback === "function" ? requestIdleCallback(f, { timeout: 2000 }) : setTimeout(f, 300);
+
+const taxonomyLoads = new Map<string, Promise<Map<number, TaxonomyFields>>>();
+
+/** One group's Taxonomy-tab fields by sis_taxon_id; empty when this sync's files have none (built before the split). */
+export function loadTaxonomy(group: string): Promise<Map<number, TaxonomyFields>> {
+  let load = taxonomyLoads.get(group);
+  if (!load) {
+    load = loadManifest().then(async (m) => {
+      if (!m?.groups[group]?.taxonomy) return new Map<number, TaxonomyFields>();
+      const res = await fetch(`${base()}/${taxonomyFileName(group)}`);
+      if (!res.ok) throw new Error(`taxonomy ${group} returned ${res.status}`);
+      const rows = decodeColumns<TaxonomyFields & { sis_taxon_id: number }>(await res.json() as ColumnarSpeciesList);
+      return new Map(rows.map(({ sis_taxon_id, ...f }) => [sis_taxon_id, f]));
+    });
+    load.catch(() => taxonomyLoads.delete(group)); // a later request retries
+    taxonomyLoads.set(group, load);
+  }
+  return load;
+}
+
+function prefetchTaxonomy(group: string) {
+  loadTaxonomy(group).catch(() => {});
 }
 
 // ─── A species-list request, answered from the files ──────────────────────
@@ -138,4 +171,5 @@ export async function speciesEntryFromFiles(url: string): Promise<SpeciesCacheEn
 export function __resetSpeciesListLoader() {
   manifestPromise = null;
   groupLoads.clear();
+  taxonomyLoads.clear();
 }

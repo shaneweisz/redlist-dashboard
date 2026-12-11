@@ -12,7 +12,7 @@ import { CHART_SELECT_CLASS, ChartPager, chartControlClass } from "@/components/
 import { isOutdated, outdatedCutoffDate } from "@/lib/outdated";
 
 import { HoverTooltip } from "@/components/redlist/tooltips";
-import { MatchFlag } from "@/components/redlist/revision-tooltips";
+import { MatchFlag } from "@/components/redlist/MatchFlag";
 import { THREATENED_SET, formatSingleGbif, formatTimeSince, type Species } from "@/lib/dashboard/values";
 import { COMPACT_ROW, FilterBarChart, GbifChartControls, Spinner, YearBarChart } from "@/components/dashboard/parts";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
@@ -35,7 +35,7 @@ export function FilterCharts({ rows = false }: { rows?: boolean } = {}) {
     matchesAssessmentYearFilter, matchesYearRangeFilter, 
     paginatedAssessmentYearsData, rangeSelectAssessmentYears, rangeSelectCategories,
     rangeSelectDescribedYears, rangeSelectObsRanges, rangeSelectYearRanges, selectedCategories,
-    selectedDescribedYears, selectedMatch, setAssessorReviewerMode, setGbifChartKey, 
+    selectedDescribedYears, setAssessorReviewerMode, setGbifChartKey, setSelectedSpeciesKey,
     setYearsChartMode, setYearsPage, showNewCounts, singleSpecies, singleSpeciesAssessors,
     singleSpeciesContributors, singleSpeciesFacilitators, singleSpeciesInstitutions, singleSpeciesReviewers,
     speciesDetails, speciesLoading, urlSpecies,
@@ -285,7 +285,7 @@ export function FilterCharts({ rows = false }: { rows?: boolean } = {}) {
           ) : isSingleSpecies && singleSpecies ? (
             <span className="text-4xl font-bold text-zinc-900 dark:text-zinc-100">
               {formatSingleGbif(gbifMetricValue(singleSpecies, gbifChartKey), gbifKeyParts(gbifChartKey).metric)}
-              {selectedMatch.size > 0 && <span className="text-xl align-top"><MatchFlag s={singleSpecies} /></span>}
+              <MatchFlag s={singleSpecies} className="text-xl align-top" onOpen={() => setSelectedSpeciesKey(singleSpecies.species_key, { tab: "col" })} />
             </span>
           ) : gbifObsData.length > 0 ? (
             <FilterBarChart
@@ -372,7 +372,7 @@ export function FilterCharts({ rows = false }: { rows?: boolean } = {}) {
           ) : isSingleSpecies && singleSpecies ? (
             <span className="text-4xl font-bold text-zinc-900 dark:text-zinc-100">
               {formatSingleGbif(gbifMetricValue(singleSpecies, gbifChartKey), gbifKeyParts(gbifChartKey).metric)}
-              {selectedMatch.size > 0 && <span className="text-xl align-top"><MatchFlag s={singleSpecies} /></span>}
+              <MatchFlag s={singleSpecies} className="text-xl align-top" onOpen={() => setSelectedSpeciesKey(singleSpecies.species_key, { tab: "col" })} />
             </span>
           ) : (
             <FilterBarChart

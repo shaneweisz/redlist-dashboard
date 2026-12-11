@@ -1,23 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSynonyms } from "@/lib/data/species-duckdb";
+import { getColRecord } from "@/lib/data/species-duckdb";
 import { CACHE_1H } from "@/lib/cache-headers";
-import { apiError, parseId } from "@/lib/api-response";
+import { apiError } from "@/lib/api-response";
 
-// Synonyms + accepted name for the detail panel's Catalogue of Life tab.
-// ?col=<col_id> (NE rows carry it) or ?sis=<sis_taxon_id> (assessed).
+// The Taxonomy tab's one lookup, for a Not Evaluated species: its CoL record's
+// name and authorship (an assessed row carries its own). ?col=<col_id>
 export async function GET(request: NextRequest) {
-  const sp = request.nextUrl.searchParams;
-  const col = sp.get("col");
-  const sisRaw = sp.get("sis");
-  const sis = parseId(sisRaw);
-  if ((!col && sis == null) || (col && !/^[A-Za-z0-9]{1,20}$/.test(col))) {
-    return NextResponse.json({ error: "Provide ?col or ?sis" }, { status: 400 });
+  const col = request.nextUrl.searchParams.get("col");
+  if (!col || !/^[A-Za-z0-9]{1,20}$/.test(col)) {
+    return NextResponse.json({ error: "Provide ?col" }, { status: 400 });
   }
   try {
-    const data = await getSynonyms({ col, sis });
-    return NextResponse.json(data, { headers: CACHE_1H });
+    return NextResponse.json(await getColRecord(col), { headers: CACHE_1H });
   } catch (error) {
     // Reported and answered without a cache header, so the next request asks again.
-    return apiError("synonyms", error, { message: "Synonyms lookup failed" });
+    return apiError("synonyms", error, { message: "Taxonomy lookup failed" });
   }
 }

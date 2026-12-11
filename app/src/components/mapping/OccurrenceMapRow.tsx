@@ -332,6 +332,9 @@ interface OccurrenceMapRowProps {
    *  the way back. Off where the species is given the width in place, the
    *  fullscreen arrangement switched by `fullscreen` itself. */
   fullscreenLink?: boolean;
+  /** Shown beside the legend's CoL names: opens the account of how the count
+   *  is made (the dashboard's Taxonomy tab), which these names are the map of. */
+  onExplainCount?: () => void;
   /** Called once the occurrence data has loaded and there are no records to show,
    * letting the parent fall back to another tab (e.g. Catalogue of Life). */
   onEmpty?: () => void;
@@ -397,6 +400,7 @@ export default function OccurrenceMapRow({
   fullscreen: fullscreenProp,
   photosRail = false,
   fullscreenLink = true,
+  onExplainCount,
   dashboardTaxonToken,
   dashboardSpeciesKey,
   onEmpty,
@@ -5421,7 +5425,15 @@ export default function OccurrenceMapRow({
           because a sample of the whole says little about a small part of it. */}
       {showGbif && showTaxonGroups && (
         <div className="pl-6 pr-2 pb-0.5">
-          <div className="pb-0.5 text-[9px] uppercase tracking-wide text-zinc-400">Filed in CoL under</div>
+          <div className="pb-0.5 flex items-baseline justify-between gap-2">
+            <span className="text-[9px] uppercase tracking-wide text-zinc-400">Filed in CoL under</span>
+            {onExplainCount && (
+              <button type="button" onClick={onExplainCount}
+                className="text-[10px] text-zinc-500 underline decoration-dotted underline-offset-2 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200">
+                How the count is made
+              </button>
+            )}
+          </div>
           {taxonGroupList.filter((g) => !g.other).map((g) => {
             const total = g.taxonKey != null ? taxonTotals[g.taxonKey] : undefined;
             return (
@@ -5481,7 +5493,7 @@ export default function OccurrenceMapRow({
           {hasContext && (
             <>
               <label
-                title="CoL species beside this one that its count doesn't take: the rest of the species its name is filed under, or species CoL split from it, which need their own assessments. Drawn for context; never in the list or the point file."
+                title="CoL species beside this one that its count doesn't take: the rest of the species its name is filed under, or species CoL split from it, which may need their own assessments. Drawn for context; never in the list or the point file."
                 className="flex items-start gap-1.5 py-0.5 hover:bg-zinc-50 dark:hover:bg-zinc-700 cursor-pointer text-[11px] rounded"
               >
                 <input

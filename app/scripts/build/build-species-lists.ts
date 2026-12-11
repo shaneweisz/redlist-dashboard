@@ -25,7 +25,7 @@ import path from "node:path";
 import zlib from "node:zlib";
 import { promisify } from "node:util";
 import { getConn, parquetUri, querySpecies } from "../../src/lib/data/species-duckdb";
-import { encodeColumns, speciesListFileName, type SpeciesListKind, type SpeciesListManifest } from "../../src/lib/species-lists/format";
+import { encodeColumns, speciesListFileName, TAXONOMY_FIELDS, taxonomyFileName, type SpeciesListKind, type SpeciesListManifest } from "../../src/lib/species-lists/format";
 import { syncPath } from "../../src/lib/data/sync-layout";
 
 const brotli = promisify(zlib.brotliCompress);
@@ -80,6 +80,21 @@ async function main() {
         if (r.class_name) names.add(String(r.class_name).toLowerCase());
         if (r.order_name) names.add(String(r.order_name).toLowerCase());
       }
+      if (kind === "assessed") {
+        // The Taxonomy tab's fields go to their own file, fetched after the list (format.ts).
+        const tax: Record<string, unknown>[] = [];
+        for (const r of rows as unknown as Record<string, unknown>[]) {
+          const t: Record<string, unknown> = {};
+          for (const k of TAXONOMY_FIELDS) if (r[k] != null) { t[k] = r[k]; delete r[k]; }
+          if (Object.keys(t).length) tax.push({ sis_taxon_id: r.sis_taxon_id, ...t });
+        }
+        const taxJson = JSON.stringify(encodeColumns(tax));
+        rawBytes += taxJson.length;
+        const taxSlot = { rows: tax.length, bytes: 0 };
+        entry.taxonomy = taxSlot;
+        const taxFile = path.join(outDir, taxonomyFileName(group));
+        writes.push(compress(taxJson).then((buf) => { taxSlot.bytes = buf.length; fs.writeFileSync(taxFile, buf); }));
+      }
       const json = JSON.stringify(encodeColumns(rows as unknown as Record<string, unknown>[]));
       rawBytes += json.length;
       const file = path.join(outDir, speciesListFileName(group, kind));
@@ -94,7 +109,7 @@ async function main() {
   await Promise.all(writes);
   fs.writeFileSync(path.join(outDir, "manifest.json"), JSON.stringify(manifest));
 
-  const total = Object.values(manifest.groups).reduce((s, g) => s + g.assessed.bytes + g.ne.bytes, 0);
+  const total = Object.values(manifest.groups).reduce((s, g) => s + g.assessed.bytes + g.ne.bytes + (g.taxonomy?.bytes ?? 0), 0);
   const rows = Object.values(manifest.groups).reduce((s, g) => s + g.assessed.rows + g.ne.rows, 0);
   console.log(`species-lists: ${groups.length} groups, ${rows.toLocaleString()} rows, ` +
     `${(rawBytes / 1e6).toFixed(0)}MB → ${(total / 1e6).toFixed(1)}MB brotli in ${((Date.now() - t0) / 1000).toFixed(1)}s → public/prebuilt/${sync}/species-lists/`);

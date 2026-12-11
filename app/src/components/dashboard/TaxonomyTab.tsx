@@ -1,0 +1,334 @@
+"use client";
+
+import React from "react";
+import COL_RELEASE from "@/config/col-release.json";
+import { assessedHere, checklistBankUrl, isFlagged, MATCH_CASES, readerNote, type NoteRecord } from "@/lib/gbif-match";
+import { dashboardHref } from "@/hooks/useFilterParams";
+import { type Species } from "@/lib/dashboard/values";
+import { type SynInfo } from "@/hooks/dashboard/types";
+import { loadTaxonomy } from "@/lib/species-lists/loader";
+import { TAXONOMY_FIELDS, type TaxonomyFields } from "@/lib/species-lists/format";
+
+/**
+ * The species' Taxonomy tab: the one account of its names and of how its GBIF
+ * count is made.
+ *
+ *   How the count is made: the sync's sentences on the match (match_note), ⚑
+ *   boxed when it has doubts. Then two columns, side by side when there's room:
+ *   IUCN Red List (the name, its synonyms, the taxonomic notes behind a click)
+ *   and Catalogue of Life (the species the count is made of, as GBIF files the
+ *   records, with the names filed under each, and below them, behind a click,
+ *   what isn't counted and why).
+ *
+ * Hovering a name lights up the same name everywhere in the tab.
+ *
+ * The Red List names, the notes and a plain match's CoL record come from the
+ * row when the live API built it, or else from the group's taxonomy file
+ * (lib/species-lists), fetched in idle time once the list has loaded. A Not
+ * Evaluated species' CoL authorship comes from a lookup of our own data
+ * (/api/redlist/synonyms). Nothing here calls the Red List or CoL APIs.
+ *
+ * The list's ⚑ and the open species' ⚑ both open this tab.
+ */
+export function TaxonomyTab({ s, syn }: { s: Species; syn: SynInfo | undefined }) {
+  const [hover, setHover] = React.useState<string | null>(null);
+  const tax = useTaxonomyFields(s);
+  const records = colRecords(s, tax, syn);
+  const h: Hover = { key: hover, set: setHover };
+  const ne = s.category === "NE";
+  return (
+    <div className="@container p-4 text-sm space-y-5 max-w-4xl">
+      <CountSection s={s} />
+      <div className={`grid gap-x-8 gap-y-5 ${ne ? "" : "@xl:grid-cols-2"}`}>
+        {!ne && <RedListSection s={s} tax={tax} h={h} />}
+        <div className="min-w-0 space-y-3">
+          <ColSection s={s} records={records.filter((r) => r.role !== "not")} h={h} />
+          <NotCountedSection s={s} records={records.filter((r) => r.role === "not")} h={h} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** The Taxonomy-tab fields, or that their file failed to load. */
+type Tax = TaxonomyFields & { failed?: true };
+
+/**
+ * An assessed species' Taxonomy-tab fields: its row's, when the live API built
+ * it with them; else its group's taxonomy file's. Null while that loads.
+ */
+function useTaxonomyFields(s: Species): Tax | null {
+  const row = s as unknown as Record<string, unknown>;
+  const onRow = s.category === "NE" || TAXONOMY_FIELDS.some((k) => row[k] != null);
+  const group = onRow ? null : s.taxon_group;
+  const [got, setGot] = React.useState<{ key: string; fields: Tax } | null>(null);
+  React.useEffect(() => {
+    if (!group) return;
+    let live = true;
+    // A file that won't load says so; it isn't "no synonyms".
+    loadTaxonomy(group).then((m): Tax => (s.sis_taxon_id != null && m.get(s.sis_taxon_id)) || {},
+      () => ({ failed: true as const }))
+      .then((fields) => { if (live) setGot({ key: s.species_key, fields }); });
+    return () => { live = false; };
+  }, [group, s.sis_taxon_id, s.species_key]);
+  if (onRow) return s as TaxonomyFields;
+  return got?.key === s.species_key ? got.fields : null;
+}
+
+/** The name hovered in any section, so the same name lights up in the others. */
+type Hover = { key: string | null; set: (k: string | null) => void };
+
+/** One spelling for comparing names: case, spacing and a subgenus in brackets don't count. */
+const nameKey = (n: string) => n.toLowerCase().replace(/\([^)]*\)/g, " ").replace(/\s+/g, " ").trim();
+/** Props that make a name light up with its namesakes, and light them up on hover. */
+function hoverProps(h: Hover, name: string) {
+  const k = nameKey(name);
+  return {
+    onMouseEnter: () => h.set(k), onMouseLeave: () => h.set(null),
+    className: `-mx-1 px-1 rounded transition-colors ${h.key === k ? "bg-sky-100 dark:bg-sky-900/50" : ""}`,
+  };
+}
+
+/** The CoL records the match names; a plain match names none, so the one it counts through, holding the whole count. */
+function colRecords(s: Species, tax: TaxonomyFields | null, syn: SynInfo | undefined): NoteRecord[] {
+  if (s.match_records?.length) return s.match_records;
+  const colId = s.gbif_species_key ?? tax?.col_record_id ?? s.col_id ?? null;
+  if (!colId || s.count_note === "unlinked") return [];
+  // An assessed row carries its record's name and authorship; a Not Evaluated one's authorship comes from the lookup.
+  const looked = syn?.col_id === colId ? syn : null;
+  return [{ id: colId, name: tax?.col_name ?? looked?.accepted_name ?? s.scientific_name,
+    authorship: tax?.col_authorship ?? looked?.accepted_authorship ?? null, status: "", species: null, role: "counted",
+    records: s.gbif_all_records_count ?? null }];
+}
+
+const HEADING = "text-xs uppercase tracking-wider text-zinc-400 mb-1.5";
+const LINK = "underline decoration-dotted decoration-zinc-400 underline-offset-2 hover:decoration-current";
+const MUTED = "text-zinc-500 dark:text-zinc-400";
+const SUB = "text-xs text-zinc-500 dark:text-zinc-400 mb-0.5";
+
+/** A CoL record in the release the sync linked against (ChecklistBank), so the page is the one the count was made from. */
+const cbl = (id: string, label: React.ReactNode) =>
+  <a className={LINK} href={checklistBankUrl(COL_RELEASE.key, id)} target="_blank" rel="noopener noreferrer"
+    title={`This record in ${COL_RELEASE.alias}, the release the count was made from`}>{label}</a>;
+
+/** How the GBIF count is made, in sentences: the sync's, or what a plain match means. */
+function CountSection({ s }: { s: Species }) {
+  const flagged = isFlagged(s);
+  const ne = s.category === "NE";
+  const note = readerNote(s.match_note, !!s.match_records?.length);
+  const text = note ?? (s.match_case === "same"
+    ? "Catalogue of Life holds the Red List name as a species, so GBIF counts that species' records."
+    : s.match_case ? MATCH_CASES.find((c) => c.key === s.match_case)?.counts ?? null : null);
+  const unlinked = s.count_note === "unlinked";
+  return (
+    <section>
+      <div className={HEADING}>How the GBIF count is made</div>
+      {flagged ? (
+        <div className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 dark:border-amber-700/60 dark:bg-amber-950/30">
+          <div className="font-medium text-amber-800 dark:text-amber-300">⚑ This count may be off</div>
+          {!ne && text && <p className="mt-0.5 text-zinc-700 dark:text-zinc-300">{text}</p>}
+          {ne && <NeNotes s={s} />}
+        </div>
+      ) : ne ? (
+        s.may_be_assessed?.length || s.assessed_here?.length
+          ? <NeNotes s={s} />
+          : <p className="text-zinc-700 dark:text-zinc-300">GBIF counts the records of this Catalogue of Life species.</p>
+      ) : unlinked ? (
+        <p className="text-zinc-700 dark:text-zinc-300">No Catalogue of Life record has the Red List name, so no GBIF records are counted.</p>
+      ) : text ? (
+        <p className="text-zinc-700 dark:text-zinc-300">{text}</p>
+      ) : null}
+    </section>
+  );
+}
+
+/** The Red List's side: the name with its authority, its synonyms with theirs, the taxonomic notes behind a click. */
+function RedListSection({ s, tax, h }: { s: Species; tax: Tax | null; h: Hover }) {
+  const synonyms = tax?.redlist_synonyms ?? [];
+  const authority = tax?.redlist_authority ?? null;
+  const notes = tax?.taxonomic_notes ?? "";
+  const url = s.sis_taxon_id ? `https://www.iucnredlist.org/species/${s.sis_taxon_id}${s.assessment_id ? `/${s.assessment_id}` : ""}` : null;
+  const name = <><i>{s.scientific_name}</i>{authority ? <span className={MUTED}> {authority}</span> : null}</>;
+  return (
+    <section className="min-w-0">
+      <div className={HEADING}>IUCN Red List</div>
+      <div className="text-zinc-900 dark:text-zinc-100"><span {...hoverProps(h, s.scientific_name)}>
+        {url ? <a className={LINK} href={url} target="_blank" rel="noopener noreferrer">{name}</a> : name}
+      </span></div>
+      {tax?.failed && <div className={`mt-2 ${MUTED}`}>Couldn&apos;t load the Red List synonyms; reopen to try again.</div>}
+      {tax && !tax.failed && (
+        <div className="mt-2">
+          <div className={SUB}>Synonyms</div>
+          {synonyms.length === 0 ? <div className={MUTED}>None listed.</div>
+            : (
+              <ul className="space-y-0.5">
+                {synonyms.map((x) => (
+                  <li key={x.name}><span {...hoverProps(h, x.name)}>
+                    <i className="text-zinc-700 dark:text-zinc-300">{x.name}</i>
+                    {x.authority && <span className={MUTED}> {x.authority}</span>}
+                  </span></li>
+                ))}
+              </ul>
+            )}
+        </div>
+      )}
+      {notes && (
+        <Expand label="Taxonomic notes" className="mt-2">
+          <p className="whitespace-pre-wrap text-zinc-700 dark:text-zinc-300">{notes}</p>
+        </Expand>
+      )}
+    </section>
+  );
+}
+
+/** A labelled part that opens on a click, closed to start with. */
+function Expand({ label, className = "", children }: { label: React.ReactNode; className?: string; children: React.ReactNode }) {
+  return (
+    <details className={`group ${className}`}>
+      <summary className={`cursor-pointer select-none list-none text-xs ${MUTED} hover:text-zinc-800 dark:hover:text-zinc-200`}>
+        <span className="inline-block w-3 transition-transform group-open:rotate-90">▸</span>{label}
+      </summary>
+      <div className="mt-1">{children}</div>
+    </details>
+  );
+}
+
+/** A Not Evaluated species' notes: an assessed species with a doubt may be it, or is part of it. */
+function NeNotes({ s }: { s: Species }) {
+  const may = s.may_be_assessed ?? [];
+  const here = (s.assessed_here ?? []).map(assessedHere);
+  if (!may.length && !here.length) return null;
+  const sp = (n: string) => <a className={LINK} href={dashboardHref({ search: n })}><i>{n}</i></a>;
+  return (
+    <div className="space-y-1 text-zinc-700 dark:text-zinc-300">
+      {may.length > 0 && (
+        <p>
+          It may be the Red List&apos;s {may.map((n, i) => <span key={n}>{i > 0 ? ", " : ""}{sp(n)}</span>)}, whose match to
+          Catalogue of Life is in doubt: its records may be counted there instead.
+        </p>
+      )}
+      {here.map(({ name, kind }) => (
+        <p key={`${name}-${kind}`}>
+          {kind === "part of"
+            ? <>The Red List&apos;s {sp(name)} is part of it in Catalogue of Life; only the records under that name count for it.</>
+            : <>The Red List&apos;s {sp(name)} has this name; its author citation points to another Catalogue of Life record.</>}
+        </p>
+      ))}
+    </div>
+  );
+}
+
+/** A record's name and authorship, linked to its ChecklistBank page, lighting up with the same name elsewhere. */
+function RecordName({ r, h }: { r: NoteRecord; h: Hover }) {
+  return <span {...hoverProps(h, r.name)}>{cbl(r.id, <><i>{r.name}</i>{r.authorship ? <span className={MUTED}> {r.authorship}</span> : null}</>)}</span>;
+}
+
+/** Records by the CoL species GBIF files them under (a record's own name when it is that species), the counted group first. */
+type Group = { species: string; records: NoteRecord[]; total: number };
+function bySpecies(records: NoteRecord[]): Group[] {
+  const m = new Map<string, NoteRecord[]>();
+  for (const r of records) m.set(r.species ?? r.name, [...(m.get(r.species ?? r.name) ?? []), r]);
+  const rank = (r: NoteRecord) => (r.role === "counted" ? 0 : 1);
+  return [...m].map(([species, rs]) => ({ species, total: rs.reduce((t, r) => t + (r.records ?? 0), 0),
+    records: rs.sort((a, b) => rank(a) - rank(b) || (b.records ?? 0) - (a.records ?? 0)) }))
+    .sort((a, b) => Math.min(...a.records.map(rank)) - Math.min(...b.records.map(rank)) || b.total - a.total);
+}
+
+/** A group: one line when its only record is the species itself; else the species, then the names filed under it. */
+function GroupRows({ g, h, counts, unit = false }: { g: Group; h: Hover; counts: boolean; unit?: boolean }) {
+  const n = (v: number | null | undefined, r?: NoteRecord) => !counts ? null : r
+    ? <a className={LINK} href={`/api/gbif-link?key=${encodeURIComponent(r.id)}`} target="_blank" rel="noopener noreferrer" title="Its records on GBIF">
+        {v != null ? `${v.toLocaleString()}${unit ? ` record${v === 1 ? "" : "s"}` : ""}` : "counted"} ↗</a>
+    : v?.toLocaleString();
+  if (g.records.length === 1 && g.records[0].name === g.species) {
+    const r = g.records[0];
+    return <tr><td className="py-1 pr-4 align-top"><RecordName r={r} h={h} /></td><td className="py-1 text-right align-top tabular-nums whitespace-nowrap">{n(r.records, r)}</td></tr>;
+  }
+  return (
+    <>
+      <tr>
+        <td className="pt-1.5 pr-4 align-top"><span {...hoverProps(h, g.species)}><i>{g.species}</i></span></td>
+        <td className="pt-1.5 text-right align-top tabular-nums whitespace-nowrap">{n(g.total)}</td>
+      </tr>
+      {g.records.map((r) => (
+        <tr key={r.id} className="border-0">
+          <td className="py-0.5 pl-4 pr-4 align-top"><RecordName r={r} h={h} /></td>
+          <td className={`py-0.5 text-right align-top tabular-nums whitespace-nowrap text-xs ${MUTED}`}>{n(r.records, r)}</td>
+        </tr>
+      ))}
+    </>
+  );
+}
+
+/** Catalogue of Life's side: the species the count is made of, and the names filed under each, with their GBIF records. */
+function ColSection({ s, records, h }: { s: Species; records: NoteRecord[]; h: Hover }) {
+  const total = s.gbif_all_records_count ?? null;
+  const groups = bySpecies(records);
+  return (
+    <section className="min-w-0">
+      <div className={HEADING}>Catalogue of Life ({COL_RELEASE.alias})</div>
+      {records.length === 0 ? <div className={MUTED}>No Catalogue of Life record has this name, so nothing is counted.</div> : (
+        <table className="w-full text-sm">
+          {/* One record needs no headings: its number says "records" itself. */}
+          {records.length > 1 && (
+            <thead>
+              <tr className={SUB}>
+                <th className="text-left font-normal pb-1">By the species GBIF files them under</th>
+                <th className="text-right font-normal pb-1 whitespace-nowrap">GBIF records</th>
+              </tr>
+            </thead>
+          )}
+          {groups.map((g) => (
+            <tbody key={g.species} className="border-t border-zinc-100 dark:border-zinc-800 first-of-type:border-0">
+              <GroupRows g={g} h={h} counts unit={records.length === 1} />
+            </tbody>
+          ))}
+          {records.length > 1 && total != null && (
+            <tbody className="border-t border-zinc-200 dark:border-zinc-700">
+              <tr>
+                <td className={`pt-1 pr-4 ${SUB}`}>Counted in all</td>
+                <td className="pt-1 text-right tabular-nums font-medium">{total.toLocaleString()}</td>
+              </tr>
+            </tbody>
+          )}
+        </table>
+      )}
+    </section>
+  );
+}
+
+/**
+ * What a search for these names also finds in CoL, and why it isn't counted:
+ * records that belong to other species, and species CoL split off this one.
+ * Shown so a reader who looks a name up on GBIF knows why the numbers differ.
+ */
+function NotCountedSection({ s, records, h }: { s: Species; records: NoteRecord[]; h: Hover }) {
+  const splitOff = s.col_revision?.splitInto ?? [];
+  const n = records.length + splitOff.length;
+  if (!n) return null;
+  return (
+    <Expand label={`Not counted (${n})`}>
+      {records.length > 0 && (
+        <div className="mb-3">
+          <div className={SUB}>Same names, filed under other species. A GBIF name search finds them, so it can show more records.</div>
+          <table className="w-full text-sm">
+            {bySpecies(records).map((g) => <tbody key={g.species}><GroupRows g={g} h={h} counts={false} /></tbody>)}
+          </table>
+        </div>
+      )}
+      {splitOff.length > 0 && (
+        <div>
+          <div className={SUB}>Split off in CoL as species of their own; they may need their own assessments.</div>
+          <ul className="space-y-0.5">
+            {splitOff.map((e) => (
+              <li key={e.name}>
+                {e.colId ? cbl(e.colId, <i>{e.name}</i>) : <i>{e.name}</i>}
+                {e.previousName && <span className={`text-xs ${MUTED}`}> · previously {e.previousColId ? cbl(e.previousColId, <i>{e.previousName}</i>) : <i>{e.previousName}</i>}</span>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </Expand>
+  );
+}

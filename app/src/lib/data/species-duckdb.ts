@@ -162,13 +162,25 @@ const ASSESSED_SELECT = `
   taxon_group, gbif_species_key, gbif_georeferenced_records_count, gbif_georeferenced_records_since_assessment,
   gbif_all_records_count, gbif_all_records_since_assessment, count_note,
   openalex_works, bhl_works, openalex_works_since_assessment, bhl_works_since_assessment,
-  match_case, match_doubts, match_other_names, match_records, redlist_authority, redlist_synonyms,
+  match_case, match_doubts, match_other_names, match_records, match_note, redlist_authority, redlist_synonyms,
+  taxonomic_notes, col_name, col_authorship, col_record_id,
   systems, growth_forms, movement_pattern, possibly_extinct, possibly_extinct_in_the_wild,
   criteria, threat_codes, habitat_codes, latest_assessors, latest_reviewers, latest_facilitators,
   latest_contributors, latest_institutions,
   assessment_count, specialist_group`;
 
 const splitList = (s: unknown): string[] => (typeof s === "string" && s ? s.split(";").filter(Boolean) : []);
+
+/** assessed.parquet's redlist_synonyms: JSON [{name, authority}]; a sync before it carried authorities, ';'-joined names. */
+export function parseRedListSynonyms(v: unknown): { name: string; authority: string | null }[] {
+  if (typeof v !== "string" || !v) return [];
+  if (!v.startsWith("[")) return splitList(v).map((name) => ({ name, authority: null }));
+  try {
+    return (JSON.parse(v) as { name?: unknown; authority?: unknown }[])
+      .filter((x) => typeof x.name === "string" && x.name)
+      .map((x) => ({ name: String(x.name), authority: typeof x.authority === "string" && x.authority ? x.authority : null }));
+  } catch { return []; }
+}
 const num = (v: unknown): number | null => (v == null ? null : Number(v));
 const str = (v: unknown): string | null => (v == null ? null : String(v));
 
@@ -227,8 +239,17 @@ export function toSpeciesRow(r: Record<string, unknown>) {
     ...(r.match_doubts ? { match_doubt_keys: doubtKeys(r) } : {}),
     match_other_names: num(r.match_other_names),
     // Only where there is something to say, to keep the list slim.
-    ...(r.match_records ? { match_records: JSON.parse(String(r.match_records)),
-      redlist_authority: str(r.redlist_authority), redlist_synonyms: splitList(r.redlist_synonyms) } : {}),
+    ...(r.match_records ? { match_records: JSON.parse(String(r.match_records)) } : {}),
+    // The Red List's names, for every species, so the Taxonomy tab shows them at once (empty left out).
+    ...(r.redlist_authority ? { redlist_authority: String(r.redlist_authority) } : {}),
+    ...(r.redlist_synonyms ? { redlist_synonyms: parseRedListSynonyms(r.redlist_synonyms) } : {}),
+    // The rest of the Taxonomy tab, so it opens with no lookup: the notes, and a plain match's CoL record.
+    ...(r.taxonomic_notes ? { taxonomic_notes: String(r.taxonomic_notes) } : {}),
+    ...(r.col_name ? { col_name: String(r.col_name) } : {}),
+    ...(r.col_authorship ? { col_authorship: String(r.col_authorship) } : {}),
+    ...(r.col_record_id ? { col_record_id: String(r.col_record_id) } : {}),
+    // The sync's sentences on a match that isn't plain: the Taxonomy tab's account.
+    ...(r.match_note ? { match_note: String(r.match_note) } : {}),
     // Latest (most recent) assessment's credits, denormalized into
     // assessed.parquet — the list view's credit filters read these.
     latest_assessors: (r.latest_assessors as string) ?? null,
@@ -872,23 +893,16 @@ export async function searchSpecies(query: string, limit = 10): Promise<SearchRe
   return fast;
 }
 
-// ─── Catalogue of Life: synonyms for a species ──────────────────────────────
+// ─── The Taxonomy tab's lookup: CoL's record, the Red List's names ─────────
 
 export interface SpeciesSynonyms {
-  /** The CoL record shown and linked to: the taxon the species is in CoL. */
+  /** The CoL record the species is in: its taxon, which is its species unless CoL holds it as part of another. */
   col_id: string | null;
   accepted_name: string | null;
   accepted_authorship: string | null;
-  synonyms: { name: string; authorship: string | null; status: string }[];
-  /**
-   * Set when CoL holds the species as part of another species: as a subspecies
-   * (Fringilla polatzeki is CoL's F. teydea polatzeki), or as a synonym it folds
-   * into one. `accepted_name` is then that taxon, and `species_name` the species.
-   */
-  held_as?: { rank: string; status: string; species_name: string } | null;
 }
 
-// Synonyms (+ accepted name/authorship) for one species, for the detail panel's CoL tab.
+// Synonyms (+ accepted name/authorship) for one species, for the detail panel's Taxonomy tab.
 // Resolve the CoL col_id from either the col_id (NE rows carry it) or the sis id (assessed,
 // via assessment_link), then one scan of taxa for `col_id = c` (the accepted) OR
 // `parent_id = c` (its synonyms). backbone isn't indexed on these, so it full-scans — fine
@@ -1119,46 +1133,12 @@ function yearOf(date: string | null): number | null {
   return Number.isFinite(y) ? y : null;
 }
 
-export async function getSynonyms(opts: { col?: string | null; sis?: number | null }): Promise<SpeciesSynonyms> {
+export async function getColRecord(col: string): Promise<SpeciesSynonyms> {
   const conn = await getConn();
-  let colId = opts.col ?? null;
-  let speciesId: string | null = colId;
-  if (!colId && opts.sis != null) {
-    // The taxon an assessed species is in CoL, which is its species unless CoL
-    // holds it as part of another (assessment_link's col_taxon_id).
-    const linkUri = parquetUri("assessment_link.parquet");
-    const r = (await conn.runAndReadAll(
-      `SELECT col_species_id, coalesce(col_taxon_id, col_species_id) AS col_taxon_id FROM read_parquet('${linkUri}')
-       WHERE role = 'primary' AND sis_taxon_id = $id AND col_species_id IS NOT NULL`,
-      { id: opts.sis })).getRowObjects();
-    colId = r.length ? String(r[0].col_taxon_id) : null;
-    speciesId = r.length ? String(r[0].col_species_id) : null;
-  }
-  if (!colId) return { col_id: null, accepted_name: null, accepted_authorship: null, synonyms: [] };
-
-  const bbUri = parquetUri("taxa.parquet");
-  let held_as: SpeciesSynonyms["held_as"] = null;
-  if (speciesId && speciesId !== colId) {
-    const t = (await conn.runAndReadAll(
-      `SELECT t.rank, t.status, s.scientific_name AS species_name FROM read_parquet('${bbUri}') t, read_parquet('${bbUri}') s
-       WHERE t.col_id = $t AND s.col_id = $s`, { t: colId, s: speciesId })).getRowObjects();
-    if (t.length) held_as = { rank: String(t[0].rank), status: String(t[0].status), species_name: String(t[0].species_name) };
-  }
-  const rows = (await conn.runAndReadAll(
-    `SELECT col_id, scientific_name, authorship, status FROM read_parquet('${bbUri}')
-     WHERE col_id=$c OR parent_id=$c`, { c: colId })).getRowObjects();
-  let accepted_name: string | null = null, accepted_authorship: string | null = null;
-  const synonyms: SpeciesSynonyms["synonyms"] = [];
-  for (const r of rows) {
-    if (String(r.col_id) === colId) {
-      accepted_name = String(r.scientific_name ?? "");
-      accepted_authorship = (r.authorship as string) ?? null;
-    } else if (r.status === "synonym" || r.status === "ambiguous synonym") {
-      synonyms.push({ name: String(r.scientific_name ?? ""), authorship: (r.authorship as string) ?? null, status: String(r.status) });
-    }
-  }
-  synonyms.sort((a, b) => a.name.localeCompare(b.name));
-  return { col_id: colId, accepted_name, accepted_authorship, synonyms, held_as };
+  const r = (await conn.runAndReadAll(
+    `SELECT scientific_name, authorship FROM read_parquet('${parquetUri("taxa.parquet")}') WHERE col_id = $c LIMIT 1`, { c: col })).getRowObjects();
+  return { col_id: col, accepted_name: r.length ? String(r[0].scientific_name ?? "") : null,
+    accepted_authorship: r.length ? (r[0].authorship as string) ?? null : null };
 }
 
 // The fallback tiers searchSpecies reaches only when nothing matched — species/**

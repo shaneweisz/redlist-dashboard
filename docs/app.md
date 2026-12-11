@@ -22,7 +22,7 @@ No route reads the Red List database: that only happens in the sync. Supabase ho
 | `/api/redlist/species` | parquet: assessed, species/, ne, assessment_link; JSON: taxa-summary, col-revisions | the species table, through `SpeciesCacheContext`, **only when the prebuilt species list can't answer** (an arbitrary rank, or a failed file load) |
 | `/api/redlist/species/history` | parquet: assessments | the detail panel's history |
 | `/api/redlist/regions` | parquet: regional-assessed | the region scope picker (the regions that have assessments of their own) |
-| `/api/redlist/synonyms` | parquet: assessment_link, taxa | the detail panel's CoL tab |
+| `/api/redlist/synonyms` | parquet: taxa | the detail panel's Taxonomy tab, for a Not Evaluated species: its CoL record's name and authorship (an assessed row carries everything the tab shows) |
 | `/api/redlist/taxa-summary` | JSON: taxa-summary; parquet (assessed) when scoped to a country | the summary table |
 | `/api/redlist/taxa-subgroups` | JSON: the children summaries; parquet when scoped, or for live drill-down | the summary table's expands, **when the prebuilt tree can't** (a country scope) |
 | `/api/redlist/country-stats` | JSON: country-stats | the country view |

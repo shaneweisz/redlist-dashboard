@@ -102,13 +102,22 @@ export interface SpeciesMatch {
   /** 'flagged' also for a species with no link of its own that counts only other CoL names' records. */
   count_note?: string | null;
   match_other_names?: number | null;
-  /** The Red List's authority and listed synonyms, where there are match records. */
+  /** The Red List's authority and the synonyms the link was made from, each with its authors (assessed rows; left out when empty). */
   redlist_authority?: string | null;
-  redlist_synonyms?: string[];
+  redlist_synonyms?: { name: string; authority: string | null }[];
+  /** The latest assessment's taxonomic notes (assessed rows; left out when none). */
+  taxonomic_notes?: string;
+  /** A plain match's CoL record: its name where CoL spells it otherwise, and its authorship. */
+  col_name?: string;
+  col_authorship?: string;
+  /** That record's id where there's no gbif_species_key (a linked species with no GBIF records). */
+  col_record_id?: string;
   /** NE rows: the assessed species with a doubt it may be (flagged). */
   may_be_assessed?: string[];
   /** NE rows: assessed species whose part-of records lie under it, or whose name it holds ("<name> (part of | same name)"); a note, not a flag. */
   assessed_here?: string[];
+  /** A match that isn't plain: the sync's sentences on it (match_note). */
+  match_note?: string | null;
   /** A match that isn't plain: the CoL records it is about. */
   match_records?: NoteRecord[];
   /** The species CoL split off it, not counted here (col-revisions.json). */
@@ -181,3 +190,23 @@ export function migrateMatchKeys(match: Iterable<string>, colReasons: Iterable<s
 
 /** A CoL record in the release the sync linked against (ChecklistBank). */
 export const checklistBankUrl = (datasetKey: string, id: string) => `https://www.checklistbank.org/dataset/${datasetKey}/taxon/${encodeURIComponent(id)}`;
+
+/** The ⚑'s one-line title: its doubts, by label ("Flagged match" when none is named). */
+export function flagTitle(s: SpeciesMatch): string {
+  const labels = (s.match_doubt_keys ?? []).map(matchLabel);
+  if (!labels.length) labels.push(s.may_be_assessed?.length ? matchLabel("ne_candidate") : s.count_note === "flagged" ? matchLabel("f_synonyms_only") : "Flagged match");
+  return `⚑ ${labels.join(" · ")}. Click for how the GBIF count is made.`;
+}
+
+/**
+ * The sync's match_note as a reader sees it, beside the table of CoL records it
+ * is about: the CoL ids in brackets go (each record in the table links to its
+ * own), and so does "Also counts records under …", which the table lists.
+ */
+export function readerNote(note: string | null | undefined, recordsShown: boolean): string | null {
+  if (!note) return null;
+  let t = note.replace(/\s*\[[A-Za-z0-9]+\]/g, "");
+  if (recordsShown) t = t.replace(/\s*Also counts records under [^]*$/, "");
+  t = t.trim();
+  return t || null;
+}

@@ -15,7 +15,7 @@ export interface RedListSpecies {
    */
   species_key: string;
   sis_taxon_id: number | null;
-  col_id?: string | null; // CoL id (on NE rows); used for the detail panel's synonyms/CoL tab
+  col_id?: string | null; // CoL id (on NE rows); used for the detail panel's Taxonomy tab
   assessment_id: number | null;
   scientific_name: string;
   common_name: string | null;
@@ -63,9 +63,18 @@ export interface RedListSpecies {
   /** Every doubt about its match, as keys (docs/specs/matching.md, "Doubts"). */
   match_doubt_keys?: DoubtKey[];
   match_other_names?: number | null;
-  /** The Red List's authority and listed synonyms, where there are match records. */
+  /** A match that isn't plain: the sync's sentences on it (match_note). */
+  match_note?: string | null;
+  /** The Red List's authority and the synonyms the link was made from, each with its authors (assessed rows; left out when empty). */
   redlist_authority?: string | null;
-  redlist_synonyms?: string[];
+  redlist_synonyms?: { name: string; authority: string | null }[];
+  /** The latest assessment's taxonomic notes (assessed rows; left out when none). */
+  taxonomic_notes?: string;
+  /** A plain match's CoL record: its name where CoL spells it otherwise, and its authorship. */
+  col_name?: string;
+  col_authorship?: string;
+  /** That record's id where there's no gbif_species_key (a linked species with no GBIF records). */
+  col_record_id?: string;
   /** NE rows: the assessed species with a doubt it may be (flagged). */
   may_be_assessed?: string[];
   /** NE rows: assessed species whose part-of records lie under it, or whose name it holds: "<name> (part of | same name)". A note, not a flag. */
