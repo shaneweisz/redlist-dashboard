@@ -27,7 +27,7 @@ export const PANES_COLUMN_QUERY = `(min-width: ${PANES_COLUMN_MIN_WIDTH}px)`;
 /** Narrowest window whose list, beside the narrowed charts, has room for
  *  the wide list's columns (the assessment's facts, where the species lives,
  *  three groups of two counts) and a name. */
-export const PANES_WIDE_LIST_MIN_WIDTH = 1500;
+export const PANES_WIDE_LIST_MIN_WIDTH = 1400;
 export const PANES_WIDE_LIST_QUERY = `(min-width: ${PANES_WIDE_LIST_MIN_WIDTH}px)`;
 
 /** `single`: the window has room for one pane, and this is the one chosen

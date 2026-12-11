@@ -162,23 +162,20 @@ export function SpeciesRow({ s }: { s: Species }) {
             })() : <span className="text-zinc-400">—</span>}
       </td>
       {/* The wide list's assessments, realm and countries: how often it has
-          been assessed, and where the assessment says it lives (the first
-          few country codes, every name in the tooltip). */}
+          been assessed, and where the assessment says it lives (how many
+          countries, their names in the tooltip). */}
       {wide && (() => {
         const realms = REALM_CHIPS.filter((r) => s.systems?.includes(r.value));
         const codes = s.countries ?? [];
-        const SHOWN = 3;
         return (<>
           <td className={NUM}>{s.assessment_count ?? DASH}</td>
           <td className="px-1 py-1.5 text-center whitespace-nowrap text-zinc-500 dark:text-zinc-400" title={realms.map((r) => r.value).join(", ") || undefined}>
             {realms.length ? realms.map((r) => <r.icon key={r.value} className="inline w-3.5 h-3.5 mx-px" aria-label={r.value} />) : DASH}
           </td>
-          <td className="pl-3 pr-1 py-1.5 text-[13px] text-zinc-600 dark:text-zinc-400 whitespace-nowrap truncate"
+          {/* The gap before the count groups, as between them. */}
+          <td className={NUM.replace("px-1", "pl-1 pr-4")}
             title={codes.length ? `${codes.length} ${codes.length === 1 ? "country" : "countries"}: ${codes.map(getCountryName).join(", ")}` : undefined}>
-            {codes.length === 0 ? DASH : (<>
-              <span className="tabular-nums">{codes.length}</span>
-              <span className="ml-1.5 text-xs text-zinc-400 dark:text-zinc-500">{codes.slice(0, SHOWN).join(" ")}{codes.length > SHOWN ? ` +${codes.length - SHOWN}` : ""}</span>
-            </>)}
+            {codes.length || DASH}
           </td>
         </>);
       })()}

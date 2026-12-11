@@ -79,7 +79,7 @@ export function SpeciesTable() {
               {wide && <col className="w-24" />}
               <col className={wide ? "w-[5.5rem]" : "w-16"} />
               {/* Assessments, realm, countries. */}
-              {wide && <><col className="w-[5.5rem]" /><col className="w-14" /><col className="w-28" /></>}
+              {wide && <><col className="w-[4.5rem]" /><col className="w-14" /><col className="w-20" /></>}
               {/* A group's last column has the gap to the next group (w-[4.5rem]: its padding, pr-5). */}
               {wide ? groups.map((g, i) => {
                 const end = i < groups.length - 1 ? "w-[4.5rem]" : "w-14";
@@ -135,11 +135,11 @@ export function SpeciesTable() {
                   {isNewAssessments ? "Descr." : wide ? "Assessment date" : "Date"} <SortIndicator field={isNewAssessments ? "describedYear" : "year"} />
                 </th>
                 {wide && (<>
-                  <th rowSpan={2} className={`px-1 text-right ${TH}`} title="Times assessed for the Red List: sort" onClick={(e) => handleSort("assessmentCount", e)}>
-                    Assessments <SortIndicator field="assessmentCount" />
+                  <th rowSpan={2} className={`px-1 text-right ${TH} !whitespace-normal leading-tight`} title="Times assessed for the Red List: sort" onClick={(e) => handleSort("assessmentCount", e)}>
+                    Times assessed <SortIndicator field="assessmentCount" />
                   </th>
                   <th rowSpan={2} className="px-1 py-1.5 text-center whitespace-nowrap" title="Terrestrial, freshwater or marine, as the assessment records it">Realm</th>
-                  <th rowSpan={2} className={`pl-3 pr-1 text-left ${TH}`} title="Countries the assessment records it in: sort by how many" onClick={(e) => handleSort("countryCount", e)}>
+                  <th rowSpan={2} className={`pl-1 pr-4 text-right ${TH}`} title="Countries the assessment records it in: sort by how many" onClick={(e) => handleSort("countryCount", e)}>
                     Countries <SortIndicator field="countryCount" />
                   </th>
                 </>)}
