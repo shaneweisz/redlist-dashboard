@@ -3,6 +3,8 @@ import type React from "react";
 // Catalogue of Life synonyms for the open species (detail panel's Taxonomy tab), fetched lazily.
 export type SynInfo = { col_id: string | null; accepted_name: string | null; accepted_authorship: string | null; synonyms: { name: string; authorship: string | null; status: string }[];
   held_as?: { rank: string; status: string; species_name: string } | null;
+  /** Assessed species: the Red List's authority and synonyms (the sync's), and taxonomic notes (the release's narratives). */
+  redlist?: { authority: string | null; synonyms: { name: string; authority: string | null }[]; notes: string | null } | null;
   /** The lookup failed: say so rather than wait on it. */
   failed?: boolean };
 

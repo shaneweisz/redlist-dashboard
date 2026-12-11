@@ -12,7 +12,7 @@ vi.mock("@/lib/data/species-store", async (importOriginal) => ({
   ],
 }));
 
-import { resolveWhere, toSpeciesRow, nodeIdForSpecies } from "@/lib/data/species-duckdb";
+import { resolveWhere, toSpeciesRow, nodeIdForSpecies, parseRedListSynonyms } from "@/lib/data/species-duckdb";
 import { taxaScopeSql } from "@/lib/taxa-scope-sql";
 import { speciesRowKey, parseSpeciesRowKey, parseSpeciesParam, migratePinnedSpecies } from "@/lib/species-row-key";
 
@@ -325,5 +325,19 @@ describe("getSpeciesByGbifKey row key", () => {
   // from the GBIF key even though the two usually coincide.
   it("has no key for a species with neither identity", () => {
     expect(speciesRowKey({ sis_taxon_id: null, col_id: null })).toBeNull();
+  });
+});
+
+describe("parseRedListSynonyms", () => {
+  it("reads the JSON list, authorities kept", () => {
+    expect(parseRedListSynonyms('[{"name":"Barbus cogginii","authority":"Chaudhuri, 1911"},{"name":"Aus bus","authority":null}]'))
+      .toEqual([{ name: "Barbus cogginii", authority: "Chaudhuri, 1911" }, { name: "Aus bus", authority: null }]);
+  });
+  it("reads a sync's ';'-joined names from before authorities", () => {
+    expect(parseRedListSynonyms("Aus bus;Cus dus")).toEqual([{ name: "Aus bus", authority: null }, { name: "Cus dus", authority: null }]);
+  });
+  it("is empty for nothing", () => {
+    expect(parseRedListSynonyms(null)).toEqual([]);
+    expect(parseRedListSynonyms("[oops")).toEqual([]);
   });
 });

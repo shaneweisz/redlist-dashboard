@@ -18,14 +18,20 @@
  *                            has doubts (match_doubts), or counts only other CoL
  *                            names; else NULL
  *   match_doubts             its doubts, ';'-joined (docs/specs/matching.md); NULL when none
+ *   match_note               for a match that isn't plain: how it was matched or why
+ *                            it is in doubt, in sentences (the Taxonomy tab's account)
  *   match_records            for a match that isn't plain: the CoL records it is
  *                            about (JSON: id, name, authorship, status,
  *                            species, role), from assessment_link, plus each counted
  *                            record's share of the all-records count (records), and
  *                            the CoL species holding the rest of the count, if any
- *   redlist_authority, redlist_synonyms
- *                            the Red List's authority and its listed synonyms
- *                            (';'-joined), where there are match_records
+ *   redlist_authority        the Red List's authority for its name
+ *   redlist_synonyms         the Red List synonyms the link was made from (sources'
+ *                            synonyms: binomials one species claims, so no
+ *                            infraspecific names), each with its authors
+ *                            (JSON: name, authority, the authors '; '-joined or
+ *                            null); NULL when none. The Taxonomy tab puts each
+ *                            beside the CoL record it leads to
  *   match_other_names        how many other CoL names' records count for it too
  *                            (covered rows that count), 0 when none
  *   match_case               how CoL holds it, in one word, from the link's primary
@@ -107,10 +113,11 @@ SELECT latest.sis_taxon_id AS id, latest.scientific_name,
        -- A species with no link of its own can still count other CoL names' records (a Red List synonym CoL holds as a species): that count is shown, flagged.
        CASE WHEN link.col_species_id IS NULL AND other.n IS NULL THEN 'unlinked'
             WHEN link.col_species_id IS NULL OR link.doubts IS NOT NULL THEN 'flagged' END AS count_note,
-       link.doubts AS match_doubts, mr.records AS match_records,
-       -- Shown beside the match records (the tooltip's Red List line); not needed otherwise.
-       CASE WHEN link.match_records IS NOT NULL THEN latest.authority END AS redlist_authority,
-       CASE WHEN link.match_records IS NOT NULL THEN array_to_string([regexp_replace(trim(x.name), '\s+', ' ', 'g') FOR x IN latest.synonyms], ';') END AS redlist_synonyms,
+       link.doubts AS match_doubts, link.match_note, mr.records AS match_records,
+       -- The Red List's names as the link read them, for every species: the Taxonomy tab's left column.
+       latest.authority AS redlist_authority,
+       CASE WHEN len(latest.synonyms) > 0 THEN to_json([{'name': regexp_replace(trim(x.name), '\s+', ' ', 'g'),
+         'authority': nullif(array_to_string(x.authors, '; '), '')} FOR x IN latest.synonyms])::VARCHAR END AS redlist_synonyms,
        coalesce(other.n, 0)::INTEGER AS match_other_names,
        link.match_case,
        coalesce(gbif.georef, 0) AS gbif_georeferenced_records_count,

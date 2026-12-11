@@ -52,7 +52,7 @@ beforeAll(async () => {
       NULL::VARCHAR AS contributors, NULL::VARCHAR AS institutions, name AS scientific_name, NULL::VARCHAR AS authority,
       NULL::VARCHAR AS common_name, 'ANIMALIA' AS kingdom_name, 'CHORDATA' AS phylum_name, 'AVES' AS class_name,
       'ACCIPITRIFORMES' AS order_name, 'ACCIPITRIDAE' AS family, 'birds' AS taxon_group,
-      []::STRUCT(name VARCHAR, status VARCHAR)[] AS synonyms
+      []::STRUCT(name VARCHAR, status VARCHAR, authors VARCHAR[])[] AS synonyms
     FROM (VALUES (1, '2025-04-15', 'Accipiter one'), (2, '2026-12-02', 'Accipiter two'), (3, '2025-01-01', 'Accipiter four'))
       t(sis, d, name)`, T.assessments);
 
@@ -119,8 +119,10 @@ describe("GBIF counts in the lists", () => {
     expect(rows["2"].count_note).toBe("flagged");
     expect(rows["1"].count_note).toBeNull();
     expect(rows["2"].match_doubts).toBe("placed elsewhere");
-    // The link's sentences stay on the link, for review; the list carries the facts.
-    expect("match_note" in rows["2"]).toBe(false);
+    // The link's sentences ride on the list: the Taxonomy tab's account of the count.
+    expect("match_note" in rows["2"]).toBe(true);
+    // The other review columns stay on the link.
+    expect("match_reason" in rows["2"]).toBe(false);
   });
   it("splits the count among the match records, and names the CoL species holding the rest", () => {
     expect(Number(rows["2"].gbif_all_records_count)).toBe(13);

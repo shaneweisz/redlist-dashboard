@@ -1,11 +1,8 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React from "react";
 import COL_RELEASE from "@/config/col-release.json";
 import { assessedHere, checklistBankUrl, isFlagged, MATCH_CASES, nameRows, readerNote, SPLIT_OFF, type NoteRecord } from "@/lib/gbif-match";
-import { cachedAssessment, loadAssessment, type LoadedAssessment } from "@/lib/redlist/assessment";
-import { stripHtml } from "@/lib/html-text";
-import { CitationProse } from "@/components/redlist/CitationProse";
 import { dashboardHref } from "@/hooks/useFilterParams";
 import { type Species } from "@/lib/dashboard/values";
 import { type SynInfo } from "@/hooks/dashboard/types";
@@ -16,37 +13,31 @@ import { type SynInfo } from "@/hooks/dashboard/types";
  *
  *   1. How the count is made: the sync's sentences on the match (match_note),
  *      ⚑ boxed when it has doubts. From the list row, so at once.
- *   2. Names: each Red List name (its own and its synonyms) beside the CoL
- *      record it leads to, with that record's GBIF records, and the records no
- *      Red List name has; then the species CoL split off it, not counted. The
- *      names and counts are the row's; the authorities of the Red List's
- *      synonyms come with the assessment, a moment later.
- *   3. Taxonomic notes, when the assessment has any.
- *   4. Catalogue of Life's record and its synonyms (the synonyms route).
+ *   2. Names: each Red List name (its own and the synonyms the link was made
+ *      from, with authorities) beside the CoL record it leads to, with that
+ *      record's GBIF records, and the records no Red List name has; then the
+ *      species CoL split off it, not counted. On the row for a match that
+ *      isn't plain; for a plain one the Red List's names follow from the
+ *      lookup below, beneath the one record already shown.
+ *   3. Taxonomic notes, when the assessment has any: from the release's
+ *      narratives (narratives.parquet), not the Red List API.
+ *   4. Catalogue of Life's record and its synonyms.
+ *
+ * Everything but the row comes from one lookup of our own data
+ * (/api/redlist/synonyms): no call to the Red List API.
  *
  * The list's ⚑ and the open species' ⚑ both open this tab.
  */
 export function TaxonomyTab({ s, syn }: { s: Species; syn: SynInfo | undefined }) {
-  const assessmentId = s.category !== "NE" ? s.assessment_id ?? null : null;
-  // Kept by id, so stepping to the next species never shows the last one's.
-  const [held, setHeld] = useState<Record<number, LoadedAssessment>>({});
-  const loaded = assessmentId ? held[assessmentId] ?? cachedAssessment(assessmentId) : undefined;
-  useEffect(() => {
-    if (!assessmentId) return;
-    let live = true;
-    loadAssessment(assessmentId).then((next) => { if (live) setHeld((prev) => ({ ...prev, [assessmentId]: next })); });
-    return () => { live = false; };
-  }, [assessmentId]);
-  const notes = loaded?.assessment?.taxonomy?.notes ? stripHtml(loaded.assessment.taxonomy.notes) : "";
-
+  const notes = syn?.redlist?.notes ?? "";
   return (
     <div className="p-4 text-sm space-y-5 max-w-3xl">
       <CountSection s={s} />
-      <NamesSection s={s} syn={syn} loaded={loaded} />
+      <NamesSection s={s} syn={syn} />
       {notes && (
         <section>
           <div className={HEADING}>Taxonomic notes (IUCN Red List)</div>
-          <CitationProse text={notes} references={loaded?.assessment?.references ?? []} />
+          <p className="whitespace-pre-wrap text-zinc-700 dark:text-zinc-300">{notes}</p>
         </section>
       )}
       <ColSection s={s} syn={syn} />
@@ -104,8 +95,7 @@ function CountSection({ s }: { s: Species }) {
 }
 
 /** The Red List's names beside CoL's records, with the GBIF records each adds to the count. */
-function NamesSection({ s, syn, loaded }: { s: Species; syn: SynInfo | undefined; loaded: LoadedAssessment | undefined }) {
-  const t = loaded?.assessment?.taxonomy ?? null;
+function NamesSection({ s, syn }: { s: Species; syn: SynInfo | undefined }) {
   const ne = s.category === "NE";
   const total = s.gbif_all_records_count ?? null;
   // The records the match is about; a plain match has none listed, so the one
@@ -116,9 +106,9 @@ function NamesSection({ s, syn, loaded }: { s: Species; syn: SynInfo | undefined
       ? [{ id: colId, name: syn?.col_id === colId && syn.accepted_name ? syn.accepted_name : s.scientific_name,
           authorship: syn?.col_id === colId ? syn.accepted_authorship : null, status: "accepted", species: null, role: "counted", records: total }]
       : [];
-  // The assessment's synonyms carry authorities; until it lands, the row's bare names.
-  const synonyms = ne ? [] : t?.synonyms ?? (s.redlist_synonyms ?? []).map((name) => ({ name, authority: null }));
-  const authority = t?.authority ?? s.redlist_authority ?? null;
+  // The row's for a match that isn't plain; the lookup's otherwise.
+  const synonyms = ne ? [] : s.redlist_synonyms ?? syn?.redlist?.synonyms ?? [];
+  const authority = s.redlist_authority ?? syn?.redlist?.authority ?? null;
   const rows = nameRows({ name: s.scientific_name, authority }, synonyms,
     records, syn && !syn.failed ? syn.synonyms.map((x) => x.name) : null);
   const counted = records.filter((r) => r.role !== "not");

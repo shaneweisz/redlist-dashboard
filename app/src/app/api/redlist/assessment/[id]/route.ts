@@ -36,22 +36,6 @@ function decodeDeep<T>(value: T): T {
 }
 
 /** The response fields that are HTML, which decodeDeep must leave alone. */
-/** A Red List synonym as its name and authority. The API's `name` runs the two
- *  together ("Helix fuscozonata  Beddome, 1889"); its parts keep them apart. */
-interface ApiSynonym {
-  name?: string; genus_name?: string | null; species_name?: string | null; species_author?: string | null;
-  infra_type?: string | null; infra_name?: string | null; infrarank_author?: string | null;
-}
-const INFRA_ABBREV: Record<string, string> = { variety: "var.", subspecies: "subsp.", forma: "f.", form: "f.", subvariety: "subvar." };
-function synonymOf(x: ApiSynonym): { name: string; authority: string | null } {
-  // The API spells the rank out ("variety"); names abbreviate it.
-  const rank = x.infra_type ? INFRA_ABBREV[x.infra_type.trim().toLowerCase()] ?? x.infra_type : null;
-  const parts = [x.genus_name, x.species_name, rank, x.infra_name].map((p) => (p ?? "").trim()).filter(Boolean);
-  if (!parts.length) return { name: (x.name ?? "").replace(/\s+/g, " ").trim(), authority: null };
-  const authority = (x.infra_name ? x.infrarank_author : x.species_author)?.trim() || null;
-  return { name: parts.join(" "), authority };
-}
-
 const HTML_FIELDS = new Set([
   "rationale", "population", "habitat", "threats", "conservation_actions", "use_trade", "range",
   "trend_justification", "references", "url",
@@ -330,9 +314,8 @@ export async function GET(
                   main: !!c.main,
                 }))
               : [],
-            // The API's name has the authority run into it; the parts hold them apart.
             synonyms: Array.isArray(data.taxon.synonyms)
-              ? data.taxon.synonyms.map(synonymOf).filter((x: { name: string }) => !!x.name)
+              ? data.taxon.synonyms.map((x: { name?: string }) => x.name ?? "").filter(Boolean)
               : [],
             notes: doc.taxonomic_notes || null,
             ssc_groups: Array.isArray(data.taxon.ssc_groups)

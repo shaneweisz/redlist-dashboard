@@ -169,6 +169,17 @@ const ASSESSED_SELECT = `
   assessment_count, specialist_group`;
 
 const splitList = (s: unknown): string[] => (typeof s === "string" && s ? s.split(";").filter(Boolean) : []);
+
+/** assessed.parquet's redlist_synonyms: JSON [{name, authority}]; a sync before it carried authorities, ';'-joined names. */
+export function parseRedListSynonyms(v: unknown): { name: string; authority: string | null }[] {
+  if (typeof v !== "string" || !v) return [];
+  if (!v.startsWith("[")) return splitList(v).map((name) => ({ name, authority: null }));
+  try {
+    return (JSON.parse(v) as { name?: unknown; authority?: unknown }[])
+      .filter((x) => typeof x.name === "string" && x.name)
+      .map((x) => ({ name: String(x.name), authority: typeof x.authority === "string" && x.authority ? x.authority : null }));
+  } catch { return []; }
+}
 const num = (v: unknown): number | null => (v == null ? null : Number(v));
 const str = (v: unknown): string | null => (v == null ? null : String(v));
 
@@ -228,7 +239,7 @@ export function toSpeciesRow(r: Record<string, unknown>) {
     match_other_names: num(r.match_other_names),
     // Only where there is something to say, to keep the list slim.
     ...(r.match_records ? { match_records: JSON.parse(String(r.match_records)),
-      redlist_authority: str(r.redlist_authority), redlist_synonyms: splitList(r.redlist_synonyms) } : {}),
+      redlist_authority: str(r.redlist_authority), redlist_synonyms: parseRedListSynonyms(r.redlist_synonyms) } : {}),
     // The sync's sentences on a match that isn't plain: the Taxonomy tab's account.
     ...(r.match_note ? { match_note: String(r.match_note) } : {}),
     // Latest (most recent) assessment's credits, denormalized into
@@ -888,6 +899,9 @@ export interface SpeciesSynonyms {
    * into one. `accepted_name` is then that taxon, and `species_name` the species.
    */
   held_as?: { rank: string; status: string; species_name: string } | null;
+  /** Assessed species: the Red List's side, from the sync (its authority and the
+   *  synonyms the link was made from) and the release's narratives (taxonomic notes). */
+  redlist?: { authority: string | null; synonyms: { name: string; authority: string | null }[]; notes: string | null } | null;
 }
 
 // Synonyms (+ accepted name/authorship) for one species, for the detail panel's Taxonomy tab.
@@ -1119,6 +1133,17 @@ export async function getAssessedByGbifKeys(keys: readonly string[]): Promise<
 function yearOf(date: string | null): number | null {
   const y = date ? parseInt(date.slice(0, 4), 10) : NaN;
   return Number.isFinite(y) ? y : null;
+}
+
+/** An assessed species' Red List names as the sync holds them (assessed.parquet), and its global assessment's id. */
+export async function getRedListNames(sis: number): Promise<{ assessmentId: number | null; authority: string | null;
+  synonyms: { name: string; authority: string | null }[] } | null> {
+  const conn = await getConn();
+  const r = (await conn.runAndReadAll(
+    `SELECT assessment_id, redlist_authority, redlist_synonyms FROM read_parquet('${parquetUri("assessed.parquet")}') WHERE id = $id LIMIT 1`,
+    { id: sis })).getRowObjects();
+  if (!r.length) return null;
+  return { assessmentId: num(r[0].assessment_id), authority: str(r[0].redlist_authority), synonyms: parseRedListSynonyms(r[0].redlist_synonyms) };
 }
 
 export async function getSynonyms(opts: { col?: string | null; sis?: number | null }): Promise<SpeciesSynonyms> {
