@@ -70,6 +70,7 @@ const SSC_SECTIONS: { nodeId: string; parentTaxon: string; title: string; catchA
   { nodeId: "ssc-groups", parentTaxon: "mammals", title: "MAMMAL SPECIALIST GROUPS", catchAllId: "ssc-other-mammals" },
   { nodeId: "birds", parentTaxon: "birds", title: "BIRDS", authority: "BirdLife International" },
   { nodeId: "ssc-reptile-groups", parentTaxon: "reptiles", title: "REPTILE SPECIALIST GROUPS" },
+  { nodeId: "ssc-amphibian-groups", parentTaxon: "amphibians", title: "AMPHIBIAN SPECIALIST GROUPS" },
   { nodeId: "ssc-fish-groups", parentTaxon: "fishes", title: "FISH SPECIALIST GROUPS", catchAllId: "ssc-other-fish" },
   { nodeId: "ssc-invertebrate-groups", parentTaxon: "invertebrates", title: "INVERTEBRATE SPECIALIST GROUPS", catchAllId: "ssc-other-invertebrates" },
   { nodeId: "ssc-plant-groups", parentTaxon: "plantae", title: "PLANT SPECIALIST GROUPS", catchAllId: "ssc-other-plants" },
@@ -808,7 +809,7 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
     setSscLoading(true);
     const requestScopeKey = scopeKey;
 
-    // One request for all six sections (the route's batch form) — it used to be one
+    // One request for all the sections (the route's batch form) — it used to be one
     // per section, which Sentry flagged as an N+1.
     const nodeIds = SSC_SECTIONS.filter((section) => !section.authority).map((section) => section.nodeId).join(",");
     fetch(`/api/redlist/taxa-subgroups?nodeIds=${nodeIds}${scopeQs ? `&${scopeQs}` : ""}`)
@@ -2060,7 +2061,7 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
                                 {/* On a phone the name column is sticky: the authority's first word keeps it narrow. */}
                                 {section.authority
                                   ? <><span className="hidden sm:inline">assessed by {section.authority}</span><span className="sm:hidden">{section.authority.split(" ")[0]}</span></>
-                                  : `${rows.length.toLocaleString()} groups`}
+                                  : `${rows.length.toLocaleString()} ${rows.length === 1 ? "group" : "groups"}`}
                               </span>
                             </div>
                           </td>

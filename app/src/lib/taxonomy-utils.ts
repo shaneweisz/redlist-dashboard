@@ -158,6 +158,7 @@ export const OFFICIAL_IUCN_DESCRIBED_NODE_IDS = new Set([
 const VIEW_ROOT_OVERRIDES: Record<string, string> = {
   "ssc-groups": "mammals",
   "ssc-reptile-groups": "reptiles",
+  "ssc-amphibian-groups": "amphibians",
   "ssc-fish-groups": "fishes",
   "ssc-invertebrate-groups": "invertebrates",
   "ssc-plant-groups": "plantae",

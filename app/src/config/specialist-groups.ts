@@ -1,5 +1,5 @@
 /**
- * The SSC Specialist Groups, in the six sections of the "By SSC Specialist Group"
+ * The SSC Specialist Groups, in the seven sections of the "By SSC Specialist Group"
  * layout. The groups and their remits are seeds of the sync's dbt project
  * (scripts/sync/dbt/seeds/specialist_groups.csv and specialist_group_rules.csv),
  * each with the reason behind it; this file reads the same rows
@@ -78,6 +78,7 @@ function section(id: string, taxonGroups: string[]): TaxonomyNode {
 
 export const MAMMAL_SPECIALIST_GROUPS = section("ssc-groups", ["mammals"]);
 export const REPTILE_SPECIALIST_GROUPS = section("ssc-reptile-groups", ["reptiles"]);
+export const AMPHIBIAN_SPECIALIST_GROUPS = section("ssc-amphibian-groups", ["amphibians"]);
 export const FISH_SPECIALIST_GROUPS = section("ssc-fish-groups", ["fishes"]);
 export const INVERTEBRATE_SPECIALIST_GROUPS = section("ssc-invertebrate-groups", ALL_INVERTEBRATE_GROUPS);
 export const PLANT_SPECIALIST_GROUPS = section("ssc-plant-groups", ALL_PLANT_GROUPS);

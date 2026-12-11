@@ -18,7 +18,7 @@ seeds:
           - not_null
           - accepted_values:
               arguments:
-                values: [ssc-groups, ssc-reptile-groups, ssc-fish-groups, ssc-invertebrate-groups, ssc-plant-groups, ssc-fungi-groups]
+                values: [ssc-groups, ssc-reptile-groups, ssc-amphibian-groups, ssc-fish-groups, ssc-invertebrate-groups, ssc-plant-groups, ssc-fungi-groups]
       - name: name
         description: The name the dashboard shows.
         data_tests: [not_null]

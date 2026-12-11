@@ -1,6 +1,6 @@
 {
  "_": "Written by `npm run seeds:json` from app/scripts/sync/dbt/seeds/specialist_group*.csv: edit those, not this.",
- "rulesHash": "58a72cb68eb8e225",
+ "rulesHash": "4095dafa856c292a",
  "groups": [
   {"id":"ssc-african-elephant","section":"ssc-groups","name":"African Elephant Specialist Group","taxonGroups":["mammals"],"catchAll":false,"sourceUrl":"https://iucn.org/our-union/commissions/group/iucn-ssc-african-elephant-specialist-group"},
   {"id":"ssc-asian-elephant","section":"ssc-groups","name":"Asian Elephant Specialist Group","taxonGroups":["mammals"],"catchAll":false,"sourceUrl":"https://iucn.org/our-union/commissions/group/iucn-ssc-asian-elephant-specialist-group"},
@@ -51,6 +51,7 @@
   {"id":"ssc-gekkota","section":"ssc-reptile-groups","name":"Gekkota Lizard Specialist Group","taxonGroups":["reptiles"],"catchAll":false,"sourceUrl":"https://iucn.org/our-union/commissions/group/iucn-ssc-gekkota-lizard-specialist-group"},
   {"id":"ssc-snake","section":"ssc-reptile-groups","name":"Snake Specialist Group","taxonGroups":["reptiles"],"catchAll":false,"sourceUrl":"https://iucn.org/our-union/commissions/group/iucn-ssc-snake-specialist-group"},
   {"id":"ssc-lizard-tuatara-rla","section":"ssc-reptile-groups","name":"Lizard and Tuatara Red List Authority","taxonGroups":["reptiles"],"catchAll":false,"sourceUrl":"https://iucn.org/our-union/commissions/group/iucn-ssc-lizard-and-tuatara-red-list-authority"},
+  {"id":"ssc-amphibian","section":"ssc-amphibian-groups","name":"Amphibian Specialist Group","taxonGroups":["amphibians"],"catchAll":false,"sourceUrl":"https://www.iucn-amphibians.org/"},
   {"id":"ssc-shark","section":"ssc-fish-groups","name":"Shark Specialist Group","taxonGroups":["fishes"],"catchAll":false,"sourceUrl":"https://www.iucnssg.org"},
   {"id":"ssc-grouper-wrasse","section":"ssc-fish-groups","name":"Grouper and Wrasse Specialist Group","taxonGroups":["fishes"],"catchAll":false,"sourceUrl":"https://iucn.org/our-union/commissions/group/iucn-ssc-groupers-and-wrasses-specialist-group"},
   {"id":"ssc-snapper-seabream-grunt","section":"ssc-fish-groups","name":"Snapper, Seabream and Grunt Specialist Group","taxonGroups":["fishes"],"catchAll":false,"sourceUrl":"https://iucn.org/our-union/commissions/group/iucn-ssc-snapper-seabream-and-grunt-specialist-group"},
@@ -368,6 +369,7 @@
   {"group":"ssc-lizard-tuatara-rla","rule":"in","rank":"family","name":"xenosauridae"},
   {"group":"ssc-lizard-tuatara-rla","rule":"in","rank":"family","name":"trogonophidae"},
   {"group":"ssc-lizard-tuatara-rla","rule":"in","rank":"family","name":"leiocephalidae"},
+  {"group":"ssc-amphibian","rule":"in","rank":"class","name":"amphibia"},
   {"group":"ssc-shark","rule":"in","rank":"class","name":"chondrichthyes"},
   {"group":"ssc-shark","rule":"in","rank":"class","name":"elasmobranchii"},
   {"group":"ssc-shark","rule":"in","rank":"class","name":"holocephali"},
