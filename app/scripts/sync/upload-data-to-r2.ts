@@ -4,7 +4,8 @@
  *
  * Production only switches to the new sync once that pointer change merges, so
  * uploading is safe at any time. `npm run sync:publish` calls this after
- * copying a build into app/data/sync; run alone, it uploads whatever is there.
+ * copying a build into app/data/sync. Either way it refuses a sync whose
+ * sync.json doesn't say its run passed (publishRefusal).
  *
  * Needs R2_ACCOUNT_ID, R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY (and
  * R2_DATA_BUCKET_NAME, default dashboard-data).
@@ -17,6 +18,32 @@ import * as path from "path";
 import { PutObjectCommand, CreateMultipartUploadCommand, UploadPartCommand, CompleteMultipartUploadCommand, type S3Client } from "@aws-sdk/client-s3";
 import { loadEnvFiles, DATA_DIR, mapConcurrent } from "../lib/utils";
 import { r2Client, dataBucket } from "../lib/r2";
+import { syncPath } from "../../src/lib/data/sync-layout";
+
+/** What publish reads of a build's sync.json. */
+export interface PublishManifest {
+  status?: string;
+  fixtures?: { failed?: ({ name: string } | string)[] };
+  data_tests?: { passed?: boolean };
+}
+
+/**
+ * Why a build can't be published, or null when it can. A build is published
+ * only if its sync.json says the run that wrote it passed: sync.ts marks the
+ * manifest "running" before it builds anything, so a run that stopped part-way
+ * (or a manifest from before the status existed) is refused, whatever an
+ * earlier run recorded about its checks.
+ */
+export function publishRefusal(manifest: PublishManifest): string | null {
+  if (manifest.fixtures?.failed?.length) {
+    return `the build's fixtures failed: ${manifest.fixtures.failed.map((f) => (typeof f === "string" ? f : f.name)).join(", ")}`;
+  }
+  if (manifest.status === "running") return "the build's last run didn't finish (sync.json says running); run npm run sync again";
+  if (manifest.status === "failed") return "the build's last run failed its checks (see sync.log)";
+  if (manifest.status !== "passed") return "the build's sync.json records no status; run npm run sync again (-- --from checks reruns only the checks)";
+  if (manifest.data_tests?.passed !== true) return "the build's data tests didn't pass (see npm run sync's checks)";
+  return null;
+}
 
 const UPLOAD_CONCURRENCY = 16;
 const LATEST_SYNC_FILE = path.join(__dirname, "..", "..", "latest-sync.txt");
@@ -70,6 +97,12 @@ export async function uploadSync(): Promise<string> {
   if (!fs.existsSync(DATA_DIR)) {
     throw new Error(`Data dir does not exist: ${DATA_DIR}`);
   }
+  // The same gate as sync:publish, so no route uploads a sync that didn't pass.
+  const manifestPath = path.join(DATA_DIR, syncPath("sync.json"));
+  const refusal = fs.existsSync(manifestPath)
+    ? publishRefusal(JSON.parse(fs.readFileSync(manifestPath, "utf-8")) as PublishManifest)
+    : "it has no sync.json (not a sync build)";
+  if (refusal) throw new Error(`upload: refusing ${DATA_DIR}: ${refusal}`);
 
   const client = r2Client();
   const bucket = dataBucket();

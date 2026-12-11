@@ -175,7 +175,7 @@ Three files go into the repo instead, because client code imports them at build 
 
 - **Invariants stop the build**: the Red List session is read-only, the snapshot complete, each GBIF usage counts towards at most one species, every domesticated-species name is an accepted CoL species, Specialist Group membership covers its sections, and the occurrence table holds exactly the snapshot's records.
 - **Matching fixtures stop the build**: `checks/fixtures/matching.ts` holds the named cases, each a species that once showed the wrong number, or an example of the spec, with what must stay true of it: the link, the GBIF key, the records, the NE list, its doubts (exactly) and the records it counts with their relations (`selected`). **Every label and doubt has one:** the build stops if it gives any species a `match_reason` or doubt no case names, so a new rule arrives with a real species to read it by. Expectations are by name, since CoL renumbers about 2% of ids each release, with the authorities that tell homonyms apart, compared as authors. Each says which releases it last passed on (`confirmed`), so a failure says whether it is a regression in the code or the data moving; a `why` that no longer holds ends with an update saying when, against which release, and what the data shows now.
-- **Only a run that passed is published**: `sync.json` carries the run's `status`: `running` from the start of every run (a `--from` run included, so a run that stops part-way never leaves an earlier run's passing record beside its half-rewritten files), `failed` where a check stopped it, `passed` at the end. `npm run sync:publish` refuses anything but `passed` (`publishRefusal` in `publish.ts`). `npm run upload-data-to-r2` on its own has no such gate: it uploads whatever is in `app/data/sync/`.
+- **Only a run that passed is published**: `sync.json` carries the run's `status`: `running` from the start of every run (a `--from` run included, so a run that stops part-way never leaves an earlier run's passing record beside its half-rewritten files), `failed` where a check stopped it, `passed` at the end. `npm run sync:publish` and `npm run upload-data-to-r2` both refuse anything but `passed` (`publishRefusal` in `upload-data-to-r2.ts`). The gate reads `sync.json` only: it can't tell whether the files beside it were changed since, so publish from a build (`sync:publish`), not from an edited `app/data/sync`.
 - **Data tests stop publishing**: assessed totals per group against IUCN's Table 1a, the tree's summaries against its config, and so on (`DATA_TESTS` in `sync.ts`). When the Red List publishes, `validate-table1a.test.ts` fails until updated: that is its job.
 - **The comparison is for review**: `checks/compare.ts` diffs the new sync against production's, field by field, and gives each difference a reason from `compare/reasons.ts` or marks it unexplained. A reason must be bounded by what the change predicts, or it can hide a bug. Read the unexplained list by size, **falls first**: a number dropping is where a matching regression shows.
 
@@ -198,7 +198,7 @@ npm run sync:publish
 # 5. Open the data PR with the git add line it prints. Merging it is what goes live.
 ```
 
-**What the sync needs on the machine.**
+**What the sync needs on the machine.** `npm run sync` checks all of it first, and lists everything missing before it empties the build; `npm run sync:preflight` runs the same check alone, for a new machine.
 
 - The GBIF snapshot mirror under `~/Data/gbif/<date>/` (~255 GiB; `GBIF_SNAPSHOT_ROOT` moves it), and room for `~/Data/bhl/` (2.5 GB) and `~/.cache/redlist-dashboard/` (the CoL releases, the matcher's index, the reduced snapshot and OpenAlex works, DuckDB's spill files).
 - One OpenAlex release already read (`npm run sync:openalex`, days, once per release).
@@ -208,7 +208,7 @@ npm run sync:publish
 - The Red List Postgres, reachable with `DB_*` in `app/.env.local`, and the R2 credentials (`R2_*`) to compare with production and to publish. `app/.env.example` lists every variable.
 - `git fetch` first: the comparison's baseline is the sync `origin/main` names.
 
-Not pinned, so a later run of the same month can differ: the iNaturalist names and BHL export are whatever is current (`INAT_NAMES`, `BHL_EXPORT` keep a cached one), the XR is the one GBIF indexes that day (`COL_XR_DATASET` pins it), and the matcher's Docker base images are tags. Each version used is recorded in `sync.json`.
+Not pinned by default, so a later run of the same month can differ: the iNaturalist names and BHL export are whatever is current (`INAT_NAMES`, `BHL_EXPORT` keep a cached one), and the XR is the one GBIF indexes that day (`COL_XR_DATASET` pins it). Each version used is recorded in `sync.json`, and `npm run sync:pins [-- <sync.json>]` prints the variables that pin them all to an earlier sync's (by default the one in `app/data/sync`), to rebuild it with one change and compare only that: `env $(npm run -s sync:pins) npm run sync`. The matcher's Docker images are pinned by digest in `inputs/matcher.ts`.
 
 **When CoL moves.** A new XR renumbers about 2% of ids and moves names between species, so expect a few thousand link and count differences that month. The sync takes the XR GBIF indexes now, but a snapshot is filed under the XR GBIF indexed when it was made; between GBIF moving and the next snapshot they disagree, and the build stops. For that month, set `COL_XR_DATASET` to the snapshot's XR (the one `src/config/col-release.json` names).
 
@@ -263,7 +263,7 @@ done
 $GEO -c "create index on assessment_ranges(assessment_id); create index on assessment_points(assessment_id); analyze"
 ```
 
-Then upload with `DB_PORT=5434` and `DB_NAME=redlist_geo` in `.env.local` (the scripts' env loader overrides variables set on the command line): `npx tsx scripts/maps/upload-range-maps.ts`, after a few with `--ids` first. About 100 maps a minute. `--list-missing` again should then print none. Remove the container and its volume afterwards (`docker rm -f redlist-geo && docker volume rm redlist-geo-data`).
+Then upload against it: `DB_PORT=5434 DB_NAME=redlist_geo npx tsx scripts/maps/upload-range-maps.ts` (a variable on the command line wins over `.env.local`), after a few with `--ids` first. About 100 maps a minute. `--list-missing` again should then print none. Remove the container and its volume afterwards (`docker rm -f redlist-geo && docker volume rm redlist-geo-data`).
 
 Maps of superseded assessments stay in the bucket: the app asks for the current assessment's id, so they are never read.
 

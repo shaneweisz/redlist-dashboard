@@ -31,10 +31,13 @@ const EXPORT_URL = "https://www.inaturalist.org/taxa/inaturalist-taxonomy.dwca.z
 const FILES = ["taxa.csv", "VernacularNames-english.csv"];
 
 /** This month's names, downloaded if they aren't cached yet. Returns the parquet's path. */
-export async function ensureInatNames(month = new Date().toISOString().slice(0, 7)): Promise<{ species: string; higher: string }> {
+export async function ensureInatNames(pinned?: string): Promise<{ species: string; higher: string }> {
+  const month = pinned ?? new Date().toISOString().slice(0, 7);
   const cached = path.join(CACHE_ROOT, `inat-names-${month}`);
   // A month cached before higher-names.parquet existed is built again (from the current export).
   if (!fs.existsSync(path.join(cached, "higher-names.parquet"))) fs.rmSync(path.join(cached, ".complete"), { force: true });
+  // A pinned month must already be cached: building it would file today's export under that month's name.
+  if (pinned && !fs.existsSync(path.join(cached, ".complete"))) throw new Error(`inat-names: INAT_NAMES=${pinned} isn't cached (${cached})`);
   const dir = await cachedDir(cached, (d) => buildNames(path.join(d, "common-names.parquet"), path.join(d, "higher-names.parquet")));
   return { species: path.join(dir, "common-names.parquet"), higher: path.join(dir, "higher-names.parquet") };
 }

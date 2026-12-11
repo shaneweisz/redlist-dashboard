@@ -29,8 +29,9 @@ import { lit, openDuckDB } from "../sql";
 
 export const MATCHER_VERSION = "v1.0.12";
 const REPO = "https://github.com/gbif/matching-ws.git";
-const BUILD_IMAGE = "maven:3.9-eclipse-temurin-25";
-const RUN_IMAGE = "eclipse-temurin:25-jre";
+// Pinned by digest, so a later run can't pick up a different JDK under the same tag.
+const BUILD_IMAGE = "maven:3.9-eclipse-temurin-25@sha256:93b8a14ea2f412782e4e842651273b4d903e35cc496284f178fbbe2d67d00976";
+const RUN_IMAGE = "eclipse-temurin:25-jre@sha256:ecdc0adb37bde1a281c4d245a3cd535004b1fc8322d560f5b09463b248c81df0";
 const ROOT = path.join(CACHE_ROOT, "matching-ws");
 const PORT = Number(process.env.MATCHER_PORT ?? 8190);
 

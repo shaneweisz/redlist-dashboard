@@ -43,7 +43,11 @@ import { finishedWorks, openAlexMentions } from "../inputs/openalex-snapshot";
 export function localOpenAlexWorks(): { release: string; files: string[] } | null {
   const root = path.join(CACHE_ROOT, "openalex");
   if (!fs.existsSync(root)) return null;
-  const release = fs.readdirSync(root).filter((r) => fs.existsSync(path.join(root, r, "complete.json"))).sort().at(-1);
+  const read = fs.readdirSync(root).filter((r) => fs.existsSync(path.join(root, r, "complete.json"))).sort();
+  // OPENALEX_RELEASE pins a release already read (npm run sync:pins); else the newest.
+  const pinned = process.env.OPENALEX_RELEASE;
+  if (pinned && !read.includes(pinned)) throw new Error(`literature: OPENALEX_RELEASE=${pinned} hasn't been read in full (have: ${read.join(", ") || "none"})`);
+  const release = pinned ?? read.at(-1);
   return release ? { release, files: finishedWorks(path.join(root, release, "works")) } : null;
 }
 
