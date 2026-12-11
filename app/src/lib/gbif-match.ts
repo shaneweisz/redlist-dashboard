@@ -110,6 +110,8 @@ export interface SpeciesMatch {
   /** A plain match's CoL record: its name where CoL spells it otherwise, and its authorship. */
   col_name?: string;
   col_authorship?: string;
+  /** That record's id where there's no gbif_species_key (a linked species with no GBIF records). */
+  col_record_id?: string;
   /** NE rows: the assessed species with a doubt it may be (flagged). */
   may_be_assessed?: string[];
   /** NE rows: assessed species whose part-of records lie under it, or whose name it holds ("<name> (part of | same name)"); a note, not a flag. */

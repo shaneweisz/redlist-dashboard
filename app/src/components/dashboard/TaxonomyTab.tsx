@@ -50,19 +50,24 @@ export function TaxonomyTab({ s, syn }: { s: Species; syn: SynInfo | undefined }
   );
 }
 
+/** The Taxonomy-tab fields, or that their file failed to load. */
+type Tax = TaxonomyFields & { failed?: true };
+
 /**
  * An assessed species' Taxonomy-tab fields: its row's, when the live API built
  * it with them; else its group's taxonomy file's. Null while that loads.
  */
-function useTaxonomyFields(s: Species): TaxonomyFields | null {
+function useTaxonomyFields(s: Species): Tax | null {
   const row = s as unknown as Record<string, unknown>;
   const onRow = s.category === "NE" || TAXONOMY_FIELDS.some((k) => row[k] != null);
   const group = onRow ? null : s.taxon_group;
-  const [got, setGot] = React.useState<{ key: string; fields: TaxonomyFields } | null>(null);
+  const [got, setGot] = React.useState<{ key: string; fields: Tax } | null>(null);
   React.useEffect(() => {
     if (!group) return;
     let live = true;
-    loadTaxonomy(group).then((m) => (s.sis_taxon_id != null && m.get(s.sis_taxon_id)) || {}, () => ({}))
+    // A file that won't load says so; it isn't "no synonyms".
+    loadTaxonomy(group).then((m): Tax => (s.sis_taxon_id != null && m.get(s.sis_taxon_id)) || {},
+      () => ({ failed: true as const }))
       .then((fields) => { if (live) setGot({ key: s.species_key, fields }); });
     return () => { live = false; };
   }, [group, s.sis_taxon_id, s.species_key]);
@@ -87,7 +92,7 @@ function hoverProps(h: Hover, name: string) {
 /** The CoL records the match names; a plain match names none, so the one it counts through, holding the whole count. */
 function colRecords(s: Species, tax: TaxonomyFields | null, syn: SynInfo | undefined): NoteRecord[] {
   if (s.match_records?.length) return s.match_records;
-  const colId = s.gbif_species_key ?? s.col_id ?? null;
+  const colId = s.gbif_species_key ?? tax?.col_record_id ?? s.col_id ?? null;
   if (!colId || s.count_note === "unlinked") return [];
   // An assessed row carries its record's name and authorship; a Not Evaluated one's authorship comes from the lookup.
   const looked = syn?.col_id === colId ? syn : null;
@@ -138,7 +143,7 @@ function CountSection({ s }: { s: Species }) {
 }
 
 /** The Red List's side: the name with its authority, its synonyms with theirs, the taxonomic notes behind a click. */
-function RedListSection({ s, tax, h }: { s: Species; tax: TaxonomyFields | null; h: Hover }) {
+function RedListSection({ s, tax, h }: { s: Species; tax: Tax | null; h: Hover }) {
   const synonyms = tax?.redlist_synonyms ?? [];
   const authority = tax?.redlist_authority ?? null;
   const notes = tax?.taxonomic_notes ?? "";
@@ -150,7 +155,8 @@ function RedListSection({ s, tax, h }: { s: Species; tax: TaxonomyFields | null;
       <div className="text-zinc-900 dark:text-zinc-100"><span {...hoverProps(h, s.scientific_name)}>
         {url ? <a className={LINK} href={url} target="_blank" rel="noopener noreferrer">{name}</a> : name}
       </span></div>
-      {tax && (
+      {tax?.failed && <div className={`mt-2 ${MUTED}`}>Couldn&apos;t load the Red List synonyms; reopen to try again.</div>}
+      {tax && !tax.failed && (
         <div className="mt-2">
           <div className={SUB}>Synonyms</div>
           {synonyms.length === 0 ? <div className={MUTED}>None listed.</div>

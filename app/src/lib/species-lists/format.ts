@@ -85,13 +85,14 @@ export const speciesListFileName = (group: string, kind: SpeciesListKind) => `${
  * `<group>.taxonomy.json.br` (rows of sis_taxon_id plus these), which the
  * browser fetches once the list has loaded.
  */
-export const TAXONOMY_FIELDS = ["redlist_authority", "redlist_synonyms", "taxonomic_notes", "col_name", "col_authorship"] as const;
+export const TAXONOMY_FIELDS = ["redlist_authority", "redlist_synonyms", "taxonomic_notes", "col_name", "col_authorship", "col_record_id"] as const;
 export interface TaxonomyFields {
   redlist_authority?: string;
   redlist_synonyms?: { name: string; authority: string | null }[];
   taxonomic_notes?: string;
   col_name?: string;
   col_authorship?: string;
+  col_record_id?: string;
 }
 export const taxonomyFileName = (group: string) => `${group}.taxonomy.json.br`;
 

@@ -58,7 +58,7 @@ export async function buildRegionalAssessed(files: { regionalAssessments: string
            ${list("r.fao_areas")} AS fao_areas,
            g.gbif_species_key,
            CASE WHEN g.id IS NULL THEN 'unlinked' ELSE g.count_note END AS count_note,
-           g.match_doubts, g.match_note, g.match_records, g.redlist_authority, g.taxonomic_notes, g.col_name, g.col_authorship, g.redlist_synonyms,
+           g.match_doubts, g.match_note, g.match_records, g.redlist_authority, g.taxonomic_notes, g.col_name, g.col_authorship, g.col_record_id, g.redlist_synonyms,
            coalesce(g.match_other_names, 0)::INTEGER AS match_other_names,
            CASE WHEN g.id IS NULL THEN 'no match' ELSE g.match_case END AS match_case,
            coalesce(g.gbif_georeferenced_records_count, 0) AS gbif_georeferenced_records_count,

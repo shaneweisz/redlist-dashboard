@@ -35,6 +35,8 @@
  *   col_name, col_authorship a plain match's CoL record (no match_records): its
  *                            name only where CoL spells it otherwise, and its
  *                            authorship; the Taxonomy tab shows both with no lookup
+ *   col_record_id            that record's id, only where there's no
+ *                            gbif_species_key (a linked species with no records)
  *   match_other_names        how many other CoL names' records count for it too
  *                            (covered rows that count), 0 when none
  *   match_case               how CoL holds it, in one word, from the link's primary
@@ -124,6 +126,8 @@ SELECT latest.sis_taxon_id AS id, latest.scientific_name,
        -- otherwise) and authorship, so the Taxonomy tab needs no lookup.
        CASE WHEN mr.sis IS NULL AND colrec.scientific_name <> latest.scientific_name THEN colrec.scientific_name END AS col_name,
        CASE WHEN mr.sis IS NULL THEN colrec.authorship END AS col_authorship,
+       -- The record's id where the count names none: a linked species with no GBIF records has no gbif_species_key.
+       CASE WHEN mr.sis IS NULL AND gbif.gbif_species_key IS NULL THEN coalesce(link.col_taxon_id, link.col_species_id) END AS col_record_id,
        CASE WHEN len(latest.synonyms) > 0 THEN to_json([{'name': regexp_replace(trim(x.name), '\s+', ' ', 'g'),
          'authority': nullif(array_to_string(x.authors, '; '), '')} FOR x IN latest.synonyms])::VARCHAR END AS redlist_synonyms,
        coalesce(other.n, 0)::INTEGER AS match_other_names,
@@ -157,7 +161,7 @@ LEFT JOIN {{ ref('paper_counts') }} {{ src }} ON {{ src }}.source = '{{ src }}' 
 {%- endfor %}
 LEFT JOIN {{ source('link', 'assessment_link') }} link ON link.sis_taxon_id = latest.sis_taxon_id AND link.role = 'primary'
 LEFT JOIN match_records mr ON mr.sis = latest.sis_taxon_id
-LEFT JOIN {{ source('sources', 'taxa') }} colrec ON colrec.col_id = gbif.gbif_species_key
+LEFT JOIN {{ source('sources', 'taxa') }} colrec ON colrec.col_id = coalesce(gbif.gbif_species_key, link.col_taxon_id, link.col_species_id)
 LEFT JOIN (SELECT sis_taxon_id, count(*) AS n FROM {{ source('link', 'assessment_link') }} WHERE role = 'covered' AND counted GROUP BY 1) other
   ON other.sis_taxon_id = latest.sis_taxon_id
 LEFT JOIN (SELECT sis_taxon_id, count(*) AS n FROM {{ ref('assessment_history') }} GROUP BY 1) history
