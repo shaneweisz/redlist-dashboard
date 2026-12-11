@@ -161,17 +161,27 @@ export const NEARBY_FACET_LIMIT = 300;
 
 /**
  * How many species a checklist asks for. A checklist is the whole list, not
- * the top of it: a 10 km circle in Cape Town holds over 4,000 species with
- * records, and "the 300 commonest" would leave out exactly the ones worth
- * ticking. GBIF serves a facet at most 1,000 at a time, so this is five pages,
- * asked together.
+ * the top of it: "the 300 commonest" would leave out exactly the ones worth
+ * ticking. GBIF serves a facet at most 1,000 at a time, so this is ten pages,
+ * the later nine asked together and only when the first comes back full.
+ *
+ * Ten thousand is the whole list of nearly every park: Kruger has 7,500
+ * species with records inside it and Table Mountain 7,000, where 5,000 left
+ * off a third of each (all with three records or fewer). A few places still
+ * run past it, 10 km of central Cape Town among them.
  */
-export const NEARBY_CHECKLIST_LIMIT = 5000;
+export const NEARBY_CHECKLIST_LIMIT = 10_000;
+/**
+ * How many the 100 km list beside a checklist asks for: its commonest, not all
+ * of it. It's there for the likely species the place's own records missed,
+ * which the thin tail of a circle that wide isn't.
+ */
+export const NEARBY_WIDER_LIMIT = 5000;
 export const GBIF_FACET_PAGE = 1000;
 
-/** `?limit=` on the route: the panel's default, or the checklist's whole list. Nothing in between. */
+/** `?limit=` on the route: the panel's default, or one of the checklist's two. Nothing in between. */
 export function parseListLimit(value: unknown): number {
-  return String(value) === String(NEARBY_CHECKLIST_LIMIT) ? NEARBY_CHECKLIST_LIMIT : NEARBY_FACET_LIMIT;
+  return [NEARBY_CHECKLIST_LIMIT, NEARBY_WIDER_LIMIT].find((limit) => String(limit) === String(value)) ?? NEARBY_FACET_LIMIT;
 }
 
 /** The facet requests a list of `limit` species takes, one per GBIF page. */

@@ -43,7 +43,7 @@ afterEach(() => vi.unstubAllGlobals());
 describe("/api/nearby-species checklist paging", () => {
   it("asks for one page when the first isn't full", async () => {
     const asked = gbif({ 0: 200 });
-    const body = await (await call(5000)).json();
+    const body = await (await call(10_000)).json();
     expect(asked).toEqual(["0"]);
     expect(body.species).toHaveLength(200);
     expect(body.truncated).toBe(false);
@@ -51,10 +51,23 @@ describe("/api/nearby-species checklist paging", () => {
 
   it("asks for the rest when the first is full, and joins them", async () => {
     const asked = gbif({ 0: 1000, 1000: 1000, 2000: 300 });
-    const body = await (await call(5000)).json();
-    expect(asked.sort()).toEqual(["0", "1000", "2000", "3000", "4000"]);
+    const body = await (await call(10_000)).json();
+    expect(asked.sort()).toEqual(["0", "1000", "2000", "3000", "4000", "5000", "6000", "7000", "8000", "9000"]);
     expect(body.species).toHaveLength(2300);
     expect(body.truncated).toBe(false);
+  });
+
+  it("holds a list longer than the 100 km list's limit, which is cut short at it", async () => {
+    const pages = { 0: 1000, 1000: 1000, 2000: 1000, 3000: 1000, 4000: 1000, 5000: 1000, 6000: 500 };
+    gbif(pages);
+    const own = await (await call(10_000)).json();
+    expect(own.species).toHaveLength(6500);
+    expect(own.truncated).toBe(false);
+    const asked = gbif(pages);
+    const wider = await (await call(5000)).json();
+    expect(asked.sort()).toEqual(["0", "1000", "2000", "3000", "4000"]);
+    expect(wider.species).toHaveLength(5000);
+    expect(wider.truncated).toBe(true);
   });
 
   it("keeps what it has when a later page fails, marked as cut short", async () => {
