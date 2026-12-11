@@ -87,7 +87,7 @@ export function assessedHere(item: string): { name: string; kind: "part of" | "s
   return m ? { name: m[1], kind: m[2] as "part of" | "same name" } : { name: item, kind: "same name" };
 }
 
-/** A CoL record a match note names (the sync's match_records): counted through, also counted, or named only. */
+/** A CoL record a match names (the sync's match_records): counted through, also counted, or named only. */
 export interface NoteRecord {
   id: string; name: string; authorship: string | null; status: string; species: string | null; role: "counted" | "also" | "not";
   /** A counted record's share of the all-records count: records under it, or under a usage below it no closer record claims. */

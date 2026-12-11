@@ -200,7 +200,7 @@ const COL_ORDER_TO_CANONICAL: Record<string, string> = Object.fromEntries(
 );
 
 // A handful of species whose CoL-side order_name is NULL despite having a real
-// IUCN order — a CoL backbone data gap, not an assessment issue. Confirmed for
+// IUCN order — a CoL data gap, not an assessment issue. Confirmed for
 // Sphenodon punctatus (2026-07-21): the old static "Tuataras" node used an
 // extraSpeciesNames escape hatch for the same gap (see taxonomy-tree.ts) before
 // live order-rank enumeration existed to expose it as a GROUP BY problem too.

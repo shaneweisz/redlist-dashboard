@@ -15,7 +15,7 @@ import { SpeciesListPanel, type PanelRequest } from "./SpeciesListPanel";
 import { BreakdownList, renderFilterSegs } from "./BreakdownList";
 
 // "# Described Species" COLUMN HEADER info icon — explains what the number means
-// (IUCN Table 1a estimate vs. CoL backbone count) and, since #272/#274's IUCN↔CoL
+// (IUCN Table 1a estimate vs. CoL count) and, since #272/#274's IUCN↔CoL
 // toggle used to live as its own persistent row below the whole table, now also
 // carries that toggle instead — one info icon doing both jobs rather than a
 // tooltip AND a separate always-visible control. Click-to-open (not hover), same
@@ -68,7 +68,7 @@ export function DescribedSourceInfoIcon({ describedSource, setDescribedSource }:
         >
           <p>
             {describedSource === "col"
-              ? `Described species from the ${COL_RELEASE_LABEL} backbone`
+              ? `Described species in ${COL_RELEASE_LABEL}`
               : `Estimates from IUCN Red List Table 1a (${REDLIST_RELEASE})`}
           </p>
           <p className="mt-1">

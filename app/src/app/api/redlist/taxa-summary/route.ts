@@ -26,7 +26,7 @@ interface TaxonSummary {
   gbifNeSpeciesCount?: number;
   /** The gbif* fields for each record mode, so the client can switch without refetching. */
   gbifByMode?: Record<GbifRecordMode, GbifFields>;
-  // Catalogue of Life backbone (#271): extant accepted universe in this group and the
+  // Catalogue of Life (#271): extant accepted universe in this group and the
   // not-evaluated slice (universe − assessed). 0 if CoL artifacts aren't present.
   colDescribed?: number;
   colNe?: number;

@@ -1010,11 +1010,11 @@ describe("SSC Specialist Groups tree (invertebrates)", () => {
     expect(await holds(rhinocerosBeetle, "ssc-other-invertebrates")).toBe(true);
   });
 
-  it("Dung Beetle SG's Geotrupidae genus list includes genera the live CoL backbone splits into family Bolboceratidae, and 4 genera absent from our own redlist/unassessed data", async () => {
+  it("Dung Beetle SG's Geotrupidae genus list includes genera CoL splits into family Bolboceratidae, and 4 genera absent from our own redlist/unassessed data", async () => {
     // CoL classifies this genus under "Bolboceratidae", not "geotrupidae" —
     // family-only exclusion on the catch-all would have double-counted it.
     const bolboceratid = { class_name: "Insecta", order_name: "Coleoptera", family: "Bolboceratidae", scientific_name: "Athyreus armatus", taxon_group: "beetles" };
-    // A genus present only in CoL's broader backbone (Baraudia), not in our
+    // A genus present only in CoL's broader taxonomy (Baraudia), not in our
     // own redlist/unassessed data — matches by genus regardless.
     const colOnlyGenus = { class_name: "Insecta", order_name: "Coleoptera", family: "Geotrupidae", scientific_name: "Baraudia geminata", taxon_group: "beetles" };
     expect(await holds(bolboceratid, "ssc-dung-beetle")).toBe(true);
