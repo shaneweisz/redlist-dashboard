@@ -11,7 +11,7 @@ import type { DashboardSpeciesState } from "@/hooks/dashboard/useDashboardSpecie
  *  triage scatter. The panes' sizes follow from the first and
  *  the open species (lib/dashboard/panes.ts). */
 export function usePanes(input: DashboardFiltersState & DashboardSpeciesState) {
-  const { filterKey, panesActive, panesSingle, searchFilter, selectedSpeciesKey, setSelectedSpeciesKey, urlSpecies } = input;
+  const { filterKey, isNewAssessments, panesActive, panesSingle, searchFilter, selectedSpeciesKey, setSelectedSpeciesKey, urlSpecies } = input;
   // A filter changed under an open species (a chip removed, a selection on
   // the scatter): the question has moved from this species to the list, so
   // the species closes and the charts come back. Not for the name filter,
@@ -70,18 +70,21 @@ export function usePanes(input: DashboardFiltersState & DashboardSpeciesState) {
       setFoldedByWide(false);
     }
   };
-  /** The charts as one narrow column while no species is open, the list
-   *  having the rest: the reader's choice, kept while species open and
-   *  close (beside an open species the charts are a column anyway). */
-  const [chartsNarrow, setChartsNarrow] = useState(false);
-  /** The list with most of the window to itself: the charts narrowed, no
-   *  species open, and a window with the room for its extra columns. */
+  /** The charts as one narrow column while no species is open, so the list
+   *  can show its wide columns: the reader's choice, kept while species
+   *  open and close (beside an open species the charts are a column anyway).
+   *  Only where the wide list can show (assessed species, a window with the
+   *  room), so narrowing always means the wide list; a window that shrinks
+   *  below it brings the charts back to the width. */
   const wideListRoom = useSyncExternalStore(
     (cb) => { const mq = window.matchMedia(PANES_WIDE_LIST_QUERY); mq.addEventListener("change", cb); return () => mq.removeEventListener("change", cb); },
     () => window.matchMedia(PANES_WIDE_LIST_QUERY).matches,
     () => true,
   );
-  const listWide = chartsNarrow && wideListRoom && selectedSpeciesKey == null && !panesSingle;
+  const canNarrowCharts = wideListRoom && !isNewAssessments && !panesSingle;
+  const [narrowWanted, setChartsNarrow] = useState(false);
+  const chartsNarrow = narrowWanted && canNarrowCharts;
+  const listWide = chartsNarrow && selectedSpeciesKey == null;
   /** In a window with room for one pane: the charts or the list. A species
    *  is opened from the list, so closing it comes back to the list. */
   const [singleWanted, setSinglePane] = useState<"charts" | "species">("charts");
@@ -91,7 +94,7 @@ export function usePanes(input: DashboardFiltersState & DashboardSpeciesState) {
   const [speciesView, setSpeciesView] = useState<"table" | "triage">("table");
   // The triage is drawn in the species pane whenever it is the view chosen.
   const panesTriageVisible = panesActive && speciesView === "triage";
-  return { singlePane, setSinglePane, chartsNarrow, setChartsNarrow, listWide, chartsFoldable, chartsFolded, setChartsFolded, listFolded, setListFolded, speciesWide, setSpeciesWide, speciesView, setSpeciesView, panesTriageVisible };
+  return { singlePane, setSinglePane, canNarrowCharts, chartsNarrow, setChartsNarrow, listWide, chartsFoldable, chartsFolded, setChartsFolded, listFolded, setListFolded, speciesWide, setSpeciesWide, speciesView, setSpeciesView, panesTriageVisible };
 }
 
 export type PanesHookState = ReturnType<typeof usePanes>;

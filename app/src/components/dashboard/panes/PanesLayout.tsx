@@ -62,7 +62,7 @@ function ChartsRailTaxon() {
  */
 export function PanesLayout() {
   const {
-    chartsFoldable, chartsFolded, chartsNarrow, isNewAssessments, listFolded, neTooLarge, selectedSpeciesKey, setChartsFolded,
+    canNarrowCharts, chartsFoldable, chartsFolded, chartsNarrow, isNewAssessments, listFolded, neTooLarge, selectedSpeciesKey, setChartsFolded,
     setChartsNarrow, setListFolded, setSelectedSpeciesKey, setSinglePane, singlePane, singleSpeciesPreview, speciesLoading, totalFiltered,
   } = useDashboard();
   const speciesOpen = selectedSpeciesKey != null;
@@ -84,13 +84,14 @@ export function PanesLayout() {
       render: (size) => (
         <div className="@container relative p-2 space-y-2">
           {/* With no species open the charts' own choice, in the header
-              card's corner: one column, the list having the rest, or back
-              to the width. */}
-          {!speciesOpen && (
+              card's corner: one column, the list having the rest and its
+              wide columns, or back to the width. Only where the wide list
+              can show. */}
+          {!speciesOpen && canNarrowCharts && (
             <button type="button" data-charts-narrow={size === "narrow" ? "widen" : "narrow"}
               onClick={() => setChartsNarrow(size !== "narrow")}
-              title={size === "narrow" ? "Widen the charts" : "Narrow the charts to one column"}
-              aria-label={size === "narrow" ? "Widen the charts" : "Narrow the charts to one column"}
+              title={size === "narrow" ? "Widen the charts" : "Narrow the charts: more columns in the species list"}
+              aria-label={size === "narrow" ? "Widen the charts" : "Narrow the charts: more columns in the species list"}
               className={`absolute z-10 top-3.5 right-3.5 ${CORNER}`}>
               {size === "narrow" ? <LuChevronsRight className="w-3.5 h-3.5" aria-hidden /> : <LuChevronsLeft className="w-3.5 h-3.5" aria-hidden />}
             </button>
