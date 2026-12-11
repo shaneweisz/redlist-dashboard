@@ -19,10 +19,10 @@ import { type SynInfo } from "@/hooks/dashboard/types";
  *      status and its GBIF records, and the species CoL split off it, not
  *      counted.
  *
- * The row carries all of it for a match that isn't plain; for a plain one the
- * Red List's synonyms, the notes and CoL's authorship come from one lookup of
- * our own data (/api/redlist/synonyms): the sync, and the release's
- * narratives.parquet. Nothing here calls the Red List or CoL APIs.
+ * The row carries all of it, so it shows at once. Two details follow from one
+ * lookup of our own data (/api/redlist/synonyms), with nothing waiting on them:
+ * the taxonomic notes (the release's narratives.parquet) and a plain match's
+ * CoL authorship. Nothing here calls the Red List or CoL APIs.
  *
  * The list's ⚑ and the open species' ⚑ both open this tab.
  */
@@ -40,15 +40,6 @@ const HEADING = "text-xs uppercase tracking-wider text-zinc-400 mb-1.5";
 const LINK = "underline decoration-dotted decoration-zinc-400 underline-offset-2 hover:decoration-current";
 const MUTED = "text-zinc-500 dark:text-zinc-400";
 const SUB = "text-xs text-zinc-500 dark:text-zinc-400 mb-0.5";
-
-function Spinner() {
-  return (
-    <svg className="w-4 h-4 animate-spin text-zinc-400" fill="none" viewBox="0 0 24 24" aria-label="Loading">
-      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
-    </svg>
-  );
-}
 
 /** A CoL record in the release the sync linked against (ChecklistBank), so the page is the one the count was made from. */
 const cbl = (id: string, label: React.ReactNode) =>
@@ -88,10 +79,10 @@ function CountSection({ s }: { s: Species }) {
 
 /** The Red List's side: the name with its authority, its synonyms with theirs, the taxonomic notes. */
 function RedListSection({ s, syn }: { s: Species; syn: SynInfo | undefined }) {
-  // The row's for a match that isn't plain; the lookup's otherwise.
-  const synonyms = s.redlist_synonyms ?? syn?.redlist?.synonyms ?? null;
-  const authority = s.redlist_authority ?? syn?.redlist?.authority ?? null;
-  const notes = syn?.redlist?.notes ?? "";
+  // From the row, so at once; the notes follow from the lookup, when there are any.
+  const synonyms = s.redlist_synonyms ?? [];
+  const authority = s.redlist_authority ?? null;
+  const notes = syn?.notes ?? "";
   const url = s.sis_taxon_id ? `https://www.iucnredlist.org/species/${s.sis_taxon_id}${s.assessment_id ? `/${s.assessment_id}` : ""}` : null;
   const name = <><i>{s.scientific_name}</i>{authority ? <span className={MUTED}> {authority}</span> : null}</>;
   return (
@@ -101,9 +92,8 @@ function RedListSection({ s, syn }: { s: Species; syn: SynInfo | undefined }) {
         {url ? <a className={LINK} href={url} target="_blank" rel="noopener noreferrer">{name}</a> : name}
       </div>
       <div className="mt-2">
-        <div className={SUB}>Synonyms{synonyms?.length ? ` (${synonyms.length})` : ""}</div>
-        {!synonyms ? (syn ? <div className={MUTED}>None listed.</div> : <Spinner />)
-          : synonyms.length === 0 ? <div className={MUTED}>None listed.</div>
+        <div className={SUB}>Synonyms{synonyms.length ? ` (${synonyms.length})` : ""}</div>
+        {synonyms.length === 0 ? <div className={MUTED}>None listed.</div>
           : (
             <ul className="space-y-0.5">
               {synonyms.map((x) => (

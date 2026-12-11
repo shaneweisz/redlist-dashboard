@@ -238,8 +238,10 @@ export function toSpeciesRow(r: Record<string, unknown>) {
     ...(r.match_doubts ? { match_doubt_keys: doubtKeys(r) } : {}),
     match_other_names: num(r.match_other_names),
     // Only where there is something to say, to keep the list slim.
-    ...(r.match_records ? { match_records: JSON.parse(String(r.match_records)),
-      redlist_authority: str(r.redlist_authority), redlist_synonyms: parseRedListSynonyms(r.redlist_synonyms) } : {}),
+    ...(r.match_records ? { match_records: JSON.parse(String(r.match_records)) } : {}),
+    // The Red List's names, for every species, so the Taxonomy tab shows them at once (empty left out).
+    ...(r.redlist_authority ? { redlist_authority: String(r.redlist_authority) } : {}),
+    ...(r.redlist_synonyms ? { redlist_synonyms: parseRedListSynonyms(r.redlist_synonyms) } : {}),
     // The sync's sentences on a match that isn't plain: the Taxonomy tab's account.
     ...(r.match_note ? { match_note: String(r.match_note) } : {}),
     // Latest (most recent) assessment's credits, denormalized into
@@ -892,9 +894,8 @@ export interface SpeciesSynonyms {
   col_id: string | null;
   accepted_name: string | null;
   accepted_authorship: string | null;
-  /** Assessed species: the Red List's side, from the sync (its authority and the
-   *  synonyms the link was made from) and the release's narratives (taxonomic notes). */
-  redlist?: { authority: string | null; synonyms: { name: string; authority: string | null }[]; notes: string | null } | null;
+  /** Assessed species: its taxonomic notes, from the release's narratives. */
+  notes?: string | null;
 }
 
 // Synonyms (+ accepted name/authorship) for one species, for the detail panel's Taxonomy tab.
@@ -1128,15 +1129,12 @@ function yearOf(date: string | null): number | null {
   return Number.isFinite(y) ? y : null;
 }
 
-/** An assessed species' Red List names as the sync holds them (assessed.parquet), and its global assessment's id. */
-export async function getRedListNames(sis: number): Promise<{ assessmentId: number | null; authority: string | null;
-  synonyms: { name: string; authority: string | null }[] } | null> {
+/** An assessed species' global assessment, for its taxonomic notes in the release's narratives. */
+export async function getAssessmentId(sis: number): Promise<number | null> {
   const conn = await getConn();
   const r = (await conn.runAndReadAll(
-    `SELECT assessment_id, redlist_authority, redlist_synonyms FROM read_parquet('${parquetUri("assessed.parquet")}') WHERE id = $id LIMIT 1`,
-    { id: sis })).getRowObjects();
-  if (!r.length) return null;
-  return { assessmentId: num(r[0].assessment_id), authority: str(r[0].redlist_authority), synonyms: parseRedListSynonyms(r[0].redlist_synonyms) };
+    `SELECT assessment_id FROM read_parquet('${parquetUri("assessed.parquet")}') WHERE id = $id LIMIT 1`, { id: sis })).getRowObjects();
+  return r.length ? num(r[0].assessment_id) : null;
 }
 
 export async function getColRecord(opts: { col?: string | null; sis?: number | null }): Promise<SpeciesSynonyms> {

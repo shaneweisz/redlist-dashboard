@@ -65,7 +65,7 @@ export interface RedListSpecies {
   match_other_names?: number | null;
   /** A match that isn't plain: the sync's sentences on it (match_note). */
   match_note?: string | null;
-  /** The Red List's authority and the synonyms the link was made from, each with its authors; on the row where there are match records. */
+  /** The Red List's authority and the synonyms the link was made from, each with its authors (assessed rows; left out when empty). */
   redlist_authority?: string | null;
   redlist_synonyms?: { name: string; authority: string | null }[];
   /** NE rows: the assessed species with a doubt it may be (flagged). */

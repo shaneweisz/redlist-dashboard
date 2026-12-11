@@ -1,9 +1,9 @@
 import type React from "react";
 
-// The Taxonomy tab's lookup for the open species: its CoL record, the Red List's names and notes, fetched lazily.
+// The Taxonomy tab's lookup for the open species: its CoL record and taxonomic notes, fetched lazily.
 export type SynInfo = { col_id: string | null; accepted_name: string | null; accepted_authorship: string | null;
-  /** Assessed species: the Red List's authority and synonyms (the sync's), and taxonomic notes (the release's narratives). */
-  redlist?: { authority: string | null; synonyms: { name: string; authority: string | null }[]; notes: string | null } | null;
+  /** Assessed species: its taxonomic notes, from the release's narratives. */
+  notes?: string | null;
   /** The lookup failed: say so rather than wait on it. */
   failed?: boolean };
 

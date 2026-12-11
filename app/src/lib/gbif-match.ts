@@ -102,7 +102,7 @@ export interface SpeciesMatch {
   /** 'flagged' also for a species with no link of its own that counts only other CoL names' records. */
   count_note?: string | null;
   match_other_names?: number | null;
-  /** The Red List's authority and the synonyms the link was made from, each with its authors; on the row where there are match records. */
+  /** The Red List's authority and the synonyms the link was made from, each with its authors (assessed rows; left out when empty). */
   redlist_authority?: string | null;
   redlist_synonyms?: { name: string; authority: string | null }[];
   /** NE rows: the assessed species with a doubt it may be (flagged). */
