@@ -8,8 +8,9 @@
  * the search is narrowed on GBIF's Red List categories but never labelled with
  * them.
  *
- * `limit=5000` asks for the whole list rather than the panel's commonest 300 —
- * the checklist page, which is about ticking off the rare ones too. Its species
+ * `limit=10000` asks for the whole list rather than the panel's commonest 300 —
+ * the checklist page, which is about ticking off the rare ones too — and
+ * `limit=5000` for the shorter list of the 100 km around it. Their species
  * come without the assessment detail (NEARBY_CHECKLIST_FIELDS): a list that long
  * is ticked off, not read into.
  *
@@ -27,7 +28,7 @@ import { creditToOwners, ownersOfSpeciesKeys } from "@/lib/data/occurrence-taxa"
 import { isPolygonWkt, GBIF_URL_BUDGET } from "@/lib/mapping/gbif-geometry";
 import {
   NEARBY_CATEGORIES,
-  NEARBY_CHECKLIST_LIMIT,
+  NEARBY_FACET_LIMIT,
   checklistFields,
   type NearbyChecklistSpecies,
   NEARBY_SCOPE_CATEGORIES,
@@ -220,7 +221,7 @@ export async function GET(request: NextRequest) {
       totalRecords: all?.count ?? 0,
       categoryRecords: faceted?.count ?? 0,
       scope,
-      species: limit === NEARBY_CHECKLIST_LIMIT ? species.map(checklistFields) : species,
+      species: limit === NEARBY_FACET_LIMIT ? species : species.map(checklistFields),
       unmatched: byKey.size - species.length,
       truncated: counts.length >= limit || tailFailed,
     };

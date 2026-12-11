@@ -16,7 +16,7 @@ import dynamic from "next/dynamic";
 import TaxaIcon from "@/components/TaxaIcon";
 import { THREATENED_CATEGORIES, normalizeCategory } from "@/config/taxa";
 import { useNearbySpeciesResult } from "@/hooks/mapping/useNearbySpeciesResult";
-import { NEARBY_SCOPE_LABELS, nearbyGbifSiteUrl, type NearbyChecklistSpecies } from "@/lib/mapping/nearby-species";
+import { NEARBY_SCOPE_LABELS, NEARBY_WIDER_LIMIT, nearbyGbifSiteUrl, type NearbyChecklistSpecies } from "@/lib/mapping/nearby-species";
 import { TOP_LEVEL_GROUPS, topLevelGroupCounts, topLevelGroupName, topLevelGroupOf } from "@/lib/mapping/explore-species";
 import { addSpecies, CHECKLIST_SORT_LABELS, checklistRows, decodeAdded, decodeSightings, defaultTitle, CHECKLIST_GROUPING_LABELS, displayName, inSections, lacksTaxonomy, type ChecklistGrouping, homeScreenHref, isTouched, widerCentre, moveSighting, reorderSightings, placeFromParams, placeParams, shareHref, toggleSeen, placeSighting, type Checklist, type ChecklistSort, type ChecklistSpecies, type Fix } from "@/lib/checklist/checklist";
 import { setOwnAddress } from "./own-address";
@@ -322,6 +322,7 @@ function ChecklistPage({
     radiusKm: WIDER_KM,
     scope: place.scope,
     full: true,
+    fullLimit: NEARBY_WIDER_LIMIT,
     enabled: store !== "checking" && hasWider && !list.wider && (widerOn || wantSave || !!list.offline || query.trim().length >= 2),
   });
   const wider = useMemo(() => list.wider ?? fetchedWider.result?.species.map(slim) ?? null, [list.wider, fetchedWider.result]);

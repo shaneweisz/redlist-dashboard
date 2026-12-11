@@ -11,6 +11,7 @@ import {
   nearbyFacetUrls,
   parseListLimit,
   NEARBY_CHECKLIST_LIMIT,
+  NEARBY_WIDER_LIMIT,
   NEARBY_FACET_LIMIT,
   nearbyGbifSiteUrl,
   groupNearbyFeatures,
@@ -277,13 +278,15 @@ describe("snapRadiusKm", () => {
 });
 
 describe("checklist limit", () => {
-  it("only honours the checklist's own limit", () => {
-    expect(parseListLimit("5000")).toBe(NEARBY_CHECKLIST_LIMIT);
+  it("only honours the checklist's own two limits", () => {
+    expect(parseListLimit("10000")).toBe(NEARBY_CHECKLIST_LIMIT);
+    expect(parseListLimit("5000")).toBe(NEARBY_WIDER_LIMIT);
+    expect(parseListLimit("7500")).toBe(NEARBY_FACET_LIMIT);
     expect(parseListLimit("100000")).toBe(NEARBY_FACET_LIMIT);
     expect(parseListLimit(null)).toBe(NEARBY_FACET_LIMIT);
   });
   it("pages the facet a thousand at a time", () => {
-    const urls = nearbyFacetUrls({ lat: 0, lng: 0, radiusKm: 10, categories: null, limit: NEARBY_CHECKLIST_LIMIT }).map((u) => new URL(u).searchParams);
+    const urls = nearbyFacetUrls({ lat: 0, lng: 0, radiusKm: 10, categories: null, limit: NEARBY_WIDER_LIMIT }).map((u) => new URL(u).searchParams);
     expect(urls.map((p) => [p.get("facetOffset"), p.get("facetLimit")])).toEqual([
       [null, "1000"],
       ["1000", "1000"],
@@ -291,6 +294,7 @@ describe("checklist limit", () => {
       ["3000", "1000"],
       ["4000", "1000"],
     ]);
+    expect(nearbyFacetUrls({ lat: 0, lng: 0, radiusKm: 10, limit: NEARBY_CHECKLIST_LIMIT })).toHaveLength(10);
     expect(nearbyFacetUrls({ lat: 0, lng: 0, radiusKm: 10, limit: NEARBY_FACET_LIMIT })).toHaveLength(1);
   });
 });

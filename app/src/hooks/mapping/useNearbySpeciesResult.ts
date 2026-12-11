@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import {
   NEARBY_CHECKLIST_LIMIT,
+  type NEARBY_WIDER_LIMIT,
   type NearbyChecklistSpecies,
   type NearbyRadiusKm,
   type NearbyResult,
@@ -29,6 +30,7 @@ export function useNearbySpeciesResult<Full extends boolean = false>({
   scope,
   excludeGbifKey,
   full,
+  fullLimit = NEARBY_CHECKLIST_LIMIT,
   enabled = true,
 }: {
   lat: number;
@@ -42,12 +44,14 @@ export function useNearbySpeciesResult<Full extends boolean = false>({
    * each species then only what a checklist keeps (NearbyChecklistSpecies).
    */
   full?: Full;
+  /** How long the whole list may run: a checklist's own limit, unless it's the 100 km list beside one. */
+  fullLimit?: typeof NEARBY_CHECKLIST_LIMIT | typeof NEARBY_WIDER_LIMIT;
   /** False to ask nothing (a checklist that already holds its list). */
   enabled?: boolean;
 }) {
   type Result = NearbyResult<Full extends true ? NearbyChecklistSpecies : NearbySpecies>;
   const [answer, setAnswer] = useState<{ key: string; result?: Result; error?: string } | null>(null);
-  const key = `${lat},${lng},${area ? area.wkt : radiusKm},${scope},${excludeGbifKey ?? ""},${!!full}`;
+  const key = `${lat},${lng},${area ? area.wkt : radiusKm},${scope},${excludeGbifKey ?? ""},${full ? fullLimit : ""}`;
   const wkt = area?.wkt;
 
   useEffect(() => {
@@ -66,7 +70,7 @@ export function useNearbySpeciesResult<Full extends boolean = false>({
       else params.set("radiusKm", String(radiusKm));
       if (scope !== "threatened") params.set("scope", scope);
       if (excludeGbifKey) params.set("exclude", excludeGbifKey);
-      if (full) params.set("limit", String(NEARBY_CHECKLIST_LIMIT));
+      if (full) params.set("limit", String(fullLimit));
       fetch(`/api/nearby-species?${params}`, { signal: controller.signal })
         .then(async (r) => {
           const body = await r.json();
@@ -84,7 +88,7 @@ export function useNearbySpeciesResult<Full extends boolean = false>({
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [lat, lng, radiusKm, wkt, scope, excludeGbifKey, full, enabled, key]);
+  }, [lat, lng, radiusKm, wkt, scope, excludeGbifKey, full, fullLimit, enabled, key]);
 
   return {
     loading: answer?.key !== key,
