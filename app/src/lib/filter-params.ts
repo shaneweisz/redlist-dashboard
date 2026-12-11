@@ -144,12 +144,13 @@ const roundTriage = (v: number) => Math.round(v * 1000) / 1000;
 export type ThreatsScope = "threatened" | "all";
 
 /** Columns the species table can be sorted by. */
-// openalexWorks/bhlWorks: the Not Evaluated table's Literature columns.
+// openalexWorks/bhlWorks: the Literature columns (the Not Evaluated list's,
+// and the wide list's); trend: the wide list's population trend.
 export type SortField = "year" | "category" | "totalGbif" | "newGbif" | "pctNewGbif" | "describedYear"
-  | "openalexWorks" | "bhlWorks";
+  | "openalexWorks" | "bhlWorks" | "trend";
 
 const SORT_FIELDS: SortField[] = ["year", "category", "totalGbif", "newGbif", "pctNewGbif", "describedYear",
-  "openalexWorks", "bhlWorks"];
+  "openalexWorks", "bhlWorks", "trend"];
 
 /** Narrow a raw `sort=`/`sort2=` param to a SortField, or null if unrecognised. */
 function parseSortField(raw: string | null): SortField | null {

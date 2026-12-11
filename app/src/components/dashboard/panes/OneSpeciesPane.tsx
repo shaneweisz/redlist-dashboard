@@ -8,6 +8,8 @@ import { speciesRowFacts } from "@/lib/dashboard/values";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { SpeciesDetail } from "@/components/dashboard/SpeciesDetail";
 import { Spinner } from "@/components/dashboard/parts";
+import PhotoCredit from "@/components/PhotoCredit";
+import TaxaIcon from "@/components/TaxaIcon";
 
 const BUTTON = "px-2 py-1 text-xs font-medium rounded-md border border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-40 disabled:hover:bg-transparent";
 
@@ -25,11 +27,12 @@ function useSpeciesStepping() {
   return { ...step, total: sortedSpecies.length, goPrevious: () => open(step.previous), goNext: () => open(step.next) };
 }
 
-/** The one-species pane's header: who it is, a way to its neighbours in the
+/** The one-species pane's header: who it is (its list photo, which opens
+ *  large on a click, its names and category), a way to its neighbours in the
  *  list, the full width, and Close. ↑ and ↓ step too, unless the keys belong to a field or
  *  the map. */
 export function OneSpeciesHeader() {
-  const { paginatedSpecies, selectedSpeciesKey, setSelectedSpeciesKey, setSpeciesWide, singlePane, sortedSpecies, speciesWide } = useDashboard();
+  const { paginatedSpecies, selectedSpeciesKey, setSelectedSpeciesKey, setSpeciesWide, singlePane, sortedSpecies, speciesDetails, speciesWide } = useDashboard();
   const { index, total, previous, next, goPrevious, goNext } = useSpeciesStepping();
   const s = paginatedSpecies.find((p) => p.species_key === selectedSpeciesKey) ?? sortedSpecies.find((p) => p.species_key === selectedSpeciesKey);
   useEffect(() => {
@@ -48,6 +51,21 @@ export function OneSpeciesHeader() {
   });
   return (
     <header className="shrink-0 flex flex-wrap items-center gap-x-2 gap-y-1 min-h-11 px-3 py-1.5 border-b border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900">
+      {s && (() => {
+        const image = speciesDetails[s.species_key]?.inatDefaultImage;
+        if (image === undefined) return <span className="w-7 h-7 shrink-0 rounded bg-zinc-100 dark:bg-zinc-800" />;
+        if (!image?.squareUrl) return (
+          <span className="w-7 h-7 shrink-0 rounded bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center text-zinc-400">
+            <TaxaIcon taxonId={s.taxon_id || "all"} size={14} />
+          </span>
+        );
+        return (
+          <PhotoCredit credit={image.attribution} className="shrink-0" expandSrc={image.mediumUrl || image.squareUrl}
+            caption={<><i>{s.scientific_name}</i>{s.common_name ? ` · ${s.common_name}` : ""}</>}>
+            <img src={image.squareUrl} alt="" data-species-header-photo className="block w-7 h-7 object-cover rounded hover:ring-2 hover:ring-red-400" />
+          </PhotoCredit>
+        );
+      })()}
       <div className="min-w-0 flex items-baseline gap-2">
         <h2 className="min-w-0 truncate text-sm font-semibold italic text-zinc-900 dark:text-zinc-100">{s?.scientific_name ?? "Species"}</h2>
         {s?.common_name && <span className="min-w-0 truncate text-xs text-zinc-500 dark:text-zinc-400">{s.common_name}</span>}

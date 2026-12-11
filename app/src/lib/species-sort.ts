@@ -26,6 +26,8 @@ function dateMs(date: string | null | undefined): number {
   if (t === undefined) { t = new Date(date).getTime(); dateMsCache.set(date, t); }
   return t;
 }
+/** Population trend, worst last so a descending sort puts declines first. */
+const TREND_ORDER: Record<string, number> = { Unknown: 0, Increasing: 1, Stable: 2, Decreasing: 3 };
 export function compareBy(field: SortField, a: Species, b: Species): number {
   switch (field) {
     case "year":
@@ -48,5 +50,7 @@ export function compareBy(field: SortField, a: Species, b: Species): number {
       return (a.openalex_works ?? -1) - (b.openalex_works ?? -1);
     case "bhlWorks":
       return (a.bhl_works ?? -1) - (b.bhl_works ?? -1);
+    case "trend":
+      return (TREND_ORDER[a.population_trend ?? ""] ?? -1) - (TREND_ORDER[b.population_trend ?? ""] ?? -1);
   }
 }

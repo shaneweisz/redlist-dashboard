@@ -15,13 +15,14 @@ import { SpeciesRow } from "@/components/dashboard/SpeciesRow";
 
 /** The species list, filling the species pane: a list's columns (the
  *  two-line date, the GBIF total and the records since the assessment,
- *  abbreviated; % New is the scatter's to show) under sortable headings, the name filter beside its
+ *  abbreviated; with the list given the width, the criteria, trend, % New
+ *  and the literature counts too) under sortable headings, the name filter beside its
  *  column's heading, and a footer with the pager. The open species is marked
  *  in the list and shown in a pane of its own. */
 export function SpeciesTable() {
   const {
     PAGE_SIZE, assessedSpecies, currentPage,
-    gbifRecordMode, handleSearch, handleSort, isNewAssessments, pageSize, paginatedSpecies,
+    gbifRecordMode, handleSearch, handleSort, isNewAssessments, listWide, pageSize, paginatedSpecies,
     pinnedSpecies, searchFilter, setCurrentPage, setGbifRecordMode, setPageSize, setShowOnlyStarred,
     showOnlyStarred, singleSpeciesPreview, sortDirection, sortDirection2,
     sortField, sortField2, speciesLoading, totalFiltered, totalPages,
@@ -47,7 +48,10 @@ export function SpeciesTable() {
       </span>
     );
   };
-  const columns = 6;
+  // The wide list's extra columns, for assessed species (the Not Evaluated
+  // list has its literature counts already, and no assessment to measure).
+  const wide = listWide && !isNewAssessments;
+  const columns = wide ? 11 : 6;
   const PAGE_BUTTON = "inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md border border-zinc-300 dark:border-zinc-600 bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-40 disabled:hover:bg-white dark:disabled:hover:bg-zinc-900";
   const TH = "py-1.5 cursor-pointer hover:text-zinc-900 dark:hover:text-zinc-100 whitespace-nowrap";
   return (
@@ -59,8 +63,10 @@ export function SpeciesTable() {
             <colgroup>
               <col className="w-8" /><col />
               {!isNewAssessments && <col className="w-12" />}
+              {wide && <><col className="w-28" /><col className="w-14" /></>}
               <col className="w-16" /><col className="w-16" />
               {!isNewAssessments && <col className="w-14" />}
+              {wide && <><col className="w-16" /><col className="w-20" /><col className="w-16" /></>}
               {isNewAssessments && <><col className="w-20" /><col className="w-16" /></>}
             </colgroup>
             {/* The star heading is its Starred toggle, once anything is starred. */}
@@ -103,6 +109,12 @@ export function SpeciesTable() {
                     Cat. <SortIndicator field="category" />
                   </th>
                 )}
+                {wide && (<>
+                  <th className="px-1 py-1.5 text-left whitespace-nowrap" title="The criteria the category was assessed under">Criteria</th>
+                  <th className={`px-1 text-center ${TH}`} title="Population trend: sort" onClick={(e) => handleSort("trend", e)}>
+                    Trend <SortIndicator field="trend" />
+                  </th>
+                </>)}
                 <th className={`px-1 text-right ${TH}`}
                   title={isNewAssessments ? "Sort by the year described" : "Sort by assessment date"}
                   onClick={(e) => handleSort(isNewAssessments ? "describedYear" : "year", e)}>
@@ -112,10 +124,21 @@ export function SpeciesTable() {
                   GBIF <SortIndicator field="totalGbif" />
                 </th>
                 {!isNewAssessments && (
-                  <th className={`pl-1 pr-3 text-right ${TH}`} title="GBIF records dated after the assessment date: sort" onClick={(e) => handleSort("newGbif", e)}>
+                  <th className={`${wide ? "px-1" : "pl-1 pr-3"} text-right ${TH}`} title="GBIF records dated after the assessment date: sort" onClick={(e) => handleSort("newGbif", e)}>
                     New <SortIndicator field="newGbif" />
                   </th>
                 )}
+                {wide && (<>
+                  <th className={`px-1 text-right ${TH}`} title="New records as a share of all: sort" onClick={(e) => handleSort("pctNewGbif", e)}>
+                    % New <SortIndicator field="pctNewGbif" />
+                  </th>
+                  <th className={`px-1 text-right ${TH}`} title={`${literatureColumnNote("openalex", DATA_VERSIONS.openalex)} Sort`} onClick={(e) => handleSort("openalexWorks", e)}>
+                    OpenAlex <SortIndicator field="openalexWorks" />
+                  </th>
+                  <th className={`pl-1 pr-3 text-right ${TH}`} title={`${literatureColumnNote("bhl", DATA_VERSIONS.bhl)} Sort`} onClick={(e) => handleSort("bhlWorks", e)}>
+                    BHL <SortIndicator field="bhlWorks" />
+                  </th>
+                </>)}
                 {isNewAssessments && (<>
                   <th className={`px-1 text-right ${TH}`} title={`${literatureColumnNote("openalex", DATA_VERSIONS.openalex)} Sort`} onClick={(e) => handleSort("openalexWorks", e)}>
                     OpenAlex <SortIndicator field="openalexWorks" />
