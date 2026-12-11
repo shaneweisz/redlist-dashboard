@@ -165,12 +165,13 @@ type SortDirection = "asc" | "desc";
 // selectedSubgroups still containing that exact node — a stale bd= surviving into an
 // unrelated group's view becomes inert instead of silently hiding all its species.
 // An optional `:only:id1,id2` or `:excl:id1,id2` suffix further narrows to/away-from
-// an explicit sis_taxon_id list (the "No CoL Match" / "CoL Match" split within one
-// breakdown name's Assessed count).
+// an explicit sis_taxon_id list: only in links made before #715, kept so they still
+// show the same species.
 export interface BreakdownParam {
   nodeId: string;
   rank: FilterRank;
   name: string;
+  /** Read from links made before #715 (the popover's "No 1:1 CoL Match" / "CoL Match" buckets), so they still show the same species; nothing writes them now. */
   onlyIds?: number[];
   excludeIds?: number[];
 }

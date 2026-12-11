@@ -121,8 +121,7 @@ export function DescribedInfoIcon({ nodeId, source, breakdown }: { nodeId: strin
   const popoverRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ top: 0, right: 0, maxWidth: 0, maxHeight: 0 });
-  // Species-level panel opened by clicking a count row (Assessed/Not Evaluated/CoL
-  // Match/No CoL Match) — a sibling of the popup, not nested inside it, so it can
+  // Species-level panel opened by clicking a count (Assessed / Not Evaluated) — a sibling of the popup, not nested inside it, so it can
   // sit beside rather than replace the counts view. Closes whenever the popup does.
   const [activePanel, setActivePanel] = useState<PanelRequest | null>(null);
   const [panelPos, setPanelPos] = useState({ top: 0, left: 0, maxHeight: 0 });

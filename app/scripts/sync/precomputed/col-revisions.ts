@@ -6,7 +6,7 @@
  * here"), and the species tooltip lists the split-off species.
  *
  * Built from: species/, assessment_link, app_taxa and col_split_candidates
- * (the same table the SSC view's "Likely split from" note reads), inverted:
+ * (which the occurrence panel's split-off species also read), inverted:
  * assessed parent → the Not Evaluated names carved off it, scoped to exactly
  * the NE universe the Not Evaluated list shows.
  *

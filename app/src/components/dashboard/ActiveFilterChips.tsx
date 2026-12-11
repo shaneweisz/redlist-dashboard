@@ -104,7 +104,8 @@ export function ActiveFilterChips({ omitTaxon = false }: {
         className="px-3 py-1.5 text-sm font-medium rounded-full bg-violet-100 text-violet-600 dark:bg-violet-900/30 dark:text-violet-400 flex items-center gap-1 hover:opacity-80"
       >
         {breakdownDisplayName(breakdownFilter.rank, breakdownFilter.name)}
-        {breakdownFilter.onlyIds?.length ? " — No CoL Match" : breakdownFilter.excludeIds?.length ? " — CoL Match" : ""}
+        {/* An id list comes only from links made before the popover's CoL-match buckets went (#715). */}
+        {breakdownFilter.onlyIds?.length || breakdownFilter.excludeIds?.length ? " — linked species" : ""}
         <span className="text-sm">×</span>
       </button>
     )}

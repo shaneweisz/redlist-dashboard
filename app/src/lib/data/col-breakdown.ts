@@ -26,7 +26,8 @@ export interface BreakdownQueryContext {
   conn: DuckDBConnection;
   speciesGlob: string;
   assessedPath: string;
-  /** Table of all IUCN-linked col_ids (assessed_cids at build time, ne_assessed_col_ids live). */
+  /** The col_ids an assessed species counts whole (relation is / split into: the NE list's rule);
+   *  assessed_cids at build time, ne_assessed_col_ids live. */
   assessedCidsTable: string;
 }
 
