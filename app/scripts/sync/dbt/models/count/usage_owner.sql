@@ -12,6 +12,9 @@
  *                   col_taxon_id), for an assessed species
  *   col_id          the unassessed CoL species its records count for, else NULL
  *
+ * What a link row counts is its relation: is and split into the whole CoL
+ * species, part of only the records under its own name, any other nothing.
+ *
  * Decisions, in order (the first that applies decides):
  * The rule is docs/specs/matching.md's "Counting and the NE list".
  *
@@ -34,7 +37,7 @@
 
 -- 1. What each lumped species owns.
 WITH RECURSIVE down(sis, root, usage_key, depth) AS (
-  SELECT sis_taxon_id, col_taxon_id, col_taxon_id, 0 FROM {{ source('link', 'assessment_link') }} WHERE counts = 'only records under its own name'
+  SELECT sis_taxon_id, col_taxon_id, col_taxon_id, 0 FROM {{ source('link', 'assessment_link') }} WHERE relation = 'part of'
   UNION ALL
   SELECT d.sis, d.root, t.col_id, d.depth + 1 FROM down d JOIN {{ source('sources', 'taxa') }} t ON t.parent_id = d.usage_key WHERE d.depth < 3
 ),
@@ -50,7 +53,7 @@ SELECT usage_key, sis AS sis_taxon_id, root AS link_usage_id, NULL::VARCHAR AS c
 UNION ALL
 -- 2. A species' usages, for the assessed species whose own row it is.
 SELECT t.col_id, l.sis_taxon_id, l.col_taxon_id, NULL
-FROM taxa t JOIN link l ON l.col_taxon_id = t.species_id AND l.counts = 'the whole CoL species'
+FROM taxa t JOIN link l ON l.col_taxon_id = t.species_id AND l.relation IN ('is', 'split into')
 WHERE t.col_id NOT IN (SELECT usage_key FROM lumped)
 UNION ALL
 -- 3. A species no link row names: its own.

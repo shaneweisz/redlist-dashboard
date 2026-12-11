@@ -56,7 +56,32 @@ export interface Release {
   byId(id: string): ColRecord | undefined;
   /** CoL species id → the assessed species whose steps count it whole (pass 1 of selectAll). */
   wholeBySteps: Map<string, Set<number>>;
+  /** Rules switched off, for the ablation (checks/ablation.ts) only: a sync never sets it. */
+  without?: ReadonlySet<Rule>;
 }
+
+/**
+ * The rules the ablation can switch off one at a time, to measure what each
+ * changes (npm run sync:ablation). Each names the spec section it is from, and
+ * what happens without it.
+ */
+export const RULES = {
+  "lineage": "Name tests, agrees with the lineage: a record in another kingdom or phylum is a candidate too",
+  "copies": "Candidates and groups, copies: groups join only by leading to one CoL species",
+  "citation": "Steps: the citation picks nothing; the matcher's answer's group is taken, or every group if it gave none",
+  "ambiguous is part of": "Relations 1: an ambiguous synonym is treated as any other record",
+  "CoL respelling": "Relations 2: a synonym that only respells its accepted name is treated as any other synonym",
+  "assessed separately": "Relations 2, 3 and synonym records: a CoL species bearing another assessed name is not refused",
+  "synonyms": "Synonym records: the Red List's synonyms add no records",
+  "qualified synonym authors": "Synonym records: a synonym cited auct., non, sensu or pro parte is used like any other",
+  "matching synonym authors": "Synonym records: records whose authors match aren't preferred to ones merely not contradicted",
+  "split into": "Synonym records, relation 2: a synonym CoL holds as its own species adds nothing",
+  "filed elsewhere": "Synonym records, relation 3: a synonym filed under a species the steps don't reach adds nothing",
+  "infraspecific root": "Counting 1: a part-of synonym counts from itself, never from the infraspecific it is filed under",
+  "doubt loses a clash": "Counting, two species claiming one taxon: having doubts doesn't decide it",
+  "written name wins a clash": "Counting, two species claiming one taxon: the name as written doesn't decide it",
+} as const;
+export type Rule = keyof typeof RULES;
 
 export type Relation = "is" | "part of" | "split into" | "refused";
 export type Basis = "matcher" | "citation" | "synonym";
@@ -100,9 +125,10 @@ const qualifiedAuthor = (a: string) => QUALIFIED_CITATION.test(a) || PRO_PARTE.t
 const phylumKey = (p: string | null) => { const x = (p ?? "").toLowerCase(); return x === "heterokontophyta" ? "ochrophyta" : x; };
 
 /** Agrees with the lineage: speciesOf exists, and its kingdom and phylum equal the Red List's, a missing one agreeing. */
-export function agreesWithLineage(r: ColRecord, sp: Pick<SpeciesInput, "kingdom" | "phylum">): boolean {
+export function agreesWithLineage(r: ColRecord, sp: Pick<SpeciesInput, "kingdom" | "phylum">, checked = true): boolean {
   const s = r.species;
   if (!s) return false;
+  if (!checked) return true;
   const kingdomOk = !s.kingdom || !sp.kingdom || s.kingdom.toLowerCase() === sp.kingdom.toLowerCase();
   const phylumOk = !s.phylum || !sp.phylum || phylumKey(s.phylum) === phylumKey(sp.phylum);
   return kingdomOk && phylumOk;
@@ -117,10 +143,11 @@ const speciesName = (s: ColSpecies): TaxonName => ({ scientificName: s.name, aut
 export function select(sp: SpeciesInput, release: Release): Selection {
   const citation = citationOf(sp.authority);
   const me: TaxonName = { scientificName: sp.name, authorship: citation };
-  const anotherAssessed = (n: string | null | undefined) => !!n && !sameName(n, sp.name) && release.assessedNames.has(sameNameKey(n));
+  const on = (rule: Rule) => !release.without?.has(rule);
+  const anotherAssessed = (n: string | null | undefined) => on("assessed separately") && !!n && !sameName(n, sp.name) && release.assessedNames.has(sameNameKey(n));
   const res: Selection = { sis: sp.sis, step: 3, reason: null, doubts: [], selected: [], groups: 0, untakenSpecies: [] };
 
-  const cands = candidates(sp);
+  const cands = candidates(sp, on("lineage"));
 
   // 1. Informal or qualified name.
   if (INFORMAL_NAME.test(sp.name) || (citation && QUALIFIED_CITATION.test(citation))) {
@@ -136,14 +163,14 @@ export function select(sp: SpeciesInput, release: Release): Selection {
     res.step = 2; res.reason = "no candidate";
   } else {
     // Groups: candidates with the same speciesOf, joined through copies.
-    const groupOf = groups(cands, cmp);
+    const groupOf = groups(cands, cmp, on("copies"));
     const G = (r: ColRecord) => groupOf.get(r)!;
     const all = [...new Set(cands.map(G))];
     res.groups = all.length;
-    const M = all.filter((g) => cands.some((r) => G(r) === g && cmp(r) === "same"));
+    const M = on("citation") ? all.filter((g) => cands.some((r) => G(r) === g && cmp(r) === "same")) : [];
     const answer = sp.match?.answer ? cands.find((r) => r.id === sp.match!.answer!.id) ?? null : null;
     const A = answer ? G(answer) : null;
-    const contradicted = answer ? cmp(answer) === "other" : false;
+    const contradicted = on("citation") && answer ? cmp(answer) === "other" : false;
 
     let chosen: number[];
     const step3 = new Set(M);
@@ -151,7 +178,7 @@ export function select(sp: SpeciesInput, release: Release): Selection {
     if (step3.size > 0) { chosen = [...step3]; res.step = 3; }
     else if (A !== null) { chosen = [A]; res.step = 4; }
     else {
-      const notOther = all.filter((g) => cands.some((r) => G(r) === g && cmp(r) !== "other"));
+      const notOther = on("citation") ? all.filter((g) => cands.some((r) => G(r) === g && cmp(r) !== "other")) : [];
       chosen = notOther.length ? notOther : all;
       res.step = 5;
     }
@@ -166,8 +193,8 @@ export function select(sp: SpeciesInput, release: Release): Selection {
     for (const r of taken) {
       const s = r.species!;
       let relation: Relation, step: RelationStep;
-      if (r.status === "AMBIGUOUS_SYNONYM") { relation = "part of"; step = 1; }
-      else if (r.status === "SYNONYM" && isCoLRespelling(named(r), speciesName(s)) && !anotherAssessed(s.name)) { relation = "is"; step = 2; }
+      if (r.status === "AMBIGUOUS_SYNONYM" && on("ambiguous is part of")) { relation = "part of"; step = 1; }
+      else if (on("CoL respelling") && r.status === "SYNONYM" && isCoLRespelling(named(r), speciesName(s)) && !anotherAssessed(s.name)) { relation = "is"; step = 2; }
       else if (sameOrganism(me, speciesName(s)) || (orthographicallySame(sp.name, r.name) && sameOrganism(named(r), speciesName(s)))) {
         relation = anotherAssessed(s.name) ? "refused" : "is"; step = 3;
       } else if (sameOrganism(me, named(r)) || orthographicallySame(sp.name, r.name)) { relation = "part of"; step = 4; }
@@ -187,7 +214,7 @@ export function select(sp: SpeciesInput, release: Release): Selection {
     if (taken.every((r) => relationOf.get(r) === "refused")) d.push("counts nothing");
   }
 
-  synonymRecords(sp, res, taken, relationOf, release, citation, anotherAssessed);
+  if (on("synonyms")) synonymRecords(sp, res, taken, relationOf, release, citation, anotherAssessed);
   return res;
 }
 
@@ -196,14 +223,14 @@ export function select(sp: SpeciesInput, release: Release): Selection {
  * MISAPPLIED, that agree with the lineage and have the same name as `name` or
  * the answer, or are orthographicallySame as `name`.
  */
-export function candidates(sp: SpeciesInput): ColRecord[] {
+export function candidates(sp: SpeciesInput, lineage = true): ColRecord[] {
   if (!sp.match) return [];
   const seen = new Set<string>();
   const out: ColRecord[] = [];
   for (const r of [...(sp.match.answer ? [sp.match.answer] : []), ...sp.match.alternatives]) {
     if (seen.has(r.id)) continue;
     seen.add(r.id);
-    if (r.rank !== "SPECIES" || r.status === "MISAPPLIED" || !agreesWithLineage(r, sp)) continue;
+    if (r.rank !== "SPECIES" || r.status === "MISAPPLIED" || !agreesWithLineage(r, sp, lineage)) continue;
     if (sameName(r.name, sp.name) || (sp.match.answerName && sameName(r.name, sp.match.answerName)) || orthographicallySame(sp.name, r.name)) out.push(r);
   }
   return out;
@@ -229,12 +256,12 @@ export function copies(a: ColRecord, b: ColRecord): boolean {
  * both accepted or provisional in one known class and don't compare `other`.
  * Returns each candidate's group number.
  */
-function groups(cands: ColRecord[], cmp: (r: ColRecord) => string): Map<ColRecord, number> {
+function groups(cands: ColRecord[], cmp: (r: ColRecord) => string, join = true): Map<ColRecord, number> {
   const index = new Map<string, number>();
   const parent: number[] = [];
   for (const r of cands) if (!index.has(r.species!.id)) { index.set(r.species!.id, parent.length); parent.push(parent.length); }
   const find = (x: number): number => (parent[x] === x ? x : (parent[x] = find(parent[x])));
-  for (let i = 0; i < cands.length; i++) for (let j = i + 1; j < cands.length; j++) {
+  for (let i = 0; join && i < cands.length; i++) for (let j = i + 1; j < cands.length; j++) {
     const a = cands[i], b = cands[j];
     if (a.species!.id === b.species!.id || cmp(a) === "other" || cmp(b) === "other") continue;
     if (copies(a, b)) parent[find(index.get(a.species!.id)!)] = find(index.get(b.species!.id)!);
@@ -253,24 +280,25 @@ function groups(cands: ColRecord[], cmp: (r: ColRecord) => string): Map<ColRecor
 function synonymRecords(sp: SpeciesInput, res: Selection, taken: ColRecord[], relationOf: Map<ColRecord, Relation>, release: Release,
   citation: string | null, anotherAssessed: (n: string | null | undefined) => boolean): void {
   const me: TaxonName = { scientificName: sp.name, authorship: citation };
+  const on = (rule: Rule) => !release.without?.has(rule);
   const stepSpecies = new Set(taken.map((r) => r.species!.id));
   const takenIds = new Set(res.selected.map((x) => x.record.id));
   const whole = new Set(taken.filter((r) => relationOf.get(r) === "is").map((r) => r.species!.id));
   let splitUnclear = false, filedElsewhere = false;
 
   for (const syn of sp.synonyms) {
-    const unqualified = syn.authors.filter((a) => !qualifiedAuthor(a));
+    const unqualified = on("qualified synonym authors") ? syn.authors.filter((a) => !qualifiedAuthor(a)) : syn.authors;
     if (syn.authors.length > 0 && unqualified.length === 0) continue;
     const order = (r: ColRecord) => (acceptedOrProvisional(r) ? 0 : 1);
     const pool = release.recordsNamed(syn.name)
       .filter((r) => r.rank === "SPECIES" && r.status !== "MISAPPLIED")
       .sort((a, b) => order(a) - order(b) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-    let eligible = pool.filter((r) => agreesWithLineage(r, sp) && !takenIds.has(r.id) && !whole.has(r.species!.id)
+    let eligible = pool.filter((r) => agreesWithLineage(r, sp, on("lineage")) && !takenIds.has(r.id) && !whole.has(r.species!.id)
       && (unqualified.length === 0 || unqualified.some((a) => compareAuthors(a, r.authorship) !== "other")));
     const sameAuthors = (r: ColRecord) => unqualified.some((a) => compareAuthors(a, r.authorship) === "same");
     // Matching records win over ones merely not contradicted, as in the steps; their copies come along.
     const matching = eligible.filter(sameAuthors);
-    if (matching.length > 0) eligible = eligible.filter((r) => sameAuthors(r) || matching.some((m) => copies(m, r)));
+    if (matching.length > 0 && on("matching synonym authors")) eligible = eligible.filter((r) => sameAuthors(r) || matching.some((m) => copies(m, r)));
 
     for (const r of eligible) {
       if (takenIds.has(r.id) || whole.has(r.species!.id)) continue;
@@ -279,9 +307,10 @@ function synonymRecords(sp: SpeciesInput, res: Selection, taken: ColRecord[], re
       let relation: Relation, step: RelationStep;
       if (sameOrganism(me, speciesName(s)) && ((isS && compareAuthors(citation, s.authorship) !== "other")
           || (r.status === "SYNONYM" && compareAuthors(citation, s.authorship) === "same"))) { relation = "is"; step = 1; }
-      else if (isS) { relation = "split into"; step = 2; }
+      else if (isS) { if (!on("split into")) continue; relation = "split into"; step = 2; }
       else if (stepSpecies.has(s.id)) { relation = "part of"; step = "3s"; }
       else {
+        if (!on("filed elsewhere")) continue;
         // s is another species the steps don't reach: the record counts only its own name, if no other assessed species has s.
         const otherWhole = [...(release.wholeBySteps.get(s.id) ?? [])].some((x) => x !== sp.sis);
         if (anotherAssessed(s.name) || otherWhole) continue;

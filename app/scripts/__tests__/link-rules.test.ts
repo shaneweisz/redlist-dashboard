@@ -4,16 +4,15 @@
  * docs/specs/matching.md, "Counting and the NE list", says which.
  */
 import { describe, it, expect } from "vitest";
-import { oneOwnerPerUsage, type LinkRow } from "../sync/link/rules";
+import { countsRecords, oneOwnerPerUsage, type LinkRow } from "../sync/link/rules";
 
 const row = (sis: number, taxon: string, over: Partial<LinkRow> = {}): LinkRow => ({
   sis_taxon_id: sis, role: "primary", col_species_id: taxon, col_taxon_id: taxon, relation: "is", method: "accepted", basis: "matcher",
-  step: 3, doubts: null, match_reason: null, col_treatment: null, match_description: null,
-  counted: true, ...over,
+  step: 3, doubts: null, match_reason: null, col_treatment: null, match_description: null, ...over,
 });
 const owner = (links: LinkRow[], flagged: number[] = [], exact: number[] = []) => {
   oneOwnerPerUsage(links, new Set(flagged), new Set(exact));
-  return links.filter((l) => l.counted).map((l) => l.sis_taxon_id);
+  return links.filter((l) => countsRecords(l.relation)).map((l) => l.sis_taxon_id);
 };
 
 describe("oneOwnerPerUsage", () => {
@@ -33,10 +32,10 @@ describe("oneOwnerPerUsage", () => {
   it("then the lower SIS id; the loser becomes a duplicate that counts nothing", () => {
     const links = [row(2, "A"), row(1, "A")];
     expect(owner(links)).toEqual([1]);
-    expect(links[0]).toMatchObject({ relation: "duplicate", counted: false });
+    expect(links[0].relation).toBe("duplicate");
   });
   it("leaves rows that count nothing, and different records, alone", () => {
-    const links = [row(1, "A"), row(2, "A", { relation: "refused", counted: false }), row(3, "B")];
+    const links = [row(1, "A"), row(2, "A", { relation: "refused" }), row(3, "B")];
     expect(owner(links)).toEqual([1, 3]);
     expect(links[1].relation).toBe("refused");
   });

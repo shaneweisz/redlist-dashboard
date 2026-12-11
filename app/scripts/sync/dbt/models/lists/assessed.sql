@@ -17,23 +17,15 @@
  *                            no records are counted; 'flagged' when the species
  *                            has doubts (match_doubts), or counts only other CoL
  *                            names; else NULL
- *   match_reason             how its CoL name was found (assessment_link's primary
- *                            row): exact, unique | … | no candidate | …
  *   match_doubts             its doubts, ';'-joined (docs/specs/matching.md); NULL when none
- *   match_counts             what its link counts: the whole CoL species | only
- *                            records under its own name | nothing
- *   match_note, match_records  for a match that isn't plain: how it was matched or why
- *                            it is in doubt, in sentences, and the CoL
+ *   match_records            for a match that isn't plain: the CoL
  *                            records it is about (JSON: id, name, authorship, status,
  *                            species, role), from assessment_link, plus each counted
  *                            record's share of the all-records count (records), and
  *                            the CoL species holding the rest of the count, if any
  *   redlist_authority, redlist_synonyms
  *                            the Red List's authority and its listed synonyms
- *                            (';'-joined), where there is a match note
- *   match_treatment          what CoL makes of the record it is linked through, when
- *                            not 'accepted': synonym, other name (renamed) | synonym,
- *                            other spelling | lumped, …
+ *                            (';'-joined), where there are match records
  *   match_other_names        how many other CoL names' records count for it too
  *                            (covered rows that count), 0 when none
  *   match_case               how CoL holds it, in one word, from the link's primary
@@ -115,12 +107,10 @@ SELECT latest.sis_taxon_id AS id, latest.scientific_name,
        -- A species with no link of its own can still count other CoL names' records (a Red List synonym CoL holds as a species): that count is shown, flagged.
        CASE WHEN link.col_species_id IS NULL AND other.n IS NULL THEN 'unlinked'
             WHEN link.col_species_id IS NULL OR link.doubts IS NOT NULL THEN 'flagged' END AS count_note,
-       link.match_reason, link.counts AS match_counts, link.doubts AS match_doubts,
-       link.match_note, mr.records AS match_records,
-       -- Shown beside a match note (the panel's Red List line); not needed otherwise.
-       CASE WHEN link.match_note IS NOT NULL THEN latest.authority END AS redlist_authority,
-       CASE WHEN link.match_note IS NOT NULL THEN array_to_string([regexp_replace(trim(x.name), '\s+', ' ', 'g') FOR x IN latest.synonyms], ';') END AS redlist_synonyms,
-       CASE WHEN link.col_treatment <> 'accepted' THEN link.col_treatment END AS match_treatment,
+       link.doubts AS match_doubts, mr.records AS match_records,
+       -- Shown beside the match records (the panel's Red List line); not needed otherwise.
+       CASE WHEN link.match_records IS NOT NULL THEN latest.authority END AS redlist_authority,
+       CASE WHEN link.match_records IS NOT NULL THEN array_to_string([regexp_replace(trim(x.name), '\s+', ' ', 'g') FOR x IN latest.synonyms], ';') END AS redlist_synonyms,
        coalesce(other.n, 0)::INTEGER AS match_other_names,
        link.match_case,
        coalesce(gbif.georef, 0) AS gbif_georeferenced_records_count,
@@ -152,7 +142,7 @@ LEFT JOIN {{ ref('paper_counts') }} {{ src }} ON {{ src }}.source = '{{ src }}' 
 {%- endfor %}
 LEFT JOIN {{ source('link', 'assessment_link') }} link ON link.sis_taxon_id = latest.sis_taxon_id AND link.role = 'primary'
 LEFT JOIN match_records mr ON mr.sis = latest.sis_taxon_id
-LEFT JOIN (SELECT sis_taxon_id, count(*) AS n FROM {{ source('link', 'assessment_link') }} WHERE role = 'covered' AND counted GROUP BY 1) other
+LEFT JOIN (SELECT sis_taxon_id, count(*) AS n FROM {{ source('link', 'assessment_link') }} WHERE role = 'covered' AND relation IN ('is', 'split into', 'part of') GROUP BY 1) other
   ON other.sis_taxon_id = latest.sis_taxon_id
 LEFT JOIN (SELECT sis_taxon_id, count(*) AS n FROM {{ ref('assessment_history') }} GROUP BY 1) history
   ON history.sis_taxon_id = latest.sis_taxon_id

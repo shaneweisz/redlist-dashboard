@@ -40,15 +40,15 @@ occ AS (SELECT * FROM {{ source('sources', 'occurrences') }}),
 
 -- Per assessed species and link row: its usages' records, in total and since the assessment.
 link_rows AS (
-  SELECT o.sis_taxon_id AS sis, o.link_usage_id AS usage_id, any_value(l.counts) AS counts, any_value(l.relation) AS relation,
+  SELECT o.sis_taxon_id AS sis, o.link_usage_id AS usage_id, any_value(l.relation) AS relation,
          CAST(any_value(a.assessment_date) AS DATE) AS assessed_on
   FROM owner o
-  JOIN {{ source('link', 'assessment_link') }} l ON l.sis_taxon_id = o.sis_taxon_id AND l.col_taxon_id = o.link_usage_id AND l.counted
+  JOIN {{ source('link', 'assessment_link') }} l ON l.sis_taxon_id = o.sis_taxon_id AND l.col_taxon_id = o.link_usage_id AND l.relation IN ('is', 'split into', 'part of')
   JOIN {{ source('sources', 'assessments') }} a ON a.sis_taxon_id = o.sis_taxon_id AND a.is_latest
   WHERE o.sis_taxon_id IS NOT NULL GROUP BY 1, 2
 ),
 row_counts AS (
-  SELECT r.sis, r.usage_id, any_value(r.counts) AS counts, any_value(r.relation) AS relation, any_value(r.assessed_on) AS assessed_on,
+  SELECT r.sis, r.usage_id, any_value(r.relation) AS relation, any_value(r.assessed_on) AS assessed_on,
          coalesce(sum(c.n) FILTER (c.georef), 0)::BIGINT AS georef,
          coalesce(sum(c.n), 0)::BIGINT AS all_records,
          coalesce(sum(c.n) FILTER (c.georef AND ({{ since_assessment("c", "r.assessed_on", today) }})), 0)::BIGINT AS georef_since,

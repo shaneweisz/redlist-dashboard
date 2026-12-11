@@ -55,6 +55,7 @@
  */
 import { lit, openDuckDB } from "../sql";
 import { output, parquet, type Tables } from "../paths";
+import { countsLabelSql } from "../link/rules";
 
 export interface Releases { redlist: string; colXr: string }
 
@@ -85,8 +86,9 @@ export async function buildReviewLinks(T: Tables, releases: Releases): Promise<n
              l.role, ${lit(releases.colXr)} AS col_xr,
              l.col_taxon_id, tx.scientific_name AS col_taxon_name, tx.authorship AS col_taxon_authorship, tx.rank AS col_taxon_rank, tx.status AS col_taxon_status,
              l.col_species_id, sp.scientific_name AS col_species_name, sp.authorship AS col_species_authorship, sp.described_year AS col_described_year,
-             l.counts, l.relation, l.step, l.doubts, l.method, l.basis, l.match_reason, l.col_treatment, l.match_description, l.counted,
-             CASE WHEN l.counted THEN c.records END AS records, CASE WHEN l.counted THEN c.georeferenced_records END AS georeferenced_records,
+             ${countsLabelSql("l.relation")} AS counts, l.relation, l.step, l.doubts, l.method, l.basis, l.match_reason, l.col_treatment, l.match_description,
+             CASE WHEN l.relation IN ('is', 'split into', 'part of') THEN c.records END AS records,
+             CASE WHEN l.relation IN ('is', 'split into', 'part of') THEN c.georeferenced_records END AS georeferenced_records,
              CASE WHEN l.role = 'primary' THEN m.matcher_version END AS matcher_version,
              CASE WHEN l.role = 'primary' THEN m.matcher_col_id END AS matcher_col_id,
              CASE WHEN l.role = 'primary' THEN m.matcher_name END AS matcher_name,

@@ -426,8 +426,9 @@ Each is a fixture case, as CoL holds it in COL26.10 XR. "Taken" is the records a
   records under each usage instead, and writes every species' record count
   from *Counting and the NE list*, compared with the sync's. Run after a
   change to these rules or a release move; a disagreement is a gap here, a
-  bug there, or an unstated rule.
-- **One counting rule** (`npm run sync:owners-check`): the counting rebuild
-  check counts with `count/owners.ts`, a copy of `usage_owner.sql`'s rule, so
-  the two are compared on a whole build and must give every CoL usage the
-  same owner.
+  bug there, or an unstated rule. The counts it is compared with are the
+  sync's own models (`usage_owner`, `record_counts`) run over that selection,
+  so the counting rule is written once.
+- **Ablation** (`npm run sync:ablation`): each rule switched off alone, and
+  the species, records and Not Evaluated species that move. It says what a
+  rule decides today, not whether it is right.

@@ -17,6 +17,7 @@ import * as fs from "fs";
 import * as path from "path";
 import { BUILD_DIR, tables } from "./paths";
 import { openDuckDB, rows, lit } from "./sql";
+import { countsLabel } from "./link/rules";
 import { syncPath } from "../../src/lib/data/sync-layout";
 
 type Score = { name: number | null; authorship: number | null; classification: number | null; rank: number | null; status: number | null; total: number | null } | null;
@@ -79,21 +80,21 @@ export async function trace(query: string, buildDir = BUILD_DIR): Promise<string
 
   // ── 2. The selection
   say(); say("2. The selection");
-  const links = await rows<{ role: string; counts: string; method: string; basis: string | null; match_reason: string | null; relation: string; step: number | null; doubts: string | null;
-    col_treatment: string | null; match_description: string | null; counted: boolean;
+  const links = await rows<{ role: string; method: string; basis: string | null; match_reason: string | null; relation: string; step: number | null; doubts: string | null;
+    col_treatment: string | null; match_description: string | null;
     taxon: string | null; taxon_rank: string | null; taxon_status: string | null; species: string | null; col_taxon_id: string | null; col_species_id: string | null }>(conn, `
-    SELECT l.role, l.counts, l.method, l.basis, l.match_reason, l.relation, l.step, l.doubts, l.col_treatment, l.match_description, l.counted, l.col_taxon_id, l.col_species_id,
+    SELECT l.role, l.method, l.basis, l.match_reason, l.relation, l.step, l.doubts, l.col_treatment, l.match_description, l.col_taxon_id, l.col_species_id,
            t.scientific_name || coalesce(' ' || t.authorship, '') AS taxon, t.rank AS taxon_rank, t.status AS taxon_status,
            c.scientific_name || coalesce(' ' || c.authorship, '') AS species
     FROM ${pq(T.link)} l LEFT JOIN ${pq(T.taxa)} t ON t.col_id = l.col_taxon_id LEFT JOIN ${pq(T.taxa)} c ON c.col_id = l.col_species_id
-    WHERE l.sis_taxon_id = ${s.sis} ORDER BY l.role DESC, l.counted DESC, l.col_species_id`);
+    WHERE l.sis_taxon_id = ${s.sis} ORDER BY l.role DESC, l.relation IN ('is', 'split into', 'part of') DESC, l.col_species_id`);
   for (const l of links) {
     if (l.role === "primary") say(`  Step ${l.step ?? "?"}; doubts: ${l.doubts?.replace(/;/g, ", ") ?? "none"}`);
     const where = !l.col_species_id ? "no CoL species"
       : l.col_taxon_id && l.col_taxon_id !== l.col_species_id ? `CoL taxon ${l.taxon} [${l.col_taxon_id}, ${l.taxon_status} ${l.taxon_rank}], in species ${l.species} [${l.col_species_id}]`
       : `CoL species ${l.species} [${l.col_species_id}]`;
     say(`  ${l.role.padEnd(8)} ${where}`);
-    say(`           ${l.relation} · ${l.match_reason ?? "–"} · ${l.col_treatment ?? "–"} · counts ${l.counts} (${l.method}${l.basis ? `, by ${l.basis}` : ""})`);
+    say(`           ${l.relation} · ${l.match_reason ?? "–"} · ${l.col_treatment ?? "–"} · counts ${countsLabel(l.relation)} (${l.method}${l.basis ? `, by ${l.basis}` : ""})`);
     if (l.match_description) say(`           ${l.match_description}`);
   }
 

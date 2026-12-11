@@ -5,7 +5,7 @@ import type { LinkRow } from "../sync/link/rules";
 /** A link row with only what caseOf reads. */
 const row = (relation: LinkRow["relation"], col: string | null, over: Partial<LinkRow> = {}): LinkRow => ({
   sis_taxon_id: 1, role: "primary", col_species_id: col, col_taxon_id: col, relation, method: "accepted", basis: "matcher",
-  step: 3, doubts: null, match_reason: "exact, unique", col_treatment: "accepted", match_description: null, counted: relation !== "refused",
+  step: 3, doubts: null, match_reason: "exact, unique", col_treatment: "accepted", match_description: null,
   ...over,
 });
 const names = new Map([

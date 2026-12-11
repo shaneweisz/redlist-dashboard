@@ -148,7 +148,7 @@ export async function ownersOfSpeciesKeys(keys: readonly string[]): Promise<Map<
     SELECT l.col_species_id AS key, min(a.gbif_species_key) AS owner
     FROM read_parquet('${parquetUri("assessment_link.parquet")}') l
     JOIN read_parquet('${parquetUri("assessed.parquet")}') a ON a.id = l.sis_taxon_id
-    WHERE l.counted AND l.relation IN ('is', 'split into') AND l.col_species_id IN (${list})
+    WHERE l.relation IN ('is', 'split into') AND l.col_species_id IN (${list})
     GROUP BY 1`)).getRowObjects();
   return new Map(rows.filter((r) => r.owner != null).map((r) => [String(r.key), String(r.owner)]));
 }

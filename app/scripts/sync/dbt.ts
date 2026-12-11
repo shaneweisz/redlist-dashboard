@@ -16,7 +16,7 @@
 import * as fs from "fs";
 import * as path from "path";
 import { spawnSync } from "child_process";
-import { DUCKDB_TMP, dbtDir, output, type Tables } from "./paths";
+import { DUCKDB_TMP, dbtDir, output, tables, type Tables } from "./paths";
 import { lit, openDuckDB } from "./sql";
 
 export const DBT_DIR = path.join(__dirname, "dbt");
@@ -47,6 +47,23 @@ export function buildDbtModels(buildDir: string, select: string): void {
   const opts = { buildDir, today: new Date().toISOString().slice(0, 10), quiet: true };
   dbt(opts, ["seed"]);
   dbt(opts, ["run", "--select", ...select.split(/\s+/)]);
+}
+
+/**
+ * The counting rule over a link other than the build's (the rebuild check's, an
+ * ablation's): usage_owner and record_counts, built in `dir`, a build folder of
+ * its own that holds only that link (at tables(dir).link) and reads the sources
+ * of the build `sources` names. Returns `dir`'s tables.
+ */
+export async function countWithLink(dir: string, sources: Tables, today = new Date().toISOString().slice(0, 10)): Promise<Tables> {
+  const T = tables(dir);
+  const mine = path.dirname(T.taxa);
+  fs.rmSync(mine, { recursive: true, force: true });
+  fs.mkdirSync(path.dirname(mine), { recursive: true });
+  fs.symlinkSync(path.dirname(sources.taxa), mine, "dir");
+  runDbt({ buildDir: dir, today, select: "usage_owner record_counts", quiet: true });
+  await exportDbtTables(T, dir, ["usage_owner", "record_counts"]);
+  return T;
 }
 
 /** The environment and arguments dbt runs with for the build in `buildDir`. */

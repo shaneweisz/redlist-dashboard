@@ -44,7 +44,7 @@ notes AS (
          string_agg(DISTINCT a.scientific_name, ';' ORDER BY a.scientific_name) FILTER (l.method = 'undecided_candidate') AS may_be_assessed,
          string_agg(DISTINCT a.scientific_name || CASE WHEN l.relation = 'part of' THEN ' (part of)' ELSE ' (same name)' END, ';'
                     ORDER BY a.scientific_name || CASE WHEN l.relation = 'part of' THEN ' (part of)' ELSE ' (same name)' END)
-           FILTER ((l.relation = 'part of' AND l.counted) OR l.method = 'other_group') AS assessed_here
+           FILTER (l.relation = 'part of' OR l.method = 'other_group') AS assessed_here
   FROM {{ source('link', 'assessment_link') }} l
   JOIN {{ source('sources', 'assessments') }} a ON a.sis_taxon_id = l.sis_taxon_id AND a.is_latest
   WHERE l.col_species_id IS NOT NULL GROUP BY 1

@@ -24,8 +24,22 @@ export interface LinkRow {
   match_reason: string | null;
   col_treatment: string | null;
   match_description: string | null;
-  counted: boolean;
 }
+
+/**
+ * What a row counts follows from its relation alone, so it is not a column: is
+ * and split into count the whole CoL species, part of only the records under
+ * its own name, and refused, none and duplicate nothing.
+ */
+export const countsRecords = (relation: string) => relation === "is" || relation === "split into" || relation === "part of";
+
+/** The same, in words, for a reader (review/links.parquet, sync:trace). */
+export const countsLabel = (relation: string) => relation === "is" || relation === "split into" ? "the whole CoL species"
+  : relation === "part of" ? "only records under its own name" : "nothing";
+
+/** countsLabel as SQL over a relation column. */
+export const countsLabelSql = (relation: string) => `CASE WHEN ${relation} IN ('is', 'split into') THEN 'the whole CoL species'
+  WHEN ${relation} = 'part of' THEN 'only records under its own name' ELSE 'nothing' END`;
 
 /** A primary row in doubt: the app flags it (⚑). */
 export const isFlaggedLink = (l: Pick<LinkRow, "doubts">) => !!l.doubts;
@@ -45,7 +59,7 @@ const RELATION_ORDER: Record<string, number> = { "is": 0, "split into": 1, "part
 export function oneOwnerPerUsage(links: LinkRow[], flagged: Set<number>, exactName: Set<number>): Set<number> {
   const rank = (l: LinkRow) => [l.role === "primary" ? 0 : 1, flagged.has(l.sis_taxon_id) ? 1 : 0, RELATION_ORDER[l.relation] ?? 3,
     exactName.has(l.sis_taxon_id) ? 0 : 1, l.sis_taxon_id];
-  const claimants = links.filter((l) => l.counted && l.col_taxon_id).sort((a, b) => {
+  const claimants = links.filter((l) => countsRecords(l.relation) && l.col_taxon_id).sort((a, b) => {
     const x = rank(a), y = rank(b);
     for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] - y[i];
     return 0;
@@ -54,7 +68,6 @@ export function oneOwnerPerUsage(links: LinkRow[], flagged: Set<number>, exactNa
   const touched = new Set<number>();
   for (const l of claimants) {
     if (!owner.has(l.col_taxon_id!)) { owner.set(l.col_taxon_id!, l.sis_taxon_id); continue; }
-    l.counted = false;
     l.relation = "duplicate";
     touched.add(l.sis_taxon_id);
   }

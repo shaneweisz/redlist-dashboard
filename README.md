@@ -203,7 +203,8 @@ The data lives in a private R2 bucket rather than in the repo, so the first step
 | `npm run sync:trace -- "<species>"` | sync | Why one species is linked as it is, and what its count is made of |
 | `npm run sync:select` | sync | Print every species' selection from the build |
 | `npm run sync:lineage` | sync | Serve dbt's docs for the build: each model's SQL, tests and lineage |
-| `npm run sync:owners-check` / `sync:rebuild-check` | sync | Checks run by hand after a change to the counting or matching rules |
+| `npm run sync:rebuild-check` | sync | Check run by hand after a change to the counting or matching rules |
+| `npm run sync:ablation` | sync | Measures what each matching and counting rule changes, on a finished build |
 | `npm run sync:openalex` | sync | Read a new OpenAlex release in full (days; once per release) |
 | `npm run upload-data-to-r2` | sync | Upload `app/data/sync/` as a new timestamped sync (`sync:publish` runs it) |
 | `npm run build-narratives` / `upload-narratives-to-r2` | publish | The narrative-search parquets, once per Red List release |

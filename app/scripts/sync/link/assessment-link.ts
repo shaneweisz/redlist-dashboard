@@ -16,8 +16,9 @@
  *   col_taxon_id   where its records are counted from: the species for is and
  *                  split into; the record, or the infraspecific CoL files it
  *                  under, for part of
- *   counts         the whole CoL species | only records under its own name | nothing
- *   counted        whether the row's records count (false for refused, duplicate, candidates)
+ *                  What a row counts follows from its relation (rules.ts, countsRecords):
+ *                  is and split into the whole CoL species, part of only the records
+ *                  under its own name, the rest nothing
  *   method         the record's CoL status (accepted, provisional, synonym,
  *                  ambiguous_synonym), or for a covered row what added it
  *                  (step_record, synonym_record, undecided_candidate, other_group)
@@ -31,15 +32,16 @@
  *                  synonym, other spelling | lumped, unassessed | lumped, assessed | split;
  *                  a covered row's, the record's CoL status
  *   match_description  the row in a sentence, with names, authors and ids
- *   match_note, match_records  for a match that isn't plain: why, in sentences, and the CoL records named
+ *   match_records  for a match that isn't plain (a doubt, another spelling, a homonym the
+ *                  citation settled, a synonym, a part, or more names than one): the CoL records named
  *   match_case     on the primary row, how CoL holds the species (caseOf; docs/specs/matching.md "Cases"):
  *                  same name | different genus | renamed | lumped | split | another assessment | no match
  */
 
 import { orthographicallySame, sameName } from "./name-rules";
-import { oneOwnerPerUsage, type LinkRow } from "./rules";
-import { selectEvery, type ColRecord, type ColSpecies, type Selected, type Selection, type SpeciesInput } from "./select";
-import { loadInputs } from "./select-inputs";
+import { countsRecords, oneOwnerPerUsage, type LinkRow } from "./rules";
+import { selectEvery, type ColRecord, type ColSpecies, type Rule, type Selected, type Selection, type SpeciesInput } from "./select";
+import { loadInputs, type Inputs } from "./select-inputs";
 import { output, parquet, tables } from "../paths";
 import { lit, openDuckDB, rows, writeTable } from "../sql";
 
@@ -57,42 +59,44 @@ const status = (s: string | null) => (s ?? "").toLowerCase().replace(/_/g, " ");
 const methodOf = (r: ColRecord) => ({ ACCEPTED: "accepted", PROVISIONALLY_ACCEPTED: "provisional", SYNONYM: "synonym",
   AMBIGUOUS_SYNONYM: "ambiguous_synonym" } as Record<string, string>)[r.status] ?? status(r.status).replace(/ /g, "_");
 const fmt = (r: { name: string; authorship: string | null; id: string }) => `${r.name}${r.authorship ? ` ${r.authorship}` : ""} [${r.id}]`;
-const counts = (relation: string) => relation === "is" || relation === "split into" ? "the whole CoL species"
-  : relation === "part of" ? "only records under its own name" : "nothing";
 
 export async function buildLink(
   inputs: { taxa: string; assessments: string; matches: string; occurrences?: string },
   out: { link: string },
+  // The ablation's (checks/ablation.ts): rules switched off, and the inputs it already read. A sync passes neither.
+  ablation: { without?: ReadonlySet<Rule>; loaded?: Inputs; quiet?: boolean } = {},
 ): Promise<LinkSummary> {
+  const off = (rule: Rule) => !!ablation.without?.has(rule);
+  const log = (line: string) => { if (!ablation.quiet) console.log(line); };
   const conn = await openDuckDB();
   const T = { ...tables(), taxa: inputs.taxa, assessments: inputs.assessments, matches: inputs.matches, ...(inputs.occurrences ? { occurrences: inputs.occurrences } : {}) };
-  const loaded = await loadInputs(T, conn);
-  const selections = selectEvery(loaded.species, loaded.release);
+  const loaded = ablation.loaded ?? await loadInputs(T, conn);
+  const selections = selectEvery(loaded.species, { ...loaded.release, without: ablation.without });
   const species = new Map(loaded.species.map((s) => [s.sis, s]));
 
   const partOf = [...new Set(selections.flatMap((s) => s.selected.filter((x) => x.relation === "part of").map((x) => x.record.id)))];
-  const root = await partOfRoots(conn, T.taxa, partOf);
+  const root = off("infraspecific root") ? new Map<string, string>() : await partOfRoots(conn, T.taxa, partOf);
 
   const links: LinkRow[] = [];
   // The CoL species each taken record leads to, by id: caseOf compares its name with the Red List's.
   const colSpeciesName = new Map<string, string>();
   for (const sel of selections) for (const x of sel.selected) if (x.record.species) colSpeciesName.set(x.record.species.id, x.record.species.name);
-  const notes = new Map<number, { note: string; records: NoteRecord[] }>();
+  const notes = new Map<number, NoteRecord[]>();
   for (const sel of selections) {
     const sp = species.get(sel.sis)!;
     const rowsOf = speciesRows(sel, sp, root);
     links.push(...rowsOf);
-    const n = matchNote(sel, sp);
+    const n = matchRecords(sel, sp);
     if (n) notes.set(sel.sis, n);
   }
 
   const flagged = new Set(selections.filter((s) => s.doubts.length > 0).map((s) => s.sis));
   const exactName = new Set(selections.filter((s) => s.selected[0] && sameName(s.selected[0].record.name, species.get(s.sis)!.name)
     && s.selected[0].record.name.trim() === species.get(s.sis)!.name.trim()).map((s) => s.sis));
-  const lost = oneOwnerPerUsage(links, flagged, exactName);
-  console.log(`   one owner per record: ${lost.size.toLocaleString()} species lose a record to another`);
+  const lost = oneOwnerPerUsage(links, off("doubt loses a clash") ? new Set() : flagged, off("written name wins a clash") ? new Set() : exactName);
+  log(`   one owner per record: ${lost.size.toLocaleString()} species lose a record to another`);
   const ownerOf = new Map<string, number>();
-  for (const l of links) if (l.counted && l.col_taxon_id) ownerOf.set(l.col_taxon_id, l.sis_taxon_id);
+  for (const l of links) if (countsRecords(l.relation) && l.col_taxon_id) ownerOf.set(l.col_taxon_id, l.sis_taxon_id);
   for (const l of links) if (l.relation === "duplicate") {
     const o = ownerOf.get(l.col_taxon_id!);
     l.match_description = `${l.match_description ?? ""} Counts nothing: ${o ? `${species.get(o)?.name ?? "?"} (SIS ${o})` : "another assessed species"} claims the same record.`.trim();
@@ -105,12 +109,12 @@ export async function buildLink(
   const cases = new Map([...rowsBySis].map(([sis, rs]) => [sis, caseOf(rs, species.get(sis)!.name, colSpeciesName)]));
 
   await writeTable(conn, "link_rows", { sis_taxon_id: "BIGINT", role: "VARCHAR", relation: "VARCHAR", col_species_id: "VARCHAR", col_taxon_id: "VARCHAR",
-    counts: "VARCHAR", method: "VARCHAR", basis: "VARCHAR", step: "INTEGER", doubts: "VARCHAR",
-    match_reason: "VARCHAR", col_treatment: "VARCHAR", match_description: "VARCHAR", counted: "BOOLEAN",
-    match_note: "VARCHAR", match_records: "VARCHAR", match_case: "VARCHAR" },
+    method: "VARCHAR", basis: "VARCHAR", step: "INTEGER", doubts: "VARCHAR",
+    match_reason: "VARCHAR", col_treatment: "VARCHAR", match_description: "VARCHAR",
+    match_records: "VARCHAR", match_case: "VARCHAR" },
     links.map((l) => {
       const n = l.role === "primary" ? notes.get(l.sis_taxon_id) : undefined;
-      return { ...l, counts: l.counted ? counts(l.relation) : "nothing", match_note: n?.note ?? null, match_records: n ? JSON.stringify(n.records) : null,
+      return { ...l, match_records: n ? JSON.stringify(n) : null,
         match_case: l.role === "primary" ? cases.get(l.sis_taxon_id)! : null };
     }));
   await conn.run(`COPY (SELECT * FROM link_rows ORDER BY sis_taxon_id, role DESC, col_species_id) TO ${lit(output(out.link))} (FORMAT parquet, COMPRESSION zstd)`);
@@ -124,7 +128,7 @@ export async function buildLink(
     doubts: tally(selections.flatMap((s) => s.doubts)),
   };
   const doubted = selections.filter((s) => s.doubts.length > 0).length;
-  console.log(`   steps ${Object.entries(summary.steps).map(([k, v]) => `${k}: ${v.toLocaleString()}`).join(", ")}; ${doubted.toLocaleString()} with doubts, ${summary.unlinked.toLocaleString()} unlinked`);
+  log(`   steps ${Object.entries(summary.steps).map(([k, v]) => `${k}: ${v.toLocaleString()}`).join(", ")}; ${doubted.toLocaleString()} with doubts, ${summary.unlinked.toLocaleString()} unlinked`);
   return summary;
 }
 
@@ -192,7 +196,7 @@ export function speciesRows(sel: Selection, sp: SpeciesInput, root: Map<string, 
   if (!primaryRecord) {
     out.push({ ...primaryFields, col_species_id: null, col_taxon_id: null, relation: "none", method: "unmatched", basis: null,
       match_reason: sel.reason ?? "no candidate", col_treatment: null,
-      match_description: nothingDescription(sel, sp), counted: false });
+      match_description: nothingDescription(sel, sp) });
   }
   for (const x of sel.selected) {
     const s = x.record.species;
@@ -208,7 +212,6 @@ export function speciesRows(sel: Selection, sp: SpeciesInput, root: Map<string, 
       match_reason: isPrimary ? primaryReason(sel, sp, x) : coveredReason(x, primaryRecord),
       col_treatment: isPrimary ? treatment(x) : x.relation === "split into" ? "split" : status(x.record.status),
       match_description: describe(x, sp, isPrimary),
-      counted: x.relation !== "refused",
     };
     out.push(row);
   }
@@ -220,7 +223,7 @@ export function speciesRows(sel: Selection, sp: SpeciesInput, root: Map<string, 
     const doubted = sel.doubts.length > 0;
     out.push({ ...base, role: "covered", col_species_id: c.id, col_taxon_id: c.id, relation: "none",
       method: doubted ? "undecided_candidate" : "other_group", basis: null, match_reason: doubted ? "candidate" : "other group",
-      col_treatment: null, counted: false,
+      col_treatment: null,
       match_description: doubted
         ? `${fmtSpecies(c)} may be it; shown on the Not Evaluated list flagged as possibly this species.`
         : `${fmtSpecies(c)} has this name in CoL too, but the citation points elsewhere; it stays on the Not Evaluated list with a note.` });
@@ -280,52 +283,36 @@ function nothingDescription(sel: Selection, sp: SpeciesInput): string {
   return `${said}, and no CoL species record has the name. Nothing is counted.`;
 }
 
-/** A CoL record a match note names, for the app to link to. */
+/** A CoL record match_records names, for the app to link to. */
 interface NoteRecord {
   id: string; name: string; authorship: string | null; status: string; species: string | null;
   /** counted: the record the link counts through; also: another CoL name whose records count too; not: named, not counted. */
   role: "counted" | "also" | "not";
 }
 
-const DOUBT_SENTENCE: Record<string, (sp: SpeciesInput, sel: Selection) => string> = {
-  "chosen by the citation": (sp) => `GBIF's matcher answered another record; the Red List's citation, ${sp.authority ?? "none"}, picks this one.`,
-  "homonym": (sp, sel) => `CoL has records named ${sp.name} under ${sel.groups} different species, and the citation doesn't settle which.`,
-  "other authors": (sp) => `The Red List cites ${sp.authority ?? "no author"}; the CoL records taken are by other authors. It may be a different species.`,
-  "other spelling": (sp) => `CoL has no ${sp.name}: the matcher takes a name spelt differently, which the naming codes don't make one name.`,
-  "ambiguous synonym": () => "CoL marks a record taken as an ambiguous synonym: a name it can't place under one species.",
-  "placed elsewhere": () => "The matcher places a record taken in a different part of the tree than the Red List's lineage.",
-  "counts nothing": () => "Every record taken leads to a species the Red List assesses separately, so nothing counts.",
-  "split, authors unclear": () => "A Red List synonym CoL holds as its own species counts whole, but its authors can't be told apart from another species'.",
-  "synonym filed elsewhere": () => "A Red List synonym is filed in CoL under a species that isn't this one; only the records under that name count.",
-};
-
-/** match_note and match_records: for a match that isn't plain, why in sentences, and the records named. */
-export function matchNote(sel: Selection, sp: SpeciesInput): { note: string; records: NoteRecord[] } | null {
+/**
+ * match_records: the CoL records a match that isn't plain is about, for the app's
+ * tooltip: the ones taken (the first counted through, the rest also counted, a
+ * refused one named only), then the candidates not taken. A match is plain,
+ * and has none, when the species has no doubt and one record, which the Red
+ * List's own name found alone under that spelling and which is the CoL species.
+ */
+export function matchRecords(sel: Selection, sp: SpeciesInput): NoteRecord[] | null {
+  const first = sel.selected[0];
+  const also = sel.selected.slice(1).some((x) => x.relation !== "refused");
+  const notPlain = sel.doubts.length > 0 || also || (!!first && first.basis !== "synonym" && (
+    !sameName(first.record.name, sp.name) || sel.groups > 1 || first.relation === "part of"
+    || (first.relation === "is" && !!first.record.species && first.record.species.id !== first.record.id)));
+  if (!notPlain) return null;
   const rec = (r: ColRecord, role: NoteRecord["role"]): NoteRecord => ({ id: r.id, name: r.name, authorship: r.authorship, status: status(r.status),
     species: r.species?.name ?? null, role });
-  const sentences: string[] = [];
-  const records: NoteRecord[] = [];
-  for (const [i, x] of sel.selected.entries()) records.push(rec(x.record, x.relation === "refused" ? "not" : i === 0 ? "counted" : "also"));
-  for (const r of candidatesNotTaken(sel, sp)) records.push(rec(r, "not"));
-
-  for (const d of sel.doubts) sentences.push(DOUBT_SENTENCE[d](sp, sel));
-  const first = sel.selected[0];
-  if (sentences.length === 0 && first && first.basis !== "synonym") {
-    if (!sameName(first.record.name, sp.name)) sentences.push(`CoL spells it ${first.record.name}, not ${sp.name}: the naming codes treat the two as one name.`);
-    if (sel.groups > 1) sentences.push(`CoL has records named ${sp.name} under ${sel.groups} species; the Red List's citation, ${sp.authority}, settles which.`);
-    if (first.relation === "is" && first.record.species && first.record.species.id !== first.record.id) {
-      sentences.push(`CoL holds ${first.record.name} as a synonym of ${fmtSpecies(first.record.species)}, so GBIF counts its records under ${first.record.species.name}.`);
-    }
-    if (first.relation === "part of") sentences.push(`CoL files ${first.record.name} under ${first.record.species?.name ?? "a broader species"}, so only records under ${first.record.name} count.`);
-  }
-  const also = sel.selected.slice(1).filter((x) => x.relation !== "refused");
-  if (also.length > 0) sentences.push(`Also counts records under ${also.map((x) => fmt(x.record)).join("; ")}.`);
-  if (!first && also.length === 0 && sentences.length === 0) return null;
-  if (sentences.length === 0) return null;
-  return { note: sentences.join(" "), records };
+  return [
+    ...sel.selected.map((x, i) => rec(x.record, x.relation === "refused" ? "not" : i === 0 ? "counted" : "also")),
+    ...candidatesNotTaken(sel, sp).map((r) => rec(r, "not")),
+  ];
 }
 
-/** The candidates not taken (for a note's records). */
+/** The candidates not taken (for match_records). */
 function candidatesNotTaken(sel: Selection, sp: SpeciesInput): ColRecord[] {
   const taken = new Set(sel.selected.map((x) => x.record.id));
   const untaken = new Set(sel.untakenSpecies.map((s) => s.id));
