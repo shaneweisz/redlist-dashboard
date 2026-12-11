@@ -119,7 +119,8 @@ describe("GBIF counts in the lists", () => {
     expect(rows["2"].count_note).toBe("flagged");
     expect(rows["1"].count_note).toBeNull();
     expect(rows["2"].match_doubts).toBe("placed elsewhere");
-    expect(rows["2"].match_note).toBe("The matcher places a record taken in a different part of the tree.");
+    // The link's sentences stay on the link, for review; the list carries the facts.
+    expect("match_note" in rows["2"]).toBe(false);
   });
   it("splits the count among the match records, and names the CoL species holding the rest", () => {
     expect(Number(rows["2"].gbif_all_records_count)).toBe(13);

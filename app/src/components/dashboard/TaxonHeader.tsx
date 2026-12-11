@@ -70,7 +70,7 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
               the single-species stat cards do). */}
           <span className={`flex items-center justify-center gap-1 text-xs font-medium ${compact ? "leading-tight min-h-8" : "whitespace-nowrap"} ${viewMode === mode ? "text-zinc-500 dark:text-zinc-400" : ""}`}>
             {label}
-            {/* The Not Evaluated count is the CoL backbone's described
+            {/* The Not Evaluated count is Catalogue of Life's described
                 species minus those matched to an assessment, so it
                 depends on CoL's taxonomy. Hover tooltip (not a link or
                 button: it sits inside the tab button). */}

@@ -41,6 +41,32 @@ the rules then count whole ([Known risks](#known-risks)).
 
 The rest of this spec gives each rule exactly, with the reason for it.
 
+## Words
+
+Four words are what a reader of the dashboard meets, and the code, docs and
+app use them in one sense each:
+
+- **case**: how CoL holds an assessed species, one of seven: same name,
+  different genus, renamed, lumped, split, another assessment, no match
+  (`match_case`; the match card's bars). See [Cases](#cases).
+- **relation**: what one CoL record is to the species: **is**, **part of**,
+  **split into**, or **refused** (the link table also writes `none`, nothing
+  taken, and `duplicate`, a record another species owns).
+- **doubt**: why a match may be wrong. The count is still shown, flagged ⚑.
+- **owner**: the one species a CoL usage's GBIF records count for
+  (`usage_owner`). See [Counting and the NE list](#counting-and-the-ne-list).
+
+For reviewing links only, in `assessment_link` and `.sync/review/links.parquet`:
+**basis** (how a record was reached), **step** (which step took it),
+`match_reason` (the rule's label; every one has a fixture), `col_treatment`
+(what CoL makes of the record), `counts` (the whole CoL species, only records
+under its own name, or nothing) and **role** (`primary`, the first record the
+steps took; `covered`, the rest: synonym records and candidate rows).
+
+Not used: *backbone* (GBIF's 2023 taxonomy; GBIF has indexed by the CoL XR
+since October 2026), and *Base* for CoL's curated release (say "the curated
+release").
+
 ## What it decides
 
 GBIF files each occurrence under a Catalogue of Life (CoL) record: a name, its

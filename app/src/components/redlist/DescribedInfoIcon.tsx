@@ -68,7 +68,7 @@ export function DescribedSourceInfoIcon({ describedSource, setDescribedSource }:
         >
           <p>
             {describedSource === "col"
-              ? `Described species from the ${COL_RELEASE_LABEL} backbone`
+              ? `Described species in ${COL_RELEASE_LABEL}`
               : `Estimates from IUCN Red List Table 1a (${REDLIST_RELEASE})`}
           </p>
           <p className="mt-1">
