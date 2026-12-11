@@ -1,5 +1,6 @@
 "use client";
 
+import { type SynInfo } from "@/hooks/dashboard/types";
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { loadAssessmentScopes, loadScopeHistory } from "@/components/redlist/ScopedRedListAssessments";
 import { ALPHA2_TO_NAME } from "@/lib/countries";
@@ -301,20 +302,23 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
   // Keyed by the row key, which already encodes which id the lookup uses (`col-…` →
   // by CoL id, `sis-…` → resolved server-side through assessment_link).
   useEffect(() => {
-    if (selectedSpeciesKey == null || !visitedTabs.has("col")) return;
-    const s = pageRows.find((sp) => sp.species_key === selectedSpeciesKey);
-    const key = s?.species_key ?? null;
-    if (!s || !key || synonymsBySpecies[key]) return;
-    const qs = s.col_id ? `col=${encodeURIComponent(s.col_id)}` : `sis=${s.sis_taxon_id}`;
+    // From the key alone, not a row on the list's current page: a species opened
+    // from a ⚑ or a link needn't be on it, and then nothing was ever asked.
+    const key = selectedSpeciesKey;
+    if (key == null || !visitedTabs.has("col") || synonymsBySpecies[key]) return;
+    const qs = key.startsWith("col-") ? `col=${encodeURIComponent(key.slice(4))}` : key.startsWith("sis-") ? `sis=${key.slice(4)}` : null;
+    if (!qs) return;
     let aborted = false;
+    const failed: SynInfo = { col_id: null, accepted_name: null, accepted_authorship: null, synonyms: [], failed: true };
     (async () => {
       try {
         const res = await fetch(`/api/redlist/synonyms?${qs}`);
-        if (res.ok) { const data = await res.json(); if (!aborted) setSynonymsBySpecies((prev) => ({ ...prev, [key]: data })); }
-      } catch { /* panel falls back to empty */ }
+        const data: SynInfo = res.ok ? await res.json() : failed;
+        if (!aborted) setSynonymsBySpecies((prev) => ({ ...prev, [key]: data }));
+      } catch { if (!aborted) setSynonymsBySpecies((prev) => ({ ...prev, [key]: failed })); }
     })();
     return () => { aborted = true; };
-  }, [selectedSpeciesKey, visitedTabs, pageRows, synonymsBySpecies, setSynonymsBySpecies]);
+  }, [selectedSpeciesKey, visitedTabs, synonymsBySpecies, setSynonymsBySpecies]);
 
   return {
     sortedSpecies, neTruncation, neTooLarge, resolveTaxonPhoto, totalFiltered, totalPages, paginatedSpecies,

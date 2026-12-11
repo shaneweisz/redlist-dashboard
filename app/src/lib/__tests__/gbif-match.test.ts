@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { matchCase, doubtKeys, matchLabel, matchesMatchFilter, newMatchTally, tallyMatch, isFlagged, assessedHere, migrateMatchKeys, readerNote, flagTitle } from "../gbif-match";
+import { matchCase, doubtKeys, matchLabel, matchesMatchFilter, newMatchTally, tallyMatch, isFlagged, assessedHere, migrateMatchKeys, readerNote, flagTitle, nameRows } from "../gbif-match";
 import { parseParams } from "../filter-params";
 
 describe("matchCase and doubtKeys", () => {
@@ -120,5 +120,30 @@ describe("flagTitle", () => {
   it("says why a flag without a doubt is there", () => {
     expect(flagTitle({ count_note: "flagged" })).toContain("Only its synonyms matched");
     expect(flagTitle({ may_be_assessed: ["Aus bus"] })).toContain("Not Evaluated, may be assessed");
+  });
+});
+
+describe("nameRows", () => {
+  const rec = (name: string, role: "counted" | "also" | "not", status = "accepted", records: number | null = 1) =>
+    ({ id: name, name, authorship: null, status, species: null, role, records });
+  it("puts each record beside the Red List name it has, the rest last", () => {
+    const rows = nameRows({ name: "Poropuntius cogginii", authority: "(Chaudhuri, 1911)" },
+      [{ name: "Barbodes daliensis", authority: "Wu & Lin, 1977" }, { name: "Barbus gregorii", authority: "Norman, 1923" }, { name: "Barbus x", authority: null }],
+      [rec("Poropuntius cogginii", "counted"), rec("Barbodes  daliensis", "also", "synonym"), rec("Poropuntius daliensis", "also")],
+      ["Barbus gregorii"]);
+    expect(rows.map((r) => [r.redList?.name ?? null, r.col?.name ?? null, r.colNote ?? null])).toEqual([
+      ["Poropuntius cogginii", "Poropuntius cogginii", null],
+      ["Barbodes daliensis", "Barbodes  daliensis", null],
+      ["Barbus gregorii", null, "in its synonyms"],
+      ["Barbus x", null, "not found"],
+      [null, "Poropuntius daliensis", null],
+    ]);
+  });
+  it("puts the counted record beside the Red List name when CoL holds it under another", () => {
+    const rows = nameRows({ name: "Garrettia siamensis", authority: null }, [], [rec("Rokohia siamensis", "counted")], null);
+    expect(rows).toEqual([{ redList: { name: "Garrettia siamensis", authority: null, primary: true }, col: rec("Rokohia siamensis", "counted") }]);
+  });
+  it("leaves a synonym's CoL side unknown until CoL's synonyms are known", () => {
+    expect(nameRows({ name: "A b", authority: null }, [{ name: "C d", authority: null }], [], null)[1].colNote).toBeNull();
   });
 });

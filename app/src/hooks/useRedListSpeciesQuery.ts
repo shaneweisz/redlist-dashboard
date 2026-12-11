@@ -63,6 +63,8 @@ export interface RedListSpecies {
   /** Every doubt about its match, as keys (docs/specs/matching.md, "Doubts"). */
   match_doubt_keys?: DoubtKey[];
   match_other_names?: number | null;
+  /** A match that isn't plain: the sync's sentences on it (match_note). */
+  match_note?: string | null;
   /** The Red List's authority and listed synonyms, where there are match records. */
   redlist_authority?: string | null;
   redlist_synonyms?: string[];

@@ -42,8 +42,11 @@ interface ApiSynonym {
   name?: string; genus_name?: string | null; species_name?: string | null; species_author?: string | null;
   infra_type?: string | null; infra_name?: string | null; infrarank_author?: string | null;
 }
+const INFRA_ABBREV: Record<string, string> = { variety: "var.", subspecies: "subsp.", forma: "f.", form: "f.", subvariety: "subvar." };
 function synonymOf(x: ApiSynonym): { name: string; authority: string | null } {
-  const parts = [x.genus_name, x.species_name, x.infra_type, x.infra_name].map((p) => (p ?? "").trim()).filter(Boolean);
+  // The API spells the rank out ("variety"); names abbreviate it.
+  const rank = x.infra_type ? INFRA_ABBREV[x.infra_type.trim().toLowerCase()] ?? x.infra_type : null;
+  const parts = [x.genus_name, x.species_name, rank, x.infra_name].map((p) => (p ?? "").trim()).filter(Boolean);
   if (!parts.length) return { name: (x.name ?? "").replace(/\s+/g, " ").trim(), authority: null };
   const authority = (x.infra_name ? x.infrarank_author : x.species_author)?.trim() || null;
   return { name: parts.join(" "), authority };

@@ -162,7 +162,7 @@ const ASSESSED_SELECT = `
   taxon_group, gbif_species_key, gbif_georeferenced_records_count, gbif_georeferenced_records_since_assessment,
   gbif_all_records_count, gbif_all_records_since_assessment, count_note,
   openalex_works, bhl_works, openalex_works_since_assessment, bhl_works_since_assessment,
-  match_case, match_doubts, match_other_names, match_records, redlist_authority, redlist_synonyms,
+  match_case, match_doubts, match_other_names, match_records, match_note, redlist_authority, redlist_synonyms,
   systems, growth_forms, movement_pattern, possibly_extinct, possibly_extinct_in_the_wild,
   criteria, threat_codes, habitat_codes, latest_assessors, latest_reviewers, latest_facilitators,
   latest_contributors, latest_institutions,
@@ -229,6 +229,8 @@ export function toSpeciesRow(r: Record<string, unknown>) {
     // Only where there is something to say, to keep the list slim.
     ...(r.match_records ? { match_records: JSON.parse(String(r.match_records)),
       redlist_authority: str(r.redlist_authority), redlist_synonyms: splitList(r.redlist_synonyms) } : {}),
+    // The sync's sentences on a match that isn't plain: the Taxonomy tab's account.
+    ...(r.match_note ? { match_note: String(r.match_note) } : {}),
     // Latest (most recent) assessment's credits, denormalized into
     // assessed.parquet — the list view's credit filters read these.
     latest_assessors: (r.latest_assessors as string) ?? null,
@@ -886,9 +888,6 @@ export interface SpeciesSynonyms {
    * into one. `accepted_name` is then that taxon, and `species_name` the species.
    */
   held_as?: { rank: string; status: string; species_name: string } | null;
-  /** Assessed species: the sync's one-paragraph account of a match that isn't
-   *  plain (assessed.parquet's match_note), null for a plain one. */
-  match_note?: string | null;
 }
 
 // Synonyms (+ accepted name/authorship) for one species, for the detail panel's Taxonomy tab.
@@ -1124,14 +1123,6 @@ function yearOf(date: string | null): number | null {
 
 export async function getSynonyms(opts: { col?: string | null; sis?: number | null }): Promise<SpeciesSynonyms> {
   const conn = await getConn();
-  // The sync's account of how the count is made, for an assessed species.
-  let match_note: string | null = null;
-  if (opts.sis != null) {
-    const n = (await conn.runAndReadAll(
-      `SELECT match_note FROM read_parquet('${parquetUri("assessed.parquet")}') WHERE id = $id LIMIT 1`,
-      { id: opts.sis })).getRowObjects();
-    match_note = n.length ? ((n[0].match_note as string | null) ?? null) : null;
-  }
   let colId = opts.col ?? null;
   let speciesId: string | null = colId;
   if (!colId && opts.sis != null) {
@@ -1145,7 +1136,7 @@ export async function getSynonyms(opts: { col?: string | null; sis?: number | nu
     colId = r.length ? String(r[0].col_taxon_id) : null;
     speciesId = r.length ? String(r[0].col_species_id) : null;
   }
-  if (!colId) return { col_id: null, accepted_name: null, accepted_authorship: null, synonyms: [], match_note };
+  if (!colId) return { col_id: null, accepted_name: null, accepted_authorship: null, synonyms: [] };
 
   const bbUri = parquetUri("taxa.parquet");
   let held_as: SpeciesSynonyms["held_as"] = null;
@@ -1169,7 +1160,7 @@ export async function getSynonyms(opts: { col?: string | null; sis?: number | nu
     }
   }
   synonyms.sort((a, b) => a.name.localeCompare(b.name));
-  return { col_id: colId, accepted_name, accepted_authorship, synonyms, held_as, match_note };
+  return { col_id: colId, accepted_name, accepted_authorship, synonyms, held_as };
 }
 
 // The fallback tiers searchSpecies reaches only when nothing matched — species/**
