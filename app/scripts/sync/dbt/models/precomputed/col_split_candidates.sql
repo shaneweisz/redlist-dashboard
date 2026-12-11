@@ -1,7 +1,8 @@
 /**
  * taxonomy/col-split-candidates: one row per Not Evaluated species CoL likely
  * split from an assessed one: an infraspecific name, now a synonym, that
- * resolves to it. The SSC view ("likely split from …") and the matching card's split-off bar read it.
+ * resolves to it. The matching card's split-off bar (col-revisions.json) and the
+ * GBIF occurrence panel's split-off species (occurrence-taxa.ts) read it.
  *
  * Built from: taxonomy/taxa, lists/assessed, assessment_link.
  *

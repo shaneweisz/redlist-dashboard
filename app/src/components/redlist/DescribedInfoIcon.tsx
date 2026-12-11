@@ -9,7 +9,7 @@ import { IUCN_SOURCE_URL } from "@/config/taxonomy-groups";
 import { REDLIST_RELEASE } from "@/config/redlist-release";
 import { isDynamicNodeId, dynamicNodeDisplayName, dynamicNodeFilter, dynamicNodeRankInfo, parseDynamicNodeId } from "@/lib/dynamic-taxon";
 import { buildBreakdownCorrectionMailto } from "@/lib/correction-email";
-import type { NoMatchDetail, SplitDetail, NeSynonymDetail } from "./breakdown-types";
+import type { BreakdownEntry } from "@/lib/data/col-breakdown";
 import { computePanelPos, computePopoverPos, computePopoverPosAbove } from "./popover-position";
 import { SpeciesListPanel, type PanelRequest } from "./SpeciesListPanel";
 import { BreakdownList, renderFilterSegs } from "./BreakdownList";
@@ -114,15 +114,14 @@ export function DescribedSourceInfoIcon({ describedSource, setDescribedSource }:
 // between a hover trigger and its target does this, there's no CSS-only fix that
 // survives a real mouse gap. Portal-rendered (mirrors the column-visibility menu
 // pattern above) so it isn't clipped by the table's scroll/sticky ancestors.
-export function DescribedInfoIcon({ nodeId, source, breakdown }: { nodeId: string; source: "iucn" | "col"; breakdown?: { name: string; count: number; neCount: number; trueAssessed: number; noMatchIds: number[]; noMatchDetails?: NoMatchDetail[]; splitDetails?: SplitDetail[]; neSynonymDetails?: NeSynonymDetail[] }[] }) {
+export function DescribedInfoIcon({ nodeId, source, breakdown }: { nodeId: string; source: "iucn" | "col"; breakdown?: BreakdownEntry[] }) {
   const node = findNode(nodeId);
   const [open, setOpen] = useState(false);
   const btnRef = useRef<HTMLButtonElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ top: 0, right: 0, maxWidth: 0, maxHeight: 0 });
-  // Species-level panel opened by clicking a count row (Assessed/Not Evaluated/CoL
-  // Match/No CoL Match) — a sibling of the popup, not nested inside it, so it can
+  // Species-level panel opened by clicking a count (Assessed / Not Evaluated) — a sibling of the popup, not nested inside it, so it can
   // sit beside rather than replace the counts view. Closes whenever the popup does.
   const [activePanel, setActivePanel] = useState<PanelRequest | null>(null);
   const [panelPos, setPanelPos] = useState({ top: 0, left: 0, maxHeight: 0 });

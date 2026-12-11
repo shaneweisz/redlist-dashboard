@@ -50,13 +50,13 @@ The monthly data release. `sync.ts` is the whole sync, read top to bottom: one s
 | `models/count/` | 3: `usage_owner` (the counting rule, as a table), `record_counts` (each species' totals, in both record modes and since its assessment), `paper_credits`, `paper_works`, `paper_counts` (its literature) |
 | `seeds/` | the SSC Specialist Groups and their remits (`specialist_groups.csv`, `specialist_group_rules.csv`), one row per name a group takes in or leaves out |
 | `models/lists/` | 4: what the app reads, joins only: `assessed`, `assessment_history`, `species`, `ne`, `app_taxa`, `vernacular_names`, `specialist_group_remits`, `specialist_group_species` |
-| `models/precomputed/` | 5: the CoL tables of the SSC view's no-match panel and the split-off bar (`col_split_candidates`, `col_synonym_assessed`, `col_to_assessed`) and the search bar's indexes (`name_index`, `rank_index`, `synonym_index`) |
+| `models/precomputed/` | 5: the split-off signal's CoL table (`col_split_candidates`) and the search bar's indexes (`name_index`, `rank_index`, `synonym_index`) |
 | `macros/`, `tests/` | shared SQL, and the tests that span models |
 | **`count/`** | |
 | `owners.ts` | the counting rule a second time, in TypeScript, for the rebuild check; `__tests__/owners-agree.test.ts` and `checks/owners-check.ts` hold it to `usage_owner.sql` |
 | **`precomputed/`** | 5: the app's own queries, run ahead of time with the app's code |
 | `regional-assessed.ts` | `assessed.parquet`'s columns per region, and the regional history (run with the dbt step, from `lists/assessed`) |
-| `col-differences.ts`, `col-revisions.ts` | load those CoL tables; the species CoL split off each assessed one |
+| `col-revisions.ts` | the species CoL split off each assessed one |
 | `summaries.ts` | per-group, per-country and per-tree-node totals |
 | `col-taxon-ids.ts` | the CoL id of every taxonomy-tree name (written into `src/config/`: `col-taxon-ids.json`, `col-taxon-aliases.json`) |
 | **`checks/`** | 6: what a build is held to before it is published |

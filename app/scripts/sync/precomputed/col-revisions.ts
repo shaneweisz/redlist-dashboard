@@ -6,7 +6,7 @@
  * here"), and the species tooltip lists the split-off species.
  *
  * Built from: species/, assessment_link, app_taxa and col_split_candidates
- * (the same table the SSC view's "Likely split from" note reads), inverted:
+ * (which the occurrence panel's split-off species also read), inverted:
  * assessed parent → the Not Evaluated names carved off it, scoped to exactly
  * the NE universe the Not Evaluated list shows.
  *
@@ -15,9 +15,8 @@
 
 import * as fs from "fs";
 import { SPLIT_REASON } from "../../../src/lib/col-revision";
-import { output } from "../paths";
 import { openDuckDB } from "../sql";
-import { loadColDifferences, type ColDifferenceFiles } from "./col-differences";
+import { output, parquet } from "../paths";
 
 export interface ColRevisionsFile {
   /** { split: species carrying the signal }. */
@@ -32,7 +31,7 @@ export interface ColRevisionsFile {
 }
 
 export async function buildColRevisions(
-  inputs: ColDifferenceFiles & { species: string; link: string; appTaxa: string },
+  inputs: { splitCandidates: string; species: string; link: string; appTaxa: string },
   colRevisionsFile: string,
 ): Promise<void> {
   const link = inputs.link;
@@ -41,7 +40,10 @@ export async function buildColRevisions(
   const outPath = output(colRevisionsFile);
 
   const conn = await openDuckDB();
-  await loadColDifferences(conn, inputs);
+  // The CoL species an assessed species counts whole: those aren't on the NE list (ne.sql's rule).
+  await conn.run(`CREATE TEMP TABLE assessed_cids AS SELECT DISTINCT col_species_id AS col_id
+    FROM ${parquet(inputs.link)} WHERE relation IN ('is', 'split into') AND col_species_id IS NOT NULL`);
+  await conn.run(`CREATE TEMP TABLE split_candidates AS SELECT * FROM ${parquet(inputs.splitCandidates)}`);
   const started = Date.now();
   const counts: Record<string, number> = {};
   const species: ColRevisionsFile["species"] = {};

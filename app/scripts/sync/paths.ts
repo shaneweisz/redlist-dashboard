@@ -70,8 +70,6 @@ export function tables(buildDir = BUILD_DIR) {
     appLink: data("assessment_link.parquet"),
     // 5. Precomputed
     splitCandidates: data("col-split-candidates.parquet"),
-    synonymAssessed: data("col-synonym-assessed.parquet"),
-    colToAssessed: data("col-to-assessed.parquet"),
     colRevisions: data("col-revisions.json"),
     taxaSummary: data("taxa-summary.json"),
     table1aChildren: data("table1a-children-summaries.json"),

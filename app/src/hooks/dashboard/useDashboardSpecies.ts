@@ -186,9 +186,8 @@ export function useDashboardSpecies(input: DashboardFiltersState) {
     // cheap line of defense) becomes inert instead of silently hiding every species.
     if (breakdownFilter && selectedSubgroups.has(breakdownFilter.nodeId)) {
       filtered = filtered.filter(s => matchesBreakdownName(s, breakdownFilter.rank, breakdownFilter.name, breakdownFilter.nodeId));
-      // CoL Match / No CoL Match split within this name's Assessed count (only
-      // meaningful for assessed species, which is all `species` is in reassessments
-      // mode — the id lists are only ever sent alongside view=reassessments).
+      // An id list, from a link made before #715 (assessed species only: such
+      // links always came with view=reassessments).
       if (breakdownFilter.onlyIds?.length) {
         const ids = new Set(breakdownFilter.onlyIds);
         filtered = filtered.filter(s => s.sis_taxon_id != null && ids.has(s.sis_taxon_id));

@@ -7,15 +7,8 @@ import { CATEGORY_COLORS } from "@/config/taxa";
 import { matchesBreakdownName, speciesMatchesNode, type FilterRank } from "@/lib/taxonomy-utils";
 import type { RedListSpecies } from "@/hooks/useRedListSpeciesQuery";
 import { dashboardHref, taxaSelectionForNode } from "@/hooks/useFilterParams";
-import { sisRowKey } from "@/lib/species-row-key";
-// Reason labels are shared with the main dashboard's taxonomic-revision flag —
-// see lib/col-revision.ts (both surfaces must explain a reason the same way).
-import { neSplitSentence, neSynonymSentence, reasonComposition, displayReason, NE_SPLIT_EVIDENCE } from "@/lib/col-revision";
-import { NoMatchLine } from "@/components/redlist/revision-links";
 import { speciesEntryFromFiles } from "@/lib/species-lists/loader";
-import type { NoMatchDetail, SplitDetail, NeSynonymDetail } from "./breakdown-types";
 import { PANEL_WIDTH } from "./popover-position";
-import { HoverNote } from "./HoverNote";
 
 // Builds the URL for a node's full, filterable species list in RedListView (the same
 // destination a table-row click gives) — an escape hatch from SpeciesListPanel's
@@ -25,17 +18,13 @@ import { HoverNote } from "./HoverNote";
 export function nodeSpeciesListHref(
   nodeId: string,
   view: "reassessments" | "new-assessments",
-  breakdown?: { rank: FilterRank; name: string; only?: number[]; excl?: number[] },
+  breakdown?: { rank: FilterRank; name: string },
 ): string {
   return dashboardHref({
     viewMode: view,
     ...taxaSelectionForNode(nodeId),
-    // Narrows to just this breakdown row (e.g. Rodentia within Small Mammal SG), and
-    // optionally to/away-from a small explicit id list (CoL Match / No CoL Match — see
-    // parseBreakdownParam/RedListView's taxaFilteredSpecies for how `bd=` is consumed).
-    breakdown: breakdown
-      ? { nodeId, rank: breakdown.rank, name: breakdown.name, onlyIds: breakdown.only, excludeIds: breakdown.excl }
-      : null,
+    // Narrows to just this breakdown row (e.g. Rodentia within Small Mammal SG).
+    breakdown: breakdown ? { nodeId, rank: breakdown.rank, name: breakdown.name } : null,
   });
 }
 
@@ -48,29 +37,23 @@ export function speciesHref(nodeId: string, speciesKey: string, view: "reassessm
 
 // What SpeciesListPanel is currently showing — captured at click time from the
 // specific breakdown row/bucket clicked, so the panel doesn't need to re-derive it.
-export type PanelBucket = "assessed" | "ne" | "noColMatch";
+export type PanelBucket = "assessed" | "ne";
 export interface PanelRequest {
   rank: FilterRank;
   name: string;
   bucket: PanelBucket;
   label: string;
-  noMatchIds?: number[];
-  noMatchDetails?: NoMatchDetail[];
-  splitDetails?: SplitDetail[];
-  neSynonymDetails?: NeSynonymDetail[];
 }
 
 const PANEL_PAGE_SIZE = 10;
 
-// Paginated species-level list rendered beside the main popup when a count row
-// (Assessed / Not Evaluated / CoL Match / No CoL Match) is clicked — lets a
+// Paginated species-level list rendered beside the main popup when a count
+// (Assessed / Not Evaluated) is clicked — lets a
 // specialist scroll through every species in that bucket without leaving the page.
 // Fetches the SAME broad per-node species list RedListView itself fetches
 // (/api/redlist/species?taxon=...), then narrows client-side with the same
 // speciesMatchesNode/matchesBreakdownName functions RedListView uses — no new API
-// surface. Cached per (nodeId, assessed|NE) for the component's lifetime, so
-// switching between Assessed/CoL Match/No CoL Match (all drawn from the same
-// assessed fetch) never re-fetches.
+// surface. Cached per (nodeId, assessed|NE) for the component's lifetime.
 export function SpeciesListPanel({
   nodeId,
   request,
@@ -96,9 +79,6 @@ export function SpeciesListPanel({
   // recent end is the part anyone opening this is looking at.
   const [sortBy, setSortBy] = useState<"name" | "date">("date");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
-  // Set by clicking one of the composition entries above the table: shows only
-  // that reason's species. Same code the entry is labelled with (displayReason).
-  const [reasonFilter, setReasonFilter] = useState<string | null>(null);
 
   useEffect(() => {
     const cacheKey = isNe ? "ne" : "assessed";
@@ -126,31 +106,18 @@ export function SpeciesListPanel({
     return () => controller.abort();
   }, [nodeId, isNe]);
 
-  // Reset pagination/search/sort whenever the *view* changes — keyed on the full
-  // bucket/name/rank identity, not just nodeId/isNe, so switching between (say)
-  // "1:1 CoL Match" and "No 1:1 CoL Match" (both non-NE, so isNe alone wouldn't
-  // change) still resets a stale page number or search term from the last view.
+  // Reset pagination/search/sort whenever the view changes (bucket, name or rank).
   useEffect(() => {
     setPage(1); // eslint-disable-line react-hooks/set-state-in-effect -- reset when switching bucket/name
     setSearch("");
     setSortBy("date");
     setSortDir("desc");
-    setReasonFilter(null);
   }, [nodeId, request.bucket, request.name, request.rank]);
 
   const filtered = useMemo(() => {
     if (!rows) return null;
-    let matched = rows.filter((s) => speciesMatchesNode(s, nodeId) && matchesBreakdownName(s, request.rank, request.name, nodeId));
-    if (request.bucket === "noColMatch" && request.noMatchIds?.length) {
-      const only = new Set(
-        reasonFilter
-          ? (request.noMatchDetails ?? []).filter((d) => displayReason(d) === reasonFilter).map((d) => d.id)
-          : request.noMatchIds,
-      );
-      matched = matched.filter((s) => s.sis_taxon_id != null && only.has(s.sis_taxon_id));
-    }
-    return matched;
-  }, [rows, nodeId, request, reasonFilter]);
+    return rows.filter((s) => speciesMatchesNode(s, nodeId) && matchesBreakdownName(s, request.rank, request.name, nodeId));
+  }, [rows, nodeId, request]);
 
   const searched = useMemo(() => {
     if (!filtered) return null;
@@ -159,7 +126,7 @@ export function SpeciesListPanel({
     return filtered.filter((s) => s.scientific_name.toLowerCase().includes(q) || (s.common_name?.toLowerCase().includes(q) ?? false));
   }, [filtered, search]);
 
-  // "date" sorts by assessment year for the assessed/CoL-match buckets, or by CoL
+  // "date" sorts by assessment year for the assessed bucket, or by CoL
   // description year for the NE bucket (assessment_date is always null there — NE
   // species haven't been assessed). Undated rows sort to the bottom regardless of
   // direction.
@@ -182,39 +149,11 @@ export function SpeciesListPanel({
     return arr;
   }, [searched, sortBy, sortDir, isNe]);
 
-  const reasonBySisId = useMemo(() => {
-    const m = new Map<number, NoMatchDetail>();
-    request.noMatchDetails?.forEach((d) => m.set(d.id, d));
-    return m;
-  }, [request.noMatchDetails]);
-
-  const splitByColId = useMemo(() => {
-    const m = new Map<string, SplitDetail>();
-    request.splitDetails?.forEach((d) => m.set(d.colId, d));
-    return m;
-  }, [request.splitDetails]);
-
-  const composition = useMemo(
-    () => (request.bucket === "noColMatch" ? reasonComposition(request.noMatchDetails ?? []) : []),
-    [request.bucket, request.noMatchDetails],
-  );
-
-  const neSynonymByColId = useMemo(() => {
-    const m = new Map<string, NeSynonymDetail>();
-    request.neSynonymDetails?.forEach((d) => m.set(d.colId, d));
-    return m;
-  }, [request.neSynonymDetails]);
 
   const total = sorted?.length ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / PANEL_PAGE_SIZE));
   const pageRows = sorted ? sorted.slice((page - 1) * PANEL_PAGE_SIZE, page * PANEL_PAGE_SIZE) : [];
-  const fullListHref = nodeSpeciesListHref(
-    nodeId,
-    isNe ? "new-assessments" : "reassessments",
-    request.bucket === "noColMatch"
-      ? { rank: request.rank, name: request.name, only: request.noMatchIds }
-      : { rank: request.rank, name: request.name },
-  );
+  const fullListHref = nodeSpeciesListHref(nodeId, isNe ? "new-assessments" : "reassessments", { rank: request.rank, name: request.name });
 
   return createPortal(
     <div
@@ -277,45 +216,6 @@ export function SpeciesListPanel({
           </svg>
         </div>
       )}
-      {/* What the one number is made of, in the dashboard chart's own words.
-          Nine findings sit under "No 1:1 CoL Match" and they are not the same
-          kind of thing: "Lumped on CoL" is a taxonomic disagreement, "In XR,
-          not Base" is CoL holding the record outside its curated checklist,
-          and a bare count tells a specialist neither. Describes the whole
-          bucket, not the filtered page — it explains the column's number. */}
-      {!error && request.bucket === "noColMatch" && composition.length > 0 && (() => {
-        const chip = (c: { reason: string; label: string; count: number }, i: number) => (
-          <span key={c.reason}>
-            {i > 0 && <span className="text-zinc-600"> · </span>}
-            <button
-              type="button"
-              aria-pressed={reasonFilter === c.reason}
-              onClick={() => { setReasonFilter((r) => (r === c.reason ? null : c.reason)); setPage(1); }}
-              className={
-                reasonFilter === c.reason
-                  ? "text-white underline underline-offset-2"
-                  : "underline decoration-dotted underline-offset-2 hover:text-white"
-              }
-            >
-              {c.count} {c.label}
-            </button>
-          </span>
-        );
-        return (
-          <p className="mb-1.5 text-zinc-400">
-            {composition.map(chip)}
-            {reasonFilter && (
-              <button
-                type="button"
-                onClick={() => { setReasonFilter(null); setPage(1); }}
-                className="ml-1.5 text-zinc-500 hover:text-zinc-300"
-              >
-                ✕ clear
-              </button>
-            )}
-          </p>
-        );
-      })()}
       {!error && filtered && filtered.length === 0 && <p className="text-zinc-400">No species.</p>}
       {!error && filtered && filtered.length > 0 && sorted && sorted.length === 0 && (
         <p className="text-zinc-400">No species match your search.</p>
@@ -326,15 +226,11 @@ export function SpeciesListPanel({
             <thead>
               <tr className="text-zinc-400">
                 <th className="pb-1 pr-2 font-normal text-left">Name</th>
-                <th className="pb-1 pr-2 font-normal text-left">Explanation</th>
                 <th className="pb-1 font-normal text-right whitespace-nowrap">{isNe ? "Described" : "Assessed"}</th>
               </tr>
             </thead>
             <tbody>
               {pageRows.map((s) => {
-                const detail = s.sis_taxon_id != null ? reasonBySisId.get(s.sis_taxon_id) : undefined;
-                const split = s.col_id != null ? splitByColId.get(s.col_id) : undefined;
-                const neSyn = s.col_id != null ? neSynonymByColId.get(s.col_id) : undefined;
                 const year = isNe ? s.described_year : (s.assessment_date ? s.assessment_date.slice(0, 4) : null);
                 return (
                   <tr key={s.species_key} className="border-t border-zinc-700/60 align-top">
@@ -355,52 +251,6 @@ export function SpeciesListPanel({
                           {s.category}
                         </span>
                       )}
-                    </td>
-                    <td className="py-1 pr-2 text-zinc-300">
-                      {/* The dashboard flag's own renderer, subject-free: same
-                          sentence, same links. It used to link a named species to
-                          its page in this app instead of to CoL, which is the one
-                          link a row of evidence about CoL's records should have —
-                          the species page is a click away in the Name column. */}
-                      {detail && <NoMatchLine flag={detail} subject={null} />}
-                      {/* Not Evaluated, but IUCN has assessed the taxon under another
-                          name — the checkable one first, since the split line is a
-                          heuristic and this is CoL's own synonymy. A species can
-                          carry both; they are different relationships, so both show. */}
-                      {neSyn && (() => {
-                        const sentence = neSynonymSentence(neSyn.assessedName);
-                        return (
-                          <span className="block">
-                            {sentence.before}
-                            <a
-                              href={speciesHref(nodeId, sisRowKey(neSyn.assessedId), "reassessments")}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="text-blue-300 hover:text-blue-200 underline"
-                            >
-                              {sentence.detail}
-                            </a>
-                            {sentence.after}
-                          </span>
-                        );
-                      })()}
-                      {split && (() => {
-                        const sentence = neSplitSentence(split.parentName);
-                        return (
-                          <HoverNote note={NE_SPLIT_EVIDENCE} className="block">
-                            {sentence.before}
-                            <a
-                              href={speciesHref(nodeId, sisRowKey(split.parentId), "reassessments")}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="text-blue-300 hover:text-blue-200 underline"
-                            >
-                              {sentence.detail}
-                            </a>
-                            {sentence.after}
-                          </HoverNote>
-                        );
-                      })()}
                     </td>
                     <td className="py-1 text-right text-zinc-400 whitespace-nowrap">{year ?? "—"}</td>
                   </tr>

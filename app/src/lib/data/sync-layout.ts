@@ -26,8 +26,7 @@
 export const SYNC_LAYOUT = {
   lists: ["assessed.parquet", "regional-assessed.parquet", "assessments.parquet", "regional-assessments.parquet", "ne.parquet", "species", "literature-works.parquet"],
   taxonomy: [
-    "taxa.parquet", "assessment_link.parquet",
-    "col-split-candidates.parquet", "col-synonym-assessed.parquet", "col-to-assessed.parquet",
+    "taxa.parquet", "assessment_link.parquet", "col-split-candidates.parquet",
     "col-revisions.json", "vernacular-names.json",
   ],
   search: ["name-index.parquet", "rank-index.parquet", "synonym-index.parquet"],

@@ -1,24 +1,9 @@
 /**
- * Live, on-demand version of the no-match diagnostic breakdown (see
- * col-breakdown.ts) for dynamic taxonomic-drilldown nodes (dynamic-taxon.ts) —
- * the same "why doesn't this species have a clean 1:1 CoL match" click-through
- * that official/SSC nodes get for free from the precomputed
- * table1a/ssc-group-children-summaries.json, computed here per (rank, value) bucket only
- * when a user actually expands one in the popover (TaxaSummary.tsx's
- * BreakdownList), not eagerly for a whole level.
- *
- * The split_candidates/synonym_assessed/col_to_assessed temp tables are fully
- * determined by the data sync (never by which taxon/bucket a user is viewing),
- * so scripts/sync/precomputed/summaries.ts precomputes them into
- * data/col-split-candidates.parquet, data/col-synonym-assessed.parquet and
- * data/col-to-assessed.parquet (~6K / ~173K rows), loaded here once per warm
- * server connection. If they can't be read, a breakdown degrades to no
- * noMatchDetails/splitDetails rather than failing the request: it is flagged
- * `degraded` so the route doesn't cache it, and the load is tried again on the
- * next request.
+ * The "# Described Species" popover's breakdown (col-breakdown.ts) for a
+ * dynamic taxonomic-drilldown node (dynamic-taxon.ts), computed when the
+ * popover opens; official and SSC nodes have theirs precomputed by the sync.
  */
 import { getConn, parquetUri, ensureNeHelpers } from "./species-duckdb";
-import { reportDegraded } from "@/lib/api-response";
 import { ensureVernacularNamesLoaded } from "./vernacular-names";
 import {
   computeBreakdownEntry,
@@ -29,28 +14,6 @@ import { dynamicNodeFilter, isDynamicNodeId, dynamicNodeMatchValue, parseDynamic
 import { NODE_INDEX } from "@/lib/taxonomy-utils";
 import { sqlLit, type NodeFilter } from "@/lib/taxonomy-sql";
 
-let helpersPromise: Promise<{ hasTaxa: boolean }> | null = null;
-async function ensureColMatchHelpers(conn: Awaited<ReturnType<typeof getConn>>): Promise<{ hasTaxa: boolean }> {
-  if (!helpersPromise) {
-    helpersPromise = (async () => {
-      await ensureNeHelpers(conn); // ne_assessed_col_ids
-      // OR REPLACE: a load that failed part-way is retried on the next request
-      // (below), and must not trip over the tables it did manage to create.
-      await conn.run(`CREATE OR REPLACE TEMP TABLE split_candidates AS SELECT * FROM read_parquet('${parquetUri("col-split-candidates.parquet")}')`);
-      await conn.run(`CREATE OR REPLACE TEMP TABLE synonym_assessed AS SELECT * FROM read_parquet('${parquetUri("col-synonym-assessed.parquet")}')`);
-      await conn.run(`CREATE OR REPLACE TEMP TABLE col_to_assessed AS SELECT * FROM read_parquet('${parquetUri("col-to-assessed.parquet")}')`);
-      return { hasTaxa: true };
-    })().catch((e) => { helpersPromise = null; throw e; });
-  }
-  // The degraded answer is for this request only. It used to be what the
-  // promise resolved to, so one passing R2 error at first use left every
-  // breakdown without its details for as long as the container lived.
-  return helpersPromise.catch((e) => {
-    reportDegraded("live-breakdown helpers", e);
-    return { hasTaxa: false };
-  });
-}
-
 /**
  * Resolves each (rank, name) pair to its Catalogue of Life accepted taxon id via
  * taxa.parquet — the same match rule scripts/sync/precomputed/col-taxon-ids.ts uses to
@@ -59,8 +22,7 @@ async function ensureColMatchHelpers(conn: Awaited<ReturnType<typeof getConn>>):
  * dynamic node's own ancestor chain (e.g. "Genus: Chaetodipus") is reached
  * purely through live order/family/genus enumeration, never referenced by any
  * static SpeciesFilter, so it's never in that build-time snapshot. Cheap point
- * lookups (a handful of names per popover) against a parquet already read
- * elsewhere in this same request (ensureColMatchHelpers).
+ * lookups (a handful of names per popover).
  */
 async function resolveLiveColTaxonIds(
   conn: Awaited<ReturnType<typeof getConn>>,
@@ -87,45 +49,31 @@ async function resolveLiveColTaxonIds(
  * already each their own separate node/request, not multiple names under one
  * parent the way a static multi-name SSC group is.
  */
-export async function getLiveBreakdown(nodeId: string): Promise<{ breakdown: BreakdownEntry; degraded: boolean } | null> {
+export async function getLiveBreakdown(nodeId: string): Promise<{ breakdown: BreakdownEntry } | null> {
   const filter: NodeFilter | undefined = isDynamicNodeId(nodeId) ? (dynamicNodeFilter(nodeId) ?? undefined) : NODE_INDEX.get(nodeId)?.filter;
   if (!filter) return null;
 
   ensureVernacularNamesLoaded();
   const conn = await getConn();
-  const { hasTaxa } = await ensureColMatchHelpers(conn);
+  await ensureNeHelpers(conn); // ne_assessed_col_ids
   const ctx: BreakdownQueryContext = {
     conn,
     speciesGlob: parquetUri("species/**/*.parquet"),
     assessedPath: parquetUri("assessed.parquet"),
-    linkPath: parquetUri("assessment_link.parquet"),
     assessedCidsTable: "ne_assessed_col_ids",
-    hasTaxa,
-    taxaPath: hasTaxa ? parquetUri("taxa.parquet") : undefined,
   };
-  // The raw matchable scientific value (e.g. "muridae"), NOT dynamicNodeDisplayName's
-  // "Scientific name (Common name)" string — this becomes BreakdownEntry.name, which
-  // the client's matchesBreakdownName compares case-insensitively against a species
-  // row's own family/order_name/etc. column (TaxaSummary.tsx's SpeciesListPanel).
-  // Passing the display string there was a real bug: for any bucket with a known
-  // common name, "muridae (mice)" never equals a row's family "muridae", so the
-  // breakdown's species-list click-through silently returned zero species.
+  // The raw matchable value ("muridae"), not the display name ("Muridae (mice)"):
+  // it becomes BreakdownEntry.name, which the species panel compares with a
+  // row's own family/order_name, so a display name would match nothing.
   const name = isDynamicNodeId(nodeId) ? dynamicNodeMatchValue(nodeId) : (NODE_INDEX.get(nodeId)?.name ?? nodeId);
-  const breakdown = await computeBreakdownEntry(ctx, name, filter, isDynamicNodeId(nodeId) ? undefined : nodeId);
-  return { breakdown, degraded: !hasTaxa };
+  return { breakdown: await computeBreakdownEntry(ctx, name, filter, isDynamicNodeId(nodeId) ? undefined : nodeId) };
 }
 
 /**
  * CoL taxon ids for every real (non-Unclassified) segment of a dynamic node's
  * own ancestor chain (e.g. "rodentia"/"heteromyidae"/"chaetodipus"), resolved
- * live via resolveLiveColTaxonIds. Deliberately separate from getLiveBreakdown
- * (which also runs ensureColMatchHelpers' precomputed-table setup and the much
- * heavier no-match diagnostic joins) — a handful of point lookups against
- * taxa.parquet alone resolves far faster, so the frontend can light up
- * every ancestor-chain link (e.g. the rank/name header shown while the
- * breakdown table is still loading) well before the slower breakdown itself
- * comes back, instead of both arriving together only once the slow query
- * finishes. Throws if taxa.parquet can't be read: the route answers with an
+ * live via resolveLiveColTaxonIds. Separate from getLiveBreakdown so the
+ * ancestor-chain links light up without waiting for the counts. Throws if taxa.parquet can't be read: the route answers with an
  * empty map (unlinked plain text) but, knowing it was a failure, uncached.
  */
 export async function getLiveColTaxonIds(nodeId: string): Promise<Record<string, string>> {

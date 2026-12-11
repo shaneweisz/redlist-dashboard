@@ -110,13 +110,7 @@ export interface RedListSpecies {
   criteria: string | null;
   threat_codes: string[];
   habitat_codes: string[];
-  /**
-   * A possible sign that this species' taxonomy has moved since it was assessed:
-   * either Catalogue of Life has no clean 1:1 match for it (lumped it, demoted it
-   * to a subspecies, doesn't list it yet…), or CoL now recognises species likely
-   * split out of it. null for the ~94% with neither, and for NE rows.
-   * See lib/col-revision.
-   */
+  /** Species CoL likely split off it, not in its count (lib/col-revision). null for most, and for NE rows. */
   col_revision?: ColRevision | null;
   // Count of distinct assessment years on record (>=2 means reassessed at
   // least once). null for NE rows, which have no assessment history.

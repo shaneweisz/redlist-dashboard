@@ -47,7 +47,6 @@ import { computeBreakdownEntry, type BreakdownQueryContext } from "../../../src/
 import type { GbifGroupTotals, GbifRecordMode } from "../../../src/lib/gbif-records";
 import { lit, openDuckDB } from "../sql";
 import { output, parquet } from "../paths";
-import { loadColDifferences, type ColDifferenceFiles } from "./col-differences";
 
 export interface TaxonSummaryRow {
   table1a_taxon_group: string;
@@ -70,7 +69,7 @@ type Rows = Record<string, unknown>[];
 const all = async (conn: DuckDBConnection, sql: string): Promise<Rows> => (await conn.runAndReadAll(sql)).getRowObjects();
 
 export async function buildSummaries(
-  inputs: ColDifferenceFiles & { assessed: string; ne: string; species: string; link: string; appTaxa: string; specialistGroupSpecies: string },
+  inputs: { assessed: string; ne: string; species: string; link: string; specialistGroupSpecies: string },
   out: { taxaSummary: string; countryStats: string; table1aChildren: string; sscChildren: string },
 ): Promise<void> {
   const conn = await openDuckDB();
@@ -241,18 +240,18 @@ function primaryDimension(filter: NodeFilter): { field: keyof NodeFilter; names:
  * Phocidae, Odobenidae), each the node's own filter narrowed to that one name,
  * so the entries sum to the node's count. A catch-all node defined only by
  * exclusions ("Other Mammals") gets one entry for its whole filter, so it too
- * has a species list and a "No 1:1 CoL Match" bucket.
+ * has a species list.
  */
 async function attachColCounts(
   conn: DuckDBConnection, summaries: Record<string, NodeSummary[]>,
-  inputs: ColDifferenceFiles & { assessed: string; species: string; link: string; appTaxa: string },
+  inputs: { assessed: string; species: string; link: string },
 ): Promise<void> {
-  await loadColDifferences(conn, inputs);
+  // The CoL species an assessed species counts whole: what keeps a species off
+  // the NE list (ne.sql's rule, and the live app's ne_assessed_col_ids).
+  await conn.run(`CREATE OR REPLACE TEMP TABLE assessed_cids AS SELECT DISTINCT col_species_id AS col_id
+    FROM ${parquet(inputs.link)} WHERE relation IN ('is', 'split into') AND col_species_id IS NOT NULL`);
   const speciesGlob = `${inputs.species}/**/*.parquet`;
-  const ctx: BreakdownQueryContext = {
-    conn, speciesGlob, assessedPath: inputs.assessed, linkPath: inputs.link,
-    assessedCidsTable: "assessed_cids", hasTaxa: true, taxaPath: inputs.appTaxa,
-  };
+  const ctx: BreakdownQueryContext = { conn, speciesGlob, assessedPath: inputs.assessed, assessedCidsTable: "assessed_cids" };
   const colCounts = new Map((await all(conn, `
     SELECT m.node_id, count(*) FILTER (s.described) AS col_described,
            count(*) FILTER (s.described AND s.col_id NOT IN (SELECT col_id FROM assessed_cids)) AS col_ne
@@ -273,7 +272,7 @@ async function attachColCounts(
       const breakdown = [];
       for (const name of dim ? dim.names : [node.name]) {
         const narrowed: NodeFilter = dim ? { ...f, [dim.field]: [name] } : f;
-        breakdown.push(await computeBreakdownEntry(ctx, name, narrowed, node.id, f));
+        breakdown.push(await computeBreakdownEntry(ctx, name, narrowed, node.id));
       }
       child.colBreakdown = breakdown;
     }

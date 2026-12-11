@@ -12,12 +12,8 @@
  * children; a live "family under order" or "genus under family" enumeration can
  * have 50-300+ distinct values, so looping per-value would be 50-300 round trips.
  *
- * Deliberately omits the no-match diagnostic breakdown (colBreakdown /
- * noMatchDetails / splitDetails) that scripts/sync/precomputed/summaries.ts's
- * attachColCounts computes for the static tree — that machinery depends on
- * taxa.parquet-joined temp tables built once per whole build run, not cheap
- * per (rank,value) on demand. A later phase adds it back as a separate, lazy,
- * per-bucket-click endpoint. estimatedDescribed/gbifNeSpeciesCount are 0 here,
+ * The "# Described Species" popover's per-name breakdown is fetched on its own,
+ * when the popover opens (live-breakdown.ts). estimatedDescribed/gbifNeSpeciesCount are 0 here,
  * mirroring the existing country-scoped live path's precedent of zeroing fields
  * with no valid live value yet, rather than omitting them (NodeSummary requires
  * numbers).
