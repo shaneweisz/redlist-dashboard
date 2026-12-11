@@ -249,7 +249,7 @@ async function attachColCounts(
   // The CoL species an assessed species counts whole: what keeps a species off
   // the NE list (ne.sql's rule, and the live app's ne_assessed_col_ids).
   await conn.run(`CREATE OR REPLACE TEMP TABLE assessed_cids AS SELECT DISTINCT col_species_id AS col_id
-    FROM ${parquet(inputs.link)} WHERE relation IN ('is', 'split into')`);
+    FROM ${parquet(inputs.link)} WHERE relation IN ('is', 'split into') AND col_species_id IS NOT NULL`);
   const speciesGlob = `${inputs.species}/**/*.parquet`;
   const ctx: BreakdownQueryContext = { conn, speciesGlob, assessedPath: inputs.assessed, assessedCidsTable: "assessed_cids" };
   const colCounts = new Map((await all(conn, `

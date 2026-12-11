@@ -42,7 +42,7 @@ export async function buildColRevisions(
   const conn = await openDuckDB();
   // The CoL species an assessed species counts whole: those aren't on the NE list (ne.sql's rule).
   await conn.run(`CREATE TEMP TABLE assessed_cids AS SELECT DISTINCT col_species_id AS col_id
-    FROM ${parquet(inputs.link)} WHERE relation IN ('is', 'split into')`);
+    FROM ${parquet(inputs.link)} WHERE relation IN ('is', 'split into') AND col_species_id IS NOT NULL`);
   await conn.run(`CREATE TEMP TABLE split_candidates AS SELECT * FROM ${parquet(inputs.splitCandidates)}`);
   const started = Date.now();
   const counts: Record<string, number> = {};
