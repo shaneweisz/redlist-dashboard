@@ -5493,7 +5493,7 @@ export default function OccurrenceMapRow({
           {hasContext && (
             <>
               <label
-                title="CoL species beside this one that its count doesn't take: the rest of the species its name is filed under, or species CoL split from it, which need their own assessments. Drawn for context; never in the list or the point file."
+                title="CoL species beside this one that its count doesn't take: the rest of the species its name is filed under, or species CoL split from it, which may need their own assessments. Drawn for context; never in the list or the point file."
                 className="flex items-start gap-1.5 py-0.5 hover:bg-zinc-50 dark:hover:bg-zinc-700 cursor-pointer text-[11px] rounded"
               >
                 <input

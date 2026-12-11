@@ -17,8 +17,8 @@ import { TAXONOMY_FIELDS, type TaxonomyFields } from "@/lib/species-lists/format
  *   boxed when it has doubts. Then two columns, side by side when there's room:
  *   IUCN Red List (the name, its synonyms, the taxonomic notes behind a click)
  *   and Catalogue of Life (the species the count is made of, as GBIF files the
- *   records, with the names filed under each). Last, behind a click, what isn't
- *   counted and why.
+ *   records, with the names filed under each, and below them, behind a click,
+ *   what isn't counted and why).
  *
  * Hovering a name lights up the same name everywhere in the tab.
  *
@@ -41,9 +41,11 @@ export function TaxonomyTab({ s, syn }: { s: Species; syn: SynInfo | undefined }
       <CountSection s={s} />
       <div className={`grid gap-x-8 gap-y-5 ${ne ? "" : "@xl:grid-cols-2"}`}>
         {!ne && <RedListSection s={s} tax={tax} h={h} />}
-        <ColSection s={s} records={records.filter((r) => r.role !== "not")} h={h} />
+        <div className="min-w-0 space-y-3">
+          <ColSection s={s} records={records.filter((r) => r.role !== "not")} h={h} />
+          <NotCountedSection s={s} records={records.filter((r) => r.role === "not")} h={h} />
+        </div>
       </div>
-      <NotCountedSection s={s} records={records.filter((r) => r.role === "not")} h={h} />
     </div>
   );
 }
@@ -307,7 +309,7 @@ function NotCountedSection({ s, records, h }: { s: Species; records: NoteRecord[
       )}
       {splitOff.length > 0 && (
         <div>
-          <div className={SUB}>Split off in CoL as species of their own; they need their own assessments.</div>
+          <div className={SUB}>Split off in CoL as species of their own; they may need their own assessments.</div>
           <ul className="space-y-0.5">
             {splitOff.map((e) => (
               <li key={e.name}>
