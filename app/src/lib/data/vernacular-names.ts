@@ -26,7 +26,7 @@ export function ensureVernacularNamesLoaded(): void {
     const content = fs.readFileSync(VERNACULAR_NAMES_PATH, "utf-8");
     setVernacularNames(JSON.parse(content) as Record<string, string>);
   } catch {
-    // Missing (e.g. a partial local sync without a full backbone rebuild, or a
+    // Missing (e.g. a partial local sync without a full taxa rebuild, or a
     // pre-this-feature data sync) — degrade to dynamic-taxon.ts's hand-curated
     // COMMON_NAME_BY_VALUE only, same behavior as before this file existed.
   }

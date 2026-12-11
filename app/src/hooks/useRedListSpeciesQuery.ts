@@ -60,7 +60,7 @@ export interface RedListSpecies {
   /** Every doubt about its match, as keys (docs/specs/matching.md, "Doubts"). */
   match_doubt_keys?: DoubtKey[];
   match_other_names?: number | null;
-  /** The Red List's authority and listed synonyms, where there is a match note. */
+  /** The Red List's authority and listed synonyms, where there are match records. */
   redlist_authority?: string | null;
   redlist_synonyms?: string[];
   /** NE rows: the assessed species with a doubt it may be (flagged). */

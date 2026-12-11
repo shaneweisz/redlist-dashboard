@@ -61,11 +61,14 @@ For reviewing links only, in `assessment_link` and `.sync/review/links.parquet`:
 `match_reason` (the rule's label; every one has a fixture), `col_treatment`
 (what CoL makes of the record), `counts` (the whole CoL species, only records
 under its own name, or nothing) and **role** (`primary`, the first record the
-steps took; `covered`, the rest: synonym records and candidate rows).
+steps took; `covered`, the rest: synonym records and candidate rows). In
+`match_records`, the JSON the app shows, each record's `role` is instead its
+part in the count: `counted`, `also` (another name whose records count too) or
+`not` (named, not counted).
 
-Not used: *backbone* (GBIF's 2023 taxonomy; GBIF has indexed by the CoL XR
-since October 2026), and *Base* for CoL's curated release (say "the curated
-release").
+*Backbone* means only GBIF's own taxonomy, frozen in 2023 (GBIF has indexed by
+the CoL XR since October 2026); CoL is never "the backbone". CoL's curated
+release is "the curated release", not "Base".
 
 ## What it decides
 

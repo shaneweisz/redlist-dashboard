@@ -887,7 +887,7 @@ export interface SpeciesSynonyms {
 
 // Synonyms (+ accepted name/authorship) for one species, for the detail panel's CoL tab.
 // Resolve the CoL col_id from either the col_id (NE rows carry it) or the sis id (assessed,
-// via assessment_link), then one scan of backbone for `col_id = c` (the accepted) OR
+// via assessment_link), then one scan of taxa for `col_id = c` (the accepted) OR
 // `parent_id = c` (its synonyms). backbone isn't indexed on these, so it full-scans — fine
 // for a deliberate, cached detail-tab open (not the search hot path).
 /**

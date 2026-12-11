@@ -732,13 +732,13 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
   const [table1aFailed, setTable1aFailed] = useState(false);
 
   // "# Described" source toggle (#272/#274): IUCN Table 1a estimates vs the CoL
-  // backbone described count. For the 8 summary taxa + Table 1a's own rows — the
+  // described count. For the 8 summary taxa + Table 1a's own rows — the
   // only nodes with a genuinely IUCN-sourced number — this toggle picks between the
   // two, defaulting to IUCN. Every other row (sub-groups, all 36 SSC groups) always
   // shows the CoL-derived count regardless of the toggle: their old "estimated"
   // number was a static third-party citation (MDD, Reptile Database, …) or a
   // hand-typed approximation that never gets re-verified, whereas colDescribed is
-  // recomputed from the current CoL backbone on every data sync. See
+  // recomputed from the sync's CoL release on every data sync. See
   // resolveDescribed and OFFICIAL_IUCN_DESCRIBED_NODE_IDS.
   const [describedSource, setDescribedSource] = useState<"iucn" | "col">("iucn");
   const resolveDescribed = useCallback(
@@ -1229,7 +1229,7 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
     );
   };
 
-  // CoL backbone cells (#272): "# Described (CoL)" and "# Not Evaluated". Rendered
+  // CoL cells (#272): "# Described (CoL)" and "# Not Evaluated". Rendered
   // wherever a row has CoL data; sub-group rows pass undefined → "—" (the node-children
   // endpoint doesn't carry CoL counts). bold matches subtotal/total row weight.
   const colDescribedCell = (value: number | undefined, bold = false) =>
