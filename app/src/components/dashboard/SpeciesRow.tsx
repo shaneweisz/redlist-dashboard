@@ -10,12 +10,14 @@ import { explainCriteria } from "@/lib/criteria";
 import { HoverTooltip } from "@/components/redlist/tooltips";
 import { MatchFlag } from "@/components/redlist/revision-tooltips";
 import { compactCount, type Species } from "@/lib/dashboard/values";
+import { sinceAssessmentStart } from "@/lib/gbif-records";
 import { LiteratureCount, TABLE_NUMBER_LINK } from "@/components/dashboard/parts";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 
 /** One species in the list: star, photo, name, category, the assessment date
- *  on two lines (or the year described) and the GBIF total (and, for species
- *  awaiting assessment, the two literature counts). The open one is marked;
+ *  on two lines (or the year described), the GBIF total and the records since
+ *  the assessment (for species awaiting assessment, the two literature counts
+ *  in place of the second). The open one is marked;
  *  its detail is the pane beside the list. */
 export function SpeciesRow({ s }: { s: Species }) {
   const {
@@ -150,7 +152,7 @@ export function SpeciesRow({ s }: { s: Species }) {
       </td>
       {/* The counts abbreviated (20.3K), exact in their tooltips, and links
           to the same GBIF searches as the full table's. */}
-      <td className={`${isNewAssessments ? "px-1" : "pl-1 pr-3"} py-1.5 text-right text-xs tabular-nums text-zinc-600 dark:text-zinc-400 whitespace-nowrap`}>
+      <td className={`px-1 py-1.5 text-right text-xs tabular-nums text-zinc-600 dark:text-zinc-400 whitespace-nowrap`}>
         {s.gbif_records == null || s.count_note === "unlinked" ? <span className="text-zinc-400">—</span>
           : s.gbif_species_key ? (
             <a href={`/api/gbif-link?key=${s.gbif_species_key}&${GBIF_FILTERS}`} target="_blank" rel="noopener noreferrer"
@@ -160,6 +162,22 @@ export function SpeciesRow({ s }: { s: Species }) {
             </a>
           ) : <span title={`${s.gbif_records.toLocaleString()} GBIF records`}>{compactCount(s.gbif_records)}</span>}
       </td>
+      {!isNewAssessments && (() => {
+        const newObs = isNE(s) || s.count_note === "unlinked" ? null : s.gbif_records_since_assessment;
+        const since = sinceAssessmentStart(s.assessment_date);
+        return (
+          <td className="pl-1 pr-3 py-1.5 text-right text-xs tabular-nums text-zinc-600 dark:text-zinc-400 whitespace-nowrap">
+            {newObs == null ? <span className="text-zinc-400">—</span>
+              : s.gbif_species_key && since ? (
+                <a href={`/api/gbif-link?key=${s.gbif_species_key}&eventDate=${since},*&${GBIF_FILTERS}`} target="_blank" rel="noopener noreferrer"
+                  className={TABLE_NUMBER_LINK} title={`${newObs.toLocaleString()} GBIF records since the assessment: open them on GBIF`}
+                  onClick={(e) => e.stopPropagation()}>
+                  {compactCount(newObs)}
+                </a>
+              ) : <span title={`${newObs.toLocaleString()} GBIF records since the assessment`}>{compactCount(newObs)}</span>}
+          </td>
+        );
+      })()}
       {isNewAssessments && (<>
         <td className="px-1 py-1.5 text-right text-xs tabular-nums text-zinc-600 dark:text-zinc-400 whitespace-nowrap">
           <LiteratureCount n={s.openalex_works} title={LITERATURE_LINK_NOTE.openalex} href={literatureLinkHref(s)} />

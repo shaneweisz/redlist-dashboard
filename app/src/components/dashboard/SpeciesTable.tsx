@@ -14,8 +14,8 @@ import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { SpeciesRow } from "@/components/dashboard/SpeciesRow";
 
 /** The species list, filling the species pane: a list's columns (the
- *  two-line date, one abbreviated GBIF total; New and % New are the
- *  scatter's to show) under sortable headings, the name filter beside its
+ *  two-line date, the GBIF total and the records since the assessment,
+ *  abbreviated; % New is the scatter's to show) under sortable headings, the name filter beside its
  *  column's heading, and a footer with the pager. The open species is marked
  *  in the list and shown in a pane of its own. */
 export function SpeciesTable() {
@@ -47,7 +47,7 @@ export function SpeciesTable() {
       </span>
     );
   };
-  const columns = isNewAssessments ? 6 : 5;
+  const columns = 6;
   const PAGE_BUTTON = "inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md border border-zinc-300 dark:border-zinc-600 bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-40 disabled:hover:bg-white dark:disabled:hover:bg-zinc-900";
   const TH = "py-1.5 cursor-pointer hover:text-zinc-900 dark:hover:text-zinc-100 whitespace-nowrap";
   return (
@@ -60,6 +60,7 @@ export function SpeciesTable() {
               <col className="w-8" /><col />
               {!isNewAssessments && <col className="w-12" />}
               <col className="w-16" /><col className="w-16" />
+              {!isNewAssessments && <col className="w-14" />}
               {isNewAssessments && <><col className="w-20" /><col className="w-16" /></>}
             </colgroup>
             {/* The star heading is its Starred toggle, once anything is starred. */}
@@ -107,9 +108,14 @@ export function SpeciesTable() {
                   onClick={(e) => handleSort(isNewAssessments ? "describedYear" : "year", e)}>
                   {isNewAssessments ? "Descr." : "Date"} <SortIndicator field={isNewAssessments ? "describedYear" : "year"} />
                 </th>
-                <th className={`${isNewAssessments ? "px-1" : "pl-1 pr-3"} text-right ${TH}`} title="GBIF records in all: sort" onClick={(e) => handleSort("totalGbif", e)}>
+                <th className={`px-1 text-right ${TH}`} title="GBIF records in all: sort" onClick={(e) => handleSort("totalGbif", e)}>
                   GBIF <SortIndicator field="totalGbif" />
                 </th>
+                {!isNewAssessments && (
+                  <th className={`pl-1 pr-3 text-right ${TH}`} title="GBIF records dated after the assessment date: sort" onClick={(e) => handleSort("newGbif", e)}>
+                    New <SortIndicator field="newGbif" />
+                  </th>
+                )}
                 {isNewAssessments && (<>
                   <th className={`px-1 text-right ${TH}`} title={`${literatureColumnNote("openalex", DATA_VERSIONS.openalex)} Sort`} onClick={(e) => handleSort("openalexWorks", e)}>
                     OpenAlex <SortIndicator field="openalexWorks" />

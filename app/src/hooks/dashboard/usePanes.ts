@@ -70,6 +70,10 @@ export function usePanes(input: DashboardFiltersState & DashboardSpeciesState) {
       setFoldedByWide(false);
     }
   };
+  /** The charts as one narrow column while no species is open, the list
+   *  having the rest: the reader's choice, kept while species open and
+   *  close (beside an open species the charts are a column anyway). */
+  const [chartsNarrow, setChartsNarrow] = useState(false);
   /** In a window with room for one pane: the charts or the list. A species
    *  is opened from the list, so closing it comes back to the list. */
   const [singleWanted, setSinglePane] = useState<"charts" | "species">("charts");
@@ -79,7 +83,7 @@ export function usePanes(input: DashboardFiltersState & DashboardSpeciesState) {
   const [speciesView, setSpeciesView] = useState<"table" | "triage">("table");
   // The triage is drawn in the species pane whenever it is the view chosen.
   const panesTriageVisible = panesActive && speciesView === "triage";
-  return { singlePane, setSinglePane, chartsFoldable, chartsFolded, setChartsFolded, listFolded, setListFolded, speciesWide, setSpeciesWide, speciesView, setSpeciesView, panesTriageVisible };
+  return { singlePane, setSinglePane, chartsNarrow, setChartsNarrow, chartsFoldable, chartsFolded, setChartsFolded, listFolded, setListFolded, speciesWide, setSpeciesWide, speciesView, setSpeciesView, panesTriageVisible };
 }
 
 export type PanesHookState = ReturnType<typeof usePanes>;

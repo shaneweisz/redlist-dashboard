@@ -1,6 +1,6 @@
 "use client";
 
-import { LuChartBar, LuList, LuPanelLeftClose, LuPanelLeftOpen } from "react-icons/lu";
+import { LuChartBar, LuChevronsLeft, LuChevronsRight, LuList, LuPanelLeftClose, LuPanelLeftOpen } from "react-icons/lu";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { TaxonHeader } from "@/components/dashboard/TaxonHeader";
 import { FilterCharts } from "@/components/dashboard/FilterCharts";
@@ -62,8 +62,8 @@ function ChartsRailTaxon() {
  */
 export function PanesLayout() {
   const {
-    chartsFoldable, chartsFolded, isNewAssessments, listFolded, neTooLarge, selectedSpeciesKey, setChartsFolded,
-    setListFolded, setSelectedSpeciesKey, setSinglePane, singlePane, singleSpeciesPreview, speciesLoading, totalFiltered,
+    chartsFoldable, chartsFolded, chartsNarrow, isNewAssessments, listFolded, neTooLarge, selectedSpeciesKey, setChartsFolded,
+    setChartsNarrow, setListFolded, setSelectedSpeciesKey, setSinglePane, singlePane, singleSpeciesPreview, speciesLoading, totalFiltered,
   } = useDashboard();
   const speciesOpen = selectedSpeciesKey != null;
   // Where the column can show, the rail brings it back beside the species;
@@ -83,8 +83,21 @@ export function PanesLayout() {
       ),
       render: (size) => (
         <div className="@container relative p-2 space-y-2">
-          {/* The column's way to the rail, in the header card's corner. */}
-          {size === "narrow" && (
+          {/* With no species open the charts' own choice, in the header
+              card's corner: one column, the list having the rest, or back
+              to the width. */}
+          {!speciesOpen && (
+            <button type="button" data-charts-narrow={size === "narrow" ? "widen" : "narrow"}
+              onClick={() => setChartsNarrow(size !== "narrow")}
+              title={size === "narrow" ? "Widen the charts" : "Narrow the charts to one column"}
+              aria-label={size === "narrow" ? "Widen the charts" : "Narrow the charts to one column"}
+              className={`absolute z-10 top-3.5 right-3.5 ${CORNER}`}>
+              {size === "narrow" ? <LuChevronsRight className="w-3.5 h-3.5" aria-hidden /> : <LuChevronsLeft className="w-3.5 h-3.5" aria-hidden />}
+            </button>
+          )}
+          {/* Beside an open species the column's way to the rail, in the
+              same corner. */}
+          {size === "narrow" && speciesOpen && (
             <button type="button" data-charts-fold onClick={() => setChartsFolded(true)}
               title="Fold the charts to a rail" aria-label="Fold the charts to a rail" className={`absolute z-10 top-3.5 right-3.5 ${CORNER}`}>
               <LuPanelLeftClose className="w-3.5 h-3.5" aria-hidden />
@@ -102,9 +115,11 @@ export function PanesLayout() {
       // room for a name beside its narrow columns and no more than leaves
       // that name column mostly empty; at its least beside an open species,
       // which needs the width more. Species awaiting assessment have two
-      // more columns (the literature counts), and the room for them.
-      width: speciesOpen ? (isNewAssessments ? "32rem" : "28rem")
-        : isNewAssessments ? "clamp(32rem, 40vw, 36rem)" : "clamp(28rem, 40vw, 32rem)",
+      // more columns (the literature counts) in place of New, and the room
+      // for them. With the charts narrowed and no species open, the rest.
+      width: speciesOpen ? (isNewAssessments ? "32rem" : "31.5rem")
+        : chartsNarrow ? undefined
+        : isNewAssessments ? "clamp(32rem, 40vw, 36rem)" : "clamp(31.5rem, 40vw, 35.5rem)",
       // The list's rail: how many species it holds and the filters that
       // leave them.
       rail: (
@@ -168,5 +183,5 @@ export function PanesLayout() {
       })}
     </div>
   ) : null;
-  return <PanesShell bar={<PanesBar />} foot={foot} single={!!singlePane} sizes={paneSizes(speciesOpen, chartsFolded, listFolded, singlePane)} slots={slots} />;
+  return <PanesShell bar={<PanesBar />} foot={foot} single={!!singlePane} sizes={paneSizes(speciesOpen, chartsFolded, listFolded, singlePane, chartsNarrow)} slots={slots} />;
 }
