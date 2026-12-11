@@ -298,7 +298,7 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
     return () => { aborted = true; };
   }, [selectedSpeciesKey, pageRows, assessmentHistory, assessmentScope, setAssessmentHistory]);
 
-  // Lazily fetch CoL synonyms for the open species — only once the Taxonomy tab is opened.
+  // Lazily fetch the Taxonomy tab's lookup for the open species — only once the tab is opened.
   // Keyed by the row key, which already encodes which id the lookup uses (`col-…` →
   // by CoL id, `sis-…` → resolved server-side through assessment_link).
   useEffect(() => {
@@ -309,7 +309,7 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
     const qs = key.startsWith("col-") ? `col=${encodeURIComponent(key.slice(4))}` : key.startsWith("sis-") ? `sis=${key.slice(4)}` : null;
     if (!qs) return;
     let aborted = false;
-    const failed: SynInfo = { col_id: null, accepted_name: null, accepted_authorship: null, synonyms: [], failed: true };
+    const failed: SynInfo = { col_id: null, accepted_name: null, accepted_authorship: null, failed: true };
     (async () => {
       try {
         const res = await fetch(`/api/redlist/synonyms?${qs}`);

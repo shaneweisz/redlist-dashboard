@@ -2,7 +2,7 @@
 
 import React from "react";
 import COL_RELEASE from "@/config/col-release.json";
-import { assessedHere, checklistBankUrl, isFlagged, MATCH_CASES, nameRows, readerNote, SPLIT_OFF, type NoteRecord } from "@/lib/gbif-match";
+import { assessedHere, checklistBankUrl, isFlagged, MATCH_CASES, readerNote, SPLIT_OFF, type NoteRecord } from "@/lib/gbif-match";
 import { dashboardHref } from "@/hooks/useFilterParams";
 import { type Species } from "@/lib/dashboard/values";
 import { type SynInfo } from "@/hooks/dashboard/types";
@@ -12,34 +12,25 @@ import { type SynInfo } from "@/hooks/dashboard/types";
  * count is made. Top to bottom:
  *
  *   1. How the count is made: the sync's sentences on the match (match_note),
- *      ⚑ boxed when it has doubts. From the list row, so at once.
- *   2. Names: each Red List name (its own and the synonyms the link was made
- *      from, with authorities) beside the CoL record it leads to, with that
- *      record's GBIF records, and the records no Red List name has; then the
- *      species CoL split off it, not counted. On the row for a match that
- *      isn't plain; for a plain one the Red List's names follow from the
- *      lookup below, beneath the one record already shown.
- *   3. Taxonomic notes, when the assessment has any: from the release's
- *      narratives (narratives.parquet), not the Red List API.
- *   4. Catalogue of Life's record and its synonyms.
+ *      ⚑ boxed when it has doubts.
+ *   2. IUCN Red List: the name and authority, its synonyms (the ones the link
+ *      was made from, with authorities), and the taxonomic notes, when any.
+ *   3. Catalogue of Life: the records the count is made of, each with its
+ *      status and its GBIF records, and the species CoL split off it, not
+ *      counted.
  *
- * Everything but the row comes from one lookup of our own data
- * (/api/redlist/synonyms): no call to the Red List API.
+ * The row carries all of it for a match that isn't plain; for a plain one the
+ * Red List's synonyms, the notes and CoL's authorship come from one lookup of
+ * our own data (/api/redlist/synonyms): the sync, and the release's
+ * narratives.parquet. Nothing here calls the Red List or CoL APIs.
  *
  * The list's ⚑ and the open species' ⚑ both open this tab.
  */
 export function TaxonomyTab({ s, syn }: { s: Species; syn: SynInfo | undefined }) {
-  const notes = syn?.redlist?.notes ?? "";
   return (
     <div className="p-4 text-sm space-y-5 max-w-3xl">
       <CountSection s={s} />
-      <NamesSection s={s} syn={syn} />
-      {notes && (
-        <section>
-          <div className={HEADING}>Taxonomic notes (IUCN Red List)</div>
-          <p className="whitespace-pre-wrap text-zinc-700 dark:text-zinc-300">{notes}</p>
-        </section>
-      )}
+      {s.category !== "NE" && <RedListSection s={s} syn={syn} />}
       <ColSection s={s} syn={syn} />
     </div>
   );
@@ -48,6 +39,7 @@ export function TaxonomyTab({ s, syn }: { s: Species; syn: SynInfo | undefined }
 const HEADING = "text-xs uppercase tracking-wider text-zinc-400 mb-1.5";
 const LINK = "underline decoration-dotted decoration-zinc-400 underline-offset-2 hover:decoration-current";
 const MUTED = "text-zinc-500 dark:text-zinc-400";
+const SUB = "text-xs text-zinc-500 dark:text-zinc-400 mb-0.5";
 
 function Spinner() {
   return (
@@ -94,100 +86,39 @@ function CountSection({ s }: { s: Species }) {
   );
 }
 
-/** The Red List's names beside CoL's records, with the GBIF records each adds to the count. */
-function NamesSection({ s, syn }: { s: Species; syn: SynInfo | undefined }) {
-  const ne = s.category === "NE";
-  const total = s.gbif_all_records_count ?? null;
-  // The records the match is about; a plain match has none listed, so the one
-  // record it counts through, holding the whole count.
-  const colId = s.gbif_species_key ?? s.col_id ?? null;
-  const records: NoteRecord[] = s.match_records?.length ? s.match_records
-    : colId && s.count_note !== "unlinked"
-      ? [{ id: colId, name: syn?.col_id === colId && syn.accepted_name ? syn.accepted_name : s.scientific_name,
-          authorship: syn?.col_id === colId ? syn.accepted_authorship : null, status: "accepted", species: null, role: "counted", records: total }]
-      : [];
+/** The Red List's side: the name with its authority, its synonyms with theirs, the taxonomic notes. */
+function RedListSection({ s, syn }: { s: Species; syn: SynInfo | undefined }) {
   // The row's for a match that isn't plain; the lookup's otherwise.
-  const synonyms = ne ? [] : s.redlist_synonyms ?? syn?.redlist?.synonyms ?? [];
+  const synonyms = s.redlist_synonyms ?? syn?.redlist?.synonyms ?? null;
   const authority = s.redlist_authority ?? syn?.redlist?.authority ?? null;
-  const rows = nameRows({ name: s.scientific_name, authority }, synonyms,
-    records, syn && !syn.failed ? syn.synonyms.map((x) => x.name) : null);
-  const counted = records.filter((r) => r.role !== "not");
-  const splitOff = s.col_revision?.splitInto ?? [];
-  const redListUrl = s.sis_taxon_id ? `https://www.iucnredlist.org/species/${s.sis_taxon_id}${s.assessment_id ? `/${s.assessment_id}` : ""}` : null;
-
+  const notes = syn?.redlist?.notes ?? "";
+  const url = s.sis_taxon_id ? `https://www.iucnredlist.org/species/${s.sis_taxon_id}${s.assessment_id ? `/${s.assessment_id}` : ""}` : null;
+  const name = <><i>{s.scientific_name}</i>{authority ? <span className={MUTED}> {authority}</span> : null}</>;
   return (
     <section>
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="text-left text-xs uppercase tracking-wider text-zinc-400">
-            <th className="font-normal pb-1.5 pr-3 w-[38%]">{ne ? "Name" : "IUCN Red List"}</th>
-            <th className="font-normal pb-1.5 pr-3">Catalogue of Life ({COL_RELEASE.alias})</th>
-            <th className="font-normal pb-1.5 text-right whitespace-nowrap">GBIF records</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
-          {rows.map((row, i) => {
-            const rl = row.redList;
-            const r = row.col;
-            return (
-              <tr key={i} className={r?.role === "not" ? "opacity-60" : undefined}>
-                <td className="py-1.5 pr-3 align-top">
-                  {rl ? (
-                    <>
-                      {!rl.primary && <span className={`text-xs ${MUTED}`}>syn. </span>}
-                      {rl.primary && redListUrl && !ne
-                        ? <a className={LINK} href={redListUrl} target="_blank" rel="noopener noreferrer"><i>{rl.name}</i></a>
-                        : <i className={rl.primary ? "text-zinc-900 dark:text-zinc-100" : "text-zinc-700 dark:text-zinc-300"}>{rl.name}</i>}
-                      {rl.authority && <span className={MUTED}> {rl.authority}</span>}
-                    </>
-                  ) : null}
-                </td>
-                <td className="py-1.5 pr-3 align-top">
-                  {r ? (
-                    <>
-                      <div>{cbl(r.id, <><i>{r.name}</i>{r.authorship ? <span className={MUTED}> {r.authorship}</span> : null}</>)}</div>
-                      {r.status && (r.status !== "accepted" || (r.species && r.species !== r.name)) && (
-                        <div className={`text-xs ${MUTED}`}>{r.status}{r.species && r.species !== r.name ? <> of <i>{r.species}</i></> : null}</div>
-                      )}
-                    </>
-                  ) : row.colNote === "in its synonyms" ? (
-                    <span className={`text-xs ${MUTED}`}>synonym of <i>{syn?.accepted_name}</i></span>
-                  ) : row.colNote === "not found" ? (
-                    <span className={`text-xs ${MUTED}`}>not among its synonyms</span>
-                  ) : rl?.primary ? (
-                    <span className={`text-xs ${MUTED}`}>no record with this name</span>
-                  ) : null}
-                </td>
-                <td className="py-1.5 text-right align-top tabular-nums whitespace-nowrap">
-                  {r && (r.role === "not"
-                    ? <span className={`text-xs ${MUTED}`}>not counted</span>
-                    : <a className={LINK} href={`/api/gbif-link?key=${encodeURIComponent(r.id)}`} target="_blank" rel="noopener noreferrer" title="Its records on GBIF">
-                        {r.records != null ? r.records.toLocaleString() : "counted"} ↗
-                      </a>)}
-                </td>
-              </tr>
-            );
-          })}
-          {counted.length > 1 && total != null && (
-            <tr>
-              <td className={`pt-1.5 pr-3 text-xs ${MUTED}`} colSpan={2}>Counted in all</td>
-              <td className="pt-1.5 text-right tabular-nums font-medium">{total.toLocaleString()}</td>
-            </tr>
+      <div className={HEADING}>IUCN Red List</div>
+      <div className="text-zinc-900 dark:text-zinc-100">
+        {url ? <a className={LINK} href={url} target="_blank" rel="noopener noreferrer">{name}</a> : name}
+      </div>
+      <div className="mt-2">
+        <div className={SUB}>Synonyms{synonyms?.length ? ` (${synonyms.length})` : ""}</div>
+        {!synonyms ? (syn ? <div className={MUTED}>None listed.</div> : <Spinner />)
+          : synonyms.length === 0 ? <div className={MUTED}>None listed.</div>
+          : (
+            <ul className="space-y-0.5">
+              {synonyms.map((x) => (
+                <li key={x.name}>
+                  <i className="text-zinc-700 dark:text-zinc-300">{x.name}</i>
+                  {x.authority && <span className={MUTED}> {x.authority}</span>}
+                </li>
+              ))}
+            </ul>
           )}
-        </tbody>
-      </table>
-
-      {splitOff.length > 0 && (
-        <div className="mt-3">
-          <div className={`text-xs ${MUTED} mb-0.5`}>{SPLIT_OFF.label}, not counted: they need assessments of their own</div>
-          <ul className="space-y-0.5">
-            {splitOff.map((e) => (
-              <li key={e.name}>
-                {e.colId ? cbl(e.colId, <i>{e.name}</i>) : <i>{e.name}</i>}
-                {e.previousName && <span className={`text-xs ${MUTED}`}> · previously {e.previousColId ? cbl(e.previousColId, <i>{e.previousName}</i>) : <i>{e.previousName}</i>}</span>}
-              </li>
-            ))}
-          </ul>
+      </div>
+      {notes && (
+        <div className="mt-2">
+          <div className={SUB}>Taxonomic notes</div>
+          <p className="whitespace-pre-wrap text-zinc-700 dark:text-zinc-300">{notes}</p>
         </div>
       )}
     </section>
@@ -219,45 +150,67 @@ function NeNotes({ s }: { s: Species }) {
   );
 }
 
-/** Catalogue of Life's side: the record the species is in CoL, and every synonym CoL lists for it. */
+/** Catalogue of Life's side: the records the count is made of, with the GBIF records each holds. */
 function ColSection({ s, syn }: { s: Species; syn: SynInfo | undefined }) {
+  const total = s.gbif_all_records_count ?? null;
+  // A plain match lists no records: the one it counts through, holding the whole count.
+  const colId = s.gbif_species_key ?? s.col_id ?? null;
+  const records: NoteRecord[] = s.match_records?.length ? s.match_records
+    : colId && s.count_note !== "unlinked"
+      ? [{ id: colId, name: syn?.col_id === colId && syn.accepted_name ? syn.accepted_name : s.scientific_name,
+          authorship: syn?.col_id === colId ? syn.accepted_authorship : null, status: "", species: null, role: "counted", records: total }]
+      : [];
+  const counted = records.filter((r) => r.role !== "not");
+  const splitOff = s.col_revision?.splitInto ?? [];
   return (
     <section>
-      <div className={HEADING}>In Catalogue of Life ({COL_RELEASE.alias})</div>
-      {!syn ? <Spinner />
-        : syn.failed ? <div className={MUTED}>Could not load Catalogue of Life&apos;s record.</div>
-        : !syn.col_id ? <div className={MUTED}>No Catalogue of Life record for <i>{s.scientific_name}</i>.</div>
-        : (
-          <div className="space-y-2">
-            <div>
-              {cbl(syn.col_id, <><i className="text-zinc-900 dark:text-zinc-100">{syn.accepted_name ?? s.scientific_name}</i>{syn.accepted_authorship && <span className={MUTED}> {syn.accepted_authorship}</span>}</>)}
-              {syn.held_as && (
-                <div className={`${MUTED} mt-0.5`}>
-                  {syn.held_as.status.includes("synonym") ? "a synonym CoL folds into " : `a ${syn.held_as.rank} of `}
-                  <span className="italic">{syn.held_as.species_name}</span>
-                </div>
-              )}
-            </div>
-            <div>
-              <div className={`text-xs ${MUTED} mb-0.5`}>Its synonyms ({syn.synonyms.length})</div>
-              {syn.synonyms.length === 0 ? <div className={MUTED}>None recorded.</div> : (
-                <ul className="space-y-0.5">
-                  {syn.synonyms.map((x, i) => (
-                    <li key={i}>
-                      <i className="text-zinc-700 dark:text-zinc-300">{x.name}</i>
-                      {x.authorship && <span className={MUTED}> {x.authorship}</span>}
-                      {x.status === "ambiguous synonym" && <span className="ml-1 text-xs text-amber-600 dark:text-amber-500">(ambiguous)</span>}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-            <a href={`https://www.catalogueoflife.org/data/taxon/${syn.col_id}`} target="_blank" rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-blue-600 dark:text-blue-400 hover:underline">
-              View on the Catalogue of Life website (latest release) ↗
-            </a>
-          </div>
-        )}
+      <div className={HEADING}>Catalogue of Life ({COL_RELEASE.alias})</div>
+      {records.length === 0 ? <div className={MUTED}>No Catalogue of Life record has this name, so nothing is counted.</div> : (
+        <table className="w-full text-sm">
+          <thead>
+            <tr className={SUB}>
+              <th className="text-left font-normal pb-1">{records.length > 1 ? "Records the count is made from" : "Record"}</th>
+              <th className="text-right font-normal pb-1 whitespace-nowrap">GBIF records</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
+            {records.map((r) => (
+              <tr key={`${r.id}-${r.role}`} className={r.role === "not" ? "opacity-60" : undefined}>
+                <td className="py-1 pr-4 align-top">
+                  <div>{cbl(r.id, <><i>{r.name}</i>{r.authorship ? <span className={MUTED}> {r.authorship}</span> : null}</>)}</div>
+                  {r.status && <div className={`text-xs ${MUTED}`}>{r.status}{r.species && r.species !== r.name ? <> of <i>{r.species}</i></> : null}</div>}
+                </td>
+                <td className="py-1 text-right align-top tabular-nums whitespace-nowrap">
+                  {r.role === "not"
+                    ? <span className={`text-xs ${MUTED}`}>not counted</span>
+                    : <a className={LINK} href={`/api/gbif-link?key=${encodeURIComponent(r.id)}`} target="_blank" rel="noopener noreferrer" title="Its records on GBIF">
+                        {r.records != null ? r.records.toLocaleString() : "counted"} ↗
+                      </a>}
+                </td>
+              </tr>
+            ))}
+            {counted.length > 1 && total != null && (
+              <tr>
+                <td className={`pt-1 pr-4 ${SUB}`}>Counted in all</td>
+                <td className="pt-1 text-right tabular-nums font-medium">{total.toLocaleString()}</td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      )}
+      {splitOff.length > 0 && (
+        <div className="mt-3">
+          <div className={SUB}>{SPLIT_OFF.label}, not counted: they need assessments of their own</div>
+          <ul className="space-y-0.5">
+            {splitOff.map((e) => (
+              <li key={e.name}>
+                {e.colId ? cbl(e.colId, <i>{e.name}</i>) : <i>{e.name}</i>}
+                {e.previousName && <span className={`text-xs ${MUTED}`}> · previously {e.previousColId ? cbl(e.previousColId, <i>{e.previousName}</i>) : <i>{e.previousName}</i>}</span>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </section>
   );
 }

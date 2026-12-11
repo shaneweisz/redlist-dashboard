@@ -885,20 +885,13 @@ export async function searchSpecies(query: string, limit = 10): Promise<SearchRe
   return fast;
 }
 
-// ─── Catalogue of Life: synonyms for a species ──────────────────────────────
+// ─── The Taxonomy tab's lookup: CoL's record, the Red List's names ─────────
 
 export interface SpeciesSynonyms {
-  /** The CoL record shown and linked to: the taxon the species is in CoL. */
+  /** The CoL record the species is in: its taxon, which is its species unless CoL holds it as part of another. */
   col_id: string | null;
   accepted_name: string | null;
   accepted_authorship: string | null;
-  synonyms: { name: string; authorship: string | null; status: string }[];
-  /**
-   * Set when CoL holds the species as part of another species: as a subspecies
-   * (Fringilla polatzeki is CoL's F. teydea polatzeki), or as a synonym it folds
-   * into one. `accepted_name` is then that taxon, and `species_name` the species.
-   */
-  held_as?: { rank: string; status: string; species_name: string } | null;
   /** Assessed species: the Red List's side, from the sync (its authority and the
    *  synonyms the link was made from) and the release's narratives (taxonomic notes). */
   redlist?: { authority: string | null; synonyms: { name: string; authority: string | null }[]; notes: string | null } | null;
@@ -1146,46 +1139,22 @@ export async function getRedListNames(sis: number): Promise<{ assessmentId: numb
   return { assessmentId: num(r[0].assessment_id), authority: str(r[0].redlist_authority), synonyms: parseRedListSynonyms(r[0].redlist_synonyms) };
 }
 
-export async function getSynonyms(opts: { col?: string | null; sis?: number | null }): Promise<SpeciesSynonyms> {
+export async function getColRecord(opts: { col?: string | null; sis?: number | null }): Promise<SpeciesSynonyms> {
   const conn = await getConn();
   let colId = opts.col ?? null;
-  let speciesId: string | null = colId;
   if (!colId && opts.sis != null) {
-    // The taxon an assessed species is in CoL, which is its species unless CoL
-    // holds it as part of another (assessment_link's col_taxon_id).
-    const linkUri = parquetUri("assessment_link.parquet");
+    // The taxon an assessed species is in CoL (assessment_link's col_taxon_id).
     const r = (await conn.runAndReadAll(
-      `SELECT col_species_id, coalesce(col_taxon_id, col_species_id) AS col_taxon_id FROM read_parquet('${linkUri}')
+      `SELECT coalesce(col_taxon_id, col_species_id) AS col_taxon_id FROM read_parquet('${parquetUri("assessment_link.parquet")}')
        WHERE role = 'primary' AND sis_taxon_id = $id AND col_species_id IS NOT NULL`,
       { id: opts.sis })).getRowObjects();
     colId = r.length ? String(r[0].col_taxon_id) : null;
-    speciesId = r.length ? String(r[0].col_species_id) : null;
   }
-  if (!colId) return { col_id: null, accepted_name: null, accepted_authorship: null, synonyms: [] };
-
-  const bbUri = parquetUri("taxa.parquet");
-  let held_as: SpeciesSynonyms["held_as"] = null;
-  if (speciesId && speciesId !== colId) {
-    const t = (await conn.runAndReadAll(
-      `SELECT t.rank, t.status, s.scientific_name AS species_name FROM read_parquet('${bbUri}') t, read_parquet('${bbUri}') s
-       WHERE t.col_id = $t AND s.col_id = $s`, { t: colId, s: speciesId })).getRowObjects();
-    if (t.length) held_as = { rank: String(t[0].rank), status: String(t[0].status), species_name: String(t[0].species_name) };
-  }
-  const rows = (await conn.runAndReadAll(
-    `SELECT col_id, scientific_name, authorship, status FROM read_parquet('${bbUri}')
-     WHERE col_id=$c OR parent_id=$c`, { c: colId })).getRowObjects();
-  let accepted_name: string | null = null, accepted_authorship: string | null = null;
-  const synonyms: SpeciesSynonyms["synonyms"] = [];
-  for (const r of rows) {
-    if (String(r.col_id) === colId) {
-      accepted_name = String(r.scientific_name ?? "");
-      accepted_authorship = (r.authorship as string) ?? null;
-    } else if (r.status === "synonym" || r.status === "ambiguous synonym") {
-      synonyms.push({ name: String(r.scientific_name ?? ""), authorship: (r.authorship as string) ?? null, status: String(r.status) });
-    }
-  }
-  synonyms.sort((a, b) => a.name.localeCompare(b.name));
-  return { col_id: colId, accepted_name, accepted_authorship, synonyms, held_as };
+  if (!colId) return { col_id: null, accepted_name: null, accepted_authorship: null };
+  const r = (await conn.runAndReadAll(
+    `SELECT scientific_name, authorship FROM read_parquet('${parquetUri("taxa.parquet")}') WHERE col_id = $c LIMIT 1`, { c: colId })).getRowObjects();
+  return { col_id: colId, accepted_name: r.length ? String(r[0].scientific_name ?? "") : null,
+    accepted_authorship: r.length ? (r[0].authorship as string) ?? null : null };
 }
 
 // The fallback tiers searchSpecies reaches only when nothing matched — species/**
