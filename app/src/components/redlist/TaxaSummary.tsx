@@ -52,6 +52,9 @@ interface Table1aSectionData {
    * so it can be pinned below the named groups. Undefined in Table 1a mode,
    * which has no catch-all concept. */
   catchAllId?: string;
+  /** SSC mode only: a taxon no specialist group covers, shown as its own
+   * row (its one row, the home table's) with who assesses it instead. */
+  authority?: string;
 }
 
 
@@ -61,8 +64,11 @@ interface Table1aSectionData {
 // catchAllId: the section's residual "everything else" group, pinned last.
 // Reptiles has none: every reptile group, the Lizard and Tuatara RLA included,
 // is defined by its own families or genera.
-const SSC_SECTIONS: { nodeId: string; parentTaxon: string; title: string; catchAllId?: string }[] = [
+// authority: a taxon with no specialist groups here, shown as a row of its own
+// (no chevron) saying who assesses it, so the rows still add up to All Species.
+const SSC_SECTIONS: { nodeId: string; parentTaxon: string; title: string; catchAllId?: string; authority?: string }[] = [
   { nodeId: "ssc-groups", parentTaxon: "mammals", title: "MAMMAL SPECIALIST GROUPS", catchAllId: "ssc-other-mammals" },
+  { nodeId: "birds", parentTaxon: "birds", title: "BIRDS", authority: "BirdLife International" },
   { nodeId: "ssc-reptile-groups", parentTaxon: "reptiles", title: "REPTILE SPECIALIST GROUPS" },
   { nodeId: "ssc-fish-groups", parentTaxon: "fishes", title: "FISH SPECIALIST GROUPS", catchAllId: "ssc-other-fish" },
   { nodeId: "ssc-invertebrate-groups", parentTaxon: "invertebrates", title: "INVERTEBRATE SPECIALIST GROUPS", catchAllId: "ssc-other-invertebrates" },
@@ -778,8 +784,20 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
   // the precomputed SSC wrapper nodes' children instead of the top-level
   // Table 1a taxon groups (see SSC_SECTIONS above).
   const [rawSscData, setSscData] = useState<Table1aSectionData[] | null>(null);
-  const sscData = useMemo(() => rawSscData?.map((sec) => ({ ...sec, rows: withNeCount(sec.rows, gbifRecordMode) })) ?? null,
-    [rawSscData, gbifRecordMode]);
+  const sscData = useMemo(() => rawSscData?.flatMap((sec): Table1aSectionData[] => {
+    if (!sec.authority) return [{ ...sec, rows: withNeCount(sec.rows, gbifRecordMode) }];
+    // A taxon without groups: its row is the home table's (same scope, same mode).
+    const section = SSC_SECTIONS.find((s) => s.title === sec.title);
+    const t = taxa.find((x) => x.id === section?.parentTaxon);
+    if (!t || !section) return [];
+    return [{ ...sec, rows: [{
+      group: t.id, name: t.name, estimatedDescribed: t.estimatedDescribed, totalAssessed: t.totalAssessed,
+      percentAssessed: t.percentAssessed, outdated: t.outdated, percentOutdated: t.percentOutdated,
+      byCategory: t.byCategory, gbifNeSpeciesCount: t.gbifNeSpeciesCount, totalGbifObservations: t.totalGbifObservations,
+      colDescribed: t.colDescribed, colNe: t.colNe, parentTaxon: section.parentTaxon,
+    }] }];
+  }) ?? null,
+    [rawSscData, gbifRecordMode, taxa]);
   const [sscLoading, setSscLoading] = useState(false);
   const [sscFailed, setSscFailed] = useState(false);
   const sscFetchStartedRef = useRef(false);
@@ -792,11 +810,13 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
 
     // One request for all six sections (the route's batch form) — it used to be one
     // per section, which Sentry flagged as an N+1.
-    const nodeIds = SSC_SECTIONS.map((section) => section.nodeId).join(",");
+    const nodeIds = SSC_SECTIONS.filter((section) => !section.authority).map((section) => section.nodeId).join(",");
     fetch(`/api/redlist/taxa-subgroups?nodeIds=${nodeIds}${scopeQs ? `&${scopeQs}` : ""}`)
       .then(res => (res.ok ? res.json() : Promise.reject(new Error(`SSC groups failed (${res.status})`))))
       .then((data: { subgroupsByNode?: Record<string, SubGroupSummary[]> } | null): Table1aSectionData[] =>
-        SSC_SECTIONS.flatMap((section) => {
+        SSC_SECTIONS.flatMap((section): Table1aSectionData[] => {
+          // Filled in from the home table's rows (see sscData).
+          if (section.authority) return [{ title: section.title, rows: [], authority: section.authority }];
           const subgroups = data?.subgroupsByNode?.[section.nodeId];
           if (!subgroups) return [];
           const rows: Table1aRowData[] = subgroups.map((sg: SubGroupSummary) => ({
@@ -2023,15 +2043,25 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
                         className={sscMode
                           ? "border-t border-zinc-100 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-800/50 cursor-pointer"
                           : "bg-zinc-100 dark:bg-zinc-800/80 border-b border-zinc-200 dark:border-zinc-700"}
-                        onClick={sscMode && !groupFilterActive ? toggleSscSection : undefined}
+                        onClick={(e) => {
+                          if (!sscMode) return;
+                          // A taxon with no groups opens as the home table's row does.
+                          if (section.authority) { onLayoutModeChange(null); onToggleTaxon(sectionTaxon, e); return; }
+                          if (!groupFilterActive) toggleSscSection();
+                        }}
                       >
                         {sscMode ? (
                           <td className={`${stickyClasses} ${taxonCellPad} whitespace-nowrap w-0 bg-white dark:bg-zinc-900`}>
                             <div className="flex items-center gap-2">
-                              {expandToggle(!groupFilterActive, sectionOpen, toggleSscSection)}
+                              {expandToggle(!groupFilterActive && !section.authority, sectionOpen, toggleSscSection)}
                               <TaxaIcon taxonId={sectionTaxon} size={22} className="flex-shrink-0" style={{ color: findNode(sectionTaxon)?.color }} />
                               <span title={sectionLabel(section.title)} className="font-medium text-sm md:text-base text-zinc-900 dark:text-zinc-100">{findNode(sectionTaxon)?.name ?? sectionLabel(section.title)}</span>
-                              <span className="text-xs text-zinc-400 dark:text-zinc-500 tabular-nums whitespace-nowrap">{rows.length.toLocaleString()} groups</span>
+                              <span className="text-xs text-zinc-400 dark:text-zinc-500 tabular-nums whitespace-nowrap">
+                                {/* On a phone the name column is sticky: the authority's first word keeps it narrow. */}
+                                {section.authority
+                                  ? <><span className="hidden sm:inline">assessed by {section.authority}</span><span className="sm:hidden">{section.authority.split(" ")[0]}</span></>
+                                  : `${rows.length.toLocaleString()} groups`}
+                              </span>
                             </div>
                           </td>
                         ) : (
@@ -2187,7 +2217,7 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
                         );
                         const ordered = catchAllRow ? [...namedRows, catchAllRow] : namedRows;
                         // An SSC section shows its groups once opened; Table 1a's always.
-                        return <>{(!isSscSection || sectionOpen) && ordered.map(renderGroupRow)}</>;
+                        return <>{(!isSscSection || (sectionOpen && !section.authority)) && ordered.map(renderGroupRow)}</>;
                       })()}
                       {/* Gap between Table 1a's sections (the SSC view's are rows) */}
                       {!sscMode && si < flatData.length - 1 && (
