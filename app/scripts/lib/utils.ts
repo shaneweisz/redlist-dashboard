@@ -14,7 +14,13 @@ import * as path from "path";
 // ENV LOADING
 // =============================================================================
 
+/** Keys set before the env files were first read. */
+const presetEnv = new Set<string>();
+
 export function loadEnvFiles(): void {
+  // A variable set on the command line wins: the files fill in only what isn't set
+  // (later files override earlier ones among themselves).
+  for (const key of Object.keys(process.env)) presetEnv.add(key);
   const dirs = [
     path.join(__dirname, "..", "..", ".."),
     path.join(__dirname, "..", ".."),
@@ -35,7 +41,7 @@ function loadEnvFile(filePath: string): void {
         const withoutExport = trimmed.replace(/^export\s+/, "");
         const [key, ...valueParts] = withoutExport.split("=");
         const value = valueParts.join("=").replace(/^["']|["']$/g, "");
-        if (key && value) {
+        if (key && value && !presetEnv.has(key)) {
           process.env[key] = value;
         }
       }

@@ -4,7 +4,8 @@
  * so the comparison shows only that change.
  *
  * Usage:  npm run sync:pins [-- <sync.json>]   (default: app/data/sync's)
- * Then:   <printed line> npm run sync
+ * Then:   env $(npm run -s sync:pins) npm run sync -- …   (env: the shell won't
+ *         take assignments from a substitution)
  */
 
 import * as fs from "fs";
@@ -16,7 +17,7 @@ interface Manifest {
   gbif?: { snapshot?: string };
   col?: { xr?: { key?: string } };
   inat?: string;
-  literature?: { bhl?: string; bhl_export?: string };
+  literature?: { openalex?: string; bhl?: string; bhl_export?: string };
   redlist?: { database?: string };
 }
 
@@ -28,6 +29,7 @@ export function pinsOf(m: Manifest): { env: Record<string, string>; unpinned: st
   if (m.col?.xr?.key) env.COL_XR_DATASET = m.col.xr.key;
   const inat = m.inat?.match(/(\d{4}-\d{2})$/)?.[1];
   if (inat) env.INAT_NAMES = inat;
+  if (m.literature?.openalex) env.OPENALEX_RELEASE = m.literature.openalex;
   if (m.literature?.bhl_export) env.BHL_EXPORT = m.literature.bhl_export;
   else unpinned.push(`BHL export (this sync records only its month, ${m.literature?.bhl ?? "?"}: pick the folder under ~/.cache/redlist-dashboard/bhl/)`);
   if (m.redlist?.database) env.DB_NAME = m.redlist.database;
@@ -40,5 +42,4 @@ if (isDirectRun) {
   const { env, unpinned } = pinsOf(JSON.parse(fs.readFileSync(file, "utf-8")) as Manifest);
   console.log(Object.entries(env).map(([k, v]) => `${k}=${v}`).join(" "));
   for (const u of unpinned) console.error(`not pinned: ${u}`);
-  if (env.DB_NAME) console.error("note: DB_NAME in app/.env.local overrides the command line; set it there if it differs");
 }

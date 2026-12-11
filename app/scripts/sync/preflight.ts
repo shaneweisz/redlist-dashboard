@@ -58,7 +58,10 @@ export async function preflight(opts: { compare?: boolean } = {}): Promise<Prefl
     const db = await connectRedListDb();
     await db.end();
   } catch (e) {
-    problems.push(`the Red List database: ${(e as Error).message} (DB_* in app/.env.local)`);
+    // A refused connection is an AggregateError with an empty message; its code says what happened.
+    const err = e as Error & { code?: string; errors?: (Error & { code?: string })[] };
+    const why = err.message || err.code || err.errors?.[0]?.code || err.errors?.[0]?.message || String(e);
+    problems.push(`the Red List database: ${why} (DB_* in app/.env.local)`);
   }
 
   if (opts.compare !== false) {
@@ -75,16 +78,18 @@ export async function preflight(opts: { compare?: boolean } = {}): Promise<Prefl
   return { problems, warnings };
 }
 
-/** Print the result; throw if anything stops the sync. */
-export async function assertPreflight(opts: { compare?: boolean } = {}): Promise<void> {
+/** Throw if anything stops the sync; else the lines to log (sync.ts logs them once sync.log is open). */
+export async function assertPreflight(opts: { compare?: boolean } = {}): Promise<string[]> {
   const { problems, warnings } = await preflight(opts);
-  for (const w of warnings) console.log(`   preflight warning: ${w}`);
   if (problems.length) throw new Error(`sync: this machine can't run a sync yet:\n${problems.map((p) => `  - ${p}`).join("\n")}`);
-  console.log("   preflight: tools, snapshot, OpenAlex, Red List database and credentials all present");
+  return [...warnings.map((w) => `   preflight warning: ${w}`),
+    "   preflight: tools, snapshot, OpenAlex, Red List database and credentials all present"];
 }
 
 const isDirectRun = process.argv[1]?.endsWith("sync/preflight.ts");
 if (isDirectRun) {
   loadEnvFiles();
-  assertPreflight({ compare: !process.argv.includes("--skip-compare") }).catch((e) => { console.error((e as Error).message); process.exit(1); });
+  assertPreflight({ compare: !process.argv.includes("--skip-compare") })
+    .then((lines) => lines.forEach((l) => console.log(l)))
+    .catch((e) => { console.error((e as Error).message); process.exit(1); });
 }

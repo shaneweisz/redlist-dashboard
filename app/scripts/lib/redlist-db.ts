@@ -20,12 +20,16 @@ export async function connectRedListDb(): Promise<Client> {
     user: process.env.DB_USER,
     password: process.env.DB_PASSWORD,
     options: "-c default_transaction_read_only=on -c statement_timeout=600000",
+    // A tunnel whose far end is gone would otherwise hang the connect for good.
+    connectionTimeoutMillis: 15000,
   });
   await db.connect();
-  const { rows } = await db.query("SELECT current_setting('default_transaction_read_only') AS ro");
-  if (rows[0]?.ro !== "on") {
-    await db.end();
-    throw new Error("The Red List session is not read-only; refusing to continue.");
+  try {
+    const { rows } = await db.query("SELECT current_setting('default_transaction_read_only') AS ro");
+    if (rows[0]?.ro !== "on") throw new Error("The Red List session is not read-only; refusing to continue.");
+  } catch (e) {
+    await db.end().catch(() => {});
+    throw e;
   }
   return db;
 }

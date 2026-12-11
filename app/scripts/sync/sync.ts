@@ -84,7 +84,7 @@ export async function sync(opts: { from?: Stage; skipCompare?: boolean; baseline
   if (from < 0) throw new Error(`sync: --from takes one of ${STAGES.join(", ")}`);
   const runs = (stage: Stage) => STAGES.indexOf(stage) >= from;
   // Before the build is emptied: everything the run needs, every problem at once.
-  await assertPreflight({ compare: !opts.skipCompare });
+  const preflightLines = await assertPreflight({ compare: !opts.skipCompare });
 
   // A full run starts the build empty. publish/ is exactly what gets uploaded,
   // so a file only an older version wrote would otherwise be published with every
@@ -94,6 +94,7 @@ export async function sync(opts: { from?: Stage; skipCompare?: boolean; baseline
   if (from === 0) for (const dir of [WORKING_DIR, PUBLISH_DIR, REVIEW_DIR]) fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(path.dirname(T.syncLog), { recursive: true });
   teeOutput(T.syncLog);
+  for (const line of preflightLines) console.log(line);
   const manifest: Record<string, unknown> = { built_at: new Date().toISOString(), commit: git("rev-parse", "HEAD"),
     dirty: git("status", "--porcelain", "--", "scripts", "src").length > 0, ...(from > 0 ? { from: opts.from } : {}) };
   console.log(`sync ${manifest.built_at} at ${String(manifest.commit).slice(0, 8)}${manifest.dirty ? " (uncommitted changes)" : ""}`);
@@ -120,7 +121,7 @@ export async function sync(opts: { from?: Stage; skipCompare?: boolean; baseline
   }
   // bhl_export is the cache folder BHL_EXPORT takes (npm run sync:pins).
   manifest.literature = { openalex: openalex.release, openalex_newest: newestOpenAlex, bhl: bhl.month,
-    bhl_export: bhl.version.replace(/:/g, "-") };
+    bhl_export: bhl.folder };
   manifest.col = { xr: col.xr, checklist: col.checklist };
   manifest.gbif = { snapshot: snapshot.snapshot, citation: snapshot.citation, sourceRows: snapshot.sourceRows };
   manifest.inat = path.basename(path.dirname(inat.species));

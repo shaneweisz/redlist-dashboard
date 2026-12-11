@@ -52,7 +52,7 @@ function remoteVersion(): ExportVersion | null {
  * differ from the ones recorded beside it, data.json), and its tables
  * re-extracted. Offline, the last download is used.
  */
-export async function ensureBhlMentions(): Promise<{ month: string; version: string; mentions: string }> {
+export async function ensureBhlMentions(): Promise<{ month: string; version: string; folder: string; mentions: string }> {
   // BHL_EXPORT pins an export already reduced (its cache folder, e.g. 2026-11-01T12-49-51),
   // so a sync can keep last month's literature counts.
   const pinned = process.env.BHL_EXPORT;
@@ -61,7 +61,7 @@ export async function ensureBhlMentions(): Promise<{ month: string; version: str
     if (!fs.existsSync(mentions)) throw new Error(`bhl: BHL_EXPORT=${pinned} has no reduced export at ${mentions}`);
     const version = pinned.replace(/T(\d\d)-(\d\d)-(\d\d)$/, "T$1:$2:$3");
     console.log(`   BHL: pinned to the ${pinned.slice(0, 10)} export`);
-    return { month: pinned.slice(0, 7), version, mentions };
+    return { month: pinned.slice(0, 7), version, folder: pinned, mentions };
   }
   const zip = path.join(DOWNLOADS, "data.zip");
   const recorded = path.join(DOWNLOADS, "data.json");
@@ -90,7 +90,8 @@ export async function ensureBhlMentions(): Promise<{ month: string; version: str
   const month = version.lastModified.slice(0, 7);
   // Keyed by the full Last-Modified, so a second export in the same month is reduced again.
   const stamp = version.lastModified.slice(0, 19).replace(/:/g, "-");
-  const result = { month, version: version.lastModified, mentions: path.join(CACHE_ROOT, "bhl", stamp, "mentions.parquet") };
+  // The version in one form whether pinned or not (2026-12-01T13:29:53), so --from compares like with like.
+  const result = { month, version: version.lastModified.slice(0, 19), folder: stamp, mentions: path.join(CACHE_ROOT, "bhl", stamp, "mentions.parquet") };
   const out = result.mentions;
   if (fs.existsSync(out)) return result;
   // The tables are extracted whole or not at all: an unzip cut short would
