@@ -1,0 +1,195 @@
+"use client";
+
+import React, { type ReactNode } from "react";
+import { literatureColumnNote, literatureLinkHref, literatureSearchUrl, LITERATURE_LINK_NOTE } from "@/lib/literature";
+import { DATA_VERSIONS } from "@/lib/data/data-versions";
+import { CATEGORY_COLORS } from "@/config/taxa";
+import { explainCriteria } from "@/lib/criteria";
+import { HoverTooltip } from "@/components/redlist/tooltips";
+import { compactCount, type Species } from "@/lib/dashboard/values";
+import { sinceAssessmentStart } from "@/lib/gbif-records";
+import type { SortField } from "@/hooks/useFilterParams";
+import { LiteratureCount, REALM_CHIPS, TABLE_NUMBER_LINK } from "@/components/dashboard/parts";
+import { useDashboard } from "@/components/dashboard/DashboardContext";
+
+/**
+ * The species list's columns after the star and the name, in one place: the
+ * table's headings and each row's cells both read this list, so a column is
+ * added, dropped or moved here alone.
+ *
+ * Three lists from one: the standard list (category, date, GBIF total); the
+ * Not Evaluated list (described year, GBIF total, the literature totals); and
+ * the wide list, with the charts narrowed (the assessment's facts, where the
+ * species lives, and GBIF, OpenAlex and BHL as groups of Total and New). A
+ * region scope drops every New, as it would be measured from the global
+ * assessment's date, and with it the groups: the totals stand alone.
+ *
+ * Spacing follows from the order: a column before another group (or none)
+ * has a gap after it, and the room for it; the last column has the list's
+ * edge.
+ */
+export interface SpeciesColumn {
+  key: string;
+  heading: string;
+  title: string;
+  /** The column's width in rem, before any gap after it. */
+  rem: number;
+  align: "left" | "center" | "right";
+  sort?: SortField;
+  /** The heading may wrap (the wide list's heading has two rows' room). */
+  wrap?: boolean;
+  /** The wide list's group: the name over its columns. */
+  group?: string;
+  /** The cell is text that truncates rather than a number. */
+  text?: boolean;
+  cell: (s: Species) => ReactNode;
+  /** Set by useSpeciesColumns: the padding and width it ends up with. */
+  pad: string;
+  width: string;
+}
+
+/** The wide list's groups: the name over them and its tooltip. */
+export const COLUMN_GROUPS: Record<string, string> = {
+  "GBIF records": "Records on GBIF; New: dated after the assessment date.",
+  "OpenAlex papers": `${literatureColumnNote("openalex", DATA_VERSIONS.openalex)} New: published after the assessment date.`,
+  "BHL works": `${literatureColumnNote("bhl", DATA_VERSIONS.bhl)} New: published after the assessment date.`,
+};
+
+const DASH = <span className="text-zinc-400">—</span>;
+
+/** The category badge, its criteria in a tooltip for the threatened. */
+function CategoryBadge({ s, criteria }: { s: Species; criteria: string | null | undefined }) {
+  const extinct = s.category === "EX" || s.category === "EW";
+  const badge = (
+    <span className={`px-2 py-0.5 text-xs font-medium rounded ${criteria ? "cursor-help" : ""}`}
+      style={{ backgroundColor: CATEGORY_COLORS[s.category] + (extinct ? "" : "20"), color: extinct ? "#fff" : CATEGORY_COLORS[s.category] }}>
+      {s.category}
+    </span>
+  );
+  return criteria ? <HoverTooltip text={`${criteria}${explainCriteria(criteria)}`}>{badge}</HoverTooltip> : badge;
+}
+
+export function useSpeciesColumns(): { columns: SpeciesColumn[]; wide: boolean; grouped: boolean } {
+  const { GBIF_FILTERS, assessmentScope, getCountryName, isNE, isNewAssessments, listWide, speciesDetails } = useDashboard();
+  const wide = listWide && !isNewAssessments;
+  const showNew = wide && !assessmentScope;
+  // Groups only where they have two columns: Total and New. Under a region
+  // scope the wide list has the totals alone, as plain columns.
+  const grouped = showNew;
+  const gbifNew = (s: Species) => (isNE(s) || s.count_note === "unlinked" ? null : s.gbif_records_since_assessment);
+  type Def = Omit<SpeciesColumn, "pad" | "width"> & { show: boolean };
+  const defs: Def[] = [
+    {
+      key: "category", show: !isNewAssessments, heading: wide ? "Category" : "Cat.", title: "Sort by category",
+      rem: wide ? 4.5 : 3, align: "center", sort: "category",
+      cell: (s) => {
+        const criteria = s.criteria ?? speciesDetails[s.species_key]?.criteria;
+        return <CategoryBadge s={s} criteria={criteria && !["DD", "LC", "NT", "EX", "EW", "NE"].includes(s.category) ? criteria : null} />;
+      },
+    },
+    {
+      key: "criteria", show: wide, heading: "Criteria", title: "The Red List criteria the category was assessed under",
+      rem: 6, align: "left", text: true,
+      cell: (s) => s.criteria ? <span title={`${s.criteria}${explainCriteria(s.criteria)}`}>{s.criteria}</span> : DASH,
+    },
+    {
+      // The date on two lines, day and month over the year.
+      key: "date", show: true, heading: isNewAssessments ? "Descr." : wide ? "Assessment date" : "Date",
+      title: isNewAssessments ? "Sort by the year described" : "Sort by assessment date",
+      rem: wide ? 5.5 : 4, align: "right", sort: isNewAssessments ? "describedYear" : "year", wrap: wide,
+      cell: (s) => {
+        if (isNewAssessments) return s.described_year ?? DASH;
+        if (!s.assessment_date || isNE(s)) return DASH;
+        const d = new Date(s.assessment_date);
+        return <span className="leading-tight">{d.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}<br />{d.getFullYear()}</span>;
+      },
+    },
+    {
+      key: "assessments", show: wide, heading: "Times assessed", title: "Times assessed for the Red List: sort",
+      rem: 4.5, align: "right", sort: "assessmentCount", wrap: true,
+      cell: (s) => s.assessment_count ?? DASH,
+    },
+    {
+      key: "realm", show: wide, heading: "Realm", title: "Terrestrial, freshwater or marine, as the assessment records it",
+      rem: 3.5, align: "center",
+      cell: (s) => {
+        const realms = REALM_CHIPS.filter((r) => s.systems?.includes(r.value));
+        return realms.length
+          ? <span title={realms.map((r) => r.value).join(", ")}>{realms.map((r) => <r.icon key={r.value} className="inline w-3.5 h-3.5 mx-px" aria-label={r.value} />)}</span>
+          : DASH;
+      },
+    },
+    {
+      key: "countries", show: wide, heading: "Countries", title: "Countries the assessment records it in: sort by how many",
+      rem: 4, align: "right", sort: "countryCount",
+      cell: (s) => {
+        const codes = s.countries ?? [];
+        return codes.length
+          ? <span title={`${codes.length} ${codes.length === 1 ? "country" : "countries"}: ${codes.map(getCountryName).join(", ")}`}>{codes.length}</span>
+          : DASH;
+      },
+    },
+    {
+      // Abbreviated (20.3K), exact in the tooltip, linking to the records on GBIF.
+      key: "gbif", show: true, heading: grouped ? "Total" : "GBIF", group: grouped ? "GBIF records" : undefined,
+      title: "GBIF records in all: sort", rem: grouped ? 3.5 : 4, align: "right", sort: "totalGbif",
+      cell: (s) => {
+        if (s.gbif_records == null || s.count_note === "unlinked") return DASH;
+        const label = `${s.gbif_records.toLocaleString()} GBIF records`;
+        return s.gbif_species_key
+          ? <a href={`/api/gbif-link?key=${s.gbif_species_key}&${GBIF_FILTERS}`} target="_blank" rel="noopener noreferrer"
+              className={TABLE_NUMBER_LINK} title={`${label}: open them on GBIF`} onClick={(e) => e.stopPropagation()}>{compactCount(s.gbif_records)}</a>
+          : <span title={label}>{compactCount(s.gbif_records)}</span>;
+      },
+    },
+    {
+      key: "gbifNew", show: showNew, heading: "New", group: "GBIF records",
+      title: "GBIF records dated after the assessment date: sort", rem: 3.5, align: "right", sort: "newGbif",
+      cell: (s) => {
+        const n = gbifNew(s);
+        if (n == null) return DASH;
+        const since = sinceAssessmentStart(s.assessment_date);
+        const label = `${n.toLocaleString()} GBIF records since the assessment`;
+        return s.gbif_species_key && since
+          ? <a href={`/api/gbif-link?key=${s.gbif_species_key}&eventDate=${since},*&${GBIF_FILTERS}`} target="_blank" rel="noopener noreferrer"
+              className={TABLE_NUMBER_LINK} title={`${label}: open them on GBIF`} onClick={(e) => e.stopPropagation()}>{compactCount(n)}</a>
+          : <span title={label}>{compactCount(n)}</span>;
+      },
+    },
+    {
+      key: "openalex", show: wide || isNewAssessments, heading: grouped ? "Total" : "OpenAlex", group: grouped ? "OpenAlex papers" : undefined,
+      title: `${literatureColumnNote("openalex", DATA_VERSIONS.openalex)} Sort`, rem: grouped ? 3.5 : 5, align: "right", sort: "openalexWorks",
+      cell: (s) => <LiteratureCount n={s.openalex_works} title={LITERATURE_LINK_NOTE.openalex} href={literatureLinkHref(s)} />,
+    },
+    {
+      key: "openalexNew", show: showNew, heading: "New", group: "OpenAlex papers",
+      title: "OpenAlex papers since the assessment date: sort", rem: 3.5, align: "right", sort: "newOpenalex",
+      cell: (s) => <LiteratureCount n={s.openalex_works_since_assessment} title={`${LITERATURE_LINK_NOTE.openalex} Since the assessment.`}
+        href={literatureLinkHref(s, sinceAssessmentStart(s.assessment_date))} />,
+    },
+    {
+      key: "bhl", show: wide || isNewAssessments, heading: grouped ? "Total" : "BHL", group: grouped ? "BHL works" : undefined,
+      title: `${literatureColumnNote("bhl", DATA_VERSIONS.bhl)} Sort`, rem: grouped ? 3.5 : 4, align: "right", sort: "bhlWorks",
+      cell: (s) => <LiteratureCount n={s.bhl_works} title={LITERATURE_LINK_NOTE.bhl} href={literatureSearchUrl("bhl", s.scientific_name)} />,
+    },
+    {
+      // BHL has no search by date to link to.
+      key: "bhlNew", show: showNew, heading: "New", group: "BHL works",
+      title: "BHL works since the assessment date: sort", rem: 3.5, align: "right", sort: "newBhl",
+      cell: (s) => <LiteratureCount n={s.bhl_works_since_assessment} title="" href={null} />,
+    },
+  ];
+  const shown = defs.filter((d) => d.show);
+  const columns = shown.map(({ show: _show, ...d }, i): SpeciesColumn => {
+    const next = shown[i + 1];
+    const last = !next;
+    // A gap where one group (or the ungrouped columns) gives way to another.
+    const gap = !last && (d.group ?? "") !== (next.group ?? "") && (d.group != null || next.group != null);
+    return {
+      ...d,
+      pad: last ? "pl-1 pr-3" : gap ? "pl-1 pr-5" : "px-1",
+      width: `${d.rem + (gap ? 1 : 0)}rem`,
+    };
+  });
+  return { columns, wide, grouped };
+}

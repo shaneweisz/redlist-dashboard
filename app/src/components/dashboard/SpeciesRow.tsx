@@ -1,26 +1,21 @@
 "use client";
 
 import React from "react";
-import { literatureSearchUrl, literatureLinkHref, LITERATURE_LINK_NOTE } from "@/lib/literature";
 import TaxaIcon from "@/components/TaxaIcon";
 import PhotoCredit from "@/components/PhotoCredit";
-import { CATEGORY_COLORS } from "@/config/taxa";
-import { explainCriteria } from "@/lib/criteria";
 
-import { HoverTooltip } from "@/components/redlist/tooltips";
 import { MatchFlag } from "@/components/redlist/revision-tooltips";
-import { compactCount, type Species } from "@/lib/dashboard/values";
-import { LiteratureCount, TABLE_NUMBER_LINK } from "@/components/dashboard/parts";
+import { type Species } from "@/lib/dashboard/values";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
+import { useSpeciesColumns } from "@/components/dashboard/species-columns";
 
-/** One species in the list: star, photo, name, category, the assessment date
- *  on two lines (or the year described) and the GBIF total (and, for species
- *  awaiting assessment, the two literature counts). The open one is marked;
- *  its detail is the pane beside the list. */
+/** One species in the list: star, photo and name, then the columns
+ *  species-columns.tsx lists. The open one is marked; its detail is the
+ *  pane beside the list. */
 export function SpeciesRow({ s }: { s: Species }) {
   const {
-    GBIF_FILTERS, dragOverSpecies, draggedSpecies, handleDragEnd,
-    handleDragLeave, handleDragOver, handleDragStart, handleDrop, isNE, isNewAssessments, pinnedSet,
+    dragOverSpecies, draggedSpecies, handleDragEnd,
+    handleDragLeave, handleDragOver, handleDragStart, handleDrop, pinnedSet,
     selectedMatch, selectedSpeciesKey, setSelectedSpeciesKey, showOnlyStarred,
     speciesDetails, togglePinned,
   } = useDashboard();
@@ -29,6 +24,7 @@ export function SpeciesRow({ s }: { s: Species }) {
   const isDragging = draggedSpecies === speciesKey;
   const isDragOver = dragOverSpecies === speciesKey && draggedSpecies !== speciesKey;
   const details = speciesDetails[s.species_key];
+  const { columns: cols } = useSpeciesColumns();
   return (
     <>
     <tr
@@ -101,73 +97,19 @@ export function SpeciesRow({ s }: { s: Species }) {
               {selectedMatch.size > 0 && <span className="shrink-0" onClick={(e) => e.stopPropagation()}><MatchFlag s={s} /></span>}
             </span>
             {s.common_name && (
-              <div className="text-zinc-500 dark:text-zinc-400 text-xs truncate">
+              <div className="text-zinc-500 dark:text-zinc-400 text-[13px] truncate">
                 {s.common_name}
               </div>
             )}
           </div>
         </div>
       </td>
-      {!isNewAssessments && (
-      <td className="px-1 py-1.5 text-center whitespace-nowrap">
-        {(() => {
-          const criteria = s.criteria ?? details?.criteria;
-          return criteria && !["DD", "LC", "NT", "EX", "EW", "NE"].includes(s.category) ? (
-          <HoverTooltip text={`${criteria}${explainCriteria(criteria)}`}>
-            <span
-              className="px-2 py-0.5 text-xs font-medium rounded cursor-help"
-              style={{
-                backgroundColor: CATEGORY_COLORS[s.category] + "20",
-                color: CATEGORY_COLORS[s.category],
-              }}
-            >
-              {s.category}
-            </span>
-          </HoverTooltip>
-        ) : (
-          <span
-            className="px-2 py-0.5 text-xs font-medium rounded"
-            style={{
-              backgroundColor: CATEGORY_COLORS[s.category] + "20",
-              color: s.category === "EX" || s.category === "EW" ? "#fff" : CATEGORY_COLORS[s.category],
-              ...(s.category === "EX" || s.category === "EW" ? { backgroundColor: CATEGORY_COLORS[s.category] } : {})
-            }}
-          >
-            {s.category}
-          </span>
-          );
-        })()}
-      </td>
-      )}
-      {/* The date in a narrow column, on two lines: day and month over the year. */}
-      <td className="px-1 py-1.5 text-right text-xs leading-tight tabular-nums text-zinc-600 dark:text-zinc-400 whitespace-nowrap">
-        {isNewAssessments
-          ? (s.described_year ?? <span className="text-zinc-400">—</span>)
-          : s.assessment_date && !isNE(s) ? (() => {
-              const d = new Date(s.assessment_date);
-              return <>{d.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}<br />{d.getFullYear()}</>;
-            })() : <span className="text-zinc-400">—</span>}
-      </td>
-      {/* The counts abbreviated (20.3K), exact in their tooltips, and links
-          to the same GBIF searches as the full table's. */}
-      <td className={`${isNewAssessments ? "px-1" : "pl-1 pr-3"} py-1.5 text-right text-xs tabular-nums text-zinc-600 dark:text-zinc-400 whitespace-nowrap`}>
-        {s.gbif_records == null || s.count_note === "unlinked" ? <span className="text-zinc-400">—</span>
-          : s.gbif_species_key ? (
-            <a href={`/api/gbif-link?key=${s.gbif_species_key}&${GBIF_FILTERS}`} target="_blank" rel="noopener noreferrer"
-              className={TABLE_NUMBER_LINK} title={`${s.gbif_records.toLocaleString()} GBIF records: open them on GBIF`}
-              onClick={(e) => e.stopPropagation()}>
-              {compactCount(s.gbif_records)}
-            </a>
-          ) : <span title={`${s.gbif_records.toLocaleString()} GBIF records`}>{compactCount(s.gbif_records)}</span>}
-      </td>
-      {isNewAssessments && (<>
-        <td className="px-1 py-1.5 text-right text-xs tabular-nums text-zinc-600 dark:text-zinc-400 whitespace-nowrap">
-          <LiteratureCount n={s.openalex_works} title={LITERATURE_LINK_NOTE.openalex} href={literatureLinkHref(s)} />
+      {/* The columns after the name, as species-columns.tsx lists them. */}
+      {cols.map((c) => (
+        <td key={c.key} className={`${c.pad} py-1.5 text-${c.align} text-[13px] text-zinc-600 dark:text-zinc-400 ${c.text ? "truncate" : "tabular-nums whitespace-nowrap"}`}>
+          {c.cell(s)}
         </td>
-        <td className="pl-1 pr-2 py-1.5 text-right text-xs tabular-nums text-zinc-600 dark:text-zinc-400 whitespace-nowrap">
-          <LiteratureCount n={s.bhl_works} title={LITERATURE_LINK_NOTE.bhl} href={literatureSearchUrl("bhl", s.scientific_name)} />
-        </td>
-      </>)}
+      ))}
     </tr>
     </>
   );

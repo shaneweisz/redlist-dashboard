@@ -161,7 +161,7 @@ const ASSESSED_SELECT = `
   assessment_date, year_published, population_trend, countries, fao_areas, class_name, order_name,
   taxon_group, gbif_species_key, gbif_georeferenced_records_count, gbif_georeferenced_records_since_assessment,
   gbif_all_records_count, gbif_all_records_since_assessment, count_note,
-  openalex_works, bhl_works,
+  openalex_works, bhl_works, openalex_works_since_assessment, bhl_works_since_assessment,
   match_case, match_doubts, match_other_names, match_records, redlist_authority, redlist_synonyms,
   systems, growth_forms, movement_pattern, possibly_extinct, possibly_extinct_in_the_wild,
   criteria, threat_codes, habitat_codes, latest_assessors, latest_reviewers, latest_facilitators,
@@ -219,6 +219,8 @@ export function toSpeciesRow(r: Record<string, unknown>) {
     // Literature works mentioning it (the sync's paper_counts): OpenAlex and BHL.
     openalex_works: num(r.openalex_works),
     bhl_works: num(r.bhl_works),
+    openalex_works_since_assessment: num(r.openalex_works_since_assessment),
+    bhl_works_since_assessment: num(r.bhl_works_since_assessment),
     // How CoL holds it (src/lib/gbif-match.ts).
     match_case: matchCase(r),
     // Only where there are doubts, to keep the list slim.

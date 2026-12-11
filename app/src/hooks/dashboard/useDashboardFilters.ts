@@ -499,8 +499,21 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
 
   // Pagination
   const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
+  /** The Rows choice: a number, or "fit" (the default), as many whole rows
+   *  as the list's pane shows without scrolling (fitRows, measured by the
+   *  table). pageSize is the number either way. */
+  const [rowsChoice, setRowsChoice] = useState<number | "fit">("fit");
+  const [fitRows, setFitRowsState] = useState(10);
+  const pageSize = rowsChoice === "fit" ? fitRows : rowsChoice;
   const PAGE_SIZE = pageSize;
+  /** A new fitted size keeps the first row shown on the page shown: the
+   *  window resized, not the reader's place in the list. */
+  const setFitRows = useCallback((rows: number) => {
+    if (rows === fitRows) return;
+    if (rowsChoice === "fit") setCurrentPage((p) => Math.floor(((p - 1) * fitRows) / rows) + 1);
+    setFitRowsState(rows);
+  }, [fitRows, rowsChoice]);
+  const setPageSize = (choice: number | "fit") => { setRowsChoice(choice); setCurrentPage(1); };
 
   // ── Data fetching ────────────────────────────────────────────────────
   // Species are fetched and cached in the shared SpeciesCacheContext (keyed by
@@ -587,7 +600,7 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
     setHabitatImportanceMenuOpen, habitatSeasonMenuOpen, setHabitatSeasonMenuOpen,
     habitatSuitabilityMenuOpen, setHabitatSuitabilityMenuOpen, habitatBreadthMenuRef,
     habitatImportanceMenuRef, habitatSeasonMenuRef, habitatSuitabilityMenuRef, handleSearch, currentPage,
-    setCurrentPage, pageSize, setPageSize, PAGE_SIZE, onHome, onCountryView,
+    setCurrentPage, pageSize, setPageSize, rowsChoice, setFitRows, PAGE_SIZE, onHome, onCountryView,
   };
 }
 

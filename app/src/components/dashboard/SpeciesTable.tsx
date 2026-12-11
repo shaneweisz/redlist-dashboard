@@ -1,8 +1,6 @@
 "use client";
 
-import React from "react";
-import { literatureColumnNote } from "@/lib/literature";
-import { DATA_VERSIONS } from "@/lib/data/data-versions";
+import React, { useEffect, useRef } from "react";
 import { LuChevronLeft, LuChevronRight } from "react-icons/lu";
 import { type SortField } from "@/hooks/useFilterParams";
 
@@ -12,16 +10,16 @@ import {
 } from "@/components/dashboard/parts";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { SpeciesRow } from "@/components/dashboard/SpeciesRow";
+import { COLUMN_GROUPS, useSpeciesColumns, type SpeciesColumn } from "@/components/dashboard/species-columns";
 
 /** The species list, filling the species pane: a list's columns (the
- *  two-line date, one abbreviated GBIF total; New and % New are the
- *  scatter's to show) under sortable headings, the name filter beside its
+ *  columns species-columns.tsx lists) under sortable headings, the name filter beside its
  *  column's heading, and a footer with the pager. The open species is marked
  *  in the list and shown in a pane of its own. */
 export function SpeciesTable() {
   const {
     PAGE_SIZE, assessedSpecies, currentPage,
-    gbifRecordMode, handleSearch, handleSort, isNewAssessments, pageSize, paginatedSpecies,
+    gbifRecordMode, handleSearch, handleSort, isNewAssessments, paginatedSpecies, rowsChoice, setFitRows,
     pinnedSpecies, searchFilter, setCurrentPage, setGbifRecordMode, setPageSize, setShowOnlyStarred,
     showOnlyStarred, singleSpeciesPreview, sortDirection, sortDirection2,
     sortField, sortField2, speciesLoading, totalFiltered, totalPages,
@@ -47,25 +45,54 @@ export function SpeciesTable() {
       </span>
     );
   };
-  const columns = isNewAssessments ? 6 : 5;
+  // The columns after the star and the name: one list, which each row
+  // reads too (species-columns.tsx).
+  const { columns: cols, wide, grouped } = useSpeciesColumns();
+  // Rows: Fit counts the whole rows the list's pane shows under its heading,
+  // again whenever the pane or its heading (the wide list's has two rows)
+  // changes height.
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const hasRows = paginatedSpecies.length > 0;
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const measure = () => {
+      const head = el.querySelector("thead")?.getBoundingClientRect().height ?? 0;
+      const row = el.querySelector("tbody tr[data-species-row]")?.getBoundingClientRect().height || 53;
+      setFitRows(Math.max(5, Math.floor((el.clientHeight - head) / row)));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    const head = el.querySelector("thead");
+    if (head) ro.observe(head);
+    return () => ro.disconnect();
+  }, [setFitRows, wide, hasRows]);
+  const columns = 2 + cols.length;
+  // In a grouped heading (two rows) a column outside the groups spans both rows.
+  const span = grouped ? 2 : undefined;
+  const heading = (c: SpeciesColumn, rowSpan?: number) => (
+    <th key={c.key} rowSpan={rowSpan} title={c.title} onClick={c.sort ? (e) => handleSort(c.sort!, e) : undefined}
+      className={`${c.pad} py-1.5 text-${c.align} ${c.sort ? TH : "whitespace-nowrap"} ${c.wrap ? "!whitespace-normal leading-tight" : ""}`}>
+      {c.heading}{c.sort && <> <SortIndicator field={c.sort} /></>}
+    </th>
+  );
   const PAGE_BUTTON = "inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md border border-zinc-300 dark:border-zinc-600 bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-40 disabled:hover:bg-white dark:disabled:hover:bg-zinc-900";
   const TH = "py-1.5 cursor-pointer hover:text-zinc-900 dark:hover:text-zinc-100 whitespace-nowrap";
   return (
     <div className="h-full flex flex-col min-h-0">
-      <div data-species-scroll className={`flex-1 min-h-0 overflow-y-auto transition-opacity duration-150 ${speciesLoading && !singleSpeciesPreview ? "opacity-50" : ""}`}>
+      <div ref={scrollRef} data-species-scroll className={`flex-1 min-h-0 overflow-y-auto transition-opacity duration-150 ${speciesLoading && !singleSpeciesPreview ? "opacity-50" : ""}`}>
         {/* The table stays up while a list loads: its heading holds the
             name filter, which must keep its focus. */}
           <table className="w-full table-fixed text-sm">
             <colgroup>
               <col className="w-8" /><col />
-              {!isNewAssessments && <col className="w-12" />}
-              <col className="w-16" /><col className="w-16" />
-              {isNewAssessments && <><col className="w-20" /><col className="w-16" /></>}
+              {cols.map((c) => <col key={c.key} style={{ width: c.width }} />)}
             </colgroup>
             {/* The star heading is its Starred toggle, once anything is starred. */}
-            <thead className="sticky top-0 z-20 bg-zinc-50 dark:bg-zinc-800 text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 select-none">
-              <tr className="border-b border-zinc-200 dark:border-zinc-700">
-                <th className="pl-2 py-1.5 text-center">
+            <thead className="sticky top-0 z-20 bg-zinc-50 dark:bg-zinc-800 text-xs font-semibold text-zinc-500 dark:text-zinc-400 select-none">
+              <tr className={grouped ? "" : "border-b border-zinc-200 dark:border-zinc-700"}>
+                <th rowSpan={span} className="pl-2 py-1.5 text-center">
                   {pinnedSpecies.length > 0 ? (
                     <button type="button" onClick={() => setShowOnlyStarred(!showOnlyStarred)} aria-pressed={showOnlyStarred}
                       title={showOnlyStarred ? "Showing starred species only: show all" : `Show only the ${pinnedSpecies.length.toLocaleString()} starred`}
@@ -81,7 +108,7 @@ export function SpeciesTable() {
                   )}
                 </th>
                 {/* The name filter, beside the heading of the column it searches. */}
-                <th className="px-2 py-1 text-left">
+                <th rowSpan={span} className="px-2 py-1 text-left">
                   <div className="flex items-center gap-2">
                     <span>Name</span>
                     <div className="relative min-w-0 flex-1 max-w-52 font-normal">
@@ -97,28 +124,24 @@ export function SpeciesTable() {
                     </div>
                   </div>
                 </th>
-                {!isNewAssessments && (
-                  <th className={`px-1 text-center ${TH}`} title="Sort by category" onClick={(e) => handleSort("category", e)}>
-                    Cat. <SortIndicator field="category" />
-                  </th>
-                )}
-                <th className={`px-1 text-right ${TH}`}
-                  title={isNewAssessments ? "Sort by the year described" : "Sort by assessment date"}
-                  onClick={(e) => handleSort(isNewAssessments ? "describedYear" : "year", e)}>
-                  {isNewAssessments ? "Descr." : "Date"} <SortIndicator field={isNewAssessments ? "describedYear" : "year"} />
-                </th>
-                <th className={`${isNewAssessments ? "px-1" : "pl-1 pr-3"} text-right ${TH}`} title="GBIF records in all: sort" onClick={(e) => handleSort("totalGbif", e)}>
-                  GBIF <SortIndicator field="totalGbif" />
-                </th>
-                {isNewAssessments && (<>
-                  <th className={`px-1 text-right ${TH}`} title={`${literatureColumnNote("openalex", DATA_VERSIONS.openalex)} Sort`} onClick={(e) => handleSort("openalexWorks", e)}>
-                    OpenAlex <SortIndicator field="openalexWorks" />
-                  </th>
-                  <th className={`pl-1 pr-2 text-right ${TH}`} title={`${literatureColumnNote("bhl", DATA_VERSIONS.bhl)} Sort`} onClick={(e) => handleSort("bhlWorks", e)}>
-                    BHL <SortIndicator field="bhlWorks" />
-                  </th>
-                </>)}
+                {cols.map((c, i) => {
+                  if (!c.group) return heading(c, span);
+                  // A group's name once, over its columns, a rule under it.
+                  if (cols[i - 1]?.group === c.group) return null;
+                  const members = cols.filter((x) => x.group === c.group);
+                  return (
+                    <th key={c.group} colSpan={members.length} title={COLUMN_GROUPS[c.group]}
+                      className={`pt-1.5 pb-0 pl-1 ${members[members.length - 1].pad.replace("pl-1 ", "")} text-right whitespace-nowrap`}>
+                      <span className="block pb-0.5 border-b border-zinc-300 dark:border-zinc-600">{c.group}</span>
+                    </th>
+                  );
+                })}
               </tr>
+              {grouped && (
+                <tr className="border-b border-zinc-200 dark:border-zinc-700 font-normal">
+                  {cols.filter((c) => c.group).map((c) => heading(c))}
+                </tr>
+              )}
             </thead>
             <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
               {paginatedSpecies.map((s) => <SpeciesRow key={s.species_key} s={s} />)}
@@ -154,8 +177,9 @@ export function SpeciesTable() {
           <div className="flex items-center justify-between gap-3 px-2 py-1.5 border-t border-zinc-100 dark:border-zinc-800/70">
             <label className="flex items-center gap-1">
               Rows
-              <select value={pageSize} onChange={(e) => { setPageSize(Number(e.target.value)); setCurrentPage(1); }}
+              <select value={rowsChoice} onChange={(e) => setPageSize(e.target.value === "fit" ? "fit" : Number(e.target.value))}
                 className="rounded border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-1 py-0.5 text-xs text-zinc-700 dark:text-zinc-200">
+                <option value="fit">Fit</option>
                 {[10, 25, 50, 100].map((n) => <option key={n} value={n}>{n}</option>)}
               </select>
             </label>

@@ -26,6 +26,9 @@ function dateMs(date: string | null | undefined): number {
   if (t === undefined) { t = new Date(date).getTime(); dateMsCache.set(date, t); }
   return t;
 }
+/** New as a share of the total, -1 where there is none to take. */
+const share = (n: number | null | undefined, total: number | null | undefined) =>
+  total && total > 0 && n != null ? n / total : -1;
 export function compareBy(field: SortField, a: Species, b: Species): number {
   switch (field) {
     case "year":
@@ -36,17 +39,21 @@ export function compareBy(field: SortField, a: Species, b: Species): number {
       return (a.gbif_records ?? -1) - (b.gbif_records ?? -1);
     case "newGbif":
       return (a.gbif_records_since_assessment ?? -1) - (b.gbif_records_since_assessment ?? -1);
-    case "pctNewGbif": {
-      const pct = (s: Species) =>
-        (s.gbif_records && s.gbif_records > 0 && s.gbif_records_since_assessment != null)
-          ? s.gbif_records_since_assessment / s.gbif_records : -1;
-      return pct(a) - pct(b);
-    }
+    case "pctNewGbif":
+      return share(a.gbif_records_since_assessment, a.gbif_records) - share(b.gbif_records_since_assessment, b.gbif_records);
     case "describedYear":
       return (a.described_year ?? -1) - (b.described_year ?? -1);
     case "openalexWorks":
       return (a.openalex_works ?? -1) - (b.openalex_works ?? -1);
     case "bhlWorks":
       return (a.bhl_works ?? -1) - (b.bhl_works ?? -1);
+    case "newOpenalex":
+      return (a.openalex_works_since_assessment ?? -1) - (b.openalex_works_since_assessment ?? -1);
+    case "assessmentCount":
+      return (a.assessment_count ?? -1) - (b.assessment_count ?? -1);
+    case "countryCount":
+      return (a.countries?.length ?? -1) - (b.countries?.length ?? -1);
+    case "newBhl":
+      return (a.bhl_works_since_assessment ?? -1) - (b.bhl_works_since_assessment ?? -1);
   }
 }
