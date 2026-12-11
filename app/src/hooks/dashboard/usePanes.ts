@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { PANES_COLUMN_QUERY } from "@/lib/dashboard/panes";
+import { PANES_COLUMN_QUERY, PANES_WIDE_LIST_QUERY } from "@/lib/dashboard/panes";
 import type { DashboardFiltersState } from "@/hooks/dashboard/useDashboardFilters";
 import type { DashboardSpeciesState } from "@/hooks/dashboard/useDashboardSpecies";
 
@@ -74,9 +74,14 @@ export function usePanes(input: DashboardFiltersState & DashboardSpeciesState) {
    *  having the rest: the reader's choice, kept while species open and
    *  close (beside an open species the charts are a column anyway). */
   const [chartsNarrow, setChartsNarrow] = useState(false);
-  /** The list with the window's width to itself: the charts narrowed and
-   *  no species open, panes side by side. It has room for more columns. */
-  const listWide = chartsNarrow && selectedSpeciesKey == null && !panesSingle;
+  /** The list with most of the window to itself: the charts narrowed, no
+   *  species open, and a window with the room for its extra columns. */
+  const wideListRoom = useSyncExternalStore(
+    (cb) => { const mq = window.matchMedia(PANES_WIDE_LIST_QUERY); mq.addEventListener("change", cb); return () => mq.removeEventListener("change", cb); },
+    () => window.matchMedia(PANES_WIDE_LIST_QUERY).matches,
+    () => true,
+  );
+  const listWide = chartsNarrow && wideListRoom && selectedSpeciesKey == null && !panesSingle;
   /** In a window with room for one pane: the charts or the list. A species
    *  is opened from the list, so closing it comes back to the list. */
   const [singleWanted, setSinglePane] = useState<"charts" | "species">("charts");

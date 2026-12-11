@@ -15,13 +15,14 @@ import { SpeciesRow } from "@/components/dashboard/SpeciesRow";
 
 /** The species list, filling the species pane: a list's columns (the
  *  two-line date, the GBIF total and the records since the assessment,
- *  abbreviated; with the list given the width, the criteria, trend, % New
- *  and the literature counts too) under sortable headings, the name filter beside its
+ *  abbreviated; with the list given the width, the criteria and three
+ *  groups of Total, New and % New: GBIF records, OpenAlex papers and BHL
+ *  works) under sortable headings, the name filter beside its
  *  column's heading, and a footer with the pager. The open species is marked
  *  in the list and shown in a pane of its own. */
 export function SpeciesTable() {
   const {
-    PAGE_SIZE, assessedSpecies, currentPage,
+    PAGE_SIZE, assessedSpecies, assessmentScope, currentPage,
     gbifRecordMode, handleSearch, handleSort, isNewAssessments, listWide, pageSize, paginatedSpecies,
     pinnedSpecies, searchFilter, setCurrentPage, setGbifRecordMode, setPageSize, setShowOnlyStarred,
     showOnlyStarred, singleSpeciesPreview, sortDirection, sortDirection2,
@@ -51,7 +52,19 @@ export function SpeciesTable() {
   // The wide list's extra columns, for assessed species (the Not Evaluated
   // list has its literature counts already, and no assessment to measure).
   const wide = listWide && !isNewAssessments;
-  const columns = wide ? 11 : 6;
+  // A region scope shows totals only: a count since the assessment would be
+  // measured from the global assessment's date.
+  const showNew = !assessmentScope;
+  const perGroup = showNew ? 3 : 1;
+  const columns = wide ? 5 + 3 * perGroup : isNewAssessments || showNew ? 6 : 5;
+  // The wide list's three groups, each its total, since the assessment, and that as a share.
+  const groups: { label: string; title: string; total: SortField; fresh: SortField; pct: SortField }[] = [
+    { label: "GBIF records", title: "Records on GBIF; New: dated after the assessment date.", total: "totalGbif", fresh: "newGbif", pct: "pctNewGbif" },
+    { label: "OpenAlex papers", title: `${literatureColumnNote("openalex", DATA_VERSIONS.openalex)} New: published after the assessment date.`, total: "openalexWorks", fresh: "newOpenalex", pct: "pctNewOpenalex" },
+    { label: "BHL works", title: `${literatureColumnNote("bhl", DATA_VERSIONS.bhl)} New: published after the assessment date.`, total: "bhlWorks", fresh: "newBhl", pct: "pctNewBhl" },
+  ];
+  // A heading beside the wide list's groups spans both its heading rows.
+  const span = wide ? 2 : undefined;
   const PAGE_BUTTON = "inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md border border-zinc-300 dark:border-zinc-600 bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-40 disabled:hover:bg-white dark:disabled:hover:bg-zinc-900";
   const TH = "py-1.5 cursor-pointer hover:text-zinc-900 dark:hover:text-zinc-100 whitespace-nowrap";
   return (
@@ -63,16 +76,16 @@ export function SpeciesTable() {
             <colgroup>
               <col className="w-8" /><col />
               {!isNewAssessments && <col className="w-12" />}
-              {wide && <><col className="w-28" /><col className="w-14" /></>}
-              <col className="w-16" /><col className="w-16" />
-              {!isNewAssessments && <col className="w-14" />}
-              {wide && <><col className="w-16" /><col className="w-20" /><col className="w-16" /></>}
+              {wide && <col className="w-28" />}
+              <col className="w-16" />
+              {wide ? groups.map((g) => <React.Fragment key={g.label}><col className="w-14" />{showNew && <><col className="w-14" /><col className="w-14" /></>}</React.Fragment>) : <col className="w-16" />}
+              {!isNewAssessments && !wide && showNew && <col className="w-14" />}
               {isNewAssessments && <><col className="w-20" /><col className="w-16" /></>}
             </colgroup>
             {/* The star heading is its Starred toggle, once anything is starred. */}
             <thead className="sticky top-0 z-20 bg-zinc-50 dark:bg-zinc-800 text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 select-none">
-              <tr className="border-b border-zinc-200 dark:border-zinc-700">
-                <th className="pl-2 py-1.5 text-center">
+              <tr className={wide ? "" : "border-b border-zinc-200 dark:border-zinc-700"}>
+                <th rowSpan={span} className="pl-2 py-1.5 text-center">
                   {pinnedSpecies.length > 0 ? (
                     <button type="button" onClick={() => setShowOnlyStarred(!showOnlyStarred)} aria-pressed={showOnlyStarred}
                       title={showOnlyStarred ? "Showing starred species only: show all" : `Show only the ${pinnedSpecies.length.toLocaleString()} starred`}
@@ -88,7 +101,7 @@ export function SpeciesTable() {
                   )}
                 </th>
                 {/* The name filter, beside the heading of the column it searches. */}
-                <th className="px-2 py-1 text-left">
+                <th rowSpan={span} className="px-2 py-1 text-left">
                   <div className="flex items-center gap-2">
                     <span>Name</span>
                     <div className="relative min-w-0 flex-1 max-w-52 font-normal">
@@ -105,39 +118,30 @@ export function SpeciesTable() {
                   </div>
                 </th>
                 {!isNewAssessments && (
-                  <th className={`px-1 text-center ${TH}`} title="Sort by category" onClick={(e) => handleSort("category", e)}>
+                  <th rowSpan={span} className={`px-1 text-center ${TH}`} title="Sort by category" onClick={(e) => handleSort("category", e)}>
                     Cat. <SortIndicator field="category" />
                   </th>
                 )}
-                {wide && (<>
-                  <th className="px-1 py-1.5 text-left whitespace-nowrap" title="The criteria the category was assessed under">Criteria</th>
-                  <th className={`px-1 text-center ${TH}`} title="Population trend: sort" onClick={(e) => handleSort("trend", e)}>
-                    Trend <SortIndicator field="trend" />
-                  </th>
-                </>)}
-                <th className={`px-1 text-right ${TH}`}
+                {wide && <th rowSpan={2} className="px-1 py-1.5 text-left whitespace-nowrap" title="The criteria the category was assessed under">Criteria</th>}
+                <th rowSpan={span} className={`px-1 text-right ${TH}`}
                   title={isNewAssessments ? "Sort by the year described" : "Sort by assessment date"}
                   onClick={(e) => handleSort(isNewAssessments ? "describedYear" : "year", e)}>
                   {isNewAssessments ? "Descr." : "Date"} <SortIndicator field={isNewAssessments ? "describedYear" : "year"} />
                 </th>
-                <th className={`px-1 text-right ${TH}`} title="GBIF records in all: sort" onClick={(e) => handleSort("totalGbif", e)}>
-                  GBIF <SortIndicator field="totalGbif" />
-                </th>
-                {!isNewAssessments && (
-                  <th className={`${wide ? "px-1" : "pl-1 pr-3"} text-right ${TH}`} title="GBIF records dated after the assessment date: sort" onClick={(e) => handleSort("newGbif", e)}>
-                    New <SortIndicator field="newGbif" />
+                {wide ? groups.map((g, i) => (
+                  <th key={g.label} colSpan={perGroup} title={g.title}
+                    className={`pt-1.5 pb-0.5 text-center whitespace-nowrap ${i > 0 ? "border-l border-zinc-200 dark:border-zinc-700" : ""} ${i === groups.length - 1 ? "pr-2" : ""}`}>
+                    {g.label}
                   </th>
-                )}
-                {wide && (<>
-                  <th className={`px-1 text-right ${TH}`} title="New records as a share of all: sort" onClick={(e) => handleSort("pctNewGbif", e)}>
-                    % New <SortIndicator field="pctNewGbif" />
+                )) : (<>
+                  <th className={`px-1 text-right ${TH}`} title="GBIF records in all: sort" onClick={(e) => handleSort("totalGbif", e)}>
+                    GBIF <SortIndicator field="totalGbif" />
                   </th>
-                  <th className={`px-1 text-right ${TH}`} title={`${literatureColumnNote("openalex", DATA_VERSIONS.openalex)} Sort`} onClick={(e) => handleSort("openalexWorks", e)}>
-                    OpenAlex <SortIndicator field="openalexWorks" />
-                  </th>
-                  <th className={`pl-1 pr-3 text-right ${TH}`} title={`${literatureColumnNote("bhl", DATA_VERSIONS.bhl)} Sort`} onClick={(e) => handleSort("bhlWorks", e)}>
-                    BHL <SortIndicator field="bhlWorks" />
-                  </th>
+                  {!isNewAssessments && showNew && (
+                    <th className={`pl-1 pr-3 text-right ${TH}`} title="GBIF records dated after the assessment date: sort" onClick={(e) => handleSort("newGbif", e)}>
+                      New <SortIndicator field="newGbif" />
+                    </th>
+                  )}
                 </>)}
                 {isNewAssessments && (<>
                   <th className={`px-1 text-right ${TH}`} title={`${literatureColumnNote("openalex", DATA_VERSIONS.openalex)} Sort`} onClick={(e) => handleSort("openalexWorks", e)}>
@@ -148,6 +152,23 @@ export function SpeciesTable() {
                   </th>
                 </>)}
               </tr>
+              {wide && (
+                <tr className="border-b border-zinc-200 dark:border-zinc-700 font-normal">
+                  {groups.map((g, i) => (
+                    <React.Fragment key={g.label}>
+                      <th className={`${!showNew && i === groups.length - 1 ? "pl-1 pr-3" : "px-1"} text-right ${TH} ${i > 0 ? "border-l border-zinc-200 dark:border-zinc-700" : ""}`} title={`${g.label}, in all: sort`} onClick={(e) => handleSort(g.total, e)}>
+                        Total <SortIndicator field={g.total} />
+                      </th>
+                      {showNew && <><th className={`px-1 text-right ${TH}`} title={`${g.label} since the assessment date: sort`} onClick={(e) => handleSort(g.fresh, e)}>
+                        New <SortIndicator field={g.fresh} />
+                      </th>
+                      <th className={`${i === groups.length - 1 ? "pl-1 pr-3" : "px-1"} text-right ${TH}`} title={`New ${g.label} as a share of all: sort`} onClick={(e) => handleSort(g.pct, e)}>
+                        % New <SortIndicator field={g.pct} />
+                      </th></>}
+                    </React.Fragment>
+                  ))}
+                </tr>
+              )}
             </thead>
             <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
               {paginatedSpecies.map((s) => <SpeciesRow key={s.species_key} s={s} />)}

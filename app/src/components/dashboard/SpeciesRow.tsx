@@ -11,7 +11,7 @@ import { HoverTooltip } from "@/components/redlist/tooltips";
 import { MatchFlag } from "@/components/redlist/revision-tooltips";
 import { compactCount, type Species } from "@/lib/dashboard/values";
 import { sinceAssessmentStart } from "@/lib/gbif-records";
-import { LiteratureCount, TABLE_NUMBER_LINK, TREND_CHIPS } from "@/components/dashboard/parts";
+import { LiteratureCount, TABLE_NUMBER_LINK } from "@/components/dashboard/parts";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 
 /** One species in the list: star, photo, name, category, the assessment date
@@ -21,7 +21,7 @@ import { useDashboard } from "@/components/dashboard/DashboardContext";
  *  its detail is the pane beside the list. */
 export function SpeciesRow({ s }: { s: Species }) {
   const {
-    GBIF_FILTERS, dragOverSpecies, draggedSpecies, handleDragEnd,
+    GBIF_FILTERS, assessmentScope, dragOverSpecies, draggedSpecies, handleDragEnd,
     handleDragLeave, handleDragOver, handleDragStart, handleDrop, isNE, isNewAssessments, listWide, pinnedSet,
     selectedMatch, selectedSpeciesKey, setSelectedSpeciesKey, showOnlyStarred,
     speciesDetails, togglePinned,
@@ -32,8 +32,12 @@ export function SpeciesRow({ s }: { s: Species }) {
   const isDragOver = dragOverSpecies === speciesKey && draggedSpecies !== speciesKey;
   const details = speciesDetails[s.species_key];
   const wide = listWide && !isNewAssessments;
+  // A region scope shows totals only (the table's heading says why).
+  const showNew = !assessmentScope;
   const NUM = "px-1 py-1.5 text-right text-xs tabular-nums text-zinc-600 dark:text-zinc-400 whitespace-nowrap";
-  const trend = TREND_CHIPS.find((t) => t.value === s.population_trend);
+  const DASH = <span className="text-zinc-400">—</span>;
+  const pctOf = (n: number | null | undefined, total: number | null | undefined) =>
+    total && n != null ? `${Math.round((n / total) * 100)}%` : DASH;
   return (
     <>
     <tr
@@ -144,16 +148,12 @@ export function SpeciesRow({ s }: { s: Species }) {
         })()}
       </td>
       )}
-      {/* The wide list's criteria and trend, beside the category. */}
-      {wide && (<>
+      {/* The wide list's criteria, beside the category. */}
+      {wide && (
         <td className="px-1 py-1.5 text-xs text-zinc-600 dark:text-zinc-400 truncate" title={s.criteria ? `${s.criteria}${explainCriteria(s.criteria)}` : undefined}>
-          {s.criteria ?? <span className="text-zinc-400">—</span>}
+          {s.criteria ?? DASH}
         </td>
-        <td className="px-1 py-1.5 text-center text-zinc-500 dark:text-zinc-400" title={s.population_trend ?? undefined}>
-          {trend ? <trend.icon className={`inline w-3.5 h-3.5 ${trend.value === "Decreasing" ? "text-red-500" : ""}`} aria-label={trend.value} />
-            : <span className="text-zinc-400">—</span>}
-        </td>
-      </>)}
+      )}
       {/* The date in a narrow column, on two lines: day and month over the year. */}
       <td className="px-1 py-1.5 text-right text-xs leading-tight tabular-nums text-zinc-600 dark:text-zinc-400 whitespace-nowrap">
         {isNewAssessments
@@ -164,40 +164,58 @@ export function SpeciesRow({ s }: { s: Species }) {
             })() : <span className="text-zinc-400">—</span>}
       </td>
       {/* The counts abbreviated (20.3K), exact in their tooltips, and links
-          to the same GBIF searches as the full table's. */}
-      <td className={`px-1 py-1.5 text-right text-xs tabular-nums text-zinc-600 dark:text-zinc-400 whitespace-nowrap`}>
-        {s.gbif_records == null || s.count_note === "unlinked" ? <span className="text-zinc-400">—</span>
-          : s.gbif_species_key ? (
-            <a href={`/api/gbif-link?key=${s.gbif_species_key}&${GBIF_FILTERS}`} target="_blank" rel="noopener noreferrer"
-              className={TABLE_NUMBER_LINK} title={`${s.gbif_records.toLocaleString()} GBIF records: open them on GBIF`}
-              onClick={(e) => e.stopPropagation()}>
-              {compactCount(s.gbif_records)}
-            </a>
-          ) : <span title={`${s.gbif_records.toLocaleString()} GBIF records`}>{compactCount(s.gbif_records)}</span>}
-      </td>
-      {!isNewAssessments && (() => {
+          to the same GBIF searches as the full table's. The last cell of a
+          row has the wider right padding. */}
+      {(() => {
         const newObs = isNE(s) || s.count_note === "unlinked" ? null : s.gbif_records_since_assessment;
         const since = sinceAssessmentStart(s.assessment_date);
-        const pct = s.gbif_records && newObs != null ? Math.round((newObs / s.gbif_records) * 100) : null;
+        const withNew = !isNewAssessments && showNew;
+        const LAST = NUM.replace("px-1", "pl-1 pr-3");
+        const GROUP = `${NUM} border-l border-zinc-100 dark:border-zinc-800`;
         return (<>
-          <td className={`${wide ? "px-1" : "pl-1 pr-3"} py-1.5 text-right text-xs tabular-nums text-zinc-600 dark:text-zinc-400 whitespace-nowrap`}>
-            {newObs == null ? <span className="text-zinc-400">—</span>
-              : s.gbif_species_key && since ? (
-                <a href={`/api/gbif-link?key=${s.gbif_species_key}&eventDate=${since},*&${GBIF_FILTERS}`} target="_blank" rel="noopener noreferrer"
-                  className={TABLE_NUMBER_LINK} title={`${newObs.toLocaleString()} GBIF records since the assessment: open them on GBIF`}
+          <td className={!isNewAssessments && !withNew && !wide ? LAST : NUM}>
+            {s.gbif_records == null || s.count_note === "unlinked" ? DASH
+              : s.gbif_species_key ? (
+                <a href={`/api/gbif-link?key=${s.gbif_species_key}&${GBIF_FILTERS}`} target="_blank" rel="noopener noreferrer"
+                  className={TABLE_NUMBER_LINK} title={`${s.gbif_records.toLocaleString()} GBIF records: open them on GBIF`}
                   onClick={(e) => e.stopPropagation()}>
-                  {compactCount(newObs)}
+                  {compactCount(s.gbif_records)}
                 </a>
-              ) : <span title={`${newObs.toLocaleString()} GBIF records since the assessment`}>{compactCount(newObs)}</span>}
+              ) : <span title={`${s.gbif_records.toLocaleString()} GBIF records`}>{compactCount(s.gbif_records)}</span>}
           </td>
+          {withNew && (
+            <td className={wide ? NUM : LAST}>
+              {newObs == null ? DASH
+                : s.gbif_species_key && since ? (
+                  <a href={`/api/gbif-link?key=${s.gbif_species_key}&eventDate=${since},*&${GBIF_FILTERS}`} target="_blank" rel="noopener noreferrer"
+                    className={TABLE_NUMBER_LINK} title={`${newObs.toLocaleString()} GBIF records since the assessment: open them on GBIF`}
+                    onClick={(e) => e.stopPropagation()}>
+                    {compactCount(newObs)}
+                  </a>
+                ) : <span title={`${newObs.toLocaleString()} GBIF records since the assessment`}>{compactCount(newObs)}</span>}
+            </td>
+          )}
+          {/* The wide list's literature groups, each its total, since the
+              assessment, and that as a share, like the GBIF group. */}
           {wide && (<>
-            <td className={NUM}>{pct == null ? <span className="text-zinc-400">—</span> : `${pct}%`}</td>
-            <td className={NUM}>
+            {withNew && <td className={NUM}>{pctOf(newObs, s.gbif_records)}</td>}
+            <td className={GROUP}>
               <LiteratureCount n={s.openalex_works} title={LITERATURE_LINK_NOTE.openalex} href={literatureLinkHref(s)} />
             </td>
-            <td className={NUM.replace("px-1", "pl-1 pr-3")}>
+            {withNew && (<>
+              <td className={NUM}>
+                <LiteratureCount n={s.openalex_works_since_assessment} title={`${LITERATURE_LINK_NOTE.openalex} Since the assessment.`} href={literatureLinkHref(s, since)} />
+              </td>
+              <td className={NUM}>{pctOf(s.openalex_works_since_assessment, s.openalex_works)}</td>
+            </>)}
+            <td className={withNew ? GROUP : `${LAST} border-l border-zinc-100 dark:border-zinc-800`}>
               <LiteratureCount n={s.bhl_works} title={LITERATURE_LINK_NOTE.bhl} href={literatureSearchUrl("bhl", s.scientific_name)} />
             </td>
+            {withNew && (<>
+              {/* BHL has no search by date to link to. */}
+              <td className={NUM}><LiteratureCount n={s.bhl_works_since_assessment} title="" href={null} /></td>
+              <td className={LAST}>{pctOf(s.bhl_works_since_assessment, s.bhl_works)}</td>
+            </>)}
           </>)}
         </>);
       })()}

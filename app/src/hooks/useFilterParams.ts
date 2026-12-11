@@ -255,7 +255,7 @@ export function useFilterParams() {
       // % New y axis (the scatter replots on Total).
       if (!value || prev.assessmentScope) return next;
       const isNewMetric = (k: GbifRangeKey) => gbifKeyParts(k).metric !== "total";
-      const isNewSort = (f: SortField | null) => f === "newGbif" || f === "pctNewGbif";
+      const isNewSort = (f: SortField | null) => !!f && ["newGbif", "pctNewGbif", "newOpenalex", "pctNewOpenalex", "newBhl", "pctNewBhl"].includes(f);
       const triageOnNew = isNewMetric(prev.triageKey ?? `total.${prev.gbifRecordMode ?? DEFAULT_GBIF_RECORD_MODE}`);
       return {
         ...next,

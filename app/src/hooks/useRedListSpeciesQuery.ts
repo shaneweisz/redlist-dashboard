@@ -53,6 +53,9 @@ export interface RedListSpecies {
    */
   openalex_works?: number | null;
   bhl_works?: number | null;
+  /** Assessed rows: those of them published after the assessment date. */
+  openalex_works_since_assessment?: number | null;
+  bhl_works_since_assessment?: number | null;
   /** Why its count needs a caveat (src/lib/count-note.ts): linked to no CoL species yet, or a flagged match. */
   count_note?: CountNote | null;
   /** How CoL holds it (src/lib/gbif-match.ts). */

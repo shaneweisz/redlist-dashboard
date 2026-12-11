@@ -26,8 +26,9 @@ function dateMs(date: string | null | undefined): number {
   if (t === undefined) { t = new Date(date).getTime(); dateMsCache.set(date, t); }
   return t;
 }
-/** Population trend, worst last so a descending sort puts declines first. */
-const TREND_ORDER: Record<string, number> = { Unknown: 0, Increasing: 1, Stable: 2, Decreasing: 3 };
+/** New as a share of the total, -1 where there is none to take. */
+const share = (n: number | null | undefined, total: number | null | undefined) =>
+  total && total > 0 && n != null ? n / total : -1;
 export function compareBy(field: SortField, a: Species, b: Species): number {
   switch (field) {
     case "year":
@@ -38,19 +39,21 @@ export function compareBy(field: SortField, a: Species, b: Species): number {
       return (a.gbif_records ?? -1) - (b.gbif_records ?? -1);
     case "newGbif":
       return (a.gbif_records_since_assessment ?? -1) - (b.gbif_records_since_assessment ?? -1);
-    case "pctNewGbif": {
-      const pct = (s: Species) =>
-        (s.gbif_records && s.gbif_records > 0 && s.gbif_records_since_assessment != null)
-          ? s.gbif_records_since_assessment / s.gbif_records : -1;
-      return pct(a) - pct(b);
-    }
+    case "pctNewGbif":
+      return share(a.gbif_records_since_assessment, a.gbif_records) - share(b.gbif_records_since_assessment, b.gbif_records);
     case "describedYear":
       return (a.described_year ?? -1) - (b.described_year ?? -1);
     case "openalexWorks":
       return (a.openalex_works ?? -1) - (b.openalex_works ?? -1);
     case "bhlWorks":
       return (a.bhl_works ?? -1) - (b.bhl_works ?? -1);
-    case "trend":
-      return (TREND_ORDER[a.population_trend ?? ""] ?? -1) - (TREND_ORDER[b.population_trend ?? ""] ?? -1);
+    case "newOpenalex":
+      return (a.openalex_works_since_assessment ?? -1) - (b.openalex_works_since_assessment ?? -1);
+    case "pctNewOpenalex":
+      return share(a.openalex_works_since_assessment, a.openalex_works) - share(b.openalex_works_since_assessment, b.openalex_works);
+    case "newBhl":
+      return (a.bhl_works_since_assessment ?? -1) - (b.bhl_works_since_assessment ?? -1);
+    case "pctNewBhl":
+      return share(a.bhl_works_since_assessment, a.bhl_works) - share(b.bhl_works_since_assessment, b.bhl_works);
   }
 }
