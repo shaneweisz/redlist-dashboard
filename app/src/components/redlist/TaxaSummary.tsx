@@ -981,7 +981,8 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
   // country or the global landing fetch) is handled separately, right in the
   // table body below — see the `loading` branch alongside flatLoading —
   // so the map/pills/hint row stay put instead of blanking away too.
-  if (loading && taxa.length === 0) {
+  // Specialist Groups and Table 1a load the same way: the spinner alone, no text.
+  if ((loading && taxa.length === 0) || (flatMode && flatLoading)) {
     return (
       <div className="flex items-center justify-center min-h-[420px] bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl py-24">
         <svg
@@ -1946,19 +1947,7 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
         <tbody className="transition-opacity duration-200">
           {flatMode ? (
             /* Table 1a / SSC groups view: sections with headers, individual rows, subtotals */
-            flatLoading ? (
-              <tr>
-                <td colSpan={visibleColCount} className={`${cellPad} text-center text-sm text-zinc-400`}>
-                  <div className="flex items-center justify-center gap-2 py-4">
-                    <svg className="animate-spin h-4 w-4" viewBox="0 0 24 24" fill="none">
-                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                    </svg>
-                    {table1aMode ? "Loading Table 1a data…" : "Loading SSC groups data…"}
-                  </div>
-                </td>
-              </tr>
-            ) : flatLoadFailed ? (
+            flatLoadFailed ? (
               <tr>
                 <td colSpan={visibleColCount} className={`${cellPad} text-center text-sm text-zinc-500 dark:text-zinc-400 py-6`} role="alert">
                   {table1aMode ? "Table 1a" : "The SSC groups"} failed to load.{" "}

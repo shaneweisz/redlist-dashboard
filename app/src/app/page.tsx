@@ -33,14 +33,25 @@ export default function RedListPage() {
       setViewMode(parsed.viewMode);
     };
     syncFromUrl();
-    window.addEventListener("popstate", syncFromUrl);
-    return () => window.removeEventListener("popstate", syncFromUrl);
+    // On Back/Forward, on the next task: the dashboard's URL state
+    // (useFilterParams) has its own popstate listener, and a view mode that
+    // changed before it had read the entry set off the view-switch effects
+    // with the previous entry's state, which they wrote over the URL Back had
+    // just reached (Back from a landing page to a taxon in Awaiting 1st
+    // Assessment lost the taxon).
+    let pending: ReturnType<typeof setTimeout> | undefined;
+    const onPopState = () => { clearTimeout(pending); pending = setTimeout(syncFromUrl, 0); };
+    window.addEventListener("popstate", onPopState);
+    return () => { clearTimeout(pending); window.removeEventListener("popstate", onPopState); };
   }, []);
 
   // View-mode switch. RedListView renders the control itself (the wide
   // Reassessments / First Assessments toggle above its filter charts) and
   // calls back here.
-  const handleViewModeChange = (mode: ViewMode) => {
+  // replace: a correction of the URL just navigated to (the landing pages'
+  // reset to Species Assessed), not a step of its own — pushed, Back would
+  // land on the uncorrected URL and be sent forward again.
+  const handleViewModeChange = (mode: ViewMode, { replace = false }: { replace?: boolean } = {}) => {
     if (viewMode === mode) return;
     setViewMode(mode);
     // Preserve the current taxa/subgroup/layout selection (and any other
@@ -53,7 +64,8 @@ export default function RedListPage() {
       viewMode: mode,
       triage: null,
     });
-    window.history.pushState(null, "", `/${qs}`);
+    if (replace) window.history.replaceState(window.history.state, "", `/${qs}`);
+    else window.history.pushState(null, "", `/${qs}`);
     window.dispatchEvent(new PopStateEvent("popstate"));
   };
 

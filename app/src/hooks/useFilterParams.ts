@@ -338,9 +338,11 @@ export function useFilterParams() {
 
   const setViewMode = useCallback(
     // RedListView mirrors the page's viewMode in here after every switch,
-    // and the page has already pushed the URL by then: an unchanged mode
-    // would only push a duplicate history entry.
-    (mode: ViewMode) => change((prev) => (prev.viewMode === mode ? prev : { ...prev, viewMode: mode }), true),
+    // and the page has already written the URL by then (pushed, or replaced):
+    // this only brings the state in line, so it replaces. A push here added
+    // an entry of the URL already current when Back changed the mode (e.g. a
+    // landing page's reset to Species Assessed), so Back went nowhere.
+    (mode: ViewMode) => change((prev) => (prev.viewMode === mode ? prev : { ...prev, viewMode: mode }), false),
     [change]
   );
 

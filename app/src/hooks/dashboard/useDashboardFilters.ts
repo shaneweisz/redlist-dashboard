@@ -3,6 +3,7 @@
 import { PANES_QUERY } from "@/lib/dashboard/panes";
 import { getViewRootForNode } from "@/lib/taxonomy-utils";
 import { withRegion } from "@/lib/region-scope";
+import { parseParams } from "@/lib/filter-params";
 import React, { useState, useEffect, useRef, useMemo, useCallback, useSyncExternalStore } from "react";
 import { type SelectedRow } from "@/components/redlist/TaxaSummary";
 import { taxonRankName } from "@/lib/taxon-rank-name";
@@ -144,13 +145,25 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
     if (assessmentScope && isNewAssessments) onViewModeChange?.("reassessments");
   }, [assessmentScope, isNewAssessments, onViewModeChange]);
 
-  // Country view needs data Not Evaluated species don't have: a per-country
-  // location (no assessment means no assessment_locations row) — see the
-  // matching disabled-option guard in TaxaSummary's layoutModeSelect. Exit back
-  // to the taxonomic default if New Assessments is switched on while in it, rather than leaving an unreachable-but-still-active mode selected.
+  // The landing pages (home, Countries, Specialist Groups, Table 1a) are the
+  // assessed species': the Species Assessed / Awaiting 1st Assessment switch
+  // is a taxon's, so going back up to one leaves Awaiting rather than keeping
+  // it on with nothing on the page to say so (it greyed out All Species and
+  // the Countries tab). A correction of the URL, so it replaces, not pushes.
+  const onLandingPage = selectedTaxa.size === 0 && selectedSubgroups.size === 0 && urlSpecies == null;
   useEffect(() => {
-    if (isNewAssessments && isScopeLayout(layoutMode)) setLayoutMode(null);
-  }, [isNewAssessments, layoutMode, setLayoutMode]);
+    if (!onLandingPage || !isNewAssessments) return;
+    // Asked of the URL too: on a fresh load the view mode is read from it
+    // before the taxa are, and for that render a taxon's page looks like home.
+    // On the next task, once a navigation's own URL write (useFilterParams
+    // pushes in a microtask) has landed, so it is the landing page's URL read.
+    const t = setTimeout(() => {
+      const url = parseParams(window.location.search);
+      if (url.taxa.size > 0 || url.subgroups.size > 0 || url.species != null) return;
+      onViewModeChange?.("reassessments", { replace: true });
+    }, 0);
+    return () => clearTimeout(t);
+  }, [onLandingPage, isNewAssessments, onViewModeChange]);
 
   // Sync viewMode prop to URL params (skip initial mount to avoid overwriting URL before page hydrates)
   const viewModeInitializedRef = useRef(false);

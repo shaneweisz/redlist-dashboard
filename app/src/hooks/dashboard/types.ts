@@ -13,5 +13,5 @@ export type DrilldownBarDatum = { code: string; rawCode: string; count: number; 
 
 export interface DashboardProps {
   viewMode?: "reassessments" | "new-assessments";
-  onViewModeChange?: (mode: "reassessments" | "new-assessments") => void;
+  onViewModeChange?: (mode: "reassessments" | "new-assessments", opts?: { replace?: boolean }) => void;
 }
