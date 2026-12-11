@@ -152,7 +152,7 @@ function RedListSection({ s, tax, h }: { s: Species; tax: TaxonomyFields | null;
       </span></div>
       {tax && (
         <div className="mt-2">
-          <div className={SUB}>Synonyms{synonyms.length ? ` (${synonyms.length})` : ""}</div>
+          <div className={SUB}>Synonyms</div>
           {synonyms.length === 0 ? <div className={MUTED}>None listed.</div>
             : (
               <ul className="space-y-0.5">
@@ -229,10 +229,10 @@ function bySpecies(records: NoteRecord[]): Group[] {
 }
 
 /** A group: one line when its only record is the species itself; else the species, then the names filed under it. */
-function GroupRows({ g, h, counts }: { g: Group; h: Hover; counts: boolean }) {
+function GroupRows({ g, h, counts, unit = false }: { g: Group; h: Hover; counts: boolean; unit?: boolean }) {
   const n = (v: number | null | undefined, r?: NoteRecord) => !counts ? null : r
     ? <a className={LINK} href={`/api/gbif-link?key=${encodeURIComponent(r.id)}`} target="_blank" rel="noopener noreferrer" title="Its records on GBIF">
-        {v != null ? v.toLocaleString() : "counted"} ↗</a>
+        {v != null ? `${v.toLocaleString()}${unit ? ` record${v === 1 ? "" : "s"}` : ""}` : "counted"} ↗</a>
     : v?.toLocaleString();
   if (g.records.length === 1 && g.records[0].name === g.species) {
     const r = g.records[0];
@@ -263,15 +263,18 @@ function ColSection({ s, records, h }: { s: Species; records: NoteRecord[]; h: H
       <div className={HEADING}>Catalogue of Life ({COL_RELEASE.alias})</div>
       {records.length === 0 ? <div className={MUTED}>No Catalogue of Life record has this name, so nothing is counted.</div> : (
         <table className="w-full text-sm">
-          <thead>
-            <tr className={SUB}>
-              <th className="text-left font-normal pb-1">{records.length > 1 ? "By the species GBIF files them under" : "Record"}</th>
-              <th className="text-right font-normal pb-1 whitespace-nowrap">GBIF records</th>
-            </tr>
-          </thead>
+          {/* One record needs no headings: its number says "records" itself. */}
+          {records.length > 1 && (
+            <thead>
+              <tr className={SUB}>
+                <th className="text-left font-normal pb-1">By the species GBIF files them under</th>
+                <th className="text-right font-normal pb-1 whitespace-nowrap">GBIF records</th>
+              </tr>
+            </thead>
+          )}
           {groups.map((g) => (
             <tbody key={g.species} className="border-t border-zinc-100 dark:border-zinc-800 first-of-type:border-0">
-              <GroupRows g={g} h={h} counts />
+              <GroupRows g={g} h={h} counts unit={records.length === 1} />
             </tbody>
           ))}
           {records.length > 1 && total != null && (
