@@ -15,9 +15,9 @@ import { LiteratureCount, TABLE_NUMBER_LINK } from "@/components/dashboard/parts
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 
 /** One species in the list: star, photo, name, category, the assessment date
- *  on two lines (or the year described), the GBIF total and the records since
- *  the assessment (for species awaiting assessment, the two literature counts
- *  in place of the second). The open one is marked;
+ *  on two lines (or the year described) and the GBIF total (and, for species
+ *  awaiting assessment, the two literature counts; in the wide list, the
+ *  criteria and the GBIF and literature totals and New). The open one is marked;
  *  its detail is the pane beside the list. */
 export function SpeciesRow({ s }: { s: Species }) {
   const {
@@ -167,7 +167,8 @@ export function SpeciesRow({ s }: { s: Species }) {
       {(() => {
         const newObs = isNE(s) || s.count_note === "unlinked" ? null : s.gbif_records_since_assessment;
         const since = sinceAssessmentStart(s.assessment_date);
-        const withNew = !isNewAssessments && showNew;
+        // New only in the wide list, where it has the room.
+        const withNew = wide && showNew;
         const LAST = NUM.replace("px-1", "pl-1 pr-3");
         const GROUP = `${NUM} border-l border-zinc-100 dark:border-zinc-800`;
         return (<>
@@ -182,7 +183,7 @@ export function SpeciesRow({ s }: { s: Species }) {
               ) : <span title={`${s.gbif_records.toLocaleString()} GBIF records`}>{compactCount(s.gbif_records)}</span>}
           </td>
           {withNew && (
-            <td className={wide ? NUM : LAST}>
+            <td className={NUM}>
               {newObs == null ? DASH
                 : s.gbif_species_key && since ? (
                   <a href={`/api/gbif-link?key=${s.gbif_species_key}&eventDate=${since},*&${GBIF_FILTERS}`} target="_blank" rel="noopener noreferrer"

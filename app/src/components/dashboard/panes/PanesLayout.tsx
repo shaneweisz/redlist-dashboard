@@ -115,11 +115,11 @@ export function PanesLayout() {
       // room for a name beside its narrow columns and no more than leaves
       // that name column mostly empty; at its least beside an open species,
       // which needs the width more. Species awaiting assessment have two
-      // more columns (the literature counts) in place of New, and the room
-      // for them. With the charts narrowed and no species open, the rest.
-      width: speciesOpen ? (isNewAssessments ? "32rem" : "31.5rem")
+      // more columns (the literature counts), and the room for them. With
+      // the charts narrowed and no species open, the rest.
+      width: speciesOpen ? (isNewAssessments ? "32rem" : "28rem")
         : chartsNarrow ? undefined
-        : isNewAssessments ? "clamp(32rem, 40vw, 36rem)" : "clamp(31.5rem, 40vw, 35.5rem)",
+        : isNewAssessments ? "clamp(32rem, 40vw, 36rem)" : "clamp(28rem, 40vw, 32rem)",
       // The list's rail: how many species it holds and the filters that
       // leave them.
       rail: (
