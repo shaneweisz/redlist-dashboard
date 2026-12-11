@@ -33,7 +33,7 @@ No route reads the Red List database: that only happens in the sync. Supabase ho
 
 | Route | Reads | Called by |
 |---|---|---|
-| `/api/redlist/taxa-breakdown-live` | parquet: the three col-*, species/, assessed, assessment_link, taxa | the breakdown popover on a live drill-down node |
+| `/api/redlist/taxa-breakdown-live` | parquet: species/, assessed, assessment_link | the breakdown popover on a live drill-down node |
 | `/api/redlist/col-taxon-ids-live` | parquet: taxa | the popover's CoL links (split out so the breakdown doesn't wait on it) |
 
 ### Search

@@ -109,8 +109,6 @@ function exports(T: Tables) {
     { model: "app_taxa", file: T.appTaxa, orderBy: "col_id" },
     { model: "specialist_group_species", file: T.specialistGroupSpecies, orderBy: "group_id, sis_taxon_id, col_id" },
     { model: "col_split_candidates", file: T.splitCandidates, orderBy: "ne_col_id, rn" },
-    { model: "col_synonym_assessed", file: T.synonymAssessed, orderBy: "ne_col_id" },
-    { model: "col_to_assessed", file: T.colToAssessed, orderBy: "col_id" },
     // The search indexes are read by name prefix: sorted by it, in row groups small
     // enough that a prefix query reads one or two.
     { model: "name_index", file: T.nameIndex, orderBy: "name_lo", options: "ROW_GROUP_SIZE 20000" },

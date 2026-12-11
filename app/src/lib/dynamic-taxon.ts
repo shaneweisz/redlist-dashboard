@@ -154,7 +154,7 @@ export function dynamicNodeRankInfo(id: string): { rank: DynamicRank; label: str
  *  identifier: unlike dynamicNodeDisplayName (a human-facing "Scientific name
  *  (Common name)" string), it's safe to compare case-insensitively against a
  *  species row's own order_name/family/etc. column (taxonomy-utils.ts's
- *  matchesBreakdownName does exactly this for the live no-match-breakdown
+ *  matchesBreakdownName does exactly this for the live breakdown
  *  species-list click-through — see live-breakdown.ts's getLiveBreakdown,
  *  which passes this, not dynamicNodeDisplayName, as a BreakdownEntry's
  *  `name`). Returns `id` itself for a malformed/non-dynamic id (shouldn't

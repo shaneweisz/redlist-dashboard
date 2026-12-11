@@ -11,7 +11,7 @@ import { syncPath } from "./sync-layout";
 import type { GbifGroupTotals, GbifRecordMode } from "../gbif-records";
 import { countryToRegion } from "../regions";
 import type { ColRevision } from "../col-revision";
-import type { NoMatchReason, NoMatchDetail } from "./col-breakdown";
+import type { BreakdownEntry } from "./col-breakdown";
 import {
   CANDIDATE_RANKS,
   type CandidateRank, type CandidateResult, type CandidateTier,
@@ -151,14 +151,12 @@ export function getCountryStats(): Record<string, { species: number; outdated: n
 
 
 /**
- * sis_taxon_id → the taxonomic-difference flag, for the ~6% of
- * assessed species carrying one (data/col-revisions.json, built by
- * scripts/sync/precomputed/col-revisions.ts). Two independent signals share the entry: no
- * clean 1:1 Catalogue of Life match, and species CoL has likely split out of
- * this one — see lib/col-revision.
+ * sis_taxon_id → the split-off signal (lib/col-revision), for the assessed
+ * species carrying one (col-revisions.json, built by
+ * scripts/sync/precomputed/col-revisions.ts).
  *
- * Stamped onto every assessed species row (species-duckdb.ts) so the dashboard
- * can flag inline and filter by reason without a second round trip.
+ * Stamped onto every assessed species row (species-duckdb.ts) so the match
+ * card can count and filter it without a second round trip.
  *
  * Returns an empty map when the file is absent — a sync predating the script
  * still serves species, just with every row unflagged, rather than 500ing.
@@ -167,36 +165,16 @@ export function getColRevisions(): Map<number, ColRevision> {
   if (colRevisionsCache) return colRevisionsCache;
   const out = new Map<number, ColRevision>();
   if (fs.existsSync(COL_REVISIONS_PATH)) {
-    // Short-keyed on disk (r/d/i/dc/k/c/n/s/lw/ln, absent fields omitted) — one entry per
-    // flagged species, so the shipped file stays small. See precomputed/col-revisions.ts.
+    // Short-keyed on disk (c, s; absent fields omitted), one entry per species
+    // with the signal, so the shipped file stays small. See precomputed/col-revisions.ts.
     const file = JSON.parse(fs.readFileSync(COL_REVISIONS_PATH, "utf-8")) as {
-      species: Record<string, { r?: string; d?: string; i?: number; dc?: string; c?: string; n?: string; k?: string;
-        s?: [string, string, string, string][]; lw?: [string, string, string][]; ln?: string;
-        an?: string; ac?: string; gd?: 1 }>;
+      species: Record<string, { c?: string; s?: [string, string, string, string][] }>;
     };
     for (const [id, e] of Object.entries(file.species ?? {})) {
       out.set(Number(id), {
-        ...(e.r != null ? { reason: e.r } : {}),
-        ...(e.d != null ? { detail: e.d } : {}),
-        ...(e.i != null ? { detailId: e.i } : {}),
-        ...(e.dc != null ? { detailColId: e.dc } : {}),
-        ...(e.k != null ? { rank: e.k } : {}),
         ...(e.c != null ? { colId: e.c } : {}),
-        ...(e.n != null ? { colName: e.n } : {}),
-        // [name, col_id, previous name, previous col_id] on disk; an empty
-        // string means CoL has nothing we can link to, so the UI renders that
-        // part as plain text (or omits it).
-        ...(e.lw?.length ? {
-          lumpedWith: e.lw.map(([name, colId, category]) => ({
-            name,
-            ...(colId ? { colId } : {}),
-            ...(category ? { category } : {}),
-          })),
-        } : {}),
-        ...(e.ln != null ? { lumpedUnder: e.ln } : {}),
-        ...(e.an != null ? { acceptedName: e.an } : {}),
-        ...(e.ac != null ? { acceptedColId: e.ac } : {}),
-        ...(e.gd ? { genusDiffers: true } : {}),
+        // [name, col_id, previous name, previous col_id]; an empty string means
+        // CoL has nothing to link to, so the UI shows that part as plain text.
         ...(e.s?.length ? {
           splitInto: e.s.map(([name, colId, prevName, prevColId]) => ({
             name,
@@ -459,30 +437,9 @@ export interface NodeSummary {
   // neCount use the same filter (including excludes) narrowed to that one name, so
   // they sum to colDescribed/colNe exactly. trueAssessed is IUCN's own assessed count
   // for that one name (matched via assessed.parquet's own class/order/family fields,
-  // not CoL's) — comparing it to count-neCount surfaces likely splits/lumps/coverage
-  // gaps a CoL-only view would hide (see BreakdownList in TaxaSummary.tsx). Undefined
+  // not CoL's). Undefined
   // when the CoL artifacts weren't present at build time.
-  colBreakdown?: { name: string; count: number; neCount: number; trueAssessed: number; noMatchIds: number[]; noMatchDetails?: NoMatchDetail[]; splitDetails?: SplitDetail[] }[];
-}
-
-// See src/lib/data/col-breakdown.ts's classifyNoMatch for what each reason means and
-// how it's derived. Modular/additive on top of noMatchIds — safe to ignore or drop
-// without touching the count-only CoL Match / No CoL Match mechanism.
-// Re-exported from lib/data/col-breakdown, which is where classifyNoMatch
-// actually produces these — this file used to declare its own structurally
-// identical copy, and adding a reason there (synonym_of) silently failed to
-// typecheck here until both were edited. One declaration, no drift.
-export type { NoMatchReason, NoMatchDetail };
-
-// Heuristic "split from" flag for Not Evaluated species — see
-// the sync's col_split_candidates model (scripts/sync/dbt/models/precomputed/) for the mechanism and its
-// caveats. Keyed by col_id (NE species have no sis_taxon_id), additive on top of
-// colBreakdown, and independently droppable.
-export interface SplitDetail {
-  colId: string;
-  parentId: number;
-  parentName: string;
-  parentCategory: string;
+  colBreakdown?: BreakdownEntry[];
 }
 
 export { isOutdated, outdatedCutoffDate } from "@/lib/outdated";

@@ -17,7 +17,7 @@ import { isLiveDrilldownNode, nextDynamicRank, isDynamicNodeId, dynamicNodeDispl
 import { scopeAppliesTo, type LayoutMode } from "@/hooks/useFilterParams";
 import { treeChildrenFromFiles } from "@/lib/tree-children/loader";
 import { DEFAULT_GBIF_RECORD_MODE, type GbifRecordMode } from "@/lib/gbif-records";
-import type { NoMatchDetail, SplitDetail, NeSynonymDetail } from "./breakdown-types";
+import type { BreakdownEntry } from "@/lib/data/col-breakdown";
 import { HoverNote } from "./HoverNote";
 import { DescribedSourceInfoIcon, DescribedInfoIcon } from "./DescribedInfoIcon";
 
@@ -39,7 +39,7 @@ interface Table1aRowData {
   gbifNeSpecies?: Record<GbifRecordMode, number>;
   colDescribed?: number;
   colNe?: number;
-  colBreakdown?: { name: string; count: number; neCount: number; trueAssessed: number; noMatchIds: number[]; noMatchDetails?: NoMatchDetail[]; splitDetails?: SplitDetail[]; neSynonymDetails?: NeSynonymDetail[] }[];
+  colBreakdown?: BreakdownEntry[];
   /** SSC groups mode only: which real view-root taxon this row's group is a
    * sub-population of (e.g. "mammals", "reptiles") — used to navigate to the
    * right root on click, since SSC group nodes span multiple taxa. */
@@ -123,7 +123,7 @@ interface SubGroupSummary {
   byCategory: Record<string, number>;
   colDescribed?: number;
   colNe?: number;
-  colBreakdown?: { name: string; count: number; neCount: number; trueAssessed: number; noMatchIds: number[]; noMatchDetails?: NoMatchDetail[]; splitDetails?: SplitDetail[]; neSynonymDetails?: NeSynonymDetail[] }[];
+  colBreakdown?: BreakdownEntry[];
 }
 
 export interface SelectedRow { id: string; name: string; assessed: number; notEvaluated: number | null }

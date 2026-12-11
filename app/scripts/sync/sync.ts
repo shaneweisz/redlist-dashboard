@@ -194,9 +194,8 @@ export async function sync(opts: { from?: Stage; skipCompare?: boolean; baseline
     // What dbt can't do: the app's own breakdown and revision logic, run ahead of
     // time with the app's code so a precomputed number matches its live one.
     done = step("5 precomputed (app code)");
-    const colDifferences = { splitCandidates: T.splitCandidates, synonymAssessed: T.synonymAssessed, colToAssessed: T.colToAssessed };
-    await buildColRevisions({ ...colDifferences, species: T.species, link: T.appLink, appTaxa: T.appTaxa }, T.colRevisions);
-    await buildSummaries({ ...colDifferences, assessed: T.assessed, ne: T.ne, species: T.species, link: T.appLink, appTaxa: T.appTaxa,
+    await buildColRevisions({ splitCandidates: T.splitCandidates, species: T.species, link: T.appLink, appTaxa: T.appTaxa }, T.colRevisions);
+    await buildSummaries({ assessed: T.assessed, ne: T.ne, species: T.species, link: T.appLink,
       specialistGroupSpecies: T.specialistGroupSpecies },
       { taxaSummary: T.taxaSummary, countryStats: T.countryStats, table1aChildren: T.table1aChildren, sscChildren: T.sscChildren });
     // Into the repo, not the sync: the app's client code imports these at build time.

@@ -432,28 +432,11 @@ describe("getColRevisions", () => {
     return getColRevisions();
   };
 
-  it("expands every short key onto its long name", () => {
-    const map = load({ species: { "41775": { r: "lumped", d: "Sus scrofa", i: 123, dc: "SUSSC", c: "7PST9", n: "Sus x", s: [["Sus y", "SUSY1"]] } } });
+  it("expands the short keys onto their long names", () => {
+    const map = load({ species: { "41775": { c: "7PST9", s: [["Sus y", "SUSY1", "Sus scrofa y", "OLD1"]] } } });
     expect(map.get(41775)).toEqual({
-      reason: "lumped", detail: "Sus scrofa", detailId: 123, detailColId: "SUSSC",
-      colId: "7PST9", colName: "Sus x", splitInto: [{ name: "Sus y", colId: "SUSY1" }],
+      colId: "7PST9", splitInto: [{ name: "Sus y", colId: "SUSY1", previousName: "Sus scrofa y", previousColId: "OLD1" }],
     });
-  });
-
-  it("expands the accepted-name signal, including its boolean", () => {
-    // gd ships as 1 rather than true to keep the file small; a decoder that
-    // passed it through would put `genusDiffers: 1` on the flag and silently send
-    // every genus transfer to the wrong bar.
-    const map = load({ species: { "7": { an: "Sibirenauta elongata", ac: "ABC12", gd: 1 } } });
-    expect(map.get(7)).toEqual({
-      acceptedName: "Sibirenauta elongata", acceptedColId: "ABC12", genusDiffers: true,
-    });
-  });
-
-  it("leaves genusDiffers off a plain rename rather than setting it false", () => {
-    const map = load({ species: { "8": { an: "Dalbergia emirnensis", ac: "XYZ99" } } });
-    expect(map.get(8)).toEqual({ acceptedName: "Dalbergia emirnensis", acceptedColId: "XYZ99" });
-    expect("genusDiffers" in map.get(8)!).toBe(false);
   });
 
   it("keeps a split name with no CoL record as plain text rather than a dead link", () => {
@@ -469,14 +452,12 @@ describe("getColRevisions", () => {
 
   it("omits absent fields rather than setting them undefined", () => {
     const map = load({ species: { "811": { s: [["Alcelaphus cokii", "L7YRS"]], c: "BHBY" } } });
-    // A split-only flag has no no-match reason at all.
     expect(map.get(811)).toEqual({ colId: "BHBY", splitInto: [{ name: "Alcelaphus cokii", colId: "L7YRS" }] });
-    expect("reason" in map.get(811)!).toBe(false);
+    expect("previousName" in map.get(811)!.splitInto![0]).toBe(false);
   });
 
   it("drops an empty split list instead of carrying a flag that means nothing", () => {
-    const map = load({ species: { "1": { r: "no_link" }, "2": { s: [] } } });
-    expect(map.get(1)).toEqual({ reason: "no_link" });
+    const map = load({ species: { "2": { s: [] } } });
     expect(map.get(2)).toEqual({});
   });
 
@@ -491,7 +472,7 @@ describe("getColRevisions", () => {
   });
 
   it("reads the file once and caches it for the process", () => {
-    load({ species: { "1": { r: "no_link" } } });
+    load({ species: { "1": { c: "A" } } });
     getColRevisions();
     getColRevisions();
     expect(fs.readFileSync).toHaveBeenCalledTimes(1);
