@@ -1,15 +1,9 @@
 "use client";
 
-import { goHome } from "@/lib/dashboard/go-home";
 import { useState, useEffect } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { DATA_VERSIONS } from "@/lib/data/data-versions";
-import { FaGlobeAmericas } from "react-icons/fa";
-import { SpeciesSearchBar } from "../components/SpeciesSearchBar";
-import { ThemeToggle } from "../components/ThemeToggle";
-import { AuthStatus } from "../components/AuthStatus";
-import { useBrand } from "../components/BrandProvider";
 import { parseParams, mergeParamsIntoSearch, type ViewMode } from "../hooks/useFilterParams";
 import { buildGeneralIssueUrl } from "../lib/github-issue";
 import { SpeciesCacheProvider } from "../contexts/SpeciesCacheContext";
@@ -30,7 +24,6 @@ const RedListView = dynamic(
 );
 
 export default function RedListPage() {
-  const brand = useBrand();
   const [viewMode, setViewMode] = useState<ViewMode>("reassessments");
 
   // Hydrate viewMode from URL on mount + sync on popstate (back/forward)
@@ -40,14 +33,25 @@ export default function RedListPage() {
       setViewMode(parsed.viewMode);
     };
     syncFromUrl();
-    window.addEventListener("popstate", syncFromUrl);
-    return () => window.removeEventListener("popstate", syncFromUrl);
+    // On Back/Forward, on the next task: the dashboard's URL state
+    // (useFilterParams) has its own popstate listener, and a view mode that
+    // changed before it had read the entry set off the view-switch effects
+    // with the previous entry's state, which they wrote over the URL Back had
+    // just reached (Back from a landing page to a taxon in Awaiting 1st
+    // Assessment lost the taxon).
+    let pending: ReturnType<typeof setTimeout> | undefined;
+    const onPopState = () => { clearTimeout(pending); pending = setTimeout(syncFromUrl, 0); };
+    window.addEventListener("popstate", onPopState);
+    return () => { clearTimeout(pending); window.removeEventListener("popstate", onPopState); };
   }, []);
 
   // View-mode switch. RedListView renders the control itself (the wide
   // Reassessments / First Assessments toggle above its filter charts) and
   // calls back here.
-  const handleViewModeChange = (mode: ViewMode) => {
+  // replace: a correction of the URL just navigated to (the landing pages'
+  // reset to Species Assessed), not a step of its own — pushed, Back would
+  // land on the uncorrected URL and be sent forward again.
+  const handleViewModeChange = (mode: ViewMode, { replace = false }: { replace?: boolean } = {}) => {
     if (viewMode === mode) return;
     setViewMode(mode);
     // Preserve the current taxa/subgroup/layout selection (and any other
@@ -60,82 +64,38 @@ export default function RedListPage() {
       viewMode: mode,
       triage: null,
     });
-    window.history.pushState(null, "", `/${qs}`);
+    if (replace) window.history.replaceState(window.history.state, "", `/${qs}`);
+    else window.history.pushState(null, "", `/${qs}`);
     window.dispatchEvent(new PopStateEvent("popstate"));
   };
 
-  // A taxon's panes (RedListView renders a [data-panes-layout] layer over
-  // the whole window) bring their own bar: the header and footers here are
-  // taken out while it shows, and the page behind it does not scroll.
+  // RedListView renders the bar and the page's content: before a taxon is
+  // picked, the bar (with the views as tabs) and the way into one; a taxon's
+  // panes as a [data-panes-layout] layer over the whole window, with a bar of
+  // their own. The footers here are taken out while the panes show, and the
+  // page behind them does not scroll.
   return (
     <div className="group/page flex flex-col bg-zinc-50 dark:bg-zinc-950 has-[[data-panes-layout]]:h-screen has-[[data-panes-layout]]:overflow-hidden">
-      {/* This inner region is pinned to min-h-screen (not just min-h-screen on
-          the outer wrapper) so that when page content is short — e.g. Country
-          View's map-only landing state — it's forced to fill exactly one
-          viewport, with flex-1 letting the tallest child (the map, in that
-          case) absorb the slack. Only the "Questions, feedback, or feature
-          requests" line lives
-          inside it as the footer; everything after that (the source-credits
-          paragraph, the privacy policy link) is a separate sibling below,
-          OUTSIDE this min-h-screen box, so it always starts exactly at the
-          one-viewport mark and needs a scroll to reach — flex-grow alone
-          can't produce that, since it only redistributes slack that already
-          exists within a fixed-height box, it can never make that box taller
-          than the viewport. Tall pages (e.g. a long species table) aren't
-          affected: min-height (not height) lets the box grow past 100vh to
-          fit real content, exactly as before. */}
-      {/* Triage column: while the Country view's triage sidebar is
-          open (RedListView's hidden data-triage-column marker), the page keeps its usual
-          width (up to max-w-5xl, 64rem) and leaves a 27rem column at its right
-          (the 26rem sidebar + 1rem gap), the pair centred together in 91rem:
-          equal side margins of max(0, (100% - 91rem) / 2), the right one plus
-          the column. RedListView's section reaches into it with a matching
-          -mr. The side padding eases to match. (The collapsed rail needs no
-          room: it sits in the page's own right margin.) */}
-      <div className="min-h-screen flex flex-col px-4 sm:px-6 pt-4 md:px-16 md:pt-8 md:has-[[data-triage-column]]:px-8">
-        <main className="max-w-5xl has-[[data-triage-column]]:w-auto has-[[data-triage-column=open]]:ml-[max(0px,calc((100%_-_91rem)/2))] has-[[data-triage-column=open]]:mr-[calc(max(0px,calc((100%_-_91rem)/2))_+_27rem)] w-full min-w-0 mx-auto flex-1 flex flex-col min-h-0">
-          {/* Header: two aligned rows (title | controls, subtitle | search).
-              Globe sits inline with the title so the subtitle, controls and
-              search bar share the same flush-left edge as the table below.
-              Title and controls (theme toggle, sign-in) share a row even on
-              mobile — only subtitle and search drop to their own full-width
-              rows below that on narrow screens. */}
-          <div className="mb-[0.9rem] md:mb-[1.35rem] group-has-[[data-panes-layout]]/page:hidden">
-            <div className="min-w-0 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 sm:gap-y-3 [grid-template-areas:'title_controls'_'subtitle_subtitle'_'search_search'] sm:[grid-template-areas:'title_controls'_'subtitle_search']">
-              <button
-                type="button"
-                onClick={goHome}
-                className="[grid-area:title] flex items-center gap-2 min-w-0 text-left cursor-pointer hover:opacity-80 transition-opacity"
-                title="Back to home"
-              >
-                {brand.showGlobe && (
-                  <FaGlobeAmericas className="shrink-0 text-2xl sm:text-3xl md:text-[2rem] text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-                )}
-                <h1 className="text-2xl sm:text-3xl md:text-[2rem] font-bold text-zinc-900 dark:text-zinc-100 truncate">{brand.title}</h1>
-              </button>
-              {brand.subtitle && (
-                <p className="[grid-area:subtitle] text-[15px] md:text-[1.375rem] text-zinc-500 dark:text-zinc-400">{brand.subtitle}</p>
-              )}
-              <div className="[grid-area:controls] flex items-center gap-2 justify-end sm:justify-self-end">
-                <ThemeToggle />
-                <AuthStatus />
-              </div>
-              <div className="[grid-area:search] sm:justify-self-end">
-                <SpeciesSearchBar />
-              </div>
-            </div>
-          </div>
+      {/* This inner region is pinned to min-h-screen so that when page
+          content is short (e.g. Country View's map-only landing state) it is
+          forced to fill exactly one viewport, with flex-1 letting the tallest
+          child (the map, in that case) absorb the slack. Only the "Questions,
+          feedback, or feature requests" line lives inside it as the footer;
+          everything after that (the source-credits paragraph, the privacy
+          policy link) is a separate sibling below, OUTSIDE this min-h-screen
+          box, so it always starts exactly at the one-viewport mark and needs
+          a scroll to reach. Tall pages (e.g. a long summary table) aren't
+          affected: min-height (not height) lets the box grow past 100vh. */}
+      <div className="min-h-screen flex flex-col">
+        {/* Content — single component instance stays mounted on viewMode switch */}
+        <SpeciesCacheProvider>
+          <RedListView
+            viewMode={viewMode}
+            onViewModeChange={handleViewModeChange}
+          />
+        </SpeciesCacheProvider>
 
-          {/* Content — single component instance stays mounted on viewMode switch */}
-          <SpeciesCacheProvider>
-            <RedListView
-              viewMode={viewMode}
-              onViewModeChange={handleViewModeChange}
-            />
-          </SpeciesCacheProvider>
-        </main>
-
-        <footer className="max-w-xl mx-auto w-full shrink-0 mt-2 pb-4 pt-4 border-t border-zinc-200 dark:border-zinc-800 group-has-[[data-panes-layout]]/page:hidden">
+        <footer className="max-w-xl mx-auto w-full shrink-0 mt-6 pb-4 pt-4 border-t border-zinc-200 dark:border-zinc-800 group-has-[[data-panes-layout]]/page:hidden">
           <p className="text-center text-xs text-zinc-400 dark:text-zinc-500">
             Questions, feedback, or feature requests? Contact{" "}
             <a

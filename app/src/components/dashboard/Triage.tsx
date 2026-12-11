@@ -2,9 +2,8 @@
 
 import React, { useMemo, useSyncExternalStore } from "react";
 import { GBIF_RECORD_MODES, type GbifRecordMode, gbifKeyParts, type GbifMetric } from "@/lib/gbif-records";
-import { MdScatterPlot } from "react-icons/md";
-import { LuMaximize2, LuZoomIn, LuZoomOut, LuPanelRightClose, LuPanelRightOpen } from "react-icons/lu";
-import { CATEGORY_COLORS, TAXA } from "@/config/taxa";
+import { LuZoomIn, LuZoomOut } from "react-icons/lu";
+import { CATEGORY_COLORS } from "@/config/taxa";
 import PriorityScatter from "@/components/redlist/PriorityScatter";
 import { CHART_SELECT_CLASS } from "@/components/redlist/chart-controls";
 import { TRIAGE_GROUPS, type TriageGroup } from "@/hooks/useFilterParams";
@@ -18,23 +17,21 @@ import { FIT_CONTENT, Spinner } from "@/components/dashboard/parts";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { activePreview, previewHighlight } from "@/lib/dashboard/hover-preview";
 
-/** The triage's pieces, shared by every place it shows: the species pane's
- *  Scatter view, the Country view's sidebar and its full screen overlay. */
+/** The triage, as the species pane's Scatter view shows it. */
 function useTriageParts() {
   const {
-    panesActive,
     cancelLegendPreviewClear, changeNeTriageMode, changePriorityKey, changeTriageGroup,
     clearLegendPreviewSoon, clearTriage, dataAsOf, exactFilters, handleCategoryClick, handleOutdatedClick,
-    handleToggleTaxon, homeNeTriage, isNewAssessments, isOutdatedSelected, neExtent, neNoYear, nePoints,
+    isNewAssessments, isOutdatedSelected, neExtent, neNoYear, nePoints,
     neTriageMode, onTriageBoxChange, onTriageRowClick, previewOnTriage, priorityBox, priorityExtent,
     priorityInBox, priorityKey, priorityPoints, selectedCategories, selectedSpeciesKey,
-    setTriageAllYearsState, setTriageExpanded, setTriageRowPage, setTriageRowSearch,
-    setTriageSidebarCollapsed, setTriageZoomState, showNewCounts, summaryTriage,
-    triageAllYears, triageAllYearsCtx, triageCanZoom, triageDotClick, triageExpanded, triageFacet,
-    triageGroupOn, triageHasSelection, triageLeaveHome, triageLegend, triageLoading, triageOnPage,
-    triagePageRowsCounted, triagePointerInRef, triageRowData, triageRowPage, triageRowPageCount,
-    triageRowSearch, triageRowsPerPage, triageRowsShown, triageScale, triageSidebarCollapsed,
-    triageSidebarPlace, triageSidebarShown, triageSidebarStyle, triageSpeciesCount, triageTitle, triageZoom,
+    setTriageAllYearsState, setTriageRowPage, setTriageRowSearch,
+    setTriageZoomState, showNewCounts,
+    triageAllYears, triageAllYearsCtx, triageCanZoom, triageDotClick, triageFacet,
+    triageGroupOn, triageHasSelection, triageLegend, triageLoading,
+    triagePageRowsCounted, triageRowData, triageRowPage, triageRowPageCount,
+    triageRowSearch, triageRowsPerPage, triageRowsShown, triageScale,
+    triageSpeciesCount, triageTitle, triageZoom,
     triageZoomIn, hoverStore, selectedTaxa, triageHoverOn, triagePointSpecies, triagePoints,
   } = useDashboard();
   // The hover preview, read here so a hover re-renders the triage alone.
@@ -43,10 +40,8 @@ function useTriageParts() {
     () => (triageHoverOn ? previewHighlight(activePreview(hover, selectedTaxa), triagePoints, triagePointSpecies) : null),
     [hover, selectedTaxa, triageHoverOn, triagePoints, triagePointSpecies],
   );
-  // The scatter, per view. One of its holders is mounted at a time (the
-  // species pane, the Country view's sidebar, or the expanded overlay), so
-  // the ~175k-dot canvas is never drawn twice.
-  const renderTriageScatter = (inOverlay = false) => isNewAssessments ? (
+  // The scatter, per view.
+  const renderTriageScatter = () => isNewAssessments ? (
     <PriorityScatter
       fill
       points={nePoints}
@@ -65,8 +60,7 @@ function useTriageParts() {
       box={priorityBox}
       highlight={triageHighlight}
       onBoxChange={onTriageBoxChange}
-      onPointClick={triageDotClick(inOverlay)}
-      touchSelect={inOverlay}
+      onPointClick={triageDotClick}
       selectedKey={selectedSpeciesKey}
       yScale="log"
       zoom={triageZoom}
@@ -130,8 +124,7 @@ function useTriageParts() {
       box={priorityBox}
       highlight={triageHighlight}
       onBoxChange={onTriageBoxChange}
-      onPointClick={triageDotClick(inOverlay)}
-      touchSelect={inOverlay}
+      onPointClick={triageDotClick}
       selectedKey={selectedSpeciesKey}
       yScale={triageScale}
       zoom={triageZoom}
@@ -168,7 +161,7 @@ function useTriageParts() {
             const dimmed = selectedCategories.size > 0 && !active;
             return (
               <button key={c} type="button" aria-pressed={active}
-                onClick={(e) => { triageLeaveHome(); handleCategoryClick({ payload: { code: c } }, e); }}
+                onClick={(e) => { handleCategoryClick({ payload: { code: c } }, e); }}
                 onMouseEnter={() => { cancelLegendPreviewClear(); previewOnTriage(`category:${c}`, (s) => s.category === c); }}
                 title={`Show only ${c} · ⌘/Ctrl-click to add or remove`}
                 // Pills, so they read as the buttons (filters) they are, not a key.
@@ -181,7 +174,7 @@ function useTriageParts() {
               them, a filter: the dashboard's "10+ yrs old", the Years chart's button). */}
           {!isNewAssessments && (
             <button type="button" aria-pressed={isOutdatedSelected}
-              onClick={() => { triageLeaveHome(); handleOutdatedClick(); }}
+              onClick={() => handleOutdatedClick()}
               onMouseEnter={() => { cancelLegendPreviewClear(); previewOnTriage("outdated", (s) => !!s.assessment_date && isOutdated(s.assessment_date, dataAsOf)); }}
               title="Right of the dashed line: assessed 10+ years ago, the Red List's needs-updating threshold. Click to show only these."
               className={`inline-flex items-center gap-1 px-1 py-px rounded-full border cursor-pointer transition-colors hover:bg-zinc-100 dark:hover:bg-zinc-800 ${isOutdatedSelected ? "border-zinc-400 dark:border-zinc-500 bg-zinc-100 dark:bg-zinc-800 font-semibold text-zinc-900 dark:text-zinc-100" : "border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-400"} ${!isOutdatedSelected && exactFilters.outdated ? "opacity-40" : ""}`}>
@@ -288,32 +281,20 @@ function useTriageParts() {
     );
   }
 
-  // The plot fills the panel: the species pane, the Country view's sidebar,
-  // or the overlay. While expanded, the sidebar holds a placeholder.
-  const triageExpandedPlaceholder = (
-    <div className="h-full min-h-[120px] flex flex-col items-center justify-center gap-2 text-[11px] text-zinc-500 dark:text-zinc-400">
-      Expanded
-      <button type="button" onClick={() => setTriageExpanded(false)}
-        className="px-2 py-1 rounded-md border border-zinc-200 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-200">
-        Bring it back here
-      </button>
-    </div>
-  );
-
-  const triagePlot = (inOverlay: boolean) => homeNeTriage ? null : (
+  // The plot fills the panel.
+  const triagePlot = (
     <div className="flex-1 min-h-0 mt-2">
-      {triageExpanded && !inOverlay ? triageExpandedPlaceholder
-        : triageLoading ? (
+      {triageLoading ? (
         <div className="h-full flex flex-col items-center justify-center gap-2 text-[11px] text-zinc-500 dark:text-zinc-400">
-          <Spinner />{summaryTriage && "Loading all species…"}
+          <Spinner />
         </div>
-      ) : renderTriageScatter(inOverlay)}
+      ) : renderTriageScatter()}
     </div>
   );
 
   /** The panel's contents: title, how-to or selection, its buttons, the plot
-   *  and the legend. In the sidebar, or the expanded overlay (inOverlay). */
-  const triagePanelBody = (inOverlay: boolean) => (
+   *  and the legend. */
+  const triagePanelBody = (
     <>
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
@@ -322,8 +303,7 @@ function useTriageParts() {
                 small text, so drawing a box shifts nothing): clear it, or go
                 down to it in the table. */}
             <div className="text-[11px] text-zinc-500 dark:text-zinc-400">
-              {homeNeTriage ? "Pick a group to plot"
-                : triageLoading ? "Loading…"
+              {triageLoading ? "Loading…"
                 : priorityBox ? (
                   <>
                     <span className="font-semibold text-zinc-800 dark:text-zinc-100">
@@ -345,54 +325,16 @@ function useTriageParts() {
               <span aria-hidden>×</span> Clear
             </button>
           )}
-          {inOverlay ? (
-            <button type="button" onClick={() => setTriageExpanded(false)}
-              aria-label={`Close the expanded ${triageTitle}`} title="Close (Esc)"
-              className="shrink-0 w-7 h-7 inline-flex items-center justify-center rounded-md text-lg leading-none text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-800 dark:hover:text-zinc-100">
-              ×
-            </button>
-          ) : panesActive ? null : (
-            <>
-              {!homeNeTriage && (
-                <button type="button" onClick={() => setTriageExpanded(true)}
-                  aria-label={`Expand ${triageTitle}`} title={`Expand ${triageTitle}: more room to tell the dots apart`}
-                  className="shrink-0 w-7 h-7 inline-flex items-center justify-center rounded-md text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-800 dark:hover:text-zinc-100">
-                  <LuMaximize2 aria-hidden size={14} />
-                </button>
-              )}
-              <button type="button" onClick={() => setTriageSidebarCollapsed(true)}
-                aria-expanded={true}
-                aria-label={`Hide ${triageTitle}`} title={`Hide ${triageTitle}`}
-                className="shrink-0 w-7 h-7 inline-flex items-center justify-center rounded-md text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-800 dark:hover:text-zinc-100">
-                <LuPanelRightClose aria-hidden size={16} />
-              </button>
-            </>
-          )}
           </div>
         </div>
-        {triagePlot(inOverlay)}
+        {triagePlot}
         {/* The legend, below the plot. 
             Each entry is also a filter: it drives the page's Conservation
             Status selection (same handler as that chart's bars: click to
             select one, again to clear, Cmd/Ctrl-click to add or remove), so
             the table, the other charts and these dots all follow. Unselected
             entries dim while a selection is active, as that chart's bars do. */}
-        {homeNeTriage ? (
-          // Awaiting 1st Assessment beside a summary: "all" can't be loaded, so the
-          // panel offers the groups. Picking one moves the page to it, the
-          // panel still open, plotting it.
-          <div className="mt-4 text-sm text-zinc-600 dark:text-zinc-300">
-            <p>Not-evaluated species are too many to plot at once. Pick a group to see its triage:</p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              {TAXA.filter((g) => g.id !== "all").map((g) => (
-                <button key={g.id} type="button" onClick={(e) => handleToggleTaxon(g.id, e)}
-                  className="px-3 py-1 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-sm text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800">
-                  {g.name}
-                </button>
-              ))}
-            </div>
-          </div>
-        ) : isNewAssessments ? (
+        {isNewAssessments ? (
           // One colour (all not evaluated), so no legend: instead, what the
           // chart can't show. Species with no year described have no place on
           // the x axis (common for plants and fungi, whose CoL records often
@@ -409,79 +351,11 @@ function useTriageParts() {
     </>
   );
 
-  const triageModal = triageExpanded && triageOnPage ? (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 sm:p-4"
-      onMouseDown={(e) => { if (e.target === e.currentTarget) setTriageExpanded(false); }}>
-      <div role="dialog" aria-modal="true" aria-label={triageTitle}
-        onMouseEnter={() => { triagePointerInRef.current = true; }}
-        onMouseLeave={() => { triagePointerInRef.current = false; }}
-        // Full screen on a phone; a large card from sm up.
-        className="w-full h-[100dvh] sm:w-[min(1400px,96vw)] sm:h-[min(920px,92vh)] flex flex-col bg-white dark:bg-zinc-900 sm:border border-zinc-200 dark:border-zinc-800 sm:rounded-xl shadow-2xl p-3 sm:p-4">
-        {triagePanelBody(true)}
-      </div>
-    </div>
-  ) : null;
-
-  const triageSidebar = triageSidebarShown ? (
-    triageSidebarCollapsed ? (
-      // Collapsed: a slim rail in the page's triage column, styled like the
-      // other cards and sticky like the open sidebar, its top level with the
-      // first charts. It reads as a closed panel (the convention of editor and
-      // design-tool side panels) rather than a tab on the window's edge: a
-      // scatter icon and the panel's name say what opening it shows, and its
-      // open-panel icon sits at the top, where the open sidebar's close-panel
-      // icon is. (Panel icons rather than chevrons: a lone ‹ or › reads either
-      // as "this way" or "move this way", so it looks backwards to some.)
-      // It's as tall as the open sidebar, so opening or closing it changes only
-      // the column's width, not its footprint (and it's a large target).
-      // The whole rail is the button. A box selection still filtering the page
-      // shows as a count, so a hidden filter is never invisible.
-      <button type="button" onClick={() => setTriageSidebarCollapsed(false)}
-        aria-expanded={false}
-        aria-label={`Show ${triageTitle}${priorityBox ? ` (${priorityInBox.toLocaleString()} species selected)` : ""}`}
-        title={isNewAssessments
-          ? "Show First Assessment Triage: years since described against GBIF records"
-          : "Show Reassessment Triage: years since assessment against GBIF records"}
-        style={triageSidebarStyle}
-        className={`${triageSidebarPlace} w-12 flex flex-col items-center gap-3 py-3 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl text-zinc-500 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-800 hover:text-zinc-800 dark:hover:text-zinc-100 cursor-pointer transition-colors`}>
-        <LuPanelRightOpen aria-hidden size={16} />
-        <MdScatterPlot aria-hidden size={18} />
-        <span className="[writing-mode:vertical-rl] rotate-180 text-sm font-semibold text-zinc-700 dark:text-zinc-200 whitespace-nowrap">{triageTitle}</span>
-        {priorityBox && (
-          <span className="[writing-mode:vertical-rl] rotate-180 text-[11px] font-medium px-0.5 py-1.5 rounded-md bg-zinc-800 text-white dark:bg-zinc-200 dark:text-zinc-900 whitespace-nowrap">
-            {priorityInBox.toLocaleString()} selected
-          </span>
-        )}
-      </button>
-    ) : (
-      // Beside the Country view's summary, at its content's height (see
-      // triageSidebarPlace). The plot fills it.
-      <aside data-triage-sidebar aria-label={triageTitle}
-        onMouseEnter={() => { triagePointerInRef.current = true; }}
-        onMouseLeave={() => { triagePointerInRef.current = false; }}
-        style={triageSidebarStyle}
-        className={`${triageSidebarPlace} flex flex-col bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-4`}>
-        {triagePanelBody(false)}
-      </aside>
-    )
-  ) : null;
-
-  return { triagePanelBody, triageModal, triageSidebar };
+  return triagePanelBody;
 }
 
 /** The whole triage (header, scatter or its rows, legend, selection), for
- *  whatever holds it: `inOverlay` is the full screen dialog's larger plot. */
-export function TriagePanel({ inOverlay = false }: { inOverlay?: boolean }) {
-  return useTriageParts().triagePanelBody(inOverlay);
-}
-
-/** The full screen triage, while it is expanded. */
-export function TriageModal() {
-  return useTriageParts().triageModal;
-}
-
-/** The triage's sticky sidebar, or its rail when collapsed; nothing on a
- *  screen too narrow for it. */
-export function TriageSidebar() {
-  return useTriageParts().triageSidebar;
+ *  the species pane's Scatter view. */
+export function TriagePanel() {
+  return useTriageParts();
 }

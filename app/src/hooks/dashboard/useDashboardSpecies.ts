@@ -4,7 +4,6 @@ import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { matchesGbifRanges, type GbifRangeKey } from "@/lib/gbif-records";
 import { matchesMatchFilter } from "@/lib/gbif-match";
 import { creditMatcher } from "@/lib/credit-match";
-import { inPlaces } from "@/lib/fao-areas";
 import { matchesYearRanges, matchesAssessmentYears, creditNames as creditNamesOf } from "@/lib/species-filters";
 import { speciesMatchesNode, findNode, matchesBreakdownName } from "@/lib/taxonomy-utils";
 import { search } from "@/lib/search-shards/client";
@@ -24,51 +23,12 @@ import { type SynInfo } from "@/hooks/dashboard/types";
 export function useDashboardSpecies(input: DashboardFiltersState) {
   const {
     breakdownFilter, cache, dataAsOf, exactFilters, gbifRanges, gbifRecordMode, isNewAssessments,
-    onCountryView, searchFilter, selectedAssessmentYears, selectedAssessors,
-    selectedContributors, selectedCountries, selectedDescribedYears, selectedFacilitators,
+    searchFilter, selectedAssessmentYears, selectedAssessors,
+    selectedContributors, selectedDescribedYears, selectedFacilitators,
     selectedInstitutions, selectedMatch, selectedReviewers, selectedRow, selectedSubgroups, selectedTaxa,
-    setSpeciesParam, setTabParam, speciesApiUrl, taxonRank, triageInSidebar, triageSidebarCollapsed,
+    setSpeciesParam, setTabParam, speciesApiUrl, taxonRank,
     urlSpecies, urlTab,
   } = input;
-  // Expanded: the triage in a large overlay (triageModal), for room to tell
-  // the dots apart; the sidebar keeps a placeholder, so the canvas is drawn
-  // once. Without a sidebar (phones), it's where the triage opens.
-  const [triageExpanded, setTriageExpanded] = useState(false);
-  // The triage beside a summary table, before any taxon is chosen: on the
-  // Country view only. The landing page has none (the triage is a view of a
-  // taxon's species, and the landing page is the way into a taxon).
-  // Sidebar-only: every species is too large a load for a phone.
-  const summaryTriage = triageInSidebar && onCountryView;
-  const summaryTriageOpen = summaryTriage && !triageSidebarCollapsed && !isNewAssessments;
-  const homeAllUrl = speciesApiUrl("all", "");
-  useEffect(() => { if (summaryTriageOpen) cache.request(homeAllUrl); }, [summaryTriageOpen, homeAllUrl, cache.request]); // eslint-disable-line react-hooks/exhaustive-deps -- cache.request, as for the fetch effect below
-  const homeAllEntry = cache.entries[homeAllUrl];
-  const homeAllSpecies = summaryTriage && homeAllEntry && !homeAllEntry.tooLarge ? homeAllEntry.species : null;
-  /** The summary triage's species: All Species, or on the Country view those
-   *  recorded in a selected country (the summary table's own rule). */
-  const summarySpecies = useMemo(() => {
-    if (!homeAllSpecies || !onCountryView || selectedCountries.size === 0) return homeAllSpecies;
-    return homeAllSpecies.filter((s) => inPlaces(s, selectedCountries));
-  }, [homeAllSpecies, onCountryView, selectedCountries]);
-  // While the summary triage is up, make All Species' record-mode copies
-  // (inGbifMode, kept per row) in idle moments, a chunk at a time: a box or a
-  // dot then moves to All Species or a group without making them all at once.
-  useEffect(() => {
-    if (!homeAllSpecies) return;
-    const rows = homeAllSpecies;
-    let i = 0, cancelled = false;
-    const idle = (cb: (d: { timeRemaining(): number }) => void) =>
-      typeof window.requestIdleCallback === "function" ? window.requestIdleCallback(cb) : window.setTimeout(() => cb({ timeRemaining: () => 8 }), 1);
-    const step = (d: { timeRemaining(): number }) => {
-      if (cancelled) return;
-      while (i < rows.length && d.timeRemaining() > 1) {
-        for (const end = Math.min(i + 500, rows.length); i < end; i++) inGbifMode(rows[i], gbifRecordMode);
-      }
-      if (i < rows.length) idle(step);
-    };
-    idle(step);
-    return () => { cancelled = true; };
-  }, [homeAllSpecies, gbifRecordMode]);
   const error = useMemo(() => {
     if (selectedTaxa.size === 0) return null;
     const fetchSet = isNewAssessments && selectedSubgroups.size > 0 ? [...selectedSubgroups] : [...selectedTaxa];
@@ -456,7 +416,7 @@ export function useDashboardSpecies(input: DashboardFiltersState) {
   }, [assessedSpecies, singleSpeciesPreview]);
 
   return {
-    triageExpanded, setTriageExpanded, summaryTriage, homeAllSpecies, summarySpecies, error, speciesLoading,
+    error, speciesLoading,
     assessedSpecies, taxaFilteredSpeciesBase, resolvePhoto, speciesListFetched,
     taxaFilteredSpeciesNoPreview, matchesYearRangeFilter, matchesAssessmentYearFilter, matchesGbifFilters,
     describedYearBucket, matchesDescribedYearFilter, getSpeciesAssessors, getSpeciesReviewers,

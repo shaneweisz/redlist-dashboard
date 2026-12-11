@@ -43,16 +43,16 @@ export function useTriageData(input: DashboardFiltersState & DashboardSpeciesSta
   const {
     YEARS_PAGE_SIZE, assessorTest, birdsOnly, creditTests, dataAsOf, facilitatorTest, filterKey, filters,
     gbifChartKey, gbifRanges, gbifRecordMode, getSpeciesAssessors, getSpeciesContributors,
-    getSpeciesFacilitators, getSpeciesInstitutions, getSpeciesReviewers, habitatBreadth, homeAllSpecies,
+    getSpeciesFacilitators, getSpeciesInstitutions, getSpeciesReviewers, habitatBreadth,
     institutionTest, isNewAssessments, matchesAssessmentYearFilter, matchesDescribedYearFilter,
     onCountryView, reviewerTest, searchFilter, selectedAssessmentYears, selectedAssessors,
     selectedCountries, selectedFacilitators, selectedHabitatImportance, selectedHabitatSeasons,
     selectedHabitatSuitability, selectedInstitutions, selectedReviewers, selectedSubgroups, selectedSystems,
     selectedTaxa, setSelectedAssessors, setSelectedCountries, setSelectedFacilitators,
     setSelectedInstitutions, setSelectedReviewers, setSelectedSystems, setTriageAxis, setYearsPage,
-    showNewCounts, singleSpeciesPreview, summarySpecies, summaryTriage, taxaFilteredSpeciesBase,
+    showNewCounts, singleSpeciesPreview, taxaFilteredSpeciesBase,
     taxaFilteredSpeciesNoPreview, threatsScope, triageGroup, triageKey, triageNeMode,
-    triageSelection, triageSidebarCollapsed, yearsChartMode, yearsPage,
+    triageSelection, yearsChartMode, yearsPage,
     panesActive, panesTriageVisible,
   } = input;
   // Fold the searched species (?species=, previewed from the cached search result) into the
@@ -346,12 +346,12 @@ export function useTriageData(input: DashboardFiltersState & DashboardSpeciesSta
     [triageFacet]);
   const triageRowData = useMemo(() => {
     if (isNewAssessments || !triageFacet) return null;
-    const source = summaryTriage ? (summarySpecies ?? []) : taxaFilteredSpecies;
+    const source = taxaFilteredSpecies;
     const counts = new Map<string, number>();
     const eligible: { s: Species; years: number; keys: string[] }[] = [];
     for (const s of source) {
       const years = assessedYearsAgo(s);
-      if (years == null || (!summaryTriage && !matchesFilters(s, triageRowsSkip))) continue;
+      if (years == null || !matchesFilters(s, triageRowsSkip)) continue;
       const keys = triageFacet.keys(s);
       if (!keys.length) continue;
       eligible.push({ s, years, keys });
@@ -363,7 +363,7 @@ export function useTriageData(input: DashboardFiltersState & DashboardSpeciesSta
       .map(([key, count]) => ({ key, label: triageFacet.label(key), count }))
       .sort((a, b) => rank(a.key) - rank(b.key) || b.count - a.count || a.label.localeCompare(b.label));
     return { rows, eligible };
-  }, [isNewAssessments, triageFacet, summaryTriage, summarySpecies, taxaFilteredSpecies, matchesFilters, triageRowsSkip]);
+  }, [isNewAssessments, triageFacet, taxaFilteredSpecies, matchesFilters, triageRowsSkip]);
   // Zoom: the axes narrowed to a box (its button, triageZoomIn), for room to
   // tell dense dots apart and draw a finer box; on a categorical axis, to the
   // rows picked too (zoom.rows). A view, not in the URL; it resets when the
@@ -395,12 +395,11 @@ export function useTriageData(input: DashboardFiltersState & DashboardSpeciesSta
   const triageRowSlots = triageRowsShown ? Math.max(1, Math.min(triageRowsPerPage, triageRowsShown.length)) : 0;
 
   // Triage scatter: every assessed species passing every filter but its own box.
-  // On the Country view, straight from the cached list (see summarySpecies).
   const priorityPoints = useMemo((): PriorityPoint[] => {
     if (isNewAssessments) return [];
     const out: PriorityPoint[] = [];
     const { mode } = gbifKeyParts(priorityKey);
-    const source = summaryTriage ? (summarySpecies ?? []) : taxaFilteredSpecies;
+    const source = taxaFilteredSpecies;
     if (triageRowData && triagePageRows) {
       // A categorical axis: a dot per species in each of its rows on this
       // page. Its height within the row: its rank by total GBIF records in
@@ -430,7 +429,7 @@ export function useTriageData(input: DashboardFiltersState & DashboardSpeciesSta
     }
     for (const s of source) {
       const p = priorityOf(s, priorityKey);
-      if (!p || (!summaryTriage && !matchesFilters(s, SKIP_TRIAGE))) continue;
+      if (!p || !matchesFilters(s, SKIP_TRIAGE)) continue;
       out.push({
         key: s.species_key, name: s.scientific_name, commonName: s.common_name, category: s.category,
         taxon: s.taxon_id, total: gbifRecordCount(s, mode), newRecords: gbifRecordsSinceAssessment(s, mode),
@@ -438,7 +437,7 @@ export function useTriageData(input: DashboardFiltersState & DashboardSpeciesSta
       });
     }
     return out;
-  }, [taxaFilteredSpecies, matchesFilters, isNewAssessments, priorityKey, summaryTriage, summarySpecies, triageRowData, triagePageRows, triageRowSlots]);
+  }, [taxaFilteredSpecies, matchesFilters, isNewAssessments, priorityKey, triageRowData, triagePageRows, triageRowSlots]);
   const triageLegend = useMemo(() => {
     const plotted = new Set(priorityPoints.map((p) => p.category));
     return TRIAGE_LEGEND.filter((c) => !REGIONAL_ONLY_CATEGORIES.has(c) || plotted.has(c));
@@ -453,8 +452,7 @@ export function useTriageData(input: DashboardFiltersState & DashboardSpeciesSta
   const priorityExtent = useMemo(() => {
     let maxValue = 0;
     const ages: number[] = [];
-    // All Species' on the Country view too, as a country is a filter.
-    for (const s of summaryTriage ? (homeAllSpecies ?? []) : taxaFilteredSpeciesBase) {
+    for (const s of taxaFilteredSpeciesBase) {
       const years = assessedYearsAgo(s);
       if (years == null) continue;
       ages.push(years);
@@ -465,7 +463,7 @@ export function useTriageData(input: DashboardFiltersState & DashboardSpeciesSta
     const x = triageXExtent(ages);
     // A categorical axis: one unit per row slot. Widened ("+N older"): to the oldest.
     return { maxYears: triageAllYears ? x.full : x.axis, fullMaxYears: x.full, trimmed: x.axis < x.full, maxValue: triageFacet ? triageRowSlots : maxValue };
-  }, [taxaFilteredSpeciesBase, priorityKey, summaryTriage, homeAllSpecies, triageFacet, triageRowSlots, triageAllYears]);
+  }, [taxaFilteredSpeciesBase, priorityKey, triageFacet, triageRowSlots, triageAllYears]);
   // First-assessment triage (Awaiting 1st Assessment): every not-evaluated
   // species with a year described, passing every filter but its own box (the
   // Year Described selection included), years since described across and its
@@ -598,7 +596,7 @@ export function useTriageData(input: DashboardFiltersState & DashboardSpeciesSta
   // re-renders as the pointer moves, not the charts and table under it.
   const [hoverStore] = useState(() => createHoverPreviewStore<Species>());
   // Only while the panel is open: closed, a hover sets nothing (and costs no render).
-  const triageHoverOn = panesActive ? panesTriageVisible : summaryTriage && !triageSidebarCollapsed;
+  const triageHoverOn = panesActive && panesTriageVisible;
   // A click on a hovered row navigates, and its row may never see the pointer
   // leave: a preview belongs to the selection it was made under, and one
   // made under another is ignored (activePreview).
@@ -656,40 +654,12 @@ export function useTriageData(input: DashboardFiltersState & DashboardSpeciesSta
     assessors: getSpeciesAssessors, reviewers: getSpeciesReviewers, facilitators: getSpeciesFacilitators,
     contributors: getSpeciesContributors, institutions: getSpeciesInstitutions,
   };
-  // On the Country view the sidebar is level with the map's card, or with a
-  // picked country's map and table (not the pills above them, nor the
-  // caption below), measured as they load and resize.
-  const summaryWrapRef = useRef<HTMLDivElement>(null);
-  const [summaryBox, setSummaryBox] = useState<{ top: number; height: number } | null>(null);
-  const countryPicked = selectedCountries.size > 0;
-  useEffect(() => {
-    const wrap = summaryWrapRef.current;
-    if (!summaryTriage || !wrap) return;
-    const ro = new ResizeObserver(() => measure());
-    let observed: HTMLElement | null = null;
-    function measure() {
-      const el = wrap!.querySelector<HTMLElement>("[data-country-content]");
-      if (el && el !== observed) { if (observed) ro.unobserve(observed); ro.observe(el); observed = el; }
-      if (!el) { setSummaryBox(null); return; }
-      const r = el.getBoundingClientRect();
-      const top = Math.round(r.top - wrap!.getBoundingClientRect().top), height = Math.round(r.height);
-      setSummaryBox((prev) => (prev && prev.top === top && prev.height === height ? prev : { top, height }));
-    }
-    ro.observe(wrap);
-    // The card may not be rendered yet (the table or map still loading) while
-    // the wrapper keeps its size: watch for it to appear.
-    const mo = new MutationObserver(() => { measure(); if (observed) mo.disconnect(); });
-    mo.observe(wrap, { childList: true, subtree: true });
-    measure();
-    if (observed) mo.disconnect();
-    return () => { ro.disconnect(); mo.disconnect(); };
-  }, [summaryTriage, countryPicked]);
   // Each plotted dot's species, for matching a hover against.
   const triagePointSpecies = useMemo(() => {
     const byKey = new Map<string, Species>();
-    for (const s of summaryTriage ? (summarySpecies ?? []) : taxaFilteredSpecies) byKey.set(s.species_key, s);
+    for (const s of taxaFilteredSpecies) byKey.set(s.species_key, s);
     return triagePoints.map((p) => byKey.get(p.key));
-  }, [triagePoints, summaryTriage, summarySpecies, taxaFilteredSpecies]);
+  }, [triagePoints, taxaFilteredSpecies]);
 
   return {
     priorityKey, changePriorityKey, neTriageMode, changeNeTriageMode, triageDefaultGroup, triageGroupOn,
@@ -705,7 +675,7 @@ export function useTriageData(input: DashboardFiltersState & DashboardSpeciesSta
     neNoYear, neExtent, triagePoints, triageSpeciesCount, triageRangesActive, priorityBox, priorityInBox,
     triagePageRowsCounted, triageCanZoom, hoverStore, triageHoverOn, previewOnTriage, barHover, hoverEnter,
     hoverLeave, hoverTaxon, hoverCountry, matchCriterion, matchThreat, matchHabitat, creditNames,
-    summaryWrapRef, summaryBox, countryPicked, triagePointSpecies,
+    triagePointSpecies,
   };
 }
 

@@ -1,6 +1,7 @@
 "use client";
 
 import TaxaSummary from "@/components/redlist/TaxaSummary";
+import type { LayoutMode } from "@/hooks/useFilterParams";
 import { ALPHA2_TO_NAME } from "@/lib/countries";
 import { placeName } from "@/lib/fao-areas";
 import { Spinner, WorldMap } from "@/components/dashboard/parts";
@@ -8,14 +9,19 @@ import { useDashboard } from "@/components/dashboard/DashboardContext";
 
 /** The summary table of taxa, wired to the dashboard: the landing page and
  *  the Country view, and (`fullTable`) the breadcrumb's picker in the panes. */
-export function DashboardTaxaSummary({ fullTable = false, onReselect }: { fullTable?: boolean; onReselect?: () => void } = {}) {
+export function DashboardTaxaSummary({ fullTable = false, onReselect, layoutOverride }: {
+  fullTable?: boolean;
+  onReselect?: () => void;
+  /** Another layout of the table than the page's (the breadcrumb's picker for a Specialist Group). */
+  layoutOverride?: LayoutMode;
+} = {}) {
   const {
-    assessmentScope, countryLandingError, countryLandingStats, countryScope, enterCountryDrilldown,
+    assessmentScope, placeCountries, countryLandingError, countryLandingStats, countryScope, enterCountryDrilldown,
     gbifRecordMode, handleCountryDrilldown, handleCountryRemove, handleRegionsChange, handleToggleTaxon,
     hoverCountry, hoverTaxon, isNewAssessments, layoutMode, mapSortDirection, mapSortKey, mapViewMode,
     navigateToTaxonSubgroup, selectedCountries, selectedSubgroups, selectedTaxa, setAssessmentScope,
     setCountryLandingFailed, setLayoutMode, setMapSort, setMapViewMode, setSelectedRow,
-    skipClearOnTaxaChangeRef, toggleSubgroup, triageHoverOn, viewMode,
+    skipClearOnTaxaChangeRef, toggleSubgroup, triageHoverOn,
   } = useDashboard();
 
   // Country view landing page content — a promoted WorldMap (its own Map/List
@@ -77,30 +83,28 @@ export function DashboardTaxaSummary({ fullTable = false, onReselect }: { fullTa
   // removable via handleCountryRemove, plus "Clear all" once there's more
   // than one.
   const countryPillsContent = selectedCountries.size > 0 && (
-    <div className="flex flex-wrap items-center gap-1.5">
+    // The panes' chips (PaneFilterChips): the whole chip removes it.
+    <div role="group" aria-label="Picked countries" className="flex flex-wrap items-center gap-1">
       {[...selectedCountries]
         .map(code => ({ code, name: placeName(code, ALPHA2_TO_NAME) }))
         .sort((a, b) => a.name.localeCompare(b.name))
         .map(({ code, name }) => (
-          <span
+          <button
             key={code}
-            className="inline-flex items-center gap-1 pl-3 pr-2 py-1.5 rounded-full bg-zinc-100 dark:bg-zinc-800 text-sm font-medium text-zinc-700 dark:text-zinc-300 max-w-full"
+            type="button"
+            onClick={() => handleCountryRemove(code)}
+            title={`Remove ${name}`}
+            className="inline-flex items-center gap-1 max-w-full px-2 py-0.5 rounded-full bg-zinc-100 dark:bg-zinc-800 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:opacity-80"
           >
             <span className="truncate">{name}</span>
-            <button
-              onClick={() => handleCountryRemove(code)}
-              className="shrink-0 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors"
-              title={`Remove ${name}`}
-              aria-label={`Remove ${name}`}
-            >
-              ×
-            </button>
-          </span>
+            <span aria-hidden className="shrink-0">×</span>
+          </button>
         ))}
       {selectedCountries.size > 1 && (
         <button
+          type="button"
           onClick={() => enterCountryDrilldown(new Set())}
-          className="text-sm text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300 underline decoration-dotted transition-colors"
+          className="px-2 py-0.5 rounded-full text-xs font-medium text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800"
         >
           Clear all
         </button>
@@ -117,12 +121,12 @@ export function DashboardTaxaSummary({ fullTable = false, onReselect }: { fullTa
       selectedTaxa={selectedTaxa}
       selectedSubgroups={selectedSubgroups}
       disableAllSpecies={isNewAssessments}
-      viewMode={viewMode}
-      layoutMode={layoutMode}
+      layoutMode={layoutOverride ?? layoutMode}
       onLayoutModeChange={setLayoutMode}
       countryModeContent={countryModeContent}
       countryPillsContent={countryPillsContent}
       countryScope={countryScope}
+      placeScoped={!!placeCountries}
       assessmentScope={assessmentScope}
       onAssessmentScopeChange={setAssessmentScope}
       onSelectedRow={setSelectedRow}
