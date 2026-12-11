@@ -69,25 +69,11 @@ export function PanesLayout() {
   // Where the column can show, the rail brings it back beside the species;
   // where it cannot, the charts come back by closing the species.
   const railLabel = chartsFoldable ? "Show the charts" : "Close the species and show the charts";
-  // The panes' sizes a step at a time, for the handles on their edges: the
-  // same changes as the fold and widen buttons. With no species open the
-  // charts are the width or a column; beside one, a column or a rail (where
-  // the window has the room for the column). The list folds to a rail only
-  // beside an open species.
-  const sizes = paneSizes(speciesOpen, chartsFolded, listFolded, singlePane, chartsNarrow);
-  const chartsFold = !speciesOpen ? (sizes.charts === "open" ? () => setChartsNarrow(true) : undefined)
-    : sizes.charts === "narrow" ? () => setChartsFolded(true) : undefined;
-  const chartsWiden = !speciesOpen ? (sizes.charts === "narrow" ? () => setChartsNarrow(false) : undefined)
-    : sizes.charts === "rail" && chartsFoldable ? () => setChartsFolded(false) : undefined;
-  const listFold = speciesOpen && sizes.species === "open" ? () => setListFolded(true) : undefined;
-  const listWiden = speciesOpen && sizes.species === "rail" ? () => setListFolded(false) : undefined;
   const CORNER = "p-1 rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800";
   const slots: PaneSlot[] = [
     {
       id: "charts",
       label: "Charts",
-      fold: chartsFold,
-      widen: chartsWiden,
       narrow: CHARTS_COLUMN,
       rail: (
         <Rail data-charts-rail label={railLabel}
@@ -125,8 +111,6 @@ export function PanesLayout() {
     {
       id: "species",
       label: "Species",
-      fold: listFold,
-      widen: listWiden,
       // A column the list reads well in: two fifths of the window, within
       // room for a name beside its narrow columns and no more than leaves
       // that name column mostly empty; at its least beside an open species,
@@ -199,5 +183,5 @@ export function PanesLayout() {
       })}
     </div>
   ) : null;
-  return <PanesShell bar={<PanesBar />} foot={foot} single={!!singlePane} sizes={sizes} slots={slots} />;
+  return <PanesShell bar={<PanesBar />} foot={foot} single={!!singlePane} sizes={paneSizes(speciesOpen, chartsFolded, listFolded, singlePane, chartsNarrow)} slots={slots} />;
 }
