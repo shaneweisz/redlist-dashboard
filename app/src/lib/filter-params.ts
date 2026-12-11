@@ -145,12 +145,12 @@ export type ThreatsScope = "threatened" | "all";
 
 /** Columns the species table can be sorted by. */
 // openalexWorks/bhlWorks: the Literature columns (the Not Evaluated list's,
-// and the wide list's); their New and % New: the wide list's.
+// and the wide list's); their New: the wide list's.
 export type SortField = "year" | "category" | "totalGbif" | "newGbif" | "pctNewGbif" | "describedYear"
-  | "openalexWorks" | "bhlWorks" | "newOpenalex" | "pctNewOpenalex" | "newBhl" | "pctNewBhl";
+  | "openalexWorks" | "bhlWorks" | "newOpenalex" | "newBhl";
 
 const SORT_FIELDS: SortField[] = ["year", "category", "totalGbif", "newGbif", "pctNewGbif", "describedYear",
-  "openalexWorks", "bhlWorks", "newOpenalex", "pctNewOpenalex", "newBhl", "pctNewBhl"];
+  "openalexWorks", "bhlWorks", "newOpenalex", "newBhl"];
 
 /** Narrow a raw `sort=`/`sort2=` param to a SortField, or null if unrecognised. */
 function parseSortField(raw: string | null): SortField | null {

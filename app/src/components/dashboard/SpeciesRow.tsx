@@ -36,8 +36,6 @@ export function SpeciesRow({ s }: { s: Species }) {
   const showNew = !assessmentScope;
   const NUM = "px-1 py-1.5 text-right text-xs tabular-nums text-zinc-600 dark:text-zinc-400 whitespace-nowrap";
   const DASH = <span className="text-zinc-400">—</span>;
-  const pctOf = (n: number | null | undefined, total: number | null | undefined) =>
-    total && n != null ? `${Math.round((n / total) * 100)}%` : DASH;
   return (
     <>
     <tr
@@ -198,24 +196,19 @@ export function SpeciesRow({ s }: { s: Species }) {
           {/* The wide list's literature groups, each its total, since the
               assessment, and that as a share, like the GBIF group. */}
           {wide && (<>
-            {withNew && <td className={NUM}>{pctOf(newObs, s.gbif_records)}</td>}
             <td className={GROUP}>
               <LiteratureCount n={s.openalex_works} title={LITERATURE_LINK_NOTE.openalex} href={literatureLinkHref(s)} />
             </td>
-            {withNew && (<>
+            {withNew && (
               <td className={NUM}>
                 <LiteratureCount n={s.openalex_works_since_assessment} title={`${LITERATURE_LINK_NOTE.openalex} Since the assessment.`} href={literatureLinkHref(s, since)} />
               </td>
-              <td className={NUM}>{pctOf(s.openalex_works_since_assessment, s.openalex_works)}</td>
-            </>)}
+            )}
             <td className={withNew ? GROUP : `${LAST} border-l border-zinc-100 dark:border-zinc-800`}>
               <LiteratureCount n={s.bhl_works} title={LITERATURE_LINK_NOTE.bhl} href={literatureSearchUrl("bhl", s.scientific_name)} />
             </td>
-            {withNew && (<>
-              {/* BHL has no search by date to link to. */}
-              <td className={NUM}><LiteratureCount n={s.bhl_works_since_assessment} title="" href={null} /></td>
-              <td className={LAST}>{pctOf(s.bhl_works_since_assessment, s.bhl_works)}</td>
-            </>)}
+            {/* BHL has no search by date to link to. */}
+            {withNew && <td className={LAST}><LiteratureCount n={s.bhl_works_since_assessment} title="" href={null} /></td>}
           </>)}
         </>);
       })()}

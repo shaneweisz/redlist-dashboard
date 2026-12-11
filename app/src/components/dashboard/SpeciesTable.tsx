@@ -16,7 +16,7 @@ import { SpeciesRow } from "@/components/dashboard/SpeciesRow";
 /** The species list, filling the species pane: a list's columns (the
  *  two-line date, the GBIF total and the records since the assessment,
  *  abbreviated; with the list given the width, the criteria and three
- *  groups of Total, New and % New: GBIF records, OpenAlex papers and BHL
+ *  groups of Total and New: GBIF records, OpenAlex papers and BHL
  *  works) under sortable headings, the name filter beside its
  *  column's heading, and a footer with the pager. The open species is marked
  *  in the list and shown in a pane of its own. */
@@ -55,13 +55,13 @@ export function SpeciesTable() {
   // A region scope shows totals only: a count since the assessment would be
   // measured from the global assessment's date.
   const showNew = !assessmentScope;
-  const perGroup = showNew ? 3 : 1;
+  const perGroup = showNew ? 2 : 1;
   const columns = wide ? 5 + 3 * perGroup : isNewAssessments || showNew ? 6 : 5;
-  // The wide list's three groups, each its total, since the assessment, and that as a share.
-  const groups: { label: string; title: string; total: SortField; fresh: SortField; pct: SortField }[] = [
-    { label: "GBIF records", title: "Records on GBIF; New: dated after the assessment date.", total: "totalGbif", fresh: "newGbif", pct: "pctNewGbif" },
-    { label: "OpenAlex papers", title: `${literatureColumnNote("openalex", DATA_VERSIONS.openalex)} New: published after the assessment date.`, total: "openalexWorks", fresh: "newOpenalex", pct: "pctNewOpenalex" },
-    { label: "BHL works", title: `${literatureColumnNote("bhl", DATA_VERSIONS.bhl)} New: published after the assessment date.`, total: "bhlWorks", fresh: "newBhl", pct: "pctNewBhl" },
+  // The wide list's three groups, each its total and since the assessment.
+  const groups: { label: string; title: string; total: SortField; fresh: SortField }[] = [
+    { label: "GBIF records", title: "Records on GBIF; New: dated after the assessment date.", total: "totalGbif", fresh: "newGbif" },
+    { label: "OpenAlex papers", title: `${literatureColumnNote("openalex", DATA_VERSIONS.openalex)} New: published after the assessment date.`, total: "openalexWorks", fresh: "newOpenalex" },
+    { label: "BHL works", title: `${literatureColumnNote("bhl", DATA_VERSIONS.bhl)} New: published after the assessment date.`, total: "bhlWorks", fresh: "newBhl" },
   ];
   // A heading beside the wide list's groups spans both its heading rows.
   const span = wide ? 2 : undefined;
@@ -78,7 +78,7 @@ export function SpeciesTable() {
               {!isNewAssessments && <col className="w-12" />}
               {wide && <col className="w-28" />}
               <col className="w-16" />
-              {wide ? groups.map((g) => <React.Fragment key={g.label}><col className="w-14" />{showNew && <><col className="w-14" /><col className="w-14" /></>}</React.Fragment>) : <col className="w-16" />}
+              {wide ? groups.map((g) => <React.Fragment key={g.label}><col className="w-14" />{showNew && <col className="w-14" />}</React.Fragment>) : <col className="w-16" />}
               {!isNewAssessments && !wide && showNew && <col className="w-14" />}
               {isNewAssessments && <><col className="w-20" /><col className="w-16" /></>}
             </colgroup>
@@ -159,12 +159,11 @@ export function SpeciesTable() {
                       <th className={`${!showNew && i === groups.length - 1 ? "pl-1 pr-3" : "px-1"} text-right ${TH} ${i > 0 ? "border-l border-zinc-200 dark:border-zinc-700" : ""}`} title={`${g.label}, in all: sort`} onClick={(e) => handleSort(g.total, e)}>
                         Total <SortIndicator field={g.total} />
                       </th>
-                      {showNew && <><th className={`px-1 text-right ${TH}`} title={`${g.label} since the assessment date: sort`} onClick={(e) => handleSort(g.fresh, e)}>
-                        New <SortIndicator field={g.fresh} />
-                      </th>
-                      <th className={`${i === groups.length - 1 ? "pl-1 pr-3" : "px-1"} text-right ${TH}`} title={`New ${g.label} as a share of all: sort`} onClick={(e) => handleSort(g.pct, e)}>
-                        % New <SortIndicator field={g.pct} />
-                      </th></>}
+                      {showNew && (
+                        <th className={`${i === groups.length - 1 ? "pl-1 pr-3" : "px-1"} text-right ${TH}`} title={`${g.label} since the assessment date: sort`} onClick={(e) => handleSort(g.fresh, e)}>
+                          New <SortIndicator field={g.fresh} />
+                        </th>
+                      )}
                     </React.Fragment>
                   ))}
                 </tr>

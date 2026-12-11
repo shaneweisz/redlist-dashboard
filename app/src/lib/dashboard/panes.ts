@@ -25,8 +25,8 @@ export const PANES_QUERY = `(min-width: ${PANES_MIN_WIDTH}px)`;
 export const PANES_COLUMN_MIN_WIDTH = 1280;
 export const PANES_COLUMN_QUERY = `(min-width: ${PANES_COLUMN_MIN_WIDTH}px)`;
 /** Narrowest window whose list, beside the narrowed charts, has room for
- *  the wide list's columns (three groups of three counts) and a name. */
-export const PANES_WIDE_LIST_MIN_WIDTH = 1400;
+ *  the wide list's columns (three groups of two counts) and a name. */
+export const PANES_WIDE_LIST_MIN_WIDTH = 1280;
 export const PANES_WIDE_LIST_QUERY = `(min-width: ${PANES_WIDE_LIST_MIN_WIDTH}px)`;
 
 /** `single`: the window has room for one pane, and this is the one chosen

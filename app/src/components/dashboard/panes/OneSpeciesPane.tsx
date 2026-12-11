@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect } from "react";
-import { LuMaximize2, LuMinimize2 } from "react-icons/lu";
+import { LuChevronDown, LuChevronUp, LuMaximize2, LuMinimize2 } from "react-icons/lu";
 import { CATEGORY_COLORS } from "@/config/taxa";
 import { pageOfIndex, speciesStep } from "@/lib/dashboard/species-step";
 import { speciesRowFacts } from "@/lib/dashboard/values";
@@ -50,7 +50,11 @@ export function OneSpeciesHeader() {
     return () => window.removeEventListener("keydown", onKey);
   });
   return (
-    <header className="shrink-0 flex flex-wrap items-center gap-x-2 gap-y-1 min-h-11 px-3 py-1.5 border-b border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900">
+    // One line at any width, the same height as the list's header beside
+    // it: the common name gives way first (gone in a narrow pane), then the
+    // scientific name; in a narrow pane the position and the step buttons'
+    // words go too. The full names are the names' tooltip.
+    <header className="@container shrink-0 flex items-center gap-2 min-h-11 px-3 py-1.5 border-b border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900">
       {s && (() => {
         const image = speciesDetails[s.species_key]?.inatDefaultImage;
         if (image === undefined) return <span className="w-7 h-7 shrink-0 rounded bg-zinc-100 dark:bg-zinc-800" />;
@@ -66,9 +70,9 @@ export function OneSpeciesHeader() {
           </PhotoCredit>
         );
       })()}
-      <div className="min-w-0 flex items-baseline gap-2">
-        <h2 className="min-w-0 truncate text-sm font-semibold italic text-zinc-900 dark:text-zinc-100">{s?.scientific_name ?? "Species"}</h2>
-        {s?.common_name && <span className="min-w-0 truncate text-xs text-zinc-500 dark:text-zinc-400">{s.common_name}</span>}
+      <div className="min-w-0 flex items-baseline gap-2" title={s ? [s.scientific_name, s.common_name].filter(Boolean).join(" · ") : undefined}>
+        <h2 className="min-w-[6rem] shrink truncate text-sm font-semibold italic text-zinc-900 dark:text-zinc-100">{s?.scientific_name ?? "Species"}</h2>
+        {s?.common_name && <span className="hidden @[34rem]:inline min-w-0 shrink-[100] truncate text-xs text-zinc-500 dark:text-zinc-400">{s.common_name}</span>}
       </div>
       {s && s.category !== "NE" && (
         <span className="shrink-0 px-2 py-0.5 text-xs font-medium rounded"
@@ -79,9 +83,13 @@ export function OneSpeciesHeader() {
         </span>
       )}
       <div className="ml-auto flex items-center gap-1.5 shrink-0">
-        {index >= 0 && <span className="mr-1 text-xs tabular-nums text-zinc-500 dark:text-zinc-400">{(index + 1).toLocaleString()} of {total.toLocaleString()}</span>}
-        <button type="button" onClick={goPrevious} disabled={!previous} title="Previous species in the list (↑)" className={BUTTON}>Previous</button>
-        <button type="button" onClick={goNext} disabled={!next} title="Next species in the list (↓)" className={BUTTON}>Next</button>
+        {index >= 0 && <span className="hidden @[36rem]:inline mr-1 whitespace-nowrap text-xs tabular-nums text-zinc-500 dark:text-zinc-400">{(index + 1).toLocaleString()} of {total.toLocaleString()}</span>}
+        <button type="button" onClick={goPrevious} disabled={!previous} title="Previous species in the list (↑)" aria-label="Previous species" className={BUTTON}>
+          <span className="hidden @[30rem]:inline">Previous</span><LuChevronUp className="@[30rem]:hidden w-3.5 h-3.5" aria-hidden />
+        </button>
+        <button type="button" onClick={goNext} disabled={!next} title="Next species in the list (↓)" aria-label="Next species" className={BUTTON}>
+          <span className="hidden @[30rem]:inline">Next</span><LuChevronDown className="@[30rem]:hidden w-3.5 h-3.5" aria-hidden />
+        </button>
         {/* The species at the window's full width, the charts and the list
             folded to rails: in place of a separate fullscreen page. */}
         {!singlePane && (
@@ -92,7 +100,7 @@ export function OneSpeciesHeader() {
           {speciesWide ? <LuMinimize2 className="w-3.5 h-3.5" aria-hidden /> : <LuMaximize2 className="w-3.5 h-3.5" aria-hidden />}
         </button>
         )}
-        <button type="button" onClick={() => setSelectedSpeciesKey(null)} title="Close this species" className={BUTTON}>Close <span aria-hidden>×</span></button>
+        <button type="button" onClick={() => setSelectedSpeciesKey(null)} title="Close this species" className={`${BUTTON} whitespace-nowrap`}>Close <span aria-hidden>×</span></button>
       </div>
     </header>
   );

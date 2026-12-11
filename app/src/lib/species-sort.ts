@@ -49,11 +49,7 @@ export function compareBy(field: SortField, a: Species, b: Species): number {
       return (a.bhl_works ?? -1) - (b.bhl_works ?? -1);
     case "newOpenalex":
       return (a.openalex_works_since_assessment ?? -1) - (b.openalex_works_since_assessment ?? -1);
-    case "pctNewOpenalex":
-      return share(a.openalex_works_since_assessment, a.openalex_works) - share(b.openalex_works_since_assessment, b.openalex_works);
     case "newBhl":
       return (a.bhl_works_since_assessment ?? -1) - (b.bhl_works_since_assessment ?? -1);
-    case "pctNewBhl":
-      return share(a.bhl_works_since_assessment, a.bhl_works) - share(b.bhl_works_since_assessment, b.bhl_works);
   }
 }
