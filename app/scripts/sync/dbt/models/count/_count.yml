@@ -148,6 +148,71 @@ unit_tests:
         - {usage_key: SS, sis_taxon_id: null, link_usage_id: null, col_id: S}
         - {usage_key: SSY, sis_taxon_id: null, link_usage_id: null, col_id: S}
 
+  - name: usage_owner_split_into_counts_whole
+    description: >
+      Species 3 is split into S (and others): its split-into row counts every
+      usage of S, as an is row does, and S isn't left to itself.
+    model: usage_owner
+    given:
+      - input: source('sources', 'taxa')
+        format: sql
+        rows: |
+          SELECT * FROM (VALUES ('S', NULL, 'S'), ('SY', 'S', 'S'), ('O', NULL, 'O')) t(col_id, parent_id, species_id)
+      - input: source('link', 'assessment_link')
+        format: sql
+        rows: |
+          SELECT * FROM (VALUES (3::BIGINT, 'split into', 'the whole CoL species', 'S', 'S')) t(sis_taxon_id, relation, counts, col_taxon_id, col_species_id)
+    expect:
+      rows:
+        - {usage_key: S, sis_taxon_id: 3, link_usage_id: S, col_id: null}
+        - {usage_key: SY, sis_taxon_id: 3, link_usage_id: S, col_id: null}
+        - {usage_key: O, sis_taxon_id: null, link_usage_id: null, col_id: O}
+
+  - name: usage_owner_part_of_reaches_three_levels
+    description: >
+      Species 1 is part of R, whose usages nest four deep (R > L1 > L2 > L3 > L4).
+      Its ownership reaches three levels below the root; L4, beyond it, falls
+      back to species 2, whose is row counts R whole.
+    model: usage_owner
+    given:
+      - input: source('sources', 'taxa')
+        format: sql
+        rows: |
+          SELECT * FROM (VALUES ('R', NULL, 'R'), ('L1', 'R', 'R'), ('L2', 'L1', 'R'), ('L3', 'L2', 'R'), ('L4', 'L3', 'R'))
+            t(col_id, parent_id, species_id)
+      - input: source('link', 'assessment_link')
+        format: sql
+        rows: |
+          SELECT * FROM (VALUES (1::BIGINT, 'part of', 'only records under its own name', 'R', 'R'), (2, 'is', 'the whole CoL species', 'R', 'R'))
+            t(sis_taxon_id, relation, counts, col_taxon_id, col_species_id)
+    expect:
+      rows:
+        - {usage_key: R, sis_taxon_id: 1, link_usage_id: R, col_id: null}
+        - {usage_key: L1, sis_taxon_id: 1, link_usage_id: R, col_id: null}
+        - {usage_key: L2, sis_taxon_id: 1, link_usage_id: R, col_id: null}
+        - {usage_key: L3, sis_taxon_id: 1, link_usage_id: R, col_id: null}
+        - {usage_key: L4, sis_taxon_id: 2, link_usage_id: R, col_id: null}
+
+  - name: usage_owner_null_part_of_root
+    description: >
+      A part-of row with no record (a NULL col_taxon_id) owns nothing, and
+      leaves every other usage its owner.
+    model: usage_owner
+    given:
+      - input: source('sources', 'taxa')
+        format: sql
+        rows: |
+          SELECT * FROM (VALUES ('S', NULL, 'S'), ('O', NULL, 'O')) t(col_id, parent_id, species_id)
+      - input: source('link', 'assessment_link')
+        format: sql
+        rows: |
+          SELECT * FROM (VALUES (1::BIGINT, 'is', 'the whole CoL species', 'S', 'S'), (2, 'part of', 'only records under its own name', NULL, 'O'))
+            t(sis_taxon_id, relation, counts, col_taxon_id, col_species_id)
+    expect:
+      rows:
+        - {usage_key: S, sis_taxon_id: 1, link_usage_id: S, col_id: null}
+        - {usage_key: O, sis_taxon_id: null, link_usage_id: null, col_id: O}
+
   - name: paper_credits_rules
     description: >
       Who a mention counts for. Species 1 is named by its own name and by a

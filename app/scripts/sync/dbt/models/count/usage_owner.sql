@@ -34,7 +34,7 @@
 
 -- 1. What each lumped species owns.
 WITH RECURSIVE down(sis, root, usage_key, depth) AS (
-  SELECT sis_taxon_id, col_taxon_id, col_taxon_id, 0 FROM {{ source('link', 'assessment_link') }} WHERE counts = 'only records under its own name'
+  SELECT sis_taxon_id, col_taxon_id, col_taxon_id, 0 FROM {{ source('link', 'assessment_link') }} WHERE counts = 'only records under its own name' AND col_taxon_id IS NOT NULL
   UNION ALL
   SELECT d.sis, d.root, t.col_id, d.depth + 1 FROM down d JOIN {{ source('sources', 'taxa') }} t ON t.parent_id = d.usage_key WHERE d.depth < 3
 ),
@@ -53,8 +53,9 @@ SELECT t.col_id, l.sis_taxon_id, l.col_taxon_id, NULL
 FROM taxa t JOIN link l ON l.col_taxon_id = t.species_id AND l.counts = 'the whole CoL species'
 WHERE t.col_id NOT IN (SELECT usage_key FROM lumped)
 UNION ALL
--- 3. A species no link row names: its own. (IS NOT NULL: one NULL in a NOT IN list
--- would make the test unknown for every species, and leave them all uncounted.)
+-- 3. A species no link row names: its own. (The IS NOT NULLs here and in down:
+-- one NULL in a NOT IN list makes the test unknown for every row, and leaves
+-- every usage uncounted.)
 SELECT t.col_id, NULL, NULL, t.species_id
 FROM taxa t
 WHERE t.species_id IS NOT NULL
