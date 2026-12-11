@@ -34,7 +34,7 @@ export function useTriageActions(input: DashboardFiltersState & DashboardSpecies
     triageAsOfYear, triageFacet,
     triageHoverOn, triageRangesActive, triageRowData, triageScale, triageSelection,
     triageSelectionEff, triageZoom, triageZoomCtx,
-    clearAllFilters,
+    clearAllFilters, placeCountries,
   } = input;
   const triageTitle = isNewAssessments ? "First Assessment Triage" : "Reassessment Triage";
   /** Is the triage's data still on its way (its plot shows a spinner)? */
@@ -221,7 +221,7 @@ export function useTriageActions(input: DashboardFiltersState & DashboardSpecies
     if (!multi || triageZoom) triageZoomTo(span, rows);
   };
   /** A filter other than the taxon and the view: what the species pane shows as chips. */
-  const filtersBeyondTaxon = selectedCategories.size > 0 || selectedYearRanges.size > 0 || selectedAssessmentYears.size > 0 || selectedDescribedYears.size > 0 || hasGbifRanges(gbifRanges) || selectedAssessmentCounts.size > 0 || selectedCountries.size > 0 || selectedSystems.size > 0 || endemicsOnly || selectedGrowthForms.size > 0 || selectedPopulationTrends.size > 0 || selectedMovementPatterns.size > 0 || selectedThreats.size > 0 || selectedCriteria.size > 0 || selectedHabitat.size > 0 || habitatBreadth || selectedMatch.size > 0 || habitatImportanceActive || habitatSeasonsActive || habitatSuitabilityActive || selectedAssessors.size > 0 || selectedReviewers.size > 0 || selectedFacilitators.size > 0 || selectedContributors.size > 0 || selectedInstitutions.size > 0 || showOnlyStarred || exactFilters.outdated || !!triageSelection;
+  const filtersBeyondTaxon = selectedCategories.size > 0 || selectedYearRanges.size > 0 || selectedAssessmentYears.size > 0 || selectedDescribedYears.size > 0 || hasGbifRanges(gbifRanges) || selectedAssessmentCounts.size > 0 || (selectedCountries.size > 0 && !placeCountries) || selectedSystems.size > 0 || endemicsOnly || selectedGrowthForms.size > 0 || selectedPopulationTrends.size > 0 || selectedMovementPatterns.size > 0 || selectedThreats.size > 0 || selectedCriteria.size > 0 || selectedHabitat.size > 0 || habitatBreadth || selectedMatch.size > 0 || habitatImportanceActive || habitatSeasonsActive || habitatSuitabilityActive || selectedAssessors.size > 0 || selectedReviewers.size > 0 || selectedFacilitators.size > 0 || selectedContributors.size > 0 || selectedInstitutions.size > 0 || showOnlyStarred || exactFilters.outdated || !!triageSelection;
   /** Clear all: the filters go, the taxon in the breadcrumb and the view
    *  stay, as one history entry. */
   const clearFiltersKeepingTaxon = () => {

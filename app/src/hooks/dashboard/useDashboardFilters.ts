@@ -3,6 +3,7 @@
 import { PANES_QUERY } from "@/lib/dashboard/panes";
 import { getViewRootForNode } from "@/lib/taxonomy-utils";
 import { withRegion } from "@/lib/region-scope";
+import { parseParams } from "@/lib/filter-params";
 import React, { useState, useEffect, useRef, useMemo, useCallback, useSyncExternalStore } from "react";
 import { type SelectedRow } from "@/components/redlist/TaxaSummary";
 import { taxonRankName } from "@/lib/taxon-rank-name";
@@ -65,6 +66,8 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
     exitLayoutModeForTaxon,
     returnToLayoutMode,
     enterCountryDrilldown,
+    goToCountries,
+    leavePlace,
     selectedTaxa, setSelectedTaxa,
     selectedSubgroups, setSelectedSubgroups,
     selectedCategories, setSelectedCategories,
@@ -142,13 +145,25 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
     if (assessmentScope && isNewAssessments) onViewModeChange?.("reassessments");
   }, [assessmentScope, isNewAssessments, onViewModeChange]);
 
-  // Country view needs data Not Evaluated species don't have: a per-country
-  // location (no assessment means no assessment_locations row) — see the
-  // matching disabled-option guard in TaxaSummary's layoutModeSelect. Exit back
-  // to the taxonomic default if New Assessments is switched on while in it, rather than leaving an unreachable-but-still-active mode selected.
+  // The landing pages (home, Countries, Specialist Groups, Table 1a) are the
+  // assessed species': the Species Assessed / Awaiting 1st Assessment switch
+  // is a taxon's, so going back up to one leaves Awaiting rather than keeping
+  // it on with nothing on the page to say so (it greyed out All Species and
+  // the Countries tab). A correction of the URL, so it replaces, not pushes.
+  const onLandingPage = selectedTaxa.size === 0 && selectedSubgroups.size === 0 && urlSpecies == null;
   useEffect(() => {
-    if (isNewAssessments && isScopeLayout(layoutMode)) setLayoutMode(null);
-  }, [isNewAssessments, layoutMode, setLayoutMode]);
+    if (!onLandingPage || !isNewAssessments) return;
+    // Asked of the URL too: on a fresh load the view mode is read from it
+    // before the taxa are, and for that render a taxon's page looks like home.
+    // On the next task, once a navigation's own URL write (useFilterParams
+    // pushes in a microtask) has landed, so it is the landing page's URL read.
+    const t = setTimeout(() => {
+      const url = parseParams(window.location.search);
+      if (url.taxa.size > 0 || url.subgroups.size > 0 || url.species != null) return;
+      onViewModeChange?.("reassessments", { replace: true });
+    }, 0);
+    return () => clearTimeout(t);
+  }, [onLandingPage, isNewAssessments, onViewModeChange]);
 
   // Sync viewMode prop to URL params (skip initial mount to avoid overwriting URL before page hydrates)
   const viewModeInitializedRef = useRef(false);
@@ -207,6 +222,12 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
       return;
     }
     if (isScopeLayout(layoutMode)) setLayoutMode(null);
+    // The All Species row under the Specialist Groups or Table 1a table:
+    // All Species, leaving that layout, in one history entry.
+    if ((layoutMode === "ssc" || layoutMode === "table1a") && taxonId === "all" && selectedTaxa.size === 0 && !isMulti) {
+      exitLayoutModeForTaxon("all", layoutMode);
+      return;
+    }
 
     // "all" row behavior:
     // - If anything is selected (nested view), return to landing page
@@ -323,6 +344,10 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
     () => false,
   );
   const panesActive = selectedTaxa.size > 0 && !isScopeLayout(layoutMode);
+  /** The countries a taxon is looked at in, when it was reached from the
+   *  Country view with them picked: where the reader is (the breadcrumb's
+   *  place, the summary's counts), not one of the taxon's filters. */
+  const placeCountries = panesActive && isScopeLayout(originLayout) && selectedCountries.size > 0 ? selectedCountries : null;
   const panesSingle = panesActive && !panesFit;
   // Set, not a single string (like expandedCriteria below) — multi-selecting
   // two top-level threats (cmd-click) should show pills below BOTH, not just
@@ -551,7 +576,7 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
   };
 
   return {
-    panesActive, panesSingle, toggleSubgroup, clearAllFilters,
+    panesActive, panesSingle, placeCountries, goToCountries, leavePlace, originLayout, toggleSubgroup, clearAllFilters,
     viewMode, onViewModeChange, isNewAssessments, selectedRow, setSelectedRow, neNoteOpen, setNeNoteOpen,
     neNoteRef, taxonRank, dataAsOf, layoutMode, setLayoutMode, navigateToTaxonSubgroup,
     exitLayoutModeForTaxon, returnToLayoutMode, enterCountryDrilldown, selectedTaxa, setSelectedTaxa,

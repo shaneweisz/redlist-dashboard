@@ -15,7 +15,7 @@ interface RedListViewProps {
   // The view switch, shown as the full-width Species Assessed / Awaiting 1st
   // Assessment toggle in the taxon header. Being that prominent, the mode is a
   // persistent choice: browsing to another taxon keeps it.
-  onViewModeChange?: (mode: "reassessments" | "new-assessments") => void;
+  onViewModeChange?: (mode: "reassessments" | "new-assessments", opts?: { replace?: boolean }) => void;
 }
 
 export default function RedListView(props: RedListViewProps = {}) {

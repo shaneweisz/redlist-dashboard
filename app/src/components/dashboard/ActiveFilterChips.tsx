@@ -26,7 +26,7 @@ export function ActiveFilterChips({ omitTaxon = false }: {
     assessmentScope, breakdownFilter, endemicsOnly, exactFilters, gbifRanges, getCountryName,
     habitatBreadth, habitatImportanceActive, habitatSeasonsActive, habitatSuitabilityActive,
     isNewAssessments, onViewModeChange, removeTriagePart, selectedAssessmentCounts, selectedAssessmentYears,
-    selectedAssessors, selectedCategories, selectedContributors, selectedCountries,
+    placeCountries, selectedAssessors, selectedCategories, selectedContributors, selectedCountries,
     selectedCriteria, selectedDescribedYears, selectedFacilitators, selectedGrowthForms, selectedHabitat,
     selectedHabitatImportance, selectedHabitatSeasons, selectedHabitatSuitability, selectedInstitutions,
     selectedMatch, selectedMovementPatterns, selectedPopulationTrends, selectedReviewers, selectedSubgroups,
@@ -196,7 +196,9 @@ export function ActiveFilterChips({ omitTaxon = false }: {
     )))}
   {/* Where */}
     {(() => {
-      if (selectedCountries.size === 0) return null;
+      // A place (countries a taxon was reached in from the Country view) is
+      // in the breadcrumb, with its own way out, not a filter here.
+      if (selectedCountries.size === 0 || placeCountries) return null;
       // A selection that exactly covers whole IUCN regions reads as those
       // regions rather than as their countries — two ticked regions is two
       // pills, not the nineteen country pills it expands to underneath.

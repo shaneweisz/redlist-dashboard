@@ -4,7 +4,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { TAXA_BY_ID } from "@/config/taxa";
 import { findNode } from "@/lib/taxonomy-utils";
 import { dynamicNodeDisplayName } from "@/lib/dynamic-taxon";
-import { breadcrumbPath, type Crumb } from "@/lib/dashboard/breadcrumb";
+import { breadcrumbPath, placeLabel, type Crumb } from "@/lib/dashboard/breadcrumb";
+import { ALPHA2_TO_NAME } from "@/lib/countries";
+import { placeName } from "@/lib/fao-areas";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { DashboardTaxaSummary } from "@/components/dashboard/DashboardTaxaSummary";
 
@@ -16,6 +18,9 @@ const crumbLabel = (crumb: Crumb, rowName?: string): string => {
     case "taxon": return TAXA_BY_ID[crumb.id]?.name ?? findNode(crumb.id)?.name ?? rowName ?? crumb.id.replace(/^./, (c) => c.toUpperCase());
     case "group": return findNode(crumb.id)?.name ?? dynamicNodeDisplayName(crumb.id);
     case "selection": return `${crumb.count} groups`;
+    case "specialistGroups": return "Specialist Groups";
+    case "countries": return "Countries";
+    case "place": return placeLabel(crumb.codes, (code) => placeName(code, ALPHA2_TO_NAME));
   }
 };
 
@@ -26,8 +31,15 @@ const crumbLabel = (crumb: Crumb, rowName?: string): string => {
  * what reports the selected row's counts to the header card.
  */
 export function TaxonBreadcrumb() {
-  const { handleToggleTaxon, isNewAssessments, selectedRow, selectedSubgroups, selectedTaxa, toggleSubgroup } = useDashboard();
-  const path = useMemo(() => breadcrumbPath(selectedTaxa, selectedSubgroups), [selectedTaxa, selectedSubgroups]);
+  const {
+    goToCountries, handleToggleTaxon, isNewAssessments, leavePlace, placeCountries, returnToLayoutMode,
+    selectedRow, selectedSubgroups, selectedTaxa, toggleSubgroup,
+  } = useDashboard();
+  const path = useMemo(
+    () => breadcrumbPath(selectedTaxa, selectedSubgroups, undefined, placeCountries),
+    [selectedTaxa, selectedSubgroups, placeCountries]);
+  // A Specialist Group's picker is the Specialist Groups table: its siblings.
+  const inSpecialistGroups = path[0]?.kind === "specialistGroups";
   // Open for one selection: picking a row changes the selection, which closes it.
   const selectionKey = `${[...selectedTaxa].join(",")}|${[...selectedSubgroups].join(",")}`;
   const [openFor, setOpenFor] = useState<string | null>(null);
@@ -58,6 +70,9 @@ export function TaxonBreadcrumb() {
     if (crumb.kind === "all") {
       handleToggleTaxon("all", e);
     } else if (crumb.kind === "taxon" || crumb.kind === "group") toggleSubgroup(crumb.id);
+    else if (crumb.kind === "specialistGroups") returnToLayoutMode("ssc");
+    else if (crumb.kind === "countries") goToCountries(new Set());
+    else if (crumb.kind === "place") goToCountries(new Set(crumb.codes));
   };
   const last = path.length - 1;
   return (
@@ -69,10 +84,21 @@ export function TaxonBreadcrumb() {
           <span key={i} className="flex items-center gap-0.5 shrink-0 min-[1100px]:shrink min-w-0">
             {i > 0 && <span aria-hidden className="text-zinc-400 dark:text-zinc-500">/</span>}
             {i < last ? (
-              <button type="button" onClick={(e) => go(crumb, e)}
-                className="px-2 py-1 rounded-md whitespace-nowrap text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200/70 dark:hover:bg-zinc-700">
-                {crumbLabel(crumb)}
-              </button>
+              <>
+                <button type="button" onClick={(e) => go(crumb, e)}
+                  title={crumb.kind === "place" ? "This place's taxa" : undefined}
+                  className="px-2 py-1 rounded-md whitespace-nowrap text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200/70 dark:hover:bg-zinc-700">
+                  {crumbLabel(crumb)}
+                </button>
+                {/* The place's way out: the same taxon, everywhere. */}
+                {crumb.kind === "place" && (
+                  <button type="button" onClick={leavePlace} aria-label={`Show ${crumbLabel(path[last], selectedRow?.name)} everywhere, not only in ${crumbLabel(crumb)}`}
+                    title={`Everywhere, not only in ${crumbLabel(crumb)}`}
+                    className="-ml-1 px-1 py-1 rounded-md text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-200/70 dark:hover:bg-zinc-700">
+                    ×
+                  </button>
+                )}
+              </>
             ) : (
               <button type="button" onClick={() => setOpenFor(open ? null : selectionKey)}
                 aria-haspopup="dialog" aria-expanded={open} title="Choose another taxon"
@@ -94,8 +120,11 @@ export function TaxonBreadcrumb() {
       <div role="dialog" aria-label="Choose a taxon" hidden={!open}
         className="absolute left-2 right-2 min-[1100px]:left-0 min-[1100px]:right-auto top-full mt-1.5 z-50 min-[1100px]:w-[min(64rem,calc(100vw-2rem))] max-h-[75vh] overflow-auto rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 shadow-2xl p-3">
         {/* The whole summary table: every taxon's row to switch to, each
-            with a chevron down into its sub-groups. */}
-        <DashboardTaxaSummary fullTable onReselect={() => setOpenFor(null)} />
+            with a chevron down into its sub-groups (in a place, its counts).
+            For a Specialist Group, the Specialist Groups table instead; the
+            taxa table stays mounted, hidden, as it reports the header's counts. */}
+        {inSpecialistGroups && <DashboardTaxaSummary fullTable layoutOverride="ssc" onReselect={() => setOpenFor(null)} />}
+        <div hidden={inSpecialistGroups}><DashboardTaxaSummary fullTable onReselect={() => setOpenFor(null)} /></div>
       </div>
     </div>
   );

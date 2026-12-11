@@ -6,6 +6,9 @@ import TaxaIcon from "@/components/TaxaIcon";
 import PhotoCredit from "@/components/PhotoCredit";
 import { FaInfoCircle } from "react-icons/fa";
 import { findNode } from "@/lib/taxonomy-utils";
+import { placeLabel } from "@/lib/dashboard/breadcrumb";
+import { placeName } from "@/lib/fao-areas";
+import { ALPHA2_TO_NAME } from "@/lib/countries";
 import { isScopeLayout } from "@/hooks/useFilterParams";
 
 import { NE_COUNT_NOTE } from "@/lib/dashboard/values";
@@ -21,7 +24,7 @@ import { useDashboard } from "@/components/dashboard/DashboardContext";
  *  larger and beside the title once the card's `@container` is 40rem wide. */
 export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
   const {
-    assessmentScope, isSingleSpecies, layoutMode, neNoteOpen, neNoteRef, onViewModeChange,
+    assessmentScope, placeCountries, isSingleSpecies, layoutMode, neNoteOpen, neNoteRef, onViewModeChange,
     resolveTaxonPhoto, selectedRow, selectedSubgroups, selectedTaxa, setNeNoteOpen, speciesListFetched,
     speciesLoading, taxonRank, urlSpecies, viewMode,
   } = useDashboard();
@@ -44,7 +47,9 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
       {([
         ["reassessments", "Species Assessed", selectedRow?.assessed],
         ["new-assessments", "Awaiting 1st Assessment", selectedRow?.notEvaluated],
-      ] as const).filter(([mode]) => !(assessmentScope && mode === "new-assessments")).map(([mode, label, count]) => {
+      // A region's or a place's species are its assessments' (species not
+      // yet assessed have no region or country): no Awaiting card there.
+      ] as const).filter(([mode]) => !((assessmentScope || placeCountries) && mode === "new-assessments")).map(([mode, label, count]) => {
         // A view with no species in it is not a way anywhere: its card is
         // not a button (aria-disabled rather than disabled, so the note on
         // the Awaiting card still opens). The view being shown stays as it is.
@@ -125,6 +130,7 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
   // taxon's icon) and name on the left, the toggle on the right.
   const rootId = parseDynamicNodeId(selectedRow.id)?.rootId ?? selectedRow.id;
   const taxonPhoto = resolveTaxonPhoto();
+  const sourceUrl = findNode(selectedRow.id)?.sourceUrl;
   const rankLine = taxonRank
     ? (selectedRow.name.startsWith(taxonRank.name) ? taxonRank.rank : <>{taxonRank.rank} <i>{taxonRank.name}</i></>)
     : null;
@@ -160,8 +166,21 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
                 {assessmentScope} assessments
               </span>
             )}
+            {/* In a place the counts are the place's: said here too, as for a region. */}
+            {placeCountries && (
+              <span className="shrink-0 px-2 py-0.5 text-xs font-medium rounded-full bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
+                in {placeLabel([...placeCountries], (code) => placeName(code, ALPHA2_TO_NAME))}
+              </span>
+            )}
           </div>
           {rankLine && <div className="text-sm text-zinc-500 dark:text-zinc-400 truncate">{rankLine}</div>}
+          {/* A Specialist Group's own page at IUCN (the groups table's rows used to carry it as an ⓘ). */}
+          {sourceUrl && (
+            <a href={sourceUrl} target="_blank" rel="noopener noreferrer"
+              className="text-sm text-zinc-500 dark:text-zinc-400 underline decoration-dotted hover:text-zinc-800 dark:hover:text-zinc-200">
+              IUCN page ↗
+            </a>
+          )}
         </div>
       </div>
       {toggle}

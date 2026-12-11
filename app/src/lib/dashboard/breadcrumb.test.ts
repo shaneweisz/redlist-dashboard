@@ -1,11 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { breadcrumbPath } from "./breadcrumb";
+import { breadcrumbPath, placeLabel } from "./breadcrumb";
 import { expandTaxaToken } from "@/lib/taxonomy-utils";
 
-const tree: Record<string, string[]> = { genus: ["family", "order", "mammals", "vertebrates"], order: ["mammals", "vertebrates"], loose: ["elsewhere"] };
+const tree: Record<string, string[]> = { genus: ["family", "order", "mammals", "vertebrates"], order: ["mammals", "vertebrates"], loose: ["elsewhere"], "ssc-bat": ["ssc-groups", "all"] };
 const ancestorsOf = (id: string) => tree[id] ?? [];
 
 describe("breadcrumbPath", () => {
+  it("goes up from a Specialist Group to the Specialist Groups table, not through its taxon", () => {
+    expect(breadcrumbPath(["mammals"], ["ssc-bat"], ancestorsOf)).toEqual([{ kind: "specialistGroups" }, { kind: "group", id: "ssc-bat" }]);
+  });
+  it("starts at the Country view and the place for a taxon looked at in countries", () => {
+    expect(breadcrumbPath(["mammals"], ["order"], ancestorsOf, ["KE"])).toEqual([
+      { kind: "countries" }, { kind: "place", codes: ["KE"] }, { kind: "taxon", id: "mammals" }, { kind: "group", id: "order" },
+    ]);
+    expect(breadcrumbPath(["mammals"], [], ancestorsOf, [])).toEqual([{ kind: "all" }, { kind: "taxon", id: "mammals" }]);
+  });
   it("is All species alone with nothing, or All Species, selected", () => {
     expect(breadcrumbPath([], [], ancestorsOf)).toEqual([{ kind: "all" }]);
     expect(breadcrumbPath(["all"], [], ancestorsOf)).toEqual([{ kind: "all" }]);
@@ -35,5 +44,14 @@ describe("breadcrumbPath", () => {
     expect(path[1]).toEqual({ kind: "taxon", id: taxa });
     expect(path[path.length - 1]).toEqual(subgroup ? { kind: "group", id: subgroup } : { kind: "taxon", id: taxa });
     expect(path.some((c) => c.kind === "group" && c.id === taxa)).toBe(false);
+  });
+});
+
+describe("placeLabel", () => {
+  const nameOf = (c: string) => ({ KE: "Kenya", TZ: "Tanzania", UG: "Uganda" } as Record<string, string>)[c] ?? c;
+  it("names one or two places, and counts more", () => {
+    expect(placeLabel(["KE"], nameOf)).toBe("Kenya");
+    expect(placeLabel(["TZ", "KE"], nameOf)).toBe("Kenya & Tanzania");
+    expect(placeLabel(["KE", "TZ", "UG"], nameOf)).toBe("3 countries");
   });
 });

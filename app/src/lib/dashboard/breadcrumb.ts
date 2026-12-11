@@ -1,4 +1,6 @@
-import { getAncestors } from "@/lib/taxonomy-utils";
+import { getAncestors, SPECIALIST_GROUP_SECTIONS } from "@/lib/taxonomy-utils";
+import { matchingRegions } from "@/lib/regions";
+import { isFaoCode } from "@/lib/fao-areas";
 
 /**
  * The taxon selection as a path from All species down to what is selected,
@@ -11,13 +13,44 @@ export type Crumb =
   /** A group under the root: a sub-group node of the taxonomy tree. */
   | { kind: "group"; id: string }
   /** Several taxa or groups at once: a place, but not one level of the tree. */
-  | { kind: "selection"; count: number };
+  | { kind: "selection"; count: number }
+  /** The Specialist Groups table, above one of its groups. */
+  | { kind: "specialistGroups" }
+  /** The Country view's map, above a place. */
+  | { kind: "countries" }
+  /** The countries (or ocean areas) the taxon is looked at in: in place of All species. */
+  | { kind: "place"; codes: string[] };
 
 export function breadcrumbPath(
   taxa: Iterable<string>,
   subgroups: Iterable<string>,
   /** A node's ancestors, nearest first (taxonomy-utils' getAncestors). */
   ancestorsOf: (id: string) => string[] = getAncestors,
+  /** The countries the taxon is looked at in (a taxon reached from the
+   *  Country view), if any: the path then starts at the Country view's map
+   *  and the place instead of at All species. */
+  place: Iterable<string> | null = null,
+): Crumb[] {
+  const top = taxonPath(taxa, subgroups, ancestorsOf);
+  const codes = place ? [...place] : [];
+  if (codes.length === 0) return top;
+  return [{ kind: "countries" }, { kind: "place", codes }, ...top.slice(1)];
+}
+
+/** A place in words: one country's (or ocean area's) name, two names, the
+ *  IUCN regions a selection makes up exactly, or how many there are. */
+export function placeLabel(codes: string[], nameOf: (code: string) => string): string {
+  if (codes.length <= 2) return codes.map(nameOf).sort().join(" & ");
+  const regions = matchingRegions(codes);
+  if (regions.length > 0 && regions.length <= 2) return regions.join(" & ");
+  const areas = codes.filter(isFaoCode).length;
+  return `${codes.length} ${areas === 0 ? "countries" : areas === codes.length ? "ocean areas" : "places"}`;
+}
+
+function taxonPath(
+  taxa: Iterable<string>,
+  subgroups: Iterable<string>,
+  ancestorsOf: (id: string) => string[],
 ): Crumb[] {
   const roots = [...taxa];
   const groups = [...subgroups];
@@ -29,6 +62,12 @@ export function breadcrumbPath(
   if (groups.length === 0) return path;
   if (groups.length > 1) return [...path, { kind: "selection", count: groups.length }];
   const ancestors = ancestorsOf(groups[0]);
+  // A Specialist Group is a group of the Specialist Groups table, not a
+  // level of its taxon's tree (it sits under a section of that table, under
+  // All Species): its way up is that table.
+  if (SPECIALIST_GROUP_SECTIONS.includes(ancestors[0] ?? "")) {
+    return [{ kind: "specialistGroups" }, { kind: "group", id: groups[0] }];
+  }
   const upToRoot = ancestors.indexOf(root);
   // Only the levels between the root and the group: what sits above the root
   // (a virtual parent) is not somewhere the dashboard can go.
