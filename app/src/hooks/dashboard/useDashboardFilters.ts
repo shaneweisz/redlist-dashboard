@@ -12,7 +12,7 @@ import { isRestrictiveSelection, ALL_HABITAT_SEASONS, ALL_HABITAT_IMPORTANCE, AL
 import { useSpeciesCache } from "@/contexts/SpeciesCacheContext";
 
 import type { CreditRole } from "@/lib/credit-candidates";
-import { SIDEBAR_QUERY, SPECIES_API, roleFromLegacyTab, type CreditChartMode } from "@/lib/dashboard/values";
+import { SPECIES_API, roleFromLegacyTab, type CreditChartMode } from "@/lib/dashboard/values";
 import {  } from "@/components/dashboard/parts";
 import { type DashboardProps } from "@/hooks/dashboard/types";
 
@@ -314,13 +314,6 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
   }, [selectedTaxa, clearAllFilters, fromPopstateRef]);
 
   const [showOnlyStarred, setShowOnlyStarred] = useState(false);
-  // Wide enough for the Country view's triage as a sidebar beside its summary
-  // (a taxon's triage is the species pane's Scatter view).
-  const triageInSidebar = useSyncExternalStore(
-    (cb) => { const mq = window.matchMedia(SIDEBAR_QUERY); mq.addEventListener("change", cb); return () => mq.removeEventListener("change", cb); },
-    () => window.matchMedia(SIDEBAR_QUERY).matches,
-    () => false,
-  );
   // The panes layout: where a taxon's charts and species show.
   // In a window wide enough they are side by side; in a narrower one there
   // is one pane at a time (panesSingle).
@@ -331,15 +324,6 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
   );
   const panesActive = selectedTaxa.size > 0 && !isScopeLayout(layoutMode);
   const panesSingle = panesActive && !panesFit;
-  // The window's height, for capping the summary triage panel at it.
-  const viewportHeight = useSyncExternalStore(
-    (cb) => { window.addEventListener("resize", cb); return () => window.removeEventListener("resize", cb); },
-    () => window.innerHeight,
-    () => 0,
-  );
-  // Always starts collapsed: the sidebar is opt-in on every visit, opened
-  // from its rail, and not remembered.
-  const [triageSidebarCollapsed, setTriageSidebarCollapsed] = useState(true);
   // Set, not a single string (like expandedCriteria below) — multi-selecting
   // two top-level threats (cmd-click) should show pills below BOTH, not just
   // whichever was clicked last.
@@ -591,8 +575,8 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
     setMapSort, clearAllFiltersAndTaxa, filters, filterKey, urlSpecies, urlTab, setSpeciesParam,
     setTabParam, showNewCounts, gbifChartKey, habitatImportanceActive, habitatSeasonsActive,
     habitatSuitabilityActive, cache, speciesApiUrl, skipClearOnTaxaChangeRef, handleToggleTaxon,
-    showOnlyStarred, setShowOnlyStarred, triageInSidebar,
-    viewportHeight, triageSidebarCollapsed, setTriageSidebarCollapsed, expandedThreat,
+    showOnlyStarred, setShowOnlyStarred,
+    expandedThreat,
     setExpandedThreat, expandedCriteria, setExpandedCriteria, expandedHabitat, setExpandedHabitat,
     habitatPage, setHabitatPage, HABITAT_PAGE_SIZE, assessorReviewerMode, setAssessorReviewerMode,
     birdsOnly, candidateRole, setCandidateRole, threatsScopeMenuOpen, setThreatsScopeMenuOpen,

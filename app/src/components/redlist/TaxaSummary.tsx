@@ -4,13 +4,12 @@ import { REGION_PARAM } from "@/lib/region-scope";
 import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { CHART_MENU_PANEL_CLASS } from "./chart-controls";
 import { createPortal } from "react-dom";
-import { useRouter } from "next/navigation";
 import { FaInfoCircle, FaChevronRight, FaFlag } from "react-icons/fa";
 
 import { HiOutlineAdjustmentsHorizontal } from "react-icons/hi2";
 import TaxaIcon from "@/components/TaxaIcon";
 import { CATEGORY_COLORS, CATEGORY_NAMES, CATEGORY_ORDER } from "@/config/taxa";
-import { hasChildren, findNode, getAncestors, stripNodePrefix, collapseTaxaToTokens, OFFICIAL_IUCN_DESCRIBED_NODE_IDS } from "@/lib/taxonomy-utils";
+import { hasChildren, findNode, getAncestors, stripNodePrefix, OFFICIAL_IUCN_DESCRIBED_NODE_IDS } from "@/lib/taxonomy-utils";
 import { TAXONOMY_VIEWS } from "@/config/taxonomy-views";
 import { IUCN_SOURCE_URL } from "@/config/taxonomy-groups";
 import { isLiveDrilldownNode, nextDynamicRank, isDynamicNodeId, dynamicNodeDisplayName } from "@/lib/dynamic-taxon";
@@ -142,7 +141,6 @@ interface Props {
   /** With `fullTable`: the row of the taxon already shown was clicked. */
   onReselect?: () => void;
   disableAllSpecies?: boolean;
-  viewMode?: "reassessments" | "new-assessments";
   /** Table 1a mode / SSC groups mode / country-view landing page — URL-synced
    * (see useFilterParams) so it survives reload/share and the browser back
    * button can return to it. */
@@ -168,7 +166,7 @@ interface Props {
    * loaded yet. notEvaluated is null when the row has no CoL count. */
   onSelectedRow?: (row: SelectedRow | null) => void;
   /** The taxon or sub-group row under the pointer (null on leaving it), so the
-   *  triage sidebar can preview what clicking it would show. */
+   *  triage can preview what clicking it would show. */
   onHoverTaxon?: (id: string | null) => void;
   /** Which GBIF records the GBIF columns count (src/lib/gbif-records.ts). */
   gbifRecordMode?: GbifRecordMode;
@@ -342,9 +340,7 @@ const COLUMN_LABELS: Record<ColumnId, string> = {
 // column's source instead; enable it to see both counts side by side.
 const DEFAULT_HIDDEN: ColumnId[] = ["colDescribed", "colNe", "gbifUnassessed", "totalGbifObs", "breakdown"];
 
-export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgroups, onToggleSubgroup, onNavigateToSubgroup, fullTable = false, onReselect, disableAllSpecies, viewMode = "reassessments", layoutMode, onLayoutModeChange, countryModeContent, countryPillsContent, countryScope, onSelectedRow, onHoverTaxon, gbifRecordMode = DEFAULT_GBIF_RECORD_MODE, assessmentScope = null, onAssessmentScopeChange }: Props) {
-  const isNewAssessments = viewMode === "new-assessments";
-  const router = useRouter();
+export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgroups, onToggleSubgroup, onNavigateToSubgroup, fullTable = false, onReselect, disableAllSpecies, layoutMode, onLayoutModeChange, countryModeContent, countryPillsContent, countryScope, onSelectedRow, onHoverTaxon, gbifRecordMode = DEFAULT_GBIF_RECORD_MODE, assessmentScope = null, onAssessmentScopeChange }: Props) {
   const [rawTaxa, setTaxa] = useState<TaxonSummary[]>([]);
   const taxa = useMemo(() => withGbifMode(rawTaxa, gbifRecordMode), [rawTaxa, gbifRecordMode]);
   const [loading, setLoading] = useState(true);
@@ -643,10 +639,6 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
   const sscMode = layoutMode === "ssc";
   const countryMode = layoutMode === "country";
 
-  // Single view selector — replaces the old Table 1a/SSC Groups button pair
-  // (+ their "Exit ... View" states). "Country view" needs real per-country
-  // location data, which Not Evaluated species don't have (no assessment means no
-  // assessment_locations row), so it's disabled under New Assessments.
   // The regions a scope can be (lib/region-scope.ts), from the data. Requested
   // once per session, as soon as this module loads, and the picker is drawn at
   // once with whatever is known (Global, and the URL's own scope): waiting on the
@@ -685,46 +677,6 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
     </span>
   ) : null;
 
-  const layoutModeSelect = (
-    <span className="flex sm:inline-flex items-center gap-2">
-      <span className="w-12 sm:w-auto shrink-0 text-sm font-medium text-zinc-600 dark:text-zinc-300">View</span>
-      <select
-        value={layoutMode ?? "taxonomic"}
-        onChange={(e) => {
-          const v = e.target.value;
-          // Not a layout of this table but a view of the same data from the
-          // other end — the assessors' own words rather than the counts. Its
-          // own route because it needs the whole page. It does now take a taxon, though (#565), so one
-          // selected here goes with it — but only one: the text search filters
-          // by a single group, and quietly dropping all but the first of
-          // several would be a narrower search than the table it came from.
-          if (v === "text") {
-            const tokens = collapseTaxaToTokens(selectedTaxa, selectedSubgroups).filter((t) => t !== "all");
-            router.push(tokens.length === 1 ? `/narrative-search?taxa=${encodeURIComponent(tokens[0])}` : "/narrative-search");
-            return;
-          }
-          // Same again, from the other direction: a place rather than a taxon.
-          // It has no taxon selection to carry over and no counts to lay out,
-          // so it is a route rather than a layout of this table.
-          if (v === "near") {
-            router.push("/nearby");
-            return;
-          }
-          onLayoutModeChange(v === "taxonomic" ? null : (v as LayoutMode));
-        }}
-        className="flex-1 min-w-0 sm:flex-none text-sm bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 rounded-md px-2 py-1 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 cursor-pointer focus:outline-none focus:ring-1 focus:ring-zinc-400 dark:focus:ring-zinc-500"
-      >
-        <option value="taxonomic">By Taxon</option>
-        <option value="country" disabled={isNewAssessments} title={isNewAssessments ? "Not available for First Assessments — Not Evaluated species have no location data" : undefined}>
-          By Country
-        </option>
-        <option value="ssc">By Specialist Group</option>
-        <option value="text">By Assessment Text</option>
-        <option value="near">By Location</option>
-        <option value="table1a">Table 1a</option>
-      </select>
-    </span>
-  );
   const [rawTable1aData, setTable1aData] = useState<Table1aSectionData[] | null>(null);
   const table1aData = useMemo(() => rawTable1aData?.map((sec) => ({ ...sec, rows: withGbifMode(sec.rows, gbifRecordMode) })) ?? null,
     [rawTable1aData, gbifRecordMode]);
@@ -1948,7 +1900,7 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
             below. Country mode already gets its gap from the real grid box's
             own mb-4 (see the ternary a few lines up), so skip it here to avoid
             doubling up. */}
-        {/* Sits directly above the table rather than next to the View dropdown
+        {/* Sits directly above the table rather than next to the Scope picker
             (which lives below it) — a filter box is only useful within reach of
             the rows it filters. */}
         {sscMode && (
@@ -2447,8 +2399,8 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
         </div>
       </div>
     </div>
-    {/* Bottom-right-of-table controls row: usage hint (left) + View selector
-        (right) — both landing-only, hidden once a taxon row has been clicked.
+    {/* Bottom-right-of-table controls row: usage hint (left) + Scope picker
+        (right) — both landing-only (the views are the bar's tabs), hidden once a taxon row has been clicked.
         Gated on perTaxa.length alone (not also !loading) — perTaxa already
         implies data is present, and also gating on loading made this row
         flicker away and back on every country switch (loading briefly flips
@@ -2465,12 +2417,11 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
           {/* Assessed/Not Evaluated toggle used to be paired here too, but it's
               a scope control that matters just as much (more, really) once
               you've drilled into a specific taxon as it does on this landing
-              page — pairing its visibility with the View selector's landing-
+              page — pairing its visibility with this row's landing-
               only rule broke that. It now lives as the "Assessed Species"
               stat card's own header instead (RedListView), which is shown at
               both states. */}
           {scopeSelect}
-          {layoutModeSelect}
           {(table1aMode || sscMode) && (
             <span className="relative group/lm">
               <a

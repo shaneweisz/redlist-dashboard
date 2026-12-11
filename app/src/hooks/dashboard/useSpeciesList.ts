@@ -21,16 +21,16 @@ import type { ChartDataState } from "@/hooks/dashboard/useChartData";
 export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesState & TriageDataState & ChartDataState) {
   const {
     PAGE_SIZE, assessmentHistory, assessmentScope, cache, currentPage,
-    exitLayoutModeForTaxon, filterKey, getSpeciesAssessors, getSpeciesContributors, getSpeciesFacilitators,
-    getSpeciesInstitutions, getSpeciesReviewers, 
-    isNewAssessments, 
-    matchesDescribedYearFilter, matchesFilters, onCountryView, pageSize, panesActive, pinnedSet, pinnedSpecies,
-    priorityBox, 
+    filterKey, getSpeciesAssessors, getSpeciesContributors, getSpeciesFacilitators,
+    getSpeciesInstitutions, getSpeciesReviewers,
+    isNewAssessments,
+    matchesDescribedYearFilter, matchesFilters, pageSize, panesActive, pinnedSet, pinnedSpecies,
+    priorityBox,
     selectedSpeciesKey, selectedSubgroups,
     selectedTaxa, setAssessmentHistory, setCurrentPage, setSelectedCountries,
     setSelectedSpeciesKey, setSort, setSort2, setSynonymsBySpecies, setTriageSelection,
     showOnlyStarred, singleSpeciesPreview, sortDirection, sortDirection2, sortField, sortField2,
-    speciesApiUrl, synonymsBySpecies, taxaFilteredSpecies, triagePoints, urlSpecies,
+    speciesApiUrl, synonymsBySpecies, taxaFilteredSpecies, urlSpecies,
     urlSpeciesHandledRef, visitedTabs, error, resolvePhoto, speciesListFetched,
   } = input;
   // ── Client-side filtering and sorting ──────────────────────────────
@@ -159,18 +159,11 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
   // species isn't in the table, so the box is cleared first.
   const [scrollToSpecies, setScrollToSpecies] = useState<string | null>(null);
   const openSpeciesFromScatter = useCallback((key: string, added?: boolean) => {
-    // On the Country view there's no species table: the dot opens in its
-    // own group's table (Fishes for a fish), keeping the countries, a
-    // fraction of All Species' work to build (the rows are already cached,
-    // in the All Species list). A ⌘-click that added it to a selection goes
-    // to All Species with the selection instead.
-    const taxon = added ? "all" : triagePoints.find((p) => p.key === key)?.taxon ?? "all";
-    if (onCountryView) exitLayoutModeForTaxon(taxon, "country");
     // A dot outside the selection drops it (not one a ⌘-click just added).
     if (!added && priorityBox && !priorityBox.keys.has(key)) setTriageSelection(null);
     setSelectedSpeciesKey(key);
     setScrollToSpecies(key);
-  }, [setSelectedSpeciesKey, onCountryView, exitLayoutModeForTaxon, triagePoints, priorityBox, setTriageSelection]);
+  }, [setSelectedSpeciesKey, priorityBox, setTriageSelection]);
   useEffect(() => {
     if (!scrollToSpecies) return;
     const index = sortedSpecies.findIndex((s) => s.species_key === scrollToSpecies);
