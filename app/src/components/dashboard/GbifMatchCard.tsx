@@ -18,7 +18,7 @@ const SPLIT_OFF_COLOR = "#8b5cf6";
 // Catalogue of Life match: how CoL holds each Red List species, one bar per case
 // (docs/specs/matching.md, "Cases"); then the species CoL split off one that its
 // count leaves out; and the header's flagged count, the species whose match has
-// doubts. The species rows' ⚑ / ⓘ say which doubts. Assessed species only: the
+// doubts. A species row's ⚑ opens its Taxonomy tab, which says which. Assessed species only: the
 // card isn't in the Not Evaluated view.
 
 export function GbifMatchCard() {
@@ -49,7 +49,7 @@ export function GbifMatchCard() {
       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 mb-1 min-h-[24px]">
         <span className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 flex items-center gap-1">
           Catalogue of Life match
-          <HoverTooltip text={`GBIF counts records by Catalogue of Life (CoL) name. Each grey bar is how CoL holds the Red List species, which decides what its count includes. ${MATCH_CASES.map(c => `${c.label}: ${c.counts}`).join(" ")} ${SPLIT_OFF.label}: ${SPLIT_OFF.counts} Flagged (⚑): the match has doubts, so the count may include another species' records, or miss some.`}>
+          <HoverTooltip text={<span className="block text-left">GBIF counts records by Catalogue of Life (CoL) name. Each bar is how CoL holds the Red List species, which decides what its count includes. ⚑ Flagged: the match has doubts, so the count may take in another species&apos; records, or miss some. A species&apos; Taxonomy tab explains its own count.</span>}>
             <svg className="w-3 h-3 text-zinc-400 dark:text-zinc-500 cursor-help" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <circle cx="12" cy="12" r="10" />
               <path d="M12 16v-4M12 8h.01" />
@@ -100,7 +100,8 @@ export function GbifMatchCard() {
             barColor={CASE_COLOR}
             yAxisWidth={132}
             rightMargin={64}
-            labelFormatter={(short: string) => short}
+            // A bar's hover says what its case means for the count.
+            labelFormatter={(short: string) => { const k = keyFor.get(short); const def = k === SPLIT_OFF.key ? SPLIT_OFF.counts : MATCH_CASES.find(c => c.key === k)?.counts; return def ? `${short}: ${def}` : short; }}
           />
         </div>
       ) : (

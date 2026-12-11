@@ -3,7 +3,7 @@ import { getSynonyms } from "@/lib/data/species-duckdb";
 import { CACHE_1H } from "@/lib/cache-headers";
 import { apiError, parseId } from "@/lib/api-response";
 
-// Synonyms + accepted name for the detail panel's Catalogue of Life tab.
+// Synonyms + accepted name (and an assessed species' match_note) for the detail panel's Taxonomy tab.
 // ?col=<col_id> (NE rows carry it) or ?sis=<sis_taxon_id> (assessed).
 export async function GET(request: NextRequest) {
   const sp = request.nextUrl.searchParams;

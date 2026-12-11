@@ -886,9 +886,12 @@ export interface SpeciesSynonyms {
    * into one. `accepted_name` is then that taxon, and `species_name` the species.
    */
   held_as?: { rank: string; status: string; species_name: string } | null;
+  /** Assessed species: the sync's one-paragraph account of a match that isn't
+   *  plain (assessed.parquet's match_note), null for a plain one. */
+  match_note?: string | null;
 }
 
-// Synonyms (+ accepted name/authorship) for one species, for the detail panel's CoL tab.
+// Synonyms (+ accepted name/authorship) for one species, for the detail panel's Taxonomy tab.
 // Resolve the CoL col_id from either the col_id (NE rows carry it) or the sis id (assessed,
 // via assessment_link), then one scan of taxa for `col_id = c` (the accepted) OR
 // `parent_id = c` (its synonyms). backbone isn't indexed on these, so it full-scans — fine
@@ -1121,6 +1124,14 @@ function yearOf(date: string | null): number | null {
 
 export async function getSynonyms(opts: { col?: string | null; sis?: number | null }): Promise<SpeciesSynonyms> {
   const conn = await getConn();
+  // The sync's account of how the count is made, for an assessed species.
+  let match_note: string | null = null;
+  if (opts.sis != null) {
+    const n = (await conn.runAndReadAll(
+      `SELECT match_note FROM read_parquet('${parquetUri("assessed.parquet")}') WHERE id = $id LIMIT 1`,
+      { id: opts.sis })).getRowObjects();
+    match_note = n.length ? ((n[0].match_note as string | null) ?? null) : null;
+  }
   let colId = opts.col ?? null;
   let speciesId: string | null = colId;
   if (!colId && opts.sis != null) {
@@ -1134,7 +1145,7 @@ export async function getSynonyms(opts: { col?: string | null; sis?: number | nu
     colId = r.length ? String(r[0].col_taxon_id) : null;
     speciesId = r.length ? String(r[0].col_species_id) : null;
   }
-  if (!colId) return { col_id: null, accepted_name: null, accepted_authorship: null, synonyms: [] };
+  if (!colId) return { col_id: null, accepted_name: null, accepted_authorship: null, synonyms: [], match_note };
 
   const bbUri = parquetUri("taxa.parquet");
   let held_as: SpeciesSynonyms["held_as"] = null;
@@ -1158,7 +1169,7 @@ export async function getSynonyms(opts: { col?: string | null; sis?: number | nu
     }
   }
   synonyms.sort((a, b) => a.name.localeCompare(b.name));
-  return { col_id: colId, accepted_name, accepted_authorship, synonyms, held_as };
+  return { col_id: colId, accepted_name, accepted_authorship, synonyms, held_as, match_note };
 }
 
 // The fallback tiers searchSpecies reaches only when nothing matched — species/**

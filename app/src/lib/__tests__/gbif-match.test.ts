@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { matchCase, doubtKeys, matchLabel, matchesMatchFilter, newMatchTally, tallyMatch, isFlagged, assessedHere, migrateMatchKeys } from "../gbif-match";
+import { matchCase, doubtKeys, matchLabel, matchesMatchFilter, newMatchTally, tallyMatch, isFlagged, assessedHere, migrateMatchKeys, readerNote, flagTitle } from "../gbif-match";
 import { parseParams } from "../filter-params";
 
 describe("matchCase and doubtKeys", () => {
@@ -95,5 +95,30 @@ describe("links made before the cases", () => {
   it("reads them from a URL", () => {
     expect(parseParams("?match=exact").match).toEqual(new Set(["same"]));
     expect(parseParams("?colReasons=split,renamed&colMatch=flagged").match).toEqual(new Set(["split_off", "renamed"]));
+  });
+});
+
+describe("readerNote", () => {
+  const note = "A Red List synonym is filed in CoL under a species that isn't this one; only the records under that name count. Also counts records under Barbodes daliensis Wu & Lin, 1977 [KMKY]; Barbus susanae Banister, 1973 [KNX2].";
+  it("drops the records the table lists, and the CoL ids", () => {
+    expect(readerNote(note, true)).toBe("A Red List synonym is filed in CoL under a species that isn't this one; only the records under that name count.");
+    expect(readerNote(note, false)).toBe("A Red List synonym is filed in CoL under a species that isn't this one; only the records under that name count. Also counts records under Barbodes daliensis Wu & Lin, 1977; Barbus susanae Banister, 1973.");
+  });
+  it("keeps authors with initials whole", () => {
+    expect(readerNote("Also counts records under Callicarpa integerrima C. P'ei [M9FVK].", false)).toBe("Also counts records under Callicarpa integerrima C. P'ei.");
+  });
+  it("is null when nothing is left to say", () => {
+    expect(readerNote("Also counts records under Callicarpa integerrima C. P'ei [M9FVK].", true)).toBeNull();
+    expect(readerNote(null, true)).toBeNull();
+  });
+});
+
+describe("flagTitle", () => {
+  it("names the doubts", () => {
+    expect(flagTitle({ match_doubt_keys: ["f_spelling", "f_homonym"] })).toBe("⚑ Different spelling in CoL · Homonym the author doesn't settle. Click for how the GBIF count is made.");
+  });
+  it("says why a flag without a doubt is there", () => {
+    expect(flagTitle({ count_note: "flagged" })).toContain("Only its synonyms matched");
+    expect(flagTitle({ may_be_assessed: ["Aus bus"] })).toContain("Not Evaluated, may be assessed");
   });
 });

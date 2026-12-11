@@ -84,7 +84,7 @@ function CategoryBadge({ code, small }: { code: string; small?: boolean }) {
  * species is in its category, and the credits go with it. Each tab carries the
  * website's structured data for it (habitats, countries, uses, parameters)
  * above the narrative. The website's External Data is left out; the species
- * row has GBIF, CITES and Catalogue of Life tabs of its own.
+ * row has GBIF, CITES and Taxonomy tabs of its own.
  */
 const NARRATIVE_FIELDS = [
   "rationale",

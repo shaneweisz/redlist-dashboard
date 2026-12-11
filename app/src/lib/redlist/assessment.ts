@@ -99,7 +99,8 @@ export interface RedListAssessment {
     scientific_name: string | null;
     authority: string | null;
     common_names: { name: string; language: string | null; main: boolean }[];
-    synonyms: string[];
+    /** The Red List's synonyms, each with its authority where the Red List gives one. */
+    synonyms: { name: string; authority: string | null }[];
     notes: string | null;
     ssc_groups: { name: string; url: string | null }[];
   } | null;

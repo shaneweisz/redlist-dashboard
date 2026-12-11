@@ -297,7 +297,7 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
     return () => { aborted = true; };
   }, [selectedSpeciesKey, pageRows, assessmentHistory, assessmentScope, setAssessmentHistory]);
 
-  // Lazily fetch CoL synonyms for the open species — only once the CoL tab is opened.
+  // Lazily fetch CoL synonyms for the open species — only once the Taxonomy tab is opened.
   // Keyed by the row key, which already encodes which id the lookup uses (`col-…` →
   // by CoL id, `sis-…` → resolved server-side through assessment_link).
   useEffect(() => {

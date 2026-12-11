@@ -4,7 +4,7 @@ import React from "react";
 import TaxaIcon from "@/components/TaxaIcon";
 import PhotoCredit from "@/components/PhotoCredit";
 
-import { MatchFlag } from "@/components/redlist/revision-tooltips";
+import { MatchFlag } from "@/components/redlist/MatchFlag";
 import { type Species } from "@/lib/dashboard/values";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { useSpeciesColumns } from "@/components/dashboard/species-columns";
@@ -16,7 +16,7 @@ export function SpeciesRow({ s }: { s: Species }) {
   const {
     dragOverSpecies, draggedSpecies, handleDragEnd,
     handleDragLeave, handleDragOver, handleDragStart, handleDrop, pinnedSet,
-    selectedMatch, selectedSpeciesKey, setSelectedSpeciesKey, showOnlyStarred,
+    selectedSpeciesKey, setSelectedSpeciesKey, showOnlyStarred,
     speciesDetails, togglePinned,
   } = useDashboard();
   const speciesKey = s.species_key;
@@ -90,11 +90,11 @@ export function SpeciesRow({ s }: { s: Species }) {
           )}
           <div className="min-w-0">
             {/* The row has no room beside its count, so the match flag
-                (opt-in, once a Catalogue of Life match bar is chosen)
-                follows the name. */}
+                follows the name: on whenever the count may be off, and a
+                click opens the species on its Taxonomy tab. */}
             <span className="flex items-center min-w-0">
               <span className="italic font-medium text-zinc-900 dark:text-zinc-100 text-xs md:text-sm truncate">{s.scientific_name}</span>
-              {selectedMatch.size > 0 && <span className="shrink-0" onClick={(e) => e.stopPropagation()}><MatchFlag s={s} /></span>}
+              <MatchFlag s={s} onOpen={() => setSelectedSpeciesKey(speciesKey, { tab: "col" })} />
             </span>
             {s.common_name && (
               <div className="text-zinc-500 dark:text-zinc-400 text-[13px] truncate">

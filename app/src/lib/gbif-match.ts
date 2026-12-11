@@ -181,3 +181,23 @@ export function migrateMatchKeys(match: Iterable<string>, colReasons: Iterable<s
 
 /** A CoL record in the release the sync linked against (ChecklistBank). */
 export const checklistBankUrl = (datasetKey: string, id: string) => `https://www.checklistbank.org/dataset/${datasetKey}/taxon/${encodeURIComponent(id)}`;
+
+/** The ⚑'s one-line title: its doubts, by label ("Flagged match" when none is named). */
+export function flagTitle(s: SpeciesMatch): string {
+  const labels = (s.match_doubt_keys ?? []).map(matchLabel);
+  if (!labels.length) labels.push(s.may_be_assessed?.length ? matchLabel("ne_candidate") : s.count_note === "flagged" ? matchLabel("f_synonyms_only") : "Flagged match");
+  return `⚑ ${labels.join(" · ")}. Click for how the GBIF count is made.`;
+}
+
+/**
+ * The sync's match_note as a reader sees it, beside the table of CoL records it
+ * is about: the CoL ids in brackets go (each record in the table links to its
+ * own), and so does "Also counts records under …", which the table lists.
+ */
+export function readerNote(note: string | null | undefined, recordsShown: boolean): string | null {
+  if (!note) return null;
+  let t = note.replace(/\s*\[[A-Za-z0-9]+\]/g, "");
+  if (recordsShown) t = t.replace(/\s*Also counts records under [^]*$/, "");
+  t = t.trim();
+  return t || null;
+}

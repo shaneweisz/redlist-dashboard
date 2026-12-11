@@ -15,7 +15,7 @@ export interface RedListSpecies {
    */
   species_key: string;
   sis_taxon_id: number | null;
-  col_id?: string | null; // CoL id (on NE rows); used for the detail panel's synonyms/CoL tab
+  col_id?: string | null; // CoL id (on NE rows); used for the detail panel's Taxonomy tab
   assessment_id: number | null;
   scientific_name: string;
   common_name: string | null;

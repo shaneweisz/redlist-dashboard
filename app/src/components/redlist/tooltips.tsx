@@ -1,127 +1,51 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
-// Quick hover tooltip using portal
-export function HoverTooltip({ children, text }: { children: React.ReactNode; text: string }) {
-  const [isHovered, setIsHovered] = useState(false);
-  const [position, setPosition] = useState({ top: 0, left: 0 });
-  const triggerRef = useRef<HTMLSpanElement>(null);
+/** Room kept between a tooltip and the window's edge, and between it and its trigger. */
+const EDGE = 8;
+const GAP = 8;
 
-  useEffect(() => {
-    if (isHovered && triggerRef.current) {
-      const rect = triggerRef.current.getBoundingClientRect();
-      setPosition({
-        top: rect.top - 8,
-        left: rect.left + rect.width / 2,
-      });
-    }
-  }, [isHovered]);
+/**
+ * A quick hover tooltip, in a portal so no pane's overflow clips it. It opens
+ * above its trigger, centred, and stays inside the window: it flips below when
+ * there's no room above, and slides sideways rather than run off an edge (the
+ * charts' column sits at the window's left, its info icons near it).
+ */
+export function HoverTooltip({ children, text }: { children: React.ReactNode; text: React.ReactNode }) {
+  const [anchor, setAnchor] = useState<DOMRect | null>(null);
+  const [place, setPlace] = useState<{ top: number; left: number } | null>(null);
+  const triggerRef = useRef<HTMLSpanElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+
+  // Placed once the panel is drawn (hidden), from its measured size.
+  useLayoutEffect(() => {
+    const panel = panelRef.current;
+    if (!anchor || !panel) { setPlace(null); return; }
+    const { width, height } = panel.getBoundingClientRect();
+    const above = anchor.top - GAP - height;
+    const top = above >= EDGE ? above : Math.min(anchor.bottom + GAP, window.innerHeight - EDGE - height);
+    const centred = anchor.left + anchor.width / 2 - width / 2;
+    const left = Math.max(EDGE, Math.min(centred, window.innerWidth - EDGE - width));
+    setPlace({ top: Math.max(EDGE, top), left });
+  }, [anchor]);
 
   return (
     <span
       ref={triggerRef}
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => setIsHovered(false)}
+      onMouseEnter={() => setAnchor(triggerRef.current?.getBoundingClientRect() ?? null)}
+      onMouseLeave={() => setAnchor(null)}
     >
       {children}
-      {isHovered && typeof document !== 'undefined' && createPortal(
+      {anchor && typeof document !== "undefined" && createPortal(
         <div
-          className="fixed z-[99999] px-2 py-1 text-xs bg-zinc-800 text-zinc-200 rounded shadow-lg max-w-[250px] text-center"
-          style={{
-            top: position.top,
-            left: position.left,
-            transform: 'translateX(-50%) translateY(-100%)',
-          }}
+          ref={panelRef}
+          role="tooltip"
+          className="fixed z-[99999] px-2 py-1 text-xs bg-zinc-800 text-zinc-200 rounded shadow-lg max-w-[280px] text-center pointer-events-none"
+          style={{ top: place?.top ?? 0, left: place?.left ?? 0, visibility: place ? "visible" : "hidden" }}
         >
           {text}
-        </div>,
-        document.body
-      )}
-    </span>
-  );
-}
-
-// A HoverTooltip you can move the pointer INTO — so its content can be read at
-// leisure, selected and copied, and so links inside it are clickable. HoverTooltip closes the moment the pointer
-// leaves the trigger, which makes the gap between trigger and panel
-// uncrossable; this keeps the panel open while the pointer is over either, with
-// a short grace period covering the transit. Separate from HoverTooltip rather
-// than replacing it: this one costs a timer and a second set of handlers per
-// instance, and the ~40 plain tooltips (icons, badges, column headers) hold
-// nothing worth selecting.
-/** How long the panel will wait for `prepare` before opening regardless. Long
- *  enough for a warm ChecklistBank call (~90ms) plus slack, short enough that a
- *  slow or dead one never holds the tooltip hostage. */
-const PREPARE_MAX_WAIT_MS = 400;
-
-export function SelectableHoverTooltip({ children, content, prepare }: {
-  children: React.ReactNode;
-  content: React.ReactNode;
-  /** Warm anything the panel needs before it opens, so nothing lands late and
-   *  reflows it. Bounded by PREPARE_MAX_WAIT_MS; failure is not a blocker. */
-  prepare?: () => Promise<unknown>;
-}) {
-  const [isOpen, setIsOpen] = useState(false);
-  const [position, setPosition] = useState({ top: 0, left: 0, maxHeight: 0 });
-  const triggerRef = useRef<HTMLSpanElement>(null);
-  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  // Bumped on every enter/leave so a resolving prepare() from an earlier hover
-  // can't open a panel the pointer has already left.
-  const hoverToken = useRef(0);
-
-  const open = () => {
-    if (closeTimer.current) clearTimeout(closeTimer.current);
-    if (triggerRef.current) {
-      const rect = triggerRef.current.getBoundingClientRect();
-      // The panel grows upward from the trigger, so its ceiling is the room above
-      // it. Paging keeps content bounded, but a full page opened from a row near
-      // the top of the viewport can still outgrow that — clamp so it can never
-      // render off-screen.
-      setPosition({ top: rect.top - 6, left: rect.left + rect.width / 2, maxHeight: Math.max(140, rect.top - 16) });
-    }
-    setIsOpen(true);
-  };
-
-  const enter = () => {
-    const token = ++hoverToken.current;
-    if (!prepare || isOpen) { open(); return; }
-    // Position now (the trigger's box is what it is), but hold the reveal until
-    // the panel's content is settled — otherwise the provenance block lands a
-    // beat later and shoves everything taller under the pointer.
-    let done = false;
-    const reveal = () => {
-      if (done || hoverToken.current !== token) return;
-      done = true;
-      open();
-    };
-    void prepare().then(reveal, reveal);
-    setTimeout(reveal, PREPARE_MAX_WAIT_MS);
-  };
-
-  // Grace period, not an immediate close: the pointer has to cross a few px of
-  // dead space to reach the panel, and every one of those frames is a mouseleave.
-  const scheduleClose = () => {
-    hoverToken.current++;
-    if (closeTimer.current) clearTimeout(closeTimer.current);
-    closeTimer.current = setTimeout(() => setIsOpen(false), 220);
-  };
-  useEffect(() => () => { if (closeTimer.current) clearTimeout(closeTimer.current); }, []);
-
-  return (
-    <span ref={triggerRef} onMouseEnter={enter} onMouseLeave={scheduleClose}>
-      {children}
-      {isOpen && typeof document !== "undefined" && createPortal(
-        <div
-          role="tooltip"
-          onMouseEnter={open}
-          onMouseLeave={scheduleClose}
-          className="fixed z-[99999] px-2 py-1.5 text-xs leading-relaxed bg-zinc-800 text-zinc-200 rounded shadow-lg max-w-[400px] text-left select-text cursor-text overflow-y-auto overscroll-contain"
-          style={{ top: position.top, left: position.left, maxHeight: position.maxHeight, transform: "translateX(-50%) translateY(-100%)" }}
-        >
-          {content}
         </div>,
         document.body
       )}

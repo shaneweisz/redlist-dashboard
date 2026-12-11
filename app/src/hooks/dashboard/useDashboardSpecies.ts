@@ -334,13 +334,15 @@ export function useDashboardSpecies(input: DashboardFiltersState) {
   const autoColSwitchedRef = useRef(false);
 
   // Wrap setters to sync with URL
-  const setSelectedSpeciesKey = useCallback((key: string | null, opts?: { replace?: boolean }) => {
+  // `tab`: open it on that tab (the ⚑ opens Taxonomy), not GBIF's.
+  const setSelectedSpeciesKey = useCallback((key: string | null, opts?: { replace?: boolean; tab?: DetailTab }) => {
+    const tab = opts?.tab ?? "gbif";
     setSelectedSpeciesKeyRaw(key);
-    setSpeciesParam(key, "gbif", opts?.replace === true);
+    setSpeciesParam(key, tab, opts?.replace === true);
     if (key != null) {
-      setActiveDetailTabRaw("gbif");
-      setVisitedTabs(new Set(["gbif"]));
-      manualTabSelectionRef.current = false;
+      setActiveDetailTabRaw(tab);
+      setVisitedTabs(new Set([tab]));
+      manualTabSelectionRef.current = tab !== "gbif";
       autoColSwitchedRef.current = false;
     }
   }, [setSpeciesParam]);
@@ -359,7 +361,7 @@ export function useDashboardSpecies(input: DashboardFiltersState) {
   }, [setTabParam]);
 
   // When the occurrence tab (GBIF + iNat) reports no records for a not-evaluated
-  // species, fall back to the Catalogue of Life tab — unless the user has already
+  // species, fall back to the Taxonomy tab — unless the user has already
   // navigated to a tab themselves.
   const handleOccurrenceEmpty = useCallback(() => {
     if (manualTabSelectionRef.current || autoColSwitchedRef.current) return;
