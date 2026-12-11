@@ -1,5 +1,5 @@
 /**
- * The publish gate (scripts/sync/publish.ts): a build is uploaded only if the
+ * The publish gate (scripts/sync/upload-data-to-r2.ts, used by publish.ts too): a build is uploaded only if the
  * run that last wrote its sync.json passed.
  */
 import { describe, it, expect } from "vitest";

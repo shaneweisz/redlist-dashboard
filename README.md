@@ -199,6 +199,8 @@ The data lives in a private R2 bucket rather than in the repo, so the first step
 | `npm run build-species-lists` / `build-search-shards` / `build-tree-children` | build | Each pre-built set on its own |
 | `npm run sync` | sync | Build and check a data release from the inputs |
 | `npm run sync:publish` | sync | Copy the build into `app/data/sync/`, upload it, bump `app/latest-sync.txt` |
+| `npm run sync:preflight` | sync | Check this machine has everything a sync needs (`npm run sync` runs it first) |
+| `npm run sync:pins` | sync | Print the variables that pin a sync's inputs to an earlier sync's |
 | `npm run sync:compare` | sync | Compare a data directory with the sync production serves |
 | `npm run sync:trace -- "<species>"` | sync | Why one species is linked as it is, and what its count is made of |
 | `npm run sync:select` | sync | Print every species' selection from the build |

@@ -57,6 +57,7 @@ import { buildRegionalAssessed } from "./precomputed/regional-assessed";
 import { askMatcher } from "./link/matches";
 import { buildLink } from "./link/assessment-link";
 import { runDbt, exportDbtTables } from "./dbt";
+import { assertPreflight } from "./preflight";
 import { buildColRevisions } from "./precomputed/col-revisions";
 import { buildSummaries } from "./precomputed/summaries";
 import { buildColTaxonIds } from "./precomputed/col-taxon-ids";
@@ -82,6 +83,8 @@ export async function sync(opts: { from?: Stage; skipCompare?: boolean; baseline
   const from = STAGES.indexOf(opts.from ?? "sources");
   if (from < 0) throw new Error(`sync: --from takes one of ${STAGES.join(", ")}`);
   const runs = (stage: Stage) => STAGES.indexOf(stage) >= from;
+  // Before the build is emptied: everything the run needs, every problem at once.
+  await assertPreflight({ compare: !opts.skipCompare });
 
   // A full run starts the build empty. publish/ is exactly what gets uploaded,
   // so a file only an older version wrote would otherwise be published with every
@@ -115,7 +118,9 @@ export async function sync(opts: { from?: Stage; skipCompare?: boolean; baseline
   if (newestOpenAlex && newestOpenAlex > openalex.release) {
     console.log(`   OpenAlex ${newestOpenAlex} is out; this sync counts ${openalex.release}. Read it with npm run sync:openalex (days).`);
   }
-  manifest.literature = { openalex: openalex.release, openalex_newest: newestOpenAlex, bhl: bhl.month };
+  // bhl_export is the cache folder BHL_EXPORT takes (npm run sync:pins).
+  manifest.literature = { openalex: openalex.release, openalex_newest: newestOpenAlex, bhl: bhl.month,
+    bhl_export: bhl.version.replace(/:/g, "-") };
   manifest.col = { xr: col.xr, checklist: col.checklist };
   manifest.gbif = { snapshot: snapshot.snapshot, citation: snapshot.citation, sourceRows: snapshot.sourceRows };
   manifest.inat = path.basename(path.dirname(inat.species));
