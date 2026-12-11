@@ -52,7 +52,7 @@ beforeAll(async () => {
       NULL::VARCHAR AS contributors, NULL::VARCHAR AS institutions, name AS scientific_name, NULL::VARCHAR AS authority,
       NULL::VARCHAR AS common_name, 'ANIMALIA' AS kingdom_name, 'CHORDATA' AS phylum_name, 'AVES' AS class_name,
       'ACCIPITRIFORMES' AS order_name, 'ACCIPITRIDAE' AS family, 'birds' AS taxon_group,
-      []::STRUCT(name VARCHAR, status VARCHAR, authors VARCHAR[])[] AS synonyms
+      []::STRUCT(name VARCHAR, status VARCHAR, authors VARCHAR[])[] AS synonyms, NULL::VARCHAR AS taxonomic_notes
     FROM (VALUES (1, '2025-04-15', 'Accipiter one'), (2, '2026-12-02', 'Accipiter two'), (3, '2025-01-01', 'Accipiter four'))
       t(sis, d, name)`, T.assessments);
 

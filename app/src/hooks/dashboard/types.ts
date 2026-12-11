@@ -1,9 +1,7 @@
 import type React from "react";
 
-// The Taxonomy tab's lookup for the open species: its CoL record and taxonomic notes, fetched lazily.
+// The Taxonomy tab's lookup for a Not Evaluated species: its CoL record's authorship (an assessed row carries its own), fetched lazily.
 export type SynInfo = { col_id: string | null; accepted_name: string | null; accepted_authorship: string | null;
-  /** Assessed species: its taxonomic notes, from the release's narratives. */
-  notes?: string | null;
   /** The lookup failed: say so rather than wait on it. */
   failed?: boolean };
 

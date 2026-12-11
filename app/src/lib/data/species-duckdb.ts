@@ -163,6 +163,7 @@ const ASSESSED_SELECT = `
   gbif_all_records_count, gbif_all_records_since_assessment, count_note,
   openalex_works, bhl_works, openalex_works_since_assessment, bhl_works_since_assessment,
   match_case, match_doubts, match_other_names, match_records, match_note, redlist_authority, redlist_synonyms,
+  taxonomic_notes, col_name, col_authorship,
   systems, growth_forms, movement_pattern, possibly_extinct, possibly_extinct_in_the_wild,
   criteria, threat_codes, habitat_codes, latest_assessors, latest_reviewers, latest_facilitators,
   latest_contributors, latest_institutions,
@@ -242,6 +243,10 @@ export function toSpeciesRow(r: Record<string, unknown>) {
     // The Red List's names, for every species, so the Taxonomy tab shows them at once (empty left out).
     ...(r.redlist_authority ? { redlist_authority: String(r.redlist_authority) } : {}),
     ...(r.redlist_synonyms ? { redlist_synonyms: parseRedListSynonyms(r.redlist_synonyms) } : {}),
+    // The rest of the Taxonomy tab, so it opens with no lookup: the notes, and a plain match's CoL record.
+    ...(r.taxonomic_notes ? { taxonomic_notes: String(r.taxonomic_notes) } : {}),
+    ...(r.col_name ? { col_name: String(r.col_name) } : {}),
+    ...(r.col_authorship ? { col_authorship: String(r.col_authorship) } : {}),
     // The sync's sentences on a match that isn't plain: the Taxonomy tab's account.
     ...(r.match_note ? { match_note: String(r.match_note) } : {}),
     // Latest (most recent) assessment's credits, denormalized into
@@ -894,8 +899,6 @@ export interface SpeciesSynonyms {
   col_id: string | null;
   accepted_name: string | null;
   accepted_authorship: string | null;
-  /** Assessed species: its taxonomic notes, from the release's narratives. */
-  notes?: string | null;
 }
 
 // Synonyms (+ accepted name/authorship) for one species, for the detail panel's Taxonomy tab.
@@ -1129,29 +1132,11 @@ function yearOf(date: string | null): number | null {
   return Number.isFinite(y) ? y : null;
 }
 
-/** An assessed species' global assessment, for its taxonomic notes in the release's narratives. */
-export async function getAssessmentId(sis: number): Promise<number | null> {
+export async function getColRecord(col: string): Promise<SpeciesSynonyms> {
   const conn = await getConn();
   const r = (await conn.runAndReadAll(
-    `SELECT assessment_id FROM read_parquet('${parquetUri("assessed.parquet")}') WHERE id = $id LIMIT 1`, { id: sis })).getRowObjects();
-  return r.length ? num(r[0].assessment_id) : null;
-}
-
-export async function getColRecord(opts: { col?: string | null; sis?: number | null }): Promise<SpeciesSynonyms> {
-  const conn = await getConn();
-  let colId = opts.col ?? null;
-  if (!colId && opts.sis != null) {
-    // The taxon an assessed species is in CoL (assessment_link's col_taxon_id).
-    const r = (await conn.runAndReadAll(
-      `SELECT coalesce(col_taxon_id, col_species_id) AS col_taxon_id FROM read_parquet('${parquetUri("assessment_link.parquet")}')
-       WHERE role = 'primary' AND sis_taxon_id = $id AND col_species_id IS NOT NULL`,
-      { id: opts.sis })).getRowObjects();
-    colId = r.length ? String(r[0].col_taxon_id) : null;
-  }
-  if (!colId) return { col_id: null, accepted_name: null, accepted_authorship: null };
-  const r = (await conn.runAndReadAll(
-    `SELECT scientific_name, authorship FROM read_parquet('${parquetUri("taxa.parquet")}') WHERE col_id = $c LIMIT 1`, { c: colId })).getRowObjects();
-  return { col_id: colId, accepted_name: r.length ? String(r[0].scientific_name ?? "") : null,
+    `SELECT scientific_name, authorship FROM read_parquet('${parquetUri("taxa.parquet")}') WHERE col_id = $c LIMIT 1`, { c: col })).getRowObjects();
+  return { col_id: col, accepted_name: r.length ? String(r[0].scientific_name ?? "") : null,
     accepted_authorship: r.length ? (r[0].authorship as string) ?? null : null };
 }
 

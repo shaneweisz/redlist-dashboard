@@ -68,6 +68,11 @@ export interface RedListSpecies {
   /** The Red List's authority and the synonyms the link was made from, each with its authors (assessed rows; left out when empty). */
   redlist_authority?: string | null;
   redlist_synonyms?: { name: string; authority: string | null }[];
+  /** The latest assessment's taxonomic notes (assessed rows; left out when none). */
+  taxonomic_notes?: string;
+  /** A plain match's CoL record: its name where CoL spells it otherwise, and its authorship. */
+  col_name?: string;
+  col_authorship?: string;
   /** NE rows: the assessed species with a doubt it may be (flagged). */
   may_be_assessed?: string[];
   /** NE rows: assessed species whose part-of records lie under it, or whose name it holds: "<name> (part of | same name)". A note, not a flag. */

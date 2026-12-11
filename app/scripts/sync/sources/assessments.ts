@@ -23,6 +23,8 @@
  *   taxon_group         the Table 1a group, from IUCN's lineage
  *   synonyms            IUCN's synonyms: [{name, status, authors}], authors the
  *                       distinct non-empty species_author of the rows with that name
+ *   taxonomic_notes     the assessment's taxonomic notes as plain text (null when
+ *                       none), stripped of HTML as the narratives are
  *
  * Decisions:
  *   - Global assessments only, not suppressed, of the species' current taxon
@@ -47,6 +49,8 @@ import { TAXA_DEFINITIONS } from "../../lib/taxa";
 import { REDLIST_RELEASE_DATABASE } from "../../../src/config/redlist-release";
 import { output } from "../paths";
 import { lit, openDuckDB } from "../sql";
+import { plainText } from "../../narratives/build-narratives";
+import * as fs from "fs";
 
 /** The Red List database a sync reads unless DB_NAME says otherwise: the release src/config/redlist-release.ts names. */
 export const REDLIST_DB = process.env.DB_NAME ?? REDLIST_RELEASE_DATABASE;
@@ -241,6 +245,21 @@ export async function buildAssessments(assessmentsFile: string, scope: Assessmen
     throw new Error(`assessments: species outside exactly one Table 1a group:\n${lines.join("\n")}`);
   }
 
+  // Taxonomic notes, stored as HTML: stripped here with the narratives' own
+  // plainText, so the two read the same. Latest assessments only: the lists show no older notes.
+  const notesHtml = (await conn.runAndReadAll(`SELECT * FROM ${pg(`
+    SELECT d.assessment_id, d.taxonomic_notes FROM assessment_documentations d
+    JOIN assessments a ON a.id = d.assessment_id
+    WHERE a.latest AND d.taxonomic_notes IS NOT NULL AND trim(d.taxonomic_notes) <> ''`)}
+    WHERE assessment_id IN (SELECT assessment_id FROM assessment)`)).getRowObjects();
+  const notesFile = `${out}.notes.jsonl`;
+  fs.writeFileSync(notesFile, notesHtml.map((r) => ({ assessment_id: Number(r.assessment_id), text: plainText(String(r.taxonomic_notes)) }))
+    .filter((r) => r.text).map((r) => JSON.stringify(r)).join("\n") + "\n");
+  // An assessment can have more than one documentation row (275869011 has two): one note each, the distinct texts joined.
+  await conn.run(`CREATE OR REPLACE TEMP TABLE notes AS SELECT assessment_id, string_agg(DISTINCT text, '\n\n') AS text
+    FROM read_json(${lit(notesFile)}, format = 'newline_delimited', columns = {assessment_id: 'BIGINT', text: 'VARCHAR'}) GROUP BY 1`);
+  fs.rmSync(notesFile);
+
   // Dotted codes sort numerically ("1.2" before "1.10"); a habitat tuple's
   // suffix breaks ties.
   const sortCodes = (col: string) => `CASE WHEN ${col} IS NULL THEN NULL ELSE (
@@ -267,11 +286,13 @@ export async function buildAssessments(assessmentsFile: string, scope: Assessmen
              '&amp;', '&'), '&lt;', '<'), '&gt;', '>'), '&quot;', '"'), '&#39;', ''''), '&apos;', '''') AS authority,
            sp.common_name, sp.kingdom_name, sp.phylum_name, sp.class_name, sp.order_name, sp.family,
            sp.taxon_group,
-           coalesce(syn.synonyms, []) AS synonyms
+           coalesce(syn.synonyms, []) AS synonyms,
+           notes.text AS taxonomic_notes
     FROM assessment a
     JOIN species sp USING (sis_taxon_id)
     LEFT JOIN assessment_lists l USING (assessment_id)
     LEFT JOIN synonyms syn USING (sis_taxon_id)
+    LEFT JOIN notes USING (assessment_id)
     ORDER BY ${regional ? "a.region, " : ""}a.sis_taxon_id, a.year_published DESC, a.assessment_id DESC
   ) TO ${lit(out)} (FORMAT parquet, COMPRESSION zstd)`);
   const [s] = (await conn.runAndReadAll(`SELECT count(*) AS n, count(*) FILTER (is_latest) AS latest,

@@ -30,8 +30,11 @@
  *                            synonyms: binomials one species claims, so no
  *                            infraspecific names), each with its authors
  *                            (JSON: name, authority, the authors '; '-joined or
- *                            null); NULL when none. The Taxonomy tab puts each
- *                            beside the CoL record it leads to
+ *                            null); NULL when none
+ *   taxonomic_notes          the latest assessment's taxonomic notes, plain text
+ *   col_name, col_authorship a plain match's CoL record (no match_records): its
+ *                            name only where CoL spells it otherwise, and its
+ *                            authorship; the Taxonomy tab shows both with no lookup
  *   match_other_names        how many other CoL names' records count for it too
  *                            (covered rows that count), 0 when none
  *   match_case               how CoL holds it, in one word, from the link's primary
@@ -116,6 +119,11 @@ SELECT latest.sis_taxon_id AS id, latest.scientific_name,
        link.doubts AS match_doubts, link.match_note, mr.records AS match_records,
        -- The Red List's names as the link read them, for every species: the Taxonomy tab's left column.
        latest.authority AS redlist_authority,
+       latest.taxonomic_notes,
+       -- A plain match lists no records: the one it counts through, by name (only where CoL spells it
+       -- otherwise) and authorship, so the Taxonomy tab needs no lookup.
+       CASE WHEN mr.sis IS NULL AND colrec.scientific_name <> latest.scientific_name THEN colrec.scientific_name END AS col_name,
+       CASE WHEN mr.sis IS NULL THEN colrec.authorship END AS col_authorship,
        CASE WHEN len(latest.synonyms) > 0 THEN to_json([{'name': regexp_replace(trim(x.name), '\s+', ' ', 'g'),
          'authority': nullif(array_to_string(x.authors, '; '), '')} FOR x IN latest.synonyms])::VARCHAR END AS redlist_synonyms,
        coalesce(other.n, 0)::INTEGER AS match_other_names,
@@ -149,6 +157,7 @@ LEFT JOIN {{ ref('paper_counts') }} {{ src }} ON {{ src }}.source = '{{ src }}' 
 {%- endfor %}
 LEFT JOIN {{ source('link', 'assessment_link') }} link ON link.sis_taxon_id = latest.sis_taxon_id AND link.role = 'primary'
 LEFT JOIN match_records mr ON mr.sis = latest.sis_taxon_id
+LEFT JOIN {{ source('sources', 'taxa') }} colrec ON colrec.col_id = gbif.gbif_species_key
 LEFT JOIN (SELECT sis_taxon_id, count(*) AS n FROM {{ source('link', 'assessment_link') }} WHERE role = 'covered' AND counted GROUP BY 1) other
   ON other.sis_taxon_id = latest.sis_taxon_id
 LEFT JOIN (SELECT sis_taxon_id, count(*) AS n FROM {{ ref('assessment_history') }} GROUP BY 1) history

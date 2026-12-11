@@ -603,16 +603,6 @@ export async function searchNarratives(opts: {
   };
 }
 
-/** One assessment's taxonomic notes, as plain text; null when it has none or isn't in this release's narratives. */
-export async function getTaxonomicNotes(assessmentId: number): Promise<string | null> {
-  const conn = await getConn();
-  const rows = (await conn.runAndReadAll(
-    `SELECT taxonomic_notes FROM read_parquet(${lit(narrativeUri("narratives.parquet"))}) WHERE assessment_id = ${Math.trunc(assessmentId)}`
-  )).getRowObjects() as unknown as { taxonomic_notes: string | null }[];
-  const t = rows[0]?.taxonomic_notes;
-  return t ? String(t) : null;
-}
-
 /** One assessment's narratives, for a reader who wants the rest of the section. */
 export async function getNarrative(assessmentId: number): Promise<{
   assessment_id: number;
