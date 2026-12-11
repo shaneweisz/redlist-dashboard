@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import { literatureColumnNote } from "@/lib/literature";
 import { DATA_VERSIONS } from "@/lib/data/data-versions";
 import { LuChevronLeft, LuChevronRight } from "react-icons/lu";
@@ -23,7 +23,7 @@ import { SpeciesRow } from "@/components/dashboard/SpeciesRow";
 export function SpeciesTable() {
   const {
     PAGE_SIZE, assessedSpecies, assessmentScope, currentPage,
-    gbifRecordMode, handleSearch, handleSort, isNewAssessments, listWide, pageSize, paginatedSpecies,
+    gbifRecordMode, handleSearch, handleSort, isNewAssessments, listWide, paginatedSpecies, rowsChoice, setFitRows,
     pinnedSpecies, searchFilter, setCurrentPage, setGbifRecordMode, setPageSize, setShowOnlyStarred,
     showOnlyStarred, singleSpeciesPreview, sortDirection, sortDirection2,
     sortField, sortField2, speciesLoading, totalFiltered, totalPages,
@@ -56,6 +56,26 @@ export function SpeciesTable() {
   // measured from the global assessment's date.
   const showNew = !assessmentScope;
   const perGroup = showNew ? 2 : 1;
+  // Rows: Fit counts the whole rows the list's pane shows under its heading,
+  // again whenever the pane or its heading (the wide list's has two rows)
+  // changes height.
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const hasRows = paginatedSpecies.length > 0;
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const measure = () => {
+      const head = el.querySelector("thead")?.getBoundingClientRect().height ?? 0;
+      const row = el.querySelector("tbody tr[data-species-row]")?.getBoundingClientRect().height || 53;
+      setFitRows(Math.max(5, Math.floor((el.clientHeight - head) / row)));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    const head = el.querySelector("thead");
+    if (head) ro.observe(head);
+    return () => ro.disconnect();
+  }, [setFitRows, wide, hasRows]);
   const columns = wide ? 8 + 3 * perGroup : isNewAssessments ? 6 : 5;
   // The wide list's three groups, each its total and since the assessment.
   const groups: { label: string; title: string; total: SortField; fresh: SortField }[] = [
@@ -69,7 +89,7 @@ export function SpeciesTable() {
   const TH = "py-1.5 cursor-pointer hover:text-zinc-900 dark:hover:text-zinc-100 whitespace-nowrap";
   return (
     <div className="h-full flex flex-col min-h-0">
-      <div data-species-scroll className={`flex-1 min-h-0 overflow-y-auto transition-opacity duration-150 ${speciesLoading && !singleSpeciesPreview ? "opacity-50" : ""}`}>
+      <div ref={scrollRef} data-species-scroll className={`flex-1 min-h-0 overflow-y-auto transition-opacity duration-150 ${speciesLoading && !singleSpeciesPreview ? "opacity-50" : ""}`}>
         {/* The table stays up while a list loads: its heading holds the
             name filter, which must keep its focus. */}
           <table className="w-full table-fixed text-sm">
@@ -214,8 +234,9 @@ export function SpeciesTable() {
           <div className="flex items-center justify-between gap-3 px-2 py-1.5 border-t border-zinc-100 dark:border-zinc-800/70">
             <label className="flex items-center gap-1">
               Rows
-              <select value={pageSize} onChange={(e) => { setPageSize(Number(e.target.value)); setCurrentPage(1); }}
+              <select value={rowsChoice} onChange={(e) => setPageSize(e.target.value === "fit" ? "fit" : Number(e.target.value))}
                 className="rounded border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-1 py-0.5 text-xs text-zinc-700 dark:text-zinc-200">
+                <option value="fit">Fit</option>
                 {[10, 25, 50, 100].map((n) => <option key={n} value={n}>{n}</option>)}
               </select>
             </label>
