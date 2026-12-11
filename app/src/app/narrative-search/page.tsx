@@ -8,7 +8,7 @@
  * A threat with no IUCN code, a habitat named the way a field biologist names
  * it, a place — none of those are columns, and all of them are in the prose.
  *
- * A view of its own, reached from the home page's View selector, rather than a
+ * A view of its own, reached from the dashboard bar's view tabs, rather than a
  * card among the filters: it answers a different question from the dashboard's
  * (who mentions this, across everything) and it answers it in sentences, which
  * want the width and the room to be read.
@@ -127,7 +127,7 @@ export default function NarrativeSearchPage() {
   const top = useRef<HTMLDivElement>(null);
 
   // The group the page was opened on, if the link that reached it named one —
-  // the dashboard's View selector passes its current taxon selection through.
+  // the dashboard's view tabs pass its current taxon selection through.
   useEffect(() => {
     const token = new URLSearchParams(window.location.search).get("taxa")?.trim() ?? "";
     if (!token) return;

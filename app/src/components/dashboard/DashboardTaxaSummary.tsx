@@ -15,7 +15,7 @@ export function DashboardTaxaSummary({ fullTable = false, onReselect }: { fullTa
     hoverCountry, hoverTaxon, isNewAssessments, layoutMode, mapSortDirection, mapSortKey, mapViewMode,
     navigateToTaxonSubgroup, selectedCountries, selectedSubgroups, selectedTaxa, setAssessmentScope,
     setCountryLandingFailed, setLayoutMode, setMapSort, setMapViewMode, setSelectedRow,
-    skipClearOnTaxaChangeRef, toggleSubgroup, triageHoverOn, viewMode,
+    skipClearOnTaxaChangeRef, toggleSubgroup, triageHoverOn,
   } = useDashboard();
 
   // Country view landing page content — a promoted WorldMap (its own Map/List
@@ -117,7 +117,6 @@ export function DashboardTaxaSummary({ fullTable = false, onReselect }: { fullTa
       selectedTaxa={selectedTaxa}
       selectedSubgroups={selectedSubgroups}
       disableAllSpecies={isNewAssessments}
-      viewMode={viewMode}
       layoutMode={layoutMode}
       onLayoutModeChange={setLayoutMode}
       countryModeContent={countryModeContent}
