@@ -4,7 +4,7 @@ import { useState, useCallback, useEffect, useRef, useMemo } from "react";
 import { primeFilterBaseline, reportFilterUsage } from "@/lib/analytics/events";
 import { DEFAULT_GBIF_RECORD_MODE, type GbifRecordMode, GBIF_RANGE_KEYS, DEFAULT_GBIF_CHART_KEY, gbifKeyParts, type GbifRangeKey, type GbifRanges } from "@/lib/gbif-records";
 import {
-  parseParams, mergeParamsIntoSearch, clearedFilters, viewSwitchReset, filterKey, scopeAppliesTo, SPECIES_SCOPED_RESET,
+  parseParams, mergeParamsIntoSearch, clearedFilters, viewSwitchReset, filterKey, scopeAppliesTo, isScopeLayout, SPECIES_SCOPED_RESET,
   type FilterState, type ViewMode, type LayoutMode, type DetailTabParam, type MapSortKey, type ExactFilters,
   type SortField, type TriageGroup,
 } from "@/lib/filter-params";
@@ -244,6 +244,27 @@ export function useFilterParams() {
     [change]
   );
 
+  // The Country view with these countries picked (none: its map), from a
+  // taxon looked at in them: the breadcrumb's Countries and place crumbs.
+  // One history push, taxa and the place together.
+  const goToCountries = useCallback(
+    (countries: Set<string>) => {
+      fromPopstateRef.current = true;
+      change((prev) => ({
+        ...prev, ...clearedFilters(), countries, taxa: new Set<string>(), subgroups: new Set<string>(),
+        layoutMode: "country", originLayout: null, assessmentScope: null, ...SPECIES_SCOPED_RESET,
+      }), true);
+    },
+    [change]
+  );
+
+  // The same taxon everywhere: the place's countries and its memory go, the
+  // rest stays (the place crumb's ×).
+  const leavePlace = useCallback(
+    () => change((prev) => ({ ...prev, countries: new Set<string>(), originLayout: null }), true),
+    [change]
+  );
+
   // A view of different data rather than a filter, so Clear all keeps it (like layout).
   const setAssessmentScope = useCallback(
     (value: string | null) => change((prev) => {
@@ -374,8 +395,15 @@ export function useFilterParams() {
   // `keepSubgroups`: the sub-groups are where in the taxonomy the page is (a
   // family under its order), not a filter laid over it, for a caller whose
   // Clear all leaves the taxon alone.
+  // Countries picked on the Country view are where the reader is (the
+  // breadcrumb's place, see inPlace), not a filter of the taxon: clearing the
+  // filters, or the reset on a taxon change, keeps them.
   const clearAllFilters = useCallback(
-    (opts?: { push?: boolean; keepSubgroups?: boolean }) => change((prev) => ({ ...prev, ...clearedFilters(), ...(opts?.keepSubgroups ? { subgroups: prev.subgroups } : {}) }), !!opts?.push),
+    (opts?: { push?: boolean; keepSubgroups?: boolean }) => change((prev) => ({
+      ...prev, ...clearedFilters(),
+      ...(opts?.keepSubgroups ? { subgroups: prev.subgroups } : {}),
+      ...(isScopeLayout(prev.originLayout) ? { countries: prev.countries } : {}),
+    }), !!opts?.push),
     [change]
   );
 
@@ -457,6 +485,8 @@ export function useFilterParams() {
     exitLayoutModeForTaxon,
     returnToLayoutMode,
     enterCountryDrilldown,
+    goToCountries,
+    leavePlace,
     setSelectedTaxa,
     setSelectedSubgroups,
     setSelectedCategories,

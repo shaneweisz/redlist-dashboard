@@ -1,6 +1,7 @@
 "use client";
 
 import TaxaSummary from "@/components/redlist/TaxaSummary";
+import type { LayoutMode } from "@/hooks/useFilterParams";
 import { ALPHA2_TO_NAME } from "@/lib/countries";
 import { placeName } from "@/lib/fao-areas";
 import { Spinner, WorldMap } from "@/components/dashboard/parts";
@@ -8,9 +9,14 @@ import { useDashboard } from "@/components/dashboard/DashboardContext";
 
 /** The summary table of taxa, wired to the dashboard: the landing page and
  *  the Country view, and (`fullTable`) the breadcrumb's picker in the panes. */
-export function DashboardTaxaSummary({ fullTable = false, onReselect }: { fullTable?: boolean; onReselect?: () => void } = {}) {
+export function DashboardTaxaSummary({ fullTable = false, onReselect, layoutOverride }: {
+  fullTable?: boolean;
+  onReselect?: () => void;
+  /** Another layout of the table than the page's (the breadcrumb's picker for a Specialist Group). */
+  layoutOverride?: LayoutMode;
+} = {}) {
   const {
-    assessmentScope, countryLandingError, countryLandingStats, countryScope, enterCountryDrilldown,
+    assessmentScope, placeCountries, countryLandingError, countryLandingStats, countryScope, enterCountryDrilldown,
     gbifRecordMode, handleCountryDrilldown, handleCountryRemove, handleRegionsChange, handleToggleTaxon,
     hoverCountry, hoverTaxon, isNewAssessments, layoutMode, mapSortDirection, mapSortKey, mapViewMode,
     navigateToTaxonSubgroup, selectedCountries, selectedSubgroups, selectedTaxa, setAssessmentScope,
@@ -117,11 +123,12 @@ export function DashboardTaxaSummary({ fullTable = false, onReselect }: { fullTa
       selectedTaxa={selectedTaxa}
       selectedSubgroups={selectedSubgroups}
       disableAllSpecies={isNewAssessments}
-      layoutMode={layoutMode}
+      layoutMode={layoutOverride ?? layoutMode}
       onLayoutModeChange={setLayoutMode}
       countryModeContent={countryModeContent}
       countryPillsContent={countryPillsContent}
       countryScope={countryScope}
+      placeScoped={!!placeCountries}
       assessmentScope={assessmentScope}
       onAssessmentScopeChange={setAssessmentScope}
       onSelectedRow={setSelectedRow}

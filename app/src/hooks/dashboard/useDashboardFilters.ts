@@ -65,6 +65,8 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
     exitLayoutModeForTaxon,
     returnToLayoutMode,
     enterCountryDrilldown,
+    goToCountries,
+    leavePlace,
     selectedTaxa, setSelectedTaxa,
     selectedSubgroups, setSelectedSubgroups,
     selectedCategories, setSelectedCategories,
@@ -323,6 +325,10 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
     () => false,
   );
   const panesActive = selectedTaxa.size > 0 && !isScopeLayout(layoutMode);
+  /** The countries a taxon is looked at in, when it was reached from the
+   *  Country view with them picked: where the reader is (the breadcrumb's
+   *  place, the summary's counts), not one of the taxon's filters. */
+  const placeCountries = panesActive && isScopeLayout(originLayout) && selectedCountries.size > 0 ? selectedCountries : null;
   const panesSingle = panesActive && !panesFit;
   // Set, not a single string (like expandedCriteria below) — multi-selecting
   // two top-level threats (cmd-click) should show pills below BOTH, not just
@@ -551,7 +557,7 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
   };
 
   return {
-    panesActive, panesSingle, toggleSubgroup, clearAllFilters,
+    panesActive, panesSingle, placeCountries, goToCountries, leavePlace, originLayout, toggleSubgroup, clearAllFilters,
     viewMode, onViewModeChange, isNewAssessments, selectedRow, setSelectedRow, neNoteOpen, setNeNoteOpen,
     neNoteRef, taxonRank, dataAsOf, layoutMode, setLayoutMode, navigateToTaxonSubgroup,
     exitLayoutModeForTaxon, returnToLayoutMode, enterCountryDrilldown, selectedTaxa, setSelectedTaxa,

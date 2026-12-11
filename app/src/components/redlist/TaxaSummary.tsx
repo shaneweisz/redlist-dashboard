@@ -160,6 +160,9 @@ interface Props {
    * scopes this table's own fetches too. One country, a whole region, or an
    * arbitrary multi-select are all just "the current set of codes" here. */
   countryScope?: string[] | null;
+  /** The countries are where the reader is (a taxon reached from the Country
+   *  view): the table is scoped to them outside that view too. */
+  placeScoped?: boolean;
   /** Reports the selected row (id, display name, Red List assessed and Not
    * Evaluated counts) so RedListView can show it in the taxon header beside
    * its view toggle. null when there's no single selected row, or it hasn't
@@ -340,7 +343,7 @@ const COLUMN_LABELS: Record<ColumnId, string> = {
 // column's source instead; enable it to see both counts side by side.
 const DEFAULT_HIDDEN: ColumnId[] = ["colDescribed", "colNe", "gbifUnassessed", "totalGbifObs", "breakdown"];
 
-export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgroups, onToggleSubgroup, onNavigateToSubgroup, fullTable = false, onReselect, disableAllSpecies, layoutMode, onLayoutModeChange, countryModeContent, countryPillsContent, countryScope, onSelectedRow, onHoverTaxon, gbifRecordMode = DEFAULT_GBIF_RECORD_MODE, assessmentScope = null, onAssessmentScopeChange }: Props) {
+export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgroups, onToggleSubgroup, onNavigateToSubgroup, fullTable = false, onReselect, disableAllSpecies, layoutMode, onLayoutModeChange, countryModeContent, countryPillsContent, countryScope, placeScoped = false, onSelectedRow, onHoverTaxon, gbifRecordMode = DEFAULT_GBIF_RECORD_MODE, assessmentScope = null, onAssessmentScopeChange }: Props) {
   const [rawTaxa, setTaxa] = useState<TaxonSummary[]>([]);
   const taxa = useMemo(() => withGbifMode(rawTaxa, gbifRecordMode), [rawTaxa, gbifRecordMode]);
   const [loading, setLoading] = useState(true);
@@ -405,7 +408,9 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const [menuPos, setMenuPos] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
 
-  // Only actually scope this table's own data while in Country view —
+  // Only actually scope this table's own data while in Country view, or for a
+  // taxon reached from it (placeScoped: the countries are then where the
+  // reader is, in the breadcrumb, and the counts are theirs) —
   // countryScope is set from ANY country selection anywhere on the page (e.g.
   // the small map widget in an ordinary taxon view's own charts row), but this
   // table's numbers (fetchTaxa, ensureSubgroupData, Table 1a/SSC fetches, and
@@ -421,7 +426,7 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
   // parent re-render, not just when the actual selection changes; sorting also
   // means toggling two countries on in either order produces the same key (and
   // cache-friendly URL), not one per click order.
-  const countryPart = layoutMode === "country" && countryScope?.length ? [...countryScope].sort().join(",") : "";
+  const countryPart = (layoutMode === "country" || placeScoped) && countryScope?.length ? [...countryScope].sort().join(",") : "";
   // A region scope (lib/region-scope.ts) is scoped too: its numbers are computed
   // live from the region's assessments, and like a country they have no CoL or
   // GBIF-unassessed columns.
@@ -447,7 +452,7 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
   // country is picked, showing global data), since Described/GBIF/CoL columns
   // have no country dimension there either.
   // A region scope too: its % assessed would divide by the global described count.
-  const scopeStyleColumns = layoutMode === "country" || !!assessmentScope;
+  const scopeStyleColumns = layoutMode === "country" || !!assessmentScope || !!countryPart;
   // # Needs Updating's compact count + small bar is for Country View's narrower
   // table. A region scope keeps the full-width table but hides its other
   // columns, so there the column takes the freed width with the plain table's
@@ -1386,7 +1391,7 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
                 real chevron. */}
             {expandToggle(false, false)}
             <TaxaIcon taxonId={sg.id} size={isViewRoot ? 22 : 16} className="flex-shrink-0" style={{ color }} />
-            <span className={isViewRoot ? "font-medium text-sm md:text-base text-zinc-900 dark:text-zinc-100" : "text-sm text-zinc-700 dark:text-zinc-300"}>{sg.name}</span>
+            <span title={sg.name} className={isViewRoot ? "font-medium text-sm md:text-base text-zinc-900 dark:text-zinc-100" : "text-sm text-zinc-700 dark:text-zinc-300"}>{sg.name}</span>
           </div>
         </td>
         {isVisible("described") && (
@@ -1464,7 +1469,7 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
           <div className="flex items-center gap-2" style={{ paddingLeft: `${depth * 20}px` }}>
             {expandToggle(isExpandable(sg.id), expandedTaxa.has(sg.id), () => toggleExpand(sg.id))}
             <TaxaIcon taxonId={sg.id} size={18} className="flex-shrink-0" style={{ color: taxon.color }} />
-            <span className="font-medium text-sm md:text-base text-zinc-900 dark:text-zinc-100">{sg.name}</span>
+            <span title={sg.name} className="font-medium text-sm md:text-base text-zinc-900 dark:text-zinc-100">{sg.name}</span>
             {isLoadingSgSubs && (
               <svg className="animate-spin h-3 w-3 text-zinc-400" viewBox="0 0 24 24" fill="none">
                 <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
@@ -1559,7 +1564,7 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
             <div className="flex items-center gap-2" style={{ paddingLeft: `${(depth - 1) * 20}px` }}>
               {expandToggle(sgHasChildren, isSgExpanded, () => toggleExpand(sg.id))}
               <TaxaIcon taxonId={sg.id} size={depth === 1 ? 16 : 14} className="flex-shrink-0" style={{ color: parentColor, opacity: isSgSelected ? 1 : 0.6 }} />
-              <span className={`text-sm ${isSgSelected ? "font-medium text-violet-700 dark:text-violet-300" : "text-zinc-700 dark:text-zinc-300"}`}>{sg.name}</span>
+              <span title={sg.name} className={`text-sm ${isSgSelected ? "font-medium text-violet-700 dark:text-violet-300" : "text-zinc-700 dark:text-zinc-300"}`}>{sg.name}</span>
               {isLoadingSgSubs && (
                 <svg className="animate-spin h-3 w-3 text-zinc-400" viewBox="0 0 24 24" fill="none">
                   <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
@@ -1667,7 +1672,7 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
                   of them chosen, straight from the landing table. */}
               {expandToggle(hasSubgroups && taxon.available, isExpanded, () => toggleExpand(taxon.id))}
               <TaxaIcon taxonId={taxon.id} size={22} className="flex-shrink-0" style={{ color: taxon.color }} />
-              <span className="font-medium text-sm md:text-base text-zinc-900 dark:text-zinc-100">{taxon.name}</span>
+              <span title={taxon.name} className="font-medium text-sm md:text-base text-zinc-900 dark:text-zinc-100">{taxon.name}</span>
               {isLoadingSubs && (
                 <svg className="animate-spin h-3 w-3 text-zinc-400" viewBox="0 0 24 24" fill="none">
                   <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
@@ -1871,9 +1876,8 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
         footer's first line visible without scrolling. WorldMap's own root
         is already `h-full flex flex-col` for exactly this.
         Scoped: map moves into the left half of a 2-col grid, table into the
-        right half — grid's default align-items: stretch matches the map's
-        height to the table's own natural content height (no flex-1 needed
-        here), same as before this rework. The table's own scrollRef box
+        right half; the map has a set height (that of the unexpanded table)
+        and is sticky beside a taller one. The table's own scrollRef box
         below is zoomed down (zoom-[.75]) to compensate for the narrower
         (1/2, was 2/3) column. */}
     {countryMode && !countryPart && (
@@ -1886,7 +1890,11 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
       </div>
     )}
     <div data-country-content={countryMode && countryPart ? "" : undefined} className={countryMode ? (countryPart ? "grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4" : "hidden") : "contents"}>
-      {countryMode && !!countryPart && <div>{countryModeContent}</div>}
+      {/* The map keeps the height of the unexpanded table (it used to
+          stretch to the table's, so expanding a taxon left the map floating
+          in an empty card), and stays in view under the bar while an
+          expanded table scrolls. */}
+      {countryMode && !!countryPart && <div className="flex flex-col h-[20.5rem] lg:self-start lg:sticky lg:top-[4.5rem]">{countryModeContent}</div>}
       <div className={countryMode ? "min-w-0 flex flex-col h-full" : "contents"}>
         {/* No "country name atop the table" heading here anymore — a country
             scoped outside Country View now shows only as the normal removable
@@ -1921,7 +1929,13 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
           </div>
         )}
         <div ref={scrollRef} data-summary-table className={`relative bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl overflow-x-auto ${countryMode ? "flex-1 [zoom:.75]" : "mb-4"}`}>
-          <table className="w-full">
+          {/* Country view's table is a column beside the map: a deep
+              sub-group's long name ("Eulipotyphla (Hedgehogs, Shrews and
+              Relatives)") widened the sticky name column until the table
+              overflowed, and its auto-scroll to the right then hid
+              # Red List Assessed under that column. Long names are cut short
+              there instead (the full name is the row's title). */}
+          <table className={countryMode ? "w-full [&_tbody_td:first-child>div]:max-w-[12rem] [&_tbody_td:first-child>div>span]:min-w-0 [&_tbody_td:first-child>div>span]:truncate" : "w-full"}>
             {renderHead()}
         <tbody className="transition-opacity duration-200">
           {flatMode ? (

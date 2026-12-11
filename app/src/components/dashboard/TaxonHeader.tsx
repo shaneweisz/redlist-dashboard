@@ -21,7 +21,7 @@ import { useDashboard } from "@/components/dashboard/DashboardContext";
  *  larger and beside the title once the card's `@container` is 40rem wide. */
 export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
   const {
-    assessmentScope, isSingleSpecies, layoutMode, neNoteOpen, neNoteRef, onViewModeChange,
+    assessmentScope, placeCountries, isSingleSpecies, layoutMode, neNoteOpen, neNoteRef, onViewModeChange,
     resolveTaxonPhoto, selectedRow, selectedSubgroups, selectedTaxa, setNeNoteOpen, speciesListFetched,
     speciesLoading, taxonRank, urlSpecies, viewMode,
   } = useDashboard();
@@ -44,7 +44,9 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
       {([
         ["reassessments", "Species Assessed", selectedRow?.assessed],
         ["new-assessments", "Awaiting 1st Assessment", selectedRow?.notEvaluated],
-      ] as const).filter(([mode]) => !(assessmentScope && mode === "new-assessments")).map(([mode, label, count]) => {
+      // A region's or a place's species are its assessments' (species not
+      // yet assessed have no region or country): no Awaiting card there.
+      ] as const).filter(([mode]) => !((assessmentScope || placeCountries) && mode === "new-assessments")).map(([mode, label, count]) => {
         // A view with no species in it is not a way anywhere: its card is
         // not a button (aria-disabled rather than disabled, so the note on
         // the Awaiting card still opens). The view being shown stays as it is.
