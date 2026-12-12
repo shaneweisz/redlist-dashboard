@@ -475,11 +475,13 @@ export default function ExploreSpeciesPanel({
         )}
       </div>
 
-      <div ref={list} className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2">
+      {/* A container, so the cards' columns follow the panel's own width: it
+          is a column beside the map on a wide screen, not the window's width. */}
+      <div ref={list} className="@container min-h-0 flex-1 overflow-y-auto overscroll-contain p-2">
         {error && <p className="p-2 text-[12px] text-amber-700 dark:text-amber-400">{error}</p>}
 
         {loading && !error && (
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3" aria-hidden>
+          <div className="grid grid-cols-1 gap-2 @lg:grid-cols-2 @4xl:grid-cols-3" aria-hidden>
             {Array.from({ length: 6 }, (_, i) => (
               <div key={i} className="flex animate-pulse items-center gap-3 rounded-xl border border-zinc-200 bg-white p-2 dark:border-zinc-700 dark:bg-zinc-800">
                 <div className="h-14 w-14 rounded-lg bg-zinc-200 dark:bg-zinc-700" />
@@ -510,7 +512,7 @@ export default function ExploreSpeciesPanel({
                 )}
               </p>
             ) : (
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
+              <div className="grid grid-cols-1 gap-2 @lg:grid-cols-2 @4xl:grid-cols-3">
                 {shown.map((s) => (
                   <SpeciesCard
                     key={s.gbif_species_key}
