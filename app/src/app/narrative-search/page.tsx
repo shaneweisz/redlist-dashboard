@@ -16,8 +16,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FaChevronDown, FaChevronRight } from "react-icons/fa";
 import { ChartPager } from "@/components/redlist/chart-controls";
-import { PanesBar } from "@/components/dashboard/panes/PanesBar";
-import { ViewTabs } from "@/components/dashboard/ViewTabs";
+import { BarTitle, PanesBar } from "@/components/dashboard/panes/PanesBar";
+import { MoreTools } from "@/components/MoreTools";
 import { CitationProse } from "@/components/redlist/CitationProse";
 import { NARRATIVE_LABELS, type NarrativeField } from "@/lib/redlist/narrative-fields";
 import { loadAssessment } from "@/lib/redlist/assessment";
@@ -228,10 +228,10 @@ export default function NarrativeSearchPage() {
     q.replace(new RegExp(`(^|\\s)-?${word}(\\*?)(\\s|$)`, "i"), `$1${into}$3`);
 
   return (
-    <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950">
-      <PanesBar sticky nav={<ViewTabs current="text" />} />
+    <div className="flex min-h-screen flex-col bg-zinc-50 dark:bg-zinc-950">
+      <PanesBar sticky nav={<BarTitle>Search the assessment text</BarTitle>} />
 
-      <div ref={top} className="mx-auto max-w-4xl px-4 py-6">
+      <div ref={top} className="mx-auto w-full max-w-4xl px-4 py-6">
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -452,6 +452,7 @@ export default function NarrativeSearchPage() {
           </>
         )}
       </div>
+      <MoreTools current="/narrative-search" className="mt-auto py-6" />
     </div>
   );
 }

@@ -22,8 +22,7 @@
  * is a static shell around a client view.
  */
 import type { Metadata } from "next";
-import { PanesBar } from "@/components/dashboard/panes/PanesBar";
-import { ViewTabs } from "@/components/dashboard/ViewTabs";
+import { BarTitle, PanesBar } from "@/components/dashboard/panes/PanesBar";
 import NearbyView from "./NearbyView";
 import { snapRadiusKm, parseScope } from "@/lib/mapping/nearby-species";
 
@@ -61,7 +60,7 @@ export default async function MapPage({
   // the browser's toolbars hidden, which put the map's bottom edge behind them.
   return (
     <div className="flex h-dvh flex-col bg-white dark:bg-zinc-900">
-      <PanesBar nav={<ViewTabs current="near" />} />
+      <PanesBar nav={<BarTitle>Species near a place</BarTitle>} />
       <div className="min-h-0 flex-1">
         <NearbyView initial={initial} nearMe={one("near") === "me"} initialScope={one("scope") ? parseScope(one("scope")) : "all"} />
       </div>
