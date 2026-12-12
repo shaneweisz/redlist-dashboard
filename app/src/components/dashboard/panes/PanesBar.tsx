@@ -24,11 +24,13 @@ export function PanesBar({ nav = <TaxonBreadcrumb />, sticky = false }: { nav?: 
         <span className="text-base font-bold text-zinc-900 dark:text-zinc-100 whitespace-nowrap">{brand.title}</span>
       </button>
       {nav}
-      {/* The search takes what the bar has left, up to a width a name needs;
+      {/* The search takes what the bar has left, up to 28rem: room for the
+          longest names people type (~27 characters) and no more, since it is
+          a shortcut beside the page rather than the page's main job;
           on one line from sm up, never below 16rem. On a phone it has a row
           of its own. */}
       <div className="ml-auto flex-1 min-w-0 sm:min-w-[16rem] flex items-center justify-end gap-3 max-sm:basis-full">
-        <div className="flex-1 min-w-0 sm:max-w-[40rem]"><SpeciesSearchBar /></div>
+        <div className="flex-1 min-w-0 sm:max-w-[28rem]"><SpeciesSearchBar /></div>
         <ThemeToggle />
         <AuthStatus />
       </div>
