@@ -28,7 +28,7 @@
  * colour. See NEARBY_PICKED_COLORS.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import dynamic from "next/dynamic";
 import type { MapRef, MapLayerMouseEvent } from "react-map-gl/maplibre";
 import Link from "next/link";
@@ -75,7 +75,6 @@ import {
   NEARBY_RADII_KM,
   type NearbyScope,
   NEARBY_SEARCH_COLOR,
-  NEARBY_MAX_PICKED,
   groupNearbyFeatures,
   type NearbyPoint,
   type NearbyRadiusKm,
@@ -88,6 +87,11 @@ const MapOverlayCallout = dynamic(() => import("./overlays/MapOverlayCallout"), 
 
 /** One map, so one set of layer ids. */
 const PANEL = "main";
+/**
+ * When the species list goes beside the map rather than under it: a screen
+ * wide enough for two columns, and wider than it is tall.
+ */
+const SIDE_BY_SIDE_QUERY = "(min-width: 768px) and (orientation: landscape)";
 
 /** A species the reader has asked to see the records of, and where they are. */
 type Picked = { key: string; name: string; commonName: string | null };
@@ -252,11 +256,31 @@ export default function NearbyMapView({
   const [searchFrom, setSearchFrom] = useState<string | null>(null);
   /** The protected area the search point is inside, when it is one. */
   const [insideArea, setInsideArea] = useState<{ site: ProtectedArea; ready: GbifGeometry; at: { lat: number; lng: number } } | null>(null);
-  /** The results panel's share of the height, which its handle drags. */
-  // More of a phone's height to the list: the map there is for orientation,
-  // the list is what's being read.
-  const [panelFrac, setPanelFrac] = useState(() => (window.innerWidth < 640 ? 0.6 : 0.5));
+  /**
+   * Whether the list sits beside the map rather than under it. A screen wider
+   * than it is tall has width to spare and height to lose, so the list takes a
+   * column on the right; a phone's narrow screen keeps it underneath.
+   */
+  const sideBySide = useSyncExternalStore(
+    (cb) => {
+      const mq = window.matchMedia(SIDE_BY_SIDE_QUERY);
+      mq.addEventListener("change", cb);
+      return () => mq.removeEventListener("change", cb);
+    },
+    () => window.matchMedia(SIDE_BY_SIDE_QUERY).matches,
+    () => true
+  );
+  /** The results panel's share of the width (side by side) or height (stacked), which its handle drags. */
+  // Kept per layout, since the two fractions mean different things. Stacked,
+  // more of a phone's height goes to the list: the map there is for
+  // orientation, the list is what's being read. Beside the map, a little
+  // under half: the cards read fine in a column and the map keeps the larger share.
+  const [panelFracs, setPanelFracs] = useState(() => ({ side: 0.4, stacked: window.innerWidth < 640 ? 0.6 : 0.5 }));
+  const panelFrac = sideBySide ? panelFracs.side : panelFracs.stacked;
+  const setPanelFrac = (f: number) => setPanelFracs((p) => (sideBySide ? { ...p, side: f } : { ...p, stacked: f }));
   const layoutRef = useRef<HTMLDivElement>(null);
+  /** The map and the list together, which the handle measures against. */
+  const splitRef = useRef<HTMLDivElement>(null);
   /** Touch screens are tapped, not clicked — and the help line should say so. */
   // The view is client-only (ssr: false), so the media query can be read up front.
   const [coarse] = useState(() => window.matchMedia("(pointer: coarse)").matches);
@@ -548,12 +572,11 @@ export default function NearbyMapView({
     setShownGroup([]);
   }, []);
 
+  // One species drawn at a time: drawing another replaces it, and drawing the
+  // same one again takes it off. Several sets of dots in several colours over
+  // one place were more than the list's reader was asking for.
   const togglePick = useCallback((species: Picked) => {
-    setPicked((prev) =>
-      prev.some((p) => p.key === species.key)
-        ? prev.filter((p) => p.key !== species.key)
-        : [...prev, species].slice(-NEARBY_MAX_PICKED)
-    );
+    setPicked((prev) => (prev.some((p) => p.key === species.key) ? [] : [species]));
   }, []);
 
   const ringGeoJson = useMemo<GeoJSON.FeatureCollection>(
@@ -882,7 +905,8 @@ export default function NearbyMapView({
         </span>
       </div>
 
-      <div className="relative isolate z-0 min-h-0 flex-1 overflow-hidden rounded-lg border border-zinc-200 dark:border-zinc-700">
+      <div ref={splitRef} className={`flex min-h-0 flex-1 ${sideBySide ? "flex-row" : "flex-col"}`}>
+      <div className="relative isolate z-0 min-h-0 min-w-0 flex-1 overflow-hidden rounded-lg border border-zinc-200 dark:border-zinc-700">
         <MapGL
           // The search's credit with the imagery's, in MapLibre's own: a line of its own sat under that one.
           attributionControl={{ compact: true, customAttribution: GEOCODER_ATTRIBUTION }}
@@ -1178,27 +1202,32 @@ export default function NearbyMapView({
         </div>
       </div>
 
-      {/* The answer, below the map rather than over it: you cannot read
-          "twelve species within 10 km" and look at where they are when the list
-          is on top of them. */}
+      {/* The answer, beside or below the map rather than over it: you cannot
+          read "twelve species within 10 km" and look at where they are when
+          the list is on top of them. */}
       {search && (
-        <div className="relative flex min-h-0 shrink-0 flex-col" style={{ height: `${panelFrac * 100}%` }}>
+        <div
+          className={`relative flex min-h-0 min-w-0 shrink-0 ${sideBySide ? "flex-row" : "flex-col"}`}
+          style={sideBySide ? { width: `${panelFrac * 100}%` } : { height: `${panelFrac * 100}%` }}
+        >
           {/* The handle between map and list: drag to trade one for the other,
-              and it settles on a third, a half or nearly all of it. */}
+              and it settles on one of a few shares of the space. */}
           <div
             role="separator"
-            aria-orientation="horizontal"
+            aria-orientation={sideBySide ? "vertical" : "horizontal"}
             aria-label="Resize the species list"
             onPointerDown={(e) => {
-              const box = layoutRef.current?.getBoundingClientRect();
+              const box = splitRef.current?.getBoundingClientRect();
               if (!box) return;
               const handle = e.currentTarget;
               handle.setPointerCapture(e.pointerId);
-              const toFrac = (y: number) => Math.min(0.9, Math.max(0.2, (box.bottom - y) / box.height));
-              const move = (ev: PointerEvent) => setPanelFrac(toFrac(ev.clientY));
+              const [lo, hi, snaps] = sideBySide ? [0.25, 0.7, [0.3, 0.4, 0.55]] : [0.2, 0.9, [0.3, 0.5, 0.85]];
+              const toFrac = (ev: PointerEvent) =>
+                Math.min(hi, Math.max(lo, sideBySide ? (box.right - ev.clientX) / box.width : (box.bottom - ev.clientY) / box.height));
+              const move = (ev: PointerEvent) => setPanelFrac(toFrac(ev));
               const up = (ev: PointerEvent) => {
-                const f = toFrac(ev.clientY);
-                setPanelFrac([0.3, 0.5, 0.85].reduce((best, snap) => (Math.abs(snap - f) < Math.abs(best - f) ? snap : best)));
+                const f = toFrac(ev);
+                setPanelFrac(snaps.reduce((best, snap) => (Math.abs(snap - f) < Math.abs(best - f) ? snap : best)));
                 handle.removeEventListener("pointermove", move);
                 handle.removeEventListener("pointerup", up);
                 mapRef.current?.resize();
@@ -1206,11 +1235,11 @@ export default function NearbyMapView({
               handle.addEventListener("pointermove", move);
               handle.addEventListener("pointerup", up);
             }}
-            className="flex h-4 shrink-0 cursor-row-resize touch-none items-center justify-center"
+            className={`flex shrink-0 touch-none items-center justify-center ${sideBySide ? "w-4 cursor-col-resize" : "h-4 cursor-row-resize"}`}
           >
-            <span className="h-1 w-10 rounded-full bg-zinc-300 dark:bg-zinc-600" />
+            <span className={`rounded-full bg-zinc-300 dark:bg-zinc-600 ${sideBySide ? "h-10 w-1" : "h-1 w-10"}`} />
           </div>
-          <div className="min-h-0 flex-1">
+          <div className="min-h-0 min-w-0 flex-1">
             <ExploreSpeciesPanel
               lat={search.lat}
               lng={search.lng}
@@ -1247,6 +1276,7 @@ export default function NearbyMapView({
           </div>
         </div>
       )}
+      </div>
     </div>
   );
 }
