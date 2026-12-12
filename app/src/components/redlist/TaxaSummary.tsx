@@ -1627,10 +1627,10 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
     return (
       <React.Fragment key={sg.id}>
         <tr
-          className={`group transition-colors cursor-pointer ${
+          className={`transition-colors cursor-pointer ${
             isSgSelected
               ? "bg-violet-50 dark:bg-violet-900/20"
-              : "bg-zinc-50 dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800/30"
+              : "hover:bg-zinc-50/50 dark:hover:bg-zinc-800/30"
           }`}
           onMouseEnter={() => onHoverTaxon?.(sg.id)}
           onMouseLeave={() => onHoverTaxon?.(null)}
@@ -1647,9 +1647,7 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
             }
           }}
         >
-          <td className={`${stickyClasses} ${taxonCellPad} whitespace-nowrap w-0 ${isSgSelected ? "bg-violet-50 dark:bg-violet-900/20" : "bg-zinc-50 dark:bg-zinc-900 group-hover:bg-zinc-100"}`}>
-            {/* An opened group's rows sit on a faint grey band, so it reads
-                which rows are inside the taxon above them. */}
+          <td className={`${stickyClasses} ${taxonCellPad} whitespace-nowrap w-0 ${isSgSelected ? "bg-violet-50 dark:bg-violet-900/20" : "bg-white dark:bg-zinc-900"}`}>
             <div className="flex items-center gap-2" style={{ marginLeft: `${depth * INDENT_STEP}px` }}>
               {expandToggle(sgHasChildren, isSgExpanded, () => toggleExpand(sg.id))}
               <TaxaIcon taxonId={sg.id} size={depth === 1 ? 16 : 14} className="flex-shrink-0" style={{ color: parentColor, opacity: isSgSelected ? 1 : 0.6 }} />
