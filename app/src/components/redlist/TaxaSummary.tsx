@@ -497,7 +497,7 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
   // it all as dead space in # Red List Assessed.
   const compactOutdated = layoutMode === "country";
   const wideOutdated = scopeStyleColumns && !compactOutdated;
-  // Tighter, non-responsive padding for the sticky Taxonomic Group column in
+  // Tighter, non-responsive padding for the sticky Taxon column in
   // the scope views — cellPad's px-4 growth at the md breakpoint is more than the
   // taxon name + icon need just to avoid wrapping, and that column is the
   // biggest lever for giving the Outdated/% Outdated bars more room in the
@@ -1834,7 +1834,7 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
       <tr className="bg-zinc-50 dark:bg-zinc-800 border-b border-zinc-200 dark:border-zinc-700">
         <th className={`${stickyClasses} bg-zinc-50 dark:bg-zinc-800 ${taxonCellPad} ${flatMode ? "text-left" : "text-center"} text-sm font-bold text-zinc-600 dark:text-zinc-300 whitespace-nowrap w-0 ${flatMode ? "max-w-[160px] sm:max-w-[240px] lg:max-w-[300px]" : ""}`}>
           <div className={`flex items-center gap-1.5 ${flatMode ? "justify-start" : "justify-center"}`}>
-            {sscMode ? "Specialist Group" : "Taxonomic Group"}
+            {sscMode ? "Specialist Group" : "Taxon"}
             {/* Country View always shows the same fixed 3 columns — nothing to
                 toggle, so the columns menu button doesn't apply there. */}
             {!countryMode && (
