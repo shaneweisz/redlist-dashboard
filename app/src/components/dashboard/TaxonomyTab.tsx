@@ -45,9 +45,9 @@ export function TaxonomyTab({ s, syn }: { s: Species; syn: SynInfo | undefined }
       <div className={`grid gap-x-8 gap-y-5 ${ne ? "" : "@xl:grid-cols-2"}`}>
         {!ne && <RedListSection s={s} tax={tax} h={h} />}
         <div className="min-w-0 space-y-3">
-          <ColSection s={s} records={records.filter((r) => r.role !== "not")} h={h} />
+          <ColSection s={s} records={records.filter((r) => r.role !== "not")} h={h} loading={tax === null} />
           <RelatedSection s={s} records={records.filter((r) => r.role === "not")} h={h}
-            open={!records.some((r) => r.role !== "not")} />
+            open={!!s.match_records?.length && !s.match_records.some((r) => r.role !== "not")} />
         </div>
       </div>
     </div>
@@ -136,7 +136,7 @@ function MatchLabels({ s }: { s: Species }) {
     <div className="flex flex-wrap gap-1">
       {keys.map((k) => {
         const flag = k.startsWith("f_");
-        const tag = <span className={`${flag ? FLAG_TAG : STATIC_TAG} cursor-help`}>{flag ? "⚑ " : ""}{matchLabel(k)}</span>;
+        const tag = <span tabIndex={0} className={`${flag ? FLAG_TAG : STATIC_TAG} cursor-help focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-400`}>{flag ? "⚑ " : ""}{matchLabel(k)}</span>;
         const hint = matchHint(k);
         return <React.Fragment key={k}>{hint ? <HoverTooltip text={hint}>{tag}</HoverTooltip> : tag}</React.Fragment>;
       })}
@@ -262,12 +262,13 @@ function GroupRows({ g, h, counts, unit = false }: { g: Group; h: Hover; counts:
 }
 
 /** Catalogue of Life's side: the species the count is made of, and the names filed under each, with their GBIF records. */
-function ColSection({ s, records, h }: { s: Species; records: NoteRecord[]; h: Hover }) {
+function ColSection({ s, records, h, loading }: { s: Species; records: NoteRecord[]; h: Hover; loading: boolean }) {
   const groups = bySpecies(records);
   return (
     <section className="min-w-0">
       <div className={HEADING}>Catalogue of Life ({COL_RELEASE.alias})</div>
-      {records.length === 0 ? <div className={MUTED}>{s.match_records?.length ? "No records counted." : "No Catalogue of Life record has this name."}</div> : (
+      {/* A record id may still be on its way in the taxonomy file: say nothing until it is. */}
+      {records.length === 0 && loading ? null : records.length === 0 ? <div className={MUTED}>{s.match_records?.length ? "No records counted." : "No Catalogue of Life record has this name."}</div> : (
         <table className="w-full text-sm">
           {/* One record needs no headings: its number says "records" itself. */}
           {records.length > 1 && (
