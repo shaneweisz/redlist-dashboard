@@ -2,6 +2,8 @@ export type Brand = {
   title: string;
   /** Tagline shown beneath the title; omitted brands render no subtitle. */
   subtitle?: string;
+  /** The end of the subtitle to set in the brand's green. */
+  subtitleEmphasis?: string;
   description: string;
   /** Browser-tab title; falls back to `title` when omitted. */
   tabTitle?: string;
@@ -15,6 +17,7 @@ export type Brand = {
 export const BRAND: Brand = {
   title: "Dash for Life",
   subtitle: "A Dashboard for Conservation of Threatened Species",
+  subtitleEmphasis: "Threatened Species",
   tabTitle: "Dash for Life",
   description: "A dashboard for conservation of threatened species",
   showGlobe: true,
