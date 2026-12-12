@@ -41,8 +41,14 @@ export default function RedListView(props: RedListViewProps = {}) {
     <DashboardContext.Provider value={dashboard}>
     <PanesBar sticky nav={null} />
     <main className="max-w-5xl w-full min-w-0 mx-auto flex-1 flex flex-col min-h-0 px-4 sm:px-6 pt-4 md:pt-6">
-    {brand.subtitle && <Tagline subtitle={brand.subtitle} emphasis={brand.subtitleEmphasis} blurb={brand.blurb} />}
-    <div className="mb-3 md:mb-4"><GroupBy /></div>
+    {/* The tagline as the page's heading, and on its line the switch of how
+        the summary below is grouped (wrapping under it where it won't fit). */}
+    <div className="mb-3 md:mb-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+      {brand.subtitle && (
+        <h1 className="text-xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">{brand.subtitle}</h1>
+      )}
+      <GroupBy />
+    </div>
     <div className="space-y-1 min-w-0 flex-1 flex flex-col min-h-0">
       {/* Country View's landing map is sized by a flex chain that runs from
           page.tsx's full-height box, through <main> and this wrapper, down to TaxaSummary's own `flex-1 min-h-0` map wrapper — each
@@ -67,17 +73,3 @@ export default function RedListView(props: RedListViewProps = {}) {
   );
 }
 
-/** The page's heading: the tagline, its end in the globe's green, and a
- *  line of what the page is for. */
-function Tagline({ subtitle, emphasis, blurb }: { subtitle: string; emphasis?: string; blurb?: string }) {
-  const split = emphasis && subtitle.endsWith(emphasis) ? subtitle.length - emphasis.length : subtitle.length;
-  return (
-    <div className="mb-3 md:mb-4">
-      <h1 className="text-xl md:text-2xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
-        {subtitle.slice(0, split)}
-        {split < subtitle.length && <span className="text-emerald-700 dark:text-emerald-400">{subtitle.slice(split)}</span>}
-      </h1>
-      {blurb && <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">{blurb}</p>}
-    </div>
-  );
-}
