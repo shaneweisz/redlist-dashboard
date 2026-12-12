@@ -18,8 +18,8 @@ import { AssessmentTextCard } from "@/components/dashboard/AssessmentTextCard";
 
 /** The further filter cards of assessed species, below the first rows:
  *  growth form, realm, movement and trend, criteria and number of
- *  assessments, habitat and threats, the assessment text, and the Catalogue
- *  of Life match card. */
+ *  assessments, habitat and threats, the Catalogue of Life match card, and
+ *  the assessment text. */
 export function MoreFilters({ rows = false }: { rows?: boolean } = {}) {
   const {
     textPending,
@@ -232,15 +232,15 @@ export function MoreFilters({ rows = false }: { rows?: boolean } = {}) {
           <ThreatsCard />
         </div>
 
-        {/* What the assessors wrote: a threat with no code, a habitat named
-            the way a field biologist names it, a place. */}
-        <AssessmentTextCard />
-
         {/* How CoL holds each Red List species, and so what GBIF's count
             is (assessed-only: an NE row has no Red List name to match). */}
         <div className={`grid grid-cols-1 ${rows ? COMPACT_ROW[2] : ""} gap-2`}>
           <GbifMatchCard />
         </div>
+
+        {/* What the assessors wrote: a threat with no code, a habitat named
+            the way a field biologist names it, a place. */}
+        <AssessmentTextCard />
 
     </>
   );

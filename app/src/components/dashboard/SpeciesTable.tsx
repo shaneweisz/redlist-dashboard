@@ -18,7 +18,7 @@ import { COLUMN_GROUPS, useSpeciesColumns, type SpeciesColumn } from "@/componen
  *  in the list and shown in a pane of its own. */
 export function SpeciesTable() {
   const {
-    textPending, snippetsPending,
+    textPending, snippetsPending, assessmentText,
     chartsLoading,
     PAGE_SIZE, currentPage,
     gbifRecordMode, handleSearch, handleSort, isNewAssessments, paginatedSpecies, rowsChoice, setFitRows,
@@ -54,13 +54,19 @@ export function SpeciesTable() {
   // again whenever the pane or its heading (the wide list's has two rows)
   // changes height.
   const scrollRef = useRef<HTMLDivElement>(null);
-  const hasRows = paginatedSpecies.length > 0;
+  // Measured once rows are drawn: a text search holds them back until its
+  // sentences are in, and its strips change what one species takes.
+  const hasRows = paginatedSpecies.length > 0 && !textPending && !snippetsPending;
+  const strips = !!assessmentText.answer;
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
     const measure = () => {
       const head = el.querySelector("thead")?.getBoundingClientRect().height ?? 0;
-      const row = el.querySelector("tbody tr[data-species-row]")?.getBoundingClientRect().height || 53;
+      const first = el.querySelector("tbody tr[data-species-row]");
+      // A species is its row, and with a text search on, the sentence strip under it.
+      const strip = first?.nextElementSibling?.hasAttribute("data-species-snippet") ? first.nextElementSibling : null;
+      const row = (first?.getBoundingClientRect().height ?? 0) + (strip?.getBoundingClientRect().height ?? 0) || 53;
       setFitRows(Math.max(5, Math.floor((el.clientHeight - head) / row)));
     };
     measure();
@@ -69,7 +75,7 @@ export function SpeciesTable() {
     const head = el.querySelector("thead");
     if (head) ro.observe(head);
     return () => ro.disconnect();
-  }, [setFitRows, wide, hasRows]);
+  }, [setFitRows, wide, hasRows, strips]);
   const columns = 2 + cols.length;
   // In a grouped heading (two rows) a column outside the groups spans both rows.
   const span = grouped ? 2 : undefined;
