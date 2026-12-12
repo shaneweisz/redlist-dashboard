@@ -93,3 +93,29 @@ export function RealmTable({ selected, onChange }: {
     </div>
   );
 }
+
+/**
+ * The Realm view once a realm is picked: the realm as a chip above its taxa
+ * table, whose All Species row then holds the realm's own numbers (the realm
+ * table's row, said twice). × drops it, back to the realm table, as a picked
+ * country's chip does on the Country view.
+ */
+export function RealmChips({ selected, onChange }: {
+  selected: ReadonlySet<string>;
+  onChange: (next: Set<Realm>) => void;
+}) {
+  const picked = REALM_CHIPS.filter(({ value }) => selected.has(value));
+  return (
+    <div role="group" aria-label="Picked realms" className="flex flex-wrap items-center gap-1">
+      {picked.map(({ value: realm, icon: Icon }) => (
+        <button key={realm} type="button" title={`Remove ${realm}: back to every realm`}
+          onClick={() => onChange(new Set(REALMS.filter((r) => selected.has(r) && r !== realm)))}
+          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-zinc-100 dark:bg-zinc-800 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:opacity-80">
+          <Icon aria-hidden className="w-3 h-3" />
+          <span>{realm}</span>
+          <span aria-hidden>×</span>
+        </button>
+      ))}
+    </div>
+  );
+}

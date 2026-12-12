@@ -7,7 +7,7 @@ import { ALPHA2_TO_NAME } from "@/lib/countries";
 import { placeName } from "@/lib/fao-areas";
 import { Spinner, WorldMap } from "@/components/dashboard/parts";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
-import { RealmTable } from "@/components/dashboard/RealmTable";
+import { RealmChips, RealmTable } from "@/components/dashboard/RealmTable";
 
 /** The summary table of taxa, wired to the dashboard: the landing page and
  *  the Country view, and (`fullTable`) the breadcrumb's picker in the panes. */
@@ -144,7 +144,9 @@ export function DashboardTaxaSummary({ fullTable = false, onReselect, layoutOver
       placeScoped={!!placeCountries}
       assessmentScope={assessmentScope}
       realmScope={layoutMode === "realm" ? selectedSystems : placeRealms ?? undefined}
-      realmModeContent={layoutMode === "realm" ? <RealmTable selected={selectedSystems} onChange={setSelectedSystems} /> : undefined}
+      realmModeContent={layoutMode !== "realm" ? undefined : selectedSystems.size > 0
+        ? <RealmChips selected={selectedSystems} onChange={setSelectedSystems} />
+        : <RealmTable selected={selectedSystems} onChange={setSelectedSystems} />}
       onAssessmentScopeChange={setAssessmentScope}
       onSelectedRow={setSelectedRow}
       onHoverTaxon={hoverTaxon}

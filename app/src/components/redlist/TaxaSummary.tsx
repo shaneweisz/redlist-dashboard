@@ -1982,8 +1982,8 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
         button, it takes the left half of the grid again at the height of
         the unexpanded table, and the table's scrollRef box below is zoomed
         down (zoom-[.75]) to fit the narrower column. */}
-    {/* Realm view: the realm table, then (a realm picked) its taxa table. */}
-    {realmMode && <div className="mb-4">{realmModeContent}</div>}
+    {/* Realm view: the realm table; a realm picked, its chip over its taxa table. */}
+    {realmMode && <div className={realmPart ? "mb-1.5" : "mb-4"}>{realmModeContent}</div>}
     {countryMode && !countryPart && (
       <div data-country-content className="flex flex-col flex-1 min-h-0 mb-4">{countryModeContent}</div>
     )}
