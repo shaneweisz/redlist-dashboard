@@ -212,9 +212,9 @@ interface WorldMapProps {
   /** Shows a button in the header that switches between the locator and the
    *  full-size map. */
   onCompactToggle?: () => void;
-  /** A map for picking only, its stats not about what the page shows (the
-   *  breadcrumb's, over a taxon, holds every species' counts): plain
-   *  shading, a tooltip with the name alone, no colour menu or List view. */
+  /** A map whose stats are not about what the page shows (the breadcrumb's,
+   *  over a taxon, holds every species' counts): shaded as usual, but its
+   *  tooltip names the place alone, and no List view of the numbers. */
   hideStats?: boolean;
 }
 
@@ -540,7 +540,6 @@ function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomput
   const getCountryColor = (alpha2: string | undefined, isSelected: boolean): string => {
     if (isSelected) return "#3b82f6"; // blue-500 for selected
     if (!alpha2) return "#f4f4f5";
-    if (hideStats) return "#d4d4d8"; // zinc-300: a place to pick, nothing measured
 
     const stats = activeStats[alpha2];
     if (!stats) return "#f4f4f5";
@@ -648,7 +647,7 @@ function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomput
               no extra filters are active (its counts aren't filterable per-country).
               Only meaningful for the choropleth itself — hidden in List view, which
               shows every column directly rather than color-coding by just one. */}
-          {viewMode === "map" && showColorModeDropdown && !compact && !hideStats && (
+          {viewMode === "map" && showColorModeDropdown && !compact && (
             <select
               value={colorMode}
               onChange={(e) => setColorMode(e.target.value as ColorMode)}

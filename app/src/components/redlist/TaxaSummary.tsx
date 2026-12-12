@@ -547,11 +547,11 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
       // To where # Red List Assessed starts just right of the sticky name
       // column (the name column's width alone left part of # Described
       // showing when that column is narrower than it, as in the SSC view).
+      // Found by its mark, not as the third column: the Country view's table
+      // has no # Described, and skipping its second column hid # Assessed.
       const nameTh = el.querySelector('thead th:nth-child(1)') as HTMLElement | null;
-      const firstDataTh = el.querySelector('thead th:nth-child(2)') as HTMLElement | null;
-      const nextTh = el.querySelector('thead th:nth-child(3)') as HTMLElement | null;
-      if (nameTh && firstDataTh && nextTh) el.scrollLeft = nextTh.offsetLeft - nameTh.offsetWidth;
-      else if (firstDataTh) el.scrollLeft = firstDataTh.offsetWidth;
+      const assessedTh = el.querySelector('thead th[data-col="assessed"]') as HTMLElement | null;
+      if (nameTh && assessedTh) el.scrollLeft = Math.max(0, assessedTh.offsetLeft - nameTh.offsetWidth);
     } else {
       el.scrollLeft = el.scrollWidth - el.clientWidth;
     }
@@ -887,6 +887,13 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
   const flatMode = table1aMode || sscMode;
   const flatDataAll = table1aMode ? table1aData : sscData;
   const flatLoading = table1aMode ? table1aLoading : sscLoading;
+  // Table 1a's and the groups' tables mount only once their own data is in
+  // (a spinner until then): scroll then too, as for the taxa table, or on a
+  // phone they stayed at # Described.
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (el && !flatLoading) requestAnimationFrame(() => autoScroll(el));
+  }, [flatLoading, layoutMode, autoScroll]);
   const flatLoadFailed = table1aMode ? table1aFailed : sscFailed;
 
   // SSC groups mode only: a free-text filter over the ~100 specialist group rows.
@@ -1854,7 +1861,7 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
           <th className={numericThClasses}># Described Species (CoL)</th>
         )}
         {isVisible("assessed") && (
-          <th className={scopeStyleColumns ? `${wideOutdated ? centeredThClasses.replace(" w-0", " w-1/2") : centeredThClasses} whitespace-nowrap min-w-[80px]` : centeredThClasses}>
+          <th data-col="assessed" className={scopeStyleColumns ? `${wideOutdated ? centeredThClasses.replace(" w-0", " w-1/2") : centeredThClasses} whitespace-nowrap min-w-[80px]` : centeredThClasses}>
             # Red List Assessed
           </th>
         )}
@@ -2015,9 +2022,11 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
               sub-group's long name ("Eulipotyphla (Hedgehogs, Shrews and
               Relatives)") widened the sticky name column until the table
               overflowed, and its auto-scroll to the right then hid
-              # Red List Assessed under that column. Long names are cut short
-              there instead (the full name is the row's title). */}
-          <table className={countryMode ? "w-full [&_tbody_td:first-child>div]:max-w-[12rem] [&_tbody_td:first-child>div>span]:min-w-0 [&_tbody_td:first-child>div>span]:truncate" : "w-full"}>
+              # Red List Assessed under that column. The name column has a set
+              width there instead, and a longer name wraps onto a second line
+              (cut short, "Eulipotyphla (Hedgehogs…" hid what the group is;
+              with no set width, every name wrapped at its first space). */}
+          <table className={countryMode ? `w-full [&_tbody_td:first-child]:whitespace-normal ${countryTableSmall ? "[&_tbody_td:first-child>div]:w-[11.5rem]" : "[&_tbody_td:first-child>div]:w-[10rem] sm:[&_tbody_td:first-child>div]:w-[15rem]"} [&_tbody_td:first-child>div>span]:min-w-0 [&_tbody_td:first-child>div>span]:break-words` : "w-full"}>
             {renderHead()}
         <tbody className="transition-opacity duration-200">
           {flatMode ? (
