@@ -146,6 +146,7 @@ const nextConfig: NextConfig = {
     "/api/redlist/synonyms": DUCKDB_TRACE,
     // Under ?scope= it computes the map's totals live from regional-assessed.parquet in R2.
     "/api/redlist/country-stats": DUCKDB_TRACE,
+    "/api/redlist/realm-stats": DUCKDB_TRACE,
     // The scope picker's regions, from regional-assessed.parquet in R2.
     "/api/redlist/regions": DUCKDB_TRACE,
     // The standalone mapping page resolves its species server-side with the
@@ -227,6 +228,8 @@ const nextConfig: NextConfig = {
     "/api/redlist/synonyms": ["**/data/**"],
     // Reads regional-assessed.parquet in R2 (httpfs) — no local data.
     "/api/redlist/regions": ["**/data/**"],
+    // Aggregates assessed.parquet in R2 (httpfs) — no local data.
+    "/api/redlist/realm-stats": ["**/data/**"],
     // These keys are ROUTE PATHS, so renaming a route silently drops its pruning
     // and the function balloons to the whole dataset (the credit lines' merge
     // behind one endpoint once took this one from ~80MB to 494MB).

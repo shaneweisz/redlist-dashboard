@@ -223,6 +223,12 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
       return;
     }
     if (isScopeLayout(layoutMode)) setLayoutMode(null);
+    // A taxon row under the Realm view's picked realm: that taxon, the realm
+    // (systems=) kept as its filter, in one history entry.
+    if (layoutMode === "realm" && taxonId !== "all" && !isMulti) {
+      exitLayoutModeForTaxon(taxonId, "realm");
+      return;
+    }
     // The All Species row under the Specialist Groups or Table 1a table:
     // All Species, leaving that layout, in one history entry.
     if ((layoutMode === "ssc" || layoutMode === "table1a") && taxonId === "all" && selectedTaxa.size === 0 && !isMulti) {

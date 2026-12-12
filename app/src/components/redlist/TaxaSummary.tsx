@@ -175,8 +175,10 @@ interface Props {
    * scopes this table's own fetches too. One country, a whole region, or an
    * arbitrary multi-select are all just "the current set of codes" here. */
   countryScope?: string[] | null;
-  /** The realms (systems= filter) the Country view's numbers are narrowed to, live (lib/realms.ts). */
+  /** The realms (systems= filter) the Realm view's taxa table is narrowed to, live (lib/realms.ts). */
   realmScope?: ReadonlySet<string>;
+  /** The Realm view's chooser (its realm table), above the taxa table. */
+  realmModeContent?: React.ReactNode;
   /** The countries are where the reader is (a taxon reached from the Country
    *  view): the table is scoped to them outside that view too. */
   placeScoped?: boolean;
@@ -267,7 +269,7 @@ const OVER_100_ASSESSED_NOTE =
 const getAssessedBarColor = (percent: number) =>
   percent >= 50 ? "#22c55e" : percent >= 20 ? "#eab308" : "#ef4444";
 
-const getOutdatedBarColor = (percent: number) =>
+export const getOutdatedBarColor = (percent: number) =>
   percent < 20 ? "#22c55e" : percent <= 50 ? "#f97316" : "#ef4444";
 
 // Info icon for the "# Needs Updating" header. This column's counts come from the
@@ -367,7 +369,7 @@ const COLUMN_LABELS: Record<ColumnId, string> = {
 // column's source instead; enable it to see both counts side by side.
 const DEFAULT_HIDDEN: ColumnId[] = ["colDescribed", "colNe", "gbifUnassessed", "totalGbifObs", "breakdown"];
 
-export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgroups, onToggleSubgroup, onNavigateToSubgroup, fullTable = false, onReselect, disableAllSpecies, layoutMode, onLayoutModeChange, countryModeContent, countryPillsContent, countryMapCompact = false, countryScope, realmScope, placeScoped = false, onSelectedRow, onHoverTaxon, gbifRecordMode = DEFAULT_GBIF_RECORD_MODE, assessmentScope = null, onAssessmentScopeChange }: Props) {
+export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgroups, onToggleSubgroup, onNavigateToSubgroup, fullTable = false, onReselect, disableAllSpecies, layoutMode, onLayoutModeChange, countryModeContent, countryPillsContent, countryMapCompact = false, countryScope, realmScope, realmModeContent, placeScoped = false, onSelectedRow, onHoverTaxon, gbifRecordMode = DEFAULT_GBIF_RECORD_MODE, assessmentScope = null, onAssessmentScopeChange }: Props) {
   const [rawTaxa, setTaxa] = useState<TaxonSummary[]>([]);
   const taxa = useMemo(() => withGbifMode(rawTaxa, gbifRecordMode), [rawTaxa, gbifRecordMode]);
   const [loading, setLoading] = useState(true);
@@ -470,8 +472,8 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
   // A region scope (lib/region-scope.ts) is scoped too: its numbers are computed
   // live from the region's assessments, and like a country they have no CoL or
   // GBIF-unassessed columns.
-  // A realm narrows the Country view's numbers the same way (live, no CoL or GBIF).
-  const realmPart = layoutMode === "country" && realmScope ? realmsQs(realmScope) : "";
+  // A realm picked in the Realm view narrows the table the same way (live, no CoL or GBIF).
+  const realmPart = layoutMode === "realm" && realmScope ? realmsQs(realmScope) : "";
   const scoped = !!countryPart || !!assessmentScope || !!realmPart;
   const scopeKey = scoped ? `c:${countryPart}|r:${assessmentScope ?? ""}|${realmPart}` : "";
   // The scope's query string, built once here so every fetch below stays in
@@ -495,7 +497,8 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
   // country is picked, showing global data), since Described/GBIF/CoL columns
   // have no country dimension there either.
   // A region scope too: its % assessed would divide by the global described count.
-  const scopeStyleColumns = layoutMode === "country" || !!assessmentScope || !!countryPart;
+  // The Realm view too: no realm is recorded for unassessed species.
+  const scopeStyleColumns = layoutMode === "country" || layoutMode === "realm" || !!assessmentScope || !!countryPart;
   // # Needs Updating's compact count + small bar is for Country View's narrower
   // table. A region scope keeps the full-width table but hides its other
   // columns, so there the column takes the freed width with the plain table's
@@ -690,6 +693,7 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
   const table1aMode = layoutMode === "table1a";
   const sscMode = layoutMode === "ssc";
   const countryMode = layoutMode === "country";
+  const realmMode = layoutMode === "realm";
 
   // The regions a scope can be (lib/region-scope.ts), from the data. Requested
   // once per session, as soon as this module loads, and the picker is drawn at
@@ -1977,6 +1981,8 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
         button, it takes the left half of the grid again at the height of
         the unexpanded table, and the table's scrollRef box below is zoomed
         down (zoom-[.75]) to fit the narrower column. */}
+    {/* Realm view: the realm table, then (a realm picked) its taxa table. */}
+    {realmMode && <div className="mb-4">{realmModeContent}</div>}
     {countryMode && !countryPart && (
       <div data-country-content className="flex flex-col flex-1 min-h-0 mb-4">{countryModeContent}</div>
     )}
@@ -1986,7 +1992,7 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
         <div>{countryPillsContent}</div>
       </div>
     )}
-    <div data-country-content={countryMode && countryPart ? "" : undefined} className={countryMode ? (countryPart ? `grid grid-cols-1 ${countryGridCols} gap-4 mb-4` : "hidden") : "contents"}>
+    <div data-country-content={countryMode && countryPart ? "" : undefined} className={countryMode ? (countryPart ? `grid grid-cols-1 ${countryGridCols} gap-4 mb-4` : "hidden") : realmMode && !realmPart ? "hidden" : "contents"}>
       {/* The map keeps the height of the unexpanded table (it used to
           stretch to the table's, so expanding a taxon left the map floating
           in an empty card), and stays in view under the bar while an

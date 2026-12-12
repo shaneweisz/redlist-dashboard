@@ -27,7 +27,7 @@ import { sqlLit } from "@/lib/taxonomy-sql";
 import { outdatedCutoffDate } from "@/lib/outdated";
 import { getDataSyncDate } from "@/lib/data-sync-date";
 import { faoAreaNumber } from "@/lib/fao-areas";
-import type { Realm } from "@/lib/realms";
+import { REALMS, type Realm } from "@/lib/realms";
 
 // list_contains needs an exact-case match; countries are stored upper-case 2-letter
 // codes (same convention as the countries= URL filter elsewhere in the app). Exported
@@ -194,40 +194,39 @@ export async function getScopedChildrenSummaries(where: string, parentNodeId: st
 }
 
 /**
- * Live equivalent of country-stats.json, for a region scope (lib/region-scope.ts)
- * or a realm (lib/realms.ts): per country and FAO area, the assessed species
- * native there and how many are outdated. A regional assessment lists the
- * species' whole recorded range, so a country outside the region can show a few.
- * `where` is liveWhere's (with no places: the map shows every place).
+ * Live equivalent of country-stats.json for a region scope (lib/region-scope.ts):
+ * per country and FAO area, the region's assessed species native there and how many are
+ * outdated. A regional assessment lists the species' whole recorded range, so a
+ * country outside the region can show a few.
  */
-export async function getLiveCountryStats(where: string, region: string | null): Promise<Record<string, { species: number; outdated: number }>> {
+export async function getRegionCountryStats(region: string): Promise<Record<string, { species: number; outdated: number }>> {
   const conn = await getConn();
   const cutoff = outdatedCutoffDate(getDataSyncDate()).toISOString().slice(0, 10);
   const rows = (await conn.runAndReadAll(
-    `WITH a AS (SELECT countries, fao_areas, assessment_date FROM ${assessedSource(region)} WHERE ${where})
-     SELECT code, count(*)::INT AS species, count(*) FILTER (${outdatedSql(cutoff)})::INT AS outdated
-     FROM (SELECT unnest(string_split(countries, ';')) AS code, assessment_date FROM a WHERE countries IS NOT NULL
+    `SELECT code, count(*)::INT AS species, count(*) FILTER (${outdatedSql(cutoff)})::INT AS outdated
+     FROM (SELECT unnest(string_split(countries, ';')) AS code, assessment_date FROM ${assessedSource(region)} WHERE countries IS NOT NULL
            UNION ALL
-           SELECT 'FAO' || unnest(string_split(fao_areas, ';')), assessment_date FROM a WHERE fao_areas IS NOT NULL)
+           SELECT 'FAO' || unnest(string_split(fao_areas, ';')), assessment_date FROM ${assessedSource(region)} WHERE fao_areas IS NOT NULL)
      WHERE code NOT IN ('', 'FAO') GROUP BY code ORDER BY species DESC`
   )).getRowObjects();
   return Object.fromEntries(rows.map((r) => [String(r.code), { species: Number(r.species), outdated: Number(r.outdated) }]));
 }
 
 /**
- * Assessed species per realm within `where` (places, under a region scope),
- * plus `all`, every assessed species there. A species in two realms counts in
- * both, so the realms don't sum to `all`.
+ * The Realm view's rows: per realm, its assessed species and how many are
+ * outdated. A species in two realms counts in both, so the rows don't sum to
+ * the whole (`all`, every assessed species, is returned beside them).
  */
-export async function getRealmCounts(where: string, region: string | null): Promise<Record<Realm | "all", number>> {
+export async function getRealmStats(): Promise<Record<Realm | "all", { species: number; outdated: number }>> {
   const conn = await getConn();
-  const rows = (await conn.runAndReadAll(
-    `SELECT count(*)::INT AS all_species,
-            count(*) FILTER (${realmsWhere(["Terrestrial"])})::INT AS terrestrial,
-            count(*) FILTER (${realmsWhere(["Freshwater"])})::INT AS freshwater,
-            count(*) FILTER (${realmsWhere(["Marine"])})::INT AS marine
-     FROM ${assessedSource(region)} WHERE ${where}`
-  )).getRowObjects();
-  const r = rows[0] ?? {};
-  return { all: Number(r.all_species ?? 0), Terrestrial: Number(r.terrestrial ?? 0), Freshwater: Number(r.freshwater ?? 0), Marine: Number(r.marine ?? 0) };
+  const cutoff = outdatedCutoffDate(getDataSyncDate()).toISOString().slice(0, 10);
+  const realm = (r: Realm | "all") => {
+    const where = r === "all" ? "TRUE" : realmsWhere([r]);
+    return `count(*) FILTER (${where})::INT AS "${r}", count(*) FILTER ((${where}) AND ${outdatedSql(cutoff)})::INT AS "${r}_outdated"`;
+  };
+  const keys = ["all", ...REALMS] as const;
+  const row = (await conn.runAndReadAll(
+    `SELECT ${keys.map(realm).join(", ")} FROM ${assessedSource(null)}`
+  )).getRowObjects()[0] ?? {};
+  return Object.fromEntries(keys.map((k) => [k, { species: Number(row[k] ?? 0), outdated: Number(row[`${k}_outdated`] ?? 0) }])) as Record<Realm | "all", { species: number; outdated: number }>;
 }

@@ -7,13 +7,14 @@ type GroupId = "taxonomic" | Exclude<LayoutMode, null>;
 
 const GROUPS: { id: GroupId; label: string; short?: string; title: string }[] = [
   { id: "taxonomic", label: "Taxa", title: "Species by taxonomic group" },
-  { id: "country", label: "Countries", title: "Species by country or ocean area" },
+  { id: "country", label: "Country", title: "Species by country or ocean area" },
+  { id: "realm", label: "Realm", title: "Species by realm: on land, in freshwater, in the sea" },
   { id: "ssc", label: "Specialist Groups", short: "SSC Groups", title: "Species by IUCN SSC Specialist Group" },
   { id: "table1a", label: "Table 1a", title: "IUCN Red List Table 1a: described and assessed species by group" },
 ];
 
 /**
- * The summary's layouts: the same species, grouped four ways. A switch
+ * The summary's layouts: the same species, grouped five ways. A switch
  * above the table it changes rather than tabs in the site's bar, since it
  * changes only the table (the bar is for the site; the pages of their own
  * are linked from the footer, see MoreTools).
@@ -29,8 +30,8 @@ export function GroupBy() {
         <div className="flex items-center gap-0.5 p-0.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-100/70 dark:bg-zinc-800/60 text-sm w-max">
           {GROUPS.map(({ id, label, short, title }) => {
             const selected = id === current;
-            // Not evaluated species have no assessment, so no countries.
-            const disabled = id === "country" && isNewAssessments;
+            // Not evaluated species have no assessment, so no countries and no realm.
+            const disabled = (id === "country" || id === "realm") && isNewAssessments;
             // Each label holds its bold width, so picking one moves none of the others.
             const text = (s: string) => (
               <span className="inline-grid">
@@ -41,7 +42,7 @@ export function GroupBy() {
             return (
               <button key={id} type="button" disabled={disabled} aria-pressed={selected}
                 onClick={() => { if (!selected) setLayoutMode(id === "taxonomic" ? null : id); }}
-                title={disabled ? "Not available for Awaiting 1st Assessment: species not yet assessed have no country data" : title}
+                title={disabled ? `Not available for Awaiting 1st Assessment: species not yet assessed have no ${id === "realm" ? "realm" : "country"} data` : title}
                 className={`px-2 sm:px-2.5 py-1 rounded-md whitespace-nowrap ${selected
                   ? "font-semibold bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 shadow-sm ring-1 ring-zinc-200 dark:ring-zinc-700"
                   : disabled

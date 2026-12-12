@@ -159,6 +159,9 @@ export function useFilterParams() {
       // memory exitLayoutModeForTaxon left behind — see originLayout's doc.
       ...prev, layoutMode: mode, originLayout: null,
       assessmentScope: scopeAppliesTo(mode) ? prev.assessmentScope : null,
+      // The realm picked in the Realm view goes with it: elsewhere it would
+      // quietly narrow a view that doesn't show it.
+      ...(prev.layoutMode === "realm" && mode !== "realm" ? { systems: new Set<string>() } : {}),
     }), true), // push so back button exits the mode
     [change]
   );

@@ -6,8 +6,7 @@ import { gbifKeyParts, hasGbifRanges, gbifSelectedBuckets } from "@/lib/gbif-rec
 import { assessmentSelectionYears } from "@/lib/assessment-date-range";
 import { pickPlace } from "@/lib/fao-areas";
 import { TAXA_BY_ID, THREATENED_CATEGORIES } from "@/config/taxa";
-import { useCountryLandingStats, useRealmCounts } from "@/hooks/useCountryLandingStats";
-import { parseRealms } from "@/lib/realms";
+import { useCountryLandingStats } from "@/hooks/useCountryLandingStats";
 import { outdatedCutoffDate } from "@/lib/outdated";
 
 import { type Species } from "@/lib/dashboard/values";
@@ -372,14 +371,7 @@ export function useFilterActions(input: DashboardFiltersState & DashboardSpecies
     [enterCountryDrilldown]
   );
 
-  // The Countries map's Realm picker (lib/realms.ts) is the systems= filter, so
-  // its numbers follow it. Not on the Unassessed view: a realm is recorded on
-  // an assessment, so there is none to narrow by.
-  const realmPickable = layoutMode === "country" && !input.isNewAssessments;
-  const landingRealms = useMemo(() => (realmPickable ? parseRealms([...selectedSystems].join(",")) : []), [realmPickable, selectedSystems]);
-  const { countryLandingStats, countryLandingError, retryCountryLanding } = useCountryLandingStats(layoutMode === "country" || !!input.placeCountries, assessmentScope, landingRealms);
-  const realmPlaces = useMemo(() => [...selectedCountries], [selectedCountries]);
-  const realmPickerCounts = useRealmCounts(realmPickable, realmPlaces, assessmentScope);
+  const { countryLandingStats, countryLandingError, setCountryLandingFailed } = useCountryLandingStats(layoutMode === "country" || !!input.placeCountries, assessmentScope);
 
   return {
     handleCategoryClick, isThreatenedSelected, handleThreatenedClick, isOutdatedSelected,
@@ -389,7 +381,8 @@ export function useFilterActions(input: DashboardFiltersState & DashboardSpecies
     rangeSelectCategories, rangeSelectYearRanges, rangeSelectAssessmentYears, rangeSelectObsRanges,
     rangeSelectDescribedYears, rangeSelectAssessmentCounts, makeAssessorToggle,
     creditSelection, makeAssessorClick, GBIF_FILTERS, isNE, showGbifToggle, countryScope,
-    handleCountryDrilldown, handleCountryRemove, countryLandingStats, countryLandingError, retryCountryLanding, realmPickable, realmPickerCounts,
+    handleCountryDrilldown, handleCountryRemove, countryLandingStats, countryLandingError,
+    setCountryLandingFailed,
   };
 }
 

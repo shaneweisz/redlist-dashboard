@@ -29,12 +29,14 @@ export type ViewMode = "reassessments" | "new-assessments";
 // it: "country" — URL-synced so they survive reload/share and so the browser
 // back button can return to them after drilling into a group (see
 // useFilterParams' navigateToTaxonSubgroup) or a country (enterCountryDrilldown).
-export type LayoutMode = "table1a" | "ssc" | "country" | null;
+// "realm" is the same kind of view as "country" for a realm (lib/realms.ts):
+// a chooser, then the taxa table narrowed to the pick (the systems= filter).
+export type LayoutMode = "table1a" | "ssc" | "country" | "realm" | null;
 
 // Every layout mode that isn't the default taxonomic table. Kept as one list so
 // adding a mode doesn't mean remembering to widen two separate parse sites
 // (layout= and origin=) that would otherwise silently drop the new value.
-const LAYOUT_MODES = ["table1a", "ssc", "country"] as const;
+const LAYOUT_MODES = ["table1a", "ssc", "country", "realm"] as const;
 
 function parseLayoutMode(value: string | null): LayoutMode {
   return value && (LAYOUT_MODES as readonly string[]).includes(value) ? (value as LayoutMode) : null;
