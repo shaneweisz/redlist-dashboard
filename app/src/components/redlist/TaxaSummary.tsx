@@ -1,6 +1,7 @@
 "use client";
 
 import { REGION_PARAM } from "@/lib/region-scope";
+import { realmsQs } from "@/lib/realms";
 import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { CHART_MENU_PANEL_CLASS } from "./chart-controls";
 import { createPortal } from "react-dom";
@@ -174,6 +175,8 @@ interface Props {
    * scopes this table's own fetches too. One country, a whole region, or an
    * arbitrary multi-select are all just "the current set of codes" here. */
   countryScope?: string[] | null;
+  /** The realms (systems= filter) the Country view's numbers are narrowed to, live (lib/realms.ts). */
+  realmScope?: ReadonlySet<string>;
   /** The countries are where the reader is (a taxon reached from the Country
    *  view): the table is scoped to them outside that view too. */
   placeScoped?: boolean;
@@ -364,7 +367,7 @@ const COLUMN_LABELS: Record<ColumnId, string> = {
 // column's source instead; enable it to see both counts side by side.
 const DEFAULT_HIDDEN: ColumnId[] = ["colDescribed", "colNe", "gbifUnassessed", "totalGbifObs", "breakdown"];
 
-export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgroups, onToggleSubgroup, onNavigateToSubgroup, fullTable = false, onReselect, disableAllSpecies, layoutMode, onLayoutModeChange, countryModeContent, countryPillsContent, countryMapCompact = false, countryScope, placeScoped = false, onSelectedRow, onHoverTaxon, gbifRecordMode = DEFAULT_GBIF_RECORD_MODE, assessmentScope = null, onAssessmentScopeChange }: Props) {
+export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgroups, onToggleSubgroup, onNavigateToSubgroup, fullTable = false, onReselect, disableAllSpecies, layoutMode, onLayoutModeChange, countryModeContent, countryPillsContent, countryMapCompact = false, countryScope, realmScope, placeScoped = false, onSelectedRow, onHoverTaxon, gbifRecordMode = DEFAULT_GBIF_RECORD_MODE, assessmentScope = null, onAssessmentScopeChange }: Props) {
   const [rawTaxa, setTaxa] = useState<TaxonSummary[]>([]);
   const taxa = useMemo(() => withGbifMode(rawTaxa, gbifRecordMode), [rawTaxa, gbifRecordMode]);
   const [loading, setLoading] = useState(true);
@@ -467,14 +470,17 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
   // A region scope (lib/region-scope.ts) is scoped too: its numbers are computed
   // live from the region's assessments, and like a country they have no CoL or
   // GBIF-unassessed columns.
-  const scoped = !!countryPart || !!assessmentScope;
-  const scopeKey = scoped ? `c:${countryPart}|r:${assessmentScope ?? ""}` : "";
+  // A realm narrows the Country view's numbers the same way (live, no CoL or GBIF).
+  const realmPart = layoutMode === "country" && realmScope ? realmsQs(realmScope) : "";
+  const scoped = !!countryPart || !!assessmentScope || !!realmPart;
+  const scopeKey = scoped ? `c:${countryPart}|r:${assessmentScope ?? ""}|${realmPart}` : "";
   // The scope's query string, built once here so every fetch below stays in
   // lockstep with scopeKey (the staleness guard) — no leading ? or &, callers
   // add whichever they need.
   const scopeQs = [
     countryPart ? `country=${encodeURIComponent(countryPart)}` : "",
     assessmentScope ? `${REGION_PARAM}=${encodeURIComponent(assessmentScope)}` : "",
+    realmPart,
   ].filter(Boolean).join("&");
   // Kept in sync every render (plain assignment, not an effect — refs don't
   // need one) so the promise-chained fetches below (toggleExpand, Table 1a,

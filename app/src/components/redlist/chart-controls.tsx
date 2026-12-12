@@ -57,7 +57,8 @@ export function chartSegmentClass(selected: boolean): string {
  * same box as the other controls, with the count a step quieter than the label.
  */
 export function ChartChip({ icon: Icon, label, count, active, activeColors, onClick, onMouseEnter, title }: {
-  icon: IconType; label: string; count: number; active: boolean; activeColors: string;
+  /** Left out while it's unknown (still loading), rather than shown as 0. */
+  icon: IconType; label: string; count?: number; active: boolean; activeColors: string;
   onClick: (e: React.MouseEvent<HTMLButtonElement>) => void; onMouseEnter?: () => void; title?: string;
 }) {
   return (
@@ -65,7 +66,7 @@ export function ChartChip({ icon: Icon, label, count, active, activeColors, onCl
       className={`inline-flex items-center gap-1 ${chartControlClass(active, activeColors)}`}>
       <Icon aria-hidden className="w-3 h-3 shrink-0" />
       <span>{label}</span>
-      <span className={`tabular-nums ${active ? "text-white/80" : "text-zinc-400 dark:text-zinc-500"}`}>{count.toLocaleString()}</span>
+      {count !== undefined && <span className={`tabular-nums ${active ? "text-white/80" : "text-zinc-400 dark:text-zinc-500"}`}>{count.toLocaleString()}</span>}
     </button>
   );
 }

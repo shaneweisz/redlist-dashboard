@@ -21,8 +21,8 @@ export function DashboardTaxaSummary({ fullTable = false, onReselect, layoutOver
     gbifRecordMode, handleCountryDrilldown, handleCountryRemove, handleRegionsChange, handleToggleTaxon,
     hoverCountry, hoverTaxon, isNewAssessments, layoutMode, mapSortDirection, mapSortKey, mapViewMode,
     navigateToTaxonSubgroup, selectedCountries, selectedSubgroups, selectedTaxa, setAssessmentScope,
-    setCountryLandingFailed, setLayoutMode, setMapSort, setMapViewMode, setSelectedRow,
-    skipClearOnTaxaChangeRef, toggleSubgroup, triageHoverOn,
+    realmPickable, realmPickerCounts, retryCountryLanding, selectedSystems, setLayoutMode, setMapSort, setMapViewMode,
+    setSelectedRow, setSelectedSystems, skipClearOnTaxaChangeRef, toggleSubgroup, triageHoverOn,
   } = useDashboard();
 
   // Once a country is picked the map shrinks to a locator beside a full-size
@@ -68,6 +68,9 @@ export function DashboardTaxaSummary({ fullTable = false, onReselect, layoutOver
       onMapSortChange={setMapSort}
       compact={mapCompact}
       onCompactToggle={picked ? () => setMapEnlarged(v => !v) : undefined}
+      realms={selectedSystems}
+      onRealmsChange={realmPickable ? (next) => setSelectedSystems(new Set(next)) : undefined}
+      realmCounts={realmPickerCounts}
     />
   ) : (
     <div className="relative bg-white dark:bg-zinc-900 rounded-xl shadow-sm border border-zinc-200 dark:border-zinc-800 p-3 h-full flex-1 min-h-0 flex flex-col items-center justify-center">
@@ -76,7 +79,7 @@ export function DashboardTaxaSummary({ fullTable = false, onReselect, layoutOver
           <p>The country map&apos;s data failed to load.</p>
           <button
             type="button"
-            onClick={() => setCountryLandingFailed(prev => ({ ...prev, [assessmentScope ?? ""]: false }))}
+            onClick={retryCountryLanding}
             className="mt-2 underline decoration-dotted hover:text-zinc-900 dark:hover:text-zinc-100"
           >
             Try again
@@ -142,6 +145,7 @@ export function DashboardTaxaSummary({ fullTable = false, onReselect, layoutOver
       countryScope={countryScope}
       placeScoped={!!placeCountries}
       assessmentScope={assessmentScope}
+      realmScope={realmPickable ? selectedSystems : undefined}
       onAssessmentScopeChange={setAssessmentScope}
       onSelectedRow={setSelectedRow}
       onHoverTaxon={hoverTaxon}

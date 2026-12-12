@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { countryWhere, countriesWhere, scopeWhere, outdatedSql } from "@/lib/data/scoped-taxa-summary-duckdb";
+import { countryWhere, countriesWhere, scopeWhere, outdatedSql, realmsWhere, liveWhere } from "@/lib/data/scoped-taxa-summary-duckdb";
 import { claimEligibleSiblingsSql } from "@/lib/taxonomy-sql";
 import type { TaxonomyNode } from "@/config/taxonomy-tree";
 
@@ -110,5 +110,37 @@ describe("scopeWhere", () => {
   it("wraps the countries' OR list in parens so it composes safely with other predicates", () => {
     expect(scopeWhere(["FR"])).toBe(`(${countriesWhere(["FR"])})`);
     expect(scopeWhere(["FR", "DE"])).toBe(`(${countriesWhere(["FR", "DE"])})`);
+  });
+});
+
+describe("realmsWhere", () => {
+  it("is null with no realm", () => {
+    expect(realmsWhere([])).toBeNull();
+  });
+
+  it("matches any of the realms by exact list membership", () => {
+    const sql = realmsWhere(["Freshwater", "Marine"])!;
+    expect(sql).toContain("string_split(coalesce(systems, ''), ';')");
+    expect(sql).toContain("['Freshwater', 'Marine']");
+    expect(sql).toContain("list_has_any");
+  });
+});
+
+describe("liveWhere", () => {
+  it("is null with no places, realms or region: the precomputed files answer", () => {
+    expect(liveWhere([], [], null)).toBeNull();
+  });
+
+  it("is TRUE under a region alone", () => {
+    expect(liveWhere([], [], "Europe")).toBe("TRUE");
+  });
+
+  it("ANDs places and realms", () => {
+    const sql = liveWhere(["KE"], ["Freshwater"], null)!;
+    expect(sql).toMatch(/^\(\(.*'KE'.*\)\) AND \(.*'Freshwater'.*\)$/);
+  });
+
+  it("is a realm alone without places", () => {
+    expect(liveWhere([], ["Marine"], null)).toBe(`(${realmsWhere(["Marine"])})`);
   });
 });

@@ -13,9 +13,12 @@ import { NAME_TO_ALPHA2, ALPHA2_TO_NAME } from "@/lib/countries";
 import { splitEmbeddedTerritories } from "@/lib/map-territories";
 import { FAO_AREA_CODES, faoAreaLabel, faoPlaceCode, isFaoCode, placeKindOf, type PlaceKind } from "@/lib/fao-areas";
 import CountryStatsList from "./CountryStatsList";
+import { REALMS, type Realm } from "@/lib/realms";
+import { REALM_CHIPS } from "@/components/dashboard/parts";
+import { chipSelection } from "@/lib/dashboard/values";
 import type { MapViewMode, MapSortKey } from "@/hooks/useFilterParams";
 import { DEFAULT_GBIF_RECORD_MODE, GBIF_RECORDS_PARAM, type GbifRecordMode } from "@/lib/gbif-records";
-import { CHART_SEARCH_CLASS, CHART_SEARCH_INPUT_CLASS, CHART_SEGMENTED_CLASS, CHART_SELECT_CLASS, chartControlClass, chartSegmentClass, CHART_MENU_PANEL_CLASS } from "@/components/redlist/chart-controls";
+import { CHART_SEARCH_CLASS, CHART_SEARCH_INPUT_CLASS, CHART_SEGMENTED_CLASS, CHART_SELECT_CLASS, chartControlClass, chartSegmentClass, CHART_MENU_PANEL_CLASS, ChartChip } from "@/components/redlist/chart-controls";
 
 // Using the recommended TopoJSON from react-simple-maps
 const GEO_URL = "https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json";
@@ -216,6 +219,12 @@ interface WorldMapProps {
    *  over a taxon, holds every species' counts): shaded as usual, but its
    *  tooltip names the place alone, and no List view of the numbers. */
   hideStats?: boolean;
+  /** The Realm picker beside the title (lib/realms.ts): the page's systems=
+   *  filter, shown when onRealmsChange is given. */
+  realms?: ReadonlySet<string>;
+  onRealmsChange?: (realms: Set<Realm>) => void;
+  /** Assessed species per realm where the map is looking, for the picker's options. */
+  realmCounts?: Record<Realm | "all", number> | null;
 }
 
 const DEFAULT_CENTER: [number, number] = [10, 10];
@@ -229,7 +238,7 @@ const ZOOM_EVENT_FILTER = (e: Event) => {
 const MIN_ZOOM = 1.0;
 const MAX_ZOOM = 8.0;
 
-function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomputedStats, precomputedStatsTotal, selectedTaxa, speciesLabel = "# Assessed", titleInfo, onRegionsChange, endemicsOnly = false, onEndemicsToggle, footer, showGbifToggle = true, showOutdatedMode = true, showColorModeDropdown = true, mapViewMode, onMapViewModeChange, mapSortKey, mapSortDirection, onMapSortChange, selectOnHover = false, onCountryHover, gbifRecordMode = DEFAULT_GBIF_RECORD_MODE, compact = false, onCompactToggle, hideStats = false }: WorldMapProps) {
+function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomputedStats, precomputedStatsTotal, selectedTaxa, speciesLabel = "# Assessed", titleInfo, onRegionsChange, endemicsOnly = false, onEndemicsToggle, footer, showGbifToggle = true, showOutdatedMode = true, showColorModeDropdown = true, mapViewMode, onMapViewModeChange, mapSortKey, mapSortDirection, onMapSortChange, selectOnHover = false, onCountryHover, gbifRecordMode = DEFAULT_GBIF_RECORD_MODE, compact = false, onCompactToggle, hideStats = false, realms, onRealmsChange, realmCounts }: WorldMapProps) {
   const [hoveredCountry, setHoveredCountry] = useState<string | null>(null);
   const [hoveredCountryCode, setHoveredCountryCode] = useState<string | null>(null);
   const [speciesStats, setSpeciesStats] = useState<CountryStats>(precomputedStats || {});
@@ -567,9 +576,13 @@ function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomput
     // mode, so having both covers each caller without affecting the other.
     <div ref={cardRef} className="relative bg-white dark:bg-zinc-900 rounded-xl shadow-sm border border-zinc-200 dark:border-zinc-800 p-3 h-full flex-1 min-h-0 flex flex-col">
       {/* Header with controls */}
-      <div className="flex items-center justify-between mb-1 gap-2">
+      {/* With the Realm picker the title group is wider: the header wraps
+          rather than pushing the search out of a narrow card (the locator, a phone). */}
+      <div className={`flex items-center justify-between mb-1 ${onRealmsChange ? "flex-wrap gap-x-2 gap-y-1" : "gap-2"}`}>
         {/* The title picks what the map shows, as the Assessors card's title picks
-            a credit; plain text when there are no ocean areas to show. */}
+            a credit; plain text when there are no ocean areas to show. The
+            Realm picker sits beside it: which species, as the title is which places. */}
+        <div className="shrink-0 flex items-center gap-1.5">
         {showPlaceKindToggle ? (
           <span className="shrink-0 flex items-center gap-1">
             <select
@@ -590,6 +603,10 @@ function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomput
             {titleInfo}
           </h2>
         )}
+        {onRealmsChange && (
+          <RealmPicker realms={realms ?? new Set()} counts={realmCounts ?? null} onChange={onRealmsChange} compact={compact} />
+        )}
+        </div>
         <div className="flex items-center gap-2 flex-wrap min-w-0">
           {/* Country search */}
           <div ref={searchContainerRef} className="relative">
@@ -1045,6 +1062,60 @@ function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomput
       </div>
       {footer}
     </div>
+  );
+}
+
+/**
+ * Which realm's species the map counts: the page's systems= filter. On a wide
+ * card, the realm chips More Filters uses (icon, colour, assessed species where
+ * the map is looking), so the choice is in view rather than behind a menu: a
+ * click picks one realm or clears it, ⌘/Ctrl-click adds one. The counts overlap,
+ * a species can live in two realms. In the narrow locator and on a phone, a
+ * select reading "Realm" until one is picked (several read "N realms"), without
+ * counts in the locator.
+ */
+function RealmPicker({ realms, counts, onChange, compact }: {
+  realms: ReadonlySet<string>;
+  counts: Record<Realm | "all", number> | null;
+  onChange: (realms: Set<Realm>) => void;
+  compact: boolean;
+}) {
+  const picked = REALMS.filter((r) => realms.has(r));
+  const value = picked.length === 1 ? picked[0] : picked.length > 1 ? "several" : "";
+  const n = (k: Realm | "all") => (counts && !compact ? ` (${counts[k].toLocaleString()})` : "");
+  const select = (
+    <select
+      value={value}
+      onChange={(e) => onChange(new Set(e.target.value ? [e.target.value as Realm] : []))}
+      aria-label="Realm"
+      title="Realm: where an assessment records the species living (on land, in freshwater, in the sea)"
+      // Sized to the picked option, not the longest one (a native select's default).
+      className={`${CHART_SELECT_CLASS} field-sizing-content ${picked.length ? "font-semibold text-zinc-900 dark:text-zinc-100" : ""} ${compact ? "" : "sm:hidden"}`}
+    >
+      <option value="">{picked.length ? `All realms${n("all")}` : "Realm"}</option>
+      {picked.length > 1 && <option value="several" disabled>{picked.length} realms</option>}
+      {REALMS.map((r) => <option key={r} value={r}>{r}{n(r)}</option>)}
+    </select>
+  );
+  if (compact) return select;
+  return (
+    <>
+      {select}
+      <span role="group" aria-label="Realms" className="hidden sm:inline-flex items-center gap-1">
+        {REALM_CHIPS.map(({ value: realm, icon, colors }) => (
+          <ChartChip
+            key={realm}
+            icon={icon}
+            label={realm}
+            count={counts?.[realm]}
+            active={realms.has(realm)}
+            activeColors={colors}
+            title={`${realm} species (⌘/Ctrl-click to add another realm)`}
+            onClick={(e) => onChange(chipSelection(new Set(picked), realm as Realm, e))}
+          />
+        ))}
+      </span>
+    </>
   );
 }
 

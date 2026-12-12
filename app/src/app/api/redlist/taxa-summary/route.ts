@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getTaxaSummary } from "@/lib/data/species-store";
-import { getScopedTaxaSummary, scopeWhere } from "@/lib/data/scoped-taxa-summary-duckdb";
+import { getScopedTaxaSummary, liveWhere } from "@/lib/data/scoped-taxa-summary-duckdb";
+import { parseRealms, REALMS_PARAM } from "@/lib/realms";
 import { findNode, getTaxonGroupsForNode } from "@/lib/taxonomy-utils";
 import { getView } from "@/config/taxonomy-views";
 import { CACHE_1H } from "@/lib/cache-headers";
@@ -84,7 +85,8 @@ export async function GET(request: NextRequest) {
     const mode = parseGbifRecordMode(request.nextUrl.searchParams.get(GBIF_RECORDS_PARAM));
     // A region scope reads that region's assessments, always live (the precomputed summary is global).
     const region = parseRegion(request.nextUrl.searchParams.get(REGION_PARAM));
-    const where = scopeWhere(countries) ?? (region ? "TRUE" : null);
+    // A realm (?systems=Freshwater) narrows it too, so it is live like a place.
+    const where = liveWhere(countries, parseRealms(request.nextUrl.searchParams.get(REALMS_PARAM)), region);
     const data = where ? await getScopedTaxaSummary(where, region) : getTaxaSummary();
     const scoped = where !== null;
     const rowsByGroup = new Map(
