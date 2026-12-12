@@ -9,7 +9,8 @@
  * single copy of it to open any checklist offline.
  */
 import type { Metadata } from "next";
-import MapPageHeader from "@/components/mapping/MapPageHeader";
+import { PanesBar } from "@/components/dashboard/panes/PanesBar";
+import { ViewTabs } from "@/components/dashboard/ViewTabs";
 import ChecklistView from "@/components/checklist/ChecklistView";
 
 export const metadata: Metadata = {
@@ -24,7 +25,7 @@ export const metadata: Metadata = {
 export default function ChecklistPage() {
   return (
     <div className="flex min-h-screen flex-col bg-white dark:bg-zinc-900">
-      <MapPageHeader title="Checklist" />
+      <PanesBar nav={<ViewTabs current="checklist" />} />
       <ChecklistView />
     </div>
   );
