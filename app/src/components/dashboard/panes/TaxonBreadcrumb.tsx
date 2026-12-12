@@ -147,6 +147,7 @@ export function TaxonBreadcrumb() {
             }}
             precomputedStats={countryLandingStats ?? undefined}
             showGbifToggle={false}
+            hideStats
           />
           <div className="mt-2 flex items-center justify-between gap-3 text-xs text-zinc-500 dark:text-zinc-400">
             <p>Click a country for this taxon there instead; Cmd/Ctrl+click to add or remove one.</p>

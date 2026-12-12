@@ -212,6 +212,10 @@ interface WorldMapProps {
   /** Shows a button in the header that switches between the locator and the
    *  full-size map. */
   onCompactToggle?: () => void;
+  /** A map for picking only, its stats not about what the page shows (the
+   *  breadcrumb's, over a taxon, holds every species' counts): plain
+   *  shading, a tooltip with the name alone, no colour menu or List view. */
+  hideStats?: boolean;
 }
 
 const DEFAULT_CENTER: [number, number] = [10, 10];
@@ -225,7 +229,7 @@ const ZOOM_EVENT_FILTER = (e: Event) => {
 const MIN_ZOOM = 1.0;
 const MAX_ZOOM = 8.0;
 
-function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomputedStats, precomputedStatsTotal, selectedTaxa, speciesLabel = "# Assessed", titleInfo, onRegionsChange, endemicsOnly = false, onEndemicsToggle, footer, showGbifToggle = true, showOutdatedMode = true, showColorModeDropdown = true, mapViewMode, onMapViewModeChange, mapSortKey, mapSortDirection, onMapSortChange, selectOnHover = false, onCountryHover, gbifRecordMode = DEFAULT_GBIF_RECORD_MODE, compact = false, onCompactToggle }: WorldMapProps) {
+function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomputedStats, precomputedStatsTotal, selectedTaxa, speciesLabel = "# Assessed", titleInfo, onRegionsChange, endemicsOnly = false, onEndemicsToggle, footer, showGbifToggle = true, showOutdatedMode = true, showColorModeDropdown = true, mapViewMode, onMapViewModeChange, mapSortKey, mapSortDirection, onMapSortChange, selectOnHover = false, onCountryHover, gbifRecordMode = DEFAULT_GBIF_RECORD_MODE, compact = false, onCompactToggle, hideStats = false }: WorldMapProps) {
   const [hoveredCountry, setHoveredCountry] = useState<string | null>(null);
   const [hoveredCountryCode, setHoveredCountryCode] = useState<string | null>(null);
   const [speciesStats, setSpeciesStats] = useState<CountryStats>(precomputedStats || {});
@@ -258,7 +262,7 @@ function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomput
   // omitted) — see the same pattern for sort just below.
   const [localViewMode, setLocalViewMode] = useState<MapViewMode>("map");
   // The locator is always a map: a list in a box that small shows nothing.
-  const viewMode = compact ? "map" : (mapViewMode ?? localViewMode);
+  const viewMode = compact || hideStats ? "map" : (mapViewMode ?? localViewMode);
   const setViewMode = onMapViewModeChange ?? setLocalViewMode;
   const [localSortKey, setLocalSortKey] = useState<MapSortKey>("species");
   const [localSortDir, setLocalSortDir] = useState<"asc" | "desc">("desc");
@@ -536,6 +540,7 @@ function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomput
   const getCountryColor = (alpha2: string | undefined, isSelected: boolean): string => {
     if (isSelected) return "#3b82f6"; // blue-500 for selected
     if (!alpha2) return "#f4f4f5";
+    if (hideStats) return "#d4d4d8"; // zinc-300: a place to pick, nothing measured
 
     const stats = activeStats[alpha2];
     if (!stats) return "#f4f4f5";
@@ -643,7 +648,7 @@ function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomput
               no extra filters are active (its counts aren't filterable per-country).
               Only meaningful for the choropleth itself — hidden in List view, which
               shows every column directly rather than color-coding by just one. */}
-          {viewMode === "map" && showColorModeDropdown && !compact && (
+          {viewMode === "map" && showColorModeDropdown && !compact && !hideStats && (
             <select
               value={colorMode}
               onChange={(e) => setColorMode(e.target.value as ColorMode)}
@@ -738,7 +743,8 @@ function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomput
           style={{ visibility: "hidden" }}
           className="absolute top-0 left-0 z-20 bg-white dark:bg-zinc-800 px-3 py-2 rounded-lg shadow-lg text-sm text-zinc-700 dark:text-zinc-300 pointer-events-none border border-zinc-200 dark:border-zinc-700 min-w-[140px]">
           <div className="font-medium text-zinc-900 dark:text-zinc-100">{hoveredCountry}</div>
-          {hoveredSpeciesStats || hoveredOccurrenceStats ? (
+          {/* A picking-only map names the place and nothing else. */}
+          {hideStats ? null : hoveredSpeciesStats || hoveredOccurrenceStats ? (
             <div className="mt-1 space-y-0.5">
               {hoveredSpeciesStats && (
                 <div className="flex justify-between gap-4 text-xs">
@@ -1025,7 +1031,7 @@ function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomput
           users who'd rather scan/sort a list than read a map. Bottom-left,
           overlaying whichever of the two is currently showing (see the shared
           relative wrapper above), mirroring the zoom controls' bottom-right spot. */}
-      {!compact && <div className={`absolute bottom-2 left-2 z-10 shadow-sm ${CHART_SEGMENTED_CLASS}`}>
+      {!compact && !hideStats && <div className={`absolute bottom-2 left-2 z-10 shadow-sm ${CHART_SEGMENTED_CLASS}`}>
         {(["map", "list"] as const).map((mode) => (
           <button
             key={mode}
