@@ -1909,15 +1909,16 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
         above empty space — on a 13" laptop screen that leaves just the
         footer's first line visible without scrolling. WorldMap's own root
         is already `h-full flex flex-col` for exactly this.
-        Scoped: the map shrinks to a small locator (an 18rem column) beside a
-        full-size table, sticky beside a taller one. Enlarged from its header
+        Scoped: the map shrinks to a small locator (an 18rem column, the
+        picked countries' chips under it) beside a full-size table, sticky
+        beside a taller one. Enlarged from its header
         button, it takes the left half of the grid again at the height of
         the unexpanded table, and the table's scrollRef box below is zoomed
         down (zoom-[.75]) to fit the narrower column. */}
     {countryMode && !countryPart && (
       <div data-country-content className="flex flex-col flex-1 min-h-0 mb-4">{countryModeContent}</div>
     )}
-    {countryMode && !!countryPart && (
+    {countryMode && !!countryPart && !countryMapCompact && (
       <div className={`grid grid-cols-1 ${countryGridCols} gap-4 mb-1.5`}>
         <div aria-hidden="true" />
         <div>{countryPillsContent}</div>
@@ -1928,7 +1929,15 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
           stretch to the table's, so expanding a taxon left the map floating
           in an empty card), and stays in view under the bar while an
           expanded table scrolls. */}
-      {countryMode && !!countryPart && <div className={`flex flex-col ${countryMapCompact ? "h-[13rem]" : "h-[20.5rem]"} lg:self-start lg:sticky lg:top-[4.5rem]`}>{countryModeContent}</div>}
+      {countryMode && !!countryPart && (countryMapCompact ? (
+        // The locator, with the picked countries' chips under it.
+        <div className="flex flex-col gap-2 lg:self-start lg:sticky lg:top-[4.5rem]">
+          <div className="flex flex-col h-[15rem]">{countryModeContent}</div>
+          {countryPillsContent}
+        </div>
+      ) : (
+        <div className="flex flex-col h-[20.5rem] lg:self-start lg:sticky lg:top-[4.5rem]">{countryModeContent}</div>
+      ))}
       <div className={countryMode ? "min-w-0 flex flex-col h-full" : "contents"}>
         {/* No "country name atop the table" heading here anymore — a country
             scoped outside Country View now shows only as the normal removable

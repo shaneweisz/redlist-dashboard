@@ -371,7 +371,7 @@ export function useFilterActions(input: DashboardFiltersState & DashboardSpecies
     [enterCountryDrilldown]
   );
 
-  const { countryLandingStats, countryLandingError, setCountryLandingFailed } = useCountryLandingStats(layoutMode, assessmentScope);
+  const { countryLandingStats, countryLandingError, setCountryLandingFailed } = useCountryLandingStats(layoutMode === "country" || !!input.placeCountries, assessmentScope);
 
   return {
     handleCategoryClick, isThreatenedSelected, handleThreatenedClick, isOutdatedSelected,

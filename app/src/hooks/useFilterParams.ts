@@ -265,6 +265,16 @@ export function useFilterParams() {
     [change]
   );
 
+  // Other countries for the same taxon (the place crumb's map): the taxon and
+  // its filters stay. None left is the taxon everywhere, as leavePlace.
+  const changePlace = useCallback(
+    (updater: Updater<Set<string>>) => change((prev) => {
+      const countries = resolve(updater, prev.countries);
+      return { ...prev, countries, originLayout: countries.size > 0 ? prev.originLayout : null };
+    }, true),
+    [change]
+  );
+
   // A view of different data rather than a filter, so Clear all keeps it (like layout).
   const setAssessmentScope = useCallback(
     (value: string | null) => change((prev) => {
@@ -489,6 +499,7 @@ export function useFilterParams() {
     enterCountryDrilldown,
     goToCountries,
     leavePlace,
+    changePlace,
     setSelectedTaxa,
     setSelectedSubgroups,
     setSelectedCategories,

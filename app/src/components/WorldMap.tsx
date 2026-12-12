@@ -380,10 +380,12 @@ function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomput
   // Centroids computed from TopoJSON geometries (computed once on first render)
   const centroidsRef = useRef<Record<string, [number, number]>>({});
 
-  // The locator frames the picked countries: centred on their centroids,
-  // zoomed by how far apart they are. On a direct link the shapes may not be
-  // drawn yet (the centroids come from their first render), so it waits a
-  // few frames for them.
+  // When the map becomes the locator it frames the picked countries: centred
+  // on their centroids, zoomed by how far apart they are. Only then, not on
+  // each later pick, so a click on the locator never moves the map under the
+  // pointer; its zoom buttons and a drag move it from there. On a direct link
+  // the shapes may not be drawn yet (the centroids come from their first
+  // render), so it waits a few frames for them.
   const pickedKey = [...selectedCountries].sort().join(",");
   useEffect(() => {
     if (!compact || !pickedKey) return;
@@ -406,7 +408,9 @@ function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomput
     };
     frameSelection();
     return () => cancelAnimationFrame(frame);
-  }, [compact, pickedKey]);
+    // The picks are read, not watched: a later pick doesn't reframe.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [compact]);
 
   // Cache occurrence results by taxa key to avoid refetching on toggle
   const occurrenceCacheRef = useRef<Record<string, CountryStats>>({});
@@ -986,9 +990,8 @@ function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomput
             </Geographies>
           </ZoomableGroup>
         </ComposableMap>
-        {/* Zoom controls (not on the locator: too small for them; a drag
-            still pans it, and enlarging it brings them back) */}
-        <div className={`absolute bottom-2 right-2 flex-col gap-1 z-10 ${compact ? "hidden" : "flex"}`}>
+        {/* Zoom controls */}
+        <div className="absolute bottom-2 right-2 flex flex-col gap-1 z-10">
           {zoom > MIN_ZOOM && (
             <button
               onClick={handleResetZoom}
