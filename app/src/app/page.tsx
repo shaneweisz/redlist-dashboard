@@ -97,7 +97,6 @@ export default function RedListPage() {
         </SpeciesCacheProvider>
 
         <footer className="max-w-xl mx-auto w-full shrink-0 mt-6 pb-4 pt-4 border-t border-zinc-200 dark:border-zinc-800 group-has-[[data-panes-layout]]/page:hidden">
-          <MoreTools className="mb-2" />
           <p className="text-center text-xs text-zinc-400 dark:text-zinc-500">
             Questions, feedback, or feature requests? Contact{" "}
             <a
@@ -240,6 +239,8 @@ export default function RedListPage() {
             Privacy policy
           </Link>
         </p>
+        {/* Last of all: the side tools, for whoever has read this far. */}
+        <MoreTools className="mt-4" />
       </div>
     </div>
   );
