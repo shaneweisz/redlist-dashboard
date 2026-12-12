@@ -1844,8 +1844,27 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
     <thead>
       <tr className="bg-zinc-50 dark:bg-zinc-800 border-b border-zinc-200 dark:border-zinc-700">
         <th className={`${stickyClasses} bg-zinc-50 dark:bg-zinc-800 ${taxonCellPad} ${flatMode ? "text-left" : "text-center"} text-sm font-bold text-zinc-600 dark:text-zinc-300 whitespace-nowrap w-0 ${flatMode ? "max-w-[160px] sm:max-w-[240px] lg:max-w-[300px]" : ""}`}>
-          <div className={`flex items-center gap-1.5 ${flatMode ? "justify-start" : "justify-center"}`}>
+          {/* With the groups' filter, a phone's narrow column takes it on a line of its own. */}
+          <div className={`flex items-center gap-1.5 ${sscMode ? "max-sm:flex-wrap" : ""} ${flatMode ? "justify-start" : "justify-center"}`}>
             {sscMode ? "Specialist Group" : "Taxon"}
+            {/* The groups' filter, beside the heading of the column it searches,
+                as the species list's name filter is. */}
+            {sscMode && (
+              <div className="relative max-sm:order-last max-sm:basis-full sm:shrink-0 sm:w-36 font-normal">
+                <input
+                  type="text"
+                  value={groupFilter}
+                  onChange={(e) => setGroupFilter(e.target.value)}
+                  placeholder="Filter by name..."
+                  aria-label="Filter specialist groups by name"
+                  title="Filter specialist groups by name, e.g. sponge"
+                  className="w-full pl-6 pr-2 py-0.5 rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-zinc-400 dark:focus:ring-zinc-500"
+                />
+                <svg className="absolute left-1.5 top-1/2 -translate-y-1/2 w-3 h-3 text-zinc-400 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                </svg>
+              </div>
+            )}
             {/* Country View always shows the same fixed 3 columns — nothing to
                 toggle, so the columns menu button doesn't apply there. */}
             {!countryMode && (
@@ -2020,26 +2039,6 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
             below. Country mode already gets its gap from the real grid box's
             own mb-4 (see the ternary a few lines up), so skip it here to avoid
             doubling up. */}
-        {/* Sits directly above the table rather than next to the Scope picker
-            (which lives below it) — a filter box is only useful within reach of
-            the rows it filters. */}
-        {sscMode && (
-          <div className="mb-2 flex items-center gap-3">
-            <input
-              type="search"
-              value={groupFilter}
-              onChange={(e) => setGroupFilter(e.target.value)}
-              placeholder="Filter specialist groups — e.g. sponge"
-              aria-label="Filter specialist groups"
-              className="w-full max-w-xs text-sm bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 rounded-md px-3 py-1.5 text-zinc-700 dark:text-zinc-300 placeholder:text-zinc-400 focus:outline-none focus:ring-1 focus:ring-zinc-400 dark:focus:ring-zinc-500"
-            />
-            {groupFilterActive && (
-              <span className="text-xs text-zinc-500 dark:text-zinc-400 tabular-nums">
-                {shownGroupCount.toLocaleString()} of {totalGroupCount.toLocaleString()} groups
-              </span>
-            )}
-          </div>
-        )}
         <div ref={scrollRef} data-summary-table className={`relative bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl overflow-x-auto ${countryMode ? (countryTableSmall ? "flex-1 [zoom:.75]" : "flex-1") : "mb-4"}`}>
           {/* Country view's table is a column beside the map: a deep
               sub-group's long name ("Eulipotyphla (Hedgehogs, Shrews and
@@ -2518,7 +2517,9 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
         <span className="flex flex-wrap items-baseline gap-x-3 pl-3 md:pl-4">
         <span className="hidden sm:inline text-sm text-zinc-400 dark:text-zinc-500">
           {countryMode ? "Click a country or ocean area to view its species, Cmd/Ctrl+click to multi-select."
-            : sscMode ? "Open a taxon's groups with its chevron; click a group to view its species."
+            : sscMode ? (groupFilterActive
+              ? `${shownGroupCount.toLocaleString()} of ${totalGroupCount.toLocaleString()} groups match “${groupFilter.trim()}”; click a group to view its species.`
+              : "Open a taxon's groups with its chevron; click a group to view its species.")
             : table1aMode ? "IUCN Red List Table 1a: click a group to view its species."
             : "Click to filter, use charts and search to explore species. Cmd/Ctrl+click to multi-select."}
         </span>
