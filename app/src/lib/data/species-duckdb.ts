@@ -162,7 +162,7 @@ const ASSESSED_SELECT = `
   taxon_group, gbif_species_key, gbif_georeferenced_records_count, gbif_georeferenced_records_since_assessment,
   gbif_all_records_count, gbif_all_records_since_assessment, count_note,
   openalex_works, bhl_works, openalex_works_since_assessment, bhl_works_since_assessment,
-  match_case, match_doubts, match_other_names, match_records, match_note, redlist_authority, redlist_synonyms,
+  match_case, match_doubts, match_other_names, match_records, redlist_authority, redlist_synonyms,
   taxonomic_notes, col_name, col_authorship, col_record_id,
   systems, growth_forms, movement_pattern, possibly_extinct, possibly_extinct_in_the_wild,
   criteria, threat_codes, habitat_codes, latest_assessors, latest_reviewers, latest_facilitators,
@@ -248,8 +248,6 @@ export function toSpeciesRow(r: Record<string, unknown>) {
     ...(r.col_name ? { col_name: String(r.col_name) } : {}),
     ...(r.col_authorship ? { col_authorship: String(r.col_authorship) } : {}),
     ...(r.col_record_id ? { col_record_id: String(r.col_record_id) } : {}),
-    // The sync's sentences on a match that isn't plain: the Taxonomy tab's account.
-    ...(r.match_note ? { match_note: String(r.match_note) } : {}),
     // Latest (most recent) assessment's credits, denormalized into
     // assessed.parquet — the list view's credit filters read these.
     latest_assessors: (r.latest_assessors as string) ?? null,

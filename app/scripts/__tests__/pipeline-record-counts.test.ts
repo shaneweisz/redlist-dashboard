@@ -119,7 +119,7 @@ describe("GBIF counts in the lists", () => {
     expect(rows["2"].count_note).toBe("flagged");
     expect(rows["1"].count_note).toBeNull();
     expect(rows["2"].match_doubts).toBe("placed elsewhere");
-    // The link's sentences ride on the list: the Taxonomy tab's account of the count.
+    // The link's sentences stay on the list, for reviewing (the app shows labels).
     expect("match_note" in rows["2"]).toBe(true);
     // The other review columns stay on the link.
     expect("match_reason" in rows["2"]).toBe(false);

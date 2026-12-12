@@ -45,17 +45,26 @@ export const SPLIT_OFF = { key: "split_off", label: "Species split off in CoL",
 export type DoubtKey = "f_author_pick" | "f_homonym" | "f_other_authors" | "f_spelling" | "f_ambiguous" | "f_confidence"
   | "f_counts_nothing" | "f_split_unclear" | "f_filed_elsewhere";
 
-/** The sync's doubt → its key and label. */
-const DOUBTS: Record<string, { key: DoubtKey; label: string }> = {
-  "chosen by the citation": { key: "f_author_pick", label: "Picked by the author citation" },
-  "homonym": { key: "f_homonym", label: "Homonym the author doesn't settle" },
-  "other authors": { key: "f_other_authors", label: "CoL name by other authors" },
-  "other spelling": { key: "f_spelling", label: "Different spelling in CoL" },
-  "ambiguous synonym": { key: "f_ambiguous", label: "Ambiguous in CoL" },
-  "placed elsewhere": { key: "f_confidence", label: "Placed elsewhere by the matcher" },
-  "counts nothing": { key: "f_counts_nothing", label: "No records counted" },
-  "split, authors unclear": { key: "f_split_unclear", label: "Split, authors unclear" },
-  "synonym filed elsewhere": { key: "f_filed_elsewhere", label: "Synonym filed elsewhere" },
+/** The sync's doubt → its key, label and what it means (the label's hover). */
+const DOUBTS: Record<string, { key: DoubtKey; label: string; hint: string }> = {
+  "chosen by the citation": { key: "f_author_pick", label: "Homonym resolved by author, not GBIF",
+    hint: "The Red List's author citation picks one of several records with this name, but GBIF's matcher files the name under another." },
+  "homonym": { key: "f_homonym", label: "Homonym not resolved by author",
+    hint: "CoL has this name under several species, and the Red List's author citation doesn't say which is meant." },
+  "other authors": { key: "f_other_authors", label: "Different author in CoL",
+    hint: "The CoL records counted carry the name with other authors than the Red List's, so they may be a different species." },
+  "other spelling": { key: "f_spelling", label: "Spelt differently in CoL",
+    hint: "CoL has no record of the exact name; the count takes a name spelt differently, which the naming codes don't treat as the same name." },
+  "ambiguous synonym": { key: "f_ambiguous", label: "Ambiguous synonym in CoL",
+    hint: "CoL marks a record counted as an ambiguous synonym: a name it can't place under one species." },
+  "placed elsewhere": { key: "f_confidence", label: "Classified differently in CoL",
+    hint: "A record counted sits in another family, order or class in CoL than the Red List's species." },
+  "counts nothing": { key: "f_counts_nothing", label: "All records go to other species",
+    hint: "Every CoL record with the name leads to a species the Red List assesses separately, so no records are counted here." },
+  "split, authors unclear": { key: "f_split_unclear", label: "Split, author unclear",
+    hint: "A Red List synonym CoL holds as its own species is counted whole, but its author can't be told apart from another species' of that name." },
+  "synonym filed elsewhere": { key: "f_filed_elsewhere", label: "Synonym filed under another species",
+    hint: "CoL files a Red List synonym under another species; only the records under that name are counted." },
 };
 
 /** Doubts the sync no longer gives, still in syncs published before it stopped: not shown. */
@@ -76,8 +85,16 @@ const LABEL = new Map<string, string>([
   [SPLIT_OFF.key, SPLIT_OFF.label],
   ["ne_candidate", "Not Evaluated, may be assessed"],
   ["ne_assessed_here", "Not Evaluated, includes an assessed species"],
-  ["f_synonyms_only", "Only its synonyms matched"],
+  ["f_synonyms_only", "Counted only through synonyms"],
 ]);
+const HINT = new Map<string, string>([
+  ...MATCH_CASES.map((c) => [c.key, c.counts] as [string, string]),
+  ...Object.values(DOUBTS).map((d) => [d.key, d.hint] as [string, string]),
+  [SPLIT_OFF.key, SPLIT_OFF.counts],
+  ["f_synonyms_only", "The Red List's own name has no CoL record to count; only its synonyms' records are counted."],
+]);
+/** What a key means, in a sentence (a label's hover), or null. */
+export const matchHint = (k: string) => HINT.get(k) ?? null;
 /** A filter key's label: a case, the split-off signal, a doubt, or an NE note. */
 export const matchLabel = (k: string) => LABEL.get(k) ?? k;
 
@@ -116,8 +133,6 @@ export interface SpeciesMatch {
   may_be_assessed?: string[];
   /** NE rows: assessed species whose part-of records lie under it, or whose name it holds ("<name> (part of | same name)"); a note, not a flag. */
   assessed_here?: string[];
-  /** A match that isn't plain: the sync's sentences on it (match_note). */
-  match_note?: string | null;
   /** A match that isn't plain: the CoL records it is about. */
   match_records?: NoteRecord[];
   /** The species CoL split off it, not counted here (col-revisions.json). */
@@ -195,18 +210,6 @@ export const checklistBankUrl = (datasetKey: string, id: string) => `https://www
 export function flagTitle(s: SpeciesMatch): string {
   const labels = (s.match_doubt_keys ?? []).map(matchLabel);
   if (!labels.length) labels.push(s.may_be_assessed?.length ? matchLabel("ne_candidate") : s.count_note === "flagged" ? matchLabel("f_synonyms_only") : "Flagged match");
-  return `⚑ ${labels.join(" · ")}. Click for how the GBIF count is made.`;
+  return `⚑ ${labels.join(" · ")}. Click for its Taxonomy tab.`;
 }
 
-/**
- * The sync's match_note as a reader sees it, beside the table of CoL records it
- * is about: the CoL ids in brackets go (each record in the table links to its
- * own), and so does "Also counts records under …", which the table lists.
- */
-export function readerNote(note: string | null | undefined, recordsShown: boolean): string | null {
-  if (!note) return null;
-  let t = note.replace(/\s*\[[A-Za-z0-9]+\]/g, "");
-  if (recordsShown) t = t.replace(/\s*Also counts records under [^]*$/, "");
-  t = t.trim();
-  return t || null;
-}
