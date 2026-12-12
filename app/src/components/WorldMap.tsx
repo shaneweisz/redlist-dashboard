@@ -205,6 +205,13 @@ interface WorldMapProps {
   onCountryHover?: (countryCode: string | null) => void;
   /** Which GBIF records the "# GBIF Obs" layer counts (src/lib/gbif-records.ts). */
   gbifRecordMode?: GbifRecordMode;
+  /** A small locator beside the Country view's table once a country is
+   *  picked: only the title and search in the header, no Map/List switch,
+   *  and framed on the picked countries. */
+  compact?: boolean;
+  /** Shows a button in the header that switches between the locator and the
+   *  full-size map. */
+  onCompactToggle?: () => void;
 }
 
 const DEFAULT_CENTER: [number, number] = [10, 10];
@@ -218,7 +225,7 @@ const ZOOM_EVENT_FILTER = (e: Event) => {
 const MIN_ZOOM = 1.0;
 const MAX_ZOOM = 8.0;
 
-function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomputedStats, precomputedStatsTotal, selectedTaxa, speciesLabel = "# Assessed", titleInfo, onRegionsChange, endemicsOnly = false, onEndemicsToggle, footer, showGbifToggle = true, showOutdatedMode = true, showColorModeDropdown = true, mapViewMode, onMapViewModeChange, mapSortKey, mapSortDirection, onMapSortChange, selectOnHover = false, onCountryHover, gbifRecordMode = DEFAULT_GBIF_RECORD_MODE }: WorldMapProps) {
+function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomputedStats, precomputedStatsTotal, selectedTaxa, speciesLabel = "# Assessed", titleInfo, onRegionsChange, endemicsOnly = false, onEndemicsToggle, footer, showGbifToggle = true, showOutdatedMode = true, showColorModeDropdown = true, mapViewMode, onMapViewModeChange, mapSortKey, mapSortDirection, onMapSortChange, selectOnHover = false, onCountryHover, gbifRecordMode = DEFAULT_GBIF_RECORD_MODE, compact = false, onCompactToggle }: WorldMapProps) {
   const [hoveredCountry, setHoveredCountry] = useState<string | null>(null);
   const [hoveredCountryCode, setHoveredCountryCode] = useState<string | null>(null);
   const [speciesStats, setSpeciesStats] = useState<CountryStats>(precomputedStats || {});
@@ -250,7 +257,8 @@ function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomput
   // Falls back to local state when uncontrolled (mapViewMode/onMapViewModeChange
   // omitted) — see the same pattern for sort just below.
   const [localViewMode, setLocalViewMode] = useState<MapViewMode>("map");
-  const viewMode = mapViewMode ?? localViewMode;
+  // The locator is always a map: a list in a box that small shows nothing.
+  const viewMode = compact ? "map" : (mapViewMode ?? localViewMode);
   const setViewMode = onMapViewModeChange ?? setLocalViewMode;
   const [localSortKey, setLocalSortKey] = useState<MapSortKey>("species");
   const [localSortDir, setLocalSortDir] = useState<"asc" | "desc">("desc");
@@ -371,6 +379,34 @@ function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomput
 
   // Centroids computed from TopoJSON geometries (computed once on first render)
   const centroidsRef = useRef<Record<string, [number, number]>>({});
+
+  // The locator frames the picked countries: centred on their centroids,
+  // zoomed by how far apart they are. On a direct link the shapes may not be
+  // drawn yet (the centroids come from their first render), so it waits a
+  // few frames for them.
+  const pickedKey = [...selectedCountries].sort().join(",");
+  useEffect(() => {
+    if (!compact || !pickedKey) return;
+    let frame = 0;
+    let tries = 0;
+    const frameSelection = () => {
+      const pts = pickedKey.split(",").map(c => centroidsRef.current[c]).filter(Boolean);
+      if (pts.length === 0) {
+        if (++tries < 120) frame = requestAnimationFrame(frameSelection);
+        return;
+      }
+      const lngs = pts.map(p => p[0]);
+      const lats = pts.map(p => p[1]);
+      const span = Math.max(Math.max(...lngs) - Math.min(...lngs), (Math.max(...lats) - Math.min(...lats)) * 1.6);
+      const one = pts.length === 1 ? pickedKey : null;
+      setCenter([(Math.max(...lngs) + Math.min(...lngs)) / 2, (Math.max(...lats) + Math.min(...lats)) / 2]);
+      setZoom(one
+        ? (SMALL_COUNTRY_CODES.has(one) ? 4.5 : LARGE_COUNTRY_CODES.has(one) ? 2 : 3.5)
+        : Math.min(3.5, Math.max(MIN_ZOOM, 140 / (span + 30))));
+    };
+    frameSelection();
+    return () => cancelAnimationFrame(frame);
+  }, [compact, pickedKey]);
 
   // Cache occurrence results by taxa key to avoid refetching on toggle
   const occurrenceCacheRef = useRef<Record<string, CountryStats>>({});
@@ -603,7 +639,7 @@ function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomput
               no extra filters are active (its counts aren't filterable per-country).
               Only meaningful for the choropleth itself — hidden in List view, which
               shows every column directly rather than color-coding by just one. */}
-          {viewMode === "map" && showColorModeDropdown && (
+          {viewMode === "map" && showColorModeDropdown && !compact && (
             <select
               value={colorMode}
               onChange={(e) => setColorMode(e.target.value as ColorMode)}
@@ -615,7 +651,7 @@ function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomput
               {showGbifToggle && !ocean && <option value="occurrences"># GBIF Obs</option>}
             </select>
           )}
-          {onEndemicsToggle && !ocean && (
+          {onEndemicsToggle && !ocean && !compact && (
             <button
               onClick={onEndemicsToggle}
               title="Show only species endemic to a single country"
@@ -625,7 +661,7 @@ function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomput
               Endemics
             </button>
           )}
-          {onRegionsChange && !ocean && (
+          {onRegionsChange && !ocean && !compact && (
             <div className="relative" ref={regionMenuRef}>
               <button
                 type="button"
@@ -668,6 +704,21 @@ function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomput
                 </div>
               )}
             </div>
+          )}
+          {onCompactToggle && (
+            <button
+              type="button"
+              onClick={onCompactToggle}
+              title={compact ? "Enlarge the map" : "Shrink the map"}
+              aria-label={compact ? "Enlarge the map" : "Shrink the map"}
+              className={chartControlClass(false, "")}
+            >
+              <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
+                {compact
+                  ? <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+                  : <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" />}
+              </svg>
+            </button>
           )}
         </div>
       </div>
@@ -745,7 +796,7 @@ function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomput
           and the list, absolutely filled into this box below, would then have no
           height to fill. Held here, the two views are exactly the same size,
           which is the point: switching to List can't resize the card. */}
-      <div className="relative flex-1 min-h-[200px] flex flex-col">
+      <div className={`relative flex-1 ${compact ? "min-h-[120px]" : "min-h-[200px]"} flex flex-col`}>
       {viewMode === "list" && (
         // absolute inset-0 so the list takes the box the map would have had
         // rather than sizing this card itself — 10 rows of countries nearly
@@ -935,8 +986,9 @@ function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomput
             </Geographies>
           </ZoomableGroup>
         </ComposableMap>
-        {/* Zoom controls */}
-        <div className="absolute bottom-2 right-2 flex flex-col gap-1 z-10">
+        {/* Zoom controls (not on the locator: too small for them; a drag
+            still pans it, and enlarging it brings them back) */}
+        <div className={`absolute bottom-2 right-2 flex-col gap-1 z-10 ${compact ? "hidden" : "flex"}`}>
           {zoom > MIN_ZOOM && (
             <button
               onClick={handleResetZoom}
@@ -970,7 +1022,7 @@ function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomput
           users who'd rather scan/sort a list than read a map. Bottom-left,
           overlaying whichever of the two is currently showing (see the shared
           relative wrapper above), mirroring the zoom controls' bottom-right spot. */}
-      <div className={`absolute bottom-2 left-2 z-10 shadow-sm ${CHART_SEGMENTED_CLASS}`}>
+      {!compact && <div className={`absolute bottom-2 left-2 z-10 shadow-sm ${CHART_SEGMENTED_CLASS}`}>
         {(["map", "list"] as const).map((mode) => (
           <button
             key={mode}
@@ -981,7 +1033,7 @@ function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomput
             {mode}
           </button>
         ))}
-      </div>
+      </div>}
       </div>
       {footer}
     </div>

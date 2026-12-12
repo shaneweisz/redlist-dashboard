@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import TaxaSummary from "@/components/redlist/TaxaSummary";
 import type { LayoutMode } from "@/hooks/useFilterParams";
 import { ALPHA2_TO_NAME } from "@/lib/countries";
@@ -23,6 +24,16 @@ export function DashboardTaxaSummary({ fullTable = false, onReselect, layoutOver
     setCountryLandingFailed, setLayoutMode, setMapSort, setMapViewMode, setSelectedRow,
     skipClearOnTaxaChangeRef, toggleSubgroup, triageHoverOn,
   } = useDashboard();
+
+  // Once a country is picked the map shrinks to a locator beside a full-size
+  // table: the map is how you choose, the table is what you read. Its
+  // enlarge button brings back the half-and-half layout for picking more;
+  // clearing the pick goes back to the full landing map, and the next pick
+  // starts small again.
+  const [mapEnlarged, setMapEnlarged] = useState(false);
+  const picked = selectedCountries.size > 0;
+  if (!picked && mapEnlarged) setMapEnlarged(false);
+  const mapCompact = picked && !mapEnlarged;
 
   // Country view landing page content — a promoted WorldMap (its own Map/List
   // toggle applies here too), passed into TaxaSummary rather than duplicating a
@@ -55,6 +66,8 @@ export function DashboardTaxaSummary({ fullTable = false, onReselect, layoutOver
       mapSortKey={mapSortKey}
       mapSortDirection={mapSortDirection}
       onMapSortChange={setMapSort}
+      compact={mapCompact}
+      onCompactToggle={picked ? () => setMapEnlarged(v => !v) : undefined}
     />
   ) : (
     <div className="relative bg-white dark:bg-zinc-900 rounded-xl shadow-sm border border-zinc-200 dark:border-zinc-800 p-3 h-full flex-1 min-h-0 flex flex-col items-center justify-center">
@@ -125,6 +138,7 @@ export function DashboardTaxaSummary({ fullTable = false, onReselect, layoutOver
       onLayoutModeChange={setLayoutMode}
       countryModeContent={countryModeContent}
       countryPillsContent={countryPillsContent}
+      countryMapCompact={mapCompact}
       countryScope={countryScope}
       placeScoped={!!placeCountries}
       assessmentScope={assessmentScope}

@@ -163,6 +163,8 @@ interface Props {
    * is selected — the current selection as removable name chips (built by
    * RedListView, which owns the selection state). */
   countryPillsContent?: React.ReactNode;
+  /** The Country view's map is a small locator beside a full-size table. */
+  countryMapCompact?: boolean;
   /** Set whenever at least one country is selected — independent of layoutMode,
    * so selecting countries anywhere (not just via the Country view landing page)
    * scopes this table's own fetches too. One country, a whole region, or an
@@ -351,7 +353,7 @@ const COLUMN_LABELS: Record<ColumnId, string> = {
 // column's source instead; enable it to see both counts side by side.
 const DEFAULT_HIDDEN: ColumnId[] = ["colDescribed", "colNe", "gbifUnassessed", "totalGbifObs", "breakdown"];
 
-export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgroups, onToggleSubgroup, onNavigateToSubgroup, fullTable = false, onReselect, disableAllSpecies, layoutMode, onLayoutModeChange, countryModeContent, countryPillsContent, countryScope, placeScoped = false, onSelectedRow, onHoverTaxon, gbifRecordMode = DEFAULT_GBIF_RECORD_MODE, assessmentScope = null, onAssessmentScopeChange }: Props) {
+export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgroups, onToggleSubgroup, onNavigateToSubgroup, fullTable = false, onReselect, disableAllSpecies, layoutMode, onLayoutModeChange, countryModeContent, countryPillsContent, countryMapCompact = false, countryScope, placeScoped = false, onSelectedRow, onHoverTaxon, gbifRecordMode = DEFAULT_GBIF_RECORD_MODE, assessmentScope = null, onAssessmentScopeChange }: Props) {
   const [rawTaxa, setTaxa] = useState<TaxonSummary[]>([]);
   const taxa = useMemo(() => withGbifMode(rawTaxa, gbifRecordMode), [rawTaxa, gbifRecordMode]);
   const [loading, setLoading] = useState(true);
@@ -435,6 +437,10 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
   // means toggling two countries on in either order produces the same key (and
   // cache-friendly URL), not one per click order.
   const countryPart = (layoutMode === "country" || placeScoped) && countryScope?.length ? [...countryScope].sort().join(",") : "";
+  // Picked countries: a small locator map beside a full-size table, or (map
+  // enlarged) the half-and-half layout with the table zoomed down to fit.
+  const countryGridCols = countryMapCompact ? "lg:grid-cols-[18rem_minmax(0,1fr)]" : "lg:grid-cols-2";
+  const countryTableSmall = layoutMode === "country" && !countryMapCompact;
   // A region scope (lib/region-scope.ts) is scoped too: its numbers are computed
   // live from the region's assessments, and like a country they have no CoL or
   // GBIF-unassessed columns.
@@ -1903,26 +1909,26 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
         above empty space — on a 13" laptop screen that leaves just the
         footer's first line visible without scrolling. WorldMap's own root
         is already `h-full flex flex-col` for exactly this.
-        Scoped: map moves into the left half of a 2-col grid, table into the
-        right half; the map has a set height (that of the unexpanded table)
-        and is sticky beside a taller one. The table's own scrollRef box
-        below is zoomed down (zoom-[.75]) to compensate for the narrower
-        (1/2, was 2/3) column. */}
+        Scoped: the map shrinks to a small locator (an 18rem column) beside a
+        full-size table, sticky beside a taller one. Enlarged from its header
+        button, it takes the left half of the grid again at the height of
+        the unexpanded table, and the table's scrollRef box below is zoomed
+        down (zoom-[.75]) to fit the narrower column. */}
     {countryMode && !countryPart && (
       <div data-country-content className="flex flex-col flex-1 min-h-0 mb-4">{countryModeContent}</div>
     )}
     {countryMode && !!countryPart && (
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-1.5">
+      <div className={`grid grid-cols-1 ${countryGridCols} gap-4 mb-1.5`}>
         <div aria-hidden="true" />
         <div>{countryPillsContent}</div>
       </div>
     )}
-    <div data-country-content={countryMode && countryPart ? "" : undefined} className={countryMode ? (countryPart ? "grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4" : "hidden") : "contents"}>
+    <div data-country-content={countryMode && countryPart ? "" : undefined} className={countryMode ? (countryPart ? `grid grid-cols-1 ${countryGridCols} gap-4 mb-4` : "hidden") : "contents"}>
       {/* The map keeps the height of the unexpanded table (it used to
           stretch to the table's, so expanding a taxon left the map floating
           in an empty card), and stays in view under the bar while an
           expanded table scrolls. */}
-      {countryMode && !!countryPart && <div className="flex flex-col h-[20.5rem] lg:self-start lg:sticky lg:top-[4.5rem]">{countryModeContent}</div>}
+      {countryMode && !!countryPart && <div className={`flex flex-col ${countryMapCompact ? "h-[13rem]" : "h-[20.5rem]"} lg:self-start lg:sticky lg:top-[4.5rem]`}>{countryModeContent}</div>}
       <div className={countryMode ? "min-w-0 flex flex-col h-full" : "contents"}>
         {/* No "country name atop the table" heading here anymore — a country
             scoped outside Country View now shows only as the normal removable
@@ -1956,7 +1962,7 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
             )}
           </div>
         )}
-        <div ref={scrollRef} data-summary-table className={`relative bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl overflow-x-auto ${countryMode ? "flex-1 [zoom:.75]" : "mb-4"}`}>
+        <div ref={scrollRef} data-summary-table className={`relative bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl overflow-x-auto ${countryMode ? (countryTableSmall ? "flex-1 [zoom:.75]" : "flex-1") : "mb-4"}`}>
           {/* Country view's table is a column beside the map: a deep
               sub-group's long name ("Eulipotyphla (Hedgehogs, Shrews and
               Relatives)") widened the sticky name column until the table
