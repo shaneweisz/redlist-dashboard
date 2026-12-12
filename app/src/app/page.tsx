@@ -7,6 +7,7 @@ import { DATA_VERSIONS } from "@/lib/data/data-versions";
 import { parseParams, mergeParamsIntoSearch, type ViewMode } from "../hooks/useFilterParams";
 import { buildGeneralIssueUrl } from "../lib/github-issue";
 import { SpeciesCacheProvider } from "../contexts/SpeciesCacheContext";
+import { MoreTools } from "../components/MoreTools";
 
 // Dynamically import view component
 const RedListView = dynamic(
@@ -238,6 +239,8 @@ export default function RedListPage() {
             Privacy policy
           </Link>
         </p>
+        {/* Last of all: the side tools, for whoever has read this far. */}
+        <MoreTools className="mt-4" />
       </div>
     </div>
   );

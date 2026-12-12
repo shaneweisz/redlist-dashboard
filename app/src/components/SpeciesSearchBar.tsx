@@ -5,6 +5,7 @@ import { dashboardHref, type ViewMode } from "../hooks/useFilterParams";
 import { CATEGORY_COLORS } from "../config/taxa";
 import { findNode, getViewRootForNode } from "../lib/taxonomy-utils";
 import { search } from "../lib/search-shards/client";
+import { openDashboard } from "../lib/dashboard/go-home";
 import {
   captureSearchNoResults,
   captureSearchResultSelected,
@@ -158,6 +159,20 @@ export function SpeciesSearchBar() {
     return () => clearTimeout(timeout);
   }, [query, loading, results.length, taxaResults.length]);
 
+  // "/" focuses the search from anywhere on the page, as on GitHub and most
+  // sites with one main search, unless a field already has the keys.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      e.preventDefault();
+      inputRef.current?.focus();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
+
   // Click outside to close
   useEffect(() => {
     const handleClick = (e: MouseEvent) => {
@@ -205,8 +220,7 @@ export function SpeciesSearchBar() {
         tab: "gbif",
       });
 
-      window.history.pushState(null, "", href);
-      window.dispatchEvent(new PopStateEvent("popstate"));
+      openDashboard(href);
 
       setQuery("");
       setResults([]);
@@ -247,8 +261,7 @@ export function SpeciesSearchBar() {
       taxa: new Set([taxa]),
       subgroups: new Set(subgroup ? [subgroup] : []),
     });
-    window.history.pushState(null, "", href);
-    window.dispatchEvent(new PopStateEvent("popstate"));
+    openDashboard(href);
 
     setQuery("");
     setResults([]);
@@ -288,7 +301,7 @@ export function SpeciesSearchBar() {
   }
 
   return (
-    <div ref={containerRef} className="relative w-full sm:w-[18.23rem] md:w-[21.87rem]">
+    <div ref={containerRef} className="relative w-full">
       <div className="relative">
         {/* Magnifying glass icon */}
         <svg
@@ -312,8 +325,14 @@ export function SpeciesSearchBar() {
           onFocus={() => query.length >= 2 && setIsOpen(true)}
           onKeyDown={handleKeyDown}
           placeholder="Search for a species or taxon..."
-          className="w-full pl-10 pr-8 py-1.5 text-base rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-zinc-400 dark:focus:ring-zinc-500"
+          aria-keyshortcuts="/"
+          className="peer w-full pl-10 pr-8 py-1.5 text-base rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-zinc-400 dark:focus:ring-zinc-500"
         />
+        {/* The shortcut, while the box is empty and not in use. Keyboards only:
+            hidden below sm, where there is rarely one. */}
+        {!query && (
+          <kbd aria-hidden className="max-sm:hidden peer-focus:hidden pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 px-1.5 rounded border border-zinc-200 dark:border-zinc-700 text-[11px] leading-[16px] font-sans text-zinc-400 dark:text-zinc-500">/</kbd>
+        )}
         {/* Clear button */}
         {query && (
           <button

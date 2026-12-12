@@ -7,7 +7,7 @@ import { DashboardContext } from "@/components/dashboard/DashboardContext";
 import { DashboardTaxaSummary } from "@/components/dashboard/DashboardTaxaSummary";
 import { PanesLayout } from "@/components/dashboard/panes/PanesLayout";
 import { PanesBar } from "@/components/dashboard/panes/PanesBar";
-import { ViewTabs } from "@/components/dashboard/ViewTabs";
+import { GroupBy } from "@/components/dashboard/GroupBy";
 import { useBrand } from "@/components/BrandProvider";
 
 interface RedListViewProps {
@@ -34,16 +34,21 @@ export default function RedListView(props: RedListViewProps = {}) {
       </DashboardContext.Provider>
     );
   }
-  // Before a taxon is picked: the panes' bar (with the views as its tabs,
-  // where a taxon's has the breadcrumb), so going in and out of a taxon
-  // keeps the page's frame, and the way in below it.
+  // Before a taxon is picked: the panes' bar (where a taxon's has the
+  // breadcrumb, nothing), so going in and out of a taxon keeps the page's
+  // frame; below it, the way in, under a switch of how it is grouped.
   return (
     <DashboardContext.Provider value={dashboard}>
-    <PanesBar sticky nav={<ViewTabs />} />
+    <PanesBar sticky nav={null} />
     <main className="max-w-5xl w-full min-w-0 mx-auto flex-1 flex flex-col min-h-0 px-4 sm:px-6 pt-4 md:pt-6">
-    {brand.subtitle && (
-      <h1 className="mb-3 md:mb-4 text-[15px] md:text-lg text-zinc-500 dark:text-zinc-400">{brand.subtitle}</h1>
-    )}
+    {/* The tagline as the page's heading, and on its line the switch of how
+        the summary below is grouped (wrapping under it where it won't fit). */}
+    <div className="mb-3 md:mb-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+      {brand.subtitle && (
+        <h1 className="text-xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">{brand.subtitle}</h1>
+      )}
+      <GroupBy />
+    </div>
     <div className="space-y-1 min-w-0 flex-1 flex flex-col min-h-0">
       {/* Country View's landing map is sized by a flex chain that runs from
           page.tsx's full-height box, through <main> and this wrapper, down to TaxaSummary's own `flex-1 min-h-0` map wrapper — each
@@ -67,3 +72,4 @@ export default function RedListView(props: RedListViewProps = {}) {
     </DashboardContext.Provider>
   );
 }
+

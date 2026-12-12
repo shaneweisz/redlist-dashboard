@@ -1,0 +1,63 @@
+"use client";
+
+import type { LayoutMode } from "@/hooks/useFilterParams";
+import { useDashboard } from "@/components/dashboard/DashboardContext";
+
+type GroupId = "taxonomic" | Exclude<LayoutMode, null>;
+
+const GROUPS: { id: GroupId; label: string; short?: string; title: string }[] = [
+  { id: "taxonomic", label: "Taxa", title: "Species by taxonomic group" },
+  { id: "country", label: "Countries", title: "Species by country or ocean area" },
+  { id: "ssc", label: "Specialist Groups", short: "SSC Groups", title: "Species by IUCN SSC Specialist Group" },
+  { id: "table1a", label: "Table 1a", title: "IUCN Red List Table 1a: described and assessed species by group" },
+];
+
+/**
+ * The summary's layouts: the same species, grouped four ways. A switch
+ * above the table it changes rather than tabs in the site's bar, since it
+ * changes only the table (the bar is for the site; the pages of their own
+ * are linked from the footer, see MoreTools).
+ */
+export function GroupBy() {
+  const { isNewAssessments, layoutMode, setLayoutMode } = useDashboard();
+  const current: GroupId = layoutMode ?? "taxonomic";
+  return (
+    <div role="group" aria-label="Group species by" data-group-by className="flex items-center gap-2 min-w-0">
+      {/* On a phone the four need the row: the switch is its own label there. */}
+      <span className="max-sm:sr-only text-sm text-zinc-500 dark:text-zinc-400 whitespace-nowrap">Group by</span>
+      <div className="min-w-0 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className="flex items-center gap-0.5 p-0.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-100/70 dark:bg-zinc-800/60 text-sm w-max">
+          {GROUPS.map(({ id, label, short, title }) => {
+            const selected = id === current;
+            // Not evaluated species have no assessment, so no countries.
+            const disabled = id === "country" && isNewAssessments;
+            // Each label holds its bold width, so picking one moves none of the others.
+            const text = (s: string) => (
+              <span className="inline-grid">
+                <span className="[grid-area:1/1]">{s}</span>
+                <span aria-hidden className="[grid-area:1/1] invisible font-semibold">{s}</span>
+              </span>
+            );
+            return (
+              <button key={id} type="button" disabled={disabled} aria-pressed={selected}
+                onClick={() => { if (!selected) setLayoutMode(id === "taxonomic" ? null : id); }}
+                title={disabled ? "Not available for Awaiting 1st Assessment: species not yet assessed have no country data" : title}
+                className={`px-2 sm:px-2.5 py-1 rounded-md whitespace-nowrap ${selected
+                  ? "font-semibold bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 shadow-sm ring-1 ring-zinc-200 dark:ring-zinc-700"
+                  : disabled
+                    ? "text-zinc-400 dark:text-zinc-600 cursor-not-allowed"
+                    : "text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200/70 dark:hover:bg-zinc-700"}`}>
+                {short ? (
+                  <>
+                    <span className="sm:hidden">{text(short)}</span>
+                    <span className="max-sm:hidden">{text(label)}</span>
+                  </>
+                ) : text(label)}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}

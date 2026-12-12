@@ -14,10 +14,10 @@
  * want the width and the room to be read.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
-import { FaArrowLeft, FaChevronDown, FaChevronRight } from "react-icons/fa";
+import { FaChevronDown, FaChevronRight } from "react-icons/fa";
 import { ChartPager } from "@/components/redlist/chart-controls";
-import { ThemeToggle } from "@/components/ThemeToggle";
+import { BarTitle, PanesBar } from "@/components/dashboard/panes/PanesBar";
+import { MoreTools } from "@/components/MoreTools";
 import { CitationProse } from "@/components/redlist/CitationProse";
 import { NARRATIVE_LABELS, type NarrativeField } from "@/lib/redlist/narrative-fields";
 import { loadAssessment } from "@/lib/redlist/assessment";
@@ -228,24 +228,10 @@ export default function NarrativeSearchPage() {
     q.replace(new RegExp(`(^|\\s)-?${word}(\\*?)(\\s|$)`, "i"), `$1${into}$3`);
 
   return (
-    <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950">
-      <header className="flex items-center gap-3 border-b border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-4 py-3">
-        <Link
-          href="/"
-          className="flex items-center gap-1.5 text-sm text-zinc-500 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-200"
-        >
-          <FaArrowLeft className="h-3 w-3" />
-          Dashboard
-        </Link>
-        <h1 className="text-sm font-medium text-zinc-800 dark:text-zinc-100">
-          Search assessment text
-        </h1>
-        <span className="ml-auto">
-          <ThemeToggle />
-        </span>
-      </header>
+    <div className="flex min-h-screen flex-col bg-zinc-50 dark:bg-zinc-950">
+      <PanesBar sticky nav={<BarTitle>Search the assessment text</BarTitle>} />
 
-      <div ref={top} className="mx-auto max-w-4xl px-4 py-6">
+      <div ref={top} className="mx-auto w-full max-w-4xl px-4 py-6">
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -466,6 +452,7 @@ export default function NarrativeSearchPage() {
           </>
         )}
       </div>
+      <MoreTools current="/narrative-search" className="mt-auto py-6" />
     </div>
   );
 }

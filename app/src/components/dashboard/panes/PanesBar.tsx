@@ -9,25 +9,41 @@ import { useBrand } from "@/components/BrandProvider";
 import { TaxonBreadcrumb } from "@/components/dashboard/panes/TaxonBreadcrumb";
 import { goHome } from "@/lib/dashboard/go-home";
 
-/** The bar at the top of every view of the dashboard: home, where you are
- *  (in a taxon's panes, the taxonomy; before one is picked, the view tabs),
+/** The bar at the top of every view of the dashboard, and of the pages
+ *  linked from its footer: home, where you are (in a taxon's panes, the
+ *  taxonomy; on a page of its own, its name),
  *  and the page's own controls. (The filters in force are in the species
  *  pane's header: they are what its list is.) */
 export function PanesBar({ nav = <TaxonBreadcrumb />, sticky = false }: { nav?: ReactNode; sticky?: boolean } = {}) {
   const brand = useBrand();
   return (
-    <header className={`shrink-0 ${sticky ? "sticky top-0" : "relative"} z-40 flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2 bg-white dark:bg-zinc-900 border-b border-zinc-200 dark:border-zinc-800`}>
+    <header className={`shrink-0 ${sticky ? "sticky top-0" : "relative"} z-40 flex max-sm:flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2 bg-white dark:bg-zinc-900 border-b border-zinc-200 dark:border-zinc-800`}>
       <button type="button" onClick={goHome} title="Back to home"
         className="flex items-center gap-1.5 shrink-0 hover:opacity-80 transition-opacity">
         {brand.showGlobe && <FaGlobeAmericas className="text-xl text-emerald-600 dark:text-emerald-400" aria-hidden="true" />}
         <span className="text-base font-bold text-zinc-900 dark:text-zinc-100 whitespace-nowrap">{brand.title}</span>
       </button>
       {nav}
-      <div className="ml-auto min-w-0 flex items-center gap-3 max-sm:basis-full">
-        <div className="min-w-0 max-sm:flex-1 max-sm:[&>div]:!w-full sm:[&>div]:!w-80 2xl:[&>div]:!w-[26rem]"><SpeciesSearchBar /></div>
+      {/* The search takes what the bar has left, up to 28rem: room for the
+          longest names people type (~27 characters) and no more, since it is
+          a shortcut beside the page rather than the page's main job;
+          on one line from sm up, never below 16rem. On a phone it has a row
+          of its own. */}
+      <div className="ml-auto flex-1 min-w-0 sm:min-w-[16rem] flex items-center justify-end gap-3 max-sm:basis-full">
+        <div className="flex-1 min-w-0 sm:max-w-[28rem]"><SpeciesSearchBar /></div>
         <ThemeToggle />
         <AuthStatus />
       </div>
     </header>
+  );
+}
+
+/** The bar's "where you are" on a page of its own: the page's name. */
+export function BarTitle({ children }: { children: ReactNode }) {
+  return (
+    <h1 className="flex items-center gap-3 min-w-0 text-sm font-medium text-zinc-700 dark:text-zinc-200">
+      <span aria-hidden className="text-zinc-300 dark:text-zinc-600">|</span>
+      <span className="truncate">{children}</span>
+    </h1>
   );
 }
