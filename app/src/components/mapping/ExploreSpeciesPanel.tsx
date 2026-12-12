@@ -202,8 +202,8 @@ function SpeciesCard({
   return (
     <div
       ref={card}
-      className={`rounded-xl border bg-white transition-shadow dark:bg-zinc-800 ${
-        open ? "col-span-full border-zinc-300 shadow-md dark:border-zinc-500" : "border-zinc-200 hover:shadow-sm dark:border-zinc-700"
+      className={`rounded-lg border bg-white transition-shadow dark:bg-zinc-800 ${
+        open ? "border-zinc-300 shadow-md dark:border-zinc-500" : "border-zinc-200 hover:shadow-sm dark:border-zinc-700"
       }`}
       style={pick ? { boxShadow: `inset 3px 0 0 ${pick.color}` } : undefined}
     >
@@ -217,17 +217,21 @@ function SpeciesCard({
           e.preventDefault();
           onOpen(card.current);
         }}
-        className="flex cursor-pointer items-center gap-3 p-2"
+        className={`flex cursor-pointer items-center ${open ? "gap-3 p-2" : "gap-2.5 px-2 py-1.5"}`}
       >
-        <Thumbnail name={s.scientific_name} taxonGroup={s.taxon_group} size={open ? 96 : 56} large={open} />
+        <Thumbnail name={s.scientific_name} taxonGroup={s.taxon_group} size={open ? 96 : 40} large={open} />
         <div className="min-w-0 flex-1">
-          <div className="truncate text-[14px] font-semibold leading-tight text-zinc-900 dark:text-zinc-50" title={name}>
-            {name}
+          {/* Both names on one line, the common one first: when the line runs
+              out, the binomial gives way before the name people know. */}
+          <div className="flex min-w-0 items-baseline gap-1.5 leading-tight" title={hasCommon ? `${name} (${s.scientific_name})` : name}>
+            <span className={`max-w-full shrink-0 truncate text-[14px] font-semibold text-zinc-900 dark:text-zinc-50 ${hasCommon ? "" : "italic"}`}>
+              {name}
+            </span>
+            {hasCommon && (
+              <span className="min-w-0 truncate text-[12px] italic text-zinc-500 dark:text-zinc-400">{s.scientific_name}</span>
+            )}
           </div>
-          {hasCommon && (
-            <div className="truncate text-[12px] italic leading-tight text-zinc-500 dark:text-zinc-400">{s.scientific_name}</div>
-          )}
-          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+          <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
             <CategoryBadge category={s.category} />
             <span
               className="inline-flex items-center gap-1 text-[11px] text-zinc-500 dark:text-zinc-400"
@@ -475,16 +479,16 @@ export default function ExploreSpeciesPanel({
         )}
       </div>
 
-      {/* A container, so the cards' columns follow the panel's own width: it
-          is a column beside the map on a wide screen, not the window's width. */}
-      <div ref={list} className="@container min-h-0 flex-1 overflow-y-auto overscroll-contain p-2">
+      {/* One column of rows at every width: a list is read top to bottom, and
+          beside the map the panel is a column, not a page. */}
+      <div ref={list} className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2">
         {error && <p className="p-2 text-[12px] text-amber-700 dark:text-amber-400">{error}</p>}
 
         {loading && !error && (
-          <div className="grid grid-cols-1 gap-2 @lg:grid-cols-2 @4xl:grid-cols-3" aria-hidden>
-            {Array.from({ length: 6 }, (_, i) => (
-              <div key={i} className="flex animate-pulse items-center gap-3 rounded-xl border border-zinc-200 bg-white p-2 dark:border-zinc-700 dark:bg-zinc-800">
-                <div className="h-14 w-14 rounded-lg bg-zinc-200 dark:bg-zinc-700" />
+          <div className="flex flex-col gap-1.5" aria-hidden>
+            {Array.from({ length: 8 }, (_, i) => (
+              <div key={i} className="flex animate-pulse items-center gap-2.5 rounded-lg border border-zinc-200 bg-white px-2 py-1.5 dark:border-zinc-700 dark:bg-zinc-800">
+                <div className="h-10 w-10 rounded-lg bg-zinc-200 dark:bg-zinc-700" />
                 <div className="flex-1 space-y-1.5">
                   <div className="h-3 w-2/3 rounded bg-zinc-200 dark:bg-zinc-700" />
                   <div className="h-2.5 w-1/2 rounded bg-zinc-100 dark:bg-zinc-700/60" />
@@ -512,7 +516,7 @@ export default function ExploreSpeciesPanel({
                 )}
               </p>
             ) : (
-              <div className="grid grid-cols-1 gap-2 @lg:grid-cols-2 @4xl:grid-cols-3">
+              <div className="flex flex-col gap-1.5">
                 {shown.map((s) => (
                   <SpeciesCard
                     key={s.gbif_species_key}
