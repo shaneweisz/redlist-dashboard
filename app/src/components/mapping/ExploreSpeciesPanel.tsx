@@ -18,8 +18,9 @@
  *  - The filters are the three things a visitor actually narrows by — kind of
  *    animal or plant, threatened or not, and "just this park" when the point is
  *    inside a protected area — as chips that show their counts, not menus.
- *  - Tapping a card opens it in place: a bigger photo, its threats, its
- *    records drawn on the map, and the dashboard's own Red List tab.
+ *  - Tapping a row opens its details underneath, the row itself unchanged
+ *    (the photo is what enlarges, on its own tap): its threats, a button
+ *    that draws its records on the map, and the dashboard's own Red List tab.
  *
  * Fetching, photos and the assessment reader are the neighbours panel's own,
  * shared rather than copied.
@@ -89,6 +90,7 @@ interface Props {
   scope: NearbyScope;
   onScopeChange: (scope: NearbyScope) => void;
   picked: { key: string; color: string; drawn: { shown: number; total: number } | "failed" | null }[];
+  /** Draws a species' records on the map, in place of any drawn before; again, takes them off. */
   onTogglePick: (species: { key: string; name: string; commonName: string | null }) => void;
   onClose: () => void;
 }
@@ -184,6 +186,7 @@ function SpeciesCard({
   open,
   onOpen,
   pick,
+  onTogglePick,
   gbifUrl,
 }: {
   s: NearbySpecies;
@@ -191,6 +194,7 @@ function SpeciesCard({
   open: boolean;
   onOpen: (el: HTMLElement | null) => void;
   pick: Props["picked"][number] | undefined;
+  onTogglePick: () => void;
   gbifUrl: string;
 }) {
   const level = recordedLevel(s.records, maxRecords);
@@ -217,9 +221,9 @@ function SpeciesCard({
           e.preventDefault();
           onOpen(card.current);
         }}
-        className={`flex cursor-pointer items-center ${open ? "gap-3 p-2" : "gap-2.5 px-2 py-1.5"}`}
+        className="flex cursor-pointer items-center gap-2.5 px-2 py-1.5"
       >
-        <Thumbnail name={s.scientific_name} taxonGroup={s.taxon_group} size={open ? 96 : 40} large={open} />
+        <Thumbnail name={s.scientific_name} taxonGroup={s.taxon_group} size={40} />
         <div className="min-w-0 flex-1">
           {/* Both names on one line, the common one first: when the line runs
               out, the binomial gives way before the name people know. */}
@@ -265,22 +269,32 @@ function SpeciesCard({
             </div>
           )}
           <div className="flex flex-wrap gap-1.5">
-            {pick && (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 px-2 py-1 text-[11px] dark:bg-zinc-700">
-                <span className="h-2 w-2 rounded-full" style={{ backgroundColor: pick.color }} />
-                {pick.drawn == null ? (
+            {/* Drawing is asked for, not done on opening: reading about a
+                species shouldn't redraw the map. One species at a time, so
+                drawing this one takes the last one off. */}
+            <button onClick={onTogglePick} className={chipClass(!!pick)} aria-pressed={!!pick}>
+              <span className="inline-flex items-center gap-1.5">
+                {pick ? (
                   <>
-                    <Spinner /> Drawing records on the map
+                    <span className="h-2 w-2 rounded-full" style={{ backgroundColor: pick.color }} />
+                    {pick.drawn == null ? (
+                      <>
+                        <Spinner /> Drawing records on the map
+                      </>
+                    ) : pick.drawn === "failed" ? (
+                      "Couldn't draw its records"
+                    ) : pick.drawn.total > pick.drawn.shown ? (
+                      `${pick.drawn.shown} of ${pick.drawn.total} records on the map`
+                    ) : (
+                      `${pick.drawn.shown} records on the map`
+                    )}
+                    <span className="opacity-60" aria-label="Remove from the map">✕</span>
                   </>
-                ) : pick.drawn === "failed" ? (
-                  "Couldn't draw its records"
-                ) : pick.drawn.total > pick.drawn.shown ? (
-                  `${pick.drawn.shown} of ${pick.drawn.total} records on the map`
                 ) : (
-                  `${pick.drawn.shown} records on the map`
+                  "Draw records on the map"
                 )}
               </span>
-            )}
+            </button>
             <a href={gbifUrl} target="_blank" rel="noopener noreferrer" className={chipClass(false)}>
               Records on GBIF ↗
             </a>
@@ -341,10 +355,6 @@ export default function ExploreSpeciesPanel({
     setOpenKey(opening ? s.gbif_species_key : null);
     // An opened card grows past the bottom of a short list; bring it up.
     if (opening && el) setTimeout(() => el.scrollIntoView({ block: "nearest", behavior: "smooth" }), 50);
-    // Opening a card also draws it: what it is and where it is are the same question.
-    if (!pickedByKey.has(s.gbif_species_key)) {
-      onTogglePick({ key: s.gbif_species_key, name: s.scientific_name, commonName: s.common_name });
-    }
   };
 
   return (
@@ -525,6 +535,7 @@ export default function ExploreSpeciesPanel({
                     open={openKey === s.gbif_species_key}
                     onOpen={(el) => open(s, el)}
                     pick={pickedByKey.get(s.gbif_species_key)}
+                    onTogglePick={() => onTogglePick({ key: s.gbif_species_key, name: s.scientific_name, commonName: s.common_name })}
                     gbifUrl={nearbyGbifSiteUrl(
                       area ? { wkt: area.wkt, speciesKey: s.gbif_species_key } : { lat, lng, radiusKm, speciesKey: s.gbif_species_key }
                     )}

@@ -75,7 +75,6 @@ import {
   NEARBY_RADII_KM,
   type NearbyScope,
   NEARBY_SEARCH_COLOR,
-  NEARBY_MAX_PICKED,
   groupNearbyFeatures,
   type NearbyPoint,
   type NearbyRadiusKm,
@@ -573,12 +572,11 @@ export default function NearbyMapView({
     setShownGroup([]);
   }, []);
 
+  // One species drawn at a time: drawing another replaces it, and drawing the
+  // same one again takes it off. Several sets of dots in several colours over
+  // one place were more than the list's reader was asking for.
   const togglePick = useCallback((species: Picked) => {
-    setPicked((prev) =>
-      prev.some((p) => p.key === species.key)
-        ? prev.filter((p) => p.key !== species.key)
-        : [...prev, species].slice(-NEARBY_MAX_PICKED)
-    );
+    setPicked((prev) => (prev.some((p) => p.key === species.key) ? [] : [species]));
   }, []);
 
   const ringGeoJson = useMemo<GeoJSON.FeatureCollection>(
