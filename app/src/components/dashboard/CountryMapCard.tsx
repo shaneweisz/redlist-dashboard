@@ -34,14 +34,15 @@ export const countryGbifInfo = (
 
 export function CountryMapCard() {
   const {
-    assessedSpecies, countryStatsForMap, countryStatsForMapTotal, endemicsOnly, gbifRecordMode,
+    chartsLoading,
+    countryStatsForMap, countryStatsForMapTotal, endemicsOnly, gbifRecordMode,
     handleCountrySelect, handleRegionsChange, hoverCountry, isNewAssessments, mapSortDirection, mapSortKey,
     mapViewMode, selectedCountries, selectedTaxa, setEndemicsOnly, setMapSort, setMapViewMode,
-    showGbifToggle, speciesLoading, triageHoverOn,
+    showGbifToggle, triageHoverOn,
   } = useDashboard();
   return (
     <div>
-      {speciesLoading && assessedSpecies.length === 0 ? (
+      {chartsLoading ? (
         <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3 h-full flex flex-col">
           <div className="flex items-center justify-between mb-1 min-h-[24px]">
             <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 flex items-center gap-1">

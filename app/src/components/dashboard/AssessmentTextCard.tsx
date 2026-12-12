@@ -28,8 +28,9 @@ const EXAMPLES: [string, string][] = [
  */
 export function AssessmentTextCard() {
   const {
-    assessedSpecies, assessmentText, assessmentTextQuery, matchesFilters, setAssessmentText, setTextFuzzy,
-    speciesLoading, taxaFilteredSpecies, textFuzzy,
+    chartsLoading,
+    assessmentText, assessmentTextQuery, matchesFilters, setAssessmentText, setTextFuzzy,
+    taxaFilteredSpecies, textFuzzy,
   } = useDashboard();
   const [draft, setDraft] = useState(assessmentTextQuery);
   // Follow the URL when it changes under the box (a chip removed, Clear all, back).
@@ -40,7 +41,7 @@ export function AssessmentTextCard() {
   /** The assessed species every other filter selects, and how many of them match. */
   const counts = useMemo(() => {
     // Not counted against a list that hasn't arrived: that reads "0 of 0".
-    if (!answer || (speciesLoading && assessedSpecies.length === 0)) return null;
+    if (!answer || (chartsLoading)) return null;
     const ids = new Set(answer.ids);
     let within = 0;
     let matched = 0;
@@ -50,7 +51,7 @@ export function AssessmentTextCard() {
       if (s.assessment_id != null && ids.has(s.assessment_id)) matched += 1;
     }
     return { within, matched };
-  }, [answer, taxaFilteredSpecies, matchesFilters, speciesLoading, assessedSpecies.length]);
+  }, [answer, taxaFilteredSpecies, matchesFilters, chartsLoading]);
 
   const apply = (q: string) => {
     const trimmed = q.trim();

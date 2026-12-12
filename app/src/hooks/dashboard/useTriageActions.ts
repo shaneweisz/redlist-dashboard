@@ -20,7 +20,7 @@ import type { FilterActionsState } from "@/hooks/dashboard/useFilterActions";
  *  where its sidebar sits; and clearing every filter at once. */
 export function useTriageActions(input: DashboardFiltersState & DashboardSpeciesState & TriageDataState & ChartDataState & SpeciesListState & FilterActionsState) {
   const {
-    assessedSpecies, endemicsOnly, exactFilters,
+    endemicsOnly, exactFilters,
     gbifRanges, habitatBreadth, habitatImportanceActive, habitatSeasonsActive, habitatSuitabilityActive,
     isNewAssessments, neExtent,
     openSpeciesFromScatter, previewOnTriage, priorityBox, priorityExtent, priorityKey,
@@ -30,15 +30,14 @@ export function useTriageActions(input: DashboardFiltersState & DashboardSpecies
     selectedMovementPatterns, selectedPopulationTrends, selectedReviewers,
     selectedSystems, selectedThreats, selectedYearRanges, setExpandedCriteria,
     setExpandedHabitat, setExpandedThreat, setGbifRanges, setSelectedAssessmentYears,     setShowOnlyStarred, setTriageSelection, setTriageZoomState,
-    showOnlyStarred, speciesLoading,
-    triageAsOfYear, triageFacet,
+    showOnlyStarred, triageAsOfYear, triageFacet,
     triageHoverOn, triageRangesActive, triageRowData, triageScale, triageSelection,
     triageSelectionEff, triageZoom, triageZoomCtx,
-    clearAllFilters, placeCountries, placeRealms, assessmentTextQuery,
+    clearAllFilters, placeCountries, placeRealms, assessmentTextQuery, chartsLoading,
   } = input;
   const triageTitle = isNewAssessments ? "First Assessment Triage" : "Reassessment Triage";
   /** Is the triage's data still on its way (its plot shows a spinner)? */
-  const triageLoading = speciesLoading && assessedSpecies.length === 0;
+  const triageLoading = chartsLoading;
   /** A dot's click: open its species (⌘/Ctrl: add it to, or take it from, the selection). */
   const triageDotClick = openSpeciesFromScatter;
   // The rows a box last set on a categorical axis, so Clear takes off just

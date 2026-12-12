@@ -275,6 +275,13 @@ export function useDashboardSpecies(input: DashboardFiltersState) {
 
   // The Assessment text filter's matches, the "text" axis of speciesFilter.
   const { assessmentText, matchesText } = useAssessmentText(assessmentTextQuery, textFuzzy, assessmentScope);
+  /**
+   * Whether the charts and the list have what they need to draw: the species,
+   * and the answer to a text search. Each shows its spinner until both are in,
+   * rather than drawing the unfiltered group and then jumping to the matches.
+   */
+  const textPending = assessmentText.loading;
+  const chartsLoading = (speciesLoading && assessedSpecies.length === 0) || textPending;
 
 
   // Lazy assessment-history cache, keyed by sis_taxon_id. The species list no
@@ -426,7 +433,7 @@ export function useDashboardSpecies(input: DashboardFiltersState) {
     describedYearBucket, matchesDescribedYearFilter, getSpeciesAssessors, getSpeciesReviewers,
     getSpeciesFacilitators, getSpeciesContributors, getSpeciesInstitutions, yearsChartMode,
     setYearsChartMode, YEARS_PAGE_SIZE, yearsPage, setYearsPage, assessorTest, reviewerTest,
-    facilitatorTest, institutionTest, creditTests, matchesGbifMatch, assessmentText, matchesText,
+    facilitatorTest, institutionTest, creditTests, matchesGbifMatch, assessmentText, matchesText, textPending, chartsLoading,
     assessmentHistory, setAssessmentHistory, synonymsBySpecies, setSynonymsBySpecies, selectedSpeciesKey,
     activeDetailTab, visitedTabs, urlSpeciesHandledRef, setSelectedSpeciesKey, setActiveDetailTab,
     handleOccurrenceEmpty, singleSpeciesPreview,

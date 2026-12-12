@@ -22,7 +22,8 @@ import { renderInlineDrilldown, renderSpeciesCodeList } from "@/components/dashb
 // multi-select dimension, since each is a binary refinement, not a category.
 export function HabitatCard() {
   const {
-    HABITAT_PAGE_SIZE, assessedSpecies, barHover, expandedHabitat, habitatBreadth, habitatBreadthMenuOpen,
+    chartsLoading,
+    HABITAT_PAGE_SIZE, barHover, expandedHabitat, habitatBreadth, habitatBreadthMenuOpen,
     habitatBreadthMenuRef, habitatCounts, habitatImportanceActive, habitatImportanceMenuOpen,
     habitatImportanceMenuRef, habitatPage, habitatSeasonMenuOpen, habitatSeasonMenuRef,
     habitatSeasonsActive, habitatSuitabilityActive, habitatSuitabilityMenuOpen, habitatSuitabilityMenuRef,
@@ -31,7 +32,6 @@ export function HabitatCard() {
     setHabitatBreadth, setHabitatBreadthMenuOpen, setHabitatImportanceMenuOpen, setHabitatPage,
     setHabitatSeasonMenuOpen, setHabitatSuitabilityMenuOpen, setSelectedHabitat,
     setSelectedHabitatImportance, setSelectedHabitatSeasons, setSelectedHabitatSuitability, singleSpecies,
-    speciesLoading,
   } = useDashboard();
   const habitatLabelToCode = new Map(HABITAT_CATEGORIES.map(c => [c.label, c.code]));
   // Bar label: count + share of species with habitat data (see habitatTotal).
@@ -49,7 +49,7 @@ export function HabitatCard() {
       Array.from(selectedHabitat).some(sel => sel === c.code || sel.startsWith(c.code + "."))
     ).map(c => c.label)
   );
-  const loading = speciesLoading && assessedSpecies.length === 0;
+  const loading = chartsLoading;
   const renderHabitatPills = (rawCode: string) => {
     const drillCat = HABITAT_CATEGORIES.find(c => c.code === rawCode);
     if (!drillCat) return null;

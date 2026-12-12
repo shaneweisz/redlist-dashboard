@@ -269,7 +269,7 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
 
   const speciesDetails = useSpeciesRowDetails(pageRows, selectedSpeciesKey);
   // The sentence each row matched the Assessment text filter with.
-  const textSnippets = useTextSnippets(pageRows, assessmentText);
+  const { snippets: textSnippets, pending: snippetsPending } = useTextSnippets(pageRows, assessmentText);
 
   // Lazily fetch the full assessment history for the open species (the list
   // carries only the latest assessors/reviewers/facilitators; the history array is
@@ -322,7 +322,7 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
     isSingleSpecies, singleSpecies, showPriority,
     openSpeciesFromScatter, singleSpeciesAssessors, singleSpeciesReviewers, singleSpeciesFacilitators,
     singleSpeciesContributors, singleSpeciesInstitutions, getCountryName, handleCountrySelect, handleSort,
-    speciesDetails, textSnippets,
+    speciesDetails, textSnippets, snippetsPending,
   };
 }
 

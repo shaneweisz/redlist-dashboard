@@ -20,9 +20,10 @@ import { renderInlineDrilldown } from "@/components/dashboard/drilldown";
 // ask was already true for Criteria beyond the top level.
 export function CriteriaCard() {
   const {
-    assessedSpecies, barHover, criteriaCounts, criteriaTotal, expandedCriteria, hoverEnter, hoverLeave,
+    chartsLoading,
+    barHover, criteriaCounts, criteriaTotal, expandedCriteria, hoverEnter, hoverLeave,
     isSingleSpecies, matchCriterion, selectedCriteria, setExpandedCriteria, setSelectedCriteria,
-    singleSpecies, speciesLoading,
+    singleSpecies,
   } = useDashboard();
   // Renders one small pill row for a level of the Criteria drill-down (number,
   // sub-clause, or roman-numeral rows as the user drills deeper below the
@@ -107,7 +108,7 @@ export function CriteriaCard() {
       Array.from(selectedCriteria).some(sel => sel === c.code || sel.startsWith(c.code))
     ).map(c => c.code)
   );
-  const loading = speciesLoading && assessedSpecies.length === 0;
+  const loading = chartsLoading;
   const renderCriteriaPills = (rawCode: string) => {
     const node = CRITERIA_CATEGORIES.find(n => n.code === rawCode);
     if (!node) return null;

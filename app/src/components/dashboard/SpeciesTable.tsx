@@ -18,7 +18,9 @@ import { COLUMN_GROUPS, useSpeciesColumns, type SpeciesColumn } from "@/componen
  *  in the list and shown in a pane of its own. */
 export function SpeciesTable() {
   const {
-    PAGE_SIZE, assessedSpecies, currentPage,
+    textPending, snippetsPending,
+    chartsLoading,
+    PAGE_SIZE, currentPage,
     gbifRecordMode, handleSearch, handleSort, isNewAssessments, paginatedSpecies, rowsChoice, setFitRows,
     pinnedSpecies, searchFilter, setCurrentPage, setGbifRecordMode, setPageSize, setShowOnlyStarred,
     showOnlyStarred, singleSpeciesPreview, sortDirection, sortDirection2,
@@ -144,17 +146,17 @@ export function SpeciesTable() {
               )}
             </thead>
             <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
-              {paginatedSpecies.map((s) => <SpeciesRow key={s.species_key} s={s} />)}
-              {speciesLoading && assessedSpecies.length === 0 && !singleSpeciesPreview && (
+              {!textPending && !snippetsPending && paginatedSpecies.map((s) => <SpeciesRow key={s.species_key} s={s} />)}
+              {(chartsLoading || snippetsPending) && !(singleSpeciesPreview && !textPending) && (
                 <tr><td colSpan={columns} className="py-12"><span className="flex justify-center"><Spinner className="h-6 w-6" /></span></td></tr>
               )}
-              {totalFiltered === 0 && !speciesLoading && (
+              {totalFiltered === 0 && !speciesLoading && !textPending && (
                 <tr><td colSpan={columns} className="px-4 py-8 text-center text-zinc-500">No species found</td></tr>
               )}
             </tbody>
           </table>
       </div>
-      {totalFiltered > 0 && (
+      {totalFiltered > 0 && !textPending && (
         <div className="shrink-0 border-t border-zinc-200 dark:border-zinc-800 text-xs text-zinc-500 dark:text-zinc-400">
           {/* The pages, first and largest: Previous and Next at the list's
               edges, where it is between them. */}

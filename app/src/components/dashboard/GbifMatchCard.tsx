@@ -23,10 +23,10 @@ const SPLIT_OFF_COLOR = "#8b5cf6";
 
 export function GbifMatchCard() {
   const {
-    assessedSpecies, barHover, isSingleSpecies, matchTally, selectedMatch, setMatch, singleSpecies,
-    speciesLoading,
+    chartsLoading,
+    barHover, isSingleSpecies, matchTally, selectedMatch, setMatch, singleSpecies,
   } = useDashboard();
-  const loading = speciesLoading && assessedSpecies.length === 0;
+  const loading = chartsLoading;
   const count = (k: string) => matchTally.counts[k] ?? 0;
   const flaggedIn = (k: string) => matchTally.flaggedIn[k] ?? 0;
   const bars = [

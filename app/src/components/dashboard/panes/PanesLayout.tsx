@@ -63,7 +63,7 @@ function ChartsRailTaxon() {
 export function PanesLayout() {
   const {
     canNarrowCharts, chartsFoldable, chartsFolded, chartsNarrow, isNewAssessments, listFolded, neTooLarge, selectedSpeciesKey, setChartsFolded,
-    setChartsNarrow, setListFolded, setSelectedSpeciesKey, setSinglePane, singlePane, singleSpeciesPreview, speciesLoading, totalFiltered,
+    setChartsNarrow, setListFolded, setSelectedSpeciesKey, setSinglePane, singlePane, singleSpeciesPreview, speciesLoading, textPending, totalFiltered,
   } = useDashboard();
   const speciesOpen = selectedSpeciesKey != null;
   // Where the column can show, the rail brings it back beside the species;
@@ -172,7 +172,7 @@ export function PanesLayout() {
               : "text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800"}`}>
             <Icon className="w-4 h-4 shrink-0" aria-hidden />
             {label}
-            {id === "species" && !(speciesLoading && totalFiltered === 0) && (
+            {id === "species" && !(speciesLoading && totalFiltered === 0) && !textPending && (
               <span data-pane-switch-count className={`px-1.5 py-px rounded-full text-xs tabular-nums ${selected
                 ? "bg-white/20 dark:bg-zinc-900/15"
                 : "bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300"}`}>

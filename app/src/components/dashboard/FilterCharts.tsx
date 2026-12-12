@@ -26,7 +26,8 @@ import { MoreFilters } from "@/components/dashboard/MoreFilters";
  *  a row again). */
 export function FilterCharts({ rows = false }: { rows?: boolean } = {}) {
   const {
-    assessedSpecies, assessmentYearData, assessmentYearSelectedItems, assessorReviewerMode, barHover,
+    chartsLoading,
+    assessmentYearData, assessmentYearSelectedItems, assessorReviewerMode, barHover,
     categoryDataWithPercent, creditChartData, creditNames, creditSelection, dataAsOf, describedYearBucket,
     describedYearData, gbifChartKey, gbifChartSelectedItems, gbifObsData, handleAssessmentYearClick,
     handleCategoryClick, handleDescribedYearClick, handleObsClick, handleOutdatedClick,
@@ -117,7 +118,7 @@ export function FilterCharts({ rows = false }: { rows?: boolean } = {}) {
           )}
         </div>
         <div className="flex-1 min-h-[150px] flex items-center justify-center">
-          {speciesLoading && assessedSpecies.length === 0 ? (
+          {chartsLoading ? (
             <Spinner />
           ) : isSingleSpecies && singleSpecies ? (
             <span
@@ -217,7 +218,7 @@ export function FilterCharts({ rows = false }: { rows?: boolean } = {}) {
           </div>
         </div>
         <div className="flex-1 min-h-[150px] flex flex-col">
-          {speciesLoading && assessedSpecies.length === 0 ? (
+          {chartsLoading ? (
             <div className="flex-1 flex items-center justify-center"><Spinner /></div>
           ) : isSingleSpecies && singleSpecies ? (
             <div className="flex-1 flex items-center justify-center">
@@ -275,7 +276,7 @@ export function FilterCharts({ rows = false }: { rows?: boolean } = {}) {
           <GbifChartControls value={gbifChartKey} onChange={setGbifChartKey} showMetric={showNewCounts} />
         </div>
         <div className="flex-1 min-h-[150px] flex items-center justify-center">
-          {speciesLoading && assessedSpecies.length === 0 ? (
+          {chartsLoading ? (
             <Spinner />
           ) : isSingleSpecies && singleSpecies?.count_note === 'unlinked' ? (
             // Linked to no CoL species: nothing was counted, so no number (as in the table).
@@ -328,7 +329,7 @@ export function FilterCharts({ rows = false }: { rows?: boolean } = {}) {
           </span>
         </div>
         <div style={{ height: 180 }} className="flex items-center justify-center">
-          {speciesLoading && assessedSpecies.length === 0 ? (
+          {chartsLoading ? (
             <Spinner />
           ) : isSingleSpecies && singleSpecies ? (
             // One species is one bar — a chart of it says nothing the number
@@ -362,7 +363,7 @@ export function FilterCharts({ rows = false }: { rows?: boolean } = {}) {
           <GbifChartControls value={gbifChartKey} onChange={setGbifChartKey} showMetric={showNewCounts} />
         </div>
         <div style={{ height: 180 }} className="flex items-center justify-center">
-          {speciesLoading && assessedSpecies.length === 0 ? (
+          {chartsLoading ? (
             <Spinner />
           ) : isSingleSpecies && singleSpecies?.count_note === 'unlinked' ? (
             // Linked to no CoL species: nothing was counted, so no number (as in the table).
@@ -453,7 +454,7 @@ export function FilterCharts({ rows = false }: { rows?: boolean } = {}) {
                 return (s: Species) => names(s).some((x) => x.toLowerCase().includes(n));
               })}
               onItemToggle={makeAssessorToggle(creditSelection[assessorReviewerMode].setter)}
-              loading={speciesLoading && assessedSpecies.length === 0}
+              loading={chartsLoading}
             />
           )}
         </div>
