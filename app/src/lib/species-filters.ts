@@ -179,7 +179,7 @@ export function creditPredicate(
 export type FilterAxis =
   | "search" | "categories" | "countries" | "years" | "assessmentYears" | "obs"
   | "assessmentCounts" | "systems" | "trends" | "movement" | "threats" | "criteria"
-  | "habitat" | "endemics" | "growthForms" | CreditAxis | "revision" | "priority"
+  | "habitat" | "endemics" | "growthForms" | CreditAxis | "revision" | "priority" | "text"
   // The GBIF selection the reassessment triage plots (its own y axis).
   | "triageGbif";
 
@@ -202,6 +202,11 @@ export interface SpeciesFilterContext {
   creditTests?: Partial<Record<CreditAxis, (name: string) => boolean>>;
   /** The triage scatter's selection ("priority"), which is the view's to work out. */
   matchesTriage?: (s: RedListSpecies) => boolean;
+  /**
+   * The Assessment text filter ("text"): whether the species' assessment is
+   * among those its query matched — server-answered, so the view passes it in.
+   */
+  matchesText?: (s: RedListSpecies) => boolean;
 }
 
 export interface SpeciesFilter {
@@ -242,6 +247,7 @@ export function speciesFilter(f: SpeciesFilters, ctx: SpeciesFilterContext): Spe
     suitability: f.habitatSuitability,
   };
   const matchesTriage = ctx.matchesTriage;
+  const matchesText = ctx.matchesText;
 
   const matches = (s: RedListSpecies, skip: ReadonlySet<FilterAxis>): boolean => {
     if (!skip.has("search") && !matchesSearch(s)) return false;
@@ -276,6 +282,7 @@ export function speciesFilter(f: SpeciesFilters, ctx: SpeciesFilterContext): Spe
     // "revision": the GBIF matching card's filter (lib/gbif-match.ts); the card's own tally skips it.
     if (!skip.has("revision") && !matchesMatchFilter(s, f.match)) return false;
     if (!skip.has("priority") && matchesTriage && !matchesTriage(s)) return false;
+    if (!skip.has("text") && matchesText && !matchesText(s)) return false;
     return true;
   };
 

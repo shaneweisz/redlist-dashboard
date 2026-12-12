@@ -107,6 +107,7 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
     sortField2, sortDirection2, setSort2,
     selectedReviewers, setSelectedReviewers,
     searchFilter, setSearchFilter,
+    assessmentText: assessmentTextQuery, setAssessmentText, textFuzzy, setTextFuzzy,
     exactFilters, setExactFilters,
     sortField, sortDirection, setSort,
     mapViewMode, mapSortKey, mapSortDirection, setMapViewMode, setMapSort,
@@ -627,6 +628,7 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
     habitatSuitabilityMenuOpen, setHabitatSuitabilityMenuOpen, habitatBreadthMenuRef,
     habitatImportanceMenuRef, habitatSeasonMenuRef, habitatSuitabilityMenuRef, handleSearch, currentPage,
     setCurrentPage, pageSize, setPageSize, rowsChoice, setFitRows, PAGE_SIZE, onHome, onCountryView,
+    assessmentTextQuery, setAssessmentText, textFuzzy, setTextFuzzy,
   };
 }
 

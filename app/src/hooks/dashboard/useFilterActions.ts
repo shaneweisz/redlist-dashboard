@@ -32,6 +32,7 @@ export function useFilterActions(input: DashboardFiltersState & DashboardSpecies
     setGbifRanges, setSelectedAssessmentCounts, setSelectedAssessmentYears, setSelectedAssessors,
     setSelectedCategories, setSelectedContributors, setSelectedDescribedYears, setSelectedFacilitators,
     setSelectedInstitutions, setSelectedReviewers, setSelectedYearRanges, showOnlyStarred,
+    assessmentTextQuery,
   } = input;
   // Handle category bar click (Cmd/Ctrl+click for multi-select, regular click replaces)
   const handleCategoryClick = (data: { payload?: { code?: string } }, event: React.MouseEvent) => {
@@ -324,6 +325,7 @@ export function useFilterActions(input: DashboardFiltersState & DashboardSpecies
     && selectedInstitutions.size === 0
     && !endemicsOnly
     && !searchFilter
+    && !assessmentTextQuery
     && !showOnlyStarred;
 
   // Any countries selected anywhere (not just via the Country view landing

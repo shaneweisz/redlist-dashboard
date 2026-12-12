@@ -6,7 +6,7 @@ import { dashboardHref, parseParams } from "@/hooks/useFilterParams";
  * On the dashboard itself the filters live in the URL and are synced by
  * history.pushState with no Next.js navigation (hooks/useFilterParams.ts), so
  * a pushState plus a popstate is the move. On the bar's other pages
- * (/nearby, /checklist, /narrative-search) that would only rewrite the
+ * (/nearby, /checklist) that would only rewrite the
  * address under a page that isn't listening: there it is a real navigation.
  */
 export function openDashboard(href: string): void {

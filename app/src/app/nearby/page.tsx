@@ -12,10 +12,9 @@
  * of its dots. It was /near-me, then /mapping (an address that named how it
  * works, not what it's for); links to both are redirected here (next.config.ts).
  *
- * A route of its own rather than a card on the dashboard, for the same reason
- * /narrative-search is: it wants the whole window (a map with the
- * species list beside it), and it has nothing to say about the taxon selection the
- * dashboard is built around.
+ * A route of its own rather than a card on the dashboard: it wants the whole
+ * window (a map with the species list beside it), and it has nothing to say
+ * about the taxon selection the dashboard is built around.
  *
  * Nothing is resolved server-side — every answer comes from GBIF, the overlays'
  * own services and the two /api/nearby-species routes, in the browser — so this

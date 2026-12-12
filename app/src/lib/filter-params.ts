@@ -302,6 +302,7 @@ interface Neighbours {
   sortField: SortField | null;
   sortDirection: SortDirection;
   sortDirection2: SortDirection;
+  text: string;
 }
 
 interface Param<T> {
@@ -572,6 +573,24 @@ export const FILTER_SCHEMA = {
     keptOnViewSwitch: true,
     parse: (p) => p.get("search") || "",
     write: (p, value) => { if (value) p.set("search", value); },
+  }),
+  // The Assessment text filter: a query over what the assessors wrote
+  // (lib/redlist/narrative-query.ts for its syntax), narrowing to the
+  // assessments it matches. Free text could name anyone, so only its use is
+  // counted, never what was typed.
+  text: custom<string>({
+    names: ["text"],
+    role: "filter",
+    tracked: [{ param: "text", event: "assessment_text", values: "withheld" }],
+    parse: (p) => (p.get("text") ?? "").trim(),
+    write: (p, value) => { if (value) p.set("text", value); },
+  }),
+  // Whether that query also matches words a letter away. Only with a query.
+  textFuzzy: custom<boolean>({
+    names: ["textFuzzy"],
+    role: "filter",
+    parse: (p) => p.get("textFuzzy") === "1",
+    write: (p, value, state) => { if (value && state.text) p.set("textFuzzy", "1"); },
   }),
   // The Outdated toggle (see ExactFilters).
   outdated: choice("outdated", ["yes", "no"], null, { role: "filter", tracked: ["outdated", "recorded"] }),

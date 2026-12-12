@@ -1,5 +1,6 @@
 "use client";
 
+import { useAssessmentText } from "@/hooks/dashboard/useAssessmentText";
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { matchesGbifRanges, type GbifRangeKey } from "@/lib/gbif-records";
 import { matchesMatchFilter } from "@/lib/gbif-match";
@@ -27,7 +28,7 @@ export function useDashboardSpecies(input: DashboardFiltersState) {
     selectedContributors, selectedDescribedYears, selectedFacilitators,
     selectedInstitutions, selectedMatch, selectedReviewers, selectedRow, selectedSubgroups, selectedTaxa,
     setSpeciesParam, setTabParam, speciesApiUrl, taxonRank,
-    urlSpecies, urlTab,
+    urlSpecies, urlTab, assessmentTextQuery, textFuzzy, assessmentScope,
   } = input;
   const error = useMemo(() => {
     if (selectedTaxa.size === 0) return null;
@@ -272,6 +273,9 @@ export function useDashboardSpecies(input: DashboardFiltersState) {
   // speciesFilter: every chart's cross-filter applies it, and the card's own tally skips it.
   const matchesGbifMatch = useCallback((s: Species): boolean => matchesMatchFilter(s, selectedMatch), [selectedMatch]);
 
+  // The Assessment text filter's matches, the "text" axis of speciesFilter.
+  const { assessmentText, matchesText } = useAssessmentText(assessmentTextQuery, textFuzzy, assessmentScope);
+
 
   // Lazy assessment-history cache, keyed by sis_taxon_id. The species list no
   // longer carries the full history array; it's fetched when a detail row opens.
@@ -422,7 +426,7 @@ export function useDashboardSpecies(input: DashboardFiltersState) {
     describedYearBucket, matchesDescribedYearFilter, getSpeciesAssessors, getSpeciesReviewers,
     getSpeciesFacilitators, getSpeciesContributors, getSpeciesInstitutions, yearsChartMode,
     setYearsChartMode, YEARS_PAGE_SIZE, yearsPage, setYearsPage, assessorTest, reviewerTest,
-    facilitatorTest, institutionTest, creditTests, matchesGbifMatch,
+    facilitatorTest, institutionTest, creditTests, matchesGbifMatch, assessmentText, matchesText,
     assessmentHistory, setAssessmentHistory, synonymsBySpecies, setSynonymsBySpecies, selectedSpeciesKey,
     activeDetailTab, visitedTabs, urlSpeciesHandledRef, setSelectedSpeciesKey, setActiveDetailTab,
     handleOccurrenceEmpty, singleSpeciesPreview,

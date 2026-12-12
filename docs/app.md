@@ -41,7 +41,7 @@ No route reads the Red List database: that only happens in the sync. Supabase ho
 | Route | Reads | Called by |
 |---|---|---|
 | `/api/search`, `/api/search/warm` | parquet: name-index, rank-index, synonym-index, assessed, ne, species/ | the search bar, **after the prebuilt shards** (substring, CoL-only and old-name queries); warm primes it |
-| `/api/narrative-search`, `/[assessmentId]` | narratives parquets (R2 `narratives/<release>/`, per Red List release) | the narrative search page |
+| `/api/narrative-search`, `/snippets` | narratives parquets (R2 `narratives/<release>/`, per Red List release) | the Assessment text filter (every matching id) and the species list (the matched sentence per row) |
 
 ### Live data in the detail panel and maps
 
@@ -60,7 +60,7 @@ An assessed species the rules link to no CoL species carries `count_note = 'unli
 | `/api/nearby-species`, `/points` | GBIF, then parquet (assessed, ne) | the nearby-species panel and map |
 | `/api/inat/thumbnail` | iNaturalist | table thumbnails; the no-GBIF-match note's observation count |
 | `/api/inat/research-grade-count` | iNaturalist | the no-GBIF-match note's research-grade count |
-| `/api/redlist/assessment/[id]` | IUCN Red List API v4 | the Red List tab, nearby panel, narrative search |
+| `/api/redlist/assessment/[id]` | IUCN Red List API v4 | the Red List tab, nearby panel |
 | `/api/literature` | OpenAlex, Zenodo, CORE, BHL, Google Books, IUCN API | the literature timeline |
 | `/api/cites`, `/api/cites/trade` | CITES Species+, trade.cites.org | the CITES tab |
 | `/api/wcvp-native-range` | a bundled WCVP parquet | the map's native-range layer (plants) |

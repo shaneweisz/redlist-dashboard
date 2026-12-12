@@ -13,6 +13,7 @@ import NoGbifMatch from "@/components/dashboard/NoGbifMatch";
 import { TaxonomyTab } from "@/components/dashboard/TaxonomyTab";
 import { isFlagged } from "@/lib/gbif-match";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
+import { TextHighlightContext } from "@/components/redlist/MarkedText";
 
 /** Everything known about one species, under its tabs: GBIF records, the
  *  literature, its Red List assessments, CITES, its taxonomy (names, and how
@@ -24,12 +25,18 @@ export function SpeciesDetail({ speciesKey, fill = false }: { speciesKey: string
   const {
     activeDetailTab, assessmentHistory, assessmentScope, candidateRole, handleOccurrenceEmpty,
     isNewAssessments, mounted, paginatedSpecies, setActiveDetailTab, setCandidateRole, sortedSpecies,
-    speciesDetails, synonymsBySpecies, visitedTabs,
+    speciesDetails, synonymsBySpecies, visitedTabs, assessmentText, textSnippets,
   } = useDashboard();
   const s = paginatedSpecies.find((p) => p.species_key === speciesKey) ?? sortedSpecies.find((p) => p.species_key === speciesKey);
   if (!s) return null;
   const details = speciesDetails[s.species_key];
   const { assessmentYear, gbifSpeciesKey, candidateSpecies } = speciesRowFacts(s, details?.gbifUrl);
+  // The Assessment text filter's words, marked in the Assessments tab, which
+  // opens on the section this species matched in.
+  const { answer } = assessmentText;
+  const highlight = answer && s.assessment_id != null && assessmentText.rank.has(s.assessment_id)
+    ? { terms: answer.terms, prefixes: answer.prefixes, field: textSnippets.get(s.assessment_id)?.field ?? null }
+    : null;
   return (
     <>
       {/* Tab bar */}
@@ -158,6 +165,7 @@ export function SpeciesDetail({ speciesKey, fill = false }: { speciesKey: string
       )}
       {s.category !== "NE" && (visitedTabs.has("redlist")) && (
         <div style={{ display: activeDetailTab === "redlist" ? undefined : "none" }}>
+          <TextHighlightContext.Provider value={highlight}>
           {s.sis_taxon_id ? (
           // With a switch between the species' global and regional assessments.
           <ScopedRedListAssessments
@@ -176,6 +184,7 @@ export function SpeciesDetail({ speciesKey, fill = false }: { speciesKey: string
             speciesUrl={`https://www.iucnredlist.org/species/${s.sis_taxon_id}/${s.assessment_id}`}
           />
           )}
+          </TextHighlightContext.Provider>
         </div>
       )}
       {SHOW_WIKIPEDIA_TAB && (visitedTabs.has("wikipedia")) && (

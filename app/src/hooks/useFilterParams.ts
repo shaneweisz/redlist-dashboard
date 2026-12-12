@@ -363,6 +363,8 @@ export function useFilterParams() {
   const setSelectedContributors = useFieldSetter(change, "contributors");
   const setSelectedInstitutions = useFieldSetter(change, "institutions");
   const setSearchFilter = useFieldSetter(change, "search");
+  const setAssessmentText = useFieldSetter(change, "text");
+  const setTextFuzzy = useFieldSetter(change, "textFuzzy");
   const setMapViewMode = useFieldSetter(change, "mapViewMode");
   const setGbifChartKey = useFieldSetter(change, "gbifChartKey");
   const setGbifRecordMode = useFieldSetter(change, "gbifRecordMode");
@@ -509,6 +511,8 @@ export function useFilterParams() {
     selectedHabitatSuitability: state.habitatSuitability,
     breakdownFilter: state.breakdown,
     endemicsOnly: state.endemicsOnly,
+    assessmentText: state.text,
+    textFuzzy: state.textFuzzy,
     assessmentScope: state.assessmentScope ?? null,
     selectedGrowthForms: state.growthForms,
     selectedAssessors: state.assessors,
@@ -574,6 +578,8 @@ export function useFilterParams() {
     setSelectedContributors,
     setSelectedInstitutions,
     setSearchFilter,
+    setAssessmentText,
+    setTextFuzzy,
     setSort,
     setSort2,
     setMapViewMode,

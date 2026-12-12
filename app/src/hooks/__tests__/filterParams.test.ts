@@ -1358,6 +1358,8 @@ const SCHEMA_SAMPLES: { [K in keyof FilterState]: Partial<FilterState> & Pick<Fi
   systems: { systems: new Set(["Marine"]) },
   populationTrends: { populationTrends: new Set(["Decreasing"]) },
   movementPatterns: { movementPatterns: new Set(["Full Migrant"]) },
+  text: { text: "limestone quarr*" },
+  textFuzzy: { text: "limestone", textFuzzy: true },
   threats: { threats: new Set(["5"]) },
   threatsScope: { threatsScope: "all" },
   criteria: { criteria: new Set(["B1"]) },

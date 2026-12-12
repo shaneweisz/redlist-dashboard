@@ -51,6 +51,9 @@ export const MIN_PREFIX = 4;
 /** How many things one query may look up. Each is another pass over the index. */
 export const MAX_ATOMS = 8;
 
+/** The longest query accepted: eight terms is nothing like this long. */
+export const MAX_TEXT_QUERY_LENGTH = 300;
+
 /**
  * Split a query into its pieces, keeping quoted runs whole.
  *

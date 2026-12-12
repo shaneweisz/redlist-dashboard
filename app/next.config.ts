@@ -179,19 +179,13 @@ const nextConfig: NextConfig = {
     "/api/species/*/breakdown": DUCKDB_TRACE,
     "/api/gbif-link": DUCKDB_TRACE,
     "/api/nearby-species/points": DUCKDB_TRACE,
-    // Free-text search across assessment narratives — reads the narrative
-    // index, word list and prose from R2 over the same DuckDB connection
-    // (the [assessmentId] route expands one result), so both need
-    // the dlopen'd .so and the sync pointer like every route above.
-    // NOTE the second key is written with brackets, which the /mapping/* note
-    // above says a glob reads as a character class matching nothing. The child
-    // route does work in production, presumably because these keys are matched
-    // as "contains" and the parent key just above covers it too. Not verified
-    // against a production build, so both keys are left exactly as they were
-    // (here and in the excludes below); if this is ever touched, write it as
-    // "/api/narrative-search/*" and sum the function's .nft.json to check.
+    // The Assessment text filter: free-text search across assessment
+    // narratives, reading the narrative index, word list and prose from R2
+    // over the same DuckDB connection (the snippets route finds the sentence
+    // for each row on screen), so both need the dlopen'd .so and the sync
+    // pointer like every route above.
     "/api/narrative-search": DUCKDB_TRACE,
-    "/api/narrative-search/[assessmentId]": DUCKDB_TRACE,
+    "/api/narrative-search/snippets": DUCKDB_TRACE,
     // Live no-match diagnostic breakdown for dynamic taxonomic-drilldown nodes
     // (live-breakdown.ts) — queries assessed/assessment_link/species/taxa
     // parquets in R2 via the same DuckDB connection, needs the same trace.
@@ -272,7 +266,7 @@ const nextConfig: NextConfig = {
     // parquets are 170 MB between them — bundling either would put the function
     // straight past Vercel's cap, and flip USE_R2 off into the bargain.
     "/api/narrative-search": ["**/data/**"],
-    "/api/narrative-search/[assessmentId]": ["**/data/**"],
+    "/api/narrative-search/snippets": ["**/data/**"],
     // Same shape as /api/redlist/species/history: one DuckDB query answered
     // entirely from R2 (httpfs), so nothing under data/ belongs in the bundle.
     // Without this the shared species-store import drags the whole sync —

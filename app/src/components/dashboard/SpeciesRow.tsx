@@ -5,6 +5,8 @@ import TaxaIcon from "@/components/TaxaIcon";
 import PhotoCredit from "@/components/PhotoCredit";
 
 import { MatchFlag } from "@/components/redlist/MatchFlag";
+import { MarkedText, focusSnippet } from "@/components/redlist/MarkedText";
+import { NARRATIVE_LABELS } from "@/lib/redlist/narrative-fields";
 import { type Species } from "@/lib/dashboard/values";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { useSpeciesColumns } from "@/components/dashboard/species-columns";
@@ -17,20 +19,27 @@ export function SpeciesRow({ s }: { s: Species }) {
     dragOverSpecies, draggedSpecies, handleDragEnd,
     handleDragLeave, handleDragOver, handleDragStart, handleDrop, pinnedSet,
     selectedSpeciesKey, setSelectedSpeciesKey, showOnlyStarred,
-    speciesDetails, togglePinned,
+    speciesDetails, togglePinned, textSnippets, assessmentText,
   } = useDashboard();
   const speciesKey = s.species_key;
   const isPinned = pinnedSet.has(speciesKey);
   const isDragging = draggedSpecies === speciesKey;
   const isDragOver = dragOverSpecies === speciesKey && draggedSpecies !== speciesKey;
   const details = speciesDetails[s.species_key];
+  // The sentence this species' assessment matched the Assessment text filter with.
+  const textHit = s.assessment_id != null && assessmentText.answer ? textSnippets.get(s.assessment_id) : undefined;
   const { columns: cols } = useSpeciesColumns();
   return (
     <>
     <tr
       className={`group scroll-mt-8 hover:bg-zinc-50 dark:hover:bg-zinc-800/50 cursor-pointer ${selectedSpeciesKey === speciesKey ? "bg-zinc-100 dark:bg-zinc-800" : ""} ${isDragging ? "opacity-50" : ""} ${isDragOver ? "border-t-2 border-amber-500" : ""}`}
       data-species-row={speciesKey}
-      onClick={() => { setSelectedSpeciesKey(selectedSpeciesKey === speciesKey ? null : speciesKey); }}
+      onClick={() => {
+        // While a text search is on, a matching species opens on what it was
+        // found by: its assessment's text.
+        if (selectedSpeciesKey === speciesKey) setSelectedSpeciesKey(null);
+        else setSelectedSpeciesKey(speciesKey, textHit ? { tab: "redlist" } : undefined);
+      }}
       draggable={isPinned && showOnlyStarred}
       onDragStart={(e) => handleDragStart(e, speciesKey)}
       onDragOver={(e) => handleDragOver(e, speciesKey)}
@@ -99,6 +108,19 @@ export function SpeciesRow({ s }: { s: Species }) {
             {s.common_name && (
               <div className="text-zinc-500 dark:text-zinc-400 text-[13px] truncate">
                 {s.common_name}
+              </div>
+            )}
+            {textHit?.snippet && assessmentText.answer && (
+              <div
+                className="mt-0.5 text-[12px] leading-snug text-zinc-600 dark:text-zinc-300 line-clamp-2 whitespace-normal"
+                title={textHit.field ? `From the assessment's ${NARRATIVE_LABELS[textHit.field].toLowerCase()}` : undefined}
+              >
+                {textHit.field && (
+                  <span className="mr-1 rounded bg-zinc-100 dark:bg-zinc-800 px-1 py-px text-[9px] uppercase tracking-wide text-zinc-500 dark:text-zinc-400 align-[1px]">
+                    {NARRATIVE_LABELS[textHit.field]}
+                  </span>
+                )}
+                <MarkedText text={focusSnippet(textHit.snippet, assessmentText.answer)} terms={assessmentText.answer.terms} prefixes={assessmentText.answer.prefixes} />
               </div>
             )}
           </div>

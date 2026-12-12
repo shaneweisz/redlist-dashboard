@@ -1,5 +1,6 @@
 "use client";
 
+import { useTextSnippets } from "@/hooks/dashboard/useTextSnippets";
 import { type SynInfo } from "@/hooks/dashboard/types";
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { loadAssessmentScopes, loadScopeHistory } from "@/components/redlist/ScopedRedListAssessments";
@@ -32,7 +33,7 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
     setSelectedSpeciesKey, setSort, setSort2, setSynonymsBySpecies, setTriageSelection,
     showOnlyStarred, singleSpeciesPreview, sortDirection, sortDirection2, sortField, sortField2,
     speciesApiUrl, synonymsBySpecies, taxaFilteredSpecies, urlSpecies,
-    urlSpeciesHandledRef, visitedTabs, error, resolvePhoto, speciesListFetched,
+    urlSpeciesHandledRef, visitedTabs, error, resolvePhoto, speciesListFetched, assessmentText,
   } = input;
   // ── Client-side filtering and sorting ──────────────────────────────
   const { filteredSpecies, sortedSpecies } = useMemo(() => {
@@ -267,6 +268,8 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
   }, [sortedSpecies, selectedSpeciesKey, isNewAssessments, PAGE_SIZE, setCurrentPage, urlSpeciesHandledRef, singleSpeciesPreview]);
 
   const speciesDetails = useSpeciesRowDetails(pageRows, selectedSpeciesKey);
+  // The sentence each row matched the Assessment text filter with.
+  const textSnippets = useTextSnippets(pageRows, assessmentText);
 
   // Lazily fetch the full assessment history for the open species (the list
   // carries only the latest assessors/reviewers/facilitators; the history array is
@@ -319,7 +322,7 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
     isSingleSpecies, singleSpecies, showPriority,
     openSpeciesFromScatter, singleSpeciesAssessors, singleSpeciesReviewers, singleSpeciesFacilitators,
     singleSpeciesContributors, singleSpeciesInstitutions, getCountryName, handleCountrySelect, handleSort,
-    speciesDetails,
+    speciesDetails, textSnippets,
   };
 }
 

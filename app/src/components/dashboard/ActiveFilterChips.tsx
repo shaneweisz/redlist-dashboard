@@ -40,6 +40,7 @@ export function ActiveFilterChips({ omitTaxon = false }: {
     setSelectedPopulationTrends, setSelectedReviewers, setSelectedSubgroups, setSelectedSystems,
     setSelectedTaxa, setSelectedThreats, setSelectedYearRanges, setThreatsScope, threatsScope,
     triageRectLabel, triageSelection, triageTitle,
+    assessmentTextQuery, setAssessmentText, setTextFuzzy, textFuzzy,
   } = useDashboard();
   return (
   <>
@@ -237,6 +238,16 @@ export function ActiveFilterChips({ omitTaxon = false }: {
         className="px-3 py-1.5 text-sm font-medium rounded-full bg-teal-100 text-teal-600 dark:bg-teal-900/30 dark:text-teal-400 flex items-center gap-1 hover:opacity-80"
       >
         Endemics only
+        <span className="text-sm">×</span>
+      </button>
+    )}
+    {assessmentTextQuery && (
+      <button
+        onClick={() => { setAssessmentText(""); setTextFuzzy(false); }}
+        title={assessmentScope ? "Not applied: only global assessments' text is searchable" : "The assessments whose text matches this search"}
+        className={`px-3 py-1.5 text-sm font-medium rounded-full bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-300 flex items-center gap-1 hover:opacity-80 max-w-[20rem] ${assessmentScope ? "opacity-60" : ""}`}
+      >
+        <span className={`truncate ${assessmentScope ? "line-through" : ""}`}>Text: {assessmentTextQuery}{textFuzzy && " (close spellings)"}</span>
         <span className="text-sm">×</span>
       </button>
     )}

@@ -3,7 +3,9 @@
  *
  * The second half of issue #474: find the assessments that mention something —
  * a habitat type, a threat nobody has a code for, a place — and show where in
- * the text they mention it.
+ * the text they mention it. The dashboard's Assessment text filter asks for
+ * every match (matchNarratives) and then the sentences for the rows on screen
+ * (narrativeSnippets).
  *
  * Four parquets, built by `scripts/narratives/build-narratives.ts` and published once per
  * Red List release (see narrative-release.ts — they are not sync data):
@@ -22,7 +24,7 @@
  *    is — what keeps a long one from outranking a short one on wordcount.
  *  - `narratives.parquet`, sorted by assessment_id in small row groups, is what
  *    a *result* reads — only for the assessments already matched, and only for
- *    the page being shown, or one assessment when a reader expands it.
+ *    the rows of the species list on screen.
  *
  * Scanning the prose itself would be simpler, and is ~470 MB of text per query
  * over httpfs. The index is what makes this a search box rather than a job.
@@ -432,31 +434,32 @@ function atomDocs(index: string, atom: Atom, stats: WordStats): string {
   return `SELECT assessment_id FROM read_parquet(${lit(index)}) WHERE term = ${lit(atom.word)}`;
 }
 
+/** A query parsed, its words looked up, and the SQL that matches it. */
+interface PreparedQuery {
+  parsed: ParsedQuery;
+  stats: WordStats;
+  fuzzy: boolean;
+  /** Everything a result reports about the query itself, with no hits yet. */
+  empty: NarrativeSearchResult;
+  /**
+   * `SELECT assessment_id, score` over every matching assessment, or null when
+   * nothing in the query was searchable.
+   */
+  matched: string | null;
+}
+
 /**
- * The assessments matching a query, best first.
+ * Parse a query and build the SQL that matches it.
  *
  * One pass: the clauses' postings are unioned, grouped by assessment, and a
  * group survives only if it was hit by every clause — which is the AND, with
  * the OR falling out for free (alternatives share a clause number). The score
- * is the sum of what each match was worth, and `count(*) OVER ()` carries the
- * total out alongside the page so the count isn't a second query.
+ * is the sum of what each match was worth.
  */
-export async function searchNarratives(opts: {
-  query: string;
-  limit?: number;
-  offset?: number;
-  /** Also match words a letter away from the ones typed. */
-  fuzzy?: boolean;
-  /**
-   * A `taxa=` URL token (`mammals`, `corals`,
-   * `flowering_plants~dioscoreales~dioscoreaceae`) to narrow the search to.
-   * Applied inside the ranking query rather than to its results, so the page
-   * and the count are both the group's own — see taxa-scope-sql.ts.
-   */
-  taxa?: string | null;
-}): Promise<NarrativeSearchResult> {
+async function prepareQuery(opts: { query: string; fuzzy?: boolean; taxa?: string | null }): Promise<PreparedQuery> {
   const parsed = parseQuery(opts.query);
   const { terms, prefixes } = highlightsOf(parsed);
+  const fuzzy = opts.fuzzy === true;
   const empty: NarrativeSearchResult = {
     hits: [],
     total: 0,
@@ -466,23 +469,17 @@ export async function searchNarratives(opts: {
     suggestions: [],
     ignored: parsed.ignored,
   };
-  if (parsed.required.length === 0) return empty;
+  if (parsed.required.length === 0) {
+    return { parsed, stats: { df: new Map(), near: new Map(), prefix: new Map() }, fuzzy, empty, matched: null };
+  }
 
-  const conn = await getConn();
   const index = narrativeUri("narrative-index.parquet");
-  const narratives = narrativeUri("narratives.parquet");
-  // Both are written into the SQL, so a NaN (which Math.min/max pass through)
-  // must not get this far whatever the caller did.
-  const whole = (n: number | undefined, def: number) => (Number.isFinite(n) ? Math.trunc(n as number) : def);
-  const limit = Math.min(50, Math.max(1, whole(opts.limit, 20)));
-  const offset = Math.max(0, whole(opts.offset, 0));
   const [stats, total, avgLength] = await Promise.all([
     statsFor(parsed),
     assessmentCount(),
     ensureLengths(),
     ensureSpeciesFacts(),
   ]);
-  const fuzzy = opts.fuzzy === true;
 
   // What the search silently did, or would have done, to a word — said out
   // loud, because a result the reader can't account for reads as a bug.
@@ -539,45 +536,38 @@ export async function searchNarratives(opts: {
     GROUP BY m.assessment_id
     HAVING count(DISTINCT m.c) = ${parsed.required.length}
   `;
+  return {
+    parsed,
+    stats,
+    fuzzy,
+    empty: {
+      ...empty,
+      terms: fuzzy ? [...new Set([...terms, ...expanded.flatMap((e) => e.to)])] : terms,
+      expanded,
+      suggestions,
+    },
+    matched,
+  };
+}
 
-  const page = (
-    await conn.runAndReadAll(`
-      SELECT assessment_id, count(*) OVER () AS total
-      FROM (${matched})
-      ORDER BY score DESC, assessment_id
-      LIMIT ${limit} OFFSET ${offset}
-    `)
-  ).getRowObjects() as unknown as { assessment_id: bigint; total: bigint }[];
-
-  if (page.length === 0) {
-    // No page can mean no matches, or a page past the end — and only the first
-    // is worth a count of its own.
-    const counted =
-      offset === 0
-        ? 0
-        : Number(
-            (
-              (await conn.runAndReadAll(`SELECT count(*) AS n FROM (${matched})`)).getRowObjects() as unknown as { n: bigint }[]
-            )[0].n
-          );
-    return { ...empty, total: counted, expanded, suggestions };
-  }
-
-  const order = new Map(page.map((r, i) => [Number(r.assessment_id), i]));
-  const idList = [...order.keys()].join(",");
+/** The best sentence in each of these assessments, for a query already prepared. */
+async function hitsFor(prepared: PreparedQuery, ids: number[]): Promise<NarrativeHit[]> {
+  if (ids.length === 0) return [];
+  const conn = await getConn();
+  const idList = ids.map((id) => Math.trunc(id)).join(",");
   const prose = (
     await conn.runAndReadAll(`
       SELECT n.assessment_id, n.sis_taxon_id, n.scientific_name,
              s.common_name,
              ${NARRATIVE_FIELDS.map((f) => `n.${f}`).join(", ")}
-      FROM read_parquet(${lit(narratives)}) n
+      FROM read_parquet(${lit(narrativeUri("narratives.parquet"))}) n
       LEFT JOIN narrative_species s ON s.assessment_id = n.assessment_id
       WHERE n.assessment_id IN (${idList})
     `)
   ).getRowObjects() as unknown as Record<string, unknown>[];
-
-  const matchers = matchersFor(parsed, fuzzy ? stats : null);
-  const hits = prose
+  const matchers = matchersFor(prepared.parsed, prepared.fuzzy ? prepared.stats : null);
+  const order = new Map(ids.map((id, i) => [id, i]));
+  return prose
     .map((row) => {
       const found = bestMention(row, matchers);
       return {
@@ -589,47 +579,46 @@ export async function searchNarratives(opts: {
         snippet: found?.snippet ?? null,
       };
     })
-    // The prose came back in file order; the ranking is the point, so put it back.
+    // The prose came back in file order; the caller's order is the point, so put it back.
     .sort((a, b) => (order.get(a.assessment_id) ?? 0) - (order.get(b.assessment_id) ?? 0));
-
-  return {
-    hits,
-    total: Number(page[0].total),
-    terms: fuzzy ? [...new Set([...terms, ...expanded.flatMap((e) => e.to)])] : terms,
-    prefixes,
-    expanded,
-    suggestions,
-    ignored: parsed.ignored,
-  };
 }
 
-/** One assessment's narratives, for a reader who wants the rest of the section. */
-export async function getNarrative(assessmentId: number): Promise<{
-  assessment_id: number;
-  sis_taxon_id: number | null;
-  scientific_name: string;
-  fields: { field: NarrativeField; text: string }[];
-} | null> {
+/** Every assessment matching a query, as ids, best first: a filter's worth, not a page. */
+export interface NarrativeMatches extends Omit<NarrativeSearchResult, "hits"> {
+  ids: number[];
+}
+
+/**
+ * Every assessment matching a query, best first.
+ *
+ * What the dashboard's assessment-text filter reads: it narrows the species
+ * the whole dashboard counts, so it needs all of them, not a page — and only
+ * their ids, since the sentences are fetched for the rows on screen
+ * (narrativeSnippets).
+ */
+export async function matchNarratives(opts: { query: string; fuzzy?: boolean }): Promise<NarrativeMatches> {
+  const prepared = await prepareQuery(opts);
+  const { hits: _hits, ...rest } = prepared.empty;
+  if (!prepared.matched) return { ...rest, ids: [] };
   const conn = await getConn();
   const rows = (
-    await conn.runAndReadAll(`
-      SELECT assessment_id, sis_taxon_id, scientific_name, ${NARRATIVE_FIELDS.join(", ")}
-      FROM read_parquet(${lit(narrativeUri("narratives.parquet"))})
-      WHERE assessment_id = ${Math.trunc(assessmentId)}
-    `)
-  ).getRowObjects() as unknown as Record<string, unknown>[];
-  if (rows.length === 0) return null;
-  const row = rows[0];
-  return {
-    assessment_id: Number(row.assessment_id),
-    sis_taxon_id: row.sis_taxon_id == null ? null : Number(row.sis_taxon_id),
-    scientific_name: String(row.scientific_name ?? ""),
-    fields: NARRATIVE_FIELDS.map((field) => ({
-      field,
-      text: row[field] == null ? "" : String(row[field]),
-    })).filter((f) => f.text.length > 0),
-  };
+    await conn.runAndReadAll(`SELECT assessment_id FROM (${prepared.matched}) ORDER BY score DESC, assessment_id`)
+  ).getRowObjects() as unknown as { assessment_id: bigint }[];
+  const ids = rows.map((r) => Number(r.assessment_id));
+  return { ...rest, total: ids.length, ids };
 }
+
+/** The sentence in each of these assessments that best answers a query. */
+export async function narrativeSnippets(opts: {
+  query: string;
+  fuzzy?: boolean;
+  ids: number[];
+}): Promise<NarrativeHit[]> {
+  const prepared = await prepareQuery(opts);
+  if (!prepared.matched) return [];
+  return hitsFor(prepared, opts.ids);
+}
+
 
 /**
  * How to find, in the prose, what the index matched.
