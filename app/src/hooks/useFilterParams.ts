@@ -168,9 +168,11 @@ export function useFilterParams() {
   // undoes the whole navigation instead of unwinding it one field at a time —
   // and clearing layoutMode in the same update means back lands on the flat
   // table the group was drilled into from, not a half-updated intermediate.
+  // `origin`: the scope view being left (Country), remembered as
+  // exitLayoutModeForTaxon does, so the taxon stays in its place.
   const navigateToTaxonSubgroup = useCallback(
-    (taxonId: string, subgroupId: string) => change((prev) => (
-      { ...prev, taxa: new Set([taxonId]), subgroups: new Set([subgroupId]), layoutMode: null, originLayout: null, ...SPECIES_SCOPED_RESET }
+    (taxonId: string, subgroupId: string, origin: LayoutMode | null = null) => change((prev) => (
+      { ...prev, taxa: new Set([taxonId]), subgroups: new Set([subgroupId]), layoutMode: null, originLayout: origin, ...SPECIES_SCOPED_RESET }
     ), true),
     [change]
   );
@@ -262,6 +264,16 @@ export function useFilterParams() {
   // rest stays (the place crumb's ×).
   const leavePlace = useCallback(
     () => change((prev) => ({ ...prev, countries: new Set<string>(), originLayout: null }), true),
+    [change]
+  );
+
+  // Other countries for the same taxon (the place crumb's map): the taxon and
+  // its filters stay. None left is the taxon everywhere, as leavePlace.
+  const changePlace = useCallback(
+    (updater: Updater<Set<string>>) => change((prev) => {
+      const countries = resolve(updater, prev.countries);
+      return { ...prev, countries, originLayout: countries.size > 0 ? prev.originLayout : null };
+    }, true),
     [change]
   );
 
@@ -489,6 +501,7 @@ export function useFilterParams() {
     enterCountryDrilldown,
     goToCountries,
     leavePlace,
+    changePlace,
     setSelectedTaxa,
     setSelectedSubgroups,
     setSelectedCategories,

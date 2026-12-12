@@ -68,6 +68,7 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
     enterCountryDrilldown,
     goToCountries,
     leavePlace,
+    changePlace,
     selectedTaxa, setSelectedTaxa,
     selectedSubgroups, setSelectedSubgroups,
     selectedCategories, setSelectedCategories,
@@ -563,6 +564,15 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
       // Already selected — no-op (TaxaSummary handles expand/collapse,
       // ancestors handle navigation)
       return;
+    } else if (layoutMode && isScopeLayout(layoutMode)) {
+      // A sub-group row on the Country view's table: open it in that place,
+      // leaving the view in one step as a top-level row does
+      // (exitLayoutModeForTaxon). Setting only the taxa and sub-group left
+      // the page on the Country view, showing a broken half-table.
+      const viewRoot = getViewRootForNode(sgId);
+      if (!viewRoot) return;
+      skipClearOnTaxaChangeRef.current = true;
+      navigateToTaxonSubgroup(viewRoot, sgId, layoutMode);
     } else {
       // Selecting: set exactly this one subgroup
       setSelectedSubgroups(new Set([sgId]));
@@ -576,7 +586,7 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
   };
 
   return {
-    panesActive, panesSingle, placeCountries, goToCountries, leavePlace, originLayout, toggleSubgroup, clearAllFilters,
+    panesActive, panesSingle, placeCountries, goToCountries, leavePlace, changePlace, originLayout, toggleSubgroup, clearAllFilters,
     viewMode, onViewModeChange, isNewAssessments, selectedRow, setSelectedRow, neNoteOpen, setNeNoteOpen,
     neNoteRef, taxonRank, dataAsOf, layoutMode, setLayoutMode, navigateToTaxonSubgroup,
     exitLayoutModeForTaxon, returnToLayoutMode, enterCountryDrilldown, selectedTaxa, setSelectedTaxa,

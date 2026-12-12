@@ -2,7 +2,6 @@
 
 import { useState, useEffect } from "react";
 import { withRegion } from "@/lib/region-scope";
-import type { LayoutMode } from "@/lib/filter-params";
 import { type CountryStats } from "@/components/WorldMap";
 
 // Country view's own per-country stats — a small precomputed, all-species
@@ -14,7 +13,8 @@ import { type CountryStats } from "@/components/WorldMap";
 // to show the landing map — multi-second blank-map delay for no reason,
 // since this data never varies by taxon selection on the landing page).
 // Kept per scope (global or a region), so switching scope fetches that scope's totals.
-export function useCountryLandingStats(layoutMode: LayoutMode | null, assessmentScope: string | null) {
+// Wanted on the Country view, and in a place for the breadcrumb's map.
+export function useCountryLandingStats(wanted: boolean, assessmentScope: string | null) {
   const [countryLandingByScope, setCountryLandingByScope] = useState<Record<string, CountryStats>>({});
   const countryLandingStats = countryLandingByScope[assessmentScope ?? ""] ?? null;
   // A scope whose request failed, so the card can say so and offer a retry: a
@@ -22,7 +22,7 @@ export function useCountryLandingStats(layoutMode: LayoutMode | null, assessment
   const [countryLandingFailed, setCountryLandingFailed] = useState<Record<string, boolean>>({});
   const countryLandingError = !!countryLandingFailed[assessmentScope ?? ""];
   useEffect(() => {
-    if (layoutMode !== "country" || countryLandingStats || countryLandingError) return;
+    if (!wanted || countryLandingStats || countryLandingError) return;
     const scopeKey = assessmentScope ?? "";
     fetch(withRegion("/api/redlist/country-stats", assessmentScope))
       .then(res => (res.ok ? res.json() : Promise.reject(new Error(`Country stats failed (${res.status})`))))
@@ -35,7 +35,7 @@ export function useCountryLandingStats(layoutMode: LayoutMode | null, assessment
         setCountryLandingByScope(prev => ({ ...prev, [scopeKey]: shaped }));
       })
       .catch(() => setCountryLandingFailed(prev => ({ ...prev, [scopeKey]: true })));
-  }, [layoutMode, countryLandingStats, countryLandingError, assessmentScope]);
+  }, [wanted, countryLandingStats, countryLandingError, assessmentScope]);
 
   return { countryLandingStats, countryLandingError, setCountryLandingFailed };
 }

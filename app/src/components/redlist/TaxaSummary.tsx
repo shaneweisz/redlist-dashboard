@@ -133,7 +133,11 @@ interface SubGroupSummary {
   colBreakdown?: BreakdownEntry[];
 }
 
-export interface SelectedRow { id: string; name: string; assessed: number; notEvaluated: number | null }
+export interface SelectedRow {
+  id: string; name: string; assessed: number; notEvaluated: number | null;
+  /** The counts are the last place's, the new place's still loading. */
+  pending?: boolean;
+}
 
 interface Props {
   onToggleTaxon: (taxonId: string, event: React.MouseEvent) => void;
@@ -163,6 +167,8 @@ interface Props {
    * is selected — the current selection as removable name chips (built by
    * RedListView, which owns the selection state). */
   countryPillsContent?: React.ReactNode;
+  /** The Country view's map is a small locator beside a full-size table. */
+  countryMapCompact?: boolean;
   /** Set whenever at least one country is selected — independent of layoutMode,
    * so selecting countries anywhere (not just via the Country view landing page)
    * scopes this table's own fetches too. One country, a whole region, or an
@@ -175,7 +181,7 @@ interface Props {
    * Evaluated counts) so RedListView can show it in the taxon header beside
    * its view toggle. null when there's no single selected row, or it hasn't
    * loaded yet. notEvaluated is null when the row has no CoL count. */
-  onSelectedRow?: (row: SelectedRow | null) => void;
+  onSelectedRow?: React.Dispatch<React.SetStateAction<SelectedRow | null>>;
   /** The taxon or sub-group row under the pointer (null on leaving it), so the
    *  triage can preview what clicking it would show. */
   onHoverTaxon?: (id: string | null) => void;
@@ -351,7 +357,7 @@ const COLUMN_LABELS: Record<ColumnId, string> = {
 // column's source instead; enable it to see both counts side by side.
 const DEFAULT_HIDDEN: ColumnId[] = ["colDescribed", "colNe", "gbifUnassessed", "totalGbifObs", "breakdown"];
 
-export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgroups, onToggleSubgroup, onNavigateToSubgroup, fullTable = false, onReselect, disableAllSpecies, layoutMode, onLayoutModeChange, countryModeContent, countryPillsContent, countryScope, placeScoped = false, onSelectedRow, onHoverTaxon, gbifRecordMode = DEFAULT_GBIF_RECORD_MODE, assessmentScope = null, onAssessmentScopeChange }: Props) {
+export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgroups, onToggleSubgroup, onNavigateToSubgroup, fullTable = false, onReselect, disableAllSpecies, layoutMode, onLayoutModeChange, countryModeContent, countryPillsContent, countryMapCompact = false, countryScope, placeScoped = false, onSelectedRow, onHoverTaxon, gbifRecordMode = DEFAULT_GBIF_RECORD_MODE, assessmentScope = null, onAssessmentScopeChange }: Props) {
   const [rawTaxa, setTaxa] = useState<TaxonSummary[]>([]);
   const taxa = useMemo(() => withGbifMode(rawTaxa, gbifRecordMode), [rawTaxa, gbifRecordMode]);
   const [loading, setLoading] = useState(true);
@@ -397,11 +403,23 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
   const selName = selectedRow?.name;
   const selAssessed = selectedRow?.assessed;
   const selNe = selectedRow?.notEvaluated;
+  // The one taxon the selection is, whether or not its row is in yet.
+  const selectionId = selectedSubgroups.size === 1 ? [...selectedSubgroups][0]
+    : selectedSubgroups.size === 0 && selectedTaxa.size === 1 ? [...selectedTaxa][0] : undefined;
   useEffect(() => {
-    onSelectedRow?.(selId === undefined || selName === undefined || selAssessed === undefined
-      ? null
-      : { id: selId, name: selName, assessed: selAssessed, notEvaluated: selNe ?? null });
-  }, [selId, selName, selAssessed, selNe, onSelectedRow]);
+    if (!onSelectedRow) return;
+    if (!loading && selId !== undefined && selName !== undefined && selAssessed !== undefined) {
+      onSelectedRow({ id: selId, name: selName, assessed: selAssessed, notEvaluated: selNe ?? null });
+      return;
+    }
+    // Another place for the same taxon: its counts are being fetched (the
+    // old rows stay in `taxa` meanwhile, and sub-groups' are cleared). Keep
+    // the taxon, with its counts marked pending, so the header and the
+    // breadcrumb show a spinner rather than the last place's numbers.
+    onSelectedRow((prev) => (prev && prev.id === selectionId
+      ? (prev.pending ? prev : { ...prev, pending: true })
+      : null));
+  }, [selId, selName, selAssessed, selNe, onSelectedRow, loading, selectionId]);
   // Refs to avoid stale closures in toggleExpand
   const subgroupDataRef = useRef(rawSubgroupData);
   subgroupDataRef.current = rawSubgroupData;
@@ -435,6 +453,10 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
   // means toggling two countries on in either order produces the same key (and
   // cache-friendly URL), not one per click order.
   const countryPart = (layoutMode === "country" || placeScoped) && countryScope?.length ? [...countryScope].sort().join(",") : "";
+  // Picked countries: a small locator map beside a full-size table, or (map
+  // enlarged) the half-and-half layout with the table zoomed down to fit.
+  const countryGridCols = countryMapCompact ? "lg:grid-cols-[18rem_minmax(0,1fr)]" : "lg:grid-cols-2";
+  const countryTableSmall = layoutMode === "country" && !countryMapCompact;
   // A region scope (lib/region-scope.ts) is scoped too: its numbers are computed
   // live from the region's assessments, and like a country they have no CoL or
   // GBIF-unassessed columns.
@@ -525,11 +547,11 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
       // To where # Red List Assessed starts just right of the sticky name
       // column (the name column's width alone left part of # Described
       // showing when that column is narrower than it, as in the SSC view).
+      // Found by its mark, not as the third column: the Country view's table
+      // has no # Described, and skipping its second column hid # Assessed.
       const nameTh = el.querySelector('thead th:nth-child(1)') as HTMLElement | null;
-      const firstDataTh = el.querySelector('thead th:nth-child(2)') as HTMLElement | null;
-      const nextTh = el.querySelector('thead th:nth-child(3)') as HTMLElement | null;
-      if (nameTh && firstDataTh && nextTh) el.scrollLeft = nextTh.offsetLeft - nameTh.offsetWidth;
-      else if (firstDataTh) el.scrollLeft = firstDataTh.offsetWidth;
+      const assessedTh = el.querySelector('thead th[data-col="assessed"]') as HTMLElement | null;
+      if (nameTh && assessedTh) el.scrollLeft = Math.max(0, assessedTh.offsetLeft - nameTh.offsetWidth);
     } else {
       el.scrollLeft = el.scrollWidth - el.clientWidth;
     }
@@ -865,6 +887,13 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
   const flatMode = table1aMode || sscMode;
   const flatDataAll = table1aMode ? table1aData : sscData;
   const flatLoading = table1aMode ? table1aLoading : sscLoading;
+  // Table 1a's and the groups' tables mount only once their own data is in
+  // (a spinner until then): scroll then too, as for the taxa table, or on a
+  // phone they stayed at # Described.
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (el && !flatLoading) requestAnimationFrame(() => autoScroll(el));
+  }, [flatLoading, layoutMode, autoScroll]);
   const flatLoadFailed = table1aMode ? table1aFailed : sscFailed;
 
   // SSC groups mode only: a free-text filter over the ~100 specialist group rows.
@@ -940,6 +969,10 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
           // row, one level below the root), and nothing else would ever fetch
           // it for a dynamic ancestor that isn't itself a toggle-expand target.
           void ensureSubgroupData(ancestorId);
+          // The breadcrumb's picker draws the root as an ordinary row, folded
+          // unless expanded: open it too, so the picker opens on the
+          // selection's siblings rather than the top level.
+          if (fullTable && !expandedTaxa.has(ancestorId)) toExpand.add(ancestorId);
           break;
         }
         if (!expandedTaxa.has(ancestorId)) toExpand.add(ancestorId);
@@ -950,7 +983,12 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
       // renderTaxonWithSubgroups'/renderSubgroupRow's click pattern. Auto-
       // expanding here would silently undo that on every selection change.
     }
-    for (const id of toExpand) toggleExpand(id);
+    // Added, never toggled: run twice (StrictMode mounts effects twice in
+    // dev) a toggle opened a row and closed it again.
+    if (toExpand.size > 0) {
+      setExpandedTaxa((prev) => new Set([...prev, ...toExpand]));
+      for (const id of toExpand) void ensureSubgroupData(id);
+    }
     // Deps intentionally limited to selectedSubgroups only:
     // - toggleExpand/ensureSubgroupData: stable identity (useCallback, only
     //   scopeKey as a real dep — a country change already resets subgroupData
@@ -960,6 +998,20 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
     // - expandedTaxa: including it would create an infinite loop since this effect
     //   expands taxa (mutates expandedTaxa), which would re-trigger the effect
   }, [selectedSubgroups]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // A selected sub-group's row lives in its parent's bucket. Another place
+  // clears every bucket; the auto-expand above runs only on a new selection,
+  // so the selection's own row was never fetched again and its counts never
+  // came. Fetch any bucket on its path that is missing (a failure is left
+  // failed: it changes no bucket, so this does not run again).
+  useEffect(() => {
+    if (selectedSubgroups.size !== 1) return;
+    const sgId = [...selectedSubgroups][0];
+    for (const ancestorId of getAncestors(sgId)) {
+      if (!(ancestorId in rawSubgroupData)) void ensureSubgroupData(ancestorId);
+      if (selectedTaxa.has(ancestorId)) break;
+    }
+  }, [rawSubgroupData, selectedSubgroups, selectedTaxa, ensureSubgroupData]);
 
   // Aborts the in-flight request whenever scopeKey changes again before it
   // resolves — without this, rapid country hovering could fire many quick
@@ -1809,7 +1861,7 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
           <th className={numericThClasses}># Described Species (CoL)</th>
         )}
         {isVisible("assessed") && (
-          <th className={scopeStyleColumns ? `${wideOutdated ? centeredThClasses.replace(" w-0", " w-1/2") : centeredThClasses} whitespace-nowrap min-w-[80px]` : centeredThClasses}>
+          <th data-col="assessed" className={scopeStyleColumns ? `${wideOutdated ? centeredThClasses.replace(" w-0", " w-1/2") : centeredThClasses} whitespace-nowrap min-w-[80px]` : centeredThClasses}>
             # Red List Assessed
           </th>
         )}
@@ -1903,26 +1955,35 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
         above empty space — on a 13" laptop screen that leaves just the
         footer's first line visible without scrolling. WorldMap's own root
         is already `h-full flex flex-col` for exactly this.
-        Scoped: map moves into the left half of a 2-col grid, table into the
-        right half; the map has a set height (that of the unexpanded table)
-        and is sticky beside a taller one. The table's own scrollRef box
-        below is zoomed down (zoom-[.75]) to compensate for the narrower
-        (1/2, was 2/3) column. */}
+        Scoped: the map shrinks to a small locator (an 18rem column, the
+        picked countries' chips under it) beside a full-size table, sticky
+        beside a taller one. Enlarged from its header
+        button, it takes the left half of the grid again at the height of
+        the unexpanded table, and the table's scrollRef box below is zoomed
+        down (zoom-[.75]) to fit the narrower column. */}
     {countryMode && !countryPart && (
       <div data-country-content className="flex flex-col flex-1 min-h-0 mb-4">{countryModeContent}</div>
     )}
-    {countryMode && !!countryPart && (
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-1.5">
+    {countryMode && !!countryPart && !countryMapCompact && (
+      <div className={`grid grid-cols-1 ${countryGridCols} gap-4 mb-1.5`}>
         <div aria-hidden="true" />
         <div>{countryPillsContent}</div>
       </div>
     )}
-    <div data-country-content={countryMode && countryPart ? "" : undefined} className={countryMode ? (countryPart ? "grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4" : "hidden") : "contents"}>
+    <div data-country-content={countryMode && countryPart ? "" : undefined} className={countryMode ? (countryPart ? `grid grid-cols-1 ${countryGridCols} gap-4 mb-4` : "hidden") : "contents"}>
       {/* The map keeps the height of the unexpanded table (it used to
           stretch to the table's, so expanding a taxon left the map floating
           in an empty card), and stays in view under the bar while an
           expanded table scrolls. */}
-      {countryMode && !!countryPart && <div className="flex flex-col h-[20.5rem] lg:self-start lg:sticky lg:top-[4.5rem]">{countryModeContent}</div>}
+      {countryMode && !!countryPart && (countryMapCompact ? (
+        // The locator, with the picked countries' chips under it.
+        <div className="flex flex-col gap-2 lg:self-start lg:sticky lg:top-[4.5rem]">
+          <div className="flex flex-col h-[15rem]">{countryModeContent}</div>
+          {countryPillsContent}
+        </div>
+      ) : (
+        <div className="flex flex-col h-[20.5rem] lg:self-start lg:sticky lg:top-[4.5rem]">{countryModeContent}</div>
+      ))}
       <div className={countryMode ? "min-w-0 flex flex-col h-full" : "contents"}>
         {/* No "country name atop the table" heading here anymore — a country
             scoped outside Country View now shows only as the normal removable
@@ -1956,14 +2017,16 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
             )}
           </div>
         )}
-        <div ref={scrollRef} data-summary-table className={`relative bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl overflow-x-auto ${countryMode ? "flex-1 [zoom:.75]" : "mb-4"}`}>
+        <div ref={scrollRef} data-summary-table className={`relative bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl overflow-x-auto ${countryMode ? (countryTableSmall ? "flex-1 [zoom:.75]" : "flex-1") : "mb-4"}`}>
           {/* Country view's table is a column beside the map: a deep
               sub-group's long name ("Eulipotyphla (Hedgehogs, Shrews and
               Relatives)") widened the sticky name column until the table
               overflowed, and its auto-scroll to the right then hid
-              # Red List Assessed under that column. Long names are cut short
-              there instead (the full name is the row's title). */}
-          <table className={countryMode ? "w-full [&_tbody_td:first-child>div]:max-w-[12rem] [&_tbody_td:first-child>div>span]:min-w-0 [&_tbody_td:first-child>div>span]:truncate" : "w-full"}>
+              # Red List Assessed under that column. The name column has a set
+              width there instead, and a longer name wraps onto a second line
+              (cut short, "Eulipotyphla (Hedgehogs…" hid what the group is;
+              with no set width, every name wrapped at its first space). */}
+          <table className={countryMode ? `w-full [&_tbody_td:first-child]:whitespace-normal ${countryTableSmall ? "[&_tbody_td:first-child>div]:w-[11.5rem]" : "[&_tbody_td:first-child>div]:w-[10rem] sm:[&_tbody_td:first-child>div]:w-[15rem]"} [&_tbody_td:first-child>div>span]:min-w-0 [&_tbody_td:first-child>div>span]:break-words` : "w-full"}>
             {renderHead()}
         <tbody className="transition-opacity duration-200">
           {flatMode ? (

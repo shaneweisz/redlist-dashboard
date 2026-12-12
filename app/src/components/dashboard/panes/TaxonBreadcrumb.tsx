@@ -6,7 +6,8 @@ import { findNode } from "@/lib/taxonomy-utils";
 import { dynamicNodeDisplayName } from "@/lib/dynamic-taxon";
 import { breadcrumbPath, placeLabel, type Crumb } from "@/lib/dashboard/breadcrumb";
 import { ALPHA2_TO_NAME } from "@/lib/countries";
-import { placeName } from "@/lib/fao-areas";
+import { pickPlace, placeName } from "@/lib/fao-areas";
+import { WorldMap } from "@/components/dashboard/parts";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { DashboardTaxaSummary } from "@/components/dashboard/DashboardTaxaSummary";
 
@@ -32,8 +33,8 @@ const crumbLabel = (crumb: Crumb, rowName?: string): string => {
  */
 export function TaxonBreadcrumb() {
   const {
-    goToCountries, handleToggleTaxon, isNewAssessments, leavePlace, placeCountries, returnToLayoutMode,
-    selectedRow, selectedSubgroups, selectedTaxa, toggleSubgroup,
+    changePlace, countryLandingStats, goToCountries, handleToggleTaxon, isNewAssessments, leavePlace, placeCountries,
+    returnToLayoutMode, selectedRow, selectedSubgroups, selectedTaxa, toggleSubgroup,
   } = useDashboard();
   const path = useMemo(
     () => breadcrumbPath(selectedTaxa, selectedSubgroups, undefined, placeCountries),
@@ -42,15 +43,19 @@ export function TaxonBreadcrumb() {
   const inSpecialistGroups = path[0]?.kind === "specialistGroups";
   // Open for one selection: picking a row changes the selection, which closes it.
   const selectionKey = `${[...selectedTaxa].join(",")}|${[...selectedSubgroups].join(",")}`;
+  // The place crumb's map opens the same way, keyed apart from the taxon
+  // picker; it stays open while countries are added with Cmd/Ctrl+click.
   const [openFor, setOpenFor] = useState<string | null>(null);
   const open = openFor === selectionKey;
+  const placeOpen = openFor === `place|${selectionKey}`;
+  const anyOpen = open || placeOpen;
   const wrapRef = useRef<HTMLDivElement>(null);
   // In a narrow window the crumbs scroll sideways: the current taxon (the
   // last crumb, and the picker's button) stays in view.
   const navRef = useRef<HTMLElement>(null);
   useEffect(() => { const el = navRef.current; if (el) el.scrollLeft = el.scrollWidth; }, [selectionKey]);
   useEffect(() => {
-    if (!open) return;
+    if (!anyOpen) return;
     // The table's Columns menu is drawn in the body, outside this wrapper,
     // and is part of the picker all the same.
     const onDown = (e: MouseEvent) => {
@@ -62,7 +67,7 @@ export function TaxonBreadcrumb() {
     document.addEventListener("mousedown", onDown);
     window.addEventListener("keydown", onKey);
     return () => { document.removeEventListener("mousedown", onDown); window.removeEventListener("keydown", onKey); };
-  }, [open]);
+  }, [anyOpen]);
 
   const go = (crumb: Crumb, e: React.MouseEvent) => {
     // From inside a taxon the All Species row goes back to the landing page,
@@ -72,7 +77,6 @@ export function TaxonBreadcrumb() {
     } else if (crumb.kind === "taxon" || crumb.kind === "group") toggleSubgroup(crumb.id);
     else if (crumb.kind === "specialistGroups") returnToLayoutMode("ssc");
     else if (crumb.kind === "countries") goToCountries(new Set());
-    else if (crumb.kind === "place") goToCountries(new Set(crumb.codes));
   };
   const last = path.length - 1;
   return (
@@ -83,28 +87,40 @@ export function TaxonBreadcrumb() {
         {path.map((crumb, i) => (
           <span key={i} className="flex items-center gap-0.5 shrink-0 min-[1100px]:shrink min-w-0">
             {i > 0 && <span aria-hidden className="text-zinc-400 dark:text-zinc-500">/</span>}
-            {i < last ? (
+            {i < last && crumb.kind === "place" ? (
+              <>
+                {/* The place's name opens its map, as the taxon crumb opens
+                    the taxa table: other countries for the same taxon. */}
+                <button type="button" onClick={() => setOpenFor(placeOpen ? null : `place|${selectionKey}`)}
+                  aria-haspopup="dialog" aria-expanded={placeOpen} title="Choose other countries on the map"
+                  className="flex items-center gap-1 px-2 py-1 rounded-md whitespace-nowrap text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200/70 dark:hover:bg-zinc-700">
+                  {crumbLabel(crumb)}
+                  <svg aria-hidden className={`w-3 h-3 text-zinc-400 transition-transform ${placeOpen ? "rotate-180" : ""}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                  </svg>
+                </button>
+                {/* The place's way out: the same taxon, everywhere. */}
+                <button type="button" onClick={leavePlace} aria-label={`Show ${crumbLabel(path[last], selectedRow?.name)} everywhere, not only in ${crumbLabel(crumb)}`}
+                  title={`Everywhere, not only in ${crumbLabel(crumb)}`}
+                  className="-ml-1 px-1 py-1 rounded-md text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-200/70 dark:hover:bg-zinc-700">
+                  ×
+                </button>
+              </>
+            ) : i < last ? (
               <>
                 <button type="button" onClick={(e) => go(crumb, e)}
-                  title={crumb.kind === "place" ? "This place's taxa" : undefined}
                   className="px-2 py-1 rounded-md whitespace-nowrap text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200/70 dark:hover:bg-zinc-700">
                   {crumbLabel(crumb)}
                 </button>
-                {/* The place's way out: the same taxon, everywhere. */}
-                {crumb.kind === "place" && (
-                  <button type="button" onClick={leavePlace} aria-label={`Show ${crumbLabel(path[last], selectedRow?.name)} everywhere, not only in ${crumbLabel(crumb)}`}
-                    title={`Everywhere, not only in ${crumbLabel(crumb)}`}
-                    className="-ml-1 px-1 py-1 rounded-md text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-200/70 dark:hover:bg-zinc-700">
-                    ×
-                  </button>
-                )}
               </>
             ) : (
               <button type="button" onClick={() => setOpenFor(open ? null : selectionKey)}
                 aria-haspopup="dialog" aria-expanded={open} title="Choose another taxon"
                 className="flex items-center gap-1.5 px-2 py-1 rounded-md whitespace-nowrap font-semibold bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 shadow-sm ring-1 ring-zinc-200 dark:ring-zinc-700 hover:bg-zinc-50 dark:hover:bg-zinc-800">
                 {crumbLabel(crumb, selectedRow?.name)}
-                {selectedRow && (
+                {selectedRow?.pending ? (
+                  <span className="inline-block animate-spin h-3 w-3 border-2 border-zinc-400 border-t-transparent rounded-full" aria-label="Loading" />
+                ) : selectedRow && (
                   <span className="font-normal tabular-nums text-zinc-500 dark:text-zinc-400">
                     {(isNewAssessments ? selectedRow.notEvaluated ?? selectedRow.assessed : selectedRow.assessed).toLocaleString()}
                   </span>
@@ -117,6 +133,32 @@ export function TaxonBreadcrumb() {
           </span>
         ))}
       </nav>
+      {placeOpen && placeCountries && (
+        <div role="dialog" aria-label="Choose countries"
+          className="absolute left-2 right-2 min-[1100px]:left-0 min-[1100px]:right-auto top-full mt-1.5 z-50 min-[1100px]:w-[min(44rem,calc(100vw-2rem))] h-[24rem] flex flex-col rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 shadow-2xl p-3">
+          {/* As on the Country view's map: a click picks that country
+              instead, Cmd/Ctrl+click adds or removes one. The taxon stays. */}
+          <WorldMap
+            selectedCountries={placeCountries}
+            onCountrySelect={(code, _name, e) => {
+              const multi = e.metaKey || e.ctrlKey;
+              changePlace(prev => pickPlace(prev, code, multi));
+              if (!multi) setOpenFor(null);
+            }}
+            precomputedStats={countryLandingStats ?? undefined}
+            showGbifToggle={false}
+            hideStats
+          />
+          <div className="mt-2 flex items-center justify-between gap-3 text-xs text-zinc-500 dark:text-zinc-400">
+            <p>Click a country for this taxon there instead; Cmd/Ctrl+click to add or remove one.</p>
+            {/* What the place crumb itself used to do: every taxon there. */}
+            <button type="button" onClick={() => goToCountries(new Set(placeCountries))}
+              className="shrink-0 underline decoration-dotted hover:text-zinc-900 dark:hover:text-zinc-100">
+              All taxa in {placeLabel([...placeCountries], (code) => placeName(code, ALPHA2_TO_NAME))} →
+            </button>
+          </div>
+        </div>
+      )}
       <div role="dialog" aria-label="Choose a taxon" hidden={!open}
         className="absolute left-2 right-2 min-[1100px]:left-0 min-[1100px]:right-auto top-full mt-1.5 z-50 min-[1100px]:w-[min(64rem,calc(100vw-2rem))] max-h-[75vh] overflow-auto rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 shadow-2xl p-3">
         {/* The whole summary table: every taxon's row to switch to, each

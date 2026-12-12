@@ -98,7 +98,12 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
               </span>
             )}
           </span>
-          {count != null ? (
+          {count != null && selectedRow?.pending ? (
+            // Another place's counts on their way: not the last place's.
+            <span className={`flex items-center justify-center ${compact ? "h-7" : "h-8 sm:h-9"}`}>
+              <span className="inline-block animate-spin h-5 w-5 border-2 border-zinc-400 border-t-transparent rounded-full" aria-label="Loading" />
+            </span>
+          ) : count != null ? (
             <span className={`block ${compact ? "text-xl" : "text-2xl sm:text-3xl"} font-bold tabular-nums leading-tight`}>
               {count.toLocaleString()}
             </span>
@@ -156,8 +161,10 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
           </div>
         )}
         <div className="min-w-0">
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="font-semibold text-lg text-zinc-900 dark:text-zinc-100 truncate">{selectedRow.name}</span>
+          {/* Wraps: a long place ("in Democratic Republic of the Congo")
+              goes under the name rather than cutting it to "Fung…". */}
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
+            <span className="font-semibold text-lg text-zinc-900 dark:text-zinc-100 min-w-0 break-words">{selectedRow.name}</span>
             {/* Under a region scope everything on the page is that region's
                 assessments: said on the card every taxon opens with, in the
                 words of the list's chip, so it can't be read as global. */}
@@ -167,11 +174,14 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
               </span>
             )}
             {/* In a place the counts are the place's: said here too, as for a region. */}
-            {placeCountries && (
-              <span className="shrink-0 px-2 py-0.5 text-xs font-medium rounded-full bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
-                in {placeLabel([...placeCountries], (code) => placeName(code, ALPHA2_TO_NAME))}
-              </span>
-            )}
+            {placeCountries && (() => {
+              const label = `in ${placeLabel([...placeCountries], (code) => placeName(code, ALPHA2_TO_NAME))}`;
+              return (
+                <span title={label} className="max-w-full truncate px-2 py-0.5 text-xs font-medium rounded-full bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
+                  {label}
+                </span>
+              );
+            })()}
           </div>
           {rankLine && <div className="text-sm text-zinc-500 dark:text-zinc-400 truncate">{rankLine}</div>}
           {/* A Specialist Group's own page at IUCN (the groups table's rows used to carry it as an ⓘ). */}
