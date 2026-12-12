@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React from "react";
 import TaxaIcon from "@/components/TaxaIcon";
 import PhotoCredit from "@/components/PhotoCredit";
 
@@ -29,26 +29,17 @@ export function SpeciesRow({ s }: { s: Species }) {
   // The sentence this species' assessment matched the Assessment text filter with.
   const textHit = s.assessment_id != null && assessmentText.answer ? textSnippets.get(s.assessment_id) : undefined;
   const { columns: cols } = useSpeciesColumns();
-  // With a text search on, each species is its row and, under it, a strip
-  // holding the sentence it matched: one hover and one click for the two.
-  const showStrip = !!assessmentText.answer;
-  const [hovered, setHovered] = useState(false);
-  const open = () => {
-    // While a text search is on, a matching species opens on what it was
-    // found by: its assessment's text.
-    if (selectedSpeciesKey === speciesKey) setSelectedSpeciesKey(null);
-    else setSelectedSpeciesKey(speciesKey, textHit ? { tab: "redlist" } : undefined);
-  };
-  const selected = selectedSpeciesKey === speciesKey;
-  const cellBg = selected ? "bg-zinc-100 dark:bg-zinc-800" : hovered ? "bg-zinc-50 dark:bg-zinc-800/50" : "bg-white dark:bg-zinc-900";
   return (
     <>
     <tr
-      onMouseEnter={showStrip ? () => setHovered(true) : undefined}
-      onMouseLeave={showStrip ? () => setHovered(false) : undefined}
-      className={`group scroll-mt-8 ${showStrip ? "!border-b-0" : ""} ${showStrip && hovered && !selected ? "bg-zinc-50 dark:bg-zinc-800/50" : ""} hover:bg-zinc-50 dark:hover:bg-zinc-800/50 cursor-pointer ${selectedSpeciesKey === speciesKey ? "bg-zinc-100 dark:bg-zinc-800" : ""} ${isDragging ? "opacity-50" : ""} ${isDragOver ? "border-t-2 border-amber-500" : ""}`}
+      className={`group scroll-mt-8 hover:bg-zinc-50 dark:hover:bg-zinc-800/50 cursor-pointer ${selectedSpeciesKey === speciesKey ? "bg-zinc-100 dark:bg-zinc-800" : ""} ${isDragging ? "opacity-50" : ""} ${isDragOver ? "border-t-2 border-amber-500" : ""}`}
       data-species-row={speciesKey}
-      onClick={open}
+      onClick={() => {
+        // While a text search is on, a matching species opens on what it was
+        // found by: its assessment's text.
+        if (selectedSpeciesKey === speciesKey) setSelectedSpeciesKey(null);
+        else setSelectedSpeciesKey(speciesKey, textHit ? { tab: "redlist" } : undefined);
+      }}
       draggable={isPinned && showOnlyStarred}
       onDragStart={(e) => handleDragStart(e, speciesKey)}
       onDragOver={(e) => handleDragOver(e, speciesKey)}
@@ -57,7 +48,7 @@ export function SpeciesRow({ s }: { s: Species }) {
       onDragEnd={handleDragEnd}
     >
       {(
-      <td className={`pl-2 py-1.5 text-center ${showStrip ? cellBg : selectedSpeciesKey === speciesKey ? "bg-zinc-100 dark:bg-zinc-800" : "bg-white dark:bg-zinc-900"}`}>
+      <td className={`pl-2 py-1.5 text-center ${selectedSpeciesKey === speciesKey ? "bg-zinc-100 dark:bg-zinc-800" : "bg-white dark:bg-zinc-900"}`}>
         <div className="flex items-center justify-center gap-1">
           {isPinned && showOnlyStarred && (
             <span className="cursor-grab text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300" title="Drag to reorder">
@@ -81,7 +72,7 @@ export function SpeciesRow({ s }: { s: Species }) {
         </div>
       </td>
       )}
-      <td className={`w-full max-w-0 px-2 py-1.5 ${showStrip ? cellBg : selectedSpeciesKey === speciesKey ? "bg-zinc-100 dark:bg-zinc-800" : "bg-white dark:bg-zinc-900"}`}>
+      <td className={`w-full max-w-0 px-2 py-1.5 ${selectedSpeciesKey === speciesKey ? "bg-zinc-100 dark:bg-zinc-800" : "bg-white dark:bg-zinc-900"}`}>
         <div className="flex items-center gap-2">
           {/* iNat profile pic */}
           {details?.inatDefaultImage === undefined ? (
@@ -114,9 +105,29 @@ export function SpeciesRow({ s }: { s: Species }) {
               <span className="italic font-medium text-zinc-900 dark:text-zinc-100 text-xs md:text-sm truncate">{s.scientific_name}</span>
               <MatchFlag s={s} onOpen={() => setSelectedSpeciesKey(speciesKey, { tab: "col" })} />
             </span>
-            {s.common_name && (
+            {/* With a text search on, the line is kept even without a common
+                name, so every row is one height (see the sentence below). */}
+            {(s.common_name || assessmentText.answer) && (
               <div className="text-zinc-500 dark:text-zinc-400 text-[13px] truncate">
-                {s.common_name}
+                {s.common_name || "\u00a0"}
+              </div>
+            )}
+            {/* While a text search is on, every row holds two lines for the
+                sentence it matched, whether it fills them or not: rows of one
+                height are what Fit counts. */}
+            {assessmentText.answer && (
+              <div
+                className="mt-0.5 h-8 overflow-hidden text-[12px] leading-4 text-zinc-600 dark:text-zinc-300 line-clamp-2 whitespace-normal"
+                title={textHit?.field ? `From the assessment's ${NARRATIVE_LABELS[textHit.field].toLowerCase()}` : undefined}
+              >
+                {textHit?.field && (
+                  <span className="mr-1 rounded bg-zinc-100 dark:bg-zinc-800 px-1 py-px text-[9px] uppercase tracking-wide text-zinc-500 dark:text-zinc-400 align-[1px]">
+                    {NARRATIVE_LABELS[textHit.field]}
+                  </span>
+                )}
+                {textHit?.snippet && (
+                  <MarkedText text={focusSnippet(textHit.snippet, assessmentText.answer)} terms={assessmentText.answer.terms} prefixes={assessmentText.answer.prefixes} />
+                )}
               </div>
             )}
           </div>
@@ -129,33 +140,6 @@ export function SpeciesRow({ s }: { s: Species }) {
         </td>
       ))}
     </tr>
-    {showStrip && (
-      <tr
-        data-species-snippet={speciesKey}
-        className="cursor-pointer"
-        onClick={open}
-        onMouseEnter={() => setHovered(true)}
-        onMouseLeave={() => setHovered(false)}
-      >
-        {/* Indented to the name, and a fixed height whatever the sentence, so
-            every species takes the same room and Fit can count them. */}
-        <td colSpan={2 + cols.length} className={`pl-[5.25rem] md:pl-[5.75rem] pr-3 pb-1.5 pt-0 ${cellBg}`}>
-          <div
-            className="h-8 overflow-hidden text-[12px] leading-4 text-zinc-600 dark:text-zinc-300 line-clamp-2"
-            title={textHit?.field ? `From the assessment's ${NARRATIVE_LABELS[textHit.field].toLowerCase()}` : undefined}
-          >
-            {textHit?.field && (
-              <span className="mr-1 rounded bg-zinc-100 dark:bg-zinc-800 px-1 py-px text-[9px] uppercase tracking-wide text-zinc-500 dark:text-zinc-400 align-[1px]">
-                {NARRATIVE_LABELS[textHit.field]}
-              </span>
-            )}
-            {textHit?.snippet && assessmentText.answer && (
-              <MarkedText text={focusSnippet(textHit.snippet, assessmentText.answer)} terms={assessmentText.answer.terms} prefixes={assessmentText.answer.prefixes} />
-            )}
-          </div>
-        </td>
-      </tr>
-    )}
     </>
   );
 }

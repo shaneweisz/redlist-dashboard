@@ -44,9 +44,10 @@ const NO_RANK: ReadonlyMap<number, number> = new Map();
  *
  * Asked of the server once per query — every match, as ids — and applied in
  * the browser like any other filter, by assessment id, so every chart, the map
- * and the list count the same species. While a new query is being answered the
- * previous answer keeps applying, so the page doesn't flash back to the whole
- * group in between.
+ * and the list count the same species. Only the current query's answer ever
+ * applies: while it is on its way the charts and list show spinners
+ * (chartsLoading), and if it fails nothing is filtered and the chip says so,
+ * rather than an earlier query's matches standing in for it.
  *
  * Only current global assessments are indexed, so the filter has nothing to
  * say under a regional scope (whose rows carry the regional assessment's id),
@@ -59,8 +60,6 @@ export function useAssessmentText(query: string, fuzzy: boolean, regionScope: st
   const active = query.length >= 2 && !unavailable;
   const key = active ? `${query}|${fuzzy}` : "";
   const [result, setResult] = useState<{ key: string; answer?: AssessmentTextAnswer; error?: string } | null>(null);
-  /** The last answer that arrived, whichever query it was for: what applies while the next loads. */
-  const [applied, setApplied] = useState<{ key: string; answer: AssessmentTextAnswer } | null>(null);
 
   useEffect(() => {
     if (!key) return;
@@ -72,7 +71,6 @@ export function useAssessmentText(query: string, fuzzy: boolean, regionScope: st
         const body = await r.json();
         if (!r.ok) throw new Error(body?.error ?? `Request failed (${r.status})`);
         setResult({ key, answer: body as AssessmentTextAnswer });
-        setApplied({ key, answer: body as AssessmentTextAnswer });
       })
       .catch((e: unknown) => {
         if (e instanceof DOMException && e.name === "AbortError") return;
@@ -83,17 +81,16 @@ export function useAssessmentText(query: string, fuzzy: boolean, regionScope: st
 
   const current = result?.key === key ? result : null;
   const answer = current?.answer ?? null;
-  const live = active ? applied : null;
-
-  const ids = useMemo(() => (live ? new Set(live.answer.ids) : null), [live]);
+  const ids = useMemo(() => (active && answer ? new Set(answer.ids) : null), [active, answer]);
   const rank = useMemo(
     () => (answer ? new Map(answer.ids.map((id, i) => [id, i])) : NO_RANK),
     [answer]
   );
   /**
    * The predicate speciesFilter applies ("text" axis), or undefined while the
-   * filter is off — or on but with no answer yet, which filters nothing
-   * rather than everything.
+   * filter is off, its answer is on the way (the views wait on chartsLoading
+   * meanwhile), or the search failed — which filters nothing, as the chip and
+   * the card say.
    */
   const matchesText = useMemo(
     () => (ids ? (s: RedListSpecies) => s.assessment_id != null && ids.has(s.assessment_id) : undefined),

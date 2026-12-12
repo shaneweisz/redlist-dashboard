@@ -33,7 +33,7 @@ export function markPattern({ terms, prefixes }: Pick<TextHighlight, "terms" | "
  * room for two lines: the server's snippet leads with ~90 characters of
  * context, which is the whole of those two lines.
  */
-export function focusSnippet(snippet: string, highlight: Pick<TextHighlight, "terms" | "prefixes">, lead = 40): string {
+export function focusSnippet(snippet: string, highlight: Pick<TextHighlight, "terms" | "prefixes">, lead = 20): string {
   const pattern = markPattern(highlight);
   const at = pattern ? snippet.search(pattern) : -1;
   if (at <= lead) return snippet;

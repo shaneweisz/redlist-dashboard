@@ -22,7 +22,7 @@ describe("focusSnippet", () => {
     expect(out.startsWith("…")).toBe(true);
     expect(out).toContain("chytrid infection.");
     expect(out.length).toBeLessThan(text.length);
-    expect(out.indexOf("chytrid")).toBeLessThanOrEqual(41);
+    expect(out.indexOf("chytrid")).toBeLessThanOrEqual(21);
     expect(out[1]).not.toBe(" ");
   });
 });
