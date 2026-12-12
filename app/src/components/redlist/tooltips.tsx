@@ -36,6 +36,9 @@ export function HoverTooltip({ children, text }: { children: React.ReactNode; te
       ref={triggerRef}
       onMouseEnter={() => setAnchor(triggerRef.current?.getBoundingClientRect() ?? null)}
       onMouseLeave={() => setAnchor(null)}
+      // A focusable trigger also opens it from the keyboard or a tap.
+      onFocus={() => setAnchor(triggerRef.current?.getBoundingClientRect() ?? null)}
+      onBlur={() => setAnchor(null)}
     >
       {children}
       {anchor && typeof document !== "undefined" && createPortal(
