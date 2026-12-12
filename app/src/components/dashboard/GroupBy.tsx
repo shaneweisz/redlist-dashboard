@@ -11,7 +11,7 @@ const GROUPS: { id: GroupId; label: string; short?: string; title: string }[] = 
   { id: "taxonomic", label: "Taxa", title: "Species by taxonomic group" },
   { id: "country", label: "Country", title: "Species by country or ocean area" },
   { id: "realm", label: "Realm", title: "Species by realm: on land, in freshwater, in the sea" },
-  { id: "ssc", label: "Specialist Groups", short: "SSC Groups", title: "Species by IUCN SSC Specialist Group" },
+  { id: "ssc", label: "Specialist Group", short: "SSC Group", title: "Species by IUCN SSC Specialist Group" },
 ];
 
 /**

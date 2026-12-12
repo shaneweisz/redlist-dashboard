@@ -20,7 +20,7 @@ const crumbLabel = (crumb: Crumb, rowName?: string): string => {
     case "taxon": return TAXA_BY_ID[crumb.id]?.name ?? findNode(crumb.id)?.name ?? rowName ?? crumb.id.replace(/^./, (c) => c.toUpperCase());
     case "group": return findNode(crumb.id)?.name ?? dynamicNodeDisplayName(crumb.id);
     case "selection": return `${crumb.count} groups`;
-    case "specialistGroups": return "Specialist Groups";
+    case "specialistGroups": return "Specialist Group";
     case "countries": return "Country";
     case "realms": return "Realm";
     case "realm": return REALMS.filter((r) => crumb.realms.includes(r)).join(" & ");
