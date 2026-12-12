@@ -1241,7 +1241,7 @@ export default function NearbyMapView({
           >
             <span className={`rounded-full bg-zinc-300 dark:bg-zinc-600 ${sideBySide ? "h-10 w-1" : "h-1 w-10"}`} />
           </div>
-          <div className="min-h-0 flex-1">
+          <div className="min-h-0 min-w-0 flex-1">
             <ExploreSpeciesPanel
               lat={search.lat}
               lng={search.lng}
