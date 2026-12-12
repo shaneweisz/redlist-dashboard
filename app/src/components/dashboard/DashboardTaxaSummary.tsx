@@ -18,7 +18,7 @@ export function DashboardTaxaSummary({ fullTable = false, onReselect, layoutOver
   layoutOverride?: LayoutMode;
 } = {}) {
   const {
-    assessmentScope, placeCountries, countryLandingError, countryLandingStats, countryScope, enterCountryDrilldown,
+    assessmentScope, placeCountries, placeRealms, countryLandingError, countryLandingStats, countryScope, enterCountryDrilldown,
     gbifRecordMode, handleCountryDrilldown, handleCountryRemove, handleRegionsChange, handleToggleTaxon,
     hoverCountry, hoverTaxon, isNewAssessments, layoutMode, mapSortDirection, mapSortKey, mapViewMode,
     navigateToTaxonSubgroup, selectedCountries, selectedSubgroups, selectedTaxa, setAssessmentScope,
@@ -143,7 +143,7 @@ export function DashboardTaxaSummary({ fullTable = false, onReselect, layoutOver
       countryScope={countryScope}
       placeScoped={!!placeCountries}
       assessmentScope={assessmentScope}
-      realmScope={layoutMode === "realm" ? selectedSystems : undefined}
+      realmScope={layoutMode === "realm" ? selectedSystems : placeRealms ?? undefined}
       realmModeContent={layoutMode === "realm" ? <RealmTable selected={selectedSystems} onChange={setSelectedSystems} /> : undefined}
       onAssessmentScopeChange={setAssessmentScope}
       onSelectedRow={setSelectedRow}

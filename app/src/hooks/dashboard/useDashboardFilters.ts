@@ -68,6 +68,8 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
     enterCountryDrilldown,
     goToCountries,
     leavePlace,
+    goToRealms,
+    leaveRealm,
     changePlace,
     selectedTaxa, setSelectedTaxa,
     selectedSubgroups, setSelectedSubgroups,
@@ -355,6 +357,9 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
    *  Country view with them picked: where the reader is (the breadcrumb's
    *  place, the summary's counts), not one of the taxon's filters. */
   const placeCountries = panesActive && isScopeLayout(originLayout) && selectedCountries.size > 0 ? selectedCountries : null;
+  // The same for a realm: a taxon reached from the Realm view is looked at in
+  // its realm (breadcrumb Realm / Freshwater / taxon), not filtered by it.
+  const placeRealms = panesActive && originLayout === "realm" && selectedSystems.size > 0 ? selectedSystems : null;
   const panesSingle = panesActive && !panesFit;
   // Set, not a single string (like expandedCriteria below) — multi-selecting
   // two top-level threats (cmd-click) should show pills below BOTH, not just
@@ -592,7 +597,7 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
   };
 
   return {
-    panesActive, panesSingle, placeCountries, goToCountries, leavePlace, changePlace, originLayout, toggleSubgroup, clearAllFilters,
+    panesActive, panesSingle, placeCountries, placeRealms, goToCountries, goToRealms, leaveRealm, leavePlace, changePlace, originLayout, toggleSubgroup, clearAllFilters,
     viewMode, onViewModeChange, isNewAssessments, selectedRow, setSelectedRow, neNoteOpen, setNeNoteOpen,
     neNoteRef, taxonRank, dataAsOf, layoutMode, setLayoutMode, navigateToTaxonSubgroup,
     exitLayoutModeForTaxon, returnToLayoutMode, enterCountryDrilldown, selectedTaxa, setSelectedTaxa,

@@ -472,8 +472,9 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
   // A region scope (lib/region-scope.ts) is scoped too: its numbers are computed
   // live from the region's assessments, and like a country they have no CoL or
   // GBIF-unassessed columns.
-  // A realm picked in the Realm view narrows the table the same way (live, no CoL or GBIF).
-  const realmPart = layoutMode === "realm" && realmScope ? realmsQs(realmScope) : "";
+  // A realm picked in the Realm view (or the realm of a taxon reached from it,
+  // in the breadcrumb's picker) narrows the table the same way (live, no CoL or GBIF).
+  const realmPart = realmScope ? realmsQs(realmScope) : "";
   const scoped = !!countryPart || !!assessmentScope || !!realmPart;
   const scopeKey = scoped ? `c:${countryPart}|r:${assessmentScope ?? ""}|${realmPart}` : "";
   // The scope's query string, built once here so every fetch below stays in

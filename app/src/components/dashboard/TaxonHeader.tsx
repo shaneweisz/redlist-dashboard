@@ -10,6 +10,7 @@ import { placeLabel } from "@/lib/dashboard/breadcrumb";
 import { placeName } from "@/lib/fao-areas";
 import { ALPHA2_TO_NAME } from "@/lib/countries";
 import { isScopeLayout } from "@/hooks/useFilterParams";
+import { REALMS } from "@/lib/realms";
 
 import { NE_COUNT_NOTE } from "@/lib/dashboard/values";
 import {  } from "@/components/dashboard/parts";
@@ -24,7 +25,7 @@ import { useDashboard } from "@/components/dashboard/DashboardContext";
  *  larger and beside the title once the card's `@container` is 40rem wide. */
 export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
   const {
-    assessmentScope, placeCountries, isSingleSpecies, layoutMode, neNoteOpen, neNoteRef, onViewModeChange,
+    assessmentScope, placeCountries, placeRealms, isSingleSpecies, layoutMode, neNoteOpen, neNoteRef, onViewModeChange,
     resolveTaxonPhoto, selectedRow, selectedSubgroups, selectedTaxa, setNeNoteOpen, speciesListFetched,
     speciesLoading, taxonRank, urlSpecies, viewMode,
   } = useDashboard();
@@ -49,7 +50,7 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
         ["new-assessments", "Awaiting 1st Assessment", selectedRow?.notEvaluated],
       // A region's or a place's species are its assessments' (species not
       // yet assessed have no region or country): no Awaiting card there.
-      ] as const).filter(([mode]) => !((assessmentScope || placeCountries) && mode === "new-assessments")).map(([mode, label, count]) => {
+      ] as const).filter(([mode]) => !((assessmentScope || placeCountries || placeRealms) && mode === "new-assessments")).map(([mode, label, count]) => {
         // A view with no species in it is not a way anywhere: its card is
         // not a button (aria-disabled rather than disabled, so the note on
         // the Awaiting card still opens). The view being shown stays as it is.
@@ -174,6 +175,12 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
               </span>
             )}
             {/* In a place the counts are the place's: said here too, as for a region. */}
+            {/* In a realm likewise (the Realm view's). */}
+            {placeRealms && (
+              <span className="shrink-0 px-2 py-0.5 text-xs font-medium rounded-full bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
+                {REALMS.filter((r) => placeRealms.has(r)).join(" & ")} species
+              </span>
+            )}
             {placeCountries && (() => {
               const label = `in ${placeLabel([...placeCountries], (code) => placeName(code, ALPHA2_TO_NAME))}`;
               return (

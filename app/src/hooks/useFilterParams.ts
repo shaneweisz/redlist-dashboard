@@ -263,6 +263,26 @@ export function useFilterParams() {
     [change]
   );
 
+  // The Realm view with these realms picked (none: its realm table), from a
+  // taxon looked at in them: the breadcrumb's Realm and realm crumbs. One
+  // history push, as goToCountries.
+  const goToRealms = useCallback(
+    (systems: Set<string>) => {
+      fromPopstateRef.current = true;
+      change((prev) => ({
+        ...prev, ...clearedFilters(), systems, taxa: new Set<string>(), subgroups: new Set<string>(),
+        layoutMode: "realm", originLayout: null, assessmentScope: null, ...SPECIES_SCOPED_RESET,
+      }), true);
+    },
+    [change]
+  );
+
+  // The same taxon in every realm (the realm crumb's ×).
+  const leaveRealm = useCallback(
+    () => change((prev) => ({ ...prev, systems: new Set<string>(), originLayout: null }), true),
+    [change]
+  );
+
   // The same taxon everywhere: the place's countries and its memory go, the
   // rest stays (the place crumb's ×).
   const leavePlace = useCallback(
@@ -420,6 +440,8 @@ export function useFilterParams() {
       ...prev, ...clearedFilters(),
       ...(opts?.keepSubgroups ? { subgroups: prev.subgroups } : {}),
       ...(isScopeLayout(prev.originLayout) ? { countries: prev.countries } : {}),
+      // A realm a taxon was reached in from the Realm view is where it is too.
+      ...(prev.originLayout === "realm" ? { systems: prev.systems } : {}),
     }), !!opts?.push),
     [change]
   );
@@ -504,6 +526,8 @@ export function useFilterParams() {
     enterCountryDrilldown,
     goToCountries,
     leavePlace,
+    goToRealms,
+    leaveRealm,
     changePlace,
     setSelectedTaxa,
     setSelectedSubgroups,

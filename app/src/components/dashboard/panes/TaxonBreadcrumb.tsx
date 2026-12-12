@@ -5,6 +5,7 @@ import { TAXA_BY_ID } from "@/config/taxa";
 import { findNode } from "@/lib/taxonomy-utils";
 import { dynamicNodeDisplayName } from "@/lib/dynamic-taxon";
 import { breadcrumbPath, placeLabel, type Crumb } from "@/lib/dashboard/breadcrumb";
+import { REALMS } from "@/lib/realms";
 import { ALPHA2_TO_NAME } from "@/lib/countries";
 import { pickPlace, placeName } from "@/lib/fao-areas";
 import { WorldMap } from "@/components/dashboard/parts";
@@ -20,7 +21,9 @@ const crumbLabel = (crumb: Crumb, rowName?: string): string => {
     case "group": return findNode(crumb.id)?.name ?? dynamicNodeDisplayName(crumb.id);
     case "selection": return `${crumb.count} groups`;
     case "specialistGroups": return "Specialist Groups";
-    case "countries": return "Countries";
+    case "countries": return "Country";
+    case "realms": return "Realm";
+    case "realm": return REALMS.filter((r) => crumb.realms.includes(r)).join(" & ");
     case "place": return placeLabel(crumb.codes, (code) => placeName(code, ALPHA2_TO_NAME));
   }
 };
@@ -33,12 +36,12 @@ const crumbLabel = (crumb: Crumb, rowName?: string): string => {
  */
 export function TaxonBreadcrumb() {
   const {
-    changePlace, countryLandingStats, goToCountries, handleToggleTaxon, isNewAssessments, leavePlace, placeCountries,
+    changePlace, countryLandingStats, goToCountries, goToRealms, handleToggleTaxon, isNewAssessments, leavePlace, leaveRealm, placeCountries, placeRealms,
     returnToLayoutMode, selectedRow, selectedSubgroups, selectedTaxa, toggleSubgroup,
   } = useDashboard();
   const path = useMemo(
-    () => breadcrumbPath(selectedTaxa, selectedSubgroups, undefined, placeCountries),
-    [selectedTaxa, selectedSubgroups, placeCountries]);
+    () => breadcrumbPath(selectedTaxa, selectedSubgroups, undefined, placeCountries, placeRealms),
+    [selectedTaxa, selectedSubgroups, placeCountries, placeRealms]);
   // A Specialist Group's picker is the Specialist Groups table: its siblings.
   const inSpecialistGroups = path[0]?.kind === "specialistGroups";
   // Open for one selection: picking a row changes the selection, which closes it.
@@ -77,6 +80,9 @@ export function TaxonBreadcrumb() {
     } else if (crumb.kind === "taxon" || crumb.kind === "group") toggleSubgroup(crumb.id);
     else if (crumb.kind === "specialistGroups") returnToLayoutMode("ssc");
     else if (crumb.kind === "countries") goToCountries(new Set());
+    else if (crumb.kind === "realms") goToRealms(new Set());
+    // A realm goes back to its taxa table in the Realm view.
+    else if (crumb.kind === "realm") goToRealms(new Set(crumb.realms));
   };
   const last = path.length - 1;
   return (
@@ -102,6 +108,19 @@ export function TaxonBreadcrumb() {
                 {/* The place's way out: the same taxon, everywhere. */}
                 <button type="button" onClick={leavePlace} aria-label={`Show ${crumbLabel(path[last], selectedRow?.name)} everywhere, not only in ${crumbLabel(crumb)}`}
                   title={`Everywhere, not only in ${crumbLabel(crumb)}`}
+                  className="-ml-1 px-1 py-1 rounded-md text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-200/70 dark:hover:bg-zinc-700">
+                  ×
+                </button>
+              </>
+            ) : i < last && crumb.kind === "realm" ? (
+              <>
+                <button type="button" onClick={(e) => go(crumb, e)} title={`All taxa in ${crumbLabel(crumb)}`}
+                  className="px-2 py-1 rounded-md whitespace-nowrap text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200/70 dark:hover:bg-zinc-700">
+                  {crumbLabel(crumb)}
+                </button>
+                {/* The realm's way out: the same taxon, in every realm. */}
+                <button type="button" onClick={leaveRealm} aria-label={`Show ${crumbLabel(path[last], selectedRow?.name)} in every realm, not only ${crumbLabel(crumb)}`}
+                  title={`Every realm, not only ${crumbLabel(crumb)}`}
                   className="-ml-1 px-1 py-1 rounded-md text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-200/70 dark:hover:bg-zinc-700">
                   ×
                 </button>

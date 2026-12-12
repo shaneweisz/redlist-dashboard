@@ -43,7 +43,7 @@ export function GroupBy() {
               <button key={id} type="button" disabled={disabled} aria-pressed={selected}
                 onClick={() => { if (!selected) setLayoutMode(id === "taxonomic" ? null : id); }}
                 title={disabled ? `Not available for Awaiting 1st Assessment: species not yet assessed have no ${id === "realm" ? "realm" : "country"} data` : title}
-                className={`px-2 sm:px-2.5 py-1 rounded-md whitespace-nowrap ${selected
+                className={`px-2 py-1 rounded-md whitespace-nowrap ${selected
                   ? "font-semibold bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 shadow-sm ring-1 ring-zinc-200 dark:ring-zinc-700"
                   : disabled
                     ? "text-zinc-400 dark:text-zinc-600 cursor-not-allowed"

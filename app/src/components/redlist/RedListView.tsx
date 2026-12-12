@@ -43,7 +43,7 @@ export default function RedListView(props: RedListViewProps = {}) {
     <main className="max-w-5xl w-full min-w-0 mx-auto flex-1 flex flex-col min-h-0 px-4 sm:px-6 pt-4 md:pt-6">
     {/* The tagline as the page's heading, and on its line the switch of how
         the summary below is grouped (wrapping under it where it won't fit). */}
-    <div className="mb-3 md:mb-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+    <div className="mb-3 md:mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
       {brand.subtitle && (
         <h1 className="text-xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">{brand.subtitle}</h1>
       )}
