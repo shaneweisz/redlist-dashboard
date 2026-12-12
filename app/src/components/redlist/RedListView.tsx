@@ -45,14 +45,7 @@ export default function RedListView(props: RedListViewProps = {}) {
         the summary below is grouped (wrapping under it where it won't fit). */}
     <div className="mb-3 md:mb-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
       {brand.subtitle && (
-        <h1 className="text-xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
-          {brand.subtitleEmphasis && brand.subtitle.endsWith(brand.subtitleEmphasis) ? (
-            <>
-              {brand.subtitle.slice(0, -brand.subtitleEmphasis.length)}
-              <span className="text-emerald-700 dark:text-emerald-400">{brand.subtitleEmphasis}</span>
-            </>
-          ) : brand.subtitle}
-        </h1>
+        <h1 className="text-xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">{brand.subtitle}</h1>
       )}
       <GroupBy />
     </div>
