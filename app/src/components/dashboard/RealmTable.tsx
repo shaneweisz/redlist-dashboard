@@ -59,7 +59,7 @@ export function RealmTable({ selected, onChange }: {
             </td></tr>
           ) : !stats ? (
             <tr><td colSpan={3} className="py-8"><div className="flex justify-center"><Spinner className="h-6 w-6" /></div></td></tr>
-          ) : REALM_CHIPS.map(({ value: realm, icon: Icon, colors }) => {
+          ) : REALM_CHIPS.map(({ value: realm, icon: Icon, badge }) => {
             const { species, outdated } = stats[realm];
             const pct = species > 0 ? (outdated / species) * 100 : 0;
             const picked = selected.has(realm);
@@ -70,8 +70,8 @@ export function RealmTable({ selected, onChange }: {
                 className={`cursor-pointer transition-colors ${picked ? "bg-zinc-100 dark:bg-zinc-800" : "hover:bg-zinc-50 dark:hover:bg-zinc-800/50"}`}>
                 <td className="px-3 sm:px-4 py-2.5">
                   <span className="inline-flex items-center gap-2 text-sm md:text-base text-zinc-900 dark:text-zinc-100">
-                    {/* The realm's colour from its More Filters chip (bg-…), as a dot behind the icon. */}
-                    <span className={`inline-flex items-center justify-center w-6 h-6 rounded-full ${colors}`}><Icon aria-hidden className="w-3.5 h-3.5" /></span>
+                    {/* The realm's icon on its colour, as on its More Filters chip. */}
+                    <span className={`inline-flex items-center justify-center w-6 h-6 rounded-full ${badge}`}><Icon aria-hidden className="w-3.5 h-3.5" /></span>
                     <span className={picked ? "font-semibold" : ""}>{realm}</span>
                   </span>
                 </td>
@@ -107,11 +107,11 @@ export function RealmChips({ selected, onChange }: {
   const picked = REALM_CHIPS.filter(({ value }) => selected.has(value));
   return (
     <div role="group" aria-label="Picked realms" className="flex flex-wrap items-center gap-1">
-      {picked.map(({ value: realm, icon: Icon }) => (
+      {picked.map(({ value: realm, icon: Icon, badge }) => (
         <button key={realm} type="button" title={`Remove ${realm}: back to every realm`}
           onClick={() => onChange(new Set(REALMS.filter((r) => selected.has(r) && r !== realm)))}
           className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-zinc-100 dark:bg-zinc-800 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:opacity-80">
-          <Icon aria-hidden className="w-3 h-3" />
+          <span aria-hidden className={`inline-flex items-center justify-center w-3.5 h-3.5 rounded-full ${badge}`}><Icon className="w-2.5 h-2.5" /></span>
           <span>{realm}</span>
           <span aria-hidden>×</span>
         </button>

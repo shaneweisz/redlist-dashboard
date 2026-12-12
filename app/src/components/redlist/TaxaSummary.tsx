@@ -2514,11 +2514,29 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
         hold the previous country's data). */}
     {perTaxa.length > 0 && selectedTaxa.size === 0 && (
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 mt-1.5">
-        <span className="hidden sm:inline pl-3 md:pl-4 text-sm text-zinc-400 dark:text-zinc-500">
+        {/* The hint, and on the Taxa table a quiet way to Table 1a after it. */}
+        <span className="flex flex-wrap items-baseline gap-x-3 pl-3 md:pl-4">
+        <span className="hidden sm:inline text-sm text-zinc-400 dark:text-zinc-500">
           {countryMode ? "Click a country or ocean area to view its species, Cmd/Ctrl+click to multi-select."
             : sscMode ? "Open a taxon's groups with its chevron; click a group to view its species."
-            : table1aMode ? "Click a group to view its species."
+            : table1aMode ? "IUCN Red List Table 1a: click a group to view its species."
             : "Click to filter, use charts and search to explore species. Cmd/Ctrl+click to multi-select."}
+        </span>
+        {/* Table 1a is the same groups one level down, in IUCN's own
+            arrangement: not a tab of its own, a quiet way there from the Taxa table. */}
+        {!layoutMode && !fullTable && (
+          <button type="button" onClick={() => onLayoutModeChange("table1a")}
+            title="The groups of IUCN's Red List Table 1a (described and assessed species), all in one table"
+            className="text-sm text-zinc-400 dark:text-zinc-500 underline decoration-dotted underline-offset-2 hover:text-zinc-700 dark:hover:text-zinc-300">
+            IUCN Red List Table 1a →
+          </button>
+        )}
+        {table1aMode && !fullTable && (
+          <button type="button" onClick={() => onLayoutModeChange(null)}
+            className="text-sm text-zinc-400 dark:text-zinc-500 underline decoration-dotted underline-offset-2 hover:text-zinc-700 dark:hover:text-zinc-300">
+            ← The Taxa table
+          </button>
+        )}
         </span>
         {/* On a phone the pickers stack, full width; from sm up, side by side at the right. */}
         <span className="flex flex-col items-stretch w-full px-3 gap-1.5 sm:inline-flex sm:flex-row sm:items-center sm:w-auto sm:px-0 sm:ml-auto">

@@ -3,25 +3,26 @@
 import type { LayoutMode } from "@/hooks/useFilterParams";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 
-type GroupId = "taxonomic" | Exclude<LayoutMode, null>;
+// Table 1a is not a tab: it is the Taxa table's groups one level down, in IUCN's
+// arrangement, reached from a link under the Taxa table (TaxaSummary).
+type GroupId = "taxonomic" | Exclude<LayoutMode, null | "table1a">;
 
 const GROUPS: { id: GroupId; label: string; short?: string; title: string }[] = [
   { id: "taxonomic", label: "Taxa", title: "Species by taxonomic group" },
   { id: "country", label: "Country", title: "Species by country or ocean area" },
   { id: "realm", label: "Realm", title: "Species by realm: on land, in freshwater, in the sea" },
   { id: "ssc", label: "Specialist Groups", short: "SSC Groups", title: "Species by IUCN SSC Specialist Group" },
-  { id: "table1a", label: "Table 1a", title: "IUCN Red List Table 1a: described and assessed species by group" },
 ];
 
 /**
- * The summary's layouts: the same species, grouped five ways. A switch
+ * The summary's layouts: the same species, grouped four ways. A switch
  * above the table it changes rather than tabs in the site's bar, since it
  * changes only the table (the bar is for the site; the pages of their own
  * are linked from the footer, see MoreTools).
  */
 export function GroupBy() {
   const { isNewAssessments, layoutMode, setLayoutMode } = useDashboard();
-  const current: GroupId = layoutMode ?? "taxonomic";
+  const current: GroupId = !layoutMode || layoutMode === "table1a" ? "taxonomic" : layoutMode;
   return (
     <div role="group" aria-label="Group species by" data-group-by className="flex items-center gap-2 min-w-0">
       {/* On a phone the four need the row: the switch is its own label there. */}
@@ -41,7 +42,7 @@ export function GroupBy() {
             );
             return (
               <button key={id} type="button" disabled={disabled} aria-pressed={selected}
-                onClick={() => { if (!selected) setLayoutMode(id === "taxonomic" ? null : id); }}
+                onClick={() => { if (layoutMode !== (id === "taxonomic" ? null : id)) setLayoutMode(id === "taxonomic" ? null : id); }}
                 title={disabled ? `Not available for Awaiting 1st Assessment: species not yet assessed have no ${id === "realm" ? "realm" : "country"} data` : title}
                 className={`px-2 py-1 rounded-md whitespace-nowrap ${selected
                   ? "font-semibold bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 shadow-sm ring-1 ring-zinc-200 dark:ring-zinc-700"

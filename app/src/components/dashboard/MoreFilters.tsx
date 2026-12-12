@@ -82,7 +82,7 @@ export function MoreFilters({ rows = false }: { rows?: boolean } = {}) {
                 <Spinner className="h-4 w-4" />
               ) : isSingleSpecies && singleSpecies ? (
                 singleTags(REALM_CHIPS, singleSpecies.systems ?? [])
-              ) : REALM_CHIPS.map(({ value: system, icon, colors }) => (
+              ) : REALM_CHIPS.map(({ value: system, icon, colors, badge }) => (
                 <ChartChip
                   key={system}
                   icon={icon}
@@ -90,6 +90,7 @@ export function MoreFilters({ rows = false }: { rows?: boolean } = {}) {
                   count={realmCounts[system] ?? 0}
                   active={selectedSystems.has(system)}
                   activeColors={colors}
+                  iconBadge={badge}
                   onClick={(e) => setSelectedSystems(prev => chipSelection(prev, system, e))}
                   onMouseEnter={hoverEnter(`realm:${system}`, (s) => !!s.systems?.includes(system))}
                 />
