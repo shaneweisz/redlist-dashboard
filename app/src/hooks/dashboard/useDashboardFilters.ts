@@ -564,6 +564,15 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
       // Already selected — no-op (TaxaSummary handles expand/collapse,
       // ancestors handle navigation)
       return;
+    } else if (layoutMode && isScopeLayout(layoutMode)) {
+      // A sub-group row on the Country view's table: open it in that place,
+      // leaving the view in one step as a top-level row does
+      // (exitLayoutModeForTaxon). Setting only the taxa and sub-group left
+      // the page on the Country view, showing a broken half-table.
+      const viewRoot = getViewRootForNode(sgId);
+      if (!viewRoot) return;
+      skipClearOnTaxaChangeRef.current = true;
+      navigateToTaxonSubgroup(viewRoot, sgId, layoutMode);
     } else {
       // Selecting: set exactly this one subgroup
       setSelectedSubgroups(new Set([sgId]));

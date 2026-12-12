@@ -168,9 +168,11 @@ export function useFilterParams() {
   // undoes the whole navigation instead of unwinding it one field at a time —
   // and clearing layoutMode in the same update means back lands on the flat
   // table the group was drilled into from, not a half-updated intermediate.
+  // `origin`: the scope view being left (Country), remembered as
+  // exitLayoutModeForTaxon does, so the taxon stays in its place.
   const navigateToTaxonSubgroup = useCallback(
-    (taxonId: string, subgroupId: string) => change((prev) => (
-      { ...prev, taxa: new Set([taxonId]), subgroups: new Set([subgroupId]), layoutMode: null, originLayout: null, ...SPECIES_SCOPED_RESET }
+    (taxonId: string, subgroupId: string, origin: LayoutMode | null = null) => change((prev) => (
+      { ...prev, taxa: new Set([taxonId]), subgroups: new Set([subgroupId]), layoutMode: null, originLayout: origin, ...SPECIES_SCOPED_RESET }
     ), true),
     [change]
   );
