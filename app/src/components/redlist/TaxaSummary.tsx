@@ -213,6 +213,13 @@ type PendingState = boolean | "failed";
 
 const isExpandable = (id: string) => hasChildren(id) || (isLiveDrilldownNode(id) && nextDynamicRank(id) !== null);
 
+// One level of the tree: a child row's chevron sits under its parent's icon
+// (the chevron's 10px plus the 8px gap before the icon), so the chevrons step
+// in with the tree rather than forming one straight column down the table.
+// A margin, not padding: the Country table sets the name's box to a fixed
+// width, and padding would take the indent out of the name's own space.
+const INDENT_STEP = 18;
+
 // Expand affordance for tree rows: a chevron that points right when collapsed and rotates
 // down when expanded, so it's obvious a row drills into sub-groups. Leaf rows get a
 // same-width spacer to keep names aligned with their expandable siblings.
@@ -229,14 +236,14 @@ const expandToggle = (expandable: boolean, expanded: boolean, onToggle?: () => v
         aria-label={expanded ? "Hide sub-groups" : "Show sub-groups"}
         title={expanded ? "Hide sub-groups" : "Show sub-groups (click the name to filter to it)"}
         onClick={(e) => { e.stopPropagation(); onToggle(); }}
-        className="flex-shrink-0 -m-1.5 p-1.5 rounded text-zinc-400 dark:text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-100 hover:bg-zinc-200/70 dark:hover:bg-zinc-700"
+        className="flex-shrink-0 -m-1.5 p-1.5 rounded text-zinc-500 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-100 hover:bg-zinc-200/70 dark:hover:bg-zinc-700"
       >
         <FaChevronRight aria-hidden className={`block w-2.5 h-2.5 transition-transform duration-150 ${expanded ? "rotate-90" : ""}`} />
       </button>
     ) : (
     <FaChevronRight
       aria-hidden
-      className={`flex-shrink-0 w-2.5 h-2.5 text-zinc-400 dark:text-zinc-500 transition-transform duration-150 ${expanded ? "rotate-90" : ""}`}
+      className={`flex-shrink-0 w-2.5 h-2.5 text-zinc-500 dark:text-zinc-400 transition-transform duration-150 ${expanded ? "rotate-90" : ""}`}
     />
     )
   ) : (
@@ -1454,7 +1461,7 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
               miss). 20px/level keeps the net shift clearly perceptible even
               after that dilution. Kept in sync with the same constant in
               renderSubgroupRow/renderCollapsedSubgroupRow below. */}
-          <div className="flex items-center gap-2" style={{ paddingLeft: `${depth * 20}px` }}>
+          <div className="flex items-center gap-2" style={{ marginLeft: `${depth * INDENT_STEP}px` }}>
             {/* The view root row (depth 0) is the SAME conceptual taxon row as
                 renderRow's/renderTaxonWithSubgroups' top-level display (e.g.
                 "Mammals") — match their icon size (22) and text styling
@@ -1546,7 +1553,7 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
               breaking the indentation right at the "current" row (e.g. Muridae
               indented correctly as an ancestor, then its own selected child
               Gerbillus resetting to 0 instead of continuing one step further). */}
-          <div className="flex items-center gap-2" style={{ paddingLeft: `${depth * 20}px` }}>
+          <div className="flex items-center gap-2" style={{ marginLeft: `${depth * INDENT_STEP}px` }}>
             {expandToggle(isExpandable(sg.id), expandedTaxa.has(sg.id), () => toggleExpand(sg.id))}
             <TaxaIcon taxonId={sg.id} size={18} className="flex-shrink-0" style={{ color: taxon.color }} />
             <span title={sg.name} className="font-medium text-sm md:text-base text-zinc-900 dark:text-zinc-100">{sg.name}</span>
@@ -1620,10 +1627,10 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
     return (
       <React.Fragment key={sg.id}>
         <tr
-          className={`transition-colors cursor-pointer ${
+          className={`group transition-colors cursor-pointer ${
             isSgSelected
               ? "bg-violet-50 dark:bg-violet-900/20"
-              : "hover:bg-zinc-50/50 dark:hover:bg-zinc-800/30"
+              : "bg-zinc-50 dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800/30"
           }`}
           onMouseEnter={() => onHoverTaxon?.(sg.id)}
           onMouseLeave={() => onHoverTaxon?.(null)}
@@ -1640,8 +1647,10 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
             }
           }}
         >
-          <td className={`${stickyClasses} ${taxonCellPad} whitespace-nowrap w-0 ${isSgSelected ? "bg-violet-50 dark:bg-violet-900/20" : "bg-white dark:bg-zinc-900"}`}>
-            <div className="flex items-center gap-2" style={{ paddingLeft: `${(depth - 1) * 20}px` }}>
+          <td className={`${stickyClasses} ${taxonCellPad} whitespace-nowrap w-0 ${isSgSelected ? "bg-violet-50 dark:bg-violet-900/20" : "bg-zinc-50 dark:bg-zinc-900 group-hover:bg-zinc-100"}`}>
+            {/* An opened group's rows sit on a faint grey band, so it reads
+                which rows are inside the taxon above them. */}
+            <div className="flex items-center gap-2" style={{ marginLeft: `${depth * INDENT_STEP}px` }}>
               {expandToggle(sgHasChildren, isSgExpanded, () => toggleExpand(sg.id))}
               <TaxaIcon taxonId={sg.id} size={depth === 1 ? 16 : 14} className="flex-shrink-0" style={{ color: parentColor, opacity: isSgSelected ? 1 : 0.6 }} />
               <span title={sg.name} className={`text-sm ${isSgSelected ? "font-medium text-violet-700 dark:text-violet-300" : "text-zinc-700 dark:text-zinc-300"}`}>{sg.name}</span>
@@ -1861,7 +1870,10 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
           <th className={numericThClasses}># Described Species (CoL)</th>
         )}
         {isVisible("assessed") && (
-          <th data-col="assessed" className={scopeStyleColumns ? `${wideOutdated ? centeredThClasses.replace(" w-0", " w-1/2") : centeredThClasses} whitespace-nowrap min-w-[80px]` : centeredThClasses}>
+          <th data-col="assessed" className={scopeStyleColumns ? `${wideOutdated ? centeredThClasses.replace(" w-0", " w-1/2") : centeredThClasses} whitespace-nowrap ${compactOutdated ? "lg:whitespace-normal" : ""} min-w-[80px]` : centeredThClasses}>
+            {/* In Country View beside the map it may wrap: its numbers are
+                short, and kept on one line the header alone pushed the table
+                wider than its box. On a phone the table scrolls anyway. */}
             # Red List Assessed
           </th>
         )}
@@ -2456,18 +2468,12 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
                         const selectedDepth = intermediateAncestorIds.length + 1;
                         rows.push(renderCollapsedSubgroupRow(parentTaxon, sgData, selectedDepth, isSummaryPending(sgId)));
                         // Render children if expanded — one step further still.
-                        // renderSubgroupRow's own paddingLeft formula is
-                        // `(depth-1)*12`, so to land one indent past
-                        // selectedDepth we pass selectedDepth+2 here (not +1):
-                        // e.g. selectedDepth=1 (Rodentia selected, 0 ancestors)
-                        // → depth=3 → (3-1)*12 = 24px, one step past Rodentia's
-                        // own 12px. Also keeps the icon-size step (16 → 14)
-                        // aligned with the normal recursive tree mode's order →
-                        // family sizing.
+                        // Every row indents depth*INDENT_STEP, so selectedDepth+1
+                        // lands one step past the selected row.
                         const sgChildren = subgroupData[sgId] ?? [];
                         if (expandedTaxa.has(sgId)) {
                           rows.push(...sgChildren.map(child =>
-                            renderSubgroupRow(child, parentTaxon.color, selectedDepth + 2, parentTaxon.id)));
+                            renderSubgroupRow(child, parentTaxon.color, selectedDepth + 1, parentTaxon.id)));
                         }
                       }
                       return rows;
