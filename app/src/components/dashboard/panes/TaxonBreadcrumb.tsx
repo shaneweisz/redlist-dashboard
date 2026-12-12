@@ -118,7 +118,9 @@ export function TaxonBreadcrumb() {
                 aria-haspopup="dialog" aria-expanded={open} title="Choose another taxon"
                 className="flex items-center gap-1.5 px-2 py-1 rounded-md whitespace-nowrap font-semibold bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 shadow-sm ring-1 ring-zinc-200 dark:ring-zinc-700 hover:bg-zinc-50 dark:hover:bg-zinc-800">
                 {crumbLabel(crumb, selectedRow?.name)}
-                {selectedRow && (
+                {selectedRow?.pending ? (
+                  <span className="inline-block animate-spin h-3 w-3 border-2 border-zinc-400 border-t-transparent rounded-full" aria-label="Loading" />
+                ) : selectedRow && (
                   <span className="font-normal tabular-nums text-zinc-500 dark:text-zinc-400">
                     {(isNewAssessments ? selectedRow.notEvaluated ?? selectedRow.assessed : selectedRow.assessed).toLocaleString()}
                   </span>

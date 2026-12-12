@@ -98,7 +98,12 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
               </span>
             )}
           </span>
-          {count != null ? (
+          {count != null && selectedRow?.pending ? (
+            // Another place's counts on their way: not the last place's.
+            <span className={`flex items-center justify-center ${compact ? "h-7" : "h-8 sm:h-9"}`}>
+              <span className="inline-block animate-spin h-5 w-5 border-2 border-zinc-400 border-t-transparent rounded-full" aria-label="Loading" />
+            </span>
+          ) : count != null ? (
             <span className={`block ${compact ? "text-xl" : "text-2xl sm:text-3xl"} font-bold tabular-nums leading-tight`}>
               {count.toLocaleString()}
             </span>

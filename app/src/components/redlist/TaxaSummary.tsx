@@ -133,7 +133,11 @@ interface SubGroupSummary {
   colBreakdown?: BreakdownEntry[];
 }
 
-export interface SelectedRow { id: string; name: string; assessed: number; notEvaluated: number | null }
+export interface SelectedRow {
+  id: string; name: string; assessed: number; notEvaluated: number | null;
+  /** The counts are the last place's, the new place's still loading. */
+  pending?: boolean;
+}
 
 interface Props {
   onToggleTaxon: (taxonId: string, event: React.MouseEvent) => void;
@@ -177,7 +181,7 @@ interface Props {
    * Evaluated counts) so RedListView can show it in the taxon header beside
    * its view toggle. null when there's no single selected row, or it hasn't
    * loaded yet. notEvaluated is null when the row has no CoL count. */
-  onSelectedRow?: (row: SelectedRow | null) => void;
+  onSelectedRow?: React.Dispatch<React.SetStateAction<SelectedRow | null>>;
   /** The taxon or sub-group row under the pointer (null on leaving it), so the
    *  triage can preview what clicking it would show. */
   onHoverTaxon?: (id: string | null) => void;
@@ -399,11 +403,23 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
   const selName = selectedRow?.name;
   const selAssessed = selectedRow?.assessed;
   const selNe = selectedRow?.notEvaluated;
+  // The one taxon the selection is, whether or not its row is in yet.
+  const selectionId = selectedSubgroups.size === 1 ? [...selectedSubgroups][0]
+    : selectedSubgroups.size === 0 && selectedTaxa.size === 1 ? [...selectedTaxa][0] : undefined;
   useEffect(() => {
-    onSelectedRow?.(selId === undefined || selName === undefined || selAssessed === undefined
-      ? null
-      : { id: selId, name: selName, assessed: selAssessed, notEvaluated: selNe ?? null });
-  }, [selId, selName, selAssessed, selNe, onSelectedRow]);
+    if (!onSelectedRow) return;
+    if (!loading && selId !== undefined && selName !== undefined && selAssessed !== undefined) {
+      onSelectedRow({ id: selId, name: selName, assessed: selAssessed, notEvaluated: selNe ?? null });
+      return;
+    }
+    // Another place for the same taxon: its counts are being fetched (the
+    // old rows stay in `taxa` meanwhile, and sub-groups' are cleared). Keep
+    // the taxon, with its counts marked pending, so the header and the
+    // breadcrumb show a spinner rather than the last place's numbers.
+    onSelectedRow((prev) => (prev && prev.id === selectionId
+      ? (prev.pending ? prev : { ...prev, pending: true })
+      : null));
+  }, [selId, selName, selAssessed, selNe, onSelectedRow, loading, selectionId]);
   // Refs to avoid stale closures in toggleExpand
   const subgroupDataRef = useRef(rawSubgroupData);
   subgroupDataRef.current = rawSubgroupData;
@@ -946,6 +962,10 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
           // row, one level below the root), and nothing else would ever fetch
           // it for a dynamic ancestor that isn't itself a toggle-expand target.
           void ensureSubgroupData(ancestorId);
+          // The breadcrumb's picker draws the root as an ordinary row, folded
+          // unless expanded: open it too, so the picker opens on the
+          // selection's siblings rather than the top level.
+          if (fullTable && !expandedTaxa.has(ancestorId)) toExpand.add(ancestorId);
           break;
         }
         if (!expandedTaxa.has(ancestorId)) toExpand.add(ancestorId);
@@ -956,7 +976,12 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
       // renderTaxonWithSubgroups'/renderSubgroupRow's click pattern. Auto-
       // expanding here would silently undo that on every selection change.
     }
-    for (const id of toExpand) toggleExpand(id);
+    // Added, never toggled: run twice (StrictMode mounts effects twice in
+    // dev) a toggle opened a row and closed it again.
+    if (toExpand.size > 0) {
+      setExpandedTaxa((prev) => new Set([...prev, ...toExpand]));
+      for (const id of toExpand) void ensureSubgroupData(id);
+    }
     // Deps intentionally limited to selectedSubgroups only:
     // - toggleExpand/ensureSubgroupData: stable identity (useCallback, only
     //   scopeKey as a real dep — a country change already resets subgroupData
@@ -966,6 +991,20 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
     // - expandedTaxa: including it would create an infinite loop since this effect
     //   expands taxa (mutates expandedTaxa), which would re-trigger the effect
   }, [selectedSubgroups]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // A selected sub-group's row lives in its parent's bucket. Another place
+  // clears every bucket; the auto-expand above runs only on a new selection,
+  // so the selection's own row was never fetched again and its counts never
+  // came. Fetch any bucket on its path that is missing (a failure is left
+  // failed: it changes no bucket, so this does not run again).
+  useEffect(() => {
+    if (selectedSubgroups.size !== 1) return;
+    const sgId = [...selectedSubgroups][0];
+    for (const ancestorId of getAncestors(sgId)) {
+      if (!(ancestorId in rawSubgroupData)) void ensureSubgroupData(ancestorId);
+      if (selectedTaxa.has(ancestorId)) break;
+    }
+  }, [rawSubgroupData, selectedSubgroups, selectedTaxa, ensureSubgroupData]);
 
   // Aborts the in-flight request whenever scopeKey changes again before it
   // resolves — without this, rapid country hovering could fire many quick
