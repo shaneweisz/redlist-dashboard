@@ -6,6 +6,7 @@ import { chartControlClass } from "@/components/redlist/chart-controls";
 import { Spinner } from "@/components/dashboard/parts";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { SKIP_TEXT } from "@/lib/dashboard/values";
+import { useSavedTextSearches, type SavedTextSearch } from "@/hooks/useSavedTextSearches";
 
 /** The query language, one example per convention (lib/redlist/narrative-query.ts). */
 const EXAMPLES: [string, string][] = [
@@ -61,6 +62,15 @@ export function AssessmentTextCard() {
     if (!trimmed) setTextFuzzy(false);
   };
 
+  // Saved searches: kept in this browser, offered as chips under the box.
+  const { saved, toggle: toggleSaved, isSaved } = useSavedTextSearches();
+  const current: SavedTextSearch = { q: assessmentTextQuery, fuzzy: textFuzzy };
+  const applySaved = (s: SavedTextSearch) => {
+    setDraft(s.q);
+    setAssessmentText(s.q);
+    setTextFuzzy(s.fuzzy);
+  };
+
   const swap = (q: string, word: string, into: string) =>
     q.replace(new RegExp(`(^|\\s)-?${word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(\\*?)(\\s|$)`, "i"), `$1${into}$3`);
 
@@ -80,16 +90,27 @@ export function AssessmentTextCard() {
             <span tabIndex={0} className="ml-1 cursor-help text-xs font-normal text-zinc-400">ⓘ</span>
           </HoverTooltip>
         </span>
-        {assessmentTextQuery && (
-          <button
-            type="button"
-            onClick={() => setTextFuzzy(!textFuzzy)}
-            className={chartControlClass(textFuzzy, "bg-zinc-700 text-white border-zinc-700")}
-            aria-pressed={textFuzzy}
-            title="Also match words a letter away from the ones typed, including the assessors' own typos"
-          >
-            Close spellings
-          </button>
+        {assessmentTextQuery && !unavailable && (
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => toggleSaved(current)}
+              className={chartControlClass(isSaved(current), "bg-amber-50 text-amber-700 border-amber-300 dark:bg-amber-900/30 dark:text-amber-300 dark:border-amber-700")}
+              aria-pressed={isSaved(current)}
+              title={isSaved(current) ? "Remove this search from your saved searches" : "Save this search, in this browser, to run again from any group"}
+            >
+              {isSaved(current) ? "★ Saved" : "☆ Save"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setTextFuzzy(!textFuzzy)}
+              className={chartControlClass(textFuzzy, "bg-zinc-700 text-white border-zinc-700")}
+              aria-pressed={textFuzzy}
+              title="Also match words a letter away from the ones typed, including the assessors' own typos"
+            >
+              Close spellings
+            </button>
+          </div>
         )}
       </div>
 
@@ -121,6 +142,27 @@ export function AssessmentTextCard() {
           Search
         </button>
       </form>
+
+      {saved.length > 0 && !unavailable && (
+        <div className="flex flex-wrap items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400">
+          <span>Saved</span>
+          {saved.map((s) => {
+            const on = s.q === assessmentTextQuery && s.fuzzy === textFuzzy;
+            return (
+              <span key={`${s.q}|${s.fuzzy}`}
+                className={`inline-flex items-center rounded border font-mono ${on ? "border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-900/30 dark:text-amber-200" : "border-zinc-200 dark:border-zinc-700"}`}>
+                <button type="button" onClick={() => !on && applySaved(s)} aria-pressed={on}
+                  title={s.fuzzy ? "With close spellings" : undefined}
+                  className={`pl-1.5 pr-1 py-0.5 ${on ? "cursor-default" : "hover:text-zinc-700 dark:hover:text-zinc-200"}`}>
+                  {s.q}{s.fuzzy && <span className="font-sans text-zinc-400"> ~</span>}
+                </button>
+                <button type="button" onClick={() => toggleSaved(s)} aria-label={`Remove ${s.q} from saved searches`}
+                  className="pr-1 py-0.5 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200">×</button>
+              </span>
+            );
+          })}
+        </div>
+      )}
 
       {unavailable ? (
         <p className="text-xs text-zinc-500 dark:text-zinc-400">{unavailable}</p>
