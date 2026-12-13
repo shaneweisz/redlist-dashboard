@@ -1,6 +1,6 @@
 {
  "_": "Written by `npm run seeds:json` from app/scripts/sync/dbt/seeds/specialist_group*.csv: edit those, not this.",
- "rulesHash": "8931988292b5185b",
+ "rulesHash": "0f038205a895d56d",
  "groups": [
   {"id":"ssc-african-elephant","section":"ssc-groups","name":"African Elephant Specialist Group","taxonGroups":["mammals"],"catchAll":false,"sourceUrl":"https://iucn.org/our-union/commissions/group/iucn-ssc-african-elephant-specialist-group"},
   {"id":"ssc-asian-elephant","section":"ssc-groups","name":"Asian Elephant Specialist Group","taxonGroups":["mammals"],"catchAll":false,"sourceUrl":"https://iucn.org/our-union/commissions/group/iucn-ssc-asian-elephant-specialist-group"},
@@ -1166,6 +1166,7 @@
   {"group":"ssc-chytrid-zygomycete-downy-mildew-myxomycete","rule":"in","rank":"class","name":"mortierellomycetes"},
   {"group":"ssc-chytrid-zygomycete-downy-mildew-myxomycete","rule":"in","rank":"class","name":"endogonomycetes"},
   {"group":"ssc-chytrid-zygomycete-downy-mildew-myxomycete","rule":"in","rank":"class","name":"umbelopsidomycetes"},
+  {"group":"ssc-chytrid-zygomycete-downy-mildew-myxomycete","rule":"in","rank":"class","name":"barbatosporomycetes"},
   {"group":"ssc-chytrid-zygomycete-downy-mildew-myxomycete","rule":"in","rank":"class","name":"zoopagomycetes"},
   {"group":"ssc-chytrid-zygomycete-downy-mildew-myxomycete","rule":"in","rank":"class","name":"kickxellomycetes"},
   {"group":"ssc-chytrid-zygomycete-downy-mildew-myxomycete","rule":"in","rank":"class","name":"entomophthoromycetes"},
