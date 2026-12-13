@@ -73,8 +73,7 @@ export function AssessmentTextCard() {
             text={
               <span className="block max-w-xs text-left">
                 Searches the rationale, range, population, habitat, threats, actions, use &amp; trade,
-                trend and taxonomic notes of every current global assessment. Not Evaluated species
-                have no assessment to search.
+                trend and taxonomic notes of every current global assessment.
               </span>
             }
           >
