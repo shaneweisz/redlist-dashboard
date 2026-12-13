@@ -206,6 +206,9 @@ function ensureTermTable(): Promise<void> {
  * The corpus makes that concrete — a median assessment is 175 indexed words
  * and the longest is 17,323.
  */
+/** The scope every global assessment carries in narrative-lengths.parquet (build-narratives). */
+const GLOBAL_SCOPE = "Global";
+
 let lengthsPromise: Promise<number> | null = null;
 function ensureLengths(): Promise<number> {
   if (!lengthsPromise) {
@@ -213,7 +216,7 @@ function ensureLengths(): Promise<number> {
       const conn = await getConn();
       await conn.run(
         `CREATE TEMP TABLE IF NOT EXISTS narrative_lengths AS
-         SELECT assessment_id, n_words FROM read_parquet(${lit(narrativeUri("narrative-lengths.parquet"))})`
+         SELECT assessment_id, n_words, scopes FROM read_parquet(${lit(narrativeUri("narrative-lengths.parquet"))})`
       );
       const rows = (
         await conn.runAndReadAll(`SELECT avg(n_words) AS avg FROM narrative_lengths`)
@@ -458,7 +461,7 @@ interface PreparedQuery {
  * the OR falling out for free (alternatives share a clause number). The score
  * is the sum of what each match was worth.
  */
-async function prepareQuery(opts: { query: string; fuzzy?: boolean; taxa?: string | null }): Promise<PreparedQuery> {
+async function prepareQuery(opts: { query: string; fuzzy?: boolean; taxa?: string | null; region?: string | null }): Promise<PreparedQuery> {
   const parsed = parseQuery(opts.query);
   const { terms, prefixes } = highlightsOf(parsed);
   const fuzzy = opts.fuzzy === true;
@@ -521,6 +524,10 @@ async function prepareQuery(opts: { query: string; fuzzy?: boolean; taxa?: strin
   // than after it, and `total` counts what is left.
   const conds: string[] = [];
   if (excludeSql) conds.push(`m.assessment_id NOT IN (${excludeSql})`);
+  // The assessments current in the scope the dashboard is reading: a region's
+  // (?scope=Europe), or the global ones. An assessment can be both (a regional
+  // endemic's one assessment is global and European).
+  conds.push(`list_contains(l.scopes, ${lit(opts.region || GLOBAL_SCOPE)})`);
   const scopeSql = taxaScopeSql(opts.taxa);
   if (scopeSql) {
     conds.push(`m.assessment_id IN (SELECT assessment_id FROM narrative_species WHERE ${scopeSql})`);
@@ -598,7 +605,7 @@ export interface NarrativeMatches extends Omit<NarrativeSearchResult, "hits"> {
  * their ids, since the sentences are fetched for the rows on screen
  * (narrativeSnippets).
  */
-export async function matchNarratives(opts: { query: string; fuzzy?: boolean }): Promise<NarrativeMatches> {
+export async function matchNarratives(opts: { query: string; fuzzy?: boolean; region?: string | null }): Promise<NarrativeMatches> {
   const prepared = await prepareQuery(opts);
   const { hits: _hits, ...rest } = prepared.empty;
   if (!prepared.matched) return { ...rest, ids: [] };

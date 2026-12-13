@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import type { RedListSpecies } from "@/hooks/useRedListSpeciesQuery";
+import { REGION_PARAM } from "@/lib/region-scope";
 
 /** A word the search stood in for, and what it stood in for (see narratives-duckdb). */
 export interface WordSwap {
@@ -27,8 +28,6 @@ export interface AssessmentTextState {
   /** The query on screen, as the URL has it ("" when the filter is off). */
   query: string;
   fuzzy: boolean;
-  /** Why the filter can't apply here, if it can't (a regional scope). */
-  unavailable: string | null;
   loading: boolean;
   error: string | null;
   /** The answer for the current query, once it has arrived. */
@@ -49,16 +48,12 @@ const NO_RANK: ReadonlyMap<number, number> = new Map();
  * (chartsLoading), and if it fails nothing is filtered and the chip says so,
  * rather than an earlier query's matches standing in for it.
  *
- * Only current global assessments are indexed, so the filter has nothing to
- * say under a regional scope (whose rows carry the regional assessment's id),
- * and a Not Evaluated species, having no assessment, never matches.
+ * Asked in the scope the dashboard reads (?scope=): a region's rows carry its
+ * regional assessments' ids, so the search answers from those.
  */
 export function useAssessmentText(query: string, fuzzy: boolean, regionScope: string | null) {
-  const unavailable = regionScope
-    ? "Only global assessments' text is searchable, so this filter is off under a regional scope."
-    : null;
-  const active = query.length >= 2 && !unavailable;
-  const key = active ? `${query}|${fuzzy}` : "";
+  const active = query.length >= 2;
+  const key = active ? `${query}|${fuzzy}|${regionScope ?? ""}` : "";
   const [result, setResult] = useState<{ key: string; answer?: AssessmentTextAnswer; error?: string } | null>(null);
 
   useEffect(() => {
@@ -66,6 +61,7 @@ export function useAssessmentText(query: string, fuzzy: boolean, regionScope: st
     const controller = new AbortController();
     const params = new URLSearchParams({ q: query });
     if (fuzzy) params.set("fuzzy", "true");
+    if (regionScope) params.set(REGION_PARAM, regionScope);
     fetch(`/api/narrative-search?${params}`, { signal: controller.signal })
       .then(async (r) => {
         const body = await r.json();
@@ -77,7 +73,7 @@ export function useAssessmentText(query: string, fuzzy: boolean, regionScope: st
         setResult({ key, error: e instanceof Error ? e.message : "Search failed" });
       });
     return () => controller.abort();
-  }, [key, query, fuzzy]);
+  }, [key, query, fuzzy, regionScope]);
 
   const current = result?.key === key ? result : null;
   const answer = current?.answer ?? null;
@@ -100,7 +96,6 @@ export function useAssessmentText(query: string, fuzzy: boolean, regionScope: st
   const state: AssessmentTextState = {
     query,
     fuzzy,
-    unavailable: query ? unavailable : null,
     loading: active && current == null,
     error: current?.error ?? null,
     answer,

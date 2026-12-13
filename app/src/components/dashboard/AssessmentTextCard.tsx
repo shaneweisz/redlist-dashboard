@@ -34,14 +34,14 @@ const EXAMPLES: [string, string][] = [
 export function AssessmentTextCard() {
   const {
     chartsLoading,
-    assessmentText, assessmentTextQuery, matchesFilters, setAssessmentText, setTextFuzzy,
+    assessmentScope, assessmentText, assessmentTextQuery, matchesFilters, setAssessmentText, setTextFuzzy,
     taxaFilteredSpecies, textFuzzy,
   } = useDashboard();
   const [draft, setDraft] = useState(assessmentTextQuery);
   // Follow the URL when it changes under the box (a chip removed, Clear all, back).
   useEffect(() => setDraft(assessmentTextQuery), [assessmentTextQuery]); // eslint-disable-line react-hooks/set-state-in-effect -- the box mirrors the URL
 
-  const { answer, loading, error, unavailable } = assessmentText;
+  const { answer, loading, error } = assessmentText;
 
   /** The assessed species every other filter selects, and how many of them match. */
   const counts = useMemo(() => {
@@ -78,7 +78,8 @@ export function AssessmentTextCard() {
             text={
               <span className="block max-w-xs text-left">
                 Searches the rationale, range, population, habitat, threats, actions, use &amp; trade,
-                trend and taxonomic notes of every current global assessment.
+                trend and taxonomic notes of every current assessment: the global ones, or a region&rsquo;s
+                under a regional scope.
               </span>
             }
           >
@@ -115,21 +116,18 @@ export function AssessmentTextCard() {
           }}
           placeholder='chytrid, "bushmeat trade", Serengeti'
           aria-label="Search the assessment text"
-          disabled={!!unavailable}
           className="min-w-0 flex-1 px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-zinc-400 dark:focus:ring-zinc-500 text-sm disabled:opacity-50"
         />
         <button
           type="submit"
-          disabled={!!unavailable || draft.trim().length < 2 || draft.trim() === assessmentTextQuery}
+          disabled={draft.trim().length < 2 || draft.trim() === assessmentTextQuery}
           className="px-2.5 py-1.5 rounded-lg text-sm font-medium bg-zinc-800 text-white hover:bg-zinc-900 dark:bg-zinc-200 dark:text-zinc-900 dark:hover:bg-white disabled:opacity-40 disabled:cursor-default transition-colors"
         >
           Search
         </button>
       </form>
 
-      {unavailable ? (
-        <p className="text-xs text-zinc-500 dark:text-zinc-400">{unavailable}</p>
-      ) : !assessmentTextQuery ? (
+      {!assessmentTextQuery ? (
         <div className="flex flex-wrap items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400">
           {EXAMPLES.map(([q, what]) => (
             <button
@@ -158,7 +156,7 @@ export function AssessmentTextCard() {
             of {counts.within.toLocaleString()} assessed species here
             {counts.within > 0 && <> ({Math.round((counts.matched / counts.within) * 100)}%)</>}
             <span className="pl-1.5 text-zinc-400 dark:text-zinc-500">
-              · {answer.total.toLocaleString()} {answer.total === 1 ? "assessment" : "assessments"} across all groups
+              · {answer.total.toLocaleString()} {assessmentScope ? `${assessmentScope} ` : ""}{answer.total === 1 ? "assessment" : "assessments"} across all groups
             </span>
           </p>
           {/* Everything the search did that the reader did not type. A result

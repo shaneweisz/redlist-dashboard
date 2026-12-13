@@ -8,7 +8,8 @@
  *
  * Two parquets come out of here, and the split is the whole design:
  *
- *  - narratives.parquet — one row per latest assessment, the nine narrative
+ *  - narratives.parquet — one row per latest assessment (global and regional,
+ *      with the scopes it is current in), the nine narrative
  *      fields as they were written, sorted by assessment_id and cut into small
  *      row groups. This is what a result reads to show its snippet, and it is
  *      only ever read for the handful of assessments a search matched.
@@ -36,6 +37,7 @@ import { DuckDBInstance } from "@duckdb/node-api";
 import { loadEnvFiles, NARRATIVES_DIR } from "../lib/utils";
 import { connectRedListDb } from "../lib/redlist-db";
 import { indexPostings } from "../../src/lib/redlist/narrative-terms";
+import { PUBLISHED_REGIONAL_SCOPE_CODES } from "../sync/sources/assessments";
 
 /** The narrative fields, in the order the Red List website reads them. */
 export const NARRATIVE_FIELDS = [
@@ -88,29 +90,70 @@ export async function run(): Promise<void> {
   console.log("Connected to the IUCN database");
 
   /**
-   * Latest global assessments only.
+   * Latest assessments: global, and regional in the scopes the Red List
+   * publishes. The same universes the species lists are built from, so every
+   * row here has a species row to belong to:
    *
-   * The same universe the species list is built from — `t.latest`, `a.latest`,
-   * global scope (15), no infraspecies or subpopulations — so every row here
-   * has a species in `assessed.parquet` to belong to. Superseded assessments
-   * are a different feature: this searches what the Red List says now.
+   *  - global (`assessed.parquet`): `t.latest`, `a.latest`, scope 15, no
+   *    infraspecies or subpopulations;
+   *  - regional (`regional-assessed.parquet`): the species' latest flagged
+   *    assessment in each published regional scope, the most recently dated
+   *    (scripts/sync/sources/assessments.ts picks it the same way).
+   *
+   * An assessment is often both (58% of regional rows are the species' global
+   * assessment, e.g. a regional endemic's), so it is indexed once and carries
+   * every scope it is current in: `scopes`, which a search under ?scope=
+   * filters on. Superseded assessments are a different feature: this searches
+   * what the Red List says now.
    */
+  const regionalCodes = PUBLISHED_REGIONAL_SCOPE_CODES.map((c) => `'${c.replace(/'/g, "''")}'`).join(", ");
   const sql = `
+    WITH current_taxon AS (
+      SELECT id, sis_id, scientific_name FROM taxons
+      WHERE latest = true AND infra_name IS NULL AND subpopulation_name IS NULL
+    ),
+    in_scope AS (
+      SELECT a.id, 'Global' AS scope
+      FROM assessments a
+      JOIN current_taxon t ON t.id = a.taxon_id
+      JOIN assessment_scopes s ON s.assessment_id = a.id AND s.scope_lookup_id = 15
+      WHERE a.latest = true AND a.suppress = false
+      UNION ALL
+      SELECT id, scope FROM (
+        SELECT DISTINCT ON (t.sis_id, sl.id) a.id, sl.description->>'en' AS scope
+        FROM assessments a
+        JOIN current_taxon t ON t.id = a.taxon_id
+        JOIN assessment_scopes s ON s.assessment_id = a.id
+        JOIN scope_lookup sl ON sl.id = s.scope_lookup_id AND sl.code IN (${regionalCodes})
+        WHERE a.latest = true AND a.suppress = false
+        ORDER BY t.sis_id, sl.id, a.assessment_date DESC, a.id DESC
+      ) regional
+    ),
+    universe AS (
+      SELECT id, string_agg(DISTINCT scope, '|' ORDER BY scope) AS scopes FROM in_scope GROUP BY id
+    ),
+    -- A few assessments have two documentation rows (five current ones:
+    -- four identical, one an edited copy). Each field is the distinct texts
+    -- joined, as the sync joins the taxonomic notes, so every word the
+    -- assessment shows is searchable and none is counted twice.
+    docs AS (
+      SELECT assessment_id,
+        ${NARRATIVE_FIELDS.map((f) => { const c = f === "range" ? '"range"' : f; return `string_agg(DISTINCT ${c}, E'\\n\\n') AS ${c}`; }).join(",\n        ")}
+      FROM assessment_documentations
+      WHERE assessment_id IN (SELECT id FROM universe)
+      GROUP BY assessment_id
+    )
     SELECT
       a.id            AS assessment_id,
       t.sis_id        AS sis_taxon_id,
       t.scientific_name,
+      u.scopes,
       ${NARRATIVE_FIELDS.map((f) => `d.${f === "range" ? '"range"' : f}`).join(",\n      ")}
-    FROM assessment_documentations d
-    JOIN assessments a ON a.id = d.assessment_id
-    JOIN taxons t ON t.id = a.taxon_id
-    JOIN assessment_scopes ascope ON ascope.assessment_id = a.id
-    WHERE t.latest = true
-      AND a.latest = true
-      AND a.suppress = false
-      AND ascope.scope_lookup_id = 15
-      AND t.infra_name IS NULL
-      AND t.subpopulation_name IS NULL
+    FROM universe u
+    JOIN assessments a ON a.id = u.id
+    JOIN current_taxon t ON t.id = a.taxon_id
+    JOIN docs d ON d.assessment_id = a.id
+    ORDER BY a.id
   `;
 
   // Streamed rather than collected: the result set is ~470 MB of text, and
@@ -121,7 +164,7 @@ export async function run(): Promise<void> {
   const rowsFile = fs.createWriteStream(rowsCsv);
   const indexFile = fs.createWriteStream(indexCsv);
   rowsFile.write(
-    ["assessment_id", "sis_taxon_id", "scientific_name", ...NARRATIVE_FIELDS].join(",") + "\n"
+    ["assessment_id", "sis_taxon_id", "scientific_name", "scopes", ...NARRATIVE_FIELDS].join(",") + "\n"
   );
   indexFile.write("term,assessment_id,positions\n");
 
@@ -151,6 +194,7 @@ export async function run(): Promise<void> {
           id,
           csv(row.sis_taxon_id as number),
           csv(row.scientific_name as string),
+          csv(row.scopes as string),
           ...fields.map(csv),
         ].join(",") + "\n"
       );
@@ -185,7 +229,8 @@ export async function run(): Promise<void> {
    */
   await conn.run(`
     COPY (
-      SELECT * FROM read_csv('${rowsCsv}', header=true, auto_detect=true)
+      SELECT * REPLACE (str_split(scopes, '|') AS scopes)
+      FROM read_csv('${rowsCsv}', header=true, auto_detect=true, types={'scopes': 'VARCHAR'})
       ORDER BY assessment_id
     ) TO '${narrativesOut}' (FORMAT parquet, COMPRESSION zstd, ROW_GROUP_SIZE 2048)
   `);
@@ -243,13 +288,21 @@ export async function run(): Promise<void> {
    * Counted from the index rather than the prose, so it counts exactly what
    * scoring counts — the words that made it into the index, stop words and all
    * the rest excluded.
+   *
+   * It also carries each assessment's scopes ("Global", "Europe", …), since it
+   * is the table the search already holds in memory: a search under ?scope=
+   * keeps the assessments current there.
    */
   await conn.run(`
     COPY (
-      SELECT assessment_id, sum(len(positions))::INTEGER AS n_words
-      FROM read_parquet('${indexOut}')
-      GROUP BY assessment_id
-      ORDER BY assessment_id
+      SELECT l.assessment_id, l.n_words, n.scopes
+      FROM (
+        SELECT assessment_id, sum(len(positions))::INTEGER AS n_words
+        FROM read_parquet('${indexOut}')
+        GROUP BY assessment_id
+      ) l
+      JOIN read_parquet('${narrativesOut}') n USING (assessment_id)
+      ORDER BY l.assessment_id
     ) TO '${lengthsOut}' (FORMAT parquet, COMPRESSION zstd)
   `);
 

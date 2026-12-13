@@ -1,7 +1,9 @@
 /**
- * GET /api/narrative-search?q=&fuzzy=
+ * GET /api/narrative-search?q=&fuzzy=&scope=
  *
- * Every current global assessment whose text answers `q`, as ids, best first:
+ * Every current assessment whose text answers `q`, as ids, best first: the
+ * global ones, or with `scope` a region's (Europe, Mediterranean, …), as the
+ * dashboard's ?scope= reads them. This is
  * what the dashboard's Assessment text filter narrows the species to. The
  * query is a small language rather than a checkbox — see
  * lib/redlist/narrative-query.ts — so quoting, excluding, alternatives and
@@ -18,6 +20,7 @@ import { CACHE_1H } from "@/lib/cache-headers";
 import { matchNarratives } from "@/lib/data/narratives-duckdb";
 import { apiError } from "@/lib/api-response";
 import { MAX_TEXT_QUERY_LENGTH } from "@/lib/redlist/narrative-query";
+import { parseRegion, REGION_PARAM } from "@/lib/region-scope";
 
 export async function GET(request: NextRequest) {
   const sp = request.nextUrl.searchParams;
@@ -30,7 +33,7 @@ export async function GET(request: NextRequest) {
   }
   try {
     const started = Date.now();
-    const result = await matchNarratives({ query: q, fuzzy: sp.get("fuzzy") === "true" });
+    const result = await matchNarratives({ query: q, fuzzy: sp.get("fuzzy") === "true", region: parseRegion(sp.get(REGION_PARAM)) });
     return NextResponse.json({ ...result, ms: Date.now() - started }, { headers: CACHE_1H });
   } catch (error) {
     // Reported and answered without a cache header, so the next request asks again.
