@@ -10,7 +10,8 @@ import { SKIP_TEXT } from "@/lib/dashboard/values";
 /**
  * Searches an assessor might run (lib/redlist/narrative-query.ts has the
  * language): precedents for criteria wording and for threats the threat
- * classification captures poorly, between them using every convention but *.
+ * classification captures poorly, and lost species found again; between them
+ * every convention.
  */
 const EXAMPLES: [string, string][] = [
   ['"known only from the type locality"', "those words together, in that order (small words like \"from the\" or \"from its\" can differ)"],
@@ -19,6 +20,7 @@ const EXAMPLES: [string, string][] = [
   ['"wind farm" OR "wind turbines"', "either phrase"],
   ['"generation length"', "how other assessments set out generation length"],
   ['"one location"', "assessments that argue a single location"],
+  ["rediscover*", "rediscover, rediscovered, rediscovery: species found again"],
   ['"climate change" AND drought', "both, anywhere in the assessment (AND can be left out)"],
 ];
 
