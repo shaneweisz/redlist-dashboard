@@ -39,25 +39,19 @@ function loadFaoGeo(): Promise<GeoData | null> {
   return faoGeoPromise;
 }
 
-// The country shapes, fetched once per page the same way: <Geographies> given
-// the URL fetched them again on every mount (each visit to the Country view, each
-// breadcrumb map), and nothing could fetch them ahead of the view.
-let worldGeoPromise: Promise<GeoData | null> | null = null;
-let worldGeoLoaded: GeoData | null = null;
-function loadWorldGeo(): Promise<GeoData | null> {
-  worldGeoPromise ??= fetch(GEO_URL)
-    .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`Map shapes failed (${r.status})`))))
-    .then((g: GeoData) => (worldGeoLoaded = g))
-    .catch(() => {
-      worldGeoPromise = null;
-      return null;
-    });
-  return worldGeoPromise;
-}
-
+// The country shapes, warmed ahead of a map (usePrefetchViews): <Geographies>
+// fetches its URL on every mount, so fetching the same URL once puts the file in
+// the browser's cache (jsDelivr lets it be cached for a week), and the map's
+// own fetch is then answered from there. The URL stays <Geographies>' input on
+// purpose: given the parsed object, it JSON.stringifies all ~750KB of it as an
+// effect key on every render (every hover).
+let worldGeoWarmed = false;
 /** Both maps' shapes, ahead of a map (usePrefetchViews, on the landing page). */
 export function preloadMapShapes(): void {
-  void loadWorldGeo();
+  if (!worldGeoWarmed) {
+    worldGeoWarmed = true;
+    fetch(GEO_URL).then((r) => r.arrayBuffer()).catch(() => { worldGeoWarmed = false; });
+  }
   void loadFaoGeo();
 }
 
@@ -269,15 +263,6 @@ function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomput
   // Not Evaluated ones never), or an FAO area is already selected.
   const hasOceanStats = useMemo(() => Object.keys(speciesStats).some(isFaoCode), [speciesStats]);
   const showPlaceKindToggle = hasOceanStats || ocean;
-  const [worldGeo, setWorldGeo] = useState<GeoData | null>(worldGeoLoaded);
-  // A failed load gives the map's own fetch of the URL a chance, as before.
-  const [worldGeoFailed, setWorldGeoFailed] = useState(false);
-  useEffect(() => {
-    if (worldGeo) return;
-    let live = true;
-    loadWorldGeo().then((g) => { if (!live) return; if (g) setWorldGeo(g); else setWorldGeoFailed(true); });
-    return () => { live = false; };
-  }, [worldGeo]);
   const [faoGeo, setFaoGeo] = useState<GeoData | null>(faoGeoLoaded);
   useEffect(() => {
     if (!showPlaceKindToggle || faoGeo) return;
@@ -934,7 +919,7 @@ function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomput
                 })}
               </Geographies>
             )}
-            {(worldGeo || worldGeoFailed) && <Geographies geography={worldGeo ?? GEO_URL} parseGeographies={splitEmbeddedTerritories}>
+            <Geographies geography={GEO_URL} parseGeographies={splitEmbeddedTerritories}>
               {({ geographies }) => {
                 // Compute centroids from geometry on first load
                 /* eslint-disable react-hooks/immutability -- one-time cache populated from render callback data */
@@ -1023,7 +1008,7 @@ function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomput
                   );
                 });
               }}
-            </Geographies>}
+            </Geographies>
           </ZoomableGroup>
         </ComposableMap>
         {/* Zoom controls */}
