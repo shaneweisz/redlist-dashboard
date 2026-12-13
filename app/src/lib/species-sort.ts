@@ -29,8 +29,24 @@ function dateMs(date: string | null | undefined): number {
 /** New as a share of the total, -1 where there is none to take. */
 const share = (n: number | null | undefined, total: number | null | undefined) =>
   total && total > 0 && n != null ? n / total : -1;
-export function compareBy(field: SortField, a: Species, b: Species): number {
+/** The sort with none chosen: total GBIF on the New Assessments list, best
+ *  match while a text search has an answer, otherwise the assessment date. */
+export function defaultSortField(isNewAssessments: boolean, textSearch: boolean): SortField {
+  return isNewAssessments ? "totalGbif" : textSearch ? "relevance" : "year";
+}
+
+const UNRANKED = Number.MAX_SAFE_INTEGER;
+/**
+ * `rank`: a text search's place for each matched assessment id (0 the best),
+ * which "relevance" sorts on: a better match is the greater, so it leads
+ * under the desc default.
+ */
+export function compareBy(field: SortField, a: Species, b: Species, rank?: ReadonlyMap<number, number>): number {
   switch (field) {
+    case "relevance": {
+      const r = (s: Species) => (s.assessment_id != null ? rank?.get(s.assessment_id) : undefined) ?? UNRANKED;
+      return r(b) - r(a);
+    }
     case "year":
       return dateMs(a.assessment_date) - dateMs(b.assessment_date);
     case "category":

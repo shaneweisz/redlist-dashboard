@@ -403,6 +403,18 @@ describe("buildQs", () => {
     expect(qs).toBe("");
   });
 
+  it("writes sort=year while a text search is on, where best match is the default", () => {
+    expect(new URLSearchParams(buildQs({ ...emptyState, text: "chytrid", sortField: "year" })).get("sort")).toBe("year");
+    expect(new URLSearchParams(buildQs({ ...emptyState, text: "chytrid", sortField: null })).get("sort")).toBeNull();
+    expect(parseParams("?text=chytrid&sort=year").sortField).toBe("year");
+  });
+
+  it("never writes best match, the search's default, or reads it back", () => {
+    expect(new URLSearchParams(buildQs({ ...emptyState, text: "chytrid", sortField: "relevance" })).get("sort")).toBeNull();
+    expect(new URLSearchParams(buildQs({ ...emptyState, text: "chytrid", sortField: "category", sortField2: "relevance" })).get("sort2")).toBeNull();
+    expect(parseParams("?sort=relevance").sortField).toBeNull();
+  });
+
   it("writes sort=category", () => {
     const qs = buildQs({ ...emptyState, sortField: "category" });
     const params = new URLSearchParams(qs);

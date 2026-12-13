@@ -150,9 +150,12 @@ export type ThreatsScope = "threatened" | "all";
 /** Columns the species table can be sorted by. */
 // openalexWorks/bhlWorks: the Literature columns (the Not Evaluated list's,
 // and the wide list's); their New, assessmentCount and countryCount: the wide list's.
+// relevance: the order of an assessment text search's matches, best first.
+// Never in the URL: it is the default sort while a search is on (sortField
+// null), so a link with a search opens in that order.
 export type SortField = "year" | "category" | "totalGbif" | "newGbif" | "pctNewGbif" | "describedYear"
   | "openalexWorks" | "bhlWorks" | "newOpenalex" | "newBhl"
-  | "assessmentCount" | "countryCount";
+  | "assessmentCount" | "countryCount" | "relevance";
 
 const SORT_FIELDS: SortField[] = ["year", "category", "totalGbif", "newGbif", "pctNewGbif", "describedYear",
   "openalexWorks", "bhlWorks", "newOpenalex", "newBhl", "assessmentCount", "countryCount"];
@@ -612,14 +615,15 @@ export const FILTER_SCHEMA = {
     parse: (p) => (p.get("tab") || null) as DetailTabParam | null,
     write: (p, value, state) => { if (state.species != null && value && value !== "gbif") p.set("tab", value); },
   }),
-  // The species table's sort. null / "year" desc is the default — only a
-  // non-default sort is written (a direction on its own still is).
+  // The species table's sort. null is the default (defaultSortField): the
+  // date, or best match while a text search is on — when choosing the date is
+  // no longer the default, so it is written.
   sortField: custom<SortField | null>({
     names: ["sort"],
     role: "session",
     parse: (p) => parseSortField(p.get("sort")),
     write: (p, value, state) => {
-      if (value !== null && value !== "year") p.set("sort", value);
+      if (value !== null && value !== "relevance" && (value !== "year" || state.text)) p.set("sort", value);
       if (state.sortDirection !== "desc") p.set("dir", state.sortDirection);
     },
   }),
@@ -637,7 +641,7 @@ export const FILTER_SCHEMA = {
     role: "session",
     parse: (p) => parseSortField(p.get("sort2")),
     write: (p, value, state) => {
-      if (!value || value === (state.sortField ?? "year")) return;
+      if (!value || value === "relevance" || value === (state.sortField ?? (state.text ? "relevance" : "year"))) return;
       p.set("sort2", value);
       if (state.sortDirection2 !== "desc") p.set("dir2", state.sortDirection2);
     },

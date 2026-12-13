@@ -3,6 +3,7 @@
 import React, { useEffect, useRef } from "react";
 import { LuChevronLeft, LuChevronRight } from "react-icons/lu";
 import { type SortField } from "@/hooks/useFilterParams";
+import { defaultSortField } from "@/lib/species-sort";
 
 import { DebouncedSearchInput } from "@/components/redlist/DebouncedSearchInput";
 import {
@@ -31,7 +32,7 @@ export function SpeciesTable() {
   // secondary sort is active — with only one sort running the badge is noise, so
   // it appears only when there is actually an order to disambiguate.
   const SortIndicator = ({ field }: { field: SortField }) => {
-    const effectivePrimary: SortField = sortField ?? (isNewAssessments ? "totalGbif" : "year");
+    const effectivePrimary: SortField = sortField ?? defaultSortField(isNewAssessments, !!assessmentText.answer);
     const isPrimary = field === effectivePrimary;
     const isSecondary = !isPrimary && sortField2 === field;
     if (!isPrimary && !isSecondary) return null;
@@ -123,6 +124,15 @@ export function SpeciesTable() {
                 <th rowSpan={span} className="px-2 py-1 text-left">
                   <div className="flex items-center gap-2">
                     <span>Name</span>
+                    {/* While a text search is on, its best matches lead unless
+                        another column is chosen; this goes back to them. */}
+                    {assessmentText.answer && !isNewAssessments && (
+                      <button type="button" onClick={(e) => handleSort("relevance", e)}
+                        title="Sort by how well each assessment matches the text search"
+                        className="shrink-0 whitespace-nowrap font-semibold hover:text-zinc-900 dark:hover:text-zinc-100">
+                        Best match <SortIndicator field="relevance" />
+                      </button>
+                    )}
                     <div className="relative min-w-0 flex-1 max-w-52 font-normal">
                       <DebouncedSearchInput
                         onSearch={handleSearch}
