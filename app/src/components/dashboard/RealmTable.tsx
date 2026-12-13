@@ -126,7 +126,7 @@ export function RealmTable({ selected, onSelectedChange, onOpen }: {
     const color = findNode(getViewRootForNode(row.id) ?? row.id)?.color;
     const assessedPct = row.realmDescribed ? (row.totalAssessed / row.realmDescribed) * 100 : null;
     const outdatedPct = row.totalAssessed > 0 ? (row.outdated / row.totalAssessed) * 100 : 0;
-    const indent = { paddingLeft: `${1 + depth * 1.25}rem` };
+    const indent = { paddingLeft: `${1 + depth}rem` };
     const out: React.ReactNode[] = [
       <tr key={key} onClick={() => onOpen(realm, row.id)} title={`${row.name}: ${realm.toLowerCase()} species`}
         className="cursor-pointer transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-800/50">
@@ -140,7 +140,7 @@ export function RealmTable({ selected, onSelectedChange, onOpen }: {
               </button>
             ) : <span className="w-2.5 shrink-0" aria-hidden />}
             <TaxaIcon taxonId={row.id} size={depth === 1 ? 20 : 16} className="flex-shrink-0" style={{ color }} />
-            <span className={`${depth === 1 ? "text-sm md:text-base" : "text-sm"} text-zinc-900 dark:text-zinc-100`}>{row.name}</span>
+            <span className={`${depth === 1 ? "text-sm md:text-base" : "text-sm"} text-zinc-900 dark:text-zinc-100 leading-snug`}>{row.name}</span>
           </span>
         </td>
         <td className={`px-3 sm:px-4 py-2 text-right ${NUM}`}>{row.realmDescribed?.toLocaleString() ?? ""}</td>
@@ -157,7 +157,7 @@ export function RealmTable({ selected, onSelectedChange, onOpen }: {
       if (children === "loading" || children === undefined) {
         out.push(<tr key={`${key}|loading`}><td colSpan={4} className="py-3"><div className="flex justify-center"><Spinner className="h-4 w-4" /></div></td></tr>);
       } else if (children === "failed") {
-        out.push(<tr key={`${key}|failed`}><td colSpan={4} className="px-4 py-2 text-sm text-zinc-600 dark:text-zinc-400" role="alert" style={{ paddingLeft: `${2.25 + depth * 1.25}rem` }}>
+        out.push(<tr key={`${key}|failed`}><td colSpan={4} className="px-4 py-2 text-sm text-zinc-600 dark:text-zinc-400" role="alert" style={{ paddingLeft: `${2 + depth}rem` }}>
           This taxon&apos;s groups failed to load.{" "}
           <button type="button" onClick={() => retry(realm, row.id)}
             className="underline decoration-dotted hover:text-zinc-900 dark:hover:text-zinc-100">Try again</button>
@@ -175,7 +175,7 @@ export function RealmTable({ selected, onSelectedChange, onOpen }: {
         <thead className="bg-zinc-50 dark:bg-zinc-800/50 border-b border-zinc-200 dark:border-zinc-800">
           <tr>
             <th className={`${TH} text-left`}>Realm</th>
-            <th className={`${TH} text-right whitespace-nowrap`}>
+            <th className={`${TH} text-right whitespace-nowrap w-0`}>
               <span className="inline-flex items-center gap-1">
                 # Described Species
                 <HoverNote note={REALM_TREE_NOTE}>
@@ -183,8 +183,8 @@ export function RealmTable({ selected, onSelectedChange, onOpen }: {
                 </HoverNote>
               </span>
             </th>
-            <th className={`${TH} text-right`}># Red List Assessed</th>
-            <th className={`${TH} text-right whitespace-nowrap`}># Needs Updating<span className="max-sm:hidden"> (10+ yrs old)</span></th>
+            <th className={`${TH} text-right whitespace-nowrap w-0`}># Red List Assessed</th>
+            <th className={`${TH} text-right whitespace-nowrap w-0`}># Needs Updating<span className="max-sm:hidden"> (10+ yrs old)</span></th>
           </tr>
         </thead>
         <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
