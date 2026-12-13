@@ -159,9 +159,11 @@ export function useFilterParams() {
       // memory exitLayoutModeForTaxon left behind — see originLayout's doc.
       ...prev, layoutMode: mode, originLayout: null,
       assessmentScope: scopeAppliesTo(mode) ? prev.assessmentScope : null,
-      // The realm picked in the Realm view goes with it: elsewhere it would
-      // quietly narrow a view that doesn't show it.
+      // The realm picked in the Realm view, or the countries in the Country
+      // view, go with it: elsewhere they would quietly narrow a view that
+      // doesn't show them. Another tab is a fresh look at all species.
       ...(prev.layoutMode === "realm" && mode !== "realm" ? { systems: new Set<string>() } : {}),
+      ...(prev.layoutMode === "country" && mode !== "country" ? { countries: new Set<string>() } : {}),
     }), true), // push so back button exits the mode
     [change]
   );
@@ -280,6 +282,15 @@ export function useFilterParams() {
   // The same taxon in every realm (the realm crumb's ×).
   const leaveRealm = useCallback(
     () => change((prev) => ({ ...prev, systems: new Set<string>(), originLayout: null }), true),
+    [change]
+  );
+
+  // Other realms for the same taxon (the realm crumb's picker): the taxon and
+  // its filters stay. None left is the taxon in every realm, as leaveRealm.
+  const changeRealms = useCallback(
+    (systems: Set<string>) => change((prev) => (
+      { ...prev, systems, originLayout: systems.size > 0 ? prev.originLayout : null }
+    ), true),
     [change]
   );
 
@@ -528,6 +539,7 @@ export function useFilterParams() {
     leavePlace,
     goToRealms,
     leaveRealm,
+    changeRealms,
     changePlace,
     setSelectedTaxa,
     setSelectedSubgroups,
