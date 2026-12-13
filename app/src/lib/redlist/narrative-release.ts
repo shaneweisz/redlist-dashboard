@@ -13,12 +13,11 @@
  *   npm run build-narratives        # against the restored release database
  *   npm run upload-narratives-to-r2 # writes narratives/<release>/
  * …in the same PR.
- *
- * A letter after the release is a rebuild of the same release's text: the
- * bucket keeps what it is given (object lock), so a changed build cannot
- * replace one already published. "2026-2b" adds the regional assessments.
+
  */
-export const NARRATIVE_RELEASE = "2026-2b";
+// -v2: a rebuild of 2026-2, adding the regional assessments (R2 keeps what it
+// is given, so a rebuild cannot replace the files already published).
+export const NARRATIVE_RELEASE = "2026-2-v2";
 
 /** Where a narrative parquet lives in the data bucket, for this release. */
 export function narrativeKey(name: string): string {
