@@ -7,13 +7,19 @@ import { Spinner } from "@/components/dashboard/parts";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { SKIP_TEXT } from "@/lib/dashboard/values";
 
-/** The query language, one example per convention (lib/redlist/narrative-query.ts). */
+/**
+ * Searches an assessor might run (lib/redlist/narrative-query.ts has the
+ * language): precedents for criteria wording and for threats the threat
+ * classification captures poorly, between them using every convention but *.
+ */
 const EXAMPLES: [string, string][] = [
-  ["trophy hunting", "both words, anywhere in the assessment"],
-  ['"Kruger National Park"', "those words together, in that order"],
-  ["pangolin OR rhino", "either word"],
-  ["elephant -ivory", "elephants, but not where ivory is discussed"],
-  ["poach*", "poach, poaching, poachers, poached"],
+  ['"known only from the type locality"', "those words together, in that order (small words like \"from the\" or \"from its\" can differ)"],
+  ['"severely fragmented" NOT "not severely fragmented"', "the first phrase, leaving out assessments that say the second"],
+  ['roadkill OR "road kill"', "either spelling"],
+  ['"wind farm" OR "wind turbines"', "either phrase"],
+  ['"generation length"', "how other assessments set out generation length"],
+  ['"one location"', "assessments that argue a single location"],
+  ['"climate change" AND drought', "both, anywhere in the assessment (AND can be left out)"],
 ];
 
 /**
