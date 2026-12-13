@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { parseRealms, realmPercentShown, realmsQs, realmWholePercentShown } from "@/lib/realms";
+import { parseRealms, realmPercentShown, realmsQs } from "@/lib/realms";
 import { getTaxonGroupsForNode } from "@/lib/taxonomy-utils";
 
 describe("parseRealms", () => {
@@ -47,13 +47,6 @@ describe("realm % assessed (issue #634)", () => {
     expect(realmPercentShown(["Freshwater", "Marine"], ["fishes"])).toBe(true);
     expect(realmPercentShown(["Freshwater", "Marine"], ["corals"])).toBe(false);
     expect(realmPercentShown([], ["fishes"])).toBe(false);
-  });
-
-  it("shows a realm's own % for Marine alone", () => {
-    expect(realmWholePercentShown(["Marine"])).toBe(true);
-    expect(realmWholePercentShown(["Freshwater"])).toBe(false);
-    expect(realmWholePercentShown(["Marine", "Freshwater"])).toBe(false);
-    expect(realmWholePercentShown([])).toBe(false);
   });
 });
 

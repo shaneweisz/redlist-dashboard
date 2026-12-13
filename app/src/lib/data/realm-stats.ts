@@ -9,12 +9,8 @@
 import { REALMS, type Realm } from "@/lib/realms";
 import { sqlLit } from "@/lib/taxonomy-sql";
 
-/**
- * Per realm: assessed species, how many are outdated, and, for a realm whose %
- * assessed is shown for all its groups (REALM_PERCENT_GROUPS: Marine), its
- * unassessed species by CoL's environment.
- */
-export type RealmStats = Record<Realm | "all", { species: number; outdated: number; unassessed?: number }>;
+/** Per realm: assessed species and how many are outdated. */
+export type RealmStats = Record<Realm | "all", { species: number; outdated: number }>;
 
 /** Species in any of these realms (the `systems` column, ';'-separated), or null for none. */
 export function realmsWhere(realms: readonly Realm[]): string | null {

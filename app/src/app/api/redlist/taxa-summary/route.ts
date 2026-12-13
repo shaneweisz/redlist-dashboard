@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { realmDescribedFor } from "@/lib/realm-percent";
 import { getTaxaSummary } from "@/lib/data/species-store";
-import { realmUnassessedByGroup, getScopedTaxaSummary, liveWhere } from "@/lib/data/scoped-taxa-summary-duckdb";
-import { parseRealms, realmWholePercentShown, REALMS_PARAM } from "@/lib/realms";
+import { getScopedTaxaSummary, liveWhere } from "@/lib/data/scoped-taxa-summary-duckdb";
+import { parseRealms, REALMS_PARAM } from "@/lib/realms";
 import { findNode, getTaxonGroupsForNode } from "@/lib/taxonomy-utils";
 import { getView } from "@/config/taxonomy-views";
 import { CACHE_1H } from "@/lib/cache-headers";
@@ -279,14 +279,6 @@ export async function GET(request: NextRequest) {
       allEntry.gbifByMode = sumGbifByMode(perTaxonRows);
       allEntry.colDescribed = perTaxonRows.reduce((s, t) => s + (t.colDescribed ?? 0), 0);
       allEntry.colNe = perTaxonRows.reduce((s, t) => s + (t.colNe ?? 0), 0);
-      // The realm's own % (Marine's): its assessed and unassessed species,
-      // the taxa without a % of their own included.
-      // Counted across the realm, as the Realm table's row is, so the two agree:
-      // CoL species in no taxon row (the "other" group) are in the realm too.
-      if (realmNe && realmWholePercentShown(realmNe)) {
-        const byGroup = await realmUnassessedByGroup(realmNe);
-        if (byGroup) allEntry.realmDescribed = allEntry.totalAssessed + [...byGroup.values()].reduce((a, b) => a + b, 0);
-      }
     }
 
     return NextResponse.json({ taxa, scoped }, { headers: CACHE_1H });

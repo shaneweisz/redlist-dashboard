@@ -1420,7 +1420,7 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
               // % assessed (vs. the *global* described-species estimate) has no
               // per-country meaning — see SCOPE_HIDDEN_COLUMNS's doc
               // comment — so this is a plain count, not renderBar's bar+percent;
-              // under a realm, a realm's own % where it has one (renderScopedAssessed).
+              // under a realm, the row's % there where it has one (renderScopedAssessed).
               renderScopedAssessed(assessed, realmDescribed, "text-sm md:text-base text-zinc-700 dark:text-zinc-300", isAllRow)
             ) : (
               renderAssessedBar(percentAssessed, assessed, { isAll: isAllRow })

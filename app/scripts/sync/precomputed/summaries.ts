@@ -7,9 +7,7 @@
  *   summaries/country-stats.json: per country, assessed species and outdated;
  *     FAO major fishing areas too, keyed FAO<code> (FAO27).
  *   summaries/realm-stats.json: the same per realm (Terrestrial, Freshwater,
- *     Marine) and for all assessed species: the Realm view's table. For a realm
- *     whose % assessed is shown throughout (REALM_PERCENT_GROUPS: Marine), its
- *     unassessed species too, by the realm CoL's environment gives them.
+ *     Marine) and for all assessed species: the Realm view's table.
  *   summaries/realm-summary.json: assessed (IUCN's realm) and unassessed (CoL's)
  *     species per realm combination and Table 1a group, for the app's realm
  *     taxa table (RealmSummary).
@@ -52,8 +50,8 @@ import { canonicalClassColumnSql, canonicalOrderColumnSql, type NodeFilter } fro
 import { DYNAMIC_DRILLDOWN_ROOTS, nextDynamicRank } from "../../../src/lib/dynamic-taxon";
 import { computeBreakdownEntry, type BreakdownQueryContext } from "../../../src/lib/data/col-breakdown";
 import type { GbifGroupTotals, GbifRecordMode } from "../../../src/lib/gbif-records";
-import { realmStatsFromRow, realmStatsSql, realmUnassessedSql, realmAssessedByGroupSql, realmUnassessedByGroupSql, type RealmSummary } from "../../../src/lib/data/realm-stats";
-import { REALMS, REALM_COVERAGE_CHECKED, realmWholePercentShown } from "../../../src/lib/realms";
+import { realmStatsFromRow, realmStatsSql, realmAssessedByGroupSql, realmUnassessedByGroupSql, type RealmSummary } from "../../../src/lib/data/realm-stats";
+import { REALM_COVERAGE_CHECKED } from "../../../src/lib/realms";
 import { lit, openDuckDB } from "../sql";
 import { output, parquet } from "../paths";
 
@@ -117,11 +115,6 @@ export async function buildSummaries(
   await conn.run(`CREATE OR REPLACE TEMP TABLE assessed_cids AS SELECT DISTINCT col_species_id AS col_id
     FROM ${parquet(inputs.link)} WHERE relation IN ('is', 'split into') AND col_species_id IS NOT NULL`);
   const species = `read_parquet(${lit(`${inputs.species}/**/*.parquet`)}, hive_partitioning=true)`;
-  for (const r of REALMS) {
-    if (!realmWholePercentShown([r])) continue;
-    const [row] = await all(conn, realmUnassessedSql({ species, assessedCids: "assessed_cids", realms: [r], groupBy: "'all'" }));
-    realms[r].unassessed = Number(row?.n ?? 0);
-  }
   await warnOnRealmCoverage(conn, species);
   fs.writeFileSync(output(out.realmStats), JSON.stringify(realms, null, 2) + "\n");
   console.log(`   ${Object.keys(realms).length - 1} realms → ${out.realmStats}`);

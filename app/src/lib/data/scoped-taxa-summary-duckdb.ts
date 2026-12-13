@@ -27,7 +27,7 @@ import { sqlLit } from "@/lib/taxonomy-sql";
 import { outdatedCutoffDate } from "@/lib/outdated";
 import { getDataSyncDate } from "@/lib/data-sync-date";
 import { faoAreaNumber } from "@/lib/fao-areas";
-import { REALMS, realmWholePercentShown, type Realm } from "@/lib/realms";
+import type { Realm } from "@/lib/realms";
 import { realmsWhere, realmStatsSql, realmStatsFromRow, realmUnassessedSql, realmGroupSums, type RealmStats } from "./realm-stats";
 import { filterToSql } from "@/lib/taxonomy-sql";
 import { isSpecialistGroup } from "@/lib/taxonomy-utils";
@@ -104,7 +104,7 @@ export async function realmUnassessedCounts(realms: readonly Realm[], groupBy: s
 
 /**
  * Per Table 1a group, the unassessed species in any of these realms: read from
- * the sync's summaries/realm-unassessed.json, or for a sync from before it,
+ * the sync's summaries/realm-summary.json, or for a sync from before it,
  * counted live (several seconds over R2 when cold). Null with no realms, or
  * when species/ has no realms at all.
  */
@@ -319,12 +319,5 @@ export async function getRealmStats(): Promise<RealmStats> {
   const conn = await getConn();
   const cutoff = outdatedCutoffDate(getDataSyncDate()).toISOString().slice(0, 10);
   const rows = (await conn.runAndReadAll(realmStatsSql(assessedSource(null), outdatedSql(cutoff)))).getRowObjects();
-  const stats = realmStatsFromRow(rows[0]);
-  // As the sync's realm-stats.json: a realm whose % is shown throughout gets its unassessed species.
-  for (const r of REALMS) {
-    if (!realmWholePercentShown([r])) continue;
-    const byGroup = await realmUnassessedByGroup([r]);
-    if (byGroup) stats[r].unassessed = [...byGroup.values()].reduce((a, b) => a + b, 0);
-  }
-  return stats;
+  return realmStatsFromRow(rows[0]);
 }
