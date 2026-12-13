@@ -146,7 +146,7 @@ export function DashboardTaxaSummary({ fullTable = false, onReselect, layoutOver
       realmScope={layoutMode === "realm" ? selectedSystems : placeRealms ?? undefined}
       realmModeContent={layoutMode !== "realm" ? undefined : selectedSystems.size > 0
         ? <RealmChips selected={selectedSystems} onChange={setSelectedSystems} />
-        : <RealmTable selected={selectedSystems} onChange={setSelectedSystems} />}
+        : <RealmTable onChange={setSelectedSystems} />}
       onAssessmentScopeChange={setAssessmentScope}
       onSelectedRow={setSelectedRow}
       onHoverTaxon={hoverTaxon}

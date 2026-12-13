@@ -4,7 +4,7 @@ import { useState, useCallback, useEffect, useRef, useMemo } from "react";
 import { primeFilterBaseline, reportFilterUsage } from "@/lib/analytics/events";
 import { DEFAULT_GBIF_RECORD_MODE, type GbifRecordMode, GBIF_RANGE_KEYS, DEFAULT_GBIF_CHART_KEY, gbifKeyParts, type GbifRangeKey, type GbifRanges } from "@/lib/gbif-records";
 import {
-  parseParams, mergeParamsIntoSearch, clearedFilters, viewSwitchReset, filterKey, scopeAppliesTo, isScopeLayout, SPECIES_SCOPED_RESET,
+  parseParams, mergeParamsIntoSearch, clearedFilters, viewSwitchReset, filterKey, scopeAppliesTo, SPECIES_SCOPED_RESET,
   type FilterState, type ViewMode, type LayoutMode, type DetailTabParam, type MapSortKey, type ExactFilters,
   type SortField, type TriageGroup,
 } from "@/lib/filter-params";
@@ -450,7 +450,7 @@ export function useFilterParams() {
     (opts?: { push?: boolean; keepSubgroups?: boolean }) => change((prev) => ({
       ...prev, ...clearedFilters(),
       ...(opts?.keepSubgroups ? { subgroups: prev.subgroups } : {}),
-      ...(isScopeLayout(prev.originLayout) ? { countries: prev.countries } : {}),
+      ...(prev.originLayout === "country" ? { countries: prev.countries } : {}),
       // A realm a taxon was reached in from the Realm view is where it is too.
       ...(prev.originLayout === "realm" ? { systems: prev.systems } : {}),
     }), !!opts?.push),

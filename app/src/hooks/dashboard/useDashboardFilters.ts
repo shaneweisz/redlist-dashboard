@@ -215,24 +215,16 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
   const handleToggleTaxon = useCallback((taxonId: string, event: React.MouseEvent) => {
     const isMulti = event.metaKey || event.ctrlKey;
 
-    // Clicking a specific taxon row while browsing a scoped bare summary table
-    // (Country view, a selection made, no taxon picked yet — see TaxaSummary's
-    // countryMode rendering) exits to the full charts+species-table view, still
-    // scoped the same way (selectedCountries untouched). Atomic (one history push) via
-    // exitLayoutModeForTaxon, so a single "back" press cleanly restores that view's landing page
-    // instead of layoutMode and taxa unwinding as separate history entries.
-    // The "all" row and multi-select (ctrl/cmd-click) cases fall through to
-    // the general path below instead — rarer, and "all" isn't a real taxon
-    // drill-down (see its own branch just below).
-    if (isScopeLayout(layoutMode) && taxonId !== "all" && !isMulti) {
+    // Any row of a scope view's taxa table (Country or Realm, a pick made — see
+    // TaxaSummary's countryMode rendering), All Species and Cmd/Ctrl-clicks
+    // included, opens it in the full charts+species-table view with the pick
+    // kept as its place (originLayout). Atomic (one history push) via
+    // exitLayoutModeForTaxon, so a single "back" press restores the view. They
+    // used to fall through to setLayoutMode(null) and the general path, which
+    // left a realm as a plain filter under the Realm tab, and (now that
+    // switching tab clears a view's pick) would have lost the countries.
+    if (isScopeLayout(layoutMode)) {
       exitLayoutModeForTaxon(taxonId, layoutMode);
-      return;
-    }
-    if (isScopeLayout(layoutMode)) setLayoutMode(null);
-    // A taxon row under the Realm view's picked realm: that taxon, the realm
-    // (systems=) kept as its filter, in one history entry.
-    if (layoutMode === "realm" && taxonId !== "all" && !isMulti) {
-      exitLayoutModeForTaxon(taxonId, "realm");
       return;
     }
     // The All Species row under the Specialist Groups or Table 1a table:
@@ -309,7 +301,7 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
       setSelectedSubgroups(new Set());
       return new Set([taxonId]);
     });
-  }, [setSelectedTaxa, setSelectedSubgroups, selectedTaxa, selectedSubgroups, isNewAssessments, searchFilter, urlSpecies, clearAllFilters, clearAllFiltersAndTaxa, layoutMode, setLayoutMode, exitLayoutModeForTaxon, originLayout, returnToLayoutMode, fromPopstateRef]);
+  }, [setSelectedTaxa, setSelectedSubgroups, selectedTaxa, selectedSubgroups, isNewAssessments, searchFilter, urlSpecies, clearAllFilters, clearAllFiltersAndTaxa, layoutMode, exitLayoutModeForTaxon, originLayout, returnToLayoutMode, fromPopstateRef]);
 
   // Reset all other filters when taxa selection changes
   const prevTaxaRef = useRef(selectedTaxa);
@@ -360,7 +352,7 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
   /** The countries a taxon is looked at in, when it was reached from the
    *  Country view with them picked: where the reader is (the breadcrumb's
    *  place, the summary's counts), not one of the taxon's filters. */
-  const placeCountries = panesActive && isScopeLayout(originLayout) && selectedCountries.size > 0 ? selectedCountries : null;
+  const placeCountries = panesActive && originLayout === "country" && selectedCountries.size > 0 ? selectedCountries : null;
   // The same for a realm: a taxon reached from the Realm view is looked at in
   // its realm (breadcrumb Realm / Freshwater / taxon), not filtered by it.
   const placeRealms = panesActive && originLayout === "realm" && selectedSystems.size > 0 ? selectedSystems : null;
@@ -580,7 +572,7 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
       // ancestors handle navigation)
       return;
     } else if (layoutMode && isScopeLayout(layoutMode)) {
-      // A sub-group row on the Country view's table: open it in that place,
+      // A sub-group row on a scope view's table (Country, Realm): open it in that place,
       // leaving the view in one step as a top-level row does
       // (exitLayoutModeForTaxon). Setting only the taxa and sub-group left
       // the page on the Country view, showing a broken half-table.

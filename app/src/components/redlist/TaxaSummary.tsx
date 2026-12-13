@@ -19,6 +19,7 @@ import { treeChildrenFromFiles } from "@/lib/tree-children/loader";
 import { DEFAULT_GBIF_RECORD_MODE, type GbifRecordMode } from "@/lib/gbif-records";
 import type { BreakdownEntry } from "@/lib/data/col-breakdown";
 import { HoverNote } from "./HoverNote";
+import { isScopeLayout } from "@/lib/filter-params";
 import { fetchJsonOnce } from "@/lib/fetch-once";
 import { DescribedSourceInfoIcon, DescribedInfoIcon } from "./DescribedInfoIcon";
 
@@ -506,7 +507,7 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
   // have no country dimension there either.
   // A region scope too: its % assessed would divide by the global described count.
   // The Realm view too: no realm is recorded for unassessed species.
-  const scopeStyleColumns = layoutMode === "country" || layoutMode === "realm" || !!assessmentScope || !!countryPart;
+  const scopeStyleColumns = isScopeLayout(layoutMode) || !!assessmentScope || !!countryPart || !!realmPart;
   // # Needs Updating's compact count + small bar is for Country View's narrower
   // table. A region scope keeps the full-width table but hides its other
   // columns, so there the column takes the freed width with the plain table's

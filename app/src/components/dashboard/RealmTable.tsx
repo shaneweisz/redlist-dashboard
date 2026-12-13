@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import { REALM_CHIPS, Spinner } from "@/components/dashboard/parts";
 import { getOutdatedBarColor } from "@/components/redlist/TaxaSummary";
-import { chipSelection } from "@/lib/dashboard/values";
 import { REALMS, type Realm } from "@/lib/realms";
 import { fetchJsonOnce } from "@/lib/fetch-once";
 
@@ -20,12 +19,13 @@ const TH = "px-3 sm:px-4 py-2.5 text-sm font-bold text-zinc-600 dark:text-zinc-3
 /**
  * The Realm view's chooser: assessed species and how many need updating, on
  * land, in freshwater and in the sea. A row picks its realm (the systems=
- * filter), and the taxa table below then counts that realm's species; a
- * click on the picked row clears it, ⌘/Ctrl-click adds a realm. The realms
- * overlap (a species can live in two), so the rows don't sum to all species.
+ * filter), and the view then shows it as a chip over that realm's taxa
+ * table (RealmChips), so this table is only ever shown with nothing picked.
+ * Two realms together are picked with Cmd/Ctrl-click in the breadcrumb's realm
+ * picker or on the Realm filter card. The realms overlap (a species can live
+ * in two), so the rows don't sum to all species.
  */
-export function RealmTable({ selected, onChange }: {
-  selected: ReadonlySet<string>;
+export function RealmTable({ onChange }: {
   onChange: (next: Set<Realm>) => void;
 }) {
   const [stats, setStats] = useState<RealmStats | null>(null);
@@ -58,17 +58,16 @@ export function RealmTable({ selected, onChange }: {
           ) : REALM_CHIPS.map(({ value: realm, icon: Icon, badge }) => {
             const { species, outdated } = stats[realm];
             const pct = species > 0 ? (outdated / species) * 100 : 0;
-            const picked = selected.has(realm);
             return (
-              <tr key={realm} aria-selected={picked}
-                onClick={(e) => onChange(chipSelection(new Set(REALMS.filter((r) => selected.has(r))), realm as Realm, e))}
-                title={picked ? "Show every realm again" : `${realm} species by taxon (⌘/Ctrl-click to add another realm)`}
-                className={`cursor-pointer transition-colors ${picked ? "bg-zinc-100 dark:bg-zinc-800" : "hover:bg-zinc-50 dark:hover:bg-zinc-800/50"}`}>
+              <tr key={realm}
+                onClick={() => onChange(new Set([realm as Realm]))}
+                title={`${realm} species by taxon`}
+                className="cursor-pointer transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-800/50">
                 <td className="px-3 sm:px-4 py-2.5">
                   <span className="inline-flex items-center gap-2 text-sm md:text-base text-zinc-900 dark:text-zinc-100">
                     {/* The realm's icon on its colour, as on its More Filters chip. */}
                     <span className={`inline-flex items-center justify-center w-6 h-6 rounded-full ${badge}`}><Icon aria-hidden className="w-3.5 h-3.5" /></span>
-                    <span className={picked ? "font-semibold" : ""}>{realm}</span>
+                    <span>{realm}</span>
                   </span>
                 </td>
                 <td className="px-3 sm:px-4 py-2.5 text-right text-sm md:text-base tabular-nums text-zinc-700 dark:text-zinc-300">{species.toLocaleString()}</td>
