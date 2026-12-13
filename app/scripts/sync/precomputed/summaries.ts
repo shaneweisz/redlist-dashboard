@@ -10,6 +10,9 @@
  *     Marine) and for all assessed species: the Realm view's table. For a realm
  *     whose % assessed is shown throughout (REALM_PERCENT_GROUPS: Marine), its
  *     unassessed species too, by the realm CoL's environment gives them.
+ *   summaries/realm-summary.json: assessed (IUCN's realm) and unassessed (CoL's)
+ *     species per realm combination and Table 1a group, for the app's realm
+ *     taxa table (RealmSummary).
  *   summaries/table1a-children-summaries.json, ssc-group-children-summaries.json:
  *     for every static tree node with children, one summary per child, with its
  *     CoL breakdown (split on the "ssc-" id prefix: Table 1a's rows and the SSC
@@ -49,7 +52,7 @@ import { canonicalClassColumnSql, canonicalOrderColumnSql, type NodeFilter } fro
 import { DYNAMIC_DRILLDOWN_ROOTS, nextDynamicRank } from "../../../src/lib/dynamic-taxon";
 import { computeBreakdownEntry, type BreakdownQueryContext } from "../../../src/lib/data/col-breakdown";
 import type { GbifGroupTotals, GbifRecordMode } from "../../../src/lib/gbif-records";
-import { realmStatsFromRow, realmStatsSql, realmUnassessedSql } from "../../../src/lib/data/realm-stats";
+import { realmStatsFromRow, realmStatsSql, realmUnassessedSql, realmAssessedByGroupSql, realmUnassessedByGroupSql, type RealmSummary } from "../../../src/lib/data/realm-stats";
 import { REALMS, REALM_COVERAGE_CHECKED, realmWholePercentShown } from "../../../src/lib/realms";
 import { lit, openDuckDB } from "../sql";
 import { output, parquet } from "../paths";
@@ -76,7 +79,7 @@ const all = async (conn: DuckDBConnection, sql: string): Promise<Rows> => (await
 
 export async function buildSummaries(
   inputs: { assessed: string; ne: string; species: string; link: string; specialistGroupSpecies: string },
-  out: { taxaSummary: string; countryStats: string; realmStats: string; table1aChildren: string; sscChildren: string },
+  out: { taxaSummary: string; countryStats: string; realmStats: string; realmSummary: string; table1aChildren: string; sscChildren: string },
 ): Promise<void> {
   const conn = await openDuckDB();
   const cutoff = outdatedCutoffDate().toISOString().slice(0, 10);
@@ -122,6 +125,21 @@ export async function buildSummaries(
   await warnOnRealmCoverage(conn, species);
   fs.writeFileSync(output(out.realmStats), JSON.stringify(realms, null, 2) + "\n");
   console.log(`   ${Object.keys(realms).length - 1} realms → ${out.realmStats}`);
+  // Each realm combination's species per group, assessed and unassessed, so the
+  // app's realm taxa table above the live drill-down is read, not queried.
+  const realmSummary: RealmSummary = { assessed: {}, unassessed: {} };
+  for (const r of await all(conn, realmAssessedByGroupSql("assessed", outdated))) {
+    const g = ((realmSummary.assessed[String(r.systems)] ??= {})[String(r.taxon_group)] ??= { n: 0, outdated: 0, by_category: {} });
+    const cat = (r.category as string) || "DD";
+    g.n += Number(r.n);
+    g.outdated += Number(r.n_outdated);
+    g.by_category[cat] = (g.by_category[cat] ?? 0) + Number(r.n);
+  }
+  for (const r of await all(conn, realmUnassessedByGroupSql(species, "assessed_cids"))) {
+    (realmSummary.unassessed[String(r.systems)] ??= {})[String(r.taxon_group)] = Number(r.n);
+  }
+  fs.writeFileSync(output(out.realmSummary), JSON.stringify(realmSummary) + "\n");
+  console.log(`   realm counts by group → ${out.realmSummary}`);
 
   const children: Record<string, NodeSummary[]> = {};
   const counts = await nodeCounts(conn, outdated);

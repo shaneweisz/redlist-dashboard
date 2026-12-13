@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { realmDescribedFor } from "@/lib/realm-percent";
 import { getTaxaSummary } from "@/lib/data/species-store";
-import { realmUnassessedCounts, getScopedTaxaSummary, liveWhere } from "@/lib/data/scoped-taxa-summary-duckdb";
+import { realmUnassessedByGroup, getScopedTaxaSummary, liveWhere } from "@/lib/data/scoped-taxa-summary-duckdb";
 import { parseRealms, realmWholePercentShown, REALMS_PARAM } from "@/lib/realms";
 import { findNode, getTaxonGroupsForNode } from "@/lib/taxonomy-utils";
 import { getView } from "@/config/taxonomy-views";
@@ -284,8 +284,8 @@ export async function GET(request: NextRequest) {
       // Counted across the realm, as the Realm table's row is, so the two agree:
       // CoL species in no taxon row (the "other" group) are in the realm too.
       if (realmNe && realmWholePercentShown(realmNe)) {
-        const n = (await realmUnassessedCounts(realmNe, "'all'"))?.get("all");
-        if (n != null) allEntry.realmDescribed = allEntry.totalAssessed + n;
+        const byGroup = await realmUnassessedByGroup(realmNe);
+        if (byGroup) allEntry.realmDescribed = allEntry.totalAssessed + [...byGroup.values()].reduce((a, b) => a + b, 0);
       }
     }
 
