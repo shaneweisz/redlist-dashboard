@@ -20,15 +20,17 @@
  * their response as scoped so the client knows to hide those columns rather than
  * render a misleading 0/undefined.
  */
-import { getConn, assessedSource } from "./species-duckdb";
+import { getConn, assessedSource, ensureNeHelpers, parquetUri } from "./species-duckdb";
 import { getTaxaSummary, type TaxaSummaryRow, type NodeSummary } from "./species-store";
 import { NODE_INDEX, staticNodeSql } from "@/lib/taxonomy-utils";
 import { sqlLit } from "@/lib/taxonomy-sql";
 import { outdatedCutoffDate } from "@/lib/outdated";
 import { getDataSyncDate } from "@/lib/data-sync-date";
 import { faoAreaNumber } from "@/lib/fao-areas";
-import { type Realm } from "@/lib/realms";
-import { realmsWhere, realmStatsSql, realmStatsFromRow, type RealmStats } from "./realm-stats";
+import { REALMS, realmWholePercentShown, type Realm } from "@/lib/realms";
+import { realmsWhere, realmStatsSql, realmStatsFromRow, realmUnassessedSql, type RealmStats } from "./realm-stats";
+import { filterToSql } from "@/lib/taxonomy-sql";
+import { isSpecialistGroup } from "@/lib/taxonomy-utils";
 
 export { realmsWhere };
 
@@ -83,6 +85,34 @@ export function outdatedSql(cutoffIso: string): string {
   return `(assessment_date IS NULL OR CAST(assessment_date AS DATE) <= CAST('${cutoffIso}' AS DATE))`;
 }
 
+// Whether species/ carries CoL's realms (`systems`): a sync from before issue
+// #634 doesn't, and then no realm % is shown. Asked once per process.
+let speciesSystemsPromise: Promise<boolean> | null = null;
+function speciesHasSystems(): Promise<boolean> {
+  speciesSystemsPromise ??= getConn()
+    .then((conn) => conn.runAndReadAll(`DESCRIBE SELECT * FROM read_parquet('${parquetUri("species/**/*.parquet")}', hive_partitioning=true)`))
+    .then((r) => r.getRowObjects().some((c) => c.column_name === "systems"))
+    .catch(() => { speciesSystemsPromise = null; return false; });
+  return speciesSystemsPromise;
+}
+
+/**
+ * Unassessed species in these realms (by CoL's environment), per value of
+ * `groupBy` (a species/ column or expression), within `where`: what a realm's
+ * % assessed is counted against (realm-stats.ts's realmUnassessedSql). Null
+ * when there are no realms or species/ predates the column.
+ */
+export async function realmUnassessedCounts(realms: readonly Realm[], groupBy: string, where?: string): Promise<Map<string, number> | null> {
+  if (realms.length === 0 || !(await speciesHasSystems())) return null;
+  const conn = await getConn();
+  await ensureNeHelpers(conn); // ne_assessed_col_ids
+  const rows = (await conn.runAndReadAll(realmUnassessedSql({
+    species: `read_parquet('${parquetUri("species/**/*.parquet")}', hive_partitioning=true)`,
+    assessedCids: "ne_assessed_col_ids", realms, groupBy, where,
+  }))).getRowObjects();
+  return new Map(rows.map((r) => [String(r.k), Number(r.n)]));
+}
+
 /**
  * Scoped equivalent of getTaxaSummary() — one row per Table 1a taxon_group,
  * mirroring precomputed/summaries.ts's pass 1 (a group is its whole CSV file, no
@@ -95,7 +125,7 @@ export function outdatedSql(cutoffIso: string): string {
  * `where` is a scope predicate from scopeWhere() — see its doc comment for why
  * this is safe from double-counting however many countries it covers.
  */
-export async function getScopedTaxaSummary(where: string, region?: string | null): Promise<TaxaSummaryRow[]> {
+export async function getScopedTaxaSummary(where: string, region?: string | null, realmNe?: readonly Realm[]): Promise<TaxaSummaryRow[]> {
   const conn = await getConn();
   const cutoff = outdatedCutoffDate(getDataSyncDate()).toISOString().slice(0, 10);
   // A region scope reads that region's assessments (lib/region-scope.ts).
@@ -132,6 +162,9 @@ export async function getScopedTaxaSummary(where: string, region?: string | null
     row.outdated += Number(r.n_outdated);
     row.by_category[cat] = (row.by_category[cat] ?? 0) + n;
   }
+  // Under a realm alone: each group's unassessed species there, for its % assessed.
+  const unassessed = realmNe ? await realmUnassessedCounts(realmNe, "taxon_group") : null;
+  if (unassessed) for (const row of byGroup.values()) row.realm_ne = unassessed.get(row.table1a_taxon_group) ?? 0;
   return [...byGroup.values()];
 }
 
@@ -144,7 +177,7 @@ export async function getScopedTaxaSummary(where: string, region?: string | null
  *
  * `where` is a scope predicate — see getScopedTaxaSummary's doc comment.
  */
-export async function getScopedChildrenSummaries(where: string, parentNodeId: string, region?: string | null): Promise<NodeSummary[]> {
+export async function getScopedChildrenSummaries(where: string, parentNodeId: string, region?: string | null, realmNe?: readonly Realm[]): Promise<NodeSummary[]> {
   const parent = NODE_INDEX.get(parentNodeId);
   if (!parent?.children?.length) return [];
   const conn = await getConn();
@@ -152,6 +185,14 @@ export async function getScopedChildrenSummaries(where: string, parentNodeId: st
   // A region scope reads that region's assessments (lib/region-scope.ts).
   const assessedFrom = assessedSource(region);
   const children = parent.children;
+  // Under a realm alone: each child's unassessed species there, in one pass (a
+  // node's children are disjoint). Specialist Groups' remits aren't species/ filters.
+  const counted = children.filter((c) => !isSpecialistGroup(c.id));
+  const unassessed = realmNe && counted.length > 0
+    ? await realmUnassessedCounts(realmNe,
+      `CASE ${counted.map((c) => `WHEN (${filterToSql(c.filter, c.id)}) THEN '${c.id.replace(/'/g, "''")}'`).join(" ")} END`,
+      counted.map((c) => `(${filterToSql(c.filter, c.id)})`).join(" OR "))
+    : null;
 
   const summaries: NodeSummary[] = [];
   for (const child of children) {
@@ -185,6 +226,7 @@ export async function getScopedChildrenSummaries(where: string, parentNodeId: st
       outdated,
       gbifNeSpecies: { georeferenced: 0, all: 0 },
       byCategory,
+      realmNe: unassessed && !isSpecialistGroup(child.id) ? unassessed.get(child.id) ?? 0 : undefined,
     });
   }
   return summaries;
@@ -218,5 +260,12 @@ export async function getRealmStats(): Promise<RealmStats> {
   const conn = await getConn();
   const cutoff = outdatedCutoffDate(getDataSyncDate()).toISOString().slice(0, 10);
   const rows = (await conn.runAndReadAll(realmStatsSql(assessedSource(null), outdatedSql(cutoff)))).getRowObjects();
-  return realmStatsFromRow(rows[0]);
+  const stats = realmStatsFromRow(rows[0]);
+  // As the sync's realm-stats.json: a realm whose % is shown throughout gets its unassessed species.
+  for (const r of REALMS) {
+    if (!realmWholePercentShown([r])) continue;
+    const counts = await realmUnassessedCounts([r], "'all'");
+    if (counts) stats[r].unassessed = counts.get("all") ?? 0;
+  }
+  return stats;
 }

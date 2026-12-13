@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { parseRealms, realmsQs } from "@/lib/realms";
+import { parseRealms, realmPercentShown, realmsQs, realmWholePercentShown } from "@/lib/realms";
+import { getTaxonGroupsForNode } from "@/lib/taxonomy-utils";
 
 describe("parseRealms", () => {
   it("keeps known realms in a fixed order and drops the rest", () => {
@@ -20,5 +21,38 @@ describe("realmsQs", () => {
   it("is empty when nothing known is picked", () => {
     expect(realmsQs([])).toBe("");
     expect(realmsQs(["Lava"])).toBe("");
+  });
+});
+
+describe("realm % assessed (issue #634)", () => {
+  it("shows Marine for every group but plants and algae", () => {
+    expect(realmPercentShown(["Marine"], getTaxonGroupsForNode("fishes"))).toBe(true);
+    expect(realmPercentShown(["Marine"], getTaxonGroupsForNode("invertebrates"))).toBe(true);
+    expect(realmPercentShown(["Marine"], ["mushrooms"])).toBe(true);
+    expect(realmPercentShown(["Marine"], getTaxonGroupsForNode("plantae"))).toBe(false);
+    // Fungi & Protists holds the brown algae, which CoL places nowhere.
+    expect(realmPercentShown(["Marine"], getTaxonGroupsForNode("fungi"))).toBe(false);
+  });
+
+  it("shows Freshwater only for fishes, molluscs and crustaceans", () => {
+    expect(realmPercentShown(["Freshwater"], ["fishes"])).toBe(true);
+    expect(realmPercentShown(["Freshwater"], ["molluscs"])).toBe(true);
+    expect(realmPercentShown(["Freshwater"], ["crustaceans"])).toBe(true);
+    expect(realmPercentShown(["Freshwater"], getTaxonGroupsForNode("invertebrates"))).toBe(false);
+    expect(realmPercentShown(["Freshwater"], getTaxonGroupsForNode("mammals"))).toBe(false);
+  });
+
+  it("needs every picked realm to have one, and never shows Terrestrial", () => {
+    expect(realmPercentShown(["Terrestrial"], ["fishes"])).toBe(false);
+    expect(realmPercentShown(["Freshwater", "Marine"], ["fishes"])).toBe(true);
+    expect(realmPercentShown(["Freshwater", "Marine"], ["corals"])).toBe(false);
+    expect(realmPercentShown([], ["fishes"])).toBe(false);
+  });
+
+  it("shows a realm's own % for Marine alone", () => {
+    expect(realmWholePercentShown(["Marine"])).toBe(true);
+    expect(realmWholePercentShown(["Freshwater"])).toBe(false);
+    expect(realmWholePercentShown(["Marine", "Freshwater"])).toBe(false);
+    expect(realmWholePercentShown([])).toBe(false);
   });
 });

@@ -21,3 +21,48 @@ export function realmsQs(selected: Iterable<string>): string {
   const realms = parseRealms([...selected].join(","));
   return realms.length ? `${REALMS_PARAM}=${encodeURIComponent(realms.join(","))}` : "";
 }
+
+/**
+ * Where a realm's % assessed is shown (issue #634). Assessed species have
+ * IUCN's realm; an unassessed one only has the realm the Catalogue of Life's
+ * environment field gives it. CoL records that for nearly every marine animal
+ * and fungus, and for freshwater fishes, molluscs and crustaceans (97–100%),
+ * but for no algae or land plants and few freshwater insects, so there a %
+ * would be counted against far too few species. Everything else in a realm
+ * shows its count alone. A list, not a coverage rule, so it can be said in a
+ * sentence; the sync warns if a listed group's coverage drops.
+ *
+ * `only`: the groups shown; `except`: every group but these. `whole`: the
+ * realm's own % (its All Species row, the Realm table's row) is shown too,
+ * though it includes the groups left out; for Marine they are the algae, whose
+ * few assessed species lift its % by under a point.
+ */
+export const REALM_PERCENT_GROUPS: Partial<Record<Realm, { only?: readonly string[]; except?: readonly string[]; whole: boolean }>> = {
+  Marine: {
+    except: ["flowering_plants", "gymnosperms", "ferns_and_allies", "mosses", "green_algae", "red_algae", "brown_algae", "slime_moulds"],
+    whole: true,
+  },
+  Freshwater: { only: ["fishes", "molluscs", "crustaceans"], whole: false },
+};
+
+/**
+ * The groups the sync checks CoL still places nearly every unassessed species
+ * of (summaries.ts warns below 95%): the listed freshwater ones, and the marine
+ * groups most of Marine's % rests on.
+ */
+export const REALM_COVERAGE_CHECKED = ["fishes", "molluscs", "crustaceans", "corals"] as const;
+
+/** Whether a row whose species are in these Table 1a groups gets a % for these realms (each listed for every group). */
+export function realmPercentShown(realms: readonly Realm[], taxonGroups: readonly string[]): boolean {
+  if (realms.length === 0 || taxonGroups.length === 0) return false;
+  return realms.every((r) => {
+    const rule = REALM_PERCENT_GROUPS[r];
+    if (!rule) return false;
+    return taxonGroups.every((g) => (rule.only ? rule.only.includes(g) : !rule.except?.includes(g)));
+  });
+}
+
+/** Whether these realms' own % (All Species, the Realm table's row) is shown. */
+export function realmWholePercentShown(realms: readonly Realm[]): boolean {
+  return realms.length > 0 && realms.every((r) => REALM_PERCENT_GROUPS[r]?.whole);
+}

@@ -125,6 +125,8 @@ interface TaxonSummary {
   gbifByMode?: Record<GbifRecordMode, Partial<TaxonSummary>>;
   colDescribed?: number;
   colNe?: number;
+  /** Under a realm, where its % assessed is shown (lib/realms.ts): what it is counted against. */
+  realmDescribed?: number;
 }
 
 interface SubGroupSummary {
@@ -140,6 +142,8 @@ interface SubGroupSummary {
   colDescribed?: number;
   colNe?: number;
   colBreakdown?: BreakdownEntry[];
+  /** As TaxonSummary's. */
+  realmDescribed?: number;
 }
 
 export interface SelectedRow {
@@ -274,7 +278,13 @@ const expandToggle = (expandable: boolean, expanded: boolean, onToggle?: () => v
 const OVER_100_ASSESSED_NOTE =
   "More species assessed than Catalogue of Life describes here, due to taxonomic mismatches between the Red List and CoL — often genus transfers, splits or lumps accepted by one source but not yet the other.";
 
-const getAssessedBarColor = (percent: number) =>
+// Under a realm, why only some rows have a % (lib/realms.ts's REALM_PERCENT_GROUPS).
+export const REALM_PERCENT_NOTE =
+  "% of the realm's described species that are assessed. An unassessed species' realm comes from the Catalogue of Life, " +
+  "which records one for nearly all marine life but plants and algae, and for freshwater fishes, molluscs and crustaceans, " +
+  "so only those rows have a %; elsewhere it would count too few species.";
+
+export const getAssessedBarColor = (percent: number) =>
   percent >= 50 ? "#22c55e" : percent >= 20 ? "#eab308" : "#ef4444";
 
 export const getOutdatedBarColor = (percent: number) =>
@@ -508,6 +518,10 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
   // A region scope too: its % assessed would divide by the global described count.
   // The Realm view too: no realm is recorded for unassessed species.
   const scopeStyleColumns = isScopeLayout(layoutMode) || !!assessmentScope || !!countryPart || !!realmPart;
+  // Under a realm, # Red List Assessed takes its bar again for the rows whose %
+  // can be counted (REALM_PERCENT_GROUPS: all of Marine, freshwater fishes,
+  // molluscs and crustaceans); the rest keep their count in the bar's place.
+  const realmBars = scopeStyleColumns && taxa.some((t) => t.realmDescribed != null);
   // # Needs Updating's compact count + small bar is for Country View's narrower
   // table. A region scope keeps the full-width table but hides its other
   // columns, so there the column takes the freed width with the plain table's
@@ -1209,6 +1223,21 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
   const renderAssessedBar = (percent: number, count: number, opts?: { isAll?: boolean; fontWeight?: string }) =>
     renderBar(percent, getAssessedBarColor(percent), opts?.isAll ?? false, count, opts?.fontWeight, true);
 
+  // A scoped row's # Red List Assessed: its plain count, or under a realm with
+  // bars (realmBars) its bar where it has a %, else the count alone in the
+  // bar's count slot, so the column's counts line up with no bar to show.
+  const renderScopedAssessed = (count: number, realmDescribed: number | undefined, plainClass: string, isAll = false) => {
+    if (!realmBars) return <span className={`${plainClass} tabular-nums`}>{count.toLocaleString()}</span>;
+    if (realmDescribed) return renderAssessedBar((count / realmDescribed) * 100, count, { isAll });
+    return (
+      <div className="flex items-center gap-1.5 sm:gap-3 min-w-[150px] sm:min-w-[230px] md:min-w-[250px]">
+        <span className="text-sm md:text-base font-medium tabular-nums text-zinc-700 dark:text-zinc-300 w-[48px] sm:w-[60px] text-right flex-shrink-0">
+          {count.toLocaleString()}
+        </span>
+      </div>
+    );
+  };
+
   // Keeps renderBar's footprint (so the column doesn't resize when the numbers
   // land) but spins in the count's own slot instead of drawing the bar — used in
   // place of renderBar for a breadcrumb/collapsed row whose summary hasn't streamed
@@ -1338,7 +1367,8 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
     isSelected?: boolean,
     available = true,
     isAllRow = false,
-    gbifObs?: { total?: number; gbifNeCount?: number; colDescribed?: number; colNe?: number }
+    gbifObs?: { total?: number; gbifNeCount?: number; colDescribed?: number; colNe?: number },
+    realmDescribed?: number,
   ) => {
     const isAllSelected = isAllRow && selectedTaxa.has("all");
     const rowBg = isAllRow
@@ -1392,14 +1422,15 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
         )}
         {colDescribedCell(gbifObs?.colDescribed)}
         {isVisible("assessed") && (
-          <td className={scopeStyleColumns ? numericTdNoDividerClasses : flexTdClasses}>
+          <td className={scopeStyleColumns && !realmBars ? numericTdNoDividerClasses : flexTdClasses}>
             {!available ? (
               <span className="text-sm md:text-base text-zinc-400">—</span>
             ) : scopeStyleColumns ? (
               // % assessed (vs. the *global* described-species estimate) has no
               // per-country meaning — see SCOPE_HIDDEN_COLUMNS's doc
-              // comment — so this is a plain count, not renderBar's bar+percent.
-              <span className="text-sm md:text-base text-zinc-700 dark:text-zinc-300 tabular-nums">{assessed.toLocaleString()}</span>
+              // comment — so this is a plain count, not renderBar's bar+percent;
+              // under a realm, a realm's own % where it has one (renderScopedAssessed).
+              renderScopedAssessed(assessed, realmDescribed, "text-sm md:text-base text-zinc-700 dark:text-zinc-300", isAllRow)
             ) : (
               renderAssessedBar(percentAssessed, assessed, { isAll: isAllRow })
             )}
@@ -1687,9 +1718,9 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
           )}
           {colDescribedCell(sg.colDescribed)}
           {isVisible("assessed") && (
-            <td className={scopeStyleColumns ? numericTdNoDividerClasses : flexTdClasses}>
+            <td className={scopeStyleColumns && !realmBars ? numericTdNoDividerClasses : flexTdClasses}>
               {scopeStyleColumns ? (
-                <span className="text-sm text-zinc-600 dark:text-zinc-400 tabular-nums">{sg.totalAssessed.toLocaleString()}</span>
+                renderScopedAssessed(sg.totalAssessed, sg.realmDescribed, "text-sm text-zinc-600 dark:text-zinc-400")
               ) : (
                 renderAssessedBar(sgPctAssessed, sg.totalAssessed)
               )}
@@ -1794,11 +1825,11 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
           )}
           {colDescribedCell(taxon.available ? taxon.colDescribed : undefined)}
           {isVisible("assessed") && (
-            <td className={scopeStyleColumns ? numericTdNoDividerClasses : flexTdClasses}>
+            <td className={scopeStyleColumns && !realmBars ? numericTdNoDividerClasses : flexTdClasses}>
               {!taxon.available ? (
                 <span className="text-sm text-zinc-400">—</span>
               ) : scopeStyleColumns ? (
-                <span className="text-sm md:text-base text-zinc-700 dark:text-zinc-300 tabular-nums">{taxon.totalAssessed.toLocaleString()}</span>
+                renderScopedAssessed(taxon.totalAssessed, taxon.realmDescribed, "text-sm md:text-base text-zinc-700 dark:text-zinc-300")
               ) : (
                 renderAssessedBar(taxon.percentAssessed, taxon.totalAssessed)
               )}
@@ -1904,11 +1935,18 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
           <th className={numericThClasses}># Described Species (CoL)</th>
         )}
         {isVisible("assessed") && (
-          <th data-col="assessed" className={scopeStyleColumns ? `${wideOutdated ? centeredThClasses.replace(" w-0", " w-1/2") : centeredThClasses} whitespace-nowrap ${compactOutdated ? "lg:whitespace-normal" : ""} min-w-[80px]` : centeredThClasses}>
+          <th data-col="assessed" className={scopeStyleColumns && !realmBars ? `${wideOutdated ? centeredThClasses.replace(" w-0", " w-1/2") : centeredThClasses} whitespace-nowrap ${compactOutdated ? "lg:whitespace-normal" : ""} min-w-[80px]` : centeredThClasses}>
             {/* In Country View beside the map it may wrap: its numbers are
                 short, and kept on one line the header alone pushed the table
                 wider than its box. On a phone the table scrolls anyway. */}
-            # Red List Assessed
+            {realmBars ? (
+              <span className="inline-flex items-center gap-1">
+                # Red List Assessed
+                <HoverNote note={REALM_PERCENT_NOTE}>
+                  <FaInfoCircle size={11} className="text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300" />
+                </HoverNote>
+              </span>
+            ) : "# Red List Assessed"}
           </th>
         )}
         {isVisible("outdated") && (
@@ -2371,7 +2409,8 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
                 false,
                 true,
                 true,
-                { total: totalGbifObs, gbifNeCount: totalGbifNeSpecies, colDescribed: totalColDescribed, colNe: totalColNe }
+                { total: totalGbifObs, gbifNeCount: totalGbifNeSpecies, colDescribed: totalColDescribed, colNe: totalColNe },
+                taxa.find((t) => t.id === "all")?.realmDescribed,
               )}
 
               {/* Separator - hide when only "All Species" is selected */}

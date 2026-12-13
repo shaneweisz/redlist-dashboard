@@ -18,6 +18,8 @@
  * with no valid live value yet, rather than omitting them (NodeSummary requires
  * numbers).
  */
+import { realmUnassessedCounts } from "./scoped-taxa-summary-duckdb";
+import type { Realm } from "@/lib/realms";
 import { getConn, parquetUri, ensureNeHelpers, assessedSource } from "./species-duckdb";
 import { outdatedSql } from "./scoped-taxa-summary-duckdb";
 import { ensureVernacularNamesLoaded } from "./vernacular-names";
@@ -83,6 +85,8 @@ export async function getLiveRankChildren(
   extraWhere?: string,
   /** A region scope (lib/region-scope.ts): pass extraWhere too ("TRUE"), so the global CoL counts are left out. */
   region?: string | null,
+  /** Under a realm alone: also count each child's unassessed species there (realmUnassessedCounts). */
+  realmNe?: readonly Realm[],
 ): Promise<NodeSummary[]> {
   const parentFilter = isDynamicNodeId(parentId) ? dynamicNodeFilter(parentId) : NODE_INDEX.get(parentId)?.filter;
   if (!parentFilter) return [];
@@ -132,6 +136,8 @@ export async function getLiveRankChildren(
     }
   }
 
+  const realmUnassessed = realmNe ? await realmUnassessedCounts(realmNe, rankCol, parentWhere) : null;
+
   const parsed = isDynamicNodeId(parentId) ? parseDynamicNodeId(parentId) : null;
   const rootId = parsed ? parsed.rootId : parentId;
   const parentSegments = parsed ? parsed.segments : [];
@@ -152,6 +158,7 @@ export async function getLiveRankChildren(
       byCategory: acc.byCategory,
       colDescribed: col?.colDescribed,
       colNe: col?.colNe,
+      realmNe: realmUnassessed ? realmUnassessed.get(value) ?? 0 : undefined,
     });
   }
   out.sort((a, b) => b.totalAssessed - a.totalAssessed || a.name.localeCompare(b.name));

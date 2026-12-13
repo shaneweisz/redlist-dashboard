@@ -7,7 +7,9 @@
  *   summaries/country-stats.json: per country, assessed species and outdated;
  *     FAO major fishing areas too, keyed FAO<code> (FAO27).
  *   summaries/realm-stats.json: the same per realm (Terrestrial, Freshwater,
- *     Marine) and for all assessed species: the Realm view's table.
+ *     Marine) and for all assessed species: the Realm view's table. For a realm
+ *     whose % assessed is shown throughout (REALM_PERCENT_GROUPS: Marine), its
+ *     unassessed species too, by the realm CoL's environment gives them.
  *   summaries/table1a-children-summaries.json, ssc-group-children-summaries.json:
  *     for every static tree node with children, one summary per child, with its
  *     CoL breakdown (split on the "ssc-" id prefix: Table 1a's rows and the SSC
@@ -47,7 +49,8 @@ import { canonicalClassColumnSql, canonicalOrderColumnSql, type NodeFilter } fro
 import { DYNAMIC_DRILLDOWN_ROOTS, nextDynamicRank } from "../../../src/lib/dynamic-taxon";
 import { computeBreakdownEntry, type BreakdownQueryContext } from "../../../src/lib/data/col-breakdown";
 import type { GbifGroupTotals, GbifRecordMode } from "../../../src/lib/gbif-records";
-import { realmStatsFromRow, realmStatsSql } from "../../../src/lib/data/realm-stats";
+import { realmStatsFromRow, realmStatsSql, realmUnassessedSql } from "../../../src/lib/data/realm-stats";
+import { REALMS, REALM_COVERAGE_CHECKED, realmWholePercentShown } from "../../../src/lib/realms";
 import { lit, openDuckDB } from "../sql";
 import { output, parquet } from "../paths";
 
@@ -106,6 +109,17 @@ export async function buildSummaries(
   console.log(`   ${Object.keys(countries).length} countries and FAO areas → ${out.countryStats}`);
 
   const realms = realmStatsFromRow((await all(conn, realmStatsSql("assessed", outdated)))[0]);
+  // The CoL species an assessed species counts whole: what keeps a species off
+  // the NE list (ne.sql's rule, and the live app's ne_assessed_col_ids).
+  await conn.run(`CREATE OR REPLACE TEMP TABLE assessed_cids AS SELECT DISTINCT col_species_id AS col_id
+    FROM ${parquet(inputs.link)} WHERE relation IN ('is', 'split into') AND col_species_id IS NOT NULL`);
+  const species = `read_parquet(${lit(`${inputs.species}/**/*.parquet`)}, hive_partitioning=true)`;
+  for (const r of REALMS) {
+    if (!realmWholePercentShown([r])) continue;
+    const [row] = await all(conn, realmUnassessedSql({ species, assessedCids: "assessed_cids", realms: [r], groupBy: "'all'" }));
+    realms[r].unassessed = Number(row?.n ?? 0);
+  }
+  await warnOnRealmCoverage(conn, species);
   fs.writeFileSync(output(out.realmStats), JSON.stringify(realms, null, 2) + "\n");
   console.log(`   ${Object.keys(realms).length - 1} realms → ${out.realmStats}`);
 
@@ -282,6 +296,25 @@ async function attachColCounts(
         breakdown.push(await computeBreakdownEntry(ctx, name, narrowed, node.id));
       }
       child.colBreakdown = breakdown;
+    }
+  }
+}
+
+/**
+ * Warn when CoL stops placing nearly every unassessed species of a group a
+ * realm's % assessed rests on (REALM_COVERAGE_CHECKED): its % would then be
+ * counted against too few species, and the group should come off the list.
+ */
+async function warnOnRealmCoverage(conn: DuckDBConnection, species: string): Promise<void> {
+  for (const r of await all(conn, `
+    SELECT taxon_group, count(*) AS n, count(*) FILTER (systems IS NOT NULL) AS placed FROM ${species}
+    WHERE described AND col_id NOT IN (SELECT col_id FROM assessed_cids)
+      AND taxon_group IN (${REALM_COVERAGE_CHECKED.map(lit).join(", ")})
+    GROUP BY 1 ORDER BY 1`)) {
+    const pct = (100 * Number(r.placed)) / Math.max(1, Number(r.n));
+    if (pct < 95) {
+      console.warn(`   ⚠ CoL gives a realm for only ${pct.toFixed(1)}% of unassessed ${String(r.taxon_group)}: ` +
+        "its realm % assessed (lib/realms.ts's REALM_PERCENT_GROUPS) is counted against too few species");
     }
   }
 }

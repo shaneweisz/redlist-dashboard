@@ -9,7 +9,12 @@
 import { REALMS, type Realm } from "@/lib/realms";
 import { sqlLit } from "@/lib/taxonomy-sql";
 
-export type RealmStats = Record<Realm | "all", { species: number; outdated: number }>;
+/**
+ * Per realm: assessed species, how many are outdated, and, for a realm whose %
+ * assessed is shown for all its groups (REALM_PERCENT_GROUPS: Marine), its
+ * unassessed species by CoL's environment.
+ */
+export type RealmStats = Record<Realm | "all", { species: number; outdated: number; unassessed?: number }>;
 
 /** Species in any of these realms (the `systems` column, ';'-separated), or null for none. */
 export function realmsWhere(realms: readonly Realm[]): string | null {
@@ -31,4 +36,19 @@ export function realmStatsSql(source: string, outdated: string): string {
 /** realmStatsSql's row, shaped. */
 export function realmStatsFromRow(row: Record<string, unknown> | undefined): RealmStats {
   return Object.fromEntries(KEYS.map((k) => [k, { species: Number(row?.[k] ?? 0), outdated: Number(row?.[`${k}_outdated`] ?? 0) }])) as RealmStats;
+}
+
+/**
+ * Unassessed (Not Evaluated) described species in any of these realms, by the
+ * realms CoL's environment gives them (species/'s `systems`), grouped by
+ * `groupBy`: what a realm's % assessed is counted against, beside its assessed
+ * species (by IUCN's realm). `species` is species/ as a table expression,
+ * `assessedCids` the CoL species an assessed species counts whole (the NE
+ * rule: ne.sql, ne_assessed_col_ids), `where` narrows to a node.
+ */
+export function realmUnassessedSql(opts: { species: string; assessedCids: string; realms: readonly Realm[]; groupBy: string; where?: string }): string {
+  return `SELECT ${opts.groupBy} AS k, count(*)::INT AS n FROM ${opts.species}
+    WHERE described AND col_id NOT IN (SELECT col_id FROM ${opts.assessedCids})
+      AND ${realmsWhere(opts.realms) ?? "FALSE"}${opts.where ? ` AND (${opts.where})` : ""}
+    GROUP BY 1`;
 }

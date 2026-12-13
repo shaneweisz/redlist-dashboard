@@ -2,11 +2,13 @@
 
 import { useEffect, useState } from "react";
 import { REALM_CHIPS, Spinner } from "@/components/dashboard/parts";
-import { getOutdatedBarColor } from "@/components/redlist/TaxaSummary";
+import { getAssessedBarColor, getOutdatedBarColor, REALM_PERCENT_NOTE } from "@/components/redlist/TaxaSummary";
+import { HoverNote } from "@/components/redlist/HoverNote";
+import { FaInfoCircle } from "react-icons/fa";
 import { REALMS, type Realm } from "@/lib/realms";
 import { fetchJsonOnce } from "@/lib/fetch-once";
 
-type RealmStats = Record<Realm | "all", { species: number; outdated: number }>;
+import type { RealmStats } from "@/lib/data/realm-stats";
 
 // Fetched once per page (and warmed by usePrefetchViews): the rows are global (all assessed species).
 export function loadRealmStats(): Promise<RealmStats> {
@@ -23,7 +25,10 @@ const TH = "px-3 sm:px-4 py-2.5 text-sm font-bold text-zinc-600 dark:text-zinc-3
  * table (RealmChips), so this table is only ever shown with nothing picked.
  * Two realms together are picked with Cmd/Ctrl-click in the breadcrumb's realm
  * picker or on the Realm filter card. The realms overlap (a species can live
- * in two), so the rows don't sum to all species.
+ * in two), so the rows don't sum to all species. A realm whose % assessed
+ * holds for all its species (lib/realms.ts's REALM_PERCENT_GROUPS: Marine)
+ * shows it, against its assessed and CoL's unassessed species; the others
+ * show their count alone, lined up with it.
  */
 export function RealmTable({ onChange }: {
   onChange: (next: Set<Realm>) => void;
@@ -43,7 +48,16 @@ export function RealmTable({ onChange }: {
         <thead className="bg-zinc-50 dark:bg-zinc-800/50 border-b border-zinc-200 dark:border-zinc-800">
           <tr>
             <th className={`${TH} text-left`}>Realm</th>
-            <th className={`${TH} text-right`}># Red List Assessed</th>
+            <th className={`${TH} text-right`}>
+              <span className="inline-flex items-center gap-1">
+                # Red List Assessed
+                {stats && REALMS.some((r) => stats[r].unassessed != null) && (
+                  <HoverNote note={REALM_PERCENT_NOTE}>
+                    <FaInfoCircle size={11} className="text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300" />
+                  </HoverNote>
+                )}
+              </span>
+            </th>
             <th className={`${TH} text-right whitespace-nowrap`}># Needs Updating<span className="max-sm:hidden"> (10+ yrs old)</span></th>
           </tr>
         </thead>
@@ -56,8 +70,9 @@ export function RealmTable({ onChange }: {
           ) : !stats ? (
             <tr><td colSpan={3} className="py-8"><div className="flex justify-center"><Spinner className="h-6 w-6" /></div></td></tr>
           ) : REALM_CHIPS.map(({ value: realm, icon: Icon, badge }) => {
-            const { species, outdated } = stats[realm];
+            const { species, outdated, unassessed } = stats[realm];
             const pct = species > 0 ? (outdated / species) * 100 : 0;
+            const assessedPct = unassessed != null && species + unassessed > 0 ? (species / (species + unassessed)) * 100 : null;
             return (
               <tr key={realm}
                 onClick={() => onChange(new Set([realm as Realm]))}
@@ -70,7 +85,17 @@ export function RealmTable({ onChange }: {
                     <span>{realm}</span>
                   </span>
                 </td>
-                <td className="px-3 sm:px-4 py-2.5 text-right text-sm md:text-base tabular-nums text-zinc-700 dark:text-zinc-300">{species.toLocaleString()}</td>
+                <td className="px-3 sm:px-4 py-2.5">
+                  <div className="flex items-center justify-end gap-2">
+                    <span className="text-sm md:text-base tabular-nums text-zinc-700 dark:text-zinc-300">{species.toLocaleString()}</span>
+                    {/* The bar's space is kept on a row without one, so the counts line up. */}
+                    <div className={`w-20 h-2 rounded-full bg-zinc-200 dark:bg-zinc-700 overflow-hidden flex-shrink-0 ${assessedPct == null ? "invisible" : ""}`}
+                      title={assessedPct == null ? undefined : `${species.toLocaleString()} of ${(species + (unassessed ?? 0)).toLocaleString()} described ${realm.toLowerCase()} species: the unassessed by the Catalogue of Life's environment`}>
+                      <div className="h-full rounded-full" style={{ width: `${Math.min(100, assessedPct ?? 0)}%`, backgroundColor: getAssessedBarColor(assessedPct ?? 0) }} />
+                    </div>
+                    <span className="text-sm md:text-base text-zinc-700 dark:text-zinc-300 tabular-nums w-12 text-right flex-shrink-0">{assessedPct == null ? "" : `${assessedPct.toFixed(1)}%`}</span>
+                  </div>
+                </td>
                 <td className="px-3 sm:px-4 py-2.5">
                   <div className="flex items-center justify-end gap-2">
                     <span className="text-sm md:text-base tabular-nums text-zinc-700 dark:text-zinc-300">{outdated.toLocaleString()}</span>

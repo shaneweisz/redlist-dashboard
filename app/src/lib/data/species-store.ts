@@ -81,6 +81,8 @@ export interface TaxaSummaryRow {
   gbif: Record<GbifRecordMode, GbifGroupTotals>;
   col_described?: number; // CoL extant universe in this group (#271)
   col_ne?: number;        // CoL universe not yet IUCN-assessed
+  /** Under a realm: its unassessed species by CoL's environment (realmUnassessedCounts). */
+  realm_ne?: number;
 }
 
 // =============================================================================
@@ -447,6 +449,13 @@ export interface NodeSummary {
   // artifacts weren't present at build time.
   colDescribed?: number;
   colNe?: number;
+  /** Under a realm: its unassessed species by CoL's environment (realmUnassessedCounts). */
+  realmNe?: number;
+  /**
+   * Under a realm whose % assessed is shown for this node (lib/realms.ts):
+   * its assessed species there plus realmNe, what the % is counted against.
+   */
+  realmDescribed?: number;
   // Per-name breakdown of colDescribed/colNe, for every name in the node's primary
   // include dimension (e.g. Pinniped SG's families [otariidae, phocidae, odobenidae],
   // or a single-name dimension like Primate SG's [primates]) — each entry's count/
