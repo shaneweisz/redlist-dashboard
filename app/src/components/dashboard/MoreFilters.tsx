@@ -236,11 +236,10 @@ export function MoreFilters({ rows = false }: { rows?: boolean } = {}) {
             is (assessed-only: an NE row has no Red List name to match). */}
         <div className={`grid grid-cols-1 ${rows ? COMPACT_ROW[2] : ""} gap-2`}>
           <GbifMatchCard />
+          {/* What the assessors wrote: a threat with no code, a habitat named
+              the way a field biologist names it, a place. */}
+          <AssessmentTextCard />
         </div>
-
-        {/* What the assessors wrote: a threat with no code, a habitat named
-            the way a field biologist names it, a place. */}
-        <AssessmentTextCard />
 
     </>
   );
