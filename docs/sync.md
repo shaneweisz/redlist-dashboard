@@ -220,7 +220,7 @@ Once the sync has moved to the new XR, also regenerate the group root keys the w
 2. Retype `TABLE_1A`, `TOTAL_EXPECTED` and `TABLE_1A_RELEASE` in `scripts/__tests__/validate-table1a.test.ts` from the new Table 1a; it fails until they match, in CI as soon as the release is bumped and in the sync's checks against the data.
 3. Update the described-species estimates on the taxonomy tree's nodes (`src/config/taxonomy-groups.ts`, `taxonomy-tree.ts`) from the same table.
 4. Run the sync and read the comparison: this month it is mostly the Red List.
-5. Rebuild and upload the narratives (`npm run build-narratives`, `npm run upload-narratives-to-r2`) and bump `NARRATIVE_RELEASE` (`src/lib/redlist/narrative-release.ts`) in the same PR.
+5. Bump `NARRATIVE_RELEASE` (`src/lib/redlist/narrative-release.ts`), then rebuild and upload the narratives (`npm run build-narratives`, `npm run upload-narratives-to-r2`), in the same PR. The build writes to `data/narratives/<release>/`, the folder the dev server reads; files from an earlier release, left in `data/narratives/`, are ignored rather than searched.
 6. Upload the range maps of the release's new assessments (below).
 
 **Range maps for a release.** Maps live in the `dashboard-maps` bucket under `iucn-range-maps/<assessment id>.json`, and the uploader skips ids already there, so a release only needs the maps of assessments new since the last upload (for 2026-2, 11,543 of 153,584). The usual local restore has no geometry, and the dump's `assessment_ranges` is about 150 GB restored, so restore only the rows those assessments need, into a PostGIS container. From `app/`:

@@ -9,6 +9,7 @@
 
 import * as fs from "fs";
 import * as path from "path";
+import { NARRATIVE_RELEASE } from "../../src/lib/redlist/narrative-release";
 
 // =============================================================================
 // ENV LOADING
@@ -131,5 +132,9 @@ export async function mapConcurrent<T, R>(
  * own output (PIPELINE_DATA_DIR). Laid out as src/lib/data/sync-layout.ts says.
  */
 export const DATA_DIR = process.env.PIPELINE_DATA_DIR ?? path.join(__dirname, "..", "..", "data", "sync");
-/** The searchable narratives, built per Red List release (scripts/narratives/). */
-export const NARRATIVES_DIR = path.join(__dirname, "..", "..", "data", "narratives");
+/**
+ * The searchable narratives, built per Red List release (scripts/narratives/):
+ * NARRATIVE_RELEASE's own folder, so an earlier release's files left on disk
+ * are never searched in its place (src/lib/data/narratives-duckdb.ts).
+ */
+export const NARRATIVES_DIR = path.join(__dirname, "..", "..", "data", "narratives", NARRATIVE_RELEASE);
