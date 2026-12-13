@@ -15,9 +15,10 @@
  * …in the same PR.
 
  */
-// -v2: a rebuild of 2026-2, adding the regional assessments (R2 keeps what it
-// is given, so a rebuild cannot replace the files already published).
-export const NARRATIVE_RELEASE = "2026-2-v2";
+// -v3: a rebuild of 2026-2, adding the regional assessments (R2 keeps what it
+// is given, so a rebuild cannot replace the files already published; -v2 was
+// an earlier build that kept only one of an assessment's documentation rows).
+export const NARRATIVE_RELEASE = "2026-2-v3";
 
 /** Where a narrative parquet lives in the data bucket, for this release. */
 export function narrativeKey(name: string): string {
