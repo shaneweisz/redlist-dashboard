@@ -16,7 +16,7 @@ import { SKIP_TEXT } from "@/lib/dashboard/values";
 const EXAMPLES: [string, string][] = [
   ['"known only from the type locality"', "those words together, in that order (small words like \"from the\" or \"from its\" can differ)"],
   ["rediscover*", "rediscover, rediscovered, rediscovery: species found again"],
-  ['"wind farm" OR "wind turbines"', "either phrase"],
+  ['roadkill OR "road kill"', "either spelling"],
   ['"climate change" AND drought', "both, anywhere in the assessment (AND can be left out)"],
   ['"severely fragmented" NOT "not severely fragmented"', "the first phrase, leaving out assessments that say the second"],
 ];
