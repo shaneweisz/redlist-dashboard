@@ -9,16 +9,13 @@ import { SKIP_TEXT } from "@/lib/dashboard/values";
 
 /**
  * Searches an assessor might run (lib/redlist/narrative-query.ts has the
- * language): precedents for criteria wording and for threats the threat
- * classification captures poorly, and lost species found again; between them
- * every convention, simplest first (a phrase, a star, OR, AND, then NOT).
+ * language): precedents for criteria wording, threats, and lost species found
+ * again; between them every convention, simplest first (a phrase, a star, OR,
+ * AND, then NOT).
  */
 const EXAMPLES: [string, string][] = [
-  ['"generation length"', "how other assessments set out generation length"],
-  ['"one location"', "assessments that argue a single location"],
   ['"known only from the type locality"', "those words together, in that order (small words like \"from the\" or \"from its\" can differ)"],
   ["rediscover*", "rediscover, rediscovered, rediscovery: species found again"],
-  ['roadkill OR "road kill"', "either spelling"],
   ['"wind farm" OR "wind turbines"', "either phrase"],
   ['"climate change" AND drought', "both, anywhere in the assessment (AND can be left out)"],
   ['"severely fragmented" NOT "not severely fragmented"', "the first phrase, leaving out assessments that say the second"],
