@@ -863,13 +863,15 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
             colBreakdown: sg.colBreakdown,
             parentTaxon: section.parentTaxon,
           }));
-          // Biggest backlog first: by # needs updating, then # assessed. The
-          // remainder/catch-all row is pinned to the bottom regardless of its
-          // own count — it reads as an appendix, not one of the named groups.
+          // Largest first, by # assessed: the column a reader sees the order in,
+          // and steady as reassessments land (by # needs updating, one stale bird
+          // put Stork above Raptor). The remainder/catch-all row is pinned to the
+          // bottom regardless of its own count — it reads as an appendix, not one
+          // of the named groups.
           rows.sort((a, b) => {
             if (a.group === section.catchAllId) return 1;
             if (b.group === section.catchAllId) return -1;
-            return b.outdated - a.outdated || b.totalAssessed - a.totalAssessed;
+            return b.totalAssessed - a.totalAssessed || b.outdated - a.outdated;
           });
           return [{ title: section.title, rows, catchAllId: section.catchAllId }];
         })
