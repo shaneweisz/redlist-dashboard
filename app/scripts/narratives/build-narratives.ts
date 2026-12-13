@@ -131,10 +131,19 @@ export async function run(): Promise<void> {
     ),
     universe AS (
       SELECT id, string_agg(DISTINCT scope, '|' ORDER BY scope) AS scopes FROM in_scope GROUP BY id
+    ),
+    -- A few assessments have two documentation rows (five current ones:
+    -- four identical, one an edited copy). Each field is the distinct texts
+    -- joined, as the sync joins the taxonomic notes, so every word the
+    -- assessment shows is searchable and none is counted twice.
+    docs AS (
+      SELECT assessment_id,
+        ${NARRATIVE_FIELDS.map((f) => { const c = f === "range" ? '"range"' : f; return `string_agg(DISTINCT ${c}, E'\\n\\n') AS ${c}`; }).join(",\n        ")}
+      FROM assessment_documentations
+      WHERE assessment_id IN (SELECT id FROM universe)
+      GROUP BY assessment_id
     )
-    -- One documentation row per assessment: a few have two (275869011), and
-    -- both would be indexed, doubling every word's count.
-    SELECT DISTINCT ON (a.id)
+    SELECT
       a.id            AS assessment_id,
       t.sis_id        AS sis_taxon_id,
       t.scientific_name,
@@ -143,8 +152,8 @@ export async function run(): Promise<void> {
     FROM universe u
     JOIN assessments a ON a.id = u.id
     JOIN current_taxon t ON t.id = a.taxon_id
-    JOIN assessment_documentations d ON d.assessment_id = a.id
-    ORDER BY a.id, d.id
+    JOIN docs d ON d.assessment_id = a.id
+    ORDER BY a.id
   `;
 
   // Streamed rather than collected: the result set is ~470 MB of text, and
