@@ -730,9 +730,9 @@ describe("SSC Specialist Groups tree (reptiles)", () => {
 describe("SSC Specialist Groups tree (fishes)", () => {
   const sscFishNode = findNode("ssc-fish-groups");
 
-  it("ssc-fish-groups exists, is not part of the default view, and has 10 children (9 pilot groups + remainder)", async () => {
+  it("ssc-fish-groups exists, is not part of the default view, and has 11 children (10 groups + remainder)", async () => {
     expect(sscFishNode).toBeDefined();
-    expect(sscFishNode?.children?.length).toBe(10);
+    expect(sscFishNode?.children?.length).toBe(11);
     expect(TAXONOMY_VIEWS.default.roots).not.toContain("ssc-fish-groups");
   });
 
@@ -764,10 +764,21 @@ describe("SSC Specialist Groups tree (fishes)", () => {
     expect(await holds(carp, "ssc-other-fish")).toBe(true);
   });
 
-  it("ssc-other-fish also catches marine gobies etc. despite the Freshwater Fish SG's own remit claiming 'all freshwater fishes' — that group is deliberately not built (habitat data unavailable for unassessed species)", async () => {
-    const goby = { class_name: "Actinopterygii", order_name: "Gobiiformes", family: "Gobiidae", scientific_name: "Gobius niger", taxon_group: "fishes" };
-    expect(await holds(goby, "ssc-other-fish")).toBe(true);
+  it("ssc-other-fish also catches freshwater fishes the Freshwater Fish SG would claim — that group is deliberately not built (habitat data unavailable for unassessed species)", async () => {
+    const tetra = { class_name: "Actinopterygii", order_name: "Characiformes", family: "Characidae", scientific_name: "Paracheirodon innesi", taxon_group: "fishes" };
+    expect(await holds(tetra, "ssc-other-fish")).toBe(true);
     expect(findNode("ssc-freshwater-fish")).toBeUndefined();
+  });
+
+  it("Goby and Blenny SG holds gobies and blennies by family, whichever order a record files them under, but not clingfishes", async () => {
+    const goby = { class_name: "Actinopterygii", order_name: "Gobiiformes", family: "Gobiidae", scientific_name: "Gobius niger", taxon_group: "fishes" };
+    const blenny = { class_name: "Actinopterygii", order_name: "Perciformes", family: "Blenniidae", scientific_name: "Parablennius gattorugine", taxon_group: "fishes" };
+    const clingfish = { class_name: "Actinopterygii", order_name: "Gobiesociformes", family: "Gobiesocidae", scientific_name: "Lepadogaster lepadogaster", taxon_group: "fishes" };
+    expect(await holds(goby, "ssc-goby-blenny")).toBe(true);
+    expect(await holds(blenny, "ssc-goby-blenny")).toBe(true);
+    expect(await holds(goby, "ssc-other-fish")).toBe(false);
+    expect(await holds(clingfish, "ssc-goby-blenny")).toBe(false);
+    expect(await holds(clingfish, "ssc-other-fish")).toBe(true);
   });
 
   it("Shark SG matches by class (Chondrichthyes), covering sharks, rays, skates, AND chimaeras", async () => {
@@ -874,9 +885,9 @@ describe("SSC Specialist Groups tree (fishes)", () => {
 describe("SSC Specialist Groups tree (invertebrates)", () => {
   const sscInvertNode = findNode("ssc-invertebrate-groups");
 
-  it("ssc-invertebrate-groups exists, is not part of the default view, and has 18 children (17 pilot groups + remainder)", async () => {
+  it("ssc-invertebrate-groups exists, is not part of the default view, and has 21 children (20 groups + remainder)", async () => {
     expect(sscInvertNode).toBeDefined();
-    expect(sscInvertNode?.children?.length).toBe(18);
+    expect(sscInvertNode?.children?.length).toBe(21);
     expect(TAXONOMY_VIEWS.default.roots).not.toContain("ssc-invertebrate-groups");
   });
 
@@ -934,18 +945,21 @@ describe("SSC Specialist Groups tree (invertebrates)", () => {
     const seaStar = { class_name: "Asteroidea", order_name: "Valvatida", family: "Oreasteridae", scientific_name: "Culcita novaeguineae", taxon_group: "other_invertebrates" };
     expect(await holds(seaCucumber, "ssc-sea-cucumber")).toBe(true);
     expect(await holds(seaStar, "ssc-sea-cucumber")).toBe(false);
-    expect(await holds(seaStar, "ssc-other-invertebrates")).toBe(true);
+    expect(await holds(seaStar, "ssc-marine-star")).toBe(true);
+    expect(await holds(seaStar, "ssc-other-invertebrates")).toBe(false);
+    const seaUrchin = { class_name: "Echinoidea", order_name: "Camarodonta", family: "Echinidae", scientific_name: "Echinus esculentus", taxon_group: "other_invertebrates" };
+    expect(await holds(seaUrchin, "ssc-marine-star")).toBe(false);
+    expect(await holds(seaUrchin, "ssc-other-invertebrates")).toBe(true);
   });
 
   it("ssc-other-invertebrates catches genuinely uncovered species, including ones that would belong to the excluded habitat-based RLAs in reality", async () => {
     // Would belong to Cave Invertebrate SG / TIRLA / MIRLA in reality, but those
     // are deliberately not built (see the exclusion note in taxonomy-tree.ts).
     const trueBug = { class_name: "Insecta", order_name: "Hemiptera", family: "Cicadidae", scientific_name: "Magicicada septendecim", taxon_group: "true_bugs" };
-    const mite = { class_name: "Arachnida", order_name: "Sarcoptiformes", family: "Oribatidae", scientific_name: "Oribatula tibialis", taxon_group: "arachnids" };
     const seaAnemone = { class_name: "Anthozoa", order_name: "Actiniaria", family: "Actiniidae", scientific_name: "Actinia equina", taxon_group: "corals" };
     const marineCrab = { class_name: "Malacostraca", order_name: "Decapoda", family: "Portunidae", scientific_name: "Callinectes sapidus", taxon_group: "crustaceans" };
     const velvetWorm = { class_name: "Chilopoda", order_name: "Onychophora", family: "Peripatidae", scientific_name: "Epiperipatus biolleyi", taxon_group: "velvet_worms" };
-    for (const row of [trueBug, mite, seaAnemone, marineCrab, velvetWorm]) {
+    for (const row of [trueBug, seaAnemone, marineCrab, velvetWorm]) {
       expect(await holds(row, "ssc-other-invertebrates"), row.scientific_name).toBe(true);
     }
   });
@@ -969,6 +983,8 @@ describe("SSC Specialist Groups tree (invertebrates)", () => {
     expect(await holds(harvestman, "ssc-spider-scorpion")).toBe(false);
     expect(await holds(mite, "ssc-spider-scorpion")).toBe(false);
     expect(await holds(harvestman, "ssc-other-invertebrates")).toBe(true);
+    expect(await holds(mite, "ssc-mite")).toBe(true);
+    expect(await holds(mite, "ssc-other-invertebrates")).toBe(false);
   });
 
   it("Butterfly SG covers Papilionoidea (6 families) + Hedylidae + Saturniidae, but not other moth families despite the group's own broader 'butterflies and moths' mission", async () => {
@@ -1075,9 +1091,9 @@ describe("SSC Specialist Groups tree (invertebrates)", () => {
 describe("SSC Specialist Groups tree (plants)", () => {
   const sscPlantNode = findNode("ssc-plant-groups");
 
-  it("ssc-plant-groups exists, is not part of the default view, and has 9 children (8 pilot groups + remainder)", async () => {
+  it("ssc-plant-groups exists, is not part of the default view, and has 10 children (9 groups + remainder)", async () => {
     expect(sscPlantNode).toBeDefined();
-    expect(sscPlantNode?.children?.length).toBe(9);
+    expect(sscPlantNode?.children?.length).toBe(10);
     expect(TAXONOMY_VIEWS.default.roots).not.toContain("ssc-plant-groups");
   });
 
@@ -1234,19 +1250,23 @@ describe("SSC Specialist Groups tree (fungi)", () => {
     expect(await holds(caterpillarFungus, "ssc-other-fungi")).toBe(true);
   });
 
-  it("Chytrid, Zygomycete, Downy Mildew and Slime Mould SG's filter is well-formed even though it currently matches nothing in our data", async () => {
-    const chytridNode = findNode("ssc-chytrid-zygomycete-downy-mildew-myxomycete");
-    expect(chytridNode).toBeDefined();
-    expect(chytridNode?.filter.classNames).toEqual(["chytridiomycetes", "mucoromycetes", "zoopagomycetes", "oomycetes", "myxomycetes"]);
-    const hypotheticalChytrid = { class_name: "Chytridiomycetes", order_name: "Chytridiales", family: "Chytridiaceae", scientific_name: "Chytridium olla", taxon_group: "mushrooms" };
-    expect(await holds(hypotheticalChytrid, "ssc-chytrid-zygomycete-downy-mildew-myxomycete")).toBe(true);
-    expect(await holds(hypotheticalChytrid, "ssc-other-fungi")).toBe(false);
+  it("Slime Molds SG (the former Chytrid, Zygomycete, Downy Mildew and Myxomycete SG) holds chytrids, zygomycetes and the slime moulds", async () => {
+    const SM = "ssc-chytrid-zygomycete-downy-mildew-myxomycete";
+    const chytrid = { class_name: "Chytridiomycetes", order_name: "Chytridiales", family: "Chytridiaceae", scientific_name: "Chytridium olla", taxon_group: "mushrooms" };
+    const zygomycete = { class_name: "Mortierellomycetes", order_name: "Mortierellales", family: "Mortierellaceae", scientific_name: "Mortierella alpina", taxon_group: "mushrooms" };
+    const slimeMould = { class_name: "Myxomycetes", order_name: "Physarales", family: "Physaraceae", scientific_name: "Physarum polycephalum", taxon_group: "slime_moulds" };
+    const assessedSlimeMould = { class_name: "MYXOGASTREA", order_name: "PHYSARIDA", family: "PHYSARIDAE", scientific_name: "Physarum polycephalum", taxon_group: "slime_moulds" };
+    for (const row of [chytrid, zygomycete, slimeMould, assessedSlimeMould]) {
+      expect(await holds(row, SM), row.class_name).toBe(true);
+      expect(await holds(row, "ssc-other-fungi"), row.class_name).toBe(false);
+    }
   });
 
-  it("all ssc-fungi-groups children use the mushrooms taxonGroup and have a unique id", async () => {
+  it("all ssc-fungi-groups children draw on the mushrooms and slime moulds and have a unique id", async () => {
     const ids = new Set<string>();
     for (const child of sscFungiNode?.children ?? []) {
-      expect(child.filter.taxonGroups).toEqual(["mushrooms"]);
+      expect(child.filter.taxonGroups).toEqual(expect.arrayContaining(["mushrooms"]));
+      expect(["mushrooms", "slime_moulds"]).toEqual(expect.arrayContaining(child.filter.taxonGroups ?? []));
       expect(ids.has(child.id), `duplicate id ${child.id}`).toBe(false);
       ids.add(child.id);
     }

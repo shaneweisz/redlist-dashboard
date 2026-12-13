@@ -157,6 +157,7 @@ export const OFFICIAL_IUCN_DESCRIBED_NODE_IDS = new Set([
 // Brown Algae showed the raw dynamic id string instead of a labeled breadcrumb.
 const VIEW_ROOT_OVERRIDES: Record<string, string> = {
   "ssc-groups": "mammals",
+  "ssc-bird-groups": "birds",
   "ssc-reptile-groups": "reptiles",
   "ssc-amphibian-groups": "amphibians",
   "ssc-fish-groups": "fishes",

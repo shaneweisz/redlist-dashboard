@@ -12,8 +12,9 @@ const row = (r: Partial<Parameters<typeof speciesMatchesNode>[0]> & { taxon_grou
   ({ class_name: null, order_name: null, family: null, scientific_name: null, specialist_group: null, ...r });
 
 describe("Specialist Groups", () => {
-  it("are the children of the seven layout sections", () => {
-    expect(SPECIALIST_GROUP_SECTIONS).toHaveLength(7);
+  it("are the children of the eight layout sections", () => {
+    expect(SPECIALIST_GROUP_SECTIONS).toHaveLength(8);
+    expect(isSpecialistGroup("ssc-raptor")).toBe(true);
     expect(isSpecialistGroup("ssc-amphibian")).toBe(true);
     expect(isSpecialistGroup("ssc-conifer")).toBe(true);
     expect(isSpecialistGroup("ssc-plant-groups")).toBe(false);
