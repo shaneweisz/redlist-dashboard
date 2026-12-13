@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getPrecomputedChildrenSummaries, type NodeSummary } from "@/lib/data/species-store";
 import { getScopedChildrenSummaries, liveWhere } from "@/lib/data/scoped-taxa-summary-duckdb";
 import { parseRealms, REALMS_PARAM, type Realm } from "@/lib/realms";
-import { realmDescribedFor } from "@/lib/data/realm-percent";
+import { realmDescribedFor } from "@/lib/realm-percent";
 import { getLiveRankChildren } from "@/lib/data/live-taxa-children";
 import { findNode, hasChildren } from "@/lib/taxonomy-utils";
 import { isLiveDrilldownNode, nextDynamicRank } from "@/lib/dynamic-taxon";

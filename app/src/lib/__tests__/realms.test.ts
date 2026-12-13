@@ -56,3 +56,15 @@ describe("realm % assessed (issue #634)", () => {
     expect(realmWholePercentShown([])).toBe(false);
   });
 });
+
+describe("realmPercentShownFor (a realm's Awaiting list, issue #634)", () => {
+  it("answers for static and live drill-down nodes alike", async () => {
+    const { realmPercentShownFor } = await import("@/lib/realm-percent");
+    expect(realmPercentShownFor(["Marine"], "fishes")).toBe(true);
+    expect(realmPercentShownFor(["Marine"], "fishes~class:actinopterygii")).toBe(true);
+    expect(realmPercentShownFor(["Marine"], "plantae")).toBe(false);
+    expect(realmPercentShownFor(["Freshwater"], "inv-molluscs")).toBe(true);
+    expect(realmPercentShownFor(["Freshwater"], "invertebrates")).toBe(false);
+    expect(realmPercentShownFor(["Terrestrial"], "mammals")).toBe(false);
+  });
+});

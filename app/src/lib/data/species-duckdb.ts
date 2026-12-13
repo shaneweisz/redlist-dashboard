@@ -169,6 +169,18 @@ const ASSESSED_SELECT = `
   latest_contributors, latest_institutions,
   assessment_count, specialist_group`;
 
+// Whether species/ carries CoL's realms (`systems`, issue #634): a sync from
+// before it doesn't, and then no realm % or realm-scoped Awaiting list is
+// offered. Asked once per process.
+let speciesSystemsPromise: Promise<boolean> | null = null;
+export function speciesHasSystems(): Promise<boolean> {
+  speciesSystemsPromise ??= getConn()
+    .then((conn) => conn.runAndReadAll(`DESCRIBE SELECT * FROM read_parquet('${parquetUri("species/**/*.parquet")}', hive_partitioning=true)`))
+    .then((r) => r.getRowObjects().some((c) => c.column_name === "systems"))
+    .catch(() => { speciesSystemsPromise = null; return false; });
+  return speciesSystemsPromise;
+}
+
 const splitList = (s: unknown): string[] => (typeof s === "string" && s ? s.split(";").filter(Boolean) : []);
 
 /** assessed.parquet's redlist_synonyms: JSON [{name, authority}]; a sync before it carried authorities, ';'-joined names. */
@@ -395,21 +407,22 @@ export async function querySpecies(opts: {
       // GBIF orphans (species GBIF knows but CoL's Base universe doesn't) were dropped: the
       // NE list equals the col_ne count exactly and excludes fossils CoL keeps out of the
       // universe (woolly mammoth in_base=false; American mastodon CoL-unmatched).
+      const systemsCol = (await speciesHasSystems()) ? "systems" : "NULL::VARCHAR AS systems";
       const univSql = `
         SELECT u.col_id, u.scientific_name, u.class_name, u.order_name, u.family, u.taxon_group, u.described_year, u.specialist_group,
-               u.may_be_assessed, u.assessed_here,
+               u.may_be_assessed, u.assessed_here, u.systems,
                g.gbif_species_key, g.gbif_georeferenced_records_count, g.gbif_all_records_count,
                g.countries, g.gbif_all_records_countries, g.common_name, u.openalex_works, u.bhl_works
         FROM (
           SELECT col_id, scientific_name, class_name, order_name, family, taxon_group, described_year, specialist_group, may_be_assessed, assessed_here,
-                 openalex_works, bhl_works
+                 openalex_works, bhl_works, ${systemsCol}
           FROM read_parquet('${speciesUri}', hive_partitioning=true) ${univFilter}
         ) u
         LEFT JOIN ne_gbif_by_col g ON g.col_id = u.col_id`;
       const univRows = (await conn.runAndReadAll(univSql, where.params)).getRowObjects();
       for (const r of univRows) {
-        // Slim NE row — only the 15 populated fields. The other 16 (assessment-only:
-        // assessment_id/date, trend, criteria, threats, systems, assessors, …) are always
+        // Slim NE row: only its own fields (its realm is CoL's, below). The assessment-only ones (
+        // assessment_id/date, trend, criteria, threats, assessors, …) are always
         // null/empty/false for NE, so omitting them ~halves the payload + server
         // serialization (beetles ~262k rows: 178MB → ~90MB). The client handles their
         // absence exactly as the nulls it receives today (audited: every access is
@@ -452,6 +465,12 @@ export async function querySpecies(opts: {
           gbif_all_records_countries: splitList(r.gbif_all_records_countries),
           openalex_works: num(r.openalex_works),
           bhl_works: num(r.bhl_works),
+          // The realms CoL's environment gives it (species/'s `systems`), so a
+          // realm's Awaiting list filters it as the assessed list is filtered by
+          // IUCN's (lib/realms.ts's REALM_PERCENT_GROUPS says where that is
+          // offered). On every row, null where CoL gives none: a key missing on
+          // most rows costs the list files an index per row.
+          systems: r.systems ? splitList(r.systems) : null,
           // Only on the few it applies to (src/lib/gbif-match.ts), to keep the row slim.
           ...(r.may_be_assessed ? { may_be_assessed: splitList(r.may_be_assessed) } : {}),
           ...(r.assessed_here ? { assessed_here: splitList(r.assessed_here) } : {}),

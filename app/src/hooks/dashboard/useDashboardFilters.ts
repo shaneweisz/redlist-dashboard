@@ -5,6 +5,8 @@ import { PANES_QUERY } from "@/lib/dashboard/panes";
 import { getViewRootForNode } from "@/lib/taxonomy-utils";
 import { withRegion } from "@/lib/region-scope";
 import { parseParams } from "@/lib/filter-params";
+import { REALMS } from "@/lib/realms";
+import { realmPercentShownFor } from "@/lib/realm-percent";
 import React, { useState, useEffect, useRef, useMemo, useCallback, useSyncExternalStore } from "react";
 import { type SelectedRow } from "@/components/redlist/TaxaSummary";
 import { taxonRankName } from "@/lib/taxon-rank-name";
@@ -357,6 +359,18 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
   // The same for a realm: a taxon reached from the Realm view is looked at in
   // its realm (breadcrumb Realm / Freshwater / taxon), not filtered by it.
   const placeRealms = panesActive && originLayout === "realm" && selectedSystems.size > 0 ? selectedSystems : null;
+  // A realm has an Awaiting 1st Assessment list where it has a % assessed (an
+  // unassessed species' realm is CoL's, and REALM_PERCENT_GROUPS lists where
+  // CoL gives one for nearly every species): one taxon, under realms listed for it.
+  const selectionNodeId = selectedSubgroups.size === 1 ? [...selectedSubgroups][0]
+    : selectedSubgroups.size === 0 && selectedTaxa.size === 1 ? [...selectedTaxa][0] : null;
+  const realmAwaiting = !!placeRealms && !!selectionNodeId
+    && realmPercentShownFor(REALMS.filter((r) => placeRealms.has(r)), selectionNodeId);
+  // Somewhere it has none (another realm, a taxon off the list): back to the
+  // assessed species, as a region scope does. A correction, so it replaces.
+  useEffect(() => {
+    if (isNewAssessments && placeRealms && !realmAwaiting) onViewModeChange?.("reassessments", { replace: true });
+  }, [isNewAssessments, placeRealms, realmAwaiting, onViewModeChange]);
   const panesSingle = panesActive && !panesFit;
   // Set, not a single string (like expandedCriteria below) — multi-selecting
   // two top-level threats (cmd-click) should show pills below BOTH, not just
@@ -594,7 +608,7 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
   };
 
   return {
-    panesActive, panesSingle, placeCountries, placeRealms, goToCountries, goToRealms, leaveRealm, changeRealms, leavePlace, changePlace, originLayout, toggleSubgroup, clearAllFilters,
+    panesActive, panesSingle, placeCountries, placeRealms, realmAwaiting, goToCountries, goToRealms, leaveRealm, changeRealms, leavePlace, changePlace, originLayout, toggleSubgroup, clearAllFilters,
     viewMode, onViewModeChange, isNewAssessments, selectedRow, setSelectedRow, neNoteOpen, setNeNoteOpen,
     neNoteRef, taxonRank, dataAsOf, layoutMode, setLayoutMode, navigateToTaxonSubgroup,
     exitLayoutModeForTaxon, returnToLayoutMode, enterCountryDrilldown, selectedTaxa, setSelectedTaxa,

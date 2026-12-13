@@ -470,7 +470,13 @@ export function useFilterParams() {
   // The view switch's reset (see viewSwitchReset): one state update and one
   // URL write, in place, as the page has already pushed the switch's entry.
   const resetFiltersForViewSwitch = useCallback(
-    () => change((prev) => ({ ...prev, ...viewSwitchReset() }), false),
+    // A realm a taxon was reached in from the Realm view stays, as Clear all
+    // keeps it: it is where the taxon is, and a realm's Awaiting list is
+    // CoL's species there (lib/realms.ts's REALM_PERCENT_GROUPS).
+    () => change((prev) => ({
+      ...prev, ...viewSwitchReset(),
+      ...(prev.originLayout === "realm" ? { systems: prev.systems } : {}),
+    }), false),
     [change]
   );
 

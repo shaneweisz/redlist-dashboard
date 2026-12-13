@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { realmDescribedFor } from "@/lib/data/realm-percent";
+import { realmDescribedFor } from "@/lib/realm-percent";
 import { getTaxaSummary } from "@/lib/data/species-store";
 import { realmUnassessedCounts, getScopedTaxaSummary, liveWhere } from "@/lib/data/scoped-taxa-summary-duckdb";
 import { parseRealms, realmWholePercentShown, REALMS_PARAM } from "@/lib/realms";

@@ -20,7 +20,7 @@
  * their response as scoped so the client knows to hide those columns rather than
  * render a misleading 0/undefined.
  */
-import { getConn, assessedSource, ensureNeHelpers, parquetUri } from "./species-duckdb";
+import { getConn, assessedSource, ensureNeHelpers, parquetUri, speciesHasSystems } from "./species-duckdb";
 import { getTaxaSummary, type TaxaSummaryRow, type NodeSummary } from "./species-store";
 import { NODE_INDEX, staticNodeSql } from "@/lib/taxonomy-utils";
 import { sqlLit } from "@/lib/taxonomy-sql";
@@ -83,17 +83,6 @@ export function liveWhere(countries: string[], realms: readonly Realm[], region:
 // and avoids a timezone-sensitive TIMESTAMP comparison.
 export function outdatedSql(cutoffIso: string): string {
   return `(assessment_date IS NULL OR CAST(assessment_date AS DATE) <= CAST('${cutoffIso}' AS DATE))`;
-}
-
-// Whether species/ carries CoL's realms (`systems`): a sync from before issue
-// #634 doesn't, and then no realm % is shown. Asked once per process.
-let speciesSystemsPromise: Promise<boolean> | null = null;
-function speciesHasSystems(): Promise<boolean> {
-  speciesSystemsPromise ??= getConn()
-    .then((conn) => conn.runAndReadAll(`DESCRIBE SELECT * FROM read_parquet('${parquetUri("species/**/*.parquet")}', hive_partitioning=true)`))
-    .then((r) => r.getRowObjects().some((c) => c.column_name === "systems"))
-    .catch(() => { speciesSystemsPromise = null; return false; });
-  return speciesSystemsPromise;
 }
 
 /**

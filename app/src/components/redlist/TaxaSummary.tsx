@@ -125,6 +125,8 @@ interface TaxonSummary {
   gbifByMode?: Record<GbifRecordMode, Partial<TaxonSummary>>;
   colDescribed?: number;
   colNe?: number;
+  /** Under a realm: its unassessed species there, by CoL's environment. */
+  realmNe?: number;
   /** Under a realm, where its % assessed is shown (lib/realms.ts): what it is counted against. */
   realmDescribed?: number;
 }
@@ -143,6 +145,7 @@ interface SubGroupSummary {
   colNe?: number;
   colBreakdown?: BreakdownEntry[];
   /** As TaxonSummary's. */
+  realmNe?: number;
   realmDescribed?: number;
 }
 
@@ -413,8 +416,11 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
   // sub-group if there is one, else the one selected taxon. Reported as
   // primitives so the effect only fires when something actually changes.
   const selectedRow = useMemo((): SelectedRow | null => {
-    const toRow = (r: { id: string; name: string; totalAssessed: number; colNe?: number }) =>
-      ({ id: r.id, name: r.name, assessed: r.totalAssessed, notEvaluated: r.colNe ?? null });
+    // Under a realm, its Awaiting count is the realm's (where it has one, the
+    // rows with a %), which is what that list holds; elsewhere the global one.
+    const toRow = (r: { id: string; name: string; totalAssessed: number; colNe?: number; realmNe?: number; realmDescribed?: number }) =>
+      ({ id: r.id, name: r.name, assessed: r.totalAssessed,
+        notEvaluated: r.realmDescribed != null ? r.realmNe ?? null : r.colNe ?? null });
     if (selectedSubgroups.size === 1) {
       const id = [...selectedSubgroups][0];
       for (const subs of Object.values(subgroupData)) {
