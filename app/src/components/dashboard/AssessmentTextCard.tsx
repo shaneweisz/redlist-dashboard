@@ -9,11 +9,11 @@ import { SKIP_TEXT } from "@/lib/dashboard/values";
 
 /** The query language, one example per convention (lib/redlist/narrative-query.ts). */
 const EXAMPLES: [string, string][] = [
-  ["limestone quarrying", "both words, anywhere in the assessment"],
-  ['"cave roost"', "those words together, in that order"],
-  ["guano OR dung", "either word"],
-  ["caves -bats", "caves, but not where bats are discussed"],
-  ["quarr*", "quarry, quarries, quarrying, quarried"],
+  ["trophy hunting", "both words, anywhere in the assessment"],
+  ['"Kruger National Park"', "those words together, in that order"],
+  ["pangolin OR rhino", "either word"],
+  ["elephant -ivory", "elephants, but not where ivory is discussed"],
+  ["poach*", "poach, poaching, poachers, poached"],
 ];
 
 /**
@@ -108,7 +108,7 @@ export function AssessmentTextCard() {
             // Emptying the box (or its ✕) is clearing the filter.
             if (!e.target.value && assessmentTextQuery) apply("");
           }}
-          placeholder='chytrid, "cave roost", quarr*'
+          placeholder='chytrid, "bushmeat trade", Serengeti'
           aria-label="Search the assessment text"
           disabled={!!unavailable}
           className="min-w-0 flex-1 px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-zinc-400 dark:focus:ring-zinc-500 text-sm disabled:opacity-50"
