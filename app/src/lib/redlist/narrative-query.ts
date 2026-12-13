@@ -4,13 +4,15 @@
  * The box used to be one field and a checkbox, which meant the checkbox had to
  * describe the whole query: everything was a phrase, or nothing was. The
  * conventions people already know from every other search box say it per-word
- * instead — quote a phrase, minus a word to drop it, OR between alternatives,
- * a star for "and whatever follows".
+ * instead — quote a phrase, NOT (or a minus) to drop one, OR between
+ * alternatives, a star for "and whatever follows".
  *
  *   limestone quarrying           both words, anywhere in the assessment
+ *   limestone AND quarrying       the same, written out
  *   "limestone quarrying"         those words together, in that order
  *   guano OR "bat dung"           either
- *   caves -bats                   caves, but not the ones about bats
+ *   caves NOT bats                caves, but not the ones about bats
+ *   caves -bats                   the same, as search engines write it
  *   quarr*                        quarry, quarries, quarrying, quarried
  *
  * Client-safe: no DuckDB, no `fs`. The page imports it to explain itself.
@@ -50,6 +52,9 @@ export const MIN_PREFIX = 4;
 
 /** How many things one query may look up. Each is another pass over the index. */
 export const MAX_ATOMS = 8;
+
+/** The longest query accepted: eight terms is nothing like this long. */
+export const MAX_TEXT_QUERY_LENGTH = 300;
 
 /**
  * Split a query into its pieces, keeping quoted runs whole.
@@ -99,12 +104,23 @@ function toAtom(text: string, quoted: boolean): Atom | null {
  *
  * `OR` binds the alternative to the clause before it, so "guano OR dung mining"
  * is (guano or dung) and mining — the reading every other search box has.
+ * `AND` is what two terms side by side already mean, so it is accepted and
+ * otherwise ignored: written out, it is the reader being explicit, not a word
+ * to search for (and not "too common to narrow anything" to report). AND and
+ * OR are read in any case, since "and" and "or" are stop words no one can
+ * search for anyway.
+ *
+ * `NOT` excludes the term after it, as the literature databases assessors use
+ * write it; a minus does the same. Only in capitals: "not" is an indexed word
+ * ("species not recorded"), and reading it as an operator would quietly turn
+ * half a query into an exclusion.
  */
 export function parseQuery(query: string): ParsedQuery {
   const required: Clause[] = [];
   const excluded: Atom[] = [];
   const ignored: string[] = [];
   let orPending = false;
+  let notPending = false;
   let atoms = 0;
 
   for (const piece of pieces(query)) {
@@ -112,6 +128,15 @@ export function parseQuery(query: string): ParsedQuery {
       // An OR with nothing before it is just noise; with nothing after it, the
       // loop ends and it stays noise. Either way it never becomes a clause.
       orPending = required.length > 0;
+      continue;
+    }
+    if (!piece.quoted && /^(and|&&?)$/i.test(piece.text)) {
+      orPending = false;
+      continue;
+    }
+    if (!piece.quoted && piece.text === "NOT") {
+      notPending = true;
+      orPending = false;
       continue;
     }
     if (atoms >= MAX_ATOMS) {
@@ -126,10 +151,11 @@ export function parseQuery(query: string): ParsedQuery {
       continue;
     }
     atoms += 1;
-    if (piece.negated) excluded.push(atom);
+    if (piece.negated || notPending) excluded.push(atom);
     else if (orPending) required[required.length - 1].alternatives.push(atom);
     else required.push({ alternatives: [atom] });
     orPending = false;
+    notPending = false;
   }
 
   return { required, excluded, ignored };

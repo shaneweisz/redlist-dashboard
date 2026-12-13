@@ -3,6 +3,7 @@
 import React, { useEffect, useRef } from "react";
 import { LuChevronLeft, LuChevronRight } from "react-icons/lu";
 import { type SortField } from "@/hooks/useFilterParams";
+import { defaultSortField } from "@/lib/species-sort";
 
 import { DebouncedSearchInput } from "@/components/redlist/DebouncedSearchInput";
 import {
@@ -18,7 +19,9 @@ import { COLUMN_GROUPS, useSpeciesColumns, type SpeciesColumn } from "@/componen
  *  in the list and shown in a pane of its own. */
 export function SpeciesTable() {
   const {
-    PAGE_SIZE, assessedSpecies, currentPage,
+    textPending, snippetsPending, assessmentText,
+    chartsLoading,
+    PAGE_SIZE, currentPage,
     gbifRecordMode, handleSearch, handleSort, isNewAssessments, paginatedSpecies, rowsChoice, setFitRows,
     pinnedSpecies, searchFilter, setCurrentPage, setGbifRecordMode, setPageSize, setShowOnlyStarred,
     showOnlyStarred, singleSpeciesPreview, sortDirection, sortDirection2,
@@ -29,7 +32,7 @@ export function SpeciesTable() {
   // secondary sort is active — with only one sort running the badge is noise, so
   // it appears only when there is actually an order to disambiguate.
   const SortIndicator = ({ field }: { field: SortField }) => {
-    const effectivePrimary: SortField = sortField ?? (isNewAssessments ? "totalGbif" : "year");
+    const effectivePrimary: SortField = sortField ?? defaultSortField(isNewAssessments, !!assessmentText.answer);
     const isPrimary = field === effectivePrimary;
     const isSecondary = !isPrimary && sortField2 === field;
     if (!isPrimary && !isSecondary) return null;
@@ -52,13 +55,23 @@ export function SpeciesTable() {
   // again whenever the pane or its heading (the wide list's has two rows)
   // changes height.
   const scrollRef = useRef<HTMLDivElement>(null);
-  const hasRows = paginatedSpecies.length > 0;
+  // Measured once rows are drawn: a text search holds them back until its
+  // sentences are in, and makes every row taller by the two lines it keeps
+  // for them.
+  const pageHasRows = paginatedSpecies.length > 0;
+  const hasRows = pageHasRows && !textPending && !snippetsPending;
+  const textRows = !!assessmentText.answer;
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
     const measure = () => {
       const head = el.querySelector("thead")?.getBoundingClientRect().height ?? 0;
-      const row = el.querySelector("tbody tr[data-species-row]")?.getBoundingClientRect().height || 53;
+      const drawn = el.querySelector("tbody tr[data-species-row]");
+      // Rows to show but none drawn yet (a text search holds them back until
+      // its sentences are in): keep the last count rather than measure a
+      // guess, which would change the count, and with it the page.
+      if (!drawn && pageHasRows) return;
+      const row = drawn?.getBoundingClientRect().height || 53;
       setFitRows(Math.max(5, Math.floor((el.clientHeight - head) / row)));
     };
     measure();
@@ -67,7 +80,7 @@ export function SpeciesTable() {
     const head = el.querySelector("thead");
     if (head) ro.observe(head);
     return () => ro.disconnect();
-  }, [setFitRows, wide, hasRows]);
+  }, [setFitRows, wide, hasRows, textRows, pageHasRows]);
   const columns = 2 + cols.length;
   // In a grouped heading (two rows) a column outside the groups spans both rows.
   const span = grouped ? 2 : undefined;
@@ -111,6 +124,15 @@ export function SpeciesTable() {
                 <th rowSpan={span} className="px-2 py-1 text-left">
                   <div className="flex items-center gap-2">
                     <span>Name</span>
+                    {/* While a text search is on, its best matches lead unless
+                        another column is chosen; this goes back to them. */}
+                    {assessmentText.answer && !isNewAssessments && (
+                      <button type="button" onClick={(e) => handleSort("relevance", e)}
+                        title="Sort by how well each assessment matches the text search"
+                        className="shrink-0 whitespace-nowrap font-semibold hover:text-zinc-900 dark:hover:text-zinc-100">
+                        Best match <SortIndicator field="relevance" />
+                      </button>
+                    )}
                     <div className="relative min-w-0 flex-1 max-w-52 font-normal">
                       <DebouncedSearchInput
                         onSearch={handleSearch}
@@ -144,17 +166,17 @@ export function SpeciesTable() {
               )}
             </thead>
             <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
-              {paginatedSpecies.map((s) => <SpeciesRow key={s.species_key} s={s} />)}
-              {speciesLoading && assessedSpecies.length === 0 && !singleSpeciesPreview && (
+              {!textPending && !snippetsPending && paginatedSpecies.map((s) => <SpeciesRow key={s.species_key} s={s} />)}
+              {(chartsLoading || snippetsPending) && !(singleSpeciesPreview && !textPending) && (
                 <tr><td colSpan={columns} className="py-12"><span className="flex justify-center"><Spinner className="h-6 w-6" /></span></td></tr>
               )}
-              {totalFiltered === 0 && !speciesLoading && (
+              {totalFiltered === 0 && !speciesLoading && !textPending && (
                 <tr><td colSpan={columns} className="px-4 py-8 text-center text-zinc-500">No species found</td></tr>
               )}
             </tbody>
           </table>
       </div>
-      {totalFiltered > 0 && (
+      {totalFiltered > 0 && !textPending && (
         <div className="shrink-0 border-t border-zinc-200 dark:border-zinc-800 text-xs text-zinc-500 dark:text-zinc-400">
           {/* The pages, first and largest: Previous and Next at the list's
               edges, where it is between them. */}

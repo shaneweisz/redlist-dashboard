@@ -20,7 +20,7 @@ import type { FilterActionsState } from "@/hooks/dashboard/useFilterActions";
  *  where its sidebar sits; and clearing every filter at once. */
 export function useTriageActions(input: DashboardFiltersState & DashboardSpeciesState & TriageDataState & ChartDataState & SpeciesListState & FilterActionsState) {
   const {
-    assessedSpecies, endemicsOnly, exactFilters,
+    endemicsOnly, exactFilters,
     gbifRanges, habitatBreadth, habitatImportanceActive, habitatSeasonsActive, habitatSuitabilityActive,
     isNewAssessments, neExtent,
     openSpeciesFromScatter, previewOnTriage, priorityBox, priorityExtent, priorityKey,
@@ -30,15 +30,14 @@ export function useTriageActions(input: DashboardFiltersState & DashboardSpecies
     selectedMovementPatterns, selectedPopulationTrends, selectedReviewers,
     selectedSystems, selectedThreats, selectedYearRanges, setExpandedCriteria,
     setExpandedHabitat, setExpandedThreat, setGbifRanges, setSelectedAssessmentYears,     setShowOnlyStarred, setTriageSelection, setTriageZoomState,
-    showOnlyStarred, speciesLoading,
-    triageAsOfYear, triageFacet,
+    showOnlyStarred, triageAsOfYear, triageFacet,
     triageHoverOn, triageRangesActive, triageRowData, triageScale, triageSelection,
     triageSelectionEff, triageZoom, triageZoomCtx,
-    clearAllFilters, placeCountries, placeRealms,
+    clearAllFilters, placeCountries, placeRealms, assessmentTextQuery, chartsLoading,
   } = input;
   const triageTitle = isNewAssessments ? "First Assessment Triage" : "Reassessment Triage";
   /** Is the triage's data still on its way (its plot shows a spinner)? */
-  const triageLoading = speciesLoading && assessedSpecies.length === 0;
+  const triageLoading = chartsLoading;
   /** A dot's click: open its species (⌘/Ctrl: add it to, or take it from, the selection). */
   const triageDotClick = openSpeciesFromScatter;
   // The rows a box last set on a categorical axis, so Clear takes off just
@@ -221,7 +220,7 @@ export function useTriageActions(input: DashboardFiltersState & DashboardSpecies
     if (!multi || triageZoom) triageZoomTo(span, rows);
   };
   /** A filter other than the taxon and the view: what the species pane shows as chips. */
-  const filtersBeyondTaxon = selectedCategories.size > 0 || selectedYearRanges.size > 0 || selectedAssessmentYears.size > 0 || selectedDescribedYears.size > 0 || hasGbifRanges(gbifRanges) || selectedAssessmentCounts.size > 0 || (selectedCountries.size > 0 && !placeCountries) || (selectedSystems.size > 0 && !placeRealms) || endemicsOnly || selectedGrowthForms.size > 0 || selectedPopulationTrends.size > 0 || selectedMovementPatterns.size > 0 || selectedThreats.size > 0 || selectedCriteria.size > 0 || selectedHabitat.size > 0 || habitatBreadth || selectedMatch.size > 0 || habitatImportanceActive || habitatSeasonsActive || habitatSuitabilityActive || selectedAssessors.size > 0 || selectedReviewers.size > 0 || selectedFacilitators.size > 0 || selectedContributors.size > 0 || selectedInstitutions.size > 0 || showOnlyStarred || exactFilters.outdated || !!triageSelection;
+  const filtersBeyondTaxon = selectedCategories.size > 0 || selectedYearRanges.size > 0 || selectedAssessmentYears.size > 0 || selectedDescribedYears.size > 0 || hasGbifRanges(gbifRanges) || selectedAssessmentCounts.size > 0 || (selectedCountries.size > 0 && !placeCountries) || (selectedSystems.size > 0 && !placeRealms) || endemicsOnly || selectedGrowthForms.size > 0 || selectedPopulationTrends.size > 0 || selectedMovementPatterns.size > 0 || selectedThreats.size > 0 || selectedCriteria.size > 0 || selectedHabitat.size > 0 || habitatBreadth || selectedMatch.size > 0 || habitatImportanceActive || habitatSeasonsActive || habitatSuitabilityActive || selectedAssessors.size > 0 || selectedReviewers.size > 0 || selectedFacilitators.size > 0 || selectedContributors.size > 0 || selectedInstitutions.size > 0 || showOnlyStarred || exactFilters.outdated || !!triageSelection || !!assessmentTextQuery;
   /** Clear all: the filters go, the taxon in the breadcrumb and the view
    *  stay, as one history entry. */
   const clearFiltersKeepingTaxon = () => {

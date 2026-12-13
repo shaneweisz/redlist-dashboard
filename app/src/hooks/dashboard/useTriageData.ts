@@ -53,7 +53,7 @@ export function useTriageData(input: DashboardFiltersState & DashboardSpeciesSta
     showNewCounts, singleSpeciesPreview, taxaFilteredSpeciesBase,
     taxaFilteredSpeciesNoPreview, threatsScope, triageGroup, triageKey, triageNeMode,
     triageSelection, yearsChartMode, yearsPage,
-    panesActive, panesTriageVisible,
+    panesActive, panesTriageVisible, matchesText,
   } = input;
   // Fold the searched species (?species=, previewed from the cached search result) into the
   // species set the charts and table are built from, so the single-species view resolves
@@ -202,8 +202,8 @@ export function useTriageData(input: DashboardFiltersState & DashboardSpeciesSta
   // a species or sorting leaves every chart's memo alone), not when `filters`,
   // the whole URL state, changes identity.
   const activeFilter = useMemo(
-    () => speciesFilter(filters, { asOf: dataAsOf, gbifChartKey, triageGbifKey: priorityKey, creditTests, matchesTriage: matchesPriorityBox }),
-    [filterKey, dataAsOf, gbifChartKey, priorityKey, creditTests, matchesPriorityBox]); // eslint-disable-line react-hooks/exhaustive-deps -- filterKey stands for filters
+    () => speciesFilter(filters, { asOf: dataAsOf, gbifChartKey, triageGbifKey: priorityKey, creditTests, matchesTriage: matchesPriorityBox, matchesText }),
+    [filterKey, dataAsOf, gbifChartKey, priorityKey, creditTests, matchesPriorityBox, matchesText]); // eslint-disable-line react-hooks/exhaustive-deps -- filterKey stands for filters
   const matchesFilters = activeFilter.matches;
   const {
     assessors: matchesAssessorsFilter, reviewers: matchesReviewersFilter, facilitators: matchesFacilitatorsFilter,

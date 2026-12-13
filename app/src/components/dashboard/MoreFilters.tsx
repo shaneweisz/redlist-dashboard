@@ -14,25 +14,31 @@ import { CriteriaCard } from "@/components/dashboard/CriteriaCard";
 import { HabitatCard } from "@/components/dashboard/HabitatCard";
 import { ThreatsCard } from "@/components/dashboard/ThreatsCard";
 import { GbifMatchCard } from "@/components/dashboard/GbifMatchCard";
+import { AssessmentTextCard } from "@/components/dashboard/AssessmentTextCard";
 
 /** The further filter cards of assessed species, below the first rows:
  *  growth form, realm, movement and trend, criteria and number of
- *  assessments, habitat and threats, and the Catalogue of Life match card. */
+ *  assessments, habitat and threats, the Catalogue of Life match card, and
+ *  the assessment text. */
 export function MoreFilters({ rows = false }: { rows?: boolean } = {}) {
   const {
-    assessedSpecies, assessmentCountData, barHover, growthFormCounts, handleAssessmentCountClick,
+    textPending,
+    chartsLoading,
+    assessmentCountData, barHover, growthFormCounts, handleAssessmentCountClick,
     handleReassessedClick, hoverEnter, hoverLeave, isNewAssessments, isReassessedSelected, isSingleSpecies,
     movementPatternCounts, populationTrendCounts, rangeSelectAssessmentCounts, realmCounts,
     selectedAssessmentCounts, selectedGrowthForms, selectedMovementPatterns, selectedPopulationTrends,
     selectedSystems, setSelectedGrowthForms, setSelectedMovementPatterns, setSelectedPopulationTrends,
-    setSelectedSystems, singleSpecies, speciesLoading,
+    setSelectedSystems, singleSpecies,
   } = useDashboard();
   if (isNewAssessments) return null;
   return (
     <>
         {/* Growth Form (plants/fungi only) */}
         {(() => {
-          if (speciesLoading && assessedSpecies.length === 0) {
+          // A group with no growth forms (any animal) has no card to wait for:
+          // only the first load, before that is known, holds its place.
+          if (chartsLoading && (!textPending || growthFormCounts.length > 0)) {
             return (
               <div className="flex items-center gap-2 bg-zinc-50 dark:bg-zinc-800/50 border border-zinc-200 dark:border-zinc-700 rounded-lg px-3 py-2">
                 <span className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 shrink-0 w-20">Growth</span>
@@ -78,7 +84,7 @@ export function MoreFilters({ rows = false }: { rows?: boolean } = {}) {
           <div className={CHIP_CARD}>
             <span className={CHIP_CARD_TITLE}>Realm</span>
             <div className="flex flex-wrap gap-1" onMouseLeave={hoverLeave}>
-              {speciesLoading && assessedSpecies.length === 0 ? (
+              {chartsLoading ? (
                 <Spinner className="h-4 w-4" />
               ) : isSingleSpecies && singleSpecies ? (
                 singleTags(REALM_CHIPS, singleSpecies.systems ?? [])
@@ -103,7 +109,7 @@ export function MoreFilters({ rows = false }: { rows?: boolean } = {}) {
             <div className={CHIP_CARD}>
               <span className={CHIP_CARD_TITLE}>Movement</span>
               <div className="flex flex-wrap gap-1" onMouseLeave={hoverLeave}>
-                {speciesLoading && assessedSpecies.length === 0 ? (
+                {chartsLoading ? (
                   <Spinner className="h-4 w-4" />
                 ) : isSingleSpecies && singleSpecies ? (
                   singleTags(MOVEMENT_CHIPS, singleSpecies.movement_pattern ? [singleSpecies.movement_pattern] : [])
@@ -132,7 +138,7 @@ export function MoreFilters({ rows = false }: { rows?: boolean } = {}) {
           <div className={CHIP_CARD}>
             <span className={CHIP_CARD_TITLE}>Trend</span>
             <div className="flex flex-wrap gap-1" onMouseLeave={hoverLeave}>
-              {speciesLoading && assessedSpecies.length === 0 ? (
+              {chartsLoading ? (
                 <Spinner className="h-4 w-4" />
               ) : isSingleSpecies && singleSpecies ? (
                 singleTags(TREND_CHIPS, singleSpecies.population_trend ? [singleSpecies.population_trend] : [])
@@ -196,7 +202,7 @@ export function MoreFilters({ rows = false }: { rows?: boolean } = {}) {
                 )}
               </div>
               <div style={{ height: 170 }} className="flex items-center justify-center">
-                {speciesLoading && assessedSpecies.length === 0 ? (
+                {chartsLoading ? (
                   <Spinner />
                 ) : isSingleSpecies && singleSpecies ? (
                   <span className="text-4xl font-bold text-zinc-900 dark:text-zinc-100">
@@ -231,6 +237,10 @@ export function MoreFilters({ rows = false }: { rows?: boolean } = {}) {
         <div className={`grid grid-cols-1 ${rows ? COMPACT_ROW[2] : ""} gap-2`}>
           <GbifMatchCard />
         </div>
+
+        {/* What the assessors wrote: a threat with no code, a habitat named
+            the way a field biologist names it, a place. */}
+        <AssessmentTextCard />
 
     </>
   );

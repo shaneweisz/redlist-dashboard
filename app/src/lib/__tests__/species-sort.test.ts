@@ -1,10 +1,24 @@
 import { describe, it, expect } from "vitest";
-import { compareBy } from "../species-sort";
+import { compareBy, defaultSortField } from "../species-sort";
 import type { RedListSpecies } from "@/hooks/useRedListSpeciesQuery";
 
 const sp = (over: Partial<RedListSpecies>) => over as RedListSpecies;
 
 describe("compareBy", () => {
+  it("ranks a text search's better match higher, and a species it didn't match last", () => {
+    const rank = new Map([[11, 0], [22, 5]]);
+    const best = sp({ assessment_id: 11 }), worse = sp({ assessment_id: 22 }), none = sp({ assessment_id: 33 });
+    expect(compareBy("relevance", best, worse, rank)).toBeGreaterThan(0);
+    expect(compareBy("relevance", none, worse, rank)).toBeLessThan(0);
+    expect(compareBy("relevance", none, sp({ assessment_id: null }), rank)).toBe(0);
+  });
+
+  it("defaults to best match only while a text search has an answer, never on New Assessments", () => {
+    expect(defaultSortField(false, true)).toBe("relevance");
+    expect(defaultSortField(false, false)).toBe("year");
+    expect(defaultSortField(true, true)).toBe("totalGbif");
+  });
+
   it("orders assessment dates by time, an undated species first", () => {
     const old = sp({ assessment_date: "2004-06-30" }), recent = sp({ assessment_date: "2021-01-15" }), none = sp({ assessment_date: null });
     expect(compareBy("year", old, recent)).toBeLessThan(0);

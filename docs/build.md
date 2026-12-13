@@ -19,7 +19,7 @@ So a code change rebuilds with the same data, and a data change is a one-line po
 
 ```
 app/data/sync/              what the build reads: one sync, as src/lib/data/sync-layout.ts lays it out
-app/data/narratives/        the searchable narratives, per Red List release (local copy; production reads R2)
+app/data/narratives/<rel>/  the searchable narratives, per Red List release (local copy; production reads R2)
 app/data/overlays/          map layers (local copy; production reads the maps bucket)
 app/public/prebuilt/<sync>/ what the build writes: species-lists/, search-shards/, tree/
 ```

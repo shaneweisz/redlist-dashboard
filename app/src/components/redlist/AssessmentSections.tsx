@@ -1,14 +1,34 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useContext, useMemo, useState, type ReactNode } from "react";
 import { narrativeLabel, type NarrativeField, type RedListAssessment } from "@/lib/redlist/assessment";
 import { decodeHtmlEntities, stripHtml } from "@/lib/html-text";
 import { CitationProse } from "@/components/redlist/CitationProse";
+import type { NarrativeField as SearchField } from "@/lib/redlist/narrative-fields";
+import { MarkedText, TextHighlightContext, markPattern, type TextHighlight } from "@/components/redlist/MarkedText";
 import { chartSegmentClass } from "@/components/redlist/chart-controls";
 import { AssessmentFacts, hasFacts } from "@/components/redlist/AssessmentFacts";
 import { THREAT_SUB_LEVEL, THREAT_TOP_LEVEL, compareThreatCodes } from "@/lib/mapping/nearby-species";
 
 type Assessment = Partial<RedListAssessment>;
+
+/**
+ * The tab each field of the narrative search index is shown under: the index
+ * (lib/redlist/narrative-fields.ts) names the database's columns, the tabs the
+ * Red List API's — and the trend justification has no tab of its own, so it
+ * is the population tab's.
+ */
+const SEARCH_FIELD_SECTION: Record<SearchField, AssessmentSection> = {
+  rationale: "rationale",
+  range: "range",
+  population: "population",
+  habitats: "habitat",
+  threats: "threats",
+  measures: "conservation_actions",
+  use_trade: "use_trade",
+  trend_justification: "population",
+  taxonomic_notes: "taxonomy",
+};
 
 /** One side of a comparison: the assessment and what to call it ("2008 assessment"). */
 export interface ComparedAssessment {
@@ -64,7 +84,22 @@ export function AssessmentSections({
   /** Show each tab's structured data (habitats, countries, ...) above its text. */
   facts?: boolean;
 }) {
-  const [section, setSection] = useState<AssessmentSection>(initial ?? sections[0]);
+  // A dashboard text search above: mark its words, and open where it matched.
+  const highlight = useContext(TextHighlightContext);
+  const matchedField = highlight?.field ? SEARCH_FIELD_SECTION[highlight.field] : undefined;
+  const matchedSection = matchedField && sections.includes(matchedField) ? matchedField : undefined;
+  const [section, setSection] = useState<AssessmentSection>(initial ?? (compare ? undefined : matchedSection) ?? sections[0]);
+  /** The sections whose text the search matched, for a mark on their tab. */
+  const marked = useMemo(() => {
+    const pattern = highlight ? markPattern(highlight) : null;
+    if (!pattern) return new Set<AssessmentSection>();
+    const doc = compare ? compare.newer.assessment : assessment;
+    return new Set(sections.filter((field) => {
+      if (field === "bibliography") return false;
+      pattern.lastIndex = 0;
+      return pattern.test(sectionText(doc, field));
+    }));
+  }, [highlight, compare, assessment, sections]);
   const label = (s: AssessmentSection) =>
     labels?.[s] ?? (s === "bibliography" ? "Bibliography" : s === "taxonomy" ? "Taxonomy" : narrativeLabel(s));
 
@@ -88,6 +123,13 @@ export function AssessmentSections({
             }`}
           >
             {label(field)}
+            {marked.has(field) && (
+              <span
+                aria-label="(matches your text search)"
+                title="Your text search matches here"
+                className="ml-1 inline-block h-1.5 w-1.5 rounded-full bg-yellow-400 align-middle"
+              />
+            )}
           </button>
         ))}
       </div>
@@ -97,7 +139,7 @@ export function AssessmentSections({
           {[compare.older, compare.newer].map((side, i) => (
             <div key={i} className="min-w-0">
               <div className="mb-1 text-[11px] font-medium text-zinc-400">{side.label}</div>
-              <SectionBody assessment={side.assessment} section={section} label={label(section)} />
+              <SectionBody assessment={side.assessment} section={section} label={label(section)} highlight={highlight} />
             </div>
           ))}
         </div>
@@ -108,7 +150,7 @@ export function AssessmentSections({
           {/* The panel's compact summary; with facts on, the threat cards replace it. */}
           {section === "threats" && !facts && <ThreatSummary assessment={assessment} />}
           {(sectionText(assessment, section) || !(facts && hasFacts(assessment, section))) && (
-            <SectionBody assessment={assessment} section={section} label={label(section)} />
+            <SectionBody assessment={assessment} section={section} label={label(section)} highlight={highlight} />
           )}
         </>
       )}
@@ -120,11 +162,16 @@ function SectionBody({
   assessment,
   section,
   label,
+  highlight,
 }: {
   assessment: Assessment;
   section: AssessmentSection;
   label: string;
+  highlight: TextHighlight | null;
 }) {
+  const renderText = highlight
+    ? (part: string) => <MarkedText text={part} terms={highlight.terms} prefixes={highlight.prefixes} />
+    : undefined;
   if (!sectionText(assessment, section)) {
     return <span className="block text-zinc-400">This assessment records no {label.toLowerCase()}.</span>;
   }
@@ -134,11 +181,11 @@ function SectionBody({
     return (
       <div>
         <div className="mb-1 text-[11px] font-medium uppercase tracking-wide text-zinc-400">Taxonomic notes</div>
-        <CitationProse text={text} references={assessment.references ?? []} />
+        <CitationProse text={text} references={assessment.references ?? []} renderText={renderText} />
       </div>
     );
   }
-  return <CitationProse text={text} references={assessment.references ?? []} />;
+  return <CitationProse text={text} references={assessment.references ?? []} renderText={renderText} />;
 }
 
 /**

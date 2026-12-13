@@ -150,9 +150,12 @@ export type ThreatsScope = "threatened" | "all";
 /** Columns the species table can be sorted by. */
 // openalexWorks/bhlWorks: the Literature columns (the Not Evaluated list's,
 // and the wide list's); their New, assessmentCount and countryCount: the wide list's.
+// relevance: the order of an assessment text search's matches, best first.
+// Never in the URL: it is the default sort while a search is on (sortField
+// null), so a link with a search opens in that order.
 export type SortField = "year" | "category" | "totalGbif" | "newGbif" | "pctNewGbif" | "describedYear"
   | "openalexWorks" | "bhlWorks" | "newOpenalex" | "newBhl"
-  | "assessmentCount" | "countryCount";
+  | "assessmentCount" | "countryCount" | "relevance";
 
 const SORT_FIELDS: SortField[] = ["year", "category", "totalGbif", "newGbif", "pctNewGbif", "describedYear",
   "openalexWorks", "bhlWorks", "newOpenalex", "newBhl", "assessmentCount", "countryCount"];
@@ -302,6 +305,7 @@ interface Neighbours {
   sortField: SortField | null;
   sortDirection: SortDirection;
   sortDirection2: SortDirection;
+  text: string;
 }
 
 interface Param<T> {
@@ -573,6 +577,24 @@ export const FILTER_SCHEMA = {
     parse: (p) => p.get("search") || "",
     write: (p, value) => { if (value) p.set("search", value); },
   }),
+  // The Assessment text filter: a query over what the assessors wrote
+  // (lib/redlist/narrative-query.ts for its syntax), narrowing to the
+  // assessments it matches. Free text could name anyone, so only its use is
+  // counted, never what was typed.
+  text: custom<string>({
+    names: ["text"],
+    role: "filter",
+    tracked: [{ param: "text", event: "assessment_text", values: "withheld" }],
+    parse: (p) => (p.get("text") ?? "").trim(),
+    write: (p, value) => { if (value) p.set("text", value); },
+  }),
+  // Whether that query also matches words a letter away. Only with a query.
+  textFuzzy: custom<boolean>({
+    names: ["textFuzzy"],
+    role: "filter",
+    parse: (p) => p.get("textFuzzy") === "1",
+    write: (p, value, state) => { if (value && state.text) p.set("textFuzzy", "1"); },
+  }),
   // The Outdated toggle (see ExactFilters).
   outdated: choice("outdated", ["yes", "no"], null, { role: "filter", tracked: ["outdated", "recorded"] }),
   // The open species' row key, namespaced (`sis-…`/`col-…`). parseSpeciesParam
@@ -593,14 +615,15 @@ export const FILTER_SCHEMA = {
     parse: (p) => (p.get("tab") || null) as DetailTabParam | null,
     write: (p, value, state) => { if (state.species != null && value && value !== "gbif") p.set("tab", value); },
   }),
-  // The species table's sort. null / "year" desc is the default — only a
-  // non-default sort is written (a direction on its own still is).
+  // The species table's sort. null is the default (defaultSortField): the
+  // date, or best match while a text search is on — when choosing the date is
+  // no longer the default, so it is written.
   sortField: custom<SortField | null>({
     names: ["sort"],
     role: "session",
     parse: (p) => parseSortField(p.get("sort")),
     write: (p, value, state) => {
-      if (value !== null && value !== "year") p.set("sort", value);
+      if (value !== null && value !== "relevance" && (value !== "year" || state.text)) p.set("sort", value);
       if (state.sortDirection !== "desc") p.set("dir", state.sortDirection);
     },
   }),
@@ -618,7 +641,7 @@ export const FILTER_SCHEMA = {
     role: "session",
     parse: (p) => parseSortField(p.get("sort2")),
     write: (p, value, state) => {
-      if (!value || value === (state.sortField ?? "year")) return;
+      if (!value || value === "relevance" || value === (state.sortField ?? (state.text ? "relevance" : "year"))) return;
       p.set("sort2", value);
       if (state.sortDirection2 !== "desc") p.set("dir2", state.sortDirection2);
     },

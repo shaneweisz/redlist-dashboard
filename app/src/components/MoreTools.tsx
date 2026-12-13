@@ -1,15 +1,14 @@
 import Link from "next/link";
 
 const TOOLS = [
-  { href: "/narrative-search", label: "Search the assessment text" },
   { href: "/nearby", label: "Species near a place" },
   { href: "/checklist", label: "Checklists" },
 ];
 
 /**
  * The pages of their own, linked from the footer: each asks from another
- * end than the dashboard's (the assessors' words, a place, a place's
- * species to tick off), so they sit beside it rather than in its bar.
+ * end than the dashboard's (a place, a place's species to tick off), so
+ * they sit beside it rather than in its bar.
  * Plain links, so they open in a new tab like any other.
  */
 export function MoreTools({ current, className = "" }: { current?: string; className?: string }) {

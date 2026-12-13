@@ -1,5 +1,6 @@
 "use client";
 
+import { useTextSnippets } from "@/hooks/dashboard/useTextSnippets";
 import { type SynInfo } from "@/hooks/dashboard/types";
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { loadAssessmentScopes, loadScopeHistory } from "@/components/redlist/ScopedRedListAssessments";
@@ -9,7 +10,7 @@ import { findNode } from "@/lib/taxonomy-utils";
 import { type SortField } from "@/hooks/useFilterParams";
 import { useSpeciesRowDetails } from "@/hooks/useSpeciesRowDetails";
 
-import { compareBy } from "@/lib/species-sort";
+import { compareBy, defaultSortField } from "@/lib/species-sort";
 import { SKIP_NONE, type Species } from "@/lib/dashboard/values";
 import {  } from "@/components/dashboard/parts";
 import type { DashboardFiltersState } from "@/hooks/dashboard/useDashboardFilters";
@@ -32,9 +33,11 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
     setSelectedSpeciesKey, setSort, setSort2, setSynonymsBySpecies, setTriageSelection,
     showOnlyStarred, singleSpeciesPreview, sortDirection, sortDirection2, sortField, sortField2,
     speciesApiUrl, synonymsBySpecies, taxaFilteredSpecies, urlSpecies,
-    urlSpeciesHandledRef, visitedTabs, error, resolvePhoto, speciesListFetched,
+    urlSpeciesHandledRef, visitedTabs, error, resolvePhoto, speciesListFetched, assessmentText,
   } = input;
   // ── Client-side filtering and sorting ──────────────────────────────
+  const textRank = assessmentText.rank;
+  const defaultField = defaultSortField(isNewAssessments, !!assessmentText.answer);
   const { filteredSpecies, sortedSpecies } = useMemo(() => {
     // Every filter (matchesFilters, skipping nothing), plus two the charts
     // don't apply: the Year Described selection, on NE rows only (the only
@@ -55,15 +58,16 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
       // Primary, then the user's chosen secondary (shift/cmd-click a second
       // header), then total GBIF desc, then row key. compareBy is shared by the
       // first two so "sort by X then Y" means the same thing at either level.
-      // With no explicit sort, new-assessments defaults to total GBIF desc and
-      // everything else to assessment date desc.
-      const primaryField: SortField = sortField ?? (isNewAssessments ? "totalGbif" : "year");
-      const primaryCmp = compareBy(primaryField, a, b);
+      // With no explicit sort, new-assessments defaults to total GBIF desc,
+      // a text search to its best matches first, and everything else to
+      // assessment date desc.
+      const primaryField: SortField = sortField ?? defaultField;
+      const primaryCmp = compareBy(primaryField, a, b, textRank);
       const primary = sortDirection === "asc" ? primaryCmp : -primaryCmp;
       if (primary !== 0) return primary;
 
       if (sortField2 && sortField2 !== primaryField) {
-        const secondaryCmp = compareBy(sortField2, a, b);
+        const secondaryCmp = compareBy(sortField2, a, b, textRank);
         const secondary = sortDirection2 === "asc" ? secondaryCmp : -secondaryCmp;
         if (secondary !== 0) return secondary;
       }
@@ -78,7 +82,7 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
     });
 
     return { filteredSpecies: filtered, sortedSpecies: sorted };
-  }, [taxaFilteredSpecies, matchesFilters, matchesDescribedYearFilter, showOnlyStarred, pinnedSet, pinnedSpecies, sortField, sortDirection, sortField2, sortDirection2, isNewAssessments]);
+  }, [taxaFilteredSpecies, matchesFilters, matchesDescribedYearFilter, showOnlyStarred, pinnedSet, pinnedSpecies, sortField, sortDirection, sortField2, sortDirection2, defaultField, textRank]);
 
   // Giant aggregates (insects, invertebrates…) are capped at 400k server-side; surface
   // a banner so the list reads as "showing N of M — drill into a sub-group for the rest".
@@ -208,10 +212,19 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
   const handleSort = (field: SortField, event?: React.MouseEvent) => {
     const isSecondary = !!event && (event.shiftKey || event.metaKey || event.ctrlKey);
 
+    // Best match reads one way only, and only first: choosing it goes back to
+    // the default it is while a search is on.
+    if (field === "relevance") {
+      setSort(null, "desc");
+      if (sortField2 === "relevance") setSort2(null, "desc");
+      setCurrentPage(1);
+      return;
+    }
+
     if (isSecondary) {
       // A secondary that matches the primary would be a no-op tiebreaker;
       // promote it to primary instead of silently doing nothing.
-      if (field === (sortField ?? "year")) {
+      if (field === (sortField ?? defaultField)) {
         setSort(field, sortDirection === "desc" ? "asc" : "desc");
       } else if (sortField2 === field) {
         if (sortDirection2 === "desc") setSort2(field, "asc");
@@ -223,7 +236,7 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
       return;
     }
 
-    const currentField = sortField === null ? "year" : sortField;
+    const currentField = sortField ?? defaultField;
     if (currentField === field) {
       if (sortDirection === "desc") {
         setSort(field, "asc");
@@ -267,6 +280,8 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
   }, [sortedSpecies, selectedSpeciesKey, isNewAssessments, PAGE_SIZE, setCurrentPage, urlSpeciesHandledRef, singleSpeciesPreview]);
 
   const speciesDetails = useSpeciesRowDetails(pageRows, selectedSpeciesKey);
+  // The sentence each row matched the Assessment text filter with.
+  const { snippets: textSnippets, pending: snippetsPending } = useTextSnippets(pageRows, assessmentText);
 
   // Lazily fetch the full assessment history for the open species (the list
   // carries only the latest assessors/reviewers/facilitators; the history array is
@@ -319,7 +334,7 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
     isSingleSpecies, singleSpecies, showPriority,
     openSpeciesFromScatter, singleSpeciesAssessors, singleSpeciesReviewers, singleSpeciesFacilitators,
     singleSpeciesContributors, singleSpeciesInstitutions, getCountryName, handleCountrySelect, handleSort,
-    speciesDetails,
+    speciesDetails, textSnippets, snippetsPending,
   };
 }
 

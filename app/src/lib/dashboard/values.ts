@@ -115,6 +115,9 @@ export const SKIP_OBS = skipSet("obs");
 
 export const SKIP_PRIORITY = skipSet("priority");
 
+// The Assessment text card counts what its query leaves of everything else.
+export const SKIP_TEXT = skipSet("text");
+
 // The reassessment triage skips the filters on its own axes, so it can show
 // (dimmed) what they leave out: a box there sets the Assessment Year filter
 // and, on the GBIF y axis, the GBIF selection it plots.

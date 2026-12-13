@@ -29,6 +29,27 @@ describe("the query language", () => {
     ]);
   });
 
+  it("reads AND as what side by side already means, and reports nothing ignored", () => {
+    const parsed = parseQuery('"climate change" AND drought');
+    expect(shape('"climate change" AND drought')).toEqual([['"climate change"'], ["drought"]]);
+    expect(parsed.ignored).toEqual([]);
+    expect(shape("guano OR dung AND mining")).toEqual([["guano", "dung"], ["mining"]]);
+  });
+
+  it("excludes the term after NOT, quoted or not, as a minus does", () => {
+    const parsed = parseQuery('"severely fragmented" NOT "not severely fragmented"');
+    expect(shape('"severely fragmented" NOT "not severely fragmented"')).toEqual([['"severely fragmented"']]);
+    expect(parsed.excluded.map((a) => a.kind)).toEqual(["phrase"]);
+    expect(parseQuery("caves NOT bats").excluded).toEqual(parseQuery("caves -bats").excluded);
+    expect(parsed.ignored).toEqual([]);
+  });
+
+  it("reads a lowercase not as the word, which is indexed", () => {
+    const parsed = parseQuery("species not recorded");
+    expect(shape("species not recorded")).toEqual([["species"], ["not"], ["recorded"]]);
+    expect(parsed.excluded).toEqual([]);
+  });
+
   it("ignores an OR with nothing to attach to", () => {
     expect(shape("OR caves")).toEqual([["caves"]]);
   });

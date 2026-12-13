@@ -59,7 +59,7 @@ describe("authCallbackUrl", () => {
     const cases = [
       "/?taxa=mammals&categories=CR,EN&years=11-20+years&search=shrew",
       "/?layout=country&country=ZA&view=new-assessments",
-      "/narrative-search?taxa=birds&q=fire",
+      "/?taxa=birds&text=fire",
       "/mapping/2435099?tab=gbif#top",
     ];
     for (const path of cases) {

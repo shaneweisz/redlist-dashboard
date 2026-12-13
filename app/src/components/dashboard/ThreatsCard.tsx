@@ -12,9 +12,10 @@ import { renderInlineDrilldown, renderSpeciesCodeList } from "@/components/dashb
 
 export function ThreatsCard() {
   const {
-    assessedSpecies, barHover, expandedThreat, hoverEnter, hoverLeave, isSingleSpecies, matchThreat,
+    chartsLoading,
+    barHover, expandedThreat, hoverEnter, hoverLeave, isSingleSpecies, matchThreat,
     selectedThreats, setExpandedThreat, setSelectedThreats, setThreatsScope, setThreatsScopeMenuOpen,
-    singleSpecies, speciesLoading, threatCounts, threatTotal, threatsScope, threatsScopeMenuOpen,
+    singleSpecies, threatCounts, threatTotal, threatsScope, threatsScopeMenuOpen,
     threatsScopeMenuRef,
   } = useDashboard();
   // Map label→code for reverse lookup from chart clicks
@@ -39,7 +40,7 @@ export function ThreatsCard() {
       Array.from(selectedThreats).some(sel => sel === c.code || sel.startsWith(c.code + "."))
     ).map(c => c.label)
   );
-  const loading = speciesLoading && assessedSpecies.length === 0;
+  const loading = chartsLoading;
   // Pills' left edge lines up with where the bars themselves start (past the
   // y-axis label column), not the chart's left edge — yAxisWidth (155) +
   // FilterBarChart's default leftMargin (5).
