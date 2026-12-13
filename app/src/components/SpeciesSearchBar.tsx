@@ -91,13 +91,6 @@ export function SpeciesSearchBar() {
   // user tabbing away and back) doesn't report the same dead end twice.
   const reportedNoResultsRef = useRef<string | null>(null);
 
-  // Warm-start: pre-load the search index on mount so first search is fast
-  useEffect(() => {
-    // The answer is never read, so let go of it: an uncached response whose body
-    // nobody reads stays an open request for as long as the page lives.
-    fetch("/api/search/warm").then((res) => res.body?.cancel()).catch(() => {});
-  }, []);
-
   // Debounced fetch
   useEffect(() => {
     if (query.length < 2) {
