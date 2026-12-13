@@ -27,7 +27,10 @@ import { sqlLit } from "@/lib/taxonomy-sql";
 import { outdatedCutoffDate } from "@/lib/outdated";
 import { getDataSyncDate } from "@/lib/data-sync-date";
 import { faoAreaNumber } from "@/lib/fao-areas";
-import { REALMS, type Realm } from "@/lib/realms";
+import { type Realm } from "@/lib/realms";
+import { realmsWhere, realmStatsSql, realmStatsFromRow, type RealmStats } from "./realm-stats";
+
+export { realmsWhere };
 
 // list_contains needs an exact-case match; countries are stored upper-case 2-letter
 // codes (same convention as the countries= URL filter elsewhere in the app). Exported
@@ -60,12 +63,6 @@ export function countriesWhere(codes: string[]): string {
  */
 export function scopeWhere(countries: string[]): string | null {
   return countries.length > 0 ? `(${countriesWhere(countries)})` : null;
-}
-
-/** Species in any of the realms (the client's systems= test), or null for no realm. */
-export function realmsWhere(realms: readonly Realm[]): string | null {
-  if (realms.length === 0) return null;
-  return `list_has_any(string_split(coalesce(systems, ''), ';'), [${realms.map(sqlLit).join(", ")}])`;
 }
 
 /**
@@ -217,16 +214,9 @@ export async function getRegionCountryStats(region: string): Promise<Record<stri
  * outdated. A species in two realms counts in both, so the rows don't sum to
  * the whole (`all`, every assessed species, is returned beside them).
  */
-export async function getRealmStats(): Promise<Record<Realm | "all", { species: number; outdated: number }>> {
+export async function getRealmStats(): Promise<RealmStats> {
   const conn = await getConn();
   const cutoff = outdatedCutoffDate(getDataSyncDate()).toISOString().slice(0, 10);
-  const realm = (r: Realm | "all") => {
-    const where = r === "all" ? "TRUE" : realmsWhere([r]);
-    return `count(*) FILTER (${where})::INT AS "${r}", count(*) FILTER ((${where}) AND ${outdatedSql(cutoff)})::INT AS "${r}_outdated"`;
-  };
-  const keys = ["all", ...REALMS] as const;
-  const row = (await conn.runAndReadAll(
-    `SELECT ${keys.map(realm).join(", ")} FROM ${assessedSource(null)}`
-  )).getRowObjects()[0] ?? {};
-  return Object.fromEntries(keys.map((k) => [k, { species: Number(row[k] ?? 0), outdated: Number(row[`${k}_outdated`] ?? 0) }])) as Record<Realm | "all", { species: number; outdated: number }>;
+  const rows = (await conn.runAndReadAll(realmStatsSql(assessedSource(null), outdatedSql(cutoff)))).getRowObjects();
+  return realmStatsFromRow(rows[0]);
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { usePrefetchViews } from "@/hooks/dashboard/usePrefetchViews";
 import { PANES_QUERY } from "@/lib/dashboard/panes";
 import { getViewRootForNode } from "@/lib/taxonomy-utils";
 import { withRegion } from "@/lib/region-scope";
@@ -155,6 +156,8 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
   // it on with nothing on the page to say so (it greyed out All Species and
   // the Countries tab). A correction of the URL, so it replaces, not pushes.
   const onLandingPage = selectedTaxa.size === 0 && selectedSubgroups.size === 0 && urlSpecies == null;
+  // From the landing page, the other tabs' data ahead of a click on one.
+  usePrefetchViews(onLandingPage && !assessmentScope);
   useEffect(() => {
     if (!onLandingPage || !isNewAssessments) return;
     // Asked of the URL too: on a fresh load the view mode is read from it

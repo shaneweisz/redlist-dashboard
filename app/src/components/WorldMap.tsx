@@ -39,6 +39,28 @@ function loadFaoGeo(): Promise<GeoData | null> {
   return faoGeoPromise;
 }
 
+// The country shapes, fetched once per page the same way: <Geographies> given
+// the URL fetched them again on every mount (each visit to the Country view, each
+// breadcrumb map), and nothing could fetch them ahead of the view.
+let worldGeoPromise: Promise<GeoData | null> | null = null;
+let worldGeoLoaded: GeoData | null = null;
+function loadWorldGeo(): Promise<GeoData | null> {
+  worldGeoPromise ??= fetch(GEO_URL)
+    .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`Map shapes failed (${r.status})`))))
+    .then((g: GeoData) => (worldGeoLoaded = g))
+    .catch(() => {
+      worldGeoPromise = null;
+      return null;
+    });
+  return worldGeoPromise;
+}
+
+/** Both maps' shapes, ahead of a map (usePrefetchViews, on the landing page). */
+export function preloadMapShapes(): void {
+  void loadWorldGeo();
+  void loadFaoGeo();
+}
+
 const SEARCHABLE_FAO_AREAS = FAO_AREA_CODES.map((code) => {
   const label = faoAreaLabel(code)!;
   return { code, label, haystack: `${label} fao ${code.slice(3)}`.toLowerCase() };
@@ -247,6 +269,15 @@ function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomput
   // Not Evaluated ones never), or an FAO area is already selected.
   const hasOceanStats = useMemo(() => Object.keys(speciesStats).some(isFaoCode), [speciesStats]);
   const showPlaceKindToggle = hasOceanStats || ocean;
+  const [worldGeo, setWorldGeo] = useState<GeoData | null>(worldGeoLoaded);
+  // A failed load gives the map's own fetch of the URL a chance, as before.
+  const [worldGeoFailed, setWorldGeoFailed] = useState(false);
+  useEffect(() => {
+    if (worldGeo) return;
+    let live = true;
+    loadWorldGeo().then((g) => { if (!live) return; if (g) setWorldGeo(g); else setWorldGeoFailed(true); });
+    return () => { live = false; };
+  }, [worldGeo]);
   const [faoGeo, setFaoGeo] = useState<GeoData | null>(faoGeoLoaded);
   useEffect(() => {
     if (!showPlaceKindToggle || faoGeo) return;
@@ -903,7 +934,7 @@ function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomput
                 })}
               </Geographies>
             )}
-            <Geographies geography={GEO_URL} parseGeographies={splitEmbeddedTerritories}>
+            {(worldGeo || worldGeoFailed) && <Geographies geography={worldGeo ?? GEO_URL} parseGeographies={splitEmbeddedTerritories}>
               {({ geographies }) => {
                 // Compute centroids from geometry on first load
                 /* eslint-disable react-hooks/immutability -- one-time cache populated from render callback data */
@@ -992,7 +1023,7 @@ function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomput
                   );
                 });
               }}
-            </Geographies>
+            </Geographies>}
           </ZoomableGroup>
         </ComposableMap>
         {/* Zoom controls */}

@@ -6,6 +6,8 @@
  *     category, outdated, GBIF totals in both record modes, CoL described / NE.
  *   summaries/country-stats.json: per country, assessed species and outdated;
  *     FAO major fishing areas too, keyed FAO<code> (FAO27).
+ *   summaries/realm-stats.json: the same per realm (Terrestrial, Freshwater,
+ *     Marine) and for all assessed species: the Realm view's table.
  *   summaries/table1a-children-summaries.json, ssc-group-children-summaries.json:
  *     for every static tree node with children, one summary per child, with its
  *     CoL breakdown (split on the "ssc-" id prefix: Table 1a's rows and the SSC
@@ -45,6 +47,7 @@ import { canonicalClassColumnSql, canonicalOrderColumnSql, type NodeFilter } fro
 import { DYNAMIC_DRILLDOWN_ROOTS, nextDynamicRank } from "../../../src/lib/dynamic-taxon";
 import { computeBreakdownEntry, type BreakdownQueryContext } from "../../../src/lib/data/col-breakdown";
 import type { GbifGroupTotals, GbifRecordMode } from "../../../src/lib/gbif-records";
+import { realmStatsFromRow, realmStatsSql } from "../../../src/lib/data/realm-stats";
 import { lit, openDuckDB } from "../sql";
 import { output, parquet } from "../paths";
 
@@ -70,7 +73,7 @@ const all = async (conn: DuckDBConnection, sql: string): Promise<Rows> => (await
 
 export async function buildSummaries(
   inputs: { assessed: string; ne: string; species: string; link: string; specialistGroupSpecies: string },
-  out: { taxaSummary: string; countryStats: string; table1aChildren: string; sscChildren: string },
+  out: { taxaSummary: string; countryStats: string; realmStats: string; table1aChildren: string; sscChildren: string },
 ): Promise<void> {
   const conn = await openDuckDB();
   const cutoff = outdatedCutoffDate().toISOString().slice(0, 10);
@@ -101,6 +104,10 @@ export async function buildSummaries(
   }
   fs.writeFileSync(output(out.countryStats), JSON.stringify(countries, null, 2) + "\n");
   console.log(`   ${Object.keys(countries).length} countries and FAO areas → ${out.countryStats}`);
+
+  const realms = realmStatsFromRow((await all(conn, realmStatsSql("assessed", outdated)))[0]);
+  fs.writeFileSync(output(out.realmStats), JSON.stringify(realms, null, 2) + "\n");
+  console.log(`   ${Object.keys(realms).length - 1} realms → ${out.realmStats}`);
 
   const children: Record<string, NodeSummary[]> = {};
   const counts = await nodeCounts(conn, outdated);

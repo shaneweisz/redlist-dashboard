@@ -19,6 +19,7 @@ import { treeChildrenFromFiles } from "@/lib/tree-children/loader";
 import { DEFAULT_GBIF_RECORD_MODE, type GbifRecordMode } from "@/lib/gbif-records";
 import type { BreakdownEntry } from "@/lib/data/col-breakdown";
 import { HoverNote } from "./HoverNote";
+import { fetchJsonOnce } from "@/lib/fetch-once";
 import { DescribedSourceInfoIcon, DescribedInfoIcon } from "./DescribedInfoIcon";
 
 interface Table1aRowData {
@@ -77,6 +78,12 @@ const SSC_SECTIONS: { nodeId: string; parentTaxon: string; title: string; catchA
   { nodeId: "ssc-plant-groups", parentTaxon: "plantae", title: "PLANT SPECIALIST GROUPS", catchAllId: "ssc-other-plants" },
   { nodeId: "ssc-fungi-groups", parentTaxon: "fungi", title: "FUNGI SPECIALIST GROUPS", catchAllId: "ssc-other-fungi" },
 ];
+
+/** The Specialist Group view's one request, for all its sections (also what usePrefetchViews warms). */
+export function sscGroupsUrl(scopeQs = ""): string {
+  const nodeIds = SSC_SECTIONS.filter((section) => !section.authority).map((section) => section.nodeId).join(",");
+  return `/api/redlist/taxa-subgroups?nodeIds=${nodeIds}${scopeQs ? `&${scopeQs}` : ""}`;
+}
 
 /** An SSC section's title as a row's name: "MAMMAL SPECIALIST GROUPS" → "Mammal Specialist Groups". */
 const sectionLabel = (title: string) => title.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
@@ -851,9 +858,7 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
 
     // One request for all the sections (the route's batch form) — it used to be one
     // per section, which Sentry flagged as an N+1.
-    const nodeIds = SSC_SECTIONS.filter((section) => !section.authority).map((section) => section.nodeId).join(",");
-    fetch(`/api/redlist/taxa-subgroups?nodeIds=${nodeIds}${scopeQs ? `&${scopeQs}` : ""}`)
-      .then(res => (res.ok ? res.json() : Promise.reject(new Error(`SSC groups failed (${res.status})`))))
+    fetchJsonOnce<{ subgroupsByNode?: Record<string, SubGroupSummary[]> } | null>(sscGroupsUrl(scopeQs), "SSC groups")
       .then((data: { subgroupsByNode?: Record<string, SubGroupSummary[]> } | null): Table1aSectionData[] =>
         SSC_SECTIONS.flatMap((section): Table1aSectionData[] => {
           // Filled in from the home table's rows (see sscData).

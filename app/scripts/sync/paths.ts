@@ -75,6 +75,7 @@ export function tables(buildDir = BUILD_DIR) {
     table1aChildren: data("table1a-children-summaries.json"),
     sscChildren: data("ssc-group-children-summaries.json"),
     countryStats: data("country-stats.json"),
+    realmStats: data("realm-stats.json"),
     treeNames: data("vernacular-names.json"),
     nameIndex: data("name-index.parquet"),
     rankIndex: data("rank-index.parquet"),

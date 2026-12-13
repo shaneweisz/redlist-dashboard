@@ -228,8 +228,6 @@ const nextConfig: NextConfig = {
     "/api/redlist/synonyms": ["**/data/**"],
     // Reads regional-assessed.parquet in R2 (httpfs) — no local data.
     "/api/redlist/regions": ["**/data/**"],
-    // Aggregates assessed.parquet in R2 (httpfs) — no local data.
-    "/api/redlist/realm-stats": ["**/data/**"],
     // These keys are ROUTE PATHS, so renaming a route silently drops its pruning
     // and the function balloons to the whole dataset (the credit lines' merge
     // behind one endpoint once took this one from ~80MB to 494MB).
@@ -245,6 +243,9 @@ const nextConfig: NextConfig = {
     // regional-assessed.parquet in R2 instead (hence the include above), so all
     // parquets stay out, as for the two summaries routes.
     "/api/redlist/country-stats": ONLY_SMALL_SUMMARIES,
+    // Reads the small precomputed realm-stats.json; a sync from before that file
+    // is counted live over assessed.parquet in R2, so the parquets stay out here too.
+    "/api/redlist/realm-stats": ONLY_SMALL_SUMMARIES,
     // Reads assessed/assessment_link/species/taxa entirely from R2 (httpfs) — no
     // local data, same as /api/redlist/synonyms above.
     "/api/redlist/taxa-breakdown-live": ["**/data/**"],

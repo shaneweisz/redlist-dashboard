@@ -5,17 +5,13 @@ import { REALM_CHIPS, Spinner } from "@/components/dashboard/parts";
 import { getOutdatedBarColor } from "@/components/redlist/TaxaSummary";
 import { chipSelection } from "@/lib/dashboard/values";
 import { REALMS, type Realm } from "@/lib/realms";
+import { fetchJsonOnce } from "@/lib/fetch-once";
 
 type RealmStats = Record<Realm | "all", { species: number; outdated: number }>;
 
-// Fetched once per page: the rows are global (all assessed species).
-let realmStatsPromise: Promise<RealmStats> | null = null;
-function loadRealmStats(): Promise<RealmStats> {
-  realmStatsPromise ??= fetch("/api/redlist/realm-stats")
-    .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`Realm stats failed (${res.status})`))))
-    .then((data) => data.stats as RealmStats)
-    .catch((e) => { realmStatsPromise = null; throw e; });
-  return realmStatsPromise;
+// Fetched once per page (and warmed by usePrefetchViews): the rows are global (all assessed species).
+export function loadRealmStats(): Promise<RealmStats> {
+  return fetchJsonOnce<{ stats: RealmStats }>("/api/redlist/realm-stats", "Realm stats").then((data) => data.stats);
 }
 
 // The taxa table's header style (TaxaSummary's centeredThClasses), so the two tables read as one page.
