@@ -66,6 +66,7 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
     layoutMode, setLayoutMode,
     originLayout,
     navigateToTaxonSubgroup,
+    openRealmTaxon,
     exitLayoutModeForTaxon,
     returnToLayoutMode,
     enterCountryDrilldown,
@@ -610,7 +611,7 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
   return {
     panesActive, panesSingle, placeCountries, placeRealms, realmAwaiting, goToCountries, goToRealms, leaveRealm, changeRealms, leavePlace, changePlace, originLayout, toggleSubgroup, clearAllFilters,
     viewMode, onViewModeChange, isNewAssessments, selectedRow, setSelectedRow, neNoteOpen, setNeNoteOpen,
-    neNoteRef, taxonRank, dataAsOf, layoutMode, setLayoutMode, navigateToTaxonSubgroup,
+    neNoteRef, taxonRank, dataAsOf, layoutMode, setLayoutMode, navigateToTaxonSubgroup, openRealmTaxon,
     exitLayoutModeForTaxon, returnToLayoutMode, enterCountryDrilldown, selectedTaxa, setSelectedTaxa,
     selectedSubgroups, setSelectedSubgroups, selectedCategories, setSelectedCategories, selectedYearRanges,
     setSelectedYearRanges, selectedAssessmentYears, setSelectedAssessmentYears, selectedDescribedYears,

@@ -7,7 +7,8 @@ import { ALPHA2_TO_NAME } from "@/lib/countries";
 import { placeName } from "@/lib/fao-areas";
 import { Spinner, WorldMap } from "@/components/dashboard/parts";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
-import { RealmChips, RealmTable } from "@/components/dashboard/RealmTable";
+import { RealmTable } from "@/components/dashboard/RealmTable";
+import { getViewRootForNode } from "@/lib/taxonomy-utils";
 
 /** The summary table of taxa, wired to the dashboard: the landing page and
  *  the Country view, and (`fullTable`) the breadcrumb's picker in the panes. */
@@ -21,7 +22,7 @@ export function DashboardTaxaSummary({ fullTable = false, onReselect, layoutOver
     assessmentScope, placeCountries, placeRealms, countryLandingError, countryLandingStats, countryScope, enterCountryDrilldown,
     gbifRecordMode, handleCountryDrilldown, handleCountryRemove, handleRegionsChange, handleToggleTaxon,
     hoverCountry, hoverTaxon, isNewAssessments, layoutMode, mapSortDirection, mapSortKey, mapViewMode,
-    navigateToTaxonSubgroup, selectedCountries, selectedSubgroups, selectedTaxa, setAssessmentScope,
+    navigateToTaxonSubgroup, openRealmTaxon, selectedCountries, selectedSubgroups, selectedTaxa, setAssessmentScope,
     setCountryLandingFailed, setLayoutMode, setMapSort, setMapViewMode, setSelectedRow,
     selectedSystems, setSelectedSystems, skipClearOnTaxaChangeRef, toggleSubgroup, triageHoverOn,
   } = useDashboard();
@@ -144,9 +145,15 @@ export function DashboardTaxaSummary({ fullTable = false, onReselect, layoutOver
       placeScoped={!!placeCountries}
       assessmentScope={assessmentScope}
       realmScope={layoutMode === "realm" ? selectedSystems : placeRealms ?? undefined}
-      realmModeContent={layoutMode !== "realm" ? undefined : selectedSystems.size > 0
-        ? <RealmChips selected={selectedSystems} onChange={setSelectedSystems} />
-        : <RealmTable onChange={setSelectedSystems} />}
+      realmModeContent={layoutMode !== "realm" ? undefined : (
+        <RealmTable selected={selectedSystems} onSelectedChange={setSelectedSystems}
+          onOpen={(realm, nodeId) => {
+            const root = getViewRootForNode(nodeId);
+            if (!root) return;
+            skipClearOnTaxaChangeRef.current = true;
+            openRealmTaxon(realm, root, root === nodeId ? null : nodeId);
+          }} />
+      )}
       onAssessmentScopeChange={setAssessmentScope}
       onSelectedRow={setSelectedRow}
       onHoverTaxon={hoverTaxon}

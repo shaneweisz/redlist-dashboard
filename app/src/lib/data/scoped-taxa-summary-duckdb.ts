@@ -22,7 +22,8 @@
  */
 import { getConn, assessedSource, ensureNeHelpers, parquetUri, speciesHasSystems } from "./species-duckdb";
 import { getTaxaSummary, getPrecomputedRealmSummary, type TaxaSummaryRow, type NodeSummary } from "./species-store";
-import { NODE_INDEX, staticNodeSql } from "@/lib/taxonomy-utils";
+import { NODE_INDEX, getTaxonGroupsForNode, staticNodeSql } from "@/lib/taxonomy-utils";
+import { realmRowIds } from "@/lib/realm-percent";
 import { sqlLit } from "@/lib/taxonomy-sql";
 import { outdatedCutoffDate } from "@/lib/outdated";
 import { getDataSyncDate } from "@/lib/data-sync-date";
@@ -320,4 +321,36 @@ export async function getRealmStats(): Promise<RealmStats> {
   const cutoff = outdatedCutoffDate(getDataSyncDate()).toISOString().slice(0, 10);
   const rows = (await conn.runAndReadAll(realmStatsSql(assessedSource(null), outdatedSql(cutoff)))).getRowObjects();
   return realmStatsFromRow(rows[0]);
+}
+
+/**
+ * The Realm view's tree under one realm: its rows (realmRowIds), each with its
+ * species there, assessed and not, for its % assessed. Summed from the realm's
+ * Table 1a groups (getScopedTaxaSummary: realm-summary.json, or live for a sync
+ * before it); every row is a static node of whole groups. A row with no species
+ * there is left out (Marine's amphibians).
+ */
+export async function getRealmRows(realm: Realm): Promise<NodeSummary[]> {
+  const ids = realmRowIds(realm);
+  if (ids.length === 0) return [];
+  const byGroup = new Map((await getScopedTaxaSummary(liveWhere([], [realm], null)!, null, [realm])).map((r) => [r.table1a_taxon_group, r]));
+  return ids.flatMap((id): NodeSummary[] => {
+    let totalAssessed = 0;
+    let outdated = 0;
+    let realmNe = 0;
+    const byCategory: Record<string, number> = {};
+    for (const g of getTaxonGroupsForNode(id)) {
+      const r = byGroup.get(g);
+      if (!r) continue;
+      totalAssessed += r.total_assessed;
+      outdated += r.outdated;
+      realmNe += r.realm_ne ?? 0;
+      for (const [cat, n] of Object.entries(r.by_category)) byCategory[cat] = (byCategory[cat] ?? 0) + n;
+    }
+    if (totalAssessed + realmNe === 0) return [];
+    return [{
+      id, name: NODE_INDEX.get(id)?.name ?? id, estimatedDescribed: 0, totalAssessed, outdated,
+      gbifNeSpecies: { georeferenced: 0, all: 0 }, byCategory, realmNe, realmDescribed: totalAssessed + realmNe,
+    }];
+  });
 }

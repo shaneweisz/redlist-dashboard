@@ -61,3 +61,12 @@ describe("realmPercentShownFor (a realm's Awaiting list, issue #634)", () => {
     expect(realmPercentShownFor(["Terrestrial"], "mammals")).toBe(false);
   });
 });
+
+describe("realmRowIds (the Realm view's rows under a realm)", () => {
+  it("keeps the nodes with a % and goes down into the rest", async () => {
+    const { realmRowIds } = await import("@/lib/realm-percent");
+    expect(realmRowIds("Freshwater")).toEqual(["fishes", "inv-molluscs", "inv-crustaceans"]);
+    expect(realmRowIds("Marine")).toEqual(["mammals", "birds", "reptiles", "amphibians", "fishes", "invertebrates", "fu-mushrooms"]);
+    expect(realmRowIds("Terrestrial")).toEqual([]);
+  });
+});

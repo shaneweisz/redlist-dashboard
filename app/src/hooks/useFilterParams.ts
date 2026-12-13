@@ -182,6 +182,18 @@ export function useFilterParams() {
     [change]
   );
 
+  // The Realm view's tree: a taxon under one realm, opened in one step (one
+  // history push): the realm, the taxon (a sub-group under its root, as
+  // navigateToTaxonSubgroup) and the view left, remembered as its place. The
+  // tree opens a realm without it being the page's pick, so the realm is set here.
+  const openRealmTaxon = useCallback(
+    (realm: string, taxonId: string, subgroupId: string | null) => change((prev) => ({
+      ...prev, systems: new Set([realm]), taxa: new Set([taxonId]), subgroups: subgroupId ? new Set([subgroupId]) : new Set<string>(),
+      layoutMode: null, originLayout: "realm", ...SPECIES_SCOPED_RESET,
+    }), true),
+    [change]
+  );
+
   // Exits a scope view (Country) to the full charts+species-table view
   // when a taxon's clicked from its scoped landing table (see RedListView's
   // handleToggleTaxon) — atomic (one setState + one history push), same
@@ -542,6 +554,7 @@ export function useFilterParams() {
     setViewMode,
     setLayoutMode,
     navigateToTaxonSubgroup,
+    openRealmTaxon,
     exitLayoutModeForTaxon,
     returnToLayoutMode,
     enterCountryDrilldown,

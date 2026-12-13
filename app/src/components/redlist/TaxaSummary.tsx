@@ -2036,8 +2036,8 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
         button, it takes the left half of the grid again at the height of
         the unexpanded table, and the table's scrollRef box below is zoomed
         down (zoom-[.75]) to fit the narrower column. */}
-    {/* Realm view: the realm table; a realm picked, its chip over its taxa table. */}
-    {realmMode && <div className={realmPart ? "mb-1.5" : "mb-4"}>{realmModeContent}</div>}
+    {/* Realm view: the realm table, each realm opening into its taxa (RealmTable), in place of this table. */}
+    {realmMode && <div className="mb-4">{realmModeContent}</div>}
     {countryMode && !countryPart && (
       <div data-country-content className="flex flex-col flex-1 min-h-0 mb-4">{countryModeContent}</div>
     )}
@@ -2047,7 +2047,7 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
         <div>{countryPillsContent}</div>
       </div>
     )}
-    <div data-country-content={countryMode && countryPart ? "" : undefined} className={countryMode ? (countryPart ? `grid grid-cols-1 ${countryGridCols} gap-4 mb-4` : "hidden") : realmMode && !realmPart ? "hidden" : "contents"}>
+    <div data-country-content={countryMode && countryPart ? "" : undefined} className={countryMode ? (countryPart ? `grid grid-cols-1 ${countryGridCols} gap-4 mb-4` : "hidden") : realmMode ? "hidden" : "contents"}>
       {/* The map keeps the height of the unexpanded table (it used to
           stretch to the table's, so expanding a taxon left the map floating
           in an empty card), and stays in view under the bar while an
@@ -2549,6 +2549,7 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
               ? `${shownGroupCount.toLocaleString()} of ${totalGroupCount.toLocaleString()} groups match “${groupFilter.trim()}”; click a group to view its species.`
               : "Open a taxon's groups with its chevron; click a group to view its species.")
             : table1aMode ? "Grouped as IUCN Red List Table 1a: click a group to view its species."
+            : realmMode ? "Open a realm's taxa with its row, a taxon's groups with its chevron; click a taxon to view its species."
             : "Click to filter, use charts and search to explore species. Cmd/Ctrl+click to multi-select."}
         </span>
         {/* Table 1a is the same groups one level down, in IUCN's own
