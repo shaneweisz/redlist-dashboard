@@ -2127,9 +2127,6 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
                               {expandToggle(!groupFilterActive, sectionOpen, toggleSscSection)}
                               <TaxaIcon taxonId={sectionTaxon} size={22} className="flex-shrink-0" style={{ color: findNode(sectionTaxon)?.color }} />
                               <span title={sectionLabel(section.title)} className="font-medium text-sm md:text-base text-zinc-900 dark:text-zinc-100">{findNode(sectionTaxon)?.name ?? sectionLabel(section.title)}</span>
-                              <span className="text-xs text-zinc-400 dark:text-zinc-500 tabular-nums whitespace-nowrap">
-                                {`${rows.length.toLocaleString()} ${rows.length === 1 ? "group" : "groups"}`}
-                              </span>
                             </div>
                           </td>
                         ) : (
