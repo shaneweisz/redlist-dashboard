@@ -2520,22 +2520,22 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
             : sscMode ? (groupFilterActive
               ? `${shownGroupCount.toLocaleString()} of ${totalGroupCount.toLocaleString()} groups match “${groupFilter.trim()}”; click a group to view its species.`
               : "Open a taxon's groups with its chevron; click a group to view its species.")
-            : table1aMode ? "IUCN Red List Table 1a: click a group to view its species."
+            : table1aMode ? "Grouped as IUCN Red List Table 1a: click a group to view its species."
             : "Click to filter, use charts and search to explore species. Cmd/Ctrl+click to multi-select."}
         </span>
         {/* Table 1a is the same groups one level down, in IUCN's own
             arrangement: not a tab of its own, a quiet way there from the Taxa table. */}
         {!layoutMode && !fullTable && (
           <button type="button" onClick={() => onLayoutModeChange("table1a")}
-            title="The groups of IUCN's Red List Table 1a (described and assessed species), all in one table"
+            title="Show this table as the groups of IUCN's Red List Table 1a (described and assessed species), here in the dashboard"
             className="text-sm text-zinc-400 dark:text-zinc-500 underline decoration-dotted underline-offset-2 hover:text-zinc-700 dark:hover:text-zinc-300">
-            IUCN Red List Table 1a →
+            View as Table 1a
           </button>
         )}
         {table1aMode && !fullTable && (
           <button type="button" onClick={() => onLayoutModeChange(null)}
             className="text-sm text-zinc-400 dark:text-zinc-500 underline decoration-dotted underline-offset-2 hover:text-zinc-700 dark:hover:text-zinc-300">
-            ← The Taxa table
+            View as Taxa
           </button>
         )}
         </span>
