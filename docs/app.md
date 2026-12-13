@@ -40,7 +40,7 @@ No route reads the Red List database: that only happens in the sync. Supabase ho
 
 | Route | Reads | Called by |
 |---|---|---|
-| `/api/search`, `/api/search/warm` | parquet: name-index, rank-index, synonym-index, assessed, ne, species/ | the search bar, **after the prebuilt shards** (substring, CoL-only and old-name queries); warm primes it |
+| `/api/search` | parquet: name-index, rank-index, synonym-index, assessed, ne, species/ | the search bar, **after the prebuilt shards** (substring, CoL-only and old-name queries) |
 | `/api/narrative-search`, `/snippets` | narratives parquets (R2 `narratives/<release>/`, per Red List release) | the Assessment text filter (every matching id) and the species list (the matched sentence per row) |
 
 ### Live data in the detail panel and maps
