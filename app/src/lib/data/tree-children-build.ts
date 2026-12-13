@@ -26,6 +26,8 @@
  */
 // taxonomy-utils first: it and dynamic-taxon import each other, and entering the cycle
 // through dynamic-taxon hits its constants before they're initialised.
+import { realmsWhere } from "./realm-stats";
+import type { Realm } from "@/lib/realms";
 import { NODE_INDEX } from "@/lib/taxonomy-utils";
 import { getConn, parquetUri, ensureNeHelpers } from "./species-duckdb";
 import { outdatedSql } from "./scoped-taxa-summary-duckdb";
@@ -47,6 +49,8 @@ interface Row {
   n?: number; nOutdated?: number;
   // CoL side (src "c")
   colDescribed?: number; colNe?: number;
+  /** Under a realm: unassessed species there by CoL's realm (getLiveRankChildren's realmNe). */
+  realmNe?: number;
 }
 
 // Filter-side columns exactly as filterToSql writes them.
@@ -73,10 +77,11 @@ export function segmentMatches(row: Pick<Row, "cls" | "ord" | "fam" | "gen">, ra
 }
 
 /** getLiveRankChildren's per-value aggregation + ordering, over in-memory rows. */
-export function summarizeChildren(rootId: string, parentSegments: { rank: DynamicRank; value: string }[], rank: DynamicRank, rows: Row[]): NodeSummary[] {
+export function summarizeChildren(rootId: string, parentSegments: { rank: DynamicRank; value: string }[], rank: DynamicRank, rows: Row[], realm?: Realm): NodeSummary[] {
   interface Acc { totalAssessed: number; outdated: number; byCategory: Record<string, number> }
   const byValue = new Map<string, Acc>();
   const colByValue = new Map<string, { colDescribed: number; colNe: number }>();
+  const realmNeByValue = new Map<string, number>();
   for (const r of rows) {
     const v = r.bucket[rank];
     if (r.src === "a") {
@@ -86,6 +91,8 @@ export function summarizeChildren(rootId: string, parentSegments: { rank: Dynami
       const cat = r.category || "DD";
       acc.byCategory[cat] = (acc.byCategory[cat] ?? 0) + r.n!;
       byValue.set(v, acc);
+    } else if (realm) {
+      realmNeByValue.set(v, (realmNeByValue.get(v) ?? 0) + r.realmNe!);
     } else {
       const col = colByValue.get(v) ?? { colDescribed: 0, colNe: 0 };
       col.colDescribed += r.colDescribed!;
@@ -109,14 +116,21 @@ export function summarizeChildren(rootId: string, parentSegments: { rank: Dynami
       byCategory: acc.byCategory,
       colDescribed: col?.colDescribed,
       colNe: col?.colNe,
+      // As the live route under a realm: a child is listed for its assessed
+      // species there (no CoL counts), carrying its unassessed ones.
+      ...(realm ? { realmNe: realmNeByValue.get(value) ?? 0 } : {}),
     });
   }
   out.sort((a, b) => b.totalAssessed - a.totalAssessed || a.name.localeCompare(b.name));
   return out;
 }
 
-/** Every expandable node under `rootId` → its children, exactly as the live route returns them. */
-export async function buildRootChildren(rootId: string): Promise<Record<string, NodeSummary[]>> {
+/**
+ * Every expandable node under `rootId` → its children, exactly as the live route
+ * returns them; with `realm`, as it returns them under that realm alone
+ * (?systems=<realm>): assessed species with IUCN's realm, unassessed with CoL's.
+ */
+export async function buildRootChildren(rootId: string, realm?: Realm): Promise<Record<string, NodeSummary[]>> {
   const root = NODE_INDEX.get(rootId);
   if (!root) throw new Error(`Unknown drilldown root ${rootId}`);
   // dynamicNodeFilter keeps only the root's taxonGroups for every node below it, so a
@@ -129,6 +143,9 @@ export async function buildRootChildren(rootId: string): Promise<Record<string, 
   const conn = await getConn();
   await ensureNeHelpers(conn);
   const where = filterToSql(root.filter);
+  // Under a realm, both sides narrow to it: IUCN's realm on assessed.parquet,
+  // CoL's on species/ (the same realmsWhere the live route ANDs in).
+  const inRealm = realm ? ` AND ${realmsWhere([realm])}` : "";
   const cutoff = outdatedCutoffDate(getDataSyncDate()).toISOString().slice(0, 10);
   const counted = `described`;
 
@@ -138,17 +155,21 @@ export async function buildRootChildren(rootId: string): Promise<Record<string, 
     src,
     ...(src === "a"
       ? { category: (r.category as string | null) ?? null, n: Number(r.n), nOutdated: Number(r.n_outdated) }
-      : { colDescribed: Number(r.col_described), colNe: Number(r.col_ne) }),
+      : realm ? { realmNe: Number(r.realm_ne) } : { colDescribed: Number(r.col_described), colNe: Number(r.col_ne) }),
   });
 
   const assessed = (await conn.runAndReadAll(
     `SELECT ${FILTER_COLS}, iucn_category AS category, count(*) AS n,
             sum(CASE WHEN ${outdatedSql(cutoff)} THEN 1 ELSE 0 END) AS n_outdated
      FROM read_parquet('${parquetUri("assessed.parquet")}')
-     WHERE (${where})
+     WHERE (${where})${inRealm}
      GROUP BY ${GROUP_COLS}, category`)).getRowObjects().map((r) => toRow(r, "a"));
-  const col = (await conn.runAndReadAll(
-    `SELECT ${FILTER_COLS},
+  const col = (await conn.runAndReadAll(realm
+    ? `SELECT ${FILTER_COLS}, count(*) AS realm_ne
+       FROM read_parquet('${parquetUri("species/**/*.parquet")}', hive_partitioning=true)
+       WHERE (${where}) AND described AND col_id NOT IN (SELECT col_id FROM ne_assessed_col_ids)${inRealm}
+       GROUP BY ${GROUP_COLS}`
+    : `SELECT ${FILTER_COLS},
             count(*) FILTER (${counted}) AS col_described,
             count(*) FILTER (${counted} AND col_id NOT IN (SELECT col_id FROM ne_assessed_col_ids)) AS col_ne
      FROM read_parquet('${parquetUri("species/**/*.parquet")}', hive_partitioning=true)
@@ -160,7 +181,7 @@ export async function buildRootChildren(rootId: string): Promise<Record<string, 
   const visit = (nodeId: string, segments: { rank: DynamicRank; value: string }[], rows: Row[]) => {
     const rank = ranks[segments.length];
     if (!rank) return; // genus: a leaf
-    const children = summarizeChildren(rootId, segments, rank, rows);
+    const children = summarizeChildren(rootId, segments, rank, rows, realm);
     out[nodeId] = children;
     if (!ranks[segments.length + 1]) return; // children are leaves — nothing to expand
     // Bucket values are distinct per child, so walk the ones that survived.

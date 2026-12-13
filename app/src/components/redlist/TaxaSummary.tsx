@@ -649,9 +649,11 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
     try {
       // Unscoped live-drilldown expands come from the pre-built tree files (one
       // download per root, shared by every expand under it — lib/tree-children); the
-      // route answers scoped expands and anything the files can't.
-      if (!scopeQs) {
-        const prebuilt = await treeChildrenFromFiles(taxonId);
+      // route answers other scoped expands and anything the files can't.
+      // Under one realm alone, that realm's files (tree/<root>.<realm>.json.br).
+      const realmOnly = !countryPart && !assessmentScope && realmScope?.size === 1 ? [...realmScope][0] : undefined;
+      if (!scopeQs || realmOnly) {
+        const prebuilt = await treeChildrenFromFiles(taxonId, realmOnly);
         if (prebuilt) {
           if (scopeKeyRef.current === requestScopeKey) setSubgroupData((prev) => ({ ...prev, [taxonId]: prebuilt as SubGroupSummary[] }));
           return;
@@ -680,7 +682,7 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
         return next;
       });
     }
-  }, [scopeKey, scopeQs]);
+  }, [scopeKey, scopeQs, countryPart, assessmentScope, realmScope]);
 
   // A node's own summary comes from its PARENT's subgroupData bucket (that's what
   // ensureSubgroupData(parentId) fetches — the parent's children, one of which is
