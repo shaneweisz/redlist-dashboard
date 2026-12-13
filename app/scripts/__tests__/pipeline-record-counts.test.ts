@@ -143,10 +143,10 @@ describe("GBIF counts in the lists", () => {
     expect(rows["2"].gbif_all_records_since_assessment).toBeNull();
   });
 
-  it("puts a species in no Specialist Group when none covers its IUCN group", async () => {
-    // These are birds, and no Specialist Group's remit covers birds.
-    const [r] = (await conn.runAndReadAll(`SELECT count(*) AS n FROM read_parquet('${tables(tmp).specialistGroupSpecies}')`)).getRowObjects();
-    expect(Number(r.n)).toBe(0);
+  it("puts each species in the Specialist Group whose remit holds it", async () => {
+    // These are all hawks (Accipitridae, not a vulture genus): the Raptor SG's.
+    const rows = (await conn.runAndReadAll(`SELECT group_id, count(*) AS n FROM read_parquet('${tables(tmp).specialistGroupSpecies}') GROUP BY group_id`)).getRowObjects();
+    expect(rows.map((r) => r.group_id)).toEqual(["ssc-raptor"]);
   });
 
   it("writes 0, not NULL, for a Not Evaluated species with no georeferenced records", () => {
