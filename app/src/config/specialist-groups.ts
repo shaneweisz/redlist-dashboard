@@ -1,5 +1,5 @@
 /**
- * The SSC Specialist Groups, in the seven sections of the "By SSC Specialist Group"
+ * The SSC Specialist Groups, in the eight sections of the "By SSC Specialist Group"
  * layout. The groups and their remits are seeds of the sync's dbt project
  * (scripts/sync/dbt/seeds/specialist_groups.csv and specialist_group_rules.csv),
  * each with the reason behind it; this file reads the same rows
@@ -71,18 +71,23 @@ function section(id: string, taxonGroups: string[]): TaxonomyNode {
 // A section's "No / Other SSC Group" holds what no named group does. It is not a
 // claim for the groups left unbuilt: those whose remit is a habitat (the
 // Freshwater Fish SG, the Marine Fishes, Marine Invertebrates and Terrestrial and
-// Freshwater Invertebrate RLAs, the Cave Invertebrate, Freshwater Plant and
-// Seaweed SGs), a use or a growth form (Crop Wild Relative, Medicinal Plant,
-// Global Trees), or a region (the regional Plant RLAs). Our data can't draw those
-// boundaries across unassessed species.
+// Freshwater Invertebrate RLAs, the Cave Invertebrate, Freshwater Plant, Alpine
+// Plant, Aquatic Fungi and Seaweed SGs), a use or a growth form (Crop Wild
+// Relative, Medicinal Plant, Global Trees, Mangrove), a threat status or a trade
+// (Threatened Waterfowl, Asian Songbird Trade), or a region (the regional Plant
+// RLAs, the country Species SGs, the regional invertebrate and fungal SGs, Large
+// Carnivore Initiative for Europe). Our data can't draw those boundaries across
+// unassessed species. The cross-cutting groups (Conservation Genetics, Invasive
+// Species, Wildlife Health and the like) have no species remit at all.
 
 export const MAMMAL_SPECIALIST_GROUPS = section("ssc-groups", ["mammals"]);
+export const BIRD_SPECIALIST_GROUPS = section("ssc-bird-groups", ["birds"]);
 export const REPTILE_SPECIALIST_GROUPS = section("ssc-reptile-groups", ["reptiles"]);
 export const AMPHIBIAN_SPECIALIST_GROUPS = section("ssc-amphibian-groups", ["amphibians"]);
 export const FISH_SPECIALIST_GROUPS = section("ssc-fish-groups", ["fishes"]);
 export const INVERTEBRATE_SPECIALIST_GROUPS = section("ssc-invertebrate-groups", ALL_INVERTEBRATE_GROUPS);
 export const PLANT_SPECIALIST_GROUPS = section("ssc-plant-groups", ALL_PLANT_GROUPS);
-export const FUNGI_SPECIALIST_GROUPS = section("ssc-fungi-groups", ["mushrooms"]);
+export const FUNGI_SPECIALIST_GROUPS = section("ssc-fungi-groups", ["mushrooms", "slime_moulds"]);
 
 /**
  * Family names in the reptile remits that aren't the GRA master list's own:

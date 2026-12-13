@@ -132,6 +132,61 @@ ssc-wild-pig,in,family,suidae,
 ssc-other-mammals,out,order,proboscidea,The elephant groups name their genera.
 ssc-other-mammals,out,family,rhinocerotidae,The rhino groups name their genera.
 ssc-other-mammals,also,species,bos primigenius,"The aurochs: Bovidae, but left out by the Asian Wild Cattle SG."
+ssc-raptor,in,order,accipitriformes,
+ssc-raptor,in,order,falconiformes,
+ssc-raptor,in,order,strigiformes,
+ssc-raptor,in,order,cariamiformes,
+ssc-raptor,out,family,cathartidae,The Vulture SG's (CoL files the New World vultures under Accipitriformes).
+ssc-raptor,out,genus,gyps,An Old World vulture: the Vulture SG's.
+ssc-raptor,out,genus,aegypius,An Old World vulture: the Vulture SG's.
+ssc-raptor,out,genus,torgos,An Old World vulture: the Vulture SG's.
+ssc-raptor,out,genus,trigonoceps,An Old World vulture: the Vulture SG's.
+ssc-raptor,out,genus,sarcogyps,An Old World vulture: the Vulture SG's.
+ssc-raptor,out,genus,necrosyrtes,An Old World vulture: the Vulture SG's.
+ssc-raptor,out,genus,neophron,An Old World vulture: the Vulture SG's.
+ssc-raptor,out,genus,gypaetus,An Old World vulture: the Vulture SG's.
+ssc-raptor,out,genus,gypohierax,An Old World vulture: the Vulture SG's.
+ssc-vulture,in,genus,gyps,
+ssc-vulture,in,genus,aegypius,
+ssc-vulture,in,genus,torgos,
+ssc-vulture,in,genus,trigonoceps,
+ssc-vulture,in,genus,sarcogyps,
+ssc-vulture,in,genus,necrosyrtes,
+ssc-vulture,in,genus,neophron,
+ssc-vulture,in,genus,gypaetus,
+ssc-vulture,in,genus,gypohierax,
+ssc-vulture,in,genus,cathartes,"Cathartidae, named by genus: the remit's other names are genera."
+ssc-vulture,in,genus,coragyps,"Cathartidae, named by genus: the remit's other names are genera."
+ssc-vulture,in,genus,sarcoramphus,"Cathartidae, named by genus: the remit's other names are genera."
+ssc-vulture,in,genus,gymnogyps,"Cathartidae, named by genus: the remit's other names are genera."
+ssc-vulture,in,genus,vultur,"Cathartidae, named by genus: the remit's other names are genera."
+ssc-crane,in,family,gruidae,
+ssc-duck,in,family,anatidae,
+ssc-duck,out,genus,anser,The Goose SG's.
+ssc-duck,out,genus,branta,The Goose SG's.
+ssc-duck,out,genus,cygnus,The Swan SG's.
+ssc-duck,out,genus,coscoroba,The Swan SG's.
+ssc-goose,in,genus,anser,
+ssc-goose,in,genus,branta,
+ssc-swan,in,genus,cygnus,
+ssc-swan,in,genus,coscoroba,
+ssc-flamingo,in,family,phoenicopteridae,
+ssc-galliformes,in,order,galliformes,
+ssc-heron,in,family,ardeidae,
+ssc-hornbill,in,family,bucerotidae,
+ssc-hornbill,in,family,bucorvidae,
+ssc-loon,in,family,gaviidae,
+ssc-pelican,in,family,pelecanidae,
+ssc-penguin,in,family,spheniscidae,
+ssc-cormorant,in,family,phalacrocoracidae,
+ssc-pigeon-dove,in,order,columbiformes,
+ssc-stork-ibis-spoonbill,in,family,ciconiidae,
+ssc-stork-ibis-spoonbill,in,family,threskiornithidae,
+ssc-stork-ibis-spoonbill,in,family,balaenicipitidae,
+ssc-bustard,in,family,otididae,
+ssc-woodcock-snipe,in,genus,scolopax,
+ssc-woodcock-snipe,in,genus,gallinago,
+ssc-wild-parrot,in,order,psittaciformes,
 ssc-crocodile,in,family,crocodylidae,
 ssc-crocodile,in,family,alligatoridae,
 ssc-crocodile,in,family,gavialidae,
@@ -301,6 +356,25 @@ ssc-tuna-billfish,in,family,xiphiidae,
 ssc-sturgeon,in,family,acipenseridae,
 ssc-sturgeon,in,family,polyodontidae,
 ssc-anguillid-eel,in,family,anguillidae,
+ssc-goby-blenny,in,family,gobiidae,
+ssc-goby-blenny,in,family,oxudercidae,
+ssc-goby-blenny,in,family,eleotridae,
+ssc-goby-blenny,in,family,butidae,
+ssc-goby-blenny,in,family,odontobutidae,
+ssc-goby-blenny,in,family,rhyacichthyidae,
+ssc-goby-blenny,in,family,milyeringidae,
+ssc-goby-blenny,in,family,thalasseleotrididae,
+ssc-goby-blenny,in,family,xenisthmidae,
+ssc-goby-blenny,in,family,microdesmidae,
+ssc-goby-blenny,in,family,ptereleotridae,
+ssc-goby-blenny,in,family,kraemeriidae,
+ssc-goby-blenny,in,family,schindleriidae,
+ssc-goby-blenny,in,family,blenniidae,
+ssc-goby-blenny,in,family,tripterygiidae,
+ssc-goby-blenny,in,family,labrisomidae,
+ssc-goby-blenny,in,family,chaenopsidae,
+ssc-goby-blenny,in,family,dactyloscopidae,
+ssc-goby-blenny,in,family,clinidae,
 ssc-spider-scorpion,in,order,araneae,
 ssc-spider-scorpion,in,order,scorpiones,
 ssc-butterfly,in,family,papilionidae,
@@ -917,6 +991,17 @@ ssc-earthworm,in,order,moniligastrida,
 ssc-sponge,in,class,demospongiae,
 ssc-sponge,in,class,hexactinellida,
 ssc-sponge,in,class,calcarea,
+ssc-ladybird,in,family,coccinellidae,
+ssc-mite,in,order,sarcoptiformes,
+ssc-mite,in,order,trombidiformes,
+ssc-mite,in,order,mesostigmata,
+ssc-mite,in,order,ixodida,
+ssc-mite,in,order,opilioacarida,
+ssc-mite,in,order,holothyrida,
+ssc-mite,in,order,holothyroidae,
+ssc-marine-star,in,class,asteroidea,
+ssc-marine-star,in,class,ophiuroidea,
+ssc-marine-star,in,class,crinoidea,
 ssc-other-invertebrates,out,family,geotrupidae,The Dung Beetle SG names Geotrupidae by genus; a genus missing from its list stays out of No/Other too.
 ssc-orchid,in,family,orchidaceae,
 ssc-cactus-succulent,in,family,cactaceae,
@@ -947,12 +1032,24 @@ ssc-seagrass,in,genus,ruppia,Ruppiaceae
 ssc-seagrass,in,genus,enhalus,Hydrocharitaceae (marine)
 ssc-seagrass,in,genus,halophila,Hydrocharitaceae (marine)
 ssc-seagrass,in,genus,thalassia,Hydrocharitaceae (marine)
+ssc-wild-tulip,in,genus,tulipa,
 ssc-cup-fungus-truffle,in,order,pezizales,
 ssc-chytrid-zygomycete-downy-mildew-myxomycete,in,class,chytridiomycetes,
+ssc-chytrid-zygomycete-downy-mildew-myxomycete,in,class,rhizophydiomycetes,
+ssc-chytrid-zygomycete-downy-mildew-myxomycete,in,class,monoblepharidomycetes,
+ssc-chytrid-zygomycete-downy-mildew-myxomycete,in,class,lobulomycetes,
+ssc-chytrid-zygomycete-downy-mildew-myxomycete,in,class,mesochytriomycetes,
 ssc-chytrid-zygomycete-downy-mildew-myxomycete,in,class,mucoromycetes,
+ssc-chytrid-zygomycete-downy-mildew-myxomycete,in,class,mortierellomycetes,
+ssc-chytrid-zygomycete-downy-mildew-myxomycete,in,class,endogonomycetes,
+ssc-chytrid-zygomycete-downy-mildew-myxomycete,in,class,umbelopsidomycetes,
 ssc-chytrid-zygomycete-downy-mildew-myxomycete,in,class,zoopagomycetes,
-ssc-chytrid-zygomycete-downy-mildew-myxomycete,in,class,oomycetes,
+ssc-chytrid-zygomycete-downy-mildew-myxomycete,in,class,kickxellomycetes,
+ssc-chytrid-zygomycete-downy-mildew-myxomycete,in,class,entomophthoromycetes,
 ssc-chytrid-zygomycete-downy-mildew-myxomycete,in,class,myxomycetes,
+ssc-chytrid-zygomycete-downy-mildew-myxomycete,in,class,myxogastrea,
+ssc-chytrid-zygomycete-downy-mildew-myxomycete,in,class,oomycetes,
+ssc-chytrid-zygomycete-downy-mildew-myxomycete,in,class,peronosporea,
 ssc-lichen,in,class,lecanoromycetes,
 ssc-mushroom-bracket-puffball,in,class,agaricomycetes,
 ssc-rust-smut,in,order,pucciniales,Rusts.
