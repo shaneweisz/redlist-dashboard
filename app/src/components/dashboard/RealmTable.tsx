@@ -39,7 +39,7 @@ async function childrenUnder(realm: Realm, nodeId: string): Promise<NodeSummary[
 const isExpandable = (id: string) => hasChildren(id) || (isLiveDrilldownNode(id) && nextDynamicRank(id) !== null);
 
 export const REALM_TREE_NOTE =
-  "A taxon's assessed species in the realm, of its described species there: the assessed by IUCN's realm, the unassessed by the " +
+  "% of a taxon's described species in the realm that are assessed: the assessed by IUCN's realm, the unassessed by the " +
   "Catalogue of Life's environment, which records one for nearly every marine fish and invertebrate, and every freshwater fish, " +
   "mollusc and crustacean. The taxa where a realm is how assessment work is split are listed; other taxa in a realm are in the " +
   "Taxa view, with the realm picked on its Realm card.";
@@ -50,16 +50,12 @@ const NUM = "text-sm md:text-base tabular-nums text-zinc-700 dark:text-zinc-300"
 
 /**
  * A count with its bar and %, the bar's space kept (invisible) when there is
- * no % so the bars line up. `of`: what the % is out of, after the count, muted
- * ("16,097 of 19,198"), so the count still leads.
+ * no % so the counts line up. `title`: what the % is out of, on hover.
  */
-function CountBar({ count, of, pct, color }: { count: number; of?: number; pct: number | null; color: string }) {
+function CountBar({ count, pct, color, title }: { count: number; pct: number | null; color: string; title?: string }) {
   return (
-    <div className="flex items-center justify-end gap-2">
-      <span className={`${NUM} whitespace-nowrap`}>
-        {count.toLocaleString()}
-        {of != null && <span className="text-zinc-400 dark:text-zinc-500"> of {of.toLocaleString()}</span>}
-      </span>
+    <div className="flex items-center justify-end gap-2" title={title}>
+      <span className={NUM}>{count.toLocaleString()}</span>
       <div className={`w-20 h-2 rounded-full bg-zinc-200 dark:bg-zinc-700 overflow-hidden flex-shrink-0 ${pct == null ? "invisible" : ""}`}>
         <div className="h-full rounded-full" style={{ width: `${Math.min(100, pct ?? 0)}%`, backgroundColor: color }} />
       </div>
@@ -72,7 +68,7 @@ function CountBar({ count, of, pct, color }: { count: number; of?: number; pct: 
  * The Realm view: assessed species and how many need updating, on land, in
  * freshwater and in the sea, each realm opening (the row) into its taxa
  * (lib/realm-percent.ts's REALM_VIEW_ROWS), each with its assessed species
- * there of its described ones, and the %: freshwater fishes, molluscs and
+ * there and its % of the described ones: freshwater fishes, molluscs and
  * crustaceans, marine fishes and invertebrates. Land has none. A realm's own
  * row has its count alone: Marine's % would be mostly its invertebrates'.
  * A realm is open while it is picked (systems=), so a link or Back opens it
@@ -151,7 +147,8 @@ export function RealmTable({ selected, onSelectedChange, onOpen }: {
           </span>
         </td>
         <td className="px-3 sm:px-4 py-2">
-          <CountBar count={row.totalAssessed} of={row.realmDescribed} pct={assessedPct} color={getAssessedBarColor(assessedPct ?? 0)} />
+          <CountBar count={row.totalAssessed} pct={assessedPct} color={getAssessedBarColor(assessedPct ?? 0)}
+            title={row.realmDescribed ? `${row.totalAssessed.toLocaleString()} of ${row.realmDescribed.toLocaleString()} described ${realm.toLowerCase()} species` : undefined} />
         </td>
         <td className="px-3 sm:px-4 py-2">
           <CountBar count={row.outdated} pct={outdatedPct} color={getOutdatedBarColor(outdatedPct)} />
