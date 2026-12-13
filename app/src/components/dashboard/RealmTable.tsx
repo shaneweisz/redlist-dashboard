@@ -21,13 +21,19 @@ export function loadRealmStats(): Promise<{ stats: RealmStats; rows: RealmRows }
   return fetchJsonOnce<{ stats: RealmStats; rows: RealmRows }>("/api/redlist/realm-stats", "Realm stats");
 }
 
-/** A row's children under one realm: from the pre-built tree files where they answer, else the route. */
+/**
+ * A row's children under one realm: from the pre-built tree files where they
+ * answer, else the route. One with no species there at all is left out, as a
+ * top row is (getRealmRows): a static node is listed whatever its count.
+ */
 async function childrenUnder(realm: Realm, nodeId: string): Promise<NodeSummary[]> {
-  const prebuilt = await treeChildrenFromFiles(nodeId, realm);
-  if (prebuilt) return prebuilt;
-  const res = await fetch(`/api/redlist/taxa-subgroups?nodeId=${encodeURIComponent(nodeId)}&${realmsQs([realm])}`);
-  if (!res.ok) throw new Error(`taxa-subgroups ${res.status}`);
-  return ((await res.json()) as { subgroups: NodeSummary[] }).subgroups;
+  let rows = await treeChildrenFromFiles(nodeId, realm);
+  if (!rows) {
+    const res = await fetch(`/api/redlist/taxa-subgroups?nodeId=${encodeURIComponent(nodeId)}&${realmsQs([realm])}`);
+    if (!res.ok) throw new Error(`taxa-subgroups ${res.status}`);
+    rows = ((await res.json()) as { subgroups: NodeSummary[] }).subgroups;
+  }
+  return rows.filter((r) => r.totalAssessed > 0 || (r.realmNe ?? 0) > 0);
 }
 
 const isExpandable = (id: string) => hasChildren(id) || (isLiveDrilldownNode(id) && nextDynamicRank(id) !== null);
