@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getPrecomputedChildrenSummaries, type NodeSummary } from "@/lib/data/species-store";
-import { getScopedChildrenSummaries, scopeWhere } from "@/lib/data/scoped-taxa-summary-duckdb";
+import { getScopedChildrenSummaries, liveWhere } from "@/lib/data/scoped-taxa-summary-duckdb";
+import { parseRealms, REALMS_PARAM } from "@/lib/realms";
 import { getLiveRankChildren } from "@/lib/data/live-taxa-children";
 import { findNode, hasChildren } from "@/lib/taxonomy-utils";
 import { isLiveDrilldownNode, nextDynamicRank } from "@/lib/dynamic-taxon";
@@ -11,7 +12,7 @@ import { apiError } from "@/lib/api-response";
 /** Upper bound on `nodeIds=` — the SSC groups table asks for 6. */
 const MAX_NODE_IDS = 20;
 
-async function childrenOf(nodeId: string, where: ReturnType<typeof scopeWhere>, region: string | null): Promise<NodeSummary[]> {
+async function childrenOf(nodeId: string, where: string | null, region: string | null): Promise<NodeSummary[]> {
   // Live, arbitrary-depth taxonomic drilldown (see dynamic-taxon.ts) — takes
   // over from the static tree + precomputed JSON for DYNAMIC_DRILLDOWN_ROOTS,
   // scoped or not (Phase 7: country-scoping ports onto the same
@@ -49,7 +50,8 @@ export async function GET(request: NextRequest) {
   // A region scope reads that region's assessments: always the live (scoped) path,
   // since the precomputed summaries are global.
   const region = parseRegion(params.get(REGION_PARAM));
-  const where = scopeWhere(countries) ?? (region ? "TRUE" : null);
+  // A realm (?systems=Freshwater) narrows it too, so it is live like a place.
+  const where = liveWhere(countries, parseRealms(params.get(REALMS_PARAM)), region);
   const scoped = where !== null;
 
   if (!nodeId && nodeIds.length === 0) {

@@ -27,6 +27,10 @@ import { sqlLit } from "@/lib/taxonomy-sql";
 import { outdatedCutoffDate } from "@/lib/outdated";
 import { getDataSyncDate } from "@/lib/data-sync-date";
 import { faoAreaNumber } from "@/lib/fao-areas";
+import { type Realm } from "@/lib/realms";
+import { realmsWhere, realmStatsSql, realmStatsFromRow, type RealmStats } from "./realm-stats";
+
+export { realmsWhere };
 
 // list_contains needs an exact-case match; countries are stored upper-case 2-letter
 // codes (same convention as the countries= URL filter elsewhere in the app). Exported
@@ -59,6 +63,17 @@ export function countriesWhere(codes: string[]): string {
  */
 export function scopeWhere(countries: string[]): string | null {
   return countries.length > 0 ? `(${countriesWhere(countries)})` : null;
+}
+
+/**
+ * A request's whole live predicate: its places AND its realms, or "TRUE" under
+ * a region scope with neither (the region's own table is the narrowing). Null
+ * means nothing narrows it: callers read the precomputed global files.
+ */
+export function liveWhere(countries: string[], realms: readonly Realm[], region: string | null): string | null {
+  const parts = [scopeWhere(countries), realmsWhere(realms)].filter((p): p is string => p !== null);
+  if (parts.length) return parts.map((p) => `(${p})`).join(" AND ");
+  return region ? "TRUE" : null;
 }
 
 // DATE, not TIMESTAMP — isOutdated() compares full elapsed time, but assessment_date
@@ -192,4 +207,16 @@ export async function getRegionCountryStats(region: string): Promise<Record<stri
      WHERE code NOT IN ('', 'FAO') GROUP BY code ORDER BY species DESC`
   )).getRowObjects();
   return Object.fromEntries(rows.map((r) => [String(r.code), { species: Number(r.species), outdated: Number(r.outdated) }]));
+}
+
+/**
+ * The Realm view's rows: per realm, its assessed species and how many are
+ * outdated. A species in two realms counts in both, so the rows don't sum to
+ * the whole (`all`, every assessed species, is returned beside them).
+ */
+export async function getRealmStats(): Promise<RealmStats> {
+  const conn = await getConn();
+  const cutoff = outdatedCutoffDate(getDataSyncDate()).toISOString().slice(0, 10);
+  const rows = (await conn.runAndReadAll(realmStatsSql(assessedSource(null), outdatedSql(cutoff)))).getRowObjects();
+  return realmStatsFromRow(rows[0]);
 }

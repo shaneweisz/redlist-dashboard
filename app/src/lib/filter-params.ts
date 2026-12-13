@@ -10,6 +10,7 @@
  * Pure (no React, no window): the hook that holds this state and writes the
  * address bar is hooks/useFilterParams.ts, which re-exports this module.
  */
+import { REALMS } from "@/lib/realms";
 import { parseRegion, REGION_PARAM } from "@/lib/region-scope";
 import { canonicalizeTaxonId } from "@/lib/data/taxonomy-constants";
 import { resolveRegions } from "@/lib/regions";
@@ -29,12 +30,14 @@ export type ViewMode = "reassessments" | "new-assessments";
 // it: "country" — URL-synced so they survive reload/share and so the browser
 // back button can return to them after drilling into a group (see
 // useFilterParams' navigateToTaxonSubgroup) or a country (enterCountryDrilldown).
-export type LayoutMode = "table1a" | "ssc" | "country" | null;
+// "realm" is the same kind of view as "country" for a realm (lib/realms.ts):
+// a chooser, then the taxa table narrowed to the pick (the systems= filter).
+export type LayoutMode = "table1a" | "ssc" | "country" | "realm" | null;
 
 // Every layout mode that isn't the default taxonomic table. Kept as one list so
 // adding a mode doesn't mean remembering to widen two separate parse sites
 // (layout= and origin=) that would otherwise silently drop the new value.
-const LAYOUT_MODES = ["table1a", "ssc", "country"] as const;
+const LAYOUT_MODES = ["table1a", "ssc", "country", "realm"] as const;
 
 function parseLayoutMode(value: string | null): LayoutMode {
   return value && (LAYOUT_MODES as readonly string[]).includes(value) ? (value as LayoutMode) : null;
@@ -51,12 +54,13 @@ export function scopeAppliesTo(mode: LayoutMode): boolean {
   return mode === null;
 }
 
-// The layout mode that scopes the taxa tree to a subset of species (as opposed
-// to re-arranging the whole tree, like Table 1a/SSC): it lands on a chooser
-// first and drills into the taxa table once a selection is made, with
-// TaxaSummary's scoped-fetch/hidden-column handling.
-export function isScopeLayout(mode: LayoutMode): mode is "country" {
-  return mode === "country";
+// The layout modes that scope the taxa tree to a subset of species (as opposed
+// to re-arranging the whole tree, like Table 1a/SSC): Country (countries=) and
+// Realm (systems=). Each lands on a chooser first and drills into the taxa table
+// once a selection is made, with TaxaSummary's scoped-fetch/hidden-column
+// handling; a taxon opened from one keeps the pick as its place (originLayout).
+export function isScopeLayout(mode: LayoutMode): mode is "country" | "realm" {
+  return mode === "country" || mode === "realm";
 }
 
 /**
@@ -331,11 +335,16 @@ const meta = (name: string, m: Meta) => ({
 });
 
 /** A set of values in one parameter: `categories=CR,EN`. Empty is the default. */
-function valueSet(name: string, m: Meta & { separator?: string }): Param<Set<string>> {
+function valueSet(name: string, m: Meta & { separator?: string; allowed?: readonly string[] }): Param<Set<string>> {
   const separator = m.separator ?? ",";
+  // A closed vocabulary: values matched case-insensitively to their proper
+  // spelling, unknown ones dropped (a hand-typed systems=freshwater would
+  // otherwise select a realm that matches nothing and draws no chip).
+  const canonical = m.allowed ? new Map(m.allowed.map((v) => [v.toLowerCase(), v])) : null;
+  const clean = (vs: string[]) => (canonical ? vs.map((v) => canonical.get(v.toLowerCase())).filter((v): v is string => !!v) : vs);
   return {
     ...meta(name, m),
-    parse: (p) => (p.get(name) ? new Set(p.get(name)!.split(separator).filter(Boolean)) : new Set<string>()),
+    parse: (p) => (p.get(name) ? new Set(clean(p.get(name)!.split(separator).filter(Boolean))) : new Set<string>()),
     write: (p, value) => { if (value.size > 0) p.set(name, [...value].join(separator)); },
   };
 }
@@ -491,7 +500,7 @@ export const FILTER_SCHEMA = {
     },
   }),
   assessmentCounts: valueSet("assessmentCounts", { role: "filter", tracked: ["assessment_count", "recorded"] }),
-  systems: valueSet("systems", { role: "filter", tracked: ["system", "recorded"] }),
+  systems: valueSet("systems", { role: "filter", tracked: ["system", "recorded"], allowed: REALMS }),
   populationTrends: valueSet("trends", { role: "filter", tracked: ["population_trend", "recorded"] }),
   movementPatterns: valueSet("movement", { role: "filter", tracked: ["movement_pattern", "recorded"] }),
   threats: valueSet("threats", { role: "filter", tracked: ["threat", "recorded"] }),

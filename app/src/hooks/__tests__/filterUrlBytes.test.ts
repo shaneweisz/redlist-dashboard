@@ -43,7 +43,7 @@ const POOLS: { [K in keyof State]?: State[K][] } = {
   describedYears: [set("2010-2019"), set("<1800", "1800-1849")],
   countries: [set("BR"), set("ZA", "MG", "FAO27")],
   assessmentCounts: [set("1"), set("2", "5+")],
-  systems: [set("Terrestrial"), set("Marine", "Freshwater (=Inland waters)")],
+  systems: [set("Terrestrial"), set("Marine", "Freshwater")],
   populationTrends: [set("Decreasing"), set("Stable", "Unknown")],
   movementPatterns: [set("Full Migrant"), set("Not a Migrant", "Nomadic")],
   threats: [set("5"), set("2", "11", "Agriculture & aquaculture")],

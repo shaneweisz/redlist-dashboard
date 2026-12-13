@@ -5,9 +5,11 @@ import { TAXA_BY_ID } from "@/config/taxa";
 import { findNode } from "@/lib/taxonomy-utils";
 import { dynamicNodeDisplayName } from "@/lib/dynamic-taxon";
 import { breadcrumbPath, placeLabel, type Crumb } from "@/lib/dashboard/breadcrumb";
+import { REALMS } from "@/lib/realms";
 import { ALPHA2_TO_NAME } from "@/lib/countries";
 import { pickPlace, placeName } from "@/lib/fao-areas";
-import { WorldMap } from "@/components/dashboard/parts";
+import { REALM_CHIPS, WorldMap } from "@/components/dashboard/parts";
+import { chipSelection } from "@/lib/dashboard/values";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { DashboardTaxaSummary } from "@/components/dashboard/DashboardTaxaSummary";
 
@@ -19,8 +21,10 @@ const crumbLabel = (crumb: Crumb, rowName?: string): string => {
     case "taxon": return TAXA_BY_ID[crumb.id]?.name ?? findNode(crumb.id)?.name ?? rowName ?? crumb.id.replace(/^./, (c) => c.toUpperCase());
     case "group": return findNode(crumb.id)?.name ?? dynamicNodeDisplayName(crumb.id);
     case "selection": return `${crumb.count} groups`;
-    case "specialistGroups": return "Specialist Groups";
-    case "countries": return "Countries";
+    case "specialistGroups": return "Specialist Group";
+    case "countries": return "Country";
+    case "realms": return "Realm";
+    case "realm": return REALMS.filter((r) => crumb.realms.includes(r)).join(" & ");
     case "place": return placeLabel(crumb.codes, (code) => placeName(code, ALPHA2_TO_NAME));
   }
 };
@@ -33,12 +37,12 @@ const crumbLabel = (crumb: Crumb, rowName?: string): string => {
  */
 export function TaxonBreadcrumb() {
   const {
-    changePlace, countryLandingStats, goToCountries, handleToggleTaxon, isNewAssessments, leavePlace, placeCountries,
+    changePlace, changeRealms, countryLandingStats, realmCounts, goToCountries, goToRealms, handleToggleTaxon, isNewAssessments, leavePlace, leaveRealm, placeCountries, placeRealms,
     returnToLayoutMode, selectedRow, selectedSubgroups, selectedTaxa, toggleSubgroup,
   } = useDashboard();
   const path = useMemo(
-    () => breadcrumbPath(selectedTaxa, selectedSubgroups, undefined, placeCountries),
-    [selectedTaxa, selectedSubgroups, placeCountries]);
+    () => breadcrumbPath(selectedTaxa, selectedSubgroups, undefined, placeCountries, placeRealms),
+    [selectedTaxa, selectedSubgroups, placeCountries, placeRealms]);
   // A Specialist Group's picker is the Specialist Groups table: its siblings.
   const inSpecialistGroups = path[0]?.kind === "specialistGroups";
   // Open for one selection: picking a row changes the selection, which closes it.
@@ -48,7 +52,9 @@ export function TaxonBreadcrumb() {
   const [openFor, setOpenFor] = useState<string | null>(null);
   const open = openFor === selectionKey;
   const placeOpen = openFor === `place|${selectionKey}`;
-  const anyOpen = open || placeOpen;
+  // The realm crumb's picker, the same way: other realms for the same taxon.
+  const realmOpen = openFor === `realm|${selectionKey}`;
+  const anyOpen = open || placeOpen || realmOpen;
   const wrapRef = useRef<HTMLDivElement>(null);
   // In a narrow window the crumbs scroll sideways: the current taxon (the
   // last crumb, and the picker's button) stays in view.
@@ -77,6 +83,9 @@ export function TaxonBreadcrumb() {
     } else if (crumb.kind === "taxon" || crumb.kind === "group") toggleSubgroup(crumb.id);
     else if (crumb.kind === "specialistGroups") returnToLayoutMode("ssc");
     else if (crumb.kind === "countries") goToCountries(new Set());
+    else if (crumb.kind === "realms") goToRealms(new Set());
+    // A realm goes back to its taxa table in the Realm view.
+    else if (crumb.kind === "realm") goToRealms(new Set(crumb.realms));
   };
   const last = path.length - 1;
   return (
@@ -102,6 +111,25 @@ export function TaxonBreadcrumb() {
                 {/* The place's way out: the same taxon, everywhere. */}
                 <button type="button" onClick={leavePlace} aria-label={`Show ${crumbLabel(path[last], selectedRow?.name)} everywhere, not only in ${crumbLabel(crumb)}`}
                   title={`Everywhere, not only in ${crumbLabel(crumb)}`}
+                  className="-ml-1 px-1 py-1 rounded-md text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-200/70 dark:hover:bg-zinc-700">
+                  ×
+                </button>
+              </>
+            ) : i < last && crumb.kind === "realm" ? (
+              <>
+                {/* The realm's name opens the realms, as the place's opens its
+                    map: the same taxon in another realm. */}
+                <button type="button" onClick={() => setOpenFor(realmOpen ? null : `realm|${selectionKey}`)}
+                  aria-haspopup="dialog" aria-expanded={realmOpen} title="Choose another realm"
+                  className="flex items-center gap-1 px-2 py-1 rounded-md whitespace-nowrap text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200/70 dark:hover:bg-zinc-700">
+                  {crumbLabel(crumb)}
+                  <svg aria-hidden className={`w-3 h-3 text-zinc-400 transition-transform ${realmOpen ? "rotate-180" : ""}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                  </svg>
+                </button>
+                {/* The realm's way out: the same taxon, in every realm. */}
+                <button type="button" onClick={leaveRealm} aria-label={`Show ${crumbLabel(path[last], selectedRow?.name)} in every realm, not only ${crumbLabel(crumb)}`}
+                  title={`Every realm, not only ${crumbLabel(crumb)}`}
                   className="-ml-1 px-1 py-1 rounded-md text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-200/70 dark:hover:bg-zinc-700">
                   ×
                 </button>
@@ -155,6 +183,40 @@ export function TaxonBreadcrumb() {
             <button type="button" onClick={() => goToCountries(new Set(placeCountries))}
               className="shrink-0 underline decoration-dotted hover:text-zinc-900 dark:hover:text-zinc-100">
               All taxa in {placeLabel([...placeCountries], (code) => placeName(code, ALPHA2_TO_NAME))} →
+            </button>
+          </div>
+        </div>
+      )}
+      {realmOpen && placeRealms && (
+        <div role="dialog" aria-label="Choose realms"
+          className="absolute left-2 right-2 min-[1100px]:left-0 min-[1100px]:right-auto top-full mt-1.5 z-50 min-[1100px]:w-[min(26rem,calc(100vw-2rem))] flex flex-col rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 shadow-2xl p-3">
+          {/* This taxon's species in each realm (the Realm filter card's
+              counts), so a realm it has none in says so before it's picked.
+              As in the Realm view: a click picks that realm instead,
+              Cmd/Ctrl+click adds or removes one. The taxon stays. */}
+          <div className="flex flex-col rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 divide-y divide-zinc-100 dark:divide-zinc-800 overflow-hidden">
+            {REALM_CHIPS.map(({ value: realm, icon: Icon, badge }) => {
+              const picked = placeRealms.has(realm);
+              return (
+                <button key={realm} type="button" aria-pressed={picked}
+                  onClick={(e) => {
+                    changeRealms(chipSelection(new Set(REALMS.filter((r) => placeRealms.has(r))), realm, e));
+                    if (!(e.metaKey || e.ctrlKey)) setOpenFor(null);
+                  }}
+                  className={`flex items-center gap-2 px-3 py-2 text-left text-sm ${picked ? "bg-zinc-100 dark:bg-zinc-800 font-semibold" : "hover:bg-zinc-50 dark:hover:bg-zinc-800/50"} text-zinc-900 dark:text-zinc-100`}>
+                  <span className={`inline-flex items-center justify-center w-6 h-6 rounded-full ${badge}`}><Icon aria-hidden className="w-3.5 h-3.5" /></span>
+                  <span className="flex-1">{realm}</span>
+                  <span className="font-normal tabular-nums text-zinc-500 dark:text-zinc-400">{(realmCounts[realm] ?? 0).toLocaleString()}</span>
+                </button>
+              );
+            })}
+          </div>
+          <div className="mt-2 flex items-center justify-between gap-3 text-xs text-zinc-500 dark:text-zinc-400">
+            <p>Click a realm for this taxon there instead; Cmd/Ctrl+click to add one.</p>
+            {/* What the realm crumb itself used to do: every taxon there. */}
+            <button type="button" onClick={() => goToRealms(new Set(placeRealms))}
+              className="shrink-0 underline decoration-dotted hover:text-zinc-900 dark:hover:text-zinc-100">
+              All taxa in {REALMS.filter((r) => placeRealms.has(r)).join(" & ")} →
             </button>
           </div>
         </div>

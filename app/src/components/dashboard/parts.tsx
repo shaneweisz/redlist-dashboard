@@ -97,10 +97,12 @@ export const STATIC_TAG = "inline-flex items-center gap-1 px-2 py-0.5 text-xs ro
 
 export const SINGLE_EMPTY = "text-sm text-zinc-400 dark:text-zinc-500";
 
+// `badge`: the realm's icon on its colour in a circle, wherever a realm is
+// named (the Realm view, the Realm filter card), so each realm reads at a glance.
 export const REALM_CHIPS = [
-  { value: "Terrestrial", icon: LuMountain, colors: "bg-amber-500 text-white border-amber-500" },
-  { value: "Freshwater", icon: LuDroplet, colors: "bg-cyan-500 text-white border-cyan-500" },
-  { value: "Marine", icon: LuWaves, colors: "bg-blue-600 text-white border-blue-600" },
+  { value: "Terrestrial", icon: LuMountain, colors: "bg-amber-500 text-white border-amber-500", badge: "bg-amber-500 text-white" },
+  { value: "Freshwater", icon: LuDroplet, colors: "bg-cyan-500 text-white border-cyan-500", badge: "bg-cyan-500 text-white" },
+  { value: "Marine", icon: LuWaves, colors: "bg-blue-600 text-white border-blue-600", badge: "bg-blue-600 text-white" },
 ] as const;
 
 export const MOVEMENT_CHIPS = [

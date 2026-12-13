@@ -7,6 +7,7 @@ import { ALPHA2_TO_NAME } from "@/lib/countries";
 import { placeName } from "@/lib/fao-areas";
 import { Spinner, WorldMap } from "@/components/dashboard/parts";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
+import { RealmChips, RealmTable } from "@/components/dashboard/RealmTable";
 
 /** The summary table of taxa, wired to the dashboard: the landing page and
  *  the Country view, and (`fullTable`) the breadcrumb's picker in the panes. */
@@ -17,12 +18,12 @@ export function DashboardTaxaSummary({ fullTable = false, onReselect, layoutOver
   layoutOverride?: LayoutMode;
 } = {}) {
   const {
-    assessmentScope, placeCountries, countryLandingError, countryLandingStats, countryScope, enterCountryDrilldown,
+    assessmentScope, placeCountries, placeRealms, countryLandingError, countryLandingStats, countryScope, enterCountryDrilldown,
     gbifRecordMode, handleCountryDrilldown, handleCountryRemove, handleRegionsChange, handleToggleTaxon,
     hoverCountry, hoverTaxon, isNewAssessments, layoutMode, mapSortDirection, mapSortKey, mapViewMode,
     navigateToTaxonSubgroup, selectedCountries, selectedSubgroups, selectedTaxa, setAssessmentScope,
     setCountryLandingFailed, setLayoutMode, setMapSort, setMapViewMode, setSelectedRow,
-    skipClearOnTaxaChangeRef, toggleSubgroup, triageHoverOn,
+    selectedSystems, setSelectedSystems, skipClearOnTaxaChangeRef, toggleSubgroup, triageHoverOn,
   } = useDashboard();
 
   // Once a country is picked the map shrinks to a locator beside a full-size
@@ -142,6 +143,10 @@ export function DashboardTaxaSummary({ fullTable = false, onReselect, layoutOver
       countryScope={countryScope}
       placeScoped={!!placeCountries}
       assessmentScope={assessmentScope}
+      realmScope={layoutMode === "realm" ? selectedSystems : placeRealms ?? undefined}
+      realmModeContent={layoutMode !== "realm" ? undefined : selectedSystems.size > 0
+        ? <RealmChips selected={selectedSystems} onChange={setSelectedSystems} />
+        : <RealmTable onChange={setSelectedSystems} />}
       onAssessmentScopeChange={setAssessmentScope}
       onSelectedRow={setSelectedRow}
       onHoverTaxon={hoverTaxon}

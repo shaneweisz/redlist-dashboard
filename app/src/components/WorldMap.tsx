@@ -39,6 +39,22 @@ function loadFaoGeo(): Promise<GeoData | null> {
   return faoGeoPromise;
 }
 
+// The country shapes, warmed ahead of a map (usePrefetchViews): <Geographies>
+// fetches its URL on every mount, so fetching the same URL once puts the file in
+// the browser's cache (jsDelivr lets it be cached for a week), and the map's
+// own fetch is then answered from there. The URL stays <Geographies>' input on
+// purpose: given the parsed object, it JSON.stringifies all ~750KB of it as an
+// effect key on every render (every hover).
+let worldGeoWarmed = false;
+/** Both maps' shapes, ahead of a map (usePrefetchViews, on the landing page). */
+export function preloadMapShapes(): void {
+  if (!worldGeoWarmed) {
+    worldGeoWarmed = true;
+    fetch(GEO_URL).then((r) => r.arrayBuffer()).catch(() => { worldGeoWarmed = false; });
+  }
+  void loadFaoGeo();
+}
+
 const SEARCHABLE_FAO_AREAS = FAO_AREA_CODES.map((code) => {
   const label = faoAreaLabel(code)!;
   return { code, label, haystack: `${label} fao ${code.slice(3)}`.toLowerCase() };

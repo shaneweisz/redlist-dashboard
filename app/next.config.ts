@@ -146,6 +146,7 @@ const nextConfig: NextConfig = {
     "/api/redlist/synonyms": DUCKDB_TRACE,
     // Under ?scope= it computes the map's totals live from regional-assessed.parquet in R2.
     "/api/redlist/country-stats": DUCKDB_TRACE,
+    "/api/redlist/realm-stats": DUCKDB_TRACE,
     // The scope picker's regions, from regional-assessed.parquet in R2.
     "/api/redlist/regions": DUCKDB_TRACE,
     // The standalone mapping page resolves its species server-side with the
@@ -242,6 +243,9 @@ const nextConfig: NextConfig = {
     // regional-assessed.parquet in R2 instead (hence the include above), so all
     // parquets stay out, as for the two summaries routes.
     "/api/redlist/country-stats": ONLY_SMALL_SUMMARIES,
+    // Reads the small precomputed realm-stats.json; a sync from before that file
+    // is counted live over assessed.parquet in R2, so the parquets stay out here too.
+    "/api/redlist/realm-stats": ONLY_SMALL_SUMMARIES,
     // Reads assessed/assessment_link/species/taxa entirely from R2 (httpfs) — no
     // local data, same as /api/redlist/synonyms above.
     "/api/redlist/taxa-breakdown-live": ["**/data/**"],

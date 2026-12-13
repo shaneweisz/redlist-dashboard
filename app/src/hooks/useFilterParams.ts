@@ -4,7 +4,7 @@ import { useState, useCallback, useEffect, useRef, useMemo } from "react";
 import { primeFilterBaseline, reportFilterUsage } from "@/lib/analytics/events";
 import { DEFAULT_GBIF_RECORD_MODE, type GbifRecordMode, GBIF_RANGE_KEYS, DEFAULT_GBIF_CHART_KEY, gbifKeyParts, type GbifRangeKey, type GbifRanges } from "@/lib/gbif-records";
 import {
-  parseParams, mergeParamsIntoSearch, clearedFilters, viewSwitchReset, filterKey, scopeAppliesTo, isScopeLayout, SPECIES_SCOPED_RESET,
+  parseParams, mergeParamsIntoSearch, clearedFilters, viewSwitchReset, filterKey, scopeAppliesTo, SPECIES_SCOPED_RESET,
   type FilterState, type ViewMode, type LayoutMode, type DetailTabParam, type MapSortKey, type ExactFilters,
   type SortField, type TriageGroup,
 } from "@/lib/filter-params";
@@ -159,6 +159,11 @@ export function useFilterParams() {
       // memory exitLayoutModeForTaxon left behind — see originLayout's doc.
       ...prev, layoutMode: mode, originLayout: null,
       assessmentScope: scopeAppliesTo(mode) ? prev.assessmentScope : null,
+      // The realm picked in the Realm view, or the countries in the Country
+      // view, go with it: elsewhere they would quietly narrow a view that
+      // doesn't show them. Another tab is a fresh look at all species.
+      ...(prev.layoutMode === "realm" && mode !== "realm" ? { systems: new Set<string>() } : {}),
+      ...(prev.layoutMode === "country" && mode !== "country" ? { countries: new Set<string>() } : {}),
     }), true), // push so back button exits the mode
     [change]
   );
@@ -257,6 +262,35 @@ export function useFilterParams() {
         layoutMode: "country", originLayout: null, assessmentScope: null, ...SPECIES_SCOPED_RESET,
       }), true);
     },
+    [change]
+  );
+
+  // The Realm view with these realms picked (none: its realm table), from a
+  // taxon looked at in them: the breadcrumb's Realm and realm crumbs. One
+  // history push, as goToCountries.
+  const goToRealms = useCallback(
+    (systems: Set<string>) => {
+      fromPopstateRef.current = true;
+      change((prev) => ({
+        ...prev, ...clearedFilters(), systems, taxa: new Set<string>(), subgroups: new Set<string>(),
+        layoutMode: "realm", originLayout: null, assessmentScope: null, ...SPECIES_SCOPED_RESET,
+      }), true);
+    },
+    [change]
+  );
+
+  // The same taxon in every realm (the realm crumb's ×).
+  const leaveRealm = useCallback(
+    () => change((prev) => ({ ...prev, systems: new Set<string>(), originLayout: null }), true),
+    [change]
+  );
+
+  // Other realms for the same taxon (the realm crumb's picker): the taxon and
+  // its filters stay. None left is the taxon in every realm, as leaveRealm.
+  const changeRealms = useCallback(
+    (systems: Set<string>) => change((prev) => (
+      { ...prev, systems, originLayout: systems.size > 0 ? prev.originLayout : null }
+    ), true),
     [change]
   );
 
@@ -416,7 +450,9 @@ export function useFilterParams() {
     (opts?: { push?: boolean; keepSubgroups?: boolean }) => change((prev) => ({
       ...prev, ...clearedFilters(),
       ...(opts?.keepSubgroups ? { subgroups: prev.subgroups } : {}),
-      ...(isScopeLayout(prev.originLayout) ? { countries: prev.countries } : {}),
+      ...(prev.originLayout === "country" ? { countries: prev.countries } : {}),
+      // A realm a taxon was reached in from the Realm view is where it is too.
+      ...(prev.originLayout === "realm" ? { systems: prev.systems } : {}),
     }), !!opts?.push),
     [change]
   );
@@ -501,6 +537,9 @@ export function useFilterParams() {
     enterCountryDrilldown,
     goToCountries,
     leavePlace,
+    goToRealms,
+    leaveRealm,
+    changeRealms,
     changePlace,
     setSelectedTaxa,
     setSelectedSubgroups,

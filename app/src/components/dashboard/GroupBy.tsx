@@ -3,13 +3,15 @@
 import type { LayoutMode } from "@/hooks/useFilterParams";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 
-type GroupId = "taxonomic" | Exclude<LayoutMode, null>;
+// Table 1a is not a tab: it is the Taxa table's groups one level down, in IUCN's
+// arrangement, reached from a link under the Taxa table (TaxaSummary).
+type GroupId = "taxonomic" | Exclude<LayoutMode, null | "table1a">;
 
 const GROUPS: { id: GroupId; label: string; short?: string; title: string }[] = [
   { id: "taxonomic", label: "Taxa", title: "Species by taxonomic group" },
-  { id: "country", label: "Countries", title: "Species by country or ocean area" },
-  { id: "ssc", label: "Specialist Groups", short: "SSC Groups", title: "Species by IUCN SSC Specialist Group" },
-  { id: "table1a", label: "Table 1a", title: "IUCN Red List Table 1a: described and assessed species by group" },
+  { id: "country", label: "Country", title: "Species by country or ocean area" },
+  { id: "realm", label: "Realm", title: "Species by realm: on land, in freshwater, in the sea" },
+  { id: "ssc", label: "Specialist Group", short: "SSC Group", title: "Species by IUCN SSC Specialist Group" },
 ];
 
 /**
@@ -20,7 +22,7 @@ const GROUPS: { id: GroupId; label: string; short?: string; title: string }[] = 
  */
 export function GroupBy() {
   const { isNewAssessments, layoutMode, setLayoutMode } = useDashboard();
-  const current: GroupId = layoutMode ?? "taxonomic";
+  const current: GroupId = !layoutMode || layoutMode === "table1a" ? "taxonomic" : layoutMode;
   return (
     <div role="group" aria-label="Group species by" data-group-by className="flex items-center gap-2 min-w-0">
       {/* On a phone the four need the row: the switch is its own label there. */}
@@ -29,8 +31,8 @@ export function GroupBy() {
         <div className="flex items-center gap-0.5 p-0.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-100/70 dark:bg-zinc-800/60 text-sm w-max">
           {GROUPS.map(({ id, label, short, title }) => {
             const selected = id === current;
-            // Not evaluated species have no assessment, so no countries.
-            const disabled = id === "country" && isNewAssessments;
+            // Not evaluated species have no assessment, so no countries and no realm.
+            const disabled = (id === "country" || id === "realm") && isNewAssessments;
             // Each label holds its bold width, so picking one moves none of the others.
             const text = (s: string) => (
               <span className="inline-grid">
@@ -40,9 +42,9 @@ export function GroupBy() {
             );
             return (
               <button key={id} type="button" disabled={disabled} aria-pressed={selected}
-                onClick={() => { if (!selected) setLayoutMode(id === "taxonomic" ? null : id); }}
-                title={disabled ? "Not available for Awaiting 1st Assessment: species not yet assessed have no country data" : title}
-                className={`px-2 sm:px-2.5 py-1 rounded-md whitespace-nowrap ${selected
+                onClick={() => { if (layoutMode !== (id === "taxonomic" ? null : id)) setLayoutMode(id === "taxonomic" ? null : id); }}
+                title={disabled ? `Not available for Awaiting 1st Assessment: species not yet assessed have no ${id === "realm" ? "realm" : "country"} data` : title}
+                className={`px-2 py-1 rounded-md whitespace-nowrap ${selected
                   ? "font-semibold bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 shadow-sm ring-1 ring-zinc-200 dark:ring-zinc-700"
                   : disabled
                     ? "text-zinc-400 dark:text-zinc-600 cursor-not-allowed"

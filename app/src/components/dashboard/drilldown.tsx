@@ -103,13 +103,17 @@ export const renderSpeciesCodeList = (
 };
 
 // One species' realm/movement/trend: just the values it has, without counts.
-export const singleTags = (chips: readonly { value: string; icon: IconType }[], values: string[]) => {
+export const singleTags = (chips: readonly { value: string; icon: IconType; badge?: string }[], values: string[]) => {
   if (values.length === 0) return <span className={SINGLE_EMPTY}>Not recorded</span>;
   return values.map(v => {
-    const Icon = chips.find(c => c.value === v)?.icon;
+    const chip = chips.find(c => c.value === v);
+    const Icon = chip?.icon;
     return (
       <span key={v} className={STATIC_TAG}>
-        {Icon && <Icon aria-hidden className="w-3 h-3 shrink-0" />}
+        {/* A realm's icon sits on its colour, as on its filter chip. */}
+        {Icon && (chip?.badge ? (
+          <span aria-hidden className={`inline-flex items-center justify-center w-3.5 h-3.5 rounded-full shrink-0 ${chip.badge}`}><Icon className="w-2.5 h-2.5" /></span>
+        ) : <Icon aria-hidden className="w-3 h-3 shrink-0" />)}
         {v}
       </span>
     );

@@ -3,6 +3,10 @@
 import { useState, useEffect } from "react";
 import { withRegion } from "@/lib/region-scope";
 import { type CountryStats } from "@/components/WorldMap";
+import { fetchJsonOnce } from "@/lib/fetch-once";
+
+/** The Country view's stats request, for a scope (also what usePrefetchViews warms). */
+export const countryStatsUrl = (assessmentScope: string | null) => withRegion("/api/redlist/country-stats", assessmentScope);
 
 // Country view's own per-country stats — a small precomputed, all-species
 // aggregate (see data/country-stats.json), fetched once and cached for the
@@ -24,8 +28,7 @@ export function useCountryLandingStats(wanted: boolean, assessmentScope: string 
   useEffect(() => {
     if (!wanted || countryLandingStats || countryLandingError) return;
     const scopeKey = assessmentScope ?? "";
-    fetch(withRegion("/api/redlist/country-stats", assessmentScope))
-      .then(res => (res.ok ? res.json() : Promise.reject(new Error(`Country stats failed (${res.status})`))))
+    fetchJsonOnce<{ stats?: Record<string, { species: number; outdated: number }> }>(countryStatsUrl(assessmentScope), "Country stats")
       .then(data => {
         if (!data?.stats) throw new Error("Country stats came back empty");
         const shaped: CountryStats = {};

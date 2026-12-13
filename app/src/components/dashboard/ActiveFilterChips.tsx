@@ -26,7 +26,7 @@ export function ActiveFilterChips({ omitTaxon = false }: {
     assessmentScope, breakdownFilter, endemicsOnly, exactFilters, gbifRanges, getCountryName,
     habitatBreadth, habitatImportanceActive, habitatSeasonsActive, habitatSuitabilityActive,
     isNewAssessments, onViewModeChange, removeTriagePart, selectedAssessmentCounts, selectedAssessmentYears,
-    placeCountries, selectedAssessors, selectedCategories, selectedContributors, selectedCountries,
+    placeCountries, placeRealms, selectedAssessors, selectedCategories, selectedContributors, selectedCountries,
     selectedCriteria, selectedDescribedYears, selectedFacilitators, selectedGrowthForms, selectedHabitat,
     selectedHabitatImportance, selectedHabitatSeasons, selectedHabitatSuitability, selectedInstitutions,
     selectedMatch, selectedMovementPatterns, selectedPopulationTrends, selectedReviewers, selectedSubgroups,
@@ -240,7 +240,8 @@ export function ActiveFilterChips({ omitTaxon = false }: {
         <span className="text-sm">×</span>
       </button>
     )}
-    {Array.from(selectedSystems).map(system => (
+    {/* A realm the taxon was reached in (Realm view) is in the breadcrumb, not a filter here. */}
+    {!placeRealms && Array.from(selectedSystems).map(system => (
       <button
         key={system}
         onClick={() => setSelectedSystems(prev => { const next = new Set(prev); next.delete(system); return next; })}

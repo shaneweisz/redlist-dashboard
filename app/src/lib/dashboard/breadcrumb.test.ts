@@ -55,3 +55,15 @@ describe("placeLabel", () => {
     expect(placeLabel(["KE", "TZ", "UG"], nameOf)).toBe("3 countries");
   });
 });
+
+describe("breadcrumbPath in a realm", () => {
+  it("starts at the Realm view and the realm, in place of All species", () => {
+    expect(breadcrumbPath(["amphibians"], [], () => [], null, ["Freshwater"])).toEqual([
+      { kind: "realms" }, { kind: "realm", realms: ["Freshwater"] }, { kind: "taxon", id: "amphibians" },
+    ]);
+  });
+
+  it("is the plain path with no realm", () => {
+    expect(breadcrumbPath(["amphibians"], [], () => [], null, [])).toEqual([{ kind: "all" }, { kind: "taxon", id: "amphibians" }]);
+  });
+});

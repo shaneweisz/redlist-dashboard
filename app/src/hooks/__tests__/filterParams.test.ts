@@ -1504,3 +1504,15 @@ describe("dashboardHref", () => {
     expect([...parseParams(href.slice(1)).assessors]).toEqual(["Smith, J."]);
   });
 });
+
+describe("systems= (realms)", () => {
+  it("reads a realm in any case as its proper name, and drops unknown ones", () => {
+    const s = parseParams("?systems=freshwater,MARINE,Inland,Terrestrial");
+    expect([...s.systems]).toEqual(["Freshwater", "Marine", "Terrestrial"]);
+    expect(buildQs(s)).toBe("?systems=Freshwater,Marine,Terrestrial");
+  });
+
+  it("reads nothing at all from an unknown value", () => {
+    expect(parseParams("?layout=realm&systems=freshwatr").systems.size).toBe(0);
+  });
+});

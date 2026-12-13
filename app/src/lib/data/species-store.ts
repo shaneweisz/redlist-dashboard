@@ -12,6 +12,7 @@ import type { GbifGroupTotals, GbifRecordMode } from "../gbif-records";
 import { countryToRegion } from "../regions";
 import type { ColRevision } from "../col-revision";
 import type { BreakdownEntry } from "./col-breakdown";
+import type { RealmStats } from "./realm-stats";
 import {
   CANDIDATE_RANKS,
   type CandidateRank, type CandidateResult, type CandidateTier,
@@ -27,6 +28,7 @@ const TAXA_SUMMARY_PATH = path.join(DATA_DIR, syncPath("taxa-summary.json"));
 const TABLE1A_CHILDREN_SUMMARIES_PATH = path.join(DATA_DIR, syncPath("table1a-children-summaries.json"));
 const SSC_GROUP_CHILDREN_SUMMARIES_PATH = path.join(DATA_DIR, syncPath("ssc-group-children-summaries.json"));
 const COUNTRY_STATS_PATH = path.join(DATA_DIR, syncPath("country-stats.json"));
+const REALM_STATS_PATH = path.join(DATA_DIR, syncPath("realm-stats.json"));
 const COL_REVISIONS_PATH = path.join(DATA_DIR, syncPath("col-revisions.json"));
 
 // =============================================================================
@@ -94,6 +96,7 @@ export interface CreditSource { rows: CreditRow[]; history: HistoryMap }
 let taxaSummaryCache: TaxaSummaryRow[] | null = null;
 let nodeChildrenSummariesCache: Record<string, NodeSummary[]> | null = null;
 let countryStatsCache: Record<string, { species: number; outdated: number }> | null = null;
+let realmStatsCache: RealmStats | null = null;
 let colRevisionsCache: Map<number, ColRevision> | null = null;
 
 /** @internal Reset all module-level caches (for tests only). */
@@ -101,6 +104,7 @@ export function _resetCaches(): void {
   taxaSummaryCache = null;
   nodeChildrenSummariesCache = null;
   countryStatsCache = null;
+  realmStatsCache = null;
   colRevisionsCache = null;
 }
 
@@ -147,6 +151,18 @@ export function getCountryStats(): Record<string, { species: number; outdated: n
     countryStatsCache = JSON.parse(content) as Record<string, { species: number; outdated: number }>;
   }
   return countryStatsCache;
+}
+
+/**
+ * The Realm view's table, precomputed (summaries/realm-stats.json), or null
+ * for a sync from before that file: the route then counts it live.
+ */
+export function getPrecomputedRealmStats(): RealmStats | null {
+  // Only a found file is kept: a missing one is looked for again next time.
+  if (!realmStatsCache && fs.existsSync(REALM_STATS_PATH)) {
+    realmStatsCache = JSON.parse(fs.readFileSync(REALM_STATS_PATH, "utf-8")) as RealmStats;
+  }
+  return realmStatsCache;
 }
 
 
