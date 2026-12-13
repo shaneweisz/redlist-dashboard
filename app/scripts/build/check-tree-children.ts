@@ -10,6 +10,7 @@
  *
  * Usage: npx tsx scripts/build/check-tree-children.ts [--quick]
  */
+import { realmDescribedFor } from "../../src/lib/realm-percent";
 import { REALMS } from "../../src/lib/realms";
 import { liveWhere } from "../../src/lib/data/scoped-taxa-summary-duckdb";
 import fs from "node:fs";
@@ -46,9 +47,11 @@ async function main() {
       ? [...new Set([root, ...file.children[root].map((c) => c.id).filter((c) => file.children[c]), ...ids.filter((_, i) => i % Math.max(1, Math.floor(ids.length / 15)) === 0)])]
       : ids;
     for (const id of sample) {
-      // Under a realm, as the route asks it: the realm's where, and its unassessed species.
+      // Under a realm, as the route answers it: the realm's where, its unassessed
+      // species, and the described count its childrenOf adds where a % is shown.
       const live = realm
-        ? await getLiveRankChildren(id, nextDynamicRank(id)!, liveWhere([], [realm], null)!, null, [realm])
+        ? (await getLiveRankChildren(id, nextDynamicRank(id)!, liveWhere([], [realm], null)!, null, [realm]))
+          .map((c) => ({ ...c, realmDescribed: realmDescribedFor([realm], c.id, c.totalAssessed, c.realmNe) }))
         : await getLiveRankChildren(id, nextDynamicRank(id)!);
       checked++;
       const a = JSON.stringify(canon(live));

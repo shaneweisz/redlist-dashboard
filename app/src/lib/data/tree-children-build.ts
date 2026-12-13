@@ -26,6 +26,7 @@
  */
 // taxonomy-utils first: it and dynamic-taxon import each other, and entering the cycle
 // through dynamic-taxon hits its constants before they're initialised.
+import { realmDescribedFor } from "@/lib/realm-percent";
 import { realmsWhere } from "./realm-stats";
 import type { Realm } from "@/lib/realms";
 import { NODE_INDEX } from "@/lib/taxonomy-utils";
@@ -116,9 +117,13 @@ export function summarizeChildren(rootId: string, parentSegments: { rank: Dynami
       byCategory: acc.byCategory,
       colDescribed: col?.colDescribed,
       colNe: col?.colNe,
-      // As the live route under a realm: a child is listed for its assessed
-      // species there (no CoL counts), carrying its unassessed ones.
-      ...(realm ? { realmNe: realmNeByValue.get(value) ?? 0 } : {}),
+      // As the route under a realm: a child carries its unassessed species
+      // there (no CoL counts), and its realm's described count where its %
+      // is shown (taxa-subgroups' childrenOf).
+      ...(realm ? {
+        realmNe: realmNeByValue.get(value) ?? 0,
+        realmDescribed: realmDescribedFor([realm], childId, acc.totalAssessed, realmNeByValue.get(value) ?? 0),
+      } : {}),
     });
   }
   out.sort((a, b) => b.totalAssessed - a.totalAssessed || a.name.localeCompare(b.name));
