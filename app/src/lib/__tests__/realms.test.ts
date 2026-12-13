@@ -62,11 +62,16 @@ describe("realmPercentShownFor (a realm's Awaiting list, issue #634)", () => {
   });
 });
 
-describe("realmRowIds (the Realm view's rows under a realm)", () => {
-  it("keeps the nodes with a % and goes down into the rest", async () => {
-    const { realmRowIds } = await import("@/lib/realm-percent");
-    expect(realmRowIds("Freshwater")).toEqual(["fishes", "inv-molluscs", "inv-crustaceans"]);
-    expect(realmRowIds("Marine")).toEqual(["mammals", "birds", "reptiles", "amphibians", "fishes", "invertebrates", "fu-mushrooms"]);
-    expect(realmRowIds("Terrestrial")).toEqual([]);
+describe("REALM_VIEW_ROWS (the Realm view's rows under a realm)", () => {
+  it("lists only real nodes that have a % in their realm", async () => {
+    const { REALM_VIEW_ROWS, realmPercentShownFor } = await import("@/lib/realm-percent");
+    const { findNode } = await import("@/lib/taxonomy-utils");
+    for (const [realm, ids] of Object.entries(REALM_VIEW_ROWS)) {
+      for (const id of ids ?? []) {
+        expect(findNode(id), id).toBeDefined();
+        expect(realmPercentShownFor([realm as "Freshwater" | "Marine"], id), `${realm} ${id}`).toBe(true);
+      }
+    }
+    expect(REALM_VIEW_ROWS.Terrestrial).toBeUndefined();
   });
 });

@@ -324,11 +324,11 @@ export async function getRealmStats(): Promise<RealmStats> {
 }
 
 /**
- * The Realm view's tree under one realm: its rows (realmRowIds), each with its
- * species there, assessed and not, for its % assessed. Summed from the realm's
+ * The Realm view's tree under one realm: its rows (REALM_VIEW_ROWS), each with
+ * its species there, assessed and not, for its % assessed. Summed from the realm's
  * Table 1a groups (getScopedTaxaSummary: realm-summary.json, or live for a sync
  * before it); every row is a static node of whole groups. A row with no species
- * there is left out (Marine's amphibians).
+ * there is left out.
  */
 export async function getRealmRows(realm: Realm): Promise<NodeSummary[]> {
   const ids = realmRowIds(realm);

@@ -1,5 +1,4 @@
-import { findNode, getTaxonGroupsForNode } from "@/lib/taxonomy-utils";
-import { TAXONOMY_VIEWS } from "@/config/taxonomy-views";
+import { getTaxonGroupsForNode } from "@/lib/taxonomy-utils";
 import { dynamicNodeFilter, isDynamicNodeId } from "@/lib/dynamic-taxon";
 import { realmPercentShown, type Realm } from "@/lib/realms";
 
@@ -27,18 +26,17 @@ export function realmDescribedFor(realms: readonly Realm[], nodeId: string, tota
 }
 
 /**
- * The Realm view's rows under a realm: the Taxa view's tree walked from the
- * top, keeping each node whose % is shown there (REALM_PERCENT_GROUPS) and
- * going down into the rest. Under Freshwater that is Fishes, and Molluscs and
- * Crustaceans out of Invertebrates; under Marine every top taxon but Plants
- * and Fungi & Protists, and Fungi out of that. Terrestrial has none.
+ * The Realm view's rows under a realm: the taxa a realm is how their work is
+ * split (the Freshwater Fish SG; the Marine Fishes, Marine Invertebrates and
+ * Freshwater Invertebrate RLAs), each with its % assessed there
+ * (REALM_PERCENT_GROUPS; the tests hold every one to it). A list, as that is:
+ * Marine's mammals, birds and reptiles have a % too, nearly 100%, but their
+ * work is split by taxon (Specialist Groups); they keep it when reached
+ * another way. Terrestrial has none.
  */
-export function realmRowIds(realm: Realm): string[] {
-  const out: string[] = [];
-  const visit = (id: string) => {
-    if (realmPercentShownFor([realm], id)) out.push(id);
-    else for (const child of findNode(id)?.children ?? []) visit(child.id);
-  };
-  for (const root of TAXONOMY_VIEWS.default.roots) visit(root);
-  return out;
-}
+export const REALM_VIEW_ROWS: Partial<Record<Realm, readonly string[]>> = {
+  Freshwater: ["fishes", "inv-molluscs", "inv-crustaceans"],
+  Marine: ["fishes", "invertebrates"],
+};
+
+export const realmRowIds = (realm: Realm): readonly string[] => REALM_VIEW_ROWS[realm] ?? [];
