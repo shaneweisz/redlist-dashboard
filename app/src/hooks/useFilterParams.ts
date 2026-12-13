@@ -182,7 +182,8 @@ export function useFilterParams() {
     [change]
   );
 
-  // The Realm view's tree: a taxon under one realm, opened in one step (one
+  // The Realm view's tree: a taxon under one realm ("all": all its species),
+  // opened in one step (one
   // history push): the realm, the taxon (a sub-group under its root, as
   // navigateToTaxonSubgroup) and the view left, remembered as its place. The
   // tree opens a realm without it being the page's pick, so the realm is set here.

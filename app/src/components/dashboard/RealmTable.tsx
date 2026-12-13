@@ -73,13 +73,15 @@ function CountBar({ count, pct, color, title }: { count: number; pct: number | n
  * row has its count alone: Marine's % would be mostly its invertebrates'.
  * A realm is open while it is picked (systems=), so a link or Back opens it
  * again; a taxon's chevron goes on down its tree, and the row opens the taxon
- * under the realm (onOpen). The realms overlap (a species can live in two), so
+ * under the realm (onOpen), as a realm's own row opens its All Species page
+ * (its chevron opens its taxa; land's has none). The realms overlap (a species can live in two), so
  * their rows don't sum to all species.
  */
 export function RealmTable({ selected, onSelectedChange, onOpen }: {
   selected: ReadonlySet<string>;
   onSelectedChange: (next: Set<Realm>) => void;
-  onOpen: (realm: Realm, nodeId: string) => void;
+  /** Opens a taxon under the realm, or (nodeId null) the realm's species. */
+  onOpen: (realm: Realm, nodeId: string | null) => void;
 }) {
   const [data, setData] = useState<{ stats: RealmStats; rows: RealmRows } | null>(null);
   const [failed, setFailed] = useState(false);
@@ -204,15 +206,17 @@ export function RealmTable({ selected, onSelectedChange, onOpen }: {
             const isOpen = opens && selected.has(realm);
             return (
               <Fragment key={realm}>
-                <tr onClick={opens ? () => toggleRealm(realm) : undefined}
-                  aria-expanded={opens ? isOpen : undefined}
-                  title={opens ? undefined : "No taxon's % assessed on land can be given: the Catalogue of Life records a realm for too few unassessed land species"}
-                  className={opens ? "cursor-pointer transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-800/50" : ""}>
+                <tr onClick={() => onOpen(realm, null)} title={`${realm} species`}
+                  className="cursor-pointer transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-800/50">
                   <td className="px-3 sm:px-4 py-2.5">
                     <span className="flex items-center gap-2 text-sm md:text-base font-medium text-zinc-900 dark:text-zinc-100">
-                      {opens
-                        ? <FaChevronRight size={10} aria-hidden className={`text-zinc-400 transition-transform ${isOpen ? "rotate-90" : ""}`} />
-                        : <span className="w-2.5 shrink-0" aria-hidden />}
+                      {opens ? (
+                        <button type="button" aria-expanded={isOpen} aria-label={`${isOpen ? "Close" : "Open"} ${realm}`}
+                          onClick={(e) => { e.stopPropagation(); toggleRealm(realm); }}
+                          className="p-1 -m-1 rounded text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100 dark:hover:text-zinc-200 dark:hover:bg-zinc-800">
+                          <FaChevronRight size={10} className={`transition-transform ${isOpen ? "rotate-90" : ""}`} />
+                        </button>
+                      ) : <span className="w-2.5 shrink-0" aria-hidden />}
                       {/* The realm's icon on its colour, as on its More Filters chip. */}
                       <span className={`inline-flex items-center justify-center w-6 h-6 rounded-full ${badge}`}><Icon aria-hidden className="w-3.5 h-3.5" /></span>
                       <span>{realm}</span>

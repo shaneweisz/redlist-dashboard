@@ -2549,7 +2549,7 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
               ? `${shownGroupCount.toLocaleString()} of ${totalGroupCount.toLocaleString()} groups match “${groupFilter.trim()}”; click a group to view its species.`
               : "Open a taxon's groups with its chevron; click a group to view its species.")
             : table1aMode ? "Grouped as IUCN Red List Table 1a: click a group to view its species."
-            : realmMode ? "Open a realm's taxa with its row, a taxon's groups with its chevron; click a taxon to view its species."
+            : realmMode ? "Open a realm's taxa or a taxon's groups with its chevron; click a realm or taxon to view its species."
             : "Click to filter, use charts and search to explore species. Cmd/Ctrl+click to multi-select."}
         </span>
         {/* Table 1a is the same groups one level down, in IUCN's own

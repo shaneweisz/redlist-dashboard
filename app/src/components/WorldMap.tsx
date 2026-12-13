@@ -232,6 +232,9 @@ interface WorldMapProps {
    *  over a taxon, holds every species' counts): shaded as usual, but its
    *  tooltip names the place alone, and no List view of the numbers. */
   hideStats?: boolean;
+  /** Starts on Ocean (FAO areas) when the species shown have any, e.g. under
+   *  the Marine realm; a switch on the title still wins. */
+  preferOcean?: boolean;
 }
 
 const DEFAULT_CENTER: [number, number] = [10, 10];
@@ -245,7 +248,7 @@ const ZOOM_EVENT_FILTER = (e: Event) => {
 const MIN_ZOOM = 1.0;
 const MAX_ZOOM = 8.0;
 
-function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomputedStats, precomputedStatsTotal, selectedTaxa, speciesLabel = "# Assessed", titleInfo, onRegionsChange, endemicsOnly = false, onEndemicsToggle, footer, showGbifToggle = true, showOutdatedMode = true, showColorModeDropdown = true, mapViewMode, onMapViewModeChange, mapSortKey, mapSortDirection, onMapSortChange, selectOnHover = false, onCountryHover, gbifRecordMode = DEFAULT_GBIF_RECORD_MODE, compact = false, onCompactToggle, hideStats = false }: WorldMapProps) {
+function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomputedStats, precomputedStatsTotal, selectedTaxa, speciesLabel = "# Assessed", titleInfo, onRegionsChange, endemicsOnly = false, onEndemicsToggle, footer, showGbifToggle = true, showOutdatedMode = true, showColorModeDropdown = true, mapViewMode, onMapViewModeChange, mapSortKey, mapSortDirection, onMapSortChange, selectOnHover = false, onCountryHover, gbifRecordMode = DEFAULT_GBIF_RECORD_MODE, compact = false, onCompactToggle, hideStats = false, preferOcean = false }: WorldMapProps) {
   const [hoveredCountry, setHoveredCountry] = useState<string | null>(null);
   const [hoveredCountryCode, setHoveredCountryCode] = useState<string | null>(null);
   const [speciesStats, setSpeciesStats] = useState<CountryStats>(precomputedStats || {});
@@ -256,12 +259,16 @@ function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomput
   // Countries, or FAO areas (Ocean). A selection is of one kind, so it decides
   // the mode while it holds anything; switching mode clears it.
   const selectionKind = selectedCountries.size > 0 ? placeKindOf(selectedCountries) : null;
-  const [chosenKind, setChosenKind] = useState<PlaceKind>(selectionKind ?? "countries");
-  const placeKind: PlaceKind = selectionKind ?? chosenKind;
-  const ocean = placeKind === "ocean";
   // Offered when the species shown record any FAO area (assessed marine species do;
   // Not Evaluated ones never), or an FAO area is already selected.
   const hasOceanStats = useMemo(() => Object.keys(speciesStats).some(isFaoCode), [speciesStats]);
+  // The title's pick, else Ocean under preferOcean (where there are ocean
+  // stats to show), else countries. A new preferOcean drops an earlier pick.
+  const [chosenKind, setChosenKind] = useState<PlaceKind | null>(null);
+  const [chosenFor, setChosenFor] = useState(preferOcean);
+  if (chosenFor !== preferOcean) { setChosenFor(preferOcean); setChosenKind(null); }
+  const placeKind: PlaceKind = selectionKind ?? chosenKind ?? (preferOcean && hasOceanStats ? "ocean" : "countries");
+  const ocean = placeKind === "ocean";
   const showPlaceKindToggle = hasOceanStats || ocean;
   const [faoGeo, setFaoGeo] = useState<GeoData | null>(faoGeoLoaded);
   useEffect(() => {
