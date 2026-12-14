@@ -111,6 +111,7 @@ describe("groups, base and exclusions", () => {
   });
   it("tags non-Base sources, fossils and excluded names", () => {
     expect(rows.FOSSIL.in_base).toBe(false);
+    expect(rows.FOSSIL.source_id).toBe("9999");
     expect(rows.FOSSIL.extinct).toBe(true);
     expect(rows.CAT.ne_excluded).toBe("domesticated");
     expect(rows.LEO.ne_excluded).toBeNull();

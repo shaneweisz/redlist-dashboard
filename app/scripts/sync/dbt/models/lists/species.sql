@@ -8,6 +8,8 @@
  * Columns:
  *   col_id, scientific_name, authorship, described_year,
  *   kingdom, phylum, class_name, order_name, family, genus, extinct, in_base,
+ *   source_id      the CoL source (GSD) it comes from (taxa.source_id), named by
+ *                  taxonomy/col-sources.json
  *   described      the dashboard's universe (below)
  *   specialist_group  the SSC Specialist Group whose remit holds it, if any
  *                  (specialist_group_species)
@@ -50,7 +52,7 @@ notes AS (
   WHERE l.col_species_id IS NOT NULL GROUP BY 1
 )
 SELECT col_id, scientific_name, authorship, described_year, kingdom, phylum, class_name, order_name, family, genus,
-       extinct, in_base,
+       extinct, in_base, source_id,
        in_base AND (extinct IS NOT TRUE OR col_id IN (SELECT col_id FROM ex_ew_linked)) AND ne_excluded IS NULL AS described,
        g.group_id AS specialist_group,
        n.may_be_assessed, n.assessed_here,

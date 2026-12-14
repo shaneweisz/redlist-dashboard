@@ -193,6 +193,9 @@ const nextConfig: NextConfig = {
     // (live-breakdown.ts's getLiveColTaxonIds) — same taxa.parquet-via-R2
     // DuckDB query as taxa-breakdown-live above, needs the same trace.
     "/api/redlist/col-taxon-ids-live": DUCKDB_TRACE,
+    // A taxon's described species by CoL source (col-source-shares.ts): the
+    // same species/-via-R2 DuckDB query as taxa-breakdown-live, the same trace.
+    "/api/redlist/col-sources": DUCKDB_TRACE,
     // Queries the committed (not R2) wcvp-native-countries.parquet directly via
     // DuckDB read_parquet() — a raw file path, not a JS import, so Next's tracer
     // needs telling explicitly (same class of miss as the dlopen'd libduckdb.so).
@@ -246,6 +249,9 @@ const nextConfig: NextConfig = {
     // dataset into the function via the shared live-breakdown.ts import,
     // blowing well past Vercel's 250MB uncompressed function-size limit).
     "/api/redlist/col-taxon-ids-live": ["**/data/**"],
+    // Reads species/ entirely from R2 (httpfs); the source names are imported
+    // from src/config/, so nothing under data/ belongs in it.
+    "/api/redlist/col-sources": ["**/data/**"],
     // Reads assessed.parquet entirely from R2 (httpfs) and otherwise talks only
     // to GBIF, so nothing under data/ belongs in the bundle. Without this the
     // shared species-duckdb import traced the whole sync in and the function

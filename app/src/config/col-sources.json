@@ -1,0 +1,1097 @@
+{
+  "checklist": "COL26.10",
+  "sources": {
+    "1005": {
+      "title": "Catalogue of Craneflies of the World",
+      "alias": "CCW",
+      "version": "Apr 2025",
+      "doi": "10.48580/d37p",
+      "url": "https://ccw.naturalis.nl/"
+    },
+    "1008": {
+      "title": "The Reptile Database",
+      "alias": "ReptileDB",
+      "version": "2026-06",
+      "doi": "10.48580/d37s",
+      "url": "http://www.reptile-database.org"
+    },
+    "1010": {
+      "title": "World Register of Marine Species",
+      "alias": "FishBase",
+      "version": "2026-10-01",
+      "doi": "10.48580/d37v",
+      "url": "https://www.marinespecies.org"
+    },
+    "1014": {
+      "title": "ICTV Master Species List (MSL)",
+      "alias": "ICTV MSL",
+      "version": "41.v1",
+      "doi": "10.48580/d37z",
+      "url": "https://ictv.global/taxonomy"
+    },
+    "1021": {
+      "title": "Orthoptera Species File",
+      "alias": "SF Orthoptera",
+      "version": "Oct 2026",
+      "doi": "10.48580/d388",
+      "url": "https://orthoptera.speciesfile.org"
+    },
+    "1027": {
+      "title": "World Scarabaeidae Database",
+      "alias": "Scarabs",
+      "version": "2026-10-05",
+      "doi": "10.48580/d38g",
+      "url": null
+    },
+    "1030": {
+      "title": "TicksBase",
+      "alias": "TicksBase",
+      "version": "Jun 2005",
+      "doi": "10.48580/d38k",
+      "url": null
+    },
+    "1031": {
+      "title": "Global taxonomic database of Tineidae (Lepidoptera)",
+      "alias": "Tineidae NHM",
+      "version": "9.0, Nov 2011",
+      "doi": "10.48580/d38l",
+      "url": "https://web.archive.org/web/20160805065355/http%3A//www.nhm.ac.uk/research-curation/research/projects/tineidae/index.html"
+    },
+    "1032": {
+      "title": "Cerambycidae database",
+      "alias": "TITAN",
+      "version": "2025-09-02",
+      "doi": "10.48580/d38m",
+      "url": "http://titan.gbif.fr/"
+    },
+    "1033": {
+      "title": "Trichomycetes – Fungi Associated with Arthropods",
+      "alias": "Trichomycetes",
+      "version": "Oct 2017",
+      "doi": "10.48580/d38n",
+      "url": "http://www.nhm.ku.edu/~fungi/"
+    },
+    "1037": {
+      "title": "Vespidae based on Zoological-Botanical Database",
+      "alias": "Vespidae",
+      "version": "4.2",
+      "doi": "10.48580/d38s",
+      "url": "https://github.com/CatalogueOfLife/data-vespoidea"
+    },
+    "1039": {
+      "title": "Electronic Catalogue of Weevil names (Curculionoidea)",
+      "alias": "WTaxa",
+      "version": "2021-04",
+      "doi": "10.48580/d38v",
+      "url": "http://wtaxa.csic.es"
+    },
+    "1042": {
+      "title": "A World Catalogue of Centipedes (Chilopoda) for the Web",
+      "alias": "ChiloBase",
+      "version": "1.01, May 2006",
+      "doi": "10.48580/d38y",
+      "url": "http://chilobase.bio.unipd.it"
+    },
+    "1044": {
+      "title": "World Porifera Database",
+      "alias": "WoRMS Porifera",
+      "version": "2026-10-12",
+      "doi": "10.48580/d392",
+      "url": "https://www.marinespecies.org/porifera"
+    },
+    "1046": {
+      "title": "Global Butterfly Information System",
+      "alias": "GloBIS (GART)",
+      "version": "Sep 2013",
+      "doi": "10.48580/d394",
+      "url": "http://www.globis.insects-online.de/"
+    },
+    "1048": {
+      "title": "Geranium Taxonomic Information System",
+      "alias": "RJB Geranium",
+      "version": "Jan 2024",
+      "doi": "10.48580/d396",
+      "url": "http://www.geranium.es/"
+    },
+    "1049": {
+      "title": "Global Taxonomic Database of Gracillariidae",
+      "alias": "Global Gracillariidae",
+      "version": "2026-10-01",
+      "doi": "10.48580/d397",
+      "url": "http://www.gracillariidae.net"
+    },
+    "1050": {
+      "title": "Phasmida Species File",
+      "alias": "SF Phasmida",
+      "version": "Oct 2026",
+      "doi": "10.48580/d398",
+      "url": "http://Phasmida.SpeciesFile.org/"
+    },
+    "1053": {
+      "title": "Nomenclatural Database of Eumycetozoa (Myxomycota)",
+      "alias": "Eumycetozoa.com",
+      "version": "May 2024",
+      "doi": "10.48580/d39c",
+      "url": "https://eumycetozoa.com"
+    },
+    "1054": {
+      "title": "Psylloidea database",
+      "alias": "Psyllist",
+      "version": "Feb 2019",
+      "doi": "10.48580/d39d",
+      "url": "https://flow.hemiptera-databases.org/psyllist/"
+    },
+    "1055": {
+      "title": "Neuropterida Species of the World",
+      "alias": "LDL Neuropterida",
+      "version": "Jul 2018",
+      "doi": "10.48580/d39f",
+      "url": "http://lacewing.tamu.edu/SpeciesCatalog/Main"
+    },
+    "1058": {
+      "title": "World Cumacea Database",
+      "alias": "WoRMS Cumacea",
+      "version": "2026-10-01",
+      "doi": "10.48580/d39j",
+      "url": "https://www.marinespecies.org/cumacea"
+    },
+    "1059": {
+      "title": "World Register of Marine Species",
+      "alias": "WoRMS Ophiuroidea",
+      "version": "2026-10-01",
+      "doi": "10.48580/d39k",
+      "url": "https://www.marinespecies.org"
+    },
+    "1061": {
+      "title": "Aphid Species File",
+      "alias": "SF Aphid",
+      "version": "Oct 2026",
+      "doi": "10.48580/d39m",
+      "url": null
+    },
+    "1062": {
+      "title": "Mantodea Species File",
+      "alias": "SF Mantodea",
+      "version": "Oct 2026",
+      "doi": "10.48580/d39n",
+      "url": null
+    },
+    "1065": {
+      "title": "Plecoptera Species File",
+      "alias": "SF Plecoptera",
+      "version": "Oct 2026",
+      "doi": "10.48580/d39r",
+      "url": "https://plecoptera.speciesfile.org"
+    },
+    "1068": {
+      "title": "Taxapad Ichneumonoidea",
+      "alias": "Taxapad Ichneumonoidea",
+      "version": "May 2009",
+      "doi": "10.48580/d39v",
+      "url": "https://web.archive.org/web/20180906195542/http%3A//www.ichneumonoidea.name"
+    },
+    "1070": {
+      "title": "Mites GSD Phytoseiidae",
+      "alias": "Mites GSD Phytoseiidae",
+      "version": "Sep 2009",
+      "doi": "10.48580/d39x",
+      "url": "http://www.lea.esalq.usp.br/phytoseiidae/"
+    },
+    "1078": {
+      "title": "Mites GSD Tenuipalpidae",
+      "alias": "Mites GSD Tenuipalpidae",
+      "version": "Nov 2009",
+      "doi": "10.48580/d3b7",
+      "url": "https://www.tenuipalpidae.ibilce.unesp.br/"
+    },
+    "1080": {
+      "title": "Bdellid & Cunaxid Databases",
+      "alias": "BdelloideaBase",
+      "version": "Feb 2013",
+      "doi": "10.48580/d3b9",
+      "url": null
+    },
+    "1081": {
+      "title": "World List of Bryozoa",
+      "alias": "WoRMS Bryozoa",
+      "version": "2026-10-12",
+      "doi": "10.48580/d3bb",
+      "url": "https://www.marinespecies.org"
+    },
+    "1082": {
+      "title": "Spider Mites Web",
+      "alias": "SpmWeb",
+      "version": "Jul 2011",
+      "doi": "10.48580/d3bc",
+      "url": "http://www1.montpellier.inra.fr/CBGP/spmweb/"
+    },
+    "1085": {
+      "title": "World Register of Marine Species",
+      "alias": "WoRMS Nemertea",
+      "version": "2026-10-01",
+      "doi": "10.48580/d3bg",
+      "url": "https://www.marinespecies.org"
+    },
+    "1086": {
+      "title": "World Register of Marine Species",
+      "alias": "WoRMS Bochusacea",
+      "version": "2026-10-01",
+      "doi": "10.48580/d3bh",
+      "url": "https://www.marinespecies.org"
+    },
+    "1087": {
+      "title": "World Register of Marine Species",
+      "alias": "WoRMS Brachypoda",
+      "version": "2026-10-01",
+      "doi": "10.48580/d3bj",
+      "url": "https://www.marinespecies.org"
+    },
+    "1088": {
+      "title": "World Register of Marine Species",
+      "alias": "WoRMS Mystacocarida",
+      "version": "2026-10-01",
+      "doi": "10.48580/d3bk",
+      "url": "https://www.marinespecies.org"
+    },
+    "1090": {
+      "title": "World Register of Marine Species",
+      "alias": "WoRMS Polychaeta",
+      "version": "2026-10-01",
+      "doi": "10.48580/d3bm",
+      "url": "https://www.marinespecies.org"
+    },
+    "1091": {
+      "title": "World Remipedia Database",
+      "alias": "WoRMS Remipedia",
+      "version": "2026-10-01",
+      "doi": "10.48580/d3bn",
+      "url": "https://www.marinespecies.org/remipedia"
+    },
+    "1092": {
+      "title": "World Register of Marine Species",
+      "alias": "WoRMS Tantulocarida",
+      "version": "2026-10-01",
+      "doi": "10.48580/d3bp",
+      "url": "https://www.marinespecies.org"
+    },
+    "1093": {
+      "title": "World Register of Marine Species",
+      "alias": "WoRMS Thermosbaenacea",
+      "version": "2026-10-01",
+      "doi": "10.48580/d3bq",
+      "url": "https://www.marinespecies.org"
+    },
+    "1094": {
+      "title": "World Marine, Freshwater and Terrestrial Isopod Crustaceans database",
+      "alias": "WoRMS Isopoda",
+      "version": "2026-10-01",
+      "doi": "10.48580/d3br",
+      "url": "https://www.marinespecies.org/isopoda"
+    },
+    "1095": {
+      "title": "World Asteroidea Database",
+      "alias": "WoRMS Asteroidea",
+      "version": "2026-10-01",
+      "doi": "10.48580/d3bs",
+      "url": "https://www.marinespecies.org/asteroidea"
+    },
+    "1099": {
+      "title": "World List of Marine Oligochaeta",
+      "alias": "WoRMS Oligochaeta",
+      "version": "2026-10-12",
+      "doi": "10.48580/d3bx",
+      "url": "https://www.marinespecies.org"
+    },
+    "1100": {
+      "title": "World Register of Marine Species",
+      "alias": "WoRMS Xenoturbellida",
+      "version": "2026-10-01",
+      "doi": "10.48580/d3by",
+      "url": "https://www.marinespecies.org"
+    },
+    "1101": {
+      "title": "Systema Dipterorum",
+      "alias": "Systema Dipterorum",
+      "version": "7.3",
+      "doi": "10.48580/d3bz",
+      "url": "http://www.diptera.org/"
+    },
+    "1103": {
+      "title": "World Register of Marine Species",
+      "alias": "WoRMS Strepsiptera",
+      "version": "2026-10-01",
+      "doi": "10.48580/d3c3",
+      "url": "https://www.marinespecies.org"
+    },
+    "1104": {
+      "title": "Phoronida Database",
+      "alias": "Phoronida Database",
+      "version": "Feb 2016",
+      "doi": "10.48580/d3c4",
+      "url": "http://paleopolis.rediris.es/Phoronida_database/index.html"
+    },
+    "1105": {
+      "title": "World Register of Marine Species",
+      "alias": "WoRMS Leptostraca",
+      "version": "2026-10-01",
+      "doi": "10.48580/d3c5",
+      "url": "https://www.marinespecies.org"
+    },
+    "1106": {
+      "title": "World Echinoidea Database",
+      "alias": "WoRMS Echinoidea",
+      "version": "2026-10-01",
+      "doi": "10.48580/d3c6",
+      "url": "https://www.marinespecies.org/echinoidea"
+    },
+    "1107": {
+      "title": "World Register of Marine Species",
+      "alias": "WoRMS Holothuroidea",
+      "version": "2026-10-01",
+      "doi": "10.48580/d3c7",
+      "url": "https://www.marinespecies.org"
+    },
+    "1108": {
+      "title": "World Register of Marine Species",
+      "alias": "WoRMS Brachyura",
+      "version": "2026-10-01",
+      "doi": "10.48580/d3c8",
+      "url": "https://www.marinespecies.org"
+    },
+    "1109": {
+      "title": "World Register of Marine Species",
+      "alias": "WoRMS Polycystina",
+      "version": "2026-10-01",
+      "doi": "10.48580/d3c9",
+      "url": "https://www.marinespecies.org"
+    },
+    "1110": {
+      "title": "World Register of Marine Species",
+      "alias": "WoRMS Tanaidacea",
+      "version": "2026-10-01",
+      "doi": "10.48580/d3cb",
+      "url": "https://www.marinespecies.org"
+    },
+    "1112": {
+      "title": "World Register of Marine Species",
+      "alias": "WoRMS Hydrozoa",
+      "version": "2026-10-01",
+      "doi": "10.48580/d3cd",
+      "url": "https://www.marinespecies.org"
+    },
+    "1113": {
+      "title": "The World Ciliate Catalog",
+      "alias": "CilCat",
+      "version": "4.0, Jan 2012",
+      "doi": "10.48580/d3cf",
+      "url": "http://www.zobodat.at"
+    },
+    "1118": {
+      "title": "Hymenoptera Information System",
+      "alias": "HymIS Crabronidae & Rhopalosomatidae",
+      "version": "Jul 2017",
+      "doi": "10.48580/d3cl",
+      "url": "http://www.hymis.net/"
+    },
+    "1119": {
+      "title": "World checklist of freshwater Nematomorpha species",
+      "alias": "FADA Nematomorpha",
+      "version": "Dec 2010",
+      "doi": "10.48580/d3cm",
+      "url": "https://web.archive.org/web/20180320182846/http%3A//fada.biodiversity.be/group/show/7"
+    },
+    "1120": {
+      "title": "World checklist of freshwater Ephemeroptera species",
+      "alias": "FADA Ephemeroptera",
+      "version": "Feb 2013",
+      "doi": "10.48580/d3cn",
+      "url": "https://web.archive.org/web/20181204102127/http%3A//fada.biodiversity.be/group/show/35"
+    },
+    "1122": {
+      "title": "World Register of Marine Species",
+      "alias": "WoRMS Gastrotricha",
+      "version": "2026-10-01",
+      "doi": "10.48580/d3cq",
+      "url": "https://www.marinespecies.org"
+    },
+    "1123": {
+      "title": "World Register of Marine Species",
+      "alias": "WoRMS Placozoa",
+      "version": "2026-10-01",
+      "doi": "10.48580/d3cr",
+      "url": "https://www.marinespecies.org"
+    },
+    "1124": {
+      "title": "World Register of Marine Species",
+      "alias": "WoRMS Priapulida",
+      "version": "2026-10-01",
+      "doi": "10.48580/d3cs",
+      "url": "https://www.marinespecies.org"
+    },
+    "1125": {
+      "title": "World Register of Marine Species",
+      "alias": "WoRMS Gnathostomulida",
+      "version": "2026-10-01",
+      "doi": "10.48580/d3ct",
+      "url": "https://www.marinespecies.org"
+    },
+    "1126": {
+      "title": "World Register of Marine Species",
+      "alias": "WoRMS Monogenea",
+      "version": "2026-10-01",
+      "doi": "10.48580/d3cv",
+      "url": "https://www.marinespecies.org"
+    },
+    "1127": {
+      "title": "World List of Cestoda",
+      "alias": "WoRMS Cestoda",
+      "version": "2026-10-12",
+      "doi": "10.48580/d3cw",
+      "url": "https://www.marinespecies.org"
+    },
+    "1128": {
+      "title": "World Register of Marine Species",
+      "alias": "WoRMS Trematoda",
+      "version": "2026-10-01",
+      "doi": "10.48580/d3cx",
+      "url": "https://www.marinespecies.org"
+    },
+    "1129": {
+      "title": "World Register of Marine Species",
+      "alias": "WoRMS Myxozoa",
+      "version": "2026-10-01",
+      "doi": "10.48580/d3cy",
+      "url": "https://www.marinespecies.org"
+    },
+    "1130": {
+      "title": "World Register of Marine Species",
+      "alias": "WoRMS Mollusca",
+      "version": "2026-10-01",
+      "doi": "10.48580/d3cz",
+      "url": "https://www.marinespecies.org"
+    },
+    "1131": {
+      "title": "World Register of Marine Species",
+      "alias": "WoRMS Octocorallia",
+      "version": "2026-10-01",
+      "doi": "10.48580/d3d2",
+      "url": "https://www.marinespecies.org"
+    },
+    "1132": {
+      "title": "World Register of Marine Species",
+      "alias": "WoRMS Chaetognatha",
+      "version": "2026-10-01",
+      "doi": "10.48580/d3d3",
+      "url": "https://www.marinespecies.org"
+    },
+    "1133": {
+      "title": "Psocodea Species File",
+      "alias": "SF Psocodea",
+      "version": "Oct 2026",
+      "doi": "10.48580/d3d4",
+      "url": "https://psocodea.speciesfile.org"
+    },
+    "1134": {
+      "title": "Coreoidea Species File",
+      "alias": "SF Coreoidea",
+      "version": "Oct 2026",
+      "doi": "10.48580/d3d5",
+      "url": null
+    },
+    "1138": {
+      "title": "World checklist of freshwater Cladocera species",
+      "alias": "FADA Cladocera",
+      "version": "Jan 2013",
+      "doi": "10.48580/d3d9",
+      "url": "https://web.archive.org/web/20180320182811/http://fada.biodiversity.be/group/show/17"
+    },
+    "1139": {
+      "title": "World checklist of freshwater Halacaridae species",
+      "alias": "FADA Halacaridae",
+      "version": "Jan 2013",
+      "doi": "10.48580/d3db",
+      "url": "https://web.archive.org/web/20180320182831/http%3A//fada.biodiversity.be/group/show/32"
+    },
+    "1140": {
+      "title": "Checklist of Ferns and Lycophytes of the World",
+      "alias": "World Ferns",
+      "version": "26.08",
+      "doi": "10.48580/d3dc",
+      "url": "https://www.worldplants.de"
+    },
+    "1141": {
+      "title": "Synonymic Checklists of the Vascular Plants of the World",
+      "alias": "World Plants",
+      "version": "26.08",
+      "doi": "10.48580/d3dd",
+      "url": "https://www.worldplants.de"
+    },
+    "1142": {
+      "title": "Taxonomic checklist of the world’s whiteflies (Insecta: Hemiptera: Aleyrodidae)",
+      "alias": "The White-Files",
+      "version": "Feb 2019",
+      "doi": "10.48580/d3df",
+      "url": "https://flow.hemiptera-databases.org/whiteflies/"
+    },
+    "1143": {
+      "title": "Illustrated catalog of Tessaratomidae",
+      "alias": "Tessaratomidae Database",
+      "version": "Feb 2019",
+      "doi": "10.48580/d3dg",
+      "url": "http://hemiptera-databases.com/tessaratomidae/"
+    },
+    "1144": {
+      "title": "Lace Bugs Database (Hemiptera: Tingidae)",
+      "alias": "Lace Bugs Database",
+      "version": "Feb 2019",
+      "doi": "10.48580/d3dh",
+      "url": "http://hemiptera-databases.com/tingidae/"
+    },
+    "1146": {
+      "title": "Carabcat database",
+      "alias": "CarabCat",
+      "version": "03 (08/2021)",
+      "doi": "10.48580/d3dk",
+      "url": "http://www.carabidfauna2.net"
+    },
+    "1148": {
+      "title": "Unicellular spore-forming protozoan parasites",
+      "alias": "Microsporidia",
+      "version": "Nov 2015",
+      "doi": "10.48580/d3dm",
+      "url": "http://www.speciesfungorum.org"
+    },
+    "1149": {
+      "title": "World Register of Marine Species",
+      "alias": "WoRMS Orthonectida",
+      "version": "2026-10-01",
+      "doi": "10.48580/d3dn",
+      "url": "https://www.marinespecies.org"
+    },
+    "1150": {
+      "title": "World Register of Marine Species",
+      "alias": "WoRMS Rhombozoa",
+      "version": "2026-10-01",
+      "doi": "10.48580/d3dp",
+      "url": "https://www.marinespecies.org"
+    },
+    "1152": {
+      "title": "World Register of Marine Species",
+      "alias": "WoRMS Merostomata",
+      "version": "2026-10-01",
+      "doi": "10.48580/d3dr",
+      "url": "https://www.marinespecies.org"
+    },
+    "1153": {
+      "title": "World Register of Marine Species",
+      "alias": "WoRMS Kinorhyncha",
+      "version": "2026-10-01",
+      "doi": "10.48580/d3ds",
+      "url": "https://www.marinespecies.org"
+    },
+    "1154": {
+      "title": "World Register of Marine Species",
+      "alias": "WoRMS Cephalochordata",
+      "version": "2026-10-01",
+      "doi": "10.48580/d3dt",
+      "url": "https://www.marinespecies.org"
+    },
+    "1157": {
+      "title": "World Register of Marine Species",
+      "alias": "WoRMS Foraminifera",
+      "version": "2026-10-01",
+      "doi": "10.48580/d3dx",
+      "url": "https://www.marinespecies.org"
+    },
+    "1158": {
+      "title": "Dermaptera Species File",
+      "alias": "SF Dermaptera",
+      "version": "Oct 2026",
+      "doi": "10.48580/d3dy",
+      "url": "https://dermaptera.speciesfile.org"
+    },
+    "1161": {
+      "title": "Brentidae of the World",
+      "alias": "Brentids",
+      "version": "Feb 2019",
+      "doi": "10.48580/d3f3",
+      "url": null
+    },
+    "1162": {
+      "title": "World Wide Wattle",
+      "alias": "WWW",
+      "version": "18 Jan 2024",
+      "doi": "10.48580/d3f4",
+      "url": "http://www.worldwidewattle.com"
+    },
+    "1163": {
+      "title": "The World List of Cycads, online edition",
+      "alias": "WLoC",
+      "version": "Jul 2024",
+      "doi": "10.48580/d3f5",
+      "url": "http://cycadlist.org"
+    },
+    "1164": {
+      "title": "The Scorpion Files",
+      "alias": "The Scorpion Files",
+      "version": "Jul 2026",
+      "doi": "10.48580/d3f6",
+      "url": "http://www.ntnu.no/ub/scorpion-files"
+    },
+    "1166": {
+      "title": "World Entiminae Database",
+      "alias": "Entiminae",
+      "version": "Oct 2026",
+      "doi": "10.48580/d3f8",
+      "url": "https://catalog.curculionoidea.org"
+    },
+    "1169": {
+      "title": "Chrysididae Species File",
+      "alias": "SF Chrysididae",
+      "version": "Oct 2026",
+      "doi": "10.48580/d3fc",
+      "url": null
+    },
+    "1171": {
+      "title": "On-line Systematic Catalog of Plant Bugs (Insecta - Heteroptera - Miridae)",
+      "alias": "PBI Plant Bug",
+      "version": "Mar 2013",
+      "doi": "10.48580/d3ff",
+      "url": "http://research.amnh.org/pbi/index.html"
+    },
+    "1172": {
+      "title": "Nepticulidae and Opostegidae of the World",
+      "alias": "Nepticuloidea",
+      "version": "Oct 2016",
+      "doi": "10.48580/d3fg",
+      "url": "http://nepticuloidea.info"
+    },
+    "1173": {
+      "title": "Lygaeoidea Species File",
+      "alias": "SF Lygaeoidea",
+      "version": "Oct 2026",
+      "doi": "10.48580/d3fh",
+      "url": null
+    },
+    "1175": {
+      "title": "World Register of Marine Species",
+      "alias": "WoRMS Ostracoda",
+      "version": "2026-10-01",
+      "doi": "10.48580/d3fk",
+      "url": "https://www.marinespecies.org"
+    },
+    "1176": {
+      "title": "World Register of Marine Species",
+      "alias": "WoRMS Actiniaria",
+      "version": "2026-10-01",
+      "doi": "10.48580/d3fl",
+      "url": "https://www.marinespecies.org"
+    },
+    "1177": {
+      "title": "The dinoflagellate genus Gymnodinium checklist",
+      "alias": "Gymnodinium",
+      "version": "0.1",
+      "doi": "10.48580/d3fm",
+      "url": "https://github.com/diatomsRcool/gymnodiniales"
+    },
+    "1178": {
+      "title": "World List of Appendicularia",
+      "alias": "WoRMS Appendicularia",
+      "version": "2026-10-12",
+      "doi": "10.48580/d3fn",
+      "url": "https://www.marinespecies.org"
+    },
+    "1179": {
+      "title": "World Register of Marine Species",
+      "alias": "WoRMS Ceriantharia",
+      "version": "2026-10-01",
+      "doi": "10.48580/d3fp",
+      "url": "https://www.marinespecies.org"
+    },
+    "1180": {
+      "title": "Phylum Ctenophora: list of all valid species names. Electronic internet document",
+      "alias": "WoRMS Ctenophora",
+      "version": "2026-10-12",
+      "doi": "10.48580/d3fq",
+      "url": "http://faculty.washington.edu/cemills/Ctenolist.html"
+    },
+    "1181": {
+      "title": "World Register of Marine Species",
+      "alias": "WoRMS Cubozoa",
+      "version": "2026-10-01",
+      "doi": "10.48580/d3fr",
+      "url": "https://www.marinespecies.org"
+    },
+    "1182": {
+      "title": "World Register of Marine Species",
+      "alias": "WoRMS Loricifera",
+      "version": "2026-10-01",
+      "doi": "10.48580/d3fs",
+      "url": "https://www.marinespecies.org"
+    },
+    "1183": {
+      "title": "World Register of Marine Species",
+      "alias": "WoRMS Pycnogonida",
+      "version": "2026-10-01",
+      "doi": "10.48580/d3ft",
+      "url": "https://www.marinespecies.org"
+    },
+    "1184": {
+      "title": "World Register of Marine Species",
+      "alias": "WoRMS Staurozoa",
+      "version": "2026-10-01",
+      "doi": "10.48580/d3fv",
+      "url": "https://www.marinespecies.org"
+    },
+    "1185": {
+      "title": "World Register of Marine Species",
+      "alias": "WoRMS Thaliacea",
+      "version": "2026-10-01",
+      "doi": "10.48580/d3fw",
+      "url": "https://www.marinespecies.org"
+    },
+    "1186": {
+      "title": "World Register of Marine Species",
+      "alias": "WoRMS Ascidiacea",
+      "version": "2026-10-01",
+      "doi": "10.48580/d3fx",
+      "url": "https://www.marinespecies.org"
+    },
+    "1188": {
+      "title": "World Register of Marine Species",
+      "alias": "WoRMS Scyphozoa",
+      "version": "2026-10-01",
+      "doi": "10.48580/d3fz",
+      "url": "https://www.marinespecies.org"
+    },
+    "1190": {
+      "title": "The World of Jewel Beetles",
+      "alias": "Jewel Beetles",
+      "version": "Aug 2014",
+      "doi": "10.48580/d3g3",
+      "url": "https://cerambycids.com/buprestidae/index.html"
+    },
+    "1191": {
+      "title": "World of Copepods Database",
+      "alias": "WoRMS Copepoda",
+      "version": "2026-10-12",
+      "doi": "10.48580/d3g4",
+      "url": "https://www.marinespecies.org/copepoda"
+    },
+    "1193": {
+      "title": "World List of turbellarian worms: Acoelomorpha, Catenulida, Rhabditophora",
+      "alias": "WoRMS Turbellarians",
+      "version": "2026-10-01",
+      "doi": "10.48580/d3g6",
+      "url": "https://www.marinespecies.org/turbellarians"
+    },
+    "1194": {
+      "title": "World Register of Marine Species",
+      "alias": "WoRMS Antipatharia",
+      "version": "2026-10-01",
+      "doi": "10.48580/d3g7",
+      "url": "https://www.marinespecies.org"
+    },
+    "1195": {
+      "title": "World Register of Marine Species",
+      "alias": "WoRMS Corallimorpharia",
+      "version": "2026-10-01",
+      "doi": "10.48580/d3g8",
+      "url": "https://www.marinespecies.org"
+    },
+    "1196": {
+      "title": "World List of Scleractinia",
+      "alias": "WoRMS Scleractinia",
+      "version": "2026-10-12",
+      "doi": "10.48580/d3g9",
+      "url": "https://www.marinespecies.org/scleractinia"
+    },
+    "1197": {
+      "title": "World Register of Marine Species",
+      "alias": "WoRMS Zoantharia",
+      "version": "2026-10-01",
+      "doi": "10.48580/d3gb",
+      "url": "https://www.marinespecies.org"
+    },
+    "1199": {
+      "title": "Catalogue of the Pterophoroidea of the World",
+      "alias": "Pterophoroidea",
+      "version": "1.1.26.270",
+      "doi": "10.48580/d3gd",
+      "url": "https://pterophoroidea.hobern.net"
+    },
+    "1200": {
+      "title": "MilliBase",
+      "alias": "WoRMS Myriapoda",
+      "version": "2026-10-01",
+      "doi": "10.48580/d3gf",
+      "url": "https://www.millibase.org"
+    },
+    "1202": {
+      "title": "World Register of Marine Species",
+      "alias": "WoRMS Amphipoda",
+      "version": "2026-10-01",
+      "doi": "10.48580/d3gh",
+      "url": "https://www.marinespecies.org"
+    },
+    "1203": {
+      "title": "Providing information on the World's thrips",
+      "alias": "ThripsWiki",
+      "version": "2025-09-12",
+      "doi": "10.48580/d3gj",
+      "url": "https://thrips.info"
+    },
+    "1204": {
+      "title": "StaphBase",
+      "alias": "StaphBase",
+      "version": "Sep 2026",
+      "doi": "10.48580/d3gk",
+      "url": "http://archive.fieldmuseum.org/peet_staph"
+    },
+    "1206": {
+      "title": "World catalogue of the tribe Sepidiini (Tenebrionidae, Coleoptera)",
+      "alias": "Sepidiini tribe",
+      "version": "22, 2019-04",
+      "doi": "10.48580/d3gm",
+      "url": "https://zookeys.pensoft.net/article/34241/"
+    },
+    "2004": {
+      "title": "Pinopsida from WFO",
+      "alias": "WFO Pinopsida",
+      "version": "2026-06 01",
+      "doi": "10.5281/zenodo.7460141",
+      "url": "https://about.worldfloraonline.org/tens/conifers"
+    },
+    "2015": {
+      "title": "List of Prokaryotic names with Standing in Nomenclature",
+      "alias": "LPSN",
+      "version": "2026-10-04",
+      "doi": "10.48580/d4fj",
+      "url": "https://lpsn.dsmz.de"
+    },
+    "2073": {
+      "title": "Species Fungorum Plus",
+      "alias": "Species Fungorum Plus",
+      "version": "Apr 2024",
+      "doi": "10.48580/d4hj",
+      "url": "http://www.speciesfungorum.org"
+    },
+    "2130": {
+      "title": "Checklist of the Collembola of the World",
+      "alias": "Collembola.org",
+      "version": "Feb 2025",
+      "doi": "10.48580/d4kh",
+      "url": "https://www.collembola.org"
+    },
+    "2141": {
+      "title": "Hymenoptera Information System, Pompilidae of the World",
+      "alias": "HymIS Pompilidae",
+      "version": "2019-09",
+      "doi": "10.48580/d4kv",
+      "url": null
+    },
+    "2144": {
+      "title": "The Integrated Taxonomic Information System",
+      "alias": "ITIS",
+      "version": "2026-09-22",
+      "doi": "10.48580/d4ky",
+      "url": "https://itis.gov"
+    },
+    "2207": {
+      "title": "Catalogue of the Alucitoidea of the World",
+      "alias": "Alucitoidea",
+      "version": "1.1.26.274",
+      "doi": "10.48580/d4n5",
+      "url": "https://alucitoidea.hobern.net"
+    },
+    "2232": {
+      "title": "The World Checklist of Vascular Plants (WCVP)",
+      "alias": "WCVP",
+      "version": "16.0",
+      "doi": "10.48580/d4nz",
+      "url": "http://sftp.kew.org/pub/data-repositories/WCVP/"
+    },
+    "2256": {
+      "title": "World Catalogue of Opiliones",
+      "alias": "WCO",
+      "version": "Oct 2026",
+      "doi": "10.48580/d4pt",
+      "url": "https://wcolite.com"
+    },
+    "2299": {
+      "title": "World Brachiopoda Database",
+      "alias": "WoRMS Brachiopoda",
+      "version": "2026-10-12",
+      "doi": "10.48580/d4rb",
+      "url": "https://www.marinespecies.org"
+    },
+    "2300": {
+      "title": "World Register of Marine Species",
+      "alias": "WoRMS Crinoidea",
+      "version": "2026-10-01",
+      "doi": "10.48580/d4rc",
+      "url": "https://www.marinespecies.org"
+    },
+    "2301": {
+      "title": "World Register of Marine Species",
+      "alias": "WoRMS Euphausiacea",
+      "version": "2026-10-01",
+      "doi": "10.48580/d4rd",
+      "url": "https://www.marinespecies.org"
+    },
+    "2302": {
+      "title": "Nemys, World Database of Nematodes",
+      "alias": "WoRMS Nematoda",
+      "version": "2026-10-01",
+      "doi": "10.48580/d4rf",
+      "url": "https://nemys.ugent.be"
+    },
+    "2304": {
+      "title": "The World Checklist of Vascular Plants (WCVP): Fabaceae",
+      "alias": "WCVP-Fabaceae",
+      "version": "2026, v.7",
+      "doi": "10.48580/d4rh",
+      "url": "http://sftp.kew.org/pub/data_collaborations/Fabaceae/DwCA/"
+    },
+    "2317": {
+      "title": "3i World Auchenorrhyncha Database",
+      "alias": "3i Auchenorrhyncha",
+      "version": "Oct 2026",
+      "doi": "10.48580/d4rx",
+      "url": "https://hoppers.speciesfile.org/"
+    },
+    "2362": {
+      "title": "Catalogue of World Gelechiidae",
+      "alias": "Gelechiidae",
+      "version": "1.1.26.198",
+      "doi": "10.48580/d4th",
+      "url": null
+    },
+    "54170": {
+      "title": "Robert E. Lewis World Species Flea (Siphonaptera) List",
+      "alias": "LWS fleas",
+      "version": "3.0",
+      "doi": "10.48580/d48fy",
+      "url": null
+    },
+    "54937": {
+      "title": "An Online Catalog of the Ants of the World",
+      "alias": "AntCat",
+      "version": "2026-07-26",
+      "doi": "10.48580/d49cf",
+      "url": "https://antcat.org/"
+    },
+    "55353": {
+      "title": "Checklist of the Sesiidae of the world (Lepidoptera: Ditrysia)",
+      "alias": "Sesiidae",
+      "version": "2026-01-24",
+      "doi": "10.48580/d49tr",
+      "url": "http://www.sesiidae.net/Checklst.htm"
+    },
+    "55434": {
+      "title": "Global Lepidoptera Index",
+      "alias": "GLI",
+      "version": "1.1.26.286",
+      "doi": "10.48580/d49xk",
+      "url": null
+    },
+    "56185": {
+      "title": "The World Spider Catalog",
+      "alias": "WSC",
+      "version": "27",
+      "doi": "10.48580/d4btg",
+      "url": "https://wsc.nmbe.ch/"
+    },
+    "124661": {
+      "title": "Universal Chalcidoidea Database curated in TaxonWorks",
+      "alias": "UCD",
+      "version": "Oct 2026",
+      "doi": "10.48580/d758p",
+      "url": "https://ucd.chalcid.org"
+    },
+    "125101": {
+      "title": "The World Odonata List",
+      "alias": "WOL",
+      "version": "Oct 2026",
+      "doi": "10.48580/d75rv",
+      "url": "https://www.odonatacentral.org/app/#/wol/"
+    },
+    "170394": {
+      "title": "Bryophyte Nomenclator",
+      "alias": "Bryonames",
+      "version": "30 Aug 2026",
+      "doi": "10.48580/d8zmp",
+      "url": "https://www.bryonames.org/"
+    },
+    "185410": {
+      "title": "Online Taxonomic Facility of Geometridae",
+      "alias": "Geometridae",
+      "version": "1.1.24.158 (6 Jun 2024)",
+      "doi": "10.48580/d9mhh",
+      "url": "https://geometroidea.smns-bw.org/introduction"
+    },
+    "219318": {
+      "title": "World Catalogue of the Tortricidae",
+      "alias": "Tortricid.net",
+      "version": "4.0",
+      "doi": "10.48580/dbzsq",
+      "url": "http://tortricidae.com"
+    },
+    "265709": {
+      "title": "A Revised World Catalogue of Ghost Moths (Lepidoptera: Hepialidae)",
+      "alias": "Hepialidae",
+      "version": "1.0.4",
+      "doi": "10.48580/ddwyf",
+      "url": "https://doi.org/10.5281/zenodo.8292448"
+    },
+    "296427": {
+      "title": "World checklist of Cunaxidae",
+      "alias": "CunaxidBase",
+      "version": "2023",
+      "doi": "10.48580/dg6hn",
+      "url": null
+    },
+    "298081": {
+      "title": "Rotifer World Catalogue",
+      "alias": "RWC",
+      "version": "1.0",
+      "doi": "10.48580/dg8gp",
+      "url": "http://rotifera.hausdernatur.at/"
+    },
+    "307245": {
+      "title": "World catalogue of selected Coleoptera families.",
+      "alias": "Háva's Catalogue",
+      "version": "3",
+      "doi": "10.48580/dgmcp",
+      "url": "https://dermestidae.wz.cz/derodontoidea-bostrichoidea/"
+    },
+    "308389": {
+      "title": "World List of Lophogastrida, Stygiomysida and Mysida",
+      "alias": "WoRMS Mysidacea",
+      "version": "2026-10-01",
+      "doi": "10.48580/dgnq5",
+      "url": "https://www.marinespecies.org/mysidacea"
+    },
+    "315175": {
+      "title": "Miscellaneous Insecta Species File",
+      "alias": "SF Miscellaneous Insecta",
+      "version": "Oct 2026",
+      "doi": "10.48580/dgxs5",
+      "url": "https://misc.speciesfile.org/"
+    },
+    "315660": {
+      "title": "Blattodea Species File",
+      "alias": "SF Blattodea",
+      "version": "Oct 2026",
+      "doi": "10.48580/dgycv",
+      "url": null
+    },
+    "315880": {
+      "title": "Systematic Database of the Scale Insects of the World",
+      "alias": "ScaleNet",
+      "version": "Oct 2026",
+      "doi": "10.48580/dgymg",
+      "url": "http://scalenet.info"
+    }
+  }
+}

@@ -14,6 +14,8 @@
  *   extinct              CoL's tri-state fossil flag
  *   in_base              sourced from a curated Base GSD, not the XR's tail of
  *                        single fossil papers
+ *   source_id            the CoL source (GSD) the usage comes from, as ChecklistBank
+ *                        keys it; the app names a described species' source by it
  *   in_checklist, checklist_status, checklist_parent_id, checklist_name
  *                        the usage as the curated release (catalogueoflife.org)
  *                        has it
@@ -153,6 +155,7 @@ export async function buildTaxa(inputs: TaxaInputs, taxaFile: string): Promise<v
                 THEN coalesce(n.combination_year, n.basionym_year, r.ryr) END AS described_year,
            n.extinct,
            n.source_id IN (SELECT id FROM base_src) AS in_base,
+           n.source_id,
            cl.col_id IS NOT NULL AS in_checklist,
            cl.status AS checklist_status,
            -- Strictly 'synonym': an ambiguous synonym is CoL saying the name's

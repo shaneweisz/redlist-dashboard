@@ -27,7 +27,7 @@ beforeAll(async () => {
   // Two assessed birds and one Not Evaluated one. Accipiter two has a synonym (S2)
   // and a subspecies (Q2) in CoL.
   await copy(`SELECT col_id, parent_id, coalesce(parent_id, col_id) AS species_id, 'animalia' AS kingdom, 'species' AS rank,
-      status, false AS demoted, true AS in_base, false AS extinct, NULL::VARCHAR AS ne_excluded,
+      status, false AS demoted, true AS in_base, NULL::VARCHAR AS source_id, false AS extinct, NULL::VARCHAR AS ne_excluded,
       'birds' AS taxon_group, name AS scientific_name, NULL::VARCHAR AS authorship, NULL::INTEGER AS described_year,
       'Chordata' AS phylum, 'AVES' AS class_name, 'ACCIPITRIFORMES' AS order_name, 'ACCIPITRIDAE' AS family, 'Accipiter' AS genus,
       true AS in_checklist, NULL::VARCHAR AS checklist_parent_id, NULL::VARCHAR AS checklist_name

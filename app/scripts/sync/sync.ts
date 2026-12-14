@@ -59,6 +59,7 @@ import { buildLink } from "./link/assessment-link";
 import { runDbt, exportDbtTables } from "./dbt";
 import { assertPreflight } from "./preflight";
 import { buildColRevisions } from "./precomputed/col-revisions";
+import { buildColSources } from "./precomputed/col-sources";
 import { buildSummaries } from "./precomputed/summaries";
 import { buildColTaxonIds } from "./precomputed/col-taxon-ids";
 import { observe, mismatches, buildVersions, failureKind, rulesInBuild, uncoveredRules } from "./checks/check-fixtures";
@@ -206,6 +207,7 @@ export async function sync(opts: { from?: Stage; skipCompare?: boolean; baseline
       { taxaSummary: T.taxaSummary, countryStats: T.countryStats, realmStats: T.realmStats, table1aChildren: T.table1aChildren, sscChildren: T.sscChildren });
     // Into the repo, not the sync: the app's client code imports these at build time.
     await buildColTaxonIds({ appTaxa: T.appTaxa });
+    await buildColSources({ species: T.species, sources: col.baseSources, checklist: col.checklist.alias });
     writeColReleasePin(col.xr, col.checklist);
     done();
   }

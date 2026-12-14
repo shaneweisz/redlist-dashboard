@@ -4,7 +4,7 @@
  *   - the curated release that XR was built from (col-checklist.ts): which
  *     species are curated, and which usages catalogueoflife.org shows
  *   - the checklist's Base sources: tell curated species from the XR's tail of
- *     single fossil papers
+ *     single fossil papers, and name the source of each described species
  *
  * Each lands in ~/.cache/redlist-dashboard/col/<kind>-<key>/ and is reused
  * until the key moves.
@@ -30,20 +30,41 @@ export interface ColInputs {
   vernacularNames: string;
   checklistNameUsage: string;
   baseSourceIds: string[];
+  /** The Base sources' titles and versions, for the app to name the source behind a count. */
+  baseSources: ColSource[];
+}
+
+/** A curated source of the release, as ChecklistBank describes it. */
+export interface ColSource {
+  key: string;
+  title: string;
+  /** CoL's short name for it; for a WoRMS section, which part ("WoRMS Mollusca"). */
+  alias: string | null;
+  version: string | null;
+  doi: string | null;
+  url: string | null;
 }
 
 const COL_CACHE = path.join(CACHE_ROOT, "col");
 const PIN = path.join(__dirname, "..", "..", "..", "src", "config", "col-release.json");
 
-async function baseSources(checklist: ChecklistInfo): Promise<string[]> {
-  const dir = await cachedDir(path.join(COL_CACHE, `base-sources-${checklist.key}`), async (d) => {
+/**
+ * The curated release's Base sources: the GSDs a described species comes from.
+ * Cached under its own name, as the cache before it kept only the keys.
+ */
+async function baseSources(checklist: ChecklistInfo): Promise<ColSource[]> {
+  const dir = await cachedDir(path.join(COL_CACHE, `base-source-meta-${checklist.key}`), async (d) => {
     const res = await fetch(`https://api.checklistbank.org/dataset/${checklist.key}/source`);
     if (!res.ok) throw new Error(`col: Base source list fetch failed (${checklist.key}): ${res.status}`);
-    const ids = ((await res.json()) as { key: number }[]).map((s) => String(s.key)).filter(Boolean);
-    if (ids.length === 0) throw new Error(`col: ${checklist.alias} lists no Base sources`);
-    fs.writeFileSync(path.join(d, "sources.json"), JSON.stringify(ids) + "\n");
+    const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
+    const sources: ColSource[] = ((await res.json()) as Record<string, unknown>[])
+      .filter((s) => s.key != null)
+      .map((s) => ({ key: String(s.key), title: str(s.title) ?? String(s.key), alias: str(s.alias),
+        version: str(s.version), doi: str(s.doi), url: str(s.url) }));
+    if (sources.length === 0) throw new Error(`col: ${checklist.alias} lists no Base sources`);
+    fs.writeFileSync(path.join(d, "sources.json"), JSON.stringify(sources, null, 2) + "\n");
   });
-  return JSON.parse(fs.readFileSync(path.join(dir, "sources.json"), "utf-8")) as string[];
+  return JSON.parse(fs.readFileSync(path.join(dir, "sources.json"), "utf-8")) as ColSource[];
 }
 
 export async function ensureColInputs(): Promise<ColInputs> {
@@ -51,6 +72,7 @@ export async function ensureColInputs(): Promise<ColInputs> {
   const checklist = await resolveChecklistDataset(xr);
   const xrDir = await cachedDir(path.join(COL_CACHE, `xr-${xr.key}`), (d) => fetchXr(xr, d));
   const clDir = await cachedDir(path.join(COL_CACHE, `checklist-${checklist.key}`), (d) => fetchChecklist(checklist, d));
+  const sources = await baseSources(checklist);
   return {
     xr,
     checklist,
@@ -58,7 +80,8 @@ export async function ensureColInputs(): Promise<ColInputs> {
     reference: path.join(xrDir, "Reference.tsv"),
     vernacularNames: path.join(xrDir, "VernacularName.tsv"),
     checklistNameUsage: path.join(clDir, "NameUsage.tsv"),
-    baseSourceIds: await baseSources(checklist),
+    baseSourceIds: sources.map((s) => s.key),
+    baseSources: sources,
   };
 }
 
@@ -81,6 +104,6 @@ const isDirectRun = process.argv[1]?.endsWith("inputs/col.ts");
 if (isDirectRun) {
   loadEnvFiles();
   ensureColInputs()
-    .then((c) => console.log(JSON.stringify({ ...c, baseSourceIds: c.baseSourceIds.length }, null, 2)))
+    .then((c) => console.log(JSON.stringify({ ...c, baseSourceIds: c.baseSourceIds.length, baseSources: c.baseSources.length }, null, 2)))
     .catch((e) => { console.error(e); process.exit(1); });
 }
