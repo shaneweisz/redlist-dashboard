@@ -39,4 +39,7 @@ export const REALM_VIEW_ROWS: Partial<Record<Realm, readonly string[]>> = {
   Marine: ["fishes", "invertebrates"],
 };
 
+/** The realms the Realm view opens on: those with rows, its main use. */
+export const REALM_VIEW_OPEN = Object.keys(REALM_VIEW_ROWS) as Realm[];
+
 export const realmRowIds = (realm: Realm): readonly string[] => REALM_VIEW_ROWS[realm] ?? [];
