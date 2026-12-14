@@ -59,11 +59,16 @@ export default function RedListPage() {
     // filters, and params the dashboard does not own) across the switch — only
     // the view changes. Except a triage selection: each view's triage plots
     // different species on different axes, so a selection from one means
-    // nothing in the other.
+    // nothing in the other. And the open species (and its tab) closes: it is
+    // a row of the other view's list. Kept, a `col-…` species also took the
+    // switch to Species Assessed straight back, since with no `view=` a
+    // `col-…` key is read as Awaiting 1st Assessment (FILTER_SCHEMA.viewMode).
     const qs = mergeParamsIntoSearch(window.location.search, {
       ...parseParams(window.location.search),
       viewMode: mode,
       triage: null,
+      species: null,
+      tab: null,
     });
     if (replace) window.history.replaceState(window.history.state, "", `/${qs}`);
     else window.history.pushState(null, "", `/${qs}`);

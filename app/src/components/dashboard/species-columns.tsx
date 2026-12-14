@@ -90,7 +90,7 @@ export function useSpeciesColumns(): { columns: SpeciesColumn[]; wide: boolean; 
     {
       key: "criteria", show: wide, heading: "Criteria", title: "The Red List criteria the category was assessed under",
       rem: 6, align: "left", text: true,
-      cell: (s) => s.criteria ? <span title={`${s.criteria}${explainCriteria(s.criteria)}`}>{s.criteria}</span> : DASH,
+      cell: (s) => s.criteria ? <span title={`${s.criteria}${explainCriteria(s.criteria)}`}>{s.criteria}</span> : null,
     },
     {
       // The date on two lines, day and month over the year.

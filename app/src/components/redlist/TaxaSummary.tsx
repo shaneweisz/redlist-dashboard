@@ -576,25 +576,21 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
     };
   }, [taxaExpanded]);
 
-  // Auto-scroll the table's horizontal overflow. On mobile, skip past
-  // # Described to show the Assessed column. Wider than that, the table only
-  // overflows when a deep drill-down's indented names widen the first column,
-  // and then it should sit at the right end: the numbers on the right stay
-  // whole, and what's hidden under the sticky name column is the start of
-  // # Described instead.
+  // On a phone, scroll the table's horizontal overflow past # Described to
+  // show the Assessed column. Wider than that, the table only overflows when a
+  // deep drill-down's indented names widen the first column, and it is left
+  // where it starts: the counts begin right of the sticky name column, never
+  // under it, and the reader scrolls right for the rest.
   const autoScroll = useCallback((el: HTMLDivElement) => {
-    if (window.innerWidth < 768) {
-      // To where # Red List Assessed starts just right of the sticky name
-      // column (the name column's width alone left part of # Described
-      // showing when that column is narrower than it, as in the SSC view).
-      // Found by its mark, not as the third column: the Country view's table
-      // has no # Described, and skipping its second column hid # Assessed.
-      const nameTh = el.querySelector('thead th:nth-child(1)') as HTMLElement | null;
-      const assessedTh = el.querySelector('thead th[data-col="assessed"]') as HTMLElement | null;
-      if (nameTh && assessedTh) el.scrollLeft = Math.max(0, assessedTh.offsetLeft - nameTh.offsetWidth);
-    } else {
-      el.scrollLeft = el.scrollWidth - el.clientWidth;
-    }
+    if (window.innerWidth >= 768) return;
+    // To where # Red List Assessed starts just right of the sticky name
+    // column (the name column's width alone left part of # Described
+    // showing when that column is narrower than it, as in the SSC view).
+    // Found by its mark, not as the third column: the Country view's table
+    // has no # Described, and skipping its second column hid # Assessed.
+    const nameTh = el.querySelector('thead th:nth-child(1)') as HTMLElement | null;
+    const assessedTh = el.querySelector('thead th[data-col="assessed"]') as HTMLElement | null;
+    if (nameTh && assessedTh) el.scrollLeft = Math.max(0, assessedTh.offsetLeft - nameTh.offsetWidth);
   }, []);
 
   useEffect(() => {
@@ -605,26 +601,6 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
       requestAnimationFrame(() => autoScroll(el));
     }
   }, [taxa, autoScroll]);
-
-  // Drilling down (or a sub-group's rows arriving) changes the table's width
-  // without changing `taxa`, so on wider screens also re-apply whenever the
-  // table's own size changes. Only on a resize, never on the reader's own
-  // scroll, so a deliberate scroll back to the left stays put.
-  useEffect(() => {
-    const el = scrollRef.current;
-    if (!el || typeof ResizeObserver === "undefined") return;
-    let lastWidth = -1;
-    const ro = new ResizeObserver(() => {
-      if (window.innerWidth < 768 || el.scrollWidth === lastWidth) return;
-      lastWidth = el.scrollWidth;
-      autoScroll(el);
-    });
-    ro.observe(el);
-    for (const child of Array.from(el.children)) ro.observe(child);
-    return () => ro.disconnect();
-    // loading: the scroll box only mounts once the first fetch lands.
-    // subgroupData: a drill-down's rows arrive after the selection changes.
-  }, [autoScroll, loading, layoutMode, selectedTaxa, selectedSubgroups, subgroupData]);
 
   // Fetch a node's subgroup data if not already loaded/loading (read from refs to
   // avoid stale closures) — factored out of toggleExpand so the ancestor-breadcrumb

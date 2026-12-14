@@ -597,8 +597,9 @@ export function nodeIdForSpecies(taxonGroup: string, lineage: Lineage): string |
 // a new sync IS a new deploy), so the scan is the same work every time. Materialize it
 // once per warm container instead: ~1.9s and ~220MB to build, after which a search is a
 // memory scan — measured 17ms for the species query and 3ms for the rank suggestions.
-// /api/search/warm (called on page load) triggers the build so the first real keystroke
-// finds it ready.
+// The first search in a container pays for the build. A page-load warm route used to
+// try to pay it ahead, but on Vercel it ran on a different instance from /api/search
+// and warmed nothing (#744), so it was removed.
 //
 // Deliberately best-effort: if the build fails (memory pressure being the plausible
 // cause), searchSource/rankSource fall back to reading the parquets exactly as before,
@@ -1156,44 +1157,6 @@ export async function getColRecord(col: string): Promise<SpeciesSynonyms> {
     `SELECT scientific_name, authorship FROM read_parquet('${parquetUri("taxa.parquet")}') WHERE col_id = $c LIMIT 1`, { c: col })).getRowObjects();
   return { col_id: col, accepted_name: r.length ? String(r[0].scientific_name ?? "") : null,
     accepted_authorship: r.length ? (r[0].authorship as string) ?? null : null };
-}
-
-// The fallback tiers searchSpecies reaches only when nothing matched — species/**
-// (a hive glob over many files) and synonym-index.parquet (~82MB, and the substring
-// backstop can't prune it). Nothing about them can be usefully materialized: measured
-// at ~590MB of temp table for the pair, an order of magnitude worse than search_idx
-// buys. What made them hurt was paying the *first* read per container: a cold no-match
-// measured 13.7s in production, while every later one on that same instance was 2.2s,
-// because DuckDB's external file cache had the footers and the glob listing by then.
-//
-// So prime rather than materialize: run each tier's query once for a string no name can
-// contain, which walks exactly the paths a real no-match walks and leaves the file cache
-// populated, at zero steady memory. Errors are swallowed — this is pure warm-up, and a
-// sync prefix without a synonym index is already a supported state (see searchSpecies).
-let primePromise: Promise<void> | null = null;
-function primeFallbackTiers(conn: DuckDBConnection): Promise<void> {
-  if (!primePromise) {
-    primePromise = (async () => {
-      const NO_MATCH = "zzq~unmatchable~qzz";
-      await conn.run(`SELECT col_id FROM read_parquet('${parquetUri("species/**/*.parquet")}', hive_partitioning=true)
-        WHERE scientific_name ILIKE '%${NO_MATCH}%' AND described LIMIT 1`).catch(() => {});
-      await conn.run(`SELECT synonym_name FROM read_parquet('${parquetUri("synonym-index.parquet")}')
-        WHERE synonym_name_lower LIKE '%${NO_MATCH}%' LIMIT 1`).catch(() => {});
-    })();
-  }
-  return primePromise;
-}
-
-// Prime the cached connection (httpfs load + S3 config), build the in-memory search
-// index, and walk the no-match fallback tiers once, so no user request pays any of it.
-// Called by /api/search/warm on page load; the route awaits it but nothing waits on the
-// route, and a search arriving mid-warm just awaits the same ensureSearchTables promise
-// rather than starting a second build.
-export async function warmConnection(): Promise<void> {
-  const conn = await getConn();
-  await conn.run("SELECT 1");
-  await ensureSearchTables(conn);
-  await primeFallbackTiers(conn);
 }
 
 // Lazy per-species assessment history (index 0 = latest), fetched when a detail
