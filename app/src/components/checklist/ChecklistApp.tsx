@@ -34,7 +34,7 @@ import { Title } from "./Title";
 import { YourChecklists } from "./YourChecklists";
 import { Spinner, now, pill, recordKey } from "./controls";
 import { Chip, Segmented } from "@/components/FilterControls";
-import { kindById, kindCounts, lacksKindFields } from "@/lib/checklist/kinds";
+import { kindCounts, lacksKindFields } from "@/lib/checklist/kinds";
 
 /** How many of a search's matches from the wider circle are drawn under the list. */
 const SEARCHED_EXTRAS_MAX = 30;
@@ -97,6 +97,26 @@ function capitalised(rank?: string | null): string | null {
 }
 
 const isPlant = (s: ChecklistSpecies) => topLevelGroupOf(s.taxonGroup) === "plantae";
+
+/**
+ * A kept list with what it was kept without filled in from a fresh one: order
+ * and family (and their names) for grouping, class and growth for the kinds.
+ * Its counts stay as they were kept. As it was, until the fresh one is in.
+ */
+function filledIn(kept: ChecklistSpecies[], fresh: ChecklistSpecies[] | null): ChecklistSpecies[] {
+  const taxonomy = lacksTaxonomy(kept);
+  const kindFields = lacksKindFields(kept);
+  if (!fresh || (!taxonomy && !kindFields)) return kept;
+  const byKey = new Map(fresh.map((s) => [s.key, s]));
+  return kept.map((s) => {
+    const f = byKey.get(s.key);
+    return {
+      ...s,
+      ...(taxonomy && { order: f?.order ?? null, family: f?.family ?? null, orderCommon: f?.orderCommon, familyCommon: f?.familyCommon }),
+      ...(kindFields && { className: f?.className ?? null, ...(isPlant(s) && { form: f?.form ?? null }) }),
+    };
+  });
+}
 
 /** Where a species stands on the Red List, as the list can be narrowed to. */
 type Standing = "threatened" | "unevaluated";
@@ -249,7 +269,6 @@ function ChecklistPage({
   // The broad group chosen (the Birds chip), and a kind inside it (Owls).
   const [group, setGroup] = useState<string | null>(null);
   const [kindId, setKindId] = useState<string | null>(null);
-  const kind = kindById(kindId);
   // Likewise one kept before class and growth were carried, once a group is chosen: its Snails or Trees would find none.
   const needsKindFields = !!group && !!list.expected && lacksKindFields(list.expected);
   const fetched = useNearbySpeciesResult({
@@ -263,22 +282,7 @@ function ChecklistPage({
     enabled: store !== "checking" && (!list.expected || needsTaxonomy || needsKindFields),
   });
   const fetchedSlim = useMemo(() => fetched.result?.species.map(slim) ?? null, [fetched.result]);
-  const expected = useMemo(() => {
-    const taxonomy = !!list.expected && lacksTaxonomy(list.expected);
-    const kindFields = !!list.expected && lacksKindFields(list.expected);
-    if (!list.expected || !fetchedSlim || (!taxonomy && !kindFields)) return list.expected ?? fetchedSlim;
-    // The kept list, with what it lacks (order and family and their names, class and growth) from the
-    // fresh one; its counts stay as they were kept.
-    const fresh = new Map(fetchedSlim.map((s) => [s.key, s]));
-    return list.expected.map((s) => {
-      const f = fresh.get(s.key);
-      return {
-        ...s,
-        ...(taxonomy && { order: f?.order ?? null, family: f?.family ?? null, orderCommon: f?.orderCommon, familyCommon: f?.familyCommon }),
-        ...(kindFields && { className: f?.className ?? null, ...(isPlant(s) && { form: f?.form ?? null }) }),
-      };
-    });
-  }, [list.expected, fetchedSlim]);
+  const expected = useMemo(() => (list.expected ? filledIn(list.expected, fetchedSlim) : fetchedSlim), [list.expected, fetchedSlim]);
   const truncated = list.expected ? list.truncated : (fetched.result?.truncated ?? false);
 
   // 100 km: the likely species a small circle's (or a park's) records missed,
@@ -341,9 +345,14 @@ function ChecklistPage({
     scope: place.scope,
     full: true,
     fullLimit: NEARBY_WIDER_LIMIT,
-    enabled: store !== "checking" && hasWider && !list.wider && (widerOn || wantSave || !!list.offline || query.trim().length >= 2),
+    enabled:
+      store !== "checking" &&
+      hasWider &&
+      // A kept 100 km list too is fetched again for class and growth, as the place's own is.
+      (list.wider ? !!group && lacksKindFields(list.wider) : widerOn || wantSave || !!list.offline || query.trim().length >= 2),
   });
-  const wider = useMemo(() => list.wider ?? fetchedWider.result?.species.map(slim) ?? null, [list.wider, fetchedWider.result]);
+  const fetchedWiderSlim = useMemo(() => fetchedWider.result?.species.map(slim) ?? null, [fetchedWider.result]);
+  const wider = useMemo(() => (list.wider ? filledIn(list.wider, fetchedWiderSlim) : fetchedWiderSlim), [list.wider, fetchedWiderSlim]);
 
   // Kept, and the address made this checklist's own, whenever it changes —
   // with the expected list once it's arrived, so it opens offline next time.
@@ -441,6 +450,9 @@ function ChecklistPage({
   /** The chosen group's own species, and the kinds among them worth a chip. */
   const inGroup = useMemo(() => (group ? listed.filter((s) => topLevelGroupOf(s.taxonGroup) === group) : listed), [listed, group]);
   const kinds = useMemo(() => (group ? kindCounts(group, inGroup) : []), [group, inGroup]);
+  // The kind chosen, while it still has its chip: a list that changes under it (to 100 km and back)
+  // can take the chip away, and a filter with nothing on screen to turn it off would be stuck.
+  const kind = kinds.find(([k]) => k.id === kindId)?.[0];
   /** Chooses a broad group, or puts it down: a kind inside the last one goes with it. */
   const chooseGroup = (g: string | null) => {
     setGroup(g);

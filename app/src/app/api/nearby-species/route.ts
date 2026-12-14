@@ -142,7 +142,16 @@ export async function GET(request: NextRequest) {
     );
     if (exclude) byKey.delete(exclude);
 
-    const assessed = await getAssessedByGbifKeys([...byKey.keys()]);
+    // The tree genera alongside, not after: on a cold container they're a scan of their own.
+    // Without them a plant with no growth form is simply not known.
+    const [assessed, treeGenera] = await Promise.all([
+      getAssessedByGbifKeys([...byKey.keys()]),
+      getTreeGenera().catch((error) => {
+        reportDegraded("nearby-species tree genera", error);
+        return null;
+      }),
+    ]);
+    const treeGenus = (name: string) => !!treeGenera?.has(genusOf(name));
     // Asked of GBIF as NE, but our assessments decide: one GBIF hasn't caught up
     // with is assessed, and doesn't belong under "not evaluated".
     if (scope === "unassessed") for (const a of assessed) byKey.delete(a.gbif_species_key);
@@ -158,7 +167,7 @@ export async function GET(request: NextRequest) {
       )
       .map(({ growth_forms, ...a }) => ({
         ...a,
-        ...plantForm(a.taxon_group, growth_forms),
+        ...plantForm(a.taxon_group, growth_forms, treeGenus(a.scientific_name)),
         records: byKey.get(a.gbif_species_key) ?? 0,
         threat_tags: threatTags(a.threat_codes),
       }));
@@ -167,14 +176,6 @@ export async function GET(request: NextRequest) {
     // facet returns. Only fetched for the scope that asks for them — the other
     // two are defined by having an assessment, so a second parquet scan would
     // be a scan whose every row is then discarded.
-    // For calling an unassessed plant a tree by its genus; without it, it's not known.
-    const treeGenera =
-      scope === "all" || scope === "unassessed"
-        ? await getTreeGenera().catch((error) => {
-            reportDegraded("nearby-species tree genera", error);
-            return null;
-          })
-        : null;
     const unassessed: NearbySpecies[] =
       scope === "all" || scope === "unassessed"
         ? (
@@ -183,7 +184,7 @@ export async function GET(request: NextRequest) {
             )
           ).map((u) => ({
             ...u,
-            ...plantForm(u.taxon_group, null, treeGenera?.has(genusOf(u.scientific_name))),
+            ...plantForm(u.taxon_group, null, treeGenus(u.scientific_name)),
             category: "NE",
             criteria: null,
             threat_codes: [],
@@ -277,18 +278,18 @@ function categoryRank(category: string): number {
  * - a shrub: any other shrub form ("Succulent - shrub" too).
  * - "other": herbs, grasses, climbers and the rest.
  *
- * A plant with no assessment is a tree when its genus is all trees
- * (getTreeGenera: London plane, the hybrid limes), and otherwise null — not
- * known, not "not a tree". Nothing for an animal.
+ * A plant with no growth forms (no assessment, or one that records none) is a
+ * tree when its genus is all trees (getTreeGenera: London plane, the hybrid
+ * limes), and otherwise null — not known, not "not a tree". Nothing for an animal.
  */
 function plantForm(taxonGroup: string, growthForms: string[] | null, treeGenus?: boolean): { form?: PlantForm | null } {
   if (topLevelGroupOf(taxonGroup) !== "plantae") return {};
-  if (!growthForms) return { form: treeGenus ? "tree" : null };
+  if (!growthForms?.length) return { form: treeGenus ? "tree" : null };
   const has = (re: RegExp) => growthForms.some((f) => re.test(f));
   const shrub = has(/shrub/i);
   if (has(/\btree\b/i) && (!shrub || has(/tree - large/i))) return { form: "tree" };
   return { form: shrub ? "shrub" : "other" };
 }
 
-/** "platanus" from "Platanus × hispanica". */
-const genusOf = (name: string) => name.split(" ")[0].toLowerCase();
+/** "platanus" from "Platanus × hispanica"; "cuprocyparis" from "× Cuprocyparis leylandii", a hybrid of two genera. */
+const genusOf = (name: string) => name.replace(/^[×x]\s+/, "").split(" ")[0].toLowerCase();

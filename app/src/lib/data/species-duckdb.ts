@@ -1072,8 +1072,9 @@ export function getHigherTaxonNames(): Promise<Record<string, string>> {
  * The plant genera that are trees through and through, for calling a plant
  * nobody has assessed a tree (the nearby route's Trees chip): at least five
  * species assessed, and 90% or more of them trees by the route's rule (see
- * plantForm there: a "shrub or small tree" is a shrub) that are never also
- * called a herb, vine or the like (Platanus, Populus, Tilia).
+ * plantForm there: a "shrub or small tree" is a shrub) and, stricter than that
+ * rule, never also called a herb, vine or the like (Platanus, Populus, Tilia).
+ * The genus speaks for species nobody has looked at, so it's held to more.
  *
  * Strict on purpose. The Global Tree Assessment assessed the tree species of
  * mixed genera and left the rest, so an unassessed Viburnum or Arctostaphylos
@@ -1092,7 +1093,7 @@ export function getTreeGenera(): Promise<Set<string>> {
       const rows = (
         await conn.runAndReadAll(`
           WITH a AS (
-            SELECT lower(split_part(scientific_name, ' ', 1)) AS genus,
+            SELECT lower(split_part(regexp_replace(scientific_name, '^[×x]\\s+', ''), ' ', 1)) AS genus,
                    regexp_matches(coalesce(growth_forms, ''), '(?i)\\btree\\b')
                      AND (NOT regexp_matches(coalesce(growth_forms, ''), '(?i)shrub') OR regexp_matches(coalesce(growth_forms, ''), '(?i)tree - large'))
                      AND NOT regexp_matches(coalesce(growth_forms, ''), '(?i)forb|herb|vine|graminoid|epiphyte|geophyte|annual') AS tree
