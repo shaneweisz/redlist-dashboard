@@ -31,17 +31,20 @@ function SourceName({ s }: { s: ColSourceShare }) {
 /**
  * The # Described popover's Source line: the Catalogue of Life release, and the
  * checklists in it a taxon's described species come from, with each one's
- * share (issue #749). Until they load, or if they can't, the release alone.
+ * share (issue #749). Until they load (a few seconds when cold), or if they
+ * can't, the release alone.
  */
 export function ColSourceLine({ nodeId }: { nodeId: string }) {
   const [sources, setSources] = useState<ColSourceShare[] | null>(null);
   const [showAll, setShowAll] = useState(false);
+  const [loading, setLoading] = useState(true);
   useEffect(() => {
     let live = true;
     fetch(`/api/redlist/col-sources?nodeId=${encodeURIComponent(nodeId)}`)
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`CoL sources failed (${res.status})`))))
       .then((data: { sources: ColSourceShare[] }) => { if (live) setSources(data.sources); })
-      .catch(() => {}); // the release alone still says where the count is from
+      .catch(() => {}) // the release alone still says where the count is from
+      .finally(() => { if (live) setLoading(false); });
     return () => { live = false; };
   }, [nodeId]);
 
@@ -49,7 +52,13 @@ export function ColSourceLine({ nodeId }: { nodeId: string }) {
     <a href={COL_RELEASE_URL} target="_blank" rel="noopener noreferrer" className={LINK}>{COL_RELEASE_LABEL}</a>
   );
   const total = sources?.reduce((sum, s) => sum + s.n, 0) ?? 0;
-  if (!sources || total === 0) return <p className="mt-1.5 text-zinc-300">Source: {release}.</p>;
+  if (!sources || total === 0) {
+    return (
+      <p className="mt-1.5 text-zinc-300">
+        Source: {release}.{loading && <span className="text-zinc-400"> Looking up its source checklists…</span>}
+      </p>
+    );
+  }
   if (sources.length === 1) {
     return <p className="mt-1.5 text-zinc-300">Source: {release}, from <SourceName s={sources[0]} />.</p>;
   }
