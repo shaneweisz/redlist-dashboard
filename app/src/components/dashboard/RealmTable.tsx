@@ -39,10 +39,7 @@ async function childrenUnder(realm: Realm, nodeId: string): Promise<NodeSummary[
 const isExpandable = (id: string) => hasChildren(id) || (isLiveDrilldownNode(id) && nextDynamicRank(id) !== null);
 
 export const REALM_TREE_NOTE =
-  "A taxon's described species in the realm: the assessed by IUCN's realm, the unassessed by the " +
-  "Catalogue of Life's environment, which records one for nearly every marine fish and invertebrate, and every freshwater fish, " +
-  "mollusc and crustacean. The taxa where a realm is how assessment work is split are listed; other taxa in a realm are in the " +
-  "Taxa view, with the realm picked on its Realm card. A realm's own total isn't given: Marine's would be mostly invertebrates.";
+  "Assessed species by IUCN's realm, unassessed by the Catalogue of Life's.";
 
 // The taxa table's header style (TaxaSummary's centeredThClasses), so the two tables read as one page.
 const TH = "px-3 sm:px-4 py-2.5 text-sm font-bold text-zinc-600 dark:text-zinc-300";
