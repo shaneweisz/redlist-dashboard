@@ -180,7 +180,7 @@ export function RealmTable({ selected, onSelectedChange, onOpen }: {
         <thead className="bg-zinc-50 dark:bg-zinc-800/50 border-b border-zinc-200 dark:border-zinc-800">
           <tr>
             <th className={`${TH} text-left`}>Realm</th>
-            <th className={`${TH} text-right whitespace-nowrap w-0`}>
+            <th className={`${TH} text-center whitespace-nowrap w-0`}>
               <span className="inline-flex items-center gap-1">
                 # Described Species
                 <HoverNote note={REALM_TREE_NOTE}>
@@ -188,8 +188,8 @@ export function RealmTable({ selected, onSelectedChange, onOpen }: {
                 </HoverNote>
               </span>
             </th>
-            <th className={`${TH} text-right whitespace-nowrap w-0`}># Red List Assessed</th>
-            <th className={`${TH} text-right whitespace-nowrap w-0`}># Needs Updating<span className="max-sm:hidden"> (10+ yrs old)</span></th>
+            <th className={`${TH} text-center whitespace-nowrap w-0`}># Red List Assessed</th>
+            <th className={`${TH} text-center whitespace-nowrap w-0`}># Needs Updating<span className="max-sm:hidden"> (10+ yrs old)</span></th>
           </tr>
         </thead>
         <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
