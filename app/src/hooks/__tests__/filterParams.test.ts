@@ -1377,7 +1377,7 @@ const SCHEMA_SAMPLES: { [K in keyof FilterState]: Partial<FilterState> & Pick<Fi
   threatsScope: { threatsScope: "all" },
   criteria: { criteria: new Set(["B1"]) },
   match: { match: new Set(["flagged"]) },
-  checklists: { checklists: new Set(["2144", "none"]) },
+  checklists: { checklists: new Set(["2144", "1130"]) },
   habitat: { habitat: new Set(["1"]) },
   habitatBreadth: { habitatBreadth: "specialist" },
   habitatImportance: { habitatImportance: new Set(["Major"]) },

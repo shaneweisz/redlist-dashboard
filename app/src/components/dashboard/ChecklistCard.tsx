@@ -5,27 +5,26 @@ import COL_RELEASE from "@/config/col-release.json";
 import { ChartPager } from "@/components/redlist/chart-controls";
 import { HoverTooltip } from "@/components/redlist/tooltips";
 import { useColSourceNames } from "@/hooks/useColSourceNames";
-import { checklistOf, colSourceUrl, NO_CHECKLIST } from "@/lib/col-sources";
+import { checklistOf, colSourceUrl } from "@/lib/col-sources";
 import { type Species } from "@/lib/dashboard/values";
 import { FilterBarChart, SINGLE_EMPTY, STATIC_TAG, Spinner } from "@/components/dashboard/parts";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 
 const BAR_COLOR = "#0ea5e9";
-const NONE_COLOR = "#d4d4d8";
 const PAGE = 8;
 
 /**
- * Source checklist: the Catalogue of Life checklist each species comes from
- * (MolluscaBase, the Reptile Database, ...), one bar each, largest first; a bar
- * filters the list to its species, so a reader can check a count against the
- * checklist it came from. A Not Evaluated species is a CoL species, so it has
- * one; an assessed species takes the checklist of the CoL species it's linked
- * to, or none ("No CoL match"). Whether CoL and the Red List agree about the
- * species is the Catalogue of Life match card's to say.
+ * Source checklist: the Catalogue of Life checklist each species awaiting a
+ * first assessment comes from (MolluscaBase, the Reptile Database, ...), one
+ * bar each, largest first; a bar filters the list to its species, so a reader
+ * can check a count against the checklist it came from. Not Evaluated view
+ * only: those species are CoL's, so each has one checklist. An assessed
+ * species has only the checklist of the CoL species it was matched to, which
+ * is the match's story (the Catalogue of Life match card), not the species'.
  */
 export function ChecklistCard() {
   const {
-    chartsLoading, barHover, checklistCounts, isNewAssessments, isSingleSpecies, selectedChecklists,
+    chartsLoading, barHover, checklistCounts, isSingleSpecies, selectedChecklists,
     setSelectedChecklists, singleSpecies,
   } = useDashboard();
   const { names, checklistName } = useColSourceNames();
@@ -33,25 +32,25 @@ export function ChecklistCard() {
 
   const entries = Object.entries(checklistCounts as Record<string, number>)
     .filter(([k, n]) => n > 0 || selectedChecklists.has(k))
-    .sort(([a, x], [b, y]) => Number(a === NO_CHECKLIST) - Number(b === NO_CHECKLIST) || y - x || a.localeCompare(b));
+    .sort(([a, x], [b, y]) => y - x || a.localeCompare(b));
   for (const k of selectedChecklists) if (!(k in checklistCounts)) entries.push([k, 0]);
   const pages = Math.max(1, Math.ceil(entries.length / PAGE));
   // A taxon with fewer checklists starts over at the first page.
   useEffect(() => { if (page >= pages) setPage(0); }, [page, pages]); // eslint-disable-line react-hooks/set-state-in-effect -- clamp to the new page count
   const shown = entries.slice(page * PAGE, page * PAGE + PAGE);
+  const maxCount = Math.max(1, ...entries.map(([, n]) => n));
 
   const labelOf = new Map(entries.map(([k]) => [k, checklistName(k)]));
   const keyFor = new Map(entries.map(([k]) => [labelOf.get(k)!, k]));
   const barData = shown.map(([k, n]) => ({
     code: labelOf.get(k)!, rawCode: k, count: n, label: n.toLocaleString(),
-    color: k === NO_CHECKLIST ? NONE_COLOR : BAR_COLOR,
   }));
   const selectedLabels = new Set([...selectedChecklists].map((k) => labelOf.get(k) ?? checklistName(k)));
   const versionOf = (k: string) => names?.sources[k]?.version;
 
   // The selected checklist's own page: where to check its species.
   const one = selectedChecklists.size === 1 ? [...selectedChecklists][0] : null;
-  const oneInfo = one && one !== NO_CHECKLIST ? names?.sources[one] : undefined;
+  const oneInfo = one ? names?.sources[one] : undefined;
   const oneUrl = oneInfo ? colSourceUrl(oneInfo) : null;
 
   const single = isSingleSpecies && singleSpecies ? checklistOf(singleSpecies as Species) : null;
@@ -61,7 +60,7 @@ export function ChecklistCard() {
       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 mb-1 min-h-[24px]">
         <span className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 flex items-center gap-1">
           Source checklist
-          <HoverTooltip text={<span className="block text-left">The Catalogue of Life ({COL_RELEASE.alias}) is assembled from checklists, each kept by specialists in its group. Each bar is one of them and the species here it holds; click one to list them, then check them against the checklist itself. {isNewAssessments ? "" : "An assessed species counts under the checklist of the CoL species it's linked to; the Catalogue of Life match card says whether CoL and the Red List agree about it."}</span>}>
+          <HoverTooltip text={<span className="block text-left">The Catalogue of Life ({COL_RELEASE.alias}) is assembled from checklists, each kept by specialists in its group. Each bar is one of them and the species here it holds; click one to list them, then check them against the checklist itself.</span>}>
             <svg className="w-3 h-3 text-zinc-400 dark:text-zinc-500 cursor-help" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <circle cx="12" cy="12" r="10" />
               <path d="M12 16v-4M12 8h.01" />
@@ -105,9 +104,11 @@ export function ChecklistCard() {
                 return k ? (s: Species) => checklistOf(s) === k : null;
               })}
               barColor={BAR_COLOR}
-              yAxisWidth={170}
+              // One scale across pages, so a later page's bars are shorter, as its counts are.
+              xAxisMax={maxCount}
+              yAxisWidth={118}
               tickLines={2}
-              rightMargin={64}
+              rightMargin={52}
               labelFormatter={(label: string) => {
                 const k = keyFor.get(label);
                 const v = k ? versionOf(k) : undefined;

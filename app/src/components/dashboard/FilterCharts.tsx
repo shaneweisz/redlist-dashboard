@@ -394,9 +394,10 @@ export function FilterCharts({ rows = false }: { rows?: boolean } = {}) {
     </div>
     )}
 
-    {/* The CoL checklist each Not Evaluated species comes from. */}
+    {/* The CoL checklist each Not Evaluated species comes from: a third of
+        the row, like the cards above it. */}
     {isNewAssessments && (
-      <div className={`grid grid-cols-1 gap-2 ${rows ? COMPACT_ROW[2] : ""}`}>
+      <div className={`grid grid-cols-1 gap-2 ${rows ? COMPACT_ROW[3] : ""}`}>
         <ChecklistCard />
       </div>
     )}

@@ -526,8 +526,8 @@ export const FILTER_SCHEMA = {
       (p.get("colReasons") ?? "").split(",").filter(Boolean), p.get("colMatch")),
     write: (p, value) => { if (value.size > 0) p.set("match", [...value].join(",")); },
   }),
-  // The Catalogue of Life checklist a species comes from (lib/col-sources.ts):
-  // source keys, or "none" for an assessed species linked to no CoL species.
+  // The Catalogue of Life checklist a Not Evaluated species comes from
+  // (lib/col-sources.ts): source keys.
   checklists: valueSet("checklist", { role: "filter", tracked: ["checklist", "recorded"] }),
   habitat: valueSet("habitat", { role: "filter", tracked: ["habitat", "recorded"] }),
   // Habitat breadth: "specialist" = exactly one known coarse habitat category,

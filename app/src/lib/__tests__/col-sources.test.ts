@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { checklistOf, colSourceLabel, colSourceUrl, NO_CHECKLIST, type ColSourcesFile } from "@/lib/col-sources";
+import { checklistOf, colSourceLabel, colSourceUrl, type ColSourcesFile } from "@/lib/col-sources";
 import { checklistLabel } from "@/hooks/useColSourceNames";
 
 const file: ColSourcesFile = {
@@ -23,11 +23,10 @@ describe("col-sources", () => {
     expect(colSourceUrl(file.sources["1030"])).toBe("https://ticks.example");
   });
 
-  it("gives a species linked to no CoL species the checklist \"none\", named as such", () => {
-    expect(checklistOf({ col_source: "1130" })).toBe("1130");
-    expect(checklistOf({ col_source: null })).toBe(NO_CHECKLIST);
-    expect(checklistOf({})).toBe(NO_CHECKLIST);
-    expect(checklistLabel(NO_CHECKLIST, file)).toBe("No CoL match");
+  it("gives a Not Evaluated species its checklist, and an assessed one none", () => {
+    expect(checklistOf({ category: "NE", col_source: "1130" })).toBe("1130");
+    expect(checklistOf({ category: "VU", col_source: "1130" })).toBeNull();
+    expect(checklistOf({ category: "NE" })).toBeNull();
     expect(checklistLabel("1130", file)).toBe("World Register of Marine Species (WoRMS Mollusca)");
     expect(checklistLabel("7", null)).toBe("CoL checklist 7");
   });

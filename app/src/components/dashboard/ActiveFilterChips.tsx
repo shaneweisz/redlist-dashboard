@@ -406,7 +406,7 @@ export function ActiveFilterChips({ omitTaxon = false }: {
       </button>
     ))}
   {/* Source checklist */}
-    {[...selectedChecklists].map(k => (
+    {isNewAssessments && [...selectedChecklists].map(k => (
       <button
         key={`checklist-${k}`}
         onClick={() => setSelectedChecklists(prev => { const n = new Set(prev); n.delete(k); return n; })}

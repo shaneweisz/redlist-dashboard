@@ -149,9 +149,7 @@ export function useChartData(input: DashboardFiltersState & DashboardSpeciesStat
     [taxaFilteredSpecies, matchesFilters],
   );
 
-  // Source checklist counts: apply all filters EXCEPT the checklist. Every
-  // species has a value: its CoL checklist, or "none" (an assessed species
-  // linked to no CoL species).
+  // Source checklist counts (Not Evaluated species): apply all filters EXCEPT the checklist.
   const checklistCounts = useMemo(
     () => tallyValue(taxaFilteredSpecies, checklistOf, (s) => matchesFilters(s, SKIP_CHECKLIST)),
     [taxaFilteredSpecies, matchesFilters],

@@ -282,7 +282,8 @@ export function speciesFilter(f: SpeciesFilters, ctx: SpeciesFilterContext): Spe
     if (!skip.has("institutions") && !credit.institutions(s)) return false;
     // "revision": the GBIF matching card's filter (lib/gbif-match.ts); the card's own tally skips it.
     if (!skip.has("revision") && !matchesMatchFilter(s, f.match)) return false;
-    if (!skip.has("checklist") && f.checklists.size > 0 && !f.checklists.has(checklistOf(s))) return false;
+    // Not Evaluated species only, as the Described Year filter: an assessed species' checklist is its match's.
+    if (!skip.has("checklist") && s.category === "NE" && f.checklists.size > 0 && !f.checklists.has(checklistOf(s) ?? "")) return false;
     if (!skip.has("priority") && matchesTriage && !matchesTriage(s)) return false;
     if (!skip.has("text") && matchesText && !matchesText(s)) return false;
     return true;

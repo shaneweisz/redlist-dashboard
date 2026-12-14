@@ -25,12 +25,13 @@ export interface ColSourcesFile {
   sources: Record<string, ColSourceInfo>;
 }
 
-/** The checklist value of a species that no CoL species is linked to (an assessed species only). */
-export const NO_CHECKLIST = "none";
-
-/** The Source checklist filter's value for a species: its CoL source key, or NO_CHECKLIST. */
-export function checklistOf(s: { col_source?: string | null }): string {
-  return s.col_source ?? NO_CHECKLIST;
+/**
+ * The Source checklist filter's value for a species: its CoL source key. Only a
+ * Not Evaluated species has one of its own (it is a CoL species); an assessed
+ * species' is that of the CoL species it was matched to, so it gets none here.
+ */
+export function checklistOf(s: { category?: string | null; col_source?: string | null }): string | null {
+  return s.category === "NE" ? (s.col_source ?? null) : null;
 }
 
 /**

@@ -14,7 +14,6 @@ import { CriteriaCard } from "@/components/dashboard/CriteriaCard";
 import { HabitatCard } from "@/components/dashboard/HabitatCard";
 import { ThreatsCard } from "@/components/dashboard/ThreatsCard";
 import { GbifMatchCard } from "@/components/dashboard/GbifMatchCard";
-import { ChecklistCard } from "@/components/dashboard/ChecklistCard";
 import { AssessmentTextCard } from "@/components/dashboard/AssessmentTextCard";
 
 /** The further filter cards of assessed species, below the first rows:
@@ -234,16 +233,11 @@ export function MoreFilters({ rows = false }: { rows?: boolean } = {}) {
         </div>
 
         {/* How CoL holds each Red List species, and so what GBIF's count
-            is (assessed-only: an NE row has no Red List name to match);
-            beside it, the CoL checklist each comes from. */}
+            is (assessed-only: an NE row has no Red List name to match). */}
         <div className={`grid grid-cols-1 ${rows ? COMPACT_ROW[2] : ""} gap-2`}>
           <GbifMatchCard />
-          <ChecklistCard />
-        </div>
-
-        {/* What the assessors wrote: a threat with no code, a habitat named
-            the way a field biologist names it, a place. */}
-        <div className={`grid grid-cols-1 ${rows ? COMPACT_ROW[2] : ""} gap-2`}>
+          {/* What the assessors wrote: a threat with no code, a habitat named
+              the way a field biologist names it, a place. */}
           <AssessmentTextCard />
         </div>
 
