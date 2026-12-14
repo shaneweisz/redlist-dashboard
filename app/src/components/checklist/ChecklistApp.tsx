@@ -34,7 +34,7 @@ import { Title } from "./Title";
 import { YourChecklists } from "./YourChecklists";
 import { Spinner, now, pill, recordKey } from "./controls";
 import { Chip, Segmented } from "@/components/FilterControls";
-import { kindById, kindCounts, lacksGrowthForm } from "@/lib/checklist/kinds";
+import { kindById, kindCounts, lacksKindFields } from "@/lib/checklist/kinds";
 
 /** How many of a search's matches from the wider circle are drawn under the list. */
 const SEARCHED_EXTRAS_MAX = 30;
@@ -87,7 +87,8 @@ const slim = (s: NearbyChecklistSpecies): ChecklistSpecies => ({
   family: capitalised(s.family),
   orderCommon: s.order_common,
   familyCommon: s.family_common,
-  tree: s.tree,
+  className: s.class_name,
+  form: s.form,
 });
 
 /** "passeriformes" as it's written: the data keeps ranks in lower case. */
@@ -249,8 +250,8 @@ function ChecklistPage({
   const [group, setGroup] = useState<string | null>(null);
   const [kindId, setKindId] = useState<string | null>(null);
   const kind = kindById(kindId);
-  // Likewise one kept before trees were marked, once Plants is chosen: its Trees chip would find none.
-  const needsGrowth = group === "plantae" && !!list.expected && lacksGrowthForm(list.expected, isPlant);
+  // Likewise one kept before class and growth were carried, once a group is chosen: its Snails or Trees would find none.
+  const needsKindFields = !!group && !!list.expected && lacksKindFields(list.expected);
   const fetched = useNearbySpeciesResult({
     lat: place.lat,
     lng: place.lng,
@@ -259,14 +260,14 @@ function ChecklistPage({
     scope: place.scope,
     full: true,
     // Not until it's known the list isn't kept on this phone already.
-    enabled: store !== "checking" && (!list.expected || needsTaxonomy || needsGrowth),
+    enabled: store !== "checking" && (!list.expected || needsTaxonomy || needsKindFields),
   });
   const fetchedSlim = useMemo(() => fetched.result?.species.map(slim) ?? null, [fetched.result]);
   const expected = useMemo(() => {
     const taxonomy = !!list.expected && lacksTaxonomy(list.expected);
-    const growth = !!list.expected && lacksGrowthForm(list.expected, isPlant);
-    if (!list.expected || !fetchedSlim || (!taxonomy && !growth)) return list.expected ?? fetchedSlim;
-    // The kept list, with what it lacks (order and family and their names, trees) from the
+    const kindFields = !!list.expected && lacksKindFields(list.expected);
+    if (!list.expected || !fetchedSlim || (!taxonomy && !kindFields)) return list.expected ?? fetchedSlim;
+    // The kept list, with what it lacks (order and family and their names, class and growth) from the
     // fresh one; its counts stay as they were kept.
     const fresh = new Map(fetchedSlim.map((s) => [s.key, s]));
     return list.expected.map((s) => {
@@ -274,7 +275,7 @@ function ChecklistPage({
       return {
         ...s,
         ...(taxonomy && { order: f?.order ?? null, family: f?.family ?? null, orderCommon: f?.orderCommon, familyCommon: f?.familyCommon }),
-        ...(growth && isPlant(s) && { tree: f?.tree ?? null }),
+        ...(kindFields && { className: f?.className ?? null, ...(isPlant(s) && { form: f?.form ?? null }) }),
       };
     });
   }, [list.expected, fetchedSlim]);

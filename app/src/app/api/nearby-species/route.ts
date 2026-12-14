@@ -25,6 +25,7 @@ import { normalizeCategory } from "@/config/taxa";
 import { threatTags } from "@/lib/mapping/nearby-threats";
 import { getAssessedByGbifKeys, getHigherTaxonNames, getTreeGenera, getUnassessedByGbifKeys } from "@/lib/data/species-duckdb";
 import { topLevelGroupOf } from "@/lib/mapping/explore-species";
+import type { PlantForm } from "@/lib/mapping/nearby-species";
 import { creditToOwners, ownersOfSpeciesKeys } from "@/lib/data/occurrence-taxa";
 import { isPolygonWkt, GBIF_URL_BUDGET } from "@/lib/mapping/gbif-geometry";
 import {
@@ -264,17 +265,29 @@ function categoryRank(category: string): number {
 }
 
 /**
- * Whether a plant grows as a tree, for a checklist's Trees chip: from its
- * assessment's growth forms ("Tree - large", "Succulent - tree"), which the
- * Global Tree Assessment filled in for nearly every tree there is. A plant with
- * no assessment is a tree when its genus is all trees (getTreeGenera: London
- * plane, the hybrid limes), and otherwise null — not known, not "not a tree".
- * Nothing for an animal.
+ * How a plant grows, for a checklist's Trees and Shrubs chips, from its
+ * assessment's growth forms (the Global Tree Assessment filled them in for
+ * nearly every tree there is):
+ *
+ * - a tree: any tree form ("Tree - small", "Succulent - tree"), unless it's
+ *   also a shrub, when only a large tree counts. "Shrub - large; Tree - small"
+ *   is what a walker calls a shrub (hawthorn, holly, the sugarbush), where
+ *   "Shrub - large; Tree - large" is a tree that's sometimes shrubby (yew, rowan,
+ *   sweet thorn).
+ * - a shrub: any other shrub form ("Succulent - shrub" too).
+ * - "other": herbs, grasses, climbers and the rest.
+ *
+ * A plant with no assessment is a tree when its genus is all trees
+ * (getTreeGenera: London plane, the hybrid limes), and otherwise null — not
+ * known, not "not a tree". Nothing for an animal.
  */
-function plantForm(taxonGroup: string, growthForms: string[] | null, treeGenus?: boolean): { tree?: boolean | null } {
+function plantForm(taxonGroup: string, growthForms: string[] | null, treeGenus?: boolean): { form?: PlantForm | null } {
   if (topLevelGroupOf(taxonGroup) !== "plantae") return {};
-  if (growthForms) return { tree: growthForms.some((f) => /\btree\b/i.test(f)) };
-  return { tree: treeGenus ? true : null };
+  if (!growthForms) return { form: treeGenus ? "tree" : null };
+  const has = (re: RegExp) => growthForms.some((f) => re.test(f));
+  const shrub = has(/shrub/i);
+  if (has(/\btree\b/i) && (!shrub || has(/tree - large/i))) return { form: "tree" };
+  return { form: shrub ? "shrub" : "other" };
 }
 
 /** "platanus" from "Platanus × hispanica". */

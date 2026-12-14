@@ -7,7 +7,7 @@
  * which the same order holds). So a kind is whatever set of orders, families
  * or IUCN groups answers to that word, and a few are not taxonomic at all —
  * a tree is a way of growing, found in hundreds of families, and is read from
- * the Red List's growth forms (see `tree` below).
+ * the Red List's growth forms (`form`, set by the nearby-species route).
  *
  * Deliberately a few per group, not a partition: the kinds people ask for by
  * name, each big enough to be worth a chip somewhere. A species in none of them
@@ -50,52 +50,101 @@ const CETACEAN_FAMILIES = [
 const BUTTERFLY_FAMILIES = ["hedylidae", "hesperiidae", "lycaenidae", "nymphalidae", "papilionidae", "pieridae", "riodinidae"];
 
 const isSnake = inFamilies(...SNAKE_FAMILIES);
+const isCetacean = inFamilies(...CETACEAN_FAMILIES);
+const LICHEN_ORDERS = [
+  "acarosporales", "arthoniales", "baeomycetales", "caliciales", "candelariales", "graphidales", "gyalectales",
+  "lecanorales", "lecideales", "lichinales", "peltigerales", "pertusariales", "pyrenulales", "rhizocarpales",
+  "teloschistales", "trypetheliales", "umbilicariales", "verrucariales",
+];
 
+/**
+ * In the order the chips are drawn: what people come to see first (the cats
+ * before the rodents, the birds of prey before the songbirds), and each in the
+ * same place from one checklist to the next. A count would put Bats and Rodents
+ * first on safari and Songbirds and Moths first nearly everywhere.
+ */
 export const CHECKLIST_KINDS: readonly Kind[] = [
-  // Mammals
-  { group: "mammals", id: "bats", name: "Bats", test: inOrders("chiroptera") },
-  { group: "mammals", id: "rodents", name: "Rodents", test: inOrders("rodentia") },
-  { group: "mammals", id: "carnivores", name: "Carnivores", test: inOrders("carnivora") },
+  // Mammals. Not "Carnivores": that's lions and wild dogs to most people, not a
+  // mongoose or an otter, so the order is split three ways the field guides split it.
+  { group: "mammals", id: "cats", name: "Cats", test: inFamilies("felidae") },
+  { group: "mammals", id: "dogs", name: "Dogs, foxes & hyenas", test: inFamilies("canidae", "hyaenidae") },
+  { group: "mammals", id: "bears", name: "Bears", test: inFamilies("ursidae") },
   {
     group: "mammals",
     id: "hoofed",
-    name: "Hoofed mammals",
-    test: (s) => inOrders("artiodactyla", "perissodactyla")(s) && !inFamilies(...CETACEAN_FAMILIES)(s),
+    name: "Antelope, deer & other hoofed",
+    test: (s) => inOrders("artiodactyla", "perissodactyla")(s) && !isCetacean(s),
   },
-  { group: "mammals", id: "whales", name: "Whales & dolphins", test: inFamilies(...CETACEAN_FAMILIES) },
-  { group: "mammals", id: "primates", name: "Primates", test: inOrders("primates") },
+  { group: "mammals", id: "primates", name: "Monkeys & apes", test: inOrders("primates") },
+  {
+    group: "mammals",
+    id: "small-carnivores",
+    name: "Small carnivores",
+    test: inFamilies("mustelidae", "herpestidae", "viverridae", "eupleridae", "nandiniidae", "procyonidae", "mephitidae", "ailuridae", "prionodontidae"),
+  },
+  {
+    group: "mammals",
+    id: "marine-mammals",
+    name: "Whales, dolphins & seals",
+    test: (s) => isCetacean(s) || inFamilies("phocidae", "otariidae", "odobenidae")(s),
+  },
   {
     group: "mammals",
     id: "marsupials",
     name: "Marsupials",
     test: inOrders("didelphimorphia", "diprotodontia", "dasyuromorphia", "peramelemorphia", "paucituberculata", "microbiotheria", "notoryctemorphia"),
   },
-  // Birds
-  { group: "birds", id: "songbirds", name: "Songbirds", test: inOrders("passeriformes") },
+  { group: "mammals", id: "rodents", name: "Rodents & rabbits", test: inOrders("rodentia", "lagomorpha") },
+  { group: "mammals", id: "bats", name: "Bats", test: inOrders("chiroptera") },
+  // Birds: the field guides' shape groups.
   { group: "birds", id: "raptors", name: "Birds of prey", test: inOrders("accipitriformes", "falconiformes", "cathartiformes") },
   { group: "birds", id: "owls", name: "Owls", test: inOrders("strigiformes") },
-  { group: "birds", id: "waterfowl", name: "Ducks & geese", test: inOrders("anseriformes") },
-  { group: "birds", id: "shorebirds", name: "Shorebirds & gulls", test: inOrders("charadriiformes") },
-  { group: "birds", id: "herons", name: "Herons & storks", test: inFamilies("ardeidae", "ciconiidae", "threskiornithidae") },
   {
     group: "birds",
-    id: "seabirds",
-    name: "Seabirds",
-    test: inOrders("procellariiformes", "sphenisciformes", "suliformes", "phaethontiformes"),
+    id: "herons",
+    name: "Herons, storks & ibises",
+    test: inFamilies("ardeidae", "ciconiidae", "threskiornithidae", "scopidae", "balaenicipitidae"),
+  },
+  { group: "birds", id: "waterfowl", name: "Ducks & geese", test: inOrders("anseriformes") },
+  { group: "birds", id: "gamebirds", name: "Gamebirds", test: inOrders("galliformes") },
+  {
+    group: "birds",
+    id: "kingfishers",
+    name: "Kingfishers & bee-eaters",
+    test: inFamilies("alcedinidae", "meropidae", "coraciidae", "brachypteraciidae", "momotidae", "todidae"),
   },
   { group: "birds", id: "parrots", name: "Parrots", test: inOrders("psittaciformes") },
   { group: "birds", id: "hummingbirds", name: "Hummingbirds", test: inFamilies("trochilidae") },
   { group: "birds", id: "woodpeckers", name: "Woodpeckers", test: inFamilies("picidae") },
+  { group: "birds", id: "pigeons", name: "Pigeons & doves", test: inOrders("columbiformes") },
+  {
+    group: "birds",
+    id: "waders",
+    name: "Waders",
+    test: inFamilies(
+      "charadriidae", "scolopacidae", "haematopodidae", "recurvirostridae", "burhinidae", "glareolidae", "jacanidae",
+      "rostratulidae", "dromadidae", "ibidorhynchidae", "chionidae", "pedionomidae", "thinocoridae",
+    ),
+  },
+  { group: "birds", id: "gulls", name: "Gulls & terns", test: inFamilies("laridae", "stercorariidae") },
+  {
+    group: "birds",
+    id: "seabirds",
+    name: "Seabirds",
+    // Not cormorants and darters: a Reed Cormorant on an inland dam is no seabird.
+    test: (s) => inOrders("procellariiformes", "sphenisciformes", "phaethontiformes")(s) || inFamilies("sulidae", "fregatidae", "alcidae")(s),
+  },
+  { group: "birds", id: "songbirds", name: "Songbirds", test: inOrders("passeriformes") },
   // Reptiles
   { group: "reptiles", id: "snakes", name: "Snakes", test: isSnake },
   {
     group: "reptiles",
     id: "lizards",
-    name: "Lizards",
+    name: "Lizards & geckos",
     test: (s) => inOrders("squamata")(s) && !isSnake(s) && !inFamilies(...AMPHISBAENIAN_FAMILIES)(s),
   },
   { group: "reptiles", id: "turtles", name: "Turtles & tortoises", test: inOrders("testudines") },
-  { group: "reptiles", id: "crocodilians", name: "Crocodilians", test: inOrders("crocodylia") },
+  { group: "reptiles", id: "crocodiles", name: "Crocodiles & alligators", test: inOrders("crocodylia") },
   // Amphibians
   { group: "amphibians", id: "frogs", name: "Frogs & toads", test: inOrders("anura") },
   { group: "amphibians", id: "salamanders", name: "Salamanders & newts", test: inOrders("caudata") },
@@ -107,12 +156,13 @@ export const CHECKLIST_KINDS: readonly Kind[] = [
     test: inOrders(
       "carcharhiniformes", "lamniformes", "orectolobiformes", "squaliformes", "hexanchiformes", "heterodontiformes",
       "pristiophoriformes", "squatiniformes", "echinorhiniformes",
-      "myliobatiformes", "rajiformes", "torpediniformes", "rhinopristiformes",
+      "myliobatiformes", "rajiformes", "torpediniformes", "rhinopristiformes", "chimaeriformes",
     ),
   },
   { group: "fishes", id: "salmon", name: "Salmon & trout", test: inOrders("salmoniformes") },
-  { group: "fishes", id: "carps", name: "Carps & minnows", test: inOrders("cypriniformes") },
+  { group: "fishes", id: "cichlids", name: "Cichlids", test: inFamilies("cichlidae") },
   { group: "fishes", id: "catfishes", name: "Catfishes", test: inOrders("siluriformes") },
+  { group: "fishes", id: "carps", name: "Carps & minnows", test: inOrders("cypriniformes") },
   { group: "fishes", id: "eels", name: "Eels", test: inOrders("anguilliformes") },
   // Invertebrates
   {
@@ -128,42 +178,58 @@ export const CHECKLIST_KINDS: readonly Kind[] = [
     // A family not known isn't called a moth: it may be a butterfly.
     test: (s) => s.taxonGroup === "butterflies_and_moths" && !!s.family && !inFamilies(...BUTTERFLY_FAMILIES)(s),
   },
-  { group: "invertebrates", id: "dragonflies", name: "Dragonflies", test: inGroups("dragonflies_and_damselflies") },
-  { group: "invertebrates", id: "bees", name: "Bees", test: inFamilies("apidae", "megachilidae", "halictidae", "andrenidae", "colletidae", "melittidae", "stenotritidae") },
+  { group: "invertebrates", id: "dragonflies", name: "Dragonflies & damselflies", test: inGroups("dragonflies_and_damselflies") },
+  {
+    group: "invertebrates",
+    id: "bees",
+    name: "Bees & wasps",
+    test: (s) => inOrders("hymenoptera")(s) && !inFamilies("formicidae")(s),
+  },
+  { group: "invertebrates", id: "ants", name: "Ants", test: inFamilies("formicidae") },
   { group: "invertebrates", id: "beetles", name: "Beetles", test: inGroups("beetles") },
-  { group: "invertebrates", id: "spiders", name: "Spiders", test: inOrders("araneae") },
-  { group: "invertebrates", id: "grasshoppers", name: "Grasshoppers & crickets", test: inGroups("grasshoppers_crickets_locusts") },
-  { group: "invertebrates", id: "crabs", name: "Crabs & lobsters", test: inOrders("decapoda") },
-  // Plants
-  { group: "plantae", id: "trees", name: "Trees", test: (s) => s.tree === true },
+  { group: "invertebrates", id: "ladybirds", name: "Ladybirds", test: inFamilies("coccinellidae") },
+  { group: "invertebrates", id: "spiders", name: "Spiders & scorpions", test: inOrders("araneae", "scorpiones") },
+  // By class: a third of the gastropods in the data have no order.
+  { group: "invertebrates", id: "snails", name: "Snails & slugs", test: (s) => lower(s.className) === "gastropoda" },
+  // Mostly crabs, crayfish and shrimps; lobsters are a few in every ten.
+  { group: "invertebrates", id: "crabs", name: "Crabs, crayfish & shrimps", test: inOrders("decapoda") },
+  // Plants: trees and shrubs by how they grow (the route's plantForm), the rest by family.
+  { group: "plantae", id: "trees", name: "Trees", test: (s) => s.form === "tree" },
+  { group: "plantae", id: "shrubs", name: "Shrubs", test: (s) => s.form === "shrub" },
   { group: "plantae", id: "orchids", name: "Orchids", test: inFamilies("orchidaceae") },
-  { group: "plantae", id: "grasses", name: "Grasses & sedges", test: inFamilies("poaceae", "cyperaceae", "juncaceae") },
+  { group: "plantae", id: "succulents", name: "Cacti & succulents", test: inFamilies("cactaceae", "aizoaceae", "crassulaceae") },
+  { group: "plantae", id: "grasses", name: "Grasses, sedges & rushes", test: inFamilies("poaceae", "cyperaceae", "juncaceae") },
   { group: "plantae", id: "ferns", name: "Ferns", test: inGroups("ferns_and_allies") },
-  { group: "plantae", id: "mosses", name: "Mosses", test: inGroups("mosses") },
   { group: "plantae", id: "conifers", name: "Conifers", test: inOrders("pinales", "cupressales", "araucariales") },
-  { group: "plantae", id: "cacti", name: "Cacti", test: inFamilies("cactaceae") },
+  // The IUCN group holds the liverworts and hornworts too.
+  { group: "plantae", id: "mosses", name: "Mosses & liverworts", test: inGroups("mosses") },
+  // Fungi
+  { group: "fungi", id: "mushrooms", name: "Mushrooms & toadstools", test: inOrders("agaricales", "boletales", "russulales", "cantharellales") },
+  { group: "fungi", id: "brackets", name: "Bracket fungi", test: inOrders("polyporales", "hymenochaetales") },
+  { group: "fungi", id: "lichens", name: "Lichens", test: inOrders(...LICHEN_ORDERS) },
 ];
+
+/** Fewer than this here, and a kind isn't worth a chip: it narrows to a line or two. */
+const KIND_MIN = 3;
 
 export const kindById = (id: string | null) => (id ? CHECKLIST_KINDS.find((k) => k.id === id) : undefined);
 
 /**
- * The kinds of a broad group worth a chip in this list, commonest first: those
- * it has some of, and not all of (a chip that leaves the list as it was narrows nothing).
+ * The kinds of a broad group worth a chip in this list, in CHECKLIST_KINDS' order:
+ * those with a few species here, and not all of the group (a chip that leaves the
+ * list as it was narrows nothing).
  */
 export function kindCounts(group: string, species: readonly ChecklistSpecies[]): [kind: Kind, count: number][] {
   const inGroup = species.length;
   return CHECKLIST_KINDS.filter((k) => k.group === group)
     .map((k) => [k, species.filter(k.test).length] as [Kind, number])
-    .filter(([, n]) => n > 0 && n < inGroup)
-    .sort((a, b) => b[1] - a[1]);
+    .filter(([, n]) => n >= KIND_MIN && n < inGroup);
 }
 
 /**
- * A list kept before trees were marked, which a Trees chip would read as having
- * none: plants in it, and not one of them asked about. (A plant nobody has
- * assessed is marked null — not known — so a fresh list always has some answer.)
+ * A list kept before the class and a plant's growth were carried, which the
+ * Snails, Trees and Shrubs chips would read as having none. Every fresh row
+ * has a class, if only null.
  */
-export const lacksGrowthForm = (species: readonly ChecklistSpecies[], isPlant: (s: ChecklistSpecies) => boolean) => {
-  const plants = species.filter(isPlant);
-  return plants.length > 0 && plants.every((s) => s.tree === undefined);
-};
+export const lacksKindFields = (species: readonly ChecklistSpecies[]) =>
+  species.length > 0 && species.every((s) => s.className === undefined);

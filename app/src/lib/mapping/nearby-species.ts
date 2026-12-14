@@ -429,6 +429,9 @@ export function nearbyPointsUrl(opts: NearbyWhere & { speciesKey: string }): str
   return `https://api.gbif.org/v1/occurrence/search?${params}`;
 }
 
+/** How a plant grows, as far as a checklist cares: a tree, a shrub, or anything else. */
+export type PlantForm = "tree" | "shrub" | "other";
+
 /** One species recorded in the radius, as the panel shows it. */
 export interface NearbySpecies {
   gbif_species_key: string;
@@ -445,8 +448,8 @@ export interface NearbySpecies {
   /** Their English names, where there are any ("Perching birds", "Starlings"). */
   order_common?: string | null;
   family_common?: string | null;
-  /** A plant: whether its assessment's growth forms include a tree; null when unassessed. Absent for animals. */
-  tree?: boolean | null;
+  /** A plant: how it grows (see the route's plantForm); null when not known. Absent for animals. */
+  form?: PlantForm | null;
   threat_codes: string[];
   /** Year of the assessment, not of its publication. */
   assessment_year: number | null;
@@ -481,13 +484,14 @@ export const NEARBY_CHECKLIST_FIELDS = [
   "scientific_name",
   "common_name",
   "taxon_group",
+  "class_name",
   "category",
   "records",
   "order_name",
   "family",
   "order_common",
   "family_common",
-  "tree",
+  "form",
 ] as const satisfies readonly (keyof NearbySpecies)[];
 export type NearbyChecklistSpecies = Pick<NearbySpecies, (typeof NEARBY_CHECKLIST_FIELDS)[number]>;
 

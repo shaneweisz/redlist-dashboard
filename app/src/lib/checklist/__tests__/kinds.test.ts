@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ChecklistSpecies } from "../checklist";
-import { kindById, kindCounts, lacksGrowthForm } from "../kinds";
+import { kindById, kindCounts, lacksKindFields } from "../kinds";
 
 const sp = (over: Partial<ChecklistSpecies>): ChecklistSpecies => ({
   key: Math.random().toString(36).slice(2),
@@ -26,8 +26,8 @@ describe("checklist kinds", () => {
   it("keeps whales out of the hoofed mammals they share an order with", () => {
     const dolphin = sp({ taxonGroup: "mammals", order: "Artiodactyla", family: "Delphinidae" });
     const deer = sp({ taxonGroup: "mammals", order: "Artiodactyla", family: "Cervidae" });
-    expect([is("whales", dolphin), is("hoofed", dolphin)]).toEqual([true, false]);
-    expect([is("whales", deer), is("hoofed", deer)]).toEqual([false, true]);
+    expect([is("marine-mammals", dolphin), is("hoofed", dolphin)]).toEqual([true, false]);
+    expect([is("marine-mammals", deer), is("hoofed", deer)]).toEqual([false, true]);
   });
 
   it("splits butterflies from moths, and calls nothing a moth without its family", () => {
@@ -37,30 +37,50 @@ describe("checklist kinds", () => {
     expect(is("moths", sp({ taxonGroup: g, family: null }))).toBe(false);
   });
 
-  it("reads trees from the growth form, not the family", () => {
-    expect(is("trees", sp({ taxonGroup: "flowering_plants", family: "Fagaceae", tree: true }))).toBe(true);
-    expect(is("trees", sp({ taxonGroup: "flowering_plants", family: "Fagaceae", tree: null }))).toBe(false);
+  it("reads trees and shrubs from how they grow, not the family", () => {
+    const plant = (form: ChecklistSpecies["form"]) => sp({ taxonGroup: "flowering_plants", family: "Proteaceae", form });
+    expect([is("trees", plant("tree")), is("shrubs", plant("tree"))]).toEqual([true, false]);
+    expect([is("trees", plant("shrub")), is("shrubs", plant("shrub"))]).toEqual([false, true]);
+    expect([is("trees", plant(null)), is("shrubs", plant(null))]).toEqual([false, false]);
   });
 
-  it("offers only kinds that narrow the group, commonest first", () => {
-    const reptiles = [
-      sp({ order: "Squamata", family: "Colubridae" }),
-      sp({ order: "Squamata", family: "Elapidae" }),
-      sp({ order: "Squamata", family: "Lacertidae" }),
-    ];
+  it("splits the carnivores the way people do: a mongoose is no cat", () => {
+    const m = (family: string) => sp({ taxonGroup: "mammals", order: "Carnivora", family });
+    expect(is("cats", m("Felidae"))).toBe(true);
+    expect(is("dogs", m("Hyaenidae"))).toBe(true);
+    expect([is("cats", m("Herpestidae")), is("small-carnivores", m("Herpestidae"))]).toEqual([false, true]);
+    expect(is("marine-mammals", m("Otariidae"))).toBe(true);
+  });
+
+  it("names every bird a chip takes: an ibis is under herons, storks & ibises; a cormorant is no seabird", () => {
+    const b = (order: string, family: string) => sp({ taxonGroup: "birds", order, family });
+    expect(is("herons", b("Pelecaniformes", "Threskiornithidae"))).toBe(true);
+    expect(is("seabirds", b("Suliformes", "Phalacrocoracidae"))).toBe(false);
+    expect(is("seabirds", b("Suliformes", "Sulidae"))).toBe(true);
+    expect([is("waders", b("Charadriiformes", "Scolopacidae")), is("gulls", b("Charadriiformes", "Scolopacidae"))]).toEqual([true, false]);
+  });
+
+  it("finds snails by class, since many have no order", () => {
+    expect(is("snails", sp({ taxonGroup: "molluscs", className: "gastropoda", order: null }))).toBe(true);
+    expect(is("snails", sp({ taxonGroup: "molluscs", className: "bivalvia" }))).toBe(false);
+  });
+
+  it("offers kinds with a few species that narrow the group, in their own order", () => {
+    const r = (family: string) => sp({ order: "Squamata", family });
+    const reptiles = [r("Colubridae"), r("Elapidae"), r("Viperidae"), r("Lacertidae"), r("Lacertidae"), r("Gekkonidae"), r("Scincidae")];
+    // Lizards outnumber snakes, and Snakes still comes first.
     expect(kindCounts("reptiles", reptiles).map(([k, n]) => [k.id, n])).toEqual([
-      ["snakes", 2],
-      ["lizards", 1],
+      ["snakes", 3],
+      ["lizards", 4],
     ]);
-    // All snakes: a Snakes chip would leave the list as it was.
-    expect(kindCounts("reptiles", reptiles.slice(0, 2))).toEqual([]);
+    // Two snakes aren't worth a chip; all snakes would narrow nothing.
+    expect(kindCounts("reptiles", reptiles.slice(1)).map(([k]) => k.id)).toEqual(["lizards"]);
+    expect(kindCounts("reptiles", reptiles.slice(0, 3))).toEqual([]);
   });
 
-  it("knows a list kept before trees were marked", () => {
-    const isPlant = (s: ChecklistSpecies) => s.taxonGroup === "flowering_plants";
-    const oak = sp({ taxonGroup: "flowering_plants" });
-    expect(lacksGrowthForm([oak], isPlant)).toBe(true);
-    expect(lacksGrowthForm([{ ...oak, tree: null }], isPlant)).toBe(false);
-    expect(lacksGrowthForm([sp({})], isPlant)).toBe(false);
+  it("knows a list kept before class and growth were carried", () => {
+    expect(lacksKindFields([sp({})])).toBe(true);
+    expect(lacksKindFields([sp({ className: null })])).toBe(false);
+    expect(lacksKindFields([])).toBe(false);
   });
 });
