@@ -23,7 +23,9 @@ import { CACHE_1H } from "@/lib/cache-headers";
 import { gbifJson } from "@/lib/gbif-fetch";
 import { normalizeCategory } from "@/config/taxa";
 import { threatTags } from "@/lib/mapping/nearby-threats";
-import { getAssessedByGbifKeys, getHigherTaxonNames, getUnassessedByGbifKeys } from "@/lib/data/species-duckdb";
+import { getAssessedByGbifKeys, getHigherTaxonNames, getTreeGenera, getUnassessedByGbifKeys } from "@/lib/data/species-duckdb";
+import { topLevelGroupOf } from "@/lib/mapping/explore-species";
+import type { PlantForm } from "@/lib/mapping/nearby-species";
 import { creditToOwners, ownersOfSpeciesKeys } from "@/lib/data/occurrence-taxa";
 import { isPolygonWkt, GBIF_URL_BUDGET } from "@/lib/mapping/gbif-geometry";
 import {
@@ -140,7 +142,16 @@ export async function GET(request: NextRequest) {
     );
     if (exclude) byKey.delete(exclude);
 
-    const assessed = await getAssessedByGbifKeys([...byKey.keys()]);
+    // The tree genera alongside, not after: on a cold container they're a scan of their own.
+    // Without them a plant with no growth form is simply not known.
+    const [assessed, treeGenera] = await Promise.all([
+      getAssessedByGbifKeys([...byKey.keys()]),
+      getTreeGenera().catch((error) => {
+        reportDegraded("nearby-species tree genera", error);
+        return null;
+      }),
+    ]);
+    const treeGenus = (name: string) => !!treeGenera?.has(genusOf(name));
     // Asked of GBIF as NE, but our assessments decide: one GBIF hasn't caught up
     // with is assessed, and doesn't belong under "not evaluated".
     if (scope === "unassessed") for (const a of assessed) byKey.delete(a.gbif_species_key);
@@ -154,8 +165,9 @@ export async function GET(request: NextRequest) {
           scope !== "threatened" ||
           (NEARBY_CATEGORIES as readonly string[]).includes(normalizeCategory(a.category))
       )
-      .map((a) => ({
+      .map(({ growth_forms, ...a }) => ({
         ...a,
+        ...plantForm(a.taxon_group, growth_forms, treeGenus(a.scientific_name)),
         records: byKey.get(a.gbif_species_key) ?? 0,
         threat_tags: threatTags(a.threat_codes),
       }));
@@ -172,6 +184,7 @@ export async function GET(request: NextRequest) {
             )
           ).map((u) => ({
             ...u,
+            ...plantForm(u.taxon_group, null, treeGenus(u.scientific_name)),
             category: "NE",
             criteria: null,
             threat_codes: [],
@@ -251,3 +264,32 @@ function categoryRank(category: string): number {
   const i = CATEGORY_ORDER.indexOf(normalizeCategory(category));
   return i === -1 ? CATEGORY_ORDER.length : i;
 }
+
+/**
+ * How a plant grows, for a checklist's Trees and Shrubs chips, from its
+ * assessment's growth forms (the Global Tree Assessment filled them in for
+ * nearly every tree there is):
+ *
+ * - a tree: any tree form ("Tree - small", "Succulent - tree"), unless it's
+ *   also a shrub, when only a large tree counts. "Shrub - large; Tree - small"
+ *   is what a walker calls a shrub (hawthorn, holly, the sugarbush), where
+ *   "Shrub - large; Tree - large" is a tree that's sometimes shrubby (yew, rowan,
+ *   sweet thorn).
+ * - a shrub: any other shrub form ("Succulent - shrub" too).
+ * - "other": herbs, grasses, climbers and the rest.
+ *
+ * A plant with no growth forms (no assessment, or one that records none) is a
+ * tree when its genus is all trees (getTreeGenera: London plane, the hybrid
+ * limes), and otherwise null — not known, not "not a tree". Nothing for an animal.
+ */
+function plantForm(taxonGroup: string, growthForms: string[] | null, treeGenus?: boolean): { form?: PlantForm | null } {
+  if (topLevelGroupOf(taxonGroup) !== "plantae") return {};
+  if (!growthForms?.length) return { form: treeGenus ? "tree" : null };
+  const has = (re: RegExp) => growthForms.some((f) => re.test(f));
+  const shrub = has(/shrub/i);
+  if (has(/\btree\b/i) && (!shrub || has(/tree - large/i))) return { form: "tree" };
+  return { form: shrub ? "shrub" : "other" };
+}
+
+/** "platanus" from "Platanus × hispanica"; "cuprocyparis" from "× Cuprocyparis leylandii", a hybrid of two genera. */
+const genusOf = (name: string) => name.replace(/^[×x]\s+/, "").split(" ")[0].toLowerCase();

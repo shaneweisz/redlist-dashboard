@@ -12,7 +12,7 @@
  * Pure functions only — the page (components/checklist) does the storage
  * and the fetching through these.
  */
-import { parseScope, snapRadiusKm, type NearbyRadiusKm, type NearbyScope } from "@/lib/mapping/nearby-species";
+import { parseScope, snapRadiusKm, type NearbyRadiusKm, type NearbyScope, type PlantForm } from "@/lib/mapping/nearby-species";
 
 /** Where a checklist's expected species come from: a circle, or a boundary. */
 export interface ChecklistPlace {
@@ -43,6 +43,14 @@ export interface ChecklistSpecies {
   /** Their English names ("Perching birds", "Starlings"); null where there's none, absent where not yet asked. */
   orderCommon?: string | null;
   familyCommon?: string | null;
+  /** Its class, lower case ("gastropoda"): absent on a list kept before it was carried. */
+  className?: string | null;
+  /**
+   * How a plant grows (a tree, a shrub, anything else), from its Red List
+   * assessment; null where that isn't known, absent for an animal and on a
+   * list kept before it was carried.
+   */
+  form?: PlantForm | null;
 }
 
 export interface Sighting {

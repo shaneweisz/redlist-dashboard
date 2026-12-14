@@ -4,6 +4,7 @@ import { NextRequest } from "next/server";
 vi.mock("@/lib/data/species-duckdb", () => ({
   getAssessedByGbifKeys: async () => [],
   getHigherTaxonNames: async () => ({}),
+  getTreeGenera: async () => new Set<string>(),
   getUnassessedByGbifKeys: async (keys: string[]) =>
     keys.map((k) => ({ gbif_species_key: k, scientific_name: `Sp ${k}`, common_name: null, taxon_group: "Aves", class_name: null })),
 }));
@@ -94,7 +95,7 @@ describe("/api/nearby-species checklist paging", () => {
     gbif({ 0: 3 });
     const [slim] = (await (await call(5000)).json()).species;
     expect(Object.keys(slim).sort()).toEqual(
-      ["category", "common_name", "family_common", "gbif_species_key", "order_common", "records", "scientific_name", "taxon_group"].sort()
+      ["category", "class_name", "common_name", "family_common", "gbif_species_key", "order_common", "records", "scientific_name", "taxon_group"].sort()
     );
     gbif({ 0: 3 });
     const [whole] = (await (await call()).json()).species;

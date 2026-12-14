@@ -25,7 +25,7 @@ export const metadata: Metadata = {
 export default function ChecklistPage() {
   return (
     <div className="flex min-h-screen flex-col bg-white dark:bg-zinc-900">
-      <PanesBar nav={<BarTitle>Checklists</BarTitle>} />
+      <PanesBar nav={<BarTitle>Checklists</BarTitle>} search={false} />
       <ChecklistView />
       <MoreTools current="/checklist" className="mt-auto py-6" />
     </div>

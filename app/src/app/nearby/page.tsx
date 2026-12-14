@@ -59,7 +59,7 @@ export default async function MapPage({
   // the browser's toolbars hidden, which put the map's bottom edge behind them.
   return (
     <div className="flex h-dvh flex-col bg-white dark:bg-zinc-900">
-      <PanesBar nav={<BarTitle>Species near a place</BarTitle>} />
+      <PanesBar nav={<BarTitle>Species near a place</BarTitle>} search={false} />
       <div className="min-h-0 flex-1">
         <NearbyView initial={initial} nearMe={one("near") === "me"} initialScope={one("scope") ? parseScope(one("scope")) : "all"} />
       </div>
