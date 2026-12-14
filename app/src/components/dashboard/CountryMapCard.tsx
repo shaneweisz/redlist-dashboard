@@ -38,8 +38,10 @@ export function CountryMapCard() {
     countryStatsForMap, countryStatsForMapTotal, endemicsOnly, gbifRecordMode,
     handleCountrySelect, handleRegionsChange, hoverCountry, isNewAssessments, mapSortDirection, mapSortKey,
     mapViewMode, selectedCountries, selectedTaxa, setEndemicsOnly, setMapSort, setMapViewMode,
-    showGbifToggle, triageHoverOn,
+    selectedSystems, showGbifToggle, triageHoverOn,
   } = useDashboard();
+  // Marine species are placed by ocean (FAO areas), so under Marine alone the map starts there.
+  const marineOnly = selectedSystems.size === 1 && selectedSystems.has("Marine");
   return (
     <div>
       {chartsLoading ? (
@@ -92,6 +94,7 @@ export function CountryMapCard() {
           mapSortKey={mapSortKey}
           mapSortDirection={mapSortDirection}
           onMapSortChange={setMapSort}
+          preferOcean={marineOnly}
         />
       )}
     </div>

@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getPrecomputedChildrenSummaries, type NodeSummary } from "@/lib/data/species-store";
 import { getScopedChildrenSummaries, liveWhere } from "@/lib/data/scoped-taxa-summary-duckdb";
-import { parseRealms, REALMS_PARAM } from "@/lib/realms";
+import { parseRealms, REALMS_PARAM, type Realm } from "@/lib/realms";
+import { realmDescribedFor } from "@/lib/realm-percent";
 import { getLiveRankChildren } from "@/lib/data/live-taxa-children";
 import { findNode, hasChildren } from "@/lib/taxonomy-utils";
 import { isLiveDrilldownNode, nextDynamicRank } from "@/lib/dynamic-taxon";
@@ -12,7 +13,15 @@ import { apiError } from "@/lib/api-response";
 /** Upper bound on `nodeIds=` — the SSC groups table asks for 6. */
 const MAX_NODE_IDS = 20;
 
-async function childrenOf(nodeId: string, where: string | null, region: string | null): Promise<NodeSummary[]> {
+async function childrenOf(nodeId: string, where: string | null, region: string | null, realmNe?: readonly Realm[]): Promise<NodeSummary[]> {
+  const children = await childSummaries(nodeId, where, region, realmNe);
+  // Under a realm alone, a child whose % assessed is shown there (lib/realms.ts)
+  // carries what it is counted against.
+  if (realmNe) for (const c of children) c.realmDescribed = realmDescribedFor(realmNe, c.id, c.totalAssessed, c.realmNe);
+  return children;
+}
+
+async function childSummaries(nodeId: string, where: string | null, region: string | null, realmNe?: readonly Realm[]): Promise<NodeSummary[]> {
   // Live, arbitrary-depth taxonomic drilldown (see dynamic-taxon.ts) — takes
   // over from the static tree + precomputed JSON for DYNAMIC_DRILLDOWN_ROOTS,
   // scoped or not (Phase 7: country-scoping ports onto the same
@@ -24,7 +33,7 @@ async function childrenOf(nodeId: string, where: string | null, region: string |
     const nextRank = nextDynamicRank(nodeId);
     // No further rank below genus — the leaf is the existing species-list view.
     if (!nextRank) return [];
-    return getLiveRankChildren(nodeId, nextRank, where ?? undefined, region);
+    return getLiveRankChildren(nodeId, nextRank, where ?? undefined, region, realmNe);
   }
 
   if (!findNode(nodeId) || !hasChildren(nodeId)) return [];
@@ -32,7 +41,7 @@ async function childrenOf(nodeId: string, where: string | null, region: string |
   // Scoped summaries carry zeroed estimatedDescribed/gbifNeSpeciesCount
   // (no country dimension exists in that data) — `scoped` tells the client
   // to hide those columns rather than render a misleading 0.
-  return where ? getScopedChildrenSummaries(where, nodeId, region) : getPrecomputedChildrenSummaries(nodeId);
+  return where ? getScopedChildrenSummaries(where, nodeId, region, realmNe) : getPrecomputedChildrenSummaries(nodeId);
 }
 
 /**
@@ -51,8 +60,12 @@ export async function GET(request: NextRequest) {
   // since the precomputed summaries are global.
   const region = parseRegion(params.get(REGION_PARAM));
   // A realm (?systems=Freshwater) narrows it too, so it is live like a place.
-  const where = liveWhere(countries, parseRealms(params.get(REALMS_PARAM)), region);
+  const realms = parseRealms(params.get(REALMS_PARAM));
+  const where = liveWhere(countries, realms, region);
   const scoped = where !== null;
+  // A realm's % assessed is only for the realm alone: its unassessed species
+  // have no place or region (CoL's environment is all they have).
+  const realmNe = realms.length > 0 && countries.length === 0 && !region ? realms : undefined;
 
   if (!nodeId && nodeIds.length === 0) {
     return NextResponse.json({ error: "Missing nodeId parameter" }, { status: 400 });
@@ -63,11 +76,11 @@ export async function GET(request: NextRequest) {
 
   try {
     if (nodeId) {
-      const subgroups = await childrenOf(nodeId, where, region);
+      const subgroups = await childrenOf(nodeId, where, region, realmNe);
       return NextResponse.json({ subgroups, scoped }, { headers: CACHE_1H });
     }
     const unique = [...new Set(nodeIds)];
-    const lists = await Promise.all(unique.map((id) => childrenOf(id, where, region)));
+    const lists = await Promise.all(unique.map((id) => childrenOf(id, where, region, realmNe)));
     const subgroupsByNode = Object.fromEntries(unique.map((id, i) => [id, lists[i]]));
     return NextResponse.json({ subgroupsByNode, scoped }, { headers: CACHE_1H });
   } catch (error) {

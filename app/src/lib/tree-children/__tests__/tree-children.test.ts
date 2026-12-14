@@ -90,6 +90,16 @@ describe("treeChildrenFromFiles", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("reads a realm's own file under one realm, and never mistakes the unscoped file for it", async () => {
+    const marine = { ...FILE, realm: "Marine" };
+    fetchMock.mockImplementation((url: string) => Promise.resolve(new Response(JSON.stringify(url.endsWith(".Marine.json.br") ? marine : FILE))));
+    expect(await loader.treeChildrenFromFiles("mammals", "Marine")).toEqual(marine.children.mammals);
+    expect(fetchMock.mock.calls[0][0]).toBe(`/prebuilt/${SYNC}/tree/mammals.Marine.json.br`);
+    // A file that doesn't say it's this realm's (e.g. the unscoped one) isn't used.
+    fetchMock.mockImplementation(() => Promise.resolve(new Response(JSON.stringify(FILE))));
+    expect(await loader.treeChildrenFromFiles("mammals", "Freshwater")).toBeNull();
+  });
+
   it("retries a root whose download failed", async () => {
     fetchMock.mockImplementationOnce(() => Promise.reject(new Error("offline")));
     expect(await loader.treeChildrenFromFiles("mammals")).toBeNull();

@@ -2,6 +2,7 @@
 
 import { useState, useCallback, useEffect, useRef, useMemo } from "react";
 import { primeFilterBaseline, reportFilterUsage } from "@/lib/analytics/events";
+import { REALM_VIEW_OPEN } from "@/lib/realm-percent";
 import { DEFAULT_GBIF_RECORD_MODE, type GbifRecordMode, GBIF_RANGE_KEYS, DEFAULT_GBIF_CHART_KEY, gbifKeyParts, type GbifRangeKey, type GbifRanges } from "@/lib/gbif-records";
 import {
   parseParams, mergeParamsIntoSearch, clearedFilters, viewSwitchReset, filterKey, scopeAppliesTo, SPECIES_SCOPED_RESET,
@@ -163,6 +164,9 @@ export function useFilterParams() {
       // view, go with it: elsewhere they would quietly narrow a view that
       // doesn't show them. Another tab is a fresh look at all species.
       ...(prev.layoutMode === "realm" && mode !== "realm" ? { systems: new Set<string>() } : {}),
+      // The Realm view opens on its realms with rows (Freshwater, Marine), unless
+      // a realm is already picked (the Taxa view's Realm card).
+      ...(prev.layoutMode !== "realm" && mode === "realm" && prev.systems.size === 0 ? { systems: new Set<string>(REALM_VIEW_OPEN) } : {}),
       ...(prev.layoutMode === "country" && mode !== "country" ? { countries: new Set<string>() } : {}),
     }), true), // push so back button exits the mode
     [change]
@@ -179,6 +183,19 @@ export function useFilterParams() {
     (taxonId: string, subgroupId: string, origin: LayoutMode | null = null) => change((prev) => (
       { ...prev, taxa: new Set([taxonId]), subgroups: new Set([subgroupId]), layoutMode: null, originLayout: origin, ...SPECIES_SCOPED_RESET }
     ), true),
+    [change]
+  );
+
+  // The Realm view's tree: a taxon under one realm ("all": all its species),
+  // opened in one step (one
+  // history push): the realm, the taxon (a sub-group under its root, as
+  // navigateToTaxonSubgroup) and the view left, remembered as its place. The
+  // tree opens a realm without it being the page's pick, so the realm is set here.
+  const openRealmTaxon = useCallback(
+    (realm: string, taxonId: string, subgroupId: string | null) => change((prev) => ({
+      ...prev, systems: new Set([realm]), taxa: new Set([taxonId]), subgroups: subgroupId ? new Set([subgroupId]) : new Set<string>(),
+      layoutMode: null, originLayout: "realm", ...SPECIES_SCOPED_RESET,
+    }), true),
     [change]
   );
 
@@ -265,15 +282,15 @@ export function useFilterParams() {
     [change]
   );
 
-  // The Realm view with these realms picked (none: its realm table), from a
+  // The Realm view with these realms open (none: those it opens on), from a
   // taxon looked at in them: the breadcrumb's Realm and realm crumbs. One
   // history push, as goToCountries.
   const goToRealms = useCallback(
     (systems: Set<string>) => {
       fromPopstateRef.current = true;
       change((prev) => ({
-        ...prev, ...clearedFilters(), systems, taxa: new Set<string>(), subgroups: new Set<string>(),
-        layoutMode: "realm", originLayout: null, assessmentScope: null, ...SPECIES_SCOPED_RESET,
+        ...prev, ...clearedFilters(), systems: systems.size > 0 ? systems : new Set<string>(REALM_VIEW_OPEN),
+        taxa: new Set<string>(), subgroups: new Set<string>(), layoutMode: "realm", originLayout: null, assessmentScope: null, ...SPECIES_SCOPED_RESET,
       }), true);
     },
     [change]
@@ -470,7 +487,13 @@ export function useFilterParams() {
   // The view switch's reset (see viewSwitchReset): one state update and one
   // URL write, in place, as the page has already pushed the switch's entry.
   const resetFiltersForViewSwitch = useCallback(
-    () => change((prev) => ({ ...prev, ...viewSwitchReset() }), false),
+    // A realm a taxon was reached in from the Realm view stays, as Clear all
+    // keeps it: it is where the taxon is, and a realm's Awaiting list is
+    // CoL's species there (lib/realms.ts's REALM_PERCENT_GROUPS).
+    () => change((prev) => ({
+      ...prev, ...viewSwitchReset(),
+      ...(prev.originLayout === "realm" ? { systems: prev.systems } : {}),
+    }), false),
     [change]
   );
 
@@ -536,6 +559,7 @@ export function useFilterParams() {
     setViewMode,
     setLayoutMode,
     navigateToTaxonSubgroup,
+    openRealmTaxon,
     exitLayoutModeForTaxon,
     returnToLayoutMode,
     enterCountryDrilldown,

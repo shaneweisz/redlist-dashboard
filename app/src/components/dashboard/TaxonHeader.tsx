@@ -12,7 +12,7 @@ import { ALPHA2_TO_NAME } from "@/lib/countries";
 import { isScopeLayout } from "@/hooks/useFilterParams";
 import { REALMS } from "@/lib/realms";
 
-import { NE_COUNT_NOTE } from "@/lib/dashboard/values";
+import { NE_COUNT_NOTE, NE_REALM_COUNT_NOTE } from "@/lib/dashboard/values";
 import {  } from "@/components/dashboard/parts";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 
@@ -25,7 +25,7 @@ import { useDashboard } from "@/components/dashboard/DashboardContext";
  *  larger and beside the title once the card's `@container` is 40rem wide. */
 export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
   const {
-    assessmentScope, placeCountries, placeRealms, isSingleSpecies, layoutMode, neNoteOpen, neNoteRef, onViewModeChange,
+    assessmentScope, placeCountries, placeRealms, realmAwaiting, isSingleSpecies, layoutMode, neNoteOpen, neNoteRef, onViewModeChange,
     resolveTaxonPhoto, selectedRow, selectedSubgroups, selectedTaxa, setNeNoteOpen, speciesListFetched,
     speciesLoading, taxonRank, urlSpecies, viewMode,
   } = useDashboard();
@@ -39,6 +39,7 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
   const inCard = !!selectedRow || rowPending;
   // The view cards' own type and padding: small only in the narrow column.
   const compact = !row;
+  const neNote = realmAwaiting ? NE_REALM_COUNT_NOTE : NE_COUNT_NOTE;
   const toggle = (
     // A raised card on a recessed track: the chosen view is a white card,
     // the other sinks into the grey track. At this size an inverted
@@ -49,8 +50,10 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
         ["reassessments", "Species Assessed", selectedRow?.assessed],
         ["new-assessments", "Awaiting 1st Assessment", selectedRow?.notEvaluated],
       // A region's or a place's species are its assessments' (species not
-      // yet assessed have no region or country): no Awaiting card there.
-      ] as const).filter(([mode]) => !((assessmentScope || placeCountries || placeRealms) && mode === "new-assessments")).map(([mode, label, count]) => {
+      // yet assessed have no region or country): no Awaiting card there. A
+      // realm's are too, but where CoL gives nearly every species a realm
+      // (realmAwaiting), its unassessed species are listed by CoL's.
+      ] as const).filter(([mode]) => !((assessmentScope || placeCountries || (placeRealms && !realmAwaiting)) && mode === "new-assessments")).map(([mode, label, count]) => {
         // A view with no species in it is not a way anywhere: its card is
         // not a button (aria-disabled rather than disabled, so the note on
         // the Awaiting card still opens). The view being shown stays as it is.
@@ -84,7 +87,7 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
               <span
                 ref={neNoteRef}
                 className="relative group/info inline-flex p-1 -m-1"
-                aria-label={NE_COUNT_NOTE}
+                aria-label={neNote}
                 // Tap opens it on touchscreens, where there's no hover.
                 // stopPropagation: the icon sits inside the tab button,
                 // so a tap must not also switch the view.
@@ -94,7 +97,7 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
                 {/* In a pane the card is at the top of a box that scrolls, which
                     would cut a note opening upward: it opens under the icon there. */}
                 <span role="tooltip" className={`pointer-events-none absolute top-full mt-2 right-0 w-64 rounded-lg bg-zinc-800 dark:bg-zinc-700 px-3 py-2 text-left text-xs font-normal text-white shadow-lg ${neNoteOpen ? "opacity-100" : "opacity-0"} group-hover/info:opacity-100 transition-opacity z-50 whitespace-normal`}>
-                  {NE_COUNT_NOTE}
+                  {neNote}
                 </span>
               </span>
             )}

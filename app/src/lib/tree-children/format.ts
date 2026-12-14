@@ -10,8 +10,13 @@ export interface TreeChildrenFile {
   /** Sync timestamp the file was built from (= latest-sync.txt). */
   sync: string;
   root: string;
+  /** The realm the counts are under (?systems=<realm> alone), or absent: unscoped. */
+  realm?: string;
   children: Record<string, NodeSummary[]>;
 }
 
-/** Inside public/prebuilt/<sync>/: `tree/<root>.json.br` (served brotli via next.config). */
-export const treeChildrenFileName = (root: string) => `${root}.json.br`;
+/**
+ * Inside public/prebuilt/<sync>/: `tree/<root>.json.br`, and under one realm
+ * `tree/<root>.<realm>.json.br` (served brotli via next.config).
+ */
+export const treeChildrenFileName = (root: string, realm?: string) => realm ? `${root}.${realm}.json.br` : `${root}.json.br`;

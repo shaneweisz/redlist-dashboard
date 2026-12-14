@@ -12,7 +12,7 @@ import type { GbifGroupTotals, GbifRecordMode } from "../gbif-records";
 import { countryToRegion } from "../regions";
 import type { ColRevision } from "../col-revision";
 import type { BreakdownEntry } from "./col-breakdown";
-import type { RealmStats } from "./realm-stats";
+import type { RealmStats, RealmSummary } from "./realm-stats";
 import {
   CANDIDATE_RANKS,
   type CandidateRank, type CandidateResult, type CandidateTier,
@@ -29,6 +29,7 @@ const TABLE1A_CHILDREN_SUMMARIES_PATH = path.join(DATA_DIR, syncPath("table1a-ch
 const SSC_GROUP_CHILDREN_SUMMARIES_PATH = path.join(DATA_DIR, syncPath("ssc-group-children-summaries.json"));
 const COUNTRY_STATS_PATH = path.join(DATA_DIR, syncPath("country-stats.json"));
 const REALM_STATS_PATH = path.join(DATA_DIR, syncPath("realm-stats.json"));
+const REALM_SUMMARY_PATH = path.join(DATA_DIR, syncPath("realm-summary.json"));
 const COL_REVISIONS_PATH = path.join(DATA_DIR, syncPath("col-revisions.json"));
 
 // =============================================================================
@@ -81,6 +82,8 @@ export interface TaxaSummaryRow {
   gbif: Record<GbifRecordMode, GbifGroupTotals>;
   col_described?: number; // CoL extant universe in this group (#271)
   col_ne?: number;        // CoL universe not yet IUCN-assessed
+  /** Under a realm: its unassessed species by CoL's environment (realmUnassessedCounts). */
+  realm_ne?: number;
 }
 
 // =============================================================================
@@ -97,6 +100,7 @@ let taxaSummaryCache: TaxaSummaryRow[] | null = null;
 let nodeChildrenSummariesCache: Record<string, NodeSummary[]> | null = null;
 let countryStatsCache: Record<string, { species: number; outdated: number }> | null = null;
 let realmStatsCache: RealmStats | null = null;
+let realmSummaryCache: RealmSummary | null = null;
 let colRevisionsCache: Map<number, ColRevision> | null = null;
 
 /** @internal Reset all module-level caches (for tests only). */
@@ -105,6 +109,7 @@ export function _resetCaches(): void {
   nodeChildrenSummariesCache = null;
   countryStatsCache = null;
   realmStatsCache = null;
+  realmSummaryCache = null;
   colRevisionsCache = null;
 }
 
@@ -163,6 +168,18 @@ export function getPrecomputedRealmStats(): RealmStats | null {
     realmStatsCache = JSON.parse(fs.readFileSync(REALM_STATS_PATH, "utf-8")) as RealmStats;
   }
   return realmStatsCache;
+}
+
+/**
+ * A realm's counts per Table 1a group, precomputed (summaries/realm-summary.json),
+ * or null for a sync from before it (the app then counts live).
+ */
+export function getPrecomputedRealmSummary(): RealmSummary | null {
+  // Only a found file is kept: a missing one is looked for again next time.
+  if (!realmSummaryCache && fs.existsSync(REALM_SUMMARY_PATH)) {
+    realmSummaryCache = JSON.parse(fs.readFileSync(REALM_SUMMARY_PATH, "utf-8")) as RealmSummary;
+  }
+  return realmSummaryCache;
 }
 
 
@@ -447,6 +464,13 @@ export interface NodeSummary {
   // artifacts weren't present at build time.
   colDescribed?: number;
   colNe?: number;
+  /** Under a realm: its unassessed species by CoL's environment (realmUnassessedCounts). */
+  realmNe?: number;
+  /**
+   * Under a realm whose % assessed is shown for this node (lib/realms.ts):
+   * its assessed species there plus realmNe, what the % is counted against.
+   */
+  realmDescribed?: number;
   // Per-name breakdown of colDescribed/colNe, for every name in the node's primary
   // include dimension (e.g. Pinniped SG's families [otariidae, phocidae, odobenidae],
   // or a single-name dimension like Primate SG's [primates]) — each entry's count/
