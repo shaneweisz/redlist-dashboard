@@ -164,7 +164,7 @@ const ASSESSED_SELECT = `
   gbif_all_records_count, gbif_all_records_since_assessment, count_note,
   openalex_works, bhl_works, openalex_works_since_assessment, bhl_works_since_assessment,
   match_case, match_doubts, match_other_names, match_records, redlist_authority, redlist_synonyms,
-  taxonomic_notes, col_name, col_authorship, col_record_id,
+  taxonomic_notes, col_name, col_authorship, col_record_id, col_source,
   systems, growth_forms, movement_pattern, possibly_extinct, possibly_extinct_in_the_wild,
   criteria, threat_codes, habitat_codes, latest_assessors, latest_reviewers, latest_facilitators,
   latest_contributors, latest_institutions,
@@ -261,6 +261,7 @@ export function toSpeciesRow(r: Record<string, unknown>) {
     ...(r.col_name ? { col_name: String(r.col_name) } : {}),
     ...(r.col_authorship ? { col_authorship: String(r.col_authorship) } : {}),
     ...(r.col_record_id ? { col_record_id: String(r.col_record_id) } : {}),
+    ...(r.col_source ? { col_source: String(r.col_source) } : {}),
     // Latest (most recent) assessment's credits, denormalized into
     // assessed.parquet — the list view's credit filters read these.
     latest_assessors: (r.latest_assessors as string) ?? null,
@@ -411,12 +412,12 @@ export async function querySpecies(opts: {
       const systemsCol = (await speciesHasSystems()) ? "systems" : "NULL::VARCHAR AS systems";
       const univSql = `
         SELECT u.col_id, u.scientific_name, u.class_name, u.order_name, u.family, u.taxon_group, u.described_year, u.specialist_group,
-               u.may_be_assessed, u.assessed_here, u.systems,
+               u.may_be_assessed, u.assessed_here, u.systems, u.source_id,
                g.gbif_species_key, g.gbif_georeferenced_records_count, g.gbif_all_records_count,
                g.countries, g.gbif_all_records_countries, g.common_name, u.openalex_works, u.bhl_works
         FROM (
           SELECT col_id, scientific_name, class_name, order_name, family, taxon_group, described_year, specialist_group, may_be_assessed, assessed_here,
-                 openalex_works, bhl_works, ${systemsCol}
+                 openalex_works, bhl_works, source_id, ${systemsCol}
           FROM read_parquet('${speciesUri}', hive_partitioning=true) ${univFilter}
         ) u
         LEFT JOIN ne_gbif_by_col g ON g.col_id = u.col_id`;
@@ -474,6 +475,8 @@ export async function querySpecies(opts: {
           // where none is kept: a key missing on most rows costs the list files
           // an index per row.
           systems: neRealms(r.systems, String(r.taxon_group)),
+          // The CoL source it comes from, for its Taxonomy tab (every NE row has one).
+          col_source: str(r.source_id),
           // Only on the few it applies to (src/lib/gbif-match.ts), to keep the row slim.
           ...(r.may_be_assessed ? { may_be_assessed: splitList(r.may_be_assessed) } : {}),
           ...(r.assessed_here ? { assessed_here: splitList(r.assessed_here) } : {}),

@@ -34,7 +34,7 @@ No route reads the Red List database: that only happens in the sync. Supabase ho
 | Route | Reads | Called by |
 |---|---|---|
 | `/api/redlist/taxa-breakdown-live` | parquet: species/, assessed, assessment_link | the breakdown popover on a live drill-down node |
-| `/api/redlist/col-sources` | parquet: species/; `src/config/col-sources.json` | the # Described popover's Source line: a taxon's described species by CoL source checklist |
+| `/api/redlist/col-sources` | parquet: species/; `src/config/col-sources.json` | the # Described popover's Source line: a taxon's described species by CoL source checklist; with `&source=`, a page of one checklist's species (searched, sorted) |
 | `/api/redlist/col-taxon-ids-live` | parquet: taxa | the popover's CoL links (split out so the breakdown doesn't wait on it) |
 
 ### Search

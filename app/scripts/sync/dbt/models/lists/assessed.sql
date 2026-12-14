@@ -37,6 +37,9 @@
  *                            authorship; the Taxonomy tab shows both with no lookup
  *   col_record_id            that record's id, only where there's no
  *                            gbif_species_key (a linked species with no records)
+ *   col_source               the CoL source (GSD) of the species it is linked to
+ *                            (taxa.source_id), named by src/config/col-sources.json;
+ *                            the Taxonomy tab says where CoL has it from
  *   match_other_names        how many other CoL names' records count for it too
  *                            (covered rows that count), 0 when none
  *   match_case               how CoL holds it, in one word, from the link's primary
@@ -128,6 +131,7 @@ SELECT latest.sis_taxon_id AS id, latest.scientific_name,
        CASE WHEN mr.sis IS NULL THEN colrec.authorship END AS col_authorship,
        -- The record's id where the count names none: a linked species with no GBIF records has no gbif_species_key.
        CASE WHEN mr.sis IS NULL AND gbif.gbif_species_key IS NULL THEN coalesce(link.col_taxon_id, link.col_species_id) END AS col_record_id,
+       linked.source_id AS col_source,
        CASE WHEN len(latest.synonyms) > 0 THEN to_json([{'name': regexp_replace(trim(x.name), '\s+', ' ', 'g'),
          'authority': nullif(array_to_string(x.authors, '; '), '')} FOR x IN latest.synonyms])::VARCHAR END AS redlist_synonyms,
        coalesce(other.n, 0)::INTEGER AS match_other_names,
@@ -161,6 +165,7 @@ LEFT JOIN {{ ref('paper_counts') }} {{ src }} ON {{ src }}.source = '{{ src }}' 
 {%- endfor %}
 LEFT JOIN {{ source('link', 'assessment_link') }} link ON link.sis_taxon_id = latest.sis_taxon_id AND link.role = 'primary'
 LEFT JOIN match_records mr ON mr.sis = latest.sis_taxon_id
+LEFT JOIN {{ source('sources', 'taxa') }} linked ON linked.col_id = link.col_species_id
 LEFT JOIN {{ source('sources', 'taxa') }} colrec ON colrec.col_id = coalesce(gbif.gbif_species_key, link.col_taxon_id, link.col_species_id)
 LEFT JOIN (SELECT sis_taxon_id, count(*) AS n FROM {{ source('link', 'assessment_link') }} WHERE role = 'covered' AND counted GROUP BY 1) other
   ON other.sis_taxon_id = latest.sis_taxon_id

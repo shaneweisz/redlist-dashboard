@@ -85,7 +85,7 @@ export const speciesListFileName = (group: string, kind: SpeciesListKind) => `${
  * `<group>.taxonomy.json.br` (rows of sis_taxon_id plus these), which the
  * browser fetches once the list has loaded.
  */
-export const TAXONOMY_FIELDS = ["redlist_authority", "redlist_synonyms", "taxonomic_notes", "col_name", "col_authorship", "col_record_id"] as const;
+export const TAXONOMY_FIELDS = ["redlist_authority", "redlist_synonyms", "taxonomic_notes", "col_name", "col_authorship", "col_record_id", "col_source"] as const;
 export interface TaxonomyFields {
   redlist_authority?: string;
   redlist_synonyms?: { name: string; authority: string | null }[];
@@ -93,6 +93,8 @@ export interface TaxonomyFields {
   col_name?: string;
   col_authorship?: string;
   col_record_id?: string;
+  /** The CoL source (GSD) key of the species it's linked to, named by src/config/col-sources.json. */
+  col_source?: string;
 }
 export const taxonomyFileName = (group: string) => `${group}.taxonomy.json.br`;
 

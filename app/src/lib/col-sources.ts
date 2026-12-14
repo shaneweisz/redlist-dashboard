@@ -3,7 +3,7 @@
  * curated checklists (MolluscaBase for molluscs, the Reptile Database for
  * reptiles, ...), and a taxon's # Described is those checklists' species. The
  * sync names each in src/config/col-sources.json (precomputed/col-sources.ts);
- * the # Described popover lists a taxon's with their share of its species.
+ * the # Described popover lists a taxon's, each count opening its species.
  */
 
 /** One source, as ChecklistBank describes it in the curated release. */
@@ -31,6 +31,23 @@ export interface ColSourceShare {
   label: string;
   version: string | null;
   url: string | null;
+}
+
+/** One described species from a source, for the list behind its count. */
+export interface ColSourceSpecies {
+  colId: string;
+  name: string;
+  authorship: string | null;
+  /** The year in its authorship. */
+  year: number | null;
+  /** Whether a Red List assessment is linked to it. */
+  assessed: boolean;
+}
+
+/** A page of them, and how many match in all. */
+export interface ColSourceSpeciesPage {
+  total: number;
+  species: ColSourceSpecies[];
 }
 
 /**

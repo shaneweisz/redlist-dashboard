@@ -10,6 +10,7 @@ import { type Species } from "@/lib/dashboard/values";
 import { type SynInfo } from "@/hooks/dashboard/types";
 import { loadTaxonomy } from "@/lib/species-lists/loader";
 import { TAXONOMY_FIELDS, type TaxonomyFields } from "@/lib/species-lists/format";
+import { colSourceLabel, colSourceUrl, type ColSourcesFile } from "@/lib/col-sources";
 
 /**
  * The species' Taxonomy tab: the one account of its names and of how its GBIF
@@ -45,7 +46,7 @@ export function TaxonomyTab({ s, syn }: { s: Species; syn: SynInfo | undefined }
       <div className={`grid gap-x-8 gap-y-5 ${ne ? "" : "@xl:grid-cols-2"}`}>
         {!ne && <RedListSection s={s} tax={tax} h={h} />}
         <div className="min-w-0 space-y-3">
-          <ColSection s={s} records={records.filter((r) => r.role !== "not")} h={h} loading={tax === null} />
+          <ColSection s={s} records={records.filter((r) => r.role !== "not")} h={h} loading={tax === null} source={tax?.col_source} />
           <RelatedSection s={s} records={records.filter((r) => r.role === "not")} h={h}
             open={!!s.match_records?.length && !s.match_records.some((r) => r.role !== "not")} />
         </div>
@@ -262,11 +263,12 @@ function GroupRows({ g, h, counts, unit = false }: { g: Group; h: Hover; counts:
 }
 
 /** Catalogue of Life's side: the species the count is made of, and the names filed under each, with their GBIF records. */
-function ColSection({ s, records, h, loading }: { s: Species; records: NoteRecord[]; h: Hover; loading: boolean }) {
+function ColSection({ s, records, h, loading, source }: { s: Species; records: NoteRecord[]; h: Hover; loading: boolean; source?: string }) {
   const groups = bySpecies(records);
   return (
     <section className="min-w-0">
       <div className={HEADING}>Catalogue of Life ({COL_RELEASE.alias})</div>
+      {source && <ColSourceNote sourceKey={source} />}
       {/* A record id may still be on its way in the taxonomy file: say nothing until it is. */}
       {records.length === 0 && loading ? null : records.length === 0 ? <div className={MUTED}>{s.match_records?.length ? "No records counted." : "No Catalogue of Life record has this name."}</div> : (
         <table className="w-full text-sm">
@@ -287,6 +289,32 @@ function ColSection({ s, records, h, loading }: { s: Species; records: NoteRecor
         </table>
       )}
     </section>
+  );
+}
+
+/** The source names, fetched once and only when a tab needs one (33 KB, kept out of the page's bundle). */
+let colSources: Promise<ColSourcesFile> | null = null;
+const loadColSources = () => (colSources ??= import("@/config/col-sources.json").then((m) => m.default as ColSourcesFile));
+
+/**
+ * Which checklist CoL has the species from (MolluscaBase, the Reptile
+ * Database, ...): the source a reader can check the name against.
+ */
+function ColSourceNote({ sourceKey }: { sourceKey: string }) {
+  const [file, setFile] = React.useState<ColSourcesFile | null>(null);
+  React.useEffect(() => {
+    let live = true;
+    loadColSources().then((f) => { if (live) setFile(f); }, () => {});
+    return () => { live = false; };
+  }, []);
+  const info = file?.sources[sourceKey];
+  if (!info) return null;
+  const name = info.version ? `${colSourceLabel(info)}, ${info.version}` : colSourceLabel(info);
+  const url = colSourceUrl(info);
+  return (
+    <div className={`text-xs mb-2 ${MUTED}`}>
+      From {url ? <a className={LINK} href={url} target="_blank" rel="noopener noreferrer">{name}</a> : name}
+    </div>
   );
 }
 
