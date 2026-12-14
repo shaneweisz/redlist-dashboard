@@ -141,6 +141,8 @@ export const SKIP_TRENDS = skipSet("trends");
 
 export const SKIP_MOVEMENT = skipSet("movement");
 
+export const SKIP_CHECKLIST = skipSet("checklist");
+
 export const SKIP_GROWTH_FORMS = skipSet("growthForms");
 
 export const SKIP_NONE = skipSet();

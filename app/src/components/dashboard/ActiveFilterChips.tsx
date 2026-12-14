@@ -16,6 +16,7 @@ import {
   HABITAT_IMPORTANCE_OPTIONS, HABITAT_SEASON_OPTIONS, HABITAT_SUITABILITY_OPTIONS, yearRuns,
 } from "@/lib/dashboard/values";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
+import { useColSourceNames } from "@/hooks/useColSourceNames";
 
 /** Every active filter as a removable pill, field by field. */
 export function ActiveFilterChips({ omitTaxon = false }: {
@@ -29,7 +30,7 @@ export function ActiveFilterChips({ omitTaxon = false }: {
     placeCountries, placeRealms, selectedAssessors, selectedCategories, selectedContributors, selectedCountries,
     selectedCriteria, selectedDescribedYears, selectedFacilitators, selectedGrowthForms, selectedHabitat,
     selectedHabitatImportance, selectedHabitatSeasons, selectedHabitatSuitability, selectedInstitutions,
-    selectedMatch, selectedMovementPatterns, selectedPopulationTrends, selectedReviewers, selectedSubgroups,
+    selectedChecklists, setSelectedChecklists, selectedMatch, selectedMovementPatterns, selectedPopulationTrends, selectedReviewers, selectedSubgroups,
     selectedSystems, selectedTaxa, selectedThreats, selectedYearRanges, setAssessmentScope,
     setBreakdownFilter, setEndemicsOnly, setExactFilters, setGbifRanges,
     setHabitatBreadth, setMatch, setSelectedAssessmentCounts, setSelectedAssessmentYears,
@@ -42,6 +43,7 @@ export function ActiveFilterChips({ omitTaxon = false }: {
     triageRectLabel, triageSelection, triageTitle,
     assessmentText, assessmentTextQuery, setAssessmentText, setTextFuzzy, textFuzzy,
   } = useDashboard();
+  const { checklistName } = useColSourceNames();
   return (
   <>
   {/* View */}
@@ -400,6 +402,17 @@ export function ActiveFilterChips({ omitTaxon = false }: {
         className="px-3 py-1.5 text-sm font-medium rounded-full bg-teal-100 text-teal-600 dark:bg-teal-900/30 dark:text-teal-400 flex items-center gap-1 hover:opacity-80"
       >
         {short} suitability
+        <span className="text-sm">×</span>
+      </button>
+    ))}
+  {/* Source checklist */}
+    {isNewAssessments && [...selectedChecklists].map(k => (
+      <button
+        key={`checklist-${k}`}
+        onClick={() => setSelectedChecklists(prev => { const n = new Set(prev); n.delete(k); return n; })}
+        className="px-3 py-1.5 text-sm font-medium rounded-full bg-sky-100 text-sky-700 dark:bg-sky-900/30 dark:text-sky-400 flex items-center gap-1 hover:opacity-80"
+      >
+        {`Checklist: ${checklistName(k)}`}
         <span className="text-sm">×</span>
       </button>
     ))}

@@ -411,12 +411,12 @@ export async function querySpecies(opts: {
       const systemsCol = (await speciesHasSystems()) ? "systems" : "NULL::VARCHAR AS systems";
       const univSql = `
         SELECT u.col_id, u.scientific_name, u.class_name, u.order_name, u.family, u.taxon_group, u.described_year, u.specialist_group,
-               u.may_be_assessed, u.assessed_here, u.systems,
+               u.may_be_assessed, u.assessed_here, u.systems, u.source_id,
                g.gbif_species_key, g.gbif_georeferenced_records_count, g.gbif_all_records_count,
                g.countries, g.gbif_all_records_countries, g.common_name, u.openalex_works, u.bhl_works
         FROM (
           SELECT col_id, scientific_name, class_name, order_name, family, taxon_group, described_year, specialist_group, may_be_assessed, assessed_here,
-                 openalex_works, bhl_works, ${systemsCol}
+                 openalex_works, bhl_works, source_id, ${systemsCol}
           FROM read_parquet('${speciesUri}', hive_partitioning=true) ${univFilter}
         ) u
         LEFT JOIN ne_gbif_by_col g ON g.col_id = u.col_id`;
@@ -474,6 +474,8 @@ export async function querySpecies(opts: {
           // where none is kept: a key missing on most rows costs the list files
           // an index per row.
           systems: neRealms(r.systems, String(r.taxon_group)),
+          // The CoL checklist it comes from, for the Source checklist card (every NE row has one).
+          col_source: str(r.source_id),
           // Only on the few it applies to (src/lib/gbif-match.ts), to keep the row slim.
           ...(r.may_be_assessed ? { may_be_assessed: splitList(r.may_be_assessed) } : {}),
           ...(r.assessed_here ? { assessed_here: splitList(r.assessed_here) } : {}),

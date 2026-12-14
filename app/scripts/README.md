@@ -59,6 +59,7 @@ The monthly data release. `sync.ts` is the whole sync, read top to bottom: one s
 | `col-revisions.ts` | the species CoL split off each assessed one |
 | `summaries.ts` | per-group, per-country and per-tree-node totals |
 | `col-taxon-ids.ts` | the CoL id of every taxonomy-tree name (written into `src/config/`: `col-taxon-ids.json`, `col-taxon-aliases.json`) |
+| `col-sources.ts` | the title and version of each CoL source checklist a described species comes from (written into `src/config/col-sources.json`) |
 | **`checks/`** | 6: what a build is held to before it is published |
 | `check-fixtures.ts`, `fixtures/matching.ts` | the named matching cases, and that every link rule has one (either stops the sync) |
 | `specialist-groups.ts` | `specialist_group_species` against the app's own remit filters (stops the sync) |

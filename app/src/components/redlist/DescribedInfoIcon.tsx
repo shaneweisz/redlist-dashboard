@@ -11,7 +11,7 @@ import { isDynamicNodeId, dynamicNodeDisplayName, dynamicNodeFilter, dynamicNode
 import { buildBreakdownCorrectionMailto } from "@/lib/correction-email";
 import type { BreakdownEntry } from "@/lib/data/col-breakdown";
 import { computePanelPos, computePopoverPos, computePopoverPosAbove } from "./popover-position";
-import { SpeciesListPanel, type PanelRequest } from "./SpeciesListPanel";
+import { SpeciesListPanel, nodeSpeciesListHref, type PanelRequest } from "./SpeciesListPanel";
 import { BreakdownList, renderFilterSegs } from "./BreakdownList";
 
 // "# Described Species" COLUMN HEADER info icon — explains what the number means
@@ -376,7 +376,12 @@ export function DescribedInfoIcon({ nodeId, source, breakdown }: { nodeId: strin
                 <a href={COL_RELEASE_URL} target="_blank" rel="noopener noreferrer" className="text-blue-300 hover:text-blue-200 underline">
                   {COL_RELEASE_LABEL}
                 </a>
-                .
+                .{" "}
+                {/* The Source checklist card on its page lists the checklists CoL
+                    has these species from, each filtering the list to its own. */}
+                <a href={nodeSpeciesListHref(nodeId, "new-assessments")} target="_blank" rel="noopener noreferrer" className="text-blue-300 hover:text-blue-200 underline">
+                  See which checklists they come from ↗
+                </a>
               </p>
               {/* The reader most likely to spot a wrong breakdown is a specialist
                   group member who knows the group's real circumscription. Opens
