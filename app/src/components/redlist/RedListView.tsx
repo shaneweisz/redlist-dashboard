@@ -45,7 +45,9 @@ export default function RedListView(props: RedListViewProps = {}) {
         the summary below is grouped (wrapping under it where it won't fit). */}
     <div className="mb-3 md:mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
       {brand.subtitle && (
-        <h1 className="text-xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">{brand.subtitle}</h1>
+        // On a phone the tagline keeps to one line: its size follows the
+        // screen's width (it is about 24.5 of its own em wide, in the 2rem of padding).
+        <h1 className="text-xl max-sm:text-[min(1.25rem,calc((100vw-2rem)/24.5))] max-sm:whitespace-nowrap font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">{brand.subtitle}</h1>
       )}
       <GroupBy />
     </div>
