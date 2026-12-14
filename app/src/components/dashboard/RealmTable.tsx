@@ -39,22 +39,25 @@ async function childrenUnder(realm: Realm, nodeId: string): Promise<NodeSummary[
 const isExpandable = (id: string) => hasChildren(id) || (isLiveDrilldownNode(id) && nextDynamicRank(id) !== null);
 
 export const REALM_TREE_NOTE =
-  "% of a taxon's described species in the realm that are assessed: the assessed by IUCN's realm, the unassessed by the " +
+  "A taxon's described species in the realm: the assessed by IUCN's realm, the unassessed by the " +
   "Catalogue of Life's environment, which records one for nearly every marine fish and invertebrate, and every freshwater fish, " +
   "mollusc and crustacean. The taxa where a realm is how assessment work is split are listed; other taxa in a realm are in the " +
-  "Taxa view, with the realm picked on its Realm card.";
+  "Taxa view, with the realm picked on its Realm card. A realm's own total isn't given: Marine's would be mostly invertebrates.";
 
 // The taxa table's header style (TaxaSummary's centeredThClasses), so the two tables read as one page.
 const TH = "px-3 sm:px-4 py-2.5 text-sm font-bold text-zinc-600 dark:text-zinc-300";
 const NUM = "text-sm md:text-base tabular-nums text-zinc-700 dark:text-zinc-300";
 
+/** A count not given (a realm's own described total): a muted dash, so the cell reads as "not counted", not missing. */
+const NotGiven = () => <span className="text-zinc-300 dark:text-zinc-600" aria-label="not given">—</span>;
+
 /**
  * A count with its bar and %, the bar's space kept (invisible) when there is
- * no % so the counts line up. `title`: what the % is out of, on hover.
+ * no % so the counts line up.
  */
-function CountBar({ count, pct, color, title }: { count: number; pct: number | null; color: string; title?: string }) {
+function CountBar({ count, pct, color }: { count: number; pct: number | null; color: string }) {
   return (
-    <div className="flex items-center justify-end gap-2" title={title}>
+    <div className="flex items-center justify-end gap-2">
       <span className={NUM}>{count.toLocaleString()}</span>
       <div className={`w-20 h-2 rounded-full bg-zinc-200 dark:bg-zinc-700 overflow-hidden flex-shrink-0 ${pct == null ? "invisible" : ""}`}>
         <div className="h-full rounded-full" style={{ width: `${Math.min(100, pct ?? 0)}%`, backgroundColor: color }} />
@@ -67,10 +70,11 @@ function CountBar({ count, pct, color, title }: { count: number; pct: number | n
 /**
  * The Realm view: assessed species and how many need updating, on land, in
  * freshwater and in the sea, each realm opening (the row) into its taxa
- * (lib/realm-percent.ts's REALM_VIEW_ROWS), each with its assessed species
- * there and its % of the described ones: freshwater fishes, molluscs and
+ * (lib/realm-percent.ts's REALM_VIEW_ROWS), each with its described species
+ * there, its assessed ones and the %: freshwater fishes, molluscs and
  * crustaceans, marine fishes and invertebrates. Land has none. A realm's own
- * row has its count alone: Marine's % would be mostly its invertebrates'.
+ * row has a dash for described and no %: Marine's would be mostly its
+ * invertebrates'.
  * A realm is open while it is picked (systems=), so a link or Back opens it
  * again; a taxon's chevron goes on down its tree, and the row opens the taxon
  * under the realm (onOpen), as a realm's own row opens its All Species page
@@ -148,9 +152,9 @@ export function RealmTable({ selected, onSelectedChange, onOpen }: {
             <span className={`${depth === 1 ? "text-sm md:text-base" : "text-sm"} text-zinc-900 dark:text-zinc-100 leading-snug`}>{row.name}</span>
           </span>
         </td>
+        <td className={`px-3 sm:px-4 py-2 text-right ${NUM}`}>{row.realmDescribed != null ? row.realmDescribed.toLocaleString() : <NotGiven />}</td>
         <td className="px-3 sm:px-4 py-2">
-          <CountBar count={row.totalAssessed} pct={assessedPct} color={getAssessedBarColor(assessedPct ?? 0)}
-            title={row.realmDescribed ? `${row.totalAssessed.toLocaleString()} of ${row.realmDescribed.toLocaleString()} described ${realm.toLowerCase()} species` : undefined} />
+          <CountBar count={row.totalAssessed} pct={assessedPct} color={getAssessedBarColor(assessedPct ?? 0)} />
         </td>
         <td className="px-3 sm:px-4 py-2">
           <CountBar count={row.outdated} pct={outdatedPct} color={getOutdatedBarColor(outdatedPct)} />
@@ -159,9 +163,9 @@ export function RealmTable({ selected, onSelectedChange, onOpen }: {
     ];
     if (isOpen) {
       if (children === "loading" || children === undefined) {
-        out.push(<tr key={`${key}|loading`}><td colSpan={3} className="py-3"><div className="flex justify-center"><Spinner className="h-4 w-4" /></div></td></tr>);
+        out.push(<tr key={`${key}|loading`}><td colSpan={4} className="py-3"><div className="flex justify-center"><Spinner className="h-4 w-4" /></div></td></tr>);
       } else if (children === "failed") {
-        out.push(<tr key={`${key}|failed`}><td colSpan={3} className="px-4 py-2 text-sm text-zinc-600 dark:text-zinc-400" role="alert" style={{ paddingLeft: `${2 + depth}rem` }}>
+        out.push(<tr key={`${key}|failed`}><td colSpan={4} className="px-4 py-2 text-sm text-zinc-600 dark:text-zinc-400" role="alert" style={{ paddingLeft: `${2 + depth}rem` }}>
           This taxon&apos;s groups failed to load.{" "}
           <button type="button" onClick={() => retry(realm, row.id)}
             className="underline decoration-dotted hover:text-zinc-900 dark:hover:text-zinc-100">Try again</button>
@@ -181,23 +185,24 @@ export function RealmTable({ selected, onSelectedChange, onOpen }: {
             <th className={`${TH} text-left`}>Realm</th>
             <th className={`${TH} text-right whitespace-nowrap w-0`}>
               <span className="inline-flex items-center gap-1">
-                # Red List Assessed
+                # Described Species
                 <HoverNote note={REALM_TREE_NOTE}>
                   <FaInfoCircle size={11} className="text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300" />
                 </HoverNote>
               </span>
             </th>
+            <th className={`${TH} text-right whitespace-nowrap w-0`}># Red List Assessed</th>
             <th className={`${TH} text-right whitespace-nowrap w-0`}># Needs Updating<span className="max-sm:hidden"> (10+ yrs old)</span></th>
           </tr>
         </thead>
         <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
           {failed ? (
-            <tr><td colSpan={3} className="px-4 py-6 text-center text-sm text-zinc-600 dark:text-zinc-400" role="alert">
+            <tr><td colSpan={4} className="px-4 py-6 text-center text-sm text-zinc-600 dark:text-zinc-400" role="alert">
               The realms failed to load.{" "}
               <button type="button" onClick={() => setFailed(false)} className="underline decoration-dotted hover:text-zinc-900 dark:hover:text-zinc-100">Try again</button>
             </td></tr>
           ) : !data ? (
-            <tr><td colSpan={3} className="py-8"><div className="flex justify-center"><Spinner className="h-6 w-6" /></div></td></tr>
+            <tr><td colSpan={4} className="py-8"><div className="flex justify-center"><Spinner className="h-6 w-6" /></div></td></tr>
           ) : REALM_CHIPS.map(({ value: realm, icon: Icon, badge }) => {
             const { species, outdated } = data.stats[realm];
             const pct = species > 0 ? (outdated / species) * 100 : 0;
@@ -222,6 +227,7 @@ export function RealmTable({ selected, onSelectedChange, onOpen }: {
                       <span>{realm}</span>
                     </span>
                   </td>
+                  <td className={`px-3 sm:px-4 py-2.5 text-right ${NUM}`}><NotGiven /></td>
                   <td className="px-3 sm:px-4 py-2.5"><CountBar count={species} pct={null} color="" /></td>
                   <td className="px-3 sm:px-4 py-2.5"><CountBar count={outdated} pct={pct} color={getOutdatedBarColor(pct)} /></td>
                 </tr>
