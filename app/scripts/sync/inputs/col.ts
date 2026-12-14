@@ -70,25 +70,6 @@ const sourceFrom = (s: Record<string, unknown>): ColSource => {
   return { key: String(s.key), title: str(s.title) ?? String(s.key), alias: str(s.alias), version: str(s.version), doi: str(s.doi), url: str(s.url) };
 };
 
-/**
- * Sources of the XR beyond the curated Base ones (regional lists, the IUCN Red
- * List itself), as the XR describes each: an assessed species can be linked to
- * a CoL species only the XR holds. One request per source, each cached: the
- * XR's whole source list is too long for ChecklistBank to answer in one.
- */
-export async function xrSources(xrKey: string, keys: readonly string[]): Promise<ColSource[]> {
-  const out: ColSource[] = [];
-  for (const key of keys) {
-    const dir = await cachedDir(path.join(COL_CACHE, `xr-source-meta-${xrKey}`, key), async (d) => {
-      const res = await fetch(`https://api.checklistbank.org/dataset/${xrKey}/source/${encodeURIComponent(key)}`);
-      if (!res.ok) throw new Error(`col: source ${key} of ${xrKey} fetch failed: ${res.status}`);
-      fs.writeFileSync(path.join(d, "source.json"), JSON.stringify(sourceFrom((await res.json()) as Record<string, unknown>), null, 2) + "\n");
-    });
-    out.push(JSON.parse(fs.readFileSync(path.join(dir, "source.json"), "utf-8")) as ColSource);
-  }
-  return out;
-}
-
 export async function ensureColInputs(): Promise<ColInputs> {
   const xr = await resolveXrDataset(pinnedXrKey());
   const checklist = await resolveChecklistDataset(xr);

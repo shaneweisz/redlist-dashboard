@@ -862,89 +862,12 @@
       "doi": "10.5281/zenodo.7460141",
       "url": "https://about.worldfloraonline.org/tens/conifers"
     },
-    "2008": {
-      "title": "TAXREF",
-      "alias": "TAXREF",
-      "version": "2025-03-10",
-      "doi": "10.48580/d4f9",
-      "url": null
-    },
-    "2010": {
-      "title": "The National Checklist of Taiwan (Catalogue of Life in Taiwan, TaiCOL)",
-      "alias": "TaiCoL",
-      "version": "2024-07-31",
-      "doi": "10.48580/d4fc",
-      "url": "https://taicol.tw"
-    },
-    "2011": {
-      "title": "World Register of Marine Species",
-      "alias": "WoRMS",
-      "version": "2026-10-01",
-      "doi": "10.48580/d4fd",
-      "url": "https://www.marinespecies.org"
-    },
-    "2013": {
-      "title": "The eBird/Clements Checklist of Birds of the World",
-      "alias": "Clements",
-      "version": "2025",
-      "doi": "10.48580/d4fg",
-      "url": "https://www.birds.cornell.edu/clementschecklist/"
-    },
     "2015": {
       "title": "List of Prokaryotic names with Standing in Nomenclature",
       "alias": "LPSN",
       "version": "2026-10-04",
       "doi": "10.48580/d4fj",
       "url": "https://lpsn.dsmz.de"
-    },
-    "2017": {
-      "title": "Afromoths, online database of Afrotropical moth species (Lepidoptera)",
-      "alias": "Afromoths",
-      "version": "2026-10-01",
-      "doi": "10.48580/d4fl",
-      "url": "https://www.afromoths.net/"
-    },
-    "2029": {
-      "title": "A list of the terrestrial fungi, flora and fauna of Madeira and Selvagens archipelagos",
-      "alias": "MadeiraSelvagens",
-      "version": "2020-11-25",
-      "doi": "10.48580/d4fz",
-      "url": "http://islandlab.uac.pt/fotos/publicacoes/publicacoes_Listagem%20dMadeira%20e%20Selvagens.pdf"
-    },
-    "2030": {
-      "title": "Nortaxa (Artsnavnebasen)",
-      "alias": "Artsnavnebasen",
-      "version": "2026-09-11",
-      "doi": "10.48580/d4g2",
-      "url": "https://www.artsdatabanken.no/"
-    },
-    "2031": {
-      "title": "Flora e Funga do Brasil - Lista Oficial",
-      "alias": "BrazilianFlora",
-      "version": "2026-09-15",
-      "doi": "10.48580/d4g3",
-      "url": "http://floradobrasil.jbrj.gov.br/"
-    },
-    "2037": {
-      "title": "ZooBank DarwinCore Checklist Data",
-      "alias": "ZooBank DwCA",
-      "version": "2026-08-29",
-      "doi": "10.48580/d4g9",
-      "url": null
-    },
-    "2041": {
-      "title": "Dyntaxa. Svensk taxonomisk databas",
-      "alias": "Dyntaxa",
-      "version": "2026-10-12",
-      "doi": "10.48580/d4gf",
-      "url": "https://www.dyntaxa.se/"
-    },
-    "2048": {
-      "title": "Catalogue of Tenebrionidae (Coleoptera) of North America",
-      "alias": "NAColeoptera",
-      "version": "2025-01-15",
-      "doi": "10.48580/d4gn",
-      "url": null
     },
     "2073": {
       "title": "Species Fungorum Plus",
@@ -1044,125 +967,6 @@
       "doi": "10.48580/d4th",
       "url": null
     },
-    "4000": {
-      "title": "Garra hormuzensis, a new species from the upper Kol River drainage in the Persian Gulf basin (Teleostei: Cyprinidae)",
-      "alias": "ZamaniFaradonbe2021",
-      "version": "1766580716620",
-      "doi": "10.48580/d6ry",
-      "url": "https://tb.plazi.org/GgServer/summary/0F05FFA3FFE3FFFE825DFFF65A70FF92"
-    },
-    "5244": {
-      "title": "Bhutan: Fungi species",
-      "alias": "Bhutan Fungi",
-      "version": "2022-01-09",
-      "doi": "10.48580/d88v",
-      "url": null
-    },
-    "5977": {
-      "title": "Swiss National Coleoptera Databank (Checklist)",
-      "alias": "CHColeoptera",
-      "version": "2026-02-04",
-      "doi": "10.48580/d955",
-      "url": "http://www.cscf.ch/cscf/home/fauna-der-schweiz/kafer.html"
-    },
-    "7103": {
-      "title": "Checklist Dutch Caribbean Species Register",
-      "alias": "DutchCaribbeanRegister",
-      "version": "2026-09-24",
-      "doi": "10.48580/dbgy",
-      "url": null
-    },
-    "7888": {
-      "title": "United Kingdom Species Inventory (UKSI)",
-      "alias": "UKSI",
-      "version": "2023-02-16",
-      "doi": "10.48580/dcf2",
-      "url": "https://www.nhm.ac.uk/our-science/data/uk-species/species/index.html"
-    },
-    "9712": {
-      "title": "National Checklist of all species occurring in Denmark",
-      "alias": "ChecklistDK",
-      "version": "2026-10-07",
-      "doi": "10.48580/dfkx",
-      "url": "http://arter.dk"
-    },
-    "24927": {
-      "title": "Lista sistemática actualizada de los Moluscos de Chile",
-      "alias": "CLMollusca",
-      "version": "2019-11-08",
-      "doi": "10.48580/d32nl",
-      "url": null
-    },
-    "27629": {
-      "title": "Paracobitis abrishamchiani, a new crested loach from the southern Caspian Sea basin (Teleostei: Nemacheilidae)",
-      "alias": "MousaviSabet2019",
-      "version": "1772735193406",
-      "doi": "10.48580/d35vr",
-      "url": "https://tb.plazi.org/GgServer/summary/FFCDFFC1FFC9FFB9FF8F5675FFEEBA3C"
-    },
-    "28091": {
-      "title": "An update to the taxonomy of the genus Macroderes Westwood 1842 (Coleoptera: Scarabaeidae: Scarabaeinae) with descriptions of new species from South Africa",
-      "alias": "Abdalla2018",
-      "version": "1766829165085",
-      "doi": "10.48580/d36fp",
-      "url": "https://tb.plazi.org/GgServer/summary/4E4FA466FFA2FFE6FF9AFFF0FFD20545"
-    },
-    "30477": {
-      "title": "UNITE - Unified system for the DNA based fungal species linked to the classification",
-      "alias": "UNITE",
-      "version": "10.0",
-      "doi": "10.48580/d398y",
-      "url": "https://unite.ut.ee"
-    },
-    "30496": {
-      "title": "A new species of Ubychia Rost, 1893 (Coleoptera: Curculionidae: Brachycerinae) from the island Samos, Greece, with a discussion on the distribution of the genus",
-      "alias": "Hlaváč2018",
-      "version": "1766634427933",
-      "doi": "10.48580/d399m",
-      "url": "https://tb.plazi.org/GgServer/summary/FFEF5A19FFA6FFCFFA1FFF9CFF85FFA5"
-    },
-    "31908": {
-      "title": "Mamíferos de Colombia",
-      "alias": "COMammalia",
-      "version": "2025-04-23",
-      "doi": "10.48580/d3byb",
-      "url": null
-    },
-    "32565": {
-      "title": "Lista de especies de peces de agua dulce de Colombia / Checklist of the freshwater fishes of Colombia",
-      "alias": "COFreshwaterfishes",
-      "version": "2026-04-15",
-      "doi": "10.48580/d3cqy",
-      "url": "http://catalogopecesdecolombia.unal.edu.co/"
-    },
-    "37354": {
-      "title": "Species named after famous people",
-      "alias": "Famous",
-      "version": "2026-08-24",
-      "doi": "10.48580/d3kg4",
-      "url": "https://github.com/mdoering/famous-organism"
-    },
-    "51757": {
-      "title": "On the genus Styphlidius Penecke, 1936 with description of S. pelops sp. nov. from Greece (Coleoptera, Curculionidae)",
-      "alias": "ChristophGermann2015",
-      "version": "1766704794148",
-      "doi": "10.48580/d45kr",
-      "url": "https://tb.plazi.org/GgServer/summary/4B41FFF0FFD4FFADA670FF87FFADFFB9"
-    },
-    "53131": {
-      "title": "The IUCN Red List of Threatened Species",
-      "alias": "IUCN",
-      "version": "2026-07-28",
-      "doi": "10.48580/d4775",
-      "url": "https://www.iucnredlist.org/"
-    },
-    "54104": {
-      "title": "Five new species of the sisorid catfish genus Glyptothorax from Iran (Teleostei: Sisoridae)",
-      "alias": "MousaviSabet2021",
-      "version": "1768724983890",
-      "doi": "10.48580/d48cp",
-      "url": "https://tb.plazi.org/GgServer/summary/FFE0FFD8FFFA7248FFDDFF81F940FFBD"
-    },
     "54170": {
       "title": "Robert E. Lewis World Species Flea (Siphonaptera) List",
       "alias": "LWS fleas",
@@ -1198,41 +1002,6 @@
       "doi": "10.48580/d4btg",
       "url": "https://wsc.nmbe.ch/"
     },
-    "56544": {
-      "title": "Checklist of Pacific marine fishes of Colombia",
-      "alias": "COPacificFishes",
-      "version": "2023-06-30",
-      "doi": "10.48580/d4c8t",
-      "url": null
-    },
-    "57416": {
-      "title": "Checklist of Butterflies of Shimba Hills and the southern Kenya Coastal landscapes, 1957 to 2020",
-      "alias": "KEButterflies",
-      "version": "2022-12-15",
-      "doi": "10.48580/d4d9w",
-      "url": null
-    },
-    "58767": {
-      "title": "Glyptothorax vatandousti, a new species of torrent catfish from the upper Karkheh drainage in Iran (Teleostei: Sisoridae)",
-      "alias": "JouladehRoudbar2023",
-      "version": "1766616679722",
-      "doi": "10.48580/d4fwh",
-      "url": "https://tb.plazi.org/GgServer/summary/FF954F074F53414BFFCAFF83FF82CE11"
-    },
-    "63558": {
-      "title": "The trouts of the upper Kura and Aras rivers in Turkey, with description of three new species (Teleostei: Salmonidae)",
-      "alias": "Turan2022",
-      "version": "1766650891295",
-      "doi": "10.48580/d4mlp",
-      "url": "https://tb.plazi.org/GgServer/summary/A265FFB7FFA80C28B927E142D25EFF8A"
-    },
-    "110546": {
-      "title": "Cobitis indus, a new spined loach from the Dalaman River in the Eastern Aegean Sea basin (Teleostei: Cobitidae)",
-      "alias": "Eagderi2022",
-      "version": "1766556095738",
-      "doi": "10.48580/d6kgy",
-      "url": "https://tb.plazi.org/GgServer/summary/6948B414FF95FF81FFEA0A124A0CFFF7"
-    },
     "124661": {
       "title": "Universal Chalcidoidea Database curated in TaxonWorks",
       "alias": "UCD",
@@ -1246,13 +1015,6 @@
       "version": "Oct 2026",
       "doi": "10.48580/d75rv",
       "url": "https://www.odonatacentral.org/app/#/wol/"
-    },
-    "139831": {
-      "title": "iNaturalist Taxonomy",
-      "alias": "iNat",
-      "version": "2026-10-01",
-      "doi": "10.48580/d7r9s",
-      "url": "https://www.inaturalist.org/taxa"
     },
     "170394": {
       "title": "Bryophyte Nomenclator",
@@ -1282,34 +1044,6 @@
       "doi": "10.48580/ddwyf",
       "url": "https://doi.org/10.5281/zenodo.8292448"
     },
-    "273375": {
-      "title": "Freshwater fishes of Iraq: a revised and updated annotated checklist- 2023",
-      "alias": "Çiçek2023",
-      "version": "1768788124841",
-      "doi": "10.48580/df83r",
-      "url": "https://tb.plazi.org/GgServer/summary/2A61FF9CFFABFF85985FD605FFCEFFC0"
-    },
-    "277687": {
-      "title": "Cabdio occidentalis, a new species from Lake Mashkid basin and the Makran region (Teleostei: Danionidae)",
-      "alias": "JouladehRoudbar2023",
-      "version": "1766617626261",
-      "doi": "10.48580/dff7g",
-      "url": "https://tb.plazi.org/GgServer/summary/FF99FFBBD14BFFD2E023FF86FFA5FFA8"
-    },
-    "286376": {
-      "title": "Turcinoemacheilus inexpectatus, a new nemacheilid loach from the Tigris drainage (Teleostei: Nemacheilidae)",
-      "alias": "Freyhof2024",
-      "version": "1766568547089",
-      "doi": "10.48580/dfrk3",
-      "url": "https://tb.plazi.org/GgServer/summary/FF94CE6C0E5F8B70FFEDFF95FFF2DE22"
-    },
-    "292247": {
-      "title": "A review of the Heteroclinus heptaeolus complex (Pisces: Blennioidei: Clinidae), with three new species and discussion of use of proportions in taxonomic studies",
-      "alias": "Hoese2024",
-      "version": "1768800601835",
-      "doi": "10.48580/dfzjj",
-      "url": "https://tb.plazi.org/GgServer/summary/6F00FF99FFEFFFEB80349B48FFB0A51E"
-    },
     "296427": {
       "title": "World checklist of Cunaxidae",
       "alias": "CunaxidBase",
@@ -1317,26 +1051,12 @@
       "doi": "10.48580/dg6hn",
       "url": null
     },
-    "297260": {
-      "title": "A new species of Eustomias (Nominostomias) (Stomiiformes: Stomiidae) from the Kermadec Ridge-Tonga Trench region, western South Pacific Ocean, with notes on the barbel morphology of E. trewavasae",
-      "alias": "Stewart2024",
-      "version": "1766561365474",
-      "doi": "10.48580/dg7hd",
-      "url": "https://tb.plazi.org/GgServer/summary/B645B202D77BFF8BFFFEFFBBFFD5FFAB"
-    },
     "298081": {
       "title": "Rotifer World Catalogue",
       "alias": "RWC",
       "version": "1.0",
       "doi": "10.48580/dg8gp",
       "url": "http://rotifera.hausdernatur.at/"
-    },
-    "303328": {
-      "title": "An updated checklist of the European Butterflies (Lepidoptera, Papilionoidea)",
-      "alias": "EuroLeps",
-      "version": "1.0.0",
-      "doi": "10.48580/dggpm",
-      "url": "https://doi.org/10.3897/zookeys.811.28712"
     },
     "307245": {
       "title": "World catalogue of selected Coleoptera families.",
@@ -1351,20 +1071,6 @@
       "version": "2026-10-01",
       "doi": "10.48580/dgnq5",
       "url": "https://www.marinespecies.org/mysidacea"
-    },
-    "312616": {
-      "title": "Catalogue of Life China 2025 Annual Checklist",
-      "alias": "COL-China 2025",
-      "version": "2025-05-22",
-      "doi": "10.48580/dgtqw",
-      "url": "http://www.sp2000.org.cn/"
-    },
-    "313400": {
-      "title": "Handbook of Freshwater Fishes of West Asia",
-      "alias": "Freyhof2025",
-      "version": "1770306354519",
-      "doi": "10.48580/dgvnx",
-      "url": "https://tb.plazi.org/GgServer/summary/3466FFAAFFAAFFE12823FFE4FF89FF87"
     },
     "315175": {
       "title": "Miscellaneous Insecta Species File",

@@ -4,10 +4,8 @@
  * checklist card can name them (MolluscaBase's molluscs, the Reptile
  * Database's reptiles, ...). Issue #749.
  *
- * Built from: species/ (each described species' source_id), assessed (the
- * col_source of the CoL species each is linked to), the curated release's Base
- * sources and, for an assessed species linked to a species only the XR holds,
- * that source as the XR describes it (inputs/col.ts).
+ * Built from: species/ (each described species' source_id) and the curated
+ * release's Base sources (inputs/col.ts).
  *
  * Into the repo, not the sync, like col-release.json beside it: it changes only
  * with a CoL release, and client code imports it.
@@ -20,12 +18,12 @@ import * as fs from "fs";
 import * as path from "path";
 import { openDuckDB } from "../sql";
 import { parquet } from "../paths";
-import { xrSources, type ColSource } from "../inputs/col";
+import type { ColSource } from "../inputs/col";
 import type { ColSourcesFile } from "../../../src/lib/col-sources";
 
 const PIN = path.join(__dirname, "..", "..", "..", "src", "config", "col-sources.json");
 
-export async function buildColSources(inputs: { species: string; assessed: string; sources: ColSource[]; checklist: string; xr: string }, file = PIN): Promise<void> {
+export async function buildColSources(inputs: { species: string; sources: ColSource[]; checklist: string }, file = PIN): Promise<void> {
   const conn = await openDuckDB();
   const rows = (await conn.runAndReadAll(`SELECT source_id, count(*)::INTEGER AS n
     FROM ${parquet(inputs.species)} WHERE described GROUP BY 1 ORDER BY 2 DESC`)).getRowObjects();
@@ -40,14 +38,6 @@ export async function buildColSources(inputs: { species: string; assessed: strin
     const { key, ...info } = byKey.get(String(r.source_id))!;
     out.sources[key] = info;
   }
-  // Assessed species linked to a CoL species outside the described ones: its source may be one only the XR has.
-  const linked = (await conn.runAndReadAll(`SELECT DISTINCT col_source FROM ${parquet(inputs.assessed)} WHERE col_source IS NOT NULL`))
-    .getRowObjects().map((r) => String(r.col_source)).filter((k) => !(k in out.sources));
-  const fromBase = linked.filter((k) => byKey.has(k));
-  for (const k of fromBase) { const { key, ...info } = byKey.get(k)!; out.sources[key] = info; }
-  const xrOnly = await xrSources(inputs.xr, linked.filter((k) => !byKey.has(k)).sort());
-  for (const { key, ...info } of xrOnly) out.sources[key] = info;
   fs.writeFileSync(file, JSON.stringify(out, null, 2) + "\n");
-  console.log(`   wrote ${path.relative(process.cwd(), file)} (${rows.length} sources behind the described species, ` +
-    `${fromBase.length + xrOnly.length} more behind assessed species' links, ${xrOnly.length} of them only in the XR)`);
+  console.log(`   wrote ${path.relative(process.cwd(), file)} (${rows.length} sources behind the described species)`);
 }
