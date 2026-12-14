@@ -5,12 +5,13 @@
  * The Not Evaluated list itself is species/'s described species no assessed
  * species counts whole, with or without records; this adds the records.
  *
- * Built from: species/, assessment_link, record_counts, occurrence_countries
+ * Built from: species/, record_counts, occurrence_countries
  * with usage_owner, common_names.
  *
  * Columns:
  *   id, col_id, gbif_species_key   the CoL id, three times: the app reads each
  *                                  name in a different place
+ *   row_key                        species/'s key for it (col-<col_id>)
  *   scientific_name, common_name, taxon_group, class_name, order_name, family
  *   iucn_category                  'NE'
  *   countries                      GBIF countries of its georeferenced records
@@ -19,8 +20,9 @@
  *   may_be_assessed, assessed_here  from species/
  *
  * Decisions:
- *   - Not Evaluated: described (species/), counted whole by no assessed species
- *     (no is or split-into row leads to it), and with GBIF records.
+ *   - Not Evaluated: species/'s awaiting rows (its one definition) with a CoL
+ *     species GBIF has records for. A list's species CoL doesn't hold has no
+ *     records to add.
  *   - Common name: iNaturalist's, else CoL's.
  */
 
@@ -33,7 +35,7 @@ WITH ne_countries AS (
   FROM {{ source('sources', 'occurrence_countries') }} c JOIN {{ ref('usage_owner') }} o ON o.usage_key = c.usage_key
   WHERE o.col_id IS NOT NULL GROUP BY 1
 )
-SELECT s.col_id AS id, s.col_id, s.scientific_name,
+SELECT s.col_id AS id, s.col_id, s.row_key, s.scientific_name,
        coalesce(inat.name, col.name) AS common_name,
        s.taxon_group, s.class_name, s.order_name, s.family, 'NE' AS iucn_category,
        c.countries, c.all_records_countries AS gbif_all_records_countries,
@@ -46,5 +48,4 @@ LEFT JOIN ne_countries c ON c.col_id = s.col_id
 LEFT JOIN {{ source('sources', 'common_names') }} col ON col.source = 'col' AND col.kind = 'display' AND col.col_id = s.col_id
 LEFT JOIN {{ source('sources', 'common_names') }} inat ON inat.source = 'inat' AND inat.kind = 'display'
   AND inat.scientific_name = s.scientific_name AND inat.kingdom = {{ inat_kingdom("s.taxon_group") }}
-WHERE s.described
-  AND s.col_id NOT IN (SELECT col_species_id FROM {{ source('link', 'assessment_link') }} WHERE relation IN ('is', 'split into') AND col_species_id IS NOT NULL)
+WHERE s.awaiting

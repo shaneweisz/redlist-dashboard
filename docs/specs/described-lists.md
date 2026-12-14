@@ -1,0 +1,115 @@
+# Described lists: which species a group counts as described
+
+*   **Status:** Implemented (2026-12-14), issue #749
+*   **Releases:** Red List 2026-2, CoL COL26.10 XR, Mammal Diversity Database v2.5
+
+A group's **# Described** and its **Awaiting 1st Assessment** list come from one
+list of species: the group's *described list*. By default that is the Catalogue
+of Life (CoL). A group whose Red List Authority follows another list, and whose
+list we may reuse, takes that list instead: the list IUCN's Table 1a cites for
+the group, so our counts can be checked against it.
+
+## The lists
+
+| Group | Described list | Why |
+|---|---|---|
+| Mammals | Mammal Diversity Database (MDD), pinned version | Table 1a's source; most mammal Specialist Groups follow it. CoL takes mammals whole from ITIS, which no mammal group uses. CC BY 4.0. |
+| Birds | The Red List itself | BirdLife's checklist is the Red List's bird taxonomy and every species on it is assessed, so the assessed birds are the list. Table 1a cites it. CoL takes birds from ITIS. |
+| Molluscs | CoL, only the species it takes from MolluscaBase (WoRMS Mollusca) | Table 1a's source. CoL's other mollusc species are ITIS names that MolluscaBase rejects or doesn't know (1 of 545 accepted, checked 2026-12-14). |
+| Every other group | CoL | |
+
+Amphibians (Amphibian Species of the World), fishes (Eschmeyer's Catalog of
+Fishes) and algae (AlgaeBase) would follow their Table 1a source too, but none
+of the three may be downloaded and reused today. Each becomes a row here, and an
+input, if that changes.
+
+The table is `src/config/described-lists.ts`, which the sync and the app both
+read.
+
+## One row per described species, whichever list
+
+`lists/species/` holds every group's universe:
+
+*   a CoL group's rows are CoL species, as before (`list = 'col'`);
+*   a group with another list has that list's rows instead (`list = 'mdd'`, or
+    `'redlist'`); CoL's own species for the group are left out.
+
+Every row says, in the sync, the two things every reader asks:
+
+*   `described`: whether it counts (extant, or extinct and assessed EX or EW,
+    and not excluded), as before;
+*   `awaiting`: described, and no assessment counts it. Readers filter on it
+    instead of each working it out from the link.
+
+and how to reach it:
+
+*   `row_key`: `col-<col_id>` for a CoL row, `mdd-<id>` for an MDD species,
+    `sis-<id>` for a Red List row. An MDD species matched one-to-one to a CoL
+    species keeps `col-<col_id>`, so links to it survive.
+*   `col_id`: the CoL species it is, where there is one. GBIF records, the
+    lineage CoL gives and literature counts are reached through it. An MDD
+    species without one shows no GBIF count.
+
+## Matching
+
+Three sources, two links that decide nothing for each other:
+
+1.  **Red List → MDD decides Awaiting.** Direct, by name, never through CoL, so
+    an error in the Red List's CoL link can't put an assessed mammal on the
+    Awaiting list. An assessment matches the MDD species:
+    1.  with its name;
+    2.  else, with its name spelled another way (`link/name-rules.ts`, as the
+        CoL link uses: *darwini* and *darwinii* are one name);
+    3.  else, with one of its Red List synonyms as name;
+    4.  else, whose MDD synonyms include its name;
+    5.  else, with its epithet, under another genus, by the same first author in
+        the same year.
+
+    Steps 2 to 5 apply only to an assessment the steps before don't match, and
+    only when they lead to one MDD species. Several assessments may match one
+    MDD species (the Red List splits what MDD lumps); all of them count it.
+    An MDD species whose name is a synonym of an assessment matched by name or
+    spelling (MDD splits what the Red List lumps) is not counted by it: it
+    awaits its own assessment, flagged "split from" that species.
+
+    The sync stops if an unassessed MDD species has an assessed species' name or
+    its spelling: an assessed species must never be awaiting.
+2.  **MDD → CoL is for GBIF records only.** An MDD species is the CoL mammal:
+    1.  with its name, accepted;
+    2.  else, with its name spelled another way;
+    3.  else, accepted under one of its MDD synonyms, if that leads to one;
+    4.  else, its assessment's CoL species, if its Red List match is by name or
+        spelling;
+    5.  else, with its epithet under another genus, same first author and year.
+
+    Each CoL species goes to at most one MDD species (the first step wins), so
+    no two rows show the same records. And an unassessed MDD species takes no
+    CoL species an assessment counts whole (its link's `is` or `split into`):
+    those records are the assessment's already, and would count twice. Its
+    doubt says whose they are ("records counted for …"). A wrong link here gives
+    a wrong GBIF count, never a wrong list.
+3.  **Red List → CoL** is unchanged (matching.md): GBIF counts for assessed
+    species.
+
+**Disagreements are flagged, not resolved.** An MDD species whose Red List match
+and whose CoL match lead to different CoL species carries a doubt, as matches do
+today. The sync report lists the assessments no MDD species matches, by name.
+
+## What a reader sees
+
+The # Described popovers name each group's list and link to it, and the
+column's source toggle is IUCN (Table 1a's figures) | Checklists (these
+lists). The Awaiting count's note says which list it is counted by. The Source
+checklist card names an MDD species' list as its checklist. An MDD species'
+Taxonomy tab shows its MDD record (linked to its MDD page) beside CoL's, and
+says what it is split from and whose records its CoL species' are.
+
+## What this leaves
+
+*   CoL bird species BirdLife folds into an assessed species (the hooded crow
+    into *Corvus corone*) are no longer listed, but their GBIF records still
+    count for no one, as before: the Red List → CoL link doesn't count them for
+    the assessed species. About 22 million records (1% of birds').
+*   The CoL revisions card counts CoL splits of an assessed species whose parts
+    await assessment: for birds there are none now, and for mammals only MDD
+    species with a CoL species.

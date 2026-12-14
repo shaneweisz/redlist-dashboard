@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { colSourceLabel, type ColSourcesFile } from "@/lib/col-sources";
+import { mddList } from "@/config/described-lists";
 
 /** The names file (33 KB), fetched once and only where a checklist is named, so it stays out of the page's bundle. */
 let file: Promise<ColSourcesFile> | null = null;
@@ -24,6 +25,9 @@ export function useColSourceNames() {
 
 /** A Source checklist filter value's name: the checklist's, or its key until the names load (or if they lack it). */
 export function checklistLabel(key: string, names: ColSourcesFile | null): string {
+  // A described list of its own, not a CoL checklist.
+  const mdd = mddList();
+  if (key === "mdd" && mdd) return `${mdd.name} v${mdd.version}`;
   const s = names?.sources[key];
   return s ? colSourceLabel(s) : `CoL checklist ${key}`;
 }

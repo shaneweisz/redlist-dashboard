@@ -26,9 +26,6 @@ export interface BreakdownQueryContext {
   conn: DuckDBConnection;
   speciesGlob: string;
   assessedPath: string;
-  /** The col_ids an assessed species counts whole (relation is / split into: the NE list's rule);
-   *  assessed_cids at build time, ne_assessed_col_ids live. */
-  assessedCidsTable: string;
 }
 
 export async function computeBreakdownEntry(
@@ -37,10 +34,10 @@ export async function computeBreakdownEntry(
   narrowed: NodeFilter,
   nodeId: string | undefined,
 ): Promise<BreakdownEntry> {
-  const { conn, speciesGlob, assessedPath, assessedCidsTable } = ctx;
+  const { conn, speciesGlob, assessedPath } = ctx;
   const bRows = await (await conn.run(`
     SELECT count(*) FILTER (described) AS n,
-           count(*) FILTER (described AND col_id NOT IN (SELECT col_id FROM ${assessedCidsTable})) AS ne
+           count(*) FILTER (awaiting) AS ne
     FROM read_parquet('${speciesGlob}', hive_partitioning=true)
     WHERE ${filterToSql(narrowed, nodeId)}`)).getRowObjects();
   // Without nodeId: a CoL species-name override (Bison) only makes sense for

@@ -7,7 +7,9 @@ import type React from "react";
 import { gbifRecordCount, gbifRecordsSinceAssessment, type GbifRecordMode, gbifKeyParts, gbifMetricValue, type GbifRangeKey, type GbifMetric } from "@/lib/gbif-records";
 import { THREATENED_CATEGORIES } from "@/config/taxa";
 import { type FilterAxis } from "@/lib/species-filters";
-import { COL_RELEASE_PLAIN } from "@/lib/taxonomy-utils";
+import { COL_RELEASE_PLAIN, COL_RELEASE_URL } from "@/lib/taxonomy-utils";
+import { describedListsFor } from "@/config/described-lists";
+import { TAXON_GROUP_NAMES } from "@/config/taxonomy-groups";
 import { type TriageGroup } from "@/hooks/useFilterParams";
 import { type RedListSpecies } from "@/hooks/useRedListSpeciesQuery";
 import { yearsSince } from "@/lib/outdated";
@@ -298,6 +300,24 @@ export const REGIONAL_ONLY_CATEGORIES: ReadonlySet<string> = new Set(["RE", "NA"
 
 // Info note on the toggle's Not Evaluated count.
 export const NE_COUNT_NOTE = `Counted according to the taxonomy of ${COL_RELEASE_PLAIN}.`;
+
+/**
+ * The note for these groups' Awaiting count: whose list it is counted by. The
+ * Catalogue of Life's, unless a group has its own (src/config/described-lists.ts).
+ */
+export function neCountNote(taxonGroups: readonly string[], realm = false): string {
+  const lists = describedListsFor(taxonGroups, { label: COL_RELEASE_PLAIN, url: COL_RELEASE_URL });
+  const groupNames = (gs: string[]) => gs.map((g) => (TAXON_GROUP_NAMES[g] ?? g).toLowerCase()).join(", ");
+  const own = lists.filter((l) => l.kind !== "col");
+  if (own.length === 0) return realm ? NE_REALM_COUNT_NOTE : NE_COUNT_NOTE;
+  if (lists.length === 1) {
+    const l = lists[0];
+    if (l.kind === "redlist") return "None: the Red List follows BirdLife International's checklist, and every species on it is assessed.";
+    const matched = l.kind === "mdd" ? " An unassessed species is one no assessment matches by name, synonym or spelling." : "";
+    return `Counted according to ${l.label}, the list IUCN's Red List Table 1a counts ${groupNames(l.groups)} by.${matched}`;
+  }
+  return `Counted according to the taxonomy of ${COL_RELEASE_PLAIN}, except ${own.map((l) => `${groupNames(l.groups)}, by ${l.label}`).join("; ")}.`;
+}
 /** The same under a realm: an unassessed species' realm is CoL's (issue #634). */
 export const NE_REALM_COUNT_NOTE = `Counted according to the taxonomy of ${COL_RELEASE_PLAIN}, in the realm its environment field gives each species; a few species it gives none are left out.`;
 

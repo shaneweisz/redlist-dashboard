@@ -52,6 +52,9 @@ export function tables(buildDir = BUILD_DIR) {
     // 2. Link
     matches: working("link", "matches.parquet"),
     link: working("link", "assessment_link.parquet"),
+    listSpecies: working("link", "list_species.parquet"),
+    describedLists: working("link", "described_lists.parquet"),
+    listReview: path.join(buildDir, "review", "list-matches.tsv"),
     reviewLinks: path.join(buildDir, "review", "links.parquet"),
     // 3. Count
     usageOwner: working("count", "usage_owner.parquet"),

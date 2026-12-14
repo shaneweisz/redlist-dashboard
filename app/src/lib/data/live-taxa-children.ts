@@ -20,7 +20,7 @@
  */
 import { realmUnassessedCounts } from "./scoped-taxa-summary-duckdb";
 import type { Realm } from "@/lib/realms";
-import { getConn, parquetUri, ensureNeHelpers, assessedSource } from "./species-duckdb";
+import { getConn, parquetUri, assessedSource } from "./species-duckdb";
 import { outdatedSql } from "./scoped-taxa-summary-duckdb";
 import { ensureVernacularNamesLoaded } from "./vernacular-names";
 import { NODE_INDEX } from "@/lib/taxonomy-utils";
@@ -121,12 +121,11 @@ export async function getLiveRankChildren(
 
   const colByValue = new Map<string, { colDescribed: number; colNe: number }>();
   if (!extraWhere) {
-    await ensureNeHelpers(conn);
     const speciesGlob = parquetUri("species/**/*.parquet");
     const colRows = (await conn.runAndReadAll(
       `SELECT ${rankCol} AS v,
               count(*) FILTER (described) AS col_described,
-              count(*) FILTER (described AND col_id NOT IN (SELECT col_id FROM ne_assessed_col_ids)) AS col_ne
+              count(*) FILTER (awaiting) AS col_ne
        FROM read_parquet('${speciesGlob}', hive_partitioning=true)
        WHERE (${parentWhere})
        GROUP BY v`

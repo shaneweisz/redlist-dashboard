@@ -19,7 +19,7 @@ No route reads the Red List database: that only happens in the sync. Supabase ho
 
 | Route | Reads | Called by |
 |---|---|---|
-| `/api/redlist/species` | parquet: assessed, species/, ne, assessment_link; JSON: taxa-summary, col-revisions | the species table, through `SpeciesCacheContext`, **only when the prebuilt species list can't answer** (an arbitrary rank, or a failed file load) |
+| `/api/redlist/species` | parquet: assessed, species/, ne; JSON: taxa-summary, col-revisions | the species table, through `SpeciesCacheContext`, **only when the prebuilt species list can't answer** (an arbitrary rank, or a failed file load) |
 | `/api/redlist/species/history` | parquet: assessments | the detail panel's history |
 | `/api/redlist/regions` | parquet: regional-assessed | the region scope picker (the regions that have assessments of their own) |
 | `/api/redlist/synonyms` | parquet: taxa | the detail panel's Taxonomy tab, for a Not Evaluated species: its CoL record's name and authorship (an assessed row carries everything the tab shows) |
@@ -33,7 +33,7 @@ No route reads the Red List database: that only happens in the sync. Supabase ho
 
 | Route | Reads | Called by |
 |---|---|---|
-| `/api/redlist/taxa-breakdown-live` | parquet: species/, assessed, assessment_link | the breakdown popover on a live drill-down node |
+| `/api/redlist/taxa-breakdown-live` | parquet: species/, assessed | the breakdown popover on a live drill-down node |
 | `/api/redlist/col-taxon-ids-live` | parquet: taxa | the popover's CoL links (split out so the breakdown doesn't wait on it) |
 
 ### Search

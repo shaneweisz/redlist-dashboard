@@ -1,0 +1,91 @@
+/**
+ * Which list each IUCN group's described species come from (docs/specs/described-lists.md).
+ *
+ * By default the Catalogue of Life. A group whose Red List Authority follows
+ * another list, and whose list we may reuse, takes that list instead: the one
+ * IUCN's Table 1a cites for the group, so # Described and the Awaiting 1st
+ * Assessment list can be checked against it.
+ *
+ * Read by the sync (scripts/sync/link/list-species.ts builds the rows, dbt's
+ * species/ keeps them) and by the app (the # Described popover names the list).
+ */
+
+/** How a group's described species are found. */
+export type DescribedList =
+  /** CoL, only the species it takes from one of its sources (a ChecklistBank source key, src/config/col-sources.json). */
+  | { kind: "col-source"; colSource: string; name: string; url: string; why: string }
+  /** The Red List's own assessments are the list: every species on it is assessed. */
+  | { kind: "redlist"; name: string; url: string; why: string }
+  /** The Mammal Diversity Database, a release pinned by its Zenodo record. */
+  | { kind: "mdd"; name: string; version: string; zenodoRecord: string; doi: string; speciesFile: string; synonymsFile: string;
+      url: string; why: string };
+
+export const DESCRIBED_LISTS: Record<string, DescribedList> = {
+  mammals: {
+    kind: "mdd",
+    name: "Mammal Diversity Database",
+    version: "2.5",
+    zenodoRecord: "21654811",
+    doi: "10.5281/zenodo.21654811",
+    speciesFile: "MDD_v2.5_6904species.csv",
+    synonymsFile: "Species_Syn_v2.5.csv",
+    url: "https://www.mammaldiversity.org/",
+    why: "the list IUCN's Table 1a cites for mammals, and most mammal Specialist Groups follow",
+  },
+  birds: {
+    kind: "redlist",
+    name: "BirdLife International's checklist, as the Red List assesses it",
+    url: "https://datazone.birdlife.org/about-our-science/taxonomy",
+    why: "the Red List's own bird taxonomy, and every species on it is assessed",
+  },
+  molluscs: {
+    kind: "col-source",
+    colSource: "1130",
+    name: "MolluscaBase, through the Catalogue of Life",
+    url: "https://www.molluscabase.org",
+    why: "the list IUCN's Table 1a cites for molluscs; the Catalogue of Life's other mollusc species are ITIS names MolluscaBase rejects or doesn't hold",
+  },
+};
+
+/** The list a group's described species come from, or null for the Catalogue of Life. */
+export function describedListOf(taxonGroup: string): DescribedList | null {
+  return DESCRIBED_LISTS[taxonGroup] ?? null;
+}
+
+/** The MDD release the sync reads, if a group uses one. */
+export function mddList(): Extract<DescribedList, { kind: "mdd" }> | null {
+  return Object.values(DESCRIBED_LISTS).find((l): l is Extract<DescribedList, { kind: "mdd" }> => l.kind === "mdd") ?? null;
+}
+
+/** A list as the app names it: a short label, a link, and the groups it serves. */
+export interface DescribedListLabel {
+  /** "col" for the Catalogue of Life as a whole. */
+  kind: "col" | DescribedList["kind"];
+  label: string;
+  url: string;
+  groups: string[];
+}
+
+/** The label a list goes by in the app ("MDD v2.5"). */
+function shortLabel(l: DescribedList): string {
+  if (l.kind === "mdd") return `Mammal Diversity Database v${l.version}`;
+  if (l.kind === "redlist") return "the Red List's own birds (BirdLife)";
+  return "MolluscaBase (in the Catalogue of Life)";
+}
+
+/**
+ * The lists the described species of these groups come from, in the groups'
+ * order, one entry per list; `col` labels the Catalogue of Life for groups with
+ * no list of their own (the caller's release label and link).
+ */
+export function describedListsFor(taxonGroups: readonly string[], col: { label: string; url: string }): DescribedListLabel[] {
+  const out = new Map<string, DescribedListLabel>();
+  for (const g of taxonGroups) {
+    const l = describedListOf(g);
+    const key = l ? l.kind + ("colSource" in l ? l.colSource : "") : "col";
+    const entry = out.get(key) ?? { ...(l ? { kind: l.kind, label: shortLabel(l), url: l.url } : { kind: "col" as const, ...col }), groups: [] };
+    entry.groups.push(g);
+    out.set(key, entry);
+  }
+  return [...out.values()];
+}

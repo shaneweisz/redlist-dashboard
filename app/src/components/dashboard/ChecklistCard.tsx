@@ -6,6 +6,7 @@ import { ChartPager } from "@/components/redlist/chart-controls";
 import { HoverTooltip } from "@/components/redlist/tooltips";
 import { useColSourceNames } from "@/hooks/useColSourceNames";
 import { checklistOf, colSourceUrl } from "@/lib/col-sources";
+import { mddList } from "@/config/described-lists";
 import { type Species } from "@/lib/dashboard/values";
 import { FilterBarChart, SINGLE_EMPTY, STATIC_TAG, Spinner } from "@/components/dashboard/parts";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
@@ -51,7 +52,7 @@ export function ChecklistCard() {
   // The selected checklist's own page: where to check its species.
   const one = selectedChecklists.size === 1 ? [...selectedChecklists][0] : null;
   const oneInfo = one ? names?.sources[one] : undefined;
-  const oneUrl = oneInfo ? colSourceUrl(oneInfo) : null;
+  const oneUrl = one === "mdd" ? (mddList()?.url ?? null) : oneInfo ? colSourceUrl(oneInfo) : null;
 
   const single = isSingleSpecies && singleSpecies ? checklistOf(singleSpecies as Species) : null;
 
@@ -60,7 +61,7 @@ export function ChecklistCard() {
       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 mb-1 min-h-[24px]">
         <span className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 flex items-center gap-1">
           Source checklist
-          <HoverTooltip text={<span className="block text-left">The Catalogue of Life ({COL_RELEASE.alias}) is assembled from checklists, each kept by specialists in its group. Each bar is one of them and the species here it holds; click one to list them, then check them against the checklist itself.</span>}>
+          <HoverTooltip text={<span className="block text-left">The Catalogue of Life ({COL_RELEASE.alias}) is assembled from checklists, each kept by specialists in its group; mammals come from the Mammal Diversity Database instead. Each bar is one of them and the species here it holds; click one to list them, then check them against the checklist itself.</span>}>
             <svg className="w-3 h-3 text-zinc-400 dark:text-zinc-500 cursor-help" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <circle cx="12" cy="12" r="10" />
               <path d="M12 16v-4M12 8h.01" />
@@ -76,7 +77,7 @@ export function ChecklistCard() {
           />
         )}
       </div>
-      <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mb-2">The Catalogue of Life checklist each species comes from</p>
+      <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mb-2">The checklist each species comes from</p>
       {chartsLoading ? (
         <div style={{ height: 150 }} className="flex items-center justify-center"><Spinner className="h-4 w-4" /></div>
       ) : single ? (

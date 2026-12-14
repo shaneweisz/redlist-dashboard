@@ -27,7 +27,7 @@ export async function specialistGroupMismatches(conn: DuckDBConnection, T: Pick<
     if (!isSpecialistGroup(id)) continue;
     const siblings = NODE_INDEX.get(PARENT_INDEX.get(id)!)!.children!;
     const app = `(${childFilterSql(siblings, siblings.indexOf(node))})${COL_SPECIES_NAME_OVERRIDES[id] ? ` OR (${filterToSql(node.filter, id)})` : ""}`;
-    for (const [label, table, key, col] of [["assessed", "tm_assessed", "id", "sis_taxon_id"], ["CoL", "tm_species", "col_id", "col_id"]]) {
+    for (const [label, table, key, col] of [["assessed", "tm_assessed", "id", "sis_taxon_id"], ["species/", "tm_species", "row_key", "row_key"]]) {
       const [r] = await rows<{ app_only: number; table_only: number }>(conn, `
         WITH app AS (SELECT ${key} AS k FROM ${table} WHERE ${app}),
              tm AS (SELECT ${col} AS k FROM tm WHERE group_id = '${id}' AND ${col} IS NOT NULL)

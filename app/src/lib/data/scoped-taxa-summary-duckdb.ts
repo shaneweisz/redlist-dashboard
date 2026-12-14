@@ -20,7 +20,7 @@
  * their response as scoped so the client knows to hide those columns rather than
  * render a misleading 0/undefined.
  */
-import { getConn, assessedSource, ensureNeHelpers, parquetUri, speciesHasSystems } from "./species-duckdb";
+import { getConn, assessedSource, parquetUri, speciesHasSystems } from "./species-duckdb";
 import { getTaxaSummary, getPrecomputedRealmSummary, type TaxaSummaryRow, type NodeSummary } from "./species-store";
 import { NODE_INDEX, getTaxonGroupsForNode, staticNodeSql } from "@/lib/taxonomy-utils";
 import { realmRowIds } from "@/lib/realm-percent";
@@ -95,10 +95,9 @@ export function outdatedSql(cutoffIso: string): string {
 export async function realmUnassessedCounts(realms: readonly Realm[], groupBy: string, where?: string): Promise<Map<string, number> | null> {
   if (realms.length === 0 || !(await speciesHasSystems())) return null;
   const conn = await getConn();
-  await ensureNeHelpers(conn); // ne_assessed_col_ids
   const rows = (await conn.runAndReadAll(realmUnassessedSql({
     species: `read_parquet('${parquetUri("species/**/*.parquet")}', hive_partitioning=true)`,
-    assessedCids: "ne_assessed_col_ids", realms, groupBy, where,
+    realms, groupBy, where,
   }))).getRowObjects();
   return new Map(rows.map((r) => [String(r.k), Number(r.n)]));
 }

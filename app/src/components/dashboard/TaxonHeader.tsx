@@ -12,7 +12,8 @@ import { ALPHA2_TO_NAME } from "@/lib/countries";
 import { isScopeLayout } from "@/hooks/useFilterParams";
 import { REALMS } from "@/lib/realms";
 
-import { NE_COUNT_NOTE, NE_REALM_COUNT_NOTE } from "@/lib/dashboard/values";
+import { neCountNote } from "@/lib/dashboard/values";
+import { ALL_TAXON_GROUPS } from "@/config/taxonomy-groups";
 import {  } from "@/components/dashboard/parts";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 
@@ -39,7 +40,14 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
   const inCard = !!selectedRow || rowPending;
   // The view cards' own type and padding: small only in the narrow column.
   const compact = !row;
-  const neNote = realmAwaiting ? NE_REALM_COUNT_NOTE : NE_COUNT_NOTE;
+  // Whose list the Awaiting count is by: each selected node's groups (all, for a node naming none).
+  const selectedIds = selectedSubgroups.size > 0 ? selectedSubgroups : selectedTaxa;
+  const groups = [...new Set([...selectedIds].flatMap((id) => {
+    // A live drill-down node is under its root's groups.
+    const g = findNode(parseDynamicNodeId(id)?.rootId ?? id)?.filter.taxonGroups;
+    return g?.length ? g : ALL_TAXON_GROUPS;
+  }))];
+  const neNote = neCountNote(groups, realmAwaiting);
   const toggle = (
     // A raised card on a recessed track: the chosen view is a white card,
     // the other sinks into the grey track. At this size an inverted

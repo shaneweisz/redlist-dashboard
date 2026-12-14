@@ -10,6 +10,7 @@ import { type Species } from "@/lib/dashboard/values";
 import { type SynInfo } from "@/hooks/dashboard/types";
 import { loadTaxonomy } from "@/lib/species-lists/loader";
 import { TAXONOMY_FIELDS, type TaxonomyFields } from "@/lib/species-lists/format";
+import { mddList } from "@/config/described-lists";
 
 /**
  * The species' Taxonomy tab: the one account of its names and of how its GBIF
@@ -39,11 +40,14 @@ export function TaxonomyTab({ s, syn }: { s: Species; syn: SynInfo | undefined }
   const records = colRecords(s, tax, syn);
   const h: Hover = { key: hover, set: setHover };
   const ne = s.category === "NE";
+  // A species of a group's own described list (src/config/described-lists.ts) shows that list's record beside CoL's.
+  const mdd = ne && s.list === "mdd";
   return (
     <div className="@container p-4 text-sm space-y-5 max-w-4xl">
       <MatchLabels s={s} />
-      <div className={`grid gap-x-8 gap-y-5 ${ne ? "" : "@xl:grid-cols-2"}`}>
+      <div className={`grid gap-x-8 gap-y-5 ${ne && !mdd ? "" : "@xl:grid-cols-2"}`}>
         {!ne && <RedListSection s={s} tax={tax} h={h} />}
+        {mdd && <MddSection s={s} h={h} />}
         <div className="min-w-0 space-y-3">
           <ColSection s={s} records={records.filter((r) => r.role !== "not")} h={h} loading={tax === null} />
           <RelatedSection s={s} records={records.filter((r) => r.role === "not")} h={h}
@@ -124,7 +128,7 @@ const cbl = (id: string, label: React.ReactNode) =>
  */
 function MatchLabels({ s }: { s: Species }) {
   if (s.category === "NE") {
-    if (!s.may_be_assessed?.length && !s.assessed_here?.length) return null;
+    if (!s.may_be_assessed?.length && !s.assessed_here?.length && !s.list_doubts) return null;
     return <NeNotes s={s} flagged={isFlagged(s)} />;
   }
   const all = keysOf(s);
@@ -183,6 +187,27 @@ function RedListSection({ s, tax, h }: { s: Species; tax: Tax | null; h: Hover }
   );
 }
 
+/** The Mammal Diversity Database's side, for a mammal awaiting assessment: its record, the list it is counted by. */
+function MddSection({ s, h }: { s: Species; h: Hover }) {
+  const list = mddList();
+  if (!list) return null;
+  const name = <i>{s.scientific_name}</i>;
+  return (
+    <section className="min-w-0">
+      <div className={HEADING}>Mammal Diversity Database (v{list.version})</div>
+      <div className="text-zinc-900 dark:text-zinc-100"><span {...hoverProps(h, s.scientific_name)}>
+        {s.list_id
+          ? <a className={LINK} href={`https://www.mammaldiversity.org/taxon/${encodeURIComponent(s.list_id)}/`} target="_blank" rel="noopener noreferrer">{name}</a>
+          : name}
+      </span></div>
+      <p className={`mt-2 ${MUTED}`}>The list mammals are counted by. No Red List assessment is matched to it.</p>
+    </section>
+  );
+}
+
+/** list_doubts' prefix naming the assessed species a list species' CoL records are counted for (link/list-species.ts). */
+const COUNTED_FOR = "records counted for ";
+
 /** A labelled part that opens on a click, closed to start with unless open. */
 function Expand({ label, className = "", open, children }: { label: React.ReactNode; className?: string; open?: boolean; children: React.ReactNode }) {
   return (
@@ -195,17 +220,38 @@ function Expand({ label, className = "", open, children }: { label: React.ReactN
   );
 }
 
-/** A Not Evaluated species' notes: an assessed species with a doubt may be it, or is part of it. */
+/**
+ * A Not Evaluated species' notes: an assessed species with a doubt may be it, or
+ * is part of it. For a species of a group's own list, may_be_assessed names the
+ * assessed species the list splits it from (a Red List synonym of theirs).
+ */
 function NeNotes({ s, flagged }: { s: Species; flagged: boolean }) {
   const may = s.may_be_assessed ?? [];
   const here = (s.assessed_here ?? []).map(assessedHere);
-  if (!may.length && !here.length) return null;
   const sp = (n: string) => <a className={LINK} href={dashboardHref({ search: n })}><i>{n}</i></a>;
+  const names = may.map((n, i) => <span key={n}>{i > 0 ? ", " : ""}{sp(n)}</span>);
+  if (s.list === "mdd") {
+    const countedFor = s.list_doubts?.startsWith(COUNTED_FOR) ? s.list_doubts.slice(COUNTED_FOR.length).split(";") : [];
+    return (
+      <div className="space-y-1 text-zinc-700 dark:text-zinc-300">
+        {may.length > 0 && (
+          <p>
+            {flagged && <span className="text-amber-700 dark:text-amber-400">⚑ </span>}The Mammal Diversity Database splits it from
+            the Red List&apos;s {names}, which lists it as a synonym: that assessment may cover it.
+          </p>
+        )}
+        {countedFor.length > 0 && (
+          <p>Its Catalogue of Life species is counted whole for the Red List&apos;s {countedFor.map((n, i) => <span key={n}>{i > 0 ? ", " : ""}{sp(n)}</span>)}, so its GBIF records are counted there.</p>
+        )}
+      </div>
+    );
+  }
+  if (!may.length && !here.length) return null;
   return (
     <div className="space-y-1 text-zinc-700 dark:text-zinc-300">
       {may.length > 0 && (
         <p>
-          {flagged && <span className="text-amber-700 dark:text-amber-400">⚑ </span>}It may be the Red List&apos;s {may.map((n, i) => <span key={n}>{i > 0 ? ", " : ""}{sp(n)}</span>)}, whose match to
+          {flagged && <span className="text-amber-700 dark:text-amber-400">⚑ </span>}It may be the Red List&apos;s {names}, whose match to
           Catalogue of Life is in doubt: its records may be counted there instead.
         </p>
       )}
@@ -268,7 +314,10 @@ function ColSection({ s, records, h, loading }: { s: Species; records: NoteRecor
     <section className="min-w-0">
       <div className={HEADING}>Catalogue of Life ({COL_RELEASE.alias})</div>
       {/* A record id may still be on its way in the taxonomy file: say nothing until it is. */}
-      {records.length === 0 && loading ? null : records.length === 0 ? <div className={MUTED}>{s.match_records?.length ? "No records counted." : "No Catalogue of Life record has this name."}</div> : (
+      {records.length === 0 && loading ? null : records.length === 0 ? <div className={MUTED}>{s.match_records?.length ? "No records counted."
+        : s.list_doubts?.startsWith(COUNTED_FOR) ? "Its record is counted for the assessed species above."
+        : s.list ? "Not matched to a Catalogue of Life species, so no GBIF records are counted for it."
+        : "No Catalogue of Life record has this name."}</div> : (
         <table className="w-full text-sm">
           {/* One record needs no headings: its number says "records" itself. */}
           {records.length > 1 && (

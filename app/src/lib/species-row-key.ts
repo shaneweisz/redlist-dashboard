@@ -6,8 +6,10 @@
  *
  *   - IUCN-assessed  → `sis-<sis_taxon_id>`  (SIS taxon id; every assessed row
  *                       has one, unique across assessed.parquet)
- *   - Not Evaluated  → `col-<col_id>`        (Catalogue of Life id; the NE list
- *                       IS the CoL universe, one row per col_id by construction)
+ *   - Not Evaluated  → `col-<col_id>`        (Catalogue of Life id, one row per
+ *                       col_id by construction), or `mdd-<id>` for a described
+ *                       list's species CoL doesn't hold (src/config/described-lists.ts;
+ *                       species/'s row_key)
  *
  * Neither id can serve for both. 823 assessed species have no CoL link at all
  * (build-matching leaves them unmatched), so col_id is not universal; NE species
@@ -65,7 +67,8 @@ export function speciesRowKey(row: {
 
 export type ParsedRowKey =
   | { kind: "sis"; sisTaxonId: number }
-  | { kind: "col"; colId: string };
+  | { kind: "col"; colId: string }
+  | { kind: "list"; list: "mdd"; listId: string };
 
 /** Inverse of the builders above; null for anything not in either namespace. */
 export function parseSpeciesRowKey(key: string | null | undefined): ParsedRowKey | null {
@@ -78,8 +81,18 @@ export function parseSpeciesRowKey(key: string | null | undefined): ParsedRowKey
     const colId = key.slice(4);
     return colId ? { kind: "col", colId } : null;
   }
+  if (key.startsWith("mdd-")) {
+    const listId = key.slice(4);
+    return listId ? { kind: "list", list: "mdd", listId } : null;
+  }
   return null;
 }
+
+/** A Not Evaluated species' key (`col-…`, `mdd-…`): any but an assessed one. */
+export const isNotEvaluatedRowKey = (key: string | null | undefined): boolean => {
+  const k = parseSpeciesRowKey(key);
+  return k != null && k.kind !== "sis";
+};
 
 /**
  * Read the `species=` URL param, accepting the pre-namespace numeric form.

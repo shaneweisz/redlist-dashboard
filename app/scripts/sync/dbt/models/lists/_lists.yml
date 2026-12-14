@@ -24,6 +24,9 @@ models:
       - name: col_id
         description: A CoL species is in at most one group, likewise.
         data_tests: [unique]
+      - name: row_key
+        description: A species/ row is in at most one group, likewise.
+        data_tests: [unique]
 
 unit_tests:
   - name: specialist_group_rules
@@ -32,7 +35,7 @@ unit_tests:
       Cupressales in a remit naming Pinales), the class standing in for a missing
       order, a section's catch-all leaving out what a claiming group holds, extra
       names, and the bison override, held by its own group and left out of every
-      other.
+      other; and a described list's species (list_species), by its row_key.
     model: specialist_group_species
     given:
       - input: ref('specialist_group_remits')
@@ -43,7 +46,8 @@ unit_tests:
             ('other-plants', 'plant-groups', ['plants'], [], ['mammalia'], [], [], [], [], [], [], [], [], [], [], true, false),
             ('carnivores', 'mammal-groups', ['mammals'], [], [], ['carnivora'], [], [], [], [], [], [], [], ['ailurus fulgens'], [], false, true),
             ('bison', 'mammal-groups', ['mammals'], [], [], [], [], [], [], ['bison'], [], [], [], [], ['bos bison'], false, false),
-            ('bovids', 'mammal-groups', ['mammals'], [], [], [], [], ['bovidae'], [], [], [], [], [], [], [], false, false)
+            ('bovids', 'mammal-groups', ['mammals'], [], [], [], [], ['bovidae'], [], [], [], [], [], [], [], false, false),
+            ('owls', 'bird-groups', ['birds'], [], [], ['strigiformes'], [], [], [], [], [], [], [], [], [], false, false)
           ) t(group_id, section_id, taxon_groups, class_in, class_out, order_in, order_out, family_in, family_out,
               genus_in, genus_out, name_in, name_out, extra_names, override_names, catch_all, claims)
       - input: source('sources', 'rank_aliases')
@@ -68,6 +72,16 @@ unit_tests:
             ('C3', 'plants', 'Magnoliopsida', 'Rosales', 'Rosaceae', 'Rosa canina'),
             ('C4', 'mammals', 'Mammalia', 'Artiodactyla', 'Bovidae', 'Bos bison')
           ) t(col_id, taxon_group, class_name, order_name, family, scientific_name)
+      - input: source('link', 'described_lists')
+        format: sql
+        rows: |
+          SELECT * FROM (VALUES ('birds', 'redlist', NULL::VARCHAR)) t(taxon_group, kind, col_source)
+      - input: source('link', 'list_species')
+        format: sql
+        rows: |
+          SELECT * FROM (VALUES
+            ('mdd-1', NULL::VARCHAR, 'birds', 'aves', 'strigiformes', 'strigidae', 'Strix aluco')
+          ) t(row_key, col_id, taxon_group, class_name, order_name, family, scientific_name)
     expect:
       rows:
         - {sis_taxon_id: 1, col_id: null, group_id: conifers}
@@ -79,3 +93,4 @@ unit_tests:
         - {sis_taxon_id: null, col_id: C2, group_id: conifers}
         - {sis_taxon_id: null, col_id: C3, group_id: other-plants}
         - {sis_taxon_id: null, col_id: C4, group_id: bison}
+        - {sis_taxon_id: null, col_id: null, row_key: mdd-1, group_id: owls}

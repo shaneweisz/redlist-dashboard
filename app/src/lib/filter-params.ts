@@ -16,7 +16,7 @@ import { canonicalizeTaxonId } from "@/lib/data/taxonomy-constants";
 import { resolveRegions } from "@/lib/regions";
 import { expandTaxaToken, collapseTaxaToTokens, getViewRootForNode, type FilterRank } from "@/lib/taxonomy-utils";
 import { ALL_HABITAT_SEASONS, ALL_HABITAT_IMPORTANCE, ALL_HABITAT_SUITABILITY } from "@/lib/habitat-filter";
-import { parseSpeciesParam } from "@/lib/species-row-key";
+import { parseSpeciesParam, isNotEvaluatedRowKey } from "@/lib/species-row-key";
 import { prettifyQs } from "@/lib/query-string";
 import { DEFAULT_GBIF_RECORD_MODE, GBIF_RECORDS_PARAM, parseGbifRecordMode, type GbifRecordMode, GBIF_RANGE_KEYS, GBIF_RANGE_PARAM, GBIF_CHART_PARAM, DEFAULT_GBIF_CHART_KEY, parseGbifChartKey, type GbifRangeKey, type GbifRanges } from "@/lib/gbif-records";
 import { migrateMatchKeys } from "@/lib/gbif-match";
@@ -405,13 +405,13 @@ export const FILTER_SCHEMA = {
     parse: (p) => {
       const view = p.get("view");
       if (view) return view === "new-assessments" ? "new-assessments" : "reassessments";
-      // A `col-…` species key IS a Not Evaluated species (assessed rows always key on
+      // A `col-…`/`mdd-…` species key IS a Not Evaluated species (assessed rows always key on
       // `sis-…` — see lib/species-row-key), so a link carrying one but no `view` can only
       // have meant the Not Evaluated list. Without this a hand-written or truncated
       // `?species=col-…` lands in the assessed list, which never contains that row, and
       // the panel silently never opens. `view` still wins when present, and is still
       // required on its own — it is the list's mode, and most URLs carry no species.
-      return parseSpeciesParam(p.get("species"))?.startsWith("col-") ? "new-assessments" : "reassessments";
+      return isNotEvaluatedRowKey(parseSpeciesParam(p.get("species"))) ? "new-assessments" : "reassessments";
     },
     write: (p, value) => { if (value === "new-assessments") p.set("view", "new-assessments"); },
   }),

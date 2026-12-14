@@ -56,6 +56,8 @@ import { rulesHash as SEEDS_JSON_HASH } from "../../src/config/specialist-groups
 import { buildRegionalAssessed } from "./precomputed/regional-assessed";
 import { askMatcher } from "./link/matches";
 import { buildLink } from "./link/assessment-link";
+import { buildListSpecies } from "./link/list-species";
+import { ensureMddInputs } from "./inputs/mdd";
 import { runDbt, exportDbtTables } from "./dbt";
 import { assertPreflight } from "./preflight";
 import { buildColRevisions } from "./precomputed/col-revisions";
@@ -110,6 +112,8 @@ export async function sync(opts: { from?: Stage; skipCompare?: boolean; baseline
   const inat = await ensureInatNames(process.env.INAT_NAMES || undefined);
   const snapshot = await ensureSnapshotCounts(resolveSnapshot());
   const matcher = await ensureMatcher(col.xr, col.nameUsage);
+  // The described lists other than CoL's (src/config/described-lists.ts): MDD's pinned release.
+  const mdd = await ensureMddInputs();
   // Literature: BHL's monthly export (downloaded if missing), and the OpenAlex
   // works already read in full, never a new release (npm run sync:openalex).
   const bhl = await ensureBhlMentions();
@@ -126,6 +130,7 @@ export async function sync(opts: { from?: Stage; skipCompare?: boolean; baseline
   manifest.col = { xr: col.xr, checklist: col.checklist };
   manifest.gbif = { snapshot: snapshot.snapshot, citation: snapshot.citation, sourceRows: snapshot.sourceRows };
   manifest.inat = path.basename(path.dirname(inat.species));
+  if (mdd) manifest.mdd = { version: mdd.version, doi: mdd.doi };
   const releases = { xr: col.xr.key, checklist: col.checklist.key, snapshot: snapshot.snapshot, openalex: openalex.release, bhl: bhl.version };
   if (from > 0) {
     const why = sourcesMismatch(readSourcesReleases(T.sourcesReleases), releases);
@@ -180,6 +185,18 @@ export async function sync(opts: { from?: Stage; skipCompare?: boolean; baseline
     const asked = await askMatcher({ assessments: T.assessments, matcher }, T.matches);
     console.log(`   ${asked.asked.toLocaleString()} names asked, ${asked.cached.toLocaleString()} from cache (matching-ws ${matcher.version}, XR ${matcher.datasetKey})`);
     await buildLink({ taxa: T.taxa, assessments: T.assessments, matches: T.matches, occurrences: T.occurrences }, { link: T.link });
+    // The groups whose described list isn't CoL's: their species, matched to the
+    // Red List directly and to CoL for GBIF records (docs/specs/described-lists.md).
+    const lists = await buildListSpecies({ mdd, assessments: T.assessments, taxa: T.taxa, link: T.link },
+      { listSpecies: T.listSpecies, describedLists: T.describedLists, review: T.listReview });
+    manifest.described_lists = lists;
+    if (lists.mdd) {
+      const m = lists.mdd;
+      console.log(`   MDD v${mdd!.version}: ${m.described.toLocaleString()} described mammals, ${m.assessed.toLocaleString()} assessed, ` +
+        `${(m.described - m.assessed).toLocaleString()} awaiting; ${m.withCol.toLocaleString()} with a CoL species; ` +
+        `${m.unmatchedAssessments} assessments no MDD species matches, ${m.doubts} doubts (${T.listReview})`);
+    }
+    for (const [g, n] of Object.entries(lists.redlist)) console.log(`   ${g}: the Red List's ${n.toLocaleString()} assessed species are the list`);
     done();
   }
 
@@ -287,7 +304,7 @@ async function describeBuild(T: ReturnType<typeof tables>, matcher: { version: s
   // Every described species is counted whole by an assessed species or keeps its
   // own record (it is on the NE list): none may count for no one.
   const hidden = await rows<{ name: string }>(conn, `SELECT s.scientific_name AS name FROM ${parquet(T.species)} s
-    WHERE s.described AND s.col_id NOT IN (SELECT col_species_id FROM ${link} WHERE relation IN ('is', 'split into') AND col_species_id IS NOT NULL)
+    WHERE s.awaiting AND s.col_id IS NOT NULL
       AND NOT EXISTS (SELECT 1 FROM ${parquet(T.usageOwner)} w WHERE w.usage_key = s.col_id AND w.col_id = s.col_id) ORDER BY 1`);
   if (hidden.length > 0) throw new Error(`sync: ${hidden.length} described species are neither counted whole nor own their record: ${hidden.slice(0, 5).map((h) => h.name).join(", ")}`);
   return {

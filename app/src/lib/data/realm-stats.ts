@@ -38,13 +38,12 @@ export function realmStatsFromRow(row: Record<string, unknown> | undefined): Rea
  * Unassessed (Not Evaluated) described species in any of these realms, by the
  * realms CoL's environment gives them (species/'s `systems`), grouped by
  * `groupBy`: what a realm's % assessed is counted against, beside its assessed
- * species (by IUCN's realm). `species` is species/ as a table expression,
- * `assessedCids` the CoL species an assessed species counts whole (the NE
- * rule: ne.sql, ne_assessed_col_ids), `where` narrows to a node.
+ * species (by IUCN's realm). `species` is species/ as a table expression
+ * (its awaiting rows are the NE list), `where` narrows to a node.
  */
-export function realmUnassessedSql(opts: { species: string; assessedCids: string; realms: readonly Realm[]; groupBy: string; where?: string }): string {
+export function realmUnassessedSql(opts: { species: string; realms: readonly Realm[]; groupBy: string; where?: string }): string {
   return `SELECT ${opts.groupBy} AS k, count(*)::INT AS n FROM ${opts.species}
-    WHERE described AND col_id NOT IN (SELECT col_id FROM ${opts.assessedCids})
+    WHERE awaiting
       AND ${realmsWhere(opts.realms) ?? "FALSE"}${opts.where ? ` AND (${opts.where})` : ""}
     GROUP BY 1`;
 }
@@ -70,10 +69,10 @@ export function realmAssessedByGroupSql(assessed: string, outdated: string): str
     FROM ${assessed} WHERE systems IS NOT NULL GROUP BY ALL ORDER BY ALL`;
 }
 
-/** Unassessed (described, counted by no assessed species) species per realm combination and group. */
-export function realmUnassessedByGroupSql(species: string, assessedCids: string): string {
+/** Unassessed (species/'s awaiting) species per realm combination and group. */
+export function realmUnassessedByGroupSql(species: string): string {
   return `SELECT systems, taxon_group, count(*)::INT AS n FROM ${species}
-    WHERE described AND systems IS NOT NULL AND col_id NOT IN (SELECT col_id FROM ${assessedCids})
+    WHERE awaiting AND systems IS NOT NULL
     GROUP BY ALL ORDER BY ALL`;
 }
 

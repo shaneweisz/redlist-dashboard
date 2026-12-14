@@ -3,7 +3,7 @@
  * dynamic taxonomic-drilldown node (dynamic-taxon.ts), computed when the
  * popover opens; official and SSC nodes have theirs precomputed by the sync.
  */
-import { getConn, parquetUri, ensureNeHelpers } from "./species-duckdb";
+import { getConn, parquetUri } from "./species-duckdb";
 import { ensureVernacularNamesLoaded } from "./vernacular-names";
 import {
   computeBreakdownEntry,
@@ -55,12 +55,10 @@ export async function getLiveBreakdown(nodeId: string): Promise<{ breakdown: Bre
 
   ensureVernacularNamesLoaded();
   const conn = await getConn();
-  await ensureNeHelpers(conn); // ne_assessed_col_ids
   const ctx: BreakdownQueryContext = {
     conn,
     speciesGlob: parquetUri("species/**/*.parquet"),
     assessedPath: parquetUri("assessed.parquet"),
-    assessedCidsTable: "ne_assessed_col_ids",
   };
   // The raw matchable value ("muridae"), not the display name ("Muridae (mice)"):
   // it becomes BreakdownEntry.name, which the species panel compares with a

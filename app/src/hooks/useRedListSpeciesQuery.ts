@@ -75,6 +75,11 @@ export interface RedListSpecies {
   col_record_id?: string;
   /** NE rows: the CoL checklist (source key) it comes from, named by src/config/col-sources.json. The Source checklist card's value. */
   col_source?: string | null;
+  /** A described list's species (src/config/described-lists.ts): the list ("mdd") and its id there. Absent on a CoL species. */
+  list?: string;
+  list_id?: string | null;
+  /** Its doubts against that list's matches ("different CoL species", "records counted for …"). */
+  list_doubts?: string;
   /** NE rows: the assessed species with a doubt it may be (flagged). */
   may_be_assessed?: string[];
   /** NE rows: assessed species whose part-of records lie under it, or whose name it holds: "<name> (part of | same name)". A note, not a flag. */

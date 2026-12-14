@@ -29,3 +29,7 @@ sources:
     tables:
       - name: assessment_link
         description: link/assessment-link.ts
+      - name: list_species
+        description: link/list-species.ts (the species of each group whose described list isn't CoL)
+      - name: described_lists
+        description: link/list-species.ts (src/config/described-lists.ts, each group's list)

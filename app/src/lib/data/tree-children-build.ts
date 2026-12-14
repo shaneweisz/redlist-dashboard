@@ -30,7 +30,7 @@ import { realmDescribedFor } from "@/lib/realm-percent";
 import { realmsWhere } from "./realm-stats";
 import type { Realm } from "@/lib/realms";
 import { NODE_INDEX } from "@/lib/taxonomy-utils";
-import { getConn, parquetUri, ensureNeHelpers } from "./species-duckdb";
+import { getConn, parquetUri } from "./species-duckdb";
 import { outdatedSql } from "./scoped-taxa-summary-duckdb";
 import { ensureVernacularNamesLoaded } from "./vernacular-names";
 import { RANK_COLUMN_SQL, isEmptyLiveBucket } from "./live-taxa-children";
@@ -147,7 +147,6 @@ export async function buildRootChildren(rootId: string, realm?: Realm): Promise<
 
   ensureVernacularNamesLoaded();
   const conn = await getConn();
-  await ensureNeHelpers(conn);
   const where = filterToSql(root.filter);
   // Under a realm, both sides narrow to it: IUCN's realm on assessed.parquet,
   // CoL's on species/ (the same realmsWhere the live route ANDs in).
@@ -173,11 +172,11 @@ export async function buildRootChildren(rootId: string, realm?: Realm): Promise<
   const col = (await conn.runAndReadAll(realm
     ? `SELECT ${FILTER_COLS}, count(*) AS realm_ne
        FROM read_parquet('${parquetUri("species/**/*.parquet")}', hive_partitioning=true)
-       WHERE (${where}) AND described AND col_id NOT IN (SELECT col_id FROM ne_assessed_col_ids)${inRealm}
+       WHERE (${where}) AND awaiting${inRealm}
        GROUP BY ${GROUP_COLS}`
     : `SELECT ${FILTER_COLS},
             count(*) FILTER (${counted}) AS col_described,
-            count(*) FILTER (${counted} AND col_id NOT IN (SELECT col_id FROM ne_assessed_col_ids)) AS col_ne
+            count(*) FILTER (${counted} AND awaiting) AS col_ne
      FROM read_parquet('${parquetUri("species/**/*.parquet")}', hive_partitioning=true)
      WHERE (${where})
      GROUP BY ${GROUP_COLS}`)).getRowObjects().map((r) => toRow(r, "c"));
