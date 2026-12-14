@@ -28,7 +28,7 @@ export function useChartData(input: DashboardFiltersState & DashboardSpeciesStat
     habitatImportanceActive, habitatSeasonsActive, habitatSuitabilityActive, isNewAssessments,
     matchesAssessorsFilter, matchesContributorsFilter, matchesFacilitatorsFilter, matchesFilters,
     matchesGbifFilters, matchesInstitutionsFilter, matchesPriorityBox,
-    matchesReviewersFilter, matchesSearch, selectedCountries, selectedSystems,
+    matchesReviewersFilter, matchesSearch, selectedCountries, selectedSystems, selectedChecklists, matchesDescribedYearFilter,
     selectedHabitatImportance, selectedHabitatSeasons, selectedHabitatSuitability, setSelectedCountries,
     taxaFilteredSpecies, taxaFilteredSpeciesBase, threatsScope,
   } = input;
@@ -73,6 +73,8 @@ export function useChartData(input: DashboardFiltersState & DashboardSpeciesStat
       if (selectedSystems.size > 0 && !s.systems?.some((sys) => selectedSystems.has(sys))) return;
       if (!matchesGbifFilters(s)) return;
       if (!matchesPriorityBox(s)) return;
+      // The Source checklist card's selection, so the two cards beside each other count the same species.
+      if (selectedChecklists.size > 0 && !selectedChecklists.has(checklistOf(s) ?? "")) return;
       counts[describedYearBucket(s.described_year)]++;
     });
     const total = buckets.reduce((sum, b) => sum + counts[b], 0);
@@ -84,7 +86,7 @@ export function useChartData(input: DashboardFiltersState & DashboardSpeciesStat
         label: `${counts[b].toLocaleString()} (${total > 0 ? Math.round((counts[b] / total) * 100) : 0}%)`,
       }))
       .filter(d => d.count > 0);
-  }, [taxaFilteredSpecies, selectedCountries, selectedSystems, matchesSearch, matchesGbifFilters, describedYearBucket, matchesPriorityBox]);
+  }, [taxaFilteredSpecies, selectedCountries, selectedSystems, selectedChecklists, matchesSearch, matchesGbifFilters, describedYearBucket, matchesPriorityBox]);
 
   // Country chart: apply all filters EXCEPT country
   const { countryStatsForMap } = useMemo(() => {
@@ -149,10 +151,13 @@ export function useChartData(input: DashboardFiltersState & DashboardSpeciesStat
     [taxaFilteredSpecies, matchesFilters],
   );
 
-  // Source checklist counts (Not Evaluated species): apply all filters EXCEPT the checklist.
+  // Source checklist counts (Not Evaluated species): apply all filters EXCEPT the
+  // checklist, and the Year Described selection too (not one of matchesFilters'
+  // axes: the list applies it on its own), so a bar counts what clicking it lists.
   const checklistCounts = useMemo(
-    () => tallyValue(taxaFilteredSpecies, checklistOf, (s) => matchesFilters(s, SKIP_CHECKLIST)),
-    [taxaFilteredSpecies, matchesFilters],
+    () => tallyValue(taxaFilteredSpecies, checklistOf,
+      (s) => matchesFilters(s, SKIP_CHECKLIST) && matchesDescribedYearFilter(s.described_year)),
+    [taxaFilteredSpecies, matchesFilters, matchesDescribedYearFilter],
   );
 
   // Growth form counts: apply all filters EXCEPT growth form. A memo, not worked
