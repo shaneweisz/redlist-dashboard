@@ -12,6 +12,10 @@
  *   described_year       author year, else basionym year, else the year of the
  *                        name's cited reference
  *   extinct              CoL's tri-state fossil flag
+ *   systems              CoL's environment as IUCN's realms (Terrestrial,
+ *                        Freshwater, Marine), ';'-joined like the assessed
+ *                        list's own `systems`; NULL where CoL records none
+ *                        (issue #634)
  *   in_base              sourced from a curated Base GSD, not the XR's tail of
  *                        single fossil papers
  *   source_id            the CoL source (GSD) the usage comes from, as ChecklistBank
@@ -102,6 +106,7 @@ export async function buildTaxa(inputs: TaxaInputs, taxaFile: string): Promise<v
            lower("col:kingdom") AS kingdom, lower("col:phylum") AS phylum, lower("col:class") AS class_name,
            lower("col:order") AS order_name, lower("col:family") AS family, lower("col:genus") AS genus,
            "col:sourceID" AS source_id,
+           string_split(replace(lower(coalesce("col:environment", '')), ' ', ''), ',') AS environment,
            CASE WHEN lower("col:extinct") = 'true' THEN TRUE WHEN lower("col:extinct") = 'false' THEN FALSE END AS extinct
     FROM ${tsv(inputs.nameUsage)} WHERE "col:ID" IS NOT NULL`);
 
@@ -154,6 +159,12 @@ export async function buildTaxa(inputs: TaxaInputs, taxaFile: string): Promise<v
            CASE WHEN coalesce(n.combination_year, n.basionym_year, r.ryr) BETWEEN ${minYear} AND ${maxYear}
                 THEN coalesce(n.combination_year, n.basionym_year, r.ryr) END AS described_year,
            n.extinct,
+           -- IUCN's realms, in REALMS order. CoL's "brackish" has no IUCN realm of
+           -- its own, so it is left out rather than guessed into one.
+           nullif(concat_ws(';',
+             CASE WHEN list_contains(n.environment, 'terrestrial') THEN 'Terrestrial' END,
+             CASE WHEN list_contains(n.environment, 'freshwater') THEN 'Freshwater' END,
+             CASE WHEN list_contains(n.environment, 'marine') THEN 'Marine' END), '') AS systems,
            n.source_id IN (SELECT id FROM base_src) AS in_base,
            n.source_id,
            cl.col_id IS NOT NULL AS in_checklist,

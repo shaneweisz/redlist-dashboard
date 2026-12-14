@@ -20,15 +20,18 @@
  * their response as scoped so the client knows to hide those columns rather than
  * render a misleading 0/undefined.
  */
-import { getConn, assessedSource } from "./species-duckdb";
-import { getTaxaSummary, type TaxaSummaryRow, type NodeSummary } from "./species-store";
-import { NODE_INDEX, staticNodeSql } from "@/lib/taxonomy-utils";
+import { getConn, assessedSource, ensureNeHelpers, parquetUri, speciesHasSystems } from "./species-duckdb";
+import { getTaxaSummary, getPrecomputedRealmSummary, type TaxaSummaryRow, type NodeSummary } from "./species-store";
+import { NODE_INDEX, getTaxonGroupsForNode, staticNodeSql } from "@/lib/taxonomy-utils";
+import { realmRowIds } from "@/lib/realm-percent";
 import { sqlLit } from "@/lib/taxonomy-sql";
 import { outdatedCutoffDate } from "@/lib/outdated";
 import { getDataSyncDate } from "@/lib/data-sync-date";
 import { faoAreaNumber } from "@/lib/fao-areas";
-import { type Realm } from "@/lib/realms";
-import { realmsWhere, realmStatsSql, realmStatsFromRow, type RealmStats } from "./realm-stats";
+import type { Realm } from "@/lib/realms";
+import { realmsWhere, realmStatsSql, realmStatsFromRow, realmUnassessedSql, realmGroupSums, type RealmStats } from "./realm-stats";
+import { filterToSql } from "@/lib/taxonomy-sql";
+import { isSpecialistGroup } from "@/lib/taxonomy-utils";
 
 export { realmsWhere };
 
@@ -84,6 +87,40 @@ export function outdatedSql(cutoffIso: string): string {
 }
 
 /**
+ * Unassessed species in these realms (by CoL's environment), per value of
+ * `groupBy` (a species/ column or expression), within `where`: what a realm's
+ * % assessed is counted against (realm-stats.ts's realmUnassessedSql). Null
+ * when there are no realms or species/ predates the column.
+ */
+export async function realmUnassessedCounts(realms: readonly Realm[], groupBy: string, where?: string): Promise<Map<string, number> | null> {
+  if (realms.length === 0 || !(await speciesHasSystems())) return null;
+  const conn = await getConn();
+  await ensureNeHelpers(conn); // ne_assessed_col_ids
+  const rows = (await conn.runAndReadAll(realmUnassessedSql({
+    species: `read_parquet('${parquetUri("species/**/*.parquet")}', hive_partitioning=true)`,
+    assessedCids: "ne_assessed_col_ids", realms, groupBy, where,
+  }))).getRowObjects();
+  return new Map(rows.map((r) => [String(r.k), Number(r.n)]));
+}
+
+/**
+ * Per Table 1a group, the unassessed species in any of these realms: read from
+ * the sync's summaries/realm-summary.json, or for a sync from before it,
+ * counted live (several seconds over R2 when cold). Null with no realms, or
+ * when species/ has no realms at all.
+ */
+export async function realmUnassessedByGroup(realms: readonly Realm[]): Promise<Map<string, number> | null> {
+  if (realms.length === 0) return null;
+  const pre = getPrecomputedRealmSummary();
+  return pre ? realmGroupSums(pre, realms).unassessed : realmUnassessedCounts(realms, "taxon_group");
+}
+
+/** Whether a node's species are exactly its Table 1a groups' (no class, order or name narrowing). */
+function groupsOnly(filter: object): boolean {
+  return Object.entries(filter).every(([k, v]) => k === "taxonGroups" || v == null || (Array.isArray(v) && v.length === 0));
+}
+
+/**
  * Scoped equivalent of getTaxaSummary() — one row per Table 1a taxon_group,
  * mirroring precomputed/summaries.ts's pass 1 (a group is its whole CSV file, no
  * class/order/etc. filter). Always emits a row for every known group (even an
@@ -95,7 +132,26 @@ export function outdatedSql(cutoffIso: string): string {
  * `where` is a scope predicate from scopeWhere() — see its doc comment for why
  * this is safe from double-counting however many countries it covers.
  */
-export async function getScopedTaxaSummary(where: string, region?: string | null): Promise<TaxaSummaryRow[]> {
+export async function getScopedTaxaSummary(where: string, region?: string | null, realmNe?: readonly Realm[]): Promise<TaxaSummaryRow[]> {
+  // Under a realm alone, read from the sync's realm-summary.json: no query.
+  const pre = realmNe ? getPrecomputedRealmSummary() : null;
+  if (realmNe && pre) {
+    const { assessed, unassessed } = realmGroupSums(pre, realmNe);
+    return getTaxaSummary().map(({ table1a_taxon_group: g }) => {
+      const a = assessed.get(g);
+      return {
+        table1a_taxon_group: g,
+        total_assessed: a?.n ?? 0,
+        outdated: a?.outdated ?? 0,
+        by_category: a ? { ...a.by_category } : {},
+        gbif: {
+          georeferenced: { species_count: 0, ne_species_count: 0, records: 0, median: null },
+          all: { species_count: 0, ne_species_count: 0, records: 0, median: null },
+        },
+        realm_ne: unassessed.get(g) ?? 0,
+      };
+    });
+  }
   const conn = await getConn();
   const cutoff = outdatedCutoffDate(getDataSyncDate()).toISOString().slice(0, 10);
   // A region scope reads that region's assessments (lib/region-scope.ts).
@@ -132,6 +188,9 @@ export async function getScopedTaxaSummary(where: string, region?: string | null
     row.outdated += Number(r.n_outdated);
     row.by_category[cat] = (row.by_category[cat] ?? 0) + n;
   }
+  // Under a realm alone: each group's unassessed species there, for its % assessed.
+  const unassessed = realmNe ? await realmUnassessedByGroup(realmNe) : null;
+  if (unassessed) for (const row of byGroup.values()) row.realm_ne = unassessed.get(row.table1a_taxon_group) ?? 0;
   return [...byGroup.values()];
 }
 
@@ -144,14 +203,56 @@ export async function getScopedTaxaSummary(where: string, region?: string | null
  *
  * `where` is a scope predicate — see getScopedTaxaSummary's doc comment.
  */
-export async function getScopedChildrenSummaries(where: string, parentNodeId: string, region?: string | null): Promise<NodeSummary[]> {
+export async function getScopedChildrenSummaries(where: string, parentNodeId: string, region?: string | null, realmNe?: readonly Realm[]): Promise<NodeSummary[]> {
   const parent = NODE_INDEX.get(parentNodeId);
   if (!parent?.children?.length) return [];
+  const children = parent.children;
+  // Under a realm alone, children that are just Table 1a groups (all of the
+  // Taxa view's) are read from the sync's realm-summary.json: no query.
+  const pre = realmNe ? getPrecomputedRealmSummary() : null;
+  if (realmNe && pre && children.every((c) => !isSpecialistGroup(c.id) && groupsOnly(c.filter))) {
+    const { assessed, unassessed } = realmGroupSums(pre, realmNe);
+    return children.map((child) => {
+      const byCategory: Record<string, number> = {};
+      let totalAssessed = 0;
+      let outdated = 0;
+      for (const g of child.filter.taxonGroups) {
+        const a = assessed.get(g);
+        if (!a) continue;
+        totalAssessed += a.n;
+        outdated += a.outdated;
+        for (const [cat, n] of Object.entries(a.by_category)) byCategory[cat] = (byCategory[cat] ?? 0) + n;
+      }
+      return {
+        id: child.id,
+        name: child.name,
+        estimatedDescribed: 0,
+        totalAssessed,
+        outdated,
+        gbifNeSpecies: { georeferenced: 0, all: 0 },
+        byCategory,
+        realmNe: child.filter.taxonGroups.reduce((n, g) => n + (unassessed.get(g) ?? 0), 0),
+      };
+    });
+  }
   const conn = await getConn();
   const cutoff = outdatedCutoffDate(getDataSyncDate()).toISOString().slice(0, 10);
   // A region scope reads that region's assessments (lib/region-scope.ts).
   const assessedFrom = assessedSource(region);
-  const children = parent.children;
+  // Under a realm alone: each child's unassessed species there, in one pass (a
+  // node's children are disjoint). Specialist Groups' remits aren't species/ filters.
+  const counted = children.filter((c) => !isSpecialistGroup(c.id));
+  // Children that are just Table 1a groups (all of the Taxa view's) are summed
+  // from the per-group counts; any others are counted live in one pass.
+  let unassessed: Map<string, number> | null = null;
+  if (realmNe && counted.length > 0) {
+    const byGroup = counted.every((c) => groupsOnly(c.filter)) ? await realmUnassessedByGroup(realmNe) : null;
+    unassessed = byGroup
+      ? new Map(counted.map((c) => [c.id, c.filter.taxonGroups.reduce((n, g) => n + (byGroup.get(g) ?? 0), 0)]))
+      : await realmUnassessedCounts(realmNe,
+        `CASE ${counted.map((c) => `WHEN (${filterToSql(c.filter, c.id)}) THEN '${c.id.replace(/'/g, "''")}'`).join(" ")} END`,
+        counted.map((c) => `(${filterToSql(c.filter, c.id)})`).join(" OR "));
+  }
 
   const summaries: NodeSummary[] = [];
   for (const child of children) {
@@ -185,6 +286,7 @@ export async function getScopedChildrenSummaries(where: string, parentNodeId: st
       outdated,
       gbifNeSpecies: { georeferenced: 0, all: 0 },
       byCategory,
+      realmNe: unassessed && !isSpecialistGroup(child.id) ? unassessed.get(child.id) ?? 0 : undefined,
     });
   }
   return summaries;
@@ -219,4 +321,39 @@ export async function getRealmStats(): Promise<RealmStats> {
   const cutoff = outdatedCutoffDate(getDataSyncDate()).toISOString().slice(0, 10);
   const rows = (await conn.runAndReadAll(realmStatsSql(assessedSource(null), outdatedSql(cutoff)))).getRowObjects();
   return realmStatsFromRow(rows[0]);
+}
+
+/**
+ * The Realm view's tree under one realm: its rows (REALM_VIEW_ROWS), each with
+ * its species there, assessed and not, for its % assessed. Summed from the realm's
+ * Table 1a groups (getScopedTaxaSummary: realm-summary.json, or live for a sync
+ * before it); every row is a static node of whole groups. A row with no species
+ * there is left out.
+ */
+export async function getRealmRows(realm: Realm): Promise<NodeSummary[]> {
+  const ids = realmRowIds(realm);
+  if (ids.length === 0) return [];
+  const byGroup = new Map((await getScopedTaxaSummary(liveWhere([], [realm], null)!, null, [realm])).map((r) => [r.table1a_taxon_group, r]));
+  return ids.flatMap((id): NodeSummary[] => {
+    let totalAssessed = 0;
+    let outdated = 0;
+    // Undefined when the sync has no CoL realms (from before them): then no
+    // described count or %, rather than every row reading 100% assessed.
+    let realmNe: number | undefined = 0;
+    const byCategory: Record<string, number> = {};
+    for (const g of getTaxonGroupsForNode(id)) {
+      const r = byGroup.get(g);
+      if (!r) continue;
+      totalAssessed += r.total_assessed;
+      outdated += r.outdated;
+      realmNe = r.realm_ne == null || realmNe == null ? undefined : realmNe + r.realm_ne;
+      for (const [cat, n] of Object.entries(r.by_category)) byCategory[cat] = (byCategory[cat] ?? 0) + n;
+    }
+    if (totalAssessed + (realmNe ?? 0) === 0) return [];
+    return [{
+      id, name: NODE_INDEX.get(id)?.name ?? id, estimatedDescribed: 0, totalAssessed, outdated,
+      gbifNeSpecies: { georeferenced: 0, all: 0 }, byCategory,
+      ...(realmNe == null ? {} : { realmNe, realmDescribed: totalAssessed + realmNe }),
+    }];
+  });
 }

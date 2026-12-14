@@ -296,6 +296,8 @@ export const REGIONAL_ONLY_CATEGORIES: ReadonlySet<string> = new Set(["RE", "NA"
 
 // Info note on the toggle's Not Evaluated count.
 export const NE_COUNT_NOTE = `Counted according to the taxonomy of ${COL_RELEASE_PLAIN}.`;
+/** The same under a realm: an unassessed species' realm is CoL's (issue #634). */
+export const NE_REALM_COUNT_NOTE = `Counted according to the taxonomy of ${COL_RELEASE_PLAIN}, in the realm its environment field gives each species; a few species it gives none are left out.`;
 
 /** What a species' table row and its detail panel both work from. `gbifUrl`
  *  is the row's lazily fetched GBIF page, the key's source for a species the

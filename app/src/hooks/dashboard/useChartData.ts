@@ -27,7 +27,7 @@ export function useChartData(input: DashboardFiltersState & DashboardSpeciesStat
     habitatImportanceActive, habitatSeasonsActive, habitatSuitabilityActive, isNewAssessments,
     matchesAssessorsFilter, matchesContributorsFilter, matchesFacilitatorsFilter, matchesFilters,
     matchesGbifFilters, matchesInstitutionsFilter, matchesPriorityBox,
-    matchesReviewersFilter, matchesSearch, selectedCountries,
+    matchesReviewersFilter, matchesSearch, selectedCountries, selectedSystems,
     selectedHabitatImportance, selectedHabitatSeasons, selectedHabitatSuitability, setSelectedCountries,
     taxaFilteredSpecies, taxaFilteredSpeciesBase, threatsScope,
   } = input;
@@ -67,6 +67,9 @@ export function useChartData(input: DashboardFiltersState & DashboardSpeciesStat
       if (s.category !== "NE") return;
       if (!matchesSearch(s)) return;
       if (selectedCountries.size > 0 && !inPlaces(s, selectedCountries)) return;
+      // A realm's Awaiting list (CoL's realm, lib/realms.ts): the list and the
+      // other charts hold only its species, so this chart does too.
+      if (selectedSystems.size > 0 && !s.systems?.some((sys) => selectedSystems.has(sys))) return;
       if (!matchesGbifFilters(s)) return;
       if (!matchesPriorityBox(s)) return;
       counts[describedYearBucket(s.described_year)]++;
@@ -80,7 +83,7 @@ export function useChartData(input: DashboardFiltersState & DashboardSpeciesStat
         label: `${counts[b].toLocaleString()} (${total > 0 ? Math.round((counts[b] / total) * 100) : 0}%)`,
       }))
       .filter(d => d.count > 0);
-  }, [taxaFilteredSpecies, selectedCountries, matchesSearch, matchesGbifFilters, describedYearBucket, matchesPriorityBox]);
+  }, [taxaFilteredSpecies, selectedCountries, selectedSystems, matchesSearch, matchesGbifFilters, describedYearBucket, matchesPriorityBox]);
 
   // Country chart: apply all filters EXCEPT country
   const { countryStatsForMap } = useMemo(() => {

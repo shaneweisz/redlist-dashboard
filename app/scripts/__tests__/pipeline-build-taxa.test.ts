@@ -12,7 +12,7 @@ import { buildTaxa } from "../sync/sources/taxa";
 
 const HEAD = ["col:ID", "col:parentID", "col:status", "col:rank", "col:scientificName", "col:authorship",
   "col:combinationAuthorshipYear", "col:basionymAuthorshipYear", "col:nameReferenceID",
-  "col:kingdom", "col:phylum", "col:class", "col:order", "col:family", "col:genus", "col:sourceID", "col:extinct"];
+  "col:kingdom", "col:phylum", "col:class", "col:order", "col:family", "col:genus", "col:sourceID", "col:extinct", "col:environment"];
 
 type Row = Partial<Record<(typeof HEAD)[number], string>>;
 const lineage = { "col:kingdom": "Animalia", "col:phylum": "Chordata", "col:class": "Mammalia", "col:order": "Carnivora", "col:family": "Felidae", "col:sourceID": "1000" };
@@ -30,7 +30,7 @@ beforeAll(async () => {
   writeTsv(nu, [
     { "col:ID": "G", "col:status": "accepted", "col:rank": "genus", "col:scientificName": "Panthera", ...lineage },
     { "col:ID": "LEO", "col:parentID": "G", "col:status": "accepted", "col:rank": "species", "col:scientificName": "Panthera leo",
-      "col:combinationAuthorshipYear": "1758", ...lineage },
+      "col:combinationAuthorshipYear": "1758", "col:environment": "terrestrial", ...lineage },
     { "col:ID": "SYN", "col:parentID": "LEO", "col:status": "synonym", "col:rank": "species", "col:scientificName": "Felis leo", ...lineage },
     { "col:ID": "AMB", "col:parentID": "LEO", "col:status": "ambiguous synonym", "col:rank": "species", "col:scientificName": "Leo leo", ...lineage },
     { "col:ID": "MIS", "col:parentID": "LEO", "col:status": "misapplied", "col:rank": "species", "col:scientificName": "Panthera spelaea", ...lineage },
@@ -41,7 +41,8 @@ beforeAll(async () => {
     { "col:ID": "GBIN", "col:parentID": "G", "col:status": "accepted", "col:rank": "unranked", "col:scientificName": "BOLD:AAA0002", ...lineage },
     { "col:ID": "SUBG", "col:parentID": "G", "col:status": "accepted", "col:rank": "species", "col:scientificName": "Panthera (Tigris) tigris", ...lineage },
     { "col:ID": "SPLIT", "col:parentID": "G", "col:status": "accepted", "col:rank": "species", "col:scientificName": "Panthera melanochaita", ...lineage },
-    { "col:ID": "CAT", "col:parentID": "G", "col:status": "accepted", "col:rank": "species", "col:scientificName": "Felis catus", ...lineage },
+    { "col:ID": "CAT", "col:parentID": "G", "col:status": "accepted", "col:rank": "species", "col:scientificName": "Felis catus",
+      "col:environment": "marine, brackish,freshwater", ...lineage },
     { "col:ID": "FOSSIL", "col:parentID": "G", "col:status": "accepted", "col:rank": "species", "col:scientificName": "Panthera atrox",
       "col:extinct": "true", ...lineage, "col:sourceID": "9999" },
     { "col:ID": "OAK", "col:status": "accepted", "col:rank": "species", "col:scientificName": "Quercus robur",
@@ -116,6 +117,11 @@ describe("groups, base and exclusions", () => {
     expect(rows.CAT.ne_excluded).toBe("domesticated");
     expect(rows.LEO.ne_excluded).toBeNull();
     expect(rows.LEO.described_year).toBe(1758);
+  });
+  it("gives CoL's environment as IUCN's realms, in their order, leaving brackish out", () => {
+    expect(rows.LEO.systems).toBe("Terrestrial");
+    expect(rows.CAT.systems).toBe("Freshwater;Marine");
+    expect(rows.OAK.systems).toBeNull();
   });
   it("fails when an excluded name is not an accepted species", async () => {
     await expect(buildTaxa({

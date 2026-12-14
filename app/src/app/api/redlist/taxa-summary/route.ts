@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { realmDescribedFor } from "@/lib/realm-percent";
 import { getTaxaSummary } from "@/lib/data/species-store";
 import { getScopedTaxaSummary, liveWhere } from "@/lib/data/scoped-taxa-summary-duckdb";
 import { parseRealms, REALMS_PARAM } from "@/lib/realms";
@@ -31,6 +32,10 @@ interface TaxonSummary {
   // not-evaluated slice (universe − assessed). 0 if CoL artifacts aren't present.
   colDescribed?: number;
   colNe?: number;
+  /** Under a realm alone: its unassessed species there (CoL's environment). */
+  realmNe?: number;
+  /** Under a realm alone, where its % assessed is shown: what it is counted against (lib/data/realm-percent.ts). */
+  realmDescribed?: number;
 }
 
 /** A row's GBIF figures under one record mode, as the table reads them. */
@@ -86,8 +91,12 @@ export async function GET(request: NextRequest) {
     // A region scope reads that region's assessments, always live (the precomputed summary is global).
     const region = parseRegion(request.nextUrl.searchParams.get(REGION_PARAM));
     // A realm (?systems=Freshwater) narrows it too, so it is live like a place.
-    const where = liveWhere(countries, parseRealms(request.nextUrl.searchParams.get(REALMS_PARAM)), region);
-    const data = where ? await getScopedTaxaSummary(where, region) : getTaxaSummary();
+    const realms = parseRealms(request.nextUrl.searchParams.get(REALMS_PARAM));
+    const where = liveWhere(countries, realms, region);
+    // A realm's % assessed is only for the realm alone: its unassessed species
+    // have no place or region (CoL's environment is all they have).
+    const realmNe = realms.length > 0 && countries.length === 0 && !region ? realms : undefined;
+    const data = where ? await getScopedTaxaSummary(where, region, realmNe) : getTaxaSummary();
     const scoped = where !== null;
     const rowsByGroup = new Map(
       data.map((row) => [row.table1a_taxon_group, row])
@@ -190,6 +199,9 @@ export async function GET(request: NextRequest) {
           .filter(Boolean) as typeof data;
 
         const available = matchedRows.length > 0;
+        const rowRealmNe = realmNe && matchedRows.every((r) => r.realm_ne != null)
+          ? matchedRows.reduce((s, r) => s + (r.realm_ne ?? 0), 0)
+          : undefined;
 
         const totalAssessed = matchedRows.reduce(
           (sum, r) => sum + Number(r.total_assessed ?? 0), 0
@@ -235,6 +247,10 @@ export async function GET(request: NextRequest) {
           gbifByMode: available ? gbifByMode(matchedRows) : undefined,
           colDescribed: available ? colDescribed : undefined,
           colNe: available ? colNe : undefined,
+          // Under a realm alone: its unassessed species there, and what its %
+          // assessed is counted against where one is shown (lib/realms.ts).
+          realmNe: rowRealmNe,
+          realmDescribed: available && realmNe ? realmDescribedFor(realmNe, nodeId, totalAssessed, rowRealmNe) : undefined,
         };
       }),
     ];

@@ -10,6 +10,9 @@
  *
  * Usage: npx tsx scripts/build/check-tree-children.ts [--quick]
  */
+import { realmDescribedFor } from "../../src/lib/realm-percent";
+import { REALMS } from "../../src/lib/realms";
+import { liveWhere } from "../../src/lib/data/scoped-taxa-summary-duckdb";
 import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
@@ -31,8 +34,8 @@ const canon = (v: unknown): unknown =>
 async function main() {
   const quick = process.argv.includes("--quick");
   let checked = 0, failures = 0, missing = 0;
-  for (const root of [...DYNAMIC_DRILLDOWN_ROOTS].sort()) {
-    const file: TreeChildrenFile = JSON.parse(zlib.brotliDecompressSync(fs.readFileSync(path.join(dir, treeChildrenFileName(root)))).toString("utf-8"));
+  for (const realm of [undefined, ...REALMS]) for (const root of [...DYNAMIC_DRILLDOWN_ROOTS].sort()) {
+    const file: TreeChildrenFile = JSON.parse(zlib.brotliDecompressSync(fs.readFileSync(path.join(dir, treeChildrenFileName(root, realm)))).toString("utf-8"));
     const ids = Object.keys(file.children);
     for (const id of ids) {
       for (const child of file.children[id]) {
@@ -44,7 +47,12 @@ async function main() {
       ? [...new Set([root, ...file.children[root].map((c) => c.id).filter((c) => file.children[c]), ...ids.filter((_, i) => i % Math.max(1, Math.floor(ids.length / 15)) === 0)])]
       : ids;
     for (const id of sample) {
-      const live = await getLiveRankChildren(id, nextDynamicRank(id)!);
+      // Under a realm, as the route answers it: the realm's where, its unassessed
+      // species, and the described count its childrenOf adds where a % is shown.
+      const live = realm
+        ? (await getLiveRankChildren(id, nextDynamicRank(id)!, liveWhere([], [realm], null)!, null, [realm]))
+          .map((c) => ({ ...c, realmDescribed: realmDescribedFor([realm], c.id, c.totalAssessed, c.realmNe) }))
+        : await getLiveRankChildren(id, nextDynamicRank(id)!);
       checked++;
       const a = JSON.stringify(canon(live));
       const b = JSON.stringify(canon(file.children[id]));
@@ -57,7 +65,7 @@ async function main() {
         }
       }
     }
-    process.stdout.write(`\r${root.padEnd(28)} ${checked} checked, ${failures} differ   `);
+    process.stdout.write(`\r${(realm ? `${root} (${realm})` : root).padEnd(40)} ${checked} checked, ${failures} differ   `);
   }
   console.log(`\n${checked - failures}/${checked} nodes match; ${missing} expandable children without an entry`);
   process.exit(failures || missing ? 1 : 0);

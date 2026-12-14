@@ -204,7 +204,7 @@ export async function sync(opts: { from?: Stage; skipCompare?: boolean; baseline
     await buildColRevisions({ splitCandidates: T.splitCandidates, species: T.species, link: T.appLink, appTaxa: T.appTaxa }, T.colRevisions);
     await buildSummaries({ assessed: T.assessed, ne: T.ne, species: T.species, link: T.appLink,
       specialistGroupSpecies: T.specialistGroupSpecies },
-      { taxaSummary: T.taxaSummary, countryStats: T.countryStats, realmStats: T.realmStats, table1aChildren: T.table1aChildren, sscChildren: T.sscChildren });
+      { taxaSummary: T.taxaSummary, countryStats: T.countryStats, realmStats: T.realmStats, realmSummary: T.realmSummary, table1aChildren: T.table1aChildren, sscChildren: T.sscChildren });
     // Into the repo, not the sync: the app's client code imports these at build time.
     await buildColTaxonIds({ appTaxa: T.appTaxa });
     await buildColSources({ species: T.species, sources: col.baseSources, checklist: col.checklist.alias });
@@ -244,7 +244,7 @@ export async function sync(opts: { from?: Stage; skipCompare?: boolean; baseline
   // taxonomy tree's summaries, country names). CI has no data and skips them, so
   // this is where they run. The files they read are checked first: a missing one
   // would skip its test, not fail it.
-  for (const f of [T.taxaSummary, T.table1aChildren, T.sscChildren, T.countryStats, T.realmStats, T.colRevisions]) {
+  for (const f of [T.taxaSummary, T.table1aChildren, T.sscChildren, T.countryStats, T.realmStats, T.realmSummary, T.colRevisions]) {
     if (!fs.existsSync(f)) throw new Error(`sync: ${f} was not built`);
   }
   // Piped rather than inherited, so the tests' output reaches sync.log too.

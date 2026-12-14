@@ -25,6 +25,7 @@ import { buildRootChildren } from "../../src/lib/data/tree-children-build";
 import { DYNAMIC_DRILLDOWN_ROOTS } from "../../src/lib/dynamic-taxon";
 import { treeChildrenFileName, type TreeChildrenFile } from "../../src/lib/tree-children/format";
 import { syncPath } from "../../src/lib/data/sync-layout";
+import { REALMS } from "../../src/lib/realms";
 
 const brotli = promisify(zlib.brotliCompress);
 const APP_DIR = path.join(__dirname, "..", "..");
@@ -41,15 +42,19 @@ async function main() {
 
   let nodes = 0;
   let bytes = 0;
-  for (const root of [...DYNAMIC_DRILLDOWN_ROOTS].sort()) {
-    const children = await buildRootChildren(root);
-    nodes += Object.keys(children).length;
-    const file: TreeChildrenFile = { v: 1, sync, root, children };
-    const buf = await brotli(JSON.stringify(file), { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 9, [zlib.constants.BROTLI_PARAM_LGWIN]: 24 } });
-    bytes += buf.length;
-    fs.writeFileSync(path.join(outDir, treeChildrenFileName(root)), buf);
+  // Unscoped, and under each realm alone (the Realm view's drill-down). Two or
+  // more realms at once stay with the live route: their overlap is per species.
+  for (const realm of [undefined, ...REALMS]) {
+    for (const root of [...DYNAMIC_DRILLDOWN_ROOTS].sort()) {
+      const children = await buildRootChildren(root, realm);
+      nodes += Object.keys(children).length;
+      const file: TreeChildrenFile = { v: 1, sync, root, ...(realm ? { realm } : {}), children };
+      const buf = await brotli(JSON.stringify(file), { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 9, [zlib.constants.BROTLI_PARAM_LGWIN]: 24 } });
+      bytes += buf.length;
+      fs.writeFileSync(path.join(outDir, treeChildrenFileName(root, realm)), buf);
+    }
   }
-  console.log(`tree-children: ${DYNAMIC_DRILLDOWN_ROOTS.size} roots, ${nodes.toLocaleString()} expandable nodes, ` +
+  console.log(`tree-children: ${DYNAMIC_DRILLDOWN_ROOTS.size} roots × ${1 + REALMS.length} (unscoped, each realm), ${nodes.toLocaleString()} expandable nodes, ` +
     `${(bytes / 1e6).toFixed(1)}MB brotli in ${((Date.now() - t0) / 1000).toFixed(1)}s → public/prebuilt/${sync}/tree/`);
   process.exit(0); // DuckDB keeps the event loop alive
 }

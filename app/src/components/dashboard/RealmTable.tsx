@@ -1,116 +1,254 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
+import { FaChevronRight, FaInfoCircle } from "react-icons/fa";
 import { REALM_CHIPS, Spinner } from "@/components/dashboard/parts";
-import { getOutdatedBarColor } from "@/components/redlist/TaxaSummary";
-import { REALMS, type Realm } from "@/lib/realms";
+import { getAssessedBarColor, getOutdatedBarColor } from "@/components/redlist/TaxaSummary";
+import { HoverNote } from "@/components/redlist/HoverNote";
+import TaxaIcon from "@/components/TaxaIcon";
+import { REALMS, realmsQs, type Realm } from "@/lib/realms";
 import { fetchJsonOnce } from "@/lib/fetch-once";
+import { findNode, getViewRootForNode, hasChildren } from "@/lib/taxonomy-utils";
+import { isLiveDrilldownNode, nextDynamicRank } from "@/lib/dynamic-taxon";
+import { treeChildrenFromFiles } from "@/lib/tree-children/loader";
+import type { RealmStats } from "@/lib/data/realm-stats";
+import type { NodeSummary } from "@/lib/data/species-store";
 
-type RealmStats = Record<Realm | "all", { species: number; outdated: number }>;
+type RealmRows = Record<Realm, NodeSummary[]>;
 
-// Fetched once per page (and warmed by usePrefetchViews): the rows are global (all assessed species).
-export function loadRealmStats(): Promise<RealmStats> {
-  return fetchJsonOnce<{ stats: RealmStats }>("/api/redlist/realm-stats", "Realm stats").then((data) => data.stats);
+// Fetched once per page (and warmed by usePrefetchViews): the realms' counts and the taxa each opens into.
+export function loadRealmStats(): Promise<{ stats: RealmStats; rows: RealmRows }> {
+  return fetchJsonOnce<{ stats: RealmStats; rows: RealmRows }>("/api/redlist/realm-stats", "Realm stats");
 }
+
+/**
+ * A row's children under one realm: from the pre-built tree files where they
+ * answer, else the route. One with no species there at all is left out, as a
+ * top row is (getRealmRows): a static node is listed whatever its count.
+ */
+async function childrenUnder(realm: Realm, nodeId: string): Promise<NodeSummary[]> {
+  let rows = await treeChildrenFromFiles(nodeId, realm);
+  if (!rows) {
+    const res = await fetch(`/api/redlist/taxa-subgroups?nodeId=${encodeURIComponent(nodeId)}&${realmsQs([realm])}`);
+    if (!res.ok) throw new Error(`taxa-subgroups ${res.status}`);
+    rows = ((await res.json()) as { subgroups: NodeSummary[] }).subgroups;
+  }
+  return rows.filter((r) => r.totalAssessed > 0 || (r.realmNe ?? 0) > 0);
+}
+
+const isExpandable = (id: string) => hasChildren(id) || (isLiveDrilldownNode(id) && nextDynamicRank(id) !== null);
+
+export const REALM_TREE_NOTE =
+  "Assessed species by IUCN's realm, unassessed by the Catalogue of Life's.";
 
 // The taxa table's header style (TaxaSummary's centeredThClasses), so the two tables read as one page.
 const TH = "px-3 sm:px-4 py-2.5 text-sm font-bold text-zinc-600 dark:text-zinc-300";
+const NUM = "text-sm md:text-base tabular-nums text-zinc-700 dark:text-zinc-300";
+// The name column stays put as the numbers scroll (TaxaSummary's stickyClasses), on its row's colour.
+const STICKY = "sticky left-0 z-10 bg-inherit";
+
+/** A count not given (a realm's own described total): a muted dash, so the cell reads as "not counted", not missing. */
+const NotGiven = () => <span className="text-zinc-300 dark:text-zinc-600" aria-label="not given">—</span>;
 
 /**
- * The Realm view's chooser: assessed species and how many need updating, on
- * land, in freshwater and in the sea. A row picks its realm (the systems=
- * filter), and the view then shows it as a chip over that realm's taxa
- * table (RealmChips), so this table is only ever shown with nothing picked.
- * Two realms together are picked with Cmd/Ctrl-click in the breadcrumb's realm
- * picker or on the Realm filter card. The realms overlap (a species can live
- * in two), so the rows don't sum to all species.
+ * A count with its bar and %, the bar's space kept (invisible) when there is
+ * no % so the counts line up.
  */
-export function RealmTable({ onChange }: {
-  onChange: (next: Set<Realm>) => void;
-}) {
-  const [stats, setStats] = useState<RealmStats | null>(null);
-  const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    if (stats || failed) return;
-    let live = true;
-    loadRealmStats().then((s) => { if (live) setStats(s); }, () => { if (live) setFailed(true); });
-    return () => { live = false; };
-  }, [stats, failed]);
-
+function CountBar({ count, pct, color }: { count: number; pct: number | null; color: string }) {
   return (
-    <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl overflow-x-auto">
-      <table className="w-full">
-        <thead className="bg-zinc-50 dark:bg-zinc-800/50 border-b border-zinc-200 dark:border-zinc-800">
-          <tr>
-            <th className={`${TH} text-left`}>Realm</th>
-            <th className={`${TH} text-right`}># Red List Assessed</th>
-            <th className={`${TH} text-right whitespace-nowrap`}># Needs Updating<span className="max-sm:hidden"> (10+ yrs old)</span></th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
-          {failed ? (
-            <tr><td colSpan={3} className="px-4 py-6 text-center text-sm text-zinc-600 dark:text-zinc-400" role="alert">
-              The realms failed to load.{" "}
-              <button type="button" onClick={() => setFailed(false)} className="underline decoration-dotted hover:text-zinc-900 dark:hover:text-zinc-100">Try again</button>
-            </td></tr>
-          ) : !stats ? (
-            <tr><td colSpan={3} className="py-8"><div className="flex justify-center"><Spinner className="h-6 w-6" /></div></td></tr>
-          ) : REALM_CHIPS.map(({ value: realm, icon: Icon, badge }) => {
-            const { species, outdated } = stats[realm];
-            const pct = species > 0 ? (outdated / species) * 100 : 0;
-            return (
-              <tr key={realm}
-                onClick={() => onChange(new Set([realm as Realm]))}
-                title={`${realm} species by taxon`}
-                className="cursor-pointer transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-800/50">
-                <td className="px-3 sm:px-4 py-2.5">
-                  <span className="inline-flex items-center gap-2 text-sm md:text-base text-zinc-900 dark:text-zinc-100">
-                    {/* The realm's icon on its colour, as on its More Filters chip. */}
-                    <span className={`inline-flex items-center justify-center w-6 h-6 rounded-full ${badge}`}><Icon aria-hidden className="w-3.5 h-3.5" /></span>
-                    <span>{realm}</span>
-                  </span>
-                </td>
-                <td className="px-3 sm:px-4 py-2.5 text-right text-sm md:text-base tabular-nums text-zinc-700 dark:text-zinc-300">{species.toLocaleString()}</td>
-                <td className="px-3 sm:px-4 py-2.5">
-                  <div className="flex items-center justify-end gap-2">
-                    <span className="text-sm md:text-base tabular-nums text-zinc-700 dark:text-zinc-300">{outdated.toLocaleString()}</span>
-                    <div className="w-20 h-2 rounded-full bg-zinc-200 dark:bg-zinc-700 overflow-hidden flex-shrink-0">
-                      <div className="h-full rounded-full" style={{ width: `${Math.min(100, pct)}%`, backgroundColor: getOutdatedBarColor(pct) }} />
-                    </div>
-                    <span className="text-sm md:text-base text-zinc-700 dark:text-zinc-300 tabular-nums w-12 text-right flex-shrink-0">{pct.toFixed(1)}%</span>
-                  </div>
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+    <div className="flex items-center justify-end gap-1 sm:gap-2">
+      <span className={NUM}>{count.toLocaleString()}</span>
+      <div className={`w-8 sm:w-20 h-2 rounded-full bg-zinc-200 dark:bg-zinc-700 overflow-hidden flex-shrink-0 ${pct == null ? "invisible" : ""}`}>
+        <div className="h-full rounded-full" style={{ width: `${Math.min(100, pct ?? 0)}%`, backgroundColor: color }} />
+      </div>
+      <span className={`${NUM} w-12 sm:w-14 text-right flex-shrink-0`}>{pct == null ? "" : `${pct.toFixed(1)}%`}</span>
     </div>
   );
 }
 
 /**
- * The Realm view once a realm is picked: the realm as a chip above its taxa
- * table, whose All Species row then holds the realm's own numbers (the realm
- * table's row, said twice). × drops it, back to the realm table, as a picked
- * country's chip does on the Country view.
+ * The Realm view: assessed species and how many need updating, on land, in
+ * freshwater and in the sea, each realm opening (the row) into its taxa
+ * (lib/realm-percent.ts's REALM_VIEW_ROWS), each with its described species
+ * there, its assessed ones and the %: freshwater fishes, molluscs and
+ * crustaceans, marine fishes and invertebrates. Land has none. A realm's own
+ * row has a dash for described and no %: Marine's would be mostly its
+ * invertebrates'.
+ * A realm is open while it is picked (systems=), so a link or Back opens it
+ * again; a taxon's chevron goes on down its tree, and the row opens the taxon
+ * under the realm (onOpen), as a realm's own row opens its All Species page
+ * (its chevron opens its taxa; land's has none). The realms overlap (a species can live in two), so
+ * their rows don't sum to all species.
  */
-export function RealmChips({ selected, onChange }: {
+export function RealmTable({ selected, onSelectedChange, onOpen }: {
   selected: ReadonlySet<string>;
-  onChange: (next: Set<Realm>) => void;
+  onSelectedChange: (next: Set<Realm>) => void;
+  /** Opens a taxon under the realm, or (nodeId null) the realm's species. */
+  onOpen: (realm: Realm, nodeId: string | null) => void;
 }) {
-  const picked = REALM_CHIPS.filter(({ value }) => selected.has(value));
+  const [data, setData] = useState<{ stats: RealmStats; rows: RealmRows } | null>(null);
+  // On a phone the table opens scrolled to # Red List Assessed beside the
+  // names, as the Taxa view's does (TaxaSummary's autoScroll).
+  const scrollRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el || !data || window.innerWidth >= 768) return;
+    requestAnimationFrame(() => {
+      const nameTh = el.querySelector("thead th:nth-child(1)") as HTMLElement | null;
+      const assessedTh = el.querySelector('thead th[data-col="assessed"]') as HTMLElement | null;
+      if (nameTh && assessedTh) el.scrollLeft = Math.max(0, assessedTh.offsetLeft - nameTh.offsetWidth);
+    });
+  }, [data]);
+  const [failed, setFailed] = useState(false);
+  // A taxon row's children, per realm (`${realm}|${id}`): loaded once, opened and closed locally.
+  const [kids, setKids] = useState<Record<string, NodeSummary[] | "loading" | "failed">>({});
+  const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
+  useEffect(() => {
+    if (data || failed) return;
+    let live = true;
+    loadRealmStats().then((d) => { if (live) setData(d); }, () => { if (live) setFailed(true); });
+    return () => { live = false; };
+  }, [data, failed]);
+
+  const toggleRealm = (realm: Realm) =>
+    onSelectedChange(new Set(REALMS.filter((r) => (r === realm ? !selected.has(r) : selected.has(r)))));
+
+  const toggleTaxon = (realm: Realm, id: string) => {
+    const key = `${realm}|${id}`;
+    setOpen((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key); else next.add(key);
+      return next;
+    });
+    const loaded = kids[key];
+    if (loaded && loaded !== "failed") return;
+    setKids((prev) => ({ ...prev, [key]: "loading" }));
+    childrenUnder(realm, id).then(
+      (rows) => setKids((prev) => ({ ...prev, [key]: rows })),
+      () => setKids((prev) => ({ ...prev, [key]: "failed" })),
+    );
+  };
+
+  const retry = (realm: Realm, id: string) => {
+    const key = `${realm}|${id}`;
+    setKids((prev) => ({ ...prev, [key]: "loading" }));
+    childrenUnder(realm, id).then(
+      (rows) => setKids((prev) => ({ ...prev, [key]: rows })),
+      () => setKids((prev) => ({ ...prev, [key]: "failed" })),
+    );
+  };
+
+  const taxonRows = (realm: Realm, rows: NodeSummary[], depth: number): React.ReactNode[] => rows.flatMap((row) => {
+    const key = `${realm}|${row.id}`;
+    const expandable = isExpandable(row.id);
+    const isOpen = open.has(key);
+    const children = kids[key];
+    const color = findNode(getViewRootForNode(row.id) ?? row.id)?.color;
+    const assessedPct = row.realmDescribed ? (row.totalAssessed / row.realmDescribed) * 100 : null;
+    const outdatedPct = row.totalAssessed > 0 ? (row.outdated / row.totalAssessed) * 100 : 0;
+    // A rem a level, half that on a phone, where the pinned names column must leave the counts room.
+    const indent = { "--depth": depth } as React.CSSProperties;
+    const out: React.ReactNode[] = [
+      <tr key={key} onClick={() => onOpen(realm, row.id)} title={`${row.name}: ${realm.toLowerCase()} species`}
+        className="cursor-pointer transition-colors bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-800">
+        <td className={`px-3 sm:px-4 py-2 ${STICKY} pl-[calc(0.75rem+var(--depth)*0.5rem)] sm:pl-[calc(1rem+var(--depth)*1rem)]`} style={indent}>
+          <span className="flex items-center gap-2">
+            {expandable ? (
+              <button type="button" aria-expanded={isOpen} aria-label={`${isOpen ? "Close" : "Open"} ${row.name}`}
+                onClick={(e) => { e.stopPropagation(); toggleTaxon(realm, row.id); }}
+                className="p-1 -m-1 rounded text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100 dark:hover:text-zinc-200 dark:hover:bg-zinc-800">
+                <FaChevronRight size={10} className={`transition-transform ${isOpen ? "rotate-90" : ""}`} />
+              </button>
+            ) : <span className="w-2.5 shrink-0" aria-hidden />}
+            <TaxaIcon taxonId={row.id} size={depth === 1 ? 20 : 16} className="flex-shrink-0" style={{ color }} />
+            <span className={`${depth === 1 ? "text-sm md:text-base" : "text-sm"} text-zinc-900 dark:text-zinc-100 leading-snug max-sm:max-w-[8.5rem]`}>{row.name}</span>
+          </span>
+        </td>
+        <td className={`px-3 sm:px-4 py-2 text-right ${NUM}`}>{row.realmDescribed != null ? row.realmDescribed.toLocaleString() : <NotGiven />}</td>
+        <td className="px-3 sm:px-4 py-2">
+          <CountBar count={row.totalAssessed} pct={assessedPct} color={getAssessedBarColor(assessedPct ?? 0)} />
+        </td>
+        <td className="px-3 sm:px-4 py-2">
+          <CountBar count={row.outdated} pct={outdatedPct} color={getOutdatedBarColor(outdatedPct)} />
+        </td>
+      </tr>,
+    ];
+    if (isOpen) {
+      if (children === "loading" || children === undefined) {
+        out.push(<tr key={`${key}|loading`}><td colSpan={4} className="py-3"><div className="flex justify-center"><Spinner className="h-4 w-4" /></div></td></tr>);
+      } else if (children === "failed") {
+        out.push(<tr key={`${key}|failed`}><td colSpan={4} className="px-4 py-2 text-sm text-zinc-600 dark:text-zinc-400" role="alert" style={{ paddingLeft: `${2 + depth}rem` }}>
+          This taxon&apos;s groups failed to load.{" "}
+          <button type="button" onClick={() => retry(realm, row.id)}
+            className="underline decoration-dotted hover:text-zinc-900 dark:hover:text-zinc-100">Try again</button>
+        </td></tr>);
+      } else {
+        out.push(...taxonRows(realm, children, depth + 1));
+      }
+    }
+    return out;
+  });
+
   return (
-    <div role="group" aria-label="Picked realms" className="flex flex-wrap items-center gap-1">
-      {picked.map(({ value: realm, icon: Icon, badge }) => (
-        <button key={realm} type="button" title={`Remove ${realm}: back to every realm`}
-          onClick={() => onChange(new Set(REALMS.filter((r) => selected.has(r) && r !== realm)))}
-          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-zinc-100 dark:bg-zinc-800 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:opacity-80">
-          <span aria-hidden className={`inline-flex items-center justify-center w-3.5 h-3.5 rounded-full ${badge}`}><Icon className="w-2.5 h-2.5" /></span>
-          <span>{realm}</span>
-          <span aria-hidden>×</span>
-        </button>
-      ))}
+    <div ref={scrollRef} className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl overflow-x-auto">
+      <table className="w-full">
+        <thead className="bg-zinc-50 dark:bg-zinc-800/50 border-b border-zinc-200 dark:border-zinc-800">
+          <tr>
+            <th className={`${TH} text-left sticky left-0 z-10 bg-zinc-50 dark:bg-zinc-800`}>Realm</th>
+            <th className={`${TH} text-center whitespace-nowrap w-0`}>
+              <span className="inline-flex items-center gap-1">
+                # Described Species
+                <HoverNote note={REALM_TREE_NOTE}>
+                  <FaInfoCircle size={11} className="text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300" />
+                </HoverNote>
+              </span>
+            </th>
+            <th data-col="assessed" className={`${TH} text-center whitespace-nowrap w-0`}># Red List Assessed</th>
+            <th className={`${TH} text-center whitespace-nowrap w-0`}># Needs Updating<span className="max-sm:hidden"> (10+ yrs old)</span></th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
+          {failed ? (
+            <tr><td colSpan={4} className="px-4 py-6 text-center text-sm text-zinc-600 dark:text-zinc-400" role="alert">
+              The realms failed to load.{" "}
+              <button type="button" onClick={() => setFailed(false)} className="underline decoration-dotted hover:text-zinc-900 dark:hover:text-zinc-100">Try again</button>
+            </td></tr>
+          ) : !data ? (
+            <tr><td colSpan={4} className="py-8"><div className="flex justify-center"><Spinner className="h-6 w-6" /></div></td></tr>
+          ) : REALM_CHIPS.map(({ value: realm, icon: Icon, badge }) => {
+            const { species, outdated } = data.stats[realm];
+            const pct = species > 0 ? (outdated / species) * 100 : 0;
+            const rows = data.rows[realm] ?? [];
+            const opens = rows.length > 0;
+            const isOpen = opens && selected.has(realm);
+            return (
+              <Fragment key={realm}>
+                <tr onClick={() => onOpen(realm, null)} title={`${realm} species`}
+                  className="cursor-pointer transition-colors bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-800">
+                  <td className={`px-3 sm:px-4 py-2.5 ${STICKY}`}>
+                    <span className="flex items-center gap-2 text-sm md:text-base font-medium text-zinc-900 dark:text-zinc-100">
+                      {opens ? (
+                        <button type="button" aria-expanded={isOpen} aria-label={`${isOpen ? "Close" : "Open"} ${realm}`}
+                          onClick={(e) => { e.stopPropagation(); toggleRealm(realm); }}
+                          className="p-1 -m-1 rounded text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100 dark:hover:text-zinc-200 dark:hover:bg-zinc-800">
+                          <FaChevronRight size={10} className={`transition-transform ${isOpen ? "rotate-90" : ""}`} />
+                        </button>
+                      ) : <span className="w-2.5 shrink-0" aria-hidden />}
+                      {/* The realm's icon on its colour, as on its More Filters chip. */}
+                      <span className={`inline-flex items-center justify-center w-6 h-6 rounded-full ${badge}`}><Icon aria-hidden className="w-3.5 h-3.5" /></span>
+                      <span>{realm}</span>
+                    </span>
+                  </td>
+                  <td className={`px-3 sm:px-4 py-2.5 text-right ${NUM}`}><NotGiven /></td>
+                  <td className="px-3 sm:px-4 py-2.5"><CountBar count={species} pct={null} color="" /></td>
+                  <td className="px-3 sm:px-4 py-2.5"><CountBar count={outdated} pct={pct} color={getOutdatedBarColor(pct)} /></td>
+                </tr>
+                {isOpen && taxonRows(realm, rows, 1)}
+              </Fragment>
+            );
+          })}
+        </tbody>
+      </table>
     </div>
   );
 }

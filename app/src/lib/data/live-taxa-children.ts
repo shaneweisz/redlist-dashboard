@@ -18,6 +18,8 @@
  * with no valid live value yet, rather than omitting them (NodeSummary requires
  * numbers).
  */
+import { realmUnassessedCounts } from "./scoped-taxa-summary-duckdb";
+import type { Realm } from "@/lib/realms";
 import { getConn, parquetUri, ensureNeHelpers, assessedSource } from "./species-duckdb";
 import { outdatedSql } from "./scoped-taxa-summary-duckdb";
 import { ensureVernacularNamesLoaded } from "./vernacular-names";
@@ -83,6 +85,8 @@ export async function getLiveRankChildren(
   extraWhere?: string,
   /** A region scope (lib/region-scope.ts): pass extraWhere too ("TRUE"), so the global CoL counts are left out. */
   region?: string | null,
+  /** Under a realm alone: also count each child's unassessed species there (realmUnassessedCounts). */
+  realmNe?: readonly Realm[],
 ): Promise<NodeSummary[]> {
   const parentFilter = isDynamicNodeId(parentId) ? dynamicNodeFilter(parentId) : NODE_INDEX.get(parentId)?.filter;
   if (!parentFilter) return [];
@@ -132,15 +136,19 @@ export async function getLiveRankChildren(
     }
   }
 
+  const realmUnassessed = realmNe ? await realmUnassessedCounts(realmNe, rankCol, parentWhere) : null;
+
   const parsed = isDynamicNodeId(parentId) ? parseDynamicNodeId(parentId) : null;
   const rootId = parsed ? parsed.rootId : parentId;
   const parentSegments = parsed ? parsed.segments : [];
 
   const out: NodeSummary[] = [];
-  for (const value of new Set([...byValue.keys(), ...colByValue.keys()])) {
+  // Under a realm a child can be all unassessed there (Copepoda in the sea):
+  // its values come from the realm's unassessed counts too, or it is lost.
+  for (const value of new Set([...byValue.keys(), ...colByValue.keys(), ...(realmUnassessed?.keys() ?? [])])) {
     const acc = byValue.get(value) ?? { totalAssessed: 0, outdated: 0, byCategory: {} };
     const col = colByValue.get(value);
-    if (isEmptyLiveBucket(acc.totalAssessed, col?.colDescribed)) continue;
+    if (isEmptyLiveBucket(acc.totalAssessed, col?.colDescribed) && !(realmUnassessed?.get(value))) continue;
     const childId = buildDynamicNodeId(rootId, [...parentSegments, { rank: nextRank, value }]);
     out.push({
       id: childId,
@@ -152,6 +160,7 @@ export async function getLiveRankChildren(
       byCategory: acc.byCategory,
       colDescribed: col?.colDescribed,
       colNe: col?.colNe,
+      realmNe: realmUnassessed ? realmUnassessed.get(value) ?? 0 : undefined,
     });
   }
   out.sort((a, b) => b.totalAssessed - a.totalAssessed || a.name.localeCompare(b.name));
