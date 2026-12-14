@@ -445,6 +445,8 @@ export interface NearbySpecies {
   /** Their English names, where there are any ("Perching birds", "Starlings"). */
   order_common?: string | null;
   family_common?: string | null;
+  /** A plant: whether its assessment's growth forms include a tree; null when unassessed. Absent for animals. */
+  tree?: boolean | null;
   threat_codes: string[];
   /** Year of the assessment, not of its publication. */
   assessment_year: number | null;
@@ -485,6 +487,7 @@ export const NEARBY_CHECKLIST_FIELDS = [
   "family",
   "order_common",
   "family_common",
+  "tree",
 ] as const satisfies readonly (keyof NearbySpecies)[];
 export type NearbyChecklistSpecies = Pick<NearbySpecies, (typeof NEARBY_CHECKLIST_FIELDS)[number]>;
 

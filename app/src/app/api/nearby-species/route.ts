@@ -23,7 +23,8 @@ import { CACHE_1H } from "@/lib/cache-headers";
 import { gbifJson } from "@/lib/gbif-fetch";
 import { normalizeCategory } from "@/config/taxa";
 import { threatTags } from "@/lib/mapping/nearby-threats";
-import { getAssessedByGbifKeys, getHigherTaxonNames, getUnassessedByGbifKeys } from "@/lib/data/species-duckdb";
+import { getAssessedByGbifKeys, getHigherTaxonNames, getTreeGenera, getUnassessedByGbifKeys } from "@/lib/data/species-duckdb";
+import { topLevelGroupOf } from "@/lib/mapping/explore-species";
 import { creditToOwners, ownersOfSpeciesKeys } from "@/lib/data/occurrence-taxa";
 import { isPolygonWkt, GBIF_URL_BUDGET } from "@/lib/mapping/gbif-geometry";
 import {
@@ -154,8 +155,9 @@ export async function GET(request: NextRequest) {
           scope !== "threatened" ||
           (NEARBY_CATEGORIES as readonly string[]).includes(normalizeCategory(a.category))
       )
-      .map((a) => ({
+      .map(({ growth_forms, ...a }) => ({
         ...a,
+        ...plantForm(a.taxon_group, growth_forms),
         records: byKey.get(a.gbif_species_key) ?? 0,
         threat_tags: threatTags(a.threat_codes),
       }));
@@ -164,6 +166,14 @@ export async function GET(request: NextRequest) {
     // facet returns. Only fetched for the scope that asks for them — the other
     // two are defined by having an assessment, so a second parquet scan would
     // be a scan whose every row is then discarded.
+    // For calling an unassessed plant a tree by its genus; without it, it's not known.
+    const treeGenera =
+      scope === "all" || scope === "unassessed"
+        ? await getTreeGenera().catch((error) => {
+            reportDegraded("nearby-species tree genera", error);
+            return null;
+          })
+        : null;
     const unassessed: NearbySpecies[] =
       scope === "all" || scope === "unassessed"
         ? (
@@ -172,6 +182,7 @@ export async function GET(request: NextRequest) {
             )
           ).map((u) => ({
             ...u,
+            ...plantForm(u.taxon_group, null, treeGenera?.has(genusOf(u.scientific_name))),
             category: "NE",
             criteria: null,
             threat_codes: [],
@@ -251,3 +262,20 @@ function categoryRank(category: string): number {
   const i = CATEGORY_ORDER.indexOf(normalizeCategory(category));
   return i === -1 ? CATEGORY_ORDER.length : i;
 }
+
+/**
+ * Whether a plant grows as a tree, for a checklist's Trees chip: from its
+ * assessment's growth forms ("Tree - large", "Succulent - tree"), which the
+ * Global Tree Assessment filled in for nearly every tree there is. A plant with
+ * no assessment is a tree when its genus is all trees (getTreeGenera: London
+ * plane, the hybrid limes), and otherwise null — not known, not "not a tree".
+ * Nothing for an animal.
+ */
+function plantForm(taxonGroup: string, growthForms: string[] | null, treeGenus?: boolean): { tree?: boolean | null } {
+  if (topLevelGroupOf(taxonGroup) !== "plantae") return {};
+  if (growthForms) return { tree: growthForms.some((f) => /\btree\b/i.test(f)) };
+  return { tree: treeGenus ? true : null };
+}
+
+/** "platanus" from "Platanus × hispanica". */
+const genusOf = (name: string) => name.split(" ")[0].toLowerCase();

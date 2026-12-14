@@ -1068,6 +1068,46 @@ export function getHigherTaxonNames(): Promise<Record<string, string>> {
   return higherNamesPromise;
 }
 
+/**
+ * The plant genera that are trees through and through, for calling a plant
+ * nobody has assessed a tree (the nearby route's Trees chip): at least five
+ * species assessed, and 90% or more of them trees that the assessment never
+ * calls a shrub, herb, vine or the like (Platanus, Populus, Tilia, Quercus is not:
+ * it has shrub oaks).
+ *
+ * Strict on purpose. The Global Tree Assessment assessed the tree species of
+ * mixed genera and left the rest, so an unassessed Viburnum or Arctostaphylos
+ * is most likely the shrub, and a looser rule ("most assessed congeners are
+ * trees") called privet, bearberry and hydrangea trees. This one picks up the
+ * hybrids and crops the assessments miss — London plane, the hybrid poplars and
+ * limes, jackfruit, loquat — with few shrubs among them.
+ *
+ * One scan of the assessed parquet per warm container; forgotten on failure.
+ */
+let treeGeneraPromise: Promise<Set<string>> | null = null;
+export function getTreeGenera(): Promise<Set<string>> {
+  if (!treeGeneraPromise) {
+    treeGeneraPromise = (async () => {
+      const conn = await getConn();
+      const rows = (
+        await conn.runAndReadAll(`
+          WITH a AS (
+            SELECT lower(split_part(scientific_name, ' ', 1)) AS genus,
+                   regexp_matches(coalesce(growth_forms, ''), '(?i)\\btree\\b')
+                     AND NOT regexp_matches(coalesce(growth_forms, ''), '(?i)shrub|forb|herb|vine|graminoid|epiphyte|geophyte|annual|succulent - (shrub|annual)') AS tree
+            FROM '${parquetUri("assessed.parquet")}'
+            WHERE taxon_group IN ('flowering_plants', 'gymnosperms'))
+          SELECT genus FROM a GROUP BY genus HAVING count(*) >= 5 AND avg(tree::INT) >= 0.9`)
+      ).getRowObjects();
+      return new Set(rows.map((r) => String(r.genus)));
+    })().catch((e) => {
+      treeGeneraPromise = null;
+      throw e;
+    });
+  }
+  return treeGeneraPromise;
+}
+
 export async function getAssessedByGbifKeys(keys: readonly string[]): Promise<
   {
     gbif_species_key: string;
@@ -1087,6 +1127,8 @@ export async function getAssessedByGbifKeys(keys: readonly string[]): Promise<
     assessment_id: number | null;
     sis_taxon_id: number | null;
     dashboard_row_key: SpeciesRowKey | null;
+    /** Its growth forms ("Tree - large"), for plants; empty for animals. */
+    growth_forms: string[];
   }[]
 > {
   if (!keys.length) return [];
@@ -1095,7 +1137,7 @@ export async function getAssessedByGbifKeys(keys: readonly string[]): Promise<
   const rows = (
     await conn.runAndReadAll(`
       SELECT id, gbif_species_key, scientific_name, common_name, taxon_group,
-             class_name, order_name, family, iucn_category AS category, criteria, threat_codes,
+             class_name, order_name, family, iucn_category AS category, criteria, threat_codes, growth_forms,
              assessment_id, CAST(assessment_date AS VARCHAR) AS assessment_date
       FROM '${parquetUri("assessed.parquet")}'
       WHERE gbif_species_key IN (${list})`)
@@ -1122,6 +1164,7 @@ export async function getAssessedByGbifKeys(keys: readonly string[]): Promise<
       // Assessed rows always have a SIS id, so the col_id half of a row key is
       // never needed here — which is what keeps this to a single scan.
       dashboard_row_key: speciesRowKey({ sis_taxon_id: sisTaxonId, col_id: null }),
+      growth_forms: splitList(r.growth_forms),
     };
   });
 }

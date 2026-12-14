@@ -13,11 +13,16 @@ import { goHome } from "@/lib/dashboard/go-home";
  *  linked from its footer: home, where you are (in a taxon's panes, the
  *  taxonomy; on a page of its own, its name),
  *  and the page's own controls. (The filters in force are in the species
- *  pane's header: they are what its list is.) */
-export function PanesBar({ nav = <TaxonBreadcrumb />, sticky = false }: { nav?: ReactNode; sticky?: boolean } = {}) {
+ *  pane's header: they are what its list is.)
+ *
+ *  `search` off for a page with a search of its own about something else —
+ *  the checklist's for species in it, the nearby map's for a place — where a
+ *  second box looking up any species anywhere is one too many, and on a
+ *  phone takes a row from the page. */
+export function PanesBar({ nav = <TaxonBreadcrumb />, sticky = false, search = true }: { nav?: ReactNode; sticky?: boolean; search?: boolean } = {}) {
   const brand = useBrand();
   return (
-    <header className={`shrink-0 ${sticky ? "sticky top-0" : "relative"} z-40 flex max-sm:flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2 bg-white dark:bg-zinc-900 border-b border-zinc-200 dark:border-zinc-800`}>
+    <header className={`shrink-0 ${sticky ? "sticky top-0" : "relative"} z-40 flex ${search ? "max-sm:flex-wrap" : ""} items-center gap-x-3 gap-y-2 px-4 py-2 bg-white dark:bg-zinc-900 border-b border-zinc-200 dark:border-zinc-800`}>
       <button type="button" onClick={goHome} title="Back to home"
         className="flex items-center gap-1.5 shrink-0 hover:opacity-80 transition-opacity">
         {brand.showGlobe && <FaGlobeAmericas className="text-xl text-emerald-600 dark:text-emerald-400" aria-hidden="true" />}
@@ -28,9 +33,9 @@ export function PanesBar({ nav = <TaxonBreadcrumb />, sticky = false }: { nav?: 
           longest names people type (~27 characters) and no more, since it is
           a shortcut beside the page rather than the page's main job;
           on one line from sm up, never below 16rem. On a phone it has a row
-          of its own. */}
-      <div className="ml-auto flex-1 min-w-0 sm:min-w-[16rem] flex items-center justify-end gap-3 max-sm:basis-full">
-        <div className="flex-1 min-w-0 sm:max-w-[28rem]"><SpeciesSearchBar /></div>
+          of its own; without it the bar is one row, the page's name cut short to fit. */}
+      <div className={`ml-auto flex items-center justify-end gap-3 ${search ? "flex-1 min-w-0 sm:min-w-[16rem] max-sm:basis-full" : "shrink-0"}`}>
+        {search && <div className="flex-1 min-w-0 sm:max-w-[28rem]"><SpeciesSearchBar /></div>}
         <ThemeToggle />
         <AuthStatus />
       </div>

@@ -34,6 +34,7 @@ import { Title } from "./Title";
 import { YourChecklists } from "./YourChecklists";
 import { Spinner, now, pill, recordKey } from "./controls";
 import { Chip, Segmented } from "@/components/FilterControls";
+import { kindById, kindCounts, lacksGrowthForm } from "@/lib/checklist/kinds";
 
 /** How many of a search's matches from the wider circle are drawn under the list. */
 const SEARCHED_EXTRAS_MAX = 30;
@@ -86,12 +87,15 @@ const slim = (s: NearbyChecklistSpecies): ChecklistSpecies => ({
   family: capitalised(s.family),
   orderCommon: s.order_common,
   familyCommon: s.family_common,
+  tree: s.tree,
 });
 
 /** "passeriformes" as it's written: the data keeps ranks in lower case. */
 function capitalised(rank?: string | null): string | null {
   return rank ? rank.charAt(0).toUpperCase() + rank.slice(1) : null;
 }
+
+const isPlant = (s: ChecklistSpecies) => topLevelGroupOf(s.taxonGroup) === "plantae";
 
 /** Where a species stands on the Red List, as the list can be narrowed to. */
 type Standing = "threatened" | "unevaluated";
@@ -241,6 +245,12 @@ function ChecklistPage({
   const [grouping, setGrouping] = useState<ChecklistGrouping>("none");
   // A list kept before order and family were carried is fetched again to be grouped by them.
   const needsTaxonomy = (grouping === "order" || grouping === "family") && !!list.expected && lacksTaxonomy(list.expected);
+  // The broad group chosen (the Birds chip), and a kind inside it (Owls).
+  const [group, setGroup] = useState<string | null>(null);
+  const [kindId, setKindId] = useState<string | null>(null);
+  const kind = kindById(kindId);
+  // Likewise one kept before trees were marked, once Plants is chosen: its Trees chip would find none.
+  const needsGrowth = group === "plantae" && !!list.expected && lacksGrowthForm(list.expected, isPlant);
   const fetched = useNearbySpeciesResult({
     lat: place.lat,
     lng: place.lng,
@@ -249,16 +259,23 @@ function ChecklistPage({
     scope: place.scope,
     full: true,
     // Not until it's known the list isn't kept on this phone already.
-    enabled: store !== "checking" && (!list.expected || needsTaxonomy),
+    enabled: store !== "checking" && (!list.expected || needsTaxonomy || needsGrowth),
   });
   const fetchedSlim = useMemo(() => fetched.result?.species.map(slim) ?? null, [fetched.result]);
   const expected = useMemo(() => {
-    if (!list.expected || !fetchedSlim || !lacksTaxonomy(list.expected)) return list.expected ?? fetchedSlim;
-    // The kept list, with order and family (and their names) from the fresh one; its counts stay as they were kept.
+    const taxonomy = !!list.expected && lacksTaxonomy(list.expected);
+    const growth = !!list.expected && lacksGrowthForm(list.expected, isPlant);
+    if (!list.expected || !fetchedSlim || (!taxonomy && !growth)) return list.expected ?? fetchedSlim;
+    // The kept list, with what it lacks (order and family and their names, trees) from the
+    // fresh one; its counts stay as they were kept.
     const fresh = new Map(fetchedSlim.map((s) => [s.key, s]));
     return list.expected.map((s) => {
       const f = fresh.get(s.key);
-      return { ...s, order: f?.order ?? null, family: f?.family ?? null, orderCommon: f?.orderCommon, familyCommon: f?.familyCommon };
+      return {
+        ...s,
+        ...(taxonomy && { order: f?.order ?? null, family: f?.family ?? null, orderCommon: f?.orderCommon, familyCommon: f?.familyCommon }),
+        ...(growth && isPlant(s) && { tree: f?.tree ?? null }),
+      };
     });
   }, [list.expected, fetchedSlim]);
   const truncated = list.expected ? list.truncated : (fetched.result?.truncated ?? false);
@@ -397,7 +414,6 @@ function ChecklistPage({
 
   const [show, setShow] = useState<"all" | "unseen" | "seen">("all");
   const [sort, setSort] = useState<ChecklistSort>("records");
-  const [group, setGroup] = useState<string | null>(null);
   const [standing, setStanding] = useState<Standing | null>(null);
   const [arranging, setArranging] = useState(false);
 
@@ -421,6 +437,14 @@ function ChecklistPage({
   const areaWords = widerOn ? `within ${WIDER_KM} km` : hereWords;
 
   const groups = useMemo(() => topLevelGroupCounts(listed.map((s) => s.taxonGroup)), [listed]);
+  /** The chosen group's own species, and the kinds among them worth a chip. */
+  const inGroup = useMemo(() => (group ? listed.filter((s) => topLevelGroupOf(s.taxonGroup) === group) : listed), [listed, group]);
+  const kinds = useMemo(() => (group ? kindCounts(group, inGroup) : []), [group, inGroup]);
+  /** Chooses a broad group, or puts it down: a kind inside the last one goes with it. */
+  const chooseGroup = (g: string | null) => {
+    setGroup(g);
+    setKindId(null);
+  };
 
   /** How many of each standing; a chip only where it narrows the list. */
   const standings = useMemo(() => {
@@ -437,14 +461,15 @@ function ChecklistPage({
 
   const groupTest =
     group || standing
-      ? (s: ChecklistSpecies) => (!group || topLevelGroupOf(s.taxonGroup) === group) && (!standing || standingOf(s) === standing)
+      ? (s: ChecklistSpecies) =>
+          (!group || topLevelGroupOf(s.taxonGroup) === group) && (!kind || kind.test(s)) && (!standing || standingOf(s) === standing)
       : undefined;
   /** The rows of the list: at 100 km the extras in among the rest, all by their 100 km counts. */
   const rows = useMemo(
     () => checklistRows(listed, list.seen, { query, show, sort, group: groupTest }),
-    // groupTest is group and standing, as a function.
+    // groupTest is group, kind and standing, as a function.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [listed, list.seen, query, show, sort, group, standing],
+    [listed, list.seen, query, show, sort, group, kind, standing],
   );
   /** The rows in headed sections, when grouped; for print, by broad group when they aren't. */
   const sectionsBy = (by: Exclude<ChecklistGrouping, "none">) =>
@@ -480,7 +505,7 @@ function ChecklistPage({
         ? []
         : checklistRows(extras, [], { query, sort: sort === "name" ? "name" : "records", group: groupTest }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [extras, widerOn, query, show, sort, group, standing],
+    [extras, widerOn, query, show, sort, group, kind, standing],
   );
 
   // Only the first of them are drawn: these rows aren't windowed, and one
@@ -654,9 +679,9 @@ function ChecklistPage({
 
   const seenCount = shownSeen.length;
   const online = useOnline();
-  // With a kind chosen (the Birds chip), the count and the bar are that kind's:
-  // "3 of 345 birds" is a morning's progress, where "3 of 4,786" never moves.
-  const counted = useMemo(() => (group ? listed.filter((s) => topLevelGroupOf(s.taxonGroup) === group) : listed), [listed, group]);
+  // With a group chosen (the Birds chip), the count and the bar are that group's, and with
+  // a kind in it (Owls) that kind's: "3 of 345 birds" is a morning's progress, where "3 of 4,786" never moves.
+  const counted = useMemo(() => (kind ? inGroup.filter(kind.test) : inGroup), [inGroup, kind]);
   const total = counted.length;
   const seenCounted = useMemo(() => (group ? counted.filter((s) => seenAt.has(s.key)).length : seenCount), [group, counted, seenAt, seenCount]);
   const widerLoading = widerOn && !wider && !fetchedWider.error;
@@ -842,7 +867,7 @@ function ChecklistPage({
                 ) : (
                   total.toLocaleString()
                 )}
-                {group ? ` ${topLevelGroupName(group).toLowerCase()}` : ""} seen
+                {kind ? ` ${kind.name.toLowerCase()}` : group ? ` ${topLevelGroupName(group).toLowerCase()}` : ""} seen
               </span>
             </span>
           )}
@@ -995,12 +1020,23 @@ function ChecklistPage({
           {groups.length > 1 &&
             !listLoading &&
             groups.map(([g, n]) => (
-              <Chip key={g} on={group === g} onClick={() => setGroup(group === g ? null : g)}>
+              <Chip key={g} on={group === g} onClick={() => chooseGroup(group === g ? null : g)}>
                 <TaxaIcon taxonId={g} size={12} />
                 {topLevelGroupName(g)} <span className="opacity-60">{n.toLocaleString()}</span>
               </Chip>
             ))}
         </div>
+        {/* Inside the group chosen, the kinds people look for by name (Snakes, Trees, Owls): a row
+            of its own under it, there only while a group is, so the first row stays as it was. */}
+        {kinds.length > 0 && !listLoading && (
+          <div className="-mx-4 mt-1.5 flex items-center gap-1.5 overflow-x-auto px-4 [scrollbar-width:none]" aria-label={`Kinds of ${topLevelGroupName(group!).toLowerCase()}`}>
+            {kinds.map(([k, n]) => (
+              <Chip key={k.id} on={kindId === k.id} onClick={() => setKindId(kindId === k.id ? null : k.id)}>
+                {k.name} <span className="opacity-60">{n.toLocaleString()}</span>
+              </Chip>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* The list */}

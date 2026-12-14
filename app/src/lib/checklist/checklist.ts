@@ -43,6 +43,12 @@ export interface ChecklistSpecies {
   /** Their English names ("Perching birds", "Starlings"); null where there's none, absent where not yet asked. */
   orderCommon?: string | null;
   familyCommon?: string | null;
+  /**
+   * A plant its Red List assessment says grows as a tree; null for a plant
+   * nobody has assessed (not known), absent for an animal and on a list kept
+   * before it was carried.
+   */
+  tree?: boolean | null;
 }
 
 export interface Sighting {
