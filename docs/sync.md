@@ -169,7 +169,7 @@ Every *described* CoL species (`species/`'s `described`: accepted, curated, not 
 | `summaries/` | per-group and per-country totals |
 | | `sync.json` (every input version and check result) and `sync.log` (everything the run printed) |
 
-Four files go into the repo instead, because app code imports them at build time: `src/config/col-release.json`, `src/config/col-taxon-ids.json`, `src/config/col-taxon-aliases.json` and `src/config/col-sources.json` (the CoL source checklists behind the described species, which the # Described popover and each species' Taxonomy tab name). The sync rewrites them in the working tree on every run (in the precomputed stage, before the checks), so `git status` after a sync shows whether they moved; that is why a data PR after a CoL release move touches `src/config/` too.
+Four files go into the repo instead, because app code imports them at build time: `src/config/col-release.json`, `src/config/col-taxon-ids.json`, `src/config/col-taxon-aliases.json` and `src/config/col-sources.json` (the CoL source checklists behind the described species, which the Source checklist card names and filters by). The sync rewrites them in the working tree on every run (in the precomputed stage, before the checks), so `git status` after a sync shows whether they moved; that is why a data PR after a CoL release move touches `src/config/` too.
 
 ## Checks
 

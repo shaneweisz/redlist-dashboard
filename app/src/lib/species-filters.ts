@@ -20,6 +20,7 @@ import { matchesGbifRanges, type GbifRangeKey } from "@/lib/gbif-records";
 import { matchesHabitatFilter } from "@/lib/habitat-filter";
 import { yearsSince } from "@/lib/outdated";
 import { parseAssessors, parseInstitutions } from "@/lib/parseAssessors";
+import { checklistOf } from "@/lib/col-sources";
 
 /**
  * The species table's name filter: a case-insensitive substring of the
@@ -179,7 +180,7 @@ export function creditPredicate(
 export type FilterAxis =
   | "search" | "categories" | "countries" | "years" | "assessmentYears" | "obs"
   | "assessmentCounts" | "systems" | "trends" | "movement" | "threats" | "criteria"
-  | "habitat" | "endemics" | "growthForms" | CreditAxis | "revision" | "priority" | "text"
+  | "habitat" | "endemics" | "growthForms" | CreditAxis | "revision" | "checklist" | "priority" | "text"
   // The GBIF selection the reassessment triage plots (its own y axis).
   | "triageGbif";
 
@@ -188,7 +189,7 @@ export type SpeciesFilters = Pick<FilterState,
   | "search" | "categories" | "countries" | "yearRanges" | "assessmentYears" | "gbifRanges"
   | "assessmentCounts" | "systems" | "populationTrends" | "movementPatterns" | "threats" | "threatsScope"
   | "criteria" | "habitat" | "habitatBreadth" | "habitatImportance" | "habitatSeasons" | "habitatSuitability"
-  | "endemicsOnly" | "growthForms" | CreditAxis | "match">;
+  | "endemicsOnly" | "growthForms" | CreditAxis | "match" | "checklists">;
 
 /** What the predicate needs beside the filters themselves. */
 export interface SpeciesFilterContext {
@@ -281,6 +282,7 @@ export function speciesFilter(f: SpeciesFilters, ctx: SpeciesFilterContext): Spe
     if (!skip.has("institutions") && !credit.institutions(s)) return false;
     // "revision": the GBIF matching card's filter (lib/gbif-match.ts); the card's own tally skips it.
     if (!skip.has("revision") && !matchesMatchFilter(s, f.match)) return false;
+    if (!skip.has("checklist") && f.checklists.size > 0 && !f.checklists.has(checklistOf(s))) return false;
     if (!skip.has("priority") && matchesTriage && !matchesTriage(s)) return false;
     if (!skip.has("text") && matchesText && !matchesText(s)) return false;
     return true;

@@ -39,7 +39,7 @@
  *                            gbif_species_key (a linked species with no records)
  *   col_source               the CoL source (GSD) of the species it is linked to
  *                            (taxa.source_id), named by src/config/col-sources.json;
- *                            the Taxonomy tab says where CoL has it from
+ *                            the Source checklist card counts and filters by it
  *   match_other_names        how many other CoL names' records count for it too
  *                            (covered rows that count), 0 when none
  *   match_case               how CoL holds it, in one word, from the link's primary

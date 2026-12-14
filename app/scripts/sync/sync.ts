@@ -207,7 +207,7 @@ export async function sync(opts: { from?: Stage; skipCompare?: boolean; baseline
       { taxaSummary: T.taxaSummary, countryStats: T.countryStats, realmStats: T.realmStats, realmSummary: T.realmSummary, table1aChildren: T.table1aChildren, sscChildren: T.sscChildren });
     // Into the repo, not the sync: the app's client code imports these at build time.
     await buildColTaxonIds({ appTaxa: T.appTaxa });
-    await buildColSources({ species: T.species, sources: col.baseSources, checklist: col.checklist.alias });
+    await buildColSources({ species: T.species, assessed: T.assessed, sources: col.baseSources, checklist: col.checklist.alias, xr: col.xr.key });
     writeColReleasePin(col.xr, col.checklist);
     done();
   }

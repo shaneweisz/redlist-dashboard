@@ -366,6 +366,7 @@ export function useFilterParams() {
   const setThreatsScope = useFieldSetter(change, "threatsScope");
   const setSelectedCriteria = useFieldSetter(change, "criteria");
   const setMatch = useFieldSetter(change, "match");
+  const setSelectedChecklists = useFieldSetter(change, "checklists");
   const setSelectedHabitat = useFieldSetter(change, "habitat");
   const setHabitatBreadth = useFieldSetter(change, "habitatBreadth");
   const setSelectedHabitatImportance = useFieldSetter(change, "habitatImportance");
@@ -527,6 +528,7 @@ export function useFilterParams() {
     threatsScope: state.threatsScope,
     selectedCriteria: state.criteria,
     selectedMatch: state.match ?? new Set<string>(),
+    selectedChecklists: state.checklists,
     selectedHabitat: state.habitat,
     habitatBreadth: state.habitatBreadth,
     selectedHabitatImportance: state.habitatImportance,
@@ -556,6 +558,7 @@ export function useFilterParams() {
     mapSortDirection: state.mapSortDirection,
 
     setMatch,
+    setSelectedChecklists,
     setViewMode,
     setLayoutMode,
     navigateToTaxonSubgroup,

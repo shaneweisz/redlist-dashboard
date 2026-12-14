@@ -3,7 +3,8 @@
  * curated checklists (MolluscaBase for molluscs, the Reptile Database for
  * reptiles, ...), and a taxon's # Described is those checklists' species. The
  * sync names each in src/config/col-sources.json (precomputed/col-sources.ts);
- * the # Described popover lists a taxon's, each count opening its species.
+ * the Source checklist card (components/dashboard/ChecklistCard.tsx) counts a
+ * list's species by them, and filters it to one.
  */
 
 /** One source, as ChecklistBank describes it in the curated release. */
@@ -24,30 +25,12 @@ export interface ColSourcesFile {
   sources: Record<string, ColSourceInfo>;
 }
 
-/** A taxon's described species from one source. */
-export interface ColSourceShare {
-  key: string;
-  n: number;
-  label: string;
-  version: string | null;
-  url: string | null;
-}
+/** The checklist value of a species that no CoL species is linked to (an assessed species only). */
+export const NO_CHECKLIST = "none";
 
-/** One described species from a source, for the list behind its count. */
-export interface ColSourceSpecies {
-  colId: string;
-  name: string;
-  authorship: string | null;
-  /** The year in its authorship. */
-  year: number | null;
-  /** Whether a Red List assessment is linked to it. */
-  assessed: boolean;
-}
-
-/** A page of them, and how many match in all. */
-export interface ColSourceSpeciesPage {
-  total: number;
-  species: ColSourceSpecies[];
+/** The Source checklist filter's value for a species: its CoL source key, or NO_CHECKLIST. */
+export function checklistOf(s: { col_source?: string | null }): string {
+  return s.col_source ?? NO_CHECKLIST;
 }
 
 /**
@@ -65,15 +48,4 @@ export function colSourceLabel(s: Pick<ColSourceInfo, "title" | "alias">): strin
 export function colSourceUrl(s: Pick<ColSourceInfo, "doi" | "url">): string | null {
   if (s.doi) return `https://doi.org/${s.doi.replace(/^https?:\/\/(dx\.)?doi\.org\//, "")}`;
   return s.url;
-}
-
-/** Counts per source key, named and largest first; a key the file lacks keeps its key as its name. */
-export function nameColSourceShares(counts: { key: string; n: number }[], file: ColSourcesFile | null): ColSourceShare[] {
-  return counts
-    .filter((c) => c.n > 0)
-    .map(({ key, n }) => {
-      const s = file?.sources[key];
-      return { key, n, label: s ? colSourceLabel(s) : `CoL source ${key}`, version: s?.version ?? null, url: s ? colSourceUrl(s) : null };
-    })
-    .sort((a, b) => b.n - a.n || a.label.localeCompare(b.label));
 }

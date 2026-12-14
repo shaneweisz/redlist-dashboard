@@ -73,8 +73,8 @@ export interface RedListSpecies {
   col_authorship?: string;
   /** That record's id where there's no gbif_species_key (a linked species with no GBIF records). */
   col_record_id?: string;
-  /** The CoL source (GSD) its CoL species comes from (src/config/col-sources.json): on NE rows, and on assessed rows from the taxonomy file. */
-  col_source?: string;
+  /** The CoL checklist (source key) its CoL species comes from, named by src/config/col-sources.json; null or absent for an assessed species linked to none. The Source checklist card's value. */
+  col_source?: string | null;
   /** NE rows: the assessed species with a doubt it may be (flagged). */
   may_be_assessed?: string[];
   /** NE rows: assessed species whose part-of records lie under it, or whose name it holds: "<name> (part of | same name)". A note, not a flag. */

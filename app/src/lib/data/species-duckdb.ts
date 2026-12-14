@@ -261,7 +261,8 @@ export function toSpeciesRow(r: Record<string, unknown>) {
     ...(r.col_name ? { col_name: String(r.col_name) } : {}),
     ...(r.col_authorship ? { col_authorship: String(r.col_authorship) } : {}),
     ...(r.col_record_id ? { col_record_id: String(r.col_record_id) } : {}),
-    ...(r.col_source ? { col_source: String(r.col_source) } : {}),
+    // The CoL checklist of the species it's linked to (the Source checklist card), null when none.
+    col_source: str(r.col_source),
     // Latest (most recent) assessment's credits, denormalized into
     // assessed.parquet — the list view's credit filters read these.
     latest_assessors: (r.latest_assessors as string) ?? null,
@@ -475,7 +476,7 @@ export async function querySpecies(opts: {
           // where none is kept: a key missing on most rows costs the list files
           // an index per row.
           systems: neRealms(r.systems, String(r.taxon_group)),
-          // The CoL source it comes from, for its Taxonomy tab (every NE row has one).
+          // The CoL checklist it comes from, for the Source checklist card (every NE row has one).
           col_source: str(r.source_id),
           // Only on the few it applies to (src/lib/gbif-match.ts), to keep the row slim.
           ...(r.may_be_assessed ? { may_be_assessed: splitList(r.may_be_assessed) } : {}),

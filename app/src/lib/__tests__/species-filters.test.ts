@@ -187,7 +187,7 @@ describe("speciesFilter", () => {
     latest_assessors: "Bauer, H. & Packer, C.", latest_reviewers: "Hoffmann, M.", latest_facilitators: null, latest_contributors: null,
     latest_institutions: null, previous_assessments: [], systems: ["Terrestrial"], growth_forms: [], movement_pattern: "Not a Migrant",
     possibly_extinct: false, possibly_extinct_in_the_wild: false, criteria: "A2abcd", threat_codes: ["5.1.1", "2.3"],
-    habitat_codes: ["1.5:R:S:1", "2.1:R:S:-"], assessment_count: 6, match_case: "same", ...over,
+    habitat_codes: ["1.5:R:S:1", "2.1:R:S:-"], assessment_count: 6, match_case: "same", col_source: "1049", ...over,
   } as RedListSpecies);
   const lion = species({});
   const none: ReadonlySet<FilterAxis> = new Set();
@@ -242,6 +242,7 @@ describe("speciesFilter", () => {
     ["contributors", "", "?contributors=Nobody"],
     ["institutions", "", "?institutions=Nobody"],
     ["revision", "?match=same", "?match=flagged"],
+    ["checklist", "?checklist=1049,2144", "?checklist=2144"],
   ];
 
   it.each(AXES)("%s: applies the filter, and leaves it out when skipped", (axis, pass, fail) => {
@@ -256,7 +257,7 @@ describe("speciesFilter", () => {
   it("covers every axis but the triage selection in the table above", () => {
     const all: FilterAxis[] = ["search", "categories", "countries", "years", "assessmentYears", "obs", "assessmentCounts",
       "systems", "trends", "movement", "threats", "criteria", "habitat", "endemics", "growthForms", "assessors", "reviewers",
-      "facilitators", "contributors", "institutions", "revision", "priority"];
+      "facilitators", "contributors", "institutions", "revision", "checklist", "priority"];
     expect([...AXES.map(([a]) => a), "priority"].sort()).toEqual([...all].sort());
   });
 
@@ -265,6 +266,13 @@ describe("speciesFilter", () => {
     expect(f.matches(lion, none)).toBe(false);
     expect(f.matches(lion, new Set<FilterAxis>(["priority"]))).toBe(true);
     expect(f.matches(species({ species_key: "sis-2" }), none)).toBe(true);
+  });
+
+  it("filters a species linked to no CoL species under the checklist \"none\"", () => {
+    const unlinked = species({ col_source: null });
+    expect(filter("?checklist=none").matches(unlinked, none)).toBe(true);
+    expect(filter("?checklist=none").matches(lion, none)).toBe(false);
+    expect(filter("?checklist=1049").matches(unlinked, none)).toBe(false);
   });
 
   it("does not apply the year filters to a species that has never been assessed", () => {

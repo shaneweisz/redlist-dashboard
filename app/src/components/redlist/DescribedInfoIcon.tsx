@@ -11,11 +11,8 @@ import { isDynamicNodeId, dynamicNodeDisplayName, dynamicNodeFilter, dynamicNode
 import { buildBreakdownCorrectionMailto } from "@/lib/correction-email";
 import type { BreakdownEntry } from "@/lib/data/col-breakdown";
 import { computePanelPos, computePopoverPos, computePopoverPosAbove } from "./popover-position";
-import { SpeciesListPanel, type PanelRequest } from "./SpeciesListPanel";
+import { SpeciesListPanel, nodeSpeciesListHref, type PanelRequest } from "./SpeciesListPanel";
 import { BreakdownList, renderFilterSegs } from "./BreakdownList";
-import { ColSourceLine } from "./ColSourceLine";
-import { ColSourceSpeciesPanel } from "./ColSourceSpeciesPanel";
-import type { ColSourceShare } from "@/lib/col-sources";
 
 // "# Described Species" COLUMN HEADER info icon — explains what the number means
 // (IUCN Table 1a estimate vs. CoL count) and, since #272/#274's IUCN↔CoL
@@ -127,8 +124,6 @@ export function DescribedInfoIcon({ nodeId, source, breakdown }: { nodeId: strin
   // Species-level panel opened by clicking a count (Assessed / Not Evaluated) — a sibling of the popup, not nested inside it, so it can
   // sit beside rather than replace the counts view. Closes whenever the popup does.
   const [activePanel, setActivePanel] = useState<PanelRequest | null>(null);
-  // The Source line's open checklist: its species, in the same place beside the popup.
-  const [activeSource, setActiveSource] = useState<ColSourceShare | null>(null);
   const [panelPos, setPanelPos] = useState({ top: 0, left: 0, maxHeight: 0 });
   // Live, on-demand breakdown for a dynamic (taxonomic-drilldown) node — see
   // live-breakdown.ts. A dynamic node's colBreakdown prop is always undefined
@@ -198,7 +193,6 @@ export function DescribedInfoIcon({ nodeId, source, breakdown }: { nodeId: strin
       }
       setOpen(false);
       setActivePanel(null);
-      setActiveSource(null);
     };
     document.addEventListener("mousedown", close);
     document.addEventListener("keydown", close);
@@ -241,10 +235,10 @@ export function DescribedInfoIcon({ nodeId, source, breakdown }: { nodeId: strin
   // the popup moves (pos changes, e.g. from the scroll-reposition effect above) or
   // a different bucket is opened, so it never lags behind the popup it's beside.
   useEffect(() => {
-    if (!open || (!activePanel && !activeSource)) return;
+    if (!open || !activePanel) return;
     const rect = popoverRef.current?.getBoundingClientRect();
     if (rect) setPanelPos(computePanelPos(rect)); // eslint-disable-line react-hooks/set-state-in-effect -- track the popup's DOM position, not React state
-  }, [open, activePanel, activeSource, pos]);
+  }, [open, activePanel, pos]);
 
   // A dynamic (live taxonomic-drilldown) node isn't in NODE_INDEX, but is a real,
   // describable filter (see dynamic-taxon.ts) — build one on the fly instead of
@@ -373,11 +367,22 @@ export function DescribedInfoIcon({ nodeId, source, breakdown }: { nodeId: strin
                   rank={breakdownDim.rank}
                   label={breakdownDim.label}
                   breakdown={effectiveBreakdown}
-                  onOpenPanel={(r) => { setActiveSource(null); setActivePanel(r); }}
+                  onOpenPanel={setActivePanel}
                   liveColIds={liveColIds}
                 />
               ) : null}
-              <ColSourceLine nodeId={nodeId} active={activeSource?.key ?? null} onOpen={(s) => { setActivePanel(null); setActiveSource(s); }} />
+              <p className="mt-1.5 text-zinc-300">
+                Source:{" "}
+                <a href={COL_RELEASE_URL} target="_blank" rel="noopener noreferrer" className="text-blue-300 hover:text-blue-200 underline">
+                  {COL_RELEASE_LABEL}
+                </a>
+                .{" "}
+                {/* The Source checklist card on its page lists the checklists CoL
+                    has these species from, each filtering the list to its own. */}
+                <a href={nodeSpeciesListHref(nodeId, "new-assessments")} target="_blank" rel="noopener noreferrer" className="text-blue-300 hover:text-blue-200 underline">
+                  See which checklists they come from ↗
+                </a>
+              </p>
               {/* The reader most likely to spot a wrong breakdown is a specialist
                   group member who knows the group's real circumscription. Opens
                   an email draft to the maintainer with the table above already
@@ -415,15 +420,6 @@ export function DescribedInfoIcon({ nodeId, source, breakdown }: { nodeId: strin
           request={activePanel}
           pos={panelPos}
           onClose={() => setActivePanel(null)}
-          panelRef={panelRef}
-        />
-      )}
-      {open && activeSource && typeof document !== "undefined" && (
-        <ColSourceSpeciesPanel
-          nodeId={nodeId}
-          source={activeSource}
-          pos={panelPos}
-          onClose={() => setActiveSource(null)}
           panelRef={panelRef}
         />
       )}

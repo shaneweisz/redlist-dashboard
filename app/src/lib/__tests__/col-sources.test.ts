@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { colSourceLabel, colSourceUrl, nameColSourceShares, type ColSourcesFile } from "@/lib/col-sources";
+import { checklistOf, colSourceLabel, colSourceUrl, NO_CHECKLIST, type ColSourcesFile } from "@/lib/col-sources";
+import { checklistLabel } from "@/hooks/useColSourceNames";
 
 const file: ColSourcesFile = {
   checklist: "COL26.10",
@@ -22,10 +23,12 @@ describe("col-sources", () => {
     expect(colSourceUrl(file.sources["1030"])).toBe("https://ticks.example");
   });
 
-  it("names counts largest first, drops empty ones, and keeps an unknown key as its name", () => {
-    const shares = nameColSourceShares([{ key: "1030", n: 2 }, { key: "1130", n: 90 }, { key: "7", n: 5 }, { key: "8", n: 0 }], file);
-    expect(shares.map((s) => [s.key, s.n])).toEqual([["1130", 90], ["7", 5], ["1030", 2]]);
-    expect(shares[0]).toMatchObject({ label: "World Register of Marine Species (WoRMS Mollusca)", version: "2026-10-01", url: "https://doi.org/10.48580/d3cz" });
-    expect(shares[1]).toMatchObject({ label: "CoL source 7", version: null, url: null });
+  it("gives a species linked to no CoL species the checklist \"none\", named as such", () => {
+    expect(checklistOf({ col_source: "1130" })).toBe("1130");
+    expect(checklistOf({ col_source: null })).toBe(NO_CHECKLIST);
+    expect(checklistOf({})).toBe(NO_CHECKLIST);
+    expect(checklistLabel(NO_CHECKLIST, file)).toBe("No CoL match");
+    expect(checklistLabel("1130", file)).toBe("World Register of Marine Species (WoRMS Mollusca)");
+    expect(checklistLabel("7", null)).toBe("CoL checklist 7");
   });
 });
