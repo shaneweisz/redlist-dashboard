@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { FaChevronRight, FaInfoCircle } from "react-icons/fa";
 import { REALM_CHIPS, Spinner } from "@/components/dashboard/parts";
 import { getAssessedBarColor, getOutdatedBarColor } from "@/components/redlist/TaxaSummary";
@@ -44,6 +44,8 @@ export const REALM_TREE_NOTE =
 // The taxa table's header style (TaxaSummary's centeredThClasses), so the two tables read as one page.
 const TH = "px-3 sm:px-4 py-2.5 text-sm font-bold text-zinc-600 dark:text-zinc-300";
 const NUM = "text-sm md:text-base tabular-nums text-zinc-700 dark:text-zinc-300";
+// The name column stays put as the numbers scroll (TaxaSummary's stickyClasses), on its row's colour.
+const STICKY = "sticky left-0 z-10 bg-inherit";
 
 /** A count not given (a realm's own described total): a muted dash, so the cell reads as "not counted", not missing. */
 const NotGiven = () => <span className="text-zinc-300 dark:text-zinc-600" aria-label="not given">—</span>;
@@ -54,12 +56,12 @@ const NotGiven = () => <span className="text-zinc-300 dark:text-zinc-600" aria-l
  */
 function CountBar({ count, pct, color }: { count: number; pct: number | null; color: string }) {
   return (
-    <div className="flex items-center justify-end gap-2">
+    <div className="flex items-center justify-end gap-1 sm:gap-2">
       <span className={NUM}>{count.toLocaleString()}</span>
-      <div className={`w-20 h-2 rounded-full bg-zinc-200 dark:bg-zinc-700 overflow-hidden flex-shrink-0 ${pct == null ? "invisible" : ""}`}>
+      <div className={`w-8 sm:w-20 h-2 rounded-full bg-zinc-200 dark:bg-zinc-700 overflow-hidden flex-shrink-0 ${pct == null ? "invisible" : ""}`}>
         <div className="h-full rounded-full" style={{ width: `${Math.min(100, pct ?? 0)}%`, backgroundColor: color }} />
       </div>
-      <span className={`${NUM} w-14 text-right flex-shrink-0`}>{pct == null ? "" : `${pct.toFixed(1)}%`}</span>
+      <span className={`${NUM} w-12 sm:w-14 text-right flex-shrink-0`}>{pct == null ? "" : `${pct.toFixed(1)}%`}</span>
     </div>
   );
 }
@@ -85,6 +87,18 @@ export function RealmTable({ selected, onSelectedChange, onOpen }: {
   onOpen: (realm: Realm, nodeId: string | null) => void;
 }) {
   const [data, setData] = useState<{ stats: RealmStats; rows: RealmRows } | null>(null);
+  // On a phone the table opens scrolled to # Red List Assessed beside the
+  // names, as the Taxa view's does (TaxaSummary's autoScroll).
+  const scrollRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el || !data || window.innerWidth >= 768) return;
+    requestAnimationFrame(() => {
+      const nameTh = el.querySelector("thead th:nth-child(1)") as HTMLElement | null;
+      const assessedTh = el.querySelector('thead th[data-col="assessed"]') as HTMLElement | null;
+      if (nameTh && assessedTh) el.scrollLeft = Math.max(0, assessedTh.offsetLeft - nameTh.offsetWidth);
+    });
+  }, [data]);
   const [failed, setFailed] = useState(false);
   // A taxon row's children, per realm (`${realm}|${id}`): loaded once, opened and closed locally.
   const [kids, setKids] = useState<Record<string, NodeSummary[] | "loading" | "failed">>({});
@@ -132,11 +146,12 @@ export function RealmTable({ selected, onSelectedChange, onOpen }: {
     const color = findNode(getViewRootForNode(row.id) ?? row.id)?.color;
     const assessedPct = row.realmDescribed ? (row.totalAssessed / row.realmDescribed) * 100 : null;
     const outdatedPct = row.totalAssessed > 0 ? (row.outdated / row.totalAssessed) * 100 : 0;
-    const indent = { paddingLeft: `${1 + depth}rem` };
+    // A rem a level, half that on a phone, where the pinned names column must leave the counts room.
+    const indent = { "--depth": depth } as React.CSSProperties;
     const out: React.ReactNode[] = [
       <tr key={key} onClick={() => onOpen(realm, row.id)} title={`${row.name}: ${realm.toLowerCase()} species`}
-        className="cursor-pointer transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-800/50">
-        <td className="px-3 sm:px-4 py-2" style={indent}>
+        className="cursor-pointer transition-colors bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-800">
+        <td className={`px-3 sm:px-4 py-2 ${STICKY} pl-[calc(0.75rem+var(--depth)*0.5rem)] sm:pl-[calc(1rem+var(--depth)*1rem)]`} style={indent}>
           <span className="flex items-center gap-2">
             {expandable ? (
               <button type="button" aria-expanded={isOpen} aria-label={`${isOpen ? "Close" : "Open"} ${row.name}`}
@@ -146,7 +161,7 @@ export function RealmTable({ selected, onSelectedChange, onOpen }: {
               </button>
             ) : <span className="w-2.5 shrink-0" aria-hidden />}
             <TaxaIcon taxonId={row.id} size={depth === 1 ? 20 : 16} className="flex-shrink-0" style={{ color }} />
-            <span className={`${depth === 1 ? "text-sm md:text-base" : "text-sm"} text-zinc-900 dark:text-zinc-100 leading-snug`}>{row.name}</span>
+            <span className={`${depth === 1 ? "text-sm md:text-base" : "text-sm"} text-zinc-900 dark:text-zinc-100 leading-snug max-sm:max-w-[8.5rem]`}>{row.name}</span>
           </span>
         </td>
         <td className={`px-3 sm:px-4 py-2 text-right ${NUM}`}>{row.realmDescribed != null ? row.realmDescribed.toLocaleString() : <NotGiven />}</td>
@@ -175,11 +190,11 @@ export function RealmTable({ selected, onSelectedChange, onOpen }: {
   });
 
   return (
-    <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl overflow-x-auto">
+    <div ref={scrollRef} className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl overflow-x-auto">
       <table className="w-full">
         <thead className="bg-zinc-50 dark:bg-zinc-800/50 border-b border-zinc-200 dark:border-zinc-800">
           <tr>
-            <th className={`${TH} text-left`}>Realm</th>
+            <th className={`${TH} text-left sticky left-0 z-10 bg-zinc-50 dark:bg-zinc-800`}>Realm</th>
             <th className={`${TH} text-center whitespace-nowrap w-0`}>
               <span className="inline-flex items-center gap-1">
                 # Described Species
@@ -188,7 +203,7 @@ export function RealmTable({ selected, onSelectedChange, onOpen }: {
                 </HoverNote>
               </span>
             </th>
-            <th className={`${TH} text-center whitespace-nowrap w-0`}># Red List Assessed</th>
+            <th data-col="assessed" className={`${TH} text-center whitespace-nowrap w-0`}># Red List Assessed</th>
             <th className={`${TH} text-center whitespace-nowrap w-0`}># Needs Updating<span className="max-sm:hidden"> (10+ yrs old)</span></th>
           </tr>
         </thead>
@@ -209,8 +224,8 @@ export function RealmTable({ selected, onSelectedChange, onOpen }: {
             return (
               <Fragment key={realm}>
                 <tr onClick={() => onOpen(realm, null)} title={`${realm} species`}
-                  className="cursor-pointer transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-800/50">
-                  <td className="px-3 sm:px-4 py-2.5">
+                  className="cursor-pointer transition-colors bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-800">
+                  <td className={`px-3 sm:px-4 py-2.5 ${STICKY}`}>
                     <span className="flex items-center gap-2 text-sm md:text-base font-medium text-zinc-900 dark:text-zinc-100">
                       {opens ? (
                         <button type="button" aria-expanded={isOpen} aria-label={`${isOpen ? "Close" : "Open"} ${realm}`}

@@ -75,3 +75,14 @@ describe("REALM_VIEW_ROWS (the Realm view's rows under a realm)", () => {
     expect(REALM_VIEW_ROWS.Terrestrial).toBeUndefined();
   });
 });
+
+describe("neRealms (an unassessed species' realms, where its group is listed)", () => {
+  it("keeps listed realms and drops the rest", async () => {
+    const { neRealms } = await import("@/lib/realms");
+    expect(neRealms("Freshwater;Marine", "fishes")).toEqual(["Freshwater", "Marine"]);
+    expect(neRealms("Terrestrial;Freshwater", "insects")).toBeNull();
+    expect(neRealms("Freshwater;Marine", "insects")).toEqual(["Marine"]);
+    expect(neRealms("Marine", "flowering_plants")).toBeNull();
+    expect(neRealms(null, "fishes")).toBeNull();
+  });
+});

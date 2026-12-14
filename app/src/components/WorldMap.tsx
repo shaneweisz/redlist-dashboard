@@ -262,11 +262,13 @@ function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomput
   // Offered when the species shown record any FAO area (assessed marine species do;
   // Not Evaluated ones never), or an FAO area is already selected.
   const hasOceanStats = useMemo(() => Object.keys(speciesStats).some(isFaoCode), [speciesStats]);
-  // The title's pick, else Ocean under preferOcean (where there are ocean
-  // stats to show), else countries. A new preferOcean drops an earlier pick.
-  const [chosenKind, setChosenKind] = useState<PlaceKind | null>(null);
+  // The title's pick or the last selection's kind (so deselecting the last
+  // ocean area stays on Ocean), else Ocean under preferOcean (where there are
+  // ocean stats to show), else countries. A new preferOcean drops an earlier pick.
+  const [chosenKind, setChosenKind] = useState<PlaceKind | null>(selectionKind);
+  if (selectionKind && selectionKind !== chosenKind) setChosenKind(selectionKind);
   const [chosenFor, setChosenFor] = useState(preferOcean);
-  if (chosenFor !== preferOcean) { setChosenFor(preferOcean); setChosenKind(null); }
+  if (chosenFor !== preferOcean) { setChosenFor(preferOcean); setChosenKind(selectionKind); }
   const placeKind: PlaceKind = selectionKind ?? chosenKind ?? (preferOcean && hasOceanStats ? "ocean" : "countries");
   const ocean = placeKind === "ocean";
   const showPlaceKindToggle = hasOceanStats || ocean;

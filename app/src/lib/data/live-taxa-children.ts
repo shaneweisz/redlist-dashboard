@@ -143,10 +143,12 @@ export async function getLiveRankChildren(
   const parentSegments = parsed ? parsed.segments : [];
 
   const out: NodeSummary[] = [];
-  for (const value of new Set([...byValue.keys(), ...colByValue.keys()])) {
+  // Under a realm a child can be all unassessed there (Copepoda in the sea):
+  // its values come from the realm's unassessed counts too, or it is lost.
+  for (const value of new Set([...byValue.keys(), ...colByValue.keys(), ...(realmUnassessed?.keys() ?? [])])) {
     const acc = byValue.get(value) ?? { totalAssessed: 0, outdated: 0, byCategory: {} };
     const col = colByValue.get(value);
-    if (isEmptyLiveBucket(acc.totalAssessed, col?.colDescribed)) continue;
+    if (isEmptyLiveBucket(acc.totalAssessed, col?.colDescribed) && !(realmUnassessed?.get(value))) continue;
     const childId = buildDynamicNodeId(rootId, [...parentSegments, { rank: nextRank, value }]);
     out.push({
       id: childId,

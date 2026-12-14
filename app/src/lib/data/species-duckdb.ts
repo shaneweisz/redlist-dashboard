@@ -24,6 +24,7 @@ import { getTaxaSummary, getColRevisions, type CreditSource, type HistoryMap } f
 import { isDynamicNodeId, dynamicNodeFilter, buildDynamicNodeId, rankOrderFor, isLiveDrilldownNode, COMMON_NAME_BY_VALUE, type DynamicRank, type DynamicSegment } from "@/lib/dynamic-taxon";
 import { filterToSql, sqlLit, GENUS_SQL } from "@/lib/taxonomy-sql";
 import { sisRowKey, colRowKey, speciesRowKey, type SpeciesRowKey } from "@/lib/species-row-key";
+import { neRealms } from "@/lib/realms";
 
 const DATA_DIR = path.join(process.cwd(), "data", "sync");
 // Dev has the parquets on disk; on Vercel they aren't bundled → read from R2.
@@ -467,10 +468,12 @@ export async function querySpecies(opts: {
           bhl_works: num(r.bhl_works),
           // The realms CoL's environment gives it (species/'s `systems`), so a
           // realm's Awaiting list filters it as the assessed list is filtered by
-          // IUCN's (lib/realms.ts's REALM_PERCENT_GROUPS says where that is
-          // offered). On every row, null where CoL gives none: a key missing on
-          // most rows costs the list files an index per row.
-          systems: r.systems ? splitList(r.systems) : null,
+          // IUCN's: only those listed for its group (REALM_PERCENT_GROUPS), as
+          // elsewhere CoL places too few species for a realm filter to mean
+          // anything (a Realm card's Freshwater over insects). On every row, null
+          // where none is kept: a key missing on most rows costs the list files
+          // an index per row.
+          systems: neRealms(r.systems, String(r.taxon_group)),
           // Only on the few it applies to (src/lib/gbif-match.ts), to keep the row slim.
           ...(r.may_be_assessed ? { may_be_assessed: splitList(r.may_be_assessed) } : {}),
           ...(r.assessed_here ? { assessed_here: splitList(r.assessed_here) } : {}),

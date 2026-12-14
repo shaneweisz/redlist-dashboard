@@ -60,3 +60,15 @@ export function realmPercentShown(realms: readonly Realm[], taxonGroups: readonl
     return taxonGroups.every((g) => (rule.only ? rule.only.includes(g) : !rule.except?.includes(g)));
   });
 }
+
+/**
+ * An unassessed species' CoL realms (species/'s `systems`, ";"-joined), kept
+ * only where its group is listed for them (realmPercentShown): elsewhere CoL
+ * places too few species for a realm filter over them to mean anything. Null
+ * when none is kept.
+ */
+export function neRealms(systems: unknown, taxonGroup: string): string[] | null {
+  if (typeof systems !== "string" || !systems) return null;
+  const kept = systems.split(";").filter((r) => (REALMS as readonly string[]).includes(r) && realmPercentShown([r as Realm], [taxonGroup]));
+  return kept.length ? kept : null;
+}

@@ -102,10 +102,11 @@ export function summarizeChildren(rootId: string, parentSegments: { rank: Dynami
     }
   }
   const out: NodeSummary[] = [];
-  for (const value of new Set([...byValue.keys(), ...colByValue.keys()])) {
+  // As the route: under a realm a child may have only unassessed species there.
+  for (const value of new Set([...byValue.keys(), ...colByValue.keys(), ...realmNeByValue.keys()])) {
     const acc = byValue.get(value) ?? { totalAssessed: 0, outdated: 0, byCategory: {} };
     const col = colByValue.get(value);
-    if (isEmptyLiveBucket(acc.totalAssessed, col?.colDescribed)) continue;
+    if (isEmptyLiveBucket(acc.totalAssessed, col?.colDescribed) && !(realmNeByValue.get(value))) continue;
     const childId = buildDynamicNodeId(rootId, [...parentSegments, { rank, value }]);
     out.push({
       id: childId,

@@ -337,20 +337,23 @@ export async function getRealmRows(realm: Realm): Promise<NodeSummary[]> {
   return ids.flatMap((id): NodeSummary[] => {
     let totalAssessed = 0;
     let outdated = 0;
-    let realmNe = 0;
+    // Undefined when the sync has no CoL realms (from before them): then no
+    // described count or %, rather than every row reading 100% assessed.
+    let realmNe: number | undefined = 0;
     const byCategory: Record<string, number> = {};
     for (const g of getTaxonGroupsForNode(id)) {
       const r = byGroup.get(g);
       if (!r) continue;
       totalAssessed += r.total_assessed;
       outdated += r.outdated;
-      realmNe += r.realm_ne ?? 0;
+      realmNe = r.realm_ne == null || realmNe == null ? undefined : realmNe + r.realm_ne;
       for (const [cat, n] of Object.entries(r.by_category)) byCategory[cat] = (byCategory[cat] ?? 0) + n;
     }
-    if (totalAssessed + realmNe === 0) return [];
+    if (totalAssessed + (realmNe ?? 0) === 0) return [];
     return [{
       id, name: NODE_INDEX.get(id)?.name ?? id, estimatedDescribed: 0, totalAssessed, outdated,
-      gbifNeSpecies: { georeferenced: 0, all: 0 }, byCategory, realmNe, realmDescribed: totalAssessed + realmNe,
+      gbifNeSpecies: { georeferenced: 0, all: 0 }, byCategory,
+      ...(realmNe == null ? {} : { realmNe, realmDescribed: totalAssessed + realmNe }),
     }];
   });
 }
