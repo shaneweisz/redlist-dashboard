@@ -180,7 +180,7 @@ export function creditPredicate(
 export type FilterAxis =
   | "search" | "categories" | "countries" | "years" | "assessmentYears" | "obs"
   | "assessmentCounts" | "systems" | "trends" | "movement" | "threats" | "criteria"
-  | "habitat" | "endemics" | "growthForms" | CreditAxis | "revision" | "checklist" | "priority" | "text"
+  | "habitat" | "endemics" | "growthForms" | "specialistGroups" | CreditAxis | "revision" | "checklist" | "priority" | "text"
   // The GBIF selection the reassessment triage plots (its own y axis).
   | "triageGbif";
 
@@ -189,7 +189,7 @@ export type SpeciesFilters = Pick<FilterState,
   | "search" | "categories" | "countries" | "yearRanges" | "assessmentYears" | "gbifRanges"
   | "assessmentCounts" | "systems" | "populationTrends" | "movementPatterns" | "threats" | "threatsScope"
   | "criteria" | "habitat" | "habitatBreadth" | "habitatImportance" | "habitatSeasons" | "habitatSuitability"
-  | "endemicsOnly" | "growthForms" | CreditAxis | "match" | "checklists">;
+  | "endemicsOnly" | "growthForms" | "specialistGroups" | CreditAxis | "match" | "checklists">;
 
 /** What the predicate needs beside the filters themselves. */
 export interface SpeciesFilterContext {
@@ -272,6 +272,7 @@ export function speciesFilter(f: SpeciesFilters, ctx: SpeciesFilterContext): Spe
     if (!skip.has("criteria") && !matchesCriteria(s.criteria, f.criteria)) return false;
     if (!skip.has("endemics") && f.endemicsOnly && s.countries.length !== 1) return false;
     if (!skip.has("growthForms") && f.growthForms.size > 0 && !s.growth_forms?.some(gf => f.growthForms.has(gf))) return false;
+    if (!skip.has("specialistGroups") && f.specialistGroups.size > 0 && !f.specialistGroups.has(s.specialist_group ?? "")) return false;
     if (!skip.has("assessors") && !credit.assessors(s)) return false;
     // The five habitat filters as one predicate, since importance/season both
     // need the full parsed entry list: cheaper to parse once per species.

@@ -187,7 +187,7 @@ describe("speciesFilter", () => {
     latest_assessors: "Bauer, H. & Packer, C.", latest_reviewers: "Hoffmann, M.", latest_facilitators: null, latest_contributors: null,
     latest_institutions: null, previous_assessments: [], systems: ["Terrestrial"], growth_forms: [], movement_pattern: "Not a Migrant",
     possibly_extinct: false, possibly_extinct_in_the_wild: false, criteria: "A2abcd", threat_codes: ["5.1.1", "2.3"],
-    habitat_codes: ["1.5:R:S:1", "2.1:R:S:-"], assessment_count: 6, match_case: "same", ...over,
+    habitat_codes: ["1.5:R:S:1", "2.1:R:S:-"], assessment_count: 6, match_case: "same", specialist_group: "ssc-cat", ...over,
   } as RedListSpecies);
   const lion = species({});
   const none: ReadonlySet<FilterAxis> = new Set();
@@ -236,6 +236,7 @@ describe("speciesFilter", () => {
     ["habitat", "?habitat=1", "?habitat=9"],
     ["endemics", "", "?endemics=1"],
     ["growthForms", "", "?growthForms=Tree"],
+    ["specialistGroups", "?specialistGroups=ssc-cat,ssc-canid", "?specialistGroups=ssc-canid"],
     ["assessors", "?assessors=packer", "?assessors=Nobody"],
     ["reviewers", "?reviewers=Hoffmann", "?reviewers=Nobody"],
     ["facilitators", "", "?facilitators=Nobody"],
@@ -255,10 +256,14 @@ describe("speciesFilter", () => {
 
   it("covers every axis but the triage selection in the table above", () => {
     const all: FilterAxis[] = ["search", "categories", "countries", "years", "assessmentYears", "obs", "assessmentCounts",
-      "systems", "trends", "movement", "threats", "criteria", "habitat", "endemics", "growthForms", "assessors", "reviewers",
+      "systems", "trends", "movement", "threats", "criteria", "habitat", "endemics", "growthForms", "specialistGroups", "assessors", "reviewers",
       "facilitators", "contributors", "institutions", "revision", "priority"];
     expect([...AXES.map(([a]) => a), "priority"].sort()).toEqual([...all].sort());
     // "checklist" has its own test below: it applies to Not Evaluated species only, and the lion is assessed.
+  });
+
+  it("specialistGroups: a species with no group matches no pick", () => {
+    expect(filter("?specialistGroups=ssc-cat").matches(species({ specialist_group: null }), none)).toBe(false);
   });
 
   it("applies the triage selection the view hands it, unless skipped", () => {

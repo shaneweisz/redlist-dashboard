@@ -1336,7 +1336,7 @@ describe("filterKey", () => {
       "?taxa=mammals&habitat=1", "?taxa=mammals&habitatBreadth=specialist", "?taxa=mammals&habitatSeasons=Resident",
       "?taxa=mammals&match=flagged",
       "?taxa=mammals&checklist=2144",
-      "?taxa=mammals&outdated=yes", "?taxa=mammals&endemics=1", "?taxa=mammals&growthForms=Tree",
+      "?taxa=mammals&outdated=yes", "?taxa=mammals&endemics=1", "?taxa=mammals&growthForms=Tree", "?taxa=mammals&specialistGroups=ssc-cat",
       "?taxa=mammals&facilitators=Smith", "?taxa=mammals&institutions=Kew", "?taxa=mammals&search=leo",
       "?taxa=mammals&gbifTotal=1-10", "?taxa=mammals&tbox=1,2,3,4", "?taxa=mammals&assessmentCounts=2",
     ]) {
@@ -1387,6 +1387,7 @@ const SCHEMA_SAMPLES: { [K in keyof FilterState]: Partial<FilterState> & Pick<Fi
   endemicsOnly: { endemicsOnly: true },
   assessmentScope: { assessmentScope: "Europe" },
   growthForms: { growthForms: new Set(["Tree"]) },
+  specialistGroups: { specialistGroups: new Set(["ssc-cat", "ssc-other-mammals"]) },
   assessors: { assessors: new Set(["Smith, J.", "Jones, A."]) },
   reviewers: { reviewers: new Set(["Smith, J."]) },
   facilitators: { facilitators: new Set(["Smith, J."]) },

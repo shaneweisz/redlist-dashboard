@@ -266,17 +266,17 @@ export const compactCount = (n: number) => new Intl.NumberFormat("en", { notatio
 /** The reassessment triage's categorical y axes, as its picker names them, and their rows' noun. */
 export const TRIAGE_GROUP_LABEL: Record<TriageGroup, string> = {
   assessors: "Assessor", reviewers: "Reviewer", facilitators: "Facilitator", institutions: "Institution",
-  countries: "Country", ocean: "Ocean (FAO area)", realm: "Realm",
+  countries: "Country", ocean: "Ocean (FAO area)", realm: "Realm", specialistGroups: "Specialist Group",
 };
 
 export const TRIAGE_GROUP_NOUN_ONE: Record<TriageGroup, string> = {
   assessors: "assessor", reviewers: "reviewer", facilitators: "facilitator", institutions: "institution",
-  countries: "country", ocean: "FAO area", realm: "realm",
+  countries: "country", ocean: "FAO area", realm: "realm", specialistGroups: "specialist group",
 };
 
 export const TRIAGE_GROUP_NOUN: Record<TriageGroup, string> = {
   assessors: "assessors", reviewers: "reviewers", facilitators: "facilitators", institutions: "institutions",
-  countries: "countries", ocean: "FAO areas", realm: "realms",
+  countries: "countries", ocean: "FAO areas", realm: "realms", specialistGroups: "specialist groups",
 };
 
 /** Rows per page on a categorical y axis: fewer in home's shorter panel. */
