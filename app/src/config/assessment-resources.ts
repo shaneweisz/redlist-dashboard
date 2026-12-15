@@ -42,7 +42,7 @@ export const RESOURCES = {
     search: (n) => `https://powo.science.kew.org/results?q=${q(n)}`,
   },
   ipni: { name: "International Plant Names Index", url: "https://www.ipni.org/", search: (n) => `https://www.ipni.org/search?q=${q(n)}` },
-  gbif: { name: "GBIF", url: "https://www.gbif.org/" },
+  gbif: { name: "GBIF", url: "https://www.gbif.org/", search: (n) => `https://www.gbif.org/search?q=${n.trim().split(/\s+/).map(q).join("+")}` },
   bhl: {
     name: "Biodiversity Heritage Library", url: "https://www.biodiversitylibrary.org/",
     search: (n) => `https://www.biodiversitylibrary.org/search?searchTerm=${q(n)}`,
