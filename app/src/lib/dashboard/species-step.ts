@@ -21,3 +21,17 @@ export function speciesStep(list: readonly { species_key: string }[], key: strin
 export function pageOfIndex(index: number, pageSize: number): number {
   return index < 0 || pageSize <= 0 ? 1 : Math.floor(index / pageSize) + 1;
 }
+
+/**
+ * The tab a species stepped to opens on: the one open now, so a run through
+ * the list reads the same tab of each, unless that species hasn't it (the Red
+ * List tab for one awaiting assessment, Suggested Experts for an assessed one,
+ * Literature for an assessment with no date), then GBIF, the first.
+ */
+export function tabForStep<T extends string>(tab: T, s: { category: string; assessment_date?: string | null }): T | "gbif" {
+  const ne = s.category === "NE";
+  if (tab === "redlist" && ne) return "gbif";
+  if (tab === "candidates" && !ne) return "gbif";
+  if (tab === "literature" && !ne && !s.assessment_date) return "gbif";
+  return tab;
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pageOfIndex, speciesStep } from "./species-step";
+import { pageOfIndex, speciesStep, tabForStep } from "./species-step";
 
 const list = ["a", "b", "c"].map((species_key) => ({ species_key }));
 
@@ -31,5 +31,21 @@ describe("pageOfIndex", () => {
   it("is the first page for no position", () => {
     expect(pageOfIndex(-1, 10)).toBe(1);
     expect(pageOfIndex(5, 0)).toBe(1);
+  });
+});
+
+describe("tabForStep", () => {
+  it("keeps the open tab where the species has it", () => {
+    expect(tabForStep("col", { category: "LC" })).toBe("col");
+    expect(tabForStep("col", { category: "NE" })).toBe("col");
+    expect(tabForStep("redlist", { category: "EN" })).toBe("redlist");
+    expect(tabForStep("candidates", { category: "NE" })).toBe("candidates");
+    expect(tabForStep("literature", { category: "VU", assessment_date: "2020-01-01" })).toBe("literature");
+  });
+
+  it("falls back to GBIF where it hasn't", () => {
+    expect(tabForStep("redlist", { category: "NE" })).toBe("gbif");
+    expect(tabForStep("candidates", { category: "LC" })).toBe("gbif");
+    expect(tabForStep("literature", { category: "LC", assessment_date: null })).toBe("gbif");
   });
 });

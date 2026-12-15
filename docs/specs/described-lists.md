@@ -153,7 +153,10 @@ list may put a species in another). It is 0 for mammals and birds.
 
 Each row lists its species on a click (`match=described_…`, in the match
 filter), so each species in the number can be found and checked on its
-Taxonomy tab. For an MDD group, the panel then breaks down each total, in
+Taxonomy tab. A breakdown row (not the totals, assessed and awaiting, which
+only switch the view) also opens its first species at that tab, and the open
+species' Previous and Next keep the tab open (`tabForStep`: GBIF only where
+the next species hasn't it), so a row is read through one species at a time. For an MDD group, the panel then breaks down each total, in
 either view (`lib/list-match.ts`): how the assessed were matched to MDD (⚑
 where its CoL link and its MDD species' CoL match disagree), and the awaiting:
 split from an assessed species, extinct after 1500, and, for their GBIF records,

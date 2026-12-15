@@ -5,6 +5,7 @@ import COL_RELEASE from "@/config/col-release.json";
 import { describedListsFor } from "@/config/described-lists";
 import { DESCRIBED_TERMS, describedSum } from "@/lib/described-sum";
 import { LIST_CASES, LIST_HINT, LIST_NE_CASES, LIST_SIGNALS, isListKey, listKeysOf } from "@/lib/list-match";
+import { keysOf } from "@/lib/gbif-match";
 import { HoverTooltip } from "@/components/redlist/tooltips";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 
@@ -63,8 +64,22 @@ const bare = (label: string) => {
 export function DescribedSumPanel({ groups }: { groups: string[] }) {
   const {
     selectedRow, sumAssessedRows, sumAwaitingRows, requestSumRows, sumError, viewMode, switchViewWithMatch, selectedMatch, setMatch,
+    sortedSpecies, selectedSpeciesKey, setSelectedSpeciesKey, panesActive,
   } = useDashboard();
   const [open, setOpen] = React.useState(false);
+  // A breakdown line's click opens its first species at the Taxonomy tab, once
+  // the list has it (after the filter, and any view switch, apply): `pending`
+  // is the line's key until then. In the panes a filter change closes the open
+  // species (usePanes), so it waits for that too, or the close would follow it.
+  const pending = React.useRef<string | null>(null);
+  React.useEffect(() => {
+    const key = pending.current;
+    if (!key || !selectedMatch.has(key) || (panesActive && selectedSpeciesKey != null)) return;
+    const first = sortedSpecies.find((sp) => keysOf(sp).includes(key));
+    if (!first) return;
+    pending.current = null;
+    setSelectedSpeciesKey(first.species_key, { tab: "col" });
+  }, [sortedSpecies, selectedMatch, selectedSpeciesKey, panesActive, setSelectedSpeciesKey]);
   const lists = describedListsFor(groups, COL);
   const one = lists.length === 1 ? lists[0] : null;
   const mdd = one?.kind === "mdd";
@@ -78,7 +93,13 @@ export function DescribedSumPanel({ groups }: { groups: string[] }) {
   const sum = sumAssessedRows ? describedSum({ described, assessed: selectedRow.assessed, awaiting }, sumAssessedRows) : null;
 
   // A line's click lists its species: this panel's selection replaced (the CoL card's kept).
+  // A breakdown line (not the two totals, which only switch the view) also opens its first species.
+  // Clicked off, the filter goes, and with it (in the panes) the open species.
   const pick = (key: string | null, view: View) => {
+    const off = !!key && viewMode === view && selectedMatch.has(key);
+    pending.current = key && !off ? key : null;
+    // Not left waiting: a species opened by hand much later isn't this click's.
+    if (pending.current) { const k = pending.current; setTimeout(() => { if (pending.current === k) pending.current = null; }, 20_000); }
     // Into the other view: its filters reset on the switch, so the key goes with it.
     if (viewMode !== view) { switchViewWithMatch(view, new Set(key ? [key] : [])); return; }
     setMatch((prev) => {
