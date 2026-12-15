@@ -418,6 +418,31 @@ export function useDashboardSpecies(input: DashboardFiltersState) {
     return () => { cancelled = true; };
   }, [urlSpecies]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // The selection's assessed species whatever the view, for the header's
+  // # Described sum (lib/described-sum.ts): the Awaiting view loads only its own
+  // rows, so the sum asks for these (requestSumRows) when it opens. Null until
+  // they're all in. Only for node selections (the header's), matched as the
+  // assessed view matches them.
+  const sumAssessedRows = useMemo((): RedListSpecies[] | null => {
+    if (selectedTaxa.size === 0) return null;
+    const all = cache.entries[speciesApiUrl("all", "")];
+    let rows: RedListSpecies[] = [];
+    if (all && !all.tooLarge) rows = all.species;
+    else {
+      for (const t of selectedTaxa) {
+        const e = cache.entries[speciesApiUrl(t, "")];
+        if (!e) return null;
+        rows = rows.concat(e.species);
+      }
+    }
+    return rows.filter((s) => s.category !== "NE"
+      && (selectedTaxa.has("all") || (s.taxon_id != null && selectedTaxa.has(s.taxon_id)))
+      && (selectedSubgroups.size === 0 || [...selectedSubgroups].some((sg) => speciesMatchesNode(s, sg))));
+  }, [selectedTaxa, selectedSubgroups, cache.entries, speciesApiUrl]);
+  const requestSumRows = useCallback(() => {
+    for (const t of selectedTaxa) cache.request(speciesApiUrl(t, ""));
+  }, [selectedTaxa, cache.request, speciesApiUrl]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Clear preview once the species appears in bulk-loaded data
   useEffect(() => {
     if (!singleSpeciesPreview) return;
@@ -436,7 +461,7 @@ export function useDashboardSpecies(input: DashboardFiltersState) {
     facilitatorTest, institutionTest, creditTests, matchesGbifMatch, assessmentText, matchesText, textPending, chartsLoading,
     assessmentHistory, setAssessmentHistory, synonymsBySpecies, setSynonymsBySpecies, selectedSpeciesKey,
     activeDetailTab, visitedTabs, urlSpeciesHandledRef, setSelectedSpeciesKey, setActiveDetailTab,
-    handleOccurrenceEmpty, singleSpeciesPreview,
+    handleOccurrenceEmpty, singleSpeciesPreview, sumAssessedRows, requestSumRows,
   };
 }
 

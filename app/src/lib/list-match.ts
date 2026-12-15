@@ -16,9 +16,9 @@
  * prefixed `mdd_`: a selection on each card narrows the other's.
  */
 
-/** The prefix of every key here: a key with it is this card's. */
+/** The prefix of every key here. These and # Described's sum's (lib/described-sum.ts) are one panel's keys. */
 export const LIST_KEY_PREFIX = "mdd_";
-export const isListKey = (k: string) => k.startsWith(LIST_KEY_PREFIX);
+export const isListKey = (k: string) => k.startsWith(LIST_KEY_PREFIX) || k.startsWith("described_");
 
 /** The row fields the keys are read from. */
 export interface ListMatchFields {

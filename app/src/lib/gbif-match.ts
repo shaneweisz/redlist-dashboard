@@ -18,6 +18,7 @@
  */
 
 import { LIST_HINT, LIST_LABEL, isListKey, listKeysOf, type ListMatchFields } from "@/lib/list-match";
+import { DESCRIBED_HINT, DESCRIBED_LABEL, describedKeysOf, type DescribedSumFields } from "@/lib/described-sum";
 
 /** How CoL holds an assessed species: the sync's match_case. */
 export type MatchCase = "same" | "genus" | "renamed" | "lumped" | "split" | "elsewhere" | "none";
@@ -93,6 +94,7 @@ const LABEL = new Map<string, string>([
   ["ne_assessed_here", "Not Evaluated, includes an assessed species"],
   ["f_synonyms_only", "Counted only through synonyms"],
   ...LIST_LABEL,
+  ...DESCRIBED_LABEL,
 ]);
 const HINT = new Map<string, string>([
   ...MATCH_CASES.map((c) => [c.key, c.counts] as [string, string]),
@@ -100,6 +102,7 @@ const HINT = new Map<string, string>([
   [SPLIT_OFF.key, SPLIT_OFF.counts],
   ["f_synonyms_only", "The Red List's own name has no CoL record to count; only its synonyms' records are counted."],
   ...LIST_HINT,
+  ...DESCRIBED_HINT,
 ]);
 /** What a key means, in a sentence (a label's hover), or null. */
 export const matchHint = (k: string) => HINT.get(k) ?? null;
@@ -120,7 +123,7 @@ export interface NoteRecord {
 }
 
 /** The species' match facts as the list carries them. */
-export interface SpeciesMatch extends ListMatchFields {
+export interface SpeciesMatch extends ListMatchFields, DescribedSumFields {
   match_case?: MatchCase | null;
   /** Every doubt, as keys. */
   match_doubt_keys?: DoubtKey[];
@@ -159,7 +162,7 @@ export const keysOf = (s: SpeciesMatch): string[] => [...(s.match_case ? [s.matc
   ...(s.col_revision?.splitInto?.length ? [SPLIT_OFF.key] : []),
   ...(s.match_doubt_keys?.length ? s.match_doubt_keys : s.count_note === "flagged" ? ["f_synonyms_only"] : []),
   ...(s.may_be_assessed?.length ? ["ne_candidate"] : []), ...(s.assessed_here?.length ? ["ne_assessed_here"] : []),
-  ...listKeysOf(s)];
+  ...listKeysOf(s), ...describedKeysOf(s)];
 
 /** Only the Catalogue of Life match's keys: the CoL card, and the Taxonomy tab's labels. */
 export const colKeysOf = (s: SpeciesMatch): string[] => keysOf(s).filter((k) => !isListKey(k));

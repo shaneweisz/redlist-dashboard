@@ -107,15 +107,37 @@ checklist card names an MDD species' list as its checklist. An MDD species'
 Taxonomy tab shows its MDD record (linked to its MDD page) beside CoL's, and
 says what it is split from and whose records its CoL species' are.
 
-The links can be checked as CoL's are. Beside the Catalogue of Life match card,
-the Mammal Diversity Database match card (`lib/list-match.ts`) has a bar per
-step: for assessed mammals, how each assessment was matched to an MDD species
-(and ⚑ where its CoL link and its MDD species' CoL match disagree); for the
-Awaiting list, how each MDD species was matched to CoL, whose records count
-elsewhere, which aren't in CoL, and which are split from an assessed species.
-A bar lists its species (`match=mdd_…`, the CoL card's filter; the two cards'
-selections both apply), and an assessed mammal's Taxonomy tab shows the MDD
-species its assessment matches, and how, between the Red List's and CoL's.
+The number can be checked. Under the taxon header's two counts, closed until
+opened, "How the N described species add up" (`lib/described-sum.ts`) builds
+# Described from them, for any group and any node under it:
+
+    # Assessed
+    − assessed, but not a species of the list    (MDD 9: it holds them as subspecies, or not at all)
+    − assessed separately, one species of it     (MDD 165: lumps, every assessment after the first)
+    + one assessment, several species of it      (CoL "split into" links, counted whole)
+    + # Awaiting 1st assessment
+    = # Described
+
+A term the list makes 0 everywhere (MDD's splits, CoL's lumps) is left out.
+Each assessment's term is precomputed (`described_role`, `described_extra` in
+`lists/assessed.parquet`): it claims the list species it matches (MDD), itself
+(the Red List's birds), or the CoL species its link counts whole, and the
+lowest SIS id among a species' claimers counts it. What the terms leave is a
+⚑ row of its own: species the list places in another group or node (8 fish
+assessments count CoL species under other invertebrates; under a family, the
+list may put a species in another). It is 0 for mammals and birds.
+
+Each row lists its species on a click (`match=described_…`, in the match
+filter), so each species in the number can be found and checked on its
+Taxonomy tab. For an MDD group, the panel also shows how the links were made,
+step by step (`lib/list-match.ts`): for assessed mammals, how each assessment
+was matched to an MDD species (⚑ where its CoL link and its MDD species' CoL
+match disagree); in the Awaiting view, how each MDD species was matched to CoL,
+whose records count elsewhere, which aren't in CoL, and which are split from an
+assessed species. These keys (`match=mdd_…`) and the sum's are one selection;
+the Catalogue of Life match card's applies as well. An assessed mammal's
+Taxonomy tab shows the MDD species its assessment matches, and how, between
+the Red List's and CoL's.
 
 ## What this leaves
 

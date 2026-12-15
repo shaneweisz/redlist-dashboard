@@ -59,6 +59,16 @@
  *                            the list's species it matches (MDD's id and name)
  *   list_doubts              'different CoL species': its CoL link and the list
  *                            species' CoL match disagree
+ *   described_role           how it adds to # Described (species/'s described
+ *                            species): 'counts' one (the lowest SIS id of the
+ *                            assessments claiming it), 'shares' one another
+ *                            assessment counts, or 'none'. An assessment claims
+ *                            the list species it matches (MDD), itself (the Red
+ *                            List's list), or the CoL species its link counts whole.
+ *   described_extra          the species it counts beyond its first (a CoL split
+ *                            counted whole), so that per node: described =
+ *                            assessed − none − shares + extra + awaiting, but
+ *                            for species the list places in another node
  *                            (specialist_group_species)
  *
  * Decisions:
@@ -107,6 +117,25 @@ unlisted AS (
         WHERE NOT EXISTS (SELECT 1 FROM nearest x WHERE x.sis = c.sis AND x.usage_key = c.usage_key) GROUP BY ALL) g
   LEFT JOIN {{ source('sources', 'taxa') }} t ON t.col_id = g.id
   GROUP BY g.sis
+),
+-- The described species (species/) each assessment counts: its group's list's species it
+-- matches (MDD), itself (the Red List's own list), or the CoL species its link counts whole.
+claims AS (
+  SELECT lm.sis_taxon_id AS sis, s.row_key
+  FROM {{ source('link', 'list_matches') }} lm JOIN {{ ref('species') }} s ON s.list = lm.list AND s.list_id = lm.list_id
+  WHERE s.described
+  UNION
+  SELECT s.sis_taxon_id, s.row_key FROM {{ ref('species') }} s WHERE s.list = 'redlist' AND s.described
+  UNION
+  SELECT l.sis_taxon_id, s.row_key
+  FROM {{ source('link', 'assessment_link') }} l JOIN {{ ref('species') }} s ON s.list = 'col' AND s.col_id = l.col_species_id
+  WHERE l.relation IN ('is', 'split into') AND s.described
+),
+-- One assessment per described species is the one it counts for: the lowest SIS id.
+claim_roles AS (
+  SELECT c.sis, count(*) AS claimed, count(*) FILTER (c.sis = o.owner) AS owned
+  FROM claims c JOIN (SELECT row_key, min(sis) AS owner FROM claims GROUP BY 1) o USING (row_key)
+  GROUP BY 1
 ),
 match_records AS (
   SELECT note.sis, to_json(list_concat(
@@ -163,7 +192,11 @@ SELECT latest.sis_taxon_id AS id, latest.scientific_name,
        sg.group_id AS specialist_group,
        -- Its group's own described list, where it is matched to one (MDD): how, and the species it matches.
        CASE WHEN dl.kind = 'mdd' THEN coalesce(lm.list_match, 'no match') END AS list_match,
-       lm.list_id, lm.list_name, lm.list_authorship, lm.list_doubts
+       lm.list_id, lm.list_name, lm.list_authorship, lm.list_doubts,
+       -- How it adds to # Described (species/'s described): it counts a species of the list
+       -- (and how many more besides), shares one another assessment counts, or has none.
+       CASE WHEN cr.owned > 0 THEN 'counts' WHEN cr.claimed > 0 THEN 'shares' ELSE 'none' END AS described_role,
+       greatest(coalesce(cr.owned, 0) - 1, 0)::INTEGER AS described_extra
 FROM {{ source('sources', 'assessments') }} latest
 LEFT JOIN {{ ref('specialist_group_species') }} sg ON sg.sis_taxon_id = latest.sis_taxon_id
 LEFT JOIN {{ ref('record_counts') }} gbif ON gbif.sis_taxon_id = latest.sis_taxon_id
@@ -181,4 +214,5 @@ LEFT JOIN {{ source('sources', 'common_names') }} inat ON inat.source = 'inat' A
   AND inat.scientific_name = latest.scientific_name AND inat.kingdom = {{ inat_kingdom("latest.taxon_group") }}
 LEFT JOIN {{ source('link', 'described_lists') }} dl ON dl.taxon_group = latest.taxon_group
 LEFT JOIN {{ source('link', 'list_matches') }} lm ON lm.sis_taxon_id = latest.sis_taxon_id
+LEFT JOIN claim_roles cr ON cr.sis = latest.sis_taxon_id
 WHERE latest.is_latest

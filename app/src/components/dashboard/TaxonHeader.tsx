@@ -12,6 +12,7 @@ import { ALPHA2_TO_NAME } from "@/lib/countries";
 import { isScopeLayout } from "@/hooks/useFilterParams";
 import { REALMS } from "@/lib/realms";
 
+import { DescribedSumPanel } from "@/components/dashboard/DescribedSumPanel";
 import { neCountNote } from "@/lib/dashboard/values";
 import { ALL_TAXON_GROUPS } from "@/config/taxonomy-groups";
 import {  } from "@/components/dashboard/parts";
@@ -152,7 +153,8 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
     ? (selectedRow.name.startsWith(taxonRank.name) ? taxonRank.rank : <>{taxonRank.rank} <i>{taxonRank.name}</i></>)
     : null;
   return (
-    <div className={`bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl flex flex-col gap-3 px-3 py-3 ${row ? "@[40rem]:flex-row @[40rem]:items-center" : ""}`}>
+    <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl flex flex-col gap-2 px-3 py-3">
+    <div className={`flex flex-col gap-3 ${row ? "@[40rem]:flex-row @[40rem]:items-center" : ""}`}>
       <div className="flex items-center gap-3 min-w-0 flex-1">
         {taxonPhoto ? (
           <PhotoCredit
@@ -212,6 +214,9 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
         </div>
       </div>
       {toggle}
+    </div>
+    {/* How # Described adds up from the two counts: only where they are the taxon's own. */}
+    {!(assessmentScope || placeCountries || placeRealms) && <DescribedSumPanel groups={groups} />}
     </div>
   );
 }

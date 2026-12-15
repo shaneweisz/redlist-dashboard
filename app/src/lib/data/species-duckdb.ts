@@ -161,7 +161,8 @@ const ASSESSED_SELECT = `
   systems, growth_forms, movement_pattern, possibly_extinct, possibly_extinct_in_the_wild,
   criteria, threat_codes, habitat_codes, latest_assessors, latest_reviewers, latest_facilitators,
   latest_contributors, latest_institutions,
-  assessment_count, specialist_group, list_match, list_id, list_name, list_authorship, list_doubts`;
+  assessment_count, specialist_group, list_match, list_id, list_name, list_authorship, list_doubts,
+  described_role, described_extra`;
 
 // Whether species/ carries CoL's realms (`systems`, issue #634): a sync from
 // before it doesn't, and then no realm % or realm-scoped Awaiting list is
@@ -260,6 +261,9 @@ export function toSpeciesRow(r: Record<string, unknown>) {
     ...(r.list_name ? { list_name: String(r.list_name) } : {}),
     ...(r.list_authorship ? { list_authorship: String(r.list_authorship) } : {}),
     ...(r.list_doubts ? { list_doubts: String(r.list_doubts) } : {}),
+    // How it adds to # Described (lib/described-sum.ts): only where it isn't the common case, one species counted.
+    ...(r.described_role && r.described_role !== "counts" ? { described_role: String(r.described_role) } : {}),
+    ...(Number(r.described_extra) > 0 ? { described_extra: Number(r.described_extra) } : {}),
     // Latest (most recent) assessment's credits, denormalized into
     // assessed.parquet — the list view's credit filters read these.
     latest_assessors: (r.latest_assessors as string) ?? null,

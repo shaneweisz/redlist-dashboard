@@ -88,6 +88,10 @@ export interface RedListSpecies {
   list_authorship?: string;
   /** NE rows of a described list: how its CoL species was found (list-species.ts), for its GBIF records. */
   col_match?: string;
+  /** Assessed rows: how it adds to # Described (lib/described-sum.ts); absent when it counts one species. */
+  described_role?: "shares" | "none" | string;
+  /** Assessed rows: the described species it counts beyond its first (a CoL split counted whole); absent when none. */
+  described_extra?: number;
   /** NE rows: the assessed species with a doubt it may be (flagged). */
   may_be_assessed?: string[];
   /** NE rows: assessed species whose part-of records lie under it, or whose name it holds: "<name> (part of | same name)". A note, not a flag. */

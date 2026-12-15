@@ -14,7 +14,6 @@ import { CriteriaCard } from "@/components/dashboard/CriteriaCard";
 import { HabitatCard } from "@/components/dashboard/HabitatCard";
 import { ThreatsCard } from "@/components/dashboard/ThreatsCard";
 import { GbifMatchCard } from "@/components/dashboard/GbifMatchCard";
-import { ListMatchCard } from "@/components/dashboard/ListMatchCard";
 import { AssessmentTextCard } from "@/components/dashboard/AssessmentTextCard";
 
 /** The further filter cards of assessed species, below the first rows:
@@ -240,12 +239,6 @@ export function MoreFilters({ rows = false }: { rows?: boolean } = {}) {
           {/* What the assessors wrote: a threat with no code, a habitat named
               the way a field biologist names it, a place. */}
           <AssessmentTextCard />
-        </div>
-
-        {/* For a group with its own described list (mammals: MDD), how each
-            assessment was matched to it; nothing elsewhere. */}
-        <div className={`grid grid-cols-1 ${rows ? COMPACT_ROW[2] : ""} gap-2 empty:hidden`}>
-          <ListMatchCard />
         </div>
 
     </>
