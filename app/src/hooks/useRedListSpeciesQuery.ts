@@ -86,6 +86,9 @@ export interface RedListSpecies {
   /** The list species it matches: its name and authorship there (Taxonomy tab). */
   list_name?: string;
   list_authorship?: string;
+  /** Assessed, no list species is it: what the list makes of its name, and the list species named (';'-joined). */
+  list_note?: string;
+  list_related?: string;
   /** NE rows of a described list: how its CoL species was found (list-species.ts), for its GBIF records. */
   col_match?: string;
   /** NE rows of a described list: extinct after 1500 CE, so it awaits an EX assessment. */

@@ -69,8 +69,11 @@ Three sources, two links that decide nothing for each other:
     2.  else, with its name spelled another way (`link/name-rules.ts`, as the
         CoL link uses: *darwini* and *darwinii* are one name);
     3.  else, with one of its Red List synonyms as name;
-    4.  else, whose MDD synonyms include its name (an old original combination's
-        capitalised epithet, *Oxymycterus Roberti*, read lowercase);
+    4.  else, whose MDD synonyms include its name (an original combination read
+        as a name: its capitalised epithet lowercase, *Oxymycterus Roberti*;
+        no subgenus, *Microtus (Sumeriomys) qazvinensis*; ligatures spelt out,
+        *Chætophractus*), exactly, then spelled another way (*Thylogale
+        lanatus* for *lanata*, *Ctenomys d'orbignyi*);
     5.  else, with its epithet, under another genus of the same family, by the
         same first author in the same year (Thomas named both *Oxymycterus
         roberti* and *Proechimys roberti* in 1901).
@@ -84,6 +87,14 @@ Three sources, two links that decide nothing for each other:
 
     The sync stops if an unassessed MDD species has an assessed species' name or
     its spelling: an assessed species must never be awaiting.
+
+    An assessment none of the steps match counts for no MDD species. Its
+    Taxonomy tab says what MDD makes of its name, from MDD's synonyms
+    (`list_note`, `list_related`): a subspecies of an MDD species (*Cebus
+    leucocephalus*, of *C. albifrons*); split into MDD species that were its
+    subspecies (*Tonatia saurophila*, into *T. bakeri* and *T. maresi*); or a
+    nomen dubium, a name MDD places in no species (*Marmosops impavidus*,
+    *Makalata obscura*, *Myotis oreias*). On the 2026-12 sync that's all 5.
 2.  **MDD → CoL is for GBIF records only.** An MDD species is the CoL mammal:
     1.  with its name, accepted;
     2.  else, with its name spelled another way;
@@ -120,7 +131,7 @@ opened, "How the N described species add up" (`lib/described-sum.ts`) builds
 # Described from them, for any group and any node under it:
 
     # Assessed
-    − assessed, but not a species of the list    (MDD 9: it holds them as subspecies, or not at all)
+    − assessed, but not a species of the list    (MDD 5: a subspecies, a split, 3 nomina dubia)
     − assessed separately, one species of it     (MDD 165: lumps, every assessment after the first)
     + one assessment, several species of it      (CoL "split into" links, counted whole)
     + # Awaiting 1st assessment

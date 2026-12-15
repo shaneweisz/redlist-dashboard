@@ -86,7 +86,7 @@ export const speciesListFileName = (group: string, kind: SpeciesListKind) => `${
  * browser fetches once the list has loaded.
  */
 export const TAXONOMY_FIELDS = ["redlist_authority", "redlist_synonyms", "taxonomic_notes", "col_name", "col_authorship", "col_record_id",
-  "list_id", "list_name", "list_authorship"] as const;
+  "list_id", "list_name", "list_authorship", "list_note", "list_related"] as const;
 export interface TaxonomyFields {
   redlist_authority?: string;
   redlist_synonyms?: { name: string; authority: string | null }[];
@@ -98,6 +98,9 @@ export interface TaxonomyFields {
   list_id?: string;
   list_name?: string;
   list_authorship?: string;
+  /** For one no list species is: what the list makes of its name, and the species it names (';'-joined). */
+  list_note?: string;
+  list_related?: string;
 }
 export const taxonomyFileName = (group: string) => `${group}.taxonomy.json.br`;
 

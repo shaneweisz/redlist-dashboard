@@ -40,6 +40,10 @@
  *   list_match      how (redlist_match's values)
  *   list_doubts     "different CoL species": its own CoL link and the list
  *                   species' CoL match lead to different CoL species
+ *   list_note       for an assessment no list species matches (list_match 'no
+ *                   match', list_id NULL), what MDD makes of its name: 'subspecies
+ *                   of', 'split into' (its subspecies are MDD species), 'nomen dubium'
+ *   list_related    the MDD species list_note names, ';'-joined
  *
  * Decisions (docs/specs/described-lists.md "Matching"):
  *   - Red List → MDD is direct, never through CoL.
@@ -68,6 +72,10 @@ import { output, parquet } from "../paths";
 import { readSeed } from "../seeds/seeds";
 import { orthographicKey } from "./name-rules";
 import { lit, openDuckDB, rows, writeTable } from "../sql";
+
+/** An original combination as a name: one space apart, no subgenus ("Microtus (Sumeriomys) qazvinensis"), ligatures spelt out ("Chætophractus"). */
+const cleanCombination = (col: string) =>
+  `replace(replace(regexp_replace(regexp_replace(trim(${col}), ' \\([^)]*\\)', '', 'g'), '\\s+', ' ', 'g'), 'æ', 'ae'), 'œ', 'oe')`;
 
 export interface ListSpeciesSummary {
   mdd: { species: number; described: number; assessed: number; withCol: number; byRedlistMatch: Record<string, number>;
@@ -155,7 +163,7 @@ export async function buildListSpecies(
         UNION
         -- An old original combination may capitalise its epithet ("Oxymycterus Roberti"): today's spelling has it lowercase.
         SELECT replace(MDD_species, '_', ' '), split_part(c, ' ', 1) || ' ' || lower(split_part(c, ' ', 2))
-        FROM (SELECT *, regexp_replace(trim(MDD_original_combination), '\\s+', ' ', 'g') AS c
+        FROM (SELECT *, ${cleanCombination("MDD_original_combination")} AS c
               FROM read_csv(${lit(inputs.mdd.synonyms)}, all_varchar = true, ignore_errors = true))
         WHERE len(string_split(c, ' ')) = 2
       ) n JOIN mdd m ON m.name = n.sp WHERE n.name <> n.sp`);
@@ -164,7 +172,8 @@ export async function buildListSpecies(
     // Each name's spelling key (name-rules.ts, as the CoL link uses): darwini and darwinii, vetulus and vetula, are one name.
     // And the same species under another genus: its epithet's key with its first author and year (authorKey).
     const names = await rows<{ name: string; authorship: string | null }>(conn,
-      `SELECT name, authorship FROM mdd UNION SELECT name, authority FROM rl UNION SELECT c.name, t.authorship FROM col_acc c JOIN ${parquet(inputs.taxa)} t USING (col_id)`);
+      `SELECT name, authorship FROM mdd UNION SELECT name, authority FROM rl UNION SELECT name, NULL FROM mdd_names
+       UNION SELECT c.name, t.authorship FROM col_acc c JOIN ${parquet(inputs.taxa)} t USING (col_id)`);
     await writeTable(conn, "name_keys", { name: "VARCHAR", key: "VARCHAR", genus_free: "VARCHAR" },
       names.map((r) => {
         const key = orthographicKey(r.name);
@@ -189,13 +198,19 @@ export async function buildListSpecies(
         FROM ${rlMdd} r JOIN mdd_names n ON n.name = r.name
         WHERE r.sis NOT IN (SELECT sis FROM s1) AND r.sis NOT IN (SELECT sis FROM s1b) AND r.sis NOT IN (SELECT sis FROM s2)
         GROUP BY r.sis HAVING count(DISTINCT n.mdd_id) = 1),
+      -- The same, spelt otherwise (Thylogale lanatus for lanata; Ctenomys d'orbignyi), once the exact names are done.
+      s3b AS (
+        SELECT r.sis, min(n.mdd_id) AS mdd_id, 'mdd synonym' AS how
+        FROM ${rlMdd} r JOIN name_keys kr ON kr.name = r.name JOIN name_keys kn ON kn.key = kr.key JOIN mdd_names n ON n.name = kn.name
+        WHERE r.sis NOT IN (SELECT sis FROM s1 UNION ALL SELECT sis FROM s1b UNION ALL SELECT sis FROM s2 UNION ALL SELECT sis FROM s3)
+        GROUP BY r.sis HAVING count(DISTINCT n.mdd_id) = 1),
       s4 AS (
         SELECT r.sis, min(m.mdd_id) AS mdd_id, 'different genus' AS how
         FROM ${rlMdd} r JOIN name_keys kr ON kr.name = r.name JOIN name_keys km ON km.genus_free = kr.genus_free
         JOIN mdd m ON m.name = km.name AND m.family = r.family
-        WHERE r.sis NOT IN (SELECT sis FROM s1 UNION ALL SELECT sis FROM s1b UNION ALL SELECT sis FROM s2 UNION ALL SELECT sis FROM s3)
+        WHERE r.sis NOT IN (SELECT sis FROM s1 UNION ALL SELECT sis FROM s1b UNION ALL SELECT sis FROM s2 UNION ALL SELECT sis FROM s3 UNION ALL SELECT sis FROM s3b)
         GROUP BY r.sis HAVING count(DISTINCT m.mdd_id) = 1)
-      SELECT * FROM s1 UNION ALL SELECT * FROM s1b UNION ALL SELECT * FROM s2 UNION ALL SELECT * FROM s3 UNION ALL SELECT * FROM s4`);
+      SELECT * FROM s1 UNION ALL SELECT * FROM s1b UNION ALL SELECT * FROM s2 UNION ALL SELECT * FROM s3 UNION ALL SELECT * FROM s3b UNION ALL SELECT * FROM s4`);
     // MDD → CoL, step by step: each step for the MDD species no earlier step
     // matched, each giving one CoL species (two candidates in a step, it moves
     // on); a CoL species goes to the earliest step's species, and to no one when
@@ -269,8 +284,31 @@ export async function buildListSpecies(
     // Every assessment an MDD species matches (several may match one), each with its own doubt.
     matchUnions.push(`SELECT x.sis AS sis_taxon_id, 'mdd' AS list, m.list_id, m.scientific_name AS list_name, m.authorship AS list_authorship,
         x.how AS list_match,
-        CASE WHEN r.col_is IS NOT NULL AND m.col_id IS NOT NULL AND r.col_is <> m.col_id THEN 'different CoL species' END AS list_doubts
+        CASE WHEN r.col_is IS NOT NULL AND m.col_id IS NOT NULL AND r.col_is <> m.col_id THEN 'different CoL species' END AS list_doubts,
+        NULL::VARCHAR AS list_note, NULL::VARCHAR AS list_related
       FROM rl_mdd x JOIN rl r USING (sis) JOIN mdd_rows m ON m.list_id = x.mdd_id`);
+    // An assessment no MDD species matches: what MDD makes of its name, for a reader
+    // (it counts for nothing either way). A subspecies of an MDD species (its
+    // genus and epithet as one's subspecies), split into MDD species (their
+    // original combinations its subspecies), or a nomen dubium in MDD.
+    await conn.run(`CREATE TEMP TABLE mdd_syn AS
+      SELECT replace(MDD_species, '_', ' ') AS sp, MDD_validity AS validity, MDD_genus AS genus, ${na("MDD_subspecificEpithet")} AS ssp,
+             string_split(${cleanCombination("MDD_original_combination")}, ' ') AS c
+      FROM read_csv(${lit(inputs.mdd.synonyms)}, all_varchar = true, ignore_errors = true)`);
+    matchUnions.push(`SELECT * FROM (WITH u AS (
+        SELECT sis, name, split_part(name, ' ', 1) AS g, split_part(name, ' ', 2) AS e FROM ${rlMdd} WHERE sis NOT IN (SELECT sis FROM rl_mdd)),
+      notes AS (
+        SELECT u.sis, 1 AS rank, 'subspecies of' AS note, s.sp FROM u JOIN mdd_syn s ON s.genus = u.g AND s.ssp = u.e JOIN mdd m ON m.name = s.sp
+        UNION ALL
+        SELECT u.sis, 2, 'split into', s.sp FROM u JOIN mdd_syn s ON len(s.c) = 3 AND s.c[1] = u.g AND lower(s.c[2]) = u.e AND s.validity = 'species'
+          JOIN mdd m ON m.name = s.sp
+        UNION ALL
+        SELECT u.sis, 3, 'nomen dubium', NULL FROM u JOIN mdd_syn s ON len(s.c) = 2 AND s.c[1] = u.g AND lower(s.c[2]) = u.e AND s.validity = 'nomen_dubium'),
+      best AS (SELECT sis, min(rank) AS rank FROM notes GROUP BY 1)
+      SELECT u.sis AS sis_taxon_id, 'mdd' AS list, NULL::VARCHAR AS list_id, NULL::VARCHAR AS list_name, NULL::VARCHAR AS list_authorship,
+             'no match' AS list_match, NULL::VARCHAR AS list_doubts, any_value(n.note) AS list_note,
+             string_agg(DISTINCT n.sp, ';' ORDER BY n.sp) AS list_related
+      FROM u LEFT JOIN best b USING (sis) LEFT JOIN notes n ON n.sis = u.sis AND n.rank = b.rank GROUP BY u.sis)`);
 
     const [s] = await rows<{ species: number; described: number; assessed: number; with_col: number; doubts: number }>(conn,
       `SELECT count(*)::INTEGER AS species, count(*) FILTER (described)::INTEGER AS described,
@@ -323,7 +361,8 @@ export async function buildListSpecies(
   await conn.run(`COPY (${unions.length ? unions.join(" UNION ALL BY NAME ") : empty} ORDER BY taxon_group, scientific_name, list_id)
     TO ${lit(output(out.listSpecies))} (FORMAT parquet)`);
   const noMatches = `SELECT NULL::BIGINT AS sis_taxon_id, NULL::VARCHAR AS list, NULL::VARCHAR AS list_id, NULL::VARCHAR AS list_name,
-    NULL::VARCHAR AS list_authorship, NULL::VARCHAR AS list_match, NULL::VARCHAR AS list_doubts WHERE FALSE`;
+    NULL::VARCHAR AS list_authorship, NULL::VARCHAR AS list_match, NULL::VARCHAR AS list_doubts,
+    NULL::VARCHAR AS list_note, NULL::VARCHAR AS list_related WHERE FALSE`;
   await conn.run(`COPY (${matchUnions.length ? matchUnions.join(" UNION ALL BY NAME ") : noMatches} ORDER BY sis_taxon_id)
     TO ${lit(output(out.listMatches))} (FORMAT parquet)`);
   return summary;

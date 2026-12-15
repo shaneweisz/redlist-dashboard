@@ -228,8 +228,24 @@ function MddSection({ s, tax, h }: { s: Species; tax: Tax | null; h: Hover }) {
             })}
           </div>
         )}
+      {!ne && <ListNote note={tax?.list_note} related={tax?.list_related} />}
       {!ne && tax?.failed && <div className={`mt-2 ${MUTED}`}>Couldn&apos;t load the MDD record; reopen to try again.</div>}
     </section>
+  );
+}
+
+/** For an assessment no MDD species is: what MDD makes of its name, naming the species (a link to each here). */
+function ListNote({ note, related }: { note?: string; related?: string }) {
+  if (!note) return null;
+  const names = (related ?? "").split(";").filter(Boolean)
+    .map((n, i, all) => <span key={n}>{i > 0 ? (i === all.length - 1 ? " and " : ", ") : ""}<a className={LINK} href={dashboardHref({ search: n })}><i>{n}</i></a></span>);
+  return (
+    <p className="mt-2 text-zinc-700 dark:text-zinc-300">
+      {note === "subspecies of" ? <>MDD holds it as a subspecies of {names}.</>
+        : note === "split into" ? <>MDD splits it into {names}, which it holds as species (they were its subspecies).</>
+        : note === "nomen dubium" ? <>MDD treats the name as a nomen dubium: of doubtful application, placed in no species.</>
+        : null}
+    </p>
   );
 }
 

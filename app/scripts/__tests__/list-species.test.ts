@@ -41,17 +41,29 @@ beforeAll(async () => {
       ["14", "Oxymycterus_dasytrichus", "Schinz", "1821", "1", "Rodentia", "Cricetidae", "Oxymycterus", "0", "0"],
       ["15", "Proechimys_roberti", "Thomas", "1901", "0", "Rodentia", "Echimyidae", "Proechimys", "0", "0"],
       ["16", "Thomasomys_roberti", "Thomas", "1901", "0", "Rodentia", "Cricetidae", "Thomasomys", "0", "0"],
+      ["17", "Thylo_brownii", "Gray", "1858", "0", "Diprotodontia", "Macropodidae", "Thylo", "0", "0"],
+      ["18", "Tonatia_bakeri", "Williams", "1995", "0", "Chiroptera", "Phyllostomidae", "Tonatia", "0", "0"],
+      ["19", "Tonatia_maresi", "Williams", "1995", "0", "Chiroptera", "Phyllostomidae", "Tonatia", "0", "0"],
+      ["20", "Cebus_albifrons", "Humboldt", "1812", "0", "Primates", "Cebidae", "Cebus", "0", "0"],
     ]));
   fs.writeFileSync(path.join(tmp, "synonyms.csv"), csv(
-    ["MDD_species", "MDD_genus", "MDD_specificEpithet", "MDD_subspecificEpithet", "MDD_original_combination"],
+    ["MDD_species", "MDD_genus", "MDD_specificEpithet", "MDD_subspecificEpithet", "MDD_original_combination", "MDD_validity"],
     [
-      ["Bbb_ccc", "Aaa", "ccc", "NA", "NA"],
+      ["Bbb_ccc", "Aaa", "ccc", "NA", "NA", "synonym"],
       // A name two MDD species file under: leads nowhere.
-      ["Panthera_leo", "Twice", "named", "NA", "NA"],
-      ["Bbb_ccc", "Twice", "named", "NA", "NA"],
-      ["Mus_darwinii", "Mus", "beta", "NA", "NA"],
+      ["Panthera_leo", "Twice", "named", "NA", "NA", "synonym"],
+      ["Bbb_ccc", "Twice", "named", "NA", "NA", "synonym"],
+      ["Mus_darwinii", "Mus", "beta", "NA", "NA", "synonym"],
       // An old original combination, its epithet capitalised.
-      ["Oxymycterus_dasytrichus", "Oxymycterus", "dasytrichus", "NA", "Oxymycterus Roberti"],
+      ["Oxymycterus_dasytrichus", "Oxymycterus", "dasytrichus", "NA", "Oxymycterus Roberti", "synonym"],
+      // Spelt otherwise: another gender ending; a subgenus in the combination.
+      ["Thylo_brownii", "Thylo", "brownii", "NA", "Thylo lanatus", "synonym"],
+      ["Mus_darwinii", "Mus", "darwinii", "NA", "Mus (Subus) gamma", "synonym"],
+      // No MDD species: a subspecies, split into two species, a nomen dubium.
+      ["Cebus_albifrons", "Cebus", "albifrons", "leucocephalus", "Cebus albifrons leucocephalus", "synonym"],
+      ["Tonatia_bakeri", "Tonatia", "bakeri", "NA", "Tonatia saurophila bakeri", "species"],
+      ["Tonatia_maresi", "Tonatia", "maresi", "NA", "Tonatia saurophila maresi", "species"],
+      ["Marmosops_incertae_sedis", "Marmosops", "incertae_sedis", "NA", "Marmosops impavidus", "nomen_dubium"],
     ]));
 
   // The Red List: a match by each step, a split, an extinct species, one no MDD species is, and a bird.
@@ -70,7 +82,12 @@ beforeAll(async () => {
       (8, 'Twice named', 'DD', 'mammals', 'Nobody, 1999', 'MAMMALIA', []),
       (9, 'Strix aluco', 'LC', 'birds', 'Linnaeus, 1758', 'AVES', []),
       (10, 'Oxymycterus roberti', 'LC', 'mammals', 'Thomas, 1901', 'MAMMALIA', []),
-      (11, 'Rhipidomys roberti', 'LC', 'mammals', 'Thomas, 1901', 'MAMMALIA', [])
+      (11, 'Rhipidomys roberti', 'LC', 'mammals', 'Thomas, 1901', 'MAMMALIA', []),
+      (12, 'Thylo lanata', 'LC', 'mammals', '(Gray, 1858)', 'MAMMALIA', []),
+      (13, 'Mus gamma', 'LC', 'mammals', 'Gray, 2022', 'MAMMALIA', []),
+      (14, 'Cebus leucocephalus', 'LC', 'mammals', 'Gray, 1865', 'MAMMALIA', []),
+      (15, 'Tonatia saurophila', 'LC', 'mammals', 'Koopman & Williams, 1951', 'MAMMALIA', []),
+      (16, 'Marmosops impavidus', 'LC', 'mammals', '(Tschudi, 1845)', 'MAMMALIA', [])
     ) t(sis, name, cat, grp, auth, cls, syn)`, "assessments.parquet");
   await copy(`SELECT col_id, name AS scientific_name, 'species' AS rank, 'accepted' AS status, grp AS taxon_group,
       NULL::VARCHAR AS authorship, NULL::INTEGER AS described_year, NULL::VARCHAR AS systems, NULL::VARCHAR AS family
@@ -111,7 +128,8 @@ describe("Red List → MDD", () => {
     expect(matches.get(3)).toMatchObject({ list: "mdd", list_id: "3", list_name: "Cebus novus", list_authorship: "Jones, 1901",
       list_match: "red list synonym", list_doubts: null });
     expect(matches.get(6)).toMatchObject({ list_name: "Ailurus fulgens", list_match: "same name" });
-    expect(matches.has(8)).toBe(false);
+    // One no MDD species is has a row too (list_match 'no match', below); a bird has none.
+    expect(matches.get(8)).toMatchObject({ list_match: "no match", list_id: null });
     expect(matches.has(9)).toBe(false);
   });
 
@@ -125,7 +143,8 @@ describe("Red List → MDD", () => {
   });
 
   it("leaves an assessment whose name two MDD species file under unmatched", () => {
-    expect(summary.mdd?.unmatchedAssessments).toBe(1);
+    // With the subspecies, the split and the nomen dubium below.
+    expect(summary.mdd?.unmatchedAssessments).toBe(4);
     expect(fs.readFileSync(path.join(tmp, "out", "review.tsv"), "utf8")).toContain("8\tTwice named");
   });
 });
@@ -150,6 +169,26 @@ describe("MDD → CoL", () => {
 
   it("keeps the CoL species of an unassessed one no assessment counts", () => {
     expect(rows.get("Mus unseen")).toMatchObject({ sis_taxon_id: null, row_key: "col-C11", col_id: "C11", described: true });
+  });
+});
+
+describe("names MDD spells otherwise", () => {
+  it.each([
+    [12, "Thylo brownii", "another gender ending"],
+    [13, "Mus darwinii", "a subgenus in the original combination"],
+  ])("assessment %i is an MDD synonym of %s (%s)", (sis, name) => {
+    expect(matches.get(sis)).toMatchObject({ list_match: "mdd synonym", list_name: name, list_note: null });
+  });
+});
+
+describe("an assessment no MDD species is", () => {
+  it.each([
+    [14, "subspecies of", "Cebus albifrons"],
+    [15, "split into", "Tonatia bakeri;Tonatia maresi"],
+    [16, "nomen dubium", null],
+    [8, null, null],
+  ])("assessment %i: %s %s", (sis, note, related) => {
+    expect(matches.get(sis)).toMatchObject({ list_match: "no match", list_id: null, list_note: note, list_related: related });
   });
 });
 
