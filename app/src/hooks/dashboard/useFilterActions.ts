@@ -3,6 +3,7 @@
 import React, { useMemo, useCallback } from "react";
 import { gbifOccurrenceParams } from "@/lib/gbif";
 import { gbifKeyParts, hasGbifRanges, gbifSelectedBuckets } from "@/lib/gbif-records";
+import { hasLiteratureRanges } from "@/lib/literature";
 import { assessmentSelectionYears } from "@/lib/assessment-date-range";
 import { pickPlace } from "@/lib/fao-areas";
 import { TAXA_BY_ID, THREATENED_CATEGORIES } from "@/config/taxa";
@@ -22,7 +23,7 @@ import { type SetSelection } from "@/hooks/dashboard/types";
  *  selected; the Country view's scope and landing stats. */
 export function useFilterActions(input: DashboardFiltersState & DashboardSpeciesState & TriageDataState & ChartDataState & SpeciesListState) {
   const {
-    assessmentScope, assessmentYearsByYearData, dataAsOf, endemicsOnly, enterCountryDrilldown, exactFilters,
+    assessmentScope, assessmentYearsByYearData, dataAsOf, endemicsOnly, enterCountryDrilldown, exactFilters, filters,
     gbifChartKey, gbifRanges, gbifRecordMode, habitatBreadth, habitatImportanceActive, habitatSeasonsActive,
     habitatSuitabilityActive, layoutMode, searchFilter, selectedAssessmentCounts, selectedAssessmentYears,
     selectedAssessors, selectedCategories, selectedContributors, selectedCountries, selectedCriteria,
@@ -305,6 +306,7 @@ export function useFilterActions(input: DashboardFiltersState & DashboardSpecies
     && selectedYearRanges.size === 0
     && selectedAssessmentYears.size === 0
     && !hasGbifRanges(gbifRanges)
+    && !hasLiteratureRanges(filters.literatureRanges)
     && selectedAssessmentCounts.size === 0
     && selectedCountries.size === 0
     && selectedSystems.size === 0

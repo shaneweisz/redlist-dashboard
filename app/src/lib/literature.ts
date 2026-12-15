@@ -80,3 +80,88 @@ export function literatureLinkHref(species: { sis_taxon_id?: number | null; col_
   if (since) p.set("since", since);
   return `/api/literature-link?${p}`;
 }
+
+// ── The Literature chart and its filters ─────────────────────────────────────
+//
+// As the GBIF Records chart (lib/gbif-records.ts): one source and one metric
+// at a time (two toggles), each of the four keeping its own bucket selection,
+// so "OpenAlex Total 0" and "BHL New 1-5" combine. New (works published after
+// the assessment date) exists only for assessed species.
+
+export type LiteratureMetric = "total" | "new";
+export type LiteratureRangeKey = `${LiteratureMetric}.${LiteratureSource}`;
+
+export const LITERATURE_RANGE_KEYS: readonly LiteratureRangeKey[] = ["total.openalex", "new.openalex", "total.bhl", "new.bhl"];
+export const DEFAULT_LITERATURE_CHART_KEY: LiteratureRangeKey = "total.openalex";
+
+/** Each selection's URL parameter: the names the table's sort already uses for these counts. */
+export const LITERATURE_RANGE_PARAM: Record<LiteratureRangeKey, string> = {
+  "total.openalex": "openalexWorks",
+  "new.openalex": "newOpenalex",
+  "total.bhl": "bhlWorks",
+  "new.bhl": "newBhl",
+};
+export const LITERATURE_CHART_PARAM = "litChart";
+
+export type LiteratureRanges = Record<LiteratureRangeKey, Set<string>>;
+export const emptyLiteratureRanges = (): LiteratureRanges =>
+  Object.fromEntries(LITERATURE_RANGE_KEYS.map((k) => [k, new Set<string>()])) as LiteratureRanges;
+export const hasLiteratureRanges = (r: LiteratureRanges): boolean => LITERATURE_RANGE_KEYS.some((k) => r[k].size > 0);
+
+export function parseLiteratureChartKey(v: string | null | undefined): LiteratureRangeKey {
+  return (LITERATURE_RANGE_KEYS as readonly string[]).includes(v ?? "") ? (v as LiteratureRangeKey) : DEFAULT_LITERATURE_CHART_KEY;
+}
+export const literatureKeyParts = (key: LiteratureRangeKey) => {
+  const [metric, source] = key.split(".") as [LiteratureMetric, LiteratureSource];
+  return { metric, source };
+};
+
+export const LITERATURE_SOURCES: readonly LiteratureSource[] = ["openalex", "bhl"];
+export const LITERATURE_SOURCE_LABEL: Record<LiteratureSource, string> = { openalex: "OpenAlex", bhl: "BHL" };
+export const LITERATURE_METRICS: readonly LiteratureMetric[] = ["total", "new"];
+export const LITERATURE_METRIC_LABEL: Record<LiteratureMetric, string> = { total: "Total", new: "New" };
+export const literatureRangeKeyLabel = (key: LiteratureRangeKey): string => {
+  const { metric, source } = literatureKeyParts(key);
+  return `${LITERATURE_SOURCE_LABEL[source]} ${LITERATURE_METRIC_LABEL[metric]}`;
+};
+
+/** A species' literature counts as the lists carry them. */
+export interface LiteratureCounts {
+  openalex_works?: number | null;
+  bhl_works?: number | null;
+  openalex_works_since_assessment?: number | null;
+  bhl_works_since_assessment?: number | null;
+}
+
+/** A species' value for a chart key; null where it has none (New for a species with no assessment). */
+export function literatureValue(s: LiteratureCounts, key: LiteratureRangeKey): number | null {
+  const { metric, source } = literatureKeyParts(key);
+  const v = source === "openalex"
+    ? (metric === "total" ? s.openalex_works : s.openalex_works_since_assessment)
+    : (metric === "total" ? s.bhl_works : s.bhl_works_since_assessment);
+  return v ?? null;
+}
+
+/** Most species have a handful of works, so the buckets are finer than GBIF's. */
+export const LITERATURE_BUCKETS = ["0", "1-5", "6-20", "21-100", "100+"] as const;
+
+/** The bucket a count falls in, or null for no count. */
+export function literatureBucket(value: number | null): string | null {
+  if (value == null) return null;
+  if (value === 0) return "0";
+  if (value <= 5) return "1-5";
+  if (value <= 20) return "6-20";
+  if (value <= 100) return "21-100";
+  return "100+";
+}
+
+/** Does a species pass every literature selection (except `skip`, the chart's own)? */
+export function matchesLiteratureRanges(s: LiteratureCounts, ranges: LiteratureRanges, skip?: LiteratureRangeKey): boolean {
+  for (const key of LITERATURE_RANGE_KEYS) {
+    const sel = ranges[key];
+    if (key === skip || sel.size === 0) continue;
+    const b = literatureBucket(literatureValue(s, key));
+    if (b == null || !sel.has(b)) return false;
+  }
+  return true;
+}

@@ -242,7 +242,7 @@ export function RealmTable({ selected, onSelectedChange, onOpen }: {
                           <FaChevronRight size={10} className={`transition-transform ${isOpen ? "rotate-90" : ""}`} />
                         </button>
                       ) : <span className="w-2.5 shrink-0" aria-hidden />}
-                      {/* The realm's icon on its colour, as on its More Filters chip. */}
+                      {/* The realm's icon on its colour, as on its chip in the Realm filter card. */}
                       <span className={`inline-flex items-center justify-center w-6 h-6 rounded-full ${badge}`}><Icon aria-hidden className="w-3.5 h-3.5" /></span>
                       <span>{realm}</span>
                     </span>

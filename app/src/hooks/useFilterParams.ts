@@ -3,6 +3,7 @@
 import { useState, useCallback, useEffect, useRef, useMemo } from "react";
 import { primeFilterBaseline, reportFilterUsage } from "@/lib/analytics/events";
 import { REALM_VIEW_OPEN } from "@/lib/realm-percent";
+import { LITERATURE_RANGE_KEYS, literatureKeyParts, type LiteratureRanges } from "@/lib/literature";
 import { DEFAULT_GBIF_RECORD_MODE, type GbifRecordMode, GBIF_RANGE_KEYS, DEFAULT_GBIF_CHART_KEY, gbifKeyParts, type GbifRangeKey, type GbifRanges } from "@/lib/gbif-records";
 import {
   parseParams, mergeParamsIntoSearch, clearedFilters, viewSwitchReset, filterKey, scopeAppliesTo, SPECIES_SCOPED_RESET,
@@ -332,11 +333,11 @@ export function useFilterParams() {
   const setAssessmentScope = useCallback(
     (value: string | null) => change((prev) => {
       const next: FilterState = { ...prev, assessmentScope: value };
-      // A region scope shows GBIF Total only (its since-assessment counts would
-      // be measured from the global assessment's date), so entering one drops
-      // what New / % New were doing: their GBIF Records selections, a sort on
-      // those columns (hidden there), and a triage selection drawn on a New /
-      // % New y axis (the scatter replots on Total).
+      // A region scope shows GBIF and literature Total only (its since-assessment
+      // counts would be measured from the global assessment's date), so entering
+      // one drops what New / % New were doing: their GBIF Records and Literature
+      // selections, a sort on those columns (hidden there), and a triage
+      // selection drawn on a New / % New y axis (the scatter replots on Total).
       if (!value || prev.assessmentScope) return next;
       const isNewMetric = (k: GbifRangeKey) => gbifKeyParts(k).metric !== "total";
       const isNewSort = (f: SortField | null) => !!f && ["newGbif", "pctNewGbif", "newOpenalex", "newBhl"].includes(f);
@@ -344,6 +345,7 @@ export function useFilterParams() {
       return {
         ...next,
         gbifRanges: Object.fromEntries(GBIF_RANGE_KEYS.map((k) => [k, isNewMetric(k) ? new Set<string>() : prev.gbifRanges[k]])) as GbifRanges,
+        literatureRanges: Object.fromEntries(LITERATURE_RANGE_KEYS.map((k) => [k, literatureKeyParts(k).metric === "new" ? new Set<string>() : prev.literatureRanges[k]])) as LiteratureRanges,
         ...(isNewSort(prev.sortField) ? { sortField: null, sortDirection: "desc" as const } : {}),
         ...(isNewSort(prev.sortField2) ? { sortField2: null, sortDirection2: "desc" as const } : {}),
         ...(triageOnNew ? { triage: null } : {}),

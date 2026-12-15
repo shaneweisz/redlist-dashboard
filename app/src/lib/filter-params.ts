@@ -20,6 +20,7 @@ import { parseSpeciesParam } from "@/lib/species-row-key";
 import { prettifyQs } from "@/lib/query-string";
 import { DEFAULT_GBIF_RECORD_MODE, GBIF_RECORDS_PARAM, parseGbifRecordMode, type GbifRecordMode, GBIF_RANGE_KEYS, GBIF_RANGE_PARAM, GBIF_CHART_PARAM, DEFAULT_GBIF_CHART_KEY, parseGbifChartKey, type GbifRangeKey, type GbifRanges } from "@/lib/gbif-records";
 import { migrateMatchKeys } from "@/lib/gbif-match";
+import { LITERATURE_RANGE_KEYS, LITERATURE_RANGE_PARAM, LITERATURE_CHART_PARAM, DEFAULT_LITERATURE_CHART_KEY, parseLiteratureChartKey, type LiteratureRangeKey, type LiteratureRanges } from "@/lib/literature";
 
 // --- Types ---
 
@@ -499,6 +500,27 @@ export const FILTER_SCHEMA = {
       }
     },
   }),
+  // The Literature chart's four selections (OpenAlex / BHL, each Total or
+  // New), one URL parameter each; see lib/literature.ts.
+  literatureRanges: custom<LiteratureRanges>({
+    names: Object.values(LITERATURE_RANGE_PARAM),
+    role: "filter",
+    tracked: [
+      { param: LITERATURE_RANGE_PARAM["total.openalex"], event: "openalex_works", values: "recorded" },
+      { param: LITERATURE_RANGE_PARAM["new.openalex"], event: "openalex_new_works", values: "recorded" },
+      { param: LITERATURE_RANGE_PARAM["total.bhl"], event: "bhl_works", values: "recorded" },
+      { param: LITERATURE_RANGE_PARAM["new.bhl"], event: "bhl_new_works", values: "recorded" },
+    ],
+    parse: (p) => Object.fromEntries(LITERATURE_RANGE_KEYS.map((key) => {
+      const v = p.get(LITERATURE_RANGE_PARAM[key]);
+      return [key, v ? new Set(v.split(",").filter(Boolean)) : new Set<string>()];
+    })) as LiteratureRanges,
+    write: (p, value) => {
+      for (const key of LITERATURE_RANGE_KEYS) {
+        if (value[key].size > 0) p.set(LITERATURE_RANGE_PARAM[key], [...value[key]].join(","));
+      }
+    },
+  }),
   assessmentCounts: valueSet("assessmentCounts", { role: "filter", tracked: ["assessment_count", "recorded"] }),
   systems: valueSet("systems", { role: "filter", tracked: ["system", "recorded"], allowed: REALMS }),
   populationTrends: valueSet("trends", { role: "filter", tracked: ["population_trend", "recorded"] }),
@@ -671,6 +693,13 @@ export const FILTER_SCHEMA = {
     role: "view",
     parse: (p) => parseGbifChartKey(p.get(GBIF_CHART_PARAM)),
     write: (p, value) => { if (value && value !== DEFAULT_GBIF_CHART_KEY) p.set(GBIF_CHART_PARAM, value); },
+  }),
+  // Which of the four the Literature chart shows (a display choice, like the GBIF chart's).
+  literatureChartKey: custom<LiteratureRangeKey>({
+    names: [LITERATURE_CHART_PARAM],
+    role: "view",
+    parse: (p) => parseLiteratureChartKey(p.get(LITERATURE_CHART_PARAM)),
+    write: (p, value) => { if (value && value !== DEFAULT_LITERATURE_CHART_KEY) p.set(LITERATURE_CHART_PARAM, value); },
   }),
   mapSortKey: choice("mapsort", ["name", "outdated", "percentOutdated"], "species", { role: "view" }) as Param<MapSortKey>,
   mapSortDirection: choice("mapdir", ["asc"], "desc", { role: "view" }) as Param<SortDirection>,

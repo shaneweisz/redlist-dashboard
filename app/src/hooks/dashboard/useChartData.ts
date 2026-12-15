@@ -9,6 +9,7 @@ import { parseCriteriaCodes } from "@/lib/criteria";
 import { checklistOf } from "@/lib/col-sources";
 import { parseHabitatEntries, coarseKnownCategories } from "@/lib/habitat-filter";
 import { isOutdated } from "@/lib/outdated";
+import { matchesLiteratureRanges } from "@/lib/literature";
 
 import {
   SKIP_ASSESSMENT_COUNTS, SKIP_COUNTRIES, SKIP_CREDITS, SKIP_CRITERIA, SKIP_GROWTH_FORMS, SKIP_HABITAT,
@@ -27,7 +28,7 @@ export function useChartData(input: DashboardFiltersState & DashboardSpeciesStat
     getSpeciesFacilitators, getSpeciesInstitutions, getSpeciesReviewers, habitatBreadth,
     habitatImportanceActive, habitatSeasonsActive, habitatSuitabilityActive, isNewAssessments,
     matchesAssessorsFilter, matchesContributorsFilter, matchesFacilitatorsFilter, matchesFilters,
-    matchesGbifFilters, matchesInstitutionsFilter, matchesPriorityBox,
+    filters, matchesGbifFilters, matchesInstitutionsFilter, matchesPriorityBox,
     matchesReviewersFilter, matchesSearch, selectedCountries, selectedSystems, selectedChecklists, matchesDescribedYearFilter,
     selectedHabitatImportance, selectedHabitatSeasons, selectedHabitatSuitability, setSelectedCountries,
     taxaFilteredSpecies, taxaFilteredSpeciesBase, threatsScope,
@@ -58,7 +59,7 @@ export function useChartData(input: DashboardFiltersState & DashboardSpeciesStat
   }, [taxaFilteredSpecies, matchesFilters]);
 
   // Year Described chart (NE / new-assessments only): per-bucket counts, cross-filtered
-  // by search, country, GBIF records and the triage selection but NOT the described-year
+  // by search, country, GBIF records, literature and the triage selection but NOT the described-year
   // selection itself. Its own short list on purpose, not matchesFilters: left as it was
   // so no count moves, though the other filters an NE row can carry would narrow it too. Only NE rows carry described_year; in new-assessments all rows are NE.
   const describedYearData = useMemo(() => {
@@ -72,6 +73,7 @@ export function useChartData(input: DashboardFiltersState & DashboardSpeciesStat
       // other charts hold only its species, so this chart does too.
       if (selectedSystems.size > 0 && !s.systems?.some((sys) => selectedSystems.has(sys))) return;
       if (!matchesGbifFilters(s)) return;
+      if (!matchesLiteratureRanges(s, filters.literatureRanges)) return;
       if (!matchesPriorityBox(s)) return;
       // The Source checklist card's selection, so the two cards beside each other count the same species.
       if (selectedChecklists.size > 0 && !selectedChecklists.has(checklistOf(s) ?? "")) return;
@@ -86,7 +88,7 @@ export function useChartData(input: DashboardFiltersState & DashboardSpeciesStat
         label: `${counts[b].toLocaleString()} (${total > 0 ? Math.round((counts[b] / total) * 100) : 0}%)`,
       }))
       .filter(d => d.count > 0);
-  }, [taxaFilteredSpecies, selectedCountries, selectedSystems, selectedChecklists, matchesSearch, matchesGbifFilters, describedYearBucket, matchesPriorityBox]);
+  }, [taxaFilteredSpecies, selectedCountries, selectedSystems, selectedChecklists, matchesSearch, matchesGbifFilters, filters.literatureRanges, describedYearBucket, matchesPriorityBox]);
 
   // Country chart: apply all filters EXCEPT country
   const { countryStatsForMap } = useMemo(() => {

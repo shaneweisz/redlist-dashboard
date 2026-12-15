@@ -1,4 +1,5 @@
 import { emptyGbifRanges } from "@/lib/gbif-records";
+import { emptyLiteratureRanges } from "@/lib/literature";
 import { describe, it, expect } from "vitest";
 import { parseParams, buildQs, mergeParamsIntoSearch, OWN_PARAM_NAMES, SPECIES_SCOPED_RESET, scopeAppliesTo, clearedFilters, viewSwitchReset, VIEW_SWITCH_KEEPS, filterKey, FILTER_SCHEMA, dashboardHref, serializeBreakdown, taxaSelectionForNode, taxaSelectionForToken, type FilterState } from "../useFilterParams";
 import { ALL_HABITAT_SEASONS, ALL_HABITAT_IMPORTANCE, ALL_HABITAT_SUITABILITY } from "../../lib/habitat-filter";
@@ -1367,6 +1368,7 @@ const SCHEMA_SAMPLES: { [K in keyof FilterState]: Partial<FilterState> & Pick<Fi
   describedYears: { describedYears: new Set(["2010-2019"]) },
   countries: { countries: new Set(["BR", "MG"]) },
   gbifRanges: { gbifRanges: { ...emptyGbifRanges(), "new.georeferenced": new Set(["1-10"]) } },
+  literatureRanges: { literatureRanges: { ...emptyLiteratureRanges(), "new.bhl": new Set(["1-5", "100+"]) } },
   assessmentCounts: { assessmentCounts: new Set(["2"]) },
   systems: { systems: new Set(["Marine"]) },
   populationTrends: { populationTrends: new Set(["Decreasing"]) },
@@ -1404,6 +1406,7 @@ const SCHEMA_SAMPLES: { [K in keyof FilterState]: Partial<FilterState> & Pick<Fi
   mapViewMode: { mapViewMode: "list" },
   gbifRecordMode: { gbifRecordMode: "georeferenced" },
   gbifChartKey: { gbifChartKey: "pctNew.all" },
+  literatureChartKey: { literatureChartKey: "new.bhl" },
   mapSortKey: { mapSortKey: "outdated" },
   mapSortDirection: { mapSortDirection: "asc" },
   triage: { triage: { rects: [{ x0: 10, x1: 15.5, y0: 3, y1: 5 }], add: ["sis-1"], del: ["sis-2"] } },
@@ -1469,6 +1472,7 @@ describe("every schema field", () => {
   it("the parameters the schema lists are exactly the ones the URL can carry", () => {
     const all: Partial<FilterState> = Object.assign({}, ...fields.map((f) => SCHEMA_SAMPLES[f]), {
       gbifRanges: Object.fromEntries(Object.keys(emptyGbifRanges()).map((k) => [k, new Set(["1-10"])])),
+      literatureRanges: Object.fromEntries(Object.keys(emptyLiteratureRanges()).map((k) => [k, new Set(["1-5"])])),
     });
     const written = [...new URLSearchParams(buildQs(all)).keys()];
     // Read, never written: legacy links' `subgroups=`, the `region=` shorthand, and the
