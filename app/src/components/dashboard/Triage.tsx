@@ -19,21 +19,24 @@ import { activePreview, previewHighlight, type HoverPreview } from "@/lib/dashbo
 
 /** How long a hover must rest before the scatter hides the dots it doesn't match. */
 const PREVIEW_HOLD_MS = 1000;
+/** How long a shown preview outlasts its hover: crossing a gap between two
+ *  hovered things (countries, chips, rows) keeps it, rather than starting the
+ *  hold again. */
+const PREVIEW_GAP_MS = 150;
 
 /** The hover preview the scatter draws: a new one only once the pointer has
  *  rested on it for PREVIEW_HOLD_MS, so sweeping across the page on the way
  *  somewhere else doesn't flash the dots. Once one is shown, moving to the
- *  next thing switches at once, and leaving clears at once. */
+ *  next thing switches at once, and leaving clears after PREVIEW_GAP_MS. */
 function useHeldPreview<S>(hover: HoverPreview<S> | null): HoverPreview<S> | null {
   const [shown, setShown] = useState<HoverPreview<S> | null>(null);
-  const immediate = hover == null || shown != null;
-  if (immediate && shown !== hover) setShown(hover);
+  if (hover != null && shown != null && shown !== hover) setShown(hover);
   useEffect(() => {
-    if (immediate) return;
-    const t = setTimeout(() => setShown(hover), PREVIEW_HOLD_MS);
+    if (hover === shown) return;
+    const t = setTimeout(() => setShown(hover), hover == null ? PREVIEW_GAP_MS : PREVIEW_HOLD_MS);
     return () => clearTimeout(t);
-  }, [hover, immediate]);
-  return immediate ? hover : shown;
+  }, [hover, shown]);
+  return shown;
 }
 
 /** The triage, as the species pane's Scatter view shows it. */

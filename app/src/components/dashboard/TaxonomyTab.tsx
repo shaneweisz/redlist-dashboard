@@ -39,7 +39,8 @@ export function TaxonomyTab({ s, syn }: { s: Species; syn: SynInfo | undefined }
   const ne = s.category === "NE";
   // A Not Evaluated species' one record waits on the lookup for its authorship:
   // shown together, not the name first and its author a second or two later.
-  const loading = tax === null || (ne && !s.match_records?.length && !syn);
+  // (Only a `col-` key is looked up: see useSpeciesList.)
+  const loading = tax === null || (ne && !s.match_records?.length && s.species_key.startsWith("col-") && !syn);
   const records = loading ? [] : colRecords(s, tax, syn);
   const h: Hover = { key: hover, set: setHover };
   return (
