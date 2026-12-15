@@ -24,9 +24,10 @@ import { type TriageGroup } from "@/hooks/useFilterParams";
 import { parseCriteriaCodes } from "@/lib/criteria";
 import { matchesHabitatFilter as matchesHabitatCriteria } from "@/lib/habitat-filter";
 import { yearsSince } from "@/lib/outdated";
+import { LITERATURE_BUCKETS, literatureBucket, literatureValue } from "@/lib/literature";
 
 import {
-  REALM_ORDER, REGIONAL_ONLY_CATEGORIES, SKIP_CATEGORIES, SKIP_OBS, SKIP_PRIORITY, SKIP_TRIAGE,
+  REALM_ORDER, REGIONAL_ONLY_CATEGORIES, SKIP_CATEGORIES, SKIP_LITERATURE, SKIP_OBS, SKIP_PRIORITY, SKIP_TRIAGE,
   SKIP_TRIAGE_ROWS, SKIP_YEARS, THREATENED_SET, TRIAGE_LEGEND, TRIAGE_ROWS_PER_PAGE, assessedYearsAgo,
   inGbifMode, priorityOf, skipSet, type Species,
 } from "@/lib/dashboard/values";
@@ -41,7 +42,7 @@ import { createHoverPreviewStore } from "@/lib/dashboard/hover-preview";
 export function useTriageData(input: DashboardFiltersState & DashboardSpeciesState & PanesHookState) {
   const {
     YEARS_PAGE_SIZE, assessorTest, creditTests, dataAsOf, facilitatorTest, filterKey, filters,
-    gbifChartKey, gbifRanges, gbifRecordMode, getSpeciesAssessors, getSpeciesContributors,
+    gbifChartKey, literatureChartKey, gbifRanges, gbifRecordMode, getSpeciesAssessors, getSpeciesContributors,
     getSpeciesFacilitators, getSpeciesInstitutions, getSpeciesReviewers, habitatBreadth,
     institutionTest, isNewAssessments, matchesAssessmentYearFilter, matchesDescribedYearFilter,
     reviewerTest, searchFilter, selectedAssessmentYears, selectedAssessors,
@@ -193,8 +194,8 @@ export function useTriageData(input: DashboardFiltersState & DashboardSpeciesSta
   // a species or sorting leaves every chart's memo alone), not when `filters`,
   // the whole URL state, changes identity.
   const activeFilter = useMemo(
-    () => speciesFilter(filters, { asOf: dataAsOf, gbifChartKey, triageGbifKey: priorityKey, creditTests, matchesTriage: matchesPriorityBox, matchesText }),
-    [filterKey, dataAsOf, gbifChartKey, priorityKey, creditTests, matchesPriorityBox, matchesText]); // eslint-disable-line react-hooks/exhaustive-deps -- filterKey stands for filters
+    () => speciesFilter(filters, { asOf: dataAsOf, gbifChartKey, literatureChartKey, triageGbifKey: priorityKey, creditTests, matchesTriage: matchesPriorityBox, matchesText }),
+    [filterKey, dataAsOf, gbifChartKey, literatureChartKey, priorityKey, creditTests, matchesPriorityBox, matchesText]); // eslint-disable-line react-hooks/exhaustive-deps -- filterKey stands for filters
   const matchesFilters = activeFilter.matches;
   const {
     assessors: matchesAssessorsFilter, reviewers: matchesReviewersFilter, facilitators: matchesFacilitatorsFilter,
@@ -327,6 +328,22 @@ export function useTriageData(input: DashboardFiltersState & DashboardSpeciesSta
       label: `${r.count.toLocaleString()} (${total > 0 ? Math.round((r.count / total) * 100) : 0}%)`,
     }));
   }, [taxaFilteredSpecies, matchesFilters, gbifChartKey]);
+
+  // Literature chart: every filter EXCEPT its own selection, as GBIF's.
+  const literatureData = useMemo(() => {
+    const ranges = LITERATURE_BUCKETS.map((r) => ({ range: r, shortRange: r, count: 0 }));
+    const byBucket: Record<string, number> = Object.fromEntries(ranges.map((r, i) => [r.range, i]));
+    taxaFilteredSpecies.forEach(s => {
+      if (!matchesFilters(s, SKIP_LITERATURE)) return;
+      const b = literatureBucket(literatureValue(s, literatureChartKey));
+      if (b != null) ranges[byBucket[b]].count++;
+    });
+    const total = ranges.reduce((sum, r) => sum + r.count, 0);
+    return ranges.map(r => ({
+      ...r,
+      label: `${r.count.toLocaleString()} (${total > 0 ? Math.round((r.count / total) * 100) : 0}%)`,
+    }));
+  }, [taxaFilteredSpecies, matchesFilters, literatureChartKey]);
 
   // A categorical axis' rows: every value among the plotted species (every
   // assessed species passing every filter but its own box), most species
@@ -660,7 +677,7 @@ export function useTriageData(input: DashboardFiltersState & DashboardSpeciesSta
     matchesFilters, matchesAssessorsFilter, matchesReviewersFilter, matchesFacilitatorsFilter,
     matchesContributorsFilter, matchesInstitutionsFilter, categoryDataWithPercent, assessmentYearData,
     assessmentYearsByYearData, yearsTotalPages, paginatedAssessmentYearsData, yearsGlobalMax, gbifObsData,
-    triageRowData, triageZoomCtx, setTriageZoomState, triageZoom, triageRowSearch, setTriageRowSearch,
+    literatureData, triageRowData, triageZoomCtx, setTriageZoomState, triageZoom, triageRowSearch, setTriageRowSearch,
     triageRowsShown, triageRowsPerPage, triageRowPageCount, triageRowPage, setTriageRowPage, priorityPoints,
     triageLegend, triageAllYearsCtx, setTriageAllYearsState, triageAllYears, priorityExtent, nePoints,
     neNoYear, neExtent, triagePoints, triageSpeciesCount, triageRangesActive, priorityBox, priorityInBox,

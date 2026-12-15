@@ -85,6 +85,8 @@ describe("activeFilters", () => {
       gbifTotal: "gbif_records", gbifTotalGeo: "gbif_records_georeferenced",
       gbifNew: "gbif_new_records", gbifNewGeo: "gbif_new_records_georeferenced",
       gbifPctNew: "gbif_pct_new_records", gbifPctNewGeo: "gbif_pct_new_records_georeferenced",
+      openalexWorks: "openalex_works", newOpenalex: "openalex_new_works",
+      bhlWorks: "bhl_works", newBhl: "bhl_new_works",
       assessmentCounts: "assessment_count", systems: "system", trends: "population_trend",
       movement: "movement_pattern", threats: "threat", criteria: "criteria", habitat: "habitat",
       habitatBreadth: "habitat_breadth", habitatImportance: "habitat_importance",

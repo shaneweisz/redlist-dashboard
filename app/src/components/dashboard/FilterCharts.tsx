@@ -17,7 +17,8 @@ import { THREATENED_SET, formatSingleGbif, formatTimeSince, type Species } from 
 import { COMPACT_ROW, FilterBarChart, GbifChartControls, Spinner, YearBarChart } from "@/components/dashboard/parts";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { CountryMapCard, gbifSnapshotInfo } from "@/components/dashboard/CountryMapCard";
-import { MoreFilters } from "@/components/dashboard/MoreFilters";
+import { AssessedFilterCards } from "@/components/dashboard/AssessedFilterCards";
+import { LiteratureCard } from "@/components/dashboard/LiteratureCard";
 import { ChecklistCard } from "@/components/dashboard/ChecklistCard";
 
 /** The charts of a selected taxon, each a filter: the cards of the current
@@ -307,55 +308,14 @@ export function FilterCharts({ rows = false }: { rows?: boolean } = {}) {
     </div>
     )}
 
-    {/* Charts row 2 (new-assessments mode only): Country map + Year
-        Described + GBIF Records, 3-col, 1/3 each. For
+    {/* Charts row 2 (new-assessments mode only): Country map + GBIF
+        Records + Literature, 3-col, 1/3 each. For
         reassessments, Country sits beside the Assessors chart below
-        Charts row 1, and the rest (Threats, Triage, etc.) lives in More
-        Filters (see CountryMapCard and ThreatsCard). */}
+        Charts row 1, and the rest (Threats, Literature, etc.) follow in
+        AssessedFilterCards. */}
     {isNewAssessments && (
     <div className={`grid grid-cols-1 gap-2 ${rows ? COMPACT_ROW[3] : ""}`}>
       <CountryMapCard />
-
-      {/* Year Described */}
-      <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3 flex flex-col">
-        <div className="flex items-center justify-between mb-1">
-          <span className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 flex items-center gap-1">
-            Year Described
-            <HoverTooltip text="Year the species was scientifically described, from the Catalogue of Life. Available for ~99% of animals; many plants, fungi and algae have no datable record in CoL and fall under 'Unknown'.">
-              <svg className="w-3 h-3 text-zinc-400 dark:text-zinc-500 cursor-help" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="12" cy="12" r="10" />
-                <path d="M12 16v-4M12 8h.01" />
-              </svg>
-            </HoverTooltip>
-          </span>
-        </div>
-        <div style={{ height: 180 }} className="flex items-center justify-center">
-          {chartsLoading ? (
-            <Spinner />
-          ) : isSingleSpecies && singleSpecies ? (
-            // One species is one bar — a chart of it says nothing the number
-            // doesn't. Show the year itself rather than its bucket: unlike the
-            // GBIF card below, the exact value is short enough to read at a glance.
-            <span className="text-4xl font-bold text-zinc-900 dark:text-zinc-100">
-              {singleSpecies.described_year ?? "Unknown"}
-            </span>
-          ) : describedYearData.length > 0 ? (
-            <FilterBarChart
-              data={describedYearData}
-              dataKey="shortRange"
-              selectedItems={selectedDescribedYears}
-              onBarClick={handleDescribedYearClick}
-              onRangeSelect={rangeSelectDescribedYears}
-              onBarHover={barHover("describedYear", (r) => (s: Species) => describedYearBucket(s.described_year) === r)}
-              barColor="#3b82f6"
-              yAxisWidth={64}
-              rightMargin={85}
-            />
-          ) : (
-            <span className="text-sm text-zinc-400 dark:text-zinc-500">No description-year data</span>
-          )}
-        </div>
-      </div>
 
       {/* GBIF Records */}
       <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3 flex flex-col">
@@ -391,14 +351,56 @@ export function FilterCharts({ rows = false }: { rows?: boolean } = {}) {
           )}
         </div>
       </div>
+
+      <LiteratureCard />
     </div>
     )}
 
-    {/* The CoL checklist each Not Evaluated species comes from: a third of
-        the row, like the cards above it. */}
+    {/* The CoL checklist each Not Evaluated species comes from, and when
+        they were described: a third of the row each, like the cards above. */}
     {isNewAssessments && (
       <div className={`grid grid-cols-1 gap-2 ${rows ? COMPACT_ROW[3] : ""}`}>
         <ChecklistCard />
+        {/* Year Described */}
+        <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3 flex flex-col">
+          <div className="flex items-center justify-between mb-1">
+            <span className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 flex items-center gap-1">
+              Year Described
+              <HoverTooltip text="Year the species was scientifically described, from the Catalogue of Life. Available for ~99% of animals; many plants, fungi and algae have no datable record in CoL and fall under 'Unknown'.">
+                <svg className="w-3 h-3 text-zinc-400 dark:text-zinc-500 cursor-help" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <circle cx="12" cy="12" r="10" />
+                  <path d="M12 16v-4M12 8h.01" />
+                </svg>
+              </HoverTooltip>
+            </span>
+          </div>
+          <div style={{ height: 180 }} className="flex items-center justify-center">
+            {chartsLoading ? (
+              <Spinner />
+            ) : isSingleSpecies && singleSpecies ? (
+              // One species is one bar — a chart of it says nothing the number
+              // doesn't. Show the year itself rather than its bucket: unlike the
+              // GBIF card above, the exact value is short enough to read at a glance.
+              <span className="text-4xl font-bold text-zinc-900 dark:text-zinc-100">
+                {singleSpecies.described_year ?? "Unknown"}
+              </span>
+            ) : describedYearData.length > 0 ? (
+              <FilterBarChart
+                data={describedYearData}
+                dataKey="shortRange"
+                selectedItems={selectedDescribedYears}
+                onBarClick={handleDescribedYearClick}
+                onRangeSelect={rangeSelectDescribedYears}
+                onBarHover={barHover("describedYear", (r) => (s: Species) => describedYearBucket(s.described_year) === r)}
+                barColor="#3b82f6"
+                yAxisWidth={64}
+                rightMargin={85}
+              />
+            ) : (
+              <span className="text-sm text-zinc-400 dark:text-zinc-500">No description-year data</span>
+            )}
+          </div>
+        </div>
       </div>
     )}
 
@@ -469,7 +471,7 @@ export function FilterCharts({ rows = false }: { rows?: boolean } = {}) {
         </div>
     )}
 
-    <MoreFilters rows={rows} />
+    <AssessedFilterCards rows={rows} />
     </>
   );
 }
