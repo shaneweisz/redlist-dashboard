@@ -1226,6 +1226,78 @@ export async function getListAuthorship(rowKey: string): Promise<string | null> 
   return r.length ? (r[0].authorship as string) ?? null : null;
 }
 
+/** A synonym as the Taxonomy tab lists it. */
+export interface SourceSynonym { name: string; authorship: string | null; ambiguous?: true }
+
+/** The species a source holds a name under, for the Taxonomy tab: its family and its synonyms. */
+export interface SourceSpecies {
+  /** The accepted species: for a CoL record that is a synonym, the species CoL files it under. */
+  id: string;
+  name: string | null;
+  authorship: string | null;
+  /** Lowercase, as every source's family is kept. */
+  family: string | null;
+  synonyms: SourceSynonym[];
+}
+
+/** No species lists more synonyms than this in the tab. */
+const MAX_SYNONYMS = 300;
+
+/**
+ * The Taxonomy tab's synonyms by source: for each CoL record id (resolved to
+ * the species CoL files it under) and each MDD id, that species' family and
+ * its synonyms, oldest first (taxonomy/synonyms, sorted by source and species,
+ * so a lookup reads a row group or two). Keyed by the id asked for.
+ */
+export async function getSourceSpecies(colIds: string[], mddIds: string[]): Promise<{ col: Record<string, SourceSpecies>; mdd: Record<string, SourceSpecies> }> {
+  const conn = await getConn();
+  const out = { col: {} as Record<string, SourceSpecies>, mdd: {} as Record<string, SourceSpecies> };
+  const synonymsOf = async (source: string, ids: string[]) => {
+    const m = new Map<string, SourceSynonym[]>();
+    if (!ids.length) return m;
+    const rs = (await conn.runAndReadAll(
+      `SELECT accepted_id, name, authorship, status FROM read_parquet('${parquetUri("synonyms.parquet")}')
+       WHERE source = ${sqlLit(source)} AND accepted_id IN (${ids.map(sqlLit).join(", ")})
+       ORDER BY accepted_id, year NULLS LAST, name`)).getRowObjects();
+    for (const r of rs) {
+      const list = m.get(String(r.accepted_id)) ?? [];
+      if (list.length < MAX_SYNONYMS) list.push({ name: String(r.name), authorship: (r.authorship as string) ?? null,
+        ...(r.status === "ambiguous synonym" ? { ambiguous: true as const } : {}) });
+      m.set(String(r.accepted_id), list);
+    }
+    return m;
+  };
+  if (colIds.length) {
+    const taxa = `read_parquet('${parquetUri("taxa.parquet")}')`;
+    const rec = (await conn.runAndReadAll(`SELECT col_id, parent_id, status FROM ${taxa} WHERE col_id IN (${colIds.map(sqlLit).join(", ")})`)).getRowObjects();
+    const acceptedOf = new Map(rec.map((r) => [String(r.col_id),
+      String(r.status).includes("accepted") || !r.parent_id ? String(r.col_id) : String(r.parent_id)]));
+    const ids = [...new Set(acceptedOf.values())];
+    const acc = ids.length ? (await conn.runAndReadAll(
+      `SELECT col_id, scientific_name, authorship, family FROM ${taxa} WHERE col_id IN (${ids.map(sqlLit).join(", ")})`)).getRowObjects() : [];
+    const byId = new Map(acc.map((r) => [String(r.col_id), r]));
+    const syn = await synonymsOf("col", ids);
+    for (const [asked, id] of acceptedOf) {
+      const a = byId.get(id);
+      out.col[asked] = { id, name: a ? String(a.scientific_name) : null, authorship: (a?.authorship as string) ?? null,
+        family: (a?.family as string) ?? null, synonyms: syn.get(id) ?? [] };
+    }
+  }
+  if (mddIds.length) {
+    const fam = (await conn.runAndReadAll(
+      `SELECT list_id, scientific_name, authorship, family FROM read_parquet('${parquetUri("species/taxon_group=mammals/*.parquet")}')
+       WHERE list = 'mdd' AND list_id IN (${mddIds.map(sqlLit).join(", ")})`)).getRowObjects();
+    const byId = new Map(fam.map((r) => [String(r.list_id), r]));
+    const syn = await synonymsOf("mdd", mddIds);
+    for (const id of mddIds) {
+      const a = byId.get(id);
+      out.mdd[id] = { id, name: a ? String(a.scientific_name) : null, authorship: (a?.authorship as string) ?? null,
+        family: (a?.family as string) ?? null, synonyms: syn.get(id) ?? [] };
+    }
+  }
+  return out;
+}
+
 export async function getColRecord(col: string): Promise<SpeciesSynonyms> {
   const conn = await getConn();
   const r = (await conn.runAndReadAll(

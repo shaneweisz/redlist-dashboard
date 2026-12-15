@@ -47,23 +47,23 @@ beforeAll(async () => {
       ["20", "Cebus_albifrons", "Humboldt", "1812", "0", "Primates", "Cebidae", "Cebus", "0", "0"],
     ]));
   fs.writeFileSync(path.join(tmp, "synonyms.csv"), csv(
-    ["MDD_species", "MDD_genus", "MDD_specificEpithet", "MDD_subspecificEpithet", "MDD_original_combination", "MDD_validity"],
+    ["MDD_species", "MDD_genus", "MDD_specificEpithet", "MDD_subspecificEpithet", "MDD_original_combination", "MDD_validity", "MDD_normalized_original_combination", "MDD_author", "MDD_year"],
     [
-      ["Bbb_ccc", "Aaa", "ccc", "NA", "NA", "synonym"],
+      ["Bbb_ccc", "Aaa", "ccc", "NA", "NA", "synonym", "NA", "NA", "NA"],
       // A name two MDD species file under: leads nowhere.
-      ["Panthera_leo", "Twice", "named", "NA", "NA", "synonym"],
-      ["Bbb_ccc", "Twice", "named", "NA", "NA", "synonym"],
-      ["Mus_darwinii", "Mus", "beta", "NA", "NA", "synonym"],
+      ["Panthera_leo", "Twice", "named", "NA", "NA", "synonym", "NA", "NA", "NA"],
+      ["Bbb_ccc", "Twice", "named", "NA", "NA", "synonym", "NA", "NA", "NA"],
+      ["Mus_darwinii", "Mus", "beta", "NA", "NA", "synonym", "NA", "NA", "NA"],
       // An old original combination, its epithet capitalised.
-      ["Oxymycterus_dasytrichus", "Oxymycterus", "dasytrichus", "NA", "Oxymycterus Roberti", "synonym"],
+      ["Oxymycterus_dasytrichus", "Oxymycterus", "dasytrichus", "NA", "Oxymycterus Roberti", "synonym", "Oxymycterus roberti", "O. Thomas", "1901"],
       // Spelt otherwise: another gender ending; a subgenus in the combination.
-      ["Thylo_brownii", "Thylo", "brownii", "NA", "Thylo lanatus", "synonym"],
-      ["Mus_darwinii", "Mus", "darwinii", "NA", "Mus (Subus) gamma", "synonym"],
+      ["Thylo_brownii", "Thylo", "brownii", "NA", "Thylo lanatus", "synonym", "Thylo lanatus", "Gould", "1840"],
+      ["Mus_darwinii", "Mus", "darwinii", "NA", "Mus (Subus) gamma", "synonym", "NA", "NA", "NA"],
       // No MDD species: a subspecies, split into two species, a nomen dubium.
-      ["Cebus_albifrons", "Cebus", "albifrons", "leucocephalus", "Cebus albifrons leucocephalus", "synonym"],
-      ["Tonatia_bakeri", "Tonatia", "bakeri", "NA", "Tonatia saurophila bakeri", "species"],
-      ["Tonatia_maresi", "Tonatia", "maresi", "NA", "Tonatia saurophila maresi", "species"],
-      ["Marmosops_incertae_sedis", "Marmosops", "incertae_sedis", "NA", "Marmosops impavidus", "nomen_dubium"],
+      ["Cebus_albifrons", "Cebus", "albifrons", "leucocephalus", "Cebus albifrons leucocephalus", "synonym", "NA", "NA", "NA"],
+      ["Tonatia_bakeri", "Tonatia", "bakeri", "NA", "Tonatia saurophila bakeri", "species", "Tonatia saurophila bakeri", "Williams", "1995"],
+      ["Tonatia_maresi", "Tonatia", "maresi", "NA", "Tonatia saurophila maresi", "species", "NA", "NA", "NA"],
+      ["Marmosops_incertae_sedis", "Marmosops", "incertae_sedis", "NA", "Marmosops impavidus", "nomen_dubium", "NA", "NA", "NA"],
     ]));
 
   // The Red List: a match by each step, a split, an extinct species, one no MDD species is, and a bird.
@@ -101,7 +101,8 @@ beforeAll(async () => {
   summary = await buildListSpecies(
     { mdd: { version: "test", doi: "x", species: path.join(tmp, "species.csv"), synonyms: path.join(tmp, "synonyms.csv") },
       assessments: path.join(tmp, "assessments.parquet"), taxa: path.join(tmp, "taxa.parquet"), link: path.join(tmp, "link.parquet") },
-    { listSpecies: path.join(tmp, "out", "list_species.parquet"), listMatches: path.join(tmp, "out", "list_matches.parquet"), describedLists: path.join(tmp, "out", "described_lists.parquet"),
+    { listSpecies: path.join(tmp, "out", "list_species.parquet"), listMatches: path.join(tmp, "out", "list_matches.parquet"),
+      listSynonyms: path.join(tmp, "out", "list_synonyms.parquet"), describedLists: path.join(tmp, "out", "described_lists.parquet"),
       review: path.join(tmp, "out", "review.tsv") });
   for (const r of (await conn.runAndReadAll(`SELECT * FROM '${path.join(tmp, "out", "list_species.parquet")}'`)).getRowObjects()) {
     rows.set(String(r.scientific_name), r);
@@ -178,6 +179,22 @@ describe("names MDD spells otherwise", () => {
     [13, "Mus darwinii", "a subgenus in the original combination"],
   ])("assessment %i is an MDD synonym of %s (%s)", (sis, name) => {
     expect(matches.get(sis)).toMatchObject({ list_match: "mdd synonym", list_name: name, list_note: null });
+  });
+});
+
+describe("list_synonyms", () => {
+  it("lists an MDD species' synonyms in MDD's spelling, and its own original combination where it differs", async () => {
+    const conn = await (await DuckDBInstance.create(":memory:")).connect();
+    const syn = (await conn.runAndReadAll(`SELECT list, list_id, name, authorship, year FROM '${path.join(tmp, "out", "list_synonyms.parquet")}' ORDER BY list_id, name`)).getRowObjects();
+    const of = (id: string) => syn.filter((r) => r.list_id === id).map((r) => `${r.name} | ${r.authorship ?? ""}`);
+    // A synonym, in its normalized spelling, its author as published.
+    expect(of("14")).toContain("Oxymycterus roberti | O. Thomas, 1901");
+    expect(of("17")).toEqual(["Thylo lanatus | Gould, 1840"]);
+    // The species' own original combination, a trinomial here, differs from today's name: listed.
+    expect(of("18")).toEqual(["Tonatia saurophila bakeri | Williams, 1995"]);
+    // A nomen dubium is no species' synonym; a name with no normalized spelling isn't listed.
+    expect(syn.some((r) => String(r.name).includes("impavidus"))).toBe(false);
+    expect(syn.every((r) => r.list === "mdd")).toBe(true);
   });
 });
 

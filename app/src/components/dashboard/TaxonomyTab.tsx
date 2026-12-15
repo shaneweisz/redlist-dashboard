@@ -12,6 +12,7 @@ import { TAXONOMY_FIELDS, type TaxonomyFields } from "@/lib/species-lists/format
 import { mddList } from "@/config/described-lists";
 import { LIST_HINT, LIST_LABEL, listKeysOf } from "@/lib/list-match";
 import { SpeciesNameLink } from "@/components/dashboard/SpeciesNameLink";
+import type { SourceSpecies, SourceSynonym } from "@/lib/data/species-duckdb";
 
 /**
  * The species' Taxonomy tab: the one account of its names and of how its GBIF
@@ -52,7 +53,9 @@ export function TaxonomyTab({ s, syn }: { s: Species; syn: SynInfo | undefined }
   const records = loading ? [] : colRecords(s, tax, syn);
   const counted = records.filter((r) => r.role !== "not");
   const h: Hover = { key: hover, set: setHover };
-  const labels = loading ? [] : [...redListLabels(s), ...(mdd ? mddLabels(s, tax) : []), ...colLabels(s)]
+  const mddId = mdd ? (ne ? s.list_id : tax?.list_id) ?? null : null;
+  const sources = useSourceSpecies(loading ? null : counted, mddId);
+  const labels = loading ? [] : [...redListLabels(s), ...(mdd ? mddLabels(s, tax) : []), ...colLabels(s), ...familyLabels(s, sources, mddId)]
     .sort((a, b) => Number(!!b.flag) - Number(!!a.flag));
   return (
     <div className="p-4 text-sm space-y-4 max-w-3xl">
@@ -66,7 +69,7 @@ export function TaxonomyTab({ s, syn }: { s: Species; syn: SynInfo | undefined }
         {mdd && <MddRow s={s} tax={tax} syn={syn} h={h} loading={loading} />}
         <ColRow s={s} records={counted} h={h} loading={loading} />
       </div>
-      <Evidence s={s} tax={tax} counted={counted} related={records.filter((r) => r.role === "not")} h={h} />
+      <Evidence s={s} tax={tax} counted={counted} related={records.filter((r) => r.role === "not")} sources={sources} mddId={mddId} h={h} />
     </div>
   );
 }
@@ -243,23 +246,36 @@ function needsBreakdown(records: NoteRecord[]): boolean {
 }
 
 /** The evidence under the sources, one labelled part each, only those with something to say. */
-function Evidence({ s, tax, counted, related, h }: { s: Species; tax: Tax | null; counted: NoteRecord[]; related: NoteRecord[]; h: Hover }) {
+function Evidence({ s, tax, counted, related, sources, mddId, h }: {
+  s: Species; tax: Tax | null; counted: NoteRecord[]; related: NoteRecord[]; sources: Sources; mddId: string | null; h: Hover;
+}) {
   const ne = s.category === "NE";
   const synonyms = tax?.redlist_synonyms ?? [];
   const notes = tax?.taxonomic_notes ?? "";
   const splitOff = s.col_revision?.splitInto ?? [];
   const parts: [string, React.ReactNode][] = [];
   if (!ne && tax?.failed) parts.push(["Red List", <span key="f" className={MUTED}>Couldn&apos;t load the synonyms and notes; reopen to try again.</span>]);
-  if (!ne && synonyms.length) parts.push(["Red List synonyms", (
-    <React.Fragment key="s">
-    <ul className="space-y-0.5">
-      {synonyms.map((x) => (
-        <li key={x.name}><span {...hoverProps(h, x.name)}>
-          <i className="text-zinc-700 dark:text-zinc-300">{x.name}</i>{x.authority && <span className={MUTED}> {x.authority}</span>}
-        </span></li>
+  // Each source's synonyms under the species they are synonyms of: the sources may hold different ones.
+  const groups: { key: string; source: string; of: string | null; names: SourceSynonym[] | null }[] = [];
+  if (!ne && tax && !tax.failed) groups.push({ key: "rl", source: "Red List", of: s.scientific_name,
+    names: synonyms.map((x) => ({ name: x.name, authorship: x.authority })) });
+  const got = sources.state === "done" ? sources.data : null;
+  if (mddId) groups.push({ key: "mdd", source: "MDD", of: got?.mdd[mddId]?.name ?? null, names: got ? got.mdd[mddId]?.synonyms ?? [] : null });
+  if (counted.length) {
+    if (!got) groups.push({ key: "col", source: "CoL", of: null, names: null });
+    else for (const sp of uniqueBy(Object.values(got.col), (x) => x.id)) groups.push({ key: `col-${sp.id}`, source: "CoL", of: sp.name, names: sp.synonyms });
+  }
+  if (groups.length) parts.push(["Synonyms", (
+    <div key="s" className="space-y-2.5">
+      {groups.map((g) => (
+        <div key={g.key}>
+          <div className={SUB}>{g.source}{g.of && <>, of <i>{g.of}</i></>}</div>
+          {g.names === null
+            ? <span className={MUTED}>{sources.state === "failed" ? "Couldn't load them; reopen to try again." : "Loading…"}</span>
+            : <SynonymList names={g.names} h={h} />}
+        </div>
       ))}
-    </ul>
-    </React.Fragment>
+    </div>
   )]);
   if (!ne && notes) parts.push(["Red List taxonomic notes", <Notes key="n" text={notes} />]);
   if (counted.length > 1 && needsBreakdown(counted)) parts.push(["GBIF records by name", (
@@ -283,6 +299,89 @@ function Evidence({ s, tax, counted, related, h }: { s: Species; tax: Tax | null
       ))}
     </dl>
   );
+}
+
+/** How many synonyms show before Show all. */
+const SYNONYMS_SHOWN = 5;
+
+/** A source's synonyms, oldest first, a long list cut short with Show all. */
+function SynonymList({ names, h }: { names: SourceSynonym[]; h: Hover }) {
+  const [all, setAll] = React.useState(false);
+  if (!names.length) return <span className={MUTED}>None</span>;
+  const shown = all ? names : names.slice(0, SYNONYMS_SHOWN);
+  return (
+    <div>
+      <ul className="space-y-0.5">
+        {shown.map((x, i) => (
+          <li key={`${x.name}-${i}`}><span {...hoverProps(h, x.name)}>
+            <i className="text-zinc-700 dark:text-zinc-300">{x.name}</i>{x.authorship && <span className={MUTED}> {x.authorship}</span>}
+            {x.ambiguous && <span className={`text-xs ${MUTED}`}> · ambiguous</span>}
+          </span></li>
+        ))}
+      </ul>
+      {names.length > SYNONYMS_SHOWN && (
+        <button type="button" onClick={() => setAll((a) => !a)} className={`text-xs ${MUTED} hover:text-zinc-800 dark:hover:text-zinc-200`}>
+          {all ? "Show fewer" : `Show all ${names.length}`}
+        </button>
+      )}
+    </div>
+  );
+}
+
+const uniqueBy = <T,>(xs: T[], key: (x: T) => string) => [...new Map(xs.map((x) => [key(x), x])).values()];
+
+/** A family as the sources keep it (lowercase), as a name. */
+const familyName = (f: string) => f.charAt(0).toUpperCase() + f.slice(1);
+
+/**
+ * Where the sources put it in different families: a label for each that
+ * differs from the Red List's (or, for a species awaiting assessment, from
+ * MDD's). Behind the panel's "placed in another group".
+ */
+function familyLabels(s: Species, sources: Sources, mddId: string | null): Label[] {
+  if (sources.state !== "done") return [];
+  const rl = s.category !== "NE" ? s.family?.toLowerCase() ?? null : null;
+  const mdd = mddId ? sources.data.mdd[mddId]?.family ?? null : null;
+  const base = rl ?? mdd;
+  if (!base) return [];
+  const baseName = rl ? "The Red List" : "MDD";
+  const out: Label[] = [];
+  if (rl && mdd && mdd !== rl) out.push({ key: "fam-mdd", hint: `${baseName} puts it in ${familyName(base)}.`, body: <>In {familyName(mdd)} in MDD</> });
+  for (const f of new Set(Object.values(sources.data.col).map((x) => x.family).filter((x): x is string => !!x && x !== base))) {
+    out.push({ key: `fam-col-${f}`, hint: `${baseName} puts it in ${familyName(base)}.`, body: <>In {familyName(f)} in CoL</> });
+  }
+  return out;
+}
+
+type SourcesData = { col: Record<string, SourceSpecies>; mdd: Record<string, SourceSpecies> };
+type Sources = { state: "none" } | { state: "loading" } | { state: "failed" } | { state: "done"; data: SourcesData };
+const sourcesCache = new Map<string, Promise<SourcesData>>();
+
+/**
+ * Each source's species, its family and synonyms (/api/redlist/synonyms?syn_…):
+ * for the CoL species the count is made of (one record of each, resolved to
+ * the species CoL files it under) and the MDD species. Asked once per species
+ * opened, once its records are known (null until then).
+ */
+function useSourceSpecies(counted: NoteRecord[] | null, mddId: string | null): Sources {
+  const colIds = counted ? bySpecies(counted).map((g) => (g.records.find((r) => r.name === g.species) ?? g.records[0]).id).slice(0, 10) : [];
+  const qs = counted ? [...colIds.map((id) => `syn_col=${encodeURIComponent(id)}`), ...(mddId ? [`syn_mdd=${encodeURIComponent(mddId)}`] : [])].join("&") : "";
+  const [got, setGot] = React.useState<{ qs: string; sources: Sources } | null>(null);
+  React.useEffect(() => {
+    if (!qs) return;
+    let live = true;
+    let p = sourcesCache.get(qs);
+    if (!p) {
+      p = fetch(`/api/redlist/synonyms?${qs}`).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json() as Promise<SourcesData>; });
+      p.catch(() => sourcesCache.delete(qs));
+      sourcesCache.set(qs, p);
+    }
+    p.then((data) => { if (live) setGot({ qs, sources: { state: "done", data } }); },
+      () => { if (live) setGot({ qs, sources: { state: "failed" } }); });
+    return () => { live = false; };
+  }, [qs]);
+  if (!qs) return counted ? { state: "none" } : { state: "loading" };
+  return got?.qs === qs ? got.sources : { state: "loading" };
 }
 
 /** How many related names show before Show all. */

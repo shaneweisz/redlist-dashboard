@@ -33,3 +33,43 @@ unit_tests:
       rows:
         - {ne_col_id: NEG, parent_id: 10, parent_name: Gazella gazella, rn: 1}
         - {ne_col_id: GT, parent_id: 11, parent_name: Giraffa camelopardalis, rn: 1}
+
+  - name: synonyms_of_shown_species_by_source
+    description: >
+      CoL's synonyms and ambiguous synonyms of the species the app shows (a
+      described species, or one an assessment's link counts), not misapplied
+      names and not another species' synonyms; then a list's own, as it gives
+      them.
+    model: synonyms
+    given:
+      - input: ref('app_taxa')
+        format: sql
+        rows: |
+          SELECT * FROM (VALUES
+            ('A', NULL, 'accepted', 'species', 'Mus alpha', 'Gray, 1850', 'muridae'),
+            ('A1', 'A', 'synonym', 'species', 'Mus primus', 'Smith, 1820', 'muridae'),
+            ('A2', 'A', 'ambiguous synonym', 'species', 'Mus secundus', NULL, 'muridae'),
+            ('A3', 'A', 'misapplied', 'species', 'Mus tertius', NULL, 'muridae'),
+            ('L', NULL, 'accepted', 'species', 'Rattus linked', NULL, 'muridae'),
+            ('L1', 'L', 'synonym', 'species', 'Rattus olim', 'Jones (1901)', 'muridae'),
+            ('X', NULL, 'accepted', 'species', 'Mus nowhere', NULL, 'muridae'),
+            ('X1', 'X', 'synonym', 'species', 'Mus unseen', NULL, 'muridae')
+          ) t(col_id, parent_id, status, rank, scientific_name, authorship, family)
+      - input: ref('species')
+        format: sql
+        rows: |
+          SELECT * FROM (VALUES ('A')) t(col_id)
+      - input: source('link', 'assessment_link')
+        format: sql
+        rows: |
+          SELECT * FROM (VALUES ('L')) t(col_species_id)
+      - input: source('link', 'list_synonyms')
+        format: sql
+        rows: |
+          SELECT * FROM (VALUES ('mdd', '14', 'Mus dosytrichos', 'H. R. Schinz, 1821', 1821)) t(list, list_id, name, authorship, year)
+    expect:
+      rows:
+        - {source: col, accepted_id: A, name: Mus primus, authorship: "Smith, 1820", year: 1820, status: synonym}
+        - {source: col, accepted_id: A, name: Mus secundus, authorship: null, year: null, status: ambiguous synonym}
+        - {source: col, accepted_id: L, name: Rattus olim, authorship: Jones (1901), year: 1901, status: synonym}
+        - {source: mdd, accepted_id: "14", name: Mus dosytrichos, authorship: "H. R. Schinz, 1821", year: 1821, status: null}

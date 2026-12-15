@@ -3,7 +3,9 @@
  * the Catalogue of Life (src/config/described-lists.ts; docs/specs/described-lists.md),
  * one row per species of that list, for dbt's species/ to take in place of the
  * group's CoL species. And list_matches: one row per assessment a list's
- * species matches, how, for the assessed list. And described_lists: each
+ * species matches, how, for the assessed list. And list_synonyms: each list
+ * species' synonyms as its list gives them (MDD: list, list_id, name,
+ * authorship, year), for the Taxonomy tab. And described_lists: each
  * group's list, for dbt, with the config it was built from (pin), so a later
  * --from refuses a changed one.
  *
@@ -113,7 +115,7 @@ const inList = (groups: string[]) => groups.length ? groups.map(lit).join(", ") 
 
 export async function buildListSpecies(
   inputs: { mdd: MddInputs | null; assessments: string; taxa: string; link: string },
-  out: { listSpecies: string; listMatches: string; describedLists: string; review: string },
+  out: { listSpecies: string; listMatches: string; listSynonyms: string; describedLists: string; review: string },
 ): Promise<ListSpeciesSummary> {
   const conn = await openDuckDB();
   const mddGroups = groupsOf("mdd");
@@ -143,6 +145,7 @@ export async function buildListSpecies(
   const summary: ListSpeciesSummary = { mdd: null, redlist: {} };
   const unions: string[] = [];
   const matchUnions: string[] = [];
+  const synonymUnions: string[] = [];
 
   if (inputs.mdd && mddGroups.length) {
     const na = (c: string) => `nullif(nullif(trim(${c}), 'NA'), '')`;
@@ -294,6 +297,16 @@ export async function buildListSpecies(
       throw new Error(`list-species: ${leaked.length} MDD species await a first assessment under an assessed species' name: ${leaked.slice(0, 5).map((l) => l.name).join(", ")}`);
     }
     unions.push("SELECT * EXCLUDE (n_assessments) FROM mdd_rows");
+    // Each MDD species' synonyms, for its Taxonomy tab: the names MDD holds as synonyms of it, and its
+    // own original combination where that isn't today's name (Mus dosytrichos for Oxymycterus dasytrichus).
+    // In MDD's normalized spelling, oldest first; the authorship as it was published, so never in brackets.
+    synonymUnions.push(`SELECT 'mdd' AS list, m.mdd_id AS list_id, s.name, s.authorship, s.year FROM (
+        SELECT replace(MDD_species, '_', ' ') AS sp, ${na("MDD_normalized_original_combination")} AS name,
+               CASE WHEN ${na("MDD_author")} IS NULL THEN NULL ELSE MDD_author || coalesce(', ' || ${na("MDD_year")}, '') END AS authorship,
+               TRY_CAST(${na("MDD_year")} AS INTEGER) AS year, MDD_validity AS validity
+        FROM read_csv(${lit(inputs.mdd.synonyms)}, all_varchar = true, ignore_errors = true)) s
+      JOIN mdd m ON m.name = s.sp
+      WHERE s.name IS NOT NULL AND (s.validity = 'synonym' OR (s.validity = 'species' AND s.name <> s.sp))`);
     // Every assessment an MDD species matches (several may match one), each with its own doubt.
     matchUnions.push(`SELECT x.sis AS sis_taxon_id, 'mdd' AS list, m.list_id, m.scientific_name AS list_name, m.authorship AS list_authorship,
         x.how AS list_match,
@@ -374,5 +387,9 @@ export async function buildListSpecies(
     NULL::VARCHAR AS list_note, NULL::VARCHAR AS list_related WHERE FALSE`;
   await conn.run(`COPY (${matchUnions.length ? matchUnions.join(" UNION ALL BY NAME ") : noMatches} ORDER BY sis_taxon_id)
     TO ${lit(output(out.listMatches))} (FORMAT parquet)`);
+  const noSynonyms = `SELECT NULL::VARCHAR AS list, NULL::VARCHAR AS list_id, NULL::VARCHAR AS name, NULL::VARCHAR AS authorship,
+    NULL::INTEGER AS year WHERE FALSE`;
+  await conn.run(`COPY (${synonymUnions.length ? synonymUnions.join(" UNION ALL BY NAME ") : noSynonyms} ORDER BY list, list_id, year NULLS LAST, name)
+    TO ${lit(output(out.listSynonyms))} (FORMAT parquet)`);
   return summary;
 }
