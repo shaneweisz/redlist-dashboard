@@ -303,7 +303,7 @@ export const MATCHING_CASES: MatchCase[] = [
     name: "Anatherum virginicum",
     authority: "(L.) Spreng.",
     why: "Was Andropogon virginicus L., which has an ambiguous synonym in CoL; the breakdown once reported it under whichever target the scan reached first. Update (2026-12, COL26.10 XR): CoL dropped the accepted Andropogon virginicus L.; the L. synonym leads to Anatherum virginicum, which the citation picked over Trinius's ambiguous synonym. Update (2026-12, Red List 2026-2): the Red List renamed it Anatherum virginicum, CoL's name, so it links exactly; Trinius's Andropogon virginicus, a Red List synonym CoL files under it, counts as part of it (one record).",
-    source: "col-breakdown.ts syn_in_checklist",
+    source: "link/select.ts (synonym records)",
     confirmed: REDLIST_2026_2,
     expect: { linkedTo: "Anatherum virginicum", hasRecords: true, doubts: ["synonym filed elsewhere"], rules: ["exact, duplicate in CoL", "Red List synonym, filed elsewhere"] },
   },
@@ -554,8 +554,8 @@ export const MATCHING_CASES: MatchCase[] = [
   {
     name: "Stenocranius raddei",
     authority: "(Poljakov, 1881)",
-    why: "Checklist columns case: an XR-only claim once sent readers to a CoL page that didn't corroborate it.",
-    source: "sources/taxa.ts checklist columns",
+    why: "Checklist columns case: an XR-only claim once sent readers to a CoL page that didn't corroborate it. Update (2026-12, COL26.10 XR): the checklist columns are gone (nothing read them); kept as a plain link check.",
+    source: "link/select.ts",
     // GBIF's records for it are all preserved specimens, which don't count for mammals.
     confirmed: NOVEMBER_2026,
     expect: { linkedTo: "Stenocranius raddei", linkedAuthorship: "(Poljakov, 1881)" },
@@ -636,7 +636,7 @@ export const MATCHING_CASES: MatchCase[] = [
     name: "Brachistus stramoniifolius",
     authority: "(Kunth) Miers",
     why: "Assessed under an old genus; CoL's Witheringia stramoniifolia (stramonifolia in the release) is the same plant and must not reappear as Not Evaluated. Update (2026-11, COL26.6 XR): The release spelling is a separate XR usage, Witheringia stramonifolia Kunth, not a checklist name of the linked one, and it is on the Not Evaluated list (266 records): the fixture checks only the stramoniifolia spelling. Update (2026-12, COL26.10 XR): CoL dropped the stramoniifolia spelling; the link is Witheringia stramonifolia Kunth, by spelling variant.",
-    source: "sources/taxa.ts checklist_name",
+    source: "link/name-rules.ts; link/select.ts (a spelling variant the codes allow)",
     confirmed: DECEMBER_2026,
     expect: { linkedTo: "Witheringia stramonifolia", linkedAuthorship: "Kunth", neListed: { "Witheringia stramonifolia": false } },
   },
