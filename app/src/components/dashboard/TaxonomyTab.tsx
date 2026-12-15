@@ -184,11 +184,7 @@ function RedListSection({ s, tax, h }: { s: Species; tax: Tax | null; h: Hover }
             )}
         </div>
       )}
-      {notes && (
-        <Expand label="Taxonomic notes" className="mt-2">
-          <p className="whitespace-pre-wrap text-zinc-700 dark:text-zinc-300">{notes}</p>
-        </Expand>
-      )}
+      {notes && <Notes text={notes} />}
     </section>
   );
 }
@@ -205,8 +201,26 @@ function MddSection({ s, tax, h }: { s: Species; tax: Tax | null; h: Hover }) {
   const id = ne ? s.list_id : tax?.list_id;
   const nameOf = ne ? s.scientific_name : tax?.list_name;
   const authorship = ne ? null : tax?.list_authorship;
-  const how = ne ? [] : listKeysOf(s);
   const name = nameOf ? <><i>{nameOf}</i>{authorship ? <span className={MUTED}> {authorship}</span> : null}</> : null;
+  const sp = (names: string[]) => names.map((n, i) => (
+    <span key={n}>{i > 0 ? ", " : ""}<a className={LINK} href={dashboardHref({ search: n })}><i>{n}</i></a></span>));
+  const tags: { key: string; flag?: boolean; hint?: string; body: React.ReactNode }[] = [];
+  if (ne) {
+    // Awaiting: what else MDD says of it. Its CoL match is the CoL column's.
+    if (s.may_be_assessed?.length) tags.push({ key: "split", flag: true, hint: LIST_HINT.get("mdd_split_from"), body: <>Split from {sp(s.may_be_assessed)}</> });
+    if (s.extinct) tags.push({ key: "extinct", hint: LIST_HINT.get("mdd_extinct"), body: "Extinct after 1500 CE" });
+  } else {
+    const note = tax?.list_note;
+    const related = (tax?.list_related ?? "").split(";").filter(Boolean);
+    // How its assessment was matched; for one no MDD species is, what MDD makes of the name instead.
+    for (const k of listKeysOf(s)) {
+      if (k === "mdd_none" && note) continue;
+      tags.push({ key: k, flag: k === "mdd_other_col", hint: LIST_HINT.get(k), body: LIST_LABEL.get(k) });
+    }
+    if (note === "subspecies of") tags.push({ key: note, hint: LIST_NOTE_HINT[note], body: <>Subspecies of {sp(related)}</> });
+    if (note === "split into") tags.push({ key: note, hint: LIST_NOTE_HINT[note], body: <>Split into {sp(related)}</> });
+    if (note === "nomen dubium") tags.push({ key: note, hint: LIST_NOTE_HINT[note], body: "Nomen dubium" });
+  }
   return (
     <section className="min-w-0">
       <div className={HEADING}>Mammal Diversity Database (v{list.version})</div>
@@ -217,35 +231,45 @@ function MddSection({ s, tax, h }: { s: Species; tax: Tax | null; h: Hover }) {
             : name}
         </span></div>
       )}
-      {ne ? <p className={`mt-2 ${MUTED}`}>The list mammals are counted by. No Red List assessment is matched to it.</p>
-        : how.length > 0 && (
-          <div className="mt-2 flex flex-wrap gap-1">
-            {how.map((k) => {
-              const flag = k === "mdd_other_col";
-              const tag = <span tabIndex={0} className={`${flag ? FLAG_TAG : STATIC_TAG} cursor-help focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-400`}>{flag ? "⚑ " : ""}{LIST_LABEL.get(k)}</span>;
-              const hint = LIST_HINT.get(k);
-              return <React.Fragment key={k}>{hint ? <HoverTooltip text={hint}>{tag}</HoverTooltip> : tag}</React.Fragment>;
-            })}
-          </div>
-        )}
-      {!ne && <ListNote note={tax?.list_note} related={tax?.list_related} />}
+      {tags.length > 0 && (
+        <div className="mt-2 flex flex-wrap gap-1">
+          {tags.map((t) => {
+            const tag = <span tabIndex={0} className={`${t.flag ? FLAG_TAG : STATIC_TAG} cursor-help focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-400`}>{t.flag ? "⚑ " : ""}{t.body}</span>;
+            return <React.Fragment key={t.key}>{t.hint ? <HoverTooltip text={t.hint}>{tag}</HoverTooltip> : tag}</React.Fragment>;
+          })}
+        </div>
+      )}
       {!ne && tax?.failed && <div className={`mt-2 ${MUTED}`}>Couldn&apos;t load the MDD record; reopen to try again.</div>}
     </section>
   );
 }
 
-/** For an assessment no MDD species is: what MDD makes of its name, naming the species (a link to each here). */
-function ListNote({ note, related }: { note?: string; related?: string }) {
-  if (!note) return null;
-  const names = (related ?? "").split(";").filter(Boolean)
-    .map((n, i, all) => <span key={n}>{i > 0 ? (i === all.length - 1 ? " and " : ", ") : ""}<a className={LINK} href={dashboardHref({ search: n })}><i>{n}</i></a></span>);
+/** What MDD makes of a name no MDD species is (list_note), explained on its label. */
+const LIST_NOTE_HINT: Record<string, string> = {
+  "subspecies of": "MDD holds this name as a subspecies, not a species, so the assessment counts no MDD species.",
+  "split into": "MDD holds this species' former subspecies as species of their own, and no species under this name.",
+  "nomen dubium": "MDD holds the name as doubtful: it can't be tied to any one species.",
+};
+
+/** The Red List's taxonomic notes, in full when short; a long one's first lines, and More. */
+function Notes({ text }: { text: string }) {
+  const [open, setOpen] = React.useState(false);
+  const [long, setLong] = React.useState(false);
+  const ref = React.useRef<HTMLParagraphElement>(null);
+  React.useLayoutEffect(() => {
+    const el = ref.current;
+    if (el && !open) setLong(el.scrollHeight > el.clientHeight + 1);
+  }, [text, open]);
   return (
-    <p className="mt-2 text-zinc-700 dark:text-zinc-300">
-      {note === "subspecies of" ? <>MDD holds it as a subspecies of {names}.</>
-        : note === "split into" ? <>MDD splits it into {names}, which it holds as species (they were its subspecies).</>
-        : note === "nomen dubium" ? <>MDD treats the name as a nomen dubium: of doubtful application, placed in no species.</>
-        : null}
-    </p>
+    <div className="mt-2">
+      <div className={SUB}>Taxonomic notes</div>
+      <p ref={ref} className={`whitespace-pre-wrap text-zinc-700 dark:text-zinc-300 ${open ? "" : "line-clamp-3"}`}>{text}</p>
+      {(long || open) && (
+        <button type="button" onClick={() => setOpen((o) => !o)} className={`text-xs ${MUTED} hover:text-zinc-800 dark:hover:text-zinc-200`}>
+          {open ? "Less" : "More"}
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -276,17 +300,10 @@ function NeNotes({ s, flagged }: { s: Species; flagged: boolean }) {
   const names = may.map((n, i) => <span key={n}>{i > 0 ? ", " : ""}{sp(n)}</span>);
   if (s.list === "mdd") {
     const countedFor = s.list_doubts?.startsWith(COUNTED_FOR) ? s.list_doubts.slice(COUNTED_FOR.length).split(";") : [];
+    // Split from and extinct are labels in the MDD column; here only whose records its CoL species' are.
+    if (!countedFor.length) return null;
     return (
       <div className="space-y-1 text-zinc-700 dark:text-zinc-300">
-        {may.length > 0 && (
-          <p>
-            {flagged && <span className="text-amber-700 dark:text-amber-400">⚑ </span>}The Mammal Diversity Database splits it from
-            the Red List&apos;s {names}. Once a synonym or a subspecies of it, it may be covered by that assessment.
-          </p>
-        )}
-        {s.extinct && (
-          <p>The Mammal Diversity Database lists it as extinct after 1500 CE, the Red List&apos;s cutoff for Extinct: it awaits an assessment as EX.</p>
-        )}
         {countedFor.length > 0 && (
           <p>Its Catalogue of Life species is counted whole for the Red List&apos;s {countedFor.map((n, i) => <span key={n}>{i > 0 ? ", " : ""}{sp(n)}</span>)}, so its GBIF records are counted there.</p>
         )}

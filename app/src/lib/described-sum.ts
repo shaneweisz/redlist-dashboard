@@ -34,12 +34,12 @@ export interface DescribedSumFields {
 
 /** The terms, each with its sign, label (the list named by `list`) and meaning. */
 export const DESCRIBED_TERMS = [
-  { key: "described_none", sign: "−", label: (list: string) => `Assessed, but not a species in ${list}`,
-    hint: "The list doesn't hold the assessed species as a species of its own: it treats it as a subspecies, splits it into others, holds the name as doubtful, or doesn't have it. Its Taxonomy tab says which." },
-  { key: "described_shares", sign: "−", label: (list: string) => `Assessed separately, one species in ${list}`,
-    hint: "The list holds two or more assessed species as one: that species is described once, so each assessment after the first doesn't add to it." },
-  { key: "described_extra", sign: "+", label: (list: string) => `One assessment, several species in ${list}`,
-    hint: "The list splits an assessed species into several, each counted whole by the assessment: each species after the first adds to # Described." },
+  { key: "described_none", sign: "−", label: (list: string) => `not a species in ${list}`,
+    hint: "The list doesn't hold the assessed species as a species: it treats it as a subspecies, splits it into others, holds the name as doubtful, or doesn't have it. Its Taxonomy tab says which." },
+  { key: "described_shares", sign: "−", label: (list: string) => `lumped in ${list}`,
+    hint: "The list holds two or more assessed species as one. That species is described once, so each assessment after the first doesn't add to the count." },
+  { key: "described_extra", sign: "+", label: (list: string) => `split in ${list}`,
+    hint: "The list splits an assessed species into several, each counted whole by the assessment. Each species after the first adds to the count." },
 ] as const;
 
 export const DESCRIBED_LABEL = new Map<string, string>(DESCRIBED_TERMS.map((t) => [t.key, t.label("the list")]));

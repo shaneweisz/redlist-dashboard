@@ -418,31 +418,40 @@ export function useDashboardSpecies(input: DashboardFiltersState) {
     return () => { cancelled = true; };
   }, [urlSpecies]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // The selection's assessed species whatever the view, for the header's
-  // # Described sum (lib/described-sum.ts): the Awaiting view loads only its own
-  // rows, so the sum asks for these (requestSumRows) when it opens. Null until
-  // they're all in. Only for node selections (the header's), matched as the
-  // assessed view matches them.
-  const sumAssessedRows = useMemo((): RedListSpecies[] | null => {
+  // The selection's assessed species, and its awaiting ones, whatever the view,
+  // for the header's # Described panel (lib/described-sum.ts): a view loads only
+  // its own rows, so the panel asks for the others (requestSumRows) when it
+  // opens. Null until they're all in (or, for a too-large awaiting list, for
+  // good). Only for node selections (the header's), matched as each view
+  // matches them.
+  const sumRowsOf = useCallback((category: "" | "&category=NE"): RedListSpecies[] | null => {
     if (selectedTaxa.size === 0) return null;
-    const all = cache.entries[speciesApiUrl("all", "")];
+    const all = cache.entries[speciesApiUrl("all", category)];
     let rows: RedListSpecies[] = [];
     if (all && !all.tooLarge) rows = all.species;
     else {
       for (const t of selectedTaxa) {
-        const e = cache.entries[speciesApiUrl(t, "")];
-        if (!e) return null;
+        const e = cache.entries[speciesApiUrl(t, category)];
+        if (!e || e.tooLarge) return null;
         rows = rows.concat(e.species);
       }
     }
-    return rows.filter((s) => s.category !== "NE"
-      && (selectedTaxa.has("all") || (s.taxon_id != null && selectedTaxa.has(s.taxon_id)))
+    const ne = category !== "";
+    const roots = [...selectedTaxa].filter((t) => t !== "all" && findNode(t));
+    return rows.filter((s) => (s.category === "NE") === ne
+      && (selectedTaxa.has("all") || (s.taxon_id != null && selectedTaxa.has(s.taxon_id)) || (ne && roots.some((t) => speciesMatchesNode(s, t))))
       && (selectedSubgroups.size === 0 || [...selectedSubgroups].some((sg) => speciesMatchesNode(s, sg))));
   }, [selectedTaxa, selectedSubgroups, cache.entries, speciesApiUrl]);
+  const sumAssessedRows = useMemo(() => sumRowsOf(""), [sumRowsOf]);
+  const sumAwaitingRows = useMemo(() => sumRowsOf("&category=NE"), [sumRowsOf]);
   // A failed request for them: the panel says so, and asking again retries.
-  const sumError = useMemo(() => [...selectedTaxa].some((t) => cache.errors[speciesApiUrl(t, "")]), [selectedTaxa, cache.errors, speciesApiUrl]);
-  const requestSumRows = useCallback(() => {
-    for (const t of selectedTaxa) cache.request(speciesApiUrl(t, ""));
+  const sumError = useMemo(() => [...selectedTaxa].some((t) => cache.errors[speciesApiUrl(t, "")] || cache.errors[speciesApiUrl(t, "&category=NE")]),
+    [selectedTaxa, cache.errors, speciesApiUrl]);
+  const requestSumRows = useCallback((awaiting = false) => {
+    for (const t of selectedTaxa) {
+      cache.request(speciesApiUrl(t, ""));
+      if (awaiting) cache.request(speciesApiUrl(t, "&category=NE"));
+    }
   }, [selectedTaxa, cache.request, speciesApiUrl]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Clear preview once the species appears in bulk-loaded data
@@ -463,7 +472,7 @@ export function useDashboardSpecies(input: DashboardFiltersState) {
     facilitatorTest, institutionTest, creditTests, matchesGbifMatch, assessmentText, matchesText, textPending, chartsLoading,
     assessmentHistory, setAssessmentHistory, synonymsBySpecies, setSynonymsBySpecies, selectedSpeciesKey,
     activeDetailTab, visitedTabs, urlSpeciesHandledRef, setSelectedSpeciesKey, setActiveDetailTab,
-    handleOccurrenceEmpty, singleSpeciesPreview, sumAssessedRows, requestSumRows, sumError,
+    handleOccurrenceEmpty, singleSpeciesPreview, sumAssessedRows, sumAwaitingRows, requestSumRows, sumError,
   };
 }
 

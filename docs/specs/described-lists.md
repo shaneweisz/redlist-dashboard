@@ -127,18 +127,19 @@ column's source toggle is IUCN (Table 1a's figures) | Checklists (these
 lists). The Awaiting count's note says which list it is counted by. The Source
 checklist card names an MDD species' list as its checklist. An MDD species'
 Taxonomy tab shows its MDD record (linked to its MDD page) beside CoL's, and
-says what it is split from and whose records its CoL species' are.
+labels what it is split from and says whose records its CoL species' are.
 
 The number can be checked. Under the taxon header's two counts, closed until
-opened, "How the N described species add up" (`lib/described-sum.ts`) builds
-# Described from them, for any group and any node under it:
+opened, "N described species, by <list>" (`lib/described-sum.ts`) builds
+# Described from them, for any group and any node under it. The list is named
+once, in that line; the rows are short labels, each explained on hover:
 
-    # Assessed
-    − assessed, but not a species of the list    (MDD 5: a subspecies, a split, 3 nomina dubia)
-    − assessed separately, one species of it     (MDD 165: lumps, every assessment after the first)
-    + one assessment, several species of it      (CoL "split into" links, counted whole)
-    + # Awaiting 1st assessment
-    = # Described
+       assessed
+    −  not a species in <list>      (MDD 5: a subspecies, a split, 3 nomina dubia)
+    −  lumped in <list>             (MDD 168: every assessment after the first of one species)
+    +  split in <list>              (CoL "split into" links, counted whole)
+    +  awaiting assessment
+    =  described
 
 A term that is 0 for the node is left out (MDD's splits, CoL's lumps, all
 three for birds).
@@ -152,15 +153,23 @@ list may put a species in another). It is 0 for mammals and birds.
 
 Each row lists its species on a click (`match=described_…`, in the match
 filter), so each species in the number can be found and checked on its
-Taxonomy tab. For an MDD group, the panel also shows how the links were made,
-step by step (`lib/list-match.ts`): for assessed mammals, how each assessment
-was matched to an MDD species (⚑ where its CoL link and its MDD species' CoL
-match disagree); in the Awaiting view, how each MDD species was matched to CoL,
-whose records count elsewhere, which aren't in CoL, and which are split from an
-assessed species. These keys (`match=mdd_…`) and the sum's are one selection;
-the Catalogue of Life match card's applies as well. An assessed mammal's
-Taxonomy tab shows the MDD species its assessment matches, and how, between
-the Red List's and CoL's.
+Taxonomy tab. For an MDD group, the panel then breaks down each total, in
+either view (`lib/list-match.ts`): how the assessed were matched to MDD (⚑
+where its CoL link and its MDD species' CoL match disagree), and the awaiting:
+split from an assessed species, extinct after 1500, and, for their GBIF records,
+how they were matched to CoL, whose records count elsewhere and which aren't in
+CoL. These keys (`match=mdd_…`) and the sum's are one selection; the Catalogue
+of Life match card's applies as well.
+
+The Taxonomy tab says the same in labels, not sentences (one vocabulary with
+the panel and the filter chips, each label's meaning on hover). An assessed
+mammal's MDD column, between the Red List's and CoL's, names the MDD species
+its assessment matches and labels how ("An MDD synonym", "⚑ Another CoL
+species"), or, for one no MDD species is, what MDD makes of the name:
+"Subspecies of *X*", "Split into *X*, *Y*", "Nomen dubium", each name a link.
+An awaiting mammal's carries "⚑ Split from *X*" and "Extinct after 1500 CE".
+The Red List's taxonomic notes show in full, or their first three lines and
+More when longer.
 
 ## What this leaves
 

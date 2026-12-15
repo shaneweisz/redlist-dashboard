@@ -62,6 +62,9 @@ export interface DescribedListLabel {
   /** "col" for the Catalogue of Life as a whole. */
   kind: "col" | DescribedList["kind"];
   label: string;
+  /** Its name in a short label ("not a species in MDD"), and with its version for a title ("MDD v2.5"). */
+  abbr: string;
+  title: string;
   url: string;
   groups: string[];
 }
@@ -73,17 +76,24 @@ function shortLabel(l: DescribedList): string {
   return "MolluscaBase (in the Catalogue of Life)";
 }
 
+function abbrOf(l: DescribedList): { abbr: string; title: string } {
+  if (l.kind === "mdd") return { abbr: "MDD", title: `MDD v${l.version}` };
+  if (l.kind === "redlist") return { abbr: "the Red List", title: "the Red List (BirdLife)" };
+  return { abbr: "MolluscaBase", title: "MolluscaBase" };
+}
+
 /**
  * The lists the described species of these groups come from, in the groups'
  * order, one entry per list; `col` labels the Catalogue of Life for groups with
  * no list of their own (the caller's release label and link).
  */
-export function describedListsFor(taxonGroups: readonly string[], col: { label: string; url: string }): DescribedListLabel[] {
+export function describedListsFor(taxonGroups: readonly string[], col: { label: string; url: string; abbr?: string; title?: string }): DescribedListLabel[] {
   const out = new Map<string, DescribedListLabel>();
   for (const g of taxonGroups) {
     const l = describedListOf(g);
     const key = l ? l.kind + ("colSource" in l ? l.colSource : "") : "col";
-    const entry = out.get(key) ?? { ...(l ? { kind: l.kind, label: shortLabel(l), url: l.url } : { kind: "col" as const, ...col }), groups: [] };
+    const entry = out.get(key) ?? { ...(l ? { kind: l.kind, label: shortLabel(l), url: l.url, ...abbrOf(l) }
+      : { kind: "col" as const, abbr: "CoL", title: col.label, ...col }), groups: [] };
     entry.groups.push(g);
     out.set(key, entry);
   }

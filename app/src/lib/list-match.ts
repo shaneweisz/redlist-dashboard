@@ -34,14 +34,14 @@ export interface ListMatchFields {
 
 /** An assessed species: how its assessment was matched to an MDD species (link/list-species.ts's steps). */
 export const LIST_CASES: { key: string; match: string; label: string; hint: string }[] = [
-  { key: "mdd_same", match: "same name", label: "Same name in MDD", hint: "MDD has a species with the Red List name." },
-  { key: "mdd_spelling", match: "spelling variant", label: "Spelt differently in MDD",
+  { key: "mdd_same", match: "same name", label: "Same name", hint: "MDD has a species with the Red List name." },
+  { key: "mdd_spelling", match: "spelling variant", label: "Spelt differently",
     hint: "MDD's species has the name spelt another way the naming code allows (darwini, darwinii)." },
-  { key: "mdd_rl_synonym", match: "red list synonym", label: "A Red List synonym in MDD",
+  { key: "mdd_rl_synonym", match: "red list synonym", label: "A Red List synonym",
     hint: "MDD has no species with the Red List name, but has one with a synonym the Red List lists for it." },
   { key: "mdd_mdd_synonym", match: "mdd synonym", label: "An MDD synonym",
     hint: "MDD files the Red List name as a synonym of one of its species." },
-  { key: "mdd_genus", match: "different genus", label: "Different genus in MDD",
+  { key: "mdd_genus", match: "different genus", label: "Different genus",
     hint: "MDD has the epithet under another genus, with the same first author and year." },
   { key: "mdd_none", match: "no match", label: "No MDD species",
     hint: "No MDD species matches the assessment (MDD usually treats it as a subspecies). It is counted assessed, but not among MDD's described species." },
@@ -64,7 +64,7 @@ export const LIST_SIGNALS: { key: string; label: string; hint: string; flag?: tr
     hint: "MDD holds it as a species apart from an assessed one, of which the Red List lists it as a synonym or it was first described as a subspecies: that assessment may cover it." },
   { key: "mdd_extinct", label: "Extinct after 1500 CE",
     hint: "MDD lists it as extinct after 1500 CE, the Red List's cutoff for Extinct: it awaits an assessment as EX." },
-  { key: "mdd_other_col", label: "Leads to another CoL species", flag: true,
+  { key: "mdd_other_col", label: "Another CoL species", flag: true,
     hint: "The assessment's CoL link and its MDD species' CoL match lead to different CoL species: one of the two may be wrong." },
 ];
 
