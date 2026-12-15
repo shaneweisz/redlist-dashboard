@@ -242,7 +242,7 @@ export const checklistBankUrl = (datasetKey: string, id: string) => `https://www
 /** The ⚑'s one-line title: its doubts, by label ("Flagged match" when none is named). */
 export function flagTitle(s: SpeciesMatch): string {
   const labels = (s.match_doubt_keys ?? []).map(matchLabel);
-  if (s.list_doubts === LIST_OTHER_COL) labels.push(`${matchLabel("mdd_other_col")} (MDD)`);
+  if (s.list_doubts === LIST_OTHER_COL) labels.push(matchLabel("mdd_other_col"));
   if (!labels.length) labels.push(s.may_be_assessed?.length ? matchLabel("ne_candidate") : s.count_note === "flagged" ? matchLabel("f_synonyms_only") : "Flagged match");
   return `⚑ ${labels.join(" · ")}. Click for its Taxonomy tab.`;
 }

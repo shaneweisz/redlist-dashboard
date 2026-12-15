@@ -67,7 +67,7 @@ export const LIST_SIGNALS: { key: string; label: string; hint: string; flag?: tr
     hint: "MDD holds it as a species apart from an assessed one, of which the Red List lists it as a synonym or it was first described as a subspecies: that assessment may cover it." },
   { key: "mdd_extinct", label: "Extinct after 1500 CE",
     hint: "MDD lists it as extinct after 1500 CE, the Red List's cutoff for Extinct: it awaits an assessment as EX." },
-  { key: "mdd_other_col", label: "Another CoL species", flag: true,
+  { key: "mdd_other_col", label: "MDD and CoL disagree", flag: true,
     hint: "The assessment's CoL link and its MDD species' CoL match lead to different CoL species: one of the two may be wrong." },
 ];
 

@@ -46,7 +46,8 @@ function Section({ title, children }: { title: React.ReactNode; children: React.
 /** A label under a heading that already says the list ("matched to MDD"): without it ("Not in CoL" keeps it), in lower case. */
 const bare = (label: string) => {
   const b = /^(Not|No) /.test(label) ? label : label.replace(/ in (MDD|CoL)$/, "");
-  return b[0].toLowerCase() + b.slice(1);
+  // Lower case to read as a row, but not an acronym ("MDD and CoL disagree").
+  return /^[A-Z]{2}/.test(b) ? b : b[0].toLowerCase() + b.slice(1);
 };
 
 /**

@@ -127,7 +127,6 @@ const MDD_TAB_LABEL: Record<string, string> = {
   mdd_rl_synonym: "A Red List synonym in MDD",
   mdd_mdd_synonym: "An MDD synonym",
   mdd_genus: "Different genus in MDD",
-  mdd_other_col: "MDD and CoL disagree",
 };
 
 /**

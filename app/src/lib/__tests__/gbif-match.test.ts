@@ -133,7 +133,7 @@ describe("the described-list match (lib/list-match.ts)", () => {
 
   it("flags an assessment whose CoL link and MDD species' CoL match disagree, and says so", () => {
     expect(isFlagged(doubted)).toBe(true);
-    expect(flagTitle(doubted)).toContain("Another CoL species (MDD)");
+    expect(flagTitle(doubted)).toContain("MDD and CoL disagree");
     expect(isFlagged(assessed)).toBe(false);
     expect(isFlagged(unmatched)).toBe(false);
   });
