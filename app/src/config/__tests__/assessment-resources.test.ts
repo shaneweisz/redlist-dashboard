@@ -4,7 +4,7 @@ import { RESOURCES, RESOURCE_SECTIONS, hasResources } from "../assessment-resour
 describe("species searches", () => {
   it("puts the name in each site's own query form", () => {
     expect(RESOURCES.powo.search("Poa annua")).toBe("https://powo.science.kew.org/results?q=Poa%20annua");
-    expect(RESOURCES.ipni.search("Poa annua")).toBe("https://www.ipni.org/?q=Poa%20annua");
+    expect(RESOURCES.ipni.search("Poa annua")).toBe("https://www.ipni.org/search?q=Poa%20annua");
     expect(RESOURCES.bhl.search("Poa annua")).toBe("https://www.biodiversitylibrary.org/search?searchTerm=Poa%20annua");
     // Quoted, so Scholar looks for the binomial and not the two words anywhere.
     expect(RESOURCES.scholar.search("Poa annua")).toBe("https://scholar.google.com/scholar?q=%22Poa%20annua%22");

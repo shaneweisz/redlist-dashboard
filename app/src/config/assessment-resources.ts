@@ -5,22 +5,15 @@
  *
  * Each site is defined once and listed under every section that names it.
  * `search` builds a link to the site's own search for the species, where the
- * site takes a name in its URL; the rest link to the site. `here` names where
- * the dashboard itself already shows that source. The list's sources that
- * aren't websites (experts, herbarium specimens, floras ...) are each section's
- * `offline`, so nothing in it is dropped.
+ * site takes a name in its URL; the rest link to the site. The list's sources
+ * that aren't websites (experts, herbarium specimens, floras ...) are
+ * OFFLINE_SOURCES, named once under the sections.
  *
  * Checked 2026-12-15: WCVP and WCSP now both redirect to POWO, so they are one
  * entry; Global Forest Watch is now Global Nature Watch; DOPA Explorer
  * redirects to the JRC's Global Biodiversity Data Viewer; Falling Rain answers
  * on http only. "PAU teams collated resources" is Kew-internal and left out.
  */
-
-/** Where in the dashboard a source already is: a tab of the species panel, and what to look for there. */
-export interface InDashboard {
-  tab: "gbif" | "literature" | "cites";
-  label: string;
-}
 
 export interface Resource {
   name: string;
@@ -29,7 +22,6 @@ export interface Resource {
   search?: (name: string) => string;
   /** A short qualifier shown after the name. */
   note?: string;
-  here?: InDashboard;
 }
 
 /** The genus and the epithet, for a site that asks for them apart. */
@@ -44,20 +36,16 @@ const bgci = (page: string) => (name: string) => {
   return `https://tools.bgci.org/${page}?action=Find&ftrGenus=${q(g)}&ftrSpecies=${q(e)}`;
 };
 
-const MAP = (overlay: string): InDashboard => ({ tab: "gbif", label: `GBIF map, ${overlay} overlay` });
-
 export const RESOURCES = {
   powo: {
     name: "Plants of the World Online", url: "https://powo.science.kew.org/", note: "incl. WCVP and WCSP",
     search: (n) => `https://powo.science.kew.org/results?q=${q(n)}`,
-    here: { tab: "gbif", label: "GBIF map, POWO native range" },
   },
-  ipni: { name: "International Plant Names Index", url: "https://www.ipni.org/", search: (n) => `https://www.ipni.org/?q=${q(n)}` },
-  gbif: { name: "GBIF", url: "https://www.gbif.org/", here: { tab: "gbif", label: "GBIF tab" } },
+  ipni: { name: "International Plant Names Index", url: "https://www.ipni.org/", search: (n) => `https://www.ipni.org/search?q=${q(n)}` },
+  gbif: { name: "GBIF", url: "https://www.gbif.org/" },
   bhl: {
     name: "Biodiversity Heritage Library", url: "https://www.biodiversitylibrary.org/",
     search: (n) => `https://www.biodiversitylibrary.org/search?searchTerm=${q(n)}`,
-    here: { tab: "literature", label: "Literature tab" },
   },
   reflora: { name: "Flora e Funga do Brasil (Reflora)", url: "https://floradobrasil.jbrj.gov.br/consulta/" },
   georeferencing: { name: "georeferencing.org", url: "https://georeferencing.org/" },
@@ -70,12 +58,11 @@ export const RESOURCES = {
   malesian: { name: "Malesian collectors", url: "https://www.nationaalherbarium.nl/FMCollectors/", note: "routes" },
   pcl: { name: "Perry-Castañeda historical maps", url: "https://maps.lib.utexas.edu/maps/historical/" },
   scholar: { name: "Google Scholar", url: "https://scholar.google.com/", search: (n) => `https://scholar.google.com/scholar?q=${q(`"${n}"`)}` },
-  naturemap: { name: "Nature Map Explorer", url: "https://explorer.naturemap.earth/", note: "incl. the IUCN habitat map", here: MAP("Habitat") },
+  naturemap: { name: "Nature Map Explorer", url: "https://explorer.naturemap.earth/", note: "incl. the IUCN habitat map" },
   ecoregions: {
     name: "WWF Terrestrial Ecoregions", url: "https://www.worldwildlife.org/publications/terrestrial-ecoregions-of-the-world",
-    here: MAP("Ecoregions"),
   },
-  gfw: { name: "Global Forest Watch", url: "https://globalnaturewatch.org/", note: "now Global Nature Watch", here: MAP("Forest loss") },
+  gfw: { name: "Global Forest Watch", url: "https://globalnaturewatch.org/", note: "now Global Nature Watch" },
   kba: { name: "Key Biodiversity Areas", url: "https://www.keybiodiversityareas.org/" },
   iba: { name: "Important Bird Areas", url: "https://datazone.birdlife.org/site/search", note: "BirdLife" },
   dopa: {
@@ -89,7 +76,6 @@ export const RESOURCES = {
   cbd: { name: "CBD country reports", url: "https://www.cbd.int/reports" },
   protectedPlanet: {
     name: "Protected Planet", url: "https://www.protectedplanet.net/", note: "WDPA, management plans",
-    here: MAP("Protected areas"),
   },
   ejatlas: { name: "EJAtlas", url: "https://ejatlas.org/", note: "environmental justice" },
   cabi: { name: "CABI Compendium", url: "https://www.cabidigitallibrary.org/product/qc" },
@@ -105,7 +91,7 @@ export const RESOURCES = {
   grinWep: { name: "USDA GRIN: world economic plants", url: "https://npgsweb.ars-grin.gov/gringlobal/taxon/taxonomysearchWEP" },
   grin: { name: "USDA GRIN", url: "https://npgsweb.ars-grin.gov/gringlobal/taxon/taxonomysearch", note: "seed accessions" },
   msb: { name: "Millennium Seed Bank data warehouse", url: "https://msbp.kew.org/msbp/Home" },
-  speciesPlus: { name: "CITES and Species+", url: "https://speciesplus.net/", here: { tab: "cites", label: "CITES tab" } },
+  speciesPlus: { name: "CITES and Species+", url: "https://speciesplus.net/" },
   genesys: { name: "Genesys", url: "https://www.genesys-pgr.org/", note: "seed accessions" },
   svalbard: { name: "Svalbard Global Seed Vault", url: "https://seedvault.nordgen.org/" },
 } satisfies Record<string, Resource>;
@@ -115,29 +101,27 @@ export type ResourceId = keyof typeof RESOURCES;
 export interface ResourceSection {
   title: string;
   resources: ResourceId[];
-  /** The list's sources for this section that aren't websites. */
-  offline?: string[];
 }
 
+/** The list's sources that aren't websites, named once under the sections. */
+export const OFFLINE_SOURCES = ["experts", "herbarium specimens", "protologues", "floras and checklists", "Red Data Books", "family revisions", "government websites"];
+
 export const RESOURCE_SECTIONS: ResourceSection[] = [
-  { title: "Taxonomy", resources: ["powo", "ipni"], offline: ["experts"] },
+  { title: "Taxonomy", resources: ["powo", "ipni"] },
   {
     title: "Distribution",
     resources: ["powo", "gbif", "bhl", "reflora", "georeferencing", "fuzzyg", "fallingrain", "geolocate", "geonames", "googleEarth", "peakery", "malesian", "pcl"],
-    offline: ["experts", "herbarium specimens", "protologues", "floras and checklists"],
   },
   {
     title: "Habitat and ecology",
     resources: ["scholar", "naturemap", "ecoregions", "gfw"],
-    offline: ["experts", "herbarium specimens", "floras", "protologues", "Red Data Books", "family revisions"],
   },
   {
     title: "Threats",
     resources: ["kba", "iba", "dopa", "scholar", "ecoregions", "googleEarth", "bgciThreat", "glc2000", "gfw", "unesco", "cbd", "protectedPlanet", "ejatlas"],
-    offline: ["Red Data Books", "government websites"],
   },
-  { title: "Population", resources: ["scholar"], offline: ["herbarium specimens", "experts"] },
-  { title: "Uses", resources: ["cabi", "mpns", "usefulTropical", "prota", "prosea", "cwr", "grinCwr", "grinWep"], offline: ["herbarium specimens"] },
+  { title: "Population", resources: ["scholar"] },
+  { title: "Uses", resources: ["cabi", "mpns", "usefulTropical", "prota", "prosea", "cwr", "grinCwr", "grinWep"] },
   {
     title: "Conservation",
     resources: ["protectedPlanet", "msb", "speciesPlus", "dopa", "bgciPlant", "bgciThreat", "cwr", "grin", "genesys", "svalbard"],

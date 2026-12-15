@@ -171,7 +171,7 @@ export function SpeciesDetail({ speciesKey, fill = false }: { speciesKey: string
       )}
       {hasResources(s.taxon_group) && visitedTabs.has("resources") && (
         <div style={{ display: activeDetailTab === "resources" ? undefined : "none" }}>
-          <ResourcesTab scientificName={s.scientific_name} onOpenTab={setActiveDetailTab} />
+          <ResourcesTab scientificName={s.scientific_name} />
         </div>
       )}
       {SHOW_EOL_TAB && (visitedTabs.has("eol")) && (
