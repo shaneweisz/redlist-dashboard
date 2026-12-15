@@ -18,6 +18,7 @@ import type { FilterState } from "@/lib/filter-params";
 import { matchesMatchFilter } from "@/lib/gbif-match";
 import { matchesGbifRanges, type GbifRangeKey } from "@/lib/gbif-records";
 import { matchesHabitatFilter } from "@/lib/habitat-filter";
+import { matchesLiteratureRanges, type LiteratureRangeKey } from "@/lib/literature";
 import { yearsSince } from "@/lib/outdated";
 import { parseAssessors, parseInstitutions } from "@/lib/parseAssessors";
 import { checklistOf } from "@/lib/col-sources";
@@ -180,7 +181,7 @@ export function creditPredicate(
 export type FilterAxis =
   | "search" | "categories" | "countries" | "years" | "assessmentYears" | "obs"
   | "assessmentCounts" | "systems" | "trends" | "movement" | "threats" | "criteria"
-  | "habitat" | "endemics" | "growthForms" | CreditAxis | "revision" | "checklist" | "priority" | "text"
+  | "habitat" | "endemics" | "growthForms" | CreditAxis | "revision" | "checklist" | "priority" | "text" | "literature"
   // The GBIF selection the reassessment triage plots (its own y axis).
   | "triageGbif";
 
@@ -189,7 +190,7 @@ export type SpeciesFilters = Pick<FilterState,
   | "search" | "categories" | "countries" | "yearRanges" | "assessmentYears" | "gbifRanges"
   | "assessmentCounts" | "systems" | "populationTrends" | "movementPatterns" | "threats" | "threatsScope"
   | "criteria" | "habitat" | "habitatBreadth" | "habitatImportance" | "habitatSeasons" | "habitatSuitability"
-  | "endemicsOnly" | "growthForms" | CreditAxis | "match" | "checklists">;
+  | "endemicsOnly" | "growthForms" | CreditAxis | "match" | "checklists" | "literatureRanges">;
 
 /** What the predicate needs beside the filters themselves. */
 export interface SpeciesFilterContext {
@@ -197,6 +198,8 @@ export interface SpeciesFilterContext {
   asOf: Date | undefined;
   /** The GBIF Records chart's own selection key: what skipping "obs" leaves out. */
   gbifChartKey: GbifRangeKey;
+  /** The Literature chart's own selection key: what skipping "literature" leaves out. */
+  literatureChartKey?: LiteratureRangeKey;
   /** The key the reassessment triage plots: what skipping "triageGbif" leaves out. */
   triageGbifKey?: GbifRangeKey;
   /** Each credit filter's name test, from the names credited across the taxon (see creditPredicate). */
@@ -264,6 +267,8 @@ export function speciesFilter(f: SpeciesFilters, ctx: SpeciesFilterContext): Spe
     // showing what clicking would select.
     // The reassessment triage likewise leaves out the key it plots ("triageGbif").
     if (!matchesGbifRanges(s, f.gbifRanges, skip.has("obs") ? ctx.gbifChartKey : skip.has("triageGbif") ? ctx.triageGbifKey : undefined)) return false;
+    // The Literature chart's four selections the same way: its own key is the one it skips.
+    if (!matchesLiteratureRanges(s, f.literatureRanges, skip.has("literature") ? ctx.literatureChartKey : undefined)) return false;
     if (!skip.has("assessmentCounts") && f.assessmentCounts.size > 0 && !f.assessmentCounts.has(assessmentCountBucket(s.assessment_count))) return false;
     if (!skip.has("systems") && f.systems.size > 0 && !s.systems?.some(sys => f.systems.has(sys))) return false;
     if (!skip.has("trends") && f.populationTrends.size > 0 && (!s.population_trend || !f.populationTrends.has(s.population_trend))) return false;

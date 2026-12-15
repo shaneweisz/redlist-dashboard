@@ -11,6 +11,7 @@ import React, { useState, useEffect, useRef, useMemo, useCallback, useSyncExtern
 import { type SelectedRow } from "@/components/redlist/TaxaSummary";
 import { taxonRankName } from "@/lib/taxon-rank-name";
 import { DEFAULT_GBIF_RECORD_MODE, GBIF_RANGE_KEYS, gbifKeyParts, type GbifRangeKey } from "@/lib/gbif-records";
+import { literatureKeyParts, type LiteratureRangeKey } from "@/lib/literature";
 import { useFilterParams, isScopeLayout } from "@/hooks/useFilterParams";
 import { isRestrictiveSelection, ALL_HABITAT_SEASONS, ALL_HABITAT_IMPORTANCE, ALL_HABITAT_SUITABILITY } from "@/lib/habitat-filter";
 import { useSpeciesCache } from "@/contexts/SpeciesCacheContext";
@@ -119,6 +120,7 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
     clearAllFiltersAndTaxa,
     resetFiltersForViewSwitch,
     filters,
+    setFilter,
     filterKey,
     setViewMode: setUrlViewMode,
     species: urlSpecies, tab: urlTab,
@@ -132,6 +134,8 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
   const gbifChartKeys = !showNewCounts ? GBIF_RANGE_KEYS.filter((k) => gbifKeyParts(k).metric === "total") : GBIF_RANGE_KEYS;
   // A New / % New choice falls back to Total in the same record mode (all / georeferenced).
   const gbifChartKey: GbifRangeKey = gbifChartKeys.includes(gbifChartKeyParam) ? gbifChartKeyParam : `total.${gbifKeyParts(gbifChartKeyParam).mode}`;
+  // The Literature chart likewise: New falls back to Total for the same source.
+  const literatureChartKey: LiteratureRangeKey = showNewCounts ? filters.literatureChartKey : `total.${literatureKeyParts(filters.literatureChartKey).source}`;
 
   // Both habitat checkbox-dropdowns default to "everything checked" (see
   // useFilterParams.ts) — only a proper subset actually restricts anything,
@@ -627,7 +631,7 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
     setSelectedContributors, selectedInstitutions, setSelectedInstitutions, sortField2, sortDirection2,
     setSort2, selectedReviewers, setSelectedReviewers, searchFilter, exactFilters, setExactFilters,
     sortField, sortDirection, setSort, mapViewMode, mapSortKey, mapSortDirection, setMapViewMode,
-    setMapSort, clearAllFiltersAndTaxa, filters, filterKey, urlSpecies, urlTab, setSpeciesParam,
+    setMapSort, clearAllFiltersAndTaxa, filters, setFilter, literatureChartKey, filterKey, urlSpecies, urlTab, setSpeciesParam,
     setTabParam, showNewCounts, gbifChartKey, habitatImportanceActive, habitatSeasonsActive,
     habitatSuitabilityActive, cache, speciesApiUrl, skipClearOnTaxaChangeRef, handleToggleTaxon,
     expandedThreat,

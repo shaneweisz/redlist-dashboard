@@ -17,7 +17,8 @@ import { THREATENED_SET, formatSingleGbif, formatTimeSince, type Species } from 
 import { COMPACT_ROW, FilterBarChart, GbifChartControls, Spinner, YearBarChart } from "@/components/dashboard/parts";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { CountryMapCard, gbifSnapshotInfo } from "@/components/dashboard/CountryMapCard";
-import { MoreFilters } from "@/components/dashboard/MoreFilters";
+import { AssessedFilterCards } from "@/components/dashboard/AssessedFilterCards";
+import { LiteratureCard } from "@/components/dashboard/LiteratureCard";
 import { ChecklistCard } from "@/components/dashboard/ChecklistCard";
 
 /** The charts of a selected taxon, each a filter: the cards of the current
@@ -310,8 +311,8 @@ export function FilterCharts({ rows = false }: { rows?: boolean } = {}) {
     {/* Charts row 2 (new-assessments mode only): Country map + Year
         Described + GBIF Records, 3-col, 1/3 each. For
         reassessments, Country sits beside the Assessors chart below
-        Charts row 1, and the rest (Threats, Triage, etc.) lives in More
-        Filters (see CountryMapCard and ThreatsCard). */}
+        Charts row 1, and the rest (Threats, Literature, etc.) follow in
+        AssessedFilterCards. */}
     {isNewAssessments && (
     <div className={`grid grid-cols-1 gap-2 ${rows ? COMPACT_ROW[3] : ""}`}>
       <CountryMapCard />
@@ -394,11 +395,12 @@ export function FilterCharts({ rows = false }: { rows?: boolean } = {}) {
     </div>
     )}
 
-    {/* The CoL checklist each Not Evaluated species comes from: a third of
-        the row, like the cards above it. */}
+    {/* The CoL checklist each Not Evaluated species comes from, and the
+        literature naming them: a third of the row each, like the cards above. */}
     {isNewAssessments && (
       <div className={`grid grid-cols-1 gap-2 ${rows ? COMPACT_ROW[3] : ""}`}>
         <ChecklistCard />
+        <LiteratureCard />
       </div>
     )}
 
@@ -469,7 +471,7 @@ export function FilterCharts({ rows = false }: { rows?: boolean } = {}) {
         </div>
     )}
 
-    <MoreFilters rows={rows} />
+    <AssessedFilterCards rows={rows} />
     </>
   );
 }

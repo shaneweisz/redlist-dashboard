@@ -15,12 +15,13 @@ import { HabitatCard } from "@/components/dashboard/HabitatCard";
 import { ThreatsCard } from "@/components/dashboard/ThreatsCard";
 import { GbifMatchCard } from "@/components/dashboard/GbifMatchCard";
 import { AssessmentTextCard } from "@/components/dashboard/AssessmentTextCard";
+import { LiteratureCard } from "@/components/dashboard/LiteratureCard";
 
 /** The further filter cards of assessed species, below the first rows:
- *  growth form, realm, movement and trend, criteria and number of
- *  assessments, habitat and threats, the Catalogue of Life match card, and
- *  the assessment text. */
-export function MoreFilters({ rows = false }: { rows?: boolean } = {}) {
+ *  growth form, realm, movement and trend, criteria, number of assessments
+ *  and literature, habitat and threats, the Catalogue of Life match card,
+ *  and the assessment text. */
+export function AssessedFilterCards({ rows = false }: { rows?: boolean } = {}) {
   const {
     textPending,
     chartsLoading,
@@ -158,8 +159,8 @@ export function MoreFilters({ rows = false }: { rows?: boolean } = {}) {
           </div>
         </div>
 
-        {/* Assessment Criteria alongside Number of Assessments. */}
-        <div className={`grid grid-cols-1 ${rows ? COMPACT_ROW[2] : ""} gap-2`}>
+        {/* Assessment Criteria, Number of Assessments and Literature. */}
+        <div className={`grid grid-cols-1 ${rows ? COMPACT_ROW[3] : ""} gap-2`}>
           {/* Criteria — top-level A-E bar chart (see criteriaCard);
               clicking a bar both selects it as a filter AND expands
               its next level below (number -> sub-clause -> roman
@@ -224,6 +225,8 @@ export function MoreFilters({ rows = false }: { rows?: boolean } = {}) {
               </div>
             </div>
           )}
+
+          <LiteratureCard />
         </div>
 
         {/* Habitat alongside Threats. */}
