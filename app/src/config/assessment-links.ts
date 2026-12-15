@@ -1,5 +1,5 @@
 /**
- * The Resources tab: Kew's list of sources for researching a plant's Red List
+ * The Links tab: Kew's list of sources for researching a plant's Red List
  * assessment ("Resources for IUCN conservation assessment species research",
  * issue #506), under the assessment sections it is organised by.
  *
@@ -12,10 +12,12 @@
  * Checked 2026-12-15: WCVP and WCSP now both redirect to POWO, so they are one
  * entry; Global Forest Watch is now Global Nature Watch; DOPA Explorer
  * redirects to the JRC's Global Biodiversity Data Viewer; Falling Rain answers
- * on http only. "PAU teams collated resources" is Kew-internal and left out.
+ * on http only; naturemap.earth (Nature Map Explorer) now serves an unrelated
+ * site, so its IUCN habitat map is linked on Zenodo instead. "PAU teams
+ * collated resources" is Kew-internal and left out.
  */
 
-export interface Resource {
+export interface Link {
   name: string;
   url: string;
   /** The site's search for one species, where its URL takes a name. */
@@ -36,7 +38,7 @@ const bgci = (page: string) => (name: string) => {
   return `https://tools.bgci.org/${page}?action=Find&ftrGenus=${q(g)}&ftrSpecies=${q(e)}`;
 };
 
-export const RESOURCES = {
+export const LINKS = {
   powo: {
     name: "Plants of the World Online", url: "https://powo.science.kew.org/", note: "incl. WCVP and WCSP",
     search: (n) => `https://powo.science.kew.org/results?q=${q(n)}`,
@@ -58,7 +60,9 @@ export const RESOURCES = {
   malesian: { name: "Malesian collectors", url: "https://www.nationaalherbarium.nl/FMCollectors/", note: "routes" },
   pcl: { name: "Perry-Castañeda historical maps", url: "https://maps.lib.utexas.edu/maps/historical/" },
   scholar: { name: "Google Scholar", url: "https://scholar.google.com/", search: (n) => `https://scholar.google.com/scholar?q=${q(`"${n}"`)}` },
-  naturemap: { name: "Nature Map Explorer", url: "https://explorer.naturemap.earth/", note: "incl. the IUCN habitat map" },
+  // Kew's list has Nature Map Explorer, for its IUCN habitat map; naturemap.earth now
+  // serves an unrelated gambling site (2026-12-15), so the link is to the map itself.
+  habitatMap: { name: "IUCN habitat map", url: "https://zenodo.org/records/4058819", note: "Jung et al. 2020" },
   ecoregions: {
     name: "WWF Terrestrial Ecoregions", url: "https://www.worldwildlife.org/publications/terrestrial-ecoregions-of-the-world",
   },
@@ -94,41 +98,41 @@ export const RESOURCES = {
   speciesPlus: { name: "CITES and Species+", url: "https://speciesplus.net/" },
   genesys: { name: "Genesys", url: "https://www.genesys-pgr.org/", note: "seed accessions" },
   svalbard: { name: "Svalbard Global Seed Vault", url: "https://seedvault.nordgen.org/" },
-} satisfies Record<string, Resource>;
+} satisfies Record<string, Link>;
 
-export type ResourceId = keyof typeof RESOURCES;
+export type LinkId = keyof typeof LINKS;
 
-export interface ResourceSection {
+export interface LinkSection {
   title: string;
-  resources: ResourceId[];
+  links: LinkId[];
 }
 
 /** The list's sources that aren't websites, named once under the sections. */
 export const OFFLINE_SOURCES = ["experts", "herbarium specimens", "protologues", "floras and checklists", "Red Data Books", "family revisions", "government websites"];
 
-export const RESOURCE_SECTIONS: ResourceSection[] = [
-  { title: "Taxonomy", resources: ["powo", "ipni"] },
+export const LINK_SECTIONS: LinkSection[] = [
+  { title: "Taxonomy", links: ["powo", "ipni"] },
   {
     title: "Distribution",
-    resources: ["powo", "gbif", "bhl", "reflora", "georeferencing", "fuzzyg", "fallingrain", "geolocate", "geonames", "googleEarth", "peakery", "malesian", "pcl"],
+    links: ["powo", "gbif", "bhl", "reflora", "georeferencing", "fuzzyg", "fallingrain", "geolocate", "geonames", "googleEarth", "peakery", "malesian", "pcl"],
   },
   {
     title: "Habitat and ecology",
-    resources: ["scholar", "naturemap", "ecoregions", "gfw"],
+    links: ["scholar", "habitatMap", "ecoregions", "gfw"],
   },
   {
     title: "Threats",
-    resources: ["kba", "iba", "dopa", "scholar", "ecoregions", "googleEarth", "bgciThreat", "glc2000", "gfw", "unesco", "cbd", "protectedPlanet", "ejatlas"],
+    links: ["kba", "iba", "dopa", "scholar", "ecoregions", "googleEarth", "bgciThreat", "glc2000", "gfw", "unesco", "cbd", "protectedPlanet", "ejatlas"],
   },
-  { title: "Population", resources: ["scholar"] },
-  { title: "Uses", resources: ["cabi", "mpns", "usefulTropical", "prota", "prosea", "cwr", "grinCwr", "grinWep"] },
+  { title: "Population", links: ["scholar"] },
+  { title: "Uses", links: ["cabi", "mpns", "usefulTropical", "prota", "prosea", "cwr", "grinCwr", "grinWep"] },
   {
     title: "Conservation",
-    resources: ["protectedPlanet", "msb", "speciesPlus", "dopa", "bgciPlant", "bgciThreat", "cwr", "grin", "genesys", "svalbard"],
+    links: ["protectedPlanet", "msb", "speciesPlus", "dopa", "bgciPlant", "bgciThreat", "cwr", "grin", "genesys", "svalbard"],
   },
 ];
 
 /** The groups the list is for: vascular plants, which POWO, WCVP and IPNI cover (mosses and algae they don't). */
-export const RESOURCE_TAXON_GROUPS: readonly string[] = ["flowering_plants", "gymnosperms", "ferns_and_allies"];
+export const LINK_TAXON_GROUPS: readonly string[] = ["flowering_plants", "gymnosperms", "ferns_and_allies"];
 
-export const hasResources = (taxonGroup: string | null | undefined) => taxonGroup != null && RESOURCE_TAXON_GROUPS.includes(taxonGroup);
+export const hasLinks = (taxonGroup: string | null | undefined) => taxonGroup != null && LINK_TAXON_GROUPS.includes(taxonGroup);
