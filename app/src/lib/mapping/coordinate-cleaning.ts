@@ -56,11 +56,6 @@ const EARTH_RADIUS_METERS = 6371000;
 
 const GBIF_HQ = { lon: 12.58, lat: 55.67 };
 
-// The names and labels live in quality-flags.ts, which the browser can import
-// without the reference data; re-exported so the server has one import.
-export { QUALITY_FLAG_LABELS, QUALITY_FLAG_DESCRIPTIONS, QUALITY_FLAG_SOURCES } from "./quality-flags";
-export type { QualityFlag } from "./quality-flags";
-
 export interface CleanableCoordinate {
   lon: number;
   lat: number;

@@ -481,5 +481,3 @@ export interface NodeSummary {
   // when the CoL artifacts weren't present at build time.
   colBreakdown?: BreakdownEntry[];
 }
-
-export { isOutdated, outdatedCutoffDate } from "@/lib/outdated";

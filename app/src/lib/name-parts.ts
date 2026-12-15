@@ -66,22 +66,3 @@ export function canonicalEpithet(epithet: string): string {
   }
   return collapsed;
 }
-
-/**
- * Is the difference between these two names a genus transfer — the same species
- * epithet under another genus (Sorbus greenii -> Aria greenii)?
- *
- * A transfer keeps the epithet and changes the genus, canonically: the epithet's
- * ending usually shifts to agree with the new genus (Anolis wattsi -> Norops
- * wattsii), which is why the comparison runs on canonicalEpithet rather than on
- * the raw strings. Anything else — a different epithet, with or without a
- * different genus — is a different name, not a transfer.
- *
- * False for anything that isn't a pair of binomials: a subspecies is a different
- * rank, and this is only ever asked about species.
- */
-export function isGenusMove(from: string, to: string): boolean {
-  const mine = speciesNameParts(from), theirs = speciesNameParts(to);
-  return mine != null && theirs != null
-    && mine[0] !== theirs[0] && canonicalEpithet(mine[1]) === canonicalEpithet(theirs[1]);
-}

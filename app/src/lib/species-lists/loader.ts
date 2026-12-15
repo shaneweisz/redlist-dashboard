@@ -166,10 +166,3 @@ export async function speciesEntryFromFiles(url: string): Promise<SpeciesCacheEn
   const species = parts.length === 1 ? parts[0] : parts.flat();
   return { species, truncated: false, tooLarge: false, neTotal: null };
 }
-
-/** Test hook: forget every cached manifest and group download. */
-export function __resetSpeciesListLoader() {
-  manifestPromise = null;
-  groupLoads.clear();
-  taxonomyLoads.clear();
-}

@@ -86,10 +86,6 @@ export interface ExactFilters {
   outdated: "yes" | "no" | null;
 }
 
-export const EMPTY_EXACT_FILTERS: ExactFilters = {
-  outdated: null,
-};
-
 const FILTER_RANKS: FilterRank[] = ["class", "order", "family", "genus", "species"];
 
 /**

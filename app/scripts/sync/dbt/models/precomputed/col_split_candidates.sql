@@ -8,7 +8,7 @@
  *
  * Columns:
  *   ne_col_id        the Not Evaluated CoL species
- *   parent_id, parent_name, parent_category
+ *   parent_id, parent_name
  *                    the assessed species the old name belonged to
  *   rn               1 for the likeliest parent (the lowest SIS id) when several
  *
@@ -52,10 +52,10 @@ candidate_synonyms AS (
   WHERE ne_col_id IS NOT NULL AND ne_col_id NOT IN (SELECT col_id FROM assessed_cids)
 ),
 matched AS (
-  SELECT DISTINCT cs.ne_col_id, a.id AS parent_id, a.scientific_name AS parent_name, a.iucn_category AS parent_category
+  SELECT DISTINCT cs.ne_col_id, a.id AS parent_id, a.scientific_name AS parent_name
   FROM candidate_synonyms cs
   JOIN {{ ref('assessed') }} a ON lower(a.scientific_name) = lower(cs.parent_binomial)
 )
-SELECT ne_col_id, parent_id, parent_name, parent_category,
+SELECT ne_col_id, parent_id, parent_name,
        row_number() OVER (PARTITION BY ne_col_id ORDER BY parent_id) AS rn
 FROM matched

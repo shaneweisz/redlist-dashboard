@@ -54,7 +54,6 @@ beforeAll(async () => {
     { "col:ID": "SPLIT", "col:parentID": "LEO", "col:status": "synonym", "col:rank": "species", "col:scientificName": "Panthera melanochaita" },
     { "col:ID": "BIN", "col:parentID": "LEO", "col:status": "accepted", "col:rank": "unranked", "col:scientificName": "BOLD:AAA0001", ...lineage },
     { "col:ID": "GBIN", "col:parentID": "G", "col:status": "accepted", "col:rank": "unranked", "col:scientificName": "BOLD:AAA0002", ...lineage },
-    { "col:ID": "SUBG", "col:status": "accepted", "col:rank": "species", "col:scientificName": "Panthera tygris" },
   ], ["col:ID", "col:parentID", "col:status", "col:rank", "col:scientificName"]);
 
   const conn = await (await DuckDBInstance.create(":memory:")).connect();
@@ -87,21 +86,14 @@ describe("species_id", () => {
 });
 
 describe("checklist overlay", () => {
-  it("demotes an XR species the release treats as a synonym, and records the release's parent", () => {
+  it("demotes an XR species the release treats as a synonym", () => {
     expect(rows.SPLIT.demoted).toBe(true);
-    expect(rows.SPLIT.checklist_parent_id).toBe("LEO");
     expect(rows.LEO.demoted).toBe(false);
     // Curated silence is not contradiction: a species the release lacks stays.
     expect(rows.CAT.demoted).toBe(false);
   });
-  it("keeps the release's spelling only where it differs, and drops a subgenus parenthetical", () => {
+  it("drops a subgenus parenthetical from the XR's name", () => {
     expect(rows.SUBG.scientific_name).toBe("Panthera tigris");
-    expect(rows.SUBG.checklist_name).toBe("Panthera tygris");
-    expect(rows.LEO.checklist_name).toBeNull();
-  });
-  it("marks usages the release doesn't have", () => {
-    expect(rows.LEO.in_checklist).toBe(true);
-    expect(rows.CAT.in_checklist).toBe(false);
   });
 });
 

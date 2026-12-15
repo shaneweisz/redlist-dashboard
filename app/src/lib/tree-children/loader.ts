@@ -46,8 +46,3 @@ export async function treeChildrenFromFiles(nodeId: string, realm?: string): Pro
   const file = await loadRoot(root, realm);
   return file?.children[nodeId] ?? null;
 }
-
-/** Test hook. */
-export function __resetTreeChildrenLoader() {
-  rootFiles.clear();
-}

@@ -75,11 +75,6 @@ export const TAXA_BY_ID: Record<string, TaxonConfig> = Object.fromEntries(
   TAXA.map((t) => [t.id, t])
 );
 
-// Get taxon by ID, with fallback to plantae
-export function getTaxonConfig(id: string): TaxonConfig {
-  return TAXA_BY_ID[id] || TAXA_BY_ID["plantae"];
-}
-
 // IUCN category colors (shared across all taxa)
 export const CATEGORY_COLORS: Record<string, string> = {
   EX: "#000000",

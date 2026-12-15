@@ -20,9 +20,6 @@
  *                        single fossil papers
  *   source_id            the CoL source (GSD) the usage comes from, as ChecklistBank
  *                        keys it; the app names a described species' source by it
- *   in_checklist, checklist_status, checklist_parent_id, checklist_name
- *                        the usage as the curated release (catalogueoflife.org)
- *                        has it
  *   demoted              an XR accepted species the curated release treats as a
  *                        synonym or infraspecific (none, against the XR's own release)
  *   species_id           the accepted species this usage's GBIF records count
@@ -92,10 +89,9 @@ export async function buildTaxa(inputs: TaxaInputs, taxaFile: string): Promise<v
   await conn.run(`CREATE OR REPLACE TEMP TABLE base_src AS SELECT unnest([${inputs.baseSourceIds.map(lit).join(", ")}]::VARCHAR[]) AS id`);
 
   await conn.run(`CREATE OR REPLACE TEMP TABLE checklist AS ${inputs.checklistNameUsage
-    ? `SELECT "col:ID" AS col_id, "col:status" AS status, "col:rank" AS rank, "col:parentID" AS parent_id,
-              ${CANONICAL(`"col:scientificName"`)} AS scientific_name
+    ? `SELECT "col:ID" AS col_id, "col:status" AS status, "col:rank" AS rank
        FROM ${tsv(inputs.checklistNameUsage)} WHERE "col:ID" IS NOT NULL`
-    : `SELECT NULL::VARCHAR col_id, NULL::VARCHAR status, NULL::VARCHAR rank, NULL::VARCHAR parent_id, NULL::VARCHAR scientific_name WHERE false`}`);
+    : `SELECT NULL::VARCHAR col_id, NULL::VARCHAR status, NULL::VARCHAR rank WHERE false`}`);
 
   await conn.run(`CREATE OR REPLACE TEMP TABLE nu AS
     SELECT "col:ID" AS col_id, "col:parentID" AS parent_id, "col:status" AS status, "col:rank" AS rank,
@@ -167,14 +163,6 @@ export async function buildTaxa(inputs: TaxaInputs, taxaFile: string): Promise<v
              CASE WHEN list_contains(n.environment, 'marine') THEN 'Marine' END), '') AS systems,
            n.source_id IN (SELECT id FROM base_src) AS in_base,
            n.source_id,
-           cl.col_id IS NOT NULL AS in_checklist,
-           cl.status AS checklist_status,
-           -- Strictly 'synonym': an ambiguous synonym is CoL saying the name's
-           -- application is uncertain (Pararge xiphia), so it names no parent.
-           CASE WHEN lower(cl.status) = 'synonym' THEN cl.parent_id END AS checklist_parent_id,
-           -- Only where the release spells it differently (Witheringia stramoniifolia /
-           -- stramonifolia), so text shown beside a link to the release is the release's.
-           CASE WHEN cl.scientific_name <> n.scientific_name THEN cl.scientific_name END AS checklist_name,
            -- coalesce: a usage the release doesn't have isn't demoted. Curated
            -- silence never removes a species (macroalgae, whose GSD isn't in the
            -- curated assembly), only curated contradiction does.

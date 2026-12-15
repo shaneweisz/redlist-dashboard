@@ -31,5 +31,5 @@ unit_tests:
           SELECT * FROM (VALUES (12::BIGINT, 'VC', 'accepted', 'is')) t(sis_taxon_id, col_species_id, method, relation)
     expect:
       rows:
-        - {ne_col_id: NEG, parent_id: 10, parent_name: Gazella gazella, parent_category: VU, rn: 1}
-        - {ne_col_id: GT, parent_id: 11, parent_name: Giraffa camelopardalis, parent_category: VU, rn: 1}
+        - {ne_col_id: NEG, parent_id: 10, parent_name: Gazella gazella, rn: 1}
+        - {ne_col_id: GT, parent_id: 11, parent_name: Giraffa camelopardalis, rn: 1}
