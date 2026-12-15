@@ -21,7 +21,8 @@
  *   redlist_match   how that assessment was found (same name | spelling variant |
  *                   red list synonym | mdd synonym | different genus)
  *   split_from      for an unassessed MDD species, the assessed species whose
- *                   Red List synonym it is (MDD splits what the Red List lumps)
+ *                   Red List synonym it is, or that MDD says it was described as
+ *                   a subspecies of (MDD splits what the Red List lumps)
  *   doubts          "different CoL species": its assessment's CoL link and its
  *                   own lead to different CoL species; or "records counted for
  *                   <assessed>": its CoL species is counted whole by them
@@ -241,6 +242,11 @@ export async function buildListSpecies(
       SELECT l.col_species_id AS col_id, string_agg(DISTINCT r.name, ';' ORDER BY r.name) AS by_name
       FROM ${parquet(inputs.link)} l JOIN rl r ON r.sis = l.sis_taxon_id
       WHERE l.relation IN ('is', 'split into') AND l.col_species_id IS NOT NULL GROUP BY 1`);
+    // MDD's synonyms as names, with where MDD places each today: for split_from and list_note.
+    await conn.run(`CREATE TEMP TABLE mdd_syn AS
+      SELECT replace(MDD_species, '_', ' ') AS sp, MDD_validity AS validity, MDD_genus AS genus, ${na("MDD_subspecificEpithet")} AS ssp,
+             string_split(${cleanCombination("MDD_original_combination")}, ' ') AS c
+      FROM read_csv(${lit(inputs.mdd.synonyms)}, all_varchar = true, ignore_errors = true)`);
     await conn.run(`CREATE TEMP TABLE mdd_rows AS
       WITH r AS (
         SELECT m.*, a.sis, a.how AS redlist_match, a.n_assessments, a.col_is, sp.split_from, mc.how AS col_how,
@@ -254,10 +260,17 @@ export async function buildListSpecies(
                           arg_min(r.col_is, x.sis) AS col_is
                    FROM rl_mdd x JOIN rl r USING (sis) GROUP BY 1) a USING (mdd_id)
         -- MDD splits what the Red List lumps: an unassessed MDD species named among the synonyms of an assessment matched by name.
-        LEFT JOIN (SELECT m2.mdd_id, string_agg(DISTINCT r.name, ';' ORDER BY r.name) AS split_from
-                   FROM (SELECT r.sis, r.name, unnest(r.synonyms).name AS syn FROM rl r
-                         WHERE r.sis IN (SELECT sis FROM rl_mdd WHERE how IN ('same name', 'spelling variant'))) r
-                   JOIN mdd m2 ON m2.name = regexp_replace(trim(r.syn), '\\s+', ' ', 'g') GROUP BY 1) sp USING (mdd_id)
+        LEFT JOIN (SELECT r.mdd_id, string_agg(DISTINCT r.name, ';' ORDER BY r.name) AS split_from
+                   FROM (SELECT m2.mdd_id, r.name
+                         FROM (SELECT r.sis, r.name, unnest(r.synonyms).name AS syn FROM rl r
+                               WHERE r.sis IN (SELECT sis FROM rl_mdd WHERE how IN ('same name', 'spelling variant'))) r
+                         JOIN mdd m2 ON m2.name = regexp_replace(trim(r.syn), '\\s+', ' ', 'g')
+                         UNION
+                         -- MDD's own word: it was described as a subspecies of an assessed species (Tonatia saurophila bakeri).
+                         SELECT m2.mdd_id, r.name FROM mdd_syn s
+                         JOIN ${rlMdd} r ON len(s.c) = 3 AND s.c[1] || ' ' || lower(s.c[2]) = r.name AND s.validity = 'species'
+                         JOIN mdd m2 ON m2.name = s.sp) r
+                   GROUP BY 1) sp USING (mdd_id)
       )
       SELECT 'mdd' AS list, m.mdd_id AS list_id,
              CASE WHEN m.col_id IS NOT NULL THEN 'col-' || m.col_id ELSE 'mdd-' || m.mdd_id END AS row_key,
@@ -291,10 +304,6 @@ export async function buildListSpecies(
     // (it counts for nothing either way). A subspecies of an MDD species (its
     // genus and epithet as one's subspecies), split into MDD species (their
     // original combinations its subspecies), or a nomen dubium in MDD.
-    await conn.run(`CREATE TEMP TABLE mdd_syn AS
-      SELECT replace(MDD_species, '_', ' ') AS sp, MDD_validity AS validity, MDD_genus AS genus, ${na("MDD_subspecificEpithet")} AS ssp,
-             string_split(${cleanCombination("MDD_original_combination")}, ' ') AS c
-      FROM read_csv(${lit(inputs.mdd.synonyms)}, all_varchar = true, ignore_errors = true)`);
     matchUnions.push(`SELECT * FROM (WITH u AS (
         SELECT sis, name, split_part(name, ' ', 1) AS g, split_part(name, ' ', 2) AS e FROM ${rlMdd} WHERE sis NOT IN (SELECT sis FROM rl_mdd)),
       notes AS (

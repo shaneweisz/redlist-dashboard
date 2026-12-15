@@ -83,7 +83,10 @@ Three sources, two links that decide nothing for each other:
     MDD species (the Red List splits what MDD lumps); all of them count it.
     An MDD species whose name is a synonym of an assessment matched by name or
     spelling (MDD splits what the Red List lumps) is not counted by it: it
-    awaits its own assessment, flagged "split from" that species.
+    awaits its own assessment, flagged "split from" that species. So is one
+    MDD's synonyms say was first described as a subspecies of an assessed
+    species (its original combination *Tonatia saurophila bakeri*, *Giraffa
+    camelopardalis reticulata*): 104 more on the 2026-12 sync.
 
     The sync stops if an unassessed MDD species has an assessed species' name or
     its spelling: an assessed species must never be awaiting.

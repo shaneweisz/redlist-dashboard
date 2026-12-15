@@ -181,6 +181,15 @@ describe("names MDD spells otherwise", () => {
   });
 });
 
+describe("split from", () => {
+  it("names the assessed species MDD described it as a subspecies of", () => {
+    expect(rows.get("Tonatia bakeri")).toMatchObject({ sis_taxon_id: null, split_from: "Tonatia saurophila" });
+    expect(rows.get("Tonatia maresi")).toMatchObject({ split_from: "Tonatia saurophila" });
+    // Not a species MDD keeps as a subspecies (its own row is a synonym, not a species).
+    expect(rows.get("Cebus albifrons")?.split_from).toBeNull();
+  });
+});
+
 describe("an assessment no MDD species is", () => {
   it.each([
     [14, "subspecies of", "Cebus albifrons"],

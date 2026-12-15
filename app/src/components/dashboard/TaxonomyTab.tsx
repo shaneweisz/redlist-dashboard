@@ -281,7 +281,7 @@ function NeNotes({ s, flagged }: { s: Species; flagged: boolean }) {
         {may.length > 0 && (
           <p>
             {flagged && <span className="text-amber-700 dark:text-amber-400">⚑ </span>}The Mammal Diversity Database splits it from
-            the Red List&apos;s {names}, which lists it as a synonym: that assessment may cover it.
+            the Red List&apos;s {names}. Once a synonym or a subspecies of it, it may be covered by that assessment.
           </p>
         )}
         {s.extinct && (
