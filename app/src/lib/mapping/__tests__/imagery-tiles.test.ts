@@ -53,11 +53,16 @@ describe("loadImageryTile", () => {
     expect(new Uint8Array(data)).toEqual(new Uint8Array([7]));
   });
 
-  it("takes a failed fetch (Esri's 404 has no CORS header) as missing once a tile above loads", async () => {
+  /** fetch for tiles that fail like Esri's CORS-less 404 at `failZ`, and a tilemap answering `tilemap`. */
+  function esri(failZ: number, tilemap: "missing" | "present" | "unreachable") {
     const asked: string[] = [];
     vi.stubGlobal("fetch", vi.fn(async (url: string) => {
       asked.push(url);
-      if (url.includes("/tile/12/")) throw new TypeError("Failed to fetch");
+      if (url.includes("/tilemap/")) {
+        if (tilemap === "unreachable") throw new TypeError("Failed to fetch");
+        return Response.json({ data: [tilemap === "missing" ? 0 : 1], valid: true });
+      }
+      if (url.includes(`/tile/${failZ}/`)) throw new TypeError("Failed to fetch");
       return new Response(new Uint8Array([9]), { status: 200 });
     }));
     vi.stubGlobal("createImageBitmap", vi.fn(async () => ({ width: 256, height: 256, close() {} })));
@@ -66,14 +71,29 @@ describe("loadImageryTile", () => {
       getContext() { return { drawImage() {}, imageSmoothingQuality: "" }; }
       async convertToBlob() { return new Blob([new Uint8Array([7])]); }
     });
+    return asked;
+  }
+  const tilesAsked = (asked: string[], z: number) => asked.filter((u) => u.includes(`/tile/${z}/`)).length;
+
+  it("skips a failed tile the tilemap says Esri doesn't have, and doesn't ask for it again", async () => {
+    const asked = esri(12, "missing");
     await loadImageryTile("esri-imagery://12/100/200");
     await loadImageryTile("esri-imagery://12/100/200");
-    // The second time the refused z12 tile isn't asked for again.
-    expect(asked.filter((u) => u.includes("/tile/12/"))).toHaveLength(1);
+    expect(tilesAsked(asked, 12)).toBe(1);
+    expect(tilesAsked(asked, 11)).toBe(2);
   });
 
-  it("fails, rather than enlarging nothing, when no level loads (no signal)", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("Failed to fetch"); }));
-    await expect(loadImageryTile("esri-imagery://3/1/1")).rejects.toThrow(/none within/);
+  it("fails, and asks again next time, when the tile exists but didn't load (throttled)", async () => {
+    const asked = esri(13, "present");
+    await expect(loadImageryTile("esri-imagery://13/100/200")).rejects.toThrow(TypeError);
+    await expect(loadImageryTile("esri-imagery://13/100/200")).rejects.toThrow(TypeError);
+    expect(tilesAsked(asked, 13)).toBe(2);
+    expect(tilesAsked(asked, 12)).toBe(0);
+  });
+
+  it("fails rather than enlarge a cached ancestor when there's no signal", async () => {
+    const asked = esri(14, "unreachable");
+    await expect(loadImageryTile("esri-imagery://14/100/200")).rejects.toThrow(TypeError);
+    expect(tilesAsked(asked, 13)).toBe(0);
   });
 });
