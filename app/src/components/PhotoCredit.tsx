@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useAnchoredPopover } from "@/hooks/useAnchoredPopover";
+import { inatPhotoPageUrl } from "@/lib/image-credit";
 
 /**
  * Wraps a photo with its credit, which the photo's licence requires wherever
@@ -14,7 +15,9 @@ import { useAnchoredPopover } from "@/hooks/useAnchoredPopover";
  * that opens a larger version beside it, with its caption and credit below:
  * by a click, never on hover, so passing over a list of photos opens nothing.
  * The small photo then carries no © of its own: the credit is on the larger
- * version, one click away, and a © on a thumbnail is mostly clutter.
+ * version, one click away, and a © on a thumbnail is mostly clutter. The
+ * larger version links to the photo's page on iNaturalist when it's one of
+ * iNaturalist's (or to `expandHref`, when given).
  */
 export default function PhotoCredit({
   credit,
@@ -22,6 +25,7 @@ export default function PhotoCredit({
   className = "",
   iconSize = 14,
   expandSrc,
+  expandHref,
   caption,
   iconAlways = false,
 }: {
@@ -32,6 +36,8 @@ export default function PhotoCredit({
   iconSize?: number;
   /** A larger version of the photo, shown when the photo is clicked. */
   expandSrc?: string | null;
+  /** Where the larger version links to; by default the photo's iNaturalist page, if it has one. */
+  expandHref?: string | null;
   /** A line under the larger version, above its credit (e.g. the species' name). */
   caption?: React.ReactNode;
   /** Show the © without waiting for a hover: on an enlarged photo, where it
@@ -63,6 +69,11 @@ export default function PhotoCredit({
     };
   }, [open]);
 
+  const bigHref = expandHref ?? inatPhotoPageUrl(expandSrc);
+  const bigImg = expandSrc ? (
+    <img src={expandSrc} alt="" className={`block w-full h-auto min-h-24 max-h-[min(20rem,45vh)] object-contain rounded bg-zinc-100 dark:bg-zinc-800 ${bigHref ? "hover:opacity-90" : ""}`} />
+  ) : null;
+
   const photo = !expandSrc ? children : (
     <>
       <button
@@ -81,7 +92,9 @@ export default function PhotoCredit({
           className="block rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-1 shadow-2xl">
           {/* The credit stays behind its ©, in the photo's corner, as on the photo itself. */}
           <PhotoCredit credit={credit} className="!block" iconAlways>
-            <img src={expandSrc} alt="" className="block w-full h-auto min-h-24 max-h-[min(20rem,45vh)] object-contain rounded bg-zinc-100 dark:bg-zinc-800" />
+            {bigHref ? (
+              <a href={bigHref} target="_blank" rel="noopener noreferrer" className="block" title="Open this photo on iNaturalist">{bigImg}</a>
+            ) : bigImg}
           </PhotoCredit>
           {caption && <span className="block px-1 pt-1 pb-0.5 text-xs text-zinc-700 dark:text-zinc-300">{caption}</span>}
         </span>,

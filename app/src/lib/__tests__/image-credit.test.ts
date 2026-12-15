@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatLicense, gbifImageCredit } from "../image-credit";
+import { formatLicense, gbifImageCredit, inatPhotoPageUrl } from "../image-credit";
 
 describe("formatLicense", () => {
   it("shortens a CC licence URL", () => {
@@ -25,5 +25,21 @@ describe("gbifImageCredit", () => {
   });
   it("is null when the record carries nothing", () => {
     expect(gbifImageCredit({})).toBeNull();
+  });
+});
+
+describe("inatPhotoPageUrl", () => {
+  it("links a photo on iNaturalist's hosts to its page", () => {
+    expect(inatPhotoPageUrl("https://inaturalist-open-data.s3.amazonaws.com/photos/12345/medium.jpg"))
+      .toBe("https://www.inaturalist.org/photos/12345");
+    expect(inatPhotoPageUrl("https://static.inaturalist.org/photos/678/square.jpeg?1600000000"))
+      .toBe("https://www.inaturalist.org/photos/678");
+  });
+
+  it("is null for photos from elsewhere, or no photo", () => {
+    expect(inatPhotoPageUrl("https://upload.wikimedia.org/photos/1/medium.jpg")).toBeNull();
+    expect(inatPhotoPageUrl("https://static.inaturalist.org/attachments/users/icons/1/thumb.jpg")).toBeNull();
+    expect(inatPhotoPageUrl("not a url")).toBeNull();
+    expect(inatPhotoPageUrl(null)).toBeNull();
   });
 });
