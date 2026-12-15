@@ -17,7 +17,7 @@ import type { CreditRole } from "@/lib/credit-candidates";
 // Species list is served by the DuckDB/Parquet-backed /api/redlist/species route.
 export const SPECIES_API = "/api/redlist/species";
 
-export type DetailTab = "gbif" | "literature" | "redlist" | "wikipedia" | "cites" | "candidates" | "col" | "eol";
+export type DetailTab = "gbif" | "literature" | "redlist" | "wikipedia" | "cites" | "candidates" | "col" | "eol" | "links";
 
 /** Tab names that appear in shared links but are no longer tabs of their own. */
 export type LegacyDetailTab = DetailTab | "assessors" | "reviewers";

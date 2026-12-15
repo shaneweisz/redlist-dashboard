@@ -72,7 +72,7 @@ export function isScopeLayout(mode: LayoutMode): mode is "country" | "realm" {
  * still name them. They stay accepted here and are mapped — with the role they
  * asked for preselected — by RedListView's visibleTab/roleFromLegacyTab.
  */
-export type DetailTabParam = "gbif" | "literature" | "redlist" | "wikipedia" | "cites" | "candidates" | "assessors" | "reviewers" | "col" | "eol";
+export type DetailTabParam = "gbif" | "literature" | "redlist" | "wikipedia" | "cites" | "candidates" | "assessors" | "reviewers" | "col" | "eol" | "links";
 
 // WorldMap's own Map/List toggle and the list view's column sort — URL-synced
 // (distinct from sortField/sortDirection, which sort the species table) so a
