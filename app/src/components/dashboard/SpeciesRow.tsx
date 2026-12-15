@@ -23,7 +23,7 @@ export function SpeciesRow({ s }: { s: Species }) {
   const details = speciesDetails[s.species_key];
   // The sentence this species' assessment matched the Assessment text filter with.
   const textHit = s.assessment_id != null && assessmentText.answer ? textSnippets.get(s.assessment_id) : undefined;
-  const { columns: cols } = useSpeciesColumns();
+  const { columns: cols, scroll } = useSpeciesColumns();
   return (
     <>
     <tr
@@ -36,7 +36,8 @@ export function SpeciesRow({ s }: { s: Species }) {
         else setSelectedSpeciesKey(speciesKey, textHit ? { tab: "redlist" } : undefined);
       }}
     >
-      <td className={`w-full max-w-0 px-2 py-1.5 ${selectedSpeciesKey === speciesKey ? "bg-zinc-100 dark:bg-zinc-800" : "bg-white dark:bg-zinc-900"}`}>
+      {/* Scrolling sideways (a phone's Not Evaluated list), the name stays put. */}
+      <td className={`w-full max-w-0 px-2 py-1.5 ${scroll ? "sticky left-0 z-10" : ""} ${selectedSpeciesKey === speciesKey ? "bg-zinc-100 dark:bg-zinc-800" : "bg-white dark:bg-zinc-900"}`}>
         <div className="flex items-center gap-2">
           {/* iNat profile pic */}
           {details?.inatDefaultImage === undefined ? (

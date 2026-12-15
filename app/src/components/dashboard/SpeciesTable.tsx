@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { LuChevronLeft, LuChevronRight } from "react-icons/lu";
 import { type SortField } from "@/hooks/useFilterParams";
 import { defaultSortField } from "@/lib/species-sort";
@@ -11,7 +11,7 @@ import {
 } from "@/components/dashboard/parts";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { SpeciesRow } from "@/components/dashboard/SpeciesRow";
-import { COLUMN_GROUPS, useSpeciesColumns, type SpeciesColumn } from "@/components/dashboard/species-columns";
+import { COLUMN_GROUPS, SCROLL_NAME_REM, useSpeciesColumns, type SpeciesColumn } from "@/components/dashboard/species-columns";
 
 /** The species list, filling the species pane: a list's columns (the
  *  columns species-columns.tsx lists) under sortable headings, the name filter beside its
@@ -48,9 +48,13 @@ export function SpeciesTable() {
       </span>
     );
   };
-  // The columns after the star and the name: one list, which each row
-  // reads too (species-columns.tsx).
-  const { columns: cols, wide, grouped } = useSpeciesColumns();
+  // The columns after the name: one list, which each row reads too
+  // (species-columns.tsx). On a phone's Not Evaluated list the table is as
+  // wide as its columns and scrolls sideways, the name column staying put, a
+  // fade at the right edge while there is more to see.
+  const { columns: cols, wide, grouped, scroll } = useSpeciesColumns();
+  const tableRem = SCROLL_NAME_REM + cols.reduce((n, c) => n + parseFloat(c.width), 0);
+  const [moreRight, setMoreRight] = useState(false);
   // Rows: Fit counts the whole rows the list's pane shows under its heading,
   // again whenever the pane or its heading (the wide list's has two rows)
   // changes height.
@@ -74,13 +78,16 @@ export function SpeciesTable() {
       const row = drawn?.getBoundingClientRect().height || 53;
       setFitRows(Math.max(5, Math.floor((el.clientHeight - head) / row)));
     };
+    const edge = () => setMoreRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 2);
     measure();
-    const ro = new ResizeObserver(measure);
+    edge();
+    el.addEventListener("scroll", edge, { passive: true });
+    const ro = new ResizeObserver(() => { measure(); edge(); });
     ro.observe(el);
     const head = el.querySelector("thead");
     if (head) ro.observe(head);
-    return () => ro.disconnect();
-  }, [setFitRows, wide, hasRows, textRows, pageHasRows]);
+    return () => { ro.disconnect(); el.removeEventListener("scroll", edge); };
+  }, [setFitRows, wide, hasRows, textRows, pageHasRows, scroll]);
   const columns = 1 + cols.length;
   // In a grouped heading (two rows) a column outside the groups spans both rows.
   const span = grouped ? 2 : undefined;
@@ -94,18 +101,22 @@ export function SpeciesTable() {
   const TH = "py-1.5 cursor-pointer hover:text-zinc-900 dark:hover:text-zinc-100 whitespace-nowrap";
   return (
     <div className="h-full flex flex-col min-h-0">
-      <div ref={scrollRef} data-species-scroll className={`flex-1 min-h-0 overflow-y-auto transition-opacity duration-150 ${speciesLoading && !singleSpeciesPreview ? "opacity-50" : ""}`}>
+      <div className="relative flex-1 min-h-0 flex flex-col">
+      {scroll && moreRight && (
+        <div aria-hidden className="pointer-events-none absolute right-0 top-0 bottom-0 z-30 w-6 bg-gradient-to-l from-white/90 dark:from-zinc-900/90 to-transparent" />
+      )}
+      <div ref={scrollRef} data-species-scroll className={`flex-1 min-h-0 overflow-y-auto ${scroll ? "overflow-x-auto" : ""} transition-opacity duration-150 ${speciesLoading && !singleSpeciesPreview ? "opacity-50" : ""}`}>
         {/* The table stays up while a list loads: its heading holds the
             name filter, which must keep its focus. */}
-          <table className="w-full table-fixed text-sm">
+          <table className={`${scroll ? "" : "w-full"} table-fixed text-sm`} style={scroll ? { width: `${tableRem}rem`, minWidth: "100%" } : undefined}>
             <colgroup>
-              <col />
+              <col style={scroll ? { width: `${SCROLL_NAME_REM}rem` } : undefined} />
               {cols.map((c) => <col key={c.key} style={{ width: c.width }} />)}
             </colgroup>
             <thead className="sticky top-0 z-20 bg-zinc-50 dark:bg-zinc-800 text-xs font-semibold text-zinc-500 dark:text-zinc-400 select-none">
               <tr className={grouped ? "" : "border-b border-zinc-200 dark:border-zinc-700"}>
                 {/* The name filter, beside the heading of the column it searches. */}
-                <th rowSpan={span} className="px-2 py-1 text-left">
+                <th rowSpan={span} className={`px-2 py-1 text-left ${scroll ? "sticky left-0 z-10 bg-zinc-50 dark:bg-zinc-800" : ""}`}>
                   <div className="flex items-center gap-2">
                     <span>Name</span>
                     {/* While a text search is on, its best matches lead unless
@@ -159,6 +170,7 @@ export function SpeciesTable() {
               )}
             </tbody>
           </table>
+      </div>
       </div>
       {totalFiltered > 0 && !textPending && (
         <div className="shrink-0 border-t border-zinc-200 dark:border-zinc-800 text-xs text-zinc-500 dark:text-zinc-400">
