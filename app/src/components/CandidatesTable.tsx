@@ -1,5 +1,6 @@
 "use client";
 
+import { useMoreToTheRight } from "@/hooks/useMoreToTheRight";
 import { useState, useEffect, useMemo } from "react";
 import { countriesToRegions, regionColor, countryToRegion } from "@/lib/regions";
 import { ALPHA2_TO_NAME } from "@/lib/countries";
@@ -109,6 +110,8 @@ export default function CandidatesTable({ role, onRoleChange, species }: Candida
 
   const activeRank: CandidateRank = rank ?? data?.defaultRank ?? "group";
   const label = data?.labels[activeRank] ?? "";
+  // The table scrolls sideways on a phone: its right edge fades while there is more.
+  const { ref: tableBoxRef, fade: tableFade } = useMoreToTheRight();
 
   // Only people with species at this granularity, sorted by the chosen column.
   const sorted = useMemo(() => {
@@ -196,21 +199,28 @@ export default function CandidatesTable({ role, onRoleChange, species }: Candida
           Nobody has {copy.past} a species in {label} yet — try a broader group above.
         </div>
       ) : (
-      <table className="w-full text-xs">
+      // Five columns don't fit a phone: the table scrolls sideways in its own
+      // box, its headings short there (the full wording in their tooltips).
+      <div ref={tableBoxRef} style={tableFade} className="overflow-x-auto">
+      <table className="w-full min-w-[38rem] sm:min-w-0 text-xs">
         <thead>
           <tr className="text-left text-zinc-500 dark:text-zinc-400 border-b border-zinc-200 dark:border-zinc-700">
             <th className="py-2 pr-3 font-medium">{copy.noun}</th>
             <th
-              className="py-2 px-3 font-medium text-right cursor-pointer select-none hover:text-zinc-700 dark:hover:text-zinc-200 transition-colors"
+              className="py-2 px-3 font-medium text-right cursor-pointer select-none whitespace-nowrap sm:whitespace-normal hover:text-zinc-700 dark:hover:text-zinc-200 transition-colors"
               onClick={() => handleSort("total")}
+              title={`Total ${label} ${copy.verb}`}
             >
-              Total {label} {copy.verb}{sortIndicator("total")}
+              <span className="sm:hidden">Total</span>
+              <span className="hidden sm:inline">Total {label} {copy.verb}</span>{sortIndicator("total")}
             </th>
             <th
-              className="py-2 px-3 font-medium text-right cursor-pointer select-none hover:text-zinc-700 dark:hover:text-zinc-200 transition-colors"
+              className="py-2 px-3 font-medium text-right cursor-pointer select-none whitespace-nowrap sm:whitespace-normal hover:text-zinc-700 dark:hover:text-zinc-200 transition-colors"
               onClick={() => handleSort("inRegion")}
+              title={`${label} ${copy.verb} in Region`}
             >
-              {label} {copy.verb} in Region{sortIndicator("inRegion")}
+              <span className="sm:hidden">In region</span>
+              <span className="hidden sm:inline">{label} {copy.verb} in Region</span>{sortIndicator("inRegion")}
             </th>
             <th className="py-2 px-3 font-medium">Regions</th>
             <th className="py-2 pl-3 font-medium text-right">Last Assessment</th>
@@ -249,14 +259,15 @@ export default function CandidatesTable({ role, onRoleChange, species }: Candida
                 <td className="py-2 px-3 text-right tabular-nums text-zinc-600 dark:text-zinc-300">{tier.total}</td>
                 <td className="py-2 px-3 text-right tabular-nums text-zinc-600 dark:text-zinc-300">{tier.inRegion}</td>
                 <td className="py-2 px-3">
-                  <div className="flex flex-wrap items-center gap-1">
+                  {/* Room for a couple of regions a line, not one squeezed letter-wide. */}
+                  <div className="flex flex-wrap items-center gap-1 min-w-[15rem] sm:min-w-0">
                     {coveredRegions.map((r) => (
                       <span
                         key={r}
                         className="group/tip relative inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] text-zinc-600 bg-zinc-100 dark:text-zinc-300 dark:bg-zinc-800"
                       >
                         <span className="w-2 h-2 rounded-full inline-block shrink-0" style={{ backgroundColor: regionColor(r) }} />
-                        {r}
+                        <span className="whitespace-nowrap">{r}</span>
                         <span className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 hidden group-hover/tip:block whitespace-nowrap rounded bg-zinc-900 px-2 py-1 text-[10px] text-zinc-200 shadow-lg z-50">
                           {countriesByRegion[r]?.join(", ") ?? r}
                         </span>
@@ -270,6 +281,7 @@ export default function CandidatesTable({ role, onRoleChange, species }: Candida
           })}
         </tbody>
       </table>
+      </div>
       )}
 
       {/* Pagination */}

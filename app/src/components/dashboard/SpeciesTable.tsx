@@ -183,8 +183,12 @@ export function SpeciesTable() {
               </button>
             )}
             <span className="flex-1 text-center tabular-nums whitespace-nowrap" aria-live="polite" aria-atomic="true">
-              {totalPages > 1 && <><span className="font-semibold text-zinc-800 dark:text-zinc-100">Page {currentPage.toLocaleString()} of {totalPages.toLocaleString()}</span> · </>}
-              {((currentPage - 1) * PAGE_SIZE + 1).toLocaleString()}-{Math.min(currentPage * PAGE_SIZE, totalFiltered).toLocaleString()} of {totalFiltered.toLocaleString()}
+              {totalPages > 1 && <span className="font-semibold text-zinc-800 dark:text-zinc-100">Page {currentPage.toLocaleString()} of {totalPages.toLocaleString()}</span>}
+              {/* The range goes on the narrowest phones, where it would push Next off the edge. */}
+              <span className={totalPages > 1 ? "hidden min-[380px]:inline" : undefined}>
+                {totalPages > 1 && " · "}
+                {((currentPage - 1) * PAGE_SIZE + 1).toLocaleString()}-{Math.min(currentPage * PAGE_SIZE, totalFiltered).toLocaleString()} of {totalFiltered.toLocaleString()}
+              </span>
             </span>
             {totalPages > 1 && (
               <button type="button" onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))} disabled={currentPage >= totalPages} className={PAGE_BUTTON}>
@@ -202,7 +206,7 @@ export function SpeciesTable() {
               </select>
             </label>
             {setGbifRecordMode && (
-              <span className="ml-auto flex items-center gap-1.5">GBIF counts <GbifRecordModeToggle mode={gbifRecordMode} onChange={setGbifRecordMode} /></span>
+              <span className="ml-auto flex items-center gap-1.5 whitespace-nowrap"><span className="hidden min-[360px]:inline">GBIF counts</span> <GbifRecordModeToggle mode={gbifRecordMode} onChange={setGbifRecordMode} /></span>
             )}
           </div>
         </div>

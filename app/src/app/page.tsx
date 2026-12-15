@@ -101,7 +101,7 @@ export default function RedListPage() {
           />
         </SpeciesCacheProvider>
 
-        <footer className="max-w-xl mx-auto w-full shrink-0 mt-6 pb-4 pt-4 border-t border-zinc-200 dark:border-zinc-800 group-has-[[data-panes-layout]]/page:hidden">
+        <footer className="max-w-xl mx-auto w-full shrink-0 mt-6 px-4 pb-4 pt-4 border-t border-zinc-200 dark:border-zinc-800 group-has-[[data-panes-layout]]/page:hidden">
           <p className="text-center text-xs text-zinc-400 dark:text-zinc-500">
             Questions, feedback, or feature requests? Contact{" "}
             <a

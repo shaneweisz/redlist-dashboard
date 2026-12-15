@@ -1,6 +1,7 @@
 "use client";
 
-import { Fragment, useEffect, useRef, useState } from "react";
+import { useMoreToTheRight } from "@/hooks/useMoreToTheRight";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { FaChevronRight, FaInfoCircle } from "react-icons/fa";
 import { REALM_CHIPS, Spinner } from "@/components/dashboard/parts";
 import { getAssessedBarColor, getOutdatedBarColor } from "@/components/redlist/TaxaSummary";
@@ -90,6 +91,13 @@ export function RealmTable({ selected, onSelectedChange, onOpen }: {
   // On a phone the table opens scrolled to # Red List Assessed beside the
   // names, as the Taxa view's does (TaxaSummary's autoScroll).
   const scrollRef = useRef<HTMLDivElement>(null);
+  // Scrolling sideways on a phone: a fade at the right edge says so.
+  const { ref: rightFadeRef, fade: rightFade } = useMoreToTheRight();
+  const scrollBoxRef = useCallback((el: HTMLDivElement | null) => {
+    scrollRef.current = el;
+    const done = rightFadeRef(el);
+    return () => { done?.(); scrollRef.current = null; };
+  }, [rightFadeRef]);
   useEffect(() => {
     const el = scrollRef.current;
     if (!el || !data || window.innerWidth >= 768) return;
@@ -190,7 +198,7 @@ export function RealmTable({ selected, onSelectedChange, onOpen }: {
   });
 
   return (
-    <div ref={scrollRef} className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl overflow-x-auto">
+    <div ref={scrollBoxRef} className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl overflow-x-auto" style={rightFade}>
       <table className="w-full">
         <thead className="bg-zinc-50 dark:bg-zinc-800/50 border-b border-zinc-200 dark:border-zinc-800">
           <tr>
