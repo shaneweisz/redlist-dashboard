@@ -205,7 +205,6 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
     setExpandedThreat(new Set());
     setExpandedCriteria(new Set());
     setExpandedHabitat(new Set());
-    setShowOnlyStarred(false);
   }, [viewMode, resetFiltersForViewSwitch]);
 
   // Set by the navigations that already produce a complete, fully-specified
@@ -269,7 +268,6 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
         // second, redundant pass over it.
         skipClearOnTaxaChangeRef.current = true;
         clearAllFiltersAndTaxa();
-        setShowOnlyStarred(false);
         return;
       }
       // On landing page: toggle "all" on/off. In new-assessments the API answers "all"
@@ -341,10 +339,8 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
     // there are no taxa-specific filters to reset when nothing was selected before.
     if (prev.size === 0) return;
     clearAllFilters();
-    setShowOnlyStarred(false);
   }, [selectedTaxa, clearAllFilters, fromPopstateRef]);
 
-  const [showOnlyStarred, setShowOnlyStarred] = useState(false);
   // The panes layout: where a taxon's charts and species show.
   // In a window wide enough they are side by side; in a narrower one there
   // is one pane at a time (panesSingle).
@@ -634,7 +630,6 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
     setMapSort, clearAllFiltersAndTaxa, filters, filterKey, urlSpecies, urlTab, setSpeciesParam,
     setTabParam, showNewCounts, gbifChartKey, habitatImportanceActive, habitatSeasonsActive,
     habitatSuitabilityActive, cache, speciesApiUrl, skipClearOnTaxaChangeRef, handleToggleTaxon,
-    showOnlyStarred, setShowOnlyStarred,
     expandedThreat,
     setExpandedThreat, expandedCriteria, setExpandedCriteria, expandedHabitat, setExpandedHabitat,
     habitatPage, setHabitatPage, HABITAT_PAGE_SIZE, assessorReviewerMode, setAssessorReviewerMode,

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { type ReactNode } from "react";
+import React, { type ReactNode, useSyncExternalStore } from "react";
 import { literatureColumnNote, literatureLinkHref, literatureSearchUrl, LITERATURE_LINK_NOTE } from "@/lib/literature";
 import { DATA_VERSIONS } from "@/lib/data/data-versions";
 import { CATEGORY_COLORS } from "@/config/taxa";
@@ -13,7 +13,7 @@ import { LiteratureCount, REALM_CHIPS, TABLE_NUMBER_LINK } from "@/components/da
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 
 /**
- * The species list's columns after the star and the name, in one place: the
+ * The species list's columns after the name, in one place: the
  * table's headings and each row's cells both read this list, so a column is
  * added, dropped or moved here alone.
  *
@@ -23,6 +23,11 @@ import { useDashboard } from "@/components/dashboard/DashboardContext";
  * species lives, and GBIF, OpenAlex and BHL as groups of Total and New). A
  * region scope drops every New, as it would be measured from the global
  * assessment's date, and with it the groups: the totals stand alone.
+ *
+ * On a phone the name keeps room enough to be read: the assessed list's
+ * number columns are pared down (PHONE_REM); the Not Evaluated list, with
+ * four of them, gives the name a set width (SCROLL_NAME_REM) and scrolls
+ * sideways to the rest, the name staying put (`scroll`).
  *
  * Spacing follows from the order: a column before another group (or none)
  * has a gap after it, and the room for it; the last column has the list's
@@ -55,6 +60,20 @@ export const COLUMN_GROUPS: Record<string, string> = {
   "BHL works": `${literatureColumnNote("bhl", DATA_VERSIONS.bhl)} New: published after the assessment date.`,
 };
 
+/** A phone's width: below Tailwind's sm. */
+const PHONE_QUERY = "(max-width: 639px)";
+function usePhone(): boolean {
+  return useSyncExternalStore(
+    (cb) => { const mq = window.matchMedia(PHONE_QUERY); mq.addEventListener("change", cb); return () => mq.removeEventListener("change", cb); },
+    () => window.matchMedia(PHONE_QUERY).matches,
+    () => false,
+  );
+}
+/** The narrow lists' columns on a phone: room for their headings and numbers, no more. */
+const PHONE_REM: Record<string, number> = { category: 2.75, date: 3.25, gbif: 3.5, openalex: 4, bhl: 3 };
+/** The name column's width in rem when the list scrolls sideways. */
+export const SCROLL_NAME_REM = 14;
+
 const DASH = <span className="text-zinc-400">—</span>;
 
 /** The category badge, its criteria in a tooltip for the threatened. */
@@ -69,7 +88,7 @@ function CategoryBadge({ s, criteria }: { s: Species; criteria: string | null | 
   return criteria ? <HoverTooltip text={`${criteria}${explainCriteria(criteria)}`}>{badge}</HoverTooltip> : badge;
 }
 
-export function useSpeciesColumns(): { columns: SpeciesColumn[]; wide: boolean; grouped: boolean } {
+export function useSpeciesColumns(): { columns: SpeciesColumn[]; wide: boolean; grouped: boolean; scroll: boolean } {
   const { GBIF_FILTERS, assessmentScope, getCountryName, isNE, isNewAssessments, listWide, speciesDetails } = useDashboard();
   const wide = listWide && !isNewAssessments;
   const showNew = wide && !assessmentScope;
@@ -179,7 +198,9 @@ export function useSpeciesColumns(): { columns: SpeciesColumn[]; wide: boolean; 
       cell: (s) => <LiteratureCount n={s.bhl_works_since_assessment} title="" href={null} />,
     },
   ];
-  const shown = defs.filter((d) => d.show);
+  const phone = usePhone() && !wide;
+  const scroll = phone && isNewAssessments;
+  const shown = defs.filter((d) => d.show).map((d) => (phone && !scroll && PHONE_REM[d.key] ? { ...d, rem: PHONE_REM[d.key] } : d));
   const columns = shown.map(({ show: _show, ...d }, i): SpeciesColumn => {
     const next = shown[i + 1];
     const last = !next;
@@ -191,5 +212,5 @@ export function useSpeciesColumns(): { columns: SpeciesColumn[]; wide: boolean; 
       width: `${d.rem + (gap ? 1 : 0)}rem`,
     };
   });
-  return { columns, wide, grouped };
+  return { columns, wide, grouped, scroll };
 }

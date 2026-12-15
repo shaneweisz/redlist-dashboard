@@ -702,7 +702,7 @@ export const FILTER_SCHEMA = {
     parse: (p) => (p.get("tyn") ? parseGbifRecordMode(p.get("tyn")) : undefined),
     write: (p, value) => { if (value) p.set("tyn", value); },
   }),
-  // Unset: the default people axis (RedListView); "gbif": the GBIF records axis, chosen.
+  // Unset: the default GBIF records axis; a group: that categorical axis, chosen ("gbif" still parses, from older links).
   triageGroup: custom<TriageGroup | "gbif" | undefined>({
     names: ["tyg"],
     role: "view",

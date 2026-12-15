@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useSyncExternalStore } from "react";
+import React, { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { GBIF_RECORD_MODES, type GbifRecordMode, gbifKeyParts, type GbifMetric } from "@/lib/gbif-records";
 import { LuZoomIn, LuZoomOut } from "react-icons/lu";
 import { CATEGORY_COLORS } from "@/config/taxa";
@@ -15,7 +15,29 @@ import {
 } from "@/lib/dashboard/values";
 import { FIT_CONTENT, Spinner } from "@/components/dashboard/parts";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
-import { activePreview, previewHighlight } from "@/lib/dashboard/hover-preview";
+import { activePreview, previewHighlight, type HoverPreview } from "@/lib/dashboard/hover-preview";
+
+/** How long a hover must rest before the scatter hides the dots it doesn't match. */
+const PREVIEW_HOLD_MS = 1000;
+/** How long a shown preview outlasts its hover: crossing a gap between two
+ *  hovered things (countries, chips, rows) keeps it, rather than starting the
+ *  hold again. */
+const PREVIEW_GAP_MS = 150;
+
+/** The hover preview the scatter draws: a new one only once the pointer has
+ *  rested on it for PREVIEW_HOLD_MS, so sweeping across the page on the way
+ *  somewhere else doesn't flash the dots. Once one is shown, moving to the
+ *  next thing switches at once, and leaving clears after PREVIEW_GAP_MS. */
+function useHeldPreview<S>(hover: HoverPreview<S> | null): HoverPreview<S> | null {
+  const [shown, setShown] = useState<HoverPreview<S> | null>(null);
+  if (hover != null && shown != null && shown !== hover) setShown(hover);
+  useEffect(() => {
+    if (hover === shown) return;
+    const t = setTimeout(() => setShown(hover), hover == null ? PREVIEW_GAP_MS : PREVIEW_HOLD_MS);
+    return () => clearTimeout(t);
+  }, [hover, shown]);
+  return shown;
+}
 
 /** The triage, as the species pane's Scatter view shows it. */
 function useTriageParts() {
@@ -35,7 +57,7 @@ function useTriageParts() {
     triageZoomIn, hoverStore, selectedTaxa, triageHoverOn, triagePointSpecies, triagePoints,
   } = useDashboard();
   // The hover preview, read here so a hover re-renders the triage alone.
-  const hover = useSyncExternalStore(hoverStore.subscribe, hoverStore.get, () => null);
+  const hover = useHeldPreview(useSyncExternalStore(hoverStore.subscribe, hoverStore.get, () => null));
   const triageHighlight = useMemo(
     () => (triageHoverOn ? previewHighlight(activePreview(hover, selectedTaxa), triagePoints, triagePointSpecies) : null),
     [hover, selectedTaxa, triageHoverOn, triagePoints, triagePointSpecies],
