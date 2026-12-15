@@ -49,7 +49,7 @@ export function LinksTab({ scientificName }: { scientificName: string }) {
           </ul>
         </section>
       ))}
-      <p className={`text-xs ${MUTED}`}>The list also names sources that aren&apos;t websites: {OFFLINE_SOURCES.join(", ")}.</p>
+      <p className={`text-xs ${MUTED}`}>Other sources that aren&apos;t websites: {OFFLINE_SOURCES.join(", ")}.</p>
       <p className={`mt-2 text-xs ${MUTED}`}>Thanks to Amy Barker for supplying this list.</p>
     </div>
   );
