@@ -50,7 +50,7 @@ export function LinksTab({ scientificName }: { scientificName: string }) {
         </section>
       ))}
       <p className={`text-xs ${MUTED}`}>Kew&apos;s list also names sources that aren&apos;t websites: {OFFLINE_SOURCES.join(", ")}.</p>
-      <p className={`mt-2 text-xs ${MUTED}`}>With thanks to Amy Barker at the Royal Botanic Gardens, Kew, for the list.</p>
+      <p className={`mt-2 text-xs ${MUTED}`}>Thanks to Amy Barker for supplying this list.</p>
     </div>
   );
 }
