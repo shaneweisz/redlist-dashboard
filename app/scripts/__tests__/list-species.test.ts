@@ -35,6 +35,8 @@ beforeAll(async () => {
       ["9", "Oldus_gonus", "White", "1800", "0", "Rodentia", "Muridae", "Oldus", "1", "0"],
       ["10", "Dodus_gonus", "White", "1801", "0", "Rodentia", "Muridae", "Dodus", "1", "0"],
       ["11", "Mus_unseen", "Gray", "2020", "0", "Rodentia", "Muridae", "Mus", "0", "0"],
+      ["12", "Mus_darwini", "Gray", "2021", "0", "Rodentia", "Muridae", "Mus", "0", "0"],
+      ["13", "Mus_darwinii", "Gray", "2022", "0", "Rodentia", "Muridae", "Mus", "0", "0"],
     ]));
   fs.writeFileSync(path.join(tmp, "synonyms.csv"), csv(
     ["MDD_species", "MDD_genus", "MDD_specificEpithet", "MDD_subspecificEpithet", "MDD_original_combination"],
@@ -43,6 +45,7 @@ beforeAll(async () => {
       // A name two MDD species file under: leads nowhere.
       ["Panthera_leo", "Twice", "named", "NA", "NA"],
       ["Bbb_ccc", "Twice", "named", "NA", "NA"],
+      ["Mus_darwinii", "Mus", "beta", "NA", "NA"],
     ]));
 
   // The Red List: a match by each step, a split, an extinct species, one no MDD species is, and a bird.
@@ -63,7 +66,7 @@ beforeAll(async () => {
   await copy(`SELECT col_id, name AS scientific_name, 'species' AS rank, 'accepted' AS status, grp AS taxon_group,
       NULL::VARCHAR AS authorship, NULL::INTEGER AS described_year, NULL::VARCHAR AS systems
     FROM (VALUES ('C1', 'Panthera leo', 'mammals'), ('C6', 'Ailurus fulgens', 'mammals'), ('C7', 'Ailurus styani', 'mammals'),
-      ('C11', 'Mus unseen', 'mammals'), ('B9', 'Strix aluco', 'birds')) t(col_id, name, grp)`, "taxa.parquet");
+      ('C11', 'Mus unseen', 'mammals'), ('C12', 'Mus darwini', 'mammals'), ('C13', 'Mus beta', 'mammals'), ('B9', 'Strix aluco', 'birds')) t(col_id, name, grp)`, "taxa.parquet");
   // Ailurus fulgens' link counts CoL's Ailurus styani whole too ('split into').
   await copy(`SELECT sis::BIGINT AS sis_taxon_id, role, relation, col AS col_species_id FROM (VALUES
       (1, 'primary', 'is', 'C1'), (6, 'primary', 'is', 'C6'), (6, 'secondary', 'split into', 'C7'), (9, 'primary', 'is', 'B9')
@@ -108,6 +111,12 @@ describe("MDD → CoL", () => {
     expect(rows.get("Ailurus styani")).toMatchObject({
       sis_taxon_id: null, row_key: "mdd-7", col_id: null, split_from: "Ailurus fulgens", doubts: "records counted for Ailurus fulgens",
     });
+  });
+
+  it("moves a species whose candidate an earlier step took on to the later steps", () => {
+    // Mus darwinii's spelling variant, Mus darwini, is MDD's own species by name: its MDD synonym finds its CoL species.
+    expect(rows.get("Mus darwini")).toMatchObject({ col_id: "C12", col_match: "same name" });
+    expect(rows.get("Mus darwinii")).toMatchObject({ col_id: "C13", col_match: "mdd synonym" });
   });
 
   it("keeps the CoL species of an unassessed one no assessment counts", () => {

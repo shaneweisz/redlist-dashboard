@@ -106,10 +106,20 @@ says what it is split from and whose records its CoL species' are.
 
 ## What this leaves
 
-*   CoL bird species BirdLife folds into an assessed species (the hooded crow
-    into *Corvus corone*) are no longer listed, but their GBIF records still
-    count for no one, as before: the Red List → CoL link doesn't count them for
-    the assessed species. About 22 million records (1% of birds').
+*   GBIF records of CoL species a group's list doesn't hold now count for no
+    one. They were on the Awaiting list as CoL species; the list leaves them out,
+    and the Red List → CoL link doesn't count them for an assessed species. On
+    the 2026-12 sync:
+
+    | Group    | CoL species | GBIF records | Why the list leaves them out |
+    | -------- | ----------: | -----------: | ---------------------------- |
+    | Birds    |         262 |   22,275,792 | BirdLife folds them into an assessed species (the hooded crow into *Corvus corone*) |
+    | Mammals  |         173 |       48,806 | MDD folds them into another species |
+    | Molluscs |         318 |        9,415 | Not MolluscaBase's (ITIS names it rejects or doesn't hold) |
+
+    The sync prints these and records them in sync.json (`matching.list_uncounted`).
+    Counting them for the assessed species they fold into would need the
+    Red List → CoL link to take them (`split into`), from the list's synonyms.
 *   The CoL revisions card counts CoL splits of an assessed species whose parts
     await assessment: for birds there are none now, and for mammals only MDD
     species with a CoL species.

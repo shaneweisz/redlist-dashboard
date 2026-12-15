@@ -2,7 +2,8 @@
  * list_species: the described species of every group whose described list isn't
  * the Catalogue of Life (src/config/described-lists.ts; docs/specs/described-lists.md),
  * one row per species of that list, for dbt's species/ to take in place of the
- * group's CoL species. And described_lists: each group's list, for dbt.
+ * group's CoL species. And described_lists: each group's list, for dbt, with
+ * the config it was built from (pin), so a later --from refuses a changed one.
  *
  * Built from: the MDD release (inputs/mdd.ts), assessments, taxa, assessment_link.
  *
@@ -69,6 +70,21 @@ export function authorKey(authorship: string | null | undefined): string | null 
   return year && surname ? `${surname.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()} ${year}` : null;
 }
 
+/**
+ * Why a build's lists were made from other lists than src/config/described-lists.ts
+ * names (a group moved, an MDD release re-pinned), or null: a sync from after the
+ * link stage would reuse them.
+ */
+export async function describedListsMismatch(describedLists: string): Promise<string | null> {
+  if (!fs.existsSync(describedLists)) return "the build has no record of its described lists";
+  const conn = await openDuckDB();
+  const built = new Map((await rows<{ taxon_group: string; pin: string | null }>(conn,
+    `SELECT taxon_group, pin FROM ${parquet(describedLists)}`).catch(() => [])).map((r) => [r.taxon_group, r.pin]));
+  const groups = new Set([...built.keys(), ...Object.keys(DESCRIBED_LISTS)]);
+  const diffs = [...groups].filter((g) => built.get(g) !== (DESCRIBED_LISTS[g] ? JSON.stringify(DESCRIBED_LISTS[g]) : undefined));
+  return diffs.length ? `the described lists of ${diffs.join(", ")} changed` : null;
+}
+
 const groupsOf = (kind: string) => Object.entries(DESCRIBED_LISTS).filter(([, l]) => l.kind === kind).map(([g]) => g);
 const inList = (groups: string[]) => groups.length ? groups.map(lit).join(", ") : "NULL";
 
@@ -82,7 +98,7 @@ export async function buildListSpecies(
   const excluded = readSeed("domesticated-and-humans.tsv").map((r) => lit(r.name.toLowerCase())).join(", ");
 
   await conn.run(`COPY (SELECT * FROM (VALUES ${Object.entries(DESCRIBED_LISTS).map(([g, l]) =>
-    `(${lit(g)}, ${lit(l.kind)}, ${l.kind === "col-source" ? lit(l.colSource) : "NULL"})`).join(", ")}) t(taxon_group, kind, col_source) ORDER BY ALL)
+    `(${lit(g)}, ${lit(l.kind)}, ${l.kind === "col-source" ? lit(l.colSource) : "NULL"}, ${lit(JSON.stringify(l))})`).join(", ")}) t(taxon_group, kind, col_source, pin) ORDER BY ALL)
     TO ${lit(output(out.describedLists))} (FORMAT parquet)`);
 
   // The latest global assessment of each species, and its primary CoL link.
@@ -162,35 +178,30 @@ export async function buildListSpecies(
         WHERE r.sis NOT IN (SELECT sis FROM s1 UNION ALL SELECT sis FROM s1b UNION ALL SELECT sis FROM s2 UNION ALL SELECT sis FROM s3)
         GROUP BY r.sis HAVING count(DISTINCT m.mdd_id) = 1)
       SELECT * FROM s1 UNION ALL SELECT * FROM s1b UNION ALL SELECT * FROM s2 UNION ALL SELECT * FROM s3 UNION ALL SELECT * FROM s4`);
-    // MDD → CoL, each CoL species to one MDD species, the earliest step's.
-    await conn.run(`CREATE TEMP TABLE mdd_col AS
-      WITH c1 AS (SELECT m.mdd_id, c.col_id, 1 AS step, 'same name' AS how FROM mdd m JOIN col_acc c ON c.name = m.name AND c.taxon_group IN (${inList(mddGroups)})),
-      c1b AS (
-        SELECT m.mdd_id, min(c.col_id) AS col_id, 2 AS step, 'spelling variant' AS how
-        FROM mdd m JOIN name_keys km ON km.name = m.name JOIN name_keys kc ON kc.key = km.key
-        JOIN col_acc c ON c.name = kc.name AND c.taxon_group IN (${inList(mddGroups)})
-        WHERE m.mdd_id NOT IN (SELECT mdd_id FROM c1) GROUP BY m.mdd_id HAVING count(DISTINCT c.col_id) = 1),
-      c2 AS (
-        SELECT n.mdd_id, min(c.col_id) AS col_id, 3 AS step, 'mdd synonym' AS how
-        FROM mdd_names n JOIN col_acc c ON c.name = n.name AND c.taxon_group IN (${inList(mddGroups)})
-        WHERE n.mdd_id NOT IN (SELECT mdd_id FROM c1) AND n.mdd_id NOT IN (SELECT mdd_id FROM c1b) GROUP BY n.mdd_id HAVING count(DISTINCT c.col_id) = 1),
-      c3 AS (
-        SELECT x.mdd_id, min(r.col_is) AS col_id, 4 AS step, 'red list match' AS how
-        FROM rl_mdd x JOIN rl r USING (sis)
-        WHERE x.how IN ('same name', 'spelling variant') AND r.col_is IS NOT NULL
-          AND x.mdd_id NOT IN (SELECT mdd_id FROM c1) AND x.mdd_id NOT IN (SELECT mdd_id FROM c1b) AND x.mdd_id NOT IN (SELECT mdd_id FROM c2)
-        GROUP BY x.mdd_id HAVING count(DISTINCT r.col_is) = 1),
-      c4 AS (
-        SELECT m.mdd_id, min(c.col_id) AS col_id, 5 AS step, 'different genus' AS how
-        FROM mdd m JOIN name_keys km ON km.name = m.name JOIN name_keys kc ON kc.genus_free = km.genus_free
-        JOIN col_acc c ON c.name = kc.name AND c.taxon_group IN (${inList(mddGroups)})
-        WHERE m.mdd_id NOT IN (SELECT mdd_id FROM c1 UNION ALL SELECT mdd_id FROM c1b UNION ALL SELECT mdd_id FROM c2 UNION ALL SELECT mdd_id FROM c3)
-        GROUP BY m.mdd_id HAVING count(DISTINCT c.col_id) = 1),
-      cand AS (SELECT * FROM c1 UNION ALL SELECT * FROM c1b UNION ALL SELECT * FROM c2 UNION ALL SELECT * FROM c3 UNION ALL SELECT * FROM c4),
-      -- The earliest step to claim a CoL species keeps it; claimed twice in that step, no one does.
-      firsts AS (SELECT col_id, min(step) AS step FROM cand GROUP BY 1)
-      SELECT c.mdd_id, c.col_id, c.how FROM cand c JOIN firsts f ON f.col_id = c.col_id AND f.step = c.step
-      QUALIFY count(*) OVER (PARTITION BY c.col_id) = 1`);
+    // MDD → CoL, step by step: each step for the MDD species no earlier step
+    // matched, each giving one CoL species (two candidates in a step, it moves
+    // on); a CoL species goes to the earliest step's species, and to no one when
+    // two claim it in one step.
+    const inMdd = `c.taxon_group IN (${inList(mddGroups)})`;
+    const colSteps: [string, string][] = [
+      ["same name", `SELECT m.mdd_id, c.col_id FROM mdd m JOIN col_acc c ON c.name = m.name AND ${inMdd}`],
+      ["spelling variant", `SELECT m.mdd_id, c.col_id FROM mdd m JOIN name_keys km ON km.name = m.name JOIN name_keys kc ON kc.key = km.key
+        JOIN col_acc c ON c.name = kc.name AND ${inMdd}`],
+      ["mdd synonym", `SELECT n.mdd_id, c.col_id FROM mdd_names n JOIN col_acc c ON c.name = n.name AND ${inMdd}`],
+      ["red list match", `SELECT x.mdd_id, r.col_is AS col_id FROM rl_mdd x JOIN rl r USING (sis)
+        WHERE x.how IN ('same name', 'spelling variant') AND r.col_is IS NOT NULL`],
+      ["different genus", `SELECT m.mdd_id, c.col_id FROM mdd m JOIN name_keys km ON km.name = m.name JOIN name_keys kc ON kc.genus_free = km.genus_free
+        JOIN col_acc c ON c.name = kc.name AND ${inMdd}`],
+    ];
+    await conn.run(`CREATE TEMP TABLE mdd_col AS SELECT mdd_id, NULL::VARCHAR AS col_id, NULL::VARCHAR AS how FROM mdd LIMIT 0`);
+    for (const [how, sql] of colSteps) {
+      await conn.run(`INSERT INTO mdd_col
+        SELECT mdd_id, col_id, ${lit(how)} FROM (
+          SELECT mdd_id, min(col_id) AS col_id FROM (${sql}) c
+          WHERE mdd_id NOT IN (SELECT mdd_id FROM mdd_col) GROUP BY mdd_id HAVING count(DISTINCT col_id) = 1)
+        WHERE col_id NOT IN (SELECT col_id FROM mdd_col)
+        QUALIFY count(*) OVER (PARTITION BY col_id) = 1`);
+    }
     // The CoL species an assessment counts whole, by its name: an unassessed MDD
     // species can't show their records too, or they would count twice.
     await conn.run(`CREATE TEMP TABLE counted_whole AS

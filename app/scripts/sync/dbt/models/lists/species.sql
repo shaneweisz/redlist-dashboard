@@ -40,6 +40,8 @@
  *                  literature works mentioning it, for a species no assessment
  *                  links (paper_counts; 0 otherwise: an assessed species' counts
  *                  are on assessed)
+ *   sis_taxon_id   the assessment a list's species is matched to (list-species.ts);
+ *                  NULL for a CoL row, whose assessments are in assessment_link
  *   taxon_group    the partition
  *
  * Decisions:
@@ -105,7 +107,7 @@ SELECT u.row_key, u.list, u.list_id, u.col_id, u.scientific_name, u.authorship, 
        g.group_id AS specialist_group,
        u.may_be_assessed, u.assessed_here, u.list_doubts,
        coalesce(papers.openalex_works, 0)::BIGINT AS openalex_works, coalesce(papers.bhl_works, 0)::BIGINT AS bhl_works,
-       u.taxon_group
+       u.sis_taxon_id, u.taxon_group
 FROM (SELECT *, NULL::BIGINT AS sis_taxon_id FROM col_rows UNION ALL BY NAME SELECT * FROM list_rows) u
 LEFT JOIN {{ ref('specialist_group_species') }} g USING (row_key)
 LEFT JOIN (

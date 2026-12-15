@@ -322,8 +322,8 @@ async function warnOnRealmCoverage(conn: DuckDBConnection, species: string): Pro
 }
 
 /**
- * Warn about an IUCN class or order with no CoL species under its name once
- * aliased: each alias in taxonomy-sql.ts (Cetacea/Artiodactyla,
+ * Warn about an IUCN class or order with no described species (species/, so
+ * a group's own list where it has one) under its name once aliased: each alias in taxonomy-sql.ts (Cetacea/Artiodactyla,
  * Maxillopoda/Copepoda, …) was found by someone noticing a "0% assessed" row.
  * Only where a live bucket would show it: order for every live-drillable group,
  * class for those that group by class first.
@@ -339,12 +339,12 @@ async function warnOnAliasDrift(conn: DuckDBConnection, inputs: { species: strin
     for (const taxon of taxa) {
       for (const row of await all(conn, `
         WITH iucn AS (SELECT ${col} AS v, count(*) AS n FROM assessed WHERE taxon_group = ${lit(taxon.id)} GROUP BY v),
-             col_side AS (SELECT DISTINCT ${col} AS v FROM ${parquet(inputs.species)} WHERE taxon_group = ${lit(taxon.id)} AND in_base)
+             col_side AS (SELECT DISTINCT ${col} AS v FROM ${parquet(inputs.species)} WHERE taxon_group = ${lit(taxon.id)} AND described)
         SELECT v AS value, n FROM iucn WHERE v != '' AND v NOT IN (SELECT v FROM col_side) ORDER BY n DESC`)) {
         found = true;
-        console.warn(`   ⚠ ${taxon.id}: IUCN ${label} "${row.value}" (${row.n} assessed) has no CoL species — check COL_${label.toUpperCase()}_ALIASES in taxonomy-sql.ts`);
+        console.warn(`   ⚠ ${taxon.id}: IUCN ${label} "${row.value}" (${row.n} assessed) has no described species — check COL_${label.toUpperCase()}_ALIASES in taxonomy-sql.ts`);
       }
     }
   }
-  if (!found) console.log("   no IUCN class or order without CoL species");
+  if (!found) console.log("   no IUCN class or order without described species");
 }

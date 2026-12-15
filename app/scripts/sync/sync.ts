@@ -56,7 +56,7 @@ import { rulesHash as SEEDS_JSON_HASH } from "../../src/config/specialist-groups
 import { buildRegionalAssessed } from "./precomputed/regional-assessed";
 import { askMatcher } from "./link/matches";
 import { buildLink } from "./link/assessment-link";
-import { buildListSpecies } from "./link/list-species";
+import { buildListSpecies, describedListsMismatch } from "./link/list-species";
 import { ensureMddInputs } from "./inputs/mdd";
 import { runDbt, exportDbtTables } from "./dbt";
 import { assertPreflight } from "./preflight";
@@ -71,7 +71,8 @@ import { buildReviewLinks } from "./checks/review-links";
 import { compare } from "./checks/compare";
 import { ensureBaseline, prodSync } from "./checks/baseline";
 import { BUILD_DIR, PUBLISH_DIR, REVIEW_DIR, WORKING_DIR, dbtDir, tables, parquet } from "./paths";
-import { openDuckDB, rows } from "./sql";
+import { lit, openDuckDB, rows } from "./sql";
+import { DESCRIBED_LISTS } from "../../src/config/described-lists";
 
 const APP = path.join(__dirname, "..", "..");
 const STAGES = ["sources", "link", "count", "lists", "precomputed", "checks"] as const;
@@ -136,6 +137,11 @@ export async function sync(opts: { from?: Stage; skipCompare?: boolean; baseline
     const why = sourcesMismatch(readSourcesReleases(T.sourcesReleases), releases);
     if (why) throw new Error(`sync: --from ${opts.from} would reuse tables built from other releases (${why}). ` +
       `Run from sources, or pin the build's XR (COL_XR_DATASET).`);
+  }
+  // The described lists (an MDD release, a group's list) are read at the link stage.
+  if (!runs("link")) {
+    const why = await describedListsMismatch(T.describedLists);
+    if (why) throw new Error(`sync: --from ${opts.from} would reuse species built from other described lists (${why}). Run from link.`);
   }
   // The rank aliases come from the app's code, not the data, so they are written
   // every run, as dbt reads the remit seeds every run it builds: an edited remit
@@ -307,10 +313,27 @@ async function describeBuild(T: ReturnType<typeof tables>, matcher: { version: s
     WHERE s.awaiting AND s.col_id IS NOT NULL
       AND NOT EXISTS (SELECT 1 FROM ${parquet(T.usageOwner)} w WHERE w.usage_key = s.col_id AND w.col_id = s.col_id) ORDER BY 1`);
   if (hidden.length > 0) throw new Error(`sync: ${hidden.length} described species are neither counted whole nor own their record: ${hidden.slice(0, 5).map((h) => h.name).join(", ")}`);
+  // A group with its own list leaves out the CoL species the list doesn't hold
+  // (birds BirdLife lumps, mammals MDD lumps, molluscs MolluscaBase rejects):
+  // their records count for no one. Say how many (docs/specs/described-lists.md);
+  // domestic forms and humans, left out in every group, aren't counted here.
+  const listGroups = Object.keys(DESCRIBED_LISTS);
+  const listUncounted = listGroups.length === 0 ? [] : await rows<{ g: string; species: number; records: bigint }>(conn, `
+    SELECT t.taxon_group AS g, count(DISTINCT w.col_id)::INT AS species, sum(o.n)::BIGINT AS records
+    FROM ${parquet(T.occurrences)} o JOIN ${parquet(T.usageOwner)} w ON w.usage_key = o.usage_key
+    JOIN ${parquet(T.taxa)} t ON t.col_id = w.col_id
+    WHERE t.taxon_group IN (${listGroups.map(lit).join(", ")})
+      AND t.rank = 'species' AND t.status = 'accepted' AND NOT t.demoted AND t.in_base AND t.extinct IS NOT TRUE AND t.ne_excluded IS NULL
+      AND w.col_id NOT IN (SELECT col_id FROM ${parquet(T.species)} WHERE awaiting AND col_id IS NOT NULL)
+    GROUP BY 1 ORDER BY 1`);
+  for (const u of listUncounted) {
+    console.log(`   ${u.g}: ${Number(u.records).toLocaleString()} GBIF records of ${u.species.toLocaleString()} CoL species its described list doesn't hold count for no one`);
+  }
   return {
     redlist: { database: REDLIST_DB, assessed_species: rl.species, newest_published: rl.newest },
     matching: { matcher: matcher.version, xr: matcher.datasetKey, gbif_matcher: await gbifMatcherSha(), by_basis: byBasis, steps, doubts,
-      unowned: Number(unowned.n) },
+      unowned: Number(unowned.n),
+      list_uncounted: Object.fromEntries(listUncounted.map((u) => [u.g, { species: u.species, records: Number(u.records) }])) },
   };
 }
 
