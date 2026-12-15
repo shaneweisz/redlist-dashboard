@@ -67,7 +67,7 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
           aria-disabled={empty || undefined}
           title={empty ? (mode === "new-assessments" ? "No species awaiting a first assessment here" : "No assessed species here") : undefined}
           onClick={() => { if (!empty) onViewModeChange(mode); }}
-          className={`flex-1 ${compact ? "px-1.5" : "px-3"} py-1.5 rounded-lg border transition-colors ${
+          className={`flex-1 min-w-0 ${compact ? "px-1.5" : "px-3"} py-1.5 rounded-lg border transition-colors ${
             viewMode === mode
               ? "bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-700 shadow-sm text-zinc-900 dark:text-zinc-100"
               : empty
@@ -76,8 +76,9 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
           }`}
         >
           {/* Card-style: a small header, the count big underneath (as
-              the single-species stat cards do). */}
-          <span className={`flex items-center justify-center gap-1 text-xs font-medium ${compact ? "leading-tight min-h-8" : "whitespace-nowrap"} ${viewMode === mode ? "text-zinc-500 dark:text-zinc-400" : ""}`}>
+              the single-species stat cards do). On a phone the header may
+              take two lines, both cards the same height so the counts line up. */}
+          <span className={`flex items-center justify-center gap-1 text-xs font-medium ${compact ? "leading-tight min-h-8" : "leading-tight min-h-8 sm:min-h-0 sm:leading-normal sm:whitespace-nowrap"} ${viewMode === mode ? "text-zinc-500 dark:text-zinc-400" : ""}`}>
             {label}
             {/* The Not Evaluated count is Catalogue of Life's described
                 species minus those matched to an assessment, so it

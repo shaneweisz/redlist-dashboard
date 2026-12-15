@@ -1,5 +1,6 @@
 "use client";
 
+import { useMoreToTheRight } from "@/hooks/useMoreToTheRight";
 import { REGION_PARAM } from "@/lib/region-scope";
 import { realmsQs } from "@/lib/realms";
 import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
@@ -391,6 +392,13 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  // Scrolling sideways on a phone: a fade at the right edge says so.
+  const { ref: rightFadeRef, fade: rightFade } = useMoreToTheRight();
+  const scrollBoxRef = useCallback((el: HTMLDivElement | null) => {
+    scrollRef.current = el;
+    const done = rightFadeRef(el);
+    return () => { done?.(); scrollRef.current = null; };
+  }, [rightFadeRef]);
   // Tracks whether the taxa table is expanded for multi-select.
   // Set to true only when the user Cmd/Ctrl+clicks a taxon row;
   // cleared when the modifier key is released.
@@ -2048,7 +2056,7 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
             below. Country mode already gets its gap from the real grid box's
             own mb-4 (see the ternary a few lines up), so skip it here to avoid
             doubling up. */}
-        <div ref={scrollRef} data-summary-table className={`relative bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl overflow-x-auto ${countryMode ? (countryTableSmall ? "flex-1 [zoom:.75]" : "flex-1") : "mb-4"}`}>
+        <div ref={scrollBoxRef} data-summary-table className={`relative bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl overflow-x-auto ${countryMode ? (countryTableSmall ? "flex-1 [zoom:.75]" : "flex-1") : "mb-4"}`} style={rightFade}>
           {/* Country view's table is a column beside the map: a deep
               sub-group's long name ("Eulipotyphla (Hedgehogs, Shrews and
               Relatives)") widened the sticky name column until the table

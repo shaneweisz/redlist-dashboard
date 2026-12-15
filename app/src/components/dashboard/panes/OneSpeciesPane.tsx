@@ -70,7 +70,8 @@ export function OneSpeciesHeader() {
           </PhotoCredit>
         );
       })()}
-      <div className="min-w-0 flex items-baseline gap-2" title={s ? [s.scientific_name, s.common_name].filter(Boolean).join(" · ") : undefined}>
+      {/* No narrower than the name's own minimum, so it never runs under the badge. */}
+      <div className="min-w-[6rem] flex items-baseline gap-2" title={s ? [s.scientific_name, s.common_name].filter(Boolean).join(" · ") : undefined}>
         <h2 className="min-w-[6rem] shrink truncate text-sm font-semibold italic text-zinc-900 dark:text-zinc-100">{s?.scientific_name ?? "Species"}</h2>
         {s?.common_name && <span className="hidden @[34rem]:inline min-w-0 shrink-[100] truncate text-xs text-zinc-500 dark:text-zinc-400">{s.common_name}</span>}
       </div>
@@ -100,7 +101,7 @@ export function OneSpeciesHeader() {
           {speciesWide ? <LuMinimize2 className="w-3.5 h-3.5" aria-hidden /> : <LuMaximize2 className="w-3.5 h-3.5" aria-hidden />}
         </button>
         )}
-        <button type="button" onClick={() => setSelectedSpeciesKey(null)} title="Close this species" className={`${BUTTON} whitespace-nowrap`}>Close <span aria-hidden>×</span></button>
+        <button type="button" onClick={() => setSelectedSpeciesKey(null)} title="Close this species" aria-label="Close this species" className={`${BUTTON} whitespace-nowrap`}><span className="hidden @[22rem]:inline">Close </span><span aria-hidden>×</span></button>
       </div>
     </header>
   );
