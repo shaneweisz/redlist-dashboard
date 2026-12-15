@@ -77,9 +77,17 @@ export interface RedListSpecies {
   col_source?: string | null;
   /** A described list's species (src/config/described-lists.ts): the list ("mdd") and its id there. Absent on a CoL species. */
   list?: string;
+  /** Its id in that list; for an assessed species, the id of the list species it matches (the Taxonomy tab's). */
   list_id?: string | null;
   /** Its doubts against that list's matches ("different CoL species", "records counted for …"). */
   list_doubts?: string;
+  /** Assessed rows of a group with a list matched to the Red List (MDD): how it was matched, or "no match" (src/lib/list-match.ts). */
+  list_match?: string;
+  /** The list species it matches: its name and authorship there (Taxonomy tab). */
+  list_name?: string;
+  list_authorship?: string;
+  /** NE rows of a described list: how its CoL species was found (list-species.ts), for its GBIF records. */
+  col_match?: string;
   /** NE rows: the assessed species with a doubt it may be (flagged). */
   may_be_assessed?: string[];
   /** NE rows: assessed species whose part-of records lie under it, or whose name it holds: "<name> (part of | same name)". A note, not a flag. */

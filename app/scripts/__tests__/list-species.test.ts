@@ -12,6 +12,7 @@ import { authorKey, buildListSpecies, type ListSpeciesSummary } from "../sync/li
 let tmp: string;
 let summary: ListSpeciesSummary;
 const rows = new Map<string, Record<string, unknown>>();
+const matches = new Map<number, Record<string, unknown>>();
 
 const csv = (header: string[], body: string[][]) => [header.join(","), ...body.map((r) => r.join(","))].join("\n") + "\n";
 
@@ -37,6 +38,9 @@ beforeAll(async () => {
       ["11", "Mus_unseen", "Gray", "2020", "0", "Rodentia", "Muridae", "Mus", "0", "0"],
       ["12", "Mus_darwini", "Gray", "2021", "0", "Rodentia", "Muridae", "Mus", "0", "0"],
       ["13", "Mus_darwinii", "Gray", "2022", "0", "Rodentia", "Muridae", "Mus", "0", "0"],
+      ["14", "Oxymycterus_dasytrichus", "Schinz", "1821", "1", "Rodentia", "Cricetidae", "Oxymycterus", "0", "0"],
+      ["15", "Proechimys_roberti", "Thomas", "1901", "0", "Rodentia", "Echimyidae", "Proechimys", "0", "0"],
+      ["16", "Thomasomys_roberti", "Thomas", "1901", "0", "Rodentia", "Cricetidae", "Thomasomys", "0", "0"],
     ]));
   fs.writeFileSync(path.join(tmp, "synonyms.csv"), csv(
     ["MDD_species", "MDD_genus", "MDD_specificEpithet", "MDD_subspecificEpithet", "MDD_original_combination"],
@@ -46,11 +50,14 @@ beforeAll(async () => {
       ["Panthera_leo", "Twice", "named", "NA", "NA"],
       ["Bbb_ccc", "Twice", "named", "NA", "NA"],
       ["Mus_darwinii", "Mus", "beta", "NA", "NA"],
+      // An old original combination, its epithet capitalised.
+      ["Oxymycterus_dasytrichus", "Oxymycterus", "dasytrichus", "NA", "Oxymycterus Roberti"],
     ]));
 
   // The Red List: a match by each step, a split, an extinct species, one no MDD species is, and a bird.
   await copy(`SELECT sis::BIGINT AS sis_taxon_id, name AS scientific_name, cat AS category, grp AS taxon_group, auth AS authority,
-      'ANIMALIA' AS kingdom_name, 'CHORDATA' AS phylum_name, cls AS class_name, 'X' AS order_name, 'Y' AS family,
+      'ANIMALIA' AS kingdom_name, 'CHORDATA' AS phylum_name, cls AS class_name, 'X' AS order_name,
+      CASE sis WHEN 5 THEN 'MURIDAE' WHEN 10 THEN 'CRICETIDAE' WHEN 11 THEN 'CRICETIDAE' ELSE 'Y' END AS family,
       syn::STRUCT(name VARCHAR)[] AS synonyms, true AS is_latest
     FROM (VALUES
       (1, 'Panthera leo', 'VU', 'mammals', '(Linnaeus, 1758)', 'MAMMALIA', []),
@@ -61,10 +68,12 @@ beforeAll(async () => {
       (6, 'Ailurus fulgens', 'EN', 'mammals', 'F. Cuvier, 1825', 'MAMMALIA', [{'name': 'Ailurus styani'}]),
       (7, 'Dodus gonus', 'EX', 'mammals', 'White, 1801', 'MAMMALIA', []),
       (8, 'Twice named', 'DD', 'mammals', 'Nobody, 1999', 'MAMMALIA', []),
-      (9, 'Strix aluco', 'LC', 'birds', 'Linnaeus, 1758', 'AVES', [])
+      (9, 'Strix aluco', 'LC', 'birds', 'Linnaeus, 1758', 'AVES', []),
+      (10, 'Oxymycterus roberti', 'LC', 'mammals', 'Thomas, 1901', 'MAMMALIA', []),
+      (11, 'Rhipidomys roberti', 'LC', 'mammals', 'Thomas, 1901', 'MAMMALIA', [])
     ) t(sis, name, cat, grp, auth, cls, syn)`, "assessments.parquet");
   await copy(`SELECT col_id, name AS scientific_name, 'species' AS rank, 'accepted' AS status, grp AS taxon_group,
-      NULL::VARCHAR AS authorship, NULL::INTEGER AS described_year, NULL::VARCHAR AS systems
+      NULL::VARCHAR AS authorship, NULL::INTEGER AS described_year, NULL::VARCHAR AS systems, NULL::VARCHAR AS family
     FROM (VALUES ('C1', 'Panthera leo', 'mammals'), ('C6', 'Ailurus fulgens', 'mammals'), ('C7', 'Ailurus styani', 'mammals'),
       ('C11', 'Mus unseen', 'mammals'), ('C12', 'Mus darwini', 'mammals'), ('C13', 'Mus beta', 'mammals'), ('B9', 'Strix aluco', 'birds')) t(col_id, name, grp)`, "taxa.parquet");
   // Ailurus fulgens' link counts CoL's Ailurus styani whole too ('split into').
@@ -75,10 +84,13 @@ beforeAll(async () => {
   summary = await buildListSpecies(
     { mdd: { version: "test", doi: "x", species: path.join(tmp, "species.csv"), synonyms: path.join(tmp, "synonyms.csv") },
       assessments: path.join(tmp, "assessments.parquet"), taxa: path.join(tmp, "taxa.parquet"), link: path.join(tmp, "link.parquet") },
-    { listSpecies: path.join(tmp, "out", "list_species.parquet"), describedLists: path.join(tmp, "out", "described_lists.parquet"),
+    { listSpecies: path.join(tmp, "out", "list_species.parquet"), listMatches: path.join(tmp, "out", "list_matches.parquet"), describedLists: path.join(tmp, "out", "described_lists.parquet"),
       review: path.join(tmp, "out", "review.tsv") });
   for (const r of (await conn.runAndReadAll(`SELECT * FROM '${path.join(tmp, "out", "list_species.parquet")}'`)).getRowObjects()) {
     rows.set(String(r.scientific_name), r);
+  }
+  for (const r of (await conn.runAndReadAll(`SELECT * FROM '${path.join(tmp, "out", "list_matches.parquet")}'`)).getRowObjects()) {
+    matches.set(Number(r.sis_taxon_id), r);
   }
 });
 
@@ -93,6 +105,23 @@ describe("Red List → MDD", () => {
     ["Zus yus", 5, "different genus"],
   ])("%s is matched to assessment %i by %s", (name, sis, how) => {
     expect(rows.get(name)).toMatchObject({ sis_taxon_id: BigInt(sis), redlist_match: how, described: true });
+  });
+
+  it("writes each assessment's match, with the MDD species' name and its own doubt", () => {
+    expect(matches.get(3)).toMatchObject({ list: "mdd", list_id: "3", list_name: "Cebus novus", list_authorship: "Jones, 1901",
+      list_match: "red list synonym", list_doubts: null });
+    expect(matches.get(6)).toMatchObject({ list_name: "Ailurus fulgens", list_match: "same name" });
+    expect(matches.has(8)).toBe(false);
+    expect(matches.has(9)).toBe(false);
+  });
+
+  it("reads an old original combination's capitalised epithet lowercase", () => {
+    expect(matches.get(10)).toMatchObject({ list_name: "Oxymycterus dasytrichus", list_match: "mdd synonym" });
+  });
+
+  it("matches a different genus only in the same family", () => {
+    // Thomas named roberti in 1901 under Proechimys (Echimyidae) and Thomasomys (Cricetidae): the family decides.
+    expect(matches.get(11)).toMatchObject({ list_name: "Thomasomys roberti", list_match: "different genus" });
   });
 
   it("leaves an assessment whose name two MDD species file under unmatched", () => {

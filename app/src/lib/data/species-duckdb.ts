@@ -161,7 +161,7 @@ const ASSESSED_SELECT = `
   systems, growth_forms, movement_pattern, possibly_extinct, possibly_extinct_in_the_wild,
   criteria, threat_codes, habitat_codes, latest_assessors, latest_reviewers, latest_facilitators,
   latest_contributors, latest_institutions,
-  assessment_count, specialist_group`;
+  assessment_count, specialist_group, list_match, list_id, list_name, list_authorship, list_doubts`;
 
 // Whether species/ carries CoL's realms (`systems`, issue #634): a sync from
 // before it doesn't, and then no realm % or realm-scoped Awaiting list is
@@ -254,6 +254,12 @@ export function toSpeciesRow(r: Record<string, unknown>) {
     ...(r.col_name ? { col_name: String(r.col_name) } : {}),
     ...(r.col_authorship ? { col_authorship: String(r.col_authorship) } : {}),
     ...(r.col_record_id ? { col_record_id: String(r.col_record_id) } : {}),
+    // Its group's described list, where it is matched to the Red List (MDD): how, and the species it matches (src/lib/list-match.ts).
+    ...(r.list_match ? { list_match: String(r.list_match) } : {}),
+    ...(r.list_id ? { list_id: String(r.list_id) } : {}),
+    ...(r.list_name ? { list_name: String(r.list_name) } : {}),
+    ...(r.list_authorship ? { list_authorship: String(r.list_authorship) } : {}),
+    ...(r.list_doubts ? { list_doubts: String(r.list_doubts) } : {}),
     // Latest (most recent) assessment's credits, denormalized into
     // assessed.parquet — the list view's credit filters read these.
     latest_assessors: (r.latest_assessors as string) ?? null,
@@ -401,12 +407,12 @@ export async function querySpecies(opts: {
       // universe (woolly mammoth in_base=false; American mastodon CoL-unmatched).
       const systemsCol = (await speciesHasSystems()) ? "systems" : "NULL::VARCHAR AS systems";
       const univSql = `
-        SELECT u.row_key, u.list, u.list_id, u.list_doubts, u.col_id, u.scientific_name, u.class_name, u.order_name, u.family, u.taxon_group,
+        SELECT u.row_key, u.list, u.list_id, u.list_doubts, u.col_match, u.col_id, u.scientific_name, u.class_name, u.order_name, u.family, u.taxon_group,
                u.described_year, u.specialist_group, u.may_be_assessed, u.assessed_here, u.systems, u.source_id,
                g.gbif_species_key, g.gbif_georeferenced_records_count, g.gbif_all_records_count,
                g.countries, g.gbif_all_records_countries, g.common_name, u.openalex_works, u.bhl_works
         FROM (
-          SELECT row_key, list, list_id, list_doubts, col_id, scientific_name, class_name, order_name, family, taxon_group, described_year,
+          SELECT row_key, list, list_id, list_doubts, col_match, col_id, scientific_name, class_name, order_name, family, taxon_group, described_year,
                  specialist_group, may_be_assessed, assessed_here,
                  openalex_works, bhl_works, source_id, ${systemsCol}
           FROM read_parquet('${speciesUri}', hive_partitioning=true) ${univFilter}
@@ -470,6 +476,7 @@ export async function querySpecies(opts: {
           // A described list's species (src/config/described-lists.ts): which list and its id there.
           ...(r.list && r.list !== "col" ? { list: String(r.list), list_id: str(r.list_id) } : {}),
           ...(r.list_doubts ? { list_doubts: String(r.list_doubts) } : {}),
+          ...(r.col_match ? { col_match: String(r.col_match) } : {}),
           // Only on the few it applies to (src/lib/gbif-match.ts), to keep the row slim.
           ...(r.may_be_assessed ? { may_be_assessed: splitList(r.may_be_assessed) } : {}),
           ...(r.assessed_here ? { assessed_here: splitList(r.assessed_here) } : {}),

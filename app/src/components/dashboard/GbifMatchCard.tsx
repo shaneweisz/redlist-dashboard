@@ -1,7 +1,8 @@
 "use client";
 
 import React from "react";
-import { MATCH_CASES, SPLIT_OFF, keysOf, matchLabel, matchesMatchFilter } from "@/lib/gbif-match";
+import { MATCH_CASES, SPLIT_OFF, colKeysOf, matchLabel, matchesMatchFilter } from "@/lib/gbif-match";
+import { isListKey } from "@/lib/list-match";
 
 import { chartControlClass } from "@/components/redlist/chart-controls";
 
@@ -42,7 +43,7 @@ export function GbifMatchCard() {
   const toggleFlagged = () => setMatch(prev => { const n = new Set(prev); if (n.has("flagged")) n.delete("flagged"); else n.add("flagged"); return n; });
   // Its doubts first (⚑), then its case and the split-off signal.
   const single: string[] = isSingleSpecies && singleSpecies
-    ? keysOf(singleSpecies).filter(k => !k.startsWith("ne_")).sort((a, b) => Number(b.startsWith("f_")) - Number(a.startsWith("f_")))
+    ? colKeysOf(singleSpecies).filter(k => !k.startsWith("ne_")).sort((a, b) => Number(b.startsWith("f_")) - Number(a.startsWith("f_")))
     : [];
   return (
     <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3 flex flex-col">
@@ -88,7 +89,7 @@ export function GbifMatchCard() {
               if (!k) return;
               const isMulti = event.metaKey || event.ctrlKey;
               setMatch(prev => {
-                const next = new Set(isMulti ? prev : [...prev].filter(x => x === k || x === "flagged"));
+                const next = new Set(isMulti ? prev : [...prev].filter(x => x === k || x === "flagged" || isListKey(x)));
                 if (next.has(k)) next.delete(k); else next.add(k);
                 return next;
               });

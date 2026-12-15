@@ -40,6 +40,8 @@
  *                  literature works mentioning it, for a species no assessment
  *                  links (paper_counts; 0 otherwise: an assessed species' counts
  *                  are on assessed)
+ *   col_match      how a list's species was matched to its CoL species
+ *                  (list-species.ts); NULL for a CoL row, or with no CoL species
  *   sis_taxon_id   the assessment a list's species is matched to (list-species.ts);
  *                  NULL for a CoL row, whose assessments are in assessment_link
  *   taxon_group    the partition
@@ -98,7 +100,7 @@ col_rows AS (
 list_rows AS (
   SELECT row_key, list, list_id, col_id, scientific_name, authorship, described_year, kingdom, phylum, class_name, order_name, family, genus,
          extinct, NULL::BOOLEAN AS in_base, NULL::VARCHAR AS source_id, systems, described,
-         split_from AS may_be_assessed, NULL::VARCHAR AS assessed_here, doubts AS list_doubts, taxon_group, sis_taxon_id
+         split_from AS may_be_assessed, NULL::VARCHAR AS assessed_here, doubts AS list_doubts, col_match, taxon_group, sis_taxon_id
   FROM {{ source('link', 'list_species') }}
 )
 SELECT u.row_key, u.list, u.list_id, u.col_id, u.scientific_name, u.authorship, u.described_year, u.kingdom, u.phylum, u.class_name, u.order_name,
@@ -107,8 +109,8 @@ SELECT u.row_key, u.list, u.list_id, u.col_id, u.scientific_name, u.authorship, 
        g.group_id AS specialist_group,
        u.may_be_assessed, u.assessed_here, u.list_doubts,
        coalesce(papers.openalex_works, 0)::BIGINT AS openalex_works, coalesce(papers.bhl_works, 0)::BIGINT AS bhl_works,
-       u.sis_taxon_id, u.taxon_group
-FROM (SELECT *, NULL::BIGINT AS sis_taxon_id FROM col_rows UNION ALL BY NAME SELECT * FROM list_rows) u
+       u.col_match, u.sis_taxon_id, u.taxon_group
+FROM (SELECT *, NULL::VARCHAR AS col_match, NULL::BIGINT AS sis_taxon_id FROM col_rows UNION ALL BY NAME SELECT * FROM list_rows) u
 LEFT JOIN {{ ref('specialist_group_species') }} g USING (row_key)
 LEFT JOIN (
   SELECT col_id AS paper_col_id, sum(works) FILTER (source = 'openalex') AS openalex_works, sum(works) FILTER (source = 'bhl') AS bhl_works

@@ -2,8 +2,10 @@
  * list_species: the described species of every group whose described list isn't
  * the Catalogue of Life (src/config/described-lists.ts; docs/specs/described-lists.md),
  * one row per species of that list, for dbt's species/ to take in place of the
- * group's CoL species. And described_lists: each group's list, for dbt, with
- * the config it was built from (pin), so a later --from refuses a changed one.
+ * group's CoL species. And list_matches: one row per assessment a list's
+ * species matches, how, for the assessed list. And described_lists: each
+ * group's list, for dbt, with the config it was built from (pin), so a later
+ * --from refuses a changed one.
  *
  * Built from: the MDD release (inputs/mdd.ts), assessments, taxa, assessment_link.
  *
@@ -28,11 +30,20 @@
  *   described       extant, or extinct and assessed EX or EW; and not domestic
  *                   or human (MDD's own flag, and seeds/domesticated-and-humans.tsv)
  *
+ * Columns (list_matches, a list matched to the Red List: MDD's):
+ *   sis_taxon_id    the assessment
+ *   list, list_id, list_name, list_authorship
+ *                   the list's species it matches, and its name there
+ *   list_match      how (redlist_match's values)
+ *   list_doubts     "different CoL species": its own CoL link and the list
+ *                   species' CoL match lead to different CoL species
+ *
  * Decisions (docs/specs/described-lists.md "Matching"):
  *   - Red List → MDD is direct, never through CoL.
  *   - Red List → MDD steps: same name, spelling variant (name-rules.ts),
  *     Red List synonym, MDD synonym, different genus (epithet, first author
- *     and year). Each after the first only for an assessment the steps before
+ *     and year, in the same family: one author may name the same epithet in
+ *     two families in a year). Each after the first only for an assessment the steps before
  *     don't match, and only when it leads to one MDD species.
  *   - MDD → CoL is for GBIF records only, in the same steps (an MDD synonym
  *     for a Red List one, and before different genus: its assessment's CoL
@@ -90,7 +101,7 @@ const inList = (groups: string[]) => groups.length ? groups.map(lit).join(", ") 
 
 export async function buildListSpecies(
   inputs: { mdd: MddInputs | null; assessments: string; taxa: string; link: string },
-  out: { listSpecies: string; describedLists: string; review: string },
+  out: { listSpecies: string; listMatches: string; describedLists: string; review: string },
 ): Promise<ListSpeciesSummary> {
   const conn = await openDuckDB();
   const mddGroups = groupsOf("mdd");
@@ -119,6 +130,7 @@ export async function buildListSpecies(
 
   const summary: ListSpeciesSummary = { mdd: null, redlist: {} };
   const unions: string[] = [];
+  const matchUnions: string[] = [];
 
   if (inputs.mdd && mddGroups.length) {
     const na = (c: string) => `nullif(nullif(trim(${c}), 'NA'), '')`;
@@ -138,9 +150,11 @@ export async function buildListSpecies(
         FROM read_csv(${lit(inputs.mdd.synonyms)}, all_varchar = true, ignore_errors = true)
         WHERE ${na("MDD_subspecificEpithet")} IS NULL AND ${na("MDD_specificEpithet")} IS NOT NULL AND ${na("MDD_genus")} IS NOT NULL
         UNION
-        SELECT replace(MDD_species, '_', ' '), regexp_replace(trim(MDD_original_combination), '\\s+', ' ', 'g')
-        FROM read_csv(${lit(inputs.mdd.synonyms)}, all_varchar = true, ignore_errors = true)
-        WHERE len(string_split(trim(MDD_original_combination), ' ')) = 2
+        -- An old original combination may capitalise its epithet ("Oxymycterus Roberti"): today's spelling has it lowercase.
+        SELECT replace(MDD_species, '_', ' '), split_part(c, ' ', 1) || ' ' || lower(split_part(c, ' ', 2))
+        FROM (SELECT *, regexp_replace(trim(MDD_original_combination), '\\s+', ' ', 'g') AS c
+              FROM read_csv(${lit(inputs.mdd.synonyms)}, all_varchar = true, ignore_errors = true))
+        WHERE len(string_split(c, ' ')) = 2
       ) n JOIN mdd m ON m.name = n.sp WHERE n.name <> n.sp`);
     const [{ nameless }] = await rows<{ nameless: number }>(conn, `SELECT count(*)::INTEGER AS nameless FROM mdd WHERE name IS NULL OR name = ''`);
     if (nameless > 0) throw new Error(`list-species: ${nameless} MDD species have no name`);
@@ -174,7 +188,8 @@ export async function buildListSpecies(
         GROUP BY r.sis HAVING count(DISTINCT n.mdd_id) = 1),
       s4 AS (
         SELECT r.sis, min(m.mdd_id) AS mdd_id, 'different genus' AS how
-        FROM ${rlMdd} r JOIN name_keys kr ON kr.name = r.name JOIN name_keys km ON km.genus_free = kr.genus_free JOIN mdd m ON m.name = km.name
+        FROM ${rlMdd} r JOIN name_keys kr ON kr.name = r.name JOIN name_keys km ON km.genus_free = kr.genus_free
+        JOIN mdd m ON m.name = km.name AND m.family = r.family
         WHERE r.sis NOT IN (SELECT sis FROM s1 UNION ALL SELECT sis FROM s1b UNION ALL SELECT sis FROM s2 UNION ALL SELECT sis FROM s3)
         GROUP BY r.sis HAVING count(DISTINCT m.mdd_id) = 1)
       SELECT * FROM s1 UNION ALL SELECT * FROM s1b UNION ALL SELECT * FROM s2 UNION ALL SELECT * FROM s3 UNION ALL SELECT * FROM s4`);
@@ -191,7 +206,7 @@ export async function buildListSpecies(
       ["red list match", `SELECT x.mdd_id, r.col_is AS col_id FROM rl_mdd x JOIN rl r USING (sis)
         WHERE x.how IN ('same name', 'spelling variant') AND r.col_is IS NOT NULL`],
       ["different genus", `SELECT m.mdd_id, c.col_id FROM mdd m JOIN name_keys km ON km.name = m.name JOIN name_keys kc ON kc.genus_free = km.genus_free
-        JOIN col_acc c ON c.name = kc.name AND ${inMdd}`],
+        JOIN col_acc c ON c.name = kc.name AND ${inMdd} JOIN ${parquet(inputs.taxa)} t ON t.col_id = c.col_id AND lower(t.family) = m.family`],
     ];
     await conn.run(`CREATE TEMP TABLE mdd_col AS SELECT mdd_id, NULL::VARCHAR AS col_id, NULL::VARCHAR AS how FROM mdd LIMIT 0`);
     for (const [how, sql] of colSteps) {
@@ -248,6 +263,11 @@ export async function buildListSpecies(
       throw new Error(`list-species: ${leaked.length} MDD species await a first assessment under an assessed species' name: ${leaked.slice(0, 5).map((l) => l.name).join(", ")}`);
     }
     unions.push("SELECT * EXCLUDE (n_assessments) FROM mdd_rows");
+    // Every assessment an MDD species matches (several may match one), each with its own doubt.
+    matchUnions.push(`SELECT x.sis AS sis_taxon_id, 'mdd' AS list, m.list_id, m.scientific_name AS list_name, m.authorship AS list_authorship,
+        x.how AS list_match,
+        CASE WHEN r.col_is IS NOT NULL AND m.col_id IS NOT NULL AND r.col_is <> m.col_id THEN 'different CoL species' END AS list_doubts
+      FROM rl_mdd x JOIN rl r USING (sis) JOIN mdd_rows m ON m.list_id = x.mdd_id`);
 
     const [s] = await rows<{ species: number; described: number; assessed: number; with_col: number; doubts: number }>(conn,
       `SELECT count(*)::INTEGER AS species, count(*) FILTER (described)::INTEGER AS described,
@@ -299,5 +319,9 @@ export async function buildListSpecies(
     NULL::VARCHAR AS systems, NULL::VARCHAR AS taxon_group, NULL::BOOLEAN AS described WHERE FALSE`;
   await conn.run(`COPY (${unions.length ? unions.join(" UNION ALL BY NAME ") : empty} ORDER BY taxon_group, scientific_name, list_id)
     TO ${lit(output(out.listSpecies))} (FORMAT parquet)`);
+  const noMatches = `SELECT NULL::BIGINT AS sis_taxon_id, NULL::VARCHAR AS list, NULL::VARCHAR AS list_id, NULL::VARCHAR AS list_name,
+    NULL::VARCHAR AS list_authorship, NULL::VARCHAR AS list_match, NULL::VARCHAR AS list_doubts WHERE FALSE`;
+  await conn.run(`COPY (${matchUnions.length ? matchUnions.join(" UNION ALL BY NAME ") : noMatches} ORDER BY sis_taxon_id)
+    TO ${lit(output(out.listMatches))} (FORMAT parquet)`);
   return summary;
 }

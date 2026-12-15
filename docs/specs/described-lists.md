@@ -61,9 +61,11 @@ Three sources, two links that decide nothing for each other:
     2.  else, with its name spelled another way (`link/name-rules.ts`, as the
         CoL link uses: *darwini* and *darwinii* are one name);
     3.  else, with one of its Red List synonyms as name;
-    4.  else, whose MDD synonyms include its name;
-    5.  else, with its epithet, under another genus, by the same first author in
-        the same year.
+    4.  else, whose MDD synonyms include its name (an old original combination's
+        capitalised epithet, *Oxymycterus Roberti*, read lowercase);
+    5.  else, with its epithet, under another genus of the same family, by the
+        same first author in the same year (Thomas named both *Oxymycterus
+        roberti* and *Proechimys roberti* in 1901).
 
     Steps 2 to 5 apply only to an assessment the steps before don't match, and
     only when they lead to one MDD species. Several assessments may match one
@@ -80,7 +82,8 @@ Three sources, two links that decide nothing for each other:
     3.  else, accepted under one of its MDD synonyms, if that leads to one;
     4.  else, its assessment's CoL species, if its Red List match is by name or
         spelling;
-    5.  else, with its epithet under another genus, same first author and year.
+    5.  else, with its epithet under another genus of the same family, same
+        first author and year.
 
     Each CoL species goes to at most one MDD species (the first step wins), so
     no two rows show the same records. And an unassessed MDD species takes no
@@ -103,6 +106,16 @@ lists). The Awaiting count's note says which list it is counted by. The Source
 checklist card names an MDD species' list as its checklist. An MDD species'
 Taxonomy tab shows its MDD record (linked to its MDD page) beside CoL's, and
 says what it is split from and whose records its CoL species' are.
+
+The links can be checked as CoL's are. Beside the Catalogue of Life match card,
+the Mammal Diversity Database match card (`lib/list-match.ts`) has a bar per
+step: for assessed mammals, how each assessment was matched to an MDD species
+(and ⚑ where its CoL link and its MDD species' CoL match disagree); for the
+Awaiting list, how each MDD species was matched to CoL, whose records count
+elsewhere, which aren't in CoL, and which are split from an assessed species.
+A bar lists its species (`match=mdd_…`, the CoL card's filter; the two cards'
+selections both apply), and an assessed mammal's Taxonomy tab shows the MDD
+species its assessment matches, and how, between the Red List's and CoL's.
 
 ## What this leaves
 

@@ -85,13 +85,15 @@ beforeAll(async () => {
   await copy(`SELECT 'openalex' AS source, 'W1' AS work_id, NULL::DATE AS publication_date, NULL::INTEGER AS publication_year,
       'W1' AS paper, 'x' AS name WHERE false`, T.literatureMentions);
 
-  // No described list but CoL's here (the birds are CoL rows): list_species has its columns and no rows.
+  // No described list but CoL's here (the birds are CoL rows): list_species and list_matches have their columns and no rows.
   await copy(`SELECT * FROM (VALUES ('x', 'x', NULL::VARCHAR)) t(taxon_group, kind, col_source) WHERE false`, T.describedLists);
   await copy(`SELECT NULL::VARCHAR AS row_key, NULL::VARCHAR AS list, NULL::VARCHAR AS list_id, NULL::VARCHAR AS col_id,
       NULL::BIGINT AS sis_taxon_id, NULL::VARCHAR AS scientific_name, NULL::VARCHAR AS authorship, NULL::INTEGER AS described_year,
       NULL::VARCHAR AS kingdom, NULL::VARCHAR AS phylum, NULL::VARCHAR AS class_name, NULL::VARCHAR AS order_name,
       NULL::VARCHAR AS family, NULL::VARCHAR AS genus, NULL::BOOLEAN AS extinct, NULL::VARCHAR AS systems, NULL::BOOLEAN AS described,
-      NULL::VARCHAR AS split_from, NULL::VARCHAR AS doubts, NULL::VARCHAR AS taxon_group WHERE false`, T.listSpecies);
+      NULL::VARCHAR AS split_from, NULL::VARCHAR AS doubts, NULL::VARCHAR AS col_match, NULL::VARCHAR AS taxon_group WHERE false`, T.listSpecies);
+  await copy(`SELECT NULL::BIGINT AS sis_taxon_id, NULL::VARCHAR AS list, NULL::VARCHAR AS list_id, NULL::VARCHAR AS list_name,
+      NULL::VARCHAR AS list_authorship, NULL::VARCHAR AS list_match, NULL::VARCHAR AS list_doubts WHERE false`, T.listMatches);
 
   const today = "2026-11-06";
   // The real Specialist Groups' remits (dbt's seeds); dbt's unit test

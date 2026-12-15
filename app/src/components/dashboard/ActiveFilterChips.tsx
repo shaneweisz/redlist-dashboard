@@ -4,6 +4,7 @@ import React from "react";
 import { GBIF_RANGE_KEYS, gbifRangeKeyLabel, gbifKeyParts, gbifSelectionLabel } from "@/lib/gbif-records";
 import { assessmentValueLabel, parseAssessmentRange } from "@/lib/assessment-date-range";
 import { matchLabel } from "@/lib/gbif-match";
+import { isListKey } from "@/lib/list-match";
 import { CATEGORY_COLORS, TAXA_BY_ID } from "@/config/taxa";
 import { THREAT_CATEGORIES } from "@/lib/filter-vocab";
 import { getNodeDef, breakdownDisplayName } from "@/lib/taxonomy-utils";
@@ -423,7 +424,7 @@ export function ActiveFilterChips({ omitTaxon = false }: {
         onClick={() => setMatch(prev => { const n = new Set(prev); n.delete(k); return n; })}
         className="px-3 py-1.5 text-sm font-medium rounded-full bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-500 flex items-center gap-1 hover:opacity-80"
       >
-        {k === "flagged" ? "⚑ Flagged CoL match" : `CoL match: ${matchLabel(k)}`}
+        {k === "flagged" ? "⚑ Flagged CoL match" : isListKey(k) ? `MDD match: ${matchLabel(k)}` : `CoL match: ${matchLabel(k)}`}
         <span className="text-sm">×</span>
       </button>
     ))}

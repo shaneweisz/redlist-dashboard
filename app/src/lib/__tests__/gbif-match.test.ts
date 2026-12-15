@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { matchCase, doubtKeys, matchLabel, matchesMatchFilter, newMatchTally, tallyMatch, isFlagged, assessedHere, migrateMatchKeys, flagTitle } from "../gbif-match";
+import { matchCase, doubtKeys, matchLabel, matchesMatchFilter, newMatchTally, tallyMatch, isFlagged, assessedHere, migrateMatchKeys, flagTitle, colKeysOf } from "../gbif-match";
+import { listKeysOf } from "../list-match";
 import { parseParams } from "../filter-params";
 
 describe("matchCase and doubtKeys", () => {
@@ -105,5 +106,53 @@ describe("flagTitle", () => {
   it("says why a flag without a doubt is there", () => {
     expect(flagTitle({ count_note: "flagged" })).toContain("Counted only through synonyms");
     expect(flagTitle({ may_be_assessed: ["Aus bus"] })).toContain("Not Evaluated, may be assessed");
+  });
+});
+
+describe("the described-list match (lib/list-match.ts)", () => {
+  const assessed = { category: "LC", match_case: "same" as const, list_match: "mdd synonym" };
+  const plain = { category: "LC", match_case: "same" as const, list_match: "same name" };
+  const doubted = { category: "LC", match_case: "renamed" as const, list_match: "same name", list_doubts: "different CoL species" };
+  const unmatched = { category: "DD", match_case: "same" as const, list_match: "no match" };
+  const awaiting = { category: "NE", list: "mdd", col_id: "C1", col_match: "same name" };
+  const split = { category: "NE", list: "mdd", col_id: null, list_doubts: "records counted for Ailurus fulgens", may_be_assessed: ["Ailurus fulgens"] };
+  const notInCol = { category: "NE", list: "mdd", col_id: null };
+
+  it("keys each species by its match, and its signals", () => {
+    expect(listKeysOf(assessed)).toEqual(["mdd_mdd_synonym"]);
+    expect(listKeysOf(doubted)).toEqual(["mdd_same", "mdd_other_col"]);
+    expect(listKeysOf(unmatched)).toEqual(["mdd_none"]);
+    expect(listKeysOf(awaiting)).toEqual(["mdd_col_same"]);
+    expect(listKeysOf(split)).toEqual(["mdd_counted_for", "mdd_split_from"]);
+    expect(listKeysOf(notInCol)).toEqual(["mdd_col_none"]);
+    // A species of no such list: none.
+    expect(listKeysOf({ category: "LC" })).toEqual([]);
+    expect(listKeysOf({ category: "NE", col_id: "C9" })).toEqual([]);
+  });
+
+  it("keeps the MDD keys off the CoL card's", () => {
+    expect(colKeysOf(doubted)).toEqual(["renamed"]);
+  });
+
+  it("applies each card's selection: alternatives within a card, both cards together", () => {
+    expect(matchesMatchFilter(assessed, new Set(["mdd_mdd_synonym", "mdd_genus"]))).toBe(true);
+    expect(matchesMatchFilter(plain, new Set(["mdd_mdd_synonym"]))).toBe(false);
+    expect(matchesMatchFilter(assessed, new Set(["same", "mdd_mdd_synonym"]))).toBe(true);
+    expect(matchesMatchFilter(doubted, new Set(["same", "mdd_same"]))).toBe(false);
+    expect(matchesMatchFilter(doubted, new Set(["renamed", "lumped", "mdd_same"]))).toBe(true);
+  });
+
+  it("counts each card over the species the other card's selection keeps", () => {
+    const t = newMatchTally();
+    for (const s of [assessed, plain, doubted, unmatched]) tallyMatch(t, s, new Set(["renamed"]));
+    // The MDD card: only the renamed species. The CoL card: all, its own selection skipped.
+    expect(t.counts.mdd_same).toBe(1);
+    expect(t.counts.mdd_mdd_synonym).toBeUndefined();
+    expect(t.counts.same).toBe(3);
+  });
+
+  it("reads an MDD key from a link", () => {
+    expect([...parseParams("match=mdd_genus,same").match!]).toEqual(["mdd_genus", "same"]);
+    expect(matchLabel("mdd_col_none")).toBe("Not in CoL");
   });
 });

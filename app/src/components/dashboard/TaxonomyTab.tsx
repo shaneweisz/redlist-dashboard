@@ -2,7 +2,7 @@
 
 import React from "react";
 import COL_RELEASE from "@/config/col-release.json";
-import { assessedHere, checklistBankUrl, isFlagged, keysOf, matchHint, matchLabel, type NoteRecord } from "@/lib/gbif-match";
+import { assessedHere, checklistBankUrl, colKeysOf, isFlagged, matchHint, matchLabel, type NoteRecord } from "@/lib/gbif-match";
 import { HoverTooltip } from "@/components/redlist/tooltips";
 import { STATIC_TAG } from "@/components/dashboard/parts";
 import { dashboardHref } from "@/hooks/useFilterParams";
@@ -11,6 +11,7 @@ import { type SynInfo } from "@/hooks/dashboard/types";
 import { loadTaxonomy } from "@/lib/species-lists/loader";
 import { TAXONOMY_FIELDS, type TaxonomyFields } from "@/lib/species-lists/format";
 import { mddList } from "@/config/described-lists";
+import { LIST_HINT, LIST_LABEL, listKeysOf } from "@/lib/list-match";
 
 /**
  * The species' Taxonomy tab: the one account of its names and of how its GBIF
@@ -40,14 +41,15 @@ export function TaxonomyTab({ s, syn }: { s: Species; syn: SynInfo | undefined }
   const records = colRecords(s, tax, syn);
   const h: Hover = { key: hover, set: setHover };
   const ne = s.category === "NE";
-  // A species of a group's own described list (src/config/described-lists.ts) shows that list's record beside CoL's.
-  const mdd = ne && s.list === "mdd";
+  // A species of a group's own described list (src/config/described-lists.ts) shows that list's record beside CoL's;
+  // an assessed one matched to such a list (MDD), the record its assessment matches, between the Red List's and CoL's.
+  const mdd = ne ? s.list === "mdd" : !!s.list_match;
   return (
     <div className="@container p-4 text-sm space-y-5 max-w-4xl">
       <MatchLabels s={s} />
       <div className={`grid gap-x-8 gap-y-5 ${ne && !mdd ? "" : "@xl:grid-cols-2"}`}>
         {!ne && <RedListSection s={s} tax={tax} h={h} />}
-        {mdd && <MddSection s={s} h={h} />}
+        {mdd && <MddSection s={s} tax={tax} h={h} />}
         <div className="min-w-0 space-y-3">
           <ColSection s={s} records={records.filter((r) => r.role !== "not")} h={h} loading={tax === null} />
           <RelatedSection s={s} records={records.filter((r) => r.role === "not")} h={h}
@@ -131,7 +133,7 @@ function MatchLabels({ s }: { s: Species }) {
     if (!s.may_be_assessed?.length && !s.assessed_here?.length && !s.list_doubts) return null;
     return <NeNotes s={s} flagged={isFlagged(s)} />;
   }
-  const all = keysOf(s);
+  const all = colKeysOf(s);
   // "All records go to other species" says what "Counted for another assessment" does, flagged.
   const keys = all.filter((k) => k !== "same" && k !== "none" && k !== "split_off" && !k.startsWith("ne_")
     && !(k === "elsewhere" && all.includes("f_counts_nothing")));
@@ -187,20 +189,42 @@ function RedListSection({ s, tax, h }: { s: Species; tax: Tax | null; h: Hover }
   );
 }
 
-/** The Mammal Diversity Database's side, for a mammal awaiting assessment: its record, the list it is counted by. */
-function MddSection({ s, h }: { s: Species; h: Hover }) {
+/**
+ * The Mammal Diversity Database's side. For a mammal awaiting assessment: its
+ * record, the list it is counted by. For an assessed one: the MDD species its
+ * assessment matches, and how (lib/list-match.ts), or that none does.
+ */
+function MddSection({ s, tax, h }: { s: Species; tax: Tax | null; h: Hover }) {
   const list = mddList();
   if (!list) return null;
-  const name = <i>{s.scientific_name}</i>;
+  const ne = s.category === "NE";
+  const id = ne ? s.list_id : tax?.list_id;
+  const nameOf = ne ? s.scientific_name : tax?.list_name;
+  const authorship = ne ? null : tax?.list_authorship;
+  const how = ne ? [] : listKeysOf(s);
+  const name = nameOf ? <><i>{nameOf}</i>{authorship ? <span className={MUTED}> {authorship}</span> : null}</> : null;
   return (
     <section className="min-w-0">
       <div className={HEADING}>Mammal Diversity Database (v{list.version})</div>
-      <div className="text-zinc-900 dark:text-zinc-100"><span {...hoverProps(h, s.scientific_name)}>
-        {s.list_id
-          ? <a className={LINK} href={`https://www.mammaldiversity.org/taxon/${encodeURIComponent(s.list_id)}/`} target="_blank" rel="noopener noreferrer">{name}</a>
-          : name}
-      </span></div>
-      <p className={`mt-2 ${MUTED}`}>The list mammals are counted by. No Red List assessment is matched to it.</p>
+      {name && (
+        <div className="text-zinc-900 dark:text-zinc-100"><span {...hoverProps(h, nameOf!)}>
+          {id
+            ? <a className={LINK} href={`https://www.mammaldiversity.org/taxon/${encodeURIComponent(id)}/`} target="_blank" rel="noopener noreferrer">{name}</a>
+            : name}
+        </span></div>
+      )}
+      {ne ? <p className={`mt-2 ${MUTED}`}>The list mammals are counted by. No Red List assessment is matched to it.</p>
+        : how.length > 0 && (
+          <div className="mt-2 flex flex-wrap gap-1">
+            {how.map((k) => {
+              const flag = k === "mdd_other_col";
+              const tag = <span tabIndex={0} className={`${flag ? FLAG_TAG : STATIC_TAG} cursor-help focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-400`}>{flag ? "⚑ " : ""}{LIST_LABEL.get(k)}</span>;
+              const hint = LIST_HINT.get(k);
+              return <React.Fragment key={k}>{hint ? <HoverTooltip text={hint}>{tag}</HoverTooltip> : tag}</React.Fragment>;
+            })}
+          </div>
+        )}
+      {!ne && tax?.failed && <div className={`mt-2 ${MUTED}`}>Couldn&apos;t load the MDD record; reopen to try again.</div>}
     </section>
   );
 }

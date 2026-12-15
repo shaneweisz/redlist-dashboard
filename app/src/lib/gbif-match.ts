@@ -11,7 +11,13 @@
  * Beside the cases, one signal that isn't about the count: CoL has split species
  * off it that the count doesn't include (a subspecies CoL raised to a species,
  * still on the Not Evaluated list), from the sync's col-revisions.json.
+ *
+ * The filter also holds the described-list match card's keys (lib/list-match.ts,
+ * `mdd_…`): keys of one card are alternatives, and the two cards' selections
+ * both apply.
  */
+
+import { LIST_HINT, LIST_LABEL, isListKey, listKeysOf, type ListMatchFields } from "@/lib/list-match";
 
 /** How CoL holds an assessed species: the sync's match_case. */
 export type MatchCase = "same" | "genus" | "renamed" | "lumped" | "split" | "elsewhere" | "none";
@@ -86,12 +92,14 @@ const LABEL = new Map<string, string>([
   ["ne_candidate", "Not Evaluated, may be assessed"],
   ["ne_assessed_here", "Not Evaluated, includes an assessed species"],
   ["f_synonyms_only", "Counted only through synonyms"],
+  ...LIST_LABEL,
 ]);
 const HINT = new Map<string, string>([
   ...MATCH_CASES.map((c) => [c.key, c.counts] as [string, string]),
   ...Object.values(DOUBTS).map((d) => [d.key, d.hint] as [string, string]),
   [SPLIT_OFF.key, SPLIT_OFF.counts],
   ["f_synonyms_only", "The Red List's own name has no CoL record to count; only its synonyms' records are counted."],
+  ...LIST_HINT,
 ]);
 /** What a key means, in a sentence (a label's hover), or null. */
 export const matchHint = (k: string) => HINT.get(k) ?? null;
@@ -112,7 +120,7 @@ export interface NoteRecord {
 }
 
 /** The species' match facts as the list carries them. */
-export interface SpeciesMatch {
+export interface SpeciesMatch extends ListMatchFields {
   match_case?: MatchCase | null;
   /** Every doubt, as keys. */
   match_doubt_keys?: DoubtKey[];
@@ -142,41 +150,64 @@ export interface SpeciesMatch {
 /** Flagged: its match has doubts, it counts only other names' records, or (NE) an assessed species may be it. */
 export const isFlagged = (s: SpeciesMatch) => !!s.match_doubt_keys?.length || s.count_note === "flagged" || !!s.may_be_assessed?.length;
 
-/** Every key a species is under: its case, the split-off signal, its doubts (or, flagged with none, f_synonyms_only), and the NE notes. */
+/**
+ * Every key a species is under: its case, the split-off signal, its doubts (or,
+ * flagged with none, f_synonyms_only), the NE notes, and its described-list
+ * match's keys (lib/list-match.ts).
+ */
 export const keysOf = (s: SpeciesMatch): string[] => [...(s.match_case ? [s.match_case] : []),
   ...(s.col_revision?.splitInto?.length ? [SPLIT_OFF.key] : []),
   ...(s.match_doubt_keys?.length ? s.match_doubt_keys : s.count_note === "flagged" ? ["f_synonyms_only"] : []),
-  ...(s.may_be_assessed?.length ? ["ne_candidate"] : []), ...(s.assessed_here?.length ? ["ne_assessed_here"] : [])];
+  ...(s.may_be_assessed?.length ? ["ne_candidate"] : []), ...(s.assessed_here?.length ? ["ne_assessed_here"] : []),
+  ...listKeysOf(s)];
+
+/** Only the Catalogue of Life match's keys: the CoL card, and the Taxonomy tab's labels. */
+export const colKeysOf = (s: SpeciesMatch): string[] => keysOf(s).filter((k) => !isListKey(k));
+
+/** Which card a key belongs to: the described-list match's (lib/list-match.ts) or CoL's. */
+export type MatchFamily = "col" | "list";
+const familyOf = (k: string): MatchFamily => (isListKey(k) ? "list" : "col");
 
 /**
  * Does a species pass the reconciliation filter? `selected` holds keys (a case,
- * the split-off signal, a doubt, an NE note), which any one matches, and
- * "flagged", which narrows them: Lumped + Flagged is the flagged lumped species.
+ * the split-off signal, a doubt, an NE note), which any one of the same card
+ * matches, and "flagged", which narrows the CoL card's: Lumped + Flagged is the
+ * flagged lumped species. Each card's selection applies: CoL's Same name with
+ * MDD's An MDD synonym is the species under both. `skip` leaves a card's out,
+ * for that card's own counts.
  */
-export function matchesMatchFilter(s: SpeciesMatch, selected: ReadonlySet<string>): boolean {
-  if (selected.has("flagged") && !isFlagged(s)) return false;
+export function matchesMatchFilter(s: SpeciesMatch, selected: ReadonlySet<string>, skip?: MatchFamily): boolean {
+  if (skip !== "col" && selected.has("flagged") && !isFlagged(s)) return false;
   const keys = new Set<string>(keysOf(s));
-  let any = false;
+  const asked = { col: false, list: false };
+  const hit = { col: false, list: false };
   for (const k of selected) {
     if (k === "flagged") continue;
-    if (keys.has(k)) return true;
-    any = true;
+    const f = familyOf(k);
+    if (f === skip) continue;
+    asked[f] = true;
+    if (keys.has(k)) hit[f] = true;
   }
-  return !any;
+  return (!asked.col || hit.col) && (!asked.list || hit.list);
 }
 
 /** Species per case and NE note, how many of each are flagged, and the flagged total, for the species in view. */
 export function newMatchTally() {
   return { counts: {} as Record<string, number>, flaggedIn: {} as Record<string, number>, flagged: 0 };
 }
-export function tallyMatch(t: ReturnType<typeof newMatchTally>, s: SpeciesMatch): void {
+/** Tally a species, each card's keys only where the other card's selection (if any) keeps it. */
+export function tallyMatch(t: ReturnType<typeof newMatchTally>, s: SpeciesMatch, selected: ReadonlySet<string> = new Set()): void {
   const flagged = isFlagged(s);
+  // The CoL card's bars: species the other card's selection keeps (its own skipped); and the other way round.
+  const forCol = matchesMatchFilter(s, selected, "col");
+  const forList = matchesMatchFilter(s, selected, "list");
   for (const k of keysOf(s)) {
     if (k.startsWith("f_")) continue;
+    if (!(isListKey(k) ? forList : forCol)) continue;
     t.counts[k] = (t.counts[k] ?? 0) + 1;
     if (flagged) t.flaggedIn[k] = (t.flaggedIn[k] ?? 0) + 1;
   }
-  if (flagged) t.flagged++;
+  if (flagged && forCol) t.flagged++;
 }
 
 /**

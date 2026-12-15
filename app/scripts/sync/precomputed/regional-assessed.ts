@@ -19,7 +19,7 @@
  *   - The assessment's own columns (category, dates, criteria, countries,
  *     FAO areas, threats, habitats, credits, …) are the regional assessment's.
  *   - What belongs to the species, not the assessment (its CoL link, GBIF and
- *     literature counts, Specialist Group), is its global row's. A species with
+ *     literature counts, Specialist Group, described-list match), is its global row's. A species with
  *     no global assessment has no link, so it is 'unlinked' with zero counts,
  *     as an unlinked global species is.
  *   - The since-assessment counts are measured from the global assessment's
@@ -75,7 +75,8 @@ export async function buildRegionalAssessed(files: { regionalAssessments: string
            r.assessors AS latest_assessors, r.reviewers AS latest_reviewers, r.facilitators AS latest_facilitators,
            r.contributors AS latest_contributors, r.institutions AS latest_institutions,
            coalesce(h.n, 1)::BIGINT AS assessment_count,
-           g.specialist_group
+           g.specialist_group,
+           g.list_match, g.list_id, g.list_name, g.list_authorship, g.list_doubts
     FROM ${parquet(files.regionalAssessments)} r
     LEFT JOIN ${parquet(files.assessed)} g ON g.id = r.sis_taxon_id
     LEFT JOIN history h ON h.region = r.region AND h.sis_taxon_id = r.sis_taxon_id

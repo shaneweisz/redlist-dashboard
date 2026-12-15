@@ -19,6 +19,7 @@ import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { CountryMapCard, gbifSnapshotInfo } from "@/components/dashboard/CountryMapCard";
 import { MoreFilters } from "@/components/dashboard/MoreFilters";
 import { ChecklistCard } from "@/components/dashboard/ChecklistCard";
+import { ListMatchCard } from "@/components/dashboard/ListMatchCard";
 
 /** The charts of a selected taxon, each a filter: the cards of the current
  *  view, then (for assessed species) the further ones. One card to a row in
@@ -394,11 +395,13 @@ export function FilterCharts({ rows = false }: { rows?: boolean } = {}) {
     </div>
     )}
 
-    {/* The CoL checklist each Not Evaluated species comes from: a third of
-        the row, like the cards above it. */}
+    {/* The CoL checklist each Not Evaluated species comes from, and, for a
+        group with its own list, how its species were matched: each a third of
+        the row, like the cards above them. */}
     {isNewAssessments && (
       <div className={`grid grid-cols-1 gap-2 ${rows ? COMPACT_ROW[3] : ""}`}>
         <ChecklistCard />
+        <ListMatchCard />
       </div>
     )}
 

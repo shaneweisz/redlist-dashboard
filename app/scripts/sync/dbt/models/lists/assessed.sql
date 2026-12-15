@@ -51,6 +51,14 @@
  *   latest_institutions
  *   assessment_count         years with a published assessment
  *   specialist_group         the SSC Specialist Group whose remit holds it, if any
+ *   list_match               for a group whose described list is matched to the Red
+ *                            List (MDD, src/config/described-lists.ts): how it was
+ *                            matched (link/list-species.ts), 'no match' when no
+ *                            list species is it; NULL for other groups
+ *   list_id, list_name, list_authorship
+ *                            the list's species it matches (MDD's id and name)
+ *   list_doubts              'different CoL species': its CoL link and the list
+ *                            species' CoL match disagree
  *                            (specialist_group_species)
  *
  * Decisions:
@@ -152,7 +160,10 @@ SELECT latest.sis_taxon_id AS id, latest.scientific_name,
        latest.assessors AS latest_assessors, latest.reviewers AS latest_reviewers, latest.facilitators AS latest_facilitators,
        latest.contributors AS latest_contributors, latest.institutions AS latest_institutions,
        coalesce(history.n, 1)::BIGINT AS assessment_count,
-       sg.group_id AS specialist_group
+       sg.group_id AS specialist_group,
+       -- Its group's own described list, where it is matched to one (MDD): how, and the species it matches.
+       CASE WHEN dl.kind = 'mdd' THEN coalesce(lm.list_match, 'no match') END AS list_match,
+       lm.list_id, lm.list_name, lm.list_authorship, lm.list_doubts
 FROM {{ source('sources', 'assessments') }} latest
 LEFT JOIN {{ ref('specialist_group_species') }} sg ON sg.sis_taxon_id = latest.sis_taxon_id
 LEFT JOIN {{ ref('record_counts') }} gbif ON gbif.sis_taxon_id = latest.sis_taxon_id
@@ -168,4 +179,6 @@ LEFT JOIN (SELECT sis_taxon_id, count(*) AS n FROM {{ ref('assessment_history') 
   ON history.sis_taxon_id = latest.sis_taxon_id
 LEFT JOIN {{ source('sources', 'common_names') }} inat ON inat.source = 'inat' AND inat.kind = 'display'
   AND inat.scientific_name = latest.scientific_name AND inat.kingdom = {{ inat_kingdom("latest.taxon_group") }}
+LEFT JOIN {{ source('link', 'described_lists') }} dl ON dl.taxon_group = latest.taxon_group
+LEFT JOIN {{ source('link', 'list_matches') }} lm ON lm.sis_taxon_id = latest.sis_taxon_id
 WHERE latest.is_latest
