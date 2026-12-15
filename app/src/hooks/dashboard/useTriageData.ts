@@ -23,7 +23,6 @@ import { inTriageRowSelection, toPlotY, triageXExtent, inTriageSelection, rowY, 
 import { type TriageGroup } from "@/hooks/useFilterParams";
 import { parseCriteriaCodes } from "@/lib/criteria";
 import { matchesHabitatFilter as matchesHabitatCriteria } from "@/lib/habitat-filter";
-import { usePinnedSpecies } from "@/hooks/usePinnedSpecies";
 import { yearsSince } from "@/lib/outdated";
 
 import {
@@ -41,11 +40,11 @@ import { createHoverPreviewStore } from "@/lib/dashboard/hover-preview";
  *  the box drawn on it, and what a hover elsewhere on the page previews. */
 export function useTriageData(input: DashboardFiltersState & DashboardSpeciesState & PanesHookState) {
   const {
-    YEARS_PAGE_SIZE, assessorTest, birdsOnly, creditTests, dataAsOf, facilitatorTest, filterKey, filters,
+    YEARS_PAGE_SIZE, assessorTest, creditTests, dataAsOf, facilitatorTest, filterKey, filters,
     gbifChartKey, gbifRanges, gbifRecordMode, getSpeciesAssessors, getSpeciesContributors,
     getSpeciesFacilitators, getSpeciesInstitutions, getSpeciesReviewers, habitatBreadth,
     institutionTest, isNewAssessments, matchesAssessmentYearFilter, matchesDescribedYearFilter,
-    onCountryView, reviewerTest, searchFilter, selectedAssessmentYears, selectedAssessors,
+    reviewerTest, searchFilter, selectedAssessmentYears, selectedAssessors,
     selectedCountries, selectedFacilitators, selectedHabitatImportance, selectedHabitatSeasons,
     selectedHabitatSuitability, selectedInstitutions, selectedReviewers, selectedSubgroups, selectedSystems,
     selectedTaxa, setSelectedAssessors, setSelectedCountries, setSelectedFacilitators,
@@ -90,11 +89,9 @@ export function useTriageData(input: DashboardFiltersState & DashboardSpeciesSta
   // facet: a species' row keys, a key's label, and the page filter a row's
   // click sets. Boxes name their rows (TriageRect.rows), so the rows can
   // follow the page's filters and be paged through (triageRowData, below).
-  // The triage's default axis: GBIF records on the Country view
-  // (across every group), people in a taxon: Assessors, or for a bird
-  // Facilitators (every bird assessment credits BirdLife International as its
-  // assessor). A choice (tyg) holds over either.
-  const triageDefaultGroup: TriageGroup | "gbif" = onCountryView ? "gbif" : birdsOnly ? "facilitators" : "assessors";
+  // The triage's default axis: GBIF records, everywhere. A choice (tyg) of a
+  // categorical axis holds over it.
+  const triageDefaultGroup: TriageGroup | "gbif" = "gbif";
   const triageGroupSel = triageGroup ?? triageDefaultGroup;
   const triageGroupEff: TriageGroup | null = triageGroupSel === "gbif" ? null : triageGroupSel;
   const triageGroupOn: TriageGroup | null = !isNewAssessments && triageGroupEff ? triageGroupEff : null;
@@ -179,12 +176,6 @@ export function useTriageData(input: DashboardFiltersState & DashboardSpeciesSta
     setMounted(true);
   }, []);
 
-  const {
-    pinnedSpecies, pinnedSet, togglePinned,
-    draggedSpecies, dragOverSpecies,
-    handleDragStart, handleDragOver, handleDragLeave, handleDrop, handleDragEnd,
-  } = usePinnedSpecies(isNewAssessments);
-
   // ── Cross-filter chart data (client-computed) ────────────────────────
 
   // Case-insensitive whatever casing the URL carries (see nameSearchPredicate).
@@ -195,7 +186,7 @@ export function useTriageData(input: DashboardFiltersState & DashboardSpeciesSta
   // lib/species-filters' speciesFilter over the URL state: every chart, the
   // chip counts and the species table go through it, each passing the axes it
   // leaves out (the SKIP_* sets). The two that add to it say so where they do
-  // (the table: Year Described and starred; the Year Described chart keeps its
+  // (the table: Year Described; the Year Described chart keeps its
   // own shorter list).
   //
   // Rebuilt when a filter changes (filterKey: the filters by value, so opening
@@ -664,8 +655,8 @@ export function useTriageData(input: DashboardFiltersState & DashboardSpeciesSta
   return {
     priorityKey, changePriorityKey, neTriageMode, changeNeTriageMode, triageDefaultGroup, triageGroupOn,
     triageFacet, changeTriageGroup, triageScale, triageAsOfYear, triageSelectionEff, matchesPriorityBox,
-    taxaFilteredSpecies, mounted, pinnedSpecies, pinnedSet, togglePinned, draggedSpecies, dragOverSpecies,
-    handleDragStart, handleDragOver, handleDragLeave, handleDrop, handleDragEnd, matchesSearch,
+    taxaFilteredSpecies, mounted,
+    matchesSearch,
     matchesFilters, matchesAssessorsFilter, matchesReviewersFilter, matchesFacilitatorsFilter,
     matchesContributorsFilter, matchesInstitutionsFilter, categoryDataWithPercent, assessmentYearData,
     assessmentYearsByYearData, yearsTotalPages, paginatedAssessmentYearsData, yearsGlobalMax, gbifObsData,

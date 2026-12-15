@@ -29,8 +29,8 @@ export function useTriageActions(input: DashboardFiltersState & DashboardSpecies
     selectedFacilitators, selectedGrowthForms, selectedHabitat, selectedInstitutions, selectedMatch,
     selectedMovementPatterns, selectedPopulationTrends, selectedReviewers, selectedChecklists,
     selectedSystems, selectedThreats, selectedYearRanges, setExpandedCriteria,
-    setExpandedHabitat, setExpandedThreat, setGbifRanges, setSelectedAssessmentYears,     setShowOnlyStarred, setTriageSelection, setTriageZoomState,
-    showOnlyStarred, triageAsOfYear, triageFacet,
+    setExpandedHabitat, setExpandedThreat, setGbifRanges, setSelectedAssessmentYears, setTriageSelection, setTriageZoomState,
+    triageAsOfYear, triageFacet,
     triageHoverOn, triageRangesActive, triageRowData, triageScale, triageSelection,
     triageSelectionEff, triageZoom, triageZoomCtx,
     clearAllFilters, placeCountries, placeRealms, assessmentTextQuery, chartsLoading,
@@ -220,12 +220,11 @@ export function useTriageActions(input: DashboardFiltersState & DashboardSpecies
     if (!multi || triageZoom) triageZoomTo(span, rows);
   };
   /** A filter other than the taxon and the view: what the species pane shows as chips. */
-  const filtersBeyondTaxon = selectedCategories.size > 0 || selectedYearRanges.size > 0 || selectedAssessmentYears.size > 0 || selectedDescribedYears.size > 0 || hasGbifRanges(gbifRanges) || selectedAssessmentCounts.size > 0 || (selectedCountries.size > 0 && !placeCountries) || (selectedSystems.size > 0 && !placeRealms) || endemicsOnly || selectedGrowthForms.size > 0 || selectedPopulationTrends.size > 0 || selectedMovementPatterns.size > 0 || selectedThreats.size > 0 || selectedCriteria.size > 0 || selectedHabitat.size > 0 || habitatBreadth || selectedMatch.size > 0 || selectedChecklists.size > 0 || habitatImportanceActive || habitatSeasonsActive || habitatSuitabilityActive || selectedAssessors.size > 0 || selectedReviewers.size > 0 || selectedFacilitators.size > 0 || selectedContributors.size > 0 || selectedInstitutions.size > 0 || showOnlyStarred || exactFilters.outdated || !!triageSelection || !!assessmentTextQuery;
+  const filtersBeyondTaxon = selectedCategories.size > 0 || selectedYearRanges.size > 0 || selectedAssessmentYears.size > 0 || selectedDescribedYears.size > 0 || hasGbifRanges(gbifRanges) || selectedAssessmentCounts.size > 0 || (selectedCountries.size > 0 && !placeCountries) || (selectedSystems.size > 0 && !placeRealms) || endemicsOnly || selectedGrowthForms.size > 0 || selectedPopulationTrends.size > 0 || selectedMovementPatterns.size > 0 || selectedThreats.size > 0 || selectedCriteria.size > 0 || selectedHabitat.size > 0 || habitatBreadth || selectedMatch.size > 0 || selectedChecklists.size > 0 || habitatImportanceActive || habitatSeasonsActive || habitatSuitabilityActive || selectedAssessors.size > 0 || selectedReviewers.size > 0 || selectedFacilitators.size > 0 || selectedContributors.size > 0 || selectedInstitutions.size > 0 || exactFilters.outdated || !!triageSelection || !!assessmentTextQuery;
   /** Clear all: the filters go, the taxon in the breadcrumb and the view
    *  stay, as one history entry. */
   const clearFiltersKeepingTaxon = () => {
     clearAllFilters({ push: true, keepSubgroups: true });
-    setShowOnlyStarred(false);
     setExpandedThreat(new Set());
     setExpandedCriteria(new Set());
     setExpandedHabitat(new Set());

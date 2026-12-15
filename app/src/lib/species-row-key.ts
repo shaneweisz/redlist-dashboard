@@ -99,22 +99,3 @@ export function parseSpeciesParam(raw: string | null | undefined): SpeciesRowKey
   }
   return parseSpeciesRowKey(raw) ? raw : null;
 }
-
-/**
- * Migrate a persisted pin list (localStorage held `number[]` before namespacing).
- * Positive entries were SIS ids; negative entries were the un-invertible hash and
- * are dropped, so a user's pinned assessed species survive and pinned NE species
- * are lost rather than resurfacing as the wrong row.
- */
-export function migratePinnedSpecies(stored: unknown): SpeciesRowKey[] {
-  if (!Array.isArray(stored)) return [];
-  const keys: SpeciesRowKey[] = [];
-  for (const entry of stored) {
-    if (typeof entry === "number") {
-      if (entry > 0) keys.push(sisRowKey(entry));
-    } else if (typeof entry === "string" && parseSpeciesRowKey(entry)) {
-      keys.push(entry);
-    }
-  }
-  return keys;
-}

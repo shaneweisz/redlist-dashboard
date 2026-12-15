@@ -31,7 +31,7 @@ export function useFilterActions(input: DashboardFiltersState & DashboardSpecies
     selectedSystems, selectedTaxa, selectedThreats, selectedYearRanges, setExactFilters,
     setGbifRanges, setSelectedAssessmentCounts, setSelectedAssessmentYears, setSelectedAssessors,
     setSelectedCategories, setSelectedContributors, setSelectedDescribedYears, setSelectedFacilitators,
-    setSelectedInstitutions, setSelectedReviewers, setSelectedYearRanges, showOnlyStarred,
+    setSelectedInstitutions, setSelectedReviewers, setSelectedYearRanges,
     assessmentTextQuery,
   } = input;
   // Handle category bar click (Cmd/Ctrl+click for multi-select, regular click replaces)
@@ -326,8 +326,7 @@ export function useFilterActions(input: DashboardFiltersState & DashboardSpecies
     && selectedInstitutions.size === 0
     && !endemicsOnly
     && !searchFilter
-    && !assessmentTextQuery
-    && !showOnlyStarred;
+    && !assessmentTextQuery;
 
   // Any countries selected anywhere (not just via the Country view landing
   // page) scope TaxaSummary's own fetches too — clicking a country on the

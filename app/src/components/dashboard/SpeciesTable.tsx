@@ -23,8 +23,8 @@ export function SpeciesTable() {
     chartsLoading,
     PAGE_SIZE, currentPage,
     gbifRecordMode, handleSearch, handleSort, isNewAssessments, paginatedSpecies, rowsChoice, setFitRows,
-    pinnedSpecies, searchFilter, setCurrentPage, setGbifRecordMode, setPageSize, setShowOnlyStarred,
-    showOnlyStarred, singleSpeciesPreview, sortDirection, sortDirection2,
+    searchFilter, setCurrentPage, setGbifRecordMode, setPageSize,
+    singleSpeciesPreview, sortDirection, sortDirection2,
     sortField, sortField2, speciesLoading, totalFiltered, totalPages,
   } = useDashboard();
   // Handle sort toggle
@@ -81,7 +81,7 @@ export function SpeciesTable() {
     if (head) ro.observe(head);
     return () => ro.disconnect();
   }, [setFitRows, wide, hasRows, textRows, pageHasRows]);
-  const columns = 2 + cols.length;
+  const columns = 1 + cols.length;
   // In a grouped heading (two rows) a column outside the groups spans both rows.
   const span = grouped ? 2 : undefined;
   const heading = (c: SpeciesColumn, rowSpan?: number) => (
@@ -99,27 +99,11 @@ export function SpeciesTable() {
             name filter, which must keep its focus. */}
           <table className="w-full table-fixed text-sm">
             <colgroup>
-              <col className="w-8" /><col />
+              <col />
               {cols.map((c) => <col key={c.key} style={{ width: c.width }} />)}
             </colgroup>
-            {/* The star heading is its Starred toggle, once anything is starred. */}
             <thead className="sticky top-0 z-20 bg-zinc-50 dark:bg-zinc-800 text-xs font-semibold text-zinc-500 dark:text-zinc-400 select-none">
               <tr className={grouped ? "" : "border-b border-zinc-200 dark:border-zinc-700"}>
-                <th rowSpan={span} className="pl-2 py-1.5 text-center">
-                  {pinnedSpecies.length > 0 ? (
-                    <button type="button" onClick={() => setShowOnlyStarred(!showOnlyStarred)} aria-pressed={showOnlyStarred}
-                      title={showOnlyStarred ? "Showing starred species only: show all" : `Show only the ${pinnedSpecies.length.toLocaleString()} starred`}
-                      className={`block mx-auto rounded p-0.5 ${showOnlyStarred ? "text-amber-500" : "text-zinc-400 hover:text-amber-500"}`}>
-                      <svg className="w-3.5 h-3.5" fill={showOnlyStarred ? "currentColor" : "none"} stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" />
-                      </svg>
-                    </button>
-                  ) : (
-                    <svg className="w-3.5 h-3.5 mx-auto text-zinc-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-label="Starred">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" />
-                    </svg>
-                  )}
-                </th>
                 {/* The name filter, beside the heading of the column it searches. */}
                 <th rowSpan={span} className="px-2 py-1 text-left">
                   <div className="flex items-center gap-2">
