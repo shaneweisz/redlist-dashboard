@@ -38,12 +38,16 @@ import { LIST_HINT, LIST_LABEL, listKeysOf } from "@/lib/list-match";
 export function TaxonomyTab({ s, syn }: { s: Species; syn: SynInfo | undefined }) {
   const [hover, setHover] = React.useState<string | null>(null);
   const tax = useTaxonomyFields(s);
-  const records = colRecords(s, tax, syn);
-  const h: Hover = { key: hover, set: setHover };
   const ne = s.category === "NE";
   // A species of a group's own described list (src/config/described-lists.ts) shows that list's record beside CoL's;
   // an assessed one matched to such a list (MDD), the record its assessment matches, between the Red List's and CoL's.
   const mdd = ne ? s.list === "mdd" : !!s.list_match;
+  // A Not Evaluated species' one record waits on the lookup for its authorship:
+  // shown together, not the name first and its author a second or two later.
+  // (Only a `col-` key is looked up: see useSpeciesList.)
+  const loading = tax === null || (ne && !s.match_records?.length && s.species_key.startsWith("col-") && !syn);
+  const records = loading ? [] : colRecords(s, tax, syn);
+  const h: Hover = { key: hover, set: setHover };
   return (
     <div className="@container p-4 text-sm space-y-5 max-w-4xl">
       <MatchLabels s={s} />
@@ -51,7 +55,7 @@ export function TaxonomyTab({ s, syn }: { s: Species; syn: SynInfo | undefined }
         {!ne && <RedListSection s={s} tax={tax} h={h} />}
         {mdd && <MddSection s={s} tax={tax} h={h} />}
         <div className="min-w-0 space-y-3">
-          <ColSection s={s} records={records.filter((r) => r.role !== "not")} h={h} loading={tax === null} />
+          <ColSection s={s} records={records.filter((r) => r.role !== "not")} h={h} loading={loading} />
           <RelatedSection s={s} records={records.filter((r) => r.role === "not")} h={h}
             open={!!s.match_records?.length && !s.match_records.some((r) => r.role !== "not")} />
         </div>
@@ -337,8 +341,8 @@ function ColSection({ s, records, h, loading }: { s: Species; records: NoteRecor
   return (
     <section className="min-w-0">
       <div className={HEADING}>Catalogue of Life ({COL_RELEASE.alias})</div>
-      {/* A record id may still be on its way in the taxonomy file: say nothing until it is. */}
-      {records.length === 0 && loading ? null : records.length === 0 ? <div className={MUTED}>{s.match_records?.length ? "No records counted."
+      {/* A record may still be on its way (the taxonomy file, a Not Evaluated species' lookup). */}
+      {records.length === 0 && loading ? <div className={MUTED}>Loading…</div> : records.length === 0 ? <div className={MUTED}>{s.match_records?.length ? "No records counted."
         : s.list_doubts?.startsWith(COUNTED_FOR) ? "Its record is counted for the assessed species above."
         : s.list ? "Not matched to a Catalogue of Life species, so no GBIF records are counted for it."
         : "No Catalogue of Life record has this name."}</div> : (

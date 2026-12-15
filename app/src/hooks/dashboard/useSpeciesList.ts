@@ -26,35 +26,27 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
     filterKey, getSpeciesAssessors, getSpeciesContributors, getSpeciesFacilitators,
     getSpeciesInstitutions, getSpeciesReviewers,
     isNewAssessments,
-    matchesDescribedYearFilter, matchesFilters, pageSize, panesActive, pinnedSet, pinnedSpecies,
+    matchesDescribedYearFilter, matchesFilters, pageSize, panesActive,
     priorityBox,
     selectedSpeciesKey, selectedSubgroups,
     selectedTaxa, setAssessmentHistory, setCurrentPage, setSelectedCountries,
     setSelectedSpeciesKey, setSort, setSort2, setSynonymsBySpecies, setTriageSelection,
-    showOnlyStarred, singleSpeciesPreview, sortDirection, sortDirection2, sortField, sortField2,
+    singleSpeciesPreview, sortDirection, sortDirection2, sortField, sortField2,
     speciesApiUrl, synonymsBySpecies, taxaFilteredSpecies, urlSpecies,
-    urlSpeciesHandledRef, visitedTabs, error, resolvePhoto, speciesListFetched, assessmentText,
+    urlSpeciesHandledRef, error, resolvePhoto, speciesListFetched, assessmentText,
   } = input;
   // ── Client-side filtering and sorting ──────────────────────────────
   const textRank = assessmentText.rank;
   const defaultField = defaultSortField(isNewAssessments, !!assessmentText.answer);
   const { filteredSpecies, sortedSpecies } = useMemo(() => {
-    // Every filter (matchesFilters, skipping nothing), plus two the charts
+    // Every filter (matchesFilters, skipping nothing), plus one the charts
     // don't apply: the Year Described selection, on NE rows only (the only
-    // ones carrying described_year; the triage scatter applies it too), and
-    // Starred.
+    // ones carrying described_year; the triage scatter applies it too).
     const filtered = taxaFilteredSpecies.filter((s) =>
       matchesFilters(s, SKIP_NONE)
-      && (s.category !== "NE" || matchesDescribedYearFilter(s.described_year))
-      && (!showOnlyStarred || pinnedSet.has(s.species_key)));
+      && (s.category !== "NE" || matchesDescribedYearFilter(s.described_year)));
 
     const sorted = [...filtered].sort((a, b) => {
-      if (showOnlyStarred) {
-        const aIdx = pinnedSpecies.indexOf(a.species_key);
-        const bIdx = pinnedSpecies.indexOf(b.species_key);
-        if (aIdx !== -1 && bIdx !== -1) return aIdx - bIdx;
-      }
-
       // Primary, then the user's chosen secondary (shift/cmd-click a second
       // header), then total GBIF desc, then row key. compareBy is shared by the
       // first two so "sort by X then Y" means the same thing at either level.
@@ -82,7 +74,7 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
     });
 
     return { filteredSpecies: filtered, sortedSpecies: sorted };
-  }, [taxaFilteredSpecies, matchesFilters, matchesDescribedYearFilter, showOnlyStarred, pinnedSet, pinnedSpecies, sortField, sortDirection, sortField2, sortDirection2, defaultField, textRank]);
+  }, [taxaFilteredSpecies, matchesFilters, matchesDescribedYearFilter, sortField, sortDirection, sortField2, sortDirection2, defaultField, textRank]);
 
   // Giant aggregates (insects, invertebrates…) are capped at 400k server-side; surface
   // a banner so the list reads as "showing N of M — drill into a sub-group for the rest".
@@ -258,7 +250,7 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
   // CoL and GBIF match filters...) left the table part-way through a new list.
   useEffect(() => {
     setCurrentPage(1);
-  }, [filterKey, showOnlyStarred, setCurrentPage]);
+  }, [filterKey, setCurrentPage]);
   // And whenever the page is past the last one (a shorter list from something
   // that isn't a filter: the record mode, the view).
   useEffect(() => {
@@ -306,14 +298,15 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
     return () => { aborted = true; };
   }, [selectedSpeciesKey, pageRows, assessmentHistory, assessmentScope, setAssessmentHistory]);
 
-  // Lazily fetch the Taxonomy tab's lookup for the open species — only once the tab is opened.
-  // Keyed by the row key, which already encodes which id the lookup uses (`col-…` →
+  // Fetch the Taxonomy tab's lookup as soon as a species opens, not when the tab
+  // does: it takes a second or two, and the tab holds its CoL record back until
+  // the authorship is in (rather than show the name, then the author late). Keyed by the row key, which already encodes which id the lookup uses (`col-…` →
   // by CoL id, `sis-…` → resolved server-side through assessment_link).
   useEffect(() => {
     // From the key alone, not a row on the list's current page: a species opened
     // from a ⚑ or a link needn't be on it, and then nothing was ever asked.
     const key = selectedSpeciesKey;
-    if (key == null || !visitedTabs.has("col") || synonymsBySpecies[key]) return;
+    if (key == null || synonymsBySpecies[key]) return;
     // An assessed row carries everything the tab shows; only a Not Evaluated one asks, for its CoL authorship.
     if (!key.startsWith("col-")) return;
     const qs = `col=${encodeURIComponent(key.slice(4))}`;
@@ -327,7 +320,7 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
       } catch { if (!aborted) setSynonymsBySpecies((prev) => ({ ...prev, [key]: failed })); }
     })();
     return () => { aborted = true; };
-  }, [selectedSpeciesKey, visitedTabs, synonymsBySpecies, setSynonymsBySpecies]);
+  }, [selectedSpeciesKey, synonymsBySpecies, setSynonymsBySpecies]);
 
   return {
     sortedSpecies, neTruncation, neTooLarge, resolveTaxonPhoto, totalFiltered, totalPages, paginatedSpecies,

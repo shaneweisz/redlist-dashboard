@@ -11,28 +11,23 @@ import { type Species } from "@/lib/dashboard/values";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { useSpeciesColumns } from "@/components/dashboard/species-columns";
 
-/** One species in the list: star, photo and name, then the columns
+/** One species in the list: photo and name, then the columns
  *  species-columns.tsx lists. The open one is marked; its detail is the
  *  pane beside the list. */
 export function SpeciesRow({ s }: { s: Species }) {
   const {
-    dragOverSpecies, draggedSpecies, handleDragEnd,
-    handleDragLeave, handleDragOver, handleDragStart, handleDrop, pinnedSet,
-    selectedSpeciesKey, setSelectedSpeciesKey, showOnlyStarred,
-    speciesDetails, togglePinned, textSnippets, assessmentText,
+    selectedSpeciesKey, setSelectedSpeciesKey,
+    speciesDetails, textSnippets, assessmentText,
   } = useDashboard();
   const speciesKey = s.species_key;
-  const isPinned = pinnedSet.has(speciesKey);
-  const isDragging = draggedSpecies === speciesKey;
-  const isDragOver = dragOverSpecies === speciesKey && draggedSpecies !== speciesKey;
   const details = speciesDetails[s.species_key];
   // The sentence this species' assessment matched the Assessment text filter with.
   const textHit = s.assessment_id != null && assessmentText.answer ? textSnippets.get(s.assessment_id) : undefined;
-  const { columns: cols } = useSpeciesColumns();
+  const { columns: cols, scroll } = useSpeciesColumns();
   return (
     <>
     <tr
-      className={`group scroll-mt-8 hover:bg-zinc-50 dark:hover:bg-zinc-800/50 cursor-pointer ${selectedSpeciesKey === speciesKey ? "bg-zinc-100 dark:bg-zinc-800" : ""} ${isDragging ? "opacity-50" : ""} ${isDragOver ? "border-t-2 border-amber-500" : ""}`}
+      className={`group scroll-mt-8 hover:bg-zinc-50 dark:hover:bg-zinc-800/50 cursor-pointer ${selectedSpeciesKey === speciesKey ? "bg-zinc-100 dark:bg-zinc-800" : ""}`}
       data-species-row={speciesKey}
       onClick={() => {
         // While a text search is on, a matching species opens on what it was
@@ -40,39 +35,9 @@ export function SpeciesRow({ s }: { s: Species }) {
         if (selectedSpeciesKey === speciesKey) setSelectedSpeciesKey(null);
         else setSelectedSpeciesKey(speciesKey, textHit ? { tab: "redlist" } : undefined);
       }}
-      draggable={isPinned && showOnlyStarred}
-      onDragStart={(e) => handleDragStart(e, speciesKey)}
-      onDragOver={(e) => handleDragOver(e, speciesKey)}
-      onDragLeave={handleDragLeave}
-      onDrop={(e) => handleDrop(e, speciesKey)}
-      onDragEnd={handleDragEnd}
     >
-      {(
-      <td className={`pl-2 py-1.5 text-center ${selectedSpeciesKey === speciesKey ? "bg-zinc-100 dark:bg-zinc-800" : "bg-white dark:bg-zinc-900"}`}>
-        <div className="flex items-center justify-center gap-1">
-          {isPinned && showOnlyStarred && (
-            <span className="cursor-grab text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300" title="Drag to reorder">
-              <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 24 24">
-                <path d="M8 6a2 2 0 1 1-4 0 2 2 0 0 1 4 0zm0 6a2 2 0 1 1-4 0 2 2 0 0 1 4 0zm0 6a2 2 0 1 1-4 0 2 2 0 0 1 4 0zm8-12a2 2 0 1 1-4 0 2 2 0 0 1 4 0zm0 6a2 2 0 1 1-4 0 2 2 0 0 1 4 0zm0 6a2 2 0 1 1-4 0 2 2 0 0 1 4 0z" />
-              </svg>
-            </span>
-          )}
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              togglePinned(speciesKey);
-            }}
-            className={`p-0.5 rounded transition-colors ${isPinned ? "text-amber-500 hover:text-amber-600" : "text-zinc-300 hover:text-amber-400 dark:text-zinc-600 dark:hover:text-amber-400"}`}
-            title={isPinned ? "Unpin species" : "Pin species"}
-          >
-            <svg className="w-3.5 h-3.5" fill={isPinned ? "currentColor" : "none"} stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" />
-            </svg>
-          </button>
-        </div>
-      </td>
-      )}
-      <td className={`w-full max-w-0 px-2 py-1.5 ${selectedSpeciesKey === speciesKey ? "bg-zinc-100 dark:bg-zinc-800" : "bg-white dark:bg-zinc-900"}`}>
+      {/* Scrolling sideways (a phone's Not Evaluated list), the name stays put. */}
+      <td className={`w-full max-w-0 px-2 py-1.5 ${scroll ? "sticky left-0 z-10" : ""} ${selectedSpeciesKey === speciesKey ? "bg-zinc-100 dark:bg-zinc-800" : "bg-white dark:bg-zinc-900"}`}>
         <div className="flex items-center gap-2">
           {/* iNat profile pic */}
           {details?.inatDefaultImage === undefined ? (

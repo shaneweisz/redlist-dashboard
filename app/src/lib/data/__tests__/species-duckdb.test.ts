@@ -14,7 +14,7 @@ vi.mock("@/lib/data/species-store", async (importOriginal) => ({
 
 import { resolveWhere, toSpeciesRow, nodeIdForSpecies, parseRedListSynonyms } from "@/lib/data/species-duckdb";
 import { taxaScopeSql } from "@/lib/taxa-scope-sql";
-import { speciesRowKey, parseSpeciesRowKey, parseSpeciesParam, migratePinnedSpecies } from "@/lib/species-row-key";
+import { speciesRowKey, parseSpeciesRowKey, parseSpeciesParam } from "@/lib/species-row-key";
 
 // Unit tests for the parity-critical pure logic of the DuckDB read layer (#261):
 // the taxon→SQL resolver and the row→SpeciesRow mapping. (Full v1-vs-v2 parity is
@@ -170,17 +170,6 @@ describe("parseSpeciesParam", () => {
 
   it("drops a legacy negative id — it was a one-way hash, so guessing risks the wrong species", () => {
     expect(parseSpeciesParam("-1938472651")).toBeNull();
-  });
-});
-
-describe("migratePinnedSpecies", () => {
-  it("keeps assessed pins, drops un-invertible hash pins, passes new keys through", () => {
-    expect(migratePinnedSpecies([176168, -1938472651, "col-6CX6F"])).toEqual(["sis-176168", "col-6CX6F"]);
-  });
-
-  it("survives absent or corrupt storage", () => {
-    expect(migratePinnedSpecies(null)).toEqual([]);
-    expect(migratePinnedSpecies("nonsense")).toEqual([]);
   });
 });
 
