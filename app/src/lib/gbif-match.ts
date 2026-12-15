@@ -76,9 +76,6 @@ export function doubtKeys(r: { match_doubts?: unknown }): DoubtKey[] {
   return [...new Set(doubts.map((d) => DOUBTS[d]?.key ?? "f_ambiguous"))];
 }
 
-/** Not Evaluated rows' notes: an assessed species with a doubt may be it (flagged), or holds records under it. */
-export type NeKey = "ne_candidate" | "ne_assessed_here";
-
 const LABEL = new Map<string, string>([
   ...MATCH_CASES.map((c) => [c.key, c.label] as [string, string]),
   ...Object.values(DOUBTS).map((d) => [d.key, d.label] as [string, string]),

@@ -40,7 +40,6 @@ const CACHE_HUE_DEGREES = 100;
 
 /** The colour the overlay draws in — shared with the legend and the highlight. */
 export const PROTECTED_AREAS_COLOR = "#db2777";
-export const PROTECTED_AREAS_OUTLINE_COLOR = "#9d174d";
 
 /**
  * The overlay's tiles, from the service's pre-rendered cache.

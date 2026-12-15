@@ -52,6 +52,3 @@ export function syncPath(name: string): string {
   if (folder === undefined) throw new Error(`sync-layout: ${name} is not a sync file (add it to SYNC_LAYOUT)`);
   return folder ? `${folder}/${name}` : name;
 }
-
-/** The folders a sync writes into, for a builder to create before writing. */
-export const SYNC_FOLDERS = Object.keys(SYNC_LAYOUT).filter(Boolean);

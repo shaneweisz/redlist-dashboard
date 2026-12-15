@@ -65,8 +65,6 @@ export const FOREST_LOSS_DRIVERS_LAST_YEAR = 2024;
 
 /** The paper, which is where the classes and their limits are defined. */
 export const FOREST_LOSS_DRIVERS_PAPER_URL = "https://doi.org/10.1088/1748-9326/add606";
-/** The layer on the platform it's served from. */
-export const FOREST_LOSS_DRIVERS_URL = "https://globalnaturewatch.org";
 
 export interface LossDriverClass {
   /**

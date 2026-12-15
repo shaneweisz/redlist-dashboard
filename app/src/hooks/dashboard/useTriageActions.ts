@@ -237,5 +237,3 @@ export function useTriageActions(input: DashboardFiltersState & DashboardSpecies
     filtersBeyondTaxon, clearFiltersKeepingTaxon,
   };
 }
-
-export type TriageActionsState = ReturnType<typeof useTriageActions>;
