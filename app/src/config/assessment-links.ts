@@ -1,5 +1,5 @@
 /**
- * The Links tab: Kew's list of sources for researching a plant's Red List
+ * The Links tab: a list of sources for researching a plant's Red List
  * assessment ("Resources for IUCN conservation assessment species research",
  * issue #506), under the assessment sections it is organised by.
  *
@@ -14,7 +14,7 @@
  * redirects to the JRC's Global Biodiversity Data Viewer; Falling Rain answers
  * on http only; naturemap.earth (Nature Map Explorer) now serves an unrelated
  * site, so its IUCN habitat map is linked on Zenodo instead. "PAU teams
- * collated resources" is Kew-internal and left out.
+ * collated resources" is internal and left out.
  */
 
 export interface Link {
@@ -60,7 +60,7 @@ export const LINKS = {
   malesian: { name: "Malesian collectors", url: "https://www.nationaalherbarium.nl/FMCollectors/", note: "routes" },
   pcl: { name: "Perry-Castañeda historical maps", url: "https://maps.lib.utexas.edu/maps/historical/" },
   scholar: { name: "Google Scholar", url: "https://scholar.google.com/", search: (n) => `https://scholar.google.com/scholar?q=${q(`"${n}"`)}` },
-  // Kew's list has Nature Map Explorer, for its IUCN habitat map; naturemap.earth now
+  // The list has Nature Map Explorer, for its IUCN habitat map; naturemap.earth now
   // serves an unrelated gambling site (2026-12-15), so the link is to the map itself.
   habitatMap: { name: "IUCN habitat map", url: "https://zenodo.org/records/4058819", note: "Jung et al. 2020" },
   ecoregions: {

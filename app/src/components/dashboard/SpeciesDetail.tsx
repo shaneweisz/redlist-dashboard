@@ -86,7 +86,7 @@ export function SpeciesDetail({ speciesKey, fill = false }: { speciesKey: string
                 className={`shrink-0 px-2 sm:px-4 py-2 text-sm font-medium whitespace-nowrap transition-colors ${activeDetailTab === "links" ? "text-zinc-900 dark:text-zinc-100 border-b-2 border-zinc-800 dark:border-zinc-200" : "text-zinc-500 dark:text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-300"}`}
                 onClick={() => setActiveDetailTab("links")}
               >
-                {/* Kew's sources for a plant's assessment. */}
+                {/* Sources for researching a plant's assessment. */}
                 Links
               </button>
             )}

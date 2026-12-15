@@ -7,7 +7,7 @@ const LINK = "underline decoration-dotted decoration-zinc-400 underline-offset-2
 const MUTED = "text-zinc-500 dark:text-zinc-400";
 
 /**
- * Kew's sources for researching a plant's assessment, by assessment section
+ * Sources for researching a plant's assessment, by assessment section
  * (config/assessment-links.ts). One column, one link a row: a site that
  * can search by name links to that search for the species, the rest to the site.
  */
@@ -19,7 +19,7 @@ export function LinksTab({ scientificName }: { scientificName: string }) {
   return (
     <div className="max-w-xl p-4 md:p-6 text-sm">
       <p className={`mb-5 text-xs ${MUTED}`}>
-        Sources for researching a plant&apos;s assessment, from Kew&apos;s list. Where a site can search by name, its link opens that
+        Sources for researching a plant&apos;s assessment. Where a site can search by name, its link opens that
         search for <i>{scientificName}</i>.
       </p>
       {LINK_SECTIONS.map((section) => (
@@ -49,7 +49,7 @@ export function LinksTab({ scientificName }: { scientificName: string }) {
           </ul>
         </section>
       ))}
-      <p className={`text-xs ${MUTED}`}>Kew&apos;s list also names sources that aren&apos;t websites: {OFFLINE_SOURCES.join(", ")}.</p>
+      <p className={`text-xs ${MUTED}`}>The list also names sources that aren&apos;t websites: {OFFLINE_SOURCES.join(", ")}.</p>
       <p className={`mt-2 text-xs ${MUTED}`}>Thanks to Amy Barker for supplying this list.</p>
     </div>
   );
