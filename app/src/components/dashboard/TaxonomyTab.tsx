@@ -134,7 +134,7 @@ const cbl = (id: string, label: React.ReactNode) =>
  */
 function MatchLabels({ s }: { s: Species }) {
   if (s.category === "NE") {
-    if (!s.may_be_assessed?.length && !s.assessed_here?.length && !s.list_doubts) return null;
+    if (!s.may_be_assessed?.length && !s.assessed_here?.length && !s.list_doubts && !s.extinct) return null;
     return <NeNotes s={s} flagged={isFlagged(s)} />;
   }
   const all = colKeysOf(s);
@@ -267,6 +267,9 @@ function NeNotes({ s, flagged }: { s: Species; flagged: boolean }) {
             {flagged && <span className="text-amber-700 dark:text-amber-400">⚑ </span>}The Mammal Diversity Database splits it from
             the Red List&apos;s {names}, which lists it as a synonym: that assessment may cover it.
           </p>
+        )}
+        {s.extinct && (
+          <p>The Mammal Diversity Database lists it as extinct after 1500 CE, the Red List&apos;s cutoff for Extinct: it awaits an assessment as EX.</p>
         )}
         {countedFor.length > 0 && (
           <p>Its Catalogue of Life species is counted whole for the Red List&apos;s {countedFor.map((n, i) => <span key={n}>{i > 0 ? ", " : ""}{sp(n)}</span>)}, so its GBIF records are counted there.</p>

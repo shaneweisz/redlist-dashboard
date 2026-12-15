@@ -154,9 +154,10 @@ describe("MDD → CoL", () => {
 });
 
 describe("described", () => {
-  it("leaves out domestic forms, and extinct species unless assessed EX or EW", () => {
+  it("leaves out domestic forms, and keeps extinct species: MDD's are all after 1500 CE", () => {
     expect(rows.get("Canis familiaris")?.described).toBe(false);
-    expect(rows.get("Oldus gonus")?.described).toBe(false);
+    // Not assessed: it awaits an EX assessment.
+    expect(rows.get("Oldus gonus")).toMatchObject({ described: true, extinct: true, sis_taxon_id: null });
     expect(rows.get("Dodus gonus")).toMatchObject({ described: true, sis_taxon_id: BigInt(7), redlist_match: "same name" });
   });
 });

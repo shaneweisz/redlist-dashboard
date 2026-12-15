@@ -36,8 +36,16 @@ read.
 
 Every row says, in the sync, the two things every reader asks:
 
-*   `described`: whether it counts (extant, or extinct and assessed EX or EW,
-    and not excluded), as before;
+*   `described`: whether it counts. Not domestic or human, for every list. For
+    CoL, extant, or extinct and assessed EX or EW, as before: CoL's extinct
+    species include fossils. For MDD, extinct species count too: MDD holds only
+    those extinct after 1500 CE ("an extinct species must have become extinct
+    (or be expected to have survived) after the year 1500 CE",
+    mammaldiversity.org/about), the Red List's cutoff for Extinct, so each is
+    eligible for an EX assessment. 25 have none and await one (the panel's
+    *Extinct after 1500 CE*, `match=mdd_extinct`). # Described is then 6,886,
+    one under IUCN's Table 1a figure for mammals (6,887, MDD v2.5's species
+    less its 17 domestic forms), the one being *Homo sapiens*;
 *   `awaiting`: described, and no assessment counts it. Readers filter on it
     instead of each working it out from the link.
 

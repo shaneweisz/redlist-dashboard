@@ -29,6 +29,7 @@ export interface ListMatchFields {
   col_id?: string | null;
   col_match?: string;
   may_be_assessed?: string[];
+  extinct?: boolean;
 }
 
 /** An assessed species: how its assessment was matched to an MDD species (link/list-species.ts's steps). */
@@ -57,10 +58,12 @@ export const LIST_NE_CASES: { key: string; match: string | null; label: string; 
   { key: "mdd_col_none", match: null, label: "Not in CoL", hint: "CoL holds no species MDD's can be matched to: no GBIF records are counted." },
 ];
 
-/** Beside the cases: an MDD species split from an assessed one, and a match whose two links disagree. */
+/** Beside the cases: an MDD species split from an assessed one or extinct, and a match whose two links disagree. */
 export const LIST_SIGNALS: { key: string; label: string; hint: string; flag?: true }[] = [
   { key: "mdd_split_from", label: "Split from an assessed species",
     hint: "MDD holds as a species a name the Red List lists as a synonym of an assessed species: that assessment may cover it." },
+  { key: "mdd_extinct", label: "Extinct after 1500 CE",
+    hint: "MDD lists it as extinct after 1500 CE, the Red List's cutoff for Extinct: it awaits an assessment as EX." },
   { key: "mdd_other_col", label: "Leads to another CoL species", flag: true,
     hint: "The assessment's CoL link and its MDD species' CoL match lead to different CoL species: one of the two may be wrong." },
 ];
@@ -80,6 +83,7 @@ export function listKeysOf(s: ListMatchFields): string[] {
     const c = counted ? "mdd_counted_for" : s.col_id ? LIST_NE_CASES.find((x) => x.match === s.col_match)?.key : "mdd_col_none";
     if (c) keys.push(c);
     if (s.may_be_assessed?.length) keys.push("mdd_split_from");
+    if (s.extinct) keys.push("mdd_extinct");
   } else if (s.list_match) {
     const c = LIST_CASES.find((x) => x.match === s.list_match)?.key;
     if (c) keys.push(c);

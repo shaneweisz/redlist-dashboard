@@ -411,12 +411,12 @@ export async function querySpecies(opts: {
       // universe (woolly mammoth in_base=false; American mastodon CoL-unmatched).
       const systemsCol = (await speciesHasSystems()) ? "systems" : "NULL::VARCHAR AS systems";
       const univSql = `
-        SELECT u.row_key, u.list, u.list_id, u.list_doubts, u.col_match, u.col_id, u.scientific_name, u.class_name, u.order_name, u.family, u.taxon_group,
+        SELECT u.row_key, u.list, u.list_id, u.list_doubts, u.col_match, u.extinct, u.col_id, u.scientific_name, u.class_name, u.order_name, u.family, u.taxon_group,
                u.described_year, u.specialist_group, u.may_be_assessed, u.assessed_here, u.systems, u.source_id,
                g.gbif_species_key, g.gbif_georeferenced_records_count, g.gbif_all_records_count,
                g.countries, g.gbif_all_records_countries, g.common_name, u.openalex_works, u.bhl_works
         FROM (
-          SELECT row_key, list, list_id, list_doubts, col_match, col_id, scientific_name, class_name, order_name, family, taxon_group, described_year,
+          SELECT row_key, list, list_id, list_doubts, col_match, extinct, col_id, scientific_name, class_name, order_name, family, taxon_group, described_year,
                  specialist_group, may_be_assessed, assessed_here,
                  openalex_works, bhl_works, source_id, ${systemsCol}
           FROM read_parquet('${speciesUri}', hive_partitioning=true) ${univFilter}
@@ -481,6 +481,8 @@ export async function querySpecies(opts: {
           ...(r.list && r.list !== "col" ? { list: String(r.list), list_id: str(r.list_id) } : {}),
           ...(r.list_doubts ? { list_doubts: String(r.list_doubts) } : {}),
           ...(r.col_match ? { col_match: String(r.col_match) } : {}),
+          // Extinct, awaiting an EX assessment: only a described list's (MDD's are all after 1500 CE).
+          ...(r.extinct === true && r.list && r.list !== "col" ? { extinct: true } : {}),
           // Only on the few it applies to (src/lib/gbif-match.ts), to keep the row slim.
           ...(r.may_be_assessed ? { may_be_assessed: splitList(r.may_be_assessed) } : {}),
           ...(r.assessed_here ? { assessed_here: splitList(r.assessed_here) } : {}),

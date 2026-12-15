@@ -27,8 +27,11 @@
  *                   <assessed>": its CoL species is counted whole by them
  *   scientific_name, authorship, described_year, kingdom, phylum, class_name,
  *   order_name, family, genus (lowercase, as taxa), extinct, systems, taxon_group
- *   described       extant, or extinct and assessed EX or EW; and not domestic
- *                   or human (MDD's own flag, and seeds/domesticated-and-humans.tsv)
+ *   described       not domestic or human (MDD's own flag, and
+ *                   seeds/domesticated-and-humans.tsv). Extinct species count: MDD
+ *                   holds only those extinct after 1500 CE, the Red List's cutoff
+ *                   for Extinct, so one not assessed EX or EW awaits it (unlike
+ *                   CoL, whose extinct species include fossils)
  *
  * Columns (list_matches, a list matched to the Red List: MDD's):
  *   sis_taxon_id    the assessment
@@ -225,7 +228,7 @@ export async function buildListSpecies(
       WHERE l.relation IN ('is', 'split into') AND l.col_species_id IS NOT NULL GROUP BY 1`);
     await conn.run(`CREATE TEMP TABLE mdd_rows AS
       WITH r AS (
-        SELECT m.*, a.sis, a.how AS redlist_match, a.n_assessments, a.col_is, a.ex, sp.split_from, mc.how AS col_how,
+        SELECT m.*, a.sis, a.how AS redlist_match, a.n_assessments, a.col_is, sp.split_from, mc.how AS col_how,
                CASE WHEN a.sis IS NULL AND cw.col_id IS NOT NULL THEN NULL ELSE mc.col_id END AS col_id,
                CASE WHEN a.sis IS NULL THEN cw.by_name END AS records_counted_for
         FROM mdd m
@@ -233,7 +236,7 @@ export async function buildListSpecies(
         LEFT JOIN counted_whole cw ON cw.col_id = mc.col_id
         -- Several assessments may count one MDD species: the first by SIS id is named.
         LEFT JOIN (SELECT x.mdd_id, min(x.sis) AS sis, arg_min(x.how, x.sis) AS how, count(*) AS n_assessments,
-                          arg_min(r.col_is, x.sis) AS col_is, bool_or(r.category IN ('EX', 'EW')) AS ex
+                          arg_min(r.col_is, x.sis) AS col_is
                    FROM rl_mdd x JOIN rl r USING (sis) GROUP BY 1) a USING (mdd_id)
         -- MDD splits what the Red List lumps: an unassessed MDD species named among the synonyms of an assessment matched by name.
         LEFT JOIN (SELECT m2.mdd_id, string_agg(DISTINCT r.name, ';' ORDER BY r.name) AS split_from
@@ -251,7 +254,7 @@ export async function buildListSpecies(
              m.name AS scientific_name, m.authorship, m.described_year,
              'animalia' AS kingdom, 'chordata' AS phylum, 'mammalia' AS class_name, m.order_name, m.family, m.genus,
              m.extinct, t.systems, ${lit(mddGroups[0])} AS taxon_group,
-             NOT m.domestic AND lower(m.name) NOT IN (${excluded}) AND (NOT m.extinct OR coalesce(m.ex, FALSE)) AS described
+             NOT m.domestic AND lower(m.name) NOT IN (${excluded}) AS described
       FROM r m
       LEFT JOIN ${parquet(inputs.taxa)} t ON t.col_id = m.col_id`);
     // An assessed species must never await a first assessment: no unassessed MDD

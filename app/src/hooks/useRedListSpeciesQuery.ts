@@ -88,6 +88,8 @@ export interface RedListSpecies {
   list_authorship?: string;
   /** NE rows of a described list: how its CoL species was found (list-species.ts), for its GBIF records. */
   col_match?: string;
+  /** NE rows of a described list: extinct after 1500 CE, so it awaits an EX assessment. */
+  extinct?: boolean;
   /** Assessed rows: how it adds to # Described (lib/described-sum.ts); absent when it counts one species. */
   described_role?: "shares" | "none" | string;
   /** Assessed rows: the described species it counts beyond its first (a CoL split counted whole); absent when none. */

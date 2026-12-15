@@ -81,9 +81,9 @@ export function DescribedSumPanel({ groups }: { groups: string[] }) {
     return keys.map((c) => ({ ...c, count: n.get(c.key) ?? 0 })).filter((c) => c.count > 0);
   };
   const mdd = one?.kind === "mdd";
-  const assessedSteps = mdd && sumAssessedRows ? steps([...LIST_CASES, LIST_SIGNALS[1]], sumAssessedRows) : [];
+  const assessedSteps = mdd && sumAssessedRows ? steps([...LIST_CASES, ...LIST_SIGNALS.filter((c) => c.key === "mdd_other_col")], sumAssessedRows) : [];
   const neRows = viewMode === "new-assessments" ? taxaFilteredSpeciesBase.filter((s) => s.category === "NE") : [];
-  const awaitingSteps = mdd && neRows.length ? steps([...LIST_NE_CASES, LIST_SIGNALS[0]], neRows) : [];
+  const awaitingSteps = mdd && neRows.length ? steps([...LIST_NE_CASES, ...LIST_SIGNALS.filter((c) => c.key !== "mdd_other_col")], neRows) : [];
 
   const ctx = { pick, selectedMatch };
 

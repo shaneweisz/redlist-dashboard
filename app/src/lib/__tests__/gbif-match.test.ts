@@ -125,6 +125,7 @@ describe("the described-list match (lib/list-match.ts)", () => {
     expect(listKeysOf(awaiting)).toEqual(["mdd_col_same"]);
     expect(listKeysOf(split)).toEqual(["mdd_counted_for", "mdd_split_from"]);
     expect(listKeysOf(notInCol)).toEqual(["mdd_col_none"]);
+    expect(listKeysOf({ ...notInCol, extinct: true })).toEqual(["mdd_col_none", "mdd_extinct"]);
     // A species of no such list: none.
     expect(listKeysOf({ category: "LC" })).toEqual([]);
     expect(listKeysOf({ category: "NE", col_id: "C9" })).toEqual([]);
