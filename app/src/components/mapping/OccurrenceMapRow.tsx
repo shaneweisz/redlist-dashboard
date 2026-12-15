@@ -425,13 +425,10 @@ export default function OccurrenceMapRow({
   const [wcvpPowoId, setWcvpPowoId] = useState<string | null>(null);
   const [loadingWcvpRange, setLoadingWcvpRange] = useState(false);
   const [colorByDate, setColorByDate] = useState(true);
-  // The street map by default. Imagery answers a question you ask about one
-  // record — what is on the ground where this point sits — and the map opens
-  // on a species' whole range, where the question is where the records are at
-  // all. Coastlines, borders and place names answer that at a glance and a
-  // satellite mosaic doesn't; hybrid is one click away for the moment the
-  // question changes.
-  const [basemap, setBasemap] = useState<BasemapKey>("streets");
+  // Hybrid by default, as on every other map: imagery answers what is on the
+  // ground where a record sits, and its labels layer carries the coastlines,
+  // borders and place names that say where the records are across a range.
+  const [basemap, setBasemap] = useState<BasemapKey>("hybrid");
   /**
    * The context overlays — protected areas, tree cover loss and its drivers,
    * habitat, ecoregions, sampling effort — shared with /mapping, which draws the
