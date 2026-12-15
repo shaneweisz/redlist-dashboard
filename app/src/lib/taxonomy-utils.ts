@@ -63,9 +63,12 @@ export function isSpecialistGroup(id: string): boolean {
   return SPECIALIST_GROUP_SECTIONS.includes(PARENT_INDEX.get(id) ?? "");
 }
 
+/** Every SSC Specialist Group's id, catch-alls included: the values `specialistGroups=` takes. */
+export const SPECIALIST_GROUP_IDS: readonly string[] = [...NODE_INDEX.keys()].filter(isSpecialistGroup);
+
 // The kind of species each section's groups cover, to tell its catch-all
 // ("No / Other SSC Group") from the other sections' where they share a list.
-const SECTION_NOUN: Record<string, string> = {
+export const SECTION_NOUN: Record<string, string> = {
   "ssc-groups": "mammals", "ssc-bird-groups": "birds", "ssc-reptile-groups": "reptiles",
   "ssc-amphibian-groups": "amphibians", "ssc-fish-groups": "fishes", "ssc-invertebrate-groups": "invertebrates",
   "ssc-plant-groups": "plants", "ssc-fungi-groups": "fungi",

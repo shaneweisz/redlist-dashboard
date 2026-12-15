@@ -367,7 +367,16 @@ export function useTriageData(input: DashboardFiltersState & DashboardSpeciesSta
   // axes or the taxon change.
   const triageZoomCtx = `${isNewAssessments}|${triageGroupOn}|${priorityKey}|${neTriageMode}|${[...selectedTaxa].join()}|${[...selectedSubgroups].join()}`;
   const [triageZoomState, setTriageZoomState] = useState<{ ctx: string; zoom: TriageZoom & { rows?: string[] } } | null>(null);
-  const triageZoom = triageZoomState?.ctx === triageZoomCtx ? triageZoomState.zoom : null;
+  // A zoom to rows lasts while they're picked: taking a row's filter off
+  // elsewhere (its chip, Clear all) leaves the zoom to the rows still picked,
+  // or none, rather than a zoom to rows the page no longer has.
+  const triageZoom = useMemo(() => {
+    const zoom = triageZoomState?.ctx === triageZoomCtx ? triageZoomState.zoom : null;
+    if (!zoom?.rows || !triageFacet) return zoom;
+    const rows = zoom.rows.filter((k) => triageFacet.picked(k));
+    if (!rows.length) return null;
+    return rows.length === zoom.rows.length ? zoom : { ...zoom, rows };
+  }, [triageZoomState, triageZoomCtx, triageFacet]);
   // A search narrows the rows to those whose name holds it (as the Assessors
   // chart's search does), then they're paged. Cleared on switching axis.
   const [triageRowSearchState, setTriageRowSearchState] = useState<{ group: TriageGroup | null; q: string }>({ group: null, q: "" });
