@@ -23,3 +23,21 @@ export function gbifImageCredit(image: { creator?: string; rightsHolder?: string
   if (!who && !licence) return null;
   return [who ? `© ${who}` : null, licence].filter(Boolean).join(" · ");
 }
+
+/**
+ * The iNaturalist page of a photo served from iNaturalist's own hosts
+ * (".../photos/<id>/medium.jpg" on static.inaturalist.org or the open-data
+ * bucket), e.g. "https://www.inaturalist.org/photos/<id>". null for a photo
+ * from anywhere else, so its enlarged view links nowhere.
+ */
+export function inatPhotoPageUrl(src: string | null | undefined): string | null {
+  if (!src) return null;
+  let url: URL;
+  try { url = new URL(src); } catch { return null; }
+  const host = url.hostname;
+  const inat = host === "inaturalist.org" || host.endsWith(".inaturalist.org")
+    || host === "inaturalist-open-data.s3.amazonaws.com";
+  if (!inat) return null;
+  const id = url.pathname.match(/^\/photos\/(\d+)\//)?.[1];
+  return id ? `https://www.inaturalist.org/photos/${id}` : null;
+}
