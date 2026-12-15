@@ -375,6 +375,7 @@ export function useFilterParams() {
   const setSelectedHabitatSeasons = useFieldSetter(change, "habitatSeasons");
   const setSelectedHabitatSuitability = useFieldSetter(change, "habitatSuitability");
   const setSelectedGrowthForms = useFieldSetter(change, "growthForms");
+  const setSelectedSpecialistGroups = useFieldSetter(change, "specialistGroups");
   const setBreakdownFilter = useFieldSetter(change, "breakdown");
   const setEndemicsOnly = useFieldSetter(change, "endemicsOnly");
   const setSelectedAssessors = useFieldSetter(change, "assessors");
@@ -542,6 +543,7 @@ export function useFilterParams() {
     textFuzzy: state.textFuzzy,
     assessmentScope: state.assessmentScope ?? null,
     selectedGrowthForms: state.growthForms,
+    selectedSpecialistGroups: state.specialistGroups,
     selectedAssessors: state.assessors,
     selectedReviewers: state.reviewers,
     selectedFacilitators: state.facilitators,
@@ -601,6 +603,7 @@ export function useFilterParams() {
     setEndemicsOnly,
     setAssessmentScope,
     setSelectedGrowthForms,
+    setSelectedSpecialistGroups,
     setSelectedAssessors,
     setSelectedReviewers,
     setSelectedFacilitators,

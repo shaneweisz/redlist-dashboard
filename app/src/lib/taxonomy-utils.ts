@@ -63,6 +63,30 @@ export function isSpecialistGroup(id: string): boolean {
   return SPECIALIST_GROUP_SECTIONS.includes(PARENT_INDEX.get(id) ?? "");
 }
 
+/** Every SSC Specialist Group's id, catch-alls included: the values `specialistGroups=` takes. */
+export const SPECIALIST_GROUP_IDS: readonly string[] = [...NODE_INDEX.keys()].filter(isSpecialistGroup);
+
+// The kind of species each section's groups cover, to tell its catch-all
+// ("No / Other SSC Group") from the other sections' where they share a list.
+export const SECTION_NOUN: Record<string, string> = {
+  "ssc-groups": "mammals", "ssc-bird-groups": "birds", "ssc-reptile-groups": "reptiles",
+  "ssc-amphibian-groups": "amphibians", "ssc-fish-groups": "fishes", "ssc-invertebrate-groups": "invertebrates",
+  "ssc-plant-groups": "plants", "ssc-fungi-groups": "fungi",
+};
+
+/**
+ * A Specialist Group's name for a list of groups across sections (the triage's
+ * Specialist Group rows, a filter chip): its own name, or a catch-all's with
+ * its section's species ("No / Other SSC Group (mammals)"). The id itself for
+ * one that isn't a group.
+ */
+export function specialistGroupLabel(id: string): string {
+  const node = NODE_INDEX.get(id);
+  if (!node || !isSpecialistGroup(id)) return id;
+  const noun = node.catchAll ? SECTION_NOUN[PARENT_INDEX.get(id) ?? ""] : undefined;
+  return noun ? `${node.name} (${noun})` : node.name;
+}
+
 /**
  * The species a static node holds, as a predicate over a species table carrying
  * taxon_group and specialist_group (assessed.parquet, species/): the server's

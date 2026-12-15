@@ -14,7 +14,7 @@ import { REALMS } from "@/lib/realms";
 import { parseRegion, REGION_PARAM } from "@/lib/region-scope";
 import { canonicalizeTaxonId } from "@/lib/data/taxonomy-constants";
 import { resolveRegions } from "@/lib/regions";
-import { expandTaxaToken, collapseTaxaToTokens, getViewRootForNode, type FilterRank } from "@/lib/taxonomy-utils";
+import { expandTaxaToken, collapseTaxaToTokens, getViewRootForNode, SPECIALIST_GROUP_IDS, type FilterRank } from "@/lib/taxonomy-utils";
 import { ALL_HABITAT_SEASONS, ALL_HABITAT_IMPORTANCE, ALL_HABITAT_SUITABILITY } from "@/lib/habitat-filter";
 import { parseSpeciesParam } from "@/lib/species-row-key";
 import { prettifyQs } from "@/lib/query-string";
@@ -119,7 +119,7 @@ const TRIAGE_SELECTION_PARAMS = ["tbox", "tadd", "tdel"] as const;
  * in every row it has, so each row shows how long ago its species were
  * assessed. A box there sets filters rather than a selection. In the URL: `tyg=`.
  */
-export const TRIAGE_GROUPS = ["assessors", "reviewers", "facilitators", "institutions", "countries", "ocean", "realm"] as const;
+export const TRIAGE_GROUPS = ["assessors", "reviewers", "facilitators", "institutions", "countries", "ocean", "realm", "specialistGroups"] as const;
 export type TriageGroup = (typeof TRIAGE_GROUPS)[number];
 
 function parseTriageSelection(p: URLSearchParams): TriageSelection | null {
@@ -583,6 +583,11 @@ export const FILTER_SCHEMA = {
     write: (p, value) => { if (value) p.set(REGION_PARAM, value); },
   }),
   growthForms: valueSet("growthForms", { role: "filter", tracked: ["growth_form", "recorded"] }),
+  // SSC Specialist Groups (the species' `specialist_group`, node ids such as
+  // ssc-cat): set by the triage's Specialist Group rows. A cross-filter, unlike
+  // drilling into a group (taxa=), so several can be picked and the rows stay.
+  // Unknown ids (a typo, a group since renamed) are dropped, as for realms.
+  specialistGroups: valueSet("specialistGroups", { role: "filter", tracked: ["specialist_group", "recorded"], allowed: SPECIALIST_GROUP_IDS }),
   assessors: nameSet("assessors", { role: "filter", tracked: ["assessor", "withheld"] }),
   reviewers: nameSet("reviewers", { role: "filter", tracked: ["reviewer", "withheld"] }),
   // Facilitators: the individuals behind an organisational assessor.
