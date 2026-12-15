@@ -11,14 +11,16 @@ import { SHOW_EOL_TAB, SHOW_WIKIPEDIA_TAB, speciesRowFacts } from "@/lib/dashboa
 import { EolSummary, OccurrenceMapRow, WikipediaSummary } from "@/components/dashboard/parts";
 import NoGbifMatch from "@/components/dashboard/NoGbifMatch";
 import { TaxonomyTab } from "@/components/dashboard/TaxonomyTab";
+import { ResourcesTab } from "@/components/dashboard/ResourcesTab";
+import { hasResources } from "@/config/assessment-resources";
 import { isFlagged } from "@/lib/gbif-match";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { TextHighlightContext } from "@/components/redlist/MarkedText";
 
 /** Everything known about one species, under its tabs: GBIF records, the
  *  literature, its Red List assessments, CITES, its taxonomy (names, and how
- *  its GBIF count is made) and the
- *  suggested assessors. It is the content only: the one-species pane
+ *  its GBIF count is made), for a plant the sources to research it with
+ *  (Resources), and the suggested assessors. It is the content only: the one-species pane
  *  supplies the box. `fill`: the GBIF tab's map in its fullscreen
  *  arrangement, filling the pane's height (the species at full width). */
 export function SpeciesDetail({ speciesKey, fill = false }: { speciesKey: string; fill?: boolean }) {
@@ -79,6 +81,15 @@ export function SpeciesDetail({ speciesKey, fill = false }: { speciesKey: string
               {/* Its names, and how its GBIF count is made; ⚑ when that count may be off. */}
               Taxonomy{isFlagged(s) && <span className="ml-1 text-amber-600 dark:text-amber-500" aria-label="Flagged match">⚑</span>}
             </button>
+            {hasResources(s.taxon_group) && (
+              <button
+                className={`shrink-0 px-2 sm:px-4 py-2 text-sm font-medium whitespace-nowrap transition-colors ${activeDetailTab === "resources" ? "text-zinc-900 dark:text-zinc-100 border-b-2 border-zinc-800 dark:border-zinc-200" : "text-zinc-500 dark:text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-300"}`}
+                onClick={() => setActiveDetailTab("resources")}
+              >
+                {/* Kew's sources for a plant's assessment. */}
+                Resources
+              </button>
+            )}
             {SHOW_EOL_TAB && (
               <button
                 className={`shrink-0 px-2 sm:px-4 py-2 text-sm font-medium whitespace-nowrap transition-colors ${activeDetailTab === "eol" ? "text-zinc-900 dark:text-zinc-100 border-b-2 border-zinc-800 dark:border-zinc-200" : "text-zinc-500 dark:text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-300"}`}
@@ -156,6 +167,11 @@ export function SpeciesDetail({ speciesKey, fill = false }: { speciesKey: string
       {visitedTabs.has("col") && (
         <div style={{ display: activeDetailTab === "col" ? undefined : "none" }}>
           <TaxonomyTab s={s} syn={synonymsBySpecies[s.species_key]} />
+        </div>
+      )}
+      {hasResources(s.taxon_group) && visitedTabs.has("resources") && (
+        <div style={{ display: activeDetailTab === "resources" ? undefined : "none" }}>
+          <ResourcesTab scientificName={s.scientific_name} onOpenTab={setActiveDetailTab} />
         </div>
       )}
       {SHOW_EOL_TAB && (visitedTabs.has("eol")) && (
