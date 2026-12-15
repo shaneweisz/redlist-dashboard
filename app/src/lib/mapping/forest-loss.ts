@@ -67,8 +67,6 @@ export function forestLossTileUrl(startYear: number, endYear: number): string {
 /** Past this the tiles stop gaining detail; MapLibre overzooms the last level. */
 export const FOREST_LOSS_MAX_ZOOM = 12;
 
-/** Where the layer lives on the web, for anyone who wants the full tool. */
-export const FOREST_LOSS_URL = "https://globalnaturewatch.org";
 /** The dataset's own page, with the methods and the download. */
 export const FOREST_LOSS_DATASET_URL = "https://glad.earthengine.app/view/global-forest-change";
 

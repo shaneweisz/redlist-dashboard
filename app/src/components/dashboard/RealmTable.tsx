@@ -1,6 +1,7 @@
 "use client";
 
-import { Fragment, useEffect, useRef, useState } from "react";
+import { useMoreToTheRight } from "@/hooks/useMoreToTheRight";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { FaChevronRight, FaInfoCircle } from "react-icons/fa";
 import { REALM_CHIPS, Spinner } from "@/components/dashboard/parts";
 import { getAssessedBarColor, getOutdatedBarColor } from "@/components/redlist/TaxaSummary";
@@ -90,6 +91,13 @@ export function RealmTable({ selected, onSelectedChange, onOpen }: {
   // On a phone the table opens scrolled to # Red List Assessed beside the
   // names, as the Taxa view's does (TaxaSummary's autoScroll).
   const scrollRef = useRef<HTMLDivElement>(null);
+  // Scrolling sideways on a phone: a fade at the right edge says so.
+  const { ref: rightFadeRef, fade: rightFade } = useMoreToTheRight();
+  const scrollBoxRef = useCallback((el: HTMLDivElement | null) => {
+    scrollRef.current = el;
+    const done = rightFadeRef(el);
+    return () => { done?.(); scrollRef.current = null; };
+  }, [rightFadeRef]);
   useEffect(() => {
     const el = scrollRef.current;
     if (!el || !data || window.innerWidth >= 768) return;
@@ -190,7 +198,7 @@ export function RealmTable({ selected, onSelectedChange, onOpen }: {
   });
 
   return (
-    <div ref={scrollRef} className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl overflow-x-auto">
+    <div ref={scrollBoxRef} className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl overflow-x-auto" style={rightFade}>
       <table className="w-full">
         <thead className="bg-zinc-50 dark:bg-zinc-800/50 border-b border-zinc-200 dark:border-zinc-800">
           <tr>
@@ -234,7 +242,7 @@ export function RealmTable({ selected, onSelectedChange, onOpen }: {
                           <FaChevronRight size={10} className={`transition-transform ${isOpen ? "rotate-90" : ""}`} />
                         </button>
                       ) : <span className="w-2.5 shrink-0" aria-hidden />}
-                      {/* The realm's icon on its colour, as on its More Filters chip. */}
+                      {/* The realm's icon on its colour, as on its chip in the Realm filter card. */}
                       <span className={`inline-flex items-center justify-center w-6 h-6 rounded-full ${badge}`}><Icon aria-hidden className="w-3.5 h-3.5" /></span>
                       <span>{realm}</span>
                     </span>

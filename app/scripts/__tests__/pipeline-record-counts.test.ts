@@ -29,8 +29,7 @@ beforeAll(async () => {
   await copy(`SELECT col_id, parent_id, coalesce(parent_id, col_id) AS species_id, 'animalia' AS kingdom, 'species' AS rank,
       status, false AS demoted, true AS in_base, NULL::VARCHAR AS source_id, false AS extinct, NULL::VARCHAR AS systems, NULL::VARCHAR AS ne_excluded,
       'birds' AS taxon_group, name AS scientific_name, NULL::VARCHAR AS authorship, NULL::INTEGER AS described_year,
-      'Chordata' AS phylum, 'AVES' AS class_name, 'ACCIPITRIFORMES' AS order_name, 'ACCIPITRIDAE' AS family, 'Accipiter' AS genus,
-      true AS in_checklist, NULL::VARCHAR AS checklist_parent_id, NULL::VARCHAR AS checklist_name
+      'Chordata' AS phylum, 'AVES' AS class_name, 'ACCIPITRIFORMES' AS order_name, 'ACCIPITRIDAE' AS family, 'Accipiter' AS genus
     FROM (VALUES ('A1', 'Accipiter one', NULL, 'accepted'), ('A2', 'Accipiter two', NULL, 'accepted'), ('N1', 'Accipiter three', NULL, 'accepted'),
       ('S2', 'Astur two', 'A2', 'synonym'), ('Q2', 'Accipiter two minor', 'A2', 'accepted')) t(col_id, name, parent_id, status)`, T.taxa);
   await copy(`SELECT sis::BIGINT AS sis_taxon_id, col_taxon_id, 'the whole CoL species' AS counts, 'primary' AS role, true AS counted,

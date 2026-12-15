@@ -4,7 +4,7 @@
  * The XR is a curated release plus the sources CoL merges in around it. The sync
  * uses the curated release the XR was built from (COL26.6 XR → COL26.6), never
  * another: sources/taxa.ts reads it for which species are curated (in_base) and
- * which usages it holds (in_checklist). Read against its own XR it demotes no
+ * which XR species it contradicts (demoted). Read against its own XR it demotes no
  * species (COL26.6 and COL26.10 both); read against an older XR it demoted
  * 8,738 (COL26.10 on COL26.6 XR), which the sync doesn't handle, so the
  * sources stage stops if any appear.

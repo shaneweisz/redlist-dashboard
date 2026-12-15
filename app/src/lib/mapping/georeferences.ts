@@ -35,20 +35,6 @@ const STORAGE_PREFIX = "redlist-georefs";
  */
 export const DEFAULT_GEOREFERENCE_RADIUS_M = 5000;
 
-/**
- * How a locality was resolved to a point. Free text is allowed (the list is a
- * convenience, not a controlled vocabulary), but these are the tools assessors
- * actually name in georeferenceProtocol.
- */
-export const GEOREFERENCE_PROTOCOLS = [
-  "GEOLocate",
-  "Google Earth",
-  "Gazetteer",
-  "Topographic map",
-  "Collector's field notes",
-  "Point-radius from locality description",
-] as const;
-
 export interface Georeference {
   /** The GBIF record this position belongs to. */
   gbifID: number;

@@ -96,9 +96,3 @@ export async function search(query: string, limit = 10, signal?: AbortSignal): P
   const data = await res.json();
   return { results: data.results ?? [], taxa: data.taxa ?? [] };
 }
-
-/** Test hook. */
-export function __resetSearchShards() {
-  manifestPromise = null;
-  shards.clear();
-}

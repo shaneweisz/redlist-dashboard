@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import { gbifKeyParts, hasGbifRanges, gbifValueRangeToken, parseGbifValueRange } from "@/lib/gbif-records";
+import { hasLiteratureRanges } from "@/lib/literature";
 import { assessmentRangeForYearsAgo, parseAssessmentRange } from "@/lib/assessment-date-range";
 import { isFaoCode } from "@/lib/fao-areas";
 import { toPlotY, type TriageRect, type TriageSelection, type TriageZoom } from "@/components/redlist/PriorityScatter";
@@ -20,7 +21,7 @@ import type { FilterActionsState } from "@/hooks/dashboard/useFilterActions";
  *  where its sidebar sits; and clearing every filter at once. */
 export function useTriageActions(input: DashboardFiltersState & DashboardSpeciesState & TriageDataState & ChartDataState & SpeciesListState & FilterActionsState) {
   const {
-    endemicsOnly, exactFilters,
+    endemicsOnly, exactFilters, filters,
     gbifRanges, habitatBreadth, habitatImportanceActive, habitatSeasonsActive, habitatSuitabilityActive,
     isNewAssessments, neExtent,
     openSpeciesFromScatter, previewOnTriage, priorityBox, priorityExtent, priorityKey,
@@ -220,7 +221,7 @@ export function useTriageActions(input: DashboardFiltersState & DashboardSpecies
     if (!multi || triageZoom) triageZoomTo(span, rows);
   };
   /** A filter other than the taxon and the view: what the species pane shows as chips. */
-  const filtersBeyondTaxon = selectedCategories.size > 0 || selectedYearRanges.size > 0 || selectedAssessmentYears.size > 0 || selectedDescribedYears.size > 0 || hasGbifRanges(gbifRanges) || selectedAssessmentCounts.size > 0 || (selectedCountries.size > 0 && !placeCountries) || (selectedSystems.size > 0 && !placeRealms) || endemicsOnly || selectedGrowthForms.size > 0 || selectedPopulationTrends.size > 0 || selectedMovementPatterns.size > 0 || selectedThreats.size > 0 || selectedCriteria.size > 0 || selectedHabitat.size > 0 || habitatBreadth || selectedMatch.size > 0 || selectedChecklists.size > 0 || habitatImportanceActive || habitatSeasonsActive || habitatSuitabilityActive || selectedAssessors.size > 0 || selectedReviewers.size > 0 || selectedFacilitators.size > 0 || selectedContributors.size > 0 || selectedInstitutions.size > 0 || exactFilters.outdated || !!triageSelection || !!assessmentTextQuery;
+  const filtersBeyondTaxon = selectedCategories.size > 0 || selectedYearRanges.size > 0 || selectedAssessmentYears.size > 0 || selectedDescribedYears.size > 0 || hasGbifRanges(gbifRanges) || hasLiteratureRanges(filters.literatureRanges) || selectedAssessmentCounts.size > 0 || (selectedCountries.size > 0 && !placeCountries) || (selectedSystems.size > 0 && !placeRealms) || endemicsOnly || selectedGrowthForms.size > 0 || selectedPopulationTrends.size > 0 || selectedMovementPatterns.size > 0 || selectedThreats.size > 0 || selectedCriteria.size > 0 || selectedHabitat.size > 0 || habitatBreadth || selectedMatch.size > 0 || selectedChecklists.size > 0 || habitatImportanceActive || habitatSeasonsActive || habitatSuitabilityActive || selectedAssessors.size > 0 || selectedReviewers.size > 0 || selectedFacilitators.size > 0 || selectedContributors.size > 0 || selectedInstitutions.size > 0 || exactFilters.outdated || !!triageSelection || !!assessmentTextQuery;
   /** Clear all: the filters go, the taxon in the breadcrumb and the view
    *  stay, as one history entry. */
   const clearFiltersKeepingTaxon = () => {
@@ -237,5 +238,3 @@ export function useTriageActions(input: DashboardFiltersState & DashboardSpecies
     filtersBeyondTaxon, clearFiltersKeepingTaxon,
   };
 }
-
-export type TriageActionsState = ReturnType<typeof useTriageActions>;

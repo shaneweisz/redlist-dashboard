@@ -2,6 +2,7 @@
 
 import React from "react";
 import { GBIF_RANGE_KEYS, gbifRangeKeyLabel, gbifKeyParts, gbifSelectionLabel } from "@/lib/gbif-records";
+import { LITERATURE_RANGE_KEYS, literatureRangeKeyLabel } from "@/lib/literature";
 import { assessmentValueLabel, parseAssessmentRange } from "@/lib/assessment-date-range";
 import { matchLabel } from "@/lib/gbif-match";
 import { isListKey } from "@/lib/list-match";
@@ -25,7 +26,7 @@ export function ActiveFilterChips({ omitTaxon = false }: {
   omitTaxon?: boolean;
 }) {
   const {
-    assessmentScope, breakdownFilter, endemicsOnly, exactFilters, gbifRanges, getCountryName,
+    assessmentScope, breakdownFilter, endemicsOnly, exactFilters, filters, gbifRanges, getCountryName, setFilter,
     habitatBreadth, habitatImportanceActive, habitatSeasonsActive, habitatSuitabilityActive,
     isNewAssessments, onViewModeChange, removeTriagePart, selectedAssessmentCounts, selectedAssessmentYears,
     placeCountries, placeRealms, selectedAssessors, selectedCategories, selectedContributors, selectedCountries,
@@ -195,6 +196,17 @@ export function ActiveFilterChips({ omitTaxon = false }: {
         className="px-3 py-1.5 text-sm font-medium rounded-full bg-emerald-100 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-400 flex items-center gap-1 hover:opacity-80"
       >
         GBIF {gbifRangeKeyLabel(key)}: {gbifSelectionLabel(range, gbifKeyParts(key).metric)}
+        <span className="text-sm">×</span>
+      </button>
+    )))}
+  {/* Literature */}
+    {LITERATURE_RANGE_KEYS.flatMap(key => Array.from(filters.literatureRanges[key]).map((range: string) => (
+      <button
+        key={`lit-${key}-${range}`}
+        onClick={() => setFilter("literatureRanges", (prev) => { const next = new Set(prev[key]); next.delete(range); return { ...prev, [key]: next }; })}
+        className="px-3 py-1.5 text-sm font-medium rounded-full bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400 flex items-center gap-1 hover:opacity-80"
+      >
+        {literatureRangeKeyLabel(key)}: {range}
         <span className="text-sm">×</span>
       </button>
     )))}

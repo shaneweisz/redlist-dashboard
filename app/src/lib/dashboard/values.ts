@@ -115,6 +115,8 @@ export const SKIP_YEARS = skipSet("years", "assessmentYears");
 
 export const SKIP_OBS = skipSet("obs");
 
+export const SKIP_LITERATURE = skipSet("literature");
+
 export const SKIP_PRIORITY = skipSet("priority");
 
 // The Assessment text card counts what its query leaves of everything else.

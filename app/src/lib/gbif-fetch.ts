@@ -14,10 +14,7 @@
  * The request itself is lib/external-fetch.ts, shared with every other
  * upstream; this file is GBIF's settings for it.
  */
-import { externalJson, USER_AGENT } from "@/lib/external-fetch";
-
-/** Who we are, for anyone reading GBIF's logs. */
-export const GBIF_USER_AGENT = USER_AGENT;
+import { externalJson } from "@/lib/external-fetch";
 
 const MAX_RETRIES = 3;
 const BACKOFF_MS = 400;

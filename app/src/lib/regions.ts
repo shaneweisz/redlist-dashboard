@@ -315,11 +315,6 @@ export const IUCN_REGION_ORDER: string[] = [
   "West and Central Asia",
 ];
 
-/** Map a country code to its IUCN land region. Returns "Other" for unrecognised codes. */
-export function countryToIucnRegion(code: string): string {
-  return COUNTRY_TO_IUCN_REGION[code.toUpperCase()] ?? "Other";
-}
-
 /** Get all country codes belonging to a given IUCN region */
 export function iucnRegionCountries(region: string): string[] {
   return Object.entries(COUNTRY_TO_IUCN_REGION)
