@@ -194,6 +194,9 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
   // independently and toggling back to a mode already loaded for the current taxon
   // is instant instead of re-fetching from scratch every time.
   const prevViewModeRef = useRef(viewMode);
+  // A match selection to apply once the view has switched (switchViewWithMatch):
+  // set before the switch, the reset below would clear it.
+  const matchAfterSwitchRef = useRef<Set<string> | null>(null);
   useEffect(() => {
     if (prevViewModeRef.current === viewMode) return;
     prevViewModeRef.current = viewMode;
@@ -202,10 +205,21 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
     // is derived from Clear all's own list so the two cannot drift. One state
     // update and one URL write, where this used to call each setter in turn.
     resetFiltersForViewSwitch();
+    if (matchAfterSwitchRef.current) {
+      const keys = matchAfterSwitchRef.current;
+      matchAfterSwitchRef.current = null;
+      setMatch(keys);
+    }
     setExpandedThreat(new Set());
     setExpandedCriteria(new Set());
     setExpandedHabitat(new Set());
-  }, [viewMode, resetFiltersForViewSwitch]);
+  }, [viewMode, resetFiltersForViewSwitch, setMatch]);
+  // The other view, filtered to these match keys (the # Described panel's rows).
+  const switchViewWithMatch = useCallback((mode: "reassessments" | "new-assessments", keys: Set<string>) => {
+    if (!onViewModeChange) return;
+    matchAfterSwitchRef.current = keys;
+    onViewModeChange(mode);
+  }, [onViewModeChange]);
 
   // Set by the navigations that already produce a complete, fully-specified
   // state in one atomic update (a sub-group selection that also moves the view
@@ -607,7 +621,7 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
 
   return {
     panesActive, panesSingle, placeCountries, placeRealms, realmAwaiting, goToCountries, goToRealms, leaveRealm, changeRealms, leavePlace, changePlace, originLayout, toggleSubgroup, clearAllFilters,
-    viewMode, onViewModeChange, isNewAssessments, selectedRow, setSelectedRow, neNoteOpen, setNeNoteOpen,
+    viewMode, onViewModeChange, switchViewWithMatch, isNewAssessments, selectedRow, setSelectedRow, neNoteOpen, setNeNoteOpen,
     neNoteRef, taxonRank, dataAsOf, layoutMode, setLayoutMode, navigateToTaxonSubgroup, openRealmTaxon,
     exitLayoutModeForTaxon, returnToLayoutMode, enterCountryDrilldown, selectedTaxa, setSelectedTaxa,
     selectedSubgroups, setSelectedSubgroups, selectedCategories, setSelectedCategories, selectedYearRanges,

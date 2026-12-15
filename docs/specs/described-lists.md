@@ -140,7 +140,8 @@ opened, "How the N described species add up" (`lib/described-sum.ts`) builds
     + # Awaiting 1st assessment
     = # Described
 
-A term the list makes 0 everywhere (MDD's splits, CoL's lumps) is left out.
+A term that is 0 for the node is left out (MDD's splits, CoL's lumps, all
+three for birds).
 Each assessment's term is precomputed (`described_role`, `described_extra` in
 `lists/assessed.parquet`): it claims the list species it matches (MDD), itself
 (the Red List's birds), or the CoL species its link counts whole, and the

@@ -53,10 +53,10 @@ function Steps({ ctx, title, items, view }: { ctx: Ctx; title: string; items: { 
  */
 export function DescribedSumPanel({ groups }: { groups: string[] }) {
   const {
-    selectedRow, sumAssessedRows, requestSumRows, viewMode, onViewModeChange, selectedMatch, setMatch, taxaFilteredSpeciesBase,
+    selectedRow, sumAssessedRows, requestSumRows, sumError, viewMode, switchViewWithMatch, selectedMatch, setMatch, taxaFilteredSpeciesBase,
   } = useDashboard();
   const [open, setOpen] = React.useState(false);
-  React.useEffect(() => { if (open && !sumAssessedRows) requestSumRows(); }, [open, sumAssessedRows, requestSumRows]);
+  React.useEffect(() => { if (open && !sumAssessedRows && !sumError) requestSumRows(); }, [open, sumAssessedRows, sumError, requestSumRows]);
   const described = selectedRow?.described;
   const awaiting = selectedRow?.notEvaluated;
   if (!selectedRow || described == null || awaiting == null || selectedRow.pending) return null;
@@ -68,7 +68,8 @@ export function DescribedSumPanel({ groups }: { groups: string[] }) {
 
   // A term's click lists its species: this panel's selection replaced (the CoL card's kept), in the view its species are in.
   const pick = (key: string | null, view: View) => {
-    if (viewMode !== view && onViewModeChange) onViewModeChange(view);
+    // Into the other view: its filters reset on the switch, so the key goes with it.
+    if (viewMode !== view) { switchViewWithMatch(view, new Set(key ? [key] : [])); return; }
     setMatch((prev) => {
       const next = new Set([...prev].filter((k) => !isListKey(k)));
       if (key && !prev.has(key)) next.add(key);
@@ -96,12 +97,17 @@ export function DescribedSumPanel({ groups }: { groups: string[] }) {
       </button>
       {open && (
         <div className="mt-1.5 text-xs max-w-xl">
-          {!sum ? (
+          {!sum && sumError ? (
+            <div className="px-1.5 py-1 text-zinc-500">
+              Couldn&apos;t load the assessed species.{" "}
+              <button type="button" onClick={requestSumRows} className="underline decoration-dotted underline-offset-2 hover:text-zinc-800 dark:hover:text-zinc-200">Try again</button>
+            </div>
+          ) : !sum ? (
             <div className="px-1.5 py-1 text-zinc-400">Loading…</div>
           ) : (
             <>
               <Row ctx={ctx} label="Species assessed" count={sum.assessed} view="reassessments" k={null} />
-              {DESCRIBED_TERMS.filter((t) => t.sign === "−" || sum.terms[t.key] > 0).map((t) => (
+              {DESCRIBED_TERMS.filter((t) => sum.terms[t.key] > 0).map((t) => (
                 <Row ctx={ctx} key={t.key} sign={t.sign} label={t.label(listName)} count={sum.terms[t.key]} k={t.key} view="reassessments" hint={t.hint} />
               ))}
               <Row ctx={ctx} sign="+" label="Awaiting 1st assessment" count={sum.awaiting} view="new-assessments" k={null} />

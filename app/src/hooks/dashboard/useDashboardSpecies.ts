@@ -439,6 +439,8 @@ export function useDashboardSpecies(input: DashboardFiltersState) {
       && (selectedTaxa.has("all") || (s.taxon_id != null && selectedTaxa.has(s.taxon_id)))
       && (selectedSubgroups.size === 0 || [...selectedSubgroups].some((sg) => speciesMatchesNode(s, sg))));
   }, [selectedTaxa, selectedSubgroups, cache.entries, speciesApiUrl]);
+  // A failed request for them: the panel says so, and asking again retries.
+  const sumError = useMemo(() => [...selectedTaxa].some((t) => cache.errors[speciesApiUrl(t, "")]), [selectedTaxa, cache.errors, speciesApiUrl]);
   const requestSumRows = useCallback(() => {
     for (const t of selectedTaxa) cache.request(speciesApiUrl(t, ""));
   }, [selectedTaxa, cache.request, speciesApiUrl]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -461,7 +463,7 @@ export function useDashboardSpecies(input: DashboardFiltersState) {
     facilitatorTest, institutionTest, creditTests, matchesGbifMatch, assessmentText, matchesText, textPending, chartsLoading,
     assessmentHistory, setAssessmentHistory, synonymsBySpecies, setSynonymsBySpecies, selectedSpeciesKey,
     activeDetailTab, visitedTabs, urlSpeciesHandledRef, setSelectedSpeciesKey, setActiveDetailTab,
-    handleOccurrenceEmpty, singleSpeciesPreview, sumAssessedRows, requestSumRows,
+    handleOccurrenceEmpty, singleSpeciesPreview, sumAssessedRows, requestSumRows, sumError,
   };
 }
 

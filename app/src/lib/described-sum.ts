@@ -35,7 +35,7 @@ export interface DescribedSumFields {
 /** The terms, each with its sign, label (the list named by `list`) and meaning. */
 export const DESCRIBED_TERMS = [
   { key: "described_none", sign: "−", label: (list: string) => `Assessed, but not a species in ${list}`,
-    hint: "The list doesn't hold the assessed species as a species of its own (it may treat it as a subspecies, or not hold it at all), so it isn't among the described." },
+    hint: "The list doesn't hold the assessed species as a species of its own: it treats it as a subspecies, splits it into others, holds the name as doubtful, or doesn't have it. Its Taxonomy tab says which." },
   { key: "described_shares", sign: "−", label: (list: string) => `Assessed separately, one species in ${list}`,
     hint: "The list holds two or more assessed species as one: that species is described once, so each assessment after the first doesn't add to it." },
   { key: "described_extra", sign: "+", label: (list: string) => `One assessment, several species in ${list}`,
