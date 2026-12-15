@@ -17,7 +17,7 @@
  * both apply.
  */
 
-import { LIST_HINT, LIST_LABEL, isListKey, listKeysOf, type ListMatchFields } from "@/lib/list-match";
+import { LIST_HINT, LIST_LABEL, LIST_OTHER_COL, isListKey, listKeysOf, type ListMatchFields } from "@/lib/list-match";
 import { DESCRIBED_HINT, DESCRIBED_LABEL, describedKeysOf, type DescribedSumFields } from "@/lib/described-sum";
 
 /** How CoL holds an assessed species: the sync's match_case. */
@@ -151,7 +151,9 @@ export interface SpeciesMatch extends ListMatchFields, DescribedSumFields {
 }
 
 /** Flagged: its match has doubts, it counts only other names' records, or (NE) an assessed species may be it. */
-export const isFlagged = (s: SpeciesMatch) => !!s.match_doubt_keys?.length || s.count_note === "flagged" || !!s.may_be_assessed?.length;
+/** Its count may be off: a doubt about its CoL match (or, for a mammal, its CoL link and its MDD species' CoL match disagree). */
+export const isFlagged = (s: SpeciesMatch) => !!s.match_doubt_keys?.length || s.count_note === "flagged" || !!s.may_be_assessed?.length
+  || s.list_doubts === LIST_OTHER_COL;
 
 /**
  * Every key a species is under: its case, the split-off signal, its doubts (or,
@@ -243,6 +245,7 @@ export const checklistBankUrl = (datasetKey: string, id: string) => `https://www
 /** The ⚑'s one-line title: its doubts, by label ("Flagged match" when none is named). */
 export function flagTitle(s: SpeciesMatch): string {
   const labels = (s.match_doubt_keys ?? []).map(matchLabel);
+  if (s.list_doubts === LIST_OTHER_COL) labels.push(`${matchLabel("mdd_other_col")} (MDD)`);
   if (!labels.length) labels.push(s.may_be_assessed?.length ? matchLabel("ne_candidate") : s.count_note === "flagged" ? matchLabel("f_synonyms_only") : "Flagged match");
   return `⚑ ${labels.join(" · ")}. Click for its Taxonomy tab.`;
 }

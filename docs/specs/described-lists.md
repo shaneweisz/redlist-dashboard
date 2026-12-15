@@ -162,14 +162,27 @@ CoL. These keys (`match=mdd_…`) and the sum's are one selection; the Catalogue
 of Life match card's applies as well.
 
 The Taxonomy tab says the same in labels, not sentences (one vocabulary with
-the panel and the filter chips, each label's meaning on hover). An assessed
-mammal's MDD column, between the Red List's and CoL's, names the MDD species
-its assessment matches and labels how ("An MDD synonym", "⚑ Another CoL
-species"), or, for one no MDD species is, what MDD makes of the name:
-"Subspecies of *X*", "Split into *X*, *Y*", "Nomen dubium", each name a link.
-An awaiting mammal's carries "⚑ Split from *X*" and "Extinct after 1500 CE".
-The Red List's taxonomic notes show in full, or their first three lines and
-More when longer.
+the panel and the filter chips, each label's meaning on hover), in one column.
+First the sources as rows, one each, with the fields that compare: Red List,
+the group's own list where it has one (MDD), Catalogue of Life; the name each
+holds it under, its labels in its source's row, and CoL's GBIF records at the
+right. An assessed mammal's MDD row names the MDD species its assessment
+matches and labels how ("An MDD synonym", "⚑ Another CoL species"; a plain
+same-name match needs no label), or what MDD makes of a name no MDD species
+is: "Subspecies of *X*", "Split into *X*, *Y*", "Nomen dubium", each name a
+link. An awaiting mammal's Red List row reads "Not assessed · ⚑ Split from
+*X*"; its MDD row may say "Extinct after 1500 CE"; its CoL row "Records
+counted for *X*". A CoL split of up to three species lists them in the CoL
+row. Then the evidence, each part only when it has something to say:
+synonyms, taxonomic notes (a long one cut to three lines, with More), GBIF
+records by CoL species (when they don't fit the row) and related CoL names
+(open, a long list cut to four, with Show all).
+
+The list's ⚑ (and the open species' Taxonomy tab ⚑) also marks the assessed
+mammals whose CoL link and MDD species' CoL match disagree, as the panel and
+the tab do: its GBIF count may be off. Lumps, extinct species and names that
+aren't an MDD species are MDD's view, not a doubt about the count, so they
+carry no ⚑.
 
 ## What this leaves
 

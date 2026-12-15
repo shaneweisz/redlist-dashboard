@@ -59,6 +59,9 @@ export const LIST_NE_CASES: { key: string; match: string | null; label: string; 
 ];
 
 /** Beside the cases: an MDD species split from an assessed one or extinct, and a match whose two links disagree. */
+/** list_doubts for an assessment whose CoL link and its list species' CoL match lead to different CoL species. */
+export const LIST_OTHER_COL = "different CoL species";
+
 export const LIST_SIGNALS: { key: string; label: string; hint: string; flag?: true }[] = [
   { key: "mdd_split_from", label: "Split from an assessed species",
     hint: "MDD holds it as a species apart from an assessed one, of which the Red List lists it as a synonym or it was first described as a subspecies: that assessment may cover it." },
@@ -87,7 +90,7 @@ export function listKeysOf(s: ListMatchFields): string[] {
   } else if (s.list_match) {
     const c = LIST_CASES.find((x) => x.match === s.list_match)?.key;
     if (c) keys.push(c);
-    if (s.list_doubts === "different CoL species") keys.push("mdd_other_col");
+    if (s.list_doubts === LIST_OTHER_COL) keys.push("mdd_other_col");
   }
   return keys;
 }

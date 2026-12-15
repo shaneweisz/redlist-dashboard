@@ -131,6 +131,13 @@ describe("the described-list match (lib/list-match.ts)", () => {
     expect(listKeysOf({ category: "NE", col_id: "C9" })).toEqual([]);
   });
 
+  it("flags an assessment whose CoL link and MDD species' CoL match disagree, and says so", () => {
+    expect(isFlagged(doubted)).toBe(true);
+    expect(flagTitle(doubted)).toContain("Another CoL species (MDD)");
+    expect(isFlagged(assessed)).toBe(false);
+    expect(isFlagged(unmatched)).toBe(false);
+  });
+
   it("keeps the MDD keys off the CoL card's", () => {
     expect(colKeysOf(doubted)).toEqual(["renamed"]);
   });
