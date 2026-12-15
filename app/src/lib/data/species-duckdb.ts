@@ -933,6 +933,8 @@ export interface SpeciesSynonyms {
   col_id: string | null;
   accepted_name: string | null;
   accepted_authorship: string | null;
+  /** A species of a group's own list (MDD): the list's authorship for it. */
+  list_authorship?: string | null;
 }
 
 // Synonyms (+ accepted name/authorship) for one species, for the detail panel's Taxonomy tab.
@@ -1209,6 +1211,19 @@ export async function getAssessedByGbifKeys(keys: readonly string[]): Promise<
 function yearOf(date: string | null): number | null {
   const y = date ? parseInt(date.slice(0, 4), 10) : NaN;
   return Number.isFinite(y) ? y : null;
+}
+
+/**
+ * A list species' authorship as its list gives it (MDD: "O. Thomas, 1902"),
+ * by row key. Only mammals have a list of their own matched this way, so only
+ * that group's file is read.
+ */
+export async function getListAuthorship(rowKey: string): Promise<string | null> {
+  const conn = await getConn();
+  const r = (await conn.runAndReadAll(
+    `SELECT authorship FROM read_parquet('${parquetUri("species/taxon_group=mammals/*.parquet")}') WHERE row_key = $k AND list = 'mdd' LIMIT 1`,
+    { k: rowKey })).getRowObjects();
+  return r.length ? (r[0].authorship as string) ?? null : null;
 }
 
 export async function getColRecord(col: string): Promise<SpeciesSynonyms> {

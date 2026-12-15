@@ -5,13 +5,13 @@ import COL_RELEASE from "@/config/col-release.json";
 import { assessedHere, checklistBankUrl, colKeysOf, matchHint, matchLabel, type NoteRecord } from "@/lib/gbif-match";
 import { HoverTooltip } from "@/components/redlist/tooltips";
 import { STATIC_TAG } from "@/components/dashboard/parts";
-import { dashboardHref } from "@/hooks/useFilterParams";
 import { type Species } from "@/lib/dashboard/values";
 import { type SynInfo } from "@/hooks/dashboard/types";
 import { loadTaxonomy } from "@/lib/species-lists/loader";
 import { TAXONOMY_FIELDS, type TaxonomyFields } from "@/lib/species-lists/format";
 import { mddList } from "@/config/described-lists";
 import { LIST_HINT, LIST_LABEL, listKeysOf } from "@/lib/list-match";
+import { SpeciesNameLink } from "@/components/dashboard/SpeciesNameLink";
 
 /**
  * The species' Taxonomy tab: the one account of its names and of how its GBIF
@@ -45,18 +45,25 @@ export function TaxonomyTab({ s, syn }: { s: Species; syn: SynInfo | undefined }
   const ne = s.category === "NE";
   // A mammal: the MDD species its assessment matches (or, awaiting, its own MDD record).
   const mdd = ne ? s.list === "mdd" : !!s.list_match;
-  // A Not Evaluated species' one record waits on the lookup for its authorship:
-  // shown together, not the name first and its author a second or two later.
-  // (Only a `col-` key is looked up: see useSpeciesList.)
-  const loading = tax === null || (ne && !s.match_records?.length && s.species_key.startsWith("col-") && !syn);
+  // A Not Evaluated species' records wait on the lookup for their authorship:
+  // shown together, not the names first and their authors a second or two later.
+  // (A `col-` or `mdd-` key is looked up: see useSpeciesList.)
+  const loading = tax === null || (ne && !syn && (s.species_key.startsWith("mdd-") || (!s.match_records?.length && s.species_key.startsWith("col-"))));
   const records = loading ? [] : colRecords(s, tax, syn);
   const counted = records.filter((r) => r.role !== "not");
   const h: Hover = { key: hover, set: setHover };
+  const labels = loading ? [] : [...redListLabels(s), ...(mdd ? mddLabels(s, tax) : []), ...colLabels(s)]
+    .sort((a, b) => Number(!!b.flag) - Number(!!a.flag));
   return (
-    <div className="p-4 text-sm space-y-5 max-w-3xl">
-      <div className="grid grid-cols-[minmax(5.5rem,auto)_1fr_auto] gap-x-4 gap-y-2.5 items-baseline">
+    <div className="p-4 text-sm space-y-4 max-w-3xl">
+      {labels.length > 0 && (
+        <div className="flex flex-wrap gap-1">
+          {labels.map((l) => <Tag key={l.key} flag={l.flag} hint={l.hint}>{l.body}</Tag>)}
+        </div>
+      )}
+      <div className="grid grid-cols-[minmax(5.5rem,auto)_1fr_auto] gap-x-4 gap-y-2 items-baseline">
         <RedListRow s={s} tax={tax} h={h} />
-        {mdd && <MddRow s={s} tax={tax} h={h} />}
+        {mdd && <MddRow s={s} tax={tax} syn={syn} h={h} loading={loading} />}
         <ColRow s={s} records={counted} h={h} loading={loading} />
       </div>
       <Evidence s={s} tax={tax} counted={counted} related={records.filter((r) => r.role === "not")} h={h} />
@@ -64,158 +71,176 @@ export function TaxonomyTab({ s, syn }: { s: Species; syn: SynInfo | undefined }
   );
 }
 
+/** A label at the top of the tab: what it says, ⚑ for a doubt, and its meaning on hover. */
+type Label = { key: string; flag?: boolean; hint?: string; body: React.ReactNode };
+
 /** A label, amber with ⚑ for a doubt, its meaning on hover. */
 function Tag({ flag, hint, children }: { flag?: boolean; hint?: string; children: React.ReactNode }) {
   const tag = <span tabIndex={0} className={`${flag ? FLAG_TAG : STATIC_TAG} cursor-help focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-400`}>{flag ? "⚑ " : ""}{children}</span>;
   return hint ? <HoverTooltip text={hint}>{tag}</HoverTooltip> : tag;
 }
 
-/** A source's row: its name (small caps), then what it holds, then a count at the right. */
-function SourceRow({ source, children, labels, count }: { source: string; children?: React.ReactNode; labels?: React.ReactNode[]; count?: React.ReactNode }) {
-  const tags = (labels ?? []).filter(Boolean);
+/** A source's row: its name (small caps), what it holds, and a count at the right. */
+function SourceRow({ source, children, count }: { source: string; children?: React.ReactNode; count?: React.ReactNode }) {
   return (
     <>
       <div className="text-xs uppercase tracking-wider text-zinc-400 whitespace-nowrap">{source}</div>
-      <div className="min-w-0 space-y-1">
-        {children && <div className="text-zinc-900 dark:text-zinc-100">{children}</div>}
-        {tags.length > 0 && <div className="flex flex-wrap gap-1">{tags.map((t, i) => <React.Fragment key={i}>{t}</React.Fragment>)}</div>}
-      </div>
+      <div className="min-w-0 text-zinc-900 dark:text-zinc-100">{children}</div>
       <div className="text-right tabular-nums whitespace-nowrap">{count}</div>
     </>
   );
 }
 
-/** Names as links that search the dashboard for each. */
-const searchLinks = (names: string[]) => names.map((n, i) => (
-  <span key={n}>{i > 0 ? ", " : ""}<a className={LINK} href={dashboardHref({ search: n })}><i>{n}</i></a></span>));
+/** Names, each opening its species' Taxonomy tab. */
+const nameLinks = (names: string[]) => names.map((n, i) => (
+  <span key={n}>{i > 0 ? ", " : ""}<SpeciesNameLink name={n} className={LINK} /></span>));
 
-/**
- * The Red List's row: the assessed name with its authority. A species awaiting
- * assessment has none, and labels instead the assessed species it may be or
- * be part of: MDD's split from one (⚑), a CoL candidate (⚑), or an assessed
- * species filed under it in CoL.
- */
-function RedListRow({ s, tax, h }: { s: Species; tax: Tax | null; h: Hover }) {
-  if (s.category === "NE") {
-    const may = s.may_be_assessed ?? [];
-    const labels: React.ReactNode[] = [];
-    if (may.length) labels.push(s.list === "mdd"
-      ? <Tag flag hint={LIST_HINT.get("mdd_split_from")}>Split from {searchLinks(may)}</Tag>
-      : <Tag flag hint="Its match to Catalogue of Life is in doubt: its records may be counted there instead.">May be {searchLinks(may)}</Tag>);
-    for (const { name, kind } of (s.assessed_here ?? []).map(assessedHere)) {
-      labels.push(kind === "part of"
-        ? <Tag hint="Part of this species in Catalogue of Life; only the records under its own name count for it.">Includes {searchLinks([name])}</Tag>
-        : <Tag hint="The assessed species has this name; its author citation points to another Catalogue of Life record.">Same name as {searchLinks([name])}</Tag>);
-    }
-    return <SourceRow source="Red List" labels={labels}><span className={MUTED}>Not assessed</span></SourceRow>;
-  }
-  const authority = tax?.redlist_authority ?? null;
-  const url = s.sis_taxon_id ? `https://www.iucnredlist.org/species/${s.sis_taxon_id}${s.assessment_id ? `/${s.assessment_id}` : ""}` : null;
-  const name = <><i>{s.scientific_name}</i>{authority ? <span className={MUTED}> {authority}</span> : null}</>;
-  return (
-    <SourceRow source="Red List">
-      <span {...hoverProps(h, s.scientific_name)}>
-        {url ? <a className={LINK} href={url} target="_blank" rel="noopener noreferrer">{name}</a> : name}
-      </span>
-    </SourceRow>
-  );
+/** A name with its authorship, lighting up with its namesakes, linked when there's somewhere to go. */
+function Name({ name, authorship, href, h }: { name: string; authorship?: string | null; href?: string | null; h: Hover }) {
+  const body = <><i>{name}</i>{authorship ? <span className={MUTED}> {authorship}</span> : null}</>;
+  return <span {...hoverProps(h, name)}>{href ? <a className={LINK} href={href} target="_blank" rel="noopener noreferrer">{body}</a> : body}</span>;
 }
 
 /**
- * The Mammal Diversity Database's row. For a mammal awaiting assessment: its
- * own record. For an assessed one: the MDD species its assessment matches and
- * how (lib/list-match.ts), or, when none does, what MDD makes of the name.
+ * The Red List's labels, for a species awaiting assessment: the assessed
+ * species it may be or be part of. MDD's split from one (⚑), a CoL candidate
+ * (⚑), or an assessed species filed under it in CoL.
  */
-function MddRow({ s, tax, h }: { s: Species; tax: Tax | null; h: Hover }) {
-  const list = mddList();
-  if (!list) return null;
-  const ne = s.category === "NE";
-  const id = ne ? s.list_id : tax?.list_id;
-  const nameOf = ne ? s.scientific_name : tax?.list_name;
-  const authorship = ne ? null : tax?.list_authorship;
-  const name = nameOf ? <><i>{nameOf}</i>{authorship ? <span className={MUTED}> {authorship}</span> : null}</> : null;
-  const labels: React.ReactNode[] = [];
-  if (ne) {
-    if (s.extinct) labels.push(<Tag hint={LIST_HINT.get("mdd_extinct")}>Extinct after 1500 CE</Tag>);
-  } else {
-    const note = tax?.list_note;
-    const related = (tax?.list_related ?? "").split(";").filter(Boolean);
-    for (const k of listKeysOf(s)) {
-      if (k === "mdd_none" && note) continue;
-      // A plain same-name match needs no label: the two names say it.
-      if (k === "mdd_same") continue;
-      labels.push(<Tag flag={k === "mdd_other_col"} hint={LIST_HINT.get(k)}>{LIST_LABEL.get(k)}</Tag>);
-    }
-    if (note === "subspecies of") labels.push(<Tag hint={LIST_NOTE_HINT[note]}>Subspecies of {searchLinks(related)}</Tag>);
-    if (note === "split into") labels.push(<Tag hint={LIST_NOTE_HINT[note]}>Split into {searchLinks(related)}</Tag>);
-    if (note === "nomen dubium") labels.push(<Tag hint={LIST_NOTE_HINT[note]}>Nomen dubium</Tag>);
+function redListLabels(s: Species): Label[] {
+  if (s.category !== "NE") return [];
+  const out: Label[] = [];
+  const may = s.may_be_assessed ?? [];
+  if (may.length) out.push(s.list === "mdd"
+    ? { key: "split-from", flag: true, hint: LIST_HINT.get("mdd_split_from"), body: <>Split from {nameLinks(may)} in MDD</> }
+    : { key: "may-be", flag: true, hint: "Its match to Catalogue of Life is in doubt: its records may be counted for that assessment instead.", body: <>May be the Red List&apos;s {nameLinks(may)}</> });
+  for (const { name, kind } of (s.assessed_here ?? []).map(assessedHere)) {
+    out.push(kind === "part of"
+      ? { key: `part-${name}`, hint: "Part of this species in Catalogue of Life; only the records under its own name count for it.", body: <>Includes the Red List&apos;s {nameLinks([name])} in CoL</> }
+      : { key: `same-${name}`, hint: "The assessed species has this name; its author citation points to another Catalogue of Life record.", body: <>Same name as the Red List&apos;s {nameLinks([name])}</> });
   }
-  return (
-    <SourceRow source={`MDD v${list.version}`} labels={labels}>
-      {name && <span {...hoverProps(h, nameOf!)}>
-        {id
-          ? <a className={LINK} href={`https://www.mammaldiversity.org/taxon/${encodeURIComponent(id)}/`} target="_blank" rel="noopener noreferrer">{name}</a>
-          : name}
-      </span>}
-      {!name && tax?.failed && <span className={MUTED}>Couldn&apos;t load the MDD record; reopen to try again.</span>}
-    </SourceRow>
-  );
+  return out;
+}
+
+/** An MDD match label as the tab says it, standing alone (the panel's sits under "matched to MDD"). */
+const MDD_TAB_LABEL: Record<string, string> = {
+  mdd_spelling: "Spelt differently in MDD",
+  mdd_rl_synonym: "A Red List synonym in MDD",
+  mdd_mdd_synonym: "An MDD synonym",
+  mdd_genus: "Different genus in MDD",
+  mdd_other_col: "MDD and CoL disagree",
+};
+
+/**
+ * MDD's labels. For an assessed mammal: how its assessment was matched (none
+ * for a plain same-name match: the two names say it), or what MDD makes of a
+ * name no MDD species is. For one awaiting assessment: extinct after 1500.
+ */
+function mddLabels(s: Species, tax: Tax | null): Label[] {
+  if (s.category === "NE") return s.extinct ? [{ key: "extinct", hint: LIST_HINT.get("mdd_extinct"), body: "Extinct after 1500 CE" }] : [];
+  const out: Label[] = [];
+  const note = tax?.list_note;
+  const related = (tax?.list_related ?? "").split(";").filter(Boolean);
+  for (const k of listKeysOf(s)) {
+    if (k === "mdd_same" || k === "mdd_none") continue;
+    out.push({ key: k, flag: k === "mdd_other_col", hint: LIST_HINT.get(k), body: MDD_TAB_LABEL[k] ?? LIST_LABEL.get(k) });
+  }
+  if (note === "subspecies of") out.push({ key: note, hint: LIST_NOTE_HINT[note], body: <>Subspecies of {nameLinks(related)} in MDD</> });
+  if (note === "split into") out.push({ key: note, hint: LIST_NOTE_HINT[note], body: <>Split into {nameLinks(related)} in MDD</> });
+  if (note === "nomen dubium") out.push({ key: note, hint: LIST_NOTE_HINT[note], body: "Nomen dubium in MDD" });
+  return out;
 }
 
 /** The CoL match's labels: its case unless a plain same-name match, and its doubts (⚑). */
-function colLabels(s: Species): React.ReactNode[] {
+function colLabels(s: Species): Label[] {
   if (s.category === "NE") return [];
   const all = colKeysOf(s);
   // "All records go to other species" says what "Counted for another assessment" does, flagged.
   const keys = all.filter((k) => k !== "same" && k !== "none" && k !== "split_off" && !k.startsWith("ne_")
     && !(k === "elsewhere" && all.includes("f_counts_nothing")));
-  return keys.map((k) => <Tag key={k} flag={k.startsWith("f_")} hint={matchHint(k) ?? undefined}>{matchLabel(k)}</Tag>);
+  return keys.map((k) => ({ key: `col-${k}`, flag: k.startsWith("f_"), hint: matchHint(k) ?? undefined, body: matchLabel(k) }));
+}
+
+/** The Red List's row: the assessed name with its authority, or that it isn't assessed. */
+function RedListRow({ s, tax, h }: { s: Species; tax: Tax | null; h: Hover }) {
+  if (s.category === "NE") return <SourceRow source="Red List"><span className={MUTED}>Not assessed</span></SourceRow>;
+  const url = s.sis_taxon_id ? `https://www.iucnredlist.org/species/${s.sis_taxon_id}${s.assessment_id ? `/${s.assessment_id}` : ""}` : null;
+  return <SourceRow source="Red List"><Name name={s.scientific_name} authorship={tax?.redlist_authority} href={url} h={h} /></SourceRow>;
+}
+
+/**
+ * The Mammal Diversity Database's row: for a mammal awaiting assessment, its
+ * own record; for an assessed one, the MDD species its assessment matches, or
+ * that none does. Each with its authorship as MDD gives it.
+ */
+function MddRow({ s, tax, syn, h, loading }: { s: Species; tax: Tax | null; syn: SynInfo | undefined; h: Hover; loading: boolean }) {
+  const list = mddList();
+  if (!list) return null;
+  const ne = s.category === "NE";
+  const id = ne ? s.list_id : tax?.list_id;
+  const nameOf = ne ? s.scientific_name : tax?.list_name;
+  const authorship = ne ? syn?.list_authorship : tax?.list_authorship;
+  const href = id ? `https://www.mammaldiversity.org/taxon/${encodeURIComponent(id)}/` : null;
+  return (
+    <SourceRow source={`MDD v${list.version}`}>
+      {loading ? <span className={MUTED}>Loading…</span>
+        : nameOf ? <Name name={nameOf} authorship={authorship} href={href} h={h} />
+        : tax?.failed ? <span className={MUTED}>Couldn&apos;t load the MDD record; reopen to try again.</span>
+        : <span className={MUTED}>No MDD species</span>}
+    </SourceRow>
+  );
 }
 
 /**
  * Catalogue of Life's row: the species the count is made of and the GBIF
- * records counted. One name: that name and its records, linked to GBIF.
- * Several: the match's labels and the total, the names in the evidence below.
+ * records counted. Up to three CoL species, each with its records; more, how
+ * many, the names in the evidence below.
  */
 function ColRow({ s, records, h, loading }: { s: Species; records: NoteRecord[]; h: Hover; loading: boolean }) {
   const source = `CoL ${COL_RELEASE.alias.replace(/^COL/, "")}`;
-  const labels = colLabels(s);
   if (loading && records.length === 0) return <SourceRow source={source}><span className={MUTED}>Loading…</span></SourceRow>;
   if (records.length === 0) {
     const countedFor = s.list_doubts?.startsWith(COUNTED_FOR) ? s.list_doubts.slice(COUNTED_FOR.length).split(";") : [];
     return (
-      <SourceRow source={source} labels={labels}>
+      <SourceRow source={source}>
         <span className={MUTED}>{s.match_records?.length ? "No records counted"
-          : countedFor.length ? <>Records counted for {searchLinks(countedFor)}</>
+          : countedFor.length ? <>Records counted for {nameLinks(countedFor)}</>
           : s.list ? "Not matched to a CoL species: no GBIF records counted"
           : "No CoL record has this name"}</span>
       </SourceRow>
     );
   }
-  const gbif = (r: NoteRecord, label: React.ReactNode) =>
-    <a className={LINK} href={`/api/gbif-link?key=${encodeURIComponent(r.id)}`} target="_blank" rel="noopener noreferrer" title="Its records on GBIF">{label} ↗</a>;
+  const groups = bySpecies(records);
+  const total = records.reduce((t, r) => t + (r.records ?? 0), 0);
   if (records.length === 1) {
     const r = records[0];
-    return (
-      <SourceRow source={source} labels={labels} count={gbif(r, r.records != null ? `${r.records.toLocaleString()} records` : "counted")}>
-        <RecordName r={r} h={h} />
-      </SourceRow>
-    );
+    return <SourceRow source={source} count={gbifLink(r, r.records != null ? `${r.records.toLocaleString()} records` : "counted")}><RecordName r={r} h={h} /></SourceRow>;
   }
-  const total = records.reduce((t, r) => t + (r.records ?? 0), 0);
   return (
-    <SourceRow source={source} labels={labels} count={`${total.toLocaleString()} records`}>
-      {fitsInRow(records)
-        ? <div className="space-y-0.5">{records.map((r) => (
-            <div key={r.id}><RecordName r={r} h={h} /> <span className={`${MUTED} tabular-nums whitespace-nowrap`}>· {gbif(r, r.records != null ? r.records.toLocaleString() : "counted")}</span></div>))}</div>
-        : <span className={MUTED}>{bySpecies(records).length} CoL species counted, below</span>}
+    <SourceRow source={source} count={`${total.toLocaleString()} records`}>
+      {groups.length <= 3
+        ? <div className="space-y-0.5">{groups.map((g) => {
+            // The species itself as a record, when it is one of the counted names: its link and authorship.
+            const own = g.records.find((r) => r.name === g.species);
+            return (
+              <div key={g.species}>
+                {own ? <RecordName r={own} h={h} /> : <Name name={g.species} h={h} />}
+                <span className={`${MUTED} tabular-nums whitespace-nowrap`}> · {own && g.records.length === 1 ? gbifLink(own, g.total.toLocaleString()) : g.total.toLocaleString()}</span>
+              </div>
+            );
+          })}</div>
+        : <span className={MUTED}>{groups.length} CoL species</span>}
     </SourceRow>
   );
 }
 
-/** Counted records the CoL row lists itself: a few, each a species of its own (no names filed under another). */
-function fitsInRow(records: NoteRecord[]): boolean {
-  return records.length <= 3 && records.every((r) => !r.species || r.species === r.name);
+/** A record's GBIF count, linked to its records on GBIF. */
+const gbifLink = (r: NoteRecord, label: React.ReactNode) =>
+  <a className={LINK} href={`/api/gbif-link?key=${encodeURIComponent(r.id)}`} target="_blank" rel="noopener noreferrer" title="Its records on GBIF">{label} ↗</a>;
+
+/** The counted records need a breakdown below the CoL row: names other than the species themselves, or too many species for the row. */
+function needsBreakdown(records: NoteRecord[]): boolean {
+  const groups = bySpecies(records);
+  return groups.length > 3 || groups.some((g) => g.records.length > 1 || g.records[0].name !== g.species);
 }
 
 /** The evidence under the sources, one labelled part each, only those with something to say. */
@@ -226,7 +251,7 @@ function Evidence({ s, tax, counted, related, h }: { s: Species; tax: Tax | null
   const splitOff = s.col_revision?.splitInto ?? [];
   const parts: [string, React.ReactNode][] = [];
   if (!ne && tax?.failed) parts.push(["Red List", <span key="f" className={MUTED}>Couldn&apos;t load the synonyms and notes; reopen to try again.</span>]);
-  if (!ne && synonyms.length) parts.push(["Synonyms", (
+  if (!ne && synonyms.length) parts.push(["Red List synonyms", (
     <React.Fragment key="s">
     <ul className="space-y-0.5">
       {synonyms.map((x) => (
@@ -237,11 +262,10 @@ function Evidence({ s, tax, counted, related, h }: { s: Species; tax: Tax | null
     </ul>
     </React.Fragment>
   )]);
-  if (!ne && notes) parts.push(["Taxonomic notes", <Notes key="n" text={notes} />]);
-  if (counted.length > 1 && !fitsInRow(counted)) parts.push(["GBIF records", (
+  if (!ne && notes) parts.push(["Red List taxonomic notes", <Notes key="n" text={notes} />]);
+  if (counted.length > 1 && needsBreakdown(counted)) parts.push(["GBIF records by name", (
     <React.Fragment key="g">
     <table className="w-full text-sm">
-      <thead><tr className={SUB}><th className="text-left font-normal pb-1">By the CoL species GBIF files them under</th><th /></tr></thead>
       {bySpecies(counted).map((g) => (
         <tbody key={g.species} className="border-t border-zinc-100 dark:border-zinc-800 first-of-type:border-0"><GroupRows g={g} h={h} counts /></tbody>
       ))}

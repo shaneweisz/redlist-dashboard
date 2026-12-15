@@ -307,9 +307,10 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
     // from a ⚑ or a link needn't be on it, and then nothing was ever asked.
     const key = selectedSpeciesKey;
     if (key == null || synonymsBySpecies[key]) return;
-    // An assessed row carries everything the tab shows; only a Not Evaluated one asks, for its CoL authorship.
-    if (!key.startsWith("col-")) return;
-    const qs = `col=${encodeURIComponent(key.slice(4))}`;
+    // An assessed row carries everything the tab shows; only a Not Evaluated one asks, for its
+    // CoL authorship, and (a mammal's, cheap: one group's file) its authorship as MDD gives it.
+    if (!key.startsWith("col-") && !key.startsWith("mdd-")) return;
+    const qs = [key.startsWith("col-") ? `col=${encodeURIComponent(key.slice(4))}` : "", `row=${encodeURIComponent(key)}`].filter(Boolean).join("&");
     let aborted = false;
     const failed: SynInfo = { col_id: null, accepted_name: null, accepted_authorship: null, failed: true };
     (async () => {

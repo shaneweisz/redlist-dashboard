@@ -163,20 +163,23 @@ of Life match card's applies as well.
 
 The Taxonomy tab says the same in labels, not sentences (one vocabulary with
 the panel and the filter chips, each label's meaning on hover), in one column.
-First the sources as rows, one each, with the fields that compare: Red List,
-the group's own list where it has one (MDD), Catalogue of Life; the name each
-holds it under, its labels in its source's row, and CoL's GBIF records at the
-right. An assessed mammal's MDD row names the MDD species its assessment
-matches and labels how ("An MDD synonym", "⚑ Another CoL species"; a plain
-same-name match needs no label), or what MDD makes of a name no MDD species
-is: "Subspecies of *X*", "Split into *X*, *Y*", "Nomen dubium", each name a
-link. An awaiting mammal's Red List row reads "Not assessed · ⚑ Split from
-*X*"; its MDD row may say "Extinct after 1500 CE"; its CoL row "Records
-counted for *X*". A CoL split of up to three species lists them in the CoL
-row. Then the evidence, each part only when it has something to say:
-synonyms, taxonomic notes (a long one cut to three lines, with More), GBIF
-records by CoL species (when they don't fit the row) and related CoL names
-(open, a long list cut to four, with Show all).
+First the labels, ⚑ doubts first, each naming its source ("Lumped in CoL",
+"Subspecies of *X* in MDD", "⚑ Split from *X* in MDD", "⚑ MDD and CoL
+disagree"; a plain same-name match needs none). Then the sources as rows,
+one each, with the fields that compare: Red List, the group's own list where
+it has one (MDD), Catalogue of Life; the name each holds it under with its
+authorship (MDD's for an awaiting mammal from the tab's lookup,
+`/api/redlist/synonyms?row=`), and CoL's GBIF records at the right. The CoL
+row names up to three CoL species, each with its records. Then the evidence,
+each part only when it has something to say: Red List synonyms, Red List
+taxonomic notes (a long one cut to three lines, with More), GBIF records by
+name (when the counted names aren't just the species in the row) and related
+CoL names (open, a long list cut to four, with Show all).
+
+A species named only as text (split from *X*, subspecies of *X*) links to it:
+the name is looked up as the header search does (`SpeciesNameLink`, on hover
+or click) and opens that species at its Taxonomy tab; a name the dashboard
+doesn't have stays text.
 
 The list's ⚑ (and the open species' Taxonomy tab ⚑) also marks the assessed
 mammals whose CoL link and MDD species' CoL match disagree, as the panel and
