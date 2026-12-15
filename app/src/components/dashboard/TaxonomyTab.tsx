@@ -298,18 +298,8 @@ function NeNotes({ s, flagged }: { s: Species; flagged: boolean }) {
   const here = (s.assessed_here ?? []).map(assessedHere);
   const sp = (n: string) => <a className={LINK} href={dashboardHref({ search: n })}><i>{n}</i></a>;
   const names = may.map((n, i) => <span key={n}>{i > 0 ? ", " : ""}{sp(n)}</span>);
-  if (s.list === "mdd") {
-    const countedFor = s.list_doubts?.startsWith(COUNTED_FOR) ? s.list_doubts.slice(COUNTED_FOR.length).split(";") : [];
-    // Split from and extinct are labels in the MDD column; here only whose records its CoL species' are.
-    if (!countedFor.length) return null;
-    return (
-      <div className="space-y-1 text-zinc-700 dark:text-zinc-300">
-        {countedFor.length > 0 && (
-          <p>Its Catalogue of Life species is counted whole for the Red List&apos;s {countedFor.map((n, i) => <span key={n}>{i > 0 ? ", " : ""}{sp(n)}</span>)}, so its GBIF records are counted there.</p>
-        )}
-      </div>
-    );
-  }
+  // An MDD species: split from and extinct are labels in the MDD column, whose records its CoL species' are a line in CoL's.
+  if (s.list === "mdd") return null;
   if (!may.length && !here.length) return null;
   return (
     <div className="space-y-1 text-zinc-700 dark:text-zinc-300">
@@ -379,7 +369,8 @@ function ColSection({ s, records, h, loading }: { s: Species; records: NoteRecor
       <div className={HEADING}>Catalogue of Life ({COL_RELEASE.alias})</div>
       {/* A record may still be on its way (the taxonomy file, a Not Evaluated species' lookup). */}
       {records.length === 0 && loading ? <div className={MUTED}>Loading…</div> : records.length === 0 ? <div className={MUTED}>{s.match_records?.length ? "No records counted."
-        : s.list_doubts?.startsWith(COUNTED_FOR) ? "Its record is counted for the assessed species above."
+        : s.list_doubts?.startsWith(COUNTED_FOR) ? <>Records counted for {s.list_doubts.slice(COUNTED_FOR.length).split(";").map((n, i) => (
+            <span key={n}>{i > 0 ? ", " : ""}<a className={LINK} href={dashboardHref({ search: n })}><i>{n}</i></a></span>))}</>
         : s.list ? "Not matched to a Catalogue of Life species, so no GBIF records are counted for it."
         : "No Catalogue of Life record has this name."}</div> : (
         <table className="w-full text-sm">

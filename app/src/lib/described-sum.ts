@@ -42,7 +42,7 @@ export const DESCRIBED_TERMS = [
     hint: "The list splits an assessed species into several, each counted whole by the assessment. Each species after the first adds to the count." },
 ] as const;
 
-export const DESCRIBED_LABEL = new Map<string, string>(DESCRIBED_TERMS.map((t) => [t.key, t.label("the list")]));
+export const DESCRIBED_LABEL = new Map<string, string>(DESCRIBED_TERMS.map((t) => [t.key, t.label("its list")]));
 export const DESCRIBED_HINT = new Map<string, string>(DESCRIBED_TERMS.map((t) => [t.key, t.hint]));
 
 /** An assessed species' keys among the terms (none for one that counts one species, the common case). */

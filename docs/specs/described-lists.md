@@ -127,7 +127,7 @@ column's source toggle is IUCN (Table 1a's figures) | Checklists (these
 lists). The Awaiting count's note says which list it is counted by. The Source
 checklist card names an MDD species' list as its checklist. An MDD species'
 Taxonomy tab shows its MDD record (linked to its MDD page) beside CoL's, and
-labels what it is split from and says whose records its CoL species' are.
+labels what it is split from; its CoL column names the assessed species its records are counted for.
 
 The number can be checked. Under the taxon header's two counts, closed until
 opened, "N described species, by <list>" (`lib/described-sum.ts`) builds
