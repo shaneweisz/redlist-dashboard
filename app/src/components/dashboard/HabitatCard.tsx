@@ -4,14 +4,13 @@ import React from "react";
 import { ChartPager, chartControlClass, CHART_MENU_PANEL_CLASS } from "@/components/redlist/chart-controls";
 import { type DrilldownBarDatum } from "@/hooks/dashboard/types";
 import { HABITAT_CATEGORIES } from "@/lib/habitat-classification";
-import { parseHabitatEntries } from "@/lib/habitat-filter";
 
 import {
   HABITAT_IMPORTANCE_OPTIONS, HABITAT_SEASON_OPTIONS, HABITAT_SUITABILITY_OPTIONS,
 } from "@/lib/dashboard/values";
 import { Spinner } from "@/components/dashboard/parts";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
-import { renderInlineDrilldown, renderSpeciesCodeList } from "@/components/dashboard/drilldown";
+import { renderInlineDrilldown } from "@/components/dashboard/drilldown";
 
 // Habitat card — same bar-chart + 2-level drill-down pattern as threatsCard
 // above (18 top-level categories is a similar scale to threats' 12, so a bar
@@ -27,11 +26,11 @@ export function HabitatCard() {
     habitatBreadthMenuRef, habitatCounts, habitatImportanceActive, habitatImportanceMenuOpen,
     habitatImportanceMenuRef, habitatPage, habitatSeasonMenuOpen, habitatSeasonMenuRef,
     habitatSeasonsActive, habitatSuitabilityActive, habitatSuitabilityMenuOpen, habitatSuitabilityMenuRef,
-    habitatTotal, hoverEnter, hoverLeave, isSingleSpecies, matchHabitat, selectedHabitat,
+    habitatTotal, hoverEnter, hoverLeave, matchHabitat, selectedHabitat,
     selectedHabitatImportance, selectedHabitatSeasons, selectedHabitatSuitability, setExpandedHabitat,
     setHabitatBreadth, setHabitatBreadthMenuOpen, setHabitatImportanceMenuOpen, setHabitatPage,
     setHabitatSeasonMenuOpen, setHabitatSuitabilityMenuOpen, setSelectedHabitat,
-    setSelectedHabitatImportance, setSelectedHabitatSeasons, setSelectedHabitatSuitability, singleSpecies,
+    setSelectedHabitatImportance, setSelectedHabitatSeasons, setSelectedHabitatSuitability,
   } = useDashboard();
   const habitatLabelToCode = new Map(HABITAT_CATEGORIES.map(c => [c.label, c.code]));
   // Bar label: count + share of species with habitat data (see habitatTotal).
@@ -85,7 +84,6 @@ export function HabitatCard() {
     <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3 flex flex-col">
       <div className="flex items-center justify-between mb-1 min-h-[24px] flex-wrap gap-1">
         <span className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Habitat</span>
-        {!isSingleSpecies && (
         <div className="flex items-center flex-wrap gap-1 justify-end">
           {/* Breadth — single-select Specialist/Generalist dropdown, replacing
               a plain "Specialists" toggle so the (exactly 1)/(2+) split is
@@ -242,12 +240,9 @@ export function HabitatCard() {
             )}
           </div>
         </div>
-        )}
       </div>
       {loading ? (
         <div style={{ height: 200 }} className="flex items-center justify-center"><Spinner /></div>
-      ) : isSingleSpecies && singleSpecies ? (
-        renderSpeciesCodeList(HABITAT_CATEGORIES, parseHabitatEntries(singleSpecies.habitat_codes).map(e => e.code), "No habitats coded")
       ) : habitatBarData.length > 0 ? (
         <>
           {renderInlineDrilldown(

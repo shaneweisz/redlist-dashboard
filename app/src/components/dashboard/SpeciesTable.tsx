@@ -24,7 +24,7 @@ export function SpeciesTable() {
     PAGE_SIZE, currentPage,
     gbifRecordMode, handleSearch, handleSort, isNewAssessments, paginatedSpecies, rowsChoice, setFitRows,
     searchFilter, setCurrentPage, setGbifRecordMode, setPageSize,
-    singleSpeciesPreview, sortDirection, sortDirection2,
+    sortDirection, sortDirection2,
     sortField, sortField2, speciesLoading, totalFiltered, totalPages,
   } = useDashboard();
   // Handle sort toggle
@@ -105,7 +105,7 @@ export function SpeciesTable() {
       {scroll && moreRight && (
         <div aria-hidden className="pointer-events-none absolute right-0 top-0 bottom-0 z-30 w-6 bg-gradient-to-l from-white/90 dark:from-zinc-900/90 to-transparent" />
       )}
-      <div ref={scrollRef} data-species-scroll className={`flex-1 min-h-0 overflow-y-auto ${scroll ? "overflow-x-auto" : ""} transition-opacity duration-150 ${speciesLoading && !singleSpeciesPreview ? "opacity-50" : ""}`}>
+      <div ref={scrollRef} data-species-scroll className={`flex-1 min-h-0 overflow-y-auto ${scroll ? "overflow-x-auto" : ""} transition-opacity duration-150 ${speciesLoading ? "opacity-50" : ""}`}>
         {/* The table stays up while a list loads: its heading holds the
             name filter, which must keep its focus. */}
           <table className={`${scroll ? "" : "w-full"} table-fixed text-sm`} style={scroll ? { width: `${tableRem}rem`, minWidth: "100%" } : undefined}>
@@ -162,7 +162,7 @@ export function SpeciesTable() {
             </thead>
             <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
               {!textPending && !snippetsPending && paginatedSpecies.map((s) => <SpeciesRow key={s.species_key} s={s} />)}
-              {(chartsLoading || snippetsPending) && !(singleSpeciesPreview && !textPending) && (
+              {(chartsLoading || snippetsPending) && (
                 <tr><td colSpan={columns} className="py-12"><span className="flex justify-center"><Spinner className="h-6 w-6" /></span></td></tr>
               )}
               {totalFiltered === 0 && !speciesLoading && !textPending && (

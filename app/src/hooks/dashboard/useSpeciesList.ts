@@ -23,16 +23,15 @@ import type { ChartDataState } from "@/hooks/dashboard/useChartData";
 export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesState & TriageDataState & ChartDataState) {
   const {
     PAGE_SIZE, assessmentHistory, assessmentScope, cache, currentPage,
-    filterKey, getSpeciesAssessors, getSpeciesContributors, getSpeciesFacilitators,
-    getSpeciesInstitutions, getSpeciesReviewers,
+    filterKey,
     isNewAssessments,
     matchesDescribedYearFilter, matchesFilters, pageSize, panesActive,
     priorityBox,
     selectedSpeciesKey, selectedSubgroups,
     selectedTaxa, setAssessmentHistory, setCurrentPage, setSelectedCountries,
     setSelectedSpeciesKey, setSort, setSort2, setSynonymsBySpecies, setTriageSelection,
-    singleSpeciesPreview, sortDirection, sortDirection2, sortField, sortField2,
-    speciesApiUrl, synonymsBySpecies, taxaFilteredSpecies, urlSpecies,
+    searchedSpeciesRow, sortDirection, sortDirection2, sortField, sortField2,
+    speciesApiUrl, synonymsBySpecies, taxaFilteredSpecies,
     urlSpeciesHandledRef, error, resolvePhoto, speciesListFetched, assessmentText,
   } = input;
   // ── Client-side filtering and sorting ──────────────────────────────
@@ -118,16 +117,7 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
     [sortedSpecies, currentPage, PAGE_SIZE]
   );
 
-  // Include single-species preview at the top of the page when bulk data hasn't loaded yet
-  const paginatedSpecies = useMemo(() => {
-    if (!singleSpeciesPreview) return paginatedSpeciesBase;
-    // De-dupe by row key — a searched species and its loaded list row now carry the
-    // same one, so the preview collapses into the row instead of doubling it.
-    if (paginatedSpeciesBase.some(s => s.species_key === singleSpeciesPreview.species_key)) {
-      return paginatedSpeciesBase;
-    }
-    return [singleSpeciesPreview, ...paginatedSpeciesBase];
-  }, [paginatedSpeciesBase, singleSpeciesPreview]);
+  const paginatedSpecies = paginatedSpeciesBase;
 
   // The page's rows for the per-row data effects below (thumbnails, criteria,
   // history, synonyms), changing identity only when the page shows different
@@ -141,14 +131,19 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
   const pageRows = useMemo(() => paginatedSpecies, [pageRowsKey]); // eslint-disable-line react-hooks/exhaustive-deps -- keyed on the rows' keys, see above
 
 
-  // ── Single species mode: show info card instead of charts ──────────
-  // Only activate when arrived via the main search bar (which sets the
-  // `species` URL param). Filters that incidentally narrow results to one
-  // species should keep showing the regular charts view: a triage selection
-  // of one dot (⌘-clicked) too, which also opens that species.
-  const isSingleSpecies = filteredSpecies.length === 1 && urlSpecies != null && !priorityBox;
-  const singleSpecies = isSingleSpecies ? filteredSpecies[0] : null;
-  const showPriority = !isNewAssessments && !(isSingleSpecies && singleSpecies);
+  // The charts always describe the group, a searched species included: it
+  // opens in its own pane beside them (issue #722).
+  const showPriority = !isNewAssessments;
+
+  /** A species by row key: from the list, else the species picked in the
+   *  search while its group's list is still loading. */
+  const findSpecies = useCallback(
+    (key: string) =>
+      paginatedSpecies.find((p) => p.species_key === key) ??
+      sortedSpecies.find((p) => p.species_key === key) ??
+      (searchedSpeciesRow?.species_key === key ? searchedSpeciesRow : undefined),
+    [paginatedSpecies, sortedSpecies, searchedSpeciesRow],
+  );
 
   // Clicking a dot on the triage scatter opens that species in the table and
   // scrolls to it: turn to the page it is on, then scroll once the row renders.
@@ -181,11 +176,6 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
     row.scrollIntoView({ behavior: "smooth", block: "start" });
     setScrollToSpecies(null);
   }, [scrollToSpecies, sortedSpecies, pageSize, currentPage, setCurrentPage, panesActive]);
-  const singleSpeciesAssessors = useMemo(() => singleSpecies ? getSpeciesAssessors(singleSpecies) : [], [singleSpecies, getSpeciesAssessors]);
-  const singleSpeciesReviewers = useMemo(() => singleSpecies ? getSpeciesReviewers(singleSpecies) : [], [singleSpecies, getSpeciesReviewers]);
-  const singleSpeciesFacilitators = useMemo(() => singleSpecies ? getSpeciesFacilitators(singleSpecies) : [], [singleSpecies, getSpeciesFacilitators]);
-  const singleSpeciesContributors = useMemo(() => singleSpecies ? getSpeciesContributors(singleSpecies) : [], [singleSpecies, getSpeciesContributors]);
-  const singleSpeciesInstitutions = useMemo(() => singleSpecies ? getSpeciesInstitutions(singleSpecies) : [], [singleSpecies, getSpeciesInstitutions]);
 
   // Helper to get country display name
   const getCountryName = (code: string) => placeName(code, ALPHA2_TO_NAME);
@@ -260,27 +250,34 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
   // Auto-navigate to the page containing the URL-selected species
   useEffect(() => {
     if (urlSpeciesHandledRef.current || selectedSpeciesKey == null || sortedSpecies.length === 0) return;
-    // While the species is shown from a search result, ahead of its list,
-    // the list is that one row: its page there is not its page in the list.
-    if (singleSpeciesPreview) return;
     const idx = sortedSpecies.findIndex(s => s.species_key === selectedSpeciesKey);
     if (idx >= 0) {
       const page = Math.floor(idx / PAGE_SIZE) + 1;
       setCurrentPage(page);
       urlSpeciesHandledRef.current = true;
     }
-  }, [sortedSpecies, selectedSpeciesKey, isNewAssessments, PAGE_SIZE, setCurrentPage, urlSpeciesHandledRef, singleSpeciesPreview]);
+  }, [sortedSpecies, selectedSpeciesKey, isNewAssessments, PAGE_SIZE, setCurrentPage, urlSpeciesHandledRef]);
 
-  const speciesDetails = useSpeciesRowDetails(pageRows, selectedSpeciesKey);
+  // The details (photo, GBIF link…), text snippets and assessment history are
+  // fetched for the page's rows, and for the species picked in the search
+  // while its group's list loads: it is open in its pane though no row shows
+  // it yet.
+  const detailRows = useMemo(
+    () => searchedSpeciesRow && !pageRows.some((s) => s.species_key === searchedSpeciesRow.species_key)
+      ? [...pageRows, searchedSpeciesRow]
+      : pageRows,
+    [pageRows, searchedSpeciesRow],
+  );
+  const speciesDetails = useSpeciesRowDetails(detailRows, selectedSpeciesKey);
   // The sentence each row matched the Assessment text filter with.
-  const { snippets: textSnippets, pending: snippetsPending } = useTextSnippets(pageRows, assessmentText);
+  const { snippets: textSnippets, pending: snippetsPending } = useTextSnippets(detailRows, assessmentText);
 
   // Lazily fetch the full assessment history for the open species (the list
   // carries only the latest assessors/reviewers/facilitators; the history array is
   // fetched here on demand for the Red List Assessments tab).
   useEffect(() => {
     if (!selectedSpeciesKey) return;
-    const s = pageRows.find((sp) => sp.species_key === selectedSpeciesKey);
+    const s = detailRows.find((sp) => sp.species_key === selectedSpeciesKey);
     const sis = s?.sis_taxon_id;
     if (!s || s.category === "NE" || !sis || assessmentHistory[sis]) return;
     let aborted = false;
@@ -296,7 +293,7 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
       }
     })();
     return () => { aborted = true; };
-  }, [selectedSpeciesKey, pageRows, assessmentHistory, assessmentScope, setAssessmentHistory]);
+  }, [selectedSpeciesKey, detailRows, assessmentHistory, assessmentScope, setAssessmentHistory]);
 
   // Fetch the Taxonomy tab's lookup as soon as a species opens, not when the tab
   // does: it takes a second or two, and the tab holds its CoL record back until
@@ -324,9 +321,8 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
 
   return {
     sortedSpecies, neTruncation, neTooLarge, resolveTaxonPhoto, totalFiltered, totalPages, paginatedSpecies,
-    isSingleSpecies, singleSpecies, showPriority,
-    openSpeciesFromScatter, singleSpeciesAssessors, singleSpeciesReviewers, singleSpeciesFacilitators,
-    singleSpeciesContributors, singleSpeciesInstitutions, getCountryName, handleCountrySelect, handleSort,
+    showPriority, findSpecies,
+    openSpeciesFromScatter, getCountryName, handleCountrySelect, handleSort,
     speciesDetails, textSnippets, snippetsPending,
   };
 }

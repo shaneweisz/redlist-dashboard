@@ -2,18 +2,12 @@
 
 import React from "react";
 import { gbifKeyParts, gbifBucket, gbifMetricValue } from "@/lib/gbif-records";
-import { countNoteText } from "@/lib/count-note";
-import { DATA_VERSIONS } from "@/lib/data/data-versions";
-import TaxaIcon from "@/components/TaxaIcon";
-import PhotoCredit from "@/components/PhotoCredit";
-import { CATEGORY_COLORS } from "@/config/taxa";
 import ReviewerChart from "@/components/redlist/ReviewerChart";
 import { CHART_SELECT_CLASS, ChartPager, chartControlClass } from "@/components/redlist/chart-controls";
 import { isOutdated, outdatedCutoffDate } from "@/lib/outdated";
 
 import { HoverTooltip } from "@/components/redlist/tooltips";
-import { MatchFlag } from "@/components/redlist/MatchFlag";
-import { THREATENED_SET, formatSingleGbif, formatTimeSince, type Species } from "@/lib/dashboard/values";
+import { THREATENED_SET, type Species } from "@/lib/dashboard/values";
 import { COMPACT_ROW, FilterBarChart, GbifChartControls, Spinner, YearBarChart } from "@/components/dashboard/parts";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { CountryMapCard, gbifSnapshotInfo } from "@/components/dashboard/CountryMapCard";
@@ -35,70 +29,16 @@ export function FilterCharts({ rows = false }: { rows?: boolean } = {}) {
     describedYearData, gbifChartKey, gbifChartSelectedItems, gbifObsData, handleAssessmentYearClick,
     handleCategoryClick, handleDescribedYearClick, handleObsClick, handleOutdatedClick,
     handleThreatenedClick, handleYearClick, hoverEnter, hoverLeave, isNewAssessments, isOutdatedSelected,
-    isSingleSpecies, isThreatenedSelected, makeAssessorClick, makeAssessorToggle, makeRangeSelect,
+    isThreatenedSelected, makeAssessorClick, makeAssessorToggle, makeRangeSelect,
     matchesAssessmentYearFilter, matchesYearRangeFilter, 
     paginatedAssessmentYearsData, rangeSelectAssessmentYears, rangeSelectCategories,
     rangeSelectDescribedYears, rangeSelectObsRanges, rangeSelectYearRanges, selectedCategories,
-    selectedDescribedYears, setAssessorReviewerMode, setGbifChartKey, setSelectedSpeciesKey,
-    setYearsChartMode, setYearsPage, showNewCounts, singleSpecies, singleSpeciesAssessors,
-    singleSpeciesContributors, singleSpeciesFacilitators, singleSpeciesInstitutions, singleSpeciesReviewers,
-    speciesDetails, speciesLoading, urlSpecies,
+    selectedDescribedYears, setAssessorReviewerMode, setGbifChartKey,
+    setYearsChartMode, setYearsPage, showNewCounts,
     yearRangeSelectedItems, yearsChartMode, yearsGlobalMax, yearsPage, yearsTotalPages,
   } = useDashboard();
   return (
     <>
-    {/* Single species header — skeleton while loading */}
-    {!isSingleSpecies && urlSpecies != null && speciesLoading && (
-      <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl px-5 py-4 flex items-center gap-4 animate-pulse">
-        <div className="w-24 h-24 bg-zinc-200 dark:bg-zinc-700 rounded flex-shrink-0" />
-        <div className="min-w-0 flex-1 space-y-2">
-          <div className="h-5 bg-zinc-200 dark:bg-zinc-700 rounded w-48" />
-          <div className="h-4 bg-zinc-200 dark:bg-zinc-700 rounded w-32" />
-        </div>
-      </div>
-    )}
-    {/* Single species header */}
-    {isSingleSpecies && singleSpecies && (() => {
-      const details = speciesDetails[singleSpecies.species_key];
-      return (
-        <div
-          className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl px-5 py-4 flex items-center gap-4"
-        >
-          {details?.inatDefaultImage === undefined ? (
-            <div className="w-24 h-24 bg-zinc-100 dark:bg-zinc-800 rounded flex-shrink-0 flex items-center justify-center">
-              <span className="inline-block animate-spin h-5 w-5 border-2 border-zinc-400 border-t-transparent rounded-full" />
-            </div>
-          ) : details?.inatDefaultImage?.squareUrl ? (
-            <PhotoCredit
-              credit={details.inatDefaultImage.attribution}
-              className="flex-shrink-0"
-              expandSrc={details.inatDefaultImage.mediumUrl || details.inatDefaultImage.squareUrl}
-            >
-              <img
-                src={details.inatDefaultImage.mediumUrl || details.inatDefaultImage.squareUrl}
-                alt=""
-                className="block w-24 h-24 object-cover rounded hover:ring-2 hover:ring-red-400"
-              />
-            </PhotoCredit>
-          ) : (
-            <div className="w-24 h-24 bg-zinc-100 dark:bg-zinc-800 rounded flex items-center justify-center text-zinc-400 flex-shrink-0">
-              <TaxaIcon taxonId={singleSpecies.taxon_id || "all"} size={40} />
-            </div>
-          )}
-          <div className="min-w-0">
-            <div className="italic font-semibold text-zinc-900 dark:text-zinc-100 text-lg">
-              {singleSpecies.scientific_name}
-            </div>
-            {singleSpecies.common_name && (
-              <div className="text-zinc-500 dark:text-zinc-400 text-sm">
-                {singleSpecies.common_name}
-              </div>
-            )}
-          </div>
-        </div>
-      );
-    })()}
-
     {/* Charts row 1: bar charts (new-assessments mode only shows GBIF Observations) */}
     {!isNewAssessments && (
     <div className={`grid grid-cols-1 gap-2 ${rows ? COMPACT_ROW[3] : ""}`}>
@@ -106,7 +46,6 @@ export function FilterCharts({ rows = false }: { rows?: boolean } = {}) {
       <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3 flex flex-col">
         <div className="flex items-center justify-between mb-1">
           <span className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Conservation Status</span>
-          {!(isSingleSpecies && singleSpecies) && (
             <button
               type="button"
               onClick={handleThreatenedClick}
@@ -118,22 +57,10 @@ export function FilterCharts({ rows = false }: { rows?: boolean } = {}) {
             >
               Threatened
             </button>
-          )}
         </div>
         <div className="flex-1 min-h-[150px] flex items-center justify-center">
           {chartsLoading ? (
             <Spinner />
-          ) : isSingleSpecies && singleSpecies ? (
-            <span
-              className="px-5 py-2.5 text-2xl font-bold rounded text-center"
-              style={{
-                backgroundColor: (CATEGORY_COLORS[singleSpecies.category] || "#999") + "20",
-                color: singleSpecies.category === "EX" || singleSpecies.category === "EW" ? "#fff" : CATEGORY_COLORS[singleSpecies.category] || "#999",
-                ...(singleSpecies.category === "EX" || singleSpecies.category === "EW" ? { backgroundColor: CATEGORY_COLORS[singleSpecies.category] } : {}),
-              }}
-            >
-              {{ EX: "Extinct", EW: "Extinct in the Wild", CR: "Critically Endangered", EN: "Endangered", VU: "Vulnerable", NT: "Near Threatened", LC: "Least Concern", DD: "Data Deficient", NE: "Not Evaluated" }[singleSpecies.category] || singleSpecies.category}
-            </span>
           ) : categoryDataWithPercent.length > 0 ? (
             <FilterBarChart
               data={categoryDataWithPercent}
@@ -173,7 +100,7 @@ export function FilterCharts({ rows = false }: { rows?: boolean } = {}) {
             {/* Outdated shortcut: filter to species assessed >10 years ago (mirrors the Threatened button).
                 Range-view only — the Year view's muting is only year-granular, so the button's precise
                 cutoff date doesn't line up as cleanly there. */}
-            {!(isSingleSpecies && singleSpecies) && yearsChartMode === "range" && (
+            {yearsChartMode === "range" && (
               <button
                 type="button"
                 onClick={handleOutdatedClick}
@@ -187,7 +114,7 @@ export function FilterCharts({ rows = false }: { rows?: boolean } = {}) {
               </button>
             )}
             {/* Pagination controls (year view only, and only when multiple pages) */}
-            {!(isSingleSpecies && singleSpecies) && yearsChartMode === "year" && yearsTotalPages > 1 && (() => {
+            {yearsChartMode === "year" && yearsTotalPages > 1 && (() => {
               const firstYear = paginatedAssessmentYearsData[0]?.code;
               const lastYear = paginatedAssessmentYearsData[paginatedAssessmentYearsData.length - 1]?.code;
               const label = firstYear && lastYear
@@ -207,7 +134,6 @@ export function FilterCharts({ rows = false }: { rows?: boolean } = {}) {
                 />
               );
             })()}
-            {!(isSingleSpecies && singleSpecies) && (
               <select
                 value={yearsChartMode}
                 onChange={(e) => setYearsChartMode(e.target.value as "range" | "year")}
@@ -217,25 +143,11 @@ export function FilterCharts({ rows = false }: { rows?: boolean } = {}) {
                 <option value="range">Range</option>
                 <option value="year">Year</option>
               </select>
-            )}
           </div>
         </div>
         <div className="flex-1 min-h-[150px] flex flex-col">
           {chartsLoading ? (
             <div className="flex-1 flex items-center justify-center"><Spinner /></div>
-          ) : isSingleSpecies && singleSpecies ? (
-            <div className="flex-1 flex items-center justify-center">
-              {(() => {
-                if (!singleSpecies.assessment_date) return (
-                  <span className="text-4xl font-bold text-zinc-900 dark:text-zinc-100">N/A</span>
-                );
-                return (
-                  <span className="text-4xl font-bold text-zinc-900 dark:text-zinc-100">
-                    {formatTimeSince(singleSpecies.assessment_date)}
-                  </span>
-                );
-              })()}
-            </div>
           ) : yearsChartMode === "range" ? (
             assessmentYearData.length > 0 ? (
               <div className="flex-1 flex items-center justify-center">
@@ -281,16 +193,6 @@ export function FilterCharts({ rows = false }: { rows?: boolean } = {}) {
         <div className="flex-1 min-h-[150px] flex items-center justify-center">
           {chartsLoading ? (
             <Spinner />
-          ) : isSingleSpecies && singleSpecies?.count_note === 'unlinked' ? (
-            // Linked to no CoL species: nothing was counted, so no number (as in the table).
-            <HoverTooltip text={countNoteText(singleSpecies.count_note, DATA_VERSIONS)}>
-              <span className="text-4xl font-bold text-zinc-400 cursor-help" aria-label="Not counted">—</span>
-            </HoverTooltip>
-          ) : isSingleSpecies && singleSpecies ? (
-            <span className="text-4xl font-bold text-zinc-900 dark:text-zinc-100">
-              {formatSingleGbif(gbifMetricValue(singleSpecies, gbifChartKey), gbifKeyParts(gbifChartKey).metric)}
-              <MatchFlag s={singleSpecies} className="text-xl align-top" onOpen={() => setSelectedSpeciesKey(singleSpecies.species_key, { tab: "col" })} />
-            </span>
           ) : gbifObsData.length > 0 ? (
             <FilterBarChart
               data={gbifObsData}
@@ -327,16 +229,6 @@ export function FilterCharts({ rows = false }: { rows?: boolean } = {}) {
         <div style={{ height: 180 }} className="flex items-center justify-center">
           {chartsLoading ? (
             <Spinner />
-          ) : isSingleSpecies && singleSpecies?.count_note === 'unlinked' ? (
-            // Linked to no CoL species: nothing was counted, so no number (as in the table).
-            <HoverTooltip text={countNoteText(singleSpecies.count_note, DATA_VERSIONS)}>
-              <span className="text-4xl font-bold text-zinc-400 cursor-help" aria-label="Not counted">—</span>
-            </HoverTooltip>
-          ) : isSingleSpecies && singleSpecies ? (
-            <span className="text-4xl font-bold text-zinc-900 dark:text-zinc-100">
-              {formatSingleGbif(gbifMetricValue(singleSpecies, gbifChartKey), gbifKeyParts(gbifChartKey).metric)}
-              <MatchFlag s={singleSpecies} className="text-xl align-top" onOpen={() => setSelectedSpeciesKey(singleSpecies.species_key, { tab: "col" })} />
-            </span>
           ) : (
             <FilterBarChart
               data={gbifObsData}
@@ -379,13 +271,6 @@ export function FilterCharts({ rows = false }: { rows?: boolean } = {}) {
           <div style={{ height: 180 }} className="flex items-center justify-center">
             {chartsLoading ? (
               <Spinner />
-            ) : isSingleSpecies && singleSpecies ? (
-              // One species is one bar — a chart of it says nothing the number
-              // doesn't. Show the year itself rather than its bucket: unlike the
-              // GBIF card above, the exact value is short enough to read at a glance.
-              <span className="text-4xl font-bold text-zinc-900 dark:text-zinc-100">
-                {singleSpecies.described_year ?? "Unknown"}
-              </span>
             ) : describedYearData.length > 0 ? (
               <FilterBarChart
                 data={describedYearData}
@@ -412,50 +297,6 @@ export function FilterCharts({ rows = false }: { rows?: boolean } = {}) {
     {!isNewAssessments && (
         <div className={`grid grid-cols-1 ${rows ? COMPACT_ROW[2] : ""} gap-2`}>
           <CountryMapCard />
-          {isSingleSpecies && singleSpecies ? (() => {
-            // Facilitators are absent on ~62% of latest assessments, and
-            // contributors (~67%) and institutions (~81%) more often still —
-            // each is only filled in particular circumstances — so
-            // "Contributors / None listed" is the common case, not the
-            // exception. Drop those cards rather than spend the row saying
-            // nothing. Assessors and Reviewers keep theirs: empty there is
-            // genuinely notable.
-            const cards = [
-              { title: "Assessors", names: singleSpeciesAssessors },
-              { title: "Reviewers", names: singleSpeciesReviewers },
-              ...(singleSpeciesFacilitators.length > 0
-                ? [{ title: "Facilitators", names: singleSpeciesFacilitators }]
-                : []),
-              ...(singleSpeciesContributors.length > 0
-                ? [{ title: "Contributors", names: singleSpeciesContributors }]
-                : []),
-              ...(singleSpeciesInstitutions.length > 0
-                ? [{ title: "Institutions", names: singleSpeciesInstitutions }]
-                : []),
-            ];
-            return (
-            <div className="grid grid-cols-1 gap-3">
-              {cards.map(({ title, names }) => (
-                <div key={title} className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3 flex flex-col">
-                  <div className="flex items-center justify-between mb-1">
-                    <span className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">{title}</span>
-                  </div>
-                  <div className="overflow-y-auto mt-2" style={{ maxHeight: 260 }}>
-                    {names.length > 0 ? (
-                      <div className="flex flex-wrap gap-2">
-                        {names.map((name) => (
-                          <span key={name} className="inline-block px-3 py-1.5 text-sm rounded-lg bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300">{name}</span>
-                        ))}
-                      </div>
-                    ) : (
-                      <span className="text-sm text-zinc-400 dark:text-zinc-500">None listed</span>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-            );
-          })() : (
             <ReviewerChart
               data={creditChartData}
               viewMode={assessorReviewerMode}
@@ -470,7 +311,6 @@ export function FilterCharts({ rows = false }: { rows?: boolean } = {}) {
               onItemToggle={makeAssessorToggle(creditSelection[assessorReviewerMode].setter)}
               loading={chartsLoading}
             />
-          )}
         </div>
     )}
 

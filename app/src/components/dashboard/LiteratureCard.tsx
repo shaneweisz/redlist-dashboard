@@ -24,8 +24,8 @@ const BAR_COLOR = "#f59e0b";
  */
 export function LiteratureCard() {
   const {
-    barHover, chartsLoading, filters, isSingleSpecies, literatureChartKey, literatureData, setFilter,
-    showNewCounts, singleSpecies,
+    barHover, chartsLoading, filters, literatureChartKey, literatureData, setFilter,
+    showNewCounts,
   } = useDashboard();
   const { metric, source } = literatureKeyParts(literatureChartKey);
   const selected = filters.literatureRanges[literatureChartKey];
@@ -55,7 +55,6 @@ export function LiteratureCard() {
   }, [setSelection]);
 
   const note = `${literatureColumnNote(source, DATA_VERSIONS[source])}${metric === "new" ? " New: published after the assessment date." : ""}`;
-  const single = isSingleSpecies && singleSpecies ? literatureValue(singleSpecies, literatureChartKey) : undefined;
 
   return (
     <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3 flex flex-col">
@@ -85,10 +84,6 @@ export function LiteratureCard() {
       <div className="flex-1 min-h-[150px] flex items-center justify-center">
         {chartsLoading ? (
           <Spinner />
-        ) : single !== undefined ? (
-          <span className="text-4xl font-bold text-zinc-900 dark:text-zinc-100">
-            {single == null ? "—" : single.toLocaleString()}
-          </span>
         ) : (
           <FilterBarChart
             data={literatureData}
