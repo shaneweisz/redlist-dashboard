@@ -1238,6 +1238,8 @@ export interface SourceSpecies {
   /** Lowercase, as every source's family is kept. */
   family: string | null;
   synonyms: SourceSynonym[];
+  /** A list species more than one assessment matches (MDD lumps them): their names, the one # Described counts first. */
+  assessed?: string[];
 }
 
 /** No species lists more synonyms than this in the tab. */
@@ -1254,16 +1256,17 @@ const MAX_SYNONYMS = 300;
  */
 export async function getSourceSpecies(colIds: string[], mddIds: string[]): Promise<{ col: Record<string, SourceSpecies>; mdd: Record<string, SourceSpecies> }> {
   const conn = await getConn();
-  type Row = { source: string; id: string; accepted_id: string; name: string | null; authorship: string | null; family: string | null;
+  type Row = { source: string; id: string; accepted_id: string; name: string | null; authorship: string | null; family: string | null; assessed: string | null;
     synonyms: { name: string; authorship: string | null; ambiguous: boolean | null }[] | null };
   const read = async (ids: string[]) => {
     if (!ids.length) return [] as Row[];
     const rs = await conn.runAndReadAll(
-      `SELECT source, id, accepted_id, name, authorship, family, synonyms[1:${MAX_SYNONYMS}] AS synonyms
+      `SELECT source, id, accepted_id, name, authorship, family, assessed, synonyms[1:${MAX_SYNONYMS}] AS synonyms
        FROM read_parquet('${parquetUri("source_species.parquet")}') WHERE id IN (${[...new Set(ids)].map(sqlLit).join(", ")})`);
     return rs.getRowObjectsJson() as unknown as Row[];
   };
   const asSpecies = (r: Row): SourceSpecies => ({ id: r.accepted_id, name: r.name, authorship: r.authorship, family: r.family,
+    ...(r.assessed ? { assessed: r.assessed.split(";") } : {}),
     synonyms: (r.synonyms ?? []).map((x) => ({ name: x.name, authorship: x.authorship ?? null, ...(x.ambiguous ? { ambiguous: true as const } : {}) })) });
   const rows = await read([...colIds, ...mddIds]);
   const col = new Map(rows.filter((r) => r.source === "col").map((r) => [r.id, r]));

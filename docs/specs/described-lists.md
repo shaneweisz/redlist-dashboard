@@ -168,37 +168,39 @@ The Taxonomy tab says the same in labels, not sentences (one vocabulary with
 the panel and the filter chips, each label's meaning on hover), in one column.
 First the labels, ⚑ doubts first, each naming its source ("Lumped in CoL",
 "⚑ Split from *X* in MDD", "⚑ MDD and CoL disagree"; a plain same-name match
-needs none). Then the sources as rows, one each: Red List, the group's own
-list where it has one (MDD), Catalogue of Life. Each is dated on hover over
-its name (a line of dates under every source was clutter): the Red List by
-the species' assessment, MDD and CoL by their release. Each holds the name the
-source keeps it under, with its authorship (MDD's for an awaiting mammal from
-the tab's lookup, `/api/redlist/synonyms?row=`). The CoL row names up to three
-CoL species; the GBIF counts are only in the evidence below. Where an assessed
-mammal is no MDD species, the MDD row says what MDD makes of the name instead:
-"Split into *X*, *Y*", "Subspecies of *X*", "Doubtful name" (MDD's nomen
-dubium, explained on hover).
+needs none). Where MDD holds more than one assessed species as one, a label
+names the others on each ("One MDD species with the Red List's *Sorex
+minutissimus*"), its hover saying which one the # Described counts (the rest
+are the panel's "lumped in MDD").
 
-Under each name, its synonyms as a quiet line: "Synonyms: *A* author, *B*
-author, *C* author +12 more", oldest first, no line when there are none. A
-synonym only means something under the species a source accepts, and the
-sources may accept different ones (one line per CoL species counted). Hovering
-one lights it up wherever else it appears. CoL's are its synonyms and ambiguous
-synonyms; MDD's are its synonyms and the species' own original combination
-where it differs, in MDD's normalized spelling (`link/list_synonyms`). Both
-come from `taxonomy/source_species.parquet`: a row per species with its name,
-family and synonyms, and a row for every other CoL usage under a shown species
-naming its species, sorted by id, so the lookup
+Then a section per source: Red List, the group's own list where it has one
+(MDD), Catalogue of Life. Closed, each is one line: the source (its date on
+hover: the species' assessment, MDD's and CoL's release), the name it holds
+the species under, linked to the source's page, and what opening it shows
+("15 synonyms · notes", "2 species · 4 synonyms · 1,021 GBIF records"). Open,
+everything from that source: the name's authorship and its synonyms as a line,
+oldest first (a long list cut with "+N more"; a synonym only means something
+under the species a source accepts, and the sources may accept different
+ones, so each CoL species counted has its own); the Red List's taxonomic
+notes; CoL's GBIF records counted, by the CoL species they're filed under,
+each linked to GBIF, with the total; and the related CoL names that aren't
+counted. All start closed; the ones opened stay open from species to species.
+Where an assessed mammal is no MDD species, MDD's line says what MDD makes of
+the name instead: "Split into *X*, *Y*", "Subspecies of *X*", "Doubtful name"
+(MDD's nomen dubium, explained on hover).
+
+CoL's synonyms are its synonyms and ambiguous synonyms; MDD's are its synonyms
+and the species' own original combination where it differs, in MDD's
+normalized spelling (`link/list_synonyms`). Both come from
+`taxonomy/source_species.parquet`: a row per species with its name, family,
+synonyms and, for a list species more than one assessment matches, those
+assessments; and a row for every other CoL usage under a shown species naming
+its species. It is sorted by id, so the lookup
 (`/api/redlist/synonyms?syn_col=&syn_mdd=`) is one small read. It starts 1.5 s
-after a species opens, so the synonyms are usually there by the time the tab
-is. Where the sources put the species in different families, a label says so
-("In Cyprinidae in CoL", against the Red List's, or MDD's for a species
-awaiting assessment): what lies behind the panel's "placed in another group".
-
-Then the evidence, each part only when it has something to say: Red List
-taxonomic notes, dated on hover (a long one cut to three lines, with More),
-the GBIF records counted, by the CoL species they're filed under, each linked
-to GBIF, with the total when more than one name counts, and related CoL names (open, a long list cut to four, with Show all).
+after a species opens, so it is usually there by the time the tab is. Where
+the sources put the species in different families, a label says so ("In
+Cyprinidae in CoL", against the Red List's, or MDD's for a species awaiting
+assessment): what lies behind the panel's "placed in another group".
 
 A species named only as text (split from *X*, subspecies of *X*) links to it:
 the name is looked up as the header search does (`SpeciesNameLink`, on hover

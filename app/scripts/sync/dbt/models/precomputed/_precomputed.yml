@@ -78,7 +78,8 @@ unit_tests:
     description: >
       A shown species' own row, with its name and lowercase family; every other
       CoL usage under it points to it; species not shown get no row; a list's
-      species get theirs. (The synonyms nested on a species' row are
+      species get theirs, with the assessments that share one (the counted one
+      first), and none when only one does. (The synonyms nested on a species' row are
       synonyms_of_shown_species_by_source's.)
     model: source_species_rows
     given:
@@ -103,10 +104,19 @@ unit_tests:
       - input: source('link', 'list_species')
         format: sql
         rows: |
-          SELECT * FROM (VALUES ('mdd', '14', 'Mus dosytrichus', '(Schinz, 1821)', 'Muridae'), (NULL, NULL, 'Mus alpha', NULL, 'Muridae')) t(list, list_id, scientific_name, authorship, family)
+          SELECT * FROM (VALUES ('mdd', '14', 'Mus dosytrichus', '(Schinz, 1821)', 'Muridae'), ('mdd', '15', 'Mus solus', NULL, 'Muridae'), (NULL, NULL, 'Mus alpha', NULL, 'Muridae')) t(list, list_id, scientific_name, authorship, family)
+      - input: source('link', 'list_matches')
+        format: sql
+        rows: |
+          SELECT * FROM (VALUES (1::BIGINT, 'mdd', '14'), (2::BIGINT, 'mdd', '14'), (3::BIGINT, 'mdd', '15')) t(sis_taxon_id, list, list_id)
+      - input: ref('assessed')
+        format: sql
+        rows: |
+          SELECT * FROM (VALUES (1::BIGINT, 'Mus dosytrichus', 'shares'), (2::BIGINT, 'Mus brevis', 'counts'), (3::BIGINT, 'Mus solus', 'counts')) t(id, scientific_name, described_role)
     expect:
       rows:
-        - {source: col, id: A, accepted_id: A, name: Mus alpha, authorship: "Gray, 1850", family: muridae}
-        - {source: col, id: A1, accepted_id: A, name: null, authorship: null, family: null}
-        - {source: col, id: A2, accepted_id: A, name: null, authorship: null, family: null}
-        - {source: mdd, id: "14", accepted_id: "14", name: Mus dosytrichus, authorship: "(Schinz, 1821)", family: muridae}
+        - {source: col, id: A, accepted_id: A, name: Mus alpha, authorship: "Gray, 1850", family: muridae, assessed: null}
+        - {source: col, id: A1, accepted_id: A, name: null, authorship: null, family: null, assessed: null}
+        - {source: col, id: A2, accepted_id: A, name: null, authorship: null, family: null, assessed: null}
+        - {source: mdd, id: "14", accepted_id: "14", name: Mus dosytrichus, authorship: "(Schinz, 1821)", family: muridae, assessed: "Mus brevis;Mus dosytrichus"}
+        - {source: mdd, id: "15", accepted_id: "15", name: Mus solus, authorship: null, family: muridae, assessed: null}
