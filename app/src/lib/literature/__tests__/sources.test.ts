@@ -4,7 +4,7 @@ import { coreSource } from "../sources/core";
 import { googleBooksSource } from "../sources/google-books";
 import { openAlexSource, reconstructAbstract } from "../sources/openalex";
 import { redListSource } from "../sources/redlist";
-import { pickName, shortAuthors, tropicosSource } from "../sources/tropicos";
+import { citationAuthors, citationDoi, pickName, shortAuthors, tropicosSource } from "../sources/tropicos";
 import { zenodoSource } from "../sources/zenodo";
 import { USER_AGENT } from "../sources/http";
 import type { SourceQuery } from "../types";
@@ -545,6 +545,63 @@ describe("tropicosSource", () => {
     expect(pickName(NAMES, "Licania parvifolia")).toBeNull();
   });
 
+  it("takes a conserved name over a rejected homonym", () => {
+    const names = [
+      { NameId: 1, ScientificName: "Aus bus", Symbol: "**", NomenclatureStatusName: "Illegitimate" },
+      { NameId: 2, ScientificName: "Aus bus", Symbol: "!!", NomenclatureStatusName: "nom. cons." },
+    ];
+    expect(pickName(names, "Aus bus")).toBe(2);
+  });
+
+  it("tries the name's gender variants when Tropicos spells it differently", async () => {
+    process.env.TROPICOS_API_KEY = "k";
+    const urls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        urls.push(url);
+        if (url.includes("/Name/Search")) {
+          return jsonResponse(
+            url.includes("stenoxipha")
+              ? [{ NameId: 9, ScientificName: "Eugenia stenoxipha", Symbol: "!" }]
+              : [{ Error: "No names were found" }],
+          );
+        }
+        return jsonResponse([{ Error: "No records were found" }]);
+      }),
+    );
+    await tropicosSource.fetch({
+      ...PLANT,
+      scientificName: "Eugenia stenoxiphus",
+      nameVariants: ["Eugenia stenoxiphus", "Eugenia stenoxipha"],
+    });
+    expect(urls).toHaveLength(3);
+    expect(urls[2]).toContain("/Name/9/References");
+  });
+
+  it("reads the authors before the citation's own year, and never the title", () => {
+    expect(citationAuthors("Smith, J. 1988 [1987]. Flora of X. 1–20.", "Flora of X")).toBe("Smith, J.");
+    expect(citationAuthors("Flora of X. 1988. Smith, J.", "Flora of X")).toBeNull();
+  });
+
+  it("drops a closing bracket that isn't part of the DOI", () => {
+    expect(citationDoi("Phytotaxa 300(1): 1-20 (doi: 10.11646/phytotaxa.300.1.1).")).toBe("10.11646/phytotaxa.300.1.1");
+    expect(citationDoi("https://doi.org/10.1002/(SICI)1099-1239(199902)14:1<1::AID>3.0.CO;2-1.")).toBe(
+      "10.1002/(sici)1099-1239(199902)14:1<1::aid>3.0.co;2-1",
+    );
+    expect(citationDoi("No DOI here.")).toBeNull();
+  });
+
+  it("gives a series book its volume, so two parts don't merge", async () => {
+    process.env.TROPICOS_API_KEY = "k";
+    mockTropicos(NAMES, [
+      { Reference: { ReferenceId: 1, AbbreviatedTitle: "Fl. Ecuador", Collation: "70: 1–100", TitlePageYear: "2003", FullCitation: "A, B. 2003. Fl. Ecuador 70: 1–100." } },
+      { Reference: { ReferenceId: 2, AbbreviatedTitle: "Fl. Ecuador", Collation: "71: 1–90", TitlePageYear: "2004", FullCitation: "A, B. 2004. Fl. Ecuador 71: 1–90." } },
+    ]);
+    const works = (await tropicosSource.fetch(PLANT)).works;
+    expect(works.map((w) => w.title)).toEqual(["Fl. Ecuador 70", "Fl. Ecuador 71"]);
+  });
+
   it("shortens long author lists and drops (eds.)", () => {
     expect(shortAuthors("Adams, C. D.")).toBe("Adams, C. D.");
     expect(shortAuthors("Brako, L. & J. L. Zarucchi. (eds.)")).toBe("Brako, L. & J. L. Zarucchi");
@@ -627,6 +684,8 @@ describe("tropicosSource", () => {
     ]);
     const works = (await tropicosSource.fetch(PLANT)).works;
     expect(works.map((w) => w.type)).toEqual(["article", "other"]);
+    // A URL collation is not a volume.
+    expect(works[1].title).toBe("Lista de espécies Flora do Brasil");
   });
 
   it("uses a DOI written into the citation", async () => {

@@ -15,9 +15,11 @@
  *  - Errors come back as HTTP 200 with `[{"Error": "..."}]`: "No names were
  *    found" and "No records were found" mean an empty answer, anything else
  *    (a bad key: "You are not allowed to make this request") is a failure.
- *  - An exact search can return several names with the same spelling: later
- *    homonyms are marked illegitimate (Symbol "*"), so the legitimate one
- *    ("!") is the species.
+ *  - An exact search can return several names with the same spelling: a later
+ *    homonym is marked illegitimate ("*", "**"), while the species' own name is
+ *    legitimate ("!") or conserved ("!!", nom. cons.).
+ *  - Tropicos may spell an epithet's Latin gender differently from the Red
+ *    List, so a name it doesn't find exactly is tried in its gender variants.
  *  - A reference carries no DOI or link, and there is no reference-detail
  *    method; `FullCitation` is the whole record. Every Tropicos page, name pages
  *    included, now needs a (free) login, so rows link to the name in Tropicos
@@ -90,17 +92,22 @@ export const tropicosSource: SourceAdapter = {
   timeoutMs: 15_000,
   appliesTo: ({ taxonGroup }) => taxonGroup != null && TROPICOS_TAXON_GROUPS.includes(taxonGroup),
 
-  async fetch({ scientificName, limit, signal }: SourceQuery): Promise<SourceResult> {
+  async fetch({ scientificName, nameVariants, limit, signal }: SourceQuery): Promise<SourceResult> {
     const apiKey = process.env.TROPICOS_API_KEY;
     if (!apiKey) return unconfigured("TROPICOS_API_KEY");
     const key = encodeURIComponent(apiKey);
 
     try {
-      const names = await fetchJson<TropicosName[]>(
-        `${API}/Name/Search?name=${encodeURIComponent(scientificName)}&type=exact&apikey=${key}&format=json`,
-        { signal },
-      );
-      const nameId = tropicosError(names) === "empty" ? null : pickName(names, scientificName);
+      // The Red List's spelling first; a gender variant only when it finds nothing.
+      let nameId: number | null = null;
+      for (const name of [scientificName, ...nameVariants.filter((v) => v !== scientificName)]) {
+        const names = await fetchJson<TropicosName[]>(
+          `${API}/Name/Search?name=${encodeURIComponent(name)}&type=exact&apikey=${key}&format=json`,
+          { signal },
+        );
+        nameId = tropicosError(names) === "empty" ? null : pickName(names, name);
+        if (nameId !== null) break;
+      }
       if (nameId === null) {
         return { status: "ok", works: [], upstreamTotal: 0, note: "Name not in Tropicos" };
       }
@@ -121,11 +128,22 @@ export const tropicosSource: SourceAdapter = {
   },
 };
 
-/** The legitimate name spelled exactly as asked, else any exact spelling. */
+/** A later homonym or an invalid name: Tropicos's "*" and "**". */
+function isRejected(name: TropicosName): boolean {
+  return (
+    (name.Symbol ?? "").startsWith("*") ||
+    /illegitimate|invalid|rejected|superfluous/i.test(name.NomenclatureStatusName ?? "")
+  );
+}
+
+/**
+ * The name spelled exactly as asked that is not a rejected homonym (legitimate
+ * "!" or conserved "!!"), else any exact spelling.
+ */
 export function pickName(names: TropicosName[], scientificName: string): number | null {
   const exact = names.filter((n) => n.NameId != null && n.ScientificName === scientificName);
-  const legitimate = exact.find((n) => n.Symbol === "!" || n.NomenclatureStatusName === "Legitimate");
-  return (legitimate ?? exact[0])?.NameId ?? null;
+  const accepted = exact.find((n) => !isRejected(n));
+  return (accepted ?? exact[0])?.NameId ?? null;
 }
 
 /**
@@ -141,6 +159,35 @@ export function shortAuthors(raw: string): string | null {
   if (!first) return text;
   const others = text.slice(first.length).split(/,|\s&\s/).filter((part) => part.trim());
   return others.length >= 3 ? `${first} et al.` : text;
+}
+
+/**
+ * The authors: whatever precedes the citation's own first year, which can
+ * differ from `TitlePageYear` ("Smith, J. 1988 [1987]."). Null when no year
+ * comes before the title, rather than taking the title for the authors.
+ */
+export function citationAuthors(citation: string, title: string): string | null {
+  const year = /\s(1[5-9]\d{2}|20\d{2})\b/.exec(citation);
+  if (!year || year.index === 0) return null;
+  const before = citation.slice(0, year.index);
+  const titleAt = citation.indexOf(title);
+  if (titleAt !== -1 && titleAt < year.index) return null;
+  return shortAuthors(before);
+}
+
+/** A DOI written into the citation, without the punctuation that follows it. */
+export function citationDoi(citation: string): string | null {
+  const raw = /\b10\.\d{4,9}\/\S+/.exec(citation)?.[0];
+  if (!raw) return null;
+  let doi = raw.replace(/[.,;:'"]+$/, "");
+  // A closing bracket belongs to the DOI only if it opens one inside it.
+  while (/[)\]>]$/.test(doi)) {
+    const close = doi.slice(-1);
+    const open = close === ")" ? "(" : close === "]" ? "[" : "<";
+    if (doi.split(open).length >= doi.split(close).length) break;
+    doi = doi.slice(0, -1).replace(/[.,;:'"]+$/, "");
+  }
+  return normalizeDoi(doi);
 }
 
 function workType(reference: TropicosReference, citation: string): WorkType {
@@ -161,16 +208,20 @@ function workType(reference: TropicosReference, citation: string): WorkType {
 function toWork(reference: TropicosReference, nameId: number): LiteratureWork | null {
   const articleTitle = cleanText(reference.ArticleTitle);
   const abbreviated = cleanText(reference.AbbreviatedTitle);
-  const title = articleTitle ?? abbreviated;
+  // A book has only its abbreviated title, often a series' ("Fl. Ecuador"); the
+  // volume keeps two parts of one series apart, which the timeline would
+  // otherwise merge as one work (same title, years within one).
+  // A volume starts with a digit or a Roman numeral ("70", "2(1)", "IV"), which
+  // keeps a URL collation ("http://…") from passing for one.
+  const volume = /^\s*(\d[^:,]{0,11}|[IVXLC]+):/.exec(reference.Collation ?? "")?.[1].trim();
+  const title = articleTitle ?? (abbreviated && volume ? `${abbreviated} ${volume}` : abbreviated);
   if (!title) return null;
 
   const citation = cleanText(reference.FullCitation) ?? title;
   const yearText = /\d{4}/.exec(reference.TitlePageYear || reference.YearPublished || "")?.[0] ?? null;
   const parsed = parseDate(yearText);
-  // The authors are whatever precedes the year in the citation.
-  const yearAt = yearText ? citation.indexOf(` ${yearText}`) : -1;
-  const authors = yearAt > 0 ? shortAuthors(citation.slice(0, yearAt)) : null;
-  const doi = normalizeDoi(/\b10\.\d{4,9}\/[^\s]+[^\s.,;]/.exec(citation)?.[0] ?? null);
+  const authors = citationAuthors(citation, title);
+  const doi = citationDoi(citation);
   const nameUrl = tropicosNameUrl(nameId);
 
   return {
