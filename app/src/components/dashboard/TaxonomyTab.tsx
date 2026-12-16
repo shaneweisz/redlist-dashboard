@@ -14,6 +14,8 @@ import { REDLIST_RELEASE } from "@/config/redlist-release";
 import { LIST_HINT, LIST_LABEL, listKeysOf } from "@/lib/list-match";
 import { SpeciesNameLink } from "@/components/dashboard/SpeciesNameLink";
 import type { SourceSpecies, SourceSynonym } from "@/lib/data/species-duckdb";
+import { useColSourceNames } from "@/hooks/useColSourceNames";
+import { colSourceLabel, colSourceUrl } from "@/lib/col-sources";
 
 /**
  * The species' Taxonomy tab: the one account of its names and of how its GBIF
@@ -259,7 +261,12 @@ function MddSection({ s, tax, syn, sources, mddId, h, loading, open, onToggle }:
   const nameOf = ne ? s.scientific_name : tax?.list_name;
   const authorship = ne ? syn?.list_authorship : tax?.list_authorship;
   const href = id ? mddHref(id) : null;
-  const synonyms = sources.state === "done" && mddId ? sources.data.mdd[mddId]?.synonyms ?? [] : null;
+  const sp = sources.state === "done" && mddId ? sources.data.mdd[mddId] : undefined;
+  const synonyms = sources.state === "done" && mddId ? sp?.synonyms ?? [] : null;
+  // The assessment's name among MDD's synonyms: what matched it, listed first.
+  const matched = !ne && s.list_match === "mdd synonym" ? s.scientific_name : null;
+  // Where MDD and CoL disagree: MDD's species as CoL holds it, and whose records it counts.
+  const inCol = !ne && s.list_doubts === "different CoL species" ? sp?.in_col : undefined;
   const head = loading ? <span className={MUTED}>Loading…</span>
     : nameOf ? <Name name={nameOf} href={href} h={h} />
     : tax?.failed ? <span className={MUTED}>Couldn&apos;t load the MDD record; reopen to try again.</span>
@@ -267,10 +274,55 @@ function MddSection({ s, tax, syn, sources, mddId, h, loading, open, onToggle }:
         ids={(tax?.list_related_ids ?? "").split(";").filter(Boolean)} />;
   return (
     <Section source={`MDD v${list.version}`} date={`MDD v${list.version}, released ${monthYear(list.issued)}`}
-      head={head} summary={synonyms && synonymCount(synonyms.length)} open={open} onToggle={onToggle}>
-      {!loading && nameOf ? <SpeciesDetailLine name={nameOf} authorship={authorship} synonyms={synonyms} h={h} /> : null}
+      head={head} summary={synonyms && summaryOf([synonymCount(synonyms.length), sp?.notes && "notes"])} open={open} onToggle={onToggle}>
+      {!loading && nameOf ? <SpeciesDetailLine name={nameOf} authorship={authorship} synonyms={synonyms} matched={matched} h={h} /> : null}
+      {sp?.notes && (
+        <Part title="Taxonomic notes">
+          <Notes text={sp.notes} />
+          {sp.notes_citation?.length ? (
+            <ul className={`mt-1 text-xs leading-relaxed ${MUTED}`}>
+              {sp.notes_citation.map((c) => <li key={c}>{italics(c)}</li>)}
+            </ul>
+          ) : null}
+        </Part>
+      )}
+      {inCol && <Part title="MDD's species in CoL"><InCol c={inCol} h={h} /></Part>}
     </Section>
   );
+}
+
+/**
+ * MDD's species as CoL holds it, where it isn't the CoL species the
+ * assessment counts: its name, the source CoL takes it from, and the
+ * assessments its GBIF records count for.
+ */
+function InCol({ c, h }: { c: NonNullable<SourceSpecies["in_col"]>; h: Hover }) {
+  return (
+    <div>
+      <span {...hoverProps(h, c.name ?? "")}>{cbl(c.id, <i>{c.name}</i>)}</span>{c.authorship && <span className={MUTED}> {c.authorship}</span>}
+      <div className={`text-xs ${MUTED}`}>
+        {c.checklist && <><Checklist id={c.checklist} />. </>}
+        {c.counted_for.length ? <>Its records are counted for the Red List&apos;s {nameLinks(c.counted_for)}.</> : "Its records aren't counted for any assessment."}
+      </div>
+    </div>
+  );
+}
+
+/** The source CoL takes a species from ("From ITIS"), its full name and version on hover, linked to its page. */
+function Checklist({ id }: { id: string }) {
+  const { names } = useColSourceNames();
+  const src = names?.sources[id];
+  if (!src) return <>From CoL source {id}</>;
+  const url = colSourceUrl(src);
+  const short = src.alias?.trim() || colSourceLabel(src);
+  const title = `${colSourceLabel(src)}${src.version ? `, version ${src.version}` : ""}: the source Catalogue of Life takes this species from`;
+  return <>From {url ? <a href={url} target="_blank" rel="noopener noreferrer" title={title} className={LINK}>{short}</a> : <span title={title}>{short}</span>}</>;
+}
+
+/** MDD's notes mark names in italics as _Name_. */
+function italics(text: string): React.ReactNode {
+  const parts = text.split(/_([^_]+)_/g);
+  return parts.length === 1 ? text : parts.map((p, i) => (i % 2 ? <i key={i}>{p}</i> : p));
 }
 
 /**
@@ -332,7 +384,8 @@ function ColSection({ s, records, related, sources, h, loading, open, onToggle }
       {groups.map((g) => {
         const own = g.records.find((r) => r.name === g.species);
         const sp = got?.[groupId(g)];
-        return <SpeciesDetailLine key={g.species} name={g.species} authorship={own?.authorship ?? sp?.authorship} synonyms={got ? sp?.synonyms ?? [] : null} h={h} />;
+        return <SpeciesDetailLine key={g.species} name={g.species} authorship={own?.authorship ?? sp?.authorship} synonyms={got ? sp?.synonyms ?? [] : null}
+          from={sp?.checklist ? <Checklist id={sp.checklist} /> : null} h={h} />;
       })}
       <Part title="GBIF records counted">
         <table className="w-full text-sm">
@@ -370,10 +423,16 @@ const SYNONYMS_SHOWN = 6;
  * authorship, and its synonyms listed under it, one a line, oldest first (a
  * long list cut short, with "N more").
  */
-function SpeciesDetailLine({ name, authorship, synonyms, h }: {
+function SpeciesDetailLine({ name, authorship, synonyms: given, from, matched, h }: {
   name: string; authorship?: string | null; synonyms: SourceSynonym[] | null; h: Hover;
+  /** Where the source takes it from (CoL's checklist). */
+  from?: React.ReactNode;
+  /** The assessment's name, where it is one of these synonyms: listed first and marked. */
+  matched?: string | null;
 }) {
   const [all, setAll] = React.useState(false);
+  const isMatch = (x: SourceSynonym) => !!matched && x.name === matched;
+  const synonyms = given && matched ? [...given.filter(isMatch), ...given.filter((x) => !isMatch(x))] : given;
   const n = synonyms?.length ?? 0;
   // A few more than the cut isn't worth a click.
   const cut = n > SYNONYMS_SHOWN + 2 && !all;
@@ -381,13 +440,15 @@ function SpeciesDetailLine({ name, authorship, synonyms, h }: {
   return (
     <div>
       <Name name={name} authorship={authorship} h={h} />
+      {from && <div className={`text-xs ${MUTED}`}>{from}</div>}
       <div className={`text-xs leading-relaxed ${MUTED}`}>
         {synonyms === null ? "Synonyms: loading…" : n === 0 ? "No synonyms" : <>
           <div>Synonyms</div>
           <ul className="pl-3">
             {shown.map((x, i) => (
               <li key={`${x.name}-${i}`} {...hoverProps(h, x.name)}><i className="text-zinc-600 dark:text-zinc-300">{x.name}</i>
-                {x.authorship && <> {x.authorship}</>}{x.ambiguous && <> (ambiguous)</>}</li>
+                {x.authorship && <> {x.authorship}</>}{x.ambiguous && <> (ambiguous)</>}
+                {isMatch(x) && <span className="ml-1.5 rounded bg-zinc-100 px-1 text-[10px] text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400">the assessment&apos;s name</span>}</li>
             ))}
           </ul>
           {n > SYNONYMS_SHOWN + 2 && (

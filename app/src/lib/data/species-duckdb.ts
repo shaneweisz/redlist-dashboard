@@ -1244,6 +1244,13 @@ export interface SourceSpecies {
   synonyms: SourceSynonym[];
   /** A list species more than one assessment matches (MDD lumps them): their names, the one # Described counts first. */
   assessed?: string[];
+  /** A CoL species: the source CoL takes it from (src/config/col-sources.json). */
+  checklist?: string;
+  /** A list species: the list's taxonomy notes, and the works they cite. */
+  notes?: string;
+  notes_citation?: string[];
+  /** A list species: the CoL species it was matched to (its GBIF records), CoL's source for it, and the assessments that count its records. */
+  in_col?: { id: string; name: string | null; authorship: string | null; checklist: string | null; counted_for: string[] };
 }
 
 /** No species lists more synonyms than this in the tab. */
@@ -1261,16 +1268,24 @@ const MAX_SYNONYMS = 300;
 export async function getSourceSpecies(colIds: string[], mddIds: string[]): Promise<{ col: Record<string, SourceSpecies>; mdd: Record<string, SourceSpecies> }> {
   const conn = await getConn();
   type Row = { source: string; id: string; accepted_id: string; name: string | null; authorship: string | null; family: string | null; assessed: string | null;
-    synonyms: { name: string; authorship: string | null; ambiguous: boolean | null }[] | null };
+    synonyms: { name: string; authorship: string | null; ambiguous: boolean | null }[] | null;
+    checklist: string | null; notes: string | null; notes_citation: string | null; col_id: string | null; col_name: string | null;
+    col_authorship: string | null; col_checklist: string | null; col_counted_for: string | null };
   const read = async (ids: string[]) => {
     if (!ids.length) return [] as Row[];
     const rs = await conn.runAndReadAll(
-      `SELECT source, id, accepted_id, name, authorship, family, assessed, synonyms[1:${MAX_SYNONYMS}] AS synonyms
+      `SELECT source, id, accepted_id, name, authorship, family, assessed, synonyms[1:${MAX_SYNONYMS}] AS synonyms,
+              checklist, notes, notes_citation, col_id, col_name, col_authorship, col_checklist, col_counted_for
        FROM read_parquet('${parquetUri("source_species.parquet")}') WHERE id IN (${[...new Set(ids)].map(sqlLit).join(", ")})`);
     return rs.getRowObjectsJson() as unknown as Row[];
   };
   const asSpecies = (r: Row): SourceSpecies => ({ id: r.accepted_id, name: r.name, authorship: r.authorship, family: r.family,
     ...(r.assessed ? { assessed: r.assessed.split(";") } : {}),
+    ...(r.checklist ? { checklist: r.checklist } : {}),
+    ...(r.notes ? { notes: r.notes } : {}),
+    ...(r.notes_citation ? { notes_citation: r.notes_citation.split("|").map((x) => x.trim()).filter(Boolean) } : {}),
+    ...(r.col_id ? { in_col: { id: r.col_id, name: r.col_name, authorship: r.col_authorship, checklist: r.col_checklist,
+      counted_for: r.col_counted_for ? r.col_counted_for.split(";") : [] } } : {}),
     synonyms: (r.synonyms ?? []).map((x) => ({ name: x.name, authorship: x.authorship ?? null, ...(x.ambiguous ? { ambiguous: true as const } : {}) })) });
   const rows = await read([...colIds, ...mddIds]);
   const col = new Map(rows.filter((r) => r.source === "col").map((r) => [r.id, r]));
