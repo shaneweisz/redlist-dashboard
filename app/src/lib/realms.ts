@@ -26,8 +26,10 @@ export function realmsQs(selected: Iterable<string>): string {
  * Where a realm's % assessed is shown (issue #634). Assessed species have
  * IUCN's realm; an unassessed one only has the realm the Catalogue of Life's
  * environment field gives it. CoL records that for nearly every marine animal
- * and fungus, and for freshwater fishes, molluscs and crustaceans (97–100%),
- * but for no algae or land plants and few freshwater insects, so there a %
+ * and fungus, for freshwater fishes, molluscs and crustaceans (97–100%), and
+ * for land molluscs and crustaceans (snails, woodlice: CoL places 99% and 96%
+ * of their unassessed species in some realm, issue #759), but for no algae or
+ * land plants and few freshwater insects or land animals otherwise, so there a %
  * would be counted against far too few species. Everything else in a realm
  * shows its count alone. A list, not a coverage rule, so it can be said in a
  * sentence; the sync warns if a listed group's coverage drops.
@@ -42,11 +44,12 @@ export const REALM_PERCENT_GROUPS: Partial<Record<Realm, { only?: readonly strin
     except: ["flowering_plants", "gymnosperms", "ferns_and_allies", "mosses", "green_algae", "red_algae", "brown_algae", "slime_moulds"],
   },
   Freshwater: { only: ["fishes", "molluscs", "crustaceans"] },
+  Terrestrial: { only: ["molluscs", "crustaceans"] },
 };
 
 /**
  * The groups the sync checks CoL still places nearly every unassessed species
- * of (summaries.ts warns below 95%): the listed freshwater ones, and corals,
+ * of (summaries.ts warns below 95%): the listed freshwater and land ones, and corals,
  * the marine group with the most of them.
  */
 export const REALM_COVERAGE_CHECKED = ["fishes", "molluscs", "crustaceans", "corals"] as const;

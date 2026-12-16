@@ -280,7 +280,8 @@ const OVER_100_ASSESSED_NOTE =
 // Under a realm, why only some rows have a % (lib/realms.ts's REALM_PERCENT_GROUPS).
 export const REALM_PERCENT_NOTE =
   "% of the realm's described species that are assessed. An unassessed species' realm comes from the Catalogue of Life, " +
-  "which records one for nearly all marine life but plants and algae, and for freshwater fishes, molluscs and crustaceans, " +
+  "which records one for nearly all marine life but plants and algae, for freshwater fishes, molluscs and crustaceans, " +
+  "and for land molluscs and crustaceans, " +
   "so only those rows have a %; elsewhere it would count too few species.";
 
 export const getAssessedBarColor = (percent: number) =>
@@ -529,7 +530,7 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
   const scopeStyleColumns = isScopeLayout(layoutMode) || !!assessmentScope || !!countryPart || !!realmPart;
   // Under a realm, # Red List Assessed takes its bar again for the rows whose %
   // can be counted (REALM_PERCENT_GROUPS: all of Marine, freshwater fishes,
-  // molluscs and crustaceans); the rest keep their count in the bar's place.
+  // molluscs and crustaceans, land molluscs and crustaceans); the rest keep their count in the bar's place.
   const realmBars = scopeStyleColumns && taxa.some((t) => t.realmDescribed != null);
   // # Needs Updating's compact count + small bar is for Country View's narrower
   // table. A region scope keeps the full-width table but hides its other

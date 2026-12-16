@@ -144,22 +144,26 @@ export function useChartData(input: DashboardFiltersState & DashboardSpeciesStat
 
   // Awaiting 1st Assessment Realm card (issue #759): CoL's realm (lib/realms.ts),
   // only the realms every group in scope is listed for (awaitingRealms), and
-  // only where there are two of them (null otherwise, no card), each
+  // only where there are two or more (null otherwise, no card): fishes (marine,
+  // freshwater), molluscs and crustaceans (land too). One realm is a split into
+  // it and the rest, which says little (mammals: Marine 3 of 525). Each realm
   // counted over every filter but the realm selection, the Year Described one
-  // included (as the Source checklist card beside it counts). `other`: those in
-  // none of them, land species included, as CoL's Terrestrial is not kept.
+  // included (as the Source checklist card beside it counts). `unplaced`: those
+  // CoL gives none of them. `scopeBuckets`: how many of the realms and
+  // unplaced hold any of the scope's species before the filters, so whether
+  // the card shows does not flicker as the filters narrow it.
   const awaitingRealmTally = useMemo(() => {
     if (!isNewAssessments) return null;
     const ne = taxaFilteredSpecies.filter((s) => s.category === "NE");
     const realms = awaitingRealms([...new Set(ne.map((s) => s.taxon_group).filter((g): g is string => !!g))]);
-    // One realm is a split into it and Other, which says little: Marine and
-    // Other over mammals or insects, or corals, all Marine. Two is the split the
-    // work follows (fishes, molluscs, crustaceans: marine and freshwater).
     if (realms.length < 2) return null;
+    const placed = (s: Species) => !!s.systems?.some((r) => (realms as string[]).includes(r));
     const keep = (s: Species) => matchesFilters(s, SKIP_SYSTEMS) && matchesDescribedYearFilter(s.described_year);
     const counts = tallyRealms(ne, keep);
-    const other = ne.filter((s) => keep(s) && !s.systems?.some((r) => (realms as string[]).includes(r))).length;
-    return { realms, counts, other };
+    const unplaced = ne.filter((s) => keep(s) && !placed(s)).length;
+    const scope = tallyRealms(ne, () => true);
+    const scopeBuckets = realms.filter((r) => scope[r] > 0).length + (ne.some((s) => !placed(s)) ? 1 : 0);
+    return { realms, counts, unplaced, scopeBuckets };
   }, [isNewAssessments, taxaFilteredSpecies, matchesFilters, matchesDescribedYearFilter]);
 
   // Population trend counts: apply all filters EXCEPT population trend

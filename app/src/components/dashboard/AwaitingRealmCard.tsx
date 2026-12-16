@@ -11,25 +11,29 @@ import { singleTags } from "@/components/dashboard/drilldown";
 /**
  * Realm, for species awaiting a first assessment (issue #759): the realm the
  * Catalogue of Life's environment field gives each, as these species have no
- * IUCN one. Only where CoL places nearly all of the scope's species in both
- * marine and freshwater (lib/realms.ts's awaitingRealms; useChartData): fishes,
- * molluscs and crustaceans. A chip filters the list to its realm, as the
- * assessed Realm card does. `Other` counts the rest (no chip: there is no realm
- * to filter by), land species among them, as CoL's Terrestrial is not kept for
- * these species. Hidden where it would show one
- * bucket alone, unless a realm is picked, so it can be cleared.
+ * IUCN one. Only where CoL places nearly all of the scope's species and there
+ * are two realms or more to tell apart (lib/realms.ts's awaitingRealms;
+ * useChartData): fishes (marine, freshwater), molluscs and crustaceans (land
+ * too). A chip filters the list to its realm, as the assessed Realm card does.
+ * `No realm in CoL` counts the few CoL places in none (no chip: there is no
+ * realm to filter by).
+ *
+ * Hidden in the Realm view: there the realm selection is the place the taxon
+ * was reached in (placeRealms), which the breadcrumb changes, and a chip here
+ * would move or leave it. Hidden too where the scope's species fall in one
+ * bucket alone, judged before the filters so the card holds still as they
+ * narrow it, unless a realm is picked, so it can be cleared.
  */
 export function AwaitingRealmCard() {
   const {
-    awaitingRealmTally, chartsLoading, hoverEnter, hoverLeave, isSingleSpecies, selectedSystems,
+    awaitingRealmTally, chartsLoading, hoverEnter, hoverLeave, isSingleSpecies, placeRealms, selectedSystems,
     setSelectedSystems, singleSpecies,
   } = useDashboard();
-  if (!awaitingRealmTally) return null;
-  const { realms, counts, other } = awaitingRealmTally;
+  if (!awaitingRealmTally || placeRealms) return null;
+  const { realms, counts, unplaced, scopeBuckets } = awaitingRealmTally;
   const chips = REALM_CHIPS.filter((c) => (realms as readonly string[]).includes(c.value));
-  const buckets = [...chips.map((c) => counts[c.value] ?? 0), other].filter((n) => n > 0).length;
-  if (!chartsLoading && !isSingleSpecies && buckets < 2 && selectedSystems.size === 0) return null;
-  const otherNote = `Species in none of ${chips.map((c) => c.value.toLowerCase()).join(" or ")} in the Catalogue of Life: land species, and those CoL gives no realm. CoL's terrestrial realm isn't counted for species awaiting assessment.`;
+  if (!isSingleSpecies && scopeBuckets < 2 && selectedSystems.size === 0) return null;
+  const unplacedNote = `Species the Catalogue of Life gives none of these realms (${chips.map((c) => c.value.toLowerCase()).join(", ")}).`;
 
   return (
     <div className={CHIP_CARD}>
@@ -62,9 +66,9 @@ export function AwaitingRealmCard() {
                 onMouseEnter={hoverEnter(`realm:${realm}`, (s) => !!s.systems?.includes(realm))}
               />
             ))}
-            {other > 0 && (
-              <span title={otherNote} className="px-1.5 text-xs text-zinc-500 dark:text-zinc-400 cursor-help">
-                Other <span className="tabular-nums text-zinc-400 dark:text-zinc-500">{other.toLocaleString()}</span>
+            {unplaced > 0 && (
+              <span title={unplacedNote} className="px-1.5 text-xs text-zinc-500 dark:text-zinc-400 cursor-help">
+                No realm in CoL <span className="tabular-nums text-zinc-400 dark:text-zinc-500">{unplaced.toLocaleString()}</span>
               </span>
             )}
           </>
