@@ -217,25 +217,6 @@ export function priorityOf(s: Species, key: GbifRangeKey): { years: number; valu
   return value == null ? null : { years: Math.max(0, years), value };
 }
 
-export const compactNumber = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
-
-/** A single species' GBIF value for the chart's metric: "7.3K" records, or "16%" new. */
-export function formatSingleGbif(value: number | null, metric: GbifMetric): string {
-  if (value == null) return "—";
-  return metric === "pctNew" ? `${Math.round(value)}%` : compactNumber.format(value);
-}
-
-/** Time since a single species' assessment, exactly: "1.5 years", or months under a year. */
-export function formatTimeSince(date: string, now = new Date()): string {
-  const years = yearsSince(date, now);
-  if (years < 1) {
-    const months = Math.max(0, Math.floor(years * 12));
-    return months === 0 ? "<1 month" : `${months} month${months === 1 ? "" : "s"}`;
-  }
-  const y = years.toFixed(1).replace(/\.0$/, "");
-  return `${y} year${y === "1" ? "" : "s"}`;
-}
-
 /** A chip click: select just this one (or clear it if it was the only one); cmd/ctrl-click toggles it in a multi-selection. */
 export function chipSelection<T>(prev: Set<T>, value: T, e: React.MouseEvent): Set<T> {
   if (e.metaKey || e.ctrlKey) {

@@ -51,7 +51,7 @@ export function useTriageData(input: DashboardFiltersState & DashboardSpeciesSta
     selectedTaxa, setSelectedAssessors, setSelectedCountries, setSelectedFacilitators,
     setSelectedInstitutions, setSelectedReviewers, setSelectedSpecialistGroups, setSelectedSystems, setTriageAxis, setYearsPage,
     showNewCounts, singleSpeciesPreview, taxaFilteredSpeciesBase,
-    taxaFilteredSpeciesNoPreview, threatsScope, triageGroup, triageKey, triageNeMode,
+    taxaFilteredSpeciesNoPreview, speciesListFetched, threatsScope, triageGroup, triageKey, triageNeMode,
     triageSelection, yearsChartMode, yearsPage,
     panesActive, panesTriageVisible, matchesText,
   } = input;
@@ -169,13 +169,27 @@ export function useTriageData(input: DashboardFiltersState & DashboardSpeciesSta
     return inTriageSelection(triageT, s.species_key, place?.years ?? NaN, place?.value ?? NaN, triageScale);
   }, [triageT, isNewAssessments, triageAsOfYear, neTriageMode, priorityKey, triageScale, triageFacet]);
 
+  // A species picked in the search, from the search result. It opens in its
+  // own pane straight away; it is not put in the list while the group's list
+  // loads, so the table shows the list loading and the charts the group, not
+  // one species (issue #722).
+  const searchedSpeciesRow = useMemo(
+    () => (singleSpeciesPreview ? inGbifMode(singleSpeciesPreview, gbifRecordMode) : null),
+    [singleSpeciesPreview, gbifRecordMode],
+  );
+  // Once the group's list is in without it, the species is listed from the
+  // search result: one the list never carries (an NE species whose CoL id an
+  // assessed congener holds, Pararge aegeria) or a group too large to list
+  // (neTooLarge) is still a row in the table, not an empty list beside its pane.
   const taxaFilteredSpecies = useMemo(() => {
-    if (!singleSpeciesPreview) return taxaFilteredSpeciesNoPreview;
-    if (taxaFilteredSpeciesNoPreview.some(s => s.species_key === singleSpeciesPreview.species_key)) {
+    // speciesListFetched, not !speciesLoading: that is also false in the render
+    // before the fetch starts, which would flash the one row.
+    if (!searchedSpeciesRow || !speciesListFetched) return taxaFilteredSpeciesNoPreview;
+    if (taxaFilteredSpeciesNoPreview.some((s) => s.species_key === searchedSpeciesRow.species_key)) {
       return taxaFilteredSpeciesNoPreview;
     }
-    return [inGbifMode(singleSpeciesPreview, gbifRecordMode), ...taxaFilteredSpeciesNoPreview];
-  }, [taxaFilteredSpeciesNoPreview, singleSpeciesPreview, gbifRecordMode]);
+    return [searchedSpeciesRow, ...taxaFilteredSpeciesNoPreview];
+  }, [taxaFilteredSpeciesNoPreview, searchedSpeciesRow, speciesListFetched]);
 
   const [mounted, setMounted] = useState(false);
 
@@ -687,7 +701,7 @@ export function useTriageData(input: DashboardFiltersState & DashboardSpeciesSta
   return {
     priorityKey, changePriorityKey, neTriageMode, changeNeTriageMode, triageDefaultGroup, triageGroupOn,
     triageFacet, changeTriageGroup, triageScale, triageAsOfYear, triageSelectionEff, matchesPriorityBox,
-    taxaFilteredSpecies, mounted,
+    taxaFilteredSpecies, searchedSpeciesRow, mounted,
     matchesSearch,
     matchesFilters, matchesAssessorsFilter, matchesReviewersFilter, matchesFacilitatorsFilter,
     matchesContributorsFilter, matchesInstitutionsFilter, categoryDataWithPercent, assessmentYearData,

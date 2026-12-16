@@ -21,17 +21,17 @@ import { useDashboard } from "@/components/dashboard/DashboardContext";
 /** Wide view-mode toggle, directly above the filter charts it switches.
  *  Same visibility as the charts block below, and outside its "too large"
  *  branch so you can still switch back from that prompt.
- *  Not for a searched species: its own header below says who it is, and the
- *  taxon's counts and view toggle describe the group, not it. */
+ *  Shown for a searched species too: it opens beside its group, which this
+ *  header describes. */
 /** The view cards sit under the title; with `row` (a pane with the width),
  *  larger and beside the title once the card's `@container` is 40rem wide. */
 export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
   const {
-    assessmentScope, placeCountries, placeRealms, realmAwaiting, isSingleSpecies, layoutMode, neNoteOpen, neNoteRef, onViewModeChange,
+    assessmentScope, placeCountries, placeRealms, realmAwaiting, layoutMode, neNoteOpen, neNoteRef, onViewModeChange,
     resolveTaxonPhoto, selectedRow, selectedSubgroups, selectedTaxa, setNeNoteOpen, speciesListFetched,
-    speciesLoading, taxonRank, urlSpecies, viewMode,
+    taxonRank, viewMode,
   } = useDashboard();
-  if (!(onViewModeChange && selectedTaxa.size > 0 && !isScopeLayout(layoutMode) && !(urlSpecies != null && (isSingleSpecies || speciesLoading)))) return null;
+  if (!(onViewModeChange && selectedTaxa.size > 0 && !isScopeLayout(layoutMode))) return null;
   // One taxon selected but its row not reported yet (fresh load): hold
   // the header card's place with a placeholder rather than showing the
   // bare bar and swapping the card in. Gives up once the species list is

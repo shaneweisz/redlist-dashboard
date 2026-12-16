@@ -73,6 +73,7 @@ beforeEach(() => {
   delete process.env.BHL_API_KEY;
   delete process.env.CORE_API_KEY;
   delete process.env.GOOGLE_BOOKS_API_KEY;
+  delete process.env.TROPICOS_API_KEY;
   process.env.RED_LIST_API_KEY = "test-redlist-key";
 });
 
@@ -98,7 +99,8 @@ describe("getLiteraturePool", () => {
     expect(pool.works[0].abstract).toBe("An abstract only Zenodo has.");
     expect(pool.works[0].venue).toBe("Oryx");
 
-    expect(pool.sources).toHaveLength(SOURCES.length);
+    // No taxon group, so the plants-only Tropicos is neither asked nor listed.
+    expect(pool.sources).toHaveLength(SOURCES.length - 1);
     expect(pool.sources.map((s) => [s.id, s.status])).toEqual([
       ["openalex", "ok"],
       ["zenodo", "ok"],
@@ -260,6 +262,17 @@ describe("getLiteraturePool", () => {
       note: "Timed out",
     });
     expect(pool.works.map((w) => w.title)).toEqual(["An older note on lions"]);
+  });
+
+  it("adds Tropicos for a plant, and keys the cache on the taxon group", async () => {
+    vi.stubGlobal("fetch", routedFetch());
+    const plant = await getLiteraturePool("Panthera leo", null, 50, "flowering_plants");
+    expect(plant.cached).toBe(false);
+    // Unconfigured here, but listed: it applies to plants.
+    expect(plant.pool.sources.find((s) => s.id === "tropicos")?.status).toBe("unconfigured");
+    const animal = await getLiteraturePool("Panthera leo", null, 50, "mammals");
+    expect(animal.cached).toBe(false);
+    expect(animal.pool.sources.some((s) => s.id === "tropicos")).toBe(false);
   });
 
   it("declares a longer budget for the source that needs one", () => {

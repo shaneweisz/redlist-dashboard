@@ -6,7 +6,7 @@ import { type DrilldownBarDatum } from "@/hooks/dashboard/types";
 import { CRITERIA_CATEGORIES, type CriteriaNode } from "@/lib/criteria";
 
 import {  } from "@/lib/dashboard/values";
-import { SINGLE_EMPTY, Spinner } from "@/components/dashboard/parts";
+import { Spinner } from "@/components/dashboard/parts";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { renderInlineDrilldown } from "@/components/dashboard/drilldown";
 
@@ -22,8 +22,7 @@ export function CriteriaCard() {
   const {
     chartsLoading,
     barHover, criteriaCounts, criteriaTotal, expandedCriteria, hoverEnter, hoverLeave,
-    isSingleSpecies, matchCriterion, selectedCriteria, setExpandedCriteria, setSelectedCriteria,
-    singleSpecies,
+    matchCriterion, selectedCriteria, setExpandedCriteria, setSelectedCriteria,
   } = useDashboard();
   // Renders one small pill row for a level of the Criteria drill-down (number,
   // sub-clause, or roman-numeral rows as the user drills deeper below the
@@ -121,14 +120,6 @@ export function CriteriaCard() {
       </div>
       {loading ? (
         <div style={{ height: 90 }} className="flex items-center justify-center"><Spinner className="h-4 w-4" /></div>
-      ) : isSingleSpecies && singleSpecies ? (
-        <div style={{ height: 120 }} className="flex items-center justify-center text-center">
-          {singleSpecies.criteria ? (
-            <span className="text-3xl font-bold text-zinc-900 dark:text-zinc-100 break-words">{singleSpecies.criteria}</span>
-          ) : (
-            <span className={SINGLE_EMPTY}>No criteria listed</span>
-          )}
-        </div>
       ) : criteriaBarData.length > 0 ? (
         renderInlineDrilldown(
           criteriaBarData,
