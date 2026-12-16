@@ -8,14 +8,14 @@ import { type DrilldownBarDatum } from "@/hooks/dashboard/types";
 import {  } from "@/lib/dashboard/values";
 import { Spinner } from "@/components/dashboard/parts";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
-import { renderInlineDrilldown, renderSpeciesCodeList } from "@/components/dashboard/drilldown";
+import { renderInlineDrilldown } from "@/components/dashboard/drilldown";
 
 export function ThreatsCard() {
   const {
     chartsLoading,
-    barHover, expandedThreat, hoverEnter, hoverLeave, isSingleSpecies, matchThreat,
+    barHover, expandedThreat, hoverEnter, hoverLeave, matchThreat,
     selectedThreats, setExpandedThreat, setSelectedThreats, setThreatsScope, setThreatsScopeMenuOpen,
-    singleSpecies, threatCounts, threatTotal, threatsScope, threatsScopeMenuOpen,
+    threatCounts, threatTotal, threatsScope, threatsScopeMenuOpen,
     threatsScopeMenuRef,
   } = useDashboard();
   // Map label→code for reverse lookup from chart clicks
@@ -84,7 +84,6 @@ export function ThreatsCard() {
             the default state precisely because it IS narrowing the data: a
             default that quietly drops species should say so on the card.
             Mirrors the Habitat card's Breadth dropdown. */}
-        {!isSingleSpecies && (
         <div className="relative" ref={threatsScopeMenuRef}>
           <button
             type="button"
@@ -122,12 +121,9 @@ export function ThreatsCard() {
             </div>
           )}
         </div>
-        )}
       </div>
       {loading ? (
         <div style={{ height: 200 }} className="flex items-center justify-center"><Spinner /></div>
-      ) : isSingleSpecies && singleSpecies ? (
-        renderSpeciesCodeList(THREAT_CATEGORIES, singleSpecies.threat_codes ?? [], "No threats coded")
       ) : threatBarData.length > 0 ? (
         renderInlineDrilldown(
           threatBarData,

@@ -7,7 +7,7 @@ import { HoverTooltip } from "@/components/redlist/tooltips";
 import { useColSourceNames } from "@/hooks/useColSourceNames";
 import { checklistOf, colSourceUrl } from "@/lib/col-sources";
 import { type Species } from "@/lib/dashboard/values";
-import { FilterBarChart, SINGLE_EMPTY, STATIC_TAG, Spinner } from "@/components/dashboard/parts";
+import { FilterBarChart, SINGLE_EMPTY, Spinner } from "@/components/dashboard/parts";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 
 const BAR_COLOR = "#0ea5e9";
@@ -24,8 +24,8 @@ const PAGE = 8;
  */
 export function ChecklistCard() {
   const {
-    chartsLoading, barHover, checklistCounts, isSingleSpecies, selectedChecklists,
-    setSelectedChecklists, singleSpecies,
+    chartsLoading, barHover, checklistCounts, selectedChecklists,
+    setSelectedChecklists,
   } = useDashboard();
   const { names, checklistName } = useColSourceNames();
   const [page, setPage] = useState(0);
@@ -53,8 +53,6 @@ export function ChecklistCard() {
   const oneInfo = one ? names?.sources[one] : undefined;
   const oneUrl = oneInfo ? colSourceUrl(oneInfo) : null;
 
-  const single = isSingleSpecies && singleSpecies ? checklistOf(singleSpecies as Species) : null;
-
   return (
     <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3 flex flex-col">
       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 mb-1 min-h-[24px]">
@@ -67,7 +65,7 @@ export function ChecklistCard() {
             </svg>
           </HoverTooltip>
         </span>
-        {!isSingleSpecies && entries.length > PAGE && (
+        {entries.length > PAGE && (
           <ChartPager
             label={`${page * PAGE + 1}–${Math.min(entries.length, page * PAGE + PAGE)} of ${entries.length}`}
             canPrev={page > 0} canNext={page < pages - 1}
@@ -79,10 +77,6 @@ export function ChecklistCard() {
       <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mb-2">The Catalogue of Life checklist each species comes from</p>
       {chartsLoading ? (
         <div style={{ height: 150 }} className="flex items-center justify-center"><Spinner className="h-4 w-4" /></div>
-      ) : single ? (
-        <div style={{ height: 120 }} className="flex items-center justify-center px-2 text-center">
-          <span className={STATIC_TAG}>{checklistName(single)}{versionOf(single) ? `, ${versionOf(single)}` : ""}</span>
-        </div>
       ) : barData.length > 0 ? (
         <>
           <div style={{ height: Math.max(30, barData.length * 34) }}>
