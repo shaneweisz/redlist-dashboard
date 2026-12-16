@@ -258,9 +258,10 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
     }
   }, [sortedSpecies, selectedSpeciesKey, isNewAssessments, PAGE_SIZE, setCurrentPage, urlSpeciesHandledRef]);
 
-  // The details (photo, GBIF link…) are fetched for the page's rows, and for
-  // the species picked in the search while its group's list loads: it is open
-  // in its pane though no row shows it yet.
+  // The details (photo, GBIF link…), text snippets and assessment history are
+  // fetched for the page's rows, and for the species picked in the search
+  // while its group's list loads: it is open in its pane though no row shows
+  // it yet.
   const detailRows = useMemo(
     () => searchedSpeciesRow && !pageRows.some((s) => s.species_key === searchedSpeciesRow.species_key)
       ? [...pageRows, searchedSpeciesRow]
@@ -269,14 +270,14 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
   );
   const speciesDetails = useSpeciesRowDetails(detailRows, selectedSpeciesKey);
   // The sentence each row matched the Assessment text filter with.
-  const { snippets: textSnippets, pending: snippetsPending } = useTextSnippets(pageRows, assessmentText);
+  const { snippets: textSnippets, pending: snippetsPending } = useTextSnippets(detailRows, assessmentText);
 
   // Lazily fetch the full assessment history for the open species (the list
   // carries only the latest assessors/reviewers/facilitators; the history array is
   // fetched here on demand for the Red List Assessments tab).
   useEffect(() => {
     if (!selectedSpeciesKey) return;
-    const s = pageRows.find((sp) => sp.species_key === selectedSpeciesKey);
+    const s = detailRows.find((sp) => sp.species_key === selectedSpeciesKey);
     const sis = s?.sis_taxon_id;
     if (!s || s.category === "NE" || !sis || assessmentHistory[sis]) return;
     let aborted = false;
@@ -292,7 +293,7 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
       }
     })();
     return () => { aborted = true; };
-  }, [selectedSpeciesKey, pageRows, assessmentHistory, assessmentScope, setAssessmentHistory]);
+  }, [selectedSpeciesKey, detailRows, assessmentHistory, assessmentScope, setAssessmentHistory]);
 
   // Fetch the Taxonomy tab's lookup as soon as a species opens, not when the tab
   // does: it takes a second or two, and the tab holds its CoL record back until
