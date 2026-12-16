@@ -10,6 +10,21 @@ export type Realm = (typeof REALMS)[number];
 
 export const REALMS_PARAM = "systems";
 
+/**
+ * The realm selection's value for species with no realm (\`systems=None\`):
+ * an unassessed species CoL places in none the dashboard keeps for its group
+ * (neRealms), or an assessment that records none. The Awaiting Realm card's
+ * "No realm in CoL" chip (issue #759).
+ */
+export const NO_REALM = "None";
+
+/** Whether a species with these realms is in the realm selection (any picked realm, or NO_REALM for none). */
+export function inRealms(systems: readonly string[] | null | undefined, selected: ReadonlySet<string>): boolean {
+  if (selected.size === 0) return true;
+  if (!systems || systems.length === 0) return selected.has(NO_REALM);
+  return systems.some((s) => selected.has(s));
+}
+
 /** The known realms in a `systems=` value, in REALMS order (unknown ones dropped). */
 export function parseRealms(value: string | null | undefined): Realm[] {
   const picked = new Set((value ?? "").split(",").map((v) => v.trim()));

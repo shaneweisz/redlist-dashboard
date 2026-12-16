@@ -4,9 +4,10 @@ import React from "react";
 import { ChartChip } from "@/components/redlist/chart-controls";
 import { HoverTooltip } from "@/components/redlist/tooltips";
 import { chipSelection } from "@/lib/dashboard/values";
+import { NO_REALM } from "@/lib/realms";
+import { LuCircleHelp } from "react-icons/lu";
 import { CHIP_CARD, CHIP_CARD_TITLE, REALM_CHIPS, Spinner } from "@/components/dashboard/parts";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
-import { singleTags } from "@/components/dashboard/drilldown";
 
 /**
  * Realm, for species awaiting a first assessment (issue #759): the realm the
@@ -15,8 +16,8 @@ import { singleTags } from "@/components/dashboard/drilldown";
  * are two realms or more to tell apart (lib/realms.ts's awaitingRealms;
  * useChartData): fishes (marine, freshwater), molluscs and crustaceans (land
  * too). A chip filters the list to its realm, as the assessed Realm card does.
- * `No realm in CoL` counts the few CoL places in none (no chip: there is no
- * realm to filter by).
+ * `No realm in CoL` is a chip too (NO_REALM): the few CoL places in none,
+ * listed so they can be looked at.
  *
  * Hidden in the Realm view: there the realm selection is the place the taxon
  * was reached in (placeRealms), which the breadcrumb changes, and a chip here
@@ -26,13 +27,12 @@ import { singleTags } from "@/components/dashboard/drilldown";
  */
 export function AwaitingRealmCard() {
   const {
-    awaitingRealmTally, chartsLoading, hoverEnter, hoverLeave, isSingleSpecies, placeRealms, selectedSystems,
-    setSelectedSystems, singleSpecies,
+    awaitingRealmTally, chartsLoading, hoverEnter, hoverLeave, placeRealms, selectedSystems, setSelectedSystems,
   } = useDashboard();
   if (!awaitingRealmTally || placeRealms) return null;
   const { realms, counts, unplaced, scopeBuckets } = awaitingRealmTally;
   const chips = REALM_CHIPS.filter((c) => (realms as readonly string[]).includes(c.value));
-  if (!isSingleSpecies && scopeBuckets < 2 && selectedSystems.size === 0) return null;
+  if (scopeBuckets < 2 && selectedSystems.size === 0) return null;
   const unplacedNote = `Species the Catalogue of Life gives none of these realms (${chips.map((c) => c.value.toLowerCase()).join(", ")}).`;
 
   return (
@@ -49,8 +49,6 @@ export function AwaitingRealmCard() {
       <div className="flex flex-wrap items-center gap-1" onMouseLeave={hoverLeave}>
         {chartsLoading ? (
           <Spinner className="h-4 w-4" />
-        ) : isSingleSpecies && singleSpecies ? (
-          singleTags(REALM_CHIPS, (singleSpecies.systems ?? []).filter((r) => (realms as readonly string[]).includes(r)))
         ) : (
           <>
             {chips.map(({ value: realm, icon, colors, badge }) => (
@@ -66,10 +64,17 @@ export function AwaitingRealmCard() {
                 onMouseEnter={hoverEnter(`realm:${realm}`, (s) => !!s.systems?.includes(realm))}
               />
             ))}
-            {unplaced > 0 && (
-              <span title={unplacedNote} className="px-1.5 text-xs text-zinc-500 dark:text-zinc-400 cursor-help">
-                No realm in CoL <span className="tabular-nums text-zinc-400 dark:text-zinc-500">{unplaced.toLocaleString()}</span>
-              </span>
+            {(unplaced > 0 || selectedSystems.has(NO_REALM)) && (
+              <ChartChip
+                icon={LuCircleHelp}
+                label="No realm in CoL"
+                title={unplacedNote}
+                count={unplaced}
+                active={selectedSystems.has(NO_REALM)}
+                activeColors="bg-zinc-600 text-white border-zinc-600"
+                onClick={(e) => setSelectedSystems((prev) => chipSelection(prev, NO_REALM, e))}
+                onMouseEnter={hoverEnter(`realm:${NO_REALM}`, (s) => !s.systems?.length)}
+              />
             )}
           </>
         )}

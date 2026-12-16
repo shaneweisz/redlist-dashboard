@@ -105,3 +105,19 @@ describe("awaitingRealms (the Awaiting 1st Assessment Realm card, issue #759)", 
     expect(awaitingRealms([])).toEqual([]);
   });
 });
+
+describe("inRealms (the realm selection, NO_REALM for none)", () => {
+  it("matches any picked realm, or no realm for NO_REALM", async () => {
+    const { inRealms, NO_REALM } = await import("@/lib/realms");
+    const pick = (...v: string[]) => new Set(v);
+    expect(inRealms(["Marine"], pick())).toBe(true);
+    expect(inRealms(null, pick())).toBe(true);
+    expect(inRealms(["Marine", "Freshwater"], pick("Freshwater"))).toBe(true);
+    expect(inRealms(["Marine"], pick("Freshwater"))).toBe(false);
+    expect(inRealms(null, pick("Freshwater"))).toBe(false);
+    expect(inRealms(null, pick(NO_REALM))).toBe(true);
+    expect(inRealms([], pick(NO_REALM))).toBe(true);
+    expect(inRealms(["Marine"], pick(NO_REALM))).toBe(false);
+    expect(inRealms(["Marine"], pick(NO_REALM, "Marine"))).toBe(true);
+  });
+});

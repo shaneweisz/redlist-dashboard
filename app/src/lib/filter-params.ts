@@ -10,7 +10,7 @@
  * Pure (no React, no window): the hook that holds this state and writes the
  * address bar is hooks/useFilterParams.ts, which re-exports this module.
  */
-import { REALMS } from "@/lib/realms";
+import { NO_REALM, REALMS } from "@/lib/realms";
 import { parseRegion, REGION_PARAM } from "@/lib/region-scope";
 import { canonicalizeTaxonId } from "@/lib/data/taxonomy-constants";
 import { resolveRegions } from "@/lib/regions";
@@ -522,7 +522,7 @@ export const FILTER_SCHEMA = {
     },
   }),
   assessmentCounts: valueSet("assessmentCounts", { role: "filter", tracked: ["assessment_count", "recorded"] }),
-  systems: valueSet("systems", { role: "filter", tracked: ["system", "recorded"], allowed: REALMS }),
+  systems: valueSet("systems", { role: "filter", tracked: ["system", "recorded"], allowed: [...REALMS, NO_REALM] }),
   populationTrends: valueSet("trends", { role: "filter", tracked: ["population_trend", "recorded"] }),
   movementPatterns: valueSet("movement", { role: "filter", tracked: ["movement_pattern", "recorded"] }),
   threats: valueSet("threats", { role: "filter", tracked: ["threat", "recorded"] }),
