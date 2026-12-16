@@ -27,7 +27,7 @@ export function useFilterActions(input: DashboardFiltersState & DashboardSpecies
     gbifChartKey, gbifRanges, gbifRecordMode, habitatBreadth, habitatImportanceActive, habitatSeasonsActive,
     habitatSuitabilityActive, layoutMode, searchFilter, selectedAssessmentCounts, selectedAssessmentYears,
     selectedAssessors, selectedCategories, selectedContributors, selectedCountries, selectedCriteria,
-    selectedFacilitators, selectedGrowthForms, selectedHabitat, selectedInstitutions,
+    selectedFacilitators, selectedGrowthForms, selectedHabitat, selectedInstitutions, selectedSpecialistGroups,
     selectedMovementPatterns, selectedPopulationTrends, selectedReviewers, selectedSubgroups, selectedChecklists,
     selectedSystems, selectedTaxa, selectedThreats, selectedYearRanges, setExactFilters,
     setGbifRanges, setSelectedAssessmentCounts, setSelectedAssessmentYears, setSelectedAssessors,
@@ -321,6 +321,7 @@ export function useFilterActions(input: DashboardFiltersState & DashboardSpecies
     && !habitatSeasonsActive
     && !habitatSuitabilityActive
     && selectedGrowthForms.size === 0
+    && selectedSpecialistGroups.size === 0
     && selectedAssessors.size === 0
     && selectedReviewers.size === 0
     && selectedFacilitators.size === 0

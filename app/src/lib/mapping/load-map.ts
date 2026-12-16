@@ -1,5 +1,13 @@
 import { createElement, useCallback, useState, type Ref } from "react";
 import type { MapProps, MapRef, MapEvent } from "react-map-gl/maplibre";
+import { IMAGERY_PROTOCOL, loadImageryTile } from "@/lib/mapping/imagery-tiles";
+
+/**
+ * How far any map zooms in: the deepest real imagery anywhere (z19, London's)
+ * and Streets' own limit. Past it every basemap is its last tile enlarged to
+ * a blur (issue #743); a caller's own `maxZoom` still wins.
+ */
+export const MAX_MAP_ZOOM = 19;
 
 /** Web Mercator renders the whole world 512px wide at zoom 0. */
 const WORLD_WIDTH_AT_Z0 = 512;
@@ -57,7 +65,8 @@ async function workerBlobUrl(): Promise<string> {
  * Africa three times. With world copies off and a minimum zoom at which the
  * world still spans the map's width, zooming out stops at "the whole world,
  * once, edge to edge". The min zoom follows the container as it resizes; a
- * caller's own `minZoom` still applies when it is higher.
+ * caller's own `minZoom` still applies when it is higher. Zooming in stops at
+ * MAX_MAP_ZOOM.
  */
 export async function loadMapGL() {
   const [maplibre, reactMapGL] = await Promise.all([
@@ -65,6 +74,9 @@ export async function loadMapGL() {
     import("react-map-gl/maplibre"),
   ]);
   maplibre.setWorkerUrl(await workerBlobUrl());
+  // The satellite and hybrid basemaps' tiles (see imagery-tiles.ts). Once per
+  // page: adding a protocol again replaces the same loader.
+  maplibre.addProtocol(IMAGERY_PROTOCOL, async (params, abort) => ({ data: await loadImageryTile(params.url, abort.signal) }));
   const Map = reactMapGL.Map;
 
   function SingleWorldMap({ ref, onLoad, onResize, minZoom, ...props }: MapProps & { ref?: Ref<MapRef> }) {
@@ -76,6 +88,7 @@ export async function loadMapGL() {
       fillZoom === undefined ? minZoom : Math.max(fillZoom, minZoom ?? -2);
     return createElement(Map, {
       renderWorldCopies: false,
+      maxZoom: MAX_MAP_ZOOM,
       ...props,
       ref,
       minZoom: effectiveMinZoom,

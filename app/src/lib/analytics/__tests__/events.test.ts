@@ -92,7 +92,7 @@ describe("activeFilters", () => {
       habitatBreadth: "habitat_breadth", habitatImportance: "habitat_importance",
       habitatSeasons: "habitat_season", habitatSuitability: "habitat_suitability",
       threatsScope: "threat_scope", match: "gbif_match", checklist: "checklist", endemics: "endemics_only",
-      growthForms: "growth_form",
+      growthForms: "growth_form", specialistGroups: "specialist_group",
       assessors: "assessor", reviewers: "reviewer", facilitators: "facilitator",
       contributors: "contributor", institutions: "institution", outdated: "outdated",
       text: "assessment_text",

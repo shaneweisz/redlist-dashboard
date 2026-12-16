@@ -8,7 +8,7 @@ import { matchLabel } from "@/lib/gbif-match";
 import { isListKey } from "@/lib/list-match";
 import { CATEGORY_COLORS, TAXA_BY_ID } from "@/config/taxa";
 import { THREAT_CATEGORIES } from "@/lib/filter-vocab";
-import { getNodeDef, breakdownDisplayName } from "@/lib/taxonomy-utils";
+import { getNodeDef, breakdownDisplayName, specialistGroupLabel } from "@/lib/taxonomy-utils";
 import { dynamicNodeDisplayName } from "@/lib/dynamic-taxon";
 import { iucnRegionCountries, matchingRegions } from "@/lib/regions";
 import { CRITERIA_CATEGORIES, findCriteriaNode } from "@/lib/criteria";
@@ -32,7 +32,7 @@ export function ActiveFilterChips({ omitTaxon = false }: {
     placeCountries, placeRealms, selectedAssessors, selectedCategories, selectedContributors, selectedCountries,
     selectedCriteria, selectedDescribedYears, selectedFacilitators, selectedGrowthForms, selectedHabitat,
     selectedHabitatImportance, selectedHabitatSeasons, selectedHabitatSuitability, selectedInstitutions,
-    selectedChecklists, setSelectedChecklists, selectedMatch, selectedMovementPatterns, selectedPopulationTrends, selectedReviewers, selectedSubgroups,
+    selectedChecklists, setSelectedChecklists, selectedSpecialistGroups, setSelectedSpecialistGroups, selectedMatch, selectedMovementPatterns, selectedPopulationTrends, selectedReviewers, selectedSubgroups,
     selectedSystems, selectedTaxa, selectedThreats, selectedYearRanges, setAssessmentScope,
     setBreakdownFilter, setEndemicsOnly, setExactFilters, setGbifRanges,
     setHabitatBreadth, setMatch, setSelectedAssessmentCounts, setSelectedAssessmentYears,
@@ -278,6 +278,17 @@ export function ActiveFilterChips({ omitTaxon = false }: {
         }`}
       >
         {system}
+        <span className="text-sm">×</span>
+      </button>
+    ))}
+    {Array.from(selectedSpecialistGroups).map(g => (
+      <button
+        key={`sg-${g}`}
+        onClick={() => setSelectedSpecialistGroups(prev => { const next = new Set(prev); next.delete(g); return next; })}
+        title="SSC Specialist Group"
+        className="px-3 py-1.5 text-sm font-medium rounded-full bg-indigo-100 text-indigo-600 dark:bg-indigo-900/30 dark:text-indigo-400 flex items-center gap-1 hover:opacity-80"
+      >
+        {specialistGroupLabel(g)}
         <span className="text-sm">×</span>
       </button>
     ))}

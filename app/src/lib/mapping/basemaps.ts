@@ -7,9 +7,19 @@
  * kind of drift that only shows up when someone compares two screenshots.
  */
 import type * as maplibregl from "maplibre-gl";
+import { IMAGERY_MAX_ZOOM, IMAGERY_TILES } from "@/lib/mapping/imagery-tiles";
+
+/**
+ * The deepest zoom each tile set really has. Past it the providers send a
+ * placeholder ("Map data not yet available", "max zoom layer = 17") or
+ * nothing, so the source stops there and MapLibre enlarges its last real
+ * tiles as the map zooms on (issue #743). Esri's imagery varies by place, so
+ * it goes through its own loader instead (imagery-tiles.ts).
+ */
+const MAX_ZOOM = { osm: 19, openTopoMap: 17, esriCanvas: 16 } as const;
 
 // Basemap style options for MapLibre GL
-export function makeRasterStyle(tileUrl: string, attribution: string): maplibregl.StyleSpecification {
+export function makeRasterStyle(tileUrl: string, attribution: string, maxzoom?: number): maplibregl.StyleSpecification {
   return {
     version: 8 as const,
     sources: {
@@ -18,6 +28,7 @@ export function makeRasterStyle(tileUrl: string, attribution: string): maplibreg
         tiles: [tileUrl],
         tileSize: 256,
         attribution,
+        ...(maxzoom != null ? { maxzoom } : {}),
       },
     },
     layers: [
@@ -37,14 +48,15 @@ export function makeRasterStyle(tileUrl: string, attribution: string): maplibreg
  * of the ground needs both at once.
  */
 export function makeStackedRasterStyle(
-  tiles: { url: string; attribution: string }[]
+  tiles: { url: string; attribution: string; maxzoom?: number }[]
 ): maplibregl.StyleSpecification {
   return {
     version: 8 as const,
     sources: Object.fromEntries(
       tiles.map((t, i) => [
         `basemap-${i}`,
-        { type: "raster" as const, tiles: [t.url], tileSize: 256, attribution: t.attribution },
+        { type: "raster" as const, tiles: [t.url], tileSize: 256, attribution: t.attribution,
+          ...(t.maxzoom != null ? { maxzoom: t.maxzoom } : {}) },
       ])
     ),
     layers: tiles.map((_, i) => ({
@@ -63,15 +75,13 @@ export const BASEMAP_STYLES: Record<string, { label: string; style: MaplibreStyl
     label: "Streets",
     style: makeRasterStyle(
       "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-      '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+      '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+      MAX_ZOOM.osm
     ),
   },
   satellite: {
     label: "Satellite",
-    style: makeRasterStyle(
-      "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
-      '&copy; <a href="https://www.esri.com">Esri</a> World Imagery'
-    ),
+    style: makeRasterStyle(IMAGERY_TILES, '&copy; <a href="https://www.esri.com">Esri</a> World Imagery', IMAGERY_MAX_ZOOM),
   },
   /**
    * Imagery with place names over it.
@@ -85,8 +95,9 @@ export const BASEMAP_STYLES: Record<string, { label: string; style: MaplibreStyl
     label: "Hybrid",
     style: makeStackedRasterStyle([
       {
-        url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+        url: IMAGERY_TILES,
         attribution: '&copy; <a href="https://www.esri.com">Esri</a> World Imagery',
+        maxzoom: IMAGERY_MAX_ZOOM,
       },
       {
         url: "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
@@ -98,7 +109,8 @@ export const BASEMAP_STYLES: Record<string, { label: string; style: MaplibreStyl
     label: "Terrain",
     style: makeRasterStyle(
       "https://tile.opentopomap.org/{z}/{x}/{y}.png",
-      '&copy; <a href="https://opentopomap.org">OpenTopoMap</a> (<a href="https://creativecommons.org/licenses/by-sa/3.0/">CC-BY-SA</a>)'
+      '&copy; <a href="https://opentopomap.org">OpenTopoMap</a> (<a href="https://creativecommons.org/licenses/by-sa/3.0/">CC-BY-SA</a>)',
+      MAX_ZOOM.openTopoMap
     ),
   },
   /**
@@ -124,7 +136,8 @@ export const BASEMAP_STYLES: Record<string, { label: string; style: MaplibreStyl
     label: "Plain",
     style: makeRasterStyle(
       "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}",
-      '&copy; <a href="https://www.esri.com">Esri</a> Light Gray Canvas'
+      '&copy; <a href="https://www.esri.com">Esri</a> Light Gray Canvas',
+      MAX_ZOOM.esriCanvas
     ),
   },
   /** Dark, where a bright ramp reads best — the effort layer especially. */
@@ -132,7 +145,8 @@ export const BASEMAP_STYLES: Record<string, { label: string; style: MaplibreStyl
     label: "Dark",
     style: makeRasterStyle(
       "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}",
-      '&copy; <a href="https://www.esri.com">Esri</a> Dark Gray Canvas'
+      '&copy; <a href="https://www.esri.com">Esri</a> Dark Gray Canvas',
+      MAX_ZOOM.esriCanvas
     ),
   },
 };

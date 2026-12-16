@@ -18,7 +18,7 @@ import { ALPHA2_TO_NAME } from "@/lib/countries";
 import { faoAreaLabel, placesOf } from "@/lib/fao-areas";
 import { CATEGORY_COLORS, TAXA } from "@/config/taxa";
 import { nameSearchPredicate, yearRangeOf, YEAR_RANGES, speciesFilter, type FilterAxis } from "@/lib/species-filters";
-import { speciesMatchesNode } from "@/lib/taxonomy-utils";
+import { specialistGroupLabel, speciesMatchesNode } from "@/lib/taxonomy-utils";
 import { inTriageRowSelection, toPlotY, triageXExtent, inTriageSelection, rowY, triageTest, type PriorityBox, type PriorityPoint, type TriageRect, type TriageRow, type TriageZoom, type YScale } from "@/components/redlist/PriorityScatter";
 import { type TriageGroup } from "@/hooks/useFilterParams";
 import { parseCriteriaCodes } from "@/lib/criteria";
@@ -47,9 +47,9 @@ export function useTriageData(input: DashboardFiltersState & DashboardSpeciesSta
     institutionTest, isNewAssessments, matchesAssessmentYearFilter, matchesDescribedYearFilter,
     reviewerTest, searchFilter, selectedAssessmentYears, selectedAssessors,
     selectedCountries, selectedFacilitators, selectedHabitatImportance, selectedHabitatSeasons,
-    selectedHabitatSuitability, selectedInstitutions, selectedReviewers, selectedSubgroups, selectedSystems,
+    selectedHabitatSuitability, selectedInstitutions, selectedReviewers, selectedSpecialistGroups, selectedSubgroups, selectedSystems,
     selectedTaxa, setSelectedAssessors, setSelectedCountries, setSelectedFacilitators,
-    setSelectedInstitutions, setSelectedReviewers, setSelectedSystems, setTriageAxis, setYearsPage,
+    setSelectedInstitutions, setSelectedReviewers, setSelectedSpecialistGroups, setSelectedSystems, setTriageAxis, setYearsPage,
     showNewCounts, singleSpeciesPreview, taxaFilteredSpeciesBase,
     taxaFilteredSpeciesNoPreview, threatsScope, triageGroup, triageKey, triageNeMode,
     triageSelection, yearsChartMode, yearsPage,
@@ -117,6 +117,12 @@ export function useTriageData(input: DashboardFiltersState & DashboardSpeciesSta
         get: (s: Species) => s.systems ?? [], label: (k: string) => k, selected: selectedSystems,
         set: setSelectedSystems, picked: (k: string) => selectedSystems.has(k),
       }),
+      // The group the sync put the species in (one each, a section's catch-all included).
+      specialistGroups: () => ({
+        get: (s: Species) => (s.specialist_group ? [s.specialist_group] : []), label: specialistGroupLabel,
+        selected: selectedSpecialistGroups, set: setSelectedSpecialistGroups,
+        picked: (k: string) => selectedSpecialistGroups.has(k),
+      }),
     }[triageGroupOn]();
     // Keys worked out once per species: the box test, the rows and the points all ask.
     const cache = new WeakMap<Species, string[]>();
@@ -129,12 +135,12 @@ export function useTriageData(input: DashboardFiltersState & DashboardSpeciesSta
     // triage skips its other axes' filters), so a box over some rows leaves
     // the rows where they were rather than reordering them around the pick.
     const axis: FilterAxis = { assessors: "assessors", reviewers: "reviewers", facilitators: "facilitators", institutions: "institutions",
-      countries: "countries", ocean: "countries", realm: "systems" }[triageGroupOn] as FilterAxis;
+      countries: "countries", ocean: "countries", realm: "systems", specialistGroups: "specialistGroups" }[triageGroupOn] as FilterAxis;
     return { ...f, keys, group: triageGroupOn, axis };
   }, [triageGroupOn, getSpeciesAssessors, getSpeciesReviewers, getSpeciesFacilitators, getSpeciesInstitutions,
-    selectedAssessors, selectedReviewers, selectedFacilitators, selectedInstitutions, selectedCountries, selectedSystems,
+    selectedAssessors, selectedReviewers, selectedFacilitators, selectedInstitutions, selectedCountries, selectedSystems, selectedSpecialistGroups,
     assessorTest, reviewerTest, facilitatorTest, institutionTest,
-    setSelectedAssessors, setSelectedReviewers, setSelectedFacilitators, setSelectedInstitutions, setSelectedCountries, setSelectedSystems]);
+    setSelectedAssessors, setSelectedReviewers, setSelectedFacilitators, setSelectedInstitutions, setSelectedCountries, setSelectedSystems, setSelectedSpecialistGroups]);
   // The default people axis is left out of the URL; GBIF records is kept (tyg=gbif).
   const changeTriageGroup = useCallback((g: TriageGroup | "gbif") => setTriageAxis({ group: g === triageDefaultGroup ? undefined : g }), [setTriageAxis, triageDefaultGroup]);
   const triageScale: YScale = triageFacet ? "rows" : !isNewAssessments && gbifKeyParts(priorityKey).metric === "pctNew" ? "pct" : "log";
@@ -378,7 +384,16 @@ export function useTriageData(input: DashboardFiltersState & DashboardSpeciesSta
   // axes or the taxon change.
   const triageZoomCtx = `${isNewAssessments}|${triageGroupOn}|${priorityKey}|${neTriageMode}|${[...selectedTaxa].join()}|${[...selectedSubgroups].join()}`;
   const [triageZoomState, setTriageZoomState] = useState<{ ctx: string; zoom: TriageZoom & { rows?: string[] } } | null>(null);
-  const triageZoom = triageZoomState?.ctx === triageZoomCtx ? triageZoomState.zoom : null;
+  // A zoom to rows lasts while they're picked: taking a row's filter off
+  // elsewhere (its chip, Clear all) leaves the zoom to the rows still picked,
+  // or none, rather than a zoom to rows the page no longer has.
+  const triageZoom = useMemo(() => {
+    const zoom = triageZoomState?.ctx === triageZoomCtx ? triageZoomState.zoom : null;
+    if (!zoom?.rows || !triageFacet) return zoom;
+    const rows = zoom.rows.filter((k) => triageFacet.picked(k));
+    if (!rows.length) return null;
+    return rows.length === zoom.rows.length ? zoom : { ...zoom, rows };
+  }, [triageZoomState, triageZoomCtx, triageFacet]);
   // A search narrows the rows to those whose name holds it (as the Assessors
   // chart's search does), then they're paged. Cleared on switching axis.
   const [triageRowSearchState, setTriageRowSearchState] = useState<{ group: TriageGroup | null; q: string }>({ group: null, q: "" });
