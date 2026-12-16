@@ -1,11 +1,8 @@
 "use client";
 
 import React from "react";
-import type { IconType } from "react-icons";
 import { type DrilldownBarDatum } from "@/hooks/dashboard/types";
-
-import {  } from "@/lib/dashboard/values";
-import { FilterBarChart, SINGLE_EMPTY, STATIC_TAG } from "@/components/dashboard/parts";
+import { FilterBarChart } from "@/components/dashboard/parts";
 
 // Shared by Criteria/Threats/Habitat (#436 follow-up): renders a bar chart
 // with pills inserted directly below whichever bar(s) are currently
@@ -57,65 +54,3 @@ export function renderInlineDrilldown(
     </React.Fragment>
   ));
 }
-
-// Threats card — reassessments mode only (new-assessments shows Geospatial
-// GBIF Records instead, in Charts row 2). One of the further cards (see
-// AssessedFilterCards).
-// One species: its own coded classes as a list (category, then the
-// sub-classes under it), not a chart of single-species bars. Codes deeper
-// than the scheme's second level fold into their second-level parent.
-export const renderSpeciesCodeList = (
-  scheme: { code: string; label: string; children: { code: string; label: string }[] }[],
-  codes: string[],
-  emptyText: string,
-) => {
-  const have = new Set<string>();
-  for (const c of codes) {
-    const parts = c.split(".");
-    have.add(parts[0]);
-    if (parts.length > 1) have.add(`${parts[0]}.${parts[1]}`);
-  }
-  const groups = scheme.filter(cat => have.has(cat.code));
-  if (groups.length === 0) {
-    return <div style={{ height: 120 }} className="flex items-center justify-center"><span className={SINGLE_EMPTY}>{emptyText}</span></div>;
-  }
-  return (
-    <ul className="mt-1 space-y-2 overflow-y-auto" style={{ maxHeight: 320 }}>
-      {groups.map(cat => {
-        const kids = cat.children.filter(ch => have.has(ch.code));
-        return (
-          <li key={cat.code}>
-            <div className="text-sm font-medium text-zinc-800 dark:text-zinc-200">{cat.label}</div>
-            {kids.length > 0 && (
-              <div className="mt-1 flex flex-wrap gap-1">
-                {kids.map(ch => (
-                  <span key={ch.code} className={STATIC_TAG}>
-                    {ch.label.startsWith(`${cat.label} - `) ? ch.label.slice(cat.label.length + 3) : ch.label}
-                  </span>
-                ))}
-              </div>
-            )}
-          </li>
-        );
-      })}
-    </ul>
-  );
-};
-
-// One species' realm/movement/trend: just the values it has, without counts.
-export const singleTags = (chips: readonly { value: string; icon: IconType; badge?: string }[], values: string[]) => {
-  if (values.length === 0) return <span className={SINGLE_EMPTY}>Not recorded</span>;
-  return values.map(v => {
-    const chip = chips.find(c => c.value === v);
-    const Icon = chip?.icon;
-    return (
-      <span key={v} className={STATIC_TAG}>
-        {/* A realm's icon sits on its colour, as on its filter chip. */}
-        {Icon && (chip?.badge ? (
-          <span aria-hidden className={`inline-flex items-center justify-center w-3.5 h-3.5 rounded-full shrink-0 ${chip.badge}`}><Icon className="w-2.5 h-2.5" /></span>
-        ) : <Icon aria-hidden className="w-3 h-3 shrink-0" />)}
-        {v}
-      </span>
-    );
-  });
-};

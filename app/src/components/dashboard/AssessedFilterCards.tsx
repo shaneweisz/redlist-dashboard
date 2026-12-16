@@ -9,7 +9,6 @@ import {
   CHIP_CARD, COMPACT_ROW, CHIP_CARD_TITLE, FilterBarChart, MOVEMENT_CHIPS, REALM_CHIPS, Spinner, TREND_CHIPS,
 } from "@/components/dashboard/parts";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
-import { singleTags } from "@/components/dashboard/drilldown";
 import { CriteriaCard } from "@/components/dashboard/CriteriaCard";
 import { HabitatCard } from "@/components/dashboard/HabitatCard";
 import { ThreatsCard } from "@/components/dashboard/ThreatsCard";
@@ -26,11 +25,11 @@ export function AssessedFilterCards({ rows = false }: { rows?: boolean } = {}) {
     textPending,
     chartsLoading,
     assessmentCountData, barHover, growthFormCounts, handleAssessmentCountClick,
-    handleReassessedClick, hoverEnter, hoverLeave, isNewAssessments, isReassessedSelected, isSingleSpecies,
+    handleReassessedClick, hoverEnter, hoverLeave, isNewAssessments, isReassessedSelected,
     movementPatternCounts, populationTrendCounts, rangeSelectAssessmentCounts, realmCounts,
     selectedAssessmentCounts, selectedGrowthForms, selectedMovementPatterns, selectedPopulationTrends,
     selectedSystems, setSelectedGrowthForms, setSelectedMovementPatterns, setSelectedPopulationTrends,
-    setSelectedSystems, singleSpecies,
+    setSelectedSystems,
   } = useDashboard();
   if (isNewAssessments) return null;
   return (
@@ -69,7 +68,7 @@ export function AssessedFilterCards({ rows = false }: { rows?: boolean } = {}) {
                       onMouseEnter={hoverEnter(`growth:${gf}`, (s) => !!s.growth_forms?.includes(gf))}
                       className={chartControlClass(isSelected, "bg-lime-600 text-white border-lime-600")}
                     >
-                      {gf}{!isSingleSpecies && <> <span className={isSelected ? "text-white/80" : "text-zinc-400 dark:text-zinc-500"}>{count.toLocaleString()}</span></>}
+                      {gf} <span className={isSelected ? "text-white/80" : "text-zinc-400 dark:text-zinc-500"}>{count.toLocaleString()}</span>
                     </button>
                   );
                 })}
@@ -87,8 +86,6 @@ export function AssessedFilterCards({ rows = false }: { rows?: boolean } = {}) {
             <div className="flex flex-wrap gap-1" onMouseLeave={hoverLeave}>
               {chartsLoading ? (
                 <Spinner className="h-4 w-4" />
-              ) : isSingleSpecies && singleSpecies ? (
-                singleTags(REALM_CHIPS, singleSpecies.systems ?? [])
               ) : REALM_CHIPS.map(({ value: system, icon, colors, badge }) => (
                 <ChartChip
                   key={system}
@@ -112,8 +109,6 @@ export function AssessedFilterCards({ rows = false }: { rows?: boolean } = {}) {
               <div className="flex flex-wrap gap-1" onMouseLeave={hoverLeave}>
                 {chartsLoading ? (
                   <Spinner className="h-4 w-4" />
-                ) : isSingleSpecies && singleSpecies ? (
-                  singleTags(MOVEMENT_CHIPS, singleSpecies.movement_pattern ? [singleSpecies.movement_pattern] : [])
                 ) : MOVEMENT_CHIPS.map(({ value: pattern, icon, title }) => {
                   const count = movementPatternCounts[pattern] ?? 0;
                   if (count === 0) return null;
@@ -141,8 +136,6 @@ export function AssessedFilterCards({ rows = false }: { rows?: boolean } = {}) {
             <div className="flex flex-wrap gap-1" onMouseLeave={hoverLeave}>
               {chartsLoading ? (
                 <Spinner className="h-4 w-4" />
-              ) : isSingleSpecies && singleSpecies ? (
-                singleTags(TREND_CHIPS, singleSpecies.population_trend ? [singleSpecies.population_trend] : [])
               ) : TREND_CHIPS.map(({ value: trend, icon }) => (
                 <ChartChip
                   key={trend}
@@ -188,7 +181,6 @@ export function AssessedFilterCards({ rows = false }: { rows?: boolean } = {}) {
             <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3 flex flex-col">
               <div className="flex items-center justify-between mb-1">
                 <span className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Number of Assessments</span>
-                {!isSingleSpecies && (
                 <button
                   type="button"
                   onClick={handleReassessedClick}
@@ -200,15 +192,10 @@ export function AssessedFilterCards({ rows = false }: { rows?: boolean } = {}) {
                 >
                   Reassessed
                 </button>
-                )}
               </div>
               <div style={{ height: 170 }} className="flex items-center justify-center">
                 {chartsLoading ? (
                   <Spinner />
-                ) : isSingleSpecies && singleSpecies ? (
-                  <span className="text-4xl font-bold text-zinc-900 dark:text-zinc-100">
-                    {singleSpecies.assessment_count ?? "—"}
-                  </span>
                 ) : assessmentCountData.length > 0 ? (
                   <FilterBarChart
                     data={assessmentCountData}

@@ -1,13 +1,13 @@
 "use client";
 
 import React from "react";
-import { MATCH_CASES, SPLIT_OFF, keysOf, matchLabel, matchesMatchFilter } from "@/lib/gbif-match";
+import { MATCH_CASES, SPLIT_OFF, matchesMatchFilter } from "@/lib/gbif-match";
 
 import { chartControlClass } from "@/components/redlist/chart-controls";
 
 import { HoverTooltip } from "@/components/redlist/tooltips";
 import { type Species } from "@/lib/dashboard/values";
-import { FilterBarChart, SINGLE_EMPTY, STATIC_TAG, Spinner } from "@/components/dashboard/parts";
+import { FilterBarChart, Spinner } from "@/components/dashboard/parts";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 
 const CASE_COLOR = "#a1a1aa";
@@ -24,7 +24,7 @@ const SPLIT_OFF_COLOR = "#8b5cf6";
 export function GbifMatchCard() {
   const {
     chartsLoading,
-    barHover, isSingleSpecies, matchTally, selectedMatch, setMatch, singleSpecies,
+    barHover, matchTally, selectedMatch, setMatch,
   } = useDashboard();
   const loading = chartsLoading;
   const count = (k: string) => matchTally.counts[k] ?? 0;
@@ -40,10 +40,6 @@ export function GbifMatchCard() {
   const keyFor = new Map(bars.map(b => [b.label, b.key]));
   // Flagged narrows whatever bars are selected, so it toggles on its own and a bar click keeps it.
   const toggleFlagged = () => setMatch(prev => { const n = new Set(prev); if (n.has("flagged")) n.delete("flagged"); else n.add("flagged"); return n; });
-  // Its doubts first (⚑), then its case and the split-off signal.
-  const single: string[] = isSingleSpecies && singleSpecies
-    ? keysOf(singleSpecies).filter(k => !k.startsWith("ne_")).sort((a, b) => Number(b.startsWith("f_")) - Number(a.startsWith("f_")))
-    : [];
   return (
     <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3 flex flex-col">
       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 mb-1 min-h-[24px]">
@@ -56,27 +52,15 @@ export function GbifMatchCard() {
             </svg>
           </HoverTooltip>
         </span>
-        {!isSingleSpecies && (
-          <button type="button" onClick={toggleFlagged}
-            className={chartControlClass(selectedMatch.has("flagged"), "bg-amber-600 text-white border-transparent")}
-            aria-pressed={selectedMatch.has("flagged")} title="Only species whose match has doubts (within any bars selected)">
-            ⚑ Flagged {matchTally.flagged.toLocaleString()}
-          </button>
-        )}
+        <button type="button" onClick={toggleFlagged}
+          className={chartControlClass(selectedMatch.has("flagged"), "bg-amber-600 text-white border-transparent")}
+          aria-pressed={selectedMatch.has("flagged")} title="Only species whose match has doubts (within any bars selected)">
+          ⚑ Flagged {matchTally.flagged.toLocaleString()}
+        </button>
       </div>
       <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mb-2">How CoL holds each species, and so what GBIF counts for it</p>
       {loading ? (
         <div style={{ height: 150 }} className="flex items-center justify-center"><Spinner className="h-4 w-4" /></div>
-      ) : isSingleSpecies && singleSpecies ? (
-        <div style={{ height: 120 }} className="flex flex-col items-center justify-center gap-2 text-center px-2">
-          {single.length > 0 ? (
-            <div className="flex flex-wrap justify-center gap-1">
-              {single.map(k => <span key={k} className={STATIC_TAG}>{k.startsWith("f_") ? "⚑ " : ""}{matchLabel(k)}</span>)}
-            </div>
-          ) : (
-            <span className={SINGLE_EMPTY}>No match data</span>
-          )}
-        </div>
       ) : barData.length > 0 ? (
         <div style={{ height: Math.max(30, barData.length * 34) }}>
           <FilterBarChart

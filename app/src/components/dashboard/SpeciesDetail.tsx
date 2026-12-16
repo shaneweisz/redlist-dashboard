@@ -26,10 +26,10 @@ import { TextHighlightContext } from "@/components/redlist/MarkedText";
 export function SpeciesDetail({ speciesKey, fill = false }: { speciesKey: string; fill?: boolean }) {
   const {
     activeDetailTab, assessmentHistory, assessmentScope, candidateRole, handleOccurrenceEmpty,
-    isNewAssessments, mounted, paginatedSpecies, setActiveDetailTab, setCandidateRole, sortedSpecies,
+    findSpecies, isNewAssessments, mounted, setActiveDetailTab, setCandidateRole,
     speciesDetails, synonymsBySpecies, visitedTabs, assessmentText, textSnippets,
   } = useDashboard();
-  const s = paginatedSpecies.find((p) => p.species_key === speciesKey) ?? sortedSpecies.find((p) => p.species_key === speciesKey);
+  const s = findSpecies(speciesKey);
   if (!s) return null;
   const details = speciesDetails[s.species_key];
   const { assessmentYear, gbifSpeciesKey, candidateSpecies } = speciesRowFacts(s, details?.gbifUrl);

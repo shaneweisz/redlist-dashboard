@@ -32,9 +32,9 @@ function useSpeciesStepping() {
  *  list, the full width, and Close. ↑ and ↓ step too, unless the keys belong to a field or
  *  the map. */
 export function OneSpeciesHeader() {
-  const { paginatedSpecies, selectedSpeciesKey, setSelectedSpeciesKey, setSpeciesWide, singlePane, sortedSpecies, speciesDetails, speciesWide } = useDashboard();
+  const { findSpecies, selectedSpeciesKey, setSelectedSpeciesKey, setSpeciesWide, singlePane, speciesDetails, speciesWide } = useDashboard();
   const { index, total, previous, next, goPrevious, goNext } = useSpeciesStepping();
-  const s = paginatedSpecies.find((p) => p.species_key === selectedSpeciesKey) ?? sortedSpecies.find((p) => p.species_key === selectedSpeciesKey);
+  const s = selectedSpeciesKey ? findSpecies(selectedSpeciesKey) : undefined;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
@@ -109,9 +109,9 @@ export function OneSpeciesHeader() {
 
 /** The open species' detail, filling the pane. */
 export function OneSpeciesBody() {
-  const { activeDetailTab, listFolded, paginatedSpecies, selectedSpeciesKey, sortedSpecies, speciesDetails, speciesLoading } = useDashboard();
+  const { activeDetailTab, findSpecies, listFolded, selectedSpeciesKey, speciesDetails, speciesLoading } = useDashboard();
   if (!selectedSpeciesKey) return null;
-  const s = paginatedSpecies.find((p) => p.species_key === selectedSpeciesKey) ?? sortedSpecies.find((p) => p.species_key === selectedSpeciesKey);
+  const s = findSpecies(selectedSpeciesKey);
   const found = !!s;
   // With the list folded away the GBIF tab is the map's fullscreen
   // arrangement (the map and the record list side by side, a divider

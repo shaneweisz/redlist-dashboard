@@ -169,13 +169,15 @@ export function useTriageData(input: DashboardFiltersState & DashboardSpeciesSta
     return inTriageSelection(triageT, s.species_key, place?.years ?? NaN, place?.value ?? NaN, triageScale);
   }, [triageT, isNewAssessments, triageAsOfYear, neTriageMode, priorityKey, triageScale, triageFacet]);
 
-  const taxaFilteredSpecies = useMemo(() => {
-    if (!singleSpeciesPreview) return taxaFilteredSpeciesNoPreview;
-    if (taxaFilteredSpeciesNoPreview.some(s => s.species_key === singleSpeciesPreview.species_key)) {
-      return taxaFilteredSpeciesNoPreview;
-    }
-    return [inGbifMode(singleSpeciesPreview, gbifRecordMode), ...taxaFilteredSpeciesNoPreview];
-  }, [taxaFilteredSpeciesNoPreview, singleSpeciesPreview, gbifRecordMode]);
+  // The group's species, and only them: a species picked in the search is not
+  // added ahead of its group's list. It opens in its own pane from
+  // `searchedSpeciesRow` while the list loads; the table shows the list
+  // loading and the charts the group (issue #722).
+  const taxaFilteredSpecies = taxaFilteredSpeciesNoPreview;
+  const searchedSpeciesRow = useMemo(
+    () => (singleSpeciesPreview ? inGbifMode(singleSpeciesPreview, gbifRecordMode) : null),
+    [singleSpeciesPreview, gbifRecordMode],
+  );
 
   const [mounted, setMounted] = useState(false);
 
@@ -687,7 +689,7 @@ export function useTriageData(input: DashboardFiltersState & DashboardSpeciesSta
   return {
     priorityKey, changePriorityKey, neTriageMode, changeNeTriageMode, triageDefaultGroup, triageGroupOn,
     triageFacet, changeTriageGroup, triageScale, triageAsOfYear, triageSelectionEff, matchesPriorityBox,
-    taxaFilteredSpecies, mounted,
+    taxaFilteredSpecies, searchedSpeciesRow, mounted,
     matchesSearch,
     matchesFilters, matchesAssessorsFilter, matchesReviewersFilter, matchesFacilitatorsFilter,
     matchesContributorsFilter, matchesInstitutionsFilter, categoryDataWithPercent, assessmentYearData,

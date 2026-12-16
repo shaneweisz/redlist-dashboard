@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type React from "react";
 import {
-  assessedYearsAgo, chipSelection, compactCount, formatSingleGbif, formatTimeSince, inGbifMode, knownCredits,
+  assessedYearsAgo, chipSelection, compactCount, inGbifMode, knownCredits,
   priorityOf, roleFromLegacyTab, speciesRowFacts, visibleTab, yearRuns, SKIP_TRIAGE, type Species,
 } from "./values";
 
@@ -94,21 +94,6 @@ describe("where a species sits on the triage", () => {
 });
 
 describe("wording", () => {
-  it("formats a single species' GBIF value", () => {
-    expect(formatSingleGbif(null, "total")).toBe("—");
-    expect(formatSingleGbif(24.6, "pctNew")).toBe("25%");
-    expect(formatSingleGbif(1234, "total")).toBe("1.2K");
-    expect(formatSingleGbif(999, "new")).toBe("999");
-  });
-  it("says how long ago a date was, in months under a year", () => {
-    const now = new Date("2026-06-15T00:00:00Z");
-    expect(formatTimeSince("2026-06-10", now)).toBe("<1 month");
-    expect(formatTimeSince("2026-05-01", now)).toBe("1 month");
-    expect(formatTimeSince("2025-12-01", now)).toBe("6 months");
-    expect(formatTimeSince("2025-06-15", now)).toBe("1 year");
-    expect(formatTimeSince("2023-12-15", now)).toBe("2.5 years");
-    expect(formatTimeSince("2016-06-15", now)).toBe("10 years");
-  });
   it("shortens large counts", () => {
     expect(compactCount(950)).toBe("950");
     expect(compactCount(12_345)).toBe("12.3K");
