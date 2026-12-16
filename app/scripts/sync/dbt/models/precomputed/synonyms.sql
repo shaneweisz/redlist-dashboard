@@ -1,6 +1,7 @@
 /**
- * taxonomy/synonyms: each species' synonyms as each source gives them, for the
- * Taxonomy tab, which lists them under the species they are synonyms of.
+ * synonyms: each species' synonyms as each source gives them, for the
+ * Taxonomy tab, which lists them under the species they are synonyms of. Not
+ * published itself: source_species nests them under their species.
  *
  * Built from: taxonomy/taxa, species/, assessment_link, link/list_synonyms.
  *
@@ -17,9 +18,7 @@
  *     every accepted name's. Misapplied names aren't synonyms, so left out.
  *   - A list's synonyms as it gives them (link/list-species.ts): MDD's,
  *     including a species' own original combination where it differs.
- *   - Sorted by source and accepted_id when written, in small row groups, so a
- *     lookup of one species reads about one.
- */
+ * */
 WITH col_shown AS (
   SELECT col_id FROM {{ ref('species') }} WHERE col_id IS NOT NULL
   UNION

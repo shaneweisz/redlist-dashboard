@@ -17,7 +17,7 @@ export type DescribedList =
   /** The Red List's own assessments are the list: every species on it is assessed. */
   | { kind: "redlist"; name: string; url: string; why: string }
   /** The Mammal Diversity Database, a release pinned by its Zenodo record. */
-  | { kind: "mdd"; name: string; version: string; zenodoRecord: string; doi: string; speciesFile: string; synonymsFile: string;
+  | { kind: "mdd"; name: string; version: string; /** Its release date (the Zenodo record's). */ issued: string; zenodoRecord: string; doi: string; speciesFile: string; synonymsFile: string;
       url: string; why: string };
 
 export const DESCRIBED_LISTS: Record<string, DescribedList> = {
@@ -25,6 +25,7 @@ export const DESCRIBED_LISTS: Record<string, DescribedList> = {
     kind: "mdd",
     name: "Mammal Diversity Database",
     version: "2.5",
+    issued: "2026-07-28",
     zenodoRecord: "21654811",
     doi: "10.5281/zenodo.21654811",
     speciesFile: "MDD_v2.5_6904species.csv",

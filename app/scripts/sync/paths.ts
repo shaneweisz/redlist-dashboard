@@ -86,7 +86,7 @@ export function tables(buildDir = BUILD_DIR) {
     nameIndex: data("name-index.parquet"),
     rankIndex: data("rank-index.parquet"),
     synonymIndex: data("synonym-index.parquet"),
-    synonyms: data("synonyms.parquet"),
+    sourceSpecies: data("source_species.parquet"),
     // 6. Checks
     syncJson: data("sync.json"),
     syncLog: data("sync.log"),

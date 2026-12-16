@@ -167,30 +167,39 @@ of Life match card's applies as well.
 The Taxonomy tab says the same in labels, not sentences (one vocabulary with
 the panel and the filter chips, each label's meaning on hover), in one column.
 First the labels, ⚑ doubts first, each naming its source ("Lumped in CoL",
-"Subspecies of *X* in MDD", "⚑ Split from *X* in MDD", "⚑ MDD and CoL
-disagree"; a plain same-name match needs none). Then the sources as rows,
-one each, with the fields that compare: Red List, the group's own list where
-it has one (MDD), Catalogue of Life; the name each holds it under with its
-authorship (MDD's for an awaiting mammal from the tab's lookup,
-`/api/redlist/synonyms?row=`), and CoL's GBIF records at the right. The CoL
-row names up to three CoL species, each with its records. Then the evidence,
-each part only when it has something to say: synonyms, Red List taxonomic
-notes (a long one cut to three lines, with More), GBIF records by name (when
-the counted names aren't just the species in the row) and related CoL names
-(open, a long list cut to four, with Show all).
+"⚑ Split from *X* in MDD", "⚑ MDD and CoL disagree"; a plain same-name match
+needs none). Then the sources as rows, one each: Red List, the group's own
+list where it has one (MDD), Catalogue of Life. Each row is dated under its
+name, as plain text, not behind an icon: the Red List by the species'
+assessment ("Assessed Sep 2019", the release on hover), MDD and CoL by their
+release. Each holds the name the source keeps it under, with its authorship
+(MDD's for an awaiting mammal from the tab's lookup,
+`/api/redlist/synonyms?row=`), and CoL's GBIF records at the right: the total
+only, the records by name being in the evidence. The CoL row names up to
+three CoL species. Where an assessed mammal is no MDD species, the MDD row
+says what MDD makes of the name instead: "Split into *X*, *Y*", "Subspecies
+of *X*", "Doubtful name" (MDD's nomen dubium, explained on hover).
 
-Synonyms are by source, each list headed by the species it belongs to ("MDD,
-of *Oxymycterus dasytrichus*"; one CoL list per CoL species counted): a
-synonym only means something under the species a source accepts, and the
-sources may accept different ones. Oldest first, a long list cut to five with
-Show all; hovering one lights it up wherever else it appears. CoL's are its
-synonyms and ambiguous synonyms (`taxonomy/synonyms.parquet`, the CoL part
-for the species the app shows); MDD's are its synonyms and the species' own
+Beside each name, "N synonyms ▸" opens that source's synonyms under it,
+oldest first: a synonym only means something under the species a source
+accepts, and the sources may accept different ones (one list per CoL species
+counted). Hovering one lights it up wherever else it appears. CoL's are its
+synonyms and ambiguous synonyms; MDD's are its synonyms and the species' own
 original combination where it differs, in MDD's normalized spelling
-(`link/list_synonyms`). Where the sources put the species in different
-families, a label says so ("In Cricetidae in CoL", against the Red List's, or
-MDD's for a species awaiting assessment): what lies behind the panel's
-"placed in another group".
+(`link/list_synonyms`). Both come from `taxonomy/source_species.parquet`: a
+row per species with its name, family and synonyms, and a row for every other
+CoL usage under a shown species naming its species, sorted by id, so the
+lookup (`/api/redlist/synonyms?syn_col=&syn_mdd=`) is one small read. It
+starts 1.5 s after a species opens, so the synonyms are usually there by the
+time the tab is. Where the sources put the species in different families, a
+label says so ("In Cyprinidae in CoL", against the Red List's, or MDD's for a
+species awaiting assessment): what lies behind the panel's "placed in another
+group".
+
+Then the evidence, each part only when it has something to say: Red List
+taxonomic notes, dated by the assessment (a long one cut to three lines, with
+More), GBIF records by name (whenever more than one is counted) and related
+CoL names (open, a long list cut to four, with Show all).
 
 A species named only as text (split from *X*, subspecies of *X*) links to it:
 the name is looked up as the header search does (`SpeciesNameLink`, on hover

@@ -10,7 +10,7 @@ import CandidatesTable from "@/components/CandidatesTable";
 import { SHOW_EOL_TAB, SHOW_WIKIPEDIA_TAB, speciesRowFacts } from "@/lib/dashboard/values";
 import { EolSummary, OccurrenceMapRow, WikipediaSummary } from "@/components/dashboard/parts";
 import NoGbifMatch from "@/components/dashboard/NoGbifMatch";
-import { TaxonomyTab } from "@/components/dashboard/TaxonomyTab";
+import { TaxonomyPrefetch, TaxonomyTab } from "@/components/dashboard/TaxonomyTab";
 import { isFlagged } from "@/lib/gbif-match";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { TextHighlightContext } from "@/components/redlist/MarkedText";
@@ -153,11 +153,11 @@ export function SpeciesDetail({ speciesKey, fill = false }: { speciesKey: string
           />
         </div>
       )}
-      {visitedTabs.has("col") && (
+      {visitedTabs.has("col") ? (
         <div style={{ display: activeDetailTab === "col" ? undefined : "none" }}>
           <TaxonomyTab s={s} syn={synonymsBySpecies[s.species_key]} />
         </div>
-      )}
+      ) : <TaxonomyPrefetch s={s} syn={synonymsBySpecies[s.species_key]} />}
       {SHOW_EOL_TAB && (visitedTabs.has("eol")) && (
         <div style={{ display: activeDetailTab === "eol" ? undefined : "none" }}>
           <EolSummary scientificName={s.scientific_name} />

@@ -10,6 +10,7 @@ import { type SynInfo } from "@/hooks/dashboard/types";
 import { loadTaxonomy } from "@/lib/species-lists/loader";
 import { TAXONOMY_FIELDS, type TaxonomyFields } from "@/lib/species-lists/format";
 import { mddList } from "@/config/described-lists";
+import { REDLIST_RELEASE } from "@/config/redlist-release";
 import { LIST_HINT, LIST_LABEL, listKeysOf } from "@/lib/list-match";
 import { SpeciesNameLink } from "@/components/dashboard/SpeciesNameLink";
 import type { SourceSpecies, SourceSynonym } from "@/lib/data/species-duckdb";
@@ -18,17 +19,17 @@ import type { SourceSpecies, SourceSynonym } from "@/lib/data/species-duckdb";
  * The species' Taxonomy tab: the one account of its names and of how its GBIF
  * count is made, in one column.
  *
- *   First, the sources side by side as rows, one per source, with the fields
- *   that compare: the name each holds it under, how that relates (labels, ⚑
- *   for a doubt, each explained on hover) and, for CoL, the GBIF records
- *   counted. Red List, then the group's own list where it has one (MDD), then
- *   Catalogue of Life. That answers "do they agree, and what is counted".
+ *   First the labels: how the sources' names relate (⚑ for a doubt, each
+ *   explained on hover). Then the sources as rows, one per source, each dated
+ *   (the assessment, the list's release): the name each holds it under, its
+ *   synonyms a click away beside it (a synonym only means something under the
+ *   species a source accepts), and for CoL the GBIF records counted. Red List,
+ *   then the group's own list where it has one (MDD), then Catalogue of Life.
  *
  *   Then the evidence, each part only when it has something to say: the Red
- *   List's synonyms and taxonomic notes (a long note cut to three lines, with
- *   More), the GBIF records by the CoL species GBIF files them under (when
- *   more than one name is counted), and related CoL names that aren't counted
- *   (a long list cut short, with Show all).
+ *   List's taxonomic notes (a long note cut to three lines, with More), the
+ *   GBIF records by name (when more than one is counted), and related CoL
+ *   names that aren't counted (a long list cut short, with Show all).
  *
  * Hovering a name lights up the same name everywhere in the tab.
  *
@@ -42,6 +43,44 @@ import type { SourceSpecies, SourceSynonym } from "@/lib/data/species-duckdb";
  */
 export function TaxonomyTab({ s, syn }: { s: Species; syn: SynInfo | undefined }) {
   const [hover, setHover] = React.useState<string | null>(null);
+  const { tax, loading, records, counted, mdd, mddId, sources } = useTabData(s, syn, true);
+  const h: Hover = { key: hover, set: setHover };
+  const labels = loading ? [] : [...redListLabels(s), ...(mdd ? mddLabels(s) : []), ...colLabels(s), ...familyLabels(s, sources, mddId)]
+    .sort((a, b) => Number(!!b.flag) - Number(!!a.flag));
+  return (
+    <div className="p-4 text-sm space-y-4 max-w-3xl">
+      {labels.length > 0 && (
+        <div className="flex flex-wrap gap-1">
+          {labels.map((l) => <Tag key={l.key} flag={l.flag} hint={l.hint}>{l.body}</Tag>)}
+        </div>
+      )}
+      <div key={s.species_key} className="grid grid-cols-[minmax(5.5rem,auto)_1fr_auto] gap-x-4 gap-y-2.5 items-baseline">
+        <RedListRow s={s} tax={tax} h={h} />
+        {mdd && <MddRow s={s} tax={tax} syn={syn} sources={sources} mddId={mddId} h={h} loading={loading} />}
+        <ColRow s={s} records={counted} sources={sources} h={h} loading={loading} />
+      </div>
+      <Evidence s={s} tax={tax} counted={counted} related={records.filter((r) => r.role === "not")} h={h} />
+    </div>
+  );
+}
+
+/**
+ * Starts the tab's lookup for a species open a moment (not one stepped past),
+ * so its synonyms are there by the time the tab is. Renders nothing.
+ */
+export function TaxonomyPrefetch({ s, syn }: { s: Species; syn: SynInfo | undefined }) {
+  const [due, setDue] = React.useState<string | null>(null);
+  React.useEffect(() => {
+    const t = setTimeout(() => setDue(s.species_key), PREFETCH_AFTER_MS);
+    return () => clearTimeout(t);
+  }, [s.species_key]);
+  useTabData(s, syn, due === s.species_key);
+  return null;
+}
+const PREFETCH_AFTER_MS = 1500;
+
+/** What the tab shows, worked out once for the tab and its prefetch. */
+function useTabData(s: Species, syn: SynInfo | undefined, ask: boolean) {
   const tax = useTaxonomyFields(s);
   const ne = s.category === "NE";
   // A mammal: the MDD species its assessment matches (or, awaiting, its own MDD record).
@@ -52,26 +91,9 @@ export function TaxonomyTab({ s, syn }: { s: Species; syn: SynInfo | undefined }
   const loading = tax === null || (ne && !syn && (s.species_key.startsWith("mdd-") || (!s.match_records?.length && s.species_key.startsWith("col-"))));
   const records = loading ? [] : colRecords(s, tax, syn);
   const counted = records.filter((r) => r.role !== "not");
-  const h: Hover = { key: hover, set: setHover };
   const mddId = mdd ? (ne ? s.list_id : tax?.list_id) ?? null : null;
-  const sources = useSourceSpecies(loading ? null : counted, mddId);
-  const labels = loading ? [] : [...redListLabels(s), ...(mdd ? mddLabels(s, tax) : []), ...colLabels(s), ...familyLabels(s, sources, mddId)]
-    .sort((a, b) => Number(!!b.flag) - Number(!!a.flag));
-  return (
-    <div className="p-4 text-sm space-y-4 max-w-3xl">
-      {labels.length > 0 && (
-        <div className="flex flex-wrap gap-1">
-          {labels.map((l) => <Tag key={l.key} flag={l.flag} hint={l.hint}>{l.body}</Tag>)}
-        </div>
-      )}
-      <div className="grid grid-cols-[minmax(5.5rem,auto)_1fr_auto] gap-x-4 gap-y-2 items-baseline">
-        <RedListRow s={s} tax={tax} h={h} />
-        {mdd && <MddRow s={s} tax={tax} syn={syn} h={h} loading={loading} />}
-        <ColRow s={s} records={counted} h={h} loading={loading} />
-      </div>
-      <Evidence s={s} tax={tax} counted={counted} related={records.filter((r) => r.role === "not")} sources={sources} mddId={mddId} h={h} />
-    </div>
-  );
+  const sources = useSourceSpecies(loading || !ask ? null : counted, mddId);
+  return { tax, loading, records, counted, mdd, mddId, sources };
 }
 
 /** A label at the top of the tab: what it says, ⚑ for a doubt, and its meaning on hover. */
@@ -83,11 +105,16 @@ function Tag({ flag, hint, children }: { flag?: boolean; hint?: string; children
   return hint ? <HoverTooltip text={hint}>{tag}</HoverTooltip> : tag;
 }
 
-/** A source's row: its name (small caps), what it holds, and a count at the right. */
-function SourceRow({ source, children, count }: { source: string; children?: React.ReactNode; count?: React.ReactNode }) {
+/** A source's row: its name (small caps) and when it is from, what it holds, and a count at the right. */
+function SourceRow({ source, date, dateHint, children, count }: {
+  source: string; date?: string | null; dateHint?: string; children?: React.ReactNode; count?: React.ReactNode;
+}) {
   return (
     <>
-      <div className="text-xs uppercase tracking-wider text-zinc-400 whitespace-nowrap">{source}</div>
+      <div className="whitespace-nowrap">
+        <div className="text-xs uppercase tracking-wider text-zinc-400">{source}</div>
+        {date && <div className={`text-xs ${MUTED}`} title={dateHint}>{date}</div>}
+      </div>
       <div className="min-w-0 text-zinc-900 dark:text-zinc-100">{children}</div>
       <div className="text-right tabular-nums whitespace-nowrap">{count}</div>
     </>
@@ -134,21 +161,17 @@ const MDD_TAB_LABEL: Record<string, string> = {
 
 /**
  * MDD's labels. For an assessed mammal: how its assessment was matched (none
- * for a plain same-name match: the two names say it), or what MDD makes of a
- * name no MDD species is. For one awaiting assessment: extinct after 1500.
+ * for a plain same-name match: the two names say it). What MDD makes of a
+ * name no MDD species is goes in the MDD row. For one awaiting assessment:
+ * extinct after 1500.
  */
-function mddLabels(s: Species, tax: Tax | null): Label[] {
+function mddLabels(s: Species): Label[] {
   if (s.category === "NE") return s.extinct ? [{ key: "extinct", hint: LIST_HINT.get("mdd_extinct"), body: "Extinct after 1500 CE" }] : [];
   const out: Label[] = [];
-  const note = tax?.list_note;
-  const related = (tax?.list_related ?? "").split(";").filter(Boolean);
   for (const k of listKeysOf(s)) {
     if (k === "mdd_same" || k === "mdd_none") continue;
     out.push({ key: k, flag: k === "mdd_other_col", hint: LIST_HINT.get(k), body: MDD_TAB_LABEL[k] ?? LIST_LABEL.get(k) });
   }
-  if (note === "subspecies of") out.push({ key: note, hint: LIST_NOTE_HINT[note], body: <>Subspecies of {nameLinks(related)} in MDD</> });
-  if (note === "split into") out.push({ key: note, hint: LIST_NOTE_HINT[note], body: <>Split into {nameLinks(related)} in MDD</> });
-  if (note === "nomen dubium") out.push({ key: note, hint: LIST_NOTE_HINT[note], body: "Nomen dubium in MDD" });
   return out;
 }
 
@@ -166,7 +189,14 @@ function colLabels(s: Species): Label[] {
 function RedListRow({ s, tax, h }: { s: Species; tax: Tax | null; h: Hover }) {
   if (s.category === "NE") return <SourceRow source="Red List"><span className={MUTED}>Not assessed</span></SourceRow>;
   const url = s.sis_taxon_id ? `https://www.iucnredlist.org/species/${s.sis_taxon_id}${s.assessment_id ? `/${s.assessment_id}` : ""}` : null;
-  return <SourceRow source="Red List"><Name name={s.scientific_name} authorship={tax?.redlist_authority} href={url} h={h} /></SourceRow>;
+  const synonyms = tax && !tax.failed ? (tax.redlist_synonyms ?? []).map((x) => ({ name: x.name, authorship: x.authority ?? null })) : null;
+  const when = monthYear(s.assessment_date);
+  return (
+    <SourceRow source="Red List" date={when && `Assessed ${when}`}
+      dateHint={`The assessment this name, its synonyms and notes are from, as published in the Red List ${REDLIST_RELEASE}`}>
+      <WithSynonyms names={synonyms} h={h}><Name name={s.scientific_name} authorship={tax?.redlist_authority} href={url} h={h} /></WithSynonyms>
+    </SourceRow>
+  );
 }
 
 /**
@@ -174,7 +204,9 @@ function RedListRow({ s, tax, h }: { s: Species; tax: Tax | null; h: Hover }) {
  * own record; for an assessed one, the MDD species its assessment matches, or
  * that none does. Each with its authorship as MDD gives it.
  */
-function MddRow({ s, tax, syn, h, loading }: { s: Species; tax: Tax | null; syn: SynInfo | undefined; h: Hover; loading: boolean }) {
+function MddRow({ s, tax, syn, sources, mddId, h, loading }: {
+  s: Species; tax: Tax | null; syn: SynInfo | undefined; sources: Sources; mddId: string | null; h: Hover; loading: boolean;
+}) {
   const list = mddList();
   if (!list) return null;
   const ne = s.category === "NE";
@@ -182,28 +214,41 @@ function MddRow({ s, tax, syn, h, loading }: { s: Species; tax: Tax | null; syn:
   const nameOf = ne ? s.scientific_name : tax?.list_name;
   const authorship = ne ? syn?.list_authorship : tax?.list_authorship;
   const href = id ? `https://www.mammaldiversity.org/taxon/${encodeURIComponent(id)}/` : null;
+  const synonyms = sources.state === "done" && mddId ? sources.data.mdd[mddId]?.synonyms ?? [] : null;
   return (
-    <SourceRow source={`MDD v${list.version}`}>
+    <SourceRow source={`MDD v${list.version}`} date={monthYear(list.issued)} dateHint={`MDD v${list.version}, released ${list.issued}`}>
       {loading ? <span className={MUTED}>Loading…</span>
-        : nameOf ? <Name name={nameOf} authorship={authorship} href={href} h={h} />
+        : nameOf ? <WithSynonyms names={synonyms} h={h}><Name name={nameOf} authorship={authorship} href={href} h={h} /></WithSynonyms>
         : tax?.failed ? <span className={MUTED}>Couldn&apos;t load the MDD record; reopen to try again.</span>
-        : <span className={MUTED}>No MDD species</span>}
+        : <NoMddSpecies note={tax?.list_note} related={(tax?.list_related ?? "").split(";").filter(Boolean)} />}
     </SourceRow>
   );
 }
 
+/** What MDD makes of an assessed name no MDD species is: its species split, a subspecies, a doubtful name; else none. */
+function NoMddSpecies({ note, related }: { note?: string | null; related: string[] }) {
+  const body = note === "split into" ? <>Split into {nameLinks(related)}</>
+    : note === "subspecies of" ? <>Subspecies of {nameLinks(related)}</>
+    : note === "nomen dubium" ? "Doubtful name"
+    : null;
+  if (!body || !note) return <span className={MUTED}>No MDD species</span>;
+  return <HoverTooltip text={LIST_NOTE_HINT[note]}><span tabIndex={0} className="cursor-help">{body}</span></HoverTooltip>;
+}
+
 /**
  * Catalogue of Life's row: the species the count is made of and the GBIF
- * records counted. Up to three CoL species, each with its records; more, how
- * many, the names in the evidence below.
+ * records counted. Up to three CoL species, each with its synonyms; more, how
+ * many. The records by name are in the evidence below.
  */
-function ColRow({ s, records, h, loading }: { s: Species; records: NoteRecord[]; h: Hover; loading: boolean }) {
+function ColRow({ s, records, sources, h, loading }: { s: Species; records: NoteRecord[]; sources: Sources; h: Hover; loading: boolean }) {
   const source = `CoL ${COL_RELEASE.alias.replace(/^COL/, "")}`;
-  if (loading && records.length === 0) return <SourceRow source={source}><span className={MUTED}>Loading…</span></SourceRow>;
+  const date = monthYear(COL_RELEASE.issued);
+  const dateHint = `${COL_RELEASE.alias}, released ${COL_RELEASE.issued}: the release the GBIF count was made from`;
+  if (loading && records.length === 0) return <SourceRow source={source} date={date} dateHint={dateHint}><span className={MUTED}>Loading…</span></SourceRow>;
   if (records.length === 0) {
     const countedFor = s.list_doubts?.startsWith(COUNTED_FOR) ? s.list_doubts.slice(COUNTED_FOR.length).split(";") : [];
     return (
-      <SourceRow source={source}>
+      <SourceRow source={source} date={date} dateHint={dateHint}>
         <span className={MUTED}>{s.match_records?.length ? "No records counted"
           : countedFor.length ? <>Records counted for {nameLinks(countedFor)}</>
           : s.list ? "Not matched to a CoL species: no GBIF records counted"
@@ -211,23 +256,27 @@ function ColRow({ s, records, h, loading }: { s: Species; records: NoteRecord[];
       </SourceRow>
     );
   }
-  const groups = bySpecies(records);
-  const total = records.reduce((t, r) => t + (r.records ?? 0), 0);
+  const synonymsOf = (id: string) => sources.state === "done" ? sources.data.col[id]?.synonyms ?? [] : null;
   if (records.length === 1) {
     const r = records[0];
-    return <SourceRow source={source} count={gbifLink(r, r.records != null ? `${r.records.toLocaleString()} records` : "counted")}><RecordName r={r} h={h} /></SourceRow>;
+    return (
+      <SourceRow source={source} date={date} dateHint={dateHint} count={gbifLink(r, r.records != null ? `${r.records.toLocaleString()} records` : "counted")}>
+        <WithSynonyms names={synonymsOf(r.id)} h={h}><RecordName r={r} h={h} /></WithSynonyms>
+      </SourceRow>
+    );
   }
+  const groups = bySpecies(records);
+  const total = records.reduce((t, r) => t + (r.records ?? 0), 0);
   return (
-    <SourceRow source={source} count={`${total.toLocaleString()} records`}>
+    <SourceRow source={source} date={date} dateHint={dateHint} count={`${total.toLocaleString()} records`}>
       {groups.length <= 3
         ? <div className="space-y-0.5">{groups.map((g) => {
             // The species itself as a record, when it is one of the counted names: its link and authorship.
             const own = g.records.find((r) => r.name === g.species);
             return (
-              <div key={g.species}>
+              <WithSynonyms key={g.species} names={synonymsOf(groupId(g))} h={h}>
                 {own ? <RecordName r={own} h={h} /> : <Name name={g.species} h={h} />}
-                <span className={`${MUTED} tabular-nums whitespace-nowrap`}> · {own && g.records.length === 1 ? gbifLink(own, g.total.toLocaleString()) : g.total.toLocaleString()}</span>
-              </div>
+              </WithSynonyms>
             );
           })}</div>
         : <span className={MUTED}>{groups.length} CoL species</span>}
@@ -235,64 +284,63 @@ function ColRow({ s, records, h, loading }: { s: Species; records: NoteRecord[];
   );
 }
 
+/** The record the tab asks after for a group's species: the species' own, else the group's first (the lookup resolves it to its species). */
+const groupId = (g: Group) => (g.records.find((r) => r.name === g.species) ?? g.records[0]).id;
+
+/** A month and year ("Sep 2019") from an ISO date. */
+function monthYear(iso: string | null | undefined): string | null {
+  if (!iso) return null;
+  const d = new Date(`${iso.slice(0, 10)}T00:00:00Z`);
+  return Number.isNaN(d.getTime()) ? null : d.toLocaleDateString("en-GB", { month: "short", year: "numeric", timeZone: "UTC" });
+}
+
+/**
+ * A source's name with its synonyms a click away: "N synonyms" beside it,
+ * opening the list under it. Nothing while they load, or when it has none.
+ */
+function WithSynonyms({ names, h, children }: { names: SourceSynonym[] | null; h: Hover; children: React.ReactNode }) {
+  const [open, setOpen] = React.useState(false);
+  const n = names?.length ?? 0;
+  return (
+    <div>
+      {children}
+      {n > 0 && (
+        <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)}
+          className={`ml-2 text-xs whitespace-nowrap ${MUTED} hover:text-zinc-800 dark:hover:text-zinc-200`}>
+          {n} synonym{n === 1 ? "" : "s"} {open ? "▾" : "▸"}
+        </button>
+      )}
+      {open && names && <SynonymList names={names} h={h} />}
+    </div>
+  );
+}
+
 /** A record's GBIF count, linked to its records on GBIF. */
 const gbifLink = (r: NoteRecord, label: React.ReactNode) =>
   <a className={LINK} href={`/api/gbif-link?key=${encodeURIComponent(r.id)}`} target="_blank" rel="noopener noreferrer" title="Its records on GBIF">{label} ↗</a>;
 
-/** The counted records need a breakdown below the CoL row: names other than the species themselves, or too many species for the row. */
-function needsBreakdown(records: NoteRecord[]): boolean {
-  const groups = bySpecies(records);
-  return groups.length > 3 || groups.some((g) => g.records.length > 1 || g.records[0].name !== g.species);
-}
-
 /** The evidence under the sources, one labelled part each, only those with something to say. */
-function Evidence({ s, tax, counted, related, sources, mddId, h }: {
-  s: Species; tax: Tax | null; counted: NoteRecord[]; related: NoteRecord[]; sources: Sources; mddId: string | null; h: Hover;
-}) {
+function Evidence({ s, tax, counted, related, h }: { s: Species; tax: Tax | null; counted: NoteRecord[]; related: NoteRecord[]; h: Hover }) {
   const ne = s.category === "NE";
-  const synonyms = tax?.redlist_synonyms ?? [];
   const notes = tax?.taxonomic_notes ?? "";
   const splitOff = s.col_revision?.splitInto ?? [];
-  const parts: [string, React.ReactNode][] = [];
-  if (!ne && tax?.failed) parts.push(["Red List", <span key="f" className={MUTED}>Couldn&apos;t load the synonyms and notes; reopen to try again.</span>]);
-  // Each source's synonyms under the species they are synonyms of: the sources may hold different ones.
-  const groups: { key: string; source: string; of: string | null; names: SourceSynonym[] | null }[] = [];
-  if (!ne && tax && !tax.failed) groups.push({ key: "rl", source: "Red List", of: s.scientific_name,
-    names: synonyms.map((x) => ({ name: x.name, authorship: x.authority })) });
-  const got = sources.state === "done" ? sources.data : null;
-  if (mddId) groups.push({ key: "mdd", source: "MDD", of: got?.mdd[mddId]?.name ?? null, names: got ? got.mdd[mddId]?.synonyms ?? [] : null });
-  if (counted.length) {
-    if (!got) groups.push({ key: "col", source: "CoL", of: null, names: null });
-    else for (const sp of uniqueBy(Object.values(got.col), (x) => x.id)) groups.push({ key: `col-${sp.id}`, source: "CoL", of: sp.name, names: sp.synonyms });
-  }
-  if (groups.length) parts.push(["Synonyms", (
-    <div key="s" className="space-y-2.5">
-      {groups.map((g) => (
-        <div key={g.key}>
-          <div className={SUB}>{g.source}{g.of && <>, of <i>{g.of}</i></>}</div>
-          {g.names === null
-            ? <span className={MUTED}>{sources.state === "failed" ? "Couldn't load them; reopen to try again." : "Loading…"}</span>
-            : <SynonymList names={g.names} h={h} />}
-        </div>
-      ))}
-    </div>
-  )]);
-  if (!ne && notes) parts.push(["Red List taxonomic notes", <Notes key="n" text={notes} />]);
-  if (counted.length > 1 && needsBreakdown(counted)) parts.push(["GBIF records by name", (
-    <React.Fragment key="g">
-    <table className="w-full text-sm">
+  const when = monthYear(s.assessment_date);
+  const parts: [string, React.ReactNode, React.ReactNode][] = [];
+  if (!ne && tax?.failed) parts.push(["f", "Red List", <span key="f" className={MUTED}>Couldn&apos;t load the synonyms and notes; reopen to try again.</span>]);
+  if (!ne && notes) parts.push(["n", <React.Fragment key="nl">Red List taxonomic notes{when && <div className="text-zinc-400">{when} assessment</div>}</React.Fragment>, <Notes key="n" text={notes} />]);
+  if (counted.length > 1) parts.push(["g", "GBIF records by name", (
+    <table key="g" className="w-full text-sm">
       {bySpecies(counted).map((g) => (
         <tbody key={g.species} className="border-t border-zinc-100 dark:border-zinc-800 first-of-type:border-0"><GroupRows g={g} h={h} counts /></tbody>
       ))}
     </table>
-    </React.Fragment>
   )]);
-  if (related.length || splitOff.length) parts.push(["Related in CoL", <Related key="r" records={related} splitOff={splitOff} h={h} />]);
+  if (related.length || splitOff.length) parts.push(["r", "Related in CoL", <Related key="r" records={related} splitOff={splitOff} h={h} />]);
   if (!parts.length) return null;
   return (
     <dl className="grid grid-cols-[minmax(5.5rem,auto)_1fr] gap-x-4 gap-y-3 border-t border-zinc-100 dark:border-zinc-800 pt-4">
-      {parts.map(([label, body]) => (
-        <React.Fragment key={label}>
+      {parts.map(([key, label, body]) => (
+        <React.Fragment key={key}>
           <dt className="text-xs text-zinc-500 dark:text-zinc-400 pt-0.5">{label}</dt>
           <dd className="min-w-0">{body}</dd>
         </React.Fragment>
@@ -301,34 +349,19 @@ function Evidence({ s, tax, counted, related, sources, mddId, h }: {
   );
 }
 
-/** How many synonyms show before Show all. */
-const SYNONYMS_SHOWN = 5;
-
-/** A source's synonyms, oldest first, a long list cut short with Show all. */
+/** A source's synonyms, oldest first, under its name. */
 function SynonymList({ names, h }: { names: SourceSynonym[]; h: Hover }) {
-  const [all, setAll] = React.useState(false);
-  if (!names.length) return <span className={MUTED}>None</span>;
-  const shown = all ? names : names.slice(0, SYNONYMS_SHOWN);
   return (
-    <div>
-      <ul className="space-y-0.5">
-        {shown.map((x, i) => (
-          <li key={`${x.name}-${i}`}><span {...hoverProps(h, x.name)}>
-            <i className="text-zinc-700 dark:text-zinc-300">{x.name}</i>{x.authorship && <span className={MUTED}> {x.authorship}</span>}
-            {x.ambiguous && <span className={`text-xs ${MUTED}`}> · ambiguous</span>}
-          </span></li>
-        ))}
-      </ul>
-      {names.length > SYNONYMS_SHOWN && (
-        <button type="button" onClick={() => setAll((a) => !a)} className={`text-xs ${MUTED} hover:text-zinc-800 dark:hover:text-zinc-200`}>
-          {all ? "Show fewer" : `Show all ${names.length}`}
-        </button>
-      )}
-    </div>
+    <ul className="mt-1 mb-1.5 ml-0.5 pl-3 border-l border-zinc-200 dark:border-zinc-700 space-y-0.5">
+      {names.map((x, i) => (
+        <li key={`${x.name}-${i}`}><span {...hoverProps(h, x.name)}>
+          <i className="text-zinc-700 dark:text-zinc-300">{x.name}</i>{x.authorship && <span className={MUTED}> {x.authorship}</span>}
+          {x.ambiguous && <span className={`text-xs ${MUTED}`}> · ambiguous</span>}
+        </span></li>
+      ))}
+    </ul>
   );
 }
-
-const uniqueBy = <T,>(xs: T[], key: (x: T) => string) => [...new Map(xs.map((x) => [key(x), x])).values()];
 
 /** A family as the sources keep it (lowercase), as a name. */
 const familyName = (f: string) => f.charAt(0).toUpperCase() + f.slice(1);
@@ -364,7 +397,7 @@ const sourcesCache = new Map<string, Promise<SourcesData>>();
  * opened, once its records are known (null until then).
  */
 function useSourceSpecies(counted: NoteRecord[] | null, mddId: string | null): Sources {
-  const colIds = counted ? bySpecies(counted).map((g) => (g.records.find((r) => r.name === g.species) ?? g.records[0]).id).slice(0, 10) : [];
+  const colIds = counted ? bySpecies(counted).map(groupId).slice(0, 10) : [];
   const qs = counted ? [...colIds.map((id) => `syn_col=${encodeURIComponent(id)}`), ...(mddId ? [`syn_mdd=${encodeURIComponent(mddId)}`] : [])].join("&") : "";
   const [got, setGot] = React.useState<{ qs: string; sources: Sources } | null>(null);
   React.useEffect(() => {
@@ -496,7 +529,7 @@ const cbl = (id: string, label: React.ReactNode) =>
 const LIST_NOTE_HINT: Record<string, string> = {
   "subspecies of": "MDD holds this name as a subspecies, not a species, so the assessment counts no MDD species.",
   "split into": "MDD holds this species' former subspecies as species of their own, and no species under this name.",
-  "nomen dubium": "MDD holds the name as doubtful: it can't be tied to any one species.",
+  "nomen dubium": "MDD treats this as a nomen dubium: a name that can't be tied to a known species.",
 };
 
 /** The Red List's taxonomic notes, in full when short; a long one's first lines, and More. */

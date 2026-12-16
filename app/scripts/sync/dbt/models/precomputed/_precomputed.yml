@@ -73,3 +73,40 @@ unit_tests:
         - {source: col, accepted_id: A, name: Mus secundus, authorship: null, year: null, status: ambiguous synonym}
         - {source: col, accepted_id: L, name: Rattus olim, authorship: Jones (1901), year: 1901, status: synonym}
         - {source: mdd, accepted_id: "14", name: Mus dosytrichos, authorship: "H. R. Schinz, 1821", year: 1821, status: null}
+
+  - name: source_species_rows_and_pointers
+    description: >
+      A shown species' own row, with its name and lowercase family; every other
+      CoL usage under it points to it; species not shown get no row; a list's
+      species get theirs. (The synonyms nested on a species' row are
+      synonyms_of_shown_species_by_source's.)
+    model: source_species_rows
+    given:
+      - input: source('sources', 'taxa')
+        format: sql
+        rows: |
+          SELECT * FROM (VALUES
+            ('A', 'Mus alpha', 'Gray, 1850', 'Muridae', 'A'),
+            ('A1', 'Mus primus', 'Smith, 1820', 'Muridae', 'A'),
+            ('A2', 'Mus alpha beta', NULL, 'Muridae', 'A'),
+            ('X', 'Mus nowhere', NULL, 'Muridae', 'X'),
+            ('X1', 'Mus unseen', NULL, 'Muridae', 'X')
+          ) t(col_id, scientific_name, authorship, family, species_id)
+      - input: ref('species')
+        format: sql
+        rows: |
+          SELECT * FROM (VALUES ('A')) t(col_id)
+      - input: source('link', 'assessment_link')
+        format: sql
+        rows: |
+          SELECT * FROM (VALUES (NULL::VARCHAR)) t(col_species_id)
+      - input: source('link', 'list_species')
+        format: sql
+        rows: |
+          SELECT * FROM (VALUES ('mdd', '14', 'Mus dosytrichus', '(Schinz, 1821)', 'Muridae'), (NULL, NULL, 'Mus alpha', NULL, 'Muridae')) t(list, list_id, scientific_name, authorship, family)
+    expect:
+      rows:
+        - {source: col, id: A, accepted_id: A, name: Mus alpha, authorship: "Gray, 1850", family: muridae}
+        - {source: col, id: A1, accepted_id: A, name: null, authorship: null, family: null}
+        - {source: col, id: A2, accepted_id: A, name: null, authorship: null, family: null}
+        - {source: mdd, id: "14", accepted_id: "14", name: Mus dosytrichus, authorship: "(Schinz, 1821)", family: muridae}

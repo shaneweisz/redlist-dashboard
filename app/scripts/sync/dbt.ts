@@ -114,8 +114,8 @@ function exports(T: Tables) {
     { model: "name_index", file: T.nameIndex, orderBy: "name_lo", options: "ROW_GROUP_SIZE 20000" },
     { model: "rank_index", file: T.rankIndex, orderBy: "name", options: "ROW_GROUP_SIZE 20000" },
     { model: "synonym_index", file: T.synonymIndex, orderBy: "synonym_name_lower", options: "ROW_GROUP_SIZE 50000" },
-    // Read one species at a time (the Taxonomy tab): by source and species, in small row groups.
-    { model: "synonyms", file: T.synonyms, orderBy: "source, accepted_id, year NULLS LAST, name", options: "ROW_GROUP_SIZE 10000" },
+    // Read a species or two at a time (the Taxonomy tab): by source and id, in small row groups.
+    { model: "source_species", file: T.sourceSpecies, orderBy: "source, id", options: "ROW_GROUP_SIZE 10000" },
   ];
 }
 
