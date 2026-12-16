@@ -12,6 +12,7 @@ export type SourceId =
   | "core"
   | "bhl"
   | "googlebooks"
+  | "tropicos"
   | "redlist";
 
 /**
@@ -107,6 +108,11 @@ export interface SourceQuery {
    * reference-list source uses it; it is a lookup key, not a search term.
    */
   assessmentId: string | null;
+  /**
+   * The species' Red List taxon group (`flowering_plants`, `mammals`...), when
+   * the caller knows it. Decides which sources apply (`SourceAdapter.appliesTo`).
+   */
+  taxonGroup: string | null;
   /** Passed to `fetch` so one slow source can't hold up the whole response. */
   signal: AbortSignal;
 }
@@ -118,5 +124,11 @@ export interface SourceAdapter {
   homepage: string;
   /** Overrides `SOURCE_TIMEOUT_MS` for a source that is legitimately slow. */
   timeoutMs?: number;
+  /**
+   * Whether this source has anything for the species. A source that doesn't
+   * apply is neither queried nor reported, so Tropicos stays out of an animal's
+   * source legend. Omitted: every species.
+   */
+  appliesTo?(query: Pick<SourceQuery, "taxonGroup">): boolean;
   fetch(query: SourceQuery): Promise<SourceResult>;
 }

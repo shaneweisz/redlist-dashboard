@@ -213,25 +213,32 @@ function WorkRow({
             </span>
           </div>
         </td>
+        {/* The optional columns collapse to zero width rather than leaving the
+            row (see the header): a cell with display:none shifts every cell
+            after it into the wrong column, under the wrong header. */}
         <td
-          className="hidden truncate px-2 py-1 align-top text-[11px] text-zinc-500 md:table-cell"
+          className="truncate p-0 align-top text-[11px] text-zinc-500 @2xl:px-2 @2xl:py-1"
           title={work.venue ?? undefined}
         >
-          {work.venue || "—"}
+          <span className="hidden @2xl:inline">{work.venue || "—"}</span>
         </td>
-        <td className="hidden whitespace-nowrap px-2 py-1 align-top text-[11px] text-zinc-500 lg:table-cell">
-          {TYPE_LABELS[work.type] || "—"}
+        <td className="overflow-hidden whitespace-nowrap p-0 align-top text-[11px] text-zinc-500 @3xl:px-2 @3xl:py-1">
+          <span className="hidden @3xl:inline">{TYPE_LABELS[work.type] || "—"}</span>
         </td>
-        {/* On a phone the title needs this width more than a citation count
+        {/* In a narrow panel the title needs this width more than a citation count
             does; the expanded row carries it instead. */}
-        <td className="hidden whitespace-nowrap px-2 py-1 text-right align-top text-[11px] tabular-nums text-zinc-500 sm:table-cell">
-          {work.citations !== null && work.citations > 0 ? work.citations.toLocaleString() : "—"}
+        <td className="overflow-hidden whitespace-nowrap p-0 text-right align-top text-[11px] tabular-nums text-zinc-500 @xl:px-2 @xl:py-1">
+          <span className="hidden @xl:inline">
+            {work.citations !== null && work.citations > 0 ? work.citations.toLocaleString() : "—"}
+          </span>
         </td>
         <td
-          className="hidden truncate px-2 py-1 align-top text-[11px] text-zinc-400 lg:table-cell"
+          className="truncate p-0 align-top text-[11px] text-zinc-400 @lg:px-2 @lg:py-1"
           title={work.sources.map((s) => s.label).join(", ")}
         >
-          <SourceLinks sources={work.sources} />
+          <span className="hidden @lg:inline">
+            <SourceLinks sources={work.sources} />
+          </span>
         </td>
       </tr>
 
@@ -262,7 +269,13 @@ function WorkRow({
                 onClick={(e) => e.stopPropagation()}
                 className="text-blue-500 hover:text-blue-600 dark:hover:text-blue-400"
               >
-                {work.doi ? "View via DOI" : "View record"}
+                {work.doi
+                  ? "View via DOI"
+                  : // Tropicos references have no link of their own, and its
+                    // name pages need a (free) login.
+                    work.url.startsWith("https://www.tropicos.org/")
+                    ? "View in Tropicos (free account)"
+                    : "View record"}
               </a>
               {work.openAccessUrl && work.openAccessUrl !== work.url && (
                 <a
@@ -333,6 +346,8 @@ interface LiteratureTimelineProps {
   assessmentId?: string | null;
   /** Fallback when only the year is known. Null/0 means no assessment to mark. */
   assessmentYear?: number | null;
+  /** The species' Red List taxon group; plant groups add Tropicos as a source. */
+  taxonGroup?: string | null;
   /**
    * The species table's Literature counts (the monthly sync's, whole-source),
    * shown beside this live list so the two numbers explain each other.
@@ -346,6 +361,7 @@ export default function LiteratureTimeline({
   assessmentDate = null,
   assessmentId = null,
   assessmentYear = null,
+  taxonGroup = null,
   syncedCounts = null,
   className = "",
 }: LiteratureTimelineProps) {
@@ -379,6 +395,7 @@ export default function LiteratureTimeline({
         if (assessmentDate) params.set("assessmentDate", assessmentDate);
         else if (assessmentYear) params.set("assessmentYear", String(assessmentYear));
         if (assessmentId) params.set("assessmentId", assessmentId);
+        if (taxonGroup) params.set("taxonGroup", taxonGroup);
 
         const response = await fetch(`/api/literature?${params}`);
         if (!response.ok) throw new Error("Failed to fetch literature");
@@ -395,7 +412,7 @@ export default function LiteratureTimeline({
     return () => {
       cancelled = true;
     };
-  }, [scientificName, assessmentDate, assessmentId, assessmentYear, page]);
+  }, [scientificName, assessmentDate, assessmentId, assessmentYear, taxonGroup, page]);
 
   const goToPage = useCallback((next: number) => {
     setPage(next);
@@ -461,7 +478,11 @@ export default function LiteratureTimeline({
 
       {data && items.length > 0 && (
         <div
-          className={`overflow-x-auto rounded-lg border border-zinc-200 transition-opacity dark:border-zinc-700 ${
+          // A container: the optional columns appear by the table's own width,
+          // not the viewport's. The tab usually sits in a side panel about
+          // 570px wide on a wide screen, where viewport breakpoints showed every
+          // column and left the title 9px.
+          className={`@container overflow-x-auto rounded-lg border border-zinc-200 transition-opacity dark:border-zinc-700 ${
             loading ? "pointer-events-none opacity-50" : ""
           }`}
           aria-busy={loading}
@@ -479,17 +500,17 @@ export default function LiteratureTimeline({
                 <th className="w-20 px-2 py-1.5 font-medium">Date</th>
                 {/* Title takes whatever the sized columns leave. */}
                 <th className="px-2 py-1.5 font-medium">Title</th>
-                <th className="w-0 overflow-hidden p-0 font-medium md:w-44 md:px-2 md:py-1.5">
-                  <span className="hidden md:inline">Published in</span>
+                <th className="w-0 overflow-hidden p-0 font-medium @2xl:w-44 @2xl:px-2 @2xl:py-1.5">
+                  <span className="hidden @2xl:inline">Published in</span>
                 </th>
-                <th className="w-0 overflow-hidden p-0 font-medium lg:w-16 lg:px-2 lg:py-1.5">
-                  <span className="hidden lg:inline">Type</span>
+                <th className="w-0 overflow-hidden p-0 font-medium @3xl:w-16 @3xl:px-2 @3xl:py-1.5">
+                  <span className="hidden @3xl:inline">Type</span>
                 </th>
-                <th className="w-0 overflow-hidden p-0 text-right font-medium sm:w-12 sm:px-2 sm:py-1.5">
-                  <span className="hidden sm:inline">Cited</span>
+                <th className="w-0 overflow-hidden p-0 text-right font-medium @xl:w-12 @xl:px-2 @xl:py-1.5">
+                  <span className="hidden @xl:inline">Cited</span>
                 </th>
-                <th className="w-0 overflow-hidden p-0 font-medium lg:w-44 lg:px-2 lg:py-1.5">
-                  <span className="hidden lg:inline">Source</span>
+                <th className="w-0 overflow-hidden p-0 font-medium @lg:w-32 @lg:px-2 @lg:py-1.5">
+                  <span className="hidden @lg:inline">Source</span>
                 </th>
               </tr>
             </thead>

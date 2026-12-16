@@ -9,6 +9,7 @@ const LABELS: Record<SourceId, string> = {
   core: "CORE",
   bhl: "Biodiversity Heritage Library",
   googlebooks: "Google Books",
+  tropicos: "Tropicos",
   redlist: "Red List assessment",
 };
 
