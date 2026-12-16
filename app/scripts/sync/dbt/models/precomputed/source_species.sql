@@ -14,10 +14,7 @@
  *                 source keeps it); NULL on a row pointing to its species
  *   synonyms      the species' synonyms, oldest first: name, authorship,
  *                 ambiguous (CoL's ambiguous synonyms)
- *   checklist     a CoL species': the source CoL takes it from (src/config/col-sources.json)
- *   notes, notes_citation
- *                 a list species': the list's taxonomy notes and the works they
- *                 cite ('|'-separated); MDD's
+ *   notes         a list species': the list's taxonomy notes (MDD's)
  *   col_id, col_name, col_authorship, col_checklist, col_counted_for
  *                 a list species': the CoL species it was matched to, for its
  *                 GBIF records, CoL's source for it, and the assessments that
@@ -48,22 +45,22 @@ counted_for AS (
   GROUP BY 1
 ),
 list_extra AS (
-  SELECT DISTINCT ls.list AS source, ls.list_id AS id, ls.notes, ls.notes_citation,
+  SELECT DISTINCT ls.list AS source, ls.list_id AS id, ls.notes,
          ls.col_id, t.scientific_name AS col_name, t.authorship AS col_authorship, t.source_id AS col_checklist, cf.names AS col_counted_for
   FROM {{ source('link', 'list_species') }} ls
   LEFT JOIN {{ source('sources', 'taxa') }} t ON t.col_id = ls.col_id
   LEFT JOIN counted_for cf ON cf.col_id = ls.col_id
-  WHERE ls.list IS NOT NULL AND ls.list_id IS NOT NULL
+  -- A list matched to the Red List (MDD); the Red List's own rows are the assessments.
+  WHERE ls.list IS NOT NULL AND ls.list <> 'redlist' AND ls.list_id IS NOT NULL
 )
 -- A species' own row, with its synonyms; then the rows pointing to it.
-SELECT r.*, l.synonyms, CASE WHEN r.source = 'col' THEN t.source_id END AS checklist,
-       x.notes, x.notes_citation, x.col_id, x.col_name, x.col_authorship, x.col_checklist, x.col_counted_for
+SELECT r.*, l.synonyms,
+       x.notes, x.col_id, x.col_name, x.col_authorship, x.col_checklist, x.col_counted_for
 FROM rows r
 LEFT JOIN lists l ON l.source = r.source AND l.accepted_id = r.id
-LEFT JOIN {{ source('sources', 'taxa') }} t ON r.source = 'col' AND t.col_id = r.id
 LEFT JOIN list_extra x ON x.source = r.source AND x.id = r.id
 WHERE r.id = r.accepted_id
 UNION ALL
-SELECT r.*, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL
+SELECT r.*, NULL, NULL, NULL, NULL, NULL, NULL, NULL
 FROM rows r
 WHERE r.id <> r.accepted_id

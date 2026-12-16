@@ -15,7 +15,7 @@ import { LIST_HINT, LIST_LABEL, listKeysOf } from "@/lib/list-match";
 import { SpeciesNameLink } from "@/components/dashboard/SpeciesNameLink";
 import type { SourceSpecies, SourceSynonym } from "@/lib/data/species-duckdb";
 import { useColSourceNames } from "@/hooks/useColSourceNames";
-import { colSourceLabel, colSourceUrl } from "@/lib/col-sources";
+import { colSourceLabel, type ColSourcesFile } from "@/lib/col-sources";
 
 /**
  * The species' Taxonomy tab: the one account of its names and of how its GBIF
@@ -46,7 +46,8 @@ export function TaxonomyTab({ s, syn }: { s: Species; syn: SynInfo | undefined }
   const { tax, loading, records, counted, mdd, mddId, sources } = useTabData(s, syn);
   const [open, toggle] = useOpenSections(s.species_key);
   const h: Hover = { key: hover, set: setHover };
-  const labels = loading ? [] : [...redListLabels(s), ...(mdd ? mddLabels(s) : []), ...lumpedLabels(s, sources, mddId), ...colLabels(s), ...familyLabels(s, sources, mddId)]
+  const { names: checklists } = useColSourceNames();
+  const labels = loading ? [] : [...redListLabels(s), ...(mdd ? mddLabels(s, disagreeHint(s, sources, mddId, checklists)) : []), ...lumpedLabels(s, sources, mddId), ...colLabels(s), ...familyLabels(s, sources, mddId)]
     .sort((a, b) => Number(!!b.flag) - Number(!!a.flag));
   const section = (id: SectionId) => ({ open: open.has(id), onToggle: () => toggle(id) });
   return (
@@ -198,7 +199,7 @@ const MDD_TAB_LABEL: Record<string, string> = {
  * name no MDD species is goes in the MDD row. For one awaiting assessment:
  * extinct after 1500.
  */
-function mddLabels(s: Species): Label[] {
+function mddLabels(s: Species, disagree?: string | null): Label[] {
   if (s.category === "NE") return s.extinct ? [{ key: "extinct", hint: LIST_HINT.get("mdd_extinct"), body: "Extinct after 1500 CE" }] : [];
   const out: Label[] = [];
   for (const k of listKeysOf(s)) {
@@ -208,7 +209,7 @@ function mddLabels(s: Species): Label[] {
       if (s.list_match !== "no match") out.push({ key: k, hint: LIST_HINT.get(k), body: <>MDD splits off {nameLinks(s.list_split ?? [])}</> });
       continue;
     }
-    out.push({ key: k, flag: k === "mdd_other_col", hint: LIST_HINT.get(k), body: MDD_TAB_LABEL[k] ?? LIST_LABEL.get(k) });
+    out.push({ key: k, flag: k === "mdd_other_col", hint: (k === "mdd_other_col" && disagree) || LIST_HINT.get(k), body: MDD_TAB_LABEL[k] ?? LIST_LABEL.get(k) });
   }
   return out;
 }
@@ -265,8 +266,6 @@ function MddSection({ s, tax, syn, sources, mddId, h, loading, open, onToggle }:
   const synonyms = sources.state === "done" && mddId ? sp?.synonyms ?? [] : null;
   // The assessment's name among MDD's synonyms: what matched it, listed first.
   const matched = !ne && s.list_match === "mdd synonym" ? s.scientific_name : null;
-  // Where MDD and CoL disagree: MDD's species as CoL holds it, and whose records it counts.
-  const inCol = !ne && s.list_doubts === "different CoL species" ? sp?.in_col : undefined;
   const head = loading ? <span className={MUTED}>Loading…</span>
     : nameOf ? <Name name={nameOf} href={href} h={h} />
     : tax?.failed ? <span className={MUTED}>Couldn&apos;t load the MDD record; reopen to try again.</span>
@@ -276,56 +275,25 @@ function MddSection({ s, tax, syn, sources, mddId, h, loading, open, onToggle }:
     <Section source={`MDD v${list.version}`} date={`MDD v${list.version}, released ${monthYear(list.issued)}`}
       head={head} summary={synonyms && summaryOf([synonymCount(synonyms.length), sp?.notes && "notes"])} open={open} onToggle={onToggle}>
       {!loading && nameOf ? <SpeciesDetailLine name={nameOf} authorship={authorship} synonyms={synonyms} matched={matched} h={h} /> : null}
-      {sp?.notes && (
-        <Part title="Taxonomic notes">
-          <Notes text={sp.notes} />
-          {sp.notes_citation?.length ? <Cites works={sp.notes_citation} /> : null}
-        </Part>
-      )}
-      {inCol && <Part title="MDD's species in CoL"><InCol c={inCol} h={h} /></Part>}
+      {sp?.notes && <Part title="Taxonomic notes"><Notes text={italics(sp.notes)} /></Part>}
     </Section>
   );
 }
 
 /**
- * MDD's species as CoL holds it, where it isn't the CoL species the
- * assessment counts: its name, the source CoL takes it from, and the
- * assessments its GBIF records count for.
+ * The ⚑ MDD and CoL disagree label's hover: CoL's side, which the sections
+ * don't show (MDD's species is another CoL species, from CoL's source, whose
+ * records count for another assessment).
  */
-function InCol({ c, h }: { c: NonNullable<SourceSpecies["in_col"]>; h: Hover }) {
-  return (
-    <div>
-      <span {...hoverProps(h, c.name ?? "")}>{cbl(c.id, <i>{c.name}</i>)}</span>{c.authorship && <span className={MUTED}> {c.authorship}</span>}
-      <div className={`text-xs ${MUTED}`}>
-        {c.checklist && <><Checklist id={c.checklist} />. </>}
-        {c.counted_for.length ? <>Its records are counted for the Red List&apos;s {nameLinks(c.counted_for)}.</> : "Its records aren't counted for any assessment."}
-      </div>
-    </div>
-  );
-}
-
-/** The source CoL takes a species from ("From ITIS"), its full name and version on hover, linked to its page. */
-function Checklist({ id }: { id: string }) {
-  const { names } = useColSourceNames();
-  const src = names?.sources[id];
-  if (!src) return <>From CoL source {id}</>;
-  const url = colSourceUrl(src);
-  const short = src.alias?.trim() || colSourceLabel(src);
-  const title = `${colSourceLabel(src)}${src.version ? `, version ${src.version}` : ""}: the source Catalogue of Life takes this species from`;
-  return <>From {url ? <a href={url} target="_blank" rel="noopener noreferrer" title={title} className={LINK}>{short}</a> : <span title={title}>{short}</span>}</>;
-}
-
-/** The works a list's notes cite, folded: "Cites 4 works", opening to the list. */
-function Cites({ works }: { works: string[] }) {
-  const [open, setOpen] = React.useState(false);
-  return (
-    <div className={`mt-1 text-xs leading-relaxed ${MUTED}`}>
-      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open}
-        className="underline decoration-dotted underline-offset-2 hover:text-zinc-800 dark:hover:text-zinc-200">
-        {open ? "Hide the works cited" : `Cites ${works.length === 1 ? "1 work" : `${works.length} works`}`}</button>
-      {open && <ul className="mt-0.5 space-y-0.5">{works.map((c) => <li key={c}>{italics(c)}</li>)}</ul>}
-    </div>
-  );
+function disagreeHint(s: Species, sources: Sources, mddId: string | null, checklists: ColSourcesFile | null): string | null {
+  if (s.category === "NE" || s.list_doubts !== "different CoL species" || !mddId || sources.state !== "done") return null;
+  const sp = sources.data.mdd[mddId];
+  const c = sp?.in_col;
+  if (!sp || !c?.name) return null;
+  const src = c.checklist ? checklists?.sources[c.checklist] : undefined;
+  const from = src ? ` (from ${src.alias?.trim() || colSourceLabel(src)})` : "";
+  const counted = c.counted_for.length ? `, its records counted for the Red List's ${c.counted_for.join(", ")}` : ", its records counted for no assessment";
+  return `MDD files this assessment under ${sp.name}. In CoL${from}, ${c.name} is a species of its own${counted}.`;
 }
 
 /** MDD's notes mark names in italics as _Name_. */
@@ -393,8 +361,7 @@ function ColSection({ s, records, related, sources, h, loading, open, onToggle }
       {groups.map((g) => {
         const own = g.records.find((r) => r.name === g.species);
         const sp = got?.[groupId(g)];
-        return <SpeciesDetailLine key={g.species} name={g.species} authorship={own?.authorship ?? sp?.authorship} synonyms={got ? sp?.synonyms ?? [] : null}
-          from={sp?.checklist ? <Checklist id={sp.checklist} /> : null} h={h} />;
+        return <SpeciesDetailLine key={g.species} name={g.species} authorship={own?.authorship ?? sp?.authorship} synonyms={got ? sp?.synonyms ?? [] : null} h={h} />;
       })}
       <Part title="GBIF records counted">
         <table className="w-full text-sm">
@@ -432,11 +399,9 @@ const SYNONYMS_SHOWN = 6;
  * authorship, and its synonyms listed under it, one a line, oldest first (a
  * long list cut short, with "N more").
  */
-function SpeciesDetailLine({ name, authorship, synonyms: given, from, matched, h }: {
+function SpeciesDetailLine({ name, authorship, synonyms: given, matched, h }: {
   name: string; authorship?: string | null; synonyms: SourceSynonym[] | null; h: Hover;
-  /** Where the source takes it from (CoL's checklist). */
-  from?: React.ReactNode;
-  /** The assessment's name, where it is one of these synonyms: listed first and marked. */
+  /** The assessment's name, where it is one of these synonyms: listed first. */
   matched?: string | null;
 }) {
   const [all, setAll] = React.useState(false);
@@ -449,15 +414,13 @@ function SpeciesDetailLine({ name, authorship, synonyms: given, from, matched, h
   return (
     <div>
       <Name name={name} authorship={authorship} h={h} />
-      {from && <div className={`text-xs ${MUTED}`}>{from}</div>}
       <div className={`text-xs leading-relaxed ${MUTED}`}>
         {synonyms === null ? "Synonyms: loading…" : n === 0 ? "No synonyms" : <>
           <div>Synonyms</div>
           <ul className="pl-3">
             {shown.map((x, i) => (
               <li key={`${x.name}-${i}`} {...hoverProps(h, x.name)}><i className="text-zinc-600 dark:text-zinc-300">{x.name}</i>
-                {x.authorship && <> {x.authorship}</>}{x.ambiguous && <> (ambiguous)</>}
-                {isMatch(x) && <span className="ml-1.5 rounded bg-zinc-100 px-1 text-[10px] text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400">the assessment&apos;s name</span>}</li>
+                {x.authorship && <> {x.authorship}</>}{x.ambiguous && <> (ambiguous)</>}</li>
             ))}
           </ul>
           {n > SYNONYMS_SHOWN + 2 && (
@@ -658,7 +621,7 @@ const LIST_NOTE_HINT: Record<string, string> = {
 };
 
 /** The Red List's taxonomic notes, in full when short; a long one's first lines, and More. */
-function Notes({ text }: { text: string }) {
+function Notes({ text }: { text: React.ReactNode }) {
   const [open, setOpen] = React.useState(false);
   const [long, setLong] = React.useState(false);
   const ref = React.useRef<HTMLParagraphElement>(null);

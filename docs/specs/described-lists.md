@@ -130,11 +130,12 @@ Taxonomy tab shows its MDD record (linked to its MDD page) beside CoL's, and
 labels what it is split from; its CoL column names the assessed species its records are counted for.
 
 The number can be checked. Under the taxon's name, quietly, "N described
-species, by <list>": clicked, it opens how the number adds up, under the
+species": clicked, it opens how the number adds up, under the
 header, in three tables, each under the number it explains
 (`DescribedSumPanel.tsx`). Under the name, the sum (`lib/described-sum.ts`),
-for any group and any node under it; the list is named once, in the count's
-line, and the rows are short labels, each explained on hover:
+for any group and any node under it; the list is named once, in the sum's
+heading ("How the 6,886 add up, by MDD v2.5 ↗"; the count itself is plain grey
+text until hovered), and the rows are short labels, each explained on hover:
 
        assessed
     −  not a species in <list>      (MDD 5: a subspecies, a split, 3 nomina dubia)
@@ -178,7 +179,11 @@ First the labels, ⚑ doubts first, each naming its source ("Lumped in CoL",
 needs none). Where MDD holds more than one assessed species as one, a label
 names the others on each ("One MDD species with the Red List's *Sorex
 minutissimus*"), its hover saying which one the # Described counts (the rest
-are the panel's "lumped in MDD").
+are the panel's "lumped in MDD"). The ⚑ MDD and CoL disagree label's hover
+gives CoL's side, which no section shows: MDD's species is another CoL
+species, from CoL's source for it, its records counted for another assessment
+("In CoL (from ITIS), *Jaculus blanfordi* is a species of its own, its records
+counted for the Red List's *Jaculus blanfordi*").
 
 Then a section per source: Red List, the group's own list where it has one
 (MDD), Catalogue of Life. Closed, each is one line: the source (its date on
@@ -189,7 +194,8 @@ everything from that source: the name's authorship and its synonyms listed
 under it, one a line, oldest first (a long list cut with "+N more"; a synonym only means something
 under the species a source accepts, and the sources may accept different
 ones, so each CoL species counted has its own); the Red List's taxonomic
-notes; CoL's GBIF records counted, by the CoL species they're filed under,
+notes and MDD's (`notes`, from MDD's taxonomyNotes: often the reason for a
+lump); the synonym an assessment was matched by first among MDD's; CoL's GBIF records counted, by the CoL species they're filed under,
 each linked to GBIF, with the total; and the related CoL names that aren't
 counted. All start closed, and close again on stepping to another species.
 Where an assessed mammal is no MDD species, MDD's line says what MDD makes of

@@ -24,28 +24,28 @@ beforeAll(async () => {
 
   // MDD: one species per rule below.
   fs.writeFileSync(path.join(tmp, "species.csv"), csv(
-    ["id", "sciName", "authoritySpeciesAuthor", "authoritySpeciesYear", "authorityParentheses", "order", "family", "genus", "extinct", "domestic", "taxonomyNotes", "taxonomyNotesCitation"],
+    ["id", "sciName", "authoritySpeciesAuthor", "authoritySpeciesYear", "authorityParentheses", "order", "family", "genus", "extinct", "domestic", "taxonomyNotes"],
     [
-      ["1", "Panthera_leo", "Linnaeus", "1758", "1", "Carnivora", "Felidae", "Panthera", "0", "0", "includes _Panthera spelaea_", "Smith, A. 2001. Lions. a#12|Jones, B. 2002. More lions. a#345"],
-      ["2", "Rhinolophus_darwinii", "Smith", "1900", "0", "Chiroptera", "Rhinolophidae", "Rhinolophus", "0", "0", "NA", "NA"],
-      ["3", "Cebus_novus", "Jones", "1901", "0", "Primates", "Cebidae", "Cebus", "0", "0", "NA", "NA"],
-      ["4", "Bbb_ccc", "Brown", "1902", "0", "Rodentia", "Muridae", "Bbb", "0", "0", "NA", "NA"],
-      ["5", "Zus_yus", "Smith", "1903", "0", "Rodentia", "Muridae", "Zus", "0", "0", "NA", "NA"],
-      ["6", "Ailurus_fulgens", "F. Cuvier", "1825", "0", "Carnivora", "Ailuridae", "Ailurus", "0", "0", "NA", "NA"],
-      ["7", "Ailurus_styani", "Thomas", "1902", "0", "Carnivora", "Ailuridae", "Ailurus", "0", "0", "NA", "NA"],
-      ["8", "Canis_familiaris", "Linnaeus", "1758", "0", "Carnivora", "Canidae", "Canis", "0", "1", "NA", "NA"],
-      ["9", "Oldus_gonus", "White", "1800", "0", "Rodentia", "Muridae", "Oldus", "1", "0", "NA", "NA"],
-      ["10", "Dodus_gonus", "White", "1801", "0", "Rodentia", "Muridae", "Dodus", "1", "0", "NA", "NA"],
-      ["11", "Mus_unseen", "Gray", "2020", "0", "Rodentia", "Muridae", "Mus", "0", "0", "NA", "NA"],
-      ["12", "Mus_darwini", "Gray", "2021", "0", "Rodentia", "Muridae", "Mus", "0", "0", "NA", "NA"],
-      ["13", "Mus_darwinii", "Gray", "2022", "0", "Rodentia", "Muridae", "Mus", "0", "0", "NA", "NA"],
-      ["14", "Oxymycterus_dasytrichus", "Schinz", "1821", "1", "Rodentia", "Cricetidae", "Oxymycterus", "0", "0", "NA", "NA"],
-      ["15", "Proechimys_roberti", "Thomas", "1901", "0", "Rodentia", "Echimyidae", "Proechimys", "0", "0", "NA", "NA"],
-      ["16", "Thomasomys_roberti", "Thomas", "1901", "0", "Rodentia", "Cricetidae", "Thomasomys", "0", "0", "NA", "NA"],
-      ["17", "Thylo_brownii", "Gray", "1858", "0", "Diprotodontia", "Macropodidae", "Thylo", "0", "0", "NA", "NA"],
-      ["18", "Tonatia_bakeri", "Williams", "1995", "0", "Chiroptera", "Phyllostomidae", "Tonatia", "0", "0", "NA", "NA"],
-      ["19", "Tonatia_maresi", "Williams", "1995", "0", "Chiroptera", "Phyllostomidae", "Tonatia", "0", "0", "NA", "NA"],
-      ["20", "Cebus_albifrons", "Humboldt", "1812", "0", "Primates", "Cebidae", "Cebus", "0", "0", "NA", "NA"],
+      ["1", "Panthera_leo", "Linnaeus", "1758", "1", "Carnivora", "Felidae", "Panthera", "0", "0", "includes _Panthera spelaea_"],
+      ["2", "Rhinolophus_darwinii", "Smith", "1900", "0", "Chiroptera", "Rhinolophidae", "Rhinolophus", "0", "0", "NA"],
+      ["3", "Cebus_novus", "Jones", "1901", "0", "Primates", "Cebidae", "Cebus", "0", "0", "NA"],
+      ["4", "Bbb_ccc", "Brown", "1902", "0", "Rodentia", "Muridae", "Bbb", "0", "0", "NA"],
+      ["5", "Zus_yus", "Smith", "1903", "0", "Rodentia", "Muridae", "Zus", "0", "0", "NA"],
+      ["6", "Ailurus_fulgens", "F. Cuvier", "1825", "0", "Carnivora", "Ailuridae", "Ailurus", "0", "0", "NA"],
+      ["7", "Ailurus_styani", "Thomas", "1902", "0", "Carnivora", "Ailuridae", "Ailurus", "0", "0", "NA"],
+      ["8", "Canis_familiaris", "Linnaeus", "1758", "0", "Carnivora", "Canidae", "Canis", "0", "1", "NA"],
+      ["9", "Oldus_gonus", "White", "1800", "0", "Rodentia", "Muridae", "Oldus", "1", "0", "NA"],
+      ["10", "Dodus_gonus", "White", "1801", "0", "Rodentia", "Muridae", "Dodus", "1", "0", "NA"],
+      ["11", "Mus_unseen", "Gray", "2020", "0", "Rodentia", "Muridae", "Mus", "0", "0", "NA"],
+      ["12", "Mus_darwini", "Gray", "2021", "0", "Rodentia", "Muridae", "Mus", "0", "0", "NA"],
+      ["13", "Mus_darwinii", "Gray", "2022", "0", "Rodentia", "Muridae", "Mus", "0", "0", "NA"],
+      ["14", "Oxymycterus_dasytrichus", "Schinz", "1821", "1", "Rodentia", "Cricetidae", "Oxymycterus", "0", "0", "NA"],
+      ["15", "Proechimys_roberti", "Thomas", "1901", "0", "Rodentia", "Echimyidae", "Proechimys", "0", "0", "NA"],
+      ["16", "Thomasomys_roberti", "Thomas", "1901", "0", "Rodentia", "Cricetidae", "Thomasomys", "0", "0", "NA"],
+      ["17", "Thylo_brownii", "Gray", "1858", "0", "Diprotodontia", "Macropodidae", "Thylo", "0", "0", "NA"],
+      ["18", "Tonatia_bakeri", "Williams", "1995", "0", "Chiroptera", "Phyllostomidae", "Tonatia", "0", "0", "NA"],
+      ["19", "Tonatia_maresi", "Williams", "1995", "0", "Chiroptera", "Phyllostomidae", "Tonatia", "0", "0", "NA"],
+      ["20", "Cebus_albifrons", "Humboldt", "1812", "0", "Primates", "Cebidae", "Cebus", "0", "0", "NA"],
     ]));
   fs.writeFileSync(path.join(tmp, "synonyms.csv"), csv(
     ["MDD_species", "MDD_genus", "MDD_specificEpithet", "MDD_subspecificEpithet", "MDD_original_combination", "MDD_validity", "MDD_normalized_original_combination", "MDD_author", "MDD_year"],
@@ -154,8 +154,8 @@ describe("Red List → MDD", () => {
 describe("MDD → CoL", () => {
   it("keys a species CoL holds by its CoL id, and one it doesn't by its MDD id", () => {
     expect(rows.get("Panthera leo")).toMatchObject({ row_key: "col-C1", col_id: "C1", col_match: "same name" });
-    // MDD's notes, and the works they cite without MDD's reference ids.
-    expect(rows.get("Panthera leo")).toMatchObject({ notes: "includes _Panthera spelaea_", notes_citation: "Smith, A. 2001. Lions.|Jones, B. 2002. More lions." });
+    // MDD's notes.
+    expect(rows.get("Panthera leo")).toMatchObject({ notes: "includes _Panthera spelaea_" });
     expect(rows.get("Zus yus")?.notes ?? null).toBeNull();
     expect(rows.get("Rhinolophus darwinii")).toMatchObject({ row_key: "mdd-2", col_id: null });
   });

@@ -29,15 +29,13 @@ export function DescribedCount({ groups, open, onToggle }: { groups: string[]; o
   const { one } = useDescribedList(groups);
   const described = selectedRow?.described;
   if (!selectedRow || described == null || selectedRow.notEvaluated == null || selectedRow.pending) return null;
+  // Plain text until hovered: the list it is by is named in the tables it opens.
   return (
-    <div className="text-xs text-zinc-500 dark:text-zinc-400">
-      <button type="button" onClick={onToggle} aria-expanded={open} className="group/dc hover:text-zinc-800 dark:hover:text-zinc-200">
-        <span className="underline decoration-dotted decoration-zinc-400 underline-offset-2 group-hover/dc:decoration-current">{described.toLocaleString()} described species</span>
-        <span className={`inline-block ml-0.5 transition-transform ${open ? "rotate-90" : ""}`} aria-hidden>▸</span>
-      </button>
-      {", by "}
-      {one ? <a href={one.url} target="_blank" rel="noopener noreferrer" className="underline decoration-dotted underline-offset-2 hover:text-zinc-800 dark:hover:text-zinc-200">{one.title} ↗</a> : "their lists"}
-    </div>
+    <button type="button" onClick={onToggle} aria-expanded={open}
+      title={`${open ? "Hide" : "Show"} how the ${described.toLocaleString()} add up${one ? `, by ${one.title}` : ""}`}
+      className={`block text-xs underline-offset-2 hover:underline hover:text-zinc-800 dark:hover:text-zinc-200 ${open ? "text-zinc-800 dark:text-zinc-200" : "text-zinc-500 dark:text-zinc-400"}`}>
+      {described.toLocaleString()} described species
+    </button>
   );
 }
 
@@ -109,7 +107,7 @@ export function DescribedExplanation({ groups, row }: { groups: string[]; row: b
   const {
     selectedRow, sumAssessedRows, sumAwaitingRows, requestSumRows, sumError, viewMode, switchViewWithMatch, selectedMatch, setMatch,
   } = useDashboard();
-  const { abbr, mdd } = useDescribedList(groups);
+  const { abbr, mdd, one } = useDescribedList(groups);
   const ready = !!sumAssessedRows && (!mdd || !!sumAwaitingRows);
   React.useEffect(() => { if (!ready && !sumError) requestSumRows(mdd); }, [ready, sumError, requestSumRows, mdd]);
   const described = selectedRow?.described;
@@ -165,7 +163,9 @@ export function DescribedExplanation({ groups, row }: { groups: string[]; row: b
     <div className={`${wrap} flex flex-col gap-4 ${row ? "@[40rem]:flex-row @[40rem]:gap-3" : ""}`}>
       <div className="min-w-0 flex-1">
         <div className={row ? "@[40rem]:max-w-xs" : ""}>
-          <Table title={<>How the {sum.described.toLocaleString()} add up</>} lines={sumLines} total={sum.described} totalLabel="described" {...props} />
+          <Table title={<>How the {sum.described.toLocaleString()} add up, by {one
+            ? <a href={one.url} target="_blank" rel="noopener noreferrer" className="underline decoration-dotted underline-offset-2 hover:text-zinc-800 dark:hover:text-zinc-200">{one.title} ↗</a>
+            : "their lists"}</>} lines={sumLines} total={sum.described} totalLabel="described" {...props} />
         </div>
       </div>
       {mdd && (
