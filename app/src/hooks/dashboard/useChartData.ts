@@ -1,6 +1,7 @@
 "use client";
 
 import { tallyGrowthForms, tallyRealms, tallyValue } from "@/lib/dashboard/tallies";
+import { awaitingRealms, inRealms } from "@/lib/realms";
 import { useMemo, useCallback } from "react";
 import { newMatchTally, tallyMatch } from "@/lib/gbif-match";
 import { inPlaces, placesOf } from "@/lib/fao-areas";
@@ -71,7 +72,7 @@ export function useChartData(input: DashboardFiltersState & DashboardSpeciesStat
       if (selectedCountries.size > 0 && !inPlaces(s, selectedCountries)) return;
       // A realm's Awaiting list (CoL's realm, lib/realms.ts): the list and the
       // other charts hold only its species, so this chart does too.
-      if (selectedSystems.size > 0 && !s.systems?.some((sys) => selectedSystems.has(sys))) return;
+      if (!inRealms(s.systems, selectedSystems)) return;
       if (!matchesGbifFilters(s)) return;
       if (!matchesLiteratureRanges(s, filters.literatureRanges)) return;
       if (!matchesPriorityBox(s)) return;
@@ -140,6 +141,31 @@ export function useChartData(input: DashboardFiltersState & DashboardSpeciesStat
     () => tallyRealms(taxaFilteredSpecies, (s) => matchesFilters(s, SKIP_SYSTEMS)),
     [taxaFilteredSpecies, matchesFilters],
   );
+
+  // Awaiting 1st Assessment Realm card (issue #759): CoL's realm (lib/realms.ts),
+  // only the realms every group in scope is listed for (awaitingRealms), and
+  // only where there are two or more (null otherwise, no card): fishes (marine,
+  // freshwater), molluscs and crustaceans (land too). One realm is a split into
+  // it and the rest, which says little (mammals: Marine 3 of 525). Each realm
+  // counted over every filter but the realm selection, the Year Described one
+  // included (as the Source checklist card beside it counts). `unplaced`: those
+  // with no realm kept (the NO_REALM chip). `scopeBuckets`: how many of the realms and
+  // unplaced hold any of the scope's species before the filters, so whether
+  // the card shows does not flicker as the filters narrow it.
+  const awaitingRealmTally = useMemo(() => {
+    if (!isNewAssessments) return null;
+    const ne = taxaFilteredSpecies.filter((s) => s.category === "NE");
+    const realms = awaitingRealms([...new Set(ne.map((s) => s.taxon_group).filter((g): g is string => !!g))]);
+    if (realms.length < 2) return null;
+    // No realm at all, as the NO_REALM selection reads it, so the chip lists what it counts.
+    const placed = (s: Species) => !!s.systems?.length;
+    const keep = (s: Species) => matchesFilters(s, SKIP_SYSTEMS) && matchesDescribedYearFilter(s.described_year);
+    const counts = tallyRealms(ne, keep);
+    const unplaced = ne.filter((s) => keep(s) && !placed(s)).length;
+    const scope = tallyRealms(ne, () => true);
+    const scopeBuckets = realms.filter((r) => scope[r] > 0).length + (ne.some((s) => !placed(s)) ? 1 : 0);
+    return { realms, counts, unplaced, scopeBuckets };
+  }, [isNewAssessments, taxaFilteredSpecies, matchesFilters, matchesDescribedYearFilter]);
 
   // Population trend counts: apply all filters EXCEPT population trend
   const populationTrendCounts = useMemo(
@@ -367,7 +393,7 @@ export function useChartData(input: DashboardFiltersState & DashboardSpeciesStat
       matchesAssessorsFilter, matchesReviewersFilter, matchesFacilitatorsFilter, matchesContributorsFilter, matchesInstitutionsFilter]);
 
   return {
-    assessmentCountData, describedYearData, countryStatsForMap, countryStatsForMapTotal, realmCounts,
+    assessmentCountData, describedYearData, countryStatsForMap, countryStatsForMapTotal, realmCounts, awaitingRealmTally,
     populationTrendCounts, movementPatternCounts, checklistCounts, growthFormCounts, threatCounts, threatTotal,
     criteriaCounts, criteriaTotal, matchTally, habitatCounts, habitatTotal, handleRegionsChange,
     creditChartData,

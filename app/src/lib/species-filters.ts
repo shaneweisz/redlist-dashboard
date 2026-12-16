@@ -22,6 +22,7 @@ import { matchesLiteratureRanges, type LiteratureRangeKey } from "@/lib/literatu
 import { yearsSince } from "@/lib/outdated";
 import { parseAssessors, parseInstitutions } from "@/lib/parseAssessors";
 import { checklistOf } from "@/lib/col-sources";
+import { inRealms } from "@/lib/realms";
 
 /**
  * The species table's name filter: a case-insensitive substring of the
@@ -270,7 +271,7 @@ export function speciesFilter(f: SpeciesFilters, ctx: SpeciesFilterContext): Spe
     // The Literature chart's four selections the same way: its own key is the one it skips.
     if (!matchesLiteratureRanges(s, f.literatureRanges, skip.has("literature") ? ctx.literatureChartKey : undefined)) return false;
     if (!skip.has("assessmentCounts") && f.assessmentCounts.size > 0 && !f.assessmentCounts.has(assessmentCountBucket(s.assessment_count))) return false;
-    if (!skip.has("systems") && f.systems.size > 0 && !s.systems?.some(sys => f.systems.has(sys))) return false;
+    if (!skip.has("systems") && !inRealms(s.systems, f.systems)) return false;
     if (!skip.has("trends") && f.populationTrends.size > 0 && (!s.population_trend || !f.populationTrends.has(s.population_trend))) return false;
     if (!skip.has("movement") && f.movementPatterns.size > 0 && (!s.movement_pattern || !f.movementPatterns.has(s.movement_pattern))) return false;
     if (!skip.has("threats") && !matchesThreats(s, f.threats, f.threatsScope)) return false;

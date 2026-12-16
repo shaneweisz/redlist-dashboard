@@ -42,8 +42,11 @@ describe("realm % assessed (issue #634)", () => {
     expect(realmPercentShown(["Freshwater"], getTaxonGroupsForNode("mammals"))).toBe(false);
   });
 
-  it("needs every picked realm to have one, and never shows Terrestrial", () => {
+  it("needs every picked realm to have one, and Terrestrial only for molluscs and crustaceans", () => {
     expect(realmPercentShown(["Terrestrial"], ["fishes"])).toBe(false);
+    expect(realmPercentShown(["Terrestrial"], ["molluscs"])).toBe(true);
+    expect(realmPercentShown(["Terrestrial"], ["crustaceans"])).toBe(true);
+    expect(realmPercentShown(["Terrestrial"], getTaxonGroupsForNode("invertebrates"))).toBe(false);
     expect(realmPercentShown(["Freshwater", "Marine"], ["fishes"])).toBe(true);
     expect(realmPercentShown(["Freshwater", "Marine"], ["corals"])).toBe(false);
     expect(realmPercentShown([], ["fishes"])).toBe(false);
@@ -84,5 +87,37 @@ describe("neRealms (an unassessed species' realms, where its group is listed)", 
     expect(neRealms("Freshwater;Marine", "insects")).toEqual(["Marine"]);
     expect(neRealms("Marine", "flowering_plants")).toBeNull();
     expect(neRealms(null, "fishes")).toBeNull();
+    expect(neRealms("Terrestrial", "molluscs")).toEqual(["Terrestrial"]);
+    expect(neRealms("Terrestrial;Freshwater", "fishes")).toEqual(["Freshwater"]);
+  });
+});
+
+describe("awaitingRealms (the Awaiting 1st Assessment Realm card, issue #759)", () => {
+  it("offers each realm every group in scope is listed for", async () => {
+    const { awaitingRealms } = await import("@/lib/realms");
+    expect(awaitingRealms(["fishes"])).toEqual(["Freshwater", "Marine"]);
+    expect(awaitingRealms(["molluscs"])).toEqual(["Terrestrial", "Freshwater", "Marine"]);
+    expect(awaitingRealms(["crustaceans"])).toEqual(["Terrestrial", "Freshwater", "Marine"]);
+    expect(awaitingRealms(["corals"])).toEqual(["Marine"]);
+    // Insects are Marine-listed but not Freshwater: a mixed scope keeps Marine alone.
+    expect(awaitingRealms(["molluscs", "beetles"])).toEqual(["Marine"]);
+    expect(awaitingRealms(getTaxonGroupsForNode("plantae"))).toEqual([]);
+    expect(awaitingRealms([])).toEqual([]);
+  });
+});
+
+describe("inRealms (the realm selection, NO_REALM for none)", () => {
+  it("matches any picked realm, or no realm for NO_REALM", async () => {
+    const { inRealms, NO_REALM } = await import("@/lib/realms");
+    const pick = (...v: string[]) => new Set(v);
+    expect(inRealms(["Marine"], pick())).toBe(true);
+    expect(inRealms(null, pick())).toBe(true);
+    expect(inRealms(["Marine", "Freshwater"], pick("Freshwater"))).toBe(true);
+    expect(inRealms(["Marine"], pick("Freshwater"))).toBe(false);
+    expect(inRealms(null, pick("Freshwater"))).toBe(false);
+    expect(inRealms(null, pick(NO_REALM))).toBe(true);
+    expect(inRealms([], pick(NO_REALM))).toBe(true);
+    expect(inRealms(["Marine"], pick(NO_REALM))).toBe(false);
+    expect(inRealms(["Marine"], pick(NO_REALM, "Marine"))).toBe(true);
   });
 });

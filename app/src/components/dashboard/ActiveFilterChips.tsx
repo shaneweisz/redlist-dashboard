@@ -18,6 +18,7 @@ import {
 } from "@/lib/dashboard/values";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { useColSourceNames } from "@/hooks/useColSourceNames";
+import { NO_REALM } from "@/lib/realms";
 
 /** Every active filter as a removable pill, field by field. */
 export function ActiveFilterChips({ omitTaxon = false }: {
@@ -273,10 +274,11 @@ export function ActiveFilterChips({ omitTaxon = false }: {
         className={`px-3 py-1.5 text-sm font-medium rounded-full flex items-center gap-1 hover:opacity-80 ${
           system === "Terrestrial" ? "bg-amber-100 text-amber-600 dark:bg-amber-900/30 dark:text-amber-400"
           : system === "Freshwater" ? "bg-cyan-100 text-cyan-600 dark:bg-cyan-900/30 dark:text-cyan-400"
+          : system === NO_REALM ? "bg-zinc-200 text-zinc-700 dark:bg-zinc-700 dark:text-zinc-200"
           : "bg-blue-100 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400"
         }`}
       >
-        {system}
+        {system === NO_REALM ? "No realm" : system}
         <span className="text-sm">×</span>
       </button>
     ))}
