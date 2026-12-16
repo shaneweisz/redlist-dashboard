@@ -28,6 +28,8 @@ const FIELD_PRIORITY: SourceId[] = [
   "core",
   "bhl",
   "googlebooks",
+  // A formatted citation, like the Red List's, often with an abbreviated title.
+  "tropicos",
   // Last for scalars: a Red List reference is a formatted citation string, so
   // its title and author are rougher than an indexer's. Its value is the
   // provenance tag, which survives regardless of this ordering.

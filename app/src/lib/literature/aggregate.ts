@@ -18,6 +18,7 @@ import { coreSource } from "./sources/core";
 import { googleBooksSource } from "./sources/google-books";
 import { openAlexSource } from "./sources/openalex";
 import { redListSource } from "./sources/redlist";
+import { tropicosSource } from "./sources/tropicos";
 import { zenodoSource } from "./sources/zenodo";
 import { SOURCE_TIMEOUT_MS } from "./sources/http";
 import type { LiteratureWork, SourceAdapter, SourceReport } from "./types";
@@ -29,6 +30,7 @@ export const SOURCES: SourceAdapter[] = [
   coreSource,
   bhlSource,
   googleBooksSource,
+  tropicosSource,
   redListSource,
 ];
 
@@ -49,6 +51,7 @@ const MAX_CACHE_ENTRIES = 300;
 export interface LiteraturePool {
   scientificName: string;
   assessmentId: string | null;
+  taxonGroup: string | null;
   nameVariants: string[];
   works: LiteratureWork[];
   sources: SourceReport[];
@@ -64,14 +67,16 @@ const poolCache = new Map<string, CacheEntry>();
 /** Concurrent callers for the same species wait on one shared fetch. */
 const inFlight = new Map<string, Promise<LiteraturePool>>();
 
-// The assessment id is part of the key because it changes what the Red List
-// reference source contributes, not just how the pool is presented.
+// The assessment id and taxon group are part of the key because they change
+// what the pool holds (the Red List's reference list; which sources apply), not
+// just how it is presented.
 function cacheKey(
   scientificName: string,
   assessmentId: string | null,
   perSourceLimit: number,
+  taxonGroup: string | null,
 ): string {
-  return `${scientificName.trim().toLowerCase()}::${assessmentId ?? "-"}::${perSourceLimit}`;
+  return `${scientificName.trim().toLowerCase()}::${assessmentId ?? "-"}::${perSourceLimit}::${taxonGroup ?? "-"}`;
 }
 
 /** Exposed for tests; also handy if a source's config changes at runtime. */
@@ -93,8 +98,9 @@ export async function getLiteraturePool(
   scientificName: string,
   assessmentId: string | null = null,
   perSourceLimit: number = DEFAULT_PER_SOURCE_LIMIT,
+  taxonGroup: string | null = null,
 ): Promise<{ pool: LiteraturePool; cached: boolean }> {
-  const key = cacheKey(scientificName, assessmentId, perSourceLimit);
+  const key = cacheKey(scientificName, assessmentId, perSourceLimit, taxonGroup);
 
   const hit = poolCache.get(key);
   if (hit && hit.expiresAt > Date.now()) return { pool: hit.pool, cached: true };
@@ -102,7 +108,7 @@ export async function getLiteraturePool(
   const pending = inFlight.get(key);
   if (pending) return { pool: await pending, cached: true };
 
-  const request = buildPool(scientificName, assessmentId, perSourceLimit)
+  const request = buildPool(scientificName, assessmentId, perSourceLimit, taxonGroup)
     .then((pool) => {
       poolCache.set(key, {
         pool,
@@ -123,14 +129,16 @@ async function buildPool(
   scientificName: string,
   assessmentId: string | null,
   perSourceLimit: number,
+  taxonGroup: string | null,
 ): Promise<LiteraturePool> {
   const nameVariants = generateNameVariants(scientificName);
+  const applicable = SOURCES.filter((source) => source.appliesTo?.({ taxonGroup }) ?? true);
 
   // Each source runs on its own clock, so a legitimately slow one — BHL
   // searching OCR'd text across scanned books — delays only itself instead of
   // capping the whole fan-out at the fastest common budget.
   const results = await Promise.all(
-    SOURCES.map(async (source) => {
+    applicable.map(async (source) => {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), source.timeoutMs ?? SOURCE_TIMEOUT_MS);
       try {
@@ -138,6 +146,7 @@ async function buildPool(
           scientificName,
           nameVariants,
           assessmentId,
+          taxonGroup,
           limit: perSourceLimit,
           signal: controller.signal,
         });
@@ -161,6 +170,7 @@ async function buildPool(
   return {
     scientificName,
     assessmentId,
+    taxonGroup,
     nameVariants,
     works: dedupeWorks(results.map(({ result }) => result.works)),
     sources,

@@ -4,6 +4,7 @@ import { coreSource } from "../sources/core";
 import { googleBooksSource } from "../sources/google-books";
 import { openAlexSource, reconstructAbstract } from "../sources/openalex";
 import { redListSource } from "../sources/redlist";
+import { pickName, shortAuthors, tropicosSource } from "../sources/tropicos";
 import { zenodoSource } from "../sources/zenodo";
 import { USER_AGENT } from "../sources/http";
 import type { SourceQuery } from "../types";
@@ -12,6 +13,7 @@ const QUERY: SourceQuery = {
   scientificName: "Panthera leo",
   nameVariants: ["Panthera leo"],
   assessmentId: null,
+  taxonGroup: null,
   limit: 5,
   signal: new AbortController().signal,
 };
@@ -44,6 +46,7 @@ beforeEach(() => {
   delete process.env.BHL_API_KEY;
   delete process.env.CORE_API_KEY;
   delete process.env.GOOGLE_BOOKS_API_KEY;
+  delete process.env.TROPICOS_API_KEY;
   process.env.RED_LIST_API_KEY = "test-redlist-key";
 });
 
@@ -320,6 +323,7 @@ describe("key-gated sources", () => {
     ["bhl", bhlSource, "BHL_API_KEY"],
     ["core", coreSource, "CORE_API_KEY"],
     ["googlebooks", googleBooksSource, "GOOGLE_BOOKS_API_KEY"],
+    ["tropicos", tropicosSource, "TROPICOS_API_KEY"],
   ])("%s reports itself unconfigured without a key, and makes no request", async (_id, source, envVar) => {
     const spy = mockFetch({});
     const result = await source.fetch(QUERY);
@@ -505,5 +509,154 @@ describe("googleBooksSource", () => {
     mockFetch({ totalItems: 0, items: [] });
     await googleBooksSource.fetch({ ...QUERY, nameVariants: ["Aloe vera", "Aloe verum"] });
     expect(decodeURIComponent(lastUrl)).toContain('q="Aloe vera" OR "Aloe verum"');
+  });
+});
+
+describe("tropicosSource", () => {
+  const PLANT: SourceQuery = { ...QUERY, scientificName: "Licania parviflora", taxonGroup: "flowering_plants" };
+
+  /** Answers the name search, then the references call, like the live API. */
+  function mockTropicos(names: unknown, references: unknown) {
+    const urls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        urls.push(url);
+        return jsonResponse(url.includes("/Name/Search") ? names : references);
+      }),
+    );
+    return urls;
+  }
+
+  const NAMES = [
+    { NameId: 50104705, ScientificName: "Licania parviflora", Symbol: "*", NomenclatureStatusName: "Illegitimate" },
+    { NameId: 7400517, ScientificName: "Licania parviflora", Symbol: "!", NomenclatureStatusName: "Legitimate" },
+  ];
+
+  it("applies to vascular plants and mosses only", () => {
+    expect(tropicosSource.appliesTo?.({ taxonGroup: "flowering_plants" })).toBe(true);
+    expect(tropicosSource.appliesTo?.({ taxonGroup: "mosses" })).toBe(true);
+    expect(tropicosSource.appliesTo?.({ taxonGroup: "mammals" })).toBe(false);
+    expect(tropicosSource.appliesTo?.({ taxonGroup: null })).toBe(false);
+  });
+
+  it("takes the legitimate name, not a later homonym", () => {
+    expect(pickName(NAMES, "Licania parviflora")).toBe(7400517);
+    expect(pickName(NAMES, "Licania parvifolia")).toBeNull();
+  });
+
+  it("shortens long author lists and drops (eds.)", () => {
+    expect(shortAuthors("Adams, C. D.")).toBe("Adams, C. D.");
+    expect(shortAuthors("Brako, L. & J. L. Zarucchi. (eds.)")).toBe("Brako, L. & J. L. Zarucchi");
+    expect(shortAuthors("Ulloa Ulloa, C., P. Acevedo-Rodríguez, S. G. Beck & P. M. Jørgensen")).toBe("Ulloa Ulloa, C. et al.");
+    expect(shortAuthors("Brazil Flora Group.")).toBe("Brazil Flora Group");
+  });
+
+  it("maps references to works linking to the name in Tropicos", async () => {
+    process.env.TROPICOS_API_KEY = "k";
+    const urls = mockTropicos(NAMES, [
+      {
+        Reference: {
+          ReferenceId: 100029884,
+          ArticleTitle: "Towards a monophyletic Licania",
+          AbbreviatedTitle: "Kew Bull.",
+          TitlePageYear: "2016",
+          FullCitation: "Sothers, C. A., G. T. Prance & M. W. Chase. 2016. Towards a monophyletic Licania. Kew Bull. 71(4-58): 1-68. ",
+        },
+      },
+      {
+        Reference: {
+          ReferenceId: 1033110,
+          AbbreviatedTitle: "Nuevo Cat. Fl. Vasc. Venez.",
+          TitlePageYear: "2008",
+          FullCitation: "Hokche, O., P. E. Berry & O. Huber. (eds.) 2008. Nuevo Cat. Fl. Vasc. Venez. 1–859. Fundación Instituto Botánico de Venezuela, Caracas. ",
+        },
+      },
+      {
+        Reference: {
+          ReferenceId: 100018847,
+          ArticleTitle: "Catálogo de las plantas vasculares de Bolivia (actualizaciones en línea)",
+          TitlePageYear: "2015 en adelante",
+          FullCitation: "Jørgensen, P. M. 2015 en adelante. Catálogo de las plantas vasculares de Bolivia (actualizaciones en línea). ",
+        },
+      },
+    ]);
+
+    const result = await tropicosSource.fetch(PLANT);
+
+    expect(urls[1]).toContain("/Name/7400517/References");
+    expect(result).toMatchObject({ status: "ok", upstreamTotal: 3 });
+    expect(result.works[0]).toMatchObject({
+      key: "tropicos:100029884",
+      title: "Towards a monophyletic Licania",
+      venue: "Kew Bull.",
+      year: 2016,
+      type: "article",
+      authors: "Sothers, C. A., G. T. Prance & M. W. Chase",
+      url: "https://www.tropicos.org/name/7400517",
+      sources: [{ id: "tropicos", label: "Tropicos", url: "https://www.tropicos.org/name/7400517" }],
+    });
+    expect(result.works[0].abstract).toContain("Kew Bull. 71(4-58): 1-68");
+    // A book has only its abbreviated title, which is then the title, not a venue.
+    expect(result.works[1]).toMatchObject({ title: "Nuevo Cat. Fl. Vasc. Venez.", venue: null, type: "book", year: 2008 });
+    expect(result.works[2]).toMatchObject({ year: 2015, type: "other" });
+  });
+
+  it("types a journal paper as an article though its citation mentions online material", async () => {
+    process.env.TROPICOS_API_KEY = "k";
+    mockTropicos(NAMES, [
+      {
+        Reference: {
+          ReferenceId: 100027196,
+          ArticleTitle: "An integrated assessment of vascular plants species of the Americas",
+          AbbreviatedTitle: "Science",
+          Collation: "358: 1614–1617 [online suppl. materials: 1-23 + 1-2497]",
+          TitlePageYear: "2017",
+          FullCitation: "Ulloa Ulloa, C. 2017. An integrated assessment of vascular plants species of the Americas. Science 358: 1614–1617 [online suppl. materials: 1-23 + 1-2497]. ",
+        },
+      },
+      {
+        Reference: {
+          ReferenceId: 100002289,
+          AbbreviatedTitle: "Lista de espécies Flora do Brasil",
+          Collation: "http://floradobrasil.jbrj.gov.br/2010",
+          TitlePageYear: "2010",
+          FullCitation: "Forzza, R. C. 2010. Lista de espécies Flora do Brasil http://floradobrasil.jbrj.gov.br/2010. ",
+        },
+      },
+    ]);
+    const works = (await tropicosSource.fetch(PLANT)).works;
+    expect(works.map((w) => w.type)).toEqual(["article", "other"]);
+  });
+
+  it("uses a DOI written into the citation", async () => {
+    process.env.TROPICOS_API_KEY = "k";
+    mockTropicos(NAMES, [
+      {
+        Reference: {
+          ReferenceId: 1,
+          ArticleTitle: "Complete Tree Species of Panama",
+          TitlePageYear: "2019",
+          FullCitation: "Condit, R., R. A. Pérez & S. Aguilar. 2019. Complete Tree Species of Panama, DataONE, Dataset. https://doi.org/10.15146/R3M97W. ",
+        },
+      },
+    ]);
+    const [work] = (await tropicosSource.fetch(PLANT)).works;
+    expect(work).toMatchObject({ doi: "10.15146/r3m97w", url: "https://doi.org/10.15146/r3m97w" });
+  });
+
+  it("reads Tropicos's in-band answers: nothing found is empty, a refused key is an error", async () => {
+    process.env.TROPICOS_API_KEY = "k";
+    mockTropicos([{ Error: "No names were found" }], []);
+    expect(await tropicosSource.fetch(PLANT)).toMatchObject({ status: "ok", works: [], note: "Name not in Tropicos" });
+
+    mockTropicos(NAMES, [{ Error: "No records were found" }]);
+    expect(await tropicosSource.fetch(PLANT)).toMatchObject({ status: "ok", works: [], upstreamTotal: 0 });
+
+    mockTropicos([{ Error: "You are not allowed to make this request" }], []);
+    expect(await tropicosSource.fetch(PLANT)).toMatchObject({
+      status: "error",
+      note: "You are not allowed to make this request",
+    });
   });
 });

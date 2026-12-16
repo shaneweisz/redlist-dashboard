@@ -33,6 +33,7 @@ import { apiError } from "@/lib/api-response";
  *   assessmentDate  ISO date of the last assessment — where the marker goes
  *   assessmentYear  fallback when only the year is known (placed mid-year)
  *   assessmentId    the latest assessment, whose reference list is one of the sources
+ *   taxonGroup      the species' Red List group; plant groups add Tropicos
  *   page            1-based, clamped into range (default 1)
  *   perPage         1-50 (default 10)
  */
@@ -48,6 +49,7 @@ export async function GET(request: NextRequest) {
   const assessmentDate = searchParams.get("assessmentDate");
   const assessmentYear = searchParams.get("assessmentYear");
   const assessmentId = searchParams.get("assessmentId");
+  const taxonGroup = searchParams.get("taxonGroup")?.slice(0, 40) || null;
 
   if (!scientificName || scientificName.length > MAX_NAME_LENGTH) {
     return NextResponse.json(
@@ -71,6 +73,7 @@ export async function GET(request: NextRequest) {
       scientificName,
       assessmentId,
       DEFAULT_PER_SOURCE_LIMIT,
+      taxonGroup,
     );
 
     const markerPosition = findMarkerPosition(pool.works, markerStamp);

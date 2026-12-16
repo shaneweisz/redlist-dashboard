@@ -160,6 +160,7 @@ export function SpeciesDetail({ speciesKey, fill = false }: { speciesKey: string
             assessmentDate={s.assessment_date ?? null}
             assessmentId={s.assessment_id ? String(s.assessment_id) : null}
             assessmentYear={assessmentYear}
+            taxonGroup={s.taxon_group}
             syncedCounts={isNewAssessments ? { openalex: s.openalex_works ?? null, bhl: s.bhl_works ?? null } : undefined}
           />
         </div>

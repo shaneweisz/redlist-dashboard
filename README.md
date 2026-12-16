@@ -48,7 +48,8 @@ Click any species row for a tabbed (or stacked) detail view:
   newest first and paginated, with a dotted line marking the last assessment date.
   Merged and deduplicated across OpenAlex, Zenodo, the assessment's own reference
   list, and Biodiversity Heritage Library / CORE / Google Books when their API
-  keys are configured. Rows the assessment cited are tagged as such
+  keys are configured, plus Tropicos's floras and checklists for plants. Rows the
+  assessment cited are tagged as such
 - **IUCN Red List Assessments** — the assessment narratives (a 200-word preview, with a link out for the rest) and the assessors, reviewers and facilitators credited on each
 - **CITES** — trade status, suspensions, quotas, and a trade-flow map with history since 1975
 
@@ -115,6 +116,8 @@ Live external APIs:
   IUCN Red List API → assessment detail, and the assessment's reference list
   BHL / CORE /      → historical scans, repository theses and reports,
   Google Books        printed floras (each optional — enabled by its own key)
+  Tropicos          → the floras and checklists that treat a plant name
+                      (plants only; optional, enabled by its key)
   EOL TraitBank     → trait data for the EOL tab (hidden behind a flag)
   Photon / OSM      → place search on the occurrence map and /nearby
 ```
@@ -232,6 +235,7 @@ EOL_TOKEN=your_eol_jwt_token
 BHL_API_KEY=your_biodiversity_heritage_library_key
 CORE_API_KEY=your_core_key
 GOOGLE_BOOKS_API_KEY=your_google_books_key
+TROPICOS_API_KEY=your_tropicos_key
 
 # Supabase — sign-in and roles
 SUPABASE_URL=your_supabase_project_url
