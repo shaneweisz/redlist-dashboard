@@ -61,7 +61,8 @@
  *                            species' CoL match disagree
  *   list_note, list_related  for one no list species is: what the list makes of
  *                            its name ('subspecies of' | 'split into' | 'nomen
- *                            dubium') and the list species named (';'-joined)
+ *                            dubium') and the list species named (';'-joined),
+ *   list_related_ids         and their ids there, in the same order
  *   described_role           how it adds to # Described (species/'s described
  *                            species): 'counts' one (the lowest SIS id of the
  *                            assessments claiming it), 'shares' one another
@@ -195,7 +196,7 @@ SELECT latest.sis_taxon_id AS id, latest.scientific_name,
        sg.group_id AS specialist_group,
        -- Its group's own described list, where it is matched to one (MDD): how, and the species it matches.
        CASE WHEN dl.kind = 'mdd' THEN coalesce(lm.list_match, 'no match') END AS list_match,
-       lm.list_id, lm.list_name, lm.list_authorship, lm.list_doubts, lm.list_note, lm.list_related,
+       lm.list_id, lm.list_name, lm.list_authorship, lm.list_doubts, lm.list_note, lm.list_related, lm.list_related_ids,
        -- How it adds to # Described (species/'s described): it counts a species of the list
        -- (and how many more besides), shares one another assessment counts, or has none.
        CASE WHEN cr.owned > 0 THEN 'counts' WHEN cr.claimed > 0 THEN 'shares' ELSE 'none' END AS described_role,

@@ -209,12 +209,12 @@ describe("split from", () => {
 
 describe("an assessment no MDD species is", () => {
   it.each([
-    [14, "subspecies of", "Cebus albifrons"],
-    [15, "split into", "Tonatia bakeri;Tonatia maresi"],
-    [16, "nomen dubium", null],
-    [8, null, null],
-  ])("assessment %i: %s %s", (sis, note, related) => {
-    expect(matches.get(sis)).toMatchObject({ list_match: "no match", list_id: null, list_note: note, list_related: related });
+    [14, "subspecies of", "Cebus albifrons", "20"],
+    [15, "split into", "Tonatia bakeri;Tonatia maresi", "18;19"],
+    [16, "nomen dubium", null, null],
+    [8, null, null, null],
+  ])("assessment %i: %s %s", (sis, note, related, ids) => {
+    expect(matches.get(sis)).toMatchObject({ list_match: "no match", list_id: null, list_note: note, list_related: related, list_related_ids: ids });
   });
 });
 

@@ -162,7 +162,7 @@ const ASSESSED_SELECT = `
   criteria, threat_codes, habitat_codes, latest_assessors, latest_reviewers, latest_facilitators,
   latest_contributors, latest_institutions,
   assessment_count, specialist_group, list_match, list_id, list_name, list_authorship, list_doubts,
-  list_note, list_related, described_role, described_extra`;
+  list_note, list_related, list_related_ids, described_role, described_extra`;
 
 // Whether species/ carries CoL's realms (`systems`, issue #634): a sync from
 // before it doesn't, and then no realm % or realm-scoped Awaiting list is
@@ -262,6 +262,7 @@ export function toSpeciesRow(r: Record<string, unknown>) {
     ...(r.list_authorship ? { list_authorship: String(r.list_authorship) } : {}),
     ...(r.list_note ? { list_note: String(r.list_note) } : {}),
     ...(r.list_related ? { list_related: String(r.list_related) } : {}),
+    ...(r.list_related_ids ? { list_related_ids: String(r.list_related_ids) } : {}),
     ...(r.list_doubts ? { list_doubts: String(r.list_doubts) } : {}),
     // How it adds to # Described (lib/described-sum.ts): only where it isn't the common case, one species counted.
     ...(r.described_role && r.described_role !== "counts" ? { described_role: String(r.described_role) } : {}),

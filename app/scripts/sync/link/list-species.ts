@@ -47,6 +47,7 @@
  *                   match', list_id NULL), what MDD makes of its name: 'subspecies
  *                   of', 'split into' (its subspecies are MDD species), 'nomen dubium'
  *   list_related    the MDD species list_note names, ';'-joined
+ *   list_related_ids their MDD ids, in the same order
  *
  * Decisions (docs/specs/described-lists.md "Matching"):
  *   - Red List → MDD is direct, never through CoL.
@@ -311,7 +312,7 @@ export async function buildListSpecies(
     matchUnions.push(`SELECT x.sis AS sis_taxon_id, 'mdd' AS list, m.list_id, m.scientific_name AS list_name, m.authorship AS list_authorship,
         x.how AS list_match,
         CASE WHEN r.col_is IS NOT NULL AND m.col_id IS NOT NULL AND r.col_is <> m.col_id THEN 'different CoL species' END AS list_doubts,
-        NULL::VARCHAR AS list_note, NULL::VARCHAR AS list_related
+        NULL::VARCHAR AS list_note, NULL::VARCHAR AS list_related, NULL::VARCHAR AS list_related_ids
       FROM rl_mdd x JOIN rl r USING (sis) JOIN mdd_rows m ON m.list_id = x.mdd_id`);
     // An assessment no MDD species matches: what MDD makes of its name, for a reader
     // (it counts for nothing either way). A subspecies of an MDD species (its
@@ -320,16 +321,17 @@ export async function buildListSpecies(
     matchUnions.push(`SELECT * FROM (WITH u AS (
         SELECT sis, name, split_part(name, ' ', 1) AS g, split_part(name, ' ', 2) AS e FROM ${rlMdd} WHERE sis NOT IN (SELECT sis FROM rl_mdd)),
       notes AS (
-        SELECT u.sis, 1 AS rank, 'subspecies of' AS note, s.sp FROM u JOIN mdd_syn s ON s.genus = u.g AND s.ssp = u.e JOIN mdd m ON m.name = s.sp
+        SELECT DISTINCT * FROM (
+        SELECT u.sis, 1 AS rank, 'subspecies of' AS note, s.sp, m.mdd_id AS id FROM u JOIN mdd_syn s ON s.genus = u.g AND s.ssp = u.e JOIN mdd m ON m.name = s.sp
         UNION ALL
-        SELECT u.sis, 2, 'split into', s.sp FROM u JOIN mdd_syn s ON len(s.c) = 3 AND s.c[1] = u.g AND lower(s.c[2]) = u.e AND s.validity = 'species'
+        SELECT u.sis, 2, 'split into', s.sp, m.mdd_id FROM u JOIN mdd_syn s ON len(s.c) = 3 AND s.c[1] = u.g AND lower(s.c[2]) = u.e AND s.validity = 'species'
           JOIN mdd m ON m.name = s.sp
         UNION ALL
-        SELECT u.sis, 3, 'nomen dubium', NULL FROM u JOIN mdd_syn s ON len(s.c) = 2 AND s.c[1] = u.g AND lower(s.c[2]) = u.e AND s.validity = 'nomen_dubium'),
+        SELECT u.sis, 3, 'nomen dubium', NULL, NULL FROM u JOIN mdd_syn s ON len(s.c) = 2 AND s.c[1] = u.g AND lower(s.c[2]) = u.e AND s.validity = 'nomen_dubium')),
       best AS (SELECT sis, min(rank) AS rank FROM notes GROUP BY 1)
       SELECT u.sis AS sis_taxon_id, 'mdd' AS list, NULL::VARCHAR AS list_id, NULL::VARCHAR AS list_name, NULL::VARCHAR AS list_authorship,
              'no match' AS list_match, NULL::VARCHAR AS list_doubts, any_value(n.note) AS list_note,
-             string_agg(DISTINCT n.sp, ';' ORDER BY n.sp) AS list_related
+             string_agg(n.sp, ';' ORDER BY n.sp) AS list_related, string_agg(n.id::VARCHAR, ';' ORDER BY n.sp) AS list_related_ids
       FROM u LEFT JOIN best b USING (sis) LEFT JOIN notes n ON n.sis = u.sis AND n.rank = b.rank GROUP BY u.sis)`);
 
     const [s] = await rows<{ species: number; described: number; assessed: number; with_col: number; doubts: number }>(conn,

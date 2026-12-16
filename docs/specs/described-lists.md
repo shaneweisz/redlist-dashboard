@@ -178,16 +178,18 @@ Then a section per source: Red List, the group's own list where it has one
 hover: the species' assessment, MDD's and CoL's release), the name it holds
 the species under, linked to the source's page, and what opening it shows
 ("15 synonyms · notes", "2 species · 4 synonyms · 1,021 GBIF records"). Open,
-everything from that source: the name's authorship and its synonyms as a line,
-oldest first (a long list cut with "+N more"; a synonym only means something
+everything from that source: the name's authorship and its synonyms listed
+under it, one a line, oldest first (a long list cut with "+N more"; a synonym only means something
 under the species a source accepts, and the sources may accept different
 ones, so each CoL species counted has its own); the Red List's taxonomic
 notes; CoL's GBIF records counted, by the CoL species they're filed under,
 each linked to GBIF, with the total; and the related CoL names that aren't
 counted. All start closed; the ones opened stay open from species to species.
 Where an assessed mammal is no MDD species, MDD's line says what MDD makes of
-the name instead: "Split into *X*, *Y*", "Subspecies of *X*", "Doubtful name"
-(MDD's nomen dubium, explained on hover).
+the name instead: "Split into *X*, *Y*", "Subspecies of *X*" (each linked to its MDD page,
+from `list_related_ids`, so the claim can be checked there), "Doubtful name"
+(MDD's nomen dubium, explained on hover; it sits in MDD's synonym list under
+no species, so MDD has no page for it).
 
 CoL's synonyms are its synonyms and ambiguous synonyms; MDD's are its synonyms
 and the species' own original combination where it differs, in MDD's

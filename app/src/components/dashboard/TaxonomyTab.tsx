@@ -254,12 +254,13 @@ function MddSection({ s, tax, syn, sources, mddId, h, loading, open, onToggle }:
   const id = ne ? s.list_id : tax?.list_id;
   const nameOf = ne ? s.scientific_name : tax?.list_name;
   const authorship = ne ? syn?.list_authorship : tax?.list_authorship;
-  const href = id ? `https://www.mammaldiversity.org/taxon/${encodeURIComponent(id)}/` : null;
+  const href = id ? mddHref(id) : null;
   const synonyms = sources.state === "done" && mddId ? sources.data.mdd[mddId]?.synonyms ?? [] : null;
   const head = loading ? <span className={MUTED}>Loading…</span>
     : nameOf ? <Name name={nameOf} href={href} h={h} />
     : tax?.failed ? <span className={MUTED}>Couldn&apos;t load the MDD record; reopen to try again.</span>
-    : <NoMddSpecies note={tax?.list_note} related={(tax?.list_related ?? "").split(";").filter(Boolean)} />;
+    : <NoMddSpecies note={tax?.list_note} related={(tax?.list_related ?? "").split(";").filter(Boolean)}
+        ids={(tax?.list_related_ids ?? "").split(";").filter(Boolean)} />;
   return (
     <Section source={`MDD v${list.version}`} date={`MDD v${list.version}, released ${monthYear(list.issued)}`}
       head={head} summary={synonyms && synonymCount(synonyms.length)} open={open} onToggle={onToggle}>
@@ -268,10 +269,16 @@ function MddSection({ s, tax, syn, sources, mddId, h, loading, open, onToggle }:
   );
 }
 
-/** What MDD makes of an assessed name no MDD species is: its species split, a subspecies, a doubtful name; else none. */
-function NoMddSpecies({ note, related }: { note?: string | null; related: string[] }) {
-  const body = note === "split into" ? <>Split into {nameLinks(related)}</>
-    : note === "subspecies of" ? <>Subspecies of {nameLinks(related)}</>
+/**
+ * What MDD makes of an assessed name no MDD species is: its species split, a
+ * subspecies, a doubtful name; else none. The species it names link to their
+ * MDD pages, where the claim can be checked (a doubtful name has none).
+ */
+function NoMddSpecies({ note, related, ids }: { note?: string | null; related: string[]; ids: string[] }) {
+  const links = related.map((n, i) => <span key={n}>{i > 0 ? ", " : ""}{ids[i] && ids.length === related.length
+    ? <a href={mddHref(ids[i])} target="_blank" rel="noopener noreferrer" className={LINK}><i>{n}</i></a> : <i>{n}</i>}</span>);
+  const body = note === "split into" ? <>Split into {links}</>
+    : note === "subspecies of" ? <>Subspecies of {links}</>
     : note === "nomen dubium" ? "Doubtful name"
     : null;
   if (!body || !note) return <span className={MUTED}>No MDD species</span>;
@@ -352,36 +359,37 @@ function monthYear(iso: string | null | undefined): string | null {
 }
 
 /** How many synonyms an open section lists before "+N more". */
-const SYNONYMS_SHOWN = 12;
+const SYNONYMS_SHOWN = 6;
 
 /**
  * A species as a source holds it, in an open section: its name and
- * authorship, and its synonyms as a line under it, oldest first (a long list
- * cut short, with "+N more").
+ * authorship, and its synonyms listed under it, one a line, oldest first (a
+ * long list cut short, with "N more").
  */
 function SpeciesDetailLine({ name, authorship, synonyms, h }: {
   name: string; authorship?: string | null; synonyms: SourceSynonym[] | null; h: Hover;
 }) {
   const [all, setAll] = React.useState(false);
   const n = synonyms?.length ?? 0;
-  const shown = all ? synonyms ?? [] : (synonyms ?? []).slice(0, SYNONYMS_SHOWN);
+  // A few more than the cut isn't worth a click.
+  const cut = n > SYNONYMS_SHOWN + 2 && !all;
+  const shown = cut ? (synonyms ?? []).slice(0, SYNONYMS_SHOWN) : synonyms ?? [];
   return (
     <div>
       <Name name={name} authorship={authorship} h={h} />
       <div className={`text-xs leading-relaxed ${MUTED}`}>
         {synonyms === null ? "Synonyms: loading…" : n === 0 ? "No synonyms" : <>
-          Synonyms:{" "}
-          {shown.map((x, i) => (
-            <React.Fragment key={`${x.name}-${i}`}>
-              <span {...hoverProps(h, x.name)}><i className="text-zinc-600 dark:text-zinc-300">{x.name}</i>
-                {x.authorship && <> {x.authorship}</>}{x.ambiguous && <> (ambiguous)</>}</span>
-              {i < shown.length - 1 ? ", " : null}
-            </React.Fragment>
-          ))}
-          {n > SYNONYMS_SHOWN && (
-            <>{" "}<button type="button" onClick={() => setAll((a) => !a)}
-              className="underline decoration-dotted underline-offset-2 hover:text-zinc-800 dark:hover:text-zinc-200">
-              {all ? "fewer" : `+${n - SYNONYMS_SHOWN} more`}</button></>
+          <div>Synonyms</div>
+          <ul className="pl-3">
+            {shown.map((x, i) => (
+              <li key={`${x.name}-${i}`} {...hoverProps(h, x.name)}><i className="text-zinc-600 dark:text-zinc-300">{x.name}</i>
+                {x.authorship && <> {x.authorship}</>}{x.ambiguous && <> (ambiguous)</>}</li>
+            ))}
+          </ul>
+          {n > SYNONYMS_SHOWN + 2 && (
+            <button type="button" onClick={() => setAll((a) => !a)}
+              className="pl-3 underline decoration-dotted underline-offset-2 hover:text-zinc-800 dark:hover:text-zinc-200">
+              {all ? "fewer" : `${n - SYNONYMS_SHOWN} more`}</button>
           )}
         </>}
       </div>
@@ -558,6 +566,7 @@ function colRecords(s: Species, tax: TaxonomyFields | null, syn: SynInfo | undef
 
 /** The match card's tag, amber for a doubt. */
 const FLAG_TAG = "inline-flex items-center gap-1 px-2 py-0.5 text-xs rounded-md bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300";
+const mddHref = (id: string) => `https://www.mammaldiversity.org/taxon/${encodeURIComponent(id)}/`;
 const LINK = "underline decoration-dotted decoration-zinc-400 underline-offset-2 hover:decoration-current";
 const MUTED = "text-zinc-500 dark:text-zinc-400";
 const SUB = "text-xs text-zinc-500 dark:text-zinc-400 mb-0.5";
@@ -571,7 +580,7 @@ const cbl = (id: string, label: React.ReactNode) =>
 const LIST_NOTE_HINT: Record<string, string> = {
   "subspecies of": "MDD holds this name as a subspecies, not a species, so the assessment counts no MDD species.",
   "split into": "MDD holds this species' former subspecies as species of their own, and no species under this name.",
-  "nomen dubium": "MDD treats this as a nomen dubium: a name that can't be tied to a known species.",
+  "nomen dubium": "MDD treats this as a nomen dubium: a name that can't be tied to a known species. It is in MDD's synonym list (its download), under no species, so it has no MDD page.",
 };
 
 /** The Red List's taxonomic notes, in full when short; a long one's first lines, and More. */
