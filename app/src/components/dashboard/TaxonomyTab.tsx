@@ -200,7 +200,12 @@ function mddLabels(s: Species): Label[] {
   if (s.category === "NE") return s.extinct ? [{ key: "extinct", hint: LIST_HINT.get("mdd_extinct"), body: "Extinct after 1500 CE" }] : [];
   const out: Label[] = [];
   for (const k of listKeysOf(s)) {
-    if (k === "mdd_same" || k === "mdd_none") continue;
+    // A lump is named by lumpedLabels; "split into" by the MDD section.
+    if (k === "mdd_same" || k === "mdd_none" || k === "mdd_shares") continue;
+    if (k === "mdd_split") {
+      if (s.list_match !== "no match") out.push({ key: k, hint: LIST_HINT.get(k), body: <>MDD splits off {nameLinks(s.list_split ?? [])}</> });
+      continue;
+    }
     out.push({ key: k, flag: k === "mdd_other_col", hint: LIST_HINT.get(k), body: MDD_TAB_LABEL[k] ?? LIST_LABEL.get(k) });
   }
   return out;

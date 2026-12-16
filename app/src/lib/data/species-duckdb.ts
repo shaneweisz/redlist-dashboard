@@ -162,7 +162,7 @@ const ASSESSED_SELECT = `
   criteria, threat_codes, habitat_codes, latest_assessors, latest_reviewers, latest_facilitators,
   latest_contributors, latest_institutions,
   assessment_count, specialist_group, list_match, list_id, list_name, list_authorship, list_doubts,
-  list_note, list_related, list_related_ids, described_role, described_extra`;
+  list_note, list_related, list_related_ids, list_shared, list_split, described_role, described_extra`;
 
 // Whether species/ carries CoL's realms (`systems`, issue #634): a sync from
 // before it doesn't, and then no realm % or realm-scoped Awaiting list is
@@ -264,6 +264,9 @@ export function toSpeciesRow(r: Record<string, unknown>) {
     ...(r.list_related ? { list_related: String(r.list_related) } : {}),
     ...(r.list_related_ids ? { list_related_ids: String(r.list_related_ids) } : {}),
     ...(r.list_doubts ? { list_doubts: String(r.list_doubts) } : {}),
+    // MDD and the Red List differ on what the species is: lumped with other assessments, or split (lib/list-match.ts).
+    ...(Number(r.list_shared) > 1 ? { list_shared: Number(r.list_shared) } : {}),
+    ...(r.list_split ? { list_split: String(r.list_split).split(";") } : {}),
     // How it adds to # Described (lib/described-sum.ts): only where it isn't the common case, one species counted.
     ...(r.described_role && r.described_role !== "counts" ? { described_role: String(r.described_role) } : {}),
     ...(Number(r.described_extra) > 0 ? { described_extra: Number(r.described_extra) } : {}),

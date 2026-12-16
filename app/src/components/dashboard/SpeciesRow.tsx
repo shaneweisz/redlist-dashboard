@@ -5,6 +5,7 @@ import TaxaIcon from "@/components/TaxaIcon";
 import PhotoCredit from "@/components/PhotoCredit";
 
 import { MatchFlag } from "@/components/redlist/MatchFlag";
+import { ListTaxonomyTag } from "@/components/redlist/ListTaxonomyTag";
 import { MarkedText, focusSnippet } from "@/components/redlist/MarkedText";
 import { NARRATIVE_LABELS } from "@/lib/redlist/narrative-fields";
 import { type Species } from "@/lib/dashboard/values";
@@ -69,6 +70,7 @@ export function SpeciesRow({ s }: { s: Species }) {
             <span className="flex items-center min-w-0">
               <span className="italic font-medium text-zinc-900 dark:text-zinc-100 text-xs md:text-sm truncate">{s.scientific_name}</span>
               <MatchFlag s={s} onOpen={() => setSelectedSpeciesKey(speciesKey, { tab: "col" })} />
+              <ListTaxonomyTag s={s} onOpen={() => setSelectedSpeciesKey(speciesKey, { tab: "col" })} />
             </span>
             {/* With a text search on, the line is kept even without a common
                 name, so every row is one height (see the sentence below). */}

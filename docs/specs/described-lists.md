@@ -129,10 +129,12 @@ checklist card names an MDD species' list as its checklist. An MDD species'
 Taxonomy tab shows its MDD record (linked to its MDD page) beside CoL's, and
 labels what it is split from; its CoL column names the assessed species its records are counted for.
 
-The number can be checked. Under the taxon header's two counts, closed until
-opened, "N described species, by <list>" (`lib/described-sum.ts`) builds
-# Described from them, for any group and any node under it. The list is named
-once, in that line; the rows are short labels, each explained on hover:
+The number can be checked. Under the taxon's name, quietly, "N described
+species, by <list>": clicked, it opens how the number adds up, under the
+header, in three tables, each under the number it explains
+(`DescribedSumPanel.tsx`). Under the name, the sum (`lib/described-sum.ts`),
+for any group and any node under it; the list is named once, in the count's
+line, and the rows are short labels, each explained on hover:
 
        assessed
     −  not a species in <list>      (MDD 5: a subspecies, a split, 3 nomina dubia)
@@ -156,13 +158,18 @@ filter), so each species in the number can be found and checked on its
 Taxonomy tab, the one a species opens on (the first tab, #770), and the open
 species' Previous and Next keep whichever tab is open (`tabForStep`: Taxonomy
 where the next species hasn't it), so a row is read through one species at a
-time. For an MDD group, the panel then breaks down each total, in
-either view (`lib/list-match.ts`): how the assessed were matched to MDD (⚑
-where its CoL link and its MDD species' CoL match disagree), and the awaiting:
-split from an assessed species, extinct after 1500, and, for their GBIF records,
-how they were matched to CoL, whose records count elsewhere and which aren't in
-CoL. These keys (`match=mdd_…`) and the sum's are one selection; the Catalogue
-of Life match card's applies as well.
+time. For an MDD group, the other two tables break down each count, under
+its tile (`lib/list-match.ts`): under Species Assessed, how they were matched
+to MDD; under Awaiting, how they were matched to CoL for their GBIF records
+(whose records count elsewhere, which aren't in CoL). Each is a table whose
+Total is its count, with the share of each line, and the lines that cut across
+it follow as "of which": ⚑ MDD and CoL disagree, shares an MDD species (all
+the assessments of a lumped species, 305, not only the 168 # Described leaves
+out), split in MDD; split from an assessed species, extinct after 1500 CE. The
+view not shown is dimmed, and a line in it switches to that view as it lists
+its species. In a wide header the tables sit in the name's and the two tiles'
+columns; narrow, one under another. These keys (`match=mdd_…`) and the sum's
+are one selection; the Catalogue of Life match card's applies as well.
 
 The Taxonomy tab says the same in labels, not sentences (one vocabulary with
 the panel and the filter chips, each label's meaning on hover), in one column.
@@ -212,7 +219,13 @@ The list's ⚑ (and the open species' Taxonomy tab ⚑) also marks the assessed
 mammals whose CoL link and MDD species' CoL match disagree, as the panel and
 the tab do: its GBIF count may be off. Lumps, extinct species and names that
 aren't an MDD species are MDD's view, not a doubt about the count, so they
-carry no ⚑.
+carry no ⚑. Where MDD and the Red List differ on what the species is, the
+list says so beside the name in grey instead, a tag that opens the Taxonomy
+tab: "lumped in MDD" on each assessment sharing an MDD species (`list_shared`
+in `lists/assessed.parquet`, how many share it), "split in MDD" on one MDD
+splits (`list_split`, the MDD species it splits off: its "split into", or the
+MDD species split from it), which the Taxonomy tab names ("MDD splits off
+*X*, *Y*").
 
 ## What this leaves
 

@@ -12,7 +12,7 @@ import { ALPHA2_TO_NAME } from "@/lib/countries";
 import { isScopeLayout } from "@/hooks/useFilterParams";
 import { REALMS } from "@/lib/realms";
 
-import { DescribedSumPanel } from "@/components/dashboard/DescribedSumPanel";
+import { DescribedCount, DescribedExplanation } from "@/components/dashboard/DescribedSumPanel";
 import { neCountNote } from "@/lib/dashboard/values";
 import { ALL_TAXON_GROUPS } from "@/config/taxonomy-groups";
 import {  } from "@/components/dashboard/parts";
@@ -31,6 +31,8 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
     resolveTaxonPhoto, selectedRow, selectedSubgroups, selectedTaxa, setNeNoteOpen, speciesListFetched,
     taxonRank, viewMode,
   } = useDashboard();
+  // How # Described adds up, opened from the count under the name.
+  const [explainOpen, setExplainOpen] = React.useState(false);
   if (!(onViewModeChange && selectedTaxa.size > 0 && !isScopeLayout(layoutMode))) return null;
   // One taxon selected but its row not reported yet (fresh load): hold
   // the header card's place with a placeholder rather than showing the
@@ -212,12 +214,14 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
               IUCN page ↗
             </a>
           )}
+          {/* # Described, quietly: only where the two counts are the taxon's own. */}
+          {!(assessmentScope || placeCountries || placeRealms) && <DescribedCount groups={groups} open={explainOpen} onToggle={() => setExplainOpen((o) => !o)} />}
         </div>
       </div>
       {toggle}
     </div>
-    {/* How # Described adds up from the two counts: only where they are the taxon's own. */}
-    {!(assessmentScope || placeCountries || placeRealms) && <DescribedSumPanel groups={groups} />}
+    {/* How # Described adds up from the two counts, each table under its count. */}
+    {explainOpen && !(assessmentScope || placeCountries || placeRealms) && <DescribedExplanation groups={groups} row={row} />}
     </div>
   );
 }
