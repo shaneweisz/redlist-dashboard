@@ -517,10 +517,9 @@ describe("buildQs", () => {
     expect(params.get("tab")).toBe("assessors");
   });
 
-  it("omits tab when it is gbif (default)", () => {
-    const qs = buildQs({ ...emptyState, species: "sis-176168", tab: "gbif" });
-    const params = new URLSearchParams(qs);
-    expect(params.has("tab")).toBe(false);
+  it("omits tab when it is Taxonomy (the default), and names GBIF", () => {
+    expect(new URLSearchParams(buildQs({ ...emptyState, species: "sis-176168", tab: "col" })).has("tab")).toBe(false);
+    expect(new URLSearchParams(buildQs({ ...emptyState, species: "sis-176168", tab: "gbif" })).get("tab")).toBe("gbif");
   });
 
   it("includes the Outdated filter when set", () => {
@@ -1492,7 +1491,7 @@ describe("dashboardHref", () => {
 
   it("names only the fields given, in buildQs' own form", () => {
     expect(dashboardHref({ search: "Panthera leo" })).toBe("/?search=Panthera+leo");
-    expect(dashboardHref({ taxa: new Set(["mammals"]), species: "sis-15951", tab: "gbif" })).toBe("/?taxa=mammals&species=sis-15951");
+    expect(dashboardHref({ taxa: new Set(["mammals"]), species: "sis-15951", tab: "col" })).toBe("/?taxa=mammals&species=sis-15951");
     const state = parseParams("?view=new-assessments&taxa=rodentia&categories=CR&species=col-ABC&tab=redlist");
     expect(dashboardHref(state)).toBe(`/${buildQs(state)}`);
   });

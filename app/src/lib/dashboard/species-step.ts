@@ -1,3 +1,5 @@
+import { DEFAULT_DETAIL_TAB } from "@/lib/filter-params";
+
 /** Stepping through the current species list from the one that is open. */
 
 export interface SpeciesStep {
@@ -26,12 +28,12 @@ export function pageOfIndex(index: number, pageSize: number): number {
  * The tab a species stepped to opens on: the one open now, so a run through
  * the list reads the same tab of each, unless that species hasn't it (the Red
  * List tab for one awaiting assessment, Suggested Experts for an assessed one,
- * Literature for an assessment with no date), then GBIF, the first.
+ * Literature for an assessment with no date), then the first (Taxonomy).
  */
-export function tabForStep<T extends string>(tab: T, s: { category: string; assessment_date?: string | null }): T | "gbif" {
+export function tabForStep<T extends string>(tab: T, s: { category: string; assessment_date?: string | null }): T | typeof DEFAULT_DETAIL_TAB {
   const ne = s.category === "NE";
-  if (tab === "redlist" && ne) return "gbif";
-  if (tab === "candidates" && !ne) return "gbif";
-  if (tab === "literature" && !ne && !s.assessment_date) return "gbif";
+  if (tab === "redlist" && ne) return DEFAULT_DETAIL_TAB;
+  if (tab === "candidates" && !ne) return DEFAULT_DETAIL_TAB;
+  if (tab === "literature" && !ne && !s.assessment_date) return DEFAULT_DETAIL_TAB;
   return tab;
 }

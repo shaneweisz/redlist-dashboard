@@ -7,7 +7,7 @@ import { LITERATURE_RANGE_KEYS, literatureKeyParts, type LiteratureRanges } from
 import { DEFAULT_GBIF_RECORD_MODE, type GbifRecordMode, GBIF_RANGE_KEYS, DEFAULT_GBIF_CHART_KEY, gbifKeyParts, type GbifRangeKey, type GbifRanges } from "@/lib/gbif-records";
 import {
   parseParams, mergeParamsIntoSearch, clearedFilters, viewSwitchReset, filterKey, scopeAppliesTo, SPECIES_SCOPED_RESET,
-  type FilterState, type ViewMode, type LayoutMode, type DetailTabParam, type MapSortKey, type ExactFilters,
+  type FilterState, type ViewMode, type LayoutMode, type DetailTabParam, DEFAULT_DETAIL_TAB, type MapSortKey, type ExactFilters,
   type SortField, type TriageGroup,
 } from "@/lib/filter-params";
 
@@ -450,7 +450,7 @@ export function useFilterParams() {
     // A new history entry, unless `replace`: for a close that follows a
     // change which has written over the current entry already. Closing what
     // is not open changes nothing, and writes nothing.
-    (species: string | null, tab: DetailTabParam = "gbif", replace = false) =>
+    (species: string | null, tab: DetailTabParam = DEFAULT_DETAIL_TAB, replace = false) =>
       change((prev) => (species == null && prev.species == null ? prev : { ...prev, species, tab: species != null ? tab : null }), !replace),
     [change]
   );

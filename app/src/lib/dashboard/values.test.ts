@@ -10,9 +10,9 @@ const yearsAgo = (n: number) => { const d = new Date(); d.setUTCFullYear(d.getUT
 const click = (mod: { metaKey?: boolean; ctrlKey?: boolean } = {}) => ({ metaKey: false, ctrlKey: false, ...mod }) as React.MouseEvent;
 
 describe("detail tabs", () => {
-  it("opens on GBIF by default", () => {
-    expect(visibleTab(null)).toBe("gbif");
-    expect(visibleTab(undefined)).toBe("gbif");
+  it("opens on Taxonomy by default", () => {
+    expect(visibleTab(null)).toBe("col");
+    expect(visibleTab(undefined)).toBe("col");
   });
   it("sends the retired assessors and reviewers tabs to the candidates tab, remembering the role", () => {
     expect(visibleTab("assessors")).toBe("candidates");
@@ -22,10 +22,10 @@ describe("detail tabs", () => {
     expect(roleFromLegacyTab("candidates")).toBeNull();
     expect(roleFromLegacyTab(null)).toBeNull();
   });
-  it("falls back to GBIF for the hidden Wikipedia and EOL tabs, and keeps the rest", () => {
-    expect(visibleTab("wikipedia")).toBe("gbif");
-    expect(visibleTab("eol")).toBe("gbif");
-    for (const t of ["literature", "redlist", "cites", "col", "candidates"] as const) expect(visibleTab(t)).toBe(t);
+  it("falls back to Taxonomy for the hidden Wikipedia and EOL tabs, and keeps the rest", () => {
+    expect(visibleTab("wikipedia")).toBe("col");
+    expect(visibleTab("eol")).toBe("col");
+    for (const t of ["gbif", "literature", "redlist", "cites", "candidates"] as const) expect(visibleTab(t)).toBe(t);
   });
 });
 

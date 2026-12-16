@@ -41,7 +41,7 @@ import type { SourceSpecies, SourceSynonym } from "@/lib/data/species-duckdb";
  */
 export function TaxonomyTab({ s, syn }: { s: Species; syn: SynInfo | undefined }) {
   const [hover, setHover] = React.useState<string | null>(null);
-  const { tax, loading, records, counted, mdd, mddId, sources } = useTabData(s, syn, true);
+  const { tax, loading, records, counted, mdd, mddId, sources } = useTabData(s, syn);
   const [open, toggle] = useOpenSections();
   const h: Hover = { key: hover, set: setHover };
   const labels = loading ? [] : [...redListLabels(s), ...(mdd ? mddLabels(s) : []), ...lumpedLabels(s, sources, mddId), ...colLabels(s), ...familyLabels(s, sources, mddId)]
@@ -78,23 +78,8 @@ function useOpenSections(): [Set<SectionId>, (id: SectionId) => void] {
   return [open, toggle];
 }
 
-/**
- * Starts the tab's lookup for a species open a moment (not one stepped past),
- * so its synonyms are there by the time the tab is. Renders nothing.
- */
-export function TaxonomyPrefetch({ s, syn }: { s: Species; syn: SynInfo | undefined }) {
-  const [due, setDue] = React.useState<string | null>(null);
-  React.useEffect(() => {
-    const t = setTimeout(() => setDue(s.species_key), PREFETCH_AFTER_MS);
-    return () => clearTimeout(t);
-  }, [s.species_key]);
-  useTabData(s, syn, due === s.species_key);
-  return null;
-}
-const PREFETCH_AFTER_MS = 1500;
-
-/** What the tab shows, worked out once for the tab and its prefetch. */
-function useTabData(s: Species, syn: SynInfo | undefined, ask: boolean) {
+/** What the tab shows. */
+function useTabData(s: Species, syn: SynInfo | undefined) {
   const tax = useTaxonomyFields(s);
   const ne = s.category === "NE";
   // A mammal: the MDD species its assessment matches (or, awaiting, its own MDD record).
@@ -106,7 +91,7 @@ function useTabData(s: Species, syn: SynInfo | undefined, ask: boolean) {
   const records = loading ? [] : colRecords(s, tax, syn);
   const counted = records.filter((r) => r.role !== "not");
   const mddId = mdd ? (ne ? s.list_id : tax?.list_id) ?? null : null;
-  const sources = useSourceSpecies(loading || !ask ? null : counted, mddId);
+  const sources = useSourceSpecies(loading ? null : counted, mddId);
   return { tax, loading, records, counted, mdd, mddId, sources };
 }
 

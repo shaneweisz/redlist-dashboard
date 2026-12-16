@@ -15,6 +15,7 @@ import { isOutdated } from "@/lib/outdated";
 import { getLastSearchResult, clearLastSearchResult, type SearchResult } from "@/components/SpeciesSearchBar";
 import { previewFromSearchResult } from "@/components/redlist/species-preview";
 import { inGbifMode, knownCredits, type DetailTab, type Species, visibleTab } from "@/lib/dashboard/values";
+import { DEFAULT_DETAIL_TAB } from "@/lib/filter-params";
 import {  } from "@/components/dashboard/parts";
 import type { DashboardFiltersState } from "@/hooks/dashboard/useDashboardFilters";
 import { type SynInfo } from "@/hooks/dashboard/types";
@@ -297,31 +298,21 @@ export function useDashboardSpecies(input: DashboardFiltersState) {
   const urlSpeciesHandledRef = useRef(false);
   // Track whether a tab change was initiated programmatically (click) vs URL navigation (popstate)
   const programmaticTabChangeRef = useRef(false);
-  // Whether the user has explicitly picked a tab for the currently open species.
-  // When the occurrence tab turns up no records for a not-evaluated species we
-  // auto-switch to Catalogue of Life — but only while the user hasn't chosen a tab.
-  const manualTabSelectionRef = useRef(false);
-  // Guards the auto-switch so it fires at most once per opened species.
-  const autoColSwitchedRef = useRef(false);
-
   // Wrap setters to sync with URL
-  // `tab`: open it on that tab (the ⚑ opens Taxonomy), not GBIF's.
+  // `tab`: open it on that tab, not the first (Taxonomy).
   const setSelectedSpeciesKey = useCallback((key: string | null, opts?: { replace?: boolean; tab?: DetailTab }) => {
-    const tab = opts?.tab ?? "gbif";
+    const tab = opts?.tab ?? DEFAULT_DETAIL_TAB;
     setSelectedSpeciesKeyRaw(key);
     setSpeciesParam(key, tab, opts?.replace === true);
     if (key != null) {
       setActiveDetailTabRaw(tab);
       setVisitedTabs(new Set([tab]));
-      manualTabSelectionRef.current = tab !== "gbif";
-      autoColSwitchedRef.current = false;
     }
   }, [setSpeciesParam]);
 
-  const setActiveDetailTab = useCallback((tab: DetailTab, isManual = true) => {
+  const setActiveDetailTab = useCallback((tab: DetailTab) => {
     setActiveDetailTabRaw(tab);
     programmaticTabChangeRef.current = true;
-    if (isManual) manualTabSelectionRef.current = true;
     setTabParam(tab);
     setVisitedTabs(prev => {
       if (prev.has(tab)) return prev;
@@ -331,14 +322,6 @@ export function useDashboardSpecies(input: DashboardFiltersState) {
     });
   }, [setTabParam]);
 
-  // When the occurrence tab (GBIF + iNat) reports no records for a not-evaluated
-  // species, fall back to the Taxonomy tab — unless the user has already
-  // navigated to a tab themselves.
-  const handleOccurrenceEmpty = useCallback(() => {
-    if (manualTabSelectionRef.current || autoColSwitchedRef.current) return;
-    autoColSwitchedRef.current = true;
-    setActiveDetailTab("col", false);
-  }, [setActiveDetailTab]);
   // Sync species/tab from URL params (fires on popstate, e.g. back/forward or search bar navigation).
   // The param IS the row key (`sis-…`/`col-…`), so it needs no per-view translation.
   useEffect(() => {
@@ -351,9 +334,6 @@ export function useDashboardSpecies(input: DashboardFiltersState) {
       setSelectedSpeciesKeyRaw(urlSpecies);
       setActiveDetailTabRaw(visibleTab(urlTab));
       setVisitedTabs(new Set([visibleTab(urlTab)]));
-      // A tab pinned in the URL counts as an explicit choice, so don't auto-switch.
-      manualTabSelectionRef.current = visibleTab(urlTab) !== "gbif";
-      autoColSwitchedRef.current = false;
       urlSpeciesHandledRef.current = false; // allow auto-page-navigate for new species
     } else {
       // `species=` is gone — close the detail panel. Not just the back button:
@@ -362,10 +342,8 @@ export function useDashboardSpecies(input: DashboardFiltersState) {
       // row expansion is local state that would keep the old species' panel
       // open under a table it no longer belongs to.
       setSelectedSpeciesKeyRaw(null);
-      setActiveDetailTabRaw("gbif");
-      setVisitedTabs(new Set(["gbif"]));
-      manualTabSelectionRef.current = false;
-      autoColSwitchedRef.current = false;
+      setActiveDetailTabRaw(DEFAULT_DETAIL_TAB);
+      setVisitedTabs(new Set([DEFAULT_DETAIL_TAB]));
       urlSpeciesHandledRef.current = false;
     }
   }, [urlSpecies, urlTab]);
@@ -472,7 +450,7 @@ export function useDashboardSpecies(input: DashboardFiltersState) {
     facilitatorTest, institutionTest, creditTests, matchesGbifMatch, assessmentText, matchesText, textPending, chartsLoading,
     assessmentHistory, setAssessmentHistory, synonymsBySpecies, setSynonymsBySpecies, selectedSpeciesKey,
     activeDetailTab, visitedTabs, urlSpeciesHandledRef, setSelectedSpeciesKey, setActiveDetailTab,
-    handleOccurrenceEmpty, singleSpeciesPreview, sumAssessedRows, sumAwaitingRows, requestSumRows, sumError,
+    singleSpeciesPreview, sumAssessedRows, sumAwaitingRows, requestSumRows, sumError,
   };
 }
 

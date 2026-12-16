@@ -5,9 +5,9 @@ const params = (href: string) => new URLSearchParams(href.slice(href.indexOf("?"
 
 describe("speciesHref", () => {
   it("opens an assessed species in the Assessed view, at the tab asked for", () => {
-    const p = params(speciesHref({ species_key: "sis-9194", category: "LC", taxon_id: "mammals", node_id: "mammals~artiodactyla~giraffidae" }, "col"));
+    const p = params(speciesHref({ species_key: "sis-9194", category: "LC", taxon_id: "mammals", node_id: "mammals~artiodactyla~giraffidae" }, "gbif"));
     expect(p.get("species")).toBe("sis-9194");
-    expect(p.get("tab")).toBe("col");
+    expect(p.get("tab")).toBe("gbif");
     expect(p.get("view")).toBeNull();
     // Its family where the taxa tree has it loaded (in the app), else its group.
     expect(p.get("taxa")).toMatch(/^mammals/);

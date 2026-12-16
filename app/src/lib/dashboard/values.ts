@@ -13,6 +13,7 @@ import { TAXON_GROUP_NAMES } from "@/config/taxonomy-groups";
 import { type TriageGroup } from "@/hooks/useFilterParams";
 import { type RedListSpecies } from "@/hooks/useRedListSpeciesQuery";
 import { yearsSince } from "@/lib/outdated";
+import { DEFAULT_DETAIL_TAB } from "@/lib/filter-params";
 
 import type { CreditRole } from "@/lib/credit-candidates";
 
@@ -35,13 +36,13 @@ export const SHOW_WIKIPEDIA_TAB = false;
 // A ?tab=eol link (or a stale one) shouldn't strand the user on a tab with no
 // button in the bar, so fall back to the default tab while EoL is hidden.
 export function visibleTab(tab: LegacyDetailTab | null | undefined): DetailTab {
-  if (!tab) return "gbif";
+  if (!tab) return DEFAULT_DETAIL_TAB;
   // The Suggested Assessors and Suggested Reviewers tabs merged into one tab with
   // a credit-line toggle; a link naming either still opens it (on that role — see
   // roleFromLegacyTab).
   if (tab === "assessors" || tab === "reviewers") return "candidates";
-  if (tab === "eol" && !SHOW_EOL_TAB) return "gbif";
-  if (tab === "wikipedia" && !SHOW_WIKIPEDIA_TAB) return "gbif";
+  if (tab === "eol" && !SHOW_EOL_TAB) return DEFAULT_DETAIL_TAB;
+  if (tab === "wikipedia" && !SHOW_WIKIPEDIA_TAB) return DEFAULT_DETAIL_TAB;
   return tab;
 }
 

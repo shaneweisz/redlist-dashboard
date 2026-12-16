@@ -43,9 +43,9 @@ describe("tabForStep", () => {
     expect(tabForStep("literature", { category: "VU", assessment_date: "2020-01-01" })).toBe("literature");
   });
 
-  it("falls back to GBIF where it hasn't", () => {
-    expect(tabForStep("redlist", { category: "NE" })).toBe("gbif");
-    expect(tabForStep("candidates", { category: "LC" })).toBe("gbif");
-    expect(tabForStep("literature", { category: "LC", assessment_date: null })).toBe("gbif");
+  it("falls back to Taxonomy, the first, where it hasn't", () => {
+    expect(tabForStep("redlist", { category: "NE" })).toBe("col");
+    expect(tabForStep("candidates", { category: "LC" })).toBe("col");
+    expect(tabForStep("literature", { category: "LC", assessment_date: null })).toBe("col");
   });
 });

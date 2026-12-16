@@ -1,6 +1,6 @@
 import { dashboardHref, type ViewMode } from "@/hooks/useFilterParams";
 import { getViewRootForNode } from "@/lib/taxonomy-utils";
-import { type DetailTabParam } from "@/lib/filter-params";
+import { DEFAULT_DETAIL_TAB, type DetailTabParam } from "@/lib/filter-params";
 
 /** What a link to a species needs from a search result. */
 export interface SpeciesHrefTarget {
@@ -17,7 +17,7 @@ export interface SpeciesHrefTarget {
  * taxa tree would. That puts its lineage on screen, and on the Awaiting side
  * keeps the list loadable: an aggregate like Invertebrates is over the cap (#453).
  */
-export function speciesHref(r: SpeciesHrefTarget, tab: DetailTabParam = "gbif"): string {
+export function speciesHref(r: SpeciesHrefTarget, tab: DetailTabParam = DEFAULT_DETAIL_TAB): string {
   const viewMode: ViewMode = r.category === "NE" ? "new-assessments" : "reassessments";
   const viewRoot = r.node_id ? getViewRootForNode(r.node_id) : null;
   const subgroup = viewRoot && r.node_id !== viewRoot ? r.node_id : null;

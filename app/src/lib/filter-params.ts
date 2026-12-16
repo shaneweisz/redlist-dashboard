@@ -73,6 +73,8 @@ export function isScopeLayout(mode: LayoutMode): mode is "country" | "realm" {
  * asked for preselected — by RedListView's visibleTab/roleFromLegacyTab.
  */
 export type DetailTabParam = "gbif" | "literature" | "redlist" | "wikipedia" | "cites" | "candidates" | "assessors" | "reviewers" | "col" | "eol" | "links";
+/** The tab a species opens on, and the one a URL leaves out: Taxonomy ("col"), the first (issue #770). */
+export const DEFAULT_DETAIL_TAB = "col" satisfies DetailTabParam;
 
 // WorldMap's own Map/List toggle and the list view's column sort — URL-synced
 // (distinct from sortField/sortDirection, which sort the species table) so a
@@ -639,7 +641,7 @@ export const FILTER_SCHEMA = {
     role: "session",
     keptOnViewSwitch: true,
     parse: (p) => (p.get("tab") || null) as DetailTabParam | null,
-    write: (p, value, state) => { if (state.species != null && value && value !== "gbif") p.set("tab", value); },
+    write: (p, value, state) => { if (state.species != null && value && value !== DEFAULT_DETAIL_TAB) p.set("tab", value); },
   }),
   // The species table's sort. null is the default (defaultSortField): the
   // date, or best match while a text search is on — when choosing the date is

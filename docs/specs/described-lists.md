@@ -153,10 +153,10 @@ list may put a species in another). It is 0 for mammals and birds.
 
 Each row lists its species on a click (`match=described_…`, in the match
 filter), so each species in the number can be found and checked on its
-Taxonomy tab. A breakdown row (not the totals, assessed and awaiting, which
-only switch the view) also opens its first species at that tab, and the open
-species' Previous and Next keep the tab open (`tabForStep`: GBIF only where
-the next species hasn't it), so a row is read through one species at a time. For an MDD group, the panel then breaks down each total, in
+Taxonomy tab, the one a species opens on (the first tab, #770), and the open
+species' Previous and Next keep whichever tab is open (`tabForStep`: Taxonomy
+where the next species hasn't it), so a row is read through one species at a
+time. For an MDD group, the panel then breaks down each total, in
 either view (`lib/list-match.ts`): how the assessed were matched to MDD (⚑
 where its CoL link and its MDD species' CoL match disagree), and the awaiting:
 split from an assessed species, extinct after 1500, and, for their GBIF records,
@@ -196,8 +196,7 @@ normalized spelling (`link/list_synonyms`). Both come from
 synonyms and, for a list species more than one assessment matches, those
 assessments; and a row for every other CoL usage under a shown species naming
 its species. It is sorted by id, so the lookup
-(`/api/redlist/synonyms?syn_col=&syn_mdd=`) is one small read. It starts 1.5 s
-after a species opens, so it is usually there by the time the tab is. Where
+(`/api/redlist/synonyms?syn_col=&syn_mdd=`) is one small read. Where
 the sources put the species in different families, a label says so ("In
 Cyprinidae in CoL", against the Red List's, or MDD's for a species awaiting
 assessment): what lies behind the panel's "placed in another group".
