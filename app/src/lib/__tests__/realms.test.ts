@@ -86,3 +86,16 @@ describe("neRealms (an unassessed species' realms, where its group is listed)", 
     expect(neRealms(null, "fishes")).toBeNull();
   });
 });
+
+describe("awaitingRealms (the Awaiting 1st Assessment Realm card, issue #759)", () => {
+  it("offers each realm every group in scope is listed for", async () => {
+    const { awaitingRealms } = await import("@/lib/realms");
+    expect(awaitingRealms(["fishes"])).toEqual(["Freshwater", "Marine"]);
+    expect(awaitingRealms(["molluscs"])).toEqual(["Freshwater", "Marine"]);
+    expect(awaitingRealms(["corals"])).toEqual(["Marine"]);
+    // Insects are Marine-listed but not Freshwater: a mixed scope keeps Marine alone.
+    expect(awaitingRealms(["molluscs", "beetles"])).toEqual(["Marine"]);
+    expect(awaitingRealms(getTaxonGroupsForNode("plantae"))).toEqual([]);
+    expect(awaitingRealms([])).toEqual([]);
+  });
+});

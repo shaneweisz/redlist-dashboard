@@ -62,6 +62,17 @@ export function realmPercentShown(realms: readonly Realm[], taxonGroups: readonl
 }
 
 /**
+ * The realms an Awaiting 1st Assessment Realm card offers for a scope whose
+ * species are in these Table 1a groups (issue #759): each realm every group is
+ * listed for (realmPercentShown), so a count is never a few groups' share
+ * read as the whole scope's (a Freshwater count over All Species would be its
+ * fishes, molluscs and crustaceans alone). Empty where none is.
+ */
+export function awaitingRealms(taxonGroups: readonly string[]): Realm[] {
+  return REALMS.filter((r) => realmPercentShown([r], taxonGroups));
+}
+
+/**
  * An unassessed species' CoL realms (species/'s `systems`, ";"-joined), kept
  * only where its group is listed for them (realmPercentShown): elsewhere CoL
  * places too few species for a realm filter over them to mean anything. Null

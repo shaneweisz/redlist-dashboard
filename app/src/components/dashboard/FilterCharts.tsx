@@ -20,6 +20,7 @@ import { CountryMapCard, gbifSnapshotInfo } from "@/components/dashboard/Country
 import { AssessedFilterCards } from "@/components/dashboard/AssessedFilterCards";
 import { LiteratureCard } from "@/components/dashboard/LiteratureCard";
 import { ChecklistCard } from "@/components/dashboard/ChecklistCard";
+import { AwaitingRealmCard } from "@/components/dashboard/AwaitingRealmCard";
 
 /** The charts of a selected taxon, each a filter: the cards of the current
  *  view, then (for assessed species) the further ones. One card to a row in
@@ -356,8 +357,9 @@ export function FilterCharts({ rows = false }: { rows?: boolean } = {}) {
     </div>
     )}
 
-    {/* The CoL checklist each Not Evaluated species comes from, and when
-        they were described: a third of the row each, like the cards above. */}
+    {/* The CoL checklist each Not Evaluated species comes from, when they
+        were described, and (where CoL places them) their realm: a third of
+        the row each, like the cards above. */}
     {isNewAssessments && (
       <div className={`grid grid-cols-1 gap-2 ${rows ? COMPACT_ROW[3] : ""}`}>
         <ChecklistCard />
@@ -401,6 +403,7 @@ export function FilterCharts({ rows = false }: { rows?: boolean } = {}) {
             )}
           </div>
         </div>
+        <AwaitingRealmCard />
       </div>
     )}
 

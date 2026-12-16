@@ -1,6 +1,7 @@
 "use client";
 
 import { tallyGrowthForms, tallyRealms, tallyValue } from "@/lib/dashboard/tallies";
+import { awaitingRealms } from "@/lib/realms";
 import { useMemo, useCallback } from "react";
 import { newMatchTally, tallyMatch } from "@/lib/gbif-match";
 import { inPlaces, placesOf } from "@/lib/fao-areas";
@@ -140,6 +141,26 @@ export function useChartData(input: DashboardFiltersState & DashboardSpeciesStat
     () => tallyRealms(taxaFilteredSpecies, (s) => matchesFilters(s, SKIP_SYSTEMS)),
     [taxaFilteredSpecies, matchesFilters],
   );
+
+  // Awaiting 1st Assessment Realm card (issue #759): CoL's realm (lib/realms.ts),
+  // only the realms every group in scope is listed for (awaitingRealms), and
+  // only where there are two of them (null otherwise, no card), each
+  // counted over every filter but the realm selection, the Year Described one
+  // included (as the Source checklist card beside it counts). `other`: those in
+  // none of them, land species included, as CoL's Terrestrial is not kept.
+  const awaitingRealmTally = useMemo(() => {
+    if (!isNewAssessments) return null;
+    const ne = taxaFilteredSpecies.filter((s) => s.category === "NE");
+    const realms = awaitingRealms([...new Set(ne.map((s) => s.taxon_group).filter((g): g is string => !!g))]);
+    // One realm is a split into it and Other, which says little: Marine and
+    // Other over mammals or insects, or corals, all Marine. Two is the split the
+    // work follows (fishes, molluscs, crustaceans: marine and freshwater).
+    if (realms.length < 2) return null;
+    const keep = (s: Species) => matchesFilters(s, SKIP_SYSTEMS) && matchesDescribedYearFilter(s.described_year);
+    const counts = tallyRealms(ne, keep);
+    const other = ne.filter((s) => keep(s) && !s.systems?.some((r) => (realms as string[]).includes(r))).length;
+    return { realms, counts, other };
+  }, [isNewAssessments, taxaFilteredSpecies, matchesFilters, matchesDescribedYearFilter]);
 
   // Population trend counts: apply all filters EXCEPT population trend
   const populationTrendCounts = useMemo(
@@ -367,7 +388,7 @@ export function useChartData(input: DashboardFiltersState & DashboardSpeciesStat
       matchesAssessorsFilter, matchesReviewersFilter, matchesFacilitatorsFilter, matchesContributorsFilter, matchesInstitutionsFilter]);
 
   return {
-    assessmentCountData, describedYearData, countryStatsForMap, countryStatsForMapTotal, realmCounts,
+    assessmentCountData, describedYearData, countryStatsForMap, countryStatsForMapTotal, realmCounts, awaitingRealmTally,
     populationTrendCounts, movementPatternCounts, checklistCounts, growthFormCounts, threatCounts, threatTotal,
     criteriaCounts, criteriaTotal, matchTally, habitatCounts, habitatTotal, handleRegionsChange,
     creditChartData,
