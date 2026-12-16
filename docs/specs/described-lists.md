@@ -184,7 +184,7 @@ under the species a source accepts, and the sources may accept different
 ones, so each CoL species counted has its own); the Red List's taxonomic
 notes; CoL's GBIF records counted, by the CoL species they're filed under,
 each linked to GBIF, with the total; and the related CoL names that aren't
-counted. All start closed; the ones opened stay open from species to species.
+counted. All start closed, and close again on stepping to another species.
 Where an assessed mammal is no MDD species, MDD's line says what MDD makes of
 the name instead: "Split into *X*, *Y*", "Subspecies of *X*" (each linked to its MDD page,
 from `list_related_ids`, so the claim can be checked there), "Doubtful name"

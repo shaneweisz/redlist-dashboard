@@ -27,7 +27,7 @@ import type { SourceSpecies, SourceSynonym } from "@/lib/data/species-duckdb";
  *   the name's authorship and synonyms (a synonym only means something under
  *   the species a source accepts), the Red List's taxonomic notes, CoL's GBIF
  *   records counted, by name, and the related CoL names that aren't counted.
- *   All start closed; the ones opened stay open from species to species.
+ *   All start closed, and close again on stepping to another species.
  *
  * Hovering a name lights up the same name everywhere in the tab.
  *
@@ -42,7 +42,7 @@ import type { SourceSpecies, SourceSynonym } from "@/lib/data/species-duckdb";
 export function TaxonomyTab({ s, syn }: { s: Species; syn: SynInfo | undefined }) {
   const [hover, setHover] = React.useState<string | null>(null);
   const { tax, loading, records, counted, mdd, mddId, sources } = useTabData(s, syn);
-  const [open, toggle] = useOpenSections();
+  const [open, toggle] = useOpenSections(s.species_key);
   const h: Hover = { key: hover, set: setHover };
   const labels = loading ? [] : [...redListLabels(s), ...(mdd ? mddLabels(s) : []), ...lumpedLabels(s, sources, mddId), ...colLabels(s), ...familyLabels(s, sources, mddId)]
     .sort((a, b) => Number(!!b.flag) - Number(!!a.flag));
@@ -64,19 +64,18 @@ export function TaxonomyTab({ s, syn }: { s: Species; syn: SynInfo | undefined }
 }
 
 type SectionId = "rl" | "mdd" | "col";
-/** The sections open, kept as you step from species to species (and across reopening the tab). */
-const openSections = new Set<SectionId>();
-function useOpenSections(): [Set<SectionId>, (id: SectionId) => void] {
-  const [open, setOpen] = React.useState(() => new Set(openSections));
-  const toggle = React.useCallback((id: SectionId) => setOpen((prev) => {
-    const next = new Set(prev);
+/** The sections open for this species: all closed again on another (Next, Previous, a new row). */
+function useOpenSections(speciesKey: string): [ReadonlySet<SectionId>, (id: SectionId) => void] {
+  const [state, setState] = React.useState<{ key: string; open: ReadonlySet<SectionId> }>(() => ({ key: speciesKey, open: new Set() }));
+  const open = state.key === speciesKey ? state.open : NONE_OPEN;
+  const toggle = React.useCallback((id: SectionId) => setState((prev) => {
+    const next = new Set(prev.key === speciesKey ? prev.open : NONE_OPEN);
     if (!next.delete(id)) next.add(id);
-    openSections.clear();
-    next.forEach((x) => openSections.add(x));
-    return next;
-  }), []);
+    return { key: speciesKey, open: next };
+  }), [speciesKey]);
   return [open, toggle];
 }
+const NONE_OPEN: ReadonlySet<SectionId> = new Set();
 
 /** What the tab shows. */
 function useTabData(s: Species, syn: SynInfo | undefined) {
