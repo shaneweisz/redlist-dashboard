@@ -279,11 +279,7 @@ function MddSection({ s, tax, syn, sources, mddId, h, loading, open, onToggle }:
       {sp?.notes && (
         <Part title="Taxonomic notes">
           <Notes text={sp.notes} />
-          {sp.notes_citation?.length ? (
-            <ul className={`mt-1 text-xs leading-relaxed ${MUTED}`}>
-              {sp.notes_citation.map((c) => <li key={c}>{italics(c)}</li>)}
-            </ul>
-          ) : null}
+          {sp.notes_citation?.length ? <Cites works={sp.notes_citation} /> : null}
         </Part>
       )}
       {inCol && <Part title="MDD's species in CoL"><InCol c={inCol} h={h} /></Part>}
@@ -317,6 +313,19 @@ function Checklist({ id }: { id: string }) {
   const short = src.alias?.trim() || colSourceLabel(src);
   const title = `${colSourceLabel(src)}${src.version ? `, version ${src.version}` : ""}: the source Catalogue of Life takes this species from`;
   return <>From {url ? <a href={url} target="_blank" rel="noopener noreferrer" title={title} className={LINK}>{short}</a> : <span title={title}>{short}</span>}</>;
+}
+
+/** The works a list's notes cite, folded: "Cites 4 works", opening to the list. */
+function Cites({ works }: { works: string[] }) {
+  const [open, setOpen] = React.useState(false);
+  return (
+    <div className={`mt-1 text-xs leading-relaxed ${MUTED}`}>
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open}
+        className="underline decoration-dotted underline-offset-2 hover:text-zinc-800 dark:hover:text-zinc-200">
+        {open ? "Hide the works cited" : `Cites ${works.length === 1 ? "1 work" : `${works.length} works`}`}</button>
+      {open && <ul className="mt-0.5 space-y-0.5">{works.map((c) => <li key={c}>{italics(c)}</li>)}</ul>}
+    </div>
+  );
 }
 
 /** MDD's notes mark names in italics as _Name_. */
