@@ -39,7 +39,7 @@ export function ShareButton({ list, printCount, onPrint }: { list: Checklist; pr
 
   const copyText = async () => {
     setOpen(false);
-    const text = checklistText(list, shareHref(window.location.origin, list, true), when);
+    const text = checklistText(list, shareHref(window.location.origin, list, true), (at, precision) => when(at, precision, true));
     try {
       await navigator.clipboard.writeText(text);
       setDone("Copied");
