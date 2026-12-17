@@ -73,6 +73,10 @@ const itemHeight = (item: ListItem) => ("head" in item ? HEAD_HEIGHT : ROW_HEIGH
 /** The iPhone Home Screen tip, once dismissed. */
 const HOME_TIP_KEY = "checklist-home-tip-seen";
 
+/** A date box's look, in the filter panel and the bar that says a past day is chosen. */
+const dayInputClass =
+  "rounded-md border border-zinc-200 bg-transparent px-1 py-0.5 text-[12px] tabular-nums text-zinc-700 dark:border-zinc-700 dark:text-zinc-200";
+
 /** "9 Dec 2026". */
 export const day = (at: number) => new Date(at).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 
@@ -566,10 +570,9 @@ function ChecklistPage({
   // off a day gone by from memory or notes. Not kept: the list opens ticking for
   // today again, so a day chosen once isn't left on by mistake.
   const [seenOn, setSeenOn] = useState<string | null>(null);
-  // The date box, once "change" is tapped: kept out of the way until it's wanted.
-  const [pickingDay, setPickingDay] = useState(false);
-  const dayRef = useRef<HTMLInputElement>(null);
   const [today] = useState(() => localDay(Date.now()));
+  // Today, or emptied: back to ticking for today.
+  const pickDay = (day: string) => setSeenOn(day && day < today ? day : null);
   useEffect(() => {
     if (!undo) return;
     const t = window.setTimeout(() => setUndo(null), 4500);
@@ -970,59 +973,27 @@ function ChecklistPage({
             style={{ width: total ? `${(seenCounted / total) * 100}%` : 0 }}
           />
         </div>
-        {!shared &&
-          (seenOn || pickingDay ? (
-            <div
-              className={`mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] ${
-                seenOn ? "-mx-2 rounded-lg bg-amber-50 px-2 py-1 text-amber-900 dark:bg-amber-950 dark:text-amber-200" : "text-zinc-500 dark:text-zinc-400"
-              }`}
+        {/* A past day chosen (in Filter, sort and group): said where the ticking is, so it isn't left on by mistake. */}
+        {!shared && seenOn && (
+          <div className="-mx-2 mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg bg-amber-50 px-2 py-1 text-[12px] text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+            <label className="flex items-center gap-1.5">
+              Ticking for
+              <input
+                type="date"
+                value={seenOn}
+                max={today}
+                onChange={(e) => pickDay(e.target.value)}
+                className={dayInputClass}
+              />
+            </label>
+            <button
+              onClick={() => setSeenOn(null)}
+              className="ml-auto rounded-full px-2 py-0.5 font-medium text-amber-900 hover:bg-amber-100 dark:text-amber-200 dark:hover:bg-amber-900"
             >
-              <label className="flex items-center gap-1.5">
-                Ticking for
-                <input
-                  ref={dayRef}
-                  type="date"
-                  value={seenOn ?? today}
-                  max={today}
-                  onChange={(e) => setSeenOn(e.target.value && e.target.value < today ? e.target.value : null)}
-                  className="rounded-md border border-zinc-200 bg-transparent px-1 py-0.5 text-[12px] tabular-nums text-zinc-700 dark:border-zinc-700 dark:text-zinc-200"
-                />
-              </label>
-              <button
-                onClick={() => {
-                  setSeenOn(null);
-                  setPickingDay(false);
-                }}
-                className={`ml-auto rounded-full px-2 py-0.5 font-medium ${
-                  seenOn
-                    ? "text-amber-900 hover:bg-amber-100 dark:text-amber-200 dark:hover:bg-amber-900"
-                    : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800"
-                }`}
-              >
-                {seenOn ? "Back to today" : "Cancel"}
-              </button>
-            </div>
-          ) : (
-            <p className="mt-2 text-[12px] text-zinc-500 dark:text-zinc-400">
-              Ticking for today ·{" "}
-              <button
-                onClick={() => {
-                  flushSync(() => setPickingDay(true));
-                  dayRef.current?.focus();
-                  try {
-                    // The calendar straight away, where the browser will open it.
-                    dayRef.current?.showPicker?.();
-                  } catch {
-                    // Not allowed here: the box is there to tap.
-                  }
-                }}
-                aria-label="Change the day new ticks are dated"
-                className="font-medium text-emerald-700 hover:underline dark:text-emerald-400"
-              >
-                change
-              </button>
-            </p>
-          ))}
+              Back to today
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Find, filter, order — none of which applies while the order itself is being edited. */}
@@ -1071,7 +1042,7 @@ function ChecklistPage({
               <circle cx="18" cy="18" r="2" />
             </svg>
             {/* A dot when the list isn't in its usual order, so it's not forgotten. */}
-            {(sort !== "records" || grouping !== "none" || standing) && !arranging && (
+            {(sort !== "records" || grouping !== "none" || standing || seenOn) && !arranging && (
               <span className="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-emerald-600" aria-hidden />
             )}
           </button>
@@ -1107,6 +1078,21 @@ function ChecklistPage({
                 options={(Object.keys(CHECKLIST_GROUPING_LABELS) as ChecklistGrouping[]).map((k) => [k, GROUPING_SHORT[k]])}
               />
             </div>
+            {/* Ticking off a day gone by, from memory or notes: now and then, so here and not on the list. */}
+            {!shared && (
+              <div className="flex items-center gap-2">
+                <span className="w-12 shrink-0 text-[12px] text-zinc-500 dark:text-zinc-400">Seen on</span>
+                <input
+                  type="date"
+                  aria-label="Date new ticks as seen on"
+                  value={seenOn ?? today}
+                  max={today}
+                  onChange={(e) => pickDay(e.target.value)}
+                  className={dayInputClass}
+                />
+                {!seenOn && <span className="text-[12px] text-zinc-400 dark:text-zinc-500">Pick a past day to tick it off</span>}
+              </div>
+            )}
           </div>
         )}
         {/* What's shown: seen or not, standing on the Red List, kind of animal — one row of chips. */}
