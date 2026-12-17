@@ -77,7 +77,7 @@ export async function buildRegionalAssessed(files: { regionalAssessments: string
            coalesce(h.n, 1)::BIGINT AS assessment_count,
            g.specialist_group,
            g.list_match, g.list_id, g.list_name, g.list_authorship, g.list_note, g.list_related, g.list_related_ids, g.list_split,
-           g.described_role, g.described_extra
+           g.described_role, g.described_extra, g.described_shared_with
     FROM ${parquet(files.regionalAssessments)} r
     LEFT JOIN ${parquet(files.assessed)} g ON g.id = r.sis_taxon_id
     LEFT JOIN history h ON h.region = r.region AND h.sis_taxon_id = r.sis_taxon_id

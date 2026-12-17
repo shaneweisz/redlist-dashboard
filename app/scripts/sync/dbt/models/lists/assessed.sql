@@ -77,6 +77,10 @@
  *                            assessed − none − shares + extra + awaiting, but
  *                            for species the list places in another node
  *                            (specialist_group_species)
+ *   described_shared_with    for one that counts a described species other
+ *                            assessments also claim (MDD lumps them): their
+ *                            names, ';'-joined. These are the 'shares' rows'
+ *                            counterparts, one per lumped species.
  *
  * Decisions:
  *   - Common name: IUCN's, else iNaturalist's.
@@ -145,6 +149,15 @@ claim_roles AS (
   FROM claims c JOIN (SELECT row_key, first(sis ORDER BY prio, sis) AS owner FROM claims GROUP BY 1) o USING (row_key)
   GROUP BY 1
 ),
+-- The other assessments claiming the described species an assessment counts: the lump it counts.
+shared_with AS (
+  SELECT o.owner AS sis, string_agg(DISTINCT a.scientific_name, ';' ORDER BY a.scientific_name) AS names
+  FROM claims c
+  JOIN (SELECT row_key, first(sis ORDER BY prio, sis) AS owner FROM claims GROUP BY 1) o USING (row_key)
+  JOIN {{ source('sources', 'assessments') }} a ON a.sis_taxon_id = c.sis AND a.is_latest
+  WHERE c.sis <> o.owner
+  GROUP BY 1
+),
 split_off AS (
   SELECT taxon_group, name, string_agg(DISTINCT child, ';' ORDER BY child) AS names
   FROM (SELECT taxon_group, scientific_name AS child, unnest(string_split(split_from, ';')) AS name
@@ -211,7 +224,8 @@ SELECT latest.sis_taxon_id AS id, latest.scientific_name,
        -- How it adds to # Described (species/'s described): it counts a species of the list
        -- (and how many more besides), shares one another assessment counts, or has none.
        CASE WHEN cr.owned > 0 THEN 'counts' WHEN cr.claimed > 0 THEN 'shares' ELSE 'none' END AS described_role,
-       greatest(coalesce(cr.owned, 0) - 1, 0)::INTEGER AS described_extra
+       greatest(coalesce(cr.owned, 0) - 1, 0)::INTEGER AS described_extra,
+       sw.names AS described_shared_with
 FROM {{ source('sources', 'assessments') }} latest
 LEFT JOIN {{ ref('specialist_group_species') }} sg ON sg.sis_taxon_id = latest.sis_taxon_id
 LEFT JOIN {{ ref('record_counts') }} gbif ON gbif.sis_taxon_id = latest.sis_taxon_id
@@ -230,5 +244,6 @@ LEFT JOIN {{ source('sources', 'common_names') }} inat ON inat.source = 'inat' A
 LEFT JOIN {{ source('link', 'described_lists') }} dl ON dl.taxon_group = latest.taxon_group
 LEFT JOIN {{ source('link', 'list_matches') }} lm ON lm.sis_taxon_id = latest.sis_taxon_id
 LEFT JOIN claim_roles cr ON cr.sis = latest.sis_taxon_id
+LEFT JOIN shared_with sw ON sw.sis = latest.sis_taxon_id
 LEFT JOIN split_off so ON dl.kind = 'mdd' AND so.taxon_group = latest.taxon_group AND so.name = latest.scientific_name
 WHERE latest.is_latest

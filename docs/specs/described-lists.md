@@ -46,8 +46,9 @@ Every row says, in the sync, the two things every reader asks:
     *Extinct after 1500 CE*, `match=mdd_extinct`). # Described is then 6,886,
     one under IUCN's Table 1a figure for mammals (6,887, MDD v2.5's species
     less its 17 domestic forms), the one being *Homo sapiens*: MDD holds it (it
-    isn't domestic), the Red List leaves it out. The sum's "described" says so
-    on hover. Counting it would take a count of its own through every source
+    isn't domestic), the Red List leaves it out. The sum says so in a step
+    past its total, "+ Homo sapiens, not on the Red List 1, = Table 1a's
+    figure 6,887", so the total stays the 6,886 shown everywhere else. Counting it would take a count of its own through every source
     of # Described, for one species;
 *   `awaiting`: described, and no assessment counts it. Readers filter on it
     instead of each working it out from the link.
@@ -86,7 +87,7 @@ Three sources, two links that decide nothing for each other:
     MDD species (the Red List splits what MDD lumps); all of them count it.
     An MDD species whose name is a synonym of an assessment matched by name or
     spelling (MDD splits what the Red List lumps) is not counted by it: it
-    may need its own assessment, tagged "split" from that species. So is one
+    may need its own assessment, tagged "split in MDD" from that species. So is one
     MDD's synonyms say was first described as a subspecies of an assessed
     species (its original combination *Tonatia saurophila bakeri*, *Giraffa
     camelopardalis reticulata*): 104 more on the 2026-12 sync; and one whose
@@ -162,12 +163,20 @@ by MDD v2.5 ↗"), and the rows are short labels, each explained on hover:
        assessed
     −  not a species in <list>      (MDD 5: a subspecies, a split, 3 nomina dubia)
     −  lumped in <list>             (MDD 168: every assessment but the one that counts the species)
+         counted under these assessments  (MDD 137: the ones that do; explains the 168, not a term)
     +  split in <list>              (CoL "split into" links, counted whole)
     +  awaiting assessment
     =  described
 
 A term that is 0 for the node is left out (MDD's splits, CoL's lumps, all
-three for birds).
+three for birds). For the whole of mammals, a step past the total reaches
+Table 1a's figure: "+ Homo sapiens, not on the Red List 1, = 6,887".
+
+The 137 under "lumped" are the other side of the lumps: the assessments that
+count an MDD species other assessments also claim (`described_shared_with` in
+`lists/assessed.parquet`, the others' names). If the Red List follows MDD,
+these are the ones that may need reassessing, one per MDD species, to cover
+the others; the 168 would fold into them.
 Each assessment's term is precomputed (`described_role`, `described_extra` in
 `lists/assessed.parquet`): it claims the list species it matches (MDD), itself
 (the Red List's birds), or the CoL species its link counts whole, and one
@@ -187,8 +196,10 @@ its tile (`lib/list-match.ts`): under Species Assessed, how they were matched
 to MDD; under Awaiting, how they were matched to CoL for their GBIF records
 (whose records count elsewhere, which aren't in CoL). Each is a table whose
 Total is its count, with the share of each line, and the lines that cut across
-it follow as "of which", under Awaiting: split from an assessed species,
-extinct after 1500 CE. The
+it follow as "of which": under Species Assessed, with species split off in
+MDD (135, `match=described_splits`, from `list_split`: the assessments that
+may need reassessing without them); under Awaiting, split in MDD from an
+assessed species, extinct after 1500 CE. The
 view not shown is dimmed, and a line in it switches to that view as it lists
 its species. In a wide header the tables sit in the name's and the two tiles'
 columns; narrow, one under another. These keys (`match=mdd_…`) and the sum's
@@ -243,21 +254,27 @@ doesn't have stays text.
 MDD's taxonomy is never a ⚑: lumps, splits, extinct species and names that
 aren't an MDD species are MDD's view, not a doubt about a count. Where MDD and
 the Red List draw a species differently, the list says so beside the name in
-grey, on the row # Described doesn't count in its own right: one word, so it
-fits beside any name, the species it names in its hover and in the Taxonomy
-tab, which a click opens:
+grey, on both sides of a lump or a split: a short tag that names MDD, so it
+reads as MDD's view rather than a verdict (a tag is shown only where it is
+true as stated), and fits beside most names, the species it names in its
+hover and in the Taxonomy tab, which a click opens:
 
-*   "lumped" on an assessment MDD holds within its species *X*, which another
+*   "lumped in MDD" on an assessment MDD holds within its species *X*, which another
     assessment counts (`described_role` 'shares': the sum's "− lumped in MDD",
     168 rows; `lumped_into` on the row, from `list_name`), hover "Lumped into
-    *X*: …";
-*   "split" on an MDD species awaiting a first assessment that MDD holds apart
+    *X*: …"; and on the assessment that counts *X* (137 rows,
+    `described_shared_with`), hover "Lumped in MDD with …: … counts once, for
+    this assessment";
+*   "split in MDD" on an MDD species awaiting a first assessment that MDD holds apart
     from the assessed *Y*, whose assessment may cover it, hover "Split from
-    *Y*: … It may need an assessment of its own."
+    *Y*: … It may need an assessment of its own."; and on *Y* (135 rows,
+    `list_split`), hover "MDD splits off …".
 
-The assessment a species is split from carries no tag: its assessor may well
-have weighed the split (*Peromyscus eremicus*, assessed in 2026, cites the work
-MDD splits *P. avius* off by). A narrow row's tag gives way before the name.
+The tag says what MDD does, not that the assessment is wrong: its assessor may
+well have weighed MDD's view (*Peromyscus eremicus*, assessed in 2026, cites
+the work MDD splits *P. avius* off by). Four assessments are on both sides
+(they count a lump and have species split off): the tag says lumped, its hover
+both. A narrow row's tag gives way before the name.
 
 ## Adding a list
 

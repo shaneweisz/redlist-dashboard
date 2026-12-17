@@ -56,7 +56,7 @@ export const LIST_NE_CASES: { key: string; match: string | null; label: string; 
 
 /** Beside the cases, for an MDD species awaiting assessment: split from an assessed one, or extinct. */
 export const LIST_SIGNALS: { key: string; label: string; hint: string; flag?: true }[] = [
-  { key: "mdd_split_from", label: "Split from an assessed species",
+  { key: "mdd_split_from", label: "Split in MDD from an assessed species",
     hint: "MDD holds it as a species apart from an assessed one, which the Red List lists it as a synonym of, MDD says it was first described as a subspecies of, or whose CoL species counts its records: that assessment may cover it." },
   { key: "mdd_extinct", label: "Extinct after 1500 CE",
     hint: "MDD lists it as extinct after 1500 CE, the Red List's cutoff for Extinct: it may need an assessment as EX." },

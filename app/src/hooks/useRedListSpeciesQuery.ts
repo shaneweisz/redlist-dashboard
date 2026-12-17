@@ -100,6 +100,8 @@ export interface RedListSpecies {
   described_role?: "shares" | "none" | string;
   /** Assessed rows: the described species it counts beyond its first (a CoL split counted whole); absent when none. */
   described_extra?: number;
+  /** Assessed rows: the other assessments claiming the described species it counts (the list lumps them), the one # Described counts them for; absent when none. */
+  described_shared_with?: string[];
   /** NE rows: the assessed species with a doubt it may be (flagged). */
   may_be_assessed?: string[];
   /** NE rows: assessed species whose part-of records lie under it, or whose name it holds: "<name> (part of | same name)". A note, not a flag. */

@@ -162,7 +162,7 @@ const ASSESSED_SELECT = `
   criteria, threat_codes, habitat_codes, latest_assessors, latest_reviewers, latest_facilitators,
   latest_contributors, latest_institutions,
   assessment_count, specialist_group, list_match, list_id, list_name, list_authorship,
-  list_note, list_related, list_related_ids, list_split, described_role, described_extra`;
+  list_note, list_related, list_related_ids, list_split, described_role, described_extra, described_shared_with`;
 
 // Whether species/ carries CoL's realms (`systems`, issue #634): a sync from
 // before it doesn't, and then no realm % or realm-scoped Awaiting list is
@@ -270,6 +270,8 @@ export function toSpeciesRow(r: Record<string, unknown>) {
     ...(Number(r.described_extra) > 0 ? { described_extra: Number(r.described_extra) } : {}),
     // The list species it is lumped into, where another assessment counts it: the list's tag (list_name is the Taxonomy tab's).
     ...(r.described_role === "shares" && r.list_name ? { lumped_into: String(r.list_name) } : {}),
+    // The other assessments claiming the species it counts (the list lumps them): the list's tag and the sum's line.
+    ...(r.described_shared_with ? { described_shared_with: String(r.described_shared_with).split(";") } : {}),
     // Latest (most recent) assessment's credits, denormalized into
     // assessed.parquet — the list view's credit filters read these.
     latest_assessors: (r.latest_assessors as string) ?? null,
