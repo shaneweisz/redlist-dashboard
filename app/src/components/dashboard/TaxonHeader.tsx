@@ -12,7 +12,7 @@ import { ALPHA2_TO_NAME } from "@/lib/countries";
 import { isScopeLayout } from "@/hooks/useFilterParams";
 import { REALMS } from "@/lib/realms";
 
-import { DescribedCount, DescribedExplanation } from "@/components/dashboard/DescribedSumPanel";
+import { DescribedExplanation } from "@/components/dashboard/DescribedSumPanel";
 import { neCountNote } from "@/lib/dashboard/values";
 import { ALL_TAXON_GROUPS } from "@/config/taxonomy-groups";
 import {  } from "@/components/dashboard/parts";
@@ -31,7 +31,7 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
     resolveTaxonPhoto, selectedRow, selectedSubgroups, selectedTaxa, setNeNoteOpen, speciesListFetched,
     taxonRank, viewMode,
   } = useDashboard();
-  // How # Described adds up, opened from the count under the name.
+  // How # Described adds up, opened from the Awaiting card's ⓘ.
   const [explainOpen, setExplainOpen] = React.useState(false);
   if (!(onViewModeChange && selectedTaxa.size > 0 && !isScopeLayout(layoutMode))) return null;
   // One taxon selected but its row not reported yet (fresh load): hold
@@ -51,6 +51,10 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
     return g?.length ? g : ALL_TAXON_GROUPS;
   }))];
   const neNote = neCountNote(groups, realmAwaiting);
+  // Where the two counts are the taxon's own, the ⓘ also opens how # Described adds up from them.
+  const described = !(assessmentScope || placeCountries || placeRealms) && selectedRow && !selectedRow.pending
+    && selectedRow.notEvaluated != null ? selectedRow.described : null;
+  const canExplain = described != null;
   const toggle = (
     // A raised card on a recessed track: the chosen view is a white card,
     // the other sinks into the grey track. At this size an inverted
@@ -91,25 +95,38 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
               take two lines, both cards the same height so the counts line up. */}
           <span className={`flex items-center justify-center gap-1 text-xs font-medium ${compact ? "leading-tight min-h-8" : "leading-tight min-h-8 sm:min-h-0 sm:leading-normal sm:whitespace-nowrap"} ${viewMode === mode ? "text-zinc-500 dark:text-zinc-400" : ""}`}>
             {label}
-            {/* The Not Evaluated count is Catalogue of Life's described
-                species minus those matched to an assessment, so it
-                depends on CoL's taxonomy. Hover tooltip (not a link or
-                button: it sits inside the tab button). */}
+            {/* The Awaiting count depends on the list it is counted by: the
+                note says which, on hover. Where the counts are the taxon's
+                own, a click opens how # Described adds up (under the
+                header); elsewhere a tap shows the note, for touchscreens.
+                Not a <button>: it sits inside the tab button, so a click
+                stops there and doesn't switch the view. */}
             {mode === "new-assessments" && (
               <span
                 ref={neNoteRef}
-                className="relative group/info inline-flex p-1 -m-1"
-                aria-label={neNote}
-                // Tap opens it on touchscreens, where there's no hover.
-                // stopPropagation: the icon sits inside the tab button,
-                // so a tap must not also switch the view.
-                onClick={(e) => { e.stopPropagation(); setNeNoteOpen((o) => !o); }}
+                role={canExplain ? "button" : undefined}
+                tabIndex={canExplain ? 0 : undefined}
+                aria-expanded={canExplain ? explainOpen : undefined}
+                className={`relative group/info inline-flex p-1 -m-1 rounded-full ${canExplain
+                  ? `cursor-pointer hover:bg-zinc-300/70 dark:hover:bg-zinc-600 hover:text-zinc-900 dark:hover:text-zinc-100 ${explainOpen ? "text-zinc-900 dark:text-zinc-100" : ""}`
+                  : ""}`}
+                aria-label={canExplain ? `${neNote} ${explainOpen ? "Hide" : "Show"} how the ${described!.toLocaleString()} described species add up.` : neNote}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (canExplain) { setNeNoteOpen(false); setExplainOpen((o) => !o); } else setNeNoteOpen((o) => !o);
+                }}
+                onKeyDown={(e) => { if (canExplain && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.stopPropagation(); setExplainOpen((o) => !o); } }}
               >
-                <FaInfoCircle size={11} className="opacity-70" aria-hidden="true" />
+                <FaInfoCircle size={11} className={canExplain ? "opacity-70 group-hover/info:opacity-100" : "opacity-70"} aria-hidden="true" />
                 {/* In a pane the card is at the top of a box that scrolls, which
                     would cut a note opening upward: it opens under the icon there. */}
                 <span role="tooltip" className={`pointer-events-none absolute top-full mt-2 right-0 w-64 rounded-lg bg-zinc-800 dark:bg-zinc-700 px-3 py-2 text-left text-xs font-normal text-white shadow-lg ${neNoteOpen ? "opacity-100" : "opacity-0"} group-hover/info:opacity-100 transition-opacity z-50 whitespace-normal`}>
                   {neNote}
+                  {canExplain && (
+                    <span className="block mt-1.5 pt-1.5 border-t border-white/20 text-zinc-300">
+                      Click to {explainOpen ? "hide" : "see"} how the {described!.toLocaleString()} described species add up.
+                    </span>
+                  )}
                 </span>
               </span>
             )}
@@ -214,14 +231,12 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
               IUCN page ↗
             </a>
           )}
-          {/* # Described, quietly: only where the two counts are the taxon's own. */}
-          {!(assessmentScope || placeCountries || placeRealms) && <DescribedCount groups={groups} open={explainOpen} onToggle={() => setExplainOpen((o) => !o)} />}
         </div>
       </div>
       {toggle}
     </div>
     {/* How # Described adds up from the two counts, each table under its count. */}
-    {explainOpen && !(assessmentScope || placeCountries || placeRealms) && <DescribedExplanation groups={groups} row={row} />}
+    {explainOpen && canExplain && <DescribedExplanation groups={groups} row={row} />}
     </div>
   );
 }

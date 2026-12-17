@@ -19,26 +19,6 @@ function useDescribedList(groups: string[]) {
   return { one, abbr: one ? one.abbr : "the lists", mdd: one?.kind === "mdd" };
 }
 
-/**
- * Under the taxon's name: its # Described, by the list it follows, quietly.
- * A click opens how it adds up from the two counts beside it
- * (DescribedExplanation), under the header.
- */
-export function DescribedCount({ groups, open, onToggle }: { groups: string[]; open: boolean; onToggle: () => void }) {
-  const { selectedRow } = useDashboard();
-  const { one } = useDescribedList(groups);
-  const described = selectedRow?.described;
-  if (!selectedRow || described == null || selectedRow.notEvaluated == null || selectedRow.pending) return null;
-  // Plain text until hovered: the list it is by is named in the tables it opens.
-  return (
-    <button type="button" onClick={onToggle} aria-expanded={open}
-      title={`${open ? "Hide" : "Show"} how the ${described.toLocaleString()} add up${one ? `, by ${one.title}` : ""}`}
-      className={`block text-xs underline-offset-2 hover:underline hover:text-zinc-800 dark:hover:text-zinc-200 ${open ? "text-zinc-800 dark:text-zinc-200" : "text-zinc-500 dark:text-zinc-400"}`}>
-      {described.toLocaleString()} described species
-    </button>
-  );
-}
-
 interface Line { key: string | null; sign?: string; label: string; count: number; hint?: string; flag?: boolean; view?: View }
 
 /** A table of lines that add up to its total, then any "of which" lines that cut across it. */
@@ -91,7 +71,7 @@ const bare = (label: string) => {
 };
 
 /**
- * How # Described adds up, under the taxon header once its count is clicked
+ * How # Described adds up, under the taxon header once the Awaiting card's ⓘ is clicked
  * (docs/specs/described-lists.md): three tables, each under the number it
  * explains. Under the name, the sum: # Assessed, less the assessments the
  * list doesn't count, plus # Awaiting. Under Species Assessed, for a list

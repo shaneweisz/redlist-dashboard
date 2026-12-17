@@ -141,13 +141,15 @@ checklist card names an MDD species' list as its checklist. An MDD species'
 Taxonomy tab shows its MDD record (linked to its MDD page) beside CoL's, and
 labels what it is split from; its CoL column names the assessed species its records are counted for.
 
-The number can be checked. Under the taxon's name, quietly, "N described
-species": clicked, it opens how the number adds up, under the
-header, in three tables, each under the number it explains
-(`DescribedSumPanel.tsx`). Under the name, the sum (`lib/described-sum.ts`),
-for any group and any node under it; the list is named once, in the sum's
-heading ("How the 6,886 add up, by MDD v2.5 ↗"; the count itself is plain grey
-text until hovered), and the rows are short labels, each explained on hover:
+The number can be checked. The header stays the taxon's photo, name and
+rank; the Awaiting card's ⓘ, whose note says which list the count is by, is
+also the way in. On hover it looks clickable (a pointer, a grey circle) and its
+note ends "Click to see how the 6,886 described species add up". Clicked, it
+opens how the number adds up, under the header, in three tables, each under
+the number it explains (`DescribedSumPanel.tsx`), without switching the view.
+Under the name, the sum (`lib/described-sum.ts`), for any group and any node
+under it; the list is named once, in the sum's heading ("How the 6,886 add up,
+by MDD v2.5 ↗"), and the rows are short labels, each explained on hover:
 
        assessed
     −  not a species in <list>      (MDD 5: a subspecies, a split, 3 nomina dubia)
