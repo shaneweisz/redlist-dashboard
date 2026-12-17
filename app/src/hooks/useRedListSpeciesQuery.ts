@@ -88,20 +88,18 @@ export interface RedListSpecies {
   list_note?: string;
   list_related?: string;
   list_related_ids?: string;
-  /** The list species it is lumped into, where another assessment counts that species (MDD lumps them): the list's tag. */
-  lumped_into?: string;
-  /** The list species split off it (MDD splits it), for its Taxonomy tab. */
-  list_split?: string[];
   /** NE rows of a described list: how its CoL species was found (list-species.ts), for its GBIF records. */
   col_match?: string;
   /** NE rows of a described list: extinct after 1500 CE, so it may need an EX assessment. */
   extinct?: boolean;
   /** Assessed rows: how it adds to # Described (lib/described-sum.ts); absent when it counts one species. */
-  described_role?: "shares" | "none" | string;
+  described_role?: "lumped" | "none" | string;
   /** Assessed rows: the described species it counts beyond its first (a CoL split counted whole); absent when none. */
   described_extra?: number;
-  /** Assessed rows: the other assessments claiming the described species it counts (the list lumps them), the one # Described counts them for; absent when none. */
-  described_shared_with?: string[];
+  /** Assessed rows in a lump: the described species (species/ row keys) it shares with other assessments. */
+  described_lumps?: string[];
+  /** Assessed rows in a lump: the other assessments in it, by name. */
+  described_lumped_with?: string[];
   /** NE rows: the assessed species with a doubt it may be (flagged). */
   may_be_assessed?: string[];
   /** NE rows: assessed species whose part-of records lie under it, or whose name it holds: "<name> (part of | same name)". A note, not a flag. */

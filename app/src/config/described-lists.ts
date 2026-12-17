@@ -10,25 +10,42 @@
  * species/ keeps them) and by the app (the # Described popover names the list).
  */
 
+/** What the app calls a list: its own words, so a new list needs no code to be named. */
+interface ListNames {
+  name: string;
+  /** In a sentence ("Mammal Diversity Database v2.5"). */
+  label: string;
+  /** In a short label ("not a species in MDD"). */
+  abbr: string;
+  /** In a heading or title, with its version where it has one ("MDD v2.5"). */
+  title: string;
+  url: string;
+  why: string;
+}
+
 /** How a group's described species are found. */
 export type DescribedList =
   /** CoL, only the species it takes from one of its sources (a ChecklistBank source key, src/config/col-sources.json). */
-  | { kind: "col-source"; colSource: string; name: string; url: string; why: string }
+  | ({ kind: "col-source"; colSource: string } & ListNames)
   /** The Red List's own assessments are the list: every species on it is assessed. */
-  | { kind: "redlist"; name: string; url: string; why: string }
+  | ({ kind: "redlist" } & ListNames)
   /** The Mammal Diversity Database, a release pinned by its Zenodo record. */
-  | { kind: "mdd"; name: string; version: string; /** Its release date (the Zenodo record's). */ issued: string; zenodoRecord: string; doi: string; speciesFile: string; synonymsFile: string;
-      url: string; why: string };
+  | ({ kind: "mdd"; version: string; /** Its release date (the Zenodo record's). */ issued: string; zenodoRecord: string; doi: string; speciesFile: string; synonymsFile: string;
+      /** Species in the release (its species file's name says so): the sync stops on any other count. */ species: number } & ListNames);
 
 export const DESCRIBED_LISTS: Record<string, DescribedList> = {
   mammals: {
     kind: "mdd",
     name: "Mammal Diversity Database",
+    label: "Mammal Diversity Database v2.5",
+    abbr: "MDD",
+    title: "MDD v2.5",
     version: "2.5",
     issued: "2026-07-28",
     zenodoRecord: "21654811",
     doi: "10.5281/zenodo.21654811",
     speciesFile: "MDD_v2.5_6904species.csv",
+    species: 6904,
     synonymsFile: "Species_Syn_v2.5.csv",
     url: "https://www.mammaldiversity.org/",
     why: "the list IUCN's Table 1a cites for mammals, and most mammal Specialist Groups follow",
@@ -36,6 +53,9 @@ export const DESCRIBED_LISTS: Record<string, DescribedList> = {
   birds: {
     kind: "redlist",
     name: "BirdLife International's checklist, as the Red List assesses it",
+    label: "the Red List's own birds (BirdLife)",
+    abbr: "the Red List",
+    title: "the Red List (BirdLife)",
     url: "https://datazone.birdlife.org/about-our-science/taxonomy",
     why: "the Red List's own bird taxonomy, and every species on it is assessed",
   },
@@ -43,6 +63,9 @@ export const DESCRIBED_LISTS: Record<string, DescribedList> = {
     kind: "col-source",
     colSource: "1130",
     name: "MolluscaBase, through the Catalogue of Life",
+    label: "MolluscaBase (in the Catalogue of Life)",
+    abbr: "MolluscaBase",
+    title: "MolluscaBase",
     url: "https://www.molluscabase.org",
     why: "the list IUCN's Table 1a cites for molluscs; the Catalogue of Life's other mollusc species are ITIS names MolluscaBase rejects or doesn't hold",
   },
@@ -70,19 +93,6 @@ export interface DescribedListLabel {
   groups: string[];
 }
 
-/** The label a list goes by in the app ("MDD v2.5"). */
-function shortLabel(l: DescribedList): string {
-  if (l.kind === "mdd") return `Mammal Diversity Database v${l.version}`;
-  if (l.kind === "redlist") return "the Red List's own birds (BirdLife)";
-  return "MolluscaBase (in the Catalogue of Life)";
-}
-
-function abbrOf(l: DescribedList): { abbr: string; title: string } {
-  if (l.kind === "mdd") return { abbr: "MDD", title: `MDD v${l.version}` };
-  if (l.kind === "redlist") return { abbr: "the Red List", title: "the Red List (BirdLife)" };
-  return { abbr: "MolluscaBase", title: "MolluscaBase" };
-}
-
 /**
  * The lists the described species of these groups come from, in the groups'
  * order, one entry per list; `col` labels the Catalogue of Life for groups with
@@ -93,7 +103,7 @@ export function describedListsFor(taxonGroups: readonly string[], col: { label: 
   for (const g of taxonGroups) {
     const l = describedListOf(g);
     const key = l ? l.kind + ("colSource" in l ? l.colSource : "") : "col";
-    const entry = out.get(key) ?? { ...(l ? { kind: l.kind, label: shortLabel(l), url: l.url, ...abbrOf(l) }
+    const entry = out.get(key) ?? { ...(l ? { kind: l.kind, label: l.label, url: l.url, abbr: l.abbr, title: l.title }
       : { kind: "col" as const, abbr: "CoL", title: col.label, ...col }), groups: [] };
     entry.groups.push(g);
     out.set(key, entry);

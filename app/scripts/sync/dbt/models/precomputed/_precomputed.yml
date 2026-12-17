@@ -112,7 +112,7 @@ unit_tests:
       - input: ref('assessed')
         format: sql
         rows: |
-          SELECT * FROM (VALUES (1::BIGINT, 'Mus dosytrichus', 'shares'), (2::BIGINT, 'Mus brevis', 'counts'), (3::BIGINT, 'Mus solus', 'counts')) t(id, scientific_name, described_role)
+          SELECT * FROM (VALUES (1::BIGINT, 'Mus dosytrichus'), (2::BIGINT, 'Mus brevis'), (3::BIGINT, 'Mus solus')) t(id, scientific_name)
     expect:
       rows:
         - {source: col, id: A, accepted_id: A, name: Mus alpha, authorship: "Gray, 1850", family: muridae, assessed: null}

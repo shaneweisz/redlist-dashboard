@@ -136,8 +136,8 @@ afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }));
 describe("Red List → MDD", () => {
   it("counts a lump for its most direct match, not the lowest SIS id", () => {
     expect(rows.get("Sorexa monticolus")).toMatchObject({ sis_taxon_id: BigInt(18), redlist_match: "spelling variant" });
-    expect(matches.get(18)).toMatchObject({ list_name: "Sorexa monticolus", list_counts: true });
-    expect(matches.get(17)).toMatchObject({ list_name: "Sorexa monticolus", list_match: "mdd synonym", list_counts: false });
+    expect(matches.get(18)).toMatchObject({ list_name: "Sorexa monticolus" });
+    expect(matches.get(17)).toMatchObject({ list_name: "Sorexa monticolus", list_match: "mdd synonym" });
   });
 
   it.each([
@@ -152,7 +152,7 @@ describe("Red List → MDD", () => {
 
   it("writes each assessment's match, with the MDD species' name and whether it counts it", () => {
     expect(matches.get(3)).toMatchObject({ list: "mdd", list_id: "3", list_name: "Cebus novus", list_authorship: "Jones, 1901",
-      list_match: "red list synonym", list_counts: true });
+      list_match: "red list synonym" });
     expect(matches.get(6)).toMatchObject({ list_name: "Ailurus fulgens", list_match: "same name" });
     // One no MDD species is has a row too (list_match 'no match', below); a bird has none.
     expect(matches.get(8)).toMatchObject({ list_match: "no match", list_id: null });
@@ -185,14 +185,14 @@ describe("MDD → CoL", () => {
   });
 
   it("keeps an unassessed species' CoL species, split into it by an assessment's link", () => {
-    expect(rows.get("Ailurus styani")).toMatchObject({ sis_taxon_id: null, row_key: "col-C7", col_id: "C7", split_from: "Ailurus fulgens" });
-    // Split from by the link alone: no Red List synonym or MDD note names it.
-    expect(rows.get("Nanga notata")).toMatchObject({ sis_taxon_id: null, col_id: "C24", split_from: "Nanga grantii" });
+    expect(rows.get("Ailurus styani")).toMatchObject({ sis_taxon_id: null, row_key: "col-C7", col_id: "C7" });
+    // By the link alone: no Red List synonym or MDD note names it.
+    expect(rows.get("Nanga notata")).toMatchObject({ sis_taxon_id: null, col_id: "C24" });
   });
 
   it("gives an unassessed species no CoL species that is an assessment's own", () => {
     // Its only CoL candidate is another genus' species, the one Cryptos obscura is.
-    expect(rows.get("Sorexa obscurus")).toMatchObject({ sis_taxon_id: null, col_id: null, row_key: "mdd-25", split_from: null });
+    expect(rows.get("Sorexa obscurus")).toMatchObject({ sis_taxon_id: null, col_id: null, row_key: "mdd-25" });
   });
 
   it("moves a species whose candidate an earlier step took on to the later steps", () => {
@@ -236,12 +236,10 @@ describe("list_synonyms", () => {
   });
 });
 
-describe("split from", () => {
-  it("names the assessed species MDD described it as a subspecies of", () => {
-    expect(rows.get("Tonatia bakeri")).toMatchObject({ sis_taxon_id: null, split_from: "Tonatia saurophila" });
-    expect(rows.get("Tonatia maresi")).toMatchObject({ split_from: "Tonatia saurophila" });
-    // Not a species MDD keeps as a subspecies (its own row is a synonym, not a species).
-    expect(rows.get("Cebus albifrons")?.split_from).toBeNull();
+describe("MDD species split off an assessed one", () => {
+  it("await their own assessment", () => {
+    expect(rows.get("Tonatia bakeri")).toMatchObject({ sis_taxon_id: null });
+    expect(rows.get("Tonatia maresi")).toMatchObject({ sis_taxon_id: null });
   });
 });
 

@@ -25,10 +25,6 @@
  *                   the lowest SIS id
  *   redlist_match   how that assessment was found (same name | spelling variant |
  *                   red list synonym | mdd synonym | different genus)
- *   split_from      for an unassessed MDD species, the assessed species whose
- *                   Red List synonym it is, that MDD says it was described as
- *                   a subspecies of, or whose CoL link counts its CoL species
- *                   as split into it (MDD splits what the Red List lumps)
  *   scientific_name, authorship, described_year, kingdom, phylum, class_name,
  *   order_name, family, genus (lowercase, as taxa), extinct, systems, taxon_group
  *   notes           MDD's taxonomy notes on the species; NULL for the Red List's
@@ -43,8 +39,6 @@
  *   list, list_id, list_name, list_authorship
  *                   the list's species it matches, and its name there
  *   list_match      how (redlist_match's values)
- *   list_counts     it is the assessment that counts its list species (list_species'
- *                   sis_taxon_id); FALSE for the others MDD lumps with it
  *   list_note       for an assessment no list species matches (list_match 'no
  *                   match', list_id NULL), what MDD makes of its name: 'subspecies
  *                   of', 'split into' (its subspecies are MDD species), 'nomen dubium'
@@ -61,7 +55,7 @@
  */
 
 import fs from "node:fs";
-import { DESCRIBED_LISTS } from "../../../src/config/described-lists";
+import { DESCRIBED_LISTS, type DescribedList } from "../../../src/config/described-lists";
 import type { MddInputs } from "../inputs/mdd";
 import { output, parquet } from "../paths";
 import { readSeed } from "../seeds/seeds";
@@ -87,8 +81,14 @@ export async function describedListsMismatch(describedLists: string): Promise<st
   const built = new Map((await rows<{ taxon_group: string; pin: string | null }>(conn,
     `SELECT taxon_group, pin FROM ${parquet(describedLists)}`).catch(() => [])).map((r) => [r.taxon_group, r.pin]));
   const groups = new Set([...built.keys(), ...Object.keys(DESCRIBED_LISTS)]);
-  const diffs = [...groups].filter((g) => built.get(g) !== (DESCRIBED_LISTS[g] ? JSON.stringify(DESCRIBED_LISTS[g]) : undefined));
+  const diffs = [...groups].filter((g) => built.get(g) !== (DESCRIBED_LISTS[g] ? pinOf(DESCRIBED_LISTS[g]) : undefined));
   return diffs.length ? `the described lists of ${diffs.join(", ")} changed` : null;
+}
+
+/** What a list's rows depend on: its config less the words the app shows, so a copy edit needs no rerun. */
+function pinOf(l: DescribedList): string {
+  const { name: _n, label: _l, abbr: _a, title: _t, url: _u, why: _w, ...data } = l;
+  return JSON.stringify(data);
 }
 
 const groupsOf = (kind: string) => Object.entries(DESCRIBED_LISTS).filter(([, l]) => l.kind === kind).map(([g]) => g);
@@ -104,7 +104,7 @@ export async function buildListSpecies(
   const excluded = readSeed("domesticated-and-humans.tsv").map((r) => lit(r.name.toLowerCase())).join(", ");
 
   await conn.run(`COPY (SELECT * FROM (VALUES ${Object.entries(DESCRIBED_LISTS).map(([g, l]) =>
-    `(${lit(g)}, ${lit(l.kind)}, ${l.kind === "col-source" ? lit(l.colSource) : "NULL"}, ${lit(JSON.stringify(l))})`).join(", ")}) t(taxon_group, kind, col_source, pin) ORDER BY ALL)
+    `(${lit(g)}, ${lit(l.kind)}, ${l.kind === "col-source" ? lit(l.colSource) : "NULL"}, ${lit(pinOf(l))})`).join(", ")}) t(taxon_group, kind, col_source, pin) ORDER BY ALL)
     TO ${lit(output(out.describedLists))} (FORMAT parquet)`);
 
   // The latest global assessment of each species, and its primary CoL link.
@@ -141,7 +141,7 @@ export async function buildListSpecies(
   }
 
   const empty = `SELECT NULL::VARCHAR AS list, NULL::VARCHAR AS list_id, NULL::VARCHAR AS row_key, NULL::VARCHAR AS col_id, NULL::VARCHAR AS col_match,
-    NULL::BIGINT AS sis_taxon_id, NULL::VARCHAR AS redlist_match, NULL::VARCHAR AS split_from,
+    NULL::BIGINT AS sis_taxon_id, NULL::VARCHAR AS redlist_match,
     NULL::VARCHAR AS scientific_name, NULL::VARCHAR AS authorship, NULL::INTEGER AS described_year, NULL::VARCHAR AS kingdom, NULL::VARCHAR AS phylum,
     NULL::VARCHAR AS class_name, NULL::VARCHAR AS order_name, NULL::VARCHAR AS family, NULL::VARCHAR AS genus, NULL::BOOLEAN AS extinct,
     NULL::VARCHAR AS systems, NULL::VARCHAR AS taxon_group, NULL::BOOLEAN AS described,
@@ -149,7 +149,7 @@ export async function buildListSpecies(
   await conn.run(`COPY (${unions.length ? unions.join(" UNION ALL BY NAME ") : empty} ORDER BY taxon_group, scientific_name, list_id)
     TO ${lit(output(out.listSpecies))} (FORMAT parquet)`);
   const noMatches = `SELECT NULL::BIGINT AS sis_taxon_id, NULL::VARCHAR AS list, NULL::VARCHAR AS list_id, NULL::VARCHAR AS list_name,
-    NULL::VARCHAR AS list_authorship, NULL::VARCHAR AS list_match, NULL::BOOLEAN AS list_counts,
+    NULL::VARCHAR AS list_authorship, NULL::VARCHAR AS list_match,
     NULL::VARCHAR AS list_note, NULL::VARCHAR AS list_related, NULL::VARCHAR AS list_related_ids WHERE FALSE`;
   await conn.run(`COPY (${matchUnions.length ? matchUnions.join(" UNION ALL BY NAME ") : noMatches} ORDER BY sis_taxon_id)
     TO ${lit(output(out.listMatches))} (FORMAT parquet)`);

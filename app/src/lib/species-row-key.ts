@@ -7,7 +7,7 @@
  *   - IUCN-assessed  → `sis-<sis_taxon_id>`  (SIS taxon id; every assessed row
  *                       has one, unique across assessed.parquet)
  *   - Not Evaluated  → `col-<col_id>`        (Catalogue of Life id, one row per
- *                       col_id by construction), or `mdd-<id>` for a described
+ *                       col_id by construction), or `<list>-<id>` (`mdd-…`) for a described
  *                       list's species CoL doesn't hold (src/config/described-lists.ts;
  *                       species/'s row_key)
  *
@@ -34,6 +34,8 @@
  * assessments, range maps and AOH layers; `col_id` still addresses CoL synonymy.
  * Only the *row key* changed.
  */
+
+import { DESCRIBED_LISTS } from "@/config/described-lists";
 
 /** `sis-<n>` for an assessed species, `col-<id>` for a Not Evaluated one. */
 export type SpeciesRowKey = string;
@@ -68,7 +70,13 @@ export function speciesRowKey(row: {
 export type ParsedRowKey =
   | { kind: "sis"; sisTaxonId: number }
   | { kind: "col"; colId: string }
-  | { kind: "list"; list: "mdd"; listId: string };
+  | { kind: "list"; list: string; listId: string };
+
+/**
+ * The lists with ids of their own, whose species are keyed `<list>-<id>`
+ * (`mdd-1001038`): a list CoL or the Red List holds is keyed by theirs.
+ */
+const OWN_ID_LISTS = new Set<string>(Object.values(DESCRIBED_LISTS).map((l) => l.kind).filter((k) => k !== "col-source" && k !== "redlist"));
 
 /** Inverse of the builders above; null for anything not in either namespace. */
 export function parseSpeciesRowKey(key: string | null | undefined): ParsedRowKey | null {
@@ -81,9 +89,11 @@ export function parseSpeciesRowKey(key: string | null | undefined): ParsedRowKey
     const colId = key.slice(4);
     return colId ? { kind: "col", colId } : null;
   }
-  if (key.startsWith("mdd-")) {
-    const listId = key.slice(4);
-    return listId ? { kind: "list", list: "mdd", listId } : null;
+  const dash = key.indexOf("-");
+  const list = key.slice(0, dash);
+  if (dash > 0 && OWN_ID_LISTS.has(list)) {
+    const listId = key.slice(dash + 1);
+    return listId ? { kind: "list", list, listId } : null;
   }
   return null;
 }

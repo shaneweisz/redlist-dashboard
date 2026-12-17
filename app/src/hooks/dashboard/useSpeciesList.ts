@@ -17,6 +17,7 @@ import type { DashboardFiltersState } from "@/hooks/dashboard/useDashboardFilter
 import type { DashboardSpeciesState } from "@/hooks/dashboard/useDashboardSpecies";
 import type { TriageDataState } from "@/hooks/dashboard/useTriageData";
 import type { ChartDataState } from "@/hooks/dashboard/useChartData";
+import { isNotEvaluatedRowKey } from "@/lib/species-row-key";
 
 /** The filtered, sorted and paged species list, the searched single species,
  *  sorting, and the lazily fetched per-row details. */
@@ -37,7 +38,7 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
   // ── Client-side filtering and sorting ──────────────────────────────
   const textRank = assessmentText.rank;
   const defaultField = defaultSortField(isNewAssessments, !!assessmentText.answer);
-  const { filteredSpecies, sortedSpecies } = useMemo(() => {
+  const { filteredSpecies, sortedSpecies, byLump } = useMemo(() => {
     // Every filter (matchesFilters, skipping nothing), plus one the charts
     // don't apply: the Year Described selection, on NE rows only (the only
     // ones carrying described_year; the triage scatter applies it too).
@@ -45,7 +46,16 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
       matchesFilters(s, SKIP_NONE)
       && (s.category !== "NE" || matchesDescribedYearFilter(s.described_year)));
 
+    // Every row in a lump (the sum's "assessments lumped in MDD"), no sort chosen: each lump's
+    // assessments together, lumps in order of their first name, so they read as a list of their own.
+    const byLump = !sortField && filtered.length > 0 && filtered.every((s) => s.described_lumps?.length);
+    const lumpName = (s: Species) => [s.scientific_name, ...(s.described_lumped_with ?? [])].sort()[0];
     const sorted = [...filtered].sort((a, b) => {
+      if (byLump) {
+        const lump = lumpName(a).localeCompare(lumpName(b)) || a.described_lumps![0].localeCompare(b.described_lumps![0]);
+        if (lump !== 0) return lump;
+        return a.scientific_name.localeCompare(b.scientific_name);
+      }
       // Primary, then the user's chosen secondary (shift/cmd-click a second
       // header), then total GBIF desc, then row key. compareBy is shared by the
       // first two so "sort by X then Y" means the same thing at either level.
@@ -72,7 +82,7 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
       return a.species_key.localeCompare(b.species_key);
     });
 
-    return { filteredSpecies: filtered, sortedSpecies: sorted };
+    return { filteredSpecies: filtered, sortedSpecies: sorted, byLump };
   }, [taxaFilteredSpecies, matchesFilters, matchesDescribedYearFilter, sortField, sortDirection, sortField2, sortDirection2, defaultField, textRank]);
 
   // Giant aggregates (insects, invertebrates…) are capped at 400k server-side; surface
@@ -218,7 +228,8 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
       return;
     }
 
-    const currentField = sortField ?? defaultField;
+    // Listed by lump, no column is sorted yet: a click sorts by it, descending.
+    const currentField = byLump ? null : sortField ?? defaultField;
     if (currentField === field) {
       if (sortDirection === "desc") {
         setSort(field, "asc");
@@ -306,7 +317,7 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
     if (key == null || synonymsBySpecies[key]) return;
     // An assessed row carries everything the tab shows; only a Not Evaluated one asks, for its
     // CoL authorship, and (a mammal's, cheap: one group's file) its authorship as MDD gives it.
-    if (!key.startsWith("col-") && !key.startsWith("mdd-")) return;
+    if (!isNotEvaluatedRowKey(key)) return;
     const qs = [key.startsWith("col-") ? `col=${encodeURIComponent(key.slice(4))}` : "", `row=${encodeURIComponent(key)}`].filter(Boolean).join("&");
     let aborted = false;
     const failed: SynInfo = { col_id: null, accepted_name: null, accepted_authorship: null, failed: true };
@@ -321,7 +332,7 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
   }, [selectedSpeciesKey, synonymsBySpecies, setSynonymsBySpecies]);
 
   return {
-    sortedSpecies, neTruncation, neTooLarge, resolveTaxonPhoto, totalFiltered, totalPages, paginatedSpecies,
+    sortedSpecies, byLump, neTruncation, neTooLarge, resolveTaxonPhoto, totalFiltered, totalPages, paginatedSpecies,
     showPriority, findSpecies,
     openSpeciesFromScatter, getCountryName, handleCountrySelect, handleSort,
     speciesDetails, textSnippets, snippetsPending,

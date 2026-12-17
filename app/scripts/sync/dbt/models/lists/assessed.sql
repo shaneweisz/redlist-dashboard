@@ -61,26 +61,26 @@
  *                            its name ('subspecies of' | 'split into' | 'nomen
  *                            dubium') and the list species named (';'-joined),
  *   list_related_ids         and their ids there, in the same order
- *   list_split               the list species the list splits off it, ';'-joined:
- *                            the ones "split into" names, or the list's species
- *                            split from it (list_species' split_from), for its
- *                            Taxonomy tab
  *   described_role           how it adds to # Described (species/'s described
- *                            species): 'counts' one (of the assessments claiming
- *                            it, the one its list says counts it (list_matches'
- *                            list_counts), else the lowest SIS id), 'shares' one another
- *                            assessment counts, or 'none'. An assessment claims
- *                            the list species it matches (MDD), itself (the Red
- *                            List's list), or the CoL species its link counts whole.
- *   described_extra          the species it counts beyond its first (a CoL split
- *                            counted whole), so that per node: described =
- *                            assessed − none − shares + extra + awaiting, but
- *                            for species the list places in another node
- *                            (specialist_group_species)
- *   described_shared_with    for one that counts a described species other
- *                            assessments also claim (MDD lumps them): their
- *                            names, ';'-joined. These are the 'shares' rows'
- *                            counterparts, one per lumped species.
+ *                            species). An assessment claims the list species it
+ *                            matches (MDD), itself (the Red List's list), or the
+ *                            CoL species its link counts whole. 'lumped': it
+ *                            claims a species other assessments claim too (MDD
+ *                            holds them as one); 'counts': it claims species no
+ *                            other does; 'none': it claims none. No assessment of
+ *                            a lump is picked as the one counting it: each is
+ *                            'lumped' alike.
+ *   described_extra          species it alone claims beyond the one its role
+ *                            counts ('counts': beyond its first, a CoL split
+ *                            counted whole; 'lumped': all of them, since the
+ *                            lump's species is counted apart)
+ *   described_lumps          for a 'lumped' one, the species/ row_keys it shares
+ *                            (';'-joined). Per node: described = assessed − none
+ *                            − lumped + distinct described_lumps + extra +
+ *                            awaiting, but for species the list places in
+ *                            another node (specialist_group_species).
+ *   described_lumped_with    the other assessments in its lumps: their names,
+ *                            ';'-joined
  *
  * Decisions:
  *   - Common name: IUCN's, else iNaturalist's.
@@ -132,37 +132,30 @@ unlisted AS (
 -- The described species (species/) each assessment counts: its group's list's species it
 -- matches (MDD), itself (the Red List's own list), or the CoL species its link counts whole.
 claims AS (
-  SELECT lm.sis_taxon_id AS sis, s.row_key, CASE WHEN lm.list_counts THEN 0 ELSE 1 END AS prio
+  SELECT lm.sis_taxon_id AS sis, s.row_key
   FROM {{ source('link', 'list_matches') }} lm JOIN {{ ref('species') }} s ON s.list = lm.list AND s.list_id = lm.list_id
   WHERE s.described
   UNION
-  SELECT s.sis_taxon_id, s.row_key, 0 FROM {{ ref('species') }} s WHERE s.list = 'redlist' AND s.described
+  SELECT s.sis_taxon_id, s.row_key FROM {{ ref('species') }} s WHERE s.list = 'redlist' AND s.described
   UNION
-  SELECT l.sis_taxon_id, s.row_key, 0
+  SELECT l.sis_taxon_id, s.row_key
   FROM {{ source('link', 'assessment_link') }} l JOIN {{ ref('species') }} s ON s.list = 'col' AND s.col_id = l.col_species_id
   WHERE l.relation IN ('is', 'split into') AND s.described
 ),
--- One assessment per described species is the one it counts for: the one its list
--- says (MDD's most direct match), else the lowest SIS id.
+-- What each assessment claims: species it alone claims, and those it shares (a lump).
+claimants AS (SELECT row_key, count(DISTINCT sis) AS n FROM claims GROUP BY 1),
 claim_roles AS (
-  SELECT c.sis, count(DISTINCT c.row_key) AS claimed, count(DISTINCT c.row_key) FILTER (c.sis = o.owner) AS owned
-  FROM claims c JOIN (SELECT row_key, first(sis ORDER BY prio, sis) AS owner FROM claims GROUP BY 1) o USING (row_key)
+  SELECT c.sis, count(DISTINCT c.row_key) FILTER (n.n = 1) AS sole,
+         string_agg(DISTINCT c.row_key, ';' ORDER BY c.row_key) FILTER (n.n > 1) AS lumps
+  FROM claims c JOIN claimants n USING (row_key)
   GROUP BY 1
 ),
--- The other assessments claiming the described species an assessment counts: the lump it counts.
-shared_with AS (
-  SELECT o.owner AS sis, string_agg(DISTINCT a.scientific_name, ';' ORDER BY a.scientific_name) AS names
-  FROM claims c
-  JOIN (SELECT row_key, first(sis ORDER BY prio, sis) AS owner FROM claims GROUP BY 1) o USING (row_key)
-  JOIN {{ source('sources', 'assessments') }} a ON a.sis_taxon_id = c.sis AND a.is_latest
-  WHERE c.sis <> o.owner
+-- The other assessments in an assessment's lumps.
+lumped_with AS (
+  SELECT c.sis, string_agg(DISTINCT a.scientific_name, ';' ORDER BY a.scientific_name) AS names
+  FROM claims c JOIN claims o ON o.row_key = c.row_key AND o.sis <> c.sis
+  JOIN {{ source('sources', 'assessments') }} a ON a.sis_taxon_id = o.sis AND a.is_latest
   GROUP BY 1
-),
-split_off AS (
-  SELECT taxon_group, name, string_agg(DISTINCT child, ';' ORDER BY child) AS names
-  FROM (SELECT taxon_group, scientific_name AS child, unnest(string_split(split_from, ';')) AS name
-        FROM {{ source('link', 'list_species') }} WHERE split_from IS NOT NULL)
-  GROUP BY ALL
 ),
 match_records AS (
   SELECT note.sis, to_json(list_concat(
@@ -220,12 +213,11 @@ SELECT latest.sis_taxon_id AS id, latest.scientific_name,
        -- Its group's own described list, where it is matched to one (MDD): how, and the species it matches.
        CASE WHEN dl.kind = 'mdd' THEN coalesce(lm.list_match, 'no match') END AS list_match,
        lm.list_id, lm.list_name, lm.list_authorship, lm.list_note, lm.list_related, lm.list_related_ids,
-       coalesce(CASE WHEN lm.list_note = 'split into' THEN lm.list_related END, so.names) AS list_split,
-       -- How it adds to # Described (species/'s described): it counts a species of the list
-       -- (and how many more besides), shares one another assessment counts, or has none.
-       CASE WHEN cr.owned > 0 THEN 'counts' WHEN cr.claimed > 0 THEN 'shares' ELSE 'none' END AS described_role,
-       greatest(coalesce(cr.owned, 0) - 1, 0)::INTEGER AS described_extra,
-       sw.names AS described_shared_with
+       -- How it adds to # Described (species/'s described): in a lump, counts species alone, or none.
+       CASE WHEN cr.lumps IS NOT NULL THEN 'lumped' WHEN cr.sole > 0 THEN 'counts' ELSE 'none' END AS described_role,
+       CASE WHEN cr.lumps IS NOT NULL THEN coalesce(cr.sole, 0) ELSE greatest(coalesce(cr.sole, 0) - 1, 0) END::INTEGER AS described_extra,
+       cr.lumps AS described_lumps,
+       lw.names AS described_lumped_with
 FROM {{ source('sources', 'assessments') }} latest
 LEFT JOIN {{ ref('specialist_group_species') }} sg ON sg.sis_taxon_id = latest.sis_taxon_id
 LEFT JOIN {{ ref('record_counts') }} gbif ON gbif.sis_taxon_id = latest.sis_taxon_id
@@ -244,6 +236,5 @@ LEFT JOIN {{ source('sources', 'common_names') }} inat ON inat.source = 'inat' A
 LEFT JOIN {{ source('link', 'described_lists') }} dl ON dl.taxon_group = latest.taxon_group
 LEFT JOIN {{ source('link', 'list_matches') }} lm ON lm.sis_taxon_id = latest.sis_taxon_id
 LEFT JOIN claim_roles cr ON cr.sis = latest.sis_taxon_id
-LEFT JOIN shared_with sw ON sw.sis = latest.sis_taxon_id
-LEFT JOIN split_off so ON dl.kind = 'mdd' AND so.taxon_group = latest.taxon_group AND so.name = latest.scientific_name
+LEFT JOIN lumped_with lw ON lw.sis = latest.sis_taxon_id
 WHERE latest.is_latest

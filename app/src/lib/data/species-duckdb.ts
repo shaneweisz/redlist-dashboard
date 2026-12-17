@@ -162,7 +162,7 @@ const ASSESSED_SELECT = `
   criteria, threat_codes, habitat_codes, latest_assessors, latest_reviewers, latest_facilitators,
   latest_contributors, latest_institutions,
   assessment_count, specialist_group, list_match, list_id, list_name, list_authorship,
-  list_note, list_related, list_related_ids, list_split, described_role, described_extra, described_shared_with`;
+  list_note, list_related, list_related_ids, described_role, described_extra, described_lumps, described_lumped_with`;
 
 // Whether species/ carries CoL's realms (`systems`, issue #634): a sync from
 // before it doesn't, and then no realm % or realm-scoped Awaiting list is
@@ -263,15 +263,12 @@ export function toSpeciesRow(r: Record<string, unknown>) {
     ...(r.list_note ? { list_note: String(r.list_note) } : {}),
     ...(r.list_related ? { list_related: String(r.list_related) } : {}),
     ...(r.list_related_ids ? { list_related_ids: String(r.list_related_ids) } : {}),
-    // The species MDD splits off it, for its Taxonomy tab.
-    ...(r.list_split ? { list_split: String(r.list_split).split(";") } : {}),
     // How it adds to # Described (lib/described-sum.ts): only where it isn't the common case, one species counted.
     ...(r.described_role && r.described_role !== "counts" ? { described_role: String(r.described_role) } : {}),
     ...(Number(r.described_extra) > 0 ? { described_extra: Number(r.described_extra) } : {}),
-    // The list species it is lumped into, where another assessment counts it: the list's tag (list_name is the Taxonomy tab's).
-    ...(r.described_role === "shares" && r.list_name ? { lumped_into: String(r.list_name) } : {}),
-    // The other assessments claiming the species it counts (the list lumps them): the list's tag and the sum's line.
-    ...(r.described_shared_with ? { described_shared_with: String(r.described_shared_with).split(";") } : {}),
+    // Its lumps (the list holds it and other assessments as one species): the species, for the sum's count of them, and the others, for the tag.
+    ...(r.described_lumps ? { described_lumps: String(r.described_lumps).split(";") } : {}),
+    ...(r.described_lumped_with ? { described_lumped_with: String(r.described_lumped_with).split(";") } : {}),
     // Latest (most recent) assessment's credits, denormalized into
     // assessed.parquet — the list view's credit filters read these.
     latest_assessors: (r.latest_assessors as string) ?? null,

@@ -25,7 +25,7 @@ export function SpeciesTable() {
     gbifRecordMode, handleSearch, handleSort, isNewAssessments, paginatedSpecies, rowsChoice, setFitRows,
     searchFilter, setCurrentPage, setGbifRecordMode, setPageSize,
     sortDirection, sortDirection2,
-    sortField, sortField2, speciesLoading, totalFiltered, totalPages,
+    sortField, sortField2, speciesLoading, totalFiltered, totalPages, byLump,
   } = useDashboard();
   // Handle sort toggle
   // The ↓/↑ arrow in a sortable column header, plus a ①/② rank badge once a
@@ -33,7 +33,8 @@ export function SpeciesTable() {
   // it appears only when there is actually an order to disambiguate.
   const SortIndicator = ({ field }: { field: SortField }) => {
     const effectivePrimary: SortField = sortField ?? defaultSortField(isNewAssessments, !!assessmentText.answer);
-    const isPrimary = field === effectivePrimary;
+    // Lumped rows listed by lump (useSpeciesList): no column orders them.
+    const isPrimary = field === effectivePrimary && !byLump;
     const isSecondary = !isPrimary && sortField2 === field;
     if (!isPrimary && !isSecondary) return null;
 

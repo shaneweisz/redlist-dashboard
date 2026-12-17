@@ -29,8 +29,7 @@
  *   specialist_group  the SSC Specialist Group whose remit holds it, if any
  *                  (specialist_group_species)
  *   may_be_assessed  the assessed species with a doubt it may be (a candidate
- *                  not taken), or for a list's species the assessed species it
- *                  is split from, ';'-joined; NULL when none
+ *                  not taken), ';'-joined; NULL when none (CoL's species only)
  *   assessed_here  assessed species whose part-of records lie under it, or whose
  *                  name it holds though their citation points elsewhere:
  *                  "<name> (part of | same name)", ';'-joined; NULL when none
@@ -98,7 +97,7 @@ col_rows AS (
 list_rows AS (
   SELECT row_key, list, list_id, col_id, scientific_name, authorship, described_year, kingdom, phylum, class_name, order_name, family, genus,
          extinct, NULL::BOOLEAN AS in_base, NULL::VARCHAR AS source_id, systems, described,
-         split_from AS may_be_assessed, NULL::VARCHAR AS assessed_here, col_match, taxon_group, sis_taxon_id
+         NULL::VARCHAR AS may_be_assessed, NULL::VARCHAR AS assessed_here, col_match, taxon_group, sis_taxon_id
   FROM {{ source('link', 'list_species') }}
 )
 SELECT u.row_key, u.list, u.list_id, u.col_id, u.scientific_name, u.authorship, u.described_year, u.kingdom, u.phylum, u.class_name, u.order_name,

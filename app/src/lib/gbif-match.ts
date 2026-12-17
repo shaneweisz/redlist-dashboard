@@ -13,7 +13,7 @@
  * still on the Not Evaluated list), from the sync's col-revisions.json.
  *
  * The filter also holds the described-list match card's keys (lib/list-match.ts,
- * `mdd_…`): keys of one card are alternatives, and the two cards' selections
+ * `list_…`): keys of one card are alternatives, and the two cards' selections
  * both apply.
  */
 
@@ -153,7 +153,7 @@ export interface SpeciesMatch extends ListMatchFields, DescribedSumFields {
  * split from an assessed one isn't: that is MDD's taxonomy, tagged, not a doubt.
  */
 export const isFlagged = (s: SpeciesMatch) => !!s.match_doubt_keys?.length || s.count_note === "flagged" || isCandidate(s);
-const isCandidate = (s: SpeciesMatch) => !!s.may_be_assessed?.length && s.list !== "mdd";
+const isCandidate = (s: SpeciesMatch) => !!s.may_be_assessed?.length;
 
 /**
  * Every key a species is under: its case, the split-off signal, its doubts (or,

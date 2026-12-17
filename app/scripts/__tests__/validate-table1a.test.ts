@@ -10,6 +10,8 @@ import * as fs from "fs";
 import * as path from "path";
 import { syncPath } from "../../src/lib/data/sync-layout";
 import { REDLIST_RELEASE } from "../../src/config/redlist-release";
+import { DESCRIBED_LISTS } from "../../src/config/described-lists";
+import { findNode } from "../../src/lib/taxonomy-utils";
 
 const DATA_DIR = process.env.PIPELINE_DATA_DIR ?? path.join(__dirname, "../../data/sync");
 
@@ -95,5 +97,30 @@ describe.skipIf(!fs.existsSync(summaryPath))(`taxa_summary vs Table 1a (${TABLE_
     }
 
     expect(totalActual).toBe(TOTAL_EXPECTED);
+  });
+});
+
+/**
+ * Where # Described differs from Table 1a's figure for a group with its own
+ * list, and why: written down, so any change shows.
+ *   - Mammals: Table 1a counts Homo sapiens, which MDD lists and the Red List
+ *     doesn't assess; # Described leaves it out.
+ *   - Molluscs: CoL's copy of MolluscaBase holds 224 fewer species than Table
+ *     1a counts (likely another MolluscaBase date; not yet looked into).
+ */
+const TABLE_1A_GAP: Record<string, number> = { mammals: 1, molluscs: 224 };
+
+describe.skipIf(!fs.existsSync(summaryPath))("# Described vs Table 1a, for a group with its own list", () => {
+  it("meets Table 1a's described figure but for the gaps written down", () => {
+    const data = JSON.parse(fs.readFileSync(summaryPath, "utf-8")) as Array<{ table1a_taxon_group: string; col_described?: number }>;
+    const described = new Map(data.map((r) => [r.table1a_taxon_group, r.col_described ?? 0]));
+    const checked: string[] = [];
+    for (const group of Object.keys(DESCRIBED_LISTS)) {
+      const figure = findNode(group)?.estimatedDescribed;
+      if (figure == null) continue;
+      expect((described.get(group) ?? 0) + (TABLE_1A_GAP[group] ?? 0), `${group}: # Described vs Table 1a's ${figure}`).toBe(figure);
+      checked.push(group);
+    }
+    expect(checked).toContain("mammals");
   });
 });

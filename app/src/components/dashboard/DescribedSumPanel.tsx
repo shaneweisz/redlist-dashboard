@@ -3,7 +3,7 @@
 import React from "react";
 import COL_RELEASE from "@/config/col-release.json";
 import { describedListsFor } from "@/config/described-lists";
-import { DESCRIBED_HINT, DESCRIBED_TERMS, describedSum } from "@/lib/described-sum";
+import { DESCRIBED_LUMP_SPECIES, DESCRIBED_TERMS, describedSum } from "@/lib/described-sum";
 import { LIST_CASES, LIST_HINT, LIST_NE_CASES, LIST_SIGNALS, isListKey, listKeysOf } from "@/lib/list-match";
 import { HoverTooltip } from "@/components/redlist/tooltips";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
@@ -19,25 +19,11 @@ function useDescribedList(groups: string[]) {
   return { one, abbr: one ? one.abbr : "the lists", mdd: one?.kind === "mdd" };
 }
 
-interface Line { key: string | null; sign?: string; label: string; count: number; hint?: string; flag?: boolean; view?: View;
-  /** Explains the line above it rather than adding to the total: indented. */
-  sub?: boolean }
-
-/**
- * What a whole group's Table 1a figure counts beyond its # Described: MDD
- * counts Homo sapiens, which the Red List doesn't assess. Shown after the
- * total, so the total stays the # Described shown everywhere else.
- */
-const TABLE_1A_BEYOND: Record<string, { label: string; count: number; hint: string }> = {
-  mammals: { label: "Homo sapiens, not on the Red List", count: 1,
-    hint: "MDD counts Homo sapiens as a species; the Red List doesn't assess it, so # Described leaves it out. IUCN's Table 1a counts it." },
-};
+interface Line { key: string | null; sign?: string; label: string; count: number; hint?: string; flag?: boolean; view?: View }
 
 /** A table of lines that add up to its total, then any "of which" lines that cut across it. */
-function Table({ title, lines, total, totalLabel, beyond, of, denom, view, dim, pick, selected }: {
+function Table({ title, lines, total, totalLabel, of, denom, view, dim, pick, selected }: {
   title: React.ReactNode; lines: Line[]; total: number; totalLabel: string; of?: Line[]; denom?: number; view?: View; dim?: boolean;
-  /** Lines past the total, to another figure (Table 1a's), and what they reach. */
-  beyond?: { lines: Line[]; label: string };
   pick: (key: string | null, view: View) => void; selected: Set<string>;
 }) {
   const grid = "grid grid-cols-[0.75rem_minmax(0,1fr)_auto_2.25rem] gap-x-1.5 items-baseline w-full px-1.5 py-px rounded text-left";
@@ -48,7 +34,7 @@ function Table({ title, lines, total, totalLabel, beyond, of, denom, view, dim, 
     const cells = (
       <>
         <span className="text-zinc-400">{l.sign}</span>
-        <span className={`min-w-0 ${l.sub ? "pl-3" : ""}`}>{l.hint ? <HoverTooltip text={l.hint}>{text}</HoverTooltip> : text}</span>
+        <span className="min-w-0">{l.hint ? <HoverTooltip text={l.hint}>{text}</HoverTooltip> : text}</span>
         <span className="text-right tabular-nums text-zinc-800 dark:text-zinc-200">{l.count.toLocaleString()}</span>
         <span className="text-right tabular-nums text-zinc-400">{denom ? `${Math.round((100 * l.count) / denom)}%` : ""}</span>
       </>
@@ -68,17 +54,6 @@ function Table({ title, lines, total, totalLabel, beyond, of, denom, view, dim, 
         <span className="text-right tabular-nums">{total.toLocaleString()}</span>
         <span />
       </div>
-      {beyond && beyond.lines.length > 0 && (
-        <>
-          {beyond.lines.map(row)}
-          <div className={`${grid} border-t border-zinc-200 dark:border-zinc-700 mt-0.5 pt-0.5 text-zinc-700 dark:text-zinc-300`}>
-            <span className="text-zinc-400">=</span>
-            <span>{beyond.label}</span>
-            <span className="text-right tabular-nums">{(total + beyond.lines.reduce((t, l) => t + (l.sign === "−" ? -l.count : l.count), 0)).toLocaleString()}</span>
-            <span />
-          </div>
-        </>
-      )}
       {of && of.length > 0 && (
         <>
           <div className="px-1.5 mt-1.5 text-zinc-400">of which</div>
@@ -154,29 +129,24 @@ export function DescribedExplanation({ groups, row }: { groups: string[]; row: b
     { key: null, label: "assessed", count: sum.assessed, view: "reassessments" },
     ...DESCRIBED_TERMS.filter((t) => sum.terms[t.key] > 0).flatMap((t): Line[] => {
       const line: Line = { key: t.key, sign: t.sign, label: t.label(abbr), count: sum.terms[t.key], hint: t.hint, view: "reassessments" };
-      // Where the lumped ones go: the assessments that count the species they're lumped into.
-      const n = sum.sides.described_lumps;
-      if (t.key !== "described_shares" || n === 0) return [line];
-      return [line, { key: "described_lumps", sub: true, label: `counted under ${n === 1 ? "this assessment" : "these assessments"}`, count: n, view: "reassessments",
-        hint: `${abbr} holds ${(sum.terms.described_shares + n).toLocaleString()} assessed species as ${n.toLocaleString()} species. # Described counts each once, for one of its assessments (these ${n.toLocaleString()}), and leaves out the other ${sum.terms.described_shares.toLocaleString()}. If the Red List follows ${abbr}, these may need reassessing to cover the others.` }];
+      // After the lumped assessments, the species they make: a count, not a list (each is its assessments, above).
+      if (t.key !== "described_lumped") return [line];
+      return [line, { key: null, sign: DESCRIBED_LUMP_SPECIES.sign, label: DESCRIBED_LUMP_SPECIES.label(abbr), count: sum.lumpSpecies,
+        hint: DESCRIBED_LUMP_SPECIES.hint(sum.terms.described_lumped, sum.lumpSpecies) }];
     }),
     { key: null, sign: "+", label: "awaiting assessment", count: sum.awaiting, view: "new-assessments" },
-    ...(sum.difference !== 0 ? [{ key: null, sign: sum.difference > 0 ? "+" : "−", label: "⚑ placed in another group", count: Math.abs(sum.difference), flag: true,
+    ...(sum.difference !== 0 ? [{ key: null, sign: sum.difference > 0 ? "+" : "−", label: "placed in another group", count: Math.abs(sum.difference),
       hint: `${abbr} files some of these species in another group or family than the Red List does: an assessment here counts a species it files elsewhere, or the other way round.` }] : []),
   ];
   const matched = mdd ? counted(LIST_CASES, sumAssessedRows) : [];
-  const matchedOf: Line[] = mdd && sum.sides.described_splits > 0
-    ? [{ key: "described_splits", label: "with species split off in MDD", count: sum.sides.described_splits, hint: DESCRIBED_HINT.get("described_splits") }] : [];
-  const beyond = selectedRow.id ? TABLE_1A_BEYOND[selectedRow.id] : undefined;
   const col = mdd ? counted(LIST_NE_CASES, sumAwaitingRows) : [];
-  const colOf = mdd ? counted(signal("mdd_split_from", "mdd_extinct"), sumAwaitingRows) : [];
+  const colOf = mdd ? counted(signal("list_extinct"), sumAwaitingRows) : [];
   const props = { pick, selected: selectedMatch };
 
   const sumTable = (
     <Table title={<>How the {sum.described.toLocaleString()} add up, by {one
       ? <a href={one.url} target="_blank" rel="noopener noreferrer" className="underline decoration-dotted underline-offset-2 hover:text-zinc-800 dark:hover:text-zinc-200">{one.title} ↗</a>
       : "their lists"}</>} lines={sumLines} total={sum.described} totalLabel="described"
-      beyond={beyond ? { lines: [{ key: null, sign: "+", label: beyond.label, count: beyond.count, hint: beyond.hint }], label: "Table 1a's figure" } : undefined}
       {...props} />
   );
   return (
@@ -188,7 +158,7 @@ export function DescribedExplanation({ groups, row }: { groups: string[]; row: b
         // The tiles' own box (TaxonHeader's toggle: its width, padding and gap), so each table is under its count.
         <div className={`grid grid-cols-1 gap-4 ${row ? "@[40rem]:grid-cols-2 @[40rem]:gap-1 @[40rem]:px-1 @[40rem]:w-[26rem] @[52rem]:w-[33rem] shrink-0" : ""}`}>
           <Table title={<>The {sum.assessed.toLocaleString()}, by match to {abbr}</>} lines={matched} total={total(matched)} totalLabel="Total"
-            of={matchedOf} denom={sum.assessed} view="reassessments" dim={viewMode !== "reassessments"} {...props} />
+            denom={sum.assessed} view="reassessments" dim={viewMode !== "reassessments"} {...props} />
           <Table title={<>The {sum.awaiting.toLocaleString()}, by CoL match for their GBIF records</>} lines={col} total={total(col)} totalLabel="Total"
             of={colOf} denom={sum.awaiting} view="new-assessments" dim={viewMode !== "new-assessments"} {...props} />
         </div>

@@ -2,18 +2,20 @@ import { describe, expect, it } from "vitest";
 import { tagOf } from "@/components/redlist/ListTaxonomyTag";
 
 describe("tagOf", () => {
-  it("tags both sides of an MDD lump", () => {
-    expect(tagOf({ list_match: "same name", lumped_into: "Ab cd" })?.word).toBe("lumped in MDD");
-    const counting = tagOf({ list_match: "same name", described_shared_with: ["Ab ef"] });
-    expect(counting?.word).toBe("lumped in MDD");
-    expect(counting?.title).toContain("for this assessment");
+  it("tags every assessment of an MDD lump alike", () => {
+    const a = tagOf({ list_match: "same name", described_lumped_with: ["Ab ef"] });
+    const b = tagOf({ list_match: "mdd synonym", described_lumped_with: ["Ab cd"] });
+    expect(a?.word).toBe("lumped in MDD");
+    expect(b?.word).toBe("lumped in MDD");
+    expect(a?.title).toBe("Lumped in MDD with Ab ef: MDD holds them as one species, which # Described counts once.");
+    // Neither is named the one counted.
+    expect(`${a?.title} ${b?.title}`).not.toMatch(/this assessment|another assessment/);
   });
-  it("tags both sides of an MDD split", () => {
-    expect(tagOf({ category: "NE", list: "mdd", may_be_assessed: ["Ab cd"] })?.word).toBe("split in MDD");
-    expect(tagOf({ list_match: "same name", list_split: ["Ab gh"] })?.word).toBe("split in MDD");
+  it("tags no species awaiting assessment", () => {
+    expect(tagOf({ category: "NE", list_match: "same name", described_lumped_with: ["Ab ef"] })).toBeNull();
   });
   it("says nothing outside MDD's groups", () => {
-    expect(tagOf({ described_shared_with: ["Ab ef"] })).toBeNull();
+    expect(tagOf({ described_lumped_with: ["Ab ef"] })).toBeNull();
     expect(tagOf({})).toBeNull();
   });
 });

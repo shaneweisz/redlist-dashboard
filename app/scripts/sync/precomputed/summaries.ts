@@ -45,6 +45,7 @@ import { NODE_INDEX, hasChildren, isSpecialistGroup } from "../../../src/lib/tax
 import type { TaxonomyNode } from "../../../src/config/taxonomy-tree";
 import type { NodeSummary } from "../../../src/lib/data/species-store";
 import { COL_SPECIES_NAME_OVERRIDES } from "../../../src/config/col-described-overrides";
+import { DESCRIBED_LISTS } from "../../../src/config/described-lists";
 import { outdatedCutoffDate } from "../../../src/lib/outdated";
 import { canonicalClassColumnSql, canonicalOrderColumnSql, type NodeFilter } from "../../../src/lib/taxonomy-sql";
 import { DYNAMIC_DRILLDOWN_ROOTS, nextDynamicRank } from "../../../src/lib/dynamic-taxon";
@@ -181,6 +182,7 @@ async function groupSummaries(conn: DuckDBConnection, inputs: { species: string;
   const col = new Map((await all(conn, `
     SELECT taxon_group, count(*) FILTER (described) AS described, count(*) FILTER (awaiting) AS ne
     FROM ${parquet(inputs.species)} GROUP BY taxon_group`)).map((r) => [String(r.taxon_group), r]));
+  await checkDescribedSums(conn, inputs.species);
   const rows: TaxonSummaryRow[] = [];
   for (const taxon of getTaxa()) {
     const row = byGroup.get(taxon.id);
@@ -191,6 +193,32 @@ async function groupSummaries(conn: DuckDBConnection, inputs: { species: string;
     rows.push(row);
   }
   return rows;
+}
+
+/**
+ * # Described adds up from the counts (lib/described-sum.ts): assessed, less
+ * the assessments that count no species or are in a lump, plus the lumps'
+ * species, plus the extra species one counts whole, plus those awaiting
+ * assessment. A group with its own list
+ * must add up exactly. Elsewhere a group may be off by the species CoL places
+ * in another group than the Red List does (the panel's "placed in another
+ * group"), but those only move between groups: across all of them, nothing.
+ */
+async function checkDescribedSums(conn: DuckDBConnection, species: string): Promise<void> {
+  const off = await all(conn, `
+    WITH a AS (SELECT taxon_group, count(*) AS n, count(*) FILTER (described_role = 'none') AS none_,
+                      count(*) FILTER (described_role = 'lumped') AS lumped, coalesce(sum(described_extra), 0) AS extra,
+                      (SELECT count(DISTINCT k) FROM (SELECT unnest(string_split(x.described_lumps, ';')) AS k FROM assessed x WHERE x.taxon_group = o.taxon_group)) AS lumps
+               FROM assessed o GROUP BY 1),
+         s AS (SELECT taxon_group, count(*) FILTER (described) AS described, count(*) FILTER (awaiting) AS awaiting
+               FROM ${parquet(species)} GROUP BY 1)
+    SELECT taxon_group, (s.described - (coalesce(a.n, 0) - coalesce(a.none_, 0) - coalesce(a.lumped, 0) + coalesce(a.lumps, 0) + coalesce(a.extra, 0) + s.awaiting))::INTEGER AS diff
+    FROM s LEFT JOIN a USING (taxon_group)`);
+  const diffs = new Map(off.map((r) => [String(r.taxon_group), Number(r.diff)]));
+  const listed = Object.keys(DESCRIBED_LISTS).filter((g) => (diffs.get(g) ?? 0) !== 0);
+  if (listed.length) throw new Error(`summaries: # Described doesn't add up for ${listed.map((g) => `${g} (${diffs.get(g)})`).join(", ")}`);
+  const net = [...diffs.values()].reduce((t, d) => t + d, 0);
+  if (net !== 0) throw new Error(`summaries: # Described's differences don't cancel across groups (net ${net})`);
 }
 
 /**

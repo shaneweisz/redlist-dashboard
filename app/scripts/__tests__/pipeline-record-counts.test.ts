@@ -90,10 +90,10 @@ beforeAll(async () => {
       NULL::BIGINT AS sis_taxon_id, NULL::VARCHAR AS scientific_name, NULL::VARCHAR AS authorship, NULL::INTEGER AS described_year,
       NULL::VARCHAR AS kingdom, NULL::VARCHAR AS phylum, NULL::VARCHAR AS class_name, NULL::VARCHAR AS order_name,
       NULL::VARCHAR AS family, NULL::VARCHAR AS genus, NULL::BOOLEAN AS extinct, NULL::VARCHAR AS systems, NULL::BOOLEAN AS described,
-      NULL::VARCHAR AS split_from, NULL::VARCHAR AS col_match, NULL::VARCHAR AS taxon_group,
+      NULL::VARCHAR AS col_match, NULL::VARCHAR AS taxon_group,
       NULL::VARCHAR AS notes WHERE false`, T.listSpecies);
   await copy(`SELECT NULL::BIGINT AS sis_taxon_id, NULL::VARCHAR AS list, NULL::VARCHAR AS list_id, NULL::VARCHAR AS list_name,
-      NULL::VARCHAR AS list_authorship, NULL::VARCHAR AS list_match, NULL::BOOLEAN AS list_counts,
+      NULL::VARCHAR AS list_authorship, NULL::VARCHAR AS list_match,
       NULL::VARCHAR AS list_note, NULL::VARCHAR AS list_related, NULL::VARCHAR AS list_related_ids WHERE false`, T.listMatches);
   await copy(`SELECT NULL::VARCHAR AS list, NULL::VARCHAR AS list_id, NULL::VARCHAR AS name, NULL::VARCHAR AS authorship,
       NULL::INTEGER AS year WHERE false`, T.listSynonyms);

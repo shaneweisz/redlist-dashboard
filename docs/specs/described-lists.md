@@ -43,13 +43,11 @@ Every row says, in the sync, the two things every reader asks:
     (or be expected to have survived) after the year 1500 CE",
     mammaldiversity.org/about), the Red List's cutoff for Extinct, so each is
     eligible for an EX assessment. 25 have none and await one (the panel's
-    *Extinct after 1500 CE*, `match=mdd_extinct`). # Described is then 6,886,
+    *Extinct after 1500 CE*, `match=list_extinct`). # Described is then 6,886,
     one under IUCN's Table 1a figure for mammals (6,887, MDD v2.5's species
     less its 17 domestic forms), the one being *Homo sapiens*: MDD holds it (it
-    isn't domestic), the Red List leaves it out. The sum says so in a step
-    past its total, "+ Homo sapiens, not on the Red List 1, = Table 1a's
-    figure 6,887", so the total stays the 6,886 shown everywhere else. Counting it would take a count of its own through every source
-    of # Described, for one species;
+    isn't domestic), and Table 1a counts it, but the Red List doesn't assess
+    humans, so # Described leaves it out, as it does for every group;
 *   `awaiting`: described, and no assessment counts it. Readers filter on it
     instead of each working it out from the link.
 
@@ -87,12 +85,11 @@ Three sources, two links that decide nothing for each other:
     MDD species (the Red List splits what MDD lumps); all of them count it.
     An MDD species whose name is a synonym of an assessment matched by name or
     spelling (MDD splits what the Red List lumps) is not counted by it: it
-    may need its own assessment, tagged "split in MDD" from that species. So is one
-    MDD's synonyms say was first described as a subspecies of an assessed
-    species (its original combination *Tonatia saurophila bakeri*, *Giraffa
-    camelopardalis reticulata*): 104 more on the 2026-12 sync; and one whose
-    CoL species an assessment's link counts as split into it (*Ctenomys
-    nattereri*, from *C. boliviensis*).
+    awaits a first assessment of its own. Which assessment it may once have
+    been part of isn't shown: the evidence (the Red List's synonyms, MDD's
+    original combinations and synonyms, CoL's links) is patchy, so a split
+    label would be right for some species and missing for others (of the
+    three giraffes MDD splits from *Giraffa camelopardalis*, one).
 
     The sync stops if an unassessed MDD species has an assessed species' name or
     its spelling: an assessed species must never be awaiting.
@@ -117,8 +114,7 @@ Three sources, two links that decide nothing for each other:
 
     Each CoL species goes to at most one MDD species (the first step wins). An
     unassessed MDD species keeps a CoL species an assessment's link counts as
-    `split into` it: its row shows its own records, and it is split from that
-    assessment. Those records are in the assessment's count too, so the group
+    `split into` it: its row shows its own records. Those records are in the assessment's count too, so the group
     totals add them once (`precomputed/summaries.ts`). It takes no CoL species
     that is an assessment's own (`is`): two species can't both be it, and the
     match is doubtful (*Sorex obscurus*, by the different-genus step, reached
@@ -127,11 +123,13 @@ Three sources, two links that decide nothing for each other:
 3.  **Red List → CoL** is unchanged (matching.md): GBIF counts for assessed
     species.
 
-**Where several assessments match one MDD species** (MDD lumps them), the one
-matched most directly counts it: the same name, then a spelling variant, then
-the same epithet in another genus, then the lowest SIS id (`list_matches`'
-`list_counts`; MDD's *Sus scrofa* is counted by the Red List's *Sus scrofa*,
-not *S. bucculentus*).
+**Where several assessments match one MDD species** (MDD lumps them), all of
+them match it alike: none is picked as the one that counts it. 305
+assessments make 137 lumps on the 2026-12 sync. In 122 one assessment has
+MDD's name, in 15 none does, so any pick would rest partly on SIS ids; and
+where the Red List has already widened one assessment to take in the others, a
+pick could point at the wrong one. No lump spans a family or an order, so the
+sum needs no pick either (below).
 
 **Disagreements are for the sync's reader, not the app.** The sync report lists
 the assessments no MDD species matches, and the assessments whose CoL link and
@@ -147,8 +145,7 @@ The # Described popovers name each group's list and link to it, and the
 column's source toggle is IUCN (Table 1a's figures) | Checklists (these
 lists). The Awaiting count's note says which list it is counted by. The Source
 checklist card names an MDD species' list as its checklist. An MDD species'
-Taxonomy tab shows its MDD record (linked to its MDD page) beside CoL's, and
-labels what it is split from.
+Taxonomy tab shows its MDD record (linked to its MDD page) beside CoL's.
 
 The number can be checked. The header stays the taxon's photo, name and
 rank, and # Described is a quiet chip beside the name ("6,886 described ▾";
@@ -164,29 +161,36 @@ by MDD v2.5 ↗"), and the rows are short labels, each explained on hover:
 
        assessed
     −  not a species in <list>      (MDD 5: a subspecies, a split, 3 nomina dubia)
-    −  lumped in <list>             (MDD 168: every assessment but the one that counts the species)
-         counted under these assessments  (MDD 137: the ones that do; explains the 168, not a term)
+    −  assessments lumped in <list> (MDD 305: every assessment of a lump)
+    +  the <list> species they make (MDD 137: once each; a count, not a list)
     +  split in <list>              (CoL "split into" links, counted whole)
     +  awaiting assessment
     =  described
 
-A term that is 0 for the node is left out (MDD's splits, CoL's lumps, all
-three for birds). For the whole of mammals, a step past the total reaches
-Table 1a's figure: "+ Homo sapiens, not on the Red List 1, = 6,887".
+A term that is 0 for the node is left out (CoL's lumps, all three for
+birds). `validate-table1a.test.ts` checks each group with its own list against
+Table 1a's described figure (`estimatedDescribed`, taxonomy-tree.ts), with
+each gap written down and why: mammals 1 (Table 1a counts *Homo sapiens*),
+molluscs 224 (CoL's copy of MolluscaBase holds fewer species than Table 1a's
+89,932; likely another MolluscaBase date, not yet looked into).
 
-The 137 under "lumped" are the other side of the lumps: the assessments that
-count an MDD species other assessments also claim (`described_shared_with` in
-`lists/assessed.parquet`, the others' names). If the Red List follows MDD,
-these are the ones that may need reassessing, one per MDD species, to cover
-the others; the 168 would fold into them.
-Each assessment's term is precomputed (`described_role`, `described_extra` in
-`lists/assessed.parquet`): it claims the list species it matches (MDD), itself
-(the Red List's birds), or the CoL species its link counts whole, and one
-claimer counts it: the one its list names (MDD's most direct match, above), else
-the lowest SIS id. What the terms leave is a
-⚑ row of its own: species the list places in another group or node (8 fish
-assessments count CoL species under other invertebrates; under a family, the
-list may put a species in another). It is 0 for mammals and birds.
+Every number in the sum is the rows a click lists, but the lumps' species:
+each is its assessments, listed by the line above, so it has no list of its
+own. Listed alone, the lumped assessments come each lump together, lumps in
+order of their first name.
+Each assessment's term is precomputed (`described_role`, `described_extra`,
+`described_lumps` in `lists/assessed.parquet`): it claims the list species it
+matches (MDD), itself (the Red List's birds), or the CoL species its link
+counts whole. One that claims a species another also claims is 'lumped', its
+lumps' species in `described_lumps`, counted once each per node; no CoL
+species has two claimers. What the terms leave is a
+row of its own, "placed in another group": species the list places in another
+group or node (8 fish assessments count CoL species under other invertebrates;
+under a family, the list may put a species in another). It is a fact about
+the list, not a doubt, so it has no ⚑. The sync stops
+(`precomputed/summaries.ts`) if a group with its own list doesn't add up
+exactly, or if the other groups' differences don't cancel across all groups:
+a species placed elsewhere moves between groups, it isn't lost.
 
 Each row lists its species on a click (`match=described_…`, in the match
 filter), so each species in the number can be found and checked on its
@@ -198,24 +202,23 @@ its tile (`lib/list-match.ts`): under Species Assessed, how they were matched
 to MDD; under Awaiting, how they were matched to CoL for their GBIF records
 (whose records count elsewhere, which aren't in CoL). Each is a table whose
 Total is its count, with the share of each line, and the lines that cut across
-it follow as "of which": under Species Assessed, with species split off in
-MDD (135, `match=described_splits`, from `list_split`: the assessments that
-may need reassessing without them); under Awaiting, split in MDD from an
-assessed species, extinct after 1500 CE. The
+it follow as "of which": under Awaiting, extinct after 1500 CE. The
 view not shown is dimmed, and a line in it switches to that view as it lists
 its species. In a wide header the tables sit in the name's and the two tiles'
-columns; narrow, one under another. These keys (`match=mdd_…`) and the sum's
+columns; narrow, one under another. These keys (`match=list_…`) and the sum's
 are one selection; the Catalogue of Life match card's applies as well.
 
 The Taxonomy tab says the same in labels, not sentences (one vocabulary with
 the panel and the filter chips, each label's meaning on hover), in one column.
-First the labels, ⚑ doubts first, each naming its source ("Lumped in CoL",
-"Split from *X* in MDD"; a plain same-name match needs none). Where MDD holds
-more than one assessed species as one, a label names the others on each ("One
-MDD species with the Red List's *Sorex minutissimus*"), its hover saying which
-one the # Described counts (the rest are the panel's "lumped in MDD"). Where
-MDD splits species off an assessed one, "MDD splits off *X*, *Y*"
-(`list_split`: its "split into", or the MDD species split from it).
+First the labels, and only those that change what counts or need a look,
+each naming its source: ⚑ doubts first; CoL's "Lumped in CoL" (only its own
+name's records count) and "Counted for another assessment"; where MDD holds
+more than one assessed species as one, a label naming the others on each
+("One MDD species with the Red List's *Sorex minutissimus*"), its hover naming
+MDD's species, counted once;
+"Extinct after 1500 CE". How a name was matched (spelt differently, a synonym,
+another genus, renamed or split in CoL) the sections' names show, so it has no
+label: it is a filter in the cards.
 
 Then a section per source: Red List, the group's own list where it has one
 (MDD), Catalogue of Life. Closed, each is one line: the source (its date on
@@ -250,35 +253,29 @@ the sources put the species in different families, a label says so ("In
 Cyprinidae in CoL", against the Red List's, or MDD's for a species awaiting
 assessment): what lies behind the panel's "placed in another group".
 
-A species named only as text (split from *X*, subspecies of *X*) links to it:
+A species named only as text (split into *X*, subspecies of *X*) links to it:
 the name is looked up as the header search does (`SpeciesNameLink`, on hover
 or click) and opens that species at its Taxonomy tab; a name the dashboard
 doesn't have stays text.
 
-MDD's taxonomy is never a ⚑: lumps, splits, extinct species and names that
+MDD's taxonomy is never a ⚑: lumps, extinct species and names that
 aren't an MDD species are MDD's view, not a doubt about a count. Where MDD and
 the Red List draw a species differently, the list says so beside the name in
-grey, on both sides of a lump or a split: a short tag that names MDD, so it
+grey, on every assessment of a lump alike: a short tag that names MDD, so it
 reads as MDD's view rather than a verdict (a tag is shown only where it is
 true as stated), and fits beside most names, the species it names in its
 hover and in the Taxonomy tab, which a click opens:
 
-*   "lumped in MDD" on an assessment MDD holds within its species *X*, which another
-    assessment counts (`described_role` 'shares': the sum's "− lumped in MDD",
-    168 rows; `lumped_into` on the row, from `list_name`), hover "Lumped into
-    *X*: …"; and on the assessment that counts *X* (137 rows,
-    `described_shared_with`), hover "Lumped in MDD with …: … counts once, for
-    this assessment";
-*   "split in MDD" on an MDD species awaiting a first assessment that MDD holds apart
-    from the assessed *Y*, whose assessment may cover it, hover "Split from
-    *Y*: … It may need an assessment of its own."; and on *Y* (135 rows,
-    `list_split`), hover "MDD splits off …".
+*   "lumped in MDD" on each assessment MDD holds as one species with others
+    (`described_role` 'lumped': the sum's "− assessments lumped in MDD", 305
+    rows), hover "Lumped in MDD with *Y*: MDD holds them as one species,
+    which # Described counts once" (`described_lumped_with`; MDD's species is
+    the Taxonomy tab's, which loads after the list).
+    None is named the one counted.
 
 The tag says what MDD does, not that the assessment is wrong: its assessor may
 well have weighed MDD's view (*Peromyscus eremicus*, assessed in 2026, cites
-the work MDD splits *P. avius* off by). Four assessments are on both sides
-(they count a lump and have species split off): the tag says lumped, its hover
-both. A narrow row's tag gives way before the name.
+the work MDD splits *P. avius* off by). A narrow row's tag gives way before the name.
 
 ## Adding a list
 
@@ -286,7 +283,8 @@ How much a new list costs depends on whether CoL already holds it.
 
 **A list that is a CoL source** (MolluscaBase now; WCVP, CoL source 2232, for
 plants) needs no code: a `col-source` entry in `src/config/described-lists.ts`
-naming the source, and the group's CoL species are filtered to it. A list CoL
+naming the source and the words the app calls it by (`label`, `abbr`,
+`title`), and the group's CoL species are filtered to it. A list CoL
 takes in more than one source (WCVP and WCVP-Fabaceae, 2304) needs the entry
 to take several keys.
 
@@ -300,7 +298,7 @@ may be downloaded and reused) needs a builder of its own, as MDD's:
     `col_acc`, CoL's accepted species by name) and returns the SELECTs of its
     rows for the three outputs: `list_species`, `list_matches`,
     `list_synonyms`, whose columns list-species documents. A column only some
-    lists have (MDD's `split_from`, `notes`, `list_note`) stays NULL in the
+    lists have (MDD's `notes`, `list_note`) stays NULL in the
     others.
 3.  Its matching: Red List → list, and list → CoL for GBIF records. MDD's
     steps are in `mdd.ts`. When a second list arrives, the steps both share
@@ -308,9 +306,12 @@ may be downloaded and reused) needs a builder of its own, as MDD's:
     function both call, and what is left in each builder is what that list
     alone does.
 
-Everything after the link stage (dbt's `species`, `assessed`, the sum, the
-tags, the Taxonomy tab) reads those outputs and the list's name from
-`described-lists.ts`, so it takes a new list without change.
+After the link stage, dbt's `species` and `assessed`, the sum and its
+checks, the filter keys (`list_…`), the species keys (`<list>-<id>`, from the
+lists in `described-lists.ts`) and the list's names take a new list without
+change. Still MDD's, and to generalise with the second list: the Taxonomy
+tab's MDD section, the tags' "in MDD" wording, the match labels' hints
+(`lib/list-match.ts`) and the synonyms lookup's `syn_mdd`.
 
 ## What this leaves
 

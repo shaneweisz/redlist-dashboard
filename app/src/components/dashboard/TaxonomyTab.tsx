@@ -11,7 +11,7 @@ import { loadTaxonomy } from "@/lib/species-lists/loader";
 import { TAXONOMY_FIELDS, type TaxonomyFields } from "@/lib/species-lists/format";
 import { mddList } from "@/config/described-lists";
 import { REDLIST_RELEASE } from "@/config/redlist-release";
-import { LIST_HINT, LIST_LABEL, listKeysOf } from "@/lib/list-match";
+import { LIST_HINT } from "@/lib/list-match";
 import { SpeciesNameLink } from "@/components/dashboard/SpeciesNameLink";
 import type { SourceSpecies, SourceSynonym } from "@/lib/data/species-duckdb";
 
@@ -171,10 +171,8 @@ function Name({ name, authorship, href, h }: { name: string; authorship?: string
 function redListLabels(s: Species): Label[] {
   if (s.category !== "NE") return [];
   const out: Label[] = [];
-  const may = s.may_be_assessed ?? [];
-  if (may.length) out.push(s.list === "mdd"
-    ? { key: "split-from", hint: LIST_HINT.get("mdd_split_from"), body: <>Split from {nameLinks(may)} in MDD</> }
-    : { key: "may-be", flag: true, hint: "Its match to Catalogue of Life is in doubt: its records may be counted for that assessment instead.", body: <>May be the Red List&apos;s {nameLinks(may)}</> });
+  if (s.may_be_assessed?.length) out.push({ key: "may-be", flag: true, hint: "Its match to Catalogue of Life is in doubt: its records may be counted for that assessment instead.",
+    body: <>May be the Red List&apos;s {nameLinks(s.may_be_assessed)}</> });
   for (const { name, kind } of (s.assessed_here ?? []).map(assessedHere)) {
     out.push(kind === "part of"
       ? { key: `part-${name}`, hint: "Part of this species in Catalogue of Life; only the records under its own name count for it.", body: <>Includes the Red List&apos;s {nameLinks([name])} in CoL</> }
@@ -183,41 +181,26 @@ function redListLabels(s: Species): Label[] {
   return out;
 }
 
-/** An MDD match label as the tab says it, standing alone (the panel's sits under "matched to MDD"). */
-const MDD_TAB_LABEL: Record<string, string> = {
-  mdd_spelling: "Spelt differently in MDD",
-  mdd_rl_synonym: "A Red List synonym in MDD",
-  mdd_mdd_synonym: "An MDD synonym",
-  mdd_genus: "Different genus in MDD",
-};
-
 /**
- * MDD's labels. For an assessed mammal: how its assessment was matched (none
- * for a plain same-name match: the two names say it). What MDD makes of a
- * name no MDD species is goes in the MDD row. For one awaiting assessment:
- * extinct after 1500.
+ * MDD's labels: only what the rows don't show and changes a count. How an
+ * assessment was matched (spelling, a synonym, another genus) the two names
+ * say; a lump is named by lumpedLabels. For one awaiting assessment: extinct
+ * after 1500.
  */
 function mddLabels(s: Species): Label[] {
-  if (s.category === "NE") return s.extinct ? [{ key: "extinct", hint: LIST_HINT.get("mdd_extinct"), body: "Extinct after 1500 CE" }] : [];
-  const out: Label[] = [];
-  for (const k of listKeysOf(s)) {
-    if (k === "mdd_same" || k === "mdd_none") continue;
-    out.push({ key: k, hint: LIST_HINT.get(k), body: MDD_TAB_LABEL[k] ?? LIST_LABEL.get(k) });
-  }
-  // A lump is named by lumpedLabels; "split into" (no MDD species) by the MDD section.
-  if (s.list_split?.length && s.list_match !== "no match") {
-    out.push({ key: "mdd-split", hint: "MDD holds these as species apart from this one; the Red List assesses them within it.",
-      body: <>MDD splits off {nameLinks(s.list_split)}</> });
-  }
-  return out;
+  return s.category === "NE" && s.extinct ? [{ key: "extinct", hint: LIST_HINT.get("list_extinct"), body: "Extinct after 1500 CE" }] : [];
 }
 
-/** The CoL match's labels: its case unless a plain same-name match, and its doubts (⚑). */
+/**
+ * The CoL match's labels: only the cases that change what counts (lumped: only
+ * its own name's records; counted for another assessment: none), and its
+ * doubts (⚑). Same name, another genus, renamed or split, the CoL row shows.
+ */
 function colLabels(s: Species): Label[] {
   if (s.category === "NE") return [];
   const all = colKeysOf(s);
   // "All records go to other species" says what "Counted for another assessment" does, flagged.
-  const keys = all.filter((k) => k !== "same" && k !== "none" && k !== "split_off" && !k.startsWith("ne_")
+  const keys = all.filter((k) => (k === "lumped" || k === "elsewhere" || k.startsWith("f_"))
     && !(k === "elsewhere" && all.includes("f_counts_nothing")));
   return keys.map((k) => ({ key: `col-${k}`, flag: k.startsWith("f_"), hint: matchHint(k) ?? undefined, body: matchLabel(k) }));
 }
@@ -439,8 +422,7 @@ function SpeciesDetailLine({ name, authorship, synonyms: given, matched, hideNam
 
 /**
  * MDD holds more than one assessed species as one: a label naming the
- * others, on each of them, and which one the # Described counts (the
- * panel's "lumped in MDD" are the rest).
+ * others, on each of them alike (the panel's "assessments lumped in MDD").
  */
 function lumpedLabels(s: Species, sources: Sources, mddId: string | null): Label[] {
   if (s.category === "NE" || !mddId || sources.state !== "done") return [];
@@ -448,8 +430,7 @@ function lumpedLabels(s: Species, sources: Sources, mddId: string | null): Label
   const assessed = sp?.assessed ?? [];
   const others = assessed.filter((n) => n !== s.scientific_name);
   if (!sp || !others.length) return [];
-  const counted = assessed[0];
-  const hint = `MDD holds this and the Red List's ${others.join(", ")} as one species, ${sp.name}. The # Described counts it once, for ${counted === s.scientific_name ? "this assessment" : counted}.`;
+  const hint = `MDD holds this and the Red List's ${others.join(", ")} as one species, ${sp.name}, which # Described counts once.`;
   return [{ key: "lumped", hint, body: <>One MDD species with the Red List&apos;s {nameLinks(others)}</> }];
 }
 

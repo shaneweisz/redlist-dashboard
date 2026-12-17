@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { matchCase, doubtKeys, matchLabel, matchesMatchFilter, newMatchTally, tallyMatch, isFlagged, assessedHere, migrateMatchKeys, flagTitle, colKeysOf, keysOf } from "../gbif-match";
+import { matchCase, doubtKeys, matchLabel, matchesMatchFilter, newMatchTally, tallyMatch, isFlagged, assessedHere, migrateMatchKeys, flagTitle, colKeysOf } from "../gbif-match";
 import { listKeysOf } from "../list-match";
 import { parseParams } from "../filter-params";
 
@@ -115,27 +115,23 @@ describe("the described-list match (lib/list-match.ts)", () => {
   const doubted = { category: "LC", match_case: "renamed" as const, list_match: "same name" };
   const unmatched = { category: "DD", match_case: "same" as const, list_match: "no match" };
   const awaiting = { category: "NE", list: "mdd", col_id: "C1", col_match: "same name" };
-  const split = { category: "NE", list: "mdd", col_id: "C7", col_match: "same name", may_be_assessed: ["Ailurus fulgens"] };
   const notInCol = { category: "NE", list: "mdd", col_id: null };
 
   it("keys each species by its match, and its signals", () => {
-    expect(listKeysOf(assessed)).toEqual(["mdd_mdd_synonym"]);
-    expect(listKeysOf(doubted)).toEqual(["mdd_same"]);
-    expect(listKeysOf(unmatched)).toEqual(["mdd_none"]);
-    expect(listKeysOf(awaiting)).toEqual(["mdd_col_same"]);
-    expect(listKeysOf(split)).toEqual(["mdd_col_same", "mdd_split_from"]);
-    expect(listKeysOf(notInCol)).toEqual(["mdd_col_none"]);
-    expect(listKeysOf({ ...notInCol, extinct: true })).toEqual(["mdd_col_none", "mdd_extinct"]);
+    expect(listKeysOf(assessed)).toEqual(["list_synonym"]);
+    expect(listKeysOf(doubted)).toEqual(["list_same"]);
+    expect(listKeysOf(unmatched)).toEqual(["list_none"]);
+    expect(listKeysOf(awaiting)).toEqual(["list_col_same"]);
+    expect(listKeysOf(notInCol)).toEqual(["list_col_none"]);
+    expect(listKeysOf({ ...notInCol, extinct: true })).toEqual(["list_col_none", "list_extinct"]);
     // A species of no such list: none.
     expect(listKeysOf({ category: "LC" })).toEqual([]);
     expect(listKeysOf({ category: "NE", col_id: "C9" })).toEqual([]);
   });
 
-  it("flags none of MDD's taxonomy: a match, no match, a species split from an assessed one", () => {
+  it("flags none of MDD's taxonomy: a match, no match", () => {
     expect(isFlagged(assessed)).toBe(false);
     expect(isFlagged(unmatched)).toBe(false);
-    expect(isFlagged(split)).toBe(false);
-    expect(keysOf(split)).not.toContain("ne_candidate");
     // A CoL candidate still is.
     expect(isFlagged({ category: "NE", may_be_assessed: ["Ailurus fulgens"] })).toBe(true);
   });
@@ -145,24 +141,24 @@ describe("the described-list match (lib/list-match.ts)", () => {
   });
 
   it("applies each card's selection: alternatives within a card, both cards together", () => {
-    expect(matchesMatchFilter(assessed, new Set(["mdd_mdd_synonym", "mdd_genus"]))).toBe(true);
-    expect(matchesMatchFilter(plain, new Set(["mdd_mdd_synonym"]))).toBe(false);
-    expect(matchesMatchFilter(assessed, new Set(["same", "mdd_mdd_synonym"]))).toBe(true);
-    expect(matchesMatchFilter(doubted, new Set(["same", "mdd_same"]))).toBe(false);
-    expect(matchesMatchFilter(doubted, new Set(["renamed", "lumped", "mdd_same"]))).toBe(true);
+    expect(matchesMatchFilter(assessed, new Set(["list_synonym", "list_genus"]))).toBe(true);
+    expect(matchesMatchFilter(plain, new Set(["list_synonym"]))).toBe(false);
+    expect(matchesMatchFilter(assessed, new Set(["same", "list_synonym"]))).toBe(true);
+    expect(matchesMatchFilter(doubted, new Set(["same", "list_same"]))).toBe(false);
+    expect(matchesMatchFilter(doubted, new Set(["renamed", "lumped", "list_same"]))).toBe(true);
   });
 
   it("counts each card over the species the other card's selection keeps", () => {
     const t = newMatchTally();
     for (const s of [assessed, plain, doubted, unmatched]) tallyMatch(t, s, new Set(["renamed"]));
     // The MDD card: only the renamed species. The CoL card: all, its own selection skipped.
-    expect(t.counts.mdd_same).toBe(1);
-    expect(t.counts.mdd_mdd_synonym).toBeUndefined();
+    expect(t.counts.list_same).toBe(1);
+    expect(t.counts.list_synonym).toBeUndefined();
     expect(t.counts.same).toBe(3);
   });
 
   it("reads an MDD key from a link", () => {
-    expect([...parseParams("match=mdd_genus,same").match!]).toEqual(["mdd_genus", "same"]);
-    expect(matchLabel("mdd_col_none")).toBe("Not in CoL");
+    expect([...parseParams("match=list_genus,same").match!]).toEqual(["list_genus", "same"]);
+    expect(matchLabel("list_col_none")).toBe("Not in CoL");
   });
 });

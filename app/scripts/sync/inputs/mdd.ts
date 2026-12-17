@@ -19,6 +19,8 @@ export interface MddInputs {
   doi: string;
   species: string;
   synonyms: string;
+  /** Species the release has (its species file's name says so): the build stops on any other count. */
+  expectedSpecies?: number;
 }
 
 const fileUrl = (record: string, file: string) => `https://zenodo.org/api/records/${record}/files/${encodeURIComponent(file)}/content`;
@@ -34,5 +36,5 @@ export async function ensureMddInputs(): Promise<MddInputs | null> {
       if (fs.statSync(path.join(d, as)).size === 0) throw new Error(`mdd: ${file} downloaded empty`);
     }
   });
-  return { version: mdd.version, doi: mdd.doi, species: path.join(dir, "species.csv"), synonyms: path.join(dir, "synonyms.csv") };
+  return { version: mdd.version, doi: mdd.doi, species: path.join(dir, "species.csv"), synonyms: path.join(dir, "synonyms.csv"), expectedSpecies: mdd.species };
 }

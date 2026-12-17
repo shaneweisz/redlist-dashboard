@@ -20,11 +20,13 @@
  *     spelling (before MDD's synonyms, which may name a population CoL holds
  *     apart: Tragelaphus imberbis's australis), MDD synonym, different genus.
  *     Each CoL species goes to one MDD species, the earliest step's.
- *   - An unassessed MDD species whose CoL species an assessment counts whole
- *     takes no CoL species: its records are that assessment's, and would count
- *     twice. Its doubt names the assessment.
+ *   - An unassessed MDD species on a CoL species an assessment counts whole:
+ *     on the assessment's own CoL species ('is') it takes none (its records are
+ *     the assessment's, and would count twice); on one the assessment counts
+ *     as split into it, it keeps that species (the group's record totals leave
+ *     its records out).
  *
- * Checks: every MDD species has a name; none awaits a first assessment under
+ * Checks: the release's species count; every MDD species has a name; none awaits a first assessment under
  * an assessed species' name or its spelling; the assessments no MDD species
  * matches are counted and written for review, with the MDD species whose CoL
  * match and their assessment's CoL link lead to different CoL species (not
@@ -87,17 +89,21 @@ export async function buildMdd(
   await conn.run(`CREATE TEMP TABLE mdd_names AS
     SELECT DISTINCT m.mdd_id, n.name FROM (
       SELECT replace(MDD_species, '_', ' ') AS sp, MDD_genus || ' ' || MDD_specificEpithet AS name
-      FROM read_csv(${lit(mdd.synonyms)}, all_varchar = true, ignore_errors = true)
+      FROM read_csv(${lit(mdd.synonyms)}, all_varchar = true)
       WHERE ${na("MDD_subspecificEpithet")} IS NULL AND ${na("MDD_specificEpithet")} IS NOT NULL AND ${na("MDD_genus")} IS NOT NULL
       UNION
       -- An old original combination may capitalise its epithet ("Oxymycterus Roberti"): today's spelling has it lowercase.
       SELECT replace(MDD_species, '_', ' '), split_part(c, ' ', 1) || ' ' || lower(split_part(c, ' ', 2))
       FROM (SELECT *, ${cleanCombination("MDD_original_combination")} AS c
-            FROM read_csv(${lit(mdd.synonyms)}, all_varchar = true, ignore_errors = true))
+            FROM read_csv(${lit(mdd.synonyms)}, all_varchar = true))
       WHERE len(string_split(c, ' ')) = 2
     ) n JOIN mdd m ON m.name = n.sp WHERE n.name <> n.sp`);
-  const [{ nameless }] = await rows<{ nameless: number }>(conn, `SELECT count(*)::INTEGER AS nameless FROM mdd WHERE name IS NULL OR name = ''`);
+  const [{ nameless, total }] = await rows<{ nameless: number; total: number }>(conn,
+    `SELECT count(*) FILTER (name IS NULL OR name = '')::INTEGER AS nameless, count(*)::INTEGER AS total FROM mdd`);
   if (nameless > 0) throw new Error(`list-species: ${nameless} MDD species have no name`);
+  // The release says how many species it has: a short or padded read is caught here.
+  const expected = mdd.expectedSpecies;
+  if (expected != null && total !== expected) throw new Error(`list-species: read ${total} MDD species, the release has ${expected}`);
   // Each name's spelling key (name-rules.ts, as the CoL link uses): darwini and darwinii, vetulus and vetula, are one name.
   // And the same species under another genus: its epithet's key with its first author and year (authorKey).
   const names = await rows<{ name: string; authorship: string | null }>(conn,
@@ -140,8 +146,11 @@ export async function buildMdd(
       WHERE r.sis NOT IN (SELECT sis FROM s1 UNION ALL SELECT sis FROM s1b UNION ALL SELECT sis FROM s2 UNION ALL SELECT sis FROM s3 UNION ALL SELECT sis FROM s3b)
       GROUP BY r.sis HAVING count(DISTINCT m.mdd_id) = 1)
     SELECT * FROM s1 UNION ALL SELECT * FROM s1b UNION ALL SELECT * FROM s2 UNION ALL SELECT * FROM s3 UNION ALL SELECT * FROM s3b UNION ALL SELECT * FROM s4`);
-  // The assessment that counts each MDD species, where MDD lumps several: the one
-  // matched most directly (same name, spelling variant, the same epithet), then the lowest SIS id.
+  // One assessment for each MDD species' own row (it is assessed, and how it was
+  // matched): where MDD lumps several, the one matched most directly (same name,
+  // spelling variant, the same epithet), then the lowest SIS id. Only the row's
+  // plumbing: # Described doesn't pick one of a lump (dbt lists/assessed.sql), and
+  // nothing shows it as the one counted.
   await conn.run(`CREATE TEMP TABLE mdd_counts AS
     SELECT x.mdd_id, first(x.sis ORDER BY CASE WHEN x.how = 'same name' THEN 0 WHEN x.how = 'spelling variant' THEN 1
                                                 WHEN split_part(kr.key, ' ', 2) = split_part(km.key, ' ', 2) THEN 2 ELSE 3 END, x.sis) AS sis
@@ -173,26 +182,23 @@ export async function buildMdd(
       QUALIFY count(*) OVER (PARTITION BY col_id) = 1`);
   }
   // The CoL species an assessment counts whole, by relation: an unassessed MDD
-  // species on one it counts as split into it is split from that assessment
-  // (it keeps its own records; the group's record totals leave them out,
-  // precomputed/summaries.ts); one on the assessment's own CoL species ('is')
-  // is a doubtful match, and keeps no CoL species.
+  // species on one it counts as split into it keeps it (its own records; the
+  // group's record totals leave them out, precomputed/summaries.ts); one on the
+  // assessment's own CoL species ('is') is a doubtful match, and keeps no CoL species.
   await conn.run(`CREATE TEMP TABLE counted_whole AS
     SELECT l.col_species_id AS col_id,
-           string_agg(DISTINCT r.name, ';' ORDER BY r.name) FILTER (l.relation = 'split into') AS split_into_by,
            bool_or(l.relation = 'is') AS is_assessed
     FROM ${parquet(files.link)} l JOIN rl r ON r.sis = l.sis_taxon_id
     WHERE l.relation IN ('is', 'split into') AND l.col_species_id IS NOT NULL GROUP BY 1`);
-  // MDD's synonyms as names, with where MDD places each today: for split_from and list_note.
+  // MDD's synonyms as names, with where MDD places each today: for list_note.
   await conn.run(`CREATE TEMP TABLE mdd_syn AS
     SELECT replace(MDD_species, '_', ' ') AS sp, MDD_validity AS validity, MDD_genus AS genus, ${na("MDD_subspecificEpithet")} AS ssp,
            string_split(${cleanCombination("MDD_original_combination")}, ' ') AS c
-    FROM read_csv(${lit(mdd.synonyms)}, all_varchar = true, ignore_errors = true)`);
+    FROM read_csv(${lit(mdd.synonyms)}, all_varchar = true)`);
   await conn.run(`CREATE TEMP TABLE mdd_rows AS
     WITH r AS (
-      SELECT m.*, a.sis, a.how AS redlist_match, a.n_assessments, a.col_is, sp.split_from, mc.how AS col_how,
-             CASE WHEN a.sis IS NULL AND cw.is_assessed THEN NULL ELSE mc.col_id END AS col_id,
-             CASE WHEN a.sis IS NULL AND NOT cw.is_assessed THEN cw.split_into_by END AS split_into_by
+      SELECT m.*, a.sis, a.how AS redlist_match, a.n_assessments, a.col_is, mc.how AS col_how,
+             CASE WHEN a.sis IS NULL AND cw.is_assessed THEN NULL ELSE mc.col_id END AS col_id
       FROM mdd m
       LEFT JOIN mdd_col mc USING (mdd_id)
       LEFT JOIN counted_whole cw ON cw.col_id = mc.col_id
@@ -200,25 +206,11 @@ export async function buildMdd(
       LEFT JOIN (SELECT x.mdd_id, x.sis, x.how, n.n_assessments, r.col_is
                  FROM rl_mdd x JOIN mdd_counts USING (mdd_id, sis) JOIN rl r USING (sis)
                  JOIN (SELECT mdd_id, count(*) AS n_assessments FROM rl_mdd GROUP BY 1) n USING (mdd_id)) a USING (mdd_id)
-      -- MDD splits what the Red List lumps: an unassessed MDD species named among the synonyms of an assessment matched by name.
-      LEFT JOIN (SELECT r.mdd_id, string_agg(DISTINCT r.name, ';' ORDER BY r.name) AS split_from
-                 FROM (SELECT m2.mdd_id, r.name
-                       FROM (SELECT r.sis, r.name, unnest(r.synonyms).name AS syn FROM rl r
-                             WHERE r.sis IN (SELECT sis FROM rl_mdd WHERE how IN ('same name', 'spelling variant'))) r
-                       JOIN mdd m2 ON m2.name = regexp_replace(trim(r.syn), '\\s+', ' ', 'g')
-                       UNION
-                       -- MDD's own word: it was described as a subspecies of an assessed species (Tonatia saurophila bakeri).
-                       SELECT m2.mdd_id, r.name FROM mdd_syn s
-                       JOIN ${rlMdd} r ON len(s.c) = 3 AND s.c[1] || ' ' || lower(s.c[2]) = r.name AND s.validity = 'species'
-                       JOIN mdd m2 ON m2.name = s.sp) r
-                 GROUP BY 1) sp USING (mdd_id)
     )
     SELECT 'mdd' AS list, m.mdd_id AS list_id,
            CASE WHEN m.col_id IS NOT NULL THEN 'col-' || m.col_id ELSE 'mdd-' || m.mdd_id END AS row_key,
            m.col_id, CASE WHEN m.col_id IS NOT NULL THEN m.col_how END AS col_match,
            m.sis AS sis_taxon_id, m.redlist_match, m.n_assessments,
-           CASE WHEN m.sis IS NULL THEN nullif(array_to_string(list_sort(list_distinct(list_filter(
-             string_split(coalesce(m.split_from, ''), ';') || string_split(coalesce(m.split_into_by, ''), ';'), x -> x <> ''))), ';'), '') END AS split_from,
            m.name AS scientific_name, m.authorship, m.described_year,
            'animalia' AS kingdom, 'chordata' AS phylum, 'mammalia' AS class_name, m.order_name, m.family, m.genus,
            m.extinct, t.systems, ${lit(groups[0])} AS taxon_group,
@@ -242,12 +234,12 @@ export async function buildMdd(
       SELECT replace(MDD_species, '_', ' ') AS sp, ${na("MDD_normalized_original_combination")} AS name,
              CASE WHEN ${na("MDD_author")} IS NULL THEN NULL ELSE MDD_author || coalesce(', ' || ${na("MDD_year")}, '') END AS authorship,
              TRY_CAST(${na("MDD_year")} AS INTEGER) AS year, MDD_validity AS validity
-      FROM read_csv(${lit(mdd.synonyms)}, all_varchar = true, ignore_errors = true)) s
+      FROM read_csv(${lit(mdd.synonyms)}, all_varchar = true)) s
     JOIN mdd m ON m.name = s.sp
     WHERE s.name IS NOT NULL AND (s.validity = 'synonym' OR (s.validity = 'species' AND s.name <> s.sp))`);
-  // Every assessment an MDD species matches (several may match one), and whether it is the one that counts it.
+  // Every assessment an MDD species matches (several may match one: a lump, none of them picked).
   matches.push(`SELECT x.sis AS sis_taxon_id, 'mdd' AS list, m.list_id, m.scientific_name AS list_name, m.authorship AS list_authorship,
-      x.how AS list_match, x.sis = m.sis_taxon_id AS list_counts,
+      x.how AS list_match,
       NULL::VARCHAR AS list_note, NULL::VARCHAR AS list_related, NULL::VARCHAR AS list_related_ids
     FROM rl_mdd x JOIN mdd_rows m ON m.list_id = x.mdd_id`);
   // An assessment no MDD species matches: what MDD makes of its name, for a reader
@@ -266,7 +258,7 @@ export async function buildMdd(
       SELECT u.sis, 3, 'nomen dubium', NULL, NULL FROM u JOIN mdd_syn s ON len(s.c) = 2 AND s.c[1] = u.g AND lower(s.c[2]) = u.e AND s.validity = 'nomen_dubium')),
     best AS (SELECT sis, min(rank) AS rank FROM notes GROUP BY 1)
     SELECT u.sis AS sis_taxon_id, 'mdd' AS list, NULL::VARCHAR AS list_id, NULL::VARCHAR AS list_name, NULL::VARCHAR AS list_authorship,
-           'no match' AS list_match, NULL::BOOLEAN AS list_counts, any_value(n.note) AS list_note,
+           'no match' AS list_match, any_value(n.note) AS list_note,
            string_agg(n.sp, ';' ORDER BY n.sp) AS list_related, string_agg(n.id::VARCHAR, ';' ORDER BY n.sp) AS list_related_ids
     FROM u LEFT JOIN best b USING (sis) LEFT JOIN notes n ON n.sis = u.sis AND n.rank = b.rank GROUP BY u.sis)`);
 
