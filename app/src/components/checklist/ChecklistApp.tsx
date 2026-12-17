@@ -561,6 +561,9 @@ function ChecklistPage({
   // off a day gone by from memory or notes. Not kept: the list opens ticking for
   // today again, so a day chosen once isn't left on by mistake.
   const [seenOn, setSeenOn] = useState<string | null>(null);
+  // The date box, once "change" is tapped: kept out of the way until it's wanted.
+  const [pickingDay, setPickingDay] = useState(false);
+  const dayRef = useRef<HTMLInputElement>(null);
   const [today] = useState(() => dayInput(Date.now()));
   useEffect(() => {
     if (!undo) return;
@@ -969,34 +972,59 @@ function ChecklistPage({
             style={{ width: total ? `${(seenCounted / total) * 100}%` : 0 }}
           />
         </div>
-        {!shared && (
-          <div
-            className={`mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] ${
-              seenOn ? "-mx-2 rounded-lg bg-amber-50 px-2 py-1 text-amber-900 dark:bg-amber-950 dark:text-amber-200" : "text-zinc-500 dark:text-zinc-400"
-            }`}
-          >
-            <label className="flex items-center gap-1.5">
-              {seenOn ? "Ticking for" : "Seen on"}
-              <input
-                type="date"
-                value={seenOn ?? today}
-                max={today}
-                onChange={(e) => setSeenOn(e.target.value && e.target.value < today ? e.target.value : null)}
-                className="rounded-md border border-zinc-200 bg-transparent px-1 py-0.5 text-[12px] tabular-nums text-zinc-700 dark:border-zinc-700 dark:text-zinc-200"
-              />
-            </label>
-            {seenOn ? (
+        {!shared &&
+          (seenOn || pickingDay ? (
+            <div
+              className={`mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] ${
+                seenOn ? "-mx-2 rounded-lg bg-amber-50 px-2 py-1 text-amber-900 dark:bg-amber-950 dark:text-amber-200" : "text-zinc-500 dark:text-zinc-400"
+              }`}
+            >
+              <label className="flex items-center gap-1.5">
+                Ticking for
+                <input
+                  ref={dayRef}
+                  type="date"
+                  value={seenOn ?? today}
+                  max={today}
+                  onChange={(e) => setSeenOn(e.target.value && e.target.value < today ? e.target.value : null)}
+                  className="rounded-md border border-zinc-200 bg-transparent px-1 py-0.5 text-[12px] tabular-nums text-zinc-700 dark:border-zinc-700 dark:text-zinc-200"
+                />
+              </label>
               <button
-                onClick={() => setSeenOn(null)}
-                className="ml-auto rounded-full px-2 py-0.5 font-medium text-amber-900 hover:bg-amber-100 dark:text-amber-200 dark:hover:bg-amber-900"
+                onClick={() => {
+                  setSeenOn(null);
+                  setPickingDay(false);
+                }}
+                className={`ml-auto rounded-full px-2 py-0.5 font-medium ${
+                  seenOn
+                    ? "text-amber-900 hover:bg-amber-100 dark:text-amber-200 dark:hover:bg-amber-900"
+                    : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                }`}
               >
-                Back to today
+                {seenOn ? "Back to today" : "Cancel"}
               </button>
-            ) : (
-              <span className="text-zinc-400 dark:text-zinc-500">· change it for a day gone by</span>
-            )}
-          </div>
-        )}
+            </div>
+          ) : (
+            <p className="mt-2 text-[12px] text-zinc-500 dark:text-zinc-400">
+              Ticking for today ·{" "}
+              <button
+                onClick={() => {
+                  flushSync(() => setPickingDay(true));
+                  dayRef.current?.focus();
+                  try {
+                    // The calendar straight away, where the browser will open it.
+                    dayRef.current?.showPicker?.();
+                  } catch {
+                    // Not allowed here: the box is there to tap.
+                  }
+                }}
+                aria-label="Change the day new ticks are dated"
+                className="font-medium text-emerald-700 hover:underline dark:text-emerald-400"
+              >
+                change
+              </button>
+            </p>
+          ))}
       </div>
 
       {/* Find, filter, order — none of which applies while the order itself is being edited. */}
