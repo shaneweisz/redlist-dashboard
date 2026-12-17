@@ -33,8 +33,8 @@ const SPECIES_LISTS_SYNC = fs.readFileSync(path.join(process.cwd(), "latest-sync
 function dataVersions(): string {
   try {
     const s = JSON.parse(fs.readFileSync(path.join(process.cwd(), "data", "sync", "sync.json"), "utf-8"));
-    return JSON.stringify({ redlist: s.redlist?.database, gbifSnapshot: s.gbif?.snapshot, col: s.col?.xr?.alias,
-      openalex: s.literature?.openalex, bhl: s.literature?.bhl });
+    return JSON.stringify({ redlist: s.redlist?.database, gbifSnapshot: s.gbif?.snapshot, gbifCitation: s.gbif?.citation,
+      col: s.col?.xr?.alias, colDoi: s.col?.xr?.doi, openalex: s.literature?.openalex, bhl: s.literature?.bhl });
   } catch {
     return "{}";
   }

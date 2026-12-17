@@ -180,7 +180,22 @@ export default function RedListPage() {
           >
             GBIF
           </a>
-          {DATA_VERSIONS.gbifSnapshot ? ` (snapshot of ${DATA_VERSIONS.gbifSnapshot}),` : ","}{" "}
+          {DATA_VERSIONS.gbifSnapshot ? (
+            <>
+              {" (snapshot of "}
+              {DATA_VERSIONS.gbifDoi ? (
+                <a
+                  href={`https://doi.org/${DATA_VERSIONS.gbifDoi}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline hover:text-zinc-600 dark:hover:text-zinc-300"
+                >
+                  {DATA_VERSIONS.gbifSnapshot}
+                </a>
+              ) : DATA_VERSIONS.gbifSnapshot}
+              {"),"}
+            </>
+          ) : ","}{" "}
           <a
             href="https://www.inaturalist.org"
             target="_blank"
@@ -225,7 +240,22 @@ export default function RedListPage() {
           >
             Catalogue of Life
           </a>
-          {DATA_VERSIONS.col ? ` (${DATA_VERSIONS.col})` : ""}{" "}data. This is a free, non-commercial research tool; commercial users should obtain IUCN Red List data via{" "}
+          {DATA_VERSIONS.col ? (
+            <>
+              {" ("}
+              {DATA_VERSIONS.colDoi ? (
+                <a
+                  href={`https://doi.org/${DATA_VERSIONS.colDoi}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline hover:text-zinc-600 dark:hover:text-zinc-300"
+                >
+                  {DATA_VERSIONS.col}
+                </a>
+              ) : DATA_VERSIONS.col}
+              {")"}
+            </>
+          ) : ""}{" "}data. This is a free, non-commercial research tool; commercial users should obtain IUCN Red List data via{" "}
           <a
             href="https://www.ibat-alliance.org/"
             target="_blank"
@@ -237,6 +267,13 @@ export default function RedListPage() {
           . Any errors in aggregation or presentation are my own. Please verify against the primary sources before use, and do get in touch if you notice any issues.
         </p>
         <p className="text-center text-xs text-zinc-400 dark:text-zinc-500 mt-4">
+          <Link
+            href="/cite"
+            className="underline hover:text-zinc-600 dark:hover:text-zinc-300"
+          >
+            How to cite
+          </Link>
+          {" · "}
           <Link
             href="/privacy"
             className="underline hover:text-zinc-600 dark:hover:text-zinc-300"

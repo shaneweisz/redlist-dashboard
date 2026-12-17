@@ -280,4 +280,4 @@ Contributor conventions (PR descriptions, UI verification, worktrees, screenshot
 
 The code is released under the [MIT License](LICENSE). The license covers this repository's code only, not the data the dashboard shows: Red List data remains under the [IUCN Red List Terms of Use](https://www.iucnredlist.org/terms/terms-of-use), and GBIF, Catalogue of Life and other source data remain under their own licenses.
 
-To cite the dashboard, use GitHub's "Cite this repository" button (from [CITATION.cff](CITATION.cff)).
+To cite the dashboard, see its [How to cite](https://dashforlife.org/cite) page (`app/src/app/cite/`), which names the data sync and gives the IUCN, GBIF and Catalogue of Life citations for the releases it serves; GitHub's "Cite this repository" button reads [CITATION.cff](CITATION.cff).
