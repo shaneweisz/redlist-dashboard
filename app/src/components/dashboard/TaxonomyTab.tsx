@@ -22,9 +22,9 @@ import type { SourceSpecies, SourceSynonym } from "@/lib/data/species-duckdb";
  *   First the labels: how the sources' names relate (⚑ for a doubt, each
  *   explained on hover). Then a section per source: Red List, the group's own
  *   list where it has one (MDD), Catalogue of Life. Closed, each is one line,
- *   the name it holds the species under (linked to the source) and what
- *   opening it shows; its date on hover. Open, everything from that source:
- *   the name's authorship and synonyms (a synonym only means something under
+ *   the name it holds the species under (linked to the source) with its
+ *   authorship, and what opening it shows; its date on hover. Open, everything
+ *   from that source: the name's synonyms (a synonym only means something under
  *   the species a source accepts), the Red List's taxonomic notes, CoL's GBIF
  *   records counted, by name, and the related CoL names that aren't counted.
  *   All start closed, and close again on stepping to another species.
@@ -156,10 +156,11 @@ const synonymCount = (n: number) => n ? `${n} synonym${n === 1 ? "" : "s"}` : nu
 const nameLinks = (names: string[]) => names.map((n, i) => (
   <span key={n}>{i > 0 ? ", " : ""}<SpeciesNameLink name={n} className={LINK} /></span>));
 
-/** A name with its authorship, lighting up with its namesakes, linked when there's somewhere to go. */
+/** A name with its authorship, lighting up with its namesakes, linked (the name, not its authorship) when there's somewhere to go. */
 function Name({ name, authorship, href, h }: { name: string; authorship?: string | null; href?: string | null; h: Hover }) {
-  const body = <><i>{name}</i>{authorship ? <span className={MUTED}> {authorship}</span> : null}</>;
-  return <span {...hoverProps(h, name)}>{href ? <a className={LINK} href={href} target="_blank" rel="noopener noreferrer">{body}</a> : body}</span>;
+  const body = <i>{name}</i>;
+  return <span {...hoverProps(h, name)}>{href ? <a className={LINK} href={href} target="_blank" rel="noopener noreferrer">{body}</a> : body}
+    {authorship ? <span className={MUTED}> {authorship}</span> : null}</span>;
 }
 
 /**
@@ -221,7 +222,7 @@ function colLabels(s: Species): Label[] {
   return keys.map((k) => ({ key: `col-${k}`, flag: k.startsWith("f_"), hint: matchHint(k) ?? undefined, body: matchLabel(k) }));
 }
 
-/** The Red List's section: the assessed name; open, its authority, synonyms and taxonomic notes. */
+/** The Red List's section: the assessed name and its authority; open, its synonyms and taxonomic notes. */
 function RedListSection({ s, tax, h, open, onToggle }: { s: Species; tax: Tax | null; h: Hover; open: boolean; onToggle: () => void }) {
   if (s.category === "NE") return <Section source="Red List" head={<span className={MUTED}>Not Evaluated</span>} open={false} onToggle={onToggle} />;
   const url = s.sis_taxon_id ? `https://www.iucnredlist.org/species/${s.sis_taxon_id}${s.assessment_id ? `/${s.assessment_id}` : ""}` : null;
@@ -230,13 +231,13 @@ function RedListSection({ s, tax, h, open, onToggle }: { s: Species; tax: Tax | 
   const when = monthYear(s.assessment_date);
   return (
     <Section source="Red List" date={when && `Assessed ${when} (Red List ${REDLIST_RELEASE}): the assessment this name, its synonyms and notes are from`}
-      head={<Name name={s.scientific_name} href={url} h={h} />}
+      head={<Name name={s.scientific_name} authorship={tax?.redlist_authority} href={url} h={h} />}
       summary={tax?.failed ? "couldn't load" : summaryOf([synonymCount(synonyms.length), notes && "notes"])}
       open={open} onToggle={onToggle}>
       {tax === null ? <span className={MUTED}>Loading…</span>
         : tax.failed ? <span className={MUTED}>Couldn&apos;t load the synonyms and notes; reopen to try again.</span>
         : <>
-            <SpeciesDetailLine name={s.scientific_name} authorship={tax.redlist_authority} synonyms={synonyms} h={h} />
+            <SpeciesDetailLine name={s.scientific_name} synonyms={synonyms} hideName h={h} />
             {notes && <Part title="Taxonomic notes"><Notes text={notes} /></Part>}
           </>}
     </Section>
@@ -246,7 +247,7 @@ function RedListSection({ s, tax, h, open, onToggle }: { s: Species; tax: Tax | 
 /**
  * The Mammal Diversity Database's section: for a mammal awaiting assessment,
  * its own record; for an assessed one, the MDD species its assessment
- * matches, or what MDD makes of the name. Open, its authorship and synonyms.
+ * matches (with its authorship), or what MDD makes of the name. Open, its synonyms.
  */
 function MddSection({ s, tax, syn, sources, mddId, h, loading, open, onToggle }: {
   s: Species; tax: Tax | null; syn: SynInfo | undefined; sources: Sources; mddId: string | null; h: Hover; loading: boolean;
@@ -257,22 +258,26 @@ function MddSection({ s, tax, syn, sources, mddId, h, loading, open, onToggle }:
   const ne = s.category === "NE";
   const id = ne ? s.list_id : tax?.list_id;
   const nameOf = ne ? s.scientific_name : tax?.list_name;
-  const authorship = ne ? syn?.list_authorship : tax?.list_authorship;
   const href = id ? mddHref(id) : null;
   const sp = sources.state === "done" && mddId ? sources.data.mdd[mddId] : undefined;
+  // The row's own, else the lookup's once it arrives.
+  const authorship = (ne ? syn?.list_authorship : tax?.list_authorship) ?? sp?.authorship;
   const synonyms = sources.state === "failed" ? "failed" : sources.state === "done" && mddId ? sp?.synonyms ?? [] : null;
   // The assessment's name among MDD's synonyms: what matched it, listed first.
   const matched = !ne && s.list_match === "mdd synonym" ? s.scientific_name : null;
   const head = loading ? <span className={MUTED}>Loading…</span>
-    : nameOf ? <Name name={nameOf} href={href} h={h} />
+    : nameOf ? <Name name={nameOf} authorship={authorship} href={href} h={h} />
     : tax?.failed ? <span className={MUTED}>Couldn&apos;t load the MDD record; reopen to try again.</span>
     : <NoMddSpecies note={tax?.list_note} related={(tax?.list_related ?? "").split(";").filter(Boolean)}
         ids={(tax?.list_related_ids ?? "").split(";").filter(Boolean)} />;
   return (
     <Section source={`MDD v${list.version}`} date={`MDD v${list.version}, released ${monthYear(list.issued)}`}
       head={head} summary={synonyms && summaryOf([synonymCount(synonyms.length), sp?.notes && "notes"])} open={open} onToggle={onToggle}>
-      {!loading && nameOf ? <SpeciesDetailLine name={nameOf} authorship={authorship} synonyms={synonyms} matched={matched} h={h} /> : null}
-      {sp?.notes && <Part title="Taxonomic notes"><Notes text={italics(sp.notes)} /></Part>}
+      {/* Nothing to open where MDD holds no species under the name ("Split into …"). */}
+      {(!loading && nameOf) || sp?.notes ? <>
+        {!loading && nameOf ? <SpeciesDetailLine name={nameOf} synonyms={synonyms} matched={matched} hideName h={h} /> : null}
+        {sp?.notes && <Part title="Taxonomic notes"><Notes text={italics(sp.notes)} /></Part>}
+      </> : null}
     </Section>
   );
 }
@@ -301,8 +306,9 @@ function NoMddSpecies({ note, related, ids }: { note?: string | null; related: s
 
 /**
  * Catalogue of Life's section: the species the count is made of (up to three
- * named). Open, each with its authorship and synonyms, the GBIF records
- * counted, by name, and the related CoL names that aren't counted.
+ * named; one with its authorship). Open, their synonyms (each species' under
+ * its name and authorship when there are several), the GBIF records counted,
+ * by name, and the related CoL names that aren't counted.
  */
 function ColSection({ s, records, related, sources, h, loading, open, onToggle }: {
   s: Species; records: NoteRecord[]; related: NoteRecord[]; sources: Sources; h: Hover; loading: boolean;
@@ -328,19 +334,24 @@ function ColSection({ s, records, related, sources, h, loading, open, onToggle }
   const groups = bySpecies(records);
   const total = records.reduce((t, r) => t + (r.records ?? 0), 0);
   const nSyn = got ? groups.reduce((t, g) => t + (got[groupId(g)]?.synonyms.length ?? 0), 0) : 0;
+  const authorshipOf = (g: Group) => g.records.find((r) => r.name === g.species)?.authorship ?? got?.[groupId(g)]?.authorship;
+  // One species: its authority on this line, so the open section needn't repeat its name.
+  const one = groups.length === 1;
   const head = groups.length <= 3
     ? groups.map((g, i) => {
         const own = g.records.find((r) => r.name === g.species);
-        return <span key={g.species}>{i > 0 ? ", " : ""}<span {...hoverProps(h, g.species)}>{own ? cbl(own.id, <i>{g.species}</i>) : <i>{g.species}</i>}</span></span>;
+        const auth = one ? authorshipOf(g) : null;
+        return <span key={g.species}>{i > 0 ? ", " : ""}<span {...hoverProps(h, g.species)}>{own ? cbl(own.id, <i>{g.species}</i>) : <i>{g.species}</i>}
+          {auth ? <span className={MUTED}> {auth}</span> : null}</span></span>;
       })
     : <span className={MUTED}>{groups.length} CoL species</span>;
   return (
     <Section source={source} date={date} head={head} open={open} onToggle={onToggle}
       summary={summaryOf([groups.length > 1 && `${groups.length} species`, synonymCount(nSyn), `${total.toLocaleString()} GBIF records`])}>
       {groups.map((g) => {
-        const own = g.records.find((r) => r.name === g.species);
         const sp = got?.[groupId(g)];
-        return <SpeciesDetailLine key={g.species} name={g.species} authorship={own?.authorship ?? sp?.authorship} synonyms={sources.state === "failed" ? "failed" : got ? sp?.synonyms ?? [] : null} h={h} />;
+        return <SpeciesDetailLine key={g.species} name={g.species} authorship={authorshipOf(g)} hideName={one}
+          synonyms={sources.state === "failed" ? "failed" : got ? sp?.synonyms ?? [] : null} h={h} />;
       })}
       <Part title="GBIF records counted">
         <table className="w-full table-fixed text-sm">
@@ -377,11 +388,13 @@ const SYNONYMS_SHOWN = 6;
 /**
  * A species as a source holds it, in an open section: its name and
  * authorship, and its synonyms listed under it, one a line, oldest first (a
- * long list cut short, with "N more").
+ * long list cut short, with "N more"). The name is left out where the
+ * section's own line already gives it (a section of one species).
  */
-function SpeciesDetailLine({ name, authorship, synonyms: given, matched, h }: {
+function SpeciesDetailLine({ name, authorship, synonyms: given, matched, hideName, h }: {
   /** Null while they load; "failed" when they couldn't be. */
   name: string; authorship?: string | null; synonyms: SourceSynonym[] | null | "failed"; h: Hover;
+  hideName?: boolean;
   /** The assessment's name, where it is one of these synonyms: listed first. */
   matched?: string | null;
 }) {
@@ -395,7 +408,7 @@ function SpeciesDetailLine({ name, authorship, synonyms: given, matched, h }: {
   const shown = cut ? (synonyms ?? []).slice(0, SYNONYMS_SHOWN) : synonyms ?? [];
   return (
     <div>
-      <Name name={name} authorship={authorship} h={h} />
+      {!hideName && <Name name={name} authorship={authorship} h={h} />}
       <div className={`text-xs leading-relaxed ${MUTED}`}>
         {given === "failed" ? "Couldn't load the synonyms; reopen to try again." : synonyms === null ? "Synonyms: loading…" : n === 0 ? "No synonyms" : <>
           {/* A table, so the authorities line up and a long list scans down two columns. */}
