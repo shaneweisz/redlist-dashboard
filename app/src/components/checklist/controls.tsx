@@ -5,6 +5,9 @@
 /** Whether one list's ticks are kept with where they were made (on this device). */
 export const recordKey = (id: string) => `checklist-record-where:${id}`;
 
+/** How one list was last sorted and grouped (on this device), to open as it was left. */
+export const arrangeKey = (id: string) => `checklist-arrange:${id}`;
+
 /** Kept out of render, where the purity lint can't tell a click handler from a render. */
 export const now = () => Date.now();
 
@@ -16,14 +19,25 @@ export const pill = (on = false) =>
       : "border-zinc-300 text-zinc-700 hover:bg-zinc-50 dark:border-zinc-600 dark:text-zinc-200 dark:hover:bg-zinc-800"
   }`;
 
-export function when(at: number): string {
+/**
+ * "Dec 9 08:28"; "Dec 9" for one known to the day alone. The year only when
+ * it isn't this one ("Dec 9, 2025"), or always (`withYear`) for text that's
+ * kept and read later, when "this year" has moved on.
+ */
+export function when(at: number, precision?: "day", withYear = false, thisYear = new Date().getFullYear()): string {
   const d = new Date(at);
-  const time = d.toLocaleTimeString(undefined, {
-    hour: "2-digit",
-    minute: "2-digit",
+  // A day alone is kept as its date's midnight UTC: read in UTC, or west of Greenwich it's the day before.
+  const timeZone = precision === "day" ? "UTC" : undefined;
+  const year = precision === "day" ? d.getUTCFullYear() : d.getFullYear();
+  const date = d.toLocaleDateString(undefined, {
+    day: "numeric",
+    month: "short",
+    ...((withYear || year !== thisYear) && { year: "numeric" }),
+    timeZone,
   });
+  if (precision === "day") return date;
   // Always with the day: a list kept over a trip has sightings from several.
-  return `${d.toLocaleDateString(undefined, { day: "numeric", month: "short" })} ${time}`;
+  return `${date} ${d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}`;
 }
 
 /** Something on its way: a count, or a list. Named for a screen reader when it stands in for one. */

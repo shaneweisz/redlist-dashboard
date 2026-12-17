@@ -2,13 +2,7 @@
 
 /** Editing the sightings: their order, times and places. */
 import { useEffect, useRef, useState } from "react";
-import { displayName, type ChecklistSpecies, type Fix } from "@/lib/checklist/checklist";
-
-/** A time as a datetime-local input holds it: the phone's own clock, to the minute. */
-function localInput(at: number): string {
-  const d = new Date(at - new Date(at).getTimezoneOffset() * 60_000);
-  return d.toISOString().slice(0, 16);
-}
+import { displayName, sightingInput, type ChecklistSpecies, type Fix } from "@/lib/checklist/checklist";
 
 /**
  * "Edit sightings": the sightings, each dragged by its handle to where it belongs —
@@ -29,11 +23,11 @@ export function OrderList({
   onForgetWhere,
 }: {
   rows: ChecklistSpecies[];
-  seenAt: Map<string, { n: number; at: number; where?: Fix }>;
+  seenAt: Map<string, { n: number; at: number; precision?: "day"; where?: Fix }>;
   onMove: (key: string, by: -1 | 1) => void;
   onReorder: (order: string[]) => void;
-  /** Changes when one was seen: a tick made later has the wrong time. */
-  onSetWhen: (key: string, at: number) => void;
+  /** Changes when one was seen (the input's value): a tick made later has the wrong time. */
+  onSetWhen: (key: string, value: string) => void;
   /** Drops where one was ticked: a tick made later, elsewhere, has the wrong place. */
   onForgetWhere: (key: string) => void;
 }) {
@@ -121,12 +115,9 @@ export function OrderList({
                 <input
                   type="datetime-local"
                   aria-label={`When ${name} was seen`}
-                  value={localInput(seen.at)}
-                  max={localInput(openedAt)}
-                  onChange={(e) => {
-                    const at = new Date(e.target.value).getTime();
-                    if (Number.isFinite(at)) onSetWhen(s.key, at);
-                  }}
+                  value={sightingInput(seen)}
+                  max={sightingInput({ at: openedAt })}
+                  onChange={(e) => e.target.value && onSetWhen(s.key, e.target.value)}
                   className="rounded-md border border-zinc-200 bg-transparent px-1 py-0.5 text-[12px] tabular-nums text-zinc-700 dark:border-zinc-700 dark:text-zinc-200"
                 />
                 {seen.where && (

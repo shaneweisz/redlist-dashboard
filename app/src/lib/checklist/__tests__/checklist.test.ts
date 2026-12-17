@@ -12,6 +12,9 @@ import {
   defaultTitle,
   encodeAdded,
   encodeSightings,
+  setSightingTime,
+  dayOnly,
+  sightingInput,
   homeScreenHref,
   isTouched,
   placeFromParams,
@@ -166,6 +169,42 @@ describe("ticking", () => {
     l = toggleSeen(l, "A", 4);
     expect(l.seen.map((s) => s.key)).toEqual(["B", "C"]);
     expect(l.updated).toBe(4);
+  });
+  // Local times on a day, for timed sightings; a day-only one is that date's midnight UTC.
+  const on = (day: string, hm = "12:00") => new Date(`${day}T${hm}`).getTime();
+  it("dates a tick for a day gone by to the day alone, after that day's sightings", () => {
+    let l = toggleSeen(list(), "WREN", 0, { at: on("2026-12-09", "07:45") });
+    l = toggleSeen(l, "ROBIN", 0, { at: on("2026-12-09", "09:00") });
+    l = toggleSeen(l, "TODAY", on("2026-12-17"));
+    l = toggleSeen(l, "AVOCET", on("2026-12-17", "13:00"), dayOnly("2026-12-09"));
+    expect(l.seen.map((s) => s.key)).toEqual(["WREN", "ROBIN", "AVOCET", "TODAY"]);
+    expect(l.seen[2]).toEqual({ key: "AVOCET", at: Date.UTC(2026, 11, 9), precision: "day" });
+    // An earlier day still: before them all. Added species alike.
+    l = addSpecies(l, species("Z", 0), on("2026-12-17", "14:00"), dayOnly("2026-12-01"));
+    expect(l.seen.map((s) => s.key)).toEqual(["Z", "WREN", "ROBIN", "AVOCET", "TODAY"]);
+  });
+  it("puts a tick made now last, whatever times the others carry", () => {
+    // A sighting from a phone whose clock ran ahead, or a link's.
+    const l = toggleSeen(list({ seen: [{ key: "A", at: on("2027-01-05") }] }), "B", on("2026-12-17"));
+    expect(l.seen.map((s) => s.key)).toEqual(["A", "B"]);
+  });
+  it("keeps a day-only sighting to the day while its time stays 00:00, and a timed one timed", () => {
+    const where = { lat: 1, lng: 2, acc: 3 };
+    const l = list({ seen: [{ key: "A", ...dayOnly("2026-12-09"), where }, { key: "B", at: on("2026-12-09", "08:00") }] });
+    // The day moved, the time left alone: still the day alone.
+    let e = setSightingTime(l, "A", "2026-12-08T00:00", 9);
+    expect(e.seen[0]).toEqual({ key: "A", ...dayOnly("2026-12-08"), where });
+    // A time set: timed, where it was ticked kept.
+    e = setSightingTime(e, "A", "2026-12-08T07:30", 9);
+    expect(e.seen[0]).toEqual({ key: "A", at: on("2026-12-08", "07:30"), where });
+    // A timed one set to midnight is midnight, not a day alone.
+    e = setSightingTime(l, "B", "2026-12-09T00:00", 9);
+    expect(e.seen[1]).toEqual({ key: "B", at: on("2026-12-09", "00:00") });
+    expect(setSightingTime(l, "A", "", 9)).toBe(l);
+  });
+  it("shows a day-only sighting in an input as its own date, at 00:00, in any time zone", () => {
+    expect(sightingInput(dayOnly("2026-12-09"))).toBe("2026-12-09T00:00");
+    expect(sightingInput({ at: on("2026-12-09", "07:45") })).toBe("2026-12-09T07:45");
   });
   it("moves a sighting within the order, keeping its time, and stops at the ends", () => {
     const l = list({ seen: [{ key: "A", at: 1 }, { key: "B", at: 2 }, { key: "C", at: 3 }] });

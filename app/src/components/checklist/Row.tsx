@@ -104,7 +104,7 @@ export function Row({
   gbifHref,
 }: {
   s: ChecklistSpecies;
-  seen?: { n: number; at: number };
+  seen?: { n: number; at: number; precision?: "day" };
   added: boolean;
   /** Not recorded in the place itself, only further out: said, under its name. */
   beyond?: string;
@@ -169,7 +169,7 @@ export function Row({
             {s.common && (seen || beyond || (added && !s.records)) && " · "}
             {seen ? (
               <span className="tabular-nums text-emerald-700 dark:text-emerald-400">
-                #{seen.n} · {when(seen.at)}
+                #{seen.n} · {when(seen.at, seen.precision)}
               </span>
             ) : beyond ? (
               beyond

@@ -58,10 +58,60 @@ export interface Sighting {
   /** When it was ticked, ms since the epoch. */
   at: number;
   /**
+   * How much of `at` is known. Absent: the moment it was ticked. "day": ticked
+   * for a day gone by, so the day alone — a time made up from when it was
+   * ticked would read as one that was noted. Its `at` is that date's midnight
+   * UTC, a calendar date and not a moment, so it's the same day wherever a
+   * shared link is opened.
+   */
+  precision?: SightingPrecision;
+  /**
    * Where, when the owner turned location on: kept on this device only —
    * share links carry the key and time, not where someone was standing.
    */
   where?: Fix;
+}
+
+/** How much of a sighting's time is known, short of the moment itself. */
+export type SightingPrecision = "day";
+
+/** A day on this device's calendar, as a date input holds it ("2026-12-09"). */
+export function localDay(at: number): string {
+  const d = new Date(at);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/** A sighting known to the day alone, for a date input's day ("2026-12-09"). */
+export const dayOnly = (day: string): Omit<Sighting, "key"> => ({ at: Date.parse(`${day}T00:00:00Z`), precision: "day" });
+
+/** The day a sighting was on: its date, or for one with a time, the date here. */
+const sightingDay = (s: Pick<Sighting, "at" | "precision">) =>
+  s.precision === "day" ? new Date(s.at).toISOString().slice(0, 10) : localDay(s.at);
+
+/** A sighting as a datetime-local input holds it: one known to the day alone at 00:00. */
+export function sightingInput(s: Pick<Sighting, "at" | "precision">): string {
+  if (s.precision === "day") return `${sightingDay(s)}T00:00`;
+  const d = new Date(s.at);
+  return `${localDay(s.at)}T${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+}
+
+/**
+ * A sighting's time set by hand (Edit sightings), from a datetime-local input's
+ * value. One known to the day alone stays so while its time is left at 00:00,
+ * the day moved or not; a time set makes it timed. One with a time keeps one,
+ * midnight included.
+ */
+export function setSightingTime(list: Checklist, key: string, value: string, now: number): Checklist {
+  const m = value.match(/^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/);
+  if (!m) return list;
+  const seen = list.seen.map((s) => {
+    if (s.key !== key) return s;
+    const { precision: _, ...rest } = s;
+    if (s.precision === "day" && m[2] === "00:00") return { ...rest, ...dayOnly(m[1]) };
+    const at = new Date(`${m[1]}T${m[2]}`).getTime();
+    return Number.isFinite(at) ? { ...rest, at } : s;
+  });
+  return { ...list, seen, updated: now };
 }
 
 /** A position, and how far off it may be. */
@@ -174,6 +224,8 @@ export function checklistHref(place: ChecklistPlace, title?: string | null): str
 // sighting before it, in base 36 — so a day's list costs a few characters a
 // species, not a JSON blob. A step is negative ("-1a") once the order has been
 // edited, since the order is what's kept and each sighting keeps its own time.
+// A sighting known to the day alone ends in `~d` ("<key>.<minutes>~d"): a
+// reader from before that was carried reads the minutes and lets the rest go.
 //
 // `add=` names every species seen: `<key>~<binomial>~<common>~<group>~<category>~<records>`.
 // The recipient's page fetches the expected list afresh, and it needn't hold
@@ -191,7 +243,7 @@ export function encodeSightings(seen: readonly Sighting[]): string {
     .map((s) => {
       const m = Math.round(s.at / MINUTE);
       // Negative when the order was edited to put a later sighting first.
-      const out = `${s.key}.${(m - prev).toString(36)}`;
+      const out = `${s.key}.${(m - prev).toString(36)}${s.precision === "day" ? "~d" : ""}`;
       prev = m;
       return out;
     })
@@ -206,13 +258,14 @@ export function decodeSightings(value: string | null): Sighting[] {
   for (const part of value.split(",")) {
     const dot = part.lastIndexOf(".");
     const key = dot > 0 ? part.slice(0, dot) : part;
-    const delta = dot > 0 ? parseInt(part.slice(dot + 1), 36) : NaN;
+    const [step, mark] = dot > 0 ? part.slice(dot + 1).split("~") : [];
+    const delta = step ? parseInt(step, 36) : NaN;
     // The step counts even for an entry that's dropped: every later time is
     // relative to it.
     prev = Number.isFinite(delta) ? prev + delta : prev;
     if (!key || keys.has(key)) continue;
     keys.add(key);
-    out.push({ key, at: prev * MINUTE });
+    out.push(mark === "d" ? { key, at: prev * MINUTE, precision: "day" } : { key, at: prev * MINUTE });
   }
   return out;
 }
@@ -277,13 +330,13 @@ export function shareHref(origin: string, list: Checklist, withSightings: boolea
  * place, then each species seen, in order, with when, and the link to the
  * list itself last. Only what can be named, as with the link.
  */
-export function checklistText(list: Checklist, link: string, when: (at: number) => string): string {
+export function checklistText(list: Checklist, link: string, when: (at: number, precision?: SightingPrecision) => string): string {
   const known = new Map([...(list.expected ?? []), ...list.added].map((s) => [s.key, s]));
   const seen = list.seen.filter((s) => known.has(s.key));
   const lines = seen.map((x, i) => {
     const s = known.get(x.key)!;
     const name = s.common?.trim() ? `${s.common.trim()} (${s.name})` : s.name;
-    return `${i + 1}. ${name} · ${when(x.at)}`;
+    return `${i + 1}. ${name} · ${when(x.at, x.precision)}`;
   });
   return [`${list.title}: ${seen.length} species seen`, "", ...lines, "", link].join("\n");
 }
@@ -321,11 +374,30 @@ export const isTouched = (list: Checklist) =>
 // ── Ticking ─────────────────────────────────────────────────────────────────
 
 /** Seen ↔ not seen. Unticking drops it from the order; ticking puts it last. */
-export function toggleSeen(list: Checklist, key: string, now: number): Checklist {
-  const seen = list.seen.some((s) => s.key === key)
-    ? list.seen.filter((s) => s.key !== key)
-    : [...list.seen, { key, at: now }];
+/** Ticks or unticks one. A tick is dated now, last; or `dated` (a past day's, say), in its place. */
+export function toggleSeen(list: Checklist, key: string, now: number, dated?: Omit<Sighting, "key">): Checklist {
+  const seen = list.seen.some((s) => s.key === key) ? list.seen.filter((s) => s.key !== key) : withSighting(list.seen, key, now, dated);
   return { ...list, seen, updated: now };
+}
+
+/**
+ * A new sighting in its place in the order. Ticked now, last, whatever times
+ * the others carry. Dated, after every one on an earlier day or earlier the
+ * same day; one known to the day alone after all of its day's — the one
+ * remembered later — so none of theirs are renumbered. Not after today's.
+ */
+function withSighting(seen: readonly Sighting[], key: string, now: number, dated?: Omit<Sighting, "key">): Sighting[] {
+  const s = { key, ...(dated ?? { at: now }) };
+  if (!dated) return [...seen, s];
+  const order = (x: Pick<Sighting, "at" | "precision">) => [sightingDay(x), x.precision === "day" ? Infinity : x.at] as const;
+  const [day, t] = order(s);
+  let i = seen.length;
+  while (i > 0) {
+    const [d, u] = order(seen[i - 1]);
+    if (d < day || (d === day && u <= t)) break;
+    i--;
+  }
+  return [...seen.slice(0, i), s, ...seen.slice(i)];
 }
 
 /** Puts where it was seen on a sighting just made; one that has a place keeps it. */
@@ -415,10 +487,10 @@ export function reorderSightings(list: Checklist, order: string[], now: number):
 }
 
 /** A species that wasn't expected, added and ticked in one go. */
-export function addSpecies(list: Checklist, species: ChecklistSpecies, now: number): Checklist {
+export function addSpecies(list: Checklist, species: ChecklistSpecies, now: number, dated?: Omit<Sighting, "key">): Checklist {
   const known = list.added.some((a) => a.key === species.key) || list.expected?.some((e) => e.key === species.key);
   const added = known ? list.added : [...list.added, species];
-  const seen = list.seen.some((s) => s.key === species.key) ? list.seen : [...list.seen, { key: species.key, at: now }];
+  const seen = list.seen.some((s) => s.key === species.key) ? list.seen : withSighting(list.seen, species.key, now, dated);
   return { ...list, added, seen, updated: now };
 }
 
