@@ -15,11 +15,6 @@
  *   synonyms      the species' synonyms, oldest first: name, authorship,
  *                 ambiguous (CoL's ambiguous synonyms)
  *   notes         a list species': the list's taxonomy notes (MDD's)
- *   col_id, col_name, col_authorship, col_checklist, col_counted_for
- *                 a list species': the CoL species it was matched to, for its
- *                 GBIF records, CoL's source for it, and the assessments that
- *                 count that CoL species' records (';'-joined), so a reader can
- *                 set the list's view beside CoL's where they disagree
  *
  * Decisions:
  *   - A species' own row carries everything; every other CoL usage under a
@@ -38,29 +33,19 @@ WITH lists AS (
   GROUP BY ALL
 ),
 rows AS (SELECT * FROM {{ ref('source_species_rows') }}),
-counted_for AS (
-  SELECT k.col_species_id AS col_id, string_agg(DISTINCT a.scientific_name, ';' ORDER BY a.scientific_name) AS names
-  FROM {{ source('link', 'assessment_link') }} k JOIN {{ ref('assessed') }} a ON a.id = k.sis_taxon_id
-  WHERE k.relation IN ('is', 'split into') AND k.col_species_id IS NOT NULL
-  GROUP BY 1
-),
 list_extra AS (
-  SELECT DISTINCT ls.list AS source, ls.list_id AS id, ls.notes,
-         ls.col_id, t.scientific_name AS col_name, t.authorship AS col_authorship, t.source_id AS col_checklist, cf.names AS col_counted_for
+  SELECT DISTINCT ls.list AS source, ls.list_id AS id, ls.notes
   FROM {{ source('link', 'list_species') }} ls
-  LEFT JOIN {{ source('sources', 'taxa') }} t ON t.col_id = ls.col_id
-  LEFT JOIN counted_for cf ON cf.col_id = ls.col_id
   -- A list matched to the Red List (MDD); the Red List's own rows are the assessments.
   WHERE ls.list IS NOT NULL AND ls.list <> 'redlist' AND ls.list_id IS NOT NULL
 )
 -- A species' own row, with its synonyms; then the rows pointing to it.
-SELECT r.*, l.synonyms,
-       x.notes, x.col_id, x.col_name, x.col_authorship, x.col_checklist, x.col_counted_for
+SELECT r.*, l.synonyms, x.notes
 FROM rows r
 LEFT JOIN lists l ON l.source = r.source AND l.accepted_id = r.id
 LEFT JOIN list_extra x ON x.source = r.source AND x.id = r.id
 WHERE r.id = r.accepted_id
 UNION ALL
-SELECT r.*, NULL, NULL, NULL, NULL, NULL, NULL, NULL
+SELECT r.*, NULL, NULL
 FROM rows r
 WHERE r.id <> r.accepted_id

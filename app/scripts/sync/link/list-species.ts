@@ -19,15 +19,17 @@
  *   col_id          the CoL species it is, for GBIF records and CoL's lineage; NULL when none
  *   col_match       how col_id was found (same name | spelling variant | mdd synonym |
  *                   red list match | different genus), or NULL
- *   sis_taxon_id    the assessment that counts it, or NULL: it awaits a first assessment
+ *   sis_taxon_id    the assessment that counts it, or NULL: it awaits a first assessment.
+ *                   Of several (MDD lumps them), the one matched most directly:
+ *                   same name, then spelling variant, then the same epithet, then
+ *                   the lowest SIS id
  *   redlist_match   how that assessment was found (same name | spelling variant |
  *                   red list synonym | mdd synonym | different genus)
  *   split_from      for an unassessed MDD species, the assessed species whose
  *                   Red List synonym it is, or that MDD says it was described as
  *                   a subspecies of (MDD splits what the Red List lumps)
- *   doubts          "different CoL species": its assessment's CoL link and its
- *                   own lead to different CoL species; or "records counted for
- *                   <assessed>": its CoL species is counted whole by them
+ *   doubts          "records counted for <assessed>": its CoL species is
+ *                   counted whole by them
  *   scientific_name, authorship, described_year, kingdom, phylum, class_name,
  *   order_name, family, genus (lowercase, as taxa), extinct, systems, taxon_group
  *   notes           MDD's taxonomy notes on the species; NULL for the Red List's
@@ -42,8 +44,8 @@
  *   list, list_id, list_name, list_authorship
  *                   the list's species it matches, and its name there
  *   list_match      how (redlist_match's values)
- *   list_doubts     "different CoL species": its own CoL link and the list
- *                   species' CoL match lead to different CoL species
+ *   list_counts     it is the assessment that counts its list species (list_species'
+ *                   sis_taxon_id); FALSE for the others MDD lumps with it
  *   list_note       for an assessment no list species matches (list_match 'no
  *                   match', list_id NULL), what MDD makes of its name: 'subspecies
  *                   of', 'split into' (its subspecies are MDD species), 'nomen dubium'
@@ -57,16 +59,21 @@
  *     and year, in the same family: one author may name the same epithet in
  *     two families in a year). Each after the first only for an assessment the steps before
  *     don't match, and only when it leads to one MDD species.
- *   - MDD → CoL is for GBIF records only, in the same steps (an MDD synonym
- *     for a Red List one, and before different genus: its assessment's CoL
- *     species). Each CoL species goes to one MDD species, the earliest step's.
+ *   - MDD → CoL is for GBIF records only: same name, spelling variant, the CoL
+ *     species of the assessment that counts it where that matched by name or
+ *     spelling (before MDD's synonyms, which may name a population CoL holds
+ *     apart: Tragelaphus imberbis's australis), MDD synonym, different genus.
+ *     Each CoL species goes to one MDD species, the earliest step's.
  *   - An unassessed MDD species whose CoL species an assessment counts whole
  *     takes no CoL species: its records are that assessment's, and would count
  *     twice. Its doubt names the assessment.
  *
  * Checks: every MDD species has a name; none awaits a first assessment under
  * an assessed species' name or its spelling; the assessments no MDD species
- * matches are counted and written, with the doubts, for review.
+ * matches are counted and written for review, with the MDD species whose CoL
+ * match and their assessment's CoL link lead to different CoL species (not
+ * shown in the app: for a lump that is the lump itself, so only a person
+ * reading the list can tell a matching error from it).
  */
 
 import fs from "node:fs";
@@ -84,7 +91,7 @@ const cleanCombination = (col: string) =>
 
 export interface ListSpeciesSummary {
   mdd: { species: number; described: number; assessed: number; withCol: number; byRedlistMatch: Record<string, number>;
-    byColMatch: Record<string, number>; unmatchedAssessments: number; doubts: number } | null;
+    byColMatch: Record<string, number>; unmatchedAssessments: number; colDiffers: number } | null;
   redlist: Record<string, number>;
 }
 
@@ -218,6 +225,14 @@ export async function buildListSpecies(
         WHERE r.sis NOT IN (SELECT sis FROM s1 UNION ALL SELECT sis FROM s1b UNION ALL SELECT sis FROM s2 UNION ALL SELECT sis FROM s3 UNION ALL SELECT sis FROM s3b)
         GROUP BY r.sis HAVING count(DISTINCT m.mdd_id) = 1)
       SELECT * FROM s1 UNION ALL SELECT * FROM s1b UNION ALL SELECT * FROM s2 UNION ALL SELECT * FROM s3 UNION ALL SELECT * FROM s3b UNION ALL SELECT * FROM s4`);
+    // The assessment that counts each MDD species, where MDD lumps several: the one
+    // matched most directly (same name, spelling variant, the same epithet), then the lowest SIS id.
+    await conn.run(`CREATE TEMP TABLE mdd_counts AS
+      SELECT x.mdd_id, first(x.sis ORDER BY CASE WHEN x.how = 'same name' THEN 0 WHEN x.how = 'spelling variant' THEN 1
+                                                  WHEN split_part(kr.key, ' ', 2) = split_part(km.key, ' ', 2) THEN 2 ELSE 3 END, x.sis) AS sis
+      FROM rl_mdd x JOIN rl r USING (sis) JOIN mdd m USING (mdd_id)
+      LEFT JOIN name_keys kr ON kr.name = r.name LEFT JOIN name_keys km ON km.name = m.name
+      GROUP BY 1`);
     // MDD → CoL, step by step: each step for the MDD species no earlier step
     // matched, each giving one CoL species (two candidates in a step, it moves
     // on); a CoL species goes to the earliest step's species, and to no one when
@@ -227,9 +242,9 @@ export async function buildListSpecies(
       ["same name", `SELECT m.mdd_id, c.col_id FROM mdd m JOIN col_acc c ON c.name = m.name AND ${inMdd}`],
       ["spelling variant", `SELECT m.mdd_id, c.col_id FROM mdd m JOIN name_keys km ON km.name = m.name JOIN name_keys kc ON kc.key = km.key
         JOIN col_acc c ON c.name = kc.name AND ${inMdd}`],
-      ["mdd synonym", `SELECT n.mdd_id, c.col_id FROM mdd_names n JOIN col_acc c ON c.name = n.name AND ${inMdd}`],
-      ["red list match", `SELECT x.mdd_id, r.col_is AS col_id FROM rl_mdd x JOIN rl r USING (sis)
+      ["red list match", `SELECT x.mdd_id, r.col_is AS col_id FROM rl_mdd x JOIN mdd_counts USING (mdd_id, sis) JOIN rl r USING (sis)
         WHERE x.how IN ('same name', 'spelling variant') AND r.col_is IS NOT NULL`],
+      ["mdd synonym", `SELECT n.mdd_id, c.col_id FROM mdd_names n JOIN col_acc c ON c.name = n.name AND ${inMdd}`],
       ["different genus", `SELECT m.mdd_id, c.col_id FROM mdd m JOIN name_keys km ON km.name = m.name JOIN name_keys kc ON kc.genus_free = km.genus_free
         JOIN col_acc c ON c.name = kc.name AND ${inMdd} JOIN ${parquet(inputs.taxa)} t ON t.col_id = c.col_id AND lower(t.family) = m.family`],
     ];
@@ -261,10 +276,10 @@ export async function buildListSpecies(
         FROM mdd m
         LEFT JOIN mdd_col mc USING (mdd_id)
         LEFT JOIN counted_whole cw ON cw.col_id = mc.col_id
-        -- Several assessments may count one MDD species: the first by SIS id is named.
-        LEFT JOIN (SELECT x.mdd_id, min(x.sis) AS sis, arg_min(x.how, x.sis) AS how, count(*) AS n_assessments,
-                          arg_min(r.col_is, x.sis) AS col_is
-                   FROM rl_mdd x JOIN rl r USING (sis) GROUP BY 1) a USING (mdd_id)
+        -- Several assessments may match one MDD species: the one that counts it is named.
+        LEFT JOIN (SELECT x.mdd_id, x.sis, x.how, n.n_assessments, r.col_is
+                   FROM rl_mdd x JOIN mdd_counts USING (mdd_id, sis) JOIN rl r USING (sis)
+                   JOIN (SELECT mdd_id, count(*) AS n_assessments FROM rl_mdd GROUP BY 1) n USING (mdd_id)) a USING (mdd_id)
         -- MDD splits what the Red List lumps: an unassessed MDD species named among the synonyms of an assessment matched by name.
         LEFT JOIN (SELECT r.mdd_id, string_agg(DISTINCT r.name, ';' ORDER BY r.name) AS split_from
                    FROM (SELECT m2.mdd_id, r.name
@@ -283,8 +298,7 @@ export async function buildListSpecies(
              m.col_id, CASE WHEN m.col_id IS NOT NULL THEN m.col_how END AS col_match,
              m.sis AS sis_taxon_id, m.redlist_match, m.n_assessments,
              CASE WHEN m.sis IS NULL THEN m.split_from END AS split_from,
-             CASE WHEN m.records_counted_for IS NOT NULL THEN 'records counted for ' || m.records_counted_for
-                  WHEN m.col_is IS NOT NULL AND m.col_id IS NOT NULL AND m.col_is <> m.col_id THEN 'different CoL species' END AS doubts,
+             CASE WHEN m.records_counted_for IS NOT NULL THEN 'records counted for ' || m.records_counted_for END AS doubts,
              m.name AS scientific_name, m.authorship, m.described_year,
              'animalia' AS kingdom, 'chordata' AS phylum, 'mammalia' AS class_name, m.order_name, m.family, m.genus,
              m.extinct, t.systems, ${lit(mddGroups[0])} AS taxon_group,
@@ -311,12 +325,11 @@ export async function buildListSpecies(
         FROM read_csv(${lit(inputs.mdd.synonyms)}, all_varchar = true, ignore_errors = true)) s
       JOIN mdd m ON m.name = s.sp
       WHERE s.name IS NOT NULL AND (s.validity = 'synonym' OR (s.validity = 'species' AND s.name <> s.sp))`);
-    // Every assessment an MDD species matches (several may match one), each with its own doubt.
+    // Every assessment an MDD species matches (several may match one), and whether it is the one that counts it.
     matchUnions.push(`SELECT x.sis AS sis_taxon_id, 'mdd' AS list, m.list_id, m.scientific_name AS list_name, m.authorship AS list_authorship,
-        x.how AS list_match,
-        CASE WHEN r.col_is IS NOT NULL AND m.col_id IS NOT NULL AND r.col_is <> m.col_id THEN 'different CoL species' END AS list_doubts,
+        x.how AS list_match, x.sis = m.sis_taxon_id AS list_counts,
         NULL::VARCHAR AS list_note, NULL::VARCHAR AS list_related, NULL::VARCHAR AS list_related_ids
-      FROM rl_mdd x JOIN rl r USING (sis) JOIN mdd_rows m ON m.list_id = x.mdd_id`);
+      FROM rl_mdd x JOIN mdd_rows m ON m.list_id = x.mdd_id`);
     // An assessment no MDD species matches: what MDD makes of its name, for a reader
     // (it counts for nothing either way). A subspecies of an MDD species (its
     // genus and epithet as one's subspecies), split into MDD species (their
@@ -333,32 +346,37 @@ export async function buildListSpecies(
         SELECT u.sis, 3, 'nomen dubium', NULL, NULL FROM u JOIN mdd_syn s ON len(s.c) = 2 AND s.c[1] = u.g AND lower(s.c[2]) = u.e AND s.validity = 'nomen_dubium')),
       best AS (SELECT sis, min(rank) AS rank FROM notes GROUP BY 1)
       SELECT u.sis AS sis_taxon_id, 'mdd' AS list, NULL::VARCHAR AS list_id, NULL::VARCHAR AS list_name, NULL::VARCHAR AS list_authorship,
-             'no match' AS list_match, NULL::VARCHAR AS list_doubts, any_value(n.note) AS list_note,
+             'no match' AS list_match, NULL::BOOLEAN AS list_counts, any_value(n.note) AS list_note,
              string_agg(n.sp, ';' ORDER BY n.sp) AS list_related, string_agg(n.id::VARCHAR, ';' ORDER BY n.sp) AS list_related_ids
       FROM u LEFT JOIN best b USING (sis) LEFT JOIN notes n ON n.sis = u.sis AND n.rank = b.rank GROUP BY u.sis)`);
 
-    const [s] = await rows<{ species: number; described: number; assessed: number; with_col: number; doubts: number }>(conn,
+    // For review only: an assessment whose CoL link and its MDD species' CoL match lead to different CoL species.
+    const differ = await rows<{ name: string; mdd: string; lumped: boolean }>(conn,
+      `SELECT r.name, m.scientific_name AS mdd, m.n_assessments > 1 AS lumped FROM rl_mdd x JOIN rl r USING (sis) JOIN mdd_rows m ON m.list_id = x.mdd_id
+       WHERE r.col_is IS NOT NULL AND m.col_id IS NOT NULL AND r.col_is <> m.col_id ORDER BY lumped, r.name`);
+    const [s] = await rows<{ species: number; described: number; assessed: number; with_col: number }>(conn,
       `SELECT count(*)::INTEGER AS species, count(*) FILTER (described)::INTEGER AS described,
               count(*) FILTER (described AND sis_taxon_id IS NOT NULL)::INTEGER AS assessed,
-              count(*) FILTER (described AND col_id IS NOT NULL)::INTEGER AS with_col, count(*) FILTER (doubts IS NOT NULL)::INTEGER AS doubts FROM mdd_rows`);
+              count(*) FILTER (described AND col_id IS NOT NULL)::INTEGER AS with_col FROM mdd_rows`);
     const by = async (sql: string) => Object.fromEntries((await rows<{ k: string; n: number }>(conn, sql)).map((r) => [r.k ?? "none", r.n]));
     const unmatched = await rows<{ sis: number; name: string; authority: string | null; category: string }>(conn,
       `SELECT sis::INTEGER AS sis, name, authority, category FROM ${rlMdd} WHERE sis NOT IN (SELECT sis FROM rl_mdd) ORDER BY name`);
     summary.mdd = {
-      species: s.species, described: s.described, assessed: s.assessed, withCol: s.with_col, doubts: s.doubts,
+      species: s.species, described: s.described, assessed: s.assessed, withCol: s.with_col,
+      colDiffers: differ.filter((d) => !d.lumped).length,
       byRedlistMatch: await by(`SELECT how AS k, count(*)::INTEGER AS n FROM rl_mdd GROUP BY 1 ORDER BY 1`),
       byColMatch: await by(`SELECT col_match AS k, count(*)::INTEGER AS n FROM mdd_rows WHERE described GROUP BY 1 ORDER BY 1`),
       unmatchedAssessments: unmatched.length,
     };
-    // For a person to read: the assessments no MDD species matches, and the doubts.
-    const doubted = await rows<{ scientific_name: string; doubts: string }>(conn, `SELECT scientific_name, doubts FROM mdd_rows WHERE doubts IS NOT NULL ORDER BY 1`);
+    // For a person to read: the assessments no MDD species matches, and the CoL disagreements (a lump's own last).
     fs.mkdirSync(path.dirname(out.review), { recursive: true });
     fs.writeFileSync(out.review, [
       `# MDD v${inputs.mdd.version}: assessments no MDD species matches (${unmatched.length})`,
       "sis_taxon_id\tname\tauthority\tcategory",
       ...unmatched.map((u) => `${u.sis}\t${u.name}\t${u.authority ?? ""}\t${u.category}`),
-      "", `# MDD species whose Red List and CoL matches disagree (${doubted.length})`,
-      ...doubted.map((d) => `${d.scientific_name}\t${d.doubts}`), "",
+      "", `# Assessments whose CoL link and their MDD species' CoL match lead to different CoL species (${differ.length}; ${differ.filter((d) => d.lumped).length} of them MDD lumps)`,
+      "assessment\tmdd species\tlumped",
+      ...differ.map((d) => `${d.name}\t${d.mdd}\t${d.lumped ? "lumped" : ""}`), "",
     ].join("\n"));
   }
 
@@ -389,7 +407,7 @@ export async function buildListSpecies(
   await conn.run(`COPY (${unions.length ? unions.join(" UNION ALL BY NAME ") : empty} ORDER BY taxon_group, scientific_name, list_id)
     TO ${lit(output(out.listSpecies))} (FORMAT parquet)`);
   const noMatches = `SELECT NULL::BIGINT AS sis_taxon_id, NULL::VARCHAR AS list, NULL::VARCHAR AS list_id, NULL::VARCHAR AS list_name,
-    NULL::VARCHAR AS list_authorship, NULL::VARCHAR AS list_match, NULL::VARCHAR AS list_doubts,
+    NULL::VARCHAR AS list_authorship, NULL::VARCHAR AS list_match, NULL::BOOLEAN AS list_counts,
     NULL::VARCHAR AS list_note, NULL::VARCHAR AS list_related WHERE FALSE`;
   await conn.run(`COPY (${matchUnions.length ? matchUnions.join(" UNION ALL BY NAME ") : noMatches} ORDER BY sis_taxon_id)
     TO ${lit(output(out.listMatches))} (FORMAT parquet)`);

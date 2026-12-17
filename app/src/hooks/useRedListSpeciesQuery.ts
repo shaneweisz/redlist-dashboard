@@ -90,9 +90,9 @@ export interface RedListSpecies {
   list_note?: string;
   list_related?: string;
   list_related_ids?: string;
-  /** Assessments matched to its list species, itself included, where more than one (MDD lumps them). */
-  list_shared?: number;
-  /** The list species split off it (MDD splits it). */
+  /** The list species it is lumped into, where another assessment counts that species (MDD lumps them): the list's tag. */
+  lumped_into?: string;
+  /** The list species split off it (MDD splits it), for its Taxonomy tab. */
   list_split?: string[];
   /** NE rows of a described list: how its CoL species was found (list-species.ts), for its GBIF records. */
   col_match?: string;

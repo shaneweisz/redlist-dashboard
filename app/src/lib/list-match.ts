@@ -25,13 +25,12 @@ export interface ListMatchFields {
   category?: string | null;
   list?: string;
   list_match?: string;
+  /** An MDD species awaiting assessment whose CoL species an assessment counts whole: "records counted for <assessed>". */
   list_doubts?: string;
   col_id?: string | null;
   col_match?: string;
   may_be_assessed?: string[];
   extinct?: boolean;
-  list_shared?: number;
-  list_split?: string[];
 }
 
 /** An assessed species: how its assessment was matched to an MDD species (link/list-species.ts's steps). */
@@ -60,21 +59,12 @@ export const LIST_NE_CASES: { key: string; match: string | null; label: string; 
   { key: "mdd_col_none", match: null, label: "Not in CoL", hint: "CoL holds no species MDD's can be matched to: no GBIF records are counted." },
 ];
 
-/** Beside the cases: an MDD species split from an assessed one or extinct, and a match whose two links disagree. */
-/** list_doubts for an assessment whose CoL link and its list species' CoL match lead to different CoL species. */
-export const LIST_OTHER_COL = "different CoL species";
-
+/** Beside the cases, for an MDD species awaiting assessment: split from an assessed one, or extinct. */
 export const LIST_SIGNALS: { key: string; label: string; hint: string; flag?: true }[] = [
   { key: "mdd_split_from", label: "Split from an assessed species",
     hint: "MDD holds it as a species apart from an assessed one, of which the Red List lists it as a synonym or it was first described as a subspecies: that assessment may cover it." },
   { key: "mdd_extinct", label: "Extinct after 1500 CE",
     hint: "MDD lists it as extinct after 1500 CE, the Red List's cutoff for Extinct: it awaits an assessment as EX." },
-  { key: "mdd_shares", label: "Shares an MDD species",
-    hint: "MDD holds this and one or more other assessed species as one species. Each MDD species counts once in # Described, so all but one of them aren't counted (\"lumped in MDD\")." },
-  { key: "mdd_split", label: "Split in MDD",
-    hint: "MDD holds more than one species where the Red List assesses this one: it splits it." },
-  { key: "mdd_other_col", label: "MDD and CoL disagree", flag: true,
-    hint: "The assessment's CoL link and its MDD species' CoL match lead to different CoL species: one of the two may be wrong." },
 ];
 
 const ALL = [...LIST_CASES, ...LIST_NE_CASES, ...LIST_SIGNALS];
@@ -96,9 +86,6 @@ export function listKeysOf(s: ListMatchFields): string[] {
   } else if (s.list_match) {
     const c = LIST_CASES.find((x) => x.match === s.list_match)?.key;
     if (c) keys.push(c);
-    if (s.list_doubts === LIST_OTHER_COL) keys.push("mdd_other_col");
-    if ((s.list_shared ?? 0) > 1) keys.push("mdd_shares");
-    if (s.list_split?.length) keys.push("mdd_split");
   }
   return keys;
 }

@@ -46,6 +46,8 @@ beforeAll(async () => {
       ["18", "Tonatia_bakeri", "Williams", "1995", "0", "Chiroptera", "Phyllostomidae", "Tonatia", "0", "0", "NA"],
       ["19", "Tonatia_maresi", "Williams", "1995", "0", "Chiroptera", "Phyllostomidae", "Tonatia", "0", "0", "NA"],
       ["20", "Cebus_albifrons", "Humboldt", "1812", "0", "Primates", "Cebidae", "Cebus", "0", "0", "NA"],
+      ["21", "Sorexa_monticolus", "Merriam", "1890", "0", "Eulipotyphla", "Soricidae", "Sorexa", "0", "0", "NA"],
+      ["22", "Tragus_imberbis", "Blyth", "1869", "1", "Artiodactyla", "Bovidae", "Tragus", "0", "0", "NA"],
     ]));
   fs.writeFileSync(path.join(tmp, "synonyms.csv"), csv(
     ["MDD_species", "MDD_genus", "MDD_specificEpithet", "MDD_subspecificEpithet", "MDD_original_combination", "MDD_validity", "MDD_normalized_original_combination", "MDD_author", "MDD_year"],
@@ -65,6 +67,10 @@ beforeAll(async () => {
       ["Tonatia_bakeri", "Tonatia", "bakeri", "NA", "Tonatia saurophila bakeri", "species", "Tonatia saurophila bakeri", "Williams", "1995"],
       ["Tonatia_maresi", "Tonatia", "maresi", "NA", "Tonatia saurophila maresi", "species", "NA", "NA", "NA"],
       ["Marmosops_incertae_sedis", "Marmosops", "incertae_sedis", "NA", "Marmosops impavidus", "nomen_dubium", "NA", "NA", "NA"],
+      // A lump: MDD files an assessed species under another's, spelt otherwise.
+      ["Sorexa_monticolus", "Sorexa", "neomexicanus", "NA", "Sorexa neomexicanus", "synonym", "NA", "NA", "NA"],
+      // A population CoL holds as a species of its own.
+      ["Tragus_imberbis", "Ammelus", "australis", "NA", "Ammelus australis", "synonym", "NA", "NA", "NA"],
     ]));
 
   // The Red List: a match by each step, a split, an extinct species, one no MDD species is, and a bird.
@@ -88,15 +94,20 @@ beforeAll(async () => {
       (13, 'Mus gamma', 'LC', 'mammals', 'Gray, 2022', 'MAMMALIA', []),
       (14, 'Cebus leucocephalus', 'LC', 'mammals', 'Gray, 1865', 'MAMMALIA', []),
       (15, 'Tonatia saurophila', 'LC', 'mammals', 'Koopman & Williams, 1951', 'MAMMALIA', []),
-      (16, 'Marmosops impavidus', 'LC', 'mammals', '(Tschudi, 1845)', 'MAMMALIA', [])
+      (16, 'Marmosops impavidus', 'LC', 'mammals', '(Tschudi, 1845)', 'MAMMALIA', []),
+      (17, 'Sorexa neomexicanus', 'LC', 'mammals', 'Jackson, 1918', 'MAMMALIA', []),
+      (18, 'Sorexa monticola', 'LC', 'mammals', 'Merriam, 1890', 'MAMMALIA', []),
+      (19, 'Tragus imberbis', 'NT', 'mammals', '(Blyth, 1869)', 'MAMMALIA', [])
     ) t(sis, name, cat, grp, auth, cls, syn)`, "assessments.parquet");
   await copy(`SELECT col_id, name AS scientific_name, 'species' AS rank, 'accepted' AS status, grp AS taxon_group,
       NULL::VARCHAR AS authorship, NULL::INTEGER AS described_year, NULL::VARCHAR AS systems, NULL::VARCHAR AS family
     FROM (VALUES ('C1', 'Panthera leo', 'mammals'), ('C6', 'Ailurus fulgens', 'mammals'), ('C7', 'Ailurus styani', 'mammals'),
-      ('C11', 'Mus unseen', 'mammals'), ('C12', 'Mus darwini', 'mammals'), ('C13', 'Mus beta', 'mammals'), ('B9', 'Strix aluco', 'birds')) t(col_id, name, grp)`, "taxa.parquet");
+      ('C11', 'Mus unseen', 'mammals'), ('C12', 'Mus darwini', 'mammals'), ('C13', 'Mus beta', 'mammals'), ('B9', 'Strix aluco', 'birds'),
+      ('C19', 'Ammelus imberbis', 'mammals'), ('C20', 'Ammelus australis', 'mammals')) t(col_id, name, grp)`, "taxa.parquet");
   // Ailurus fulgens' link counts CoL's Ailurus styani whole too ('split into').
   await copy(`SELECT sis::BIGINT AS sis_taxon_id, role, relation, col AS col_species_id FROM (VALUES
-      (1, 'primary', 'is', 'C1'), (6, 'primary', 'is', 'C6'), (6, 'secondary', 'split into', 'C7'), (9, 'primary', 'is', 'B9')
+      (1, 'primary', 'is', 'C1'), (6, 'primary', 'is', 'C6'), (6, 'secondary', 'split into', 'C7'), (9, 'primary', 'is', 'B9'),
+      (19, 'primary', 'is', 'C19')
     ) t(sis, role, relation, col)`, "link.parquet");
 
   summary = await buildListSpecies(
@@ -116,6 +127,12 @@ beforeAll(async () => {
 afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
 describe("Red List → MDD", () => {
+  it("counts a lump for its most direct match, not the lowest SIS id", () => {
+    expect(rows.get("Sorexa monticolus")).toMatchObject({ sis_taxon_id: BigInt(18), redlist_match: "spelling variant" });
+    expect(matches.get(18)).toMatchObject({ list_name: "Sorexa monticolus", list_counts: true });
+    expect(matches.get(17)).toMatchObject({ list_name: "Sorexa monticolus", list_match: "mdd synonym", list_counts: false });
+  });
+
   it.each([
     ["Panthera leo", 1, "same name"],
     ["Rhinolophus darwinii", 2, "spelling variant"],
@@ -126,9 +143,9 @@ describe("Red List → MDD", () => {
     expect(rows.get(name)).toMatchObject({ sis_taxon_id: BigInt(sis), redlist_match: how, described: true });
   });
 
-  it("writes each assessment's match, with the MDD species' name and its own doubt", () => {
+  it("writes each assessment's match, with the MDD species' name and whether it counts it", () => {
     expect(matches.get(3)).toMatchObject({ list: "mdd", list_id: "3", list_name: "Cebus novus", list_authorship: "Jones, 1901",
-      list_match: "red list synonym", list_doubts: null });
+      list_match: "red list synonym", list_counts: true });
     expect(matches.get(6)).toMatchObject({ list_name: "Ailurus fulgens", list_match: "same name" });
     // One no MDD species is has a row too (list_match 'no match', below); a bird has none.
     expect(matches.get(8)).toMatchObject({ list_match: "no match", list_id: null });
@@ -170,6 +187,11 @@ describe("MDD → CoL", () => {
     // Mus darwinii's spelling variant, Mus darwini, is MDD's own species by name: its MDD synonym finds its CoL species.
     expect(rows.get("Mus darwini")).toMatchObject({ col_id: "C12", col_match: "same name" });
     expect(rows.get("Mus darwinii")).toMatchObject({ col_id: "C13", col_match: "mdd synonym" });
+  });
+
+  it("takes the assessment's CoL species before one of MDD's synonyms", () => {
+    // MDD's Ammelus australis is a population CoL holds as a species: the assessment's link, to the species itself, wins.
+    expect(rows.get("Tragus imberbis")).toMatchObject({ sis_taxon_id: BigInt(19), col_id: "C19", col_match: "red list match" });
   });
 
   it("keeps the CoL species of an unassessed one no assessment counts", () => {

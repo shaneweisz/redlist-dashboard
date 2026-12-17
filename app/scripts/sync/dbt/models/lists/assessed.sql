@@ -57,20 +57,18 @@
  *                            list species is it; NULL for other groups
  *   list_id, list_name, list_authorship
  *                            the list's species it matches (MDD's id and name)
- *   list_doubts              'different CoL species': its CoL link and the list
- *                            species' CoL match disagree
  *   list_note, list_related  for one no list species is: what the list makes of
  *                            its name ('subspecies of' | 'split into' | 'nomen
  *                            dubium') and the list species named (';'-joined),
  *   list_related_ids         and their ids there, in the same order
- *   list_shared              where its list species is matched by more than one
- *                            assessment (MDD lumps them): how many, itself included
  *   list_split               the list species the list splits off it, ';'-joined:
  *                            the ones "split into" names, or the list's species
- *                            split from it (list_species' split_from)
+ *                            split from it (list_species' split_from), for its
+ *                            Taxonomy tab
  *   described_role           how it adds to # Described (species/'s described
- *                            species): 'counts' one (the lowest SIS id of the
- *                            assessments claiming it), 'shares' one another
+ *                            species): 'counts' one (of the assessments claiming
+ *                            it, the one its list says counts it (list_matches'
+ *                            list_counts), else the lowest SIS id), 'shares' one another
  *                            assessment counts, or 'none'. An assessment claims
  *                            the list species it matches (MDD), itself (the Red
  *                            List's list), or the CoL species its link counts whole.
@@ -130,25 +128,22 @@ unlisted AS (
 -- The described species (species/) each assessment counts: its group's list's species it
 -- matches (MDD), itself (the Red List's own list), or the CoL species its link counts whole.
 claims AS (
-  SELECT lm.sis_taxon_id AS sis, s.row_key
+  SELECT lm.sis_taxon_id AS sis, s.row_key, CASE WHEN lm.list_counts THEN 0 ELSE 1 END AS prio
   FROM {{ source('link', 'list_matches') }} lm JOIN {{ ref('species') }} s ON s.list = lm.list AND s.list_id = lm.list_id
   WHERE s.described
   UNION
-  SELECT s.sis_taxon_id, s.row_key FROM {{ ref('species') }} s WHERE s.list = 'redlist' AND s.described
+  SELECT s.sis_taxon_id, s.row_key, 0 FROM {{ ref('species') }} s WHERE s.list = 'redlist' AND s.described
   UNION
-  SELECT l.sis_taxon_id, s.row_key
+  SELECT l.sis_taxon_id, s.row_key, 0
   FROM {{ source('link', 'assessment_link') }} l JOIN {{ ref('species') }} s ON s.list = 'col' AND s.col_id = l.col_species_id
   WHERE l.relation IN ('is', 'split into') AND s.described
 ),
--- One assessment per described species is the one it counts for: the lowest SIS id.
+-- One assessment per described species is the one it counts for: the one its list
+-- says (MDD's most direct match), else the lowest SIS id.
 claim_roles AS (
-  SELECT c.sis, count(*) AS claimed, count(*) FILTER (c.sis = o.owner) AS owned
-  FROM claims c JOIN (SELECT row_key, min(sis) AS owner FROM claims GROUP BY 1) o USING (row_key)
+  SELECT c.sis, count(DISTINCT c.row_key) AS claimed, count(DISTINCT c.row_key) FILTER (c.sis = o.owner) AS owned
+  FROM claims c JOIN (SELECT row_key, first(sis ORDER BY prio, sis) AS owner FROM claims GROUP BY 1) o USING (row_key)
   GROUP BY 1
-),
-shared AS (
-  SELECT list, list_id, count(*)::INTEGER AS n FROM {{ source('link', 'list_matches') }}
-  WHERE list_id IS NOT NULL GROUP BY ALL HAVING count(*) > 1
 ),
 split_off AS (
   SELECT taxon_group, name, string_agg(DISTINCT child, ';' ORDER BY child) AS names
@@ -211,8 +206,7 @@ SELECT latest.sis_taxon_id AS id, latest.scientific_name,
        sg.group_id AS specialist_group,
        -- Its group's own described list, where it is matched to one (MDD): how, and the species it matches.
        CASE WHEN dl.kind = 'mdd' THEN coalesce(lm.list_match, 'no match') END AS list_match,
-       lm.list_id, lm.list_name, lm.list_authorship, lm.list_doubts, lm.list_note, lm.list_related, lm.list_related_ids,
-       sh.n AS list_shared,
+       lm.list_id, lm.list_name, lm.list_authorship, lm.list_note, lm.list_related, lm.list_related_ids,
        coalesce(CASE WHEN lm.list_note = 'split into' THEN lm.list_related END, so.names) AS list_split,
        -- How it adds to # Described (species/'s described): it counts a species of the list
        -- (and how many more besides), shares one another assessment counts, or has none.
@@ -236,6 +230,5 @@ LEFT JOIN {{ source('sources', 'common_names') }} inat ON inat.source = 'inat' A
 LEFT JOIN {{ source('link', 'described_lists') }} dl ON dl.taxon_group = latest.taxon_group
 LEFT JOIN {{ source('link', 'list_matches') }} lm ON lm.sis_taxon_id = latest.sis_taxon_id
 LEFT JOIN claim_roles cr ON cr.sis = latest.sis_taxon_id
-LEFT JOIN shared sh ON sh.list = lm.list AND sh.list_id = lm.list_id
 LEFT JOIN split_off so ON dl.kind = 'mdd' AND so.taxon_group = latest.taxon_group AND so.name = latest.scientific_name
 WHERE latest.is_latest

@@ -161,8 +161,8 @@ const ASSESSED_SELECT = `
   systems, growth_forms, movement_pattern, possibly_extinct, possibly_extinct_in_the_wild,
   criteria, threat_codes, habitat_codes, latest_assessors, latest_reviewers, latest_facilitators,
   latest_contributors, latest_institutions,
-  assessment_count, specialist_group, list_match, list_id, list_name, list_authorship, list_doubts,
-  list_note, list_related, list_related_ids, list_shared, list_split, described_role, described_extra`;
+  assessment_count, specialist_group, list_match, list_id, list_name, list_authorship,
+  list_note, list_related, list_related_ids, list_split, described_role, described_extra`;
 
 // Whether species/ carries CoL's realms (`systems`, issue #634): a sync from
 // before it doesn't, and then no realm % or realm-scoped Awaiting list is
@@ -263,13 +263,13 @@ export function toSpeciesRow(r: Record<string, unknown>) {
     ...(r.list_note ? { list_note: String(r.list_note) } : {}),
     ...(r.list_related ? { list_related: String(r.list_related) } : {}),
     ...(r.list_related_ids ? { list_related_ids: String(r.list_related_ids) } : {}),
-    ...(r.list_doubts ? { list_doubts: String(r.list_doubts) } : {}),
-    // MDD and the Red List differ on what the species is: lumped with other assessments, or split (lib/list-match.ts).
-    ...(Number(r.list_shared) > 1 ? { list_shared: Number(r.list_shared) } : {}),
+    // The species MDD splits off it, for its Taxonomy tab.
     ...(r.list_split ? { list_split: String(r.list_split).split(";") } : {}),
     // How it adds to # Described (lib/described-sum.ts): only where it isn't the common case, one species counted.
     ...(r.described_role && r.described_role !== "counts" ? { described_role: String(r.described_role) } : {}),
     ...(Number(r.described_extra) > 0 ? { described_extra: Number(r.described_extra) } : {}),
+    // The list species it is lumped into, where another assessment counts it: the list's tag (list_name is the Taxonomy tab's).
+    ...(r.described_role === "shares" && r.list_name ? { lumped_into: String(r.list_name) } : {}),
     // Latest (most recent) assessment's credits, denormalized into
     // assessed.parquet — the list view's credit filters read these.
     latest_assessors: (r.latest_assessors as string) ?? null,
@@ -1246,8 +1246,6 @@ export interface SourceSpecies {
   assessed?: string[];
   /** A list species: the list's taxonomy notes. */
   notes?: string;
-  /** A list species: the CoL species it was matched to (its GBIF records), CoL's source for it, and the assessments that count its records. */
-  in_col?: { id: string; name: string | null; authorship: string | null; checklist: string | null; counted_for: string[] };
 }
 
 /** No species lists more synonyms than this in the tab. */
@@ -1266,21 +1264,18 @@ export async function getSourceSpecies(colIds: string[], mddIds: string[]): Prom
   const conn = await getConn();
   type Row = { source: string; id: string; accepted_id: string; name: string | null; authorship: string | null; family: string | null; assessed: string | null;
     synonyms: { name: string; authorship: string | null; ambiguous: boolean | null }[] | null;
-    notes: string | null; col_id: string | null; col_name: string | null;
-    col_authorship: string | null; col_checklist: string | null; col_counted_for: string | null };
+    notes: string | null };
   const read = async (ids: string[]) => {
     if (!ids.length) return [] as Row[];
     const rs = await conn.runAndReadAll(
       `SELECT source, id, accepted_id, name, authorship, family, assessed, synonyms[1:${MAX_SYNONYMS}] AS synonyms,
-              notes, col_id, col_name, col_authorship, col_checklist, col_counted_for
+              notes
        FROM read_parquet('${parquetUri("source_species.parquet")}') WHERE id IN (${[...new Set(ids)].map(sqlLit).join(", ")})`);
     return rs.getRowObjectsJson() as unknown as Row[];
   };
   const asSpecies = (r: Row): SourceSpecies => ({ id: r.accepted_id, name: r.name, authorship: r.authorship, family: r.family,
     ...(r.assessed ? { assessed: r.assessed.split(";") } : {}),
     ...(r.notes ? { notes: r.notes } : {}),
-    ...(r.col_id ? { in_col: { id: r.col_id, name: r.col_name, authorship: r.col_authorship, checklist: r.col_checklist,
-      counted_for: r.col_counted_for ? r.col_counted_for.split(";") : [] } } : {}),
     synonyms: (r.synonyms ?? []).map((x) => ({ name: x.name, authorship: x.authorship ?? null, ...(x.ambiguous ? { ambiguous: true as const } : {}) })) });
   const rows = await read([...colIds, ...mddIds]);
   const col = new Map(rows.filter((r) => r.source === "col").map((r) => [r.id, r]));

@@ -34,8 +34,9 @@
  *   assessed_here  assessed species whose part-of records lie under it, or whose
  *                  name it holds though their citation points elsewhere:
  *                  "<name> (part of | same name)", ';'-joined; NULL when none
- *   list_doubts    a list's species whose Red List and CoL matches lead to
- *                  different CoL species (list-species.ts); NULL otherwise
+ *   list_doubts    a list's species with no CoL species of its own because an
+ *                  assessment counts it whole: "records counted for <assessed>"
+ *                  (list-species.ts); NULL otherwise
  *   openalex_works, bhl_works
  *                  literature works mentioning it, for a species no assessment
  *                  links (paper_counts; 0 otherwise: an assessed species' counts

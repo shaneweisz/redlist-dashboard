@@ -85,8 +85,8 @@ function Table({ title, lines, total, totalLabel, of, denom, view, dim, pick, se
 }
 
 /** A label under a heading that already says the list ("by match to MDD"): without it ("Not in CoL" keeps it), in lower case. */
-const bare = (label: string, keep = false) => {
-  const b = keep || /^(Not|No) /.test(label) ? label : label.replace(/ in (MDD|CoL)$/, "");
+const bare = (label: string) => {
+  const b = /^(Not|No) /.test(label) ? label : label.replace(/ in (MDD|CoL)$/, "");
   return /^[A-Z]{2}/.test(b) ? b : b[0].toLowerCase() + b.slice(1);
 };
 
@@ -97,8 +97,8 @@ const bare = (label: string, keep = false) => {
  * list doesn't count, plus # Awaiting. Under Species Assessed, for a list
  * matched to the Red List (MDD), how they were matched to it; under Awaiting,
  * how those species were matched to CoL for their GBIF records. Each adds up
- * to its count, and lines that cut across it (⚑ MDD and CoL disagree; lumped
- * or split in MDD; split from an assessed species) follow as "of which".
+ * to its count, and lines that cut across it (split from an assessed
+ * species; extinct) follow as "of which".
  * Every line lists its species (the match filter), switching to the view
  * they're in; the view not shown is dimmed. In a wide header the tables sit
  * in the name's and the two tiles' columns (`row`); narrow, one under another.
@@ -135,12 +135,11 @@ export function DescribedExplanation({ groups, row }: { groups: string[]; row: b
     );
   }
   const sum = describedSum({ described, assessed: selectedRow.assessed, awaiting }, sumAssessedRows!);
-  // `keep`: an "of which" line keeps its "in MDD" ("split in MDD", as the list's tag says).
-  const counted = (keys: readonly { key: string; label: string; flag?: true }[], rows: readonly Parameters<typeof listKeysOf>[0][] | null, keep = false): Line[] => {
+  const counted = (keys: readonly { key: string; label: string; flag?: true }[], rows: readonly Parameters<typeof listKeysOf>[0][] | null): Line[] => {
     if (!rows) return [];
     const n = new Map<string, number>();
     for (const s of rows) for (const k of listKeysOf(s)) n.set(k, (n.get(k) ?? 0) + 1);
-    return keys.map((c) => ({ key: c.key, label: c.flag ? `⚑ ${bare(c.label, keep)}` : bare(c.label, keep), count: n.get(c.key) ?? 0, hint: LIST_HINT.get(c.key), flag: c.flag }))
+    return keys.map((c) => ({ key: c.key, label: c.flag ? `⚑ ${bare(c.label)}` : bare(c.label), count: n.get(c.key) ?? 0, hint: LIST_HINT.get(c.key), flag: c.flag }))
       .filter((c) => c.count > 0);
   };
   const signal = (...k: string[]) => LIST_SIGNALS.filter((c) => k.includes(c.key));
@@ -154,9 +153,8 @@ export function DescribedExplanation({ groups, row }: { groups: string[]; row: b
       hint: `${abbr} files some of these species in another group or family than the Red List does: an assessment here counts a species it files elsewhere, or the other way round.` }] : []),
   ];
   const matched = mdd ? counted(LIST_CASES, sumAssessedRows) : [];
-  const matchedOf = mdd ? counted(signal("mdd_other_col", "mdd_shares", "mdd_split"), sumAssessedRows, true) : [];
   const col = mdd ? counted(LIST_NE_CASES, sumAwaitingRows) : [];
-  const colOf = mdd ? counted(signal("mdd_split_from", "mdd_extinct"), sumAwaitingRows, true) : [];
+  const colOf = mdd ? counted(signal("mdd_split_from", "mdd_extinct"), sumAwaitingRows) : [];
   const props = { pick, selected: selectedMatch };
 
   return (
@@ -172,7 +170,7 @@ export function DescribedExplanation({ groups, row }: { groups: string[]; row: b
         // The tiles' own box (TaxonHeader's toggle: its width, padding and gap), so each table is under its count.
         <div className={`grid grid-cols-1 gap-4 ${row ? "@[40rem]:grid-cols-2 @[40rem]:gap-1 @[40rem]:px-1 @[40rem]:w-[26rem] @[52rem]:w-[33rem] shrink-0" : ""}`}>
           <Table title={<>The {sum.assessed.toLocaleString()}, by match to {abbr}</>} lines={matched} total={total(matched)} totalLabel="Total"
-            of={matchedOf} denom={sum.assessed} view="reassessments" dim={viewMode !== "reassessments"} {...props} />
+            denom={sum.assessed} view="reassessments" dim={viewMode !== "reassessments"} {...props} />
           <Table title={<>The {sum.awaiting.toLocaleString()}, by CoL match for their GBIF records</>} lines={col} total={total(col)} totalLabel="Total"
             of={colOf} denom={sum.awaiting} view="new-assessments" dim={viewMode !== "new-assessments"} {...props} />
         </div>

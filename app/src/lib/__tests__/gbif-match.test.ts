@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { matchCase, doubtKeys, matchLabel, matchesMatchFilter, newMatchTally, tallyMatch, isFlagged, assessedHere, migrateMatchKeys, flagTitle, colKeysOf } from "../gbif-match";
+import { matchCase, doubtKeys, matchLabel, matchesMatchFilter, newMatchTally, tallyMatch, isFlagged, assessedHere, migrateMatchKeys, flagTitle, colKeysOf, keysOf } from "../gbif-match";
 import { listKeysOf } from "../list-match";
 import { parseParams } from "../filter-params";
 
@@ -112,7 +112,7 @@ describe("flagTitle", () => {
 describe("the described-list match (lib/list-match.ts)", () => {
   const assessed = { category: "LC", match_case: "same" as const, list_match: "mdd synonym" };
   const plain = { category: "LC", match_case: "same" as const, list_match: "same name" };
-  const doubted = { category: "LC", match_case: "renamed" as const, list_match: "same name", list_doubts: "different CoL species" };
+  const doubted = { category: "LC", match_case: "renamed" as const, list_match: "same name" };
   const unmatched = { category: "DD", match_case: "same" as const, list_match: "no match" };
   const awaiting = { category: "NE", list: "mdd", col_id: "C1", col_match: "same name" };
   const split = { category: "NE", list: "mdd", col_id: null, list_doubts: "records counted for Ailurus fulgens", may_be_assessed: ["Ailurus fulgens"] };
@@ -120,7 +120,7 @@ describe("the described-list match (lib/list-match.ts)", () => {
 
   it("keys each species by its match, and its signals", () => {
     expect(listKeysOf(assessed)).toEqual(["mdd_mdd_synonym"]);
-    expect(listKeysOf(doubted)).toEqual(["mdd_same", "mdd_other_col"]);
+    expect(listKeysOf(doubted)).toEqual(["mdd_same"]);
     expect(listKeysOf(unmatched)).toEqual(["mdd_none"]);
     expect(listKeysOf(awaiting)).toEqual(["mdd_col_same"]);
     expect(listKeysOf(split)).toEqual(["mdd_counted_for", "mdd_split_from"]);
@@ -131,11 +131,13 @@ describe("the described-list match (lib/list-match.ts)", () => {
     expect(listKeysOf({ category: "NE", col_id: "C9" })).toEqual([]);
   });
 
-  it("flags an assessment whose CoL link and MDD species' CoL match disagree, and says so", () => {
-    expect(isFlagged(doubted)).toBe(true);
-    expect(flagTitle(doubted)).toContain("MDD and CoL disagree");
+  it("flags none of MDD's taxonomy: a match, no match, a species split from an assessed one", () => {
     expect(isFlagged(assessed)).toBe(false);
     expect(isFlagged(unmatched)).toBe(false);
+    expect(isFlagged(split)).toBe(false);
+    expect(keysOf(split)).not.toContain("ne_candidate");
+    // A CoL candidate still is.
+    expect(isFlagged({ category: "NE", may_be_assessed: ["Ailurus fulgens"] })).toBe(true);
   });
 
   it("keeps the MDD keys off the CoL card's", () => {

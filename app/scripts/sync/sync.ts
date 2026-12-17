@@ -200,7 +200,7 @@ export async function sync(opts: { from?: Stage; skipCompare?: boolean; baseline
       const m = lists.mdd;
       console.log(`   MDD v${mdd!.version}: ${m.described.toLocaleString()} described mammals, ${m.assessed.toLocaleString()} assessed, ` +
         `${(m.described - m.assessed).toLocaleString()} awaiting; ${m.withCol.toLocaleString()} with a CoL species; ` +
-        `${m.unmatchedAssessments} assessments no MDD species matches, ${m.doubts} doubts (${T.listReview})`);
+        `${m.unmatchedAssessments} assessments no MDD species matches, ${m.colDiffers} outside lumps whose CoL matches differ (${T.listReview})`);
     }
     for (const [g, n] of Object.entries(lists.redlist)) console.log(`   ${g}: the Red List's ${n.toLocaleString()} assessed species are the list`);
     done();

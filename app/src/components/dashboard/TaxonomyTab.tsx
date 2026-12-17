@@ -14,8 +14,6 @@ import { REDLIST_RELEASE } from "@/config/redlist-release";
 import { LIST_HINT, LIST_LABEL, listKeysOf } from "@/lib/list-match";
 import { SpeciesNameLink } from "@/components/dashboard/SpeciesNameLink";
 import type { SourceSpecies, SourceSynonym } from "@/lib/data/species-duckdb";
-import { useColSourceNames } from "@/hooks/useColSourceNames";
-import { colSourceLabel, type ColSourcesFile } from "@/lib/col-sources";
 
 /**
  * The species' Taxonomy tab: the one account of its names and of how its GBIF
@@ -46,8 +44,7 @@ export function TaxonomyTab({ s, syn }: { s: Species; syn: SynInfo | undefined }
   const { tax, loading, records, counted, mdd, mddId, sources } = useTabData(s, syn);
   const [open, toggle] = useOpenSections(s.species_key);
   const h: Hover = { key: hover, set: setHover };
-  const { names: checklists } = useColSourceNames();
-  const labels = loading ? [] : [...redListLabels(s), ...(mdd ? mddLabels(s, disagreeHint(s, sources, mddId, checklists)) : []), ...lumpedLabels(s, sources, mddId), ...colLabels(s), ...familyLabels(s, sources, mddId)]
+  const labels = loading ? [] : [...redListLabels(s), ...(mdd ? mddLabels(s) : []), ...lumpedLabels(s, sources, mddId), ...colLabels(s), ...familyLabels(s, sources, mddId)]
     .sort((a, b) => Number(!!b.flag) - Number(!!a.flag));
   const section = (id: SectionId) => ({ open: open.has(id), onToggle: () => toggle(id) });
   return (
@@ -167,7 +164,7 @@ function Name({ name, authorship, href, h }: { name: string; authorship?: string
 
 /**
  * The Red List's labels, for a species awaiting assessment: the assessed
- * species it may be or be part of. MDD's split from one (⚑), a CoL candidate
+ * species it may be or be part of. MDD's split from one, a CoL candidate
  * (⚑), or an assessed species filed under it in CoL.
  */
 function redListLabels(s: Species): Label[] {
@@ -175,7 +172,7 @@ function redListLabels(s: Species): Label[] {
   const out: Label[] = [];
   const may = s.may_be_assessed ?? [];
   if (may.length) out.push(s.list === "mdd"
-    ? { key: "split-from", flag: true, hint: LIST_HINT.get("mdd_split_from"), body: <>Split from {nameLinks(may)} in MDD</> }
+    ? { key: "split-from", hint: LIST_HINT.get("mdd_split_from"), body: <>Split from {nameLinks(may)} in MDD</> }
     : { key: "may-be", flag: true, hint: "Its match to Catalogue of Life is in doubt: its records may be counted for that assessment instead.", body: <>May be the Red List&apos;s {nameLinks(may)}</> });
   for (const { name, kind } of (s.assessed_here ?? []).map(assessedHere)) {
     out.push(kind === "part of"
@@ -199,17 +196,17 @@ const MDD_TAB_LABEL: Record<string, string> = {
  * name no MDD species is goes in the MDD row. For one awaiting assessment:
  * extinct after 1500.
  */
-function mddLabels(s: Species, disagree?: string | null): Label[] {
+function mddLabels(s: Species): Label[] {
   if (s.category === "NE") return s.extinct ? [{ key: "extinct", hint: LIST_HINT.get("mdd_extinct"), body: "Extinct after 1500 CE" }] : [];
   const out: Label[] = [];
   for (const k of listKeysOf(s)) {
-    // A lump is named by lumpedLabels; "split into" by the MDD section.
-    if (k === "mdd_same" || k === "mdd_none" || k === "mdd_shares") continue;
-    if (k === "mdd_split") {
-      if (s.list_match !== "no match") out.push({ key: k, hint: LIST_HINT.get(k), body: <>MDD splits off {nameLinks(s.list_split ?? [])}</> });
-      continue;
-    }
-    out.push({ key: k, flag: k === "mdd_other_col", hint: (k === "mdd_other_col" && disagree) || LIST_HINT.get(k), body: MDD_TAB_LABEL[k] ?? LIST_LABEL.get(k) });
+    if (k === "mdd_same" || k === "mdd_none") continue;
+    out.push({ key: k, hint: LIST_HINT.get(k), body: MDD_TAB_LABEL[k] ?? LIST_LABEL.get(k) });
+  }
+  // A lump is named by lumpedLabels; "split into" (no MDD species) by the MDD section.
+  if (s.list_split?.length && s.list_match !== "no match") {
+    out.push({ key: "mdd-split", hint: "MDD holds these as species apart from this one; the Red List assesses them within it.",
+      body: <>MDD splits off {nameLinks(s.list_split)}</> });
   }
   return out;
 }
@@ -278,22 +275,6 @@ function MddSection({ s, tax, syn, sources, mddId, h, loading, open, onToggle }:
       {sp?.notes && <Part title="Taxonomic notes"><Notes text={italics(sp.notes)} /></Part>}
     </Section>
   );
-}
-
-/**
- * The ⚑ MDD and CoL disagree label's hover: CoL's side, which the sections
- * don't show (MDD's species is another CoL species, from CoL's source, whose
- * records count for another assessment).
- */
-function disagreeHint(s: Species, sources: Sources, mddId: string | null, checklists: ColSourcesFile | null): string | null {
-  if (s.category === "NE" || s.list_doubts !== "different CoL species" || !mddId || sources.state !== "done") return null;
-  const sp = sources.data.mdd[mddId];
-  const c = sp?.in_col;
-  if (!sp || !c?.name) return null;
-  const src = c.checklist ? checklists?.sources[c.checklist] : undefined;
-  const from = src ? ` (from ${src.alias?.trim() || colSourceLabel(src)})` : "";
-  const counted = c.counted_for.length ? `, its records counted for the Red List's ${c.counted_for.join(", ")}` : ", its records counted for no assessment";
-  return `MDD files this assessment under ${sp.name}. In CoL${from}, ${c.name} is a species of its own${counted}.`;
 }
 
 /** MDD's notes mark names in italics as _Name_. */

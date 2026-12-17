@@ -17,7 +17,7 @@
  * both apply.
  */
 
-import { LIST_HINT, LIST_LABEL, LIST_OTHER_COL, isListKey, listKeysOf, type ListMatchFields } from "@/lib/list-match";
+import { LIST_HINT, LIST_LABEL, isListKey, listKeysOf, type ListMatchFields } from "@/lib/list-match";
 import { DESCRIBED_HINT, DESCRIBED_LABEL, describedKeysOf, type DescribedSumFields } from "@/lib/described-sum";
 
 /** How CoL holds an assessed species: the sync's match_case. */
@@ -147,10 +147,13 @@ export interface SpeciesMatch extends ListMatchFields, DescribedSumFields {
   col_revision?: { splitInto?: readonly { name: string; colId?: string; previousName?: string; previousColId?: string }[] } | null;
 }
 
-/** Flagged: its match has doubts, it counts only other names' records, or (NE) an assessed species may be it. */
-/** Its count may be off: a doubt about its CoL match (or, for a mammal, its CoL link and its MDD species' CoL match disagree). */
-export const isFlagged = (s: SpeciesMatch) => !!s.match_doubt_keys?.length || s.count_note === "flagged" || !!s.may_be_assessed?.length
-  || s.list_doubts === LIST_OTHER_COL;
+/**
+ * Flagged: its match has doubts, it counts only other names' records, or (NE)
+ * its CoL match is in doubt, an assessed species may be it. An MDD species
+ * split from an assessed one isn't: that is MDD's taxonomy, tagged, not a doubt.
+ */
+export const isFlagged = (s: SpeciesMatch) => !!s.match_doubt_keys?.length || s.count_note === "flagged" || isCandidate(s);
+const isCandidate = (s: SpeciesMatch) => !!s.may_be_assessed?.length && s.list !== "mdd";
 
 /**
  * Every key a species is under: its case, the split-off signal, its doubts (or,
@@ -160,7 +163,7 @@ export const isFlagged = (s: SpeciesMatch) => !!s.match_doubt_keys?.length || s.
 export const keysOf = (s: SpeciesMatch): string[] => [...(s.match_case ? [s.match_case] : []),
   ...(s.col_revision?.splitInto?.length ? [SPLIT_OFF.key] : []),
   ...(s.match_doubt_keys?.length ? s.match_doubt_keys : s.count_note === "flagged" ? ["f_synonyms_only"] : []),
-  ...(s.may_be_assessed?.length ? ["ne_candidate"] : []), ...(s.assessed_here?.length ? ["ne_assessed_here"] : []),
+  ...(isCandidate(s) ? ["ne_candidate"] : []), ...(s.assessed_here?.length ? ["ne_assessed_here"] : []),
   ...listKeysOf(s), ...describedKeysOf(s)];
 
 /** Only the Catalogue of Life match's keys: the CoL card, and the Taxonomy tab's labels. */
@@ -242,7 +245,6 @@ export const checklistBankUrl = (datasetKey: string, id: string) => `https://www
 /** The ⚑'s one-line title: its doubts, by label ("Flagged match" when none is named). */
 export function flagTitle(s: SpeciesMatch): string {
   const labels = (s.match_doubt_keys ?? []).map(matchLabel);
-  if (s.list_doubts === LIST_OTHER_COL) labels.push(matchLabel("mdd_other_col"));
   if (!labels.length) labels.push(s.may_be_assessed?.length ? matchLabel("ne_candidate") : s.count_note === "flagged" ? matchLabel("f_synonyms_only") : "Flagged match");
   return `⚑ ${labels.join(" · ")}. Click for its Taxonomy tab.`;
 }
