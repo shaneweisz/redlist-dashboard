@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { matchCase, doubtKeys, matchLabel, matchesMatchFilter, newMatchTally, tallyMatch, isFlagged, assessedHere, migrateMatchKeys, flagTitle, colKeysOf } from "../gbif-match";
+import { matchCase, doubtKeys, matchLabel, matchesMatchFilter, newMatchTally, tallyMatch, isFlagged, assessedHere, migrateMatchKeys, colKeysOf } from "../gbif-match";
 import { listKeysOf } from "../list-match";
 import { parseParams } from "../filter-params";
 
@@ -96,16 +96,6 @@ describe("links made before the cases", () => {
   it("reads them from a URL", () => {
     expect(parseParams("?match=exact").match).toEqual(new Set(["same"]));
     expect(parseParams("?colReasons=split,renamed&colMatch=flagged").match).toEqual(new Set(["split_off", "renamed"]));
-  });
-});
-
-describe("flagTitle", () => {
-  it("names the doubts", () => {
-    expect(flagTitle({ match_doubt_keys: ["f_spelling", "f_homonym"] })).toBe("⚑ Spelt differently in CoL · Homonym not resolved by author. Click for its Taxonomy tab.");
-  });
-  it("says why a flag without a doubt is there", () => {
-    expect(flagTitle({ count_note: "flagged" })).toContain("Counted only through synonyms");
-    expect(flagTitle({ may_be_assessed: ["Aus bus"] })).toContain("Not Evaluated, may be assessed");
   });
 });
 

@@ -19,7 +19,7 @@ const SPLIT_OFF_COLOR = "#8b5cf6";
 // Catalogue of Life match: how CoL holds each Red List species, one bar per case
 // (docs/specs/matching.md, "Cases"); then the species CoL split off one that its
 // count leaves out; and the header's flagged count, the species whose match has
-// doubts. A species row's ⚑ opens its Taxonomy tab, which says which. Assessed species only: the
+// doubts; a species' Taxonomy tab says which. Assessed species only: the
 // card isn't in the Not Evaluated view.
 
 export function GbifMatchCard() {

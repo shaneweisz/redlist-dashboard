@@ -171,8 +171,13 @@ A term that is 0 for the node is left out (CoL's lumps, all three for
 birds). `validate-table1a.test.ts` checks each group with its own list against
 Table 1a's described figure (`estimatedDescribed`, taxonomy-tree.ts), with
 each gap written down and why: mammals 1 (Table 1a counts *Homo sapiens*),
-molluscs 224 (CoL's copy of MolluscaBase holds fewer species than Table 1a's
-89,932; likely another MolluscaBase date, not yet looked into).
+molluscs 224 below Table 1a's 89,932. Two causes, checked 2026-12-17: CoL
+holds MolluscaBase as WoRMS Mollusca of 2026-10-01, and # Described counts only
+its accepted species (89,705 living), not the 174 living ones CoL marks
+provisionally accepted (27 of them a second record of an accepted name); and
+MolluscaBase has grown since (its site, 2026-12-17: 148,198 accepted, 58,196
+fossil-only, so 90,002). Table 1a doesn't give its MolluscaBase date, so the
+split between the two can't be made exact.
 
 Every number in the sum is the rows a click lists, but the lumps' species:
 each is its assessments, listed by the line above, so it has no list of its
@@ -259,23 +264,16 @@ or click) and opens that species at its Taxonomy tab; a name the dashboard
 doesn't have stays text.
 
 MDD's taxonomy is never a ⚑: lumps, extinct species and names that
-aren't an MDD species are MDD's view, not a doubt about a count. Where MDD and
-the Red List draw a species differently, the list says so beside the name in
-grey, on every assessment of a lump alike: a short tag that names MDD, so it
-reads as MDD's view rather than a verdict (a tag is shown only where it is
-true as stated), and fits beside most names, the species it names in its
-hover and in the Taxonomy tab, which a click opens:
+aren't an MDD species are MDD's view, not a doubt about a count. The species
+list shows no tag for them, nor any ⚑, so a row is only its name: the filters
+find them (the sum's lines, and the list match card) and the Taxonomy tab says
+what MDD does with each.
 
-*   "lumped in MDD" on each assessment MDD holds as one species with others
-    (`described_role` 'lumped': the sum's "− assessments lumped in MDD", 305
-    rows), hover "Lumped in MDD with *Y*: MDD holds them as one species,
-    which # Described counts once" (`described_lumped_with`; MDD's species is
-    the Taxonomy tab's, which loads after the list).
-    None is named the one counted.
-
-The tag says what MDD does, not that the assessment is wrong: its assessor may
-well have weighed MDD's view (*Peromyscus eremicus*, assessed in 2026, cites
-the work MDD splits *P. avius* off by). A narrow row's tag gives way before the name.
+The 305 assessments MDD lumps (`described_role` 'lumped': the sum's
+"− assessments lumped in MDD") are alike: none is named the one counted.
+That MDD lumps an assessment doesn't mean the assessment is
+wrong: its assessor may well have weighed MDD's view (*Peromyscus eremicus*,
+assessed in 2026, cites the work MDD splits *P. avius* off by).
 
 ## Adding a list
 

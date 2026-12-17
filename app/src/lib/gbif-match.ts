@@ -242,10 +242,3 @@ export function migrateMatchKeys(match: Iterable<string>, colReasons: Iterable<s
 /** A CoL record in the release the sync linked against (ChecklistBank). */
 export const checklistBankUrl = (datasetKey: string, id: string) => `https://www.checklistbank.org/dataset/${datasetKey}/taxon/${encodeURIComponent(id)}`;
 
-/** The ⚑'s one-line title: its doubts, by label ("Flagged match" when none is named). */
-export function flagTitle(s: SpeciesMatch): string {
-  const labels = (s.match_doubt_keys ?? []).map(matchLabel);
-  if (!labels.length) labels.push(s.may_be_assessed?.length ? matchLabel("ne_candidate") : s.count_note === "flagged" ? matchLabel("f_synonyms_only") : "Flagged match");
-  return `⚑ ${labels.join(" · ")}. Click for its Taxonomy tab.`;
-}
-

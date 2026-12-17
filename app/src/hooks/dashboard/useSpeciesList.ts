@@ -312,7 +312,7 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
   // by CoL id, `sis-…` → resolved server-side through assessment_link).
   useEffect(() => {
     // From the key alone, not a row on the list's current page: a species opened
-    // from a ⚑ or a link needn't be on it, and then nothing was ever asked.
+    // from a link needn't be on it, and then nothing was ever asked.
     const key = selectedSpeciesKey;
     if (key == null || synonymsBySpecies[key]) return;
     // An assessed row carries everything the tab shows; only a Not Evaluated one asks, for its

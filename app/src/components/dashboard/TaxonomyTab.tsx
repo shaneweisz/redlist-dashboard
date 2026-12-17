@@ -36,8 +36,6 @@ import type { SourceSpecies, SourceSynonym } from "@/lib/data/species-duckdb";
  * (lib/species-lists), fetched in idle time once the list has loaded. A Not
  * Evaluated species' CoL authorship comes from a lookup of our own data
  * (/api/redlist/synonyms). Nothing here calls the Red List or CoL APIs.
- *
- * The list's ⚑ and the open species' ⚑ both open this tab.
  */
 export function TaxonomyTab({ s, syn }: { s: Species; syn: SynInfo | undefined }) {
   const [hover, setHover] = React.useState<string | null>(null);
