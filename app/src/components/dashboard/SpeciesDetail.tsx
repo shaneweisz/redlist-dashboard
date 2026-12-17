@@ -13,7 +13,6 @@ import NoGbifMatch from "@/components/dashboard/NoGbifMatch";
 import { TaxonomyTab } from "@/components/dashboard/TaxonomyTab";
 import { LinksTab } from "@/components/dashboard/LinksTab";
 import { hasLinks } from "@/config/assessment-links";
-import { isFlagged } from "@/lib/gbif-match";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { TextHighlightContext } from "@/components/redlist/MarkedText";
 
@@ -47,8 +46,8 @@ export function SpeciesDetail({ speciesKey, fill = false }: { speciesKey: string
               className={`shrink-0 px-2 sm:px-4 py-2 text-sm font-medium whitespace-nowrap transition-colors ${activeDetailTab === "col" ? "text-zinc-900 dark:text-zinc-100 border-b-2 border-zinc-800 dark:border-zinc-200" : "text-zinc-500 dark:text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-300"}`}
               onClick={() => setActiveDetailTab("col")}
             >
-              {/* Its names, and how its GBIF count is made; ⚑ when that count may be off. */}
-              Taxonomy{isFlagged(s) && <span className="ml-1 text-amber-600 dark:text-amber-500" aria-label="Flagged match">⚑</span>}
+              {/* Its names, and how its GBIF count is made. */}
+              Taxonomy
             </button>
             <button
               className={`shrink-0 px-2 sm:px-4 py-2 text-sm font-medium whitespace-nowrap transition-colors ${activeDetailTab === "gbif" ? "text-zinc-900 dark:text-zinc-100 border-b-2 border-zinc-800 dark:border-zinc-200" : "text-zinc-500 dark:text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-300"}`}

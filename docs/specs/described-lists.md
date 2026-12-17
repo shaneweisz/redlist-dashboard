@@ -171,13 +171,14 @@ A term that is 0 for the node is left out (CoL's lumps, all three for
 birds). `validate-table1a.test.ts` checks each group with its own list against
 Table 1a's described figure (`estimatedDescribed`, taxonomy-tree.ts), with
 each gap written down and why: mammals 1 (Table 1a counts *Homo sapiens*),
-molluscs 224 below Table 1a's 89,932. Two causes, checked 2026-12-17: CoL
-holds MolluscaBase as WoRMS Mollusca of 2026-10-01, and # Described counts only
-its accepted species (89,705 living), not the 174 living ones CoL marks
-provisionally accepted (27 of them a second record of an accepted name); and
-MolluscaBase has grown since (its site, 2026-12-17: 148,198 accepted, 58,196
-fossil-only, so 90,002). Table 1a doesn't give its MolluscaBase date, so the
-split between the two can't be made exact.
+molluscs 224 below Table 1a's 89,932: a date. MolluscaBase has no versions,
+only the day it is read (cited "accessed on …"); CoL holds it as WoRMS Mollusca
+of 2026-10-01, whose accepted living species are 89,705, and MolluscaBase has
+grown since (its site, 2026-12-17: 148,198 accepted less 58,196 fossil-only,
+90,002). Table 1a's figure lies between the two; it gives no date. CoL's 174
+living "provisionally accepted" MolluscaBase species are rightly left out: those
+sampled are synonyms or temporary names in MolluscaBase (*Pisidium
+subtruncatum*, *Paphia undulata*), so MolluscaBase's own count leaves them out.
 
 Every number in the sum is the rows a click lists, but the lumps' species:
 each is its assessments, listed by the line above, so it has no list of its

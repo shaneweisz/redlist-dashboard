@@ -105,10 +105,9 @@ describe.skipIf(!fs.existsSync(summaryPath))(`taxa_summary vs Table 1a (${TABLE_
  * list, and why: written down, so any change shows.
  *   - Mammals: Table 1a counts Homo sapiens, which MDD lists and the Red List
  *     doesn't assess; # Described leaves it out.
- *   - Molluscs: CoL holds MolluscaBase as WoRMS Mollusca of 2026-10-01, and
- *     # Described counts its accepted species, not the 174 living ones CoL
- *     marks provisionally accepted; MolluscaBase has also grown since, and
- *     Table 1a gives no date (docs/specs/described-lists.md).
+ *   - Molluscs: a date. CoL holds MolluscaBase as WoRMS Mollusca of
+ *     2026-10-01; MolluscaBase has grown since, and Table 1a gives no date
+ *     (docs/specs/described-lists.md). Changes with each CoL release.
  */
 const TABLE_1A_GAP: Record<string, number> = { mammals: 1, molluscs: 224 };
 
