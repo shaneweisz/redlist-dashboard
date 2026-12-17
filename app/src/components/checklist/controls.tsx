@@ -25,8 +25,10 @@ export const pill = (on = false) =>
       : "border-zinc-300 text-zinc-700 hover:bg-zinc-50 dark:border-zinc-600 dark:text-zinc-200 dark:hover:bg-zinc-800"
   }`;
 
-export function when(at: number): string {
+/** "Dec 9 08:28"; "Dec 9" for one known to the day alone. */
+export function when(at: number, precision?: "day"): string {
   const d = new Date(at);
+  if (precision === "day") return d.toLocaleDateString(undefined, { day: "numeric", month: "short" });
   const time = d.toLocaleTimeString(undefined, {
     hour: "2-digit",
     minute: "2-digit",

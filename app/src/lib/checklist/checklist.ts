@@ -58,10 +58,34 @@ export interface Sighting {
   /** When it was ticked, ms since the epoch. */
   at: number;
   /**
+   * How much of `at` is known. Absent: the moment it was ticked. "day": ticked
+   * for a day gone by, so the day alone (`at` is that day's start, here) —
+   * a time made up from when it was ticked would read as one that was noted.
+   */
+  precision?: SightingPrecision;
+  /**
    * Where, when the owner turned location on: kept on this device only —
    * share links carry the key and time, not where someone was standing.
    */
   where?: Fix;
+}
+
+/** How much of a sighting's time is known, short of the moment itself. */
+export type SightingPrecision = "day";
+
+/**
+ * A sighting's time set by hand (Edit sightings): one set to midnight is a
+ * day alone, as a sighting ticked for a past day is; any other time, a time.
+ */
+export function setSightingTime(list: Checklist, key: string, at: number, now: number): Checklist {
+  const d = new Date(at);
+  const dayOnly = d.getHours() === 0 && d.getMinutes() === 0;
+  const seen = list.seen.map((s) => {
+    if (s.key !== key) return s;
+    const { precision: _, ...rest } = s;
+    return dayOnly ? { ...rest, at, precision: "day" as const } : { ...rest, at };
+  });
+  return { ...list, seen, updated: now };
 }
 
 /** A position, and how far off it may be. */
@@ -174,6 +198,8 @@ export function checklistHref(place: ChecklistPlace, title?: string | null): str
 // sighting before it, in base 36 — so a day's list costs a few characters a
 // species, not a JSON blob. A step is negative ("-1a") once the order has been
 // edited, since the order is what's kept and each sighting keeps its own time.
+// A sighting known to the day alone ends in `~d` ("<key>.<minutes>~d"): a
+// reader from before that was carried reads the minutes and lets the rest go.
 //
 // `add=` names every species seen: `<key>~<binomial>~<common>~<group>~<category>~<records>`.
 // The recipient's page fetches the expected list afresh, and it needn't hold
@@ -191,7 +217,7 @@ export function encodeSightings(seen: readonly Sighting[]): string {
     .map((s) => {
       const m = Math.round(s.at / MINUTE);
       // Negative when the order was edited to put a later sighting first.
-      const out = `${s.key}.${(m - prev).toString(36)}`;
+      const out = `${s.key}.${(m - prev).toString(36)}${s.precision === "day" ? "~d" : ""}`;
       prev = m;
       return out;
     })
@@ -206,13 +232,14 @@ export function decodeSightings(value: string | null): Sighting[] {
   for (const part of value.split(",")) {
     const dot = part.lastIndexOf(".");
     const key = dot > 0 ? part.slice(0, dot) : part;
-    const delta = dot > 0 ? parseInt(part.slice(dot + 1), 36) : NaN;
+    const [step, mark] = dot > 0 ? part.slice(dot + 1).split("~") : [];
+    const delta = step ? parseInt(step, 36) : NaN;
     // The step counts even for an entry that's dropped: every later time is
     // relative to it.
     prev = Number.isFinite(delta) ? prev + delta : prev;
     if (!key || keys.has(key)) continue;
     keys.add(key);
-    out.push({ key, at: prev * MINUTE });
+    out.push(mark === "d" ? { key, at: prev * MINUTE, precision: "day" } : { key, at: prev * MINUTE });
   }
   return out;
 }
@@ -277,13 +304,13 @@ export function shareHref(origin: string, list: Checklist, withSightings: boolea
  * place, then each species seen, in order, with when, and the link to the
  * list itself last. Only what can be named, as with the link.
  */
-export function checklistText(list: Checklist, link: string, when: (at: number) => string): string {
+export function checklistText(list: Checklist, link: string, when: (at: number, precision?: SightingPrecision) => string): string {
   const known = new Map([...(list.expected ?? []), ...list.added].map((s) => [s.key, s]));
   const seen = list.seen.filter((s) => known.has(s.key));
   const lines = seen.map((x, i) => {
     const s = known.get(x.key)!;
     const name = s.common?.trim() ? `${s.common.trim()} (${s.name})` : s.name;
-    return `${i + 1}. ${name} · ${when(x.at)}`;
+    return `${i + 1}. ${name} · ${when(x.at, x.precision)}`;
   });
   return [`${list.title}: ${seen.length} species seen`, "", ...lines, "", link].join("\n");
 }
@@ -321,8 +348,11 @@ export const isTouched = (list: Checklist) =>
 // ── Ticking ─────────────────────────────────────────────────────────────────
 
 /** Seen ↔ not seen. Unticking drops it from the order; ticking puts it last. */
-export function toggleSeen(list: Checklist, key: string, now: number, at = now): Checklist {
-  const seen = list.seen.some((s) => s.key === key) ? list.seen.filter((s) => s.key !== key) : withSighting(list.seen, { key, at });
+/** Ticks or unticks one. A tick is dated now, or `dated` (a past day's, say). */
+export function toggleSeen(list: Checklist, key: string, now: number, dated?: Omit<Sighting, "key">): Checklist {
+  const seen = list.seen.some((s) => s.key === key)
+    ? list.seen.filter((s) => s.key !== key)
+    : withSighting(list.seen, { key, ...(dated ?? { at: now }) });
   return { ...list, seen, updated: now };
 }
 
@@ -424,10 +454,10 @@ export function reorderSightings(list: Checklist, order: string[], now: number):
 }
 
 /** A species that wasn't expected, added and ticked in one go. */
-export function addSpecies(list: Checklist, species: ChecklistSpecies, now: number, at = now): Checklist {
+export function addSpecies(list: Checklist, species: ChecklistSpecies, now: number, dated?: Omit<Sighting, "key">): Checklist {
   const known = list.added.some((a) => a.key === species.key) || list.expected?.some((e) => e.key === species.key);
   const added = known ? list.added : [...list.added, species];
-  const seen = list.seen.some((s) => s.key === species.key) ? list.seen : withSighting(list.seen, { key: species.key, at });
+  const seen = list.seen.some((s) => s.key === species.key) ? list.seen : withSighting(list.seen, { key: species.key, ...(dated ?? { at: now }) });
   return { ...list, added, seen, updated: now };
 }
 

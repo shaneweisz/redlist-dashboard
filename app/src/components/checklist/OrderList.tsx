@@ -29,10 +29,10 @@ export function OrderList({
   onForgetWhere,
 }: {
   rows: ChecklistSpecies[];
-  seenAt: Map<string, { n: number; at: number; where?: Fix }>;
+  seenAt: Map<string, { n: number; at: number; precision?: "day"; where?: Fix }>;
   onMove: (key: string, by: -1 | 1) => void;
   onReorder: (order: string[]) => void;
-  /** Changes when one was seen: a tick made later has the wrong time. */
+  /** Changes when one was seen: a tick made later has the wrong time. Midnight is the day alone. */
   onSetWhen: (key: string, at: number) => void;
   /** Drops where one was ticked: a tick made later, elsewhere, has the wrong place. */
   onForgetWhere: (key: string) => void;

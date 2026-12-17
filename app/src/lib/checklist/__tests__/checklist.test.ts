@@ -12,6 +12,7 @@ import {
   defaultTitle,
   encodeAdded,
   encodeSightings,
+  setSightingTime,
   homeScreenHref,
   isTouched,
   placeFromParams,
@@ -170,13 +171,27 @@ describe("ticking", () => {
   it("dates a tick for a day gone by, and puts it among that day's", () => {
     let l = toggleSeen(list(), "A", 10);
     l = toggleSeen(l, "B", 20);
-    l = toggleSeen(l, "C", 30, 15);
-    expect(l.seen).toEqual([{ key: "A", at: 10 }, { key: "C", at: 15 }, { key: "B", at: 20 }]);
+    l = toggleSeen(l, "C", 30, { at: 15, precision: "day" });
+    expect(l.seen).toEqual([{ key: "A", at: 10 }, { key: "C", at: 15, precision: "day" }, { key: "B", at: 20 }]);
     expect(l.updated).toBe(30);
     // Before them all, it goes first; added species alike.
-    l = addSpecies(l, species("Z", 0), 40, 5);
+    l = addSpecies(l, species("Z", 0), 40, { at: 5 });
     expect(l.seen.map((s) => s.key)).toEqual(["Z", "A", "C", "B"]);
     expect(l.seen[0].at).toBe(5);
+  });
+  it("keeps a sighting set to midnight to the day alone, and any other time as a time", () => {
+    const day = new Date(2026, 11, 9).getTime();
+    const l = list({ seen: [{ key: "A", at: 1, where: { lat: 1, lng: 2, acc: 3 } }] });
+    const dayOnly = setSightingTime(l, "A", day, 9);
+    expect(dayOnly.seen).toEqual([{ key: "A", at: day, precision: "day", where: { lat: 1, lng: 2, acc: 3 } }]);
+    expect(setSightingTime(dayOnly, "A", day + 8.5 * 3600_000, 9).seen).toEqual([{ key: "A", at: day + 8.5 * 3600_000, where: { lat: 1, lng: 2, acc: 3 } }]);
+  });
+  it("carries a day-only sighting in a link, which an older reader still takes", () => {
+    const seen = [{ key: "A", at: 60_000 * 100 }, { key: "B", at: 60_000 * 50, precision: "day" as const }];
+    expect(decodeSightings(encodeSightings(seen))).toEqual(seen);
+    expect(encodeSightings(seen)).toMatch(/B\.-1e~d$/);
+    // As one from before `~d` would read it: the minutes alone.
+    expect(parseInt("-1e~d", 36)).toBe(-50);
   });
   it("moves a sighting within the order, keeping its time, and stops at the ends", () => {
     const l = list({ seen: [{ key: "A", at: 1 }, { key: "B", at: 2 }, { key: "C", at: 3 }] });

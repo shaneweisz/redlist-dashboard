@@ -18,7 +18,7 @@ import { THREATENED_CATEGORIES, normalizeCategory } from "@/config/taxa";
 import { useNearbySpeciesResult } from "@/hooks/mapping/useNearbySpeciesResult";
 import { NEARBY_SCOPE_LABELS, NEARBY_WIDER_LIMIT, nearbyGbifSiteUrl, type NearbyChecklistSpecies } from "@/lib/mapping/nearby-species";
 import { TOP_LEVEL_GROUPS, topLevelGroupCounts, topLevelGroupName, topLevelGroupOf } from "@/lib/mapping/explore-species";
-import { addSpecies, CHECKLIST_SORT_LABELS, checklistRows, decodeAdded, decodeSightings, defaultTitle, CHECKLIST_GROUPING_LABELS, displayName, inSections, lacksTaxonomy, type ChecklistGrouping, homeScreenHref, isTouched, widerCentre, moveSighting, reorderSightings, placeFromParams, placeParams, shareHref, toggleSeen, placeSighting, type Checklist, type ChecklistSort, type ChecklistSpecies, type Fix } from "@/lib/checklist/checklist";
+import { addSpecies, CHECKLIST_SORT_LABELS, checklistRows, decodeAdded, decodeSightings, defaultTitle, CHECKLIST_GROUPING_LABELS, displayName, inSections, lacksTaxonomy, type ChecklistGrouping, homeScreenHref, isTouched, widerCentre, moveSighting, reorderSightings, placeFromParams, placeParams, shareHref, toggleSeen, placeSighting, setSightingTime, type Checklist, type Sighting, type ChecklistSort, type ChecklistSpecies, type Fix } from "@/lib/checklist/checklist";
 import { setOwnAddress } from "./own-address";
 import { dropStoredLists, findByPlace, loadChecklist, newChecklistId, saveChecklist } from "@/lib/checklist/storage";
 import { isKept, readLists, writeLists } from "@/lib/checklist/list-store";
@@ -129,6 +129,11 @@ const standingOf = (s: ChecklistSpecies): Standing | null => {
       ? "unevaluated"
       : null;
 };
+
+/** A sighting with where it was ticked let go, and all else (its day, if that's all it has) kept. */
+function withoutWhere({ where: _, ...rest }: Sighting): Sighting {
+  return rest;
+}
 
 /** A list's sort and grouping as it was left on this device, or the usual ones. */
 function keptArrangement(id: string | null): { sort: ChecklistSort; grouping: ChecklistGrouping } {
@@ -432,7 +437,7 @@ function ChecklistPage({
     const keys = new Set(all.map((s) => s.key));
     return list.seen.filter((s) => keys.has(s.key));
   }, [expected, all, list.seen]);
-  const seenAt = useMemo(() => new Map(shownSeen.map((s, i) => [s.key, { n: i + 1, at: s.at, where: s.where }])), [shownSeen]);
+  const seenAt = useMemo(() => new Map(shownSeen.map((s, i) => [s.key, { n: i + 1, at: s.at, precision: s.precision, where: s.where }])), [shownSeen]);
   // The ticks with a place, for the map: kept the same between renders, so it isn't redrawn on each.
   const mapped = useMemo(() => {
     const names = new Map(all.map((s) => [s.key, displayName(s)]));
@@ -586,14 +591,11 @@ function ChecklistPage({
    * phone is now isn't where that was seen.
    */
   const located = (next: Checklist, key: string) => (recording && you && !seenOn ? placeSighting(next, key, you) : next);
-  /** When a new tick was seen: now, or this time of day on the day chosen. */
-  const tickedAt = () => {
-    const t = now();
-    if (!seenOn) return t;
+  /** When a new tick was seen: now, or the day chosen, alone — what time it was isn't known. */
+  const tickedAt = (): Omit<Sighting, "key"> => {
+    if (!seenOn) return { at: now() };
     const [y, m, d] = seenOn.split("-").map(Number);
-    const at = new Date(t);
-    at.setFullYear(y, m - 1, d);
-    return Math.min(at.getTime(), t);
+    return { at: new Date(y, m - 1, d).getTime(), precision: "day" };
   };
   const tick = (key: string) => {
     if (shared) return;
@@ -1173,9 +1175,9 @@ function ChecklistPage({
           seenAt={seenAt}
           onMove={move}
           onReorder={(order) => change(reorderSightings(list, order, now()))}
-          onSetWhen={(key, at) => change({ ...list, seen: list.seen.map((x) => (x.key === key ? { ...x, at } : x)), updated: now() })}
+          onSetWhen={(key, at) => change(setSightingTime(list, key, at, now()))}
           onForgetWhere={(key) =>
-            change({ ...list, seen: list.seen.map((x) => (x.key === key ? { key: x.key, at: x.at } : x)), updated: now() })
+            change({ ...list, seen: list.seen.map((x) => (x.key === key ? withoutWhere(x) : x)), updated: now() })
           }
         />
       ) : (
