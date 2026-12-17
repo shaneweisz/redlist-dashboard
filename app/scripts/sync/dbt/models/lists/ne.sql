@@ -37,9 +37,11 @@ WITH owner AS (
   -- An unassessed species' usages, and a list species' split off an assessment: those counted through its split-into row.
   SELECT o.usage_key, o.col_id FROM {{ ref('usage_owner') }} o WHERE o.col_id IS NOT NULL
   UNION ALL
+  -- EXISTS, not a join: a usage stays one row however many link rows match it.
   SELECT o.usage_key, o.link_usage_id FROM {{ ref('usage_owner') }} o
-  JOIN {{ source('link', 'assessment_link') }} l ON l.sis_taxon_id = o.sis_taxon_id AND l.col_taxon_id = o.link_usage_id AND l.relation = 'split into'
-  WHERE o.link_usage_id IN (SELECT col_id FROM {{ ref('species') }} WHERE list <> 'col' AND awaiting AND col_id IS NOT NULL)
+  WHERE EXISTS (SELECT 1 FROM {{ source('link', 'assessment_link') }} l
+                WHERE l.sis_taxon_id = o.sis_taxon_id AND l.col_taxon_id = o.link_usage_id AND l.relation = 'split into' AND l.counted)
+    AND o.link_usage_id IN (SELECT col_id FROM {{ ref('species') }} WHERE list <> 'col' AND awaiting AND col_id IS NOT NULL)
 ),
 counts AS (
   SELECT o.col_id, coalesce(sum(c.n) FILTER (c.georef), 0)::BIGINT AS georef, sum(c.n)::BIGINT AS all_records
