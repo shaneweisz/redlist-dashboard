@@ -246,6 +246,38 @@ The assessment a species is split from carries no tag: its assessor may well
 have weighed the split (*Peromyscus eremicus*, assessed in 2026, cites the work
 MDD splits *P. avius* off by). A narrow row's tag gives way before the name.
 
+## Adding a list
+
+How much a new list costs depends on whether CoL already holds it.
+
+**A list that is a CoL source** (MolluscaBase now; WCVP, CoL source 2232, for
+plants) needs no code: a `col-source` entry in `src/config/described-lists.ts`
+naming the source, and the group's CoL species are filtered to it. A list CoL
+takes in more than one source (WCVP and WCVP-Fabaceae, 2304) needs the entry
+to take several keys.
+
+**A list from outside CoL** (MDD now; Amphibian Species of the World, if it
+may be downloaded and reused) needs a builder of its own, as MDD's:
+
+1.  An input that fetches and pins its release (`inputs/mdd.ts`), and a kind
+    in `described-lists.ts`.
+2.  A builder in `link/lists/` (`mdd.ts`), called by `link/list-species.ts`.
+    It reads the temp tables list-species makes (`rl`, the assessments;
+    `col_acc`, CoL's accepted species by name) and returns the SELECTs of its
+    rows for the three outputs: `list_species`, `list_matches`,
+    `list_synonyms`, whose columns list-species documents. A column only some
+    lists have (MDD's `split_from`, `notes`, `list_note`) stays NULL in the
+    others.
+3.  Its matching: Red List → list, and list → CoL for GBIF records. MDD's
+    steps are in `mdd.ts`. When a second list arrives, the steps both share
+    (same name, spelling variant, synonyms, different genus) become one
+    function both call, and what is left in each builder is what that list
+    alone does.
+
+Everything after the link stage (dbt's `species`, `assessed`, the sum, the
+tags, the Taxonomy tab) reads those outputs and the list's name from
+`described-lists.ts`, so it takes a new list without change.
+
 ## What this leaves
 
 *   GBIF records of CoL species a group's list doesn't hold now count for no
