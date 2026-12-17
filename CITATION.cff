@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "If you use Dash for Life, please cite it as below."
+type: software
+title: "Dash for Life: IUCN Red List Assessments Dashboard"
+abstract: >-
+  A web dashboard for exploring IUCN Red List assessment coverage and
+  prioritization, integrated with GBIF occurrence records, CITES trade data
+  and the Catalogue of Life, to identify species that may need (re)assessment.
+authors:
+  - family-names: Weisz
+    given-names: Shane
+repository-code: "https://github.com/shaneweisz/redlist-dashboard"
+url: "https://dashforlife.org"
+license: MIT
+keywords:
+  - IUCN Red List
+  - biodiversity
+  - conservation
+  - GBIF
+  - Catalogue of Life

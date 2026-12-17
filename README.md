@@ -275,3 +275,9 @@ Contributor conventions (PR descriptions, UI verification, worktrees, screenshot
 - **Vitest** — testing
 - **Sentry** / **PostHog** / **Vercel Analytics** — monitoring and analytics
 - **Vercel** — hosting and deployment
+
+## License and citation
+
+The code is released under the [MIT License](LICENSE). The license covers this repository's code only, not the data the dashboard shows: Red List data remains under the [IUCN Red List Terms of Use](https://www.iucnredlist.org/terms/terms-of-use), and GBIF, Catalogue of Life and other source data remain under their own licenses.
+
+To cite the dashboard, use GitHub's "Cite this repository" button (from [CITATION.cff](CITATION.cff)).
