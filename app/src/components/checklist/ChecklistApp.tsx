@@ -18,7 +18,7 @@ import { THREATENED_CATEGORIES, normalizeCategory } from "@/config/taxa";
 import { useNearbySpeciesResult } from "@/hooks/mapping/useNearbySpeciesResult";
 import { NEARBY_SCOPE_LABELS, NEARBY_WIDER_LIMIT, nearbyGbifSiteUrl, type NearbyChecklistSpecies } from "@/lib/mapping/nearby-species";
 import { TOP_LEVEL_GROUPS, topLevelGroupCounts, topLevelGroupName, topLevelGroupOf } from "@/lib/mapping/explore-species";
-import { addSpecies, CHECKLIST_SORT_LABELS, checklistRows, decodeAdded, decodeSightings, defaultTitle, CHECKLIST_GROUPING_LABELS, displayName, inSections, lacksTaxonomy, type ChecklistGrouping, homeScreenHref, isTouched, widerCentre, moveSighting, reorderSightings, placeFromParams, placeParams, shareHref, toggleSeen, placeSighting, setSightingTime, type Checklist, type Sighting, type ChecklistSort, type ChecklistSpecies, type Fix } from "@/lib/checklist/checklist";
+import { addSpecies, CHECKLIST_SORT_LABELS, checklistRows, decodeAdded, decodeSightings, defaultTitle, CHECKLIST_GROUPING_LABELS, displayName, inSections, lacksTaxonomy, type ChecklistGrouping, homeScreenHref, isTouched, widerCentre, moveSighting, reorderSightings, placeFromParams, placeParams, shareHref, toggleSeen, placeSighting, setSightingTime, dayOnly, localDay, type Checklist, type Sighting, type ChecklistSort, type ChecklistSpecies, type Fix } from "@/lib/checklist/checklist";
 import { setOwnAddress } from "./own-address";
 import { dropStoredLists, findByPlace, loadChecklist, newChecklistId, saveChecklist } from "@/lib/checklist/storage";
 import { isKept, readLists, writeLists } from "@/lib/checklist/list-store";
@@ -32,7 +32,7 @@ import { ShareButton } from "./ShareButton";
 import { SpeciesSheet } from "./SpeciesSheet";
 import { Title } from "./Title";
 import { YourChecklists } from "./YourChecklists";
-import { Spinner, arrangeKey, dayInput, now, pill, recordKey } from "./controls";
+import { Spinner, arrangeKey, now, pill, recordKey } from "./controls";
 import { Chip, Segmented } from "@/components/FilterControls";
 import { kindCounts, lacksKindFields } from "@/lib/checklist/kinds";
 
@@ -569,7 +569,7 @@ function ChecklistPage({
   // The date box, once "change" is tapped: kept out of the way until it's wanted.
   const [pickingDay, setPickingDay] = useState(false);
   const dayRef = useRef<HTMLInputElement>(null);
-  const [today] = useState(() => dayInput(Date.now()));
+  const [today] = useState(() => localDay(Date.now()));
   useEffect(() => {
     if (!undo) return;
     const t = window.setTimeout(() => setUndo(null), 4500);
@@ -592,11 +592,7 @@ function ChecklistPage({
    */
   const located = (next: Checklist, key: string) => (recording && you && !seenOn ? placeSighting(next, key, you) : next);
   /** When a new tick was seen: now, or the day chosen, alone — what time it was isn't known. */
-  const tickedAt = (): Omit<Sighting, "key"> => {
-    if (!seenOn) return { at: now() };
-    const [y, m, d] = seenOn.split("-").map(Number);
-    return { at: new Date(y, m - 1, d).getTime(), precision: "day" };
-  };
+  const tickedAt = (): Omit<Sighting, "key"> | undefined => (seenOn ? dayOnly(seenOn) : undefined);
   const tick = (key: string) => {
     if (shared) return;
     const was = seenAt.get(key);
@@ -1175,7 +1171,7 @@ function ChecklistPage({
           seenAt={seenAt}
           onMove={move}
           onReorder={(order) => change(reorderSightings(list, order, now()))}
-          onSetWhen={(key, at) => change(setSightingTime(list, key, at, now()))}
+          onSetWhen={(key, value) => change(setSightingTime(list, key, value, now()))}
           onForgetWhere={(key) =>
             change({ ...list, seen: list.seen.map((x) => (x.key === key ? withoutWhere(x) : x)), updated: now() })
           }

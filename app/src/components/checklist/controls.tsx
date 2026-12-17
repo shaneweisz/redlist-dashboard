@@ -8,12 +8,6 @@ export const recordKey = (id: string) => `checklist-record-where:${id}`;
 /** How one list was last sorted and grouped (on this device), to open as it was left. */
 export const arrangeKey = (id: string) => `checklist-arrange:${id}`;
 
-/** A day as a date input holds it ("2026-12-09"): the phone's own calendar. */
-export function dayInput(at: number): string {
-  const d = new Date(at);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
-
 /** Kept out of render, where the purity lint can't tell a click handler from a render. */
 export const now = () => Date.now();
 
@@ -28,7 +22,8 @@ export const pill = (on = false) =>
 /** "Dec 9 08:28"; "Dec 9" for one known to the day alone. */
 export function when(at: number, precision?: "day"): string {
   const d = new Date(at);
-  if (precision === "day") return d.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  // Its date, kept as midnight UTC: read in UTC, or west of Greenwich it's the day before.
+  if (precision === "day") return d.toLocaleDateString(undefined, { day: "numeric", month: "short", timeZone: "UTC" });
   const time = d.toLocaleTimeString(undefined, {
     hour: "2-digit",
     minute: "2-digit",
