@@ -343,13 +343,14 @@ function ColSection({ s, records, related, sources, h, loading, open, onToggle }
         return <SpeciesDetailLine key={g.species} name={g.species} authorship={own?.authorship ?? sp?.authorship} synonyms={sources.state === "failed" ? "failed" : got ? sp?.synonyms ?? [] : null} h={h} />;
       })}
       <Part title="GBIF records counted">
-        <table className="w-full text-sm">
+        <table className="w-full table-fixed text-sm">
+          <RecordsHead counts />
           {groups.map((g) => (
             <tbody key={g.species} className="border-t border-zinc-100 dark:border-zinc-800 first-of-type:border-0"><GroupRows g={g} h={h} counts /></tbody>
           ))}
           {records.length > 1 && (
             <tbody className="border-t border-zinc-200 dark:border-zinc-700">
-              <tr><td className="pt-1.5 pr-4 text-xs text-zinc-500 dark:text-zinc-400">Total</td>
+              <tr><td colSpan={2} className="pt-1.5 pr-4 text-xs text-zinc-500 dark:text-zinc-400">Total</td>
                 <td className="pt-1.5 text-right tabular-nums whitespace-nowrap">{total.toLocaleString()}</td></tr>
             </tbody>
           )}
@@ -397,16 +398,24 @@ function SpeciesDetailLine({ name, authorship, synonyms: given, matched, h }: {
       <Name name={name} authorship={authorship} h={h} />
       <div className={`text-xs leading-relaxed ${MUTED}`}>
         {given === "failed" ? "Couldn't load the synonyms; reopen to try again." : synonyms === null ? "Synonyms: loading…" : n === 0 ? "No synonyms" : <>
-          <div>Synonyms</div>
-          <ul className="pl-3">
-            {shown.map((x, i) => (
-              <li key={`${x.name}-${i}`} {...hoverProps(h, x.name)}><i className="text-zinc-600 dark:text-zinc-300">{x.name}</i>
-                {x.authorship && <> {x.authorship}</>}{x.ambiguous && <> (ambiguous)</>}</li>
-            ))}
-          </ul>
+          {/* A table, so the authorities line up and a long list scans down two columns. */}
+          <table className="w-full table-fixed mt-0.5">
+            <colgroup><col className="w-[55%]" /><col /></colgroup>
+            <thead><tr className="text-left text-[11px] text-zinc-400 dark:text-zinc-500">
+              <th className="font-normal pr-3 pb-0.5">Synonym</th><th className="font-normal pb-0.5">Authority</th>
+            </tr></thead>
+            <tbody>
+              {shown.map((x, i) => (
+                <tr key={`${x.name}-${i}`} {...hoverProps(h, x.name)} className="align-top">
+                  <td className="pr-3 py-px"><i className="text-zinc-600 dark:text-zinc-300">{x.name}</i>{x.ambiguous && <> (ambiguous)</>}</td>
+                  <td className="py-px">{x.authorship ?? ""}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
           {n > SYNONYMS_SHOWN + 2 && (
             <button type="button" onClick={() => setAll((a) => !a)}
-              className="pl-3 underline decoration-dotted underline-offset-2 hover:text-zinc-800 dark:hover:text-zinc-200">
+              className="underline decoration-dotted underline-offset-2 hover:text-zinc-800 dark:hover:text-zinc-200">
               {all ? "fewer" : `${n - SYNONYMS_SHOWN} more`}</button>
           )}
         </>}
@@ -504,7 +513,8 @@ function Related({ records, splitOff, h }: { records: NoteRecord[]; splitOff: No
       {shownGroups.length > 0 && (
         <div>
           <div className={SUB}>Same names, under other species: a GBIF name search includes these</div>
-          <table className="w-full text-sm">
+          <table className="w-full table-fixed text-sm">
+            <RecordsHead counts={false} />
             {shownGroups.map((g) => <tbody key={g.species}><GroupRows g={g} h={h} counts={false} /></tbody>)}
           </table>
         </div>
@@ -624,7 +634,21 @@ function Notes({ text }: { text: React.ReactNode }) {
 
 /** A record's name and authorship, linked to its ChecklistBank page, lighting up with the same name elsewhere. */
 function RecordName({ r, h }: { r: NoteRecord; h: Hover }) {
-  return <span {...hoverProps(h, r.name)}>{cbl(r.id, <><i>{r.name}</i>{r.authorship ? <span className={MUTED}> {r.authorship}</span> : null}</>)}</span>;
+  return <span {...hoverProps(h, r.name)}>{cbl(r.id, <i>{r.name}</i>)}</span>;
+}
+
+/** The header of a table of CoL records: name, authority, and records where they're counted. */
+function RecordsHead({ counts }: { counts: boolean }) {
+  // Fixed widths, so every section's tables line up (their names in the same column as the synonyms').
+  return (
+    <>
+    <colgroup><col className="w-[55%]" /><col />{counts && <col className="w-24" />}</colgroup>
+    <thead><tr className="text-left text-[11px] text-zinc-400 dark:text-zinc-500">
+      <th className="font-normal pr-4 pb-0.5">Name</th><th className="font-normal pr-4 pb-0.5">Authority</th>
+      {counts && <th className="font-normal pb-0.5 text-right">Records</th>}
+    </tr></thead>
+    </>
+  );
 }
 
 /** Records by the CoL species GBIF files them under (a record's own name when it is that species), the counted group first. */
@@ -643,20 +667,22 @@ function GroupRows({ g, h, counts, unit = false }: { g: Group; h: Hover; counts:
   const n = (v: number | null | undefined, r: NoteRecord) => !counts ? null
     : <a className={LINK} href={`/api/gbif-link?key=${encodeURIComponent(r.id)}`} target="_blank" rel="noopener noreferrer" title="Its records on GBIF">
         {v != null ? `${v.toLocaleString()}${unit ? ` record${v === 1 ? "" : "s"}` : ""}` : "counted"} ↗</a>;
+  const auth = (r: NoteRecord) => <span className={MUTED}>{r.authorship ?? ""}</span>;
   if (g.records.length === 1 && g.records[0].name === g.species) {
     const r = g.records[0];
-    return <tr><td className="py-1 pr-4 align-top"><RecordName r={r} h={h} /></td><td className="py-1 text-right align-top tabular-nums whitespace-nowrap">{n(r.records, r)}</td></tr>;
+    return <tr><td className="py-1 pr-4 align-top"><RecordName r={r} h={h} /></td><td className="py-1 pr-4 align-top">{auth(r)}</td>
+      {counts && <td className="py-1 text-right align-top tabular-nums whitespace-nowrap">{n(r.records, r)}</td>}</tr>;
   }
   return (
     <>
       <tr>
-        <td className="pt-1.5 pr-4 align-top"><span {...hoverProps(h, g.species)}><i>{g.species}</i></span></td>
-        <td />
+        <td colSpan={counts ? 3 : 2} className="pt-1.5 pr-4 align-top"><span {...hoverProps(h, g.species)}><i>{g.species}</i></span></td>
       </tr>
       {g.records.map((r) => (
         <tr key={r.id} className="border-0">
           <td className="py-0.5 pl-4 pr-4 align-top"><RecordName r={r} h={h} /></td>
-          <td className="py-0.5 text-right align-top tabular-nums whitespace-nowrap">{n(r.records, r)}</td>
+          <td className="py-0.5 pr-4 align-top">{auth(r)}</td>
+          {counts && <td className="py-0.5 text-right align-top tabular-nums whitespace-nowrap">{n(r.records, r)}</td>}
         </tr>
       ))}
     </>

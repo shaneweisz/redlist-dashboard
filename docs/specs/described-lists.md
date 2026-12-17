@@ -151,12 +151,15 @@ Taxonomy tab shows its MDD record (linked to its MDD page) beside CoL's, and
 labels what it is split from.
 
 The number can be checked. The header stays the taxon's photo, name and
-rank; the Awaiting card's ⓘ, whose note says which list the count is by, is
-also the way in. On hover it looks clickable (a pointer, a grey circle) and its
-note ends "Click to see how the 6,886 described species add up". Clicked, it
-opens how the number adds up, under the header, in three tables, each under
-the number it explains (`DescribedSumPanel.tsx`), without switching the view.
-Under the name, the sum (`lib/described-sum.ts`), for any group and any node
+rank, and # Described is a card of its own before Species Assessed and
+Awaiting 1st Assessment, the two it adds up from. It is not a view, so it sits
+outside the views' track, dashed, with a ▾; it is left out where the counts
+aren't the taxon's own (a region's assessments, a place). The Awaiting card's
+ⓘ is only its note again (which list the count is by). Clicked, the Described
+card opens how the number adds up, under the header, in three tables, each
+under its card (`DescribedSumPanel.tsx`), without switching the view: in a
+wide header the sum ends under the Described card, taking the room under the
+name; narrow, the tables stack. The sum (`lib/described-sum.ts`), for any group and any node
 under it; the list is named once, in the sum's heading ("How the 6,886 add up,
 by MDD v2.5 ↗"), and the rows are short labels, each explained on hover:
 
@@ -221,12 +224,14 @@ hover: the species' assessment, MDD's and CoL's release), the name it holds
 the species under, linked to the source's page, and what opening it shows
 ("15 synonyms · notes", "2 species · 4 synonyms · 1,021 GBIF records"). Open,
 everything from that source: the name's authorship and its synonyms listed
-under it, one a line, oldest first (a long list cut with "+N more"; a synonym only means something
+under it, as a table of synonym and authority (so the authorities line up),
+oldest first (a long list cut with "+N more"; a synonym only means something
 under the species a source accepts, and the sources may accept different
 ones, so each CoL species counted has its own); the Red List's taxonomic
 notes and MDD's (`notes`, from MDD's taxonomyNotes: often the reason for a
-lump); the synonym an assessment was matched by first among MDD's; CoL's GBIF records counted, by the CoL species they're filed under,
-each linked to GBIF, with the total; and the related CoL names that aren't
+lump); the synonym an assessment was matched by first among MDD's; CoL's GBIF records counted, a table of name, authority and records, by the
+CoL species they're filed under, each linked to GBIF, with the total; every
+section's tables keep the same columns, so they line up down the tab; and the related CoL names that aren't
 counted. All start closed, and close again on stepping to another species.
 Where an assessed mammal is no MDD species, MDD's line says what MDD makes of
 the name instead: "Split into *X*, *Y*", "Subspecies of *X*" (each linked to its MDD page,

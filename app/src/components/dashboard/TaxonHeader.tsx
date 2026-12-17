@@ -12,7 +12,7 @@ import { ALPHA2_TO_NAME } from "@/lib/countries";
 import { isScopeLayout } from "@/hooks/useFilterParams";
 import { REALMS } from "@/lib/realms";
 
-import { DescribedExplanation } from "@/components/dashboard/DescribedSumPanel";
+import { CARDS_WIDTH, DescribedExplanation } from "@/components/dashboard/DescribedSumPanel";
 import { neCountNote } from "@/lib/dashboard/values";
 import { ALL_TAXON_GROUPS } from "@/config/taxonomy-groups";
 import {  } from "@/components/dashboard/parts";
@@ -31,7 +31,7 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
     resolveTaxonPhoto, selectedRow, selectedSubgroups, selectedTaxa, setNeNoteOpen, speciesListFetched,
     taxonRank, viewMode,
   } = useDashboard();
-  // How # Described adds up, opened from the Awaiting card's ⓘ.
+  // How # Described adds up, opened from the Described card.
   const [explainOpen, setExplainOpen] = React.useState(false);
   if (!(onViewModeChange && selectedTaxa.size > 0 && !isScopeLayout(layoutMode))) return null;
   // One taxon selected but its row not reported yet (fresh load): hold
@@ -51,7 +51,7 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
     return g?.length ? g : ALL_TAXON_GROUPS;
   }))];
   const neNote = neCountNote(groups, realmAwaiting);
-  // Where the two counts are the taxon's own, the ⓘ also opens how # Described adds up from them.
+  // Where the two counts are the taxon's own, a Described card before them opens how # Described adds up from them.
   const described = !(assessmentScope || placeCountries || placeRealms) && selectedRow && !selectedRow.pending
     && selectedRow.notEvaluated != null ? selectedRow.described : null;
   const canExplain = described != null;
@@ -60,7 +60,29 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
     // the other sinks into the grey track. At this size an inverted
     // (solid black) fill outweighed the page, so selection is elevation,
     // border and full-contrast text instead. Small switches keep the fill.
-    <div role="tablist" aria-label="View" className={`flex gap-1 p-1 rounded-xl bg-zinc-100 dark:bg-zinc-800/70 text-sm ${inCard ? (row ? "w-full @[40rem]:w-[26rem] @[52rem]:w-[33rem] shrink-0" : "w-full") : ""}`}>
+    <div className={`flex gap-1 text-sm ${inCard ? (row ? `w-full ${canExplain ? CARDS_WIDTH.three : CARDS_WIDTH.two} shrink-0` : "w-full") : ""}`}>
+    {/* # Described, which the other two add up to: not a view, so outside the
+        views' track, a quieter card whose click opens how it adds up. */}
+    {canExplain && (
+      <button type="button" aria-expanded={explainOpen} onClick={() => setExplainOpen((o) => !o)}
+        title={`${explainOpen ? "Hide" : "See"} how the ${described!.toLocaleString()} described species add up`}
+        className={`flex-1 min-w-0 my-1 ${compact ? "px-1.5" : "px-3"} py-1.5 rounded-lg border border-dashed transition-colors ${explainOpen
+          ? "border-zinc-400 dark:border-zinc-500 bg-zinc-50 dark:bg-zinc-800/60 text-zinc-900 dark:text-zinc-100"
+          : "border-zinc-300 dark:border-zinc-600 text-zinc-600 dark:text-zinc-300 hover:border-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-800/60 hover:text-zinc-900 dark:hover:text-zinc-100"}`}>
+        <span className={`flex items-center justify-center gap-1 text-xs font-medium text-zinc-500 dark:text-zinc-400 ${compact ? "leading-tight min-h-8" : "leading-tight min-h-8 sm:min-h-0 sm:leading-normal sm:whitespace-nowrap"}`}>
+          Described
+          <span aria-hidden="true" className={`inline-block text-[9px] transition-transform ${explainOpen ? "rotate-180" : ""}`}>▾</span>
+        </span>
+        {selectedRow?.pending ? (
+          <span className={`flex items-center justify-center ${compact ? "h-7" : "h-8 sm:h-9"}`}>
+            <span className="inline-block animate-spin h-5 w-5 border-2 border-zinc-400 border-t-transparent rounded-full" aria-label="Loading" />
+          </span>
+        ) : (
+          <span className={`block ${compact ? "text-xl" : "text-2xl sm:text-3xl"} font-bold tabular-nums leading-tight`}>{described!.toLocaleString()}</span>
+        )}
+      </button>
+    )}
+    <div role="tablist" aria-label="View" className={`flex gap-1 p-1 rounded-xl bg-zinc-100 dark:bg-zinc-800/70 ${canExplain ? "flex-[2]" : "flex-1"} min-w-0`}>
       {([
         ["reassessments", "Species Assessed", selectedRow?.assessed],
         ["new-assessments", "Awaiting 1st Assessment", selectedRow?.notEvaluated],
@@ -96,37 +118,21 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
           <span className={`flex items-center justify-center gap-1 text-xs font-medium ${compact ? "leading-tight min-h-8" : "leading-tight min-h-8 sm:min-h-0 sm:leading-normal sm:whitespace-nowrap"} ${viewMode === mode ? "text-zinc-500 dark:text-zinc-400" : ""}`}>
             {label}
             {/* The Awaiting count depends on the list it is counted by: the
-                note says which, on hover. Where the counts are the taxon's
-                own, a click opens how # Described adds up (under the
-                header); elsewhere a tap shows the note, for touchscreens.
+                note says which, on hover, and a tap shows it (touchscreens).
                 Not a <button>: it sits inside the tab button, so a click
                 stops there and doesn't switch the view. */}
             {mode === "new-assessments" && (
               <span
                 ref={neNoteRef}
-                role={canExplain ? "button" : undefined}
-                tabIndex={canExplain ? 0 : undefined}
-                aria-expanded={canExplain ? explainOpen : undefined}
-                className={`relative group/info inline-flex p-1 -m-1 rounded-full ${canExplain
-                  ? `cursor-pointer hover:bg-zinc-300/70 dark:hover:bg-zinc-600 hover:text-zinc-900 dark:hover:text-zinc-100 ${explainOpen ? "text-zinc-900 dark:text-zinc-100" : ""}`
-                  : ""}`}
-                aria-label={canExplain ? `${neNote} ${explainOpen ? "Hide" : "Show"} how the ${described!.toLocaleString()} described species add up.` : neNote}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  if (canExplain) { setNeNoteOpen(false); setExplainOpen((o) => !o); } else setNeNoteOpen((o) => !o);
-                }}
-                onKeyDown={(e) => { if (canExplain && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.stopPropagation(); setExplainOpen((o) => !o); } }}
+                className="relative group/info inline-flex p-1 -m-1"
+                aria-label={neNote}
+                onClick={(e) => { e.stopPropagation(); setNeNoteOpen((o) => !o); }}
               >
-                <FaInfoCircle size={11} className={canExplain ? "opacity-70 group-hover/info:opacity-100" : "opacity-70"} aria-hidden="true" />
+                <FaInfoCircle size={11} className="opacity-70" aria-hidden="true" />
                 {/* In a pane the card is at the top of a box that scrolls, which
                     would cut a note opening upward: it opens under the icon there. */}
                 <span role="tooltip" className={`pointer-events-none absolute top-full mt-2 right-0 w-64 rounded-lg bg-zinc-800 dark:bg-zinc-700 px-3 py-2 text-left text-xs font-normal text-white shadow-lg ${neNoteOpen ? "opacity-100" : "opacity-0"} group-hover/info:opacity-100 transition-opacity z-50 whitespace-normal`}>
                   {neNote}
-                  {canExplain && (
-                    <span className="block mt-1.5 pt-1.5 border-t border-white/20 text-zinc-300">
-                      Click to {explainOpen ? "hide" : "see"} how the {described!.toLocaleString()} described species add up.
-                    </span>
-                  )}
                 </span>
               </span>
             )}
@@ -147,6 +153,7 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
         </button>
         );
       })}
+    </div>
     </div>
   );
   if (rowPending) {
