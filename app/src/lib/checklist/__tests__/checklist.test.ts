@@ -167,6 +167,17 @@ describe("ticking", () => {
     expect(l.seen.map((s) => s.key)).toEqual(["B", "C"]);
     expect(l.updated).toBe(4);
   });
+  it("dates a tick for a day gone by, and puts it among that day's", () => {
+    let l = toggleSeen(list(), "A", 10);
+    l = toggleSeen(l, "B", 20);
+    l = toggleSeen(l, "C", 30, 15);
+    expect(l.seen).toEqual([{ key: "A", at: 10 }, { key: "C", at: 15 }, { key: "B", at: 20 }]);
+    expect(l.updated).toBe(30);
+    // Before them all, it goes first; added species alike.
+    l = addSpecies(l, species("Z", 0), 40, 5);
+    expect(l.seen.map((s) => s.key)).toEqual(["Z", "A", "C", "B"]);
+    expect(l.seen[0].at).toBe(5);
+  });
   it("moves a sighting within the order, keeping its time, and stops at the ends", () => {
     const l = list({ seen: [{ key: "A", at: 1 }, { key: "B", at: 2 }, { key: "C", at: 3 }] });
     expect(moveSighting(l, "C", -1, 9).seen).toEqual([{ key: "A", at: 1 }, { key: "C", at: 3 }, { key: "B", at: 2 }]);

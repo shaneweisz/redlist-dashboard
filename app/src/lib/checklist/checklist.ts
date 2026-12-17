@@ -321,11 +321,20 @@ export const isTouched = (list: Checklist) =>
 // ── Ticking ─────────────────────────────────────────────────────────────────
 
 /** Seen ↔ not seen. Unticking drops it from the order; ticking puts it last. */
-export function toggleSeen(list: Checklist, key: string, now: number): Checklist {
-  const seen = list.seen.some((s) => s.key === key)
-    ? list.seen.filter((s) => s.key !== key)
-    : [...list.seen, { key, at: now }];
+export function toggleSeen(list: Checklist, key: string, now: number, at = now): Checklist {
+  const seen = list.seen.some((s) => s.key === key) ? list.seen.filter((s) => s.key !== key) : withSighting(list.seen, { key, at });
   return { ...list, seen, updated: now };
+}
+
+/**
+ * A new sighting in its place in the order: after every one made at or before
+ * it. Ticked now, that's the end; ticked for a day gone by, it goes in among
+ * that day's, not after today's.
+ */
+function withSighting(seen: readonly Sighting[], s: Sighting): Sighting[] {
+  let i = seen.length;
+  while (i > 0 && seen[i - 1].at > s.at) i--;
+  return [...seen.slice(0, i), s, ...seen.slice(i)];
 }
 
 /** Puts where it was seen on a sighting just made; one that has a place keeps it. */
@@ -415,10 +424,10 @@ export function reorderSightings(list: Checklist, order: string[], now: number):
 }
 
 /** A species that wasn't expected, added and ticked in one go. */
-export function addSpecies(list: Checklist, species: ChecklistSpecies, now: number): Checklist {
+export function addSpecies(list: Checklist, species: ChecklistSpecies, now: number, at = now): Checklist {
   const known = list.added.some((a) => a.key === species.key) || list.expected?.some((e) => e.key === species.key);
   const added = known ? list.added : [...list.added, species];
-  const seen = list.seen.some((s) => s.key === species.key) ? list.seen : [...list.seen, { key: species.key, at: now }];
+  const seen = list.seen.some((s) => s.key === species.key) ? list.seen : withSighting(list.seen, { key: species.key, at });
   return { ...list, added, seen, updated: now };
 }
 

@@ -32,7 +32,7 @@ import { ShareButton } from "./ShareButton";
 import { SpeciesSheet } from "./SpeciesSheet";
 import { Title } from "./Title";
 import { YourChecklists } from "./YourChecklists";
-import { Spinner, now, pill, recordKey } from "./controls";
+import { Spinner, arrangeKey, dayInput, now, pill, recordKey } from "./controls";
 import { Chip, Segmented } from "@/components/FilterControls";
 import { kindCounts, lacksKindFields } from "@/lib/checklist/kinds";
 
@@ -129,6 +129,21 @@ const standingOf = (s: ChecklistSpecies): Standing | null => {
       ? "unevaluated"
       : null;
 };
+
+/** A list's sort and grouping as it was left on this device, or the usual ones. */
+function keptArrangement(id: string | null): { sort: ChecklistSort; grouping: ChecklistGrouping } {
+  const usual = { sort: "records" as ChecklistSort, grouping: "none" as ChecklistGrouping };
+  if (!id) return usual;
+  try {
+    const kept = JSON.parse(window.localStorage.getItem(arrangeKey(id)) ?? "null");
+    return {
+      sort: kept?.sort in CHECKLIST_SORT_LABELS ? kept.sort : usual.sort,
+      grouping: kept?.grouping in CHECKLIST_GROUPING_LABELS ? kept.grouping : usual.grouping,
+    };
+  } catch {
+    return usual;
+  }
+}
 
 /** A share link's "made" date ("2026-12-09"), if it's one. */
 function madeOn(value?: string): number | undefined {
@@ -262,8 +277,11 @@ function ChecklistPage({
   onChange: (l: Checklist) => void;
 }) {
   const { place } = list;
-  // Every list opens ungrouped: one list, most recorded first.
-  const [grouping, setGrouping] = useState<ChecklistGrouping>("none");
+  // How the list was last sorted and grouped, on this phone: someone who likes it A–Z
+  // shouldn't have to ask again each time. A new (or someone else's) list opens
+  // ungrouped, most recorded first.
+  const [arranged] = useState(() => keptArrangement(shared ? null : list.id));
+  const [grouping, setGrouping] = useState<ChecklistGrouping>(arranged.grouping);
   // A list kept before order and family were carried is fetched again to be grouped by them.
   const needsTaxonomy = (grouping === "order" || grouping === "family") && !!list.expected && lacksTaxonomy(list.expected);
   // The broad group chosen (the Birds chip), and a kind inside it (Owls).
@@ -423,7 +441,17 @@ function ChecklistPage({
   const addedKeys = useMemo(() => new Set(list.added.map((a) => a.key)), [list.added]);
 
   const [show, setShow] = useState<"all" | "unseen" | "seen">("all");
-  const [sort, setSort] = useState<ChecklistSort>("records");
+  const [sort, setSort] = useState<ChecklistSort>(arranged.sort);
+  useEffect(() => {
+    if (shared || !list.id) return;
+    const key = arrangeKey(list.id);
+    try {
+      if (sort === "records" && grouping === "none") window.localStorage.removeItem(key);
+      else window.localStorage.setItem(key, JSON.stringify({ sort, grouping }));
+    } catch {
+      // Storage full: it opens most recorded first next time, as it did before.
+    }
+  }, [shared, list.id, sort, grouping]);
   const [standing, setStanding] = useState<Standing | null>(null);
   const [arranging, setArranging] = useState(false);
 
@@ -529,6 +557,11 @@ function ChecklistPage({
   // (which loses its place in the order, and its time) and an added species.
   // A tick is undone by tapping its box again, so it isn't asked about.
   const [undo, setUndo] = useState<{ prev: Checklist; label: string } | null>(null);
+  // The day new ticks are dated, when it isn't today ("2026-12-09"): for ticking
+  // off a day gone by from memory or notes. Not kept: the list opens ticking for
+  // today again, so a day chosen once isn't left on by mistake.
+  const [seenOn, setSeenOn] = useState<string | null>(null);
+  const [today] = useState(() => dayInput(Date.now()));
   useEffect(() => {
     if (!undo) return;
     const t = window.setTimeout(() => setUndo(null), 4500);
@@ -544,17 +577,30 @@ function ChecklistPage({
     const s = all.find((x) => x.key === key);
     return s ? displayName(s) : "species";
   };
-  /** Where a new tick was made, when location is on: the last fix, which a phone standing still doesn't renew. */
-  const located = (next: Checklist, key: string) => (recording && you ? placeSighting(next, key, you) : next);
+  /**
+   * Where a new tick was made, when location is on: the last fix, which a phone
+   * standing still doesn't renew. Not for a tick dated a day gone by: where the
+   * phone is now isn't where that was seen.
+   */
+  const located = (next: Checklist, key: string) => (recording && you && !seenOn ? placeSighting(next, key, you) : next);
+  /** When a new tick was seen: now, or this time of day on the day chosen. */
+  const tickedAt = () => {
+    const t = now();
+    if (!seenOn) return t;
+    const [y, m, d] = seenOn.split("-").map(Number);
+    const at = new Date(t);
+    at.setFullYear(y, m - 1, d);
+    return Math.min(at.getTime(), t);
+  };
   const tick = (key: string) => {
     if (shared) return;
     const was = seenAt.get(key);
-    onChange(was ? toggleSeen(list, key, now()) : located(toggleSeen(list, key, now()), key));
+    onChange(was ? toggleSeen(list, key, now()) : located(toggleSeen(list, key, now(), tickedAt()), key));
     setUndo(was ? { prev: list, label: `Unticked ${nameOf(key)}` } : null);
   };
   const add = (s: ChecklistSpecies) => {
     // One ticked before keeps the place it had, or hadn't, then.
-    const next = addSpecies(list, s, now());
+    const next = addSpecies(list, s, now(), tickedAt());
     onChange(seenAt.has(s.key) ? next : located(next, s.key));
     setUndo({ prev: list, label: `Added ${displayName(s)}` });
     setQuery("");
@@ -563,7 +609,7 @@ function ChecklistPage({
   // — its records were from the wider circle, not this one, so none are shown.
   const tickWider = (s: ChecklistSpecies) => {
     if (shared) return;
-    onChange(located(addSpecies(list, { ...s, records: 0 }, now()), s.key));
+    onChange(located(addSpecies(list, { ...s, records: 0 }, now(), tickedAt()), s.key));
     setUndo(null);
   };
 
@@ -923,6 +969,34 @@ function ChecklistPage({
             style={{ width: total ? `${(seenCounted / total) * 100}%` : 0 }}
           />
         </div>
+        {!shared && (
+          <div
+            className={`mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] ${
+              seenOn ? "-mx-2 rounded-lg bg-amber-50 px-2 py-1 text-amber-900 dark:bg-amber-950 dark:text-amber-200" : "text-zinc-500 dark:text-zinc-400"
+            }`}
+          >
+            <label className="flex items-center gap-1.5">
+              {seenOn ? "Ticking for" : "Seen on"}
+              <input
+                type="date"
+                value={seenOn ?? today}
+                max={today}
+                onChange={(e) => setSeenOn(e.target.value && e.target.value < today ? e.target.value : null)}
+                className="rounded-md border border-zinc-200 bg-transparent px-1 py-0.5 text-[12px] tabular-nums text-zinc-700 dark:border-zinc-700 dark:text-zinc-200"
+              />
+            </label>
+            {seenOn ? (
+              <button
+                onClick={() => setSeenOn(null)}
+                className="ml-auto rounded-full px-2 py-0.5 font-medium text-amber-900 hover:bg-amber-100 dark:text-amber-200 dark:hover:bg-amber-900"
+              >
+                Back to today
+              </button>
+            ) : (
+              <span className="text-zinc-400 dark:text-zinc-500">· change it for a day gone by</span>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Find, filter, order — none of which applies while the order itself is being edited. */}

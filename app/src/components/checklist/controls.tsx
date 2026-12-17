@@ -5,6 +5,15 @@
 /** Whether one list's ticks are kept with where they were made (on this device). */
 export const recordKey = (id: string) => `checklist-record-where:${id}`;
 
+/** How one list was last sorted and grouped (on this device), to open as it was left. */
+export const arrangeKey = (id: string) => `checklist-arrange:${id}`;
+
+/** A day as a date input holds it ("2026-12-09"): the phone's own calendar. */
+export function dayInput(at: number): string {
+  const d = new Date(at);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
 /** Kept out of render, where the purity lint can't tell a click handler from a render. */
 export const now = () => Date.now();
 
