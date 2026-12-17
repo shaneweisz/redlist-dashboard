@@ -34,9 +34,6 @@
  *   assessed_here  assessed species whose part-of records lie under it, or whose
  *                  name it holds though their citation points elsewhere:
  *                  "<name> (part of | same name)", ';'-joined; NULL when none
- *   list_doubts    a list's species with no CoL species of its own because an
- *                  assessment counts it whole: "records counted for <assessed>"
- *                  (list-species.ts); NULL otherwise
  *   openalex_works, bhl_works
  *                  literature works mentioning it, for a species no assessment
  *                  links (paper_counts; 0 otherwise: an assessed species' counts
@@ -92,7 +89,7 @@ col_rows AS (
          t.kingdom, t.phylum, t.class_name, t.order_name, t.family, t.genus, t.extinct, t.in_base, t.source_id, t.systems,
          t.in_base AND (t.extinct IS NOT TRUE OR t.col_id IN (SELECT col_id FROM ex_ew_linked)) AND t.ne_excluded IS NULL
            AND (l.col_source IS NULL OR t.source_id = l.col_source) AS described,
-         n.may_be_assessed, n.assessed_here, NULL::VARCHAR AS list_doubts, t.taxon_group
+         n.may_be_assessed, n.assessed_here, t.taxon_group
   FROM {{ source('sources', 'taxa') }} t
   LEFT JOIN lists l USING (taxon_group)
   LEFT JOIN notes n USING (col_id)
@@ -101,14 +98,14 @@ col_rows AS (
 list_rows AS (
   SELECT row_key, list, list_id, col_id, scientific_name, authorship, described_year, kingdom, phylum, class_name, order_name, family, genus,
          extinct, NULL::BOOLEAN AS in_base, NULL::VARCHAR AS source_id, systems, described,
-         split_from AS may_be_assessed, NULL::VARCHAR AS assessed_here, doubts AS list_doubts, col_match, taxon_group, sis_taxon_id
+         split_from AS may_be_assessed, NULL::VARCHAR AS assessed_here, col_match, taxon_group, sis_taxon_id
   FROM {{ source('link', 'list_species') }}
 )
 SELECT u.row_key, u.list, u.list_id, u.col_id, u.scientific_name, u.authorship, u.described_year, u.kingdom, u.phylum, u.class_name, u.order_name,
        u.family, u.genus, u.extinct, u.in_base, u.source_id, u.systems, u.described,
        u.described AND CASE WHEN u.list = 'col' THEN u.col_id NOT IN (SELECT col_id FROM counted_whole) ELSE u.sis_taxon_id IS NULL END AS awaiting,
        g.group_id AS specialist_group,
-       u.may_be_assessed, u.assessed_here, u.list_doubts,
+       u.may_be_assessed, u.assessed_here,
        coalesce(papers.openalex_works, 0)::BIGINT AS openalex_works, coalesce(papers.bhl_works, 0)::BIGINT AS bhl_works,
        u.col_match, u.sis_taxon_id, u.taxon_group
 FROM (SELECT *, NULL::VARCHAR AS col_match, NULL::BIGINT AS sis_taxon_id FROM col_rows UNION ALL BY NAME SELECT * FROM list_rows) u

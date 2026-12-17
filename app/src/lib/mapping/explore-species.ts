@@ -48,10 +48,10 @@ export function sortSpecies(species: readonly NearbySpecies[], by: ExploreSort):
   return out;
 }
 
-/** "Endangered", "Least Concern" — and "Not assessed" for NE, which is what it means here. */
+/** "Endangered", "Least Concern", "Not Evaluated". */
 export function categoryLabel(category: string): string {
   const c = normalizeCategory(category);
-  if (c === "NE") return "Not assessed";
+  if (c === "NE") return "Not Evaluated";
   return CATEGORY_NAMES[c] ?? category;
 }
 

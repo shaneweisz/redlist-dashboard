@@ -19,7 +19,7 @@ export async function buildRedlist(conn: DuckDBConnection, groups: string[], tax
            CASE WHEN r.col_is IS NOT NULL AND count(*) OVER (PARTITION BY r.col_is) = 1 THEN 'col-' || r.col_is ELSE 'sis-' || r.sis END AS row_key,
            CASE WHEN count(*) OVER (PARTITION BY r.col_is) = 1 THEN r.col_is END AS col_id,
            CASE WHEN r.col_is IS NOT NULL AND count(*) OVER (PARTITION BY r.col_is) = 1 THEN 'red list match' END AS col_match,
-           r.sis AS sis_taxon_id, 'same name' AS redlist_match, NULL::VARCHAR AS split_from, NULL::VARCHAR AS doubts,
+           r.sis AS sis_taxon_id, 'same name' AS redlist_match, NULL::VARCHAR AS split_from,
            r.name AS scientific_name, coalesce(t.authorship, r.authority) AS authorship, t.described_year,
            r.kingdom, r.phylum, r.class_name, r.order_name, r.family, lower(split_part(r.name, ' ', 1)) AS genus,
            r.category IN ('EX', 'EW') AS extinct, t.systems, r.taxon_group, TRUE AS described

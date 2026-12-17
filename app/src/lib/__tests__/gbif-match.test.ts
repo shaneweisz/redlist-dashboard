@@ -115,7 +115,7 @@ describe("the described-list match (lib/list-match.ts)", () => {
   const doubted = { category: "LC", match_case: "renamed" as const, list_match: "same name" };
   const unmatched = { category: "DD", match_case: "same" as const, list_match: "no match" };
   const awaiting = { category: "NE", list: "mdd", col_id: "C1", col_match: "same name" };
-  const split = { category: "NE", list: "mdd", col_id: null, list_doubts: "records counted for Ailurus fulgens", may_be_assessed: ["Ailurus fulgens"] };
+  const split = { category: "NE", list: "mdd", col_id: "C7", col_match: "same name", may_be_assessed: ["Ailurus fulgens"] };
   const notInCol = { category: "NE", list: "mdd", col_id: null };
 
   it("keys each species by its match, and its signals", () => {
@@ -123,7 +123,7 @@ describe("the described-list match (lib/list-match.ts)", () => {
     expect(listKeysOf(doubted)).toEqual(["mdd_same"]);
     expect(listKeysOf(unmatched)).toEqual(["mdd_none"]);
     expect(listKeysOf(awaiting)).toEqual(["mdd_col_same"]);
-    expect(listKeysOf(split)).toEqual(["mdd_counted_for", "mdd_split_from"]);
+    expect(listKeysOf(split)).toEqual(["mdd_col_same", "mdd_split_from"]);
     expect(listKeysOf(notInCol)).toEqual(["mdd_col_none"]);
     expect(listKeysOf({ ...notInCol, extinct: true })).toEqual(["mdd_col_none", "mdd_extinct"]);
     // A species of no such list: none.

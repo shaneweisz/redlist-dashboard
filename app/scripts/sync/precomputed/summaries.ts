@@ -91,7 +91,10 @@ export async function buildSummaries(
     SELECT taxon_group, gbif_species_key AS key, gbif_georeferenced_records_count, gbif_all_records_count, false AS ne FROM assessed
     WHERE gbif_species_key IS NOT NULL AND gbif_all_records_count > 0
     UNION ALL
-    SELECT taxon_group, gbif_species_key, gbif_georeferenced_records_count, gbif_all_records_count, true FROM ne`);
+    SELECT taxon_group, gbif_species_key, gbif_georeferenced_records_count, gbif_all_records_count, true FROM ne
+    -- An MDD species split off an assessment that counts its CoL species: its
+    -- records are on its row and in that assessment's count, so they add once.
+    WHERE col_id NOT IN (SELECT col_species_id FROM ${parquet(inputs.link)} WHERE relation IN ('is', 'split into') AND col_species_id IS NOT NULL)`);
 
   const taxaSummary = await groupSummaries(conn, inputs, outdated);
   fs.writeFileSync(output(out.taxaSummary), JSON.stringify(taxaSummary, null, 2) + "\n");

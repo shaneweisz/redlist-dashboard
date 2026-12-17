@@ -48,6 +48,9 @@ beforeAll(async () => {
       ["20", "Cebus_albifrons", "Humboldt", "1812", "0", "Primates", "Cebidae", "Cebus", "0", "0", "NA"],
       ["21", "Sorexa_monticolus", "Merriam", "1890", "0", "Eulipotyphla", "Soricidae", "Sorexa", "0", "0", "NA"],
       ["22", "Tragus_imberbis", "Blyth", "1869", "1", "Artiodactyla", "Bovidae", "Tragus", "0", "0", "NA"],
+      ["23", "Nanga_grantii", "Brooke", "1872", "1", "Artiodactyla", "Bovidae", "Nanga", "0", "0", "NA"],
+      ["24", "Nanga_notata", "Thomas", "1897", "1", "Artiodactyla", "Bovidae", "Nanga", "0", "0", "NA"],
+      ["25", "Sorexa_obscurus", "Merriam", "1891", "0", "Eulipotyphla", "Soricidae", "Sorexa", "0", "0", "NA"],
     ]));
   fs.writeFileSync(path.join(tmp, "synonyms.csv"), csv(
     ["MDD_species", "MDD_genus", "MDD_specificEpithet", "MDD_subspecificEpithet", "MDD_original_combination", "MDD_validity", "MDD_normalized_original_combination", "MDD_author", "MDD_year"],
@@ -97,17 +100,21 @@ beforeAll(async () => {
       (16, 'Marmosops impavidus', 'LC', 'mammals', '(Tschudi, 1845)', 'MAMMALIA', []),
       (17, 'Sorexa neomexicanus', 'LC', 'mammals', 'Jackson, 1918', 'MAMMALIA', []),
       (18, 'Sorexa monticola', 'LC', 'mammals', 'Merriam, 1890', 'MAMMALIA', []),
-      (19, 'Tragus imberbis', 'NT', 'mammals', '(Blyth, 1869)', 'MAMMALIA', [])
+      (19, 'Tragus imberbis', 'NT', 'mammals', '(Blyth, 1869)', 'MAMMALIA', []),
+      (20, 'Nanga grantii', 'LC', 'mammals', '(Brooke, 1872)', 'MAMMALIA', []),
+      (21, 'Cryptos obscura', 'LC', 'mammals', '(Merriam, 1895)', 'MAMMALIA', [])
     ) t(sis, name, cat, grp, auth, cls, syn)`, "assessments.parquet");
   await copy(`SELECT col_id, name AS scientific_name, 'species' AS rank, 'accepted' AS status, grp AS taxon_group,
-      NULL::VARCHAR AS authorship, NULL::INTEGER AS described_year, NULL::VARCHAR AS systems, NULL::VARCHAR AS family
+      NULL::VARCHAR AS authorship, NULL::INTEGER AS described_year, NULL::VARCHAR AS systems,
+      CASE WHEN col_id = 'C26' THEN 'soricidae' END AS family
     FROM (VALUES ('C1', 'Panthera leo', 'mammals'), ('C6', 'Ailurus fulgens', 'mammals'), ('C7', 'Ailurus styani', 'mammals'),
       ('C11', 'Mus unseen', 'mammals'), ('C12', 'Mus darwini', 'mammals'), ('C13', 'Mus beta', 'mammals'), ('B9', 'Strix aluco', 'birds'),
-      ('C19', 'Ammelus imberbis', 'mammals'), ('C20', 'Ammelus australis', 'mammals')) t(col_id, name, grp)`, "taxa.parquet");
+      ('C19', 'Ammelus imberbis', 'mammals'), ('C20', 'Ammelus australis', 'mammals'),
+      ('C23', 'Nanga grantii', 'mammals'), ('C24', 'Nanga notata', 'mammals'), ('C26', 'Cryptos obscurus', 'mammals')) t(col_id, name, grp)`, "taxa.parquet");
   // Ailurus fulgens' link counts CoL's Ailurus styani whole too ('split into').
   await copy(`SELECT sis::BIGINT AS sis_taxon_id, role, relation, col AS col_species_id FROM (VALUES
       (1, 'primary', 'is', 'C1'), (6, 'primary', 'is', 'C6'), (6, 'secondary', 'split into', 'C7'), (9, 'primary', 'is', 'B9'),
-      (19, 'primary', 'is', 'C19')
+      (19, 'primary', 'is', 'C19'), (20, 'primary', 'is', 'C23'), (20, 'secondary', 'split into', 'C24'), (21, 'primary', 'is', 'C26')
     ) t(sis, role, relation, col)`, "link.parquet");
 
   summary = await buildListSpecies(
@@ -162,8 +169,8 @@ describe("Red List → MDD", () => {
   });
 
   it("leaves an assessment whose name two MDD species file under unmatched", () => {
-    // With the subspecies, the split and the nomen dubium below.
-    expect(summary.mdd?.unmatchedAssessments).toBe(4);
+    // With the subspecies, the split, the nomen dubium and Cryptos obscura below.
+    expect(summary.mdd?.unmatchedAssessments).toBe(5);
     expect(fs.readFileSync(path.join(tmp, "out", "review.tsv"), "utf8")).toContain("8\tTwice named");
   });
 });
@@ -177,10 +184,15 @@ describe("MDD → CoL", () => {
     expect(rows.get("Rhinolophus darwinii")).toMatchObject({ row_key: "mdd-2", col_id: null });
   });
 
-  it("gives an unassessed species no CoL species an assessment counts whole, and says whose records they are", () => {
-    expect(rows.get("Ailurus styani")).toMatchObject({
-      sis_taxon_id: null, row_key: "mdd-7", col_id: null, split_from: "Ailurus fulgens", doubts: "records counted for Ailurus fulgens",
-    });
+  it("keeps an unassessed species' CoL species, split into it by an assessment's link", () => {
+    expect(rows.get("Ailurus styani")).toMatchObject({ sis_taxon_id: null, row_key: "col-C7", col_id: "C7", split_from: "Ailurus fulgens" });
+    // Split from by the link alone: no Red List synonym or MDD note names it.
+    expect(rows.get("Nanga notata")).toMatchObject({ sis_taxon_id: null, col_id: "C24", split_from: "Nanga grantii" });
+  });
+
+  it("gives an unassessed species no CoL species that is an assessment's own", () => {
+    // Its only CoL candidate is another genus' species, the one Cryptos obscura is.
+    expect(rows.get("Sorexa obscurus")).toMatchObject({ sis_taxon_id: null, col_id: null, row_key: "mdd-25", split_from: null });
   });
 
   it("moves a species whose candidate an earlier step took on to the later steps", () => {

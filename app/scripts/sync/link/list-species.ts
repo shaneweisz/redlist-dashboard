@@ -26,10 +26,9 @@
  *   redlist_match   how that assessment was found (same name | spelling variant |
  *                   red list synonym | mdd synonym | different genus)
  *   split_from      for an unassessed MDD species, the assessed species whose
- *                   Red List synonym it is, or that MDD says it was described as
- *                   a subspecies of (MDD splits what the Red List lumps)
- *   doubts          "records counted for <assessed>": its CoL species is
- *                   counted whole by them
+ *                   Red List synonym it is, that MDD says it was described as
+ *                   a subspecies of, or whose CoL link counts its CoL species
+ *                   as split into it (MDD splits what the Red List lumps)
  *   scientific_name, authorship, described_year, kingdom, phylum, class_name,
  *   order_name, family, genus (lowercase, as taxa), extinct, systems, taxon_group
  *   notes           MDD's taxonomy notes on the species; NULL for the Red List's
@@ -142,7 +141,7 @@ export async function buildListSpecies(
   }
 
   const empty = `SELECT NULL::VARCHAR AS list, NULL::VARCHAR AS list_id, NULL::VARCHAR AS row_key, NULL::VARCHAR AS col_id, NULL::VARCHAR AS col_match,
-    NULL::BIGINT AS sis_taxon_id, NULL::VARCHAR AS redlist_match, NULL::VARCHAR AS split_from, NULL::VARCHAR AS doubts,
+    NULL::BIGINT AS sis_taxon_id, NULL::VARCHAR AS redlist_match, NULL::VARCHAR AS split_from,
     NULL::VARCHAR AS scientific_name, NULL::VARCHAR AS authorship, NULL::INTEGER AS described_year, NULL::VARCHAR AS kingdom, NULL::VARCHAR AS phylum,
     NULL::VARCHAR AS class_name, NULL::VARCHAR AS order_name, NULL::VARCHAR AS family, NULL::VARCHAR AS genus, NULL::BOOLEAN AS extinct,
     NULL::VARCHAR AS systems, NULL::VARCHAR AS taxon_group, NULL::BOOLEAN AS described,

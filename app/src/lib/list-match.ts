@@ -9,8 +9,7 @@
  *     (assessed.parquet's list_match). This decides who is assessed, so who
  *     awaits a first assessment.
  *   - An MDD species awaiting assessment: how it was matched to its CoL
- *     species (species/'s col_match), which decides its GBIF records; or why it
- *     has none of its own.
+ *     species (species/'s col_match), which decides its GBIF records.
  *
  * Its keys share the match filter (`match=`, lib/gbif-match.ts) with CoL's,
  * prefixed `mdd_`: a selection on each card narrows the other's.
@@ -25,8 +24,6 @@ export interface ListMatchFields {
   category?: string | null;
   list?: string;
   list_match?: string;
-  /** An MDD species awaiting assessment whose CoL species an assessment counts whole: "records counted for <assessed>". */
-  list_doubts?: string;
   col_id?: string | null;
   col_match?: string;
   may_be_assessed?: string[];
@@ -54,32 +51,27 @@ export const LIST_NE_CASES: { key: string; match: string | null; label: string; 
   { key: "mdd_col_spelling", match: "spelling variant", label: "Spelt differently in CoL", hint: "CoL has the name spelt another way the naming code allows." },
   { key: "mdd_col_synonym", match: "mdd synonym", label: "An MDD synonym in CoL", hint: "CoL has a species under one of MDD's synonyms for it." },
   { key: "mdd_col_genus", match: "different genus", label: "Different genus in CoL", hint: "CoL has the epithet under another genus, with the same first author and year." },
-  { key: "mdd_counted_for", match: null, label: "Records counted for an assessed species",
-    hint: "Its CoL species is counted whole for an assessed species, so its records are counted there, not here." },
   { key: "mdd_col_none", match: null, label: "Not in CoL", hint: "CoL holds no species MDD's can be matched to: no GBIF records are counted." },
 ];
 
 /** Beside the cases, for an MDD species awaiting assessment: split from an assessed one, or extinct. */
 export const LIST_SIGNALS: { key: string; label: string; hint: string; flag?: true }[] = [
   { key: "mdd_split_from", label: "Split from an assessed species",
-    hint: "MDD holds it as a species apart from an assessed one, of which the Red List lists it as a synonym or it was first described as a subspecies: that assessment may cover it." },
+    hint: "MDD holds it as a species apart from an assessed one, which the Red List lists it as a synonym of, MDD says it was first described as a subspecies of, or whose CoL species counts its records: that assessment may cover it." },
   { key: "mdd_extinct", label: "Extinct after 1500 CE",
-    hint: "MDD lists it as extinct after 1500 CE, the Red List's cutoff for Extinct: it awaits an assessment as EX." },
+    hint: "MDD lists it as extinct after 1500 CE, the Red List's cutoff for Extinct: it may need an assessment as EX." },
 ];
 
 const ALL = [...LIST_CASES, ...LIST_NE_CASES, ...LIST_SIGNALS];
 export const LIST_LABEL = new Map(ALL.map((c) => [c.key, c.label]));
 export const LIST_HINT = new Map(ALL.map((c) => [c.key, c.hint]));
 
-const RECORDS_COUNTED_FOR = "records counted for ";
-
 /** A species' keys on this card: its case, and any signals. None for a species of no such list. */
 export function listKeysOf(s: ListMatchFields): string[] {
   const keys: string[] = [];
   if (s.category === "NE") {
     if (s.list !== "mdd") return keys;
-    const counted = !!s.list_doubts?.startsWith(RECORDS_COUNTED_FOR);
-    const c = counted ? "mdd_counted_for" : s.col_id ? LIST_NE_CASES.find((x) => x.match === s.col_match)?.key : "mdd_col_none";
+    const c = s.col_id ? LIST_NE_CASES.find((x) => x.match === s.col_match)?.key : "mdd_col_none";
     if (c) keys.push(c);
     if (s.may_be_assessed?.length) keys.push("mdd_split_from");
     if (s.extinct) keys.push("mdd_extinct");

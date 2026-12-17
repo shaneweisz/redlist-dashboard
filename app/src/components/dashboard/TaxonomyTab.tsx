@@ -223,7 +223,7 @@ function colLabels(s: Species): Label[] {
 
 /** The Red List's section: the assessed name; open, its authority, synonyms and taxonomic notes. */
 function RedListSection({ s, tax, h, open, onToggle }: { s: Species; tax: Tax | null; h: Hover; open: boolean; onToggle: () => void }) {
-  if (s.category === "NE") return <Section source="Red List" head={<span className={MUTED}>Not assessed</span>} open={false} onToggle={onToggle} />;
+  if (s.category === "NE") return <Section source="Red List" head={<span className={MUTED}>Not Evaluated</span>} open={false} onToggle={onToggle} />;
   const url = s.sis_taxon_id ? `https://www.iucnredlist.org/species/${s.sis_taxon_id}${s.assessment_id ? `/${s.assessment_id}` : ""}` : null;
   const synonyms = (tax?.redlist_synonyms ?? []).map((x) => ({ name: x.name, authorship: x.authority ?? null }));
   const notes = tax?.taxonomic_notes ?? "";
@@ -314,12 +314,10 @@ function ColSection({ s, records, related, sources, h, loading, open, onToggle }
   const relatedPart = (related.length || splitOff.length) ? <Part title="Related in CoL"><Related records={related} splitOff={splitOff} h={h} /></Part> : null;
   if (loading && records.length === 0) return <Section source={source} date={date} head={<span className={MUTED}>Loading…</span>} open={false} onToggle={onToggle} />;
   if (records.length === 0) {
-    const countedFor = s.list_doubts?.startsWith(COUNTED_FOR) ? s.list_doubts.slice(COUNTED_FOR.length).split(";") : [];
     return (
       <Section source={source} date={date} open={open} onToggle={onToggle}
         summary={related.length ? `${related.length} related name${related.length === 1 ? "" : "s"}` : null}
         head={<span className={MUTED}>{s.match_records?.length ? "No records counted"
-          : countedFor.length ? <>Records counted for {nameLinks(countedFor)}</>
           : s.list ? "Not matched to a CoL species: no GBIF records counted"
           : "No CoL record has this name"}</span>}>
         {relatedPart}
@@ -621,9 +619,6 @@ function Notes({ text }: { text: React.ReactNode }) {
     </div>
   );
 }
-
-/** list_doubts' prefix naming the assessed species a list species' CoL records are counted for (link/list-species.ts). */
-const COUNTED_FOR = "records counted for ";
 
 /** A record's name and authorship, linked to its ChecklistBank page, lighting up with the same name elsewhere. */
 function RecordName({ r, h }: { r: NoteRecord; h: Hover }) {

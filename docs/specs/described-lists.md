@@ -45,7 +45,10 @@ Every row says, in the sync, the two things every reader asks:
     eligible for an EX assessment. 25 have none and await one (the panel's
     *Extinct after 1500 CE*, `match=mdd_extinct`). # Described is then 6,886,
     one under IUCN's Table 1a figure for mammals (6,887, MDD v2.5's species
-    less its 17 domestic forms), the one being *Homo sapiens*;
+    less its 17 domestic forms), the one being *Homo sapiens*: MDD holds it (it
+    isn't domestic), the Red List leaves it out. The sum's "described" says so
+    on hover. Counting it would take a count of its own through every source
+    of # Described, for one species;
 *   `awaiting`: described, and no assessment counts it. Readers filter on it
     instead of each working it out from the link.
 
@@ -83,10 +86,12 @@ Three sources, two links that decide nothing for each other:
     MDD species (the Red List splits what MDD lumps); all of them count it.
     An MDD species whose name is a synonym of an assessment matched by name or
     spelling (MDD splits what the Red List lumps) is not counted by it: it
-    awaits its own assessment, flagged "split from" that species. So is one
+    may need its own assessment, tagged "split" from that species. So is one
     MDD's synonyms say was first described as a subspecies of an assessed
     species (its original combination *Tonatia saurophila bakeri*, *Giraffa
-    camelopardalis reticulata*): 104 more on the 2026-12 sync.
+    camelopardalis reticulata*): 104 more on the 2026-12 sync; and one whose
+    CoL species an assessment's link counts as split into it (*Ctenomys
+    nattereri*, from *C. boliviensis*).
 
     The sync stops if an unassessed MDD species has an assessed species' name or
     its spelling: an assessed species must never be awaiting.
@@ -109,12 +114,15 @@ Three sources, two links that decide nothing for each other:
     5.  else, with its epithet under another genus of the same family, same
         first author and year.
 
-    Each CoL species goes to at most one MDD species (the first step wins), so
-    no two rows show the same records. And an unassessed MDD species takes no
-    CoL species an assessment counts whole (its link's `is` or `split into`):
-    those records are the assessment's already, and would count twice. Its
-    doubt says whose they are ("records counted for …"). A wrong link here gives
-    a wrong GBIF count, never a wrong list.
+    Each CoL species goes to at most one MDD species (the first step wins). An
+    unassessed MDD species keeps a CoL species an assessment's link counts as
+    `split into` it: its row shows its own records, and it is split from that
+    assessment. Those records are in the assessment's count too, so the group
+    totals add them once (`precomputed/summaries.ts`). It takes no CoL species
+    that is an assessment's own (`is`): two species can't both be it, and the
+    match is doubtful (*Sorex obscurus*, by the different-genus step, reached
+    *Cryptotis obscurus*). A wrong link here gives a wrong GBIF count, never a
+    wrong list.
 3.  **Red List → CoL** is unchanged (matching.md): GBIF counts for assessed
     species.
 
@@ -139,7 +147,7 @@ column's source toggle is IUCN (Table 1a's figures) | Checklists (these
 lists). The Awaiting count's note says which list it is counted by. The Source
 checklist card names an MDD species' list as its checklist. An MDD species'
 Taxonomy tab shows its MDD record (linked to its MDD page) beside CoL's, and
-labels what it is split from; its CoL column names the assessed species its records are counted for.
+labels what it is split from.
 
 The number can be checked. The header stays the taxon's photo, name and
 rank; the Awaiting card's ⓘ, whose note says which list the count is by, is
@@ -235,14 +243,17 @@ doesn't have stays text.
 MDD's taxonomy is never a ⚑: lumps, splits, extinct species and names that
 aren't an MDD species are MDD's view, not a doubt about a count. Where MDD and
 the Red List draw a species differently, the list says so beside the name in
-grey, on the row # Described doesn't count in its own right, naming the
-species it is counted under, a tag that opens the Taxonomy tab:
+grey, on the row # Described doesn't count in its own right: one word, so it
+fits beside any name, the species it names in its hover and in the Taxonomy
+tab, which a click opens:
 
-*   "lumped into *X*" on an assessment MDD holds within its species *X*, which
-    another assessment counts (`described_role` 'shares': the sum's "− lumped
-    in MDD", 168 rows; `lumped_into` on the row, from `list_name`);
-*   "split from *Y*" on an MDD species awaiting a first assessment that MDD
-    holds apart from the assessed *Y*, whose assessment covers it (151).
+*   "lumped" on an assessment MDD holds within its species *X*, which another
+    assessment counts (`described_role` 'shares': the sum's "− lumped in MDD",
+    168 rows; `lumped_into` on the row, from `list_name`), hover "Lumped into
+    *X*: …";
+*   "split" on an MDD species awaiting a first assessment that MDD holds apart
+    from the assessed *Y*, whose assessment may cover it, hover "Split from
+    *Y*: … It may need an assessment of its own."
 
 The assessment a species is split from carries no tag: its assessor may well
 have weighed the split (*Peromyscus eremicus*, assessed in 2026, cites the work

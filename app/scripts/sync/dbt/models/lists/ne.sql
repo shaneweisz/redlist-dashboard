@@ -5,8 +5,8 @@
  * The Not Evaluated list itself is species/'s described species no assessed
  * species counts whole, with or without records; this adds the records.
  *
- * Built from: species/, record_counts, occurrence_countries
- * with usage_owner, common_names.
+ * Built from: species/, usage_owner with occurrences and occurrence_countries,
+ * assessment_link, common_names.
  *
  * Columns:
  *   id, col_id, gbif_species_key   the CoL id, three times: the app reads each
@@ -23,17 +23,34 @@
  *   - Not Evaluated: species/'s awaiting rows (its one definition) with a CoL
  *     species GBIF has records for. A list's species CoL doesn't hold has no
  *     records to add.
+ *   - A list's species split off an assessment that counts its CoL species
+ *     (MDD's Ctenomys nattereri, a "split into" row of C. boliviensis' link):
+ *     its records are those that assessment counts through that row, by
+ *     usage_owner's link_usage_id. They stay the assessment's too (one owner
+ *     per usage); the group totals add them once (precomputed/summaries.ts).
  *   - Common name: iNaturalist's, else CoL's.
  */
 
 -- A record's country is its countrycode, which GBIF fills from coordinates or
 -- from what the publisher wrote, so an all-records country list is longer.
-WITH ne_countries AS (
+WITH owner AS (
+  -- An unassessed species' usages, and a list species' split off an assessment: those counted through its split-into row.
+  SELECT o.usage_key, o.col_id FROM {{ ref('usage_owner') }} o WHERE o.col_id IS NOT NULL
+  UNION ALL
+  SELECT o.usage_key, o.link_usage_id FROM {{ ref('usage_owner') }} o
+  JOIN {{ source('link', 'assessment_link') }} l ON l.sis_taxon_id = o.sis_taxon_id AND l.col_taxon_id = o.link_usage_id AND l.relation = 'split into'
+  WHERE o.link_usage_id IN (SELECT col_id FROM {{ ref('species') }} WHERE list <> 'col' AND awaiting AND col_id IS NOT NULL)
+),
+counts AS (
+  SELECT o.col_id, coalesce(sum(c.n) FILTER (c.georef), 0)::BIGINT AS georef, sum(c.n)::BIGINT AS all_records
+  FROM owner o JOIN {{ source('sources', 'occurrences') }} c ON c.usage_key = o.usage_key GROUP BY 1 HAVING sum(c.n) > 0
+),
+ne_countries AS (
   SELECT o.col_id,
          string_agg(DISTINCT c.countrycode, ';' ORDER BY c.countrycode) FILTER (c.georef) AS countries,
          string_agg(DISTINCT c.countrycode, ';' ORDER BY c.countrycode) AS all_records_countries
-  FROM {{ source('sources', 'occurrence_countries') }} c JOIN {{ ref('usage_owner') }} o ON o.usage_key = c.usage_key
-  WHERE o.col_id IS NOT NULL GROUP BY 1
+  FROM {{ source('sources', 'occurrence_countries') }} c JOIN owner o ON o.usage_key = c.usage_key
+  GROUP BY 1
 )
 SELECT s.col_id AS id, s.col_id, s.row_key, s.scientific_name,
        coalesce(inat.name, col.name) AS common_name,
@@ -43,7 +60,7 @@ SELECT s.col_id AS id, s.col_id, s.row_key, s.scientific_name,
        rc.georef AS gbif_georeferenced_records_count, rc.all_records AS gbif_all_records_count,
        s.may_be_assessed, s.assessed_here
 FROM {{ ref('species') }} s
-JOIN {{ ref('record_counts') }} rc ON rc.col_id = s.col_id
+JOIN counts rc ON rc.col_id = s.col_id
 LEFT JOIN ne_countries c ON c.col_id = s.col_id
 LEFT JOIN {{ source('sources', 'common_names') }} col ON col.source = 'col' AND col.kind = 'display' AND col.col_id = s.col_id
 LEFT JOIN {{ source('sources', 'common_names') }} inat ON inat.source = 'inat' AND inat.kind = 'display'

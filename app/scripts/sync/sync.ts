@@ -308,10 +308,14 @@ async function describeBuild(T: ReturnType<typeof tables>, matcher: { version: s
   const [unowned] = await rows<{ n: number }>(conn, `SELECT coalesce(sum(o.n), 0)::BIGINT AS n FROM ${parquet(T.occurrences)} o
     ANTI JOIN ${parquet(T.usageOwner)} w ON w.usage_key = o.usage_key`);
   // Every described species is counted whole by an assessed species or keeps its
-  // own record (it is on the NE list): none may count for no one.
+  // own record (it is on the NE list): none may count for no one. A list's
+  // species split off an assessment shows the records that assessment counts
+  // through its split-into row (lists/ne.sql).
   const hidden = await rows<{ name: string }>(conn, `SELECT s.scientific_name AS name FROM ${parquet(T.species)} s
     WHERE s.awaiting AND s.col_id IS NOT NULL
-      AND NOT EXISTS (SELECT 1 FROM ${parquet(T.usageOwner)} w WHERE w.usage_key = s.col_id AND w.col_id = s.col_id) ORDER BY 1`);
+      AND NOT EXISTS (SELECT 1 FROM ${parquet(T.usageOwner)} w WHERE w.usage_key = s.col_id AND w.col_id = s.col_id)
+      AND NOT (s.list <> 'col' AND EXISTS (SELECT 1 FROM ${parquet(T.link)} l WHERE l.col_species_id = s.col_id AND l.relation = 'split into'))
+    ORDER BY 1`);
   if (hidden.length > 0) throw new Error(`sync: ${hidden.length} described species are neither counted whole nor own their record: ${hidden.slice(0, 5).map((h) => h.name).join(", ")}`);
   // A group with its own list leaves out the CoL species the list doesn't hold
   // (birds BirdLife lumps, mammals MDD lumps, molluscs MolluscaBase rejects):

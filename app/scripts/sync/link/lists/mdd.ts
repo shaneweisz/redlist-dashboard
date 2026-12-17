@@ -172,10 +172,15 @@ export async function buildMdd(
       WHERE col_id NOT IN (SELECT col_id FROM mdd_col)
       QUALIFY count(*) OVER (PARTITION BY col_id) = 1`);
   }
-  // The CoL species an assessment counts whole, by its name: an unassessed MDD
-  // species can't show their records too, or they would count twice.
+  // The CoL species an assessment counts whole, by relation: an unassessed MDD
+  // species on one it counts as split into it is split from that assessment
+  // (it keeps its own records; the group's record totals leave them out,
+  // precomputed/summaries.ts); one on the assessment's own CoL species ('is')
+  // is a doubtful match, and keeps no CoL species.
   await conn.run(`CREATE TEMP TABLE counted_whole AS
-    SELECT l.col_species_id AS col_id, string_agg(DISTINCT r.name, ';' ORDER BY r.name) AS by_name
+    SELECT l.col_species_id AS col_id,
+           string_agg(DISTINCT r.name, ';' ORDER BY r.name) FILTER (l.relation = 'split into') AS split_into_by,
+           bool_or(l.relation = 'is') AS is_assessed
     FROM ${parquet(files.link)} l JOIN rl r ON r.sis = l.sis_taxon_id
     WHERE l.relation IN ('is', 'split into') AND l.col_species_id IS NOT NULL GROUP BY 1`);
   // MDD's synonyms as names, with where MDD places each today: for split_from and list_note.
@@ -186,8 +191,8 @@ export async function buildMdd(
   await conn.run(`CREATE TEMP TABLE mdd_rows AS
     WITH r AS (
       SELECT m.*, a.sis, a.how AS redlist_match, a.n_assessments, a.col_is, sp.split_from, mc.how AS col_how,
-             CASE WHEN a.sis IS NULL AND cw.col_id IS NOT NULL THEN NULL ELSE mc.col_id END AS col_id,
-             CASE WHEN a.sis IS NULL THEN cw.by_name END AS records_counted_for
+             CASE WHEN a.sis IS NULL AND cw.is_assessed THEN NULL ELSE mc.col_id END AS col_id,
+             CASE WHEN a.sis IS NULL AND NOT cw.is_assessed THEN cw.split_into_by END AS split_into_by
       FROM mdd m
       LEFT JOIN mdd_col mc USING (mdd_id)
       LEFT JOIN counted_whole cw ON cw.col_id = mc.col_id
@@ -212,8 +217,8 @@ export async function buildMdd(
            CASE WHEN m.col_id IS NOT NULL THEN 'col-' || m.col_id ELSE 'mdd-' || m.mdd_id END AS row_key,
            m.col_id, CASE WHEN m.col_id IS NOT NULL THEN m.col_how END AS col_match,
            m.sis AS sis_taxon_id, m.redlist_match, m.n_assessments,
-           CASE WHEN m.sis IS NULL THEN m.split_from END AS split_from,
-           CASE WHEN m.records_counted_for IS NOT NULL THEN 'records counted for ' || m.records_counted_for END AS doubts,
+           CASE WHEN m.sis IS NULL THEN nullif(array_to_string(list_sort(list_distinct(list_filter(
+             string_split(coalesce(m.split_from, ''), ';') || string_split(coalesce(m.split_into_by, ''), ';'), x -> x <> ''))), ';'), '') END AS split_from,
            m.name AS scientific_name, m.authorship, m.described_year,
            'animalia' AS kingdom, 'chordata' AS phylum, 'mammalia' AS class_name, m.order_name, m.family, m.genus,
            m.extinct, t.systems, ${lit(groups[0])} AS taxon_group,

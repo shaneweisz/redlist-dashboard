@@ -22,8 +22,8 @@ function useDescribedList(groups: string[]) {
 interface Line { key: string | null; sign?: string; label: string; count: number; hint?: string; flag?: boolean; view?: View }
 
 /** A table of lines that add up to its total, then any "of which" lines that cut across it. */
-function Table({ title, lines, total, totalLabel, of, denom, view, dim, pick, selected }: {
-  title: React.ReactNode; lines: Line[]; total: number; totalLabel: string; of?: Line[]; denom?: number; view?: View; dim?: boolean;
+function Table({ title, lines, total, totalLabel, totalHint, of, denom, view, dim, pick, selected }: {
+  title: React.ReactNode; lines: Line[]; total: number; totalLabel: string; totalHint?: string; of?: Line[]; denom?: number; view?: View; dim?: boolean;
   pick: (key: string | null, view: View) => void; selected: Set<string>;
 }) {
   const grid = "grid grid-cols-[0.75rem_minmax(0,1fr)_auto_2.25rem] gap-x-1.5 items-baseline w-full px-1.5 py-px rounded text-left";
@@ -50,7 +50,7 @@ function Table({ title, lines, total, totalLabel, of, denom, view, dim, pick, se
       {lines.map(row)}
       <div className={`${grid} border-t border-zinc-200 dark:border-zinc-700 mt-0.5 pt-0.5 font-semibold text-zinc-900 dark:text-zinc-100`}>
         <span className="text-zinc-400 font-normal">{totalLabel === "described" ? "=" : ""}</span>
-        <span>{totalLabel}</span>
+        <span>{totalHint ? <HoverTooltip text={totalHint}>{totalLabel}</HoverTooltip> : totalLabel}</span>
         <span className="text-right tabular-nums">{total.toLocaleString()}</span>
         <span />
       </div>
@@ -143,7 +143,10 @@ export function DescribedExplanation({ groups, row }: { groups: string[]; row: b
         <div className={row ? "@[40rem]:max-w-xs" : ""}>
           <Table title={<>How the {sum.described.toLocaleString()} add up, by {one
             ? <a href={one.url} target="_blank" rel="noopener noreferrer" className="underline decoration-dotted underline-offset-2 hover:text-zinc-800 dark:hover:text-zinc-200">{one.title} ↗</a>
-            : "their lists"}</>} lines={sumLines} total={sum.described} totalLabel="described" {...props} />
+            : "their lists"}</>} lines={sumLines} total={sum.described} totalLabel="described"
+            // MDD counts humans and the dashboard doesn't: say why Table 1a's mammal figure is one more.
+            totalHint={mdd ? "Without Homo sapiens, which the Red List leaves out. IUCN's Table 1a counts it, so its figure for mammals is one more." : undefined}
+            {...props} />
         </div>
       </div>
       {mdd && (
