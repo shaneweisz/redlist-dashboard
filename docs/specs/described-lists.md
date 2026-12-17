@@ -151,15 +151,14 @@ Taxonomy tab shows its MDD record (linked to its MDD page) beside CoL's, and
 labels what it is split from.
 
 The number can be checked. The header stays the taxon's photo, name and
-rank, and # Described is a card of its own before Species Assessed and
-Awaiting 1st Assessment, the two it adds up from. It is not a view, so it sits
-outside the views' track, dashed, with a ▾; it is left out where the counts
-aren't the taxon's own (a region's assessments, a place). The Awaiting card's
-ⓘ is only its note again (which list the count is by). Clicked, the Described
-card opens how the number adds up, under the header, in three tables, each
-under its card (`DescribedSumPanel.tsx`), without switching the view: in a
-wide header the sum ends under the Described card, taking the room under the
-name; narrow, the tables stack. The sum (`lib/described-sum.ts`), for any group and any node
+rank, and # Described is a quiet chip beside the name ("6,886 described ▾";
+under it where the name leaves no room), not a card: it is not a view, and a
+third card read as one. It is left out where the counts aren't the taxon's own
+(a region's assessments, a place). The Awaiting card's ⓘ is only its note
+(which list the count is by). Clicked, the chip opens how the number adds up,
+under the header, without switching the view (`DescribedSumPanel.tsx`): in a
+wide header the sum under the name and the two match tables each under its
+card; narrow, the tables stack. The sum (`lib/described-sum.ts`), for any group and any node
 under it; the list is named once, in the sum's heading ("How the 6,886 add up,
 by MDD v2.5 ↗"), and the rows are short labels, each explained on hover:
 

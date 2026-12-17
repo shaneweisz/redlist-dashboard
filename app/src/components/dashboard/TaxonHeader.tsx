@@ -12,7 +12,7 @@ import { ALPHA2_TO_NAME } from "@/lib/countries";
 import { isScopeLayout } from "@/hooks/useFilterParams";
 import { REALMS } from "@/lib/realms";
 
-import { CARDS_WIDTH, DescribedExplanation } from "@/components/dashboard/DescribedSumPanel";
+import { DescribedExplanation } from "@/components/dashboard/DescribedSumPanel";
 import { neCountNote } from "@/lib/dashboard/values";
 import { ALL_TAXON_GROUPS } from "@/config/taxonomy-groups";
 import {  } from "@/components/dashboard/parts";
@@ -31,7 +31,7 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
     resolveTaxonPhoto, selectedRow, selectedSubgroups, selectedTaxa, setNeNoteOpen, speciesListFetched,
     taxonRank, viewMode,
   } = useDashboard();
-  // How # Described adds up, opened from the Described card.
+  // How # Described adds up, opened from the chip beside the name.
   const [explainOpen, setExplainOpen] = React.useState(false);
   if (!(onViewModeChange && selectedTaxa.size > 0 && !isScopeLayout(layoutMode))) return null;
   // One taxon selected but its row not reported yet (fresh load): hold
@@ -51,7 +51,7 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
     return g?.length ? g : ALL_TAXON_GROUPS;
   }))];
   const neNote = neCountNote(groups, realmAwaiting);
-  // Where the two counts are the taxon's own, a Described card before them opens how # Described adds up from them.
+  // Where the two counts are the taxon's own, a chip beside the name opens how # Described adds up from them.
   const described = !(assessmentScope || placeCountries || placeRealms) && selectedRow && !selectedRow.pending
     && selectedRow.notEvaluated != null ? selectedRow.described : null;
   const canExplain = described != null;
@@ -60,29 +60,7 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
     // the other sinks into the grey track. At this size an inverted
     // (solid black) fill outweighed the page, so selection is elevation,
     // border and full-contrast text instead. Small switches keep the fill.
-    <div className={`flex gap-1 text-sm ${inCard ? (row ? `w-full ${canExplain ? CARDS_WIDTH.three : CARDS_WIDTH.two} shrink-0` : "w-full") : ""}`}>
-    {/* # Described, which the other two add up to: not a view, so outside the
-        views' track, a quieter card whose click opens how it adds up. */}
-    {canExplain && (
-      <button type="button" aria-expanded={explainOpen} onClick={() => setExplainOpen((o) => !o)}
-        title={`${explainOpen ? "Hide" : "See"} how the ${described!.toLocaleString()} described species add up`}
-        className={`flex-1 min-w-0 my-1 ${compact ? "px-1.5" : "px-3"} py-1.5 rounded-lg border border-dashed transition-colors ${explainOpen
-          ? "border-zinc-400 dark:border-zinc-500 bg-zinc-50 dark:bg-zinc-800/60 text-zinc-900 dark:text-zinc-100"
-          : "border-zinc-300 dark:border-zinc-600 text-zinc-600 dark:text-zinc-300 hover:border-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-800/60 hover:text-zinc-900 dark:hover:text-zinc-100"}`}>
-        <span className={`flex items-center justify-center gap-1 text-xs font-medium text-zinc-500 dark:text-zinc-400 ${compact ? "leading-tight min-h-8" : "leading-tight min-h-8 sm:min-h-0 sm:leading-normal sm:whitespace-nowrap"}`}>
-          Described
-          <span aria-hidden="true" className={`inline-block text-[9px] transition-transform ${explainOpen ? "rotate-180" : ""}`}>▾</span>
-        </span>
-        {selectedRow?.pending ? (
-          <span className={`flex items-center justify-center ${compact ? "h-7" : "h-8 sm:h-9"}`}>
-            <span className="inline-block animate-spin h-5 w-5 border-2 border-zinc-400 border-t-transparent rounded-full" aria-label="Loading" />
-          </span>
-        ) : (
-          <span className={`block ${compact ? "text-xl" : "text-2xl sm:text-3xl"} font-bold tabular-nums leading-tight`}>{described!.toLocaleString()}</span>
-        )}
-      </button>
-    )}
-    <div role="tablist" aria-label="View" className={`flex gap-1 p-1 rounded-xl bg-zinc-100 dark:bg-zinc-800/70 ${canExplain ? "flex-[2]" : "flex-1"} min-w-0`}>
+    <div role="tablist" aria-label="View" className={`flex gap-1 p-1 rounded-xl bg-zinc-100 dark:bg-zinc-800/70 text-sm ${inCard ? (row ? "w-full @[40rem]:w-[26rem] @[52rem]:w-[33rem] shrink-0" : "w-full") : ""}`}>
       {([
         ["reassessments", "Species Assessed", selectedRow?.assessed],
         ["new-assessments", "Awaiting 1st Assessment", selectedRow?.notEvaluated],
@@ -154,7 +132,6 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
         );
       })}
     </div>
-    </div>
   );
   if (rowPending) {
     return (
@@ -206,6 +183,19 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
               goes under the name rather than cutting it to "Fung…". */}
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
             <span className="font-semibold text-lg text-zinc-900 dark:text-zinc-100 min-w-0 break-words">{selectedRow.name}</span>
+            {/* # Described, which the two counts add up to: not a view, so a
+                quiet chip by the name rather than a card, whose click opens
+                how it adds up. */}
+            {canExplain && (
+              <button type="button" aria-expanded={explainOpen} onClick={() => setExplainOpen((o) => !o)}
+                title={`${explainOpen ? "Hide" : "See"} how the ${described!.toLocaleString()} described species add up`}
+                className={`shrink-0 inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium rounded-full border transition-colors ${explainOpen
+                  ? "border-zinc-300 bg-zinc-100 text-zinc-900 dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-100"
+                  : "border-zinc-200 text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"}`}>
+                <span className="tabular-nums">{described!.toLocaleString()}</span> described
+                <span aria-hidden="true" className={`inline-block text-[9px] transition-transform ${explainOpen ? "rotate-180" : ""}`}>▾</span>
+              </button>
+            )}
             {/* Under a region scope everything on the page is that region's
                 assessments: said on the card every taxon opens with, in the
                 words of the list's chip, so it can't be read as global. */}

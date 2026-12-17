@@ -12,18 +12,6 @@ const COL = { label: `the Catalogue of Life (${COL_RELEASE.alias})`, title: `CoL
 
 type View = "reassessments" | "new-assessments";
 
-/**
- * The header's cards' width beside the name, in a wide header: two (the
- * views), or three (Described before them). The panel's tables sit in the
- * same width, each under its card.
- */
-export const CARDS_WIDTH = {
-  two: "@[40rem]:w-[26rem] @[52rem]:w-[33rem]",
-  three: "@[40rem]:w-[28rem] @[52rem]:w-[36rem] @[64rem]:w-[42rem]",
-  /** The last two of three: Assessed's and Awaiting's. */
-  lastTwo: "@[40rem]:w-[18.6rem] @[52rem]:w-[23.9rem] @[64rem]:w-[27.9rem]",
-} as const;
-
 /** The list a taxon's # Described is by: one (MDD v2.5), or several. */
 function useDescribedList(groups: string[]) {
   const lists = describedListsFor(groups, COL);
@@ -108,7 +96,7 @@ const bare = (label: string) => {
 };
 
 /**
- * How # Described adds up, under the taxon header once its Described card is clicked
+ * How # Described adds up, under the taxon header once the # Described chip by its name is clicked
  * (docs/specs/described-lists.md): three tables, each under the number it
  * explains. Under the name, the sum: # Assessed, less the assessments the
  * list doesn't count, plus # Awaiting. Under Species Assessed, for a list
@@ -192,23 +180,19 @@ export function DescribedExplanation({ groups, row }: { groups: string[]; row: b
       {...props} />
   );
   return (
-    // Each table under its card. In a wide header the sum takes the room from
-    // the name to its card's end, the other two their cards' columns; narrow,
-    // one under another.
-    <div className={`${wrap} flex flex-col gap-4 ${row ? "@[40rem]:flex-row @[40rem]:gap-1" : ""}`}>
-      <div className={`min-w-0 flex-1 ${row ? "@[40rem]:flex @[40rem]:justify-end" : ""}`}>
-        <div className={row ? "@[40rem]:w-full @[40rem]:max-w-xs" : ""}>{sumTable}</div>
+    <div className={`${wrap} flex flex-col gap-4 ${row ? "@[40rem]:flex-row @[40rem]:gap-3" : ""}`}>
+      <div className="min-w-0 flex-1">
+        <div className={row ? "@[40rem]:max-w-xs" : ""}>{sumTable}</div>
       </div>
       {mdd && (
-        <div className={`grid grid-cols-1 gap-4 ${row ? `@[40rem]:grid-cols-2 @[40rem]:gap-1 shrink-0 ${CARDS_WIDTH.lastTwo}` : ""}`}>
+        // The tiles' own box (TaxonHeader's toggle: its width, padding and gap), so each table is under its count.
+        <div className={`grid grid-cols-1 gap-4 ${row ? "@[40rem]:grid-cols-2 @[40rem]:gap-1 @[40rem]:px-1 @[40rem]:w-[26rem] @[52rem]:w-[33rem] shrink-0" : ""}`}>
           <Table title={<>The {sum.assessed.toLocaleString()}, by match to {abbr}</>} lines={matched} total={total(matched)} totalLabel="Total"
             of={matchedOf} denom={sum.assessed} view="reassessments" dim={viewMode !== "reassessments"} {...props} />
           <Table title={<>The {sum.awaiting.toLocaleString()}, by CoL match for their GBIF records</>} lines={col} total={total(col)} totalLabel="Total"
             of={colOf} denom={sum.awaiting} view="new-assessments" dim={viewMode !== "new-assessments"} {...props} />
         </div>
       )}
-      {/* With no tables for the other two cards, their columns stay empty, so the sum ends under its own. */}
-      {!mdd && row && <div aria-hidden="true" className={`hidden @[40rem]:block shrink-0 ${CARDS_WIDTH.lastTwo}`} />}
     </div>
   );
 }
