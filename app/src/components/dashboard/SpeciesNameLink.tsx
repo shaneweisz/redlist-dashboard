@@ -6,7 +6,7 @@ import { openDashboard } from "@/lib/dashboard/go-home";
 import { speciesHref } from "@/lib/dashboard/species-href";
 import { type DetailTabParam } from "@/lib/filter-params";
 
-/** Names already looked up: their link, or null for a name the dashboard doesn't have. */
+/** Names already looked up: their link, or null for a name the dashboard doesn't have. A failed lookup isn't kept, so it is tried again. */
 const resolved = new Map<string, Promise<string | null>>();
 
 /** The link opening the species with exactly this name, preferring an assessed one. */
@@ -18,7 +18,8 @@ function hrefFor(name: string, tab: DetailTabParam): Promise<string | null> {
       const same = results.filter((r) => r.species_key && r.scientific_name.toLowerCase() === name.toLowerCase());
       const hit = same.find((r) => r.category !== "NE") ?? same[0];
       return hit ? speciesHref(hit, tab) : null;
-    }, () => null);
+    });
+    p.catch(() => resolved.delete(key));
     resolved.set(key, p);
   }
   return p;
@@ -33,14 +34,15 @@ function hrefFor(name: string, tab: DetailTabParam): Promise<string | null> {
  */
 export function SpeciesNameLink({ name, tab = "col", className }: { name: string; tab?: DetailTabParam; className?: string }) {
   const [href, setHref] = React.useState<string | null | undefined>(undefined);
-  const resolve = () => { if (href === undefined) hrefFor(name, tab).then(setHref); };
+  // A lookup that fails (not one that finds nothing) leaves the link as it was, to try again.
+  const resolve = () => { if (href === undefined) hrefFor(name, tab).then(setHref, () => {}); };
   if (href === null) return <i title="Not in the dashboard">{name}</i>;
   return (
     <a className={className} href={href ?? "#"} onMouseEnter={resolve} onFocus={resolve}
       onClick={(e) => {
         if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) { if (href) return; }
         e.preventDefault();
-        hrefFor(name, tab).then((h) => { setHref(h); if (h) openDashboard(h); });
+        hrefFor(name, tab).then((h) => { setHref(h); if (h) openDashboard(h); }, () => {});
       }}>
       <i>{name}</i>
     </a>

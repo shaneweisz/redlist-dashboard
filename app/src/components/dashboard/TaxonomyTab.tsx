@@ -260,7 +260,7 @@ function MddSection({ s, tax, syn, sources, mddId, h, loading, open, onToggle }:
   const authorship = ne ? syn?.list_authorship : tax?.list_authorship;
   const href = id ? mddHref(id) : null;
   const sp = sources.state === "done" && mddId ? sources.data.mdd[mddId] : undefined;
-  const synonyms = sources.state === "done" && mddId ? sp?.synonyms ?? [] : null;
+  const synonyms = sources.state === "failed" ? "failed" : sources.state === "done" && mddId ? sp?.synonyms ?? [] : null;
   // The assessment's name among MDD's synonyms: what matched it, listed first.
   const matched = !ne && s.list_match === "mdd synonym" ? s.scientific_name : null;
   const head = loading ? <span className={MUTED}>Loading…</span>
@@ -340,7 +340,7 @@ function ColSection({ s, records, related, sources, h, loading, open, onToggle }
       {groups.map((g) => {
         const own = g.records.find((r) => r.name === g.species);
         const sp = got?.[groupId(g)];
-        return <SpeciesDetailLine key={g.species} name={g.species} authorship={own?.authorship ?? sp?.authorship} synonyms={got ? sp?.synonyms ?? [] : null} h={h} />;
+        return <SpeciesDetailLine key={g.species} name={g.species} authorship={own?.authorship ?? sp?.authorship} synonyms={sources.state === "failed" ? "failed" : got ? sp?.synonyms ?? [] : null} h={h} />;
       })}
       <Part title="GBIF records counted">
         <table className="w-full text-sm">
@@ -379,13 +379,15 @@ const SYNONYMS_SHOWN = 6;
  * long list cut short, with "N more").
  */
 function SpeciesDetailLine({ name, authorship, synonyms: given, matched, h }: {
-  name: string; authorship?: string | null; synonyms: SourceSynonym[] | null; h: Hover;
+  /** Null while they load; "failed" when they couldn't be. */
+  name: string; authorship?: string | null; synonyms: SourceSynonym[] | null | "failed"; h: Hover;
   /** The assessment's name, where it is one of these synonyms: listed first. */
   matched?: string | null;
 }) {
   const [all, setAll] = React.useState(false);
   const isMatch = (x: SourceSynonym) => !!matched && x.name === matched;
-  const synonyms = given && matched ? [...given.filter(isMatch), ...given.filter((x) => !isMatch(x))] : given;
+  const list = given === "failed" ? null : given;
+  const synonyms = list && matched ? [...list.filter(isMatch), ...list.filter((x) => !isMatch(x))] : list;
   const n = synonyms?.length ?? 0;
   // A few more than the cut isn't worth a click.
   const cut = n > SYNONYMS_SHOWN + 2 && !all;
@@ -394,7 +396,7 @@ function SpeciesDetailLine({ name, authorship, synonyms: given, matched, h }: {
     <div>
       <Name name={name} authorship={authorship} h={h} />
       <div className={`text-xs leading-relaxed ${MUTED}`}>
-        {synonyms === null ? "Synonyms: loading…" : n === 0 ? "No synonyms" : <>
+        {given === "failed" ? "Couldn't load the synonyms; reopen to try again." : synonyms === null ? "Synonyms: loading…" : n === 0 ? "No synonyms" : <>
           <div>Synonyms</div>
           <ul className="pl-3">
             {shown.map((x, i) => (

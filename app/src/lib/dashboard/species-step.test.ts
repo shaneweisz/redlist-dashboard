@@ -41,11 +41,13 @@ describe("tabForStep", () => {
     expect(tabForStep("redlist", { category: "EN" })).toBe("redlist");
     expect(tabForStep("candidates", { category: "NE" })).toBe("candidates");
     expect(tabForStep("literature", { category: "VU", assessment_date: "2020-01-01" })).toBe("literature");
+    expect(tabForStep("links", { category: "LC", taxon_group: "flowering_plants" })).toBe("links");
   });
 
   it("falls back to Taxonomy, the first, where it hasn't", () => {
     expect(tabForStep("redlist", { category: "NE" })).toBe("col");
     expect(tabForStep("candidates", { category: "LC" })).toBe("col");
     expect(tabForStep("literature", { category: "LC", assessment_date: null })).toBe("col");
+    expect(tabForStep("links", { category: "LC", taxon_group: "mosses" })).toBe("col");
   });
 });

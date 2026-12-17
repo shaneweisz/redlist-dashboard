@@ -87,14 +87,16 @@ export async function buildSummaries(
   await conn.run(`CREATE TEMP TABLE membership AS ${membershipSql(inputs)}`);
   // Species GBIF has records for, per group and key: assessed ones in their IUCN
   // group, Not Evaluated ones in their CoL group.
+  // An MDD species split off an assessment that counts its CoL species has its
+  // records on its own row and in that assessment's count: it counts as a
+  // species with records, but its records add to the group's total once.
   await conn.run(`CREATE TEMP TABLE gbif_species AS
-    SELECT taxon_group, gbif_species_key AS key, gbif_georeferenced_records_count, gbif_all_records_count, false AS ne FROM assessed
+    SELECT taxon_group, gbif_species_key AS key, gbif_georeferenced_records_count, gbif_all_records_count, false AS ne, false AS counted_elsewhere FROM assessed
     WHERE gbif_species_key IS NOT NULL AND gbif_all_records_count > 0
     UNION ALL
-    SELECT taxon_group, gbif_species_key, gbif_georeferenced_records_count, gbif_all_records_count, true FROM ne
-    -- An MDD species split off an assessment that counts its CoL species: its
-    -- records are on its row and in that assessment's count, so they add once.
-    WHERE col_id NOT IN (SELECT col_species_id FROM ${parquet(inputs.link)} WHERE relation IN ('is', 'split into') AND col_species_id IS NOT NULL)`);
+    SELECT taxon_group, gbif_species_key, gbif_georeferenced_records_count, gbif_all_records_count, true,
+           coalesce(col_id IN (SELECT col_species_id FROM ${parquet(inputs.link)} WHERE relation IN ('is', 'split into') AND col_species_id IS NOT NULL), false)
+    FROM ne`);
 
   const taxaSummary = await groupSummaries(conn, inputs, outdated);
   fs.writeFileSync(output(out.taxaSummary), JSON.stringify(taxaSummary, null, 2) + "\n");
@@ -168,7 +170,7 @@ async function groupSummaries(conn: DuckDBConnection, inputs: { species: string;
   for (const { mode, col } of MODES) {
     for (const r of await all(conn, `
       SELECT taxon_group, count(*) AS species_count, count(*) FILTER (ne) AS ne_species_count,
-             sum(${col})::BIGINT AS records, median(${col}) AS median
+             coalesce(sum(${col}) FILTER (NOT counted_elsewhere), 0)::BIGINT AS records, median(${col}) AS median
       FROM gbif_species WHERE ${col} > 0 GROUP BY taxon_group`)) {
       const row = byGroup.get(String(r.taxon_group));
       if (row) row.gbif[mode] = { species_count: Number(r.species_count), ne_species_count: Number(r.ne_species_count),
