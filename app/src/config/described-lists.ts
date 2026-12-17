@@ -25,8 +25,9 @@ interface ListNames {
 
 /** How a group's described species are found. */
 export type DescribedList =
-  /** CoL, only the species it takes from one of its sources (a ChecklistBank source key, src/config/col-sources.json). */
-  | ({ kind: "col-source"; colSource: string } & ListNames)
+  /** CoL, only the species it takes from one of its sources (a ChecklistBank source key, src/config/col-sources.json),
+   *  as CoL's release holds it: `version` is that copy's (a date for a list read live, like MolluscaBase); the sync stops on another. */
+  | ({ kind: "col-source"; colSource: string; version: string } & ListNames)
   /** The Red List's own assessments are the list: every species on it is assessed. */
   | ({ kind: "redlist" } & ListNames)
   /** The Mammal Diversity Database, a release pinned by its Zenodo record. */
@@ -62,10 +63,11 @@ export const DESCRIBED_LISTS: Record<string, DescribedList> = {
   molluscs: {
     kind: "col-source",
     colSource: "1130",
+    version: "2026-10-01",
     name: "MolluscaBase, through the Catalogue of Life",
-    label: "MolluscaBase (in the Catalogue of Life)",
+    label: "MolluscaBase of 2026-10-01 (in the Catalogue of Life)",
     abbr: "MolluscaBase",
-    title: "MolluscaBase",
+    title: "MolluscaBase 2026-10-01",
     url: "https://www.molluscabase.org",
     why: "the list IUCN's Table 1a cites for molluscs; the Catalogue of Life's other mollusc species are ITIS names MolluscaBase rejects or doesn't hold",
   },

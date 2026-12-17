@@ -169,9 +169,10 @@ by MDD v2.5 ↗"), and the rows are short labels, each explained on hover:
 
 A term that is 0 for the node is left out (CoL's lumps, all three for
 birds). `validate-table1a.test.ts` checks each group with its own list against
-Table 1a's described figure (`estimatedDescribed`, taxonomy-tree.ts), with
-each gap written down and why: mammals 1 (Table 1a counts *Homo sapiens*),
-molluscs 224 below Table 1a's 89,932: a date. Table 1a read MolluscaBase's
+Table 1a's described figure (`estimatedDescribed`, taxonomy-tree.ts): a list
+with versions exactly, but for the gaps written down (mammals 1: Table 1a
+counts *Homo sapiens*), and a list read live within 1%. Molluscs are 224 below
+Table 1a's 89,932 for a date. Table 1a read MolluscaBase's
 site on 10 November 2026 (its sources note); CoL holds MolluscaBase as
 ChecklistBank's monthly copy of 2026-10-01 (dataset 1130, import 89), whose
 accepted living species are 89,705. MolluscaBase's site figure is live and kept
@@ -288,8 +289,11 @@ How much a new list costs depends on whether CoL already holds it.
 
 **A list that is a CoL source** (MolluscaBase now; WCVP, CoL source 2232, for
 plants) needs no code: a `col-source` entry in `src/config/described-lists.ts`
-naming the source and the words the app calls it by (`label`, `abbr`,
-`title`), and the group's CoL species are filtered to it. A list CoL
+naming the source, the `version` CoL's release holds of it, and the words the
+app calls it by (`label`, `abbr`, `title`), and the group's CoL species are
+filtered to it. MolluscaBase has no versions, only ChecklistBank's dated
+monthly copies, so its version is the date (2026-10-01), shown in its title;
+the sync stops when a CoL release holds another copy (`precomputed/col-sources.ts`). A list CoL
 takes in more than one source (WCVP and WCVP-Fabaceae, 2304) needs the entry
 to take several keys.
 

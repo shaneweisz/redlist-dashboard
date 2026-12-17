@@ -105,21 +105,24 @@ describe.skipIf(!fs.existsSync(summaryPath))(`taxa_summary vs Table 1a (${TABLE_
  * list, and why: written down, so any change shows.
  *   - Mammals: Table 1a counts Homo sapiens, which MDD lists and the Red List
  *     doesn't assess; # Described leaves it out.
- *   - Molluscs: a date. CoL holds MolluscaBase's copy of 2026-10-01; Table 1a
- *     read MolluscaBase's site on 10 November 2026, a live figure no copy keeps
- *     (docs/specs/described-lists.md). Changes with each CoL release.
+ * A list read live (MolluscaBase, through CoL) can't meet it: Table 1a read
+ * MolluscaBase's site on 10 November 2026, a figure no copy keeps, and CoL's
+ * copy has another date (docs/specs/described-lists.md). It is held within 1%.
  */
-const TABLE_1A_GAP: Record<string, number> = { mammals: 1, molluscs: 224 };
+const TABLE_1A_GAP: Record<string, number> = { mammals: 1 };
+const LIVE_LIST_TOLERANCE = 0.01;
 
 describe.skipIf(!fs.existsSync(summaryPath))("# Described vs Table 1a, for a group with its own list", () => {
-  it("meets Table 1a's described figure but for the gaps written down", () => {
+  it("meets Table 1a's described figure but for the gaps written down, a list read live within 1%", () => {
     const data = JSON.parse(fs.readFileSync(summaryPath, "utf-8")) as Array<{ table1a_taxon_group: string; col_described?: number }>;
     const described = new Map(data.map((r) => [r.table1a_taxon_group, r.col_described ?? 0]));
     const checked: string[] = [];
     for (const group of Object.keys(DESCRIBED_LISTS)) {
       const figure = findNode(group)?.estimatedDescribed;
       if (figure == null) continue;
-      expect((described.get(group) ?? 0) + (TABLE_1A_GAP[group] ?? 0), `${group}: # Described vs Table 1a's ${figure}`).toBe(figure);
+      const n = described.get(group) ?? 0;
+      if (DESCRIBED_LISTS[group].kind === "col-source") expect(Math.abs(n - figure) / figure, `${group}: # Described ${n} vs Table 1a's ${figure}`).toBeLessThan(LIVE_LIST_TOLERANCE);
+      else expect(n + (TABLE_1A_GAP[group] ?? 0), `${group}: # Described vs Table 1a's ${figure}`).toBe(figure);
       checked.push(group);
     }
     expect(checked).toContain("mammals");

@@ -20,6 +20,7 @@ import * as path from "path";
 import { openDuckDB } from "../sql";
 import { parquet } from "../paths";
 import type { ColSource } from "../inputs/col";
+import { DESCRIBED_LISTS } from "../../../src/config/described-lists";
 import type { ColSourcesFile } from "../../../src/lib/col-sources";
 
 const PIN = path.join(__dirname, "..", "..", "..", "src", "config", "col-sources.json");
@@ -33,6 +34,12 @@ export async function buildColSources(inputs: { species: string; sources: ColSou
   if (unknown.length > 0) {
     throw new Error(`col-sources: described species from sources not in ${inputs.checklist}'s Base sources: ` +
       unknown.map((r) => `${r.source_id ?? "(none)"} (${Number(r.n).toLocaleString()})`).join(", "));
+  }
+  // A list read from a CoL source names the copy it counts (described-lists.ts): a new release may hold another.
+  for (const l of Object.values(DESCRIBED_LISTS)) {
+    if (l.kind !== "col-source") continue;
+    const held = byKey.get(l.colSource)?.version;
+    if (held !== l.version) throw new Error(`col-sources: ${inputs.checklist} holds ${l.abbr} ${held ?? "(not at all)"}, described-lists.ts says ${l.version}: update its version and title`);
   }
   const out: ColSourcesFile = { checklist: inputs.checklist, sources: {} };
   for (const r of rows) {
