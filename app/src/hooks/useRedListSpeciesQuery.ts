@@ -98,8 +98,8 @@ export interface RedListSpecies {
   described_extra?: number;
   /** Assessed rows in a lump: the described species (species/ row keys) it shares with other assessments. */
   described_lumps?: string[];
-  /** Assessed rows in a lump: the other assessments in it, by name. */
-  described_lumped_with?: string[];
+  /** Assessed rows in a lump: its species' names, in described_lumps' order (MDD's, for a mammal). */
+  described_lump_names?: string[];
   /** NE rows: the assessed species with a doubt it may be (flagged). */
   may_be_assessed?: string[];
   /** NE rows: assessed species whose part-of records lie under it, or whose name it holds: "<name> (part of | same name)". A note, not a flag. */

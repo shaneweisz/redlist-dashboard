@@ -79,8 +79,9 @@
  *                            − lumped + distinct described_lumps + extra +
  *                            awaiting, but for species the list places in
  *                            another node (specialist_group_species).
- *   described_lumped_with    the other assessments in its lumps: their names,
- *                            ';'-joined
+ *   described_lump_names     the names of those species, in described_lumps'
+ *                            order (MDD's, for a mammal): what the list's lump
+ *                            headings say
  *
  * Decisions:
  *   - Common name: IUCN's, else iNaturalist's.
@@ -144,17 +145,12 @@ claims AS (
 ),
 -- What each assessment claims: species it alone claims, and those it shares (a lump).
 claimants AS (SELECT row_key, count(DISTINCT sis) AS n FROM claims GROUP BY 1),
+-- (claims is a UNION, so an assessment claims a species once: the two lists line up.)
 claim_roles AS (
   SELECT c.sis, count(DISTINCT c.row_key) FILTER (n.n = 1) AS sole,
-         string_agg(DISTINCT c.row_key, ';' ORDER BY c.row_key) FILTER (n.n > 1) AS lumps
-  FROM claims c JOIN claimants n USING (row_key)
-  GROUP BY 1
-),
--- The other assessments in an assessment's lumps.
-lumped_with AS (
-  SELECT c.sis, string_agg(DISTINCT a.scientific_name, ';' ORDER BY a.scientific_name) AS names
-  FROM claims c JOIN claims o ON o.row_key = c.row_key AND o.sis <> c.sis
-  JOIN {{ source('sources', 'assessments') }} a ON a.sis_taxon_id = o.sis AND a.is_latest
+         string_agg(c.row_key, ';' ORDER BY c.row_key) FILTER (n.n > 1) AS lumps,
+         string_agg(s.scientific_name, ';' ORDER BY c.row_key) FILTER (n.n > 1) AS lump_names
+  FROM claims c JOIN claimants n USING (row_key) JOIN {{ ref('species') }} s USING (row_key)
   GROUP BY 1
 ),
 match_records AS (
@@ -217,7 +213,7 @@ SELECT latest.sis_taxon_id AS id, latest.scientific_name,
        CASE WHEN cr.lumps IS NOT NULL THEN 'lumped' WHEN cr.sole > 0 THEN 'counts' ELSE 'none' END AS described_role,
        CASE WHEN cr.lumps IS NOT NULL THEN coalesce(cr.sole, 0) ELSE greatest(coalesce(cr.sole, 0) - 1, 0) END::INTEGER AS described_extra,
        cr.lumps AS described_lumps,
-       lw.names AS described_lumped_with
+       cr.lump_names AS described_lump_names
 FROM {{ source('sources', 'assessments') }} latest
 LEFT JOIN {{ ref('specialist_group_species') }} sg ON sg.sis_taxon_id = latest.sis_taxon_id
 LEFT JOIN {{ ref('record_counts') }} gbif ON gbif.sis_taxon_id = latest.sis_taxon_id
@@ -236,5 +232,4 @@ LEFT JOIN {{ source('sources', 'common_names') }} inat ON inat.source = 'inat' A
 LEFT JOIN {{ source('link', 'described_lists') }} dl ON dl.taxon_group = latest.taxon_group
 LEFT JOIN {{ source('link', 'list_matches') }} lm ON lm.sis_taxon_id = latest.sis_taxon_id
 LEFT JOIN claim_roles cr ON cr.sis = latest.sis_taxon_id
-LEFT JOIN lumped_with lw ON lw.sis = latest.sis_taxon_id
 WHERE latest.is_latest

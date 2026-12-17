@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { LuChevronLeft, LuChevronRight } from "react-icons/lu";
 import { type SortField } from "@/hooks/useFilterParams";
 import { defaultSortField } from "@/lib/species-sort";
@@ -11,6 +11,8 @@ import {
 } from "@/components/dashboard/parts";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { SpeciesRow } from "@/components/dashboard/SpeciesRow";
+import { describedListOf } from "@/config/described-lists";
+import { type Species } from "@/lib/dashboard/values";
 import { COLUMN_GROUPS, SCROLL_NAME_REM, useSpeciesColumns, type SpeciesColumn } from "@/components/dashboard/species-columns";
 
 /** The species list, filling the species pane: a list's columns (the
@@ -21,12 +23,18 @@ export function SpeciesTable() {
   const {
     textPending, snippetsPending, assessmentText,
     chartsLoading,
-    PAGE_SIZE, currentPage,
+    pageStart, currentPage, sortedSpecies,
     gbifRecordMode, handleSearch, handleSort, isNewAssessments, paginatedSpecies, rowsChoice, setFitRows,
     searchFilter, setCurrentPage, setGbifRecordMode, setPageSize,
     sortDirection, sortDirection2,
     sortField, sortField2, speciesLoading, totalFiltered, totalPages, byLump,
   } = useDashboard();
+  // Listed by lump: how many of the list's rows each lump has, for its heading.
+  const lumpSizes = useMemo(() => {
+    const n = new Map<string, number>();
+    if (byLump) for (const s of sortedSpecies) n.set(s.described_lumps![0], (n.get(s.described_lumps![0]) ?? 0) + 1);
+    return n;
+  }, [byLump, sortedSpecies]);
   // Handle sort toggle
   // The ↓/↑ arrow in a sortable column header, plus a ①/② rank badge once a
   // secondary sort is active — with only one sort running the badge is noise, so
@@ -162,7 +170,14 @@ export function SpeciesTable() {
               )}
             </thead>
             <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
-              {!textPending && !snippetsPending && paginatedSpecies.map((s) => <SpeciesRow key={s.species_key} s={s} />)}
+              {!textPending && !snippetsPending && paginatedSpecies.map((s, i) => (
+                <React.Fragment key={s.species_key}>
+                  {byLump && (i === 0 || paginatedSpecies[i - 1].described_lumps![0] !== s.described_lumps![0]) && (
+                    <LumpHeading s={s} size={lumpSizes.get(s.described_lumps![0]) ?? 1} columns={columns} />
+                  )}
+                  <SpeciesRow s={s} />
+                </React.Fragment>
+              ))}
               {(chartsLoading || snippetsPending) && (
                 <tr><td colSpan={columns} className="py-12"><span className="flex justify-center"><Spinner className="h-6 w-6" /></span></td></tr>
               )}
@@ -188,7 +203,7 @@ export function SpeciesTable() {
               {/* The range goes on the narrowest phones, where it would push Next off the edge. */}
               <span className={totalPages > 1 ? "hidden min-[380px]:inline" : undefined}>
                 {totalPages > 1 && " · "}
-                {((currentPage - 1) * PAGE_SIZE + 1).toLocaleString()}-{Math.min(currentPage * PAGE_SIZE, totalFiltered).toLocaleString()} of {totalFiltered.toLocaleString()}
+                {(pageStart + 1).toLocaleString()}-{(pageStart + paginatedSpecies.length).toLocaleString()} of {totalFiltered.toLocaleString()}
               </span>
             </span>
             {totalPages > 1 && (
@@ -215,4 +230,18 @@ export function SpeciesTable() {
     </div>
   );
 
+}
+
+/** Over a lump's rows, when the list is listed by lump: the species its list
+ *  holds them as, and how many of the rows are in it. Its height is half a row
+ *  (LUMP_HEADING_ROWS), which pages of lumps allow for. */
+function LumpHeading({ s, size, columns }: { s: Species; size: number; columns: number }) {
+  const list = describedListOf(s.taxon_group)?.abbr ?? "Its list";
+  return (
+    <tr className="bg-zinc-50 dark:bg-zinc-800/40">
+      <td colSpan={columns} className="h-[22px] px-2 py-0 text-[11px] leading-4 text-zinc-600 dark:text-zinc-400 whitespace-nowrap truncate">
+        {list}: <i>{s.described_lump_names?.[0] ?? s.scientific_name}</i> · {size.toLocaleString()} {size === 1 ? "assessment" : "assessments"}
+      </td>
+    </tr>
+  );
 }

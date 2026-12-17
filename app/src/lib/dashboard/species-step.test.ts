@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pageOfIndex, speciesStep, tabForStep } from "./species-step";
+import { lumpPageStarts, pageOfStarts, speciesStep, tabForStep } from "./species-step";
 
 const list = ["a", "b", "c"].map((species_key) => ({ species_key }));
 
@@ -21,19 +21,6 @@ describe("speciesStep", () => {
   });
 });
 
-describe("pageOfIndex", () => {
-  it("finds the page a position falls on", () => {
-    expect(pageOfIndex(0, 10)).toBe(1);
-    expect(pageOfIndex(9, 10)).toBe(1);
-    expect(pageOfIndex(10, 10)).toBe(2);
-    expect(pageOfIndex(25, 10)).toBe(3);
-  });
-  it("is the first page for no position", () => {
-    expect(pageOfIndex(-1, 10)).toBe(1);
-    expect(pageOfIndex(5, 0)).toBe(1);
-  });
-});
-
 describe("tabForStep", () => {
   it("keeps the open tab where the species has it", () => {
     expect(tabForStep("col", { category: "LC" })).toBe("col");
@@ -49,5 +36,22 @@ describe("tabForStep", () => {
     expect(tabForStep("candidates", { category: "LC" })).toBe("col");
     expect(tabForStep("literature", { category: "LC", assessment_date: null })).toBe("col");
     expect(tabForStep("links", { category: "LC", taxon_group: "mosses" })).toBe("col");
+  });
+});
+
+describe("lumpPageStarts", () => {
+  it("keeps a lump whole and counts each heading as half a row", () => {
+    // a a | b b b | c c: pages of 6 rows' height.
+    // Page 1: a (0.5 + 2) + b (0.5 + 3) = 6. Page 2: c.
+    expect(lumpPageStarts(["a", "a", "b", "b", "b", "c", "c"], 6)).toEqual([0, 5]);
+    // At 5.5, b no longer fits beside a, nor c beside b: a page each.
+    expect(lumpPageStarts(["a", "a", "b", "b", "b", "c", "c"], 5.5)).toEqual([0, 2, 5]);
+  });
+  it("splits a lump longer than a page, with a heading again on the next", () => {
+    expect(lumpPageStarts(["a", "a", "a", "a", "a"], 3)).toEqual([0, 2, 4]);
+  });
+  it("finds a row's page", () => {
+    expect([0, 1, 4, 5, 6].map((i) => pageOfStarts(i, [0, 5]))).toEqual([1, 1, 1, 2, 2]);
+    expect(pageOfStarts(-1, [0, 5])).toBe(1);
   });
 });

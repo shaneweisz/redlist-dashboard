@@ -182,8 +182,12 @@ subtruncatum*, *Paphia undulata*), so MolluscaBase's own count leaves them out.
 
 Every number in the sum is the rows a click lists, but the lumps' species:
 each is its assessments, listed by the line above, so it has no list of its
-own. Listed alone, the lumped assessments come each lump together, lumps in
-order of their first name.
+own. Listed alone (and no column sorted), the lumped assessments come lump
+by lump, in order of the lump's MDD species, each under a grey heading that
+names it and how many rows it has ("MDD: *Acomys cahirinus* · 4
+assessments"; `described_lump_names`). A heading takes half a row, and pages
+of lumps allow for it and don't split a lump that fits on one
+(`lumpPageStarts`), so Fit still fits.
 Each assessment's term is precomputed (`described_role`, `described_extra`,
 `described_lumps` in `lists/assessed.parquet`): it claims the list species it
 matches (MDD), itself (the Red List's birds), or the CoL species its link

@@ -20,9 +20,36 @@ export function speciesStep(list: readonly { species_key: string }[], key: strin
   };
 }
 
-/** The table page (from 1) holding the list's `index`-th species. */
-export function pageOfIndex(index: number, pageSize: number): number {
-  return index < 0 || pageSize <= 0 ? 1 : Math.floor(index / pageSize) + 1;
+/** A heading's height, in rows: the lump headings are 22 px, a row 45 or 53. */
+export const LUMP_HEADING_ROWS = 0.5;
+
+/**
+ * Where each page starts, for a list grouped into lumps (`keys`, one per row,
+ * a lump's rows together): each lump has a heading over it, and so does a page
+ * that starts inside one. A page holds `pageSize` rows' height, headings
+ * included, and a lump that fits on a page isn't split across two.
+ */
+export function lumpPageStarts(keys: readonly string[], pageSize: number, heading = LUMP_HEADING_ROWS): number[] {
+  const starts = [0];
+  let used = 0;
+  for (let i = 0; i < keys.length; i++) {
+    const lumpStart = i === 0 || keys[i] !== keys[i - 1];
+    if (used > 0) {
+      let rows = 1;
+      if (lumpStart) while (i + rows < keys.length && keys[i + rows] === keys[i]) rows++;
+      if (used + (lumpStart ? heading : 0) + rows > pageSize) { starts.push(i); used = 0; }
+    }
+    used += 1 + (lumpStart || used === 0 ? heading : 0);
+  }
+  return starts;
+}
+
+/** The page (from 1) holding the `index`-th row, given where each page starts. */
+export function pageOfStarts(index: number, starts: readonly number[]): number {
+  if (index < 0) return 1;
+  let page = 1;
+  while (page < starts.length && starts[page] <= index) page++;
+  return page;
 }
 
 /**

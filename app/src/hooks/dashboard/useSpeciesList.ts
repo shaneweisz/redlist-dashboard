@@ -11,6 +11,7 @@ import { type SortField } from "@/hooks/useFilterParams";
 import { useSpeciesRowDetails } from "@/hooks/useSpeciesRowDetails";
 
 import { compareBy, defaultSortField } from "@/lib/species-sort";
+import { lumpPageStarts, pageOfStarts } from "@/lib/dashboard/species-step";
 import { SKIP_NONE, type Species } from "@/lib/dashboard/values";
 import {  } from "@/components/dashboard/parts";
 import type { DashboardFiltersState } from "@/hooks/dashboard/useDashboardFilters";
@@ -26,7 +27,7 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
     PAGE_SIZE, assessmentHistory, assessmentScope, cache, currentPage,
     filterKey,
     isNewAssessments,
-    matchesDescribedYearFilter, matchesFilters, pageSize, panesActive,
+    matchesDescribedYearFilter, matchesFilters, panesActive,
     priorityBox,
     selectedSpeciesKey, selectedSubgroups,
     selectedTaxa, setAssessmentHistory, setCurrentPage, setSelectedCountries,
@@ -47,9 +48,10 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
       && (s.category !== "NE" || matchesDescribedYearFilter(s.described_year)));
 
     // Every row in a lump (the sum's "assessments lumped in MDD"), no sort chosen: each lump's
-    // assessments together, lumps in order of their first name, so they read as a list of their own.
+    // assessments together under a heading naming its species (SpeciesTable), lumps in order of
+    // that name.
     const byLump = !sortField && filtered.length > 0 && filtered.every((s) => s.described_lumps?.length);
-    const lumpName = (s: Species) => [s.scientific_name, ...(s.described_lumped_with ?? [])].sort()[0];
+    const lumpName = (s: Species) => s.described_lump_names?.[0] ?? s.scientific_name;
     const sorted = [...filtered].sort((a, b) => {
       if (byLump) {
         const lump = lumpName(a).localeCompare(lumpName(b)) || a.described_lumps![0].localeCompare(b.described_lumps![0]);
@@ -119,12 +121,23 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
 
   // ── Client-side pagination ─────────────────────────────────────────
   const totalFiltered = filteredSpecies.length;
-  const totalPages = Math.ceil(sortedSpecies.length / PAGE_SIZE);
+  // Where each page starts: every PAGE_SIZE rows, but for a list of lumps,
+  // whose headings take room and whose lumps aren't split (lumpPageStarts).
+  const pageStarts = useMemo(() => byLump
+    ? lumpPageStarts(sortedSpecies.map((s) => s.described_lumps![0]), PAGE_SIZE)
+    : Array.from({ length: Math.max(1, Math.ceil(sortedSpecies.length / PAGE_SIZE)) }, (_, i) => i * PAGE_SIZE),
+  [byLump, sortedSpecies, PAGE_SIZE]);
+  const totalPages = sortedSpecies.length ? pageStarts.length : 0;
+  /** The page (from 1) holding the list's `index`-th species. */
+  const pageOf = useCallback((index: number) => pageOfStarts(index, pageStarts), [pageStarts]);
+  /** The page's first row and the one after its last. */
+  const pageStart = pageStarts[currentPage - 1] ?? 0;
+  const pageEnd = pageStarts[currentPage] ?? sortedSpecies.length;
   // Memoised: as a bare slice this was a new array on every render, which made
   // paginatedSpecies new too and re-ran every effect keyed on the page's rows.
   const paginatedSpeciesBase = useMemo(
-    () => sortedSpecies.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE),
-    [sortedSpecies, currentPage, PAGE_SIZE]
+    () => sortedSpecies.slice(pageStart, pageEnd),
+    [sortedSpecies, pageStart, pageEnd]
   );
 
   const paginatedSpecies = paginatedSpeciesBase;
@@ -170,7 +183,7 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
     if (!scrollToSpecies) return;
     const index = sortedSpecies.findIndex((s) => s.species_key === scrollToSpecies);
     if (index < 0) return; // not in the table (yet): wait for the next render
-    const page = Math.floor(index / pageSize) + 1;
+    const page = pageOf(index);
     // In the panes the page is turned and that is all: the species pane
     // brings the open row into view itself, and while the scatter is the
     // view shown there is no row to wait for (waiting kept this alive, and
@@ -185,7 +198,7 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
     if (!row) return;
     row.scrollIntoView({ behavior: "smooth", block: "start" });
     setScrollToSpecies(null);
-  }, [scrollToSpecies, sortedSpecies, pageSize, currentPage, setCurrentPage, panesActive]);
+  }, [scrollToSpecies, sortedSpecies, pageOf, currentPage, setCurrentPage, panesActive]);
 
   // Helper to get country display name
   const getCountryName = (code: string) => placeName(code, ALPHA2_TO_NAME);
@@ -263,11 +276,10 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
     if (urlSpeciesHandledRef.current || selectedSpeciesKey == null || sortedSpecies.length === 0) return;
     const idx = sortedSpecies.findIndex(s => s.species_key === selectedSpeciesKey);
     if (idx >= 0) {
-      const page = Math.floor(idx / PAGE_SIZE) + 1;
-      setCurrentPage(page);
+      setCurrentPage(pageOf(idx));
       urlSpeciesHandledRef.current = true;
     }
-  }, [sortedSpecies, selectedSpeciesKey, isNewAssessments, PAGE_SIZE, setCurrentPage, urlSpeciesHandledRef]);
+  }, [sortedSpecies, selectedSpeciesKey, isNewAssessments, pageOf, setCurrentPage, urlSpeciesHandledRef]);
 
   // The details (photo, GBIF link…), text snippets and assessment history are
   // fetched for the page's rows, and for the species picked in the search
@@ -332,7 +344,7 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
   }, [selectedSpeciesKey, synonymsBySpecies, setSynonymsBySpecies]);
 
   return {
-    sortedSpecies, byLump, neTruncation, neTooLarge, resolveTaxonPhoto, totalFiltered, totalPages, paginatedSpecies,
+    sortedSpecies, byLump, neTruncation, neTooLarge, resolveTaxonPhoto, totalFiltered, totalPages, paginatedSpecies, pageOf, pageStart,
     showPriority, findSpecies,
     openSpeciesFromScatter, getCountryName, handleCountrySelect, handleSort,
     speciesDetails, textSnippets, snippetsPending,
