@@ -3,12 +3,16 @@
  * the sync it served, and the three sources whose terms ask to be cited when
  * their data is used (IUCN, GBIF, Catalogue of Life). The authors and title
  * match CITATION.cff at the repo root.
+ *
+ * The title is written out rather than taken from the site's brand
+ * description: citations are matched by title, so it stays fixed even if
+ * the header's subtitle changes.
  */
 
 import type { DataVersions } from "./data/data-versions";
 
 export const SITE_URL = "https://dashforlife.org";
-const TITLE = "Dash for Life: IUCN Red List Assessments Dashboard";
+const TITLE = "Dash for Life: A dashboard for conservation of threatened species";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
@@ -36,7 +40,7 @@ export function dashboardCitation(sync: string | undefined, v: DataVersions, acc
   const year = sync?.match(/^(\d{4})-/)?.[1];
   const rel = releases(v);
   const data = sync ? ` Data sync ${sync}${rel ? ` (${rel})` : ""}.` : rel ? ` Data: ${rel}.` : "";
-  return `Weisz, S.${year ? ` (${year}).` : ""} ${TITLE} [Web application].${data} ${SITE_URL} (accessed ${accessed}).`;
+  return `Weisz, S.${year ? ` (${year}).` : ""} ${TITLE}.${data} ${SITE_URL} (accessed ${accessed}).`;
 }
 
 /** The same, as BibTeX for reference managers. */
@@ -47,7 +51,8 @@ export function dashboardBibtex(sync: string | undefined, v: DataVersions, acces
   return [
     `@misc{weisz_dashforlife${year ? `_${year}` : ""},`,
     `  author = {Weisz, Shane},`,
-    `  title = {Dash for Life: {IUCN} Red List Assessments Dashboard},`,
+    // Braces keep the name's capitals in styles that lowercase titles.
+    `  title = {${TITLE.replace("Dash for Life", "{Dash for Life}")}},`,
     ...(year ? [`  year = {${year}},`] : []),
     `  howpublished = {\\url{${SITE_URL}}},`,
     `  note = {${note}}`,

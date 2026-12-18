@@ -13,14 +13,14 @@ const SYNC = "2026-12-14T15-15-28Z";
 describe("dashboardCitation", () => {
   it("names the sync and the releases behind it", () => {
     expect(dashboardCitation(SYNC, V, "17 December 2026")).toBe(
-      "Weisz, S. (2026). Dash for Life: IUCN Red List Assessments Dashboard [Web application]. " +
+      "Weisz, S. (2026). Dash for Life: A dashboard for conservation of threatened species. " +
       "Data sync 2026-12-14T15-15-28Z (IUCN Red List 2026-2; GBIF snapshot of 1 December 2026; Catalogue of Life COL26.10 XR). " +
       "https://dashforlife.org (accessed 17 December 2026).");
   });
 
   it("leaves out what the build didn't know", () => {
     expect(dashboardCitation(undefined, {}, "17 December 2026")).toBe(
-      "Weisz, S. Dash for Life: IUCN Red List Assessments Dashboard [Web application]. https://dashforlife.org (accessed 17 December 2026).");
+      "Weisz, S. Dash for Life: A dashboard for conservation of threatened species. https://dashforlife.org (accessed 17 December 2026).");
   });
 });
 
@@ -28,6 +28,7 @@ describe("dashboardBibtex", () => {
   it("is a @misc entry with the sync in its note", () => {
     const b = dashboardBibtex(SYNC, V, "17 December 2026");
     expect(b).toMatch(/^@misc\{weisz_dashforlife_2026,/);
+    expect(b).toContain("title = {{Dash for Life}: A dashboard for conservation of threatened species}");
     expect(b).toContain("year = {2026}");
     expect(b).toContain("note = {Data sync 2026-12-14T15-15-28Z (IUCN Red List 2026-2; GBIF snapshot of 1 December 2026; Catalogue of Life COL26.10 XR). Accessed 17 December 2026}");
   });
