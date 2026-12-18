@@ -63,4 +63,18 @@ describe("buildBreakdownCorrectionMailto", () => {
     const { body } = parse(link);
     expect(body).toMatch(/has the following 300 families: Familyname0, .*, and \d+ more \(see the page below\)\./);
   });
+
+  it("opens with a greeting and closes with thanks, around the blank to fill in", () => {
+    const body = buildBreakdownCorrectionBody(input);
+    expect(body.startsWith("Hi Shane,\n\nAccording to the dashboard")).toBe(true);
+    expect(body).toContain("It should actually be: \n\nThanks!");
+  });
+
+  it("cuts a long remit in words so the link still fits a mail client", () => {
+    const scopeText = `Family: ${Array.from({ length: 200 }, (_, i) => `Familyidae${i}`).join(", ")}`;
+    const link = buildBreakdownCorrectionMailto({ ...input, names: [], scopeText });
+    expect(link.length).toBeLessThanOrEqual(1900);
+    expect(decodeURIComponent(link)).toContain("… (in full on the page below)");
+    expect(decodeURIComponent(link)).toContain("Thanks!");
+  });
 });

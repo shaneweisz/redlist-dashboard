@@ -1,10 +1,9 @@
 /**
  * Does specialist_group_species agree with the remits as taxonomy-sql.ts applies
- * them? The app reads each species' group from the table (`specialist_group` on
- * assessed and species/), but the CoL breakdown popovers (col-breakdown.ts) still
- * apply a remit in SQL, narrowed to one family or order, so the two must hold the
- * same species, group by group, or a breakdown wouldn't add up to its group. Goes
- * when the breakdowns move into dbt with the precomputed stage.
+ * them? The sync reads each species' group from the table (`specialist_group` on
+ * assessed and species/), and the app's own filters (a group's species list,
+ * the tree) apply the remit again, so the two must hold the same species, group
+ * by group, or a group's list wouldn't match its counts.
  *
  * taxonomy-sql.ts's filter for a group: its remit less what claiming groups in its
  * section hold (childFilterSql), or a CoL name its override holds (filterToSql

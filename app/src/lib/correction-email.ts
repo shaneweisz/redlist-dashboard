@@ -52,10 +52,13 @@ export function buildBreakdownCorrectionBody(input: BreakdownCorrectionInput, ma
     current = `According to the dashboard, ${group} has the following ${names.length} ${noun}: ${shown.join(", ")}${rest > 0 ? `, and ${rest} more (see the page below)` : ""}.`;
   }
   return [
+    "Hi Shane,",
+    "",
     current,
     "",
     "It should actually be: ",
     "",
+    "Thanks!",
     ...(pageUrl ? ["", `Reported from ${pageUrl}`] : []),
   ].join("\n");
 }
@@ -70,6 +73,12 @@ export function buildBreakdownCorrectionMailto(input: BreakdownCorrectionInput):
   const subject = buildBreakdownCorrectionSubject(input.groupLabel);
   for (let n = input.names.length; n > 0; n--) {
     const link = toMailto(subject, buildBreakdownCorrectionBody(input, n));
+    if (link.length <= MAX_MAILTO_LENGTH) return link;
+  }
+  // A remit in words (the Snake SG's names some 40 families) is cut to fit too.
+  for (let scope = input.scopeText ?? ""; scope.length > 0; scope = scope.slice(0, scope.length - 50)) {
+    const cut = scope === input.scopeText ? scope : `${scope.replace(/[\s,;(]+\S*$/, "")}… (in full on the page below)`;
+    const link = toMailto(subject, buildBreakdownCorrectionBody({ ...input, scopeText: cut }, 0));
     if (link.length <= MAX_MAILTO_LENGTH) return link;
   }
   return toMailto(subject, buildBreakdownCorrectionBody(input, 0));
