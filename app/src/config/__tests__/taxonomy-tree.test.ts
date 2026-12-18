@@ -973,28 +973,28 @@ describe("SSC Specialist Groups tree (invertebrates)", () => {
     expect(await holds(bivalve, "ssc-mollusc")).toBe(true);
   });
 
-  it("Spider and Scorpion SG is scoped to Araneae + Scorpiones, excluding other arachnid orders (mites, harvestmen)", async () => {
+  it("Spider and Scorpion SG holds every arachnid order but the mites and ticks, which are the Mite SG's", async () => {
     const spider = { class_name: "Arachnida", order_name: "Araneae", family: "Theraphosidae", scientific_name: "Theraphosa blondi", taxon_group: "arachnids" };
     const scorpion = { class_name: "Arachnida", order_name: "Scorpiones", family: "Buthidae", scientific_name: "Androctonus australis", taxon_group: "arachnids" };
     const harvestman = { class_name: "Arachnida", order_name: "Opiliones", family: "Phalangiidae", scientific_name: "Phalangium opilio", taxon_group: "arachnids" };
     const mite = { class_name: "Arachnida", order_name: "Sarcoptiformes", family: "Oribatidae", scientific_name: "Oribatula tibialis", taxon_group: "arachnids" };
     expect(await holds(spider, "ssc-spider-scorpion")).toBe(true);
     expect(await holds(scorpion, "ssc-spider-scorpion")).toBe(true);
-    expect(await holds(harvestman, "ssc-spider-scorpion")).toBe(false);
+    expect(await holds(harvestman, "ssc-spider-scorpion")).toBe(true);
     expect(await holds(mite, "ssc-spider-scorpion")).toBe(false);
-    expect(await holds(harvestman, "ssc-other-invertebrates")).toBe(true);
+    expect(await holds(harvestman, "ssc-other-invertebrates")).toBe(false);
     expect(await holds(mite, "ssc-mite")).toBe(true);
     expect(await holds(mite, "ssc-other-invertebrates")).toBe(false);
   });
 
-  it("Butterfly SG covers Papilionoidea (6 families) + Hedylidae + Saturniidae, but not other moth families despite the group's own broader 'butterflies and moths' mission", async () => {
+  it("Butterfly and Moth SG holds all Lepidoptera, moths of any family included", async () => {
     const monarch = { class_name: "Insecta", order_name: "Lepidoptera", family: "Nymphalidae", scientific_name: "Danaus plexippus", taxon_group: "butterflies_and_moths" };
     const emperorMoth = { class_name: "Insecta", order_name: "Lepidoptera", family: "Saturniidae", scientific_name: "Attacus atlas", taxon_group: "butterflies_and_moths" };
     const geometrid = { class_name: "Insecta", order_name: "Lepidoptera", family: "Geometridae", scientific_name: "Biston betularia", taxon_group: "butterflies_and_moths" };
     expect(await holds(monarch, "ssc-butterfly")).toBe(true);
     expect(await holds(emperorMoth, "ssc-butterfly")).toBe(true);
-    expect(await holds(geometrid, "ssc-butterfly")).toBe(false);
-    expect(await holds(geometrid, "ssc-other-invertebrates")).toBe(true);
+    expect(await holds(geometrid, "ssc-butterfly")).toBe(true);
+    expect(await holds(geometrid, "ssc-other-invertebrates")).toBe(false);
   });
 
   it("Grasshopper SG spans 3 orders (Orthoptera, Phasmida, Mantodea), broader than its name suggests", async () => {

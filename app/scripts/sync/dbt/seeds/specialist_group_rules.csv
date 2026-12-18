@@ -375,16 +375,15 @@ ssc-goby-blenny,in,family,labrisomidae,
 ssc-goby-blenny,in,family,chaenopsidae,
 ssc-goby-blenny,in,family,dactyloscopidae,
 ssc-goby-blenny,in,family,clinidae,
-ssc-spider-scorpion,in,order,araneae,
-ssc-spider-scorpion,in,order,scorpiones,
-ssc-butterfly,in,family,papilionidae,
-ssc-butterfly,in,family,pieridae,
-ssc-butterfly,in,family,nymphalidae,
-ssc-butterfly,in,family,lycaenidae,
-ssc-butterfly,in,family,riodinidae,
-ssc-butterfly,in,family,hesperiidae,
-ssc-butterfly,in,family,hedylidae,
-ssc-butterfly,in,family,saturniidae,
+ssc-spider-scorpion,in,class,arachnida,
+ssc-spider-scorpion,out,order,sarcoptiformes,The Mite SG holds the mites and ticks.
+ssc-spider-scorpion,out,order,trombidiformes,The Mite SG holds the mites and ticks.
+ssc-spider-scorpion,out,order,mesostigmata,The Mite SG holds the mites and ticks.
+ssc-spider-scorpion,out,order,ixodida,The Mite SG holds the mites and ticks.
+ssc-spider-scorpion,out,order,opilioacarida,The Mite SG holds the mites and ticks.
+ssc-spider-scorpion,out,order,holothyrida,The Mite SG holds the mites and ticks.
+ssc-spider-scorpion,out,order,holothyroidae,The Mite SG holds the mites and ticks.
+ssc-butterfly,in,order,lepidoptera,
 ssc-grasshopper,in,order,orthoptera,
 ssc-grasshopper,in,order,phasmida,
 ssc-grasshopper,in,order,mantodea,

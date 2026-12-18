@@ -185,14 +185,6 @@ const nextConfig: NextConfig = {
     // pointer like every route above.
     "/api/narrative-search": DUCKDB_TRACE,
     "/api/narrative-search/snippets": DUCKDB_TRACE,
-    // Live no-match diagnostic breakdown for dynamic taxonomic-drilldown nodes
-    // (live-breakdown.ts) — queries assessed/assessment_link/species/taxa
-    // parquets in R2 via the same DuckDB connection, needs the same trace.
-    "/api/redlist/taxa-breakdown-live": DUCKDB_TRACE,
-    // Live CoL-taxon-id lookup for a dynamic node's ancestor chain
-    // (live-breakdown.ts's getLiveColTaxonIds) — same taxa.parquet-via-R2
-    // DuckDB query as taxa-breakdown-live above, needs the same trace.
-    "/api/redlist/col-taxon-ids-live": DUCKDB_TRACE,
     // Queries the committed (not R2) wcvp-native-countries.parquet directly via
     // DuckDB read_parquet() — a raw file path, not a JS import, so Next's tracer
     // needs telling explicitly (same class of miss as the dlopen'd libduckdb.so).
@@ -238,14 +230,6 @@ const nextConfig: NextConfig = {
     // Reads the small precomputed realm-stats.json; a sync from before that file
     // is counted live over assessed.parquet in R2, so the parquets stay out here too.
     "/api/redlist/realm-stats": ONLY_SMALL_SUMMARIES,
-    // Reads assessed/assessment_link/species/taxa entirely from R2 (httpfs) — no
-    // local data, same as /api/redlist/synonyms above.
-    "/api/redlist/taxa-breakdown-live": ["**/data/**"],
-    // Reads only taxa.parquet, entirely from R2 (httpfs) — no local data,
-    // same as taxa-breakdown-live above (without this, Next traces the whole
-    // dataset into the function via the shared live-breakdown.ts import,
-    // blowing well past Vercel's 250MB uncompressed function-size limit).
-    "/api/redlist/col-taxon-ids-live": ["**/data/**"],
     // Reads assessed.parquet entirely from R2 (httpfs) and otherwise talks only
     // to GBIF, so nothing under data/ belongs in the bundle. Without this the
     // shared species-duckdb import traced the whole sync in and the function

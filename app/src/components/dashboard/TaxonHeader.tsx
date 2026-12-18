@@ -5,7 +5,7 @@ import { parseDynamicNodeId } from "@/lib/dynamic-taxon";
 import TaxaIcon from "@/components/TaxaIcon";
 import PhotoCredit from "@/components/PhotoCredit";
 import { FaInfoCircle } from "react-icons/fa";
-import { findNode } from "@/lib/taxonomy-utils";
+import { findNode, isSpecialistGroup } from "@/lib/taxonomy-utils";
 import { placeLabel } from "@/lib/dashboard/breadcrumb";
 import { placeName } from "@/lib/fao-areas";
 import { ALPHA2_TO_NAME } from "@/lib/countries";
@@ -13,9 +13,9 @@ import { isScopeLayout } from "@/hooks/useFilterParams";
 import { REALMS } from "@/lib/realms";
 
 import { DescribedExplanation } from "@/components/dashboard/DescribedSumPanel";
+import { RemitPanel } from "@/components/dashboard/RemitPanel";
 import { neCountNote } from "@/lib/dashboard/values";
 import { ALL_TAXON_GROUPS } from "@/config/taxonomy-groups";
-import {  } from "@/components/dashboard/parts";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 
 /** Wide view-mode toggle, directly above the filter charts it switches.
@@ -33,6 +33,8 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
   } = useDashboard();
   // How # Described adds up, opened from the chip beside the name.
   const [explainOpen, setExplainOpen] = React.useState(false);
+  // A Specialist Group's remit and the species it holds, opened from the chip after it.
+  const [remitOpen, setRemitOpen] = React.useState(false);
   if (!(onViewModeChange && selectedTaxa.size > 0 && !isScopeLayout(layoutMode))) return null;
   // One taxon selected but its row not reported yet (fresh load): hold
   // the header card's place with a placeholder rather than showing the
@@ -55,6 +57,8 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
   const described = !(assessmentScope || placeCountries || placeRealms) && selectedRow && !selectedRow.pending
     && selectedRow.notEvaluated != null ? selectedRow.described : null;
   const canExplain = described != null;
+  // The breakdown is of the group's global counts, as the sum is.
+  const remit = canExplain && isSpecialistGroup(selectedRow!.id) ? selectedRow!.breakdown : undefined;
   const toggle = (
     // A raised card on a recessed track: the chosen view is a white card,
     // the other sinks into the grey track. At this size an inverted
@@ -196,6 +200,16 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
                 <span aria-hidden="true" className={`inline-block text-[9px] transition-transform ${explainOpen ? "rotate-180" : ""}`}>▾</span>
               </button>
             )}
+            {remit && (
+              <button type="button" aria-expanded={remitOpen} onClick={() => setRemitOpen((o) => !o)}
+                title={`${remitOpen ? "Hide" : "See"} what the group covers, and the species it holds by ${remit.rank}`}
+                className={`shrink-0 inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium rounded-full border transition-colors ${remitOpen
+                  ? "border-zinc-300 bg-zinc-100 text-zinc-900 dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-100"
+                  : "border-zinc-200 text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"}`}>
+                Remit
+                <span aria-hidden="true" className={`inline-block text-[9px] transition-transform ${remitOpen ? "rotate-180" : ""}`}>▾</span>
+              </button>
+            )}
             {/* Under a region scope everything on the page is that region's
                 assessments: said on the card every taxon opens with, in the
                 words of the list's chip, so it can't be read as global. */}
@@ -234,6 +248,7 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
     </div>
     {/* How # Described adds up from the two counts, each table under its count. */}
     {explainOpen && canExplain && <DescribedExplanation groups={groups} row={row} />}
+    {remitOpen && remit && <RemitPanel nodeId={selectedRow.id} name={selectedRow.name} breakdown={remit} row={row} />}
     </div>
   );
 }

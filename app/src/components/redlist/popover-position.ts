@@ -3,42 +3,6 @@
  * the element that opened them and clamped to the viewport.
  */
 
-// Widened from 300 — the panel now renders a Name/Explanation/Year table
-// (see SpeciesListPanel) instead of a single-column list, and 300px crammed
-// the Explanation column's reason text (e.g. "Lumped Ctenomys mendocinus").
-export const PANEL_WIDTH = 440;
-const PANEL_GAP = 8;
-
-// Positions the species-list panel beside the popup it was opened from: to the
-// right if there's room, else to the left, else (narrow viewports) directly under
-// it — same "best effort, not perfect" approach as the popup's own positioning.
-// Takes the popup's ACTUAL rendered rect (not just its {top,left} origin) — the
-// popup's width varies with its content (it's max-w-[600px], not a fixed width), so
-// assuming the max width left a visible gap for any popup narrower than that.
-// Also clamps maxHeight so the panel's own bottom never runs off the viewport the
-// way the popup itself used to (see computePopoverPos below) — long species lists
-// scroll internally instead of extending past the visible area. `top` is never
-// adjusted to fit — same "never flip/reposition, just clamp height" rule as the
-// popup, so the panel's position relative to the popup is always predictable.
-export function computePanelPos(popupRect: { top: number; left: number; right: number }): { top: number; left: number; maxHeight: number } {
-  const margin = 8;
-  if (typeof window === "undefined") return { top: popupRect.top, left: popupRect.right, maxHeight: 400 };
-  let top: number;
-  let left: number;
-  if (window.innerWidth - popupRect.right - PANEL_GAP >= PANEL_WIDTH) {
-    top = popupRect.top;
-    left = popupRect.right + PANEL_GAP;
-  } else if (popupRect.left - PANEL_GAP >= PANEL_WIDTH) {
-    top = popupRect.top;
-    left = popupRect.left - PANEL_WIDTH - PANEL_GAP;
-  } else {
-    top = popupRect.top + 220;
-    left = Math.max(8, Math.min(popupRect.left, window.innerWidth - PANEL_WIDTH - 8));
-  }
-  const maxHeight = Math.max(100, Math.min(window.innerHeight * 0.7, window.innerHeight - top - margin));
-  return { top, left, maxHeight };
-}
-
 // Positions the "# Described Species" popup itself. Previously this only clamped
 // `left`, leaving `top` (and the fixed max-h-[70vh]) free to push the popup's
 // bottom edge below the viewport whenever the info icon was near the bottom of the

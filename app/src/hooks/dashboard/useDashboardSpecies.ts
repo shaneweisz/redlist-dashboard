@@ -147,7 +147,7 @@ export function useDashboardSpecies(input: DashboardFiltersState) {
     // setSelectedSubgroups/setSelectedTaxa call resets it, but this is a second,
     // cheap line of defense) becomes inert instead of silently hiding every species.
     if (breakdownFilter && selectedSubgroups.has(breakdownFilter.nodeId)) {
-      filtered = filtered.filter(s => matchesBreakdownName(s, breakdownFilter.rank, breakdownFilter.name, breakdownFilter.nodeId));
+      filtered = filtered.filter(s => matchesBreakdownName(s, breakdownFilter.rank, breakdownFilter.name));
       // An id list, from a link made before #715 (assessed species only: such
       // links always came with view=reassessments).
       if (breakdownFilter.onlyIds?.length) {
