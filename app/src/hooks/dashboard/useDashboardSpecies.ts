@@ -7,7 +7,7 @@ import { matchesMatchFilter } from "@/lib/gbif-match";
 import { creditMatcher } from "@/lib/credit-match";
 import { matchesYearRanges, matchesAssessmentYears, creditNames as creditNamesOf } from "@/lib/species-filters";
 import { speciesMatchesNode, findNode, matchesBreakdownName } from "@/lib/taxonomy-utils";
-import { loadsBySubgroup, speciesSourceIds } from "@/lib/dashboard/species-sources";
+import { loadsBySubgroup, speciesSourceIds, uniqueSpecies } from "@/lib/dashboard/species-sources";
 import { search } from "@/lib/search-shards/client";
 import { type RedListSpecies } from "@/hooks/useRedListSpeciesQuery";
 import { useTaxonPhoto } from "@/hooks/useTaxonPhoto";
@@ -96,7 +96,7 @@ export function useDashboardSpecies(input: DashboardFiltersState) {
       const entry = cache.entries[speciesApiUrl(taxonId, categoryParam)];
       if (entry) merged = merged.concat(entry.species);
     }
-    return merged;
+    return sourceIds.length > 1 ? uniqueSpecies(merged) : merged;
   }, [selectedTaxa, selectedSubgroups, cache.entries, isNewAssessments, speciesApiUrl]);
 
   // assessedSpecies already contains NE species in new-assessments mode (the
@@ -114,7 +114,8 @@ export function useDashboardSpecies(input: DashboardFiltersState) {
     let filtered = assessedSpecies;
     // Species fetched per sub-group (new-assessments mode, or a Specialist Group) are the
     // sub-group's whatever taxon they sit under, so the speciesMatchesNode filter below is
-    // authoritative — skip the parent taxon_id filter, which would otherwise drop them.
+    // authoritative — skip the parent taxon_id filter, which would otherwise drop them
+    // (also when the taxon's rows are loaded beside a group's, for another kind of sub-group).
     if (selectedTaxa.size > 0 && !selectedTaxa.has("all") && !loadsBySubgroup(selectedSubgroups, isNewAssessments)) {
       // Display-root entries (the 8 taxa) match by taxon_id. Any selected taxon
       // that isn't a taxonomy node — an arbitrary rank like ?taxa=turdidae or
@@ -410,11 +411,13 @@ export function useDashboardSpecies(input: DashboardFiltersState) {
     let rows: RedListSpecies[] = [];
     if (all && !all.tooLarge) rows = all.species;
     else {
-      for (const t of speciesSourceIds(selectedTaxa, selectedSubgroups, ne)) {
+      const sources = speciesSourceIds(selectedTaxa, selectedSubgroups, ne);
+      for (const t of sources) {
         const e = cache.entries[speciesApiUrl(t, category)];
         if (!e || e.tooLarge) return null;
         rows = rows.concat(e.species);
       }
+      if (sources.length > 1) rows = uniqueSpecies(rows);
     }
     const roots = [...selectedTaxa].filter((t) => t !== "all" && findNode(t));
     return rows.filter((s) => (s.category === "NE") === ne

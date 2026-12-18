@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { loadsBySubgroup, speciesSourceIds } from "../species-sources";
+import { loadsBySubgroup, speciesSourceIds, uniqueSpecies } from "../species-sources";
 import { groupsForTaxon } from "@/lib/species-lists/loader";
 import { ALL_TAXON_GROUPS } from "@/config/taxonomy-groups";
 import type { SpeciesListManifest } from "@/lib/species-lists/format";
@@ -22,8 +22,16 @@ describe("which lists a selection loads", () => {
     expect(speciesSourceIds(set("invertebrates"), set("corals"), true)).toEqual(["corals"]);
   });
 
-  it("a Specialist Group picked with another sub-group loads the taxon's", () => {
-    expect(loadsBySubgroup(set("ssc-cat", "mammals~order:rodentia"), false)).toBe(false);
+  it("a Specialist Group picked with another kind of sub-group loads its own lists and the taxon's", () => {
+    // The taxon's alone would miss the Seaweed SG's brown algae.
+    expect(speciesSourceIds(set("plantae"), set("ssc-seaweed", "green_algae"), false)).toEqual(["plantae", "ssc-seaweed"]);
+    expect(loadsBySubgroup(set("ssc-seaweed", "green_algae"), false)).toBe(true);
+  });
+
+  it("two groups load their own, and a species both sources hold is kept once", () => {
+    expect(speciesSourceIds(set("mammals"), set("ssc-cat", "ssc-canid"), false)).toEqual(["ssc-cat", "ssc-canid"]);
+    const lion = { species_key: 1 }, wolf = { species_key: 2 };
+    expect(uniqueSpecies([lion, wolf, { ...lion }, { ...wolf }])).toEqual([lion, wolf]);
   });
 
   it("a group's own lists reach past its section's taxon: the Seaweed SG's brown algae are Fungi & Protists", () => {
