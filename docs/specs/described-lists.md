@@ -332,20 +332,28 @@ name).
 
 ## What this leaves
 
-*   GBIF records of CoL species a group's list doesn't hold now count for no
-    one. They were on the Awaiting list as CoL species; the list leaves them out,
-    and the Red List → CoL link doesn't count them for an assessed species. On
-    the 2026-12 sync:
+*   GBIF records of CoL species a group's list doesn't hold count for no one,
+    unless the Red List → CoL link counts them for an assessed species. For
+    birds it mostly does: BirdLife's checklist names the subspecies it files
+    under each species, and a CoL species that is one of them counts whole for
+    that assessment (`docs/specs/matching.md`, "A checklist name"; the hooded
+    crow for *Corvus corone*, *Zosterops capensis* for the Cape white-eye).
+    The checklist's workbook is saved by hand, once per version
+    (`scripts/sync/inputs/birdlife.ts`): BirdLife's site refuses automated
+    downloads. What is left on the 2026-12 sync:
 
-    | Group    | CoL species | GBIF records | Why the list leaves them out |
-    | -------- | ----------: | -----------: | ---------------------------- |
-    | Birds    |         262 |   22,275,792 | BirdLife folds them into an assessed species (the hooded crow into *Corvus corone*) |
-    | Mammals  |         173 |       48,806 | MDD folds them into another species |
+    | Group    | CoL species | GBIF records | Why |
+    | -------- | ----------: | -----------: | --- |
+    | Birds    |          24 |       21,111 | BirdLife's checklist doesn't name them, or names them in a genus CoL has no synonym for (262 species and 22,275,792 records before the checklist was read) |
+    | Mammals  |         172 |       48,805 | MDD folds them into another species |
     | Molluscs |         318 |        9,415 | Not MolluscaBase's (ITIS names it rejects or doesn't hold) |
 
     The sync prints these and records them in sync.json (`matching.list_uncounted`).
-    Counting them for the assessed species they fold into would need the
-    Red List → CoL link to take them (`split into`), from the list's synonyms.
+    A CoL species counted this way is on no list, so search finds it by its
+    accepted name too (`search/synonym-index`). Where CoL files under it a
+    name another assessed species has (*Cisticola bailunduensis* under *C.
+    emini*), that species keeps the records under its own name, as for any
+    lumped species.
 *   The CoL revisions card counts CoL splits of an assessed species whose parts
     await assessment: for birds there are none now, and for mammals only MDD
     species with a CoL species.

@@ -98,7 +98,7 @@
 -- largest first, so every record counted is under a named CoL record.
 WITH RECURSIVE note AS (
   SELECT sis_taxon_id AS sis,
-         from_json(match_records, '[{"id":"VARCHAR","name":"VARCHAR","authorship":"VARCHAR","status":"VARCHAR","species":"VARCHAR","role":"VARCHAR"}]') AS recs
+         from_json(match_records, '[{"id":"VARCHAR","name":"VARCHAR","authorship":"VARCHAR","status":"VARCHAR","species":"VARCHAR","role":"VARCHAR","listed_as":"VARCHAR"}]') AS recs
   FROM {{ source('link', 'assessment_link') }} WHERE role = 'primary' AND match_records IS NOT NULL
 ),
 listed AS (SELECT DISTINCT sis, r.id FROM note, unnest(recs) t(r) WHERE r.role <> 'not'),
@@ -123,7 +123,7 @@ per_record AS (
 -- The rest, by the CoL species each usage falls under.
 unlisted AS (
   SELECT g.sis, list({'id': g.id, 'name': t.scientific_name, 'authorship': t.authorship, 'status': t.status,
-                      'species': NULL::VARCHAR, 'role': 'also', 'records': g.n} ORDER BY g.n DESC, g.id) AS recs
+                      'species': NULL::VARCHAR, 'role': 'also', 'listed_as': NULL::VARCHAR, 'records': g.n} ORDER BY g.n DESC, g.id) AS recs
   FROM (SELECT c.sis, coalesce(t.species_id, c.usage_key) AS id, sum(c.n)::BIGINT AS n
         FROM counted c LEFT JOIN {{ source('sources', 'taxa') }} t ON t.col_id = c.usage_key
         WHERE NOT EXISTS (SELECT 1 FROM nearest x WHERE x.sis = c.sis AND x.usage_key = c.usage_key) GROUP BY ALL) g
@@ -146,9 +146,10 @@ claim_roles AS (
   GROUP BY 1
 ),
 match_records AS (
-  SELECT note.sis, to_json(list_concat(
+  -- listed_as is written only where a record has one (a checklist's name).
+  SELECT note.sis, replace(to_json(list_concat(
            list_transform(note.recs, lambda r: struct_insert(r, records := CASE WHEN r.role <> 'not' THEN coalesce(p.n[r.id], 0) END)),
-           coalesce(u.recs, [])))::VARCHAR AS records
+           coalesce(u.recs, [])))::VARCHAR, '"listed_as":null,', '') AS records
   FROM note LEFT JOIN per_record p USING (sis) LEFT JOIN unlisted u USING (sis)
 )
 

@@ -20,7 +20,7 @@ import {
 // ── Types ─────────────────────────────────────────────────────────────────────
 
 /** The accepted or provisional CoL species a record leads to (speciesOf). */
-export interface ColSpecies { id: string; name: string; authorship: string | null; class: string | null; kingdom: string | null; phylum: string | null }
+export interface ColSpecies { id: string; name: string; authorship: string | null; class: string | null; kingdom: string | null; phylum: string | null; family?: string | null }
 
 /** A CoL record (a name usage). Status and rank in the matcher's forms: SYNONYM, AMBIGUOUS_SYNONYM, SPECIES. */
 export interface ColRecord {
@@ -30,7 +30,13 @@ export interface ColRecord {
   species: ColSpecies | null;
 }
 
-export interface Synonym { name: string; authors: string[] }
+export interface Synonym {
+  name: string; authors: string[];
+  /** Set for a name the group's own checklist files under the species, not a Red List synonym: the checklist's name
+   *  ("BirdLife's checklist"), the name as it writes it (Corvus corone cornix, for the binomial Corvus cornix),
+   *  whether it is a subspecies of the species or another name for it, and the species' family there. */
+  list?: { checklist: string; as: string; kind: "subspecies" | "synonym"; family: string | null };
+}
 
 export interface SpeciesInput {
   sis: number;
@@ -59,11 +65,13 @@ export interface Release {
 }
 
 export type Relation = "is" | "part of" | "split into" | "refused";
-export type Basis = "matcher" | "citation" | "synonym";
+export type Basis = "matcher" | "citation" | "synonym" | "list";
+/** A record the steps took, not one a synonym or a checklist's name added. */
+export const fromSteps = (x: { basis: Basis | null }) => x.basis === "matcher" || x.basis === "citation";
 /** 1-5 for the steps' records; 1, 2, 3 (with the doubt) or 3s (s already reached by the steps) for synonym records. */
 export type RelationStep = 1 | 2 | 3 | 4 | 5 | "3s";
 
-export interface Selected { record: ColRecord; relation: Relation; relationStep: RelationStep; basis: Basis }
+export interface Selected { record: ColRecord; relation: Relation; relationStep: RelationStep; basis: Basis; /** For basis list: the checklist and its name. */ list?: Synonym["list"] }
 
 export type Doubt =
   | "chosen by the citation" | "homonym" | "other authors" | "other spelling" | "ambiguous synonym" | "placed elsewhere"
@@ -243,6 +251,13 @@ function groups(cands: ColRecord[], cmp: (r: ColRecord) => string): Map<ColRecor
 }
 
 /**
+ * A name the group's checklist files under the species (Synonym.list) adds
+ * only the CoL species it is (is where that is the species under another
+ * name, as for a Red List synonym; else split into),
+ * with no doubt: the checklist says outright what a Red List synonym only
+ * suggests. They come first, so a Red List synonym of the same name doesn't
+ * take the record as part of.
+ *
  * Synonym records (steps 2 to 5): each Red List synonym, in order, adds the
  * CoL records with its name, accepted and provisional first, then by id, that
  * agree with the lineage, aren't taken, don't lead to a species already
@@ -276,6 +291,24 @@ function synonymRecords(sp: SpeciesInput, res: Selection, taken: ColRecord[], re
       if (takenIds.has(r.id) || whole.has(r.species!.id)) continue;
       const s = r.species!;
       const isS = r.id === s.id;
+      if (syn.list) {
+        // A checklist's subspecies or synonym is taken only as the CoL species it is: the record is that species, or
+        // a synonym of one keeping its epithet in the checklist's family (a genus move: the same binomial in another
+        // family is another bird, Curruca rubicola the stonechat), and no assessment has the species.
+        const [genus] = syn.name.split(" ");
+        const family = (f: string | null | undefined) => (f ?? "").toLowerCase();
+        const itIs = isS || (!!family(s.family) && family(s.family) === family(syn.list.family)
+          && orthographicallySame(`${genus} ${s.name.split(" ").slice(1).join(" ")}`, syn.name));
+        const others = [...(release.wholeBySteps.get(s.id) ?? [])].some((x) => x !== sp.sis);
+        if (!itIs || anotherAssessed(s.name) || others) continue;
+        takenIds.add(r.id);
+        whole.add(s.id);
+        // The species under another name (its epithet, authors not contradicting) is it; else CoL splits it off.
+        // (The checklist's synonyms include species it lumps: the green heron under Butorides striata.)
+        const same = sameOrganism(me, speciesName(s)) && compareAuthors(citation, s.authorship) !== "other";
+        res.selected.push({ record: r, relation: same ? "is" : "split into", relationStep: same ? 1 : 2, basis: "list", list: syn.list });
+        continue;
+      }
       let relation: Relation, step: RelationStep;
       if (sameOrganism(me, speciesName(s)) && ((isS && compareAuthors(citation, s.authorship) !== "other")
           || (r.status === "SYNONYM" && compareAuthors(citation, s.authorship) === "same"))) { relation = "is"; step = 1; }
@@ -316,5 +349,13 @@ export function selectEvery(species: SpeciesInput[], release: Omit<Release, "who
     }
   }
   const full: Release = { ...release, wholeBySteps };
-  return species.map((sp) => select(sp, full));
+  const out = species.map((sp) => select(sp, full));
+  // A CoL species two species' checklist names reach is neither's: nothing says which.
+  const reached = new Map<string, Set<number>>();
+  for (const s of out) for (const x of s.selected) if (x.basis === "list") {
+    const id = x.record.species!.id;
+    (reached.get(id) ?? reached.set(id, new Set()).get(id)!).add(s.sis);
+  }
+  for (const s of out) s.selected = s.selected.filter((x) => x.basis !== "list" || reached.get(x.record.species!.id)!.size === 1);
+  return out;
 }

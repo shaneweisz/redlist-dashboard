@@ -58,6 +58,7 @@ import { output, parquet } from "../paths";
 import { readSeed } from "../seeds/seeds";
 import { lit, openDuckDB, rows } from "../sql";
 import { buildMdd, type MddSummary } from "./lists/mdd";
+import { type ChecklistNames } from "./select-inputs";
 import { buildRedlist } from "./lists/redlist";
 
 export { authorKey } from "./lists/mdd";
@@ -92,7 +93,7 @@ const groupsOf = (kind: string) => Object.entries(DESCRIBED_LISTS).filter(([, l]
 const inList = (groups: string[]) => groups.length ? groups.map(lit).join(", ") : "NULL";
 
 export async function buildListSpecies(
-  inputs: { mdd: MddInputs | null; assessments: string; taxa: string; link: string },
+  inputs: { mdd: MddInputs | null; checklist?: ChecklistNames | null; assessments: string; taxa: string; link: string },
   out: { listSpecies: string; listMatches: string; listSynonyms: string; describedLists: string; review: string },
 ): Promise<ListSpeciesSummary> {
   const conn = await openDuckDB();
@@ -137,6 +138,20 @@ export async function buildListSpecies(
     unions.push(...r.species); matchUnions.push(...r.matches);
     summary.redlist = r.summary;
     for (const [g, n] of Object.entries(r.summary)) console.log(`   ${g}: the Red List's ${n.toLocaleString()} assessed species are the list`);
+    // The checklist the link read must be this Red List's: an older or newer one would file subspecies
+    // under species the Red List has since split, lumped or renamed.
+    if (inputs.checklist) {
+      const drift = await rows<{ id: string; redlist: string | null; checklist: string | null }>(conn, `
+        SELECT coalesce(r.list_id, c.sis_taxon_id) AS id, r.scientific_name AS redlist, c.name AS checklist
+        FROM redlist_rows r FULL JOIN (SELECT sis_taxon_id, name FROM read_csv(${lit(inputs.checklist.names)}, delim = '\t', header = true, quote = '', all_varchar = true)
+          WHERE kind = 'species') c ON c.sis_taxon_id = r.list_id
+        WHERE r.scientific_name IS DISTINCT FROM c.name ORDER BY 1`);
+      if (drift.length) {
+        throw new Error(`list-species: ${inputs.checklist.name} isn't this Red List's: ${drift.length.toLocaleString()} species differ `
+          + `(${drift.slice(0, 5).map((d) => `${d.id}: ${d.redlist ?? "not assessed"} / ${d.checklist ?? "not in the checklist"}`).join("; ")}). `
+          + `Save the version the Red List follows and pin it in src/config/described-lists.ts (scripts/sync/inputs/birdlife.ts)`);
+      }
+    }
   }
 
   const empty = `SELECT NULL::VARCHAR AS list, NULL::VARCHAR AS list_id, NULL::VARCHAR AS row_key, NULL::VARCHAR AS col_id, NULL::VARCHAR AS col_match,

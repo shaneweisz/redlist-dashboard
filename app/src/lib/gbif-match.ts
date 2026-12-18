@@ -117,6 +117,8 @@ export interface NoteRecord {
   id: string; name: string; authorship: string | null; status: string; species: string | null; role: "counted" | "also" | "not";
   /** A counted record's share of the all-records count: records under it, or under a usage below it no closer record claims. */
   records?: number | null;
+  /** Why a record counts, where the group's checklist says so: the name there ("Corvus corone cornix in BirdLife's checklist"). */
+  listed_as?: string | null;
 }
 
 /** The species' match facts as the list carries them. */
