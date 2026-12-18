@@ -50,14 +50,14 @@ unit_tests:
         format: sql
         rows: |
           SELECT * FROM (VALUES
-            ('conifers', 'plant-groups', ['plants'], [], [], ['pinales'], [], [], [], [], [], [], [], [], [], false, true),
-            ('other-plants', 'plant-groups', ['plants'], [], ['mammalia'], [], [], [], [], [], [], [], [], [], [], true, false),
-            ('carnivores', 'mammal-groups', ['mammals'], [], [], ['carnivora'], [], [], [], [], [], [], [], ['ailurus fulgens'], [], false, true),
-            ('bison', 'mammal-groups', ['mammals'], [], [], [], [], [], [], ['bison'], [], [], [], [], ['bos bison'], false, false),
-            ('bovids', 'mammal-groups', ['mammals'], [], [], [], [], ['bovidae'], [], [], [], [], [], [], [], false, false),
-            ('owls', 'bird-groups', ['birds'], [], [], ['strigiformes'], [], [], [], [], [], [], [], [], [], false, false)
+            ('conifers', 'plant-groups', ['plants'], [], [], ['pinales'], [], [], [], [], [], [], [], [], [], [], false, true),
+            ('other-plants', 'plant-groups', ['plants'], [], ['mammalia'], [], [], [], [], [], [], [], [], [], [], [], true, false),
+            ('carnivores', 'mammal-groups', ['mammals'], [], [], ['carnivora'], [], [], [], [], [], [], [], ['ailurus fulgens'], [], [], false, true),
+            ('bison', 'mammal-groups', ['mammals'], [], [], [], [], [], [], ['bison'], [], [], [], [], [], ['bos bison'], false, false),
+            ('bovids', 'mammal-groups', ['mammals'], [], [], [], [], ['bovidae'], [], [], [], [], [], [], [], [], false, false),
+            ('owls', 'bird-groups', ['birds'], [], [], ['strigiformes'], [], [], [], [], [], [], [], [], [], [], false, false)
           ) t(group_id, section_id, taxon_groups, class_in, class_out, order_in, order_out, family_in, family_out,
-              genus_in, genus_out, name_in, name_out, extra_names, override_names, catch_all, claims)
+              genus_in, genus_out, name_in, name_out, extra_names, extra_genera, override_names, catch_all, claims)
       - input: source('sources', 'rank_aliases')
         format: sql
         rows: |

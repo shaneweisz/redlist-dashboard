@@ -47,14 +47,14 @@ function remit(group: (typeof SEEDS.groups)[number]): SpeciesFilter {
     for (const r of RULES) {
       if (!siblings.has(r.group)) continue;
       if (r.rule === "in") add(FIELDS[r.rank].out, r.name);
-      else if (r.rule === "also") add("excludeSpeciesNames", r.name);
+      else if (r.rule === "also") add(r.rank === "genus" ? "excludeGenera" : "excludeSpeciesNames", r.name);
     }
   }
   for (const r of RULES) {
     if (r.group !== group.id) continue;
     if (r.rule === "in") add(FIELDS[r.rank].in, r.name);
     else if (r.rule === "out") add(FIELDS[r.rank].out, r.name);
-    else if (r.rule === "also") add("extraSpeciesNames", r.name);
+    else if (r.rule === "also") add(r.rank === "genus" ? "extraGenera" : "extraSpeciesNames", r.name);
   }
   return filter;
 }

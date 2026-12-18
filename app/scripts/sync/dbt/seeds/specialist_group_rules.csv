@@ -179,6 +179,7 @@ ssc-loon,in,family,gaviidae,
 ssc-pelican,in,family,pelecanidae,
 ssc-penguin,in,family,spheniscidae,
 ssc-cormorant,in,family,phalacrocoracidae,
+ssc-cormorant,in,family,anhingidae,Darters.
 ssc-pigeon-dove,in,order,columbiformes,
 ssc-stork-ibis-spoonbill,in,family,ciconiidae,
 ssc-stork-ibis-spoonbill,in,family,threskiornithidae,
@@ -1005,6 +1006,10 @@ ssc-other-invertebrates,out,family,geotrupidae,The Dung Beetle SG names Geotrupi
 ssc-orchid,in,family,orchidaceae,
 ssc-cactus-succulent,in,family,cactaceae,
 ssc-cactus-succulent,in,family,didiereaceae,
+ssc-cactus-succulent,also,genus,dudleya,Named in its 2024-2025 report.
+ssc-cactus-succulent,also,genus,pachypodium,Named in its 2024-2025 report.
+ssc-cactus-succulent,also,genus,yucca,Its report plans a global assessment of Yucca.
+ssc-cactus-succulent,also,genus,agave,iucn.org speaks of the agave family; encoded as the genus.
 ssc-palm,in,family,arecaceae,
 ssc-carnivorous-plant,in,family,droseraceae,
 ssc-carnivorous-plant,in,family,nepenthaceae,
@@ -1065,3 +1070,4 @@ ssc-rust-smut,in,order,georgefischeriales,Smuts.
 ssc-rust-smut,in,order,microstromatales,Smuts.
 ssc-rust-smut,in,order,ceraceosorales,Smuts.
 ssc-rust-smut,in,order,robbauerales,Smuts.
+ssc-rust-smut,in,order,microbotryales,Anther smuts.

@@ -1147,6 +1147,29 @@ describe("SSC Specialist Groups tree (plants)", () => {
     expect(await holds(succulentSpurge, "ssc-other-plants")).toBe(true);
   });
 
+  it("Cactus and Succulent SG holds the succulent genera its own words name, of families it doesn't hold whole", async () => {
+    const yucca = { class_name: "Liliopsida", order_name: "Asparagales", family: "Asparagaceae", scientific_name: "Yucca brevifolia", taxon_group: "flowering_plants" };
+    const asparagus = { ...yucca, scientific_name: "Asparagus officinalis" };
+    expect(await holds(yucca, "ssc-cactus-succulent")).toBe(true);
+    expect(await holds(yucca, "ssc-other-plants")).toBe(false);
+    expect(await holds(asparagus, "ssc-cactus-succulent")).toBe(false);
+    expect(await holds(asparagus, "ssc-other-plants")).toBe(true);
+  });
+
+  it("Cormorant SG holds the darters with the cormorants", async () => {
+    const darter = { class_name: "Aves", order_name: "Suliformes", family: "Anhingidae", scientific_name: "Anhinga anhinga", taxon_group: "birds" };
+    const gannet = { ...darter, family: "Sulidae", scientific_name: "Morus bassanus" };
+    expect(await holds(darter, "ssc-cormorant")).toBe(true);
+    expect(await holds(darter, "ssc-other-birds")).toBe(false);
+    expect(await holds(gannet, "ssc-other-birds")).toBe(true);
+  });
+
+  it("Rusts and Smuts SG holds the anther smuts", async () => {
+    const antherSmut = { class_name: "Microbotryomycetes", order_name: "Microbotryales", family: "Microbotryaceae", scientific_name: "Microbotryum violaceum", taxon_group: "mushrooms" };
+    expect(await holds(antherSmut, "ssc-rust-smut")).toBe(true);
+    expect(await holds(antherSmut, "ssc-other-fungi")).toBe(false);
+  });
+
   it("Conifer SG covers order Pinales but not Ginkgo or the gnetophytes", async () => {
     const pine = { class_name: "Pinopsida", order_name: "Pinales", family: "Pinaceae", scientific_name: "Pinus sylvestris", taxon_group: "gymnosperms" };
     const ginkgo = { class_name: "Ginkgoopsida", order_name: "Ginkgoales", family: "Ginkgoaceae", scientific_name: "Ginkgo biloba", taxon_group: "gymnosperms" };

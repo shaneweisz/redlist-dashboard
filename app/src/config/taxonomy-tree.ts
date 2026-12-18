@@ -56,6 +56,9 @@ export interface SpeciesFilter {
    * species outside the node's family/order rule can never be included no matter
    * what speciesNames says, since every clause in this interface is ANDed together. */
   extraSpeciesNames?: string[];
+  /** The same for whole genera: the Cactus and Succulent SG holds two families,
+   *  and the succulent genera its own words name in families it doesn't hold. */
+  extraGenera?: string[];
 }
 
 export interface TaxonomyNode {

@@ -51,7 +51,7 @@ seeds:
                 field: group_id
       - name: rule
         description: >
-          in: the remit names it. out: the remit leaves it out. also: a species the
+          in: the remit names it. out: the remit leaves it out. also: a species or genus the
           group holds whatever its other rules say (Antelope SG's Pronghorn).
           only: a species the group holds and no other group does (CoL's names
           for the bison, which it files under Bos).
@@ -61,7 +61,7 @@ seeds:
               arguments:
                 values: [in, out, also, only]
       - name: rank
-        description: class, order, family, genus, or species (also and only are always species).
+        description: class, order, family, genus, or species (also is a species or a genus, only a species).
         data_tests:
           - not_null
           - accepted_values:

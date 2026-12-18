@@ -23,7 +23,7 @@
  *     some species differently: a remit naming Pinales holds CoL's Cupressales too.
  *   - A species with no order matches an order rule by its class (GBIF's
  *     taxonomy files a few so).
- *   - extra_names are held whatever the rules say. override_names (CoL's names
+ *   - extra_names and extra_genera are held whatever the rules say. override_names (CoL's names
  *     for the bison) are held by their group only, and left out of every other.
  *   - A species is in at most one group (the tests check it), so the lists
  *     carry it as one column.
@@ -78,7 +78,7 @@ matched AS (
          AND (len(n.name_in) = 0 OR list_contains(n.name_in, r.name))
          AND (len(n.name_out) = 0 OR NOT list_contains(n.name_out, r.name))
          AND NOT list_contains(x.names, r.name)
-         ) OR (list_contains(n.extra_names, r.name) AND NOT list_contains(x.names, r.name)) AS by_filter,
+         ) OR ((list_contains(n.extra_names, r.name) OR list_contains(n.extra_genera, r.gen)) AND NOT list_contains(x.names, r.name)) AS by_filter,
          list_contains(n.override_names, r.name) AS by_override
   FROM species_rows r
   JOIN remits n ON list_contains(n.taxon_groups, r.taxon_group)
