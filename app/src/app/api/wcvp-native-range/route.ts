@@ -15,8 +15,8 @@ import { getConn, parquetUri } from "@/lib/data/species-duckdb";
  *           species gets that species, whose range is the wider.
  *   ?name=  a species with no global assessment (awaiting one, or assessed
  *           for a region only, when ?sis= finds no row): the accepted taxon
- *           of that name, else the one species WCVP holds it as a synonym of;
- *           none if several have it.
+ *           of that name, if only one has it. A name WCVP holds only as a
+ *           synonym gets none: a bare name can be another author's plant.
  *
  * Returns `countries` (null when WCVP has none), `powoId` (the taxon's page:
  * https://powo.science.kew.org/taxon/urn:lsid:ipni.org:names:{powoId}) and
@@ -42,12 +42,6 @@ export async function GET(request: NextRequest) {
         { sis: Number(sis) })).getRowObjects();
     } else if (name) {
       rows = (await conn.runAndReadAll(`SELECT list_id, name, countries FROM ${native} WHERE name = $name`, { name })).getRowObjects();
-      if (rows.length === 0) {
-        rows = (await conn.runAndReadAll(
-          `SELECT n.list_id, n.name, n.countries FROM ${native} n
-           JOIN (SELECT DISTINCT list_id FROM read_parquet('${parquetUri("list_synonyms.parquet")}') WHERE list = 'wcvp' AND name = $name) s USING (list_id)`,
-          { name })).getRowObjects();
-      }
       if (rows.length > 1) rows = [];
     }
     // A DuckDB LIST comes back as { items: [...] }.

@@ -59,6 +59,14 @@ names AS (
   FROM {{ source('link', 'assessment_link') }} l JOIN {{ ref('assessed') }} a ON a.id = l.sis_taxon_id
   JOIN {{ ref('app_taxa') }} t ON t.col_id = l.col_species_id
   WHERE l.relation = 'split into'
+  UNION
+  -- The other CoL species a list files under a species awaiting assessment (lists/ne
+  -- counts them for it): its accepted name and its synonyms lead to that species.
+  SELECT t.scientific_name, s.col_id, s.taxon_group, NULL, true, s.scientific_name
+  FROM (SELECT col_id, unnest(string_split(also_col_ids, ';')) AS also_col_id
+        FROM {{ source('link', 'list_species') }} WHERE also_col_ids IS NOT NULL AND col_id IS NOT NULL) x
+  JOIN {{ ref('species') }} s ON s.col_id = x.col_id AND s.awaiting
+  JOIN {{ ref('app_taxa') }} t ON t.col_id = x.also_col_id OR (t.parent_id = x.also_col_id AND t.status = 'synonym')
 )
 SELECT DISTINCT n.synonym_name,
        lower(n.synonym_name) AS synonym_name_lower,

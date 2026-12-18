@@ -8,6 +8,9 @@ WITH col_shown AS (
   SELECT col_id FROM {{ ref('species') }} WHERE col_id IS NOT NULL
   UNION
   SELECT col_species_id FROM {{ source('link', 'assessment_link') }} WHERE col_species_id IS NOT NULL
+  UNION
+  -- The other CoL species a list files under a species awaiting assessment (lists/ne counts them).
+  SELECT unnest(string_split(also_col_ids, ';')) FROM {{ source('link', 'list_species') }} WHERE also_col_ids IS NOT NULL
 ),
 species AS (
   SELECT 'col' AS source, t.col_id AS id, t.scientific_name AS name, t.authorship, lower(t.family) AS family

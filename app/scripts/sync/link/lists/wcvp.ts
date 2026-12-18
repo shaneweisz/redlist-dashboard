@@ -82,9 +82,9 @@ const csv = (file: string) => `read_csv(${lit(file)}, delim = '|', header = true
 
 interface Match { sis: number; id: string | null; how: string; note: string | null; related: string | null; related_ids: string | null; why: string | null }
 
-type Cand = { sis: number; authority: string | null; status: string; authors: string | null; species_id: string | null; species_name: string | null; homotypic: boolean | null;
+type Cand = { sis: number; authority: string | null; cand_name: string; status: string; authors: string | null; species_id: string | null; species_name: string | null; homotypic: boolean | null;
   infra_id: string | null; parent_id: string | null; parent_name: string | null };
-const candCols = `t.status, t.authors, t.species_id, t.species_name, t.homotypic, t.infra_id, t.parent_id, t.parent_name`;
+const candCols = `t.name AS cand_name, t.status, t.authors, t.species_id, t.species_name, t.homotypic, t.infra_id, t.parent_id, t.parent_name`;
 
 /**
  * Red List → WCVP (see Decisions), over the temp table `rl` (sis, name,
@@ -125,6 +125,8 @@ async function matchRedList(conn: DuckDBConnection, wcvp: WcvpInputs, groups: st
     if (!c.species_id) return { ...none, note: c.parent_id ? "subspecies of" : null, related: c.parent_name, related_ids: c.parent_id, why: "a subspecies or variety" };
     // WCVP's record of another spelling of an accepted name is that species (Picrorhiza kurroa, of P. kurrooa).
     if (c.status === "Orthographic") return { id: c.species_id, how: how || "spelling variant", note: null, related: null, related_ids: null, why: pick.otherAuthors ? "other authors" : null };
+    // Another record of the species' own name (an invalid or illegitimate earlier publication of it: Rosa arabica Crép.) is that species.
+    if (c.status !== "Accepted" && c.species_name === c.cand_name) return { id: c.species_id, how: how || "same name", note: null, related: null, related_ids: null, why: pick.otherAuthors ? "other authors" : null };
     if (c.status !== "Accepted" && !c.homotypic) return { ...none, note: "synonym of", related: c.species_name, related_ids: c.species_id, why: "a heterotypic synonym" };
     return { id: c.species_id, how: how || (c.status === "Accepted" ? "same name" : "list synonym"), note: null, related: null, related_ids: null,
       why: pick.otherAuthors ? "other authors" : null };
@@ -168,7 +170,7 @@ async function matchRedList(conn: DuckDBConnection, wcvp: WcvpInputs, groups: st
  * authors, as an assessment's name is read; one the authors don't settle, or
  * whose one WCVP record has other authors, goes to no one.
  */
-async function colSpeciesFiledUnder(conn: DuckDBConnection, taxa: string, groups: string[], where: string): Promise<{ id: string; col_id: string; name: string }[]> {
+async function colSpeciesFiledUnder(conn: DuckDBConnection, taxa: string, groups: string[], where = "TRUE"): Promise<{ id: string; col_id: string; name: string; infra: boolean }[]> {
   type Extra = Cand & { col_id: string; col_name: string };
   const cands = await rows<Extra>(conn, `SELECT c.col_id, c.scientific_name AS col_name, 0 AS sis, c.authorship AS authority, ${candCols}
     FROM ${parquet(taxa)} c JOIN wn_target t ON t.name = c.scientific_name
@@ -176,12 +178,12 @@ async function colSpeciesFiledUnder(conn: DuckDBConnection, taxa: string, groups
     ORDER BY c.col_id, t.pid`);
   const byCol = new Map<string, Extra[]>();
   for (const c of cands) (byCol.get(c.col_id) ?? byCol.set(c.col_id, []).get(c.col_id)!).push(c);
-  const out: { id: string; col_id: string; name: string }[] = [];
+  const out: { id: string; col_id: string; name: string; infra: boolean }[] = [];
   for (const [col_id, cs] of byCol) {
     const pick = pickWcvp(cs[0].authority, cs.map((c) => ({ status: c.status, authors: c.authors, target: c.species_id ?? (c.infra_id ? `infra ${c.infra_id}` : null) })));
     // A subspecies' or variety's records are its species' (Lamium argentatum, in WCVP L. galeobdolon subsp. argentatum).
     const id = pick.index == null || pick.otherAuthors ? null : cs[pick.index].species_id ?? cs[pick.index].parent_id;
-    if (id && cs[0].col_name !== cs[pick.index!].species_name) out.push({ id, col_id, name: cs[0].col_name });
+    if (id && cs[0].col_name !== cs[pick.index!].species_name) out.push({ id, col_id, name: cs[0].col_name, infra: !cs[pick.index!].species_id });
   }
   return out;
 }
@@ -226,20 +228,22 @@ export async function buildWcvp(
   const loose = await rows<{ name: string }>(conn, `SELECT name FROM wcvp WHERE name NOT IN (SELECT name FROM col_acc c WHERE ${inWcvp})
     UNION SELECT name FROM col_acc c WHERE ${inWcvp} AND name NOT IN (SELECT name FROM wcvp)`);
   await writeTable(conn, "wcvp_col_keys", { name: "VARCHAR", key: "VARCHAR" }, loose.map((r) => ({ name: r.name, key: key(r.name) })).filter((r) => r.key != null));
+  // The CoL species WCVP files under each species, by name and authors: its own where it has no other (the last step below), else counted beside it.
+  await writeTable(conn, "wcvp_filed", { id: "VARCHAR", col_id: "VARCHAR", infra: "BOOLEAN" },
+    (await colSpeciesFiledUnder(conn, files.taxa, groups)).map(({ id, col_id, infra }) => ({ id, col_id, infra })));
   await matchListToCol(conn, "wcvp_col", [
     ["same name", `SELECT m.id, c.col_id FROM wcvp m JOIN col_acc c ON c.name = m.name AND ${inWcvp}`],
     ["spelling variant", `SELECT m.id, c.col_id FROM wcvp m JOIN wcvp_col_keys km ON km.name = m.name JOIN wcvp_col_keys kc ON kc.key = km.key
       JOIN col_acc c ON c.name = kc.name AND ${inWcvp}`],
     ["red list match", `SELECT x.id, r.col_is AS col_id FROM rl_wcvp x JOIN rl r USING (sis) WHERE x.how = 'same name' AND r.col_is IS NOT NULL`],
-    ["list synonym", `SELECT t.species_id AS id, c.col_id FROM wn_target t JOIN col_acc c ON c.name = t.name AND ${inWcvp}
-      WHERE t.status = 'Synonym' AND t.species_id IS NOT NULL`],
+    // By CoL's authors, not the bare name: a homonym's CoL species is another plant's.
+    ["list synonym", `SELECT f.id, f.col_id FROM wcvp_filed f JOIN col_acc c USING (col_id) WHERE NOT f.infra`],
   ]);
   await buildCountedWhole(conn, files.link);
 
   // The other CoL species WCVP files under a species: their GBIF records are its too (an awaiting species': see wcvp_rows).
-  const also = (await colSpeciesFiledUnder(conn, files.taxa, groups, `c.col_id NOT IN (SELECT col_id FROM wcvp_col WHERE col_id IS NOT NULL)`))
-    .map(({ id, col_id }) => ({ id, col_id }));
-  await writeTable(conn, "wcvp_also", { id: "VARCHAR", col_id: "VARCHAR" }, also);
+  await conn.run(`CREATE TEMP TABLE wcvp_also AS
+    SELECT id, col_id FROM wcvp_filed WHERE col_id NOT IN (SELECT col_id FROM wcvp_col WHERE col_id IS NOT NULL)`);
 
   // CoL's classification of each family, else genus: the commonest among its accepted species of these groups.
   const cls = (by: string) => `SELECT lower(${by}) AS k, mode(struct_pack(kingdom := lower(kingdom), phylum := lower(phylum), class_name := lower(class_name),

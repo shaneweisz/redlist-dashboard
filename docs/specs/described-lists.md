@@ -189,10 +189,10 @@ with its status and the accepted name it leads to.
 
     | WCVP's record of the name | Match | Assessments |
     |---|---|---:|
-    | Accepted species | same name | 73,863 |
+    | Accepted species, or another record of an accepted species' own name (an invalid earlier publication of it: *Rosa arabica* Crép.) | same name | 73,874 |
     | Homotypic synonym of one (a change of name only) | list synonym | 2,697 |
     | Found by spelling (WCVP's own Orthographic record of the name, or ours), or by a Red List synonym | spelling variant, red list synonym | 414 |
-    | Heterotypic synonym of one (WCVP lumps it into a wider species) | no match; "synonym of" that species | 1,543 |
+    | Heterotypic synonym of one (WCVP lumps it into a wider species) | no match; "synonym of" that species | 1,532 |
     | Leads to an accepted subspecies or variety | no match; "subspecies of" its species | 414 |
     | Not in WCVP, or only through a heterotypic synonym (49 are undescribed, "sp. nov.") | no match | 392 |
     | Unplaced | no match | 189 |
@@ -208,13 +208,14 @@ with its status and the accepted name it leads to.
 
     The sync stops if an unassessed WCVP species has an assessment's name
     with its authors as written. With other authors it is another record of
-    the name; those are listed for review (35).
+    the name; those are listed for review (24).
 2.  **WCVP → CoL is for GBIF records only**: the CoL species with its name;
     else its spelling variant; else the CoL species of the assessment matched
-    by name; else a CoL species under one of its WCVP synonyms. Each CoL
+    by name; else a CoL species under one of its WCVP synonyms, by CoL's
+    authors (a homonym's CoL species is another plant's). Each CoL
     species goes to one WCVP species (`link/lists/shared.ts`, as MDD's).
-    348,763 of the 358,113 have one.
-3.  **Red List → CoL** is unchanged.
+    348,919 of the 358,113 have one.
+3.  **Red List → CoL** gains WCVP's names for assessed plants: below.
 
 **The other CoL species of a WCVP species.** CoL accepts species WCVP holds
 as a synonym of another species, or of a subspecies or variety of one
@@ -227,11 +228,11 @@ Taxonomy tab and on its map:
 *   **An assessed species**, through the Red List → CoL link: the names go
     to it as checklist names, as BirdLife's do for birds
     (`docs/specs/matching.md`, "A checklist name"; `writeWcvpChecklist`,
-    which runs the Red List → WCVP match before the link is built). 819
-    assessed plants count 964 CoL species this way, 0.4 million records.
+    which runs the Red List → WCVP match before the link is built). 820
+    assessed plants count 965 CoL species this way, 0.4 million records.
 *   **A species awaiting assessment** with a CoL species of its own:
     `list_species`' `also_col_ids`, which `lists/ne` adds to its count and
-    names in `match_records`. 2,343 species count 3,110 others, 2.0 million
+    names in `match_records`. 2,337 species count 3,104 others, 2.1 million
     records.
 
 The CoL name is read as an assessment's name is, by its authors; one the
@@ -245,8 +246,10 @@ use), and the sync stops on a species it can't place.
 **The native-range overlay** reads the match. `link/lists/wcvp.ts` writes
 each accepted taxon's native countries from WCVP's distribution
 (`taxonomy/native-countries.parquet`), and `/api/wcvp-native-range` finds an
-assessed plant by its assessment (`?sis=`) and one awaiting assessment by
-its WCVP name (`?name=`, if one accepted taxon has it). A "synonym of" or
+assessed plant by its assessment (`?sis=`) and any other (awaiting
+assessment, or assessed for a region only) by its name (`?name=`, if one
+accepted taxon has it; a name WCVP holds only as a synonym gets none, since
+a bare name can be another author's plant). A "synonym of" or
 "subspecies of" gets the wider species' countries, and the source's link
 says so: a wider range never marks a record as outside wrongly.
 
@@ -462,18 +465,17 @@ name it.
     | Birds    |          24 |       21,111 | BirdLife's checklist doesn't name them, or names them in a genus CoL has no synonym for (262 species and 22,275,792 records before the checklist was read) |
     | Mammals  |         172 |       48,805 | MDD folds them into another species |
     | Molluscs |         318 |        9,415 | Not MolluscaBase's (ITIS names it rejects or doesn't hold) |
-    | Flowering plants | 12,072 | 4,780,999 | Not WCVP's accepted species: see below |
-    | Ferns and allies | 1,057 | 269,326 | |
+    | Flowering plants | 11,973 | 4,076,550 | Not WCVP's accepted species: see below |
+    | Ferns and allies | 1,040 | 264,154 | |
     | Gymnosperms |          50 |       18,733 | |
 
-    For plants that is 0.85% of their 597 million records, after the 2.4
+    For plants that is 0.7% of their 597 million records, after the 2.5
     million that count for the species WCVP files them under ("The other
     CoL species of a WCVP species"). What is left has no one species to
     count for: hybrids, which WCVP accepts and the list leaves out, 1.3
     million (*Platanus × hispanica*); names WCVP doesn't hold, 1.3 million;
-    and names that lead to no single species: a synonym of a section
-    (*Taraxacum officinale*, 0.6 million), of several species, unplaced, or
-    by authors that don't settle it. Mammals' are issue #784.
+    and names that lead to no single species: a synonym of several species,
+    unplaced, or by authors that don't settle it. Mammals' are issue #784.
 *   An awaiting plant's countries are still GBIF's, not WCVP's native
     distribution (issue #467).
 *   A family the Red List uses and the list doesn't shows 0 described beside
