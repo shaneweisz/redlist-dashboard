@@ -48,8 +48,9 @@ Every row says, in the sync, the two things every reader asks:
     less its 17 domestic forms), the one being *Homo sapiens*: MDD holds it (it
     isn't domestic), and Table 1a counts it, but the Red List doesn't assess
     humans, so # Described leaves it out, as it does for every group;
-*   `awaiting`: described, and no assessment counts it. Readers filter on it
-    instead of each working it out from the link.
+*   `awaiting`: described, and nothing claims it (`lists/species_claims`,
+    docs/specs/species-claims.md: the one table of which assessments count
+    which species). Readers filter on it instead of each working it out.
 
 and how to reach it:
 
@@ -104,8 +105,8 @@ Three sources, two links that decide nothing for each other:
 2.  **MDD → CoL is for GBIF records only.** An MDD species is the CoL mammal:
     1.  with its name, accepted;
     2.  else, with its name spelled another way;
-    3.  else, the CoL species of the assessment that counts it, if that
-        assessment matched it by name or spelling (before MDD's synonyms, which
+    3.  else, the CoL species of the assessment that counts it (of a lump's,
+        the one matched most directly), if that assessment matched it by name or spelling (before MDD's synonyms, which
         may name a population CoL holds apart: MDD's *Tragelaphus imberbis*
         lists *australis*, which CoL holds as *Ammelaphus australis*);
     4.  else, accepted under one of its MDD synonyms, if that leads to one;
@@ -192,8 +193,9 @@ assessments"; `described_lump_names`). A heading takes half a row, and pages
 of lumps allow for it and don't split a lump that fits on one
 (`lumpPageStarts`), so Fit still fits.
 Each assessment's term is precomputed (`described_role`, `described_extra`,
-`described_lumps` in `lists/assessed.parquet`): it claims the list species it
-matches (MDD), itself (the Red List's birds), or the CoL species its link
+`described_lumps` in `lists/assessed.parquet`), from its claims
+(`lists/species_claims`): the list species it matches (MDD; the Red List's
+birds, each its own), or in a group counted by CoL the CoL species its link
 counts whole. One that claims a species another also claims is 'lumped', its
 lumps' species in `described_lumps`, counted once each per node; no CoL
 species has two claimers. What the terms leave is a

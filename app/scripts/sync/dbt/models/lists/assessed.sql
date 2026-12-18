@@ -130,18 +130,10 @@ unlisted AS (
   LEFT JOIN {{ source('sources', 'taxa') }} t ON t.col_id = g.id
   GROUP BY g.sis
 ),
--- The described species (species/) each assessment counts: its group's list's species it
--- matches (MDD), itself (the Red List's own list), or the CoL species its link counts whole.
+-- The described species (species/) each assessment counts (lists/species_claims).
 claims AS (
-  SELECT lm.sis_taxon_id AS sis, s.row_key
-  FROM {{ source('link', 'list_matches') }} lm JOIN {{ ref('species') }} s ON s.list = lm.list AND s.list_id = lm.list_id
-  WHERE s.described
-  UNION
-  SELECT s.sis_taxon_id, s.row_key FROM {{ ref('species') }} s WHERE s.list = 'redlist' AND s.described
-  UNION
-  SELECT l.sis_taxon_id, s.row_key
-  FROM {{ source('link', 'assessment_link') }} l JOIN {{ ref('species') }} s ON s.list = 'col' AND s.col_id = l.col_species_id
-  WHERE l.relation IN ('is', 'split into') AND s.described
+  SELECT c.sis_taxon_id AS sis, c.row_key
+  FROM {{ ref('species_claims') }} c JOIN {{ ref('species') }} s USING (row_key) WHERE s.described
 ),
 -- What each assessment claims: species it alone claims, and those it shares (a lump).
 claimants AS (SELECT row_key, count(DISTINCT sis) AS n FROM claims GROUP BY 1),
@@ -230,6 +222,7 @@ LEFT JOIN (SELECT sis_taxon_id, count(*) AS n FROM {{ ref('assessment_history') 
 LEFT JOIN {{ source('sources', 'common_names') }} inat ON inat.source = 'inat' AND inat.kind = 'display'
   AND inat.scientific_name = latest.scientific_name AND inat.kingdom = {{ inat_kingdom("latest.taxon_group") }}
 LEFT JOIN {{ source('link', 'described_lists') }} dl ON dl.taxon_group = latest.taxon_group
-LEFT JOIN {{ source('link', 'list_matches') }} lm ON lm.sis_taxon_id = latest.sis_taxon_id
+-- A matched list's (MDD's): the Red List's own list matches each assessment to itself, nothing to show.
+LEFT JOIN {{ source('link', 'list_matches') }} lm ON lm.sis_taxon_id = latest.sis_taxon_id AND dl.kind NOT IN ('redlist', 'col-source')
 LEFT JOIN claim_roles cr ON cr.sis = latest.sis_taxon_id
 WHERE latest.is_latest

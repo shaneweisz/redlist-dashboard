@@ -19,12 +19,6 @@
  *   col_id          the CoL species it is, for GBIF records and CoL's lineage; NULL when none
  *   col_match       how col_id was found (same name | spelling variant | mdd synonym |
  *                   red list match | different genus), or NULL
- *   sis_taxon_id    the assessment that counts it, or NULL: it awaits a first assessment.
- *                   Of several (MDD lumps them), the one matched most directly:
- *                   same name, then spelling variant, then the same epithet, then
- *                   the lowest SIS id
- *   redlist_match   how that assessment was found (same name | spelling variant |
- *                   red list synonym | mdd synonym | different genus)
  *   scientific_name, authorship, described_year, kingdom, phylum, class_name,
  *   order_name, family, genus (lowercase, as taxa), extinct, systems, taxon_group
  *   notes           MDD's taxonomy notes on the species; NULL for the Red List's
@@ -34,11 +28,14 @@
  *                   for Extinct, so one not assessed EX or EW awaits it (unlike
  *                   CoL, whose extinct species include fossils)
  *
- * Columns (list_matches, a list matched to the Red List: MDD's):
+ * Columns (list_matches: the assessments that count each list species, which
+ * dbt's lists/species_claims.sql reads; MDD's, and the Red List's own, each
+ * assessment its own row):
  *   sis_taxon_id    the assessment
  *   list, list_id, list_name, list_authorship
  *                   the list's species it matches, and its name there
- *   list_match      how (redlist_match's values)
+ *   list_match      how: same name | spelling variant | red list synonym | mdd synonym |
+ *                   different genus | no match; the Red List's own list: is
  *   list_note       for an assessment no list species matches (list_match 'no
  *                   match', list_id NULL), what MDD makes of its name: 'subspecies
  *                   of', 'split into' (its subspecies are MDD species), 'nomen dubium'
@@ -137,13 +134,12 @@ export async function buildListSpecies(
 
   if (redlistGroups.length) {
     const r = await buildRedlist(conn, redlistGroups, inputs.taxa);
-    unions.push(...r.species);
+    unions.push(...r.species); matchUnions.push(...r.matches);
     summary.redlist = r.summary;
     for (const [g, n] of Object.entries(r.summary)) console.log(`   ${g}: the Red List's ${n.toLocaleString()} assessed species are the list`);
   }
 
   const empty = `SELECT NULL::VARCHAR AS list, NULL::VARCHAR AS list_id, NULL::VARCHAR AS row_key, NULL::VARCHAR AS col_id, NULL::VARCHAR AS col_match,
-    NULL::BIGINT AS sis_taxon_id, NULL::VARCHAR AS redlist_match,
     NULL::VARCHAR AS scientific_name, NULL::VARCHAR AS authorship, NULL::INTEGER AS described_year, NULL::VARCHAR AS kingdom, NULL::VARCHAR AS phylum,
     NULL::VARCHAR AS class_name, NULL::VARCHAR AS order_name, NULL::VARCHAR AS family, NULL::VARCHAR AS genus, NULL::BOOLEAN AS extinct,
     NULL::VARCHAR AS systems, NULL::VARCHAR AS taxon_group, NULL::BOOLEAN AS described,

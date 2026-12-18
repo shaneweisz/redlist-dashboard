@@ -9,6 +9,14 @@ models:
               arguments:
                 values: ['same name', 'different genus', 'renamed', 'lumped', 'split', 'another assessment', 'no match']
 
+  - name: species_claims
+    description: Which assessments count which described species (see the header in species_claims.sql).
+    columns:
+      - name: sis_taxon_id
+        data_tests: [not_null]
+      - name: row_key
+        data_tests: [not_null]
+
   - name: specialist_group_remits
     description: Each SSC Specialist Group's remit, from the seeds (see the header in specialist_group_remits.sql).
     columns:

@@ -39,8 +39,6 @@
  *                  are on assessed)
  *   col_match      how a list's species was matched to its CoL species
  *                  (list-species.ts); NULL for a CoL row, or with no CoL species
- *   sis_taxon_id   the assessment a list's species is matched to (list-species.ts);
- *                  NULL for a CoL row, whose assessments are in assessment_link
  *   taxon_group    the partition
  *
  * Decisions:
@@ -53,9 +51,8 @@
  *     source (molluscs: MolluscaBase), from that source. This is the one
  *     definition: every reader filters on it, so no two counts can disagree
  *     about which species exist.
- *   - awaiting: a CoL row no assessment counts whole (no is or split-into
- *     link leads to it); a list's row no assessment matched (list-species.ts),
- *     which never goes through CoL.
+ *   - awaiting: nothing claims it (lists/species_claims: a list's match, or in
+ *     a group counted by CoL an is or split-into link).
  *   - Accepted in the XR and not demoted by the curated release (none are, against the XR's own release).
  */
 
@@ -78,10 +75,6 @@ notes AS (
   JOIN {{ source('sources', 'assessments') }} a ON a.sis_taxon_id = l.sis_taxon_id AND a.is_latest
   WHERE l.col_species_id IS NOT NULL GROUP BY 1
 ),
-counted_whole AS (
-  SELECT col_species_id AS col_id FROM {{ source('link', 'assessment_link') }}
-  WHERE relation IN ('is', 'split into') AND col_species_id IS NOT NULL
-),
 lists AS (SELECT * FROM {{ source('link', 'described_lists') }}),
 col_rows AS (
   SELECT 'col-' || t.col_id AS row_key, 'col' AS list, t.col_id AS list_id, t.col_id, t.scientific_name, t.authorship, t.described_year,
@@ -97,17 +90,17 @@ col_rows AS (
 list_rows AS (
   SELECT row_key, list, list_id, col_id, scientific_name, authorship, described_year, kingdom, phylum, class_name, order_name, family, genus,
          extinct, NULL::BOOLEAN AS in_base, NULL::VARCHAR AS source_id, systems, described,
-         NULL::VARCHAR AS may_be_assessed, NULL::VARCHAR AS assessed_here, col_match, taxon_group, sis_taxon_id
+         NULL::VARCHAR AS may_be_assessed, NULL::VARCHAR AS assessed_here, col_match, taxon_group
   FROM {{ source('link', 'list_species') }}
 )
 SELECT u.row_key, u.list, u.list_id, u.col_id, u.scientific_name, u.authorship, u.described_year, u.kingdom, u.phylum, u.class_name, u.order_name,
        u.family, u.genus, u.extinct, u.in_base, u.source_id, u.systems, u.described,
-       u.described AND CASE WHEN u.list = 'col' THEN u.col_id NOT IN (SELECT col_id FROM counted_whole) ELSE u.sis_taxon_id IS NULL END AS awaiting,
+       u.described AND NOT EXISTS (SELECT 1 FROM {{ ref('species_claims') }} c WHERE c.row_key = u.row_key) AS awaiting,
        g.group_id AS specialist_group,
        u.may_be_assessed, u.assessed_here,
        coalesce(papers.openalex_works, 0)::BIGINT AS openalex_works, coalesce(papers.bhl_works, 0)::BIGINT AS bhl_works,
-       u.col_match, u.sis_taxon_id, u.taxon_group
-FROM (SELECT *, NULL::VARCHAR AS col_match, NULL::BIGINT AS sis_taxon_id FROM col_rows UNION ALL BY NAME SELECT * FROM list_rows) u
+       u.col_match, u.taxon_group
+FROM (SELECT *, NULL::VARCHAR AS col_match FROM col_rows UNION ALL BY NAME SELECT * FROM list_rows) u
 LEFT JOIN {{ ref('specialist_group_species') }} g USING (row_key)
 LEFT JOIN (
   SELECT col_id AS paper_col_id, sum(works) FILTER (source = 'openalex') AS openalex_works, sum(works) FILTER (source = 'bhl') AS bhl_works

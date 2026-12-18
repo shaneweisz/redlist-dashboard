@@ -133,10 +133,12 @@ beforeAll(async () => {
 
 afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
+/** Whether an assessment matches the list species of this name: it claims it (dbt lists/species_claims.sql). */
+const claimed = (name: string) => [...matches.values()].some((m) => m.list_name === name && m.list_id !== null);
+
 describe("Red List → MDD", () => {
-  it("counts a lump for its most direct match, not the lowest SIS id", () => {
-    expect(rows.get("Sorexa monticolus")).toMatchObject({ sis_taxon_id: BigInt(18), redlist_match: "spelling variant" });
-    expect(matches.get(18)).toMatchObject({ list_name: "Sorexa monticolus" });
+  it("matches each assessment of a lump to its one species, each by its own step", () => {
+    expect(matches.get(18)).toMatchObject({ list_name: "Sorexa monticolus", list_match: "spelling variant" });
     expect(matches.get(17)).toMatchObject({ list_name: "Sorexa monticolus", list_match: "mdd synonym" });
   });
 
@@ -147,16 +149,16 @@ describe("Red List → MDD", () => {
     ["Bbb ccc", 4, "mdd synonym"],
     ["Zus yus", 5, "different genus"],
   ])("%s is matched to assessment %i by %s", (name, sis, how) => {
-    expect(rows.get(name)).toMatchObject({ sis_taxon_id: BigInt(sis), redlist_match: how, described: true });
+    expect(matches.get(sis)).toMatchObject({ list_name: name, list_match: how });
+    expect(rows.get(name)).toMatchObject({ described: true });
   });
 
   it("writes each assessment's match, with the MDD species' name and whether it counts it", () => {
     expect(matches.get(3)).toMatchObject({ list: "mdd", list_id: "3", list_name: "Cebus novus", list_authorship: "Jones, 1901",
       list_match: "red list synonym" });
     expect(matches.get(6)).toMatchObject({ list_name: "Ailurus fulgens", list_match: "same name" });
-    // One no MDD species is has a row too (list_match 'no match', below); a bird has none.
+    // One no MDD species is has a row too (list_match 'no match', below); a bird, its own row (below).
     expect(matches.get(8)).toMatchObject({ list_match: "no match", list_id: null });
-    expect(matches.has(9)).toBe(false);
   });
 
   it("reads an old original combination's capitalised epithet lowercase", () => {
@@ -185,14 +187,17 @@ describe("MDD → CoL", () => {
   });
 
   it("keeps an unassessed species' CoL species, split into it by an assessment's link", () => {
-    expect(rows.get("Ailurus styani")).toMatchObject({ sis_taxon_id: null, row_key: "col-C7", col_id: "C7" });
+    expect(rows.get("Ailurus styani")).toMatchObject({ row_key: "col-C7", col_id: "C7" });
+    expect(claimed("Ailurus styani")).toBe(false);
     // By the link alone: no Red List synonym or MDD note names it.
-    expect(rows.get("Nanga notata")).toMatchObject({ sis_taxon_id: null, col_id: "C24" });
+    expect(rows.get("Nanga notata")).toMatchObject({ col_id: "C24" });
+    expect(claimed("Nanga notata")).toBe(false);
   });
 
   it("gives an unassessed species no CoL species that is an assessment's own", () => {
     // Its only CoL candidate is another genus' species, the one Cryptos obscura is.
-    expect(rows.get("Sorexa obscurus")).toMatchObject({ sis_taxon_id: null, col_id: null, row_key: "mdd-25" });
+    expect(rows.get("Sorexa obscurus")).toMatchObject({ col_id: null, row_key: "mdd-25" });
+    expect(claimed("Sorexa obscurus")).toBe(false);
   });
 
   it("moves a species whose candidate an earlier step took on to the later steps", () => {
@@ -203,11 +208,13 @@ describe("MDD → CoL", () => {
 
   it("takes the assessment's CoL species before one of MDD's synonyms", () => {
     // MDD's Ammelus australis is a population CoL holds as a species: the assessment's link, to the species itself, wins.
-    expect(rows.get("Tragus imberbis")).toMatchObject({ sis_taxon_id: BigInt(19), col_id: "C19", col_match: "red list match" });
+    expect(rows.get("Tragus imberbis")).toMatchObject({ col_id: "C19", col_match: "red list match" });
+    expect(matches.get(19)).toMatchObject({ list_name: "Tragus imberbis" });
   });
 
   it("keeps the CoL species of an unassessed one no assessment counts", () => {
-    expect(rows.get("Mus unseen")).toMatchObject({ sis_taxon_id: null, row_key: "col-C11", col_id: "C11", described: true });
+    expect(rows.get("Mus unseen")).toMatchObject({ row_key: "col-C11", col_id: "C11", described: true });
+    expect(claimed("Mus unseen")).toBe(false);
   });
 });
 
@@ -238,8 +245,8 @@ describe("list_synonyms", () => {
 
 describe("MDD species split off an assessed one", () => {
   it("await their own assessment", () => {
-    expect(rows.get("Tonatia bakeri")).toMatchObject({ sis_taxon_id: null });
-    expect(rows.get("Tonatia maresi")).toMatchObject({ sis_taxon_id: null });
+    expect(claimed("Tonatia bakeri")).toBe(false);
+    expect(claimed("Tonatia maresi")).toBe(false);
   });
 });
 
@@ -258,14 +265,18 @@ describe("described", () => {
   it("leaves out domestic forms, and keeps extinct species: MDD's are all after 1500 CE", () => {
     expect(rows.get("Canis familiaris")?.described).toBe(false);
     // Not assessed: it awaits an EX assessment.
-    expect(rows.get("Oldus gonus")).toMatchObject({ described: true, extinct: true, sis_taxon_id: null });
-    expect(rows.get("Dodus gonus")).toMatchObject({ described: true, sis_taxon_id: BigInt(7), redlist_match: "same name" });
+    expect(rows.get("Oldus gonus")).toMatchObject({ described: true, extinct: true });
+    expect(claimed("Oldus gonus")).toBe(false);
+    expect(rows.get("Dodus gonus")).toMatchObject({ described: true });
+    expect(matches.get(7)).toMatchObject({ list_name: "Dodus gonus", list_match: "same name" });
   });
 });
 
 describe("the Red List's own list (birds)", () => {
   it("has each assessed bird, keyed by its CoL species", () => {
-    expect(rows.get("Strix aluco")).toMatchObject({ list: "redlist", row_key: "col-B9", sis_taxon_id: BigInt(9), described: true });
+    expect(rows.get("Strix aluco")).toMatchObject({ list: "redlist", row_key: "col-B9", described: true });
+    // Matched to its own assessment, as a matched list's species is to its.
+    expect(matches.get(9)).toMatchObject({ list: "redlist", list_id: "9", list_name: "Strix aluco", list_match: "is" });
     expect(summary.redlist).toEqual({ birds: 1 });
   });
 });

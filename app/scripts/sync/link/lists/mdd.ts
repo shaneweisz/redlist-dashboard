@@ -146,11 +146,11 @@ export async function buildMdd(
       WHERE r.sis NOT IN (SELECT sis FROM s1 UNION ALL SELECT sis FROM s1b UNION ALL SELECT sis FROM s2 UNION ALL SELECT sis FROM s3 UNION ALL SELECT sis FROM s3b)
       GROUP BY r.sis HAVING count(DISTINCT m.mdd_id) = 1)
     SELECT * FROM s1 UNION ALL SELECT * FROM s1b UNION ALL SELECT * FROM s2 UNION ALL SELECT * FROM s3 UNION ALL SELECT * FROM s3b UNION ALL SELECT * FROM s4`);
-  // One assessment for each MDD species' own row (it is assessed, and how it was
-  // matched): where MDD lumps several, the one matched most directly (same name,
-  // spelling variant, the same epithet), then the lowest SIS id. Only the row's
-  // plumbing: # Described doesn't pick one of a lump (dbt lists/assessed.sql), and
-  // nothing shows it as the one counted.
+  // One assessment for each MDD species, for its CoL match's "red list match"
+  // step below: where MDD lumps several, the one matched most directly (same
+  // name, spelling variant, the same epithet), then the lowest SIS id. Only
+  // that step's: who counts the species is every assessment matching it
+  // (list_matches; dbt lists/species_claims.sql).
   await conn.run(`CREATE TEMP TABLE mdd_counts AS
     SELECT x.mdd_id, first(x.sis ORDER BY CASE WHEN x.how = 'same name' THEN 0 WHEN x.how = 'spelling variant' THEN 1
                                                 WHEN split_part(kr.key, ' ', 2) = split_part(km.key, ' ', 2) THEN 2 ELSE 3 END, x.sis) AS sis
@@ -197,20 +197,18 @@ export async function buildMdd(
     FROM read_csv(${lit(mdd.synonyms)}, all_varchar = true)`);
   await conn.run(`CREATE TEMP TABLE mdd_rows AS
     WITH r AS (
-      SELECT m.*, a.sis, a.how AS redlist_match, a.n_assessments, a.col_is, mc.how AS col_how,
-             CASE WHEN a.sis IS NULL AND cw.is_assessed THEN NULL ELSE mc.col_id END AS col_id
+      SELECT m.*, coalesce(n.n_assessments, 0) AS n_assessments, mc.how AS col_how,
+             CASE WHEN n.n_assessments IS NULL AND cw.is_assessed THEN NULL ELSE mc.col_id END AS col_id
       FROM mdd m
       LEFT JOIN mdd_col mc USING (mdd_id)
       LEFT JOIN counted_whole cw ON cw.col_id = mc.col_id
-      -- Several assessments may match one MDD species: the one that counts it is named.
-      LEFT JOIN (SELECT x.mdd_id, x.sis, x.how, n.n_assessments, r.col_is
-                 FROM rl_mdd x JOIN mdd_counts USING (mdd_id, sis) JOIN rl r USING (sis)
-                 JOIN (SELECT mdd_id, count(*) AS n_assessments FROM rl_mdd GROUP BY 1) n USING (mdd_id)) a USING (mdd_id)
+      -- How many assessments match it (several: a lump).
+      LEFT JOIN (SELECT mdd_id, count(*) AS n_assessments FROM rl_mdd GROUP BY 1) n USING (mdd_id)
     )
     SELECT 'mdd' AS list, m.mdd_id AS list_id,
            CASE WHEN m.col_id IS NOT NULL THEN 'col-' || m.col_id ELSE 'mdd-' || m.mdd_id END AS row_key,
            m.col_id, CASE WHEN m.col_id IS NOT NULL THEN m.col_how END AS col_match,
-           m.sis AS sis_taxon_id, m.redlist_match, m.n_assessments,
+           m.n_assessments,
            m.name AS scientific_name, m.authorship, m.described_year,
            'animalia' AS kingdom, 'chordata' AS phylum, 'mammalia' AS class_name, m.order_name, m.family, m.genus,
            m.extinct, t.systems, ${lit(groups[0])} AS taxon_group,
@@ -222,7 +220,7 @@ export async function buildMdd(
   // species may carry an assessment's own name, or its spelling.
   const leaked = await rows<{ name: string }>(conn, `SELECT m.scientific_name AS name FROM mdd_rows m
     JOIN name_keys km ON km.name = m.scientific_name JOIN name_keys kr ON kr.key = km.key JOIN ${rlMdd} r ON r.name = kr.name
-    WHERE m.described AND m.sis_taxon_id IS NULL ORDER BY 1`);
+    WHERE m.described AND m.n_assessments = 0 ORDER BY 1`);
   if (leaked.length > 0) {
     throw new Error(`list-species: ${leaked.length} MDD species await a first assessment under an assessed species' name: ${leaked.slice(0, 5).map((l) => l.name).join(", ")}`);
   }
@@ -268,7 +266,7 @@ export async function buildMdd(
      WHERE r.col_is IS NOT NULL AND m.col_id IS NOT NULL AND r.col_is <> m.col_id ORDER BY lumped, r.name`);
   const [s] = await rows<{ species: number; described: number; assessed: number; with_col: number }>(conn,
     `SELECT count(*)::INTEGER AS species, count(*) FILTER (described)::INTEGER AS described,
-            count(*) FILTER (described AND sis_taxon_id IS NOT NULL)::INTEGER AS assessed,
+            count(*) FILTER (described AND n_assessments > 0)::INTEGER AS assessed,
             count(*) FILTER (described AND col_id IS NOT NULL)::INTEGER AS with_col FROM mdd_rows`);
   const by = async (sql: string) => Object.fromEntries((await rows<{ k: string; n: number }>(conn, sql)).map((r) => [r.k ?? "none", r.n]));
   const unmatched = await rows<{ sis: number; name: string; authority: string | null; category: string }>(conn,
