@@ -21,7 +21,8 @@ const COUNT = `${NUM} rounded hover:underline decoration-dotted underline-offset
 
 /**
  * A Specialist Group's remit, under the taxon header once the Remit chip by
- * its name is clicked: the remit in words (the seeds' rules), then the
+ * its name is clicked: the remit in words (the seeds' rules; their notes
+ * are written for maintainers and stay in the seeds), then the
  * species the group holds by taxon. The table is counted from the species
  * themselves (summaries.ts's attachColCounts), so it adds up to the header's
  * three counts whatever the rules name. A count lists its species: the list
@@ -32,8 +33,7 @@ export function RemitPanel({ nodeId, name, breakdown, row }: { nodeId: string; n
   const [expanded, setExpanded] = React.useState(false);
   const node = findNode(nodeId);
   const remit = node ? describeFilter(node.filter, nodeId) : [];
-  const seed = (SEEDS.groups as { id: string; catchAll: boolean; note?: string }[]).find((g) => g.id === nodeId);
-  const catchAll = !!seed?.catchAll;
+  const catchAll = SEEDS.groups.some((g) => g.id === nodeId && g.catchAll);
   // Species held by name whatever the rules say (the seeds' `also` rows).
   const alsoText = node ? alsoSpeciesText(node.filter) : "";
   const remitText = catchAll ? "the species no other Specialist Group listed with it holds" : remit.map((s) => s.text).join("") + alsoText;
@@ -128,8 +128,6 @@ export function RemitPanel({ nodeId, name, breakdown, row }: { nodeId: string; n
           </button>
         )}
       </div>
-      {/* How the remit was read from the group's own words (the seeds' note). */}
-      {seed?.note && <div className="px-1.5 max-w-3xl">{seed.note}</div>}
       <div>
         <div className="px-1.5 mb-0.5 text-zinc-700 dark:text-zinc-300">The species it holds, by {rank}</div>
         <div className={`grid grid-cols-1 gap-x-6 ${cols === 3 ? "@[44rem]:grid-cols-2 @[66rem]:grid-cols-3" : cols === 2 ? "@[44rem]:grid-cols-2" : row ? "max-w-md" : ""}`}>

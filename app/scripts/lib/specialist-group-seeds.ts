@@ -20,7 +20,7 @@ import * as path from "path";
 export const SEEDS_DIR = path.join(__dirname, "..", "sync", "dbt", "seeds");
 export const SEEDS_JSON = path.join(__dirname, "..", "..", "src", "config", "specialist-groups.seeds.json");
 
-export interface SeedGroup { id: string; section: string; name: string; taxonGroups: string[]; catchAll: boolean; sourceUrl?: string; /** How the remit was read from the group's own words: the Remit panel shows it. */ note?: string }
+export interface SeedGroup { id: string; section: string; name: string; taxonGroups: string[]; catchAll: boolean; sourceUrl?: string }
 export interface SeedRule { group: string; rule: "in" | "out" | "also" | "only"; rank: "class" | "order" | "family" | "genus" | "species"; name: string }
 export interface SpecialistGroupSeeds { rulesHash: string; groups: SeedGroup[]; rules: SeedRule[] }
 
@@ -51,7 +51,7 @@ export function parseCsv(text: string): Record<string, string>[] {
   });
 }
 
-/** The groups and rules, as the app reads them (the groups' notes, not the rules'), with the hash of what decides membership. */
+/** The groups and rules, as the app reads them (no notes), with the hash of what decides membership. */
 export function readSpecialistGroupSeeds(dir = SEEDS_DIR): SpecialistGroupSeeds {
   const read = (f: string) => parseCsv(fs.readFileSync(path.join(dir, f), "utf-8"));
   const groups: SeedGroup[] = read("specialist_groups.csv").map((g) => {
@@ -60,7 +60,6 @@ export function readSpecialistGroupSeeds(dir = SEEDS_DIR): SpecialistGroupSeeds 
     return {
       id: g.group_id, section: g.section_id, name: g.name, taxonGroups: g.taxon_groups.split(" ").filter(Boolean),
       catchAll: g.catch_all === "true", ...(g.source_url ? { sourceUrl: g.source_url } : {}),
-      ...(g.note ? { note: g.note } : {}),
     };
   });
   const rules = read("specialist_group_rules.csv").map((r) => ({ group: r.group_id, rule: r.rule, rank: r.rank, name: r.name }) as SeedRule);
