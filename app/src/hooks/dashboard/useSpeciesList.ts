@@ -130,8 +130,9 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
   const totalPages = sortedSpecies.length ? pageStarts.length : 0;
   /** The page (from 1) holding the list's `index`-th species. */
   const pageOf = useCallback((index: number) => pageOfStarts(index, pageStarts), [pageStarts]);
-  /** The page's first row and the one after its last. */
-  const pageStart = pageStarts[currentPage - 1] ?? 0;
+  /** The page's first row and the one after its last: none for a page past the
+   *  end, until the effect below turns back to page 1. */
+  const pageStart = pageStarts[currentPage - 1] ?? sortedSpecies.length;
   const pageEnd = pageStarts[currentPage] ?? sortedSpecies.length;
   // Memoised: as a bare slice this was a new array on every render, which made
   // paginatedSpecies new too and re-ran every effect keyed on the page's rows.
