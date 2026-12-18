@@ -28,8 +28,11 @@ export type DescribedList =
   /** CoL, only the species it takes from one of its sources (a ChecklistBank source key, src/config/col-sources.json),
    *  as CoL's release holds it: `version` is that copy's (a date for a list read live, like MolluscaBase); the sync stops on another. */
   | ({ kind: "col-source"; colSource: string; version: string } & ListNames)
-  /** The Red List's own assessments are the list: every species on it is assessed. */
-  | ({ kind: "redlist" } & ListNames)
+  /** The Red List's own assessments are the list: every species on it is assessed.
+   *  `checklist`: the list as its authority publishes it, with the subspecies and synonyms it files under each species;
+   *  the sync reads those to count a CoL species the list holds as a subspecies. Saved by hand (scripts/sync/inputs/birdlife.ts). */
+  | ({ kind: "redlist"; checklist?: { name: string; version: string; /** Its release month. */ issued: string; file: string; url: string;
+      /** Species in it: the sync stops on any other count. */ species: number } } & ListNames)
   /** The Mammal Diversity Database, a release pinned by its Zenodo record. */
   | ({ kind: "mdd"; version: string; /** Its release date (the Zenodo record's). */ issued: string; zenodoRecord: string; doi: string; speciesFile: string; synonymsFile: string;
       /** A species' page, `{id}` its id in the list. */ speciesUrl: string;
@@ -60,6 +63,14 @@ export const DESCRIBED_LISTS: Record<string, DescribedList> = {
     abbr: "the Red List",
     title: "the Red List (BirdLife)",
     url: "https://datazone.birdlife.org/about-our-science/taxonomy",
+    checklist: {
+      name: "BirdLife's checklist",
+      version: "11",
+      issued: "2026-12",
+      file: "birdlife-checklist-v11.xlsx",
+      url: "https://datazone.birdlife.org/about-our-science/taxonomy#birdlife-s-taxonomic-checklist",
+      species: 11185,
+    },
     why: "the Red List's own bird taxonomy, and every species on it is assessed",
   },
   molluscs: {

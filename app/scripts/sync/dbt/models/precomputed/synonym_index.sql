@@ -7,8 +7,9 @@
  *
  * Columns:
  *   synonym_name, synonym_name_lower
- *                    a CoL synonym, or a list's name for a species it holds
- *                    that its assessment names otherwise
+ *                    a CoL synonym, a list's name for a species it holds
+ *                    that its assessment names otherwise, or a CoL species
+ *                    the assessment counts whole beside its own
  *   accepted_name, accepted_col_id, taxon_group
  *                    where it leads: an assessed species by its assessment's
  *                    name, else the species awaiting assessment; and the CoL
@@ -26,6 +27,9 @@
  *     it names it otherwise (MDD's Saguinus tripartitus for the Red List's
  *     Leontocebus tripartitus): search/name-index holds an assessed species by
  *     its assessment's name only.
+ *   - The accepted name of a CoL species an assessment counts whole beside
+ *     its own (a split-into link row: Corvus cornix for Corvus corone): the
+ *     species is on no list, so only this finds it.
  *   - Sorted by synonym_name_lower when written, so a prefix search reads about
  *     one row group.
  */
@@ -48,6 +52,13 @@ names AS (
   SELECT s.scientific_name, s.col_id, s.taxon_group, c.sis_taxon_id, false, NULL
   FROM {{ source('link', 'list_species') }} s JOIN {{ ref('species_claims') }} c USING (row_key)
   WHERE s.described
+  UNION
+  -- A CoL species an assessment counts whole beside its own (split into: the hooded
+  -- crow, Corvus cornix, under Corvus corone) is on no list, so its accepted name leads to the assessment.
+  SELECT t.scientific_name, l.col_species_id, a.taxon_group, a.id, false, NULL
+  FROM {{ source('link', 'assessment_link') }} l JOIN {{ ref('assessed') }} a ON a.id = l.sis_taxon_id
+  JOIN {{ ref('app_taxa') }} t ON t.col_id = l.col_species_id
+  WHERE l.relation = 'split into'
 )
 SELECT DISTINCT n.synonym_name,
        lower(n.synonym_name) AS synonym_name_lower,

@@ -16,7 +16,7 @@ export interface LinkRow {
   col_taxon_id: string | null;
   relation: LinkRelation;
   method: string;
-  basis: "matcher" | "citation" | "synonym" | null;
+  basis: "matcher" | "citation" | "synonym" | "list" | null;
   /** The primary row's step (1-6); covered rows' is null. */
   step: number | null;
   /** The species' doubts, ;-joined, on its primary row; NULL when none. */

@@ -111,6 +111,13 @@ matcher's forms (`SYNONYM`, `AMBIGUOUS_SYNONYM`, `MISAPPLIED`). Ids are
 strings, ordered by code unit (an arbitrary but fixed order). The
 **assessed names** are every species' `name`.
 
+For a group whose described list has a published checklist (birds:
+BirdLife's, `src/config/described-lists.ts`), a species also has its
+**checklist names**: each subspecies the checklist files under it, as the
+species it would be (*Corvus corone cornix* → *Corvus cornix*), and each
+synonym it lists, as written. The species' own name is left out, and so is a
+name two species yield. They follow the Red List's synonyms.
+
 ## Name tests
 
 The rules use these, all in `link/name-rules.ts` (the one library an
@@ -274,6 +281,18 @@ applies:
    *Thinopyrum junceiforme*).
 
 In 1 and 2, *s* being another assessed name makes the record **refused**.
+
+**A checklist name** adds less, and with more confidence. Of the records
+above, only one that is the CoL species the name stands for: *r* is *s*, or
+*r* is a synonym of an *s* that keeps the name's epithet under another genus
+(*Bubulcus coromandus*, a CoL synonym of *Ardea coromanda*). It is **split
+into**, with no doubt: the checklist says outright that the Red List's
+species includes it, which a synonym only suggests. It is skipped, not
+refused, where *s* is another assessed name or another species' steps count
+*s* whole. *Why*: CoL holds 262 species that BirdLife files as subspecies of
+an assessed bird (the hooded crow under *Corvus corone*, *Zosterops capensis*
+under the Cape white-eye *Z. virens*); their 22 million GBIF records counted
+for no one.
 
 ## Doubts
 

@@ -5,6 +5,7 @@
 import { describe, it, expect } from "vitest";
 import { select, selectEvery, type ColRecord, type ColSpecies, type Release, type SpeciesInput } from "../sync/link/select";
 import { sameNameKey } from "../sync/link/name-rules";
+import { checklistSynonyms } from "../sync/link/select-inputs";
 
 const sp = (id: string, name: string, authorship: string | null, cls = "aves"): ColSpecies =>
   ({ id, name, authorship, class: cls, kingdom: "animalia", phylum: "chordata" });
@@ -256,5 +257,55 @@ describe("selectEvery", () => {
     const [sa] = selectEvery([a, b], r);
     // Panthera tigris is another assessed name too; either way the record isn't added.
     expect(ids(sa)).toEqual(["L:is"]);
+  });
+});
+
+describe("a checklist's names (BirdLife's subspecies and synonyms)", () => {
+  const list = { checklist: "BirdLife's checklist", as: "Corvus corone cornix" };
+  const corone = sp("C", "Corvus corone", "Linnaeus, 1758"), cornix = sp("H", "Corvus cornix", "Linnaeus, 1758");
+  const crow = (extra: Partial<SpeciesInput> = {}) => species("Corvus corone", "Linnaeus, 1758", acc(corone), [], { synonyms: [{ name: "Corvus cornix", authors: [], list }], ...extra });
+
+  it("a subspecies CoL holds as a species counts whole, with no doubt (the hooded crow)", () => {
+    const s = select(crow(), release([acc(cornix)]));
+    expect(ids(s)).toEqual(["C:is", "H:split into"]);
+    expect(s.selected[1]).toMatchObject({ basis: "list", list });
+    expect(s.doubts).toEqual([]);
+  });
+
+  it("upgrades a lumped species: CoL files the name under the species the checklist holds as its subspecies (Zosterops virens)", () => {
+    const capensis = sp("Z", "Zosterops capensis", "Sundevall, 1850");
+    const virens = rec("V", "Zosterops virens", "Sundevall, 1850", "SYNONYM", capensis);
+    const s = select(species("Zosterops virens", "Sundevall, 1850", virens, [], { synonyms: [{ name: "Zosterops capensis", authors: [], list }] }), release([acc(capensis)]));
+    expect(ids(s)).toEqual(["V:part of", "Z:split into"]);
+  });
+
+  it("follows a genus move: the binomial is a CoL synonym of a species keeping the epithet (Bubulcus coromandus → Ardea coromanda)", () => {
+    const ibis = sp("I", "Ardea ibis", "Linnaeus, 1758"), coromanda = sp("A", "Ardea coromanda", "(Boddaert, 1783)");
+    const moved = rec("M", "Bubulcus coromandus", "(Boddaert, 1783)", "SYNONYM", coromanda);
+    const s = select(species("Bubulcus ibis", "(Linnaeus, 1758)", rec("B", "Bubulcus ibis", "(Linnaeus, 1758)", "SYNONYM", ibis), [],
+      { synonyms: [{ name: "Bubulcus coromandus", authors: [], list }] }), release([moved]));
+    expect(ids(s)).toEqual(["B:is", "M:split into"]);
+    expect(s.selected[1].record.species!.id).toBe("A");
+  });
+
+  it("takes nothing when the name is a synonym of a species with another epithet, or the species is assessed", () => {
+    const other = sp("O", "Corvus orientalis", "Eversmann, 1841");
+    const filed = rec("F", "Corvus cornix", "Linnaeus, 1758", "SYNONYM", other);
+    expect(ids(select(crow(), release([filed])))).toEqual(["C:is"]);
+    expect(ids(select(crow(), release([acc(cornix)], ["Corvus cornix"])))).toEqual(["C:is"]);
+    expect(ids(select(crow(), release([acc(cornix)], [], {}, new Map([["H", new Set([2])]]))))).toEqual(["C:is"]);
+  });
+
+  it("checklistSynonyms: a subspecies as a binomial, a synonym as written; not the species' own name, nor a name two species yield", () => {
+    const out = checklistSynonyms("BirdLife's checklist", [
+      { sis: 1, name: "Corvus corone", kind: "species" }, { sis: 1, name: "Corvus corone corone", kind: "subspecies" },
+      { sis: 1, name: "Corvus corone cornix", kind: "subspecies" }, { sis: 1, name: "Corone corone", kind: "synonym" },
+      { sis: 1, name: "Corvus corone orientalis", kind: "subspecies" }, { sis: 2, name: "Corvus macrorhynchos orientalis", kind: "subspecies" },
+    ], new Map([[1, "Corvus corone"], [2, "Corvus macrorhynchos"]]));
+    expect(out.get(1)).toEqual([
+      { name: "Corvus cornix", authors: [], list: { checklist: "BirdLife's checklist", as: "Corvus corone cornix" } },
+      { name: "Corone corone", authors: [], list: { checklist: "BirdLife's checklist", as: "Corone corone" } },
+    ]);
+    expect(out.get(2)).toBeUndefined();
   });
 });

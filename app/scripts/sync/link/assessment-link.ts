@@ -20,8 +20,8 @@
  *   counted        whether the row's records count (false for refused, duplicate, candidates)
  *   method         the record's CoL status (accepted, provisional, synonym,
  *                  ambiguous_synonym), or for a covered row what added it
- *                  (step_record, synonym_record, undecided_candidate, other_group)
- *   basis          matcher | citation | synonym
+ *                  (step_record, synonym_record, list_record, undecided_candidate, other_group)
+ *   basis          matcher | citation | synonym | list (a name the group's checklist files under the species)
  *   step           the primary row's step (1-5)
  *   doubts         the species' doubts, ;-joined, on its primary row
  *   match_reason   how the name found its record (exact, unique | exact, homonym,
@@ -38,8 +38,8 @@
 
 import { orthographicallySame, sameName } from "./name-rules";
 import { oneOwnerPerUsage, type LinkRow } from "./rules";
-import { selectEvery, type ColRecord, type ColSpecies, type Selected, type Selection, type SpeciesInput } from "./select";
-import { loadInputs } from "./select-inputs";
+import { fromSteps, selectEvery, type ColRecord, type ColSpecies, type Selected, type Selection, type SpeciesInput } from "./select";
+import { loadInputs, type ChecklistNames } from "./select-inputs";
 import { output, parquet, tables } from "../paths";
 import { lit, openDuckDB, rows, writeTable } from "../sql";
 
@@ -61,12 +61,12 @@ const counts = (relation: string) => relation === "is" || relation === "split in
   : relation === "part of" ? "only records under its own name" : "nothing";
 
 export async function buildLink(
-  inputs: { taxa: string; assessments: string; matches: string; occurrences?: string },
+  inputs: { taxa: string; assessments: string; matches: string; occurrences?: string; checklist?: ChecklistNames | null },
   out: { link: string },
 ): Promise<LinkSummary> {
   const conn = await openDuckDB();
   const T = { ...tables(), taxa: inputs.taxa, assessments: inputs.assessments, matches: inputs.matches, ...(inputs.occurrences ? { occurrences: inputs.occurrences } : {}) };
-  const loaded = await loadInputs(T, conn);
+  const loaded = await loadInputs(T, conn, inputs.checklist);
   const selections = selectEvery(loaded.species, loaded.release);
   const species = new Map(loaded.species.map((s) => [s.sis, s]));
 
@@ -184,7 +184,7 @@ export function speciesRows(sel: Selection, sp: SpeciesInput, root: Map<string, 
   const out: LinkRow[] = [];
   const seen = new Set<string>();
   const doubts = sel.doubts.length ? sel.doubts.join(";") : null;
-  const steps = sel.selected.filter((x) => x.basis !== "synonym");
+  const steps = sel.selected.filter(fromSteps);
   const primaryRecord = steps[0]?.record ?? null;
   const base = { sis_taxon_id: sel.sis, step: null as number | null, doubts: null as string | null };
 
@@ -203,7 +203,7 @@ export function speciesRows(sel: Selection, sp: SpeciesInput, root: Map<string, 
     const row: LinkRow = {
       ...(isPrimary ? primaryFields : { ...base, role: "covered" as const }),
       col_species_id: s?.id ?? null, col_taxon_id: taxon, relation: x.relation,
-      method: isPrimary ? methodOf(x.record) : x.basis === "synonym" ? "synonym_record" : "step_record",
+      method: isPrimary ? methodOf(x.record) : x.basis === "list" ? "list_record" : x.basis === "synonym" ? "synonym_record" : "step_record",
       basis: x.basis,
       match_reason: isPrimary ? primaryReason(sel, sp, x) : coveredReason(x, primaryRecord),
       col_treatment: isPrimary ? treatment(x) : x.relation === "split into" ? "split" : status(x.record.status),
@@ -233,7 +233,7 @@ const fmtSpecies = (s: ColSpecies) => `${s.name}${s.authorship ? ` ${s.authorshi
 /** match_reason of the primary row: how the name found its record. */
 function primaryReason(sel: Selection, sp: SpeciesInput, x: Selected): string {
   const exact = sameName(x.record.name, sp.name);
-  const stepRecords = sel.selected.filter((y) => y.basis !== "synonym");
+  const stepRecords = sel.selected.filter(fromSteps);
   const kind = sel.groups > 1 && !sel.doubts.includes("homonym") ? "homonym, author decides"
     : stepRecords.length > 1 ? "duplicate in CoL" : null;
   if (exact) return `exact, ${kind ?? "unique"}`;
@@ -242,6 +242,7 @@ function primaryReason(sel: Selection, sp: SpeciesInput, x: Selected): string {
 
 /** match_reason of a covered row: why the record is there. */
 function coveredReason(x: Selected, primary: ColRecord | null): string {
+  if (x.basis === "list") return "checklist subspecies, split";
   if (x.basis === "synonym") return { "is": "CoL duplicate, Red List synonym", "split into": "Red List synonym, split", "part of": "Red List synonym, filed elsewhere",
     "refused": "Red List synonym, assessed separately" }[x.relation];
   if (x.relation === "part of") return "name under another species";
@@ -270,6 +271,9 @@ function describe(x: Selected, sp: SpeciesInput, isPrimary: boolean): string {
     "part of": ` Counts only the records under ${r.name}, not the rest of ${s?.name ?? "that species"}.`,
     "refused": s && !sameName(s.name, sp.name) ? ` Counts nothing: ${s.name} is assessed separately, or isn't this species.` : " Counts nothing.",
   }[x.relation];
+  if (x.basis === "list") {
+    return `${x.list!.checklist} files ${x.list!.as} under ${sp.name}. CoL holds it as ${fmt(r)}${where} Counts every record of ${s?.name ?? r.name}.`;
+  }
   return `${isPrimary ? WHY[x.basis] : WHY[x.basis].replace("GBIF's matcher answered", "The matcher's answer")} ${fmt(r)}${where}${what}`;
 }
 
@@ -285,6 +289,8 @@ interface NoteRecord {
   id: string; name: string; authorship: string | null; status: string; species: string | null;
   /** counted: the record the link counts through; also: another CoL name whose records count too; not: named, not counted. */
   role: "counted" | "also" | "not";
+  /** For a record a checklist's name added: the name there and the checklist ("Corvus corone cornix in BirdLife's checklist"). */
+  listed_as?: string;
 }
 
 const DOUBT_SENTENCE: Record<string, (sp: SpeciesInput, sel: Selection) => string> = {
@@ -305,12 +311,15 @@ export function matchNote(sel: Selection, sp: SpeciesInput): { note: string; rec
     species: r.species?.name ?? null, role });
   const sentences: string[] = [];
   const records: NoteRecord[] = [];
-  for (const [i, x] of sel.selected.entries()) records.push(rec(x.record, x.relation === "refused" ? "not" : i === 0 ? "counted" : "also"));
+  for (const [i, x] of sel.selected.entries()) {
+    records.push({ ...rec(x.record, x.relation === "refused" ? "not" : i === 0 ? "counted" : "also"),
+      ...(x.list ? { listed_as: `${x.list.as} in ${x.list.checklist}` } : {}) });
+  }
   for (const r of candidatesNotTaken(sel, sp)) records.push(rec(r, "not"));
 
   for (const d of sel.doubts) sentences.push(DOUBT_SENTENCE[d](sp, sel));
   const first = sel.selected[0];
-  if (sentences.length === 0 && first && first.basis !== "synonym") {
+  if (sentences.length === 0 && first && fromSteps(first)) {
     if (!sameName(first.record.name, sp.name)) sentences.push(`CoL spells it ${first.record.name}, not ${sp.name}: the naming codes treat the two as one name.`);
     if (sel.groups > 1) sentences.push(`CoL has records named ${sp.name} under ${sel.groups} species; the Red List's citation, ${sp.authority}, settles which.`);
     if (first.relation === "is" && first.record.species && first.record.species.id !== first.record.id) {
