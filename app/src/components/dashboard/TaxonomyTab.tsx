@@ -252,7 +252,7 @@ function ListSection({ list, s, tax, syn, sources, listId, h, loading, open, onT
         ids={(tax?.list_related_ids ?? "").split(";").filter(Boolean)} />;
   return (
     <Section source={list.title} date={`${list.title}, released ${monthYear(list.issued)}`}
-      head={head} summary={synonyms && summaryOf([synonymCount(synonyms.length), sp?.notes && "notes"])} open={open} onToggle={onToggle}>
+      head={head} summary={synonyms === "failed" ? "couldn't load" : synonyms && summaryOf([synonymCount(synonyms.length), sp?.notes && "notes"])} open={open} onToggle={onToggle}>
       {/* Nothing to open where the list holds no species under the name ("Split into …"). */}
       {(!loading && nameOf) || sp?.notes ? <>
         {!loading && nameOf ? <SpeciesDetailLine name={nameOf} synonyms={synonyms} matched={matched} hideName h={h} /> : null}
