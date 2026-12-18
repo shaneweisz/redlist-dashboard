@@ -44,12 +44,11 @@ import { getTaxa } from "../../lib/taxa";
 import { NODE_INDEX, hasChildren, isSpecialistGroup } from "../../../src/lib/taxonomy-utils";
 import type { TaxonomyNode } from "../../../src/config/taxonomy-tree";
 import type { NodeSummary } from "../../../src/lib/data/species-store";
-import { COL_SPECIES_NAME_OVERRIDES } from "../../../src/config/col-described-overrides";
 import { DESCRIBED_LISTS } from "../../../src/config/described-lists";
 import { outdatedCutoffDate } from "../../../src/lib/outdated";
 import { canonicalClassColumnSql, canonicalOrderColumnSql, type NodeFilter } from "../../../src/lib/taxonomy-sql";
 import { DYNAMIC_DRILLDOWN_ROOTS, nextDynamicRank } from "../../../src/lib/dynamic-taxon";
-import { computeBreakdownEntry, type BreakdownQueryContext } from "../../../src/lib/data/col-breakdown";
+import type { BreakdownEntry } from "../../../src/lib/data/col-breakdown";
 import type { GbifGroupTotals, GbifRecordMode } from "../../../src/lib/gbif-records";
 import { realmStatsFromRow, realmStatsSql, realmAssessedByGroupSql, realmUnassessedByGroupSql, type RealmSummary } from "../../../src/lib/data/realm-stats";
 import { REALM_COVERAGE_CHECKED } from "../../../src/lib/realms";
@@ -284,34 +283,65 @@ function childSummary(node: TaxonomyNode, counts: NodeCounts): NodeSummary {
   };
 }
 
-/** The include field that enumerates a node's species: the tree sets at most one (taxonomy-tree.test.ts). */
-function primaryDimension(filter: NodeFilter): { field: keyof NodeFilter; names: string[] } | null {
-  if (filter.classNames?.length) return { field: "classNames", names: filter.classNames };
-  if (filter.orderNames?.length) return { field: "orderNames", names: filter.orderNames };
-  if (filter.families?.length) return { field: "families", names: filter.families };
-  if (filter.genera?.length) return { field: "genera", names: filter.genera };
-  if (filter.speciesNames?.length) return { field: "speciesNames", names: filter.speciesNames };
-  return null;
+/** The ranks a breakdown can be by, coarsest first, and the remit field that names each. */
+const BREAKDOWN_RANKS = [
+  { rank: "class", field: "classNames", sql: canonicalClassColumnSql("class_name") },
+  { rank: "order", field: "orderNames", sql: canonicalOrderColumnSql("order_name") },
+  { rank: "family", field: "families", sql: "lower(coalesce(family, ''))" },
+  { rank: "genus", field: "genera", sql: "lower(split_part(trim(scientific_name), ' ', 1))" },
+] as const;
+/** Does a rank split a node's species, or is nearly all of it one name (the fishes no group holds: 99% Actinopterygii)? Rows largest first. */
+function splits(rows: BreakdownEntry[]): boolean {
+  const size = (b: BreakdownEntry) => b.count + b.trueAssessed;
+  return rows.length > 1 && size(rows[0]) <= 0.9 * rows.reduce((t, b) => t + size(b), 0);
 }
 
+/** A breakdown keeps this many names; the rest are summed (Orchid SG has some 900 genera). */
+const BREAKDOWN_MAX_ROWS = 40;
+
 /**
- * Each child's CoL counts (described, and not linked to any assessment), and a
- * breakdown of them per name of its primary dimension (Pinniped SG: Otariidae,
- * Phocidae, Odobenidae), each the node's own filter narrowed to that one name,
- * so the entries sum to the node's count. A catch-all node defined only by
- * exclusions ("Other Mammals") gets one entry for its whole filter, so it too
- * has a species list.
+ * Each child's described and awaiting counts, and a breakdown of the species
+ * it holds (membership) by taxon: the names its species have at one rank,
+ * with how many are described, awaiting and assessed under each. Counted from
+ * the species themselves, not from the remit's rules, so the rows add up to
+ * the child's own counts whatever the rules name, and a catch-all or a whole
+ * group has a breakdown too.
+ *
+ * The rank is the one the remit names (Small Mammal SG: orders), class for a
+ * remit naming none, and from there the first that splits the species, no
+ * one name holding nine in ten (Cat SG names one family, so its breakdown is
+ * by genus).
+ * Assessed species are under the Red List's name, described ones under their
+ * list's, so a taxon the two file differently is two rows; classes and orders
+ * the two name differently are one, under the Red List's name
+ * (canonicalClassColumnSql, canonicalOrderColumnSql).
  */
 async function attachColCounts(
   conn: DuckDBConnection, summaries: Record<string, NodeSummary[]>,
   inputs: { assessed: string; species: string; link: string },
 ): Promise<void> {
-  const speciesGlob = `${inputs.species}/**/*.parquet`;
-  const ctx: BreakdownQueryContext = { conn, speciesGlob, assessedPath: inputs.assessed };
   const colCounts = new Map((await all(conn, `
     SELECT m.node_id, count(*) FILTER (s.described) AS col_described,
            count(*) FILTER (s.awaiting) AS col_ne
     FROM ${parquet(inputs.species)} s JOIN membership m ON m.row_key = s.row_key GROUP BY m.node_id`)).map((r) => [String(r.node_id), r]));
+  await conn.run(`CREATE OR REPLACE TEMP TABLE breakdown AS
+    ${BREAKDOWN_RANKS.map(({ rank, sql }) => `
+    SELECT node_id, ${lit(rank)} AS rank, name, sum(described)::INT AS described, sum(awaiting)::INT AS awaiting, sum(assessed)::INT AS assessed
+    FROM (
+      SELECT m.node_id, ${sql} AS name, count(*) FILTER (s.described) AS described, count(*) FILTER (s.awaiting) AS awaiting, 0 AS assessed
+      FROM ${parquet(inputs.species)} s JOIN membership m ON m.row_key = s.row_key GROUP BY ALL
+      UNION ALL
+      SELECT m.node_id, ${sql}, 0, 0, count(*)
+      FROM assessed a JOIN membership m ON m.sis_taxon_id = a.id GROUP BY ALL
+    ) GROUP BY ALL HAVING sum(described) + sum(awaiting) + sum(assessed) > 0`).join("\n    UNION ALL")}`);
+  const byNode = new Map<string, Map<string, BreakdownEntry[]>>();
+  for (const r of await all(conn, `SELECT * FROM breakdown ORDER BY node_id, rank, described + assessed DESC, name`)) {
+    const ranks = byNode.get(String(r.node_id)) ?? new Map<string, BreakdownEntry[]>();
+    byNode.set(String(r.node_id), ranks);
+    const rows = ranks.get(String(r.rank)) ?? [];
+    ranks.set(String(r.rank), rows);
+    rows.push({ name: String(r.name), count: Number(r.described), neCount: Number(r.awaiting), trueAssessed: Number(r.assessed) });
+  }
   for (const children of Object.values(summaries)) {
     for (const child of children) {
       const node = NODE_INDEX.get(child.id);
@@ -320,17 +350,25 @@ async function attachColCounts(
       child.colDescribed = Number(r?.col_described ?? 0);
       child.colNe = Number(r?.col_ne ?? 0);
 
-      const dim = COL_SPECIES_NAME_OVERRIDES[node.id] ? null : primaryDimension(node.filter);
-      const f = node.filter;
-      const exclusionsOnly = !dim && Boolean(f.excludeOrders?.length || f.excludeClasses?.length || f.excludeFamilies?.length
-        || f.excludeGenera?.length || f.excludeSpeciesNames?.length);
-      if (!dim && !exclusionsOnly) continue;
-      const breakdown = [];
-      for (const name of dim ? dim.names : [node.name]) {
-        const narrowed: NodeFilter = dim ? { ...f, [dim.field]: [name] } : f;
-        breakdown.push(await computeBreakdownEntry(ctx, name, narrowed, node.id));
+      const ranks = byNode.get(child.id);
+      if (!ranks) continue;
+      const f: NodeFilter = node.filter;
+      const named = BREAKDOWN_RANKS.findIndex((b) => f[b.field]?.length);
+      // A remit of species names starts at their genera.
+      const start = named >= 0 ? named : f.speciesNames?.length ? BREAKDOWN_RANKS.length - 1 : 0;
+      const at = BREAKDOWN_RANKS.slice(start).find((b) => splits(ranks.get(b.rank) ?? [])) ?? BREAKDOWN_RANKS[BREAKDOWN_RANKS.length - 1];
+      const rows = ranks.get(at.rank) ?? [];
+      child.colBreakdownRank = at.rank;
+      child.colBreakdown = rows.slice(0, BREAKDOWN_MAX_ROWS);
+      const rest = rows.slice(BREAKDOWN_MAX_ROWS);
+      if (rest.length) {
+        child.colBreakdownRest = {
+          names: rest.length,
+          count: rest.reduce((t, b) => t + b.count, 0),
+          neCount: rest.reduce((t, b) => t + b.neCount, 0),
+          trueAssessed: rest.reduce((t, b) => t + b.trueAssessed, 0),
+        };
       }
-      child.colBreakdown = breakdown;
     }
   }
 }

@@ -4,7 +4,7 @@ import { usePrefetchViews } from "@/hooks/dashboard/usePrefetchViews";
 import { PANES_QUERY } from "@/lib/dashboard/panes";
 import { getViewRootForNode } from "@/lib/taxonomy-utils";
 import { withRegion } from "@/lib/region-scope";
-import { parseParams } from "@/lib/filter-params";
+import { parseParams, type BreakdownParam } from "@/lib/filter-params";
 import { REALMS } from "@/lib/realms";
 import { realmPercentShownFor } from "@/lib/realm-percent";
 import React, { useState, useEffect, useRef, useMemo, useCallback, useSyncExternalStore } from "react";
@@ -202,6 +202,8 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
   // A match selection to apply once the view has switched (switchViewWithMatch):
   // set before the switch, the reset below would clear it.
   const matchAfterSwitchRef = useRef<Set<string> | null>(null);
+  // Likewise a breakdown row (switchViewWithBreakdown).
+  const breakdownAfterSwitchRef = useRef<BreakdownParam | null>(null);
   useEffect(() => {
     if (prevViewModeRef.current === viewMode) return;
     prevViewModeRef.current = viewMode;
@@ -215,14 +217,25 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
       matchAfterSwitchRef.current = null;
       setMatch(keys);
     }
+    if (breakdownAfterSwitchRef.current) {
+      const bd = breakdownAfterSwitchRef.current;
+      breakdownAfterSwitchRef.current = null;
+      setBreakdownFilter(bd);
+    }
     setExpandedThreat(new Set());
     setExpandedCriteria(new Set());
     setExpandedHabitat(new Set());
-  }, [viewMode, resetFiltersForViewSwitch, setMatch]);
+  }, [viewMode, resetFiltersForViewSwitch, setMatch, setBreakdownFilter]);
   // The other view, filtered to these match keys (the # Described panel's rows).
   const switchViewWithMatch = useCallback((mode: "reassessments" | "new-assessments", keys: Set<string>) => {
     if (!onViewModeChange) return;
     matchAfterSwitchRef.current = keys;
+    onViewModeChange(mode);
+  }, [onViewModeChange]);
+  // The other view, narrowed to one row of the Remit panel's table.
+  const switchViewWithBreakdown = useCallback((mode: "reassessments" | "new-assessments", bd: BreakdownParam) => {
+    if (!onViewModeChange) return;
+    breakdownAfterSwitchRef.current = bd;
     onViewModeChange(mode);
   }, [onViewModeChange]);
 
@@ -626,7 +639,7 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
 
   return {
     panesActive, panesSingle, placeCountries, placeRealms, realmAwaiting, goToCountries, goToRealms, leaveRealm, changeRealms, leavePlace, changePlace, originLayout, toggleSubgroup, clearAllFilters,
-    viewMode, onViewModeChange, switchViewWithMatch, isNewAssessments, selectedRow, setSelectedRow, neNoteOpen, setNeNoteOpen,
+    viewMode, onViewModeChange, switchViewWithMatch, switchViewWithBreakdown, isNewAssessments, selectedRow, setSelectedRow, neNoteOpen, setNeNoteOpen,
     neNoteRef, taxonRank, dataAsOf, layoutMode, setLayoutMode, navigateToTaxonSubgroup, openRealmTaxon,
     exitLayoutModeForTaxon, returnToLayoutMode, enterCountryDrilldown, selectedTaxa, setSelectedTaxa,
     selectedSubgroups, setSelectedSubgroups, selectedCategories, setSelectedCategories, selectedYearRanges,

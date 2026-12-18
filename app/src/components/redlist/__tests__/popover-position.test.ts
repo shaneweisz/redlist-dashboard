@@ -1,35 +1,9 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { PANEL_WIDTH, POPOVER_MAX_WIDTH, computePanelPos, computePopoverPos, computePopoverPosAbove } from "../popover-position";
+import { POPOVER_MAX_WIDTH, computePopoverPos, computePopoverPosAbove } from "../popover-position";
 
 // The suite runs in node: stand up the two viewport numbers these read.
 const viewport = (innerWidth: number, innerHeight: number) => vi.stubGlobal("window", { innerWidth, innerHeight });
 afterEach(() => vi.unstubAllGlobals());
-
-describe("computePanelPos", () => {
-  it("opens to the right of the popup when there is room", () => {
-    viewport(1600, 900);
-    expect(computePanelPos({ top: 100, left: 300, right: 900 })).toEqual({ top: 100, left: 908, maxHeight: 630 });
-  });
-
-  it("opens to its left when the right is too narrow", () => {
-    viewport(1200, 900);
-    expect(computePanelPos({ top: 100, left: 600, right: 1100 })).toEqual({ top: 100, left: 600 - PANEL_WIDTH - 8, maxHeight: 630 });
-  });
-
-  it("drops below the popup, inside the viewport, when neither side fits", () => {
-    viewport(600, 900);
-    const pos = computePanelPos({ top: 100, left: 300, right: 580 });
-    expect(pos.top).toBe(320);
-    expect(pos.left).toBe(600 - PANEL_WIDTH - 8);
-    expect(pos.left + PANEL_WIDTH).toBeLessThanOrEqual(600);
-  });
-
-  it("never lets the panel run off the bottom, and never shrinks it to nothing", () => {
-    viewport(1600, 900);
-    expect(computePanelPos({ top: 700, left: 300, right: 900 }).maxHeight).toBe(900 - 700 - 8);
-    expect(computePanelPos({ top: 880, left: 300, right: 900 }).maxHeight).toBe(100);
-  });
-});
 
 describe("computePopoverPos", () => {
   it("opens below the button, anchored by its right edge", () => {

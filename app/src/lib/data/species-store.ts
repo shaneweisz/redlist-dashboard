@@ -471,13 +471,16 @@ export interface NodeSummary {
    * its assessed species there plus realmNe, what the % is counted against.
    */
   realmDescribed?: number;
-  // Per-name breakdown of colDescribed/colNe, for every name in the node's primary
-  // include dimension (e.g. Pinniped SG's families [otariidae, phocidae, odobenidae],
-  // or a single-name dimension like Primate SG's [primates]) — each entry's count/
-  // neCount use the same filter (including excludes) narrowed to that one name, so
-  // they sum to colDescribed/colNe exactly. trueAssessed is IUCN's own assessed count
-  // for that one name (matched via assessed.parquet's own class/order/family fields,
-  // not CoL's). Undefined
-  // when the CoL artifacts weren't present at build time.
+  /**
+   * The species the node holds, by taxon: the names they have at
+   * colBreakdownRank, largest first, each with its described (count), awaiting
+   * (neCount) and assessed (trueAssessed) species. Counted from the species
+   * (summaries.ts's attachColCounts), so with colBreakdownRest, the names past
+   * the ones kept, they add up to colDescribed, colNe and totalAssessed.
+   * Assessed species are under the Red List's name and described ones under
+   * their list's.
+   */
   colBreakdown?: BreakdownEntry[];
+  colBreakdownRank?: "class" | "order" | "family" | "genus";
+  colBreakdownRest?: { names: number; count: number; neCount: number; trueAssessed: number };
 }

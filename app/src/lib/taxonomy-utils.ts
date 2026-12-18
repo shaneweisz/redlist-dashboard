@@ -608,33 +608,6 @@ function colHref(rank: FilterRank, colId: string): string {
   return `${COL_SOURCE_URL}data/search?TAXON_ID=${colId}&extinct=0&extinct=_NULL&rank=species&status=accepted`;
 }
 
-// Which of a filter's include fields enumerates this node's species (its "primary
-// dimension") — the tree never sets more than one at a time (verified by
-// taxonomy-tree.test.ts), so the first non-empty one is unambiguous. Mirrors
-// primaryDimension() in scripts/sync/precomputed/summaries.ts, which decides the same thing
-// server-side to compute NodeSummary.colBreakdown.
-export function primaryFilterRank(filter: SpeciesFilter): { rank: FilterRank; label: string } | null {
-  if (filter.classNames?.length) return { rank: "class", label: "Class" };
-  if (filter.orderNames?.length) return { rank: "order", label: "Order" };
-  if (filter.families?.length) return { rank: "family", label: "Family" };
-  if (filter.genera?.length) return { rank: "genus", label: "Genus" };
-  if (filter.speciesNames?.length) return { rank: "species", label: "Species" };
-  // Catch-all/remainder node (excludeOrders/excludeClasses/excludeFamilies/
-  // excludeGenera/excludeSpeciesNames only, no positive dimension) — mirrors
-  // isExcludeOnlyCatchAll in scripts/sync/precomputed/summaries.ts, which computes exactly
-  // one colBreakdown bucket (keyed by the node's own name) for these nodes.
-  if (
-    filter.excludeOrders?.length ||
-    filter.excludeClasses?.length ||
-    filter.excludeFamilies?.length ||
-    filter.excludeGenera?.length ||
-    filter.excludeSpeciesNames?.length
-  ) {
-    return { rank: "remainder", label: "Group" };
-  }
-  return null;
-}
-
 /** Display text for one breakdown row's name (binomial capitalization for species). */
 export function breakdownDisplayName(rank: FilterRank, name: string): string {
   return rank === "species" ? capitalizeSpeciesName(name) : capitalize(name);
@@ -683,20 +656,6 @@ export function graNameNote(rank: FilterRank, name: string): string | undefined 
   return eq.relation === "within" ? `part of ${eq.graName} in the GRA list` : `${eq.graName} in the GRA list`;
 }
 
-/** The names as the GRA list would give them, for text addressed to a GRA
- *  reader: a variant spelling becomes the GRA's, and a family the GRA folds
- *  into another (or a spelling of one already listed) drops out. */
-export function graDisplayNames(rank: FilterRank, names: string[], display: (n: string) => string): string[] {
-  const out: string[] = [];
-  for (const n of names) {
-    const eq = GRA_NAME_EQUIVALENTS[`${rank}:${n.toLowerCase()}`];
-    if (eq?.relation === "within") continue;
-    const shown = eq ? eq.graName : display(n);
-    if (!out.some((o) => o.toLowerCase() === shown.toLowerCase())) out.push(shown);
-  }
-  return out;
-}
-
 /** A name's segments: linked as is, or plain with its CoL name linked in
  *  brackets; then, for a name the GRA list writes differently, its GRA name. */
 function nameSegments(rank: FilterRank, display: string, name: string, liveColIds?: Record<string, string>): DescribeFilterSegment[] {
@@ -716,52 +675,31 @@ export function breakdownHref(rank: FilterRank, name: string, liveColIds?: Recor
 }
 
 /**
- * Does a species row belong to one specific name within a filter rank — e.g. rank
- * "order", name "rodentia"? Used to narrow a node's species list down to a single
- * breakdown row (RedListView's `bd=` URL param, set when a described-species popover
- * breakdown row is clicked — see TaxaSummary.tsx's BreakdownList). Mirrors the same
- * order/class_name fallback and class/order aliases matchesFilter() uses.
- *
- * `nodeId` is optional but should be passed whenever the caller has it: a species
- * pulled into the node via extraSpeciesNames (e.g. Antelope SG's Pronghorn, not
- * Bovidae) would otherwise never match ANY breakdown name for that node — the
- * node's whole primary dimension is "Family: Bovidae", so a strict rank/name check
- * would silently drop it from the narrowed species list even though it's correctly
- * counted in the node's total (the exact "count vs. displayed list disagree" bug
- * class this file's COL_EXCLUDE_ALL_NODES check exists to prevent elsewhere).
+ * Is a species row under this name at this rank: "order", "rodentia"? Narrows
+ * a group's species list to one row of its breakdown (the `bd=` URL param, set
+ * by the Remit panel's table). By the row's own name and nothing else, as the
+ * breakdown is counted (summaries.ts's attachColCounts), so each species is
+ * in exactly one row: a class or order with the names CoL also gives it.
  */
 export function matchesBreakdownName(
   row: { class_name: string | null; order_name: string | null; family?: string | null; scientific_name?: string | null },
   rank: FilterRank,
   name: string,
-  nodeId?: string,
 ): boolean {
-  if (nodeId) {
-    const extra = findNode(nodeId)?.filter.extraSpeciesNames;
-    if (extra?.length && extra.includes((row.scientific_name ?? "").trim().toLowerCase())) return true;
-  }
   const n = name.toLowerCase();
   switch (rank) {
-    // Through the class and order aliases, as the counts the breakdown shows are
-    // (filterToSql): a Pinales row holds CoL's Cupressales species too.
     case "class":
       return expandClasses([n]).some((c) => c.toLowerCase() === (row.class_name ?? "").toLowerCase());
-    case "order": {
-      const ord = (row.order_name ?? "").toLowerCase();
-      const cls = (row.class_name ?? "").toLowerCase();
-      return expandOrders([n]).some((o) => o.toLowerCase() === ord) || (ord === "" && cls === n);
-    }
+    case "order":
+      return expandOrders([n]).some((o) => o.toLowerCase() === (row.order_name ?? "").toLowerCase());
     case "family":
       return (row.family ?? "").toLowerCase() === n;
     case "genus":
-      return ((row.scientific_name ?? "").trim().split(/\s+/)[0] ?? "").toLowerCase() === n;
+      return ((row.scientific_name ?? "").trim().split(" ")[0] ?? "").toLowerCase() === n;
     case "species":
       return (row.scientific_name ?? "").trim().toLowerCase() === n;
     case "remainder":
-      // A remainder bucket represents the WHOLE node's filter, not one narrower
-      // name within it — speciesMatchesNode (checked alongside this, see
-      // SpeciesListPanel) already fully qualifies membership, so no further
-      // narrowing is meaningful here.
+      // Only in links made when a catch-all's breakdown was one row for all of it.
       return true;
   }
 }
