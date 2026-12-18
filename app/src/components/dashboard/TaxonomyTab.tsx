@@ -590,9 +590,9 @@ const MUTED = "text-zinc-500 dark:text-zinc-400";
 const SUB = "text-xs text-zinc-500 dark:text-zinc-400 mb-0.5";
 
 /** A CoL record in the release the sync linked against (ChecklistBank), so the page is the one the count was made from. */
-const cbl = (id: string, label: React.ReactNode) =>
+const cbl = (id: string, label: React.ReactNode, why?: string | null) =>
   <a className={LINK} href={checklistBankUrl(COL_RELEASE.key, id)} target="_blank" rel="noopener noreferrer"
-    title={`This record in ${COL_RELEASE.alias}, the release the count was made from`}>{label}</a>;
+    title={`${why ? `${why}. ` : ""}This record in ${COL_RELEASE.alias}, the release the count was made from`}>{label}</a>;
 
 /** The Red List's taxonomic notes, in full when short; a long one's first lines, and More. */
 function Notes({ text }: { text: React.ReactNode }) {
@@ -617,7 +617,7 @@ function Notes({ text }: { text: React.ReactNode }) {
 
 /** A record's name and authorship, linked to its ChecklistBank page, lighting up with the same name elsewhere. */
 function RecordName({ r, h }: { r: NoteRecord; h: Hover }) {
-  return <span {...hoverProps(h, r.name)}>{cbl(r.id, <i>{r.name}</i>)}</span>;
+  return <span {...hoverProps(h, r.name)}>{cbl(r.id, <i>{r.name}</i>, r.listed_as)}</span>;
 }
 
 /** The header of a table of CoL records: name, authority, and records where they're counted. */

@@ -3,29 +3,58 @@
  * runs every species: selectAll(). `npm run sync:select` prints the result.
  *
  * Read from the build: sources/assessments.parquet (is_latest), sources/taxa.parquet,
- * sources/occurrences.parquet and link/matches.parquet.
+ * sources/occurrences.parquet and link/matches.parquet; and, for a group whose
+ * list has one, its checklist's names (inputs/birdlife.ts).
  */
 
 import * as path from "path";
 import { type DuckDBConnection } from "@duckdb/node-api";
-import { openDuckDB, rows, writeTable } from "../sql";
+import { lit, openDuckDB, rows, writeTable } from "../sql";
 import { tables, parquet, BUILD_DIR } from "../paths";
+import { ensureBirdlifeInputs } from "../inputs/birdlife";
 import { orthographicKey, sameNameKey } from "./name-rules";
-import { selectEvery, type ColRecord, type ColSpecies, type Release, type Selection, type SpeciesInput } from "./select";
+import { selectEvery, type ColRecord, type ColSpecies, type Release, type Selection, type SpeciesInput, type Synonym } from "./select";
 
 /** taxa's status and rank in the matcher's forms (synonym → SYNONYM, provisionally accepted → PROVISIONALLY_ACCEPTED). */
 export const matcherForm = (s: string | null) => (s ?? "").toUpperCase().replace(/ /g, "_");
 
 interface TaxaRow { col_id: string; scientific_name: string; authorship: string | null; rank: string; status: string;
-  sp_id: string | null; sp_name: string | null; sp_authorship: string | null; sp_class: string | null; sp_kingdom: string | null; sp_phylum: string | null }
+  sp_id: string | null; sp_name: string | null; sp_authorship: string | null; sp_class: string | null; sp_kingdom: string | null; sp_phylum: string | null; sp_family: string | null }
 
 const TAXA_COLUMNS = `t.col_id, t.scientific_name, t.authorship, t.rank, t.status,
-  s.col_id AS sp_id, s.scientific_name AS sp_name, s.authorship AS sp_authorship, s.class_name AS sp_class, s.kingdom AS sp_kingdom, s.phylum AS sp_phylum`;
+  s.col_id AS sp_id, s.scientific_name AS sp_name, s.authorship AS sp_authorship, s.class_name AS sp_class, s.kingdom AS sp_kingdom, s.phylum AS sp_phylum, s.family AS sp_family`;
 
 const toRecord = (t: TaxaRow, classification: number | null = null): ColRecord => ({
   id: t.col_id, name: t.scientific_name, authorship: t.authorship, rank: matcherForm(t.rank), status: matcherForm(t.status), classification,
-  species: t.sp_id ? { id: t.sp_id, name: t.sp_name!, authorship: t.sp_authorship, class: t.sp_class, kingdom: t.sp_kingdom, phylum: t.sp_phylum } as ColSpecies : null,
+  species: t.sp_id ? { id: t.sp_id, name: t.sp_name!, authorship: t.sp_authorship, class: t.sp_class, kingdom: t.sp_kingdom, phylum: t.sp_phylum, family: t.sp_family } as ColSpecies : null,
 });
+
+/** A checklist's names, by the Red List's species id: a table of sis_taxon_id, name, kind, family (inputs/birdlife.ts). */
+export interface ChecklistNames { name: string; names: string }
+
+/**
+ * The names a checklist files under each species, as Synonyms: a subspecies
+ * as the species it would be (Corvus corone cornix → Corvus cornix), a synonym
+ * as written. Left out: the species' own name, and a name two species yield.
+ */
+export function checklistSynonyms(checklist: string, rows: { sis: number; name: string; kind: string; family?: string | null }[], nameOf: Map<number, string>): Map<number, Synonym[]> {
+  const found = new Map<string, { sis: Set<number>; name: string; as: string; kind: "subspecies" | "synonym"; family: string | null }>();
+  for (const r of rows) {
+    if (r.kind === "species") continue;
+    const p = r.name.trim().split(/\s+/);
+    const name = p.length === 3 ? `${p[0]} ${p[2]}` : p.length === 2 ? p.join(" ") : null;
+    if (!name || sameNameKey(name) === sameNameKey(nameOf.get(r.sis) ?? "")) continue;
+    const k = sameNameKey(name);
+    (found.get(k) ?? found.set(k, { sis: new Set(), name, as: r.name.trim(), kind: r.kind === "synonym" ? "synonym" : "subspecies", family: r.family || null }).get(k)!).sis.add(r.sis);
+  }
+  const out = new Map<number, Synonym[]>();
+  for (const f of found.values()) {
+    if (f.sis.size !== 1) continue;
+    const [sis] = f.sis;
+    (out.get(sis) ?? out.set(sis, []).get(sis)!).push({ name: f.name, authors: [], list: { checklist, as: f.as, kind: f.kind, family: f.family } });
+  }
+  return out;
+}
 
 export interface Inputs {
   species: SpeciesInput[];
@@ -33,7 +62,7 @@ export interface Inputs {
 }
 
 /** Everything select() reads, from the build's tables. */
-export async function loadInputs(t = tables(), conn?: DuckDBConnection): Promise<Inputs> {
+export async function loadInputs(t = tables(), conn?: DuckDBConnection, checklist?: ChecklistNames | null): Promise<Inputs> {
   conn ??= await openDuckDB();
   const taxa = parquet(t.taxa);
 
@@ -56,7 +85,12 @@ export async function loadInputs(t = tables(), conn?: DuckDBConnection): Promise
     .map((r) => [r.col_id, r]));
 
   // CoL records with a synonym's name: the same name, or orthographicallySame.
-  const parsed = species.map((s) => ({ ...s, synonyms: (JSON.parse(s.synonyms ?? "[]") as { name: string; authors?: string[] | null }[]) }));
+  const listed = checklist ? checklistSynonyms(checklist.name, await rows<{ sis: number; name: string; kind: string; family: string | null }>(conn,
+    `SELECT sis_taxon_id::INTEGER AS sis, name, kind, family FROM read_csv(${lit(checklist.names)}, delim = '\t', header = true, quote = '', all_varchar = true)`),
+    new Map(species.map((s) => [s.sis, s.name]))) : new Map<number, Synonym[]>();
+  // The checklist's names first, then the Red List's synonyms.
+  const parsed = species.map((s) => ({ ...s, synonyms: [...(listed.get(s.sis) ?? []),
+    ...(JSON.parse(s.synonyms ?? "[]") as { name: string; authors?: string[] | null; list?: Synonym["list"] }[])] }));
   const wanted = new Set<string>(), wantedKeys = new Set<string>();
   const want = (n: string) => { wanted.add(sameNameKey(n)); const k = orthographicKey(n); if (k) wantedKeys.add(k); };
   for (const s of parsed) for (const y of s.synonyms) want(y.name);
@@ -115,7 +149,8 @@ export async function loadInputs(t = tables(), conn?: DuckDBConnection): Promise
     const alternatives = m?.alternatives ? (JSON.parse(m.alternatives) as Said[]) : [];
     return {
       sis: s.sis, name: s.name, authority: s.authority, kingdom: s.kingdom, phylum: s.phylum,
-      synonyms: s.synonyms.map((y) => ({ name: y.name, authors: [...new Set((y.authors ?? []).map((a) => a.replace(/\s+/g, " ").trim()).filter(Boolean))] })),
+      synonyms: s.synonyms.map((y) => ({ name: y.name, authors: [...new Set((y.authors ?? []).map((a) => a.replace(/\s+/g, " ").trim()).filter(Boolean))],
+        ...(y.list ? { list: y.list } : {}) })),
       match: m ? {
         matchType: m.match_type, answerName: m.matcher_name,
         answer: m.matcher_col_id ? rec({ col_id: m.matcher_col_id, name: m.matcher_name, authorship: m.matcher_authorship, rank: m.matcher_rank,
@@ -138,7 +173,7 @@ export async function loadInputs(t = tables(), conn?: DuckDBConnection): Promise
 
 /** Every species' selection, from the build in `buildDir`. */
 export async function selectAll(buildDir = BUILD_DIR): Promise<{ selections: Selection[]; inputs: Inputs }> {
-  const inputs = await loadInputs(tables(buildDir));
+  const inputs = await loadInputs(tables(buildDir), undefined, await ensureBirdlifeInputs());
   return { selections: selectEvery(inputs.species, inputs.release), inputs };
 }
 

@@ -279,6 +279,23 @@ describe("the Red List's own list (birds)", () => {
     expect(matches.get(9)).toMatchObject({ list: "redlist", list_id: "9", list_name: "Strix aluco", list_match: "is" });
     expect(summary.redlist).toEqual({ birds: 1 });
   });
+
+  it("stops when the checklist isn't this Red List's: a species it lacks, has extra, or names otherwise", async () => {
+    const run = (species: string) => {
+      const names = path.join(tmp, "names.tsv");
+      fs.writeFileSync(names, `sis_taxon_id\tname\tkind\tfamily\n${species}9\tStrix aluco sylvatica\tsubspecies\tStrigidae\n`);
+      return buildListSpecies(
+        { mdd: null, checklist: { name: "BirdLife's checklist", names }, assessments: path.join(tmp, "assessments.parquet"),
+          taxa: path.join(tmp, "taxa.parquet"), link: path.join(tmp, "link.parquet") },
+        { listSpecies: path.join(tmp, "out2", "list_species.parquet"), listMatches: path.join(tmp, "out2", "list_matches.parquet"),
+          listSynonyms: path.join(tmp, "out2", "list_synonyms.parquet"), describedLists: path.join(tmp, "out2", "described_lists.parquet"),
+          review: path.join(tmp, "out2", "review.tsv") });
+    };
+    await expect(run("9\tStrix aluco\tspecies\tStrigidae\n")).resolves.toBeTruthy();
+    await expect(run("")).rejects.toThrow(/isn't this Red List's: 1 species differ \(9: Strix aluco \/ not in the checklist\)/);
+    await expect(run("9\tStrix aluco\tspecies\tStrigidae\n8\tStrix nova\tspecies\tStrigidae\n")).rejects.toThrow(/8: not assessed \/ Strix nova/);
+    await expect(run("9\tSyrnium aluco\tspecies\tStrigidae\n")).rejects.toThrow(/9: Strix aluco \/ Syrnium aluco/);
+  });
 });
 
 describe("authorKey", () => {
