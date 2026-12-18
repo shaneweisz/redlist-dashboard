@@ -64,6 +64,13 @@ beforeAll(async () => {
     // A homotypic synonym: the same plant under another genus.
     name(23, "Species", "Synonym", "Ericaceae", "Ledum novum", "L.", 24, "", "T"),
     name(24, "Species", "Accepted", "Ericaceae", "Rhododendron novum", "(L.) Harmaja", 24),
+    // CoL species WCVP files under another species: a synonym by CoL's authors, one by others, and one of an assessed species.
+    name(25, "Species", "Accepted", "Asteraceae", "Taraxacum campylodes", "G.E.Haglund", 25),
+    name(26, "Species", "Synonym", "Asteraceae", "Taraxacum officinale", "F.H.Wigg.", 25),
+    name(27, "Species", "Synonym", "Asteraceae", "Taraxacum vulgare", "Schrank", 25),
+    name(28, "Species", "Synonym", "Fagaceae", "Quercus pedunculata", "Ehrh.", 1),
+    name(29, "Subspecies", "Accepted", "Asteraceae", "Taraxacum campylodes", "(Dahlst.) Soó", 29),
+    name(30, "Species", "Synonym", "Asteraceae", "Taraxacum minus", "Dahlst.", 29),
     // A family CoL doesn't have: placed by its genus.
     name(22, "Species", "Accepted", "Cochlospermaceae", "Cochlospermum vitifolium", "(Willd.) Spreng.", 22),
   ].join("\n") + "\n");
@@ -92,13 +99,14 @@ beforeAll(async () => {
       (11, 'Ledum novum', 'L.', 'ERICACEAE', [])
     ) t(sis, name, auth, fam, syn)`, "assessments.parquet");
   await copy(`SELECT col_id, name AS scientific_name, 'species' AS rank, 'accepted' AS status, 'flowering_plants' AS taxon_group,
-      NULL::VARCHAR AS authorship, NULL::INTEGER AS described_year, 'terrestrial' AS systems, fam AS family, split_part(name, ' ', 1) AS genus,
+      CASE col_id WHEN 'C26' THEN 'F.H.Wigg.' WHEN 'C27' THEN 'Lam.' WHEN 'C28' THEN 'Ehrh.' WHEN 'C30' THEN 'Dahlst.' END AS authorship, NULL::INTEGER AS described_year, 'terrestrial' AS systems, fam AS family, split_part(name, ' ', 1) AS genus,
       'Plantae' AS kingdom, 'Tracheophyta' AS phylum, 'Magnoliopsida' AS class_name, ord AS order_name
     FROM (VALUES ('C1', 'Quercus robur', 'Fagaceae', 'Fagales'), ('C3', 'Ilex malayana', 'Aquifoliaceae', 'Aquifoliales'), ('C5', 'Ilex latifolia', 'Aquifoliaceae', 'Aquifoliales'),
       ('C7', 'Acaciella angustissima', 'Fabaceae', 'Fabales'), ('C9', 'Acacia pilosa', 'Fabaceae', 'Fabales'), ('C10', 'Sambucus nigra', 'Viburnaceae', 'Dipsacales'),
       ('C12', 'Turpinia montana', 'Staphyleaceae', 'Crossosomatales'), ('C15', 'Poa alpina', 'Poaceae', 'Poales'), ('C17', 'Parartocarpus venenosa', 'Moraceae', 'Rosales'),
       ('C19', 'Carex nova', 'Cyperaceae', 'Poales'), ('C20', 'Aster oldname', 'Asteraceae', 'Asterales'), ('C22', 'Cochlospermum regium', 'Bixaceae', 'Malvales'),
-      ('C24', 'Rhododendron novum', 'Ericaceae', 'Ericales'), ('C99', 'Mentha piperita', 'Lamiaceae', 'Lamiales')) t(col_id, name, fam, ord)`, "taxa.parquet");
+      ('C24', 'Rhododendron novum', 'Ericaceae', 'Ericales'), ('C25', 'Taraxacum campylodes', 'Asteraceae', 'Asterales'), ('C26', 'Taraxacum officinale', 'Asteraceae', 'Asterales'),
+      ('C27', 'Taraxacum vulgare', 'Asteraceae', 'Asterales'), ('C28', 'Quercus pedunculata', 'Fagaceae', 'Fagales'), ('C30', 'Taraxacum minus', 'Asteraceae', 'Asterales'), ('C99', 'Mentha piperita', 'Lamiaceae', 'Lamiales')) t(col_id, name, fam, ord)`, "taxa.parquet");
   await copy(`SELECT 1::BIGINT AS sis_taxon_id, 'primary' AS role, 'is' AS relation, 'C1' AS col_species_id`, "link.parquet");
 
   const out = (f: string) => path.join(tmp, "out", f);
@@ -119,7 +127,7 @@ afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }));
 describe("WCVP's species", () => {
   it("are its accepted species, hybrids left out, keyed by POWO id", () => {
     expect([...rows.keys()].sort()).toEqual(["Acacia pilosa", "Acaciella angustissima", "Aster awaiting", "Carex nova", "Cochlospermum vitifolium", "Ilex latifolia",
-      "Ilex malayana", "Parartocarpus venenosus", "Poa alpina", "Quercus robur", "Rhododendron novum", "Sambucus nigra", "Turpinia montana"]);
+      "Ilex malayana", "Parartocarpus venenosus", "Poa alpina", "Quercus robur", "Rhododendron novum", "Sambucus nigra", "Taraxacum campylodes", "Turpinia montana"]);
     expect(rows.get("Quercus robur")).toMatchObject({ list: "wcvp", list_id: "p1", row_key: "col-C1", col_match: "same name", authorship: "L.", described_year: 1900,
       family: "fagaceae", genus: "quercus", described: true, extinct: false, systems: "terrestrial" });
   });
@@ -133,6 +141,12 @@ describe("WCVP's species", () => {
     expect(rows.get("Parartocarpus venenosus")).toMatchObject({ col_id: "C17", col_match: "spelling variant" });
     expect(rows.get("Aster awaiting")).toMatchObject({ col_id: "C20", col_match: "list synonym", row_key: "col-C20" });
     expect(rows.get("Cochlospermum vitifolium")).toMatchObject({ col_id: null, col_match: null, row_key: "wcvp-p22" });
+  });
+
+  it("name the other CoL species WCVP files under a species awaiting assessment, by CoL's authors, a subspecies' synonym too; none for an assessed species", () => {
+    expect(rows.get("Taraxacum campylodes")).toMatchObject({ col_id: "C25", also_col_ids: "C26;C30" });
+    expect(rows.get("Quercus robur")!.also_col_ids).toBeNull();
+    expect(rows.get("Aster awaiting")!.also_col_ids).toBeNull();
   });
 
   it("list every other species-rank name WCVP leads to them from", () => {
@@ -167,7 +181,7 @@ describe("Red List → WCVP", () => {
   });
 
   it("counts each species once, however many assessments match it, and the one matched against other authors", () => {
-    expect(summary.wcvp).toMatchObject({ species: 13, described: 13, assessed: 6, otherAuthors: 1 });
+    expect(summary.wcvp).toMatchObject({ species: 14, described: 14, assessed: 6, otherAuthors: 1 });
   });
 });
 

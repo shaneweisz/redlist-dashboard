@@ -1185,7 +1185,7 @@ export default function OccurrenceMapRow({
     setWcvpPowoId(null);
     setWcvpName(null);
     // An assessed species by its assessment's match to WCVP, one awaiting assessment by its name there.
-    fetch(`/api/wcvp-native-range?${sisTaxonId ? `sis=${sisTaxonId}` : `name=${encodeURIComponent(scientificName)}`}`)
+    fetch(`/api/wcvp-native-range?${sisTaxonId ? `sis=${sisTaxonId}&` : ""}name=${encodeURIComponent(scientificName)}`)
       .then((res) => {
         if (!res.ok) throw new Error(`wcvp-native-range HTTP ${res.status}`);
         return res.json();

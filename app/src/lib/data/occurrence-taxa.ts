@@ -67,7 +67,15 @@ export async function loadOccurrenceTaxa(gbifSpeciesKey: string): Promise<Occurr
     `SELECT id FROM read_parquet('${parquetUri("assessed.parquet")}') WHERE gbif_species_key = $key LIMIT 1`,
     { key: gbifSpeciesKey },
   )).getRowObjects()[0]?.id;
-  if (sis == null) return taxaFromLinkRows(gbifSpeciesKey, []);
+  if (sis == null) {
+    // A species awaiting assessment counts its own key, and the other CoL
+    // species its list files under it (lists/ne's match_records), if any.
+    const ne = (await conn.runAndReadAll(
+      `SELECT * FROM read_parquet('${parquetUri("ne.parquet")}') WHERE col_id = $key LIMIT 1`, { key: gbifSpeciesKey },
+    )).getRowObjects()[0];
+    const records: { id: string }[] = ne?.match_records ? JSON.parse(String(ne.match_records)) : [];
+    return taxaFromLinkRows(gbifSpeciesKey, records.map((r) => ({ relation: r.id === gbifSpeciesKey ? "is" as const : "split into" as const, col_species_id: r.id, col_taxon_id: r.id })));
+  }
   const [rows, splits] = await Promise.all([
     conn.runAndReadAll(`
       SELECT relation, col_species_id, col_taxon_id

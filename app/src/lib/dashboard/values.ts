@@ -298,7 +298,7 @@ export function neCountNote(taxonGroups: readonly string[], realm = false): stri
     const l = lists[0];
     if (l.kind === "redlist") return "None: the Red List follows BirdLife International's checklist, and every species on it is assessed.";
     const matched = isMatchedList(listOfKind(l.kind)) ? " An unassessed species is one no assessment matches by name, synonym or spelling." : "";
-    return `Counted according to ${l.label}, the list IUCN's Red List Table 1a counts ${groupNames(l.groups)} by.${matched}`;
+    return `Counted according to ${l.label}: ${listOfKind(l.kind)?.why ?? "its described list"}.${matched}`;
   }
   return `Counted according to the taxonomy of ${COL_RELEASE_PLAIN}, except ${own.map((l) => `${groupNames(l.groups)}, by ${l.label}`).join("; ")}.`;
 }

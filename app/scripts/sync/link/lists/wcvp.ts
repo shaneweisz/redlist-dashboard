@@ -125,6 +125,8 @@ export async function buildWcvp(
     if (pick.index == null) return { ...none, why: pick.why };
     const c = cands[pick.index];
     if (!c.species_id) return { ...none, note: c.parent_id ? "subspecies of" : null, related: c.parent_name, related_ids: c.parent_id, why: "a subspecies or variety" };
+    // WCVP's record of another spelling of an accepted name is that species (Picrorhiza kurroa, of P. kurrooa).
+    if (c.status === "Orthographic") return { id: c.species_id, how: how || "spelling variant", note: null, related: null, related_ids: null, why: pick.otherAuthors ? "other authors" : null };
     if (c.status !== "Accepted" && !c.homotypic) return { ...none, note: "synonym of", related: c.species_name, related_ids: c.species_id, why: "a heterotypic synonym" };
     return { id: c.species_id, how: how || (c.status === "Accepted" ? "same name" : "list synonym"), note: null, related: null, related_ids: null,
       why: pick.otherAuthors ? "other authors" : null };
@@ -175,6 +177,25 @@ export async function buildWcvp(
   ]);
   await buildCountedWhole(conn, files.link);
 
+  // The other CoL species WCVP files under a species (a synonym of it, or of a subspecies or variety of it): their GBIF records are its too.
+  // By name and authors, as an assessment's name is read; one the authors don't settle goes to no one.
+  type Extra = Cand & { col_id: string };
+  const extraCands = await rows<Extra>(conn, `SELECT c.col_id, 0 AS sis, c.authorship AS authority, ${candCols}
+    FROM ${parquet(files.taxa)} c JOIN wn_target t ON t.name = c.scientific_name
+    WHERE c.rank = 'species' AND c.status IN ('accepted', 'provisionally accepted') AND c.taxon_group IN (${inList(groups)})
+      AND c.col_id NOT IN (SELECT col_id FROM wcvp_col WHERE col_id IS NOT NULL)
+    ORDER BY c.col_id, t.pid`);
+  const byCol = new Map<string, Extra[]>();
+  for (const c of extraCands) (byCol.get(c.col_id) ?? byCol.set(c.col_id, []).get(c.col_id)!).push(c);
+  const also: { id: string; col_id: string }[] = [];
+  for (const [col_id, cs] of byCol) {
+    const pick = pickWcvp(cs[0].authority, cs.map((c) => ({ status: c.status, authors: c.authors, target: c.species_id ?? (c.infra_id ? `infra ${c.infra_id}` : null) })));
+    // A subspecies' or variety's records are its species' (Lamium argentatum, in WCVP L. galeobdolon subsp. argentatum).
+    const id = pick.index == null || pick.otherAuthors ? null : cs[pick.index].species_id ?? cs[pick.index].parent_id;
+    if (id) also.push({ id, col_id });
+  }
+  await writeTable(conn, "wcvp_also", { id: "VARCHAR", col_id: "VARCHAR" }, also);
+
   // CoL's classification of each family, else genus: the commonest among its accepted species of these groups.
   const cls = (by: string) => `SELECT lower(${by}) AS k, mode(struct_pack(kingdom := lower(kingdom), phylum := lower(phylum), class_name := lower(class_name),
       order_name := lower(order_name), taxon_group)) AS c
@@ -199,9 +220,12 @@ export async function buildWcvp(
            m.c.kingdom AS kingdom, m.c.phylum AS phylum, m.c.class_name AS class_name, m.c.order_name AS order_name, m.family, m.genus,
            FALSE AS extinct, t.systems, m.c.taxon_group AS taxon_group,
            lower(m.name) NOT IN (${excluded}) AS described,
-           NULL::VARCHAR AS notes
+           NULL::VARCHAR AS notes,
+           -- Only for a species awaiting assessment with a CoL species of its own: an assessed one's records are the link's.
+           CASE WHEN m.n_assessments = 0 AND m.col_id IS NOT NULL THEN x.ids END AS also_col_ids
     FROM r m
-    LEFT JOIN ${parquet(files.taxa)} t ON t.col_id = m.col_id`);
+    LEFT JOIN ${parquet(files.taxa)} t ON t.col_id = m.col_id
+    LEFT JOIN (SELECT id, string_agg(col_id, ';' ORDER BY col_id) AS ids FROM wcvp_also GROUP BY 1) x ON x.id = m.id`);
   const unplaced = await rows<{ family: string; n: number }>(conn,
     `SELECT family, count(*)::INTEGER AS n FROM wcvp_rows WHERE taxon_group IS NULL GROUP BY 1 ORDER BY 2 DESC`);
   if (unplaced.length) {

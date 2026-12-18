@@ -240,6 +240,8 @@ const nextConfig: NextConfig = {
     "/api/species/*/breakdown": ["**/data/**"],
     "/api/gbif-link": ["**/data/**"],
     "/api/nearby-species/points": ["**/data/**"],
+    // Reads assessed.parquet and native-countries.parquet over R2 only.
+    "/api/wcvp-native-range": ["**/data/**"],
     // Same bargain: every byte it reads comes from R2, and the narrative
     // parquets are 170 MB between them — bundling either would put the function
     // straight past Vercel's cap, and flip USE_R2 off into the bargain.

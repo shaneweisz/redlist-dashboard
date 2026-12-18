@@ -30,7 +30,7 @@ export async function GET(request: NextRequest) {
   const col = q.get("col");
   const row = q.get("row");
   const colOk = !!col && ID.test(col);
-  const rowOk = !!row && /^[a-z]{1,10}-[A-Za-z0-9]{1,20}$/.test(row);
+  const rowOk = !!row && /^[a-z]{1,10}-[A-Za-z0-9-]{1,24}$/.test(row);
   if ((col && !colOk) || (row && !rowOk) || (!colOk && !rowOk)) {
     return NextResponse.json({ error: "Provide ?col or ?row" }, { status: 400 });
   }

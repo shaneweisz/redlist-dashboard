@@ -291,6 +291,17 @@ export const REALM_PERCENT_NOTE =
   "and for land molluscs and crustaceans, " +
   "so only those rows have a %; elsewhere it would count too few species.";
 
+// A row with assessed species and none described: the Red List's group, which
+// the list the described species come from doesn't use (Afrothismiaceae, in
+// Burmanniaceae in WCVP and CoL). A dash, not a 0 that reads as a count.
+const NONE_DESCRIBED_NOTE =
+  "The Red List places these species in this group. The list the described species come from files them in another group, " +
+  "where they are counted. A species' Taxonomy tab names it.";
+const describedCount = (described: number, assessed: number) =>
+  described === 0 && assessed > 0
+    ? <HoverNote note={NONE_DESCRIBED_NOTE}><span className="text-zinc-400 cursor-help">—</span></HoverNote>
+    : null;
+
 export const getAssessedBarColor = (percent: number) =>
   percent >= 50 ? "#22c55e" : percent >= 20 ? "#eab308" : "#ef4444";
 
@@ -1527,8 +1538,7 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
               <span className="inline-flex w-12 justify-end"><PendingSpinner failed={isPending === "failed"} /></span>
             ) : (
               <span className="text-sm text-zinc-700 dark:text-zinc-300 tabular-nums inline-flex items-center gap-1">
-                {sgDescribed.toLocaleString()}
-                <DescribedInfoIcon nodeId={sg.id} source={sgDescribedSource} />
+                {describedCount(sgDescribed, sg.totalAssessed) ?? <>{sgDescribed.toLocaleString()}<DescribedInfoIcon nodeId={sg.id} source={sgDescribedSource} /></>}
               </span>
             )}
           </td>
@@ -1611,8 +1621,7 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
               <span className="inline-flex w-12 justify-end"><PendingSpinner failed={isPending === "failed"} /></span>
             ) : (
               <span className="text-sm md:text-base text-zinc-700 dark:text-zinc-300 tabular-nums inline-flex items-center gap-1">
-                {sgDescribed.toLocaleString()}
-                <DescribedInfoIcon nodeId={sg.id} source={sgDescribedSource} />
+                {describedCount(sgDescribed, sg.totalAssessed) ?? <>{sgDescribed.toLocaleString()}<DescribedInfoIcon nodeId={sg.id} source={sgDescribedSource} /></>}
               </span>
             )}
           </td>
@@ -1703,8 +1712,7 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
           {isVisible("described") && (
             <td className={numericTdNoDividerClasses}>
               <span className="text-sm text-zinc-600 dark:text-zinc-400 tabular-nums inline-flex items-center gap-1">
-                {sgDescribed.toLocaleString()}
-                <DescribedInfoIcon nodeId={sg.id} source={sgDescribedSource} />
+                {describedCount(sgDescribed, sg.totalAssessed) ?? <>{sgDescribed.toLocaleString()}<DescribedInfoIcon nodeId={sg.id} source={sgDescribedSource} /></>}
               </span>
             </td>
           )}

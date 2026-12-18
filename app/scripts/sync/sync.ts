@@ -329,6 +329,9 @@ async function describeBuild(T: ReturnType<typeof tables>, matcher: { version: s
     WHERE t.taxon_group IN (${listGroups.map(lit).join(", ")})
       AND t.rank = 'species' AND t.status = 'accepted' AND NOT t.demoted AND t.in_base AND t.extinct IS NOT TRUE AND t.ne_excluded IS NULL
       AND w.col_id NOT IN (SELECT col_id FROM ${parquet(T.species)} WHERE awaiting AND col_id IS NOT NULL)
+      -- … nor one the list files under a species awaiting assessment, which counts it (lists/ne).
+      AND w.col_id NOT IN (SELECT unnest(string_split(l.also_col_ids, ';')) FROM ${parquet(T.listSpecies)} l
+                           JOIN ${parquet(T.species)} s USING (row_key) WHERE l.also_col_ids IS NOT NULL AND s.awaiting)
     GROUP BY 1 ORDER BY 1`);
   for (const u of listUncounted) {
     console.log(`   ${u.g}: ${Number(u.records).toLocaleString()} GBIF records of ${u.species.toLocaleString()} CoL species its described list doesn't hold count for no one`);
