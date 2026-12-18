@@ -56,6 +56,7 @@ export function tables(buildDir = BUILD_DIR) {
     listMatches: working("link", "list_matches.parquet"),
     listSynonyms: working("link", "list_synonyms.parquet"),
     listNativeCountries: working("link", "list_native_countries.parquet"),
+    wcvpChecklist: working("link", "wcvp_checklist_names.tsv"),
     describedLists: working("link", "described_lists.parquet"),
     listReview: path.join(buildDir, "review", "list-matches.tsv"),
     reviewLinks: path.join(buildDir, "review", "links.parquet"),

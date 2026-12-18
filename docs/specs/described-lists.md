@@ -218,18 +218,25 @@ with its status and the accepted name it leads to.
 
 **The other CoL species of a WCVP species.** CoL accepts species WCVP holds
 as a synonym of another species, or of a subspecies or variety of one
-(*Lamium argentatum*, in WCVP *L. galeobdolon* subsp. *argentatum*; *Beta
-maritima*, a synonym of *B. vulgaris* subsp. *vulgaris*). Such a CoL species
-is on no list, and its records would count for no one. Where the species
-WCVP files it under awaits assessment and has a CoL species of its own, they
-count for that species (`list_species`' `also_col_ids`, read by `lists/ne`):
-its count is the sum, and its Taxonomy tab and map name each CoL species
-with its share (`match_records`, as an assessed species'). The CoL name is
-read as an assessment's name is, by its authors; one the authors don't
-settle, or whose one WCVP record has other authors, goes to no one. 2,344
-species count 3,111 others this way, 2.0 million records. Not for an
-assessed species: its records are what the Red List → CoL link counts, as in
-every group (issue #782).
+(*Lamium argentatum*, in WCVP *L. galeobdolon* subsp. *argentatum*; *Quercus
+crispula*, a synonym of *Q. mongolica*). Such a CoL species is on no list,
+and its records would count for no one. They count for the species WCVP
+files it under, each CoL species named with its share in that species'
+Taxonomy tab and on its map:
+
+*   **An assessed species**, through the Red List → CoL link: the names go
+    to it as checklist names, as BirdLife's do for birds
+    (`docs/specs/matching.md`, "A checklist name"; `writeWcvpChecklist`,
+    which runs the Red List → WCVP match before the link is built). 819
+    assessed plants count 964 CoL species this way, 0.4 million records.
+*   **A species awaiting assessment** with a CoL species of its own:
+    `list_species`' `also_col_ids`, which `lists/ne` adds to its count and
+    names in `match_records`. 2,343 species count 3,110 others, 2.0 million
+    records.
+
+The CoL name is read as an assessment's name is, by its authors; one the
+authors don't settle, or whose one WCVP record has other authors, goes to no
+one.
 
 WCVP has families and genera but no order, class or group: those are CoL's
 for the family, else the genus (*Cochlospermum*, whose family CoL doesn't
@@ -455,19 +462,18 @@ name it.
     | Birds    |          24 |       21,111 | BirdLife's checklist doesn't name them, or names them in a genus CoL has no synonym for (262 species and 22,275,792 records before the checklist was read) |
     | Mammals  |         172 |       48,805 | MDD folds them into another species |
     | Molluscs |         318 |        9,415 | Not MolluscaBase's (ITIS names it rejects or doesn't hold) |
-    | Flowering plants | 12,795 | 5,192,974 | Not WCVP's accepted species: see below |
-    | Ferns and allies | 1,076 | 271,445 | |
-    | Gymnosperms |          58 |       19,700 | |
+    | Flowering plants | 12,072 | 4,780,999 | Not WCVP's accepted species: see below |
+    | Ferns and allies | 1,057 | 269,326 | |
+    | Gymnosperms |          50 |       18,733 | |
 
-    For plants that is 0.9% of their 597 million records, after the 2.0
-    million that count for the awaiting species WCVP files them under
-    ("The other CoL species of a WCVP species"). What is left has no one
-    species to count for: hybrids, which WCVP accepts and the list leaves
-    out, 1.3 million (*Platanus × hispanica*); names WCVP doesn't hold, 1.3
-    million; and names that lead to no single species awaiting assessment:
-    a synonym of a section (*Taraxacum officinale*, 0.6 million), of several
-    species, unplaced, by authors that don't settle it, or of an assessed
-    species (issue #782).
+    For plants that is 0.85% of their 597 million records, after the 2.4
+    million that count for the species WCVP files them under ("The other
+    CoL species of a WCVP species"). What is left has no one species to
+    count for: hybrids, which WCVP accepts and the list leaves out, 1.3
+    million (*Platanus × hispanica*); names WCVP doesn't hold, 1.3 million;
+    and names that lead to no single species: a synonym of a section
+    (*Taraxacum officinale*, 0.6 million), of several species, unplaced, or
+    by authors that don't settle it. Mammals' are issue #784.
 *   An awaiting plant's countries are still GBIF's, not WCVP's native
     distribution (issue #467).
 *   A family the Red List uses and the list doesn't shows 0 described beside

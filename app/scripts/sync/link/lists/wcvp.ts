@@ -39,7 +39,7 @@ import type { DuckDBConnection } from "@duckdb/node-api";
 import type { WcvpInputs } from "../../inputs/wcvp";
 import { output, parquet } from "../../paths";
 import { orthographicKey } from "../name-rules";
-import { lit, rows, writeTable } from "../../sql";
+import { lit, openDuckDB, rows, writeTable } from "../../sql";
 import { buildCountedWhole, inList, matchListToCol } from "./shared";
 import { authorsAgree, pickWcvp, type WcvpCandidate } from "./wcvp-match";
 
@@ -82,15 +82,16 @@ const csv = (file: string) => `read_csv(${lit(file)}, delim = '|', header = true
 
 interface Match { sis: number; id: string | null; how: string; note: string | null; related: string | null; related_ids: string | null; why: string | null }
 
+type Cand = { sis: number; authority: string | null; status: string; authors: string | null; species_id: string | null; species_name: string | null; homotypic: boolean | null;
+  infra_id: string | null; parent_id: string | null; parent_name: string | null };
+const candCols = `t.status, t.authors, t.species_id, t.species_name, t.homotypic, t.infra_id, t.parent_id, t.parent_name`;
+
 /**
- * WCVP's rows for each output, for the groups whose list it is: their SELECTs
- * over temp tables this makes, and its summary. Writes its review file and the
- * native-countries table. `excluded`: the seed's domestic and human names.
+ * Red List → WCVP (see Decisions), over the temp table `rl` (sis, name,
+ * authority, category, taxon_group, synonyms): makes wn, wcvp, wn_target and
+ * rl_wcvp, and returns each assessment's match.
  */
-export async function buildWcvp(
-  conn: DuckDBConnection, wcvp: WcvpInputs, groups: string[],
-  files: { taxa: string; link: string; review: string; nativeCountries: string }, excluded: string,
-): Promise<{ species: string[]; matches: string[]; synonyms: string[]; summary: WcvpSummary; line: string }> {
+async function matchRedList(conn: DuckDBConnection, wcvp: WcvpInputs, groups: string[]) {
   // Every name: its record, and the accepted taxon it leads to (none for an unplaced name).
   await conn.run(`CREATE TEMP TABLE wn AS
     SELECT plant_name_id AS pid, powo_id, taxon_rank AS rank, taxon_status AS status, lower(family) AS family, genus, species AS epithet,
@@ -115,9 +116,6 @@ export async function buildWcvp(
 
   // Red List → WCVP (see Decisions). Decided in JS: the authors' comparison isn't SQL's.
   const rl = `(SELECT * FROM rl WHERE taxon_group IN (${inList(groups)}))`;
-  type Cand = { sis: number; authority: string | null; status: string; authors: string | null; species_id: string | null; species_name: string | null; homotypic: boolean | null;
-    infra_id: string | null; parent_id: string | null; parent_name: string | null };
-  const candCols = `t.status, t.authors, t.species_id, t.species_name, t.homotypic, t.infra_id, t.parent_id, t.parent_name`;
   const decide = (authority: string | null, cands: Cand[], how: string): Omit<Match, "sis"> => {
     const cs: WcvpCandidate[] = cands.map((c) => ({ status: c.status, authors: c.authors, target: c.species_id ?? (c.infra_id ? `infra ${c.infra_id}` : null) }));
     const pick = pickWcvp(authority, cs);
@@ -161,6 +159,67 @@ export async function buildWcvp(
   }
   for (const a of assessments) if (!found.has(a.sis)) found.set(a.sis, { sis: a.sis, id: null, how: "no match", note: null, related: null, related_ids: null, why: "not in WCVP" });
   await writeTable(conn, "rl_wcvp", { sis: "BIGINT", id: "VARCHAR", how: "VARCHAR", note: "VARCHAR", related: "VARCHAR", related_ids: "VARCHAR", why: "VARCHAR" }, found.values());
+  return { rl, key, found, assessments };
+}
+
+/**
+ * The CoL species whose name WCVP files under a species (a synonym of it, or of
+ * a subspecies or variety of it), each with that species' id. By name and
+ * authors, as an assessment's name is read; one the authors don't settle, or
+ * whose one WCVP record has other authors, goes to no one.
+ */
+async function colSpeciesFiledUnder(conn: DuckDBConnection, taxa: string, groups: string[], where: string): Promise<{ id: string; col_id: string; name: string }[]> {
+  type Extra = Cand & { col_id: string; col_name: string };
+  const cands = await rows<Extra>(conn, `SELECT c.col_id, c.scientific_name AS col_name, 0 AS sis, c.authorship AS authority, ${candCols}
+    FROM ${parquet(taxa)} c JOIN wn_target t ON t.name = c.scientific_name
+    WHERE c.rank = 'species' AND c.status IN ('accepted', 'provisionally accepted') AND c.taxon_group IN (${inList(groups)}) AND ${where}
+    ORDER BY c.col_id, t.pid`);
+  const byCol = new Map<string, Extra[]>();
+  for (const c of cands) (byCol.get(c.col_id) ?? byCol.set(c.col_id, []).get(c.col_id)!).push(c);
+  const out: { id: string; col_id: string; name: string }[] = [];
+  for (const [col_id, cs] of byCol) {
+    const pick = pickWcvp(cs[0].authority, cs.map((c) => ({ status: c.status, authors: c.authors, target: c.species_id ?? (c.infra_id ? `infra ${c.infra_id}` : null) })));
+    // A subspecies' or variety's records are its species' (Lamium argentatum, in WCVP L. galeobdolon subsp. argentatum).
+    const id = pick.index == null || pick.otherAuthors ? null : cs[pick.index].species_id ?? cs[pick.index].parent_id;
+    if (id && cs[0].col_name !== cs[pick.index!].species_name) out.push({ id, col_id, name: cs[0].col_name });
+  }
+  return out;
+}
+
+/**
+ * For the Red List → CoL link, before it is built: the CoL species WCVP files
+ * under each assessed species, as a checklist's names (sis_taxon_id, name,
+ * kind, family; link/select-inputs.ts), so their GBIF records count for its
+ * assessment (docs/specs/matching.md, "A checklist name"). Only a species one
+ * assessment matches, and a name one CoL species of these groups has.
+ */
+export async function writeWcvpChecklist(wcvp: WcvpInputs, groups: string[], files: { assessments: string; taxa: string }, out: string): Promise<number> {
+  const conn = await openDuckDB();
+  await conn.run(`CREATE TEMP TABLE rl AS
+    SELECT sis_taxon_id AS sis, scientific_name AS name, category, taxon_group, authority, synonyms
+    FROM ${parquet(files.assessments)} WHERE is_latest AND taxon_group IN (${inList(groups)})`);
+  const { found } = await matchRedList(conn, wcvp, groups);
+  const sisOf = new Map<string, number[]>();
+  for (const m of found.values()) if (m.id) (sisOf.get(m.id) ?? sisOf.set(m.id, []).get(m.id)!).push(m.sis);
+  const filed = await colSpeciesFiledUnder(conn, files.taxa, groups, `c.scientific_name IN (
+    SELECT scientific_name FROM ${parquet(files.taxa)} WHERE rank = 'species' AND status IN ('accepted', 'provisionally accepted')
+      AND taxon_group IN (${inList(groups)}) GROUP BY 1 HAVING count(*) = 1)`);
+  const lines = filed.filter((f) => sisOf.get(f.id)?.length === 1).map((f) => `${sisOf.get(f.id)![0]}\t${f.name}\tsynonym\t`).sort();
+  fs.mkdirSync(path.dirname(output(out)), { recursive: true });
+  fs.writeFileSync(output(out), "sis_taxon_id\tname\tkind\tfamily\n" + lines.join("\n") + (lines.length ? "\n" : ""));
+  return lines.length;
+}
+
+/**
+ * WCVP's rows for each output, for the groups whose list it is: their SELECTs
+ * over temp tables this makes, and its summary. Writes its review file and the
+ * native-countries table. `excluded`: the seed's domestic and human names.
+ */
+export async function buildWcvp(
+  conn: DuckDBConnection, wcvp: WcvpInputs, groups: string[],
+  files: { taxa: string; link: string; review: string; nativeCountries: string }, excluded: string,
+): Promise<{ species: string[]; matches: string[]; synonyms: string[]; summary: WcvpSummary; line: string }> {
+  const { rl, key, found, assessments } = await matchRedList(conn, wcvp, groups);
 
   // WCVP → CoL, for GBIF records (shared.ts). Spelling keys only for the names the first step leaves.
   const inWcvp = `c.taxon_group IN (${inList(groups)})`;
@@ -177,23 +236,9 @@ export async function buildWcvp(
   ]);
   await buildCountedWhole(conn, files.link);
 
-  // The other CoL species WCVP files under a species (a synonym of it, or of a subspecies or variety of it): their GBIF records are its too.
-  // By name and authors, as an assessment's name is read; one the authors don't settle goes to no one.
-  type Extra = Cand & { col_id: string };
-  const extraCands = await rows<Extra>(conn, `SELECT c.col_id, 0 AS sis, c.authorship AS authority, ${candCols}
-    FROM ${parquet(files.taxa)} c JOIN wn_target t ON t.name = c.scientific_name
-    WHERE c.rank = 'species' AND c.status IN ('accepted', 'provisionally accepted') AND c.taxon_group IN (${inList(groups)})
-      AND c.col_id NOT IN (SELECT col_id FROM wcvp_col WHERE col_id IS NOT NULL)
-    ORDER BY c.col_id, t.pid`);
-  const byCol = new Map<string, Extra[]>();
-  for (const c of extraCands) (byCol.get(c.col_id) ?? byCol.set(c.col_id, []).get(c.col_id)!).push(c);
-  const also: { id: string; col_id: string }[] = [];
-  for (const [col_id, cs] of byCol) {
-    const pick = pickWcvp(cs[0].authority, cs.map((c) => ({ status: c.status, authors: c.authors, target: c.species_id ?? (c.infra_id ? `infra ${c.infra_id}` : null) })));
-    // A subspecies' or variety's records are its species' (Lamium argentatum, in WCVP L. galeobdolon subsp. argentatum).
-    const id = pick.index == null || pick.otherAuthors ? null : cs[pick.index].species_id ?? cs[pick.index].parent_id;
-    if (id) also.push({ id, col_id });
-  }
+  // The other CoL species WCVP files under a species: their GBIF records are its too (an awaiting species': see wcvp_rows).
+  const also = (await colSpeciesFiledUnder(conn, files.taxa, groups, `c.col_id NOT IN (SELECT col_id FROM wcvp_col WHERE col_id IS NOT NULL)`))
+    .map(({ id, col_id }) => ({ id, col_id }));
   await writeTable(conn, "wcvp_also", { id: "VARCHAR", col_id: "VARCHAR" }, also);
 
   // CoL's classification of each family, else genus: the commonest among its accepted species of these groups.

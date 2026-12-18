@@ -61,12 +61,12 @@ const counts = (relation: string) => relation === "is" || relation === "split in
   : relation === "part of" ? "only records under its own name" : "nothing";
 
 export async function buildLink(
-  inputs: { taxa: string; assessments: string; matches: string; occurrences?: string; checklist?: ChecklistNames | null },
+  inputs: { taxa: string; assessments: string; matches: string; occurrences?: string; checklists?: (ChecklistNames | null | undefined)[] },
   out: { link: string },
 ): Promise<LinkSummary> {
   const conn = await openDuckDB();
   const T = { ...tables(), taxa: inputs.taxa, assessments: inputs.assessments, matches: inputs.matches, ...(inputs.occurrences ? { occurrences: inputs.occurrences } : {}) };
-  const loaded = await loadInputs(T, conn, inputs.checklist);
+  const loaded = await loadInputs(T, conn, inputs.checklists);
   const selections = selectEvery(loaded.species, loaded.release);
   const species = new Map(loaded.species.map((s) => [s.sis, s]));
 

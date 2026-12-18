@@ -8,6 +8,7 @@ import * as os from "os";
 import * as path from "path";
 import { DuckDBInstance } from "@duckdb/node-api";
 import { buildListSpecies, type ListSpeciesSummary } from "../sync/link/list-species";
+import { writeWcvpChecklist } from "../sync/link/lists/wcvp";
 
 let tmp: string;
 let summary: ListSpeciesSummary;
@@ -147,6 +148,14 @@ describe("WCVP's species", () => {
     expect(rows.get("Taraxacum campylodes")).toMatchObject({ col_id: "C25", also_col_ids: "C26;C30" });
     expect(rows.get("Quercus robur")!.also_col_ids).toBeNull();
     expect(rows.get("Aster awaiting")!.also_col_ids).toBeNull();
+  });
+
+  it("gives the link the CoL species WCVP files under an assessed species, as checklist names: none for one awaiting assessment", async () => {
+    const file = path.join(tmp, "out", "wcvp_checklist_names.tsv");
+    const n = await writeWcvpChecklist({ issued: "test", names: path.join(tmp, "names.csv"), distribution: path.join(tmp, "distribution.csv"), areas: path.join(tmp, "areas.txt") },
+      ["flowering_plants"], { assessments: path.join(tmp, "assessments.parquet"), taxa: path.join(tmp, "taxa.parquet") }, file);
+    expect(n).toBe(1);
+    expect(fs.readFileSync(file, "utf8")).toBe("sis_taxon_id\tname\tkind\tfamily\n1\tQuercus pedunculata\tsynonym\t\n");
   });
 
   it("list every other species-rank name WCVP leads to them from", () => {
