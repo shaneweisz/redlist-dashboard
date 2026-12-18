@@ -261,7 +261,7 @@ describe("selectEvery", () => {
 });
 
 describe("a checklist's names (BirdLife's subspecies and synonyms)", () => {
-  const list = { checklist: "BirdLife's checklist", as: "Corvus corone cornix" };
+  const list = { checklist: "BirdLife's checklist", as: "Corvus corone cornix", kind: "subspecies" as const, family: "Corvidae" };
   const corone = sp("C", "Corvus corone", "Linnaeus, 1758"), cornix = sp("H", "Corvus cornix", "Linnaeus, 1758");
   const crow = (extra: Partial<SpeciesInput> = {}) => species("Corvus corone", "Linnaeus, 1758", acc(corone), [], { synonyms: [{ name: "Corvus cornix", authors: [], list }], ...extra });
 
@@ -280,12 +280,48 @@ describe("a checklist's names (BirdLife's subspecies and synonyms)", () => {
   });
 
   it("follows a genus move: the binomial is a CoL synonym of a species keeping the epithet (Bubulcus coromandus → Ardea coromanda)", () => {
-    const ibis = sp("I", "Ardea ibis", "Linnaeus, 1758"), coromanda = sp("A", "Ardea coromanda", "(Boddaert, 1783)");
+    const ibis = sp("I", "Ardea ibis", "Linnaeus, 1758"), coromanda = { ...sp("A", "Ardea coromanda", "(Boddaert, 1783)"), family: "Ardeidae" };
+    const heron = { ...list, family: "Ardeidae" };
     const moved = rec("M", "Bubulcus coromandus", "(Boddaert, 1783)", "SYNONYM", coromanda);
     const s = select(species("Bubulcus ibis", "(Linnaeus, 1758)", rec("B", "Bubulcus ibis", "(Linnaeus, 1758)", "SYNONYM", ibis), [],
-      { synonyms: [{ name: "Bubulcus coromandus", authors: [], list }] }), release([moved]));
+      { synonyms: [{ name: "Bubulcus coromandus", authors: [], list: heron }] }), release([moved]));
     expect(ids(s)).toEqual(["B:is", "M:split into"]);
     expect(s.selected[1].record.species!.id).toBe("A");
+  });
+
+  it("not a genus move into another family: the same binomial there is another bird (Curruca rubicola, the stonechat)", () => {
+    const communis = sp("W", "Curruca communis", "(Latham, 1787)"), stonechat = { ...sp("S", "Saxicola rubicola", "(Linnaeus, 1766)"), family: "Muscicapidae" };
+    const filed = rec("R", "Curruca rubicola", null, "SYNONYM", stonechat);
+    const s = select(species("Curruca communis", "(Latham, 1787)", acc(communis), [],
+      { synonyms: [{ name: "Curruca rubicola", authors: [], list: { ...list, family: "Sylviidae" } }] }), release([filed]));
+    expect(ids(s)).toEqual(["W:is"]);
+  });
+
+  it("a checklist name comes before a Red List synonym of the same name, which would take the record as part of (Cyanomitra verreauxii)", () => {
+    const own = sp("O", "Cyanomitra verreauxii", "(A. Smith, 1832)"), veroxii = { ...sp("X", "Cyanomitra veroxii", "(A. Smith, 1832)"), family: "Nectariniidae" };
+    const filed = rec("N", "Nectarinia veroxii", "A. Smith, 1832", "SYNONYM", veroxii);
+    const s = select(species("Cyanomitra verreauxii", "(A. Smith, 1832)", acc(own), [], { synonyms: [
+      { name: "Nectarinia veroxii", authors: [], list: { ...list, kind: "synonym", family: "Nectariniidae" } },
+      { name: "Nectarinia veroxii", authors: ["A. Smith, 1832"] }] }), release([filed], [], { N: 5 }));
+    expect(ids(s)).toEqual(["O:is", "N:split into"]);
+    expect(s.doubts).toEqual([]);
+  });
+
+  it("the species under another name is it, not a split (Aquila fasciata, CoL's second record Hieraatus fasciatus)", () => {
+    const own = sp("O", "Aquila fasciata", "Vieillot, 1822"), dup = { ...sp("D", "Hieraaetus fasciatus", "(Vieillot, 1822)"), family: "Accipitridae" };
+    const s = select(species("Aquila fasciata", "Vieillot, 1822", acc(own), [],
+      { synonyms: [{ name: "Hieraaetus fasciatus", authors: [], list: { ...list, kind: "synonym", family: "Accipitridae" } }] }), release([acc(dup)]));
+    expect(ids(s)).toEqual(["O:is", "D:is"]);
+  });
+
+  it("a CoL species two species' checklist names reach goes to neither", () => {
+    const a = sp("A", "Aus bus", "L."), b = sp("B", "Cus dus", "L."), shared = { ...sp("S", "Eus fus", "L."), family: "Fidae" };
+    const l = { ...list, family: "Fidae" };
+    const out = selectEvery([
+      { ...species("Aus bus", "L.", acc(a), [], { synonyms: [{ name: "Aus fus", authors: [], list: l }] }), sis: 1 },
+      { ...species("Cus dus", "L.", acc(b), [], { synonyms: [{ name: "Cus fus", authors: [], list: l }] }), sis: 2 },
+    ], release([rec("P", "Aus fus", null, "SYNONYM", shared), rec("Q", "Cus fus", null, "SYNONYM", shared)]));
+    expect(out.map(ids)).toEqual([["A:is"], ["B:is"]]);
   });
 
   it("takes nothing when the name is a synonym of a species with another epithet, or the species is assessed", () => {
@@ -299,12 +335,12 @@ describe("a checklist's names (BirdLife's subspecies and synonyms)", () => {
   it("checklistSynonyms: a subspecies as a binomial, a synonym as written; not the species' own name, nor a name two species yield", () => {
     const out = checklistSynonyms("BirdLife's checklist", [
       { sis: 1, name: "Corvus corone", kind: "species" }, { sis: 1, name: "Corvus corone corone", kind: "subspecies" },
-      { sis: 1, name: "Corvus corone cornix", kind: "subspecies" }, { sis: 1, name: "Corone corone", kind: "synonym" },
+      { sis: 1, name: "Corvus corone cornix", kind: "subspecies", family: "Corvidae" }, { sis: 1, name: "Corone corone", kind: "synonym", family: "Corvidae" },
       { sis: 1, name: "Corvus corone orientalis", kind: "subspecies" }, { sis: 2, name: "Corvus macrorhynchos orientalis", kind: "subspecies" },
     ], new Map([[1, "Corvus corone"], [2, "Corvus macrorhynchos"]]));
     expect(out.get(1)).toEqual([
-      { name: "Corvus cornix", authors: [], list: { checklist: "BirdLife's checklist", as: "Corvus corone cornix" } },
-      { name: "Corone corone", authors: [], list: { checklist: "BirdLife's checklist", as: "Corone corone" } },
+      { name: "Corvus cornix", authors: [], list: { checklist: "BirdLife's checklist", as: "Corvus corone cornix", kind: "subspecies", family: "Corvidae" } },
+      { name: "Corone corone", authors: [], list: { checklist: "BirdLife's checklist", as: "Corone corone", kind: "synonym", family: "Corvidae" } },
     ]);
     expect(out.get(2)).toBeUndefined();
   });

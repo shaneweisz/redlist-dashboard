@@ -197,7 +197,7 @@ export async function sync(opts: { from?: Stage; skipCompare?: boolean; baseline
     await buildLink({ taxa: T.taxa, assessments: T.assessments, matches: T.matches, occurrences: T.occurrences, checklist: birdlife }, { link: T.link });
     // The groups whose described list isn't CoL's: their species, matched to the
     // Red List directly and to CoL for GBIF records (docs/specs/described-lists.md).
-    const lists = await buildListSpecies({ mdd, assessments: T.assessments, taxa: T.taxa, link: T.link },
+    const lists = await buildListSpecies({ mdd, checklist: birdlife, assessments: T.assessments, taxa: T.taxa, link: T.link },
       { listSpecies: T.listSpecies, listMatches: T.listMatches, listSynonyms: T.listSynonyms, describedLists: T.describedLists, review: T.listReview });
     manifest.described_lists = lists;
     done();

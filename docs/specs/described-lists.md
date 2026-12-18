@@ -344,7 +344,7 @@ name).
 
     | Group    | CoL species | GBIF records | Why |
     | -------- | ----------: | -----------: | --- |
-    | Birds    |          25 |       46,936 | BirdLife's checklist doesn't name them, or names them in a genus CoL has no synonym for (262 species and 22,275,792 records before the checklist was read) |
+    | Birds    |          24 |       21,111 | BirdLife's checklist doesn't name them, or names them in a genus CoL has no synonym for (262 species and 22,275,792 records before the checklist was read) |
     | Mammals  |         172 |       48,805 | MDD folds them into another species |
     | Molluscs |         318 |        9,415 | Not MolluscaBase's (ITIS names it rejects or doesn't hold) |
 

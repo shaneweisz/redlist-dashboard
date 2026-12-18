@@ -32,10 +32,10 @@ async function counts(links: Link[] = []) {
   // What assessment-link.ts writes for each verdict: counts, from the verdict and whether the row counts.
   const countsOf = (l: Link) => !(l.counted ?? true) ? "nothing" : l.verdict === "own" ? "the whole CoL species" : "only records under its own name";
   const relationOf = (l: Link) => ({ own: "is", lumped: "part of", refused: "refused" } as Record<string, string>)[l.verdict] ?? l.verdict;
-  const values = links.map((l) => `(${l.sis}::BIGINT, '${l.usage}', '${countsOf(l)}', ${l.counted ?? true}, '${l.usage}', 'accepted', '${relationOf(l)}')`);
+  const values = links.map((l) => `(${l.sis}::BIGINT, '${l.usage}', '${countsOf(l)}', ${l.counted ?? true}, '${l.usage}', 'accepted', '${relationOf(l)}', 'matcher')`);
   await copy(links.length
-    ? `SELECT * FROM (VALUES ${values.join(", ")}) t(sis_taxon_id, col_taxon_id, counts, counted, col_species_id, method, relation)`
-    : `SELECT NULL::BIGINT AS sis_taxon_id, NULL::VARCHAR AS col_taxon_id, NULL::VARCHAR AS counts, NULL::BOOLEAN AS counted, NULL::VARCHAR AS col_species_id, NULL::VARCHAR AS method, NULL::VARCHAR AS relation WHERE false`, T.link);
+    ? `SELECT * FROM (VALUES ${values.join(", ")}) t(sis_taxon_id, col_taxon_id, counts, counted, col_species_id, method, relation, basis)`
+    : `SELECT NULL::BIGINT AS sis_taxon_id, NULL::VARCHAR AS col_taxon_id, NULL::VARCHAR AS counts, NULL::BOOLEAN AS counted, NULL::VARCHAR AS col_species_id, NULL::VARCHAR AS method, NULL::VARCHAR AS relation, NULL::VARCHAR AS basis WHERE false`, T.link);
   await copy(`SELECT sis::BIGINT AS sis_taxon_id, true AS is_latest, DATE '2015-01-01' AS assessment_date
     FROM (VALUES (1), (2)) t(sis)`, T.assessments);
 

@@ -14,6 +14,7 @@
  *   sis_taxon_id   the species' id, which is the Red List's (SISRecID)
  *   name           the name as the checklist writes it
  *   kind           species | subspecies | synonym
+ *   family         the species' family there
  */
 
 import * as fs from "fs";
@@ -62,20 +63,22 @@ export async function ensureBirdlifeInputs(): Promise<BirdlifeInputs | null> {
     const head = rows.find((r) => [...r.values()].includes("SISRecID"));
     if (!head) throw new Error(`birdlife: ${file} has no SISRecID column`);
     const col = (title: string) => { const c = [...head].find(([, v]) => v === title)?.[0]; if (!c) throw new Error(`birdlife: ${file} has no "${title}" column`); return c; };
-    const [name, synonyms, sis, subspecies] = [col("Scientific name"), col("Synonyms"), col("SISRecID"), col("SubsppID")];
+    const [name, synonyms, sis, subspecies, family] = [col("Scientific name"), col("Synonyms"), col("SISRecID"), col("SubsppID"), col("Family name")];
     const lines: string[] = [];
-    let species = 0;
+    // A subspecies row follows its species' row, and is in its family.
+    let species = 0, fam = "";
     for (const r of rows.slice(rows.indexOf(head) + 1)) {
       const n = r.get(name);
       if (!n) continue;
       if (r.get(sis)) {
         species++;
-        lines.push(`${r.get(sis)}\t${n}\tspecies`);
-        for (const y of (r.get(synonyms) ?? "").split(";").map((x) => x.trim()).filter(Boolean)) lines.push(`${r.get(sis)}\t${y}\tsynonym`);
-      } else if (r.get(subspecies)) lines.push(`${r.get(subspecies)!.split("_")[0]}\t${n}\tsubspecies`);
+        fam = r.get(family) ?? "";
+        lines.push(`${r.get(sis)}\t${n}\tspecies\t${fam}`);
+        for (const y of (r.get(synonyms) ?? "").split(";").map((x) => x.trim()).filter(Boolean)) lines.push(`${r.get(sis)}\t${y}\tsynonym\t${fam}`);
+      } else if (r.get(subspecies)) lines.push(`${r.get(subspecies)!.split("_")[0]}\t${n}\tsubspecies\t${fam}`);
     }
     if (species !== checklist.species) throw new Error(`birdlife: ${file} has ${species.toLocaleString()} species, not v${checklist.version}'s ${checklist.species.toLocaleString()}`);
-    fs.writeFileSync(path.join(d, "names.tsv"), "sis_taxon_id\tname\tkind\n" + lines.join("\n") + "\n");
+    fs.writeFileSync(path.join(d, "names.tsv"), "sis_taxon_id\tname\tkind\tfamily\n" + lines.join("\n") + "\n");
     console.log(`   ${checklist.name} v${checklist.version}: ${species.toLocaleString()} species, ${(lines.length - species).toLocaleString()} subspecies and synonyms`);
   });
   return { name: checklist.name, version: checklist.version, names: path.join(dir, "names.tsv") };

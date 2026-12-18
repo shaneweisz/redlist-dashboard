@@ -174,8 +174,8 @@ export const MATCHING_CASES: MatchCase[] = [
     authority: "(Linnaeus, 1758)",
     why: "The Red List includes the green heron; CoL holds it as Butorides virescens. Split into: counted whole too, and the GBIF key stays the striated heron's own.",
     source: SPEC_SOURCE,
-    confirmed: MATCHING_SPEC,
-    expect: { doubts: [], gbifKeyName: "Butorides striata", neListed: { "Butorides virescens": false }, selected: [{ name: "Butorides virescens", relation: "split into" }], rules: ["Red List synonym, split"] },
+    confirmed: DECEMBER_2026,
+    expect: { doubts: [], gbifKeyName: "Butorides striata", neListed: { "Butorides virescens": false }, selected: [{ name: "Butorides virescens", relation: "split into" }], rules: ["checklist name, split"] },
   },
   {
     name: "Corvus corone",
@@ -183,7 +183,7 @@ export const MATCHING_CASES: MatchCase[] = [
     why: "BirdLife's checklist files the hooded crow under it (Corvus corone cornix); CoL holds Corvus cornix as a species. Split into, on the checklist's word: counted whole, no doubt.",
     source: "docs/specs/matching.md; link/select.ts; inputs/birdlife.ts",
     confirmed: DECEMBER_2026,
-    expect: { doubts: [], gbifKeyName: "Corvus corone", selected: [{ name: "Corvus corone", relation: "is" }, { name: "Corvus cornix", relation: "split into" }], rules: ["checklist subspecies, split"] },
+    expect: { doubts: [], gbifKeyName: "Corvus corone", selected: [{ name: "Corvus corone", relation: "is" }, { name: "Corvus cornix", relation: "split into" }], rules: ["checklist name, split"] },
   },
   {
     name: "Zosterops virens",
@@ -200,6 +200,20 @@ export const MATCHING_CASES: MatchCase[] = [
     source: "docs/specs/matching.md; link/select.ts; inputs/birdlife.ts",
     confirmed: DECEMBER_2026,
     expect: { doubts: [], selected: [{ name: "Ardea ibis", relation: "is" }, { name: "Ardea coromanda", relation: "split into" }] },
+  },
+  {
+    name: "Cyanomitra verreauxii",
+    why: "BirdLife's checklist gives Nectarinia veroxii as a synonym; CoL files that name under Cyanomitra veroxii, a species of the same family. The checklist's name comes before the Red List's own synonym of the same name, so the CoL species counts whole, not only the records under that name.",
+    source: "docs/specs/matching.md; link/select.ts; inputs/birdlife.ts",
+    confirmed: DECEMBER_2026,
+    expect: { doubts: [], minRecords: 20000, selected: [{ name: "Cyanomitra veroxii", relation: "split into" }], rules: ["checklist name, split"] },
+  },
+  {
+    name: "Aquila fasciata",
+    why: "BirdLife's synonym Hieraaetus fasciatus is a second accepted CoL record of the species (CoL spells it Hieraatus): the species under another name, so is, and the case stays what the primary record makes it, not split.",
+    source: "docs/specs/matching.md; link/select.ts; inputs/birdlife.ts",
+    confirmed: DECEMBER_2026,
+    expect: { doubts: [], gbifKeyName: "Aquila fasciata", selected: [{ name: "Hieraatus fasciatus", relation: "is" }], rules: ["CoL duplicate, checklist name"] },
   },
   {
     name: "Hoplocephalus bungaroides",

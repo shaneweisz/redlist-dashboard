@@ -242,7 +242,7 @@ function primaryReason(sel: Selection, sp: SpeciesInput, x: Selected): string {
 
 /** match_reason of a covered row: why the record is there. */
 function coveredReason(x: Selected, primary: ColRecord | null): string {
-  if (x.basis === "list") return "checklist subspecies, split";
+  if (x.basis === "list") return x.relation === "is" ? "CoL duplicate, checklist name" : "checklist name, split";
   if (x.basis === "synonym") return { "is": "CoL duplicate, Red List synonym", "split into": "Red List synonym, split", "part of": "Red List synonym, filed elsewhere",
     "refused": "Red List synonym, assessed separately" }[x.relation];
   if (x.relation === "part of") return "name under another species";
@@ -272,7 +272,7 @@ function describe(x: Selected, sp: SpeciesInput, isPrimary: boolean): string {
     "refused": s && !sameName(s.name, sp.name) ? ` Counts nothing: ${s.name} is assessed separately, or isn't this species.` : " Counts nothing.",
   }[x.relation];
   if (x.basis === "list") {
-    return `${x.list!.checklist} files ${x.list!.as} under ${sp.name}. CoL holds it as ${fmt(r)}${where} Counts every record of ${s?.name ?? r.name}.`;
+    return `${x.list!.checklist} ${x.list!.kind === "synonym" ? `gives ${x.list!.as} as a synonym of` : `files ${x.list!.as} under`} ${sp.name}. CoL holds it as ${fmt(r)}${where} Counts every record of ${s?.name ?? r.name}.`;
   }
   return `${isPrimary ? WHY[x.basis] : WHY[x.basis].replace("GBIF's matcher answered", "The matcher's answer")} ${fmt(r)}${where}${what}`;
 }
