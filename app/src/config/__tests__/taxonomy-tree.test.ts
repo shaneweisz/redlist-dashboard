@@ -1091,9 +1091,9 @@ describe("SSC Specialist Groups tree (invertebrates)", () => {
 describe("SSC Specialist Groups tree (plants)", () => {
   const sscPlantNode = findNode("ssc-plant-groups");
 
-  it("ssc-plant-groups exists, is not part of the default view, and has 10 children (9 groups + remainder)", async () => {
+  it("ssc-plant-groups exists, is not part of the default view, and has 11 children (10 groups + remainder)", async () => {
     expect(sscPlantNode).toBeDefined();
-    expect(sscPlantNode?.children?.length).toBe(10);
+    expect(sscPlantNode?.children?.length).toBe(11);
     expect(TAXONOMY_VIEWS.default.roots).not.toContain("ssc-plant-groups");
   });
 
@@ -1145,6 +1145,19 @@ describe("SSC Specialist Groups tree (plants)", () => {
     expect(await holds(octopusTree, "ssc-cactus-succulent")).toBe(true);
     expect(await holds(succulentSpurge, "ssc-cactus-succulent")).toBe(false);
     expect(await holds(succulentSpurge, "ssc-other-plants")).toBe(true);
+  });
+
+  it("Seaweed SG holds the brown algae, the red seaweeds and the mostly marine green class, not the stoneworts", async () => {
+    const kelp = { class_name: "Phaeophyceae", order_name: "Laminariales", family: "Laminariaceae", scientific_name: "Laminaria digitata", taxon_group: "brown_algae" };
+    const dulse = { class_name: "Florideophyceae", order_name: "Palmariales", family: "Palmariaceae", scientific_name: "Palmaria palmata", taxon_group: "red_algae" };
+    const seaLettuce = { class_name: "Ulvophyceae", order_name: "Ulvales", family: "Ulvaceae", scientific_name: "Ulva lactuca", taxon_group: "green_algae" };
+    const stonewort = { class_name: "Charophyceae", order_name: "Charales", family: "Characeae", scientific_name: "Chara vulgaris", taxon_group: "green_algae" };
+    for (const seaweed of [kelp, dulse, seaLettuce]) {
+      expect(await holds(seaweed, "ssc-seaweed")).toBe(true);
+      expect(await holds(seaweed, "ssc-other-plants")).toBe(false);
+    }
+    expect(await holds(stonewort, "ssc-seaweed")).toBe(false);
+    expect(await holds(stonewort, "ssc-other-plants")).toBe(true);
   });
 
   it("Cactus and Succulent SG holds the succulent genera its own words name, of families it doesn't hold whole", async () => {

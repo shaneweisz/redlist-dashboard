@@ -7,6 +7,7 @@ import { matchesMatchFilter } from "@/lib/gbif-match";
 import { creditMatcher } from "@/lib/credit-match";
 import { matchesYearRanges, matchesAssessmentYears, creditNames as creditNamesOf } from "@/lib/species-filters";
 import { speciesMatchesNode, findNode, matchesBreakdownName } from "@/lib/taxonomy-utils";
+import { loadsBySubgroup, speciesSourceIds, uniqueSpecies } from "@/lib/dashboard/species-sources";
 import { search } from "@/lib/search-shards/client";
 import { type RedListSpecies } from "@/hooks/useRedListSpeciesQuery";
 import { useTaxonPhoto } from "@/hooks/useTaxonPhoto";
@@ -33,7 +34,7 @@ export function useDashboardSpecies(input: DashboardFiltersState) {
   } = input;
   const error = useMemo(() => {
     if (selectedTaxa.size === 0) return null;
-    const fetchSet = isNewAssessments && selectedSubgroups.size > 0 ? [...selectedSubgroups] : [...selectedTaxa];
+    const fetchSet = speciesSourceIds(selectedTaxa, selectedSubgroups, isNewAssessments);
     const categoryParam = isNewAssessments ? "&category=NE" : "";
     for (const t of fetchSet) {
       const err = cache.errors[speciesApiUrl(t, categoryParam)];
@@ -49,9 +50,8 @@ export function useDashboardSpecies(input: DashboardFiltersState) {
     // In new-assessments mode, a drill-down fetches the SUB-GROUP directly so a sub-group of
     // a too-large aggregate (e.g. crustaceans under invertebrates, beetles under insects)
     // loads on its own instead of being filtered out of the parent's empty (tooLarge) result.
-    const fetchSet = isNewAssessments && selectedSubgroups.size > 0
-      ? [...selectedSubgroups]
-      : [...selectedTaxa];
+    // A Specialist Group does in either view (lib/dashboard/species-sources.ts).
+    const fetchSet = speciesSourceIds(selectedTaxa, selectedSubgroups, isNewAssessments);
     const categoryParam = isNewAssessments ? "&category=NE" : "";
 
     // If "all" is already cached, no individual fetches needed — "all" data covers everything.
@@ -75,7 +75,7 @@ export function useDashboardSpecies(input: DashboardFiltersState) {
   // requests for a selection the user has already moved on from.
   const speciesLoading = useMemo(() => {
     if (selectedTaxa.size === 0) return false;
-    const fetchSet = isNewAssessments && selectedSubgroups.size > 0 ? [...selectedSubgroups] : [...selectedTaxa];
+    const fetchSet = speciesSourceIds(selectedTaxa, selectedSubgroups, isNewAssessments);
     const categoryParam = isNewAssessments ? "&category=NE" : "";
     return fetchSet.some(t => cache.loadingUrls.has(speciesApiUrl(t, categoryParam)));
   }, [selectedTaxa, selectedSubgroups, isNewAssessments, cache.loadingUrls, speciesApiUrl]);
@@ -90,13 +90,13 @@ export function useDashboardSpecies(input: DashboardFiltersState) {
     if (allEntry && !allEntry.tooLarge) return allEntry.species;
     // In new-assessments mode a drill-down is fetched per sub-group, so merge those caches
     // when sub-groups are selected; otherwise merge the per-taxon caches.
-    const sourceIds = isNewAssessments && selectedSubgroups.size > 0 ? [...selectedSubgroups] : [...selectedTaxa];
+    const sourceIds = speciesSourceIds(selectedTaxa, selectedSubgroups, isNewAssessments);
     let merged: RedListSpecies[] = [];
     for (const taxonId of sourceIds) {
       const entry = cache.entries[speciesApiUrl(taxonId, categoryParam)];
       if (entry) merged = merged.concat(entry.species);
     }
-    return merged;
+    return sourceIds.length > 1 ? uniqueSpecies(merged) : merged;
   }, [selectedTaxa, selectedSubgroups, cache.entries, isNewAssessments, speciesApiUrl]);
 
   // assessedSpecies already contains NE species in new-assessments mode (the
@@ -112,10 +112,11 @@ export function useDashboardSpecies(input: DashboardFiltersState) {
   // this point narrows further.
   const taxaFilteredSpeciesBase = useMemo(() => {
     let filtered = assessedSpecies;
-    // In new-assessments mode with a sub-group selected, species were fetched per sub-group
-    // (taxon_id = the sub-group), so the speciesMatchesNode filter below is authoritative —
-    // skip the parent taxon_id filter, which would otherwise drop them.
-    if (selectedTaxa.size > 0 && !selectedTaxa.has("all") && !(isNewAssessments && selectedSubgroups.size > 0)) {
+    // Species fetched per sub-group (new-assessments mode, or a Specialist Group) are the
+    // sub-group's whatever taxon they sit under, so the speciesMatchesNode filter below is
+    // authoritative — skip the parent taxon_id filter, which would otherwise drop them
+    // (also when the taxon's rows are loaded beside a group's, for another kind of sub-group).
+    if (selectedTaxa.size > 0 && !selectedTaxa.has("all") && !loadsBySubgroup(selectedSubgroups, isNewAssessments)) {
       // Display-root entries (the 8 taxa) match by taxon_id. Any selected taxon
       // that isn't a taxonomy node — an arbitrary rank like ?taxa=turdidae or
       // ?taxa=panthera — is matched against the species' own class/order/family/genus
@@ -170,7 +171,7 @@ export function useDashboardSpecies(input: DashboardFiltersState) {
     const categoryParam = isNewAssessments ? "&category=NE" : "";
     const allEntry = cache.entries[speciesApiUrl("all", categoryParam)];
     if (allEntry && !allEntry.tooLarge) return true;
-    const ids = isNewAssessments && selectedSubgroups.size > 0 ? [...selectedSubgroups] : [...selectedTaxa];
+    const ids = speciesSourceIds(selectedTaxa, selectedSubgroups, isNewAssessments);
     return ids.every((t) => cache.entries[speciesApiUrl(t, categoryParam)]);
   }, [selectedTaxa, selectedSubgroups, isNewAssessments, cache.entries, speciesApiUrl]);
 
@@ -404,33 +405,35 @@ export function useDashboardSpecies(input: DashboardFiltersState) {
   // matches them.
   const sumRowsOf = useCallback((category: "" | "&category=NE"): RedListSpecies[] | null => {
     if (selectedTaxa.size === 0) return null;
+    const ne = category !== "";
+    const bySubgroup = loadsBySubgroup(selectedSubgroups, ne);
     const all = cache.entries[speciesApiUrl("all", category)];
     let rows: RedListSpecies[] = [];
     if (all && !all.tooLarge) rows = all.species;
     else {
-      for (const t of selectedTaxa) {
+      const sources = speciesSourceIds(selectedTaxa, selectedSubgroups, ne);
+      for (const t of sources) {
         const e = cache.entries[speciesApiUrl(t, category)];
         if (!e || e.tooLarge) return null;
         rows = rows.concat(e.species);
       }
+      if (sources.length > 1) rows = uniqueSpecies(rows);
     }
-    const ne = category !== "";
     const roots = [...selectedTaxa].filter((t) => t !== "all" && findNode(t));
     return rows.filter((s) => (s.category === "NE") === ne
-      && (selectedTaxa.has("all") || (s.taxon_id != null && selectedTaxa.has(s.taxon_id)) || (ne && roots.some((t) => speciesMatchesNode(s, t))))
+      && (bySubgroup || selectedTaxa.has("all") || (s.taxon_id != null && selectedTaxa.has(s.taxon_id)) || (ne && roots.some((t) => speciesMatchesNode(s, t))))
       && (selectedSubgroups.size === 0 || [...selectedSubgroups].some((sg) => speciesMatchesNode(s, sg))));
   }, [selectedTaxa, selectedSubgroups, cache.entries, speciesApiUrl]);
   const sumAssessedRows = useMemo(() => sumRowsOf(""), [sumRowsOf]);
   const sumAwaitingRows = useMemo(() => sumRowsOf("&category=NE"), [sumRowsOf]);
   // A failed request for them: the panel says so, and asking again retries.
-  const sumError = useMemo(() => [...selectedTaxa].some((t) => cache.errors[speciesApiUrl(t, "")] || cache.errors[speciesApiUrl(t, "&category=NE")]),
-    [selectedTaxa, cache.errors, speciesApiUrl]);
+  const sumError = useMemo(() => speciesSourceIds(selectedTaxa, selectedSubgroups, false).some((t) => cache.errors[speciesApiUrl(t, "")])
+    || speciesSourceIds(selectedTaxa, selectedSubgroups, true).some((t) => cache.errors[speciesApiUrl(t, "&category=NE")]),
+    [selectedTaxa, selectedSubgroups, cache.errors, speciesApiUrl]);
   const requestSumRows = useCallback((awaiting = false) => {
-    for (const t of selectedTaxa) {
-      cache.request(speciesApiUrl(t, ""));
-      if (awaiting) cache.request(speciesApiUrl(t, "&category=NE"));
-    }
-  }, [selectedTaxa, cache.request, speciesApiUrl]); // eslint-disable-line react-hooks/exhaustive-deps
+    for (const t of speciesSourceIds(selectedTaxa, selectedSubgroups, false)) cache.request(speciesApiUrl(t, ""));
+    if (awaiting) for (const t of speciesSourceIds(selectedTaxa, selectedSubgroups, true)) cache.request(speciesApiUrl(t, "&category=NE"));
+  }, [selectedTaxa, selectedSubgroups, cache.request, speciesApiUrl]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Clear preview once the species appears in bulk-loaded data
   useEffect(() => {
