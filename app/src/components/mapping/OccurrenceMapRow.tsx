@@ -335,9 +335,6 @@ interface OccurrenceMapRowProps {
   /** Shown beside the legend's CoL names: opens the account of how the count
    *  is made (the dashboard's Taxonomy tab), which these names are the map of. */
   onExplainCount?: () => void;
-  /** Called once the occurrence data has loaded and there are no records to show,
-   * letting the parent fall back to another tab (e.g. Catalogue of Life). */
-  onEmpty?: () => void;
 }
 
 /**
@@ -403,7 +400,6 @@ export default function OccurrenceMapRow({
   onExplainCount,
   dashboardTaxonToken,
   dashboardSpeciesKey,
-  onEmpty,
 }: OccurrenceMapRowProps) {
   const inatPageSize = INAT_PAGE_SIZE;
   const [photosOpen, setPhotosOpen] = useState(false);
@@ -820,7 +816,7 @@ export default function OccurrenceMapRow({
   const dashboardHref = useMemo(() => {
     if (!scientificName) return "/";
     // The dashboard's own URL builder, so this link can't drift from what it
-    // reads. Opens the row itself, on the GBIF tab (its default).
+    // reads. Opens the row itself, on the GBIF tab.
     return "/" + mergeParamsIntoSearch(nearbyParam ? `?near=${encodeURIComponent(nearbyParam)}` : "", {
       search: scientificName,
       viewMode: category === "NE" ? "new-assessments" : "reassessments",
@@ -1204,15 +1200,6 @@ export default function OccurrenceMapRow({
       live = false;
     };
   }, [taxonGroup, scientificName]);
-
-  // Once occurrences have loaded, tell the parent if GBIF (which includes iNat
-  // records) returned nothing — so an unevaluated species with no occurrence data
-  // can fall back to another tab (e.g. Catalogue of Life).
-  useEffect(() => {
-    if (!loadingOccurrences && totalOccurrences === 0) {
-      onEmpty?.();
-    }
-  }, [loadingOccurrences, totalOccurrences, onEmpty]);
 
   // Fetch iNat photos for a given page
   const fetchInatPhotos = useCallback((page: number, limit: number) => {

@@ -75,6 +75,31 @@ export interface RedListSpecies {
   col_record_id?: string;
   /** NE rows: the CoL checklist (source key) it comes from, named by src/config/col-sources.json. The Source checklist card's value. */
   col_source?: string | null;
+  /** A described list's species (src/config/described-lists.ts): the list ("mdd") and its id there. Absent on a CoL species. */
+  list?: string;
+  /** Its id in that list; for an assessed species, the id of the list species it matches (the Taxonomy tab's). */
+  list_id?: string | null;
+  /** Assessed rows of a group with a list matched to the Red List (MDD): how it was matched, or "no match" (src/lib/list-match.ts). */
+  list_match?: string;
+  /** The list species it matches: its name and authorship there (Taxonomy tab). */
+  list_name?: string;
+  list_authorship?: string;
+  /** Assessed, no list species is it: what the list makes of its name, and the list species named (';'-joined). */
+  list_note?: string;
+  list_related?: string;
+  list_related_ids?: string;
+  /** NE rows of a described list: how its CoL species was found (list-species.ts), for its GBIF records. */
+  col_match?: string;
+  /** NE rows of a described list: extinct after 1500 CE, so it may need an EX assessment. */
+  extinct?: boolean;
+  /** Assessed rows: how it adds to # Described (lib/described-sum.ts); absent when it counts one species. */
+  described_role?: "lumped" | "none" | string;
+  /** Assessed rows: the described species it counts beyond its first (a CoL split counted whole); absent when none. */
+  described_extra?: number;
+  /** Assessed rows in a lump: the described species (species/ row keys) it shares with other assessments. */
+  described_lumps?: string[];
+  /** Assessed rows in a lump: its species' names, in described_lumps' order (MDD's, for a mammal). */
+  described_lump_names?: string[];
   /** NE rows: the assessed species with a doubt it may be (flagged). */
   may_be_assessed?: string[];
   /** NE rows: assessed species whose part-of records lie under it, or whose name it holds: "<name> (part of | same name)". A note, not a flag. */

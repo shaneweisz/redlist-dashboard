@@ -2,6 +2,7 @@
 
 import React from "react";
 import { MATCH_CASES, SPLIT_OFF, matchesMatchFilter } from "@/lib/gbif-match";
+import { isListKey } from "@/lib/list-match";
 
 import { chartControlClass } from "@/components/redlist/chart-controls";
 
@@ -18,7 +19,7 @@ const SPLIT_OFF_COLOR = "#8b5cf6";
 // Catalogue of Life match: how CoL holds each Red List species, one bar per case
 // (docs/specs/matching.md, "Cases"); then the species CoL split off one that its
 // count leaves out; and the header's flagged count, the species whose match has
-// doubts. A species row's ⚑ opens its Taxonomy tab, which says which. Assessed species only: the
+// doubts; a species' Taxonomy tab says which. Assessed species only: the
 // card isn't in the Not Evaluated view.
 
 export function GbifMatchCard() {
@@ -72,7 +73,7 @@ export function GbifMatchCard() {
               if (!k) return;
               const isMulti = event.metaKey || event.ctrlKey;
               setMatch(prev => {
-                const next = new Set(isMulti ? prev : [...prev].filter(x => x === k || x === "flagged"));
+                const next = new Set(isMulti ? prev : [...prev].filter(x => x === k || x === "flagged" || isListKey(x)));
                 if (next.has(k)) next.delete(k); else next.add(k);
                 return next;
               });

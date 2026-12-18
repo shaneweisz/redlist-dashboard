@@ -3,7 +3,7 @@
  * the sync's own model (specialist_group_species, scripts/sync/dbt/models/lists/)
  * rather than a copy of its rules: dbt builds the remits from the seeds once,
  * compiles the model, and each call runs that SQL over the rows given, as
- * assessed species.
+ * assessed species (no CoL or list species).
  *
  * Needs uv (dbt runs through it), as the count/lists tests do.
  */
@@ -41,6 +41,12 @@ function ready() {
     await conn.run(`COPY (SELECT NULL::VARCHAR AS col_id, NULL::VARCHAR AS taxon_group, NULL::VARCHAR AS class_name,
         NULL::VARCHAR AS order_name, NULL::VARCHAR AS family, NULL::VARCHAR AS scientific_name,
         NULL::VARCHAR AS rank, NULL::VARCHAR AS status, NULL::BOOLEAN AS demoted WHERE false) TO '${T.taxa}' (FORMAT parquet)`);
+    // And a described list's species from list_species, and which groups have one.
+    fs.mkdirSync(path.dirname(T.listSpecies), { recursive: true });
+    await conn.run(`COPY (SELECT NULL::VARCHAR AS row_key, NULL::VARCHAR AS col_id, NULL::VARCHAR AS taxon_group, NULL::VARCHAR AS class_name,
+        NULL::VARCHAR AS order_name, NULL::VARCHAR AS family, NULL::VARCHAR AS scientific_name WHERE false) TO '${T.listSpecies}' (FORMAT parquet)`);
+    await conn.run(`COPY (SELECT NULL::VARCHAR AS taxon_group, NULL::VARCHAR AS kind, NULL::VARCHAR AS col_source WHERE false)
+        TO '${T.describedLists}' (FORMAT parquet)`);
     return { conn, sql, assessments: T.assessments };
   })();
   return setup;

@@ -2,6 +2,8 @@ import type React from "react";
 
 // The Taxonomy tab's lookup for a Not Evaluated species: its CoL record's authorship (an assessed row carries its own), fetched lazily.
 export type SynInfo = { col_id: string | null; accepted_name: string | null; accepted_authorship: string | null;
+  /** A mammal awaiting assessment: its authorship as MDD gives it. */
+  list_authorship?: string | null;
   /** The lookup failed: say so rather than wait on it. */
   failed?: boolean };
 

@@ -30,7 +30,7 @@ export function useChartData(input: DashboardFiltersState & DashboardSpeciesStat
     habitatImportanceActive, habitatSeasonsActive, habitatSuitabilityActive, isNewAssessments,
     matchesAssessorsFilter, matchesContributorsFilter, matchesFacilitatorsFilter, matchesFilters,
     filters, matchesGbifFilters, matchesInstitutionsFilter, matchesPriorityBox,
-    matchesReviewersFilter, matchesSearch, selectedCountries, selectedSystems, selectedChecklists, matchesDescribedYearFilter,
+    matchesReviewersFilter, matchesSearch, selectedCountries, selectedSystems, selectedChecklists, selectedMatch, matchesDescribedYearFilter,
     selectedHabitatImportance, selectedHabitatSeasons, selectedHabitatSuitability, setSelectedCountries,
     taxaFilteredSpecies, taxaFilteredSpeciesBase, threatsScope,
   } = input;
@@ -266,10 +266,10 @@ export function useChartData(input: DashboardFiltersState & DashboardSpeciesStat
     const tally = newMatchTally();
     taxaFilteredSpecies.forEach(s => {
       if (!matchesFilters(s, SKIP_REVISION)) return;
-      tallyMatch(tally, s);
+      tallyMatch(tally, s, selectedMatch);
     });
     return tally;
-  }, [taxaFilteredSpecies, matchesFilters]);
+  }, [taxaFilteredSpecies, matchesFilters, selectedMatch]);
 
   // Habitat counts: apply all filters EXCEPT habitat (all 4 dimensions — code
   // selection, specialists/major/resident toggles — so the drill-down counts and

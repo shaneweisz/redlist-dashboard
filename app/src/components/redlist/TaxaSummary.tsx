@@ -147,6 +147,8 @@ interface SubGroupSummary {
 
 export interface SelectedRow {
   id: string; name: string; assessed: number; notEvaluated: number | null;
+  /** # Described (species/'s described), outside a realm: what the header's sum explains. */
+  described?: number;
   /** The counts are the last place's, the new place's still loading. */
   pending?: boolean;
 }
@@ -422,9 +424,10 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
   const selectedRow = useMemo((): SelectedRow | null => {
     // Under a realm, its Awaiting count is the realm's (where it has one, the
     // rows with a %), which is what that list holds; elsewhere the global one.
-    const toRow = (r: { id: string; name: string; totalAssessed: number; colNe?: number; realmNe?: number; realmDescribed?: number }) =>
+    const toRow = (r: { id: string; name: string; totalAssessed: number; colNe?: number; colDescribed?: number; realmNe?: number; realmDescribed?: number }) =>
       ({ id: r.id, name: r.name, assessed: r.totalAssessed,
-        notEvaluated: r.realmDescribed != null ? r.realmNe ?? null : r.colNe ?? null });
+        notEvaluated: r.realmDescribed != null ? r.realmNe ?? null : r.colNe ?? null,
+        described: r.realmDescribed != null ? undefined : r.colDescribed });
     if (selectedSubgroups.size === 1) {
       const id = [...selectedSubgroups][0];
       for (const subs of Object.values(subgroupData)) {
@@ -443,13 +446,14 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
   const selName = selectedRow?.name;
   const selAssessed = selectedRow?.assessed;
   const selNe = selectedRow?.notEvaluated;
+  const selDescribed = selectedRow?.described;
   // The one taxon the selection is, whether or not its row is in yet.
   const selectionId = selectedSubgroups.size === 1 ? [...selectedSubgroups][0]
     : selectedSubgroups.size === 0 && selectedTaxa.size === 1 ? [...selectedTaxa][0] : undefined;
   useEffect(() => {
     if (!onSelectedRow) return;
     if (!loading && selId !== undefined && selName !== undefined && selAssessed !== undefined) {
-      onSelectedRow({ id: selId, name: selName, assessed: selAssessed, notEvaluated: selNe ?? null });
+      onSelectedRow({ id: selId, name: selName, assessed: selAssessed, notEvaluated: selNe ?? null, described: selDescribed });
       return;
     }
     // Another place for the same taxon: its counts are being fetched (the
@@ -459,7 +463,7 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
     onSelectedRow((prev) => (prev && prev.id === selectionId
       ? (prev.pending ? prev : { ...prev, pending: true })
       : null));
-  }, [selId, selName, selAssessed, selNe, onSelectedRow, loading, selectionId]);
+  }, [selId, selName, selAssessed, selNe, selDescribed, onSelectedRow, loading, selectionId]);
   // Refs to avoid stale closures in toggleExpand
   const subgroupDataRef = useRef(rawSubgroupData);
   subgroupDataRef.current = rawSubgroupData;

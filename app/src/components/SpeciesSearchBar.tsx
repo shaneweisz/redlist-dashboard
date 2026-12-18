@@ -6,6 +6,7 @@ import { CATEGORY_COLORS } from "../config/taxa";
 import { findNode, getViewRootForNode } from "../lib/taxonomy-utils";
 import { search } from "../lib/search-shards/client";
 import { openDashboard } from "../lib/dashboard/go-home";
+import { speciesHref } from "../lib/dashboard/species-href";
 import {
   captureSearchNoResults,
   captureSearchResultSelected,
@@ -189,29 +190,9 @@ export function SpeciesSearchBar() {
         rank: taxaResultsRef.current.length + resultsRef.current.indexOf(result),
       });
       lastSelectedResult = result;
-      const viewMode: ViewMode = result.category === "NE" ? "new-assessments" : "reassessments";
-
-      // Open on the node the species actually sits in — its family where CoL knows one
-      // (node_id, resolved server-side) — split into display-root + sub-group exactly like
-      // selectTaxon does. That is what puts its lineage on screen as the taxa table's
-      // ancestor rows (Invertebrates → Insects → Lepidoptera → Nymphalidae) instead of
-      // dropping the user at the bare top-level taxon, and on the not-evaluated side it is
-      // also what makes the species listable at all: that view loads one node's NE list and
-      // an aggregate like Invertebrates (~1.3M NE) is over the cap, so it could only ever
-      // show the "too many to load at once" prompt there (#453).
-      const viewRoot = result.node_id ? getViewRootForNode(result.node_id) : null;
-      const subgroup = viewRoot && result.node_id !== viewRoot ? result.node_id : null;
-
-      // Build URL with species selected — all filter state is driven from the URL
-      // The species opens in its own pane beside its family's charts and
-      // list, so the list is not narrowed to it.
-      const href = dashboardHref({
-        viewMode,
-        taxa: new Set([viewRoot ?? result.taxon_id]),
-        subgroups: new Set(subgroup ? [subgroup] : []),
-        species: result.species_key,
-        tab: "gbif",
-      });
+      // Open on the node the species actually sits in (see speciesHref), in its own
+      // pane beside its family's charts and list, so the list is not narrowed to it.
+      const href = speciesHref(result);
 
       openDashboard(href);
 

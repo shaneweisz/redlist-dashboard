@@ -3,7 +3,7 @@
 import { useCallback, useEffect } from "react";
 import { LuChevronDown, LuChevronUp, LuMaximize2, LuMinimize2 } from "react-icons/lu";
 import { CATEGORY_COLORS } from "@/config/taxa";
-import { pageOfIndex, speciesStep } from "@/lib/dashboard/species-step";
+import { speciesStep, tabForStep } from "@/lib/dashboard/species-step";
 import { speciesRowFacts } from "@/lib/dashboard/values";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { SpeciesDetail } from "@/components/dashboard/SpeciesDetail";
@@ -14,16 +14,17 @@ import TaxaIcon from "@/components/TaxaIcon";
 const BUTTON = "px-2 py-1 text-xs font-medium rounded-md border border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-40 disabled:hover:bg-transparent";
 
 /** Previous and next through the current sorted list, turning the table's
- *  page with it so the open species stays in the list beside it. */
+ *  page with it so the open species stays in the list beside it, and staying
+ *  on the open tab where the next species has it (tabForStep). */
 function useSpeciesStepping() {
-  const { PAGE_SIZE, selectedSpeciesKey, setCurrentPage, setSelectedSpeciesKey, sortedSpecies } = useDashboard();
+  const { pageOf, activeDetailTab, selectedSpeciesKey, setCurrentPage, setSelectedSpeciesKey, sortedSpecies } = useDashboard();
   const step = speciesStep(sortedSpecies, selectedSpeciesKey);
   const open = useCallback((key: string | null) => {
     if (!key) return;
     const index = sortedSpecies.findIndex((s) => s.species_key === key);
-    setCurrentPage(pageOfIndex(index, PAGE_SIZE));
-    setSelectedSpeciesKey(key);
-  }, [sortedSpecies, PAGE_SIZE, setCurrentPage, setSelectedSpeciesKey]);
+    setCurrentPage(pageOf(index));
+    setSelectedSpeciesKey(key, { tab: tabForStep(activeDetailTab, sortedSpecies[index]) });
+  }, [sortedSpecies, pageOf, activeDetailTab, setCurrentPage, setSelectedSpeciesKey]);
   return { ...step, total: sortedSpecies.length, goPrevious: () => open(step.previous), goNext: () => open(step.next) };
 }
 

@@ -5,8 +5,6 @@ import { cachedInatTaxon, loadInatTaxon, type InatTaxonCount } from "@/lib/redli
 
 interface NoGbifMatchProps {
   scientificName: string;
-  /** Lets the parent move an unevaluated species on to another tab (e.g. Catalogue of Life). */
-  onEmpty?: () => void;
 }
 
 /**
@@ -18,11 +16,7 @@ interface NoGbifMatchProps {
  * Otherwise (no exact iNaturalist match, none observed, or iNaturalist can't
  * be reached) it says nothing more.
  */
-export default function NoGbifMatch({ scientificName, onEmpty }: NoGbifMatchProps) {
-  useEffect(() => {
-    onEmpty?.();
-  }, [onEmpty]);
-
+export default function NoGbifMatch({ scientificName }: NoGbifMatchProps) {
   // The taxon and its total come from the same lookup (and cache) as the
   // table's thumbnail; undefined while loading, null with no exact match.
   const [taxon, setTaxon] = useState<InatTaxonCount | undefined>(() => cachedInatTaxon(scientificName));

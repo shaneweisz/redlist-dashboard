@@ -10,6 +10,8 @@
  * Columns:
  *   sis_taxon_id    the assessed species, else NULL
  *   col_id          the CoL species (species/), else NULL
+ *   row_key         the species/ row (a CoL species, or a described list's,
+ *                   src/config/described-lists.ts), else NULL
  *   group_id        the Specialist Group
  *
  * Decisions:
@@ -43,11 +45,19 @@ remits AS (
     {%- endfor %}
   FROM {{ ref('specialist_group_remits') }} n
 ),
+-- The groups whose described list isn't CoL's: their CoL species aren't species/'s rows.
+list_groups AS (
+  SELECT taxon_group FROM {{ source('link', 'described_lists') }} WHERE kind <> 'col-source'
+),
 species_rows AS (
-  -- The assessed species (lists/assessed's rows) and the CoL species (species/'s),
-  -- from the sources, since both lists carry this table's answer.
-  {%- for rel, id, where in [(source('sources', 'assessments'), "sis_taxon_id::BIGINT AS sis_taxon_id, NULL::VARCHAR AS col_id", "is_latest"),
-                             (source('sources', 'taxa'), "NULL::BIGINT, col_id", col_species())] %}
+  -- The assessed species (lists/assessed's rows) and species/'s rows: the CoL
+  -- species of a CoL group, and the list species of a group with another list
+  -- (list_species), from the sources, since both lists carry this table's answer.
+  {%- set list_species = source('link', 'list_species') %}
+  {%- for rel, id, where in [(source('sources', 'assessments'), "sis_taxon_id::BIGINT AS sis_taxon_id, NULL::VARCHAR AS col_id, NULL::VARCHAR AS row_key", "is_latest"),
+                             (source('sources', 'taxa'), "NULL::BIGINT, col_id, 'col-' || col_id",
+                              col_species() ~ " AND taxon_group NOT IN (SELECT taxon_group FROM list_groups)"),
+                             (list_species, "NULL::BIGINT, col_id, row_key", "TRUE")] %}
   SELECT {{ id }}, taxon_group,
          coalesce(lower(class_name), '') AS cls, coalesce(lower(order_name), '') AS ord, coalesce(lower(family), '') AS fam,
          coalesce(lower(split_part(scientific_name, ' ', 1)), '') AS gen, coalesce(lower(scientific_name), '') AS name
@@ -56,7 +66,7 @@ species_rows AS (
   {%- endfor %}
 ),
 matched AS (
-  SELECT r.sis_taxon_id, r.col_id, n.group_id, n.section_id, n.catch_all, n.claims,
+  SELECT r.sis_taxon_id, r.col_id, r.row_key, n.group_id, n.section_id, n.catch_all, n.claims,
          (   (len(n.class_in) = 0 OR list_contains(n.class_in_x, r.cls))
          AND (len(n.class_out) = 0 OR NOT list_contains(n.class_out_x, r.cls))
          AND (len(n.order_in) = 0 OR list_contains(n.order_in_x, r.ord) OR (r.ord = '' AND list_contains(n.order_in, r.cls)))
@@ -77,10 +87,10 @@ matched AS (
 held AS (
   SELECT *,
          -- How many groups in its section that claim (name classes or orders) hold it, not counting this one.
-         count(*) FILTER (claims AND by_filter) OVER (PARTITION BY sis_taxon_id, col_id, section_id)
+         count(*) FILTER (claims AND by_filter) OVER (PARTITION BY sis_taxon_id, row_key, section_id)
            - (claims AND by_filter)::INT AS claimed_by_siblings
   FROM matched WHERE by_filter OR by_override
 )
-SELECT sis_taxon_id, col_id, group_id
+SELECT sis_taxon_id, col_id, row_key, group_id
 FROM held
 WHERE by_override OR (by_filter AND NOT (catch_all AND claimed_by_siblings > 0))

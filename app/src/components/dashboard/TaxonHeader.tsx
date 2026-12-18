@@ -12,7 +12,9 @@ import { ALPHA2_TO_NAME } from "@/lib/countries";
 import { isScopeLayout } from "@/hooks/useFilterParams";
 import { REALMS } from "@/lib/realms";
 
-import { NE_COUNT_NOTE, NE_REALM_COUNT_NOTE } from "@/lib/dashboard/values";
+import { DescribedExplanation } from "@/components/dashboard/DescribedSumPanel";
+import { neCountNote } from "@/lib/dashboard/values";
+import { ALL_TAXON_GROUPS } from "@/config/taxonomy-groups";
 import {  } from "@/components/dashboard/parts";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 
@@ -29,6 +31,8 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
     resolveTaxonPhoto, selectedRow, selectedSubgroups, selectedTaxa, setNeNoteOpen, speciesListFetched,
     taxonRank, viewMode,
   } = useDashboard();
+  // How # Described adds up, opened from the chip beside the name.
+  const [explainOpen, setExplainOpen] = React.useState(false);
   if (!(onViewModeChange && selectedTaxa.size > 0 && !isScopeLayout(layoutMode))) return null;
   // One taxon selected but its row not reported yet (fresh load): hold
   // the header card's place with a placeholder rather than showing the
@@ -39,7 +43,18 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
   const inCard = !!selectedRow || rowPending;
   // The view cards' own type and padding: small only in the narrow column.
   const compact = !row;
-  const neNote = realmAwaiting ? NE_REALM_COUNT_NOTE : NE_COUNT_NOTE;
+  // Whose list the Awaiting count is by: each selected node's groups (all, for a node naming none).
+  const selectedIds = selectedSubgroups.size > 0 ? selectedSubgroups : selectedTaxa;
+  const groups = [...new Set([...selectedIds].flatMap((id) => {
+    // A live drill-down node is under its root's groups.
+    const g = findNode(parseDynamicNodeId(id)?.rootId ?? id)?.filter.taxonGroups;
+    return g?.length ? g : ALL_TAXON_GROUPS;
+  }))];
+  const neNote = neCountNote(groups, realmAwaiting);
+  // Where the two counts are the taxon's own, a chip beside the name opens how # Described adds up from them.
+  const described = !(assessmentScope || placeCountries || placeRealms) && selectedRow && !selectedRow.pending
+    && selectedRow.notEvaluated != null ? selectedRow.described : null;
+  const canExplain = described != null;
   const toggle = (
     // A raised card on a recessed track: the chosen view is a white card,
     // the other sinks into the grey track. At this size an inverted
@@ -80,18 +95,15 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
               take two lines, both cards the same height so the counts line up. */}
           <span className={`flex items-center justify-center gap-1 text-xs font-medium ${compact ? "leading-tight min-h-8" : "leading-tight min-h-8 sm:min-h-0 sm:leading-normal sm:whitespace-nowrap"} ${viewMode === mode ? "text-zinc-500 dark:text-zinc-400" : ""}`}>
             {label}
-            {/* The Not Evaluated count is Catalogue of Life's described
-                species minus those matched to an assessment, so it
-                depends on CoL's taxonomy. Hover tooltip (not a link or
-                button: it sits inside the tab button). */}
+            {/* The Awaiting count depends on the list it is counted by: the
+                note says which, on hover, and a tap shows it (touchscreens).
+                Not a <button>: it sits inside the tab button, so a click
+                stops there and doesn't switch the view. */}
             {mode === "new-assessments" && (
               <span
                 ref={neNoteRef}
                 className="relative group/info inline-flex p-1 -m-1"
                 aria-label={neNote}
-                // Tap opens it on touchscreens, where there's no hover.
-                // stopPropagation: the icon sits inside the tab button,
-                // so a tap must not also switch the view.
                 onClick={(e) => { e.stopPropagation(); setNeNoteOpen((o) => !o); }}
               >
                 <FaInfoCircle size={11} className="opacity-70" aria-hidden="true" />
@@ -145,7 +157,8 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
     ? (selectedRow.name.startsWith(taxonRank.name) ? taxonRank.rank : <>{taxonRank.rank} <i>{taxonRank.name}</i></>)
     : null;
   return (
-    <div className={`bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl flex flex-col gap-3 px-3 py-3 ${row ? "@[40rem]:flex-row @[40rem]:items-center" : ""}`}>
+    <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl flex flex-col gap-2 px-3 py-3">
+    <div className={`flex flex-col gap-3 ${row ? "@[40rem]:flex-row @[40rem]:items-center" : ""}`}>
       <div className="flex items-center gap-3 min-w-0 flex-1">
         {taxonPhoto ? (
           <PhotoCredit
@@ -170,6 +183,19 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
               goes under the name rather than cutting it to "Fung…". */}
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
             <span className="font-semibold text-lg text-zinc-900 dark:text-zinc-100 min-w-0 break-words">{selectedRow.name}</span>
+            {/* # Described, which the two counts add up to: not a view, so a
+                quiet chip by the name rather than a card, whose click opens
+                how it adds up. */}
+            {canExplain && (
+              <button type="button" aria-expanded={explainOpen} onClick={() => setExplainOpen((o) => !o)}
+                title={`${explainOpen ? "Hide" : "See"} how the ${described!.toLocaleString()} described species add up`}
+                className={`shrink-0 inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium rounded-full border transition-colors ${explainOpen
+                  ? "border-zinc-300 bg-zinc-100 text-zinc-900 dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-100"
+                  : "border-zinc-200 text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"}`}>
+                <span className="tabular-nums">{described!.toLocaleString()}</span> described
+                <span aria-hidden="true" className={`inline-block text-[9px] transition-transform ${explainOpen ? "rotate-180" : ""}`}>▾</span>
+              </button>
+            )}
             {/* Under a region scope everything on the page is that region's
                 assessments: said on the card every taxon opens with, in the
                 words of the list's chip, so it can't be read as global. */}
@@ -205,6 +231,9 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
         </div>
       </div>
       {toggle}
+    </div>
+    {/* How # Described adds up from the two counts, each table under its count. */}
+    {explainOpen && canExplain && <DescribedExplanation groups={groups} row={row} />}
     </div>
   );
 }

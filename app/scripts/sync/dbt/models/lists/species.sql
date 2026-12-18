@@ -1,23 +1,35 @@
 /**
- * lists/species/: one row per accepted CoL species the curated checklist keeps,
- * with its lineage, partitioned by taxon_group. The universe every "described"
- * and Not Evaluated count, list and search tier is drawn from.
+ * lists/species/: one row per species of each group's described list
+ * (src/config/described-lists.ts, docs/specs/described-lists.md), with its
+ * lineage, partitioned by taxon_group. The universe every "described" and
+ * Awaiting 1st Assessment count, list and search tier is drawn from.
  *
- * Built from: taxa, assessment_link, assessments (latest categories), paper_counts.
+ * Built from: taxa, list_species (link/list-species.ts), described_lists,
+ * assessment_link, assessments (latest categories), paper_counts.
  *
  * Columns:
- *   col_id, scientific_name, authorship, described_year,
+ *   row_key        the species' key: col-<col_id> for a CoL species (and a
+ *                  list's species matched to one), mdd-<id> or sis-<id> for one
+ *                  that isn't
+ *   list           the list it comes from: col | mdd | redlist
+ *   list_id        its id in that list (the CoL id, MDD's id, the SIS taxon id)
+ *   col_id         the CoL species it is: GBIF records, CoL's lineage and
+ *                  synonyms are reached through it. NULL for a list's species
+ *                  CoL doesn't hold.
+ *   scientific_name, authorship, described_year,
  *   kingdom, phylum, class_name, order_name, family, genus, extinct, in_base,
  *   systems        the realms CoL's environment puts it in (taxa), for a
  *                  realm's Not Evaluated count where CoL records nearly every
  *                  species' (lib/realms.ts's REALM_PERCENT_GROUPS)
  *   source_id      the CoL source (GSD) it comes from (taxa.source_id), named by
- *                  src/config/col-sources.json
+ *                  src/config/col-sources.json; NULL for a list's species
  *   described      the dashboard's universe (below)
+ *   awaiting       described, and no assessment counts it: the Awaiting 1st
+ *                  Assessment list. Every reader takes it from here.
  *   specialist_group  the SSC Specialist Group whose remit holds it, if any
  *                  (specialist_group_species)
  *   may_be_assessed  the assessed species with a doubt it may be (a candidate
- *                  not taken), ';'-joined; NULL when none
+ *                  not taken), ';'-joined; NULL when none (CoL's species only)
  *   assessed_here  assessed species whose part-of records lie under it, or whose
  *                  name it holds though their citation points elsewhere:
  *                  "<name> (part of | same name)", ';'-joined; NULL when none
@@ -25,13 +37,22 @@
  *                  literature works mentioning it, for a species no assessment
  *                  links (paper_counts; 0 otherwise: an assessed species' counts
  *                  are on assessed)
+ *   col_match      how a list's species was matched to its CoL species
+ *                  (list-species.ts); NULL for a CoL row, or with no CoL species
  *   taxon_group    the partition
  *
  * Decisions:
- *   - described: in a curated Base source, extant (or extinct and assessed EX
- *     or EW, which IUCN agrees with), and not excluded (seeds/domesticated-and-humans.tsv).
- *     This is the one definition: every reader filters on it, so no two counts
- *     can disagree about which species exist.
+ *   - A group's list decides its rows: a CoL group's are its CoL species; a
+ *     group with another list (mammals: MDD; birds: the Red List) has that
+ *     list's species, and none of CoL's.
+ *   - described: extant (or extinct and assessed EX or EW, which IUCN agrees
+ *     with), and not excluded (seeds/domesticated-and-humans.tsv). A CoL row
+ *     must also be in a curated Base source, and in a group listed by one CoL
+ *     source (molluscs: MolluscaBase), from that source. This is the one
+ *     definition: every reader filters on it, so no two counts can disagree
+ *     about which species exist.
+ *   - awaiting: nothing claims it (lists/species_claims: a list's match, or in
+ *     a group counted by CoL an is or split-into link).
  *   - Accepted in the XR and not demoted by the curated release (none are, against the XR's own release).
  */
 
@@ -53,19 +74,35 @@ notes AS (
   FROM {{ source('link', 'assessment_link') }} l
   JOIN {{ source('sources', 'assessments') }} a ON a.sis_taxon_id = l.sis_taxon_id AND a.is_latest
   WHERE l.col_species_id IS NOT NULL GROUP BY 1
+),
+lists AS (SELECT * FROM {{ source('link', 'described_lists') }}),
+col_rows AS (
+  SELECT 'col-' || t.col_id AS row_key, 'col' AS list, t.col_id AS list_id, t.col_id, t.scientific_name, t.authorship, t.described_year,
+         t.kingdom, t.phylum, t.class_name, t.order_name, t.family, t.genus, t.extinct, t.in_base, t.source_id, t.systems,
+         t.in_base AND (t.extinct IS NOT TRUE OR t.col_id IN (SELECT col_id FROM ex_ew_linked)) AND t.ne_excluded IS NULL
+           AND (l.col_source IS NULL OR t.source_id = l.col_source) AS described,
+         n.may_be_assessed, n.assessed_here, t.taxon_group
+  FROM {{ source('sources', 'taxa') }} t
+  LEFT JOIN lists l USING (taxon_group)
+  LEFT JOIN notes n USING (col_id)
+  WHERE {{ col_species() }} AND (l.kind IS NULL OR l.kind = 'col-source')
+),
+list_rows AS (
+  SELECT row_key, list, list_id, col_id, scientific_name, authorship, described_year, kingdom, phylum, class_name, order_name, family, genus,
+         extinct, NULL::BOOLEAN AS in_base, NULL::VARCHAR AS source_id, systems, described,
+         NULL::VARCHAR AS may_be_assessed, NULL::VARCHAR AS assessed_here, col_match, taxon_group
+  FROM {{ source('link', 'list_species') }}
 )
-SELECT col_id, scientific_name, authorship, described_year, kingdom, phylum, class_name, order_name, family, genus,
-       extinct, in_base, source_id, systems,
-       in_base AND (extinct IS NOT TRUE OR col_id IN (SELECT col_id FROM ex_ew_linked)) AND ne_excluded IS NULL AS described,
+SELECT u.row_key, u.list, u.list_id, u.col_id, u.scientific_name, u.authorship, u.described_year, u.kingdom, u.phylum, u.class_name, u.order_name,
+       u.family, u.genus, u.extinct, u.in_base, u.source_id, u.systems, u.described,
+       u.described AND NOT EXISTS (SELECT 1 FROM {{ ref('species_claims') }} c WHERE c.row_key = u.row_key) AS awaiting,
        g.group_id AS specialist_group,
-       n.may_be_assessed, n.assessed_here,
+       u.may_be_assessed, u.assessed_here,
        coalesce(papers.openalex_works, 0)::BIGINT AS openalex_works, coalesce(papers.bhl_works, 0)::BIGINT AS bhl_works,
-       taxon_group
-FROM {{ source('sources', 'taxa') }} t
-LEFT JOIN {{ ref('specialist_group_species') }} g USING (col_id)
-LEFT JOIN notes n USING (col_id)
+       u.col_match, u.taxon_group
+FROM (SELECT *, NULL::VARCHAR AS col_match FROM col_rows UNION ALL BY NAME SELECT * FROM list_rows) u
+LEFT JOIN {{ ref('specialist_group_species') }} g USING (row_key)
 LEFT JOIN (
   SELECT col_id AS paper_col_id, sum(works) FILTER (source = 'openalex') AS openalex_works, sum(works) FILTER (source = 'bhl') AS bhl_works
   FROM {{ ref('paper_counts') }} WHERE col_id IS NOT NULL GROUP BY 1
-) papers ON papers.paper_col_id = t.col_id
-WHERE {{ col_species() }}
+) papers ON papers.paper_col_id = u.col_id

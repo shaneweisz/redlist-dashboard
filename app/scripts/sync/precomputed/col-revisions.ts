@@ -40,9 +40,6 @@ export async function buildColRevisions(
   const outPath = output(colRevisionsFile);
 
   const conn = await openDuckDB();
-  // The CoL species an assessed species counts whole: those aren't on the NE list (ne.sql's rule).
-  await conn.run(`CREATE TEMP TABLE assessed_cids AS SELECT DISTINCT col_species_id AS col_id
-    FROM ${parquet(inputs.link)} WHERE relation IN ('is', 'split into') AND col_species_id IS NOT NULL`);
   await conn.run(`CREATE TEMP TABLE split_candidates AS SELECT * FROM ${parquet(inputs.splitCandidates)}`);
   const started = Date.now();
   const counts: Record<string, number> = {};
@@ -78,8 +75,8 @@ export async function buildColRevisions(
   const splitRows = await (await conn.run(`
     WITH ne AS (
       SELECT col_id, scientific_name FROM read_parquet('${speciesGlob}', hive_partitioning=true)
-      WHERE described
-        AND col_id NOT IN (SELECT col_id FROM assessed_cids)
+      -- The NE list (species/'s awaiting), its rows with a CoL species.
+      WHERE awaiting AND col_id IS NOT NULL
     ),
     parent_col AS (
       SELECT l.sis_taxon_id AS id, any_value(l.col_species_id) AS col_id

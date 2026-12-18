@@ -1,39 +1,63 @@
 /**
- * search/synonym-index: one row per CoL synonym of a described species, so a
- * search for an old name finds the current species.
+ * search/synonym-index: one row per old name that leads to a described
+ * species, so a search for it finds the current species.
  *
- * Built from: taxonomy/taxa, species/, assessment_link, lists/assessed.
+ * Built from: taxonomy/taxa, species/, species_claims, assessment_link,
+ * list_species, lists/assessed.
  *
  * Columns:
  *   synonym_name, synonym_name_lower
+ *                    a CoL synonym, or a list's name for a species it holds
+ *                    that its assessment names otherwise
  *   accepted_name, accepted_col_id, taxon_group
- *                    the described species it is a synonym of
- *   sis_id           the assessed species linked to it, else NULL (Not Evaluated)
- *   category         its category, 'NE' when not assessed
+ *                    where it leads: an assessed species by its assessment's
+ *                    name, else the species awaiting assessment; and the CoL
+ *                    species it was reached through
+ *   sis_id           the assessment, else NULL (awaiting)
+ *   category         its category, 'NE' when it awaits a first assessment
  *
  * Decisions:
- *   - Only synonyms of described species, so a hit routes like a direct one: to
- *     the assessed species, or to the Not Evaluated list.
- *   - The species whose own link it is, not one merely covering it; the lowest
- *     SIS id when two share it, so a rebuild picks the same one.
+ *   - An assessment's old names are the CoL synonyms of every CoL species it
+ *     reaches: the CoL species of each species it claims (species_claims; a
+ *     lump's assessments each keep the lump's), and each its own link reaches
+ *     whole (is, split into). A species awaiting assessment's are its own CoL
+ *     species'. No reader asks which list a row is from.
+ *   - A list's own name for a species it holds, where the assessment claiming
+ *     it names it otherwise (MDD's Saguinus tripartitus for the Red List's
+ *     Leontocebus tripartitus): search/name-index holds an assessed species by
+ *     its assessment's name only.
  *   - Sorted by synonym_name_lower when written, so a prefix search reads about
  *     one row group.
  */
-WITH assessed_link AS (
-  SELECT col_species_id AS col_id, arg_min(sis_taxon_id, [CASE WHEN role = 'covered' THEN 1 ELSE 0 END, sis_taxon_id]) AS sis_id
-  FROM {{ source('link', 'assessment_link') }} WHERE relation IN ('is', 'split into') GROUP BY col_species_id
+WITH routes AS (
+  SELECT s.col_id, c.sis_taxon_id AS sis_id, false AS awaiting, NULL::VARCHAR AS name, s.taxon_group
+  FROM {{ ref('species_claims') }} c JOIN {{ ref('species') }} s USING (row_key)
+  WHERE s.described AND s.col_id IS NOT NULL
+  UNION
+  SELECT l.col_species_id, a.id, false, NULL, a.taxon_group
+  FROM {{ source('link', 'assessment_link') }} l JOIN {{ ref('assessed') }} a ON a.id = l.sis_taxon_id
+  WHERE l.relation IN ('is', 'split into') AND l.col_species_id IS NOT NULL
+  UNION
+  SELECT col_id, NULL, true, scientific_name, taxon_group FROM {{ ref('species') }} WHERE awaiting AND col_id IS NOT NULL
+),
+names AS (
+  SELECT syn.scientific_name AS synonym_name, r.col_id, r.taxon_group, r.sis_id, r.awaiting, r.name
+  FROM {{ ref('app_taxa') }} syn JOIN routes r ON r.col_id = syn.parent_id
+  WHERE syn.status = 'synonym'
+  UNION
+  SELECT s.scientific_name, s.col_id, s.taxon_group, c.sis_taxon_id, false, NULL
+  FROM {{ source('link', 'list_species') }} s JOIN {{ ref('species_claims') }} c USING (row_key)
+  WHERE s.described
 )
-SELECT syn.scientific_name AS synonym_name,
-       lower(syn.scientific_name) AS synonym_name_lower,
-       acc.scientific_name AS accepted_name,
-       acc.col_id AS accepted_col_id,
-       acc.taxon_group AS taxon_group,
-       al.sis_id AS sis_id,
-       coalesce(a.iucn_category, 'NE') AS category
-FROM {{ ref('app_taxa') }} syn
-JOIN {{ ref('species') }} acc ON acc.col_id = syn.parent_id
-LEFT JOIN assessed_link al ON al.col_id = acc.col_id
-LEFT JOIN {{ ref('assessed') }} a ON a.id = al.sis_id
-WHERE syn.status = 'synonym'
-  AND acc.described
-  AND lower(syn.scientific_name) <> lower(acc.scientific_name)
+SELECT DISTINCT n.synonym_name,
+       lower(n.synonym_name) AS synonym_name_lower,
+       CASE WHEN n.awaiting THEN n.name ELSE a.scientific_name END AS accepted_name,
+       n.col_id AS accepted_col_id,
+       n.taxon_group,
+       n.sis_id,
+       CASE WHEN n.awaiting THEN 'NE' ELSE a.iucn_category END AS category
+FROM names n
+LEFT JOIN {{ ref('assessed') }} a ON a.id = n.sis_id
+WHERE lower(n.synonym_name) <> lower(CASE WHEN n.awaiting THEN n.name ELSE a.scientific_name END)
+  -- An assessment not on lists/assessed (none should be) routes nowhere: leave it out.
+  AND (n.awaiting OR a.id IS NOT NULL)

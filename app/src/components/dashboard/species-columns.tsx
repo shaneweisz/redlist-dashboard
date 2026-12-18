@@ -20,7 +20,9 @@ import { useDashboard } from "@/components/dashboard/DashboardContext";
  * Three lists from one: the standard list (category, date, GBIF total); the
  * Not Evaluated list (described year, GBIF total, the literature totals); and
  * the wide list, with the charts narrowed (the assessment's facts, where the
- * species lives, and GBIF, OpenAlex and BHL as groups of Total and New). A
+ * species lives, and GBIF, OpenAlex and BHL as groups of Total and New). The
+ * Not Evaluated list widens too, by its GBIF records' countries (no
+ * assessment, so no facts and no New). A
  * region scope drops every New, as it would be measured from the global
  * assessment's date, and with it the groups: the totals stand alone.
  *
@@ -90,8 +92,8 @@ function CategoryBadge({ s, criteria }: { s: Species; criteria: string | null | 
 
 export function useSpeciesColumns(): { columns: SpeciesColumn[]; wide: boolean; grouped: boolean; scroll: boolean } {
   const { GBIF_FILTERS, assessmentScope, getCountryName, isNE, isNewAssessments, listWide, speciesDetails } = useDashboard();
-  const wide = listWide && !isNewAssessments;
-  const showNew = wide && !assessmentScope;
+  const wide = listWide;
+  const showNew = wide && !assessmentScope && !isNewAssessments;
   // Groups only where they have two columns: Total and New. Under a region
   // scope the wide list has the totals alone, as plain columns.
   const grouped = showNew;
@@ -107,13 +109,13 @@ export function useSpeciesColumns(): { columns: SpeciesColumn[]; wide: boolean; 
       },
     },
     {
-      key: "criteria", show: wide, heading: "Criteria", title: "The Red List criteria the category was assessed under",
+      key: "criteria", show: wide && !isNewAssessments, heading: "Criteria", title: "The Red List criteria the category was assessed under",
       rem: 6, align: "left", text: true,
       cell: (s) => s.criteria ? <span title={`${s.criteria}${explainCriteria(s.criteria)}`}>{s.criteria}</span> : null,
     },
     {
       // The date on two lines, day and month over the year.
-      key: "date", show: true, heading: isNewAssessments ? "Descr." : wide ? "Assessment date" : "Date",
+      key: "date", show: true, heading: isNewAssessments ? (wide ? "Year described" : "Descr.") : wide ? "Assessment date" : "Date",
       title: isNewAssessments ? "Sort by the year described" : "Sort by assessment date",
       rem: wide ? 5.5 : 4, align: "right", sort: isNewAssessments ? "describedYear" : "year", wrap: wide,
       cell: (s) => {
@@ -124,12 +126,12 @@ export function useSpeciesColumns(): { columns: SpeciesColumn[]; wide: boolean; 
       },
     },
     {
-      key: "assessments", show: wide, heading: "Times assessed", title: "Times assessed for the Red List: sort",
+      key: "assessments", show: wide && !isNewAssessments, heading: "Times assessed", title: "Times assessed for the Red List: sort",
       rem: 4.5, align: "right", sort: "assessmentCount", wrap: true,
       cell: (s) => s.assessment_count ?? DASH,
     },
     {
-      key: "realm", show: wide, heading: "Realm", title: "Terrestrial, freshwater or marine, as the assessment records it",
+      key: "realm", show: wide && !isNewAssessments, heading: "Realm", title: "Terrestrial, freshwater or marine, as the assessment records it",
       rem: 3.5, align: "center",
       cell: (s) => {
         const realms = REALM_CHIPS.filter((r) => s.systems?.includes(r.value));
@@ -139,7 +141,8 @@ export function useSpeciesColumns(): { columns: SpeciesColumn[]; wide: boolean; 
       },
     },
     {
-      key: "countries", show: wide, heading: "Countries", title: "Countries the assessment records it in: sort by how many",
+      key: "countries", show: wide, heading: "Countries",
+      title: isNewAssessments ? "Countries its GBIF records are in: sort by how many" : "Countries the assessment records it in: sort by how many",
       rem: 4, align: "right", sort: "countryCount",
       cell: (s) => {
         const codes = s.countries ?? [];

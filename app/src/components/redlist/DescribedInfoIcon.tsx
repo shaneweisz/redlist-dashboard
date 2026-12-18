@@ -5,8 +5,10 @@ import { createPortal } from "react-dom";
 import { FaInfoCircle, FaFlag } from "react-icons/fa";
 
 import { findNode, describeFilter, COL_RELEASE_LABEL, COL_RELEASE_URL, primaryFilterRank, breakdownDisplayName, graDisplayNames } from "@/lib/taxonomy-utils";
-import { IUCN_SOURCE_URL } from "@/config/taxonomy-groups";
+import { IUCN_SOURCE_URL, TAXON_GROUP_NAMES, ALL_TAXON_GROUPS } from "@/config/taxonomy-groups";
 import { REDLIST_RELEASE } from "@/config/redlist-release";
+import { describedListsFor } from "@/config/described-lists";
+
 import { isDynamicNodeId, dynamicNodeDisplayName, dynamicNodeFilter, dynamicNodeRankInfo, parseDynamicNodeId } from "@/lib/dynamic-taxon";
 import { buildBreakdownCorrectionMailto } from "@/lib/correction-email";
 import type { BreakdownEntry } from "@/lib/data/col-breakdown";
@@ -68,7 +70,11 @@ export function DescribedSourceInfoIcon({ describedSource, setDescribedSource }:
         >
           <p>
             {describedSource === "col"
-              ? `Described species in ${COL_RELEASE_LABEL}`
+              ? <>Described species in {COL_RELEASE_LABEL}, except where a group follows its own list:{" "}
+                  {describedListsFor(ALL_TAXON_GROUPS, { label: COL_RELEASE_LABEL, url: COL_RELEASE_URL })
+                    .filter((l) => l.kind !== "col")
+                    .map((l) => `${l.label} for ${l.groups.map((g) => (TAXON_GROUP_NAMES[g] ?? g).toLowerCase()).join(", ")}`)
+                    .join("; ")}.</>
               : `Estimates from IUCN Red List Table 1a (${REDLIST_RELEASE})`}
           </p>
           <p className="mt-1">
@@ -95,7 +101,7 @@ export function DescribedSourceInfoIcon({ describedSource, setDescribedSource }:
                       : "text-zinc-300 hover:bg-zinc-600"
                   }`}
                 >
-                  {src === "iucn" ? "IUCN" : "CoL"}
+                  {src === "iucn" ? "IUCN" : "Checklists"}
                 </button>
               ))}
             </span>
@@ -251,6 +257,8 @@ export function DescribedInfoIcon({ nodeId, source, breakdown }: { nodeId: strin
   if (!node && !dynFilter) return null;
   if (source === "iucn" && !node?.estimatedSource) return null;
   const filter = node?.filter ?? dynFilter!;
+  const describedLists = describedListsFor(filter.taxonGroups?.length ? filter.taxonGroups : ALL_TAXON_GROUPS,
+    { label: COL_RELEASE_LABEL, url: COL_RELEASE_URL });
 
   // A dynamic node's full ancestor chain (e.g. "Order: Rodentia; Family:
   // Heteromyidae; Genus: Chaetodipus"), each part linked to CoL — liveColIds
@@ -372,16 +380,26 @@ export function DescribedInfoIcon({ nodeId, source, breakdown }: { nodeId: strin
                 />
               ) : null}
               <p className="mt-1.5 text-zinc-300">
+                {/* Each group's described list (src/config/described-lists.ts):
+                    the Catalogue of Life unless the group has its own. */}
                 Source:{" "}
-                <a href={COL_RELEASE_URL} target="_blank" rel="noopener noreferrer" className="text-blue-300 hover:text-blue-200 underline">
-                  {COL_RELEASE_LABEL}
-                </a>
+                {describedLists.map((l, i) => (
+                  <React.Fragment key={l.kind + l.label}>
+                    {i > 0 && "; "}
+                    <a href={l.url} target="_blank" rel="noopener noreferrer" className="text-blue-300 hover:text-blue-200 underline">
+                      {l.label}
+                    </a>
+                    {describedLists.length > 1 && ` for ${l.groups.map((g) => (TAXON_GROUP_NAMES[g] ?? g).toLowerCase()).join(", ")}`}
+                  </React.Fragment>
+                ))}
                 .{" "}
                 {/* The Source checklist card on its page lists the checklists CoL
                     has these species from, each filtering the list to its own. */}
-                <a href={nodeSpeciesListHref(nodeId, "new-assessments")} target="_blank" rel="noopener noreferrer" className="text-blue-300 hover:text-blue-200 underline">
-                  See which checklists they come from ↗
-                </a>
+                {describedLists.some((l) => l.kind === "col") && (
+                  <a href={nodeSpeciesListHref(nodeId, "new-assessments")} target="_blank" rel="noopener noreferrer" className="text-blue-300 hover:text-blue-200 underline">
+                    See which checklists they come from ↗
+                  </a>
+                )}
               </p>
               {/* The reader most likely to spot a wrong breakdown is a specialist
                   group member who knows the group's real circumscription. Opens

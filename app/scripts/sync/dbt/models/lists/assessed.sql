@@ -51,7 +51,37 @@
  *   latest_institutions
  *   assessment_count         years with a published assessment
  *   specialist_group         the SSC Specialist Group whose remit holds it, if any
- *                            (specialist_group_species)
+ *   list_match               for a group whose described list is matched to the Red
+ *                            List (MDD, src/config/described-lists.ts): how it was
+ *                            matched (link/list-species.ts), 'no match' when no
+ *                            list species is it; NULL for other groups
+ *   list_id, list_name, list_authorship
+ *                            the list's species it matches (MDD's id and name)
+ *   list_note, list_related  for one no list species is: what the list makes of
+ *                            its name ('subspecies of' | 'split into' | 'nomen
+ *                            dubium') and the list species named (';'-joined),
+ *   list_related_ids         and their ids there, in the same order
+ *   described_role           how it adds to # Described (species/'s described
+ *                            species). An assessment claims the list species it
+ *                            matches (MDD), itself (the Red List's list), or the
+ *                            CoL species its link counts whole. 'lumped': it
+ *                            claims a species other assessments claim too (MDD
+ *                            holds them as one); 'counts': it claims species no
+ *                            other does; 'none': it claims none. No assessment of
+ *                            a lump is picked as the one counting it: each is
+ *                            'lumped' alike.
+ *   described_extra          species it alone claims beyond the one its role
+ *                            counts ('counts': beyond its first, a CoL split
+ *                            counted whole; 'lumped': all of them, since the
+ *                            lump's species is counted apart)
+ *   described_lumps          for a 'lumped' one, the species/ row_keys it shares
+ *                            (';'-joined). Per node: described = assessed − none
+ *                            − lumped + distinct described_lumps + extra +
+ *                            awaiting, but for species the list places in
+ *                            another node (specialist_group_species).
+ *   described_lump_names     the names of those species, in described_lumps'
+ *                            order (MDD's, for a mammal): what the list's lump
+ *                            headings say
  *
  * Decisions:
  *   - Common name: IUCN's, else iNaturalist's.
@@ -99,6 +129,21 @@ unlisted AS (
         WHERE NOT EXISTS (SELECT 1 FROM nearest x WHERE x.sis = c.sis AND x.usage_key = c.usage_key) GROUP BY ALL) g
   LEFT JOIN {{ source('sources', 'taxa') }} t ON t.col_id = g.id
   GROUP BY g.sis
+),
+-- The described species (species/) each assessment counts (lists/species_claims).
+claims AS (
+  SELECT c.sis_taxon_id AS sis, c.row_key
+  FROM {{ ref('species_claims') }} c JOIN {{ ref('species') }} s USING (row_key) WHERE s.described
+),
+-- What each assessment claims: species it alone claims, and those it shares (a lump).
+claimants AS (SELECT row_key, count(DISTINCT sis) AS n FROM claims GROUP BY 1),
+-- (claims is a UNION, so an assessment claims a species once: the two lists line up.)
+claim_roles AS (
+  SELECT c.sis, count(DISTINCT c.row_key) FILTER (n.n = 1) AS sole,
+         string_agg(c.row_key, ';' ORDER BY c.row_key) FILTER (n.n > 1) AS lumps,
+         string_agg(s.scientific_name, ';' ORDER BY c.row_key) FILTER (n.n > 1) AS lump_names
+  FROM claims c JOIN claimants n USING (row_key) JOIN {{ ref('species') }} s USING (row_key)
+  GROUP BY 1
 ),
 match_records AS (
   SELECT note.sis, to_json(list_concat(
@@ -152,7 +197,15 @@ SELECT latest.sis_taxon_id AS id, latest.scientific_name,
        latest.assessors AS latest_assessors, latest.reviewers AS latest_reviewers, latest.facilitators AS latest_facilitators,
        latest.contributors AS latest_contributors, latest.institutions AS latest_institutions,
        coalesce(history.n, 1)::BIGINT AS assessment_count,
-       sg.group_id AS specialist_group
+       sg.group_id AS specialist_group,
+       -- Its group's own described list, where it is matched to one (not the Red List's own, nor a CoL source's): how, and the species it matches.
+       CASE WHEN dl.kind NOT IN ('redlist', 'col-source') THEN coalesce(lm.list_match, 'no match') END AS list_match,
+       lm.list_id, lm.list_name, lm.list_authorship, lm.list_note, lm.list_related, lm.list_related_ids,
+       -- How it adds to # Described (species/'s described): in a lump, counts species alone, or none.
+       CASE WHEN cr.lumps IS NOT NULL THEN 'lumped' WHEN cr.sole > 0 THEN 'counts' ELSE 'none' END AS described_role,
+       CASE WHEN cr.lumps IS NOT NULL THEN coalesce(cr.sole, 0) ELSE greatest(coalesce(cr.sole, 0) - 1, 0) END::INTEGER AS described_extra,
+       cr.lumps AS described_lumps,
+       cr.lump_names AS described_lump_names
 FROM {{ source('sources', 'assessments') }} latest
 LEFT JOIN {{ ref('specialist_group_species') }} sg ON sg.sis_taxon_id = latest.sis_taxon_id
 LEFT JOIN {{ ref('record_counts') }} gbif ON gbif.sis_taxon_id = latest.sis_taxon_id
@@ -168,4 +221,8 @@ LEFT JOIN (SELECT sis_taxon_id, count(*) AS n FROM {{ ref('assessment_history') 
   ON history.sis_taxon_id = latest.sis_taxon_id
 LEFT JOIN {{ source('sources', 'common_names') }} inat ON inat.source = 'inat' AND inat.kind = 'display'
   AND inat.scientific_name = latest.scientific_name AND inat.kingdom = {{ inat_kingdom("latest.taxon_group") }}
+LEFT JOIN {{ source('link', 'described_lists') }} dl ON dl.taxon_group = latest.taxon_group
+-- A matched list's (MDD's): the Red List's own list matches each assessment to itself, nothing to show.
+LEFT JOIN {{ source('link', 'list_matches') }} lm ON lm.sis_taxon_id = latest.sis_taxon_id AND dl.kind NOT IN ('redlist', 'col-source')
+LEFT JOIN claim_roles cr ON cr.sis = latest.sis_taxon_id
 WHERE latest.is_latest

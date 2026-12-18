@@ -27,7 +27,7 @@ describe("sortSpecies", () => {
 describe("labels", () => {
   it("names categories in words and counts compactly", () => {
     expect(categoryLabel("EN")).toBe("Endangered");
-    expect(categoryLabel("NE")).toBe("Not assessed");
+    expect(categoryLabel("NE")).toBe("Not Evaluated");
     expect(categoryLabel("LR/lc")).toBe("Least Concern");
     expect([compactCount(950), compactCount(1432), compactCount(16042), compactCount(717562), compactCount(2_400_000)]).toEqual([
       "950", "1.4k", "16k", "718k", "2.4M",

@@ -33,3 +33,90 @@ unit_tests:
       rows:
         - {ne_col_id: NEG, parent_id: 10, parent_name: Gazella gazella, rn: 1}
         - {ne_col_id: GT, parent_id: 11, parent_name: Giraffa camelopardalis, rn: 1}
+
+  - name: synonyms_of_shown_species_by_source
+    description: >
+      CoL's synonyms and ambiguous synonyms of the species the app shows (a
+      described species, or one an assessment's link counts), not misapplied
+      names and not another species' synonyms; then a list's own, as it gives
+      them.
+    model: synonyms
+    given:
+      - input: ref('app_taxa')
+        format: sql
+        rows: |
+          SELECT * FROM (VALUES
+            ('A', NULL, 'accepted', 'species', 'Mus alpha', 'Gray, 1850', 'muridae'),
+            ('A1', 'A', 'synonym', 'species', 'Mus primus', 'Smith, 1820', 'muridae'),
+            ('A2', 'A', 'ambiguous synonym', 'species', 'Mus secundus', NULL, 'muridae'),
+            ('A3', 'A', 'misapplied', 'species', 'Mus tertius', NULL, 'muridae'),
+            ('L', NULL, 'accepted', 'species', 'Rattus linked', NULL, 'muridae'),
+            ('L1', 'L', 'synonym', 'species', 'Rattus olim', 'Jones (1901)', 'muridae'),
+            ('X', NULL, 'accepted', 'species', 'Mus nowhere', NULL, 'muridae'),
+            ('X1', 'X', 'synonym', 'species', 'Mus unseen', NULL, 'muridae')
+          ) t(col_id, parent_id, status, rank, scientific_name, authorship, family)
+      - input: ref('species')
+        format: sql
+        rows: |
+          SELECT * FROM (VALUES ('A')) t(col_id)
+      - input: source('link', 'assessment_link')
+        format: sql
+        rows: |
+          SELECT * FROM (VALUES ('L')) t(col_species_id)
+      - input: source('link', 'list_synonyms')
+        format: sql
+        rows: |
+          SELECT * FROM (VALUES ('mdd', '14', 'Mus dosytrichos', 'H. R. Schinz, 1821', 1821)) t(list, list_id, name, authorship, year)
+    expect:
+      rows:
+        - {source: col, accepted_id: A, name: Mus primus, authorship: "Smith, 1820", year: 1820, status: synonym}
+        - {source: col, accepted_id: A, name: Mus secundus, authorship: null, year: null, status: ambiguous synonym}
+        - {source: col, accepted_id: L, name: Rattus olim, authorship: Jones (1901), year: 1901, status: synonym}
+        - {source: mdd, accepted_id: "14", name: Mus dosytrichos, authorship: "H. R. Schinz, 1821", year: 1821, status: null}
+
+  - name: source_species_rows_and_pointers
+    description: >
+      A shown species' own row, with its name and lowercase family; every other
+      CoL usage under it points to it; species not shown get no row; a list's
+      species get theirs, with the assessments that share one (the counted one
+      first), and none when only one does. (The synonyms nested on a species' row are
+      synonyms_of_shown_species_by_source's.)
+    model: source_species_rows
+    given:
+      - input: source('sources', 'taxa')
+        format: sql
+        rows: |
+          SELECT * FROM (VALUES
+            ('A', 'Mus alpha', 'Gray, 1850', 'Muridae', 'A'),
+            ('A1', 'Mus primus', 'Smith, 1820', 'Muridae', 'A'),
+            ('A2', 'Mus alpha beta', NULL, 'Muridae', 'A'),
+            ('X', 'Mus nowhere', NULL, 'Muridae', 'X'),
+            ('X1', 'Mus unseen', NULL, 'Muridae', 'X')
+          ) t(col_id, scientific_name, authorship, family, species_id)
+      - input: ref('species')
+        format: sql
+        rows: |
+          SELECT * FROM (VALUES ('A')) t(col_id)
+      - input: source('link', 'assessment_link')
+        format: sql
+        rows: |
+          SELECT * FROM (VALUES (NULL::VARCHAR)) t(col_species_id)
+      - input: source('link', 'list_species')
+        format: sql
+        rows: |
+          SELECT * FROM (VALUES ('mdd', '14', 'Mus dosytrichus', '(Schinz, 1821)', 'Muridae'), ('mdd', '15', 'Mus solus', NULL, 'Muridae'), (NULL, NULL, 'Mus alpha', NULL, 'Muridae')) t(list, list_id, scientific_name, authorship, family)
+      - input: source('link', 'list_matches')
+        format: sql
+        rows: |
+          SELECT * FROM (VALUES (1::BIGINT, 'mdd', '14'), (2::BIGINT, 'mdd', '14'), (3::BIGINT, 'mdd', '15')) t(sis_taxon_id, list, list_id)
+      - input: ref('assessed')
+        format: sql
+        rows: |
+          SELECT * FROM (VALUES (1::BIGINT, 'Mus dosytrichus'), (2::BIGINT, 'Mus brevis'), (3::BIGINT, 'Mus solus')) t(id, scientific_name)
+    expect:
+      rows:
+        - {source: col, id: A, accepted_id: A, name: Mus alpha, authorship: "Gray, 1850", family: muridae, assessed: null}
+        - {source: col, id: A1, accepted_id: A, name: null, authorship: null, family: null, assessed: null}
+        - {source: col, id: A2, accepted_id: A, name: null, authorship: null, family: null, assessed: null}
+        - {source: mdd, id: "14", accepted_id: "14", name: Mus dosytrichus, authorship: "(Schinz, 1821)", family: muridae, assessed: "Mus brevis;Mus dosytrichus"}
+        - {source: mdd, id: "15", accepted_id: "15", name: Mus solus, authorship: null, family: muridae, assessed: null}

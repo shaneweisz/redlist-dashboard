@@ -1,0 +1,125 @@
+/**
+ * Which list each IUCN group's described species come from (docs/specs/described-lists.md).
+ *
+ * By default the Catalogue of Life. A group whose Red List Authority follows
+ * another list, and whose list we may reuse, takes that list instead: the one
+ * IUCN's Table 1a cites for the group, so # Described and the Awaiting 1st
+ * Assessment list can be checked against it.
+ *
+ * Read by the sync (scripts/sync/link/list-species.ts builds the rows, dbt's
+ * species/ keeps them) and by the app (the # Described popover names the list).
+ */
+
+/** What the app calls a list: its own words, so a new list needs no code to be named. */
+interface ListNames {
+  name: string;
+  /** In a sentence ("Mammal Diversity Database v2.5"). */
+  label: string;
+  /** In a short label ("not a species in MDD"). */
+  abbr: string;
+  /** In a heading or title, with its version where it has one ("MDD v2.5"). */
+  title: string;
+  url: string;
+  why: string;
+}
+
+/** How a group's described species are found. */
+export type DescribedList =
+  /** CoL, only the species it takes from one of its sources (a ChecklistBank source key, src/config/col-sources.json),
+   *  as CoL's release holds it: `version` is that copy's (a date for a list read live, like MolluscaBase); the sync stops on another. */
+  | ({ kind: "col-source"; colSource: string; version: string } & ListNames)
+  /** The Red List's own assessments are the list: every species on it is assessed. */
+  | ({ kind: "redlist" } & ListNames)
+  /** The Mammal Diversity Database, a release pinned by its Zenodo record. */
+  | ({ kind: "mdd"; version: string; /** Its release date (the Zenodo record's). */ issued: string; zenodoRecord: string; doi: string; speciesFile: string; synonymsFile: string;
+      /** A species' page, `{id}` its id in the list. */ speciesUrl: string;
+      /** Species in the release (its species file's name says so): the sync stops on any other count. */ species: number } & ListNames);
+
+export const DESCRIBED_LISTS: Record<string, DescribedList> = {
+  mammals: {
+    kind: "mdd",
+    name: "Mammal Diversity Database",
+    label: "Mammal Diversity Database v2.5",
+    abbr: "MDD",
+    title: "MDD v2.5",
+    version: "2.5",
+    issued: "2026-07-28",
+    zenodoRecord: "21654811",
+    doi: "10.5281/zenodo.21654811",
+    speciesFile: "MDD_v2.5_6904species.csv",
+    species: 6904,
+    synonymsFile: "Species_Syn_v2.5.csv",
+    url: "https://www.mammaldiversity.org/",
+    speciesUrl: "https://www.mammaldiversity.org/taxon/{id}/",
+    why: "the list IUCN's Table 1a cites for mammals, and most mammal Specialist Groups follow",
+  },
+  birds: {
+    kind: "redlist",
+    name: "BirdLife International's checklist, as the Red List assesses it",
+    label: "the Red List's own birds (BirdLife)",
+    abbr: "the Red List",
+    title: "the Red List (BirdLife)",
+    url: "https://datazone.birdlife.org/about-our-science/taxonomy",
+    why: "the Red List's own bird taxonomy, and every species on it is assessed",
+  },
+  molluscs: {
+    kind: "col-source",
+    colSource: "1130",
+    version: "2026-10-01",
+    name: "MolluscaBase, through the Catalogue of Life",
+    label: "MolluscaBase of 2026-10-01 (in the Catalogue of Life)",
+    abbr: "MolluscaBase",
+    title: "MolluscaBase 2026-10-01",
+    url: "https://www.molluscabase.org",
+    why: "the list IUCN's Table 1a cites for molluscs; the Catalogue of Life's other mollusc species are ITIS names MolluscaBase rejects or doesn't hold",
+  },
+};
+
+/** The list a group's described species come from, or null for the Catalogue of Life. */
+export function describedListOf(taxonGroup: string): DescribedList | null {
+  return DESCRIBED_LISTS[taxonGroup] ?? null;
+}
+
+/** The list of a kind, as a species' `list` names it ("mdd"), if a group uses one. */
+export function listOfKind<K extends DescribedList["kind"]>(kind: K | string | null | undefined): Extract<DescribedList, { kind: K }> | null {
+  return (Object.values(DESCRIBED_LISTS).find((l) => l.kind === kind) as Extract<DescribedList, { kind: K }> | undefined) ?? null;
+}
+
+/** A list of its own species, matched to the Red List's assessments (MDD): not the Red List's, nor a CoL source's. */
+export type MatchedList = Extract<DescribedList, { speciesUrl: string }>;
+export function isMatchedList(l: DescribedList | null | undefined): l is MatchedList {
+  return !!l && "speciesUrl" in l;
+}
+
+/** A matched list's page for one of its species. */
+export const listSpeciesUrl = (l: MatchedList, id: string) => l.speciesUrl.replace("{id}", encodeURIComponent(id));
+
+/** A list as the app names it: a short label, a link, and the groups it serves. */
+export interface DescribedListLabel {
+  /** "col" for the Catalogue of Life as a whole. */
+  kind: "col" | DescribedList["kind"];
+  label: string;
+  /** Its name in a short label ("not a species in MDD"), and with its version for a title ("MDD v2.5"). */
+  abbr: string;
+  title: string;
+  url: string;
+  groups: string[];
+}
+
+/**
+ * The lists the described species of these groups come from, in the groups'
+ * order, one entry per list; `col` labels the Catalogue of Life for groups with
+ * no list of their own (the caller's release label and link).
+ */
+export function describedListsFor(taxonGroups: readonly string[], col: { label: string; url: string; abbr?: string; title?: string }): DescribedListLabel[] {
+  const out = new Map<string, DescribedListLabel>();
+  for (const g of taxonGroups) {
+    const l = describedListOf(g);
+    const key = l ? l.kind + ("colSource" in l ? l.colSource : "") : "col";
+    const entry = out.get(key) ?? { ...(l ? { kind: l.kind, label: l.label, url: l.url, abbr: l.abbr, title: l.title }
+      : { kind: "col" as const, abbr: "CoL", title: col.label, ...col }), groups: [] };
+    entry.groups.push(g);
+    out.set(key, entry);
+  }
+  return [...out.values()];
+}

@@ -23,6 +23,7 @@ import { dedupeByRowKey, pickTaxa } from "@/lib/search-shards/rank";
 import { getTaxaSummary, getColRevisions, type CreditSource, type HistoryMap } from "@/lib/data/species-store";
 import { isDynamicNodeId, dynamicNodeFilter, buildDynamicNodeId, rankOrderFor, isLiveDrilldownNode, COMMON_NAME_BY_VALUE, type DynamicRank, type DynamicSegment } from "@/lib/dynamic-taxon";
 import { filterToSql, sqlLit, GENUS_SQL } from "@/lib/taxonomy-sql";
+import { DESCRIBED_LISTS, isMatchedList } from "@/config/described-lists";
 import { sisRowKey, colRowKey, speciesRowKey, type SpeciesRowKey } from "@/lib/species-row-key";
 import { neRealms } from "@/lib/realms";
 
@@ -76,22 +77,15 @@ export async function getConn(): Promise<DuckDBConnection> {
   return connPromise;
 }
 
-// The NE de-dup set (assessed col_ids) and the GBIF-by-col_id overlay map are GLOBAL
-// (taxon-independent) but were rebuilt on every NE query — and the assessed set was
-// scanned twice. Materialize both once per warm container as temp tables; large
-// groups (plants ~280k) stop paying for the ~557k-row GBIF aggregation + the 173k
-// anti-set on each request. Reset on failure so a transient R2 error can retry.
-// Exported for src/lib/data/live-taxa-children.ts, which needs the same assessed
-// col_ids (ne_assessed_col_ids) for its own colNe counts on the same connection.
+// The GBIF-by-col_id overlay map is GLOBAL (taxon-independent): materialize it once
+// per warm container as a temp table, so large groups (plants ~280k) stop paying for
+// the ~557k-row GBIF read on each request. Reset on failure so a transient R2 error
+// can retry. (Which species are on the NE list is species/'s `awaiting`, the sync's.)
 let neHelpersPromise: Promise<void> | null = null;
 export function ensureNeHelpers(conn: DuckDBConnection): Promise<void> {
   if (!neHelpersPromise) {
     neHelpersPromise = (async () => {
-      const linkUri = parquetUri("assessment_link.parquet");
       const neUri = parquetUri("ne.parquet");
-      await conn.run(`CREATE TEMP TABLE ne_assessed_col_ids AS
-        SELECT DISTINCT col_species_id AS col_id FROM read_parquet('${linkUri}')
-        WHERE relation IN ('is', 'split into') AND col_species_id IS NOT NULL`); // read with NOT IN, where one NULL empties the list
       // ne.parquet is one row per col_id already (its GBIF key IS the col_id).
       await conn.run(`CREATE TEMP TABLE ne_gbif_by_col AS
         SELECT col_id, gbif_species_key, gbif_georeferenced_records_count, gbif_all_records_count,
@@ -168,7 +162,8 @@ const ASSESSED_SELECT = `
   systems, growth_forms, movement_pattern, possibly_extinct, possibly_extinct_in_the_wild,
   criteria, threat_codes, habitat_codes, latest_assessors, latest_reviewers, latest_facilitators,
   latest_contributors, latest_institutions,
-  assessment_count, specialist_group`;
+  assessment_count, specialist_group, list_match, list_id, list_name, list_authorship,
+  list_note, list_related, list_related_ids, described_role, described_extra, described_lumps, described_lump_names`;
 
 // Whether species/ carries CoL's realms (`systems`, issue #634): a sync from
 // before it doesn't, and then no realm % or realm-scoped Awaiting list is
@@ -261,6 +256,20 @@ export function toSpeciesRow(r: Record<string, unknown>) {
     ...(r.col_name ? { col_name: String(r.col_name) } : {}),
     ...(r.col_authorship ? { col_authorship: String(r.col_authorship) } : {}),
     ...(r.col_record_id ? { col_record_id: String(r.col_record_id) } : {}),
+    // Its group's described list, where it is matched to the Red List (MDD): how, and the species it matches (src/lib/list-match.ts).
+    ...(r.list_match ? { list_match: String(r.list_match) } : {}),
+    ...(r.list_id ? { list_id: String(r.list_id) } : {}),
+    ...(r.list_name ? { list_name: String(r.list_name) } : {}),
+    ...(r.list_authorship ? { list_authorship: String(r.list_authorship) } : {}),
+    ...(r.list_note ? { list_note: String(r.list_note) } : {}),
+    ...(r.list_related ? { list_related: String(r.list_related) } : {}),
+    ...(r.list_related_ids ? { list_related_ids: String(r.list_related_ids) } : {}),
+    // How it adds to # Described (lib/described-sum.ts): only where it isn't the common case, one species counted.
+    ...(r.described_role && r.described_role !== "counts" ? { described_role: String(r.described_role) } : {}),
+    ...(Number(r.described_extra) > 0 ? { described_extra: Number(r.described_extra) } : {}),
+    // Its lumps (the list holds it and other assessments as one species): the species, for the sum's count of them, and the others, for the tag.
+    ...(r.described_lumps ? { described_lumps: String(r.described_lumps).split(";") } : {}),
+    ...(r.described_lump_names ? { described_lump_names: String(r.described_lump_names).split(";") } : {}),
     // Latest (most recent) assessment's credits, denormalized into
     // assessed.parquet — the list view's credit filters read these.
     latest_assessors: (r.latest_assessors as string) ?? null,
@@ -375,24 +384,22 @@ export async function querySpecies(opts: {
   let result = rows.map(toSpeciesRow);
 
   // Not-Evaluated species (#271, Phase 3): on an NE fetch, add every species under
-  // this taxon that is NOT IUCN-assessed — keyed by CoL `col_id`, not by name. Name
-  // de-duping double-counted: IUCN assesses Hipposideros X while CoL's accepted name
-  // is Doryrhina X (a genus reassignment), so the same animal showed once as assessed
-  // and again as "new". assessment_link bridges both names to one col_id, so de-duping by
-  // col_id collapses them. Two parts: (A) the CoL extant universe under the taxon minus
-  // already-assessed col_ids, with GBIF occurrences overlaid; (B) GBIF-observed species
-  // not represented in that universe (orphans). Safety-capped.
+  // this taxon that is NOT IUCN-assessed: species/'s `awaiting` rows, which the sync
+  // decides once (by assessment_link for a CoL group, so an assessed Hipposideros X
+  // that CoL calls Doryrhina X isn't listed again; by the group's own described list's
+  // match otherwise), with GBIF occurrences overlaid. Safety-capped.
   if (opts.includeNE && whereSql) {
     const taxonId = opts.group ? mapTaxonId(opts.group) : canonicalizeTaxonId(opts.taxon);
-    // Build (once per warm container) the global de-dup set + GBIF overlay map.
+    // Build (once per warm container) the GBIF overlay map.
     await ensureNeHelpers(conn);
-    const assessedColIds = "(SELECT col_id FROM ne_assessed_col_ids)"; // assessed col_ids (de-dup key)
     const speciesUri = parquetUri("species/**/*.parquet");
 
-    // The NE list IS the described species under the taxon (species/'s `described`:
-    // the sync's one definition) not already assessed. species/ is partitioned by taxon_group,
-    // so the SAME `whereSql` used for the assessed parquet filters + prunes it.
-    const univFilter = `${whereSql} AND described AND col_id NOT IN ${assessedColIds}`;
+    // The NE list IS species/'s awaiting rows under the taxon (the sync's one
+    // definition: described, and no assessment counts it; for a group whose
+    // described list isn't CoL's, by that list's own match, never CoL's link).
+    // species/ is partitioned by taxon_group, so the SAME `whereSql` used for the
+    // assessed parquet filters + prunes it.
+    const univFilter = `${whereSql} AND awaiting`;
 
     // Count first (cheap). A giant aggregate (insects ~935k, invertebrates ~1.3M) exceeds
     // the cap — serializing it is a 250MB+ payload the browser can't load. Flag `tooLarge`
@@ -410,12 +417,13 @@ export async function querySpecies(opts: {
       // universe (woolly mammoth in_base=false; American mastodon CoL-unmatched).
       const systemsCol = (await speciesHasSystems()) ? "systems" : "NULL::VARCHAR AS systems";
       const univSql = `
-        SELECT u.col_id, u.scientific_name, u.class_name, u.order_name, u.family, u.taxon_group, u.described_year, u.specialist_group,
-               u.may_be_assessed, u.assessed_here, u.systems, u.source_id,
+        SELECT u.row_key, u.list, u.list_id, u.col_match, u.extinct, u.col_id, u.scientific_name, u.class_name, u.order_name, u.family, u.taxon_group,
+               u.described_year, u.specialist_group, u.may_be_assessed, u.assessed_here, u.systems, u.source_id,
                g.gbif_species_key, g.gbif_georeferenced_records_count, g.gbif_all_records_count,
                g.countries, g.gbif_all_records_countries, g.common_name, u.openalex_works, u.bhl_works
         FROM (
-          SELECT col_id, scientific_name, class_name, order_name, family, taxon_group, described_year, specialist_group, may_be_assessed, assessed_here,
+          SELECT row_key, list, list_id, col_match, extinct, col_id, scientific_name, class_name, order_name, family, taxon_group, described_year,
+                 specialist_group, may_be_assessed, assessed_here,
                  openalex_works, bhl_works, source_id, ${systemsCol}
           FROM read_parquet('${speciesUri}', hive_partitioning=true) ${univFilter}
         ) u
@@ -429,10 +437,9 @@ export async function querySpecies(opts: {
         // absence exactly as the nulls it receives today (audited: every access is
         // optional-chained, falsy-checked, or NE-skipped).
         //
-        // The row key is the CoL id itself (`col-…`). This list IS the CoL universe —
-        // one row per col_id by construction, so the id it keys on is the id it was
-        // selected by, and it identifies the same species no matter which query
-        // produced the row. That last property is load-bearing and used not to hold:
+        // The row key is species/'s own (`col-…` for a CoL species, `mdd-…` for a
+        // described list's species CoL doesn't hold): one per row by construction,
+        // so it identifies the same species no matter which query produced the row. That last property is load-bearing and used not to hold:
         // when the key was a per-query decrementing counter, a species fetched once
         // under "Mammals" and again scoped to "Rodentia" got a different key each time
         // (every query restarted from -2,000,000,000) while two unrelated species could
@@ -446,7 +453,7 @@ export async function querySpecies(opts: {
         // requested taxon (top-level filter); GBIF key/count/countries/common_name
         // overlaid when the species is GBIF-observed.
         result.push({
-          species_key: colRowKey(String(r.col_id)),
+          species_key: String(r.row_key),
           sis_taxon_id: null,
           col_id: (r.col_id as string) ?? null,
           scientific_name: r.scientific_name ?? "",
@@ -476,6 +483,11 @@ export async function querySpecies(opts: {
           systems: neRealms(r.systems, String(r.taxon_group)),
           // The CoL checklist it comes from, for the Source checklist card (every NE row has one).
           col_source: str(r.source_id),
+          // A described list's species (src/config/described-lists.ts): which list and its id there.
+          ...(r.list && r.list !== "col" ? { list: String(r.list), list_id: str(r.list_id) } : {}),
+          ...(r.col_match ? { col_match: String(r.col_match) } : {}),
+          // Extinct, awaiting an EX assessment: only a described list's (MDD's are all after 1500 CE).
+          ...(r.extinct === true && r.list && r.list !== "col" ? { extinct: true } : {}),
           // Only on the few it applies to (src/lib/gbif-match.ts), to keep the row slim.
           ...(r.may_be_assessed ? { may_be_assessed: splitList(r.may_be_assessed) } : {}),
           ...(r.assessed_here ? { assessed_here: splitList(r.assessed_here) } : {}),
@@ -800,9 +812,10 @@ export async function searchSpecies(query: string, limit = 10): Promise<SearchRe
   // (name-dedup suffices, no link anti-join needed). Render as NE → leaf taxon.
   const seen = new Set(fast.map((r) => r.scientific_name.toLowerCase()));
   const colSql = `
-    SELECT col_id, scientific_name, taxon_group, class_name, order_name, family
+    SELECT row_key, col_id, scientific_name, taxon_group, class_name, order_name, family
     FROM read_parquet('${parquetUri("species/**/*.parquet")}', hive_partitioning=true)
-    WHERE scientific_name ILIKE '%' || $q || '%' AND described
+    -- A described list's assessed rows (birds: the Red List's own) are the direct search's.
+    WHERE scientific_name ILIKE '%' || $q || '%' AND described AND (list = 'col' OR awaiting)
     ORDER BY (lower(scientific_name) LIKE $q || '%') DESC, lower(scientific_name)
     LIMIT ${(lim - fast.length) * 3 + 5}`;
   const colRows = (await conn.runAndReadAll(colSql, { q: query.toLowerCase() })).getRowObjects();
@@ -813,9 +826,9 @@ export async function searchSpecies(query: string, limit = 10): Promise<SearchRe
     const tg = String(r.taxon_group);
     const lineage = { class_name: str(r.class_name), order_name: str(r.order_name), family: str(r.family) };
     fast.push({
-      species_key: colRowKey(String(r.col_id)),
+      species_key: String(r.row_key),
       sis_taxon_id: null,
-      col_id: String(r.col_id),
+      col_id: str(r.col_id),
       scientific_name: name,
       common_name: null,
       taxon_id: mapTaxonId(tg),
@@ -923,6 +936,8 @@ export interface SpeciesSynonyms {
   col_id: string | null;
   accepted_name: string | null;
   accepted_authorship: string | null;
+  /** A species of a group's own list (MDD): the list's authorship for it. */
+  list_authorship?: string | null;
 }
 
 // Synonyms (+ accepted name/authorship) for one species, for the detail panel's Taxonomy tab.
@@ -1199,6 +1214,83 @@ export async function getAssessedByGbifKeys(keys: readonly string[]): Promise<
 function yearOf(date: string | null): number | null {
   const y = date ? parseInt(date.slice(0, 4), 10) : NaN;
   return Number.isFinite(y) ? y : null;
+}
+
+/**
+ * A list species' authorship as its list gives it (MDD: "O. Thomas, 1902"),
+ * by row key. Only the files of groups with a matched list are read.
+ */
+export async function getListAuthorship(rowKey: string): Promise<string | null> {
+  const groups = Object.keys(DESCRIBED_LISTS).filter((g) => isMatchedList(DESCRIBED_LISTS[g]));
+  if (!groups.length) return null;
+  const conn = await getConn();
+  const r = (await conn.runAndReadAll(
+    `SELECT authorship FROM read_parquet([${groups.map((g) => sqlLit(parquetUri(`species/taxon_group=${g}/*.parquet`))).join(", ")}]) WHERE row_key = $k AND list <> 'col' LIMIT 1`,
+    { k: rowKey })).getRowObjects();
+  return r.length ? (r[0].authorship as string) ?? null : null;
+}
+
+/** A synonym as the Taxonomy tab lists it. */
+export interface SourceSynonym { name: string; authorship: string | null; ambiguous?: true }
+
+/** The species a source holds a name under, for the Taxonomy tab: its family and its synonyms. */
+export interface SourceSpecies {
+  /** The accepted species: for a CoL record that is a synonym, the species CoL files it under. */
+  id: string;
+  name: string | null;
+  authorship: string | null;
+  /** Lowercase, as every source's family is kept. */
+  family: string | null;
+  synonyms: SourceSynonym[];
+  /** A list species more than one assessment matches (MDD lumps them): their names, the one # Described counts first. */
+  assessed?: string[];
+  /** A list species: the list's taxonomy notes. */
+  notes?: string;
+}
+
+/** No species lists more synonyms than this in the tab. */
+const MAX_SYNONYMS = 300;
+
+/**
+ * The Taxonomy tab's species by source: for each CoL record id (a synonym or
+ * subspecies resolved to the species CoL files it under) and each id in the group's list, that
+ * species' name, family and synonyms, oldest first. Keyed by the id asked for.
+ *
+ * taxonomy/source_species is sorted by source and id in small row groups and
+ * carries a species' synonyms on its own row, so this is one small read; a
+ * second only for a record that isn't a species itself.
+ */
+export async function getSourceSpecies(colIds: string[], listIds: string[]): Promise<{ col: Record<string, SourceSpecies>; list: Record<string, SourceSpecies> }> {
+  const conn = await getConn();
+  type Row = { source: string; id: string; accepted_id: string; name: string | null; authorship: string | null; family: string | null; assessed: string | null;
+    synonyms: { name: string; authorship: string | null; ambiguous: boolean | null }[] | null;
+    notes: string | null };
+  const read = async (ids: string[]) => {
+    if (!ids.length) return [] as Row[];
+    const rs = await conn.runAndReadAll(
+      `SELECT source, id, accepted_id, name, authorship, family, assessed, synonyms[1:${MAX_SYNONYMS}] AS synonyms,
+              notes
+       FROM read_parquet('${parquetUri("source_species.parquet")}') WHERE id IN (${[...new Set(ids)].map(sqlLit).join(", ")})`);
+    return rs.getRowObjectsJson() as unknown as Row[];
+  };
+  const asSpecies = (r: Row): SourceSpecies => ({ id: r.accepted_id, name: r.name, authorship: r.authorship, family: r.family,
+    ...(r.assessed ? { assessed: r.assessed.split(";") } : {}),
+    ...(r.notes ? { notes: r.notes } : {}),
+    synonyms: (r.synonyms ?? []).map((x) => ({ name: x.name, authorship: x.authorship ?? null, ...(x.ambiguous ? { ambiguous: true as const } : {}) })) });
+  const rows = await read([...colIds, ...listIds]);
+  const col = new Map(rows.filter((r) => r.source === "col").map((r) => [r.id, r]));
+  const list = new Map(rows.filter((r) => r.source !== "col").map((r) => [r.id, r]));
+  // Records that aren't a species themselves: their species' own rows.
+  const pointing = [...col.values()].filter((r) => r.id !== r.accepted_id).map((r) => r.accepted_id);
+  const species = new Map((await read(pointing)).filter((r) => r.source === "col").map((r) => [r.id, r]));
+  const out = { col: {} as Record<string, SourceSpecies>, list: {} as Record<string, SourceSpecies> };
+  for (const id of colIds) {
+    const r = col.get(id);
+    const own = r && (r.id === r.accepted_id ? r : species.get(r.accepted_id));
+    if (own) out.col[id] = asSpecies(own);
+  }
+  for (const id of listIds) { const r = list.get(id); if (r) out.list[id] = asSpecies(r); }
+  return out;
 }
 
 export async function getColRecord(col: string): Promise<SpeciesSynonyms> {

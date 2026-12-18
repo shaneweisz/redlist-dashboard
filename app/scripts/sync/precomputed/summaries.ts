@@ -45,6 +45,7 @@ import { NODE_INDEX, hasChildren, isSpecialistGroup } from "../../../src/lib/tax
 import type { TaxonomyNode } from "../../../src/config/taxonomy-tree";
 import type { NodeSummary } from "../../../src/lib/data/species-store";
 import { COL_SPECIES_NAME_OVERRIDES } from "../../../src/config/col-described-overrides";
+import { DESCRIBED_LISTS } from "../../../src/config/described-lists";
 import { outdatedCutoffDate } from "../../../src/lib/outdated";
 import { canonicalClassColumnSql, canonicalOrderColumnSql, type NodeFilter } from "../../../src/lib/taxonomy-sql";
 import { DYNAMIC_DRILLDOWN_ROOTS, nextDynamicRank } from "../../../src/lib/dynamic-taxon";
@@ -87,11 +88,16 @@ export async function buildSummaries(
   await conn.run(`CREATE TEMP TABLE membership AS ${membershipSql(inputs)}`);
   // Species GBIF has records for, per group and key: assessed ones in their IUCN
   // group, Not Evaluated ones in their CoL group.
+  // An MDD species split off an assessment that counts its CoL species has its
+  // records on its own row and in that assessment's count: it counts as a
+  // species with records, but its records add to the group's total once.
   await conn.run(`CREATE TEMP TABLE gbif_species AS
-    SELECT taxon_group, gbif_species_key AS key, gbif_georeferenced_records_count, gbif_all_records_count, false AS ne FROM assessed
+    SELECT taxon_group, gbif_species_key AS key, gbif_georeferenced_records_count, gbif_all_records_count, false AS ne, false AS counted_elsewhere FROM assessed
     WHERE gbif_species_key IS NOT NULL AND gbif_all_records_count > 0
     UNION ALL
-    SELECT taxon_group, gbif_species_key, gbif_georeferenced_records_count, gbif_all_records_count, true FROM ne`);
+    SELECT taxon_group, gbif_species_key, gbif_georeferenced_records_count, gbif_all_records_count, true,
+           coalesce(col_id IN (SELECT col_species_id FROM ${parquet(inputs.link)} WHERE relation IN ('is', 'split into') AND col_species_id IS NOT NULL), false)
+    FROM ne`);
 
   const taxaSummary = await groupSummaries(conn, inputs, outdated);
   fs.writeFileSync(output(out.taxaSummary), JSON.stringify(taxaSummary, null, 2) + "\n");
@@ -110,10 +116,6 @@ export async function buildSummaries(
   console.log(`   ${Object.keys(countries).length} countries and FAO areas → ${out.countryStats}`);
 
   const realms = realmStatsFromRow((await all(conn, realmStatsSql("assessed", outdated)))[0]);
-  // The CoL species an assessed species counts whole: what keeps a species off
-  // the NE list (ne.sql's rule, and the live app's ne_assessed_col_ids).
-  await conn.run(`CREATE OR REPLACE TEMP TABLE assessed_cids AS SELECT DISTINCT col_species_id AS col_id
-    FROM ${parquet(inputs.link)} WHERE relation IN ('is', 'split into') AND col_species_id IS NOT NULL`);
   const species = `read_parquet(${lit(`${inputs.species}/**/*.parquet`)}, hive_partitioning=true)`;
   await warnOnRealmCoverage(conn, species);
   fs.writeFileSync(output(out.realmStats), JSON.stringify(realms, null, 2) + "\n");
@@ -128,7 +130,7 @@ export async function buildSummaries(
     g.outdated += Number(r.n_outdated);
     g.by_category[cat] = (g.by_category[cat] ?? 0) + Number(r.n);
   }
-  for (const r of await all(conn, realmUnassessedByGroupSql(species, "assessed_cids"))) {
+  for (const r of await all(conn, realmUnassessedByGroupSql(species))) {
     (realmSummary.unassessed[String(r.systems)] ??= {})[String(r.taxon_group)] = Number(r.n);
   }
   fs.writeFileSync(output(out.realmSummary), JSON.stringify(realmSummary) + "\n");
@@ -169,18 +171,18 @@ async function groupSummaries(conn: DuckDBConnection, inputs: { species: string;
   for (const { mode, col } of MODES) {
     for (const r of await all(conn, `
       SELECT taxon_group, count(*) AS species_count, count(*) FILTER (ne) AS ne_species_count,
-             sum(${col})::BIGINT AS records, median(${col}) AS median
+             coalesce(sum(${col}) FILTER (NOT counted_elsewhere), 0)::BIGINT AS records, median(${col}) AS median
       FROM gbif_species WHERE ${col} > 0 GROUP BY taxon_group`)) {
       const row = byGroup.get(String(r.taxon_group));
       if (row) row.gbif[mode] = { species_count: Number(r.species_count), ne_species_count: Number(r.ne_species_count),
         records: Number(r.records), median: r.median == null ? null : Number(r.median) };
     }
   }
-  // The group's described CoL species, and the ones no assessed species counts whole (the NE list).
+  // The group's described species (its described list's: src/config/described-lists.ts), and the ones awaiting a first assessment (the NE list).
   const col = new Map((await all(conn, `
-    SELECT taxon_group, count(*) FILTER (described) AS described,
-           count(*) FILTER (described AND col_id NOT IN (SELECT col_species_id FROM ${parquet(inputs.link)} WHERE relation IN ('is', 'split into') AND col_species_id IS NOT NULL)) AS ne
+    SELECT taxon_group, count(*) FILTER (described) AS described, count(*) FILTER (awaiting) AS ne
     FROM ${parquet(inputs.species)} GROUP BY taxon_group`)).map((r) => [String(r.taxon_group), r]));
+  await checkDescribedSums(conn, inputs.species);
   const rows: TaxonSummaryRow[] = [];
   for (const taxon of getTaxa()) {
     const row = byGroup.get(taxon.id);
@@ -194,7 +196,33 @@ async function groupSummaries(conn: DuckDBConnection, inputs: { species: string;
 }
 
 /**
- * Which species each summarised child holds, as (sis_taxon_id, col_id, node_id):
+ * # Described adds up from the counts (lib/described-sum.ts): assessed, less
+ * the assessments that count no species or are in a lump, plus the lumps'
+ * species, plus the extra species one counts whole, plus those awaiting
+ * assessment. A group with its own list
+ * must add up exactly. Elsewhere a group may be off by the species CoL places
+ * in another group than the Red List does (the panel's "placed in another
+ * group"), but those only move between groups: across all of them, nothing.
+ */
+async function checkDescribedSums(conn: DuckDBConnection, species: string): Promise<void> {
+  const off = await all(conn, `
+    WITH a AS (SELECT taxon_group, count(*) AS n, count(*) FILTER (described_role = 'none') AS none_,
+                      count(*) FILTER (described_role = 'lumped') AS lumped, coalesce(sum(described_extra), 0) AS extra,
+                      (SELECT count(DISTINCT k) FROM (SELECT unnest(string_split(x.described_lumps, ';')) AS k FROM assessed x WHERE x.taxon_group = o.taxon_group)) AS lumps
+               FROM assessed o GROUP BY 1),
+         s AS (SELECT taxon_group, count(*) FILTER (described) AS described, count(*) FILTER (awaiting) AS awaiting
+               FROM ${parquet(species)} GROUP BY 1)
+    SELECT taxon_group, (s.described - (coalesce(a.n, 0) - coalesce(a.none_, 0) - coalesce(a.lumped, 0) + coalesce(a.lumps, 0) + coalesce(a.extra, 0) + s.awaiting))::INTEGER AS diff
+    FROM s LEFT JOIN a USING (taxon_group)`);
+  const diffs = new Map(off.map((r) => [String(r.taxon_group), Number(r.diff)]));
+  const listed = Object.keys(DESCRIBED_LISTS).filter((g) => (diffs.get(g) ?? 0) !== 0);
+  if (listed.length) throw new Error(`summaries: # Described doesn't add up for ${listed.map((g) => `${g} (${diffs.get(g)})`).join(", ")}`);
+  const net = [...diffs.values()].reduce((t, d) => t + d, 0);
+  if (net !== 0) throw new Error(`summaries: # Described's differences don't cancel across groups (net ${net})`);
+}
+
+/**
+ * Which species each summarised child holds, as (sis_taxon_id, col_id, row_key, node_id):
  * a Specialist Group's from specialist_group_species, an IUCN group's (the
  * children of Invertebrates, Plants and Fungi) by taxon_group.
  */
@@ -208,9 +236,9 @@ function membershipSql(inputs: { assessed: string; species: string; specialistGr
     }
   }
   const byGroup = groups.length === 0 ? "" : `
-    UNION ALL SELECT a.id, NULL, g.node_id FROM ${parquet(inputs.assessed)} a JOIN (VALUES ${groups.join(", ")}) g(node_id, taxon_group) USING (taxon_group)
-    UNION ALL SELECT NULL, s.col_id, g.node_id FROM ${parquet(inputs.species)} s JOIN (VALUES ${groups.join(", ")}) g(node_id, taxon_group) USING (taxon_group)`;
-  return `SELECT sis_taxon_id, col_id, group_id AS node_id FROM ${parquet(inputs.specialistGroupSpecies)}${byGroup}`;
+    UNION ALL SELECT a.id, NULL, NULL, g.node_id FROM ${parquet(inputs.assessed)} a JOIN (VALUES ${groups.join(", ")}) g(node_id, taxon_group) USING (taxon_group)
+    UNION ALL SELECT NULL, s.col_id, s.row_key, g.node_id FROM ${parquet(inputs.species)} s JOIN (VALUES ${groups.join(", ")}) g(node_id, taxon_group) USING (taxon_group)`;
+  return `SELECT sis_taxon_id, col_id, row_key, group_id AS node_id FROM ${parquet(inputs.specialistGroupSpecies)}${byGroup}`;
 }
 
 interface NodeCounts {
@@ -278,16 +306,12 @@ async function attachColCounts(
   conn: DuckDBConnection, summaries: Record<string, NodeSummary[]>,
   inputs: { assessed: string; species: string; link: string },
 ): Promise<void> {
-  // The CoL species an assessed species counts whole: what keeps a species off
-  // the NE list (ne.sql's rule, and the live app's ne_assessed_col_ids).
-  await conn.run(`CREATE OR REPLACE TEMP TABLE assessed_cids AS SELECT DISTINCT col_species_id AS col_id
-    FROM ${parquet(inputs.link)} WHERE relation IN ('is', 'split into') AND col_species_id IS NOT NULL`);
   const speciesGlob = `${inputs.species}/**/*.parquet`;
-  const ctx: BreakdownQueryContext = { conn, speciesGlob, assessedPath: inputs.assessed, assessedCidsTable: "assessed_cids" };
+  const ctx: BreakdownQueryContext = { conn, speciesGlob, assessedPath: inputs.assessed };
   const colCounts = new Map((await all(conn, `
     SELECT m.node_id, count(*) FILTER (s.described) AS col_described,
-           count(*) FILTER (s.described AND s.col_id NOT IN (SELECT col_id FROM assessed_cids)) AS col_ne
-    FROM ${parquet(inputs.species)} s JOIN membership m ON m.col_id = s.col_id GROUP BY m.node_id`)).map((r) => [String(r.node_id), r]));
+           count(*) FILTER (s.awaiting) AS col_ne
+    FROM ${parquet(inputs.species)} s JOIN membership m ON m.row_key = s.row_key GROUP BY m.node_id`)).map((r) => [String(r.node_id), r]));
   for (const children of Object.values(summaries)) {
     for (const child of children) {
       const node = NODE_INDEX.get(child.id);
@@ -319,7 +343,7 @@ async function attachColCounts(
 async function warnOnRealmCoverage(conn: DuckDBConnection, species: string): Promise<void> {
   for (const r of await all(conn, `
     SELECT taxon_group, count(*) AS n, count(*) FILTER (systems IS NOT NULL) AS placed FROM ${species}
-    WHERE described AND col_id NOT IN (SELECT col_id FROM assessed_cids)
+    WHERE awaiting
       AND taxon_group IN (${REALM_COVERAGE_CHECKED.map(lit).join(", ")})
     GROUP BY 1 ORDER BY 1`)) {
     const pct = (100 * Number(r.placed)) / Math.max(1, Number(r.n));
@@ -331,8 +355,8 @@ async function warnOnRealmCoverage(conn: DuckDBConnection, species: string): Pro
 }
 
 /**
- * Warn about an IUCN class or order with no CoL species under its name once
- * aliased: each alias in taxonomy-sql.ts (Cetacea/Artiodactyla,
+ * Warn about an IUCN class or order with no described species (species/, so
+ * a group's own list where it has one) under its name once aliased: each alias in taxonomy-sql.ts (Cetacea/Artiodactyla,
  * Maxillopoda/Copepoda, …) was found by someone noticing a "0% assessed" row.
  * Only where a live bucket would show it: order for every live-drillable group,
  * class for those that group by class first.
@@ -348,12 +372,12 @@ async function warnOnAliasDrift(conn: DuckDBConnection, inputs: { species: strin
     for (const taxon of taxa) {
       for (const row of await all(conn, `
         WITH iucn AS (SELECT ${col} AS v, count(*) AS n FROM assessed WHERE taxon_group = ${lit(taxon.id)} GROUP BY v),
-             col_side AS (SELECT DISTINCT ${col} AS v FROM ${parquet(inputs.species)} WHERE taxon_group = ${lit(taxon.id)} AND in_base)
+             col_side AS (SELECT DISTINCT ${col} AS v FROM ${parquet(inputs.species)} WHERE taxon_group = ${lit(taxon.id)} AND described)
         SELECT v AS value, n FROM iucn WHERE v != '' AND v NOT IN (SELECT v FROM col_side) ORDER BY n DESC`)) {
         found = true;
-        console.warn(`   ⚠ ${taxon.id}: IUCN ${label} "${row.value}" (${row.n} assessed) has no CoL species — check COL_${label.toUpperCase()}_ALIASES in taxonomy-sql.ts`);
+        console.warn(`   ⚠ ${taxon.id}: IUCN ${label} "${row.value}" (${row.n} assessed) has no described species — check COL_${label.toUpperCase()}_ALIASES in taxonomy-sql.ts`);
       }
     }
   }
-  if (!found) console.log("   no IUCN class or order without CoL species");
+  if (!found) console.log("   no IUCN class or order without described species");
 }

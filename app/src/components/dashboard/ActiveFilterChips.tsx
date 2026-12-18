@@ -5,6 +5,7 @@ import { GBIF_RANGE_KEYS, gbifRangeKeyLabel, gbifKeyParts, gbifSelectionLabel } 
 import { LITERATURE_RANGE_KEYS, literatureRangeKeyLabel } from "@/lib/literature";
 import { assessmentValueLabel, parseAssessmentRange } from "@/lib/assessment-date-range";
 import { matchLabel } from "@/lib/gbif-match";
+import { LIST_MATCH_TITLE, isListKey } from "@/lib/list-match";
 import { CATEGORY_COLORS, TAXA_BY_ID } from "@/config/taxa";
 import { THREAT_CATEGORIES } from "@/lib/filter-vocab";
 import { getNodeDef, breakdownDisplayName, specialistGroupLabel } from "@/lib/taxonomy-utils";
@@ -448,7 +449,7 @@ export function ActiveFilterChips({ omitTaxon = false }: {
         onClick={() => setMatch(prev => { const n = new Set(prev); n.delete(k); return n; })}
         className="px-3 py-1.5 text-sm font-medium rounded-full bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-500 flex items-center gap-1 hover:opacity-80"
       >
-        {k === "flagged" ? "⚑ Flagged CoL match" : `CoL match: ${matchLabel(k)}`}
+        {k === "flagged" ? "⚑ Flagged CoL match" : k.startsWith("described_") ? `# Described: ${matchLabel(k)}` : isListKey(k) ? `${LIST_MATCH_TITLE}: ${matchLabel(k)}` : `CoL match: ${matchLabel(k)}`}
         <span className="text-sm">×</span>
       </button>
     ))}

@@ -26,12 +26,14 @@ export interface ColSourcesFile {
 }
 
 /**
- * The Source checklist filter's value for a species: its CoL source key. Only a
- * Not Evaluated species has one of its own (it is a CoL species); an assessed
+ * The Source checklist filter's value for a species: its CoL source key, or for
+ * a species of a group with its own described list (src/config/described-lists.ts)
+ * that list ("mdd"). Only a Not Evaluated species has one of its own; an assessed
  * species' is that of the CoL species it was matched to, so it gets none here.
  */
-export function checklistOf(s: { category?: string | null; col_source?: string | null }): string | null {
-  return s.category === "NE" ? (s.col_source ?? null) : null;
+export function checklistOf(s: { category?: string | null; col_source?: string | null; list?: string | null }): string | null {
+  if (s.category !== "NE") return null;
+  return s.list && s.list !== "col" ? s.list : (s.col_source ?? null);
 }
 
 /**

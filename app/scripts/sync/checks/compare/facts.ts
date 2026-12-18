@@ -131,8 +131,24 @@ export async function loadFacts(conn: DuckDBConnection, schema: string, dir: str
     FROM read_parquet(${f("assessed.parquet")}) a
     LEFT JOIN (SELECT sis_taxon_id, ${species} AS col_id, method FROM read_parquet(${f("assessment_link.parquet")}) WHERE role = 'primary') l
       ON l.sis_taxon_id = a.id`);
-  // The NE list as the app builds it: the described species no assessed species
-  // is linked to, with ne.parquet's counts.
+  // The NE list as the app builds it, with ne.parquet's counts: species/'s
+  // awaiting rows, keyed by CoL id where they have one (as before described
+  // lists, so a comparison with an older sync keys alike); before awaiting, the
+  // described species no assessed species is linked to.
+  const speciesGlob = q(path.join(inSync(dir, "species"), "**", "*.parquet"));
+  const speciesColumns = (await conn.runAndReadAll(`SELECT column_name FROM (DESCRIBE SELECT * FROM read_parquet(${speciesGlob}, hive_partitioning=true))`))
+    .getRowObjects().map((r) => String(r.column_name));
+  if (speciesColumns.includes("awaiting")) {
+    await conn.run(`CREATE TABLE ${schema}.ne AS
+      SELECT coalesce(u.col_id, u.row_key) AS key, u.scientific_name, u.taxon_group, u.class_name, u.order_name, u.family,
+             u.described_year, g.gbif_species_key, g.gbif_georeferenced_records_count, g.gbif_all_records_count,
+             g.gbif_all_records_countries, g.countries, g.common_name
+      FROM read_parquet(${speciesGlob}, hive_partitioning=true) u
+      LEFT JOIN read_parquet(${f("ne.parquet")}) g ON g.col_id = u.col_id
+      WHERE u.awaiting`);
+    await loadSummaryFacts(conn, schema, dir);
+    return;
+  }
   await conn.run(`CREATE TABLE ${schema}.ne AS
     WITH assessed_cols AS (
       SELECT DISTINCT ${species} AS col_id FROM read_parquet(${f("assessment_link.parquet")}) WHERE ${species} IS NOT NULL

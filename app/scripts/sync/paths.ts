@@ -52,6 +52,11 @@ export function tables(buildDir = BUILD_DIR) {
     // 2. Link
     matches: working("link", "matches.parquet"),
     link: working("link", "assessment_link.parquet"),
+    listSpecies: working("link", "list_species.parquet"),
+    listMatches: working("link", "list_matches.parquet"),
+    listSynonyms: working("link", "list_synonyms.parquet"),
+    describedLists: working("link", "described_lists.parquet"),
+    listReview: path.join(buildDir, "review", "list-matches.tsv"),
     reviewLinks: path.join(buildDir, "review", "links.parquet"),
     // 3. Count
     usageOwner: working("count", "usage_owner.parquet"),
@@ -81,6 +86,7 @@ export function tables(buildDir = BUILD_DIR) {
     nameIndex: data("name-index.parquet"),
     rankIndex: data("rank-index.parquet"),
     synonymIndex: data("synonym-index.parquet"),
+    sourceSpecies: data("source_species.parquet"),
     // 6. Checks
     syncJson: data("sync.json"),
     syncLog: data("sync.log"),

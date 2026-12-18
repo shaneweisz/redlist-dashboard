@@ -11,7 +11,7 @@ import type { DashboardSpeciesState } from "@/hooks/dashboard/useDashboardSpecie
  *  triage scatter. The panes' sizes follow from the first and
  *  the open species (lib/dashboard/panes.ts). */
 export function usePanes(input: DashboardFiltersState & DashboardSpeciesState) {
-  const { filterKey, isNewAssessments, panesActive, panesSingle, searchFilter, selectedSpeciesKey, setSelectedSpeciesKey, urlSpecies } = input;
+  const { filterKey, panesActive, panesSingle, searchFilter, selectedSpeciesKey, setSelectedSpeciesKey, urlSpecies } = input;
   // A filter changed under an open species (a chip removed, a selection on
   // the scatter): the question has moved from this species to the list, so
   // the species closes and the charts come back. Not for the name filter,
@@ -73,15 +73,15 @@ export function usePanes(input: DashboardFiltersState & DashboardSpeciesState) {
   /** The charts as one narrow column while no species is open, so the list
    *  can show its wide columns: the reader's choice, kept while species
    *  open and close (beside an open species the charts are a column anyway).
-   *  Only where the wide list can show (assessed species, a window with the
-   *  room), so narrowing always means the wide list; a window that shrinks
+   *  Only where the wide list can show (a window with the room), so
+   *  narrowing always means the wide list; a window that shrinks
    *  below it brings the charts back to the width. */
   const wideListRoom = useSyncExternalStore(
     (cb) => { const mq = window.matchMedia(PANES_WIDE_LIST_QUERY); mq.addEventListener("change", cb); return () => mq.removeEventListener("change", cb); },
     () => window.matchMedia(PANES_WIDE_LIST_QUERY).matches,
     () => true,
   );
-  const canNarrowCharts = wideListRoom && !isNewAssessments && !panesSingle;
+  const canNarrowCharts = wideListRoom && !panesSingle;
   const [narrowWanted, setChartsNarrow] = useState(false);
   const chartsNarrow = narrowWanted && canNarrowCharts;
   const listWide = chartsNarrow && selectedSpeciesKey == null;

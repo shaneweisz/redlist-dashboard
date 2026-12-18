@@ -11,12 +11,14 @@ import { type SortField } from "@/hooks/useFilterParams";
 import { useSpeciesRowDetails } from "@/hooks/useSpeciesRowDetails";
 
 import { compareBy, defaultSortField } from "@/lib/species-sort";
+import { lumpPageStarts, pageOfStarts } from "@/lib/dashboard/species-step";
 import { SKIP_NONE, type Species } from "@/lib/dashboard/values";
 import {  } from "@/components/dashboard/parts";
 import type { DashboardFiltersState } from "@/hooks/dashboard/useDashboardFilters";
 import type { DashboardSpeciesState } from "@/hooks/dashboard/useDashboardSpecies";
 import type { TriageDataState } from "@/hooks/dashboard/useTriageData";
 import type { ChartDataState } from "@/hooks/dashboard/useChartData";
+import { isNotEvaluatedRowKey } from "@/lib/species-row-key";
 
 /** The filtered, sorted and paged species list, the searched single species,
  *  sorting, and the lazily fetched per-row details. */
@@ -25,7 +27,7 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
     PAGE_SIZE, assessmentHistory, assessmentScope, cache, currentPage,
     filterKey,
     isNewAssessments,
-    matchesDescribedYearFilter, matchesFilters, pageSize, panesActive,
+    matchesDescribedYearFilter, matchesFilters, panesActive,
     priorityBox,
     selectedSpeciesKey, selectedSubgroups,
     selectedTaxa, setAssessmentHistory, setCurrentPage, setSelectedCountries,
@@ -37,7 +39,7 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
   // ── Client-side filtering and sorting ──────────────────────────────
   const textRank = assessmentText.rank;
   const defaultField = defaultSortField(isNewAssessments, !!assessmentText.answer);
-  const { filteredSpecies, sortedSpecies } = useMemo(() => {
+  const { filteredSpecies, sortedSpecies, byLump } = useMemo(() => {
     // Every filter (matchesFilters, skipping nothing), plus one the charts
     // don't apply: the Year Described selection, on NE rows only (the only
     // ones carrying described_year; the triage scatter applies it too).
@@ -45,7 +47,17 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
       matchesFilters(s, SKIP_NONE)
       && (s.category !== "NE" || matchesDescribedYearFilter(s.described_year)));
 
+    // Every row in a lump (the sum's "assessments lumped in MDD"), no sort chosen: each lump's
+    // assessments together under a heading naming its species (SpeciesTable), lumps in order of
+    // that name.
+    const byLump = !sortField && filtered.length > 0 && filtered.every((s) => s.described_lumps?.length);
+    const lumpName = (s: Species) => s.described_lump_names?.[0] ?? s.scientific_name;
     const sorted = [...filtered].sort((a, b) => {
+      if (byLump) {
+        const lump = lumpName(a).localeCompare(lumpName(b)) || a.described_lumps![0].localeCompare(b.described_lumps![0]);
+        if (lump !== 0) return lump;
+        return a.scientific_name.localeCompare(b.scientific_name);
+      }
       // Primary, then the user's chosen secondary (shift/cmd-click a second
       // header), then total GBIF desc, then row key. compareBy is shared by the
       // first two so "sort by X then Y" means the same thing at either level.
@@ -72,7 +84,7 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
       return a.species_key.localeCompare(b.species_key);
     });
 
-    return { filteredSpecies: filtered, sortedSpecies: sorted };
+    return { filteredSpecies: filtered, sortedSpecies: sorted, byLump };
   }, [taxaFilteredSpecies, matchesFilters, matchesDescribedYearFilter, sortField, sortDirection, sortField2, sortDirection2, defaultField, textRank]);
 
   // Giant aggregates (insects, invertebrates…) are capped at 400k server-side; surface
@@ -109,12 +121,24 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
 
   // ── Client-side pagination ─────────────────────────────────────────
   const totalFiltered = filteredSpecies.length;
-  const totalPages = Math.ceil(sortedSpecies.length / PAGE_SIZE);
+  // Where each page starts: every PAGE_SIZE rows, but for a list of lumps,
+  // whose headings take room and whose lumps aren't split (lumpPageStarts).
+  const pageStarts = useMemo(() => byLump
+    ? lumpPageStarts(sortedSpecies.map((s) => s.described_lumps![0]), PAGE_SIZE)
+    : Array.from({ length: Math.max(1, Math.ceil(sortedSpecies.length / PAGE_SIZE)) }, (_, i) => i * PAGE_SIZE),
+  [byLump, sortedSpecies, PAGE_SIZE]);
+  const totalPages = sortedSpecies.length ? pageStarts.length : 0;
+  /** The page (from 1) holding the list's `index`-th species. */
+  const pageOf = useCallback((index: number) => pageOfStarts(index, pageStarts), [pageStarts]);
+  /** The page's first row and the one after its last: none for a page past the
+   *  end, until the effect below turns back to page 1. */
+  const pageStart = pageStarts[currentPage - 1] ?? sortedSpecies.length;
+  const pageEnd = pageStarts[currentPage] ?? sortedSpecies.length;
   // Memoised: as a bare slice this was a new array on every render, which made
   // paginatedSpecies new too and re-ran every effect keyed on the page's rows.
   const paginatedSpeciesBase = useMemo(
-    () => sortedSpecies.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE),
-    [sortedSpecies, currentPage, PAGE_SIZE]
+    () => sortedSpecies.slice(pageStart, pageEnd),
+    [sortedSpecies, pageStart, pageEnd]
   );
 
   const paginatedSpecies = paginatedSpeciesBase;
@@ -160,7 +184,7 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
     if (!scrollToSpecies) return;
     const index = sortedSpecies.findIndex((s) => s.species_key === scrollToSpecies);
     if (index < 0) return; // not in the table (yet): wait for the next render
-    const page = Math.floor(index / pageSize) + 1;
+    const page = pageOf(index);
     // In the panes the page is turned and that is all: the species pane
     // brings the open row into view itself, and while the scatter is the
     // view shown there is no row to wait for (waiting kept this alive, and
@@ -175,7 +199,7 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
     if (!row) return;
     row.scrollIntoView({ behavior: "smooth", block: "start" });
     setScrollToSpecies(null);
-  }, [scrollToSpecies, sortedSpecies, pageSize, currentPage, setCurrentPage, panesActive]);
+  }, [scrollToSpecies, sortedSpecies, pageOf, currentPage, setCurrentPage, panesActive]);
 
   // Helper to get country display name
   const getCountryName = (code: string) => placeName(code, ALPHA2_TO_NAME);
@@ -218,7 +242,8 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
       return;
     }
 
-    const currentField = sortField ?? defaultField;
+    // Listed by lump, no column is sorted yet: a click sorts by it, descending.
+    const currentField = byLump ? null : sortField ?? defaultField;
     if (currentField === field) {
       if (sortDirection === "desc") {
         setSort(field, "asc");
@@ -252,11 +277,10 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
     if (urlSpeciesHandledRef.current || selectedSpeciesKey == null || sortedSpecies.length === 0) return;
     const idx = sortedSpecies.findIndex(s => s.species_key === selectedSpeciesKey);
     if (idx >= 0) {
-      const page = Math.floor(idx / PAGE_SIZE) + 1;
-      setCurrentPage(page);
+      setCurrentPage(pageOf(idx));
       urlSpeciesHandledRef.current = true;
     }
-  }, [sortedSpecies, selectedSpeciesKey, isNewAssessments, PAGE_SIZE, setCurrentPage, urlSpeciesHandledRef]);
+  }, [sortedSpecies, selectedSpeciesKey, isNewAssessments, pageOf, setCurrentPage, urlSpeciesHandledRef]);
 
   // The details (photo, GBIF link…), text snippets and assessment history are
   // fetched for the page's rows, and for the species picked in the search
@@ -301,12 +325,13 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
   // by CoL id, `sis-…` → resolved server-side through assessment_link).
   useEffect(() => {
     // From the key alone, not a row on the list's current page: a species opened
-    // from a ⚑ or a link needn't be on it, and then nothing was ever asked.
+    // from a link needn't be on it, and then nothing was ever asked.
     const key = selectedSpeciesKey;
     if (key == null || synonymsBySpecies[key]) return;
-    // An assessed row carries everything the tab shows; only a Not Evaluated one asks, for its CoL authorship.
-    if (!key.startsWith("col-")) return;
-    const qs = `col=${encodeURIComponent(key.slice(4))}`;
+    // An assessed row carries everything the tab shows; only a Not Evaluated one asks, for its
+    // CoL authorship, and (a mammal's, cheap: one group's file) its authorship as MDD gives it.
+    if (!isNotEvaluatedRowKey(key)) return;
+    const qs = [key.startsWith("col-") ? `col=${encodeURIComponent(key.slice(4))}` : "", `row=${encodeURIComponent(key)}`].filter(Boolean).join("&");
     let aborted = false;
     const failed: SynInfo = { col_id: null, accepted_name: null, accepted_authorship: null, failed: true };
     (async () => {
@@ -320,7 +345,7 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
   }, [selectedSpeciesKey, synonymsBySpecies, setSynonymsBySpecies]);
 
   return {
-    sortedSpecies, neTruncation, neTooLarge, resolveTaxonPhoto, totalFiltered, totalPages, paginatedSpecies,
+    sortedSpecies, byLump, neTruncation, neTooLarge, resolveTaxonPhoto, totalFiltered, totalPages, paginatedSpecies, pageOf, pageStart,
     showPriority, findSpecies,
     openSpeciesFromScatter, getCountryName, handleCountrySelect, handleSort,
     speciesDetails, textSnippets, snippetsPending,
