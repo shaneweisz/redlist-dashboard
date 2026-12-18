@@ -1,6 +1,6 @@
 {
  "_": "Written by `npm run seeds:json` from app/scripts/sync/dbt/seeds/specialist_group*.csv: edit those, not this.",
- "rulesHash": "d6031d51675f972b",
+ "rulesHash": "86a4cf7ba329499c",
  "groups": [
   {"id":"ssc-african-elephant","section":"ssc-groups","name":"African Elephant Specialist Group","taxonGroups":["mammals"],"catchAll":false,"sourceUrl":"https://iucn.org/our-union/commissions/group/iucn-ssc-african-elephant-specialist-group"},
   {"id":"ssc-asian-elephant","section":"ssc-groups","name":"Asian Elephant Specialist Group","taxonGroups":["mammals"],"catchAll":false,"sourceUrl":"https://iucn.org/our-union/commissions/group/iucn-ssc-asian-elephant-specialist-group"},
@@ -302,6 +302,7 @@
   {"group":"ssc-pelican","rule":"in","rank":"family","name":"pelecanidae"},
   {"group":"ssc-penguin","rule":"in","rank":"family","name":"spheniscidae"},
   {"group":"ssc-cormorant","rule":"in","rank":"family","name":"phalacrocoracidae"},
+  {"group":"ssc-cormorant","rule":"in","rank":"family","name":"anhingidae"},
   {"group":"ssc-pigeon-dove","rule":"in","rank":"order","name":"columbiformes"},
   {"group":"ssc-stork-ibis-spoonbill","rule":"in","rank":"family","name":"ciconiidae"},
   {"group":"ssc-stork-ibis-spoonbill","rule":"in","rank":"family","name":"threskiornithidae"},
@@ -1128,6 +1129,10 @@
   {"group":"ssc-orchid","rule":"in","rank":"family","name":"orchidaceae"},
   {"group":"ssc-cactus-succulent","rule":"in","rank":"family","name":"cactaceae"},
   {"group":"ssc-cactus-succulent","rule":"in","rank":"family","name":"didiereaceae"},
+  {"group":"ssc-cactus-succulent","rule":"also","rank":"genus","name":"dudleya"},
+  {"group":"ssc-cactus-succulent","rule":"also","rank":"genus","name":"pachypodium"},
+  {"group":"ssc-cactus-succulent","rule":"also","rank":"genus","name":"yucca"},
+  {"group":"ssc-cactus-succulent","rule":"also","rank":"genus","name":"agave"},
   {"group":"ssc-palm","rule":"in","rank":"family","name":"arecaceae"},
   {"group":"ssc-carnivorous-plant","rule":"in","rank":"family","name":"droseraceae"},
   {"group":"ssc-carnivorous-plant","rule":"in","rank":"family","name":"nepenthaceae"},
@@ -1187,6 +1192,7 @@
   {"group":"ssc-rust-smut","rule":"in","rank":"order","name":"georgefischeriales"},
   {"group":"ssc-rust-smut","rule":"in","rank":"order","name":"microstromatales"},
   {"group":"ssc-rust-smut","rule":"in","rank":"order","name":"ceraceosorales"},
-  {"group":"ssc-rust-smut","rule":"in","rank":"order","name":"robbauerales"}
+  {"group":"ssc-rust-smut","rule":"in","rank":"order","name":"robbauerales"},
+  {"group":"ssc-rust-smut","rule":"in","rank":"order","name":"microbotryales"}
  ]
 }

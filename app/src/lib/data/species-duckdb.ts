@@ -1416,7 +1416,7 @@ const RANK_VALUE_TO_NODE: Map<string, string> = (() => {
     const dims = DIMS.filter((k) => f[k]?.length);
     if (dims.length !== 1 || f[dims[0]]!.length !== 1) continue;
     if (f.excludeClasses || f.excludeOrders || f.excludeFamilies || f.genera || f.excludeGenera ||
-        f.speciesNames || f.excludeSpeciesNames || f.extraSpeciesNames) continue;
+        f.speciesNames || f.excludeSpeciesNames || f.extraSpeciesNames || f.extraGenera) continue;
     const rank = dims[0] === "classNames" ? "class" : dims[0] === "orderNames" ? "order" : "family";
     const key = `${rank}:${f[dims[0]]![0]}`;
     if (!m.has(key)) m.set(key, id);
@@ -1476,7 +1476,7 @@ function findViewLeafForGroup(taxonGroup: string): string | null {
     // own top-level container.
     if (f.classNames || f.orderNames || f.families || f.genera || f.excludeClasses ||
         f.excludeOrders || f.excludeFamilies || f.excludeGenera || f.speciesNames ||
-        f.excludeSpeciesNames || f.extraSpeciesNames) continue;
+        f.excludeSpeciesNames || f.extraSpeciesNames || f.extraGenera) continue;
     const size = f.taxonGroups.length;
     const prefersOverBest = !best || size < best.size ||
       (size === best.size && stripNodePrefix(id) !== id && stripNodePrefix(best.id) === best.id);

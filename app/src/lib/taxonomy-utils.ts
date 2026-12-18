@@ -472,6 +472,7 @@ export function matchesFilter(
   // extraSpeciesNames: named species included regardless of every other clause in
   // this filter — see the SpeciesFilter interface doc comment for why this exists.
   if (filter.extraSpeciesNames?.length && filter.extraSpeciesNames.includes(sciNameLower)) return true;
+  if (filter.extraGenera?.length && filter.extraGenera.includes(sciNameLower.split(" ")[0])) return true;
 
   const cls = (row.class_name ?? "").toLowerCase();
   const ord = (row.order_name ?? "").toLowerCase();
@@ -706,14 +707,16 @@ export function matchesBreakdownName(
 
 /**
  * The species a remit holds by name whatever its other rules say (the seeds'
- * `also` rows), as the end of the remit in words: named where they are few,
+ * `also` rows, a genus or a species), as the end of the remit in words: named where they are few,
  * counted where they are many (the Freshwater Crustacean SG's 301 prawns).
  * describeFilter leaves them out.
  */
 export function alsoSpeciesText(filter: SpeciesFilter): string {
+  const genera = (filter.extraGenera ?? []).map(capitalizeSpeciesName);
   const also = filter.extraSpeciesNames ?? [];
-  if (also.length === 0) return "";
-  return also.length <= 6 ? `; also ${also.map(capitalizeSpeciesName).join(", ")}` : `; also ${also.length.toLocaleString()} species by name`;
+  const species = also.length === 0 ? [] : also.length <= 6 ? also.map(capitalizeSpeciesName) : [`${also.length.toLocaleString()} species by name`];
+  const held = [...genera, ...species];
+  return held.length === 0 ? "" : `; also ${held.join(", ")}`;
 }
 
 /** One piece of a describeFilter() result: plain text, or a taxon name to link. */
