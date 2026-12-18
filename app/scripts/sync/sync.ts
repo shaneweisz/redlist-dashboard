@@ -58,6 +58,7 @@ import { askMatcher } from "./link/matches";
 import { buildLink } from "./link/assessment-link";
 import { buildListSpecies, describedListsMismatch } from "./link/list-species";
 import { ensureMddInputs } from "./inputs/mdd";
+import { ensureWcvpInputs } from "./inputs/wcvp";
 import { ensureBirdlifeInputs } from "./inputs/birdlife";
 import { runDbt, exportDbtTables } from "./dbt";
 import { assertPreflight } from "./preflight";
@@ -116,6 +117,7 @@ export async function sync(opts: { from?: Stage; skipCompare?: boolean; baseline
   const matcher = await ensureMatcher(col.xr, col.nameUsage);
   // The described lists other than CoL's (src/config/described-lists.ts): MDD's pinned release.
   const mdd = await ensureMddInputs();
+  const wcvp = await ensureWcvpInputs();
   // The Red List's birds: BirdLife's checklist, for the subspecies it files under each (saved by hand).
   const birdlife = await ensureBirdlifeInputs();
   // Literature: BHL's monthly export (downloaded if missing), and the OpenAlex
@@ -135,6 +137,7 @@ export async function sync(opts: { from?: Stage; skipCompare?: boolean; baseline
   manifest.gbif = { snapshot: snapshot.snapshot, citation: snapshot.citation, sourceRows: snapshot.sourceRows };
   manifest.inat = path.basename(path.dirname(inat.species));
   if (mdd) manifest.mdd = { version: mdd.version, doi: mdd.doi };
+  if (wcvp) manifest.wcvp = { issued: wcvp.issued };
   if (birdlife) manifest.birdlife = { version: birdlife.version };
   const releases = { xr: col.xr.key, checklist: col.checklist.key, snapshot: snapshot.snapshot, openalex: openalex.release, bhl: bhl.version };
   if (from > 0) {
@@ -197,8 +200,8 @@ export async function sync(opts: { from?: Stage; skipCompare?: boolean; baseline
     await buildLink({ taxa: T.taxa, assessments: T.assessments, matches: T.matches, occurrences: T.occurrences, checklist: birdlife }, { link: T.link });
     // The groups whose described list isn't CoL's: their species, matched to the
     // Red List directly and to CoL for GBIF records (docs/specs/described-lists.md).
-    const lists = await buildListSpecies({ mdd, checklist: birdlife, assessments: T.assessments, taxa: T.taxa, link: T.link },
-      { listSpecies: T.listSpecies, listMatches: T.listMatches, listSynonyms: T.listSynonyms, describedLists: T.describedLists, review: T.listReview });
+    const lists = await buildListSpecies({ mdd, wcvp, checklist: birdlife, assessments: T.assessments, taxa: T.taxa, link: T.link },
+      { listSpecies: T.listSpecies, listMatches: T.listMatches, listSynonyms: T.listSynonyms, describedLists: T.describedLists, review: T.listReview, nativeCountries: T.listNativeCountries });
     manifest.described_lists = lists;
     done();
   }

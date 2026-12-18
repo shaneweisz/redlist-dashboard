@@ -65,6 +65,3 @@ next-env.d.ts
 
 # The old weekly sync's report: nothing writes it now, but checkouts still hold one.
 /sync-regressions.md
-
-# Scratch folder of scripts/maps/fetch-wcvp-native-range.ts (removed when it finishes)
-/.wcvp-tmp/

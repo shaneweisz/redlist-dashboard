@@ -41,6 +41,7 @@ import type { MddInputs } from "../../inputs/mdd";
 import { parquet } from "../../paths";
 import { orthographicKey } from "../name-rules";
 import { lit, rows, writeTable } from "../../sql";
+import { buildCountedWhole, inList, matchListToCol } from "./shared";
 
 export interface MddSummary {
   species: number; described: number; assessed: number; withCol: number; byRedlistMatch: Record<string, number>;
@@ -50,8 +51,6 @@ export interface MddSummary {
 /** An original combination as a name: one space apart, no subgenus ("Microtus (Sumeriomys) qazvinensis"), ligatures spelt out ("Chætophractus"). */
 const cleanCombination = (col: string) =>
   `replace(replace(regexp_replace(regexp_replace(trim(${col}), ' \\([^)]*\\)', '', 'g'), '\\s+', ' ', 'g'), 'æ', 'ae'), 'œ', 'oe')`;
-
-const inList = (groups: string[]) => groups.length ? groups.map(lit).join(", ") : "NULL";
 
 /** An authorship's first author's surname and year, lowercased ("(Eydoux & Gervais, 1836)" → "eydoux 1836"), or null without both. */
 export function authorKey(authorship: string | null | undefined): string | null {
@@ -129,13 +128,13 @@ export async function buildMdd(
       FROM (SELECT sis, unnest(synonyms).name AS syn FROM ${rlMdd}) r JOIN mdd m ON m.name = regexp_replace(trim(r.syn), '\\s+', ' ', 'g')
       WHERE r.sis NOT IN (SELECT sis FROM s1) AND r.sis NOT IN (SELECT sis FROM s1b) GROUP BY r.sis HAVING count(DISTINCT m.mdd_id) = 1),
     s3 AS (
-      SELECT r.sis, min(n.mdd_id) AS mdd_id, 'mdd synonym' AS how
+      SELECT r.sis, min(n.mdd_id) AS mdd_id, 'list synonym' AS how
       FROM ${rlMdd} r JOIN mdd_names n ON n.name = r.name
       WHERE r.sis NOT IN (SELECT sis FROM s1) AND r.sis NOT IN (SELECT sis FROM s1b) AND r.sis NOT IN (SELECT sis FROM s2)
       GROUP BY r.sis HAVING count(DISTINCT n.mdd_id) = 1),
     -- The same, spelt otherwise (Thylogale lanatus for lanata; Ctenomys d'orbignyi), once the exact names are done.
     s3b AS (
-      SELECT r.sis, min(n.mdd_id) AS mdd_id, 'mdd synonym' AS how
+      SELECT r.sis, min(n.mdd_id) AS mdd_id, 'list synonym' AS how
       FROM ${rlMdd} r JOIN name_keys kr ON kr.name = r.name JOIN name_keys kn ON kn.key = kr.key JOIN mdd_names n ON n.name = kn.name
       WHERE r.sis NOT IN (SELECT sis FROM s1 UNION ALL SELECT sis FROM s1b UNION ALL SELECT sis FROM s2 UNION ALL SELECT sis FROM s3)
       GROUP BY r.sis HAVING count(DISTINCT n.mdd_id) = 1),
@@ -157,39 +156,20 @@ export async function buildMdd(
     FROM rl_mdd x JOIN rl r USING (sis) JOIN mdd m USING (mdd_id)
     LEFT JOIN name_keys kr ON kr.name = r.name LEFT JOIN name_keys km ON km.name = m.name
     GROUP BY 1`);
-  // MDD → CoL, step by step: each step for the MDD species no earlier step
-  // matched, each giving one CoL species (two candidates in a step, it moves
-  // on); a CoL species goes to the earliest step's species, and to no one when
-  // two claim it in one step.
+  // MDD → CoL, step by step (shared.ts).
   const inMdd = `c.taxon_group IN (${inList(groups)})`;
   const colSteps: [string, string][] = [
-    ["same name", `SELECT m.mdd_id, c.col_id FROM mdd m JOIN col_acc c ON c.name = m.name AND ${inMdd}`],
-    ["spelling variant", `SELECT m.mdd_id, c.col_id FROM mdd m JOIN name_keys km ON km.name = m.name JOIN name_keys kc ON kc.key = km.key
+    ["same name", `SELECT m.mdd_id AS id, c.col_id FROM mdd m JOIN col_acc c ON c.name = m.name AND ${inMdd}`],
+    ["spelling variant", `SELECT m.mdd_id AS id, c.col_id FROM mdd m JOIN name_keys km ON km.name = m.name JOIN name_keys kc ON kc.key = km.key
       JOIN col_acc c ON c.name = kc.name AND ${inMdd}`],
-    ["red list match", `SELECT x.mdd_id, r.col_is AS col_id FROM rl_mdd x JOIN mdd_counts USING (mdd_id, sis) JOIN rl r USING (sis)
+    ["red list match", `SELECT x.mdd_id AS id, r.col_is AS col_id FROM rl_mdd x JOIN mdd_counts USING (mdd_id, sis) JOIN rl r USING (sis)
       WHERE x.how IN ('same name', 'spelling variant') AND r.col_is IS NOT NULL`],
-    ["mdd synonym", `SELECT n.mdd_id, c.col_id FROM mdd_names n JOIN col_acc c ON c.name = n.name AND ${inMdd}`],
-    ["different genus", `SELECT m.mdd_id, c.col_id FROM mdd m JOIN name_keys km ON km.name = m.name JOIN name_keys kc ON kc.genus_free = km.genus_free
+    ["list synonym", `SELECT n.mdd_id AS id, c.col_id FROM mdd_names n JOIN col_acc c ON c.name = n.name AND ${inMdd}`],
+    ["different genus", `SELECT m.mdd_id AS id, c.col_id FROM mdd m JOIN name_keys km ON km.name = m.name JOIN name_keys kc ON kc.genus_free = km.genus_free
       JOIN col_acc c ON c.name = kc.name AND ${inMdd} JOIN ${parquet(files.taxa)} t ON t.col_id = c.col_id AND lower(t.family) = m.family`],
   ];
-  await conn.run(`CREATE TEMP TABLE mdd_col AS SELECT mdd_id, NULL::VARCHAR AS col_id, NULL::VARCHAR AS how FROM mdd LIMIT 0`);
-  for (const [how, sql] of colSteps) {
-    await conn.run(`INSERT INTO mdd_col
-      SELECT mdd_id, col_id, ${lit(how)} FROM (
-        SELECT mdd_id, min(col_id) AS col_id FROM (${sql}) c
-        WHERE mdd_id NOT IN (SELECT mdd_id FROM mdd_col) GROUP BY mdd_id HAVING count(DISTINCT col_id) = 1)
-      WHERE col_id NOT IN (SELECT col_id FROM mdd_col)
-      QUALIFY count(*) OVER (PARTITION BY col_id) = 1`);
-  }
-  // The CoL species an assessment counts whole, by relation: an unassessed MDD
-  // species on one it counts as split into it keeps it (its own records; the
-  // group's record totals leave them out, precomputed/summaries.ts); one on the
-  // assessment's own CoL species ('is') is a doubtful match, and keeps no CoL species.
-  await conn.run(`CREATE TEMP TABLE counted_whole AS
-    SELECT l.col_species_id AS col_id,
-           bool_or(l.relation = 'is') AS is_assessed
-    FROM ${parquet(files.link)} l JOIN rl r ON r.sis = l.sis_taxon_id
-    WHERE l.relation IN ('is', 'split into') AND l.col_species_id IS NOT NULL GROUP BY 1`);
+  await matchListToCol(conn, "mdd_col", colSteps);
+  await buildCountedWhole(conn, files.link);
   // MDD's synonyms as names, with where MDD places each today: for list_note.
   await conn.run(`CREATE TEMP TABLE mdd_syn AS
     SELECT replace(MDD_species, '_', ' ') AS sp, MDD_validity AS validity, MDD_genus AS genus, ${na("MDD_subspecificEpithet")} AS ssp,
@@ -200,7 +180,7 @@ export async function buildMdd(
       SELECT m.*, coalesce(n.n_assessments, 0) AS n_assessments, mc.how AS col_how,
              CASE WHEN n.n_assessments IS NULL AND cw.is_assessed THEN NULL ELSE mc.col_id END AS col_id
       FROM mdd m
-      LEFT JOIN mdd_col mc USING (mdd_id)
+      LEFT JOIN mdd_col mc ON mc.id = m.mdd_id
       LEFT JOIN counted_whole cw ON cw.col_id = mc.col_id
       -- How many assessments match it (several: a lump).
       LEFT JOIN (SELECT mdd_id, count(*) AS n_assessments FROM rl_mdd GROUP BY 1) n USING (mdd_id)

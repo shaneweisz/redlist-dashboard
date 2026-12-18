@@ -3,7 +3,8 @@ import { getColRecord, getListAuthorship, getSourceSpecies, type SpeciesSynonyms
 import { CACHE_1H } from "@/lib/cache-headers";
 import { apiError } from "@/lib/api-response";
 
-const ID = /^[A-Za-z0-9]{1,20}$/;
+// A CoL id, or an id in a list (a POWO id has a hyphen: 961622-1).
+const ID = /^[A-Za-z0-9-]{1,24}$/;
 /** No species is made of more records than this. */
 const MAX_IDS = 12;
 

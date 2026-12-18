@@ -36,7 +36,25 @@ export type DescribedList =
   /** The Mammal Diversity Database, a release pinned by its Zenodo record. */
   | ({ kind: "mdd"; version: string; /** Its release date (the Zenodo record's). */ issued: string; zenodoRecord: string; doi: string; speciesFile: string; synonymsFile: string;
       /** A species' page, `{id}` its id in the list. */ speciesUrl: string;
-      /** Species in the release (its species file's name says so): the sync stops on any other count. */ species: number } & ListNames);
+      /** Species in the release (its species file's name says so): the sync stops on any other count. */ species: number } & ListNames)
+  /** Kew's World Checklist of Vascular Plants: the release Kew serves, pinned by its date (scripts/sync/inputs/wcvp.ts). */
+  | ({ kind: "wcvp"; /** The release's date (the served file's Last-Modified day): the sync stops on another. */ issued: string;
+      /** Kew's current release, which has no version in its address. */ zipUrl: string;
+      /** A species' page, `{id}` its id in the list (its POWO id). */ speciesUrl: string } & ListNames);
+
+/** One list for the three groups of vascular plants. */
+const WCVP: DescribedList = {
+  kind: "wcvp",
+  name: "World Checklist of Vascular Plants",
+  label: "the World Checklist of Vascular Plants of 2026-06-04 (Kew)",
+  abbr: "WCVP",
+  title: "WCVP 2026-06-04",
+  issued: "2026-06-04",
+  zipUrl: "https://sftp.kew.org/pub/data-repositories/WCVP/wcvp.zip",
+  url: "https://powo.science.kew.org/about-wcvp",
+  speciesUrl: "https://powo.science.kew.org/taxon/urn:lsid:ipni.org:names:{id}",
+  why: "the Red List's taxonomic reference for vascular plants",
+};
 
 export const DESCRIBED_LISTS: Record<string, DescribedList> = {
   mammals: {
@@ -84,6 +102,9 @@ export const DESCRIBED_LISTS: Record<string, DescribedList> = {
     url: "https://www.molluscabase.org",
     why: "the list IUCN's Table 1a cites for molluscs; the Catalogue of Life's other mollusc species are ITIS names MolluscaBase rejects or doesn't hold",
   },
+  flowering_plants: WCVP,
+  gymnosperms: WCVP,
+  ferns_and_allies: WCVP,
 };
 
 /** The list a group's described species come from, or null for the Catalogue of Life. */

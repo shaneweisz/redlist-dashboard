@@ -136,6 +136,8 @@ export async function exportDbtTables(T: Tables, buildDir: string, only?: string
   if (only) return;
   // The links as built, under the name the app reads them by.
   fs.copyFileSync(T.link, output(T.appLink));
+  // WCVP's native countries (link/lists/wcvp.ts), as built.
+  if (fs.existsSync(T.listNativeCountries)) fs.copyFileSync(T.listNativeCountries, output(T.appNativeCountries));
   // The tree's labels, as one object keyed by lowercased scientific name.
   const names = (await conn.runAndReadAll(`SELECT key, name FROM dbt.main.vernacular_names ORDER BY key`)).getRowObjects();
   fs.writeFileSync(output(T.treeNames), JSON.stringify(Object.fromEntries(names.map((r) => [String(r.key), String(r.name)])), null, 0));

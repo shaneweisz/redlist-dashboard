@@ -185,13 +185,9 @@ const nextConfig: NextConfig = {
     // pointer like every route above.
     "/api/narrative-search": DUCKDB_TRACE,
     "/api/narrative-search/snippets": DUCKDB_TRACE,
-    // Queries the committed (not R2) wcvp-native-countries.parquet directly via
-    // DuckDB read_parquet() — a raw file path, not a JS import, so Next's tracer
-    // needs telling explicitly (same class of miss as the dlopen'd libduckdb.so).
-    "/api/wcvp-native-range": [
-      "./node_modules/@duckdb/node-bindings-linux-x64/**",
-      "./src/lib/native-range-refdata/wcvp-native-countries.parquet",
-    ],
+    // A plant's native countries in WCVP: assessed.parquet and
+    // native-countries.parquet through the same DuckDB connection.
+    "/api/wcvp-native-range": DUCKDB_TRACE,
   },
 
   // The API routes import a shared species-store module that references the

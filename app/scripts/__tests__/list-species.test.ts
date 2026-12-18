@@ -139,14 +139,14 @@ const claimed = (name: string) => [...matches.values()].some((m) => m.list_name 
 describe("Red List → MDD", () => {
   it("matches each assessment of a lump to its one species, each by its own step", () => {
     expect(matches.get(18)).toMatchObject({ list_name: "Sorexa monticolus", list_match: "spelling variant" });
-    expect(matches.get(17)).toMatchObject({ list_name: "Sorexa monticolus", list_match: "mdd synonym" });
+    expect(matches.get(17)).toMatchObject({ list_name: "Sorexa monticolus", list_match: "list synonym" });
   });
 
   it.each([
     ["Panthera leo", 1, "same name"],
     ["Rhinolophus darwinii", 2, "spelling variant"],
     ["Cebus novus", 3, "red list synonym"],
-    ["Bbb ccc", 4, "mdd synonym"],
+    ["Bbb ccc", 4, "list synonym"],
     ["Zus yus", 5, "different genus"],
   ])("%s is matched to assessment %i by %s", (name, sis, how) => {
     expect(matches.get(sis)).toMatchObject({ list_name: name, list_match: how });
@@ -162,7 +162,7 @@ describe("Red List → MDD", () => {
   });
 
   it("reads an old original combination's capitalised epithet lowercase", () => {
-    expect(matches.get(10)).toMatchObject({ list_name: "Oxymycterus dasytrichus", list_match: "mdd synonym" });
+    expect(matches.get(10)).toMatchObject({ list_name: "Oxymycterus dasytrichus", list_match: "list synonym" });
   });
 
   it("matches a different genus only in the same family", () => {
@@ -203,7 +203,7 @@ describe("MDD → CoL", () => {
   it("moves a species whose candidate an earlier step took on to the later steps", () => {
     // Mus darwinii's spelling variant, Mus darwini, is MDD's own species by name: its MDD synonym finds its CoL species.
     expect(rows.get("Mus darwini")).toMatchObject({ col_id: "C12", col_match: "same name" });
-    expect(rows.get("Mus darwinii")).toMatchObject({ col_id: "C13", col_match: "mdd synonym" });
+    expect(rows.get("Mus darwinii")).toMatchObject({ col_id: "C13", col_match: "list synonym" });
   });
 
   it("takes the assessment's CoL species before one of MDD's synonyms", () => {
@@ -223,7 +223,7 @@ describe("names MDD spells otherwise", () => {
     [12, "Thylo brownii", "another gender ending"],
     [13, "Mus darwinii", "a subgenus in the original combination"],
   ])("assessment %i is an MDD synonym of %s (%s)", (sis, name) => {
-    expect(matches.get(sis)).toMatchObject({ list_match: "mdd synonym", list_name: name, list_note: null });
+    expect(matches.get(sis)).toMatchObject({ list_match: "list synonym", list_name: name, list_note: null });
   });
 });
 

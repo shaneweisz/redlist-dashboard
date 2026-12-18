@@ -270,7 +270,7 @@ function italics(text: string): React.ReactNode {
 
 /**
  * What the list makes of an assessed name none of its species is: its species
- * split, a subspecies, a doubtful name; else none. The species it names link
+ * split, a subspecies, a synonym of a wider species, a doubtful name; else none. The species it names link
  * to their pages in the list, where the claim can be checked (a doubtful name has none).
  */
 function NoListSpecies({ list, note, related, ids }: { list: MatchedList; note?: string | null; related: string[]; ids: string[] }) {
@@ -278,6 +278,7 @@ function NoListSpecies({ list, note, related, ids }: { list: MatchedList; note?:
     ? <a href={listSpeciesUrl(list, ids[i])} target="_blank" rel="noopener noreferrer" className={LINK}><i>{n}</i></a> : <i>{n}</i>}</span>);
   const body = note === "split into" ? <>Split into {links}</>
     : note === "subspecies of" ? <>Subspecies of {links}</>
+    : note === "synonym of" ? <>Synonym of {links}</>
     : note === "nomen dubium" ? "Doubtful name"
     : null;
   if (!body || !note) return <span className={MUTED}>No {list.abbr} species</span>;

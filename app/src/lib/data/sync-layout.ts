@@ -8,8 +8,9 @@
  *   lists/      the species the dashboard lists: assessed, their assessment
  *               history, the Not Evaluated list, the CoL species universe,
  *               and the OpenAlex works behind each literature count
- *   taxonomy/   the CoL taxonomy and the links to it, and what the
- *               SSC view's CoL panel, the split-off bar and the tree's labels need
+ *   taxonomy/   the CoL taxonomy and the links to it, what the SSC view's CoL
+ *               panel, the split-off bar and the tree's labels need, and
+ *               WCVP's native countries for the occurrence map
  *   search/     the search bar's indexes
  *   summaries/  per-group and per-place totals, precomputed
  *   sync.json   (top level) every input version and check result
@@ -27,7 +28,7 @@ export const SYNC_LAYOUT = {
   lists: ["assessed.parquet", "regional-assessed.parquet", "assessments.parquet", "regional-assessments.parquet", "ne.parquet", "species", "literature-works.parquet"],
   taxonomy: [
     "taxa.parquet", "source_species.parquet", "assessment_link.parquet", "col-split-candidates.parquet",
-    "col-revisions.json", "vernacular-names.json",
+    "col-revisions.json", "vernacular-names.json", "native-countries.parquet",
   ],
   search: ["name-index.parquet", "rank-index.parquet", "synonym-index.parquet"],
   summaries: [

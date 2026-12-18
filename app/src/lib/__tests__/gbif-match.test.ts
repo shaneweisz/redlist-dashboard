@@ -100,7 +100,7 @@ describe("links made before the cases", () => {
 });
 
 describe("the described-list match (lib/list-match.ts)", () => {
-  const assessed = { category: "LC", match_case: "same" as const, list_match: "mdd synonym" };
+  const assessed = { category: "LC", match_case: "same" as const, list_match: "list synonym" };
   const plain = { category: "LC", match_case: "same" as const, list_match: "same name" };
   const doubted = { category: "LC", match_case: "renamed" as const, list_match: "same name" };
   const unmatched = { category: "DD", match_case: "same" as const, list_match: "no match" };

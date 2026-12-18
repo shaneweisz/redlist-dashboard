@@ -106,13 +106,6 @@
       "doi": "10.48580/d394",
       "url": "http://www.globis.insects-online.de/"
     },
-    "1048": {
-      "title": "Geranium Taxonomic Information System",
-      "alias": "RJB Geranium",
-      "version": "Jan 2024",
-      "doi": "10.48580/d396",
-      "url": "http://www.geranium.es/"
-    },
     "1049": {
       "title": "Global Taxonomic Database of Gracillariidae",
       "alias": "Global Gracillariidae",
@@ -512,20 +505,6 @@
       "doi": "10.48580/d3db",
       "url": "https://web.archive.org/web/20180320182831/http%3A//fada.biodiversity.be/group/show/32"
     },
-    "1140": {
-      "title": "Checklist of Ferns and Lycophytes of the World",
-      "alias": "World Ferns",
-      "version": "26.08",
-      "doi": "10.48580/d3dc",
-      "url": "https://www.worldplants.de"
-    },
-    "1141": {
-      "title": "Synonymic Checklists of the Vascular Plants of the World",
-      "alias": "World Plants",
-      "version": "26.08",
-      "doi": "10.48580/d3dd",
-      "url": "https://www.worldplants.de"
-    },
     "1142": {
       "title": "Taxonomic checklist of the world’s whiteflies (Insecta: Hemiptera: Aleyrodidae)",
       "alias": "The White-Files",
@@ -616,20 +595,6 @@
       "version": "Feb 2019",
       "doi": "10.48580/d3f3",
       "url": null
-    },
-    "1162": {
-      "title": "World Wide Wattle",
-      "alias": "WWW",
-      "version": "18 Jan 2024",
-      "doi": "10.48580/d3f4",
-      "url": "http://www.worldwidewattle.com"
-    },
-    "1163": {
-      "title": "The World List of Cycads, online edition",
-      "alias": "WLoC",
-      "version": "Jul 2024",
-      "doi": "10.48580/d3f5",
-      "url": "http://cycadlist.org"
     },
     "1164": {
       "title": "The Scorpion Files",
@@ -904,13 +869,6 @@
       "doi": "10.48580/d4n5",
       "url": "https://alucitoidea.hobern.net"
     },
-    "2232": {
-      "title": "The World Checklist of Vascular Plants (WCVP)",
-      "alias": "WCVP",
-      "version": "16.0",
-      "doi": "10.48580/d4nz",
-      "url": "http://sftp.kew.org/pub/data-repositories/WCVP/"
-    },
     "2256": {
       "title": "World Catalogue of Opiliones",
       "alias": "WCO",
@@ -945,13 +903,6 @@
       "version": "2026-10-01",
       "doi": "10.48580/d4rf",
       "url": "https://nemys.ugent.be"
-    },
-    "2304": {
-      "title": "The World Checklist of Vascular Plants (WCVP): Fabaceae",
-      "alias": "WCVP-Fabaceae",
-      "version": "2026, v.7",
-      "doi": "10.48580/d4rh",
-      "url": "http://sftp.kew.org/pub/data_collaborations/Fabaceae/DwCA/"
     },
     "2317": {
       "title": "3i World Auchenorrhyncha Database",

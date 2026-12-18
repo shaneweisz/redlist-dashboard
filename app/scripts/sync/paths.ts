@@ -55,6 +55,7 @@ export function tables(buildDir = BUILD_DIR) {
     listSpecies: working("link", "list_species.parquet"),
     listMatches: working("link", "list_matches.parquet"),
     listSynonyms: working("link", "list_synonyms.parquet"),
+    listNativeCountries: working("link", "list_native_countries.parquet"),
     describedLists: working("link", "described_lists.parquet"),
     listReview: path.join(buildDir, "review", "list-matches.tsv"),
     reviewLinks: path.join(buildDir, "review", "links.parquet"),
@@ -73,6 +74,7 @@ export function tables(buildDir = BUILD_DIR) {
     literatureWorks: data("literature-works.parquet"),
     appTaxa: data("taxa.parquet"),
     appLink: data("assessment_link.parquet"),
+    appNativeCountries: data("native-countries.parquet"),
     // 5. Precomputed
     splitCandidates: data("col-split-candidates.parquet"),
     colRevisions: data("col-revisions.json"),
