@@ -261,7 +261,7 @@ normalized spelling (`link/list_synonyms`). Both come from
 synonyms and, for a list species more than one assessment matches, those
 assessments; and a row for every other CoL usage under a shown species naming
 its species. It is sorted by id, so the lookup
-(`/api/redlist/synonyms?syn_col=&syn_mdd=`) is one small read. Where
+(`/api/redlist/synonyms?syn_col=&syn_list=`) is one small read. Where
 the sources put the species in different families, a label says so ("In
 Cyprinidae in CoL", against the Red List's, or MDD's for a species awaiting
 assessment): what lies behind the panel's "placed in another group".
@@ -315,12 +315,16 @@ may be downloaded and reused) needs a builder of its own, as MDD's:
     function both call, and what is left in each builder is what that list
     alone does.
 
-After the link stage, dbt's `species` and `assessed`, the sum and its
-checks, the filter keys (`list_…`), the species keys (`<list>-<id>`, from the
-lists in `described-lists.ts`) and the list's names take a new list without
-change. Still MDD's, and to generalise with the second list: the Taxonomy
-tab's MDD section, the tags' "in MDD" wording, the match labels' hints
-(`lib/list-match.ts`) and the synonyms lookup's `syn_mdd`.
+After the link stage nothing else names a list: dbt's models, the sum and
+its checks, search, the filter keys (`list_…`), the species keys
+(`<list>-<id>`), the Taxonomy tab's list section and the synonyms lookup
+(`syn_list`) read the general columns, and take the list's names, version,
+release date and species page (`speciesUrl`) from its entry in
+`described-lists.ts`. A list matched to the Red List is one with a
+`speciesUrl` (`isMatchedList`). MDD lives in four places: its entry,
+`inputs/mdd.ts`, `link/lists/mdd.ts` and the app's words for its matches
+(`lib/list-match.ts`, which a second matched list would make take the list's
+name).
 
 ## What this leaves
 

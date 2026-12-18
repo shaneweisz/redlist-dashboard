@@ -2,7 +2,7 @@
 
 import React from "react";
 import COL_RELEASE from "@/config/col-release.json";
-import { describedListsFor } from "@/config/described-lists";
+import { describedListsFor, isMatchedList, listOfKind } from "@/config/described-lists";
 import { DESCRIBED_LUMP_SPECIES, DESCRIBED_TERMS, describedSum } from "@/lib/described-sum";
 import { LIST_CASES, LIST_HINT, LIST_NE_CASES, LIST_SIGNALS, isListKey, listKeysOf } from "@/lib/list-match";
 import { HoverTooltip } from "@/components/redlist/tooltips";
@@ -12,11 +12,11 @@ const COL = { label: `the Catalogue of Life (${COL_RELEASE.alias})`, title: `CoL
 
 type View = "reassessments" | "new-assessments";
 
-/** The list a taxon's # Described is by: one (MDD v2.5), or several. */
+/** The list a taxon's # Described is by: one (MDD v2.5), or several; `matched`, one matched to the Red List. */
 function useDescribedList(groups: string[]) {
   const lists = describedListsFor(groups, COL);
   const one = lists.length === 1 ? lists[0] : null;
-  return { one, abbr: one ? one.abbr : "the lists", mdd: one?.kind === "mdd" };
+  return { one, abbr: one ? one.abbr : "the lists", matched: isMatchedList(listOfKind(one?.kind)) };
 }
 
 interface Line { key: string | null; sign?: string; label: string; count: number; hint?: string; flag?: boolean; view?: View }
@@ -66,7 +66,7 @@ function Table({ title, lines, total, totalLabel, of, denom, view, dim, pick, se
 
 /** A label under a heading that already says the list ("by match to MDD"): without it ("Not in CoL" keeps it), in lower case. */
 const bare = (label: string) => {
-  const b = /^(Not|No) /.test(label) ? label : label.replace(/ in (MDD|CoL)$/, "");
+  const b = /^(Not|No) /.test(label) ? label : label.replace(/ in CoL$/, "");
   return /^[A-Z]{2}/.test(b) ? b : b[0].toLowerCase() + b.slice(1);
 };
 
@@ -87,9 +87,9 @@ export function DescribedExplanation({ groups, row }: { groups: string[]; row: b
   const {
     selectedRow, sumAssessedRows, sumAwaitingRows, requestSumRows, sumError, viewMode, switchViewWithMatch, selectedMatch, setMatch,
   } = useDashboard();
-  const { abbr, mdd, one } = useDescribedList(groups);
-  const ready = !!sumAssessedRows && (!mdd || !!sumAwaitingRows);
-  React.useEffect(() => { if (!ready && !sumError) requestSumRows(mdd); }, [ready, sumError, requestSumRows, mdd]);
+  const { abbr, matched: listMatched, one } = useDescribedList(groups);
+  const ready = !!sumAssessedRows && (!listMatched || !!sumAwaitingRows);
+  React.useEffect(() => { if (!ready && !sumError) requestSumRows(listMatched); }, [ready, sumError, requestSumRows, listMatched]);
   const described = selectedRow?.described;
   const awaiting = selectedRow?.notEvaluated;
   if (!selectedRow || described == null || awaiting == null || selectedRow.pending) return null;
@@ -109,7 +109,7 @@ export function DescribedExplanation({ groups, row }: { groups: string[]; row: b
     return (
       <div className={`${wrap} px-1.5`}>
         {sumError ? <>Couldn&apos;t load the species.{" "}
-          <button type="button" onClick={() => requestSumRows(mdd)} className="underline decoration-dotted underline-offset-2 hover:text-zinc-800 dark:hover:text-zinc-200">Try again</button></>
+          <button type="button" onClick={() => requestSumRows(listMatched)} className="underline decoration-dotted underline-offset-2 hover:text-zinc-800 dark:hover:text-zinc-200">Try again</button></>
           : <span className="text-zinc-400">Loading…</span>}
       </div>
     );
@@ -138,9 +138,9 @@ export function DescribedExplanation({ groups, row }: { groups: string[]; row: b
     ...(sum.difference !== 0 ? [{ key: null, sign: sum.difference > 0 ? "+" : "−", label: "placed in another group", count: Math.abs(sum.difference),
       hint: `${abbr} files some of these species in another group or family than the Red List does: an assessment here counts a species it files elsewhere, or the other way round.` }] : []),
   ];
-  const matched = mdd ? counted(LIST_CASES, sumAssessedRows) : [];
-  const col = mdd ? counted(LIST_NE_CASES, sumAwaitingRows) : [];
-  const colOf = mdd ? counted(signal("list_extinct"), sumAwaitingRows) : [];
+  const matched = listMatched ? counted(LIST_CASES, sumAssessedRows) : [];
+  const col = listMatched ? counted(LIST_NE_CASES, sumAwaitingRows) : [];
+  const colOf = listMatched ? counted(signal("list_extinct"), sumAwaitingRows) : [];
   const props = { pick, selected: selectedMatch };
 
   const sumTable = (
@@ -154,7 +154,7 @@ export function DescribedExplanation({ groups, row }: { groups: string[]; row: b
       <div className="min-w-0 flex-1">
         <div className={row ? "@[40rem]:max-w-xs" : ""}>{sumTable}</div>
       </div>
-      {mdd && (
+      {listMatched && (
         // The tiles' own box (TaxonHeader's toggle: its width, padding and gap), so each table is under its count.
         <div className={`grid grid-cols-1 gap-4 ${row ? "@[40rem]:grid-cols-2 @[40rem]:gap-1 @[40rem]:px-1 @[40rem]:w-[26rem] @[52rem]:w-[33rem] shrink-0" : ""}`}>
           <Table title={<>The {sum.assessed.toLocaleString()}, by match to {abbr}</>} lines={matched} total={total(matched)} totalLabel="Total"

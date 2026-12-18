@@ -32,6 +32,7 @@ export type DescribedList =
   | ({ kind: "redlist" } & ListNames)
   /** The Mammal Diversity Database, a release pinned by its Zenodo record. */
   | ({ kind: "mdd"; version: string; /** Its release date (the Zenodo record's). */ issued: string; zenodoRecord: string; doi: string; speciesFile: string; synonymsFile: string;
+      /** A species' page, `{id}` its id in the list. */ speciesUrl: string;
       /** Species in the release (its species file's name says so): the sync stops on any other count. */ species: number } & ListNames);
 
 export const DESCRIBED_LISTS: Record<string, DescribedList> = {
@@ -49,6 +50,7 @@ export const DESCRIBED_LISTS: Record<string, DescribedList> = {
     species: 6904,
     synonymsFile: "Species_Syn_v2.5.csv",
     url: "https://www.mammaldiversity.org/",
+    speciesUrl: "https://www.mammaldiversity.org/taxon/{id}/",
     why: "the list IUCN's Table 1a cites for mammals, and most mammal Specialist Groups follow",
   },
   birds: {
@@ -78,10 +80,19 @@ export function describedListOf(taxonGroup: string): DescribedList | null {
   return DESCRIBED_LISTS[taxonGroup] ?? null;
 }
 
-/** The MDD release the sync reads, if a group uses one. */
-export function mddList(): Extract<DescribedList, { kind: "mdd" }> | null {
-  return Object.values(DESCRIBED_LISTS).find((l): l is Extract<DescribedList, { kind: "mdd" }> => l.kind === "mdd") ?? null;
+/** The list of a kind, as a species' `list` names it ("mdd"), if a group uses one. */
+export function listOfKind<K extends DescribedList["kind"]>(kind: K | string | null | undefined): Extract<DescribedList, { kind: K }> | null {
+  return (Object.values(DESCRIBED_LISTS).find((l) => l.kind === kind) as Extract<DescribedList, { kind: K }> | undefined) ?? null;
 }
+
+/** A list of its own species, matched to the Red List's assessments (MDD): not the Red List's, nor a CoL source's. */
+export type MatchedList = Extract<DescribedList, { speciesUrl: string }>;
+export function isMatchedList(l: DescribedList | null | undefined): l is MatchedList {
+  return !!l && "speciesUrl" in l;
+}
+
+/** A matched list's page for one of its species. */
+export const listSpeciesUrl = (l: MatchedList, id: string) => l.speciesUrl.replace("{id}", encodeURIComponent(id));
 
 /** A list as the app names it: a short label, a link, and the groups it serves. */
 export interface DescribedListLabel {

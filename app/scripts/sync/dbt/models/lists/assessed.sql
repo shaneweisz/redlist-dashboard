@@ -206,8 +206,8 @@ SELECT latest.sis_taxon_id AS id, latest.scientific_name,
        latest.contributors AS latest_contributors, latest.institutions AS latest_institutions,
        coalesce(history.n, 1)::BIGINT AS assessment_count,
        sg.group_id AS specialist_group,
-       -- Its group's own described list, where it is matched to one (MDD): how, and the species it matches.
-       CASE WHEN dl.kind = 'mdd' THEN coalesce(lm.list_match, 'no match') END AS list_match,
+       -- Its group's own described list, where it is matched to one (not the Red List's own, nor a CoL source's): how, and the species it matches.
+       CASE WHEN dl.kind NOT IN ('redlist', 'col-source') THEN coalesce(lm.list_match, 'no match') END AS list_match,
        lm.list_id, lm.list_name, lm.list_authorship, lm.list_note, lm.list_related, lm.list_related_ids,
        -- How it adds to # Described (species/'s described): in a lump, counts species alone, or none.
        CASE WHEN cr.lumps IS NOT NULL THEN 'lumped' WHEN cr.sole > 0 THEN 'counts' ELSE 'none' END AS described_role,

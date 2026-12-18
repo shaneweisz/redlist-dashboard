@@ -70,7 +70,7 @@ export function authorKey(authorship: string | null | undefined): string | null 
 export async function buildMdd(
   conn: DuckDBConnection, mdd: MddInputs, groups: string[],
   files: { taxa: string; link: string; review: string }, excluded: string,
-): Promise<{ species: string[]; matches: string[]; synonyms: string[]; summary: MddSummary }> {
+): Promise<{ species: string[]; matches: string[]; synonyms: string[]; summary: MddSummary; /** For the sync's log. */ line: string }> {
   const species: string[] = [];
   const matches: string[] = [];
   const synonyms: string[] = [];
@@ -290,5 +290,8 @@ export async function buildMdd(
     "assessment\tmdd species\tlumped",
     ...differ.map((d) => `${d.name}\t${d.mdd}\t${d.lumped ? "lumped" : ""}`), "",
   ].join("\n"));
-  return { species, matches, synonyms, summary };
+  const line = `${s.described.toLocaleString()} described mammals, ${s.assessed.toLocaleString()} assessed, ` +
+    `${(s.described - s.assessed).toLocaleString()} awaiting; ${s.with_col.toLocaleString()} with a CoL species; ` +
+    `${unmatched.length} assessments no MDD species matches, ${summary.colDiffers} outside lumps whose CoL matches differ`;
+  return { species, matches, synonyms, summary, line };
 }

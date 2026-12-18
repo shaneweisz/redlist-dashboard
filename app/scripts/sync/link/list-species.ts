@@ -132,12 +132,14 @@ export async function buildListSpecies(
     const m = await buildMdd(conn, inputs.mdd, mddGroups, { taxa: inputs.taxa, link: inputs.link, review: out.review }, excluded);
     unions.push(...m.species); matchUnions.push(...m.matches); synonymUnions.push(...m.synonyms);
     summary.mdd = m.summary;
+    console.log(`   MDD v${inputs.mdd.version}: ${m.line} (${out.review})`);
   }
 
   if (redlistGroups.length) {
     const r = await buildRedlist(conn, redlistGroups, inputs.taxa);
     unions.push(...r.species);
     summary.redlist = r.summary;
+    for (const [g, n] of Object.entries(r.summary)) console.log(`   ${g}: the Red List's ${n.toLocaleString()} assessed species are the list`);
   }
 
   const empty = `SELECT NULL::VARCHAR AS list, NULL::VARCHAR AS list_id, NULL::VARCHAR AS row_key, NULL::VARCHAR AS col_id, NULL::VARCHAR AS col_match,

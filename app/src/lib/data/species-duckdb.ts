@@ -23,6 +23,7 @@ import { dedupeByRowKey, pickTaxa } from "@/lib/search-shards/rank";
 import { getTaxaSummary, getColRevisions, type CreditSource, type HistoryMap } from "@/lib/data/species-store";
 import { isDynamicNodeId, dynamicNodeFilter, buildDynamicNodeId, rankOrderFor, isLiveDrilldownNode, COMMON_NAME_BY_VALUE, type DynamicRank, type DynamicSegment } from "@/lib/dynamic-taxon";
 import { filterToSql, sqlLit, GENUS_SQL } from "@/lib/taxonomy-sql";
+import { DESCRIBED_LISTS, isMatchedList } from "@/config/described-lists";
 import { sisRowKey, colRowKey, speciesRowKey, type SpeciesRowKey } from "@/lib/species-row-key";
 import { neRealms } from "@/lib/realms";
 
@@ -1217,13 +1218,14 @@ function yearOf(date: string | null): number | null {
 
 /**
  * A list species' authorship as its list gives it (MDD: "O. Thomas, 1902"),
- * by row key. Only mammals have a list of their own matched this way, so only
- * that group's file is read.
+ * by row key. Only the files of groups with a matched list are read.
  */
 export async function getListAuthorship(rowKey: string): Promise<string | null> {
+  const groups = Object.keys(DESCRIBED_LISTS).filter((g) => isMatchedList(DESCRIBED_LISTS[g]));
+  if (!groups.length) return null;
   const conn = await getConn();
   const r = (await conn.runAndReadAll(
-    `SELECT authorship FROM read_parquet('${parquetUri("species/taxon_group=mammals/*.parquet")}') WHERE row_key = $k AND list = 'mdd' LIMIT 1`,
+    `SELECT authorship FROM read_parquet([${groups.map((g) => sqlLit(parquetUri(`species/taxon_group=${g}/*.parquet`))).join(", ")}]) WHERE row_key = $k AND list <> 'col' LIMIT 1`,
     { k: rowKey })).getRowObjects();
   return r.length ? (r[0].authorship as string) ?? null : null;
 }
@@ -1251,14 +1253,14 @@ const MAX_SYNONYMS = 300;
 
 /**
  * The Taxonomy tab's species by source: for each CoL record id (a synonym or
- * subspecies resolved to the species CoL files it under) and each MDD id, that
+ * subspecies resolved to the species CoL files it under) and each id in the group's list, that
  * species' name, family and synonyms, oldest first. Keyed by the id asked for.
  *
  * taxonomy/source_species is sorted by source and id in small row groups and
  * carries a species' synonyms on its own row, so this is one small read; a
  * second only for a record that isn't a species itself.
  */
-export async function getSourceSpecies(colIds: string[], mddIds: string[]): Promise<{ col: Record<string, SourceSpecies>; mdd: Record<string, SourceSpecies> }> {
+export async function getSourceSpecies(colIds: string[], listIds: string[]): Promise<{ col: Record<string, SourceSpecies>; list: Record<string, SourceSpecies> }> {
   const conn = await getConn();
   type Row = { source: string; id: string; accepted_id: string; name: string | null; authorship: string | null; family: string | null; assessed: string | null;
     synonyms: { name: string; authorship: string | null; ambiguous: boolean | null }[] | null;
@@ -1275,19 +1277,19 @@ export async function getSourceSpecies(colIds: string[], mddIds: string[]): Prom
     ...(r.assessed ? { assessed: r.assessed.split(";") } : {}),
     ...(r.notes ? { notes: r.notes } : {}),
     synonyms: (r.synonyms ?? []).map((x) => ({ name: x.name, authorship: x.authorship ?? null, ...(x.ambiguous ? { ambiguous: true as const } : {}) })) });
-  const rows = await read([...colIds, ...mddIds]);
+  const rows = await read([...colIds, ...listIds]);
   const col = new Map(rows.filter((r) => r.source === "col").map((r) => [r.id, r]));
-  const mdd = new Map(rows.filter((r) => r.source === "mdd").map((r) => [r.id, r]));
+  const list = new Map(rows.filter((r) => r.source !== "col").map((r) => [r.id, r]));
   // Records that aren't a species themselves: their species' own rows.
   const pointing = [...col.values()].filter((r) => r.id !== r.accepted_id).map((r) => r.accepted_id);
   const species = new Map((await read(pointing)).filter((r) => r.source === "col").map((r) => [r.id, r]));
-  const out = { col: {} as Record<string, SourceSpecies>, mdd: {} as Record<string, SourceSpecies> };
+  const out = { col: {} as Record<string, SourceSpecies>, list: {} as Record<string, SourceSpecies> };
   for (const id of colIds) {
     const r = col.get(id);
     const own = r && (r.id === r.accepted_id ? r : species.get(r.accepted_id));
     if (own) out.col[id] = asSpecies(own);
   }
-  for (const id of mddIds) { const r = mdd.get(id); if (r) out.mdd[id] = asSpecies(r); }
+  for (const id of listIds) { const r = list.get(id); if (r) out.list[id] = asSpecies(r); }
   return out;
 }
 

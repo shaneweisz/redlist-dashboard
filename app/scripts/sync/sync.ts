@@ -196,13 +196,6 @@ export async function sync(opts: { from?: Stage; skipCompare?: boolean; baseline
     const lists = await buildListSpecies({ mdd, assessments: T.assessments, taxa: T.taxa, link: T.link },
       { listSpecies: T.listSpecies, listMatches: T.listMatches, listSynonyms: T.listSynonyms, describedLists: T.describedLists, review: T.listReview });
     manifest.described_lists = lists;
-    if (lists.mdd) {
-      const m = lists.mdd;
-      console.log(`   MDD v${mdd!.version}: ${m.described.toLocaleString()} described mammals, ${m.assessed.toLocaleString()} assessed, ` +
-        `${(m.described - m.assessed).toLocaleString()} awaiting; ${m.withCol.toLocaleString()} with a CoL species; ` +
-        `${m.unmatchedAssessments} assessments no MDD species matches, ${m.colDiffers} outside lumps whose CoL matches differ (${T.listReview})`);
-    }
-    for (const [g, n] of Object.entries(lists.redlist)) console.log(`   ${g}: the Red List's ${n.toLocaleString()} assessed species are the list`);
     done();
   }
 

@@ -1,5 +1,7 @@
 /**
  * A described list's match (src/config/described-lists.ts; docs/specs/described-lists.md):
+ * the app's half of MDD's module (its words; the sync's half is
+ * scripts/sync/link/lists/mdd.ts), the one place outside the config that names it.
  * how a group with its own list (mammals: the Mammal Diversity Database) was
  * matched, so a reader can check the links # Described and the Awaiting list
  * rest on, as the Catalogue of Life match card lets them check CoL's.
@@ -77,3 +79,16 @@ export function listKeysOf(s: ListMatchFields): string[] {
   }
   return keys;
 }
+
+/** What MDD makes of a name no MDD species is (list_note), explained on its label in the Taxonomy tab. */
+export const LIST_NOTE_HINT: Record<string, string> = {
+  "subspecies of": "MDD holds this name as a subspecies, not a species, so the assessment counts no MDD species.",
+  "split into": "MDD holds this species' former subspecies as species of their own, and no species under this name.",
+  "nomen dubium": "MDD treats this as a nomen dubium: a name that can't be tied to a known species. It is in MDD's synonym list (its download), under no species, so it has no MDD page.",
+};
+
+/** The match by one of the list's own synonyms (list_match), whose name the tab lists first. */
+export const LIST_SYNONYM_MATCH = "mdd synonym";
+
+/** A selected match's filter chip ("MDD match: Same name"). */
+export const LIST_MATCH_TITLE = "MDD match";

@@ -11,7 +11,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
-import { mddList } from "../../../src/config/described-lists";
+import { listOfKind } from "../../../src/config/described-lists";
 import { CACHE_ROOT, cachedDir } from "../paths";
 
 export interface MddInputs {
@@ -27,7 +27,7 @@ const fileUrl = (record: string, file: string) => `https://zenodo.org/api/record
 
 /** The pinned release's two files, downloaded once. Null when no group uses MDD. */
 export async function ensureMddInputs(): Promise<MddInputs | null> {
-  const mdd = mddList();
+  const mdd = listOfKind("mdd");
   if (!mdd) return null;
   const dir = await cachedDir(path.join(CACHE_ROOT, `mdd-${mdd.version}`), (d) => {
     for (const [file, as] of [[mdd.speciesFile, "species.csv"], [mdd.synonymsFile, "synonyms.csv"]]) {

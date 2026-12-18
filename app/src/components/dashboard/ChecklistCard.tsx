@@ -6,7 +6,7 @@ import { ChartPager } from "@/components/redlist/chart-controls";
 import { HoverTooltip } from "@/components/redlist/tooltips";
 import { useColSourceNames } from "@/hooks/useColSourceNames";
 import { checklistOf, colSourceUrl } from "@/lib/col-sources";
-import { mddList } from "@/config/described-lists";
+import { listOfKind } from "@/config/described-lists";
 import { type Species } from "@/lib/dashboard/values";
 import { FilterBarChart, SINGLE_EMPTY, Spinner } from "@/components/dashboard/parts";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
@@ -52,7 +52,7 @@ export function ChecklistCard() {
   // The selected checklist's own page: where to check its species.
   const one = selectedChecklists.size === 1 ? [...selectedChecklists][0] : null;
   const oneInfo = one ? names?.sources[one] : undefined;
-  const oneUrl = one === "mdd" ? (mddList()?.url ?? null) : oneInfo ? colSourceUrl(oneInfo) : null;
+  const oneUrl = listOfKind(one)?.url ?? (oneInfo ? colSourceUrl(oneInfo) : null);
 
   return (
     <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3 flex flex-col">

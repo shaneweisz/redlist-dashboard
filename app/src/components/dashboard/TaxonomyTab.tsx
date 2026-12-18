@@ -9,9 +9,9 @@ import { type Species } from "@/lib/dashboard/values";
 import { type SynInfo } from "@/hooks/dashboard/types";
 import { loadTaxonomy } from "@/lib/species-lists/loader";
 import { TAXONOMY_FIELDS, type TaxonomyFields } from "@/lib/species-lists/format";
-import { mddList } from "@/config/described-lists";
+import { describedListOf, isMatchedList, listSpeciesUrl, type MatchedList } from "@/config/described-lists";
 import { REDLIST_RELEASE } from "@/config/redlist-release";
-import { LIST_HINT } from "@/lib/list-match";
+import { LIST_HINT, LIST_NOTE_HINT, LIST_SYNONYM_MATCH } from "@/lib/list-match";
 import { SpeciesNameLink } from "@/components/dashboard/SpeciesNameLink";
 import type { SourceSpecies, SourceSynonym } from "@/lib/data/species-duckdb";
 
@@ -39,10 +39,10 @@ import type { SourceSpecies, SourceSynonym } from "@/lib/data/species-duckdb";
  */
 export function TaxonomyTab({ s, syn }: { s: Species; syn: SynInfo | undefined }) {
   const [hover, setHover] = React.useState<string | null>(null);
-  const { tax, loading, records, counted, mdd, mddId, sources } = useTabData(s, syn);
+  const { tax, loading, records, counted, list, listId, sources } = useTabData(s, syn);
   const [open, toggle] = useOpenSections(s.species_key);
   const h: Hover = { key: hover, set: setHover };
-  const labels = loading ? [] : [...redListLabels(s), ...(mdd ? mddLabels(s) : []), ...lumpedLabels(s, sources, mddId), ...colLabels(s), ...familyLabels(s, sources, mddId)]
+  const labels = loading ? [] : [...redListLabels(s), ...(list ? listLabels(s) : []), ...lumpedLabels(s, sources, list, listId), ...colLabels(s), ...familyLabels(s, sources, list, listId)]
     .sort((a, b) => Number(!!b.flag) - Number(!!a.flag));
   const section = (id: SectionId) => ({ open: open.has(id), onToggle: () => toggle(id) });
   return (
@@ -54,14 +54,14 @@ export function TaxonomyTab({ s, syn }: { s: Species; syn: SynInfo | undefined }
       )}
       <div key={s.species_key} className="border-t border-zinc-100 dark:border-zinc-800">
         <RedListSection s={s} tax={tax} h={h} {...section("rl")} />
-        {mdd && <MddSection s={s} tax={tax} syn={syn} sources={sources} mddId={mddId} h={h} loading={loading} {...section("mdd")} />}
+        {list && <ListSection list={list} s={s} tax={tax} syn={syn} sources={sources} listId={listId} h={h} loading={loading} {...section("list")} />}
         <ColSection s={s} records={counted} related={records.filter((r) => r.role === "not")} sources={sources} h={h} loading={loading} {...section("col")} />
       </div>
     </div>
   );
 }
 
-type SectionId = "rl" | "mdd" | "col";
+type SectionId = "rl" | "list" | "col";
 /** The sections open for this species: all closed again on another (Next, Previous, a new row). */
 function useOpenSections(speciesKey: string): [ReadonlySet<SectionId>, (id: SectionId) => void] {
   const [state, setState] = React.useState<{ key: string; open: ReadonlySet<SectionId> }>(() => ({ key: speciesKey, open: new Set() }));
@@ -79,17 +79,18 @@ const NONE_OPEN: ReadonlySet<SectionId> = new Set();
 function useTabData(s: Species, syn: SynInfo | undefined) {
   const tax = useTaxonomyFields(s);
   const ne = s.category === "NE";
-  // A mammal: the MDD species its assessment matches (or, awaiting, its own MDD record).
-  const mdd = ne ? s.list === "mdd" : !!s.list_match;
+  // A group with a matched list (MDD): the list's species its assessment matches (or, awaiting, its own record).
+  const own = describedListOf(s.taxon_group);
+  const list = isMatchedList(own) && (ne ? s.list === own.kind : !!s.list_match) ? own : null;
   // A Not Evaluated species' records wait on the lookup for their authorship:
   // shown together, not the names first and their authors a second or two later.
-  // (A `col-` or `mdd-` key is looked up: see useSpeciesList.)
-  const loading = tax === null || (ne && !syn && (s.species_key.startsWith("mdd-") || (!s.match_records?.length && s.species_key.startsWith("col-"))));
+  // (A list's own key, or a `col-` one without its records, is looked up: see useSpeciesList.)
+  const loading = tax === null || (ne && !syn && (!s.species_key.startsWith("col-") || !s.match_records?.length));
   const records = loading ? [] : colRecords(s, tax, syn);
   const counted = records.filter((r) => r.role !== "not");
-  const mddId = mdd ? (ne ? s.list_id : tax?.list_id) ?? null : null;
-  const sources = useSourceSpecies(loading ? null : counted, mddId);
-  return { tax, loading, records, counted, mdd, mddId, sources };
+  const listId = list ? (ne ? s.list_id : tax?.list_id) ?? null : null;
+  const sources = useSourceSpecies(loading ? null : counted, listId);
+  return { tax, loading, records, counted, list, listId, sources };
 }
 
 /** A label at the top of the tab: what it says, ⚑ for a doubt, and its meaning on hover. */
@@ -163,7 +164,7 @@ function Name({ name, authorship, href, h }: { name: string; authorship?: string
 
 /**
  * The Red List's labels, for a species awaiting assessment: the assessed
- * species it may be or be part of. MDD's split from one, a CoL candidate
+ * species it may be or be part of. A list's split from one, a CoL candidate
  * (⚑), or an assessed species filed under it in CoL.
  */
 function redListLabels(s: Species): Label[] {
@@ -180,12 +181,12 @@ function redListLabels(s: Species): Label[] {
 }
 
 /**
- * MDD's labels: only what the rows don't show and changes a count. How an
+ * The matched list's labels: only what the rows don't show and changes a count. How an
  * assessment was matched (spelling, a synonym, another genus) the two names
  * say; a lump is named by lumpedLabels. For one awaiting assessment: extinct
  * after 1500.
  */
-function mddLabels(s: Species): Label[] {
+function listLabels(s: Species): Label[] {
   return s.category === "NE" && s.extinct ? [{ key: "extinct", hint: LIST_HINT.get("list_extinct"), body: "Extinct after 1500 CE" }] : [];
 }
 
@@ -226,35 +227,33 @@ function RedListSection({ s, tax, h, open, onToggle }: { s: Species; tax: Tax | 
 }
 
 /**
- * The Mammal Diversity Database's section: for a mammal awaiting assessment,
- * its own record; for an assessed one, the MDD species its assessment
- * matches (with its authorship), or what MDD makes of the name. Open, its synonyms.
+ * The matched list's section (MDD's): for a species awaiting assessment, its
+ * own record; for an assessed one, the list's species its assessment matches
+ * (with its authorship), or what the list makes of the name. Open, its synonyms.
  */
-function MddSection({ s, tax, syn, sources, mddId, h, loading, open, onToggle }: {
-  s: Species; tax: Tax | null; syn: SynInfo | undefined; sources: Sources; mddId: string | null; h: Hover; loading: boolean;
+function ListSection({ list, s, tax, syn, sources, listId, h, loading, open, onToggle }: {
+  list: MatchedList; s: Species; tax: Tax | null; syn: SynInfo | undefined; sources: Sources; listId: string | null; h: Hover; loading: boolean;
   open: boolean; onToggle: () => void;
 }) {
-  const list = mddList();
-  if (!list) return null;
   const ne = s.category === "NE";
   const id = ne ? s.list_id : tax?.list_id;
   const nameOf = ne ? s.scientific_name : tax?.list_name;
-  const href = id ? mddHref(id) : null;
-  const sp = sources.state === "done" && mddId ? sources.data.mdd[mddId] : undefined;
+  const href = id ? listSpeciesUrl(list, id) : null;
+  const sp = sources.state === "done" && listId ? sources.data.list[listId] : undefined;
   // The row's own, else the lookup's once it arrives.
   const authorship = (ne ? syn?.list_authorship : tax?.list_authorship) ?? sp?.authorship;
-  const synonyms = sources.state === "failed" ? "failed" : sources.state === "done" && mddId ? sp?.synonyms ?? [] : null;
-  // The assessment's name among MDD's synonyms: what matched it, listed first.
-  const matched = !ne && s.list_match === "mdd synonym" ? s.scientific_name : null;
+  const synonyms = sources.state === "failed" ? "failed" : sources.state === "done" && listId ? sp?.synonyms ?? [] : null;
+  // The assessment's name among the list's synonyms: what matched it, listed first.
+  const matched = !ne && s.list_match === LIST_SYNONYM_MATCH ? s.scientific_name : null;
   const head = loading ? <span className={MUTED}>Loading…</span>
     : nameOf ? <Name name={nameOf} authorship={authorship} href={href} h={h} />
-    : tax?.failed ? <span className={MUTED}>Couldn&apos;t load the MDD record; reopen to try again.</span>
-    : <NoMddSpecies note={tax?.list_note} related={(tax?.list_related ?? "").split(";").filter(Boolean)}
+    : tax?.failed ? <span className={MUTED}>Couldn&apos;t load the {list.abbr} record; reopen to try again.</span>
+    : <NoListSpecies list={list} note={tax?.list_note} related={(tax?.list_related ?? "").split(";").filter(Boolean)}
         ids={(tax?.list_related_ids ?? "").split(";").filter(Boolean)} />;
   return (
-    <Section source={`MDD v${list.version}`} date={`MDD v${list.version}, released ${monthYear(list.issued)}`}
+    <Section source={list.title} date={`${list.title}, released ${monthYear(list.issued)}`}
       head={head} summary={synonyms && summaryOf([synonymCount(synonyms.length), sp?.notes && "notes"])} open={open} onToggle={onToggle}>
-      {/* Nothing to open where MDD holds no species under the name ("Split into …"). */}
+      {/* Nothing to open where the list holds no species under the name ("Split into …"). */}
       {(!loading && nameOf) || sp?.notes ? <>
         {!loading && nameOf ? <SpeciesDetailLine name={nameOf} synonyms={synonyms} matched={matched} hideName h={h} /> : null}
         {sp?.notes && <Part title="Taxonomic notes"><Notes text={italics(sp.notes)} /></Part>}
@@ -263,25 +262,25 @@ function MddSection({ s, tax, syn, sources, mddId, h, loading, open, onToggle }:
   );
 }
 
-/** MDD's notes mark names in italics as _Name_. */
+/** A list's notes mark names in italics as _Name_ (MDD's do). */
 function italics(text: string): React.ReactNode {
   const parts = text.split(/_([^_]+)_/g);
   return parts.length === 1 ? text : parts.map((p, i) => (i % 2 ? <i key={i}>{p}</i> : p));
 }
 
 /**
- * What MDD makes of an assessed name no MDD species is: its species split, a
- * subspecies, a doubtful name; else none. The species it names link to their
- * MDD pages, where the claim can be checked (a doubtful name has none).
+ * What the list makes of an assessed name none of its species is: its species
+ * split, a subspecies, a doubtful name; else none. The species it names link
+ * to their pages in the list, where the claim can be checked (a doubtful name has none).
  */
-function NoMddSpecies({ note, related, ids }: { note?: string | null; related: string[]; ids: string[] }) {
+function NoListSpecies({ list, note, related, ids }: { list: MatchedList; note?: string | null; related: string[]; ids: string[] }) {
   const links = related.map((n, i) => <span key={n}>{i > 0 ? ", " : ""}{ids[i] && ids.length === related.length
-    ? <a href={mddHref(ids[i])} target="_blank" rel="noopener noreferrer" className={LINK}><i>{n}</i></a> : <i>{n}</i>}</span>);
+    ? <a href={listSpeciesUrl(list, ids[i])} target="_blank" rel="noopener noreferrer" className={LINK}><i>{n}</i></a> : <i>{n}</i>}</span>);
   const body = note === "split into" ? <>Split into {links}</>
     : note === "subspecies of" ? <>Subspecies of {links}</>
     : note === "nomen dubium" ? "Doubtful name"
     : null;
-  if (!body || !note) return <span className={MUTED}>No MDD species</span>;
+  if (!body || !note) return <span className={MUTED}>No {list.abbr} species</span>;
   return <HoverTooltip text={LIST_NOTE_HINT[note]}><span tabIndex={0} className="cursor-help">{body}</span></HoverTooltip>;
 }
 
@@ -419,17 +418,17 @@ function SpeciesDetailLine({ name, authorship, synonyms: given, matched, hideNam
 }
 
 /**
- * MDD holds more than one assessed species as one: a label naming the
+ * The list holds more than one assessed species as one: a label naming the
  * others, on each of them alike (the panel's "assessments lumped in MDD").
  */
-function lumpedLabels(s: Species, sources: Sources, mddId: string | null): Label[] {
-  if (s.category === "NE" || !mddId || sources.state !== "done") return [];
-  const sp = sources.data.mdd[mddId];
+function lumpedLabels(s: Species, sources: Sources, list: MatchedList | null, listId: string | null): Label[] {
+  if (s.category === "NE" || !list || !listId || sources.state !== "done") return [];
+  const sp = sources.data.list[listId];
   const assessed = sp?.assessed ?? [];
   const others = assessed.filter((n) => n !== s.scientific_name);
   if (!sp || !others.length) return [];
-  const hint = `MDD holds this and the Red List's ${others.join(", ")} as one species, ${sp.name}, which # Described counts once.`;
-  return [{ key: "lumped", hint, body: <>One MDD species with the Red List&apos;s {nameLinks(others)}</> }];
+  const hint = `${list.abbr} holds this and the Red List's ${others.join(", ")} as one species, ${sp.name}, which # Described counts once.`;
+  return [{ key: "lumped", hint, body: <>One {list.abbr} species with the Red List&apos;s {nameLinks(others)}</> }];
 }
 
 /** A family as the sources keep it (lowercase), as a name. */
@@ -438,36 +437,36 @@ const familyName = (f: string) => f.charAt(0).toUpperCase() + f.slice(1);
 /**
  * Where the sources put it in different families: a label for each that
  * differs from the Red List's (or, for a species awaiting assessment, from
- * MDD's). Behind the panel's "placed in another group".
+ * the list's). Behind the panel's "placed in another group".
  */
-function familyLabels(s: Species, sources: Sources, mddId: string | null): Label[] {
+function familyLabels(s: Species, sources: Sources, list: MatchedList | null, listId: string | null): Label[] {
   if (sources.state !== "done") return [];
   const rl = s.category !== "NE" ? s.family?.toLowerCase() ?? null : null;
-  const mdd = mddId ? sources.data.mdd[mddId]?.family ?? null : null;
-  const base = rl ?? mdd;
+  const own = listId ? sources.data.list[listId]?.family ?? null : null;
+  const base = rl ?? own;
   if (!base) return [];
-  const baseName = rl ? "The Red List" : "MDD";
+  const baseName = rl ? "The Red List" : list?.abbr;
   const out: Label[] = [];
-  if (rl && mdd && mdd !== rl) out.push({ key: "fam-mdd", hint: `${baseName} puts it in ${familyName(base)}.`, body: <>In {familyName(mdd)} in MDD</> });
+  if (rl && own && own !== rl) out.push({ key: "fam-list", hint: `${baseName} puts it in ${familyName(base)}.`, body: <>In {familyName(own)} in {list?.abbr}</> });
   for (const f of new Set(Object.values(sources.data.col).map((x) => x.family).filter((x): x is string => !!x && x !== base))) {
     out.push({ key: `fam-col-${f}`, hint: `${baseName} puts it in ${familyName(base)}.`, body: <>In {familyName(f)} in CoL</> });
   }
   return out;
 }
 
-type SourcesData = { col: Record<string, SourceSpecies>; mdd: Record<string, SourceSpecies> };
+type SourcesData = { col: Record<string, SourceSpecies>; list: Record<string, SourceSpecies> };
 type Sources = { state: "none" } | { state: "loading" } | { state: "failed" } | { state: "done"; data: SourcesData };
 const sourcesCache = new Map<string, Promise<SourcesData>>();
 
 /**
  * Each source's species, its family and synonyms (/api/redlist/synonyms?syn_…):
  * for the CoL species the count is made of (one record of each, resolved to
- * the species CoL files it under) and the MDD species. Asked once per species
+ * the species CoL files it under) and the list's species. Asked once per species
  * opened, once its records are known (null until then).
  */
-function useSourceSpecies(counted: NoteRecord[] | null, mddId: string | null): Sources {
+function useSourceSpecies(counted: NoteRecord[] | null, listId: string | null): Sources {
   const colIds = counted ? bySpecies(counted).map(groupId).slice(0, 10) : [];
-  const qs = counted ? [...colIds.map((id) => `syn_col=${encodeURIComponent(id)}`), ...(mddId ? [`syn_mdd=${encodeURIComponent(mddId)}`] : [])].join("&") : "";
+  const qs = counted ? [...colIds.map((id) => `syn_col=${encodeURIComponent(id)}`), ...(listId ? [`syn_list=${encodeURIComponent(listId)}`] : [])].join("&") : "";
   const [got, setGot] = React.useState<{ qs: string; sources: Sources } | null>(null);
   React.useEffect(() => {
     if (!qs) return;
@@ -586,7 +585,6 @@ function colRecords(s: Species, tax: TaxonomyFields | null, syn: SynInfo | undef
 
 /** The match card's tag, amber for a doubt. */
 const FLAG_TAG = "inline-flex items-center gap-1 px-2 py-0.5 text-xs rounded-md bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300";
-const mddHref = (id: string) => `https://www.mammaldiversity.org/taxon/${encodeURIComponent(id)}/`;
 const LINK = "underline decoration-dotted decoration-zinc-400 underline-offset-2 hover:decoration-current";
 const MUTED = "text-zinc-500 dark:text-zinc-400";
 const SUB = "text-xs text-zinc-500 dark:text-zinc-400 mb-0.5";
@@ -595,13 +593,6 @@ const SUB = "text-xs text-zinc-500 dark:text-zinc-400 mb-0.5";
 const cbl = (id: string, label: React.ReactNode) =>
   <a className={LINK} href={checklistBankUrl(COL_RELEASE.key, id)} target="_blank" rel="noopener noreferrer"
     title={`This record in ${COL_RELEASE.alias}, the release the count was made from`}>{label}</a>;
-
-/** What MDD makes of a name no MDD species is (list_note), explained on its label. */
-const LIST_NOTE_HINT: Record<string, string> = {
-  "subspecies of": "MDD holds this name as a subspecies, not a species, so the assessment counts no MDD species.",
-  "split into": "MDD holds this species' former subspecies as species of their own, and no species under this name.",
-  "nomen dubium": "MDD treats this as a nomen dubium: a name that can't be tied to a known species. It is in MDD's synonym list (its download), under no species, so it has no MDD page.",
-};
 
 /** The Red List's taxonomic notes, in full when short; a long one's first lines, and More. */
 function Notes({ text }: { text: React.ReactNode }) {
