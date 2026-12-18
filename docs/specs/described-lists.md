@@ -289,15 +289,17 @@ assessed in 2026, cites the work MDD splits *P. avius* off by).
 
 How much a new list costs depends on whether CoL already holds it.
 
-**A list that is a CoL source** (MolluscaBase now; WCVP, CoL source 2232, for
-plants) needs no code: a `col-source` entry in `src/config/described-lists.ts`
+**A list that is a CoL source, where CoL takes the group whole from it**
+(MolluscaBase now) needs no code: a `col-source` entry in `src/config/described-lists.ts`
 naming the source, the `version` CoL's release holds of it, and the words the
 app calls it by (`label`, `abbr`, `title`), and the group's CoL species are
 filtered to it. MolluscaBase has no versions, only ChecklistBank's dated
 monthly copies, so its version is the date (2026-10-01), shown in its title;
-the sync stops when a CoL release holds another copy (`precomputed/col-sources.ts`). A list CoL
-takes in more than one source (WCVP and WCVP-Fabaceae, 2304) needs the entry
-to take several keys.
+the sync stops when a CoL release holds another copy (`precomputed/col-sources.ts`). This route
+doesn't fit a list CoL takes only part of: of CoL's 357,704 flowering plant
+species, 105,843 are from WCVP (sources 2232 and 2304) and 246,173 from World
+Plants (1141), so following WCVP for plants means a builder of its own, as
+below.
 
 **A list from outside CoL** (MDD now; Amphibian Species of the World, if it
 may be downloaded and reused) needs a builder of its own, as MDD's:
