@@ -1071,3 +1071,7 @@ ssc-rust-smut,in,order,microstromatales,Smuts.
 ssc-rust-smut,in,order,ceraceosorales,Smuts.
 ssc-rust-smut,in,order,robbauerales,Smuts.
 ssc-rust-smut,in,order,microbotryales,Anther smuts.
+ssc-seaweed,in,class,phaeophyceae,Brown algae.
+ssc-seaweed,in,class,florideophyceae,Red seaweeds.
+ssc-seaweed,in,class,bangiophyceae,Red seaweeds (the lavers).
+ssc-seaweed,in,class,ulvophyceae,The mostly marine green algae.

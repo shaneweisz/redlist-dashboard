@@ -1,6 +1,6 @@
 {
  "_": "Written by `npm run seeds:json` from app/scripts/sync/dbt/seeds/specialist_group*.csv: edit those, not this.",
- "rulesHash": "86a4cf7ba329499c",
+ "rulesHash": "318515dec028e690",
  "groups": [
   {"id":"ssc-african-elephant","section":"ssc-groups","name":"African Elephant Specialist Group","taxonGroups":["mammals"],"catchAll":false,"sourceUrl":"https://iucn.org/our-union/commissions/group/iucn-ssc-african-elephant-specialist-group"},
   {"id":"ssc-asian-elephant","section":"ssc-groups","name":"Asian Elephant Specialist Group","taxonGroups":["mammals"],"catchAll":false,"sourceUrl":"https://iucn.org/our-union/commissions/group/iucn-ssc-asian-elephant-specialist-group"},
@@ -113,6 +113,7 @@
   {"id":"ssc-cycad","section":"ssc-plant-groups","name":"Cycad Specialist Group","taxonGroups":["gymnosperms"],"catchAll":false,"sourceUrl":"http://www.cycadgroup.org/"},
   {"id":"ssc-seagrass","section":"ssc-plant-groups","name":"Seagrass Species Specialist Group","taxonGroups":["flowering_plants"],"catchAll":false,"sourceUrl":"https://iucn.org/our-union/commissions/group/iucn-ssc-seagrass-species-specialist-group"},
   {"id":"ssc-wild-tulip","section":"ssc-plant-groups","name":"Wild Tulip Specialist Group","taxonGroups":["flowering_plants"],"catchAll":false,"sourceUrl":"https://iucn.org/our-union/commissions/group/iucn-ssc-wild-tulip-specialist-group"},
+  {"id":"ssc-seaweed","section":"ssc-plant-groups","name":"Seaweed Specialist Group","taxonGroups":["brown_algae","red_algae","green_algae"],"catchAll":false,"sourceUrl":"https://iucn.org/our-union/commissions/group/iucn-ssc-seaweed-specialist-group"},
   {"id":"ssc-other-plants","section":"ssc-plant-groups","name":"No / Other SSC Group","taxonGroups":["flowering_plants","gymnosperms","ferns_and_allies","green_algae","red_algae"],"catchAll":true},
   {"id":"ssc-cup-fungus-truffle","section":"ssc-fungi-groups","name":"Cup-fungi, Truffles and Allies Specialist Group","taxonGroups":["mushrooms"],"catchAll":false,"sourceUrl":"https://iucn.org/our-union/commissions/group/iucn-ssc-cup-fungi-truffles-and-allies-specialist-group"},
   {"id":"ssc-chytrid-zygomycete-downy-mildew-myxomycete","section":"ssc-fungi-groups","name":"Slime Molds Specialist Group","taxonGroups":["mushrooms","slime_moulds"],"catchAll":false,"sourceUrl":"https://iucn.org/our-union/commissions/group/iucn-ssc-slime-molds-specialist-group-0"},
@@ -1193,6 +1194,10 @@
   {"group":"ssc-rust-smut","rule":"in","rank":"order","name":"microstromatales"},
   {"group":"ssc-rust-smut","rule":"in","rank":"order","name":"ceraceosorales"},
   {"group":"ssc-rust-smut","rule":"in","rank":"order","name":"robbauerales"},
-  {"group":"ssc-rust-smut","rule":"in","rank":"order","name":"microbotryales"}
+  {"group":"ssc-rust-smut","rule":"in","rank":"order","name":"microbotryales"},
+  {"group":"ssc-seaweed","rule":"in","rank":"class","name":"phaeophyceae"},
+  {"group":"ssc-seaweed","rule":"in","rank":"class","name":"florideophyceae"},
+  {"group":"ssc-seaweed","rule":"in","rank":"class","name":"bangiophyceae"},
+  {"group":"ssc-seaweed","rule":"in","rank":"class","name":"ulvophyceae"}
  ]
 }

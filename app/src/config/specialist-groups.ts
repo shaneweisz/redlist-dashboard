@@ -72,7 +72,7 @@ function section(id: string, taxonGroups: string[]): TaxonomyNode {
 // claim for the groups left unbuilt: those whose remit is a habitat (the
 // Freshwater Fish SG, the Marine Fishes, Marine Invertebrates and Terrestrial and
 // Freshwater Invertebrate RLAs, the Cave Invertebrate, Freshwater Plant, Alpine
-// Plant, Aquatic Fungi and Seaweed SGs), a use or a growth form (Crop Wild
+// Plant and Aquatic Fungi SGs), a use or a growth form (Crop Wild
 // Relative, Medicinal Plant, Global Trees, Mangrove), a threat status or a trade
 // (Threatened Waterfowl, Asian Songbird Trade), or a region (the regional Plant
 // RLAs, the country Species SGs, the regional invertebrate and fungal SGs, Large
@@ -86,7 +86,9 @@ export const REPTILE_SPECIALIST_GROUPS = section("ssc-reptile-groups", ["reptile
 export const AMPHIBIAN_SPECIALIST_GROUPS = section("ssc-amphibian-groups", ["amphibians"]);
 export const FISH_SPECIALIST_GROUPS = section("ssc-fish-groups", ["fishes"]);
 export const INVERTEBRATE_SPECIALIST_GROUPS = section("ssc-invertebrate-groups", ALL_INVERTEBRATE_GROUPS);
-export const PLANT_SPECIALIST_GROUPS = section("ssc-plant-groups", ALL_PLANT_GROUPS);
+// The Seaweed SG, listed with the plants, holds the brown algae too (the Red List's Fungi & Protists): a group's
+// species load from its own taxon groups (lib/dashboard/species-sources.ts), so the section names them as well.
+export const PLANT_SPECIALIST_GROUPS = section("ssc-plant-groups", [...ALL_PLANT_GROUPS, "brown_algae"]);
 export const FUNGI_SPECIALIST_GROUPS = section("ssc-fungi-groups", ["mushrooms", "slime_moulds"]);
 
 /**
