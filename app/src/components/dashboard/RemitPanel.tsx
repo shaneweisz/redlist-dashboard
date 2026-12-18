@@ -3,7 +3,7 @@
 import React from "react";
 import { FaFlag } from "react-icons/fa";
 import type { BreakdownEntry } from "@/lib/data/col-breakdown";
-import { breakdownDisplayName, describeFilter, findNode, type FilterRank } from "@/lib/taxonomy-utils";
+import { alsoSpeciesText, breakdownDisplayName, describeFilter, findNode, type FilterRank } from "@/lib/taxonomy-utils";
 import { buildBreakdownCorrectionMailto } from "@/lib/correction-email";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 import SEEDS from "@/config/specialist-groups.seeds.json";
@@ -34,7 +34,21 @@ export function RemitPanel({ nodeId, name, breakdown, row }: { nodeId: string; n
   const remit = node ? describeFilter(node.filter, nodeId) : [];
   const seed = (SEEDS.groups as { id: string; catchAll: boolean; note?: string }[]).find((g) => g.id === nodeId);
   const catchAll = !!seed?.catchAll;
-  const remitText = catchAll ? "the species no other Specialist Group listed with it holds" : remit.map((s) => s.text).join("");
+  // Species held by name whatever the rules say (the seeds' `also` rows).
+  const alsoText = node ? alsoSpeciesText(node.filter) : "";
+  const remitText = catchAll ? "the species no other Specialist Group listed with it holds" : remit.map((s) => s.text).join("") + alsoText;
+  // Whether the three lines cut the remit short, at the width it has.
+  const remitRef = React.useRef<HTMLDivElement>(null);
+  const [long, setLong] = React.useState(false);
+  React.useLayoutEffect(() => {
+    const el = remitRef.current;
+    if (!el || expanded) return;
+    const measure = () => setLong(el.scrollHeight > el.clientHeight + 1);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [remitText, expanded]);
   const { rank, rows, rest } = breakdown;
   const selected = breakdownFilter && breakdownFilter.nodeId === nodeId && breakdownFilter.rank === rank ? breakdownFilter.name : null;
   const pick = (rowName: string, view: View) => {
@@ -44,12 +58,13 @@ export function RemitPanel({ nodeId, name, breakdown, row }: { nodeId: string; n
   };
   const total = (k: "count" | "neCount" | "trueAssessed") => rows.reduce((t, b) => t + b[k], 0) + (rest?.[k] ?? 0);
 
-  // Long tables go side by side where the header is wide.
-  const cols = !row ? 1 : rows.length > 24 ? 3 : rows.length > 8 ? 2 : 1;
+  // Long tables go side by side where the card has the width (its `@container`), one under another where it hasn't.
+  const cols = rows.length > 24 ? 3 : rows.length > 8 ? 2 : 1;
   const per = Math.ceil(rows.length / cols);
   const chunks = Array.from({ length: cols }, (_, i) => rows.slice(i * per, (i + 1) * per));
-  const head = (
-    <div className={`${GRID} text-zinc-400`}>
+  const head = (first: boolean) => (
+    // Stacked, the columns are one table: only the first keeps its header.
+    <div className={`${GRID} text-zinc-400 ${first ? "" : "hidden @[44rem]:grid"}`}>
       <span />
       <span className={NUM}>Described</span>
       <span className={NUM}>Assessed</span>
@@ -100,13 +115,14 @@ export function RemitPanel({ nodeId, name, breakdown, row }: { nodeId: string; n
     <div className="border-t border-zinc-100 dark:border-zinc-800 pt-2.5 text-xs text-zinc-500 dark:text-zinc-400 flex flex-col gap-2.5">
       <div className="px-1.5">
         {/* A long remit (Snake SG names some 40 families): three lines of it, the rest on request. */}
-        <div className={expanded ? "" : "line-clamp-3"}>
+        <div ref={remitRef} className={expanded ? "" : "line-clamp-3"}>
           <span className="text-zinc-700 dark:text-zinc-300">Remit: </span>
           {catchAll ? "the species no other Specialist Group listed with it holds." : remit.map((seg, i) => seg.href
             ? <a key={i} href={seg.href} target="_blank" rel="noopener noreferrer" className="underline decoration-dotted underline-offset-2 hover:text-zinc-800 dark:hover:text-zinc-200">{seg.text}</a>
             : <span key={i}>{seg.text}</span>)}
+          {!catchAll && alsoText}
         </div>
-        {!catchAll && remitText.length > 420 && (
+        {(long || expanded) && (
           <button type="button" onClick={() => setExpanded((e) => !e)} className="underline decoration-dotted underline-offset-2 hover:text-zinc-800 dark:hover:text-zinc-200">
             {expanded ? "Less" : "More"}
           </button>
@@ -116,10 +132,10 @@ export function RemitPanel({ nodeId, name, breakdown, row }: { nodeId: string; n
       {seed?.note && <div className="px-1.5 max-w-3xl">{seed.note}</div>}
       <div>
         <div className="px-1.5 mb-0.5 text-zinc-700 dark:text-zinc-300">The species it holds, by {rank}</div>
-        <div className={`grid gap-x-6 ${cols === 3 ? "grid-cols-3" : cols === 2 ? "grid-cols-2" : row ? "max-w-md" : ""}`}>
+        <div className={`grid grid-cols-1 gap-x-6 ${cols === 3 ? "@[44rem]:grid-cols-2 @[66rem]:grid-cols-3" : cols === 2 ? "@[44rem]:grid-cols-2" : row ? "max-w-md" : ""}`}>
           {chunks.map((chunk, i) => (
             <div key={i} className="min-w-0">
-              {head}
+              {head(i === 0)}
               {chunk.map(line)}
               {i === cols - 1 && foot}
             </div>

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { matchesBreakdownName } from "../taxonomy-utils";
+import { alsoSpeciesText, findNode, matchesBreakdownName } from "../taxonomy-utils";
 
 const row = (o: Partial<{ class_name: string; order_name: string; family: string; scientific_name: string }>) =>
   ({ class_name: null, order_name: null, family: null, scientific_name: null, ...o });
@@ -21,5 +21,17 @@ describe("matchesBreakdownName", () => {
   it("puts a species pulled in by name under its own family, not every row", () => {
     // The Pronghorn is in the Antelope SG by name: its row is Antilocapridae, not Bovidae.
     expect(matchesBreakdownName(row({ family: "Antilocapridae", scientific_name: "Antilocapra americana" }), "family", "bovidae")).toBe(false);
+  });
+});
+
+describe("alsoSpeciesText", () => {
+  it("names the species a remit holds by name, where they are few", () => {
+    // The Antelope SG is Bovidae, and three species of other families by name.
+    expect(alsoSpeciesText(findNode("ssc-antelope")!.filter)).toMatch(/^; also .*Antilocapra americana/);
+  });
+
+  it("counts them where they are many, and says nothing where there are none", () => {
+    expect(alsoSpeciesText(findNode("ssc-freshwater-crustacean")!.filter)).toMatch(/^; also \d+ species by name$/);
+    expect(alsoSpeciesText(findNode("ssc-cat")!.filter)).toBe("");
   });
 });

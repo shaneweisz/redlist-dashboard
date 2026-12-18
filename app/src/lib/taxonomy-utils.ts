@@ -704,6 +704,18 @@ export function matchesBreakdownName(
   }
 }
 
+/**
+ * The species a remit holds by name whatever its other rules say (the seeds'
+ * `also` rows), as the end of the remit in words: named where they are few,
+ * counted where they are many (the Freshwater Crustacean SG's 301 prawns).
+ * describeFilter leaves them out.
+ */
+export function alsoSpeciesText(filter: SpeciesFilter): string {
+  const also = filter.extraSpeciesNames ?? [];
+  if (also.length === 0) return "";
+  return also.length <= 6 ? `; also ${also.map(capitalizeSpeciesName).join(", ")}` : `; also ${also.length.toLocaleString()} species by name`;
+}
+
 /** One piece of a describeFilter() result: plain text, or a taxon name to link. */
 export interface DescribeFilterSegment {
   text: string;
