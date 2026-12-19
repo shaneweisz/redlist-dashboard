@@ -16,7 +16,10 @@ type View = "reassessments" | "new-assessments";
 function useDescribedList(groups: string[]) {
   const lists = describedListsFor(groups, COL);
   const one = lists.length === 1 ? lists[0] : null;
-  return { one, abbr: one ? one.abbr : "the lists", matched: isMatchedList(listOfKind(one?.kind)) };
+  // Several: named once, in the panel's heading ("CoL and WCVP"); a line says "the lists".
+  const names = lists.map((l) => l.abbr);
+  const all = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0];
+  return { one, all, abbr: one ? one.abbr : "the lists", matched: isMatchedList(listOfKind(one?.kind)) };
 }
 
 interface Line { key: string | null; sign?: string; label: string; count: number; hint?: string; flag?: boolean; view?: View }
@@ -87,7 +90,7 @@ export function DescribedExplanation({ groups, row }: { groups: string[]; row: b
   const {
     selectedRow, sumAssessedRows, sumAwaitingRows, requestSumRows, sumError, viewMode, switchViewWithMatch, selectedMatch, setMatch,
   } = useDashboard();
-  const { abbr, matched: listMatched, one } = useDescribedList(groups);
+  const { abbr, all, matched: listMatched, one } = useDescribedList(groups);
   const ready = !!sumAssessedRows && (!listMatched || !!sumAwaitingRows);
   React.useEffect(() => { if (!ready && !sumError) requestSumRows(listMatched); }, [ready, sumError, requestSumRows, listMatched]);
   const described = selectedRow?.described;
@@ -146,7 +149,7 @@ export function DescribedExplanation({ groups, row }: { groups: string[]; row: b
   const sumTable = (
     <Table title={<>How the {sum.described.toLocaleString()} add up, by {one
       ? <a href={one.url} target="_blank" rel="noopener noreferrer" className="underline decoration-dotted underline-offset-2 hover:text-zinc-800 dark:hover:text-zinc-200">{one.title} ↗</a>
-      : "their lists"}</>} lines={sumLines} total={sum.described} totalLabel="described"
+      : all}</>} lines={sumLines} total={sum.described} totalLabel="described"
       {...props} />
   );
   return (
