@@ -284,7 +284,7 @@ const expandToggle = (expandable: boolean, expanded: boolean, onToggle?: () => v
 // Deliberately no direction: IUCN has the newer treatment about as often as CoL
 // does (see col-revision.ts's "differs, never moved").
 const OVER_100_ASSESSED_NOTE =
-  "More species assessed than Catalogue of Life describes here, due to taxonomic mismatches between the Red List and CoL — often genus transfers, splits or lumps accepted by one source but not yet the other.";
+  "More species assessed than Catalogue of Life describes here, due to taxonomic mismatches between the Red List and CoL — often splits or lumps accepted by one source but not yet the other.";
 
 // Under a realm, why only some rows have a % (lib/realms.ts's REALM_PERCENT_GROUPS).
 export const REALM_PERCENT_NOTE =
@@ -299,8 +299,8 @@ export const REALM_PERCENT_NOTE =
 // at this rank (CoL gives most Stylommatophora no order), or not as species
 // (the 20 left in Dipsadidae). A dash, not a 0 that reads as a count.
 const NONE_DESCRIBED_NOTE =
-  "The Red List places these species in this group. The list the described species come from has none under this name: " +
-  "it holds them under another name, or not as species. A species' Taxonomy tab says which.";
+  "No described species are counted here: the Red List and the list the described species come from name or place " +
+  "these species differently, or the list doesn't hold them as species. A species' Taxonomy tab says which.";
 const describedCount = (described: number, assessed: number) =>
   described === 0 && assessed > 0
     ? <HoverNote note={NONE_DESCRIBED_NOTE}><span className="text-zinc-400 cursor-help">—</span></HoverNote>

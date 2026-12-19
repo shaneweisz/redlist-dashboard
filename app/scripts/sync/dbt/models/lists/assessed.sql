@@ -176,7 +176,7 @@ match_records AS (
 SELECT latest.sis_taxon_id AS id, latest.scientific_name,
        coalesce(nullif(latest.common_name, ''), inat.name, latest.common_name) AS common_name,
        latest.taxon_group,
-       -- A class or order the list names another way is written by the one name the tree shows
+       -- A class or order named another way (by the list, or by the Red List where its own stays) is written by the one name the tree shows
        -- (rank_aliases: Teleostei as Actinopterygii), so a node's id and a link by that name hold.
        coalesce(class_alias.name, filed.s.class_name, latest.class_name) AS class_name,
        coalesce(order_alias.name, filed.s.order_name, latest.order_name) AS order_name,
@@ -255,6 +255,6 @@ LEFT JOIN {{ source('link', 'described_lists') }} dl ON dl.taxon_group = latest.
 LEFT JOIN {{ source('link', 'list_matches') }} lm ON lm.sis_taxon_id = latest.sis_taxon_id AND dl.kind NOT IN ('redlist', 'col-source')
 LEFT JOIN claim_roles cr ON cr.sis = latest.sis_taxon_id
 LEFT JOIN filed ON filed.sis = latest.sis_taxon_id
-LEFT JOIN {{ source('sources', 'rank_aliases') }} class_alias ON class_alias.rank = 'class' AND class_alias.alias = lower(filed.s.class_name)
-LEFT JOIN {{ source('sources', 'rank_aliases') }} order_alias ON order_alias.rank = 'order' AND order_alias.alias = lower(filed.s.order_name)
+LEFT JOIN {{ source('sources', 'rank_aliases') }} class_alias ON class_alias.rank = 'class' AND class_alias.alias = lower(coalesce(filed.s.class_name, latest.class_name))
+LEFT JOIN {{ source('sources', 'rank_aliases') }} order_alias ON order_alias.rank = 'order' AND order_alias.alias = lower(coalesce(filed.s.order_name, latest.order_name))
 WHERE latest.is_latest

@@ -638,7 +638,7 @@ const searchProj = (src: string, assessed: boolean) => `
          lower(scientific_name) AS sn_lo, lower(common_name) AS cn_lo,
          taxon_group, iucn_category AS category, gbif_species_key, gbif_georeferenced_records_count,
          ${assessed ? "assessment_id, CAST(assessment_date AS VARCHAR) AS assessment_date" : "NULL AS assessment_id, NULL AS assessment_date"},
-         countries, class_name, order_name, family, ${assessed} AS assessed
+         countries, class_name, order_name, family, genus, ${assessed} AS assessed
   FROM '${parquetUri(src)}'`;
 
 // One DISTINCT (name, rank-priority, taxon_group) triple per rank value, which is all

@@ -525,7 +525,8 @@ described species it counts.
     sides): an assessed species is listed under its Red List name, so under
     a family its genus row is that name's genus. A species the list holds
     in another genus therefore sits in a genus row of its Red List name.
-*   A class or order the list names another way than the tree does is
+*   A class or order named another way than the tree does, by the list or
+    by the Red List where its own stays, is
     written by the tree's one name (`rank_aliases`: CoL's Teleostei as
     Actinopterygii, Cetacea as Artiodactyla), as the tree's rows already
     fold them. So a node's id, and a link by that name
