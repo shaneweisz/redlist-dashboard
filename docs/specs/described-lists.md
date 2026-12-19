@@ -256,6 +256,19 @@ The CoL name is read as an assessment's name is, by its authors; one the
 authors don't settle, or whose one WCVP record has other authors, goes to no
 one.
 
+**MDD's do the same** (`link/lists/mdd.ts`, `writeMddChecklist`): a CoL
+species whose name MDD holds as a synonym of one species (*Arvicola
+scherman*, in MDD *A. amphibius*; *Kobus defassa*, in *K. ellipsiprymnus*)
+counts for that species, an assessed one through the link and an awaiting
+one by `also_col_ids`. 87 assessed mammals count 176 CoL species this way
+(65 gain records, 34,730 in all) and 10 awaiting ones count 12 (1,268
+records). By name alone, as every MDD step is: mammals have no homonyms to
+tell apart, and MDD's synonym rows cite who used a name, not who published
+it. Only a species CoL's curated release accepts: the extended release
+holds hundreds of old combinations provisionally (*Phascogale albipes*
+Waterhouse, 1842), which are no split of CoL's, and would mark the species
+"Split in CoL".
+
 WCVP has families and genera but no order, class or group: those are CoL's
 for the family, else the genus (*Cochlospermum*, whose family CoL doesn't
 use), and the sync stops on a species it can't place.
@@ -503,7 +516,7 @@ name it.
     | Group    | CoL species | GBIF records | Why |
     | -------- | ----------: | -----------: | --- |
     | Birds    |          24 |       21,111 | BirdLife's checklist doesn't name them, or names them in a genus CoL has no synonym for (262 species and 22,275,792 records before the checklist was read) |
-    | Mammals  |         172 |       48,805 | MDD folds them into another species |
+    | Mammals  |          30 |       12,807 | Names MDD doesn't hold as a species or a synonym of one (*Sorex navigator*), after those it files under a species: below |
     | Molluscs |         318 |        9,415 | Not MolluscaBase's (ITIS names it rejects or doesn't hold) |
     | Flowering plants | 11,777 | 3,566,373 | Not WCVP's accepted species: see below |
     | Ferns and allies | 964 | 155,192 | |
@@ -515,7 +528,7 @@ name it.
     count for: hybrids, which WCVP accepts and the list leaves out, 1.3
     million (*Platanus × hispanica*); names WCVP doesn't hold, 1.3 million;
     and names that lead to no single species: a synonym of several species,
-    unplaced, or by authors that don't settle it. Mammals' are issue #784.
+    unplaced, or by authors that don't settle it.
 *   A family the Red List uses and the list doesn't shows 0 described beside
     its assessed species (Afrothismiaceae, which WCVP and CoL file in
     Burmanniaceae; Capromyidae, in MDD's Echimyidae; issue #532): assessed
