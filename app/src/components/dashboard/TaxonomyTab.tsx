@@ -442,7 +442,8 @@ const familyName = (f: string) => f.charAt(0).toUpperCase() + f.slice(1);
  */
 function familyLabels(s: Species, sources: Sources, list: MatchedList | null, listId: string | null): Label[] {
   if (sources.state !== "done") return [];
-  const rl = s.category !== "NE" ? s.family?.toLowerCase() ?? null : null;
+  // An assessed species' `family` is its list's where it counts a list species: the Red List's own is beside it.
+  const rl = s.category !== "NE" ? (s.redlist_family ?? s.family)?.toLowerCase() ?? null : null;
   const own = listId ? sources.data.list[listId]?.family ?? null : null;
   const base = rl ?? own;
   if (!base) return [];

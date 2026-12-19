@@ -51,7 +51,12 @@ export async function buildRegionalAssessed(files: { regionalAssessments: string
       WHERE r.is_latest AND r.assessment_id IS DISTINCT FROM g.assessment_id)
     SELECT r.region, r.sis_taxon_id AS id, r.scientific_name,
            coalesce(g.common_name, nullif(r.common_name, '')) AS common_name,
-           r.taxon_group, r.class_name, r.order_name, r.family,
+           r.taxon_group,
+           -- Filed as the global assessment of the taxon is (the list's, lists/assessed); the Red List's where there is none.
+           CASE WHEN g.id IS NULL THEN r.class_name ELSE g.class_name END AS class_name,
+           CASE WHEN g.id IS NULL THEN r.order_name ELSE g.order_name END AS order_name,
+           CASE WHEN g.id IS NULL THEN r.family ELSE g.family END AS family,
+           r.class_name AS redlist_class, r.order_name AS redlist_order, r.family AS redlist_family,
            r.category AS iucn_category, r.assessment_id,
            CAST(r.assessment_date AS VARCHAR) AS assessment_date, r.year_published,
            ${list("r.countries")} AS countries,

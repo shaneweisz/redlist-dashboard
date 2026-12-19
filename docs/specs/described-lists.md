@@ -478,8 +478,7 @@ assessed in 2026, cites the work MDD splits *P. avius* off by).
 
 ## The tree follows the list
 
-*Proposed (issue #792). This section is the design; the figures are from
-sync 2026-12-19T07-54-12Z, before the change.*
+*Issue #792. The "before" figures are from sync 2026-12-19T07-54-12Z.*
 
 **The problem.** The tree's rows count two things by two classifications.
 # Described and # Awaiting are species/'s rows, filed by the list's class,
@@ -500,9 +499,19 @@ described species it counts.
     the species/ row the assessment claims (`lists/species_claims`). The
     Red List's own are kept beside them as `redlist_class`, `redlist_order`
     and `redlist_family`.
-*   An assessment that claims several species (a CoL split it counts
-    whole) takes the one with its own name, else the first by row key. A
+*   An assessment that claims several described species (a CoL split it
+    counts whole: 400 do) takes the one with its own name, else the first
+    by row key. 12 of them claim species in more than one family, 24 none
+    of their own name: for those the choice is fixed, not meaningful. A
     lump's assessments all claim one species, so they are filed together.
+*   Rank by rank: where the list gives the species no value at a rank,
+    the Red List's stays. CoL gives 5,258 claimed species no order (most
+    of them molluscs: Stylommatophora) and 1,480 no family (507 of
+    Unionidae's 579). Taking the list's blank would move them from a named
+    row into "Unclassified"; keeping the Red List's leaves them as they are
+    today, counted in a row whose described species the list holds under
+    no name. That is a gap in the list's ranks, not in the filing, and is
+    left (see "What this leaves").
 *   An assessment that claims no described species (`described_role`
     'none', 5,686: the list holds it as a subspecies, a doubtful name, or
     not at all), or only one in another group, keeps the Red List's class,
@@ -524,13 +533,18 @@ described species it counts.
 species by class, order or family, with no change of its own, since they
 read the same column names: the tree (prebuilt and live), a node's filter
 (`filterToSql`), the Country and Realm views, the search's rank and name
-indexes. `COL_CLASS_ALIASES` and `COL_ORDER_ALIASES` (taxonomy-sql.ts)
+indexes, a Specialist Group's breakdown by taxon (which may now name a
+list family its remit doesn't). `COL_CLASS_ALIASES` and `COL_ORDER_ALIASES` (taxonomy-sql.ts)
 still fold the list's own variants; they are not removed here.
 
-**What keeps the Red List's.** Specialist Group remits (they are written
+**What keeps the Red List's.** Specialist Group remits: they are written
 against the Red List's classification and read `sources/assessments`, so
-they don't move); the assessment's own facts on a species (its Red List
-family, `redlist_family`); the Taxonomy tab's Red List column.
+no species changes group, and the sync's check that the app's remit filter
+agrees (`checks/specialist-groups.ts`) reads an assessed species by its
+`redlist_*` columns. A group's species list is its `specialist_group`
+column, not the remit re-applied. The Taxonomy tab's "The Red List puts it
+in…" label reads `redlist_family`, which the species lists carry only
+where it differs.
 
 **What a reader loses.** A family the Red List uses and the list doesn't
 (Afrothismiaceae, Dipsadidae) is no longer a row or a search result,
@@ -542,10 +556,21 @@ Red List website's for those families.
 **No toggle.** One tree: a second classification would double the prebuilt
 tree files and give every family link two meanings.
 
-**Checks.** After the change: no row's # Assessed exceeds its # Described
-but for rows holding 'none' assessments or split extras; every group's
-total # Assessed is unchanged; a node's species list holds exactly the
-species its row counts; Specialist Group counts are unchanged.
+**Checks.** After the change: every group's total # Assessed is unchanged;
+no assessed species changes Specialist Group; the family rows with more
+assessed than described fall, and those left hold assessments that claim
+no list species, a lump's several assessments (Cebidae: 30 assessments, 19
+MDD species), the few filed in another group, or species the list gives
+no family.
+
+**After.** Of 180,090 assessed species, 6,438 changed family, 5,653 order
+and 29,748 class (most of them fishes, to CoL's finer classes, which the
+tree folds back). Family rows with assessed species and no described ones:
+135 → 53 (3,579 species → 188). Rows with more assessed than described: 95
+→ 53. Rows whose % assessed is 20 points or more from the list's own: 123
+→ 47. Characidae: 200 assessed of 219 described; Cyprinidae 2,756 of
+3,307; Colubridae 1,821 of 2,214. No species changed group, Specialist
+Group, described role or record count.
 
 ## Adding a list
 

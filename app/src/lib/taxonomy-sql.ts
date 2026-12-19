@@ -12,6 +12,11 @@
  * (scientific_name/class_name/order_name/family/taxon_group) are shared by both
  * parquets, and expandClasses' CoL-specific class aliasing is a harmless no-op
  * superset when matched against IUCN's own (coarser) class names.
+ *
+ * Since #792 an assessed species carries the class, order and family of the
+ * list species it counts (lists/assessed; the Red List's are redlist_*), so
+ * both parquets file a species alike. The aliases below still matter for an
+ * assessment that counts no list species, which keeps the Red List's names.
  */
 import type { TaxonomyNode } from "@/config/taxonomy-tree";
 import {

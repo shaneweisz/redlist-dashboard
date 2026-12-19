@@ -311,10 +311,10 @@ const BREAKDOWN_MAX_ROWS = 40;
  * remit naming none, and from there the first that splits the species, no
  * one name holding nine in ten (Cat SG names one family, so its breakdown is
  * by genus).
- * Assessed species are under the Red List's name, described ones under their
- * list's, so a taxon the two file differently is two rows; classes and orders
- * the two name differently are one, under the Red List's name
- * (canonicalClassColumnSql, canonicalOrderColumnSql).
+ * An assessed species is under the taxon of the list species it counts
+ * (lists/assessed), as described ones are, so the two share rows; one that
+ * counts none is under the Red List's, which may be a row of its own. Classes
+ * and orders named two ways are one (canonicalClassColumnSql, canonicalOrderColumnSql).
  */
 async function attachColCounts(
   conn: DuckDBConnection, summaries: Record<string, NodeSummary[]>,

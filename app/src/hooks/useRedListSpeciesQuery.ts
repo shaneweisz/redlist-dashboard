@@ -65,6 +65,8 @@ export interface RedListSpecies {
   match_other_names?: number | null;
   /** The Red List's authority and the synonyms the link was made from, each with its authors (assessed rows; left out when empty). */
   redlist_authority?: string | null;
+  /** The Red List's family, where the list it is filed by has another (assessed rows; `family` is the list's). */
+  redlist_family?: string;
   redlist_synonyms?: { name: string; authority: string | null }[];
   /** The latest assessment's taxonomic notes (assessed rows; left out when none). */
   taxonomic_notes?: string;

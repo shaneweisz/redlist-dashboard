@@ -154,7 +154,7 @@ export interface PreviousAssessment {
 }
 
 const ASSESSED_SELECT = `
-  id, assessment_id, scientific_name, common_name, family, iucn_category AS category,
+  id, assessment_id, scientific_name, common_name, family, redlist_family, iucn_category AS category,
   assessment_date, year_published, population_trend, countries, fao_areas, class_name, order_name,
   taxon_group, gbif_species_key, gbif_georeferenced_records_count, gbif_georeferenced_records_since_assessment,
   gbif_all_records_count, gbif_all_records_since_assessment, count_note,
@@ -256,6 +256,8 @@ export function toSpeciesRow(r: Record<string, unknown>) {
     ...(r.match_records ? { match_records: JSON.parse(String(r.match_records)) } : {}),
     // The Red List's names, for every species, so the Taxonomy tab shows them at once (empty left out).
     ...(r.redlist_authority ? { redlist_authority: String(r.redlist_authority) } : {}),
+    // The Red List's family, only where the tree files it under another (the list's).
+    ...(r.redlist_family && String(r.redlist_family).toLowerCase() !== String(r.family ?? "").toLowerCase() ? { redlist_family: String(r.redlist_family) } : {}),
     ...(r.redlist_synonyms ? { redlist_synonyms: parseRedListSynonyms(r.redlist_synonyms) } : {}),
     // The rest of the Taxonomy tab, so it opens with no lookup: the notes, and a plain match's CoL record.
     ...(r.taxonomic_notes ? { taxonomic_notes: String(r.taxonomic_notes) } : {}),
