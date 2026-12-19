@@ -420,13 +420,13 @@ export async function querySpecies(opts: {
       const systemsCol = (await speciesHasSystems()) ? "systems" : "NULL::VARCHAR AS systems";
       const univSql = `
         SELECT u.row_key, u.list, u.list_id, u.col_match, u.extinct, u.col_id, u.scientific_name, u.class_name, u.order_name, u.family, u.taxon_group,
-               u.described_year, u.specialist_group, u.may_be_assessed, u.assessed_here, u.systems, u.source_id,
+               u.described_year, u.specialist_group, u.may_be_assessed, u.assessed_here, u.systems, u.source_id, u.native_countries,
                g.gbif_species_key, g.gbif_georeferenced_records_count, g.gbif_all_records_count,
                g.countries, g.gbif_all_records_countries, g.common_name, g.match_records, u.openalex_works, u.bhl_works
         FROM (
           SELECT row_key, list, list_id, col_match, extinct, col_id, scientific_name, class_name, order_name, family, taxon_group, described_year,
                  specialist_group, may_be_assessed, assessed_here,
-                 openalex_works, bhl_works, source_id, ${systemsCol}
+                 openalex_works, bhl_works, source_id, native_countries, ${systemsCol}
           FROM read_parquet('${speciesUri}', hive_partitioning=true) ${univFilter}
         ) u
         LEFT JOIN ne_gbif_by_col g ON g.col_id = u.col_id`;
@@ -462,7 +462,9 @@ export async function querySpecies(opts: {
           common_name: r.common_name ?? null,
           family: r.family ?? null,
           category: "NE",
-          countries: splitList(r.countries),
+          // A vascular plant's are WCVP's native range and nothing else (none where
+          // WCVP gives none), the same in either GBIF record mode. Other groups' are GBIF's.
+          countries: splitList(r.list === "wcvp" ? r.native_countries : r.countries),
           class_name: r.class_name ?? null,
           order_name: r.order_name ?? null,
           taxon_group: String(r.taxon_group),
@@ -472,7 +474,7 @@ export async function querySpecies(opts: {
           gbif_species_key: str(r.gbif_species_key),
           gbif_georeferenced_records_count: num(r.gbif_georeferenced_records_count),
           gbif_all_records_count: num(r.gbif_all_records_count),
-          gbif_all_records_countries: splitList(r.gbif_all_records_countries),
+          ...(r.list === "wcvp" ? {} : { gbif_all_records_countries: splitList(r.gbif_all_records_countries) }),
           ...(r.match_records ? { match_records: JSON.parse(String(r.match_records)) } : {}),
           openalex_works: num(r.openalex_works),
           bhl_works: num(r.bhl_works),

@@ -39,6 +39,10 @@
  *                  are on assessed)
  *   col_match      how a list's species was matched to its CoL species
  *                  (list-species.ts); NULL for a CoL row, or with no CoL species
+ *   native_countries  the countries its list gives as its native range, ISO
+ *                  codes ';'-joined (list_species; WCVP's distribution). A
+ *                  WCVP species awaiting assessment has these as its countries
+ *                  and no others; other lists' have GBIF's (lists/ne)
  *   taxon_group    the partition
  *
  * Decisions:
@@ -90,7 +94,7 @@ col_rows AS (
 list_rows AS (
   SELECT row_key, list, list_id, col_id, scientific_name, authorship, described_year, kingdom, phylum, class_name, order_name, family, genus,
          extinct, NULL::BOOLEAN AS in_base, NULL::VARCHAR AS source_id, systems, described,
-         NULL::VARCHAR AS may_be_assessed, NULL::VARCHAR AS assessed_here, col_match, taxon_group
+         NULL::VARCHAR AS may_be_assessed, NULL::VARCHAR AS assessed_here, col_match, native_countries, taxon_group
   FROM {{ source('link', 'list_species') }}
 )
 SELECT u.row_key, u.list, u.list_id, u.col_id, u.scientific_name, u.authorship, u.described_year, u.kingdom, u.phylum, u.class_name, u.order_name,
@@ -99,8 +103,8 @@ SELECT u.row_key, u.list, u.list_id, u.col_id, u.scientific_name, u.authorship, 
        g.group_id AS specialist_group,
        u.may_be_assessed, u.assessed_here,
        coalesce(papers.openalex_works, 0)::BIGINT AS openalex_works, coalesce(papers.bhl_works, 0)::BIGINT AS bhl_works,
-       u.col_match, u.taxon_group
-FROM (SELECT *, NULL::VARCHAR AS col_match FROM col_rows UNION ALL BY NAME SELECT * FROM list_rows) u
+       u.col_match, u.native_countries, u.taxon_group
+FROM (SELECT *, NULL::VARCHAR AS col_match, NULL::VARCHAR AS native_countries FROM col_rows UNION ALL BY NAME SELECT * FROM list_rows) u
 LEFT JOIN {{ ref('specialist_group_species') }} g USING (row_key)
 LEFT JOIN (
   SELECT col_id AS paper_col_id, sum(works) FILTER (source = 'openalex') AS openalex_works, sum(works) FILTER (source = 'bhl') AS bhl_works

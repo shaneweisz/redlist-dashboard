@@ -147,7 +147,7 @@ describe("WCVP's species", () => {
   it("are its accepted species, hybrids left out, keyed by POWO id", () => {
     expect([...rows.keys()].sort()).toEqual(["Acacia pilosa", "Acaciella angustissima", "Aster awaiting", "Aster twofold", "Carex nova", "Cnidium silaifolium", "Cochlospermum vitifolium", "Ilex latifolia",
       "Ilex malayana", "Parartocarpus venenosus", "Picrorhiza kurrooa", "Poa alpina", "Quercus robur", "Rhododendron novum", "Rosa arabica", "Sambucus nigra", "Taraxacum campylodes", "Turpinia montana"]);
-    expect(rows.get("Quercus robur")).toMatchObject({ list: "wcvp", list_id: "p1", row_key: "col-C1", col_match: "same name", authorship: "L.", described_year: 1900,
+    expect(rows.get("Quercus robur")).toMatchObject({ list: "wcvp", list_id: "p1", row_key: "col-C1", col_match: "same name", authorship: "L.", described_year: 1900, native_countries: "FR;GB;NO",
       family: "fagaceae", genus: "quercus", described: true, extinct: false, systems: "terrestrial" });
   });
 

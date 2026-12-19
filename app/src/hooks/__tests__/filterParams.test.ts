@@ -1309,6 +1309,15 @@ describe("viewSwitchReset", () => {
     expect(next.categories.size).toBe(0);
   });
 
+  it("keeps where the species live: countries, endemics and realm, which both views have a card for", () => {
+    const before = parseParams("?taxa=flowering_plants&countries=CO,EC&endemics=1&systems=Terrestrial&categories=CR");
+    const next = { ...before, ...viewSwitchReset() };
+    expect([...next.countries].sort()).toEqual(["CO", "EC"]);
+    expect(next.endemicsOnly).toBe(true);
+    expect([...next.systems]).toEqual(["Terrestrial"]);
+    expect(next.categories.size).toBe(0);
+  });
+
   it("keeps the sub-group, its breakdown row and the searched species", () => {
     const before = parseParams("?taxa=rodentia&bd=mammals~order:rodentia:family:Muridae&search=Mus+musculus&species=sis-1&tab=redlist");
     const next = { ...before, ...viewSwitchReset() };

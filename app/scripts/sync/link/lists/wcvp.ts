@@ -51,10 +51,14 @@ export interface WcvpSummary {
 
 /**
  * TDWG level-3 areas with no usable country in the 2nd edition's table: the
- * single-country gaps (Austria, France, …), the composites with a clear
- * membership, and four whose code isn't a current ISO one (GRB "UK", and the
- * dissolved CZE, YUG, NLA). The composites with no clean split (Leeward Is.,
- * New Guinea, Borneo, …) stay unmapped: an area we can't place flags nothing.
+ * single-country gaps (Austria, France, …), four whose code isn't a current
+ * ISO one (GRB "UK", and the dissolved CZE, YUG, NLA), and the composites,
+ * each with every country its level-4 units lie in (Borneo: Brunei,
+ * Indonesia, Malaysia). A composite's species gets all of them: it may be
+ * native to fewer, never to one left out, so no native country is missed and
+ * no record in one is marked outside the range. Unmapped: Central American
+ * Pacific Is. beyond Cocos and Malpelo (Clipperton has no ISO code) and the
+ * South China Sea's islands.
  */
 const AREA_COUNTRIES: Record<string, string[]> = {
   AUT: ["AT"], BGM: ["BE"], FRA: ["FR"], ITA: ["IT"], SPA: ["ES"], UKR: ["UA"],
@@ -64,6 +68,10 @@ const AREA_COUNTRIES: Record<string, string[]> = {
   BLT: ["EE", "LV", "LT"], TCS: ["GE", "AM", "AZ"],
   GRB: ["GB"], CZE: ["CZ", "SK"], YUG: ["BA", "HR", "ME", "MK", "RS", "SI"],
   NLA: ["CW", "SX", "BQ"],
+  BOR: ["BN", "ID", "MY"], NWG: ["ID", "PG"], LSI: ["ID", "TL"], WHM: ["IN", "PK"], EHM: ["BT", "IN"],
+  WIN: ["BB", "DM", "GD", "LC", "MQ", "VC"], LEE: ["AG", "AI", "BL", "BQ", "GP", "KN", "MF", "MS", "SX", "VG", "VI"],
+  CRL: ["FM", "PW"], MRN: ["GU", "MP"], NFK: ["AU", "NF"], GGI: ["GQ", "ST"], GST: ["AE", "BH", "QA"],
+  SWC: ["CO", "HN", "NI"], TOK: ["AS", "CK", "TK"], CPI: ["CO", "CR"],
 };
 
 /** Each level-3 area's countries: TDWG's table, with the patches above. */
@@ -250,6 +258,15 @@ export async function buildWcvp(
     SELECT id, col_id FROM wcvp_filed WHERE col_id NOT IN (SELECT col_id FROM wcvp_col WHERE col_id IS NOT NULL)
       AND col_id NOT IN (SELECT col_id FROM counted_whole)`);
 
+  // Each accepted taxon's native countries, by its POWO id, with its name (list_id, name, countries):
+  // a species' for its row (the Awaiting list's countries), every taxon's for the occurrence map.
+  await writeTable(conn, "area_countries", { area: "VARCHAR", iso: "VARCHAR" }, areaCountries(wcvp.areas).map(([area, iso]) => ({ area, iso })));
+  await conn.run(`CREATE TEMP TABLE wcvp_native AS
+    SELECT a.powo_id AS list_id, any_value(a.name) AS name, list_sort(list(DISTINCT x.iso)) AS countries
+    FROM ${csv(wcvp.distribution)} d JOIN area_countries x ON x.area = d.area_code_l3 JOIN wn a ON a.pid = d.plant_name_id
+    WHERE d.introduced = '0' AND d.extinct = '0' AND coalesce(d.location_doubtful, '0') = '0' AND a.status = 'Accepted' AND a.powo_id IS NOT NULL
+    GROUP BY 1`);
+
   // CoL's classification of each family, else genus: the commonest among its accepted species of these groups.
   const cls = (by: string) => `SELECT lower(${by}) AS k, mode(struct_pack(kingdom := lower(kingdom), phylum := lower(phylum), class_name := lower(class_name),
       order_name := lower(order_name), taxon_group)) AS c
@@ -276,8 +293,10 @@ export async function buildWcvp(
            lower(m.name) NOT IN (${excluded}) AS described,
            NULL::VARCHAR AS notes,
            -- Only for a species awaiting assessment with a CoL species of its own: an assessed one's records are the link's.
-           CASE WHEN m.n_assessments = 0 AND m.col_id IS NOT NULL THEN x.ids END AS also_col_ids
+           CASE WHEN m.n_assessments = 0 AND m.col_id IS NOT NULL THEN x.ids END AS also_col_ids,
+           array_to_string(nc.countries, ';') AS native_countries
     FROM r m
+    LEFT JOIN wcvp_native nc ON nc.list_id = m.id
     LEFT JOIN ${parquet(files.taxa)} t ON t.col_id = m.col_id
     LEFT JOIN (SELECT id, string_agg(col_id, ';' ORDER BY col_id) AS ids FROM wcvp_also GROUP BY 1) x ON x.id = m.id`);
   const unplaced = await rows<{ family: string; n: number }>(conn,
@@ -306,13 +325,7 @@ export async function buildWcvp(
       x.how AS list_match, x.note AS list_note, x.related AS list_related, x.related_ids AS list_related_ids
     FROM rl_wcvp x LEFT JOIN wcvp_rows m ON m.list_id = x.id`];
 
-  // Each accepted taxon's native countries, by its POWO id, with its name (list_id, name, countries): for the occurrence map.
-  await writeTable(conn, "area_countries", { area: "VARCHAR", iso: "VARCHAR" }, areaCountries(wcvp.areas).map(([area, iso]) => ({ area, iso })));
-  await conn.run(`COPY (
-    SELECT a.powo_id AS list_id, any_value(a.name) AS name, list_sort(list(DISTINCT x.iso)) AS countries
-    FROM ${csv(wcvp.distribution)} d JOIN area_countries x ON x.area = d.area_code_l3 JOIN wn a ON a.pid = d.plant_name_id
-    WHERE d.introduced = '0' AND d.extinct = '0' AND coalesce(d.location_doubtful, '0') = '0' AND a.status = 'Accepted' AND a.powo_id IS NOT NULL
-    GROUP BY 1 ORDER BY 1) TO ${lit(output(files.nativeCountries))} (FORMAT parquet, COMPRESSION zstd, ROW_GROUP_SIZE 10000)`);
+  await conn.run(`COPY (SELECT * FROM wcvp_native ORDER BY 1) TO ${lit(output(files.nativeCountries))} (FORMAT parquet, COMPRESSION zstd, ROW_GROUP_SIZE 10000)`);
   const [{ native }] = await rows<{ native: number }>(conn, `SELECT count(*)::INTEGER AS native FROM ${parquet(files.nativeCountries)}`);
 
   const by = async (sql: string) => Object.fromEntries((await rows<{ k: string; n: number }>(conn, sql)).map((r) => [r.k ?? "none", r.n]));
