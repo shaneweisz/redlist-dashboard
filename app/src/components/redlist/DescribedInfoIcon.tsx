@@ -17,7 +17,10 @@ import { computePopoverPos, computePopoverPosAbove } from "./popover-position";
 // tooltip AND a separate always-visible control. Click-to-open (not hover):
 // a hover-only tooltip vanishes the instant
 // the cursor leaves the tiny icon, before it reaches the toggle buttons inside.
-export function DescribedSourceInfoIcon({ describedSource, setDescribedSource }: { describedSource: "iucn" | "col"; setDescribedSource: (s: "iucn" | "col") => void }) {
+// With `onViewTable1a` (the landing page's Taxa table) it is also the way to
+// the same table laid out as Table 1a: beside the line that cites it, for the
+// reader checking these figures against IUCN's.
+export function DescribedSourceInfoIcon({ describedSource, setDescribedSource, onViewTable1a }: { describedSource: "iucn" | "col"; setDescribedSource: (s: "iucn" | "col") => void; onViewTable1a?: () => void }) {
   const [open, setOpen] = useState(false);
   const btnRef = useRef<HTMLButtonElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
@@ -80,6 +83,15 @@ export function DescribedSourceInfoIcon({ describedSource, setDescribedSource }:
             >
               View source
             </a>
+            {onViewTable1a && (
+              <>
+                {" · "}
+                <button type="button" data-view-table1a onClick={() => { setOpen(false); onViewTable1a(); }}
+                  className="text-blue-300 hover:text-blue-200 underline">
+                  Lay this table out as Table 1a
+                </button>
+              </>
+            )}
           </p>
           <p className="mt-1.5 flex items-center gap-1.5 text-zinc-300">
             Source:
