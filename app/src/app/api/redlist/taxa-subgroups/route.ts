@@ -13,15 +13,15 @@ import { apiError } from "@/lib/api-response";
 /** Upper bound on `nodeIds=` — the SSC groups table asks for 6. */
 const MAX_NODE_IDS = 20;
 
-async function childrenOf(nodeId: string, where: string | null, region: string | null, realmNe?: readonly Realm[]): Promise<NodeSummary[]> {
-  const children = await childSummaries(nodeId, where, region, realmNe);
+async function childrenOf(nodeId: string, where: string | null, region: string | null, realmNe?: readonly Realm[], placeNe?: readonly string[]): Promise<NodeSummary[]> {
+  const children = await childSummaries(nodeId, where, region, realmNe, placeNe);
   // Under a realm alone, a child whose % assessed is shown there (lib/realms.ts)
   // carries what it is counted against.
   if (realmNe) for (const c of children) c.realmDescribed = realmDescribedFor(realmNe, c.id, c.totalAssessed, c.realmNe);
   return children;
 }
 
-async function childSummaries(nodeId: string, where: string | null, region: string | null, realmNe?: readonly Realm[]): Promise<NodeSummary[]> {
+async function childSummaries(nodeId: string, where: string | null, region: string | null, realmNe?: readonly Realm[], placeNe?: readonly string[]): Promise<NodeSummary[]> {
   // Live, arbitrary-depth taxonomic drilldown (see dynamic-taxon.ts) — takes
   // over from the static tree + precomputed JSON for DYNAMIC_DRILLDOWN_ROOTS,
   // scoped or not (Phase 7: country-scoping ports onto the same
@@ -41,7 +41,7 @@ async function childSummaries(nodeId: string, where: string | null, region: stri
   // Scoped summaries carry zeroed estimatedDescribed/gbifNeSpeciesCount
   // (no country dimension exists in that data) — `scoped` tells the client
   // to hide those columns rather than render a misleading 0.
-  return where ? getScopedChildrenSummaries(where, nodeId, region, realmNe) : getPrecomputedChildrenSummaries(nodeId);
+  return where ? getScopedChildrenSummaries(where, nodeId, region, realmNe, placeNe) : getPrecomputedChildrenSummaries(nodeId);
 }
 
 /**
@@ -67,6 +67,9 @@ export async function GET(request: NextRequest) {
   // have no place or region (CoL's environment is all they have).
   const realmNe = realms.length > 0 && countries.length === 0 && !region ? realms : undefined;
 
+  // A country's Awaiting count is for the countries alone too: WCVP's native range, for the plant groups that have one.
+  const placeNe = countries.length > 0 && realms.length === 0 && !region ? countries : undefined;
+
   if (!nodeId && nodeIds.length === 0) {
     return NextResponse.json({ error: "Missing nodeId parameter" }, { status: 400 });
   }
@@ -76,11 +79,11 @@ export async function GET(request: NextRequest) {
 
   try {
     if (nodeId) {
-      const subgroups = await childrenOf(nodeId, where, region, realmNe);
+      const subgroups = await childrenOf(nodeId, where, region, realmNe, placeNe);
       return NextResponse.json({ subgroups, scoped }, { headers: CACHE_1H });
     }
     const unique = [...new Set(nodeIds)];
-    const lists = await Promise.all(unique.map((id) => childrenOf(id, where, region, realmNe)));
+    const lists = await Promise.all(unique.map((id) => childrenOf(id, where, region, realmNe, placeNe)));
     const subgroupsByNode = Object.fromEntries(unique.map((id, i) => [id, lists[i]]));
     return NextResponse.json({ subgroupsByNode, scoped }, { headers: CACHE_1H });
   } catch (error) {

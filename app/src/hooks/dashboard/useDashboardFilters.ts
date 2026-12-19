@@ -20,6 +20,9 @@ import type { CreditRole } from "@/lib/credit-candidates";
 import { SPECIES_API, roleFromLegacyTab, type CreditChartMode } from "@/lib/dashboard/values";
 import {  } from "@/components/dashboard/parts";
 import { type DashboardProps } from "@/hooks/dashboard/types";
+import { findNode } from "@/lib/taxonomy-utils";
+import { isFaoCode } from "@/lib/fao-areas";
+import { hasNativeRange } from "@/config/described-lists";
 
 /** The dashboard's URL-backed filters and view, taxon selection, and the
  *  small pieces of interface state the charts keep (open menus, expanded
@@ -401,6 +404,15 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
   useEffect(() => {
     if (isNewAssessments && placeRealms && !realmAwaiting) onViewModeChange?.("reassessments", { replace: true });
   }, [isNewAssessments, placeRealms, realmAwaiting, onViewModeChange]);
+  // A country has one where the taxon's unassessed species have a native range:
+  // a vascular plant group (WCVP's), not an ocean area or a taxon below a group.
+  const placeNode = selectionNodeId ? findNode(selectionNodeId) : undefined;
+  const placeAwaiting = !!placeCountries && !!placeNode && ![...placeCountries].some(isFaoCode)
+    && Object.entries(placeNode.filter).every(([k, v]) => k === "taxonGroups" || v == null || (Array.isArray(v) && v.length === 0))
+    && hasNativeRange(placeNode.filter.taxonGroups);
+  useEffect(() => {
+    if (isNewAssessments && placeCountries && !placeAwaiting) onViewModeChange?.("reassessments", { replace: true });
+  }, [isNewAssessments, placeCountries, placeAwaiting, onViewModeChange]);
   const panesSingle = panesActive && !panesFit;
   // Set, not a single string (like expandedCriteria below) — multi-selecting
   // two top-level threats (cmd-click) should show pills below BOTH, not just
@@ -638,7 +650,7 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
   };
 
   return {
-    panesActive, panesSingle, placeCountries, placeRealms, realmAwaiting, goToCountries, goToRealms, leaveRealm, changeRealms, leavePlace, changePlace, originLayout, toggleSubgroup, clearAllFilters,
+    panesActive, panesSingle, placeCountries, placeRealms, realmAwaiting, placeAwaiting, goToCountries, goToRealms, leaveRealm, changeRealms, leavePlace, changePlace, originLayout, toggleSubgroup, clearAllFilters,
     viewMode, onViewModeChange, switchViewWithMatch, switchViewWithBreakdown, isNewAssessments, selectedRow, setSelectedRow, neNoteOpen, setNeNoteOpen,
     neNoteRef, taxonRank, dataAsOf, layoutMode, setLayoutMode, navigateToTaxonSubgroup, openRealmTaxon,
     exitLayoutModeForTaxon, returnToLayoutMode, enterCountryDrilldown, selectedTaxa, setSelectedTaxa,

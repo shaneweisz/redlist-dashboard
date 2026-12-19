@@ -304,6 +304,19 @@ Switching between Species Assessed and Awaiting keeps the countries picked
 resets, endemics and realm among them: the Awaiting view has no endemics
 toggle, and a realm only for some groups.
 
+**A country has an Awaiting list for the vascular plant groups.** A taxon
+opened from the Country view is looked at in its countries, and shows only
+its assessed species: an unassessed species has no country. Flowering
+Plants, Gymnosperms and Ferns & Allies do (`hasNativeRange`,
+config/described-lists.ts), so there the Awaiting card stays, with the
+group's species native to any of the countries: Flowering Plants in
+Colombia, 7,636 assessed and 15,673 awaiting. The count is made with the
+country's other counts, live (`nativeAwaitingByGroup`), a species native to
+two of the countries once; the list is the Awaiting list under its country
+filter, so the two agree. Not for Plants as a whole (mosses and algae are
+CoL's, with no range), a taxon below a group, or an ocean area: there the
+view goes back to the assessed species, as it does in a region.
+
 **The native-range overlay** reads the match. `link/lists/wcvp.ts` writes
 each accepted taxon's native countries from WCVP's distribution
 (`taxonomy/native-countries.parquet`), and `/api/wcvp-native-range` finds an

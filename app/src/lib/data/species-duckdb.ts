@@ -179,6 +179,7 @@ function speciesColumns(): Promise<Set<string>> {
   return speciesColumnsPromise;
 }
 export const speciesHasSystems = async (): Promise<boolean> => (await speciesColumns()).has("systems");
+export const speciesHasNativeCountries = async (): Promise<boolean> => (await speciesColumns()).has("native_countries");
 /** species/ of a sync before a column existed: the column as NULL, so the Awaiting list still loads. */
 const speciesCol = async (name: string) => ((await speciesColumns()).has(name) ? name : `NULL::VARCHAR AS ${name}`);
 

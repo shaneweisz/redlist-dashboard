@@ -20,7 +20,8 @@
  * their response as scoped so the client knows to hide those columns rather than
  * render a misleading 0/undefined.
  */
-import { getConn, assessedSource, parquetUri, speciesHasSystems } from "./species-duckdb";
+import { getConn, assessedSource, parquetUri, speciesHasNativeCountries, speciesHasSystems } from "./species-duckdb";
+import { hasNativeRange } from "@/config/described-lists";
 import { getTaxaSummary, getPrecomputedRealmSummary, type TaxaSummaryRow, type NodeSummary } from "./species-store";
 import { NODE_INDEX, getTaxonGroupsForNode, staticNodeSql } from "@/lib/taxonomy-utils";
 import { realmRowIds } from "@/lib/realm-percent";
@@ -114,6 +115,25 @@ export async function realmUnassessedByGroup(realms: readonly Realm[]): Promise<
   return pre ? realmGroupSums(pre, realms).unassessed : realmUnassessedCounts(realms, "taxon_group");
 }
 
+/**
+ * Per Table 1a group, the species awaiting assessment that are native to any
+ * of these countries: vascular plants, by WCVP's range (species/.native_countries;
+ * the Awaiting list's own countries for them). A species native to two of the
+ * countries counts once. Null for an ocean area among them (no awaiting
+ * species has one), or a species/ from before the column.
+ */
+export async function nativeAwaitingByGroup(countries: readonly string[]): Promise<Map<string, number> | null> {
+  if (countries.length === 0 || !countries.every((c) => /^[A-Z]{2}$/.test(c)) || !(await speciesHasNativeCountries())) return null;
+  const conn = await getConn();
+  const rows = (await conn.runAndReadAll(
+    `SELECT taxon_group AS k, count(*) AS n
+     FROM read_parquet('${parquetUri("species/**/*.parquet")}', hive_partitioning=true)
+     WHERE awaiting AND list = 'wcvp'
+       AND list_has_any(string_split(native_countries, ';'), [${countries.map((c) => `'${c}'`).join(", ")}])
+     GROUP BY 1`)).getRowObjects();
+  return new Map(rows.map((r) => [String(r.k), Number(r.n)]));
+}
+
 /** Whether a node's species are exactly its Table 1a groups' (no class, order or name narrowing). */
 function groupsOnly(filter: object): boolean {
   return Object.entries(filter).every(([k, v]) => k === "taxonGroups" || v == null || (Array.isArray(v) && v.length === 0));
@@ -202,7 +222,9 @@ export async function getScopedTaxaSummary(where: string, region?: string | null
  *
  * `where` is a scope predicate — see getScopedTaxaSummary's doc comment.
  */
-export async function getScopedChildrenSummaries(where: string, parentNodeId: string, region?: string | null, realmNe?: readonly Realm[]): Promise<NodeSummary[]> {
+export async function getScopedChildrenSummaries(where: string, parentNodeId: string, region?: string | null, realmNe?: readonly Realm[],
+  /** The countries alone, for the Awaiting count of a child whose species have a native range. */
+  placeNe?: readonly string[]): Promise<NodeSummary[]> {
   const parent = NODE_INDEX.get(parentNodeId);
   if (!parent?.children?.length) return [];
   const children = parent.children;
@@ -253,6 +275,10 @@ export async function getScopedChildrenSummaries(where: string, parentNodeId: st
         counted.map((c) => `(${filterToSql(c.filter, c.id)})`).join(" OR "));
   }
 
+  // In countries alone: a child that is whole groups with a native range (the vascular plant groups).
+  const native = placeNe && counted.some((c) => groupsOnly(c.filter) && hasNativeRange(c.filter.taxonGroups))
+    ? await nativeAwaitingByGroup(placeNe) : null;
+
   const summaries: NodeSummary[] = [];
   for (const child of children) {
     const childWhere = staticNodeSql(child.id);
@@ -286,6 +312,8 @@ export async function getScopedChildrenSummaries(where: string, parentNodeId: st
       gbifNeSpecies: { georeferenced: 0, all: 0 },
       byCategory,
       realmNe: unassessed && !isSpecialistGroup(child.id) ? unassessed.get(child.id) ?? 0 : undefined,
+      placeNe: native && !isSpecialistGroup(child.id) && groupsOnly(child.filter) && hasNativeRange(child.filter.taxonGroups)
+        ? child.filter.taxonGroups.reduce((n, g) => n + (native.get(g) ?? 0), 0) : undefined,
     });
   }
   return summaries;
