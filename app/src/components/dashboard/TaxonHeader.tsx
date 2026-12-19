@@ -16,6 +16,7 @@ import { REALMS } from "@/lib/realms";
 
 import { DescribedExplanation } from "@/components/dashboard/DescribedSumPanel";
 import { RemitPanel } from "@/components/dashboard/RemitPanel";
+import { REALM_TREE_NOTE } from "@/components/dashboard/RealmTable";
 import { neCountNote } from "@/lib/dashboard/values";
 import { ALL_TAXON_GROUPS } from "@/config/taxonomy-groups";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
@@ -164,15 +165,19 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
   // The taxon's two shares, as its row in the taxa table draws them: how much
   // of what is described is assessed, and how much of that needs updating.
   // The first is not a view, so not a card; its label opens how # Described
-  // adds up. Under a region or in a place only the second is the place's own.
-  const pctAssessed = canExplain && described! > 0 ? (selectedRow.assessed / described!) * 100 : null;
+  // adds up. Under a region or in a country only the second is the place's
+  // own; in a realm the first is too, where the taxon has a % there (its row
+  // in the Realm view), against its described species in the realm.
+  const realmDescribed = placeRealms && !selectedRow.pending ? selectedRow.realmDescribed : undefined;
+  const ofDescribed = canExplain ? described! : realmDescribed;
+  const pctAssessed = ofDescribed ? (selectedRow.assessed / ofDescribed) * 100 : null;
   const pctOutdated = selectedRow.assessed > 0 ? (selectedRow.outdated / selectedRow.assessed) * 100 : null;
   const track = (percent: number, color: string) => (
     <span className="h-2 rounded-full bg-zinc-200 dark:bg-zinc-700 overflow-hidden" aria-hidden="true">
       <span className="block h-full rounded-full" style={{ width: `${Math.min(100, Math.max(0, percent))}%`, backgroundColor: color }} />
     </span>
   );
-  const bars = (placement: string) => (canExplain || pctOutdated != null) && (
+  const bars = (placement: string) => (ofDescribed != null || pctOutdated != null) && (
     // While another place's counts are on their way the bars keep their room, unseen.
     <div data-taxon-bars className={`${placement} grid-cols-[minmax(2.5rem,1fr)_auto] items-center gap-x-2 gap-y-1 text-xs text-zinc-600 dark:text-zinc-300 ${selectedRow.pending ? "invisible" : ""}`}>
       {canExplain && (
@@ -189,6 +194,21 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
               <span aria-hidden="true" className={`inline-block text-[9px] transition-transform ${explainOpen ? "rotate-180" : ""}`}>▾</span>
             </button>
             {pctAssessed != null && pctAssessed > 100 && (
+              <HoverNote note={OVER_100_ASSESSED_NOTE}><span className="text-amber-500 dark:text-amber-400"><FaFlag size={8} /></span></HoverNote>
+            )}
+          </span>
+        </>
+      )}
+      {!canExplain && realmDescribed != null && pctAssessed != null && (
+        <>
+          {track(pctAssessed, getAssessedBarColor(pctAssessed))}
+          <span className="inline-flex items-center gap-1 min-w-0 whitespace-nowrap">
+            <HoverNote note={REALM_TREE_NOTE}>
+              <span className="cursor-help">
+                <span className="font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">{pctAssessed.toFixed(1)}%</span> of <span className="tabular-nums">{realmDescribed.toLocaleString()}</span> described
+              </span>
+            </HoverNote>
+            {pctAssessed > 100 && (
               <HoverNote note={OVER_100_ASSESSED_NOTE}><span className="text-amber-500 dark:text-amber-400"><FaFlag size={8} /></span></HoverNote>
             )}
           </span>

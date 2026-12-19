@@ -156,6 +156,8 @@ export interface SelectedRow {
   described?: number;
   /** Of the assessed, those needing an update (assessed 10+ years ago). */
   outdated: number;
+  /** Under a realm, where the taxon has a % there: what its assessed species are counted against. */
+  realmDescribed?: number;
   /** A Specialist Group's species by taxon: what the header's Remit panel shows. */
   breakdown?: GroupBreakdown;
   /** The counts are the last place's, the new place's still loading. */
@@ -452,7 +454,7 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
       ({ id: r.id, name: r.name, assessed: r.totalAssessed, outdated: r.outdated,
         breakdown: r.colBreakdown?.length && r.colBreakdownRank ? { rank: r.colBreakdownRank, rows: r.colBreakdown, rest: r.colBreakdownRest } : undefined,
         notEvaluated: r.realmDescribed != null ? r.realmNe ?? null : r.placeNe ?? r.colNe ?? null,
-        described: r.realmDescribed != null ? undefined : r.colDescribed });
+        described: r.realmDescribed != null ? undefined : r.colDescribed, realmDescribed: r.realmDescribed });
     if (selectedSubgroups.size === 1) {
       const id = [...selectedSubgroups][0];
       for (const subs of Object.values(subgroupData)) {
@@ -473,6 +475,7 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
   const selNe = selectedRow?.notEvaluated;
   const selDescribed = selectedRow?.described;
   const selOutdated = selectedRow?.outdated;
+  const selRealmDescribed = selectedRow?.realmDescribed;
   // The summary's own arrays: the same ones from render to render.
   const selBreakdownRows = selectedRow?.breakdown?.rows;
   const selBreakdownRank = selectedRow?.breakdown?.rank;
@@ -483,7 +486,7 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
   useEffect(() => {
     if (!onSelectedRow) return;
     if (!loading && selId !== undefined && selName !== undefined && selAssessed !== undefined) {
-      onSelectedRow({ id: selId, name: selName, assessed: selAssessed, outdated: selOutdated ?? 0, notEvaluated: selNe ?? null, described: selDescribed,
+      onSelectedRow({ id: selId, name: selName, assessed: selAssessed, outdated: selOutdated ?? 0, notEvaluated: selNe ?? null, described: selDescribed, realmDescribed: selRealmDescribed,
         breakdown: selBreakdownRows && selBreakdownRank ? { rank: selBreakdownRank, rows: selBreakdownRows, rest: selBreakdownRest } : undefined });
       return;
     }
@@ -494,7 +497,7 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
     onSelectedRow((prev) => (prev && prev.id === selectionId
       ? (prev.pending ? prev : { ...prev, pending: true })
       : null));
-  }, [selId, selName, selAssessed, selOutdated, selNe, selDescribed, selBreakdownRows, selBreakdownRank, selBreakdownRest, onSelectedRow, loading, selectionId]);
+  }, [selId, selName, selAssessed, selOutdated, selNe, selDescribed, selRealmDescribed, selBreakdownRows, selBreakdownRank, selBreakdownRest, onSelectedRow, loading, selectionId]);
   // Refs to avoid stale closures in toggleExpand
   const subgroupDataRef = useRef(rawSubgroupData);
   subgroupDataRef.current = rawSubgroupData;
