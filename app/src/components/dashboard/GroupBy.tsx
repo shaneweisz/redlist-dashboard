@@ -25,11 +25,13 @@ export function GroupBy() {
   const { isNewAssessments, layoutMode, setLayoutMode } = useDashboard();
   const current: GroupId = !layoutMode || layoutMode === "table1a" ? "taxonomic" : layoutMode;
   return (
-    <div role="group" aria-label="Group species by" data-group-by className="flex items-center gap-1.5 sm:gap-2 min-w-0">
-      {/* On a phone the label and the four share the row, a size smaller. */}
-      <span className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 whitespace-nowrap">Group by</span>
-      <div className="min-w-0 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        <div className="flex items-center gap-0.5 p-0.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-100/70 dark:bg-zinc-800/60 text-xs sm:text-sm w-max">
+    <div role="group" aria-label="Group species by" data-group-by className="flex items-center gap-1.5 sm:gap-2 min-w-0 max-sm:basis-full">
+      {/* On a phone the four are the row, as wide as the search above and the
+          table below, a size smaller and without the label (the group's name
+          still says it to a screen reader). */}
+      <span className="max-sm:hidden text-sm text-zinc-500 dark:text-zinc-400 whitespace-nowrap">Group by</span>
+      <div className="min-w-0 max-sm:flex-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className="flex items-center gap-0.5 p-0.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-100/70 dark:bg-zinc-800/60 text-xs sm:text-sm min-w-max max-sm:w-full sm:w-max">
           {GROUPS.map(({ id, label, short, title }) => {
             const selected = id === current;
             // Not evaluated species have no assessment, so no countries and no realm.
@@ -45,7 +47,7 @@ export function GroupBy() {
               <button key={id} type="button" disabled={disabled} aria-pressed={selected}
                 onClick={() => { if (layoutMode !== (id === "taxonomic" ? null : id)) setLayoutMode(id === "taxonomic" ? null : id); }}
                 title={disabled ? `Not available for Awaiting 1st Assessment: species not yet assessed have no ${id === "realm" ? "realm" : "country"} data` : title}
-                className={`px-1.5 sm:px-2 py-1 rounded-md whitespace-nowrap ${selected
+                className={`max-sm:flex-1 px-1.5 sm:px-2 py-1 rounded-md whitespace-nowrap ${selected
                   ? "font-semibold bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 shadow-sm ring-1 ring-zinc-200 dark:ring-zinc-700"
                   : disabled
                     ? "text-zinc-400 dark:text-zinc-600 cursor-not-allowed"

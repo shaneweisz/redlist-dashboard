@@ -752,8 +752,10 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
   // region's (Europe, Mediterranean, …), assessed under the regional guidelines.
   // Only in the taxon view (useFilterParams' scopeAppliesTo).
   const scopeSelect = onAssessmentScopeChange && scopeAppliesTo(layoutMode ?? null) ? (
-    <span className="inline-flex items-center gap-2">
-      <span className="shrink-0 text-sm font-medium text-zinc-600 dark:text-zinc-300">Assessment scope</span>
+    // Its label and box are the Group by switch's (GroupBy): the same muted
+    // label, the same height and corners, so the two read as one family.
+    <span className="inline-flex items-center gap-1.5 sm:gap-2">
+      <span className="shrink-0 text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 whitespace-nowrap">Assessment scope</span>
       <select
         value={assessmentScope ?? ""}
         onChange={(e) => onAssessmentScopeChange(e.target.value || null)}
@@ -761,7 +763,7 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
         title="Global Red List assessments, or one region's (assessed under IUCN's regional guidelines)"
         // Fixed to fit the longest region name, so the picker doesn't widen when
         // the regions arrive after it is drawn.
-        className="w-36 sm:w-40 text-sm bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 rounded-md px-2 py-1 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 cursor-pointer focus:outline-none focus:ring-1 focus:ring-zinc-400 dark:focus:ring-zinc-500"
+        className="w-36 sm:w-40 h-[30px] sm:h-[34px] text-sm bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 rounded-lg px-2 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 cursor-pointer focus:outline-none focus:ring-1 focus:ring-zinc-400 dark:focus:ring-zinc-500"
       >
         <option value="">Global</option>
         {regionOptions.map((r) => <option key={r} value={r}>{r}</option>)}
