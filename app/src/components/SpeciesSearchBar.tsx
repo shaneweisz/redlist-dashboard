@@ -66,6 +66,16 @@ export function clearLastSearchResult(): void {
   lastSelectedResult = null;
 }
 
+// The species a search result is about to open, until the panes take it: they
+// give a searched species the full width.
+let searchArrival: string | null = null;
+/** Whether `speciesKey` is opening from a search result; true once per search. */
+export function takeSearchArrival(speciesKey: string): boolean {
+  if (searchArrival !== speciesKey) return false;
+  searchArrival = null;
+  return true;
+}
+
 export function SpeciesSearchBar() {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchResult[]>([]);
@@ -190,6 +200,7 @@ export function SpeciesSearchBar() {
         rank: taxaResultsRef.current.length + resultsRef.current.indexOf(result),
       });
       lastSelectedResult = result;
+      searchArrival = result.species_key;
       // Open on the node the species actually sits in (see speciesHref), in its own
       // pane beside its family's charts and list, so the list is not narrowed to it.
       const href = speciesHref(result);
