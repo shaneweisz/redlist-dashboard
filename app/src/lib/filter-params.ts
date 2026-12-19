@@ -45,14 +45,15 @@ function parseLayoutMode(value: string | null): LayoutMode {
 }
 
 /**
- * Whether the region scope (lib/region-scope.ts) applies to a layout: only the
- * taxon view (no layout). Specialist Groups and Table 1a count global
- * assessments by definition, and By Country maps a region's assessments over
- * their whole ranges, so a scope there would be silently wrong. Elsewhere the
- * Scope picker is hidden and a scope= in the URL is ignored.
+ * Whether the region scope (lib/region-scope.ts) applies to a layout: the
+ * taxon view (no layout) and the Realm view, whose realms a regional
+ * assessment records as a global one does. Specialist Groups and Table 1a
+ * count global assessments by definition, and By Country maps a region's
+ * assessments over their whole ranges, so a scope there would be silently
+ * wrong. Elsewhere the Scope picker is hidden and a scope= in the URL is ignored.
  */
 export function scopeAppliesTo(mode: LayoutMode): boolean {
-  return mode === null;
+  return mode === null || mode === "realm";
 }
 
 // The layout modes that scope the taxa tree to a subset of species (as opposed

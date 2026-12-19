@@ -146,7 +146,7 @@ export function DashboardTaxaSummary({ fullTable = false, onReselect, layoutOver
       assessmentScope={assessmentScope}
       realmScope={layoutMode === "realm" ? selectedSystems : placeRealms ?? undefined}
       realmModeContent={layoutMode !== "realm" ? undefined : (
-        <RealmTable selected={selectedSystems} onSelectedChange={setSelectedSystems}
+        <RealmTable scope={assessmentScope} selected={selectedSystems} onSelectedChange={setSelectedSystems}
           onOpen={(realm, nodeId) => {
             if (nodeId == null) { skipClearOnTaxaChangeRef.current = true; openRealmTaxon(realm, "all", null); return; }
             const root = getViewRootForNode(nodeId);
