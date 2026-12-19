@@ -147,7 +147,7 @@ describe("WCVP's species", () => {
   it("are its accepted species, hybrids left out, keyed by POWO id", () => {
     expect([...rows.keys()].sort()).toEqual(["Acacia pilosa", "Acaciella angustissima", "Aster awaiting", "Aster twofold", "Carex nova", "Cnidium silaifolium", "Cochlospermum vitifolium", "Ilex latifolia",
       "Ilex malayana", "Parartocarpus venenosus", "Picrorhiza kurrooa", "Poa alpina", "Quercus robur", "Rhododendron novum", "Rosa arabica", "Sambucus nigra", "Taraxacum campylodes", "Turpinia montana"]);
-    expect(rows.get("Quercus robur")).toMatchObject({ list: "wcvp", list_id: "p1", row_key: "col-C1", col_match: "same name", authorship: "L.", described_year: 1900,
+    expect(rows.get("Quercus robur")).toMatchObject({ list: "wcvp", list_id: "p1", row_key: "col-C1", col_match: "same name", authorship: "L.", described_year: 1900, native_countries: "FR;GB;GG;IM;JE;MC;NO",
       family: "fagaceae", genus: "quercus", described: true, extinct: false, systems: "terrestrial" });
   });
 
@@ -226,8 +226,9 @@ describe("Red List → WCVP", () => {
 });
 
 describe("WCVP's native countries", () => {
-  it("are each accepted taxon's, a variety's own too: no introduced or extinct area, and the areas TDWG's table leaves without a country", () => {
-    expect(native.get("p1")).toEqual(["FR", "GB", "NO"]);
+  it("are each accepted taxon's, a variety's own too: no introduced or extinct area, and every country of an area that spans several", () => {
+    // France is France, the Channel Is. and Monaco; Great Britain has the Isle of Man.
+    expect(native.get("p1")).toEqual(["FR", "GB", "GG", "IM", "JE", "MC", "NO"]);
     expect(native.get("p14")).toEqual(["NO"]);
     // A synonym has none of its own.
     expect(native.has("p2")).toBe(false);

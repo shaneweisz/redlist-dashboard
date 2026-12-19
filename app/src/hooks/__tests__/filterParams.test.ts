@@ -1309,6 +1309,15 @@ describe("viewSwitchReset", () => {
     expect(next.categories.size).toBe(0);
   });
 
+  it("keeps the countries picked, and resets endemics and realm, which the Awaiting view can't always show or clear", () => {
+    const before = parseParams("?taxa=flowering_plants&countries=CO,EC&endemics=1&systems=Terrestrial&categories=CR");
+    const next = { ...before, ...viewSwitchReset() };
+    expect([...next.countries].sort()).toEqual(["CO", "EC"]);
+    expect(next.endemicsOnly).toBe(false);
+    expect(next.systems.size).toBe(0);
+    expect(next.categories.size).toBe(0);
+  });
+
   it("keeps the sub-group, its breakdown row and the searched species", () => {
     const before = parseParams("?taxa=rodentia&bd=mammals~order:rodentia:family:Muridae&search=Mus+musculus&species=sis-1&tab=redlist");
     const next = { ...before, ...viewSwitchReset() };

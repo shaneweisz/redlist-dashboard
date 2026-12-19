@@ -50,8 +50,10 @@ WITH species AS (
   -- col_id is NULL on assessed rows on purpose: those are keyed by SIS id.
   SELECT NULL::BIGINT, u.scientific_name, u.common_name, u.taxon_group, u.iucn_category,
          u.gbif_species_key, u.gbif_georeferenced_records_count, NULL, NULL,
-         u.countries, u.class_name, u.order_name, u.family, false, u.col_id, u.col_id
+         CASE WHEN n.list = 'wcvp' THEN n.native_countries ELSE u.countries END, u.class_name, u.order_name, u.family, false, u.col_id, u.col_id
   FROM {{ ref('ne') }} u
+  -- A vascular plant's countries are WCVP's native range, and nothing else (species/).
+  LEFT JOIN {{ ref('species') }} n ON n.row_key = u.row_key
 ),
 {%- set payload = "id, scientific_name, common_name, taxon_group, category, gbif_species_key, gbif_georeferenced_records_count, assessment_id, assessment_date, countries, class_name, order_name, family, assessed, col_id" %}
 -- Every other English common name CoL gives the species, and every one

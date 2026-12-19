@@ -11,7 +11,8 @@ import { useDashboard } from "@/components/dashboard/DashboardContext";
 // Country map card — shared between Charts row 2 (new-assessments mode) and
 // the Country / Assessors row below Charts row 1 (reassessments mode).
 // First Assessments: Not Evaluated species have no assessed range, so
-// their countries come from GBIF records alone.
+// a vascular plant's countries are WCVP's native range, and other
+// groups' are those of their GBIF records.
 // Which GBIF snapshot the counts are as of, beside the GBIF Records chart's title
 // (the species table's Total header says the same).
 export const gbifSnapshotInfo = DATA_VERSIONS.gbifSnapshot ? (
@@ -24,7 +25,7 @@ export const gbifSnapshotInfo = DATA_VERSIONS.gbifSnapshot ? (
 ) : null;
 
 export const countryGbifInfo = (
-  <HoverTooltip text="Based on GBIF records: a species only counts in a country once GBIF has a record of it there, so species that occur in a country but haven't been recorded there in GBIF yet are left out.">
+  <HoverTooltip text="Vascular plants: the countries Kew's WCVP gives as each species' native range. WCVP records ranges by botanical area, so a country that shares an area with a neighbour (Monaco with France, Singapore with Peninsular Malaysia) lists the whole area's plants. Other groups: based on GBIF records, so a species only counts in a country once GBIF has a record of it there.">
     <svg className="w-3 h-3 text-zinc-400 dark:text-zinc-500 cursor-help" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <circle cx="12" cy="12" r="10" />
       <path d="M12 16v-4M12 8h.01" />

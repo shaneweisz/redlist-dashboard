@@ -142,7 +142,7 @@ export function useSpeciesColumns(): { columns: SpeciesColumn[]; wide: boolean; 
     },
     {
       key: "countries", show: wide, heading: "Countries",
-      title: isNewAssessments ? "Countries its GBIF records are in: sort by how many" : "Countries the assessment records it in: sort by how many",
+      title: isNewAssessments ? "Vascular plants: countries it is native to, by WCVP. Other groups: countries its GBIF records are in. Sort by how many" : "Countries the assessment records it in: sort by how many",
       rem: 4, align: "right", sort: "countryCount",
       cell: (s) => {
         const codes = s.countries ?? [];

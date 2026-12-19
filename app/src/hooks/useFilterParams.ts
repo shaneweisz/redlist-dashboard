@@ -1,5 +1,6 @@
 "use client";
 
+import { isFaoCode } from "@/lib/fao-areas";
 import { useState, useCallback, useEffect, useRef, useMemo } from "react";
 import { primeFilterBaseline, reportFilterUsage } from "@/lib/analytics/events";
 import { REALM_VIEW_OPEN } from "@/lib/realm-percent";
@@ -494,8 +495,11 @@ export function useFilterParams() {
     // A realm a taxon was reached in from the Realm view stays, as Clear all
     // keeps it: it is where the taxon is, and a realm's Awaiting list is
     // CoL's species there (lib/realms.ts's REALM_PERCENT_GROUPS).
+    // The countries stay (VIEW_SWITCH_KEEPS), an ocean area doesn't: no
+    // species awaiting assessment has one, so it would empty the list.
     () => change((prev) => ({
       ...prev, ...viewSwitchReset(),
+      ...([...prev.countries].some(isFaoCode) ? { countries: new Set([...prev.countries].filter((c) => !isFaoCode(c))) } : {}),
       ...(prev.originLayout === "realm" ? { systems: prev.systems } : {}),
     }), false),
     [change]

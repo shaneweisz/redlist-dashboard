@@ -260,6 +260,29 @@ WCVP has families and genera but no order, class or group: those are CoL's
 for the family, else the genus (*Cochlospermum*, whose family CoL doesn't
 use), and the sync stops on a species it can't place.
 
+**An awaiting plant's countries are WCVP's native range**, and nothing else:
+`list_species`' `native_countries` (species/ carries it), which the Awaiting
+list, its country map, the endemics toggle and search read. GBIF's countries
+would add where it is introduced or cultivated, and differ by record mode; a
+plant WCVP gives no range (872 of 281,151: no distribution, or only doubtful
+or extinct areas) has none. Other groups' awaiting species keep GBIF's
+countries.
+
+WCVP's areas are TDWG level-3 units, not countries. One that spans countries
+(Borneo, New Guinea, Palestine, Malaya, Belgium with Luxembourg, France with
+Monaco and the Channel Is.) gives every country its level-4 units lie in
+(`AREA_COUNTRIES`), so a species may list a country it is not in, and never
+misses one it is native to: every French plant is listed under Monaco, and
+no plant of Israel under Palestine alone. Left out are a country that holds
+only an exclave of an area (Spain for Ceuta and Melilla, Taiwan for Kinmen
+and Matsu), Clipperton and the South China Sea's islands. Every country the
+Red List gives an assessed plant has awaiting plants this way.
+
+Switching between Species Assessed and Awaiting keeps the countries picked
+(not an ocean area, which no awaiting species has); every other filter
+resets, endemics and realm among them: the Awaiting view has no endemics
+toggle, and a realm only for some groups.
+
 **The native-range overlay** reads the match. `link/lists/wcvp.ts` writes
 each accepted taxon's native countries from WCVP's distribution
 (`taxonomy/native-countries.parquet`), and `/api/wcvp-native-range` finds an
@@ -493,8 +516,6 @@ name it.
     million (*Platanus × hispanica*); names WCVP doesn't hold, 1.3 million;
     and names that lead to no single species: a synonym of several species,
     unplaced, or by authors that don't settle it. Mammals' are issue #784.
-*   An awaiting plant's countries are still GBIF's, not WCVP's native
-    distribution (issue #467).
 *   A family the Red List uses and the list doesn't shows 0 described beside
     its assessed species (Afrothismiaceae, which WCVP and CoL file in
     Burmanniaceae; Capromyidae, in MDD's Echimyidae; issue #532): assessed
