@@ -42,7 +42,7 @@ export default function RedListView(props: RedListViewProps = {}) {
     <DashboardContext.Provider value={dashboard}>
     {/* The tagline is the bar's "where you are" here (a taxon's bar has the
         breadcrumb); it is the page's heading, read out but not shown on a
-        phone, where the bar has no room for it. The search is in the page
+        phone, where the bar has no room for it (it is a caption in the page there). The search is in the page
         below rather than the bar: on this page it is a way in, not a shortcut. */}
     <PanesBar sticky search={false} nav={brand.subtitle ? (
       <h1 className="max-sm:sr-only flex items-center gap-3 min-w-0 text-sm text-zinc-500 dark:text-zinc-400">
@@ -51,6 +51,12 @@ export default function RedListView(props: RedListViewProps = {}) {
       </h1>
     ) : null} />
     <main className="max-w-5xl w-full min-w-0 mx-auto flex-1 flex flex-col min-h-0 px-4 sm:px-6 pt-4 md:pt-6">
+    {/* On a phone, where the bar has no room for the tagline, it is a caption
+        above the search: the one line that says what the site is. Not read
+        out a second time (the bar's h1 already is). */}
+    {brand.subtitle && (
+      <p aria-hidden data-tagline-caption className="sm:hidden mb-2 text-xs text-zinc-500 dark:text-zinc-400">{brand.subtitle}</p>
+    )}
     {/* The two ways in, on one line above the summary, as a toolbar has
         them: the search first, as wide as the bar's (PanesBar), then the
         switch of how the summary is grouped (under the search on a phone). */}
