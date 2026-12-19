@@ -293,12 +293,13 @@ export const REALM_PERCENT_NOTE =
   "and for land molluscs and crustaceans, " +
   "so only those rows have a %; elsewhere it would count too few species.";
 
-// A row with assessed species and none described: the Red List's group, which
-// the list the described species come from doesn't use (Afrothismiaceae, in
-// Burmanniaceae in WCVP and CoL). A dash, not a 0 that reads as a count.
+// A row with assessed species and none described: assessments the list the
+// described species come from holds no species for (a subspecies there, a
+// doubtful name, or absent), which stay in the Red List's group (the 20 left
+// in Dipsadidae). A dash, not a 0 that reads as a count.
 const NONE_DESCRIBED_NOTE =
-  "The Red List places these species in this group. The list the described species come from files them in another group, " +
-  "where they are counted. A species' Taxonomy tab names it.";
+  "The Red List places these species in this group. The list the described species come from holds none of them as a species, " +
+  "so they are filed by the Red List. A species' Taxonomy tab says how the list holds it.";
 const describedCount = (described: number, assessed: number) =>
   described === 0 && assessed > 0
     ? <HoverNote note={NONE_DESCRIBED_NOTE}><span className="text-zinc-400 cursor-help">—</span></HoverNote>

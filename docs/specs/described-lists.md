@@ -525,9 +525,16 @@ described species it counts.
     sides): an assessed species is listed under its Red List name, so under
     a family its genus row is that name's genus. A species the list holds
     in another genus therefore sits in a genus row of its Red List name.
-*   Regional assessments (`lists/regional-assessed`) take the same three
-    columns from the global assessment of the same taxon where there is
-    one, else keep the Red List's.
+*   A class or order the list names another way than the tree does is
+    written by the tree's one name (`rank_aliases`: CoL's Teleostei as
+    Actinopterygii, Cetacea as Artiodactyla), as the tree's rows already
+    fold them. So a node's id, and a link by that name
+    (`?taxa=actinopterygii`), hold the same species as its row.
+*   Regional assessments (`lists/regional-assessed`) keep the Red List's
+    class, order and family throughout. A third of a region's species have
+    no global assessment to take the list's filing from (Europe: 8,584 of
+    22,256), so following it would file one region's species two ways; and
+    a region shows no described counts for the filing to agree with.
 
 **What reads the new columns.** Everything that files or filters assessed
 species by class, order or family, with no change of its own, since they
@@ -535,7 +542,9 @@ read the same column names: the tree (prebuilt and live), a node's filter
 (`filterToSql`), the Country and Realm views, the search's rank and name
 indexes, a Specialist Group's breakdown by taxon (which may now name a
 list family its remit doesn't). `COL_CLASS_ALIASES` and `COL_ORDER_ALIASES` (taxonomy-sql.ts)
-still fold the list's own variants; they are not removed here.
+still fold the list's own variants on species/; they are not removed here.
+The nearby-species kinds (`lib/checklist/kinds.ts`) name families, so they
+list the list's spelling beside the Red List's where the two differ.
 
 **What keeps the Red List's.** Specialist Group remits: they are written
 against the Red List's classification and read `sources/assessments`, so
@@ -563,9 +572,8 @@ no list species, a lump's several assessments (Cebidae: 30 assessments, 19
 MDD species), the few filed in another group, or species the list gives
 no family.
 
-**After.** Of 180,090 assessed species, 6,438 changed family, 5,653 order
-and 29,748 class (most of them fishes, to CoL's finer classes, which the
-tree folds back). Family rows with assessed species and no described ones:
+**After.** Of 180,090 assessed species, 6,438 changed family, 5,826 order
+and 142 class (copepods to Copepoda, 25 corals to Octocorallia). Family rows with assessed species and no described ones:
 135 → 53 (3,579 species → 188). Rows with more assessed than described: 95
 → 53. Rows whose % assessed is 20 points or more from the list's own: 123
 → 47. Characidae: 200 assessed of 219 described; Cyprinidae 2,756 of
