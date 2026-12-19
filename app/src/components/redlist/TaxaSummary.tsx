@@ -146,6 +146,8 @@ interface SubGroupSummary {
   /** As TaxonSummary's. */
   realmNe?: number;
   realmDescribed?: number;
+  /** In countries: its species awaiting assessment native there (vascular plant groups, by WCVP's range). */
+  placeNe?: number;
 }
 
 export interface SelectedRow {
@@ -440,11 +442,12 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
   const selectedRow = useMemo((): SelectedRow | null => {
     // Under a realm, its Awaiting count is the realm's (where it has one, the
     // rows with a %), which is what that list holds; elsewhere the global one.
-    const toRow = (r: { id: string; name: string; totalAssessed: number; colNe?: number; colDescribed?: number; realmNe?: number; realmDescribed?: number;
+    // In countries, a vascular plant group's is its species native there.
+    const toRow = (r: { id: string; name: string; totalAssessed: number; colNe?: number; colDescribed?: number; realmNe?: number; realmDescribed?: number; placeNe?: number;
       colBreakdown?: BreakdownEntry[]; colBreakdownRank?: GroupBreakdown["rank"]; colBreakdownRest?: GroupBreakdown["rest"] }) =>
       ({ id: r.id, name: r.name, assessed: r.totalAssessed,
         breakdown: r.colBreakdown?.length && r.colBreakdownRank ? { rank: r.colBreakdownRank, rows: r.colBreakdown, rest: r.colBreakdownRest } : undefined,
-        notEvaluated: r.realmDescribed != null ? r.realmNe ?? null : r.colNe ?? null,
+        notEvaluated: r.realmDescribed != null ? r.realmNe ?? null : r.placeNe ?? r.colNe ?? null,
         described: r.realmDescribed != null ? undefined : r.colDescribed });
     if (selectedSubgroups.size === 1) {
       const id = [...selectedSubgroups][0];

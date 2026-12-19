@@ -27,7 +27,7 @@ import { useDashboard } from "@/components/dashboard/DashboardContext";
  *  larger and beside the title once the card's `@container` is 40rem wide. */
 export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
   const {
-    assessmentScope, placeCountries, placeRealms, realmAwaiting, layoutMode, neNoteOpen, neNoteRef, onViewModeChange,
+    assessmentScope, placeCountries, placeRealms, realmAwaiting, placeAwaiting, layoutMode, neNoteOpen, neNoteRef, onViewModeChange,
     resolveTaxonPhoto, selectedRow, selectedSubgroups, selectedTaxa, setNeNoteOpen, speciesListFetched,
     taxonRank, viewMode,
   } = useDashboard();
@@ -71,8 +71,10 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
       // A region's or a place's species are its assessments' (species not
       // yet assessed have no region or country): no Awaiting card there. A
       // realm's are too, but where CoL gives nearly every species a realm
-      // (realmAwaiting), its unassessed species are listed by CoL's.
-      ] as const).filter(([mode]) => !((assessmentScope || placeCountries || (placeRealms && !realmAwaiting)) && mode === "new-assessments")).map(([mode, label, count]) => {
+      // (realmAwaiting), its unassessed species are listed by CoL's; and a
+      // country's, for a taxon whose unassessed species have a native range
+      // (placeAwaiting: the vascular plant groups, by WCVP's).
+      ] as const).filter(([mode]) => !((assessmentScope || (placeCountries && !placeAwaiting) || (placeRealms && !realmAwaiting)) && mode === "new-assessments")).map(([mode, label, count]) => {
         // A view with no species in it is not a way anywhere: its card is
         // not a button (aria-disabled rather than disabled, so the note on
         // the Awaiting card still opens). The view being shown stays as it is.

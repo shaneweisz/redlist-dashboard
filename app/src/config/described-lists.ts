@@ -112,6 +112,15 @@ export function describedListOf(taxonGroup: string): DescribedList | null {
   return DESCRIBED_LISTS[taxonGroup] ?? null;
 }
 
+/**
+ * Whether these groups' species awaiting assessment have a native range: all
+ * of them WCVP's, whose distribution gives each species its countries
+ * (species/.native_countries). So a country has an Awaiting list for them.
+ */
+export function hasNativeRange(taxonGroups: readonly string[]): boolean {
+  return taxonGroups.length > 0 && taxonGroups.every((g) => describedListOf(g)?.kind === "wcvp");
+}
+
 /** The list of a kind, as a species' `list` names it ("mdd"), if a group uses one. */
 export function listOfKind<K extends DescribedList["kind"]>(kind: K | string | null | undefined): Extract<DescribedList, { kind: K }> | null {
   return (Object.values(DESCRIBED_LISTS).find((l) => l.kind === kind) as Extract<DescribedList, { kind: K }> | undefined) ?? null;
