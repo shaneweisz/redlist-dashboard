@@ -292,7 +292,7 @@ export function useFilterParams() {
       fromPopstateRef.current = true;
       change((prev) => ({
         ...prev, ...clearedFilters(), systems: systems.size > 0 ? systems : new Set<string>(REALM_VIEW_OPEN),
-        taxa: new Set<string>(), subgroups: new Set<string>(), layoutMode: "realm", originLayout: null, assessmentScope: null, ...SPECIES_SCOPED_RESET,
+        taxa: new Set<string>(), subgroups: new Set<string>(), layoutMode: "realm", originLayout: null, ...SPECIES_SCOPED_RESET,
       }), true);
     },
     [change]

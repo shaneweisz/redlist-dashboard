@@ -9,6 +9,7 @@ import { HoverNote } from "@/components/redlist/HoverNote";
 import TaxaIcon from "@/components/TaxaIcon";
 import { REALMS, realmsQs, type Realm } from "@/lib/realms";
 import { fetchJsonOnce } from "@/lib/fetch-once";
+import { withRegion } from "@/lib/region-scope";
 import { findNode, getViewRootForNode, hasChildren } from "@/lib/taxonomy-utils";
 import { isLiveDrilldownNode, nextDynamicRank } from "@/lib/dynamic-taxon";
 import { treeChildrenFromFiles } from "@/lib/tree-children/loader";
@@ -17,20 +18,22 @@ import type { NodeSummary } from "@/lib/data/species-store";
 
 type RealmRows = Record<Realm, NodeSummary[]>;
 
-// Fetched once per page (and warmed by usePrefetchViews): the realms' counts and the taxa each opens into.
-export function loadRealmStats(): Promise<{ stats: RealmStats; rows: RealmRows }> {
-  return fetchJsonOnce<{ stats: RealmStats; rows: RealmRows }>("/api/redlist/realm-stats", "Realm stats");
+// Fetched once per page and scope (the global one warmed by usePrefetchViews):
+// the realms' counts and the taxa each opens into. `scope`: a region's assessments.
+export function loadRealmStats(scope: string | null = null): Promise<{ stats: RealmStats; rows: RealmRows }> {
+  return fetchJsonOnce<{ stats: RealmStats; rows: RealmRows }>(withRegion("/api/redlist/realm-stats", scope), "Realm stats");
 }
 
 /**
  * A row's children under one realm: from the pre-built tree files where they
  * answer, else the route. One with no species there at all is left out, as a
  * top row is (getRealmRows): a static node is listed whatever its count.
+ * Under a region scope always the route: the files are the global assessments.
  */
-async function childrenUnder(realm: Realm, nodeId: string): Promise<NodeSummary[]> {
-  let rows = await treeChildrenFromFiles(nodeId, realm);
+async function childrenUnder(realm: Realm, nodeId: string, scope: string | null): Promise<NodeSummary[]> {
+  let rows = scope ? null : await treeChildrenFromFiles(nodeId, realm);
   if (!rows) {
-    const res = await fetch(`/api/redlist/taxa-subgroups?nodeId=${encodeURIComponent(nodeId)}&${realmsQs([realm])}`);
+    const res = await fetch(withRegion(`/api/redlist/taxa-subgroups?nodeId=${encodeURIComponent(nodeId)}&${realmsQs([realm])}`, scope));
     if (!res.ok) throw new Error(`taxa-subgroups ${res.status}`);
     rows = ((await res.json()) as { subgroups: NodeSummary[] }).subgroups;
   }
@@ -81,13 +84,17 @@ function CountBar({ count, pct, color }: { count: number; pct: number | null; co
  * (its chevron opens its taxa; land's has none). The realms overlap (a species can live in two), so
  * their rows don't sum to all species.
  */
-export function RealmTable({ selected, onSelectedChange, onOpen }: {
+export function RealmTable({ selected, onSelectedChange, onOpen, scope = null }: {
+  /** A region whose assessments the table counts (lib/region-scope.ts); null for the global ones. */
+  scope?: string | null;
   selected: ReadonlySet<string>;
   onSelectedChange: (next: Set<Realm>) => void;
   /** Opens a taxon under the realm, or (nodeId null) the realm's species. */
   onOpen: (realm: Realm, nodeId: string | null) => void;
 }) {
-  const [data, setData] = useState<{ stats: RealmStats; rows: RealmRows } | null>(null);
+  // What is loaded, with the scope it was loaded for: another scope's counts are not shown while this one's load.
+  const [loaded, setData] = useState<{ scope: string | null; stats: RealmStats; rows: RealmRows } | null>(null);
+  const data = loaded && loaded.scope === scope ? loaded : null;
   // On a phone the table opens scrolled to # Red List Assessed beside the
   // names, as the Taxa view's does (TaxaSummary's autoScroll).
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -108,21 +115,25 @@ export function RealmTable({ selected, onSelectedChange, onOpen }: {
     });
   }, [data]);
   const [failed, setFailed] = useState(false);
-  // A taxon row's children, per realm (`${realm}|${id}`): loaded once, opened and closed locally.
+  // A taxon row's children, per scope and realm (`${scope}|${realm}|${id}`): loaded once, opened and closed locally.
   const [kids, setKids] = useState<Record<string, NodeSummary[] | "loading" | "failed">>({});
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
+  const rowKey = (realm: Realm, id: string) => `${scope ?? ""}|${realm}|${id}`;
   useEffect(() => {
     if (data || failed) return;
     let live = true;
-    loadRealmStats().then((d) => { if (live) setData(d); }, () => { if (live) setFailed(true); });
+    loadRealmStats(scope).then((d) => { if (live) setData({ scope, ...d }); }, () => { if (live) setFailed(true); });
     return () => { live = false; };
-  }, [data, failed]);
+  }, [data, failed, scope]);
+  // A failure was the previous scope's: the new one is asked for afresh.
+  const [failedScope, setFailedScope] = useState(scope);
+  if (failedScope !== scope) { setFailedScope(scope); setFailed(false); }
 
   const toggleRealm = (realm: Realm) =>
     onSelectedChange(new Set(REALMS.filter((r) => (r === realm ? !selected.has(r) : selected.has(r)))));
 
   const toggleTaxon = (realm: Realm, id: string) => {
-    const key = `${realm}|${id}`;
+    const key = rowKey(realm, id);
     setOpen((prev) => {
       const next = new Set(prev);
       if (next.has(key)) next.delete(key); else next.add(key);
@@ -131,23 +142,23 @@ export function RealmTable({ selected, onSelectedChange, onOpen }: {
     const loaded = kids[key];
     if (loaded && loaded !== "failed") return;
     setKids((prev) => ({ ...prev, [key]: "loading" }));
-    childrenUnder(realm, id).then(
+    childrenUnder(realm, id, scope).then(
       (rows) => setKids((prev) => ({ ...prev, [key]: rows })),
       () => setKids((prev) => ({ ...prev, [key]: "failed" })),
     );
   };
 
   const retry = (realm: Realm, id: string) => {
-    const key = `${realm}|${id}`;
+    const key = rowKey(realm, id);
     setKids((prev) => ({ ...prev, [key]: "loading" }));
-    childrenUnder(realm, id).then(
+    childrenUnder(realm, id, scope).then(
       (rows) => setKids((prev) => ({ ...prev, [key]: rows })),
       () => setKids((prev) => ({ ...prev, [key]: "failed" })),
     );
   };
 
   const taxonRows = (realm: Realm, rows: NodeSummary[], depth: number): React.ReactNode[] => rows.flatMap((row) => {
-    const key = `${realm}|${row.id}`;
+    const key = rowKey(realm, row.id);
     const expandable = isExpandable(row.id);
     const isOpen = open.has(key);
     const children = kids[key];
@@ -157,7 +168,7 @@ export function RealmTable({ selected, onSelectedChange, onOpen }: {
     // A rem a level, half that on a phone, where the pinned names column must leave the counts room.
     const indent = { "--depth": depth } as React.CSSProperties;
     const out: React.ReactNode[] = [
-      <tr key={key} onClick={() => onOpen(realm, row.id)} title={`${row.name}: ${realm.toLowerCase()} species`}
+      <tr key={key} onClick={() => onOpen(realm, row.id)} title={`${row.name}: ${realm.toLowerCase()} species${scope ? ` assessed for ${scope}` : ""}`}
         className="cursor-pointer transition-colors bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-800">
         <td className={`px-3 sm:px-4 py-2 ${STICKY} pl-[calc(0.75rem+var(--depth)*0.5rem)] sm:pl-[calc(1rem+var(--depth)*1rem)]`} style={indent}>
           <span className="flex items-center gap-2">
@@ -231,7 +242,7 @@ export function RealmTable({ selected, onSelectedChange, onOpen }: {
             const isOpen = opens && selected.has(realm);
             return (
               <Fragment key={realm}>
-                <tr onClick={() => onOpen(realm, null)} title={`${realm} species`}
+                <tr onClick={() => onOpen(realm, null)} title={`${realm} species${scope ? ` assessed for ${scope}` : ""}`}
                   className="cursor-pointer transition-colors bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-800">
                   <td className={`px-3 sm:px-4 py-2.5 ${STICKY}`}>
                     <span className="flex items-center gap-2 text-sm md:text-base font-medium text-zinc-900 dark:text-zinc-100">

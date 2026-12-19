@@ -341,12 +341,13 @@ export async function getRegionCountryStats(region: string): Promise<Record<stri
 /**
  * The Realm view's rows: per realm, its assessed species and how many are
  * outdated. A species in two realms counts in both, so the rows don't sum to
- * the whole (`all`, every assessed species, is returned beside them).
+ * the whole (`all`, every assessed species, is returned beside them). Under a
+ * region scope, that region's assessments (lib/region-scope.ts).
  */
-export async function getRealmStats(): Promise<RealmStats> {
+export async function getRealmStats(region: string | null = null): Promise<RealmStats> {
   const conn = await getConn();
   const cutoff = outdatedCutoffDate(getDataSyncDate()).toISOString().slice(0, 10);
-  const rows = (await conn.runAndReadAll(realmStatsSql(assessedSource(null), outdatedSql(cutoff)))).getRowObjects();
+  const rows = (await conn.runAndReadAll(realmStatsSql(assessedSource(region), outdatedSql(cutoff)))).getRowObjects();
   return realmStatsFromRow(rows[0]);
 }
 
@@ -355,12 +356,14 @@ export async function getRealmStats(): Promise<RealmStats> {
  * its species there, assessed and not, for its % assessed. Summed from the realm's
  * Table 1a groups (getScopedTaxaSummary: realm-summary.json, or live for a sync
  * before it); every row is a static node of whole groups. A row with no species
- * there is left out.
+ * there is left out. Under a region scope the rows are that region's assessed
+ * species alone, counted live: the unassessed species have no region, so there
+ * is no described count or % (as for a sync before CoL's realms).
  */
-export async function getRealmRows(realm: Realm): Promise<NodeSummary[]> {
+export async function getRealmRows(realm: Realm, region: string | null = null): Promise<NodeSummary[]> {
   const ids = realmRowIds(realm);
   if (ids.length === 0) return [];
-  const byGroup = new Map((await getScopedTaxaSummary(liveWhere([], [realm], null)!, null, [realm])).map((r) => [r.table1a_taxon_group, r]));
+  const byGroup = new Map((await getScopedTaxaSummary(liveWhere([], [realm], region)!, region, region ? undefined : [realm])).map((r) => [r.table1a_taxon_group, r]));
   return ids.flatMap((id): NodeSummary[] => {
     let totalAssessed = 0;
     let outdated = 0;
