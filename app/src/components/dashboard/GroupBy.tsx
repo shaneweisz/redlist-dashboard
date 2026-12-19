@@ -22,7 +22,7 @@ const GROUPS: { id: GroupId; label: string; short?: string; title: string }[] = 
  * are linked from the footer, see MoreTools).
  */
 export function GroupBy() {
-  const { isNewAssessments, layoutMode, setLayoutMode } = useDashboard();
+  const { assessmentScope, isNewAssessments, layoutMode, setLayoutMode } = useDashboard();
   const current: GroupId = !layoutMode || layoutMode === "table1a" ? "taxonomic" : layoutMode;
   return (
     <div role="group" aria-label="Group species by" data-group-by className="flex items-center gap-1.5 sm:gap-2 min-w-0 max-sm:basis-full">
@@ -36,7 +36,12 @@ export function GroupBy() {
             const selected = id === current;
             // These views start from the assessments: their countries and realms. (A vascular plant
             // group opened in a country has its Awaiting list there, by WCVP's native range.)
-            const disabled = (id === "country" || id === "realm") && isNewAssessments;
+            const noAssessments = (id === "country" || id === "realm") && isNewAssessments;
+            // A region's assessments are shown by taxon alone (scopeAppliesTo):
+            // the other views would drop the scope without a word, so under
+            // one they are off, and say how to get them back.
+            const scoped = id !== "taxonomic" && !!assessmentScope;
+            const disabled = noAssessments || scoped;
             // Each label holds its bold width, so picking one moves none of the others.
             const text = (s: string) => (
               <span className="inline-grid">
@@ -47,7 +52,8 @@ export function GroupBy() {
             return (
               <button key={id} type="button" disabled={disabled} aria-pressed={selected}
                 onClick={() => { if (layoutMode !== (id === "taxonomic" ? null : id)) setLayoutMode(id === "taxonomic" ? null : id); }}
-                title={disabled ? `Not available for Awaiting 1st Assessment: the ${id === "realm" ? "Realm" : "Country"} view starts from the species assessed` : title}
+                title={scoped ? `Not available for ${assessmentScope}'s regional assessments, which are shown by taxon only: set Assessment scope to Global to use this view`
+                  : noAssessments ? `Not available for Awaiting 1st Assessment: the ${id === "realm" ? "Realm" : "Country"} view starts from the species assessed` : title}
                 className={`max-sm:flex-1 px-1.5 sm:px-2 py-1 rounded-md whitespace-nowrap ${selected
                   ? "font-semibold bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 shadow-sm ring-1 ring-zinc-200 dark:ring-zinc-700"
                   : disabled
