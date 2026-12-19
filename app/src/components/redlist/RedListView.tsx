@@ -51,11 +51,12 @@ export default function RedListView(props: RedListViewProps = {}) {
       </h1>
     ) : null} />
     <main className="max-w-5xl w-full min-w-0 mx-auto flex-1 flex flex-col min-h-0 px-4 sm:px-6 pt-4 md:pt-6">
-    {/* The two ways in, on one line above the summary: the search, and the
-        switch of how the summary is grouped (under the search on a phone). */}
+    {/* The two ways in, on one line above the summary: the switch of how the
+        summary is grouped, at the table's left edge, and the search at the
+        right, where a taxon's bar has it (above the switch on a phone). */}
     <div className="mb-3 md:mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-      <div className="flex-1 min-w-0 basis-full sm:basis-64"><SpeciesSearchBar /></div>
       <GroupBy />
+      <div className="flex-1 min-w-0 basis-full sm:basis-64 max-sm:order-first"><SpeciesSearchBar /></div>
     </div>
     <div className="space-y-1 min-w-0 flex-1 flex flex-col min-h-0">
       {/* Country View's landing map is sized by a flex chain that runs from

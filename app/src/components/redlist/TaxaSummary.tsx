@@ -724,28 +724,6 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
     await ensureSubgroupData(taxonId);
   }, [ensureSubgroupData]);
 
-  // The Taxa table's "expand all": every taxon's groups opened at once (the
-  // vertebrates' orders and classes; for invertebrates, plants and fungi the
-  // groups of IUCN's Table 1a). Offered where the whole table is shown: on the
-  // landing page and as a picker.
-  const expandableTaxonIds = useMemo(
-    () => taxa.filter((t) => t.id !== "all" && t.available && isExpandable(t.id)).map((t) => t.id),
-    [taxa]);
-  const canExpandAll = !layoutMode && (selectedTaxa.size === 0 || fullTable) && expandableTaxonIds.length > 0;
-  const allExpanded = canExpandAll && expandableTaxonIds.every((id) => expandedTaxa.has(id));
-  const toggleExpandAll = useCallback(() => {
-    if (allExpanded) {
-      setExpandedTaxa((prev) => {
-        const next = new Set(prev);
-        for (const id of expandableTaxonIds) next.delete(id);
-        return next;
-      });
-      return;
-    }
-    setExpandedTaxa((prev) => new Set([...prev, ...expandableTaxonIds]));
-    for (const id of expandableTaxonIds) void ensureSubgroupData(id);
-  }, [allExpanded, expandableTaxonIds, ensureSubgroupData]);
-
   // Table 1a mode / SSC groups mode — derived from the URL-synced layoutMode
   // prop (see useFilterParams) rather than local state, so a page load or
   // browser back/forward that lands on ?layout=table1a|ssc restores the mode
@@ -1904,21 +1882,7 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
       <tr className="bg-zinc-50 dark:bg-zinc-800 border-b border-zinc-200 dark:border-zinc-700">
         <th className={`${stickyClasses} bg-zinc-50 dark:bg-zinc-800 ${taxonCellPad} ${flatMode ? "text-left" : "text-center"} text-sm font-bold text-zinc-600 dark:text-zinc-300 whitespace-nowrap w-0 ${flatMode ? "max-w-[160px] sm:max-w-[240px] lg:max-w-[300px]" : ""}`}>
           {/* With the groups' filter, a phone's narrow column takes it on a line of its own. */}
-          <div className={`relative flex items-center gap-1.5 ${sscMode ? "max-sm:flex-wrap" : ""} ${flatMode ? "justify-start" : "justify-center"}`}>
-            {/* Above the rows' chevrons, the one that opens (or closes) them all. */}
-            {canExpandAll && (
-              <button
-                type="button"
-                data-expand-all
-                aria-expanded={allExpanded}
-                aria-label={allExpanded ? "Collapse all groups" : "Expand all groups"}
-                title={allExpanded ? "Collapse all groups" : "Expand all groups"}
-                onClick={(e) => { e.stopPropagation(); toggleExpandAll(); }}
-                className="absolute left-0 top-1/2 -translate-y-1/2 -ml-1.5 p-1.5 rounded text-zinc-500 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-100 hover:bg-zinc-200/70 dark:hover:bg-zinc-700"
-              >
-                <FaChevronRight aria-hidden className={`block w-2.5 h-2.5 transition-transform duration-150 ${allExpanded ? "rotate-90" : ""}`} />
-              </button>
-            )}
+          <div className={`flex items-center gap-1.5 ${sscMode ? "max-sm:flex-wrap" : ""} ${flatMode ? "justify-start" : "justify-center"}`}>
             {sscMode ? "Specialist Group" : "Taxon"}
             {/* The groups' filter, beside the heading of the column it searches,
                 as the species list's name filter is. */}
@@ -1963,7 +1927,8 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
           <th className={flatMode ? numericThWrapClasses : numericThNoDividerClasses}>
             <span className="inline-flex items-center gap-1">
               # Described Species
-              <DescribedSourceInfoIcon describedSource={describedSource} setDescribedSource={setDescribedSource} />
+              <DescribedSourceInfoIcon describedSource={describedSource} setDescribedSource={setDescribedSource}
+                onViewTable1a={!layoutMode && !fullTable && selectedTaxa.size === 0 ? () => onLayoutModeChange("table1a") : undefined} />
             </span>
           </th>
         )}
@@ -2597,9 +2562,8 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
             : realmMode ? "Open a realm's taxa or a taxon's groups with its chevron; click a realm or taxon to view its species."
             : "Click a taxon to explore its species, or open its groups with the chevron. Cmd/Ctrl+click to multi-select."}
         </span>
-        {/* Table 1a has no way in from here (the chevron in the Taxon heading
-            opens every taxon's groups instead). A link to ?layout=table1a
-            still shows it, with this way back. */}
+        {/* The way into Table 1a is where it is cited: the "# Described
+            Species" heading's info (DescribedSourceInfoIcon). This is the way back. */}
         {table1aMode && !fullTable && (
           <button type="button" onClick={() => onLayoutModeChange(null)}
             className="text-sm text-zinc-400 dark:text-zinc-500 underline decoration-dotted underline-offset-2 hover:text-zinc-700 dark:hover:text-zinc-300">

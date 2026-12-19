@@ -4,8 +4,8 @@ import type { LayoutMode } from "@/hooks/useFilterParams";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 
 // Table 1a is not a tab: it is the Taxa table's groups one level down, in IUCN's
-// arrangement, reached only by a link to ?layout=table1a (the Taxa table has
-// an "expand all" of its own groups instead, see TaxaSummary).
+// arrangement, reached from the "# Described Species" heading's info, where
+// Table 1a is cited (DescribedSourceInfoIcon).
 type GroupId = "taxonomic" | Exclude<LayoutMode, null | "table1a">;
 
 const GROUPS: { id: GroupId; label: string; short?: string; title: string }[] = [
