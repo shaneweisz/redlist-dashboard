@@ -162,6 +162,17 @@ change: a name is not enough. Plants have homonyms, one name published by
 different authors for different plants, and WCVP holds every use of a name
 with its status and the accepted name it leads to.
 
+The first link follows Kew's own recipe for matching Red List names to WCVP
+(rWCVP, "Matching names to WCVP":
+https://matildabrown.github.io/rWCVP/articles/redlist-name-matching.html):
+authors first, then Accepted before Synonym, and an assessment keeps a
+synonym's species only when the synonym is homotypic. Where it differs, it
+is to run without a manual step: authors are compared by who they are, not
+as identical strings; a name whose candidates the authors don't settle
+matches no one, where the recipe lets status pick; and spelling is by the
+codes' rules (`link/name-rules.ts`), where the recipe matches fuzzily and
+checks by eye.
+
 1.  **Red List → WCVP decides Awaiting** (`link/lists/wcvp-match.ts`). The
     candidates are WCVP's species-rank records with the assessment's name,
     but its Misapplied ones (a record of someone's wrong use: the Red List's
