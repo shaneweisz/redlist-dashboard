@@ -753,11 +753,11 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
   // Only in the taxon view (useFilterParams' scopeAppliesTo).
   const scopeSelect = onAssessmentScopeChange && scopeAppliesTo(layoutMode ?? null) ? (
     <span className="inline-flex items-center gap-2">
-      <span className="shrink-0 text-sm font-medium text-zinc-600 dark:text-zinc-300">Scope</span>
+      <span className="shrink-0 text-sm font-medium text-zinc-600 dark:text-zinc-300">Assessment scope</span>
       <select
         value={assessmentScope ?? ""}
         onChange={(e) => onAssessmentScopeChange(e.target.value || null)}
-        aria-label="Scope"
+        aria-label="Assessment scope"
         title="Global Red List assessments, or one region's (assessed under IUCN's regional guidelines)"
         // Fixed to fit the longest region name, so the picker doesn't widen when
         // the regions arrive after it is drawn.
@@ -1773,6 +1773,7 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
           className={`transition-colors ${
             isSelected ? "bg-zinc-100 dark:bg-zinc-800" : ""
           } ${taxon.available ? "hover:bg-zinc-50 dark:hover:bg-zinc-800/50 cursor-pointer" : "opacity-50 cursor-not-allowed"}`}
+          title={taxon.available ? "Click to explore its species; Cmd/Ctrl+click to select several" : undefined}
           onMouseEnter={() => { if (taxon.available) onHoverTaxon?.(taxon.id); }}
           onMouseLeave={() => onHoverTaxon?.(null)}
           onClick={(e) => {
@@ -2551,17 +2552,17 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
         hold the previous country's data). */}
     {perTaxa.length > 0 && selectedTaxa.size === 0 && (
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 mt-1.5">
-        {/* The hint, and from Table 1a the way back to the Taxa table after it. */}
+        {/* What the table is showing, and from Table 1a the way back to the Taxa table. */}
         <span className="flex flex-wrap items-baseline gap-x-3 pl-3 md:pl-4">
-        <span className="hidden sm:inline text-sm text-zinc-400 dark:text-zinc-500">
-          {countryMode ? "Click a country or ocean area to view its species, Cmd/Ctrl+click to multi-select."
-            : sscMode ? (groupFilterActive
-              ? `${shownGroupCount.toLocaleString()} of ${totalGroupCount.toLocaleString()} groups match “${groupFilter.trim()}”; click a group to view its species.`
-              : "Open a taxon's groups with its chevron; click a group to view its species.")
-            : table1aMode ? "Grouped as IUCN Red List Table 1a: click a group to view its species."
-            : realmMode ? "Open a realm's taxa or a taxon's groups with its chevron; click a realm or taxon to view its species."
-            : "Click a taxon to explore its species, or open its groups with the chevron. Cmd/Ctrl+click to multi-select."}
-        </span>
+        {/* No usage hints: the rows show they can be clicked and opened, and
+            the one thing they don't (multi-select) is in each row's tooltip.
+            What is left says what the table is showing. */}
+        {(table1aMode || (sscMode && groupFilterActive)) && (
+          <span className="hidden sm:inline text-sm text-zinc-400 dark:text-zinc-500">
+            {table1aMode ? "Grouped as IUCN Red List Table 1a."
+              : `${shownGroupCount.toLocaleString()} of ${totalGroupCount.toLocaleString()} groups match “${groupFilter.trim()}”.`}
+          </span>
+        )}
         {/* The way into Table 1a is where it is cited: the "# Described
             Species" heading's info (DescribedSourceInfoIcon). This is the way back. */}
         {table1aMode && !fullTable && (
