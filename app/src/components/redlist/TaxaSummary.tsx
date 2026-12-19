@@ -293,13 +293,14 @@ export const REALM_PERCENT_NOTE =
   "and for land molluscs and crustaceans, " +
   "so only those rows have a %; elsewhere it would count too few species.";
 
-// A row with assessed species and none described: assessments the list the
-// described species come from holds no species for (a subspecies there, a
-// doubtful name, or absent), which stay in the Red List's group (the 20 left
-// in Dipsadidae). A dash, not a 0 that reads as a count.
+// A row with assessed species and none described: the list the described
+// species come from has none under this name. It holds them under another (a
+// genus row is the Red List name's: Maxomys, in MDD Crunomys), under no name
+// at this rank (CoL gives most Stylommatophora no order), or not as species
+// (the 20 left in Dipsadidae). A dash, not a 0 that reads as a count.
 const NONE_DESCRIBED_NOTE =
-  "The Red List places these species in this group. The list the described species come from holds none of them as a species, " +
-  "so they are filed by the Red List. A species' Taxonomy tab says how the list holds it.";
+  "The Red List places these species in this group. The list the described species come from has none under this name: " +
+  "it holds them under another name, or not as species. A species' Taxonomy tab says which.";
 const describedCount = (described: number, assessed: number) =>
   described === 0 && assessed > 0
     ? <HoverNote note={NONE_DESCRIBED_NOTE}><span className="text-zinc-400 cursor-help">—</span></HoverNote>

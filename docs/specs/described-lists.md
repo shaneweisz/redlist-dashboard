@@ -534,7 +534,12 @@ described species it counts.
     class, order and family throughout. A third of a region's species have
     no global assessment to take the list's filing from (Europe: 8,584 of
     22,256), so following it would file one region's species two ways; and
-    a region shows no described counts for the filing to agree with.
+    a region shows no described counts for the filing to agree with. The
+    cost: a node can hold other species under a region than under Global,
+    and switching scope keeps the node. Scombriformes, an order of CoL's,
+    lists 0 species in Europe, whose 49 are under the Red List's
+    Perciformes; in Europe 533 species differ from their global row by
+    order and 386 by family.
 
 **What reads the new columns.** Everything that files or filters assessed
 species by class, order or family, with no change of its own, since they

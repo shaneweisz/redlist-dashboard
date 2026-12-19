@@ -81,8 +81,8 @@ export function RemitPanel({ nodeId, name, breakdown, row }: { nodeId: string; n
             className={`min-w-0 truncate text-left text-zinc-800 dark:text-zinc-200 ${rank === "genus" ? "italic" : ""}`}>{label}</button>
         ) : <span className="min-w-0 truncate">{label}</span>}
         {b.count === 0 && b.trueAssessed > 0 ? (
-          // Assessments the group's described list holds no species for: filed by the Red List.
-          <span className={`${NUM} text-zinc-400`} title={`The Red List files these species under ${label}; the list they are described by holds none of them as a species.`}>–</span>
+          // The group's described list has no species under this name: filed by the Red List's.
+          <span className={`${NUM} text-zinc-400`} title={`The Red List files these species under ${label}; the list they are described by has none under this name: it holds them under another, or not as species.`}>–</span>
         ) : <span className={`${NUM} text-zinc-800 dark:text-zinc-200`}>{b.count.toLocaleString()}</span>}
         {b.name && b.trueAssessed > 0
           ? <button type="button" onClick={() => pick(b.name, "reassessments")} className={COUNT}>{b.trueAssessed.toLocaleString()}</button>

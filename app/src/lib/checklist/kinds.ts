@@ -53,7 +53,7 @@ const isSnake = inFamilies(...SNAKE_FAMILIES);
 const isCetacean = inFamilies(...CETACEAN_FAMILIES);
 const LICHEN_ORDERS = [
   "acarosporales", "arthoniales", "baeomycetales", "caliciales", "candelariales", "graphidales", "gyalectales",
-  "lecanorales", "lecideales", "lichinales", "peltigerales", "pertusariales", "pyrenulales", "rhizocarpales",
+  "lecanorales", "lecideales", "lichinales", "ostropales", "peltigerales", "pertusariales", "pyrenulales", "rhizocarpales",
   "teloschistales", "trypetheliales", "umbilicariales", "verrucariales",
 ];
 
