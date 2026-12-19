@@ -65,6 +65,7 @@ import { output, parquet } from "../paths";
 import { readSeed } from "../seeds/seeds";
 import { lit, openDuckDB, rows } from "../sql";
 import { buildMdd, type MddSummary } from "./lists/mdd";
+import { buildColAcc, inList } from "./lists/shared";
 import { type ChecklistNames } from "./select-inputs";
 import { buildRedlist } from "./lists/redlist";
 import { buildWcvp, type WcvpSummary } from "./lists/wcvp";
@@ -99,7 +100,6 @@ function pinOf(l: DescribedList): string {
 }
 
 const groupsOf = (kind: string) => Object.entries(DESCRIBED_LISTS).filter(([, l]) => l.kind === kind).map(([g]) => g);
-const inList = (groups: string[]) => groups.length ? groups.map(lit).join(", ") : "NULL";
 
 export async function buildListSpecies(
   inputs: { mdd: MddInputs | null; wcvp?: WcvpInputs | null; checklist?: ChecklistNames | null; assessments: string; taxa: string; link: string },
@@ -126,12 +126,7 @@ export async function buildListSpecies(
     FROM ${parquet(inputs.assessments)} a
     LEFT JOIN ${parquet(inputs.link)} l ON l.sis_taxon_id = a.sis_taxon_id AND l.role = 'primary'
     WHERE a.is_latest AND a.taxon_group IN (${inList(listGroups)})`);
-  // CoL's accepted species of those groups, by name; a name two of them hold is no one's.
-  await conn.run(`CREATE TEMP TABLE col_acc AS
-    SELECT scientific_name AS name, taxon_group, any_value(col_id) AS col_id
-    FROM ${parquet(inputs.taxa)} WHERE rank = 'species' AND status IN ('accepted', 'provisionally accepted')
-      AND taxon_group IN (${inList(listGroups)})
-    GROUP BY 1, 2 HAVING count(*) = 1`);
+  await buildColAcc(conn, inputs.taxa, listGroups);
 
   const summary: ListSpeciesSummary = { mdd: null, redlist: {} };
   const unions: string[] = [];

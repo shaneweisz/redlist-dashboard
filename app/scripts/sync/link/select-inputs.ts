@@ -180,9 +180,10 @@ export async function loadInputs(t = tables(), conn?: DuckDBConnection, checklis
 
 /** Every species' selection, from the build in `buildDir`. */
 export async function selectAll(buildDir = BUILD_DIR): Promise<{ selections: Selection[]; inputs: Inputs }> {
-  // The checklists the sync's link read: BirdLife's, and WCVP's names as the link stage wrote them.
+  // The checklists the sync's link read: BirdLife's, and MDD's and WCVP's names as the link stage wrote them.
   const t = tables(buildDir);
-  const inputs = await loadInputs(t, undefined, [await ensureBirdlifeInputs(), fs.existsSync(t.wcvpChecklist) ? { name: "WCVP", names: t.wcvpChecklist } : null]);
+  const inputs = await loadInputs(t, undefined, [await ensureBirdlifeInputs(),
+    fs.existsSync(t.mddChecklist) ? { name: "MDD", names: t.mddChecklist } : null, fs.existsSync(t.wcvpChecklist) ? { name: "WCVP", names: t.wcvpChecklist } : null]);
   return { selections: selectEvery(inputs.species, inputs.release), inputs };
 }
 
