@@ -57,6 +57,7 @@ import { buildRegionalAssessed } from "./precomputed/regional-assessed";
 import { askMatcher } from "./link/matches";
 import { buildLink } from "./link/assessment-link";
 import { buildListSpecies, describedListsMismatch } from "./link/list-species";
+import { writeMddChecklist } from "./link/lists/mdd";
 import { writeWcvpChecklist } from "./link/lists/wcvp";
 import { ensureMddInputs } from "./inputs/mdd";
 import { ensureWcvpInputs } from "./inputs/wcvp";
@@ -198,12 +199,16 @@ export async function sync(opts: { from?: Stage; skipCompare?: boolean; baseline
     done = step("2 link");
     const asked = await askMatcher({ assessments: T.assessments, matcher }, T.matches);
     console.log(`   ${asked.asked.toLocaleString()} names asked, ${asked.cached.toLocaleString()} from cache (matching-ws ${matcher.version}, XR ${matcher.datasetKey})`);
-    // The CoL species WCVP files under each assessed plant, as checklist names, so the link counts them for it.
+    // The CoL species a list files under each assessed species, as checklist names, so the link counts them for it.
+    const mddGroups = Object.entries(DESCRIBED_LISTS).filter(([, l]) => l.kind === "mdd").map(([g]) => g);
+    const mddNames = mdd && mddGroups.length
+      ? { name: "MDD", names: T.mddChecklist, n: await writeMddChecklist(mdd, mddGroups, { assessments: T.assessments, taxa: T.taxa }, T.mddChecklist) } : null;
+    if (mddNames) console.log(`   MDD files ${mddNames.n.toLocaleString()} other CoL species under an assessed mammal`);
     const wcvpGroups = Object.entries(DESCRIBED_LISTS).filter(([, l]) => l.kind === "wcvp").map(([g]) => g);
     const wcvpNames = wcvp && wcvpGroups.length
       ? { name: "WCVP", names: T.wcvpChecklist, n: await writeWcvpChecklist(wcvp, wcvpGroups, { assessments: T.assessments, taxa: T.taxa }, T.wcvpChecklist) } : null;
     if (wcvpNames) console.log(`   WCVP files ${wcvpNames.n.toLocaleString()} other CoL species under an assessed plant`);
-    await buildLink({ taxa: T.taxa, assessments: T.assessments, matches: T.matches, occurrences: T.occurrences, checklists: [birdlife, wcvpNames] }, { link: T.link });
+    await buildLink({ taxa: T.taxa, assessments: T.assessments, matches: T.matches, occurrences: T.occurrences, checklists: [birdlife, mddNames, wcvpNames] }, { link: T.link });
     // The groups whose described list isn't CoL's: their species, matched to the
     // Red List directly and to CoL for GBIF records (docs/specs/described-lists.md).
     const lists = await buildListSpecies({ mdd, wcvp, checklist: birdlife, assessments: T.assessments, taxa: T.taxa, link: T.link },

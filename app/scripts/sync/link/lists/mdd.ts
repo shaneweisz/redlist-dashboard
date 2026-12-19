@@ -26,6 +26,14 @@
  *     as split into it, it keeps that species (the group's record totals leave
  *     its records out).
  *
+ *   - The other CoL species MDD files under a species (a CoL species whose
+ *     name MDD holds as a synonym of one species: Arvicola scherman, in MDD
+ *     A. amphibius) count for it, as WCVP's do (docs/specs/described-lists.md,
+ *     "The other CoL species of a list's species"): an awaiting species' as
+ *     also_col_ids, an assessed species' through the link (writeMddChecklist).
+ *     By name alone, as every MDD step is: mammals have no homonyms to tell
+ *     apart, and MDD's synonym rows cite who used a name, not who published it.
+ *
  * Checks: the release's species count; every MDD species has a name; none awaits a first assessment under
  * an assessed species' name or its spelling; the assessments no MDD species
  * matches are counted and written for review, with the MDD species whose CoL
@@ -38,10 +46,10 @@ import fs from "node:fs";
 import path from "node:path";
 import type { DuckDBConnection } from "@duckdb/node-api";
 import type { MddInputs } from "../../inputs/mdd";
-import { parquet } from "../../paths";
+import { output, parquet } from "../../paths";
 import { orthographicKey } from "../name-rules";
-import { lit, rows, writeTable } from "../../sql";
-import { buildCountedWhole, inList, matchListToCol } from "./shared";
+import { lit, openDuckDB, rows, writeTable } from "../../sql";
+import { buildColAcc, buildCountedWhole, inList, matchListToCol } from "./shared";
 
 export interface MddSummary {
   species: number; described: number; assessed: number; withCol: number; byRedlistMatch: Record<string, number>;
@@ -61,19 +69,14 @@ export function authorKey(authorship: string | null | undefined): string | null 
   return year && surname ? `${surname.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()} ${year}` : null;
 }
 
+const na = (c: string) => `nullif(nullif(trim(${c}), 'NA'), '')`;
+
 /**
- * MDD's rows for each output, for the groups whose list it is: their SELECTs
- * over temp tables this makes, and its summary. Writes its review file.
- * `excluded`: the seed's domestic and human names, as SQL literals.
+ * Red List → MDD: MDD's species (mdd), the names it files under each
+ * (mdd_names), every name's spelling keys (name_keys) and the match (rl_mdd:
+ * sis, mdd_id, how). Reads the temp tables rl and col_acc.
  */
-export async function buildMdd(
-  conn: DuckDBConnection, mdd: MddInputs, groups: string[],
-  files: { taxa: string; link: string; review: string }, excluded: string,
-): Promise<{ species: string[]; matches: string[]; synonyms: string[]; summary: MddSummary; /** For the sync's log. */ line: string }> {
-  const species: string[] = [];
-  const matches: string[] = [];
-  const synonyms: string[] = [];
-  const na = (c: string) => `nullif(nullif(trim(${c}), 'NA'), '')`;
+async function matchRedList(conn: DuckDBConnection, mdd: MddInputs, groups: string[], taxa: string): Promise<string> {
   await conn.run(`CREATE TEMP TABLE mdd AS
     SELECT id AS mdd_id, replace(sciName, '_', ' ') AS name,
            CASE WHEN ${na("authoritySpeciesAuthor")} IS NULL THEN NULL
@@ -107,7 +110,7 @@ export async function buildMdd(
   // And the same species under another genus: its epithet's key with its first author and year (authorKey).
   const names = await rows<{ name: string; authorship: string | null }>(conn,
     `SELECT name, authorship FROM mdd UNION SELECT name, authority FROM rl UNION SELECT name, NULL FROM mdd_names
-     UNION SELECT c.name, t.authorship FROM col_acc c JOIN ${parquet(files.taxa)} t USING (col_id)`);
+     UNION SELECT c.name, t.authorship FROM col_acc c JOIN ${parquet(taxa)} t USING (col_id)`);
   await writeTable(conn, "name_keys", { name: "VARCHAR", key: "VARCHAR", genus_free: "VARCHAR" },
     names.map((r) => {
       const key = orthographicKey(r.name);
@@ -145,6 +148,53 @@ export async function buildMdd(
       WHERE r.sis NOT IN (SELECT sis FROM s1 UNION ALL SELECT sis FROM s1b UNION ALL SELECT sis FROM s2 UNION ALL SELECT sis FROM s3 UNION ALL SELECT sis FROM s3b)
       GROUP BY r.sis HAVING count(DISTINCT m.mdd_id) = 1)
     SELECT * FROM s1 UNION ALL SELECT * FROM s1b UNION ALL SELECT * FROM s2 UNION ALL SELECT * FROM s3 UNION ALL SELECT * FROM s3b UNION ALL SELECT * FROM s4`);
+  // The CoL species MDD files under a species: its name a synonym of one MDD species, and no MDD species' own.
+  // Only a species CoL's curated release accepts, one the dashboard would list were the group CoL's: the
+  // extended release's other names (old combinations it holds provisionally) are no split of CoL's.
+  await conn.run(`CREATE TEMP TABLE mdd_filed AS
+    SELECT min(n.mdd_id) AS mdd_id, c.col_id, c.name
+    FROM mdd_names n JOIN col_acc c ON c.name = n.name AND c.taxon_group IN (${inList(groups)})
+    JOIN ${parquet(taxa)} t ON t.col_id = c.col_id AND t.status = 'accepted' AND t.in_base AND NOT t.demoted AND t.extinct IS NOT TRUE AND t.ne_excluded IS NULL
+    WHERE n.name NOT IN (SELECT name FROM mdd)
+    GROUP BY c.col_id, c.name HAVING count(DISTINCT n.mdd_id) = 1`);
+  return rlMdd;
+}
+
+/**
+ * For the Red List → CoL link, before it is built: the CoL species MDD files
+ * under each assessed species, as a checklist's names (sis_taxon_id, name,
+ * kind, family; link/select-inputs.ts), so their GBIF records count for its
+ * assessment (docs/specs/matching.md, "A checklist name"). Only a species one
+ * assessment matches: of a lump's several, none is picked.
+ */
+export async function writeMddChecklist(mdd: MddInputs, groups: string[], files: { assessments: string; taxa: string }, out: string): Promise<number> {
+  const conn = await openDuckDB();
+  await conn.run(`CREATE TEMP TABLE rl AS
+    SELECT sis_taxon_id AS sis, scientific_name AS name, category, taxon_group, authority, lower(family) AS family, synonyms
+    FROM ${parquet(files.assessments)} WHERE is_latest AND taxon_group IN (${inList(groups)})`);
+  await buildColAcc(conn, files.taxa, groups);
+  await matchRedList(conn, mdd, groups, files.taxa);
+  const lines = (await rows<{ sis: number; name: string }>(conn, `SELECT x.sis::INTEGER AS sis, f.name
+    FROM mdd_filed f JOIN (SELECT mdd_id, min(sis) AS sis FROM rl_mdd GROUP BY 1 HAVING count(*) = 1) x USING (mdd_id) ORDER BY 1, 2`))
+    .map((r) => `${r.sis}\t${r.name}\tsynonym\t`);
+  fs.mkdirSync(path.dirname(output(out)), { recursive: true });
+  fs.writeFileSync(output(out), "sis_taxon_id\tname\tkind\tfamily\n" + lines.join("\n") + (lines.length ? "\n" : ""));
+  return lines.length;
+}
+
+/**
+ * MDD's rows for each output, for the groups whose list it is: their SELECTs
+ * over temp tables this makes, and its summary. Writes its review file.
+ * `excluded`: the seed's domestic and human names, as SQL literals.
+ */
+export async function buildMdd(
+  conn: DuckDBConnection, mdd: MddInputs, groups: string[],
+  files: { taxa: string; link: string; review: string }, excluded: string,
+): Promise<{ species: string[]; matches: string[]; synonyms: string[]; summary: MddSummary; /** For the sync's log. */ line: string }> {
+  const species: string[] = [];
+  const matches: string[] = [];
+  const synonyms: string[] = [];
+  const rlMdd = await matchRedList(conn, mdd, groups, files.taxa);
   // One assessment for each MDD species, for its CoL match's "red list match"
   // step below: where MDD lumps several, the one matched most directly (same
   // name, spelling variant, the same epithet), then the lowest SIS id. Only
@@ -170,6 +220,11 @@ export async function buildMdd(
   ];
   await matchListToCol(conn, "mdd_col", colSteps);
   await buildCountedWhole(conn, files.link);
+  // The other CoL species MDD files under a species: their GBIF records are its too (an awaiting species': see mdd_rows).
+  // Not one an assessment counts whole: its records and its names are that assessment's.
+  await conn.run(`CREATE TEMP TABLE mdd_also AS
+    SELECT mdd_id, col_id FROM mdd_filed WHERE col_id NOT IN (SELECT col_id FROM mdd_col WHERE col_id IS NOT NULL)
+      AND col_id NOT IN (SELECT col_id FROM counted_whole)`);
   // MDD's synonyms as names, with where MDD places each today: for list_note.
   await conn.run(`CREATE TEMP TABLE mdd_syn AS
     SELECT replace(MDD_species, '_', ' ') AS sp, MDD_validity AS validity, MDD_genus AS genus, ${na("MDD_subspecificEpithet")} AS ssp,
@@ -193,9 +248,12 @@ export async function buildMdd(
            'animalia' AS kingdom, 'chordata' AS phylum, 'mammalia' AS class_name, m.order_name, m.family, m.genus,
            m.extinct, t.systems, ${lit(groups[0])} AS taxon_group,
            NOT m.domestic AND lower(m.name) NOT IN (${excluded}) AS described,
-           m.notes
+           m.notes,
+           -- Only for a species awaiting assessment with a CoL species of its own: an assessed one's records are the link's.
+           CASE WHEN m.n_assessments = 0 AND m.col_id IS NOT NULL THEN x.ids END AS also_col_ids
     FROM r m
-    LEFT JOIN ${parquet(files.taxa)} t ON t.col_id = m.col_id`);
+    LEFT JOIN ${parquet(files.taxa)} t ON t.col_id = m.col_id
+    LEFT JOIN (SELECT mdd_id, string_agg(col_id, ';' ORDER BY col_id) AS ids FROM mdd_also GROUP BY 1) x USING (mdd_id)`);
   // An assessed species must never await a first assessment: no unassessed MDD
   // species may carry an assessment's own name, or its spelling.
   const leaked = await rows<{ name: string }>(conn, `SELECT m.scientific_name AS name FROM mdd_rows m

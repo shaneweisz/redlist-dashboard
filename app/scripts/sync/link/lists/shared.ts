@@ -5,6 +5,15 @@ import { lit } from "../../sql";
 
 export const inList = (groups: string[]) => groups.length ? groups.map(lit).join(", ") : "NULL";
 
+/** col_acc: CoL's accepted species of the groups, by name; a name two of them hold is no one's. */
+export async function buildColAcc(conn: DuckDBConnection, taxa: string, groups: string[]): Promise<void> {
+  await conn.run(`CREATE TEMP TABLE col_acc AS
+    SELECT scientific_name AS name, taxon_group, any_value(col_id) AS col_id
+    FROM ${parquet(taxa)} WHERE rank = 'species' AND status IN ('accepted', 'provisionally accepted')
+      AND taxon_group IN (${inList(groups)})
+    GROUP BY 1, 2 HAVING count(*) = 1`);
+}
+
 /**
  * A list's species → CoL, step by step, into `table` (id, col_id, how), for
  * GBIF records only: each step for the species no earlier step matched, each

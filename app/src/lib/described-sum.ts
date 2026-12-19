@@ -51,7 +51,7 @@ export const DESCRIBED_TERMS = [
 
 /** The term after "− assessments lumped": the species they make, once each. A count, not rows: no key. */
 export const DESCRIBED_LUMP_SPECIES = {
-  sign: "+", label: (list: string) => `the ${list} species they make`,
+  sign: "+", label: (list: string) => `the species they make in ${list}`,
   hint: (lumped: number, species: number) => `The ${lumped.toLocaleString()} assessments lumped above are ${species.toLocaleString()} species in the list, each counted once. Not a list of its own: each species is its assessments, listed above.`,
 };
 

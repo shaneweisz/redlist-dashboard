@@ -8,6 +8,7 @@ import * as os from "os";
 import * as path from "path";
 import { DuckDBInstance } from "@duckdb/node-api";
 import { authorKey, buildListSpecies, type ListSpeciesSummary } from "../sync/link/list-species";
+import { writeMddChecklist } from "../sync/link/lists/mdd";
 
 let tmp: string;
 let summary: ListSpeciesSummary;
@@ -72,6 +73,9 @@ beforeAll(async () => {
       ["Marmosops_incertae_sedis", "Marmosops", "incertae_sedis", "NA", "Marmosops impavidus", "nomen_dubium", "NA", "NA", "NA"],
       // A lump: MDD files an assessed species under another's, spelt otherwise.
       ["Sorexa_monticolus", "Sorexa", "neomexicanus", "NA", "Sorexa neomexicanus", "synonym", "NA", "NA", "NA"],
+      // CoL holds a synonym of a species awaiting assessment as a species of its own.
+      ["Mus_unseen", "Oldmus", "hidden", "NA", "Oldmus hidden", "synonym", "NA", "NA", "NA"],
+      ["Mus_unseen", "Oldmus", "extended", "NA", "Oldmus extended", "synonym", "NA", "NA", "NA"],
       // A population CoL holds as a species of its own.
       ["Tragus_imberbis", "Ammelus", "australis", "NA", "Ammelus australis", "synonym", "NA", "NA", "NA"],
     ]));
@@ -106,11 +110,13 @@ beforeAll(async () => {
     ) t(sis, name, cat, grp, auth, cls, syn)`, "assessments.parquet");
   await copy(`SELECT col_id, name AS scientific_name, 'species' AS rank, 'accepted' AS status, grp AS taxon_group,
       NULL::VARCHAR AS authorship, NULL::INTEGER AS described_year, NULL::VARCHAR AS systems,
-      CASE WHEN col_id = 'C26' THEN 'soricidae' END AS family
+      CASE WHEN col_id = 'C26' THEN 'soricidae' END AS family,
+      -- In CoL's curated release, but one name the extended release alone holds.
+      col_id <> 'C31' AS in_base, false AS demoted, NULL::BOOLEAN AS extinct, NULL::VARCHAR AS ne_excluded
     FROM (VALUES ('C1', 'Panthera leo', 'mammals'), ('C6', 'Ailurus fulgens', 'mammals'), ('C7', 'Ailurus styani', 'mammals'),
       ('C11', 'Mus unseen', 'mammals'), ('C12', 'Mus darwini', 'mammals'), ('C13', 'Mus beta', 'mammals'), ('B9', 'Strix aluco', 'birds'),
       ('C19', 'Ammelus imberbis', 'mammals'), ('C20', 'Ammelus australis', 'mammals'),
-      ('C23', 'Nanga grantii', 'mammals'), ('C24', 'Nanga notata', 'mammals'), ('C26', 'Cryptos obscurus', 'mammals')) t(col_id, name, grp)`, "taxa.parquet");
+      ('C23', 'Nanga grantii', 'mammals'), ('C24', 'Nanga notata', 'mammals'), ('C30', 'Oldmus hidden', 'mammals'), ('C31', 'Oldmus extended', 'mammals'), ('C26', 'Cryptos obscurus', 'mammals')) t(col_id, name, grp)`, "taxa.parquet");
   // Ailurus fulgens' link counts CoL's Ailurus styani whole too ('split into').
   await copy(`SELECT sis::BIGINT AS sis_taxon_id, role, relation, col AS col_species_id FROM (VALUES
       (1, 'primary', 'is', 'C1'), (6, 'primary', 'is', 'C6'), (6, 'secondary', 'split into', 'C7'), (9, 'primary', 'is', 'B9'),
@@ -215,6 +221,23 @@ describe("MDD → CoL", () => {
   it("keeps the CoL species of an unassessed one no assessment counts", () => {
     expect(rows.get("Mus unseen")).toMatchObject({ row_key: "col-C11", col_id: "C11", described: true });
     expect(claimed("Mus unseen")).toBe(false);
+  });
+
+  it("names the other CoL species MDD files under a species awaiting assessment; none for an assessed species, or for its own CoL species", () => {
+    // Not Oldmus extended (C31): only CoL's extended release holds it.
+    expect(rows.get("Mus unseen")!.also_col_ids).toBe("C30");
+    // Tragus imberbis is assessed: CoL's Ammelus australis reaches it through the link.
+    expect(rows.get("Tragus imberbis")!.also_col_ids).toBeNull();
+    // Mus beta is Mus darwinii's own CoL species.
+    expect(rows.get("Mus darwinii")).toMatchObject({ col_id: "C13", also_col_ids: null });
+  });
+
+  it("gives the link the CoL species MDD files under an assessed species, as checklist names: none under a name two species file", async () => {
+    const file = path.join(tmp, "out", "mdd_checklist_names.tsv");
+    const n = await writeMddChecklist({ version: "test", doi: "x", species: path.join(tmp, "species.csv"), synonyms: path.join(tmp, "synonyms.csv") },
+      ["mammals"], { assessments: path.join(tmp, "assessments.parquet"), taxa: path.join(tmp, "taxa.parquet") }, file);
+    expect(fs.readFileSync(file, "utf8")).toBe("sis_taxon_id\tname\tkind\tfamily\n13\tMus beta\tsynonym\t\n19\tAmmelus australis\tsynonym\t\n");
+    expect(n).toBe(2);
   });
 });
 
