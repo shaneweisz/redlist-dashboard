@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { TAXA_BY_ID } from "@/config/taxa";
-import { findNode } from "@/lib/taxonomy-utils";
+import { findNode, getViewRootForNode } from "@/lib/taxonomy-utils";
 import { dynamicNodeDisplayName } from "@/lib/dynamic-taxon";
 import { breadcrumbPath, placeLabel, type Crumb } from "@/lib/dashboard/breadcrumb";
 import { REALMS } from "@/lib/realms";
@@ -12,6 +12,7 @@ import { REALM_CHIPS, WorldMap } from "@/components/dashboard/parts";
 import { chipSelection } from "@/lib/dashboard/values";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { DashboardTaxaSummary } from "@/components/dashboard/DashboardTaxaSummary";
+import { RealmTable } from "@/components/dashboard/RealmTable";
 
 const crumbLabel = (crumb: Crumb, rowName?: string): string => {
   switch (crumb.kind) {
@@ -37,7 +38,7 @@ const crumbLabel = (crumb: Crumb, rowName?: string): string => {
  */
 export function TaxonBreadcrumb() {
   const {
-    changePlace, changeRealms, countryLandingStats, realmCounts, goToCountries, goToRealms, handleToggleTaxon, isNewAssessments, leavePlace, leaveRealm, placeCountries, placeRealms,
+    assessmentScope, openRealmTaxon, skipClearOnTaxaChangeRef, changePlace, changeRealms, countryLandingStats, realmCounts, goToCountries, goToRealms, handleToggleTaxon, isNewAssessments, leavePlace, leaveRealm, placeCountries, placeRealms,
     returnToLayoutMode, selectedRow, selectedSubgroups, selectedTaxa, toggleSubgroup,
   } = useDashboard();
   const path = useMemo(
@@ -55,6 +56,12 @@ export function TaxonBreadcrumb() {
   // The realm crumb's picker, the same way: other realms for the same taxon.
   const realmOpen = openFor === `realm|${selectionKey}`;
   const anyOpen = open || placeOpen || realmOpen;
+  // In a realm the picker is the Realm view's table: the realms, each opening
+  // into the taxa it has there. Open at the taxon's own realms; which are
+  // open is the picker's own, so opening another changes nothing else.
+  const [realmsOpen, setRealmsOpen] = useState<{ key: string; open: Set<string> } | null>(null);
+  const realmsKey = placeRealms ? [...placeRealms].sort().join(",") : "";
+  const pickerRealms = realmsOpen?.key === realmsKey ? realmsOpen.open : placeRealms ?? new Set<string>();
   const wrapRef = useRef<HTMLDivElement>(null);
   // In a narrow window the crumbs scroll sideways: the current taxon (the
   // last crumb, and the picker's button) stays in view.
@@ -228,7 +235,19 @@ export function TaxonBreadcrumb() {
             For a Specialist Group, the Specialist Groups table instead; the
             taxa table stays mounted, hidden, as it reports the header's counts. */}
         {inSpecialistGroups && <DashboardTaxaSummary fullTable layoutOverride="ssc" onReselect={() => setOpenFor(null)} />}
-        <div hidden={inSpecialistGroups}><DashboardTaxaSummary fullTable onReselect={() => setOpenFor(null)} /></div>
+        {/* In a realm, the Realm view's table (its siblings there), as its rows open there. */}
+        {placeRealms && !inSpecialistGroups && open && (
+          <RealmTable scope={assessmentScope} selected={pickerRealms}
+            onSelectedChange={(next) => setRealmsOpen({ key: realmsKey, open: next })}
+            onOpen={(realm, nodeId) => {
+              setOpenFor(null);
+              const root = nodeId == null ? "all" : getViewRootForNode(nodeId);
+              if (!root) return;
+              skipClearOnTaxaChangeRef.current = true;
+              openRealmTaxon(realm, root, nodeId == null || root === nodeId ? null : nodeId);
+            }} />
+        )}
+        <div hidden={inSpecialistGroups || !!placeRealms}><DashboardTaxaSummary fullTable onReselect={() => setOpenFor(null)} /></div>
       </div>
     </div>
   );
