@@ -291,7 +291,7 @@ export const NE_COUNT_NOTE = `Counted according to the taxonomy of ${COL_RELEASE
  */
 export function neCountNote(taxonGroups: readonly string[], realm = false): string {
   const lists = describedListsFor(taxonGroups, { label: COL_RELEASE_PLAIN, url: COL_RELEASE_URL });
-  const groupNames = (gs: string[]) => gs.map((g) => (TAXON_GROUP_NAMES[g] ?? g).toLowerCase()).join(", ");
+  const groupNames = (gs: string[]) => gs.map((g) => (TAXON_GROUP_NAMES[g] ?? g.replace(/_/g, " ")).toLowerCase()).join(", ");
   const own = lists.filter((l) => l.kind !== "col");
   if (own.length === 0) return realm ? NE_REALM_COUNT_NOTE : NE_COUNT_NOTE;
   if (lists.length === 1) {
