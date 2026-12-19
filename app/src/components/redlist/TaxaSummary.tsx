@@ -154,6 +154,8 @@ export interface SelectedRow {
   id: string; name: string; assessed: number; notEvaluated: number | null;
   /** # Described (species/'s described), outside a realm: what the header's sum explains. */
   described?: number;
+  /** Of the assessed, those needing an update (assessed 10+ years ago). */
+  outdated: number;
   /** A Specialist Group's species by taxon: what the header's Remit panel shows. */
   breakdown?: GroupBreakdown;
   /** The counts are the last place's, the new place's still loading. */
@@ -283,7 +285,7 @@ const expandToggle = (expandable: boolean, expanded: boolean, onToggle?: () => v
 // left to the reader, since a percentage above 100 reads as a bug on sight.
 // Deliberately no direction: IUCN has the newer treatment about as often as CoL
 // does (see col-revision.ts's "differs, never moved").
-const OVER_100_ASSESSED_NOTE =
+export const OVER_100_ASSESSED_NOTE =
   "More species assessed than Catalogue of Life describes here, due to taxonomic mismatches between the Red List and CoL — often splits or lumps accepted by one source but not yet the other.";
 
 // Under a realm, why only some rows have a % (lib/realms.ts's REALM_PERCENT_GROUPS).
@@ -445,9 +447,9 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
     // Under a realm, its Awaiting count is the realm's (where it has one, the
     // rows with a %), which is what that list holds; elsewhere the global one.
     // In countries, a vascular plant group's is its species native there.
-    const toRow = (r: { id: string; name: string; totalAssessed: number; colNe?: number; colDescribed?: number; realmNe?: number; realmDescribed?: number; placeNe?: number;
+    const toRow = (r: { id: string; name: string; totalAssessed: number; outdated: number; colNe?: number; colDescribed?: number; realmNe?: number; realmDescribed?: number; placeNe?: number;
       colBreakdown?: BreakdownEntry[]; colBreakdownRank?: GroupBreakdown["rank"]; colBreakdownRest?: GroupBreakdown["rest"] }) =>
-      ({ id: r.id, name: r.name, assessed: r.totalAssessed,
+      ({ id: r.id, name: r.name, assessed: r.totalAssessed, outdated: r.outdated,
         breakdown: r.colBreakdown?.length && r.colBreakdownRank ? { rank: r.colBreakdownRank, rows: r.colBreakdown, rest: r.colBreakdownRest } : undefined,
         notEvaluated: r.realmDescribed != null ? r.realmNe ?? null : r.placeNe ?? r.colNe ?? null,
         described: r.realmDescribed != null ? undefined : r.colDescribed });
@@ -470,6 +472,7 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
   const selAssessed = selectedRow?.assessed;
   const selNe = selectedRow?.notEvaluated;
   const selDescribed = selectedRow?.described;
+  const selOutdated = selectedRow?.outdated;
   // The summary's own arrays: the same ones from render to render.
   const selBreakdownRows = selectedRow?.breakdown?.rows;
   const selBreakdownRank = selectedRow?.breakdown?.rank;
@@ -480,7 +483,7 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
   useEffect(() => {
     if (!onSelectedRow) return;
     if (!loading && selId !== undefined && selName !== undefined && selAssessed !== undefined) {
-      onSelectedRow({ id: selId, name: selName, assessed: selAssessed, notEvaluated: selNe ?? null, described: selDescribed,
+      onSelectedRow({ id: selId, name: selName, assessed: selAssessed, outdated: selOutdated ?? 0, notEvaluated: selNe ?? null, described: selDescribed,
         breakdown: selBreakdownRows && selBreakdownRank ? { rank: selBreakdownRank, rows: selBreakdownRows, rest: selBreakdownRest } : undefined });
       return;
     }
@@ -491,7 +494,7 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
     onSelectedRow((prev) => (prev && prev.id === selectionId
       ? (prev.pending ? prev : { ...prev, pending: true })
       : null));
-  }, [selId, selName, selAssessed, selNe, selDescribed, selBreakdownRows, selBreakdownRank, selBreakdownRest, onSelectedRow, loading, selectionId]);
+  }, [selId, selName, selAssessed, selOutdated, selNe, selDescribed, selBreakdownRows, selBreakdownRank, selBreakdownRest, onSelectedRow, loading, selectionId]);
   // Refs to avoid stale closures in toggleExpand
   const subgroupDataRef = useRef(rawSubgroupData);
   subgroupDataRef.current = rawSubgroupData;

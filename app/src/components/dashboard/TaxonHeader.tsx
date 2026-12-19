@@ -4,7 +4,9 @@ import React from "react";
 import { parseDynamicNodeId } from "@/lib/dynamic-taxon";
 import TaxaIcon from "@/components/TaxaIcon";
 import PhotoCredit from "@/components/PhotoCredit";
-import { FaInfoCircle } from "react-icons/fa";
+import { FaFlag, FaInfoCircle } from "react-icons/fa";
+import { HoverNote } from "@/components/redlist/HoverNote";
+import { OVER_100_ASSESSED_NOTE, getAssessedBarColor, getOutdatedBarColor } from "@/components/redlist/TaxaSummary";
 import { findNode, isSpecialistGroup } from "@/lib/taxonomy-utils";
 import { placeLabel } from "@/lib/dashboard/breadcrumb";
 import { placeName } from "@/lib/fao-areas";
@@ -159,6 +161,50 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
   const rootId = parseDynamicNodeId(selectedRow.id)?.rootId ?? selectedRow.id;
   const taxonPhoto = resolveTaxonPhoto();
   const sourceUrl = findNode(selectedRow.id)?.sourceUrl;
+  // The taxon's two shares, as its row in the taxa table draws them: how much
+  // of what is described is assessed, and how much of that needs updating.
+  // The first is not a view, so not a card; its label opens how # Described
+  // adds up. Under a region or in a place only the second is the place's own.
+  const pctAssessed = canExplain && described! > 0 ? (selectedRow.assessed / described!) * 100 : null;
+  const pctOutdated = selectedRow.assessed > 0 ? (selectedRow.outdated / selectedRow.assessed) * 100 : null;
+  const track = (percent: number, color: string) => (
+    <span className="h-2 rounded-full bg-zinc-200 dark:bg-zinc-700 overflow-hidden" aria-hidden="true">
+      <span className="block h-full rounded-full" style={{ width: `${Math.min(100, Math.max(0, percent))}%`, backgroundColor: color }} />
+    </span>
+  );
+  const bars = (placement: string) => (canExplain || pctOutdated != null) && (
+    // While another place's counts are on their way the bars keep their room, unseen.
+    <div data-taxon-bars className={`${placement} grid-cols-[minmax(2.5rem,1fr)_auto] items-center gap-x-2 gap-y-1 text-xs text-zinc-600 dark:text-zinc-300 ${selectedRow.pending ? "invisible" : ""}`}>
+      {canExplain && (
+        <>
+          {pctAssessed != null ? track(pctAssessed, getAssessedBarColor(pctAssessed)) : <span />}
+          <span className="inline-flex items-center gap-1 min-w-0">
+            <button type="button" aria-expanded={explainOpen} onClick={() => setExplainOpen((o) => !o)}
+              title={`${explainOpen ? "Hide" : "See"} how the ${described!.toLocaleString()} described species add up`}
+              className={`inline-flex items-center gap-1 -mx-1 px-1 rounded text-left whitespace-nowrap hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 ${explainOpen ? "bg-zinc-100 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100" : ""}`}>
+              <span>
+                {pctAssessed != null && <><span className="font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">{pctAssessed.toFixed(1)}%</span> of </>}
+                <span className="tabular-nums">{described!.toLocaleString()}</span> described
+              </span>
+              <span aria-hidden="true" className={`inline-block text-[9px] transition-transform ${explainOpen ? "rotate-180" : ""}`}>▾</span>
+            </button>
+            {pctAssessed != null && pctAssessed > 100 && (
+              <HoverNote note={OVER_100_ASSESSED_NOTE}><span className="text-amber-500 dark:text-amber-400"><FaFlag size={8} /></span></HoverNote>
+            )}
+          </span>
+        </>
+      )}
+      {pctOutdated != null && (
+        <>
+          {track(pctOutdated, getOutdatedBarColor(pctOutdated))}
+          <span className="whitespace-nowrap" title={`${selectedRow.outdated.toLocaleString()} of the ${selectedRow.assessed.toLocaleString()} assessed species were last assessed 10 or more years ago`}>
+            <span className="font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">{pctOutdated.toFixed(1)}%</span> need updating
+            <span className="tabular-nums text-zinc-400 dark:text-zinc-500"> ({selectedRow.outdated.toLocaleString()})</span>
+          </span>
+        </>
+      )}
+    </div>
+  );
   const rankLine = taxonRank
     ? (selectedRow.name.startsWith(taxonRank.name) ? taxonRank.rank : <>{taxonRank.rank} <i>{taxonRank.name}</i></>)
     : null;
@@ -189,19 +235,6 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
               goes under the name rather than cutting it to "Fung…". */}
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
             <span className="font-semibold text-lg text-zinc-900 dark:text-zinc-100 min-w-0 break-words">{selectedRow.name}</span>
-            {/* # Described, which the two counts add up to: not a view, so a
-                quiet chip by the name rather than a card, whose click opens
-                how it adds up. */}
-            {canExplain && (
-              <button type="button" aria-expanded={explainOpen} onClick={() => setExplainOpen((o) => !o)}
-                title={`${explainOpen ? "Hide" : "See"} how the ${described!.toLocaleString()} described species add up`}
-                className={`shrink-0 inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium rounded-full border transition-colors ${explainOpen
-                  ? "border-zinc-300 bg-zinc-100 text-zinc-900 dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-100"
-                  : "border-zinc-200 text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"}`}>
-                <span className="tabular-nums">{described!.toLocaleString()}</span> described
-                <span aria-hidden="true" className={`inline-block text-[9px] transition-transform ${explainOpen ? "rotate-180" : ""}`}>▾</span>
-              </button>
-            )}
             {remit && (
               <button type="button" aria-expanded={remitOpen} onClick={() => setRemitOpen((o) => !o)}
                 title={`${remitOpen ? "Hide" : "See"} what the group covers, and the species it holds by ${remit.rank}`}
@@ -244,8 +277,12 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
               IUCN page ↗
             </a>
           )}
+          {/* Beside the view cards (a pane with the width) the bars are under the name. */}
+          {row && bars("hidden @[40rem]:grid mt-1.5 w-[21rem] max-w-full")}
         </div>
       </div>
+      {/* In a column, across the card: beside the photo they would have no room. */}
+      {bars(row ? "grid @[40rem]:hidden" : "grid")}
       {toggle}
     </div>
     {/* How # Described adds up from the two counts, each table under its count. */}
