@@ -288,7 +288,7 @@ const BREAKDOWN_RANKS = [
   { rank: "class", field: "classNames", sql: canonicalClassColumnSql("class_name") },
   { rank: "order", field: "orderNames", sql: canonicalOrderColumnSql("order_name") },
   { rank: "family", field: "families", sql: "lower(coalesce(family, ''))" },
-  { rank: "genus", field: "genera", sql: "lower(split_part(trim(scientific_name), ' ', 1))" },
+  { rank: "genus", field: "genera", sql: "coalesce(genus, '')" },
 ] as const;
 /** Does a rank split a node's species, or is nearly all of it one name (the fishes no group holds: 99% Actinopterygii)? Rows largest first. */
 function splits(rows: BreakdownEntry[]): boolean {

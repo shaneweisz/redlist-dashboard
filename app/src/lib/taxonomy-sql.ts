@@ -236,14 +236,12 @@ export function canonicalOrderColumnSql(col: string, sciNameCol?: string): strin
   return `coalesce(lower(CASE ${sciCases} ELSE ${aliasExpr} END), '')`;
 }
 
-/** SQL expression for a row's genus. None of the parquets carries a genus column —
- *  the genus is the first word of the (binomial) scientific name, which is how
- *  taxonomy-utils.ts's matchesFilter derives it on the client too. Shared with
- *  species-duckdb.ts's arbitrary-rank resolver and genus suggestions, so all three
- *  paths agree on what "genus" means without a data rebuild. Not lowercase-safe on
- *  its own: scientific_name is stored as-is (unlike the pre-lowercased
- *  class_name/order_name/family), hence the lower(). */
-export const GENUS_SQL = "lower(split_part(scientific_name, ' ', 1))";
+/** SQL expression for a row's genus: the lists' `genus` column, lower case. On
+ *  species/ and the awaiting list it is the first word of the name. On an assessed
+ *  species it is the genus of the list species it counts (Sorbus aria is filed
+ *  under Aria, where WCVP has it), so a genus row's assessed and described species
+ *  are the same ones; taxonomy-utils.ts's matchesFilter reads the same field. */
+export const GENUS_SQL = "genus";
 
 /**
  * Non-catch-all siblings whose filter names classes or orders "claim" their rows

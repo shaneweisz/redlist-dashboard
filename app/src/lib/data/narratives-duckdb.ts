@@ -254,7 +254,7 @@ function ensureSpeciesFacts(): Promise<void> {
       await conn.run(
         `CREATE TEMP TABLE IF NOT EXISTS narrative_species AS
          SELECT assessment_id, common_name, scientific_name,
-                taxon_group, class_name, order_name, family, specialist_group
+                taxon_group, class_name, order_name, family, genus, specialist_group
          FROM read_parquet(${lit(parquetUri("assessed.parquet"))})
          WHERE assessment_id IS NOT NULL`
       );

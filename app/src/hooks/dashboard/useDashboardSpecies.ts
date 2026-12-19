@@ -120,8 +120,7 @@ export function useDashboardSpecies(input: DashboardFiltersState) {
       // Display-root entries (the 8 taxa) match by taxon_id. Any selected taxon
       // that isn't a taxonomy node — an arbitrary rank like ?taxa=turdidae or
       // ?taxa=panthera — is matched against the species' own class/order/family/genus
-      // (#261). Genus is derived from the leading word of the scientific name, the
-      // same way the server's resolveWhere does it (no genus column exists).
+      // (#261). Genus as the server's resolveWhere has it (genusOfRow).
       const arbitrary = [...selectedTaxa].filter((t) => t !== "all" && !findNode(t)).map((t) => t.toLowerCase());
       // NE rows come from per-group files stamped with their group's display taxon
       // (lib/species-lists), not the requested taxon as the route once stamped them, so

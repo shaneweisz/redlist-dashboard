@@ -25,7 +25,7 @@
  *   - A common name that is itself some rank's scientific name is left out (the
  *     scientific row wins); one shared by several ranks follows the same rule.
  */
-{%- set ranks = [("class_name", "class_name"), ("order_name", "order_name"), ("family", "family"), ("lower(split_part(scientific_name, ' ', 1))", "scientific_name")] %}
+{%- set ranks = [("class_name", "class_name"), ("order_name", "order_name"), ("family", "family"), ("genus", "genus")] %}
 WITH rank_rows AS (
   {%- for rel in [ref('assessed'), ref('ne')] %}
   {%- set outer = loop %}

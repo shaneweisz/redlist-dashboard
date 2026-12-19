@@ -24,7 +24,7 @@ import { rows } from "../sql";
 export async function specialistGroupMismatches(conn: DuckDBConnection, T: Pick<Tables, "assessed" | "species" | "specialistGroupSpecies">): Promise<string[]> {
   await conn.run(`CREATE OR REPLACE TEMP TABLE tm AS SELECT * FROM ${parquet(T.specialistGroupSpecies)}`);
   await conn.run(`CREATE OR REPLACE TEMP TABLE tm_assessed AS
-    SELECT * REPLACE (redlist_class AS class_name, redlist_order AS order_name, redlist_family AS family) FROM ${parquet(T.assessed)}`);
+    SELECT * REPLACE (redlist_class AS class_name, redlist_order AS order_name, redlist_family AS family, lower(split_part(scientific_name, ' ', 1)) AS genus) FROM ${parquet(T.assessed)}`);
   await conn.run(`CREATE OR REPLACE TEMP TABLE tm_species AS SELECT * FROM ${parquet(T.species)}`);
   const out: string[] = [];
   for (const [id, node] of NODE_INDEX) {

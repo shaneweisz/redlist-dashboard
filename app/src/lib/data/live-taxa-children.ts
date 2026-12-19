@@ -51,7 +51,7 @@ export const RANK_COLUMN_SQL: Record<DynamicRank, string> = {
   class: canonicalClassColumnSql("class_name"),
   order: canonicalOrderColumnSql("order_name", "scientific_name"),
   family: "coalesce(lower(family), '')",
-  genus: "coalesce(lower(split_part(scientific_name, ' ', 1)), '')",
+  genus: "coalesce(genus, '')",
 };
 
 // A value can appear in colByValue's GROUP BY (at least one raw CoL row has

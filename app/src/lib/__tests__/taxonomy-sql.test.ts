@@ -101,7 +101,7 @@ describe("filterToSql", () => {
 
   it("derives genus from the first token of scientific_name", () => {
     const sql = filterToSql({ taxonGroups: ["mammals"], genera: ["ursus"] });
-    expect(sql).toContain("coalesce(lower(split_part(scientific_name, ' ', 1)), '') IN ('ursus')");
+    expect(sql).toContain("coalesce(genus, '') IN ('ursus')");
   });
 
   it("always appends the universe-wide COL_EXCLUDE_ALL_NODES exclusion", () => {

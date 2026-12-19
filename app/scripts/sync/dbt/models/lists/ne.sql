@@ -12,7 +12,7 @@
  *   id, col_id, gbif_species_key   the CoL id, three times: the app reads each
  *                                  name in a different place
  *   row_key                        species/'s key for it (col-<col_id>)
- *   scientific_name, common_name, taxon_group, class_name, order_name, family
+ *   scientific_name, common_name, taxon_group, class_name, order_name, family, genus
  *   iucn_category                  'NE'
  *   countries                      GBIF countries of its georeferenced records
  *   gbif_all_records_countries     … of all its records
@@ -90,7 +90,7 @@ match_records AS (
 )
 SELECT s.col_id AS id, s.col_id, s.row_key, s.scientific_name,
        coalesce(inat.name, col.name) AS common_name,
-       s.taxon_group, s.class_name, s.order_name, s.family, 'NE' AS iucn_category,
+       s.taxon_group, s.class_name, s.order_name, s.family, s.genus, 'NE' AS iucn_category,
        c.countries, c.all_records_countries AS gbif_all_records_countries,
        s.col_id AS gbif_species_key,
        rc.georef AS gbif_georeferenced_records_count, rc.all_records AS gbif_all_records_count,

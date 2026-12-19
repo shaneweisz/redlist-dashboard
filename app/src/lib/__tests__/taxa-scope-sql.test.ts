@@ -48,7 +48,7 @@ describe("taxaScopeSql", () => {
     expect(sql).toContain("coalesce(lower(family), '') = 'panthera'");
     // A genus has no column of its own in any of the parquets — it is the first
     // word of the scientific name, as everywhere else in the app.
-    expect(sql).toContain("split_part(scientific_name, ' ', 1)");
+    expect(sql).toContain("coalesce(genus, '') =");
   });
 
   it("escapes a token rather than letting it become SQL", () => {

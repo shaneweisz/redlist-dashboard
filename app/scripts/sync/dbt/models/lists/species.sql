@@ -17,7 +17,9 @@
  *                  synonyms are reached through it. NULL for a list's species
  *                  CoL doesn't hold.
  *   scientific_name, authorship, described_year,
- *   kingdom, phylum, class_name, order_name, family, genus, extinct, in_base,
+ *   kingdom, phylum, class_name, order_name, family, extinct, in_base,
+ *   genus          the first word of its name, lower case: the genus the tree
+ *                  files it in (not the list's parent genus, which some rows lack)
  *   systems        the realms CoL's environment puts it in (taxa), for a
  *                  realm's Not Evaluated count where CoL records nearly every
  *                  species' (lib/realms.ts's REALM_PERCENT_GROUPS)
@@ -98,7 +100,7 @@ list_rows AS (
   FROM {{ source('link', 'list_species') }}
 )
 SELECT u.row_key, u.list, u.list_id, u.col_id, u.scientific_name, u.authorship, u.described_year, u.kingdom, u.phylum, u.class_name, u.order_name,
-       u.family, u.genus, u.extinct, u.in_base, u.source_id, u.systems, u.described,
+       u.family, lower(split_part(u.scientific_name, ' ', 1)) AS genus, u.extinct, u.in_base, u.source_id, u.systems, u.described,
        u.described AND NOT EXISTS (SELECT 1 FROM {{ ref('species_claims') }} c WHERE c.row_key = u.row_key) AS awaiting,
        g.group_id AS specialist_group,
        u.may_be_assessed, u.assessed_here,

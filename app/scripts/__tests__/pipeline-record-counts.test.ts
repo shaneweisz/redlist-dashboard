@@ -166,6 +166,8 @@ describe("GBIF counts in the lists", () => {
     // CoL gives A1 no family: the Red List's stays. Accipiter four counts no CoL species: the Red List's.
     expect([rows["1"].family, rows["1"].redlist_family]).toEqual(["ACCIPITRIDAE", "ACCIPITRIDAE"]);
     expect([rows["3"].family, rows["3"].redlist_family]).toEqual(["ACCIPITRIDAE", "ACCIPITRIDAE"]);
+    // Its genus is the list name's where it counts a list species, else its own name's; an awaiting species' is its name's.
+    expect([rows["1"].genus, rows["3"].genus, ne.N1.genus]).toEqual(["accipiter", "accipiter", "accipiter"]);
     // An order the list names another way is written by the tree's one name for it.
     expect([rows["2"].order_name, rows["2"].redlist_order, rows["2"].class_name, rows["2"].redlist_class]).toEqual(["accipitriformes", "ACCIPITRIFORMES", "AVES", "AVES"]);
   });

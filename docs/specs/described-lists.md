@@ -541,6 +541,20 @@ described species it counts.
     Perciformes; in Europe 533 species differ from their global row by
     order and 386 by family.
 
+**Genus.** The same rule one rank down. Every list file carries a lower-case
+`genus`: on species/ and the awaiting list the first word of the name (not
+the list's parent genus, which 1,773 rows had otherwise and 3,100 lacked);
+on an assessed species the first word of the name of the list species it
+counts, else of its own. So *Sorbus greenii*, which WCVP has as an *Aria*,
+is under Aria, listed by its Red List name; its Taxonomy tab gives the
+list's. *Sorbus aria* itself stays under Sorbus: WCVP has it as a
+heterotypic synonym of *Aria edulis*, which the matching does not follow
+(Matching: WCVP), so it counts no list species. Everything that asks for a
+genus reads the column (`GENUS_SQL`; in the browser `genusOfRow`, the
+species lists carrying `genus` only where it is not the name's). Regional
+assessments, Specialist Group remits and the remit check keep the name's
+genus.
+
 **What reads the new columns.** Everything that files or filters assessed
 species by class, order or family, with no change of its own, since they
 read the same column names: the tree (prebuilt and live), a node's filter
@@ -565,7 +579,11 @@ where it differs.
 unless an assessment that claims no list species is still filed there.
 Its species are under the list's family, and each one's Taxonomy tab names
 the Red List's. Per-family counts of assessed species no longer match the
-Red List website's for those families.
+Red List website's for those families. The same holds for a genus: 787 of
+the Red List's lose all their assessed species, and 600 of those are in no
+list, so they are no longer a row, a search result or a working
+`~genus:` link (Monteverdia keeps one species; its other 83 are under
+Maytenus). Each species is still found by its name.
 
 **No toggle.** One tree: a second classification would double the prebuilt
 tree files and give every family link two meanings.
@@ -582,7 +600,10 @@ and 142 class (copepods to Copepoda, 25 corals to Octocorallia). Family rows wit
 135 → 53 (3,579 species → 188). Rows with more assessed than described: 95
 → 53. Rows whose % assessed is 20 points or more from the list's own: 123
 → 47. Characidae: 200 assessed of 219 described; Cyprinidae 2,756 of
-3,307; Colubridae 1,821 of 2,214. No species changed group, Specialist
+3,307; Colubridae 1,821 of 2,214. By genus, 5,929 species moved: rows with
+assessed species and none described 1,493 → 866, rows with more assessed
+than described 632 → 378; Sorbus 251 assessed of 104 described → 44 of 104,
+Aria 134 of 152, Hedlundia 51 of 60. No species changed group, Specialist
 Group, described role or record count.
 
 ## Adding a list

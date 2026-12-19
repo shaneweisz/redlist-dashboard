@@ -133,6 +133,8 @@ export interface SpeciesMatch extends ListMatchFields, DescribedSumFields {
   redlist_authority?: string | null;
   /** The Red List's family, where the list it is filed by has another (assessed rows; `family` is the list's). */
   redlist_family?: string;
+  /** The genus the tree files it in, where that is not its name's first word. */
+  genus?: string;
   redlist_synonyms?: { name: string; authority: string | null }[];
   /** The latest assessment's taxonomic notes (assessed rows; left out when none). */
   taxonomic_notes?: string;

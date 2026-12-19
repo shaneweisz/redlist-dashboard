@@ -15,6 +15,8 @@
  *                            and the Red List's where the list gives none or it
  *                            counts none (docs/specs/described-lists.md, "The
  *                            tree follows the list")
+ *   genus                    the genus the tree files it in: the first word of the name of the list
+ *                            species it counts, else of its own name; lower case
  *   redlist_class, redlist_order, redlist_family
  *                            the Red List's own
  *   iucn_category, assessment_id, assessment_date, year_published, criteria,
@@ -179,6 +181,8 @@ SELECT latest.sis_taxon_id AS id, latest.scientific_name,
        coalesce(class_alias.name, filed.s.class_name, latest.class_name) AS class_name,
        coalesce(order_alias.name, filed.s.order_name, latest.order_name) AS order_name,
        coalesce(filed.s.family, latest.family) AS family,
+       -- The genus of the list's name for it (Sorbus aria's species is Aria edulis: aria), else of its own.
+       lower(split_part(coalesce(filed.s.scientific_name, latest.scientific_name), ' ', 1)) AS genus,
        latest.class_name AS redlist_class, latest.order_name AS redlist_order, latest.family AS redlist_family,
        latest.category AS iucn_category, latest.assessment_id,
        CAST(latest.assessment_date AS VARCHAR) AS assessment_date, latest.year_published,
