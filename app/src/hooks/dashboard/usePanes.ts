@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { takeSearchArrival } from "@/components/SpeciesSearchBar";
 import { PANES_COLUMN_QUERY, PANES_WIDE_LIST_QUERY } from "@/lib/dashboard/panes";
 import type { DashboardFiltersState } from "@/hooks/dashboard/useDashboardFilters";
 import type { DashboardSpeciesState } from "@/hooks/dashboard/useDashboardSpecies";
@@ -70,6 +71,14 @@ export function usePanes(input: DashboardFiltersState & DashboardSpeciesState) {
       setFoldedByWide(false);
     }
   };
+  // A species picked in the search opens at full width: it is what was asked
+  // for, and the charts and list beside it are of a group that was not. The
+  // rails still name the group, and closing the species comes back to it.
+  // Before paint, so the panes are not seen to fold.
+  useLayoutEffect(() => {
+    if (selectedSpeciesKey == null || !takeSearchArrival(selectedSpeciesKey)) return;
+    setSpeciesWide(true);
+  }, [selectedSpeciesKey]); // eslint-disable-line react-hooks/exhaustive-deps
   /** The charts as one narrow column while no species is open, so the list
    *  can show its wide columns: the reader's choice, kept while species
    *  open and close (beside an open species the charts are a column anyway).
