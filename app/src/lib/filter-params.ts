@@ -525,7 +525,7 @@ export const FILTER_SCHEMA = {
     },
   }),
   assessmentCounts: valueSet("assessmentCounts", { role: "filter", tracked: ["assessment_count", "recorded"] }),
-  systems: valueSet("systems", { role: "filter", keptOnViewSwitch: true, tracked: ["system", "recorded"], allowed: [...REALMS, NO_REALM] }),
+  systems: valueSet("systems", { role: "filter", tracked: ["system", "recorded"], allowed: [...REALMS, NO_REALM] }),
   populationTrends: valueSet("trends", { role: "filter", tracked: ["population_trend", "recorded"] }),
   movementPatterns: valueSet("movement", { role: "filter", tracked: ["movement_pattern", "recorded"] }),
   threats: valueSet("threats", { role: "filter", tracked: ["threat", "recorded"] }),
@@ -572,7 +572,6 @@ export const FILTER_SCHEMA = {
   endemicsOnly: custom<boolean>({
     names: ["endemics"],
     role: "filter",
-    keptOnViewSwitch: true,
     tracked: [{ param: "endemics", event: "endemics_only", values: "recorded" }],
     parse: (p) => p.get("endemics") === "1",
     write: (p, value) => { if (value) p.set("endemics", "1"); },
@@ -824,10 +823,13 @@ export function clearedFilters(): Partial<FilterState> {
 /**
  * What switching between Reassessments and First Assessments keeps of the
  * filters: where the user is (the sub-group and its breakdown row, which the
- * other view lists too); where the species live (countries, endemics, realm:
- * facts of the species that both views have a card for, so Colombia's assessed
- * plants can be set beside those awaiting); and the species the search bar
- * opened (`search`, `species`, `tab`), so a search-bar jump survives the switch.
+ * other view lists too); the countries picked, a fact of the species that
+ * both views' maps show and clear, so Colombia's assessed plants can be set
+ * beside those awaiting (not an ocean area, which only an assessment has: the
+ * switch drops those); and the species the search bar opened (`search`,
+ * `species`, `tab`), so a search-bar jump survives the switch. Endemics and
+ * realm reset: the Awaiting view has no toggle for the first, and a realm
+ * only for some groups.
  */
 export const VIEW_SWITCH_KEEPS: readonly FilterField[] = FIELDS.filter((f) => param(f).keptOnViewSwitch);
 

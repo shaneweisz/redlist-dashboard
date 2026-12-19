@@ -265,11 +265,23 @@ use), and the sync stops on a species it can't place.
 list, its country map, the endemics toggle and search read. GBIF's countries
 would add where it is introduced or cultivated, and differ by record mode; a
 plant WCVP gives no range (872 of 281,151: no distribution, or only doubtful
-or extinct areas) has none. WCVP's areas are TDWG level-3 units; one that
-spans countries (Borneo, New Guinea, the Himalayas, the Leeward Is.) gives
-every country its level-4 units lie in, so a species may list a country it
-is not in, never miss one it is native to (`AREA_COUNTRIES`). Other groups'
-awaiting species keep GBIF's countries.
+or extinct areas) has none. Other groups' awaiting species keep GBIF's
+countries.
+
+WCVP's areas are TDWG level-3 units, not countries. One that spans countries
+(Borneo, New Guinea, Palestine, Malaya, Belgium with Luxembourg, France with
+Monaco and the Channel Is.) gives every country its level-4 units lie in
+(`AREA_COUNTRIES`), so a species may list a country it is not in, and never
+misses one it is native to: every French plant is listed under Monaco, and
+no plant of Israel under Palestine alone. Left out are a country that holds
+only an exclave of an area (Spain for Ceuta and Melilla, Taiwan for Kinmen
+and Matsu), Clipperton and the South China Sea's islands. Every country the
+Red List gives an assessed plant has awaiting plants this way.
+
+Switching between Species Assessed and Awaiting keeps the countries picked
+(not an ocean area, which no awaiting species has); every other filter
+resets, endemics and realm among them: the Awaiting view has no endemics
+toggle, and a realm only for some groups.
 
 **The native-range overlay** reads the match. `link/lists/wcvp.ts` writes
 each accepted taxon's native countries from WCVP's distribution

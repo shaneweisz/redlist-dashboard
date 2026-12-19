@@ -50,24 +50,29 @@ export interface WcvpSummary {
 }
 
 /**
- * TDWG level-3 areas with no usable country in the 2nd edition's table: the
- * single-country gaps (Austria, France, …), four whose code isn't a current
- * ISO one (GRB "UK", and the dissolved CZE, YUG, NLA), and the composites,
- * each with every country its level-4 units lie in (Borneo: Brunei,
- * Indonesia, Malaysia). A composite's species gets all of them: it may be
- * native to fewer, never to one left out, so no native country is missed and
- * no record in one is marked outside the range. Unmapped: Central American
- * Pacific Is. beyond Cocos and Malpelo (Clipperton has no ISO code) and the
+ * TDWG level-3 areas whose country the 2nd edition's table doesn't give, or
+ * gives one of several: the single-country gaps (Haiti, Morocco, …), those
+ * whose code isn't a current ISO one or is another country's (GRB "UK", the
+ * dissolved CZE, YUG, NLA, Sudan before South Sudan, Belarus as "RU", Namibia
+ * as "ZA"), and every area that spans countries, with
+ * each country its level-4 units lie in (Borneo: Brunei, Indonesia, Malaysia;
+ * Palestine: Israel, Jordan, Palestine; Belgium: Belgium, Luxembourg). Such
+ * an area's species gets all of them: it may be native to fewer, never to one
+ * left out, so no native country is missed and no record in one is marked
+ * outside the range.
+ *
+ * Left out: a country that holds only an exclave or islets of an area and
+ * would gain its whole flora (Spain for Morocco's Ceuta and Melilla, Taiwan
+ * for China Southeast's Kinmen and Matsu), Clipperton (no ISO code), and the
  * South China Sea's islands.
  */
 const AREA_COUNTRIES: Record<string, string[]> = {
-  AUT: ["AT"], BGM: ["BE"], FRA: ["FR"], ITA: ["IT"], SPA: ["ES"], UKR: ["UA"],
-  MOR: ["MA"], HAI: ["HT"], IRE: ["IE"], COM: ["KM"], SOL: ["SB"], SAM: ["WS"],
-  MLY: ["MY"], LIN: ["KI"], CHS: ["CN"], AND: ["IN"], SIC: ["IT"], HAW: ["US"],
-  NFL: ["CA"], RUS: ["RU"], PAL: ["PS"], KOR: ["KR", "KP"], LBS: ["LB", "SY"],
-  BLT: ["EE", "LV", "LT"], TCS: ["GE", "AM", "AZ"],
-  GRB: ["GB"], CZE: ["CZ", "SK"], YUG: ["BA", "HR", "ME", "MK", "RS", "SI"],
-  NLA: ["CW", "SX", "BQ"],
+  UKR: ["MD", "UA"], AUT: ["AT", "LI"], BGM: ["BE", "LU"], FRA: ["FR", "GG", "JE", "MC"], ITA: ["IT", "SM", "VA"], SPA: ["AD", "ES", "GI"],
+  SIC: ["IT", "MT"], IRE: ["GB", "IE"], GRB: ["GB", "IM"], FIN: ["AX", "FI"], MOR: ["MA"], HAI: ["HT"], COM: ["KM", "YT"], SOL: ["PG", "SB"], SAM: ["AS", "WS"],
+  MLY: ["MY", "SG"], LIN: ["KI", "UM"], CHS: ["CN", "HK", "MO"], AND: ["IN"], HAW: ["US"], NFL: ["CA", "PM"], RUS: ["RU"],
+  BLR: ["BY"], NAM: ["NA"], MCI: ["TF"],
+  PAL: ["IL", "JO", "PS"], KOR: ["KP", "KR"], LBS: ["LB", "SY"], BLT: ["EE", "LT", "LV"], TCS: ["AM", "AZ", "GE"], SUD: ["SD", "SS"],
+  CZE: ["CZ", "SK"], YUG: ["BA", "HR", "ME", "MK", "RS", "SI", "XK"], NLA: ["BQ", "CW", "SX"],
   BOR: ["BN", "ID", "MY"], NWG: ["ID", "PG"], LSI: ["ID", "TL"], WHM: ["IN", "PK"], EHM: ["BT", "IN"],
   WIN: ["BB", "DM", "GD", "LC", "MQ", "VC"], LEE: ["AG", "AI", "BL", "BQ", "GP", "KN", "MF", "MS", "SX", "VG", "VI"],
   CRL: ["FM", "PW"], MRN: ["GU", "MP"], NFK: ["AU", "NF"], GGI: ["GQ", "ST"], GST: ["AE", "BH", "QA"],

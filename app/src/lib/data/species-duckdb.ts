@@ -170,14 +170,17 @@ const ASSESSED_SELECT = `
 // Whether species/ carries CoL's realms (`systems`, issue #634): a sync from
 // before it doesn't, and then no realm % or realm-scoped Awaiting list is
 // offered. Asked once per process.
-let speciesSystemsPromise: Promise<boolean> | null = null;
-export function speciesHasSystems(): Promise<boolean> {
-  speciesSystemsPromise ??= getConn()
+let speciesColumnsPromise: Promise<Set<string>> | null = null;
+function speciesColumns(): Promise<Set<string>> {
+  speciesColumnsPromise ??= getConn()
     .then((conn) => conn.runAndReadAll(`DESCRIBE SELECT * FROM read_parquet('${parquetUri("species/**/*.parquet")}', hive_partitioning=true)`))
-    .then((r) => r.getRowObjects().some((c) => c.column_name === "systems"))
-    .catch(() => { speciesSystemsPromise = null; return false; });
-  return speciesSystemsPromise;
+    .then((r) => new Set(r.getRowObjects().map((c) => String(c.column_name))))
+    .catch(() => { speciesColumnsPromise = null; return new Set<string>(); });
+  return speciesColumnsPromise;
 }
+export const speciesHasSystems = async (): Promise<boolean> => (await speciesColumns()).has("systems");
+/** species/ of a sync before a column existed: the column as NULL, so the Awaiting list still loads. */
+const speciesCol = async (name: string) => ((await speciesColumns()).has(name) ? name : `NULL::VARCHAR AS ${name}`);
 
 const splitList = (s: unknown): string[] => (typeof s === "string" && s ? s.split(";").filter(Boolean) : []);
 
@@ -417,7 +420,7 @@ export async function querySpecies(opts: {
       // GBIF orphans (species GBIF knows but CoL's Base universe doesn't) were dropped: the
       // NE list equals the col_ne count exactly and excludes fossils CoL keeps out of the
       // universe (woolly mammoth in_base=false; American mastodon CoL-unmatched).
-      const systemsCol = (await speciesHasSystems()) ? "systems" : "NULL::VARCHAR AS systems";
+      const [systemsCol, nativeCol] = await Promise.all([speciesCol("systems"), speciesCol("native_countries")]);
       const univSql = `
         SELECT u.row_key, u.list, u.list_id, u.col_match, u.extinct, u.col_id, u.scientific_name, u.class_name, u.order_name, u.family, u.taxon_group,
                u.described_year, u.specialist_group, u.may_be_assessed, u.assessed_here, u.systems, u.source_id, u.native_countries,
@@ -426,7 +429,7 @@ export async function querySpecies(opts: {
         FROM (
           SELECT row_key, list, list_id, col_match, extinct, col_id, scientific_name, class_name, order_name, family, taxon_group, described_year,
                  specialist_group, may_be_assessed, assessed_here,
-                 openalex_works, bhl_works, source_id, native_countries, ${systemsCol}
+                 openalex_works, bhl_works, source_id, ${nativeCol}, ${systemsCol}
           FROM read_parquet('${speciesUri}', hive_partitioning=true) ${univFilter}
         ) u
         LEFT JOIN ne_gbif_by_col g ON g.col_id = u.col_id`;

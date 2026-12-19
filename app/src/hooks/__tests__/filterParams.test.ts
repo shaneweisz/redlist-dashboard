@@ -1309,12 +1309,12 @@ describe("viewSwitchReset", () => {
     expect(next.categories.size).toBe(0);
   });
 
-  it("keeps where the species live: countries, endemics and realm, which both views have a card for", () => {
+  it("keeps the countries picked, and resets endemics and realm, which the Awaiting view can't always show or clear", () => {
     const before = parseParams("?taxa=flowering_plants&countries=CO,EC&endemics=1&systems=Terrestrial&categories=CR");
     const next = { ...before, ...viewSwitchReset() };
     expect([...next.countries].sort()).toEqual(["CO", "EC"]);
-    expect(next.endemicsOnly).toBe(true);
-    expect([...next.systems]).toEqual(["Terrestrial"]);
+    expect(next.endemicsOnly).toBe(false);
+    expect(next.systems.size).toBe(0);
     expect(next.categories.size).toBe(0);
   });
 
