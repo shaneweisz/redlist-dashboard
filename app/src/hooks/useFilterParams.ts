@@ -497,9 +497,11 @@ export function useFilterParams() {
     // CoL's species there (lib/realms.ts's REALM_PERCENT_GROUPS).
     // The countries stay (VIEW_SWITCH_KEEPS), an ocean area doesn't: no
     // species awaiting assessment has one, so it would empty the list.
+    // Not where it is the place a taxon was reached in from the Country view:
+    // there is no Awaiting list there, and the switch is the way back from one.
     () => change((prev) => ({
       ...prev, ...viewSwitchReset(),
-      ...([...prev.countries].some(isFaoCode) ? { countries: new Set([...prev.countries].filter((c) => !isFaoCode(c))) } : {}),
+      ...(prev.originLayout !== "country" && [...prev.countries].some(isFaoCode) ? { countries: new Set([...prev.countries].filter((c) => !isFaoCode(c))) } : {}),
       ...(prev.originLayout === "realm" ? { systems: prev.systems } : {}),
     }), false),
     [change]

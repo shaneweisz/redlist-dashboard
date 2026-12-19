@@ -466,6 +466,8 @@ export interface NodeSummary {
   colNe?: number;
   /** Under a realm: its unassessed species by CoL's environment (realmUnassessedCounts). */
   realmNe?: number;
+  /** In countries: its species awaiting assessment native there, where they have a native range (nativeAwaitingByGroup). */
+  placeNe?: number;
   /**
    * Under a realm whose % assessed is shown for this node (lib/realms.ts):
    * its assessed species there plus realmNe, what the % is counted against.
