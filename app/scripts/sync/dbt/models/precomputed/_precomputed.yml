@@ -104,7 +104,7 @@ unit_tests:
       - input: source('link', 'list_species')
         format: sql
         rows: |
-          SELECT * FROM (VALUES ('mdd', '14', 'Mus dosytrichus', '(Schinz, 1821)', 'Muridae'), ('mdd', '15', 'Mus solus', NULL, 'Muridae'), (NULL, NULL, 'Mus alpha', NULL, 'Muridae')) t(list, list_id, scientific_name, authorship, family)
+          SELECT *, NULL::VARCHAR AS also_col_ids FROM (VALUES ('mdd', '14', 'Mus dosytrichus', '(Schinz, 1821)', 'Muridae'), ('mdd', '15', 'Mus solus', NULL, 'Muridae'), (NULL, NULL, 'Mus alpha', NULL, 'Muridae')) t(list, list_id, scientific_name, authorship, family)
       - input: source('link', 'list_matches')
         format: sql
         rows: |

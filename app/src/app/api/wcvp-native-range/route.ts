@@ -1,56 +1,52 @@
-import * as path from "path";
 import { NextRequest, NextResponse } from "next/server";
-import { DuckDBInstance, type DuckDBConnection } from "@duckdb/node-api";
 import { CACHE_5M } from "@/lib/cache-headers";
 import { apiError } from "@/lib/api-response";
+import { getConn, parquetUri } from "@/lib/data/species-duckdb";
 
 /**
- * Looks up a species' native-country list (ISO 3166-1 alpha-2) from Kew's World
- * Checklist of Vascular Plants (WCVP) — the "POWO" native-range source in
- * OccurrenceMapRow.tsx (issue #82), alongside the Red List assessment-based one
- * already carried on every species as `s.countries`. Also returns `powoId`, the
- * accepted taxon's own POWO/IPNI id, for linking out to its real POWO page
- * (https://powo.science.kew.org/taxon/urn:lsid:ipni.org:names:{powoId}).
+ * A vascular plant's native countries (ISO 3166-1 alpha-2) in Kew's World
+ * Checklist of Vascular Plants: the "POWO" native-range source in
+ * OccurrenceMapRow.tsx, beside the Red List's own (`s.countries`).
  *
- * Queries the ~21MB `wcvp-native-countries.parquet` (bundled with this function,
- * committed to the repo — see native-range-refdata/README.md) via DuckDB rather
- * than a plain JSON import: a JS import would force parsing the entire file into
- * a JS object on every cold start just to answer a single-name lookup (the JSON
- * version measured ~3s to do that, blocking Node's event loop for the whole
- * duration — noticeably delaying the rest of the page, including the occurrence
- * map). DuckDB reads only the matching row.
+ * The plant is found by the sync's match, never by a bare name (plants have
+ * homonyms; docs/specs/described-lists.md, "Matching: WCVP"):
+ *   ?sis=   an assessed species: the WCVP species its assessment matches. One
+ *           WCVP holds as a subspecies, a variety or a synonym of a wider
+ *           species gets that species, whose range is the wider.
+ *   ?name=  a species with no global assessment (awaiting one, or assessed
+ *           for a region only, when ?sis= finds no row): the accepted taxon
+ *           of that name, if only one has it. A name WCVP holds only as a
+ *           synonym gets none: a bare name can be another author's plant.
+ *
+ * Returns `countries` (null when WCVP has none), `powoId` (the taxon's page:
+ * https://powo.science.kew.org/taxon/urn:lsid:ipni.org:names:{powoId}) and
+ * `name`, the WCVP taxon the countries are of.
  */
-const PARQUET_PATH = path.join(process.cwd(), "src", "lib", "native-range-refdata", "wcvp-native-countries.parquet");
-
-let connPromise: Promise<DuckDBConnection> | null = null;
-async function getConn(): Promise<DuckDBConnection> {
-  if (!connPromise) {
-    connPromise = (async () => {
-      const instance = await DuckDBInstance.create(":memory:");
-      return instance.connect();
-      // Forgotten on failure, so the next request tries again.
-    })().catch((e) => { connPromise = null; throw e; });
-  }
-  return connPromise;
-}
-
 export async function GET(request: NextRequest) {
+  const sis = request.nextUrl.searchParams.get("sis");
   const name = request.nextUrl.searchParams.get("name");
-  if (!name || name.length > 200) {
-    return NextResponse.json({ error: "name parameter is required" }, { status: 400 });
+  if ((sis && !/^\d{1,12}$/.test(sis)) || (name && name.length > 200) || (!sis && !name)) {
+    return NextResponse.json({ error: "sis or name parameter is required" }, { status: 400 });
   }
   try {
     const conn = await getConn();
-    const result = await conn.runAndReadAll(
-      `SELECT countries, powo_id FROM read_parquet($path) WHERE name = $name`,
-      { path: PARQUET_PATH, name }
-    );
-    // DuckDB LIST columns come back from getRowObjects() as { items: [...] }, not a plain array
-    // (and as null for a NULL list, which reads the same as "no native range known").
-    const rows = result.getRowObjects() as unknown as { countries: { items: string[] } | null; powo_id: string | null }[];
-    const countries = rows.length > 0 ? (rows[0].countries?.items ?? null) : null;
-    const powoId = rows.length > 0 ? rows[0].powo_id : null;
-    return NextResponse.json({ countries, powoId }, { headers: CACHE_5M });
+    const native = `read_parquet('${parquetUri("native-countries.parquet")}')`;
+    let rows: Record<string, unknown>[] = [];
+    const assessed = sis ? Number((await conn.runAndReadAll(
+      `SELECT count(*) AS n FROM read_parquet('${parquetUri("assessed.parquet")}') WHERE id = $sis`, { sis: Number(sis) })).getRowObjects()[0].n) > 0 : false;
+    if (assessed) {
+      rows = (await conn.runAndReadAll(
+        `SELECT n.list_id, n.name, n.countries FROM ${native} n
+         JOIN (SELECT coalesce(list_id, CASE WHEN list_note IN ('subspecies of', 'synonym of') THEN split_part(list_related_ids, ';', 1) END) AS list_id
+               FROM read_parquet('${parquetUri("assessed.parquet")}') WHERE id = $sis) a USING (list_id)`,
+        { sis: Number(sis) })).getRowObjects();
+    } else if (name) {
+      rows = (await conn.runAndReadAll(`SELECT list_id, name, countries FROM ${native} WHERE name = $name`, { name })).getRowObjects();
+      if (rows.length > 1) rows = [];
+    }
+    // A DuckDB LIST comes back as { items: [...] }.
+    const r = rows[0] as { list_id: string; name: string; countries: { items: string[] } | null } | undefined;
+    return NextResponse.json({ countries: r?.countries?.items ?? null, powoId: r?.list_id ?? null, name: r?.name ?? null }, { headers: CACHE_5M });
   } catch (error) {
     return apiError("wcvp-native-range", error, { message: "Native range lookup failed" });
   }

@@ -121,6 +121,15 @@ synonym of the same name doesn't take the record first as *part of*. The
 sync stops unless the checklist's species are exactly the Red List's for the
 group, by id and name.
 
+Vascular plants have them too, from WCVP (`link/lists/wcvp.ts`,
+`writeWcvpChecklist`): each CoL species WCVP files under the WCVP species an
+assessment matches, as a synonym of it or of a subspecies or variety of it
+(*Quercus crispula* under *Q. mongolica*). WCVP has no Red List ids, so the
+names are made at the start of the link stage from the Red List → WCVP match
+(`docs/specs/described-lists.md`, "Matching: WCVP"), by CoL's authors: only
+a CoL name that leads to one WCVP species, one assessment matches that
+species, and one CoL plant species has the name.
+
 ## Name tests
 
 The rules use these, all in `link/name-rules.ts` (the one library an
@@ -305,7 +314,8 @@ species' steps count *s* whole; and a CoL species two species' checklist
 names reach goes to neither. A split-into record from a checklist name
 doesn't make its species the GBIF key over the species' own *part of*
 record: of those, the one with more records. *Why*: CoL holds 262 species
-that BirdLife files under an assessed bird (the hooded crow under *Corvus
+that BirdLife files under an assessed bird, and 966 that WCVP files under
+821 assessed plants (the hooded crow under *Corvus
 corone*, *Zosterops capensis* under the Cape white-eye *Z. virens*); their
 22 million GBIF records counted for no one.
 

@@ -9,19 +9,22 @@
  * group's list, for dbt, with the config it was built from (pin), so a later
  * --from refuses a changed one.
  *
- * Built from: the MDD release (inputs/mdd.ts), assessments, taxa, assessment_link.
+ * Built from: the MDD release (inputs/mdd.ts), the WCVP release (inputs/wcvp.ts), assessments, taxa, assessment_link.
  *
  * Columns (list_species):
- *   list            mdd | redlist
+ *   list            mdd | wcvp | redlist
  *   list_id         the species' id in its list (MDD's id; the SIS taxon id)
  *   row_key         the app's key for it: col-<col_id> where it has a CoL
  *                   species, else mdd-<id> | sis-<id>
  *   col_id          the CoL species it is, for GBIF records and CoL's lineage; NULL when none
- *   col_match       how col_id was found (same name | spelling variant | mdd synonym |
+ *   col_match       how col_id was found (same name | spelling variant | list synonym |
  *                   red list match | different genus), or NULL
  *   scientific_name, authorship, described_year, kingdom, phylum, class_name,
  *   order_name, family, genus (lowercase, as taxa), extinct, systems, taxon_group
  *   notes           MDD's taxonomy notes on the species; NULL for the Red List's
+ *   also_col_ids    the other CoL species the list files under it, ';'-joined, for a
+ *                   species awaiting assessment: their GBIF records are its too
+ *                   (lists/ne). WCVP only; NULL elsewhere
  *   described       not domestic or human (MDD's own flag, and
  *                   seeds/domesticated-and-humans.tsv). Extinct species count: MDD
  *                   holds only those extinct after 1500 CE, the Red List's cutoff
@@ -34,17 +37,18 @@
  *   sis_taxon_id    the assessment
  *   list, list_id, list_name, list_authorship
  *                   the list's species it matches, and its name there
- *   list_match      how: same name | spelling variant | red list synonym | mdd synonym |
+ *   list_match      how: same name | spelling variant | red list synonym | list synonym |
  *                   different genus | no match; the Red List's own list: is
  *   list_note       for an assessment no list species matches (list_match 'no
- *                   match', list_id NULL), what MDD makes of its name: 'subspecies
- *                   of', 'split into' (its subspecies are MDD species), 'nomen dubium'
+ *                   match', list_id NULL), what the list makes of its name: 'subspecies
+ *                   of', 'split into' (its subspecies are MDD species), 'nomen dubium',
+ *                   'synonym of' (WCVP's heterotypic synonym of a wider species)
  *   list_related    the MDD species list_note names, ';'-joined
  *   list_related_ids their MDD ids, in the same order
  *
- * Each list has its own builder in lists/: mdd.ts (MDD's release, matched to
- * the Red List and to CoL, with its Decisions and Checks) and redlist.ts (the
- * Red List's own birds). A builder reads the temp tables made here (rl: the
+ * Each list has its own builder in lists/: mdd.ts and wcvp.ts (a release,
+ * matched to the Red List and to CoL, each with its Decisions and Checks) and
+ * redlist.ts (the Red List's own birds). A builder reads the temp tables made here (rl: the
  * latest global assessments of the lists' groups, with their primary CoL link;
  * col_acc: CoL's accepted species of those groups by a name only one holds),
  * makes its own, and returns the SELECTs of its rows for each output.
@@ -54,17 +58,20 @@
 import fs from "node:fs";
 import { DESCRIBED_LISTS, type DescribedList } from "../../../src/config/described-lists";
 import type { MddInputs } from "../inputs/mdd";
+import type { WcvpInputs } from "../inputs/wcvp";
 import { output, parquet } from "../paths";
 import { readSeed } from "../seeds/seeds";
 import { lit, openDuckDB, rows } from "../sql";
 import { buildMdd, type MddSummary } from "./lists/mdd";
 import { type ChecklistNames } from "./select-inputs";
 import { buildRedlist } from "./lists/redlist";
+import { buildWcvp, type WcvpSummary } from "./lists/wcvp";
 
 export { authorKey } from "./lists/mdd";
 
 export interface ListSpeciesSummary {
   mdd: MddSummary | null;
+  wcvp?: WcvpSummary | null;
   redlist: Record<string, number>;
 }
 
@@ -93,12 +100,15 @@ const groupsOf = (kind: string) => Object.entries(DESCRIBED_LISTS).filter(([, l]
 const inList = (groups: string[]) => groups.length ? groups.map(lit).join(", ") : "NULL";
 
 export async function buildListSpecies(
-  inputs: { mdd: MddInputs | null; checklist?: ChecklistNames | null; assessments: string; taxa: string; link: string },
-  out: { listSpecies: string; listMatches: string; listSynonyms: string; describedLists: string; review: string },
+  inputs: { mdd: MddInputs | null; wcvp?: WcvpInputs | null; checklist?: ChecklistNames | null; assessments: string; taxa: string; link: string },
+  out: { listSpecies: string; listMatches: string; listSynonyms: string; describedLists: string; review: string;
+    /** Each WCVP taxon's native countries; written only with a WCVP input. */ nativeCountries?: string },
 ): Promise<ListSpeciesSummary> {
   const conn = await openDuckDB();
   const mddGroups = groupsOf("mdd");
   const redlistGroups = groupsOf("redlist");
+  const wcvpGroups = groupsOf("wcvp");
+  const listGroups = [...mddGroups, ...redlistGroups, ...wcvpGroups];
   const excluded = readSeed("domesticated-and-humans.tsv").map((r) => lit(r.name.toLowerCase())).join(", ");
 
   await conn.run(`COPY (SELECT * FROM (VALUES ${Object.entries(DESCRIBED_LISTS).map(([g, l]) =>
@@ -113,12 +123,12 @@ export async function buildListSpecies(
            CASE WHEN l.relation = 'is' THEN l.col_species_id END AS col_is
     FROM ${parquet(inputs.assessments)} a
     LEFT JOIN ${parquet(inputs.link)} l ON l.sis_taxon_id = a.sis_taxon_id AND l.role = 'primary'
-    WHERE a.is_latest AND a.taxon_group IN (${inList([...mddGroups, ...redlistGroups])})`);
+    WHERE a.is_latest AND a.taxon_group IN (${inList(listGroups)})`);
   // CoL's accepted species of those groups, by name; a name two of them hold is no one's.
   await conn.run(`CREATE TEMP TABLE col_acc AS
     SELECT scientific_name AS name, taxon_group, any_value(col_id) AS col_id
     FROM ${parquet(inputs.taxa)} WHERE rank = 'species' AND status IN ('accepted', 'provisionally accepted')
-      AND taxon_group IN (${inList([...mddGroups, ...redlistGroups])})
+      AND taxon_group IN (${inList(listGroups)})
     GROUP BY 1, 2 HAVING count(*) = 1`);
 
   const summary: ListSpeciesSummary = { mdd: null, redlist: {} };
@@ -131,6 +141,15 @@ export async function buildListSpecies(
     unions.push(...m.species); matchUnions.push(...m.matches); synonymUnions.push(...m.synonyms);
     summary.mdd = m.summary;
     console.log(`   MDD v${inputs.mdd.version}: ${m.line} (${out.review})`);
+  }
+
+  if (inputs.wcvp && wcvpGroups.length) {
+    const review = out.review.replace(/[^/]+$/, "wcvp-matches.tsv");
+    const w = await buildWcvp(conn, inputs.wcvp, wcvpGroups,
+      { taxa: inputs.taxa, link: inputs.link, review, nativeCountries: out.nativeCountries ?? out.listSpecies.replace(/[^/]+$/, "list_native_countries.parquet") }, excluded);
+    unions.push(...w.species); matchUnions.push(...w.matches); synonymUnions.push(...w.synonyms);
+    summary.wcvp = w.summary;
+    console.log(`   WCVP ${inputs.wcvp.issued}: ${w.line} (${review})`);
   }
 
   if (redlistGroups.length) {
@@ -158,8 +177,8 @@ export async function buildListSpecies(
     NULL::VARCHAR AS scientific_name, NULL::VARCHAR AS authorship, NULL::INTEGER AS described_year, NULL::VARCHAR AS kingdom, NULL::VARCHAR AS phylum,
     NULL::VARCHAR AS class_name, NULL::VARCHAR AS order_name, NULL::VARCHAR AS family, NULL::VARCHAR AS genus, NULL::BOOLEAN AS extinct,
     NULL::VARCHAR AS systems, NULL::VARCHAR AS taxon_group, NULL::BOOLEAN AS described,
-    NULL::VARCHAR AS notes WHERE FALSE`;
-  await conn.run(`COPY (${unions.length ? unions.join(" UNION ALL BY NAME ") : empty} ORDER BY taxon_group, scientific_name, list_id)
+    NULL::VARCHAR AS notes, NULL::VARCHAR AS also_col_ids WHERE FALSE`;
+  await conn.run(`COPY (${[empty, ...unions].join(" UNION ALL BY NAME ")} ORDER BY taxon_group, scientific_name, list_id)
     TO ${lit(output(out.listSpecies))} (FORMAT parquet)`);
   const noMatches = `SELECT NULL::BIGINT AS sis_taxon_id, NULL::VARCHAR AS list, NULL::VARCHAR AS list_id, NULL::VARCHAR AS list_name,
     NULL::VARCHAR AS list_authorship, NULL::VARCHAR AS list_match,

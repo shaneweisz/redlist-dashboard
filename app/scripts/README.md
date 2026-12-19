@@ -89,7 +89,7 @@ Run in this order by `prebuild` (`app/package.json`):
 
 ## maps/
 
-Run by hand when their source changes: `upload-range-maps.ts` and `upload-aoh-maps.ts` (range maps and Area of Habitat rasters), `build-sampling-effort-layer.ts`, `build-ecoregions-layer.ts` and `upload-overlays-to-r2.ts` (map overlays), `fetch-coordinate-cleaning-refdata.ts` and `fetch-wcvp-native-range.ts` (reference data committed under `src/lib/`).
+Run by hand when their source changes: `upload-range-maps.ts` and `upload-aoh-maps.ts` (range maps and Area of Habitat rasters), `build-sampling-effort-layer.ts`, `build-ecoregions-layer.ts` and `upload-overlays-to-r2.ts` (map overlays), `fetch-coordinate-cleaning-refdata.ts` (reference data committed under `src/lib/`).
 
 ## lib/
 

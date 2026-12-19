@@ -1,16 +1,16 @@
 /**
  * A described list's match (src/config/described-lists.ts; docs/specs/described-lists.md):
- * the app's half of MDD's module (its words; the sync's half is
- * scripts/sync/link/lists/mdd.ts), the one place outside the config that names it.
- * how a group with its own list (mammals: the Mammal Diversity Database) was
- * matched, so a reader can check the links # Described and the Awaiting list
+ * the app's words for how a group with a list of its own species (mammals:
+ * MDD; vascular plants: WCVP; the sync's half is scripts/sync/link/lists/) was
+ * matched. They name no list ("the list"): the panel and tab they appear in do.
+ * It is here so a reader can check the links # Described and the Awaiting list
  * rest on, as the Catalogue of Life match card lets them check CoL's.
  *
  * Two matches, one per list:
- *   - An assessed species: how its assessment was matched to an MDD species
+ *   - An assessed species: how its assessment was matched to a species of the list
  *     (assessed.parquet's list_match). This decides who is assessed, so who
  *     awaits a first assessment.
- *   - An MDD species awaiting assessment: how it was matched to its CoL
+ *   - A species of the list awaiting assessment: how it was matched to its CoL
  *     species (species/'s col_match), which decides its GBIF records.
  *
  * Its keys share the match filter (`match=`, lib/gbif-match.ts) with CoL's,
@@ -31,34 +31,34 @@ export interface ListMatchFields {
   extinct?: boolean;
 }
 
-/** An assessed species: how its assessment was matched to an MDD species (link/list-species.ts's steps). */
+/** An assessed species: how its assessment was matched to a species of its group's list (link/list-species.ts's steps). */
 export const LIST_CASES: { key: string; match: string; label: string; hint: string }[] = [
-  { key: "list_same", match: "same name", label: "Same name", hint: "MDD has a species with the Red List name." },
+  { key: "list_same", match: "same name", label: "Same name", hint: "The list has a species with the Red List name." },
   { key: "list_spelling", match: "spelling variant", label: "Spelt differently",
-    hint: "MDD's species has the name spelt another way the naming code allows (darwini, darwinii)." },
+    hint: "The list's species has the name spelt another way the naming code allows (darwini, darwinii)." },
   { key: "list_rl_synonym", match: "red list synonym", label: "A Red List synonym",
-    hint: "MDD has no species with the Red List name, but has one with a synonym the Red List lists for it." },
-  { key: "list_synonym", match: "mdd synonym", label: "An MDD synonym",
-    hint: "MDD files the Red List name as a synonym of one of its species." },
+    hint: "The list has no species with the Red List name, but has one with a synonym the Red List lists for it." },
+  { key: "list_synonym", match: "list synonym", label: "A synonym in the list",
+    hint: "The list files the Red List name as a synonym of one of its species." },
   { key: "list_genus", match: "different genus", label: "Different genus",
-    hint: "MDD has the epithet under another genus, with the same first author and year." },
-  { key: "list_none", match: "no match", label: "No MDD species",
-    hint: "No MDD species matches the assessment (MDD usually treats it as a subspecies). It is counted assessed, but not among MDD's described species." },
+    hint: "The list has the epithet under another genus, with the same first author and year." },
+  { key: "list_none", match: "no match", label: "No species in the list",
+    hint: "No species of the list matches the assessment (most often the list treats it as a subspecies). It is counted assessed, but not among the list's described species." },
 ];
 
-/** An MDD species awaiting assessment: how its CoL species was found, for its GBIF records. */
+/** A species of the list awaiting assessment: how its CoL species was found, for its GBIF records. */
 export const LIST_NE_CASES: { key: string; match: string | null; label: string; hint: string }[] = [
-  { key: "list_col_same", match: "same name", label: "Same name in CoL", hint: "CoL has the MDD name as a species: its GBIF records are counted." },
+  { key: "list_col_same", match: "same name", label: "Same name in CoL", hint: "CoL has the list's name as a species: its GBIF records are counted." },
   { key: "list_col_spelling", match: "spelling variant", label: "Spelt differently in CoL", hint: "CoL has the name spelt another way the naming code allows." },
-  { key: "list_col_synonym", match: "mdd synonym", label: "An MDD synonym in CoL", hint: "CoL has a species under one of MDD's synonyms for it." },
+  { key: "list_col_synonym", match: "list synonym", label: "A synonym of it in CoL", hint: "CoL has a species under one of the list's synonyms for it." },
   { key: "list_col_genus", match: "different genus", label: "Different genus in CoL", hint: "CoL has the epithet under another genus, with the same first author and year." },
-  { key: "list_col_none", match: null, label: "Not in CoL", hint: "CoL holds no species MDD's can be matched to: no GBIF records are counted." },
+  { key: "list_col_none", match: null, label: "Not in CoL", hint: "CoL holds no species the list's can be matched to: no GBIF records are counted." },
 ];
 
-/** Beside the cases, for an MDD species awaiting assessment: extinct. */
+/** Beside the cases, for a species of the list awaiting assessment: extinct (MDD marks it; WCVP doesn't). */
 export const LIST_SIGNALS: { key: string; label: string; hint: string; flag?: true }[] = [
   { key: "list_extinct", label: "Extinct after 1500 CE",
-    hint: "MDD lists it as extinct after 1500 CE, the Red List's cutoff for Extinct: it may need an assessment as EX." },
+    hint: "The list marks it extinct after 1500 CE, the Red List's cutoff for Extinct: it may need an assessment as EX." },
 ];
 
 const ALL = [...LIST_CASES, ...LIST_NE_CASES, ...LIST_SIGNALS];
@@ -80,15 +80,16 @@ export function listKeysOf(s: ListMatchFields): string[] {
   return keys;
 }
 
-/** What MDD makes of a name no MDD species is (list_note), explained on its label in the Taxonomy tab. */
+/** What the list makes of a name none of its species is (list_note), explained on its label in the Taxonomy tab. */
 export const LIST_NOTE_HINT: Record<string, string> = {
-  "subspecies of": "MDD holds this name as a subspecies, not a species, so the assessment counts no MDD species.",
-  "split into": "MDD holds this species' former subspecies as species of their own, and no species under this name.",
-  "nomen dubium": "MDD treats this as a nomen dubium: a name that can't be tied to a known species. It is in MDD's synonym list (its download), under no species, so it has no MDD page.",
+  "subspecies of": "The list holds this name as a subspecies or variety, not a species, so the assessment counts none of its species.",
+  "synonym of": "The list holds this name as a synonym of a wider species, from another type specimen: it treats the two as one, so the assessment, of the narrower plant, counts none of its species.",
+  "split into": "The list holds this species' former subspecies as species of their own, and no species under this name.",
+  "nomen dubium": "The list treats this as a nomen dubium: a name that can't be tied to a known species. It is in the list's synonyms (its download), under no species, so it has no page there.",
 };
 
 /** The match by one of the list's own synonyms (list_match), whose name the tab lists first. */
-export const LIST_SYNONYM_MATCH = "mdd synonym";
+export const LIST_SYNONYM_MATCH = "list synonym";
 
-/** A selected match's filter chip ("MDD match: Same name"). */
-export const LIST_MATCH_TITLE = "MDD match";
+/** A selected match's filter chip ("List match: Same name"). */
+export const LIST_MATCH_TITLE = "List match";

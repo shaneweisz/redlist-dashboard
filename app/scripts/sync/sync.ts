@@ -57,7 +57,9 @@ import { buildRegionalAssessed } from "./precomputed/regional-assessed";
 import { askMatcher } from "./link/matches";
 import { buildLink } from "./link/assessment-link";
 import { buildListSpecies, describedListsMismatch } from "./link/list-species";
+import { writeWcvpChecklist } from "./link/lists/wcvp";
 import { ensureMddInputs } from "./inputs/mdd";
+import { ensureWcvpInputs } from "./inputs/wcvp";
 import { ensureBirdlifeInputs } from "./inputs/birdlife";
 import { runDbt, exportDbtTables } from "./dbt";
 import { assertPreflight } from "./preflight";
@@ -116,6 +118,7 @@ export async function sync(opts: { from?: Stage; skipCompare?: boolean; baseline
   const matcher = await ensureMatcher(col.xr, col.nameUsage);
   // The described lists other than CoL's (src/config/described-lists.ts): MDD's pinned release.
   const mdd = await ensureMddInputs();
+  const wcvp = await ensureWcvpInputs();
   // The Red List's birds: BirdLife's checklist, for the subspecies it files under each (saved by hand).
   const birdlife = await ensureBirdlifeInputs();
   // Literature: BHL's monthly export (downloaded if missing), and the OpenAlex
@@ -135,6 +138,7 @@ export async function sync(opts: { from?: Stage; skipCompare?: boolean; baseline
   manifest.gbif = { snapshot: snapshot.snapshot, citation: snapshot.citation, sourceRows: snapshot.sourceRows };
   manifest.inat = path.basename(path.dirname(inat.species));
   if (mdd) manifest.mdd = { version: mdd.version, doi: mdd.doi };
+  if (wcvp) manifest.wcvp = { issued: wcvp.issued };
   if (birdlife) manifest.birdlife = { version: birdlife.version };
   const releases = { xr: col.xr.key, checklist: col.checklist.key, snapshot: snapshot.snapshot, openalex: openalex.release, bhl: bhl.version };
   if (from > 0) {
@@ -194,11 +198,16 @@ export async function sync(opts: { from?: Stage; skipCompare?: boolean; baseline
     done = step("2 link");
     const asked = await askMatcher({ assessments: T.assessments, matcher }, T.matches);
     console.log(`   ${asked.asked.toLocaleString()} names asked, ${asked.cached.toLocaleString()} from cache (matching-ws ${matcher.version}, XR ${matcher.datasetKey})`);
-    await buildLink({ taxa: T.taxa, assessments: T.assessments, matches: T.matches, occurrences: T.occurrences, checklist: birdlife }, { link: T.link });
+    // The CoL species WCVP files under each assessed plant, as checklist names, so the link counts them for it.
+    const wcvpGroups = Object.entries(DESCRIBED_LISTS).filter(([, l]) => l.kind === "wcvp").map(([g]) => g);
+    const wcvpNames = wcvp && wcvpGroups.length
+      ? { name: "WCVP", names: T.wcvpChecklist, n: await writeWcvpChecklist(wcvp, wcvpGroups, { assessments: T.assessments, taxa: T.taxa }, T.wcvpChecklist) } : null;
+    if (wcvpNames) console.log(`   WCVP files ${wcvpNames.n.toLocaleString()} other CoL species under an assessed plant`);
+    await buildLink({ taxa: T.taxa, assessments: T.assessments, matches: T.matches, occurrences: T.occurrences, checklists: [birdlife, wcvpNames] }, { link: T.link });
     // The groups whose described list isn't CoL's: their species, matched to the
     // Red List directly and to CoL for GBIF records (docs/specs/described-lists.md).
-    const lists = await buildListSpecies({ mdd, checklist: birdlife, assessments: T.assessments, taxa: T.taxa, link: T.link },
-      { listSpecies: T.listSpecies, listMatches: T.listMatches, listSynonyms: T.listSynonyms, describedLists: T.describedLists, review: T.listReview });
+    const lists = await buildListSpecies({ mdd, wcvp, checklist: birdlife, assessments: T.assessments, taxa: T.taxa, link: T.link },
+      { listSpecies: T.listSpecies, listMatches: T.listMatches, listSynonyms: T.listSynonyms, describedLists: T.describedLists, review: T.listReview, nativeCountries: T.listNativeCountries });
     manifest.described_lists = lists;
     done();
   }
@@ -326,6 +335,9 @@ async function describeBuild(T: ReturnType<typeof tables>, matcher: { version: s
     WHERE t.taxon_group IN (${listGroups.map(lit).join(", ")})
       AND t.rank = 'species' AND t.status = 'accepted' AND NOT t.demoted AND t.in_base AND t.extinct IS NOT TRUE AND t.ne_excluded IS NULL
       AND w.col_id NOT IN (SELECT col_id FROM ${parquet(T.species)} WHERE awaiting AND col_id IS NOT NULL)
+      -- … nor one the list files under a species awaiting assessment, which counts it (lists/ne).
+      AND w.col_id NOT IN (SELECT unnest(string_split(l.also_col_ids, ';')) FROM ${parquet(T.listSpecies)} l
+                           JOIN ${parquet(T.species)} s USING (row_key) WHERE l.also_col_ids IS NOT NULL AND s.awaiting)
     GROUP BY 1 ORDER BY 1`);
   for (const u of listUncounted) {
     console.log(`   ${u.g}: ${Number(u.records).toLocaleString()} GBIF records of ${u.species.toLocaleString()} CoL species its described list doesn't hold count for no one`);

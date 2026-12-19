@@ -419,6 +419,8 @@ export default function OccurrenceMapRow({
   // This species' accepted-taxon POWO/IPNI id (from the WCVP fetch), for linking
   // out to its real POWO page — see the "POWO native range" overlay's info icon.
   const [wcvpPowoId, setWcvpPowoId] = useState<string | null>(null);
+  // The WCVP species those countries are of: another name where Kew files this one under it.
+  const [wcvpName, setWcvpName] = useState<string | null>(null);
   const [loadingWcvpRange, setLoadingWcvpRange] = useState(false);
   const [colorByDate, setColorByDate] = useState(true);
   // Hybrid by default, as on every other map: imagery answers what is on the
@@ -1171,6 +1173,7 @@ export default function OccurrenceMapRow({
     if (!isVascularPlantTaxonGroup(taxonGroup) || !scientificName) {
       setNativeCountriesWcvp(null);
       setWcvpPowoId(null);
+      setWcvpName(null);
       return;
     }
     // The range drives a filter that takes records off the map, so an answer
@@ -1180,15 +1183,18 @@ export default function OccurrenceMapRow({
     setLoadingWcvpRange(true);
     setNativeCountriesWcvp(null);
     setWcvpPowoId(null);
-    fetch(`/api/wcvp-native-range?name=${encodeURIComponent(scientificName)}`)
+    setWcvpName(null);
+    // An assessed species by its assessment's match to WCVP, one awaiting assessment by its name there.
+    fetch(`/api/wcvp-native-range?${sisTaxonId ? `sis=${sisTaxonId}&` : ""}name=${encodeURIComponent(scientificName)}`)
       .then((res) => {
         if (!res.ok) throw new Error(`wcvp-native-range HTTP ${res.status}`);
         return res.json();
       })
-      .then((data: { countries?: string[] | null; powoId?: string | null }) => {
+      .then((data: { countries?: string[] | null; powoId?: string | null; name?: string | null }) => {
         if (!live) return;
         setNativeCountriesWcvp(data.countries ?? null);
         setWcvpPowoId(data.powoId ?? null);
+        setWcvpName(data.name ?? null);
       })
       .catch((err) => {
         if (live) console.error(err);
@@ -1199,7 +1205,7 @@ export default function OccurrenceMapRow({
     return () => {
       live = false;
     };
-  }, [taxonGroup, scientificName]);
+  }, [taxonGroup, scientificName, sisTaxonId]);
 
   // Fetch iNat photos for a given page
   const fetchInatPhotos = useCallback((page: number, limit: number) => {
@@ -5164,7 +5170,9 @@ export default function OccurrenceMapRow({
                 <SourceCitation
                   href={`https://powo.science.kew.org/taxon/urn:lsid:ipni.org:names:${wcvpPowoId}`}
                   cite="POWO"
-                  title="This species on Plants of the World Online — Kew's World Checklist of Vascular Plants, which is where these countries come from."
+                  title={wcvpName && wcvpName !== scientificName
+                    ? `Kew's World Checklist of Vascular Plants files this species under ${wcvpName}: these are that species' countries. Its page on Plants of the World Online.`
+                    : "This species on Plants of the World Online — Kew's World Checklist of Vascular Plants, which is where these countries come from."}
                 />
               )}
             </label>

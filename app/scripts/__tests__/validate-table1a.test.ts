@@ -105,11 +105,15 @@ describe.skipIf(!fs.existsSync(summaryPath))(`taxa_summary vs Table 1a (${TABLE_
  * list, and why: written down, so any change shows.
  *   - Mammals: Table 1a counts Homo sapiens, which MDD lists and the Red List
  *     doesn't assess; # Described leaves it out.
+ *   - Vascular plants: WCVP is followed as the Red List's plant authority, not
+ *     because it reproduces Table 1a. Its accepted species, hybrids left out,
+ *     are fewer flowering plants than Table 1a's rounded 369,000, and more
+ *     gymnosperms and ferns (docs/specs/described-lists.md).
  * A list read live (MolluscaBase, through CoL) can't meet it: Table 1a read
  * MolluscaBase's site on 10 November 2026, a figure no copy keeps, and CoL's
  * copy has another date (docs/specs/described-lists.md). It is held within 1%.
  */
-const TABLE_1A_GAP: Record<string, number> = { mammals: 1 };
+const TABLE_1A_GAP: Record<string, number> = { mammals: 1, flowering_plants: 25_271, gymnosperms: -73, ferns_and_allies: -1_398 };
 const LIVE_LIST_TOLERANCE = 0.01;
 
 describe.skipIf(!fs.existsSync(summaryPath))("# Described vs Table 1a, for a group with its own list", () => {

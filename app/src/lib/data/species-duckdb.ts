@@ -87,9 +87,11 @@ export function ensureNeHelpers(conn: DuckDBConnection): Promise<void> {
     neHelpersPromise = (async () => {
       const neUri = parquetUri("ne.parquet");
       // ne.parquet is one row per col_id already (its GBIF key IS the col_id).
+      // match_records: the CoL species a count takes beside its own (a sync before it had none).
+      const cols = (await conn.runAndReadAll(`DESCRIBE SELECT * FROM read_parquet('${neUri}')`)).getRowObjects().map((r) => String(r.column_name));
       await conn.run(`CREATE TEMP TABLE ne_gbif_by_col AS
         SELECT col_id, gbif_species_key, gbif_georeferenced_records_count, gbif_all_records_count,
-               countries, gbif_all_records_countries, common_name
+               countries, gbif_all_records_countries, common_name, ${cols.includes("match_records") ? "match_records" : "NULL::VARCHAR AS match_records"}
         FROM read_parquet('${neUri}')`);
     })().catch((e) => { neHelpersPromise = null; throw e; });
   }
@@ -420,7 +422,7 @@ export async function querySpecies(opts: {
         SELECT u.row_key, u.list, u.list_id, u.col_match, u.extinct, u.col_id, u.scientific_name, u.class_name, u.order_name, u.family, u.taxon_group,
                u.described_year, u.specialist_group, u.may_be_assessed, u.assessed_here, u.systems, u.source_id,
                g.gbif_species_key, g.gbif_georeferenced_records_count, g.gbif_all_records_count,
-               g.countries, g.gbif_all_records_countries, g.common_name, u.openalex_works, u.bhl_works
+               g.countries, g.gbif_all_records_countries, g.common_name, g.match_records, u.openalex_works, u.bhl_works
         FROM (
           SELECT row_key, list, list_id, col_match, extinct, col_id, scientific_name, class_name, order_name, family, taxon_group, described_year,
                  specialist_group, may_be_assessed, assessed_here,
@@ -471,6 +473,7 @@ export async function querySpecies(opts: {
           gbif_georeferenced_records_count: num(r.gbif_georeferenced_records_count),
           gbif_all_records_count: num(r.gbif_all_records_count),
           gbif_all_records_countries: splitList(r.gbif_all_records_countries),
+          ...(r.match_records ? { match_records: JSON.parse(String(r.match_records)) } : {}),
           openalex_works: num(r.openalex_works),
           bhl_works: num(r.bhl_works),
           // The realms CoL's environment gives it (species/'s `systems`), so a

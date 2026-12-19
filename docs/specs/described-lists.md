@@ -1,7 +1,7 @@
 # Described lists: which species a group counts as described
 
 *   **Status:** Implemented (2026-12-14), issue #749
-*   **Releases:** Red List 2026-2, CoL COL26.10 XR, Mammal Diversity Database v2.5
+*   **Releases:** Red List 2026-2, CoL COL26.10 XR, Mammal Diversity Database v2.5, WCVP of 2026-06-04
 
 A group's **# Described** and its **Awaiting 1st Assessment** list come from one
 list of species: the group's *described list*. By default that is the Catalogue
@@ -16,12 +16,27 @@ the group, so our counts can be checked against it.
 | Mammals | Mammal Diversity Database (MDD), pinned version | Table 1a's source; most mammal Specialist Groups follow it. CoL takes mammals whole from ITIS, which no mammal group uses. CC BY 4.0. |
 | Birds | The Red List itself | BirdLife's checklist is the Red List's bird taxonomy and every species on it is assessed, so the assessed birds are the list. Table 1a cites it. CoL takes birds from ITIS. |
 | Molluscs | CoL, only the species it takes from MolluscaBase (WoRMS Mollusca) | Table 1a's source. CoL's other mollusc species are ITIS names that MolluscaBase rejects or doesn't know (1 of 545 accepted, checked 2026-12-14). |
+| Flowering plants, gymnosperms, ferns and allies | Kew's World Checklist of Vascular Plants (WCVP), pinned by its release date | The Red List's taxonomic reference for vascular plants. Not for Table 1a: see below. CoL takes most plants from World Plants. CC BY 3.0. |
 | Every other group | CoL | |
 
 Amphibians (Amphibian Species of the World), fishes (Eschmeyer's Catalog of
 Fishes) and algae (AlgaeBase) would follow their Table 1a source too, but none
 of the three may be downloaded and reused today. Each becomes a row here, and an
 input, if that changes.
+
+WCVP is followed as the Red List's plant authority, not because it
+reproduces Table 1a, which it doesn't. Its accepted species, hybrids left
+out (as Kew's own totals leave them), against Table 1a's rounded figures and
+CoL's count:
+
+| Group | Table 1a | CoL | WCVP |
+|---|---:|---:|---:|
+| Flowering plants | 369,000 | 357,704 | 343,729 |
+| Gymnosperms | 1,113 | 1,255 | 1,186 |
+| Ferns and allies | 11,800 | 14,094 | 13,198 |
+
+The Table 1a test holds each gap as written (`validate-table1a.test.ts`), so
+a change shows.
 
 The table is `src/config/described-lists.ts`, which the sync and the app both
 read.
@@ -139,6 +154,125 @@ sync). 109 of those are lumps: MDD's species matches one CoL species and the
 other assessment keeps its own, which is what a lump is, not a doubt. The rest
 are where a matching error would show (the lesser kudu was one, fixed by step
 3 above), so a person reads them; the app shows no ⚑ for them.
+
+## Matching: WCVP
+
+As MDD, three sources and two links (`link/lists/wcvp.ts`), with what plants
+change: a name is not enough. Plants have homonyms, one name published by
+different authors for different plants, and WCVP holds every use of a name
+with its status and the accepted name it leads to.
+
+The first link follows Kew's own recipe for matching Red List names to WCVP
+(rWCVP, "Matching names to WCVP":
+https://matildabrown.github.io/rWCVP/articles/redlist-name-matching.html):
+authors first, then Accepted before Synonym, and an assessment keeps a
+synonym's species only when the synonym is homotypic. Where it differs, it
+is to run without a manual step: authors are compared by who they are, not
+as identical strings; a name whose candidates the authors don't settle
+matches no one, where the recipe lets status pick; and spelling is by the
+codes' rules (`link/name-rules.ts`), where the recipe matches fuzzily and
+checks by eye.
+
+1.  **Red List → WCVP decides Awaiting** (`link/lists/wcvp-match.ts`). The
+    candidates are WCVP's species-rank records with the assessment's name,
+    but its Misapplied ones (a record of someone's wrong use: the Red List's
+    *Sambucus nigra* cites "Lour.", WCVP's misapplied record that leads to
+    *Turpinia montana*). Then:
+    1.  those whose authors agree best with the assessment's, if any agree:
+        written the same; else the same authors of the name itself, on either
+        side of an "ex", initials, order and abbreviation aside ("Standley",
+        "Standl."; three letters or more); else the same first author, or the
+        same basionym authors;
+    2.  of those, the Accepted ones; else the Synonyms.
+
+    Matched when what is left leads to one accepted taxon. **A name with
+    several targets that the authors don't tell apart matches no one**:
+    status alone picks another author's plant (*Ilex macrophylla* Wall. is
+    not Blume's). The one record of a name is taken though its authors
+    differ, and listed for review: nearly all are one authorship written two
+    ways.
+
+    A name WCVP doesn't hold goes through its spelling variant
+    (`link/name-rules.ts`), then its Red List synonyms, each only when it
+    leads to one species. No other fuzzy matching.
+
+    What the match says:
+
+    | WCVP's record of the name | Match | Assessments |
+    |---|---|---:|
+    | Accepted species, or another record of an accepted species' own name (an invalid earlier publication of it: *Rosa arabica* Crép.) | same name | 73,874 |
+    | Homotypic synonym of one (a change of name only) | list synonym | 2,697 |
+    | Found by spelling (WCVP's own Orthographic record of the accepted name, or ours), or by a Red List synonym. An Orthographic record of a synonym's name is that synonym: the rows below | spelling variant, red list synonym | 412 |
+    | Heterotypic synonym of one (WCVP lumps it into a wider species) | no match; "synonym of" that species | 1,532 |
+    | Leads to an accepted subspecies or variety | no match; "subspecies of" its species | 414 |
+    | Not in WCVP, or only through a heterotypic synonym (49 are undescribed, "sp. nov.") | no match | 394 |
+    | Unplaced | no match | 189 |
+    | Homonym the authors don't settle | no match | 11 |
+
+    **A heterotypic synonym doesn't carry the assessment over.** The Red
+    List assessed the narrower plant; the wider species WCVP files it in
+    hasn't been assessed, and stays on the Awaiting list (*Viburnum
+    maculatum*, a Balkan endemic with 12 GBIF records, is in WCVP a synonym
+    of *V. lantana*, with 396,375). Kew's own matching of the Red List to
+    WCVP (rWCVP) keeps the same line: an assessment applies to another name
+    only where the concept is the same.
+
+    The sync stops if an unassessed WCVP species has an assessment's name
+    with its authors as written. With other authors it is another record of
+    the name; those are listed for review (24).
+2.  **WCVP → CoL is for GBIF records only**: the CoL species with its name;
+    else its spelling variant; else the CoL species of the assessment matched
+    by name; else a CoL species under one of its WCVP synonyms, by CoL's
+    authors (a homonym's CoL species is another plant's). Of several such,
+    one is its CoL species (a synonym of the species before one of its
+    subspecies, then by id) and the rest count beside it, below: the choice
+    changes no count (*Ranunculus ficaria*, in CoL five *Ficaria* species). Each CoL
+    species goes to one WCVP species (`link/lists/shared.ts`, as MDD's).
+    349,087 of the 358,113 have one.
+3.  **Red List → CoL** gains WCVP's names for assessed plants: below.
+
+**The other CoL species of a WCVP species.** CoL accepts species WCVP holds
+as a synonym of another species, or of a subspecies or variety of one
+(*Lamium argentatum*, in WCVP *L. galeobdolon* subsp. *argentatum*; *Quercus
+crispula*, a synonym of *Q. mongolica*). Such a CoL species is on no list,
+and its records would count for no one. They count for the species WCVP
+files it under, each CoL species named with its share in that species'
+Taxonomy tab and on its map:
+
+*   **An assessed species**, through the Red List → CoL link: the names go
+    to it as checklist names, as BirdLife's do for birds
+    (`docs/specs/matching.md`, "A checklist name"; `writeWcvpChecklist`,
+    which runs the Red List → WCVP match before the link is built). 821
+    assessed plants count 966 CoL species this way, 0.4 million records.
+*   **A species awaiting assessment** with a CoL species of its own:
+    `list_species`' `also_col_ids`, which `lists/ne` adds to its count and
+    names in `match_records`. 2,383 species count 3,139 others, 2.3 million
+    records. Not a CoL species an assessment counts whole: its records and
+    its names are that assessment's (*Viburnum maculatum*, in WCVP *V.
+    lantana*). Nearby species credits their records to the species too
+    (`ownersOfSpeciesKeys`).
+
+The CoL name is read as an assessment's name is, by its authors; one the
+authors don't settle, or whose one WCVP record has other authors, goes to no
+one.
+
+WCVP has families and genera but no order, class or group: those are CoL's
+for the family, else the genus (*Cochlospermum*, whose family CoL doesn't
+use), and the sync stops on a species it can't place.
+
+**The native-range overlay** reads the match. `link/lists/wcvp.ts` writes
+each accepted taxon's native countries from WCVP's distribution
+(`taxonomy/native-countries.parquet`), and `/api/wcvp-native-range` finds an
+assessed plant by its assessment (`?sis=`) and any other (awaiting
+assessment, or assessed for a region only) by its name (`?name=`, if one
+accepted taxon has it; a name WCVP holds only as a synonym gets none, since
+a bare name can be another author's plant). A "synonym of" or
+"subspecies of" gets the wider species' countries, and the source's link
+says so: a wider range never marks a record as outside wrongly.
+
+The review file (`.sync/review/wcvp-matches.tsv`) lists the assessments no
+species matches, with why; the matches made against other authors (475); and
+the awaiting species that share a name with an assessment.
 
 ## What a reader sees
 
@@ -298,11 +432,11 @@ monthly copies, so its version is the date (2026-10-01), shown in its title;
 the sync stops when a CoL release holds another copy (`precomputed/col-sources.ts`). This route
 doesn't fit a list CoL takes only part of: of CoL's 357,704 flowering plant
 species, 105,843 are from WCVP (sources 2232 and 2304) and 246,173 from World
-Plants (1141), so following WCVP for plants means a builder of its own, as
+Plants (1141), which is why WCVP has a builder of its own, as
 below.
 
-**A list from outside CoL** (MDD now; Amphibian Species of the World, if it
-may be downloaded and reused) needs a builder of its own, as MDD's:
+**A list from outside CoL** (MDD and WCVP now; Amphibian Species of the World, if it
+may be downloaded and reused) needs a builder of its own, as theirs:
 
 1.  An input that fetches and pins its release (`inputs/mdd.ts`), and a kind
     in `described-lists.ts`.
@@ -313,11 +447,12 @@ may be downloaded and reused) needs a builder of its own, as MDD's:
     `list_synonyms`, whose columns list-species documents. A column only some
     lists have (MDD's `notes`, `list_note`) stays NULL in the
     others.
-3.  Its matching: Red List → list, and list → CoL for GBIF records. MDD's
-    steps are in `mdd.ts`. When a second list arrives, the steps both share
-    (same name, spelling variant, synonyms, different genus) become one
-    function both call, and what is left in each builder is what that list
-    alone does.
+3.  Its matching: Red List → list, and list → CoL for GBIF records. How a
+    list's names match the Red List's is its own (MDD: synonyms and original
+    combinations, a genus move by author and year; WCVP: authors and
+    status). The step loop from a list's species to CoL's, and the rule for
+    a CoL species an assessment already counts, are shared
+    (`link/lists/shared.ts`).
 
 After the link stage nothing else names a list: dbt's models, the sum and
 its checks, search, the filter keys (`list_…`), the species keys
@@ -325,10 +460,10 @@ its checks, search, the filter keys (`list_…`), the species keys
 (`syn_list`) read the general columns, and take the list's names, version,
 release date and species page (`speciesUrl`) from its entry in
 `described-lists.ts`. A list matched to the Red List is one with a
-`speciesUrl` (`isMatchedList`). MDD lives in four places: its entry,
-`inputs/mdd.ts`, `link/lists/mdd.ts` and the app's words for its matches
-(`lib/list-match.ts`, which a second matched list would make take the list's
-name).
+`speciesUrl` (`isMatchedList`). A list lives in three places: its entry,
+its input and its builder. The app's words for a match (`lib/list-match.ts`)
+name no list ("a synonym in the list"): the panel and tab they appear in
+name it.
 
 ## What this leaves
 
@@ -347,13 +482,25 @@ name).
     | Birds    |          24 |       21,111 | BirdLife's checklist doesn't name them, or names them in a genus CoL has no synonym for (262 species and 22,275,792 records before the checklist was read) |
     | Mammals  |         172 |       48,805 | MDD folds them into another species |
     | Molluscs |         318 |        9,415 | Not MolluscaBase's (ITIS names it rejects or doesn't hold) |
+    | Flowering plants | 11,777 | 3,566,373 | Not WCVP's accepted species: see below |
+    | Ferns and allies | 964 | 155,192 | |
+    | Gymnosperms |          50 |       18,733 | |
 
-    The sync prints these and records them in sync.json (`matching.list_uncounted`).
-    A CoL species counted this way is on no list, so search finds it by its
-    accepted name too (`search/synonym-index`). Where CoL files under it a
-    name another assessed species has (*Cisticola bailunduensis* under *C.
-    emini*), that species keeps the records under its own name, as for any
-    lumped species.
+    For plants that is 0.6% of their 597 million records, after the 2.7
+    million that count for the species WCVP files them under ("The other
+    CoL species of a WCVP species"). What is left has no one species to
+    count for: hybrids, which WCVP accepts and the list leaves out, 1.3
+    million (*Platanus × hispanica*); names WCVP doesn't hold, 1.3 million;
+    and names that lead to no single species: a synonym of several species,
+    unplaced, or by authors that don't settle it. Mammals' are issue #784.
+*   An awaiting plant's countries are still GBIF's, not WCVP's native
+    distribution (issue #467).
+*   A family the Red List uses and the list doesn't shows 0 described beside
+    its assessed species (Afrothismiaceae, which WCVP and CoL file in
+    Burmanniaceae; Capromyidae, in MDD's Echimyidae; issue #532): assessed
+    species count in the Red List's family, described ones in the list's.
+    The sum's "placed in another group" line and the Taxonomy tab's "In
+    Burmanniaceae in WCVP" say why.
 *   The CoL revisions card counts CoL splits of an assessed species whose parts
     await assessment: for birds there are none now, and for mammals only MDD
     species with a CoL species.

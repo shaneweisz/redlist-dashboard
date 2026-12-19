@@ -7,6 +7,7 @@
  * list has one, its checklist's names (inputs/birdlife.ts).
  */
 
+import fs from "node:fs";
 import * as path from "path";
 import { type DuckDBConnection } from "@duckdb/node-api";
 import { lit, openDuckDB, rows, writeTable } from "../sql";
@@ -29,7 +30,7 @@ const toRecord = (t: TaxaRow, classification: number | null = null): ColRecord =
   species: t.sp_id ? { id: t.sp_id, name: t.sp_name!, authorship: t.sp_authorship, class: t.sp_class, kingdom: t.sp_kingdom, phylum: t.sp_phylum, family: t.sp_family } as ColSpecies : null,
 });
 
-/** A checklist's names, by the Red List's species id: a table of sis_taxon_id, name, kind, family (inputs/birdlife.ts). */
+/** A checklist's names, by the Red List's species id: a table of sis_taxon_id, name, kind, family (inputs/birdlife.ts; link/lists/wcvp.ts for WCVP's). */
 export interface ChecklistNames { name: string; names: string }
 
 /**
@@ -62,7 +63,7 @@ export interface Inputs {
 }
 
 /** Everything select() reads, from the build's tables. */
-export async function loadInputs(t = tables(), conn?: DuckDBConnection, checklist?: ChecklistNames | null): Promise<Inputs> {
+export async function loadInputs(t = tables(), conn?: DuckDBConnection, checklists: (ChecklistNames | null | undefined)[] = []): Promise<Inputs> {
   conn ??= await openDuckDB();
   const taxa = parquet(t.taxa);
 
@@ -85,9 +86,15 @@ export async function loadInputs(t = tables(), conn?: DuckDBConnection, checklis
     .map((r) => [r.col_id, r]));
 
   // CoL records with a synonym's name: the same name, or orthographicallySame.
-  const listed = checklist ? checklistSynonyms(checklist.name, await rows<{ sis: number; name: string; kind: string; family: string | null }>(conn,
-    `SELECT sis_taxon_id::INTEGER AS sis, name, kind, family FROM read_csv(${lit(checklist.names)}, delim = '\t', header = true, quote = '', all_varchar = true)`),
-    new Map(species.map((s) => [s.sis, s.name]))) : new Map<number, Synonym[]>();
+  // Each checklist's names (birds: BirdLife's; vascular plants: WCVP's), by species.
+  const listed = new Map<number, Synonym[]>();
+  const nameOf = new Map(species.map((s) => [s.sis, s.name]));
+  for (const checklist of checklists) {
+    if (!checklist) continue;
+    const found = checklistSynonyms(checklist.name, await rows<{ sis: number; name: string; kind: string; family: string | null }>(conn,
+      `SELECT sis_taxon_id::INTEGER AS sis, name, kind, family FROM read_csv(${lit(checklist.names)}, delim = '\t', header = true, quote = '', all_varchar = true)`), nameOf);
+    for (const [sis, names] of found) listed.set(sis, [...(listed.get(sis) ?? []), ...names]);
+  }
   // The checklist's names first, then the Red List's synonyms.
   const parsed = species.map((s) => ({ ...s, synonyms: [...(listed.get(s.sis) ?? []),
     ...(JSON.parse(s.synonyms ?? "[]") as { name: string; authors?: string[] | null; list?: Synonym["list"] }[])] }));
@@ -173,7 +180,9 @@ export async function loadInputs(t = tables(), conn?: DuckDBConnection, checklis
 
 /** Every species' selection, from the build in `buildDir`. */
 export async function selectAll(buildDir = BUILD_DIR): Promise<{ selections: Selection[]; inputs: Inputs }> {
-  const inputs = await loadInputs(tables(buildDir), undefined, await ensureBirdlifeInputs());
+  // The checklists the sync's link read: BirdLife's, and WCVP's names as the link stage wrote them.
+  const t = tables(buildDir);
+  const inputs = await loadInputs(t, undefined, [await ensureBirdlifeInputs(), fs.existsSync(t.wcvpChecklist) ? { name: "WCVP", names: t.wcvpChecklist } : null]);
   return { selections: selectEvery(inputs.species, inputs.release), inputs };
 }
 
