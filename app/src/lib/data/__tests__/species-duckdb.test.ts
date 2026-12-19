@@ -82,7 +82,7 @@ describe("resolveWhere", () => {
   it("matches an arbitrary rank (non-node) at class/order/family/genus", () => {
     const w = resolveWhere("turdidae");
     expect(w.clauses).toEqual([
-      "(class_name = $arv OR order_name = $arv OR family = $arv OR lower(split_part(scientific_name, ' ', 1)) = $arv)",
+      "(class_name = $arv OR order_name = $arv OR family = $arv OR genus = $arv)",
     ]);
     expect(w.params.arv).toBe("turdidae");
   });
@@ -93,7 +93,7 @@ describe("resolveWhere", () => {
   // returned an empty view, which is why suggestTaxa used to refuse to offer genus hits.
   it("matches a genus (no genus column exists) off the scientific name", () => {
     const w = resolveWhere("panthera");
-    expect(w.clauses[0]).toContain("lower(split_part(scientific_name, ' ', 1)) = $arv");
+    expect(w.clauses[0]).toContain("genus = $arv");
     expect(w.params.arv).toBe("panthera");
   });
 

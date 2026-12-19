@@ -444,6 +444,12 @@ export function getTaxonGroupsForNode(nodeId: string): string[] {
 
 // ─── Filter matching ─────────────────────────────────────────────────
 
+/** The genus a species is filed in: the one its row carries (an assessed species
+ *  the list has under another genus), else the first word of its name. As GENUS_SQL. */
+export function genusOfRow(row: { scientific_name?: string | null; genus?: string | null }): string {
+  return row.genus ?? (row.scientific_name ?? "").trim().split(/\s+/)[0]?.toLowerCase() ?? "";
+}
+
 /**
  * Does a species row match a SpeciesFilter? The browser's twin of filterToSql
  * (taxonomy-sql.ts), for the live drill-down's filters ("mammals~order:rodentia"):
@@ -460,6 +466,7 @@ export function matchesFilter(
     order_name: string | null;
     family?: string | null;
     scientific_name?: string | null;
+    genus?: string | null;
   },
   filter: SpeciesFilter,
 ): boolean {
@@ -491,9 +498,9 @@ export function matchesFilter(
   if (filter.families?.length && !filter.families.includes(fam)) return false;
   if (filter.excludeFamilies?.length && fam && filter.excludeFamilies.includes(fam)) return false;
 
-  // Genus include/exclude filter (derived from the first token of scientific_name)
+  // Genus include/exclude filter
   if (filter.genera?.length || filter.excludeGenera?.length) {
-    const genus = (row.scientific_name ?? "").trim().split(/\s+/)[0]?.toLowerCase() ?? "";
+    const genus = genusOfRow(row);
     if (filter.genera && filter.genera.length > 0 && !filter.genera.includes(genus)) return false;
     if (filter.excludeGenera && filter.excludeGenera.length > 0 && genus && filter.excludeGenera.includes(genus)) return false;
   }
@@ -517,7 +524,7 @@ export function matchesFilter(
 export function speciesMatchesNode(
   species: {
     taxon_group: string; class_name: string | null; order_name: string | null; family?: string | null;
-    scientific_name?: string | null; specialist_group?: string | null;
+    scientific_name?: string | null; genus?: string | null; specialist_group?: string | null;
   },
   nodeId: string,
 ): boolean {
@@ -683,7 +690,7 @@ export function breakdownHref(rank: FilterRank, name: string, liveColIds?: Recor
  * in exactly one row: a class or order with the names CoL also gives it.
  */
 export function matchesBreakdownName(
-  row: { class_name: string | null; order_name: string | null; family?: string | null; scientific_name?: string | null },
+  row: { class_name: string | null; order_name: string | null; family?: string | null; scientific_name?: string | null; genus?: string | null },
   rank: FilterRank,
   name: string,
 ): boolean {
@@ -696,7 +703,7 @@ export function matchesBreakdownName(
     case "family":
       return (row.family ?? "").toLowerCase() === n;
     case "genus":
-      return ((row.scientific_name ?? "").trim().split(" ")[0] ?? "").toLowerCase() === n;
+      return genusOfRow(row) === n;
     case "species":
       return (row.scientific_name ?? "").trim().toLowerCase() === n;
     case "remainder":

@@ -270,7 +270,7 @@ function italics(text: string): React.ReactNode {
 
 /**
  * What the list makes of an assessed name none of its species is: its species
- * split, a subspecies, a synonym of a wider species, a doubtful name; else none. The species it names link
+ * split, a subspecies, a synonym of a wider species, a doubtful or unplaced name; else none. The species it names link
  * to their pages in the list, where the claim can be checked (a doubtful name has none).
  */
 function NoListSpecies({ list, note, related, ids }: { list: MatchedList; note?: string | null; related: string[]; ids: string[] }) {
@@ -280,6 +280,7 @@ function NoListSpecies({ list, note, related, ids }: { list: MatchedList; note?:
     : note === "subspecies of" ? <>Subspecies of {links}</>
     : note === "synonym of" ? <>Synonym of {links}</>
     : note === "nomen dubium" ? "Doubtful name"
+    : note === "unplaced" ? "Unplaced name"
     : null;
   if (!body || !note) return <span className={MUTED}>No {list.abbr} species</span>;
   return <HoverTooltip text={LIST_NOTE_HINT[note]}><span tabIndex={0} className="cursor-help">{body}</span></HoverTooltip>;
@@ -442,7 +443,8 @@ const familyName = (f: string) => f.charAt(0).toUpperCase() + f.slice(1);
  */
 function familyLabels(s: Species, sources: Sources, list: MatchedList | null, listId: string | null): Label[] {
   if (sources.state !== "done") return [];
-  const rl = s.category !== "NE" ? s.family?.toLowerCase() ?? null : null;
+  // An assessed species' `family` is its list's where it counts a list species: the Red List's own is beside it.
+  const rl = s.category !== "NE" ? (s.redlist_family ?? s.family)?.toLowerCase() ?? null : null;
   const own = listId ? sources.data.list[listId]?.family ?? null : null;
   const base = rl ?? own;
   if (!base) return [];

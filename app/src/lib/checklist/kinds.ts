@@ -31,10 +31,10 @@ const inGroups = (...groups: string[]) => (s: ChecklistSpecies) => groups.includ
 
 /** The snakes' families: Serpentes is a suborder, and the data carries orders and families only. */
 const SNAKE_FAMILIES = [
-  "acrochordidae", "aniliidae", "anomalepididae", "anomochilidae", "atractaspididae", "boidae", "bolyeridae",
+  "acrochordidae", "aniliidae", "anomalepididae", "anomochilidae", "atractaspididae", "boidae", "bolyeridae", "bolyeriidae",
   "calabariidae", "calamariidae", "candoiidae", "charinaidae", "colubridae", "cyclocoridae", "cylindrophiidae",
   "dipsadidae", "elapidae", "erycidae", "gerrhopilidae", "grayiidae", "homalopsidae", "lamprophiidae",
-  "leptotyphlopidae", "loxocemidae", "micrelapidae", "natricidae", "pareidae", "prosymnidae", "psammophiidae",
+  "leptotyphlopidae", "loxocemidae", "micrelapidae", "natricidae", "pareidae", "prosymnidae", "psammodynastidae", "psammophiidae",
   "pseudaspididae", "pseudoxenodontidae", "pseudoxyrhophiidae", "pythonidae", "sanziniidae", "sibynophiidae",
   "tropidophiidae", "typhlopidae", "ungaliophiidae", "uropeltidae", "viperidae", "xenodermidae", "xenopeltidae",
   "xenophidiidae", "xenotyphlopidae",
@@ -43,7 +43,7 @@ const SNAKE_FAMILIES = [
 const AMPHISBAENIAN_FAMILIES = ["amphisbaenidae", "bipedidae", "blanidae", "cadeidae", "rhineuridae", "trogonophidae"];
 /** Whales sit inside Artiodactyla in the data, next to the deer. */
 const CETACEAN_FAMILIES = [
-  "balaenidae", "balaenopteridae", "delphinidae", "eschrichtiidae", "iniidae", "kogiidae", "lipotidae",
+  "balaenidae", "balaenopteridae", "cetotheriidae", "delphinidae", "eschrichtiidae", "iniidae", "kogiidae", "lipotidae",
   "monodontidae", "neobalaenidae", "phocoenidae", "physeteridae", "platanistidae", "pontoporiidae", "ziphiidae",
 ];
 /** Butterflies are a handful of Lepidoptera families; every other one is a moth. */
@@ -53,7 +53,7 @@ const isSnake = inFamilies(...SNAKE_FAMILIES);
 const isCetacean = inFamilies(...CETACEAN_FAMILIES);
 const LICHEN_ORDERS = [
   "acarosporales", "arthoniales", "baeomycetales", "caliciales", "candelariales", "graphidales", "gyalectales",
-  "lecanorales", "lecideales", "lichinales", "peltigerales", "pertusariales", "pyrenulales", "rhizocarpales",
+  "lecanorales", "lecideales", "lichinales", "ostropales", "peltigerales", "pertusariales", "pyrenulales", "rhizocarpales",
   "teloschistales", "trypetheliales", "umbilicariales", "verrucariales",
 ];
 

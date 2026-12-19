@@ -5,6 +5,10 @@
  * the tree) apply the remit again, so the two must hold the same species, group
  * by group, or a group's list wouldn't match its counts.
  *
+ * A remit is written against the Red List's classification, so an assessed
+ * species is read here by its Red List class, order and family (redlist_*),
+ * not the list's it is filed under in the tree.
+ *
  * taxonomy-sql.ts's filter for a group: its remit less what claiming groups in its
  * section hold (childFilterSql), or a CoL name its override holds (filterToSql
  * with the group's id).
@@ -19,7 +23,8 @@ import { rows } from "../sql";
 /** One line per group and kind of species where the two disagree. */
 export async function specialistGroupMismatches(conn: DuckDBConnection, T: Pick<Tables, "assessed" | "species" | "specialistGroupSpecies">): Promise<string[]> {
   await conn.run(`CREATE OR REPLACE TEMP TABLE tm AS SELECT * FROM ${parquet(T.specialistGroupSpecies)}`);
-  await conn.run(`CREATE OR REPLACE TEMP TABLE tm_assessed AS SELECT * FROM ${parquet(T.assessed)}`);
+  await conn.run(`CREATE OR REPLACE TEMP TABLE tm_assessed AS
+    SELECT * REPLACE (redlist_class AS class_name, redlist_order AS order_name, redlist_family AS family, lower(split_part(scientific_name, ' ', 1)) AS genus) FROM ${parquet(T.assessed)}`);
   await conn.run(`CREATE OR REPLACE TEMP TABLE tm_species AS SELECT * FROM ${parquet(T.species)}`);
   const out: string[] = [];
   for (const [id, node] of NODE_INDEX) {

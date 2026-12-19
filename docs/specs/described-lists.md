@@ -206,7 +206,7 @@ checks by eye.
     | Heterotypic synonym of one (WCVP lumps it into a wider species) | no match; "synonym of" that species | 1,532 |
     | Leads to an accepted subspecies or variety | no match; "subspecies of" its species | 414 |
     | Not in WCVP, or only through a heterotypic synonym (49 are undescribed, "sp. nov.") | no match | 394 |
-    | Unplaced | no match | 189 |
+    | Unplaced | no match; "unplaced" | 189 |
     | Homonym the authors don't settle | no match | 11 |
 
     **A heterotypic synonym doesn't carry the assessment over.** The Red
@@ -476,6 +476,137 @@ That MDD lumps an assessment doesn't mean the assessment is
 wrong: its assessor may well have weighed MDD's view (*Peromyscus eremicus*,
 assessed in 2026, cites the work MDD splits *P. avius* off by).
 
+## The tree follows the list
+
+*Issue #792. The "before" figures are from sync 2026-12-19T07-54-12Z.*
+
+**The problem.** The tree's rows count two things by two classifications.
+# Described and # Awaiting are species/'s rows, filed by the list's class,
+order and family. # Assessed is assessed.parquet's rows, filed by the Red
+List's. Where the two file a species differently, a row compares two sets
+of species. 7,548 assessed species (4.8% of those that count a list
+species) are in another family in their list: 11% of reptiles, 10.5% of
+fishes, 1% of vascular plants. So 135 family rows show assessed species and
+no described ones (Afrothismiaceae, #532), 95 show more assessed than
+described (Characidae: 1,074 assessed, 219 described), and 301 have a %
+assessed 5 points or more from what the list's own species give
+(Cyprinidae 46% for 83%, Colubridae 33% for 82%).
+
+**The rule.** An assessed species is filed where the list files the
+described species it counts.
+
+*   `lists/assessed`'s `class_name`, `order_name` and `family` are those of
+    the species/ row the assessment claims (`lists/species_claims`). The
+    Red List's own are kept beside them as `redlist_class`, `redlist_order`
+    and `redlist_family`.
+*   An assessment that claims several described species (a CoL split it
+    counts whole: 400 do) takes the one with its own name, else the first
+    by row key. 12 of them claim species in more than one family, 24 none
+    of their own name: for those the choice is fixed, not meaningful. A
+    lump's assessments all claim one species, so they are filed together.
+*   Rank by rank: where the list gives the species no value at a rank,
+    the Red List's stays. CoL gives 5,258 claimed species no order (most
+    of them molluscs: Stylommatophora) and 1,480 no family (507 of
+    Unionidae's 579). Taking the list's blank would move them from a named
+    row into "Unclassified"; keeping the Red List's leaves them as they are
+    today, counted in a row whose described species the list holds under
+    no name. That is a gap in the list's ranks, not in the filing, and is
+    left (see "What this leaves").
+*   An assessment that claims no described species (`described_role`
+    'none', 5,686: the list holds it as a subspecies, a doubtful name, or
+    not at all), or only one in another group, keeps the Red List's class,
+    order and family. Nothing else can be said of where the list would
+    file it. Such a row may still show assessed species and no described
+    ones; that is then true of the list.
+*   `taxon_group` stays the Red List's. The group is what the assessment
+    was published under, and the "placed in another group" term of the sum
+    covers the few (10) the list files in another.
+*   Genus stays the name's (`GENUS_SQL` reads `scientific_name` on both
+    sides): an assessed species is listed under its Red List name, so under
+    a family its genus row is that name's genus. A species the list holds
+    in another genus therefore sits in a genus row of its Red List name.
+*   A class or order named another way than the tree does, by the list or
+    by the Red List where its own stays, is
+    written by the tree's one name (`rank_aliases`: CoL's Teleostei as
+    Actinopterygii, Cetacea as Artiodactyla), as the tree's rows already
+    fold them. So a node's id, and a link by that name
+    (`?taxa=actinopterygii`), hold the same species as its row.
+*   Regional assessments (`lists/regional-assessed`) keep the Red List's
+    class, order and family throughout. A third of a region's species have
+    no global assessment to take the list's filing from (Europe: 8,584 of
+    22,256), so following it would file one region's species two ways; and
+    a region shows no described counts for the filing to agree with. The
+    cost: a node can hold other species under a region than under Global,
+    and switching scope keeps the node. Scombriformes, an order of CoL's,
+    lists 0 species in Europe, whose 49 are under the Red List's
+    Perciformes; in Europe 533 species differ from their global row by
+    order and 386 by family.
+
+**Genus.** The same rule one rank down. Every list file carries a lower-case
+`genus`: on species/ and the awaiting list the first word of the name (not
+the list's parent genus, which 1,773 rows had otherwise and 3,100 lacked);
+on an assessed species the first word of the name of the list species it
+counts, else of its own. So *Sorbus greenii*, which WCVP has as an *Aria*,
+is under Aria, listed by its Red List name; its Taxonomy tab gives the
+list's. *Sorbus aria* itself stays under Sorbus: WCVP has it as a
+heterotypic synonym of *Aria edulis*, which the matching does not follow
+(Matching: WCVP), so it counts no list species. Everything that asks for a
+genus reads the column (`GENUS_SQL`; in the browser `genusOfRow`, the
+species lists carrying `genus` only where it is not the name's). Regional
+assessments, Specialist Group remits and the remit check keep the name's
+genus.
+
+**What reads the new columns.** Everything that files or filters assessed
+species by class, order or family, with no change of its own, since they
+read the same column names: the tree (prebuilt and live), a node's filter
+(`filterToSql`), the Country and Realm views, the search's rank and name
+indexes, a Specialist Group's breakdown by taxon (which may now name a
+list family its remit doesn't). `COL_CLASS_ALIASES` and `COL_ORDER_ALIASES` (taxonomy-sql.ts)
+still fold the list's own variants on species/; they are not removed here.
+The nearby-species kinds (`lib/checklist/kinds.ts`) name families, so they
+list the list's spelling beside the Red List's where the two differ.
+
+**What keeps the Red List's.** Specialist Group remits: they are written
+against the Red List's classification and read `sources/assessments`, so
+no species changes group, and the sync's check that the app's remit filter
+agrees (`checks/specialist-groups.ts`) reads an assessed species by its
+`redlist_*` columns. A group's species list is its `specialist_group`
+column, not the remit re-applied. The Taxonomy tab's "The Red List puts it
+in…" label reads `redlist_family`, which the species lists carry only
+where it differs.
+
+**What a reader loses.** A family the Red List uses and the list doesn't
+(Afrothismiaceae, Dipsadidae) is no longer a row or a search result,
+unless an assessment that claims no list species is still filed there.
+Its species are under the list's family, and each one's Taxonomy tab names
+the Red List's. Per-family counts of assessed species no longer match the
+Red List website's for those families. The same holds for a genus: 787 of
+the Red List's lose all their assessed species, and 600 of those are in no
+list, so they are no longer a row, a search result or a working
+`~genus:` link (Monteverdia keeps one species; its other 83 are under
+Maytenus). Each species is still found by its name.
+
+**No toggle.** One tree: a second classification would double the prebuilt
+tree files and give every family link two meanings.
+
+**Checks.** After the change: every group's total # Assessed is unchanged;
+no assessed species changes Specialist Group; the family rows with more
+assessed than described fall, and those left hold assessments that claim
+no list species, a lump's several assessments (Cebidae: 30 assessments, 19
+MDD species), the few filed in another group, or species the list gives
+no family.
+
+**After.** Of 180,090 assessed species, 6,438 changed family, 5,826 order
+and 142 class (copepods to Copepoda, 25 corals to Octocorallia). Family rows with assessed species and no described ones:
+135 → 53 (3,579 species → 188). Rows with more assessed than described: 95
+→ 53. Rows whose % assessed is 20 points or more from the list's own: 123
+→ 47. Characidae: 200 assessed of 219 described; Cyprinidae 2,756 of
+3,307; Colubridae 1,821 of 2,214. By genus, 5,929 species moved: rows with
+assessed species and none described 1,493 → 866, rows with more assessed
+than described 632 → 378; Sorbus 251 assessed of 104 described → 44 of 104,
+Aria 134 of 152, Hedlundia 51 of 60. No species changed group, Specialist
+Group, described role or record count.
+
 ## Adding a list
 
 How much a new list costs depends on whether CoL already holds it.
@@ -550,12 +681,9 @@ name it.
     million (*Platanus × hispanica*); names WCVP doesn't hold, 1.3 million;
     and names that lead to no single species: a synonym of several species,
     unplaced, or by authors that don't settle it.
-*   A family the Red List uses and the list doesn't shows 0 described beside
-    its assessed species (Afrothismiaceae, which WCVP and CoL file in
-    Burmanniaceae; Capromyidae, in MDD's Echimyidae; issue #532): assessed
-    species count in the Red List's family, described ones in the list's.
-    The sum's "placed in another group" line and the Taxonomy tab's "In
-    Burmanniaceae in WCVP" say why.
+*   A family row can still hold assessed species and no described ones:
+    the assessments no list species is (Afrothismiaceae no longer; see "The
+    tree follows the list").
 *   The CoL revisions card counts CoL splits of an assessed species whose parts
     await assessment: for birds there are none now, and for mammals only MDD
     species with a CoL species.

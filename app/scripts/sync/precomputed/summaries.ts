@@ -288,7 +288,7 @@ const BREAKDOWN_RANKS = [
   { rank: "class", field: "classNames", sql: canonicalClassColumnSql("class_name") },
   { rank: "order", field: "orderNames", sql: canonicalOrderColumnSql("order_name") },
   { rank: "family", field: "families", sql: "lower(coalesce(family, ''))" },
-  { rank: "genus", field: "genera", sql: "lower(split_part(trim(scientific_name), ' ', 1))" },
+  { rank: "genus", field: "genera", sql: "coalesce(genus, '')" },
 ] as const;
 /** Does a rank split a node's species, or is nearly all of it one name (the fishes no group holds: 99% Actinopterygii)? Rows largest first. */
 function splits(rows: BreakdownEntry[]): boolean {
@@ -311,10 +311,10 @@ const BREAKDOWN_MAX_ROWS = 40;
  * remit naming none, and from there the first that splits the species, no
  * one name holding nine in ten (Cat SG names one family, so its breakdown is
  * by genus).
- * Assessed species are under the Red List's name, described ones under their
- * list's, so a taxon the two file differently is two rows; classes and orders
- * the two name differently are one, under the Red List's name
- * (canonicalClassColumnSql, canonicalOrderColumnSql).
+ * An assessed species is under the taxon of the list species it counts
+ * (lists/assessed), as described ones are, so the two share rows; one that
+ * counts none is under the Red List's, which may be a row of its own. Classes
+ * and orders named two ways are one (canonicalClassColumnSql, canonicalOrderColumnSql).
  */
 async function attachColCounts(
   conn: DuckDBConnection, summaries: Record<string, NodeSummary[]>,

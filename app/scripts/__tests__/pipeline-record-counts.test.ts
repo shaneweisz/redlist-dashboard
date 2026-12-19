@@ -29,7 +29,11 @@ beforeAll(async () => {
   await copy(`SELECT col_id, parent_id, coalesce(parent_id, col_id) AS species_id, 'animalia' AS kingdom, 'species' AS rank,
       status, false AS demoted, true AS in_base, NULL::VARCHAR AS source_id, false AS extinct, NULL::VARCHAR AS systems, NULL::VARCHAR AS ne_excluded,
       'birds' AS taxon_group, name AS scientific_name, NULL::VARCHAR AS authorship, NULL::INTEGER AS described_year,
-      'Chordata' AS phylum, 'AVES' AS class_name, 'ACCIPITRIFORMES' AS order_name, 'ACCIPITRIDAE' AS family, 'Accipiter' AS genus
+      'Chordata' AS phylum, 'AVES' AS class_name,
+      -- CoL names A2's order another way (an alias of Accipitriformes, taxonomy-sql.ts).
+      CASE col_id WHEN 'A2' THEN 'CATHARTIFORMES' ELSE 'ACCIPITRIFORMES' END AS order_name,
+      -- CoL files Accipiter two in another family than the Red List does, and gives Accipiter one no family.
+      CASE col_id WHEN 'A2' THEN 'PANDIONIDAE' WHEN 'A1' THEN NULL ELSE 'ACCIPITRIDAE' END AS family, 'Accipiter' AS genus
     FROM (VALUES ('A1', 'Accipiter one', NULL, 'accepted'), ('A2', 'Accipiter two', NULL, 'accepted'), ('N1', 'Accipiter three', NULL, 'accepted'),
       ('S2', 'Astur two', 'A2', 'synonym'), ('Q2', 'Accipiter two minor', 'A2', 'accepted')) t(col_id, name, parent_id, status)`, T.taxa);
   await copy(`SELECT sis::BIGINT AS sis_taxon_id, col_taxon_id, 'the whole CoL species' AS counts, 'primary' AS role, true AS counted,
@@ -154,6 +158,18 @@ describe("GBIF counts in the lists", () => {
   it("has no window for an assessment dated after today", () => {
     expect(rows["2"].gbif_georeferenced_records_since_assessment).toBeNull();
     expect(rows["2"].gbif_all_records_since_assessment).toBeNull();
+  });
+
+  it("files an assessed species where the list files the species it counts, and keeps the Red List's family beside it", () => {
+    // Accipiter two counts CoL's A2, which CoL files in Pandionidae.
+    expect([rows["2"].family, rows["2"].redlist_family]).toEqual(["PANDIONIDAE", "ACCIPITRIDAE"]);
+    // CoL gives A1 no family: the Red List's stays. Accipiter four counts no CoL species: the Red List's.
+    expect([rows["1"].family, rows["1"].redlist_family]).toEqual(["ACCIPITRIDAE", "ACCIPITRIDAE"]);
+    expect([rows["3"].family, rows["3"].redlist_family]).toEqual(["ACCIPITRIDAE", "ACCIPITRIDAE"]);
+    // Its genus is the list name's where it counts a list species, else its own name's; an awaiting species' is its name's.
+    expect([rows["1"].genus, rows["3"].genus, ne.N1.genus]).toEqual(["accipiter", "accipiter", "accipiter"]);
+    // An order the list names another way is written by the tree's one name for it.
+    expect([rows["2"].order_name, rows["2"].redlist_order, rows["2"].class_name, rows["2"].redlist_class]).toEqual(["accipitriformes", "ACCIPITRIFORMES", "AVES", "AVES"]);
   });
 
   it("puts each species in the Specialist Group whose remit holds it", async () => {

@@ -2,12 +2,23 @@
  * lists/assessed: one row per assessed species: its latest assessment, its GBIF
  * key and counts, its latest credits.
  *
- * Built from: assessments (latest), record_counts, paper_counts, lists/assessments (how many
+ * Built from: assessments (latest), rank_aliases, record_counts, paper_counts, lists/assessments (how many
  * years it was assessed in), common_names, assessment_link.
  *
  * Columns:
  *   id                       the SIS taxon id
- *   scientific_name, common_name, taxon_group, class_name, order_name, family
+ *   scientific_name, common_name, taxon_group
+ *   class_name, order_name, family
+ *                            where the tree files it: those of the described
+ *                            species it counts (filed, below), rank by rank
+ *                            (a class or order by its one name in rank_aliases),
+ *                            and the Red List's where the list gives none or it
+ *                            counts none (docs/specs/described-lists.md, "The
+ *                            tree follows the list")
+ *   genus                    the genus the tree files it in: the first word of the name of the list
+ *                            species it counts, else of its own name; lower case
+ *   redlist_class, redlist_order, redlist_family
+ *                            the Red List's own
  *   iucn_category, assessment_id, assessment_date, year_published, criteria,
  *   population_trend, movement_pattern, possibly_extinct, possibly_extinct_in_the_wild
  *   countries, fao_areas, systems, growth_forms, threat_codes, habitat_codes
@@ -145,6 +156,15 @@ claim_roles AS (
   FROM claims c JOIN claimants n USING (row_key) JOIN {{ ref('species') }} s USING (row_key)
   GROUP BY 1
 ),
+-- Where the list files it: the described species it claims, in its own group. Of several (a CoL
+-- split it counts whole), the one of its own name, else the first by row key.
+filed AS (
+  SELECT c.sis, arg_min(s, (s.scientific_name <> a.scientific_name, s.row_key)) AS s
+  FROM claims c JOIN {{ ref('species') }} s USING (row_key)
+  JOIN {{ source('sources', 'assessments') }} a ON a.sis_taxon_id = c.sis AND a.is_latest
+  WHERE s.taxon_group = a.taxon_group
+  GROUP BY 1
+),
 match_records AS (
   -- listed_as is written only where a record has one (a checklist's name).
   SELECT note.sis, replace(to_json(list_concat(
@@ -155,7 +175,15 @@ match_records AS (
 
 SELECT latest.sis_taxon_id AS id, latest.scientific_name,
        coalesce(nullif(latest.common_name, ''), inat.name, latest.common_name) AS common_name,
-       latest.taxon_group, latest.class_name, latest.order_name, latest.family,
+       latest.taxon_group,
+       -- A class or order named another way (by the list, or by the Red List where its own stays) is written by the one name the tree shows
+       -- (rank_aliases: Teleostei as Actinopterygii), so a node's id and a link by that name hold.
+       coalesce(class_alias.name, filed.s.class_name, latest.class_name) AS class_name,
+       coalesce(order_alias.name, filed.s.order_name, latest.order_name) AS order_name,
+       coalesce(filed.s.family, latest.family) AS family,
+       -- The genus of the list's name for it (Sorbus aria's species is Aria edulis: aria), else of its own.
+       lower(split_part(coalesce(filed.s.scientific_name, latest.scientific_name), ' ', 1)) AS genus,
+       latest.class_name AS redlist_class, latest.order_name AS redlist_order, latest.family AS redlist_family,
        latest.category AS iucn_category, latest.assessment_id,
        CAST(latest.assessment_date AS VARCHAR) AS assessment_date, latest.year_published,
        {{ semicolon_list("latest.countries") }} AS countries,
@@ -226,4 +254,7 @@ LEFT JOIN {{ source('link', 'described_lists') }} dl ON dl.taxon_group = latest.
 -- A matched list's (MDD's): the Red List's own list matches each assessment to itself, nothing to show.
 LEFT JOIN {{ source('link', 'list_matches') }} lm ON lm.sis_taxon_id = latest.sis_taxon_id AND dl.kind NOT IN ('redlist', 'col-source')
 LEFT JOIN claim_roles cr ON cr.sis = latest.sis_taxon_id
+LEFT JOIN filed ON filed.sis = latest.sis_taxon_id
+LEFT JOIN {{ source('sources', 'rank_aliases') }} class_alias ON class_alias.rank = 'class' AND class_alias.alias = lower(coalesce(filed.s.class_name, latest.class_name))
+LEFT JOIN {{ source('sources', 'rank_aliases') }} order_alias ON order_alias.rank = 'order' AND order_alias.alias = lower(coalesce(filed.s.order_name, latest.order_name))
 WHERE latest.is_latest
