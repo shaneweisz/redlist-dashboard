@@ -8,6 +8,7 @@ import { DashboardTaxaSummary } from "@/components/dashboard/DashboardTaxaSummar
 import { PanesLayout } from "@/components/dashboard/panes/PanesLayout";
 import { PanesBar } from "@/components/dashboard/panes/PanesBar";
 import { GroupBy } from "@/components/dashboard/GroupBy";
+import { SpeciesSearchBar } from "@/components/SpeciesSearchBar";
 import { useBrand } from "@/components/BrandProvider";
 
 interface RedListViewProps {
@@ -39,16 +40,21 @@ export default function RedListView(props: RedListViewProps = {}) {
   // frame; below it, the way in, under a switch of how it is grouped.
   return (
     <DashboardContext.Provider value={dashboard}>
-    <PanesBar sticky nav={null} />
+    {/* The tagline is the bar's "where you are" here (a taxon's bar has the
+        breadcrumb); it is the page's heading, read out but not shown on a
+        phone, where the bar has no room for it. The search is in the page
+        below rather than the bar: on this page it is a way in, not a shortcut. */}
+    <PanesBar sticky search={false} nav={brand.subtitle ? (
+      <h1 className="max-sm:sr-only flex items-center gap-3 min-w-0 text-sm text-zinc-500 dark:text-zinc-400">
+        <span aria-hidden className="text-zinc-300 dark:text-zinc-600">|</span>
+        <span className="truncate">{brand.subtitle}</span>
+      </h1>
+    ) : null} />
     <main className="max-w-5xl w-full min-w-0 mx-auto flex-1 flex flex-col min-h-0 px-4 sm:px-6 pt-4 md:pt-6">
-    {/* The tagline as the page's heading, and on its line the switch of how
-        the summary below is grouped (wrapping under it where it won't fit). */}
+    {/* The two ways in, on one line above the summary: the search, and the
+        switch of how the summary is grouped (under the search on a phone). */}
     <div className="mb-3 md:mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-      {brand.subtitle && (
-        // On a phone the tagline keeps to one line: its size follows the
-        // screen's width (it is about 24.5 of its own em wide, in the 2rem of padding).
-        <h1 className="text-xl max-sm:text-[min(1.25rem,calc((100vw-2rem)/24.5))] max-sm:whitespace-nowrap font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">{brand.subtitle}</h1>
-      )}
+      <div className="flex-1 min-w-0 basis-full sm:basis-64"><SpeciesSearchBar /></div>
       <GroupBy />
     </div>
     <div className="space-y-1 min-w-0 flex-1 flex flex-col min-h-0">
