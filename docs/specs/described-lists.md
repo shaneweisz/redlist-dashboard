@@ -206,7 +206,7 @@ checks by eye.
     | Heterotypic synonym of one (WCVP lumps it into a wider species) | no match; "synonym of" that species | 1,532 |
     | Leads to an accepted subspecies or variety | no match; "subspecies of" its species | 414 |
     | Not in WCVP, or only through a heterotypic synonym (49 are undescribed, "sp. nov.") | no match | 394 |
-    | Unplaced | no match | 189 |
+    | Unplaced | no match; "unplaced" | 189 |
     | Homonym the authors don't settle | no match | 11 |
 
     **A heterotypic synonym doesn't carry the assessment over.** The Red

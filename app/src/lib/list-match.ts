@@ -84,6 +84,7 @@ export function listKeysOf(s: ListMatchFields): string[] {
 export const LIST_NOTE_HINT: Record<string, string> = {
   "subspecies of": "The list holds this name as a subspecies or variety, not a species, so the assessment counts none of its species.",
   "synonym of": "The list holds this name as a synonym of a wider species, from another type specimen: it treats the two as one, so the assessment, of the narrower plant, counts none of its species.",
+  "unplaced": "The list holds this name as unplaced: it accepts no species under it and makes it a synonym of none, often for a fault in how the name was published. So the assessment counts none of its species.",
   "split into": "The list holds this species' former subspecies as species of their own, and no species under this name.",
   "nomen dubium": "The list treats this as a nomen dubium: a name that can't be tied to a known species. It is in the list's synonyms (its download), under no species, so it has no page there.",
 };

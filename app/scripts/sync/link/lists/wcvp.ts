@@ -133,7 +133,7 @@ async function matchRedList(conn: DuckDBConnection, wcvp: WcvpInputs, groups: st
     const cs: WcvpCandidate[] = cands.map((c) => ({ status: c.status, authors: c.authors, target: c.species_id ?? (c.infra_id ? `infra ${c.infra_id}` : null) }));
     const pick = pickWcvp(authority, cs);
     const none = { id: null, how: "no match", note: null, related: null, related_ids: null };
-    if (pick.index == null) return { ...none, why: pick.why };
+    if (pick.index == null) return { ...none, note: pick.why === "unplaced" ? "unplaced" : null, why: pick.why };
     const c = cands[pick.index];
     if (!c.species_id) return { ...none, note: c.parent_id ? "subspecies of" : null, related: c.parent_name, related_ids: c.parent_id, why: "a subspecies or variety" };
     // WCVP's record of another spelling of an accepted name is that species (Picrorhiza kurroa, of P. kurrooa).

@@ -200,7 +200,9 @@ describe("Red List → WCVP", () => {
   ])("assessment %i: %s, %s", (sis, how, list_name) => expect(matches.get(sis)).toMatchObject({ list_match: how, list_name, list_note: null }));
 
   it("matches no species for a homonym the authors don't settle, an unplaced name, or one WCVP doesn't hold", () => {
-    for (const sis of [3, 6, 9]) expect(matches.get(sis)).toMatchObject({ list_match: "no match", list_id: null, list_note: null });
+    for (const sis of [3, 6, 9]) expect(matches.get(sis)).toMatchObject({ list_match: "no match", list_id: null });
+    // Only the unplaced name says what the list makes of it.
+    expect([3, 6, 9].map((sis) => matches.get(sis)!.list_note)).toEqual([null, "unplaced", null]);
     expect(summary.wcvp!.unmatchedAssessments).toEqual({ "a heterotypic synonym": 2, "a subspecies or variety": 1, "homonym, authors unclear": 1, "not in WCVP": 1, unplaced: 1 });
   });
 

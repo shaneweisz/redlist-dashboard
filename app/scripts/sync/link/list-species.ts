@@ -44,7 +44,8 @@
  *   list_note       for an assessment no list species matches (list_match 'no
  *                   match', list_id NULL), what the list makes of its name: 'subspecies
  *                   of', 'split into' (its subspecies are MDD species), 'nomen dubium',
- *                   'synonym of' (WCVP's heterotypic synonym of a wider species)
+ *                   'synonym of' (WCVP's heterotypic synonym of a wider species),
+ *                   'unplaced' (WCVP holds the name, under no accepted species)
  *   list_related    the MDD species list_note names, ';'-joined
  *   list_related_ids their MDD ids, in the same order
  *
