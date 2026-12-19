@@ -52,10 +52,10 @@ export default function RedListView(props: RedListViewProps = {}) {
     ) : null} />
     <main className="max-w-5xl w-full min-w-0 mx-auto flex-1 flex flex-col min-h-0 px-4 sm:px-6 pt-4 md:pt-6">
     {/* The two ways in, on one line above the summary, as a toolbar has
-        them: the search first, then the switch of how the summary is grouped
-        (under the search on a phone). */}
+        them: the search first, as wide as the bar's (PanesBar), then the
+        switch of how the summary is grouped (under the search on a phone). */}
     <div className="mb-3 md:mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-      <div className="flex-1 min-w-0 basis-full sm:basis-64"><SpeciesSearchBar /></div>
+      <div className="flex-1 min-w-0 basis-full sm:basis-64 sm:max-w-[28rem]"><SpeciesSearchBar /></div>
       <GroupBy />
     </div>
     <div className="space-y-1 min-w-0 flex-1 flex flex-col min-h-0">
