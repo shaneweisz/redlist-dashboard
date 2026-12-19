@@ -48,16 +48,16 @@ WITH also AS (
 ),
 owner AS (
   -- An unassessed species' usages, and a list species' split off an assessment: those counted through its split-into row.
-  SELECT o.usage_key, o.col_id FROM {{ ref('usage_owner') }} o WHERE o.col_id IS NOT NULL
+  SELECT o.usage_key, o.col_id, o.col_id AS part FROM {{ ref('usage_owner') }} o WHERE o.col_id IS NOT NULL
   UNION ALL
   -- EXISTS, not a join: a usage stays one row however many link rows match it.
-  SELECT o.usage_key, o.link_usage_id FROM {{ ref('usage_owner') }} o
+  SELECT o.usage_key, o.link_usage_id, o.link_usage_id FROM {{ ref('usage_owner') }} o
   WHERE EXISTS (SELECT 1 FROM {{ source('link', 'assessment_link') }} l
                 WHERE l.sis_taxon_id = o.sis_taxon_id AND l.col_taxon_id = o.link_usage_id AND l.relation = 'split into' AND l.counted)
     AND o.link_usage_id IN (SELECT col_id FROM {{ ref('species') }} WHERE list <> 'col' AND awaiting AND col_id IS NOT NULL)
   UNION ALL
   -- The other CoL species its list files under it: unassessed, so each owns its usages.
-  SELECT o.usage_key, a.col_id FROM {{ ref('usage_owner') }} o JOIN also a ON a.also_col_id = o.col_id
+  SELECT o.usage_key, a.col_id, a.also_col_id FROM {{ ref('usage_owner') }} o JOIN also a ON a.also_col_id = o.col_id
 ),
 counts AS (
   SELECT o.col_id, coalesce(sum(c.n) FILTER (c.georef), 0)::BIGINT AS georef, sum(c.n)::BIGINT AS all_records
@@ -70,13 +70,13 @@ ne_countries AS (
   FROM {{ source('sources', 'occurrence_countries') }} c JOIN owner o ON o.usage_key = c.usage_key
   GROUP BY 1
 ),
--- Each CoL species a count with others takes: its own first, then the others by records.
+-- Each CoL species a count with others takes: its own first, then the others by
+-- records. From owner, as the count is, so the parts add up to it.
 per_species AS (
-  SELECT x.col_id, x.part, coalesce(sum(c.n), 0)::BIGINT AS n
+  SELECT x.col_id, x.part, coalesce(n.n, 0)::BIGINT AS n
   FROM (SELECT DISTINCT col_id, col_id AS part FROM also UNION ALL SELECT col_id, also_col_id FROM also) x
-  LEFT JOIN {{ ref('usage_owner') }} w ON w.col_id = x.part
-  LEFT JOIN {{ source('sources', 'occurrences') }} c ON c.usage_key = w.usage_key
-  GROUP BY 1, 2
+  LEFT JOIN (SELECT o.col_id, o.part, sum(c.n) AS n FROM owner o JOIN {{ source('sources', 'occurrences') }} c ON c.usage_key = o.usage_key GROUP BY 1, 2) n
+    ON n.col_id = x.col_id AND n.part = x.part
 ),
 match_records AS (
   SELECT p.col_id, to_json(list(struct_pack(id := t.col_id, name := t.scientific_name, authorship := t.authorship, status := t.status,

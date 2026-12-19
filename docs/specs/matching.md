@@ -314,8 +314,8 @@ species' steps count *s* whole; and a CoL species two species' checklist
 names reach goes to neither. A split-into record from a checklist name
 doesn't make its species the GBIF key over the species' own *part of*
 record: of those, the one with more records. *Why*: CoL holds 262 species
-that BirdLife files under an assessed bird, and 965 that WCVP files under
-820 assessed plants (the hooded crow under *Corvus
+that BirdLife files under an assessed bird, and 966 that WCVP files under
+821 assessed plants (the hooded crow under *Corvus
 corone*, *Zosterops capensis* under the Cape white-eye *Z. virens*); their
 22 million GBIF records counted for no one.
 

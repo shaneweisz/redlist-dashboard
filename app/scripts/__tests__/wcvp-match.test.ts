@@ -22,6 +22,10 @@ describe("authorsAgree", () => {
     ["Wall.", "Blume", 0],
     // The son is not the father, and one letter is no abbreviation.
     ["Hook.", "Hook.f.", 0],
+    // The son written with a space, or "fil.": still the son, by his surname.
+    ["Baker f.", "Bak.f.", 2],
+    ["Baker fil.", "Baker f.", 2],
+    ["Baker f.", "Keng f.", 0],
     ["L.", "Lam.", 0],
     ["(G.Forst.) Markgr.", "(Gillespie) A.C.Sm.", 0],
     [null, "L.", 0],

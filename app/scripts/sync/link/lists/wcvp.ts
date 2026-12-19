@@ -124,7 +124,8 @@ async function matchRedList(conn: DuckDBConnection, wcvp: WcvpInputs, groups: st
     const c = cands[pick.index];
     if (!c.species_id) return { ...none, note: c.parent_id ? "subspecies of" : null, related: c.parent_name, related_ids: c.parent_id, why: "a subspecies or variety" };
     // WCVP's record of another spelling of an accepted name is that species (Picrorhiza kurroa, of P. kurrooa).
-    if (c.status === "Orthographic") return { id: c.species_id, how: how || "spelling variant", note: null, related: null, related_ids: null, why: pick.otherAuthors ? "other authors" : null };
+    // Of a synonym's name, it is a synonym as that name is: the rules below.
+    if (c.status === "Orthographic" && c.species_name && orthographicKey(c.cand_name) === orthographicKey(c.species_name)) return { id: c.species_id, how: how || "spelling variant", note: null, related: null, related_ids: null, why: pick.otherAuthors ? "other authors" : null };
     // Another record of the species' own name (an invalid or illegitimate earlier publication of it: Rosa arabica Crép.) is that species.
     if (c.status !== "Accepted" && c.species_name === c.cand_name) return { id: c.species_id, how: how || "same name", note: null, related: null, related_ids: null, why: pick.otherAuthors ? "other authors" : null };
     if (c.status !== "Accepted" && !c.homotypic) return { ...none, note: "synonym of", related: c.species_name, related_ids: c.species_id, why: "a heterotypic synonym" };
@@ -236,14 +237,18 @@ export async function buildWcvp(
     ["spelling variant", `SELECT m.id, c.col_id FROM wcvp m JOIN wcvp_col_keys km ON km.name = m.name JOIN wcvp_col_keys kc ON kc.key = km.key
       JOIN col_acc c ON c.name = kc.name AND ${inWcvp}`],
     ["red list match", `SELECT x.id, r.col_is AS col_id FROM rl_wcvp x JOIN rl r USING (sis) WHERE x.how = 'same name' AND r.col_is IS NOT NULL`],
-    // By CoL's authors, not the bare name: a homonym's CoL species is another plant's.
-    ["list synonym", `SELECT f.id, f.col_id FROM wcvp_filed f JOIN col_acc c USING (col_id) WHERE NOT f.infra`],
+    // By CoL's authors, not the bare name: a homonym's CoL species is another plant's. Of several, one
+    // (a synonym of the species before one of a subspecies of it, then by id): the rest count beside it, so the choice changes no count.
+    ["list synonym", `SELECT id, col_id FROM (SELECT f.id, f.col_id, row_number() OVER (PARTITION BY f.id ORDER BY f.infra, f.col_id) AS rn
+        FROM wcvp_filed f JOIN col_acc c USING (col_id) WHERE f.col_id NOT IN (SELECT col_id FROM wcvp_col WHERE col_id IS NOT NULL)) WHERE rn = 1`],
   ]);
   await buildCountedWhole(conn, files.link);
 
   // The other CoL species WCVP files under a species: their GBIF records are its too (an awaiting species': see wcvp_rows).
+  // Not one an assessment counts whole: its records and its names are that assessment's (Viburnum maculatum, in WCVP V. lantana).
   await conn.run(`CREATE TEMP TABLE wcvp_also AS
-    SELECT id, col_id FROM wcvp_filed WHERE col_id NOT IN (SELECT col_id FROM wcvp_col WHERE col_id IS NOT NULL)`);
+    SELECT id, col_id FROM wcvp_filed WHERE col_id NOT IN (SELECT col_id FROM wcvp_col WHERE col_id IS NOT NULL)
+      AND col_id NOT IN (SELECT col_id FROM counted_whole)`);
 
   // CoL's classification of each family, else genus: the commonest among its accepted species of these groups.
   const cls = (by: string) => `SELECT lower(${by}) AS k, mode(struct_pack(kingdom := lower(kingdom), phylum := lower(phylum), class_name := lower(class_name),

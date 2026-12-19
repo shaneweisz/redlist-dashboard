@@ -146,6 +146,8 @@ export function occurrenceTaxa(gbifSpeciesKey: string): Promise<OccurrenceTaxa> 
  * of occurrenceTaxa. Nearby species uses it so records under a split's other
  * species are credited to the Red List species that counts them (*Butorides
  * virescens*'s records to *B. striata*), not dropped for matching no key.
+ * Likewise the other CoL species a species awaiting assessment counts
+ * (lists/ne's match_records: *Lamium argentatum*'s to *L. galeobdolon*).
  * Keys nothing counts whole are left out.
  */
 export async function ownersOfSpeciesKeys(keys: readonly string[]): Promise<Map<string, string>> {
@@ -157,6 +159,12 @@ export async function ownersOfSpeciesKeys(keys: readonly string[]): Promise<Map<
     FROM read_parquet('${parquetUri("assessment_link.parquet")}') l
     JOIN read_parquet('${parquetUri("assessed.parquet")}') a ON a.id = l.sis_taxon_id
     WHERE l.counted AND l.relation IN ('is', 'split into') AND l.col_species_id IN (${list})
+    GROUP BY 1
+    UNION ALL
+    SELECT key, min(col_id) AS owner
+    FROM (SELECT col_id, unnest(from_json(match_records, '[{"id": "VARCHAR", "role": "VARCHAR"}]'), recursive := true)
+          FROM read_parquet('${parquetUri("ne.parquet")}') WHERE match_records IS NOT NULL) t(col_id, key, role)
+    WHERE role = 'also' AND key IN (${list})
     GROUP BY 1`)).getRowObjects();
   return new Map(rows.filter((r) => r.owner != null).map((r) => [String(r.key), String(r.owner)]));
 }

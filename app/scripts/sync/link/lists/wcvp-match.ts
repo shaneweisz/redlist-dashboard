@@ -15,12 +15,14 @@ export interface WcvpCandidate {
 /** Lowercase letters only; an umlaut and its transliteration alike ("Müll.Arg.", "Muell.Arg."). */
 const fold = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/([aou])e(?=[a-z])/g, "$1").replace(/[\s\u00a0.]/gu, "");
 
+/** "f." or "fil." (filius) after an author names the son: "Hook.f.", "Baker f.", "Baker fil.". */
+const SON = /(\.\s?|\s+)f(il)?\.?$/;
 /** An author as a surname: no initials or forenames before it ("R.C.Koeppen", "Fritz Schwarz", "W.J.de Wilde"); "Hook.f." stays the son. */
 function surname(author: string): string {
   const a = author.trim().replace(/^(?:\p{Lu}\p{Ll}?\.-?\s*)+(?=\p{L}{2})/u, "");
-  // "f." (filius) names the son: marked, so "Hook.f." is never an abbreviation of "Hook.".
-  const son = /\.\s?f(il)?\.?$/.test(a);
-  return (fold(a.replace(/\.\s?f(il)?\.?$/, "").split(/\s+/).pop() ?? "") || fold(author)) + (son ? "#" : "");
+  // The son is marked, so "Hook.f." is never an abbreviation of "Hook.".
+  const son = SON.test(a);
+  return (fold(a.replace(SON, "").split(/\s+/).pop() ?? "") || fold(author)) + (son ? "#" : "");
 }
 const authorsOf = (part: string) => part.split(/&|,|\bet\b|\band\b/).map(surname).filter(Boolean);
 
