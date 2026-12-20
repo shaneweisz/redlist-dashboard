@@ -1,9 +1,9 @@
 cff-version: 1.2.0
 message: "If you use Dash for Life, please cite it as below."
 type: software
-title: "Dash for Life: A dashboard for conservation of threatened species"
+title: "Dash for Life: A dashboard to support IUCN Red List assessments"
 abstract: >-
-  A web dashboard for conservation of threatened species: IUCN Red List
+  A web dashboard to support IUCN Red List assessments: Red List
   assessment coverage and reassessment priorities, the described species
   still awaiting a first assessment, and the GBIF occurrence records,
   literature and CITES trade behind them, linked through the Catalogue of
