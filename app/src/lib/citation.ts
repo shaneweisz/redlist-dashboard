@@ -12,7 +12,7 @@
 import type { DataVersions } from "./data/data-versions";
 
 export const SITE_URL = "https://dashforlife.org";
-const TITLE = "Dash for Life: A dashboard for conservation of threatened species";
+const TITLE = "Dash for Life: A dashboard to support IUCN Red List assessments";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
@@ -52,7 +52,7 @@ export function dashboardBibtex(sync: string | undefined, v: DataVersions, acces
     `@misc{weisz_dashforlife${year ? `_${year}` : ""},`,
     `  author = {Weisz, Shane},`,
     // Braces keep the name's capitals in styles that lowercase titles.
-    `  title = {${TITLE.replace("Dash for Life", "{Dash for Life}")}},`,
+    `  title = {${TITLE.replace("Dash for Life", "{Dash for Life}").replace("IUCN Red List", "{IUCN Red List}")}},`,
     ...(year ? [`  year = {${year}},`] : []),
     `  howpublished = {\\url{${SITE_URL}}},`,
     `  note = {${note}}`,
