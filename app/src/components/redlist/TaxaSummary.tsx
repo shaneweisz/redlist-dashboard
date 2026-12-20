@@ -580,13 +580,13 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
   // Under a realm, # Red List Assessed takes its bar again for the rows whose %
   // can be counted (REALM_PERCENT_GROUPS: all of Marine, freshwater fishes,
   // molluscs and crustaceans, land molluscs and crustaceans); the rest keep their count in the bar's place.
-  // In countries, the same for the vascular plant groups (placeDescribed, by
-  // WCVP's native range), once a row holding one is open. Country View's own
-  // narrow table (compactPlaceBars) gives them its small bar beside the count.
-  const placeBars = scopeStyleColumns && !!countryPart
+  // A taxon opened from a country: the same for the vascular plant groups
+  // (placeDescribed, by WCVP's native range), once a row holding one is open.
+  // Not Country View's own table: beside the map it has no room for a bar,
+  // and the taxon's header carries the %.
+  const placeBars = scopeStyleColumns && !!countryPart && layoutMode !== "country"
     && [...expandedTaxa].some((id) => subgroupData[id]?.some((sg) => sg.placeDescribed != null));
-  const compactPlaceBars = placeBars && layoutMode === "country";
-  const realmBars = scopeStyleColumns && (taxa.some((t) => t.realmDescribed != null) || (placeBars && !compactPlaceBars));
+  const realmBars = scopeStyleColumns && (taxa.some((t) => t.realmDescribed != null) || placeBars);
   // # Needs Updating's compact count + small bar is for Country View's narrower
   // table. A region scope keeps the full-width table but hides its other
   // columns, so there the column takes the freed width with the plain table's
@@ -1259,30 +1259,7 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
   // A scoped row's # Red List Assessed: its plain count, or under a realm with
   // bars (realmBars) its bar where it has a %, else the count alone in the
   // bar's count slot, so the column's counts line up with no bar to show.
-  // In Country View's narrow table (compactPlaceBars), a plant group's % is
-  // beside its count with a thin bar under the two: beside them, a bar
-  // pushed # Needs Updating out of the box. The other rows keep the %'s room
-  // empty, so the counts line up.
   const renderScopedAssessed = (count: number, realmDescribed: number | undefined, plainClass: string, isAll = false) => {
-    if (compactPlaceBars) {
-      const percent = realmDescribed ? (count / realmDescribed) * 100 : null;
-      const pctSlot = "w-12 text-right flex-shrink-0 text-xs md:text-sm tabular-nums";
-      return (
-        <div className="inline-flex flex-col items-stretch gap-1 align-middle">
-          <div className="flex items-center justify-end gap-1.5">
-            <span className={`${plainClass} tabular-nums`}>{count.toLocaleString()}</span>
-            {percent != null
-              ? <span className={`${pctSlot} font-medium text-zinc-700 dark:text-zinc-300`}>{percent.toFixed(1)}%</span>
-              : <span aria-hidden="true" className={pctSlot} />}
-          </div>
-          {percent != null && (
-            <div className="h-1.5 rounded-full bg-zinc-200 dark:bg-zinc-700 overflow-hidden" aria-hidden="true">
-              <div className="h-full rounded-full" style={{ width: `${Math.min(100, Math.max(0, percent))}%`, backgroundColor: getAssessedBarColor(percent) }} />
-            </div>
-          )}
-        </div>
-      );
-    }
     if (!realmBars) return <span className={`${plainClass} tabular-nums`}>{count.toLocaleString()}</span>;
     if (realmDescribed) return renderAssessedBar((count / realmDescribed) * 100, count, { isAll });
     return (
@@ -1994,7 +1971,7 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
             {/* In Country View beside the map it may wrap: its numbers are
                 short, and kept on one line the header alone pushed the table
                 wider than its box. On a phone the table scrolls anyway. */}
-            {realmBars || placeBars ? (
+            {realmBars ? (
               <span className="inline-flex items-center gap-1">
                 # Red List Assessed
                 <HoverNote note={placeBars ? PLACE_PERCENT_NOTE : REALM_PERCENT_NOTE}>

@@ -114,7 +114,6 @@ export function AssessmentTextCard() {
             // Emptying the box (or its ✕) is clearing the filter.
             if (!e.target.value && assessmentTextQuery) apply("");
           }}
-          placeholder='chytrid, "bushmeat trade", Serengeti'
           aria-label="Search the assessment text"
           className="min-w-0 flex-1 px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-zinc-400 dark:focus:ring-zinc-500 text-sm disabled:opacity-50"
         />
