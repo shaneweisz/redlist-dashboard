@@ -22,6 +22,7 @@
     "sync:compare": "npx tsx scripts/sync/checks/compare.ts",
     "seeds:json": "npx tsx scripts/lib/specialist-group-seeds.ts",
     "upload-data-to-r2": "npx tsx scripts/sync/upload-data-to-r2.ts",
+    "prune-syncs": "npx tsx scripts/sync/prune-syncs.ts",
     "fetch-data-from-r2": "npx tsx scripts/build/fetch-data-from-r2.ts",
     "fetch-duckdb-ext": "npx tsx scripts/build/fetch-duckdb-ext.ts",
     "build-prebuilt": "npx tsx scripts/build/build-prebuilt.ts",
@@ -70,6 +71,7 @@
     "pg": "^8.18.0",
     "playwright": "^1.64.1",
     "tailwindcss": "^4",
+    "tsx": "^4.23.16",
     "typescript": "~6.0.3",
     "vite": "^8.4.4",
     "vitest": "^5.1.0"

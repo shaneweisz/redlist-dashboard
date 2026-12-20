@@ -151,7 +151,7 @@ Four ways, and each has its own folder in [`app/scripts/`](app/scripts/README.md
 | | When | Where | What it does | Docs |
 |---|---|---|---|---|
 | **Sync** | monthly, by hand | your machine | builds every number (counts, links, the Not Evaluated list) from the Red List database, a GBIF snapshot and Catalogue of Life, and uploads it to R2 as a new `syncs/<timestamp>/` | [docs/sync.md](docs/sync.md) |
-| **Build** | every deploy | Vercel | downloads the sync `app/latest-sync.txt` names and packages it for the deployed code: species lists, search and tree as static files. Never changes a number | [docs/build.md](docs/build.md) |
+| **Build** | every deploy | GitHub Actions | downloads the sync `app/latest-sync.txt` names and packages it for the deployed code: species lists, search and tree as static files. Never changes a number | [docs/build.md](docs/build.md) |
 | **Occasional publishes** | when their source changes | your machine | narratives (each Red List release), range maps and AOH rasters, map overlays, reference data | [app/scripts/README.md](app/scripts/README.md) |
 | **Live** | each request | Vercel | the API routes: the sync's parquets from R2, its summaries, and GBIF, iNaturalist, CITES, literature and the Red List API | [docs/app.md](docs/app.md) |
 
@@ -210,6 +210,7 @@ The data lives in a private R2 bucket rather than in the repo, so the first step
 | `npm run sync:lineage` | sync | Serve dbt's docs for the build: each model's SQL, tests and lineage |
 | `npm run sync:openalex` | sync | Read a new OpenAlex release in full (days; once per release) |
 | `npm run upload-data-to-r2` | sync | Upload `app/data/sync/` as a new timestamped sync (`sync:publish` runs it) |
+| `npm run prune-syncs` | sync | List the old syncs in R2 that were never live (`-- --delete` removes them) |
 | `npm run build-narratives` / `upload-narratives-to-r2` | publish | The narrative-search parquets, once per Red List release |
 
 The scripts without an npm name (maps, config, the pre-built files' checks) run with `npx tsx scripts/<folder>/<script>.ts`; [`app/scripts/README.md`](app/scripts/README.md) lists every script by folder.

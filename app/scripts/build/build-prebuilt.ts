@@ -3,10 +3,10 @@
  * tree children), reused between deploys when nothing they depend on changed.
  *
  * Building them is three-quarters of a deploy (about 3.5 of 4.8 minutes on
- * Vercel's 3 cores, search shards alone 2.3), yet they change only when the
- * sync or the code that builds them does. So the output is kept in
- * .next/cache, which Vercel restores at the start of every build, under a key
- * made of:
+ * 3 cores, search shards alone 2.3), yet they change only when the sync or the
+ * code that builds them does. So the output is kept in .next/cache/prebuilt,
+ * which the deploy workflow (.github/workflows/deploy.yml) saves and restores
+ * between builds, under a key made of:
  *
  *   - the sync name (latest-sync.txt): a sync's files never change once
  *     uploaded, and its date is the "as of" date the files use
@@ -15,9 +15,12 @@
  *
  * A hit copies the cached folder into public/prebuilt/<sync>/; a miss runs the
  * three builders and caches what they wrote. Only the latest entry is kept, so
- * the cache holds one set (about 165 MB).
+ * the folder holds one set (about 165 MB); the workflow stores one such folder
+ * per key.
  *
  * Usage:  npx tsx scripts/build/build-prebuilt.ts [--no-cache]
+ *         npx tsx scripts/build/build-prebuilt.ts --print-key
+ *           prints <sync>-<key> and builds nothing: the deploy workflow's cache key
  */
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
@@ -72,6 +75,10 @@ function main(): void {
   const sync = fs.readFileSync(path.join(APP_DIR, "latest-sync.txt"), "utf-8").trim();
   const out = path.join(APP_DIR, "public", "prebuilt", sync);
   const { key, files } = cacheKey(sync);
+  if (process.argv.includes("--print-key")) {
+    console.log(`${sync}-${key}`);
+    return;
+  }
   const cached = path.join(CACHE_ROOT, `${sync}-${key}`);
   const useCache = !process.argv.includes("--no-cache");
 

@@ -1,7 +1,7 @@
 /**
  * fetch-data-from-r2: the sync app/latest-sync.txt names → app/data/sync/.
  *
- * The first step of every build (`prebuild`), on Vercel and locally: the
+ * The first step of every build (`prebuild`), in the deploy workflow and locally: the
  * branch's pointer decides which sync it builds with. app/data/sync is replaced
  * whole, so it holds exactly that sync and no file an older one left.
  *

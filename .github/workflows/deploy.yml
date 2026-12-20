@@ -1,0 +1,215 @@
+name: Deploy
+
+# Builds the app here and uploads the result to Vercel, so Vercel only hosts:
+# it runs no build of its own (`git.deploymentEnabled: false` in
+# app/vercel.json), which is what it bills by the CPU minute. docs/build.md.
+#
+#   - push to main      -> production
+#   - pull request      -> preview (the link is on the PR, under Deployments)
+#   - workflow_dispatch -> preview of the chosen branch (production if main)
+#
+# Safety notes (this repo is public):
+#   - A pull request from a fork gets no secrets from GitHub, and the job is
+#     skipped for one, so outside code never runs with the Vercel token.
+#   - VERCEL_TOKEN can deploy to the project, production included, and read
+#     its environment variables that are not marked Sensitive (`vercel pull`
+#     downloads them for the build, the Sentry token among them). Scope it to
+#     the one project.
+#   - These are repository secrets, so anyone who can push a branch here can
+#     run a workflow that reads them.
+#   - Each secret is passed only to the steps that use it, and the Vercel
+#     token is used once before any of the repo's dependencies run. That
+#     keeps it out of their environment; it is not isolation, since the build
+#     runs on the same machine before the deploy step.
+#   - R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY only download the sync: give
+#     them a read-only R2 token for the data bucket.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch: {}
+
+# One deploy at a time per pull request or branch. A newer push to a pull
+# request cancels the build under way; on main a build under way finishes and
+# only the newest waiting one runs after it.
+concurrency:
+  group: deploy-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  VERCEL_CLI_VERSION: 69.6.0
+
+jobs:
+  deploy:
+    if: >-
+      github.event_name != 'pull_request' ||
+      (github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]')
+    runs-on: ubuntu-latest
+    # A hung download or upload must not hold up every later deploy of main.
+    timeout-minutes: 20
+    # Records a GitHub deployment, so the pull request links to its preview.
+    environment:
+      name: ${{ (github.event_name != 'pull_request' && github.ref == 'refs/heads/main') && 'Production' || 'Preview' }}
+      url: ${{ (github.event_name != 'pull_request' && github.ref == 'refs/heads/main') && 'https://dashforlife.org' || steps.deploy.outputs.url }}
+    env:
+      HAS_VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN != '' }}
+      HAS_R2_KEYS: ${{ secrets.R2_ACCESS_KEY_ID != '' && secrets.R2_SECRET_ACCESS_KEY != '' }}
+      VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+      TARGET: ${{ (github.event_name != 'pull_request' && github.ref == 'refs/heads/main') && 'production' || 'preview' }}
+      BRANCH: ${{ github.head_ref || github.ref_name }}
+      # The commit being built: a pull request's own head, not GitHub's merge with main.
+      COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+
+    steps:
+      - name: Check the Vercel settings are present
+        run: |
+          missing=""
+          [ "$HAS_VERCEL_TOKEN" = true ] || missing="$missing VERCEL_TOKEN(secret)"
+          [ -n "$VERCEL_ORG_ID" ] || missing="$missing VERCEL_ORG_ID(variable)"
+          [ -n "$VERCEL_PROJECT_ID" ] || missing="$missing VERCEL_PROJECT_ID(variable)"
+          [ "$HAS_R2_KEYS" = true ] || missing="$missing R2_ACCESS_KEY_ID(secret) R2_SECRET_ACCESS_KEY(secret)"
+          if [ -n "$missing" ]; then
+            echo "::error::Not set in the repository's Actions settings:$missing. Nothing was deployed."
+            exit 1
+          fi
+
+      # Production is whatever deployed last, so re-running the run of an
+      # older commit would put that commit live over a newer one.
+      - name: Check main has not moved on
+        if: env.TARGET == 'production'
+        env:
+          REPO: ${{ github.repository }}
+        run: |
+          head=$(git ls-remote "https://github.com/$REPO" refs/heads/main | cut -f1)
+          [ -n "$head" ] || { echo "::error::Could not read main's head"; exit 1; }
+          if [ "$head" != "$COMMIT" ]; then
+            echo "::error::main is at $head, this run is for $COMMIT. Not deploying an older commit to production; run the newest commit's deploy."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.COMMIT }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Install the Vercel CLI
+        run: npm install --global "vercel@$VERCEL_CLI_VERSION"
+
+      # Before the repo's dependencies are installed, so none of their code
+      # has run yet when the token is used. The CLI runs from the repository
+      # root: the project's Root Directory setting (app) says where the app is.
+      - name: Pull the project settings and environment variables
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          if [ "$TARGET" = production ]; then
+            vercel pull --yes --environment=production
+          else
+            vercel pull --yes --environment=preview --git-branch="$BRANCH"
+          fi
+          # `vercel pull` returns a variable marked Sensitive in Vercel as
+          # empty, and a build with an empty one still succeeds: without the
+          # PostHog key the site ships with analytics off, without the Sentry
+          # token with no source maps. So the ones the build reads must have
+          # a value. The pulled secrets are also masked in this public log.
+          names=" "
+          empty=""
+          while IFS= read -r line; do
+            case "$line" in ''|'#'*) continue ;; esac
+            name=${line%%=*}
+            value=${line#*=}; value=${value#\"}; value=${value%\"}
+            names="$names$name "
+            case "$name" in
+              NEXT_PUBLIC_*|SENTRY_AUTH_TOKEN|R2_ACCOUNT_ID) [ -n "$value" ] || empty="$empty $name" ;;
+            esac
+            case "$name" in
+              NEXT_PUBLIC_*) ;;
+              *KEY*|*TOKEN*|*SECRET*|*PASSWORD*) [ -z "$value" ] || echo "::add-mask::$value" ;;
+            esac
+          done < ".vercel/.env.$TARGET.local"
+          for name in NEXT_PUBLIC_POSTHOG_KEY SENTRY_AUTH_TOKEN R2_ACCOUNT_ID; do
+            case "$names" in *" $name "*) ;; *) empty="$empty $name" ;; esac
+          done
+          if [ -n "$empty" ]; then
+            echo "::error::Vercel's $TARGET environment gave no value for:$empty. The build reads these, so they can't be marked Sensitive in Vercel (or pass them from a repository secret, as the R2 keys are)."
+            exit 1
+          fi
+
+      - name: Install dependencies
+        run: npm ci
+        working-directory: app
+
+      # The pre-built files (species lists, search shards, tree) are reused
+      # between deploys: build-prebuilt.ts keeps them in .next/cache/prebuilt
+      # under a key of the sync and the code that builds them. Same key here,
+      # so a hit restores exactly the set the build would otherwise rebuild.
+      - name: Key of the pre-built files
+        id: prebuilt
+        run: |
+          key=$(npx tsx scripts/build/build-prebuilt.ts --print-key)
+          if [[ ! "$key" =~ ^[0-9A-Za-z:-]+-[0-9a-f]{16}$ ]]; then
+            echo "::error::build-prebuilt.ts --print-key did not print a key. A branch cut before the deploy workflow existed needs main merged into it."
+            exit 1
+          fi
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+        working-directory: app
+
+      - uses: actions/cache@v4
+        with:
+          path: app/.next/cache/prebuilt
+          key: prebuilt-${{ steps.prebuilt.outputs.key }}
+
+      # The two R2 keys are Sensitive in Vercel, so they are secrets here
+      # too; a value set here wins over the empty pulled one. The other
+      # Sensitive variables are read only by the running app, which gets
+      # them from Vercel as before.
+      #
+      # Vercel's own builds set the VERCEL_* variables below and Sentry reads
+      # them: the browser's environment tag (preview or production), the
+      # release name, and the commits attached to a production release.
+      - name: Build
+        env:
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          NEXT_PUBLIC_VERCEL_ENV: ${{ env.TARGET }}
+          VERCEL_GIT_COMMIT_SHA: ${{ env.COMMIT }}
+          VERCEL_GIT_COMMIT_REF: ${{ env.BRANCH }}
+          VERCEL_GIT_REPO_OWNER: ${{ github.repository_owner }}
+          VERCEL_GIT_REPO_SLUG: ${{ github.event.repository.name }}
+        run: |
+          if [ "$TARGET" = production ]; then vercel build --prod; else vercel build; fi
+          # What gets uploaded must not hold the pulled environment file.
+          found=$(find .vercel/output -name '.env*' -type f | head -5)
+          if [ -n "$found" ]; then
+            echo "::error::Environment files in the build output: $found"
+            exit 1
+          fi
+
+      - name: Deploy
+        id: deploy
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          if [ "$TARGET" = production ]; then
+            vercel deploy --prebuilt --prod > deploy.out
+          else
+            vercel deploy --prebuilt --meta githubDeployment=1 --meta githubCommitRef="$BRANCH" > deploy.out
+          fi
+          cat deploy.out
+          # stdout is the deployment URL, or JSON holding it.
+          url=$(grep -oE 'https://[A-Za-z0-9.-]+' deploy.out | head -1)
+          [ -n "$url" ] || { echo "::error::vercel deploy printed no URL"; exit 1; }
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "Deployed $COMMIT to $TARGET: $url" >> "$GITHUB_STEP_SUMMARY"
