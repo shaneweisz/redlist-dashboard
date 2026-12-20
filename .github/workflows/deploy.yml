@@ -14,6 +14,9 @@ name: Deploy
 #   - VERCEL_TOKEN can deploy to the project and read its environment
 #     variables that are not marked Sensitive (`vercel pull` downloads them
 #     for the build, the Sentry token among them). Scope it to the one project.
+#   - Each secret is given only to the steps that use it: the Vercel token
+#     to pull and deploy, the R2 keys to the build. The steps that run the
+#     dependencies' code (npm ci, the build) never see the Vercel token.
 #   - R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY only download the sync: give
 #     them a read-only R2 token for the data bucket.
 
@@ -48,7 +51,7 @@ jobs:
       name: ${{ (github.event_name != 'pull_request' && github.ref == 'refs/heads/main') && 'Production' || 'Preview' }}
       url: ${{ steps.deploy.outputs.url }}
     env:
-      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      HAS_VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN != '' }}
       HAS_R2_KEYS: ${{ secrets.R2_ACCESS_KEY_ID != '' && secrets.R2_SECRET_ACCESS_KEY != '' }}
       VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
       VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
@@ -59,7 +62,7 @@ jobs:
       - name: Check the Vercel settings are present
         run: |
           missing=""
-          [ -n "$VERCEL_TOKEN" ] || missing="$missing VERCEL_TOKEN(secret)"
+          [ "$HAS_VERCEL_TOKEN" = true ] || missing="$missing VERCEL_TOKEN(secret)"
           [ -n "$VERCEL_ORG_ID" ] || missing="$missing VERCEL_ORG_ID(variable)"
           [ -n "$VERCEL_PROJECT_ID" ] || missing="$missing VERCEL_PROJECT_ID(variable)"
           [ "$HAS_R2_KEYS" = true ] || missing="$missing R2_ACCESS_KEY_ID(secret) R2_SECRET_ACCESS_KEY(secret)"
@@ -104,6 +107,8 @@ jobs:
       # The CLI runs from the repository root: the project's Root Directory
       # setting (app) tells it where the app is.
       - name: Pull the project settings and environment variables
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
         run: |
           if [ "$TARGET" = production ]; then
             vercel pull --yes --environment=production
@@ -125,6 +130,8 @@ jobs:
 
       - name: Deploy
         id: deploy
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
         run: |
           if [ "$TARGET" = production ]; then
             vercel deploy --prebuilt --prod > deploy.out
