@@ -303,6 +303,8 @@ export async function getScopedChildrenSummaries(where: string, parentNodeId: st
     // estimatedDescribed/gbifNeSpeciesCount: no valid scoped value (see file
     // doc comment) — 0 here, not undefined, since NodeSummary requires a number;
     // callers must consult the response's `scoped` flag to know to hide them.
+    const placeNe = native && !isSpecialistGroup(child.id) && groupsOnly(child.filter) && hasNativeRange(child.filter.taxonGroups)
+      ? child.filter.taxonGroups.reduce((n, g) => n + (native.get(g) ?? 0), 0) : undefined;
     summaries.push({
       id: child.id,
       name: child.name,
@@ -312,8 +314,10 @@ export async function getScopedChildrenSummaries(where: string, parentNodeId: st
       gbifNeSpecies: { georeferenced: 0, all: 0 },
       byCategory,
       realmNe: unassessed && !isSpecialistGroup(child.id) ? unassessed.get(child.id) ?? 0 : undefined,
-      placeNe: native && !isSpecialistGroup(child.id) && groupsOnly(child.filter) && hasNativeRange(child.filter.taxonGroups)
-        ? child.filter.taxonGroups.reduce((n, g) => n + (native.get(g) ?? 0), 0) : undefined,
+      placeNe,
+      // Its % assessed in the countries: assessed species native there (IUCN's
+      // range, Native and Extant) against those plus the ones awaiting (WCVP's).
+      placeDescribed: placeNe == null ? undefined : totalAssessed + placeNe,
     });
   }
   return summaries;

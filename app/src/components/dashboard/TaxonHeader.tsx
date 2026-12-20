@@ -21,6 +21,10 @@ import { neCountNote } from "@/lib/dashboard/values";
 import { ALL_TAXON_GROUPS } from "@/config/taxonomy-groups";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 
+// What a vascular plant group's % in a country is counted against (placeDescribed).
+const PLACE_DESCRIBED_NOTE =
+  "Its species native here: those assessed by IUCN's range (native and extant), those awaiting assessment by Kew's World Checklist of Vascular Plants.";
+
 /** Wide view-mode toggle, directly above the filter charts it switches.
  *  Same visibility as the charts block below, and outside its "too large"
  *  branch so you can still switch back from that prompt.
@@ -165,11 +169,14 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
   // The taxon's two shares, as its row in the taxa table draws them: how much
   // of what is described is assessed, and how much of that needs updating.
   // The first is not a view, so not a card; its label opens how # Described
-  // adds up. Under a region or in a country only the second is the place's
-  // own; in a realm the first is too, where the taxon has a % there (its row
-  // in the Realm view), against its described species in the realm.
+  // adds up. Under a region only the second is the place's own; in a realm
+  // the first is too, where the taxon has a % there (its row in the Realm
+  // view), against its described species in the realm; in a country, for a
+  // vascular plant group, against its species native there (WCVP's range).
   const realmDescribed = placeRealms && !selectedRow.pending ? selectedRow.realmDescribed : undefined;
-  const ofDescribed = canExplain ? described! : realmDescribed;
+  const placeDescribed = placeCountries && !selectedRow.pending ? selectedRow.placeDescribed : undefined;
+  const scopeDescribed = realmDescribed ?? placeDescribed;
+  const ofDescribed = canExplain ? described! : scopeDescribed;
   const pctAssessed = ofDescribed ? (selectedRow.assessed / ofDescribed) * 100 : null;
   const pctOutdated = selectedRow.assessed > 0 ? (selectedRow.outdated / selectedRow.assessed) * 100 : null;
   const track = (percent: number, color: string) => (
@@ -199,13 +206,13 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
           </span>
         </>
       )}
-      {!canExplain && realmDescribed != null && pctAssessed != null && (
+      {!canExplain && scopeDescribed != null && pctAssessed != null && (
         <>
           {track(pctAssessed, getAssessedBarColor(pctAssessed))}
           <span className="inline-flex items-center gap-1 min-w-0 whitespace-nowrap">
-            <HoverNote note={REALM_TREE_NOTE}>
+            <HoverNote note={realmDescribed != null ? REALM_TREE_NOTE : PLACE_DESCRIBED_NOTE}>
               <span className="cursor-help">
-                <span className="font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">{pctAssessed.toFixed(1)}%</span> of <span className="tabular-nums">{realmDescribed.toLocaleString()}</span> described
+                <span className="font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">{pctAssessed.toFixed(1)}%</span> of <span className="tabular-nums">{scopeDescribed.toLocaleString()}</span> {realmDescribed != null ? "described" : "native"}
               </span>
             </HoverNote>
             {pctAssessed > 100 && (

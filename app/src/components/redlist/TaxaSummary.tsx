@@ -148,6 +148,8 @@ interface SubGroupSummary {
   realmDescribed?: number;
   /** In countries: its species awaiting assessment native there (vascular plant groups, by WCVP's range). */
   placeNe?: number;
+  /** In countries, where placeNe is given: what its % assessed there is counted against. */
+  placeDescribed?: number;
 }
 
 export interface SelectedRow {
@@ -158,6 +160,8 @@ export interface SelectedRow {
   outdated: number;
   /** Under a realm, where the taxon has a % there: what its assessed species are counted against. */
   realmDescribed?: number;
+  /** In countries, where the taxon has a % there (a vascular plant group): the same, by WCVP's native range. */
+  placeDescribed?: number;
   /** A Specialist Group's species by taxon: what the header's Remit panel shows. */
   breakdown?: GroupBreakdown;
   /** The counts are the last place's, the new place's still loading. */
@@ -295,6 +299,12 @@ export const REALM_PERCENT_NOTE =
   "% of the realm's described species that are assessed. An unassessed species' realm comes from the Catalogue of Life, " +
   "which records one for nearly all marine life but plants and algae, for freshwater fishes, molluscs and crustaceans, " +
   "and for land molluscs and crustaceans, " +
+  "so only those rows have a %; elsewhere it would count too few species.";
+
+// In countries, why only the vascular plant groups have a % (config/described-lists.ts's hasNativeRange).
+export const PLACE_PERCENT_NOTE =
+  "% of the species native here that are assessed. An unassessed species' countries come from Kew's World Checklist of Vascular Plants, " +
+  "which gives a native range for flowering plants, gymnosperms, and ferns and allies, " +
   "so only those rows have a %; elsewhere it would count too few species.";
 
 // A row with assessed species and none described: the list the described
@@ -449,12 +459,12 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
     // Under a realm, its Awaiting count is the realm's (where it has one, the
     // rows with a %), which is what that list holds; elsewhere the global one.
     // In countries, a vascular plant group's is its species native there.
-    const toRow = (r: { id: string; name: string; totalAssessed: number; outdated: number; colNe?: number; colDescribed?: number; realmNe?: number; realmDescribed?: number; placeNe?: number;
+    const toRow = (r: { id: string; name: string; totalAssessed: number; outdated: number; colNe?: number; colDescribed?: number; realmNe?: number; realmDescribed?: number; placeNe?: number; placeDescribed?: number;
       colBreakdown?: BreakdownEntry[]; colBreakdownRank?: GroupBreakdown["rank"]; colBreakdownRest?: GroupBreakdown["rest"] }) =>
       ({ id: r.id, name: r.name, assessed: r.totalAssessed, outdated: r.outdated,
         breakdown: r.colBreakdown?.length && r.colBreakdownRank ? { rank: r.colBreakdownRank, rows: r.colBreakdown, rest: r.colBreakdownRest } : undefined,
         notEvaluated: r.realmDescribed != null ? r.realmNe ?? null : r.placeNe ?? r.colNe ?? null,
-        described: r.realmDescribed != null ? undefined : r.colDescribed, realmDescribed: r.realmDescribed });
+        described: r.realmDescribed != null ? undefined : r.colDescribed, realmDescribed: r.realmDescribed, placeDescribed: r.placeDescribed });
     if (selectedSubgroups.size === 1) {
       const id = [...selectedSubgroups][0];
       for (const subs of Object.values(subgroupData)) {
@@ -476,6 +486,7 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
   const selDescribed = selectedRow?.described;
   const selOutdated = selectedRow?.outdated;
   const selRealmDescribed = selectedRow?.realmDescribed;
+  const selPlaceDescribed = selectedRow?.placeDescribed;
   // The summary's own arrays: the same ones from render to render.
   const selBreakdownRows = selectedRow?.breakdown?.rows;
   const selBreakdownRank = selectedRow?.breakdown?.rank;
@@ -486,7 +497,7 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
   useEffect(() => {
     if (!onSelectedRow) return;
     if (!loading && selId !== undefined && selName !== undefined && selAssessed !== undefined) {
-      onSelectedRow({ id: selId, name: selName, assessed: selAssessed, outdated: selOutdated ?? 0, notEvaluated: selNe ?? null, described: selDescribed, realmDescribed: selRealmDescribed,
+      onSelectedRow({ id: selId, name: selName, assessed: selAssessed, outdated: selOutdated ?? 0, notEvaluated: selNe ?? null, described: selDescribed, realmDescribed: selRealmDescribed, placeDescribed: selPlaceDescribed,
         breakdown: selBreakdownRows && selBreakdownRank ? { rank: selBreakdownRank, rows: selBreakdownRows, rest: selBreakdownRest } : undefined });
       return;
     }
@@ -497,7 +508,7 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
     onSelectedRow((prev) => (prev && prev.id === selectionId
       ? (prev.pending ? prev : { ...prev, pending: true })
       : null));
-  }, [selId, selName, selAssessed, selOutdated, selNe, selDescribed, selRealmDescribed, selBreakdownRows, selBreakdownRank, selBreakdownRest, onSelectedRow, loading, selectionId]);
+  }, [selId, selName, selAssessed, selOutdated, selNe, selDescribed, selRealmDescribed, selPlaceDescribed, selBreakdownRows, selBreakdownRank, selBreakdownRest, onSelectedRow, loading, selectionId]);
   // Refs to avoid stale closures in toggleExpand
   const subgroupDataRef = useRef(rawSubgroupData);
   subgroupDataRef.current = rawSubgroupData;
@@ -569,7 +580,13 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
   // Under a realm, # Red List Assessed takes its bar again for the rows whose %
   // can be counted (REALM_PERCENT_GROUPS: all of Marine, freshwater fishes,
   // molluscs and crustaceans, land molluscs and crustaceans); the rest keep their count in the bar's place.
-  const realmBars = scopeStyleColumns && taxa.some((t) => t.realmDescribed != null);
+  // In countries, the same for the vascular plant groups (placeDescribed, by
+  // WCVP's native range), once a row holding one is open. Country View's own
+  // narrow table (compactPlaceBars) gives them its small bar beside the count.
+  const placeBars = scopeStyleColumns && !!countryPart
+    && [...expandedTaxa].some((id) => subgroupData[id]?.some((sg) => sg.placeDescribed != null));
+  const compactPlaceBars = placeBars && layoutMode === "country";
+  const realmBars = scopeStyleColumns && (taxa.some((t) => t.realmDescribed != null) || (placeBars && !compactPlaceBars));
   // # Needs Updating's compact count + small bar is for Country View's narrower
   // table. A region scope keeps the full-width table but hides its other
   // columns, so there the column takes the freed width with the plain table's
@@ -1242,7 +1259,30 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
   // A scoped row's # Red List Assessed: its plain count, or under a realm with
   // bars (realmBars) its bar where it has a %, else the count alone in the
   // bar's count slot, so the column's counts line up with no bar to show.
+  // In Country View's narrow table (compactPlaceBars), a plant group's % is
+  // beside its count with a thin bar under the two: beside them, a bar
+  // pushed # Needs Updating out of the box. The other rows keep the %'s room
+  // empty, so the counts line up.
   const renderScopedAssessed = (count: number, realmDescribed: number | undefined, plainClass: string, isAll = false) => {
+    if (compactPlaceBars) {
+      const percent = realmDescribed ? (count / realmDescribed) * 100 : null;
+      const pctSlot = "w-12 text-right flex-shrink-0 text-xs md:text-sm tabular-nums";
+      return (
+        <div className="inline-flex flex-col items-stretch gap-1 align-middle">
+          <div className="flex items-center justify-end gap-1.5">
+            <span className={`${plainClass} tabular-nums`}>{count.toLocaleString()}</span>
+            {percent != null
+              ? <span className={`${pctSlot} font-medium text-zinc-700 dark:text-zinc-300`}>{percent.toFixed(1)}%</span>
+              : <span aria-hidden="true" className={pctSlot} />}
+          </div>
+          {percent != null && (
+            <div className="h-1.5 rounded-full bg-zinc-200 dark:bg-zinc-700 overflow-hidden" aria-hidden="true">
+              <div className="h-full rounded-full" style={{ width: `${Math.min(100, Math.max(0, percent))}%`, backgroundColor: getAssessedBarColor(percent) }} />
+            </div>
+          )}
+        </div>
+      );
+    }
     if (!realmBars) return <span className={`${plainClass} tabular-nums`}>{count.toLocaleString()}</span>;
     if (realmDescribed) return renderAssessedBar((count / realmDescribed) * 100, count, { isAll });
     return (
@@ -1733,7 +1773,7 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
           {isVisible("assessed") && (
             <td className={scopeStyleColumns && !realmBars ? numericTdNoDividerClasses : flexTdClasses}>
               {scopeStyleColumns ? (
-                renderScopedAssessed(sg.totalAssessed, sg.realmDescribed, "text-sm text-zinc-600 dark:text-zinc-400")
+                renderScopedAssessed(sg.totalAssessed, sg.realmDescribed ?? sg.placeDescribed, "text-sm text-zinc-600 dark:text-zinc-400")
               ) : (
                 renderAssessedBar(sgPctAssessed, sg.totalAssessed)
               )}
@@ -1954,10 +1994,10 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
             {/* In Country View beside the map it may wrap: its numbers are
                 short, and kept on one line the header alone pushed the table
                 wider than its box. On a phone the table scrolls anyway. */}
-            {realmBars ? (
+            {realmBars || placeBars ? (
               <span className="inline-flex items-center gap-1">
                 # Red List Assessed
-                <HoverNote note={REALM_PERCENT_NOTE}>
+                <HoverNote note={placeBars ? PLACE_PERCENT_NOTE : REALM_PERCENT_NOTE}>
                   <FaInfoCircle size={11} className="text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300" />
                 </HoverNote>
               </span>
