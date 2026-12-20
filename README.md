@@ -210,6 +210,7 @@ The data lives in a private R2 bucket rather than in the repo, so the first step
 | `npm run sync:lineage` | sync | Serve dbt's docs for the build: each model's SQL, tests and lineage |
 | `npm run sync:openalex` | sync | Read a new OpenAlex release in full (days; once per release) |
 | `npm run upload-data-to-r2` | sync | Upload `app/data/sync/` as a new timestamped sync (`sync:publish` runs it) |
+| `npm run prune-syncs` | sync | List the old syncs in R2 that can go (`-- --delete` removes them) |
 | `npm run build-narratives` / `upload-narratives-to-r2` | publish | The narrative-search parquets, once per Red List release |
 
 The scripts without an npm name (maps, config, the pre-built files' checks) run with `npx tsx scripts/<folder>/<script>.ts`; [`app/scripts/README.md`](app/scripts/README.md) lists every script by folder.
