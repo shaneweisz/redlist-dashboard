@@ -469,6 +469,11 @@ export interface NodeSummary {
   /** In countries: its species awaiting assessment native there, where they have a native range (nativeAwaitingByGroup). */
   placeNe?: number;
   /**
+   * In countries, where placeNe is given: its assessed species native there
+   * plus placeNe, what its % assessed there is counted against.
+   */
+  placeDescribed?: number;
+  /**
    * Under a realm whose % assessed is shown for this node (lib/realms.ts):
    * its assessed species there plus realmNe, what the % is counted against.
    */
