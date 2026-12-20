@@ -15,7 +15,8 @@
  *
  * A hit copies the cached folder into public/prebuilt/<sync>/; a miss runs the
  * three builders and caches what they wrote. Only the latest entry is kept, so
- * the cache holds one set (about 165 MB).
+ * the folder holds one set (about 165 MB); the workflow stores one such folder
+ * per key.
  *
  * Usage:  npx tsx scripts/build/build-prebuilt.ts [--no-cache]
  *         npx tsx scripts/build/build-prebuilt.ts --print-key

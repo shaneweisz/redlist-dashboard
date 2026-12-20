@@ -23,7 +23,11 @@ The deploy build runs in GitHub Actions ([`.github/workflows/deploy.yml`](../.gi
 |---|---|
 | push to `main` | production |
 | pull request (from a branch of this repo, not a fork) | a preview; the link is on the pull request, under Deployments |
-| the workflow run by hand on a branch | a preview of that branch |
+| the workflow run by hand on a branch | a preview of that branch (production, if the branch is `main`) |
+
+What gets no deploy: a branch pushed without a pull request (run the workflow by hand on it), a pull request whose base is not `main`, one with merge conflicts (GitHub runs no pull request workflows until they are resolved), and pull requests from forks and Dependabot. A commit to `main` with `[skip ci]` in its message is not deployed either. A branch cut before the workflow existed needs `main` merged into it first.
+
+Production is whatever deployed last, so the workflow refuses to deploy a commit that is no longer `main`'s head: re-running an old run fails rather than putting older code live. To roll back, promote an earlier deployment in Vercel, or revert the commit.
 
 The workflow runs three Vercel CLI commands from the repository root: `vercel pull` downloads the project's settings and environment variables, `vercel build` runs `npm run build` and writes `.vercel/output`, and `vercel deploy --prebuilt` uploads that. It needs these in the repository's Actions settings, and fails before it builds without them:
 
@@ -33,9 +37,11 @@ The workflow runs three Vercel CLI commands from the repository root: `vercel pu
 | `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` | variables | the team and project the CLI deploys to |
 | `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | secrets | a read-only R2 token for the data bucket |
 
-The R2 keys are here as well as in Vercel because `vercel pull` returns a variable marked Sensitive as empty, and the build needs these two to download the sync. A build-time variable added to Vercel as Sensitive needs the same treatment; one the running app reads does not.
+The R2 keys are here as well as in Vercel because `vercel pull` returns a variable marked Sensitive as empty, and the build needs these two to download the sync. A build-time variable added to Vercel as Sensitive needs the same treatment; one the running app reads does not. The logs of a public repository's workflows are public, where Vercel's build logs were not: the workflow masks the pulled values whose names say they are keys or tokens, and anything the build has no use for is better marked Sensitive in Vercel, so it never reaches the runner.
 
-Vercel's system environment variables (`VERCEL_URL`, `VERCEL_GIT_COMMIT_SHA` and the like) are not set during a build here. Nothing in the build reads them; they are still set when the deployed app runs.
+Vercel's system environment variables (`VERCEL_URL`, `VERCEL_GIT_COMMIT_SHA` and the like) are not set during a build here; they are still set when the deployed app runs. The app's own code reads none of them at build time, but Sentry's build plugin and browser SDK do, so the workflow sets the ones they use: `NEXT_PUBLIC_VERCEL_ENV` (the browser's environment tag, preview or production) and the `VERCEL_GIT_*` commit and repository (the release name, and the commits attached to a production release).
+
+The workflow also stops before building if a variable the build reads came back empty (any `NEXT_PUBLIC_*`, `SENTRY_AUTH_TOKEN`, `R2_ACCOUNT_ID`): such a build would succeed and ship with analytics off or without source maps.
 
 ## Where things are
 
