@@ -103,7 +103,7 @@ function Tag({ flag, hint, children }: { flag?: boolean; hint?: string; children
 }
 
 /** A section's columns: the source, its name(s) for the species, and what opening it shows. */
-const SECTION_GRID = "grid grid-cols-[7.5rem_minmax(0,1fr)_auto] gap-x-3 items-baseline";
+const SECTION_GRID = "grid grid-cols-[9.5rem_minmax(0,1fr)_auto] gap-x-3 items-baseline";
 
 /**
  * A source's section. Closed, one line: the source (its date on hover), its
@@ -120,12 +120,12 @@ function Section({ source, date, head, summary, open, onToggle, children }: {
   return (
     <div className="border-b border-zinc-100 dark:border-zinc-800">
       <div className={`${SECTION_GRID} py-2 px-1 rounded ${canOpen ? "hover:bg-zinc-50 dark:hover:bg-zinc-800/40" : ""}`}>
-        <div className="whitespace-nowrap">
+        <div>{/* A long source ("Reptile Database 2026-10") wraps: the row lines up with its first line. */}
           {canOpen
-            ? <button type="button" aria-expanded={open} onClick={onToggle} className="text-left focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-400 rounded">
-                <span aria-hidden className="inline-block w-3.5 text-[10px] text-zinc-400">{open ? "▾" : "▸"}</span>{label}
+            ? <button type="button" aria-expanded={open} onClick={onToggle} className="flex items-baseline text-left focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-400 rounded">
+                <span aria-hidden className="shrink-0 w-3.5 text-[10px] text-zinc-400">{open ? "▾" : "▸"}</span>{label}
               </button>
-            : <span><span className="inline-block w-3.5" />{label}</span>}
+            : <span className="flex items-baseline"><span className="shrink-0 w-3.5" />{label}</span>}
         </div>
         <div className="min-w-0 text-zinc-900 dark:text-zinc-100">{head}</div>
         {canOpen && summary
@@ -238,7 +238,7 @@ function ListSection({ list, s, tax, syn, sources, listId, h, loading, open, onT
   const ne = s.category === "NE";
   const id = ne ? s.list_id : tax?.list_id;
   const nameOf = ne ? s.scientific_name : tax?.list_name;
-  const href = id ? listSpeciesUrl(list, id) : null;
+  const href = id ? listSpeciesUrl(list, id, nameOf) : null;
   const sp = sources.state === "done" && listId ? sources.data.list[listId] : undefined;
   // The row's own, else the lookup's once it arrives.
   const authorship = (ne ? syn?.list_authorship : tax?.list_authorship) ?? sp?.authorship;
@@ -275,7 +275,7 @@ function italics(text: string): React.ReactNode {
  */
 function NoListSpecies({ list, note, related, ids }: { list: MatchedList; note?: string | null; related: string[]; ids: string[] }) {
   const links = related.map((n, i) => <span key={n}>{i > 0 ? ", " : ""}{ids[i] && ids.length === related.length
-    ? <a href={listSpeciesUrl(list, ids[i])} target="_blank" rel="noopener noreferrer" className={LINK}><i>{n}</i></a> : <i>{n}</i>}</span>);
+    ? <a href={listSpeciesUrl(list, ids[i], n)} target="_blank" rel="noopener noreferrer" className={LINK}><i>{n}</i></a> : <i>{n}</i>}</span>);
   const body = note === "split into" ? <>Split into {links}</>
     : note === "subspecies of" ? <>Subspecies of {links}</>
     : note === "synonym of" ? <>Synonym of {links}</>

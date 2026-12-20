@@ -19,35 +19,15 @@
 
 import * as fs from "fs";
 import * as path from "path";
-import { execFileSync } from "child_process";
 import { listOfKind } from "../../../src/config/described-lists";
 import { CACHE_ROOT, cachedDir } from "../paths";
+import { sheetRows } from "./xlsx";
 
 export interface BirdlifeInputs {
   /** What the app and the link's sentences call it ("BirdLife's checklist"). */
   name: string;
   version: string;
   names: string;
-}
-
-const unescape = (s: string) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&");
-const clean = (s: string) => unescape(s).replace(/_x000D_/g, " ").replace(/\s+/g, " ").trim();
-
-/** The first sheet's rows, each a map from column letter to text. */
-function sheetRows(file: string): Map<string, string>[] {
-  const entry = (name: string) => execFileSync("unzip", ["-p", file, name], { encoding: "utf-8", maxBuffer: 1 << 30 });
-  const strings = [...entry("xl/sharedStrings.xml").matchAll(/<si>([\s\S]*?)<\/si>/g)]
-    .map((m) => clean([...m[1].matchAll(/<t[^>]*>([^<]*)<\/t>/g)].map((t) => t[1]).join("")));
-  const out: Map<string, string>[] = [];
-  for (const row of entry("xl/worksheets/sheet1.xml").matchAll(/<row [^>]*>([\s\S]*?)<\/row>/g)) {
-    const cells = new Map<string, string>();
-    for (const c of row[1].matchAll(/<c r="([A-Z]+)\d+"([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
-      const v = /<v>([\s\S]*?)<\/v>/.exec(c[3] ?? "")?.[1];
-      if (v != null) cells.set(c[1], c[2].includes('t="s"') ? strings[Number(v)] : clean(v));
-    }
-    out.push(cells);
-  }
-  return out;
 }
 
 /** The checklist's names as a table. Null when no group's list has a checklist. */

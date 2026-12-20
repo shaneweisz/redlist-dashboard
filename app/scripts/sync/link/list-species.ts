@@ -9,10 +9,11 @@
  * group's list, for dbt, with the config it was built from (pin), so a later
  * --from refuses a changed one.
  *
- * Built from: the MDD release (inputs/mdd.ts), the WCVP release (inputs/wcvp.ts), assessments, taxa, assessment_link.
+ * Built from: the MDD release (inputs/mdd.ts), the Reptile Database's (inputs/reptiledb.ts), the WCVP release (inputs/wcvp.ts),
+ * assessments, taxa, assessment_link.
  *
  * Columns (list_species):
- *   list            mdd | wcvp | redlist
+ *   list            mdd | reptiledb | wcvp | redlist
  *   list_id         the species' id in its list (MDD's id; the SIS taxon id)
  *   row_key         the app's key for it: col-<col_id> where it has a CoL
  *                   species, else mdd-<id> | sis-<id>
@@ -49,9 +50,10 @@
  *   list_related    the MDD species list_note names, ';'-joined
  *   list_related_ids their MDD ids, in the same order
  *
- * Each list has its own builder in lists/: mdd.ts and wcvp.ts (a release,
- * matched to the Red List and to CoL, each with its Decisions and Checks) and
- * redlist.ts (the Red List's own birds). A builder reads the temp tables made here (rl: the
+ * Each list has its own builder in lists/: mdd.ts and reptiledb.ts (a release
+ * matched by name to the Red List and to CoL: named.ts holds the matching, its
+ * Decisions and Checks, and each list's file how its release reads), wcvp.ts
+ * (matched by name and author) and redlist.ts (the Red List's own birds). A builder reads the temp tables made here (rl: the
  * latest global assessments of the lists' groups, with their primary CoL link;
  * col_acc: CoL's accepted species of those groups by a name only one holds),
  * makes its own, and returns the SELECTs of its rows for each output.
@@ -61,20 +63,24 @@
 import fs from "node:fs";
 import { DESCRIBED_LISTS, type DescribedList } from "../../../src/config/described-lists";
 import type { MddInputs } from "../inputs/mdd";
+import type { ReptileDbInputs } from "../inputs/reptiledb";
 import type { WcvpInputs } from "../inputs/wcvp";
 import { output, parquet } from "../paths";
 import { readSeed } from "../seeds/seeds";
 import { lit, openDuckDB, rows } from "../sql";
-import { buildMdd, type MddSummary } from "./lists/mdd";
+import { mddList } from "./lists/mdd";
+import { buildNamedList, type NamedList, type NamedListSummary } from "./lists/named";
+import { reptileDbList } from "./lists/reptiledb";
 import { buildColAcc, inList } from "./lists/shared";
 import { type ChecklistNames } from "./select-inputs";
 import { buildRedlist } from "./lists/redlist";
 import { buildWcvp, type WcvpSummary } from "./lists/wcvp";
 
-export { authorKey } from "./lists/mdd";
+export { authorKey } from "./lists/named";
 
 export interface ListSpeciesSummary {
-  mdd: MddSummary | null;
+  mdd: NamedListSummary | null;
+  reptiledb?: NamedListSummary | null;
   wcvp?: WcvpSummary | null;
   redlist: Record<string, number>;
 }
@@ -103,15 +109,18 @@ function pinOf(l: DescribedList): string {
 const groupsOf = (kind: string) => Object.entries(DESCRIBED_LISTS).filter(([, l]) => l.kind === kind).map(([g]) => g);
 
 export async function buildListSpecies(
-  inputs: { mdd: MddInputs | null; wcvp?: WcvpInputs | null; checklist?: ChecklistNames | null; assessments: string; taxa: string; link: string },
+  inputs: { mdd: MddInputs | null; reptiledb?: ReptileDbInputs | null; wcvp?: WcvpInputs | null; checklist?: ChecklistNames | null; assessments: string; taxa: string; link: string },
   out: { listSpecies: string; listMatches: string; listSynonyms: string; describedLists: string; review: string;
     /** Each WCVP taxon's native countries; written only with a WCVP input. */ nativeCountries?: string },
 ): Promise<ListSpeciesSummary> {
   const conn = await openDuckDB();
-  const mddGroups = groupsOf("mdd");
+  // The lists matched by name (lists/named.ts), each with the groups whose list it is.
+  const named: [NamedList, string[]][] = ([[inputs.mdd && mddList(inputs.mdd), groupsOf("mdd")],
+    [inputs.reptiledb && reptileDbList(inputs.reptiledb), groupsOf("reptiledb")]] as [NamedList | null | undefined, string[]][])
+    .filter((x): x is [NamedList, string[]] => !!x[0] && x[1].length > 0);
   const redlistGroups = groupsOf("redlist");
   const wcvpGroups = groupsOf("wcvp");
-  const listGroups = [...mddGroups, ...redlistGroups, ...wcvpGroups];
+  const listGroups = [...named.flatMap(([, g]) => g), ...redlistGroups, ...wcvpGroups];
   const excluded = readSeed("domesticated-and-humans.tsv").map((r) => lit(r.name.toLowerCase())).join(", ");
 
   await conn.run(`COPY (SELECT * FROM (VALUES ${Object.entries(DESCRIBED_LISTS).map(([g, l]) =>
@@ -134,11 +143,13 @@ export async function buildListSpecies(
   const matchUnions: string[] = [];
   const synonymUnions: string[] = [];
 
-  if (inputs.mdd && mddGroups.length) {
-    const m = await buildMdd(conn, inputs.mdd, mddGroups, { taxa: inputs.taxa, link: inputs.link, review: out.review }, excluded);
+  for (const [list, groups] of named) {
+    // MDD's review file is the one out.review names; another list's is beside it, under its own key.
+    const review = list.key === "mdd" ? out.review : out.review.replace(/[^/]+$/, `${list.key}-matches.tsv`);
+    const m = await buildNamedList(conn, list, groups, { taxa: inputs.taxa, link: inputs.link, review }, excluded);
     unions.push(...m.species); matchUnions.push(...m.matches); synonymUnions.push(...m.synonyms);
-    summary.mdd = m.summary;
-    console.log(`   MDD v${inputs.mdd.version}: ${m.line} (${out.review})`);
+    summary[list.key as "mdd" | "reptiledb"] = m.summary;
+    console.log(`   ${list.name} ${list.release}: ${m.line} (${review})`);
   }
 
   if (inputs.wcvp && wcvpGroups.length) {

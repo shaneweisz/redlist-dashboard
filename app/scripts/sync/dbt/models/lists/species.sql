@@ -81,6 +81,18 @@ notes AS (
   JOIN {{ source('sources', 'assessments') }} a ON a.sis_taxon_id = l.sis_taxon_id AND a.is_latest
   WHERE l.col_species_id IS NOT NULL GROUP BY 1
 ),
+-- A list's species: an assessed species no species of the list matches, whose
+-- records under its own name lie in this one's CoL species. The two may be one
+-- species under spellings the name steps don't join (Fowlea melanozostus,
+-- assessed, and the Reptile Database's F. melanzosta).
+list_notes AS (
+  SELECT l.col_species_id AS col_id,
+         string_agg(DISTINCT a.scientific_name || ' (part of)', ';' ORDER BY a.scientific_name || ' (part of)') AS assessed_here
+  FROM {{ source('link', 'assessment_link') }} l
+  JOIN {{ source('sources', 'assessments') }} a ON a.sis_taxon_id = l.sis_taxon_id AND a.is_latest
+  JOIN {{ source('link', 'list_matches') }} m ON m.sis_taxon_id = l.sis_taxon_id AND m.list_match = 'no match'
+  WHERE l.col_species_id IS NOT NULL AND l.relation = 'part of' AND l.counted GROUP BY 1
+),
 lists AS (SELECT * FROM {{ source('link', 'described_lists') }}),
 col_rows AS (
   SELECT 'col-' || t.col_id AS row_key, 'col' AS list, t.col_id AS list_id, t.col_id, t.scientific_name, t.authorship, t.described_year,
@@ -94,10 +106,11 @@ col_rows AS (
   WHERE {{ col_species() }} AND (l.kind IS NULL OR l.kind = 'col-source')
 ),
 list_rows AS (
-  SELECT row_key, list, list_id, col_id, scientific_name, authorship, described_year, kingdom, phylum, class_name, order_name, family, genus,
+  SELECT row_key, list, list_id, ls.col_id, scientific_name, authorship, described_year, kingdom, phylum, class_name, order_name, family, genus,
          extinct, NULL::BOOLEAN AS in_base, NULL::VARCHAR AS source_id, systems, described,
-         NULL::VARCHAR AS may_be_assessed, NULL::VARCHAR AS assessed_here, col_match, native_countries, taxon_group
-  FROM {{ source('link', 'list_species') }}
+         NULL::VARCHAR AS may_be_assessed, n.assessed_here, col_match, native_countries, taxon_group
+  FROM {{ source('link', 'list_species') }} ls
+  LEFT JOIN list_notes n ON n.col_id = ls.col_id
 )
 SELECT u.row_key, u.list, u.list_id, u.col_id, u.scientific_name, u.authorship, u.described_year, u.kingdom, u.phylum, u.class_name, u.order_name,
        u.family, lower(split_part(u.scientific_name, ' ', 1)) AS genus, u.extinct, u.in_base, u.source_id, u.systems, u.described,

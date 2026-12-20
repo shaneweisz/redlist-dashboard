@@ -57,9 +57,12 @@ import { buildRegionalAssessed } from "./precomputed/regional-assessed";
 import { askMatcher } from "./link/matches";
 import { buildLink } from "./link/assessment-link";
 import { buildListSpecies, describedListsMismatch } from "./link/list-species";
-import { writeMddChecklist } from "./link/lists/mdd";
+import { mddList } from "./link/lists/mdd";
+import { writeListChecklist } from "./link/lists/named";
+import { reptileDbList } from "./link/lists/reptiledb";
 import { writeWcvpChecklist } from "./link/lists/wcvp";
 import { ensureMddInputs } from "./inputs/mdd";
+import { ensureReptileDbInputs } from "./inputs/reptiledb";
 import { ensureWcvpInputs } from "./inputs/wcvp";
 import { ensureBirdlifeInputs } from "./inputs/birdlife";
 import { runDbt, exportDbtTables } from "./dbt";
@@ -117,8 +120,9 @@ export async function sync(opts: { from?: Stage; skipCompare?: boolean; baseline
   const inat = await ensureInatNames(process.env.INAT_NAMES || undefined);
   const snapshot = await ensureSnapshotCounts(resolveSnapshot());
   const matcher = await ensureMatcher(col.xr, col.nameUsage);
-  // The described lists other than CoL's (src/config/described-lists.ts): MDD's pinned release.
+  // The described lists other than CoL's (src/config/described-lists.ts): MDD's and the Reptile Database's pinned releases.
   const mdd = await ensureMddInputs();
+  const reptiledb = await ensureReptileDbInputs();
   const wcvp = await ensureWcvpInputs();
   // The Red List's birds: BirdLife's checklist, for the subspecies it files under each (saved by hand).
   const birdlife = await ensureBirdlifeInputs();
@@ -139,6 +143,7 @@ export async function sync(opts: { from?: Stage; skipCompare?: boolean; baseline
   manifest.gbif = { snapshot: snapshot.snapshot, citation: snapshot.citation, sourceRows: snapshot.sourceRows };
   manifest.inat = path.basename(path.dirname(inat.species));
   if (mdd) manifest.mdd = { version: mdd.version, doi: mdd.doi };
+  if (reptiledb) manifest.reptiledb = { version: reptiledb.version, synonyms: reptiledb.synonymsVersion };
   if (wcvp) manifest.wcvp = { issued: wcvp.issued };
   if (birdlife) manifest.birdlife = { version: birdlife.version };
   const releases = { xr: col.xr.key, checklist: col.checklist.key, snapshot: snapshot.snapshot, openalex: openalex.release, bhl: bhl.version };
@@ -200,18 +205,23 @@ export async function sync(opts: { from?: Stage; skipCompare?: boolean; baseline
     const asked = await askMatcher({ assessments: T.assessments, matcher }, T.matches);
     console.log(`   ${asked.asked.toLocaleString()} names asked, ${asked.cached.toLocaleString()} from cache (matching-ws ${matcher.version}, XR ${matcher.datasetKey})`);
     // The CoL species a list files under each assessed species, as checklist names, so the link counts them for it.
-    const mddGroups = Object.entries(DESCRIBED_LISTS).filter(([, l]) => l.kind === "mdd").map(([g]) => g);
+    const groupsOf = (kind: string) => Object.entries(DESCRIBED_LISTS).filter(([, l]) => l.kind === kind).map(([g]) => g);
+    const mddGroups = groupsOf("mdd");
     const mddNames = mdd && mddGroups.length
-      ? { name: "MDD", names: T.mddChecklist, n: await writeMddChecklist(mdd, mddGroups, { assessments: T.assessments, taxa: T.taxa }, T.mddChecklist) } : null;
+      ? { name: "MDD", names: T.mddChecklist, n: await writeListChecklist(mddList(mdd), mddGroups, { assessments: T.assessments, taxa: T.taxa }, T.mddChecklist) } : null;
     if (mddNames) console.log(`   MDD files ${mddNames.n.toLocaleString()} other CoL species under an assessed mammal`);
+    const reptileGroups = groupsOf("reptiledb");
+    const reptileNames = reptiledb && reptileGroups.length
+      ? { name: "the Reptile Database", names: T.reptiledbChecklist, n: await writeListChecklist(reptileDbList(reptiledb), reptileGroups, { assessments: T.assessments, taxa: T.taxa }, T.reptiledbChecklist) } : null;
+    if (reptileNames) console.log(`   The Reptile Database files ${reptileNames.n.toLocaleString()} other CoL species under an assessed reptile`);
     const wcvpGroups = Object.entries(DESCRIBED_LISTS).filter(([, l]) => l.kind === "wcvp").map(([g]) => g);
     const wcvpNames = wcvp && wcvpGroups.length
       ? { name: "WCVP", names: T.wcvpChecklist, n: await writeWcvpChecklist(wcvp, wcvpGroups, { assessments: T.assessments, taxa: T.taxa }, T.wcvpChecklist) } : null;
     if (wcvpNames) console.log(`   WCVP files ${wcvpNames.n.toLocaleString()} other CoL species under an assessed plant`);
-    await buildLink({ taxa: T.taxa, assessments: T.assessments, matches: T.matches, occurrences: T.occurrences, checklists: [birdlife, mddNames, wcvpNames] }, { link: T.link });
+    await buildLink({ taxa: T.taxa, assessments: T.assessments, matches: T.matches, occurrences: T.occurrences, checklists: [birdlife, mddNames, reptileNames, wcvpNames] }, { link: T.link });
     // The groups whose described list isn't CoL's: their species, matched to the
     // Red List directly and to CoL for GBIF records (docs/specs/described-lists.md).
-    const lists = await buildListSpecies({ mdd, wcvp, checklist: birdlife, assessments: T.assessments, taxa: T.taxa, link: T.link },
+    const lists = await buildListSpecies({ mdd, reptiledb, wcvp, checklist: birdlife, assessments: T.assessments, taxa: T.taxa, link: T.link },
       { listSpecies: T.listSpecies, listMatches: T.listMatches, listSynonyms: T.listSynonyms, describedLists: T.describedLists, review: T.listReview, nativeCountries: T.listNativeCountries });
     manifest.described_lists = lists;
     done();
