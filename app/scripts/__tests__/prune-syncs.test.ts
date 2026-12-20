@@ -10,8 +10,8 @@ function decide(names: string[], live: LivePeriod[], branches: [string, string][
 }
 
 describe("planPrune", () => {
-  const A = "2026-08-03T10-00-00Z"; // live, superseded the same month
-  const B = "2026-08-20T10-00-00Z"; // the last live sync of August
+  const A = "2026-08-03T10-00-00Z"; // live, superseded
+  const B = "2026-08-20T10-00-00Z"; // live, superseded
   const C = "2026-09-05T10-00-00Z"; // never live
   const D = "2026-10-01T10-00-00Z"; // old, but live until last week
   const E = "2026-12-10T10-00-00Z"; // never live, recent
@@ -23,10 +23,10 @@ describe("planPrune", () => {
     { sync: F, from: "2026-12-19", until: null },
   ];
 
-  it("keeps the live sync, recent ones, recent rollback targets and one per month; deletes the rest", () => {
+  it("keeps every sync that was ever live and recent uploads; deletes old ones that never were", () => {
     expect(decide([A, B, C, D, E, F], live)).toEqual({
-      [A]: "delete: live until 2026-08-20",
-      [B]: "keep: last live sync of 2026-08",
+      [A]: "keep: live until 2026-08-20",
+      [B]: "keep: live until 2026-10-01",
       [C]: "delete: never live",
       [D]: "keep: live until 2026-12-19",
       [E]: "keep: newer than 30 days",
@@ -34,10 +34,8 @@ describe("planPrune", () => {
     });
   });
 
-  it("keeps an old upload a branch still names, unless main already had it", () => {
-    const out = decide([A, B, C], live, [[C, "data-resync"], [A, "stale-branch"]]);
-    expect(out[C]).toBe("keep: named by branch data-resync");
-    expect(out[A]).toBe("delete: live until 2026-08-20");
+  it("keeps an old upload a branch still names", () => {
+    expect(decide([C], live, [[C, "data-resync"]])[C]).toBe("keep: named by branch data-resync");
   });
 
   it("takes the latest period of a sync that was live twice", () => {

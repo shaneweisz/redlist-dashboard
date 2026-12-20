@@ -1,26 +1,24 @@
 /**
- * prune-syncs: delete old syncs from the dashboard-data R2 bucket, keeping the
- * ones that matter.
+ * prune-syncs: delete from the dashboard-data R2 bucket the old syncs that
+ * were never live.
  *
  * Every upload is a new syncs/<timestamp>/ of about 0.7 GB, and trial uploads
- * that never went live sit beside the ones that did, so the bucket only grows.
- * This keeps:
+ * that never went live sit beside the ones that did: two thirds of the bucket,
+ * when this was written. This keeps:
  *
- *   - the sync main's latest-sync.txt names
+ *   - every sync main's latest-sync.txt has ever named: what the site showed
+ *     at some point, so the full history of published data, and whatever a
+ *     rollback or a reverted data PR needs
  *   - a sync a remote branch names that main never did (a data PR's upload)
  *   - every sync newer than 30 days (the bucket's lock refuses to delete those
  *     anyway)
- *   - a sync that was live on main within the last 30 days: an earlier
- *     deployment reads its own sync from R2, so these are what a rollback in
- *     Vercel, or reverting a recent data PR, still needs
- *   - the last sync of each month that was live: the monthly history
  *
  * and deletes the rest. "Live" comes from the history of app/latest-sync.txt
  * on origin/main, which this fetches first: the syncs main itself named, not
  * the ones a pull request went through on its way there.
  *
  * Prints the plan and deletes nothing unless --delete is given. Deleting can't
- * be undone, and reverting a data PR to a deleted sync fails its build.
+ * be undone.
  *
  * Needs R2_ACCOUNT_ID, R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY, with write
  * access for --delete (and R2_DATA_BUCKET_NAME, default dashboard-data).
@@ -90,29 +88,20 @@ export function planPrune(
     if (p.until === null) continue;
     if ((lastLive.get(p.sync) ?? "") < p.until) lastLive.set(p.sync, p.until);
   }
-  const everLive = new Set(live.map((p) => p.sync));
-  const lastOfMonth = new Map<string, string>(); // YYYY-MM → its last sync that was live
-  for (const s of stored) {
-    if (!everLive.has(s.name)) continue;
-    const month = s.name.slice(0, 7);
-    if ((lastOfMonth.get(month) ?? "") < s.name) lastOfMonth.set(month, s.name);
-  }
 
   return [...stored]
     .sort((a, b) => a.name.localeCompare(b.name))
     .map((s) => {
       const keep = (reason: string): PruneDecision => ({ ...s, keep: true, reason });
-      const drop = (reason: string): PruneDecision => ({ ...s, keep: false, reason });
       // A folder that isn't named like a sync is not this script's to judge.
       if (!SYNC_NAME.test(s.name)) return keep("not a sync name");
       if (current.has(s.name)) return keep("live on main");
-      const branch = branchSyncs.get(s.name);
-      if (branch && !everLive.has(s.name)) return keep(`named by branch ${branch}`);
-      if (dayOf(s.name) > cutoff) return keep(`newer than ${recentDays} days`);
       const until = lastLive.get(s.name);
-      if (until && until > cutoff) return keep(`live until ${until}`);
-      if (lastOfMonth.get(s.name.slice(0, 7)) === s.name) return keep(`last live sync of ${s.name.slice(0, 7)}`);
-      return drop(until ? `live until ${until}` : "never live");
+      if (until) return keep(`live until ${until}`);
+      const branch = branchSyncs.get(s.name);
+      if (branch) return keep(`named by branch ${branch}`);
+      if (dayOf(s.name) > cutoff) return keep(`newer than ${recentDays} days`);
+      return { ...s, keep: false, reason: "never live" };
     });
 }
 

@@ -26,7 +26,7 @@ The monthly data release. `sync.ts` is the whole sync, read top to bottom: one s
 | `dbt.ts` | runs `dbt build` (through uv) between the TypeScript stages, and writes its tables out as the files everything after reads, sorted and partitioned for the app |
 | `sources-releases.ts` | the releases the sources stage built from, so `--from` refuses to reuse tables from other releases |
 | `publish.ts`, `upload-data-to-r2.ts` | `npm run sync:publish`: refuse a build whose `sync.json` isn't `passed` (so does `upload-data-to-r2` alone), copy `.sync/publish/` into `app/data/sync/`, upload it as a new `syncs/<timestamp>/` and bump `app/latest-sync.txt` |
-| `prune-syncs.ts` | `npm run prune-syncs`: which old syncs in R2 can go (one a month and the last 30 days' live ones are kept); `-- --delete` removes them |
+| `prune-syncs.ts` | `npm run prune-syncs`: which old syncs in R2 can go: those that were never live; `-- --delete` removes them |
 | `preflight.ts` | what a sync needs on the machine, checked before the build is emptied (`npm run sync:preflight` alone) |
 | `pins.ts` | `npm run sync:pins`: the variables that rebuild with an earlier sync's inputs |
 | `trace.ts` | `npm run sync:trace -- "<name or SIS id>"`: why one species is linked as it is, and what its count is made of, from a build |
