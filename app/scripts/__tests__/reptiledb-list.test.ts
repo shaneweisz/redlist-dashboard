@@ -9,6 +9,7 @@ import * as os from "os";
 import * as path from "path";
 import { DuckDBInstance } from "@duckdb/node-api";
 import { authorCase } from "../sync/inputs/reptiledb";
+import { cleanCell } from "../sync/inputs/xlsx";
 import { buildListSpecies, type ListSpeciesSummary } from "../sync/link/list-species";
 import { listSpeciesUrl, listOfKind } from "../../src/config/described-lists";
 
@@ -94,6 +95,11 @@ beforeAll(async () => {
 afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
 describe("the Reptile Database's release", () => {
+  it("reads a cell's escaped characters: a line break is a space, a control character nothing", () => {
+    expect(cleanCell("Kratochv_x0019_il &amp; Moravec_x000D_\n2015")).toBe("Kratochvil & Moravec 2015");
+    expect(cleanCell("a_x0041_b")).toBe("aAb");
+  });
+
   it("writes the checklist's capitals as names", () => {
     expect(authorCase("DUMÉRIL, BIBRON  & DUMÉRIL")).toBe("Duméril, Bibron & Duméril");
     expect(authorCase("O'SHAUGHNESSY")).toBe("O'Shaughnessy");

@@ -6,7 +6,14 @@
 import { execFileSync } from "child_process";
 
 const unescape = (s: string) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&");
-const clean = (s: string) => unescape(s).replace(/_x000D_/g, " ").replace(/\s+/g, " ").trim();
+/** A character Excel escaped as _xHHHH_: a line break or tab is a space, another control character nothing (the Reptile Database's "Kratochv_x0019_il"). */
+const unescapeChars = (s: string) => s.replace(/_x([0-9A-Fa-f]{4})_/g, (_, hex: string) => {
+  const code = parseInt(hex, 16);
+  return code === 9 || code === 10 || code === 13 ? " " : code < 32 ? "" : String.fromCharCode(code);
+});
+const clean = (s: string) => unescapeChars(unescape(s)).replace(/\s+/g, " ").trim();
+/** For tests. */
+export const cleanCell = clean;
 
 /** The first sheet's rows, each a map from column letter to text. */
 export function sheetRows(file: string): Map<string, string>[] {

@@ -143,7 +143,7 @@ export async function sync(opts: { from?: Stage; skipCompare?: boolean; baseline
   manifest.gbif = { snapshot: snapshot.snapshot, citation: snapshot.citation, sourceRows: snapshot.sourceRows };
   manifest.inat = path.basename(path.dirname(inat.species));
   if (mdd) manifest.mdd = { version: mdd.version, doi: mdd.doi };
-  if (reptiledb) manifest.reptiledb = { version: reptiledb.version };
+  if (reptiledb) manifest.reptiledb = { version: reptiledb.version, synonyms: reptiledb.synonymsVersion };
   if (wcvp) manifest.wcvp = { issued: wcvp.issued };
   if (birdlife) manifest.birdlife = { version: birdlife.version };
   const releases = { xr: col.xr.key, checklist: col.checklist.key, snapshot: snapshot.snapshot, openalex: openalex.release, bhl: bhl.version };

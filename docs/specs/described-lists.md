@@ -207,6 +207,17 @@ too:
     two species in the list. The check that no species awaits assessment
     under an assessed species' spelling lets that pass where the list holds
     the assessment's name as a species too.
+    *D. jiulongense* awaits assessment with no CoL species and no GBIF
+    records, though: the Red List → CoL link reads the two as one name
+    (their authors share a name, which it calls unclear, not other) and
+    counts CoL's *D. jiulongense* whole for *D. yulongense*. The one case
+    on the 2026-12 sync; the fix is the link's, not the list's.
+*   **An assessment no species of the list matches, on an awaiting
+    species' row.** Where its records under its own name lie in an
+    awaiting species' CoL species, that row says so ("*Fowlea
+    melanozostus* (part of)", `assessed_here`): the two may be one species
+    under spellings the name steps don't join (the list's *F.
+    melanzosta*; *Hypsiglena ochorhyncha* and *H. ochrorhynchus*).
 
 ## Matching: WCVP
 

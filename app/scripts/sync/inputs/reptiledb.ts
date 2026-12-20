@@ -31,6 +31,8 @@ import { sheetTable } from "./xlsx";
 
 export interface ReptileDbInputs {
   version: string;
+  /** The synonyms workbook's release, which lags the checklist's. */
+  synonymsVersion?: string;
   species: string;
   synonyms: string;
   /** Species the release has (its site's count): the build stops on any other. */
@@ -48,7 +50,8 @@ const cell = (v: string | undefined) => (v ?? "").replace(/[\t\n]/g, " ").trim()
 export async function ensureReptileDbInputs(): Promise<ReptileDbInputs | null> {
   const list = listOfKind("reptiledb");
   if (!list) return null;
-  const dir = await cachedDir(path.join(CACHE_ROOT, `reptiledb-${list.version}`), (d) => {
+  // Keyed by both workbooks: the synonyms come out on their own dates, and a new one must be read.
+  const dir = await cachedDir(path.join(CACHE_ROOT, `reptiledb-${list.version}-synonyms-${list.synonymsVersion}`), (d) => {
     for (const file of [list.checklistFile, list.synonymsFile]) {
       console.log(`   downloading the Reptile Database's ${file}`);
       execFileSync("curl", ["-sSfL", "--retry", "5", "--retry-delay", "10", "-o", path.join(d, file), list.dataUrl + file], { stdio: "inherit" });
@@ -62,5 +65,5 @@ export async function ensureReptileDbInputs(): Promise<ReptileDbInputs | null> {
     fs.writeFileSync(path.join(d, "synonyms.tsv"), "synonym\tcurrent_name\n" + synonyms.map((r) => `${cell(r.synonym)}\t${cell(r.current_name)}`).join("\n") + "\n");
     console.log(`   Reptile Database ${list.version}: ${species.length.toLocaleString()} species, ${synonyms.length.toLocaleString()} synonym rows (${list.synonymsVersion})`);
   });
-  return { version: list.version, species: path.join(dir, "species.tsv"), synonyms: path.join(dir, "synonyms.tsv"), expectedSpecies: list.species };
+  return { version: list.version, synonymsVersion: list.synonymsVersion, species: path.join(dir, "species.tsv"), synonyms: path.join(dir, "synonyms.tsv"), expectedSpecies: list.species };
 }
