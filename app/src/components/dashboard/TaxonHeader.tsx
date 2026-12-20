@@ -35,6 +35,7 @@ const PLACE_DESCRIBED_NOTE =
 export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
   const {
     assessmentScope, placeCountries, placeRealms, realmAwaiting, placeAwaiting, layoutMode, neNoteOpen, neNoteRef, onViewModeChange,
+    handleOutdatedClick, isOutdatedSelected,
     resolveTaxonPhoto, selectedRow, selectedSubgroups, selectedTaxa, setNeNoteOpen, speciesListFetched,
     taxonRank, viewMode,
   } = useDashboard();
@@ -224,10 +225,30 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
       {pctOutdated != null && (
         <>
           {track(pctOutdated, getOutdatedBarColor(pctOutdated))}
-          <span className="whitespace-nowrap" title={`${selectedRow.outdated.toLocaleString()} of the ${selectedRow.assessed.toLocaleString()} assessed species were last assessed 10 or more years ago`}>
-            <span className="font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">{pctOutdated.toFixed(1)}%</span> need updating
-            <span className="tabular-nums text-zinc-400 dark:text-zinc-500"> ({selectedRow.outdated.toLocaleString()})</span>
-          </span>
+          {/* In Species Assessed, a filter: the list's species last assessed
+              10+ years ago, as the Years Since Assessed card's "10+ yrs old"
+              button (one filter, so pressing either shows in both). Awaiting
+              1st Assessment has no assessed species to filter, so it is a label. */}
+          {(() => {
+            const outdatedTitle = `${selectedRow.outdated.toLocaleString()} of the ${selectedRow.assessed.toLocaleString()} assessed species were last assessed 10 or more years ago`;
+            const label = (
+              <>
+                <span className="font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">{pctOutdated.toFixed(1)}%</span> need updating
+                <span className="tabular-nums text-zinc-400 dark:text-zinc-500"> ({selectedRow.outdated.toLocaleString()})</span>
+              </>
+            );
+            return viewMode === "reassessments" && selectedRow.outdated > 0 ? (
+              <span className="min-w-0">
+                <button type="button" aria-pressed={isOutdatedSelected} onClick={handleOutdatedClick}
+                  title={`${outdatedTitle}. ${isOutdatedSelected ? "Click to show every assessed species" : "Click to list only them"}`}
+                  className={`-mx-1 px-1 rounded text-left whitespace-nowrap hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 ${isOutdatedSelected ? "bg-red-50 text-red-700 ring-1 ring-red-200 dark:bg-red-950/50 dark:text-red-300 dark:ring-red-900" : ""}`}>
+                  {label}
+                </button>
+              </span>
+            ) : (
+              <span className="whitespace-nowrap" title={outdatedTitle}>{label}</span>
+            );
+          })()}
         </>
       )}
     </div>
