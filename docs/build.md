@@ -25,7 +25,15 @@ The deploy build runs in GitHub Actions ([`.github/workflows/deploy.yml`](../.gi
 | pull request (from a branch of this repo, not a fork) | a preview; the link is on the pull request, under Deployments |
 | the workflow run by hand on a branch | a preview of that branch |
 
-The workflow runs three Vercel CLI commands from the repository root: `vercel pull` downloads the project's settings and environment variables (so the build has the same `R2_*` and Sentry values it had on Vercel), `vercel build` runs `npm run build` and writes `.vercel/output`, and `vercel deploy --prebuilt` uploads that. It needs one secret and two variables in the repository's Actions settings: `VERCEL_TOKEN` (secret), `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID` (variables). Without them the workflow fails before it builds.
+The workflow runs three Vercel CLI commands from the repository root: `vercel pull` downloads the project's settings and environment variables, `vercel build` runs `npm run build` and writes `.vercel/output`, and `vercel deploy --prebuilt` uploads that. It needs these in the repository's Actions settings, and fails before it builds without them:
+
+| Name | Kind | What |
+|---|---|---|
+| `VERCEL_TOKEN` | secret | a Vercel access token for the project |
+| `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` | variables | the team and project the CLI deploys to |
+| `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | secrets | a read-only R2 token for the data bucket |
+
+The R2 keys are here as well as in Vercel because `vercel pull` returns a variable marked Sensitive as empty, and the build needs these two to download the sync. A build-time variable added to Vercel as Sensitive needs the same treatment; one the running app reads does not.
 
 Vercel's system environment variables (`VERCEL_URL`, `VERCEL_GIT_COMMIT_SHA` and the like) are not set during a build here. Nothing in the build reads them; they are still set when the deployed app runs.
 
@@ -44,7 +52,7 @@ The pre-built files must be under `public/`: that is what Next serves as static 
 
 `npm run build` runs `prebuild` first (`app/package.json`), in this order:
 
-1. **`fetch-data-from-r2.ts`** reads `app/latest-sync.txt` and downloads every file under `syncs/<timestamp>/` into `app/data/sync/`, emptied first so it holds exactly that sync. Needs the R2 credentials (`R2_*` in `.env.local`; a deploy gets them from Vercel's environment through `vercel pull`).
+1. **`fetch-data-from-r2.ts`** reads `app/latest-sync.txt` and downloads every file under `syncs/<timestamp>/` into `app/data/sync/`, emptied first so it holds exactly that sync. Needs the R2 credentials (`R2_*` in `.env.local`; a deploy gets the account and bucket from Vercel through `vercel pull`, and the two keys from the repository's secrets).
 2. **`fetch-duckdb-ext.ts`** vendors DuckDB's `httpfs` extension for Linux into `app/duckdb-ext/`, so a cold function never downloads it at request time.
 3. **`build-species-lists.ts`** writes the rows `/api/redlist/species` would return, per taxon group, as brotli-compressed column files in `app/public/prebuilt/<sync>/species-lists/`. The browser filters deeper drilldowns locally.
 4. **`build-search-shards.ts`** writes the search dropdown's results, sharded by prefix, to `app/public/prebuilt/<sync>/search-shards/`.

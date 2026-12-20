@@ -12,8 +12,10 @@ name: Deploy
 #   - A pull request from a fork gets no secrets from GitHub, and the job is
 #     skipped for one, so outside code never runs with the Vercel token.
 #   - VERCEL_TOKEN can deploy to the project and read its environment
-#     variables (`vercel pull` downloads them for the build: the R2
-#     credentials, the Sentry token). Scope it to the one project.
+#     variables that are not marked Sensitive (`vercel pull` downloads them
+#     for the build, the Sentry token among them). Scope it to the one project.
+#   - R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY only download the sync: give
+#     them a read-only R2 token for the data bucket.
 
 on:
   push:
@@ -47,6 +49,7 @@ jobs:
       url: ${{ steps.deploy.outputs.url }}
     env:
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      HAS_R2_KEYS: ${{ secrets.R2_ACCESS_KEY_ID != '' && secrets.R2_SECRET_ACCESS_KEY != '' }}
       VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
       VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
       TARGET: ${{ (github.event_name != 'pull_request' && github.ref == 'refs/heads/main') && 'production' || 'preview' }}
@@ -59,6 +62,7 @@ jobs:
           [ -n "$VERCEL_TOKEN" ] || missing="$missing VERCEL_TOKEN(secret)"
           [ -n "$VERCEL_ORG_ID" ] || missing="$missing VERCEL_ORG_ID(variable)"
           [ -n "$VERCEL_PROJECT_ID" ] || missing="$missing VERCEL_PROJECT_ID(variable)"
+          [ "$HAS_R2_KEYS" = true ] || missing="$missing R2_ACCESS_KEY_ID(secret) R2_SECRET_ACCESS_KEY(secret)"
           if [ -n "$missing" ]; then
             echo "::error::Not set in the repository's Actions settings:$missing. Nothing was deployed."
             exit 1
@@ -107,12 +111,15 @@ jobs:
             vercel pull --yes --environment=preview --git-branch="$BRANCH"
           fi
 
-      - name: (diagnostic) names of pulled variables, and which are empty
-        run: |
-          f=$(ls .vercel/.env.*.local)
-          awk -F= '/^[A-Za-z_]/ { v=$0; sub(/^[^=]*=/,"",v); gsub(/"/,"",v); print $1, (v=="" ? "EMPTY" : "set") }' "$f" | sort
-
+      # `vercel pull` returns a variable marked Sensitive in Vercel as empty.
+      # The build needs two of those, to download the sync from R2, so they
+      # are secrets here too; a value set here wins over the pulled one. The
+      # other Sensitive variables are read only by the running app, which
+      # gets them from Vercel as before.
       - name: Build
+        env:
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
         run: |
           if [ "$TARGET" = production ]; then vercel build --prod; else vercel build; fi
 
