@@ -55,7 +55,7 @@ export default function RedListView(props: RedListViewProps = {}) {
         above the search: the one line that says what the site is. Not read
         out a second time (the bar's h1 already is). */}
     {brand.subtitle && (
-      <p aria-hidden data-tagline-caption className="sm:hidden mb-2 text-xs text-zinc-500 dark:text-zinc-400">{brand.subtitle}</p>
+      <p aria-hidden data-tagline-caption className="sm:hidden mb-4 text-sm leading-snug text-zinc-600 dark:text-zinc-300">{brand.subtitle}</p>
     )}
     {/* The two ways in, on one line above the summary, as a toolbar has
         them: the search first, as wide as the bar's (PanesBar), then the
