@@ -6,14 +6,42 @@ What happens between a sync landing in R2 and a page on the site. The sync ([syn
 
 | | Sync | Build |
 |---|---|---|
-| Runs | monthly, by hand | every deploy (Vercel), or `npm run build` locally |
-| Where | your machine (GBIF mirror, Docker, the Red List database) | Vercel |
+| Runs | monthly, by hand | every deploy, or `npm run build` locally |
+| Where | your machine (GBIF mirror, Docker, the Red List database) | GitHub Actions, which uploads the result to Vercel |
 | Reads | the Red List database, the GBIF snapshot, Catalogue of Life | the sync named in `app/latest-sync.txt`, and the repo's code |
 | Writes | a new, immutable `syncs/<timestamp>/` in R2 | `app/data/sync/`, and the static files in `app/public/prebuilt/<sync>/` |
 | Changes a number? | yes: every count and link is decided here | never: it reshapes the sync's rows for the browser |
 | Goes live when | its `latest-sync.txt` bump merges to `main` | the deployment does |
 
 So a code change rebuilds with the same data, and a data change is a one-line pointer change that rebuilds the same code. Neither can surprise the other.
+
+## Where it runs
+
+The deploy build runs in GitHub Actions ([`.github/workflows/deploy.yml`](../.github/workflows/deploy.yml)), not on Vercel: Vercel bills its builds by the CPU minute, and Actions minutes are free for a public repository. Vercel's own Git builds are off (`git.deploymentEnabled: false` in `app/vercel.json`).
+
+| Trigger | Deploys to |
+|---|---|
+| push to `main` | production |
+| pull request (from a branch of this repo, not a fork) | a preview; the link is on the pull request, under Deployments |
+| the workflow run by hand on a branch | a preview of that branch (production, if the branch is `main`) |
+
+What gets no deploy: a branch pushed without a pull request (run the workflow by hand on it), a pull request whose base is not `main`, one with merge conflicts (GitHub runs no pull request workflows until they are resolved), and pull requests from forks and Dependabot. A commit to `main` with `[skip ci]` in its message is not deployed either. A branch cut before the workflow existed needs `main` merged into it first.
+
+Production is whatever deployed last, so the workflow refuses to deploy a commit that is no longer `main`'s head: re-running an old run fails rather than putting older code live. To roll back, promote an earlier deployment in Vercel, or revert the commit.
+
+The workflow runs three Vercel CLI commands from the repository root: `vercel pull` downloads the project's settings and environment variables, `vercel build` runs `npm run build` and writes `.vercel/output`, and `vercel deploy --prebuilt` uploads that. It needs these in the repository's Actions settings, and fails before it builds without them:
+
+| Name | Kind | What |
+|---|---|---|
+| `VERCEL_TOKEN` | secret | a Vercel access token for the project |
+| `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` | variables | the team and project the CLI deploys to |
+| `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | secrets | a read-only R2 token for the data bucket |
+
+The R2 keys are here as well as in Vercel because `vercel pull` returns a variable marked Sensitive as empty, and the build needs these two to download the sync. A build-time variable added to Vercel as Sensitive needs the same treatment; one the running app reads does not. The logs of a public repository's workflows are public, where Vercel's build logs were not: the workflow masks the pulled values whose names say they are keys or tokens, and anything the build has no use for is better marked Sensitive in Vercel, so it never reaches the runner.
+
+Vercel's system environment variables (`VERCEL_URL`, `VERCEL_GIT_COMMIT_SHA` and the like) are not set during a build here; they are still set when the deployed app runs. The app's own code reads none of them at build time, but Sentry's build plugin and browser SDK do, so the workflow sets the ones they use: `NEXT_PUBLIC_VERCEL_ENV` (the browser's environment tag, preview or production) and the `VERCEL_GIT_*` commit and repository (the release name, and the commits attached to a production release).
+
+The workflow also stops before building if a variable the build reads came back empty (any `NEXT_PUBLIC_*`, `SENTRY_AUTH_TOKEN`, `R2_ACCOUNT_ID`): such a build would succeed and ship with analytics off or without source maps.
 
 ## Where things are
 
@@ -30,7 +58,7 @@ The pre-built files must be under `public/`: that is what Next serves as static 
 
 `npm run build` runs `prebuild` first (`app/package.json`), in this order:
 
-1. **`fetch-data-from-r2.ts`** reads `app/latest-sync.txt` and downloads every file under `syncs/<timestamp>/` into `app/data/sync/`, emptied first so it holds exactly that sync. Needs the R2 credentials (`R2_*` in `.env.local`, and in Vercel's environment).
+1. **`fetch-data-from-r2.ts`** reads `app/latest-sync.txt` and downloads every file under `syncs/<timestamp>/` into `app/data/sync/`, emptied first so it holds exactly that sync. Needs the R2 credentials (`R2_*` in `.env.local`; a deploy gets the account and bucket from Vercel through `vercel pull`, and the two keys from the repository's secrets).
 2. **`fetch-duckdb-ext.ts`** vendors DuckDB's `httpfs` extension for Linux into `app/duckdb-ext/`, so a cold function never downloads it at request time.
 3. **`build-species-lists.ts`** writes the rows `/api/redlist/species` would return, per taxon group, as brotli-compressed column files in `app/public/prebuilt/<sync>/species-lists/`. The browser filters deeper drilldowns locally.
 4. **`build-search-shards.ts`** writes the search dropdown's results, sharded by prefix, to `app/public/prebuilt/<sync>/search-shards/`.
@@ -44,7 +72,7 @@ Steps 3 to 5 run at build time rather than in the sync because some of what they
 
 ### Reusing them between deploys
 
-They were three-quarters of a deploy (3.6 of 4.8 minutes on Vercel's 3 cores; search shards alone 2.3), yet they change only when the sync or the code that builds them does. `build-prebuilt.ts` keeps the last set in `app/.next/cache/prebuilt/`, which Vercel restores at the start of every build, under a key made of the sync name and a hash of every source file the three builders import (followed through relative and `@/` imports) plus `package-lock.json`. A hit copies the set into `public/prebuilt/<sync>/`; a miss builds it and replaces the cached one. A data PR always misses (new sync name), as does any PR touching code the builders import. `--no-cache` forces a rebuild.
+They were three-quarters of a deploy (3.6 of 4.8 minutes on 3 cores; search shards alone 2.3), yet they change only when the sync or the code that builds them does. `build-prebuilt.ts` keeps the last set in `app/.next/cache/prebuilt/`, which the deploy workflow saves and restores as an Actions cache named by the same key (`build-prebuilt.ts --print-key`), a key made of the sync name and a hash of every source file the three builders import (followed through relative and `@/` imports) plus `package-lock.json`. A hit copies the set into `public/prebuilt/<sync>/`; a miss builds it and replaces the cached one. A data PR always misses (new sync name), as does any PR touching code the builders import. `--no-cache` forces a rebuild.
 
 ## Checking the pre-built files
 
