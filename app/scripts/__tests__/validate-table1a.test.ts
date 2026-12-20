@@ -16,7 +16,7 @@ import { findNode } from "../../src/lib/taxonomy-utils";
 const DATA_DIR = process.env.PIPELINE_DATA_DIR ?? path.join(__dirname, "../../data/sync");
 
 // Assessed-species counts per taxon group, from the official 2026-2 Table 1a
-// (https://nc.iucnredlist.org/redlist/content/attachment_files/2026-2_RL_Table1a.pdf,
+// (REDLIST_TABLE_1A_URL in src/config/redlist-release.ts,
 // "last updated 3 December 2026"). Every row matches the sync's own totals
 // exactly. The Table 1a "Insects" row (14,679) is split across the 8
 // order-based groups, from the sync; they sum back to 14,679. Slime Moulds

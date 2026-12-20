@@ -14,5 +14,11 @@ export const REDLIST_RELEASE = "2026-2";
 /** The release's Postgres database, as the restored dumps are named: redlist_2026_1. */
 export const REDLIST_RELEASE_DATABASE = `redlist_${REDLIST_RELEASE.replace(/-/g, "_")}`;
 
-/** IUCN's Table 1a for the release: species assessed and described, per group. */
-export const REDLIST_TABLE_1A_URL = `https://nc.iucnredlist.org/redlist/content/attachment_files/${REDLIST_RELEASE}_RL_Table1a.pdf`;
+/**
+ * IUCN's Table 1a for the release: species assessed and described, per group.
+ * Written out whole: IUCN serves it from a CDN path with a hash in it, so it
+ * can't be built from the release. Copy it from the Summary Statistics page
+ * (iucnredlist.org/resources/summary-statistics) when bumping the release; a
+ * test fails while it still names the last one.
+ */
+export const REDLIST_TABLE_1A_URL = "https://red-list-assets.ams3.cdn.digitaloceanspaces.com/assets/5fb93307bd386fe1/2026-2_rl_table_1a.pdf";
