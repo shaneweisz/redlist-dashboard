@@ -1,0 +1,127 @@
+name: Deploy
+
+# Builds the app here and uploads the result to Vercel, so Vercel only hosts:
+# it runs no build of its own (`git.deploymentEnabled: false` in
+# app/vercel.json), which is what it bills by the CPU minute. docs/build.md.
+#
+#   - push to main      -> production
+#   - pull request      -> preview (the link is on the PR, under Deployments)
+#   - workflow_dispatch -> preview of the chosen branch (production if main)
+#
+# Safety notes (this repo is public):
+#   - A pull request from a fork gets no secrets from GitHub, and the job is
+#     skipped for one, so outside code never runs with the Vercel token.
+#   - VERCEL_TOKEN can deploy to the project and read its environment
+#     variables (`vercel pull` downloads them for the build: the R2
+#     credentials, the Sentry token). Scope it to the one project.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch: {}
+
+# One deploy at a time per pull request or branch. A newer push to a pull
+# request cancels the build under way; on main a build under way finishes and
+# only the newest waiting one runs after it.
+concurrency:
+  group: deploy-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  VERCEL_CLI_VERSION: 69.6.0
+
+jobs:
+  deploy:
+    if: >-
+      github.event_name != 'pull_request' ||
+      (github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]')
+    runs-on: ubuntu-latest
+    # Records a GitHub deployment, so the pull request links to its preview.
+    environment:
+      name: ${{ (github.event_name != 'pull_request' && github.ref == 'refs/heads/main') && 'Production' || 'Preview' }}
+      url: ${{ steps.deploy.outputs.url }}
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+      TARGET: ${{ (github.event_name != 'pull_request' && github.ref == 'refs/heads/main') && 'production' || 'preview' }}
+      BRANCH: ${{ github.head_ref || github.ref_name }}
+
+    steps:
+      - name: Check the Vercel settings are present
+        run: |
+          missing=""
+          [ -n "$VERCEL_TOKEN" ] || missing="$missing VERCEL_TOKEN(secret)"
+          [ -n "$VERCEL_ORG_ID" ] || missing="$missing VERCEL_ORG_ID(variable)"
+          [ -n "$VERCEL_PROJECT_ID" ] || missing="$missing VERCEL_PROJECT_ID(variable)"
+          if [ -n "$missing" ]; then
+            echo "::error::Not set in the repository's Actions settings:$missing. Nothing was deployed."
+            exit 1
+          fi
+
+      # A pull request builds its own head commit, not GitHub's merge with main.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+        working-directory: app
+
+      # The pre-built files (species lists, search shards, tree) are reused
+      # between deploys: build-prebuilt.ts keeps them in .next/cache/prebuilt
+      # under a key of the sync and the code that builds them. Same key here,
+      # so a hit restores exactly the set the build would otherwise rebuild.
+      - name: Key of the pre-built files
+        id: prebuilt
+        run: echo "key=$(npx tsx scripts/build/build-prebuilt.ts --print-key)" >> "$GITHUB_OUTPUT"
+        working-directory: app
+
+      - uses: actions/cache@v4
+        with:
+          path: app/.next/cache/prebuilt
+          key: prebuilt-${{ steps.prebuilt.outputs.key }}
+
+      - name: Install the Vercel CLI
+        run: npm install --global "vercel@$VERCEL_CLI_VERSION"
+
+      # The CLI runs from the repository root: the project's Root Directory
+      # setting (app) tells it where the app is.
+      - name: Pull the project settings and environment variables
+        run: |
+          if [ "$TARGET" = production ]; then
+            vercel pull --yes --environment=production
+          else
+            vercel pull --yes --environment=preview --git-branch="$BRANCH"
+          fi
+
+      - name: Build
+        run: |
+          if [ "$TARGET" = production ]; then vercel build --prod; else vercel build; fi
+
+      - name: Deploy
+        id: deploy
+        run: |
+          if [ "$TARGET" = production ]; then
+            vercel deploy --prebuilt --prod > deploy.out
+          else
+            vercel deploy --prebuilt --meta githubDeployment=1 --meta githubCommitRef="$BRANCH" > deploy.out
+          fi
+          cat deploy.out
+          # stdout is the deployment URL, or JSON holding it.
+          url=$(grep -oE 'https://[A-Za-z0-9.-]+' deploy.out | head -1)
+          [ -n "$url" ] || { echo "::error::vercel deploy printed no URL"; exit 1; }
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "Deployed to $TARGET: $url" >> "$GITHUB_STEP_SUMMARY"
