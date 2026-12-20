@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { LuPanelLeftClose } from "react-icons/lu";
+import { LuChartScatter, LuPanelLeftClose, LuTable } from "react-icons/lu";
 import { ActiveFilterChips } from "@/components/dashboard/ActiveFilterChips";
 import { Spinner } from "@/components/dashboard/parts";
 import { CHART_SEGMENTED_CLASS, chartSegmentClass } from "@/components/redlist/chart-controls";
@@ -16,7 +16,8 @@ function useHasTriage(): boolean {
 }
 
 /** The species pane's Table | Scatter switch, in its header row. The
- *  scatter is the triage's: two views of one list. */
+ *  scatter is the triage's: two views of one list. Each option has its icon
+ *  before its word, so the switch reads as views at a glance. */
 function SpeciesViewSwitch() {
   const { setSpeciesView, speciesView } = useDashboard();
   const hasTriage = useHasTriage();
@@ -25,8 +26,10 @@ function SpeciesViewSwitch() {
     <div role="radiogroup" aria-label="Show the species as" className={CHART_SEGMENTED_CLASS}>
       {(["table", "triage"] as const).map((view) => (
         <button key={view} type="button" role="radio" aria-checked={speciesView === view}
-          onClick={() => setSpeciesView(view)} className={chartSegmentClass(speciesView === view)}>
-          {view === "table" ? "Table" : "Scatter"}
+          onClick={() => setSpeciesView(view)} className={`${chartSegmentClass(speciesView === view)} inline-flex items-center gap-1`}>
+          {view === "table"
+            ? <><LuTable aria-hidden className="size-3 shrink-0" />Table</>
+            : <><LuChartScatter aria-hidden className="size-3 shrink-0" />Scatter</>}
         </button>
       ))}
     </div>
