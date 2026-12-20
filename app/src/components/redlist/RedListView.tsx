@@ -11,19 +11,23 @@ import { GroupBy } from "@/components/dashboard/GroupBy";
 import { SpeciesSearchBar } from "@/components/SpeciesSearchBar";
 import { useBrand } from "@/components/BrandProvider";
 
-/** One of the purpose line's example views. A full page load rather than
- *  openDashboard (pushState + popstate): opened in place, the Madagascar
- *  link's endemics=1 was dropped from the URL, and the list opened with the
- *  widespread species the example is meant to skip. */
+/** One of the example views above the search, as a chip. A full page load
+ *  rather than openDashboard (pushState + popstate): opened in place, the
+ *  Madagascar link's endemics=1 was dropped from the URL, and the list opened
+ *  with the widespread species the example is meant to skip. */
 function ExampleLink({ href, children }: { href: string; children: React.ReactNode }) {
   return (
     <a href={href}
-      className="text-zinc-700 dark:text-zinc-200 underline decoration-zinc-300 dark:decoration-zinc-600 underline-offset-2 hover:decoration-zinc-500 dark:hover:decoration-zinc-400">
+      className="inline-flex items-center whitespace-nowrap rounded-full border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2.5 py-1 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 hover:border-zinc-300 dark:hover:bg-zinc-800 dark:hover:border-zinc-600 transition-colors">
       {children}
     </a>
   );
 }
-const OUTDATED_AMPHIBIANS_HREF = "/?taxa=amphibians&outdated=yes";
+// Each example shows a filter worth knowing exists: assessment text, a
+// country's endemics, Data Deficient sorted by new GBIF records, a realm.
+const CHYTRID_AMPHIBIANS_HREF = "/?taxa=amphibians&outdated=yes&text=chytrid";
+const DD_REPTILES_HREF = "/?taxa=reptiles&categories=DD&outdated=yes&sort=newGbif";
+const FRESHWATER_FISHES_HREF = "/?origin=realm&taxa=fishes&systems=Freshwater&outdated=yes&categories=CR,EN,VU";
 const MADAGASCAR_ENDEMICS_HREF = "/?view=new-assessments&origin=country&taxa=flowering_plants&countries=MG&endemics=1";
 
 interface RedListViewProps {
@@ -72,17 +76,16 @@ export default function RedListView(props: RedListViewProps = {}) {
     {brand.subtitle && (
       <p aria-hidden data-tagline-caption className="sm:hidden mb-4 text-sm leading-snug text-zinc-600 dark:text-zinc-300">{brand.subtitle}</p>
     )}
-    {/* What the site is for, said once in a line, with two ready-made views
-        as examples of what it finds: threatened species whose assessments
-        are 10+ years old, and a hotspot's endemics never assessed (endemics
-        only, so the list starts with species only found there rather than
-        the widespread ones with the most GBIF records). */}
-    <p data-purpose-line className="mb-3 text-sm leading-snug text-zinc-500 dark:text-zinc-400">
-      Find species due a Red List assessment, e.g.{" "}
-      <ExampleLink href={OUTDATED_AMPHIBIANS_HREF}>amphibians last assessed 10+ years ago</ExampleLink>
-      {" "}or{" "}
-      <ExampleLink href={MADAGASCAR_ENDEMICS_HREF}>Madagascar&apos;s endemic flowering plants never assessed</ExampleLink>.
-    </p>
+    {/* Ready-made views, as chips above the toolbar: what the site finds,
+        shown rather than described. One row on a desktop; on a phone the
+        row scrolls sideways rather than wrapping into a block. */}
+    <div data-try-chips className="mb-3 flex items-center gap-1.5 text-xs max-sm:overflow-x-auto max-sm:-mx-4 max-sm:px-4 max-sm:[scrollbar-width:none] sm:flex-wrap [&>*]:shrink-0">
+      <span className="mr-0.5 text-zinc-500 dark:text-zinc-400">Try:</span>
+      <ExampleLink href={CHYTRID_AMPHIBIANS_HREF}>Amphibians with chytrid, 10+ yrs old</ExampleLink>
+      <ExampleLink href={MADAGASCAR_ENDEMICS_HREF}>Madagascar endemic plants, unassessed</ExampleLink>
+      <ExampleLink href={DD_REPTILES_HREF}>Data Deficient reptiles, new GBIF data</ExampleLink>
+      <ExampleLink href={FRESHWATER_FISHES_HREF}>Threatened freshwater fishes, 10+ yrs old</ExampleLink>
+    </div>
     {/* The two ways in, on one line above the summary, as a toolbar has
         them: the search first, as wide as the bar's (PanesBar), then the
         switch of how the summary is grouped (under the search on a phone). */}

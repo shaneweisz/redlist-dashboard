@@ -4,7 +4,7 @@ All notable changes to the IUCN Red List Assessments Dashboard.
 
 ## [Unreleased]
 
-- Added a line above the landing page's search saying what the dashboard is for, with two example views it links to: **amphibians last assessed 10+ years ago**, and **Madagascar's endemic flowering plants never assessed** (endemics only, so the list opens with species found only there)
+- Added **example views as chips** above the landing page's search: **amphibians with chytrid in their assessment text, last assessed 10+ years ago**; **Madagascar's endemic flowering plants never assessed** (endemics only, so the list opens with species found only there); **Data Deficient reptiles last assessed 10+ years ago, most new GBIF records first**; and **threatened freshwater fishes last assessed 10+ years ago** (by realm). One row on a desktop; on a phone the row scrolls sideways
 - Changed the header subtitle to "A Dashboard for IUCN Red List Assessments", and the page description and citation title to "A dashboard for IUCN Red List assessments" (was "A dashboard for conservation of threatened species"), naming what the dashboard is for: helping assessors find and evidence species that need a first assessment or reassessment
 - **Reptiles are counted by the Reptile Database** itself, the list IUCN's Table 1a cites, instead of the Catalogue of Life's copy of it. # Described is 12,687, Table 1a's figure (was 12,693: a June copy plus 44 ITIS names), and 2,477 species await a first assessment (was 2,444). Each assessed reptile is matched to the list directly by name, spelling, synonym or a move to another genus, and its Taxonomy tab has a Reptile Database section with the list's name, synonyms and a link to its page. Mammals and reptiles now share one matching ladder
 
