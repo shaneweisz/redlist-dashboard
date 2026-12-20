@@ -1,6 +1,6 @@
 {
  "_": "Written by `npm run seeds:json` from app/scripts/sync/dbt/seeds/specialist_group*.csv: edit those, not this.",
- "rulesHash": "318515dec028e690",
+ "rulesHash": "cf8f5832843d911e",
  "groups": [
   {"id":"ssc-african-elephant","section":"ssc-groups","name":"African Elephant Specialist Group","taxonGroups":["mammals"],"catchAll":false,"sourceUrl":"https://iucn.org/our-union/commissions/group/iucn-ssc-african-elephant-specialist-group"},
   {"id":"ssc-asian-elephant","section":"ssc-groups","name":"Asian Elephant Specialist Group","taxonGroups":["mammals"],"catchAll":false,"sourceUrl":"https://iucn.org/our-union/commissions/group/iucn-ssc-asian-elephant-specialist-group"},
@@ -376,6 +376,7 @@
   {"group":"ssc-snake","rule":"in","rank":"family","name":"cylindrophiidae"},
   {"group":"ssc-snake","rule":"in","rank":"family","name":"dipsadidae"},
   {"group":"ssc-snake","rule":"in","rank":"family","name":"elapidae"},
+  {"group":"ssc-snake","rule":"in","rank":"family","name":"elapoidea"},
   {"group":"ssc-snake","rule":"in","rank":"family","name":"erycidae"},
   {"group":"ssc-snake","rule":"in","rank":"family","name":"gerrhopilidae"},
   {"group":"ssc-snake","rule":"in","rank":"family","name":"grayiidae"},

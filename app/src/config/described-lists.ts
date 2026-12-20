@@ -37,6 +37,12 @@ export type DescribedList =
   | ({ kind: "mdd"; version: string; /** Its release date (the Zenodo record's). */ issued: string; zenodoRecord: string; doi: string; speciesFile: string; synonymsFile: string;
       /** A species' page, `{id}` its id in the list. */ speciesUrl: string;
       /** Species in the release (its species file's name says so): the sync stops on any other count. */ species: number } & ListNames)
+  /** The Reptile Database, a release pinned by its checklist's file (scripts/sync/inputs/reptiledb.ts). */
+  | ({ kind: "reptiledb"; /** The release, by its month ("2026-10"). */ version: string; /** Its checklist's date. */ issued: string;
+      /** Where its files are, and the release's checklist there. */ dataUrl: string; checklistFile: string;
+      /** The newest synonyms file, which may be an earlier release's, and the release it is of. */ synonymsFile: string; synonymsVersion: string;
+      /** A species' page: `{genus}` and `{epithet}` its name's (the site has no page by id). */ speciesUrl: string;
+      /** Species in the release (the site's count): the sync stops on any other. */ species: number } & ListNames)
   /** Kew's World Checklist of Vascular Plants: the release Kew serves, pinned by its date (scripts/sync/inputs/wcvp.ts). */
   | ({ kind: "wcvp"; /** The release's date (the served file's Last-Modified day): the sync stops on another. */ issued: string;
       /** Kew's current release, which has no version in its address. */ zipUrl: string;
@@ -91,6 +97,23 @@ export const DESCRIBED_LISTS: Record<string, DescribedList> = {
     },
     why: "the Red List's own bird taxonomy, and every species on it is assessed",
   },
+  reptiles: {
+    kind: "reptiledb",
+    name: "The Reptile Database",
+    label: "the Reptile Database of October 2026",
+    abbr: "Reptile Database",
+    title: "Reptile Database 2026-10",
+    version: "2026-10",
+    issued: "2026-10-01",
+    dataUrl: "https://www.reptile-database.org/data/",
+    checklistFile: "reptile_checklist_2026_10.xlsx",
+    species: 12687,
+    synonymsFile: "reptile_synonyms_2026_06.xlsx",
+    synonymsVersion: "2026-06",
+    url: "http://www.reptile-database.org/",
+    speciesUrl: "https://reptile-database.reptarium.cz/species?genus={genus}&species={epithet}",
+    why: "the list IUCN's Table 1a cites for reptiles",
+  },
   molluscs: {
     kind: "col-source",
     colSource: "1130",
@@ -132,8 +155,11 @@ export function isMatchedList(l: DescribedList | null | undefined): l is Matched
   return !!l && "speciesUrl" in l;
 }
 
-/** A matched list's page for one of its species. */
-export const listSpeciesUrl = (l: MatchedList, id: string) => l.speciesUrl.replace("{id}", encodeURIComponent(id));
+/** A matched list's page for one of its species: by its id there, or (a list whose pages go by name) its name. */
+export const listSpeciesUrl = (l: MatchedList, id: string, name?: string | null) => {
+  const [genus = "", epithet = ""] = (name ?? "").split(" ");
+  return l.speciesUrl.replace("{id}", encodeURIComponent(id)).replace("{genus}", encodeURIComponent(genus)).replace("{epithet}", encodeURIComponent(epithet));
+};
 
 /** A list as the app names it: a short label, a link, and the groups it serves. */
 export interface DescribedListLabel {

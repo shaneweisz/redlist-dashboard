@@ -8,7 +8,8 @@ import * as os from "os";
 import * as path from "path";
 import { DuckDBInstance } from "@duckdb/node-api";
 import { authorKey, buildListSpecies, type ListSpeciesSummary } from "../sync/link/list-species";
-import { writeMddChecklist } from "../sync/link/lists/mdd";
+import { mddList } from "../sync/link/lists/mdd";
+import { writeListChecklist } from "../sync/link/lists/named";
 
 let tmp: string;
 let summary: ListSpeciesSummary;
@@ -234,7 +235,7 @@ describe("MDD → CoL", () => {
 
   it("gives the link the CoL species MDD files under an assessed species, as checklist names: none under a name two species file", async () => {
     const file = path.join(tmp, "out", "mdd_checklist_names.tsv");
-    const n = await writeMddChecklist({ version: "test", doi: "x", species: path.join(tmp, "species.csv"), synonyms: path.join(tmp, "synonyms.csv") },
+    const n = await writeListChecklist(mddList({ version: "test", doi: "x", species: path.join(tmp, "species.csv"), synonyms: path.join(tmp, "synonyms.csv") }),
       ["mammals"], { assessments: path.join(tmp, "assessments.parquet"), taxa: path.join(tmp, "taxa.parquet") }, file);
     expect(fs.readFileSync(file, "utf8")).toBe("sis_taxon_id\tname\tkind\tfamily\n13\tMus beta\tsynonym\t\n19\tAmmelus australis\tsynonym\t\n");
     expect(n).toBe(2);
