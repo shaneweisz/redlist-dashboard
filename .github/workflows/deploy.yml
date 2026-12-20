@@ -107,6 +107,11 @@ jobs:
             vercel pull --yes --environment=preview --git-branch="$BRANCH"
           fi
 
+      - name: (diagnostic) names of pulled variables, and which are empty
+        run: |
+          f=$(ls .vercel/.env.*.local)
+          awk -F= '/^[A-Za-z_]/ { v=$0; sub(/^[^=]*=/,"",v); gsub(/"/,"",v); print $1, (v=="" ? "EMPTY" : "set") }' "$f" | sort
+
       - name: Build
         run: |
           if [ "$TARGET" = production ]; then vercel build --prod; else vercel build; fi
