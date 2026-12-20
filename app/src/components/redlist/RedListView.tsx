@@ -11,6 +11,21 @@ import { GroupBy } from "@/components/dashboard/GroupBy";
 import { SpeciesSearchBar } from "@/components/SpeciesSearchBar";
 import { useBrand } from "@/components/BrandProvider";
 
+/** One of the purpose line's example views. A full page load rather than
+ *  openDashboard (pushState + popstate): opened in place, the Madagascar
+ *  link's endemics=1 was dropped from the URL, and the list opened with the
+ *  widespread species the example is meant to skip. */
+function ExampleLink({ href, children }: { href: string; children: React.ReactNode }) {
+  return (
+    <a href={href}
+      className="text-zinc-700 dark:text-zinc-200 underline decoration-zinc-300 dark:decoration-zinc-600 underline-offset-2 hover:decoration-zinc-500 dark:hover:decoration-zinc-400">
+      {children}
+    </a>
+  );
+}
+const OUTDATED_AMPHIBIANS_HREF = "/?taxa=amphibians&outdated=yes";
+const MADAGASCAR_ENDEMICS_HREF = "/?view=new-assessments&origin=country&taxa=flowering_plants&countries=MG&endemics=1";
+
 interface RedListViewProps {
   viewMode?: "reassessments" | "new-assessments";
   // The view switch, shown as the full-width Species Assessed / Awaiting 1st
@@ -57,6 +72,17 @@ export default function RedListView(props: RedListViewProps = {}) {
     {brand.subtitle && (
       <p aria-hidden data-tagline-caption className="sm:hidden mb-4 text-sm leading-snug text-zinc-600 dark:text-zinc-300">{brand.subtitle}</p>
     )}
+    {/* What the site is for, said once in a line, with two ready-made views
+        as examples of what it finds: threatened species whose assessments
+        are 10+ years old, and a hotspot's endemics never assessed (endemics
+        only, so the list starts with species only found there rather than
+        the widespread ones with the most GBIF records). */}
+    <p data-purpose-line className="mb-3 text-sm leading-snug text-zinc-500 dark:text-zinc-400">
+      Find species due a Red List assessment, e.g.{" "}
+      <ExampleLink href={OUTDATED_AMPHIBIANS_HREF}>amphibians last assessed 10+ years ago</ExampleLink>
+      {" "}or{" "}
+      <ExampleLink href={MADAGASCAR_ENDEMICS_HREF}>Madagascar&apos;s endemic flowering plants never assessed</ExampleLink>.
+    </p>
     {/* The two ways in, on one line above the summary, as a toolbar has
         them: the search first, as wide as the bar's (PanesBar), then the
         switch of how the summary is grouped (under the search on a phone). */}
