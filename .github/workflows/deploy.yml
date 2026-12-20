@@ -1,0 +1,128 @@
+name: Deploy
+
+# Builds the app on GitHub's runners (free for a public repo) and uploads the
+# finished build to Vercel with `vercel deploy --prebuilt`, so Vercel bills no
+# Build CPU Minutes. main deploys to production; any other branch pushed to
+# this repo gets a preview. Pushes from forks never run this (no `pull_request`
+# trigger, and never `pull_request_target`), so the secrets stay with the repo.
+#
+# Inert until the VERCEL_TOKEN secret exists. While it's being trialled, Vercel's
+# own Git builds still run too; once it's trusted, turn those off in vercel.json
+# ("git": {"deploymentEnabled": false}) or every push is built twice.
+#
+# Secrets: VERCEL_TOKEN, VERCEL_ORG_ID, VERCEL_PROJECT_ID. `vercel pull` brings the
+# project's environment variables down from Vercel, except any marked Sensitive,
+# which Vercel won't hand back: give those as GitHub secrets of the same name
+# (R2_*, SENTRY_AUTH_TOKEN below) and they're passed to the build.
+
+on:
+  push:
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+      - "CITATION.cff"
+      - "LICENSE"
+  workflow_dispatch:
+
+# A newer push to the same branch supersedes a build still running.
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  statuses: write
+
+env:
+  VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+  VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+  VERCEL_CLI: vercel@69.6.0
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check for the Vercel token
+        id: gate
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          if [ -z "$VERCEL_TOKEN" ]; then
+            echo "::notice::VERCEL_TOKEN isn't set, so nothing is deployed."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.gate.outputs.enabled == 'true'
+
+      # Match the Vercel project's Node version (Settings → Build & Deployment).
+      - uses: actions/setup-node@v4
+        if: steps.gate.outputs.enabled == 'true'
+        with:
+          node-version: 24
+
+      # Vercel restores .next/cache before each of its own builds; here it's
+      # ours to keep. build-prebuilt.ts stores the species lists, search shards
+      # and tree files there, keyed by the sync and the code that builds them,
+      # so a hit skips about three quarters of the build.
+      - uses: actions/cache@v4
+        if: steps.gate.outputs.enabled == 'true'
+        with:
+          path: app/.next/cache
+          key: next-cache-${{ github.ref_name }}-${{ github.sha }}
+          restore-keys: |
+            next-cache-${{ github.ref_name }}-
+            next-cache-main-
+
+      - name: Pull the Vercel project's settings and environment
+        if: steps.gate.outputs.enabled == 'true'
+        run: npx -y "$VERCEL_CLI" pull --yes --environment=${{ github.ref == 'refs/heads/main' && 'production' || 'preview' }} --token=${{ secrets.VERCEL_TOKEN }}
+
+      - name: Build
+        if: steps.gate.outputs.enabled == 'true'
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+        run: |
+          # An empty secret would override the value `vercel pull` wrote, so drop those.
+          for v in R2_ACCOUNT_ID R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY SENTRY_AUTH_TOKEN; do
+            [ -z "${!v}" ] && unset "$v"
+          done
+          npx -y "$VERCEL_CLI" build ${{ github.ref == 'refs/heads/main' && '--prod' || '' }} --token=${{ secrets.VERCEL_TOKEN }}
+
+      - name: Deploy
+        id: deploy
+        if: steps.gate.outputs.enabled == 'true'
+        run: |
+          url=$(npx -y "$VERCEL_CLI" deploy --prebuilt ${{ github.ref == 'refs/heads/main' && '--prod' || '' }} --token=${{ secrets.VERCEL_TOKEN }})
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "Deployed: $url" >> "$GITHUB_STEP_SUMMARY"
+
+      # The check that broke last time a build moved: DuckDB's native library
+      # must be in the deployed functions, or every DuckDB route fails with 500s.
+      - name: Smoke-test a DuckDB route
+        if: steps.gate.outputs.enabled == 'true'
+        env:
+          URL: ${{ steps.deploy.outputs.url }}
+          BYPASS: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+        run: |
+          for path in "/" "/api/search?q=panthera"; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' -H "x-vercel-protection-bypass: $BYPASS" "$URL$path")
+            echo "$path → $code"
+            [ "$code" = 200 ] || { echo "::error::$path returned $code"; exit 1; }
+          done
+
+      # The link Vercel's own Git integration used to put on each commit.
+      - name: Link the deployment from the commit
+        if: steps.gate.outputs.enabled == 'true' && steps.deploy.outputs.url != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/${{ github.repository }}/statuses/${{ github.sha }}" \
+            -f state=success -f context="Vercel (prebuilt)" \
+            -f target_url="${{ steps.deploy.outputs.url }}" -f description="Deployed"

@@ -8,7 +8,6 @@ import { MeProvider } from "../components/MeProvider";
 import { PostHogProvider } from "../components/PostHogProvider";
 import { BRAND } from "../config/brand";
 import { Analytics } from "@vercel/analytics/next";
-import { SpeedInsights } from "@vercel/speed-insights/next";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -48,7 +47,6 @@ export default async function RootLayout({
           </MeProvider>
         </BrandProvider>
         <Analytics />
-        <SpeedInsights />
       </body>
     </html>
   );

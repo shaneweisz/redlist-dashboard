@@ -39,7 +39,6 @@
     "@supabase/supabase-js": "^2.110.8",
     "@turf/boolean-point-in-polygon": "^7.3.5",
     "@vercel/analytics": "^2.0.1",
-    "@vercel/speed-insights": "^2.0.0",
     "d3-geo": "^3.1.2",
     "maplibre-gl": "^6.16.0",
     "next": "^16.4.6",
