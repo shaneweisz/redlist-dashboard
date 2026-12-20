@@ -218,9 +218,9 @@ Not pinned by default, so a later run of the same month can differ: the iNatural
 
 Once the sync has moved to the new XR, also regenerate the group root keys the world map's GBIF layer asks GBIF with, since CoL ids move between releases: from `app/`, `npx tsx scripts/config/derive-gbif-taxon-keys.ts` reports what would change and `--write` rewrites `src/config/gbif-taxon-keys.json`. It asks GBIF's live API, so it needs GBIF to be indexing that XR. Commit it with the data PR.
 
-**When IUCN publishes a release.** The release is named once, `REDLIST_RELEASE` in `app/src/config/redlist-release.ts`; the sync's default database (`redlist_<release>`, unless `DB_NAME` says otherwise) and the Table 1a citation follow it.
+**When IUCN publishes a release.** The release is named once, `REDLIST_RELEASE` in `app/src/config/redlist-release.ts`; the sync's default database (`redlist_<release>`, unless `DB_NAME` says otherwise) follows it.
 
-1. Restore the new database and bump `REDLIST_RELEASE`.
+1. Restore the new database and bump `REDLIST_RELEASE`, and paste the new Table 1a link into `REDLIST_TABLE_1A_URL` beside it (from the Red List's Summary Statistics page: the link has a hash in it, so it can't follow the release on its own).
 2. Retype `TABLE_1A`, `TOTAL_EXPECTED` and `TABLE_1A_RELEASE` in `scripts/__tests__/validate-table1a.test.ts` from the new Table 1a; it fails until they match, in CI as soon as the release is bumped and in the sync's checks against the data.
 3. Update the described-species estimates on the taxonomy tree's nodes (`src/config/taxonomy-groups.ts`, `taxonomy-tree.ts`) from the same table.
 4. Run the sync and read the comparison: this month it is mostly the Red List.

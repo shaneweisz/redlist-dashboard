@@ -4,9 +4,9 @@ import { createContext, useContext } from "react";
 import type { Brand } from "../config/brand";
 
 const BrandContext = createContext<Brand>({
-  title: "Dash of Life",
-  subtitle: "A Dashboard to Support IUCN Red List Assessments",
-  description: "A dashboard to support IUCN Red List assessments",
+  title: "Dash for Life",
+  subtitle: "A Dashboard for IUCN Red List Assessments",
+  description: "A dashboard for IUCN Red List assessments",
   showGlobe: true,
 });
 
