@@ -6,7 +6,6 @@ All notable changes to the IUCN Red List Assessments Dashboard.
 
 - Changed the header subtitle to "A Dashboard for IUCN Red List Assessments", and the page description and citation title to "A dashboard for IUCN Red List assessments" (was "A dashboard for conservation of threatened species"), naming what the dashboard is for: helping assessors find and evidence species that need a first assessment or reassessment
 - **Reptiles are counted by the Reptile Database** itself, the list IUCN's Table 1a cites, instead of the Catalogue of Life's copy of it. # Described is 12,687, Table 1a's figure (was 12,693: a June copy plus 44 ITIS names), and 2,477 species await a first assessment (was 2,444). Each assessed reptile is matched to the list directly by name, spelling, synonym or a move to another genus, and its Taxonomy tab has a Reptile Database section with the list's name, synonyms and a link to its page. Mammals and reptiles now share one matching ladder
-- Changed the header subtitle to "A Dashboard to Support IUCN Red List Assessments", and the page description and citation title to "A dashboard to support IUCN Red List assessments" (was "A dashboard for conservation of threatened species"), naming what the dashboard is for: helping assessors find and evidence species that need a first assessment or reassessment
 
 ## [v2.29.0] — 2026-11-17 – 2026-11-27 — Triage Sidebar, GBIF Matching Spec & Literature Counts
 
