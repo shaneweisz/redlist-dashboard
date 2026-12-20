@@ -4,7 +4,7 @@ All notable changes to the IUCN Red List Assessments Dashboard.
 
 ## [Unreleased]
 
-- Changed the header subtitle, page description and citation title to "A dashboard to support IUCN Red List assessments" (was "A dashboard for conservation of threatened species"), naming what the dashboard is for: helping assessors find and evidence species that need a first assessment or reassessment
+- Changed the header subtitle to "A Dashboard to Support IUCN Red List Assessments", and the page description and citation title to "A dashboard to support IUCN Red List assessments" (was "A dashboard for conservation of threatened species"), naming what the dashboard is for: helping assessors find and evidence species that need a first assessment or reassessment
 
 ## [v2.29.0] — 2026-11-17 – 2026-11-27 — Triage Sidebar, GBIF Matching Spec & Literature Counts
 

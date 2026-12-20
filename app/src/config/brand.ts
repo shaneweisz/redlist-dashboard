@@ -14,7 +14,7 @@ export type Brand = {
 // there is no longer a per-host brand to choose.
 export const BRAND: Brand = {
   title: "Dash for Life",
-  subtitle: "A dashboard to support IUCN Red List assessments",
+  subtitle: "A Dashboard to Support IUCN Red List Assessments",
   tabTitle: "Dash for Life",
   description: "A dashboard to support IUCN Red List assessments",
   showGlobe: true,
