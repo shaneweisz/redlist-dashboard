@@ -5,7 +5,6 @@ import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { isScopeLayout } from "@/hooks/useFilterParams";
 import { paneSizes } from "@/lib/dashboard/panes";
 import { personSummary, singlePerson, type PersonSummary } from "@/lib/dashboard/person";
-import { taxaBreakdown, type TaxaPart } from "@/lib/dashboard/taxa-breakdown";
 import type { CreditAxis } from "@/lib/species-filters";
 
 /**
@@ -49,9 +48,6 @@ export function usePerson(): Person | null {
 }
 
 export interface Matches {
-  /** The taxa the matches are in, on All species and the pages made of
-   *  several groups; empty on a page of one, and with no matches. */
-  parts: TaxaPart[];
   total: number;
   /**
    * A filter beyond what the header is about leaves fewer species listed
@@ -72,7 +68,7 @@ export interface HeaderState {
 }
 
 export function useHeaderState(): HeaderState {
-  const { filtersBeyondTaxon, searchFilter, selectedTaxa, selectedSubgroups, sortedSpecies, taxaFilteredSpeciesBase, chartsLoading } = useDashboard();
+  const { filtersBeyondTaxon, searchFilter, sortedSpecies, taxaFilteredSpeciesBase, chartsLoading } = useDashboard();
   const person = usePerson();
   const personCount = person ? person.summary.roles.find((r) => r.role === person.role)?.count ?? 0 : 0;
   // The list's name filter counts as any filter: the count is the list's.
@@ -82,11 +78,8 @@ export function useHeaderState(): HeaderState {
   const narrowed = person
     ? !person.loading && sortedSpecies.length < personCount
     : (!!filtersBeyondTaxon || !!searchFilter) && sortedSpecies.length < taxaFilteredSpeciesBase.length;
-  const matches = useMemo(() => {
-    if (chartsLoading) return null;
-    const parts = taxaBreakdown(selectedTaxa, selectedSubgroups, sortedSpecies) ?? [];
-    return { parts, total: sortedSpecies.length, narrowed };
-  }, [chartsLoading, narrowed, selectedTaxa, selectedSubgroups, sortedSpecies]);
+  const total = sortedSpecies.length;
+  const matches = useMemo(() => (chartsLoading ? null : { total, narrowed }), [chartsLoading, narrowed, total]);
   return { person, matches };
 }
 

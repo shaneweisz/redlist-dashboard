@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { LuChartScatter, LuPanelLeftClose, LuTable } from "react-icons/lu";
+import { LuChartScatter, LuListTree, LuPanelLeftClose, LuTable } from "react-icons/lu";
 import { ActiveFilterChips } from "@/components/dashboard/ActiveFilterChips";
 import { useHeaderShowsFilters } from "@/components/dashboard/header-state";
 import { Spinner } from "@/components/dashboard/parts";
 import { CHART_SEGMENTED_CLASS, chartSegmentClass } from "@/components/redlist/chart-controls";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { SpeciesTable } from "@/components/dashboard/SpeciesTable";
+import { SpeciesTree } from "@/components/dashboard/SpeciesTree";
 import { TriagePanel } from "@/components/dashboard/Triage";
 
 /** Whether this view has a triage to switch to. */
@@ -16,21 +17,25 @@ function useHasTriage(): boolean {
   return isNewAssessments || showPriority;
 }
 
-/** The species pane's Table | Scatter switch, in its header row. The
- *  scatter is the triage's: two views of one list. Each option has its icon
- *  before its word, so the switch reads as views at a glance. */
+const VIEWS = [
+  { view: "table", label: "Table", Icon: LuTable },
+  { view: "tree", label: "Tree", Icon: LuListTree },
+  { view: "triage", label: "Scatter", Icon: LuChartScatter },
+] as const;
+
+/** The species pane's Table | Tree | Scatter switch, in its header row:
+ *  three views of one list (the scatter is the triage's, where there is
+ *  one). Each option has its icon before its word, so the switch reads as
+ *  views at a glance. */
 function SpeciesViewSwitch() {
   const { setSpeciesView, speciesView } = useDashboard();
   const hasTriage = useHasTriage();
-  if (!hasTriage) return null;
   return (
     <div role="radiogroup" aria-label="Show the species as" className={CHART_SEGMENTED_CLASS}>
-      {(["table", "triage"] as const).map((view) => (
+      {VIEWS.filter((v) => v.view !== "triage" || hasTriage).map(({ view, label, Icon }) => (
         <button key={view} type="button" role="radio" aria-checked={speciesView === view}
           onClick={() => setSpeciesView(view)} className={`${chartSegmentClass(speciesView === view)} inline-flex items-center gap-1`}>
-          {view === "table"
-            ? <><LuTable aria-hidden className="size-3 shrink-0" />Table</>
-            : <><LuChartScatter aria-hidden className="size-3 shrink-0" />Scatter</>}
+          <Icon aria-hidden className="size-3 shrink-0" />{label}
         </button>
       ))}
     </div>
@@ -85,7 +90,7 @@ export function RailFilterPills() {
 }
 
 /** The species pane's header: how many species the filters leave; at its
- *  right the Table | Scatter switch and, beside an open species, the button
+ *  right the Table | Tree | Scatter switch and, beside an open species, the button
  *  that folds the list to a rail; under them, those filters. (The name filter is in the
  *  table, beside its Name heading.) */
 export function SpeciesPaneHeader() {
@@ -113,7 +118,7 @@ export function SpeciesPaneHeader() {
   );
 }
 
-/** The species: the table, or the triage. The open species (shown in the
+/** The species: the table, the tree, or the triage. The open species (shown in the
  *  pane at the right) is brought into view in the table once, wherever it
  *  was opened from: a step, a dot on the scatter, a link. */
 export function SpeciesPaneBody() {
@@ -161,7 +166,7 @@ export function SpeciesPaneBody() {
   return (
     <div ref={anchor} className="h-full min-h-0 flex flex-col bg-white dark:bg-zinc-900">
       {notices}
-      <div className="flex-1 min-h-0"><SpeciesTable /></div>
+      <div className="flex-1 min-h-0">{speciesView === "tree" ? <SpeciesTree /> : <SpeciesTable />}</div>
     </div>
   );
 }

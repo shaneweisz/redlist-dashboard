@@ -158,7 +158,7 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
     </div>
   );
   const switcher = matches ? (
-    <TaxaMatches parts={matches.parts} total={matches.total}
+    <TaxaMatches total={matches.total}
       of={(viewMode === "new-assessments" ? selectedRow?.notEvaluated : selectedRow?.assessed) != null
         ? `of ${(viewMode === "new-assessments" ? selectedRow!.notEvaluated! : selectedRow!.assessed!).toLocaleString()} ${viewMode === "new-assessments" ? "awaiting 1st assessment" : "assessed"}`
         : null}
