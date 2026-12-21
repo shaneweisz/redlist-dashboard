@@ -44,7 +44,7 @@ interface RedListViewProps {
 export default function RedListView(props: RedListViewProps = {}) {
   const dashboard = useDashboardState(props);
   const brand = useBrand();
-  const { countryScope, error, isNewAssessments, layoutMode, panesActive } = dashboard;
+  const { assessmentScope, countryScope, error, isNewAssessments, layoutMode, panesActive } = dashboard;
 
   // A taxon's charts and species are the panes (see panesActive); what is
   // left for this page is the way into one: the summary tables, and the
@@ -117,8 +117,10 @@ export default function RedListView(props: RedListViewProps = {}) {
           the full taxa table, which should keep sizing to its own content. */}
       <div className={layoutMode === "country" && !countryScope ? "flex-1 min-h-0 flex flex-col" : undefined}>
       {/* Only on the Taxa landing: the examples are filters on taxa, and the
-          other groupings' rows (countries, realms, groups) are not where they lead. */}
-      <DashboardTaxaSummary footerStart={layoutMode === null ? examples : undefined} />
+          other groupings' rows (countries, realms, groups) are not where they
+          lead. And only under the Global scope: they open global assessments,
+          so from a region's they would quietly switch the scope back. */}
+      <DashboardTaxaSummary footerStart={layoutMode === null && !assessmentScope ? examples : undefined} />
       </div>
       {/* Error state */}
       {error && (
