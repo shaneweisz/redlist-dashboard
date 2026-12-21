@@ -10,6 +10,7 @@ import { findNode } from "@/lib/taxonomy-utils";
 import TaxaIcon from "@/components/TaxaIcon";
 import { PanesShell, type PaneSlot } from "@/components/dashboard/panes/PanesShell";
 import { PanesBar } from "@/components/dashboard/panes/PanesBar";
+import { TaxaBreakdown } from "@/components/dashboard/TaxaBreakdown";
 import { RailFilterPills, SpeciesPaneBody, SpeciesPaneHeader } from "@/components/dashboard/panes/SpeciesPane";
 import { OneSpeciesBody, OneSpeciesHeader } from "@/components/dashboard/panes/OneSpeciesPane";
 import { TooLargePrompt } from "@/components/dashboard/panes/TooLargePrompt";
@@ -105,6 +106,7 @@ export function PanesLayout() {
             </button>
           )}
           <TaxonHeader row={size === "open"} />
+          <TaxaBreakdown />
           <FilterCharts rows={size === "open"} />
         </div>
       ),
