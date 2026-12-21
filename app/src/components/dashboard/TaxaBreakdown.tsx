@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 import TaxaIcon from "@/components/TaxaIcon";
+import { ActiveFilterChips } from "@/components/dashboard/ActiveFilterChips";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { openDashboard } from "@/lib/dashboard/go-home";
 import { taxaBreakdown, type TaxaPart } from "@/lib/dashboard/taxa-breakdown";
@@ -74,14 +75,32 @@ export function TaxaMatches({ parts, total, of, className = "" }: {
       <div className="flex flex-wrap gap-x-3 gap-y-0.5 mt-1.5">
         {parts.map((p) => (
           <button key={p.id} type="button" onClick={() => openWithFilters(p.id)}
-            title={`Open ${p.name} with these filters`}
+            title={`Open ${p.name}, with these filters kept`}
             className="inline-flex items-center gap-1 text-xs text-zinc-700 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white underline decoration-dotted decoration-zinc-400 underline-offset-2 hover:decoration-solid">
             <TaxaIcon taxonId={p.id} size={13} className="shrink-0" style={{ color: p.color }} />
             {p.name}
             <span className="text-zinc-500 dark:text-zinc-400 tabular-nums">{p.count.toLocaleString()}</span>
+            <span aria-hidden className="text-zinc-400 dark:text-zinc-500">›</span>
           </button>
         ))}
       </div>
+    </div>
+  );
+}
+
+/**
+ * The filters the matches are for, as pills under the page's name, in place
+ * of its "% described" and "need updating" bars, which count the whole page
+ * and say nothing of the matches. As the Realm and Country views name their
+ * place there. Pills to read, as the species pane's rail draws them: the
+ * list's chips are where filters are taken off. They show on a phone's Charts
+ * tab too, where the list and its chips are a tab away.
+ */
+export function MatchFilters({ className = "" }: { className?: string }) {
+  return (
+    <div inert aria-hidden data-match-filters
+      className={`flex-wrap items-center gap-1 [&_button]:whitespace-nowrap [&_button]:px-2 [&_button]:py-0.5 [&_button]:text-[11px] [&_button_span]:text-[11px] [&_button>span:last-child]:hidden ${className}`}>
+      <ActiveFilterChips omitTaxon />
     </div>
   );
 }

@@ -1,5 +1,5 @@
 /**
- * Where a filter's species are, taxon by taxon: the strip on All species and
+ * Where a filter's species are, taxon by taxon: the header's bar on All species and
  * on the pages made of several groups (Invertebrates, Plants, Fungi & Protists)
  * that says "5,422 species in Reptiles 3,056 · Fishes 1,114 …", each a way
  * onto that group's own page with the filters kept (#822).
@@ -17,7 +17,8 @@ export interface TaxaPart {
   /** The node a chip opens (taxaSelectionForNode). */
   id: string;
   name: string;
-  /** The landing page's colour of the taxon it is in. */
+  /** The landing page's colour of the taxon it is in; inside a wrapper,
+   *  one shade of the wrapper's colour per group, darkest the largest. */
   color: string;
   count: number;
 }
@@ -68,8 +69,21 @@ export function taxaBreakdown(
     const i = r.taxon_group ? partOf.get(r.taxon_group) : undefined;
     if (i !== undefined) counts[i]++;
   }
-  return parts
+  const found = parts
     .map((p, i) => ({ id: p.id, name: findNode(p.id)?.name ?? p.id, color: p.color, count: counts[i] }))
     .filter((p) => p.count > 0)
     .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+  // A wrapper's groups share its colour, which would draw the bar as one
+  // block: each gets a step of it instead, so the segments can be told apart.
+  const [page] = taxa;
+  return page === "all" ? found : found.map((p, i) => ({ ...p, color: shade(p.color, i, found.length) }));
+}
+
+/** Step `i` of `n` from `color` darkened to `color` lightened, as CSS. */
+export function shade(color: string, i: number, n: number): string {
+  if (n < 2) return color;
+  const t = i / (n - 1); // 0 darkest … 1 lightest
+  return t < 0.4
+    ? `color-mix(in srgb, ${color} ${Math.round(100 - (0.4 - t) * 75)}%, black)`
+    : `color-mix(in srgb, ${color} ${Math.round(100 - (t - 0.4) * 100)}%, white)`;
 }

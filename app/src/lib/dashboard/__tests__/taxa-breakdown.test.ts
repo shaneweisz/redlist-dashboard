@@ -16,10 +16,13 @@ describe("taxaBreakdown", () => {
     expect(taxaBreakdown(set("all"), set(), rows({ brown_algae: 1 }))?.map((p) => p.id)).toEqual(["fungi"]);
   });
 
-  it("counts a wrapper's own groups, in its colour", () => {
+  it("counts a wrapper's own groups, in shades of its colour", () => {
     const parts = taxaBreakdown(set("invertebrates"), set(), rows({ beetles: 1, dragonflies_and_damselflies: 2, molluscs: 4 }));
     expect(parts?.map((p) => [p.id, p.count])).toEqual([["inv-molluscs", 4], ["inv-insects", 3]]);
-    expect(new Set(parts?.map((p) => p.color)).size).toBe(1);
+    const colors = parts?.map((p) => p.color) ?? [];
+    expect(new Set(colors).size).toBe(2);
+    expect(colors[0]).toContain("black");
+    expect(colors[1]).toContain("white");
   });
 
   it("has nothing to say on a one-group page or a sub-group", () => {

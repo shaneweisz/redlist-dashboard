@@ -20,7 +20,7 @@ import { REALM_TREE_NOTE } from "@/components/dashboard/RealmTable";
 import { neCountNote } from "@/lib/dashboard/values";
 import { ALL_TAXON_GROUPS } from "@/config/taxonomy-groups";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
-import { TaxaMatches, useTaxaMatches } from "@/components/dashboard/TaxaBreakdown";
+import { MatchFilters, TaxaMatches, useTaxaMatches } from "@/components/dashboard/TaxaBreakdown";
 
 // What a vascular plant group's % in a country is counted against (placeDescribed).
 const PLACE_DESCRIBED_NOTE =
@@ -336,12 +336,15 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
               IUCN page ↗
             </a>
           )}
-          {/* Beside the view cards (a pane with the width) the bars are under the name. */}
-          {row && bars("hidden @[40rem]:grid mt-1.5 w-[21rem] max-w-full")}
+          {/* Beside the view cards (a pane with the width) the bars are under the name; with matches, the filters they are for. */}
+          {/* The pills fit beside the photo in any width, as a place's pill does. */}
+          {matches
+            ? <MatchFilters className="flex mt-1.5 max-w-[21rem]" />
+            : row && bars("hidden @[40rem]:grid mt-1.5 w-[21rem] max-w-full")}
         </div>
       </div>
       {/* In a column, across the card: beside the photo they would have no room. */}
-      {bars(row ? "grid @[40rem]:hidden" : "grid")}
+      {!matches && bars(row ? "grid @[40rem]:hidden" : "grid")}
       {switcher}
     </div>
     {/* How # Described adds up from the two counts, each table under its count. */}
