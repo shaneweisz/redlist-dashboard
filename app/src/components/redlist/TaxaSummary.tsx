@@ -169,6 +169,9 @@ export interface SelectedRow {
 }
 
 interface Props {
+  /** Shown at the start of the row under the table, beside the scope picker
+   *  (the landing page's examples), where that row has nothing of its own to say. */
+  footerStart?: React.ReactNode;
   onToggleTaxon: (taxonId: string, event: React.MouseEvent) => void;
   selectedTaxa: Set<string>;
   selectedSubgroups: Set<string>;
@@ -423,7 +426,7 @@ const COLUMN_LABELS: Record<ColumnId, string> = {
 // column's source instead; enable it to see both counts side by side.
 const DEFAULT_HIDDEN: ColumnId[] = ["colDescribed", "colNe", "gbifUnassessed", "totalGbifObs", "breakdown"];
 
-export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgroups, onToggleSubgroup, onNavigateToSubgroup, fullTable = false, onReselect, disableAllSpecies, layoutMode, onLayoutModeChange, countryModeContent, countryPillsContent, countryMapCompact = false, countryScope, realmScope, realmModeContent, placeScoped = false, onSelectedRow, onHoverTaxon, gbifRecordMode = DEFAULT_GBIF_RECORD_MODE, assessmentScope = null, onAssessmentScopeChange }: Props) {
+export default function TaxaSummary({ footerStart, onToggleTaxon, selectedTaxa, selectedSubgroups, onToggleSubgroup, onNavigateToSubgroup, fullTable = false, onReselect, disableAllSpecies, layoutMode, onLayoutModeChange, countryModeContent, countryPillsContent, countryMapCompact = false, countryScope, realmScope, realmModeContent, placeScoped = false, onSelectedRow, onHoverTaxon, gbifRecordMode = DEFAULT_GBIF_RECORD_MODE, assessmentScope = null, onAssessmentScopeChange }: Props) {
   const [rawTaxa, setTaxa] = useState<TaxonSummary[]>([]);
   const taxa = useMemo(() => withGbifMode(rawTaxa, gbifRecordMode), [rawTaxa, gbifRecordMode]);
   const [loading, setLoading] = useState(true);
@@ -783,7 +786,7 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
     // Its label and box are the Group by switch's (GroupBy): the same muted
     // label, the same height and corners, so the two read as one family.
     <span className="inline-flex items-center gap-1.5 sm:gap-2">
-      <span className="shrink-0 text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 whitespace-nowrap">Assessment scope</span>
+      <span className="shrink-0 text-sm text-zinc-500 dark:text-zinc-400 whitespace-nowrap">Assessment scope</span>
       <select
         value={assessmentScope ?? ""}
         onChange={(e) => onAssessmentScopeChange(e.target.value || null)}
@@ -995,6 +998,9 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
   }, [flatDataAll, groupFilter, sscMode]);
 
   const groupFilterActive = sscMode && groupFilter.trim().length > 0;
+  // The row under the table starts with the caller's examples, unless it has
+  // something of its own to say there (Table 1a, a Specialist Group filter).
+  const showFooterStart = !!footerStart && !table1aMode && !groupFilterActive;
   const shownGroupCount = flatData?.reduce((n, s) => n + s.rows.length, 0) ?? 0;
   const totalGroupCount = flatDataAll?.reduce((n, s) => n + s.rows.length, 0) ?? 0;
 
@@ -2583,9 +2589,15 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
         true again for the background refetch even though perTaxa/taxa still
         hold the previous country's data). */}
     {perTaxa.length > 0 && selectedTaxa.size === 0 && (
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 mt-1.5">
+      // Beside the examples, top-aligned: by two rows of them the picker sits
+      // level with the first (their 4px top pad centres that row on it).
+      <div className={`flex flex-wrap ${showFooterStart ? "items-start" : "items-center"} justify-between gap-x-3 ${showFooterStart ? "max-sm:gap-y-3" : ""} gap-y-1.5 mt-1.5`}>
         {/* What the table is showing, and from Table 1a the way back to the Taxa table. */}
-        <span className="flex flex-wrap items-baseline gap-x-3 pl-3 md:pl-4">
+        {/* The examples start flush with the table's left edge, as the picker
+            ends flush with its right; on a desktop they wrap beside it, and on
+            a phone take a line of their own below it: the picker is the
+            table's setting, so it stays against the table. */}
+        <div className={`flex-1 min-w-0 flex flex-wrap items-baseline gap-x-3 ${showFooterStart ? "max-sm:basis-full sm:pt-1" : "pl-3 md:pl-4"}`}>
         {/* No usage hints: the rows show they can be clicked and opened, and
             the one thing they don't (multi-select) is in each row's tooltip.
             What is left says what the table is showing. */}
@@ -2597,15 +2609,17 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
         )}
         {/* The way into Table 1a is where it is cited: the "# Described
             Species" heading's info (DescribedSourceInfoIcon). This is the way back. */}
+        {showFooterStart && footerStart}
         {table1aMode && !fullTable && (
           <button type="button" onClick={() => onLayoutModeChange(null)}
             className="text-sm text-zinc-400 dark:text-zinc-500 underline decoration-dotted underline-offset-2 hover:text-zinc-700 dark:hover:text-zinc-300">
             View as Taxa
           </button>
         )}
-        </span>
-        {/* At the right, on a phone beside the Table 1a link. */}
-        <span className="inline-flex items-center gap-1.5 ml-auto">
+        </div>
+        {/* At the right, on a phone beside the Table 1a link, or first,
+            above the examples. */}
+        <span className={`inline-flex items-center gap-1.5 ml-auto ${showFooterStart ? "max-sm:order-first" : ""}`}>
           {/* Assessed/Not Evaluated toggle used to be paired here too, but it's
               a scope control that matters just as much (more, really) once
               you've drilled into a specific taxon as it does on this landing
