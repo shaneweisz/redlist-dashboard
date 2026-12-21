@@ -91,7 +91,7 @@ export function SpeciesRow({ s }: { s: Species }) {
                   // The row has room for the start; the hover, for the whole
                   // quote (the sentence and the one either side, see
                   // lib/redlist/narrative-quote.ts).
-                  <HoverTooltip wide text={
+                  <HoverTooltip wide anchorParent text={
                     <span className="[&_mark]:bg-yellow-300/25 [&_mark]:text-yellow-50">
                       {textHit.field && <span className="block mb-0.5 text-[10px] uppercase tracking-wide text-zinc-400">{NARRATIVE_LABELS[textHit.field]}</span>}
                       <MarkedText text={textHit.snippet} terms={assessmentText.answer.terms} prefixes={assessmentText.answer.prefixes} />

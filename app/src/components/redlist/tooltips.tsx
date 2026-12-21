@@ -13,11 +13,15 @@ const GAP = 8;
  * there's no room above, and slides sideways rather than run off an edge (the
  * charts' column sits at the window's left, its info icons near it).
  */
-export function HoverTooltip({ children, text, wide = false }: {
+export function HoverTooltip({ children, text, wide = false, anchorParent = false }: {
   children: React.ReactNode;
   text: React.ReactNode;
   /** A paragraph rather than a label: wider, and read left-aligned. */
   wide?: boolean;
+  /** Place it by the trigger's parent's box: for a trigger whose text runs on
+   *  past a clipped parent (a line clamp), whose own box would take in the
+   *  hidden lines. */
+  anchorParent?: boolean;
 }) {
   const [anchor, setAnchor] = useState<DOMRect | null>(null);
   const [place, setPlace] = useState<{ top: number; left: number } | null>(null);
@@ -36,13 +40,18 @@ export function HoverTooltip({ children, text, wide = false }: {
     setPlace({ top: Math.max(EDGE, top), left });
   }, [anchor]);
 
+  const anchorRect = () => {
+    const el = triggerRef.current;
+    return (anchorParent ? el?.parentElement : el)?.getBoundingClientRect() ?? null;
+  };
+
   return (
     <span
       ref={triggerRef}
-      onMouseEnter={() => setAnchor(triggerRef.current?.getBoundingClientRect() ?? null)}
+      onMouseEnter={() => setAnchor(anchorRect())}
       onMouseLeave={() => setAnchor(null)}
       // A focusable trigger also opens it from the keyboard or a tap.
-      onFocus={() => setAnchor(triggerRef.current?.getBoundingClientRect() ?? null)}
+      onFocus={() => setAnchor(anchorRect())}
       onBlur={() => setAnchor(null)}
     >
       {children}
