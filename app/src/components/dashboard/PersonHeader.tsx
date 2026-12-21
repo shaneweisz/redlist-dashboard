@@ -1,47 +1,13 @@
 "use client";
 
-import { useMemo } from "react";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
-import { MatchFilters, TaxaMatches, useTaxaMatches } from "@/components/dashboard/TaxaBreakdown";
+import { MatchFilters, TaxaMatches } from "@/components/dashboard/TaxaBreakdown";
+import type { Matches, Person } from "@/components/dashboard/header-state";
 import { getOutdatedBarColor } from "@/components/redlist/TaxaSummary";
 import { openDashboard } from "@/lib/dashboard/go-home";
-import { initials, personSummary, ROLE_LABEL, singlePerson, type PersonSummary } from "@/lib/dashboard/person";
+import { initials, ROLE_LABEL } from "@/lib/dashboard/person";
 import { dashboardHref, parseParams } from "@/lib/filter-params";
 import type { CreditAxis } from "@/lib/species-filters";
-
-export interface Person {
-  name: string;
-  role: CreditAxis;
-  summary: PersonSummary;
-  /** The page's species not in yet: the counts would all be 0. */
-  loading: boolean;
-}
-
-/**
- * The person the credit filters name, when they name exactly one
- * (lib/dashboard/person), with their work on the page; null otherwise. Not
- * in the Awaiting view, whose species have no credits and whose header is
- * the way back to the assessed ones. Nor for a name credited on none of the
- * page's species, such as a partial one in a hand-written link ("Cox"),
- * which the list matches as a substring of many people's. Nor in a place
- * (a country or realm opened from Group by Country or by Realm), whose
- * species their counts, made from the page's whole list, would not be.
- */
-export function usePerson(): Person | null {
-  const { filters, isNewAssessments, placeCountries, placeRealms, taxaFilteredSpeciesBase, dataAsOf, chartsLoading, speciesListFetched } = useDashboard();
-  const inPlace = !!(placeCountries || placeRealms);
-  const one = useMemo(() => (isNewAssessments || inPlace ? null : singlePerson(filters)), [filters, isNewAssessments, inPlace]);
-  const summary = useMemo(
-    // The page's species before any filter (the Outdated one is applied in
-    // taxaFilteredSpecies), as the credit filters' known names are.
-    () => (one ? personSummary(taxaFilteredSpeciesBase, one.name, one.role, dataAsOf) : null),
-    [one, taxaFilteredSpeciesBase, dataAsOf],
-  );
-  if (!one || !summary) return null;
-  const loading = chartsLoading || !speciesListFetched;
-  if (!loading && !summary.roles.some((r) => r.role === one.role)) return null;
-  return { ...one, summary, loading };
-}
 
 /** "of 5,422 reviewed": what the match count is out of, as a taxon's
  *  "of 180,090 assessed". */
@@ -68,6 +34,11 @@ function openRole(name: string, from: CreditAxis, to: CreditAxis) {
   }));
 }
 
+/** Off their page: the URL as it is, with the name taken off its line. */
+function closePerson(role: CreditAxis) {
+  openDashboard(dashboardHref({ ...parseParams(window.location.search), species: null, tab: null, [role]: new Set() }));
+}
+
 /**
  * The header of a person's page: one credited person as the dashboard's
  * subject, in the taxon header's place (#822). Who they are; how much of
@@ -77,18 +48,16 @@ function openRole(name: string, from: CreditAxis, to: CreditAxis) {
  * to switch between them; and, on a page of several taxa, where their
  * species are.
  */
-export function PersonHeader({ person, row }: { person: Person; row: boolean }) {
+export function PersonHeader({ person, matches, row }: { person: Person; matches: Matches | null; row: boolean }) {
   const { name, role, summary, loading } = person;
-  const { selectedTaxa, selectedRow, sortedSpecies, handleOutdatedClick, isOutdatedSelected } = useDashboard();
-  const matches = useTaxaMatches();
+  const { selectedTaxa, selectedRow, handleOutdatedClick, isOutdatedSelected } = useDashboard();
   const count = summary.roles.find((r) => r.role === role)?.count ?? 0;
   const pct = count > 0 ? (summary.outdated / count) * 100 : null;
   // Other filters (a status, a country…) narrowing the list below their
-  // species, none included: their counts and share needing updating no
-  // longer describe what is shown, so the filters and how many match take
-  // their place, as on a taxon's filtered header (TaxaBreakdown's rule,
-  // against their species rather than the page's).
-  const narrowed = !loading && sortedSpecies.length < count;
+  // species: their counts and share needing updating no longer describe what
+  // is shown, so the filters and how many there are take their place, as on
+  // a taxon's filtered header (header-state's rule).
+  const narrowed = !!matches?.narrowed;
   // On a taxon's page, their work there: said as a place is.
   const place = !selectedTaxa.has("all") && selectedRow ? selectedRow.name : null;
   const several = summary.roles.length > 1;
@@ -132,6 +101,13 @@ export function PersonHeader({ person, row }: { person: Person; row: boolean }) 
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
               <span className="font-semibold text-lg text-zinc-900 dark:text-zinc-100 min-w-0 break-words">{name}</span>
+              {/* Their filter's ×, which the list's chips no longer carry
+                  beside this header: back to the page, other filters kept. */}
+              <button type="button" data-person-close onClick={() => closePerson(role)}
+                title={`Remove ${name}: back to the page`} aria-label={`Remove ${name}`}
+                className="shrink-0 -ml-1 px-1.5 rounded-full text-base leading-none text-zinc-400 hover:text-zinc-900 hover:bg-zinc-100 dark:text-zinc-500 dark:hover:text-zinc-100 dark:hover:bg-zinc-800">
+                ×
+              </button>
               {place && (
                 <span className="shrink-0 px-2 py-0.5 text-xs font-medium rounded-full bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">in {place}</span>
               )}

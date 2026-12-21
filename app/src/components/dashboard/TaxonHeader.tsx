@@ -20,8 +20,9 @@ import { REALM_TREE_NOTE } from "@/components/dashboard/RealmTable";
 import { neCountNote } from "@/lib/dashboard/values";
 import { ALL_TAXON_GROUPS } from "@/config/taxonomy-groups";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
-import { MatchFilters, TaxaMatches, useTaxaMatches } from "@/components/dashboard/TaxaBreakdown";
-import { PersonHeader, usePerson } from "@/components/dashboard/PersonHeader";
+import { MatchFilters, TaxaMatches } from "@/components/dashboard/TaxaBreakdown";
+import { PersonHeader } from "@/components/dashboard/PersonHeader";
+import { useHeaderState } from "@/components/dashboard/header-state";
 
 // What a vascular plant group's % in a country is counted against (placeDescribed).
 const PLACE_DESCRIBED_NOTE =
@@ -47,10 +48,9 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
   const [remitOpen, setRemitOpen] = React.useState(false);
   // Filters narrowing the list below the page's species: how many match (and,
   // on a page of several taxa, where), in the switch's place (TaxaBreakdown).
-  const taxaMatches = useTaxaMatches();
-  const matches = taxaMatches?.narrowed ? taxaMatches : null;
   // One credited person as the filter: the page is theirs (PersonHeader).
-  const person = usePerson();
+  const { person, matches: taxaMatches } = useHeaderState();
+  const matches = taxaMatches?.narrowed ? taxaMatches : null;
   if (!(onViewModeChange && selectedTaxa.size > 0 && !isScopeLayout(layoutMode))) return null;
   // One taxon selected but its row not reported yet (fresh load): hold
   // the header card's place with a placeholder rather than showing the
@@ -59,7 +59,7 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
   const singleSelection = selectedSubgroups.size === 1 || (selectedSubgroups.size === 0 && selectedTaxa.size === 1);
   const rowPending = !selectedRow && singleSelection && !speciesListFetched;
   // Theirs from the first frame: not the taxon's switch, then the person.
-  if (person && (selectedRow || rowPending)) return <PersonHeader person={person} row={row} />;
+  if (person && (selectedRow || rowPending)) return <PersonHeader person={person} matches={taxaMatches} row={row} />;
   const inCard = !!selectedRow || rowPending;
   // The view cards' own type and padding: small only in the narrow column.
   const compact = !row;
@@ -178,7 +178,7 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
     );
   }
   // No single selected row (a multi-select) → just the toggle, full width.
-  if (!selectedRow) return <div>{switcher}</div>;
+  if (!selectedRow) return <div className="space-y-2">{switcher}{matches && <MatchFilters className="flex" />}</div>;
   // Taxon header, laid out like the single-species header: photo (or the
   // taxon's icon) and name on the left, the toggle on the right.
   const rootId = parseDynamicNodeId(selectedRow.id)?.rootId ?? selectedRow.id;
