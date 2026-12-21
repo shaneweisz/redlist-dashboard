@@ -119,12 +119,16 @@ async function matchRedList(conn: DuckDBConnection, wcvp: WcvpInputs, groups: st
     `SELECT count(*) FILTER (id IS NULL)::INTEGER AS idless, (count(*) - count(DISTINCT id))::INTEGER AS dup FROM wcvp`);
   if (idless > 0 || dup > 0) throw new Error(`list-species: ${idless} WCVP species have no POWO id, ${dup} share one`);
   // What a species-rank name leads to: a list species, or an accepted subspecies or variety (and the list species it is one of).
+  // Each join on a plain key: with the rank test inside the parent join's condition, DuckDB
+  // fell back to a nested loop over a million names (five minutes, run twice a sync).
   await conn.run(`CREATE TEMP TABLE wn_target AS
+    WITH acc AS (SELECT pid, powo_id, rank, genus || ' ' || epithet AS species_of FROM wn WHERE status = 'Accepted'),
+    one AS (SELECT name, any_value(id) AS id FROM wcvp GROUP BY 1 HAVING count(*) = 1)
     SELECT n.pid, n.name, n.status, n.authors, w.id AS species_id, w.name AS species_name, n.homotypic,
            CASE WHEN a.rank <> 'Species' THEN a.powo_id END AS infra_id, p.id AS parent_id, p.name AS parent_name
-    FROM wn n LEFT JOIN wn a ON a.pid = n.acc_pid AND a.status = 'Accepted'
+    FROM wn n LEFT JOIN acc a ON a.pid = n.acc_pid
     LEFT JOIN wcvp w ON w.pid = a.pid
-    LEFT JOIN (SELECT name, any_value(id) AS id FROM wcvp GROUP BY 1 HAVING count(*) = 1) p ON a.rank <> 'Species' AND p.name = a.genus || ' ' || a.epithet
+    LEFT JOIN one p ON p.name = CASE WHEN a.rank <> 'Species' THEN a.species_of END
     WHERE n.rank = 'Species' AND n.status <> 'Misapplied'`);
 
   // Red List → WCVP (see Decisions). Decided in JS: the authors' comparison isn't SQL's.
