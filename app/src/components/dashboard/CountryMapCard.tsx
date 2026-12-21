@@ -83,7 +83,7 @@ export function CountryMapCard() {
           precomputedStats={countryStatsForMap}
           precomputedStatsTotal={countryStatsForMapTotal}
           selectedTaxa={selectedTaxa}
-          speciesLabel={isNewAssessments ? "# Unassessed" : undefined}
+          speciesLabel={isNewAssessments ? "Unassessed" : undefined}
           showOutdatedMode={!isNewAssessments}
           showColorModeDropdown={!isNewAssessments}
           onRegionsChange={handleRegionsChange}
