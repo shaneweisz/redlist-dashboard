@@ -61,8 +61,8 @@ interface YearBarChartProps {
 /**
  * The outdated bars' grey, set by class so dark mode gets its own. The 10+ yrs
  * old filter only fades the current bars, as every chart marks a selection:
- * no colour change (a red here would read as threatened beside the
- * Conservation Status chart).
+ * no colour change. The outdated side is marked by the red wash behind
+ * the bars, as on the triage scatter, not by red bars.
  */
 const OUTDATED_FILL = "fill-zinc-400 dark:fill-zinc-500";
 
@@ -218,15 +218,23 @@ export default function YearBarChart({
         />
       )}
       {cutoffAt != null && (
-          // The cutoff, in the outdated bars' grey
-          <div className="border-l border-dashed border-zinc-400 dark:border-zinc-500" style={{
+        // The outdated side's faint red wash, as the triage scatter shades its
+        // "needs updating" side (same strengths), so the two read as one
+        <div className="bg-red-500/5 dark:bg-red-500/10" style={{
+          position: "absolute", top: PLOT_TOP, bottom: PLOT_BOTTOM, left: PLOT_LEFT,
+          width: `calc((100% - ${insetX}px) * ${cutoffAt})`, pointerEvents: "none",
+        }} />
+      )}
+      {cutoffAt != null && (
+          // The cutoff: a red dashed line at the wash's edge, like the scatter's
+          <div className="border-l border-dashed border-red-600/70 dark:border-red-400/80" style={{
             position: "absolute", top: PLOT_TOP, bottom: PLOT_BOTTOM,
             left: `calc(${PLOT_LEFT}px + (100% - ${insetX}px) * ${cutoffAt})`,
             pointerEvents: "none", zIndex: 1,
           }}>
             {/* Named in the button's words, so the two read as one; left of the
                 line unless the line is too near the axis start for it to fit */}
-            <span className={`absolute -top-3.5 ${cutoffAt < 0.3 ? "left-1" : "right-1"} whitespace-nowrap text-[10px] leading-none text-zinc-400 dark:text-zinc-500`}>
+            <span className={`absolute -top-3.5 ${cutoffAt < 0.3 ? "left-1" : "right-1"} whitespace-nowrap text-[10px] leading-none text-red-600/80 dark:text-red-400/80`}>
               ← 10+ yrs old
             </span>
           </div>
