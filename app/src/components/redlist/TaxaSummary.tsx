@@ -2589,11 +2589,12 @@ export default function TaxaSummary({ footerStart, onToggleTaxon, selectedTaxa, 
     {perTaxa.length > 0 && selectedTaxa.size === 0 && (
       // Beside the examples, top-aligned: by two rows of them the picker sits
       // level with the first (their 4px top pad centres that row on it).
-      <div className={`flex flex-wrap ${showFooterStart ? "items-start" : "items-center"} justify-between gap-x-3 gap-y-1.5 mt-1.5`}>
+      <div className={`flex flex-wrap ${showFooterStart ? "items-start" : "items-center"} justify-between gap-x-3 ${showFooterStart ? "max-sm:gap-y-3" : ""} gap-y-1.5 mt-1.5`}>
         {/* What the table is showing, and from Table 1a the way back to the Taxa table. */}
         {/* The examples start flush with the table's left edge, as the picker
-            ends flush with its right; they take a line of their own on a
-            phone, above the picker, and on a desktop wrap beside it. */}
+            ends flush with its right; on a desktop they wrap beside it, and on
+            a phone take a line of their own below it: the picker is the
+            table's setting, so it stays against the table. */}
         <div className={`flex-1 min-w-0 flex flex-wrap items-baseline gap-x-3 ${showFooterStart ? "max-sm:basis-full sm:pt-1" : "pl-3 md:pl-4"}`}>
         {/* No usage hints: the rows show they can be clicked and opened, and
             the one thing they don't (multi-select) is in each row's tooltip.
@@ -2614,8 +2615,9 @@ export default function TaxaSummary({ footerStart, onToggleTaxon, selectedTaxa, 
           </button>
         )}
         </div>
-        {/* At the right, on a phone beside the Table 1a link. */}
-        <span className="inline-flex items-center gap-1.5 ml-auto">
+        {/* At the right, on a phone beside the Table 1a link, or first,
+            above the examples. */}
+        <span className={`inline-flex items-center gap-1.5 ml-auto ${showFooterStart ? "max-sm:order-first" : ""}`}>
           {/* Assessed/Not Evaluated toggle used to be paired here too, but it's
               a scope control that matters just as much (more, really) once
               you've drilled into a specific taxon as it does on this landing
