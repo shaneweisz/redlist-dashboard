@@ -786,7 +786,7 @@ export default function TaxaSummary({ footerStart, onToggleTaxon, selectedTaxa, 
     // Its label and box are the Group by switch's (GroupBy): the same muted
     // label, the same height and corners, so the two read as one family.
     <span className="inline-flex items-center gap-1.5 sm:gap-2">
-      <span className="shrink-0 text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 whitespace-nowrap">Assessment scope</span>
+      <span className="shrink-0 text-sm text-zinc-500 dark:text-zinc-400 whitespace-nowrap">Assessment scope</span>
       <select
         value={assessmentScope ?? ""}
         onChange={(e) => onAssessmentScopeChange(e.target.value || null)}
@@ -2587,11 +2587,13 @@ export default function TaxaSummary({ footerStart, onToggleTaxon, selectedTaxa, 
         true again for the background refetch even though perTaxa/taxa still
         hold the previous country's data). */}
     {perTaxa.length > 0 && selectedTaxa.size === 0 && (
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 mt-1.5">
+      // Beside the examples, top-aligned: by two rows of them the picker sits
+      // level with the first (their 4px top pad centres that row on it).
+      <div className={`flex flex-wrap ${showFooterStart ? "items-start" : "items-center"} justify-between gap-x-3 gap-y-1.5 mt-1.5`}>
         {/* What the table is showing, and from Table 1a the way back to the Taxa table. */}
         {/* The examples take a line of their own on a phone, above the picker;
             on a desktop they wrap beside it. */}
-        <div className={`flex-1 min-w-0 flex flex-wrap items-baseline gap-x-3 pl-3 md:pl-4 ${showFooterStart ? "max-sm:basis-full" : ""}`}>
+        <div className={`flex-1 min-w-0 flex flex-wrap items-baseline gap-x-3 pl-3 md:pl-4 ${showFooterStart ? "max-sm:basis-full sm:pt-1" : ""}`}>
         {/* No usage hints: the rows show they can be clicked and opened, and
             the one thing they don't (multi-select) is in each row's tooltip.
             What is left says what the table is showing. */}

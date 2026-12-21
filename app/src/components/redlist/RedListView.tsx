@@ -62,15 +62,19 @@ export default function RedListView(props: RedListViewProps = {}) {
   // set filters (they don't search), so they sit under the table whose views
   // they open, on the scope picker's row: the table comes first for those
   // who know the site, and the examples are there once a newcomer has read
-  // it. They wrap beside the picker on a desktop; on a phone the row scrolls
-  // sideways rather than wrapping into a block.
+  // it. They wrap beside the picker on a desktop, every row of chips starting
+  // at the same edge (not back under the label); on a phone the chips scroll
+  // sideways rather than wrapping into a block. The label is styled as Group
+  // by's and the scope picker's are, so the page's controls read as one set.
   const examples = (
-    <div data-example-chips className="flex items-center gap-1.5 text-xs max-sm:overflow-x-auto max-sm:-mx-4 max-sm:px-4 max-sm:[scrollbar-width:none] sm:flex-wrap [&>*]:shrink-0">
-      <span className="mr-0.5 text-zinc-500 dark:text-zinc-400">Examples:</span>
-      <ExampleLink href={DD_TURTLES_HREF}>Data Deficient turtles, new GBIF data</ExampleLink>
-      <ExampleLink href={MADAGASCAR_ENDEMICS_HREF}>Madagascar endemic plants, unassessed</ExampleLink>
-      <ExampleLink href={FRESHWATER_FISH_HREF}>Threatened freshwater fish, 10+ yrs old</ExampleLink>
-      <ExampleLink href={CHYTRID_AMPHIBIANS_HREF}>Amphibians with chytrid, 10+ yrs old</ExampleLink>
+    <div data-example-chips className="flex items-start gap-2 min-w-0">
+      <span className="shrink-0 text-sm leading-[26px] text-zinc-500 dark:text-zinc-400 whitespace-nowrap">Examples</span>
+      <div className="min-w-0 flex gap-1.5 text-xs max-sm:overflow-x-auto max-sm:-mr-4 max-sm:pr-4 max-sm:[scrollbar-width:none] sm:flex-wrap [&>*]:shrink-0">
+        <ExampleLink href={DD_TURTLES_HREF}>Data Deficient turtles, new GBIF data</ExampleLink>
+        <ExampleLink href={MADAGASCAR_ENDEMICS_HREF}>Madagascar endemic plants, unassessed</ExampleLink>
+        <ExampleLink href={FRESHWATER_FISH_HREF}>Threatened freshwater fish, 10+ yrs old</ExampleLink>
+        <ExampleLink href={CHYTRID_AMPHIBIANS_HREF}>Amphibians with chytrid, 10+ yrs old</ExampleLink>
+      </div>
     </div>
   );
   return (
