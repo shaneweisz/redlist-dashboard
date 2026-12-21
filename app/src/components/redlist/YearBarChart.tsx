@@ -10,6 +10,7 @@ import {
   ResponsiveContainer,
   Cell,
 } from "recharts";
+import { yearsSince } from "@/lib/outdated";
 import { ChartTooltip, CHART_HOVER_CURSOR, CHART_TOOLTIP_WRAPPER } from "./chart-tooltip";
 
 // Plot-area insets, mirroring the margins and axis sizes set on the chart
@@ -96,6 +97,10 @@ export default function YearBarChart({
   const justDragged = useRef(false);
   const codeFrom = (state: BarChartClickState): string | undefined =>
     state?.activePayload?.[0]?.payload?.code ?? (state?.activeLabel != null ? String(state.activeLabel) : undefined);
+  // A year with no assessments is a gap on the axis, not a bar: selecting it
+  // would filter everything away.
+  const hasCount = (code: string | undefined): code is string =>
+    code != null && (data.find(d => d.code === code)?.count ?? 0) > 0;
 
   const handleChartClick = (nextState: unknown) => {
     if (justDragged.current) return;
@@ -105,7 +110,7 @@ export default function YearBarChart({
     // Shift is the range-drag modifier, not a select-this-bar click
     if (onRangeSelect && event.shiftKey) return;
     const code = codeFrom(state);
-    if (!code) return;
+    if (!hasCount(code)) return;
     onBarClick({ payload: { code } }, event);
   };
   const handleChartMouseDown = (nextState: unknown, event: React.SyntheticEvent) => {
@@ -125,7 +130,7 @@ export default function YearBarChart({
     onBarHover?.(code);
   };
   const handleChartMouseMove = (nextState: unknown) => {
-    if (onBarHover) reportHover(codeFrom(nextState as BarChartClickState) ?? null);
+    if (onBarHover) { const c = codeFrom(nextState as BarChartClickState); reportHover(hasCount(c) ? c : null); }
     if (!drag) return;
     const code = codeFrom(nextState as BarChartClickState);
     if (!code || code === drag.end) return;
@@ -175,10 +180,14 @@ export default function YearBarChart({
     return (i + (cutoff.getTime() + 86_400_000 - start) / (end - start)) / data.length;
   })();
   const tickStep = [1, 2, 5, 10].find(step => data.length / step <= 7) ?? 10;
+  // About how old a year's assessments are at the sync, to the nearest year:
+  // 2016 seen from 20 Dec 2026 is 9.97 to 10.97 years, "10–11 years ago"
+  // (rounding down would read "9–10" beside a count of 10+ year olds).
   const yearsAgo = (year: string): string => {
-    const now = (asOf ?? new Date()).getUTCFullYear();
-    const n = now - Number(year);
-    return n <= 0 ? "this year" : n === 1 ? "1 year ago" : `${n - 1}–${n} years ago`;
+    const newest = Math.max(0, Math.round(yearsSince(`${year}-12-31`, asOf)));
+    const oldest = Math.round(yearsSince(`${year}-01-01`, asOf));
+    if (oldest <= 1) return "within the last year";
+    return newest === oldest ? `~${oldest} years ago` : `${newest}–${oldest} years ago`;
   };
 
   return (
@@ -292,7 +301,7 @@ export default function YearBarChart({
             >
               {data.map((entry, index) => {
                 const dimYear = selectedItems.size > 0 && !selectedItems.has(entry.code);
-                const dimSeg = selectedItems.size === 0 && outdatedFilter != null && key !== "count"
+                const dimSeg = outdatedFilter != null && key !== "count"
                   && (outdatedFilter === "yes") !== (key === "outdated");
                 return (
                   <Cell
