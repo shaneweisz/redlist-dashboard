@@ -139,9 +139,10 @@ const HINTS: { what: string; example: string }[] = [
   { what: "Words mentioned in assessments", example: "chytrid" },
 ];
 
-// The box's placeholder names every kind it finds where there is the width;
-// a phone's box has room for only the first three.
-const PLACEHOLDER_WIDE = "Search species, taxa, assessors, assessment text…";
+// The box's placeholder: what people come to it for (assessment text is the
+// hints' last row, and its own row in the dropdown); "Search" only where there
+// is the width.
+const PLACEHOLDER_WIDE = "Search species, taxa, assessors…";
 const PLACEHOLDER_NARROW = "Species, taxa, assessors…";
 
 const fmt = (n: number) => n.toLocaleString("en-US");
@@ -220,6 +221,13 @@ export function SpeciesSearchBar() {
       abortRef.current = controller;
 
       setLoading(true);
+      // Open now: the Specialist Group, people and assessment-text rows need
+      // no request, and a query no species or taxon name starts with (a
+      // hint's "Shark Specialist Group", "BirdLife", "chytrid", pasted or
+      // clicked into an empty box) waits on the route, up to ~20 s cold.
+      // The species join the list when they arrive.
+      setScope(currentScope());
+      setIsOpen(true);
       try {
         // Static prefix shards first (instant once a prefix's shard is loaded), the live
         // route only for what they can't answer — see lib/search-shards/client.
