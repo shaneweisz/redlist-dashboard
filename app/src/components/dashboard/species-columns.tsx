@@ -3,7 +3,7 @@
 import React, { type ReactNode, useSyncExternalStore } from "react";
 import { literatureColumnNote, literatureLinkHref, literatureSearchUrl, LITERATURE_LINK_NOTE } from "@/lib/literature";
 import { DATA_VERSIONS } from "@/lib/data/data-versions";
-import { CATEGORY_COLORS } from "@/config/taxa";
+import { CATEGORY_COLORS, CATEGORY_NAMES } from "@/config/taxa";
 import { explainCriteria } from "@/lib/criteria";
 import { HoverTooltip } from "@/components/redlist/tooltips";
 import { compactCount, type Species } from "@/lib/dashboard/values";
@@ -78,16 +78,20 @@ export const SCROLL_NAME_REM = 14;
 
 const DASH = <span className="text-zinc-400">—</span>;
 
-/** The category badge, its criteria in a tooltip for the threatened. */
+/** The category badge: the code, as a dense column has room for, with the
+ *  full name on hover (and to a screen reader), and the criteria after it
+ *  for the threatened. */
 function CategoryBadge({ s, criteria }: { s: Species; criteria: string | null | undefined }) {
   const extinct = s.category === "EX" || s.category === "EW";
+  const name = CATEGORY_NAMES[s.category];
   const badge = (
-    <span className={`px-2 py-0.5 text-xs font-medium rounded ${criteria ? "cursor-help" : ""}`}
+    <span aria-label={name} className={`px-2 py-0.5 text-xs font-medium rounded ${name || criteria ? "cursor-help" : ""}`}
       style={{ backgroundColor: CATEGORY_COLORS[s.category] + (extinct ? "" : "20"), color: extinct ? "#fff" : CATEGORY_COLORS[s.category] }}>
       {s.category}
     </span>
   );
-  return criteria ? <HoverTooltip text={`${criteria}${explainCriteria(criteria)}`}>{badge}</HoverTooltip> : badge;
+  const note = [name, criteria ? `${criteria}${explainCriteria(criteria)}` : null].filter(Boolean).join(" · ");
+  return note ? <HoverTooltip text={note}>{badge}</HoverTooltip> : badge;
 }
 
 export function useSpeciesColumns(): { columns: SpeciesColumn[]; wide: boolean; grouped: boolean; scroll: boolean } {

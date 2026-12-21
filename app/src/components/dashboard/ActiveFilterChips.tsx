@@ -6,7 +6,7 @@ import { LITERATURE_RANGE_KEYS, literatureRangeKeyLabel } from "@/lib/literature
 import { assessmentValueLabel, parseAssessmentRange } from "@/lib/assessment-date-range";
 import { matchLabel } from "@/lib/gbif-match";
 import { LIST_MATCH_TITLE, isListKey } from "@/lib/list-match";
-import { CATEGORY_COLORS, TAXA_BY_ID } from "@/config/taxa";
+import { CATEGORY_COLORS, CATEGORY_NAMES, TAXA_BY_ID } from "@/config/taxa";
 import { THREAT_CATEGORIES } from "@/lib/filter-vocab";
 import { getNodeDef, breakdownDisplayName, specialistGroupLabel } from "@/lib/taxonomy-utils";
 import { dynamicNodeDisplayName } from "@/lib/dynamic-taxon";
@@ -122,8 +122,9 @@ export function ActiveFilterChips({ omitTaxon = false }: {
         onClick={() => setSelectedCategories(prev => { const next = new Set(prev); next.delete(cat); return next; })}
         className="px-3 py-1.5 text-sm font-medium rounded-full flex items-center gap-1 hover:opacity-80"
         style={{ backgroundColor: CATEGORY_COLORS[cat] + "20", color: CATEGORY_COLORS[cat] }}
+        title={`Remove ${CATEGORY_NAMES[cat] ?? cat} (${cat})`}
       >
-        {cat}
+        {CATEGORY_NAMES[cat] ?? cat}
         <span className="text-sm">×</span>
       </button>
     ))}
