@@ -274,11 +274,11 @@ describe("speciesFilter", () => {
   });
 
   it("checklist: filters Not Evaluated species by their CoL checklist, leaves assessed ones alone, and is left out when skipped", () => {
-    const ne = species({ category: "NE", assessment_date: null, col_source: "1130" });
-    expect(filter("?checklist=1130,2144").matches(ne, none)).toBe(true);
+    const ne = species({ category: "NE", assessment_date: null, col_source: "1131" });
+    expect(filter("?checklist=1131,2144").matches(ne, none)).toBe(true);
     expect(filter("?checklist=2144").matches(ne, none)).toBe(false);
     expect(filter("?checklist=2144").matches(ne, new Set<FilterAxis>(["checklist"]))).toBe(true);
-    expect(filter("?checklist=2144").matches(species({ col_source: "1130" }), none)).toBe(true);
+    expect(filter("?checklist=2144").matches(species({ col_source: "1131" }), none)).toBe(true);
   });
 
   it("does not apply the year filters to a species that has never been assessed", () => {
