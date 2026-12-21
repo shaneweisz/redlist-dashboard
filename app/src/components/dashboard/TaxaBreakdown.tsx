@@ -6,36 +6,31 @@ import { ActiveFilterChips } from "@/components/dashboard/ActiveFilterChips";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { openDashboard } from "@/lib/dashboard/go-home";
 import { taxaBreakdown, type TaxaPart } from "@/lib/dashboard/taxa-breakdown";
-import { dashboardHref, filterKey, parseParams, SPECIES_SCOPED_RESET, taxaSelectionForNode, viewSwitchReset } from "@/lib/filter-params";
+import { dashboardHref, parseParams, SPECIES_SCOPED_RESET, taxaSelectionForNode } from "@/lib/filter-params";
 
 /**
- * Where the filtered species are, on All species and the pages made of
- * several groups, when a filter the view switch would drop is on (a person,
- * words in the assessments, a status…): the taxa the matches are in, for the
- * header to show in place of its Species Assessed / Awaiting switch (#822).
- *
- * That switch clears those filters, so while they are on it is a way to
- * throw them away rather than to look at the same species another way, and
- * its counts are the page's, not the list's. A country, which the switch
- * keeps, leaves it as it is: its species are a place's, looked at either way
- * (and Group by Country already gives a country's species by taxon). Clear
- * all brings the switch back.
+ * The list against the page, for the header (#822). `narrowed`: a filter
+ * beyond what the page is about (a status, words in the assessments, a
+ * person, a country picked as a filter…) leaves fewer species listed than
+ * the page holds, none included. Then the page's own counts (the Assessed /
+ * Awaiting switch, its bars) no longer describe the list, and the header
+ * says how many match instead, with the filters as pills. A place the page
+ * is about (a country or realm opened from Group by Country or by Realm) is
+ * not such a filter: its counts are the place's. `parts`: the taxa the
+ * matches are in, on All species and the pages made of several groups
+ * (empty on a page of one, and with no matches). Null while species load.
  */
-export function useTaxaMatches(): { parts: TaxaPart[]; total: number } | null {
-  const { filters, selectedTaxa, selectedSubgroups, sortedSpecies, taxaFilteredSpeciesBase, chartsLoading } = useDashboard();
-  const dropsOnSwitch = useMemo(
-    () => filterKey(filters) !== filterKey({ ...filters, ...viewSwitchReset() }),
-    [filters],
-  );
-  // Against the page's species before any filter: the Outdated one is
-  // already in taxaFilteredSpecies, and would never count as narrowing.
-  const narrowed = sortedSpecies.length < taxaFilteredSpeciesBase.length;
+export function useTaxaMatches(): { parts: TaxaPart[]; total: number; narrowed: boolean } | null {
+  const { filtersBeyondTaxon, selectedTaxa, selectedSubgroups, sortedSpecies, taxaFilteredSpeciesBase, chartsLoading } = useDashboard();
+  // Against the page's species before any filter: a filter that leaves every
+  // species in (one only a link could set, such as a status in the Awaiting
+  // view) narrows nothing.
+  const narrowed = !!filtersBeyondTaxon && sortedSpecies.length < taxaFilteredSpeciesBase.length;
   return useMemo(() => {
-    if (chartsLoading || !dropsOnSwitch || !narrowed) return null;
-    const parts = taxaBreakdown(selectedTaxa, selectedSubgroups, sortedSpecies);
-    // No matches at all: nothing to say where they are (the list says none).
-    return parts?.length ? { parts, total: sortedSpecies.length } : null;
-  }, [chartsLoading, dropsOnSwitch, narrowed, selectedTaxa, selectedSubgroups, sortedSpecies]);
+    if (chartsLoading) return null;
+    const parts = taxaBreakdown(selectedTaxa, selectedSubgroups, sortedSpecies) ?? [];
+    return { parts, total: sortedSpecies.length, narrowed };
+  }, [chartsLoading, narrowed, selectedTaxa, selectedSubgroups, sortedSpecies]);
 }
 
 /** The URL as it is, on another taxon: every filter kept, and what only
@@ -53,7 +48,8 @@ function openWithFilters(id: string) {
 /**
  * "5,422 species match, in 4 taxa", a bar in the taxa's colours, and each
  * taxon with its count, opening its own page (smaller and faster than All
- * species) with the filters kept. `of`: what the page holds in the view shown.
+ * species) with the filters kept. With no parts (a page of one taxon, or no
+ * matches), the count alone. `of`: what the page holds in the view shown.
  */
 export function TaxaMatches({ parts, total, of, heading, className = "" }: {
   parts: TaxaPart[];
@@ -69,11 +65,12 @@ export function TaxaMatches({ parts, total, of, heading, className = "" }: {
         {heading ? <span className="text-zinc-600 dark:text-zinc-300">{heading}</span> : (
           <span className="text-zinc-600 dark:text-zinc-300">
             <span className="text-xl font-bold tabular-nums text-zinc-900 dark:text-zinc-100">{total.toLocaleString()}</span>
-            {" "}species match{parts.length > 1 ? `, in ${parts.length} taxa` : `, all in ${parts[0].name}`}
+            {" "}species match{parts.length > 1 ? `, in ${parts.length} taxa` : parts.length === 1 ? `, all in ${parts[0].name}` : ""}
           </span>
         )}
         {of && <span className="text-xs text-zinc-500 dark:text-zinc-400">{of}</span>}
       </div>
+      {parts.length > 0 && <>
       <div className="flex h-3 mt-2 gap-0.5 rounded overflow-hidden" aria-hidden>
         {parts.map((p) => (
           <div key={p.id} style={{ width: `${(p.count / total) * 100}%`, background: p.color }} className="min-w-[3px]" title={p.name} />
@@ -91,6 +88,7 @@ export function TaxaMatches({ parts, total, of, heading, className = "" }: {
           </button>
         ))}
       </div>
+      </>}
     </div>
   );
 }
@@ -99,15 +97,16 @@ export function TaxaMatches({ parts, total, of, heading, className = "" }: {
  * The filters the matches are for, as pills under the page's name, in place
  * of its "% described" and "need updating" bars, which count the whole page
  * and say nothing of the matches. As the Realm and Country views name their
- * place there. Pills to read, as the species pane's rail draws them: the
- * list's chips are where filters are taken off. They show on a phone's Charts
- * tab too, where the list and its chips are a tab away.
+ * place there. Each takes its filter off with its ×, as the list's chips do,
+ * so "need updating", pressed in the bars it replaces, can be let go of
+ * where it was pressed. They show on a phone's Charts tab too, where the list
+ * and its chips are a tab away.
  */
 export function MatchFilters({ className = "", omitCredits = false }: { className?: string; omitCredits?: boolean }) {
   return (
-    <div inert aria-hidden data-match-filters
-      className={`flex-wrap items-center gap-1 [&_button]:whitespace-nowrap [&_button]:px-2 [&_button]:py-0.5 [&_button]:text-[11px] [&_button_span]:text-[11px] [&_button>span:last-child]:hidden ${className}`}>
-      <ActiveFilterChips omitTaxon omitCredits={omitCredits} />
+    <div data-match-filters
+      className={`flex-wrap items-center gap-1 [&_button]:whitespace-nowrap [&_button]:px-2 [&_button]:py-0.5 [&_button]:text-[11px] [&_button_span]:text-[11px] ${className}`}>
+      <ActiveFilterChips omitTaxon omitView omitCredits={omitCredits} />
     </div>
   );
 }

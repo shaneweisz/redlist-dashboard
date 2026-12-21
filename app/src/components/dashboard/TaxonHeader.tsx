@@ -45,19 +45,21 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
   const [explainOpen, setExplainOpen] = React.useState(false);
   // A Specialist Group's remit and the species it holds, opened from the chip after it.
   const [remitOpen, setRemitOpen] = React.useState(false);
-  // Filters the view switch would clear, on a page of several taxa: where the
-  // matches are, in the switch's place (TaxaBreakdown).
-  const matches = useTaxaMatches();
+  // Filters narrowing the list below the page's species: how many match (and,
+  // on a page of several taxa, where), in the switch's place (TaxaBreakdown).
+  const taxaMatches = useTaxaMatches();
+  const matches = taxaMatches?.narrowed ? taxaMatches : null;
   // One credited person as the filter: the page is theirs (PersonHeader).
   const person = usePerson();
   if (!(onViewModeChange && selectedTaxa.size > 0 && !isScopeLayout(layoutMode))) return null;
-  if (person && selectedRow && !selectedRow.pending) return <PersonHeader person={person} row={row} />;
   // One taxon selected but its row not reported yet (fresh load): hold
   // the header card's place with a placeholder rather than showing the
   // bare bar and swapping the card in. Gives up once the species list is
   // in, for a selection the summary table never reports a row for.
   const singleSelection = selectedSubgroups.size === 1 || (selectedSubgroups.size === 0 && selectedTaxa.size === 1);
   const rowPending = !selectedRow && singleSelection && !speciesListFetched;
+  // Theirs from the first frame: not the taxon's switch, then the person.
+  if (person && (selectedRow || rowPending)) return <PersonHeader person={person} row={row} />;
   const inCard = !!selectedRow || rowPending;
   // The view cards' own type and padding: small only in the narrow column.
   const compact = !row;

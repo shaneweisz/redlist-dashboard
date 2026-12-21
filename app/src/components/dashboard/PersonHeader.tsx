@@ -23,11 +23,14 @@ export interface Person {
  * in the Awaiting view, whose species have no credits and whose header is
  * the way back to the assessed ones. Nor for a name credited on none of the
  * page's species, such as a partial one in a hand-written link ("Cox"),
- * which the list matches as a substring of many people's.
+ * which the list matches as a substring of many people's. Nor in a place
+ * (a country or realm opened from Group by Country or by Realm), whose
+ * species their counts, made from the page's whole list, would not be.
  */
 export function usePerson(): Person | null {
-  const { filters, isNewAssessments, taxaFilteredSpeciesBase, dataAsOf, chartsLoading, speciesListFetched } = useDashboard();
-  const one = useMemo(() => (isNewAssessments ? null : singlePerson(filters)), [filters, isNewAssessments]);
+  const { filters, isNewAssessments, placeCountries, placeRealms, taxaFilteredSpeciesBase, dataAsOf, chartsLoading, speciesListFetched } = useDashboard();
+  const inPlace = !!(placeCountries || placeRealms);
+  const one = useMemo(() => (isNewAssessments || inPlace ? null : singlePerson(filters)), [filters, isNewAssessments, inPlace]);
   const summary = useMemo(
     // The page's species before any filter (the Outdated one is applied in
     // taxaFilteredSpecies), as the credit filters' known names are.
@@ -39,6 +42,16 @@ export function usePerson(): Person | null {
   if (!loading && !summary.roles.some((r) => r.role === one.role)) return null;
   return { ...one, summary, loading };
 }
+
+/** "of 5,422 reviewed": what the match count is out of, as a taxon's
+ *  "of 180,090 assessed". */
+const ROLE_VERB: Record<CreditAxis, string> = {
+  assessors: "assessed",
+  reviewers: "reviewed",
+  facilitators: "facilitated",
+  contributors: "contributed to",
+  institutions: "credited",
+};
 
 /** Their work on another credit line: the URL as it is, with the name moved. */
 function openRole(name: string, from: CreditAxis, to: CreditAxis) {
@@ -66,14 +79,15 @@ function openRole(name: string, from: CreditAxis, to: CreditAxis) {
  */
 export function PersonHeader({ person, row }: { person: Person; row: boolean }) {
   const { name, role, summary, loading } = person;
-  const { selectedTaxa, selectedRow, sortedSpecies } = useDashboard();
+  const { selectedTaxa, selectedRow, sortedSpecies, handleOutdatedClick, isOutdatedSelected } = useDashboard();
   const matches = useTaxaMatches();
   const count = summary.roles.find((r) => r.role === role)?.count ?? 0;
   const pct = count > 0 ? (summary.outdated / count) * 100 : null;
   // Other filters (a status, a country…) narrowing the list below their
-  // species: their counts and share needing updating no longer describe what
-  // is shown, so the filters and where the matches are take their place, as
-  // on a taxon's filtered header (#825).
+  // species, none included: their counts and share needing updating no
+  // longer describe what is shown, so the filters and how many match take
+  // their place, as on a taxon's filtered header (TaxaBreakdown's rule,
+  // against their species rather than the page's).
   const narrowed = !loading && sortedSpecies.length < count;
   // On a taxon's page, their work there: said as a place is.
   const place = !selectedTaxa.has("all") && selectedRow ? selectedRow.name : null;
@@ -136,10 +150,20 @@ export function PersonHeader({ person, row }: { person: Person; row: boolean }) 
                 <span className="h-2 rounded-full bg-zinc-200 dark:bg-zinc-700 overflow-hidden" aria-hidden="true">
                   <span className="block h-full rounded-full" style={{ width: `${Math.min(100, pct)}%`, backgroundColor: getOutdatedBarColor(pct) }} />
                 </span>
-                {/* Wraps rather than running under the cards beside it. */}
+                {/* Wraps rather than running under the cards beside it. A
+                    filter, as a taxon's: lists only them (the header then
+                    says how many match, with the filter's pill to undo it). */}
                 <span className="min-w-0">
-                  <span className="font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">{pct.toFixed(1)}%</span> need updating
-                  <span className="tabular-nums text-zinc-400 dark:text-zinc-500 whitespace-nowrap"> ({summary.outdated.toLocaleString()})</span>
+                  {summary.outdated > 0 ? (
+                    <button type="button" aria-pressed={isOutdatedSelected} onClick={handleOutdatedClick}
+                      title="Click to list only them"
+                      className="-mx-1 px-1 rounded text-left hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100">
+                      <span className="font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">{pct.toFixed(1)}%</span> need updating
+                      <span className="tabular-nums text-zinc-400 dark:text-zinc-500 whitespace-nowrap"> ({summary.outdated.toLocaleString()})</span>
+                    </button>
+                  ) : (
+                    <><span className="font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">{pct.toFixed(1)}%</span> need updating</>
+                  )}
                 </span>
               </div>
             )}
@@ -152,12 +176,12 @@ export function PersonHeader({ person, row }: { person: Person; row: boolean }) 
             page, not what is listed, so where the matches are takes their
             place, as it takes the view switch's on a filtered taxon (#825). */}
         {narrowed && matches && (
-          <TaxaMatches parts={matches.parts} total={matches.total} of={null}
+          <TaxaMatches parts={matches.parts} total={matches.total} of={`of ${count.toLocaleString()} ${ROLE_VERB[role]}`}
             className={row ? "w-full @[40rem]:w-[26rem] @[52rem]:w-[33rem] shrink-0" : "w-full"} />
         )}
       </div>
       {/* Only them: their count is on the selected card, so this says only where. */}
-      {!narrowed && matches && (
+      {!narrowed && !loading && matches && matches.parts.length > 0 && (
         <TaxaMatches parts={matches.parts} total={matches.total} of={null}
           heading={matches.parts.length > 1 ? `In ${matches.parts.length} taxa` : `All in ${matches.parts[0].name}`} />
       )}
