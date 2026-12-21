@@ -19,8 +19,8 @@ describe("treeRoot", () => {
     ];
     const { passed, children } = treeRoot(set("all"), set(), rows);
     expect(passed).toEqual([]);
-    // Plants and Reptiles are branches; Invertebrates' one beetle is that beetle.
-    expect(children.map(label)).toEqual(["plantae 3", "reptiles 2", "· Carabus x"]);
+    // Invertebrates' one beetle is still a taxon: a level of groups is all groups.
+    expect(children.map(label)).toEqual(["plantae 3", "reptiles 2", "invertebrates 1"]);
   });
 
   it("passes through levels holding one taxon, and says which", () => {
@@ -50,7 +50,7 @@ describe("treeRoot", () => {
     const { children } = treeRoot(set("reptiles"), set(), rows);
     expect(children.map(label)).toEqual(["reptiles~order:squamata 3", "reptiles~order:testudines 2"]);
     // Squamata's one family is passed through to its genera; Coronella's one
-    // species is the species.
+    // species is the species (a genus of one).
     const squamata = childrenOf(branch(children[0]));
     expect(squamata.map(label)).toEqual(["reptiles~order:squamata~family:colubridae~genus:natrix 2", "· Coronella austriaca"]);
     // A genus holds species.
@@ -65,7 +65,7 @@ describe("treeRoot", () => {
     ];
     const { children } = treeRoot(set("invertebrates"), set("inv-molluscs"), rows);
     // Molluscs drill by class first.
-    expect(children.map(label)).toEqual(["inv-molluscs~class:bivalvia 2", "· Helix pomatia"]);
+    expect(children.map(label)).toEqual(["inv-molluscs~class:bivalvia 2", "inv-molluscs~class:gastropoda 1"]);
   });
 
   it("keeps species of a group the tree doesn't list, so the counts add up", () => {
@@ -73,6 +73,38 @@ describe("treeRoot", () => {
     const { children } = treeRoot(set("all"), set(), rows);
     expect(children.map(label)).toEqual(["birds 3", "all#other 2"]);
     expect(childrenOf(branch(children[1])).map(label)).toEqual(["· A b", "· A c"]);
+  });
+
+  it("groups a Specialist Group's species as the taxon holding it does", () => {
+    const rows = [
+      { ...sp("mammals", "proboscidea", "elephantidae", "Loxodonta africana"), genus: "loxodonta", specialist_group: "ssc-african-elephant" },
+      { ...sp("mammals", "proboscidea", "elephantidae", "Loxodonta cyclotis"), genus: "loxodonta", specialist_group: "ssc-african-elephant" },
+      { ...sp("mammals", "primates", "hominidae", "Gorilla gorilla"), genus: "gorilla", specialist_group: "ssc-african-elephant" },
+    ];
+    const { children } = treeRoot(set("mammals"), set("ssc-african-elephant"), rows);
+    expect(children.map(label)).toEqual(["mammals~order:proboscidea 2", "mammals~order:primates 1"]);
+  });
+
+  it("holds each of several picked sub-groups' species, a rank's too", () => {
+    const rows = [
+      sp("reptiles", "squamata", "colubridae", "Natrix natrix"),
+      sp("reptiles", "squamata", "scincidae", "Scincus scincus"),
+      sp("reptiles", "testudines", "testudinidae", "Testudo graeca"),
+      sp("reptiles", "testudines", "testudinidae", "Testudo hermanni"),
+    ];
+    const { children } = treeRoot(set("reptiles"), set("reptiles~order:squamata", "reptiles~order:testudines"), rows);
+    expect(children.map(label)).toEqual(["reptiles~order:squamata 2", "reptiles~order:testudines 2"]);
+  });
+
+  it("keeps an order of one species an order, opening straight to it", () => {
+    const rows = [
+      sp("reptiles", "squamata", "colubridae", "Natrix natrix"),
+      sp("reptiles", "squamata", "colubridae", "Natrix maura"),
+      sp("reptiles", null, "sphenodontidae", "Sphenodon punctatus"),
+    ];
+    const { children } = treeRoot(set("reptiles"), set(), rows);
+    expect(children.map(label)).toEqual(["reptiles~order:squamata 2", "reptiles~order:rhynchocephalia 1"]);
+    expect(childrenOf(branch(children[1])).map(label)).toEqual(["· Sphenodon punctatus"]);
   });
 
   it("is empty with no species", () => {

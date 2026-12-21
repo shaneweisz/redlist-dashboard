@@ -11,11 +11,14 @@
  * Two rules keep it short to read:
  * - a level with one taxon in it is passed through (Reptiles' one class,
  *   Cox's reviews all in Squamata), so every level shown is a choice;
- * - a taxon with one species is that species, not a branch to open.
+ * - a genus with one species is that species, not a branch to open: its
+ *   name says the genus. A higher taxon of one (the Tuatara's order, Ginkgo's)
+ *   stays a taxon, so a level of orders lists only orders, and opens straight
+ *   to the species, the levels below holding one taxon each.
  */
 // taxonomy-utils first: it and dynamic-taxon import each other, and entering
 // the cycle through dynamic-taxon hits its constants before they're set.
-import { findNode, genusOfRow, getTaxonGroupsForNode, getViewRootForNode, isSpecialistGroup } from "@/lib/taxonomy-utils";
+import { findNode, genusOfRow, getViewRootForNode, isSpecialistGroup, speciesMatchesNode } from "@/lib/taxonomy-utils";
 import { TAXONOMY_VIEWS } from "@/config/taxonomy-views";
 import {
   buildDynamicNodeId, dynamicNodeDisplayName, isLiveDrilldownNode, nextDynamicRank,
@@ -31,6 +34,7 @@ export interface TreeSpecies {
   family?: string | null;
   genus?: string | null;
   scientific_name: string;
+  specialist_group?: string | null;
 }
 
 export interface TaxonBranch<R> {
@@ -95,6 +99,14 @@ function staticChildren(id: string): string[] {
  * than dropped, so the counts add up.
  */
 export function partition<R extends TreeSpecies>(id: string, rows: R[]): TaxonBranch<R>[] | null {
+  if (id.includes("#")) return null; // "Other": its species
+  if (id !== ALL && !isLiveDrilldownNode(id) && staticChildren(id).length === 0) {
+    // A page that isn't a rank of the tree (a Specialist Group: elephants,
+    // global trees): its species, grouped as the taxon holding it groups
+    // them, or as All species where it spans several.
+    const via = getViewRootForNode(id) ?? ALL;
+    return via === id ? null : partition(via, rows);
+  }
   if (id !== ALL && isLiveDrilldownNode(id)) {
     const rank = nextDynamicRank(id);
     if (!rank) return null;
@@ -113,7 +125,7 @@ export function partition<R extends TreeSpecies>(id: string, rows: R[]): TaxonBr
   const kids = staticChildren(id);
   if (kids.length === 0) return null;
   const childOf = new Map<string, number>();
-  kids.forEach((k, i) => getTaxonGroupsForNode(k).forEach((g) => { if (!childOf.has(g)) childOf.set(g, i); }));
+  kids.forEach((k, i) => (findNode(k)?.filter.taxonGroups ?? []).forEach((g) => { if (!childOf.has(g)) childOf.set(g, i); }));
   const lists: R[][] = kids.map(() => []);
   const rest: R[] = [];
   for (const r of rows) {
@@ -136,11 +148,11 @@ export function childrenOf<R extends TreeSpecies>(b: { id: string; rows: R[] }):
   return ordered(parts);
 }
 
-/** Largest first; a taxon of one species is that species. */
+/** Largest first; a genus of one species is that species. */
 function ordered<R>(parts: TaxonBranch<R>[]): TreeChild<R>[] {
   return parts
     .sort((x, y) => y.rows.length - x.rows.length || x.name.localeCompare(y.name))
-    .map((p) => (p.rows.length === 1 ? { kind: "species", row: p.rows[0] } : p));
+    .map((p) => (p.rows.length === 1 && p.rank === RANK_LABEL.genus ? { kind: "species", row: p.rows[0] } : p));
 }
 
 /**
@@ -156,11 +168,10 @@ export function treeRoot<R extends TreeSpecies>(
 ): { passed: string[]; children: TreeChild<R>[] } {
   const starts = subgroups.size > 0 ? [...subgroups] : taxa.has(ALL) || taxa.size === 0 ? [ALL] : [...taxa];
   if (starts.length > 1) {
-    // Several picked: each is a branch of its own.
-    const branches = starts.map((s) => {
-      const groups = new Set(getTaxonGroupsForNode(s));
-      return branch(s, rows.filter((r) => groups.has(r.taxon_group)));
-    }).filter((b) => b.rows.length > 0);
+    // Several picked: each is a branch of its own, holding what its filter
+    // matches (an order's or a family's too, not only its taxon groups).
+    const branches = starts.map((s) => branch(s, rows.filter((r) => speciesMatchesNode(r, s))))
+      .filter((b) => b.rows.length > 0);
     return { passed: [], children: ordered(branches) };
   }
   let id = starts[0];
