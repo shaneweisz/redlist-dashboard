@@ -20,6 +20,7 @@ import { REALM_TREE_NOTE } from "@/components/dashboard/RealmTable";
 import { neCountNote } from "@/lib/dashboard/values";
 import { ALL_TAXON_GROUPS } from "@/config/taxonomy-groups";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
+import { TaxaMatches, useTaxaMatches } from "@/components/dashboard/TaxaBreakdown";
 
 // What a vascular plant group's % in a country is counted against (placeDescribed).
 const PLACE_DESCRIBED_NOTE =
@@ -43,6 +44,9 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
   const [explainOpen, setExplainOpen] = React.useState(false);
   // A Specialist Group's remit and the species it holds, opened from the chip after it.
   const [remitOpen, setRemitOpen] = React.useState(false);
+  // Filters the view switch would clear, on a page of several taxa: where the
+  // matches are, in the switch's place (TaxaBreakdown).
+  const matches = useTaxaMatches();
   if (!(onViewModeChange && selectedTaxa.size > 0 && !isScopeLayout(layoutMode))) return null;
   // One taxon selected but its row not reported yet (fresh load): hold
   // the header card's place with a placeholder rather than showing the
@@ -147,6 +151,13 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
       })}
     </div>
   );
+  const switcher = matches ? (
+    <TaxaMatches parts={matches.parts} total={matches.total}
+      of={(viewMode === "new-assessments" ? selectedRow?.notEvaluated : selectedRow?.assessed) != null
+        ? `of ${(viewMode === "new-assessments" ? selectedRow!.notEvaluated! : selectedRow!.assessed!).toLocaleString()} ${viewMode === "new-assessments" ? "awaiting" : "assessed"}`
+        : null}
+      className={inCard ? (row ? "w-full @[40rem]:w-[26rem] @[52rem]:w-[33rem] shrink-0" : "w-full") : ""} />
+  ) : toggle;
   if (rowPending) {
     return (
       <div className={`bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl flex flex-col gap-3 px-3 py-3 ${row ? "@[40rem]:flex-row @[40rem]:items-center" : ""}`}>
@@ -156,12 +167,12 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
           </div>
           <div className="h-5 w-32 bg-zinc-100 dark:bg-zinc-800 rounded animate-pulse" />
         </div>
-        {toggle}
+        {switcher}
       </div>
     );
   }
   // No single selected row (a multi-select) → just the toggle, full width.
-  if (!selectedRow) return <div>{toggle}</div>;
+  if (!selectedRow) return <div>{switcher}</div>;
   // Taxon header, laid out like the single-species header: photo (or the
   // taxon's icon) and name on the left, the toggle on the right.
   const rootId = parseDynamicNodeId(selectedRow.id)?.rootId ?? selectedRow.id;
@@ -331,7 +342,7 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
       </div>
       {/* In a column, across the card: beside the photo they would have no room. */}
       {bars(row ? "grid @[40rem]:hidden" : "grid")}
-      {toggle}
+      {switcher}
     </div>
     {/* How # Described adds up from the two counts, each table under its count. */}
     {explainOpen && canExplain && <DescribedExplanation groups={groups} row={row} />}

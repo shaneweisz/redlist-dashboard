@@ -8,7 +8,6 @@ import { findNode, getViewRootForNode } from "../lib/taxonomy-utils";
 import { search } from "../lib/search-shards/client";
 import { openDashboard } from "../lib/dashboard/go-home";
 import { speciesHref } from "../lib/dashboard/species-href";
-import { suggestCountries } from "../lib/countries";
 import { ROLE_LABEL, type PersonSuggestion } from "../lib/people-search";
 import { suggestSpecialistGroups } from "../lib/specialist-group-search";
 import { preloadPeople, searchPeople } from "../lib/people-search-client";
@@ -92,13 +91,11 @@ const SPECIES_WITH_OTHERS = 5;
 type Item =
   | { kind: "taxon"; t: TaxonSuggestion }
   | { kind: "group"; id: string; name: string }
-  | { kind: "country"; code: string; name: string }
   | { kind: "species"; r: SearchResult }
   | { kind: "person"; p: PersonSuggestion }
   | { kind: "text"; q: string };
 
 const GROUP_LABEL: Record<Item["kind"], string | null> = {
-  country: "Countries",
   taxon: "Taxa",
   group: "Specialist Groups",
   species: "Species",
@@ -111,8 +108,8 @@ const GROUP_LABEL: Record<Item["kind"], string | null> = {
 const peopleCache = new Map<string, PersonSuggestion[]>();
 
 /**
- * The taxon the dashboard is showing, which the country and assessment-text
- * suggestions keep: "chytrid" typed while looking at Amphibians searches
+ * The taxon the dashboard is showing, which the assessment-text suggestion
+ * keeps: "chytrid" typed while looking at Amphibians searches
  * amphibian assessments. Null on the landing page, on All species, and off the
  * dashboard (/nearby, /checklist), where there is no taxon to keep.
  */
@@ -136,7 +133,6 @@ function currentView(): ViewMode {
 const HINTS: { what: string; example: string }[] = [
   { what: "A species", example: "Snow leopard" },
   { what: "A genus, family, order or class", example: "Testudinidae" },
-  { what: "A country", example: "Madagascar" },
   { what: "An assessor, reviewer or institution", example: "BirdLife" },
   { what: "Words in assessments", example: "chytrid" },
 ];
@@ -167,16 +163,13 @@ export function SpeciesSearchBar() {
   const peopleAbortRef = useRef<AbortController | null>(null);
 
   const trimmed = query.trim();
-  const countries = trimmed.length >= 2 ? suggestCountries(trimmed) : [];
   const peopleQuery = trimmed.toLowerCase();
   const shownPeople = trimmed.length >= 2 ? people.list : [];
   const peoplePending = trimmed.length >= 2 && people.q !== peopleQuery;
   const groups = trimmed.length >= 2 ? suggestSpecialistGroups(trimmed) : [];
-  const others = taxaResults.length + countries.length + groups.length + shownPeople.length;
+  const others = taxaResults.length + groups.length + shownPeople.length;
   const shownSpecies = others > 0 ? results.slice(0, SPECIES_WITH_OTHERS) : results;
-  // Countries first: "Madagascar" is the country far more often than a species named for it.
   const items: Item[] = [
-    ...countries.map((c): Item => ({ kind: "country", ...c })),
     ...taxaResults.map((t): Item => ({ kind: "taxon", t })),
     ...groups.map((g): Item => ({ kind: "group", ...g })),
     ...shownSpecies.map((r): Item => ({ kind: "species", r })),
@@ -227,7 +220,7 @@ export function SpeciesSearchBar() {
         setResults([]);
         setTaxaResults([]);
         setSpeciesQuery(query);
-        // Still open: the countries, people and assessment-text rows don't need it.
+        // Still open: the people and assessment-text rows don't need it.
         setScope(currentScope());
         setIsOpen(true);
       } finally {
@@ -338,7 +331,7 @@ export function SpeciesSearchBar() {
     const rank = itemsRef.current.indexOf(item);
     const q = queryRef.current;
     const scope = currentScope();
-    // The taxon the dashboard shows, kept by a country or assessment-text search.
+    // The taxon the dashboard shows, kept by an assessment-text search.
     const scoped = scope ? { taxa: scope.taxa, subgroups: scope.subgroups } : { taxa: new Set(["all"]) };
     switch (item.kind) {
       case "species": {
@@ -378,12 +371,6 @@ export function SpeciesSearchBar() {
         // As a taxon: the group's page, in the current view.
         captureSearchResultSelected({ query: q, resultName: item.id, resultType: "specialist_group", resultCategory: null, rank });
         openDashboard(dashboardHref({ viewMode: currentView(), ...taxaSelectionForNode(item.id) }));
-        break;
-      case "country":
-        // The current view, as for a taxon: First Assessments shows the country's
-        // species awaiting one.
-        captureSearchResultSelected({ query: q, resultName: item.code, resultType: "country", resultCategory: null, rank });
-        openDashboard(dashboardHref({ viewMode: currentView(), ...scoped, countries: new Set([item.code]) }));
         break;
       case "person": {
         // Everything they're credited on, on that line: in its taxon group's page
@@ -496,19 +483,6 @@ export function SpeciesSearchBar() {
             <span className="shrink-0 text-xs font-medium uppercase tracking-wide text-zinc-400 dark:text-zinc-500">SSC</span>
           </button>
         );
-      case "country":
-        return (
-          <button key={`country-${item.code}`} onClick={() => select(item)} onMouseEnter={hover} className={rowClass(i)}>
-            <svg className="h-4 w-4 shrink-0 text-zinc-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 21s-7-6.2-7-11.5A7 7 0 0112 2.5a7 7 0 017 7C19 14.8 12 21 12 21z" />
-              <circle cx="12" cy="9.5" r="2.5" strokeWidth={2} />
-            </svg>
-            <span className="flex-1 min-w-0 text-zinc-900 dark:text-zinc-100">
-              <span className="font-medium">{item.name}</span>
-              <span className="text-zinc-500 dark:text-zinc-400 ml-1">· {scope ? `${scope.label} found here` : "species found here"}</span>
-            </span>
-          </button>
-        );
       case "species": {
         const result = item.r;
         return (
@@ -614,7 +588,7 @@ export function SpeciesSearchBar() {
           onBlur={() => { enterPendingRef.current = null; setFocused(false); }}
           onKeyDown={handleKeyDown}
           // No "Search": the magnifier says it, and the four kinds only just fit a phone.
-          placeholder="Species, taxa, countries, assessors…"
+          placeholder="Species, taxa, assessors…"
           aria-keyshortcuts="/"
           className="peer w-full pl-10 pr-8 py-1.5 text-base rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-zinc-400 dark:focus:ring-zinc-500"
         />
@@ -690,7 +664,7 @@ export function SpeciesSearchBar() {
                   </div>
                 )}
                 {item.kind === "text" && found === 0 && !loading && !peoplePending && (
-                  <div className="px-3 py-2 text-sm text-zinc-500 dark:text-zinc-400">No species, taxa, countries or people match</div>
+                  <div className="px-3 py-2 text-sm text-zinc-500 dark:text-zinc-400">No species, taxa or assessors match</div>
                 )}
                 {renderItem(item, i)}
               </div>
