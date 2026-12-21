@@ -3,7 +3,7 @@
 import React from "react";
 import { gbifKeyParts, gbifBucket, gbifMetricValue } from "@/lib/gbif-records";
 import ReviewerChart from "@/components/redlist/ReviewerChart";
-import { CHART_SELECT_CLASS, ChartPager, chartControlClass } from "@/components/redlist/chart-controls";
+import { chartControlClass } from "@/components/redlist/chart-controls";
 import { isOutdated, outdatedCutoffDate } from "@/lib/outdated";
 
 import { HoverTooltip } from "@/components/redlist/tooltips";
@@ -24,18 +24,15 @@ import { AwaitingRealmCard } from "@/components/dashboard/AwaitingRealmCard";
 export function FilterCharts({ rows = false }: { rows?: boolean } = {}) {
   const {
     chartsLoading,
-    assessmentYearData, assessmentYearSelectedItems, assessorReviewerMode, barHover,
+    assessmentYearsByYearData, assessmentYearSelectedItems, assessorReviewerMode, barHover,
     categoryDataWithPercent, creditChartData, creditNames, creditSelection, dataAsOf, describedYearBucket,
-    describedYearData, gbifChartKey, gbifChartSelectedItems, gbifObsData, handleAssessmentYearClick,
+    describedYearData, exactFilters, gbifChartKey, gbifChartSelectedItems, gbifObsData, handleAssessmentYearClick,
     handleCategoryClick, handleDescribedYearClick, handleObsClick, handleOutdatedClick,
-    handleThreatenedClick, handleYearClick, hoverEnter, hoverLeave, isNewAssessments, isOutdatedSelected,
+    handleThreatenedClick, hoverEnter, hoverLeave, isNewAssessments, isOutdatedSelected,
     isThreatenedSelected, makeAssessorClick, makeAssessorToggle, makeRangeSelect,
-    matchesAssessmentYearFilter, matchesYearRangeFilter, 
-    paginatedAssessmentYearsData, rangeSelectAssessmentYears, rangeSelectCategories,
-    rangeSelectDescribedYears, rangeSelectObsRanges, rangeSelectYearRanges, selectedCategories,
-    selectedDescribedYears, setAssessorReviewerMode, setGbifChartKey,
-    setYearsChartMode, setYearsPage, showNewCounts,
-    yearRangeSelectedItems, yearsChartMode, yearsGlobalMax, yearsPage, yearsTotalPages,
+    matchesAssessmentYearFilter, rangeSelectAssessmentYears, rangeSelectCategories,
+    rangeSelectDescribedYears, rangeSelectObsRanges, selectedCategories,
+    selectedDescribedYears, setAssessorReviewerMode, setGbifChartKey, showNewCounts,
   } = useDashboard();
   return (
     <>
@@ -86,94 +83,43 @@ export function FilterCharts({ rows = false }: { rows?: boolean } = {}) {
         </div>
       </div>
 
-      {/* Years Since Assessed / Year of Latest Assessment */}
+      {/* Year of Latest Assessment: every year on one axis, the outdated
+          cutoff marked on it (see YearBarChart) */}
       <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3 flex flex-col">
-        {/* Little room here: the title, the "10+ yrs old" button and the view
-            select only just fit on one line at the 3-up grid's widest (the
-            tight gaps below are what make them fit). Narrower than that, the
-            controls wrap onto a row of their own rather than overflowing. */}
         <div className="flex flex-wrap items-center justify-between mb-1 gap-x-1.5 gap-y-1">
           <span className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 whitespace-nowrap">
-            {yearsChartMode === "range" ? "Years Since Assessed" : "Year of Latest Assessment"}
+            Year of Latest Assessment
           </span>
           <div className="flex items-center gap-1">
-            {/* Outdated shortcut: filter to species assessed >10 years ago (mirrors the Threatened button).
-                Range-view only — the Year view's muting is only year-granular, so the button's precise
-                cutoff date doesn't line up as cleanly there. */}
-            {yearsChartMode === "range" && (
-              <button
-                type="button"
-                onClick={handleOutdatedClick}
-                onMouseEnter={hoverEnter("outdated", (s) => s.category !== "NE" && isOutdated(s.assessment_date, dataAsOf))}
-                onMouseLeave={hoverLeave}
-                className={chartControlClass(isOutdatedSelected, "bg-red-600 text-white border-red-600")}
-                aria-pressed={isOutdatedSelected}
-                title={`Filter to species last assessed before ${outdatedCutoffDate(dataAsOf).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}`}
-              >
-                10+ yrs old
-              </button>
-            )}
-            {/* Pagination controls (year view only, and only when multiple pages) */}
-            {yearsChartMode === "year" && yearsTotalPages > 1 && (() => {
-              const firstYear = paginatedAssessmentYearsData[0]?.code;
-              const lastYear = paginatedAssessmentYearsData[paginatedAssessmentYearsData.length - 1]?.code;
-              const label = firstYear && lastYear
-                ? (firstYear === lastYear ? firstYear : `${firstYear}–${lastYear}`)
-                : "";
-              const canPrev = yearsPage > 0;
-              const canNext = yearsPage < yearsTotalPages - 1;
-              return (
-                <ChartPager
-                  label={label}
-                  canPrev={canPrev}
-                  canNext={canNext}
-                  onPrev={() => setYearsPage(p => Math.max(0, p - 1))}
-                  onNext={() => setYearsPage(p => Math.min(yearsTotalPages - 1, p + 1))}
-                  noun="years"
-                  minLabelWidth={56}
-                />
-              );
-            })()}
-              <select
-                value={yearsChartMode}
-                onChange={(e) => setYearsChartMode(e.target.value as "range" | "year")}
-                aria-label="Year chart view"
-                className={CHART_SELECT_CLASS}
-              >
-                <option value="range">Range</option>
-                <option value="year">Year</option>
-              </select>
+            {/* Outdated shortcut: filter to species assessed >10 years ago (mirrors the Threatened button) */}
+            <button
+              type="button"
+              onClick={handleOutdatedClick}
+              onMouseEnter={hoverEnter("outdated", (s) => s.category !== "NE" && isOutdated(s.assessment_date, dataAsOf))}
+              onMouseLeave={hoverLeave}
+              className={chartControlClass(isOutdatedSelected, "bg-red-600 text-white border-red-600")}
+              aria-pressed={isOutdatedSelected}
+              title={`Filter to species last assessed before ${outdatedCutoffDate(dataAsOf).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}`}
+            >
+              10+ yrs old
+            </button>
           </div>
         </div>
         <div className="flex-1 min-h-[150px] flex flex-col">
           {chartsLoading ? (
             <div className="flex-1 flex items-center justify-center"><Spinner /></div>
-          ) : yearsChartMode === "range" ? (
-            assessmentYearData.length > 0 ? (
-              <div className="flex-1 flex items-center justify-center">
-                <FilterBarChart
-                  data={assessmentYearData}
-                  dataKey="shortRange"
-                  selectedItems={yearRangeSelectedItems}
-                  onBarClick={handleYearClick}
-                  onRangeSelect={rangeSelectYearRanges}
-                  onBarHover={barHover("years", (r) => (s: Species) => s.category !== "NE" && matchesYearRangeFilter(s.assessment_date, new Set([r])))}
-                  barColor="#3b82f6"
-                  yAxisWidth={36}
-                  rightMargin={85}
-                />
-              </div>
-            ) : null
-          ) : paginatedAssessmentYearsData.length > 0 ? (
+          ) : assessmentYearsByYearData.length > 0 ? (
             <div className="flex-1">
               <YearBarChart
-                data={paginatedAssessmentYearsData}
+                data={assessmentYearsByYearData}
                 selectedItems={assessmentYearSelectedItems}
                 onBarClick={handleAssessmentYearClick}
                 onRangeSelect={rangeSelectAssessmentYears}
                 onBarHover={barHover("assessmentYear", (y) => (s: Species) => s.category !== "NE" && matchesAssessmentYearFilter(s.assessment_date, new Set([y])))}
                 barColor="#3b82f6"
-                yMax={yearsGlobalMax}
+                cutoff={outdatedCutoffDate(dataAsOf)}
+                outdatedFilter={exactFilters.outdated === "yes" || exactFilters.outdated === "no" ? exactFilters.outdated : null}
+                asOf={dataAsOf}
               />
             </div>
           ) : (

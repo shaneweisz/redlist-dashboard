@@ -236,20 +236,6 @@ export function useDashboardSpecies(input: DashboardFiltersState) {
   const getSpeciesContributors = creditNamesOf.contributors;
   const getSpeciesInstitutions = creditNamesOf.institutions;
 
-  // Track which view is active in the years-since-assessed chart ("range" buckets vs specific year).
-  // Defaults to "year" when a specific-year filter is already active (e.g. from URL).
-  const [yearsChartMode, setYearsChartMode] = useState<"range" | "year">(
-    () => (selectedAssessmentYears.size > 0 ? "year" : "range")
-  );
-  // If the URL hydrates with specific years, surface the year view, so a shared
-  // link opens on the chart its filter applies to.
-  useEffect(() => {
-    if (selectedAssessmentYears.size > 0) setYearsChartMode("year");
-  }, [selectedAssessmentYears]);
-
-  // Paginate the by-year chart: show 10 years at a time, defaulting to the most recent
-  const YEARS_PAGE_SIZE = 10;
-  const [yearsPage, setYearsPage] = useState(0);
 
   // A credit filter's names, as typed or picked: one that is someone's full
   // name (credited somewhere in the taxon) matches only them, so picking
@@ -447,8 +433,8 @@ export function useDashboardSpecies(input: DashboardFiltersState) {
     assessedSpecies, taxaFilteredSpeciesBase, resolvePhoto, speciesListFetched,
     taxaFilteredSpeciesNoPreview, matchesYearRangeFilter, matchesAssessmentYearFilter, matchesGbifFilters,
     describedYearBucket, matchesDescribedYearFilter, getSpeciesAssessors, getSpeciesReviewers,
-    getSpeciesFacilitators, getSpeciesContributors, getSpeciesInstitutions, yearsChartMode,
-    setYearsChartMode, YEARS_PAGE_SIZE, yearsPage, setYearsPage, assessorTest, reviewerTest,
+    getSpeciesFacilitators, getSpeciesContributors, getSpeciesInstitutions,
+    assessorTest, reviewerTest,
     facilitatorTest, institutionTest, creditTests, matchesGbifMatch, assessmentText, matchesText, textPending, chartsLoading,
     assessmentHistory, setAssessmentHistory, synonymsBySpecies, setSynonymsBySpecies, selectedSpeciesKey,
     activeDetailTab, visitedTabs, urlSpeciesHandledRef, setSelectedSpeciesKey, setActiveDetailTab,

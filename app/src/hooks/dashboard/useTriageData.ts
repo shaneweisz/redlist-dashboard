@@ -17,13 +17,13 @@ import { assessmentValueYearsAgo } from "@/lib/assessment-date-range";
 import { ALPHA2_TO_NAME } from "@/lib/countries";
 import { faoAreaLabel, placesOf } from "@/lib/fao-areas";
 import { CATEGORY_COLORS, TAXA } from "@/config/taxa";
-import { nameSearchPredicate, yearRangeOf, YEAR_RANGES, speciesFilter, type FilterAxis } from "@/lib/species-filters";
+import { nameSearchPredicate, speciesFilter, type FilterAxis } from "@/lib/species-filters";
 import { specialistGroupLabel, speciesMatchesNode } from "@/lib/taxonomy-utils";
 import { inTriageRowSelection, toPlotY, triageXExtent, inTriageSelection, rowY, triageTest, type PriorityBox, type PriorityPoint, type TriageRect, type TriageRow, type TriageZoom, type YScale } from "@/components/redlist/PriorityScatter";
 import { type TriageGroup } from "@/hooks/useFilterParams";
 import { parseCriteriaCodes } from "@/lib/criteria";
 import { matchesHabitatFilter as matchesHabitatCriteria } from "@/lib/habitat-filter";
-import { yearsSince } from "@/lib/outdated";
+import { isOutdated, outdatedCutoffDate } from "@/lib/outdated";
 import { LITERATURE_BUCKETS, literatureBucket, literatureValue } from "@/lib/literature";
 
 import {
@@ -41,7 +41,7 @@ import { createHoverPreviewStore } from "@/lib/dashboard/hover-preview";
  *  the box drawn on it, and what a hover elsewhere on the page previews. */
 export function useTriageData(input: DashboardFiltersState & DashboardSpeciesState & PanesHookState) {
   const {
-    YEARS_PAGE_SIZE, assessorTest, creditTests, dataAsOf, facilitatorTest, filterKey, filters,
+    assessorTest, creditTests, dataAsOf, facilitatorTest, filterKey, filters,
     gbifChartKey, literatureChartKey, gbifRanges, gbifRecordMode, getSpeciesAssessors, getSpeciesContributors,
     getSpeciesFacilitators, getSpeciesInstitutions, getSpeciesReviewers, habitatBreadth,
     institutionTest, isNewAssessments, matchesAssessmentYearFilter, matchesDescribedYearFilter,
@@ -49,10 +49,10 @@ export function useTriageData(input: DashboardFiltersState & DashboardSpeciesSta
     selectedCountries, selectedFacilitators, selectedHabitatImportance, selectedHabitatSeasons,
     selectedHabitatSuitability, selectedInstitutions, selectedReviewers, selectedSpecialistGroups, selectedSubgroups, selectedSystems,
     selectedTaxa, setSelectedAssessors, setSelectedCountries, setSelectedFacilitators,
-    setSelectedInstitutions, setSelectedReviewers, setSelectedSpecialistGroups, setSelectedSystems, setTriageAxis, setYearsPage,
+    setSelectedInstitutions, setSelectedReviewers, setSelectedSpecialistGroups, setSelectedSystems, setTriageAxis,
     showNewCounts, singleSpeciesPreview, taxaFilteredSpeciesBase,
     taxaFilteredSpeciesNoPreview, speciesListFetched, threatsScope, triageGroup, triageKey, triageNeMode,
-    triageSelection, yearsChartMode, yearsPage,
+    triageSelection,
     panesActive, panesTriageVisible, matchesText,
   } = input;
   // Fold the searched species (?species=, previewed from the cached search result) into the
@@ -244,91 +244,64 @@ export function useTriageData(input: DashboardFiltersState & DashboardSpeciesSta
     }));
   }, [taxaFilteredSpecies, matchesFilters]);
 
-  // Year chart: apply all filters EXCEPT year range AND outdated (see
-  // taxaFilteredSpeciesBase above) — buckets align exactly with the
-  // isOutdated() threshold (>10 years) so the Outdated toggle mutes rather than
-  // zeroes out the buckets that don't match.
-  const assessmentYearData = useMemo(() => {
-    const ranges = YEAR_RANGES.map((r) => ({ ...r, count: 0 }));
-    const byRange: Record<string, number> = Object.fromEntries(ranges.map((r, i) => [r.range, i]));
-    taxaFilteredSpeciesBase.forEach(s => {
-      if (!matchesFilters(s, SKIP_YEARS)) return;
-      if (!s.assessment_date || s.category === "NE") return;
-      // To dataAsOf, and by the same rule as a bar click filters by (see
-      // matchesYearRangeFilter), so a bar selects exactly what it counts.
-      const range = yearRangeOf(yearsSince(s.assessment_date, dataAsOf));
-      if (range != null) ranges[byRange[range]].count++;
-    });
-    const total = ranges.reduce((sum, r) => sum + r.count, 0);
-    return ranges.map(r => ({
-      ...r,
-      label: `${r.count.toLocaleString()} (${total > 0 ? Math.round((r.count / total) * 100) : 0}%)`,
-    }));
-  }, [taxaFilteredSpeciesBase, matchesFilters, dataAsOf]);
-
-  // Assessments-by-year chart  }, [taxaFilteredSpeciesBase, matchesFilters]);
-
-  // Assessments-by-year chart: apply all filters EXCEPT the year-based ones
-  // (selectedYearRanges, selectedAssessmentYears) AND outdated. The Range bucket
-  // chart and the Year chart share a single cross-filter facet ("when was this
-  // species assessed"), so we exclude selectedYearRanges/selectedAssessmentYears
-  // here — the by-year chart should always show the full timeline so users can
-  // switch/expand their year selection regardless of what they picked in the
-  // range view, and vice-versa — and we exclude outdated for the same reason
-  // isOutdated is excluded from assessmentYearData above.
+  // The Year of Latest Assessment chart: one bar per calendar year, every year
+  // from the oldest assessment to the sync year (an empty year stays a gap, so
+  // the axis is real time). Each bar splits into the assessments outdated as of
+  // the sync (isOutdated, to the day) and the rest: only the cutoff year has
+  // both. All filters apply EXCEPT the year-based ones and Outdated, so the
+  // chart always shows the whole timeline and a selection mutes, not removes.
+  /** How many recent years the year chart shows one by one; older ones share a bar. */
+  const YEARS_SHOWN = 20;
   const assessmentYearsByYearData = useMemo(() => {
-    const counts: Record<string, number> = {};
+    const counts = new Map<number, { outdated: number; current: number }>();
     taxaFilteredSpeciesBase.forEach(s => {
       if (!matchesFilters(s, SKIP_YEARS)) return;
       if (!s.assessment_date || s.category === "NE") return;
       // The date's own year, as the filter reads it (inAssessmentSelection):
       // local time would put a 1 January date in the year before, west of UTC.
-      const year = s.assessment_date.slice(0, 4);
-      counts[year] = (counts[year] || 0) + 1;
+      const year = Number(s.assessment_date.slice(0, 4));
+      if (!Number.isFinite(year)) return;
+      let c = counts.get(year);
+      if (!c) counts.set(year, c = { outdated: 0, current: 0 });
+      if (isOutdated(s.assessment_date, dataAsOf)) c.outdated++; else c.current++;
     });
-    const total = Object.values(counts).reduce((sum, c) => sum + c, 0);
-    // Sort years ascending so the horizontal chart reads chronologically (oldest → newest)
-    return Object.entries(counts)
-      .sort(([a], [b]) => Number(a) - Number(b))
-      .map(([year, count]) => ({
-        code: year,
+    if (counts.size === 0) return [];
+    const years = [...counts.keys()];
+    // Back to the outdated cutoff's year at least, so the 10-year mark is
+    // always on the axis (a group with nothing outdated shows it empty).
+    const first = Math.min(...years, outdatedCutoffDate(dataAsOf).getUTCFullYear());
+    const last = Math.max(...years, (dataAsOf ?? new Date()).getUTCFullYear());
+    let total = 0;
+    counts.forEach(c => { total += c.outdated + c.current; });
+    const pct = (count: number) =>
+      count > 0 && count / total < 0.005 ? "<1" : total > 0 ? Math.round((count / total) * 100) : 0;
+    const out: Array<{ code: string; display: string; count: number; outdated: number; current: number; label: string }> = [];
+    // Years before the last YEARS_SHOWN fold into one bar, its value a month
+    // range (lib/assessment-date-range), so it filters like any other bar.
+    const start = Math.max(first, last - YEARS_SHOWN + 1);
+    if (first < start) {
+      const c = { outdated: 0, current: 0 };
+      counts.forEach((v, y) => { if (y < start) { c.outdated += v.outdated; c.current += v.current; } });
+      const count = c.outdated + c.current;
+      out.push({
+        code: `${first}-01~${start - 1}-12`, display: `≤${start - 1}`, count, ...c,
+        label: `${count.toLocaleString()} (${pct(count)}%)`,
+      });
+    }
+    for (let y = start; y <= last; y++) {
+      const c = counts.get(y) ?? { outdated: 0, current: 0 };
+      const count = c.outdated + c.current;
+      out.push({
+        code: String(y),
+        display: String(y),
         count,
-        label: `${count.toLocaleString()} (${total > 0 ? Math.round((count / total) * 100) : 0}%)`,
-      }));
-  }, [taxaFilteredSpeciesBase, matchesFilters]);
-
-  const yearsTotalPages = Math.max(1, Math.ceil(assessmentYearsByYearData.length / YEARS_PAGE_SIZE));
-  const paginatedAssessmentYearsData = useMemo(
-    () => assessmentYearsByYearData.slice(yearsPage * YEARS_PAGE_SIZE, (yearsPage + 1) * YEARS_PAGE_SIZE),
-    [assessmentYearsByYearData, yearsPage, YEARS_PAGE_SIZE]
-  );
-  // Global max across all years so the Y-axis scale stays fixed as users page
-  const yearsGlobalMax = useMemo(
-    () => assessmentYearsByYearData.reduce((m, d) => Math.max(m, d.count), 0),
-    [assessmentYearsByYearData]
-  );
-
-  // Jump to the most recent page when Year view is first entered — either on
-  // the initial mount (when the URL already selects a specific year) or on the
-  // Range → Year toggle. A ref initialized to `null` detects "never been in
-  // year view before". Unrelated cross-filter changes that reshape
-  // yearsTotalPages don't teleport the user, because this effect only fires
-  // its body on the transition, not on every dataset update.
-  const prevYearsChartModeRef = useRef<"range" | "year" | null>(null);
-  useEffect(() => {
-    if (yearsChartMode === "year" && prevYearsChartModeRef.current !== "year") {
-      setYearsPage(Math.max(0, yearsTotalPages - 1));
+        outdated: c.outdated,
+        current: c.current,
+        label: `${count.toLocaleString()} (${pct(count)}%)`,
+      });
     }
-    prevYearsChartModeRef.current = yearsChartMode;
-  }, [yearsChartMode, yearsTotalPages, setYearsPage]);
-  // Clamp yearsPage into the valid range when the dataset shrinks beneath it,
-  // but preserve the user's current page otherwise so cross-filter tweaks
-  // don't bounce them away from the years they were browsing.
-  useEffect(() => {
-    if (yearsPage > yearsTotalPages - 1) {
-      setYearsPage(Math.max(0, yearsTotalPages - 1));
-    }
-  }, [yearsPage, yearsTotalPages, setYearsPage]);
+    return out;
+  }, [taxaFilteredSpeciesBase, matchesFilters, dataAsOf]);
 
   // GBIF observations chart: apply all filters EXCEPT obs range
   const gbifObsData = useMemo(() => {
@@ -704,8 +677,8 @@ export function useTriageData(input: DashboardFiltersState & DashboardSpeciesSta
     taxaFilteredSpecies, searchedSpeciesRow, mounted,
     matchesSearch,
     matchesFilters, matchesAssessorsFilter, matchesReviewersFilter, matchesFacilitatorsFilter,
-    matchesContributorsFilter, matchesInstitutionsFilter, categoryDataWithPercent, assessmentYearData,
-    assessmentYearsByYearData, yearsTotalPages, paginatedAssessmentYearsData, yearsGlobalMax, gbifObsData,
+    matchesContributorsFilter, matchesInstitutionsFilter, categoryDataWithPercent,
+    assessmentYearsByYearData, gbifObsData,
     literatureData, triageRowData, triageZoomCtx, setTriageZoomState, triageZoom, triageRowSearch, setTriageRowSearch,
     triageRowsShown, triageRowsPerPage, triageRowPageCount, triageRowPage, setTriageRowPage, priorityPoints,
     triageLegend, triageAllYearsCtx, setTriageAllYearsState, triageAllYears, priorityExtent, nePoints,
