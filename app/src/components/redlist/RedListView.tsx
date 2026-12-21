@@ -58,6 +58,21 @@ export default function RedListView(props: RedListViewProps = {}) {
   // Before a taxon is picked: the panes' bar (where a taxon's has the
   // breadcrumb, nothing), so going in and out of a taxon keeps the page's
   // frame; below it, the way in, under a switch of how it is grouped.
+  // Ready-made views: what the site finds, shown rather than described. They
+  // set filters (they don't search), so they sit under the table whose views
+  // they open, on the scope picker's row: the table comes first for those
+  // who know the site, and the examples are there once a newcomer has read
+  // it. They wrap beside the picker on a desktop; on a phone the row scrolls
+  // sideways rather than wrapping into a block.
+  const examples = (
+    <div data-example-chips className="flex items-center gap-1.5 text-xs max-sm:overflow-x-auto max-sm:-mx-4 max-sm:px-4 max-sm:[scrollbar-width:none] sm:flex-wrap [&>*]:shrink-0">
+      <span className="mr-0.5 text-zinc-500 dark:text-zinc-400">Examples:</span>
+      <ExampleLink href={DD_TURTLES_HREF}>Data Deficient turtles, new GBIF data</ExampleLink>
+      <ExampleLink href={MADAGASCAR_ENDEMICS_HREF}>Madagascar endemic plants, unassessed</ExampleLink>
+      <ExampleLink href={FRESHWATER_FISH_HREF}>Threatened freshwater fish, 10+ yrs old</ExampleLink>
+      <ExampleLink href={CHYTRID_AMPHIBIANS_HREF}>Amphibians with chytrid, 10+ yrs old</ExampleLink>
+    </div>
+  );
   return (
     <DashboardContext.Provider value={dashboard}>
     {/* The tagline is the bar's "where you are" here (a taxon's bar has the
@@ -77,16 +92,6 @@ export default function RedListView(props: RedListViewProps = {}) {
     {brand.subtitle && (
       <p aria-hidden data-tagline-caption className="sm:hidden mb-4 text-sm leading-snug text-zinc-600 dark:text-zinc-300">{brand.subtitle}</p>
     )}
-    {/* Ready-made views, as chips above the toolbar: what the site finds,
-        shown rather than described. One row on a desktop; on a phone the
-        row scrolls sideways rather than wrapping into a block. */}
-    <div data-try-chips className="mb-3 flex items-center gap-1.5 text-xs max-sm:overflow-x-auto max-sm:-mx-4 max-sm:px-4 max-sm:[scrollbar-width:none] sm:flex-wrap [&>*]:shrink-0">
-      <span className="mr-0.5 text-zinc-500 dark:text-zinc-400">Try:</span>
-      <ExampleLink href={DD_TURTLES_HREF}>Data Deficient turtles, new GBIF data</ExampleLink>
-      <ExampleLink href={MADAGASCAR_ENDEMICS_HREF}>Madagascar endemic plants, unassessed</ExampleLink>
-      <ExampleLink href={FRESHWATER_FISH_HREF}>Threatened freshwater fish, 10+ yrs old</ExampleLink>
-      <ExampleLink href={CHYTRID_AMPHIBIANS_HREF}>Amphibians with chytrid, 10+ yrs old</ExampleLink>
-    </div>
     {/* The two ways in, on one line above the summary, as a toolbar has
         them: the search first, as wide as the bar's (PanesBar), then the
         switch of how the summary is grouped (under the search on a phone). */}
@@ -103,7 +108,7 @@ export default function RedListView(props: RedListViewProps = {}) {
           table beside it, and in every non-country layout this wrapper holds
           the full taxa table, which should keep sizing to its own content. */}
       <div className={layoutMode === "country" && !countryScope ? "flex-1 min-h-0 flex flex-col" : undefined}>
-      <DashboardTaxaSummary />
+      <DashboardTaxaSummary footerStart={examples} />
       </div>
       {/* Error state */}
       {error && (
