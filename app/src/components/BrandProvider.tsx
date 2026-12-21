@@ -5,7 +5,7 @@ import type { Brand } from "../config/brand";
 
 const BrandContext = createContext<Brand>({
   title: "Dash for Life",
-  subtitle: "A Dashboard for Triage of IUCN Red List Assessments",
+  subtitle: "A Dashboard for IUCN Red List Assessment Triage",
   description: "A dashboard for IUCN Red List assessment triage",
   showGlobe: true,
 });

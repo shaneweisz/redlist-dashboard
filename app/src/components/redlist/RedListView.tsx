@@ -86,7 +86,7 @@ export default function RedListView(props: RedListViewProps = {}) {
     {/* The scope (global or a region's assessments) is a setting of the
         whole page, rarely changed, so it is an icon in the bar (ScopePicker). */}
     <PanesBar sticky search={false} tools={<ScopePicker />} nav={brand.subtitle ? (
-      <h1 className="max-sm:sr-only flex items-center gap-3 min-w-0 text-sm text-zinc-500 dark:text-zinc-400">
+      <h1 className="max-sm:sr-only flex items-center gap-3 min-w-0 text-sm font-medium text-zinc-700 dark:text-zinc-200">
         <span aria-hidden className="text-zinc-300 dark:text-zinc-600">|</span>
         <span className="truncate">{brand.subtitle}</span>
       </h1>
@@ -96,7 +96,7 @@ export default function RedListView(props: RedListViewProps = {}) {
         above the search: the one line that says what the site is. Not read
         out a second time (the bar's h1 already is). */}
     {brand.subtitle && (
-      <p aria-hidden data-tagline-caption className="sm:hidden mb-4 text-sm leading-snug text-zinc-600 dark:text-zinc-300">{brand.subtitle}</p>
+      <p aria-hidden data-tagline-caption className="sm:hidden mb-4 text-sm font-medium leading-snug text-zinc-700 dark:text-zinc-200">{brand.subtitle}</p>
     )}
     {/* The two ways in, on one line above the summary, as a toolbar has
         them: the search first, as wide as the bar's (PanesBar), then the
