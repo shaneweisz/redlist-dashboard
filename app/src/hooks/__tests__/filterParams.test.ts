@@ -517,9 +517,9 @@ describe("buildQs", () => {
     expect(params.get("tab")).toBe("assessors");
   });
 
-  it("omits tab when it is Taxonomy (the default), and names GBIF", () => {
-    expect(new URLSearchParams(buildQs({ ...emptyState, species: "sis-176168", tab: "col" })).has("tab")).toBe(false);
-    expect(new URLSearchParams(buildQs({ ...emptyState, species: "sis-176168", tab: "gbif" })).get("tab")).toBe("gbif");
+  it("omits tab when it is GBIF (the default), and names Taxonomy", () => {
+    expect(new URLSearchParams(buildQs({ ...emptyState, species: "sis-176168", tab: "gbif" })).has("tab")).toBe(false);
+    expect(new URLSearchParams(buildQs({ ...emptyState, species: "sis-176168", tab: "col" })).get("tab")).toBe("col");
   });
 
   it("includes the Outdated filter when set", () => {
@@ -1412,6 +1412,7 @@ const SCHEMA_SAMPLES: { [K in keyof FilterState]: Partial<FilterState> & Pick<Fi
   sortField2: { sortField2: "totalGbif" },
   sortDirection2: { sortField2: "totalGbif", sortDirection2: "asc" },
   mapViewMode: { mapViewMode: "list" },
+  speciesView: { speciesView: "scatter" },
   gbifRecordMode: { gbifRecordMode: "georeferenced" },
   gbifChartKey: { gbifChartKey: "pctNew.all" },
   literatureChartKey: { literatureChartKey: "new.bhl" },
@@ -1500,7 +1501,7 @@ describe("dashboardHref", () => {
 
   it("names only the fields given, in buildQs' own form", () => {
     expect(dashboardHref({ search: "Panthera leo" })).toBe("/?search=Panthera+leo");
-    expect(dashboardHref({ taxa: new Set(["mammals"]), species: "sis-15951", tab: "col" })).toBe("/?taxa=mammals&species=sis-15951");
+    expect(dashboardHref({ taxa: new Set(["mammals"]), species: "sis-15951", tab: "gbif" })).toBe("/?taxa=mammals&species=sis-15951");
     const state = parseParams("?view=new-assessments&taxa=rodentia&categories=CR&species=col-ABC&tab=redlist");
     expect(dashboardHref(state)).toBe(`/${buildQs(state)}`);
   });

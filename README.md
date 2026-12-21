@@ -35,7 +35,7 @@ Charts support multi-select (Cmd/Ctrl+click), Shift+drag to sweep a range of bar
 
 ### Species table
 - Search by scientific name, including synonyms — an old name resolves to the currently accepted species — or by genus, family, order or class to browse that node
-- Sortable by assessment date (default, oldest first), category, total GBIF records, or % new GBIF
+- Sortable by assessment date (the default for assessed species, newest first), category, total GBIF records (the default for species awaiting a first assessment), or % new GBIF
 - Secondary sort on a second column (Shift or Cmd/Ctrl+click its header), with total GBIF descending as the final tiebreaker
 - Links to IUCN assessment pages and GBIF occurrence search
 - Pin species to the top with drag-to-reorder

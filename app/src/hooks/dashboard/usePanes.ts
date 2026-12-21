@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { takeSearchArrival } from "@/components/SpeciesSearchBar";
 import { PANES_COLUMN_QUERY, PANES_WIDE_LIST_QUERY } from "@/lib/dashboard/panes";
 import type { DashboardFiltersState } from "@/hooks/dashboard/useDashboardFilters";
@@ -99,8 +99,13 @@ export function usePanes(input: DashboardFiltersState & DashboardSpeciesState) {
   const [singleWanted, setSinglePane] = useState<"charts" | "species">("charts");
   if (panesSingle && selectedSpeciesKey != null && singleWanted !== "species") setSinglePane("species");
   const singlePane = panesSingle ? singleWanted : null;
-  /** What the species pane shows: two views of one list. */
-  const [speciesView, setSpeciesView] = useState<"table" | "triage">("table");
+  /** What the species pane shows: two views of one list. In the URL
+   *  (display=scatter), so a link can open on the scatter. */
+  const speciesView: "table" | "triage" = input.filters.speciesView === "scatter" ? "triage" : "table";
+  const { setFilter } = input;
+  const setSpeciesView = useCallback(
+    (view: "table" | "triage") => setFilter("speciesView", view === "triage" ? "scatter" : "table"),
+    [setFilter]);
   // The triage is drawn in the species pane whenever it is the view chosen.
   const panesTriageVisible = panesActive && speciesView === "triage";
   return { singlePane, setSinglePane, canNarrowCharts, chartsNarrow, setChartsNarrow, listWide, chartsFoldable, chartsFolded, setChartsFolded, listFolded, setListFolded, speciesWide, setSpeciesWide, speciesView, setSpeciesView, panesTriageVisible };

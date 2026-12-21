@@ -182,6 +182,8 @@ const HAND_WRITTEN_URLS = [
   "?sort2=year",
   "?sort2=totalGbif&dir2=asc",
   "?mapview=list&mapsort=name&mapdir=asc",
+  "?taxa=fishes&display=scatter",
+  "?display=table",
   "?mapsort=species&mapdir=desc",
   "?records=georeferenced&gbifChart=new.georeferenced",
   "?records=all&gbifChart=nonsense",

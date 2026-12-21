@@ -11,12 +11,32 @@ import { GroupBy } from "@/components/dashboard/GroupBy";
 import { SpeciesSearchBar } from "@/components/SpeciesSearchBar";
 import { useBrand } from "@/components/BrandProvider";
 
+/** One of the example views above the search, as a chip: a plain link, so
+ *  it can also be opened in a new tab or copied. */
+function ExampleLink({ href, children }: { href: string; children: React.ReactNode }) {
+  return (
+    <a href={href}
+      className="inline-flex items-center whitespace-nowrap rounded-full border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2.5 py-1 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 hover:border-zinc-300 dark:hover:bg-zinc-800 dark:hover:border-zinc-600 transition-colors">
+      {children}
+    </a>
+  );
+}
+// Each example shows a filter worth knowing exists: Data Deficient sorted by
+// new GBIF records, a country's endemics, a realm (opened on the triage
+// scatter, the list's other view), assessment text.
+const CHYTRID_AMPHIBIANS_HREF = "/?taxa=amphibians&outdated=yes&text=chytrid";
+const DD_TURTLES_HREF = "/?taxa=reptiles~testudines&categories=DD&outdated=yes&sort=newGbif";
+const FRESHWATER_FISH_HREF = "/?origin=realm&taxa=fishes&systems=Freshwater&outdated=yes&categories=CR,EN,VU&display=scatter";
+const MADAGASCAR_ENDEMICS_HREF = "/?view=new-assessments&origin=country&taxa=flowering_plants&countries=MG&endemics=1";
+
 interface RedListViewProps {
   viewMode?: "reassessments" | "new-assessments";
   // The view switch, shown as the full-width Species Assessed / Awaiting 1st
   // Assessment toggle in the taxon header. Being that prominent, the mode is a
   // persistent choice: browsing to another taxon keeps it.
   onViewModeChange?: (mode: "reassessments" | "new-assessments", opts?: { replace?: boolean }) => void;
+  /** See DashboardProps.viewModeFromUrl. */
+  viewModeFromUrl?: boolean;
 }
 
 export default function RedListView(props: RedListViewProps = {}) {
@@ -57,6 +77,16 @@ export default function RedListView(props: RedListViewProps = {}) {
     {brand.subtitle && (
       <p aria-hidden data-tagline-caption className="sm:hidden mb-4 text-sm leading-snug text-zinc-600 dark:text-zinc-300">{brand.subtitle}</p>
     )}
+    {/* Ready-made views, as chips above the toolbar: what the site finds,
+        shown rather than described. One row on a desktop; on a phone the
+        row scrolls sideways rather than wrapping into a block. */}
+    <div data-try-chips className="mb-3 flex items-center gap-1.5 text-xs max-sm:overflow-x-auto max-sm:-mx-4 max-sm:px-4 max-sm:[scrollbar-width:none] sm:flex-wrap [&>*]:shrink-0">
+      <span className="mr-0.5 text-zinc-500 dark:text-zinc-400">Try:</span>
+      <ExampleLink href={DD_TURTLES_HREF}>Data Deficient turtles, new GBIF data</ExampleLink>
+      <ExampleLink href={MADAGASCAR_ENDEMICS_HREF}>Madagascar endemic plants, unassessed</ExampleLink>
+      <ExampleLink href={FRESHWATER_FISH_HREF}>Threatened freshwater fish, 10+ yrs old</ExampleLink>
+      <ExampleLink href={CHYTRID_AMPHIBIANS_HREF}>Amphibians with chytrid, 10+ yrs old</ExampleLink>
+    </div>
     {/* The two ways in, on one line above the summary, as a toolbar has
         them: the search first, as wide as the bar's (PanesBar), then the
         switch of how the summary is grouped (under the search on a phone). */}
