@@ -15,10 +15,12 @@ export interface PersonCredit {
   /** Species whose latest assessment credits them on this line. */
   count: number;
   /**
-   * The one Red List taxon group (Table 1a's: "reptiles", "flowering_plants")
-   * all those species are in, or null when they span more than one. A line in
-   * one group opens on that group's page, a smaller and faster one than All
-   * species, and loses nothing by it; one that spans groups needs All species.
+   * The page all those species are on (lib/dashboard/taxa-breakdown's
+   * pageForGroups): their one Red List taxon group ("reptiles",
+   * "flowering_plants"), else the landing page's taxon holding every one of
+   * them ("plantae" for flowering plants and ferns), else null. A line opens
+   * there, a smaller and faster page than All species that loses nothing;
+   * one that spans taxa needs All species.
    */
   group: string | null;
 }

@@ -11,6 +11,7 @@
 import { getConn, parquetUri } from "./species-duckdb";
 import { CREDIT_AXES, creditNames } from "../species-filters";
 import { indexCredits, type IndexedCredit, type PersonCredit } from "../people-search";
+import { pageForGroups } from "../dashboard/taxa-breakdown";
 
 let indexPromise: Promise<IndexedCredit[]> | null = null;
 
@@ -23,8 +24,8 @@ export function getPeopleIndex(): Promise<IndexedCredit[]> {
     const credits: PersonCredit[] = [];
     for (const role of CREDIT_AXES) {
       const counts = new Map<string, number>();
-      // Each name's taxon group while all its species share one; null once they don't.
-      const groups = new Map<string, string | null>();
+      // Each name's taxon groups, for the page their species are all on.
+      const groups = new Map<string, Set<string>>();
       for (const r of rows) {
         const s = {
           latest_assessors: (r.latest_assessors as string) ?? null,
@@ -33,13 +34,18 @@ export function getPeopleIndex(): Promise<IndexedCredit[]> {
           latest_contributors: (r.latest_contributors as string) ?? null,
           latest_institutions: (r.latest_institutions as string) ?? null,
         };
-        const group = (r.taxon_group as string) ?? null;
+        const group = (r.taxon_group as string) ?? "";
         for (const name of new Set(creditNames[role](s))) {
           counts.set(name, (counts.get(name) ?? 0) + 1);
-          groups.set(name, groups.has(name) && groups.get(name) !== group ? null : group);
+          if (!groups.has(name)) groups.set(name, new Set());
+          groups.get(name)!.add(group);
         }
       }
-      for (const [name, count] of counts) credits.push({ name, role, count, group: groups.get(name) ?? null });
+      // A row with no group ("") holds no page, so it sends them to All species.
+      for (const [name, count] of counts) {
+        const gs = groups.get(name)!;
+        credits.push({ name, role, count, group: gs.has("") ? null : pageForGroups(gs) });
+      }
     }
     return indexCredits(credits);
   })().catch((e) => {

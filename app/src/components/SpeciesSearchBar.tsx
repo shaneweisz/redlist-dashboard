@@ -373,10 +373,11 @@ export function SpeciesSearchBar() {
         openDashboard(dashboardHref({ viewMode: currentView(), ...taxaSelectionForNode(item.id) }));
         break;
       case "person": {
-        // Everything they're credited on, on that line: in its taxon group's page
-        // when every one of those species is in that group (most people's are),
+        // Everything they're credited on, on that line: on the page holding every
+        // one of those species, their taxon group's or else Plants, Invertebrates
+        // or Fungi & Protists (most people's are on one),
         // which is smaller and faster than All species and loses nothing; across
-        // All species when they span groups. Never the taxon that happened to be
+        // All species when they span taxa. Never the taxon that happened to be
         // open: credits belong to the person. Assessed species only, since only
         // assessments have credits. The event records neither the query nor the
         // name (captureSearchResultSelected withholds both).

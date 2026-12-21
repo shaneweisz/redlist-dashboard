@@ -36,7 +36,9 @@ function openRole(name: string, from: CreditAxis, to: CreditAxis) {
  * species are.
  */
 export function PersonHeader({ name, role, row }: { name: string; role: CreditAxis; row: boolean }) {
-  const { taxaFilteredSpecies, dataAsOf, selectedTaxa, selectedRow, chartsLoading } = useDashboard();
+  const { taxaFilteredSpecies, dataAsOf, selectedTaxa, selectedRow, chartsLoading, speciesListFetched } = useDashboard();
+  // Until the page's species are in, every count would be 0: hold their place.
+  const loading = chartsLoading || !speciesListFetched;
   const summary = useMemo(
     () => personSummary(taxaFilteredSpecies, name, role, dataAsOf),
     [taxaFilteredSpecies, name, role, dataAsOf],
@@ -51,7 +53,7 @@ export function PersonHeader({ name, role, row }: { name: string; role: CreditAx
 
   // One line: the line under their name says it, so no card (a switch with
   // one option, or a summary that repeats it).
-  const cards = several && (
+  const cards = several && !loading && (
     <div role="tablist" aria-label="Credit line"
       className={`flex gap-1 p-1 rounded-xl bg-zinc-100 dark:bg-zinc-800/70 text-sm ${row ? "w-full @[40rem]:w-[26rem] @[52rem]:w-[33rem] shrink-0" : "w-full"}`}>
       {summary.roles.map(({ role: r, count: n }) => {
@@ -59,9 +61,7 @@ export function PersonHeader({ name, role, row }: { name: string; role: CreditAx
         const body = (
           <>
             <span className="block text-xs font-medium leading-tight text-zinc-500 dark:text-zinc-400">{ROLE_LABEL[r]}</span>
-            {chartsLoading && !n
-              ? <span className={`block ${compact ? "text-xl" : "text-2xl sm:text-3xl"} font-bold leading-tight invisible`} aria-hidden="true">0</span>
-              : <span className={`block ${compact ? "text-xl" : "text-2xl sm:text-3xl"} font-bold tabular-nums leading-tight`}>{n.toLocaleString()}</span>}
+            <span className={`block ${compact ? "text-xl" : "text-2xl sm:text-3xl"} font-bold tabular-nums leading-tight`}>{n.toLocaleString()}</span>
           </>
         );
         const look = `flex-1 min-w-0 ${compact ? "px-1.5" : "px-3"} py-1.5 rounded-lg border text-center`;
@@ -94,9 +94,12 @@ export function PersonHeader({ name, role, row }: { name: string; role: CreditAx
               )}
             </div>
             <div className="text-sm text-zinc-500 dark:text-zinc-400">
-              {ROLE_LABEL[role]} on the latest assessment of {count.toLocaleString()} species
+              {loading
+                ? <>{ROLE_LABEL[role]} <span className="inline-block align-middle h-3.5 w-40 rounded bg-zinc-100 dark:bg-zinc-800 animate-pulse" aria-label="Loading" /></>
+                : <>{ROLE_LABEL[role]} on the latest assessment of {count.toLocaleString()} species</>}
             </div>
-            {pct != null && (
+            {loading && <div className="mt-1.5 h-4 w-56 rounded bg-zinc-100 dark:bg-zinc-800 animate-pulse" aria-hidden="true" />}
+            {!loading && pct != null && (
               <div data-person-outdated className="mt-1.5 grid grid-cols-[minmax(2.5rem,7rem)_auto] items-center gap-x-2 text-xs text-zinc-600 dark:text-zinc-300"
                 title={`${summary.outdated.toLocaleString()} of these ${count.toLocaleString()} species were last assessed 10 or more years ago`}>
                 <span className="h-2 rounded-full bg-zinc-200 dark:bg-zinc-700 overflow-hidden" aria-hidden="true">
