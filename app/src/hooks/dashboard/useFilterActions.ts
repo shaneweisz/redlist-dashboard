@@ -8,7 +8,8 @@ import { assessmentSelectionYears } from "@/lib/assessment-date-range";
 import { pickPlace } from "@/lib/fao-areas";
 import { TAXA_BY_ID, THREATENED_CATEGORIES } from "@/config/taxa";
 import { useCountryLandingStats } from "@/hooks/useCountryLandingStats";
-import { outdatedCutoffDate } from "@/lib/outdated";
+import { yearsSince } from "@/lib/outdated";
+import { YEAR_RANGES } from "@/lib/species-filters";
 
 import { type Species } from "@/lib/dashboard/values";
 import {  } from "@/components/dashboard/parts";
@@ -32,7 +33,7 @@ export function useFilterActions(input: DashboardFiltersState & DashboardSpecies
     selectedSystems, selectedTaxa, selectedThreats, selectedYearRanges, setExactFilters,
     setGbifRanges, setSelectedAssessmentCounts, setSelectedAssessmentYears, setSelectedAssessors,
     setSelectedCategories, setSelectedContributors, setSelectedDescribedYears, setSelectedFacilitators,
-    setSelectedInstitutions, setSelectedReviewers, setSelectedYearRanges,
+    setSelectedInstitutions, setSelectedReviewers,
     assessmentTextQuery,
   } = input;
   // Handle category bar click (Cmd/Ctrl+click for multi-select, regular click replaces)
@@ -76,59 +77,23 @@ export function useFilterActions(input: DashboardFiltersState & DashboardSpecies
     setExactFilters({ outdated: isOutdatedSelected ? null : "yes" });
   };
 
-  // Mutes (doesn't remove) the Range/Year chart bars that don't match the Outdated
-  // toggle — mirrors how selectedCategories mutes bars in the Conservation Status
-  // chart rather than dropping them. An actual bar click (selectedYearRanges) takes
-  // priority if present, since that's a more specific user choice.
-  const yearRangeSelectedItems = useMemo(() => {
-    if (selectedYearRanges.size > 0) return selectedYearRanges;
-    if (!exactFilters.outdated) return selectedYearRanges;
-    return new Set(
-      exactFilters.outdated === "yes"
-        ? ["10-20 years", "20+ years"]
-        : ["<1 year", "1-5 years", "5-10 years"]
-    );
-  }, [selectedYearRanges, exactFilters.outdated]);
-
-  // Same idea for the by-year chart — a whole calendar year is treated as
-  // "outdated" if it's on or before the cutoff year (coarser than the precise
-  // isOutdated() threshold, since this chart only has year-level granularity).
+  // The year chart's selected bars: the years a year/month-range selection
+  // touches, else the years a Years Since Assessed bucket (from an older link)
+  // overlaps, counted to the sync date as the filter counts them. Outdated
+  // isn't here: the chart mutes it per bar segment, to the day.
   const assessmentYearSelectedItems = useMemo(() => {
-    // A month range (from a triage box) lights the years it touches.
     if (selectedAssessmentYears.size > 0) return assessmentSelectionYears(selectedAssessmentYears);
-    if (!exactFilters.outdated) return selectedAssessmentYears;
-    const cutoffYear = outdatedCutoffDate(dataAsOf).getFullYear();
-    const wantOutdated = exactFilters.outdated === "yes";
+    if (selectedYearRanges.size === 0) return selectedAssessmentYears;
     const matching = new Set<string>();
     assessmentYearsByYearData.forEach(d => {
-      const isYearOutdated = Number(d.code) <= cutoffYear;
-      if (isYearOutdated === wantOutdated) matching.add(d.code);
+      const newest = yearsSince(`${d.code}-12-31`, dataAsOf), oldest = yearsSince(`${d.code}-01-01`, dataAsOf);
+      YEAR_RANGES.forEach((r, i) => {
+        const hi = YEAR_RANGES[i + 1]?.minYear ?? Infinity;
+        if (selectedYearRanges.has(r.range) && oldest >= r.minYear && newest < hi) matching.add(d.code);
+      });
     });
     return matching;
-  }, [selectedAssessmentYears, exactFilters.outdated, assessmentYearsByYearData, dataAsOf]);
-
-  // Handle year range bar click (Cmd/Ctrl+click for multi-select, regular click replaces)
-  const handleYearClick = (data: { payload?: { range?: string } }, event: React.MouseEvent) => {
-    const range = data.payload?.range;
-    if (!range) return;
-    const isMultiSelect = event.metaKey || event.ctrlKey;
-    setSelectedYearRanges(prev => {
-      if (isMultiSelect) {
-        const next = new Set(prev);
-        if (next.has(range)) {
-          next.delete(range);
-        } else {
-          next.add(range);
-        }
-        return next;
-      } else {
-        if (prev.size === 1 && prev.has(range)) {
-          return new Set();
-        }
-        return new Set([range]);
-      }
-    });
-  };
+  }, [selectedAssessmentYears, selectedYearRanges, assessmentYearsByYearData, dataAsOf]);
 
   // Handle specific assessment year bar click (Cmd/Ctrl+click for multi-select)
   const handleAssessmentYearClick = (data: { payload?: { code?: string } }, event: React.MouseEvent) => {
@@ -226,7 +191,6 @@ export function useFilterActions(input: DashboardFiltersState & DashboardSpecies
       setter(prev => isAdditive ? new Set([...prev, ...keys]) : new Set(keys));
     }, []);
   const rangeSelectCategories = useMemo(() => makeRangeSelect(setSelectedCategories), [makeRangeSelect, setSelectedCategories]);
-  const rangeSelectYearRanges = useMemo(() => makeRangeSelect(setSelectedYearRanges), [makeRangeSelect, setSelectedYearRanges]);
   const rangeSelectAssessmentYears = useMemo(() => makeRangeSelect(setSelectedAssessmentYears), [makeRangeSelect, setSelectedAssessmentYears]);
   const rangeSelectObsRanges = useMemo(() => makeRangeSelect((u) => setGbifRanges(gbifChartKey, u)), [makeRangeSelect, setGbifRanges, gbifChartKey]);
   const rangeSelectDescribedYears = useMemo(() => makeRangeSelect(setSelectedDescribedYears), [makeRangeSelect, setSelectedDescribedYears]);
@@ -380,10 +344,10 @@ export function useFilterActions(input: DashboardFiltersState & DashboardSpecies
 
   return {
     handleCategoryClick, isThreatenedSelected, handleThreatenedClick, isOutdatedSelected,
-    handleOutdatedClick, yearRangeSelectedItems, assessmentYearSelectedItems, handleYearClick,
+    handleOutdatedClick, assessmentYearSelectedItems,
     handleAssessmentYearClick, gbifChartSelectedItems, handleObsClick, handleAssessmentCountClick,
     isReassessedSelected, handleReassessedClick, handleDescribedYearClick, makeRangeSelect,
-    rangeSelectCategories, rangeSelectYearRanges, rangeSelectAssessmentYears, rangeSelectObsRanges,
+    rangeSelectCategories, rangeSelectAssessmentYears, rangeSelectObsRanges,
     rangeSelectDescribedYears, rangeSelectAssessmentCounts, makeAssessorToggle,
     creditSelection, makeAssessorClick, GBIF_FILTERS, isNE, showGbifToggle, countryScope,
     handleCountryDrilldown, handleCountryRemove, countryLandingStats, countryLandingError,

@@ -15,9 +15,9 @@ import { ChartTooltip, CHART_HOVER_CURSOR, CHART_TOOLTIP_WRAPPER } from "./chart
 // Plot-area insets, mirroring the margins and axis sizes set on the chart
 // below. Kept in sync by hand so the drag band can be positioned in CSS
 // without measuring the SVG.
-const CHART_MARGIN = { top: 8, right: 8, left: 4, bottom: 4 };
-const Y_AXIS_WIDTH = 40;
-const X_AXIS_HEIGHT = 40;
+const CHART_MARGIN = { top: 16, right: 8, left: 4, bottom: 4 };
+const Y_AXIS_WIDTH = 32;
+const X_AXIS_HEIGHT = 20;
 const PLOT_LEFT = CHART_MARGIN.left + Y_AXIS_WIDTH;
 const PLOT_RIGHT = CHART_MARGIN.right;
 const PLOT_TOP = CHART_MARGIN.top;
@@ -29,6 +29,9 @@ interface YearBarChartProps {
     code: string; // e.g. "2024"
     count: number;
     label: string; // e.g. "123 (4.5%)"
+    /** Of count, those outdated (>10 years old) as of the sync, and the rest. */
+    outdated?: number;
+    current?: number;
   }>;
   selectedItems: Set<string>;
   onBarClick: (data: { payload?: { code?: string } }, event: React.MouseEvent) => void;
@@ -42,7 +45,19 @@ interface YearBarChartProps {
   onRangeSelect?: (codes: string[], event: MouseEvent | React.MouseEvent) => void;
   /** The year under the pointer on each change, and null on leaving the chart (see FilterBarChart's). */
   onBarHover?: (code: string | null) => void;
+  /**
+   * The outdated cutoff (assessments on or before it are outdated). Splits
+   * each bar into outdated and current segments and marks the cutoff on the
+   * axis, at its day within its year's bar.
+   */
+  cutoff?: Date;
+  /** The Outdated toggle: "yes" mutes the current segments, "no" the outdated ones. */
+  outdatedFilter?: "yes" | "no" | null;
+  /** The sync date, for the tooltip's "N years ago". */
+  asOf?: Date;
 }
+
+const OUTDATED_COLOR = "#f87171";
 
 // Recharts' BarChart onClick handler state carries the hovered category + payload
 interface BarChartClickState {
@@ -58,6 +73,9 @@ export default function YearBarChart({
   yMax,
   onRangeSelect,
   onBarHover,
+  cutoff,
+  outdatedFilter,
+  asOf,
 }: YearBarChartProps) {
   // Capture the mouse event alongside recharts' synthetic state so multi-select
   // (Cmd/Ctrl+click) still works when clicks are handled at the chart level.
@@ -145,6 +163,23 @@ export default function YearBarChart({
     return { from: Math.min(a, b), span: Math.abs(b - a) + 1 };
   })();
   const insetX = PLOT_LEFT + PLOT_RIGHT;
+  // Where the cutoff falls on the axis: its year's slot plus how far through
+  // that year it is (bars fill their slot but for a 2px gap, close enough).
+  const cutoffAt = (() => {
+    if (!cutoff || data.length === 0) return null;
+    const y = cutoff.getUTCFullYear();
+    const i = data.findIndex(d => d.code === String(y));
+    if (i < 0) return Number(data[0].code) > y ? 0 : null;
+    const start = Date.UTC(y, 0, 1), end = Date.UTC(y + 1, 0, 1);
+    // The day after the cutoff is the first current one
+    return (i + (cutoff.getTime() + 86_400_000 - start) / (end - start)) / data.length;
+  })();
+  const tickStep = [1, 2, 5, 10].find(step => data.length / step <= 7) ?? 10;
+  const yearsAgo = (year: string): string => {
+    const now = (asOf ?? new Date()).getUTCFullYear();
+    const n = now - Number(year);
+    return n <= 0 ? "this year" : n === 1 ? "1 year ago" : `${n - 1}–${n} years ago`;
+  };
 
   return (
     <div style={{ width: "100%", height: "100%", position: "relative" }}
@@ -165,11 +200,30 @@ export default function YearBarChart({
           }}
         />
       )}
+      {cutoffAt != null && (
+        <>
+          {/* The outdated side of the axis, faintly shaded, and its edge */}
+          <div style={{
+            position: "absolute", top: PLOT_TOP, bottom: PLOT_BOTTOM, left: PLOT_LEFT,
+            width: `calc((100% - ${insetX}px) * ${cutoffAt})`,
+            backgroundColor: "rgba(248, 113, 113, 0.06)", pointerEvents: "none",
+          }} />
+          <div style={{
+            position: "absolute", top: PLOT_TOP, bottom: PLOT_BOTTOM,
+            left: `calc(${PLOT_LEFT}px + (100% - ${insetX}px) * ${cutoffAt})`,
+            borderLeft: "1px dashed rgba(248, 113, 113, 0.8)", pointerEvents: "none", zIndex: 1,
+          }}>
+            <span className="absolute -top-3.5 right-1 whitespace-nowrap text-[10px] leading-none text-red-500 dark:text-red-400">
+              ← 10+ yrs
+            </span>
+          </div>
+        </>
+      )}
       <ResponsiveContainer width="100%" height="100%">
         <BarChart
           data={data}
           margin={CHART_MARGIN}
-          barCategoryGap={2}
+          barCategoryGap="12%"
           onClick={handleChartClick}
           onMouseDown={handleChartMouseDown}
           onMouseMove={handleChartMouseMove}
@@ -181,9 +235,9 @@ export default function YearBarChart({
             tick={{ fontSize: 10, fill: "#a1a1aa" }}
             tickLine={false}
             axisLine={{ stroke: "#3f3f46" }}
+            // Level labels on round years, at most ~7 of them
+            ticks={data.filter(d => Number(d.code) % tickStep === 0).map(d => d.code)}
             interval={0}
-            angle={-45}
-            textAnchor="end"
             height={X_AXIS_HEIGHT}
           />
           <YAxis
@@ -193,6 +247,7 @@ export default function YearBarChart({
             axisLine={false}
             width={Y_AXIS_WIDTH}
             allowDecimals={false}
+            tickCount={4}
             domain={yMax != null ? [0, yMax] : undefined}
             tickFormatter={formatTick}
           />
@@ -200,26 +255,55 @@ export default function YearBarChart({
             // Held off during a drag — it otherwise sits on top of the band
             // being dragged out, hiding exactly what the drag is selecting
             active={drag ? false : undefined}
-            content={<ChartTooltip title={(year) => `Assessed ${year}`} />}
+            content={<ChartTooltip
+              title={(year) => `Assessed ${year} · ${yearsAgo(year)}`}
+              value={(item) => {
+                const p = (item as { payload?: { count?: number; outdated?: number; current?: number; label?: string } }).payload;
+                const pct = p?.label?.match(/\((<?\d+%)\)\s*$/)?.[1];
+                const split = cutoff && p?.outdated && p?.current
+                  ? ` (${p.outdated.toLocaleString()} 10+ yrs old)` : "";
+                return `${(p?.count ?? 0).toLocaleString()} species${pct ? ` · ${pct}` : ""}${split}`;
+              }}
+            />}
             cursor={CHART_HOVER_CURSOR}
             wrapperStyle={CHART_TOOLTIP_WRAPPER}
           />
-          <Bar
-            dataKey="count"
-            radius={[3, 3, 0, 0]}
-            minPointSize={2}
-          >
-            {data.map((entry, index) => {
-              const isDimmed = selectedItems.size > 0 && !selectedItems.has(entry.code);
-              return (
-                <Cell
-                  key={`cell-${index}`}
-                  fill={barColor}
-                  opacity={isDimmed ? 0.3 : 1}
-                />
-              );
-            })}
-          </Bar>
+          {(cutoff ? (["outdated", "current"] as const) : (["count"] as const)).map((key, k, keys) => (
+            <Bar
+              key={key}
+              dataKey={key}
+              stackId="year"
+              maxBarSize={28}
+              // Only the top segment of a bar gets the rounded corners
+              shape={(props: unknown) => {
+                const { x, width, fill, opacity, payload } = props as {
+                  x: number; y: number; width: number; height: number; fill: string; opacity: number;
+                  payload: { outdated?: number; current?: number; count: number };
+                };
+                let { y, height } = props as { y: number; height: number };
+                const value = k === 0 && keys.length > 1 ? payload.outdated : k === 1 ? payload.current : payload.count;
+                if (!value) return <g />;
+                // A year with a species or two still shows, at 2px
+                if (height < 2) { y -= 2 - height; height = 2; }
+                const isTop = k === keys.length - 1 || !payload.current;
+                const r = isTop ? Math.min(3, width / 2, height) : 0;
+                return <path fill={fill} opacity={opacity} d={`M${x},${y + height}V${y + r}Q${x},${y} ${x + r},${y}H${x + width - r}Q${x + width},${y} ${x + width},${y + r}V${y + height}Z`} />;
+              }}
+            >
+              {data.map((entry, index) => {
+                const dimYear = selectedItems.size > 0 && !selectedItems.has(entry.code);
+                const dimSeg = selectedItems.size === 0 && outdatedFilter != null && key !== "count"
+                  && (outdatedFilter === "yes") !== (key === "outdated");
+                return (
+                  <Cell
+                    key={`cell-${index}`}
+                    fill={key === "outdated" ? OUTDATED_COLOR : barColor}
+                    opacity={dimYear || dimSeg ? 0.3 : 1}
+                  />
+                );
+              })}
+            </Bar>
+          ))}
         </BarChart>
       </ResponsiveContainer>
     </div>
