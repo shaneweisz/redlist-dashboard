@@ -71,8 +71,9 @@ export function PersonHeader({ person, row }: { person: Person; row: boolean }) 
   const count = summary.roles.find((r) => r.role === role)?.count ?? 0;
   const pct = count > 0 ? (summary.outdated / count) * 100 : null;
   // Other filters (a status, a country…) narrowing the list below their
-  // species: their share needing updating no longer describes what is shown,
-  // so the filters say what is, as a taxon's filtered header does (#825).
+  // species: their counts and share needing updating no longer describe what
+  // is shown, so the filters and where the matches are take their place, as
+  // on a taxon's filtered header (#825).
   const narrowed = !loading && sortedSpecies.length < count;
   // On a taxon's page, their work there: said as a place is.
   const place = !selectedTaxa.has("all") && selectedRow ? selectedRow.name : null;
@@ -81,7 +82,7 @@ export function PersonHeader({ person, row }: { person: Person; row: boolean }) 
 
   // One line: no card (a switch with one option); the line under their
   // name says it instead.
-  const cards = several && !loading && (
+  const cards = several && !loading && !narrowed && (
     <div role="group" aria-label="Credit line"
       className={`flex gap-1 p-1 rounded-xl bg-zinc-100 dark:bg-zinc-800/70 text-sm ${row ? "w-full @[40rem]:w-[26rem] @[52rem]:w-[33rem] shrink-0" : "w-full"}`}>
       {summary.roles.map(({ role: r, count: n }) => {
@@ -124,7 +125,7 @@ export function PersonHeader({ person, row }: { person: Person; row: boolean }) 
             {/* With cards, the selected one says the line and its count; with
                 one line, this says it. */}
             {loading && <div className="mt-1.5 h-4 w-56 rounded bg-zinc-100 dark:bg-zinc-800 animate-pulse" aria-label="Loading" />}
-            {!loading && !several && (
+            {!loading && !several && !narrowed && (
               <div className="text-sm text-zinc-500 dark:text-zinc-400">
                 {ROLE_LABEL[role]} · <span className="tabular-nums">{count.toLocaleString()}</span> species
               </div>
@@ -142,19 +143,23 @@ export function PersonHeader({ person, row }: { person: Person; row: boolean }) 
                 </span>
               </div>
             )}
-            {/* The page's other filters, in its place: what the bar below
-                counts, which the cards' numbers don't. */}
+            {/* The page's other filters, in its place: the list is theirs. */}
             {narrowed && <MatchFilters omitCredits className="flex mt-1.5" />}
           </div>
         </div>
         {cards}
+        {/* Other filters on: the cards' counts are their whole work on the
+            page, not what is listed, so where the matches are takes their
+            place, as it takes the view switch's on a filtered taxon (#825). */}
+        {narrowed && matches && (
+          <TaxaMatches parts={matches.parts} total={matches.total} of={null}
+            className={row ? "w-full @[40rem]:w-[26rem] @[52rem]:w-[33rem] shrink-0" : "w-full"} />
+        )}
       </div>
-      {/* Their count is said above: with no other filter, the bar says only where. */}
-      {matches && (
+      {/* Only them: their count is on the selected card, so this says only where. */}
+      {!narrowed && matches && (
         <TaxaMatches parts={matches.parts} total={matches.total} of={null}
-          heading={matches.total === count
-            ? (matches.parts.length > 1 ? `In ${matches.parts.length} taxa` : `All in ${matches.parts[0].name}`)
-            : undefined} />
+          heading={matches.parts.length > 1 ? `In ${matches.parts.length} taxa` : `All in ${matches.parts[0].name}`} />
       )}
     </div>
   );
