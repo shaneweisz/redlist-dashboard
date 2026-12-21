@@ -219,7 +219,7 @@ interface WorldMapProps {
   // Called with the hovered country's code on mouseenter, and null on
   // mouseleave, only while selectOnHover is true.
   onCountryHover?: (countryCode: string | null) => void;
-  /** Which GBIF records the "# GBIF Obs" layer counts (src/lib/gbif-records.ts). */
+  /** Which GBIF records the "GBIF records" layer counts (src/lib/gbif-records.ts). */
   gbifRecordMode?: GbifRecordMode;
   /** A small locator beside the Country view's table once a country is
    *  picked: only the title and search in the header, no Map/List switch,
@@ -248,7 +248,7 @@ const ZOOM_EVENT_FILTER = (e: Event) => {
 const MIN_ZOOM = 1.0;
 const MAX_ZOOM = 8.0;
 
-function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomputedStats, precomputedStatsTotal, selectedTaxa, speciesLabel = "# Assessed", titleInfo, onRegionsChange, endemicsOnly = false, onEndemicsToggle, footer, showGbifToggle = true, showOutdatedMode = true, showColorModeDropdown = true, mapViewMode, onMapViewModeChange, mapSortKey, mapSortDirection, onMapSortChange, selectOnHover = false, onCountryHover, gbifRecordMode = DEFAULT_GBIF_RECORD_MODE, compact = false, onCompactToggle, hideStats = false, preferOcean = false }: WorldMapProps) {
+function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomputedStats, precomputedStatsTotal, selectedTaxa, speciesLabel = "Assessed", titleInfo, onRegionsChange, endemicsOnly = false, onEndemicsToggle, footer, showGbifToggle = true, showOutdatedMode = true, showColorModeDropdown = true, mapViewMode, onMapViewModeChange, mapSortKey, mapSortDirection, onMapSortChange, selectOnHover = false, onCountryHover, gbifRecordMode = DEFAULT_GBIF_RECORD_MODE, compact = false, onCompactToggle, hideStats = false, preferOcean = false }: WorldMapProps) {
   const [hoveredCountry, setHoveredCountry] = useState<string | null>(null);
   const [hoveredCountryCode, setHoveredCountryCode] = useState<string | null>(null);
   const [speciesStats, setSpeciesStats] = useState<CountryStats>(precomputedStats || {});
@@ -680,8 +680,8 @@ function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomput
               className={CHART_SELECT_CLASS}
             >
               <option value="species">{speciesLabel}</option>
-              {showOutdatedMode && <option value="outdated">% Needs Updating</option>}
-              {showGbifToggle && !ocean && <option value="occurrences"># GBIF Obs</option>}
+              {showOutdatedMode && <option value="outdated">% needs updating</option>}
+              {showGbifToggle && !ocean && <option value="occurrences">GBIF records</option>}
             </select>
           )}
           {onEndemicsToggle && !ocean && !compact && (
@@ -786,13 +786,13 @@ function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomput
               {showOutdatedMode && hoveredSpeciesStats && hoveredSpeciesStats.species > 0 && (
                 <>
                   <div className="flex justify-between gap-4 text-xs">
-                    <span className="text-zinc-500"># Needs Updating</span>
+                    <span className="text-zinc-500">Needs updating</span>
                     <span className="font-medium text-zinc-700 dark:text-zinc-300 tabular-nums">
                       {formatNumber(hoveredSpeciesStats.outdated || 0)}
                     </span>
                   </div>
                   <div className="flex justify-between gap-4 text-xs">
-                    <span className="text-zinc-500">% Needs Updating</span>
+                    <span className="text-zinc-500">% needs updating</span>
                     <span className="font-medium text-zinc-700 dark:text-zinc-300 tabular-nums">
                       {(((hoveredSpeciesStats.outdated || 0) / hoveredSpeciesStats.species) * 100).toFixed(1)}%
                     </span>
@@ -801,7 +801,7 @@ function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomput
               )}
               {showGbifToggle && !ocean && (
               <div className="flex justify-between gap-4 text-xs">
-                <span className="text-zinc-500"># GBIF Obs</span>
+                <span className="text-zinc-500">GBIF records</span>
                 {occurrenceLoading ? (
                   <span className="text-zinc-400 tabular-nums">...</span>
                 ) : hoveredOccurrenceStats ? (

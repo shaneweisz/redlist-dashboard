@@ -326,7 +326,7 @@ export const getAssessedBarColor = (percent: number) =>
 export const getOutdatedBarColor = (percent: number) =>
   percent < 20 ? "#22c55e" : percent <= 50 ? "#f97316" : "#ef4444";
 
-// Info icon for the "# Needs Updating" header. This column's counts come from the
+// Info icon for the "Needs updating" header. This column's counts come from the
 // static data/taxa-summary.json build artifact (see README § Data Sync
 // Pipeline), computed as of the last data sync — not live, unlike the rest
 // of the dashboard — so the tooltip states that sync date directly rather
@@ -343,7 +343,7 @@ function OutdatedInfoIcon() {
   }, []);
   const dateFormat = { day: "numeric", month: "short", year: "numeric" } as const;
   return (
-    <span className="relative group normal-case font-normal">
+    <span className="relative group normal-case font-normal inline-flex align-middle">
       <FaInfoCircle size={11} className="text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300" />
       {/* Opens downward, right-aligned to the icon — opening sideways either blocks
           the neighboring column header (left) or clips against the viewport edge
@@ -378,20 +378,20 @@ const stickyClasses = "sticky left-0 z-10";
 const cellPad = "px-2 sm:px-3 py-2 md:px-4 md:py-2.5";
 const colDivider = "border-l border-zinc-200 dark:border-zinc-700";
 const numericTdNoDividerClasses = `${cellPad} text-right whitespace-nowrap w-0`;
-const numericThNoDividerClasses = `${cellPad} text-right text-sm font-bold text-zinc-600 dark:text-zinc-300 whitespace-nowrap w-0`;
+const numericThNoDividerClasses = `${cellPad} text-right text-sm font-semibold text-zinc-700 dark:text-zinc-200 whitespace-nowrap w-0`;
 const numericTdClasses = `${numericTdNoDividerClasses} ${colDivider}`;
 const numericThClasses = `${numericThNoDividerClasses} ${colDivider}`;
 const flexTdClasses = `${cellPad} ${colDivider} whitespace-nowrap w-0`;
-const flexThClasses = `${cellPad} ${colDivider} text-left text-sm font-bold text-zinc-600 dark:text-zinc-300 whitespace-nowrap w-0`;
+const flexThClasses = `${cellPad} ${colDivider} text-left text-sm font-semibold text-zinc-700 dark:text-zinc-200 whitespace-nowrap w-0`;
 // Bar-column headers (Assessed / Outdated / Unassessed / Not Evaluated) are allowed
 // to wrap: their cells already carry a bar min-width, so a long single-line header
 // (e.g. "# Needs Updating (10+ yrs old)") would otherwise force the column wider than
 // it needs to be and push the table into horizontal overflow.
-const centeredThClasses = `${cellPad} ${colDivider} text-center text-sm font-bold text-zinc-600 dark:text-zinc-300 w-0`;
+const centeredThClasses = `${cellPad} ${colDivider} text-center text-sm font-semibold text-zinc-700 dark:text-zinc-200 w-0`;
 // "# Described Species" is the widest single-line header after the taxon name
 // column; letting it wrap (like the bar-column headers above) keeps the column
 // from being wider than its numeric content actually needs.
-const numericThWrapClasses = `${cellPad} text-right text-sm font-bold text-zinc-600 dark:text-zinc-300 w-0 max-w-[110px]`;
+const numericThWrapClasses = `${cellPad} text-right text-sm font-semibold text-zinc-700 dark:text-zinc-200 w-0 max-w-[110px]`;
 
 // Toggleable column IDs (Taxon is always visible)
 type ColumnId = "described" | "colDescribed" | "assessed" | "outdated" | "breakdown" | "gbifUnassessed" | "colNe" | "totalGbifObs";
@@ -408,14 +408,14 @@ const SCOPE_HIDDEN_COLUMNS: ColumnId[] = [
 ];
 
 const COLUMN_LABELS: Record<ColumnId, string> = {
-  described: "# Described Species",
-  colDescribed: "# Described Species (CoL)",
-  assessed: "# Red List Assessed",
-  outdated: "# Needs Updating (10+ yrs old)",
-  breakdown: "Conservation Status Breakdown",
-  gbifUnassessed: "# Unassessed, 1+ GBIF Obs",
-  colNe: "# Not Evaluated",
-  totalGbifObs: "Total Obs",
+  described: "Described",
+  colDescribed: "Described (CoL)",
+  assessed: "Assessed",
+  outdated: "Needs updating (10+ years old)",
+  breakdown: "Conservation status breakdown",
+  gbifUnassessed: "Not Evaluated, with GBIF records",
+  colNe: "Not Evaluated",
+  totalGbifObs: "GBIF records",
 };
 
 // Hidden by default; the cog menu turns any of them on. "# Described (CoL)" stays
@@ -1911,7 +1911,7 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
   const renderHead = () => (
     <thead>
       <tr className="bg-zinc-50 dark:bg-zinc-800 border-b border-zinc-200 dark:border-zinc-700">
-        <th className={`${stickyClasses} bg-zinc-50 dark:bg-zinc-800 ${taxonCellPad} ${flatMode ? "text-left" : "text-center"} text-sm font-bold text-zinc-600 dark:text-zinc-300 whitespace-nowrap w-0 ${flatMode ? "max-w-[160px] sm:max-w-[240px] lg:max-w-[300px]" : ""}`}>
+        <th className={`${stickyClasses} bg-zinc-50 dark:bg-zinc-800 ${taxonCellPad} ${flatMode ? "text-left" : "text-center"} text-sm font-semibold text-zinc-700 dark:text-zinc-200 whitespace-nowrap w-0 ${flatMode ? "max-w-[160px] sm:max-w-[240px] lg:max-w-[300px]" : ""}`}>
           {/* With the groups' filter, a phone's narrow column takes it on a line of its own. */}
           <div className={`flex items-center gap-1.5 ${sscMode ? "max-sm:flex-wrap" : ""} ${flatMode ? "justify-start" : "justify-center"}`}>
             {sscMode ? "Specialist Group" : "Taxon"}
@@ -1957,14 +1957,14 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
         {isVisible("described") && (
           <th className={flatMode ? numericThWrapClasses : numericThNoDividerClasses}>
             <span className="inline-flex items-center gap-1">
-              # Described Species
+              Described
               <DescribedSourceInfoIcon describedSource={describedSource} setDescribedSource={setDescribedSource}
                 onViewTable1a={!layoutMode && !fullTable && selectedTaxa.size === 0 ? () => onLayoutModeChange("table1a") : undefined} />
             </span>
           </th>
         )}
         {isVisible("colDescribed") && (
-          <th className={numericThClasses}># Described Species (CoL)</th>
+          <th className={numericThClasses}>{COLUMN_LABELS.colDescribed}</th>
         )}
         {isVisible("assessed") && (
           <th data-col="assessed" className={scopeStyleColumns && !realmBars ? `${wideOutdated ? centeredThClasses.replace(" w-0", " w-1/2") : centeredThClasses} whitespace-nowrap ${compactOutdated ? "lg:whitespace-normal" : ""} min-w-[80px]` : centeredThClasses}>
@@ -1973,39 +1973,41 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
                 wider than its box. On a phone the table scrolls anyway. */}
             {realmBars ? (
               <span className="inline-flex items-center gap-1">
-                # Red List Assessed
+                Assessed
                 <HoverNote note={placeBars ? PLACE_PERCENT_NOTE : REALM_PERCENT_NOTE}>
                   <FaInfoCircle size={11} className="text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300" />
                 </HoverNote>
               </span>
-            ) : "# Red List Assessed"}
+            ) : "Assessed"}
           </th>
         )}
         {isVisible("outdated") && (
           <th className={compactOutdated ? numericThNoDividerClasses : wideOutdated ? centeredThClasses.replace(" w-0", " w-1/2") : centeredThClasses}>
-            {/* The scope views used to shorten this to "# Needs Updating": the
-                full qualifier + info icon wouldn't fit on one non-wrapping line
-                in Country View's half-width column. Merging the old separate
-                "% Needs Updating" column into this one gave that width back, so
-                both scope views now carry the same header as the plain table —
-                a column that means the same thing shouldn't be named two ways
-                depending on which view you reached it from. */}
-            <span className="inline-flex items-center gap-1"># Needs Updating (10+ yrs old) <OutdatedInfoIcon /></span>
+            {/* Every view carries the same header: a column that means the same
+                thing shouldn't be named two ways depending on which view you
+                reached it from. The qualifier is lighter than the label, so the
+                column still reads as "Needs updating", and where the column is
+                narrow (Country View beside the map) it drops to its own line
+                rather than being shortened. */}
+            <span>
+              Needs updating{" "}
+              <span className="whitespace-nowrap font-normal text-zinc-500 dark:text-zinc-400">(10+ years old) <OutdatedInfoIcon /></span>
+            </span>
           </th>
         )}
 
         {isVisible("gbifUnassessed") && (
-          <th className={centeredThClasses}># Unassessed, 1+ GBIF Obs</th>
+          <th className={centeredThClasses}>{COLUMN_LABELS.gbifUnassessed}</th>
         )}
         {isVisible("colNe") && (
-          <th className={centeredThClasses}># Not Evaluated</th>
+          <th className={centeredThClasses}>{COLUMN_LABELS.colNe}</th>
         )}
         {isVisible("totalGbifObs") && (
-          <th className={numericThClasses}>Total Obs</th>
+          <th className={numericThClasses}>{COLUMN_LABELS.totalGbifObs}</th>
         )}
         {isVisible("breakdown") && (
           <th className={flexThClasses}>
-            <span className="uppercase">Conservation Status Breakdown</span>
+            <span>{COLUMN_LABELS.breakdown}</span>
             <div className="flex items-center gap-1.5 mt-1 font-normal normal-case">
               {BAR_CATEGORIES.map((cat) => (
                 <span key={cat} className="inline-flex items-center gap-0.5">
