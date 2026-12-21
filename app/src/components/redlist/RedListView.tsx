@@ -7,6 +7,7 @@ import { DashboardContext } from "@/components/dashboard/DashboardContext";
 import { DashboardTaxaSummary } from "@/components/dashboard/DashboardTaxaSummary";
 import { PanesLayout } from "@/components/dashboard/panes/PanesLayout";
 import { PanesBar } from "@/components/dashboard/panes/PanesBar";
+import { ScopePicker } from "@/components/dashboard/ScopePicker";
 import { GroupBy } from "@/components/dashboard/GroupBy";
 import { SpeciesSearchBar } from "@/components/SpeciesSearchBar";
 import { useBrand } from "@/components/BrandProvider";
@@ -21,10 +22,9 @@ function ExampleLink({ href, children }: { href: string; children: React.ReactNo
     </a>
   );
 }
-// Each example shows a filter worth knowing exists: assessment text (first:
-// the richest list, and the feature least likely to be found unaided), a
-// country's endemics, Data Deficient sorted by new GBIF records. Short enough
-// that the first two share a row beside the scope picker.
+// Each example shows a filter worth knowing exists: Data Deficient sorted by
+// new GBIF records (the sort shows in the list it opens; the chip leaves it
+// out so all three fit a row), assessment text, a country's endemics.
 const CHYTRID_AMPHIBIANS_HREF = "/?taxa=amphibians&categories=CR,EN,VU&text=chytrid";
 const DD_TURTLES_HREF = "/?taxa=reptiles~testudines&categories=DD&outdated=yes&sort=newGbif";
 const MADAGASCAR_ENDEMICS_HREF = "/?view=new-assessments&origin=country&taxa=flowering_plants&countries=MG&endemics=1";
@@ -42,7 +42,7 @@ interface RedListViewProps {
 export default function RedListView(props: RedListViewProps = {}) {
   const dashboard = useDashboardState(props);
   const brand = useBrand();
-  const { countryScope, error, isNewAssessments, layoutMode, panesActive } = dashboard;
+  const { assessmentScope, countryScope, error, isNewAssessments, layoutMode, panesActive } = dashboard;
 
   // A taxon's charts and species are the panes (see panesActive); what is
   // left for this page is the way into one: the summary tables, and the
@@ -57,20 +57,20 @@ export default function RedListView(props: RedListViewProps = {}) {
   }
   // Ready-made views: what the site finds, shown rather than described. They
   // set filters (they don't search), so they sit under the table whose views
-  // they open, on the scope picker's row: the table comes first for those
-  // who know the site, and the examples are there once a newcomer has read
-  // it. They wrap beside the picker on a desktop, each row starting at the
-  // same edge (not back under the label); on a phone they stack under the
-  // label, their text wrapping if it must. The label ("Filters to try") is
-  // set in Group by's and the picker's type, so the page's labels read as
-  // one set.
+  // they open: the table comes first for those who know the site, and the
+  // examples are there once a newcomer has read it. One row on a desktop,
+  // wrapping when narrower, each row starting at the same edge (not back
+  // under the label); on a phone they
+  // stack under the label, their text wrapping if it must. The label
+  // ("Filters to try": says they set filters, so a newcomer learns there are
+  // filters to set) is in Group by's type, so the page's labels read as one set.
   const examples = (
     <div data-example-chips className="flex max-sm:flex-col items-start gap-x-2 gap-y-1.5 min-w-0">
       <span className="shrink-0 text-sm leading-[26px] text-zinc-500 dark:text-zinc-400 whitespace-nowrap">Filters to try</span>
       <div className="min-w-0 flex flex-wrap gap-1.5 text-xs [&>*]:max-w-full">
+        <ExampleLink href={DD_TURTLES_HREF}>Data Deficient turtles, assessed 10+ years ago</ExampleLink>
         <ExampleLink href={CHYTRID_AMPHIBIANS_HREF}>Threatened amphibians, &ldquo;chytrid&rdquo; in assessment</ExampleLink>
         <ExampleLink href={MADAGASCAR_ENDEMICS_HREF}>Madagascar&apos;s endemic plants, not yet assessed</ExampleLink>
-        <ExampleLink href={DD_TURTLES_HREF}>Data Deficient turtles, assessed 10+ years ago, new GBIF records</ExampleLink>
       </div>
     </div>
   );
@@ -83,8 +83,10 @@ export default function RedListView(props: RedListViewProps = {}) {
         breadcrumb); it is the page's heading, read out but not shown on a
         phone, where the bar has no room for it (it is a caption in the page there). The search is in the page
         below rather than the bar: on this page it is a way in, not a shortcut. */}
-    <PanesBar sticky search={false} nav={brand.subtitle ? (
-      <h1 className="max-sm:sr-only flex items-center gap-3 min-w-0 text-sm text-zinc-500 dark:text-zinc-400">
+    {/* The scope (global or a region's assessments) is a setting of the
+        whole page, rarely changed, so it is an icon in the bar (ScopePicker). */}
+    <PanesBar sticky search={false} tools={<ScopePicker />} nav={brand.subtitle ? (
+      <h1 className="max-sm:sr-only flex items-center gap-3 min-w-0 text-sm font-medium text-zinc-700 dark:text-zinc-200">
         <span aria-hidden className="text-zinc-300 dark:text-zinc-600">|</span>
         <span className="truncate">{brand.subtitle}</span>
       </h1>
@@ -94,7 +96,7 @@ export default function RedListView(props: RedListViewProps = {}) {
         above the search: the one line that says what the site is. Not read
         out a second time (the bar's h1 already is). */}
     {brand.subtitle && (
-      <p aria-hidden data-tagline-caption className="sm:hidden mb-4 text-sm leading-snug text-zinc-600 dark:text-zinc-300">{brand.subtitle}</p>
+      <p aria-hidden data-tagline-caption className="sm:hidden mb-4 text-sm font-medium leading-snug text-zinc-700 dark:text-zinc-200">{brand.subtitle}</p>
     )}
     {/* The two ways in, on one line above the summary, as a toolbar has
         them: the search first, as wide as the bar's (PanesBar), then the
@@ -113,8 +115,10 @@ export default function RedListView(props: RedListViewProps = {}) {
           the full taxa table, which should keep sizing to its own content. */}
       <div className={layoutMode === "country" && !countryScope ? "flex-1 min-h-0 flex flex-col" : undefined}>
       {/* Only on the Taxa landing: the examples are filters on taxa, and the
-          other groupings' rows (countries, realms, groups) are not where they lead. */}
-      <DashboardTaxaSummary footerStart={layoutMode === null ? examples : undefined} />
+          other groupings' rows (countries, realms, groups) are not where they
+          lead. And only under the Global scope: they open global assessments,
+          so from a region's they would quietly switch the scope back. */}
+      <DashboardTaxaSummary footerStart={layoutMode === null && !assessmentScope ? examples : undefined} />
       </div>
       {/* Error state */}
       {error && (
