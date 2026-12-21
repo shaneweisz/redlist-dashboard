@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback } from "react";
 import { dashboardHref, parseParams, type ViewMode } from "../hooks/useFilterParams";
-import { taxaSelectionForToken } from "../lib/filter-params";
+import { taxaSelectionForNode, taxaSelectionForToken } from "../lib/filter-params";
 import { CATEGORY_COLORS } from "../config/taxa";
 import { findNode, getViewRootForNode } from "../lib/taxonomy-utils";
 import { search } from "../lib/search-shards/client";
@@ -10,6 +10,7 @@ import { openDashboard } from "../lib/dashboard/go-home";
 import { speciesHref } from "../lib/dashboard/species-href";
 import { suggestCountries } from "../lib/countries";
 import { ROLE_LABEL, type PersonSuggestion } from "../lib/people-search";
+import { suggestSpecialistGroups } from "../lib/specialist-group-search";
 import type { CreditAxis } from "../lib/species-filters";
 import { collapseTaxaToTokens } from "../lib/taxonomy-utils";
 import { taxaTokenLabel } from "../lib/taxa-token-label";
@@ -89,6 +90,7 @@ const SPECIES_WITH_OTHERS = 5;
 // and the arrow keys run over all of them as one list.
 type Item =
   | { kind: "taxon"; t: TaxonSuggestion }
+  | { kind: "group"; id: string; name: string }
   | { kind: "country"; code: string; name: string }
   | { kind: "species"; r: SearchResult }
   | { kind: "person"; p: PersonSuggestion }
@@ -97,6 +99,7 @@ type Item =
 const GROUP_LABEL: Record<Item["kind"], string | null> = {
   country: "Countries",
   taxon: "Taxa",
+  group: "Specialist Groups",
   species: "Species",
   person: "People",
   text: null,
@@ -105,6 +108,16 @@ const GROUP_LABEL: Record<Item["kind"], string | null> = {
 // People suggestions by query, for the life of the page: retyping a name, or
 // backspacing over one, asks again for nothing.
 const peopleCache = new Map<string, PersonSuggestion[]>();
+
+// The server builds its people index on the first question it's asked, a few
+// seconds on a cold server. Asked once the box is focused, it is usually built
+// by the time a name has been typed.
+let peopleWarmed = false;
+function warmPeople(): void {
+  if (peopleWarmed) return;
+  peopleWarmed = true;
+  fetch("/api/people?warm=1").catch(() => { peopleWarmed = false; });
+}
 
 /**
  * The taxon the dashboard is showing, which the country and assessment-text
@@ -143,12 +156,14 @@ export function SpeciesSearchBar() {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchResult[]>([]);
   const [taxaResults, setTaxaResults] = useState<TaxonSuggestion[]>([]);
-  const [people, setPeople] = useState<PersonSuggestion[]>([]);
+  // People, with the query they answer: until that is the query in the box,
+  // the slot shows the last answer (usually the same people, a letter ago), or
+  // "Searching people…" when there is none, so rows never pop in below the rest.
+  const [people, setPeople] = useState<{ q: string; list: PersonSuggestion[] }>({ q: "", list: [] });
   const [isOpen, setIsOpen] = useState(false);
   const [focused, setFocused] = useState(false);
   const [highlightIndex, setHighlightIndex] = useState(0);
   const [loading, setLoading] = useState(false);
-  const [peopleLoading, setPeopleLoading] = useState(false);
   // Read when the dropdown opens, so the labels name the taxon on screen.
   const [scope, setScope] = useState<ReturnType<typeof currentScope>>(null);
 
@@ -159,13 +174,17 @@ export function SpeciesSearchBar() {
 
   const trimmed = query.trim();
   const countries = trimmed.length >= 2 ? suggestCountries(trimmed) : [];
-  const shownPeople = trimmed.length >= 2 ? people : [];
-  const others = taxaResults.length + countries.length + shownPeople.length;
+  const peopleQuery = trimmed.toLowerCase();
+  const shownPeople = trimmed.length >= 2 ? people.list : [];
+  const peoplePending = trimmed.length >= 2 && people.q !== peopleQuery;
+  const groups = trimmed.length >= 2 ? suggestSpecialistGroups(trimmed) : [];
+  const others = taxaResults.length + countries.length + groups.length + shownPeople.length;
   const shownSpecies = others > 0 ? results.slice(0, SPECIES_WITH_OTHERS) : results;
   // Countries first: "Madagascar" is the country far more often than a species named for it.
   const items: Item[] = [
     ...countries.map((c): Item => ({ kind: "country", ...c })),
     ...taxaResults.map((t): Item => ({ kind: "taxon", t })),
+    ...groups.map((g): Item => ({ kind: "group", ...g })),
     ...shownSpecies.map((r): Item => ({ kind: "species", r })),
     ...shownPeople.map((p): Item => ({ kind: "person", p })),
     ...(trimmed.length >= 2 ? [{ kind: "text", q: trimmed } as Item] : []),
@@ -237,25 +256,21 @@ export function SpeciesSearchBar() {
       const cached = peopleCache.get(q);
       if (cached) {
         peopleAbortRef.current?.abort(); // an earlier query's request, still out
-        setPeople(cached);
-        setPeopleLoading(false);
+        setPeople({ q, list: cached });
         return;
       }
       peopleAbortRef.current?.abort();
       const controller = new AbortController();
       peopleAbortRef.current = controller;
-      setPeopleLoading(true);
       try {
         const res = await fetch(`/api/people?q=${encodeURIComponent(q)}`, { signal: controller.signal });
         const data = res.ok ? ((await res.json()) as { people: PersonSuggestion[] }) : { people: [] };
         if (controller.signal.aborted) return;
         if (res.ok) peopleCache.set(q, data.people);
-        setPeople(data.people);
+        setPeople({ q, list: data.people });
       } catch (e) {
         if (e instanceof DOMException && e.name === "AbortError") return;
-        setPeople([]);
-      } finally {
-        if (!controller.signal.aborted) setPeopleLoading(false);
+        setPeople({ q, list: [] });
       }
     }, 150);
     return () => {
@@ -272,7 +287,7 @@ export function SpeciesSearchBar() {
   // searches" list with prefixes of successful ones. 1.2s idle is roughly the
   // point where someone has stopped typing and is looking at an empty dropdown.
   useEffect(() => {
-    if (loading || peopleLoading || query.trim().length < 2) return;
+    if (loading || peoplePending || query.trim().length < 2) return;
     if (found > 0) return;
     if (reportedNoResultsRef.current === query) return;
 
@@ -281,7 +296,7 @@ export function SpeciesSearchBar() {
       captureSearchNoResults(query);
     }, 1200);
     return () => clearTimeout(timeout);
-  }, [query, loading, peopleLoading, found]);
+  }, [query, loading, peoplePending, found]);
 
   // "/" focuses the search from anywhere on the page, as on GitHub and most
   // sites with one main search, unless a field already has the keys.
@@ -313,7 +328,7 @@ export function SpeciesSearchBar() {
     setQuery("");
     setResults([]);
     setTaxaResults([]);
-    setPeople([]);
+    setPeople({ q: "", list: [] });
     setIsOpen(false);
     setFocused(false);
     inputRef.current?.blur();
@@ -363,6 +378,11 @@ export function SpeciesSearchBar() {
         }));
         break;
       }
+      case "group":
+        // As a taxon: the group's page, in the current view.
+        captureSearchResultSelected({ query: q, resultName: item.id, resultType: "specialist_group", resultCategory: null, rank });
+        openDashboard(dashboardHref({ viewMode: currentView(), ...taxaSelectionForNode(item.id) }));
+        break;
       case "country":
         // The current view, as for a taxon: First Assessments shows the country's
         // species awaiting one.
@@ -446,6 +466,16 @@ export function SpeciesSearchBar() {
           </button>
         );
       }
+      case "group":
+        return (
+          <button key={`group-${item.id}`} onClick={() => select(item)} onMouseEnter={hover} className={rowClass(i)}>
+            <svg className="h-4 w-4 shrink-0 text-zinc-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.36-1.86M17 20H7m10 0v-2c0-.66-.13-1.28-.36-1.86M7 20H2v-2a3 3 0 015.36-1.86M7 20v-2c0-.66.13-1.28.36-1.86m0 0a5 5 0 019.28 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
+            </svg>
+            <span className="flex-1 min-w-0 font-medium text-zinc-900 dark:text-zinc-100">{item.name}</span>
+            <span className="shrink-0 text-xs font-medium uppercase tracking-wide text-zinc-400 dark:text-zinc-500">SSC</span>
+          </button>
+        );
       case "country":
         return (
           <button key={`country-${item.code}`} onClick={() => select(item)} onMouseEnter={hover} className={rowClass(i)}>
@@ -555,6 +585,7 @@ export function SpeciesSearchBar() {
           onChange={(e) => setQuery(e.target.value)}
           onFocus={() => {
             setFocused(true);
+            warmPeople();
             if (query.length >= 2) setIsOpen(true);
           }}
           // Tabbing away closes the hints; a hint's own click keeps the focus (see HINTS' buttons).
@@ -577,7 +608,7 @@ export function SpeciesSearchBar() {
               setQuery("");
               setResults([]);
               setTaxaResults([]);
-              setPeople([]);
+              setPeople({ q: "", list: [] });
               setIsOpen(false);
               inputRef.current?.focus();
             }}
@@ -626,7 +657,17 @@ export function SpeciesSearchBar() {
                 {first && heading && (
                   <div className="px-3 pt-2 pb-0.5 text-[11px] font-medium uppercase tracking-wide text-zinc-400 dark:text-zinc-500">{heading}</div>
                 )}
-                {item.kind === "text" && found === 0 && !loading && !peopleLoading && (
+                {/* People still on their way, with none to show yet: their slot, held. */}
+                {item.kind === "text" && peoplePending && shownPeople.length === 0 && (
+                  <div aria-live="polite">
+                    <div className="px-3 pt-2 pb-0.5 text-[11px] font-medium uppercase tracking-wide text-zinc-400 dark:text-zinc-500">People</div>
+                    <div className="px-3 py-2 text-sm flex items-center gap-2 text-zinc-400 dark:text-zinc-500">
+                      <span className="h-3.5 w-3.5 shrink-0 rounded-full animate-spin border-2 border-zinc-300 dark:border-zinc-600" style={{ borderTopColor: "transparent" }} />
+                      Searching people…
+                    </div>
+                  </div>
+                )}
+                {item.kind === "text" && found === 0 && !loading && !peoplePending && (
                   <div className="px-3 py-2 text-sm text-zinc-500 dark:text-zinc-400">No species, taxa, countries or people match</div>
                 )}
                 {renderItem(item, i)}

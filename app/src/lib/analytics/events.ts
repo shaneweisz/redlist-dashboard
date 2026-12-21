@@ -176,12 +176,13 @@ export function captureSearchResultSelected(params: {
   query: string;
   resultName: string;
   /**
-   * "species" picks one species; "taxon" browses a whole group; "country" lists
+   * "species" picks one species; "taxon" browses a whole group, and
+   * "specialist_group" an SSC Specialist Group's species; "country" lists
    * a country's species; "person" a credited person's (resultCategory: which
    * credit line); "text" searches assessment text. The last two are recorded
    * without the query or the name.
    */
-  resultType: "species" | "taxon" | "country" | "person" | "text";
+  resultType: "species" | "taxon" | "specialist_group" | "country" | "person" | "text";
   resultCategory: string | null;
   rank: number;
 }): void {
