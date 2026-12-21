@@ -22,10 +22,11 @@ function ExampleLink({ href, children }: { href: string; children: React.ReactNo
   );
 }
 // Each example shows a filter worth knowing exists: Data Deficient sorted by
-// new GBIF records, a country's endemics, a realm, assessment text.
+// new GBIF records, a country's endemics, a realm (opened on the triage
+// scatter, the list's other view), assessment text.
 const CHYTRID_AMPHIBIANS_HREF = "/?taxa=amphibians&outdated=yes&text=chytrid";
 const DD_TURTLES_HREF = "/?taxa=reptiles~testudines&categories=DD&outdated=yes&sort=newGbif";
-const FRESHWATER_FISHES_HREF = "/?origin=realm&taxa=fishes&systems=Freshwater&outdated=yes&categories=CR,EN,VU";
+const FRESHWATER_FISH_HREF = "/?origin=realm&taxa=fishes&systems=Freshwater&outdated=yes&categories=CR,EN,VU&display=scatter";
 const MADAGASCAR_ENDEMICS_HREF = "/?view=new-assessments&origin=country&taxa=flowering_plants&countries=MG&endemics=1";
 
 interface RedListViewProps {
@@ -83,7 +84,7 @@ export default function RedListView(props: RedListViewProps = {}) {
       <span className="mr-0.5 text-zinc-500 dark:text-zinc-400">Try:</span>
       <ExampleLink href={DD_TURTLES_HREF}>Data Deficient turtles, new GBIF data</ExampleLink>
       <ExampleLink href={MADAGASCAR_ENDEMICS_HREF}>Madagascar endemic plants, unassessed</ExampleLink>
-      <ExampleLink href={FRESHWATER_FISHES_HREF}>Threatened freshwater fishes, 10+ yrs old</ExampleLink>
+      <ExampleLink href={FRESHWATER_FISH_HREF}>Threatened freshwater fish, 10+ yrs old</ExampleLink>
       <ExampleLink href={CHYTRID_AMPHIBIANS_HREF}>Amphibians with chytrid, 10+ yrs old</ExampleLink>
     </div>
     {/* The two ways in, on one line above the summary, as a toolbar has

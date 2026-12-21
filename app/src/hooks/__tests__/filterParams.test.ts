@@ -1412,6 +1412,7 @@ const SCHEMA_SAMPLES: { [K in keyof FilterState]: Partial<FilterState> & Pick<Fi
   sortField2: { sortField2: "totalGbif" },
   sortDirection2: { sortField2: "totalGbif", sortDirection2: "asc" },
   mapViewMode: { mapViewMode: "list" },
+  speciesView: { speciesView: "scatter" },
   gbifRecordMode: { gbifRecordMode: "georeferenced" },
   gbifChartKey: { gbifChartKey: "pctNew.all" },
   literatureChartKey: { literatureChartKey: "new.bhl" },

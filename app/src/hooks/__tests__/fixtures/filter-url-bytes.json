@@ -549,6 +549,19 @@
    },
    "rebuilt": "?mapview=list&mapsort=name&mapdir=asc"
   },
+  "?taxa=fishes&display=scatter": {
+   "state": {
+    "taxa": [
+     "fishes"
+    ],
+    "speciesView": "scatter"
+   },
+   "rebuilt": "?taxa=fishes&display=scatter"
+  },
+  "?display=table": {
+   "state": {},
+   "rebuilt": ""
+  },
   "?mapsort=species&mapdir=desc": {
    "state": {},
    "rebuilt": ""
