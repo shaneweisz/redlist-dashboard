@@ -24,8 +24,8 @@ function ExampleLink({ href, children }: { href: string; children: React.ReactNo
 }
 // Each example shows a filter worth knowing exists: assessment text (first:
 // the richest list, and the feature least likely to be found unaided), a
-// country's endemics, Data Deficient sorted by new GBIF records (the data
-// this site adds to the Red List's own).
+// country's endemics, Data Deficient sorted by new GBIF records (the sort
+// shows in the list it opens; the chip leaves it out so all three fit a row).
 const CHYTRID_AMPHIBIANS_HREF = "/?taxa=amphibians&categories=CR,EN,VU&text=chytrid";
 const DD_TURTLES_HREF = "/?taxa=reptiles~testudines&categories=DD&outdated=yes&sort=newGbif";
 const MADAGASCAR_ENDEMICS_HREF = "/?view=new-assessments&origin=country&taxa=flowering_plants&countries=MG&endemics=1";
@@ -59,8 +59,9 @@ export default function RedListView(props: RedListViewProps = {}) {
   // Ready-made views: what the site finds, shown rather than described. They
   // set filters (they don't search), so they sit under the table whose views
   // they open: the table comes first for those who know the site, and the
-  // examples are there once a newcomer has read it. They wrap, each row
-  // starting at the same edge (not back under the label); on a phone they
+  // examples are there once a newcomer has read it. One row on a desktop,
+  // wrapping when narrower, each row starting at the same edge (not back
+  // under the label); on a phone they
   // stack under the label, their text wrapping if it must. The label
   // ("Filters to try": says they set filters, so a newcomer learns there are
   // filters to set) is in Group by's type, so the page's labels read as one set.
@@ -70,7 +71,7 @@ export default function RedListView(props: RedListViewProps = {}) {
       <div className="min-w-0 flex flex-wrap gap-1.5 text-xs [&>*]:max-w-full">
         <ExampleLink href={CHYTRID_AMPHIBIANS_HREF}>Threatened amphibians, &ldquo;chytrid&rdquo; in assessment</ExampleLink>
         <ExampleLink href={MADAGASCAR_ENDEMICS_HREF}>Madagascar&apos;s endemic plants, not yet assessed</ExampleLink>
-        <ExampleLink href={DD_TURTLES_HREF}>Data Deficient turtles, assessed 10+ years ago, new GBIF records</ExampleLink>
+        <ExampleLink href={DD_TURTLES_HREF}>Data Deficient turtles, assessed 10+ years ago</ExampleLink>
       </div>
     </div>
   );
