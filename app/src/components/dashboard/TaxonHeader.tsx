@@ -276,7 +276,9 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
     ? (selectedRow.name.startsWith(taxonRank.name) ? taxonRank.rank : <>{taxonRank.rank} <i>{taxonRank.name}</i></>)
     : null;
   return (
-    <div className={`bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl flex flex-col gap-2 px-3 py-3 ${matches ? STICKY_HEADER : ""}`}>
+    // Sticks while filtered, unless the Remit is open below it: a header that
+    // tall would cover the charts it is over.
+    <div className={`bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl flex flex-col gap-2 px-3 py-3 ${matches && !remitOpen ? STICKY_HEADER : ""}`}>
     <div className={`flex flex-col gap-3 ${row ? "@[40rem]:flex-row @[40rem]:items-center" : ""}`}>
       <div className="flex items-center gap-3 min-w-0 flex-1">
         {taxonPhoto ? (
@@ -355,7 +357,8 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
       {switcher}
     </div>
     {/* How # Described adds up from the two counts, each table under its count. */}
-    {explainOpen && canExplain && <DescribedExplanation groups={groups} row={row} />}
+    {/* Not while filtered: its "described" line, the way to close it, gives way. */}
+    {explainOpen && canExplain && !matches && <DescribedExplanation groups={groups} row={row} />}
     {remitOpen && remit && <RemitPanel nodeId={selectedRow.id} name={selectedRow.name} breakdown={remit} row={row} />}
     </div>
   );

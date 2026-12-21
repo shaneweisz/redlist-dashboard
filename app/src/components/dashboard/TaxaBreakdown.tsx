@@ -29,8 +29,10 @@ export function taxaMatchesWidth(row: boolean): string {
 
 /** A header showing the filters stays in view while the charts under it
  *  scroll, as the list's chips (which step aside for it) stayed at the top
- *  of the list. Not on a phone's single pane, where the list keeps its own. */
-export const STICKY_HEADER = "lg:sticky lg:top-2 lg:z-[5] lg:shadow-sm";
+ *  of the list. Not on a phone's single pane, where the list keeps its own.
+ *  Over the charts' own floating controls and menus (the map's Map / List
+ *  and zoom, z-10 to z-30), under the pane's corner button (z-40). */
+export const STICKY_HEADER = "lg:sticky lg:top-2 lg:z-[35] lg:shadow-sm";
 
 /**
  * "709 of 180,090 assessed", a bar in the taxa's colours, and each taxon
