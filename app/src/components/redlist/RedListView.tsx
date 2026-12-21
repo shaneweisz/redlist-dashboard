@@ -113,7 +113,9 @@ export default function RedListView(props: RedListViewProps = {}) {
           table beside it, and in every non-country layout this wrapper holds
           the full taxa table, which should keep sizing to its own content. */}
       <div className={layoutMode === "country" && !countryScope ? "flex-1 min-h-0 flex flex-col" : undefined}>
-      <DashboardTaxaSummary footerStart={examples} />
+      {/* Only on the Taxa landing: the examples are filters on taxa, and the
+          other groupings' rows (countries, realms, groups) are not where they lead. */}
+      <DashboardTaxaSummary footerStart={layoutMode === null ? examples : undefined} />
       </div>
       {/* Error state */}
       {error && (
