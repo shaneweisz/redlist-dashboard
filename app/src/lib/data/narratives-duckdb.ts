@@ -43,6 +43,7 @@ import {
 } from "@/lib/redlist/narrative-query";
 import { taxaScopeSql } from "@/lib/taxa-scope-sql";
 import { sqlLit } from "@/lib/taxonomy-sql";
+import { quoteBounds } from "@/lib/redlist/narrative-quote";
 
 export interface NarrativeHit {
   assessment_id: number;
@@ -685,8 +686,7 @@ function bestMention(
   }
   if (!best) return null;
   const text = String(row[best.field]);
-  const from = Math.max(0, best.at - 90);
-  const to = Math.min(text.length, best.at + best.length + 150);
+  const { from, to } = quoteBounds(text, best.at, best.at + best.length);
   return {
     field: best.field,
     snippet:

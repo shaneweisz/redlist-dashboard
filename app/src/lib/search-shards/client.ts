@@ -6,10 +6,14 @@
  * keystroke under it is a local filter + rank — no request at all. Ranking is
  * lib/search-shards/rank.ts, the same code the server's tier-0 search runs.
  *
- * The route stays for everything past tier 0: when the shards find no species whose
- * name STARTS with the query (a substring like "fox" inside "red fox", a CoL-only name,
- * a synonym), or when this deployment has no shards (`next dev` without a build), the
- * search falls back to /api/search, which still answers exactly as before.
+ * The route stays for everything past tier 0: when the shards find no species and no
+ * taxon whose name STARTS with the query (a substring like "fox" inside "red fox", a
+ * CoL-only name, a synonym), or when this deployment has no shards (`next dev` without
+ * a build), the search falls back to /api/search, which still answers exactly as before.
+ *
+ * A taxon alone is an answer: a family, order or class name ("Testudinidae") starts no
+ * species name, and is no species' synonym or CoL-only name, so the route's later tiers
+ * would only scan the large parquets (~20 s cold) to find nothing.
  */
 import type { SearchResult, TaxonSuggestion } from "@/lib/data/species-duckdb";
 import { decodeColumns } from "@/lib/species-lists/format";
@@ -58,8 +62,8 @@ function loadShard(path: string): Promise<LoadedShard> {
 
 /**
  * The dropdown's answer from the shards, or null when they can't give it (no shards for
- * this deployment, or no species name starts with the query — the route's later tiers
- * take over). Throws only if a shard that should exist fails to load.
+ * this deployment, or no species or taxon name starts with the query — the route's later
+ * tiers take over). Throws only if a shard that should exist fails to load.
  */
 export async function searchFromShards(query: string, limit = 10): Promise<SearchResponse | null> {
   // The route answers fewer than 2 UTF-16 units with nothing; match it exactly.
@@ -78,8 +82,9 @@ export async function searchFromShards(query: string, limit = 10): Promise<Searc
     shard = await loadShard(`p3/${hexKey(k3)}.json.br`);
   }
   const results = rankSpecies(shard.species, q, limit);
-  if (results.length === 0) return null;
-  return { results, taxa: rankTaxa(shard.taxa, q) };
+  const taxa = rankTaxa(shard.taxa, q);
+  if (results.length === 0 && taxa.length === 0) return null;
+  return { results, taxa };
 }
 
 /** The search the dropdown runs: shards first, the live route for whatever they can't answer. */

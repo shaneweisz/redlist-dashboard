@@ -68,7 +68,9 @@ function useTriageParts() {
       fill
       points={nePoints}
       colors={NE_TRIAGE_COLORS}
-      xTitle="Years since described"
+      xTitle="Year Described"
+      // Its points' years since are counted from the data's year (useTriageData).
+      xYearOrigin={(dataAsOf ?? new Date()).getFullYear()}
       refLine={null}
       yAxis={
         <span className="inline-flex items-center gap-1 text-[11px] text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
@@ -198,7 +200,7 @@ function useTriageParts() {
             <button type="button" aria-pressed={isOutdatedSelected}
               onClick={() => handleOutdatedClick()}
               onMouseEnter={() => { cancelLegendPreviewClear(); previewOnTriage("outdated", (s) => !!s.assessment_date && isOutdated(s.assessment_date, dataAsOf)); }}
-              title="Right of the dashed line: assessed 10+ years ago, the Red List's needs-updating threshold. Click to show only these."
+              title="Left of the dashed line: assessed 10+ years ago, the Red List's needs-updating threshold. Click to show only these."
               className={`inline-flex items-center gap-1 px-1 py-px rounded-full border cursor-pointer transition-colors hover:bg-zinc-100 dark:hover:bg-zinc-800 ${isOutdatedSelected ? "border-zinc-400 dark:border-zinc-500 bg-zinc-100 dark:bg-zinc-800 font-semibold text-zinc-900 dark:text-zinc-100" : "border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-400"} ${!isOutdatedSelected && exactFilters.outdated ? "opacity-40" : ""}`}>
               {/* The plot's dashed red line, drawn bold enough to read as a key. */}
               <svg aria-hidden width="4" height="13" className="shrink-0 text-red-600 dark:text-red-400">

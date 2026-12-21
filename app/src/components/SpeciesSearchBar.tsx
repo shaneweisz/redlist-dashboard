@@ -129,13 +129,26 @@ function currentView(): ViewMode {
 
 // What the box finds, shown while it is empty and focused: the box looks like
 // a species search, and nothing else would say it finds places and people too.
-// Each example fills the box, so it shows what that kind of suggestion looks like.
+// Each row says what kind of thing; its example, a pill, is the one thing to
+// click, and fills the box, so it shows what that kind of suggestion looks like.
+// Examples that find one kind of thing only, so the click shows that kind:
+// "Snow leopard" also found a moth of that name, first, and "chytrid" found
+// taxa and a species above its assessment-text row. The phrase is quoted, as
+// the Assessment text card's examples are, so it finds the phrase (about
+// 2,500 assessments) rather than its words anywhere (about 11,700).
 const HINTS: { what: string; example: string }[] = [
-  { what: "A species", example: "Snow leopard" },
-  { what: "A genus, family, order or class", example: "Testudinidae" },
+  { what: "A species", example: "Kakapo" },
+  { what: "A genus, family, order or class", example: "Felidae" },
+  { what: "A Specialist Group", example: "Shark Specialist Group" },
   { what: "An assessor, reviewer or institution", example: "BirdLife" },
-  { what: "Words in assessments", example: "chytrid" },
+  { what: "Words mentioned in assessments", example: '"known only from the type locality"' },
 ];
+
+// The box's placeholder: what people come to it for (assessment text is the
+// hints' last row, and its own row in the dropdown); "Search" only where there
+// is the width.
+const PLACEHOLDER_WIDE = "Search species, taxa, assessors…";
+const PLACEHOLDER_NARROW = "Species, taxa, assessors…";
 
 const fmt = (n: number) => n.toLocaleString("en-US");
 
@@ -149,6 +162,15 @@ export function SpeciesSearchBar() {
   const [people, setPeople] = useState<{ q: string; list: PersonSuggestion[] }>({ q: "", list: [] });
   const [isOpen, setIsOpen] = useState(false);
   const [focused, setFocused] = useState(false);
+  // sm and up (Tailwind's 640px), where the long placeholder fits.
+  const [wide, setWide] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 640px)");
+    const update = () => setWide(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
   const [highlightIndex, setHighlightIndex] = useState(0);
   const [loading, setLoading] = useState(false);
   // The query the species and taxa above answer. Until it is the one in the
@@ -204,6 +226,13 @@ export function SpeciesSearchBar() {
       abortRef.current = controller;
 
       setLoading(true);
+      // Open now: the Specialist Group, people and assessment-text rows need
+      // no request, and a query no species or taxon name starts with (a
+      // hint's "Shark Specialist Group", "BirdLife", "chytrid", pasted or
+      // clicked into an empty box) waits on the route, up to ~20 s cold.
+      // The species join the list when they arrive.
+      setScope(currentScope());
+      setIsOpen(true);
       try {
         // Static prefix shards first (instant once a prefix's shard is loaded), the live
         // route only for what they can't answer — see lib/search-shards/client.
@@ -543,12 +572,12 @@ export function SpeciesSearchBar() {
       }
       case "text":
         return (
-          <button key="text" onClick={() => select(item)} onMouseEnter={hover} className={`${rowClass(i)} border-t border-zinc-100 dark:border-zinc-700/60`}>
+          <button key="text" onClick={() => select(item)} onMouseEnter={hover} className={rowClass(i)}>
             <svg className="h-4 w-4 shrink-0 text-zinc-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6M7 3h7l5 5v11a2 2 0 01-2 2H7a2 2 0 01-2-2V5a2 2 0 012-2z" />
             </svg>
             <span className="flex-1 min-w-0 text-zinc-900 dark:text-zinc-100">
-              Search assessment text for <span className="font-medium">“{item.q}”</span>
+              Assessments that mention <span className="font-medium">“{item.q}”</span>
               {scope && <span className="text-zinc-500 dark:text-zinc-400"> in {scope.label}</span>}
             </span>
           </button>
@@ -588,8 +617,7 @@ export function SpeciesSearchBar() {
           // Tabbing away closes the hints; a hint's own click keeps the focus (see HINTS' buttons).
           onBlur={() => { enterPendingRef.current = null; setFocused(false); }}
           onKeyDown={handleKeyDown}
-          // No "Search": the magnifier says it, and the four kinds only just fit a phone.
-          placeholder="Species, taxa, assessors…"
+          placeholder={wide ? PLACEHOLDER_WIDE : PLACEHOLDER_NARROW}
           aria-keyshortcuts="/"
           className="peer w-full pl-10 pr-8 py-1.5 text-base rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-zinc-400 dark:focus:ring-zinc-500"
         />
@@ -626,19 +654,24 @@ export function SpeciesSearchBar() {
 
       {/* What the box finds, until something is typed */}
       {showHints && (
-        <div data-search-hints className="absolute z-50 w-full mt-1 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 shadow-lg py-1.5 text-sm">
+        // A click anywhere in it keeps the box's focus, so a click on a row's
+        // label (only its pill is a button) leaves the hints open.
+        <div data-search-hints onMouseDown={(e) => e.preventDefault()} className="absolute z-50 w-full mt-1 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 shadow-lg py-1.5 text-sm">
           <div className="px-3 pb-1 text-[11px] font-medium uppercase tracking-wide text-zinc-400 dark:text-zinc-500">Search for</div>
           {HINTS.map((h) => (
-            <button
-              key={h.what}
-              // Before the input's blur, so the click lands.
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => { setQuery(h.example); inputRef.current?.focus(); }}
-              className="w-full text-left px-3 py-1.5 flex items-baseline gap-2 hover:bg-zinc-50 dark:hover:bg-zinc-700/50"
-            >
-              <span className="flex-1 min-w-0 text-zinc-700 dark:text-zinc-200">{h.what}</span>
-              <span className="shrink-0 text-xs text-zinc-400 dark:text-zinc-500">e.g. <span className="text-zinc-600 dark:text-zinc-300 underline decoration-dotted underline-offset-2">{h.example}</span></span>
-            </button>
+            // A pill with no room beside its label (the phrase, on a phone)
+            // goes under it, still at the right, rather than being cut short.
+            <div key={h.what} className="px-3 py-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+              <span className="flex-1 text-zinc-700 dark:text-zinc-200">{h.what}</span>
+              <button
+                type="button"
+                onClick={() => { setQuery(h.example); inputRef.current?.focus(); }}
+                title={`Search for ${h.example}`}
+                className="ml-auto max-w-full truncate px-2 py-0.5 rounded-full border border-zinc-200 dark:border-zinc-600 bg-zinc-50 dark:bg-zinc-700/50 text-xs text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 hover:border-zinc-300 hover:text-zinc-900 dark:hover:bg-zinc-700 dark:hover:text-zinc-100"
+              >
+                {h.example}
+              </button>
+            </div>
           ))}
         </div>
       )}
@@ -666,6 +699,11 @@ export function SpeciesSearchBar() {
                 )}
                 {item.kind === "text" && found === 0 && !loading && !peoplePending && (
                   <div className="px-3 py-2 text-sm text-zinc-500 dark:text-zinc-400">No species, taxa or assessors match</div>
+                )}
+                {/* The assessment-text row's own section, as the others have,
+                    after the lines above (which are about the sections before it). */}
+                {item.kind === "text" && (
+                  <div className="px-3 pt-2 pb-0.5 text-[11px] font-medium uppercase tracking-wide text-zinc-400 dark:text-zinc-500">Assessment text</div>
                 )}
                 {renderItem(item, i)}
               </div>

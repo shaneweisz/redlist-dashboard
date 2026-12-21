@@ -5,6 +5,7 @@ import TaxaIcon from "@/components/TaxaIcon";
 import PhotoCredit from "@/components/PhotoCredit";
 
 import { MarkedText, focusSnippet } from "@/components/redlist/MarkedText";
+import { HoverTooltip } from "@/components/redlist/tooltips";
 import { NARRATIVE_LABELS } from "@/lib/redlist/narrative-fields";
 import { type Species } from "@/lib/dashboard/values";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
@@ -80,7 +81,6 @@ export function SpeciesRow({ s }: { s: Species }) {
             {assessmentText.answer && (
               <div
                 className="mt-0.5 h-8 overflow-hidden text-[12px] leading-4 text-zinc-600 dark:text-zinc-300 line-clamp-2 whitespace-normal"
-                title={textHit?.field ? `From the assessment's ${NARRATIVE_LABELS[textHit.field].toLowerCase()}` : undefined}
               >
                 {textHit?.field && (
                   <span className="mr-1 rounded bg-zinc-100 dark:bg-zinc-800 px-1 py-px text-[9px] uppercase tracking-wide text-zinc-500 dark:text-zinc-400 align-[1px]">
@@ -88,7 +88,18 @@ export function SpeciesRow({ s }: { s: Species }) {
                   </span>
                 )}
                 {textHit?.snippet && (
-                  <MarkedText text={focusSnippet(textHit.snippet, assessmentText.answer)} terms={assessmentText.answer.terms} prefixes={assessmentText.answer.prefixes} />
+                  // The row has room for the start; the hover, for the whole
+                  // quote (the sentence and the one either side, see
+                  // lib/redlist/narrative-quote.ts), above or below the row
+                  // so the row itself stays in view.
+                  <HoverTooltip wide anchorTo="tr" text={
+                    <span className="[&_mark]:bg-yellow-300/25 [&_mark]:text-yellow-50">
+                      {textHit.field && <span className="block mb-0.5 text-[10px] uppercase tracking-wide text-zinc-400">{NARRATIVE_LABELS[textHit.field]}</span>}
+                      <MarkedText text={textHit.snippet} terms={assessmentText.answer.terms} prefixes={assessmentText.answer.prefixes} />
+                    </span>
+                  }>
+                    <MarkedText text={focusSnippet(textHit.snippet, assessmentText.answer)} terms={assessmentText.answer.terms} prefixes={assessmentText.answer.prefixes} />
+                  </HoverTooltip>
                 )}
               </div>
             )}

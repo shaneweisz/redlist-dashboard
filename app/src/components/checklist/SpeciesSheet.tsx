@@ -76,8 +76,9 @@ export function SpeciesSheet({
     return () => document.removeEventListener("keydown", onKey);
   }, [onClose]);
 
+  // Over everything on the page, the top bar (PanesBar, z-50) included.
   return (
-    <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/40 sm:items-center" onClick={onClose}>
+    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/40 sm:items-center" onClick={onClose}>
       <div
         role="dialog"
         aria-label={displayName(s)}
