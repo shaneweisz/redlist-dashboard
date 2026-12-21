@@ -1,7 +1,7 @@
 "use client";
 
 import { useDashboard } from "@/components/dashboard/DashboardContext";
-import { MatchFilters, TaxaMatches } from "@/components/dashboard/TaxaBreakdown";
+import { MatchFilters, TaxaMatches, taxaMatchesWidth } from "@/components/dashboard/TaxaBreakdown";
 import type { Matches, Person } from "@/components/dashboard/header-state";
 import { getOutdatedBarColor } from "@/components/redlist/TaxaSummary";
 import { openDashboard } from "@/lib/dashboard/go-home";
@@ -153,7 +153,7 @@ export function PersonHeader({ person, matches, row }: { person: Person; matches
             place, as it takes the view switch's on a filtered taxon (#825). */}
         {narrowed && matches && (
           <TaxaMatches parts={matches.parts} total={matches.total} of={`of ${count.toLocaleString()} ${ROLE_VERB[role]}`}
-            className={row ? "w-full @[40rem]:w-[26rem] @[52rem]:w-[33rem] shrink-0" : "w-full"} />
+            className={taxaMatchesWidth(matches.parts, row)} />
         )}
       </div>
       {/* Only them: their count is on the selected card, so this says only where. */}

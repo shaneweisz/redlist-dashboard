@@ -19,11 +19,19 @@ function openWithFilters(id: string) {
   }));
 }
 
+/** The card's width in the header: where the switch was, narrow with
+ *  only a count to show. `row`: a pane with the width for it beside the name. */
+export function taxaMatchesWidth(parts: TaxaPart[], row: boolean): string {
+  if (!row) return "w-full";
+  return parts.length > 0 ? "w-full @[40rem]:w-[26rem] @[52rem]:w-[33rem] shrink-0" : "w-full @[40rem]:w-56 shrink-0";
+}
+
 /**
- * "5,422 species match, in 4 taxa", a bar in the taxa's colours, and each
- * taxon with its count, opening its own page (smaller and faster than All
+ * "709 of 180,090 assessed", a bar in the taxa's colours, and each taxon
+ * with its count, opening its own page (smaller and faster than All
  * species) with the filters kept. With no parts (a page of one taxon, or no
- * matches), the count alone. `of`: what the page holds in the view shown.
+ * matches), the count alone, in a narrow card. `of`: what the page holds
+ * in the view shown. Callers size it with `taxaMatchesWidth`.
  */
 export function TaxaMatches({ parts, total, of, heading, className = "" }: {
   parts: TaxaPart[];
@@ -34,16 +42,16 @@ export function TaxaMatches({ parts, total, of, heading, className = "" }: {
   className?: string;
 }) {
   return (
-    <div data-taxa-matches className={`rounded-xl bg-zinc-100 dark:bg-zinc-800/70 px-3 py-2.5 text-sm ${className}`}>
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-        {heading ? <span className="text-zinc-600 dark:text-zinc-300">{heading}</span> : (
-          <span className="text-zinc-600 dark:text-zinc-300">
-            <span className="text-xl font-bold tabular-nums text-zinc-900 dark:text-zinc-100">{total.toLocaleString()}</span>
-            {" "}species{parts.length > 1 ? `, in ${parts.length} taxa` : parts.length === 1 ? `, all in ${parts[0].name}` : ""}
-          </span>
-        )}
-        {of && <span className="text-xs text-zinc-500 dark:text-zinc-400">{of}</span>}
-      </div>
+    // With no taxa to show, a card of its own size beside the name (as tall
+    // as the header, where the switch was); with them, wide for their bar.
+    <div data-taxa-matches className={`rounded-xl bg-zinc-100 dark:bg-zinc-800/70 text-sm ${parts.length > 0 || heading ? "px-3 py-2.5" : "self-stretch flex flex-col justify-center px-4 py-3"} ${className}`}>
+      {heading ? <span className="text-zinc-600 dark:text-zinc-300">{heading}</span> : (
+        // "436 of 10,405 assessed": the count and what it is out of, read as one.
+        <span className="text-zinc-600 dark:text-zinc-300">
+          <span className="text-2xl font-bold tabular-nums text-zinc-900 dark:text-zinc-100">{total.toLocaleString()}</span>
+          {" "}{of ?? "species"}
+        </span>
+      )}
       {parts.length > 0 && <>
       <div className="flex h-3 mt-2 gap-0.5 rounded overflow-hidden" aria-hidden>
         {parts.map((p) => (

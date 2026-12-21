@@ -20,7 +20,7 @@ import { REALM_TREE_NOTE } from "@/components/dashboard/RealmTable";
 import { neCountNote } from "@/lib/dashboard/values";
 import { ALL_TAXON_GROUPS } from "@/config/taxonomy-groups";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
-import { MatchFilters, TaxaMatches } from "@/components/dashboard/TaxaBreakdown";
+import { MatchFilters, TaxaMatches, taxaMatchesWidth } from "@/components/dashboard/TaxaBreakdown";
 import { PersonHeader } from "@/components/dashboard/PersonHeader";
 import { useHeaderState } from "@/components/dashboard/header-state";
 
@@ -162,7 +162,7 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
       of={(viewMode === "new-assessments" ? selectedRow?.notEvaluated : selectedRow?.assessed) != null
         ? `of ${(viewMode === "new-assessments" ? selectedRow!.notEvaluated! : selectedRow!.assessed!).toLocaleString()} ${viewMode === "new-assessments" ? "awaiting" : "assessed"}`
         : null}
-      className={inCard ? (row ? "w-full @[40rem]:w-[26rem] @[52rem]:w-[33rem] shrink-0" : "w-full") : ""} />
+      className={inCard ? taxaMatchesWidth(matches.parts, row) : ""} />
   ) : toggle;
   if (rowPending) {
     return (
