@@ -60,6 +60,26 @@ function splitOutsideBrackets(s: string, sep: string): string[] {
   return parts;
 }
 
+// "Pollock, C.M. (IUCN Red List Unit) and McIvor, A.": a person's name, with
+// or without a bracketed role, then " and ", then another "Surname, Initial".
+const ENDS_AS_PERSON = /, (?:\p{Lu}\p{Ll}?\.?(?:-|\s)?)+(?:\s*\([^()]*\))?$/u;
+const STARTS_AS_PERSON = /^[^,()]+, \p{Lu}/u;
+
+/**
+ * A credit split on " and " only where it joins two people: an
+ * organisation's name keeps its "and" ("Department of Fish and Wildlife").
+ */
+function splitPeopleOnAnd(part: string): string[] {
+  const pieces = splitOutsideBrackets(part, " and ");
+  const out = [pieces[0]];
+  for (const piece of pieces.slice(1)) {
+    const last = out[out.length - 1];
+    if (ENDS_AS_PERSON.test(last) && STARTS_AS_PERSON.test(piece)) out.push(piece);
+    else out[out.length - 1] = `${last} and ${piece}`;
+  }
+  return out;
+}
+
 export function parseAssessors(raw: string | null | undefined): string[] {
   if (!raw || !raw.trim()) return [];
 
@@ -67,7 +87,7 @@ export function parseAssessors(raw: string | null | undefined): string[] {
   // …but not an " & " inside brackets: "Sadovy, Y. (Grouper & Wrasse
   // Specialist Group)" is one person, not "Sadovy, Y. (Grouper" and a
   // "Wrasse Specialist Group)".
-  const ampersandParts = splitOutsideBrackets(raw, " & ");
+  const ampersandParts = splitOutsideBrackets(raw, " & ").flatMap(splitPeopleOnAnd);
   const names: string[] = [];
 
   for (const part of ampersandParts) {

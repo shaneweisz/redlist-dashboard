@@ -140,6 +140,13 @@ describe("affiliations", () => {
     expect(parseAssessors("Smith, J. (Team A & Jones, K. & Lee, M.")).toEqual(["Smith, J.", "Jones, K.", "Lee, M."]);
   });
 
+  it("splits two people joined by \"and\", but not an organisation's and", () => {
+    expect(parseAssessors("Pollock, C.M. (IUCN Red List Unit) and McIvor, A.")).toEqual(["Pollock, C.M.", "McIvor, A."]);
+    expect(parseAssessors("Cox, N. and Temple, H.J. (Global Reptile Assessment)")).toEqual(["Cox, N.A.", "Temple, H.J."]);
+    expect(parseAssessors("Department of Fish and Wildlife")).toEqual(["Department of Fish and Wildlife"]);
+    expect(parseAssessors("Smith, J. (Fish and Wildlife Service)")).toEqual(["Smith, J."]);
+  });
+
   it("keeps the brackets in an organisation's name", () => {
     expect(withoutAffiliation("Botanic Gardens Conservation International (BGCI)")).toBe("Botanic Gardens Conservation International (BGCI)");
     expect(withoutAffiliation("NatureServe (Jay Cordeiro)")).toBe("NatureServe (Jay Cordeiro)");
