@@ -22,11 +22,9 @@ function ExampleLink({ href, children }: { href: string; children: React.ReactNo
   );
 }
 // Each example shows a filter worth knowing exists: Data Deficient sorted by
-// new GBIF records, a country's endemics, a realm (opened on the triage
-// scatter, the list's other view), assessment text.
+// new GBIF records, a country's endemics, assessment text.
 const CHYTRID_AMPHIBIANS_HREF = "/?taxa=amphibians&outdated=yes&text=chytrid";
 const DD_TURTLES_HREF = "/?taxa=reptiles~testudines&categories=DD&outdated=yes&sort=newGbif";
-const FRESHWATER_FISH_HREF = "/?origin=realm&taxa=fishes&systems=Freshwater&outdated=yes&categories=CR,EN,VU&display=scatter";
 const MADAGASCAR_ENDEMICS_HREF = "/?view=new-assessments&origin=country&taxa=flowering_plants&countries=MG&endemics=1";
 
 interface RedListViewProps {
@@ -58,26 +56,6 @@ export default function RedListView(props: RedListViewProps = {}) {
   // Before a taxon is picked: the panes' bar (where a taxon's has the
   // breadcrumb, nothing), so going in and out of a taxon keeps the page's
   // frame; below it, the way in, under a switch of how it is grouped.
-  // Ready-made views: what the site finds, shown rather than described. They
-  // set filters (they don't search), so they sit under the table whose views
-  // they open, on the scope picker's row: the table comes first for those
-  // who know the site, and the examples are there once a newcomer has read
-  // it. They wrap beside the picker on a desktop, two to a row in every view,
-  // each row starting at the same edge (not back under the label); on a phone
-  // they scroll sideways, fading out at the edge to show there are more. The
-  // label invites ("Try a filter") where Group by's and the picker's name a
-  // setting, but is set in their type.
-  const examples = (
-    <div data-example-chips className="flex items-start gap-2 min-w-0">
-      <span className="shrink-0 text-sm leading-[26px] text-zinc-500 dark:text-zinc-400 whitespace-nowrap">Try a filter</span>
-      <div className="min-w-0 flex gap-1.5 text-xs max-sm:overflow-x-auto max-sm:-mr-4 max-sm:pr-8 max-sm:[scrollbar-width:none] max-sm:[mask-image:linear-gradient(to_right,black_80%,transparent)] sm:flex-wrap sm:max-w-[30rem] [&>*]:shrink-0">
-        <ExampleLink href={DD_TURTLES_HREF}>Data Deficient turtles, new GBIF data</ExampleLink>
-        <ExampleLink href={MADAGASCAR_ENDEMICS_HREF}>Madagascar endemic plants, unassessed</ExampleLink>
-        <ExampleLink href={FRESHWATER_FISH_HREF}>Threatened freshwater fish, 10+ yrs old</ExampleLink>
-        <ExampleLink href={CHYTRID_AMPHIBIANS_HREF}>Amphibians with chytrid, 10+ yrs old</ExampleLink>
-      </div>
-    </div>
-  );
   return (
     <DashboardContext.Provider value={dashboard}>
     {/* The tagline is the bar's "where you are" here (a taxon's bar has the
@@ -97,6 +75,22 @@ export default function RedListView(props: RedListViewProps = {}) {
     {brand.subtitle && (
       <p aria-hidden data-tagline-caption className="sm:hidden mb-4 text-sm leading-snug text-zinc-600 dark:text-zinc-300">{brand.subtitle}</p>
     )}
+    {/* Ready-made views, above the search: what the site finds, shown rather
+        than described, for those new to it. They set filters (they don't
+        search), and the label says so. Only on the Taxa landing: they are
+        filters on taxa. One row on a desktop; on a phone the chips scroll
+        sideways, fading out at the edge to show there are more. The label is
+        set in Group by's and the scope picker's type. */}
+    {layoutMode === null && (
+      <div data-example-chips className="mb-3 flex items-center gap-2 min-w-0">
+        <span className="shrink-0 text-sm text-zinc-500 dark:text-zinc-400 whitespace-nowrap">Try a filter</span>
+        <div className="min-w-0 flex gap-1.5 text-xs max-sm:overflow-x-auto max-sm:-mr-4 max-sm:pr-8 max-sm:[scrollbar-width:none] max-sm:[mask-image:linear-gradient(to_right,black_80%,transparent)] sm:flex-wrap [&>*]:shrink-0">
+          <ExampleLink href={DD_TURTLES_HREF}>Data Deficient turtles, new GBIF data</ExampleLink>
+          <ExampleLink href={MADAGASCAR_ENDEMICS_HREF}>Madagascar endemic plants, unassessed</ExampleLink>
+          <ExampleLink href={CHYTRID_AMPHIBIANS_HREF}>Amphibians with chytrid, 10+ yrs old</ExampleLink>
+        </div>
+      </div>
+    )}
     {/* The two ways in, on one line above the summary, as a toolbar has
         them: the search first, as wide as the bar's (PanesBar), then the
         switch of how the summary is grouped (under the search on a phone). */}
@@ -113,9 +107,7 @@ export default function RedListView(props: RedListViewProps = {}) {
           table beside it, and in every non-country layout this wrapper holds
           the full taxa table, which should keep sizing to its own content. */}
       <div className={layoutMode === "country" && !countryScope ? "flex-1 min-h-0 flex flex-col" : undefined}>
-      {/* Only on the Taxa landing: the examples are filters on taxa, and the
-          other groupings' rows (countries, realms, groups) are not where they lead. */}
-      <DashboardTaxaSummary footerStart={layoutMode === null ? examples : undefined} />
+      <DashboardTaxaSummary />
       </div>
       {/* Error state */}
       {error && (
