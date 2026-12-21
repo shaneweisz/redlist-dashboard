@@ -16,7 +16,7 @@ import { ChartTooltip, CHART_HOVER_CURSOR, CHART_TOOLTIP_WRAPPER } from "./chart
 // Plot-area insets, mirroring the margins and axis sizes set on the chart
 // below. Kept in sync by hand so the drag band can be positioned in CSS
 // without measuring the SVG.
-const CHART_MARGIN = { top: 16, right: 8, left: 4, bottom: 4 };
+const CHART_MARGIN = { top: 8, right: 8, left: 4, bottom: 4 };
 const Y_AXIS_WIDTH = 32;
 const X_AXIS_HEIGHT = 20;
 const PLOT_LEFT = CHART_MARGIN.left + Y_AXIS_WIDTH;
@@ -54,13 +54,13 @@ interface YearBarChartProps {
   cutoff?: Date;
   /** The Outdated toggle: "yes" mutes the current segments, "no" the outdated ones. */
   outdatedFilter?: "yes" | "no" | null;
-  /** The outdated total, shown on the cutoff's label: "3,819 · 63%". */
-  outdatedSummary?: string;
   /** The sync date, for the tooltip's "N years ago". */
   asOf?: Date;
 }
 
 const OUTDATED_GREY = "#a1a1aa";
+/** The outdated bars once the 10+ yrs old filter selects them, as its button turns red. */
+const OUTDATED_RED = "#ef4444";
 
 // Recharts' BarChart onClick handler state carries the hovered category + payload
 interface BarChartClickState {
@@ -78,7 +78,6 @@ export default function YearBarChart({
   cutoff,
   outdatedFilter,
   asOf,
-  outdatedSummary,
 }: YearBarChartProps) {
   // Capture the mouse event alongside recharts' synthetic state so multi-select
   // (Cmd/Ctrl+click) still works when clicks are handled at the chart level.
@@ -215,16 +214,12 @@ export default function YearBarChart({
         />
       )}
       {cutoffAt != null && (
+          // The cutoff: neutral, and red with the outdated bars once the 10+ yrs old filter is on
           <div style={{
             position: "absolute", top: PLOT_TOP, bottom: PLOT_BOTTOM,
             left: `calc(${PLOT_LEFT}px + (100% - ${insetX}px) * ${cutoffAt})`,
-            borderLeft: "1px dashed rgba(248, 113, 113, 0.8)", pointerEvents: "none", zIndex: 1,
-          }}>
-            {/* Left of the line, unless the line is near the axis start and it wouldn't fit */}
-            <span className={`absolute -top-3.5 ${cutoffAt < 0.45 ? "left-1" : "right-1"} whitespace-nowrap text-[10px] leading-none text-red-500 dark:text-red-400`}>
-              ← 10+ yrs{outdatedSummary && <span className="tabular-nums"> · {outdatedSummary}</span>}
-            </span>
-          </div>
+            borderLeft: `1px dashed ${outdatedFilter === "yes" ? OUTDATED_RED : "#a1a1aa"}`, pointerEvents: "none", zIndex: 1,
+          }} />
       )}
       <ResponsiveContainer width="100%" height="100%">
         <BarChart
@@ -304,7 +299,7 @@ export default function YearBarChart({
                 return (
                   <Cell
                     key={`cell-${index}`}
-                    fill={key === "outdated" ? OUTDATED_GREY : barColor}
+                    fill={key === "outdated" ? (outdatedFilter === "yes" ? OUTDATED_RED : OUTDATED_GREY) : barColor}
                     opacity={dimYear || dimSeg ? 0.3 : 1}
                   />
                 );

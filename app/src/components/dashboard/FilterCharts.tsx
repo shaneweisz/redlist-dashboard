@@ -120,13 +120,6 @@ export function FilterCharts({ rows = false }: { rows?: boolean } = {}) {
                 cutoff={outdatedCutoffDate(dataAsOf)}
                 outdatedFilter={exactFilters.outdated === "yes" || exactFilters.outdated === "no" ? exactFilters.outdated : null}
                 asOf={dataAsOf}
-                outdatedSummary={(() => {
-                  // The old Range view's headline number, on the cutoff's label
-                  let outdated = 0, total = 0;
-                  assessmentYearsByYearData.forEach(d => { outdated += d.outdated; total += d.count; });
-                  const pct = total > 0 ? Math.round((outdated / total) * 100) : 0;
-                  return `${outdated.toLocaleString()} · ${outdated > 0 && pct === 0 ? "<1" : pct}%`;
-                })()}
               />
             </div>
           ) : (
