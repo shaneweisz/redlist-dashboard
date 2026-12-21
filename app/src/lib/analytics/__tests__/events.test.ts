@@ -258,7 +258,7 @@ describe("search events", () => {
   });
 
   describe("captureSearchNoResults", () => {
-    it.each(["Smithers, Q.", "Smithers Q", "Smithers Q."])("withholds %j, written as a credited name is", (q) => {
+    it.each(["Smithers, Q.", "Smithers Q", "Smithers Q.", "smithers q", "smithers q."])("withholds %j, written as a credited name is", (q) => {
       captureSearchNoResults(q);
       const props = posthog.capture.mock.calls[0][1];
       expect(props).toEqual({ query: "withheld" });

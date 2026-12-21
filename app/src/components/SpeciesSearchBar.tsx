@@ -412,18 +412,24 @@ export function SpeciesSearchBar() {
   // Enter pressed before the species for what's in the box had arrived: the
   // top row then was the last query's (type "snow", then a name only the
   // server knows, and Enter opened a Snow… species). It is acted on once they
-  // arrive, on the row that is then highlighted, the top one.
-  const enterPendingRef = useRef(false);
+  // arrive, on the row that is then highlighted, the top one, and only for
+  // the query Enter was pressed on: typing on, Escape or leaving the box
+  // drops it, so the box never navigates on its own.
+  const enterPendingRef = useRef<string | null>(null);
   const speciesFresh = speciesQuery === query;
   useEffect(() => {
-    if (!enterPendingRef.current || !speciesFresh) return;
-    enterPendingRef.current = false;
+    const pending = enterPendingRef.current;
+    if (pending === null) return;
+    if (pending !== query) { enterPendingRef.current = null; return; }
+    if (!speciesFresh) return;
+    enterPendingRef.current = null;
     const list = itemsRef.current;
     if (list.length > 0) select(list[Math.min(Math.max(highlightIndex, 0), list.length - 1)]);
-  }, [speciesFresh, highlightIndex, select]);
+  }, [query, speciesFresh, highlightIndex, select]);
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "Escape") {
+      enterPendingRef.current = null;
       setIsOpen(false);
       setFocused(false);
       inputRef.current?.blur();
@@ -431,7 +437,7 @@ export function SpeciesSearchBar() {
     }
     if (e.key === "Enter" && query.trim().length >= 2 && !speciesFresh) {
       e.preventDefault();
-      enterPendingRef.current = true;
+      enterPendingRef.current = query;
       return;
     }
     if (!isOpen || items.length === 0) return;
@@ -605,7 +611,7 @@ export function SpeciesSearchBar() {
             if (query.length >= 2) setIsOpen(true);
           }}
           // Tabbing away closes the hints; a hint's own click keeps the focus (see HINTS' buttons).
-          onBlur={() => setFocused(false)}
+          onBlur={() => { enterPendingRef.current = null; setFocused(false); }}
           onKeyDown={handleKeyDown}
           // No "Search": the magnifier says it, and the four kinds only just fit a phone.
           placeholder="Species, taxa, countries, people…"

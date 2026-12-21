@@ -131,6 +131,15 @@ describe("affiliations", () => {
     expect(parseAssessors("Smith, J. & <i>et al.</i>")).toEqual(["Smith, J."]);
   });
 
+  it("drops the bracket after initials with a lower-case letter", () => {
+    expect(withoutAffiliation("Smith, Ch. (Some Red List Authority)")).toBe("Smith, Ch.");
+    expect(withoutAffiliation("Smith, Th.A. (Team)")).toBe("Smith, Th.A.");
+  });
+
+  it("splits on every ampersand when a bracket is never closed", () => {
+    expect(parseAssessors("Smith, J. (Team A & Jones, K. & Lee, M.")).toEqual(["Smith, J.", "Jones, K.", "Lee, M."]);
+  });
+
   it("keeps the brackets in an organisation's name", () => {
     expect(withoutAffiliation("Botanic Gardens Conservation International (BGCI)")).toBe("Botanic Gardens Conservation International (BGCI)");
     expect(withoutAffiliation("NatureServe (Jay Cordeiro)")).toBe("NatureServe (Jay Cordeiro)");

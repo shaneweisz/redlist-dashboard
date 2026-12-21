@@ -1,3 +1,5 @@
+import { canonicalCreditName } from "@/lib/parseAssessors";
+
 /**
  * How a credit filter (assessors, reviewers, facilitators, contributors,
  * institutions) matches a name. A selection that is someone's full name
@@ -7,7 +9,9 @@
  * someone partially.
  */
 export function creditMatcher(selected: Iterable<string>, known: ReadonlySet<string> | null): (name: string) => boolean {
-  const sels = [...selected].map((x) => x.toLowerCase());
+  // A person's bracketed role is no longer part of their name (canonicalCreditName),
+  // so an older link naming them with it still matches. An organisation's brackets stay.
+  const sels = [...selected].map((x) => canonicalCreditName(x.trim()).toLowerCase());
   const exact = new Set(sels.filter((x) => known?.has(x)));
   const partial = sels.filter((x) => !known?.has(x));
   return (name) => {

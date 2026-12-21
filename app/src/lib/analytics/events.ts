@@ -227,9 +227,11 @@ export function captureSearchNoResults(query: string): void {
 }
 
 /**
- * A comma, or a lone initial after a word ("Smith J."): how a credited name is
- * written. An abbreviated genus ("P. leo") starts with its initial, so it still counts as a species.
+ * A comma, or a lone initial after a word ("Smith J.", "smith j"): how a
+ * credited name is written, typed in either case. An abbreviated genus
+ * ("P. leo") starts with its initial, so it still counts as a species. A bare
+ * surname can't be told from a species or common name, and is recorded.
  */
 export function looksLikePersonName(query: string): boolean {
-  return /,/.test(query) || /\S\s+\p{Lu}\.?(\s|$)/u.test(query.trim());
+  return /,/.test(query) || /\S\s+\p{L}\.?(\s|$)/u.test(query.trim());
 }
