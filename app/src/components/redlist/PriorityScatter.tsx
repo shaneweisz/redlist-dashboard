@@ -156,7 +156,7 @@ export interface TriageZoom {
 /** A dashed vertical line, labelled, at an x value. */
 export interface RefLine { at: number; label: string }
 /** The Red List's "needs updating" threshold (the summary table's 10+ yrs), the reassessment triage's line. */
-export const NEEDS_UPDATING_LINE: RefLine = { at: 10, label: "← Needs updating (10+ yrs)" };
+export const NEEDS_UPDATING_LINE: RefLine = { at: 10, label: "← 10+ yrs old" };
 
 /** Today as a calendar year with its fraction ("2026.97"): the year at 0 years
  *  since, for an axis of ages measured to today (yearsSince). */
@@ -484,6 +484,29 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
     ctx.globalAlpha = 1;
 
     ctx.restore(); // the zoom's clip
+
+    // The line's label, in the Year of Latest Assessment chart's words and
+    // red: at the plot's top (its sparsest part, few species having that many
+    // records), left of the line, or right of it where the line is too near
+    // the axis for it to fit; over the dots, with an outline in the card's
+    // colour so it reads over any it crosses.
+    if (refLine && refLine.at > xLo && refLine.at < xHi) {
+      const x = Math.round(sx(refLine.at)) + 0.5;
+      ctx.save();
+      ctx.font = "10px ui-sans-serif, system-ui, sans-serif";
+      ctx.textBaseline = "top";
+      const w = ctx.measureText(refLine.label).width;
+      const left = x - M.left >= w + 8;
+      ctx.textAlign = left ? "right" : "left";
+      const tx = left ? x - 4 : x + 4, ty = M.top + 3;
+      ctx.lineJoin = "round";
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = dark ? "#18181b" : "#ffffff";
+      ctx.strokeText(refLine.label, tx, ty);
+      ctx.fillStyle = dark ? "rgba(248, 113, 113, 0.8)" : "rgba(220, 38, 38, 0.8)";
+      ctx.fillText(refLine.label, tx, ty);
+      ctx.restore();
+    }
   }, [layout, scales, width, HEIGHT, box, colors, yScale, xTitle, xYearOrigin, refLine, highlight, M]);
 
   const localXY = (e: React.MouseEvent) => {
