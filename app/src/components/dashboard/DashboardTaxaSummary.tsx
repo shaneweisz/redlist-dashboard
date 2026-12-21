@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import TaxaSummary from "@/components/redlist/TaxaSummary";
 import type { LayoutMode } from "@/hooks/useFilterParams";
 import { ALPHA2_TO_NAME } from "@/lib/countries";
@@ -12,17 +12,19 @@ import { getViewRootForNode } from "@/lib/taxonomy-utils";
 
 /** The summary table of taxa, wired to the dashboard: the landing page and
  *  the Country view, and (`fullTable`) the breadcrumb's picker in the panes. */
-export function DashboardTaxaSummary({ fullTable = false, onReselect, layoutOverride }: {
+export function DashboardTaxaSummary({ fullTable = false, onReselect, layoutOverride, footerStart }: {
   fullTable?: boolean;
   onReselect?: () => void;
   /** Another layout of the table than the page's (the breadcrumb's picker for a Specialist Group). */
   layoutOverride?: LayoutMode;
+  /** Shown at the start of the row under the table, beside the scope picker (the landing page's examples). */
+  footerStart?: ReactNode;
 } = {}) {
   const {
     assessmentScope, placeCountries, placeRealms, countryLandingError, countryLandingStats, countryScope, enterCountryDrilldown,
     gbifRecordMode, handleCountryDrilldown, handleCountryRemove, handleRegionsChange, handleToggleTaxon,
     hoverCountry, hoverTaxon, isNewAssessments, layoutMode, mapSortDirection, mapSortKey, mapViewMode,
-    navigateToTaxonSubgroup, openRealmTaxon, selectedCountries, selectedSubgroups, selectedTaxa, setAssessmentScope,
+    navigateToTaxonSubgroup, openRealmTaxon, selectedCountries, selectedSubgroups, selectedTaxa,
     setCountryLandingFailed, setLayoutMode, setMapSort, setMapViewMode, setSelectedRow,
     selectedSystems, setSelectedSystems, skipClearOnTaxaChangeRef, toggleSubgroup, triageHoverOn,
   } = useDashboard();
@@ -59,7 +61,7 @@ export function DashboardTaxaSummary({ fullTable = false, onReselect, layoutOver
       onCountryHover={hoverCountry}
       precomputedStats={countryLandingStats}
       selectedTaxa={selectedTaxa}
-      speciesLabel={isNewAssessments ? "# Unassessed" : undefined}
+      speciesLabel={isNewAssessments ? "Unassessed" : undefined}
       showOutdatedMode={!isNewAssessments}
       showGbifToggle={false}
       onRegionsChange={handleRegionsChange}
@@ -129,6 +131,7 @@ export function DashboardTaxaSummary({ fullTable = false, onReselect, layoutOver
 
   return (
     <TaxaSummary
+      footerStart={footerStart}
       fullTable={fullTable}
       onReselect={onReselect}
       gbifRecordMode={gbifRecordMode}
@@ -155,7 +158,6 @@ export function DashboardTaxaSummary({ fullTable = false, onReselect, layoutOver
             openRealmTaxon(realm, root, root === nodeId ? null : nodeId);
           }} />
       )}
-      onAssessmentScopeChange={setAssessmentScope}
       onSelectedRow={setSelectedRow}
       onHoverTaxon={hoverTaxon}
       onToggleSubgroup={toggleSubgroup}

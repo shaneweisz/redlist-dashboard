@@ -46,7 +46,7 @@ export const REALM_TREE_NOTE =
   "Assessed species by IUCN's realm, unassessed by the Catalogue of Life's.";
 
 // The taxa table's header style (TaxaSummary's centeredThClasses), so the two tables read as one page.
-const TH = "px-3 sm:px-4 py-2.5 text-sm font-bold text-zinc-600 dark:text-zinc-300";
+const TH = "px-3 sm:px-4 py-2.5 text-sm font-semibold text-zinc-700 dark:text-zinc-200";
 const NUM = "text-sm md:text-base tabular-nums text-zinc-700 dark:text-zinc-300";
 // The name column stays put as the numbers scroll (TaxaSummary's stickyClasses), on its row's colour.
 const STICKY = "sticky left-0 z-10 bg-inherit";
@@ -216,14 +216,14 @@ export function RealmTable({ selected, onSelectedChange, onOpen, scope = null }:
             <th className={`${TH} text-left sticky left-0 z-10 bg-zinc-50 dark:bg-zinc-800`}>Realm</th>
             <th className={`${TH} text-center whitespace-nowrap w-0`}>
               <span className="inline-flex items-center gap-1">
-                # Described Species
+                Described
                 <HoverNote note={REALM_TREE_NOTE}>
                   <FaInfoCircle size={11} className="text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300" />
                 </HoverNote>
               </span>
             </th>
-            <th data-col="assessed" className={`${TH} text-center whitespace-nowrap w-0`}># Red List Assessed</th>
-            <th className={`${TH} text-center whitespace-nowrap w-0`}># Needs Updating<span className="max-sm:hidden"> (10+ yrs old)</span></th>
+            <th data-col="assessed" className={`${TH} text-center whitespace-nowrap w-0`}>Assessed</th>
+            <th className={`${TH} text-center whitespace-nowrap w-0`}>Needs updating<span className="max-sm:hidden font-normal text-zinc-500 dark:text-zinc-400"> (10+ years old)</span></th>
           </tr>
         </thead>
         <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">

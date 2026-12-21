@@ -176,7 +176,7 @@ export default function CountryStatsList({
   stats,
   selectedCountries,
   onCountrySelect,
-  speciesLabel = "# Assessed",
+  speciesLabel = "Assessed",
   showOutdatedMode = true,
   regionsFilter = EMPTY_REGIONS,
   placeKind = "countries",
@@ -374,7 +374,7 @@ export default function CountryStatsList({
               />
               {showOutdatedCount && (
                 <SortHeader
-                  label="# Needs Updating"
+                  label="Needs updating"
                   active={sortKey === "outdated"}
                   dir={sortDir}
                   dense={dense}
@@ -391,7 +391,7 @@ export default function CountryStatsList({
               )}
               {showOutdatedMode && (
                 <SortHeader
-                  label="% Needs Updating"
+                  label="% needs updating"
                   active={sortKey === "percentOutdated"}
                   dir={sortDir}
                   dense={dense}

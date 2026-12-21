@@ -44,12 +44,13 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    // iNat's q= search is fuzzy/relevance-ranked (by observation count), not
-    // an exact lookup — per_page=10 + the match filter below guards against
-    // a rare species losing the top spot to a much more commonly observed,
-    // unrelated taxon that happens to share its epithet (e.g. "Monachus
-    // monachus", the Mediterranean Monk Seal, ranks 10th behind several
-    // unrelated birds sharing "monachus").
+    // /taxa/autocomplete, not /taxa?q=: the plain search ranks by observation
+    // count, so a less-observed species can fall out of the first page
+    // entirely — "Lynx lynx" (~2k observations) came after bobcats and a page
+    // of lynx spiders and got no photo. Autocomplete puts an exact name match
+    // first. The match filter below still guards against taking the wrong
+    // taxon when there is no exact match (e.g. "Monachus monachus", the
+    // Mediterranean Monk Seal, vs. several birds sharing "monachus").
     //
     // Match on t.name OR matched_term, not just t.name: our scientific names
     // (from the Red List) sometimes use an older/synonym spelling that
@@ -63,7 +64,7 @@ export async function GET(request: NextRequest) {
     // Throws when iNaturalist fails: "no photo" is cached for an hour, and a
     // throttled lookup is not that.
     const taxaData = await inatJson<{ results?: InatTaxon[] }>(
-      `/taxa?q=${encodeURIComponent(name)}${anyRank ? "" : "&rank=species"}&per_page=10`
+      `/taxa/autocomplete?q=${encodeURIComponent(name)}${anyRank ? "" : "&rank=species"}&per_page=10`
     );
     const match = (taxaData.results || []).find(
       (t) => t.name === name || t.matched_term === name

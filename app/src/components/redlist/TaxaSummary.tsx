@@ -15,7 +15,7 @@ import { hasChildren, findNode, getAncestors, stripNodePrefix, OFFICIAL_IUCN_DES
 import { TAXONOMY_VIEWS } from "@/config/taxonomy-views";
 import { IUCN_SOURCE_URL } from "@/config/taxonomy-groups";
 import { isLiveDrilldownNode, nextDynamicRank, isDynamicNodeId, dynamicNodeDisplayName } from "@/lib/dynamic-taxon";
-import { scopeAppliesTo, type LayoutMode } from "@/hooks/useFilterParams";
+import { type LayoutMode } from "@/hooks/useFilterParams";
 import { treeChildrenFromFiles } from "@/lib/tree-children/loader";
 import { DEFAULT_GBIF_RECORD_MODE, type GbifRecordMode } from "@/lib/gbif-records";
 import type { BreakdownEntry } from "@/lib/data/col-breakdown";
@@ -85,19 +85,6 @@ export function sscGroupsUrl(scopeQs = ""): string {
 
 /** An SSC section's title as a row's name: "MAMMAL SPECIALIST GROUPS" → "Mammal Specialist Groups". */
 const sectionLabel = (title: string) => title.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
-
-// The Scope picker's regions (lib/region-scope.ts): one request per session,
-// started when this module loads so it is usually back before the toolbar draws.
-let loadedRegions: string[] | null = null;
-let regionsRequest: Promise<string[]> | null = null;
-function loadRegions(): Promise<string[]> {
-  regionsRequest ??= fetch("/api/redlist/regions")
-    .then((r) => (r.ok ? r.json() : null))
-    .then((d) => (loadedRegions = ((d?.regions ?? []) as { region: string }[]).map((x) => x.region)))
-    .catch(() => { regionsRequest = null; return []; });
-  return regionsRequest;
-}
-if (typeof window !== "undefined") void loadRegions();
 
 // Ordered categories for the breakdown bar (most threatened first)
 const BAR_CATEGORIES = Object.keys(CATEGORY_ORDER).sort(
@@ -169,6 +156,9 @@ export interface SelectedRow {
 }
 
 interface Props {
+  /** Shown at the start of the row under the table, beside the scope picker
+   *  (the landing page's examples), where that row has nothing of its own to say. */
+  footerStart?: React.ReactNode;
   onToggleTaxon: (taxonId: string, event: React.MouseEvent) => void;
   selectedTaxa: Set<string>;
   selectedSubgroups: Set<string>;
@@ -222,7 +212,6 @@ interface Props {
   gbifRecordMode?: GbifRecordMode;
   /** A region scope (lib/region-scope.ts): the table reads that region's assessments. Null: global. */
   assessmentScope?: string | null;
-  onAssessmentScopeChange?: (region: string | null) => void;
 }
 
 /**
@@ -326,7 +315,7 @@ export const getAssessedBarColor = (percent: number) =>
 export const getOutdatedBarColor = (percent: number) =>
   percent < 20 ? "#22c55e" : percent <= 50 ? "#f97316" : "#ef4444";
 
-// Info icon for the "# Needs Updating" header. This column's counts come from the
+// Info icon for the "Needs updating" header. This column's counts come from the
 // static data/taxa-summary.json build artifact (see README § Data Sync
 // Pipeline), computed as of the last data sync — not live, unlike the rest
 // of the dashboard — so the tooltip states that sync date directly rather
@@ -343,7 +332,7 @@ function OutdatedInfoIcon() {
   }, []);
   const dateFormat = { day: "numeric", month: "short", year: "numeric" } as const;
   return (
-    <span className="relative group normal-case font-normal">
+    <span className="relative group normal-case font-normal inline-flex align-middle">
       <FaInfoCircle size={11} className="text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300" />
       {/* Opens downward, right-aligned to the icon — opening sideways either blocks
           the neighboring column header (left) or clips against the viewport edge
@@ -378,20 +367,20 @@ const stickyClasses = "sticky left-0 z-10";
 const cellPad = "px-2 sm:px-3 py-2 md:px-4 md:py-2.5";
 const colDivider = "border-l border-zinc-200 dark:border-zinc-700";
 const numericTdNoDividerClasses = `${cellPad} text-right whitespace-nowrap w-0`;
-const numericThNoDividerClasses = `${cellPad} text-right text-sm font-bold text-zinc-600 dark:text-zinc-300 whitespace-nowrap w-0`;
+const numericThNoDividerClasses = `${cellPad} text-right text-sm font-semibold text-zinc-700 dark:text-zinc-200 whitespace-nowrap w-0`;
 const numericTdClasses = `${numericTdNoDividerClasses} ${colDivider}`;
 const numericThClasses = `${numericThNoDividerClasses} ${colDivider}`;
 const flexTdClasses = `${cellPad} ${colDivider} whitespace-nowrap w-0`;
-const flexThClasses = `${cellPad} ${colDivider} text-left text-sm font-bold text-zinc-600 dark:text-zinc-300 whitespace-nowrap w-0`;
+const flexThClasses = `${cellPad} ${colDivider} text-left text-sm font-semibold text-zinc-700 dark:text-zinc-200 whitespace-nowrap w-0`;
 // Bar-column headers (Assessed / Outdated / Unassessed / Not Evaluated) are allowed
 // to wrap: their cells already carry a bar min-width, so a long single-line header
 // (e.g. "# Needs Updating (10+ yrs old)") would otherwise force the column wider than
 // it needs to be and push the table into horizontal overflow.
-const centeredThClasses = `${cellPad} ${colDivider} text-center text-sm font-bold text-zinc-600 dark:text-zinc-300 w-0`;
+const centeredThClasses = `${cellPad} ${colDivider} text-center text-sm font-semibold text-zinc-700 dark:text-zinc-200 w-0`;
 // "# Described Species" is the widest single-line header after the taxon name
 // column; letting it wrap (like the bar-column headers above) keeps the column
 // from being wider than its numeric content actually needs.
-const numericThWrapClasses = `${cellPad} text-right text-sm font-bold text-zinc-600 dark:text-zinc-300 w-0 max-w-[110px]`;
+const numericThWrapClasses = `${cellPad} text-right text-sm font-semibold text-zinc-700 dark:text-zinc-200 w-0 max-w-[110px]`;
 
 // Toggleable column IDs (Taxon is always visible)
 type ColumnId = "described" | "colDescribed" | "assessed" | "outdated" | "breakdown" | "gbifUnassessed" | "colNe" | "totalGbifObs";
@@ -408,14 +397,14 @@ const SCOPE_HIDDEN_COLUMNS: ColumnId[] = [
 ];
 
 const COLUMN_LABELS: Record<ColumnId, string> = {
-  described: "# Described Species",
-  colDescribed: "# Described Species (CoL)",
-  assessed: "# Red List Assessed",
-  outdated: "# Needs Updating (10+ yrs old)",
-  breakdown: "Conservation Status Breakdown",
-  gbifUnassessed: "# Unassessed, 1+ GBIF Obs",
-  colNe: "# Not Evaluated",
-  totalGbifObs: "Total Obs",
+  described: "Described",
+  colDescribed: "Described (CoL)",
+  assessed: "Assessed",
+  outdated: "Needs updating (10+ years old)",
+  breakdown: "Conservation status breakdown",
+  gbifUnassessed: "Not Evaluated, with GBIF records",
+  colNe: "Not Evaluated",
+  totalGbifObs: "GBIF records",
 };
 
 // Hidden by default; the cog menu turns any of them on. "# Described (CoL)" stays
@@ -423,7 +412,7 @@ const COLUMN_LABELS: Record<ColumnId, string> = {
 // column's source instead; enable it to see both counts side by side.
 const DEFAULT_HIDDEN: ColumnId[] = ["colDescribed", "colNe", "gbifUnassessed", "totalGbifObs", "breakdown"];
 
-export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgroups, onToggleSubgroup, onNavigateToSubgroup, fullTable = false, onReselect, disableAllSpecies, layoutMode, onLayoutModeChange, countryModeContent, countryPillsContent, countryMapCompact = false, countryScope, realmScope, realmModeContent, placeScoped = false, onSelectedRow, onHoverTaxon, gbifRecordMode = DEFAULT_GBIF_RECORD_MODE, assessmentScope = null, onAssessmentScopeChange }: Props) {
+export default function TaxaSummary({ footerStart, onToggleTaxon, selectedTaxa, selectedSubgroups, onToggleSubgroup, onNavigateToSubgroup, fullTable = false, onReselect, disableAllSpecies, layoutMode, onLayoutModeChange, countryModeContent, countryPillsContent, countryMapCompact = false, countryScope, realmScope, realmModeContent, placeScoped = false, onSelectedRow, onHoverTaxon, gbifRecordMode = DEFAULT_GBIF_RECORD_MODE, assessmentScope = null }: Props) {
   const [rawTaxa, setTaxa] = useState<TaxonSummary[]>([]);
   const taxa = useMemo(() => withGbifMode(rawTaxa, gbifRecordMode), [rawTaxa, gbifRecordMode]);
   const [loading, setLoading] = useState(true);
@@ -761,43 +750,6 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
   const countryMode = layoutMode === "country";
   const realmMode = layoutMode === "realm";
 
-  // The regions a scope can be (lib/region-scope.ts), from the data. Requested
-  // once per session, as soon as this module loads, and the picker is drawn at
-  // once with whatever is known (Global, and the URL's own scope): waiting on the
-  // request to draw it made it pop in after the rest of the toolbar.
-  const [regions, setRegions] = useState<string[]>(() => loadedRegions ?? []);
-  useEffect(() => {
-    // Always through the shared request (cheap once it has come back): skipping
-    // when loadedRegions was set missed a response landing between the first
-    // render and this effect, leaving the picker with Global only.
-    if (!onAssessmentScopeChange) return;
-    let live = true;
-    loadRegions().then((r) => { if (live) setRegions(r); });
-    return () => { live = false; };
-  }, [onAssessmentScopeChange]);
-  const regionOptions = assessmentScope && !regions.includes(assessmentScope) ? [assessmentScope, ...regions] : regions;
-  // Which assessments everything on the page reads: IUCN's global ones, or one
-  // region's (Europe, Mediterranean, …), assessed under the regional guidelines.
-  // Only in the taxon view (useFilterParams' scopeAppliesTo).
-  const scopeSelect = onAssessmentScopeChange && scopeAppliesTo(layoutMode ?? null) ? (
-    // Its label and box are the Group by switch's (GroupBy): the same muted
-    // label, the same height and corners, so the two read as one family.
-    <span className="inline-flex items-center gap-1.5 sm:gap-2">
-      <span className="shrink-0 text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 whitespace-nowrap">Assessment scope</span>
-      <select
-        value={assessmentScope ?? ""}
-        onChange={(e) => onAssessmentScopeChange(e.target.value || null)}
-        aria-label="Assessment scope"
-        title="Global Red List assessments, or one region's (assessed under IUCN's regional guidelines)"
-        // Fixed to fit the longest region name, so the picker doesn't widen when
-        // the regions arrive after it is drawn.
-        className="w-36 sm:w-40 h-[30px] sm:h-[34px] text-sm bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 rounded-lg px-2 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 cursor-pointer focus:outline-none focus:ring-1 focus:ring-zinc-400 dark:focus:ring-zinc-500"
-      >
-        <option value="">Global</option>
-        {regionOptions.map((r) => <option key={r} value={r}>{r}</option>)}
-      </select>
-    </span>
-  ) : null;
 
   const [rawTable1aData, setTable1aData] = useState<Table1aSectionData[] | null>(null);
   const table1aData = useMemo(() => rawTable1aData?.map((sec) => ({ ...sec, rows: withGbifMode(sec.rows, gbifRecordMode) })) ?? null,
@@ -995,6 +947,9 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
   }, [flatDataAll, groupFilter, sscMode]);
 
   const groupFilterActive = sscMode && groupFilter.trim().length > 0;
+  // The row under the table starts with the caller's examples, unless it has
+  // something of its own to say there (Table 1a, a Specialist Group filter).
+  const showFooterStart = !!footerStart && !table1aMode && !groupFilterActive;
   const shownGroupCount = flatData?.reduce((n, s) => n + s.rows.length, 0) ?? 0;
   const totalGroupCount = flatDataAll?.reduce((n, s) => n + s.rows.length, 0) ?? 0;
 
@@ -1911,7 +1866,7 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
   const renderHead = () => (
     <thead>
       <tr className="bg-zinc-50 dark:bg-zinc-800 border-b border-zinc-200 dark:border-zinc-700">
-        <th className={`${stickyClasses} bg-zinc-50 dark:bg-zinc-800 ${taxonCellPad} ${flatMode ? "text-left" : "text-center"} text-sm font-bold text-zinc-600 dark:text-zinc-300 whitespace-nowrap w-0 ${flatMode ? "max-w-[160px] sm:max-w-[240px] lg:max-w-[300px]" : ""}`}>
+        <th className={`${stickyClasses} bg-zinc-50 dark:bg-zinc-800 ${taxonCellPad} ${flatMode ? "text-left" : "text-center"} text-sm font-semibold text-zinc-700 dark:text-zinc-200 whitespace-nowrap w-0 ${flatMode ? "max-w-[160px] sm:max-w-[240px] lg:max-w-[300px]" : ""}`}>
           {/* With the groups' filter, a phone's narrow column takes it on a line of its own. */}
           <div className={`flex items-center gap-1.5 ${sscMode ? "max-sm:flex-wrap" : ""} ${flatMode ? "justify-start" : "justify-center"}`}>
             {sscMode ? "Specialist Group" : "Taxon"}
@@ -1957,14 +1912,14 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
         {isVisible("described") && (
           <th className={flatMode ? numericThWrapClasses : numericThNoDividerClasses}>
             <span className="inline-flex items-center gap-1">
-              # Described Species
+              Described
               <DescribedSourceInfoIcon describedSource={describedSource} setDescribedSource={setDescribedSource}
                 onViewTable1a={!layoutMode && !fullTable && selectedTaxa.size === 0 ? () => onLayoutModeChange("table1a") : undefined} />
             </span>
           </th>
         )}
         {isVisible("colDescribed") && (
-          <th className={numericThClasses}># Described Species (CoL)</th>
+          <th className={numericThClasses}>{COLUMN_LABELS.colDescribed}</th>
         )}
         {isVisible("assessed") && (
           <th data-col="assessed" className={scopeStyleColumns && !realmBars ? `${wideOutdated ? centeredThClasses.replace(" w-0", " w-1/2") : centeredThClasses} whitespace-nowrap ${compactOutdated ? "lg:whitespace-normal" : ""} min-w-[80px]` : centeredThClasses}>
@@ -1973,39 +1928,41 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
                 wider than its box. On a phone the table scrolls anyway. */}
             {realmBars ? (
               <span className="inline-flex items-center gap-1">
-                # Red List Assessed
+                Assessed
                 <HoverNote note={placeBars ? PLACE_PERCENT_NOTE : REALM_PERCENT_NOTE}>
                   <FaInfoCircle size={11} className="text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300" />
                 </HoverNote>
               </span>
-            ) : "# Red List Assessed"}
+            ) : "Assessed"}
           </th>
         )}
         {isVisible("outdated") && (
           <th className={compactOutdated ? numericThNoDividerClasses : wideOutdated ? centeredThClasses.replace(" w-0", " w-1/2") : centeredThClasses}>
-            {/* The scope views used to shorten this to "# Needs Updating": the
-                full qualifier + info icon wouldn't fit on one non-wrapping line
-                in Country View's half-width column. Merging the old separate
-                "% Needs Updating" column into this one gave that width back, so
-                both scope views now carry the same header as the plain table —
-                a column that means the same thing shouldn't be named two ways
-                depending on which view you reached it from. */}
-            <span className="inline-flex items-center gap-1"># Needs Updating (10+ yrs old) <OutdatedInfoIcon /></span>
+            {/* Every view carries the same header: a column that means the same
+                thing shouldn't be named two ways depending on which view you
+                reached it from. The qualifier is lighter than the label, so the
+                column still reads as "Needs updating", and where the column is
+                narrow (Country View beside the map) it drops to its own line
+                rather than being shortened. */}
+            <span>
+              Needs updating{" "}
+              <span className="whitespace-nowrap font-normal text-zinc-500 dark:text-zinc-400">(10+ years old) <OutdatedInfoIcon /></span>
+            </span>
           </th>
         )}
 
         {isVisible("gbifUnassessed") && (
-          <th className={centeredThClasses}># Unassessed, 1+ GBIF Obs</th>
+          <th className={centeredThClasses}>{COLUMN_LABELS.gbifUnassessed}</th>
         )}
         {isVisible("colNe") && (
-          <th className={centeredThClasses}># Not Evaluated</th>
+          <th className={centeredThClasses}>{COLUMN_LABELS.colNe}</th>
         )}
         {isVisible("totalGbifObs") && (
-          <th className={numericThClasses}>Total Obs</th>
+          <th className={numericThClasses}>{COLUMN_LABELS.totalGbifObs}</th>
         )}
         {isVisible("breakdown") && (
           <th className={flexThClasses}>
-            <span className="uppercase">Conservation Status Breakdown</span>
+            <span>{COLUMN_LABELS.breakdown}</span>
             <div className="flex items-center gap-1.5 mt-1 font-normal normal-case">
               {BAR_CATEGORIES.map((cat) => (
                 <span key={cat} className="inline-flex items-center gap-0.5">
@@ -2583,7 +2540,8 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
     {perTaxa.length > 0 && selectedTaxa.size === 0 && (
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 mt-1.5">
         {/* What the table is showing, and from Table 1a the way back to the Taxa table. */}
-        <span className="flex flex-wrap items-baseline gap-x-3 pl-3 md:pl-4">
+        {/* The examples start flush with the table's left edge. */}
+        <div className={`flex-1 min-w-0 flex flex-wrap items-baseline gap-x-3 ${showFooterStart ? "" : "pl-3 md:pl-4"}`}>
         {/* No usage hints: the rows show they can be clicked and opened, and
             the one thing they don't (multi-select) is in each row's tooltip.
             What is left says what the table is showing. */}
@@ -2595,13 +2553,14 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
         )}
         {/* The way into Table 1a is where it is cited: the "# Described
             Species" heading's info (DescribedSourceInfoIcon). This is the way back. */}
+        {showFooterStart && footerStart}
         {table1aMode && !fullTable && (
           <button type="button" onClick={() => onLayoutModeChange(null)}
             className="text-sm text-zinc-400 dark:text-zinc-500 underline decoration-dotted underline-offset-2 hover:text-zinc-700 dark:hover:text-zinc-300">
             View as Taxa
           </button>
         )}
-        </span>
+        </div>
         {/* At the right, on a phone beside the Table 1a link. */}
         <span className="inline-flex items-center gap-1.5 ml-auto">
           {/* Assessed/Not Evaluated toggle used to be paired here too, but it's
@@ -2611,7 +2570,6 @@ export default function TaxaSummary({ onToggleTaxon, selectedTaxa, selectedSubgr
               only rule broke that. It now lives as the "Assessed Species"
               stat card's own header instead (RedListView), which is shown at
               both states. */}
-          {scopeSelect}
           {(table1aMode || sscMode) && (
             <span className="relative group/lm">
               <a
