@@ -4,6 +4,7 @@ All notable changes to the IUCN Red List Assessments Dashboard.
 
 ## [Unreleased]
 
+- **Faster sync**: one WCVP query in the link stage took about five minutes and ran twice a sync, because DuckDB fell back to a nested-loop join. Rewritten with plain join keys, it gives the same rows in under a second, and a sync from the link stage takes about 4 minutes instead of 14
 - The species list's **Table | Scatter** choice is now in the URL (`display=scatter`), so a link can open on the triage scatter and a scatter view can be shared
 - Changed the species tabs' order to **GBIF, Literature, Taxonomy, CITES, IUCN Red List Assessments** (was Taxonomy first), and a species now opens on **GBIF**: the evidence first. A link naming a tab still opens it; a link naming none, which used to mean Taxonomy, now opens GBIF
 - Fixed a link that switches between Species Assessed and Awaiting 1st Assessment losing its filters: opened in place, a view's `endemics=1` was dropped, and Back or Forward across a switch came back without the filters of the entry reached (amphibians CR + endemics returned as all amphibians)
