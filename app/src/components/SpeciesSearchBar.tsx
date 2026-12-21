@@ -155,6 +155,9 @@ export function SpeciesSearchBar() {
   const [focused, setFocused] = useState(false);
   const [highlightIndex, setHighlightIndex] = useState(0);
   const [loading, setLoading] = useState(false);
+  // The query the species and taxa above answer. Until it is the one in the
+  // box they are the last query's, so Enter waits for the new ones (below).
+  const [speciesQuery, setSpeciesQuery] = useState("");
   // Read when the dropdown opens, so the labels name the taxon on screen.
   const [scope, setScope] = useState<ReturnType<typeof currentScope>>(null);
 
@@ -215,6 +218,7 @@ export function SpeciesSearchBar() {
         if (controller.signal.aborted) return;
         setResults(data.results);
         setTaxaResults(data.taxa ?? []);
+        setSpeciesQuery(query);
         setScope(currentScope());
         setIsOpen(true);
         setHighlightIndex(0);
@@ -222,6 +226,7 @@ export function SpeciesSearchBar() {
         if (e instanceof DOMException && e.name === "AbortError") return;
         setResults([]);
         setTaxaResults([]);
+        setSpeciesQuery(query);
         // Still open: the countries, people and assessment-text rows don't need it.
         setScope(currentScope());
         setIsOpen(true);
@@ -404,11 +409,29 @@ export function SpeciesSearchBar() {
     reset();
   }, [reset]);
 
+  // Enter pressed before the species for what's in the box had arrived: the
+  // top row then was the last query's (type "snow", then a name only the
+  // server knows, and Enter opened a Snow… species). It is acted on once they
+  // arrive, on the row that is then highlighted, the top one.
+  const enterPendingRef = useRef(false);
+  const speciesFresh = speciesQuery === query;
+  useEffect(() => {
+    if (!enterPendingRef.current || !speciesFresh) return;
+    enterPendingRef.current = false;
+    const list = itemsRef.current;
+    if (list.length > 0) select(list[Math.min(Math.max(highlightIndex, 0), list.length - 1)]);
+  }, [speciesFresh, highlightIndex, select]);
+
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "Escape") {
       setIsOpen(false);
       setFocused(false);
       inputRef.current?.blur();
+      return;
+    }
+    if (e.key === "Enter" && query.trim().length >= 2 && !speciesFresh) {
+      e.preventDefault();
+      enterPendingRef.current = true;
       return;
     }
     if (!isOpen || items.length === 0) return;
@@ -521,7 +544,9 @@ export function SpeciesSearchBar() {
             </svg>
             <span className="min-w-0 font-medium text-zinc-900 dark:text-zinc-100">{p.name}</span>
             <span className="flex flex-wrap gap-1 ml-auto">
-              {p.roles.slice(0, 3).map(({ role, count, group }) => (
+              {/* Every line (five at most): an assessor who mostly reviews still
+                  needs a way to what they assessed. */}
+              {p.roles.map(({ role, count, group }) => (
                 <button
                   key={role}
                   onClick={(e) => { e.stopPropagation(); select(item, role); }}

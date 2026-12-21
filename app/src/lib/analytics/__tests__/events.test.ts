@@ -258,6 +258,17 @@ describe("search events", () => {
   });
 
   describe("captureSearchNoResults", () => {
+    it.each(["Smithers, Q.", "Smithers Q", "Smithers Q."])("withholds %j, written as a credited name is", (q) => {
+      captureSearchNoResults(q);
+      const props = posthog.capture.mock.calls[0][1];
+      expect(props).toEqual({ query: "withheld" });
+    });
+
+    it.each(["P. leo", "Panthera leo", "Snow Leopard"])("still records %j, a species name", (q) => {
+      captureSearchNoResults(q);
+      expect(posthog.capture.mock.calls[0][1].query).toBe(q);
+    });
+
     it("captures the query and a search-aware $current_url", () => {
       captureSearchNoResults("notaspecies");
       expect(posthog.capture).toHaveBeenCalledWith(

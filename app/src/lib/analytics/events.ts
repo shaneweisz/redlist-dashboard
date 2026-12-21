@@ -211,9 +211,25 @@ export function captureSearchResultSelected(params: {
  */
 export function captureSearchNoResults(query: string): void {
   if (!enabled()) return;
+  // The box also finds people, so a query written the way credits are
+  // ("Smith, J.", "Smith J.") is a person's name: counted, never recorded, as a
+  // picked person is (captureSearchResultSelected). A species or taxon name has
+  // neither a comma nor a lone initial.
+  if (looksLikePersonName(query)) {
+    posthog.capture("search_no_results", { query: "withheld" });
+    return;
+  }
   const currentUrl = searchCurrentUrl(query);
   posthog.capture("search_no_results", {
     ...(currentUrl ? { $current_url: currentUrl } : {}),
     query: query.slice(0, MAX_VALUE_LENGTH),
   });
+}
+
+/**
+ * A comma, or a lone initial after a word ("Smith J."): how a credited name is
+ * written. An abbreviated genus ("P. leo") starts with its initial, so it still counts as a species.
+ */
+export function looksLikePersonName(query: string): boolean {
+  return /,/.test(query) || /\S\s+\p{Lu}\.?(\s|$)/u.test(query.trim());
 }

@@ -21,11 +21,48 @@ const CANONICAL_NAMES: Record<string, string> = {
   "Cox, N.": "Cox, N.A.",
 };
 
+/**
+ * A person's name without the role or team some credit lines add after it:
+ * "Hilton-Taylor, C. (Southern African Plants Red List Authority)" is the
+ * Hilton-Taylor, C. credited elsewhere, and was counted, charted, filtered and
+ * searched as a second person (114 of the 140 such names repeat a plain name
+ * already credited). Only a "Surname, Initials" name loses its brackets: in an
+ * organisation's name ("Botanic Gardens Conservation International (BGCI)")
+ * they belong. A bracket cut off by an " & " inside it ("Sadovy, Y. (Grouper",
+ * from "(Grouper & Wrasse Specialist Group)") goes too.
+ */
+const AFFILIATED_NAME = /^([^,()]+, (?:\p{Lu}\.?(?:-|\s)?)+?)\s*\([^()]*\)?\.?$/u;
+export function withoutAffiliation(name: string): string {
+  const m = name.match(AFFILIATED_NAME);
+  return m ? m[1].trim() : name;
+}
+
+/** `s` split on `sep` where it is outside round brackets. */
+function splitOutsideBrackets(s: string, sep: string): string[] {
+  const parts: string[] = [];
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i < s.length; i++) {
+    if (s[i] === "(") depth++;
+    else if (s[i] === ")") depth = Math.max(0, depth - 1);
+    else if (depth === 0 && s.startsWith(sep, i)) {
+      parts.push(s.slice(start, i));
+      start = i + sep.length;
+      i += sep.length - 1;
+    }
+  }
+  parts.push(s.slice(start));
+  return parts;
+}
+
 export function parseAssessors(raw: string | null | undefined): string[] {
   if (!raw || !raw.trim()) return [];
 
   // First split on " & "
-  const ampersandParts = raw.split(" & ");
+  // …but not an " & " inside brackets: "Sadovy, Y. (Grouper & Wrasse
+  // Specialist Group)" is one person, not "Sadovy, Y. (Grouper" and a
+  // "Wrasse Specialist Group)".
+  const ampersandParts = splitOutsideBrackets(raw, " & ");
   const names: string[] = [];
 
   for (const part of ampersandParts) {
@@ -58,7 +95,11 @@ export function parseAssessors(raw: string | null | undefined): string[] {
     }
   }
 
-  return names.filter(Boolean).map(n => CANONICAL_NAMES[n] ?? n);
+  return names
+    // "Jaffré, T. <i>et al.</i>": the others aren't named, so the name is Jaffré, T.'s
+    // (and a bare "<i>et al.</i>" names no one).
+    .map((n) => n.replace(/\s*(?:<i>)?\s*et al\.?\s*(?:<\/i>)?\s*$/i, "").trim())
+    .filter(Boolean).map(withoutAffiliation).map(n => CANONICAL_NAMES[n] ?? n);
 }
 
 
