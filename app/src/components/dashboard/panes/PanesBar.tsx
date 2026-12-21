@@ -19,7 +19,7 @@ import { goHome } from "@/lib/dashboard/go-home";
  *  the checklist's for species in it, the nearby map's for a place — where a
  *  second box looking up any species anywhere is one too many, and on a
  *  phone takes a row from the page. */
-export function PanesBar({ nav = <TaxonBreadcrumb />, sticky = false, search = true }: { nav?: ReactNode; sticky?: boolean; search?: boolean } = {}) {
+export function PanesBar({ nav = <TaxonBreadcrumb />, sticky = false, search = true, tools }: { nav?: ReactNode; sticky?: boolean; search?: boolean; /** Page settings, before the theme toggle. */ tools?: ReactNode } = {}) {
   const brand = useBrand();
   return (
     <header className={`shrink-0 ${sticky ? "sticky top-0" : "relative"} z-40 flex ${search ? "max-sm:flex-wrap" : ""} items-center gap-x-3 gap-y-2 px-4 py-2 bg-white dark:bg-zinc-900 border-b border-zinc-200 dark:border-zinc-800`}>
@@ -36,6 +36,7 @@ export function PanesBar({ nav = <TaxonBreadcrumb />, sticky = false, search = t
           of its own; without it the bar is one row, the page's name cut short to fit. */}
       <div className={`ml-auto flex items-center justify-end gap-3 ${search ? "flex-1 min-w-0 sm:min-w-[16rem] max-sm:basis-full" : "shrink-0"}`}>
         {search && <div className="flex-1 min-w-0 sm:max-w-[28rem]"><SpeciesSearchBar /></div>}
+        {tools}
         <ThemeToggle />
         <AuthStatus />
       </div>

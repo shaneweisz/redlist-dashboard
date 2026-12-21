@@ -24,7 +24,7 @@ export function DashboardTaxaSummary({ fullTable = false, onReselect, layoutOver
     assessmentScope, placeCountries, placeRealms, countryLandingError, countryLandingStats, countryScope, enterCountryDrilldown,
     gbifRecordMode, handleCountryDrilldown, handleCountryRemove, handleRegionsChange, handleToggleTaxon,
     hoverCountry, hoverTaxon, isNewAssessments, layoutMode, mapSortDirection, mapSortKey, mapViewMode,
-    navigateToTaxonSubgroup, openRealmTaxon, selectedCountries, selectedSubgroups, selectedTaxa, setAssessmentScope,
+    navigateToTaxonSubgroup, openRealmTaxon, selectedCountries, selectedSubgroups, selectedTaxa,
     setCountryLandingFailed, setLayoutMode, setMapSort, setMapViewMode, setSelectedRow,
     selectedSystems, setSelectedSystems, skipClearOnTaxaChangeRef, toggleSubgroup, triageHoverOn,
   } = useDashboard();
@@ -158,7 +158,6 @@ export function DashboardTaxaSummary({ fullTable = false, onReselect, layoutOver
             openRealmTaxon(realm, root, root === nodeId ? null : nodeId);
           }} />
       )}
-      onAssessmentScopeChange={setAssessmentScope}
       onSelectedRow={setSelectedRow}
       onHoverTaxon={hoverTaxon}
       onToggleSubgroup={toggleSubgroup}

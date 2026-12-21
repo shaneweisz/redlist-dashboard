@@ -15,7 +15,7 @@ import { hasChildren, findNode, getAncestors, stripNodePrefix, OFFICIAL_IUCN_DES
 import { TAXONOMY_VIEWS } from "@/config/taxonomy-views";
 import { IUCN_SOURCE_URL } from "@/config/taxonomy-groups";
 import { isLiveDrilldownNode, nextDynamicRank, isDynamicNodeId, dynamicNodeDisplayName } from "@/lib/dynamic-taxon";
-import { scopeAppliesTo, type LayoutMode } from "@/hooks/useFilterParams";
+import { type LayoutMode } from "@/hooks/useFilterParams";
 import { treeChildrenFromFiles } from "@/lib/tree-children/loader";
 import { DEFAULT_GBIF_RECORD_MODE, type GbifRecordMode } from "@/lib/gbif-records";
 import type { BreakdownEntry } from "@/lib/data/col-breakdown";
@@ -85,19 +85,6 @@ export function sscGroupsUrl(scopeQs = ""): string {
 
 /** An SSC section's title as a row's name: "MAMMAL SPECIALIST GROUPS" → "Mammal Specialist Groups". */
 const sectionLabel = (title: string) => title.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
-
-// The Scope picker's regions (lib/region-scope.ts): one request per session,
-// started when this module loads so it is usually back before the toolbar draws.
-let loadedRegions: string[] | null = null;
-let regionsRequest: Promise<string[]> | null = null;
-function loadRegions(): Promise<string[]> {
-  regionsRequest ??= fetch("/api/redlist/regions")
-    .then((r) => (r.ok ? r.json() : null))
-    .then((d) => (loadedRegions = ((d?.regions ?? []) as { region: string }[]).map((x) => x.region)))
-    .catch(() => { regionsRequest = null; return []; });
-  return regionsRequest;
-}
-if (typeof window !== "undefined") void loadRegions();
 
 // Ordered categories for the breakdown bar (most threatened first)
 const BAR_CATEGORIES = Object.keys(CATEGORY_ORDER).sort(
@@ -225,7 +212,6 @@ interface Props {
   gbifRecordMode?: GbifRecordMode;
   /** A region scope (lib/region-scope.ts): the table reads that region's assessments. Null: global. */
   assessmentScope?: string | null;
-  onAssessmentScopeChange?: (region: string | null) => void;
 }
 
 /**
@@ -426,7 +412,7 @@ const COLUMN_LABELS: Record<ColumnId, string> = {
 // column's source instead; enable it to see both counts side by side.
 const DEFAULT_HIDDEN: ColumnId[] = ["colDescribed", "colNe", "gbifUnassessed", "totalGbifObs", "breakdown"];
 
-export default function TaxaSummary({ footerStart, onToggleTaxon, selectedTaxa, selectedSubgroups, onToggleSubgroup, onNavigateToSubgroup, fullTable = false, onReselect, disableAllSpecies, layoutMode, onLayoutModeChange, countryModeContent, countryPillsContent, countryMapCompact = false, countryScope, realmScope, realmModeContent, placeScoped = false, onSelectedRow, onHoverTaxon, gbifRecordMode = DEFAULT_GBIF_RECORD_MODE, assessmentScope = null, onAssessmentScopeChange }: Props) {
+export default function TaxaSummary({ footerStart, onToggleTaxon, selectedTaxa, selectedSubgroups, onToggleSubgroup, onNavigateToSubgroup, fullTable = false, onReselect, disableAllSpecies, layoutMode, onLayoutModeChange, countryModeContent, countryPillsContent, countryMapCompact = false, countryScope, realmScope, realmModeContent, placeScoped = false, onSelectedRow, onHoverTaxon, gbifRecordMode = DEFAULT_GBIF_RECORD_MODE, assessmentScope = null }: Props) {
   const [rawTaxa, setTaxa] = useState<TaxonSummary[]>([]);
   const taxa = useMemo(() => withGbifMode(rawTaxa, gbifRecordMode), [rawTaxa, gbifRecordMode]);
   const [loading, setLoading] = useState(true);
@@ -764,43 +750,6 @@ export default function TaxaSummary({ footerStart, onToggleTaxon, selectedTaxa, 
   const countryMode = layoutMode === "country";
   const realmMode = layoutMode === "realm";
 
-  // The regions a scope can be (lib/region-scope.ts), from the data. Requested
-  // once per session, as soon as this module loads, and the picker is drawn at
-  // once with whatever is known (Global, and the URL's own scope): waiting on the
-  // request to draw it made it pop in after the rest of the toolbar.
-  const [regions, setRegions] = useState<string[]>(() => loadedRegions ?? []);
-  useEffect(() => {
-    // Always through the shared request (cheap once it has come back): skipping
-    // when loadedRegions was set missed a response landing between the first
-    // render and this effect, leaving the picker with Global only.
-    if (!onAssessmentScopeChange) return;
-    let live = true;
-    loadRegions().then((r) => { if (live) setRegions(r); });
-    return () => { live = false; };
-  }, [onAssessmentScopeChange]);
-  const regionOptions = assessmentScope && !regions.includes(assessmentScope) ? [assessmentScope, ...regions] : regions;
-  // Which assessments everything on the page reads: IUCN's global ones, or one
-  // region's (Europe, Mediterranean, …), assessed under the regional guidelines.
-  // Only in the taxon view (useFilterParams' scopeAppliesTo).
-  const scopeSelect = onAssessmentScopeChange && scopeAppliesTo(layoutMode ?? null) ? (
-    // Its label and box are the Group by switch's (GroupBy): the same muted
-    // label, the same height and corners, so the two read as one family.
-    <span className="inline-flex items-center gap-1.5 sm:gap-2">
-      <span className="shrink-0 text-sm text-zinc-500 dark:text-zinc-400 whitespace-nowrap">Assessment scope</span>
-      <select
-        value={assessmentScope ?? ""}
-        onChange={(e) => onAssessmentScopeChange(e.target.value || null)}
-        aria-label="Assessment scope"
-        title="Global Red List assessments, or one region's (assessed under IUCN's regional guidelines)"
-        // Fixed to fit the longest region name, so the picker doesn't widen when
-        // the regions arrive after it is drawn.
-        className="w-36 sm:w-40 h-[30px] sm:h-[34px] text-sm bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 rounded-lg px-2 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 cursor-pointer focus:outline-none focus:ring-1 focus:ring-zinc-400 dark:focus:ring-zinc-500"
-      >
-        <option value="">Global</option>
-        {regionOptions.map((r) => <option key={r} value={r}>{r}</option>)}
-      </select>
-    </span>
-  ) : null;
 
   const [rawTable1aData, setTable1aData] = useState<Table1aSectionData[] | null>(null);
   const table1aData = useMemo(() => rawTable1aData?.map((sec) => ({ ...sec, rows: withGbifMode(sec.rows, gbifRecordMode) })) ?? null,
@@ -2589,15 +2538,10 @@ export default function TaxaSummary({ footerStart, onToggleTaxon, selectedTaxa, 
         true again for the background refetch even though perTaxa/taxa still
         hold the previous country's data). */}
     {perTaxa.length > 0 && selectedTaxa.size === 0 && (
-      // Beside the examples, top-aligned: by two rows of them the picker sits
-      // level with the first (their 4px top pad centres that row on it).
-      <div className={`flex flex-wrap ${showFooterStart ? "items-start" : "items-center"} justify-between gap-x-3 ${showFooterStart ? "max-sm:gap-y-3" : ""} gap-y-1.5 mt-1.5`}>
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 mt-1.5">
         {/* What the table is showing, and from Table 1a the way back to the Taxa table. */}
-        {/* The examples start flush with the table's left edge, as the picker
-            ends flush with its right; on a desktop they wrap beside it, and on
-            a phone take a line of their own below it: the picker is the
-            table's setting, so it stays against the table. */}
-        <div className={`flex-1 min-w-0 flex flex-wrap items-baseline gap-x-3 ${showFooterStart ? "max-sm:basis-full sm:pt-1" : "pl-3 md:pl-4"}`}>
+        {/* The examples start flush with the table's left edge. */}
+        <div className={`flex-1 min-w-0 flex flex-wrap items-baseline gap-x-3 ${showFooterStart ? "" : "pl-3 md:pl-4"}`}>
         {/* No usage hints: the rows show they can be clicked and opened, and
             the one thing they don't (multi-select) is in each row's tooltip.
             What is left says what the table is showing. */}
@@ -2617,9 +2561,8 @@ export default function TaxaSummary({ footerStart, onToggleTaxon, selectedTaxa, 
           </button>
         )}
         </div>
-        {/* At the right, on a phone beside the Table 1a link, or first,
-            above the examples. */}
-        <span className={`inline-flex items-center gap-1.5 ml-auto ${showFooterStart ? "max-sm:order-first" : ""}`}>
+        {/* At the right, on a phone beside the Table 1a link. */}
+        <span className="inline-flex items-center gap-1.5 ml-auto">
           {/* Assessed/Not Evaluated toggle used to be paired here too, but it's
               a scope control that matters just as much (more, really) once
               you've drilled into a specific taxon as it does on this landing
@@ -2627,7 +2570,6 @@ export default function TaxaSummary({ footerStart, onToggleTaxon, selectedTaxa, 
               only rule broke that. It now lives as the "Assessed Species"
               stat card's own header instead (RedListView), which is shown at
               both states. */}
-          {scopeSelect}
           {(table1aMode || sscMode) && (
             <span className="relative group/lm">
               <a
