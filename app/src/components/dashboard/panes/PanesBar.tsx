@@ -21,8 +21,11 @@ import { goHome } from "@/lib/dashboard/go-home";
  *  phone takes a row from the page. */
 export function PanesBar({ nav = <TaxonBreadcrumb />, sticky = false, search = true, tools }: { nav?: ReactNode; sticky?: boolean; search?: boolean; /** Page settings, before the theme toggle. */ tools?: ReactNode } = {}) {
   const brand = useBrand();
+  // z-50: above the panes' own corner buttons (z-40, later on the page), so
+  // what drops down from the bar (the search's hints and results, the
+  // breadcrumb's menus) covers them rather than showing them through.
   return (
-    <header className={`shrink-0 ${sticky ? "sticky top-0" : "relative"} z-40 flex ${search ? "max-sm:flex-wrap" : ""} items-center gap-x-3 gap-y-2 px-4 py-2 bg-white dark:bg-zinc-900 border-b border-zinc-200 dark:border-zinc-800`}>
+    <header className={`shrink-0 ${sticky ? "sticky top-0" : "relative"} z-50 flex ${search ? "max-sm:flex-wrap" : ""} items-center gap-x-3 gap-y-2 px-4 py-2 bg-white dark:bg-zinc-900 border-b border-zinc-200 dark:border-zinc-800`}>
       <button type="button" onClick={goHome} title="Back to home"
         className="flex items-center gap-1.5 shrink-0 hover:opacity-80 transition-opacity">
         {brand.showGlobe && <FaGlobeAmericas className="text-xl text-emerald-600 dark:text-emerald-400" aria-hidden="true" />}
