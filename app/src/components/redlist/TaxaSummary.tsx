@@ -2591,9 +2591,10 @@ export default function TaxaSummary({ footerStart, onToggleTaxon, selectedTaxa, 
       // level with the first (their 4px top pad centres that row on it).
       <div className={`flex flex-wrap ${showFooterStart ? "items-start" : "items-center"} justify-between gap-x-3 gap-y-1.5 mt-1.5`}>
         {/* What the table is showing, and from Table 1a the way back to the Taxa table. */}
-        {/* The examples take a line of their own on a phone, above the picker;
-            on a desktop they wrap beside it. */}
-        <div className={`flex-1 min-w-0 flex flex-wrap items-baseline gap-x-3 pl-3 md:pl-4 ${showFooterStart ? "max-sm:basis-full sm:pt-1" : ""}`}>
+        {/* The examples start flush with the table's left edge, as the picker
+            ends flush with its right; they take a line of their own on a
+            phone, above the picker, and on a desktop wrap beside it. */}
+        <div className={`flex-1 min-w-0 flex flex-wrap items-baseline gap-x-3 ${showFooterStart ? "max-sm:basis-full sm:pt-1" : "pl-3 md:pl-4"}`}>
         {/* No usage hints: the rows show they can be clicked and opened, and
             the one thing they don't (multi-select) is in each row's tooltip.
             What is left says what the table is showing. */}
