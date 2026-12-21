@@ -22,9 +22,11 @@ import { useColSourceNames } from "@/hooks/useColSourceNames";
 import { NO_REALM } from "@/lib/realms";
 
 /** Every active filter as a removable pill, field by field. */
-export function ActiveFilterChips({ omitTaxon = false }: {
+export function ActiveFilterChips({ omitTaxon = false, omitCredits = false }: {
   /** Leave out the taxon and group pills, where a breadcrumb already says them. */
   omitTaxon?: boolean;
+  /** Leave out the people's pills, where a person's header already names them. */
+  omitCredits?: boolean;
 }) {
   const {
     assessmentScope, breakdownFilter, endemicsOnly, exactFilters, filters, gbifRanges, getCountryName, setFilter,
@@ -483,7 +485,7 @@ export function ActiveFilterChips({ omitTaxon = false }: {
       </button>
     )}
   {/* People */}
-    {!isNewAssessments && Array.from(selectedAssessors).map(name => (
+    {!isNewAssessments && !omitCredits && Array.from(selectedAssessors).map(name => (
       <button
         key={`a-${name}`}
         onClick={() => setSelectedAssessors(prev => { const next = new Set(prev); next.delete(name); return next; })}
@@ -493,7 +495,7 @@ export function ActiveFilterChips({ omitTaxon = false }: {
         <span className="text-sm">×</span>
       </button>
     ))}
-    {!isNewAssessments && Array.from(selectedReviewers).map(name => (
+    {!isNewAssessments && !omitCredits && Array.from(selectedReviewers).map(name => (
       <button
         key={`r-${name}`}
         onClick={() => setSelectedReviewers(prev => { const next = new Set(prev); next.delete(name); return next; })}
@@ -503,7 +505,7 @@ export function ActiveFilterChips({ omitTaxon = false }: {
         <span className="text-sm">×</span>
       </button>
     ))}
-    {!isNewAssessments && Array.from(selectedFacilitators).map(name => (
+    {!isNewAssessments && !omitCredits && Array.from(selectedFacilitators).map(name => (
       <button
         key={`f-${name}`}
         onClick={() => setSelectedFacilitators(prev => { const next = new Set(prev); next.delete(name); return next; })}
@@ -513,7 +515,7 @@ export function ActiveFilterChips({ omitTaxon = false }: {
         <span className="text-sm">×</span>
       </button>
     ))}
-    {!isNewAssessments && Array.from(selectedContributors).map(name => (
+    {!isNewAssessments && !omitCredits && Array.from(selectedContributors).map(name => (
       <button
         key={`c-${name}`}
         onClick={() => setSelectedContributors(prev => { const next = new Set(prev); next.delete(name); return next; })}
@@ -527,7 +529,7 @@ export function ActiveFilterChips({ omitTaxon = false }: {
         ("Centro Nacional de Conservação da Flora (CNCFlora)"), so this one
         truncates rather than pushing the whole row off screen; the full
         name stays available on hover. */}
-    {!isNewAssessments && Array.from(selectedInstitutions).map(name => (
+    {!isNewAssessments && !omitCredits && Array.from(selectedInstitutions).map(name => (
       <button
         key={`i-${name}`}
         onClick={() => setSelectedInstitutions(prev => { const next = new Set(prev); next.delete(name); return next; })}

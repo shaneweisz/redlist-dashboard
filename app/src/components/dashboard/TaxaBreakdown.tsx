@@ -55,19 +55,23 @@ function openWithFilters(id: string) {
  * taxon with its count, opening its own page (smaller and faster than All
  * species) with the filters kept. `of`: what the page holds in the view shown.
  */
-export function TaxaMatches({ parts, total, of, className = "" }: {
+export function TaxaMatches({ parts, total, of, heading, className = "" }: {
   parts: TaxaPart[];
   total: number;
   of: string | null;
+  /** In place of "N species match, in K taxa", where N is said already. */
+  heading?: string;
   className?: string;
 }) {
   return (
     <div data-taxa-matches className={`rounded-xl bg-zinc-100 dark:bg-zinc-800/70 px-3 py-2.5 text-sm ${className}`}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-        <span className="text-zinc-600 dark:text-zinc-300">
-          <span className="text-xl font-bold tabular-nums text-zinc-900 dark:text-zinc-100">{total.toLocaleString()}</span>
-          {" "}species match{parts.length > 1 ? `, in ${parts.length} taxa` : `, all in ${parts[0].name}`}
-        </span>
+        {heading ? <span className="text-zinc-600 dark:text-zinc-300">{heading}</span> : (
+          <span className="text-zinc-600 dark:text-zinc-300">
+            <span className="text-xl font-bold tabular-nums text-zinc-900 dark:text-zinc-100">{total.toLocaleString()}</span>
+            {" "}species match{parts.length > 1 ? `, in ${parts.length} taxa` : `, all in ${parts[0].name}`}
+          </span>
+        )}
         {of && <span className="text-xs text-zinc-500 dark:text-zinc-400">{of}</span>}
       </div>
       <div className="flex h-3 mt-2 gap-0.5 rounded overflow-hidden" aria-hidden>
@@ -99,11 +103,11 @@ export function TaxaMatches({ parts, total, of, className = "" }: {
  * list's chips are where filters are taken off. They show on a phone's Charts
  * tab too, where the list and its chips are a tab away.
  */
-export function MatchFilters({ className = "" }: { className?: string }) {
+export function MatchFilters({ className = "", omitCredits = false }: { className?: string; omitCredits?: boolean }) {
   return (
     <div inert aria-hidden data-match-filters
       className={`flex-wrap items-center gap-1 [&_button]:whitespace-nowrap [&_button]:px-2 [&_button]:py-0.5 [&_button]:text-[11px] [&_button_span]:text-[11px] [&_button>span:last-child]:hidden ${className}`}>
-      <ActiveFilterChips omitTaxon />
+      <ActiveFilterChips omitTaxon omitCredits={omitCredits} />
     </div>
   );
 }

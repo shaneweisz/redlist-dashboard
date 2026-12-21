@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
-import { TaxaMatches, useTaxaMatches } from "@/components/dashboard/TaxaBreakdown";
+import { MatchFilters, TaxaMatches, useTaxaMatches } from "@/components/dashboard/TaxaBreakdown";
 import { getOutdatedBarColor } from "@/components/redlist/TaxaSummary";
 import { openDashboard } from "@/lib/dashboard/go-home";
 import { initials, personSummary, ROLE_LABEL, singlePerson, type PersonSummary } from "@/lib/dashboard/person";
@@ -66,19 +66,23 @@ function openRole(name: string, from: CreditAxis, to: CreditAxis) {
  */
 export function PersonHeader({ person, row }: { person: Person; row: boolean }) {
   const { name, role, summary, loading } = person;
-  const { selectedTaxa, selectedRow } = useDashboard();
+  const { selectedTaxa, selectedRow, sortedSpecies } = useDashboard();
   const matches = useTaxaMatches();
   const count = summary.roles.find((r) => r.role === role)?.count ?? 0;
   const pct = count > 0 ? (summary.outdated / count) * 100 : null;
+  // Other filters (a status, a country…) narrowing the list below their
+  // species: their share needing updating no longer describes what is shown,
+  // so the filters say what is, as a taxon's filtered header does (#825).
+  const narrowed = !loading && sortedSpecies.length < count;
   // On a taxon's page, their work there: said as a place is.
   const place = !selectedTaxa.has("all") && selectedRow ? selectedRow.name : null;
   const several = summary.roles.length > 1;
   const compact = !row;
 
-  // One line: the line under their name says it, so no card (a switch with
-  // one option, or a summary that repeats it).
+  // One line: no card (a switch with one option); the line under their
+  // name says it instead.
   const cards = several && !loading && (
-    <div role="tablist" aria-label="Credit line"
+    <div role="group" aria-label="Credit line"
       className={`flex gap-1 p-1 rounded-xl bg-zinc-100 dark:bg-zinc-800/70 text-sm ${row ? "w-full @[40rem]:w-[26rem] @[52rem]:w-[33rem] shrink-0" : "w-full"}`}>
       {summary.roles.map(({ role: r, count: n }) => {
         const selected = r === role;
@@ -90,7 +94,7 @@ export function PersonHeader({ person, row }: { person: Person; row: boolean }) 
         );
         const look = `flex-1 min-w-0 ${compact ? "px-1.5" : "px-3"} py-1.5 rounded-lg border text-center`;
         return (
-          <button key={r} type="button" role="tab" aria-selected={selected}
+          <button key={r} type="button" aria-pressed={selected}
             title={selected ? undefined : `Their work as ${ROLE_LABEL[r].toLowerCase()}`}
             onClick={() => { if (!selected) openRole(name, role, r); }}
             className={`${look} transition-colors ${selected
@@ -117,29 +121,41 @@ export function PersonHeader({ person, row }: { person: Person; row: boolean }) 
                 <span className="shrink-0 px-2 py-0.5 text-xs font-medium rounded-full bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">in {place}</span>
               )}
             </div>
-            <div className="text-sm text-zinc-500 dark:text-zinc-400">
-              {loading
-                ? <>{ROLE_LABEL[role]} <span className="inline-block align-middle h-3.5 w-40 rounded bg-zinc-100 dark:bg-zinc-800 animate-pulse" aria-label="Loading" /></>
-                : <>{ROLE_LABEL[role]} on the latest assessment of {count.toLocaleString()} species</>}
-            </div>
-            {loading && <div className="mt-1.5 h-4 w-56 rounded bg-zinc-100 dark:bg-zinc-800 animate-pulse" aria-hidden="true" />}
-            {!loading && pct != null && (
-              <div data-person-outdated className="mt-1.5 grid grid-cols-[minmax(2.5rem,7rem)_auto] items-center gap-x-2 text-xs text-zinc-600 dark:text-zinc-300"
+            {/* With cards, the selected one says the line and its count; with
+                one line, this says it. */}
+            {loading && <div className="mt-1.5 h-4 w-56 rounded bg-zinc-100 dark:bg-zinc-800 animate-pulse" aria-label="Loading" />}
+            {!loading && !several && (
+              <div className="text-sm text-zinc-500 dark:text-zinc-400">
+                {ROLE_LABEL[role]} · <span className="tabular-nums">{count.toLocaleString()}</span> species
+              </div>
+            )}
+            {!loading && !narrowed && pct != null && (
+              <div data-person-outdated className="mt-1.5 grid grid-cols-[minmax(2.5rem,6rem)_minmax(0,1fr)] items-center gap-x-2 text-xs text-zinc-600 dark:text-zinc-300"
                 title={`${summary.outdated.toLocaleString()} of these ${count.toLocaleString()} species were last assessed 10 or more years ago`}>
                 <span className="h-2 rounded-full bg-zinc-200 dark:bg-zinc-700 overflow-hidden" aria-hidden="true">
                   <span className="block h-full rounded-full" style={{ width: `${Math.min(100, pct)}%`, backgroundColor: getOutdatedBarColor(pct) }} />
                 </span>
-                <span className="whitespace-nowrap">
+                {/* Wraps rather than running under the cards beside it. */}
+                <span className="min-w-0">
                   <span className="font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">{pct.toFixed(1)}%</span> need updating
-                  <span className="tabular-nums text-zinc-400 dark:text-zinc-500"> ({summary.outdated.toLocaleString()})</span>
+                  <span className="tabular-nums text-zinc-400 dark:text-zinc-500 whitespace-nowrap"> ({summary.outdated.toLocaleString()})</span>
                 </span>
               </div>
             )}
+            {/* The page's other filters, in its place: what the bar below
+                counts, which the cards' numbers don't. */}
+            {narrowed && <MatchFilters omitCredits className="flex mt-1.5" />}
           </div>
         </div>
         {cards}
       </div>
-      {matches && <TaxaMatches parts={matches.parts} total={matches.total} of={null} />}
+      {/* Their count is said above: with no other filter, the bar says only where. */}
+      {matches && (
+        <TaxaMatches parts={matches.parts} total={matches.total} of={null}
+          heading={matches.total === count
+            ? (matches.parts.length > 1 ? `In ${matches.parts.length} taxa` : `All in ${matches.parts[0].name}`)
+            : undefined} />
+      )}
     </div>
   );
 }

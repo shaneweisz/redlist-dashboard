@@ -55,7 +55,8 @@ const RAW: Record<CreditAxis, keyof CreditedRow> = {
 };
 
 export interface PersonSummary {
-  /** Species credited to them on each line, largest first, the empty left out. */
+  /** Species credited to them on each line, in the credit lines' order
+   *  (the same on every page), the empty left out. */
   roles: { role: CreditAxis; count: number }[];
   /** Of the line shown, how many were last assessed 10+ years ago. */
   outdated: number;
@@ -81,8 +82,6 @@ export function personSummary(rows: readonly CreditedRow[], name: string, role: 
       if (r === role && isOutdated(s.assessment_date, now)) outdated++;
     }
   }
-  const roles = CREDIT_AXES.map((r) => ({ role: r, count: counts[r] }))
-    .filter((r) => r.count > 0)
-    .sort((a, b) => b.count - a.count);
+  const roles = CREDIT_AXES.map((r) => ({ role: r, count: counts[r] })).filter((r) => r.count > 0);
   return { roles, outdated };
 }
