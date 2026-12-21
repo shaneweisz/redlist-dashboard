@@ -134,11 +134,11 @@ export function PersonHeader({ person, matches, row }: { person: Person; matches
                     <button type="button" aria-pressed={isOutdatedSelected} onClick={handleOutdatedClick}
                       title="Click to list only them"
                       className="-mx-1 px-1 rounded text-left hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100">
-                      <span className="whitespace-nowrap"><span className="font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">{summary.outdated.toLocaleString()}</span> need updating</span>
-                      {" "}<span className="tabular-nums text-zinc-400 dark:text-zinc-500 whitespace-nowrap">({pct.toFixed(1)}%)</span>
+                      <span className="whitespace-nowrap"><span className="font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">{pct.toFixed(1)}%</span> need updating</span>
+                      {" "}<span className="tabular-nums text-zinc-400 dark:text-zinc-500 whitespace-nowrap">({summary.outdated.toLocaleString()})</span>
                     </button>
                   ) : (
-                    <><span className="font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">0</span> need updating</>
+                    <><span className="font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">{pct.toFixed(1)}%</span> need updating</>
                   )}
                 </span>
               </div>

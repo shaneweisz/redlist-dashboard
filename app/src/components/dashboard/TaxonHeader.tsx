@@ -252,8 +252,8 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
             const outdatedTitle = `${selectedRow.outdated.toLocaleString()} of the ${selectedRow.assessed.toLocaleString()} assessed species were last assessed 10 or more years ago`;
             const label = (
               <>
-                <span className="whitespace-nowrap"><span className="font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">{selectedRow.outdated.toLocaleString()}</span> need updating</span>
-                {" "}<span className="tabular-nums text-zinc-400 dark:text-zinc-500 whitespace-nowrap">({pctOutdated.toFixed(1)}%)</span>
+                <span className="whitespace-nowrap"><span className="font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">{pctOutdated.toFixed(1)}%</span> need updating</span>
+                {" "}<span className="tabular-nums text-zinc-400 dark:text-zinc-500 whitespace-nowrap">({selectedRow.outdated.toLocaleString()})</span>
               </>
             );
             return viewMode === "reassessments" && selectedRow.outdated > 0 ? (
