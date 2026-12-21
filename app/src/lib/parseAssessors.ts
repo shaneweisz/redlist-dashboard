@@ -15,17 +15,94 @@
  */
 /**
  * Known duplicate name mappings: variant → canonical form.
- * "Cox, N." and "Cox, N.A." refer to the same person (Neil Cox).
+ * "Cox, N." and "Cox, N.A." refer to the same person (Neil Cox), who is also
+ * credited by full name, with Helen Temple (Temple, H.J., of the same Global
+ * Reptile Assessment team), as "Neil Cox and Helen Temple".
  */
 const CANONICAL_NAMES: Record<string, string> = {
   "Cox, N.": "Cox, N.A.",
+  "Neil Cox": "Cox, N.A.",
+  "Helen Temple": "Temple, H.J.",
 };
+
+/**
+ * A person's name without the role or team some credit lines add after it:
+ * "Hilton-Taylor, C. (Southern African Plants Red List Authority)" is the
+ * Hilton-Taylor, C. credited elsewhere, and was counted, charted, filtered and
+ * searched as a second person (114 of the 140 such names repeat a plain name
+ * already credited). Only a "Surname, Initials" name loses its brackets: in an
+ * organisation's name ("Botanic Gardens Conservation International (BGCI)")
+ * they belong. A bracket cut off by an " & " inside it ("Sadovy, Y. (Grouper",
+ * from "(Grouper & Wrasse Specialist Group)") goes too.
+ */
+// An initial is a capital with an optional full stop, or a capital and one
+// lower-case letter with one ("Ch.", "Th."), as some credits abbreviate.
+const AFFILIATED_NAME = /^([^,()]+, (?:(?:\p{Lu}\p{Ll}\.|\p{Lu}\.?)(?:-|\s)?)+?)\s*\([^()]*\)?\.?$/u;
+export function withoutAffiliation(name: string): string {
+  const m = name.match(AFFILIATED_NAME);
+  return m ? m[1].trim() : name;
+}
+
+/** `s` split on `sep` where it is outside round brackets. */
+function splitOutsideBrackets(s: string, sep: string): string[] {
+  const parts: string[] = [];
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i < s.length; i++) {
+    if (s[i] === "(") depth++;
+    else if (s[i] === ")") depth = Math.max(0, depth - 1);
+    else if (depth === 0 && s.startsWith(sep, i)) {
+      parts.push(s.slice(start, i));
+      start = i + sep.length;
+      i += sep.length - 1;
+    }
+  }
+  // A bracket never closed would hide every later separator, running the
+  // people after it into one name: split as if there were no brackets.
+  if (depth > 0) return s.split(sep);
+  parts.push(s.slice(start));
+  return parts;
+}
+
+// "Pollock, C.M. (IUCN Red List Unit) and McIvor, A.": a person's name, with
+// or without a bracketed role, then " and ", then another person's, each
+// either "Surname, Initial" or written out in full ("Neil Cox and Helen Temple").
+const ENDS_AS_PERSON = /, (?:\p{Lu}\p{Ll}?\.?(?:-|\s)?)+(?:\s*\([^()]*\))?$/u;
+const STARTS_AS_PERSON = /^[^,()]+, \p{Lu}/u;
+// A name written out in full, "Neil Cox" or "Pierre-André Crochet": two or
+// three capitalised words. An organisation's "Fish and Wildlife" has a side
+// that isn't one ("Washington Department of Fish", "Wildlife").
+// A word no person's name has keeps an organisation's two capitalised words
+// ("National Oceanic and Atmospheric Administration") whole too.
+const FULL_NAME = /^\p{Lu}[\p{Ll}'’-]+(?:[ -]\p{Lu}[\p{Ll}'’]+){1,2}$/u;
+const ORGANISATION_WORD = /\b(?:Administration|Agency|Association|Atmospheric|Authority|Cent(?:re|er)|College|Commission|Committee|Conservation|Council|Department|Fisheries|Foundation|Fund|Gardens?|Group|Institute|Museum|National|Network|Oceanic|Office|Park|Programme|Program|Research|Resources|Service|Society|Survey|Trust|Unit|University|Wildlife)\b/;
+const isFullName = (s: string) => FULL_NAME.test(s.trim()) && !ORGANISATION_WORD.test(s);
+
+/**
+ * A credit split on " and " only where it joins two people: an
+ * organisation's name keeps its "and" ("Department of Fish and Wildlife").
+ */
+function splitPeopleOnAnd(part: string): string[] {
+  const pieces = splitOutsideBrackets(part, " and ");
+  const out = [pieces[0]];
+  for (const piece of pieces.slice(1)) {
+    const last = out[out.length - 1];
+    const leftIsPerson = ENDS_AS_PERSON.test(last) || isFullName(last);
+    const rightIsPerson = STARTS_AS_PERSON.test(piece) || isFullName(piece);
+    if (leftIsPerson && rightIsPerson) out.push(piece);
+    else out[out.length - 1] = `${last} and ${piece}`;
+  }
+  return out;
+}
 
 export function parseAssessors(raw: string | null | undefined): string[] {
   if (!raw || !raw.trim()) return [];
 
   // First split on " & "
-  const ampersandParts = raw.split(" & ");
+  // …but not an " & " inside brackets: "Sadovy, Y. (Grouper & Wrasse
+  // Specialist Group)" is one person, not "Sadovy, Y. (Grouper" and a
+  // "Wrasse Specialist Group)".
+  const ampersandParts = splitOutsideBrackets(raw, " & ").flatMap(splitPeopleOnAnd);
   const names: string[] = [];
 
   for (const part of ampersandParts) {
@@ -58,7 +135,23 @@ export function parseAssessors(raw: string | null | undefined): string[] {
     }
   }
 
-  return names.filter(Boolean).map(n => CANONICAL_NAMES[n] ?? n);
+  return names
+    // "Jaffré, T. <i>et al.</i>": the others aren't named, so the name is Jaffré, T.'s
+    // (and a bare "<i>et al.</i>" names no one).
+    .map((n) => n.replace(/\s*(?:<i>)?\s*et al\.?\s*(?:<\/i>)?\s*$/i, "").trim())
+    .filter(Boolean).map(canonicalCreditName);
+}
+
+/**
+ * The name a credited person is counted under: without a bracketed role,
+ * and with a known duplicate spelling merged. Credit filters run a link's
+ * names through it too, so a link made when the bracketed spelling was a
+ * person of its own ("Hilton-Taylor, C. (Southern African Plants Red List
+ * Authority)") still finds them.
+ */
+export function canonicalCreditName(name: string): string {
+  const n = withoutAffiliation(name);
+  return CANONICAL_NAMES[n] ?? n;
 }
 
 

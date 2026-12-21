@@ -142,6 +142,8 @@ const nextConfig: NextConfig = {
     "/api/redlist/species/history": DUCKDB_TRACE,
     "/api/literature-link": DUCKDB_TRACE,
     "/api/search": DUCKDB_TRACE,
+    // The search box's People: every credit name, from assessed.parquet in R2.
+    "/api/people": DUCKDB_TRACE,
     "/api/redlist/synonyms": DUCKDB_TRACE,
     // Under ?scope= it computes the map's totals live from regional-assessed.parquet in R2.
     "/api/redlist/country-stats": DUCKDB_TRACE,
@@ -198,6 +200,8 @@ const nextConfig: NextConfig = {
   outputFileTracingExcludes: {
     // Search now queries the parquets in R2 (httpfs) — no local data bundled.
     "/api/search": ["**/data/**"],
+    // Reads assessed.parquet in R2 (httpfs) — no local data.
+    "/api/people": ["**/data/**"],
     // Species list queries the parquets in R2 (httpfs); it also reads the small
     // taxa-summary.json for the instant tooLarge check.
     "/api/redlist/species": ONLY_SMALL_SUMMARIES,
