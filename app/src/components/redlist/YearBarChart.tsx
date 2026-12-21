@@ -58,13 +58,6 @@ interface YearBarChartProps {
   asOf?: Date;
 }
 
-/**
- * The outdated bars' grey, set by class so dark mode gets its own. The 10+ yrs
- * old filter only fades the current bars, as every chart marks a selection:
- * no colour change. The outdated side is marked by the red wash behind
- * the bars, as on the triage scatter, not by red bars.
- */
-const OUTDATED_FILL = "fill-zinc-400 dark:fill-zinc-500";
 
 // Recharts' BarChart onClick handler state carries the hovered category + payload
 interface BarChartClickState {
@@ -219,7 +212,11 @@ export default function YearBarChart({
       )}
       {cutoffAt != null && (
         // The outdated side's faint red wash, as the triage scatter shades its
-        // "needs updating" side (same strengths), so the two read as one
+        // "needs updating" side (same strengths), so the two read as one. The
+        // bars stay one blue, like the scatter's dots: the wash and the line
+        // mark outdated, and the 10+ yrs old filter fades the current segments
+        // (each bar is stacked outdated/current for that), as every chart
+        // marks a selection.
         <div className="bg-red-500/5 dark:bg-red-500/10" style={{
           position: "absolute", top: PLOT_TOP, bottom: PLOT_BOTTOM, left: PLOT_LEFT,
           width: `calc((100% - ${insetX}px) * ${cutoffAt})`, pointerEvents: "none",
@@ -307,8 +304,7 @@ export default function YearBarChart({
                 if (height < 2) { y -= 2 - height; height = 2; }
                 const isTop = k === keys.length - 1 || !payload.current;
                 const r = isTop ? Math.min(3, width / 2, height) : 0;
-                const cls = key === "outdated" ? OUTDATED_FILL : undefined;
-                return <path fill={cls ? undefined : fill} className={cls} opacity={opacity} d={`M${x},${y + height}V${y + r}Q${x},${y} ${x + r},${y}H${x + width - r}Q${x + width},${y} ${x + width},${y + r}V${y + height}Z`} />;
+                return <path fill={fill} opacity={opacity} d={`M${x},${y + height}V${y + r}Q${x},${y} ${x + r},${y}H${x + width - r}Q${x + width},${y} ${x + width},${y + r}V${y + height}Z`} />;
               }}
             >
               {data.map((entry, index) => {
