@@ -13,7 +13,12 @@ const GAP = 8;
  * there's no room above, and slides sideways rather than run off an edge (the
  * charts' column sits at the window's left, its info icons near it).
  */
-export function HoverTooltip({ children, text }: { children: React.ReactNode; text: React.ReactNode }) {
+export function HoverTooltip({ children, text, wide = false }: {
+  children: React.ReactNode;
+  text: React.ReactNode;
+  /** A paragraph rather than a label: wider, and read left-aligned. */
+  wide?: boolean;
+}) {
   const [anchor, setAnchor] = useState<DOMRect | null>(null);
   const [place, setPlace] = useState<{ top: number; left: number } | null>(null);
   const triggerRef = useRef<HTMLSpanElement>(null);
@@ -45,7 +50,7 @@ export function HoverTooltip({ children, text }: { children: React.ReactNode; te
         <div
           ref={panelRef}
           role="tooltip"
-          className="fixed z-[99999] px-2 py-1 text-xs bg-zinc-800 text-zinc-200 rounded shadow-lg max-w-[280px] text-center pointer-events-none"
+          className={`fixed z-[99999] px-2 py-1 text-xs bg-zinc-800 text-zinc-200 rounded shadow-lg pointer-events-none ${wide ? "max-w-[min(440px,calc(100vw-16px))] text-left leading-relaxed" : "max-w-[280px] text-center"}`}
           style={{ top: place?.top ?? 0, left: place?.left ?? 0, visibility: place ? "visible" : "hidden" }}
         >
           {text}

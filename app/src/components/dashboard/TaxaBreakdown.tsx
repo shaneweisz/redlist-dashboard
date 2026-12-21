@@ -29,8 +29,11 @@ export function taxaMatchesWidth(row: boolean): string {
  *  scroll, as the list's chips (which step aside for it) stayed at the top
  *  of the list. Not on a phone's single pane, where the list keeps its own.
  *  Over the charts' own floating controls and menus (the map's Map / List
- *  and zoom, z-10 to z-30), under the pane's corner button (z-40). */
-export const STICKY_HEADER = "lg:sticky lg:top-2 lg:z-[35] lg:shadow-sm";
+ *  and zoom, z-10 to z-30), under the pane's corner button (z-40). The 8px
+ *  above it, and its rounded corners, are filled with the pane's background
+ *  (a layer behind the card), so the charts scrolling under it never show
+ *  through that gap. */
+export const STICKY_HEADER = "lg:sticky lg:top-2 lg:z-[35] lg:shadow-sm lg:before:content-[''] lg:before:absolute lg:before:-z-10 lg:before:-top-2 lg:before:-inset-x-px lg:before:h-5 lg:before:bg-zinc-50 lg:dark:before:bg-zinc-950";
 
 /**
  * "709 of 180,090 assessed", with the filters it is for under it, in a

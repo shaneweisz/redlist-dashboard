@@ -152,6 +152,12 @@ export function AssessedFilterCards({ rows = false }: { rows?: boolean } = {}) {
           </div>
         </div>
 
+        {/* What the assessors wrote: a threat with no code, a habitat named
+            the way a field biologist names it, a place. A row of its own,
+            above the criteria: one of the most asked-of filters, so not left
+            under the rest. */}
+        <AssessmentTextCard />
+
         {/* Assessment Criteria alongside Number of Assessments. */}
         <div className={`grid grid-cols-1 ${rows ? COMPACT_ROW[2] : ""} gap-2`}>
           {/* Criteria — top-level A-E bar chart (see criteriaCard);
@@ -227,10 +233,6 @@ export function AssessedFilterCards({ rows = false }: { rows?: boolean } = {}) {
           <GbifMatchCard />
           <LiteratureCard />
         </div>
-
-        {/* What the assessors wrote: a threat with no code, a habitat named
-            the way a field biologist names it, a place. A row of its own. */}
-        <AssessmentTextCard />
 
     </>
   );

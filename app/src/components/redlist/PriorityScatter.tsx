@@ -1,17 +1,22 @@
 "use client";
 
 /**
- * Reassessment triage: one dot per assessed species, years since its latest
- * assessment across, a GBIF value up (records in total or since the
- * assessment, log scale; or % new, linear), coloured by Red List category: the
- * top right is outdated with plenty of data since. Drag a box to filter the
- * page to the species inside it; click a dot to show that species in the table.
+ * Reassessment triage: one dot per assessed species, the year of its latest
+ * assessment across (oldest on the left, as the Year of Latest Assessment
+ * chart has it), a GBIF value up (records in total or since the assessment,
+ * log scale; or % new, linear), coloured by Red List category: the top left is
+ * outdated with plenty of data since. Drag a box to filter the page to the
+ * species inside it; click a dot to show that species in the table.
+ *
+ * Plot units across stay years since (a point's `years`, boxes, zoom and the
+ * URL all keep them): only the drawing runs the axis backwards and labels it
+ * in calendar years, from `xYearOrigin`, the year at 0 years since.
  *
  * The axes' extents come from the caller (the whole taxon, not the filtered
  * points), so applying a filter never rescales the chart.
  *
- * It also serves the first-assessment triage (Awaiting 1st Assessment): years
- * since a not-evaluated species was described across, its total GBIF records
+ * It also serves the first-assessment triage (Awaiting 1st Assessment): the
+ * year a not-evaluated species was described across, its total GBIF records
  * up, one colour. Points there carry `describedYear`, and the caller passes
  * its own x title and no reference line.
  *
@@ -70,7 +75,7 @@ export type { TriageSelection, TriageRect } from "@/hooks/useFilterParams";
  * it a long way. The tail: the oldest 0.2% (at least 5); it's left off only
  * if they sit well beyond the rest (past them by more than a quarter, and 2+
  * years). Then the axis ends at the rest's oldest, the stragglers pinned at
- * its right edge. So Mammals' one 30-year-old assessment is left off, but
+ * its edge (the left: the axis runs backwards). So Mammals' one 30-year-old assessment is left off, but
  * its 16 at 18 years, a real batch, stay on.
  * `full`: the oldest, so a box dragged to the edge still takes them in.
  */
@@ -151,7 +156,15 @@ export interface TriageZoom {
 /** A dashed vertical line, labelled, at an x value. */
 export interface RefLine { at: number; label: string }
 /** The Red List's "needs updating" threshold (the summary table's 10+ yrs), the reassessment triage's line. */
-export const NEEDS_UPDATING_LINE: RefLine = { at: 10, label: "Needs updating (10+ yrs) →" };
+export const NEEDS_UPDATING_LINE: RefLine = { at: 10, label: "← Needs updating (10+ yrs)" };
+
+/** Today as a calendar year with its fraction ("2026.97"): the year at 0 years
+ *  since, for an axis of ages measured to today (yearsSince). */
+export function fractionalYearNow(now: Date = new Date()): number {
+  const y = now.getUTCFullYear();
+  const start = Date.UTC(y, 0, 1), next = Date.UTC(y + 1, 0, 1);
+  return y + (now.getTime() - start) / (next - start);
+}
 const DEFAULT_HEIGHT = 300;
 const HIT_RADIUS = 6;
 
@@ -175,7 +188,7 @@ function formatCount(n: number): string {
   return String(n);
 }
 
-export default function PriorityScatter({ points, colors, box, onBoxChange, onPointClick, selectedKey, yScale, yAxis, maxYears, maxValue, fill = false, xTitle = "Years since last assessed", refLine = NEEDS_UPDATING_LINE, highlight = null, showNewRecords = true, rows = null, onRowClick, rowActive, fullMaxYears, touchSelect = false, zoom = null, emptyNote = null, yAxisRight = null, onShowOlder, onFitOlder, olderShown = false }: {
+export default function PriorityScatter({ points, colors, box, onBoxChange, onPointClick, selectedKey, yScale, yAxis, maxYears, maxValue, fill = false, xTitle = "Year of Latest Assessment", xYearOrigin, refLine = NEEDS_UPDATING_LINE, highlight = null, showNewRecords = true, rows = null, onRowClick, rowActive, fullMaxYears, touchSelect = false, zoom = null, emptyNote = null, yAxisRight = null, onShowOlder, onFitOlder, olderShown = false }: {
   /** Widen a trimmed x axis to the oldest (the "+N older" button), and back ("fit"). */
   onShowOlder?: () => void;
   onFitOlder?: () => void;
@@ -192,7 +205,7 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
    *  Otherwise a touch drag scrolls the page, and a tap still opens a dot. */
   touchSelect?: boolean;
   /** The oldest age in the taxon, when the axis ends before it (triageXExtent):
-   *  older dots sit at the right edge, and a box dragged to it reaches them. */
+   *  older dots sit at the left edge, and a box dragged to it reaches them. */
   fullMaxYears?: number;
   /** A categorical y axis (yScale "rows"): its rows, top to bottom. */
   rows?: readonly TriageRow[] | null;
@@ -204,6 +217,9 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
   highlight?: ((p: PriorityPoint) => boolean) | null;
   /** The x axis title. */
   xTitle?: string;
+  /** The calendar year at 0 years since, for the x axis' labels: by default
+   *  today (fractionalYearNow), as an assessment's age is measured. */
+  xYearOrigin?: number;
   /** A labelled reference line on the x axis, or null for none. */
   refLine?: RefLine | null;
   points: PriorityPoint[];
@@ -295,9 +311,10 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
     const yLo = yZoomed ? zoom!.y0! : 0, yHi = yZoomed ? zoom!.y1! : yMax;
     return {
       xMax, yMax, plotW, plotH, xLo, xHi, yLo, yHi, zoomed: xZoomed || yZoomed, yZoomed,
-      sx: (years: number) => M.left + ((years - xLo) / (xHi - xLo)) * plotW,
+      // Backwards: the oldest (most years since) on the left.
+      sx: (years: number) => M.left + ((xHi - years) / (xHi - xLo)) * plotW,
       sy: (y: number) => M.top + plotH - ((y - yLo) / (yHi - yLo)) * plotH,
-      ix: (px: number) => xLo + ((px - M.left) / plotW) * (xHi - xLo),
+      ix: (px: number) => xHi - ((px - M.left) / plotW) * (xHi - xLo),
       iy: (py: number) => yLo + ((M.top + plotH - py) / plotH) * (yHi - yLo),
     };
   }, [width, HEIGHT, fullX, fullY, yScale, M, shownZoom]);
@@ -366,7 +383,7 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
     ctx.clearRect(0, 0, width, HEIGHT);
     const { sx, sy, yMax, plotW, plotH, xLo, xHi, yLo, yHi } = scales;
 
-    // "Needs updating": the plot right of its line (10+ years) tinted, behind
+    // "Needs updating": the plot left of its line (10+ years) tinted, behind
     // everything, so the outdated side reads at a glance.
     const dark = document.documentElement.classList.contains("dark");
     const needsFrom = refLine && refLine.at < xHi ? Math.max(xLo, refLine.at) : null;
@@ -375,7 +392,7 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
       // The "red zone": a faint wash, faint enough that the CR and EN dots
       // (red, orange-red) still stand out on it.
       ctx.fillStyle = dark ? "rgba(239, 68, 68, 0.09)" : "rgba(239, 68, 68, 0.05)";
-      ctx.fillRect(x0, M.top, M.left + plotW - x0, plotH);
+      ctx.fillRect(M.left, M.top, x0 - M.left, plotH);
     }
 
     // Grid and ticks.
@@ -409,13 +426,14 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
       if (label) ctx.fillText(label, M.left - 6, y);
     }
     ctx.textAlign = "center"; ctx.textBaseline = "top";
-    // Every 5 years for assessments (≤ ~35); coarser for wider ranges (years
-    // since described run to ~270), keeping to at most ~8 ticks.
-    // Zoomed in, down to half-year steps.
+    // Calendar years, each at its 1 January: every 5 for assessments (≤ ~35
+    // years); coarser for wider ranges (years described run back ~270),
+    // keeping to at most ~8 ticks. Zoomed in, down to every year.
+    const origin = xYearOrigin ?? fractionalYearNow();
     const xSpan = xHi - xLo;
-    const xStep = (scales.zoomed ? [0.5, 1, 2, 5, 10, 25, 50, 100] : [5, 10, 25, 50, 100]).find((step) => xSpan / step <= 8) ?? 100;
-    for (let yr = Math.ceil(xLo / xStep - 1e-9) * xStep; yr <= xHi + 1e-9; yr += xStep) {
-      ctx.fillText(`${+yr.toFixed(1)}`, Math.round(sx(yr)) + 0.5, M.top + plotH + 5);
+    const xStep = (scales.zoomed ? [1, 2, 5, 10, 25, 50, 100] : [5, 10, 25, 50, 100]).find((step) => xSpan / step <= 8) ?? 100;
+    for (let cal = Math.ceil((origin - xHi) / xStep - 1e-9) * xStep; cal <= origin - xLo + 1e-9; cal += xStep) {
+      ctx.fillText(`${cal}`, Math.round(sx(origin - cal)) + 0.5, M.top + plotH + 5);
     }
 
     // The x axis title (the y one is an HTML overlay: it holds the y metric's
@@ -466,7 +484,7 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
     ctx.globalAlpha = 1;
 
     ctx.restore(); // the zoom's clip
-  }, [layout, scales, width, HEIGHT, box, colors, yScale, xTitle, refLine, highlight, M]);
+  }, [layout, scales, width, HEIGHT, box, colors, yScale, xTitle, xYearOrigin, refLine, highlight, M]);
 
   const localXY = (e: React.MouseEvent) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -563,9 +581,10 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
       const top = Math.min(drag.y0, y), bottom = Math.max(drag.y0, y);
       // Plot units, to 3 decimals as in the URL, so a link reproduces it.
       const q = (v: number) => Math.round(v * 1000) / 1000;
-      // A box dragged to the right edge takes in the older dots pinned there.
-      const toEdge = !scales.zoomed && fullMaxYears != null && fullMaxYears > scales.xMax && right >= M.left + scales.plotW - 1;
-      let r: TriageRect = { x0: q(ix(left)), x1: q(toEdge ? fullMaxYears! + 0.01 : ix(right)), y0: q(iy(bottom)), y1: q(iy(top)) };
+      // A box dragged to the left edge takes in the older dots pinned there.
+      // (x runs backwards: the box's right is its fewest years since.)
+      const toEdge = !scales.zoomed && fullMaxYears != null && fullMaxYears > scales.xMax && left <= M.left + 1;
+      let r: TriageRect = { x0: q(ix(right)), x1: q(toEdge ? fullMaxYears! + 0.01 : ix(left)), y0: q(iy(bottom)), y1: q(iy(top)) };
       if (rowMode) {
         // A categorical box names the rows it touches, not a y range.
         // A row is in if the box covers its middle: one it only grazes at an
@@ -627,7 +646,7 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
     return { left: cx(l), top: cy(t), width: cx(r) - cx(l), height: cy(b) - cy(t) };
   };
   const boxPxs = box && width > 0
-    ? box.rects.filter((r) => !r.rows).map((r) => toRect(scales.sx(r.x0), scales.sy(r.y1), scales.sx(r.x1), scales.sy(r.y0))) : [];
+    ? box.rects.filter((r) => !r.rows).map((r) => toRect(scales.sx(r.x1), scales.sy(r.y1), scales.sx(r.x0), scales.sy(r.y0))) : [];
   const dragPx = drag
     ? toRect(Math.min(drag.x0, drag.x1), Math.min(drag.y0, drag.y1), Math.max(drag.x0, drag.x1), Math.max(drag.y0, drag.y1)) : null;
 
@@ -721,8 +740,8 @@ export default function PriorityScatter({ points, colors, box, onBoxChange, onPo
           onPointerDown={(e) => e.stopPropagation()}
           title={olderShown ? "Trim the axis to where most assessments are" : `Widen the axis to the ${layout.olderCount.toLocaleString()} species assessed more than ${scales.xMax} years ago, drawn at the edge`}
           className="absolute z-10 px-1.5 rounded border border-zinc-200 dark:border-zinc-700 text-[10px] leading-[14px] text-zinc-600 dark:text-zinc-300 bg-white/90 dark:bg-zinc-900/90 whitespace-nowrap hover:bg-zinc-100 dark:hover:bg-zinc-800"
-          style={{ right: M.right + 2, top: M.top + scales.plotH - 18 }}>
-          {olderShown ? "\u2190 fit" : `+${layout.olderCount.toLocaleString()} older \u2192`}
+          style={{ left: M.left + 2, top: M.top + scales.plotH - 18 }}>
+          {olderShown ? "fit \u2192" : `\u2190 +${layout.olderCount.toLocaleString()} older`}
         </button>
       )}
       {/* The selection's rectangles; while dragging, the new one too, and

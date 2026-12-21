@@ -129,13 +129,20 @@ function currentView(): ViewMode {
 
 // What the box finds, shown while it is empty and focused: the box looks like
 // a species search, and nothing else would say it finds places and people too.
-// Each example fills the box, so it shows what that kind of suggestion looks like.
+// Each row says what kind of thing; its example, a pill, is the one thing to
+// click, and fills the box, so it shows what that kind of suggestion looks like.
 const HINTS: { what: string; example: string }[] = [
   { what: "A species", example: "Snow leopard" },
   { what: "A genus, family, order or class", example: "Testudinidae" },
+  { what: "A Specialist Group", example: "Shark Specialist Group" },
   { what: "An assessor, reviewer or institution", example: "BirdLife" },
-  { what: "Words in assessments", example: "chytrid" },
+  { what: "Words mentioned in assessments", example: "chytrid" },
 ];
+
+// The box's placeholder names every kind it finds where there is the width;
+// a phone's box has room for only the first three.
+const PLACEHOLDER_WIDE = "Search species, taxa, assessors, assessment text…";
+const PLACEHOLDER_NARROW = "Species, taxa, assessors…";
 
 const fmt = (n: number) => n.toLocaleString("en-US");
 
@@ -149,6 +156,15 @@ export function SpeciesSearchBar() {
   const [people, setPeople] = useState<{ q: string; list: PersonSuggestion[] }>({ q: "", list: [] });
   const [isOpen, setIsOpen] = useState(false);
   const [focused, setFocused] = useState(false);
+  // sm and up (Tailwind's 640px), where the long placeholder fits.
+  const [wide, setWide] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 640px)");
+    const update = () => setWide(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
   const [highlightIndex, setHighlightIndex] = useState(0);
   const [loading, setLoading] = useState(false);
   // The query the species and taxa above answer. Until it is the one in the
@@ -588,8 +604,7 @@ export function SpeciesSearchBar() {
           // Tabbing away closes the hints; a hint's own click keeps the focus (see HINTS' buttons).
           onBlur={() => { enterPendingRef.current = null; setFocused(false); }}
           onKeyDown={handleKeyDown}
-          // No "Search": the magnifier says it, and the four kinds only just fit a phone.
-          placeholder="Species, taxa, assessors…"
+          placeholder={wide ? PLACEHOLDER_WIDE : PLACEHOLDER_NARROW}
           aria-keyshortcuts="/"
           className="peer w-full pl-10 pr-8 py-1.5 text-base rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-zinc-400 dark:focus:ring-zinc-500"
         />
@@ -626,19 +641,22 @@ export function SpeciesSearchBar() {
 
       {/* What the box finds, until something is typed */}
       {showHints && (
-        <div data-search-hints className="absolute z-50 w-full mt-1 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 shadow-lg py-1.5 text-sm">
+        // A click anywhere in it keeps the box's focus, so a click on a row's
+        // label (only its pill is a button) leaves the hints open.
+        <div data-search-hints onMouseDown={(e) => e.preventDefault()} className="absolute z-50 w-full mt-1 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 shadow-lg py-1.5 text-sm">
           <div className="px-3 pb-1 text-[11px] font-medium uppercase tracking-wide text-zinc-400 dark:text-zinc-500">Search for</div>
           {HINTS.map((h) => (
-            <button
-              key={h.what}
-              // Before the input's blur, so the click lands.
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => { setQuery(h.example); inputRef.current?.focus(); }}
-              className="w-full text-left px-3 py-1.5 flex items-baseline gap-2 hover:bg-zinc-50 dark:hover:bg-zinc-700/50"
-            >
+            <div key={h.what} className="px-3 py-1 flex items-center gap-2">
               <span className="flex-1 min-w-0 text-zinc-700 dark:text-zinc-200">{h.what}</span>
-              <span className="shrink-0 text-xs text-zinc-400 dark:text-zinc-500">e.g. <span className="text-zinc-600 dark:text-zinc-300 underline decoration-dotted underline-offset-2">{h.example}</span></span>
-            </button>
+              <button
+                type="button"
+                onClick={() => { setQuery(h.example); inputRef.current?.focus(); }}
+                title={`Search for ${h.example}`}
+                className="shrink-0 max-w-[55%] truncate px-2 py-0.5 rounded-full border border-zinc-200 dark:border-zinc-600 bg-zinc-50 dark:bg-zinc-700/50 text-xs text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 hover:border-zinc-300 hover:text-zinc-900 dark:hover:bg-zinc-700 dark:hover:text-zinc-100"
+              >
+                {h.example}
+              </button>
+            </div>
           ))}
         </div>
       )}
