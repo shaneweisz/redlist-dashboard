@@ -1,12 +1,17 @@
 "use client";
 
 import { useState, useEffect, useRef, useCallback } from "react";
-import { dashboardHref, type ViewMode } from "../hooks/useFilterParams";
+import { dashboardHref, parseParams, type ViewMode } from "../hooks/useFilterParams";
 import { CATEGORY_COLORS } from "../config/taxa";
 import { findNode, getViewRootForNode } from "../lib/taxonomy-utils";
 import { search } from "../lib/search-shards/client";
 import { openDashboard } from "../lib/dashboard/go-home";
 import { speciesHref } from "../lib/dashboard/species-href";
+import { suggestCountries } from "../lib/countries";
+import { ROLE_LABEL, type PersonSuggestion } from "../lib/people-search";
+import type { CreditAxis } from "../lib/species-filters";
+import { collapseTaxaToTokens } from "../lib/taxonomy-utils";
+import { taxaTokenLabel } from "../lib/taxa-token-label";
 import {
   captureSearchNoResults,
   captureSearchResultSelected,
@@ -76,28 +81,103 @@ export function takeSearchArrival(speciesKey: string): boolean {
   return true;
 }
 
+/** Species shown when other kinds of suggestion share the dropdown: enough to choose from, few enough that the rest stay in view. */
+const SPECIES_WITH_OTHERS = 5;
+
+// One row of the dropdown. Kinds come in this order, each under its heading,
+// and the arrow keys run over all of them as one list.
+type Item =
+  | { kind: "taxon"; t: TaxonSuggestion }
+  | { kind: "country"; code: string; name: string }
+  | { kind: "species"; r: SearchResult }
+  | { kind: "person"; p: PersonSuggestion }
+  | { kind: "text"; q: string };
+
+const GROUP_LABEL: Record<Item["kind"], string | null> = {
+  country: "Countries",
+  taxon: "Taxa",
+  species: "Species",
+  person: "People",
+  text: null,
+};
+
+// People suggestions by query, for the life of the page: retyping a name, or
+// backspacing over one, asks again for nothing.
+const peopleCache = new Map<string, PersonSuggestion[]>();
+
+/**
+ * The taxon the dashboard is showing, which the country and assessment-text
+ * suggestions keep: "chytrid" typed while looking at Amphibians searches
+ * amphibian assessments. Null on the landing page, on All species, and off the
+ * dashboard (/nearby, /checklist), where there is no taxon to keep.
+ */
+function currentScope(): { taxa: Set<string>; subgroups: Set<string>; label: string } | null {
+  if (window.location.pathname !== "/") return null;
+  const { taxa, subgroups } = parseParams(window.location.search);
+  const tokens = collapseTaxaToTokens(taxa, subgroups);
+  if (tokens.length !== 1 || tokens[0] === "all") return null;
+  return { taxa, subgroups, label: taxaTokenLabel(tokens[0]) };
+}
+
+function currentView(): ViewMode {
+  return new URLSearchParams(window.location.search).get("view") === "new-assessments"
+    ? "new-assessments"
+    : "reassessments";
+}
+
+// What the box finds, shown while it is empty and focused: the box looks like
+// a species search, and nothing else would say it finds places and people too.
+// Each example fills the box, so it shows what that kind of suggestion looks like.
+const HINTS: { what: string; example: string }[] = [
+  { what: "A species", example: "Snow leopard" },
+  { what: "A genus, family, order or class", example: "Testudinidae" },
+  { what: "A country", example: "Madagascar" },
+  { what: "An assessor, reviewer or institution", example: "BirdLife" },
+  { what: "Words in assessments", example: "chytrid" },
+];
+
+const fmt = (n: number) => n.toLocaleString("en-US");
+
 export function SpeciesSearchBar() {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchResult[]>([]);
   const [taxaResults, setTaxaResults] = useState<TaxonSuggestion[]>([]);
+  const [people, setPeople] = useState<PersonSuggestion[]>([]);
   const [isOpen, setIsOpen] = useState(false);
-  const [highlightIndex, setHighlightIndex] = useState(-1);
+  const [focused, setFocused] = useState(false);
+  const [highlightIndex, setHighlightIndex] = useState(0);
   const [loading, setLoading] = useState(false);
+  const [peopleLoading, setPeopleLoading] = useState(false);
+  // Read when the dropdown opens, so the labels name the taxon on screen.
+  const [scope, setScope] = useState<ReturnType<typeof currentScope>>(null);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const peopleAbortRef = useRef<AbortController | null>(null);
 
-  // The query and results as they are RIGHT NOW, for the analytics call in the
-  // select handlers below. Those handlers deliberately keep empty dep arrays —
-  // taking `query` as a dep would rebuild them on every keystroke — so they
-  // cannot close over the live values directly (#524).
+  const trimmed = query.trim();
+  const countries = trimmed.length >= 2 ? suggestCountries(trimmed) : [];
+  const shownPeople = trimmed.length >= 2 ? people : [];
+  const others = taxaResults.length + countries.length + shownPeople.length;
+  const shownSpecies = others > 0 ? results.slice(0, SPECIES_WITH_OTHERS) : results;
+  // Countries first: "Madagascar" is the country far more often than a species named for it.
+  const items: Item[] = [
+    ...countries.map((c): Item => ({ kind: "country", ...c })),
+    ...taxaResults.map((t): Item => ({ kind: "taxon", t })),
+    ...shownSpecies.map((r): Item => ({ kind: "species", r })),
+    ...shownPeople.map((p): Item => ({ kind: "person", p })),
+    ...(trimmed.length >= 2 ? [{ kind: "text", q: trimmed } as Item] : []),
+  ];
+  const found = items.length - (trimmed.length >= 2 ? 1 : 0);
+
+  // The query and the list as they are RIGHT NOW, for the analytics call in
+  // the select handler below, which keeps an empty dep array — taking `query`
+  // as a dep would rebuild it on every keystroke (#524).
   const queryRef = useRef("");
-  const resultsRef = useRef<SearchResult[]>([]);
-  const taxaResultsRef = useRef<TaxonSuggestion[]>([]);
+  const itemsRef = useRef<Item[]>([]);
   queryRef.current = query;
-  resultsRef.current = results;
-  taxaResultsRef.current = taxaResults;
+  itemsRef.current = items;
   // The last query already reported as finding nothing, so a re-render (or the
   // user tabbing away and back) doesn't report the same dead end twice.
   const reportedNoResultsRef = useRef<string | null>(null);
@@ -124,13 +204,16 @@ export function SpeciesSearchBar() {
         if (controller.signal.aborted) return;
         setResults(data.results);
         setTaxaResults(data.taxa ?? []);
+        setScope(currentScope());
         setIsOpen(true);
-        setHighlightIndex(-1);
+        setHighlightIndex(0);
       } catch (e) {
         if (e instanceof DOMException && e.name === "AbortError") return;
         setResults([]);
         setTaxaResults([]);
-        setIsOpen(false);
+        // Still open: the countries, people and assessment-text rows don't need it.
+        setScope(currentScope());
+        setIsOpen(true);
       } finally {
         setLoading(false);
       }
@@ -144,16 +227,52 @@ export function SpeciesSearchBar() {
     };
   }, [query]);
 
+  // People, from the server's index of everyone credited (/api/people). Its own
+  // request, so species never wait on it: people arrive below them.
+  useEffect(() => {
+    const q = query.trim().toLowerCase();
+    if (q.length < 2) return; // nothing to show: `items` leaves people out below two letters
+    const timeout = setTimeout(async () => {
+      const cached = peopleCache.get(q);
+      if (cached) {
+        peopleAbortRef.current?.abort(); // an earlier query's request, still out
+        setPeople(cached);
+        setPeopleLoading(false);
+        return;
+      }
+      peopleAbortRef.current?.abort();
+      const controller = new AbortController();
+      peopleAbortRef.current = controller;
+      setPeopleLoading(true);
+      try {
+        const res = await fetch(`/api/people?q=${encodeURIComponent(q)}`, { signal: controller.signal });
+        const data = res.ok ? ((await res.json()) as { people: PersonSuggestion[] }) : { people: [] };
+        if (controller.signal.aborted) return;
+        if (res.ok) peopleCache.set(q, data.people);
+        setPeople(data.people);
+      } catch (e) {
+        if (e instanceof DOMException && e.name === "AbortError") return;
+        setPeople([]);
+      } finally {
+        if (!controller.signal.aborted) setPeopleLoading(false);
+      }
+    }, 150);
+    return () => {
+      clearTimeout(timeout);
+      peopleAbortRef.current?.abort();
+    };
+  }, [query]);
+
   // A query that settled and found nothing (#524).
   //
-  // Waits considerably longer than the 250ms fetch debounce above, and requires
-  // the fetch to have finished: mid-word a query legitimately matches nothing
+  // Waits considerably longer than the fetch debounce above, and requires
+  // the fetches to have finished: mid-word a query legitimately matches nothing
   // ("Panthe" before "Panthera"), and reporting those would fill the "failed
   // searches" list with prefixes of successful ones. 1.2s idle is roughly the
   // point where someone has stopped typing and is looking at an empty dropdown.
   useEffect(() => {
-    if (loading || query.trim().length < 2) return;
-    if (results.length > 0 || taxaResults.length > 0) return;
+    if (loading || peopleLoading || query.trim().length < 2) return;
+    if (found > 0) return;
     if (reportedNoResultsRef.current === query) return;
 
     const timeout = setTimeout(() => {
@@ -161,7 +280,7 @@ export function SpeciesSearchBar() {
       captureSearchNoResults(query);
     }, 1200);
     return () => clearTimeout(timeout);
-  }, [query, loading, results.length, taxaResults.length]);
+  }, [query, loading, peopleLoading, found]);
 
   // "/" focuses the search from anywhere on the page, as on GitHub and most
   // sites with one main search, unless a field already has the keys.
@@ -182,101 +301,113 @@ export function SpeciesSearchBar() {
     const handleClick = (e: MouseEvent) => {
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
         setIsOpen(false);
+        setFocused(false);
       }
     };
     document.addEventListener("mousedown", handleClick);
     return () => document.removeEventListener("mousedown", handleClick);
   }, []);
 
-  const selectResult = useCallback(
-    (result: SearchResult) => {
-      captureSearchResultSelected({
-        query: queryRef.current,
-        resultName: result.scientific_name,
-        resultType: "species",
-        resultCategory: result.category ?? null,
-        // Position in the combined dropdown, taxon suggestions included, so the
-        // number matches what the user actually looked down.
-        rank: taxaResultsRef.current.length + resultsRef.current.indexOf(result),
-      });
-      lastSelectedResult = result;
-      searchArrival = result.species_key;
-      // Open on the node the species actually sits in (see speciesHref), in its own
-      // pane beside its family's charts and list, so the list is not narrowed to it.
-      const href = speciesHref(result);
-
-      openDashboard(href);
-
-      setQuery("");
-      setResults([]);
-      setTaxaResults([]);
-      setIsOpen(false);
-    },
-    []
-  );
-
-  // Browse a whole taxon (e.g. Felidae, or the genus Panthera). When suggestTaxa resolved a real
-  // node (nodeId) for it — a curated static node, or a well-formed dynamic drilldown
-  // id — select it as a display-root + sub-group pair, exactly like clicking through
-  // TaxaSummary's own tree would: this is what makes the ancestor-breadcrumb rows
-  // (Mammals → Carnivora → Felidae → ...) populate above the table, and gives the
-  // per-taxon stat card a proper curated label instead of the generic arbitrary-rank
-  // fallback. Otherwise (nodeId null) fall back to the old bare ?taxa=<taxon> browse,
-  // which still flows through resolveWhere → querySpecies just like a curated node,
-  // just without a resolvable tree position. No species is preselected either way.
-  // Preserve the current view: from the new-assessments view, browsing a taxon shows
-  // its not-evaluated species (charts come from the assessed/reassessments view).
-  const selectTaxon = useCallback((t: TaxonSuggestion) => {
-    captureSearchResultSelected({
-      query: queryRef.current,
-      resultName: t.taxon,
-      resultType: "taxon",
-      resultCategory: null,
-      rank: taxaResultsRef.current.indexOf(t),
-    });
-    const currentView: ViewMode =
-      new URLSearchParams(window.location.search).get("view") === "new-assessments"
-        ? "new-assessments"
-        : "reassessments";
-    const viewRoot = t.nodeId ? getViewRootForNode(t.nodeId) : null;
-    const taxa = viewRoot ?? t.taxon;
-    const subgroup = viewRoot && t.nodeId !== viewRoot ? t.nodeId : null;
-    const href = dashboardHref({
-      viewMode: currentView,
-      taxa: new Set([taxa]),
-      subgroups: new Set(subgroup ? [subgroup] : []),
-    });
-    openDashboard(href);
-
+  const reset = useCallback(() => {
     setQuery("");
     setResults([]);
     setTaxaResults([]);
+    setPeople([]);
     setIsOpen(false);
+    setFocused(false);
+    inputRef.current?.blur();
   }, []);
 
-  // Keyboard navigation runs over a single combined list: taxon suggestions first,
-  // then species. An index < taxaResults.length picks a taxon; the rest pick species.
-  const totalItems = taxaResults.length + results.length;
-  const activateIndex = (i: number) => {
-    if (i < taxaResults.length) selectTaxon(taxaResults[i]);
-    else selectResult(results[i - taxaResults.length]);
-  };
+  /**
+   * Act on a suggestion. `role` picks a person's credit line other than their
+   * biggest (the role buttons on a People row).
+   */
+  const select = useCallback((item: Item, role?: CreditAxis) => {
+    const rank = itemsRef.current.indexOf(item);
+    const q = queryRef.current;
+    const scope = currentScope();
+    // The taxon the dashboard shows, kept by a country or assessment-text search.
+    const scoped = scope ? { taxa: scope.taxa, subgroups: scope.subgroups } : { taxa: new Set(["all"]) };
+    switch (item.kind) {
+      case "species": {
+        const result = item.r;
+        captureSearchResultSelected({ query: q, resultName: result.scientific_name, resultType: "species", resultCategory: result.category ?? null, rank });
+        lastSelectedResult = result;
+        searchArrival = result.species_key;
+        // Open on the node the species actually sits in (see speciesHref), in its own
+        // pane beside its family's charts and list, so the list is not narrowed to it.
+        openDashboard(speciesHref(result));
+        break;
+      }
+      case "taxon": {
+        // Browse a whole taxon (e.g. Felidae, or the genus Panthera). When suggestTaxa resolved a real
+        // node (nodeId) for it — a curated static node, or a well-formed dynamic drilldown
+        // id — select it as a display-root + sub-group pair, exactly like clicking through
+        // TaxaSummary's own tree would: this is what makes the ancestor-breadcrumb rows
+        // (Mammals → Carnivora → Felidae → ...) populate above the table, and gives the
+        // per-taxon stat card a proper curated label instead of the generic arbitrary-rank
+        // fallback. Otherwise (nodeId null) fall back to the old bare ?taxa=<taxon> browse,
+        // which still flows through resolveWhere → querySpecies just like a curated node,
+        // just without a resolvable tree position. No species is preselected either way.
+        // Preserve the current view: from the new-assessments view, browsing a taxon shows
+        // its not-evaluated species (charts come from the assessed/reassessments view).
+        const t = item.t;
+        captureSearchResultSelected({ query: q, resultName: t.taxon, resultType: "taxon", resultCategory: null, rank });
+        const viewRoot = t.nodeId ? getViewRootForNode(t.nodeId) : null;
+        const subgroup = viewRoot && t.nodeId !== viewRoot ? t.nodeId : null;
+        openDashboard(dashboardHref({
+          viewMode: currentView(),
+          taxa: new Set([viewRoot ?? t.taxon]),
+          subgroups: new Set(subgroup ? [subgroup] : []),
+        }));
+        break;
+      }
+      case "country":
+        // The current view, as for a taxon: First Assessments shows the country's
+        // species awaiting one.
+        captureSearchResultSelected({ query: q, resultName: item.code, resultType: "country", resultCategory: null, rank });
+        openDashboard(dashboardHref({ viewMode: currentView(), ...scoped, countries: new Set([item.code]) }));
+        break;
+      case "person": {
+        // Everything they're credited on, across All species: credits belong to the
+        // person, not to whichever taxon happened to be open. Assessed species only,
+        // since only assessments have credits. The event records neither the query
+        // nor the name (captureSearchResultSelected withholds both).
+        const line = role ?? item.p.roles[0].role;
+        captureSearchResultSelected({ query: q, resultName: item.p.name, resultType: "person", resultCategory: line, rank });
+        openDashboard(dashboardHref({ viewMode: "reassessments", taxa: new Set(["all"]), [line]: new Set([item.p.name]) }));
+        break;
+      }
+      case "text":
+        // What was typed could name anyone: the event withholds it, as the
+        // Assessment text filter's own count does.
+        captureSearchResultSelected({ query: q, resultName: item.q, resultType: "text", resultCategory: null, rank });
+        openDashboard(dashboardHref({ viewMode: "reassessments", ...scoped, text: item.q }));
+        break;
+    }
+    reset();
+  }, [reset]);
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (!isOpen || totalItems === 0) return;
+    if (e.key === "Escape") {
+      setIsOpen(false);
+      setFocused(false);
+      inputRef.current?.blur();
+      return;
+    }
+    if (!isOpen || items.length === 0) return;
 
     if (e.key === "ArrowDown") {
       e.preventDefault();
-      setHighlightIndex((i) => (i < totalItems - 1 ? i + 1 : 0));
+      setHighlightIndex((i) => (i < items.length - 1 ? i + 1 : 0));
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
-      setHighlightIndex((i) => (i > 0 ? i - 1 : totalItems - 1));
-    } else if (e.key === "Enter" && highlightIndex >= 0) {
+      setHighlightIndex((i) => (i > 0 ? i - 1 : items.length - 1));
+    } else if (e.key === "Enter") {
+      // The highlighted row, which is the first until the arrows move it: Enter
+      // takes the top suggestion, as in any search box.
       e.preventDefault();
-      activateIndex(highlightIndex);
-    } else if (e.key === "Escape") {
-      setIsOpen(false);
-      inputRef.current?.blur();
+      select(items[Math.min(Math.max(highlightIndex, 0), items.length - 1)]);
     }
   };
 
@@ -284,6 +415,116 @@ export function SpeciesSearchBar() {
     const node = findNode(taxonId);
     return node?.name ?? taxonId;
   }
+
+  const rowClass = (i: number) =>
+    `w-full text-left px-3 py-2 text-sm flex items-center gap-2 cursor-pointer ${
+      i === highlightIndex ? "bg-zinc-100 dark:bg-zinc-700" : "hover:bg-zinc-50 dark:hover:bg-zinc-700/50"
+    }`;
+
+  function renderItem(item: Item, i: number) {
+    const hover = () => setHighlightIndex(i);
+    switch (item.kind) {
+      case "taxon": {
+        const t = item.t;
+        return (
+          <button key={`taxon-${t.rank}-${t.taxon}`} onClick={() => select(item)} onMouseEnter={hover} className={rowClass(i)}>
+            <svg className="h-4 w-4 shrink-0 text-zinc-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h10M4 18h6" />
+            </svg>
+            <span className="flex-1 min-w-0 text-zinc-900 dark:text-zinc-100">
+              {/* Genus names are italicised by taxonomic convention (as the species
+                  hits below already are); class/order/family names are not. */}
+              Browse <span className={`font-medium${t.rank === "genus" ? " italic" : ""}`}>{t.name}</span>
+              {t.common_name && <span className="text-zinc-500 dark:text-zinc-400 ml-1">({t.common_name})</span>}
+            </span>
+            <span className="shrink-0 text-xs font-medium uppercase tracking-wide text-zinc-400 dark:text-zinc-500">{t.rank}</span>
+          </button>
+        );
+      }
+      case "country":
+        return (
+          <button key={`country-${item.code}`} onClick={() => select(item)} onMouseEnter={hover} className={rowClass(i)}>
+            <svg className="h-4 w-4 shrink-0 text-zinc-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 21s-7-6.2-7-11.5A7 7 0 0112 2.5a7 7 0 017 7C19 14.8 12 21 12 21z" />
+              <circle cx="12" cy="9.5" r="2.5" strokeWidth={2} />
+            </svg>
+            <span className="flex-1 min-w-0 text-zinc-900 dark:text-zinc-100">
+              <span className="font-medium">{item.name}</span>
+              <span className="text-zinc-500 dark:text-zinc-400 ml-1">· {scope ? `${scope.label} found here` : "species found here"}</span>
+            </span>
+          </button>
+        );
+      case "species": {
+        const result = item.r;
+        return (
+          <button key={`${result.species_key ?? result.scientific_name}-${result.taxon_group}`} onClick={() => select(item)} onMouseEnter={hover} className={rowClass(i)}>
+            <div className="flex-1 min-w-0">
+              <span className="italic text-zinc-900 dark:text-zinc-100">{result.scientific_name}</span>
+              {result.common_name && <span className="text-zinc-500 dark:text-zinc-400 ml-1">({result.common_name})</span>}
+              {result.matched_synonym && (
+                <span className="text-xs text-zinc-400 dark:text-zinc-500 ml-1">
+                  syn. <span className="italic">{result.matched_synonym}</span>
+                </span>
+              )}
+              {result.matched_common_name && (
+                <span className="text-xs text-zinc-400 dark:text-zinc-500 ml-1">also “{result.matched_common_name}”</span>
+              )}
+              <span className="text-xs text-zinc-400 dark:text-zinc-500 ml-2">{getTaxonLabel(result.taxon_id)}</span>
+            </div>
+            {/* Category badge */}
+            <span
+              className="shrink-0 text-xs font-medium px-1.5 py-0.5 rounded"
+              style={{
+                backgroundColor: CATEGORY_COLORS[result.category] ?? "#6b7280",
+                color: ["VU", "NT", "LC", "NE"].includes(result.category) ? "#18181b" : "#ffffff",
+              }}
+            >
+              {result.category}
+            </span>
+          </button>
+        );
+      }
+      case "person": {
+        // The row opens their biggest credit line; each line is also its own
+        // button, so an assessor who mostly reviews can still find what they assessed.
+        const p = item.p;
+        return (
+          <div key={`person-${p.name}`} role="button" tabIndex={-1} onClick={() => select(item)} onMouseEnter={hover} className={`${rowClass(i)} flex-wrap`}>
+            <svg className="h-4 w-4 shrink-0 text-zinc-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+            </svg>
+            <span className="min-w-0 font-medium text-zinc-900 dark:text-zinc-100">{p.name}</span>
+            <span className="flex flex-wrap gap-1 ml-auto">
+              {p.roles.slice(0, 3).map(({ role, count }) => (
+                <button
+                  key={role}
+                  onClick={(e) => { e.stopPropagation(); select(item, role); }}
+                  title={`Species with ${p.name} as ${ROLE_LABEL[role]} on their latest assessment`}
+                  className="text-xs px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-600 text-zinc-600 dark:text-zinc-300 hover:bg-white hover:border-zinc-400 dark:hover:bg-zinc-600"
+                >
+                  {ROLE_LABEL[role]} · {fmt(count)}
+                </button>
+              ))}
+            </span>
+          </div>
+        );
+      }
+      case "text":
+        return (
+          <button key="text" onClick={() => select(item)} onMouseEnter={hover} className={`${rowClass(i)} border-t border-zinc-100 dark:border-zinc-700/60`}>
+            <svg className="h-4 w-4 shrink-0 text-zinc-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6M7 3h7l5 5v11a2 2 0 01-2 2H7a2 2 0 01-2-2V5a2 2 0 012-2z" />
+            </svg>
+            <span className="flex-1 min-w-0 text-zinc-900 dark:text-zinc-100">
+              Search assessment text for <span className="font-medium">“{item.q}”</span>
+              {scope && <span className="text-zinc-500 dark:text-zinc-400"> in {scope.label}</span>}
+            </span>
+          </button>
+        );
+    }
+  }
+
+  const showHints = focused && !query;
 
   return (
     <div ref={containerRef} className="relative w-full">
@@ -307,9 +548,15 @@ export function SpeciesSearchBar() {
           type="text"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          onFocus={() => query.length >= 2 && setIsOpen(true)}
+          onFocus={() => {
+            setFocused(true);
+            if (query.length >= 2) setIsOpen(true);
+          }}
+          // Tabbing away closes the hints; a hint's own click keeps the focus (see HINTS' buttons).
+          onBlur={() => setFocused(false)}
           onKeyDown={handleKeyDown}
-          placeholder="Search for a species or taxon..."
+          // No "Search": the magnifier says it, and the four kinds only just fit a phone.
+          placeholder="Species, taxa, countries, people…"
           aria-keyshortcuts="/"
           className="peer w-full pl-10 pr-8 py-1.5 text-base rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-zinc-400 dark:focus:ring-zinc-500"
         />
@@ -325,6 +572,7 @@ export function SpeciesSearchBar() {
               setQuery("");
               setResults([]);
               setTaxaResults([]);
+              setPeople([]);
               setIsOpen(false);
               inputRef.current?.focus();
             }}
@@ -343,92 +591,43 @@ export function SpeciesSearchBar() {
         )}
       </div>
 
-      {/* Dropdown */}
-      {isOpen && (
-        <div className="absolute z-50 w-full mt-1 max-h-80 overflow-y-auto rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 shadow-lg">
-          {/* Higher-rank taxon suggestions, pinned above species hits */}
-          {taxaResults.map((t, i) => (
+      {/* What the box finds, until something is typed */}
+      {showHints && (
+        <div data-search-hints className="absolute z-50 w-full mt-1 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 shadow-lg py-1.5 text-sm">
+          <div className="px-3 pb-1 text-[11px] font-medium uppercase tracking-wide text-zinc-400 dark:text-zinc-500">Search for</div>
+          {HINTS.map((h) => (
             <button
-              key={`taxon-${t.rank}-${t.taxon}`}
-              onClick={() => selectTaxon(t)}
-              onMouseEnter={() => setHighlightIndex(i)}
-              className={`w-full text-left px-3 py-2 text-sm flex items-center gap-2 border-b border-zinc-100 dark:border-zinc-700/60 ${
-                i === highlightIndex
-                  ? "bg-zinc-100 dark:bg-zinc-700"
-                  : "hover:bg-zinc-50 dark:hover:bg-zinc-700/50"
-              }`}
+              key={h.what}
+              // Before the input's blur, so the click lands.
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => { setQuery(h.example); inputRef.current?.focus(); }}
+              className="w-full text-left px-3 py-1.5 flex items-baseline gap-2 hover:bg-zinc-50 dark:hover:bg-zinc-700/50"
             >
-              <svg className="h-4 w-4 shrink-0 text-zinc-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h10M4 18h6" />
-              </svg>
-              <span className="flex-1 min-w-0 text-zinc-900 dark:text-zinc-100">
-                {/* Genus names are italicised by taxonomic convention (as the species
-                    hits below already are); class/order/family names are not. */}
-                Browse <span className={`font-medium${t.rank === "genus" ? " italic" : ""}`}>{t.name}</span>
-                {t.common_name && (
-                  <span className="text-zinc-500 dark:text-zinc-400 ml-1">({t.common_name})</span>
-                )}
-              </span>
-              <span className="shrink-0 text-xs font-medium uppercase tracking-wide text-zinc-400 dark:text-zinc-500">
-                {t.rank}
-              </span>
+              <span className="flex-1 min-w-0 text-zinc-700 dark:text-zinc-200">{h.what}</span>
+              <span className="shrink-0 text-xs text-zinc-400 dark:text-zinc-500">e.g. <span className="text-zinc-600 dark:text-zinc-300 underline decoration-dotted underline-offset-2">{h.example}</span></span>
             </button>
           ))}
-          {results.length === 0 && taxaResults.length === 0 && !loading ? (
-            <div className="px-3 py-2 text-sm text-zinc-500 dark:text-zinc-400">
-              No species found
-            </div>
-          ) : (
-            results.map((result, ri) => {
-              const i = taxaResults.length + ri;
-              return (
-              <button
-                key={`${result.species_key ?? result.scientific_name}-${result.taxon_group}`}
-                onClick={() => selectResult(result)}
-                onMouseEnter={() => setHighlightIndex(i)}
-                className={`w-full text-left px-3 py-2 text-sm flex items-center gap-2 ${
-                  i === highlightIndex
-                    ? "bg-zinc-100 dark:bg-zinc-700"
-                    : "hover:bg-zinc-50 dark:hover:bg-zinc-700/50"
-                }`}
-              >
-                <div className="flex-1 min-w-0">
-                  <span className="italic text-zinc-900 dark:text-zinc-100">
-                    {result.scientific_name}
-                  </span>
-                  {result.common_name && (
-                    <span className="text-zinc-500 dark:text-zinc-400 ml-1">
-                      ({result.common_name})
-                    </span>
-                  )}
-                  {result.matched_synonym && (
-                    <span className="text-xs text-zinc-400 dark:text-zinc-500 ml-1">
-                      syn. <span className="italic">{result.matched_synonym}</span>
-                    </span>
-                  )}
-                  {result.matched_common_name && (
-                    <span className="text-xs text-zinc-400 dark:text-zinc-500 ml-1">
-                      also “{result.matched_common_name}”
-                    </span>
-                  )}
-                  <span className="text-xs text-zinc-400 dark:text-zinc-500 ml-2">
-                    {getTaxonLabel(result.taxon_id)}
-                  </span>
-                </div>
-                {/* Category badge */}
-                <span
-                  className="shrink-0 text-xs font-medium px-1.5 py-0.5 rounded"
-                  style={{
-                    backgroundColor: CATEGORY_COLORS[result.category] ?? "#6b7280",
-                    color: ["VU", "NT", "LC", "NE"].includes(result.category) ? "#18181b" : "#ffffff",
-                  }}
-                >
-                  {result.category}
-                </span>
-              </button>
-              );
-            })
-          )}
+        </div>
+      )}
+
+      {/* Dropdown */}
+      {isOpen && !showHints && (
+        <div className="absolute z-50 w-full mt-1 max-h-[min(34rem,calc(100dvh-10rem))] overflow-y-auto rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 shadow-lg">
+          {items.map((item, i) => {
+            const heading = GROUP_LABEL[item.kind];
+            const first = i === 0 || items[i - 1].kind !== item.kind;
+            return (
+              <div key={`${item.kind}-${i}`}>
+                {first && heading && (
+                  <div className="px-3 pt-2 pb-0.5 text-[11px] font-medium uppercase tracking-wide text-zinc-400 dark:text-zinc-500">{heading}</div>
+                )}
+                {item.kind === "text" && found === 0 && !loading && !peopleLoading && (
+                  <div className="px-3 py-2 text-sm text-zinc-500 dark:text-zinc-400">No species, taxa, countries or people match</div>
+                )}
+                {renderItem(item, i)}
+              </div>
+            );
+          })}
         </div>
       )}
     </div>

@@ -192,3 +192,38 @@ export function resolveCountryToAlpha2(value: string): string | null {
   if (/^[A-Z]{2}$/.test(upper) && ALPHA2_TO_NAME[upper]) return upper;
   return NAME_LOOKUP[v.toLowerCase()] ?? null;
 }
+
+// --- Search box suggestions ----------------------------------------------
+
+/** Folded for matching: lower case, accents dropped ("Côte d'Ivoire" → "cote d'ivoire"). */
+function fold(s: string): string {
+  return s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+}
+
+/**
+ * Countries whose name the query starts, or one of its words does ("guinea"
+ * finds Guinea, Equatorial Guinea, Papua New Guinea), best first, plus the
+ * informal names ("UK", "USA", "Ivory Coast") typed in full. Prefixes need
+ * three letters: "ma" is a dozen countries and almost never meant as one.
+ * "Disputed Territory" is a Red List location code, not somewhere to search.
+ */
+export function suggestCountries(query: string, limit = 2): { code: string; name: string }[] {
+  const q = fold(query.trim());
+  if (q.length < 2) return [];
+  const scored = new Map<string, number>();
+  const alias = ALIAS_TO_ALPHA2[q];
+  if (alias) scored.set(alias, 0);
+  if (q.length >= 3) {
+    for (const [code, name] of Object.entries(ALPHA2_TO_NAME)) {
+      if (code === "DT" || scored.has(code)) continue;
+      const f = fold(name);
+      if (f === q) scored.set(code, 0);
+      else if (f.startsWith(q)) scored.set(code, 1);
+      else if (f.split(/[^a-z]+/).some((w) => w.startsWith(q))) scored.set(code, 2);
+    }
+  }
+  return [...scored]
+    .sort((a, b) => a[1] - b[1] || ALPHA2_TO_NAME[a[0]].localeCompare(ALPHA2_TO_NAME[b[0]]))
+    .slice(0, limit)
+    .map(([code]) => ({ code, name: ALPHA2_TO_NAME[code] }));
+}

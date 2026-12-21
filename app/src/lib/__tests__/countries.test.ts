@@ -8,6 +8,7 @@
  * the properties that made the drift invisible.
  */
 import { faoAreaLabel } from "@/lib/fao-areas";
+import { suggestCountries } from "@/lib/countries";
 import { describe, it, expect } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import * as path from "node:path";
@@ -75,5 +76,33 @@ describe("country lookup tables", () => {
     // "DT" row in the country list and an unresolvable ?country= value.
     expect(ALPHA2_TO_NAME["DT"]).toBe("Disputed Territory");
     expect(resolveCountryToAlpha2("DT")).toBe("DT");
+  });
+});
+
+describe("suggestCountries", () => {
+  const codes = (q: string, limit?: number) => suggestCountries(q, limit).map((c) => c.code);
+
+  it("finds a country by the start of its name, or of one of its words", () => {
+    expect(codes("madag")).toEqual(["MG"]);
+    expect(codes("guinea", 3)).toEqual(["GN", "GW", "GQ"]);
+  });
+
+  it("ignores accents and case", () => {
+    expect(codes("cote")).toEqual(["CI"]);
+    expect(codes("PERU")).toEqual(["PE"]);
+  });
+
+  it("knows the informal names, typed in full", () => {
+    expect(codes("uk")).toEqual(["GB"]);
+    expect(codes("usa")).toEqual(["US"]);
+    expect(codes("ivory coast")).toEqual(["CI"]);
+  });
+
+  it("needs three letters for a prefix", () => {
+    expect(codes("ma")).toEqual([]);
+  });
+
+  it("never suggests the Red List's disputed-territory code", () => {
+    expect(codes("disputed")).toEqual([]);
   });
 });

@@ -242,6 +242,14 @@ describe("search events", () => {
       expect(posthog.capture.mock.calls[0][1]).not.toHaveProperty("$current_url");
     });
 
+    it.each(["person", "text"] as const)("withholds the query and the name of a %s suggestion", (resultType) => {
+      captureSearchResultSelected({ ...args, query: "bowles", resultName: "Bowles, P.", resultType, resultCategory: null });
+      const props = posthog.capture.mock.calls[0][1];
+      expect(props).toMatchObject({ query: "withheld", result_name: "withheld", result_type: resultType });
+      expect(props).not.toHaveProperty("$current_url");
+      expect(JSON.stringify(props)).not.toMatch(/bowles/i);
+    });
+
     it("captures nothing when PostHog is not configured", () => {
       delete process.env.NEXT_PUBLIC_POSTHOG_KEY;
       captureSearchResultSelected(args);

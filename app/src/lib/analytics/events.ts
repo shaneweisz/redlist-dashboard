@@ -175,17 +175,27 @@ function searchCurrentUrl(query: string): string | undefined {
 export function captureSearchResultSelected(params: {
   query: string;
   resultName: string;
-  /** "species" picks one species; "taxon" browses a whole group. */
-  resultType: "species" | "taxon";
+  /**
+   * "species" picks one species; "taxon" browses a whole group; "country" lists
+   * a country's species; "person" a credited person's (resultCategory: which
+   * credit line); "text" searches assessment text. The last two are recorded
+   * without the query or the name.
+   */
+  resultType: "species" | "taxon" | "country" | "person" | "text";
   resultCategory: string | null;
   rank: number;
 }): void {
   if (!enabled()) return;
-  const currentUrl = searchCurrentUrl(params.query);
+  // A person's name, or assessment text that could name anyone, is never
+  // recorded: only that the suggestion was used (as the credit and text filters
+  // themselves are counted). Kept out of $current_url too, where the SDK's own
+  // guess is the page before the search, with no name in it.
+  const withheld = params.resultType === "person" || params.resultType === "text";
+  const currentUrl = withheld ? undefined : searchCurrentUrl(params.query);
   posthog.capture("search_result_selected", {
     ...(currentUrl ? { $current_url: currentUrl } : {}),
-    query: params.query.slice(0, MAX_VALUE_LENGTH),
-    result_name: params.resultName,
+    query: withheld ? "withheld" : params.query.slice(0, MAX_VALUE_LENGTH),
+    result_name: withheld ? "withheld" : params.resultName,
     result_type: params.resultType,
     result_category: params.resultCategory,
     // 0-based position in the dropdown: a high rank means the right answer was
