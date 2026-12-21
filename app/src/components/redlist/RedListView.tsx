@@ -16,14 +16,14 @@ import { useBrand } from "@/components/BrandProvider";
 function ExampleLink({ href, children }: { href: string; children: React.ReactNode }) {
   return (
     <a href={href}
-      className="inline-flex items-center whitespace-nowrap rounded-full border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2.5 py-1 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 hover:border-zinc-300 dark:hover:bg-zinc-800 dark:hover:border-zinc-600 transition-colors">
+      className="inline-flex items-center whitespace-nowrap max-sm:whitespace-normal rounded-full max-sm:rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2.5 py-1 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 hover:border-zinc-300 dark:hover:bg-zinc-800 dark:hover:border-zinc-600 transition-colors">
       {children}
     </a>
   );
 }
 // Each example shows a filter worth knowing exists: Data Deficient sorted by
 // new GBIF records, a country's endemics, assessment text.
-const CHYTRID_AMPHIBIANS_HREF = "/?taxa=amphibians&outdated=yes&text=chytrid";
+const CHYTRID_AMPHIBIANS_HREF = "/?taxa=amphibians&categories=CR,EN,VU&text=chytrid";
 const DD_TURTLES_HREF = "/?taxa=reptiles~testudines&categories=DD&outdated=yes&sort=newGbif";
 const MADAGASCAR_ENDEMICS_HREF = "/?view=new-assessments&origin=country&taxa=flowering_plants&countries=MG&endemics=1";
 
@@ -53,28 +53,28 @@ export default function RedListView(props: RedListViewProps = {}) {
       </DashboardContext.Provider>
     );
   }
-  // Before a taxon is picked: the panes' bar (where a taxon's has the
-  // breadcrumb, nothing), so going in and out of a taxon keeps the page's
-  // frame; below it, the way in, under a switch of how it is grouped.
   // Ready-made views: what the site finds, shown rather than described. They
   // set filters (they don't search), so they sit under the table whose views
   // they open, on the scope picker's row: the table comes first for those
   // who know the site, and the examples are there once a newcomer has read
-  // it. They wrap beside the picker on a desktop, at most two to a row, each
-  // row starting at the same edge (not back under the label); on a phone
-  // they scroll sideways, fading out at the edge to show there are more. The
-  // label ("Filters to try") is set in Group by's and the picker's type, so
-  // the page's labels read as one set.
+  // it. They wrap beside the picker on a desktop, each row starting at the
+  // same edge (not back under the label); on a phone they stack under the
+  // label, their text wrapping if it must. The label ("Filters to try") is
+  // set in Group by's and the picker's type, so the page's labels read as
+  // one set.
   const examples = (
-    <div data-example-chips className="flex items-start gap-2 min-w-0">
+    <div data-example-chips className="flex max-sm:flex-col items-start gap-x-2 gap-y-1.5 min-w-0">
       <span className="shrink-0 text-sm leading-[26px] text-zinc-500 dark:text-zinc-400 whitespace-nowrap">Filters to try</span>
-      <div className="min-w-0 flex gap-1.5 text-xs max-sm:overflow-x-auto max-sm:-mr-4 max-sm:pr-8 max-sm:[scrollbar-width:none] max-sm:[mask-image:linear-gradient(to_right,black_80%,transparent)] sm:flex-wrap sm:max-w-[30rem] [&>*]:shrink-0">
-        <ExampleLink href={DD_TURTLES_HREF}>Data Deficient turtles, new GBIF data</ExampleLink>
-        <ExampleLink href={MADAGASCAR_ENDEMICS_HREF}>Madagascar endemic plants, unassessed</ExampleLink>
-        <ExampleLink href={CHYTRID_AMPHIBIANS_HREF}>Amphibians with chytrid, 10+ yrs old</ExampleLink>
+      <div className="min-w-0 flex flex-wrap gap-1.5 text-xs [&>*]:max-w-full">
+        <ExampleLink href={DD_TURTLES_HREF}>Turtles assessed Data Deficient 10+ years ago, new GBIF records</ExampleLink>
+        <ExampleLink href={MADAGASCAR_ENDEMICS_HREF}>Madagascar&apos;s endemic plants, awaiting first assessment</ExampleLink>
+        <ExampleLink href={CHYTRID_AMPHIBIANS_HREF}>Threatened amphibians, assessment mentions &ldquo;chytrid&rdquo;</ExampleLink>
       </div>
     </div>
   );
+  // Before a taxon is picked: the panes' bar (where a taxon's has the
+  // breadcrumb, nothing), so going in and out of a taxon keeps the page's
+  // frame; below it, the way in, under a switch of how it is grouped.
   return (
     <DashboardContext.Provider value={dashboard}>
     {/* The tagline is the bar's "where you are" here (a taxon's bar has the
