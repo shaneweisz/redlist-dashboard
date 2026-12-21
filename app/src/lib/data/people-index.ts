@@ -18,11 +18,13 @@ export function getPeopleIndex(): Promise<IndexedCredit[]> {
   indexPromise ??= (async () => {
     const conn = await getConn();
     const rows = (await conn.runAndReadAll(`
-      SELECT latest_assessors, latest_reviewers, latest_facilitators, latest_contributors, latest_institutions
+      SELECT taxon_group, latest_assessors, latest_reviewers, latest_facilitators, latest_contributors, latest_institutions
       FROM read_parquet('${parquetUri("assessed.parquet")}')`)).getRowObjects();
     const credits: PersonCredit[] = [];
     for (const role of CREDIT_AXES) {
       const counts = new Map<string, number>();
+      // Each name's taxon group while all its species share one; null once they don't.
+      const groups = new Map<string, string | null>();
       for (const r of rows) {
         const s = {
           latest_assessors: (r.latest_assessors as string) ?? null,
@@ -31,9 +33,13 @@ export function getPeopleIndex(): Promise<IndexedCredit[]> {
           latest_contributors: (r.latest_contributors as string) ?? null,
           latest_institutions: (r.latest_institutions as string) ?? null,
         };
-        for (const name of new Set(creditNames[role](s))) counts.set(name, (counts.get(name) ?? 0) + 1);
+        const group = (r.taxon_group as string) ?? null;
+        for (const name of new Set(creditNames[role](s))) {
+          counts.set(name, (counts.get(name) ?? 0) + 1);
+          groups.set(name, groups.has(name) && groups.get(name) !== group ? null : group);
+        }
       }
-      for (const [name, count] of counts) credits.push({ name, role, count });
+      for (const [name, count] of counts) credits.push({ name, role, count, group: groups.get(name) ?? null });
     }
     return indexCredits(credits);
   })().catch((e) => {

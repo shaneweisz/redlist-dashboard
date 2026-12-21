@@ -14,6 +14,13 @@ export interface PersonCredit {
   role: CreditAxis;
   /** Species whose latest assessment credits them on this line. */
   count: number;
+  /**
+   * The one Red List taxon group (Table 1a's: "reptiles", "flowering_plants")
+   * all those species are in, or null when they span more than one. A line in
+   * one group opens on that group's page, a smaller and faster one than All
+   * species, and loses nothing by it; one that spans groups needs All species.
+   */
+  group: string | null;
 }
 
 /** A credit with its name's words, folded for matching (see foldWords). */
@@ -51,7 +58,7 @@ export const ROLE_LABEL: Record<CreditAxis, string> = {
 /** One person's suggestion: their name and each credit line they're on, biggest first. */
 export interface PersonSuggestion {
   name: string;
-  roles: { role: CreditAxis; count: number }[];
+  roles: { role: CreditAxis; count: number; group: string | null }[];
 }
 
 /**
@@ -76,7 +83,7 @@ export function rankPeople(index: readonly IndexedCredit[], query: string, limit
       hit = { p: { name: c.name, roles: [] }, starts: c.words[0]?.startsWith(q[0]) ?? false, top: 0 };
       byName.set(c.name, hit);
     }
-    hit.p.roles.push({ role: c.role, count: c.count });
+    hit.p.roles.push({ role: c.role, count: c.count, group: c.group });
     hit.top = Math.max(hit.top, c.count);
   }
   const hits = [...byName.values()];

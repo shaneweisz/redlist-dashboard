@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback } from "react";
 import { dashboardHref, parseParams, type ViewMode } from "../hooks/useFilterParams";
+import { taxaSelectionForToken } from "../lib/filter-params";
 import { CATEGORY_COLORS } from "../config/taxa";
 import { findNode, getViewRootForNode } from "../lib/taxonomy-utils";
 import { search } from "../lib/search-shards/client";
@@ -369,13 +370,17 @@ export function SpeciesSearchBar() {
         openDashboard(dashboardHref({ viewMode: currentView(), ...scoped, countries: new Set([item.code]) }));
         break;
       case "person": {
-        // Everything they're credited on, across All species: credits belong to the
-        // person, not to whichever taxon happened to be open. Assessed species only,
-        // since only assessments have credits. The event records neither the query
-        // nor the name (captureSearchResultSelected withholds both).
-        const line = role ?? item.p.roles[0].role;
-        captureSearchResultSelected({ query: q, resultName: item.p.name, resultType: "person", resultCategory: line, rank });
-        openDashboard(dashboardHref({ viewMode: "reassessments", taxa: new Set(["all"]), [line]: new Set([item.p.name]) }));
+        // Everything they're credited on, on that line: in its taxon group's page
+        // when every one of those species is in that group (most people's are),
+        // which is smaller and faster than All species and loses nothing; across
+        // All species when they span groups. Never the taxon that happened to be
+        // open: credits belong to the person. Assessed species only, since only
+        // assessments have credits. The event records neither the query nor the
+        // name (captureSearchResultSelected withholds both).
+        const line = item.p.roles.find((r) => r.role === role) ?? item.p.roles[0];
+        captureSearchResultSelected({ query: q, resultName: item.p.name, resultType: "person", resultCategory: line.role, rank });
+        const where = line.group ? taxaSelectionForToken(line.group) : { taxa: new Set(["all"]) };
+        openDashboard(dashboardHref({ viewMode: "reassessments", ...where, [line.role]: new Set([item.p.name]) }));
         break;
       }
       case "text":
@@ -434,7 +439,7 @@ export function SpeciesSearchBar() {
             <span className="flex-1 min-w-0 text-zinc-900 dark:text-zinc-100">
               {/* Genus names are italicised by taxonomic convention (as the species
                   hits below already are); class/order/family names are not. */}
-              Browse <span className={`font-medium${t.rank === "genus" ? " italic" : ""}`}>{t.name}</span>
+              <span className={`font-medium${t.rank === "genus" ? " italic" : ""}`}>{t.name}</span>
               {t.common_name && <span className="text-zinc-500 dark:text-zinc-400 ml-1">({t.common_name})</span>}
             </span>
             <span className="shrink-0 text-xs font-medium uppercase tracking-wide text-zinc-400 dark:text-zinc-500">{t.rank}</span>
@@ -495,11 +500,11 @@ export function SpeciesSearchBar() {
             </svg>
             <span className="min-w-0 font-medium text-zinc-900 dark:text-zinc-100">{p.name}</span>
             <span className="flex flex-wrap gap-1 ml-auto">
-              {p.roles.slice(0, 3).map(({ role, count }) => (
+              {p.roles.slice(0, 3).map(({ role, count, group }) => (
                 <button
                   key={role}
                   onClick={(e) => { e.stopPropagation(); select(item, role); }}
-                  title={`Species with ${p.name} as ${ROLE_LABEL[role]} on their latest assessment`}
+                  title={`Species with ${p.name} as ${ROLE_LABEL[role]} on their latest assessment${group ? `, all in ${taxaTokenLabel(group)}` : ""}`}
                   className="text-xs px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-600 text-zinc-600 dark:text-zinc-300 hover:bg-white hover:border-zinc-400 dark:hover:bg-zinc-600"
                 >
                   {ROLE_LABEL[role]} · {fmt(count)}
