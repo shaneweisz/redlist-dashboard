@@ -20,7 +20,7 @@ import { REALM_TREE_NOTE } from "@/components/dashboard/RealmTable";
 import { neCountNote } from "@/lib/dashboard/values";
 import { ALL_TAXON_GROUPS } from "@/config/taxonomy-groups";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
-import { MatchFilters, TaxaMatches, taxaMatchesWidth } from "@/components/dashboard/TaxaBreakdown";
+import { MatchFilters, STICKY_HEADER, TaxaMatches, taxaMatchesWidth } from "@/components/dashboard/TaxaBreakdown";
 import { PersonHeader } from "@/components/dashboard/PersonHeader";
 import { useHeaderState } from "@/components/dashboard/header-state";
 
@@ -162,7 +162,8 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
       of={(viewMode === "new-assessments" ? selectedRow?.notEvaluated : selectedRow?.assessed) != null
         ? `of ${(viewMode === "new-assessments" ? selectedRow!.notEvaluated! : selectedRow!.assessed!).toLocaleString()} ${viewMode === "new-assessments" ? "awaiting" : "assessed"}`
         : null}
-      className={inCard ? taxaMatchesWidth(matches.parts, row) : ""} />
+      filters={<MatchFilters className="flex" />}
+      className={inCard ? taxaMatchesWidth(row) : ""} />
   ) : toggle;
   if (rowPending) {
     return (
@@ -178,7 +179,7 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
     );
   }
   // No single selected row (a multi-select) → just the toggle, full width.
-  if (!selectedRow) return <div className="space-y-2">{switcher}{matches && <MatchFilters className="flex" />}</div>;
+  if (!selectedRow) return <div>{switcher}</div>;
   // Taxon header, laid out like the single-species header: photo (or the
   // taxon's icon) and name on the left, the toggle on the right.
   const rootId = parseDynamicNodeId(selectedRow.id)?.rootId ?? selectedRow.id;
@@ -274,7 +275,7 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
     ? (selectedRow.name.startsWith(taxonRank.name) ? taxonRank.rank : <>{taxonRank.rank} <i>{taxonRank.name}</i></>)
     : null;
   return (
-    <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl flex flex-col gap-2 px-3 py-3">
+    <div className={`bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl flex flex-col gap-2 px-3 py-3 ${matches ? STICKY_HEADER : ""}`}>
     <div className={`flex flex-col gap-3 ${row ? "@[40rem]:flex-row @[40rem]:items-center" : ""}`}>
       <div className="flex items-center gap-3 min-w-0 flex-1">
         {taxonPhoto ? (
@@ -342,11 +343,10 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
               IUCN page ↗
             </a>
           )}
-          {/* Beside the view cards (a pane with the width) the bars are under the name; with matches, the filters they are for. */}
-          {/* The pills fit beside the photo in any width, as a place's pill does. */}
-          {matches
-            ? <MatchFilters className="flex mt-1.5 max-w-[21rem]" />
-            : row && bars("hidden @[40rem]:grid mt-1.5 w-[21rem] max-w-full")}
+          {/* Beside the view cards (a pane with the width) the bars are under the
+              name. Filtered, neither: the bars count the whole page, and the
+              filters sit by the count they make, in its card. */}
+          {!matches && row && bars("hidden @[40rem]:grid mt-1.5 w-[21rem] max-w-full")}
         </div>
       </div>
       {/* In a column, across the card: beside the photo they would have no room. */}

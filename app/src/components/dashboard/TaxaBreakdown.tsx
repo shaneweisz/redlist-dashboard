@@ -1,5 +1,7 @@
 "use client";
 
+import type React from "react";
+
 import TaxaIcon from "@/components/TaxaIcon";
 import { ActiveFilterChips } from "@/components/dashboard/ActiveFilterChips";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
@@ -19,12 +21,16 @@ function openWithFilters(id: string) {
   }));
 }
 
-/** The card's width in the header: where the switch was, narrow with
- *  only a count to show. `row`: a pane with the width for it beside the name. */
-export function taxaMatchesWidth(parts: TaxaPart[], row: boolean): string {
-  if (!row) return "w-full";
-  return parts.length > 0 ? "w-full @[40rem]:w-[26rem] @[52rem]:w-[33rem] shrink-0" : "w-full @[40rem]:w-56 shrink-0";
+/** The card's width in the header: the switch's, where it was. `row`: a
+ *  pane with the width for it beside the name. */
+export function taxaMatchesWidth(row: boolean): string {
+  return row ? "w-full @[40rem]:w-[26rem] @[52rem]:w-[33rem] shrink-0" : "w-full";
 }
+
+/** A header showing the filters stays in view while the charts under it
+ *  scroll, as the list's chips (which step aside for it) stayed at the top
+ *  of the list. Not on a phone's single pane, where the list keeps its own. */
+export const STICKY_HEADER = "lg:sticky lg:top-2 lg:z-[5] lg:shadow-sm";
 
 /**
  * "709 of 180,090 assessed", a bar in the taxa's colours, and each taxon
@@ -33,18 +39,19 @@ export function taxaMatchesWidth(parts: TaxaPart[], row: boolean): string {
  * matches), the count alone, in a narrow card. `of`: what the page holds
  * in the view shown. Callers size it with `taxaMatchesWidth`.
  */
-export function TaxaMatches({ parts, total, of, heading, className = "" }: {
+export function TaxaMatches({ parts, total, of, heading, filters, className = "" }: {
   parts: TaxaPart[];
   total: number;
   of: string | null;
-  /** In place of "N species match, in K taxa", where N is said already. */
+  /** In place of "436 of 10,405 assessed", where the count is said already. */
   heading?: string;
+  /** The filters the count is for (MatchFilters), under it: the count, what
+   *  it is out of and why read as one ("531 of 5,063 assessed · CR"). */
+  filters?: React.ReactNode;
   className?: string;
 }) {
   return (
-    // With no taxa to show, a card of its own size beside the name (as tall
-    // as the header, where the switch was); with them, wide for their bar.
-    <div data-taxa-matches className={`rounded-xl bg-zinc-100 dark:bg-zinc-800/70 text-sm ${parts.length > 0 || heading ? "px-3 py-2.5" : "self-stretch flex flex-col justify-center px-4 py-3"} ${className}`}>
+    <div data-taxa-matches className={`rounded-xl bg-zinc-100 dark:bg-zinc-800/70 text-sm px-3 py-2.5 ${filters ? "self-stretch flex flex-col justify-center" : ""} ${className}`}>
       {heading ? <span className="text-zinc-600 dark:text-zinc-300">{heading}</span> : (
         // "436 of 10,405 assessed": the count and what it is out of, read as one.
         <span className="text-zinc-600 dark:text-zinc-300">
@@ -52,6 +59,7 @@ export function TaxaMatches({ parts, total, of, heading, className = "" }: {
           {" "}{of ?? "species"}
         </span>
       )}
+      {filters && <div className="mt-1.5">{filters}</div>}
       {parts.length > 0 && <>
       <div className="flex h-3 mt-2 gap-0.5 rounded overflow-hidden" aria-hidden>
         {parts.map((p) => (
@@ -76,21 +84,23 @@ export function TaxaMatches({ parts, total, of, heading, className = "" }: {
 }
 
 /**
- * The filters the count is for, as pills under the page's name, in place of
- * its "% described" and "need updating" bars, which count the whole page
- * and say nothing of the list. As the Realm and Country views name their
- * place there. The filters' one place while the header is beside the list
- * (useHeaderShowsFilters: the list's own chips step aside), so with the
- * list's name filter and Clear all too. Each takes its filter off with its
- * ×, so "need updating", pressed in the bars it replaces, can be let go of
- * where it was pressed.
+ * The filters the count is for, as pills in its card, beside it: "531 of
+ * 5,063 assessed", and these are why. The page's "% described" and "need
+ * updating" bars give way to them, counting the whole page and saying
+ * nothing of the list. The filters' one place while the header is beside
+ * the list (useHeaderShowsFilters: the list's own chips step aside), so with
+ * the list's name filter and Clear all too. Each takes its filter off with
+ * its ×, so "need updating", pressed in the bars, can be let go of where it
+ * was pressed.
  */
 export function MatchFilters({ className = "", omitCredits = false }: { className?: string; omitCredits?: boolean }) {
   const { clearFiltersKeepingTaxon, handleSearch, searchFilter } = useDashboard();
   return (
     <div role="group" aria-label="Active filters" data-match-filters
       className={`flex-wrap items-center gap-1.5 [&_button]:whitespace-nowrap [&_button]:px-2.5 [&_button]:py-1 [&_button]:text-xs [&_button_span]:text-xs ${className}`}>
-      <ActiveFilterChips omitTaxon omitView omitCredits={omitCredits} />
+      {/* The Awaiting view's chip too: with the switch given way to the
+          count, its × is the way back to the assessed species. */}
+      <ActiveFilterChips omitTaxon omitCredits={omitCredits} />
       {!!searchFilter && (
         <button type="button" onClick={() => handleSearch("")} title="Remove the name filter"
           className="font-medium rounded-full bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 flex items-center gap-1 hover:opacity-80">

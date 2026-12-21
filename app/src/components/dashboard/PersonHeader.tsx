@@ -1,7 +1,7 @@
 "use client";
 
 import { useDashboard } from "@/components/dashboard/DashboardContext";
-import { MatchFilters, TaxaMatches, taxaMatchesWidth } from "@/components/dashboard/TaxaBreakdown";
+import { MatchFilters, STICKY_HEADER, TaxaMatches, taxaMatchesWidth } from "@/components/dashboard/TaxaBreakdown";
 import type { Matches, Person } from "@/components/dashboard/header-state";
 import { getOutdatedBarColor } from "@/components/redlist/TaxaSummary";
 import { openDashboard } from "@/lib/dashboard/go-home";
@@ -92,7 +92,7 @@ export function PersonHeader({ person, matches, row }: { person: Person; matches
   );
 
   return (
-    <div data-person-header className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl flex flex-col gap-3 px-3 py-3">
+    <div data-person-header className={`bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl flex flex-col gap-3 px-3 py-3 ${narrowed ? STICKY_HEADER : ""}`}>
       <div className={`flex flex-col gap-3 ${row ? "@[40rem]:flex-row @[40rem]:items-center" : ""}`}>
         <div className="flex items-center gap-3 min-w-0 flex-1">
           <div aria-hidden className="w-20 h-20 shrink-0 rounded-full bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300 flex items-center justify-center text-2xl font-bold">
@@ -144,7 +144,6 @@ export function PersonHeader({ person, matches, row }: { person: Person; matches
               </div>
             )}
             {/* The page's other filters, in its place: the list is theirs. */}
-            {narrowed && <MatchFilters omitCredits className="flex mt-1.5" />}
           </div>
         </div>
         {cards}
@@ -153,7 +152,8 @@ export function PersonHeader({ person, matches, row }: { person: Person; matches
             place, as it takes the view switch's on a filtered taxon (#825). */}
         {narrowed && matches && (
           <TaxaMatches parts={matches.parts} total={matches.total} of={`of ${count.toLocaleString()} ${ROLE_VERB[role]}`}
-            className={taxaMatchesWidth(matches.parts, row)} />
+            filters={<MatchFilters omitCredits className="flex" />}
+            className={taxaMatchesWidth(row)} />
         )}
       </div>
       {/* Only them: their count is on the selected card, so this says only where. */}
