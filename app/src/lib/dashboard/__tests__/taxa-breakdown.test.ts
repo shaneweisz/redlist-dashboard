@@ -31,6 +31,10 @@ describe("taxaBreakdown", () => {
     expect(pageParts(set("mammals"), set())).toBeNull();
   });
 
+  it("has no parts when nothing matches (the header then says nothing)", () => {
+    expect(taxaBreakdown(set("invertebrates"), set(), [])).toEqual([]);
+  });
+
   it("leaves out empty taxa and rows without a group", () => {
     expect(taxaBreakdown(set("all"), set(), [{ taxon_group: null }, { taxon_group: "birds" }])?.map((p) => p.id)).toEqual(["birds"]);
   });

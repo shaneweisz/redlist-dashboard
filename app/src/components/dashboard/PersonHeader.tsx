@@ -6,7 +6,7 @@ import { TaxaMatches, useTaxaMatches } from "@/components/dashboard/TaxaBreakdow
 import { getOutdatedBarColor } from "@/components/redlist/TaxaSummary";
 import { openDashboard } from "@/lib/dashboard/go-home";
 import { initials, personSummary, ROLE_LABEL, singlePerson, type PersonSummary } from "@/lib/dashboard/person";
-import { dashboardHref, parseParams, SPECIES_SCOPED_RESET } from "@/lib/filter-params";
+import { dashboardHref, parseParams } from "@/lib/filter-params";
 import type { CreditAxis } from "@/lib/species-filters";
 
 export interface Person {
@@ -26,11 +26,13 @@ export interface Person {
  * which the list matches as a substring of many people's.
  */
 export function usePerson(): Person | null {
-  const { filters, isNewAssessments, taxaFilteredSpecies, dataAsOf, chartsLoading, speciesListFetched } = useDashboard();
+  const { filters, isNewAssessments, taxaFilteredSpeciesBase, dataAsOf, chartsLoading, speciesListFetched } = useDashboard();
   const one = useMemo(() => (isNewAssessments ? null : singlePerson(filters)), [filters, isNewAssessments]);
   const summary = useMemo(
-    () => (one ? personSummary(taxaFilteredSpecies, one.name, one.role, dataAsOf) : null),
-    [one, taxaFilteredSpecies, dataAsOf],
+    // The page's species before any filter (the Outdated one is applied in
+    // taxaFilteredSpecies), as the credit filters' known names are.
+    () => (one ? personSummary(taxaFilteredSpeciesBase, one.name, one.role, dataAsOf) : null),
+    [one, taxaFilteredSpeciesBase, dataAsOf],
   );
   if (!one || !summary) return null;
   const loading = chartsLoading || !speciesListFetched;
@@ -43,7 +45,11 @@ function openRole(name: string, from: CreditAxis, to: CreditAxis) {
   const state = parseParams(window.location.search);
   openDashboard(dashboardHref({
     ...state,
-    ...SPECIES_SCOPED_RESET,
+    // The same page, so a breakdown row stays; only what describes one
+    // species or a name search goes.
+    species: null,
+    tab: null,
+    search: "",
     [from]: new Set(),
     [to]: new Set([name]),
   }));

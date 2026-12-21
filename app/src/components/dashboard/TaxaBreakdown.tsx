@@ -22,16 +22,19 @@ import { dashboardHref, filterKey, parseParams, SPECIES_SCOPED_RESET, taxaSelect
  * all brings the switch back.
  */
 export function useTaxaMatches(): { parts: TaxaPart[]; total: number } | null {
-  const { filters, selectedTaxa, selectedSubgroups, sortedSpecies, taxaFilteredSpecies, chartsLoading } = useDashboard();
+  const { filters, selectedTaxa, selectedSubgroups, sortedSpecies, taxaFilteredSpeciesBase, chartsLoading } = useDashboard();
   const dropsOnSwitch = useMemo(
     () => filterKey(filters) !== filterKey({ ...filters, ...viewSwitchReset() }),
     [filters],
   );
-  const narrowed = sortedSpecies.length < taxaFilteredSpecies.length;
+  // Against the page's species before any filter: the Outdated one is
+  // already in taxaFilteredSpecies, and would never count as narrowing.
+  const narrowed = sortedSpecies.length < taxaFilteredSpeciesBase.length;
   return useMemo(() => {
     if (chartsLoading || !dropsOnSwitch || !narrowed) return null;
     const parts = taxaBreakdown(selectedTaxa, selectedSubgroups, sortedSpecies);
-    return parts ? { parts, total: sortedSpecies.length } : null;
+    // No matches at all: nothing to say where they are (the list says none).
+    return parts?.length ? { parts, total: sortedSpecies.length } : null;
   }, [chartsLoading, dropsOnSwitch, narrowed, selectedTaxa, selectedSubgroups, sortedSpecies]);
 }
 
