@@ -34,7 +34,7 @@ Clickable charts cross-filter the species table and each other:
 Charts support multi-select (Cmd/Ctrl+click), Shift+drag to sweep a range of bars, and cross-filter with the search bar. Filter state lives in the URL, so a filtered view is linkable.
 
 ### Species table
-- Search by scientific name, including synonyms — an old name resolves to the currently accepted species — or by genus, family, order or class to browse that node
+- Search by scientific or common name, including synonyms — an old name resolves to the currently accepted species — or by genus, family, order or class to browse that node. The same box finds a **country** (its species, within the taxon on screen), a **person or institution credited** on assessments (their species, by credit line: assessor, reviewer, facilitator, contributor or institution; on that line's taxon group page when all its species are in one group, otherwise across All species), and offers to search **assessment text** for what was typed. Empty and focused, it lists what it finds, with an example of each
 - Sortable by assessment date (the default for assessed species, newest first), category, total GBIF records (the default for species awaiting a first assessment), or % new GBIF
 - Secondary sort on a second column (Shift or Cmd/Ctrl+click its header), with total GBIF descending as the final tiebreaker
 - Links to IUCN assessment pages and GBIF occurrence search
@@ -199,7 +199,7 @@ The data lives in a private R2 bucket rather than in the repo, so the first step
 | `npm run fetch-data-from-r2` | build | Download the sync pinned in `app/latest-sync.txt` into `app/data/sync/` |
 | `npm run fetch-duckdb-ext` | build | Pre-fetch DuckDB's `httpfs` extension for Vercel's runtime |
 | `npm run build-prebuilt` | build | The pre-built static files, reused from the build cache when the sync and the code that builds them are unchanged (runs in `prebuild`) |
-| `npm run build-species-lists` / `build-search-shards` / `build-tree-children` | build | Each pre-built set on its own |
+| `npm run build-species-lists` / `build-search-shards` / `build-people-shards` / `build-tree-children` | build | Each pre-built set on its own |
 | `npm run sync` | sync | Build and check a data release from the inputs |
 | `npm run sync:publish` | sync | Copy the build into `app/data/sync/`, upload it, bump `app/latest-sync.txt` |
 | `npm run sync:preflight` | sync | Check this machine has everything a sync needs (`npm run sync` runs it first) |

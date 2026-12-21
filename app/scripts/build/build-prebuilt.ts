@@ -1,6 +1,6 @@
 /**
- * build-prebuilt: the three pre-built file sets (species lists, search shards,
- * tree children), reused between deploys when nothing they depend on changed.
+ * build-prebuilt: the pre-built file sets (species lists, search shards, people
+ * shards, tree children), reused between deploys when nothing they depend on changed.
  *
  * Building them is three-quarters of a deploy (about 3.5 of 4.8 minutes on
  * 3 cores, search shards alone 2.3), yet they change only when the sync or the
@@ -14,7 +14,7 @@
  *     (relative and @/ paths), and package-lock.json
  *
  * A hit copies the cached folder into public/prebuilt/<sync>/; a miss runs the
- * three builders and caches what they wrote. Only the latest entry is kept, so
+ * builders and caches what they wrote. Only the latest entry is kept, so
  * the folder holds one set (about 165 MB); the workflow stores one such folder
  * per key.
  *
@@ -29,7 +29,7 @@ import path from "node:path";
 
 const APP_DIR = path.join(__dirname, "..", "..");
 const CACHE_ROOT = path.join(APP_DIR, ".next", "cache", "prebuilt");
-const BUILDERS = ["build-species-lists", "build-search-shards", "build-tree-children"];
+const BUILDERS = ["build-species-lists", "build-search-shards", "build-people-shards", "build-tree-children"];
 
 const IMPORT_RE = /(?:import|export)\s[^'"]*?from\s*['"]([^'"]+)['"]|import\s*['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]\s*\)|require\(\s*['"]([^'"]+)['"]\s*\)/g;
 

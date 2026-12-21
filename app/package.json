@@ -28,6 +28,7 @@
     "build-prebuilt": "npx tsx scripts/build/build-prebuilt.ts",
     "build-species-lists": "npx tsx scripts/build/build-species-lists.ts",
     "build-search-shards": "npx tsx scripts/build/build-search-shards.ts",
+    "build-people-shards": "npx tsx scripts/build/build-people-shards.ts",
     "build-tree-children": "npx tsx scripts/build/build-tree-children.ts",
     "build-narratives": "npx tsx scripts/narratives/build-narratives.ts",
     "upload-narratives-to-r2": "npx tsx scripts/narratives/upload-narratives-to-r2.ts"

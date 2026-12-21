@@ -175,17 +175,28 @@ function searchCurrentUrl(query: string): string | undefined {
 export function captureSearchResultSelected(params: {
   query: string;
   resultName: string;
-  /** "species" picks one species; "taxon" browses a whole group. */
-  resultType: "species" | "taxon";
+  /**
+   * "species" picks one species; "taxon" browses a whole group, and
+   * "specialist_group" an SSC Specialist Group's species; "country" lists
+   * a country's species; "person" a credited person's (resultCategory: which
+   * credit line); "text" searches assessment text. The last two are recorded
+   * without the query or the name.
+   */
+  resultType: "species" | "taxon" | "specialist_group" | "country" | "person" | "text";
   resultCategory: string | null;
   rank: number;
 }): void {
   if (!enabled()) return;
-  const currentUrl = searchCurrentUrl(params.query);
+  // A person's name, or assessment text that could name anyone, is never
+  // recorded: only that the suggestion was used (as the credit and text filters
+  // themselves are counted). Kept out of $current_url too, where the SDK's own
+  // guess is the page before the search, with no name in it.
+  const withheld = params.resultType === "person" || params.resultType === "text";
+  const currentUrl = withheld ? undefined : searchCurrentUrl(params.query);
   posthog.capture("search_result_selected", {
     ...(currentUrl ? { $current_url: currentUrl } : {}),
-    query: params.query.slice(0, MAX_VALUE_LENGTH),
-    result_name: params.resultName,
+    query: withheld ? "withheld" : params.query.slice(0, MAX_VALUE_LENGTH),
+    result_name: withheld ? "withheld" : params.resultName,
     result_type: params.resultType,
     result_category: params.resultCategory,
     // 0-based position in the dropdown: a high rank means the right answer was
@@ -200,9 +211,27 @@ export function captureSearchResultSelected(params: {
  */
 export function captureSearchNoResults(query: string): void {
   if (!enabled()) return;
+  // The box also finds people, so a query written the way credits are
+  // ("Smith, J.", "Smith J.") is a person's name: counted, never recorded, as a
+  // picked person is (captureSearchResultSelected). A species or taxon name has
+  // neither a comma nor a lone initial.
+  if (looksLikePersonName(query)) {
+    posthog.capture("search_no_results", { query: "withheld" });
+    return;
+  }
   const currentUrl = searchCurrentUrl(query);
   posthog.capture("search_no_results", {
     ...(currentUrl ? { $current_url: currentUrl } : {}),
     query: query.slice(0, MAX_VALUE_LENGTH),
   });
+}
+
+/**
+ * A comma, or a lone initial after a word ("Smith J.", "smith j"): how a
+ * credited name is written, typed in either case. An abbreviated genus
+ * ("P. leo") starts with its initial, so it still counts as a species. A bare
+ * surname can't be told from a species or common name, and is recorded.
+ */
+export function looksLikePersonName(query: string): boolean {
+  return /,/.test(query) || /\S\s+\p{L}\.?(\s|$)/u.test(query.trim());
 }

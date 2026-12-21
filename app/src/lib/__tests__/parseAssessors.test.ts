@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import fs from "fs";
 import path from "path";
-import { parseAssessors, parseInstitutions, COMMA_BEARING_INSTITUTIONS } from "../parseAssessors";
+import { parseAssessors, parseInstitutions, withoutAffiliation, COMMA_BEARING_INSTITUTIONS } from "../parseAssessors";
 
 describe("parseAssessors", () => {
   it("returns empty array for null/undefined/empty", () => {
@@ -46,14 +46,14 @@ describe("parseAssessors", () => {
     ).toEqual(["Sheherazade", "Tsang, S.M.", "Matorang, Z."]);
   });
 
-  it("handles parenthetical affiliations in reviewer strings", () => {
+  it("drops a person's bracketed role, so they count as the one person", () => {
     expect(
       parseAssessors(
         "Amori, G. (Small Nonvolant Mammal Red List Authority) & Schipper, J. (Global Mammal Assessment Team)"
       )
     ).toEqual([
-      "Amori, G. (Small Nonvolant Mammal Red List Authority)",
-      "Schipper, J. (Global Mammal Assessment Team)",
+      "Amori, G.",
+      "Schipper, J.",
     ]);
   });
 
@@ -64,9 +64,9 @@ describe("parseAssessors", () => {
       )
     ).toEqual([
       "Hutson, A.M.",
-      "Racey, P.A. (Chiroptera Red List Authority)",
+      "Racey, P.A.",
       "Chanson, J.",
-      "Chiozza, F. (Global Mammal Assessment Team)",
+      "Chiozza, F.",
     ]);
   });
 
@@ -104,9 +104,56 @@ describe("parseAssessors", () => {
       )
     ).toEqual([
       "Hutson, A.M.",
-      "Racey, P.A. (Chiroptera Red List Authority)",
-      "Stuart, S.N. (Global Mammal Assessment Team)",
+      "Racey, P.A.",
+      "Stuart, S.N.",
     ]);
+  });
+});
+
+describe("affiliations", () => {
+  it("merges a person credited with and without their role", () => {
+    expect(parseAssessors("Hilton-Taylor, C. (Southern African Plants Red List Authority)")).toEqual(["Hilton-Taylor, C."]);
+    // …and then the known duplicate spellings, as for any name.
+    expect(parseAssessors("Cox, N. (Global Reptile Assessment)")).toEqual(["Cox, N.A."]);
+  });
+
+  it("keeps an ampersand inside brackets in the one name", () => {
+    expect(parseAssessors("Sadovy, Y. (Grouper & Wrasse Specialist Group) & Cornish, A.")).toEqual(["Sadovy, Y.", "Cornish, A."]);
+  });
+
+  it("drops a bracket cut short, or followed by a full stop", () => {
+    expect(withoutAffiliation("Millar, A.J.K. (Royal Botanic Gardens Sydney")).toBe("Millar, A.J.K.");
+    expect(withoutAffiliation("Ram, M. (Sampled Red List Index Coordinating Team).")).toBe("Ram, M.");
+  });
+
+  it("drops an et al., and a credit that is only one", () => {
+    expect(parseAssessors("Hilton-Taylor, C. <i>et al.</i>")).toEqual(["Hilton-Taylor, C."]);
+    expect(parseAssessors("Smith, J. & <i>et al.</i>")).toEqual(["Smith, J."]);
+  });
+
+  it("drops the bracket after initials with a lower-case letter", () => {
+    expect(withoutAffiliation("Smith, Ch. (Some Red List Authority)")).toBe("Smith, Ch.");
+    expect(withoutAffiliation("Smith, Th.A. (Team)")).toBe("Smith, Th.A.");
+  });
+
+  it("splits on every ampersand when a bracket is never closed", () => {
+    expect(parseAssessors("Smith, J. (Team A & Jones, K. & Lee, M.")).toEqual(["Smith, J.", "Jones, K.", "Lee, M."]);
+  });
+
+  it("splits two people joined by \"and\", but not an organisation's and", () => {
+    expect(parseAssessors("Pollock, C.M. (IUCN Red List Unit) and McIvor, A.")).toEqual(["Pollock, C.M.", "McIvor, A."]);
+    expect(parseAssessors("Cox, N. and Temple, H.J. (Global Reptile Assessment)")).toEqual(["Cox, N.A.", "Temple, H.J."]);
+    expect(parseAssessors("Department of Fish and Wildlife")).toEqual(["Department of Fish and Wildlife"]);
+    expect(parseAssessors("Neil Cox and Helen Temple")).toEqual(["Cox, N.A.", "Temple, H.J."]);
+    expect(parseAssessors("Williams, J.T. and Rob Myers")).toEqual(["Williams, J.T.", "Rob Myers"]);
+    expect(parseAssessors("National Oceanic and Atmospheric Administration")).toEqual(["National Oceanic and Atmospheric Administration"]);
+    expect(parseAssessors("Glacier Bay National Park and Preserve")).toEqual(["Glacier Bay National Park and Preserve"]);
+    expect(parseAssessors("Smith, J. (Fish and Wildlife Service)")).toEqual(["Smith, J."]);
+  });
+
+  it("keeps the brackets in an organisation's name", () => {
+    expect(withoutAffiliation("Botanic Gardens Conservation International (BGCI)")).toBe("Botanic Gardens Conservation International (BGCI)");
+    expect(withoutAffiliation("NatureServe (Jay Cordeiro)")).toBe("NatureServe (Jay Cordeiro)");
   });
 });
 
