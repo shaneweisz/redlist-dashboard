@@ -58,9 +58,14 @@ interface YearBarChartProps {
   asOf?: Date;
 }
 
-const OUTDATED_GREY = "#a1a1aa";
-/** The outdated bars once the 10+ yrs old filter selects them, as its button turns red. */
-const OUTDATED_RED = "#ef4444";
+/**
+ * The outdated bars' grey, set by class so dark mode gets its own. With the
+ * 10+ yrs old filter on it goes a shade stronger (and the current bars fade,
+ * as every chart marks a selection), rather than changing colour: a red here
+ * would read as threatened beside the Conservation Status chart.
+ */
+const OUTDATED_FILL = "fill-zinc-400 dark:fill-zinc-500";
+const OUTDATED_FILL_SELECTED = "fill-zinc-500 dark:fill-zinc-400";
 
 // Recharts' BarChart onClick handler state carries the hovered category + payload
 interface BarChartClickState {
@@ -214,15 +219,15 @@ export default function YearBarChart({
         />
       )}
       {cutoffAt != null && (
-          // The cutoff: neutral, and red with the outdated bars once the 10+ yrs old filter is on
-          <div style={{
+          // The cutoff, in the outdated bars' grey (a shade stronger with the filter on)
+          <div className={`border-l border-dashed ${outdatedFilter === "yes" ? "border-zinc-500 dark:border-zinc-400" : "border-zinc-400 dark:border-zinc-500"}`} style={{
             position: "absolute", top: PLOT_TOP, bottom: PLOT_BOTTOM,
             left: `calc(${PLOT_LEFT}px + (100% - ${insetX}px) * ${cutoffAt})`,
-            borderLeft: `1px dashed ${outdatedFilter === "yes" ? OUTDATED_RED : "#a1a1aa"}`, pointerEvents: "none", zIndex: 1,
+            pointerEvents: "none", zIndex: 1,
           }}>
             {/* Named in the button's words, so the two read as one; left of the
                 line unless the line is too near the axis start for it to fit */}
-            <span className={`absolute -top-3.5 ${cutoffAt < 0.3 ? "left-1" : "right-1"} whitespace-nowrap text-[10px] leading-none ${outdatedFilter === "yes" ? "text-red-500" : "text-zinc-400 dark:text-zinc-500"}`}>
+            <span className={`absolute -top-3.5 ${cutoffAt < 0.3 ? "left-1" : "right-1"} whitespace-nowrap text-[10px] leading-none ${outdatedFilter === "yes" ? "text-zinc-600 dark:text-zinc-400" : "text-zinc-400 dark:text-zinc-500"}`}>
               ← 10+ yrs old
             </span>
           </div>
@@ -295,7 +300,8 @@ export default function YearBarChart({
                 if (height < 2) { y -= 2 - height; height = 2; }
                 const isTop = k === keys.length - 1 || !payload.current;
                 const r = isTop ? Math.min(3, width / 2, height) : 0;
-                return <path fill={fill} opacity={opacity} d={`M${x},${y + height}V${y + r}Q${x},${y} ${x + r},${y}H${x + width - r}Q${x + width},${y} ${x + width},${y + r}V${y + height}Z`} />;
+                const cls = key !== "outdated" ? undefined : outdatedFilter === "yes" ? OUTDATED_FILL_SELECTED : OUTDATED_FILL;
+                return <path fill={cls ? undefined : fill} className={cls} opacity={opacity} d={`M${x},${y + height}V${y + r}Q${x},${y} ${x + r},${y}H${x + width - r}Q${x + width},${y} ${x + width},${y + r}V${y + height}Z`} />;
               }}
             >
               {data.map((entry, index) => {
@@ -305,7 +311,7 @@ export default function YearBarChart({
                 return (
                   <Cell
                     key={`cell-${index}`}
-                    fill={key === "outdated" ? (outdatedFilter === "yes" ? OUTDATED_RED : OUTDATED_GREY) : barColor}
+                    fill={barColor}
                     opacity={dimYear || dimSeg ? 0.3 : 1}
                   />
                 );
