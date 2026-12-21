@@ -102,7 +102,7 @@ const GROUP_LABEL: Record<Item["kind"], string | null> = {
   taxon: "Taxa",
   group: "Specialist Groups",
   species: "Species",
-  person: "People",
+  person: "Assessors",
   text: null,
 };
 
@@ -149,7 +149,7 @@ export function SpeciesSearchBar() {
   const [taxaResults, setTaxaResults] = useState<TaxonSuggestion[]>([]);
   // People, with the query they answer: until that is the query in the box,
   // the slot shows the last answer (usually the same people, a letter ago), or
-  // "Searching people…" when there is none, so rows never pop in below the rest.
+  // "Searching assessors…" when there is none, so rows never pop in below the rest.
   const [people, setPeople] = useState<{ q: string; list: PersonSuggestion[] }>({ q: "", list: [] });
   const [isOpen, setIsOpen] = useState(false);
   const [focused, setFocused] = useState(false);
@@ -614,7 +614,7 @@ export function SpeciesSearchBar() {
           onBlur={() => { enterPendingRef.current = null; setFocused(false); }}
           onKeyDown={handleKeyDown}
           // No "Search": the magnifier says it, and the four kinds only just fit a phone.
-          placeholder="Species, taxa, countries, people…"
+          placeholder="Species, taxa, countries, assessors…"
           aria-keyshortcuts="/"
           className="peer w-full pl-10 pr-8 py-1.5 text-base rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-zinc-400 dark:focus:ring-zinc-500"
         />
@@ -685,7 +685,7 @@ export function SpeciesSearchBar() {
                     <div className="px-3 pt-2 pb-0.5 text-[11px] font-medium uppercase tracking-wide text-zinc-400 dark:text-zinc-500">People</div>
                     <div className="px-3 py-2 text-sm flex items-center gap-2 text-zinc-400 dark:text-zinc-500">
                       <span className="h-3.5 w-3.5 shrink-0 rounded-full animate-spin border-2 border-zinc-300 dark:border-zinc-600" style={{ borderTopColor: "transparent" }} />
-                      Searching people…
+                      Searching assessors…
                     </div>
                   </div>
                 )}
