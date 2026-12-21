@@ -4,7 +4,7 @@ import React, { useMemo, useCallback } from "react";
 import { gbifOccurrenceParams } from "@/lib/gbif";
 import { gbifKeyParts, hasGbifRanges, gbifSelectedBuckets } from "@/lib/gbif-records";
 import { hasLiteratureRanges } from "@/lib/literature";
-import { assessmentSelectionYears } from "@/lib/assessment-date-range";
+import { assessmentSelectionYears, parseAssessmentRange } from "@/lib/assessment-date-range";
 import { pickPlace } from "@/lib/fao-areas";
 import { TAXA_BY_ID, THREATENED_CATEGORIES } from "@/config/taxa";
 import { useCountryLandingStats } from "@/hooks/useCountryLandingStats";
@@ -93,7 +93,10 @@ export function useFilterActions(input: DashboardFiltersState & DashboardSpecies
     if (selectedYearRanges.size === 0) return selectedAssessmentYears;
     const matching = new Set<string>();
     assessmentYearsByYearData.forEach(d => {
-      const newest = yearsSince(`${d.code}-12-31`, dataAsOf), oldest = yearsSince(`${d.code}-01-01`, dataAsOf);
+      // A year, or the folded bar's month range ("1996-01~2006-12"): its first and last day
+      const range = parseAssessmentRange(d.code);
+      const from = range ? `${range.from}-01` : `${d.code}-01-01`, to = range ? `${range.to.slice(0, 4)}-12-31` : `${d.code}-12-31`;
+      const newest = yearsSince(to, dataAsOf), oldest = yearsSince(from, dataAsOf);
       YEAR_RANGES.forEach((r, i) => {
         const hi = YEAR_RANGES[i + 1]?.minYear ?? Infinity;
         if (selectedYearRanges.has(r.range) && oldest >= r.minYear && newest < hi) matching.add(d.code);

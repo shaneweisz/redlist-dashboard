@@ -152,7 +152,8 @@ export default function YearBarChart({
       const a = data.findIndex(d => d.code === drag.start);
       const b = data.findIndex(d => d.code === drag.end);
       if (a < 0 || b < 0) return;
-      const codes = data.slice(Math.min(a, b), Math.max(a, b) + 1).map(d => d.code);
+      // Gaps (years with no assessments) aren't selectable, swept over or not
+      const codes = data.slice(Math.min(a, b), Math.max(a, b) + 1).filter(d => d.count > 0).map(d => d.code);
       if (codes.length > 0) onRangeSelect?.(codes, event);
     };
     window.addEventListener("mouseup", commit);
