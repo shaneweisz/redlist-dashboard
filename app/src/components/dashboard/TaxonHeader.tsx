@@ -241,7 +241,7 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
               <span className="min-w-0">
                 <button type="button" aria-pressed={isOutdatedSelected} onClick={handleOutdatedClick}
                   title={`${outdatedTitle}. ${isOutdatedSelected ? "Click to show every assessed species" : "Click to list only them"}`}
-                  className={`-mx-1 px-1 rounded text-left whitespace-nowrap hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 ${isOutdatedSelected ? "bg-red-50 text-red-700 ring-1 ring-red-200 dark:bg-red-950/50 dark:text-red-300 dark:ring-red-900" : ""}`}>
+                  className="-mx-1 px-1 rounded text-left whitespace-nowrap hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100">
                   {label}
                 </button>
               </span>
