@@ -82,7 +82,14 @@ export function useFilterActions(input: DashboardFiltersState & DashboardSpecies
   // overlaps, counted to the sync date as the filter counts them. Outdated
   // isn't here: the chart mutes it per bar segment, to the day.
   const assessmentYearSelectedItems = useMemo(() => {
-    if (selectedAssessmentYears.size > 0) return assessmentSelectionYears(selectedAssessmentYears);
+    // The folded "≤2006" bar (a month range) lights when any of its years is selected.
+    if (selectedAssessmentYears.size > 0) {
+      const years = assessmentSelectionYears(selectedAssessmentYears);
+      assessmentYearsByYearData.forEach(d => {
+        if (d.code.includes("~") && [...assessmentSelectionYears([d.code])].some(y => years.has(y))) years.add(d.code);
+      });
+      return years;
+    }
     if (selectedYearRanges.size === 0) return selectedAssessmentYears;
     const matching = new Set<string>();
     assessmentYearsByYearData.forEach(d => {

@@ -250,6 +250,8 @@ export function useTriageData(input: DashboardFiltersState & DashboardSpeciesSta
   // the sync (isOutdated, to the day) and the rest: only the cutoff year has
   // both. All filters apply EXCEPT the year-based ones and Outdated, so the
   // chart always shows the whole timeline and a selection mutes, not removes.
+  /** How many recent years the year chart shows one by one; older ones share a bar. */
+  const YEARS_SHOWN = 20;
   const assessmentYearsByYearData = useMemo(() => {
     const counts = new Map<number, { outdated: number; current: number }>();
     taxaFilteredSpeciesBase.forEach(s => {
@@ -271,16 +273,31 @@ export function useTriageData(input: DashboardFiltersState & DashboardSpeciesSta
     const last = Math.max(...years, (dataAsOf ?? new Date()).getUTCFullYear());
     let total = 0;
     counts.forEach(c => { total += c.outdated + c.current; });
-    const out = [];
-    for (let y = first; y <= last; y++) {
+    const pct = (count: number) =>
+      count > 0 && count / total < 0.005 ? "<1" : total > 0 ? Math.round((count / total) * 100) : 0;
+    const out: Array<{ code: string; display: string; count: number; outdated: number; current: number; label: string }> = [];
+    // Years before the last YEARS_SHOWN fold into one bar, its value a month
+    // range (lib/assessment-date-range), so it filters like any other bar.
+    const start = Math.max(first, last - YEARS_SHOWN + 1);
+    if (first < start) {
+      const c = { outdated: 0, current: 0 };
+      counts.forEach((v, y) => { if (y < start) { c.outdated += v.outdated; c.current += v.current; } });
+      const count = c.outdated + c.current;
+      out.push({
+        code: `${first}-01~${start - 1}-12`, display: `≤${start - 1}`, count, ...c,
+        label: `${count.toLocaleString()} (${pct(count)}%)`,
+      });
+    }
+    for (let y = start; y <= last; y++) {
       const c = counts.get(y) ?? { outdated: 0, current: 0 };
       const count = c.outdated + c.current;
       out.push({
         code: String(y),
+        display: String(y),
         count,
         outdated: c.outdated,
         current: c.current,
-        label: `${count.toLocaleString()} (${count > 0 && count / total < 0.005 ? "<1" : total > 0 ? Math.round((count / total) * 100) : 0}%)`,
+        label: `${count.toLocaleString()} (${pct(count)}%)`,
       });
     }
     return out;

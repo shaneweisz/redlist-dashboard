@@ -27,7 +27,9 @@ const PLOT_BOTTOM = CHART_MARGIN.bottom + X_AXIS_HEIGHT;
 interface YearBarChartProps {
   /** Data sorted ascending by year (chronological left-to-right) */
   data: Array<{
-    code: string; // e.g. "2024"
+    code: string; // e.g. "2024", or a month range for the folded older years
+    /** The axis label, if not the code: "≤2006" for the folded bar. */
+    display?: string;
     count: number;
     label: string; // e.g. "123 (4.5%)"
     /** Of count, those outdated (>10 years old) as of the sync, and the rest. */
@@ -54,11 +56,18 @@ interface YearBarChartProps {
   cutoff?: Date;
   /** The Outdated toggle: "yes" mutes the current segments, "no" the outdated ones. */
   outdatedFilter?: "yes" | "no" | null;
+  /**
+   * How outdated assessments look: "grey" bars, or "blue" like the rest with
+   * the outdated side of the axis shaded instead.
+   */
+  outdatedStyle?: "grey" | "blue";
+  /** The outdated total, shown on the cutoff's label: "3,819 · 63%". */
+  outdatedSummary?: string;
   /** The sync date, for the tooltip's "N years ago". */
   asOf?: Date;
 }
 
-const OUTDATED_COLOR = "#f87171";
+const OUTDATED_GREY = "#a1a1aa";
 
 // Recharts' BarChart onClick handler state carries the hovered category + payload
 interface BarChartClickState {
@@ -77,6 +86,8 @@ export default function YearBarChart({
   cutoff,
   outdatedFilter,
   asOf,
+  outdatedStyle = "grey",
+  outdatedSummary,
 }: YearBarChartProps) {
   // Capture the mouse event alongside recharts' synthetic state so multi-select
   // (Cmd/Ctrl+click) still works when clicks are handled at the chart level.
@@ -183,7 +194,9 @@ export default function YearBarChart({
   // About how old a year's assessments are at the sync, to the nearest year:
   // 2016 seen from 20 Dec 2026 is 9.97 to 10.97 years, "10–11 years ago"
   // (rounding down would read "9–10" beside a count of 10+ year olds).
+  const displayOf = (code: string) => data.find(d => d.code === code)?.display ?? code;
   const yearsAgo = (year: string): string => {
+    if (!/^\d{4}$/.test(year)) return `${Math.round(yearsSince(`${displayOf(year).slice(1)}-12-31`, asOf))}+ years ago`;
     const newest = Math.max(0, Math.round(yearsSince(`${year}-12-31`, asOf)));
     const oldest = Math.round(yearsSince(`${year}-01-01`, asOf));
     if (oldest <= 1) return "within the last year";
@@ -215,15 +228,16 @@ export default function YearBarChart({
           <div style={{
             position: "absolute", top: PLOT_TOP, bottom: PLOT_BOTTOM, left: PLOT_LEFT,
             width: `calc((100% - ${insetX}px) * ${cutoffAt})`,
-            backgroundColor: "rgba(248, 113, 113, 0.06)", pointerEvents: "none",
-          }} />
+            pointerEvents: "none",
+          }} className={outdatedStyle === "blue" ? "bg-zinc-500/10 dark:bg-zinc-400/10" : undefined} />
           <div style={{
             position: "absolute", top: PLOT_TOP, bottom: PLOT_BOTTOM,
             left: `calc(${PLOT_LEFT}px + (100% - ${insetX}px) * ${cutoffAt})`,
             borderLeft: "1px dashed rgba(248, 113, 113, 0.8)", pointerEvents: "none", zIndex: 1,
           }}>
-            <span className="absolute -top-3.5 right-1 whitespace-nowrap text-[10px] leading-none text-red-500 dark:text-red-400">
-              ← 10+ yrs
+            {/* Left of the line, unless the line is near the axis start and it wouldn't fit */}
+            <span className={`absolute -top-3.5 ${cutoffAt < 0.45 ? "left-1" : "right-1"} whitespace-nowrap text-[10px] leading-none text-red-500 dark:text-red-400`}>
+              ← 10+ yrs{outdatedSummary && <span className="tabular-nums"> · {outdatedSummary}</span>}
             </span>
           </div>
         </>
@@ -245,7 +259,8 @@ export default function YearBarChart({
             tickLine={false}
             axisLine={{ stroke: "#3f3f46" }}
             // Level labels on round years, at most ~7 of them
-            ticks={data.filter(d => Number(d.code) % tickStep === 0).map(d => d.code)}
+            ticks={data.filter(d => d.display !== undefined && d.display !== d.code || Number(d.code) % tickStep === 0).map(d => d.code)}
+            tickFormatter={displayOf}
             interval={0}
             height={X_AXIS_HEIGHT}
           />
@@ -265,7 +280,7 @@ export default function YearBarChart({
             // being dragged out, hiding exactly what the drag is selecting
             active={drag ? false : undefined}
             content={<ChartTooltip
-              title={(year) => `Assessed ${year} · ${yearsAgo(year)}`}
+              title={(year) => `Assessed ${/^\d{4}$/.test(year) ? year : `in or before ${displayOf(year).slice(1)}`} · ${yearsAgo(year)}`}
               value={(item) => {
                 const p = (item as { payload?: { count?: number; outdated?: number; current?: number; label?: string } }).payload;
                 const pct = p?.label?.match(/\((<?\d+%)\)\s*$/)?.[1];
@@ -306,7 +321,7 @@ export default function YearBarChart({
                 return (
                   <Cell
                     key={`cell-${index}`}
-                    fill={key === "outdated" ? OUTDATED_COLOR : barColor}
+                    fill={key === "outdated" && outdatedStyle === "grey" ? OUTDATED_GREY : barColor}
                     opacity={dimYear || dimSeg ? 0.3 : 1}
                   />
                 );
