@@ -42,6 +42,8 @@ export const LIST_CASES: { key: string; match: string; label: string; hint: stri
     hint: "The list files the Red List name as a synonym of one of its species." },
   { key: "list_genus", match: "different genus", label: "Different genus",
     hint: "The list has the epithet under another genus, with the same first author and year." },
+  { key: "list_col_species", match: "col species", label: "Its Catalogue of Life species",
+    hint: "The list is read from the Catalogue of Life, which files the Red List name under this species (a misspelling, or a name from another of its sources)." },
   { key: "list_none", match: "no match", label: "No species in the list",
     hint: "No species of the list matches the assessment (most often the list treats it as a subspecies). It is counted assessed, but not among the list's described species." },
 ];

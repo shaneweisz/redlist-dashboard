@@ -79,7 +79,7 @@ import { compare } from "./checks/compare";
 import { ensureBaseline, prodSync } from "./checks/baseline";
 import { BUILD_DIR, PUBLISH_DIR, REVIEW_DIR, WORKING_DIR, dbtDir, tables, parquet } from "./paths";
 import { lit, openDuckDB, rows } from "./sql";
-import { DESCRIBED_LISTS } from "../../src/config/described-lists";
+import { DESCRIBED_LISTS, listOfKind } from "../../src/config/described-lists";
 
 const APP = path.join(__dirname, "..", "..");
 const STAGES = ["sources", "link", "count", "lists", "precomputed", "checks"] as const;
@@ -221,7 +221,7 @@ export async function sync(opts: { from?: Stage; skipCompare?: boolean; baseline
     await buildLink({ taxa: T.taxa, assessments: T.assessments, matches: T.matches, occurrences: T.occurrences, checklists: [birdlife, mddNames, reptileNames, wcvpNames] }, { link: T.link });
     // The groups whose described list isn't CoL's: their species, matched to the
     // Red List directly and to CoL for GBIF records (docs/specs/described-lists.md).
-    const lists = await buildListSpecies({ mdd, reptiledb, wcvp, checklist: birdlife, assessments: T.assessments, taxa: T.taxa, link: T.link },
+    const lists = await buildListSpecies({ mdd, reptiledb, molluscabase: listOfKind("molluscabase"), wcvp, checklist: birdlife, assessments: T.assessments, taxa: T.taxa, link: T.link },
       { listSpecies: T.listSpecies, listMatches: T.listMatches, listSynonyms: T.listSynonyms, describedLists: T.describedLists, review: T.listReview, nativeCountries: T.listNativeCountries });
     manifest.described_lists = lists;
     done();

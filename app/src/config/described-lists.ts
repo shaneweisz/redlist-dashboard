@@ -28,6 +28,11 @@ export type DescribedList =
   /** CoL, only the species it takes from one of its sources (a ChecklistBank source key, src/config/col-sources.json),
    *  as CoL's release holds it: `version` is that copy's (a date for a list read live, like MolluscaBase); the sync stops on another. */
   | ({ kind: "col-source"; colSource: string; version: string } & ListNames)
+  /** MolluscaBase, matched to the Red List by name like MDD, but read from the rows CoL's release holds for it
+   *  (scripts/sync/link/lists/molluscabase.ts): `colSource` is its ChecklistBank source key, `version` the copy CoL holds
+   *  (MolluscaBase has no versions, only dated copies); the sync stops on another. */
+  | ({ kind: "molluscabase"; colSource: string; version: string; /** The copy's date. */ issued: string;
+      /** A species' page, `{id}` its id in the list (its AphiaID). */ speciesUrl: string } & ListNames)
   /** The Red List's own assessments are the list: every species on it is assessed.
    *  `checklist`: the list as its authority publishes it, with the subspecies and synonyms it files under each species;
    *  the sync reads those to count a CoL species the list holds as a subspecies. Saved by hand (scripts/sync/inputs/birdlife.ts). */
@@ -115,9 +120,11 @@ export const DESCRIBED_LISTS: Record<string, DescribedList> = {
     why: "the list IUCN's Table 1a cites for reptiles",
   },
   molluscs: {
-    kind: "col-source",
+    kind: "molluscabase",
     colSource: "1130",
     version: "2026-10-01",
+    issued: "2026-10-01",
+    speciesUrl: "https://www.molluscabase.org/aphia.php?p=taxdetails&id={id}",
     name: "MolluscaBase, through the Catalogue of Life",
     label: "MolluscaBase of 2026-10-01 (in the Catalogue of Life)",
     abbr: "MolluscaBase",

@@ -37,7 +37,7 @@ export async function buildColSources(inputs: { species: string; sources: ColSou
   }
   // A list read from a CoL source names the copy it counts (described-lists.ts): a new release may hold another.
   for (const l of Object.values(DESCRIBED_LISTS)) {
-    if (l.kind !== "col-source") continue;
+    if (!("colSource" in l)) continue;
     const held = byKey.get(l.colSource)?.version;
     if (held !== l.version) throw new Error(`col-sources: ${inputs.checklist} holds ${l.abbr} ${held ?? "(not at all)"}, described-lists.ts says ${l.version}: update its version and title`);
   }

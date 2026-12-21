@@ -16,7 +16,7 @@ the group, so our counts can be checked against it.
 | Mammals | Mammal Diversity Database (MDD), pinned version | Table 1a's source; most mammal Specialist Groups follow it. CoL takes mammals whole from ITIS, which no mammal group uses. CC BY 4.0. |
 | Reptiles | The Reptile Database, pinned by its release's month | Table 1a's source, and its species count is Table 1a's figure (12,687). CoL takes reptiles from it too, but a June copy plus 44 ITIS names, and then the Red List reaches it only through its CoL link. Its site states no licence; ChecklistBank's copy is CC BY. |
 | Birds | The Red List itself | BirdLife's checklist is the Red List's bird taxonomy and every species on it is assessed, so the assessed birds are the list. Table 1a cites it. CoL takes birds from ITIS. |
-| Molluscs | CoL, only the species it takes from MolluscaBase (WoRMS Mollusca) | Table 1a's source. CoL's other mollusc species are ITIS names that MolluscaBase rejects or doesn't know (1 of 545 accepted, checked 2026-12-14). |
+| Molluscs | MolluscaBase, as the Catalogue of Life holds it (its source "WoRMS Mollusca"), matched by name like MDD | Table 1a's source. MolluscaBase publishes no release of its own to pin; ChecklistBank's monthly copy is what CoL takes whole, synonyms and all. CoL's other mollusc species are ITIS names that MolluscaBase rejects or doesn't know (1 of 545 accepted, checked 2026-12-14). |
 | Flowering plants, gymnosperms, ferns and allies | Kew's World Checklist of Vascular Plants (WCVP), pinned by its release date | The Red List's taxonomic reference for vascular plants. Not for Table 1a: see below. CoL takes most plants from World Plants. CC BY 3.0. |
 | Every other group | CoL | |
 
@@ -114,13 +114,26 @@ Three sources, two links that decide nothing for each other:
     The sync stops if an unassessed MDD species has an assessed species' name or
     its spelling: an assessed species must never be awaiting.
 
+    One match is undone after the CoL link is read: an MDD species matched only
+    under another name (steps 3 to 5) whose CoL species the link makes the
+    assessment **part of** (a heterotypic synonym, matching.md) and no
+    assessment counts whole. The link counts for that assessment only the
+    records GBIF files under its own name, so were the species assessed here,
+    the rest of its records would count for no one. It stays on the Awaiting
+    list with its records, noted as including an assessed species, and the
+    assessment matches nothing (*Philander mondolfii*, part of *P. canus*).
+    Where the link puts the assessment in another CoL species instead (an old
+    combination CoL also holds as a species: *Allactaga tetradactyla*, MDD's
+    *Scarturus tetradactylus*), it is the same species and the match stands.
+
     An assessment none of the steps match counts for no MDD species. Its
     Taxonomy tab says what MDD makes of its name, from MDD's synonyms
     (`list_note`, `list_related`): a subspecies of an MDD species (*Cebus
     leucocephalus*, of *C. albifrons*); split into MDD species that were its
     subspecies (*Tonatia saurophila*, into *T. bakeri* and *T. maresi*); or a
     nomen dubium, a name MDD places in no species (*Marmosops impavidus*,
-    *Makalata obscura*, *Myotis oreias*). On the 2026-12 sync that's all 5.
+    *Makalata obscura*, *Myotis oreias*), or a synonym the link counts as part
+    of an awaiting species (above). On the 2026-12 sync that's 7.
 2.  **MDD → CoL is for GBIF records only.** An MDD species is the CoL mammal:
     1.  with its name, accepted;
     2.  else, with its name spelled another way;
@@ -191,9 +204,11 @@ the Reptile Database's release changes:
     and `{epithet}`).
 
 On the 2026-12 sync, of 10,405 assessed reptiles: 10,073 the same name, 23
-spelt differently, 53 by a Red List synonym, 176 by a synonym in the list,
-40 moved to another genus, 40 no species of the list. 270 assessments make
-115 lumps, and 2,477 species await assessment, 43 of them not in CoL.
+spelt differently, 53 by a Red List synonym, 164 by a synonym in the list,
+40 moved to another genus, 52 no species of the list (12 of them synonyms
+the CoL link counts as part of an awaiting species: *Crotalus caliginis*,
+part of *C. helleri*). 270 assessments make 115 lumps, and 2,489 species
+await assessment, 43 of them not in CoL.
 
 Two things the reptiles brought to the shared ladder, which hold for MDD
 too:
@@ -218,6 +233,55 @@ too:
     melanozostus* (part of)", `assessed_here`): the two may be one species
     under spellings the name steps don't join (the list's *F.
     melanzosta*; *Hypsiglena ochorhyncha* and *H. ochrorhynchus*).
+
+## Matching: MolluscaBase
+
+MolluscaBase is read from the rows the Catalogue of Life holds for it (source
+1130, "WoRMS Mollusca"): CoL takes molluscs whole from it, with every synonym,
+and MolluscaBase publishes no versioned release to pin. So the list is "the
+MolluscaBase of 2026-10-01, as CoL holds it", and its statuses (accepted,
+synonym, ambiguous synonym, provisionally accepted) are CoL's reading of
+MolluscaBase's. The loader (`link/lists/molluscabase.ts`) takes the source's
+accepted species and, as synonyms to match by, its species-rank synonyms and
+ambiguous synonyms. A species' id is its AphiaID, read from the page CoL
+links it to (taxa's `source_link`), so the Taxonomy tab links to MolluscaBase.
+
+The ladder is MDD's, with three differences, each an option of `NamedList`
+and no rule about molluscs:
+
+- **Its CoL species is given** (`colIds`): each row is a CoL species, so
+  nothing is matched to CoL by name.
+- **Fossils** (`fossils`): 56,624 of the 146,329 accepted species are flagged
+  extinct, nearly all fossil, with no flag for which. An extinct species is
+  described only where an assessment matches it (21, the Red List's EX
+  molluscs among them), as before.
+- **A last step, "its CoL species"**: an assessment no name step matches
+  takes the species that is its own CoL species in the Red List → CoL link.
+  CoL files some Red List names under a MolluscaBase species from another
+  source (a Red List misspelling, *Sinployea lauenis* for *lauensis*; an
+  old genus). 31 assessments.
+
+On the 2026-12 sync, of 11,264 assessed molluscs: 9,721 same name, 124 spelt
+differently, 118 by a Red List synonym, 699 by a MolluscaBase synonym, 54 in
+another genus, 31 by their CoL species, 517 with no species (they were 685
+when molluscs were CoL's species filtered to the source: 334 of those linked
+to CoL's copy of the Red List itself). 127 species hold 288 assessments
+between them (lumps, which the CoL route didn't show). 79,140 species await
+a first assessment (79,058 before).
+
+As for mammals, a match only under another name is undone where the CoL link
+makes the assessment part of the species (a heterotypic synonym) and no
+assessment counts it whole, so the species keeps its GBIF records on the
+Awaiting list: 97 assessments, among them *Euconulus callopisticus* and *E.
+trochiformis*, part of *E. fulvus* (56,295 records). Without it, 178,690
+records of 83 species would count for no one.
+
+One place the ladder and the Red List → CoL link still disagree, visible to
+a reader: 17 species await assessment with no CoL species, so no GBIF count,
+because an assessment matched to another MolluscaBase species (or to none)
+already counts their CoL species whole (*Gabbia walkeri*: the assessment of
+*Bithynia walkeri* is matched through a Red List synonym to *Gabbia
+wykoffi*). Mammals and reptiles have the same case.
 
 ## Matching: WCVP
 
@@ -427,11 +491,12 @@ A term that is 0 for the node is left out (CoL's lumps, all three for
 birds). `validate-table1a.test.ts` checks each group with its own list against
 Table 1a's described figure (`estimatedDescribed`, taxonomy-tree.ts): a list
 with versions exactly, but for the gaps written down (mammals 1: Table 1a
-counts *Homo sapiens*), and a list read live within 1%. Molluscs are 224 below
+counts *Homo sapiens*), and a list read live within 1%. Molluscs are 206 below
 Table 1a's 89,932 for a date. Table 1a read MolluscaBase's
 site on 10 November 2026 (its sources note); CoL holds MolluscaBase as
 ChecklistBank's monthly copy of 2026-10-01 (dataset 1130, import 89), whose
-accepted living species are 89,705. MolluscaBase's site figure is live and kept
+accepted living species are 89,705, and 21 more it flags extinct that the Red
+List assesses. MolluscaBase's site figure is live and kept
 nowhere, so no copy reproduces Table 1a's: ChecklistBank's nearest, 2026-11-01,
 holds 90,074 species not marked extinct, its count of extinct differing from
 the site's fossil-only. CoL's 174
@@ -676,12 +741,14 @@ Group, described role or record count.
 How much a new list costs depends on whether CoL already holds it.
 
 **A list that is a CoL source, where CoL takes the group whole from it**
-(MolluscaBase now) needs no code: a `col-source` entry in `src/config/described-lists.ts`
-naming the source, the `version` CoL's release holds of it, and the words the
-app calls it by (`label`, `abbr`, `title`), and the group's CoL species are
-filtered to it. MolluscaBase has no versions, only ChecklistBank's dated
+(MolluscaBase) is a `NamedList` too, with nothing to fetch: its loader reads
+the source's rows from the taxa table (`link/lists/molluscabase.ts`, 60
+lines), so the list comes with the CoL release and can't drift from it.
+MolluscaBase has no versions, only ChecklistBank's dated
 monthly copies, so its version is the date (2026-10-01), shown in its title;
-the sync stops when a CoL release holds another copy (`precomputed/col-sources.ts`). This route
+the sync stops when a CoL release holds another copy (`precomputed/col-sources.ts`).
+(A `col-source` kind, the group's CoL species filtered to the source with no
+matching of its own, is what molluscs used before; no group uses it now.) This route
 doesn't fit a list CoL takes only part of: of CoL's 357,704 flowering plant
 species, 105,843 are from WCVP (sources 2232 and 2304) and 246,173 from World
 Plants (1141), which is why WCVP has a builder of its own, as
@@ -694,9 +761,8 @@ now) needs an input that fetches and pins its release (`inputs/mdd.ts`,
 its species and the synonyms to match by, and two SELECTs, the synonyms to
 show and what the list makes of a name it doesn't hold as a species. The
 ladder, the CoL match, the checks and the review file are shared. It fits a
-group with no homonyms, where a name alone says which species is meant: a
-MolluscaBase or WoRMS release read directly would be a loader over its
-Darwin Core files.
+group with few homonyms, where a name alone says which species is meant (a
+name two of the list's species hold matches neither).
 
 **A list that needs more than names** (WCVP: authors and status settle its
 homonyms) needs a builder of its own:
@@ -743,9 +809,9 @@ name it.
     | Group    | CoL species | GBIF records | Why |
     | -------- | ----------: | -----------: | --- |
     | Birds    |          24 |       21,111 | BirdLife's checklist doesn't name them, or names them in a genus CoL has no synonym for (262 species and 22,275,792 records before the checklist was read) |
-    | Mammals  |          30 |       12,807 | What is left after the species MDD files under one of its own (below): names MDD doesn't hold, and about a dozen it does that the name steps don't reach |
-    | Molluscs |         318 |        9,415 | Not MolluscaBase's (ITIS names it rejects or doesn't hold) |
-    | Reptiles |          27 |       21,865 | CoL's ITIS names, and species of June's Reptile Database that October's no longer holds |
+    | Mammals  |          29 |       12,793 | What is left after the species MDD files under one of its own (below): names MDD doesn't hold, and about a dozen it does that the name steps don't reach |
+    | Molluscs |         319 |        9,418 | Not MolluscaBase's (ITIS names it rejects or doesn't hold) |
+    | Reptiles |          15 |        2,508 | CoL's ITIS names, and species of June's Reptile Database that October's no longer holds (21,865 records before a synonym the CoL link counts as part of a species left it awaiting: "Matching") |
     | Flowering plants | 11,777 | 3,566,373 | Not WCVP's accepted species: see below |
     | Ferns and allies | 964 | 155,192 | |
     | Gymnosperms |          50 |       18,733 | |

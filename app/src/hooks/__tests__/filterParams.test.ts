@@ -1387,7 +1387,7 @@ const SCHEMA_SAMPLES: { [K in keyof FilterState]: Partial<FilterState> & Pick<Fi
   threatsScope: { threatsScope: "all" },
   criteria: { criteria: new Set(["B1"]) },
   match: { match: new Set(["flagged"]) },
-  checklists: { checklists: new Set(["2144", "1130"]) },
+  checklists: { checklists: new Set(["2144", "molluscabase"]) },
   habitat: { habitat: new Set(["1"]) },
   habitatBreadth: { habitatBreadth: "specialist" },
   habitatImportance: { habitatImportance: new Set(["Major"]) },
@@ -1543,5 +1543,12 @@ describe("systems= (realms)", () => {
 
   it("reads nothing at all from an unknown value", () => {
     expect(parseParams("?layout=realm&systems=freshwatr").systems.size).toBe(0);
+  });
+});
+
+describe("checklist=", () => {
+  it("reads MolluscaBase's CoL source key as the MolluscaBase list (links from before molluscs were matched to it)", () => {
+    expect([...parseParams("?taxa=molluscs&checklist=1130").checklists]).toEqual(["molluscabase"]);
+    expect([...parseParams("?checklist=2144,molluscabase").checklists]).toEqual(["2144", "molluscabase"]);
   });
 });

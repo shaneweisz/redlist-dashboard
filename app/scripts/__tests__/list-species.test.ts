@@ -121,7 +121,9 @@ beforeAll(async () => {
   // Ailurus fulgens' link counts CoL's Ailurus styani whole too ('split into').
   await copy(`SELECT sis::BIGINT AS sis_taxon_id, role, relation, col AS col_species_id FROM (VALUES
       (1, 'primary', 'is', 'C1'), (6, 'primary', 'is', 'C6'), (6, 'secondary', 'split into', 'C7'), (9, 'primary', 'is', 'B9'),
-      (19, 'primary', 'is', 'C19'), (20, 'primary', 'is', 'C23'), (20, 'secondary', 'split into', 'C24'), (21, 'primary', 'is', 'C26')
+      (19, 'primary', 'is', 'C19'), (20, 'primary', 'is', 'C23'), (20, 'secondary', 'split into', 'C24'), (21, 'primary', 'is', 'C26'),
+      -- Mus gamma, an MDD synonym of Mus darwinii: the link counts darwinii's CoL species whole for it.
+      (13, 'primary', 'is', 'C13')
     ) t(sis, role, relation, col)`, "link.parquet");
 
   summary = await buildListSpecies(

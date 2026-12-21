@@ -17,7 +17,9 @@
  *     Red List synonym, list synonym, different genus (epithet, first author
  *     and year, in the same family: one author may name the same epithet in
  *     two families in a year; the family is the assessment's, or the one the
- *     list files the assessment's genus in). Each after the first only for an assessment the steps before
+ *     list files the assessment's genus in), and for a list read from CoL's
+ *     own rows (colIds) the species that is the assessment's CoL species.
+ *     Each after the first only for an assessment the steps before
  *     don't match, and only when it leads to one species of the list.
  *   - list → CoL is for GBIF records only: same name, spelling variant, the CoL
  *     species of the assessment that counts it where that matched by name or
@@ -63,8 +65,19 @@ export interface NamedList {
   release: string;
   /** What its species are, in the sync's log ("mammals"). */
   noun: string;
-  /** Every species' lineage above its order, lowercase as taxa's. */
-  lineage: { kingdom: string; phylum: string; class_name: string };
+  /** Every species' lineage above its order, lowercase as taxa's. Without a class, <key> has a class_name column. */
+  lineage: { kingdom: string; phylum: string; class_name?: string };
+  /**
+   * The list is read from CoL's own rows for it (MolluscaBase's), so <key> has a
+   * col_id column: each species is that CoL species, and nothing is matched by name.
+   */
+  colIds?: boolean;
+  /**
+   * The list holds fossils, which aren't described species here: one it flags
+   * extinct counts only where an assessment matches it (the Red List assesses
+   * it, so it lived in historical times, whatever the flag).
+   */
+  fossils?: boolean;
   /** Species the release has: the build stops on any other count. */
   expectedSpecies?: number;
   /**
@@ -107,6 +120,9 @@ export function authorKey(authorship: string | null | undefined): string | null 
  * (rl_<key>: sis, id, how). Reads the temp tables rl and col_acc. Returns the
  * assessments of the list's groups, as a subquery.
  */
+/** The steps that match an assessment under the species' own name, or its own CoL species. */
+const NAME_STEPS = "'same name', 'spelling variant', 'col species'";
+
 async function matchRedList(conn: DuckDBConnection, list: NamedList, groups: string[], taxa: string): Promise<string> {
   const k = list.key;
   await list.load(conn, { taxa, groups });
@@ -132,7 +148,9 @@ async function matchRedList(conn: DuckDBConnection, list: NamedList, groups: str
   const keys = `${k}_name_keys`;
   // Red List → list, step by step (see Decisions).
   await conn.run(`CREATE TEMP TABLE rl_${k} AS
-    WITH s1 AS (SELECT r.sis, m.id, 'same name' AS how FROM ${rl} r JOIN ${k} m ON m.name = r.name),
+    -- A name two species of the list hold (MolluscaBase's duplicates) is no one's.
+    WITH s1 AS (SELECT r.sis, m.id, 'same name' AS how FROM ${rl} r
+      JOIN (SELECT name, min(id) AS id FROM ${k} GROUP BY name HAVING count(*) = 1) m ON m.name = r.name),
     s1b AS (
       SELECT r.sis, min(m.id) AS id, 'spelling variant' AS how
       FROM ${rl} r JOIN ${keys} kr ON kr.name = r.name JOIN ${keys} km ON km.key = kr.key JOIN ${k} m ON m.name = km.name
@@ -160,8 +178,15 @@ async function matchRedList(conn: DuckDBConnection, list: NamedList, groups: str
       JOIN ${k} m ON m.name = km.name AND (m.family = r.family
         OR m.family IN (SELECT g.family FROM ${k} g WHERE g.genus = lower(split_part(r.name, ' ', 1))))
       WHERE r.sis NOT IN (SELECT sis FROM s1 UNION ALL SELECT sis FROM s1b UNION ALL SELECT sis FROM s2 UNION ALL SELECT sis FROM s3 UNION ALL SELECT sis FROM s3b)
-      GROUP BY r.sis HAVING count(DISTINCT m.id) = 1)
-    SELECT * FROM s1 UNION ALL SELECT * FROM s1b UNION ALL SELECT * FROM s2 UNION ALL SELECT * FROM s3 UNION ALL SELECT * FROM s3b UNION ALL SELECT * FROM s4`);
+      GROUP BY r.sis HAVING count(DISTINCT m.id) = 1),
+    -- A list read from CoL's rows: the species that is the assessment's own CoL species, where no name step
+    -- found one (CoL files the Red List's name under it from another source: a misspelling, an old genus).
+    s5 AS (
+      SELECT r.sis, m.id, 'col species' AS how FROM ${rl} r JOIN ${k} m ON ${list.colIds ? "m.col_id = r.col_is" : "FALSE"}
+      WHERE r.sis NOT IN (SELECT sis FROM s1 UNION ALL SELECT sis FROM s1b UNION ALL SELECT sis FROM s2 UNION ALL SELECT sis FROM s3
+        UNION ALL SELECT sis FROM s3b UNION ALL SELECT sis FROM s4))
+    SELECT * FROM s1 UNION ALL SELECT * FROM s1b UNION ALL SELECT * FROM s2 UNION ALL SELECT * FROM s3 UNION ALL SELECT * FROM s3b UNION ALL SELECT * FROM s4
+    UNION ALL SELECT * FROM s5`);
   // The CoL species the list files under a species: its name a synonym of one species of the list, and no species' own.
   // Only a species CoL's curated release accepts, one the dashboard would list were the group CoL's: the
   // extended release's other names (old combinations it holds provisionally) are no split of CoL's.
@@ -234,8 +259,22 @@ export async function buildNamedList(
     ["different genus", `SELECT m.id, c.col_id FROM ${k} m JOIN ${keys} km ON km.name = m.name JOIN ${keys} kc ON kc.genus_free = km.genus_free
       JOIN col_acc c ON c.name = kc.name AND ${inGroups} JOIN ${parquet(files.taxa)} t ON t.col_id = c.col_id AND lower(t.family) = m.family`],
   ];
-  await matchListToCol(conn, `${k}_col`, colSteps);
+  if (list.colIds) await conn.run(`CREATE TEMP TABLE ${k}_col AS SELECT id, col_id, 'same name' AS how FROM ${k} WHERE col_id IS NOT NULL`);
+  else await matchListToCol(conn, `${k}_col`, colSteps);
   await buildCountedWhole(conn, files.link);
+  // A species matched only under another name, where the Red List → CoL link makes the assessment part
+  // of the species' CoL species (a heterotypic synonym: docs/specs/matching.md) and no assessment counts
+  // that species whole: the link counts for the assessment only the records filed under its own name, so
+  // were the species assessed here, the rest of its records would count for no one. It stays a species
+  // awaiting assessment, with its records and a note that it includes an assessed species (dbt
+  // lists/species.sql), and the assessment matches nothing, noted as a synonym of it. Not where the link puts
+  // the assessment in another CoL species (an old combination CoL also holds as a species): that is the same species.
+  await conn.run(`CREATE TEMP TABLE ${k}_undone AS SELECT sis, id FROM rl_${k} x WHERE how NOT IN (${NAME_STEPS})
+    AND id NOT IN (SELECT id FROM rl_${k} WHERE how IN (${NAME_STEPS}))
+    AND EXISTS (SELECT 1 FROM ${k}_col mc JOIN ${parquet(files.link)} l ON l.col_species_id = mc.col_id
+                WHERE mc.id = x.id AND l.sis_taxon_id = x.sis AND l.relation = 'part of'
+                  AND mc.col_id NOT IN (SELECT col_id FROM counted_whole))`);
+  await conn.run(`DELETE FROM rl_${k} WHERE (sis, id) IN (SELECT (sis, id) FROM ${k}_undone)`);
   // The other CoL species the list files under a species: their GBIF records are its too (an awaiting species': see <key>_rows).
   // Not one an assessment counts whole: its records and its names are that assessment's.
   await conn.run(`CREATE TEMP TABLE ${k}_also AS
@@ -243,7 +282,7 @@ export async function buildNamedList(
       AND col_id NOT IN (SELECT col_id FROM counted_whole)`);
   await conn.run(`CREATE TEMP TABLE ${k}_rows AS
     WITH r AS (
-      SELECT m.*, coalesce(n.n_assessments, 0) AS n_assessments, mc.how AS col_how,
+      SELECT m.* ${list.colIds ? "EXCLUDE (col_id)" : ""}, coalesce(n.n_assessments, 0) AS n_assessments, mc.how AS col_how,
              CASE WHEN n.n_assessments IS NULL AND cw.is_assessed THEN NULL ELSE mc.col_id END AS col_id
       FROM ${k} m
       LEFT JOIN ${k}_col mc ON mc.id = m.id
@@ -256,9 +295,9 @@ export async function buildNamedList(
            m.col_id, CASE WHEN m.col_id IS NOT NULL THEN m.col_how END AS col_match,
            m.n_assessments,
            m.name AS scientific_name, m.authorship, m.described_year,
-           ${lit(list.lineage.kingdom)} AS kingdom, ${lit(list.lineage.phylum)} AS phylum, ${lit(list.lineage.class_name)} AS class_name, m.order_name, m.family, m.genus,
+           ${lit(list.lineage.kingdom)} AS kingdom, ${lit(list.lineage.phylum)} AS phylum, ${list.lineage.class_name ? lit(list.lineage.class_name) : "m.class_name"} AS class_name, m.order_name, m.family, m.genus,
            m.extinct, t.systems, ${lit(groups[0])} AS taxon_group,
-           NOT m.domestic AND lower(m.name) NOT IN (${excluded}) AS described,
+           NOT m.domestic AND lower(m.name) NOT IN (${excluded})${list.fossils ? " AND (NOT m.extinct OR m.n_assessments > 0)" : ""} AS described,
            m.notes,
            -- Only for a species awaiting assessment with a CoL species of its own: an assessed one's records are the link's.
            CASE WHEN m.n_assessments = 0 AND m.col_id IS NOT NULL THEN x.ids END AS also_col_ids
@@ -287,7 +326,9 @@ export async function buildNamedList(
   matches.push(`SELECT * FROM (WITH u AS (
       SELECT sis, name, split_part(name, ' ', 1) AS g, split_part(name, ' ', 2) AS e FROM ${rl} WHERE sis NOT IN (SELECT sis FROM rl_${k})),
     notes AS (
-      SELECT DISTINCT * FROM (${list.notes ?? noNotes})),
+      SELECT DISTINCT * FROM (${list.notes ?? noNotes})
+      -- A synonym the CoL link counts as part of a species awaiting assessment (above): first.
+      UNION ALL SELECT d.sis, -1 AS rank, 'synonym of' AS note, m.name AS sp, m.id FROM ${k}_undone d JOIN ${k} m USING (id)),
     best AS (SELECT sis, min(rank) AS rank FROM notes GROUP BY 1)
     SELECT u.sis AS sis_taxon_id, ${lit(k)} AS list, NULL::VARCHAR AS list_id, NULL::VARCHAR AS list_name, NULL::VARCHAR AS list_authorship,
            'no match' AS list_match, any_value(n.note) AS list_note,

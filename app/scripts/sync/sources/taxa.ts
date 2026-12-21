@@ -20,6 +20,8 @@
  *                        single fossil papers
  *   source_id            the CoL source (GSD) the usage comes from, as ChecklistBank
  *                        keys it; the app names a described species' source by it
+ *   source_link          the usage's page at its source (col:link), where the
+ *                        release gives one: MolluscaBase's, by its AphiaID
  *   demoted              an XR accepted species the curated release treats as a
  *                        synonym or infraspecific (none, against the XR's own release)
  *   species_id           the accepted species this usage's GBIF records count
@@ -66,6 +68,16 @@ const tsv = (p: string) => `read_csv(${lit(p)}, delim='\t', header=true, quote='
 /** The XR writes a subgenus parenthetical in some names; the binomial is what everything joins on. */
 const CANONICAL = (col: string) => `trim(regexp_replace(regexp_replace(${col}, '\\([^)]*\\)', '', 'g'), '\\s+', ' ', 'g'))`;
 
+/** A file's first line, without reading the rest (NameUsage.tsv is gigabytes). */
+function firstLine(file: string): string {
+  const fd = fs.openSync(file, "r");
+  try {
+    const buf = Buffer.alloc(65536);
+    const n = fs.readSync(fd, buf, 0, buf.length, 0);
+    return buf.subarray(0, n).toString("utf-8").split("\n")[0];
+  } finally { fs.closeSync(fd); }
+}
+
 export interface TaxaInputs {
   nameUsage: string;
   reference?: string;
@@ -93,6 +105,8 @@ export async function buildTaxa(inputs: TaxaInputs, taxaFile: string): Promise<v
        FROM ${tsv(inputs.checklistNameUsage)} WHERE "col:ID" IS NOT NULL`
     : `SELECT NULL::VARCHAR col_id, NULL::VARCHAR status, NULL::VARCHAR rank WHERE false`}`);
 
+  // An older release, or a test's, may have no col:link column.
+  const hasLink = firstLine(inputs.nameUsage).split("\t").includes("col:link");
   await conn.run(`CREATE OR REPLACE TEMP TABLE nu AS
     SELECT "col:ID" AS col_id, "col:parentID" AS parent_id, "col:status" AS status, "col:rank" AS rank,
            ${CANONICAL(`"col:scientificName"`)} AS scientific_name, "col:authorship" AS authorship,
@@ -101,7 +115,7 @@ export async function buildTaxa(inputs: TaxaInputs, taxaFile: string): Promise<v
            "col:nameReferenceID" AS name_reference_id,
            lower("col:kingdom") AS kingdom, lower("col:phylum") AS phylum, lower("col:class") AS class_name,
            lower("col:order") AS order_name, lower("col:family") AS family, lower("col:genus") AS genus,
-           "col:sourceID" AS source_id,
+           "col:sourceID" AS source_id, ${hasLink ? `nullif("col:link", '')` : "NULL::VARCHAR"} AS source_link,
            string_split(replace(lower(coalesce("col:environment", '')), ' ', ''), ',') AS environment,
            CASE WHEN lower("col:extinct") = 'true' THEN TRUE WHEN lower("col:extinct") = 'false' THEN FALSE END AS extinct
     FROM ${tsv(inputs.nameUsage)} WHERE "col:ID" IS NOT NULL`);
@@ -162,7 +176,7 @@ export async function buildTaxa(inputs: TaxaInputs, taxaFile: string): Promise<v
              CASE WHEN list_contains(n.environment, 'freshwater') THEN 'Freshwater' END,
              CASE WHEN list_contains(n.environment, 'marine') THEN 'Marine' END), '') AS systems,
            n.source_id IN (SELECT id FROM base_src) AS in_base,
-           n.source_id,
+           n.source_id, n.source_link,
            -- coalesce: a usage the release doesn't have isn't demoted. Curated
            -- silence never removes a species (macroalgae, whose GSD isn't in the
            -- curated assembly), only curated contradiction does.

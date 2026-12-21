@@ -69,6 +69,7 @@ import { output, parquet } from "../paths";
 import { readSeed } from "../seeds/seeds";
 import { lit, openDuckDB, rows } from "../sql";
 import { mddList } from "./lists/mdd";
+import { molluscaBaseList } from "./lists/molluscabase";
 import { buildNamedList, type NamedList, type NamedListSummary } from "./lists/named";
 import { reptileDbList } from "./lists/reptiledb";
 import { buildColAcc, inList } from "./lists/shared";
@@ -81,6 +82,7 @@ export { authorKey } from "./lists/named";
 export interface ListSpeciesSummary {
   mdd: NamedListSummary | null;
   reptiledb?: NamedListSummary | null;
+  molluscabase?: NamedListSummary | null;
   wcvp?: WcvpSummary | null;
   redlist: Record<string, number>;
 }
@@ -109,14 +111,17 @@ function pinOf(l: DescribedList): string {
 const groupsOf = (kind: string) => Object.entries(DESCRIBED_LISTS).filter(([, l]) => l.kind === kind).map(([g]) => g);
 
 export async function buildListSpecies(
-  inputs: { mdd: MddInputs | null; reptiledb?: ReptileDbInputs | null; wcvp?: WcvpInputs | null; checklist?: ChecklistNames | null; assessments: string; taxa: string; link: string },
+  inputs: { mdd: MddInputs | null; reptiledb?: ReptileDbInputs | null;
+    /** MolluscaBase as CoL's release holds it (described-lists.ts): its source key there and the copy's version. */
+    molluscabase?: { colSource: string; version: string } | null; wcvp?: WcvpInputs | null; checklist?: ChecklistNames | null; assessments: string; taxa: string; link: string },
   out: { listSpecies: string; listMatches: string; listSynonyms: string; describedLists: string; review: string;
     /** Each WCVP taxon's native countries; written only with a WCVP input. */ nativeCountries?: string },
 ): Promise<ListSpeciesSummary> {
   const conn = await openDuckDB();
   // The lists matched by name (lists/named.ts), each with the groups whose list it is.
   const named: [NamedList, string[]][] = ([[inputs.mdd && mddList(inputs.mdd), groupsOf("mdd")],
-    [inputs.reptiledb && reptileDbList(inputs.reptiledb), groupsOf("reptiledb")]] as [NamedList | null | undefined, string[]][])
+    [inputs.reptiledb && reptileDbList(inputs.reptiledb), groupsOf("reptiledb")],
+    [inputs.molluscabase && molluscaBaseList(inputs.molluscabase), groupsOf("molluscabase")]] as [NamedList | null | undefined, string[]][])
     .filter((x): x is [NamedList, string[]] => !!x[0] && x[1].length > 0);
   const redlistGroups = groupsOf("redlist");
   const wcvpGroups = groupsOf("wcvp");
@@ -148,7 +153,7 @@ export async function buildListSpecies(
     const review = list.key === "mdd" ? out.review : out.review.replace(/[^/]+$/, `${list.key}-matches.tsv`);
     const m = await buildNamedList(conn, list, groups, { taxa: inputs.taxa, link: inputs.link, review }, excluded);
     unions.push(...m.species); matchUnions.push(...m.matches); synonymUnions.push(...m.synonyms);
-    summary[list.key as "mdd" | "reptiledb"] = m.summary;
+    summary[list.key as "mdd" | "reptiledb" | "molluscabase"] = m.summary;
     console.log(`   ${list.name} ${list.release}: ${m.line} (${review})`);
   }
 

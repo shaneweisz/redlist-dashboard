@@ -125,7 +125,7 @@ describe.skipIf(!fs.existsSync(summaryPath))("# Described vs Table 1a, for a gro
       const figure = findNode(group)?.estimatedDescribed;
       if (figure == null) continue;
       const n = described.get(group) ?? 0;
-      if (DESCRIBED_LISTS[group].kind === "col-source") expect(Math.abs(n - figure) / figure, `${group}: # Described ${n} vs Table 1a's ${figure}`).toBeLessThan(LIVE_LIST_TOLERANCE);
+      if ("colSource" in DESCRIBED_LISTS[group]) expect(Math.abs(n - figure) / figure, `${group}: # Described ${n} vs Table 1a's ${figure}`).toBeLessThan(LIVE_LIST_TOLERANCE);
       else expect(n + (TABLE_1A_GAP[group] ?? 0), `${group}: # Described vs Table 1a's ${figure}`).toBe(figure);
       checked.push(group);
     }

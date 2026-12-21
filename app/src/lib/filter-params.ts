@@ -20,6 +20,9 @@ import { parseSpeciesParam, isNotEvaluatedRowKey } from "@/lib/species-row-key";
 import { prettifyQs } from "@/lib/query-string";
 import { DEFAULT_GBIF_RECORD_MODE, GBIF_RECORDS_PARAM, parseGbifRecordMode, type GbifRecordMode, GBIF_RANGE_KEYS, GBIF_RANGE_PARAM, GBIF_CHART_PARAM, DEFAULT_GBIF_CHART_KEY, parseGbifChartKey, type GbifRangeKey, type GbifRanges } from "@/lib/gbif-records";
 import { migrateMatchKeys } from "@/lib/gbif-match";
+import { DESCRIBED_LISTS } from "@/config/described-lists";
+
+const LIST_OF_COL_SOURCE = new Map(Object.values(DESCRIBED_LISTS).flatMap((l) => (l.kind !== "col-source" && "colSource" in l ? [[l.colSource, l.kind] as const] : [])));
 import { LITERATURE_RANGE_KEYS, LITERATURE_RANGE_PARAM, LITERATURE_CHART_PARAM, DEFAULT_LITERATURE_CHART_KEY, parseLiteratureChartKey, type LiteratureRangeKey, type LiteratureRanges } from "@/lib/literature";
 
 // --- Types ---
@@ -550,7 +553,12 @@ export const FILTER_SCHEMA = {
   }),
   // The Catalogue of Life checklist a Not Evaluated species comes from
   // (lib/col-sources.ts): source keys.
-  checklists: valueSet("checklist", { role: "filter", tracked: ["checklist", "recorded"] }),
+  // A list read from a CoL source answers to the source's key too (checklist=1130, MolluscaBase's, from
+  // before molluscs were matched to it).
+  checklists: (() => {
+    const p = valueSet("checklist", { role: "filter", tracked: ["checklist", "recorded"] });
+    return { ...p, parse: (q: URLSearchParams) => new Set([...p.parse(q)].map((v) => LIST_OF_COL_SOURCE.get(v) ?? v)) };
+  })(),
   habitat: valueSet("habitat", { role: "filter", tracked: ["habitat", "recorded"] }),
   // Habitat breadth: "specialist" = exactly one known coarse habitat category,
   // "generalist" = two or more. Any other/missing value means no filter.
