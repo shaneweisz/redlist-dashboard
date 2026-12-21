@@ -199,7 +199,7 @@ The data lives in a private R2 bucket rather than in the repo, so the first step
 | `npm run fetch-data-from-r2` | build | Download the sync pinned in `app/latest-sync.txt` into `app/data/sync/` |
 | `npm run fetch-duckdb-ext` | build | Pre-fetch DuckDB's `httpfs` extension for Vercel's runtime |
 | `npm run build-prebuilt` | build | The pre-built static files, reused from the build cache when the sync and the code that builds them are unchanged (runs in `prebuild`) |
-| `npm run build-species-lists` / `build-search-shards` / `build-tree-children` | build | Each pre-built set on its own |
+| `npm run build-species-lists` / `build-search-shards` / `build-people-shards` / `build-tree-children` | build | Each pre-built set on its own |
 | `npm run sync` | sync | Build and check a data release from the inputs |
 | `npm run sync:publish` | sync | Copy the build into `app/data/sync/`, upload it, bump `app/latest-sync.txt` |
 | `npm run sync:preflight` | sync | Check this machine has everything a sync needs (`npm run sync` runs it first) |

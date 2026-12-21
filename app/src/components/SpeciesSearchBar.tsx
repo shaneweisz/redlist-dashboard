@@ -11,6 +11,7 @@ import { speciesHref } from "../lib/dashboard/species-href";
 import { suggestCountries } from "../lib/countries";
 import { ROLE_LABEL, type PersonSuggestion } from "../lib/people-search";
 import { suggestSpecialistGroups } from "../lib/specialist-group-search";
+import { preloadPeople, searchPeople } from "../lib/people-search-client";
 import type { CreditAxis } from "../lib/species-filters";
 import { collapseTaxaToTokens } from "../lib/taxonomy-utils";
 import { taxaTokenLabel } from "../lib/taxa-token-label";
@@ -108,16 +109,6 @@ const GROUP_LABEL: Record<Item["kind"], string | null> = {
 // People suggestions by query, for the life of the page: retyping a name, or
 // backspacing over one, asks again for nothing.
 const peopleCache = new Map<string, PersonSuggestion[]>();
-
-// The server builds its people index on the first question it's asked, a few
-// seconds on a cold server. Asked once the box is focused, it is usually built
-// by the time a name has been typed.
-let peopleWarmed = false;
-function warmPeople(): void {
-  if (peopleWarmed) return;
-  peopleWarmed = true;
-  fetch("/api/people?warm=1").catch(() => { peopleWarmed = false; });
-}
 
 /**
  * The taxon the dashboard is showing, which the country and assessment-text
@@ -247,8 +238,8 @@ export function SpeciesSearchBar() {
     };
   }, [query]);
 
-  // People, from the server's index of everyone credited (/api/people). Its own
-  // request, so species never wait on it: people arrive below them.
+  // People, from the pre-built shards of everyone credited (lib/people-search-client;
+  // /api/people without them). Their own request, so species never wait on it.
   useEffect(() => {
     const q = query.trim().toLowerCase();
     if (q.length < 2) return; // nothing to show: `items` leaves people out below two letters
@@ -263,16 +254,16 @@ export function SpeciesSearchBar() {
       const controller = new AbortController();
       peopleAbortRef.current = controller;
       try {
-        const res = await fetch(`/api/people?q=${encodeURIComponent(q)}`, { signal: controller.signal });
-        const data = res.ok ? ((await res.json()) as { people: PersonSuggestion[] }) : { people: [] };
+        const list = await searchPeople(q, controller.signal);
         if (controller.signal.aborted) return;
-        if (res.ok) peopleCache.set(q, data.people);
-        setPeople({ q, list: data.people });
+        peopleCache.set(q, list);
+        setPeople({ q, list });
       } catch (e) {
         if (e instanceof DOMException && e.name === "AbortError") return;
         setPeople({ q, list: [] });
       }
-    }, 150);
+    // As short as the species search's: a keystroke under a loaded shard is a local rank.
+    }, 60);
     return () => {
       clearTimeout(timeout);
       peopleAbortRef.current?.abort();
@@ -585,7 +576,7 @@ export function SpeciesSearchBar() {
           onChange={(e) => setQuery(e.target.value)}
           onFocus={() => {
             setFocused(true);
-            warmPeople();
+            preloadPeople();
             if (query.length >= 2) setIsOpen(true);
           }}
           // Tabbing away closes the hints; a hint's own click keeps the focus (see HINTS' buttons).

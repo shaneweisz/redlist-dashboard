@@ -74,7 +74,9 @@ export interface PersonSuggestion {
  */
 export function rankPeople(index: readonly IndexedCredit[], query: string, limit = 4): PersonSuggestion[] {
   const q = foldWords(query);
-  if (q.length === 0 || q.join("").length < 2) return [];
+  // A word of two letters or more, as the shards are keyed (queryShardKey):
+  // initials alone ("l y") would match half the index anyway.
+  if (!q.some((w) => [...w].length >= 2)) return [];
   const byName = new Map<string, { p: PersonSuggestion; starts: boolean; top: number }>();
   for (const c of index) {
     if (!q.every((w) => c.words.some((n) => n.startsWith(w)))) continue;
@@ -93,4 +95,33 @@ export function rankPeople(index: readonly IndexedCredit[], query: string, limit
     .sort((a, b) => Number(b.starts) - Number(a.starts) || b.top - a.top || a.p.name.localeCompare(b.p.name))
     .slice(0, limit)
     .map(({ p }) => ({ name: p.name, roles: p.roles.sort((a, b) => b.count - a.count) }));
+}
+
+// --- Pre-built shards ----------------------------------------------------
+//
+// scripts/build/build-people-shards.ts writes public/prebuilt/<sync>/people/:
+//
+//   manifest.json          — which two-letter keys have a file
+//   p2/<hex(key)>.json.br  — every credit with a word starting with those two
+//                            letters, as PersonCredit columns (encodeColumns)
+//
+// A query is answered from the file of its first word of two or more letters:
+// every word of the query has to start a word of the name, so every match has
+// a word under that key. Then rankPeople, exactly as the route ranks.
+
+export interface PeopleShardManifest {
+  v: 1;
+  sync: string;
+  keys: string[];
+}
+
+/** The two-letter keys a credit is filed under: one per distinct word of two or more letters. */
+export function creditShardKeys(name: string): string[] {
+  return [...new Set(foldWords(name).filter((w) => [...w].length >= 2).map((w) => [...w].slice(0, 2).join("")))];
+}
+
+/** The key a query is answered from, or null when no word of it has two letters. */
+export function queryShardKey(query: string): string | null {
+  const w = foldWords(query).find((x) => [...x].length >= 2);
+  return w ? [...w].slice(0, 2).join("") : null;
 }

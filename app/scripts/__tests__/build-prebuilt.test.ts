@@ -9,7 +9,7 @@ import { cacheKey, sourceClosure } from "../build/build-prebuilt";
 
 const APP = path.join(__dirname, "..", "..");
 const rel = (fs: string[]) => fs.map((f) => path.relative(APP, f));
-const entries = ["build-species-lists", "build-search-shards", "build-tree-children"]
+const entries = ["build-species-lists", "build-search-shards", "build-people-shards", "build-tree-children"]
   .map((b) => path.join(APP, "scripts", "build", `${b}.ts`));
 
 describe("build-prebuilt cache key", () => {
@@ -19,6 +19,8 @@ describe("build-prebuilt cache key", () => {
       "src/lib/data/species-duckdb.ts",          // the rows
       "src/lib/species-lists/format.ts",         // their encoding
       "src/lib/search-shards/rank.ts",           // search ranking
+      "src/lib/people-search.ts",                // people's shard keys
+      "src/lib/data/people-index.ts",            // …and their credits
       "src/lib/data/tree-children-build.ts",     // tree expands
       "src/config/taxonomy-tree.ts",             // nodes and display names
       "src/lib/data/sync-layout.ts",             // where the inputs are

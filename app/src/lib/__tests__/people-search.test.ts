@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { foldWords, indexCredits, rankPeople, type PersonCredit } from "@/lib/people-search";
+import { creditShardKeys, foldWords, indexCredits, queryShardKey, rankPeople, type PersonCredit } from "@/lib/people-search";
 
 const credits: PersonCredit[] = [
   { name: "Cox, N.A.", role: "reviewers", count: 5347, group: null },
@@ -64,5 +64,28 @@ describe("rankPeople", () => {
   it("answers nothing for a query too short to mean anyone", () => {
     expect(rankPeople(index, "c")).toEqual([]);
     expect(rankPeople(index, " , ")).toEqual([]);
+  });
+});
+
+describe("people shards", () => {
+  // A query answered from one shard must get what the whole index gives it.
+  const shardOf = (q: string) => {
+    const key = queryShardKey(q);
+    return key ? index.filter((c) => creditShardKeys(c.name).includes(key)) : [];
+  };
+
+  it.each(["cox", "cox n", "n cox", "muller", "müller", "kew", "gonzalez", "madagascar", "fern", "royal kew"])(
+    "answers %j from its shard as from the whole index",
+    (q) => expect(rankPeople(shardOf(q), q, 10)).toEqual(rankPeople(index, q, 10)),
+  );
+
+  it("files a name under each of its words, accents folded", () => {
+    expect(creditShardKeys("González Cox, D.")).toEqual(["go", "co"]);
+    expect(creditShardKeys("Müller, C.J.")).toEqual(["mu"]);
+  });
+
+  it("keys a query by its first word of two letters", () => {
+    expect(queryShardKey("n cox")).toBe("co");
+    expect(queryShardKey("c")).toBeNull();
   });
 });

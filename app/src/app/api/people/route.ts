@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getPeopleIndex } from "@/lib/data/people-index";
 import { rankPeople } from "@/lib/people-search";
+import { PEOPLE_LIMIT } from "@/lib/people-search-client";
 import { CACHE_1H } from "@/lib/cache-headers";
 import { apiError } from "@/lib/api-response";
 
@@ -24,7 +25,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ people: [] }, { headers: CACHE_1H });
   }
   try {
-    const people = rankPeople(await getPeopleIndex(), query, 3);
+    const people = rankPeople(await getPeopleIndex(), query, PEOPLE_LIMIT);
     return NextResponse.json({ people }, { headers: CACHE_1H });
   } catch (error) {
     return apiError("people", error, { message: "People search failed" });

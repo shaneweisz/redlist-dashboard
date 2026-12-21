@@ -81,7 +81,7 @@ Run in this order by `prebuild` (`app/package.json`):
 |---|---|
 | `fetch-data-from-r2.ts` | downloads the sync `app/latest-sync.txt` names into `app/data/sync/` |
 | `fetch-duckdb-ext.ts` | vendors DuckDB's `httpfs` extension for Vercel's runtime |
-| `build-species-lists.ts`, `build-search-shards.ts`, `build-tree-children.ts` | pre-built species lists, search dropdown and taxonomy tree in `app/public/prebuilt/<sync>/` |
+| `build-species-lists.ts`, `build-search-shards.ts`, `build-people-shards.ts`, `build-tree-children.ts` | pre-built species lists, search dropdown, its People suggestions and taxonomy tree in `app/public/prebuilt/<sync>/` |
 | `check-species-lists.ts`, `check-search-shards.ts`, `check-tree-children.ts` | by hand: prove each pre-built file answers like the live route it replaces |
 
 ## narratives/
