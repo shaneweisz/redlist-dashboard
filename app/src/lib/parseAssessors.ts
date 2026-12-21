@@ -15,10 +15,14 @@
  */
 /**
  * Known duplicate name mappings: variant → canonical form.
- * "Cox, N." and "Cox, N.A." refer to the same person (Neil Cox).
+ * "Cox, N." and "Cox, N.A." refer to the same person (Neil Cox), who is also
+ * credited by full name, with Helen Temple (Temple, H.J., of the same Global
+ * Reptile Assessment team), as "Neil Cox and Helen Temple".
  */
 const CANONICAL_NAMES: Record<string, string> = {
   "Cox, N.": "Cox, N.A.",
+  "Neil Cox": "Cox, N.A.",
+  "Helen Temple": "Temple, H.J.",
 };
 
 /**
@@ -61,9 +65,18 @@ function splitOutsideBrackets(s: string, sep: string): string[] {
 }
 
 // "Pollock, C.M. (IUCN Red List Unit) and McIvor, A.": a person's name, with
-// or without a bracketed role, then " and ", then another "Surname, Initial".
+// or without a bracketed role, then " and ", then another person's, each
+// either "Surname, Initial" or written out in full ("Neil Cox and Helen Temple").
 const ENDS_AS_PERSON = /, (?:\p{Lu}\p{Ll}?\.?(?:-|\s)?)+(?:\s*\([^()]*\))?$/u;
 const STARTS_AS_PERSON = /^[^,()]+, \p{Lu}/u;
+// A name written out in full, "Neil Cox" or "Pierre-André Crochet": two or
+// three capitalised words. An organisation's "Fish and Wildlife" has a side
+// that isn't one ("Washington Department of Fish", "Wildlife").
+// A word no person's name has keeps an organisation's two capitalised words
+// ("National Oceanic and Atmospheric Administration") whole too.
+const FULL_NAME = /^\p{Lu}[\p{Ll}'’-]+(?:[ -]\p{Lu}[\p{Ll}'’]+){1,2}$/u;
+const ORGANISATION_WORD = /\b(?:Administration|Agency|Association|Atmospheric|Authority|Cent(?:re|er)|College|Commission|Committee|Conservation|Council|Department|Fisheries|Foundation|Fund|Gardens?|Group|Institute|Museum|National|Network|Oceanic|Office|Park|Programme|Program|Research|Resources|Service|Society|Survey|Trust|Unit|University|Wildlife)\b/;
+const isFullName = (s: string) => FULL_NAME.test(s.trim()) && !ORGANISATION_WORD.test(s);
 
 /**
  * A credit split on " and " only where it joins two people: an
@@ -74,7 +87,9 @@ function splitPeopleOnAnd(part: string): string[] {
   const out = [pieces[0]];
   for (const piece of pieces.slice(1)) {
     const last = out[out.length - 1];
-    if (ENDS_AS_PERSON.test(last) && STARTS_AS_PERSON.test(piece)) out.push(piece);
+    const leftIsPerson = ENDS_AS_PERSON.test(last) || isFullName(last);
+    const rightIsPerson = STARTS_AS_PERSON.test(piece) || isFullName(piece);
+    if (leftIsPerson && rightIsPerson) out.push(piece);
     else out[out.length - 1] = `${last} and ${piece}`;
   }
   return out;

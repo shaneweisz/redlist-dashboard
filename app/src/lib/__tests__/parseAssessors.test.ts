@@ -144,6 +144,10 @@ describe("affiliations", () => {
     expect(parseAssessors("Pollock, C.M. (IUCN Red List Unit) and McIvor, A.")).toEqual(["Pollock, C.M.", "McIvor, A."]);
     expect(parseAssessors("Cox, N. and Temple, H.J. (Global Reptile Assessment)")).toEqual(["Cox, N.A.", "Temple, H.J."]);
     expect(parseAssessors("Department of Fish and Wildlife")).toEqual(["Department of Fish and Wildlife"]);
+    expect(parseAssessors("Neil Cox and Helen Temple")).toEqual(["Cox, N.A.", "Temple, H.J."]);
+    expect(parseAssessors("Williams, J.T. and Rob Myers")).toEqual(["Williams, J.T.", "Rob Myers"]);
+    expect(parseAssessors("National Oceanic and Atmospheric Administration")).toEqual(["National Oceanic and Atmospheric Administration"]);
+    expect(parseAssessors("Glacier Bay National Park and Preserve")).toEqual(["Glacier Bay National Park and Preserve"]);
     expect(parseAssessors("Smith, J. (Fish and Wildlife Service)")).toEqual(["Smith, J."]);
   });
 
