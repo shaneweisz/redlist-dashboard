@@ -98,9 +98,9 @@ export function MatchFilters({ className = "", omitCredits = false }: { classNam
   return (
     <div role="group" aria-label="Active filters" data-match-filters
       className={`flex-wrap items-center gap-1.5 [&_button]:whitespace-nowrap [&_button]:px-2.5 [&_button]:py-1 [&_button]:text-xs [&_button_span]:text-xs ${className}`}>
-      {/* The Awaiting view's chip too: with the switch given way to the
-          count, its × is the way back to the assessed species. */}
-      <ActiveFilterChips omitTaxon omitCredits={omitCredits} />
+      {/* Not the Awaiting view's chip: the count says it ("of 2,477
+          awaiting 1st assessment"), and Clear all brings the switch back. */}
+      <ActiveFilterChips omitTaxon omitView omitCredits={omitCredits} />
       {!!searchFilter && (
         <button type="button" onClick={() => handleSearch("")} title="Remove the name filter"
           className="font-medium rounded-full bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 flex items-center gap-1 hover:opacity-80">

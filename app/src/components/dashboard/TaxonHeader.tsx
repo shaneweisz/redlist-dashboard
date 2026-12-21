@@ -160,7 +160,7 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
   const switcher = matches ? (
     <TaxaMatches parts={matches.parts} total={matches.total}
       of={(viewMode === "new-assessments" ? selectedRow?.notEvaluated : selectedRow?.assessed) != null
-        ? `of ${(viewMode === "new-assessments" ? selectedRow!.notEvaluated! : selectedRow!.assessed!).toLocaleString()} ${viewMode === "new-assessments" ? "awaiting" : "assessed"}`
+        ? `of ${(viewMode === "new-assessments" ? selectedRow!.notEvaluated! : selectedRow!.assessed!).toLocaleString()} ${viewMode === "new-assessments" ? "awaiting 1st assessment" : "assessed"}`
         : null}
       filters={<MatchFilters className="flex" />}
       className={inCard ? taxaMatchesWidth(row) : ""} />
@@ -205,7 +205,7 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
   );
   const bars = (placement: string) => (ofDescribed != null || pctOutdated != null) && (
     // While another place's counts are on their way the bars keep their room, unseen.
-    <div data-taxon-bars className={`${placement} grid-cols-[minmax(2.5rem,1fr)_auto] items-center gap-x-2 gap-y-1 text-xs text-zinc-600 dark:text-zinc-300 ${selectedRow.pending ? "invisible" : ""}`}>
+    <div data-taxon-bars className={`${placement} grid-cols-[minmax(2.5rem,1fr)_minmax(0,max-content)] items-center gap-x-2 gap-y-1 text-xs text-zinc-600 dark:text-zinc-300 ${selectedRow.pending ? "invisible" : ""}`}>
       {canExplain && (
         <>
           {pctAssessed != null ? track(pctAssessed, getAssessedBarColor(pctAssessed)) : <span />}
@@ -214,6 +214,7 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
               title={`${explainOpen ? "Hide" : "See"} how the ${described!.toLocaleString()} described species add up`}
               className={`inline-flex items-center gap-1 -mx-1 px-1 rounded text-left whitespace-nowrap hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 ${explainOpen ? "bg-zinc-100 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100" : ""}`}>
               <span>
+                {/* The share: the assessed count is the Species Assessed card's. */}
                 {pctAssessed != null && <><span className="font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">{pctAssessed.toFixed(1)}%</span> of </>}
                 <span className="tabular-nums">{described!.toLocaleString()}</span> described
               </span>
@@ -251,20 +252,20 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
             const outdatedTitle = `${selectedRow.outdated.toLocaleString()} of the ${selectedRow.assessed.toLocaleString()} assessed species were last assessed 10 or more years ago`;
             const label = (
               <>
-                <span className="font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">{pctOutdated.toFixed(1)}%</span> need updating
-                <span className="tabular-nums text-zinc-400 dark:text-zinc-500"> ({selectedRow.outdated.toLocaleString()})</span>
+                <span className="whitespace-nowrap"><span className="font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">{selectedRow.outdated.toLocaleString()}</span> need updating</span>
+                {" "}<span className="tabular-nums text-zinc-400 dark:text-zinc-500 whitespace-nowrap">({pctOutdated.toFixed(1)}%)</span>
               </>
             );
             return viewMode === "reassessments" && selectedRow.outdated > 0 ? (
               <span className="min-w-0">
                 <button type="button" aria-pressed={isOutdatedSelected} onClick={handleOutdatedClick}
                   title={`${outdatedTitle}. ${isOutdatedSelected ? "Click to show every assessed species" : "Click to list only them"}`}
-                  className="-mx-1 px-1 rounded text-left whitespace-nowrap hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100">
+                  className="-mx-1 px-1 rounded text-left hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100">
                   {label}
                 </button>
               </span>
             ) : (
-              <span className="whitespace-nowrap" title={outdatedTitle}>{label}</span>
+              <span title={outdatedTitle}>{label}</span>
             );
           })()}
         </>
