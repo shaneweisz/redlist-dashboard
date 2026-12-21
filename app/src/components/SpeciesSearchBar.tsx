@@ -131,12 +131,17 @@ function currentView(): ViewMode {
 // a species search, and nothing else would say it finds places and people too.
 // Each row says what kind of thing; its example, a pill, is the one thing to
 // click, and fills the box, so it shows what that kind of suggestion looks like.
+// Examples that find one kind of thing only, so the click shows that kind:
+// "Snow leopard" also found a moth of that name, first, and "chytrid" found
+// taxa and a species above its assessment-text row. The phrase is quoted, as
+// the Assessment text card's examples are, so it finds the phrase (about
+// 2,500 assessments) rather than its words anywhere (about 11,700).
 const HINTS: { what: string; example: string }[] = [
-  { what: "A species", example: "Snow leopard" },
-  { what: "A genus, family, order or class", example: "Testudinidae" },
+  { what: "A species", example: "Kakapo" },
+  { what: "A genus, family, order or class", example: "Felidae" },
   { what: "A Specialist Group", example: "Shark Specialist Group" },
   { what: "An assessor, reviewer or institution", example: "BirdLife" },
-  { what: "Words mentioned in assessments", example: "chytrid" },
+  { what: "Words mentioned in assessments", example: '"known only from the type locality"' },
 ];
 
 // The box's placeholder: what people come to it for (assessment text is the
@@ -654,13 +659,15 @@ export function SpeciesSearchBar() {
         <div data-search-hints onMouseDown={(e) => e.preventDefault()} className="absolute z-50 w-full mt-1 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 shadow-lg py-1.5 text-sm">
           <div className="px-3 pb-1 text-[11px] font-medium uppercase tracking-wide text-zinc-400 dark:text-zinc-500">Search for</div>
           {HINTS.map((h) => (
-            <div key={h.what} className="px-3 py-1 flex items-center gap-2">
-              <span className="flex-1 min-w-0 text-zinc-700 dark:text-zinc-200">{h.what}</span>
+            // A pill with no room beside its label (the phrase, on a phone)
+            // goes under it, still at the right, rather than being cut short.
+            <div key={h.what} className="px-3 py-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+              <span className="flex-1 text-zinc-700 dark:text-zinc-200">{h.what}</span>
               <button
                 type="button"
                 onClick={() => { setQuery(h.example); inputRef.current?.focus(); }}
                 title={`Search for ${h.example}`}
-                className="shrink-0 max-w-[55%] truncate px-2 py-0.5 rounded-full border border-zinc-200 dark:border-zinc-600 bg-zinc-50 dark:bg-zinc-700/50 text-xs text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 hover:border-zinc-300 hover:text-zinc-900 dark:hover:bg-zinc-700 dark:hover:text-zinc-100"
+                className="ml-auto max-w-full truncate px-2 py-0.5 rounded-full border border-zinc-200 dark:border-zinc-600 bg-zinc-50 dark:bg-zinc-700/50 text-xs text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 hover:border-zinc-300 hover:text-zinc-900 dark:hover:bg-zinc-700 dark:hover:text-zinc-100"
               >
                 {h.example}
               </button>
