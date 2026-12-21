@@ -154,14 +154,49 @@ export function FilterCharts({ rows = false }: { rows?: boolean } = {}) {
     </div>
     )}
 
-    {/* Charts row 2 (new-assessments mode only): Country map + GBIF
-        Records + Literature, 3-col, 1/3 each. For
-        reassessments, Country sits beside the Assessors chart below
-        Charts row 1, and the rest (Threats, Literature, etc.) follow in
-        AssessedFilterCards. */}
+    {/* The Awaiting view's charts, a third of the row each: where the
+        species are, when they were described, how much is known of them
+        (GBIF records, literature), and which CoL checklist each comes from;
+        last, where CoL places them, their realm. For reassessments,
+        Country sits beside the Assessors chart below Charts row 1, and the
+        rest (Threats, Literature, etc.) follow in AssessedFilterCards. */}
     {isNewAssessments && (
     <div className={`grid grid-cols-1 gap-2 ${rows ? COMPACT_ROW[3] : ""}`}>
       <CountryMapCard />
+
+      {/* Year Described */}
+      <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3 flex flex-col">
+        <div className="flex items-center justify-between mb-1">
+          <span className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 flex items-center gap-1">
+            Year Described
+            <HoverTooltip text="Year the species was scientifically described, from the Catalogue of Life. Available for ~99% of animals; many plants, fungi and algae have no datable record in CoL and fall under 'Unknown'.">
+              <svg className="w-3 h-3 text-zinc-400 dark:text-zinc-500 cursor-help" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="12" r="10" />
+                <path d="M12 16v-4M12 8h.01" />
+              </svg>
+            </HoverTooltip>
+          </span>
+        </div>
+        <div style={{ height: 180 }} className="flex items-center justify-center">
+          {chartsLoading ? (
+            <Spinner />
+          ) : describedYearData.length > 0 ? (
+            <FilterBarChart
+              data={describedYearData}
+              dataKey="shortRange"
+              selectedItems={selectedDescribedYears}
+              onBarClick={handleDescribedYearClick}
+              onRangeSelect={rangeSelectDescribedYears}
+              onBarHover={barHover("describedYear", (r) => (s: Species) => describedYearBucket(s.described_year) === r)}
+              barColor="#3b82f6"
+              yAxisWidth={64}
+              rightMargin={85}
+            />
+          ) : (
+            <span className="text-sm text-zinc-400 dark:text-zinc-500">No description-year data</span>
+          )}
+        </div>
+      </div>
 
       {/* GBIF Records */}
       <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3 flex flex-col">
@@ -189,50 +224,9 @@ export function FilterCharts({ rows = false }: { rows?: boolean } = {}) {
       </div>
 
       <LiteratureCard />
+      <ChecklistCard />
+      <AwaitingRealmCard />
     </div>
-    )}
-
-    {/* The CoL checklist each Not Evaluated species comes from, when they
-        were described, and (where CoL places them) their realm: a third of
-        the row each, like the cards above. */}
-    {isNewAssessments && (
-      <div className={`grid grid-cols-1 gap-2 ${rows ? COMPACT_ROW[3] : ""}`}>
-        <ChecklistCard />
-        {/* Year Described */}
-        <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3 flex flex-col">
-          <div className="flex items-center justify-between mb-1">
-            <span className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 flex items-center gap-1">
-              Year Described
-              <HoverTooltip text="Year the species was scientifically described, from the Catalogue of Life. Available for ~99% of animals; many plants, fungi and algae have no datable record in CoL and fall under 'Unknown'.">
-                <svg className="w-3 h-3 text-zinc-400 dark:text-zinc-500 cursor-help" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <circle cx="12" cy="12" r="10" />
-                  <path d="M12 16v-4M12 8h.01" />
-                </svg>
-              </HoverTooltip>
-            </span>
-          </div>
-          <div style={{ height: 180 }} className="flex items-center justify-center">
-            {chartsLoading ? (
-              <Spinner />
-            ) : describedYearData.length > 0 ? (
-              <FilterBarChart
-                data={describedYearData}
-                dataKey="shortRange"
-                selectedItems={selectedDescribedYears}
-                onBarClick={handleDescribedYearClick}
-                onRangeSelect={rangeSelectDescribedYears}
-                onBarHover={barHover("describedYear", (r) => (s: Species) => describedYearBucket(s.described_year) === r)}
-                barColor="#3b82f6"
-                yAxisWidth={64}
-                rightMargin={85}
-              />
-            ) : (
-              <span className="text-sm text-zinc-400 dark:text-zinc-500">No description-year data</span>
-            )}
-          </div>
-        </div>
-        <AwaitingRealmCard />
-      </div>
     )}
 
     {/* Country alongside the assessors/reviewers credits: always visible in

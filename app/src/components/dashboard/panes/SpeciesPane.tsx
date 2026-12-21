@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { LuChartScatter, LuPanelLeftClose, LuTable } from "react-icons/lu";
 import { ActiveFilterChips } from "@/components/dashboard/ActiveFilterChips";
+import { useHeaderShowsFilters } from "@/components/dashboard/header-state";
 import { Spinner } from "@/components/dashboard/parts";
 import { CHART_SEGMENTED_CLASS, chartSegmentClass } from "@/components/redlist/chart-controls";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
@@ -42,10 +43,12 @@ function SpeciesViewSwitch() {
  *  table's, and the scatter has none. Nothing when no filter is in force. */
 export function PaneFilterChips() {
   const { assessmentScope, breakdownFilter, clearFiltersKeepingTaxon, filtersBeyondTaxon, handleSearch, isNewAssessments, searchFilter, selectedSubgroups } = useDashboard();
+  // Beside a header that shows them (and its Clear all), not twice.
+  const inHeader = useHeaderShowsFilters();
   // A region scope and a breakdown's narrowing are chips too, though not
   // filters Clear all removes.
   const narrowed = !!assessmentScope || (!!breakdownFilter && selectedSubgroups.has(breakdownFilter.nodeId));
-  if (!filtersBeyondTaxon && !searchFilter && !isNewAssessments && !narrowed) return null;
+  if (inHeader || (!filtersBeyondTaxon && !searchFilter && !isNewAssessments && !narrowed)) return null;
   return (
     <div role="group" aria-label="Active filters" data-filter-strip
       className="basis-full min-w-0 flex flex-wrap items-center gap-1 [&_button]:whitespace-nowrap [&_button]:px-2 [&_button]:py-0.5 [&_button]:text-[11px] [&_button_span]:text-[11px]">

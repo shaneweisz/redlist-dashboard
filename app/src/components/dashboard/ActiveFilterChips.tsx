@@ -22,9 +22,13 @@ import { useColSourceNames } from "@/hooks/useColSourceNames";
 import { NO_REALM } from "@/lib/realms";
 
 /** Every active filter as a removable pill, field by field. */
-export function ActiveFilterChips({ omitTaxon = false }: {
+export function ActiveFilterChips({ omitTaxon = false, omitCredits = false, omitView = false }: {
   /** Leave out the taxon and group pills, where a breadcrumb already says them. */
   omitTaxon?: boolean;
+  /** Leave out the people's pills, where a person's header already names them. */
+  omitCredits?: boolean;
+  /** Leave out the Awaiting view's pill, where the header's count says it. */
+  omitView?: boolean;
 }) {
   const {
     assessmentScope, breakdownFilter, endemicsOnly, exactFilters, filters, gbifRanges, getCountryName, setFilter,
@@ -52,8 +56,9 @@ export function ActiveFilterChips({ omitTaxon = false }: {
   {/* View */}
     {/* The Not Evaluated view is itself a narrowing of the list, so it
         gets a chip like any filter; Assessed is the default and has none.
-        Removing it switches back to the Assessed view. */}
-    {isNewAssessments && (
+        Removing it switches back to the Assessed view. Not in a header,
+        whose "of N awaiting" says it (omitView). */}
+    {isNewAssessments && !omitView && (
       <button
         type="button"
         onClick={() => onViewModeChange?.("reassessments")}
@@ -116,7 +121,7 @@ export function ActiveFilterChips({ omitTaxon = false }: {
       </button>
     )}
   {/* Category */}
-    {!isNewAssessments && Array.from(selectedCategories).map(cat => (
+    {Array.from(selectedCategories).map(cat => (
       <button
         key={cat}
         onClick={() => setSelectedCategories(prev => { const next = new Set(prev); next.delete(cat); return next; })}
@@ -484,7 +489,7 @@ export function ActiveFilterChips({ omitTaxon = false }: {
       </button>
     )}
   {/* People */}
-    {!isNewAssessments && Array.from(selectedAssessors).map(name => (
+    {!omitCredits && Array.from(selectedAssessors).map(name => (
       <button
         key={`a-${name}`}
         onClick={() => setSelectedAssessors(prev => { const next = new Set(prev); next.delete(name); return next; })}
@@ -494,7 +499,7 @@ export function ActiveFilterChips({ omitTaxon = false }: {
         <span className="text-sm">×</span>
       </button>
     ))}
-    {!isNewAssessments && Array.from(selectedReviewers).map(name => (
+    {!omitCredits && Array.from(selectedReviewers).map(name => (
       <button
         key={`r-${name}`}
         onClick={() => setSelectedReviewers(prev => { const next = new Set(prev); next.delete(name); return next; })}
@@ -504,7 +509,7 @@ export function ActiveFilterChips({ omitTaxon = false }: {
         <span className="text-sm">×</span>
       </button>
     ))}
-    {!isNewAssessments && Array.from(selectedFacilitators).map(name => (
+    {!omitCredits && Array.from(selectedFacilitators).map(name => (
       <button
         key={`f-${name}`}
         onClick={() => setSelectedFacilitators(prev => { const next = new Set(prev); next.delete(name); return next; })}
@@ -514,7 +519,7 @@ export function ActiveFilterChips({ omitTaxon = false }: {
         <span className="text-sm">×</span>
       </button>
     ))}
-    {!isNewAssessments && Array.from(selectedContributors).map(name => (
+    {!omitCredits && Array.from(selectedContributors).map(name => (
       <button
         key={`c-${name}`}
         onClick={() => setSelectedContributors(prev => { const next = new Set(prev); next.delete(name); return next; })}
@@ -528,7 +533,7 @@ export function ActiveFilterChips({ omitTaxon = false }: {
         ("Centro Nacional de Conservação da Flora (CNCFlora)"), so this one
         truncates rather than pushing the whole row off screen; the full
         name stays available on hover. */}
-    {!isNewAssessments && Array.from(selectedInstitutions).map(name => (
+    {!omitCredits && Array.from(selectedInstitutions).map(name => (
       <button
         key={`i-${name}`}
         onClick={() => setSelectedInstitutions(prev => { const next = new Set(prev); next.delete(name); return next; })}

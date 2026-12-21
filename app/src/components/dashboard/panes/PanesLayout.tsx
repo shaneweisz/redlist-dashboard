@@ -92,7 +92,7 @@ export function PanesLayout() {
               onClick={() => setChartsNarrow(size !== "narrow")}
               title={size === "narrow" ? "Widen the charts" : "Narrow the charts: more columns in the species list"}
               aria-label={size === "narrow" ? "Widen the charts" : "Narrow the charts: more columns in the species list"}
-              className={`absolute z-10 top-3.5 right-3.5 ${CORNER}`}>
+              className={`absolute z-40 top-3.5 right-3.5 ${CORNER}`}>
               {size === "narrow" ? <LuChevronsRight className="w-3.5 h-3.5" aria-hidden /> : <LuChevronsLeft className="w-3.5 h-3.5" aria-hidden />}
             </button>
           )}
@@ -100,7 +100,7 @@ export function PanesLayout() {
               same corner. */}
           {size === "narrow" && speciesOpen && (
             <button type="button" data-charts-fold onClick={() => setChartsFolded(true)}
-              title="Fold the charts to a rail" aria-label="Fold the charts to a rail" className={`absolute z-10 top-3.5 right-3.5 ${CORNER}`}>
+              title="Fold the charts to a rail" aria-label="Fold the charts to a rail" className={`absolute z-40 top-3.5 right-3.5 ${CORNER}`}>
               <LuPanelLeftClose className="w-3.5 h-3.5" aria-hidden />
             </button>
           )}
