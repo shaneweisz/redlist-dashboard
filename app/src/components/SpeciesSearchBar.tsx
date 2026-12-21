@@ -572,12 +572,12 @@ export function SpeciesSearchBar() {
       }
       case "text":
         return (
-          <button key="text" onClick={() => select(item)} onMouseEnter={hover} className={`${rowClass(i)} border-t border-zinc-100 dark:border-zinc-700/60`}>
+          <button key="text" onClick={() => select(item)} onMouseEnter={hover} className={rowClass(i)}>
             <svg className="h-4 w-4 shrink-0 text-zinc-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6M7 3h7l5 5v11a2 2 0 01-2 2H7a2 2 0 01-2-2V5a2 2 0 012-2z" />
             </svg>
             <span className="flex-1 min-w-0 text-zinc-900 dark:text-zinc-100">
-              Search assessment text for <span className="font-medium">“{item.q}”</span>
+              Assessments that mention <span className="font-medium">“{item.q}”</span>
               {scope && <span className="text-zinc-500 dark:text-zinc-400"> in {scope.label}</span>}
             </span>
           </button>
@@ -699,6 +699,11 @@ export function SpeciesSearchBar() {
                 )}
                 {item.kind === "text" && found === 0 && !loading && !peoplePending && (
                   <div className="px-3 py-2 text-sm text-zinc-500 dark:text-zinc-400">No species, taxa or assessors match</div>
+                )}
+                {/* The assessment-text row's own section, as the others have,
+                    after the lines above (which are about the sections before it). */}
+                {item.kind === "text" && (
+                  <div className="px-3 pt-2 pb-0.5 text-[11px] font-medium uppercase tracking-wide text-zinc-400 dark:text-zinc-500">Assessment text</div>
                 )}
                 {renderItem(item, i)}
               </div>
