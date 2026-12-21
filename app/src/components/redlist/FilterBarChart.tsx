@@ -33,6 +33,9 @@ interface FilterBarChartProps {
   leftMargin?: number;
   rightMargin?: number;
   labelFormatter?: (label: string) => string;
+  /** The axis label for a bar's key, where it differs from the key itself
+   *  (a category's full name for its code). */
+  tickLabel?: (key: string) => string;
   /** Fix the X axis max so bar lengths stay comparable across pages */
   xAxisMax?: number;
   /** Items to highlight with a ring/glow (e.g. search matches) */
@@ -67,6 +70,7 @@ export default function FilterBarChart({
   leftMargin = 5,
   rightMargin = 85,
   labelFormatter,
+  tickLabel,
   xAxisMax,
   highlightedItems,
   yAxisTickMaxLength,
@@ -202,16 +206,17 @@ export default function FilterBarChart({
             type="category"
             dataKey={dataKey}
             tick={tickLines ? (props) => (
-              <WrappedTick x={Number(props.x)} y={Number(props.y)} label={String(props.payload?.value ?? "")}
+              <WrappedTick x={Number(props.x)} y={Number(props.y)} label={(tickLabel ?? String)(String(props.payload?.value ?? ""))}
                 lines={tickLines} width={yAxisWidth + Math.min(0, leftMargin) - 8} />
             ) : { fontSize: 11, fill: "#a1a1aa" }}
             tickLine={false}
             axisLine={false}
             width={yAxisWidth}
             interval={0}
-            tickFormatter={yAxisTickMaxLength ? (value: string) =>
-              value.length > yAxisTickMaxLength ? value.slice(0, yAxisTickMaxLength) + "…" : value
-            : undefined}
+            tickFormatter={yAxisTickMaxLength || tickLabel ? (key: string) => {
+              const value = tickLabel ? tickLabel(key) : key;
+              return yAxisTickMaxLength && value.length > yAxisTickMaxLength ? value.slice(0, yAxisTickMaxLength) + "…" : value;
+            } : undefined}
           />
           <Tooltip
             // Held off during a drag — it otherwise sits on top of the band
