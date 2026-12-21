@@ -78,7 +78,10 @@ const SYNC = "2026-11-02T09-47-21Z";
 const shardFile = (complete: boolean, species: ShardSpeciesRow[], taxa: ShardTaxonRow[] = [], p3?: string[]): SearchShard =>
   ({ v: 1, complete, ...(p3 ? { p3 } : {}), species: encodeColumns(species as never), taxa: encodeColumns(taxa as never) });
 const files: Record<string, unknown> = {
-  "manifest.json": { v: 1, sync: SYNC, p2: { li: true, pa: false } } satisfies SearchShardManifest,
+  "manifest.json": { v: 1, sync: SYNC, p2: { li: true, pa: false, te: true } } satisfies SearchShardManifest,
+  // A family no species name starts with.
+  [`p2/${hexKey("te")}.json.br`]: shardFile(true, [row("testudo", "Testudo graeca", null, "sis-2")],
+    [{ name: "testudinidae", rp: 2, rank: "family", nodeId: "n-testudinidae", taxon: "testudinidae", common: null }]),
   [`p2/${hexKey("li")}.json.br`]: shardFile(true, [row("lion", "Panthera leo", "Lion", "sis-1")]),
   [`p2/${hexKey("pa")}.json.br`]: shardFile(false, [row("pa", "Pa x", null, "sis-9")], [], ["pan"]),
   [`p3/${hexKey("pan")}.json.br`]: shardFile(true, [row("panthera", "Panthera leo", "Lion", "sis-1")]),
@@ -117,6 +120,15 @@ describe("search (shards first, route fallback)", () => {
     expect((await client.search("zz")).results).toEqual([{ species_key: "route" }]); // no shard at all
     expect((await client.search("pax")).results).toEqual([{ species_key: "route" }]); // no p3 file
     expect((await client.search("lix")).results).toEqual([{ species_key: "route" }]); // shard, no prefix hit
+  });
+
+  it("answers a taxon alone from the shards, without asking the route", async () => {
+    const answer = await client.search("testudinidae");
+    expect(answer.results).toEqual([]);
+    expect(answer.taxa.map((t) => t.taxon)).toEqual(["testudinidae"]);
+    expect(fetched.some((u) => u.startsWith("/api/search"))).toBe(false);
+    // A query only the route could answer still goes there.
+    expect((await client.search("tex")).results).toEqual([{ species_key: "route" }]);
   });
 
   it("answers a one-character query with nothing, like the route", async () => {

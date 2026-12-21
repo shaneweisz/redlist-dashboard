@@ -62,11 +62,11 @@ export default function RedListView(props: RedListViewProps = {}) {
   // wrapping when narrower, each row starting at the same edge (not back
   // under the label); on a phone they
   // stack under the label, their text wrapping if it must. The label
-  // ("Try these filters": says they set filters, so a newcomer learns there are
+  // ("Example filters": says they set filters, so a newcomer learns there are
   // filters to set) is in Group by's type, so the page's labels read as one set.
   const examples = (
     <div data-example-chips className="flex max-sm:flex-col items-start gap-x-2 gap-y-1.5 min-w-0">
-      <span className="shrink-0 text-sm leading-[26px] text-zinc-500 dark:text-zinc-400 whitespace-nowrap">Try these filters</span>
+      <span className="shrink-0 text-sm leading-[26px] text-zinc-500 dark:text-zinc-400 whitespace-nowrap">Example filters</span>
       <div className="min-w-0 flex flex-wrap gap-1.5 text-xs [&>*]:max-w-full">
         <ExampleLink href={DD_TURTLES_HREF}>Data Deficient turtles, assessed 10+ years ago</ExampleLink>
         <ExampleLink href={CHYTRID_AMPHIBIANS_HREF}>Threatened amphibians, &ldquo;chytrid&rdquo; in assessment</ExampleLink>
