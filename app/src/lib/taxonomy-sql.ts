@@ -236,6 +236,21 @@ export function canonicalOrderColumnSql(col: string, sciNameCol?: string): strin
   return `coalesce(lower(CASE ${sciCases} ELSE ${aliasExpr} END), '')`;
 }
 
+/** The browser's twin of canonicalClassColumnSql, for one value. */
+export function canonicalClassValue(value: string | null | undefined): string {
+  const v = (value ?? "").toLowerCase();
+  return (COL_CLASS_TO_CANONICAL[v] ?? v).toLowerCase();
+}
+
+/** The browser's twin of canonicalOrderColumnSql (with its species
+ *  override), for one species. */
+export function canonicalOrderValue(value: string | null | undefined, scientificName?: string | null): string {
+  const override = COL_NULL_ORDER_SPECIES_OVERRIDE[(scientificName ?? "").toLowerCase()];
+  if (override) return override.toLowerCase();
+  const v = (value ?? "").toLowerCase();
+  return (COL_ORDER_TO_CANONICAL[v] ?? v).toLowerCase();
+}
+
 /** SQL expression for a row's genus: the lists' `genus` column, lower case. On
  *  species/ and the awaiting list it is the first word of the name. On an assessed
  *  species it is the genus of the list species it counts (Sorbus aria is filed

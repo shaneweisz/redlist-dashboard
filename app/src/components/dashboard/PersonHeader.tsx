@@ -148,19 +148,14 @@ export function PersonHeader({ person, matches, row }: { person: Person; matches
         </div>
         {cards}
         {/* Other filters on: the cards' counts are their whole work on the
-            page, not what is listed, so where the matches are takes their
+            page, not what is listed, so how many are listed takes their
             place, as it takes the view switch's on a filtered taxon (#825). */}
         {narrowed && matches && (
-          <TaxaMatches parts={matches.parts} total={matches.total} of={`of ${count.toLocaleString()} ${ROLE_VERB[role]}`}
+          <TaxaMatches total={matches.total} of={`of ${count.toLocaleString()} ${ROLE_VERB[role]}`}
             filters={<MatchFilters omitCredits className="flex" />}
             className={taxaMatchesWidth(row)} />
         )}
       </div>
-      {/* Only them: their count is on the selected card, so this says only where. */}
-      {!narrowed && !loading && matches && matches.parts.length > 0 && (
-        <TaxaMatches parts={matches.parts} total={matches.total} of={null}
-          heading={matches.parts.length > 1 ? `In ${matches.parts.length} taxa` : `All in ${matches.parts[0].name}`} />
-      )}
     </div>
   );
 }

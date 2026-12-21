@@ -99,16 +99,19 @@ export function usePanes(input: DashboardFiltersState & DashboardSpeciesState) {
   const [singleWanted, setSinglePane] = useState<"charts" | "species">("charts");
   if (panesSingle && selectedSpeciesKey != null && singleWanted !== "species") setSinglePane("species");
   const singlePane = panesSingle ? singleWanted : null;
-  /** What the species pane shows: two views of one list. In the URL
-   *  (display=scatter), so a link can open on the scatter. */
-  const speciesView: "table" | "triage" = input.filters.speciesView === "scatter" ? "triage" : "table";
+  /** What the species pane shows: three views of one list. In the URL
+   *  (display=scatter, display=tree), so a link can open on either. */
+  const speciesView: SpeciesView = input.filters.speciesView === "scatter" ? "triage" : input.filters.speciesView === "tree" ? "tree" : "table";
   const { setFilter } = input;
   const setSpeciesView = useCallback(
-    (view: "table" | "triage") => setFilter("speciesView", view === "triage" ? "scatter" : "table"),
+    (view: SpeciesView) => setFilter("speciesView", view === "triage" ? "scatter" : view),
     [setFilter]);
   // The triage is drawn in the species pane whenever it is the view chosen.
   const panesTriageVisible = panesActive && speciesView === "triage";
   return { singlePane, setSinglePane, canNarrowCharts, chartsNarrow, setChartsNarrow, listWide, chartsFoldable, chartsFolded, setChartsFolded, listFolded, setListFolded, speciesWide, setSpeciesWide, speciesView, setSpeciesView, panesTriageVisible };
 }
+
+/** The species pane's views: the table, the tree by taxon, the triage's scatter. */
+export type SpeciesView = "table" | "tree" | "triage";
 
 export type PanesHookState = ReturnType<typeof usePanes>;

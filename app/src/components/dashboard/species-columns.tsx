@@ -81,7 +81,7 @@ const DASH = <span className="text-zinc-400">—</span>;
 /** The category badge: the code, as a dense column has room for, with the
  *  full name on hover (and to a screen reader), and the criteria after it
  *  for the threatened. */
-function CategoryBadge({ s, criteria }: { s: Species; criteria: string | null | undefined }) {
+export function CategoryBadge({ s, criteria }: { s: Species; criteria: string | null | undefined }) {
   const extinct = s.category === "EX" || s.category === "EW";
   const name = CATEGORY_NAMES[s.category];
   const badge = (
