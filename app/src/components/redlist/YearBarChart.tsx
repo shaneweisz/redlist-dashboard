@@ -16,7 +16,7 @@ import { ChartTooltip, CHART_HOVER_CURSOR, CHART_TOOLTIP_WRAPPER } from "./chart
 // Plot-area insets, mirroring the margins and axis sizes set on the chart
 // below. Kept in sync by hand so the drag band can be positioned in CSS
 // without measuring the SVG.
-const CHART_MARGIN = { top: 8, right: 8, left: 4, bottom: 4 };
+const CHART_MARGIN = { top: 16, right: 8, left: 4, bottom: 4 };
 const Y_AXIS_WIDTH = 32;
 const X_AXIS_HEIGHT = 20;
 const PLOT_LEFT = CHART_MARGIN.left + Y_AXIS_WIDTH;
@@ -219,7 +219,13 @@ export default function YearBarChart({
             position: "absolute", top: PLOT_TOP, bottom: PLOT_BOTTOM,
             left: `calc(${PLOT_LEFT}px + (100% - ${insetX}px) * ${cutoffAt})`,
             borderLeft: `1px dashed ${outdatedFilter === "yes" ? OUTDATED_RED : "#a1a1aa"}`, pointerEvents: "none", zIndex: 1,
-          }} />
+          }}>
+            {/* Named in the button's words, so the two read as one; left of the
+                line unless the line is too near the axis start for it to fit */}
+            <span className={`absolute -top-3.5 ${cutoffAt < 0.3 ? "left-1" : "right-1"} whitespace-nowrap text-[10px] leading-none ${outdatedFilter === "yes" ? "text-red-500" : "text-zinc-400 dark:text-zinc-500"}`}>
+              ← 10+ yrs old
+            </span>
+          </div>
       )}
       <ResponsiveContainer width="100%" height="100%">
         <BarChart
