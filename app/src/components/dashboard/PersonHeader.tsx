@@ -5,14 +5,37 @@ import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { TaxaMatches, useTaxaMatches } from "@/components/dashboard/TaxaBreakdown";
 import { getOutdatedBarColor } from "@/components/redlist/TaxaSummary";
 import { openDashboard } from "@/lib/dashboard/go-home";
-import { initials, personSummary, ROLE_LABEL, singlePerson } from "@/lib/dashboard/person";
+import { initials, personSummary, ROLE_LABEL, singlePerson, type PersonSummary } from "@/lib/dashboard/person";
 import { dashboardHref, parseParams, SPECIES_SCOPED_RESET } from "@/lib/filter-params";
 import type { CreditAxis } from "@/lib/species-filters";
 
-/** The person the credit filters name, when they name exactly one (lib/dashboard/person). */
-export function usePerson() {
-  const { filters } = useDashboard();
-  return useMemo(() => singlePerson(filters), [filters]);
+export interface Person {
+  name: string;
+  role: CreditAxis;
+  summary: PersonSummary;
+  /** The page's species not in yet: the counts would all be 0. */
+  loading: boolean;
+}
+
+/**
+ * The person the credit filters name, when they name exactly one
+ * (lib/dashboard/person), with their work on the page; null otherwise. Not
+ * in the Awaiting view, whose species have no credits and whose header is
+ * the way back to the assessed ones. Nor for a name credited on none of the
+ * page's species, such as a partial one in a hand-written link ("Cox"),
+ * which the list matches as a substring of many people's.
+ */
+export function usePerson(): Person | null {
+  const { filters, isNewAssessments, taxaFilteredSpecies, dataAsOf, chartsLoading, speciesListFetched } = useDashboard();
+  const one = useMemo(() => (isNewAssessments ? null : singlePerson(filters)), [filters, isNewAssessments]);
+  const summary = useMemo(
+    () => (one ? personSummary(taxaFilteredSpecies, one.name, one.role, dataAsOf) : null),
+    [one, taxaFilteredSpecies, dataAsOf],
+  );
+  if (!one || !summary) return null;
+  const loading = chartsLoading || !speciesListFetched;
+  if (!loading && !summary.roles.some((r) => r.role === one.role)) return null;
+  return { ...one, summary, loading };
 }
 
 /** Their work on another credit line: the URL as it is, with the name moved. */
@@ -35,14 +58,9 @@ function openRole(name: string, from: CreditAxis, to: CreditAxis) {
  * to switch between them; and, on a page of several taxa, where their
  * species are.
  */
-export function PersonHeader({ name, role, row }: { name: string; role: CreditAxis; row: boolean }) {
-  const { taxaFilteredSpecies, dataAsOf, selectedTaxa, selectedRow, chartsLoading, speciesListFetched } = useDashboard();
-  // Until the page's species are in, every count would be 0: hold their place.
-  const loading = chartsLoading || !speciesListFetched;
-  const summary = useMemo(
-    () => personSummary(taxaFilteredSpecies, name, role, dataAsOf),
-    [taxaFilteredSpecies, name, role, dataAsOf],
-  );
+export function PersonHeader({ person, row }: { person: Person; row: boolean }) {
+  const { name, role, summary, loading } = person;
+  const { selectedTaxa, selectedRow } = useDashboard();
   const matches = useTaxaMatches();
   const count = summary.roles.find((r) => r.role === role)?.count ?? 0;
   const pct = count > 0 ? (summary.outdated / count) * 100 : null;

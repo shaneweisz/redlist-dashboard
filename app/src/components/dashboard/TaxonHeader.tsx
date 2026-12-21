@@ -51,7 +51,7 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
   // One credited person as the filter: the page is theirs (PersonHeader).
   const person = usePerson();
   if (!(onViewModeChange && selectedTaxa.size > 0 && !isScopeLayout(layoutMode))) return null;
-  if (person && selectedRow && !selectedRow.pending) return <PersonHeader name={person.name} role={person.role} row={row} />;
+  if (person && selectedRow && !selectedRow.pending) return <PersonHeader person={person} row={row} />;
   // One taxon selected but its row not reported yet (fresh load): hold
   // the header card's place with a placeholder rather than showing the
   // bare bar and swapping the card in. Gives up once the species list is
