@@ -74,13 +74,16 @@ export function isScopeLayout(mode: LayoutMode): mode is "country" | "realm" {
  * asked for preselected — by RedListView's visibleTab/roleFromLegacyTab.
  */
 export type DetailTabParam = "gbif" | "literature" | "redlist" | "wikipedia" | "cites" | "candidates" | "assessors" | "reviewers" | "col" | "eol" | "links";
-/** The tab a species opens on, and the one a URL leaves out: Taxonomy ("col"), the first (issue #770). */
-export const DEFAULT_DETAIL_TAB = "col" satisfies DetailTabParam;
+/** The tab a species opens on, and the one a URL leaves out: GBIF, the first
+ *  (issue #794: the evidence first, GBIF then Literature, before Taxonomy). */
+export const DEFAULT_DETAIL_TAB = "gbif" satisfies DetailTabParam;
 
 // WorldMap's own Map/List toggle and the list view's column sort — URL-synced
 // (distinct from sortField/sortDirection, which sort the species table) so a
 // list-view sort like "most outdated plants" is a shareable link.
 export type MapViewMode = "map" | "list";
+/** The species pane's view: the table, or the triage's scatter. */
+export type SpeciesViewParam = "table" | "scatter";
 export type MapSortKey = "name" | "species" | "outdated" | "percentOutdated";
 
 // The Outdated toggle (`outdated=yes`), kept apart from the bucketed year
@@ -683,6 +686,10 @@ export const FILTER_SCHEMA = {
     write: () => {}, // written by sortField2
   }),
   mapViewMode: choice("mapview", ["list"], "map", { role: "view" }) as Param<MapViewMode>,
+  // The species pane's Table | Scatter switch (a display choice, like
+  // mapview): in the URL so a link (the landing page's examples) can open on
+  // the scatter, and Back and Forward keep it.
+  speciesView: choice("display", ["scatter"], "table", { role: "view" }) as Param<SpeciesViewParam>,
   // Which GBIF records every count counts (all, the default, or georeferenced).
   // A measure rather than a filter, so clearing filters leaves it alone.
   gbifRecordMode: custom<GbifRecordMode>({

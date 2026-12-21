@@ -12,7 +12,7 @@
 import type { DataVersions } from "./data/data-versions";
 
 export const SITE_URL = "https://dashforlife.org";
-const TITLE = "Dash for Life: A dashboard for IUCN Red List assessments";
+const TITLE = "Dash for Life: A dashboard for IUCN Red List assessment triage";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
