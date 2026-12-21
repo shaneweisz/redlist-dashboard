@@ -21,6 +21,7 @@ import { neCountNote } from "@/lib/dashboard/values";
 import { ALL_TAXON_GROUPS } from "@/config/taxonomy-groups";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { MatchFilters, TaxaMatches, useTaxaMatches } from "@/components/dashboard/TaxaBreakdown";
+import { PersonHeader, usePerson } from "@/components/dashboard/PersonHeader";
 
 // What a vascular plant group's % in a country is counted against (placeDescribed).
 const PLACE_DESCRIBED_NOTE =
@@ -47,7 +48,10 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
   // Filters the view switch would clear, on a page of several taxa: where the
   // matches are, in the switch's place (TaxaBreakdown).
   const matches = useTaxaMatches();
+  // One credited person as the filter: the page is theirs (PersonHeader).
+  const person = usePerson();
   if (!(onViewModeChange && selectedTaxa.size > 0 && !isScopeLayout(layoutMode))) return null;
+  if (person && selectedRow && !selectedRow.pending) return <PersonHeader name={person.name} role={person.role} row={row} />;
   // One taxon selected but its row not reported yet (fresh load): hold
   // the header card's place with a placeholder rather than showing the
   // bare bar and swapping the card in. Gives up once the species list is
