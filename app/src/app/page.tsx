@@ -39,7 +39,10 @@ export default function RedListPage() {
       // not clear the ones a switch drops. Without this, a link opened in
       // place into Awaiting 1st Assessment lost its endemics=1, and Back or
       // Forward across the two views lost the filters of the entry reached.
-      setView({ mode: parsed.viewMode, fromUrl: true });
+      // An unchanged view keeps its own mark: the switch dispatches a popstate
+      // of its own, and relabelling its view as the URL's here could, batched
+      // with the switch's update, skip the reset the switch is owed.
+      setView((v) => (v.mode === parsed.viewMode ? v : { mode: parsed.viewMode, fromUrl: true }));
     };
     syncFromUrl();
     // On Back/Forward, on the next task: the dashboard's URL state
