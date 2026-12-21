@@ -74,8 +74,9 @@ export function isScopeLayout(mode: LayoutMode): mode is "country" | "realm" {
  * asked for preselected — by RedListView's visibleTab/roleFromLegacyTab.
  */
 export type DetailTabParam = "gbif" | "literature" | "redlist" | "wikipedia" | "cites" | "candidates" | "assessors" | "reviewers" | "col" | "eol" | "links";
-/** The tab a species opens on, and the one a URL leaves out: Taxonomy ("col"), the first (issue #770). */
-export const DEFAULT_DETAIL_TAB = "col" satisfies DetailTabParam;
+/** The tab a species opens on, and the one a URL leaves out: GBIF, the first
+ *  (issue #794: the evidence first, GBIF then Literature, before Taxonomy). */
+export const DEFAULT_DETAIL_TAB = "gbif" satisfies DetailTabParam;
 
 // WorldMap's own Map/List toggle and the list view's column sort — URL-synced
 // (distinct from sortField/sortDirection, which sort the species table) so a

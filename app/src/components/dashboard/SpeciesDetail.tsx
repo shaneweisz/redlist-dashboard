@@ -43,13 +43,6 @@ export function SpeciesDetail({ speciesKey, fill = false }: { speciesKey: string
       {/* Tab bar */}
       <div className="flex flex-wrap items-center border-b border-zinc-200 dark:border-zinc-700" onClick={(e) => e.stopPropagation()}>
             <button
-              className={`shrink-0 px-2 sm:px-4 py-2 text-sm font-medium whitespace-nowrap transition-colors ${activeDetailTab === "col" ? "text-zinc-900 dark:text-zinc-100 border-b-2 border-zinc-800 dark:border-zinc-200" : "text-zinc-500 dark:text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-300"}`}
-              onClick={() => setActiveDetailTab("col")}
-            >
-              {/* Its names, and how its GBIF count is made. */}
-              Taxonomy
-            </button>
-            <button
               className={`shrink-0 px-2 sm:px-4 py-2 text-sm font-medium whitespace-nowrap transition-colors ${activeDetailTab === "gbif" ? "text-zinc-900 dark:text-zinc-100 border-b-2 border-zinc-800 dark:border-zinc-200" : "text-zinc-500 dark:text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-300"}`}
               onClick={() => setActiveDetailTab("gbif")}
             >
@@ -63,6 +56,13 @@ export function SpeciesDetail({ speciesKey, fill = false }: { speciesKey: string
                 Literature
               </button>
             )}
+            <button
+              className={`shrink-0 px-2 sm:px-4 py-2 text-sm font-medium whitespace-nowrap transition-colors ${activeDetailTab === "col" ? "text-zinc-900 dark:text-zinc-100 border-b-2 border-zinc-800 dark:border-zinc-200" : "text-zinc-500 dark:text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-300"}`}
+              onClick={() => setActiveDetailTab("col")}
+            >
+              {/* Its names, and how its GBIF count is made. */}
+              Taxonomy
+            </button>
             <button
               className={`shrink-0 px-2 sm:px-4 py-2 text-sm font-medium whitespace-nowrap transition-colors ${activeDetailTab === "cites" ? "text-zinc-900 dark:text-zinc-100 border-b-2 border-zinc-800 dark:border-zinc-200" : "text-zinc-500 dark:text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-300"}`}
               onClick={() => setActiveDetailTab("cites")}

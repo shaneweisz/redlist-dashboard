@@ -4,6 +4,7 @@ All notable changes to the IUCN Red List Assessments Dashboard.
 
 ## [Unreleased]
 
+- Changed the species tabs' order to **GBIF, Literature, Taxonomy, CITES, IUCN Red List Assessments** (was Taxonomy first), and a species now opens on **GBIF**: the evidence first. A link naming a tab still opens it; a link naming none, which used to mean Taxonomy, now opens GBIF
 - Fixed a link that switches between Species Assessed and Awaiting 1st Assessment losing its filters: opened in place, a view's `endemics=1` was dropped, and Back or Forward across a switch came back without the filters of the entry reached (amphibians CR + endemics returned as all amphibians)
 - Added **example views as chips** above the landing page's search: **Data Deficient turtles and tortoises last assessed 10+ years ago, most new GBIF records first** (all six last assessed in 1996); **Madagascar's endemic flowering plants never assessed** (endemics only, so the list opens with species found only there); **threatened freshwater fishes last assessed 10+ years ago** (by realm); and **amphibians with chytrid in their assessment text, last assessed 10+ years ago**. One row on a desktop; on a phone the row scrolls sideways
 - Changed the header subtitle to "A Dashboard for IUCN Red List Assessment Triage", and the page description and citation title to "A dashboard for IUCN Red List assessment triage" (was "A dashboard for conservation of threatened species"), naming what the dashboard is for: helping assessors find and evidence species that need a first assessment or reassessment
