@@ -127,8 +127,6 @@ export function FilterCharts({ rows = false }: { rows?: boolean } = {}) {
                   const pct = total > 0 ? Math.round((outdated / total) * 100) : 0;
                   return `${outdated.toLocaleString()} · ${outdated > 0 && pct === 0 ? "<1" : pct}%`;
                 })()}
-                // Mockup switch (?yearStyle=blue) while the look is decided
-                outdatedStyle={typeof window !== "undefined" && new URLSearchParams(window.location.search).get("yearStyle") === "blue" ? "blue" : "grey"}
               />
             </div>
           ) : (

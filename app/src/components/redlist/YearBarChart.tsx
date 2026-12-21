@@ -39,8 +39,6 @@ interface YearBarChartProps {
   selectedItems: Set<string>;
   onBarClick: (data: { payload?: { code?: string } }, event: React.MouseEvent) => void;
   barColor?: string;
-  /** Fixed Y-axis max so the scale stays stable across pagination */
-  yMax?: number;
   /**
    * Shift+drag across the chart to select every year swept over, in chart
    * order. Omit to leave the chart click-only.
@@ -56,11 +54,6 @@ interface YearBarChartProps {
   cutoff?: Date;
   /** The Outdated toggle: "yes" mutes the current segments, "no" the outdated ones. */
   outdatedFilter?: "yes" | "no" | null;
-  /**
-   * How outdated assessments look: "grey" bars, or "blue" like the rest with
-   * the outdated side of the axis shaded instead.
-   */
-  outdatedStyle?: "grey" | "blue";
   /** The outdated total, shown on the cutoff's label: "3,819 · 63%". */
   outdatedSummary?: string;
   /** The sync date, for the tooltip's "N years ago". */
@@ -80,13 +73,11 @@ export default function YearBarChart({
   selectedItems,
   onBarClick,
   barColor = "#3b82f6",
-  yMax,
   onRangeSelect,
   onBarHover,
   cutoff,
   outdatedFilter,
   asOf,
-  outdatedStyle = "grey",
   outdatedSummary,
 }: YearBarChartProps) {
   // Capture the mouse event alongside recharts' synthetic state so multi-select
@@ -223,13 +214,6 @@ export default function YearBarChart({
         />
       )}
       {cutoffAt != null && (
-        <>
-          {/* The outdated side of the axis, faintly shaded, and its edge */}
-          <div style={{
-            position: "absolute", top: PLOT_TOP, bottom: PLOT_BOTTOM, left: PLOT_LEFT,
-            width: `calc((100% - ${insetX}px) * ${cutoffAt})`,
-            pointerEvents: "none",
-          }} className={outdatedStyle === "blue" ? "bg-zinc-500/10 dark:bg-zinc-400/10" : undefined} />
           <div style={{
             position: "absolute", top: PLOT_TOP, bottom: PLOT_BOTTOM,
             left: `calc(${PLOT_LEFT}px + (100% - ${insetX}px) * ${cutoffAt})`,
@@ -240,7 +224,6 @@ export default function YearBarChart({
               ← 10+ yrs{outdatedSummary && <span className="tabular-nums"> · {outdatedSummary}</span>}
             </span>
           </div>
-        </>
       )}
       <ResponsiveContainer width="100%" height="100%">
         <BarChart
@@ -272,7 +255,6 @@ export default function YearBarChart({
             width={Y_AXIS_WIDTH}
             allowDecimals={false}
             tickCount={4}
-            domain={yMax != null ? [0, yMax] : undefined}
             tickFormatter={formatTick}
           />
           <Tooltip
@@ -321,7 +303,7 @@ export default function YearBarChart({
                 return (
                   <Cell
                     key={`cell-${index}`}
-                    fill={key === "outdated" && outdatedStyle === "grey" ? OUTDATED_GREY : barColor}
+                    fill={key === "outdated" ? OUTDATED_GREY : barColor}
                     opacity={dimYear || dimSeg ? 0.3 : 1}
                   />
                 );
