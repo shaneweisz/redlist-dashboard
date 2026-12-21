@@ -17,4 +17,8 @@ export type DrilldownBarDatum = { code: string; rawCode: string; count: number; 
 export interface DashboardProps {
   viewMode?: "reassessments" | "new-assessments";
   onViewModeChange?: (mode: "reassessments" | "new-assessments", opts?: { replace?: boolean }) => void;
+  /** Whether viewMode last changed because the URL did (a page load, Back or
+   *  Forward, a link opened in place) rather than by onViewModeChange. The URL
+   *  then holds the whole state, so the view switch's filter reset is skipped. */
+  viewModeFromUrl?: boolean;
 }

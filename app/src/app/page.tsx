@@ -25,13 +25,21 @@ const RedListView = dynamic(
 );
 
 export default function RedListPage() {
-  const [viewMode, setViewMode] = useState<ViewMode>("reassessments");
+  // fromUrl: whether the view was last set from the URL (see syncFromUrl)
+  // rather than by the switch (handleViewModeChange).
+  const [view, setView] = useState<{ mode: ViewMode; fromUrl: boolean }>({ mode: "reassessments", fromUrl: false });
+  const viewMode = view.mode;
 
   // Hydrate viewMode from URL on mount + sync on popstate (back/forward)
   useEffect(() => {
     const syncFromUrl = () => {
       const parsed = parseParams(window.location.search);
-      setViewMode(parsed.viewMode);
+      // Marked as from the URL: the URL already holds every filter of the
+      // view it names, so the view-switch reset (useDashboardFilters) must
+      // not clear the ones a switch drops. Without this, a link opened in
+      // place into Awaiting 1st Assessment lost its endemics=1, and Back or
+      // Forward across the two views lost the filters of the entry reached.
+      setView({ mode: parsed.viewMode, fromUrl: true });
     };
     syncFromUrl();
     // On Back/Forward, on the next task: the dashboard's URL state
@@ -54,7 +62,7 @@ export default function RedListPage() {
   // land on the uncorrected URL and be sent forward again.
   const handleViewModeChange = (mode: ViewMode, { replace = false }: { replace?: boolean } = {}) => {
     if (viewMode === mode) return;
-    setViewMode(mode);
+    setView({ mode, fromUrl: false });
     // Preserve the current taxa/subgroup/layout selection (and any other
     // filters, and params the dashboard does not own) across the switch — only
     // the view changes. Except a triage selection: each view's triage plots
@@ -98,6 +106,7 @@ export default function RedListPage() {
           <RedListView
             viewMode={viewMode}
             onViewModeChange={handleViewModeChange}
+            viewModeFromUrl={view.fromUrl}
           />
         </SpeciesCacheProvider>
 

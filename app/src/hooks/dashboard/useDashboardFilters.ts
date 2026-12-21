@@ -27,7 +27,7 @@ import { hasNativeRange } from "@/config/described-lists";
 /** The dashboard's URL-backed filters and view, taxon selection, and the
  *  small pieces of interface state the charts keep (open menus, expanded
  *  categories, chart modes, the table's page). */
-export function useDashboardFilters({ viewMode = "reassessments", onViewModeChange }: DashboardProps = {}) {
+export function useDashboardFilters({ viewMode = "reassessments", onViewModeChange, viewModeFromUrl = false }: DashboardProps = {}) {
   const isNewAssessments = viewMode === "new-assessments";
   // The selected taxon row (name + counts), reported by TaxaSummary, for the
   // taxon header beside the wide toggle.
@@ -214,7 +214,9 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
     // sub-group, and the searched species): the hook's viewSwitchReset, which
     // is derived from Clear all's own list so the two cannot drift. One state
     // update and one URL write, where this used to call each setter in turn.
-    resetFiltersForViewSwitch();
+    // Not when the view came from the URL (a load, Back/Forward, a link opened
+    // in place): the URL is then the whole state, filters included.
+    if (!viewModeFromUrl) resetFiltersForViewSwitch();
     if (matchAfterSwitchRef.current) {
       const keys = matchAfterSwitchRef.current;
       matchAfterSwitchRef.current = null;
@@ -228,7 +230,7 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
     setExpandedThreat(new Set());
     setExpandedCriteria(new Set());
     setExpandedHabitat(new Set());
-  }, [viewMode, resetFiltersForViewSwitch, setMatch, setBreakdownFilter]);
+  }, [viewMode, viewModeFromUrl, resetFiltersForViewSwitch, setMatch, setBreakdownFilter]);
   // The other view, filtered to these match keys (the # Described panel's rows).
   const switchViewWithMatch = useCallback((mode: "reassessments" | "new-assessments", keys: Set<string>) => {
     if (!onViewModeChange) return;

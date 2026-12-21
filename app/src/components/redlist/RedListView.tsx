@@ -11,10 +11,8 @@ import { GroupBy } from "@/components/dashboard/GroupBy";
 import { SpeciesSearchBar } from "@/components/SpeciesSearchBar";
 import { useBrand } from "@/components/BrandProvider";
 
-/** One of the example views above the search, as a chip. A full page load
- *  rather than openDashboard (pushState + popstate): opened in place, the
- *  Madagascar link's endemics=1 was dropped from the URL, and the list opened
- *  with the widespread species the example is meant to skip. */
+/** One of the example views above the search, as a chip: a plain link, so
+ *  it can also be opened in a new tab or copied. */
 function ExampleLink({ href, children }: { href: string; children: React.ReactNode }) {
   return (
     <a href={href}
@@ -36,6 +34,8 @@ interface RedListViewProps {
   // Assessment toggle in the taxon header. Being that prominent, the mode is a
   // persistent choice: browsing to another taxon keeps it.
   onViewModeChange?: (mode: "reassessments" | "new-assessments", opts?: { replace?: boolean }) => void;
+  /** See DashboardProps.viewModeFromUrl. */
+  viewModeFromUrl?: boolean;
 }
 
 export default function RedListView(props: RedListViewProps = {}) {
