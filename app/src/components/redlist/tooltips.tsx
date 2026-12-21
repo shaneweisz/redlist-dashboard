@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useLayoutEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 /** Room kept between a tooltip and the window's edge, and between it and its trigger. */
@@ -13,15 +13,15 @@ const GAP = 8;
  * there's no room above, and slides sideways rather than run off an edge (the
  * charts' column sits at the window's left, its info icons near it).
  */
-export function HoverTooltip({ children, text, wide = false, anchorParent = false }: {
+export function HoverTooltip({ children, text, wide = false, anchorTo }: {
   children: React.ReactNode;
   text: React.ReactNode;
   /** A paragraph rather than a label: wider, and read left-aligned. */
   wide?: boolean;
-  /** Place it by the trigger's parent's box: for a trigger whose text runs on
-   *  past a clipped parent (a line clamp), whose own box would take in the
-   *  hidden lines. */
-  anchorParent?: boolean;
+  /** Place it by the box of the trigger's closest ancestor matching this
+   *  selector (e.g. "tr"), above or below it, so it never covers that box:
+   *  a list row's tooltip leaves the whole row in view. */
+  anchorTo?: string;
 }) {
   const [anchor, setAnchor] = useState<DOMRect | null>(null);
   const [place, setPlace] = useState<{ top: number; left: number } | null>(null);
@@ -42,8 +42,18 @@ export function HoverTooltip({ children, text, wide = false, anchorParent = fals
 
   const anchorRect = () => {
     const el = triggerRef.current;
-    return (anchorParent ? el?.parentElement : el)?.getBoundingClientRect() ?? null;
+    return ((anchorTo && el?.closest(anchorTo)) || el)?.getBoundingClientRect() ?? null;
   };
+
+  // Placed once, on hover: a scroll (the page's, or a pane's) moves the
+  // trigger away from it, so it closes, and the next hover opens it afresh.
+  // It takes no pointer events, so the wheel scrolls what is under it.
+  useEffect(() => {
+    if (!anchor) return;
+    const close = () => setAnchor(null);
+    window.addEventListener("scroll", close, true);
+    return () => window.removeEventListener("scroll", close, true);
+  }, [anchor]);
 
   return (
     <span
