@@ -519,3 +519,5 @@ export function useAssessorActions({
     saveAsPointFile,
   };
 }
+
+export type AssessorActionsState = ReturnType<typeof useAssessorActions>;

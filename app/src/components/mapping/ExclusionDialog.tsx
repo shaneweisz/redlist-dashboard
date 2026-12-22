@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { createPortal } from "react-dom";
 import { chartControlClass } from "@/components/redlist/chart-controls";
+import { useEscapeKey } from "@/hooks/useEscapeKey";
 import { EXCLUSION_REASONS } from "@/lib/mapping/georeferences";
 
 interface ExclusionDialogProps {
@@ -43,13 +44,7 @@ export default function ExclusionDialog({
   const [justification, setJustification] = useState(existingJustification ?? "");
   const [showError, setShowError] = useState(false);
 
-  useEffect(() => {
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onCancel();
-    };
-    document.addEventListener("keydown", handler);
-    return () => document.removeEventListener("keydown", handler);
-  }, [onCancel]);
+  useEscapeKey(onCancel);
 
   const confirm = () => {
     if (justification.trim() === "") {

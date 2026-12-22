@@ -1,5 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import type { RecordCell } from "@/lib/mapping/gbif-record-tiles";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { eventDateRange, type RecordCell } from "@/lib/mapping/gbif-record-tiles";
+import { geohashOf } from "@/lib/mapping/geohash";
+import { BASIS_OF_RECORD, type RecordTypeKey } from "@/lib/mapping/record-filter";
+import type { MapOverlays } from "@/hooks/mapping/useMapOverlays";
+import type { OccurrenceDataState } from "@/hooks/mapping/useOccurrenceData";
+import type { RecordCountsState } from "@/hooks/mapping/useRecordCounts";
+import type { RecordHoverState } from "@/hooks/mapping/useRecordHover";
+import type { RecordStyleState } from "@/hooks/mapping/useRecordStyle";
 import type { OccurrenceFeature } from "@/lib/mapping/occurrence-types";
 
 export interface RecordCellCardState extends RecordCell {
@@ -14,8 +21,25 @@ const DOUBLE_CLICK_MS = 300;
 /** How long the card says what came of a click once the pointer is elsewhere. */
 const LINGER_MS = 5000;
 
-/** The faint dot whose card is open, and loading its records. */
-export function useRecordCells(load: (cell: RecordCell) => Promise<OccurrenceFeature[] | null>) {
+/**
+ * The faint dots as things to click: the one whose card is open, loading its
+ * records, and what came of that.
+ */
+export function useRecordCells({ data, loaded, checkedTypes, mappedOccurrences, showGbif, recordStyle, hover, overlays }: {
+  data: OccurrenceDataState;
+  loaded: RecordCountsState;
+  checkedTypes: Record<RecordTypeKey, boolean>;
+  mappedOccurrences: OccurrenceFeature[];
+  showGbif: boolean;
+  recordStyle: RecordStyleState;
+  hover: RecordHoverState;
+  overlays: MapOverlays;
+}) {
+  const { loadCell, loadingArea } = data;
+  const { loadedForTiles, tileDates } = loaded;
+  const { styledCollectionFor } = recordStyle;
+  const { cancelHoverClear, setHoverSource, setHoveredFeature, setHoveredPanel, pinTooltip, tooltipPinnedRef } = hover;
+
   const [card, setCard] = useState<RecordCellCardState | null>(null);
   const under = useRef<RecordCell | null>(null);
   const loading = useRef(false);
@@ -42,24 +66,66 @@ export function useRecordCells(load: (cell: RecordCell) => Promise<OccurrenceFea
     show(null);
   }, [show, stopLingering]);
 
+  /** How many of a dot's records are loaded already. */
+  const loadedIn = useCallback(
+    (cell: RecordCell) => loadedForTiles.filter(([lng, lat]) => geohashOf(lng, lat, cell.geohash.length) === cell.geohash).length,
+    [loadedForTiles]
+  );
+
   const loadNow = useCallback(async (cell: RecordCell) => {
     if (loading.current) return;
     loading.current = true;
     stopLingering();
     setCard({ ...cell, state: "loading", added: [] });
-    const added = await load(cell);
+    const types = BASIS_OF_RECORD.filter((b) => checkedTypes[b.key]);
+    const added = await loadCell(cell.geohash, loadedIn(cell), {
+      basisOfRecord: types.length < BASIS_OF_RECORD.length ? types.map((b) => b.gbif).join(",") : undefined,
+      eventDate: eventDateRange(tileDates) ?? undefined,
+    });
     loading.current = false;
     setCard({ ...cell, state: !added ? "failed" : added.length === 0 ? "none" : "ready", added: added ?? [] });
     linger.current = window.setTimeout(() => {
       linger.current = 0;
       if (under.current?.geohash !== cell.geohash) show(under.current);
     }, LINGER_MS);
-  }, [load, show, stopLingering]);
+  }, [checkedTypes, loadCell, loadedIn, show, stopLingering, tileDates]);
 
   /** Load on a click, unless it turns out to be a double-click. */
   const loadOnClick = useCallback((cell: RecordCell) => {
+    if (loadingArea) return;
     pending.current = window.setTimeout(() => void loadNow(cell), DOUBLE_CLICK_MS);
-  }, [loadNow]);
+  }, [loadNow, loadingArea]);
 
-  return { card, show, dismiss, loadNow, loadOnClick, cancelLoad };
+  const drawnAdded = useMemo(() => {
+    const added = new Set(card?.added.map((o) => o.properties.gbifID));
+    if (added.size === 0 || !showGbif) return 0;
+    return styledCollectionFor(mappedOccurrences.filter((o) => added.has(o.properties.gbifID))).features.length;
+  }, [card, showGbif, mappedOccurrences, styledCollectionFor]);
+
+  // A dot for one record is that record: open it, as a click on one does.
+  useEffect(() => {
+    if (card?.total !== 1 || card.added.length !== 1 || drawnAdded !== 1 || tooltipPinnedRef.current) return;
+    cancelHoverClear();
+    setHoverSource("map");
+    setHoveredFeature(card.added[0]);
+    setHoveredPanel("main");
+    pinTooltip();
+    dismiss();
+  }, [card, drawnAdded, cancelHoverClear, setHoverSource, setHoveredFeature, setHoveredPanel, pinTooltip, tooltipPinnedRef, dismiss]);
+
+  return {
+    card,
+    /** How many of the records just loaded the filters or the legend keep off the map. */
+    hiddenAdded: (card?.added.length ?? 0) - drawnAdded,
+    /** A click with an overlay on asks it about the spot, so the dots leave it the clicks. */
+    clickable: !overlays.toggleValues.some(Boolean),
+    loadedIn,
+    show,
+    dismiss,
+    loadNow,
+    loadOnClick,
+    cancelLoad,
+  };
 }
+
+export type RecordCellsState = ReturnType<typeof useRecordCells>;

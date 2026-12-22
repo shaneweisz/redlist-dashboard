@@ -12,6 +12,7 @@ import {
   type PointFileImport,
 } from "@/lib/mapping/iucn-point-file";
 import { chartControlClass } from "@/components/redlist/chart-controls";
+import { useEscapeKey } from "@/hooks/useEscapeKey";
 
 interface PointFileDialogProps {
   /** The file loaded for this species, if one has been. */
@@ -49,6 +50,7 @@ export default function PointFileDialog({
   const [dragging, setDragging] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  useEscapeKey(onClose);
 
   const read = useCallback(
     async (file: File) => {
