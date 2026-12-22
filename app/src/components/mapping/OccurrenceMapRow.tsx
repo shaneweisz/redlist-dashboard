@@ -6,7 +6,7 @@ import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import type { MapRef, ViewStateChangeEvent, MapLayerMouseEvent, MapTouchEvent } from "react-map-gl/maplibre";
-import { InatObservation, getThumbUrl, InatPhotoWithPreview } from "@/components/InatPhotoCard";
+import { InatObservation, getThumbUrl } from "@/components/InatPhotoCard";
 import {
   buildUncertaintyRings,
   dateToColor,
@@ -24,21 +24,22 @@ import {
   isVascularPlantTaxonGroup,
 } from "@/lib/mapping/record-filter";
 import { fetchInstitutionName, knownInstitutionName } from "@/lib/mapping/grscicoll";
-import { duplicateOf } from "@/lib/mapping/georeferences";
-import {
-  summariseBackup,
-} from "@/lib/mapping/edits-backup";
-import { CATEGORY_COLORS } from "@/config/taxa";
+
+
 import {
   CHART_INPUT_CLASS,
   CHART_MENU_PANEL_CLASS,
-  ChartPager,
   chartControlClass,
 } from "@/components/redlist/chart-controls";
 import type { Feature } from "geojson";
 import ListZoomControl, { LIST_ZOOM_DEFAULT } from "@/components/mapping/ListZoomControl";
 import CompilerDialog from "@/components/mapping/CompilerDialog";
 import NearbySpeciesPanel from "@/components/mapping/NearbySpeciesPanel";
+import InatPhotoPanel from "./InatPhotoPanel";
+import PutAllBackDialog from "./PutAllBackDialog";
+import RangeMetricsPanel from "./RangeMetricsPanel";
+import RecordActions from "./RecordActions";
+import RestoreWorkDialog from "./RestoreWorkDialog";
 import {
   NEARBY_SEARCH_COLOR,
   groupNearbyFeatures,
@@ -62,7 +63,6 @@ import {
   comparePointFile,
   type PointComparison,
   loadPointFile,
-  normaliseCatalogNumber,
   POINT_FILE_COLOR,
   pointSummary,
   savePointFile,
@@ -99,11 +99,8 @@ import AllRecordsLayer, { ALL_RECORDS_COLOR, allRecordsSourceId } from "./AllRec
 import { gbifRecordTiles } from "@/lib/mapping/gbif-record-tiles";
 import { areaWithin, shownArea, type MapArea } from "@/lib/mapping/map-area";
 import {
-  b1Threshold,
-  b2Threshold,
   computeAoo,
   computeEoo,
-  formatAreaKm2,
   rangeMetricPoints as buildRangeMetricPoints,
 } from "@/lib/mapping/range-metrics";
 import {
@@ -3769,137 +3766,21 @@ export default function OccurrenceMapRow({
    * what goes into them.
    */
   const renderRangeMetrics = () => (
-    <>
-    {/* EOO and AOO, laid out the way GeoCAT lays them out — the tool
-        an assessor will be checking these numbers against. Its switch
-        comes with it: the toggle used to live in the Overlays dropdown,
-        two clicks away from the figures it governs.
-
-        The badge is the threshold the area reaches, not a category.
-        Criterion B also requires at least two of (a) severe
-        fragmentation or few locations, (b) continuing decline, (c)
-        extreme fluctuations, and none of those come from points on a
-        map — so where GeoCAT shows a green LC, this shows nothing. */}
-    {!loadingOccurrences && (
-      <div className="text-[11px] text-zinc-700 dark:text-zinc-200">
-        <button
-          onClick={() => {
-            setShowRangeMetrics((v) => !v);
-            // Switching them off is the end of using them, so the menu folds
-            // back to its button rather than sitting open over the map.
-            if (showRangeMetrics) setToolsOpen(false);
-          }}
-          className={`flex items-center gap-1.5 w-full px-1.5 py-1 rounded-md text-[11px] leading-[14px] transition-colors ${
-            showRangeMetrics
-              ? "bg-blue-600 text-white"
-              : "text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-700"
-          }`}
-          title={
-            "Extent of occurrence (minimum convex polygon) and area of occupancy, computed from the record layers currently switched on \u2014 GeoCAT's method, so the two can be compared directly."
-          }
-        >
-          <svg className="w-3 h-3 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M3 7l7-4 4 2 7-3v15l-7 3-4-2-7 3V7z" />
-            <path strokeLinecap="round" strokeLinejoin="round" d="M10 3v15M14 5v15" />
-          </svg>
-          {showRangeMetrics ? "Hide EOO/AOO" : "Compute EOO/AOO"}
-        </button>
-        {rangeMetrics && (
-          <div className="mt-2 space-y-2">
-            {([
-              {
-                label: "Extent of Occurrence",
-                areaKm2: rangeMetrics.eoo.areaKm2,
-                threshold: b1Threshold(rangeMetrics.eoo.areaKm2),
-                criterion: "B1",
-              },
-              {
-                label: "Area of Occupancy",
-                areaKm2: rangeMetrics.aoo.areaKm2,
-                threshold: b2Threshold(rangeMetrics.aoo.areaKm2),
-                criterion: "B2",
-              },
-            ] as const).map((metric) => (
-              <div key={metric.label} className="flex items-start gap-2">
-                <div className="flex-1 min-w-0">
-                  <div className="text-zinc-500 dark:text-zinc-400">{metric.label}</div>
-                  <div
-                    className="font-semibold tabular-nums"
-                    title={`${metric.areaKm2.toLocaleString(undefined, { maximumFractionDigits: 3 })} km\u00b2`}
-                  >
-                    {formatAreaKm2(metric.areaKm2)}
-                  </div>
-                </div>
-                {metric.threshold && (
-                  <span
-                    className="shrink-0 w-7 h-7 rounded-full grid place-items-center text-[10px] font-bold text-white"
-                    style={{ background: CATEGORY_COLORS[metric.threshold] }}
-                    title={`Meets criterion ${metric.criterion}'s area threshold for ${metric.threshold}. On its own that is not a listing.`}
-                  >
-                    {metric.threshold}
-                  </span>
-                )}
-              </div>
-            ))}
-            <div className="text-[10px] text-zinc-400 leading-snug">
-              AOO based on user defined cell width ({aooCellKm} km),{" "}
-              <button
-                onClick={() => setAooCellOpen((v) => !v)}
-                className="underline text-amber-600 dark:text-amber-500 hover:text-amber-700"
-              >
-                change
-              </button>
-              {aooCellOpen && (
-                <span className="flex items-center gap-1 pt-1">
-                  <input
-                    type="number"
-                    min={0.1}
-                    step={0.5}
-                    value={aooCellKm}
-                    onChange={(e) => {
-                      const next = Number(e.target.value);
-                      if (Number.isFinite(next) && next > 0) setAooCellKm(next);
-                    }}
-                    className={`w-14 tabular-nums ${CHART_INPUT_CLASS}`}
-                  />
-                  <span>km</span>
-                  {aooCellKm !== 2 && (
-                    <button
-                      onClick={() => setAooCellKm(2)}
-                      className="underline hover:text-zinc-600 dark:hover:text-zinc-300"
-                      title="2 km is the Red List standard \u2014 the only width comparable with a published assessment"
-                    >
-                      reset to 2 km
-                    </button>
-                  )}
-                </span>
-              )}
-            </div>
-            <div className="text-[10px] text-zinc-400 leading-snug">
-              {rangeMetrics.aoo.cellCount.toLocaleString()} cells ·{" "}
-              {rangeMetrics.eoo.pointCount.toLocaleString()} records
-              {rangeMetricPoints.fromPointFile > 0 && (
-                <span style={{ color: POINT_FILE_COLOR }}>
-                  {" "}· {rangeMetricPoints.fromPointFile.toLocaleString()} imported
-                </span>
-              )}
-              {rangeMetrics.ownCount > 0 && (
-                <span className="text-violet-600 dark:text-violet-400">
-                  {" "}· {rangeMetrics.ownCount.toLocaleString()} yours
-                </span>
-              )}
-              {!isFullSample && <span className="text-amber-600 dark:text-amber-400"> · partial sample{showAllRecords && allRecordsTiles ? ", without the cyan dots" : ""}</span>}
-            </div>
-          </div>
-        )}
-        {showRangeMetrics && !rangeMetrics && (
-          <div className="mt-1.5 text-[10px] text-zinc-400">
-            No records on the map to measure.
-          </div>
-        )}
-      </div>
-    )}
-    </>
+    <RangeMetricsPanel
+      loadingOccurrences={loadingOccurrences}
+      showRangeMetrics={showRangeMetrics}
+      setShowRangeMetrics={setShowRangeMetrics}
+      setToolsOpen={setToolsOpen}
+      rangeMetrics={rangeMetrics}
+      rangeMetricPoints={rangeMetricPoints}
+      aooCellKm={aooCellKm}
+      setAooCellKm={setAooCellKm}
+      aooCellOpen={aooCellOpen}
+      setAooCellOpen={setAooCellOpen}
+      isFullSample={isFullSample}
+      showAllRecords={showAllRecords}
+      allRecordsTiles={allRecordsTiles}
+    />
   );
 
   const pointFileByGbifId = useMemo(() => {
@@ -4186,193 +4067,26 @@ export default function OccurrenceMapRow({
   const renderRecordActions = (
     gbifID: number,
     opts: { showOnMap?: boolean; showInTable?: boolean } = {}
-  ) => {
-    const record = occurrencesByGbifId.get(gbifID);
-    const excluded = !!exclusions[gbifID];
-    // Keyed off the record's own coordinates rather than the clicked feature's:
-    // MapLibre hands back geometry that has been through its tile encoding, and
-    // the rounding no longer lands on the key the grouping was built with.
-    const mine = georeferences[gbifID];
-    const position = mine
-      ? [mine.decimalLongitude, mine.decimalLatitude]
-      : record?.geometry?.coordinates;
-    const key = position ? positionKey(position) : null;
-    const stacked = (key && coLocatedByPosition.get(key)) || [];
-    const others = stacked.filter((o) => o.properties.gbifID !== gbifID);
-    /**
-     * The other records carrying this collector's number.
-     *
-     * The same gathering split between herbaria is the commonest duplicate
-     * there is, and the sheets rarely agree on anything else: the institutions
-     * differ by definition, the collector's name is written five ways, and
-     * only some of them were ever georeferenced. The number on the label is
-     * what they do agree on.
-     *
-     * Records already set aside for a reason of their own are left out — that
-     * reason is someone's judgement, and this shouldn't overwrite it.
-     */
-    const recordNo = normaliseCatalogNumber(record?.properties.recordNumber);
-    const sameNumber = recordNo
-      ? occurrences.filter((o) => {
-          const id = o.properties.gbifID;
-          if (id === gbifID) return false;
-          if (normaliseCatalogNumber(o.properties.recordNumber) !== recordNo) return false;
-          const exclusion = exclusions[id];
-          return !exclusion || duplicateOf(exclusion) != null;
-        })
-      : [];
-    const close = () => closeTooltip();
-    return (
-      <>
-        {/* Only from a row's menu: on the map panel you are already looking
-            at the point this would take you to. */}
-        {opts.showOnMap && record && (
-          <button
-            onClick={() => {
-              setRowMenu(null);
-              showRecordOnMap(record);
-            }}
-            title={
-              position
-                ? "Open this record's panel on the map, widening the view to reach it if it's off the edge"
-                : "GBIF gave this record no coordinates, so there is nowhere on the map to show it"
-            }
-            disabled={!position}
-            className="flex w-full items-center gap-1.5 px-1 py-1 rounded hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-40 disabled:hover:bg-transparent"
-          >
-            <svg className="w-3 h-3 shrink-0 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M9 20l-5.5 2V6L9 4m0 16l6-2m-6 2V4m6 14l5.5 2V4L15 6m0 12V6m0 0L9 4" />
-            </svg>
-            Show on map
-          </button>
-        )}
-                {/* Only on a record that is already a duplicate of another:
-                    this is how the group changes its mind about which sheet is
-                    the one to keep. */}
-                {duplicateOf(exclusions[gbifID]) != null && (
-                  <button
-                    onClick={() => {
-                      setRowMenu(null);
-                      keepRecord(gbifID);
-                    }}
-                    title="Count this record instead, and set the others in its group aside as duplicates of it"
-                    className="flex w-full items-start gap-1.5 px-1 py-1 rounded text-left hover:bg-zinc-100 dark:hover:bg-zinc-800"
-                  >
-                    <svg className="w-3 h-3 mt-0.5 shrink-0 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M12 3l2.4 5.3 5.6.6-4.2 3.9 1.2 5.7L12 15.6 6.99 18.5l1.2-5.7L4 8.9l5.6-.6z" />
-                    </svg>
-                    Make this the record kept
-                  </button>
-                )}
-                {/* The mirror of the row menu's "Show on map": the panel says
-                    where a record is, the table says everything else about it.
-                    Not offered from a row's own menu, where you are already on
-                    the row it would scroll to. */}
-                {/* What else has been assessed around this record. On the
-                    record's own panel because that is what a click opens, and
-                    a click is the gesture for "tell me about this one" — the
-                    right-click answers about the ground, which is a different
-                    question and was the wrong home for this. */}
-                {record && position && (
-                  <button
-                    onClick={() => {
-                      setRowMenu(null);
-                      close();
-                      openNearbySearch({
-                        // The record's own coordinates, so the radius is
-                        // centred on the collection locality itself.
-                        lng: position[0],
-                        lat: position[1],
-                        recordName: String(record.properties.species || "this record"),
-                      });
-                    }}
-                    title="Threatened species (CR, EN, VU) with GBIF records around this one, and the threats their assessments cite"
-                    className="flex w-full items-center gap-1.5 px-1 py-1 rounded text-left hover:bg-zinc-100 dark:hover:bg-zinc-800"
-                  >
-                    <svg className="w-3 h-3 shrink-0 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                      <circle cx="12" cy="12" r="3" />
-                      <circle cx="12" cy="12" r="9" strokeDasharray="3 3" />
-                    </svg>
-                    Find nearby threatened species
-                  </button>
-                )}
-                {opts.showInTable && fullscreen && (
-                  <button
-                    onClick={() => showRecordInTable(gbifID)}
-                    title="Scroll the table to this record and pick it out"
-                    className="flex w-full items-center gap-1.5 px-1 py-1 rounded hover:bg-zinc-100 dark:hover:bg-zinc-800"
-                  >
-                    <svg className="w-3 h-3 shrink-0 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                      <rect x="3" y="4" width="18" height="16" rx="1.5" />
-                      <path strokeLinecap="round" d="M3 9h18M9 9v11" />
-                    </svg>
-                    Show in table
-                  </button>
-                )}
-                <button
-                  onClick={() => {
-                    window.open(`https://www.gbif.org/occurrence/${gbifID}`, "_blank", "noopener,noreferrer");
-                    close();
-                  }}
-                  className="flex w-full items-center gap-1.5 px-1 py-1 rounded hover:bg-zinc-100 dark:hover:bg-zinc-800"
-                >
-                  <svg className="w-3 h-3 shrink-0 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M14 3h7v7M10 14L21 3M21 14v7h-7M3 10V3h7" />
-                  </svg>
-                  Open on GBIF
-                </button>
-                <button
-                  onClick={() => {
-                    if (excluded) includeAgain([gbifID]);
-                    else setPendingExclusion([gbifID]);
-                    close();
-                  }}
-                  className="flex w-full items-center gap-1.5 px-1 py-1 rounded hover:bg-zinc-100 dark:hover:bg-zinc-800"
-                >
-                  <svg className="w-3 h-3 shrink-0 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d={excluded ? "M5 13l4 4L19 7" : "M6 18L18 6M6 6l12 12"} />
-                  </svg>
-                  {excluded ? "Put this record back" : "Exclude this record"}
-                </button>
-                {/* Not offered on a record that is already a duplicate: its
-                    menu has "Make this the record kept", which says the same
-                    thing about the group it belongs to, and two ways to say it
-                    on one menu only invited the question of how they differed. */}
-                {others.length > 0 && duplicateOf(exclusions[gbifID]) == null && (
-                  <button
-                    onClick={() => {
-                      keepRecord(gbifID, others.map((o) => o.properties.gbifID));
-                      close();
-                    }}
-                    title="Everything else at this exact position is struck out as a duplicate of this one, with the reason recorded and undoable"
-                    className="flex w-full items-start gap-1.5 px-1 py-1 rounded text-left hover:bg-zinc-100 dark:hover:bg-zinc-800"
-                  >
-                    <svg className="w-3 h-3 mt-0.5 shrink-0 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                      <rect x="9" y="9" width="12" height="12" rx="2" />
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M5 15V5a2 2 0 012-2h10" />
-                    </svg>
-                    Keep this one of {stacked.length} at this point, mark the rest as duplicates
-                  </button>
-                )}
-                {sameNumber.length > 0 && duplicateOf(exclusions[gbifID]) == null && (
-                  <button
-                    onClick={() => {
-                      keepRecord(gbifID, sameNumber.map((o) => o.properties.gbifID));
-                      close();
-                    }}
-                    title={`Every other loaded record carrying record no. ${record?.properties.recordNumber} is struck out as a duplicate of this one, with the reason recorded and undoable`}
-                    className="flex w-full items-start gap-1.5 px-1 py-1 rounded text-left hover:bg-zinc-100 dark:hover:bg-zinc-800"
-                  >
-                    <svg className="w-3 h-3 mt-0.5 shrink-0 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M4 7h16M4 12h16M4 17h10" />
-                    </svg>
-                    Keep this one of {sameNumber.length + 1} with record no.{" "}
-                    {record?.properties.recordNumber}, mark the rest as duplicates
-                  </button>
-                )}
-      </>
-    );
-  };
+  ) => (
+    <RecordActions
+      gbifID={gbifID}
+      opts={opts}
+      occurrences={occurrences}
+      occurrencesByGbifId={occurrencesByGbifId}
+      coLocatedByPosition={coLocatedByPosition}
+      exclusions={exclusions}
+      georeferences={georeferences}
+      fullscreen={fullscreen}
+      closeTooltip={closeTooltip}
+      setRowMenu={setRowMenu}
+      showRecordOnMap={showRecordOnMap}
+      showRecordInTable={showRecordInTable}
+      keepRecord={keepRecord}
+      includeAgain={includeAgain}
+      setPendingExclusion={setPendingExclusion}
+      openNearbySearch={openNearbySearch}
+    />
+  );
 
   const renderClickInfo = (panelId: string) => <MapOverlayCallout overlays={overlays} panelId={panelId} />;
 
@@ -5483,105 +5197,20 @@ export default function OccurrenceMapRow({
                 and nothing else, and the photo grid plays the same
                 hover-to-highlight role the list does there. */}
             {!fullscreen && (!breakdown || breakdown.iNaturalist > 0) && (
-            <div className={`order-2 shrink-0 flex flex-col gap-2 sm:order-none ${photosAsRail ? "sm:w-9" : "sm:w-44"}`}>
-              {/* The rail: the panel's name up its side, opening the grid. */}
-              {photosAsRail && (inatPhotos.length > 0 || loadingInatPhotos || inatPhotosFailed) && (
-                <button
-                  type="button"
-                  data-inat-rail
-                  aria-expanded={false}
-                  title="Show iNaturalist photos"
-                  onClick={() => setPhotosOpen(true)}
-                  className="flex-1 flex sm:flex-col items-center gap-2 px-2 py-2 bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-800 hover:text-zinc-800 dark:hover:text-zinc-100"
-                >
-                  <svg className="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
-                    <rect x="3" y="5" width="18" height="14" rx="2" strokeLinecap="round" strokeLinejoin="round" />
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M3 16l5-5 4 4 3-3 6 6" />
-                  </svg>
-                  <span className="text-[11px] font-medium whitespace-nowrap sm:[writing-mode:vertical-rl] sm:rotate-180">
-                    iNaturalist photos{inatTotalCount > 0 ? ` · ${inatTotalCount.toLocaleString()}` : ""}
-                  </span>
-                </button>
-              )}
-              {/* iNat photo grid — only shown when photos exist or loading */}
-              {!photosAsRail && (inatPhotos.length > 0 || loadingInatPhotos || inatPhotosFailed) && (
-                <div className="flex flex-col bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800 overflow-hidden relative z-10">
-                  {/* Header */}
-                  <div className="relative px-2 py-1.5 text-xs sm:text-[10px] font-medium text-zinc-500 dark:text-zinc-400 text-center border-b border-zinc-100 dark:border-zinc-800">
-                    iNaturalist Observations
-                    {photosRail && (
-                      <button
-                        type="button"
-                        aria-label="Hide iNaturalist photos"
-                        title="Hide iNaturalist photos"
-                        onClick={() => setPhotosOpen(false)}
-                        className="absolute right-0.5 top-1/2 -translate-y-1/2 p-1 rounded hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-800 dark:hover:text-zinc-100"
-                      >
-                        <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
-                        </svg>
-                      </button>
-                    )}
-                  </div>
-                  {inatPhotos.length > 0 ? (
-                    <>
-                      {/* Photos — 5-col x 2-row grid on mobile (full-width column there),
-                          2-col x 5-row once the sidebar narrows to w-44 at sm+ */}
-                      <div className={`grid grid-cols-5 sm:grid-cols-2 gap-1 p-1.5 ${loadingInatPhotos ? "opacity-50" : ""}`}>
-                        {inatPhotos.slice(0, inatPageSize).map((obs, idx) => (
-                          <div key={`${inatPage}-${idx}`} className="aspect-square">
-                            <InatPhotoWithPreview
-                              obs={obs}
-                              idx={idx}
-                              onHover={() => setHoveredObs(obs)}
-                              onLeave={() => setHoveredObs(null)}
-                            />
-                          </div>
-                        ))}
-                      </div>
-                      {/* Pagination */}
-                      {inatTotalCount > inatPageSize && (
-                        <div className="flex items-center justify-center px-1.5 py-1 border-t border-zinc-100 dark:border-zinc-800">
-                          <ChartPager
-                            label={`${inatPage + 1}/${Math.ceil(inatTotalCount / inatPageSize)}`}
-                            canPrev={inatPage > 0 && !loadingInatPhotos}
-                            canNext={(inatPage + 1) * inatPageSize < inatTotalCount && !loadingInatPhotos}
-                            onPrev={() => {
-                              const newPage = inatPage - 1;
-                              setInatPage(newPage);
-                              fetchInatPhotos(newPage, inatPageSize);
-                            }}
-                            onNext={() => {
-                              const newPage = inatPage + 1;
-                              setInatPage(newPage);
-                              fetchInatPhotos(newPage, inatPageSize);
-                            }}
-                          />
-                        </div>
-                      )}
-                    </>
-                  ) : inatPhotosFailed && !loadingInatPhotos ? (
-                    <div className="flex flex-col items-center gap-1.5 px-2 py-4 text-center text-xs sm:text-[10px] text-zinc-500 dark:text-zinc-400">
-                      <span>Couldn&apos;t load iNaturalist observations.</span>
-                      <button
-                        type="button"
-                        className="text-blue-600 dark:text-blue-400 hover:underline"
-                        onClick={() => fetchInatPhotos(inatPage, inatPageSize)}
-                      >
-                        Try again
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="flex items-center justify-center py-6">
-                      <svg className="w-4 h-4 animate-spin text-zinc-400" fill="none" viewBox="0 0 24 24">
-                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
-                      </svg>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
+            <InatPhotoPanel
+              photosRail={photosRail}
+              photosAsRail={photosAsRail}
+              setPhotosOpen={setPhotosOpen}
+              inatPhotos={inatPhotos}
+              inatTotalCount={inatTotalCount}
+              inatPage={inatPage}
+              setInatPage={setInatPage}
+              inatPageSize={inatPageSize}
+              loadingInatPhotos={loadingInatPhotos}
+              inatPhotosFailed={inatPhotosFailed}
+              fetchInatPhotos={fetchInatPhotos}
+              setHoveredObs={setHoveredObs}
+            />
             )}
 
             {/* Map(s) — takes remaining width, stretches to match left column */}
@@ -5892,99 +5521,28 @@ export default function OccurrenceMapRow({
             {/* A restore replaces what's here, so it says what it holds and what
                 it would replace before it does. Undoable either way — but a
                 dialog is cheaper than finding the undo button afterwards. */}
-            {pendingRestore && createPortal(
-              <div
-                className="fixed inset-0 z-[10001] flex items-center justify-center p-4 bg-black/40"
-                onClick={() => setPendingRestore(null)}
-              >
-                <div
-                  className="w-full max-w-md rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 shadow-xl"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <div className="px-4 py-3 border-b border-zinc-200 dark:border-zinc-700">
-                    <h2 className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
-                      Put back the work saved on {pendingRestore.savedAt.slice(0, 10)}?
-                    </h2>
-                  </div>
-                  <div className="px-4 py-3 text-xs text-zinc-600 dark:text-zinc-300 space-y-1.5">
-                    <p>
-                      The file holds {summariseBackup(pendingRestore)}.
-                    </p>
-                    <p>
-                      {editCount === 0
-                        ? "There is nothing here to replace."
-                        : `It replaces what this browser holds for ${scientificName ?? "this species"} — ${editCount} record${
-                            editCount === 1 ? "" : "s"
-                          } edited. Undo puts that back.`}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2 px-4 py-3 border-t border-zinc-200 dark:border-zinc-700">
-                    <button
-                      onClick={() => setPendingRestore(null)}
-                      className={`ml-auto ${chartControlClass(false, "")}`}
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      onClick={() => applyRestore(pendingRestore)}
-                      className="text-[11px] leading-[14px] px-2 py-0.5 rounded-md border border-zinc-800 bg-zinc-800 text-white hover:bg-zinc-700 dark:bg-zinc-200 dark:text-zinc-900 dark:border-zinc-200 dark:hover:bg-zinc-300 font-medium transition-colors"
-                    >
-                      Restore
-                    </button>
-                  </div>
-                </div>
-              </div>,
-              document.body
+            {pendingRestore && (
+              <RestoreWorkDialog
+                backup={pendingRestore}
+                editCount={editCount}
+                scientificName={scientificName}
+                onRestore={applyRestore}
+                onCancel={() => setPendingRestore(null)}
+              />
             )}
             {/* Asked in a dialog rather than in the footer, because this undoes
                 every judgement on the list at once and one of them may have
                 taken a paragraph of reasoning to arrive at. Undo brings them
                 back, but only for as long as this session lasts. */}
-            {confirmPutAllBack && createPortal(
-              <div
-                className="fixed inset-0 z-[10001] flex items-center justify-center p-4 bg-black/40"
-                onClick={() => setConfirmPutAllBack(false)}
-              >
-                <div
-                  className="w-full max-w-md rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 shadow-xl"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <div className="px-4 py-3 border-b border-zinc-200 dark:border-zinc-700">
-                    <h2 className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
-                      Put all {excludedOccurrences.length.toLocaleString()} record
-                      {excludedOccurrences.length === 1 ? "" : "s"} back?
-                    </h2>
-                  </div>
-                  <div className="px-4 py-3 text-xs text-zinc-600 dark:text-zinc-300 space-y-1.5">
-                    <p>
-                      Every record you&apos;ve set aside is counted again, and the reasons you gave
-                      go with them — including the ones that record which of a stack of duplicates
-                      you kept.
-                    </p>
-                    <p className="text-zinc-400">
-                      Undo will bring them back for as long as this tab stays open.
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2 px-4 py-3 border-t border-zinc-200 dark:border-zinc-700">
-                    <button
-                      onClick={() => setConfirmPutAllBack(false)}
-                      className={`ml-auto ${chartControlClass(false, "")}`}
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      onClick={() => {
-                        setConfirmPutAllBack(false);
-                        putAllBack();
-                      }}
-                      className="text-[11px] leading-[14px] px-2 py-0.5 rounded-md border border-zinc-800 bg-zinc-800 text-white hover:bg-zinc-700 dark:bg-zinc-200 dark:text-zinc-900 dark:border-zinc-200 dark:hover:bg-zinc-300 font-medium transition-colors"
-                    >
-                      Put all back
-                    </button>
-                  </div>
-                </div>
-              </div>,
-              document.body
+            {confirmPutAllBack && (
+              <PutAllBackDialog
+                count={excludedOccurrences.length}
+                onConfirm={() => {
+                  setConfirmPutAllBack(false);
+                  putAllBack();
+                }}
+                onCancel={() => setConfirmPutAllBack(false)}
+              />
             )}
             {/* The record menu for a right-clicked row, drawn at the pointer.
                 Kept out of the table so it can carry the same buttons the map
