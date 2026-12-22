@@ -8,8 +8,8 @@ vi.mock("@/lib/gbif-live-keys", () => ({ liveGbifKeys: vi.fn(async (k: string) =
 vi.mock("@/lib/gbif-fetch", () => ({ gbifJson: vi.fn() }));
 
 import { GET } from "../route";
-import { occurrenceTaxa } from "@/lib/data/occurrence-taxa";
 import { gbifJson } from "@/lib/gbif-fetch";
+import { liveGbifKeys } from "@/lib/gbif-live-keys";
 
 type Rec = { key: number; basisOfRecord: string; decimalLatitude: number; decimalLongitude: number; issues: string[] };
 let records: Rec[] = [];
@@ -36,7 +36,7 @@ beforeEach(() => {
 async function page(qs: string) {
   const res = await GET(new NextRequest(`http://localhost/api/occurrences?speciesKey=K&includeIssues=true&${qs}`));
   const body = await res.json();
-  return { ids: body.features.map((f: { properties: { gbifID: number } }) => f.properties.gbifID) as number[], totals: body.metadata.totals };
+  return { cache: res.headers.get("Cache-Control"), ids: body.features.map((f: { properties: { gbifID: number } }) => f.properties.gbifID) as number[], totals: body.metadata.totals };
 }
 const range = (from: number, n: number) => Array.from({ length: n }, (_, i) => from + i);
 
@@ -72,45 +72,18 @@ describe("/api/occurrences order", () => {
     expect(searches()).toHaveLength(4);
   });
 
-  /** The species' count at the last sync, which decides how the first page is asked for. */
-  const synced = (syncedCount: number) =>
-    vi.mocked(occurrenceTaxa).mockResolvedValueOnce({ counted: [{ key: "K", relation: "is", speciesKey: "K" }], context: [], syncedCount });
-
-  it("asks once for a species small enough to load whole", async () => {
-    records = [...make(5, 1, "PRESERVED_SPECIMEN"), ...make(4, 1000, "HUMAN_OBSERVATION")];
-    synced(9);
-    const { ids, totals } = await page("limit=300");
-    expect(ids).toHaveLength(9);
-    expect(totals.mapped).toBe(9);
-    // The records and the flagged count, plus the missing count the page didn't ask for.
-    expect(searches()).toHaveLength(3);
-    expect(searches().some((q) => q.has("basisOfRecord"))).toBe(false);
-  });
-
-  it("still puts human observations first when a small species has outgrown its synced count", async () => {
-    records = [...make(200, 1, "PRESERVED_SPECIMEN"), ...make(250, 1000, "HUMAN_OBSERVATION")];
-    synced(290);
-    expect((await page("limit=300")).ids).toEqual([...range(1000, 250), ...range(1, 50)]);
-  });
-
-  it("only counts the other types for a species with many records", async () => {
-    records = [...make(3000, 10000, "PRESERVED_SPECIMEN"), ...make(400, 1000, "HUMAN_OBSERVATION")];
-    synced(3400);
-    const { ids, totals } = await page("limit=300");
-    expect(ids).toEqual(range(1000, 300));
-    expect(totals.mapped).toBe(3400);
-    expect(searches().filter((q) => q.get("limit") !== "0")).toHaveLength(1);
-  });
-
-  it("fetches the other types after all where that guess is wrong", async () => {
-    records = [...make(3500, 10000, "PRESERVED_SPECIMEN"), ...make(20, 1000, "HUMAN_OBSERVATION")];
-    synced(3520);
-    expect((await page("limit=300")).ids).toEqual([...range(1000, 20), ...range(10000, 280)]);
-  });
-
   it("leaves one record type asked for by name alone", async () => {
     records = [...make(5, 1, "PRESERVED_SPECIMEN"), ...make(5, 1000, "HUMAN_OBSERVATION")];
     expect((await page("limit=200&basisOfRecord=PRESERVED_SPECIMEN")).ids).toEqual(range(1, 5));
     expect(searches().every((q) => q.getAll("basisOfRecord").join() === "PRESERVED_SPECIMEN")).toBe(true);
+  });
+});
+
+describe("/api/occurrences caching", () => {
+  it("keeps an answer for an hour, but one made with fallback ids for five minutes", async () => {
+    records = make(5, 1000, "HUMAN_OBSERVATION");
+    expect((await page("limit=300")).cache).toContain("s-maxage=3600");
+    vi.mocked(liveGbifKeys).mockImplementationOnce(async (k, _release, onFallback) => { onFallback?.(); return [k]; });
+    expect((await page("limit=300")).cache).toContain("s-maxage=300,");
   });
 });

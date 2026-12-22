@@ -120,8 +120,12 @@ function liveMatch(u: Usage): Promise<string | null> {
   });
 }
 
-/** The ids to ask GBIF's live API with for `key` (one of our CoL ids): ours, and the live release's where it differs. */
-export async function liveGbifKeys(key: string, ourRelease: string = COL_RELEASE.key): Promise<string[]> {
+/**
+ * The ids to ask GBIF's live API with for `key` (one of our CoL ids): ours, and
+ * the live release's where it differs. `onFallback` is called when a lookup
+ * failed and our id alone is the answer, so a route can cache it for less long.
+ */
+export async function liveGbifKeys(key: string, ourRelease: string = COL_RELEASE.key, onFallback?: () => void): Promise<string[]> {
   try {
     const live = await gbifRelease();
     if (!live || live === ourRelease) return [key];
@@ -133,6 +137,7 @@ export async function liveGbifKeys(key: string, ourRelease: string = COL_RELEASE
     // Our own id is still a right answer whenever the two releases file the
     // species alike, which is nearly always; logged so the rest can be traced.
     console.error(`liveGbifKeys: falling back to ${key} alone:`, error);
+    onFallback?.();
     return [key];
   }
 }

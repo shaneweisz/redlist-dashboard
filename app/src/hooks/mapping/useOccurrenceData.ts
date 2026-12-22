@@ -8,7 +8,7 @@ import {
   type OccurrenceTaxa,
   type RecordSetTotals,
 } from "@/lib/mapping/occurrence-types";
-import { classifyOccurrence, GBIF_BASIS_OF_RECORD, type RecordTypeKey } from "@/lib/mapping/record-filter";
+import { classifyOccurrence, GBIF_BASIS_OF_RECORD, isMapped, type RecordTypeKey } from "@/lib/mapping/record-filter";
 
 // How many records the first sample of each record set asks for. More of one
 // record type, or of everything, comes from the "load more" controls.
@@ -258,12 +258,13 @@ export function useOccurrenceData(
   // Load another batch of just one basis-of-record category (e.g. "load 200 more
   // Preserved specimen records"), independent of the overall sample-size selector —
   // that reloads everything and is dominated by whichever category is most numerous.
-  // Offsets by how many of this category are already loaded, and de-dupes the merge
+  // Offsets by how many mapped records of this category are already loaded (the
+  // route pages only those), and de-dupes the merge
   // by gbifID since the untargeted main fetch and this filtered one aren't guaranteed
   // to line up by offset alone.
   const loadMoreForCategory = useCallback((key: RecordTypeKey) => {
     setLoadingMoreCategory(key);
-    const alreadyLoaded = occurrences.filter((o) => classifyOccurrence(o) === key).length;
+    const alreadyLoaded = occurrences.filter((o) => isMapped(o) && classifyOccurrence(o) === key).length;
     fetchOccurrences({
       speciesKey,
       basisOfRecord: GBIF_BASIS_OF_RECORD[key],

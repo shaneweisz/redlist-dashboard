@@ -98,8 +98,6 @@ export type RecordSetTotals = Record<CoordinateStatus, number>;
 export interface OccurrenceTaxa {
   counted: CountedTaxon[];
   context: ContextTaxon[];
-  /** Records with coordinates at the last sync: a hint of how many to expect, not a count to show. */
-  syncedCount?: number;
 }
 
 /**

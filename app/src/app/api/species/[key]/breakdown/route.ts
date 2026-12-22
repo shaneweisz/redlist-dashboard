@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { CACHE_1H } from "@/lib/cache-headers";
+import { CACHE_1H, CACHE_5M } from "@/lib/cache-headers";
 import { GBIF_CHECKLIST_KEY } from "@/lib/gbif";
 import { gbifJson } from "@/lib/gbif-fetch";
 import { setKeys } from "@/lib/gbif-live-keys";
@@ -109,7 +109,8 @@ export async function GET(
     // Every CoL taxon the count claims (occurrence-taxa.ts), as the ids GBIF's
     // live index files their records under (gbif-live-keys.ts): the same
     // records the occurrence map loads.
-    const gbifKeys = await countedGbifKeys(speciesKey);
+    let fellBack = false;
+    const gbifKeys = await countedGbifKeys(speciesKey, () => { fellBack = true; });
     // Build base params using occurrence/search with limit=0 to get counts
     // This supports hasCoordinate and hasGeospatialIssue unlike /count endpoint
     const buildParams = (extraParams: Record<string, string> = {}) => {
@@ -238,6 +239,9 @@ export async function GET(
       inatTotalCount: inatCount,
       total: totalCount,
     };
+
+    // Counts asked for by the fallback ids may be short: not kept for the hour.
+    if (fellBack) return NextResponse.json(breakdown, { headers: CACHE_5M });
 
     // Cache the result
     cache[cacheKey] = { data: breakdown, timestamp: Date.now() };

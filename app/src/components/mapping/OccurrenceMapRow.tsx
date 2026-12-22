@@ -619,8 +619,8 @@ export default function OccurrenceMapRow({
   const nearbyShown = nearbyShownGroup[Math.min(nearbyShownIndex, nearbyShownGroup.length - 1)] ?? null;
   /** Whether the legend's nearby-species list is rolled up. */
   const [nearbyLegendOpen, setNearbyLegendOpen] = useState(true);
-  /** The legend opened or rolled up by hand; null until then (see legendOpen). */
-  const [legendChoice, setLegendChoice] = useState<boolean | null>(null);
+  /** Whether the legend is showing, or rolled up to its title. Set as each species' records land. */
+  const [legendOpen, setLegendOpen] = useState(false);
   /**
    * The search whose ring is being dragged, and whether the pointer is over one.
    *
@@ -1362,12 +1362,17 @@ export default function OccurrenceMapRow({
   /** One name and nothing beside it: every dot a circle, and no legend rows. */
   const showTaxonGroups = taxonGroupList.length > 1 || hasContext;
   /**
-   * Whether the legend is showing, or rolled up to its title. It starts rolled
-   * up only where the records come under several names, each with a marker and
-   * a row of its own: that legend is tall enough to cover the map. With one
+   * The legend starts rolled up only where it lists several names, drawn or on
+   * offer as context: that legend is tall enough to cover the map. With one
    * marker it is a line or two, and saves nothing rolled up.
+   *
+   * Decided once per load, so not when showTaxonGroups changes: a second name
+   * arriving with "load more" would close a legend being read.
    */
-  const legendOpen = legendChoice ?? !showTaxonGroups;
+  useEffect(() => {
+    if (!loadingOccurrences) setLegendOpen(!showTaxonGroups);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loadingOccurrences]);
   const shapeByGroup = useMemo(() => new Map(taxonGroupList.map((g) => [g.key, g.shape])), [taxonGroupList]);
   const otherTaxonGroups = useMemo(() => taxonGroupList.filter((g) => g.other), [taxonGroupList]);
   /** Show or hide names together: all shown if any were hidden, else all hidden. */
@@ -5269,7 +5274,7 @@ export default function OccurrenceMapRow({
           coastal range is where the records are — and every other panel on
           this map already rolls up from its own heading. */}
       <button
-        onClick={() => setLegendChoice(!legendOpen)}
+        onClick={() => setLegendOpen((v) => !v)}
         title={legendOpen ? "Roll the legend up" : "Show the legend"}
         aria-expanded={legendOpen}
         className="flex shrink-0 items-center gap-1 px-2 pb-0.5 text-[9px] uppercase tracking-wide text-zinc-400 hover:text-zinc-600 dark:text-zinc-500 dark:hover:text-zinc-300"
