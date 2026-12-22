@@ -14,16 +14,16 @@ export default function PinMarkers({
   renamingPin,
   setRenamingPin,
   setPinnedPlaces,
-  layers,
+  toggles,
 }: {
   previewPlace: Place | null;
   pinnedPlaces: PinnedPlace[];
   renamingPin: string | null;
   setRenamingPin: Dispatch<SetStateAction<string | null>>;
   setPinnedPlaces: (update: (prev: PinnedPlace[]) => PinnedPlace[], label: string) => void;
-  layers: LayerTogglesState;
+  toggles: LayerTogglesState;
 }) {
-  const { showPins } = layers;
+  const { showPins } = toggles;
   return (
     <>
       {/* Where the search landed. Pinned rather than just flown to:

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useCallback } from "react";
+import type { TaxonGroup } from "@/lib/mapping/occurrence-taxa-groups";
 
 /**
  * Which layers the map draws, and how: every on/off switch in the legend and
@@ -36,6 +37,18 @@ export function useLayerToggles({
   const [allRecordsFailed, setAllRecordsFailed] = useState<string | null>(null);
   /** Name groups switched off in the legend: the map only, like a neighbour's layer. */
   const [hiddenTaxonGroups, setHiddenTaxonGroups] = useState<Set<string>>(() => new Set());
+  /** Show or hide names together: all shown if any were hidden, else all hidden. */
+  const toggleTaxonGroups = useCallback((groups: TaxonGroup[]) => {
+    setHiddenTaxonGroups((prev) => {
+      const next = new Set(prev);
+      const anyShown = groups.some((g) => !prev.has(g.key));
+      for (const g of groups) {
+        if (anyShown) next.add(g.key);
+        else next.delete(g.key);
+      }
+      return next;
+    });
+  }, []);
   /**
    * The rest of the CoL species a part-of name is filed under, off by default:
    * it can be thousands of times the species' own records, and isn't counted.
@@ -85,6 +98,7 @@ export function useLayerToggles({
     setAllRecordsFailed,
     hiddenTaxonGroups,
     setHiddenTaxonGroups,
+    toggleTaxonGroups,
     showContext,
     setShowContext,
     hideContext,

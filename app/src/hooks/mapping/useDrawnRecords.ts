@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo } from "react";
+import { useMemo } from "react";
 import { hasPosition } from "@/lib/mapping/occurrence-style";
 import { type OccurrenceFeature } from "@/lib/mapping/occurrence-types";
 import {
@@ -8,10 +8,9 @@ import {
   groupKeyOf,
   isClaimed,
   contextGroups,
-  type TaxonGroup,
 } from "@/lib/mapping/occurrence-taxa-groups";
 import { uncertaintyCircle, type Georeference } from "@/lib/mapping/georeferences";
-import type { Dispatch, SetStateAction } from "react";
+import { groupByPosition } from "@/lib/mapping/record-fields";
 import type { OccurrenceTaxa } from "@/lib/mapping/occurrence-types";
 import type { Exclusion } from "@/lib/mapping/georeferences";
 
@@ -27,7 +26,6 @@ export function useDrawnRecords({
   showExcludedOnMap,
   occurrences,
   countedTaxa,
-  setHiddenTaxonGroups,
   contextOccurrences,
   hiddenContextGroups,
   georeferences,
@@ -37,7 +35,6 @@ export function useDrawnRecords({
   showExcludedOnMap: boolean;
   occurrences: OccurrenceFeature[];
   countedTaxa: OccurrenceTaxa | null;
-  setHiddenTaxonGroups: Dispatch<SetStateAction<Set<string>>>;
   contextOccurrences: OccurrenceFeature[] | null;
   hiddenContextGroups: Set<string>;
   georeferences: Record<number, Georeference>;
@@ -91,19 +88,6 @@ export function useDrawnRecords({
   const shapeByGroup = useMemo(() => new Map(taxonGroupList.map((g) => [g.key, g.shape])), [taxonGroupList]);
 
   const otherTaxonGroups = useMemo(() => taxonGroupList.filter((g) => g.other), [taxonGroupList]);
-
-  /** Show or hide names together: all shown if any were hidden, else all hidden. */
-  const toggleTaxonGroups = useCallback((groups: TaxonGroup[]) => {
-    setHiddenTaxonGroups((prev) => {
-      const next = new Set(prev);
-      const anyShown = groups.some((g) => !prev.has(g.key));
-      for (const g of groups) {
-        if (anyShown) next.add(g.key);
-        else next.delete(g.key);
-      }
-      return next;
-    });
-  }, [setHiddenTaxonGroups]);
 
   const drawnByGroup = useMemo(() => {
     const counts = new Map<string, number>();
@@ -160,7 +144,7 @@ export function useDrawnRecords({
   );
 
   // Records the filters have removed, for the list's Excluded column.
-  const excludedIds = useMemo(() => {
+  const filteredOutIds = useMemo(() => {
     const kept = new Set(filteredOccurrences.map((o) => o.properties.gbifID));
     return new Set(occurrences.filter((o) => !kept.has(o.properties.gbifID)).map((o) => o.properties.gbifID));
   }, [occurrences, filteredOccurrences]);
@@ -199,8 +183,15 @@ export function useDrawnRecords({
     [visibleGeoreferences]
   );
 
+  /** Records by where they are drawn: several at one spot share a popup that pages through them. */
+  const coLocatedByPosition = useMemo(
+    () => groupByPosition(includedOccurrences, georeferences),
+    [includedOccurrences, georeferences]
+  );
+
   return {
     includedOccurrences,
+    coLocatedByPosition,
     mappedOccurrences,
     mappedPositionedCount,
     taxonGroupList,
@@ -208,14 +199,13 @@ export function useDrawnRecords({
     showTaxonGroups,
     shapeByGroup,
     otherTaxonGroups,
-    toggleTaxonGroups,
     drawnByGroup,
     contextShown,
     contextGroupList,
     restOfName,
     contextGeoJson,
     struckOutCount,
-    excludedIds,
+    filteredOutIds,
     georeferencedFilteredCount,
     visibleGeoreferences,
     georeferenceCirclesGeoJson,

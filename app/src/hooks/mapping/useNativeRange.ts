@@ -92,7 +92,7 @@ export function useNativeRange({
   // Which native-country list actually backs the filter right now, per the
   // selected source. Only "wcvp" when this species has a real WCVP match —
   // there's nothing to fall back to silently, since the source picker itself
-  // (below) is only ever shown once nativeCountriesWcvp is known to be non-empty.
+  // is only ever shown once nativeCountriesWcvp is known to be non-empty.
   const effectiveNativeCountries = nativeRangeSource === "wcvp" ? (nativeCountriesWcvp ?? undefined) : nativeCountriesRedList;
   /** The name of the source the native-range check is currently running on. */
   const nativeRangeSourceLabel = nativeRangeSource === "wcvp" ? "POWO" : "IUCN";

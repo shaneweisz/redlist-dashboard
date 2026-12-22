@@ -49,7 +49,7 @@ export function useRecordStyle({
 
   // The records as the circle and shape layers draw them, each carrying its own
   // colours and sizes. Which record is hovered is deliberately not in here: it
-  // is a paint expression on the layers (hoverAware, below), so pointing at a
+  // is a paint expression on the layers (hoverAware, in RecordLayers), so pointing at a
   // record restyles one feature instead of rebuilding and re-uploading them all.
   const buildStyledFeatureCollection = useCallback(
     (panelOccurrences: OccurrenceFeature[]): GeoJSON.FeatureCollection =>

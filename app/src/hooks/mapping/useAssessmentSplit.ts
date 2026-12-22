@@ -8,7 +8,6 @@ import {
   sliderDateBounds,
   splitAtDate,
 } from "@/lib/mapping/assessment-split";
-import type { RecordTypeBreakdown } from "@/hooks/mapping/useRecordBreakdown";
 
 /**
  * The records on either side of a date: split view's two halves, the slider's
@@ -25,7 +24,6 @@ export function useAssessmentSplit({
   previousAssessments,
   filteredOccurrences,
   rangePolygons,
-  breakdown,
 }: {
   dateFilterableOccurrences: OccurrenceFeature[];
   splitDate: string;
@@ -36,7 +34,6 @@ export function useAssessmentSplit({
   previousAssessments: { year: string; date: string | null; category?: string; criteria?: string | null; }[] | undefined;
   filteredOccurrences: OccurrenceFeature[];
   rangePolygons: GeoJSON.Feature[] | null;
-  breakdown: RecordTypeBreakdown | null;
 }) {
   // Full date span of what's currently loaded and passing every filter except the
   // date-range filter itself — shared as the track bounds for both the split-view
@@ -75,23 +72,6 @@ export function useAssessmentSplit({
     [rangePolygons, filteredOccurrences, splitDate, preAssessmentOccs, postAssessmentOccs]
   );
 
-  // Filter definitions — plain GBIF basis-of-record terminology (iNaturalist is just
-  // part of "Human observation" here; it gets its own dedicated panel below anyway)
-  const pillDefs = useMemo(() => {
-    if (!breakdown) return [];
-    return [
-      { key: "humanObservation" as const, label: "Human observation (e.g. iNaturalist, eBird)", count: breakdown.humanObservation },
-      { key: "machineObservation" as const, label: "Machine observation (e.g. camera traps)", count: breakdown.machineObservation },
-      { key: "observation" as const, label: "Observation", count: breakdown.observation },
-      { key: "preservedSpecimen" as const, label: "Preserved specimen (e.g. herbaria, museums)", count: breakdown.preservedSpecimen },
-      { key: "fossilSpecimen" as const, label: "Fossil specimen", count: breakdown.fossilSpecimen },
-      { key: "livingSpecimen" as const, label: "Living specimen (e.g. zoos, botanical gardens)", count: breakdown.livingSpecimen },
-      { key: "materialSample" as const, label: "Material sample (e.g. eDNA)", count: breakdown.materialSample },
-      { key: "materialCitation" as const, label: "Material citation (literature records)", count: breakdown.materialCitation },
-      { key: "occurrence" as const, label: "Occurrence", count: breakdown.occurrence },
-    ];
-  }, [breakdown]);
-
   return {
     sliderMinDate,
     sliderMaxDate,
@@ -99,7 +79,6 @@ export function useAssessmentSplit({
     preAssessmentOccs,
     postAssessmentOccs,
     rangeCoverageStats,
-    pillDefs,
   };
 }
 

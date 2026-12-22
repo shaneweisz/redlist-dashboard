@@ -19,7 +19,7 @@ export default function GeoreferenceMarkers({
   georeferenceCirclesGeoJson,
   handleMarkerHover,
   handleHoverRow,
-  layers,
+  toggles,
   actions,
   hover,
 }: {
@@ -28,11 +28,11 @@ export default function GeoreferenceMarkers({
   georeferenceCirclesGeoJson: GeoJSON.FeatureCollection;
   handleMarkerHover: (gbifID: number) => void;
   handleHoverRow: (feature: OccurrenceFeature | null) => void;
-  layers: LayerTogglesState;
+  toggles: LayerTogglesState;
   actions: AssessorActionsState;
   hover: RecordHoverState;
 }) {
-  const { drawMyGeoreferences } = layers;
+  const { drawMyGeoreferences } = toggles;
   const { handleGeoreferenceDragged } = actions;
   const { hoveredFeature, pinTooltip } = hover;
   return (

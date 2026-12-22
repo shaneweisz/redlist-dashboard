@@ -9,7 +9,7 @@ import { beginRadiusDrag } from "@/lib/mapping/radius-drag";
 import MapOverlayLegend from "../overlays/MapOverlayLegend";
 import { allRecordsSourceId } from "../AllRecordsLayer";
 import { shownArea } from "@/lib/mapping/map-area";
-import { MapOverlayLayers, MapPlaceSearch } from "./lazy";
+import { MapOverlayCallout, MapOverlayLayers, MapPlaceSearch } from "./lazy";
 import { registerShapeImages } from "./shapes";
 import EditHistoryPanel from "./EditHistoryPanel";
 import MeasureNote from "./MeasureNote";
@@ -19,8 +19,8 @@ import PointFilePopup from "./PointFilePopup";
 import MeasureLayers from "./MeasureLayers";
 import RangeMetricLayers from "./RangeMetricLayers";
 import PinMarkers from "./PinMarkers";
-import NearbyRecordPanel from "./NearbyRecordPanel";
-import RecordPanel from "./RecordPanel";
+import NearbyRecordPopup from "./NearbyRecordPopup";
+import RecordPopup from "./RecordPopup";
 import GeoreferenceMarkers from "./GeoreferenceMarkers";
 import NearbyLayers from "./NearbyLayers";
 import PointFileMarkers from "./PointFileMarkers";
@@ -70,7 +70,6 @@ export default function MapPanel({
   mounted,
   mapRef,
   handleMapLoad,
-  renderClickInfo,
   setListTab,
   recordFields,
   recordMarks,
@@ -80,28 +79,28 @@ export default function MapPanel({
   canViewRangeMap,
   sisTaxonId,
   taxonGroup,
-  renderRecordLayers,
+  renderLegend,
   label,
   historyOpen,
   setHistoryOpen,
   fitMapToBbox,
-  style,
+  recordStyle,
   hover,
   view,
   data,
-  counts,
+  loaded,
   drawn,
-  layers,
+  toggles,
   overlays,
   pointer,
   tools,
-  nearbyMap,
+  nearbyOnMap,
   nearby,
   metrics,
   nativeRange,
   pointFileState,
   places,
-  shown,
+  hovered,
   actions,
   edits,
   inat,
@@ -118,7 +117,6 @@ export default function MapPanel({
   mounted: boolean;
   mapRef: RefObject<MapRef | null>;
   handleMapLoad: () => void;
-  renderClickInfo: (panelId: string) => React.JSX.Element;
   setListTab: Dispatch<SetStateAction<string>>;
   recordFields: RecordFieldsOf;
   recordMarks: (feature: OccurrenceFeature) => string | null;
@@ -128,34 +126,34 @@ export default function MapPanel({
   canViewRangeMap: boolean;
   sisTaxonId: number | null | undefined;
   taxonGroup: string | undefined;
-  renderRecordLayers: (label: string | null) => React.JSX.Element;
+  renderLegend: (label: string | null) => React.JSX.Element;
   label: string | null;
   historyOpen: boolean;
   setHistoryOpen: Dispatch<SetStateAction<boolean>>;
   fitMapToBbox: (target: [number, number, number, number]) => boolean;
-  style: RecordStyleState;
+  recordStyle: RecordStyleState;
   hover: RecordHoverState;
   view: MapViewState;
   data: OccurrenceDataState;
-  counts: RecordCountsState;
+  loaded: RecordCountsState;
   drawn: DrawnRecordsState;
-  layers: LayerTogglesState;
+  toggles: LayerTogglesState;
   overlays: MapOverlays;
   pointer: MapPointerState;
   tools: MapToolsState;
-  nearbyMap: NearbyOnMapState;
+  nearbyOnMap: NearbyOnMapState;
   nearby: NearbySearchesState;
   metrics: RangeMetricsState;
   nativeRange: NativeRangeState;
   pointFileState: PointFileState;
   places: PlacesState;
-  shown: HoveredRecordState;
+  hovered: HoveredRecordState;
   actions: AssessorActionsState;
   edits: AssessorEditsState;
   inat: InatPhotosState;
   rangeMap: RangeMapLayersState;
 }) {
-  const { styledCollectionFor, uncertaintyNoteText, uncertaintyRingsFor } = style;
+  const { styledCollectionFor, uncertaintyNoteText, uncertaintyRingsFor } = recordStyle;
   const { hoveredFeature } = hover;
   const {
     splitView,
@@ -176,7 +174,7 @@ export default function MapPanel({
     occurrencesError,
     retryOccurrences,
   } = data;
-  const { isFullSample, georeferencedTotal, georeferencedLoadedCount, allRecordsTiles, viewLoaded } = counts;
+  const { isFullSample, georeferencedTotal, georeferencedLoadedCount, allRecordsTiles, viewLoaded } = loaded;
   const {
     georeferencedFilteredCount,
     contextShown,
@@ -184,7 +182,7 @@ export default function MapPanel({
     visibleGeoreferences,
     georeferenceCirclesGeoJson,
   } = drawn;
-  const { showAllRecords, setAllRecordsFailed } = layers;
+  const { showAllRecords, setAllRecordsFailed } = toggles;
   const {
     handleMapClick,
     handleMapContextMenu,
@@ -218,7 +216,7 @@ export default function MapPanel({
     nearbyShownIndex,
     setNearbyShownIndex,
     setNearbyShownGroup,
-  } = nearbyMap;
+  } = nearbyOnMap;
   const { nearbyActive, setNearbyRadius } = nearby;
   const {
     myLocation,
@@ -240,8 +238,9 @@ export default function MapPanel({
     hoveredPosition,
     tooltipPanel,
     hoveredGroup,
+    shownRecord,
     hoveredPointFileRow,
-  } = shown;
+  } = hovered;
   const {
     georeferences,
     notes: assessorNotes,
@@ -469,7 +468,7 @@ export default function MapPanel({
             <ScaleControl position="bottom-right" />
             {/* Inside the map, because it positions itself against a shape
                 the map has projected. */}
-            {renderClickInfo(panelId)}
+            <MapOverlayCallout overlays={overlays} panelId={panelId} />
             <MapToolsControl
               panelId={panelId}
               splitView={splitView}
@@ -480,7 +479,7 @@ export default function MapPanel({
               uncertaintyNoteText={uncertaintyNoteText}
               isFullSample={isFullSample}
               allRecordsTiles={allRecordsTiles}
-              layers={layers}
+              toggles={toggles}
               data={data}
               metrics={metrics}
             />
@@ -497,12 +496,12 @@ export default function MapPanel({
               contextShown={contextShown}
               contextGeoJson={contextGeoJson}
               nativeRange={nativeRange}
-              layers={layers}
+              toggles={toggles}
             />
             <PointFileMarkers
               openPointFileRow={openPointFileRow}
               panelId={panelId}
-              layers={layers}
+              toggles={toggles}
               pointFileState={pointFileState}
               nearby={nearby}
             />
@@ -518,17 +517,18 @@ export default function MapPanel({
               georeferenceCirclesGeoJson={georeferenceCirclesGeoJson}
               handleMarkerHover={handleMarkerHover}
               handleHoverRow={handleHoverRow}
-              layers={layers}
+              toggles={toggles}
               actions={actions}
               hover={hover}
             />
-            <RecordPanel
+            <RecordPopup
               splitView={splitView}
               panelId={panelId}
               splitDate={splitDate}
               hoveredPosition={hoveredPosition}
               tooltipPanel={tooltipPanel}
               hoveredGroup={hoveredGroup}
+              shownRecord={shownRecord}
               georeferences={georeferences}
               fullscreen={fullscreen}
               recordFields={recordFields}
@@ -540,7 +540,7 @@ export default function MapPanel({
               inat={inat}
               actions={actions}
             />
-            <NearbyRecordPanel
+            <NearbyRecordPopup
               nearbyShown={nearbyShown}
               nearbyShownGroup={nearbyShownGroup}
               nearbyShownIndex={nearbyShownIndex}
@@ -554,7 +554,7 @@ export default function MapPanel({
               renamingPin={renamingPin}
               setRenamingPin={setRenamingPin}
               setPinnedPlaces={setPinnedPlaces}
-              layers={layers}
+              toggles={toggles}
             />
             <RangeMetricLayers
               panelId={panelId}
@@ -604,7 +604,7 @@ export default function MapPanel({
             were unreachable, there being nothing to scroll. Each panel keeps
             its own size (`shrink-0`); it's the column that scrolls. */}
         <div className="absolute bottom-2 left-2 z-[1000] flex flex-col items-start gap-1.5 max-w-[90%] max-h-[calc(100%-1rem)] overflow-y-auto overscroll-contain [&>*]:shrink-0">
-        {!loadingOccurrences && mounted && renderRecordLayers(label)}
+        {!loadingOccurrences && mounted && renderLegend(label)}
         <MeasureNote
           measure={measure}
           setMeasure={setMeasure}

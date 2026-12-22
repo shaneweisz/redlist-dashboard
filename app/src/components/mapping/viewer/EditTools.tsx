@@ -1,7 +1,7 @@
 "use client";
 
 import { POINT_FILE_COLOR } from "@/lib/mapping/iucn-point-file";
-import type { Dispatch, RefObject, SetStateAction } from "react";
+import { useRef, type Dispatch, type SetStateAction } from "react";
 import type { HistoryLine } from "@/lib/mapping/edit-history";
 import type { PointFileImport } from "@/lib/mapping/iucn-point-file";
 import type { AssessorActionsState } from "@/hooks/mapping/useAssessorActions";
@@ -32,7 +32,6 @@ export default function EditTools({
   hasWorkToSave,
   savableSummary,
   lastSavedAt,
-  restoreInputRef,
   readRestoreFile,
 }: {
   undoEdit: () => void;
@@ -51,9 +50,9 @@ export default function EditTools({
   hasWorkToSave: boolean;
   savableSummary: string;
   lastSavedAt: string | null;
-  restoreInputRef: RefObject<HTMLInputElement | null>;
   readRestoreFile: (file: File) => Promise<void>;
 }) {
+  const restoreInputRef = useRef<HTMLInputElement | null>(null);
   return (
     <>
       {/* Undo, redo, and what they'd act on. The count opens the history: the

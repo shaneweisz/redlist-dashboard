@@ -17,7 +17,7 @@ import {
 } from "@/lib/mapping/iucn-point-file";
 import { useAssessorEdits } from "@/hooks/mapping/useAssessorEdits";
 import { useAssessorActions } from "@/hooks/mapping/useAssessorActions";
-import { useLegendResize, useListEdgeResize, useSplitDivider } from "@/hooks/mapping/usePaneResize";
+import { useLegendResize, useListEdgeResize, usePaneDivider } from "@/hooks/mapping/usePaneResize";
 import { useMapFit } from "@/hooks/mapping/useMapFit";
 import { usePointFile } from "@/hooks/mapping/usePointFile";
 import { useMe } from "@/components/MeProvider";
@@ -42,7 +42,6 @@ import {
   type Georeference,
 } from "@/lib/mapping/georeferences";
 import {
-  MapOverlayCallout,
 } from "./viewer/lazy";
 import { useLayerToggles } from "@/hooks/mapping/useLayerToggles";
 import { useRangeMapLayers } from "@/hooks/mapping/useRangeMapLayers";
@@ -69,10 +68,6 @@ import MapArea from "./viewer/MapArea";
 import ViewerDialogs from "./viewer/ViewerDialogs";
 // Fixed page size for iNat photo grid (2 columns x 5 rows)
 const INAT_PAGE_SIZE = 10;
-
-// The occurrence record shape is shared with the list view (which renders the
-// same records as table rows, including the Darwin Core fields a map dot has
-// nowhere to show), so it lives there.
 
 interface OccurrenceMapRowProps {
   speciesKey: string;
@@ -170,12 +165,11 @@ function OccurrenceViewer({
 }: OccurrenceMapRowProps) {
   /** The map the viewer steers: the only one, or in split view the first of the two. */
   const mapRef = useRef<MapRef>(null);
-  const inatPageSize = INAT_PAGE_SIZE;
   const [photosOpen, setPhotosOpen] = useState(false);
   const photosAsRail = photosRail && !photosOpen;
-  const { breakdown, loadingBreakdown } = useRecordBreakdown(speciesKey, countryCode);
+  const { breakdown, loadingBreakdown, pillDefs } = useRecordBreakdown(speciesKey, countryCode);
   const inat = useInatPhotos(speciesKey, countryCode, {
-    pageSize: inatPageSize,
+    pageSize: INAT_PAGE_SIZE,
     // GBIF's own count of them, until a page of photos says how many there are.
     fallbackTotal: breakdown ? breakdown.inatTotalCount || breakdown.iNaturalist || 0 : 0,
   });
@@ -215,14 +209,12 @@ function OccurrenceViewer({
    */
   const overlays = useMapOverlays({ defaultEffortGroup: effortGroupFor(taxonGroup), resetKey: speciesKey });
 
-  /** Whether the Overlays panel is rolled up to its header. */
+  /** Whether the Overlays menu is open. */
   const [overlaysOpen, setOverlaysOpen] = useState(false);
   const overlaysRef = useRef<HTMLDivElement>(null);
   /** Whether the row above the map saying what's loaded is showing. */
   const [countsOpen, setCountsOpen] = useState(true);
   const tools = useMapTools();
-  const {
-  } = tools;
   /**
    * Which list is under the map: GBIF's records, or the imported file's rows.
    *
@@ -275,8 +267,6 @@ function OccurrenceViewer({
     history: editHistory,
   } = edits;
   const places = usePlaces({ commitEdits, pinnedPlaces, mapRef });
-  const {
-  } = places;
   const nearby = useNearbySearches(showNearbyTab);
   const {
     nearbySearches,
@@ -291,12 +281,12 @@ function OccurrenceViewer({
     toggleNearbyPicked,
     nearbyParam,
   } = nearby;
-  const nearbyMap = useNearbyOnMap({ nearbyActiveId, nearbyActive });
+  const nearbyOnMap = useNearbyOnMap({ nearbyActiveId, nearbyActive });
   const {
     nearbyLegendOpen,
     setNearbyLegendOpen,
     draggingRadiusRef,
-  } = nearbyMap;
+  } = nearbyOnMap;
   /** Whether the legend is showing, or rolled up to its title. Set as each species' records land. */
   const [legendOpen, setLegendOpen] = useState(false);
 
@@ -342,12 +332,12 @@ function OccurrenceViewer({
     });
   }, [scientificName, category, dashboardTaxonToken, dashboardSpeciesKey, nearbyParam]);
 
-  const layers = useLayerToggles({ fullscreen });
+  const toggles = useLayerToggles({ fullscreen });
   const {
     colorByDate,
     showGbif,
     hiddenTaxonGroups,
-    setHiddenTaxonGroups,
+    toggleTaxonGroups,
     showContext,
     hideContext,
     hiddenContextGroups,
@@ -355,7 +345,7 @@ function OccurrenceViewer({
     showExcludedOnMap,
     drawMyGeoreferences,
     drawPointFile,
-  } = layers;
+  } = toggles;
   // Range maps and AOH are both restricted for now — hide their toggles
   // unless the signed-in user is an admin. The real enforcement is
   // server-side (the /range-map and /aoh API routes themselves 403); this is
@@ -400,13 +390,6 @@ function OccurrenceViewer({
     cancelHoverClear,
     closeTooltip,
   } = hover;
-  // Touch-only device detection (no hover tooltips on touch-only devices)
-  // Check for coarse pointer (phone/tablet) rather than maxTouchPoints which is true on Mac trackpads
-  const [isTouchDevice, setIsTouchDevice] = useState(false);
-  useEffect(() => {
-    setIsTouchDevice(window.matchMedia("(pointer: coarse)").matches && !window.matchMedia("(pointer: fine)").matches);
-  }, []);
-
   /** Whether the list of edits made so far is open. */
   const [historyOpen, setHistoryOpen] = useState(false);
 
@@ -448,9 +431,10 @@ function OccurrenceViewer({
     filteredOccurrences,
   } = recordFilters;
 
-  const drawn = useDrawnRecords({ filteredOccurrences, exclusions, showExcludedOnMap, occurrences, countedTaxa, setHiddenTaxonGroups, contextOccurrences, hiddenContextGroups, georeferences });
+  const drawn = useDrawnRecords({ filteredOccurrences, exclusions, showExcludedOnMap, occurrences, countedTaxa, contextOccurrences, hiddenContextGroups, georeferences });
   const {
     includedOccurrences,
+    coLocatedByPosition,
     mappedOccurrences,
     mappedPositionedCount,
     taxonGroupList,
@@ -458,7 +442,6 @@ function OccurrenceViewer({
     showTaxonGroups,
     shapeByGroup,
     otherTaxonGroups,
-    toggleTaxonGroups,
     drawnByGroup,
     contextShown,
     contextGroupList,
@@ -480,20 +463,19 @@ function OccurrenceViewer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loadingOccurrences]);
 
-  const split = useAssessmentSplit({ dateFilterableOccurrences, splitDate, assessmentDate, assessmentYear, category, criteria, previousAssessments, filteredOccurrences, rangePolygons, breakdown });
+  const split = useAssessmentSplit({ dateFilterableOccurrences, splitDate, assessmentDate, assessmentYear, category, criteria, previousAssessments, filteredOccurrences, rangePolygons });
   const {
     postAssessmentOccs,
   } = split;
 
-  const style = useRecordStyle({ filteredOccurrences, colorByDate, assessmentDate, assessmentYear, exclusions, showTaxonGroups, hiddenTaxonGroups, shapeByGroup, showGbif, mappedOccurrences });
+  const recordStyle = useRecordStyle({ filteredOccurrences, colorByDate, assessmentDate, assessmentYear, exclusions, showTaxonGroups, hiddenTaxonGroups, shapeByGroup, showGbif, mappedOccurrences });
   const {
     minDateNum,
     maxDateNum,
     minDateLabel,
     maxDateLabel,
-  } = style;
+  } = recordStyle;
 
-  // FitBounds helper using map ref
   const { fitMapToBbox, fitLoadedMap } = useMapFit({ mapRef, bbox, splitView, fullscreen, nearbyActive, draggingRadiusRef });
   const handleMapLoad = useCallback(() => {
     const map = mapRef.current?.getMap();
@@ -509,8 +491,8 @@ function OccurrenceViewer({
     () => new Map([...contextShown, ...occurrences].map((o) => [o.properties.gbifID, o])),
     [occurrences, contextShown]
   );
-  // Read by the click handler, which is declared above this and so can't take
-  // the map itself as a dependency.
+  // The pointer's handlers read these two through refs, so a load of records
+  // does not give the map new handlers.
   occurrencesByGbifIdRef.current = occurrencesByGbifId;
 
   const pointFileState = usePointFile({ speciesKey, occurrences, occurrencesByGbifId, georeferences, onImported: showImportedPoints, setGeorefMessage });
@@ -521,24 +503,21 @@ function OccurrenceViewer({
     pointFileComparison,
     pointFileByGbifId,
   } = pointFileState;
-  // Read by the click handler, which is declared above this.
   const pointFileComparisonRef = useRef<PointFileComparison | null>(null);
   pointFileComparisonRef.current = pointFileComparison;
 
-  const pointer = useMapPointer({ pointFileComparisonRef, occurrencesByGbifIdRef, isTouchDevice, occurrencesByGbifId, hover, tools, nearby, nearbyMap, overlays });
-  const {
-  } = pointer;
+  const pointer = useMapPointer({ pointFileComparisonRef, occurrencesByGbifIdRef, occurrencesByGbifId, hover, tools, nearby, nearbyOnMap, overlays });
 
   const resizeMap = useCallback(() => mapRef.current?.resize(), []);
   const {
-    splitPct,
-    splitRef,
+    mapPct,
+    panesRef,
     draggingDivider,
     handleDividerPointerDown,
     handleDividerPointerMove,
     handleDividerPointerUp,
     handleDividerKeyDown,
-  } = useSplitDivider(resizeMap);
+  } = usePaneDivider(resizeMap);
   const {
     listHeightPx,
     listPanelRef,
@@ -550,76 +529,11 @@ function OccurrenceViewer({
   } = useListEdgeResize();
 
   const metrics = useRangeMetrics({ includedOccurrences, georeferences, showGbif, drawMyGeoreferences, drawPointFile, pointFile });
-  const {
-  } = metrics;
 
-  const shown = useHoveredRecord({ occurrences, splitView, postAssessmentOccs, pointFileComparison, georeferences, includedOccurrences, hover });
-  const {
-    coLocatedByPosition,
-    institutionNames,
-  } = shown;
+  const hovered = useHoveredRecord({ occurrences, splitView, postAssessmentOccs, pointFileComparison, georeferences, coLocatedByPosition, hover });
+  const { institutionNames } = hovered;
 
-  /** One map panel: called once normally, twice in split view. */
-  const renderMapPanel = (
-    panelOccurrences: OccurrenceFeature[],
-    panelBbox: [number, number, number, number] | null,
-    label: string | null,
-    panelId: string = "main",
-  ) => {
-    return (
-      <MapPanel
-        panelOccurrences={panelOccurrences}
-        panelId={panelId}
-        mapHidden={mapHidden}
-        setMapWanted={setMapWanted}
-        fullscreen={fullscreen}
-        countsOpen={countsOpen}
-        loadInView={loadInView}
-        setCountsOpen={setCountsOpen}
-        mounted={mounted}
-        mapRef={mapRef}
-        handleMapLoad={handleMapLoad}
-        renderClickInfo={renderClickInfo}
-        setListTab={setListTab}
-        recordFields={recordFields}
-        recordMarks={recordMarks}
-        renderContextActions={renderContextActions}
-        renderRecordActions={renderRecordActions}
-        assessmentId={assessmentId}
-        canViewRangeMap={canViewRangeMap}
-        sisTaxonId={sisTaxonId}
-        taxonGroup={taxonGroup}
-        renderRecordLayers={renderRecordLayers}
-        label={label}
-        historyOpen={historyOpen}
-        setHistoryOpen={setHistoryOpen}
-        fitMapToBbox={fitMapToBbox}
-        style={style}
-        hover={hover}
-        view={view}
-        data={data}
-        counts={counts}
-        drawn={drawn}
-        layers={layers}
-        overlays={overlays}
-        pointer={pointer}
-        tools={tools}
-        nearbyMap={nearbyMap}
-        nearby={nearby}
-        metrics={metrics}
-        nativeRange={nativeRange}
-        pointFileState={pointFileState}
-        places={places}
-        shown={shown}
-        actions={actions}
-        edits={edits}
-        inat={inat}
-        rangeMap={rangeMap}
-      />
-    );
-  };
-
-  const counts = useRecordCounts({ occurrences, recordSetTotals, totalOccurrences, loadedArea, viewArea, dateRangeFrom, dateRangeTo, splitView, taxonKeys, checkedTypes, countryCode, loadingOccurrences, occurrencesError });
+  const loaded = useRecordCounts({ occurrences, recordSetTotals, totalOccurrences, loadedArea, viewArea, dateRangeFrom, dateRangeTo, splitView, taxonKeys, checkedTypes, countryCode, loadingOccurrences, occurrencesError });
   const {
     missingLoadedCount,
     missingToLoad,
@@ -628,7 +542,7 @@ function OccurrenceViewer({
     tileDates,
     allRecordsTiles,
     nothingToMap,
-  } = counts;
+  } = loaded;
 
   /** In the counts row: the way to load the records in the part of the map on screen, or word that they all are. */
   const loadInView = viewLoaded ? (
@@ -670,14 +584,14 @@ function OccurrenceViewer({
     (
       feature: OccurrenceFeature,
       mine?: Georeference,
-      inat?: { observer: string | null },
+      photo?: { observer: string | null },
       opts: { editorBelow?: boolean } = {}
     ) =>
       buildRecordFields(
         feature,
         { scientificName, assessorDates, assessorNotes, institutionNames, pointFileByGbifId },
         mine,
-        inat,
+        photo,
         opts
       ),
     [pointFileByGbifId, institutionNames, assessorDates, assessorNotes, scientificName]
@@ -732,7 +646,6 @@ function OccurrenceViewer({
     exportablePoints,
   } = actions;
 
-  const restoreInputRef = useRef<HTMLInputElement | null>(null);
 
   /** Whether the "put all back" dialog is up. */
   const [confirmPutAllBack, setConfirmPutAllBack] = useState(false);
@@ -822,9 +735,7 @@ function OccurrenceViewer({
     />
   );
 
-  const renderClickInfo = (panelId: string) => <MapOverlayCallout overlays={overlays} panelId={panelId} />;
-
-  const renderOverlayLayers = () => (
+  const renderOverlayMenu = () => (
     <OverlayMenuContents
       assessmentId={assessmentId}
       canViewRangeMap={canViewRangeMap}
@@ -837,7 +748,7 @@ function OccurrenceViewer({
   );
 
   /** The legend, for each map panel to place in its corner. */
-  const renderRecordLayers = (label: string | null) => (
+  const renderLegend = (label: string | null) => (
     <MapLegend
       legendRef={legendRef}
       legendOpen={legendOpen}
@@ -874,7 +785,7 @@ function OccurrenceViewer({
       assessmentDate={assessmentDate}
       setNearbyLegendOpen={setNearbyLegendOpen}
       nearbyLegendOpen={nearbyLegendOpen}
-      layers={layers}
+      toggles={toggles}
       pointFileState={pointFileState}
       data={data}
       nearby={nearby}
@@ -898,30 +809,27 @@ function OccurrenceViewer({
   // Memoised, with the footer pieces below, so that the record list (a
   // React.memo) is not re-rendered by what happens on the map: a pointer
   // crossing it re-renders this component many times a second.
-  const EDIT_TOOLS = useMemo(
+  const editTools = useMemo(
     () => (
-      <>
-        <EditTools
-          undoEdit={undoEdit}
-          canUndo={canUndo}
-          undoLabel={undoLabel}
-          redoEdit={redoEdit}
-          canRedo={canRedo}
-          redoLabel={redoLabel}
-          editHistory={editHistory}
-          setHistoryOpen={setHistoryOpen}
-          pointFile={pointFile}
-          setPointFileOpen={setPointFileOpen}
-          setCompilerPrompt={setCompilerPrompt}
-          exportablePoints={exportablePoints}
-          saveWork={saveWork}
-          hasWorkToSave={hasWorkToSave}
-          savableSummary={savableSummary}
-          lastSavedAt={lastSavedAt}
-          restoreInputRef={restoreInputRef}
-          readRestoreFile={readRestoreFile}
-        />
-      </>
+      <EditTools
+        undoEdit={undoEdit}
+        canUndo={canUndo}
+        undoLabel={undoLabel}
+        redoEdit={redoEdit}
+        canRedo={canRedo}
+        redoLabel={redoLabel}
+        editHistory={editHistory}
+        setHistoryOpen={setHistoryOpen}
+        pointFile={pointFile}
+        setPointFileOpen={setPointFileOpen}
+        setCompilerPrompt={setCompilerPrompt}
+        exportablePoints={exportablePoints}
+        saveWork={saveWork}
+        hasWorkToSave={hasWorkToSave}
+        savableSummary={savableSummary}
+        lastSavedAt={lastSavedAt}
+        readRestoreFile={readRestoreFile}
+      />
     ),
     [
       undoEdit, canUndo, undoLabel, redoEdit, canRedo, redoLabel, editHistory, pointFile, setPointFileOpen, exportablePoints,
@@ -945,10 +853,10 @@ function OccurrenceViewer({
             Put all back
           </button>
         )}
-        {EDIT_TOOLS}
+        {editTools}
       </>
     ),
-    [listTab, EDIT_TOOLS, setConfirmPutAllBack]
+    [listTab, editTools, setConfirmPutAllBack]
   );
   /** Beside the list's count: the way to the records GBIF has no coordinates for. */
   const listFooterCount = useMemo(
@@ -984,7 +892,7 @@ function OccurrenceViewer({
    * wide. Underneath, across the full width, the map keeps its size and the
    * table gets room for its columns.
    */
-  const NEARBY_PANEL = nearbyActive ? (
+  const nearbyPanel = nearbyActive ? (
     // Full height of whatever column it is given, so the panel's own body is
     // the thing that scrolls. As a plain `w-full` it sized to its content, the
     // content never overflowed, and the list simply ran past the bottom of the
@@ -1016,6 +924,76 @@ function OccurrenceViewer({
     </div>
   ) : null;
 
+  /*
+   * Fullscreen puts the list beside the map, always.
+   *
+   * It was a toggle in the list's footer, offering the list below the map
+   * instead. Nobody needs both: the map and the table are read together, and
+   * side by side is what makes that possible on a page this wide. A record has
+   * sixteen columns and a screen is wider than it is tall, so beneath the map
+   * the table showed four of them. The dashboard stacks them regardless,
+   * because there the panel goes under the map and the photo grid, and the
+   * divider is not drawn at all.
+   */
+
+  /** One map panel: called once normally, twice in split view. */
+  const renderMapPanel = (
+    panelOccurrences: OccurrenceFeature[],
+    label: string | null,
+    panelId: string = "main",
+  ) => {
+    return (
+      <MapPanel
+        panelOccurrences={panelOccurrences}
+        panelId={panelId}
+        mapHidden={mapHidden}
+        setMapWanted={setMapWanted}
+        fullscreen={fullscreen}
+        countsOpen={countsOpen}
+        loadInView={loadInView}
+        setCountsOpen={setCountsOpen}
+        mounted={mounted}
+        mapRef={mapRef}
+        handleMapLoad={handleMapLoad}
+        setListTab={setListTab}
+        recordFields={recordFields}
+        recordMarks={recordMarks}
+        renderContextActions={renderContextActions}
+        renderRecordActions={renderRecordActions}
+        assessmentId={assessmentId}
+        canViewRangeMap={canViewRangeMap}
+        sisTaxonId={sisTaxonId}
+        taxonGroup={taxonGroup}
+        renderLegend={renderLegend}
+        label={label}
+        historyOpen={historyOpen}
+        setHistoryOpen={setHistoryOpen}
+        fitMapToBbox={fitMapToBbox}
+        recordStyle={recordStyle}
+        hover={hover}
+        view={view}
+        data={data}
+        loaded={loaded}
+        drawn={drawn}
+        toggles={toggles}
+        overlays={overlays}
+        pointer={pointer}
+        tools={tools}
+        nearbyOnMap={nearbyOnMap}
+        nearby={nearby}
+        metrics={metrics}
+        nativeRange={nativeRange}
+        pointFileState={pointFileState}
+        places={places}
+        hovered={hovered}
+        actions={actions}
+        edits={edits}
+        inat={inat}
+        rangeMap={rangeMap}
+      />
+    );
+  };
+
   return (
     <div
       ref={rootRef}
@@ -1041,26 +1019,17 @@ function OccurrenceViewer({
         inat={inat}
         tabs={tabs}
       />
-      {/* The modal is the fallback for a viewport with nowhere to dock; the
-          docked panel is rendered beside the map further down. */}
       <div className={fullscreen ? "p-2 flex-1 min-h-0 flex flex-col" : "p-2"}>
         <div className={`flex flex-col gap-2${fullscreen ? " flex-1 min-h-0" : ""}`}>
-          {/* Filter dropdowns + sample-size summary, merged into one row (summary on
-              the left) — sit above the map itself, not a separate header bar */}
-          {/* A container: the controls' labels and summaries show by the row's
-              own width, not the window's, so the row stays on one line where
-              the map is given part of a wide window (a pane) as it does in
-              all of a narrow one. Narrowest, icons alone; then short labels
-              with each control's count; from 43rem the full labels; from
-              48rem Fullscreen's label too. */}
           <ViewerToolbar
             loadingBreakdown={loadingBreakdown}
+            pillDefs={pillDefs}
             taxonGroup={taxonGroup}
             overlaysRef={overlaysRef}
             setOverlaysOpen={setOverlaysOpen}
             overlaysOpen={overlaysOpen}
             overlayToggleValues={overlayToggleValues}
-            renderOverlayLayers={renderOverlayLayers}
+            renderOverlayMenu={renderOverlayMenu}
             assessmentYear={assessmentYear}
             assessmentDate={assessmentDate}
             georefMessage={georefMessage}
@@ -1069,7 +1038,7 @@ function OccurrenceViewer({
             dashboardHref={dashboardHref}
             recordFilters={recordFilters}
             split={split}
-            counts={counts}
+            loaded={loaded}
             data={data}
             nativeRange={nativeRange}
             view={view}
@@ -1077,7 +1046,7 @@ function OccurrenceViewer({
 
           {/* ── Left sidebar (iNat photos + contributors) + Map (right) ── */}
           <div
-            ref={splitRef}
+            ref={panesRef}
             className={
               fullscreen
                 // With no map the line that says so sits over the list.
@@ -1105,7 +1074,7 @@ function OccurrenceViewer({
               inatTotalCount={inatTotalCount}
               inatPage={inatPage}
               setInatPage={setInatPage}
-              inatPageSize={inatPageSize}
+              inatPageSize={INAT_PAGE_SIZE}
               loadingInatPhotos={loadingInatPhotos}
               inatPhotosFailed={inatPhotosFailed}
               fetchInatPhotos={fetchInatPhotos}
@@ -1117,14 +1086,13 @@ function OccurrenceViewer({
             <MapArea
               fullscreen={fullscreen}
               mapHidden={mapHidden}
-              splitPct={splitPct}
+              mapPct={mapPct}
               assessmentDate={assessmentDate}
               loadInView={loadInView}
               renderMapPanel={renderMapPanel}
               view={view}
               split={split}
-              counts={counts}
-              data={data}
+              loaded={loaded}
               drawn={drawn}
               rangeMap={rangeMap}
             />
@@ -1132,7 +1100,7 @@ function OccurrenceViewer({
             <PaneDivider
               fullscreen={fullscreen}
               mapHidden={mapHidden}
-              splitPct={splitPct}
+              mapPct={mapPct}
               handleDividerPointerDown={handleDividerPointerDown}
               handleDividerPointerMove={handleDividerPointerMove}
               handleDividerPointerUp={handleDividerPointerUp}
@@ -1150,7 +1118,7 @@ function OccurrenceViewer({
               listTab={listTab}
               listZoom={listZoom}
               setListZoom={setListZoom}
-              NEARBY_PANEL={NEARBY_PANEL}
+              nearbyPanel={nearbyPanel}
               openRowMenu={openRowMenu}
               listFooterTools={listFooterTools}
               listFooterCount={listFooterCount}
@@ -1167,7 +1135,7 @@ function OccurrenceViewer({
               edits={edits}
               actions={actions}
               hover={hover}
-              shown={shown}
+              hovered={hovered}
               drawn={drawn}
             />
           </div>

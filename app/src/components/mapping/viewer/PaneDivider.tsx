@@ -9,7 +9,7 @@ import { FULLSCREEN_MAX_MAP_PCT, FULLSCREEN_MIN_MAP_PCT } from "@/hooks/mapping/
 export default function PaneDivider({
   fullscreen,
   mapHidden,
-  splitPct,
+  mapPct,
   handleDividerPointerDown,
   handleDividerPointerMove,
   handleDividerPointerUp,
@@ -18,7 +18,7 @@ export default function PaneDivider({
 }: {
   fullscreen: boolean;
   mapHidden: boolean;
-  splitPct: number;
+  mapPct: number;
   handleDividerPointerDown: (e: React.PointerEvent<HTMLDivElement>) => void;
   handleDividerPointerMove: (e: React.PointerEvent<HTMLDivElement>) => void;
   handleDividerPointerUp: (e: React.PointerEvent<HTMLDivElement>) => void;
@@ -37,7 +37,7 @@ export default function PaneDivider({
           role="separator"
           aria-orientation="vertical"
           aria-label="Resize map and record list"
-          aria-valuenow={Math.round(splitPct)}
+          aria-valuenow={Math.round(mapPct)}
           aria-valuemin={FULLSCREEN_MIN_MAP_PCT}
           aria-valuemax={FULLSCREEN_MAX_MAP_PCT}
           tabIndex={0}

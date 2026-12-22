@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback, useMemo } from "react";
 import { fetchInstitutionName, knownInstitutionName } from "@/lib/mapping/grscicoll";
 import { type OccurrenceFeature } from "@/lib/mapping/occurrence-types";
 import { type PointFileComparison } from "@/lib/mapping/iucn-point-file";
-import { groupByPosition, positionKey } from "@/lib/mapping/record-fields";
+import { positionKey } from "@/lib/mapping/record-fields";
 import { type Georeference } from "@/lib/mapping/georeferences";
 import type { RecordHoverState } from "@/hooks/mapping/useRecordHover";
 
@@ -20,7 +20,7 @@ export function useHoveredRecord({
   postAssessmentOccs,
   pointFileComparison,
   georeferences,
-  includedOccurrences,
+  coLocatedByPosition,
   hover,
 }: {
   occurrences: OccurrenceFeature[];
@@ -28,7 +28,7 @@ export function useHoveredRecord({
   postAssessmentOccs: OccurrenceFeature[];
   pointFileComparison: PointFileComparison | null;
   georeferences: Record<number, Georeference>;
-  includedOccurrences: OccurrenceFeature[];
+  coLocatedByPosition: Map<string, OccurrenceFeature[]>;
   hover: RecordHoverState;
 }) {
   const {
@@ -45,8 +45,6 @@ export function useHoveredRecord({
     setGroupIndex,
     hoverAnchor,
     groupIndex,
-    tooltipPinned,
-    closeTooltip,
   } = hover;
   const handleMarkerHover = useCallback(
     (gbifID: number) => {
@@ -135,10 +133,6 @@ export function useHoveredRecord({
    * page through what's actually under the cursor instead of showing whichever
    * one happened to be on top.
    */
-  const coLocatedByPosition = useMemo(
-    () => groupByPosition(includedOccurrences, georeferences),
-    [includedOccurrences, georeferences]
-  );
 
   const hoveredGroup = useMemo(() => {
     if (!hoveredFeature || !hoveredPosition) return [];
@@ -169,32 +163,14 @@ export function useHoveredRecord({
     };
   }, [shownInstitutionKey]);
 
-  /**
-   * Escape closes an open panel; nothing else does but its own close button.
-   *
-   * Clicking off it used to close it too, which made every click on the map —
-   * to measure, to ask what a protected area is, to reach the record you were
-   * comparing this one against — take the panel away with it. Reading a record
-   * and using the map are the same activity, so the panel stays until it's
-   * dismissed, or until another record replaces it.
-   */
-  useEffect(() => {
-    if (!tooltipPinned) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") closeTooltip();
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [tooltipPinned, closeTooltip]);
-
   return {
     handleMarkerHover,
     tooltipPanel,
     hoveredPointFileRow,
     handleHoverRow,
     hoveredPosition,
-    coLocatedByPosition,
     hoveredGroup,
+    shownRecord,
     institutionNames,
   };
 }

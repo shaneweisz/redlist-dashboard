@@ -17,13 +17,14 @@ import type { RecordFieldsOf } from "@/lib/mapping/record-fields";
  * The record panel that opens on the map for a GBIF record, and the highlight
  * for a hovered iNaturalist photo.
  */
-export default function RecordPanel({
+export default function RecordPopup({
   splitView,
   panelId,
   splitDate,
   hoveredPosition,
   tooltipPanel,
   hoveredGroup,
+  shownRecord,
   georeferences,
   fullscreen,
   recordFields,
@@ -41,6 +42,7 @@ export default function RecordPanel({
   hoveredPosition: [number, number] | null;
   tooltipPanel: string;
   hoveredGroup: OccurrenceFeature[];
+  shownRecord: OccurrenceFeature | null;
   georeferences: Record<number, Georeference>;
   fullscreen: boolean;
   recordFields: RecordFieldsOf;
@@ -104,14 +106,11 @@ export default function RecordPanel({
           coordinates win over GBIF's where you've supplied both (you
           only ever georeference a record GBIF got wrong or left
           blank). */}
-      {tooltipPinned && hoveredFeature && hoveredPosition && !hoveredObs && hoverSource === "map" && tooltipPanel === panelId && (() => {
+      {tooltipPinned && hoveredFeature && shownRecord && hoveredPosition && !hoveredObs && hoverSource === "map" && tooltipPanel === panelId && (() => {
         const [hLon, hLat] = hoveredPosition;
-        const shown = hoveredGroup[Math.min(groupIndex, hoveredGroup.length - 1)] ?? hoveredFeature;
+        const shown = shownRecord;
         const hInat = inatPhotosByGbifId.get(shown.properties.gbifID);
         const mine = georeferences[shown.properties.gbifID];
-        // Built here because this is where the assessor's own
-        // coordinates, the cleaning flags and the native-range check
-        // all live.
         // A context record isn't this species': nothing to edit on it.
         const editorBelow = fullscreen && !shown.properties.context && (isGeoreferenceable(shown.properties) || !!mine);
         const { fields, notes } = recordFields(shown, mine, hInat, { editorBelow });

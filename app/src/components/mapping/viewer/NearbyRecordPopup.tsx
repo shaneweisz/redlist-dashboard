@@ -10,7 +10,7 @@ import type { Dispatch, SetStateAction } from "react";
 /**
  * The record panel for a picked neighbour's record from a nearby search.
  */
-export default function NearbyRecordPanel({
+export default function NearbyRecordPopup({
   nearbyShown,
   nearbyShownGroup,
   nearbyShownIndex,

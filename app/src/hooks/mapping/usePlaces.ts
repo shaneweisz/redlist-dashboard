@@ -130,18 +130,6 @@ export function usePlaces({
     }
   }, [mapRef, setPinnedPlaces]);
 
-  /*
-   * Fullscreen puts the list beside the map, always.
-   *
-   * It was a toggle in the list's footer, offering the list below the map
-   * instead. Nobody needs both: the map and the table are read together, and
-   * side by side is what makes that possible on a page this wide. A record has
-   * sixteen columns and a screen is wider than it is tall, so beneath the map
-   * the table showed four of them. The dashboard stacks them regardless,
-   * because there the panel goes under the map and the photo grid, and the
-   * divider is not drawn at all.
-   */
-
   return {
     setPinnedPlaces,
     newPinLabel,

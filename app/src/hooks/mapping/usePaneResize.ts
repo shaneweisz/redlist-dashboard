@@ -16,12 +16,12 @@ export const FULLSCREEN_MAX_MAP_PCT = 85;
  *
  * @param onSettled called when a drag ends, for the map to redraw at its final size.
  */
-export function useSplitDivider(onSettled: () => void) {
+export function usePaneDivider(onSettled: () => void) {
   // Share of the fullscreen width given to the map, as a percentage, dragged
   // from the divider between the map and the list beside it.
-  const [splitPct, setSplitPct] = useState(FULLSCREEN_DEFAULT_MAP_PCT);
+  const [mapPct, setSplitPct] = useState(FULLSCREEN_DEFAULT_MAP_PCT);
   const [draggingDivider, setDraggingDivider] = useState(false);
-  const splitRef = useRef<HTMLDivElement>(null);
+  const panesRef = useRef<HTMLDivElement>(null);
 
   // Dragging the divider between map and list. Pointer capture keeps the drag
   // alive when the pointer outruns the handle, which it will — the handle is
@@ -34,7 +34,7 @@ export function useSplitDivider(onSettled: () => void) {
 
   const handleDividerPointerMove = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
     if (!draggingDivider) return;
-    const container = splitRef.current;
+    const container = panesRef.current;
     if (!container) return;
     const rect = container.getBoundingClientRect();
     // The divider is fullscreen's, and fullscreen is side by side: what it
@@ -66,8 +66,8 @@ export function useSplitDivider(onSettled: () => void) {
   }, []);
 
   return {
-    splitPct,
-    splitRef,
+    mapPct,
+    panesRef,
     draggingDivider,
     handleDividerPointerDown,
     handleDividerPointerMove,

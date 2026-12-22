@@ -25,7 +25,7 @@ export default function RecordLayers({
   contextShown,
   contextGeoJson,
   nativeRange,
-  layers,
+  toggles,
 }: {
   panelId: string;
   uncertaintyRingsFor: (panelOccurrences: OccurrenceFeature[]) => GeoJSON.FeatureCollection;
@@ -37,10 +37,10 @@ export default function RecordLayers({
   contextShown: ContextOccurrence[];
   contextGeoJson: GeoJSON.FeatureCollection;
   nativeRange: NativeRangeState;
-  layers: LayerTogglesState;
+  toggles: LayerTogglesState;
 }) {
   const { showPowoRangeOverlay, powoRangeGeoJson, showIucnRangeOverlay, iucnRangeGeoJson } = nativeRange;
-  const { showGbif, showUncertainty, showAllRecords, showContext } = layers;
+  const { showGbif, showUncertainty, showAllRecords, showContext } = toggles;
   // The hovered record's size, picked per feature by the layer: a feature's
   // hover value when it is the one under the pointer (or the row being
   // pointed at in the list), its resting value otherwise.

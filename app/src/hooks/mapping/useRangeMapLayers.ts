@@ -25,7 +25,7 @@ export function useRangeMapLayers({
   const [rangeCategoriesExpanded, setRangeCategoriesExpanded] = useState(false);
   const [rangeSimplification, setRangeSimplification] = useState<import("@/components/RangeMapLayer").SimplificationInfo | null>(null);
   // Currently-visible range polygons (post category-filtering), reported up from
-  // RangeMapLayer — paired with filteredOccurrences below to compute the
+  // RangeMapLayer — paired with the filtered records to compute the
   // in-range/out-of-range breakdown shown in the corner stats table.
   const [rangePolygons, setRangePolygons] = useState<Feature[] | null>(null);
 

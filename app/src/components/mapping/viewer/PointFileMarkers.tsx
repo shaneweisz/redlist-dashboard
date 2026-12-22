@@ -13,17 +13,17 @@ import type { LayerTogglesState } from "@/hooks/mapping/useLayerToggles";
 export default function PointFileMarkers({
   openPointFileRow,
   panelId,
-  layers,
+  toggles,
   pointFileState,
   nearby,
 }: {
   openPointFileRow: (row: number, lng: number, lat: number, panelId: string) => void;
   panelId: string;
-  layers: LayerTogglesState;
+  toggles: LayerTogglesState;
   pointFileState: PointFileState;
   nearby: NearbySearchesState;
 }) {
-  const { drawPointFile } = layers;
+  const { drawPointFile } = toggles;
   const { pointFileGeoJson } = pointFileState;
   const { nearbySearches, nearbyRingsGeoJson } = nearby;
   return (

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useCallback } from "react";
+import { useState, useRef, useCallback, useEffect } from "react";
 import { InatObservation } from "@/components/InatPhotoCard";
 import { type OccurrenceFeature } from "@/lib/mapping/occurrence-types";
 import type { Dispatch, SetStateAction } from "react";
@@ -95,7 +95,7 @@ export function useRecordHover({
 
   const clearHoverSoon = useCallback(() => {
     // A pinned tooltip (several records at one point) ignores hover-out
-    // entirely; see tooltipPinned below.
+    // entirely; see tooltipPinned.
     if (tooltipPinnedRef.current) return;
     cancelHoverClear();
     hoverClearTimer.current = window.setTimeout(() => {
@@ -104,6 +104,24 @@ export function useRecordHover({
       setHoveredPanel(null);
     }, 220);
   }, [cancelHoverClear]);
+
+  /**
+   * Escape closes an open panel; nothing else does but its own close button.
+   *
+   * Clicking off it used to close it too, which made every click on the map —
+   * to measure, to ask what a protected area is, to reach the record you were
+   * comparing this one against — take the panel away with it. Reading a record
+   * and using the map are the same activity, so the panel stays until it's
+   * dismissed, or until another record replaces it.
+   */
+  useEffect(() => {
+    if (!tooltipPinned) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") closeTooltip();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [tooltipPinned, closeTooltip]);
 
   return {
     hoveredObs,

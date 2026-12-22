@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useCallback } from "react";
+import { useState, useRef, useCallback, useEffect } from "react";
 import type { MapLayerMouseEvent, MapTouchEvent } from "react-map-gl/maplibre";
 import { groupNearbyFeatures } from "@/lib/mapping/nearby-species";
 import { type OccurrenceFeature } from "@/lib/mapping/occurrence-types";
@@ -21,24 +21,29 @@ import type { RefObject } from "react";
 export function useMapPointer({
   pointFileComparisonRef,
   occurrencesByGbifIdRef,
-  isTouchDevice,
   occurrencesByGbifId,
   hover,
   tools,
   nearby,
-  nearbyMap,
+  nearbyOnMap,
   overlays,
 }: {
   pointFileComparisonRef: RefObject<PointFileComparison | null>;
   occurrencesByGbifIdRef: RefObject<Map<number, OccurrenceFeature>>;
-  isTouchDevice: boolean;
   occurrencesByGbifId: Map<number, OccurrenceFeature>;
   hover: RecordHoverState;
   tools: MapToolsState;
   nearby: NearbySearchesState;
-  nearbyMap: NearbyOnMapState;
+  nearbyOnMap: NearbyOnMapState;
   overlays: MapOverlays;
 }) {
+  // Touch-only device detection (no hover tooltips on touch-only devices)
+  // Check for coarse pointer (phone/tablet) rather than maxTouchPoints which is true on Mac trackpads
+  const [isTouchDevice, setIsTouchDevice] = useState(false);
+  useEffect(() => {
+    setIsTouchDevice(window.matchMedia("(pointer: coarse)").matches && !window.matchMedia("(pointer: fine)").matches);
+  }, []);
+
   const {
     tooltipPinned,
     hoveredFeature,
@@ -64,7 +69,7 @@ export function useMapPointer({
     draggingRadius,
     setHoveringRing,
     draggingRadiusRef,
-  } = nearbyMap;
+  } = nearbyOnMap;
   /** True while the map is being panned, so the cursor can say so. */
   const [panning, setPanning] = useState(false);
 
@@ -296,7 +301,7 @@ export function useMapPointer({
         if (known) {
           cancelHoverClear();
           setHoverSource("map");
-              if (known.properties.gbifID !== hoveredFeature?.properties.gbifID) setGroupIndex(0);
+          if (known.properties.gbifID !== hoveredFeature?.properties.gbifID) setGroupIndex(0);
           setHoveredFeature(known);
           setHoveredPanel(panelId);
           return;

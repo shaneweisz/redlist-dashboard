@@ -21,7 +21,7 @@ export default function MapToolsControl({
   uncertaintyNoteText,
   isFullSample,
   allRecordsTiles,
-  layers,
+  toggles,
   data,
   metrics,
 }: {
@@ -34,11 +34,11 @@ export default function MapToolsControl({
   uncertaintyNoteText: string;
   isFullSample: boolean;
   allRecordsTiles: string | null;
-  layers: LayerTogglesState;
+  toggles: LayerTogglesState;
   data: OccurrenceDataState;
   metrics: RangeMetricsState;
 }) {
-  const { showUncertainty, setShowUncertainty, showAllRecords } = layers;
+  const { showUncertainty, setShowUncertainty, showAllRecords } = toggles;
   const { loadingOccurrences } = data;
   const {
     showRangeMetrics,
