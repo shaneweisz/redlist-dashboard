@@ -32,15 +32,17 @@ export default function AllRecordsLayer({ panelId, tiles }: { panelId: string; t
         source-layer={GBIF_TILE_LAYER}
         paint={{
           "circle-color": ALL_RECORDS_COLOR,
-          // From one record to 100,000. The smallest is still easily seen:
-          // where the species was found at all comes before how often.
-          "circle-radius": ["interpolate", ["linear"], ["log10", ["get", "total"]], 0, 3, 5, 9],
-          "circle-opacity": tiles ? 0.65 : 0,
+          // From one record to 100,000, and never as big as the sample's dots:
+          // where the species was found at all comes before how often, and
+          // bigger ones covered whole continents for a common species.
+          "circle-radius": ["interpolate", ["linear"], ["log10", ["get", "total"]], 0, 3, 5, 4.5],
+          "circle-opacity": tiles ? 0.9 : 0,
           "circle-opacity-transition": { duration: FADE_MS },
-          "circle-stroke-opacity": tiles ? 1 : 0,
+          "circle-stroke-opacity": tiles ? 0.9 : 0,
           "circle-stroke-opacity-transition": { duration: FADE_MS },
-          "circle-stroke-color": "#0e7490",
-          "circle-stroke-width": 0.75,
+          // Dark, so they don't sink into the sea, or fade on sand and snow.
+          "circle-stroke-color": "#083344",
+          "circle-stroke-width": 1,
         }}
       />
     </Source>

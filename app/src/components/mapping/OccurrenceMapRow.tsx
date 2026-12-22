@@ -5514,8 +5514,8 @@ export default function OccurrenceMapRow({
             }}
             className="w-3 h-3 rounded accent-cyan-500 shrink-0"
           />
-          <span className="w-2.5 h-2.5 shrink-0 rounded-full border border-cyan-700" style={{ background: ALL_RECORDS_COLOR }} />
-          <span className="text-zinc-700 dark:text-zinc-200">All GBIF records</span>
+          <span className="w-2.5 h-2.5 shrink-0 rounded-full border border-cyan-950" style={{ background: ALL_RECORDS_COLOR }} />
+          <span className="text-zinc-700 dark:text-zinc-200">All records, by area</span>
           <span className="ml-auto tabular-nums text-[10px] text-zinc-400">
             {allRecordsFailed === allRecordsTiles && <span className="text-amber-600 dark:text-amber-400">some didn&apos;t load · </span>}
             {/* GBIF's totals are for every date. */}
