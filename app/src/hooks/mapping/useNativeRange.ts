@@ -156,3 +156,5 @@ export function useNativeRange({
     iucnRangeGeoJson,
   };
 }
+
+export type NativeRangeState = ReturnType<typeof useNativeRange>;

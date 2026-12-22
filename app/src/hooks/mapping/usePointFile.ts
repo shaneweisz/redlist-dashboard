@@ -141,3 +141,5 @@ export function usePointFile({
     pointFileByGbifId,
   };
 }
+
+export type PointFileState = ReturnType<typeof usePointFile>;

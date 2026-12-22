@@ -84,3 +84,5 @@ export function useInatPhotos(
     inatPhotosByGbifId,
   };
 }
+
+export type InatPhotosState = ReturnType<typeof useInatPhotos>;

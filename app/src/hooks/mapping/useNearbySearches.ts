@@ -256,3 +256,5 @@ export function useNearbySearches(onShow: (searchId: string | null) => void) {
     nearbyParam,
   };
 }
+
+export type NearbySearchesState = ReturnType<typeof useNearbySearches>;

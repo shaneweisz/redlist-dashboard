@@ -114,3 +114,5 @@ export function useRangeMetrics({
     aooGeoJson,
   };
 }
+
+export type RangeMetricsState = ReturnType<typeof useRangeMetrics>;
