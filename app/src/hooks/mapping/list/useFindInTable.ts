@@ -1,13 +1,10 @@
 "use client";
 
+import { findMatchingIds } from "@/lib/mapping/record-list-rows";
 import type { ColumnLayoutState } from "@/hooks/mapping/list/useColumnLayout";
 import type { ListRowsState } from "@/hooks/mapping/list/useListRows";
 import type { RowScrollState } from "@/hooks/mapping/list/useRowScroll";
 import { useMemo, useState } from "react";
-
-
-
-
 
 /**
  * Find-in-table: highlights every hit and steps through them, and does not
@@ -22,26 +19,12 @@ export function useFindInTable({
   visibleColumns: ColumnLayoutState["visibleColumns"];
   scrollRowToTop: RowScrollState["scrollRowToTop"];
 }) {
-  // Find-in-table: highlights every hit and steps through them, rather than
-  // filtering. Same reasoning as the Excluded column — you want to see the
-  // record in its context, not have the table rearrange itself under you.
   const [search, setSearch] = useState("");
 
   const [matchIndex, setMatchIndex] = useState(0);
 
   // Which rows match the find box, in display order.
-  const matches = useMemo(() => {
-    const needle = search.trim().toLowerCase();
-    if (!needle) return [];
-    return rows
-      .filter((f) =>
-        visibleColumns.some((col) => {
-          const v = col.value(f.properties, f);
-          return v != null && String(v).toLowerCase().includes(needle);
-        })
-      )
-      .map((f) => f.properties.gbifID);
-  }, [rows, visibleColumns, search]);
+  const matches = useMemo(() => findMatchingIds(rows, visibleColumns, search), [rows, visibleColumns, search]);
 
   const matchSet = useMemo(() => new Set(matches), [matches]);
 
@@ -54,11 +37,16 @@ export function useFindInTable({
     scrollRowToTop(matches[next]);
   };
 
+  /** A new search starts from its first match. */
+  const searchFor = (text: string) => {
+    setSearch(text);
+    setMatchIndex(0);
+  };
+
   return {
     search,
-    setSearch,
+    searchFor,
     matchIndex,
-    setMatchIndex,
     matches,
     matchSet,
     currentMatch,

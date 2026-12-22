@@ -38,11 +38,12 @@ export function useColumnPicker() {
     };
   }, [columnPickerOpen]);
 
+  const togglePicker = () => setColumnPickerOpen((open) => !open);
+
   return {
     columnPickerOpen,
-    setColumnPickerOpen,
+    togglePicker,
     pickerAnchor,
-    setPickerAnchor,
     columnPickerRef,
     columnButtonRef,
   };

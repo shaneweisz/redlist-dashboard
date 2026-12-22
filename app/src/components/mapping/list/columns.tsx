@@ -1,8 +1,10 @@
 "use client";
 
 import { formatBasis } from "@/lib/mapping/record-filter";
-import type { ColumnDef, HoverBubble, MediaPreview, OccurrenceListTableProps } from "./types";
-import type { Dispatch, ReactNode, SetStateAction } from "react";
+import type { ColumnDef, OccurrenceListTableProps } from "./types";
+import type { CellBubblesState } from "@/hooks/mapping/list/useCellBubbles";
+import type { CellEditingState } from "@/hooks/mapping/list/useCellEditing";
+import type { UnfoldedDuplicatesState } from "@/hooks/mapping/list/useUnfoldedDuplicates";
 import { CoordinateCellEditor, DateCellEditor, RadiusCellEditor } from "./CellEditors";
 import {
   duplicateOf,
@@ -12,7 +14,7 @@ import {
   chartControlClass,
 } from "@/components/redlist/chart-controls";
 import type { OccurrenceFeature } from "@/lib/mapping/occurrence-types";
-import { catalogOf, elevationOf, EXTRA_COLUMNS, flagsOf, formatDate, localityOf } from "@/lib/mapping/record-list-values";
+import { catalogOf, elevationOf, EXTRA_COLUMNS, flagsOf, recordDateText, localityOf } from "@/lib/mapping/record-list-values";
 
 /** What the columns read from the table: its props, what is being edited, and the actions cells call. */
 export interface RecordColumnsContext {
@@ -32,22 +34,20 @@ export interface RecordColumnsContext {
   onExclude: OccurrenceListTableProps["onExclude"];
   onInclude: OccurrenceListTableProps["onInclude"];
   /** The record whose coordinates, radius or date is being typed. */
-  editingCoords: number | null;
-  editingRadius: number | null;
-  editingDate: number | null;
-  setEditingCoords: Dispatch<SetStateAction<number | null>>;
-  setEditingRadius: Dispatch<SetStateAction<number | null>>;
-  setEditingDate: Dispatch<SetStateAction<number | null>>;
+  editingCoords: CellEditingState["editingCoords"];
+  editingRadius: CellEditingState["editingRadius"];
+  editingDate: CellEditingState["editingDate"];
+  openCellEditor: CellEditingState["openCellEditor"];
+  closeCellEditor: CellEditingState["closeCellEditor"];
+  openNoteEditor: CellEditingState["openNoteEditor"];
   /** The primaries whose duplicates are shown under them. */
-  unfolded: Set<number>;
-  setUnfolded: Dispatch<SetStateAction<Set<number>>>;
-  setMediaPreview: Dispatch<SetStateAction<MediaPreview | null>>;
-  /** A cell's text, cut off where the column ends, with the whole of it on hover. */
-  full: (text: string, translate?: boolean) => ReactNode;
-  /** The mark that carries the assessor's reason: hover to read it, click to rewrite it. */
-  noteIcon: (feature: OccurrenceFeature, kind: "georeference" | "date", text: string | undefined) => ReactNode;
-  showNote: (note: HoverBubble) => void;
-  hideNoteSoon: () => void;
+  unfolded: UnfoldedDuplicatesState["unfolded"];
+  toggleUnfolded: UnfoldedDuplicatesState["toggleUnfolded"];
+  showPhoto: CellBubblesState["showPhoto"];
+  hidePhoto: CellBubblesState["hidePhoto"];
+  showNote: CellBubblesState["showNote"];
+  hideNoteSoon: CellBubblesState["hideNoteSoon"];
+  hideNote: CellBubblesState["hideNote"];
 }
 
 /**
@@ -75,17 +75,74 @@ export function buildRecordColumns(ctx: RecordColumnsContext): ColumnDef[] {
     editingCoords,
     editingRadius,
     editingDate,
-    setEditingCoords,
-    setEditingRadius,
-    setEditingDate,
+    openCellEditor,
+    closeCellEditor,
+    openNoteEditor,
     unfolded,
-    setUnfolded,
-    setMediaPreview,
-    full,
-    noteIcon,
+    toggleUnfolded,
+    showPhoto,
+    hidePhoto,
     showNote,
     hideNoteSoon,
+    hideNote,
   } = ctx;
+
+  /**
+   * A cell too long for its column: one line, cut off, and the whole of it in
+   * the hover bubble. The same bubble the marks use, so a long string and a
+   * flag are read the same way — and immediately, which the browser's own
+   * tooltip is not.
+   */
+  const full =
+    // `translate` also means the bubble is worth opening for a value that
+    // isn't cut off: the button in it is the point, not the overflow.
+    (text: string, translate = false) => (
+      <span
+        onMouseEnter={(e) => {
+          const el = e.currentTarget;
+          if (!translate && el.scrollWidth <= el.clientWidth) return;
+          const box = el.getBoundingClientRect();
+          showNote({ text, x: box.left, y: box.bottom + 4, above: box.top - 4, translate });
+        }}
+        onMouseLeave={hideNoteSoon}
+        className="block truncate"
+      >
+        {text}
+      </span>
+    );
+
+  /** The ⓘ that carries a reason: hover to read it, click to rewrite it. */
+  const noteIcon =
+    (feature: OccurrenceFeature, kind: "georeference" | "date", text: string | undefined) => (
+      <span
+        onMouseEnter={(e) => {
+          const box = e.currentTarget.getBoundingClientRect();
+          showNote({
+            text: text || "No reason given — click to add one",
+            x: box.left,
+            y: box.bottom + 4,
+          });
+        }}
+        onMouseLeave={hideNoteSoon}
+        onClick={(e) => {
+          e.stopPropagation();
+          const box = e.currentTarget.getBoundingClientRect();
+          hideNote();
+          openNoteEditor({ feature, kind, text: text ?? "", x: box.left, y: box.bottom + 4 });
+        }}
+        title=""
+        className={`ml-1 inline-flex align-middle cursor-pointer ${
+          text ? "text-violet-500" : "text-zinc-300 dark:text-zinc-600 hover:text-violet-500"
+        }`}
+      >
+        <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+          <circle cx="12" cy="12" r="9" />
+          <path strokeLinecap="round" d="M12 11v5" />
+          <circle cx="12" cy="7.75" r="0.6" fill="currentColor" stroke="none" />
+        </svg>
+      </span>
+    );
+
   return [
     // Where you are in the list. Not a field of the record — a record has no
     // number — but the thing you say out loud to someone reading over your
@@ -137,12 +194,7 @@ export function buildRecordColumns(ctx: RecordColumnsContext): ColumnDef[] {
                 <button
                   onClick={(e) => {
                     e.stopPropagation();
-                    setUnfolded((prev) => {
-                      const next = new Set(prev);
-                      if (next.has(p.gbifID)) next.delete(p.gbifID);
-                      else next.add(p.gbifID);
-                      return next;
-                    });
+                    toggleUnfolded(p.gbifID);
                   }}
                   title={
                     open
@@ -221,9 +273,9 @@ export function buildRecordColumns(ctx: RecordColumnsContext): ColumnDef[] {
                 onClick={(e) => e.stopPropagation()}
                 onMouseEnter={(e) => {
                   const box = e.currentTarget.getBoundingClientRect();
-                  setMediaPreview({ image: images[0], x: box.right + 8, y: box.top });
+                  showPhoto({ image: images[0], x: box.right + 8, y: box.top });
                 }}
-                onMouseLeave={() => setMediaPreview(null)}
+                onMouseLeave={() => hidePhoto()}
                 className="text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300"
               >
                 <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
@@ -296,10 +348,10 @@ export function buildRecordColumns(ctx: RecordColumnsContext): ColumnDef[] {
       className: "whitespace-nowrap",
       // Sorted by the date being shown, so a record you've dated sorts where
       // you put it rather than at the end with the undated ones.
-      value: (p) => dates?.[p.gbifID]?.eventDate ?? formatDate(p) ?? null,
+      value: (p) => dates?.[p.gbifID]?.eventDate ?? recordDateText(p) ?? null,
       render: (p, f) => {
         const mine = dates?.[p.gbifID];
-        const published = formatDate(p);
+        const published = recordDateText(p);
         const editable = !!onSaveDate;
         if (editable && editingDate === p.gbifID) {
           return (
@@ -307,16 +359,16 @@ export function buildRecordColumns(ctx: RecordColumnsContext): ColumnDef[] {
               initial={mine?.eventDate ?? published ?? ""}
               initialNote={mine?.remarks ?? ""}
               onCommit={(eventDate, note) => {
-                setEditingDate(null);
+                closeCellEditor("date");
                 if (eventDate) onSaveDate?.(f, eventDate, note);
               }}
-              onClear={mine ? () => { setEditingDate(null); onClearDate?.(f); } : undefined}
+              onClear={mine ? () => { closeCellEditor("date"); onClearDate?.(f); } : undefined}
             />
           );
         }
         const startEditing = (e: React.MouseEvent) => {
           e.stopPropagation();
-          setEditingDate(p.gbifID);
+          openCellEditor("date", p.gbifID);
         };
         if (mine) {
           return (
@@ -385,17 +437,17 @@ export function buildRecordColumns(ctx: RecordColumnsContext): ColumnDef[] {
                     : ""
               }
               onCommit={(edit) => {
-                setEditingCoords(null);
+                closeCellEditor("coordinates");
                 if (edit) onSaveGeoreference?.(f, edit);
               }}
               onCommitNote={(text) => onSaveLocalityNote?.(f, text)}
-              onClear={mine ? () => { setEditingCoords(null); onClearGeoreference?.(f); } : undefined}
+              onClear={mine ? () => { closeCellEditor("coordinates"); onClearGeoreference?.(f); } : undefined}
             />
           );
         }
         const startEditing = (e: React.MouseEvent) => {
           e.stopPropagation();
-          setEditingCoords(p.gbifID);
+          openCellEditor("coordinates", p.gbifID);
         };
         // The note store is what's read; a georeference saved before it
         // existed still carries its own remarks.
@@ -535,7 +587,7 @@ export function buildRecordColumns(ctx: RecordColumnsContext): ColumnDef[] {
               <RadiusCellEditor
                 initial={String(mine.coordinateUncertaintyInMeters)}
                 onCommit={(metres) => {
-                  setEditingRadius(null);
+                  closeCellEditor("radius");
                   if (metres != null)
                     onSaveGeoreference(f, {
                       lat: mine.decimalLatitude,
@@ -550,7 +602,7 @@ export function buildRecordColumns(ctx: RecordColumnsContext): ColumnDef[] {
           // at a default that has to be visible to be corrected.
           return (
             <button
-              onClick={(e) => { e.stopPropagation(); setEditingRadius(p.gbifID); }}
+              onClick={(e) => { e.stopPropagation(); openCellEditor("radius", p.gbifID); }}
               title="The radius around your point, in metres — how much ground the locality description actually covers. Click to change it."
               className="text-violet-600 dark:text-violet-400 hover:underline decoration-dotted"
             >

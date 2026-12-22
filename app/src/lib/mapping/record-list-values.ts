@@ -78,7 +78,7 @@ export const EXTRA_COLUMNS: { key: string; label: string; title: string; numeric
 ];
 
 /** Date part only — GBIF eventDates carry a time component we never show. */
-export function formatDate(p: OccurrenceFeature["properties"]): string {
+export function recordDateText(p: OccurrenceFeature["properties"]): string {
   if (p.eventDate) return p.eventDate.slice(0, 10);
   if (p.year != null) return p.month != null ? `${p.year}-${String(p.month).padStart(2, "0")}` : String(p.year);
   return "";

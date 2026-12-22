@@ -1,11 +1,9 @@
 "use client";
 
+import { withUnfoldedDuplicates } from "@/lib/mapping/record-list-rows";
 import type { RecordSortState } from "@/hooks/mapping/list/useRecordSort";
 import { useCallback, useMemo, useState } from "react";
 import type { OccurrenceListTableProps } from "@/components/mapping/list/types";
-
-
-
 
 import type { OccurrenceFeature } from "@/lib/mapping/occurrence-types";
 
@@ -43,25 +41,14 @@ export function useListRows({
     [sorted, showExcluded, isExcluded]
   );
 
-  /**
-   * The rows as drawn: each one, and — where its duplicates are unfolded —
-   * those beneath it. The duplicates are excluded records, so they are in no
-   * list of their own here; they are borrowed from the other tab to be read
-   * against the record they were set aside for.
-   */
-  const displayRows = useMemo(() => {
-    if (!duplicates || duplicates.size === 0) return rows;
-    const out: OccurrenceFeature[] = [];
-    for (const f of rows) {
-      out.push(f);
-      if (unfolded.has(f.properties.gbifID)) out.push(...(duplicates.get(f.properties.gbifID) ?? []));
-    }
-    return out;
-  }, [rows, duplicates, unfolded]);
+  /** The rows as drawn: each one, with its duplicates beneath it where they are unfolded. */
+  const displayRows = useMemo(() => withUnfoldedDuplicates(rows, duplicates, unfolded), [rows, duplicates, unfolded]);
+
+  const toggleShowExcluded = () => setShowExcluded((shown) => !shown);
 
   return {
     showExcluded,
-    setShowExcluded,
+    toggleShowExcluded,
     isExcluded,
     excludedCount,
     rows,

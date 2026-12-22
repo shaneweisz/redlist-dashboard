@@ -4,6 +4,18 @@ import type { OccurrenceListTableProps } from "@/components/mapping/list/types";
 import { useCallback, useState } from "react";
 import type { OccurrenceFeature } from "@/lib/mapping/occurrence-types";
 
+/** The cells a value can be typed into. */
+export type EditableCell = "coordinates" | "radius" | "date";
+
+/** The assessor's reason being rewritten: whose, for which value, and where its icon is. */
+export interface NoteEditorState {
+  feature: OccurrenceFeature;
+  kind: "georeference" | "date";
+  text: string;
+  x: number;
+  y: number;
+}
+
 /**
  * Which cell is open for typing (coordinates, radius or date, one record
  * each) and the editor for the assessor's note on a georeference or a date.
@@ -21,7 +33,6 @@ export function useCellEditing({
   dates: OccurrenceListTableProps["dates"];
   onSaveDate: OccurrenceListTableProps["onSaveDate"];
 }) {
-  // Default sort: newest first, matching GBIF's own default result order.
   /** The record whose Coordinates cell is open for typing, if any. */
   const [editingCoords, setEditingCoords] = useState<number | null>(null);
 
@@ -39,13 +50,7 @@ export function useCellEditing({
    * a table for. It lives behind an ⓘ beside the value: hovering reads it,
    * clicking rewrites it, and the column stays one line either way.
    */
-  const [noteEditor, setNoteEditor] = useState<{
-    feature: OccurrenceFeature;
-    kind: "georeference" | "date";
-    text: string;
-    x: number;
-    y: number;
-  } | null>(null);
+  const [noteEditor, setNoteEditor] = useState<NoteEditorState | null>(null);
 
   /**
    * Keeps what's in the note box, against the value it belongs to.
@@ -74,15 +79,32 @@ export function useCellEditing({
     }
   }, [noteEditor, georeferences, localityNotes, dates, onSaveLocalityNote, onSaveDate]);
 
+  /** Opens a record's cell for typing. */
+  const openCellEditor = useCallback((cell: EditableCell, gbifID: number) => {
+    if (cell === "coordinates") setEditingCoords(gbifID);
+    else if (cell === "radius") setEditingRadius(gbifID);
+    else setEditingDate(gbifID);
+  }, []);
+  const closeCellEditor = useCallback((cell: EditableCell) => {
+    if (cell === "coordinates") setEditingCoords(null);
+    else if (cell === "radius") setEditingRadius(null);
+    else setEditingDate(null);
+  }, []);
+
+  const openNoteEditor = useCallback((note: NoteEditorState) => setNoteEditor(note), []);
+  const typeNote = useCallback((text: string) => setNoteEditor((prev) => (prev ? { ...prev, text } : prev)), []);
+  const closeNoteEditor = useCallback(() => setNoteEditor(null), []);
+
   return {
     editingCoords,
-    setEditingCoords,
     editingRadius,
-    setEditingRadius,
     editingDate,
-    setEditingDate,
+    openCellEditor,
+    closeCellEditor,
     noteEditor,
-    setNoteEditor,
+    openNoteEditor,
+    typeNote,
+    closeNoteEditor,
     saveNote,
   };
 }

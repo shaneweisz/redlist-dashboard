@@ -27,14 +27,18 @@ export interface SortPrefs {
   asc: boolean;
 }
 
+/** A stored sort, or null when there is none or it isn't one. Throws on text that isn't JSON. */
+export function parseSortPrefs(raw: string | null): SortPrefs | null {
+  if (!raw) return null;
+  const parsed = JSON.parse(raw);
+  if (typeof parsed?.key !== "string" || typeof parsed?.asc !== "boolean") return null;
+  return parsed as SortPrefs;
+}
+
 export function loadSortPrefs(): SortPrefs | null {
   if (typeof window === "undefined") return null;
   try {
-    const raw = window.localStorage.getItem(SORT_PREFS_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    if (typeof parsed?.key !== "string" || typeof parsed?.asc !== "boolean") return null;
-    return parsed as SortPrefs;
+    return parseSortPrefs(window.localStorage.getItem(SORT_PREFS_KEY));
   } catch {
     return null;
   }
@@ -49,14 +53,18 @@ export function saveSortPrefs(prefs: SortPrefs) {
   }
 }
 
+/** A stored layout, or null when there is none or it isn't one. Throws on text that isn't JSON. */
+export function parseColumnPrefs(raw: string | null): ColumnPrefs | null {
+  if (!raw) return null;
+  const parsed = JSON.parse(raw);
+  if (!Array.isArray(parsed?.order) || !Array.isArray(parsed?.visible)) return null;
+  return parsed as ColumnPrefs;
+}
+
 export function loadColumnPrefs(): ColumnPrefs | null {
   if (typeof window === "undefined") return null;
   try {
-    const raw = window.localStorage.getItem(COLUMN_PREFS_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed?.order) || !Array.isArray(parsed?.visible)) return null;
-    return parsed as ColumnPrefs;
+    return parseColumnPrefs(window.localStorage.getItem(COLUMN_PREFS_KEY));
   } catch {
     return null;
   }

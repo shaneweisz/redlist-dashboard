@@ -4,11 +4,8 @@ import type { RowScrollState } from "@/hooks/mapping/list/useRowScroll";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ColumnDef } from "@/components/mapping/list/types";
 
-
-
-
 import { clearColumnPrefs, loadColumnPrefs, saveColumnPrefs, type ColumnPrefs } from "@/lib/mapping/record-list-prefs";
-import { ALWAYS_VISIBLE_COLUMNS, DEFAULT_VISIBLE_COLUMNS, MAX_COLUMN_WIDTH, MIN_COLUMN_WIDTH } from "@/lib/mapping/record-list-layout";
+import { PINNED_COLUMNS, DEFAULT_VISIBLE_COLUMNS, clampColumnWidth, layoutWithColumnMoved, layoutWithVisible, orderColumns } from "@/lib/mapping/record-list-layout";
 
 /**
  * Which columns are drawn, in what order and how wide: the reader's saved
@@ -39,27 +36,13 @@ export function useColumnLayout({
    * Resetting only the visible set left a reordered table looking unreset,
    * which is the one thing a reset button must not do.
    */
-  const resetPrefs = () => {
+  const resetLayout = () => {
     setColumnPrefs(null);
     clearColumnPrefs();
   };
 
   // The catalogue in the reader's own order, then the subset actually drawn.
-  // Unknown ids in stored prefs are ignored and new columns fall in at the end,
-  // so a saved layout survives this table gaining fields.
-  const orderedColumns = useMemo(() => {
-    // The unfold chevron and the excluded list's own columns lead, whatever
-    // the reader's saved order says. They're not fields of the record but
-    // handles on the row, and a saved layout from before they existed would
-    // otherwise leave them at the far right, past sixteen columns of fields.
-    const pinned = columns.filter((c) => ALWAYS_VISIBLE_COLUMNS.has(c.key));
-    const rest = columns.filter((c) => !ALWAYS_VISIBLE_COLUMNS.has(c.key));
-    if (!columnPrefs) return [...pinned, ...rest];
-    const byKey = new Map(rest.map((c) => [c.key, c]));
-    const ordered = columnPrefs.order.map((key) => byKey.get(key)).filter((c): c is ColumnDef => !!c);
-    const seen = new Set(ordered.map((c) => c.key));
-    return [...pinned, ...ordered, ...rest.filter((c) => !seen.has(c.key))];
-  }, [columns, columnPrefs]);
+  const orderedColumns = useMemo(() => orderColumns(columns, columnPrefs?.order ?? null), [columns, columnPrefs]);
 
   const visibleKeys = useMemo(
     () => new Set(columnPrefs ? columnPrefs.visible : DEFAULT_VISIBLE_COLUMNS),
@@ -70,7 +53,7 @@ export function useColumnLayout({
   // of the record but the tab's reason for existing, and a saved layout from
   // before they existed doesn't know to ask for them.
   const visibleColumns = useMemo(
-    () => orderedColumns.filter((c) => ALWAYS_VISIBLE_COLUMNS.has(c.key) || visibleKeys.has(c.key)),
+    () => orderedColumns.filter((c) => PINNED_COLUMNS.has(c.key) || visibleKeys.has(c.key)),
     [orderedColumns, visibleKeys]
   );
 
@@ -88,10 +71,7 @@ export function useColumnLayout({
     const onMove = (e: MouseEvent) => {
       const drag = resizeRef.current;
       if (!drag) return;
-      const width = Math.min(
-        MAX_COLUMN_WIDTH,
-        Math.max(MIN_COLUMN_WIDTH, drag.startWidth + (e.clientX - drag.startX))
-      );
+      const width = clampColumnWidth(drag.startWidth + (e.clientX - drag.startX));
       const th = scrollRef.current?.querySelector<HTMLElement>(`th[data-column="${drag.key}"]`);
       if (th) {
         th.style.width = `${width}px`;
@@ -122,30 +102,23 @@ export function useColumnLayout({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resizingColumn]);
 
-  const setVisible = (keys: string[]) => {
-    // Store in catalogue order so the visible list can't imply an order that
-    // contradicts the column order itself.
-    const wanted = new Set(keys);
-    updatePrefs({
-      order: orderedColumns.map((c) => c.key),
-      visible: orderedColumns.filter((c) => wanted.has(c.key)).map((c) => c.key),
-      widths: columnWidths,
-    });
+  /** Shows exactly these columns, in the order they already have. */
+  const showColumns = (keys: string[]) => {
+    updatePrefs(layoutWithVisible(orderedColumns.map((c) => c.key), keys, columnWidths));
   };
 
   /** Drops the dragged column into the position of the one it was dropped on. */
   const moveColumnBefore = (dragged: string | null, target: string) => {
-    if (!dragged || dragged === target) return;
-    const order = orderedColumns.map((c) => c.key);
-    const from = order.indexOf(dragged);
-    const to = order.indexOf(target);
-    if (from < 0 || to < 0) return;
-    order.splice(to, 0, ...order.splice(from, 1));
-    updatePrefs({
-      order,
-      visible: order.filter((k) => visibleKeys.has(k)),
-      widths: columnWidths,
-    });
+    const next = layoutWithColumnMoved(orderedColumns.map((c) => c.key), visibleKeys, columnWidths, dragged, target);
+    if (next) updatePrefs(next);
+  };
+
+  const startColumnDrag = (key: string) => setDragColumn(key);
+  const endColumnDrag = () => setDragColumn(null);
+  /** Lets go of the dragged column on another: it takes that one's place. */
+  const dropColumnOn = (target: string) => {
+    moveColumnBefore(dragColumn, target);
+    setDragColumn(null);
   };
 
   /** A press on a column's edge: the drag starts from the width it has now. */
@@ -155,19 +128,18 @@ export function useColumnLayout({
   };
 
   return {
-    columnPrefs,
-    setColumnPrefs,
     dragColumn,
-    setDragColumn,
+    startColumnDrag,
+    dropColumnOn,
+    endColumnDrag,
     resizingColumn,
     startResize,
-    resetPrefs,
+    resetLayout,
     orderedColumns,
     visibleKeys,
     visibleColumns,
     columnWidths,
-    setVisible,
-    moveColumnBefore,
+    showColumns,
   };
 }
 

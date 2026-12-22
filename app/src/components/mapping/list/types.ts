@@ -19,16 +19,9 @@ export interface ColumnDef {
     f: OccurrenceFeature,
     index: number
   ) => React.ReactNode;
-  /** A control drawn in the header beside the label — the Included column's
-   *  show/hide toggle. Its own clicks are kept off the sort handler. */
-  headerExtra?: React.ReactNode;
   /** Half the usual side padding: for a column of one glyph, the padding was
    *  most of the column. */
   compact?: boolean;
-  /** Draws only `headerExtra` in the header: the eye says "shown" by itself,
-   *  and the word beside it was spending a column's width on saying it twice.
-   *  The label is still what the column picker lists. */
-  headerIconOnly?: boolean;
 }
 
 export interface OccurrenceListTableProps {

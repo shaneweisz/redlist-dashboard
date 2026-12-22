@@ -1,11 +1,9 @@
 "use client";
 
+import { firstSortAscending, sortRecords } from "@/lib/mapping/record-list-rows";
 import type { ColumnDef } from "@/components/mapping/list/types";
 import { useMemo, useState } from "react";
 import type { OccurrenceListTableProps } from "@/components/mapping/list/types";
-
-
-
 
 import { loadSortPrefs, saveSortPrefs } from "@/lib/mapping/record-list-prefs";
 
@@ -27,30 +25,13 @@ export function useRecordSort({
 
   const [sortAsc, setSortAsc] = useState(() => loadSortPrefs()?.asc ?? false);
 
-  const sorted = useMemo(() => {
-    const col = columns.find((c) => c.key === sortKey);
-    if (!col) return occurrences;
-    const dir = sortAsc ? 1 : -1;
-    return [...occurrences].sort((a, b) => {
-      const av = col.value(a.properties, a);
-      const bv = col.value(b.properties, b);
-      // Blanks always sort last, whichever direction the column is sorted in —
-      // a page of empty cells at the top is never what you asked for.
-      if (av == null && bv == null) return 0;
-      if (av == null) return 1;
-      if (bv == null) return -1;
-      if (typeof av === "number" && typeof bv === "number") return (av - bv) * dir;
-      return String(av).localeCompare(String(bv)) * dir;
-    });
-  }, [occurrences, columns, sortKey, sortAsc]);
+  const sorted = useMemo(
+    () => sortRecords(occurrences, columns, sortKey, sortAsc),
+    [occurrences, columns, sortKey, sortAsc]
+  );
 
   const toggleSort = (key: string) => {
-    // Text columns read best A→Z first; dates and counts most-recent/largest
-    // first.
-    const asc =
-      key === sortKey
-        ? !sortAsc
-        : !["date", "uncertainty", "elevation", "gbifID", "flags", "coordinates"].includes(key);
+    const asc = key === sortKey ? !sortAsc : firstSortAscending(key);
     setSortKey(key);
     setSortAsc(asc);
     // Kept, because it is a way of reading rather than a passing choice: an
@@ -61,9 +42,7 @@ export function useRecordSort({
 
   return {
     sortKey,
-    setSortKey,
     sortAsc,
-    setSortAsc,
     sorted,
     toggleSort,
   };

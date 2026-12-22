@@ -6,6 +6,10 @@ import {
   resolvePrimary,
 } from "@/lib/mapping/georeferences";
 
+/** How long the button is held, and how far it may stray, before it's a drag. */
+const HOLD_MS = 350;
+const HOLD_SLOP = 6;
+
 /**
  * Dragging one row onto another to say the first duplicates the second: a
  * press held on a row becomes a drag, and the row under the pointer is where
@@ -18,6 +22,14 @@ export function useDuplicateDrag({
   exclusions: OccurrenceListTableProps["exclusions"];
   onMarkDuplicate: OccurrenceListTableProps["onMarkDuplicate"];
 }) {
+  /**
+   * The row being dragged, and the row it is over.
+   *
+   * Duplicates are the commonest reason to set a record aside, and the
+   * duplicate-of relationship is between two specific records — so saying it
+   * by dragging one onto the other is both quicker than typing a reason and
+   * more precise than the reason anyone would type.
+   */
   const [draggingId, setDraggingId] = useState<number | null>(null);
 
   const [dropTargetId, setDropTargetId] = useState<number | null>(null);
@@ -27,11 +39,6 @@ export function useDuplicateDrag({
   const dropRef = useRef<number | null>(null);
 
   dropRef.current = dropTargetId;
-
-  /** How long the button is held, and how far it may stray, before it's a drag. */
-  const HOLD_MS = 350;
-
-  const HOLD_SLOP = 6;
 
   const cancelHold = useCallback(() => {
     if (holdRef.current) window.clearTimeout(holdRef.current.timer);
