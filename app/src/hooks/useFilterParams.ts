@@ -4,6 +4,7 @@ import { isFaoCode } from "@/lib/fao-areas";
 import { useState, useCallback, useEffect, useRef, useMemo } from "react";
 import { primeFilterBaseline, reportFilterUsage } from "@/lib/analytics/events";
 import { REALM_VIEW_OPEN } from "@/lib/realm-percent";
+import { endOverlay, overlayIsOpen, overlayMark } from "@/lib/dashboard/overlay-entry";
 import { LITERATURE_RANGE_KEYS, literatureKeyParts, type LiteratureRanges } from "@/lib/literature";
 import { DEFAULT_GBIF_RECORD_MODE, type GbifRecordMode, GBIF_RANGE_KEYS, DEFAULT_GBIF_CHART_KEY, gbifKeyParts, type GbifRangeKey, type GbifRanges } from "@/lib/gbif-records";
 import {
@@ -31,9 +32,6 @@ export type PlainField = Exclude<keyof FilterState,
   | "viewMode" | "layoutMode" | "originLayout" | "taxa" | "subgroups" | "assessmentScope"
   | "species" | "tab" | "sortField" | "sortDirection" | "sortField2" | "sortDirection2"
   | "gbifRanges" | "mapSortKey" | "mapSortDirection" | "triageKey" | "triageNeMode" | "triageGroup">;
-
-/** An overlay's id, on its history entries (history.state). */
-const OVERLAY_ENTRY = "overlayEntry";
 
 /** How every setter changes the state: see useFilterParams' `change`. */
 type Change = (step: (prev: FilterState) => FilterState, push: boolean) => void;
@@ -68,26 +66,9 @@ export function useFilterParams() {
   // Consumers can check this to avoid clearing URL-driven state.
   const fromPopstateRef = useRef(false);
 
-  // An overlay on the page (the charts' sheet) is a history entry of its own,
-  // so Back closes it. What is picked in it is written over that entry, and
-  // the one under it still has the URL from before. So the entries an overlay
-  // is over or on carry its id, and coming back to one of them while it is
-  // open, the state stays and is written there, instead of being read from
-  // it. Once it is closed (or the page reloaded) they are entries like any other.
+  // The state as an overlay that closes leaves it (lib/dashboard/overlay-entry).
   const stateRef = useRef(state);
   useEffect(() => { stateRef.current = state; });
-  const overlayRef = useRef<{ id: number; leaving: boolean } | null>(null);
-  const pushOverlayEntry = useCallback(() => {
-    const id = Date.now();
-    overlayRef.current = { id, leaving: false };
-    window.history.replaceState({ [OVERLAY_ENTRY]: id }, "", window.location.href);
-    window.history.pushState({ [OVERLAY_ENTRY]: id }, "", window.location.href);
-  }, []);
-  const leaveOverlayEntry = useCallback(() => {
-    if (!overlayRef.current || overlayRef.current.leaving) return; // a second tap would go back twice
-    overlayRef.current.leaving = true;
-    window.history.back();
-  }, []);
 
   // Hydrate from URL on mount + sync on popstate (back/forward button)
   useEffect(() => {
@@ -98,9 +79,7 @@ export function useFilterParams() {
     // filtered link would count every filter in it as freshly applied.
     primeFilterBaseline(window.location.search);
     const onPopState = (e: PopStateEvent) => {
-      const overlay = overlayRef.current;
-      overlayRef.current = null;
-      if (overlay && e.state?.[OVERLAY_ENTRY] === overlay.id) {
+      if (endOverlay(e.state)) {
         // Before the page's other listeners, registered after this one, read
         // the URL. With none of the entry's state passed on, Next's router
         // takes the URL as its own (it skips a state it knows as its own, and
@@ -112,7 +91,7 @@ export function useFilterParams() {
       setState(parseParams(window.location.search));
     };
     window.addEventListener("popstate", onPopState);
-    return () => window.removeEventListener("popstate", onPopState);
+    return () => { window.removeEventListener("popstate", onPopState); endOverlay(); };
   }, []);
 
   // Write URL silently (no Next.js navigation, no re-render loop). Merges this
@@ -121,11 +100,10 @@ export function useFilterParams() {
   const syncUrl = useCallback((newState: FilterState, push: boolean) => {
     const qs = mergeParamsIntoSearch(window.location.search, newState);
     const url = window.location.pathname + qs;
-    const entry = overlayRef.current && { [OVERLAY_ENTRY]: overlayRef.current.id };
     if (push) {
-      window.history.pushState(entry, "", url);
+      window.history.pushState(overlayMark(), "", url);
     } else {
-      window.history.replaceState(entry, "", url);
+      window.history.replaceState(overlayMark(), "", url);
     }
     // Every filter change routes through here regardless of which setter caused
     // it, which makes this the one place that sees them all. It only emits on
@@ -498,7 +476,8 @@ export function useFilterParams() {
   );
 
   // `push` adds a history entry, for a clear that is the user's own click
-  // rather than part of a navigation that has already pushed one.
+  // rather than part of a navigation that has already pushed one. (In an
+  // overlay it is one of the picks written over the overlay's own entry.)
   // `keepSubgroups`: the sub-groups are where in the taxonomy the page is (a
   // family under its order), not a filter laid over it, for a caller whose
   // Clear all leaves the taxon alone.
@@ -512,7 +491,7 @@ export function useFilterParams() {
       ...(prev.originLayout === "country" ? { countries: prev.countries } : {}),
       // A realm a taxon was reached in from the Realm view is where it is too.
       ...(prev.originLayout === "realm" ? { systems: prev.systems } : {}),
-    }), !!opts?.push),
+    }), !!opts?.push && !overlayIsOpen()),
     [change]
   );
 
@@ -548,8 +527,6 @@ export function useFilterParams() {
     /** The whole URL state, by schema field: what a new filter reads (with setFilter). */
     filters: state,
     setFilter,
-    pushOverlayEntry,
-    leaveOverlayEntry,
     viewMode: state.viewMode,
     layoutMode: state.layoutMode,
     originLayout: state.originLayout,

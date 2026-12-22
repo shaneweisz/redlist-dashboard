@@ -97,7 +97,7 @@ export function usePanes(input: DashboardFiltersState & DashboardSpeciesState) {
   const listWide = chartsNarrow && selectedSpeciesKey == null;
   /** A window with room for one pane: the list, with the charts as a sheet over it. */
   const singlePane = panesSingle;
-  const sheet = useChartsSheet(input);
+  const sheet = useChartsSheet(panesSingle);
   /** What the species pane shows: three views of one list. In the URL
    *  (display=scatter, display=tree), so a link can open on either. */
   const speciesView: SpeciesView = input.filters.speciesView === "scatter" ? "triage" : input.filters.speciesView === "tree" ? "tree" : "table";

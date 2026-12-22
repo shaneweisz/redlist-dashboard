@@ -1,3 +1,4 @@
+import { pushDashboardUrl } from "@/lib/dashboard/overlay-entry";
 import { dashboardHref, parseParams } from "@/hooks/useFilterParams";
 
 /**
@@ -11,7 +12,7 @@ import { dashboardHref, parseParams } from "@/hooks/useFilterParams";
  */
 export function openDashboard(href: string): void {
   if (window.location.pathname === "/") {
-    window.history.pushState(null, "", href);
+    pushDashboardUrl(href);
     window.dispatchEvent(new PopStateEvent("popstate"));
   } else {
     window.location.assign(href);

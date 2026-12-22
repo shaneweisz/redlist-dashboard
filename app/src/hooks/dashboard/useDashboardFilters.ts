@@ -130,7 +130,6 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
     species: urlSpecies, tab: urlTab,
     setSpeciesParam, setTabParam,
     fromPopstateRef,
-    pushOverlayEntry, leaveOverlayEntry,
   } = useFilterParams();
   // Not Evaluated species have no assessment, so no New or % New: the chart
   // shows Total there whatever the URL asks for. Nor under a region scope: the
@@ -653,7 +652,6 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
   };
 
   return {
-    pushOverlayEntry, leaveOverlayEntry,
     panesActive, panesSingle, placeCountries, placeRealms, realmAwaiting, placeAwaiting, goToCountries, goToRealms, leaveRealm, changeRealms, leavePlace, changePlace, originLayout, toggleSubgroup, clearAllFilters,
     viewMode, onViewModeChange, switchViewWithMatch, switchViewWithBreakdown, isNewAssessments, selectedRow, setSelectedRow, neNoteOpen, setNeNoteOpen,
     neNoteRef, taxonRank, dataAsOf, layoutMode, setLayoutMode, navigateToTaxonSubgroup, openRealmTaxon,

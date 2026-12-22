@@ -106,24 +106,32 @@ export function ChartsSheet({ openerRef, scrollTopRef }: {
   // the list's scatter ends here.
   useEffect(() => () => previewOnTriage(null), [previewOnTriage]);
 
-  const [drag, setDrag] = useState<{ from: number; by: number } | null>(null);
+  // Where a drag of its top started, and how far down it is drawn. Letting go
+  // measures from the pointer itself: a flick's last move may not be drawn yet.
+  const dragFrom = useRef<number | null>(null);
+  const [draggedBy, setDraggedBy] = useState(0);
+  const draggedTo = (e: PointerEvent) => (dragFrom.current == null ? 0 : Math.max(0, e.clientY - dragFrom.current));
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
     if ((e.target as Element).closest("button")) return;
     e.currentTarget.setPointerCapture(e.pointerId);
-    setDrag({ from: e.clientY, by: 0 });
+    dragFrom.current = e.clientY;
   };
   const counting = (speciesLoading && totalFiltered === 0) || textPending;
   return (
     <div className="fixed inset-0 z-40 flex flex-col justify-end text-zinc-900 dark:text-zinc-100">
       <div aria-hidden data-sheet-scrim onClick={closeChartsSheet} className="absolute inset-0 bg-zinc-950/40" />
       <div ref={sheet} role="dialog" aria-modal="true" aria-label="Charts and filters" tabIndex={-1} data-charts-sheet
-        style={drag ? { transform: `translateY(${drag.by}px)` } : undefined}
+        style={draggedBy ? { transform: `translateY(${draggedBy}px)` } : undefined}
         className="relative h-[calc(100%-3.5rem)] flex flex-col rounded-t-2xl overflow-hidden outline-none bg-zinc-50 dark:bg-zinc-950 shadow-2xl transition-[translate] duration-200 starting:translate-y-full motion-reduce:transition-none">
         <div data-sheet-handle
           onPointerDown={onPointerDown}
-          onPointerMove={(e) => { if (drag) setDrag({ from: drag.from, by: Math.max(0, e.clientY - drag.from) }); }}
-          onPointerUp={() => { if (drag && drag.by > CLOSE_DRAG) closeChartsSheet(); else setDrag(null); }}
-          onPointerCancel={() => setDrag(null)}
+          onPointerMove={(e) => setDraggedBy(draggedTo(e))}
+          onPointerUp={(e) => {
+            const by = draggedTo(e);
+            dragFrom.current = null;
+            if (by > CLOSE_DRAG) closeChartsSheet(); else setDraggedBy(0);
+          }}
+          onPointerCancel={() => { dragFrom.current = null; setDraggedBy(0); }}
           className="shrink-0 touch-none bg-white dark:bg-zinc-900 border-b border-zinc-200 dark:border-zinc-800">
           <div aria-hidden className="mx-auto mt-2 w-9 h-1 rounded-full bg-zinc-300 dark:bg-zinc-600" />
           <div className="flex items-center gap-2 pl-4 pr-2 py-1">
