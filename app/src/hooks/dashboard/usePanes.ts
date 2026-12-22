@@ -96,7 +96,7 @@ export function usePanes(input: DashboardFiltersState & DashboardSpeciesState) {
   const listWide = chartsNarrow && selectedSpeciesKey == null;
   /** In a window with room for one pane: the charts or the list. A species
    *  is opened from the list, so closing it comes back to the list. */
-  const [singleWanted, setSinglePane] = useState<"charts" | "species">("charts");
+  const [singleWanted, setSinglePane] = useState<"charts" | "species">("species");
   if (panesSingle && selectedSpeciesKey != null && singleWanted !== "species") setSinglePane("species");
   const singlePane = panesSingle ? singleWanted : null;
   /** What the species pane shows: three views of one list. In the URL

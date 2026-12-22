@@ -156,7 +156,7 @@ export function TaxonBreadcrumb() {
                 {selectedRow?.pending ? (
                   <span className="inline-block animate-spin h-3 w-3 border-2 border-zinc-400 border-t-transparent rounded-full" aria-label="Loading" />
                 ) : selectedRow && (
-                  <span className="font-normal tabular-nums text-zinc-500 dark:text-zinc-400">
+                  <span className="max-sm:hidden font-normal tabular-nums text-zinc-500 dark:text-zinc-400">
                     {(isNewAssessments ? selectedRow.notEvaluated ?? selectedRow.assessed : selectedRow.assessed).toLocaleString()}
                   </span>
                 )}

@@ -212,7 +212,7 @@ export function SpeciesTable() {
               </button>
             )}
           </nav>
-          <div className="flex items-center justify-between gap-3 px-2 py-1.5 border-t border-zinc-100 dark:border-zinc-800/70">
+          <div className="max-sm:hidden flex items-center justify-between gap-3 px-2 py-1.5 border-t border-zinc-100 dark:border-zinc-800/70">
             <label className="flex items-center gap-1">
               Rows
               <select value={rowsChoice} onChange={(e) => setPageSize(e.target.value === "fit" ? "fit" : Number(e.target.value))}

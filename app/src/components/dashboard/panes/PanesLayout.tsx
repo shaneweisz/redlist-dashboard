@@ -9,6 +9,7 @@ import { parseDynamicNodeId } from "@/lib/dynamic-taxon";
 import { findNode } from "@/lib/taxonomy-utils";
 import TaxaIcon from "@/components/TaxaIcon";
 import { PanesShell, type PaneSlot } from "@/components/dashboard/panes/PanesShell";
+import { ChartsButton, ChartsSheet } from "@/components/dashboard/panes/ChartsSheet";
 import { PanesBar } from "@/components/dashboard/panes/PanesBar";
 import { RailFilterPills, SpeciesPaneBody, SpeciesPaneHeader } from "@/components/dashboard/panes/SpeciesPane";
 import { OneSpeciesBody, OneSpeciesHeader } from "@/components/dashboard/panes/OneSpeciesPane";
@@ -184,5 +185,11 @@ export function PanesLayout() {
       })}
     </div>
   ) : null;
+  if (singlePane && !speciesOpen) return (
+    <>
+      <PanesShell bar={<><PanesBar /></>} foot={<ChartsButton />} single sizes={{ charts: "absent", species: "open", one: "absent" }} slots={slots} />
+      {singlePane === "charts" && <ChartsSheet />}
+    </>
+  );
   return <PanesShell bar={<PanesBar />} foot={foot} single={!!singlePane} sizes={paneSizes(speciesOpen, chartsFolded, listFolded, singlePane, chartsNarrow)} slots={slots} />;
 }

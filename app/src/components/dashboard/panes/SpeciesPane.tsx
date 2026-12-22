@@ -7,6 +7,7 @@ import { useHeaderShowsFilters } from "@/components/dashboard/header-state";
 import { Spinner } from "@/components/dashboard/parts";
 import { CHART_SEGMENTED_CLASS, chartSegmentClass } from "@/components/redlist/chart-controls";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
+import { CountSwitch, countSwitchOn } from "@/components/dashboard/panes/ChartsSheet";
 import { SpeciesTable } from "@/components/dashboard/SpeciesTable";
 import { SpeciesTree } from "@/components/dashboard/SpeciesTree";
 import { TriagePanel } from "@/components/dashboard/Triage";
@@ -100,7 +101,7 @@ export function SpeciesPaneHeader() {
       <h2 data-species-count className="flex items-baseline gap-1.5 whitespace-nowrap text-zinc-900 dark:text-zinc-100">
         {(speciesLoading && totalFiltered === 0) || textPending
           ? <><Spinner className="h-3.5 w-3.5 self-center" /><span className="text-sm font-semibold">Species</span></>
-          : <><span className="text-base font-bold tabular-nums">{totalFiltered.toLocaleString()}</span><span className="text-sm font-semibold">species</span></>}
+          : countSwitchOn() ? <CountSwitch total={totalFiltered} /> : <><span className="text-base font-bold tabular-nums">{totalFiltered.toLocaleString()}</span><span className="text-sm font-semibold">species</span></>}
       </h2>
       {/* The pane's controls, at its right: which view, and the fold. */}
       <div className="ml-auto flex items-center gap-2">
