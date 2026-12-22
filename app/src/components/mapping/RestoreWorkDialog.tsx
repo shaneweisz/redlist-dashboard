@@ -2,6 +2,7 @@
 
 import { createPortal } from "react-dom";
 import { chartControlClass } from "@/components/redlist/chart-controls";
+import { useEscapeKey } from "@/hooks/useEscapeKey";
 import { summariseBackup, type EditsBackup } from "@/lib/mapping/edits-backup";
 
 /**
@@ -26,6 +27,7 @@ export default function RestoreWorkDialog({
   onRestore: (backup: EditsBackup) => void;
   onCancel: () => void;
 }) {
+  useEscapeKey(onCancel);
   return createPortal(
     <div
       className="fixed inset-0 z-[10001] flex items-center justify-center p-4 bg-black/40"

@@ -2,6 +2,7 @@
 
 import { createPortal } from "react-dom";
 import { chartControlClass } from "@/components/redlist/chart-controls";
+import { useEscapeKey } from "@/hooks/useEscapeKey";
 
 /**
  * Asks before every excluded record is put back.
@@ -22,6 +23,7 @@ export default function PutAllBackDialog({
   onConfirm: () => void;
   onCancel: () => void;
 }) {
+  useEscapeKey(onCancel);
   return createPortal(
     <div
       className="fixed inset-0 z-[10001] flex items-center justify-center p-4 bg-black/40"

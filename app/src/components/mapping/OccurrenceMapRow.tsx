@@ -69,6 +69,7 @@ import { beginRadiusDrag } from "@/lib/mapping/radius-drag";
 import { useAssessorEdits } from "@/hooks/mapping/useAssessorEdits";
 import { useAssessorActions } from "@/hooks/mapping/useAssessorActions";
 import { FULLSCREEN_MAX_MAP_PCT, FULLSCREEN_MIN_MAP_PCT, useLegendResize, useListEdgeResize, useSplitDivider } from "@/hooks/mapping/usePaneResize";
+import { useMapFit } from "@/hooks/mapping/useMapFit";
 import { usePointFile } from "@/hooks/mapping/usePointFile";
 import { useMe } from "@/components/MeProvider";
 import { useInatPhotos } from "@/hooks/mapping/useInatPhotos";
@@ -1145,7 +1146,7 @@ function OccurrenceViewer({
       cancelHoverClear();
       setHoverSource("map");
       setHoveredFeature(record);
-      setHoveredPanel("main");
+      setHoveredPanel(null);
     },
     [occurrences, cancelHoverClear]
   );
@@ -1176,6 +1177,21 @@ function OccurrenceViewer({
     () => splitAtDate(filteredOccurrences, splitDate),
     [splitDate, filteredOccurrences]
   );
+
+  /**
+   * The map whose panel a record opens on.
+   *
+   * The map says which when the record was pointed at there. A record reached
+   * from the list or from its marker has no map of its own, so it opens on the
+   * one that draws it: the only map, or in split view the side of the date it
+   * falls on.
+   */
+  const tooltipPanel = useMemo(() => {
+    if (hoveredPanel) return hoveredPanel;
+    if (!splitView) return "main";
+    const id = hoveredFeature?.properties.gbifID;
+    return postAssessmentOccs.some((o) => o.properties.gbifID === id) ? "after" : "before";
+  }, [hoveredPanel, splitView, hoveredFeature, postAssessmentOccs]);
 
   // In-range/out-of-range breakdown of the currently-filtered GBIF occurrences
   // against the currently-visible IUCN range polygons — recomputed whenever the
@@ -1284,132 +1300,12 @@ function OccurrenceViewer({
   );
 
   // FitBounds helper using map ref
-  const fitMapToBbox = useCallback((bbox: [number, number, number, number]) => {
-    const map = mapRef.current;
-    if (!map) return false;
-    const [minLon, minLat, maxLon, maxLat] = bbox;
-    if (minLon === maxLon && minLat === maxLat) {
-      map.flyTo({ center: [minLon, minLat], zoom: 10, duration: 500 });
-    } else {
-      map.fitBounds([[minLon, minLat], [maxLon, maxLat]], { padding: 40, maxZoom: 14, duration: 500 });
-    }
-    return true;
-  }, []);
-
-  /**
-   * Bring the radius into view when it is asked for, and when it changes.
-   *
-   * Drawn to scale and left alone, a 10 km circle on a map fitted to a species'
-   * whole range is a few pixels across — technically the answer and no use as
-   * one. Fitting to the circle is what makes "within 10 km" a place rather than
-   * a number. Keyed on the search and its radius, so switching to another
-   * question's tab takes you to where that question was asked, and panning away
-   * to look at something is not undone on the next render.
-   */
-  const fittedNearbyRef = useRef<string | null>(null);
-  useEffect(() => {
-    if (!nearbyActive) {
-      fittedNearbyRef.current = null;
-      return;
-    }
-    const key = `${nearbyActive.id},${nearbyActive.radiusKm}`;
-    if (fittedNearbyRef.current === key) return;
-    // Not while the ring is being dragged. Fitting to the circle mid-drag zooms
-    // the map out from under the pointer, which makes the pointer further away
-    // in kilometres, which fits the map out again: every drag ran away to the
-    // widest radius on offer. Marked as fitted so letting go doesn't jump the
-    // view either — the reader is already looking at the circle they drew.
-    if (draggingRadiusRef.current) {
-      fittedNearbyRef.current = key;
-      return;
-    }
-    // Twice the circle, not the circle itself. Fitted tight, the ring reaches
-    // the edges of the map and there is nowhere left to drag it out to — a
-    // radius could only ever be made smaller. At half the width it is still
-    // unmistakably the subject, and 10 km can be pulled out to 100.
-    const ring = uncertaintyCircle(
-      nearbyActive.lat,
-      nearbyActive.lng,
-      nearbyActive.radiusKm * 2000
-    ).coordinates[0];
-    const lons = ring.map((c) => c[0]);
-    const lats = ring.map((c) => c[1]);
-    if (fitMapToBbox([Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)])) {
-      fittedNearbyRef.current = key;
-    }
-  }, [nearbyActive, fitMapToBbox]);
-
-  // Track whether we've fitted bounds for the current bbox
-  const fittedBboxRef = useRef<string | null>(null);
-  const pendingBboxRef = useRef<[number, number, number, number] | null>(null);
-
-  // Reset fitted state when split view toggles (new map instances are mounted)
-  const prevSplitViewRef = useRef(splitView);
-  useEffect(() => {
-    if (prevSplitViewRef.current !== splitView) {
-      prevSplitViewRef.current = splitView;
-      fittedBboxRef.current = null;
-      if (bbox) {
-        pendingBboxRef.current = bbox;
-      }
-    }
-  }, [splitView, bbox]);
-
-  // Entering or leaving fullscreen changes the map's size dramatically, and a
-  // map keeps its centre and zoom when it resizes — so on a species whose
-  // records sit off to one side, the change can slide them straight out of
-  // view. Re-fit to the data once the new layout has settled.
-  const prevFullscreenRef = useRef(fullscreen);
-  useEffect(() => {
-    if (prevFullscreenRef.current === fullscreen) return;
-    prevFullscreenRef.current = fullscreen;
-    if (!bbox) return;
-    const timer = window.setTimeout(() => {
-      mapRef.current?.resize();
-      if (!fitMapToBbox(bbox)) pendingBboxRef.current = bbox;
-    }, 80);
-    return () => window.clearTimeout(timer);
-  }, [fullscreen, bbox, fitMapToBbox]);
-
-  // Fit bounds when the (unfiltered) bbox changes (may need to wait for map to
-  // be ready) — deliberately keyed on `bbox` (the server-computed extent of
-  // every loaded record), not a filtered subset: re-fitting to whatever's left
-  // after toggling a filter checkbox felt jarring, since the view would jump
-  // every time. The map now only re-fits on genuinely new data (a new species,
-  // or loading a larger sample), not on filter changes.
-  useEffect(() => {
-    if (!bbox) return;
-    const key = bbox.join(",");
-    if (fittedBboxRef.current === key) return;
-    if (fitMapToBbox(bbox)) {
-      fittedBboxRef.current = key;
-      pendingBboxRef.current = null;
-    } else {
-      // Map not ready yet — store as pending for onLoad
-      pendingBboxRef.current = bbox;
-    }
-  }, [bbox, fitMapToBbox]);
-
-  // Called when the MapGL component finishes loading
-  /**
-   * Fit whenever a map instance loads, not only when a fit was left pending.
-   *
-   * The panel swaps the map out for a spinner while occurrences are fetching,
-   * so every refetch — fetching the records without coordinates, loading more —
-   * mounts a brand new map at its default world view. The fit-once-per-bbox
-   * guard then skips it, because that bbox was already fitted on the previous
-   * instance, and the species' records end up as specks somewhere off-centre.
-   */
+  const { fitMapToBbox, fitLoadedMap } = useMapFit({ mapRef, bbox, splitView, fullscreen, nearbyActive, draggingRadiusRef });
   const handleMapLoad = useCallback(() => {
     const map = mapRef.current?.getMap();
     if (map) setViewArea(shownArea(map));
-    const target = pendingBboxRef.current ?? bbox;
-    if (!target) return;
-    if (fitMapToBbox(target)) {
-      fittedBboxRef.current = target.join(",");
-      pendingBboxRef.current = null;
-    }
-  }, [bbox, fitMapToBbox]);
+    fitLoadedMap();
+  }, [fitLoadedMap]);
 
   // Map event handlers
   /**
@@ -1806,7 +1702,7 @@ function OccurrenceViewer({
       setGroupIndex(0);
       setHoverSource("list");
       setHoveredFeature(feature);
-      setHoveredPanel("main");
+      setHoveredPanel(null);
     },
     [clearHoverSoon, cancelHoverClear, unpinTooltip]
   );
@@ -2491,7 +2387,7 @@ function OccurrenceViewer({
                   coordinates win over GBIF's where you've supplied both (you
                   only ever georeference a record GBIF got wrong or left
                   blank). */}
-              {tooltipPinned && hoveredFeature && hoveredPosition && !hoveredObs && hoverSource === "map" && hoveredPanel === panelId && (() => {
+              {tooltipPinned && hoveredFeature && hoveredPosition && !hoveredObs && hoverSource === "map" && tooltipPanel === panelId && (() => {
                 const [hLon, hLat] = hoveredPosition;
                 const shown = hoveredGroup[Math.min(groupIndex, hoveredGroup.length - 1)] ?? hoveredFeature;
                 const hInat = inatPhotosByGbifId.get(shown.properties.gbifID);
@@ -3502,7 +3398,7 @@ function OccurrenceViewer({
       setGroupIndex(0);
       setHoverSource("map");
       setHoveredFeature(feature);
-      setHoveredPanel("main");
+      setHoveredPanel(null);
       pinTooltip();
       // A record off the edge of the current view gets the view widened to
       // reach it, rather than the panel opening for a point that isn't there.
@@ -4630,11 +4526,8 @@ function OccurrenceViewer({
                 {/* The map/list arrangement is chosen from the table's own
                     footer, beside the column picker — it's a question about
                     reading the table, and it belongs with the other one. */}
-                {/* Fullscreen is a page of its own, so this is a real link:
-                    it can be copied, opened in a new tab, and shared, and the
-                    page it opens skips every dashboard query. In fullscreen the
-                    same slot becomes the way out — one button, not two. */}
-                {fullscreen ? fullscreenLink && (
+                {/* The way out of fullscreen, back to this species on the dashboard. */}
+                {fullscreen && fullscreenLink && (
                   <Link
                     href={dashboardHref}
                     title="Back to this species on the dashboard"
@@ -4644,19 +4537,6 @@ function OccurrenceViewer({
                       <path strokeLinecap="round" strokeLinejoin="round" d="M9 4H6a2 2 0 00-2 2v3m0 6v3a2 2 0 002 2h3m6 0h3a2 2 0 002-2v-3m0-6V6a2 2 0 00-2-2h-3" />
                     </svg>
                     Exit fullscreen
-                  </Link>
-                ) : fullscreenLink && (
-                  <Link
-                    href={`/mapping/${encodeURIComponent(speciesKey)}${
-                      nearbyParam ? `?near=${encodeURIComponent(nearbyParam)}` : ""
-                    }`}
-                    title="Open the map and record list fullscreen, on their own shareable page"
-                    className={`hidden sm:inline-flex items-center gap-1 shrink-0 ${chartControlClass(false, "")}`}
-                  >
-                    <svg className="w-3.5 h-3.5 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M4 8V5a1 1 0 011-1h3m8 0h3a1 1 0 011 1v3m0 8v3a1 1 0 01-1 1h-3m-8 0H5a1 1 0 01-1-1v-3" />
-                    </svg>
-                    <span className="hidden @3xl:inline">Fullscreen</span>
                   </Link>
                 )}
               </div>
