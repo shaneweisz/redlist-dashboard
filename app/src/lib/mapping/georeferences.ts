@@ -1,3 +1,4 @@
+import type { OccurrenceFeature } from "@/lib/mapping/occurrence-types";
 /**
  * Assessor-supplied georeferences for GBIF occurrence records.
  *
@@ -517,3 +518,13 @@ export const EXCLUSION_REASONS = [
   "Misidentified",
   "Outside the species' known range",
 ] as const;
+
+/**
+ * Which records offer a georeference affordance: those GBIF has no coordinates
+ * for, and those whose coordinates GBIF flags. Records GBIF is happy with are
+ * left alone — overriding a good coordinate is a different act from supplying a
+ * missing one, and inviting it here would quietly fork the source data.
+ */
+export function isGeoreferenceable(p: OccurrenceFeature["properties"]): boolean {
+  return p.coordinateStatus === "missing" || p.coordinateStatus === "issue";
+}
