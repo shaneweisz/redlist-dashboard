@@ -157,3 +157,6 @@ export function useRecordFilters(occurrences: OccurrenceFeature[], nativeCountri
     basisLoadedShownCounts: rowCounts.basis,
   };
 }
+
+/** The record filters as the hook hands them out: what the toolbar's menus read and set. */
+export type RecordFilterState = ReturnType<typeof useRecordFilters>;

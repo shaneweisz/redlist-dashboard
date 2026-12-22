@@ -215,3 +215,21 @@ export function uncertaintyNote({ drawn, ringed, tooWide, largestRing }: Uncerta
   }
   return parts.join(" ");
 }
+
+/** The span of the records' dates, as numbers for the colour ramp and labels for its key. */
+export function dateExtent(occurrences: { properties: { eventDate?: string | null; year?: number | null } }[]) {
+  const nums = occurrences
+    .map((o) => dateToNumeric(o.properties.eventDate, o.properties.year))
+    .filter((n): n is number => n != null);
+  if (nums.length === 0) return { minDateNum: 0, maxDateNum: 0, minDateLabel: "", maxDateLabel: "" };
+  const min = Math.min(...nums);
+  const max = Math.max(...nums);
+  const fmt = (ts: number) => {
+    const d = new Date(ts);
+    // Show just year if the range spans multiple years, otherwise show month/year
+    const rangeYears = new Date(max).getFullYear() - new Date(min).getFullYear();
+    if (rangeYears > 2) return String(d.getFullYear());
+    return d.toLocaleDateString("en-US", { month: "short", year: "numeric" });
+  };
+  return { minDateNum: min, maxDateNum: max, minDateLabel: fmt(min), maxDateLabel: fmt(max) };
+}
