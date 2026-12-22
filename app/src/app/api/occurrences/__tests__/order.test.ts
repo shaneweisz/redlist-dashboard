@@ -98,3 +98,15 @@ describe("/api/occurrences in an area", () => {
     expect(searches().some((q) => q.get("hasCoordinate") === "false")).toBe(false);
   });
 });
+
+describe("/api/occurrences for one group of records", () => {
+  it("asks for the area under the date and type filters the group is counted under", async () => {
+    records = make(5, 1000, "HUMAN_OBSERVATION");
+    await page("limit=300&area=22.5,-28.125,33.75,-22.5&eventDate=2016-11-01,*&basisOfRecord=HUMAN_OBSERVATION,PRESERVED_SPECIMEN");
+    const mapped = searches().find((q) => q.get("limit") === "300")!;
+    expect(mapped.get("eventDate")).toBe("2016-11-01,*");
+    expect(mapped.getAll("basisOfRecord")).toEqual(["HUMAN_OBSERVATION", "PRESERVED_SPECIMEN"]);
+    const bad = await GET(new NextRequest("http://localhost/api/occurrences?speciesKey=K&eventDate=yesterday"));
+    expect(bad.status).toBe(400);
+  });
+});

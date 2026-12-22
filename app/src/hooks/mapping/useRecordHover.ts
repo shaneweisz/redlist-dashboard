@@ -139,12 +139,20 @@ export function useRecordHover({ onClose }: { onClose: () => void }) {
    *
    * @param anchor where the popup hangs for a record with no position of its
    *   own (the imported point that matched it).
+   * @param unlessPinned for a record that opens by itself, not by a click: it
+   *   leaves a popup the reader opened alone.
+   * @returns whether the record was opened.
    */
   const openRecord = useCallback(
     (
       feature: OccurrenceFeature,
-      { mapId = null, anchor }: { mapId?: string | null; anchor?: { lng: number; lat: number } } = {}
+      {
+        mapId = null,
+        anchor,
+        unlessPinned = false,
+      }: { mapId?: string | null; anchor?: { lng: number; lat: number }; unlessPinned?: boolean } = {}
     ) => {
+      if (unlessPinned && popupPinnedRef.current) return false;
       cancelHoverClear();
       setPointFileHover(null);
       setHoverSource("map");
@@ -153,6 +161,7 @@ export function useRecordHover({ onClose }: { onClose: () => void }) {
       setHoveredFeature(feature);
       setHoveredMapId(mapId);
       pinPopup();
+      return true;
     },
     [cancelHoverClear, pinPopup, setHoveredFeature]
   );

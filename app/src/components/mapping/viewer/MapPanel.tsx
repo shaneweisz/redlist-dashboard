@@ -10,6 +10,8 @@ import { type OccurrenceFeature } from "@/lib/mapping/occurrence-types";
 import { MapGL, MapLayerSlots, ScaleControl } from "../map-gl";
 import MapOverlayLegend from "../overlays/MapOverlayLegend";
 import { allRecordsSourceId } from "../AllRecordsLayer";
+import RecordCellCard from "../RecordCellCard";
+import { SAMPLE_SIZE } from "@/hooks/mapping/useOccurrenceData";
 import { shownArea } from "@/lib/mapping/map-area";
 import { MapOverlayCallout, MapOverlayLayers, MapPlaceSearch } from "./lazy";
 import { registerShapeImages } from "./shapes";
@@ -48,6 +50,7 @@ import type { DrawnRecordsState } from "@/hooks/mapping/useDrawnRecords";
 import type { RecordStyleState } from "@/hooks/mapping/useRecordStyle";
 import type { RecordCountsState } from "@/hooks/mapping/useRecordCounts";
 import type { HoveredRecordState } from "@/hooks/mapping/useHoveredRecord";
+import type { RecordCellsState } from "@/hooks/mapping/useRecordCells";
 import type { MapPointerState } from "@/hooks/mapping/useMapPointer";
 import type { Dispatch, RefObject, SetStateAction } from "react";
 import type { RecordFieldsOf } from "@/lib/mapping/record-fields";
@@ -93,6 +96,7 @@ export default function MapPanel({
   drawn,
   toggles,
   overlays,
+  cells,
   pointer,
   tools,
   nearbyOnMap,
@@ -139,6 +143,7 @@ export default function MapPanel({
   drawn: DrawnRecordsState;
   toggles: LayerTogglesState;
   overlays: MapOverlays;
+  cells: RecordCellsState;
   pointer: MapPointerState;
   tools: MapToolsState;
   nearbyOnMap: NearbyOnMapState;
@@ -167,17 +172,21 @@ export default function MapPanel({
     bbox,
     recordSetTotals,
     loadingOccurrences,
+    loadingArea,
     occurrencesError,
     retryOccurrences,
   } = data;
-  const { isFullSample, allRecordsTiles } = loaded;
+  const { isFullSample, allRecordsTiles, loadedForTiles } = loaded;
+  const { card: recordCell, hiddenAdded, loadedIn, loadNow, clickable: cellsClickable } = cells;
+  /** Dark ground under the dots, for a colour that shows on it. */
+  const onImagery = basemap === "hybrid" || basemap === "satellite" || basemap === "dark";
   const {
     contextShown,
     contextGeoJson,
     visibleGeoreferences,
     georeferenceCirclesGeoJson,
   } = drawn;
-  const { setAllRecordsFailed } = toggles;
+  const { showAllRecords, setAllRecordsFailed } = toggles;
   const {
     handleMapClick,
     handleMapContextMenu,
@@ -191,6 +200,7 @@ export default function MapPanel({
     startPanning,
     stopPanning,
     openPointFileRow,
+    isTouchDevice,
   } = pointer;
   const {
     measure,
@@ -275,6 +285,8 @@ export default function MapPanel({
         loaded={loaded}
         drawn={drawn}
         toggles={toggles}
+        cellsClickable={cellsClickable}
+        isTouchDevice={isTouchDevice}
       />
       <div className={`${
         fullscreen
@@ -316,7 +328,7 @@ export default function MapPanel({
             onError={(e) => {
               const sourceId = (e as unknown as { sourceId?: string }).sourceId;
               if (sourceId?.startsWith("wdpa-")) overlays.setProtectedAreasDown(true);
-              if (sourceId === allRecordsSourceId(panelId)) setAllRecordsFailed(allRecordsTiles);
+              if (sourceId?.startsWith(allRecordsSourceId(panelId))) setAllRecordsFailed(allRecordsTiles);
             }}
             style={{ width: "100%", height: "100%" }}
             mapStyle={BASEMAP_STYLES[basemap].style}
@@ -372,6 +384,8 @@ export default function MapPanel({
               uncertaintyRingsFor={uncertaintyRingsFor}
               panelOccurrences={panelOccurrences}
               allRecordsTiles={allRecordsTiles}
+              loadedForTiles={loadedForTiles}
+              onImagery={onImagery}
               styledGeoJson={styledGeoJson}
               hoveredId={hoveredId}
               contextShown={contextShown}
@@ -379,6 +393,19 @@ export default function MapPanel({
               nativeRange={nativeRange}
               toggles={toggles}
             />
+            {recordCell && showAllRecords && allRecordsTiles && (recordCell.total > loadedIn(recordCell) || hiddenAdded > 0) && (
+              <RecordCellCard
+                panelId={panelId}
+                cell={recordCell}
+                loaded={loadedIn(recordCell)}
+                hidden={hiddenAdded}
+                pageSize={SAMPLE_SIZE}
+                busy={loadingArea}
+                touch={isTouchDevice}
+                onImagery={onImagery}
+                onLoad={() => void loadNow(recordCell)}
+              />
+            )}
             <PointFileMarkers
               openPointFileRow={openPointFileRow}
               panelId={panelId}

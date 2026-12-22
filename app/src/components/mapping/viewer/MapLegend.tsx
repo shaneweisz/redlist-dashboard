@@ -78,7 +78,7 @@ export default function MapLegend({
     mappedPositionedCount,
     struckOutCount,
   } = drawn;
-  const { isFullSample, allRecordsTiles, tileDates } = loaded;
+  const { isFullSample, allRecordsTiles, tileDates, loadedForTiles } = loaded;
   const { minDateNum, minDateLabel, maxDateNum, maxDateLabel } = recordStyle;
   const { checkedTypes } = recordFilters;
   const {
@@ -278,7 +278,7 @@ export default function MapLegend({
       </label>
       {allRecordsTiles && (
         <label
-          title="Every GBIF record with coordinates, except any GBIF flags as suspect, grouped by area: the bigger the dot, the more records. A dot is the middle of its group, so its place is approximate until you zoom in. Follows the Basis of Record and date filters, not the others."
+          title="The GBIF records with coordinates that aren't loaded, except any GBIF flags as suspect. Each dot is a group of them, bigger for more, drawn at the group's middle: click one to load its records. Follows the Basis of Record and date filters, not the others."
           className="flex items-center gap-1.5 px-2 py-0.5 hover:bg-zinc-50 dark:hover:bg-zinc-700 cursor-pointer text-[11px]"
         >
           <input
@@ -291,12 +291,12 @@ export default function MapLegend({
             }}
             className="w-3 h-3 rounded accent-cyan-500 shrink-0"
           />
-          <span className="w-2.5 h-2.5 shrink-0 rounded-full border border-cyan-950" style={{ background: ALL_RECORDS_COLOR }} />
-          <span className="text-zinc-700 dark:text-zinc-200">GBIF: all, by area</span>
+          <span className="w-2.5 h-2.5 shrink-0 rounded-full" style={{ background: ALL_RECORDS_COLOR.onMap, opacity: 0.6 }} />
+          <span className="text-zinc-700 dark:text-zinc-200">GBIF: not loaded yet</span>
           <span className="ml-auto tabular-nums text-[10px] text-zinc-400">
             {allRecordsFailed === allRecordsTiles && <span className="text-amber-600 dark:text-amber-400">some didn&apos;t load · </span>}
             {/* GBIF's totals are for every date. */}
-            {breakdown && tileDates.from == null && tileDates.to == null && BASIS_OF_RECORD.reduce((n, b) => n + (checkedTypes[b.key] ? breakdown[b.key] : 0), 0).toLocaleString()}
+            {breakdown && tileDates.from == null && tileDates.to == null && Math.max(0, BASIS_OF_RECORD.reduce((n, b) => n + (checkedTypes[b.key] ? breakdown[b.key] : 0), 0) - loadedForTiles.length).toLocaleString()}
           </span>
         </label>
       )}

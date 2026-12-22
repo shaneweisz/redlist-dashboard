@@ -528,6 +528,8 @@ export async function GET(request: NextRequest) {
   // more Preserved specimen records" from the Basis of Record dropdown), starting
   // after the given offset within that category's own GBIF result set.
   const basisOfRecord = searchParams.get("basisOfRecord");
+  // Only records of these dates: "from,to" as whole days, either "*" for open.
+  const eventDate = searchParams.get("eventDate");
   const offset = parseIntParam(searchParams.get("offset"), { def: 0, min: 0 });
   // Opt-in record sets: GBIF records the viewer has always filtered out, either
   // because they carry no coordinates or because GBIF distrusts the ones they
@@ -570,6 +572,9 @@ export async function GET(request: NextRequest) {
     );
   }
 
+  if (eventDate != null && !/^(\*|\d{4}-\d{2}-\d{2}),(\*|\d{4}-\d{2}-\d{2})$/.test(eventDate)) {
+    return NextResponse.json({ error: "eventDate must be from,to as YYYY-MM-DD or *" }, { status: 400 });
+  }
   if (areaParam != null && !area) {
     return NextResponse.json({ error: "area must be west,south,east,north in degrees" }, { status: 400 });
   }
@@ -602,13 +607,15 @@ export async function GET(request: NextRequest) {
     }
 
     if (area) setAreaParams(baseParams, area);
+    if (eventDate) baseParams.set("eventDate", eventDate);
 
     if (maxUncertainty) {
       baseParams.set("coordinateUncertaintyInMeters", `*,${maxUncertainty}`);
     }
 
     if (basisOfRecord) {
-      baseParams.set("basisOfRecord", basisOfRecord);
+      baseParams.delete("basisOfRecord");
+      for (const basis of basisOfRecord.split(",")) baseParams.append("basisOfRecord", basis);
     }
 
     // GBIF default order: year descending, then month ascending within each year,

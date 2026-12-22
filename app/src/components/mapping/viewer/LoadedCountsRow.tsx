@@ -20,6 +20,8 @@ export default function LoadedCountsRow({
   loaded,
   drawn,
   toggles,
+  cellsClickable,
+  isTouchDevice,
 }: {
   countsOpen: boolean;
   loadInView: React.JSX.Element;
@@ -29,6 +31,9 @@ export default function LoadedCountsRow({
   loaded: RecordCountsState;
   drawn: DrawnRecordsState;
   toggles: LayerTogglesState;
+  /** Whether a faint dot can be clicked to load its records. */
+  cellsClickable: boolean;
+  isTouchDevice: boolean;
 }) {
   const {
     splitView,
@@ -42,7 +47,6 @@ export default function LoadedCountsRow({
     georeferencedTotal,
     georeferencedLoadedCount,
     allRecordsTiles,
-    viewLoaded,
   } = loaded;
   const {
     georeferencedFilteredCount,
@@ -77,17 +81,16 @@ export default function LoadedCountsRow({
                 only line saying that what the map draws is smaller than what
                 was loaded. */}
             {georeferencedFilteredCount < georeferencedLoadedCount && (
-              <> Showing <strong>{georeferencedFilteredCount.toLocaleString()}</strong> after filters{showAllRecords && allRecordsTiles ? "; the cyan dots follow only the record type and date filters" : ""}.</>
+              <> Showing <strong>{georeferencedFilteredCount.toLocaleString()}</strong> after filters{showAllRecords && allRecordsTiles ? "; the faint dots follow only the record type and date filters" : ""}.</>
             )}
             {/* Said here because the legend starts rolled up where there are
                 several names, and these outnumber the sample's dots. What
                 a dot is, and that flagged records are left out, is in the
                 legend row's tooltip. */}
             {showAllRecords && allRecordsTiles && (
-              <> <span className="text-cyan-700 dark:text-cyan-400">Cyan dots show where the rest are.</span></>
+              <> <span className="text-cyan-700 dark:text-cyan-400">Faint dots: not loaded yet.{cellsClickable && ` ${isTouchDevice ? "Tap" : "Click"} one to load it.`}</span></>
             )}
-            {/* The cyan dots can't be clicked, so what to do about one is said here. */}
-            {!isFullSample && <> {loadInView}{showAllRecords && allRecordsTiles && !viewLoaded && " to open them."}</>}
+            {!isFullSample && <> {loadInView}</>}
           </div>
           {/* Rolled away once it has been read. How much of a species is
               loaded is a line you read at the start and then keep looking

@@ -135,8 +135,10 @@ export interface OccurrenceQuery {
   country?: string | null;
   /** Only the records in this part of the map. */
   area?: MapArea;
-  /** One GBIF basisOfRecord value, to page a single kind of evidence. */
+  /** GBIF basisOfRecord values, comma-separated, to page only those kinds of evidence. */
   basisOfRecord?: string;
+  /** Only records of these dates: "from,to", either of them "*" for open. */
+  eventDate?: string;
   /** With the mapped records: the ones GBIF flags a geospatial issue on. */
   includeIssues?: boolean;
   /** The unmapped set alone, paged from its own offset. */
@@ -152,6 +154,7 @@ export function occurrenceParams(query: OccurrenceQuery): URLSearchParams {
   if (query.scope) params.set("scope", query.scope);
   if (query.gbifIds) params.set("gbifIds", query.gbifIds.join(","));
   if (query.basisOfRecord) params.set("basisOfRecord", query.basisOfRecord);
+  if (query.eventDate) params.set("eventDate", query.eventDate);
   if (query.limit != null) params.set("limit", String(query.limit));
   if (query.offset != null) params.set("offset", String(query.offset));
   if (query.onlyMissing) params.set("onlyMissing", "true");

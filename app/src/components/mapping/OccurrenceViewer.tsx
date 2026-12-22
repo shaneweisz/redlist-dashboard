@@ -60,6 +60,7 @@ import { useAssessmentSplit } from "@/hooks/mapping/useAssessmentSplit";
 import { useRecordStyle } from "@/hooks/mapping/useRecordStyle";
 import { useRecordCounts } from "@/hooks/mapping/useRecordCounts";
 import { useHoveredRecord } from "@/hooks/mapping/useHoveredRecord";
+import { useRecordCells } from "@/hooks/mapping/useRecordCells";
 import { useMapPointer } from "@/hooks/mapping/useMapPointer";
 import { useListTabs } from "@/hooks/mapping/useListTabs";
 import RecordPane from "./viewer/RecordPane";
@@ -133,7 +134,7 @@ interface OccurrenceViewerProps {
  * usePointFile, usePlaces), what the map shows (useLayerToggles, useMapView,
  * useMapFit, useMapOverlays, useNativeRange, useRangeMapLayers,
  * useRangeMetrics), what the pointer is doing (useRecordHover,
- * useHoveredRecord, useMapPointer, useMapTools), and the rest of the page
+ * useHoveredRecord, useRecordCells, useMapPointer, useMapTools), and the rest of the page
  * (useNearbySearches, useNearbyOnMap, useListTabs, useInatPhotos, useLegend,
  * useViewerDialogs).
  *
@@ -461,7 +462,9 @@ function SpeciesViewer({
   const pointFileComparisonRef = useRef<PointFileComparison | null>(null);
   pointFileComparisonRef.current = pointFileComparison;
 
-  const pointer = useMapPointer({ pointFileComparisonRef, occurrencesByGbifIdRef, occurrencesByGbifId, hover, tools, nearby, nearbyOnMap, overlays, mapRef });
+  const loaded = useRecordCounts({ occurrences, recordSetTotals, totalOccurrences, loadedArea, viewArea, dateRangeFrom, dateRangeTo, splitView, taxonKeys, checkedTypes, countryCode, loadingOccurrences, occurrencesError });
+  const cells = useRecordCells({ data, loaded, checkedTypes, mappedOccurrences, showGbif, recordStyle, hover, overlays });
+  const pointer = useMapPointer({ pointFileComparisonRef, occurrencesByGbifIdRef, occurrencesByGbifId, hover, tools, nearby, nearbyOnMap, overlays, cells, mapRef });
 
   const resizeMap = useCallback(() => mapRef.current?.resize(), []);
   const {
@@ -488,7 +491,6 @@ function SpeciesViewer({
   const hovered = useHoveredRecord({ occurrences, splitView, postAssessmentOccs, pointFileComparison, georeferences, coLocatedByPosition, mapRef, hover });
   const { institutionNames, showRecordOnMap } = hovered;
 
-  const loaded = useRecordCounts({ occurrences, recordSetTotals, totalOccurrences, loadedArea, viewArea, dateRangeFrom, dateRangeTo, splitView, taxonKeys, checkedTypes, countryCode, loadingOccurrences, occurrencesError });
   const {
     missingLoadedCount,
     missingToLoad,
@@ -841,6 +843,7 @@ function SpeciesViewer({
         drawn={drawn}
         toggles={toggles}
         overlays={overlays}
+        cells={cells}
         pointer={pointer}
         tools={tools}
         nearbyOnMap={nearbyOnMap}

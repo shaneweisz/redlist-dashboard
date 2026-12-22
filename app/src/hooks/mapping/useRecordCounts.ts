@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
-import { hasPosition } from "@/lib/mapping/occurrence-style";
-import { isMapped } from "@/lib/mapping/record-filter";
+import { hasPosition, occurrenceDateKey } from "@/lib/mapping/occurrence-style";
+import { classifyOccurrence, isMapped } from "@/lib/mapping/record-filter";
 import { type OccurrenceFeature } from "@/lib/mapping/occurrence-types";
 import { gbifRecordTiles } from "@/lib/mapping/gbif-record-tiles";
 import { areaWithin } from "@/lib/mapping/map-area";
@@ -13,8 +13,8 @@ import type { RecordTypeKey } from "@/lib/mapping/record-filter";
 /**
  * How much of the species is loaded, for the counts row and the legend:
  * records with and without coordinates, whether the sample is the whole
- * species, whether everything in view is loaded, and the tiles that draw every
- * record GBIF holds.
+ * species, whether everything in view is loaded, and the tiles for the ones that
+ * are not.
  */
 export function useRecordCounts({
   occurrences,
@@ -87,6 +87,17 @@ export function useRecordCounts({
     return () => window.clearTimeout(timer);
   }, [dateRangeFrom, dateRangeTo]);
 
+  /** Where the loaded records are that the faint dots count too: under the same record types and dates, and none GBIF flags. */
+  const loadedForTiles = useMemo(
+    () => occurrences.filter((o) => {
+      if (!isMapped(o) || !hasPosition(o) || !checkedTypes[classifyOccurrence(o)]) return false;
+      if (tileDates.from == null && tileDates.to == null) return true;
+      const date = occurrenceDateKey(o);
+      return !!date && (tileDates.from == null || date >= tileDates.from) && (tileDates.to == null || date <= tileDates.to);
+    }).map((o) => [o.geometry!.coordinates[0], o.geometry!.coordinates[1]] as const),
+    [occurrences, checkedTypes, tileDates]
+  );
+
   const unflaggedLoadedCount = useMemo(() => occurrences.filter(isMapped).length, [occurrences]);
 
   const allUnflaggedLoaded = isFullSample || (recordSetTotals != null && unflaggedLoadedCount >= recordSetTotals.mapped);
@@ -115,6 +126,7 @@ export function useRecordCounts({
     isFullSample,
     viewLoaded,
     tileDates,
+    loadedForTiles,
     allRecordsTiles,
     nothingToMap,
   };
