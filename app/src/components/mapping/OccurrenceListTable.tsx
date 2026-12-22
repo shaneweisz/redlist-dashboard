@@ -1834,7 +1834,7 @@ function OccurrenceListTable({
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-[300px] sm:min-h-[450px] rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-800">
+      <div className={`flex items-center justify-center ${fillHeight ? "flex-1 min-h-0" : "h-[300px] sm:min-h-[450px]"} rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-800`}>
         <div className="flex items-center gap-2 text-zinc-400 text-sm">
           <svg className="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
             <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />

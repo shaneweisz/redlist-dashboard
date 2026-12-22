@@ -80,9 +80,9 @@ describe("/api/occurrences order", () => {
 });
 
 describe("/api/occurrences caching", () => {
-  it("keeps an answer for an hour, but one made with fallback ids for five minutes", async () => {
+  it("keeps an answer for a day, but one made with fallback ids for five minutes", async () => {
     records = make(5, 1000, "HUMAN_OBSERVATION");
-    expect((await page("limit=300")).cache).toContain("s-maxage=3600");
+    expect((await page("limit=300")).cache).toContain("s-maxage=86400");
     vi.mocked(liveGbifKeys).mockImplementationOnce(async (k, _release, onFallback) => { onFallback?.(); return [k]; });
     expect((await page("limit=300")).cache).toContain("s-maxage=300,");
   });
@@ -96,5 +96,16 @@ describe("/api/occurrences in an area", () => {
     expect(totals).toEqual({ mapped: 5, issue: 0, missing: 0 });
     expect(searches().every((q) => q.get("decimalLongitude") === "44,63" && q.get("decimalLatitude") === "25,40")).toBe(true);
     expect(searches().some((q) => q.get("hasCoordinate") === "false")).toBe(false);
+  });
+});
+
+describe("/api/occurrences preview", () => {
+  it("answers with the ids and the extent alone, and asks for no records", async () => {
+    vi.mocked(gbifJson).mockResolvedValue({ minLng: 97, minLat: -9, maxLng: 112, maxLat: 13, total: 23 });
+    const res = await GET(new NextRequest("http://localhost/api/occurrences?speciesKey=K&preview=true"));
+    const body = await res.json();
+    expect(body.features).toEqual([]);
+    expect(body.metadata).toMatchObject({ taxonKeys: ["K"], bbox: [97, -9, 112, 13] });
+    expect(vi.mocked(gbifJson).mock.calls.map(([url]) => new URL(url).pathname)).toEqual(["/v2/map/occurrence/density/capabilities.json"]);
   });
 });

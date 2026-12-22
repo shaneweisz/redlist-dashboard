@@ -7,7 +7,7 @@ How the running dashboard reads its data: the API routes, what each reads, and w
 1. **Prebuilt files from the CDN.** The species lists, the search dropdown's first answers and the taxonomy tree's expands are static files under `public/prebuilt/<sync>/`, fetched straight by the browser (`src/lib/species-lists`, `search-shards`, `tree-children`). No function runs. See [build.md](build.md).
 2. **API routes over the sync's parquets.** A route queries the sync with DuckDB (`src/lib/data/species-duckdb.ts`). Locally that is `app/data/sync/`; on Vercel the parquets aren't bundled, so `parquetUri()` points DuckDB at `syncs/<latest-sync.txt>/` in R2 over httpfs.
 3. **API routes over the sync's JSON.** The small summaries (`summaries/*.json`, `col-revisions.json`, `vernacular-names.json`) are bundled into the functions that need them and read from disk (`src/lib/data/species-store.ts`).
-4. **API routes over a live external API.** GBIF, iNaturalist, the IUCN Red List API, CITES, ChecklistBank and the literature sources, each behind a route so the key stays server-side and the answer is cached at the edge (`s-maxage`, usually an hour).
+4. **API routes over a live external API.** GBIF, iNaturalist, the IUCN Red List API, CITES, ChecklistBank and the literature sources, each behind a route so the key stays server-side and the answer is cached at the edge (`s-maxage`, usually an hour, a day for a species' GBIF records).
 
 No route reads the Red List database: that only happens in the sync. Supabase holds sign-in and the `user_roles` table behind the admin-only map layers.
 

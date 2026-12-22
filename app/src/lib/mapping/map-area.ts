@@ -62,3 +62,11 @@ export function setAreaParams(params: URLSearchParams, [w, s, e, n]: MapArea): v
   params.delete("decimalLongitude");
   for (const range of w <= e ? [`${w},${e}`] : [`${w},180`, `-180,${e}`]) params.append("decimalLongitude", range);
 }
+
+/**
+ * Whether a map already frames these bounds well enough to leave it be: they
+ * are all on screen, and fitting them would zoom in by less than a level.
+ */
+export function alreadyFramed(shown: MapArea, zoom: number, bbox: [number, number, number, number], fitZoom: number): boolean {
+  return inArea(shown, bbox[0], bbox[1]) && inArea(shown, bbox[2], bbox[3]) && fitZoom - zoom < 1;
+}

@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { CACHE_1H, CACHE_5M } from "@/lib/cache-headers";
+import { CACHE_1D_FRESH, CACHE_5M } from "@/lib/cache-headers";
 import { gbifJson } from "@/lib/gbif-fetch";
 import { liveGbifKeys, setKeys } from "@/lib/gbif-live-keys";
 import { occurrenceTaxa } from "@/lib/data/occurrence-taxa";
 import { getQualityFlags } from "@/lib/mapping/coordinate-cleaning";
 import { GBIF_CHECKLIST_KEY, GBIF_COORDINATE_NOTES, GBIF_GEOSPATIAL_ISSUES } from "@/lib/gbif";
 import { parseMapArea, setAreaParams } from "@/lib/mapping/map-area";
+import { recordsExtent } from "@/lib/mapping/records-extent";
 import { BASIS_OF_RECORD } from "@/lib/mapping/record-filter";
 import { apiError, parseIntParam } from "@/lib/api-response";
 import type { CoordinateStatus, OccurrenceFeature, OccurrencesResponse } from "@/lib/mapping/occurrence-types";
@@ -543,6 +544,8 @@ export async function GET(request: NextRequest) {
   // which the count leaves to that species (occurrence-taxa.ts). Drawn beside
   // the species' own records when asked for, never counted with them.
   const context = searchParams.get("scope") === "context";
+  // No records: only what GBIF files them under and roughly where they are.
+  const preview = searchParams.get("preview") === "true";
   /**
    * Named records, whatever page of the species they would otherwise fall on.
    *
@@ -575,11 +578,11 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "area must be west,south,east,north in degrees" }, { status: 400 });
   }
 
-  // An hour, unless something behind the answer failed and left it short of
+  // A day, unless something behind the answer failed and left it short of
   // records or totals: that one is kept only for the five minutes a retry waits.
   let fellBack = false;
   const onFallback = () => { fellBack = true; };
-  const headers = () => (fellBack ? CACHE_5M : CACHE_1H);
+  const headers = () => (fellBack ? CACHE_5M : CACHE_1D_FRESH);
 
   try {
     // Shared across all three record sets; each bucket adds its own
@@ -597,6 +600,15 @@ export async function GET(request: NextRequest) {
     }
     const liveKeys = [...new Set((await Promise.all(asked.map((k) => liveGbifKeys(k, undefined, onFallback)))).flat())];
     setKeys(baseParams, "taxonKey", liveKeys);
+
+    // Enough to open the map and draw every record's dot, ahead of the records.
+    if (preview) {
+      return NextResponse.json({
+        type: "FeatureCollection",
+        features: [],
+        metadata: { speciesKey, count: 0, taxonKeys: liveKeys, bbox: await recordsExtent(liveKeys) },
+      } satisfies OccurrencesResponse, { headers: headers() });
+    }
 
     if (country) {
       baseParams.set("country", country.toUpperCase());
@@ -639,7 +651,7 @@ export async function GET(request: NextRequest) {
     // the first, only the list can show the second — and a species with
     // thousands of mapped records would otherwise crowd the handful of
     // unlocalised ones out of the sample entirely, or the reverse.
-    const [georeferenced, missing] = await Promise.all([
+    const [georeferenced, missing, missingCount] = await Promise.all([
       onlyMissing
         // Paging the unmapped set alone. Its caller reads the features and none
         // of the totals, so the counts aren't worth two more requests here.
@@ -648,14 +660,12 @@ export async function GET(request: NextRequest) {
       includeMissing || onlyMissing
         ? fetchPaginated(bucketParams(baseParams, "missing"), limit, offset)
         : Promise.resolve(null),
+      // Counted when it isn't fetched, so the UI knows how many there are.
+      // Records without coordinates are in no area.
+      includeMissing || onlyMissing || area ? 0 : countBucket(baseParams, "missing"),
     ]);
 
-    // Count for the set that wasn't fetched, so the UI can offer it by name
-    // ("Include 30 records without coordinates") before anyone opts in.
-    const missingTotal = missing
-      ? missing.totalCount
-      // Records without coordinates are in no area.
-      : area ? 0 : await countBucket(baseParams, "missing");
+    const missingTotal = missing ? missing.totalCount : missingCount;
 
     const features = toFeatures([...georeferenced.results, ...(missing?.results ?? [])]);
 

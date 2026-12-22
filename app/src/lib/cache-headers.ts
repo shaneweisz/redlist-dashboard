@@ -14,10 +14,18 @@
  * cache header at all.
  */
 
-/** 1 hour edge cache — for data that changes infrequently (species lists, stats, assessments),
- *  and for a species' GBIF records: GBIF takes in new ones over days, and each miss is several calls to it. */
+/** 1 hour edge cache — for data that changes infrequently (species lists, stats, assessments). */
 export const CACHE_1H = {
   "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=60",
+};
+
+/**
+ * 1 day edge cache, barely stale: for a species' GBIF records. GBIF takes in
+ * new ones over days, and each miss is several calls to it and a wait of
+ * seconds. A day is as old as they get, not a week.
+ */
+export const CACHE_1D_FRESH = {
+  "Cache-Control": "public, s-maxage=86400, stale-while-revalidate=60",
 };
 
 /**

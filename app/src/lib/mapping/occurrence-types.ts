@@ -116,7 +116,7 @@ export interface OccurrencesResponse {
     /** The mapped set's total (the unmapped set's, for an `onlyMissing` page). */
     total?: number | null;
     totals?: RecordSetTotals | null;
-    /** Of the mapped records in this answer: [minLon, minLat, maxLon, maxLat]. */
+    /** Of the mapped records in this answer (of them all, roughly, for a `preview`): [minLon, minLat, maxLon, maxLat]. */
     bbox?: [number, number, number, number] | null;
     taxa?: OccurrenceTaxa | null;
     /** The ids GBIF was asked with, for the map to ask its tiles with the same (gbif-record-tiles.ts). */
@@ -145,12 +145,15 @@ export interface OccurrenceQuery {
   onlyMissing?: boolean;
   /** The records drawn beside this species' own, rather than its own. */
   scope?: "context";
+  /** No records: only `taxonKeys`, and a rough `bbox` of them all. */
+  preview?: boolean;
   /** These records and no others, whatever the sample holds. */
   gbifIds?: number[];
 }
 
 export function occurrenceParams(query: OccurrenceQuery): URLSearchParams {
   const params = new URLSearchParams({ speciesKey: query.speciesKey });
+  if (query.preview) params.set("preview", "true");
   if (query.scope) params.set("scope", query.scope);
   if (query.gbifIds) params.set("gbifIds", query.gbifIds.join(","));
   if (query.basisOfRecord) params.set("basisOfRecord", query.basisOfRecord);
@@ -168,8 +171,8 @@ export function occurrenceParams(query: OccurrenceQuery): URLSearchParams {
  * One request to /api/occurrences. Rejects on an error status: the route's
  * error body is JSON too, and read as an answer it is "no records".
  */
-export async function fetchOccurrences(query: OccurrenceQuery, signal?: AbortSignal): Promise<OccurrencesResponse> {
-  const res = await fetch(`/api/occurrences?${occurrenceParams(query)}`, { signal });
+export async function fetchOccurrences(query: OccurrenceQuery, signal?: AbortSignal, priority?: RequestPriority): Promise<OccurrencesResponse> {
+  const res = await fetch(`/api/occurrences?${occurrenceParams(query)}`, { signal, priority });
   if (!res.ok) throw new Error(`occurrences HTTP ${res.status}`);
   return res.json();
 }

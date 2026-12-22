@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { areaWithin, inArea, mapArea, parseMapArea, setAreaParams, shownArea, WHOLE_WORLD } from "../map-area";
+import { alreadyFramed, areaWithin, inArea, mapArea, parseMapArea, setAreaParams, shownArea, WHOLE_WORLD } from "../map-area";
 
 const bounds = (w: number, s: number, e: number, n: number) => ({ getWest: () => w, getSouth: () => s, getEast: () => e, getNorth: () => n });
 
@@ -34,6 +34,13 @@ describe("map area", () => {
     expect(shownArea(map(1, bounds(-121, -85.05, 121, 85.05)))).toEqual(WHOLE_WORLD);
     expect(shownArea(map(0, bounds(-300, -70, 300, 70)))).toEqual(WHOLE_WORLD);
     expect(shownArea(map(3, bounds(44, 25, 63, 40)))).toEqual([44, 25, 63, 40]);
+  });
+
+  it("leaves a map alone that already frames the records", () => {
+    const shown: [number, number, number, number] = [90, -20, 120, 20];
+    expect(alreadyFramed(shown, 4, [97, -9, 112, 13], 4.6)).toBe(true);
+    expect(alreadyFramed(shown, 4, [105, -7, 105.5, -6.5], 9)).toBe(false);
+    expect(alreadyFramed(shown, 4, [60, -9, 112, 13], 3.5)).toBe(false);
   });
 
   it("refuses what isn't an area", () => {

@@ -54,6 +54,8 @@ export function useOccurrenceData(
 ) {
   const [occurrences, setOccurrences] = useState<OccurrenceFeature[]>([]);
   const [loadingOccurrences, setLoadingOccurrences] = useState(true);
+  /** Whether the first records without coordinates are still to come, after the sample. */
+  const [loadingMissing, setLoadingMissing] = useState(true);
   /**
    * The CoL taxa the species' count claims, and the species whose other
    * records it leaves to them (the route's metadata.taxa; occurrence-taxa.ts).
@@ -99,20 +101,47 @@ export function useOccurrenceData(
   const [occurrencesAttempt, setOccurrencesAttempt] = useState(0);
   const retryOccurrences = useCallback(() => setOccurrencesAttempt((n) => n + 1), []);
 
+  /**
+   * What the map opens with while the first sample is on its way: the ids for
+   * every record's dot, and where they are. Null until it lands, if it fails,
+   * or if GBIF maps no record, and the map then waits for the sample. Not asked
+   * for one country's records: GBIF gives the extent of all of them only.
+   */
+  const [preview, setPreview] = useState<{ taxonKeys: string[]; bbox: [number, number, number, number] } | null>(null);
+  useEffect(() => {
+    setPreview(null);
+    if (countryCode) return;
+    const controller = new AbortController();
+    fetchOccurrences({ speciesKey, preview: true }, controller.signal)
+      .then(({ metadata }) => {
+        if (metadata?.bbox && metadata.taxonKeys) setPreview({ taxonKeys: metadata.taxonKeys, bbox: metadata.bbox });
+      })
+      .catch((err) => {
+        if (!controller.signal.aborted) console.error(err);
+      });
+    return () => controller.abort();
+  }, [speciesKey, countryCode]);
+
   // The first sample, fetched again for another species or on a retry.
   useEffect(() => {
     const controller = new AbortController();
     setLoadingOccurrences(true);
     setOccurrencesError(false);
-    // Both of the sets that aren't plain mapped points: the ones GBIF flags,
-    // and the ones it has no coordinates for at all. Fetched in both modes —
-    // the record panel exists on the dashboard as well as fullscreen, and a
-    // herbarium sheet waiting to be georeferenced is exactly as readable in
-    // one as in the other.
-    fetchOccurrences(
-      { speciesKey, limit: SAMPLE_SIZE, country: countryCode, includeMissing: true, includeIssues: true },
-      controller.signal
-    )
+    setLoadingMissing(true);
+    // The records GBIF has no coordinates for are asked for at the same time
+    // but on their own: they are half the download and only the list shows
+    // them, so the map doesn't wait. Without them the list is still useful.
+    const missing = fetchOccurrences(
+      { speciesKey, limit: SAMPLE_SIZE, country: countryCode, onlyMissing: true },
+      controller.signal,
+      "low"
+    ).catch((err) => {
+      if (!controller.signal.aborted) console.error(err);
+      return null;
+    });
+    // With the ones GBIF flags, in both modes: the record panel exists on the
+    // dashboard as well as fullscreen.
+    fetchOccurrences({ speciesKey, limit: SAMPLE_SIZE, country: countryCode, includeIssues: true }, controller.signal)
       .then((data) => {
         setOccurrences(data.features ?? []);
         setTotalOccurrences(data.metadata?.total ?? null);
@@ -123,6 +152,11 @@ export function useOccurrenceData(
         setTaxonTotals(data.metadata?.taxonTotals ?? {});
         setLoadedArea(null);
         setLoadingOccurrences(false);
+        void missing.then((rest) => {
+          if (controller.signal.aborted) return;
+          appendOccurrences(speciesKey, rest?.features ?? []);
+          setLoadingMissing(false);
+        });
       })
       .catch((err) => {
         // Superseded by another species or a retry, which owns the state now.
@@ -138,11 +172,12 @@ export function useOccurrenceData(
         setTaxonTotals({});
         setOccurrencesError(true);
         setLoadingOccurrences(false);
+        setLoadingMissing(false);
       });
     setContextOccurrences(null);
     setContextTotal(null);
     return () => controller.abort();
-  }, [speciesKey, countryCode, occurrencesAttempt]);
+  }, [speciesKey, countryCode, occurrencesAttempt, appendOccurrences]);
 
   const onContextFailedRef = useRef(onContextFailed);
   useEffect(() => {
@@ -182,7 +217,7 @@ export function useOccurrenceData(
    */
   const recoveryRef = useRef<{ species: string; recovery: EditRecovery } | null>(null);
   useEffect(() => {
-    if (loadingOccurrences || occurrencesError) return;
+    if (loadingOccurrences || loadingMissing || occurrencesError) return;
     if (recoveryRef.current?.species !== speciesKey) {
       recoveryRef.current?.recovery.cancel();
       recoveryRef.current = {
@@ -208,6 +243,7 @@ export function useOccurrenceData(
     if (edited.size > 0) void recoveryRef.current.recovery.request([...edited]);
   }, [
     loadingOccurrences,
+    loadingMissing,
     occurrencesError,
     occurrences,
     speciesKey,
@@ -296,6 +332,8 @@ export function useOccurrenceData(
   return {
     occurrences,
     loadingOccurrences,
+    loadingMissing,
+    preview,
     occurrencesError,
     retryOccurrences,
     totalOccurrences,
