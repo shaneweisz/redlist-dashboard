@@ -174,7 +174,7 @@ export default function RangeMetricsPanel({
                   {" "}· {rangeMetrics.ownCount.toLocaleString()} yours
                 </span>
               )}
-              {!isFullSample && <span className="text-amber-600 dark:text-amber-400"> · partial sample{showAllRecords && allRecordsTiles ? ", without the cyan dots" : ""}</span>}
+              {!isFullSample && <span className="text-amber-600 dark:text-amber-400"> · partial sample{showAllRecords && allRecordsTiles ? ", without the faint dots" : ""}</span>}
             </div>
           </div>
         )}
