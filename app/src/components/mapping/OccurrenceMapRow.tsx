@@ -3,8 +3,7 @@
 import { mergeParamsIntoSearch, taxaSelectionForToken } from "@/lib/filter-params";
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { createPortal } from "react-dom";
-import Link from "next/link";
-import type { MapRef, MapLayerMouseEvent, MapTouchEvent } from "react-map-gl/maplibre";
+import type { MapRef } from "react-map-gl/maplibre";
 import { InatObservation } from "@/components/InatPhotoCard";
 import {
   hasPosition,
@@ -17,7 +16,7 @@ import {
   CHART_MENU_PANEL_CLASS,
   chartControlClass,
 } from "@/components/redlist/chart-controls";
-import ListZoomControl, { LIST_ZOOM_DEFAULT } from "@/components/mapping/ListZoomControl";
+import { LIST_ZOOM_DEFAULT } from "@/components/mapping/ListZoomControl";
 import CompilerDialog from "@/components/mapping/CompilerDialog";
 import NearbySpeciesPanel from "@/components/mapping/NearbySpeciesPanel";
 import InatPhotoPanel from "./InatPhotoPanel";
@@ -26,17 +25,12 @@ import RecordActions from "./RecordActions";
 import RestoreWorkDialog from "./RestoreWorkDialog";
 
 
-import { BASEMAP_STYLES } from "@/lib/mapping/basemaps";
 import { type OccurrenceFeature } from "@/lib/mapping/occurrence-types";
 import { effortGroupFor } from "@/lib/mapping/sampling-effort";
-import { SHAPE_IMAGE_PREFIX, SHAPE_RADIUS,
-} from "@/lib/mapping/occurrence-taxa-groups";
+
 import {
   type PointFileComparison,
 } from "@/lib/mapping/iucn-point-file";
-import { MapGL, MapLayerSlots, ScaleControl } from "./map-gl";
-import { BasemapPicker, LocateButton, LocateNotice } from "./MapCornerControls";
-import { beginRadiusDrag } from "@/lib/mapping/radius-drag";
 import { useAssessorEdits } from "@/hooks/mapping/useAssessorEdits";
 import { useAssessorActions } from "@/hooks/mapping/useAssessorActions";
 import { FULLSCREEN_MAX_MAP_PCT, FULLSCREEN_MIN_MAP_PCT, useLegendResize, useListEdgeResize, useSplitDivider } from "@/hooks/mapping/usePaneResize";
@@ -48,9 +42,6 @@ import { useNativeRange } from "@/hooks/mapping/useNativeRange";
 import { useRangeMetrics } from "@/hooks/mapping/useRangeMetrics";
 import { useRecordBreakdown } from "@/hooks/mapping/useRecordBreakdown";
 import { useRecordFilters } from "@/hooks/mapping/useRecordFilters";
-import BasisOfRecordMenu from "./filters/BasisOfRecordMenu";
-import CoordinateCleaningMenu from "./filters/CoordinateCleaningMenu";
-import DateRangeMenu from "./filters/DateRangeMenu";
 import { nearbyLayerKey, useNearbySearches } from "@/hooks/mapping/useNearbySearches";
 import {
   SAMPLE_SIZE,
@@ -58,8 +49,6 @@ import {
 } from "@/hooks/mapping/useOccurrenceData";
 import { useMapOverlays } from "@/hooks/mapping/useMapOverlays";
 import { useDismissOnOutsideClick } from "@/hooks/mapping/useDismissOnOutsideClick";
-import MapOverlayLegend from "./overlays/MapOverlayLegend";
-import { allRecordsSourceId } from "./AllRecordsLayer";
 import { shownArea } from "@/lib/mapping/map-area";
 
 
@@ -74,33 +63,13 @@ import {
 } from "@/lib/mapping/georeferences";
 
 import {
-  PointFileTable,
-  OccurrenceListTable,
   ExclusionDialog,
-  MapOverlayLayers,
   MapOverlayCallout,
-  MapPlaceSearch,
   PointFileDialog,
 } from "./viewer/lazy";
-import { registerShapeImages } from "./viewer/shapes";
 import { useLayerToggles } from "@/hooks/mapping/useLayerToggles";
 import { useRangeMapLayers } from "@/hooks/mapping/useRangeMapLayers";
 import { useRecordHover } from "@/hooks/mapping/useRecordHover";
-import EditHistoryPanel from "./viewer/EditHistoryPanel";
-import MeasureNote from "./viewer/MeasureNote";
-import RestrictedRangeLayers from "./viewer/RestrictedRangeLayers";
-import PointQueryPopup from "./viewer/PointQueryPopup";
-import PointFilePopup from "./viewer/PointFilePopup";
-import MeasureLayers from "./viewer/MeasureLayers";
-import RangeMetricLayers from "./viewer/RangeMetricLayers";
-import PinMarkers from "./viewer/PinMarkers";
-import NearbyRecordPanel from "./viewer/NearbyRecordPanel";
-import RecordPanel from "./viewer/RecordPanel";
-import GeoreferenceMarkers from "./viewer/GeoreferenceMarkers";
-import NearbyLayers from "./viewer/NearbyLayers";
-import PointFileMarkers from "./viewer/PointFileMarkers";
-import RecordLayers from "./viewer/RecordLayers";
-import MapToolsControl from "./viewer/MapToolsControl";
 import EditTools from "./viewer/EditTools";
 import MapLegend from "./viewer/MapLegend";
 import OverlayMenuContents from "./viewer/OverlayMenuContents";
@@ -115,6 +84,9 @@ import { useRecordCounts } from "@/hooks/mapping/useRecordCounts";
 import { useHoveredRecord } from "@/hooks/mapping/useHoveredRecord";
 import { useMapPointer } from "@/hooks/mapping/useMapPointer";
 import { useListTabs } from "@/hooks/mapping/useListTabs";
+import RecordPane from "./viewer/RecordPane";
+import ViewerToolbar from "./viewer/ViewerToolbar";
+import MapPanel from "./viewer/MapPanel";
 // Fixed page size for iNat photo grid (2 columns x 5 rows)
 const INAT_PAGE_SIZE = 10;
 
@@ -220,32 +192,20 @@ function OccurrenceViewer({
 
   const nativeRange = useNativeRange({ taxonGroup, scientificName, sisTaxonId, nativeCountriesRedList });
   const {
-    nativeRangeSource,
-    setNativeRangeSource,
-    loadingWcvpRange,
     effectiveNativeCountries,
     nativeRangeSourceLabel,
     hasIucnNativeRange,
-    hasNativeRangeData,
-    hasBothNativeRangeSources,
-    isOutsideNativeRangeForList,
     showPowoRangeOverlay,
     showIucnRangeOverlay,
   } = nativeRange;
   const view = useMapView({ assessmentDate, mapRef });
   const {
-    basemap,
-    setBasemap,
-    basemapOpen,
-    setBasemapOpen,
     splitView,
     setSplitView,
     splitDate,
     setSplitDate,
-    sharedViewState,
     viewArea,
     setViewArea,
-    handleMoveForSync,
   } = view;
   /**
    * The context overlays — protected areas, tree cover loss and its drivers,
@@ -265,14 +225,6 @@ function OccurrenceViewer({
   const [countsOpen, setCountsOpen] = useState(true);
   const tools = useMapTools();
   const {
-    toolsOpen,
-    setToolsOpen,
-    pointQuery,
-    setPointQuery,
-    copiedPoint,
-    measure,
-    setMeasure,
-    copyPoint,
   } = tools;
   /**
    * Which list is under the map: GBIF's records, or the imported file's rows.
@@ -319,7 +271,6 @@ function OccurrenceViewer({
     commit: commitEdits,
     undo: undoEdit,
     redo: redoEdit,
-    jumpBack: jumpBackEdits,
     canUndo,
     canRedo,
     undoLabel,
@@ -328,24 +279,11 @@ function OccurrenceViewer({
   } = edits;
   const places = usePlaces({ commitEdits, pinnedPlaces, mapRef });
   const {
-    setPinnedPlaces,
-    newPinLabel,
-    setNewPinLabel,
-    locator,
-    myLocation,
-    findMe,
-    renamingPin,
-    setRenamingPin,
-    addPin,
-    previewPlace,
-    setPreviewPlace,
-    goToPlace,
   } = places;
   const nearby = useNearbySearches(showNearbyTab);
   const {
     nearbySearches,
     nearbyActiveId,
-    setNearbyActiveId,
     nearbyActive,
     nearbyColors,
     nearbyPoints,
@@ -358,17 +296,9 @@ function OccurrenceViewer({
   } = nearby;
   const nearbyMap = useNearbyOnMap({ nearbyActiveId, nearbyActive });
   const {
-    nearbyShownGroup,
-    setNearbyShownGroup,
-    nearbyShownIndex,
-    setNearbyShownIndex,
-    nearbyShown,
     nearbyLegendOpen,
     setNearbyLegendOpen,
-    draggingRadius,
-    setDraggingRadius,
     draggingRadiusRef,
-    hoveringRing,
   } = nearbyMap;
   /** Whether the legend is showing, or rolled up to its title. Set as each species' records land. */
   const [legendOpen, setLegendOpen] = useState(false);
@@ -424,8 +354,6 @@ function OccurrenceViewer({
   const {
     colorByDate,
     showGbif,
-    showAllRecords,
-    setAllRecordsFailed,
     hiddenTaxonGroups,
     setHiddenTaxonGroups,
     showContext,
@@ -472,7 +400,6 @@ function OccurrenceViewer({
   const hover = useRecordHover({ setRowMenu });
   const {
     setHoveredObs,
-    hoveredFeature,
     setHoveredFeature,
     setHoveredPanel,
     setHoverSource,
@@ -506,9 +433,7 @@ function OccurrenceViewer({
   const {
     occurrences,
     loadingOccurrences,
-    loadingMissing,
     occurrencesError,
-    retryOccurrences,
     totalOccurrences,
     recordSetTotals,
     bbox,
@@ -518,8 +443,6 @@ function OccurrenceViewer({
     loadMoreInArea,
     loadingArea,
     loadedArea,
-    loadMoreForCategory,
-    loadingMoreCategory,
     loadMoreMissing,
     loadingMoreMissing,
   } = data;
@@ -548,12 +471,8 @@ function OccurrenceViewer({
     contextShown,
     contextGroupList,
     restOfName,
-    contextGeoJson,
     struckOutCount,
-    excludedIds,
-    georeferencedFilteredCount,
     visibleGeoreferences,
-    georeferenceCirclesGeoJson,
   } = drawn;
 
 
@@ -581,11 +500,9 @@ function OccurrenceViewer({
   const {
     sliderMinDate,
     sliderMaxDate,
-    assessmentMarkers,
     preAssessmentOccs,
     postAssessmentOccs,
     rangeCoverageStats,
-    pillDefs,
   } = split;
 
 
@@ -598,9 +515,6 @@ function OccurrenceViewer({
     maxDateNum,
     minDateLabel,
     maxDateLabel,
-    styledCollectionFor,
-    uncertaintyRingsFor,
-    uncertaintyNoteText,
   } = style;
 
 
@@ -654,17 +568,6 @@ function OccurrenceViewer({
 
   const pointer = useMapPointer({ pointFileComparisonRef, occurrencesByGbifIdRef, isTouchDevice, occurrencesByGbifId, hover, tools, nearby, nearbyMap, overlays });
   const {
-    panning,
-    setPanning,
-    hoveringPoint,
-    openPointFileRow,
-    handleMapClick,
-    handleMapContextMenu,
-    cancelLongPress,
-    handleTouchStart,
-    handleTouchMove,
-    handleMapMouseMove,
-    handleMapMouseLeave,
   } = pointer;
 
   const resizeMap = useCallback(() => mapRef.current?.resize(), []);
@@ -700,13 +603,7 @@ function OccurrenceViewer({
 
   const shown = useHoveredRecord({ occurrences, splitView, postAssessmentOccs, pointFileComparison, georeferences, includedOccurrences, hover });
   const {
-    handleMarkerHover,
-    tooltipPanel,
-    hoveredPointFileRow,
-    handleHoverRow,
-    hoveredPosition,
     coLocatedByPosition,
-    hoveredGroup,
     institutionNames,
   } = shown;
 
@@ -717,483 +614,56 @@ function OccurrenceViewer({
     label: string | null,
     panelId: string = "main",
   ) => {
-    const styledGeoJson = styledCollectionFor(panelOccurrences);
-    // The hovered record's size, picked per feature by the layer: a feature's
-    // hover value when it is the one under the pointer (or the row being
-    // pointed at in the list), its resting value otherwise. -1 is no record.
-    const hoveredId = hoveredFeature?.properties.gbifID ?? -1;
-    const hoverAware = (resting: string, hovered: string) =>
-      ["case", ["==", ["get", "gbifID"], hoveredId], ["get", hovered], ["get", resting]];
-
-    // Circle layer paint properties (data-driven from feature properties)
-    const circleLayerStyle = {
-      id: `occ-circles-${panelId}`,
-      type: "circle" as const,
-      paint: {
-        "circle-radius": hoverAware("_radius", "_hoverRadius") as unknown as number,
-        "circle-color": ["get", "_fillColor"] as unknown as string,
-        "circle-opacity": ["get", "_fillOpacity"] as unknown as number,
-        "circle-stroke-color": ["get", "_strokeColor"] as unknown as string,
-        "circle-stroke-width": hoverAware("_strokeWidth", "_hoverStrokeWidth") as unknown as number,
-        "circle-stroke-opacity": ["get", "_strokeOpacity"] as unknown as number,
-      },
-      filter: ["==", ["get", "_shape"], "circle"] as unknown as boolean,
-    };
-    // Every other shape: the same fill and outline, from a distance-field image
-    // (registerShapeImages) tinted per feature. Radius as the circle's, the
-    // outline outside it as the circle's stroke is.
-    const shapeLayerStyle = {
-      id: `occ-shapes-${panelId}`,
-      type: "symbol" as const,
-      filter: ["!=", ["get", "_shape"], "circle"] as unknown as boolean,
-      layout: {
-        "icon-image": ["concat", SHAPE_IMAGE_PREFIX, ["get", "_shape"]] as unknown as string,
-        "icon-size": ["/", hoverAware("_radius", "_hoverRadius"), SHAPE_RADIUS] as unknown as number,
-        "icon-allow-overlap": true,
-        "icon-ignore-placement": true,
-      },
-      paint: {
-        "icon-color": ["get", "_fillColor"] as unknown as string,
-        "icon-opacity": ["max", ["get", "_fillOpacity"], ["get", "_strokeOpacity"]] as unknown as number,
-        "icon-halo-color": ["get", "_strokeColor"] as unknown as string,
-        "icon-halo-width": hoverAware("_strokeWidth", "_hoverStrokeWidth") as unknown as number,
-      },
-    };
-
-    const mapProps = splitView
-      ? {
-          longitude: sharedViewState.longitude,
-          latitude: sharedViewState.latitude,
-          zoom: sharedViewState.zoom,
-          onMove: handleMoveForSync,
-        }
-      : {
-          // Opened on the records, as fitMapToBbox would frame them: opened on
-          // the world and moved, the map fetched tiles for every zoom between.
-          initialViewState: !bbox
-            ? { longitude: 0, latitude: 20, zoom: 1.5 }
-            : bbox[0] === bbox[2] && bbox[1] === bbox[3]
-              ? { longitude: bbox[0], latitude: bbox[1], zoom: 10 }
-              : { bounds: bbox, fitBoundsOptions: { padding: 40, maxZoom: 14 } },
-        };
-
-    if (mapHidden) {
-      const unmapped = recordSetTotals?.missing ?? 0;
-      return (
-        <div data-no-map className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800/60 px-3 py-2.5 text-xs text-zinc-600 dark:text-zinc-300">
-          <svg className="h-4 w-4 shrink-0 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8} aria-hidden>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
-            <path strokeLinecap="round" d="M4 4l16 16" />
-          </svg>
-          <p className="min-w-0 flex-1 basis-64">
-            {unmapped > 0 ? (
-              <><strong className="font-semibold text-zinc-800 dark:text-zinc-100">No map: {unmapped === 1 ? "the one GBIF record has" : <>none of the {unmapped.toLocaleString()} GBIF records has</>} coordinates.</strong>{" "}
-                {unmapped === 1 ? "It is" : "They are"} in the list below, with the locality each was given.</>
-            ) : (
-              <strong className="font-semibold text-zinc-800 dark:text-zinc-100">No map: GBIF has no records of this species.</strong>
-            )}
-          </p>
-          <button type="button" onClick={() => setMapWanted(true)} className="shrink-0 underline decoration-dotted hover:decoration-solid text-zinc-500 dark:text-zinc-400">
-            Show the map anyway
-          </button>
-        </div>
-      );
-    }
-
     return (
-      <div className={`occurrence-map flex-1 flex flex-col rounded-lg overflow-hidden border border-zinc-200 dark:border-zinc-700 relative isolate z-0${fullscreen ? " min-h-0" : ""}`}>
-        {/* What is loaded, in a thin row above the map rather than a badge
-            on top of it. It is a fact about the record set, not about any
-            place on the map — and as an overlay it covered whatever tiles it
-            landed on, in the same corner as the controls that do act on the
-            map.
-
-            The records the map can draw, and only those. The ones GBIF has no
-            coordinates for are in the list either way, and a second count and
-            a second link for a set this row's own number says nothing about
-            made the line read as two facts about two things. */}
-        {!loadingOccurrences && !splitView && totalOccurrences != null &&
-          (countsOpen ? (
-          <div className="shrink-0 flex items-center gap-x-3 px-2 py-1 border-b border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800/60 text-[11px]">
-            <div className="min-w-0 text-emerald-700 dark:text-emerald-400">
-              {isFullSample ? (
-                <>All <strong>{(georeferencedTotal ?? 0).toLocaleString()}</strong> GBIF records with coordinates loaded.</>
-              ) : (
-                <span title="GBIF's records with coordinates: human observations first, then the rest, newest first.">
-                  Loaded <strong>{georeferencedLoadedCount.toLocaleString()}</strong> of <strong>{(georeferencedTotal ?? 0).toLocaleString()}</strong> mapped GBIF records.
-                </span>
-              )}
-              {/* With the flagged records hidden by default this is often the
-                  only line saying that what the map draws is smaller than what
-                  was loaded. */}
-              {georeferencedFilteredCount < georeferencedLoadedCount && (
-                <> Showing <strong>{georeferencedFilteredCount.toLocaleString()}</strong> after filters{showAllRecords && allRecordsTiles ? "; the cyan dots follow only the record type and date filters" : ""}.</>
-              )}
-              {/* Said here because the legend starts rolled up where there are
-                  several names, and these outnumber the sample's dots. What
-                  a dot is, and that flagged records are left out, is in the
-                  legend row's tooltip. */}
-              {showAllRecords && allRecordsTiles && (
-                <> <span className="text-cyan-700 dark:text-cyan-400">Cyan dots show where the rest are.</span></>
-              )}
-              {/* The cyan dots can't be clicked, so what to do about one is said here. */}
-              {!isFullSample && <> {loadInView}{showAllRecords && allRecordsTiles && !viewLoaded && " to open them."}</>}
-            </div>
-            {/* Rolled away once it has been read. How much of a species is
-                loaded is a line you read at the start and then keep looking
-                past, and on a short map it was a line of the map. The chevron
-                it leaves behind brings it back. */}
-            <button
-              onClick={() => setCountsOpen(false)}
-              title="Hide what's loaded"
-              aria-label="Hide what's loaded"
-              className="ml-auto shrink-0 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300"
-            >
-              <svg className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M19 15l-7-7-7 7" />
-              </svg>
-            </button>
-          </div>
-          ) : (
-            <button
-              onClick={() => setCountsOpen(true)}
-              title="Show what's loaded"
-              aria-label="Show what's loaded"
-              className="shrink-0 flex w-full items-center px-2 py-0.5 border-b border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800/60 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300"
-            >
-              <svg className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M5 9l7 7 7-7" />
-              </svg>
-            </button>
-          ))}
-        <div className={`${
-          fullscreen
-            ? "flex-1 min-h-[240px]"
-            : splitView
-              // One over the other (a narrow container) each map is the
-              // shorter; a minimum, not a height, since the box flexes.
-              ? "h-[250px] sm:h-auto sm:min-h-[250px] @xl:min-h-[400px]"
-              : "h-[300px] sm:h-auto sm:min-h-[450px]"
-        } sm:flex-1 relative`}>
-          {loadingOccurrences ? (
-            <div className="flex items-center justify-center h-full bg-zinc-100 dark:bg-zinc-800">
-              <div className="flex items-center gap-2 text-zinc-400 text-sm">
-                <svg className="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
-                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
-                </svg>
-                Loading occurrences...
-              </div>
-            </div>
-          ) : occurrencesError ? (
-            <div className="flex h-full flex-col items-center justify-center gap-2 bg-zinc-100 px-4 text-center text-sm text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400">
-              <p>Couldn&apos;t load this species&apos; GBIF records.</p>
-              <button onClick={retryOccurrences} className="underline decoration-dotted hover:decoration-solid">
-                Try again
-              </button>
-            </div>
-          ) : mounted ? (
-            <MapGL
-              ref={panelId === "main" || panelId === "before" || !splitView ? mapRef : undefined}
-              {...mapProps}
-              // GBIF's tiles expire after 20 minutes, and by default an open
-              // map would ask for them again each time.
-              refreshExpiredTiles={false}
-              // A tile that won't load is the earliest signal a source is down,
-              // and the only one for a layer nobody has clicked yet. MapLibre
-              // reports these per source, so it costs nothing to name the one
-              // whose absence would otherwise be read as an answer.
-              onError={(e) => {
-                const sourceId = (e as unknown as { sourceId?: string }).sourceId;
-                if (sourceId?.startsWith("wdpa-")) overlays.setProtectedAreasDown(true);
-                if (sourceId === allRecordsSourceId(panelId)) setAllRecordsFailed(allRecordsTiles);
-              }}
-              style={{ width: "100%", height: "100%" }}
-              mapStyle={BASEMAP_STYLES[basemap].style}
-              interactiveLayerIds={[
-                `occ-circles-${panelId}`,
-                `occ-shapes-${panelId}`,
-                `occ-context-shapes-${panelId}`,
-                `nearby-points-circle-${panelId}`,
-                `nearby-radius-grab-${panelId}`,
-              ]}
-              onClick={(e: MapLayerMouseEvent) => handleMapClick(e, panelId)}
-              onContextMenu={(e: MapLayerMouseEvent) => handleMapContextMenu(e, panelId)}
-              onTouchStart={(e: MapTouchEvent) => handleTouchStart(e, panelId)}
-              onTouchMove={handleTouchMove}
-              onTouchEnd={cancelLongPress}
-              onTouchCancel={cancelLongPress}
-              onMouseMove={(e: MapLayerMouseEvent) => handleMapMouseMove(e, panelId)}
-              onMouseLeave={handleMapMouseLeave}
-              onLoad={(e) => {
-                registerShapeImages(e.target);
-                if (panelId === "main" || panelId === "before" || !splitView) handleMapLoad();
-              }}
-              // The ordinary arrow at rest, four-way arrows while panning and
-              // a crosshair while measuring — the map cursor everyone already
-              // knows from Google Maps. The hand it replaces claimed the map
-              // was one big button.
-              cursor={
-                measure
-                  ? "crosshair"
-                  : draggingRadius || hoveringRing
-                    ? "ew-resize"
-                    : panning
-                      ? "move"
-                      : hoveringPoint
-                        ? "pointer"
-                        : "default"
-              }
-              onMouseDown={(e: MapLayerMouseEvent) => {
-                // Whether the ring is under the pointer comes from the hover,
-                // not from this event: MapLibre hit-tests move and click but
-                // hands mousedown no features at all.
-                if (!nearbyActive || !hoveringRing) return;
-                // The map would otherwise pan under the drag, which is the one
-                // gesture this takes over from it.
-                e.preventDefault();
-                const map = mapRef.current?.getMap();
-                if (!map) return;
-                const search = nearbyActive;
-                draggingRadiusRef.current = search.id;
-                setDraggingRadius(search.id);
-                beginRadiusDrag(
-                  map,
-                  search,
-                  (km) => setNearbyRadius(search.id, km),
-                  () => {
-                    draggingRadiusRef.current = null;
-                    setDraggingRadius(null);
-                  }
-                );
-              }}
-              // Split view's maps lag this event by a frame; an effect reads them.
-              onMoveEnd={splitView ? undefined : (e) => setViewArea(shownArea(e.target))}
-              onDragStart={() => setPanning(true)}
-              onDragEnd={() => setPanning(false)}
-            >
-              <ScaleControl position="bottom-right" />
-              {/* Inside the map, because it positions itself against a shape
-                  the map has projected. */}
-              {renderClickInfo(panelId)}
-              <MapToolsControl
-                panelId={panelId}
-                splitView={splitView}
-                toolsOpen={toolsOpen}
-                setToolsOpen={setToolsOpen}
-                measure={measure}
-                setMeasure={setMeasure}
-                uncertaintyNoteText={uncertaintyNoteText}
-                isFullSample={isFullSample}
-                allRecordsTiles={allRecordsTiles}
-                layers={layers}
-                data={data}
-                metrics={metrics}
-              />
-              {/* The layer bands every layer below names with `beforeId`. */}
-              <MapLayerSlots panelId={panelId} />
-              <MapOverlayLayers overlays={overlays} panelId={panelId} />
-              <RecordLayers
-                panelId={panelId}
-                uncertaintyRingsFor={uncertaintyRingsFor}
-                panelOccurrences={panelOccurrences}
-                allRecordsTiles={allRecordsTiles}
-                styledGeoJson={styledGeoJson}
-                circleLayerStyle={circleLayerStyle}
-                shapeLayerStyle={shapeLayerStyle}
-                contextShown={contextShown}
-                contextGeoJson={contextGeoJson}
-                nativeRange={nativeRange}
-                layers={layers}
-              />
-              <PointFileMarkers
-                openPointFileRow={openPointFileRow}
-                panelId={panelId}
-                layers={layers}
-                pointFileState={pointFileState}
-                nearby={nearby}
-              />
-              <NearbyLayers
-                panelId={panelId}
-                myLocation={myLocation}
-                setListTab={setListTab}
-                nearby={nearby}
-              />
-              <GeoreferenceMarkers
-                visibleGeoreferences={visibleGeoreferences}
-                panelId={panelId}
-                georeferenceCirclesGeoJson={georeferenceCirclesGeoJson}
-                handleMarkerHover={handleMarkerHover}
-                handleHoverRow={handleHoverRow}
-                layers={layers}
-                actions={actions}
-                hover={hover}
-              />
-              <RecordPanel
-                splitView={splitView}
-                panelId={panelId}
-                splitDate={splitDate}
-                hoveredPosition={hoveredPosition}
-                tooltipPanel={tooltipPanel}
-                hoveredGroup={hoveredGroup}
-                georeferences={georeferences}
-                fullscreen={fullscreen}
-                recordFields={recordFields}
-                recordMarks={recordMarks}
-                assessorNotes={assessorNotes}
-                renderContextActions={renderContextActions}
-                renderRecordActions={renderRecordActions}
-                hover={hover}
-                inat={inat}
-                actions={actions}
-              />
-              <NearbyRecordPanel
-                nearbyShown={nearbyShown}
-                nearbyShownGroup={nearbyShownGroup}
-                nearbyShownIndex={nearbyShownIndex}
-                setNearbyShownIndex={setNearbyShownIndex}
-                setNearbyShownGroup={setNearbyShownGroup}
-                nearby={nearby}
-              />
-              <PinMarkers
-                previewPlace={previewPlace}
-                pinnedPlaces={pinnedPlaces}
-                renamingPin={renamingPin}
-                setRenamingPin={setRenamingPin}
-                setPinnedPlaces={setPinnedPlaces}
-                layers={layers}
-              />
-              <RangeMetricLayers
-                panelId={panelId}
-                metrics={metrics}
-              />
-              <MeasureLayers
-                measure={measure}
-                panelId={panelId}
-              />
-              <PointFilePopup
-                panelId={panelId}
-                hoveredPointFileRow={hoveredPointFileRow}
-                hover={hover}
-              />
-              <PointQueryPopup
-                pointQuery={pointQuery}
-                panelId={panelId}
-                setPointQuery={setPointQuery}
-                copyPoint={copyPoint}
-                copiedPoint={copiedPoint}
-                newPinLabel={newPinLabel}
-                setNewPinLabel={setNewPinLabel}
-                addPin={addPin}
-                setMeasure={setMeasure}
-                nearby={nearby}
-              />
-              <RestrictedRangeLayers
-                assessmentId={assessmentId}
-                canViewRangeMap={canViewRangeMap}
-                panelId={panelId}
-                sisTaxonId={sisTaxonId}
-                taxonGroup={taxonGroup}
-                rangeMap={rangeMap}
-              />
-            </MapGL>
-          ) : null}
-          {/* Bottom-left stack: which records are drawn, what they measure,
-              then what each overlay's colours mean. Stacked in a column so a
-              legend that only appears with its overlay can't land on top of
-              another.
-
-              Bounded to the map and scrolled, because the stack grows upwards
-              from the bottom and had nothing to stop it: every overlay on with
-              the biome and habitat keys expanded is around 785px of legend, so
-              on a short map — the split map/table view in a 720px window — the
-              top of it climbed out of the map entirely and the rows up there
-              were unreachable, there being nothing to scroll. Each panel keeps
-              its own size (`shrink-0`); it's the column that scrolls. */}
-          <div className="absolute bottom-2 left-2 z-[1000] flex flex-col items-start gap-1.5 max-w-[90%] max-h-[calc(100%-1rem)] overflow-y-auto overscroll-contain [&>*]:shrink-0">
-          {!loadingOccurrences && mounted && renderRecordLayers(label)}
-          <MeasureNote
-            measure={measure}
-            setMeasure={setMeasure}
-          />
-          {!loadingOccurrences && <MapOverlayLegend overlays={overlays} />}
-          </div>
-          <EditHistoryPanel
-            historyOpen={historyOpen}
-            editHistory={editHistory}
-            setHistoryOpen={setHistoryOpen}
-            redoEdit={redoEdit}
-            jumpBackEdits={jumpBackEdits}
-          />
-          {/* Top-left: the split-view label, then the place search — where a
-              map's search box lives everywhere else. */}
-          <div className="absolute top-2 left-2 z-[1000] flex flex-col items-start gap-1.5">
-            {label && (
-              <div className="bg-zinc-900/80 text-white text-[11px] font-medium px-2.5 py-1 rounded-full shadow-md">
-                {label}
-              </div>
-            )}
-            {/* On the dashboard's map as well as fullscreen. Looking a locality
-                up is how you check whether a record's coordinates match what
-                its label says, and that question is the same size on either
-                map — the pins it drops are drawn in both modes now, so there is
-                nothing left that only fullscreen could show. Still not in split
-                view, where two maps would race to answer one search. */}
-            {mounted && !splitView && (
-              <MapPlaceSearch
-                getCentre={() => {
-                  const map = mapRef.current;
-                  if (!map) return undefined;
-                  const centre = map.getCenter();
-                  return { lat: centre.lat, lng: centre.lng, zoom: map.getZoom() };
-                }}
-                onSelect={goToPlace}
-                onPreview={setPreviewPlace}
-              />
-            )}
-          </div>
-          {/* Top-right stack: the basemap choice, then the control that goes
-              to where the reader is. Both act on the map, so they sit on it —
-              unlike the record counts, which describe the data and have their
-              own row above it. */}
-          <div
-            data-map-corner="top-right"
-            className="absolute top-2 right-2 z-[1000] flex flex-col items-end gap-1.5 max-w-[85%]"
-          >
-            {/* The basemap, on the map it paints. */}
-            {!loadingOccurrences && mounted && (
-              <BasemapPicker basemap={basemap} onChange={setBasemap} open={basemapOpen} onOpenChange={setBasemapOpen} />
-            )}
-            {/* Back to the whole species, the way a map app's own button puts
-                you back. Fitting to the records is where the page started and
-                what every other view here is a departure from; getting back to
-                it was a reload. */}
-            {mounted && !splitView && bbox && (
-              <button
-                onClick={() => fitMapToBbox(bbox)}
-                title="Back to all this species' records"
-                aria-label="Back to all this species' records"
-                className="p-1.5 rounded-lg bg-white dark:bg-zinc-800 shadow-md border border-zinc-200 dark:border-zinc-700 text-zinc-500 dark:text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200"
-              >
-                {/* The four corners of a frame drawing in on a point: "fit
-                    this", which is what the button does. */}
-                <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M4 9V5a1 1 0 011-1h4M15 4h4a1 1 0 011 1v4M20 15v4a1 1 0 01-1 1h-4M9 20H5a1 1 0 01-1-1v-4" />
-                  <circle cx="12" cy="12" r="2.5" />
-                </svg>
-              </button>
-            )}
-            {/* Under the basemap button, in the stack of things that act on the
-                map rather than describe it. */}
-            {mounted && !splitView && <LocateButton locating={locator.state} onClick={findMe} />}
-            {mounted && !splitView && locator.message && (
-              <div className="w-72 max-w-full">
-                <LocateNotice message={locator.message} onRetry={findMe} onDismiss={locator.dismiss} />
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
+      <MapPanel
+        panelOccurrences={panelOccurrences}
+        panelId={panelId}
+        mapHidden={mapHidden}
+        setMapWanted={setMapWanted}
+        fullscreen={fullscreen}
+        countsOpen={countsOpen}
+        loadInView={loadInView}
+        setCountsOpen={setCountsOpen}
+        mounted={mounted}
+        mapRef={mapRef}
+        handleMapLoad={handleMapLoad}
+        renderClickInfo={renderClickInfo}
+        setListTab={setListTab}
+        recordFields={recordFields}
+        recordMarks={recordMarks}
+        renderContextActions={renderContextActions}
+        renderRecordActions={renderRecordActions}
+        assessmentId={assessmentId}
+        canViewRangeMap={canViewRangeMap}
+        sisTaxonId={sisTaxonId}
+        taxonGroup={taxonGroup}
+        renderRecordLayers={renderRecordLayers}
+        label={label}
+        historyOpen={historyOpen}
+        setHistoryOpen={setHistoryOpen}
+        fitMapToBbox={fitMapToBbox}
+        style={style}
+        hover={hover}
+        view={view}
+        data={data}
+        counts={counts}
+        drawn={drawn}
+        layers={layers}
+        overlays={overlays}
+        pointer={pointer}
+        tools={tools}
+        nearbyMap={nearbyMap}
+        nearby={nearby}
+        metrics={metrics}
+        nativeRange={nativeRange}
+        pointFileState={pointFileState}
+        places={places}
+        shown={shown}
+        actions={actions}
+        edits={edits}
+        inat={inat}
+        rangeMap={rangeMap}
+      />
     );
   };
 
@@ -1312,13 +782,9 @@ function OccurrenceViewer({
   const {
     pendingExclusion,
     setPendingExclusion,
-    saveGeoreferenceInline,
-    clearGeoreference,
     confirmExclusion,
     includeAgain,
-    duplicatesByPrimary,
     keepRecord,
-    markDuplicates,
     saveWork,
     lastSavedAt,
     editCount,
@@ -1329,9 +795,6 @@ function OccurrenceViewer({
     readRestoreFile,
     applyRestore,
     putAllBack,
-    saveAssessorDate,
-    saveAssessorNote,
-    clearAssessorDate,
     exportablePoints,
     saveAsPointFile,
   } = actions;
@@ -1342,10 +805,7 @@ function OccurrenceViewer({
   const [confirmPutAllBack, setConfirmPutAllBack] = useState(false);
   const tabs = useListTabs({ occurrences, exclusions, pointFile, pointFileComparison, nearbySearches, listTab, setListTab });
   const {
-    countedOccurrences,
     excludedOccurrences,
-    listTabs,
-    focusRecord,
     showRecordInTable,
   } = tabs;
 
@@ -1694,138 +1154,27 @@ function OccurrenceViewer({
               all of a narrow one. Narrowest, icons alone; then short labels
               with each control's count; from 43rem the full labels; from
               48rem Fullscreen's label too. */}
-          <div className="@container p-2 bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800">
-            {/* `relative` here is what the dropdowns anchor to below lg — see
-                the `lg:relative` on each control's wrapper. */}
-            <div className="relative flex flex-wrap items-center gap-2">
-              {/* Basis of Record — dropdown checklist */}
-              <BasisOfRecordMenu
-                filters={recordFilters}
-                loadingBreakdown={loadingBreakdown}
-                pillDefs={pillDefs}
-                isFullSample={isFullSample}
-                loadingMoreCategory={loadingMoreCategory}
-                loadMoreForCategory={loadMoreForCategory}
-              />
-              {/* Separator */}
-              <div className="w-px h-5 bg-zinc-200 dark:bg-zinc-700 mx-0.5 hidden sm:block" />
-              {/* Coordinate cleaning — dropdown: max GPS uncertainty + one checkbox per check */}
-              <CoordinateCleaningMenu
-                filters={recordFilters}
-                hasNativeRangeData={hasNativeRangeData}
-                hasBothNativeRangeSources={hasBothNativeRangeSources}
-                nativeRangeSource={nativeRangeSource}
-                setNativeRangeSource={setNativeRangeSource}
-                loadingWcvpRange={loadingWcvpRange}
-                taxonGroup={taxonGroup}
-              />
-              {/* Date range — client-side slider filtering the currently loaded sample
-                  to an eventDate window. The track spans whatever the filters above
-                  allow through (dateFilterableOccurrences), not the species' full GBIF
-                  history — the "Load N more" button next to the map's "Loaded X of Y"
-                  badge is what extends that span. GBIF's search API has no server-side
-                  date sort/filter of its own (see api/occurrences/route.ts), so this
-                  operates entirely on what's already been paged in. */}
-              <DateRangeMenu
-                filters={recordFilters}
-                sliderMinDate={sliderMinDate}
-                sliderMaxDate={sliderMaxDate}
-                assessmentMarkers={assessmentMarkers}
-              />
-              {/* Overlays — context layers, back in the toolbar with the
-                  filters. On the map they were a panel covering the ground
-                  they describe, which on the dashboard's half-width map was a
-                  third of it. */}
-              <div className="lg:relative" ref={overlaysRef}>
-                <button
-                  onClick={() => setOverlaysOpen(!overlaysOpen)}
-                  aria-label="Overlays"
-                  className={`inline-flex items-center gap-1 ${chartControlClass(overlaysOpen, "bg-zinc-100 border-zinc-400 text-zinc-800 dark:bg-zinc-800 dark:border-zinc-500 dark:text-zinc-100")}`}
-                  title="Context layers: protected areas, tree cover loss, IUCN habitat types, terrestrial ecoregions, POWO/IUCN native countries, GBIF sampling effort"
-                >
-                  <svg className="w-3.5 h-3.5 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 3l9 5-9 5-9-5 9-5z" />
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M3 13l9 5 9-5" />
-                  </svg>
-                  <span className="hidden @lg:inline">Overlays</span>
-                  <span className="hidden @lg:inline text-[10px] text-zinc-400 tabular-nums">
-                    {overlayToggleValues.filter(Boolean).length} of {overlayToggleValues.length}
-                  </span>
-                  <svg className={`w-3 h-3 text-zinc-400 transition-transform ${overlaysOpen ? "rotate-180" : ""}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-                  </svg>
-                </button>
-                {overlaysOpen && (
-                  <div className={`absolute left-0 right-0 lg:right-auto top-full mt-1 z-50 max-w-[calc(100vw-1.5rem)] ${CHART_MENU_PANEL_CLASS}`}>
-                    {renderOverlayLayers()}
-                  </div>
-                )}
-              </div>
-              {/* Split view: two maps, the records before a date and after it
-                  (the assessment's, to start). A way of looking at the map,
-                  so it is here with the map's other controls, not in the
-                  legend's menu, where it was out of sight and out of reach. */}
-              {assessmentYear && !nothingToMap && (
-                <button
-                  type="button"
-                  data-split-view
-                  aria-pressed={splitView}
-                  aria-label="Split view"
-                  onClick={() => {
-                    if (!splitView && !splitDate && assessmentDate) setSplitDate(assessmentDate.split("T")[0]);
-                    setSplitView(!splitView);
-                  }}
-                  title="Two maps side by side: the records before a date and after it (the assessment's date, to start)"
-                  className={`inline-flex items-center gap-1 ${chartControlClass(splitView, "bg-zinc-100 border-zinc-400 text-zinc-800 dark:bg-zinc-800 dark:border-zinc-500 dark:text-zinc-100")}`}
-                >
-                  <svg className="w-3.5 h-3.5 text-zinc-400" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden>
-                    <rect x="1" y="2" width="14" height="12" rx="1.5" />
-                    <line x1="8" y1="2" x2="8" y2="14" />
-                  </svg>
-                  <span className="hidden @lg:inline">Split view</span>
-                </button>
-              )}
-              {/* Everything to the right of the filters: actions rather
-                  than filters, kept together so they don't scatter when
-                  some of them are hidden. */}
-              <div className="ml-auto flex items-center gap-1.5 shrink-0">
-                                <div className="flex items-center gap-1.5 shrink-0">
-                    {georefMessage && (
-                      <span
-                        className={`max-w-[11rem] truncate text-[10px] ${
-                          georefMessage.kind === "ok"
-                            ? "text-emerald-600 dark:text-emerald-400"
-                            : "text-red-600 dark:text-red-400"
-                        }`}
-                        title={georefMessage.text}
-                      >
-                        {georefMessage.text}
-                      </span>
-                    )}
-
-                    {/* The editing tools — undo, redo, the point file and
-                        the saved work — live in the record list's own footer
-                        now, beside the table they act on. */}
-                </div>
-                {/* The map/list arrangement is chosen from the table's own
-                    footer, beside the column picker — it's a question about
-                    reading the table, and it belongs with the other one. */}
-                {/* The way out of fullscreen, back to this species on the dashboard. */}
-                {fullscreen && fullscreenLink && (
-                  <Link
-                    href={dashboardHref}
-                    title="Back to this species on the dashboard"
-                    className={`inline-flex items-center gap-1 shrink-0 ${chartControlClass(false, "")}`}
-                  >
-                    <svg className="w-3.5 h-3.5 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M9 4H6a2 2 0 00-2 2v3m0 6v3a2 2 0 002 2h3m6 0h3a2 2 0 002-2v-3m0-6V6a2 2 0 00-2-2h-3" />
-                    </svg>
-                    Exit fullscreen
-                  </Link>
-                )}
-              </div>
-            </div>
-          </div>
+          <ViewerToolbar
+            loadingBreakdown={loadingBreakdown}
+            taxonGroup={taxonGroup}
+            overlaysRef={overlaysRef}
+            setOverlaysOpen={setOverlaysOpen}
+            overlaysOpen={overlaysOpen}
+            overlayToggleValues={overlayToggleValues}
+            renderOverlayLayers={renderOverlayLayers}
+            assessmentYear={assessmentYear}
+            assessmentDate={assessmentDate}
+            georefMessage={georefMessage}
+            fullscreen={fullscreen}
+            fullscreenLink={fullscreenLink}
+            dashboardHref={dashboardHref}
+            recordFilters={recordFilters}
+            split={split}
+            counts={counts}
+            data={data}
+            nativeRange={nativeRange}
+            view={view}
+          />
 
           {/* ── Left sidebar (iNat photos + contributors) + Map (right) ── */}
           <div
@@ -2025,151 +1374,34 @@ function OccurrenceViewer({
             {/* The record panel — GBIF records, what you've set aside, an
                 imported file, and the nearby search — in both modes. Which
                 tables exist should not depend on which page you opened. */}
-            <div
-              ref={listPanelRef}
-              className={
-                fullscreen
-                  ? "order-3 sm:order-none flex flex-col gap-2 min-w-0 flex-1 min-h-0"
-                  : "order-3 sm:order-none flex w-full sm:basis-full flex-col gap-2 min-w-0"
-              }
-              style={fullscreen ? undefined : { height: listHeightPx }}
-            >
-                <div className="flex items-center gap-1 shrink-0 text-[11px] border-b border-zinc-200 dark:border-zinc-700">
-                  {/* The tabs scroll rather than wrap: several searches open at
-                      once outran the strip, and a second row of tabs would eat
-                      the list's height every time one was opened. The zoom
-                      control stays outside the scroller, where it can always be
-                      reached. */}
-                  <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
-                  {listTabs.map((tab) => (
-                    <button
-                      key={tab.key}
-                      onClick={() => {
-                        setListTab(tab.key);
-                        // A nearby tab is also which question the map is
-                        // answering: its ring goes solid and its pin fills in.
-                        if (tab.key.startsWith("nearby:")) setNearbyActiveId(tab.key.slice("nearby:".length));
-                      }}
-                      title={tab.title}
-                      className={`flex shrink-0 items-center gap-1.5 px-2 py-1 -mb-px border-b-2 max-w-[16rem] ${
-                        listTab === tab.key
-                          ? "border-zinc-800 dark:border-zinc-200 text-zinc-700 dark:text-zinc-200"
-                          : "border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200"
-                      }`}
-                    >
-                      {tab.dot && (
-                        <span className="w-2 h-2 rotate-45 shrink-0" style={{ background: tab.dot }} />
-                      )}
-                      <span className="truncate">{tab.label}</span>
-                      {tab.key.startsWith("nearby:") ? (
-                        // A question you asked can be put away from the tab
-                        // that holds it, the way a browser closes one. The
-                        // panel's own × does the same for the one on screen.
-                        <span
-                          role="button"
-                          tabIndex={-1}
-                          aria-label={`Close ${tab.label}`}
-                          title="Close this search"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            closeNearbySearch(tab.key.slice("nearby:".length));
-                          }}
-                          className="-mr-0.5 shrink-0 rounded p-0.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-600 dark:hover:bg-zinc-700 dark:hover:text-zinc-300"
-                        >
-                          <svg className="h-2.5 w-2.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-                            <path strokeLinecap="round" d="M6 18L18 6M6 6l12 12" />
-                          </svg>
-                        </span>
-                      ) : (
-                        <span className="tabular-nums text-[10px] text-zinc-400">{tab.count.toLocaleString()}</span>
-                      )}
-                    </button>
-                  ))}
-                  </div>
-                  <ListZoomControl zoom={listZoom} onChange={setListZoom} />
-                </div>
-                {listTab.startsWith("nearby:") ? (
-                  // In fullscreen the list column is the only place with room
-                  // for a second table, so the search takes a tab on it rather
-                  // than a third column squeezed beside the map.
-                  <div
-                    className="min-h-0 flex-1 overflow-hidden p-1"
-                    style={listZoom === 1 ? undefined : { zoom: listZoom }}
-                  >
-                    {NEARBY_PANEL}
-                  </div>
-                ) : pointFile && pointFileComparison && listTab === "file" ? (
-                  <PointFileTable
-                    comparison={pointFileComparison}
-                    fileName={pointFile.fileName}
-                    extraColumns={pointFile.extraColumns}
-                    zoom={listZoom}
-                    fillHeight
-                  />
-                ) : (
-                <OccurrenceListTable
-                  occurrences={listTab === "excluded" ? excludedOccurrences : countedOccurrences}
-                  variant={listTab === "excluded" ? "excluded" : "records"}
-                  // Shown once, whole: rows arriving into a sorted table move the ones being read.
-                  loading={loadingOccurrences || loadingMissing}
-                  isOutsideNativeRange={isOutsideNativeRangeForList}
-                  nativeRangeSourceLabel={nativeRangeSourceLabel}
-                  georeferences={georeferences}
-                  onSaveGeoreference={saveGeoreferenceInline}
-                  onClearGeoreference={clearGeoreference}
-                  localityNotes={assessorNotes}
-                  onSaveLocalityNote={saveAssessorNote}
-                  hoveredGbifId={hoveredFeature?.properties.gbifID ?? null}
-                  onHoverRow={handleHoverRow}
-                  focusGbifId={focusRecord}
-                  dates={assessorDates}
-                  onSaveDate={saveAssessorDate}
-                  onClearDate={clearAssessorDate}
-                  duplicates={listTab === "gbif" ? duplicatesByPrimary : undefined}
-                  onMarkDuplicate={listTab === "gbif" ? markDuplicates : undefined}
-                  onRowContextMenu={openRowMenu}
-                  footerExtra={listFooterTools}
-                  footerCountExtra={listFooterCount}
-                  excludedIds={excludedIds}
-                  exclusions={exclusions}
-                  onExclude={setPendingExclusion}
-                  onInclude={includeAgain}
-                  zoom={listZoom}
-                  fillHeight
-                />
-                )}
-                {/* The grip that grows the panel, along its own bottom edge.
-                    Only on the dashboard: fullscreen has the divider, and the
-                    panel there is bounded by the page rather than by a number. */}
-                {!fullscreen && (
-                  <div
-                    role="separator"
-                    aria-orientation="horizontal"
-                    aria-label="Resize the record list"
-                    aria-valuenow={Math.round(listHeightPx)}
-                    aria-valuemin={160}
-                    aria-valuemax={1200}
-                    tabIndex={0}
-                    onPointerDown={handleListEdgeDown}
-                    onPointerMove={handleListEdgeMove}
-                    onPointerUp={handleListEdgeUp}
-                    onPointerCancel={handleListEdgeUp}
-                    onKeyDown={handleListEdgeKeyDown}
-                    title="Drag to make the list taller"
-                    className={`group -mt-1 flex h-3 w-full shrink-0 cursor-ns-resize touch-none items-center justify-center rounded ${
-                      draggingListEdge ? "bg-blue-100 dark:bg-blue-900/40" : "hover:bg-zinc-100 dark:hover:bg-zinc-800"
-                    } focus:outline-none focus-visible:ring-1 focus-visible:ring-blue-500`}
-                  >
-                    <div
-                      className={`h-0.5 w-10 rounded-full transition-colors ${
-                        draggingListEdge
-                          ? "bg-blue-500"
-                          : "bg-zinc-300 dark:bg-zinc-600 group-hover:bg-zinc-400 dark:group-hover:bg-zinc-500"
-                      }`}
-                    />
-                  </div>
-                )}
-              </div>
+            <RecordPane
+              listPanelRef={listPanelRef}
+              fullscreen={fullscreen}
+              listHeightPx={listHeightPx}
+              setListTab={setListTab}
+              listTab={listTab}
+              listZoom={listZoom}
+              setListZoom={setListZoom}
+              NEARBY_PANEL={NEARBY_PANEL}
+              openRowMenu={openRowMenu}
+              listFooterTools={listFooterTools}
+              listFooterCount={listFooterCount}
+              handleListEdgeDown={handleListEdgeDown}
+              handleListEdgeMove={handleListEdgeMove}
+              handleListEdgeUp={handleListEdgeUp}
+              handleListEdgeKeyDown={handleListEdgeKeyDown}
+              draggingListEdge={draggingListEdge}
+              tabs={tabs}
+              nearby={nearby}
+              pointFileState={pointFileState}
+              data={data}
+              nativeRange={nativeRange}
+              edits={edits}
+              actions={actions}
+              hover={hover}
+              shown={shown}
+              drawn={drawn}
+            />
             {pendingRestore && (
               <RestoreWorkDialog
                 backup={pendingRestore}
