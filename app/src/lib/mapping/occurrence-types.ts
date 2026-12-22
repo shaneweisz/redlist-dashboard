@@ -137,8 +137,6 @@ export interface OccurrenceQuery {
   area?: MapArea;
   /** One GBIF basisOfRecord value, to page a single kind of evidence. */
   basisOfRecord?: string;
-  /** With the mapped records: the ones GBIF has no coordinates for. */
-  includeMissing?: boolean;
   /** With the mapped records: the ones GBIF flags a geospatial issue on. */
   includeIssues?: boolean;
   /** The unmapped set alone, paged from its own offset. */
@@ -162,7 +160,6 @@ export function occurrenceParams(query: OccurrenceQuery): URLSearchParams {
   if (query.onlyMissing) params.set("onlyMissing", "true");
   if (query.country) params.set("country", query.country);
   if (query.area) params.set("area", query.area.join(","));
-  if (query.includeMissing) params.set("includeMissing", "true");
   if (query.includeIssues) params.set("includeIssues", "true");
   return params;
 }

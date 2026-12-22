@@ -535,7 +535,6 @@ export async function GET(request: NextRequest) {
   // carry. Both are candidates for manual georeferencing, so they're fetchable.
   // Skipped for the per-basis-of-record top-up, which is only ever topping up
   // the mapped set the map is drawing.
-  const includeMissing = searchParams.get("includeMissing") === "true" && !basisOfRecord;
   const includeIssues = searchParams.get("includeIssues") === "true" && !basisOfRecord;
   // "Load more records without coordinates": pages that set alone, from its own
   // offset, so it can't disturb where the mapped set has got to.
@@ -657,12 +656,12 @@ export async function GET(request: NextRequest) {
         // of the totals, so the counts aren't worth two more requests here.
         ? Promise.resolve({ results: [] as GbifRecord[], mappedTotal: 0, issueTotal: 0 })
         : fetchGeoreferenced(baseParams, limit, offset, includeIssues),
-      includeMissing || onlyMissing
+      onlyMissing
         ? fetchPaginated(bucketParams(baseParams, "missing"), limit, offset)
         : Promise.resolve(null),
       // Counted when it isn't fetched, so the UI knows how many there are.
       // Records without coordinates are in no area.
-      includeMissing || onlyMissing || area ? 0 : countBucket(baseParams, "missing"),
+      onlyMissing || area ? 0 : countBucket(baseParams, "missing"),
     ]);
 
     const missingTotal = missing ? missing.totalCount : missingCount;

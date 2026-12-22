@@ -706,6 +706,7 @@ export default function OccurrenceMapRow({
     // anywhere else — doing it on arrival made one button do two things,
     // and the second was rarely the one being asked for.
     setMyLocation({ lat: at.lat, lng: at.lng });
+    movedByHandRef.current = true;
     mapRef.current?.flyTo({ center: [at.lng, at.lat], zoom: 11, duration: 900 });
   }, [locateMe]);
 
@@ -761,6 +762,7 @@ export default function OccurrenceMapRow({
     );
     const map = mapRef.current;
     if (!map) return;
+    movedByHandRef.current = true;
     // A named area gets its extent; a point gets a zoom close enough to read
     // the ground without losing the surroundings you're matching the label
     // against.
@@ -845,6 +847,12 @@ export default function OccurrenceMapRow({
   const [splitDate, setSplitDate] = useState<string>(assessmentDate?.split("T")[0] || "");
   const [sharedViewState, setSharedViewState] = useState({ longitude: 0, latitude: 20, zoom: 1.5 });
   const mapRef = useRef<MapRef>(null);
+  /**
+   * Whether the reader has moved this map, by hand or by asking to be taken
+   * somewhere: from then on where it looks is theirs, and the records landing
+   * don't move it.
+   */
+  const movedByHandRef = useRef(false);
 
   // GBIF points toggle (on by default)
   const [showGbif, setShowGbif] = useState(true);
@@ -1916,6 +1924,7 @@ export default function OccurrenceMapRow({
   const fitMapToBbox = useCallback((bbox: [number, number, number, number]) => {
     const map = mapRef.current;
     if (!map) return false;
+    movedByHandRef.current = true;
     const [minLon, minLat, maxLon, maxLat] = bbox;
     if (minLon === maxLon && minLat === maxLat) {
       map.flyTo({ center: [minLon, minLat], zoom: 10, duration: 500 });
@@ -1968,8 +1977,6 @@ export default function OccurrenceMapRow({
     }
   }, [nearbyActive, fitMapToBbox]);
 
-  /** Whether the reader has moved this map: from then on where it looks is theirs. */
-  const movedByHandRef = useRef(false);
   /**
    * To the records, on a map that opened on the preview: one unhurried move,
    * and none if they are already well framed or the reader has moved the map.
@@ -2889,7 +2896,7 @@ export default function OccurrenceMapRow({
         {mapBeforeRecords && (loadingOccurrences || occurrencesError) ? (
           // The same row, at the same height, before there is anything to
           // count: the map under it doesn't move when the records land.
-          <div role="status" className="shrink-0 flex flex-wrap items-center gap-x-2 gap-y-0.5 px-2 py-1 border-b border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800/60 text-[11px] text-zinc-500 dark:text-zinc-400">
+          <div role="status" className="shrink-0 flex items-center gap-x-2 whitespace-nowrap overflow-hidden px-2 py-1 border-b border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800/60 text-[11px] text-zinc-500 dark:text-zinc-400">
             {occurrencesError ? (
               <span>
                 Couldn&apos;t load this species&apos; GBIF records.{" "}
@@ -2911,34 +2918,31 @@ export default function OccurrenceMapRow({
         ) : !loadingOccurrences && !splitView && totalOccurrences != null &&
           (countsOpen ? (
           <div className="shrink-0 flex items-center gap-x-3 px-2 py-1 border-b border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800/60 text-[11px]">
-            <div className="min-w-0 text-emerald-700 dark:text-emerald-400">
+            {/* One line, cut short where it doesn't fit, so the map under it
+                stays put as the records land. A line about filters is the
+                exception: it has to be read whole. */}
+            <div className={`min-w-0 text-emerald-700 dark:text-emerald-400${georeferencedFilteredCount < georeferencedLoadedCount ? "" : " truncate"}`}>
               {isFullSample ? (
                 <>All <strong>{(georeferencedTotal ?? 0).toLocaleString()}</strong> GBIF records with coordinates loaded.</>
               ) : (
-                // Short enough for one line in the dashboard's pane: a second
-                // one would push the map down as the records land.
                 <span title="GBIF's records with coordinates: human observations first, then the rest, newest first.">
                   Loaded <strong>{georeferencedLoadedCount.toLocaleString()}</strong> of <strong>{(georeferencedTotal ?? 0).toLocaleString()}</strong> mapped GBIF records.
                 </span>
               )}
-              {/* Said here because the legend starts rolled up where there are
-                  several names, and these outnumber the sample's dots. On a
-                  phone only while loading: with it the line is two. */}
-              {showAllRecords && allRecordsTiles && (
-                <> <span className="hidden sm:inline text-cyan-700 dark:text-cyan-400">Small cyan dots: all of them.</span></>
-              )}
-              {!isFullSample && (
-                <>
-                  {" "}{loadInView}
-                </>
-              )}
-              {/* Kept, and kept last: with the flagged records hidden by
-                  default this is often the only line saying that what the map
-                  draws is smaller than what was loaded. */}
+              {/* With the flagged records hidden by default this is often the
+                  only line saying that what the map draws is smaller than what
+                  was loaded. */}
               {georeferencedFilteredCount < georeferencedLoadedCount && (
                 <> Showing <strong>{georeferencedFilteredCount.toLocaleString()}</strong> after filters{showAllRecords && allRecordsTiles ? "; the cyan dots ignore date and cleaning filters" : ""}.</>
               )}
+              {/* Said here because the legend starts rolled up where there are
+                  several names, and these outnumber the sample's dots. Last,
+                  as it was read while the records loaded. */}
+              {showAllRecords && allRecordsTiles && (
+                <> <span className="text-cyan-700 dark:text-cyan-400">Small cyan dots: all of them.</span></>
+              )}
             </div>
+            {!isFullSample && <div className="shrink-0 text-emerald-700 dark:text-emerald-400">{loadInView}</div>}
             {/* Rolled away once it has been read. How much of a species is
                 loaded is a line you read at the start and then keep looking
                 past, and on a short map it was a line of the map. The chevron
@@ -4890,6 +4894,7 @@ export default function OccurrenceMapRow({
       if (!map || !position) return;
       const bounds = map.getBounds();
       if (bounds.contains(position)) return;
+      movedByHandRef.current = true;
       map.fitBounds(bounds.extend(position), {
         padding: 60,
         maxZoom: map.getZoom(),

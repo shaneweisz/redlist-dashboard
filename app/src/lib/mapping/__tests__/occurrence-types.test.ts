@@ -2,18 +2,17 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { fetchOccurrences, occurrenceParams } from "../occurrence-types";
 
 describe("occurrenceParams", () => {
-  it("asks for the first sample with both extra record sets", () => {
-    const params = occurrenceParams({ speciesKey: "43MJ7", limit: 300, includeMissing: true, includeIssues: true });
+  it("asks for the first sample with the flagged records", () => {
+    const params = occurrenceParams({ speciesKey: "43MJ7", limit: 300, includeIssues: true });
     expect(Object.fromEntries(params)).toEqual({
       speciesKey: "43MJ7",
       limit: "300",
-      includeMissing: "true",
       includeIssues: "true",
     });
   });
 
   it("leaves out what was not asked for, so the route's defaults apply", () => {
-    const params = occurrenceParams({ speciesKey: "43MJ7", country: null, includeMissing: false, onlyMissing: false });
+    const params = occurrenceParams({ speciesKey: "43MJ7", country: null, includeIssues: false, onlyMissing: false });
     expect([...params.keys()]).toEqual(["speciesKey"]);
   });
 

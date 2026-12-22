@@ -20,6 +20,9 @@ export const SAMPLE_SIZE = 300;
 // How many additional records to fetch per "Load more" click on a Basis of Record row.
 export const BASIS_OF_RECORD_LOAD_MORE_BATCH = 200;
 
+/** How long after the sample the list waits for the records without coordinates, to show both at once. */
+const MISSING_PATIENCE_MS = 3000;
+
 /** How many edited records to ask back by id at once; the route caps at 100. */
 const EDITED_IDS_PER_REQUEST = 100;
 
@@ -139,6 +142,19 @@ export function useOccurrenceData(
       if (!controller.signal.aborted) console.error(err);
       return null;
     });
+    // Added once the sample has landed, or failed: they are worth reading
+    // without it. The list waits for them, but not for long.
+    const addMissing = () => {
+      const patience = window.setTimeout(() => {
+        if (!controller.signal.aborted) setLoadingMissing(false);
+      }, MISSING_PATIENCE_MS);
+      void missing.then((rest) => {
+        window.clearTimeout(patience);
+        if (controller.signal.aborted) return;
+        appendOccurrences(speciesKey, rest?.features ?? []);
+        setLoadingMissing(false);
+      });
+    };
     // With the ones GBIF flags, in both modes: the record panel exists on the
     // dashboard as well as fullscreen.
     fetchOccurrences({ speciesKey, limit: SAMPLE_SIZE, country: countryCode, includeIssues: true }, controller.signal)
@@ -152,11 +168,7 @@ export function useOccurrenceData(
         setTaxonTotals(data.metadata?.taxonTotals ?? {});
         setLoadedArea(null);
         setLoadingOccurrences(false);
-        void missing.then((rest) => {
-          if (controller.signal.aborted) return;
-          appendOccurrences(speciesKey, rest?.features ?? []);
-          setLoadingMissing(false);
-        });
+        addMissing();
       })
       .catch((err) => {
         // Superseded by another species or a retry, which owns the state now.
@@ -172,7 +184,7 @@ export function useOccurrenceData(
         setTaxonTotals({});
         setOccurrencesError(true);
         setLoadingOccurrences(false);
-        setLoadingMissing(false);
+        addMissing();
       });
     setContextOccurrences(null);
     setContextTotal(null);
