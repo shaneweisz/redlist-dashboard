@@ -427,10 +427,11 @@ export default function OccurrenceMapRow({
   const [wcvpName, setWcvpName] = useState<string | null>(null);
   const [loadingWcvpRange, setLoadingWcvpRange] = useState(false);
   const [colorByDate, setColorByDate] = useState(true);
-  // Hybrid by default, as on every other map: imagery answers what is on the
-  // ground where a record sits, and its labels layer carries the coastlines,
-  // borders and place names that say where the records are across a range.
-  const [basemap, setBasemap] = useState<BasemapKey>("hybrid");
+  // The street map by default, though the other maps open on Hybrid: this one
+  // opens on a species' whole range, in hundreds of small dots, which imagery's
+  // own colours compete with. Zoomed in, it names parks and reserves. What is
+  // on the ground at one record is Hybrid's to answer, from the picker.
+  const [basemap, setBasemap] = useState<BasemapKey>("streets");
   /**
    * The context overlays — protected areas, tree cover loss and its drivers,
    * habitat, ecoregions, sampling effort — shared with /mapping, which draws the
