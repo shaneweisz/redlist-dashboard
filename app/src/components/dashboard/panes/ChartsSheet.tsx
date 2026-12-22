@@ -5,18 +5,19 @@ import { LuSlidersHorizontal, LuX } from "react-icons/lu";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { FilterCharts } from "@/components/dashboard/FilterCharts";
 import { TaxonHeader } from "@/components/dashboard/TaxonHeader";
-import { useHasAwaiting, usePerson } from "@/components/dashboard/header-state";
+import { useHasAwaiting, useHeaderState, usePerson } from "@/components/dashboard/header-state";
 import { shortCount } from "@/lib/dashboard/values";
 
 const FOOT = "shrink-0 px-2 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] bg-white dark:bg-zinc-900 border-t border-zinc-200 dark:border-zinc-800";
 const MAIN_BUTTON = "flex items-center justify-center gap-2 rounded-md text-sm font-medium whitespace-nowrap bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900";
 
 /** Assessed | Awaiting: which species the list is of. The list's own count is
- *  above it, so only the other view, the one to go to, has its number. */
+ *  above it, so only the other view, the one to go to, has its number; and
+ *  not while filtered, as it is the whole taxon's. */
 function ViewTabs() {
   const { onViewModeChange, selectedRow, viewMode } = useDashboard();
   // A person's species are assessed ones: their header has no such switch either.
-  const person = usePerson();
+  const { person, matches } = useHeaderState();
   const hasAwaiting = useHasAwaiting();
   if (!onViewModeChange || !hasAwaiting || person) return null;
   return (
@@ -26,8 +27,8 @@ function ViewTabs() {
         ["new-assessments", "Awaiting", "Awaiting 1st Assessment", selectedRow?.notEvaluated],
       ] as const).map(([mode, label, name, n]) => {
         const selected = viewMode === mode;
-        const count = selected || n == null || selectedRow?.pending ? null : n;
-        const empty = count === 0;
+        const empty = !selected && n === 0 && !selectedRow?.pending;
+        const count = selected || n == null || selectedRow?.pending || matches?.narrowed ? null : n;
         return (
           <button key={mode} type="button" role="tab" aria-selected={selected} disabled={empty}
             aria-label={count == null ? name : `${name}: ${count.toLocaleString()}`}
@@ -71,7 +72,7 @@ export function ChartsSheet({ openerRef, scrollTopRef }: {
   /** Where its charts were scrolled to, for when it opens again. */
   scrollTopRef: RefObject<number>;
 }) {
-  const { clearFiltersKeepingTaxon, closeChartsSheet, filtersBeyondTaxon, searchFilter, speciesLoading, textPending, totalFiltered } = useDashboard();
+  const { clearFiltersKeepingTaxon, closeChartsSheet, filtersBeyondTaxon, previewOnTriage, searchFilter, speciesLoading, textPending, totalFiltered } = useDashboard();
   const person = usePerson();
   const sheet = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
@@ -82,10 +83,19 @@ export function ChartsSheet({ openerRef, scrollTopRef }: {
     return () => opener?.focus({ preventScroll: true });
   }, [openerRef, scrollTopRef]);
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") closeChartsSheet(); };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    // Not an Escape for something in the sheet: a field being typed in, or an
+    // open menu or note, which closes itself on it. Capture, to see that
+    // still open.
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || (e.target as Element).closest?.("input, select, textarea")) return;
+      if (!sheet.current?.querySelector("[aria-expanded=true]")) closeChartsSheet();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
   }, [closeChartsSheet]);
+  // No mouseleave comes from a chart that goes while hovered: its preview on
+  // the list's scatter ends here.
+  useEffect(() => () => previewOnTriage(null), [previewOnTriage]);
 
   const [drag, setDrag] = useState<{ from: number; by: number } | null>(null);
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {

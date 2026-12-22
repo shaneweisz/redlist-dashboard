@@ -32,8 +32,8 @@ export type PlainField = Exclude<keyof FilterState,
   | "species" | "tab" | "sortField" | "sortDirection" | "sortField2" | "sortDirection2"
   | "gbifRanges" | "mapSortKey" | "mapSortDirection" | "triageKey" | "triageNeMode" | "triageGroup">;
 
-/** On the history entry an overlay was opened over (history.state). */
-const UNDER_OVERLAY = "underOverlay";
+/** An overlay's id, on its history entries (history.state). */
+const OVERLAY_ENTRY = "overlayEntry";
 
 /** How every setter changes the state: see useFilterParams' `change`. */
 type Change = (step: (prev: FilterState) => FilterState, push: boolean) => void;
@@ -70,21 +70,22 @@ export function useFilterParams() {
 
   // An overlay on the page (the charts' sheet) is a history entry of its own,
   // so Back closes it. What is picked in it is written over that entry, and
-  // the one under it still has the URL from before: coming back to it, the
-  // state stays and is written there, instead of being read from it.
+  // the one under it still has the URL from before. So the entries an overlay
+  // is over or on carry its id, and coming back to one of them while it is
+  // open, the state stays and is written there, instead of being read from
+  // it. Once it is closed (or the page reloaded) they are entries like any other.
   const stateRef = useRef(state);
   useEffect(() => { stateRef.current = state; });
-  /** Closing by the overlay's own button: the state stays whichever entry that
-   *  lands on (Clear all, pressed in the overlay, has pushed one of its own). */
-  const overlayClosingRef = useRef(false);
+  const overlayRef = useRef<{ id: number; leaving: boolean } | null>(null);
   const pushOverlayEntry = useCallback(() => {
-    overlayClosingRef.current = false;
-    window.history.replaceState({ ...window.history.state, [UNDER_OVERLAY]: true }, "", window.location.href);
-    window.history.pushState(null, "", window.location.href);
+    const id = Date.now();
+    overlayRef.current = { id, leaving: false };
+    window.history.replaceState({ [OVERLAY_ENTRY]: id }, "", window.location.href);
+    window.history.pushState({ [OVERLAY_ENTRY]: id }, "", window.location.href);
   }, []);
   const leaveOverlayEntry = useCallback(() => {
-    if (overlayClosingRef.current) return; // a second tap would go back twice
-    overlayClosingRef.current = true;
+    if (!overlayRef.current || overlayRef.current.leaving) return; // a second tap would go back twice
+    overlayRef.current.leaving = true;
     window.history.back();
   }, []);
 
@@ -97,12 +98,14 @@ export function useFilterParams() {
     // filtered link would count every filter in it as freshly applied.
     primeFilterBaseline(window.location.search);
     const onPopState = (e: PopStateEvent) => {
-      const closingOverlay = overlayClosingRef.current;
-      overlayClosingRef.current = false;
-      if (closingOverlay || e.state?.[UNDER_OVERLAY]) {
-        // Before the page's other listeners, registered after this one, read the URL.
-        const { [UNDER_OVERLAY]: _, ...entry } = window.history.state ?? {};
-        window.history.replaceState(entry, "", window.location.pathname + mergeParamsIntoSearch(window.location.search, stateRef.current));
+      const overlay = overlayRef.current;
+      overlayRef.current = null;
+      if (overlay && e.state?.[OVERLAY_ENTRY] === overlay.id) {
+        // Before the page's other listeners, registered after this one, read
+        // the URL. With none of the entry's state passed on, Next's router
+        // takes the URL as its own (it skips a state it knows as its own, and
+        // would put back the URL it came from).
+        window.history.replaceState(null, "", window.location.pathname + mergeParamsIntoSearch(window.location.search, stateRef.current));
         return;
       }
       fromPopstateRef.current = true;
@@ -118,10 +121,11 @@ export function useFilterParams() {
   const syncUrl = useCallback((newState: FilterState, push: boolean) => {
     const qs = mergeParamsIntoSearch(window.location.search, newState);
     const url = window.location.pathname + qs;
+    const entry = overlayRef.current && { [OVERLAY_ENTRY]: overlayRef.current.id };
     if (push) {
-      window.history.pushState(null, "", url);
+      window.history.pushState(entry, "", url);
     } else {
-      window.history.replaceState(null, "", url);
+      window.history.replaceState(entry, "", url);
     }
     // Every filter change routes through here regardless of which setter caused
     // it, which makes this the one place that sees them all. It only emits on
