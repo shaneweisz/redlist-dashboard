@@ -22,7 +22,7 @@ import { ALL_TAXON_GROUPS } from "@/config/taxonomy-groups";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { MatchFilters, STICKY_HEADER, TaxaMatches, taxaMatchesWidth } from "@/components/dashboard/TaxaBreakdown";
 import { PersonHeader } from "@/components/dashboard/PersonHeader";
-import { useHeaderState } from "@/components/dashboard/header-state";
+import { useHasAwaiting, useHeaderState } from "@/components/dashboard/header-state";
 
 // What a vascular plant group's % in a country is counted against (placeDescribed).
 const PLACE_DESCRIBED_NOTE =
@@ -35,9 +35,9 @@ const PLACE_DESCRIBED_NOTE =
  *  header describes. */
 /** The view cards sit under the title; with `row` (a pane with the width),
  *  larger and beside the title once the card's `@container` is 40rem wide. */
-export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
+export function TaxonHeader({ row = false, views = true }: { row?: boolean; /** Off where the view switch is elsewhere (the charts' sheet). */ views?: boolean } = {}) {
   const {
-    assessmentScope, placeCountries, placeRealms, realmAwaiting, placeAwaiting, layoutMode, neNoteOpen, neNoteRef, onViewModeChange,
+    assessmentScope, placeCountries, placeRealms, realmAwaiting, layoutMode, neNoteOpen, neNoteRef, onViewModeChange,
     handleOutdatedClick, isOutdatedSelected,
     resolveTaxonPhoto, selectedRow, selectedSubgroups, selectedTaxa, setNeNoteOpen, speciesListFetched,
     taxonRank, viewMode,
@@ -50,6 +50,7 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
   // on a page of several taxa, where), in the switch's place (TaxaBreakdown).
   // One credited person as the filter: the page is theirs (PersonHeader).
   const { person, matches: taxaMatches } = useHeaderState();
+  const hasAwaiting = useHasAwaiting();
   const matches = taxaMatches?.narrowed ? taxaMatches : null;
   if (!(onViewModeChange && selectedTaxa.size > 0 && !isScopeLayout(layoutMode))) return null;
   // One taxon selected but its row not reported yet (fresh load): hold
@@ -86,13 +87,7 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
       {([
         ["reassessments", "Species Assessed", selectedRow?.assessed],
         ["new-assessments", "Awaiting 1st Assessment", selectedRow?.notEvaluated],
-      // A region's or a place's species are its assessments' (species not
-      // yet assessed have no region or country): no Awaiting card there. A
-      // realm's are too, but where CoL gives nearly every species a realm
-      // (realmAwaiting), its unassessed species are listed by CoL's; and a
-      // country's, for a taxon whose unassessed species have a native range
-      // (placeAwaiting: the vascular plant groups, by WCVP's).
-      ] as const).filter(([mode]) => !((assessmentScope || (placeCountries && !placeAwaiting) || (placeRealms && !realmAwaiting)) && mode === "new-assessments")).map(([mode, label, count]) => {
+      ] as const).filter(([mode]) => hasAwaiting || mode === "reassessments").map(([mode, label, count]) => {
         // A view with no species in it is not a way anywhere: its card is
         // not a button (aria-disabled rather than disabled, so the note on
         // the Awaiting card still opens). The view being shown stays as it is.
@@ -164,7 +159,7 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
         : null}
       filters={<MatchFilters className="flex" />}
       className={inCard ? taxaMatchesWidth(row) : ""} />
-  ) : toggle;
+  ) : views ? toggle : null;
   if (rowPending) {
     return (
       <div className={`bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl flex flex-col gap-3 px-3 py-3 ${row ? "@[40rem]:flex-row @[40rem]:items-center" : ""}`}>
@@ -179,7 +174,7 @@ export function TaxonHeader({ row = false }: { row?: boolean } = {}) {
     );
   }
   // No single selected row (a multi-select) → just the toggle, full width.
-  if (!selectedRow) return <div>{switcher}</div>;
+  if (!selectedRow) return switcher && <div>{switcher}</div>;
   // Taxon header, laid out like the single-species header: photo (or the
   // taxon's icon) and name on the left, the toggle on the right.
   const rootId = parseDynamicNodeId(selectedRow.id)?.rootId ?? selectedRow.id;

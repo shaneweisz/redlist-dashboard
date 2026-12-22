@@ -47,6 +47,17 @@ export function usePerson(): Person | null {
   return { ...one, summary, loading };
 }
 
+/** Whether there is an Awaiting 1st Assessment view to switch to. A region's
+ *  or a place's species are its assessments' (species not yet assessed have no
+ *  region or country), so none there. A realm's are too, but where CoL gives
+ *  nearly every species a realm (realmAwaiting), its unassessed species are
+ *  listed by CoL's; and a country's, for a taxon whose unassessed species have
+ *  a native range (placeAwaiting: the vascular plant groups, by WCVP's). */
+export function useHasAwaiting(): boolean {
+  const { assessmentScope, placeAwaiting, placeCountries, placeRealms, realmAwaiting } = useDashboard();
+  return !(assessmentScope || (placeCountries && !placeAwaiting) || (placeRealms && !realmAwaiting));
+}
+
 export interface Matches {
   total: number;
   /**
@@ -85,8 +96,8 @@ export function useHeaderState(): HeaderState {
 
 /**
  * The header is on screen beside the species list and has the filters as
- * pills, so the list needn't repeat them. Not where the two are a tab apart
- * (a phone) or the charts are folded to a rail, and not on a page the header
+ * pills, so the list needn't repeat them. Not where the charts are a sheet
+ * over the list (a phone) or the charts are folded to a rail, and not on a page the header
  * isn't drawn for.
  */
 export function useHeaderShowsFilters(): boolean {

@@ -39,7 +39,7 @@ const crumbLabel = (crumb: Crumb, rowName?: string): string => {
 export function TaxonBreadcrumb() {
   const {
     assessmentScope, openRealmTaxon, skipClearOnTaxaChangeRef, changePlace, changeRealms, countryLandingStats, realmCounts, goToCountries, goToRealms, handleToggleTaxon, isNewAssessments, leavePlace, leaveRealm, placeCountries, placeRealms,
-    returnToLayoutMode, selectedRow, selectedSubgroups, selectedTaxa, toggleSubgroup,
+    returnToLayoutMode, selectedRow, selectedSubgroups, selectedTaxa, singlePane, toggleSubgroup,
   } = useDashboard();
   const path = useMemo(
     () => breadcrumbPath(selectedTaxa, selectedSubgroups, undefined, placeCountries, placeRealms),
@@ -155,8 +155,9 @@ export function TaxonBreadcrumb() {
                 {crumbLabel(crumb, selectedRow?.name)}
                 {selectedRow?.pending ? (
                   <span className="inline-block animate-spin h-3 w-3 border-2 border-zinc-400 border-t-transparent rounded-full" aria-label="Loading" />
-                ) : selectedRow && (
-                  <span className="max-sm:hidden font-normal tabular-nums text-zinc-500 dark:text-zinc-400">
+                ) : selectedRow && !singlePane && (
+                  // (One pane at a time, the list right under the bar says it.)
+                  <span className="font-normal tabular-nums text-zinc-500 dark:text-zinc-400">
                     {(isNewAssessments ? selectedRow.notEvaluated ?? selectedRow.assessed : selectedRow.assessed).toLocaleString()}
                   </span>
                 )}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useChartsSheet } from "@/hooks/dashboard/useChartsSheet";
 import { takeSearchArrival } from "@/components/SpeciesSearchBar";
 import { PANES_COLUMN_QUERY, PANES_WIDE_LIST_QUERY } from "@/lib/dashboard/panes";
 import type { DashboardFiltersState } from "@/hooks/dashboard/useDashboardFilters";
@@ -94,11 +95,9 @@ export function usePanes(input: DashboardFiltersState & DashboardSpeciesState) {
   const [narrowWanted, setChartsNarrow] = useState(false);
   const chartsNarrow = narrowWanted && canNarrowCharts;
   const listWide = chartsNarrow && selectedSpeciesKey == null;
-  /** In a window with room for one pane: the charts or the list. A species
-   *  is opened from the list, so closing it comes back to the list. */
-  const [singleWanted, setSinglePane] = useState<"charts" | "species">("species");
-  if (panesSingle && selectedSpeciesKey != null && singleWanted !== "species") setSinglePane("species");
-  const singlePane = panesSingle ? singleWanted : null;
+  /** A window with room for one pane: the list, with the charts as a sheet over it. */
+  const singlePane = panesSingle;
+  const sheet = useChartsSheet(input);
   /** What the species pane shows: three views of one list. In the URL
    *  (display=scatter, display=tree), so a link can open on either. */
   const speciesView: SpeciesView = input.filters.speciesView === "scatter" ? "triage" : input.filters.speciesView === "tree" ? "tree" : "table";
@@ -108,7 +107,7 @@ export function usePanes(input: DashboardFiltersState & DashboardSpeciesState) {
     [setFilter]);
   // The triage is drawn in the species pane whenever it is the view chosen.
   const panesTriageVisible = panesActive && speciesView === "triage";
-  return { singlePane, setSinglePane, canNarrowCharts, chartsNarrow, setChartsNarrow, listWide, chartsFoldable, chartsFolded, setChartsFolded, listFolded, setListFolded, speciesWide, setSpeciesWide, speciesView, setSpeciesView, panesTriageVisible };
+  return { singlePane, ...sheet, canNarrowCharts, chartsNarrow, setChartsNarrow, listWide, chartsFoldable, chartsFolded, setChartsFolded, listFolded, setListFolded, speciesWide, setSpeciesWide, speciesView, setSpeciesView, panesTriageVisible };
 }
 
 /** The species pane's views: the table, the tree by taxon, the triage's scatter. */

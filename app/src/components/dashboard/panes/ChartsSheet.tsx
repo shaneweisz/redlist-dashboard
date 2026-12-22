@@ -1,74 +1,137 @@
 "use client";
 
-import { useState } from "react";
-import { LuChevronDown, LuSlidersHorizontal, LuX } from "react-icons/lu";
+import { useEffect, useRef, useState, type PointerEvent, type RefObject } from "react";
+import { LuSlidersHorizontal, LuX } from "react-icons/lu";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
-import { TaxonHeader } from "@/components/dashboard/TaxonHeader";
 import { FilterCharts } from "@/components/dashboard/FilterCharts";
+import { TaxonHeader } from "@/components/dashboard/TaxonHeader";
+import { useHasAwaiting, usePerson } from "@/components/dashboard/header-state";
+import { shortCount } from "@/lib/dashboard/values";
 
-const mv = () => (window as unknown as { MV?: string }).MV;
-export function ChartsButton() {
-  const { onViewModeChange, selectedRow, setSinglePane, viewMode } = useDashboard();
-  const bottom = mv() === "bottom";
+const FOOT = "shrink-0 px-2 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] bg-white dark:bg-zinc-900 border-t border-zinc-200 dark:border-zinc-800";
+const MAIN_BUTTON = "flex items-center justify-center gap-2 rounded-md text-sm font-medium whitespace-nowrap bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900";
+
+/** Assessed | Awaiting: which species the list is of. The list's own count is
+ *  above it, so only the other view, the one to go to, has its number. */
+function ViewTabs() {
+  const { onViewModeChange, selectedRow, viewMode } = useDashboard();
+  // A person's species are assessed ones: their header has no such switch either.
+  const person = usePerson();
+  const hasAwaiting = useHasAwaiting();
+  if (!onViewModeChange || !hasAwaiting || person) return null;
   return (
-    <div className="shrink-0 flex gap-2 px-2 py-1.5 bg-white dark:bg-zinc-900 border-t border-zinc-200">
-      {bottom && (
-        <div role="tablist" className="flex-1 flex gap-1 p-0.5 rounded-lg bg-zinc-100 text-xs">
-          {([["reassessments", "Assessed", selectedRow?.assessed], ["new-assessments", "Awaiting", selectedRow?.notEvaluated]] as const).map(([m, l, n]) => (
-            <button key={m} type="button" data-view={m} onClick={() => onViewModeChange?.(m)} className={`flex-1 rounded-md px-2 whitespace-nowrap ${viewMode === m ? "bg-white shadow-sm font-semibold text-zinc-900" : "text-zinc-500"}`}>
-              {l}{viewMode !== m && <span className="tabular-nums"> {n?.toLocaleString()}</span>}
-            </button>))}
-        </div>)}
-      <button type="button" data-open-charts onClick={() => setSinglePane("charts")}
-        className={`${bottom ? "px-3" : "flex-1"} flex items-center justify-center gap-2 py-2 rounded-md text-sm font-medium whitespace-nowrap bg-zinc-900 text-white`}>
-        <LuSlidersHorizontal className="w-4 h-4" aria-hidden />Charts &amp; filters
+    <div role="tablist" aria-label="View" data-view-tabs className="flex-1 min-w-0 flex gap-1 p-0.5 rounded-lg bg-zinc-100 dark:bg-zinc-800/70 text-xs">
+      {([
+        ["reassessments", "Assessed", "Species Assessed", selectedRow?.assessed],
+        ["new-assessments", "Awaiting", "Awaiting 1st Assessment", selectedRow?.notEvaluated],
+      ] as const).map(([mode, label, name, n]) => {
+        const selected = viewMode === mode;
+        const count = selected || n == null || selectedRow?.pending ? null : n;
+        const empty = count === 0;
+        return (
+          <button key={mode} type="button" role="tab" aria-selected={selected} disabled={empty}
+            aria-label={count == null ? name : `${name}: ${count.toLocaleString()}`}
+            onClick={() => { if (!selected) onViewModeChange(mode); }}
+            className={`flex-auto px-1.5 py-1.5 rounded-md whitespace-nowrap ${selected
+              ? "bg-white dark:bg-zinc-900 shadow-sm font-semibold text-zinc-900 dark:text-zinc-100"
+              : empty ? "text-zinc-400 dark:text-zinc-500" : "text-zinc-600 dark:text-zinc-300"}`}>
+            {label}{count != null && <span className="tabular-nums"> {shortCount(count)}</span>}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Pinned under the list, in reach of a thumb: the view, and the way to the charts. */
+export function ChartsBar({ buttonRef }: { buttonRef: RefObject<HTMLButtonElement | null> }) {
+  const { openChartsSheet } = useDashboard();
+  return (
+    <div className={`${FOOT} flex gap-2`}>
+      <ViewTabs />
+      <button ref={buttonRef} type="button" data-open-charts aria-haspopup="dialog" onClick={openChartsSheet} className={`${MAIN_BUTTON} shrink-0 only:flex-1 px-3 py-2`}>
+        <LuSlidersHorizontal className="w-4 h-4 shrink-0" aria-hidden />
+        <span>Charts<span className="max-[359px]:hidden"> &amp; filters</span></span>
       </button>
     </div>
   );
 }
-export function CountSwitch({ total }: { total: number }) {
-  const { onViewModeChange, selectedRow, viewMode } = useDashboard();
-  const [open, setOpen] = useState(false);
-  const rows = [["reassessments", "Assessed", selectedRow?.assessed], ["new-assessments", "Awaiting 1st assessment", selectedRow?.notEvaluated]] as const;
-  return (
-    <span className="relative">
-      <button type="button" data-count-switch onClick={() => setOpen(!open)} className="flex items-center gap-1.5 px-2 py-1 -ml-1 rounded-md border border-zinc-200 whitespace-nowrap">
-        <span className="text-base leading-none font-bold tabular-nums">{total.toLocaleString()}</span>
-        <span className="text-sm leading-none font-semibold">{viewMode === "new-assessments" ? "awaiting" : "assessed"}</span>
-        <LuChevronDown className="w-3.5 h-3.5 text-zinc-400" />
-      </button>
-      {open && <span className="absolute z-50 top-full mt-1 -left-1 w-64 rounded-lg border border-zinc-200 bg-white shadow-lg p-1 text-sm">
-        {rows.map(([m, l, n]) => <button key={m} type="button" data-view={m} onClick={() => { onViewModeChange?.(m); setOpen(false); }}
-          className={`w-full flex justify-between px-2.5 py-2.5 rounded-md ${viewMode === m ? "bg-zinc-100 font-semibold" : ""}`}><span>{l}</span><span className="tabular-nums">{n?.toLocaleString()}</span></button>)}
-      </span>}
-    </span>
-  );
-}
-export const countSwitchOn = () => typeof window !== "undefined" && mv() === "title";
 
-export function ChartsSheet() {
-  const { clearFiltersKeepingTaxon, filtersBeyondTaxon, setSinglePane, totalFiltered } = useDashboard();
-  const close = () => setSinglePane("species");
+/** How far down (px) the sheet's top is dragged to close it. */
+const CLOSE_DRAG = 80;
+
+/**
+ * The charts over the list, in a window with room for one pane: pick in them
+ * and the button at the bottom says how many species that leaves. Closed by
+ * that button, its ×, a tap above it, a drag down, Escape, or Back.
+ */
+export function ChartsSheet({ openerRef, scrollTopRef }: {
+  /** Has the focus again once the sheet closes. */
+  openerRef: RefObject<HTMLButtonElement | null>;
+  /** Where its charts were scrolled to, for when it opens again. */
+  scrollTopRef: RefObject<number>;
+}) {
+  const { clearFiltersKeepingTaxon, closeChartsSheet, filtersBeyondTaxon, searchFilter, speciesLoading, textPending, totalFiltered } = useDashboard();
+  const person = usePerson();
+  const sheet = useRef<HTMLDivElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const opener = openerRef.current;
+    sheet.current?.focus({ preventScroll: true });
+    if (scroller.current) scroller.current.scrollTop = scrollTopRef.current;
+    return () => opener?.focus({ preventScroll: true });
+  }, [openerRef, scrollTopRef]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") closeChartsSheet(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [closeChartsSheet]);
+
+  const [drag, setDrag] = useState<{ from: number; by: number } | null>(null);
+  const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
+    if ((e.target as Element).closest("button")) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setDrag({ from: e.clientY, by: 0 });
+  };
+  const counting = (speciesLoading && totalFiltered === 0) || textPending;
+  const header = <TaxonHeader row views={false} />;
   return (
-    <div className="fixed inset-0 z-[60] flex flex-col justify-end">
-      <button type="button" aria-label="Close the charts" onClick={close} className="absolute inset-0 bg-zinc-950/40" />
-      <div role="dialog" aria-label="Charts and filters" className="relative h-[84%] flex flex-col rounded-t-2xl overflow-hidden bg-zinc-50 dark:bg-zinc-950 shadow-2xl">
-        <div className="shrink-0 bg-white dark:bg-zinc-900 border-b border-zinc-200 dark:border-zinc-800">
+    <div className="fixed inset-0 z-40 flex flex-col justify-end text-zinc-900 dark:text-zinc-100">
+      <div aria-hidden data-sheet-scrim onClick={closeChartsSheet} className="absolute inset-0 bg-zinc-950/40" />
+      <div ref={sheet} role="dialog" aria-modal="true" aria-label="Charts and filters" tabIndex={-1} data-charts-sheet
+        style={drag ? { transform: `translateY(${drag.by}px)` } : undefined}
+        className="relative h-[calc(100%-3.5rem)] flex flex-col rounded-t-2xl overflow-hidden outline-none bg-zinc-50 dark:bg-zinc-950 shadow-2xl transition-[translate] duration-200 starting:translate-y-full motion-reduce:transition-none">
+        <div data-sheet-handle
+          onPointerDown={onPointerDown}
+          onPointerMove={(e) => { if (drag) setDrag({ from: drag.from, by: Math.max(0, e.clientY - drag.from) }); }}
+          onPointerUp={() => { if (drag && drag.by > CLOSE_DRAG) closeChartsSheet(); else setDrag(null); }}
+          onPointerCancel={() => setDrag(null)}
+          className="shrink-0 touch-none bg-white dark:bg-zinc-900 border-b border-zinc-200 dark:border-zinc-800">
           <div aria-hidden className="mx-auto mt-2 w-9 h-1 rounded-full bg-zinc-300 dark:bg-zinc-600" />
-          <div className="flex items-center gap-3 px-4 py-2">
-            <h2 className="text-sm font-semibold">Charts &amp; filters</h2>
-            {filtersBeyondTaxon && <button type="button" onClick={clearFiltersKeepingTaxon} className="ml-auto text-xs text-zinc-500 underline">Clear all</button>}
-            <button type="button" aria-label="Close" onClick={close} className={`${filtersBeyondTaxon ? "" : "ml-auto"} p-1 text-zinc-500`}><LuX className="w-4 h-4" /></button>
+          <div className="flex items-center gap-2 pl-4 pr-2 py-1">
+            <h2 className="mr-auto text-sm font-semibold">Charts &amp; filters</h2>
+            {(filtersBeyondTaxon || !!searchFilter) && (
+              <button type="button" onClick={clearFiltersKeepingTaxon} title="Remove every filter; the taxon stays"
+                className="px-2 py-1.5 rounded-md text-xs font-medium text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800">Clear all</button>
+            )}
+            <button type="button" aria-label="Close the charts" onClick={closeChartsSheet}
+              className="p-2 rounded-md text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800"><LuX className="w-4 h-4" aria-hidden /></button>
           </div>
         </div>
-        <div data-sheet-scroll className="@container flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-2 space-y-2">
-          <FilterCharts rows />
-          {/* The described breakdown and the full header, for whoever wants them. */}
-          <TaxonHeader row />
+        <div ref={scroller} data-sheet-scroll onScroll={(e) => { scrollTopRef.current = e.currentTarget.scrollTop; }}
+          className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain">
+          {/* The charts first: what the sheet is opened for. The taxon's own
+              card (its shares, how they add up) is after them; a person's
+              page is theirs, so their card leads. */}
+          <div className="@container relative p-2 space-y-2">
+            {person && header}
+            <FilterCharts rows />
+            {!person && header}
+          </div>
         </div>
-        <div className="shrink-0 px-2 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] bg-white dark:bg-zinc-900 border-t border-zinc-200 dark:border-zinc-800">
-          <button type="button" data-show-species onClick={close} className="w-full py-2 rounded-md text-sm font-medium bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900">
-            Show {totalFiltered.toLocaleString()} species
+        <div className={FOOT}>
+          <button type="button" data-show-species onClick={closeChartsSheet} className={`${MAIN_BUTTON} w-full px-3 py-2`}>
+            {counting ? "Show the species" : `Show ${totalFiltered.toLocaleString()} species`}
           </button>
         </div>
       </div>

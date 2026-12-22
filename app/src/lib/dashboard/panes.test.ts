@@ -34,20 +34,19 @@ describe("the width queries", () => {
     expect(PANES_COLUMN_QUERY).toBe(`(min-width: ${PANES_COLUMN_MIN_WIDTH}px)`);
   });
 
-  it("shows one pane at a time in a narrow window: the one chosen, or the open species", () => {
-    expect(paneSizes(false, false, false, "charts")).toEqual({ charts: "open", species: "absent", one: "absent" });
-    expect(paneSizes(false, false, false, "species")).toEqual({ charts: "absent", species: "open", one: "absent" });
-    expect(paneSizes(true, false, false, "species")).toEqual({ charts: "absent", species: "absent", one: "open" });
+  it("shows one pane at a time in a narrow window: the list, or the open species", () => {
+    expect(paneSizes(false, false, false, true)).toEqual({ charts: "absent", species: "open", one: "absent" });
+    expect(paneSizes(true, false, false, true)).toEqual({ charts: "absent", species: "absent", one: "open" });
     // Folds are a wide window's: they change nothing here.
-    expect(paneSizes(true, true, true, "charts")).toEqual({ charts: "absent", species: "absent", one: "open" });
+    expect(paneSizes(true, true, true, true)).toEqual({ charts: "absent", species: "absent", one: "open" });
   });
 
   it("narrows the charts to a column with no species open, and only then", () => {
-    expect(paneSizes(false, false, false, null, true)).toEqual({ charts: "narrow", species: "open", one: "absent" });
+    expect(paneSizes(false, false, false, false, true)).toEqual({ charts: "narrow", species: "open", one: "absent" });
     // Beside an open species the column or the rail is the fold's to say.
-    expect(paneSizes(true, false, false, null, true)).toEqual({ charts: "narrow", species: "open", one: "open" });
-    expect(paneSizes(true, true, false, null, true)).toEqual({ charts: "rail", species: "open", one: "open" });
-    // One pane at a time: the charts have the window.
-    expect(paneSizes(false, false, false, "charts", true)).toEqual({ charts: "open", species: "absent", one: "absent" });
+    expect(paneSizes(true, false, false, false, true)).toEqual({ charts: "narrow", species: "open", one: "open" });
+    expect(paneSizes(true, true, false, false, true)).toEqual({ charts: "rail", species: "open", one: "open" });
+    // One pane at a time: the charts are a sheet, not a pane.
+    expect(paneSizes(false, false, false, true, true)).toEqual({ charts: "absent", species: "open", one: "absent" });
   });
 });

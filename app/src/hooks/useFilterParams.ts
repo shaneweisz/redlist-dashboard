@@ -32,6 +32,9 @@ export type PlainField = Exclude<keyof FilterState,
   | "species" | "tab" | "sortField" | "sortDirection" | "sortField2" | "sortDirection2"
   | "gbifRanges" | "mapSortKey" | "mapSortDirection" | "triageKey" | "triageNeMode" | "triageGroup">;
 
+/** On the history entry an overlay was opened over (history.state). */
+const UNDER_OVERLAY = "underOverlay";
+
 /** How every setter changes the state: see useFilterParams' `change`. */
 type Change = (step: (prev: FilterState) => FilterState, push: boolean) => void;
 
@@ -65,6 +68,26 @@ export function useFilterParams() {
   // Consumers can check this to avoid clearing URL-driven state.
   const fromPopstateRef = useRef(false);
 
+  // An overlay on the page (the charts' sheet) is a history entry of its own,
+  // so Back closes it. What is picked in it is written over that entry, and
+  // the one under it still has the URL from before: coming back to it, the
+  // state stays and is written there, instead of being read from it.
+  const stateRef = useRef(state);
+  useEffect(() => { stateRef.current = state; });
+  /** Closing by the overlay's own button: the state stays whichever entry that
+   *  lands on (Clear all, pressed in the overlay, has pushed one of its own). */
+  const overlayClosingRef = useRef(false);
+  const pushOverlayEntry = useCallback(() => {
+    overlayClosingRef.current = false;
+    window.history.replaceState({ ...window.history.state, [UNDER_OVERLAY]: true }, "", window.location.href);
+    window.history.pushState(null, "", window.location.href);
+  }, []);
+  const leaveOverlayEntry = useCallback(() => {
+    if (overlayClosingRef.current) return; // a second tap would go back twice
+    overlayClosingRef.current = true;
+    window.history.back();
+  }, []);
+
   // Hydrate from URL on mount + sync on popstate (back/forward button)
   useEffect(() => {
     fromPopstateRef.current = true;
@@ -73,7 +96,15 @@ export function useFilterParams() {
     // user made — see primeFilterBaseline. Without this, opening a shared
     // filtered link would count every filter in it as freshly applied.
     primeFilterBaseline(window.location.search);
-    const onPopState = () => {
+    const onPopState = (e: PopStateEvent) => {
+      const closingOverlay = overlayClosingRef.current;
+      overlayClosingRef.current = false;
+      if (closingOverlay || e.state?.[UNDER_OVERLAY]) {
+        // Before the page's other listeners, registered after this one, read the URL.
+        const { [UNDER_OVERLAY]: _, ...entry } = window.history.state ?? {};
+        window.history.replaceState(entry, "", window.location.pathname + mergeParamsIntoSearch(window.location.search, stateRef.current));
+        return;
+      }
       fromPopstateRef.current = true;
       setState(parseParams(window.location.search));
     };
@@ -513,6 +544,8 @@ export function useFilterParams() {
     /** The whole URL state, by schema field: what a new filter reads (with setFilter). */
     filters: state,
     setFilter,
+    pushOverlayEntry,
+    leaveOverlayEntry,
     viewMode: state.viewMode,
     layoutMode: state.layoutMode,
     originLayout: state.originLayout,
