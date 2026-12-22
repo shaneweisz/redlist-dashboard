@@ -5,6 +5,7 @@ import { liveGbifKeys, setKeys } from "@/lib/gbif-live-keys";
 import { occurrenceTaxa } from "@/lib/data/occurrence-taxa";
 import { getQualityFlags } from "@/lib/mapping/coordinate-cleaning";
 import { GBIF_CHECKLIST_KEY, GBIF_COORDINATE_NOTES, GBIF_GEOSPATIAL_ISSUES } from "@/lib/gbif";
+import { BASIS_OF_RECORD } from "@/lib/mapping/record-filter";
 import { apiError, parseIntParam } from "@/lib/api-response";
 import type { CoordinateStatus, OccurrenceFeature, OccurrencesResponse } from "@/lib/mapping/occurrence-types";
 
@@ -254,11 +255,64 @@ async function countBucket(base: URLSearchParams, bucket: CoordinateStatus): Pro
   return (await gbifSearch(params)).count ?? 0;
 }
 
+const HUMAN_OBSERVATION = "HUMAN_OBSERVATION";
+/** Every other record type, spelt out: GBIF has no "not this one" filter. */
+const OTHER_BASES = BASIS_OF_RECORD.map((b) => b.gbif).filter((b) => b !== HUMAN_OBSERVATION);
+
+/**
+ * The mapped set, human observations first and every other record type after.
+ *
+ * GBIF returns newest first, so a zoo's recent specimens took places in the
+ * sample ahead of sightings in the wild: the cheetah's put three dots on
+ * Albuquerque. Nothing is left out, only moved later, and `offset` walks the
+ * two sets as one list.
+ *
+ * The first page asks for both sets at once. Waiting to learn whether the
+ * observations fill it would cost every species with few of them a second
+ * round trip.
+ */
+async function fetchMapped(
+  base: URLSearchParams,
+  limit: number,
+  offset: number
+): Promise<{ results: GbifRecord[]; totalCount: number }> {
+  const mapped = bucketParams(base, "mapped");
+  // One record type asked for by name: there is no order to impose.
+  if (mapped.has("basisOfRecord")) return fetchPaginated(mapped, limit, offset);
+
+  const human = new URLSearchParams(mapped);
+  human.set("basisOfRecord", HUMAN_OBSERVATION);
+  const others = new URLSearchParams(mapped);
+  for (const basis of OTHER_BASES) others.append("basisOfRecord", basis);
+
+  // One GBIF page of the others at most, so a large limit doesn't page through
+  // thousands that the observations turn out to leave no room for.
+  const ahead = offset === 0 ? Math.min(limit, GBIF_PAGE_LIMIT) : 0;
+  const [first, second] = await Promise.all([
+    fetchPaginated(human, limit, offset),
+    ahead > 0
+      ? fetchPaginated(others, ahead)
+      : countBucket(others, "mapped").then((totalCount) => ({ results: [] as GbifRecord[], totalCount })),
+  ]);
+  const totalCount = first.totalCount + second.totalCount;
+
+  const room = limit - first.results.length;
+  const rest = second.results.slice(0, room);
+  // Where the others go on from: past the ones in hand, and on a later page
+  // past the ones earlier pages gave.
+  const from = Math.max(0, offset - first.totalCount) + rest.length;
+  if (rest.length < room && from < second.totalCount) {
+    rest.push(...(await fetchPaginated(others, room - rest.length, from)).results);
+  }
+  return { results: [...first.results, ...rest], totalCount };
+}
+
 /**
  * Every record GBIF has coordinates for, as one list under one limit: the ones
- * it vouches for first, then the ones it flags a geospatial issue against.
+ * it vouches for first (human observations leading, see fetchMapped), then the
+ * ones it flags a geospatial issue against.
  *
- * Two queries, because GBIF has no single filter for "either" — but paged as
+ * Separate queries, because GBIF has no single filter for "either" — but paged as
  * though it were one list, with `offset` walking the concatenation. That is
  * what makes a sample of 300 come back as 300 records rather than 300 of each:
  * the flagged set is only reached once the trusted one is spent, so a species
@@ -276,7 +330,7 @@ async function fetchGeoreferenced(
   includeIssues: boolean
 ): Promise<{ results: GbifRecord[]; mappedTotal: number; issueTotal: number }> {
   const [mapped, issueTotal] = await Promise.all([
-    fetchPaginated(bucketParams(base, "mapped"), limit, offset),
+    fetchMapped(base, limit, offset),
     countBucket(base, "issue"),
   ]);
 
@@ -542,7 +596,8 @@ export async function GET(request: NextRequest) {
     }
 
     // GBIF default order: year descending, then month ascending within each year,
-    // then by gbifID ascending. No custom sort is available via the API.
+    // then by gbifID ascending. No custom sort is available via the API; putting
+    // human observations first is done by asking for them separately (fetchMapped).
     //
     // By id: one query with the keys ORed together, and none of the bucket
     // machinery — which set a record belongs to is decided by what it carries,
