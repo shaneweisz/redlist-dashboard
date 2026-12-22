@@ -6,7 +6,7 @@ import TaxaIcon from "@/components/TaxaIcon";
 import PhotoCredit from "@/components/PhotoCredit";
 import { FaFlag, FaInfoCircle } from "react-icons/fa";
 import { HoverNote } from "@/components/redlist/HoverNote";
-import { OVER_100_ASSESSED_NOTE, getAssessedBarColor, getOutdatedBarColor } from "@/components/redlist/TaxaSummary";
+import { OVER_100_ASSESSED_NOTE, getAssessedBarColor, getOutdatedBarColor } from "@/lib/summary/columns";
 import { findNode, isSpecialistGroup } from "@/lib/taxonomy-utils";
 import { placeLabel } from "@/lib/dashboard/breadcrumb";
 import { placeName } from "@/lib/fao-areas";

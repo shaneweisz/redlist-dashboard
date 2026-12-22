@@ -8,7 +8,7 @@ import { parseParams, type BreakdownParam } from "@/lib/filter-params";
 import { REALMS } from "@/lib/realms";
 import { realmPercentShownFor } from "@/lib/realm-percent";
 import React, { useState, useEffect, useRef, useMemo, useCallback, useSyncExternalStore } from "react";
-import { type SelectedRow } from "@/components/redlist/TaxaSummary";
+import { type SelectedRow } from "@/lib/summary/types";
 import { taxonRankName } from "@/lib/taxon-rank-name";
 import { DEFAULT_GBIF_RECORD_MODE, GBIF_RANGE_KEYS, gbifKeyParts, type GbifRangeKey } from "@/lib/gbif-records";
 import { literatureKeyParts, type LiteratureRangeKey } from "@/lib/literature";

@@ -3,7 +3,7 @@
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { MatchFilters, STICKY_HEADER, TaxaMatches, taxaMatchesWidth } from "@/components/dashboard/TaxaBreakdown";
 import type { Matches, Person } from "@/components/dashboard/header-state";
-import { getOutdatedBarColor } from "@/components/redlist/TaxaSummary";
+import { getOutdatedBarColor } from "@/lib/summary/columns";
 import { openDashboard } from "@/lib/dashboard/go-home";
 import { initials, ROLE_LABEL } from "@/lib/dashboard/person";
 import { dashboardHref, parseParams } from "@/lib/filter-params";
