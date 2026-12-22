@@ -9,6 +9,7 @@ import { PanesLayout } from "@/components/dashboard/panes/PanesLayout";
 import { PanesBar } from "@/components/dashboard/panes/PanesBar";
 import { ScopePicker } from "@/components/dashboard/ScopePicker";
 import { GroupBy } from "@/components/dashboard/GroupBy";
+import { ChecklistLink } from "@/components/ChecklistLink";
 import { SpeciesSearchBar } from "@/components/SpeciesSearchBar";
 import { useBrand } from "@/components/BrandProvider";
 
@@ -84,8 +85,10 @@ export default function RedListView(props: RedListViewProps = {}) {
         phone, where the bar has no room for it (it is a caption in the page there). The search is in the page
         below rather than the bar: on this page it is a way in, not a shortcut. */}
     {/* The scope (global or a region's assessments) is a setting of the
-        whole page, rarely changed, so it is an icon in the bar (ScopePicker). */}
-    <PanesBar sticky search={false} tools={<ScopePicker />} nav={brand.subtitle ? (
+        whole page, rarely changed, so it is an icon in the bar (ScopePicker).
+        On a phone a region's name takes the checklist icon's place: it says
+        what every number is of, and the footer links the checklists too. */}
+    <PanesBar sticky search={false} tools={<><span className={assessmentScope ? "max-sm:hidden sm:contents" : "contents"}><ChecklistLink /></span><ScopePicker /></>} nav={brand.subtitle ? (
       <h1 className="max-sm:sr-only flex items-center gap-3 min-w-0 text-sm font-medium text-zinc-700 dark:text-zinc-200">
         <span aria-hidden className="text-zinc-300 dark:text-zinc-600">|</span>
         <span className="truncate">{brand.subtitle}</span>

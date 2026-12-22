@@ -19,7 +19,7 @@ import { goHome } from "@/lib/dashboard/go-home";
  *  the checklist's for species in it, the nearby map's for a place — where a
  *  second box looking up any species anywhere is one too many, and on a
  *  phone takes a row from the page. */
-export function PanesBar({ nav = <TaxonBreadcrumb />, sticky = false, search = true, tools }: { nav?: ReactNode; sticky?: boolean; search?: boolean; /** Page settings, before the theme toggle. */ tools?: ReactNode } = {}) {
+export function PanesBar({ nav = <TaxonBreadcrumb />, sticky = false, search = true, tools }: { nav?: ReactNode; sticky?: boolean; search?: boolean; /** The page's own icons, before the theme toggle. */ tools?: ReactNode } = {}) {
   const brand = useBrand();
   // z-50: above the panes' own corner buttons (z-40, later on the page), so
   // what drops down from the bar (the search's hints and results, the
@@ -31,17 +31,26 @@ export function PanesBar({ nav = <TaxonBreadcrumb />, sticky = false, search = t
         {brand.showGlobe && <FaGlobeAmericas className="text-xl text-emerald-600 dark:text-emerald-400" aria-hidden="true" />}
         <span className="text-base font-bold text-zinc-900 dark:text-zinc-100 whitespace-nowrap">{brand.title}</span>
       </button>
-      {nav}
+      {/* On a phone a bar with a search is three rows: home and the controls,
+          where you are, the search. So the controls sit in the same corner as
+          on the pages whose bar is one row. */}
+      <div className={search ? "max-sm:order-2 max-sm:basis-full max-sm:flex min-w-0 sm:contents" : "contents"}>{nav}</div>
       {/* The search takes what the bar has left, up to 28rem: room for the
           longest names people type (~27 characters) and no more, since it is
           a shortcut beside the page rather than the page's main job;
           on one line from sm up, never below 16rem. On a phone it has a row
           of its own; without it the bar is one row, the page's name cut short to fit. */}
-      <div className={`ml-auto flex items-center justify-end gap-3 ${search ? "flex-1 min-w-0 sm:min-w-[16rem] max-sm:basis-full" : "shrink-0"}`}>
-        {search && <div className="flex-1 min-w-0 sm:max-w-[28rem]"><SpeciesSearchBar /></div>}
+      {search && (
+        <div className="max-sm:order-3 max-sm:basis-full sm:ml-auto flex-1 flex justify-end min-w-0 sm:min-w-[16rem]">
+          <div className="flex-1 min-w-0 sm:max-w-[28rem]"><SpeciesSearchBar /></div>
+        </div>
+      )}
+      {/* On a phone the page's tools can give way (a region's long name is cut
+          short, see ScopePicker) rather than push the bar past the screen. */}
+      <div className={`flex items-center gap-3 ${tools ? "max-sm:gap-1 max-sm:min-w-0 sm:shrink-0" : "shrink-0"} ${search ? "max-sm:order-1 max-sm:ml-auto" : "ml-auto"}`}>
         {tools}
         <ThemeToggle />
-        <AuthStatus />
+        <div className="shrink-0"><AuthStatus /></div>
       </div>
     </header>
   );

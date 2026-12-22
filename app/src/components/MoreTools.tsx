@@ -8,7 +8,8 @@ const TOOLS = [
 /**
  * The pages of their own, linked from the footer: each asks from another
  * end than the dashboard's (a place, a place's species to tick off), so
- * they sit beside it rather than in its bar.
+ * they sit beside it rather than in its bar (but for the checklists' icon
+ * on the home page, ChecklistLink).
  * Plain links, so they open in a new tab like any other.
  */
 export function MoreTools({ current, className = "" }: { current?: string; className?: string }) {
