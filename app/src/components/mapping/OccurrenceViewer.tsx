@@ -71,7 +71,7 @@ import ViewerDialogs from "./viewer/ViewerDialogs";
 // Fixed page size for iNat photo grid (2 columns x 5 rows)
 const INAT_PAGE_SIZE = 10;
 
-interface OccurrenceMapRowProps {
+interface OccurrenceViewerProps {
   speciesKey: string;
   countryCode?: string | null;
   mounted: boolean;
@@ -134,17 +134,22 @@ interface OccurrenceMapRowProps {
  * useMapFit, useMapOverlays, useNativeRange, useRangeMapLayers,
  * useRangeMetrics), what the pointer is doing (useRecordHover,
  * useHoveredRecord, useMapPointer, useMapTools), and the rest of the page
- * (useNearbySearches, useNearbyOnMap, useListTabs, useInatPhotos).
+ * (useNearbySearches, useNearbyOnMap, useListTabs, useInatPhotos, useLegend,
+ * useViewerDialogs).
  *
  * What is drawn is in components under ./viewer: ViewerToolbar above, MapArea
  * holding one MapPanel (two in split view), RecordPane beside or below, and
  * ViewerDialogs. A MapPanel is the map with its layers, markers and popups as
  * children, and MapLegend in its corner.
  *
+ * State changes by named actions, not setters handed around: useRecordHover
+ * for the record popup (hoverRecord, openRecord, closePopup and so on) and
+ * useViewerDialogs for everything else that opens over the viewer.
+ *
  * Each hook's result is passed on whole to the components that read it, so a
  * new piece of state reaches the map by being added to one hook.
  */
-function OccurrenceViewer({
+function SpeciesViewer({
   speciesKey,
   countryCode,
   mounted,
@@ -164,7 +169,7 @@ function OccurrenceViewer({
   onExplainCount,
   dashboardTaxonToken,
   dashboardSpeciesKey,
-}: OccurrenceMapRowProps) {
+}: OccurrenceViewerProps) {
   /** The map the viewer steers: the only one, or in split view the first of the two. */
   const mapRef = useRef<MapRef>(null);
   const [photosOpen, setPhotosOpen] = useState(false);
@@ -1011,6 +1016,6 @@ function OccurrenceViewer({
  * last — its filters, its hidden names, its open panels, its imported file —
  * is carried onto a map of different records.
  */
-export default function OccurrenceMapRow(props: OccurrenceMapRowProps) {
-  return <OccurrenceViewer key={props.speciesKey} {...props} />;
+export default function OccurrenceViewer(props: OccurrenceViewerProps) {
+  return <SpeciesViewer key={props.speciesKey} {...props} />;
 }

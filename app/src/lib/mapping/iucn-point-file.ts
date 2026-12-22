@@ -32,7 +32,7 @@ import type { OccurrenceFeature } from "./occurrence-types";
  * The colour the point file draws in, on the map and in every legend naming it.
  *
  * Here rather than in the component that renders it: the dialog needs it too,
- * and importing it back out of OccurrenceMapRow — which dynamically imports the
+ * and importing it back out of OccurrenceViewer — which dynamically imports the
  * dialog — made a cycle that only survived because the import was lazy.
  */
 export const POINT_FILE_COLOR = "#2563eb";

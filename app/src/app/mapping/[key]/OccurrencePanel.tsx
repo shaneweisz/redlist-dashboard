@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 
-const OccurrenceMapRow = dynamic(() => import("@/components/mapping/OccurrenceMapRow"), { ssr: false });
+const OccurrenceViewer = dynamic(() => import("@/components/mapping/OccurrenceViewer"), { ssr: false });
 
 /**
  * Client half of the standalone occurrence page. The species is resolved on
@@ -23,7 +23,7 @@ export default function OccurrencePanel(props: {
   dashboardSpeciesKey?: string | null;
 }) {
   return (
-    <OccurrenceMapRow
+    <OccurrenceViewer
       // One instance per species: everything the map holds — filters, edits in
       // progress, requests in flight — is about the species it mounted with.
       key={props.speciesKey}

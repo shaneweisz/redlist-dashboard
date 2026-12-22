@@ -6,7 +6,7 @@ import { getConn, parquetUri } from "@/lib/data/species-duckdb";
 /**
  * A vascular plant's native countries (ISO 3166-1 alpha-2) in Kew's World
  * Checklist of Vascular Plants: the "POWO" native-range source in
- * OccurrenceMapRow.tsx, beside the Red List's own (`s.countries`).
+ * OccurrenceViewer.tsx, beside the Red List's own (`s.countries`).
  *
  * The plant is found by the sync's match, never by a bare name (plants have
  * homonyms; docs/specs/described-lists.md, "Matching: WCVP"):
