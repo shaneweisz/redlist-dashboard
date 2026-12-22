@@ -2887,12 +2887,13 @@ export default function OccurrenceMapRow({
               {/* Said here because the legend starts rolled up where there are
                   several names, and these outnumber the sample's dots. The
                   total beside it counts the records GBIF flags; these don't.
-                  "By area" because a dot is the middle of its records, not a record:
+                  "Roughly" because a dot is the middle of its records, not a record:
                   zoomed out, a coast's can be drawn at sea. */}
               {showAllRecords && allRecordsTiles && (
-                <> <span className="text-cyan-700 dark:text-cyan-400">Cyan dots show all of them by area{(recordSetTotals?.issue ?? 0) > 0 ? ", except any GBIF flags as suspect" : ""}.</span></>
+                <> <span className="text-cyan-700 dark:text-cyan-400">Cyan dots show roughly where all of them are{(recordSetTotals?.issue ?? 0) > 0 ? ", except any GBIF flags as suspect" : ""}.</span></>
               )}
-              {!isFullSample && <> {loadInView}</>}
+              {/* The cyan dots can't be clicked, so what to do about one is said here. */}
+              {!isFullSample && <> {loadInView}{showAllRecords && allRecordsTiles && !viewLoaded && " to open them."}</>}
             </div>
             {/* Rolled away once it has been read. How much of a species is
                 loaded is a line you read at the start and then keep looking

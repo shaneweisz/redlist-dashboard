@@ -49,6 +49,15 @@ describe("nextRecords", () => {
     }
   });
 
+  it("keeps what it found when a later page fails, and fails only with nothing to give", async () => {
+    const have = new Set([...range(0, 30), ...range(40, 45)]);
+    const fetchPage = pages(list, 10).mockImplementationOnce(async () => ({ records: range(35, 45), total: 100 })).mockRejectedValueOnce(new Error("502"));
+    expect(await nextRecords({ loaded: 35, pageSize: 10, idOf, have, fetchPage }))
+      .toEqual({ records: range(35, 40), total: 100, complete: false });
+    const down = vi.fn().mockRejectedValue(new Error("502"));
+    await expect(nextRecords({ loaded: 35, pageSize: 10, idOf, have, fetchPage: down })).rejects.toThrow("502");
+  });
+
   it("says when there is nothing left, or nothing at all", async () => {
     const { fetchPage, next } = load(new Set(list));
     expect(await next()).toEqual({ records: [], total: 100, complete: true });
@@ -103,6 +112,15 @@ describe("nextLeadingFirst", () => {
     expect(records.slice(0, 2)).toEqual([10, 11]);
     expect(new Set(records).size).toBe(300);
     expect([leadComplete, complete]).toEqual([true, false]);
+  });
+
+  it("keeps the leading records when the rest fail to load", async () => {
+    const result = await nextLeadingFirst({
+      lead: { loaded: 0, fetchPage: pages(range(0, 120), 300) },
+      all: { loaded: 0, fetchPage: vi.fn().mockRejectedValue(new Error("502")) },
+      pageSize: 300, idOf, have: new Set<number>(),
+    });
+    expect(result).toEqual({ records: range(0, 120), total: 120, complete: false, leadComplete: true });
   });
 
   it("says when everything is loaded", async () => {
