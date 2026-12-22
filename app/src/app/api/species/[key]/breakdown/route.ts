@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { CACHE_5M } from "@/lib/cache-headers";
+import { CACHE_1H, CACHE_5M } from "@/lib/cache-headers";
 import { GBIF_CHECKLIST_KEY } from "@/lib/gbif";
 import { gbifJson } from "@/lib/gbif-fetch";
 import { setKeys } from "@/lib/gbif-live-keys";
@@ -102,14 +102,15 @@ export async function GET(
 
   // Return cached data if valid
   if (cache[cacheKey] && Date.now() - cache[cacheKey].timestamp < CACHE_DURATION) {
-    return NextResponse.json(cache[cacheKey].data, { headers: CACHE_5M });
+    return NextResponse.json(cache[cacheKey].data, { headers: CACHE_1H });
   }
 
   try {
     // Every CoL taxon the count claims (occurrence-taxa.ts), as the ids GBIF's
     // live index files their records under (gbif-live-keys.ts): the same
     // records the occurrence map loads.
-    const gbifKeys = await countedGbifKeys(speciesKey);
+    let fellBack = false;
+    const gbifKeys = await countedGbifKeys(speciesKey, () => { fellBack = true; });
     // Build base params using occurrence/search with limit=0 to get counts
     // This supports hasCoordinate and hasGeospatialIssue unlike /count endpoint
     const buildParams = (extraParams: Record<string, string> = {}) => {
@@ -239,10 +240,13 @@ export async function GET(
       total: totalCount,
     };
 
+    // Counts asked for by the fallback ids may be short: not kept for the hour.
+    if (fellBack) return NextResponse.json(breakdown, { headers: CACHE_5M });
+
     // Cache the result
     cache[cacheKey] = { data: breakdown, timestamp: Date.now() };
 
-    return NextResponse.json(breakdown, { headers: CACHE_5M });
+    return NextResponse.json(breakdown, { headers: CACHE_1H });
   } catch (error) {
     // Reported and answered without a cache header, so the next request asks again.
     return apiError("breakdown", error, { message: "Could not load the record breakdown from GBIF", status: 502 });

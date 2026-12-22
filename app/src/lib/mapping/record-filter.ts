@@ -191,6 +191,10 @@ export function passesRecordFilters(
   return true;
 }
 
+/** A record GBIF has trusted coordinates for: the set its totals per record type count. */
+export const isMapped = (o: { properties: { coordinateStatus?: string } }) =>
+  (o.properties.coordinateStatus ?? "mapped") === "mapped";
+
 /**
  * What each filter row reports: of the loaded records it concerns, how many
  * the map would show if that row alone were switched off.
@@ -204,10 +208,15 @@ export function filterRowCounts(records: readonly FilterableRecord[], f: RecordF
 
   const hasNativeRange = (f.nativeCountries?.length ?? 0) > 0;
   for (const o of records) {
-    const type = classifyOccurrence(o);
-    const entry = basis[type] ?? (basis[type] = { loaded: 0, shown: 0 });
-    entry.loaded++;
-    if (passesRecordFilters(o, f, { ignore: ["types"] })) entry.shown++;
+    // Beside GBIF's total for the type, which counts mapped records only. The
+    // cheetah's 247 unmapped specimens read as 247 loaded of 109, and hid the
+    // link that loads the 109.
+    if (isMapped(o)) {
+      const type = classifyOccurrence(o);
+      const entry = basis[type] ?? (basis[type] = { loaded: 0, shown: 0 });
+      entry.loaded++;
+      if (passesRecordFilters(o, f, { ignore: ["types"] })) entry.shown++;
+    }
 
     const flags = o.properties.qualityFlags ?? [];
     if (flags.length > 0) {

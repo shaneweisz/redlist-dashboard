@@ -97,12 +97,17 @@ describe("filterRowCounts", () => {
     // The counts that used to ignore this check: each claimed the three
     // flagged records were on the map when the map had taken them off.
     const counts = filterRowCounts(records, filters({ hideGbifFlagged: true, nativeCountries: ["DE"] }));
-    expect(counts.basis.humanObservation).toEqual({ loaded: 3, shown: 1 });
-    expect(counts.basis.preservedSpecimen).toEqual({ loaded: 1, shown: 0 });
+    expect(counts.basis.humanObservation).toEqual({ loaded: 1, shown: 1 });
     expect(counts.flagLoaded.OCEAN).toBe(2);
     expect(counts.flagShown.OCEAN).toBe(1);
     // Outside the native range, among what the other filters leave: only the clean French record.
     expect(counts.nativeRangeHidden).toBe(1);
+  });
+
+  it("counts a record type's mapped records only, like the GBIF total beside it", () => {
+    const specimen = (coordinateStatus: "mapped" | "issue" | "missing") => record({ coordinateStatus, basisOfRecord: "PRESERVED_SPECIMEN" });
+    const counts = filterRowCounts([specimen("missing"), specimen("missing"), specimen("issue"), specimen("mapped")], filters());
+    expect(counts.basis.preservedSpecimen).toEqual({ loaded: 1, shown: 1 });
   });
 
   it("the GBIF-flagged row honours the date window whether or not it is ticked", () => {

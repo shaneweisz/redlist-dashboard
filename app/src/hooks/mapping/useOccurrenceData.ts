@@ -8,7 +8,7 @@ import {
   type OccurrenceTaxa,
   type RecordSetTotals,
 } from "@/lib/mapping/occurrence-types";
-import { classifyOccurrence, GBIF_BASIS_OF_RECORD, type RecordTypeKey } from "@/lib/mapping/record-filter";
+import { classifyOccurrence, GBIF_BASIS_OF_RECORD, isMapped, type RecordTypeKey } from "@/lib/mapping/record-filter";
 
 // How many records the first sample of each record set asks for. More of one
 // record type, or of everything, comes from the "load more" controls.
@@ -71,12 +71,11 @@ export function useOccurrenceData(
   const [totalOccurrences, setTotalOccurrences] = useState<number | null>(null);
   // Bounding box from API: [minLon, minLat, maxLon, maxLat]
   const [bbox, setBbox] = useState<[number, number, number, number] | null>(null);
-  // How far into GBIF's own (unfiltered, all-basis-of-record) result ordering we've
-  // paged — GBIF has no date-sort param (see api/occurrences/route.ts), but its default
-  // order is newest-year-first, so paging further with this offset surfaces the next
-  // oldest batch. Kept separate from occurrences.length, which also grows via
-  // loadMoreForCategory's per-category fetches and would desync from what GBIF's
-  // unfiltered ordering actually considers "next" if reused here.
+  // How far into the route's own (all-basis-of-record) list we've paged: human
+  // observations, then every other record type, then the flagged records, each
+  // newest year first (see api/occurrences/route.ts). Kept separate from
+  // occurrences.length, which also grows via loadMoreForCategory's per-category
+  // fetches and would desync from what that list considers "next" if reused here.
   const [generalOffset, setGeneralOffset] = useState(0);
   const [recordSetTotals, setRecordSetTotals] = useState<RecordSetTotals | null>(null);
 
@@ -259,12 +258,13 @@ export function useOccurrenceData(
   // Load another batch of just one basis-of-record category (e.g. "load 200 more
   // Preserved specimen records"), independent of the overall sample-size selector —
   // that reloads everything and is dominated by whichever category is most numerous.
-  // Offsets by how many of this category are already loaded, and de-dupes the merge
+  // Offsets by how many mapped records of this category are already loaded (the
+  // route pages only those), and de-dupes the merge
   // by gbifID since the untargeted main fetch and this filtered one aren't guaranteed
   // to line up by offset alone.
   const loadMoreForCategory = useCallback((key: RecordTypeKey) => {
     setLoadingMoreCategory(key);
-    const alreadyLoaded = occurrences.filter((o) => classifyOccurrence(o) === key).length;
+    const alreadyLoaded = occurrences.filter((o) => isMapped(o) && classifyOccurrence(o) === key).length;
     fetchOccurrences({
       speciesKey,
       basisOfRecord: GBIF_BASIS_OF_RECORD[key],
@@ -280,7 +280,7 @@ export function useOccurrenceData(
   // Load the next batch across all basis-of-record categories together — the general
   // "Load N more" button next to the "Loaded X of Y" badge. Paginates via generalOffset
   // rather than occurrences.length so per-category loads (loadMoreForCategory) don't
-  // desync it from GBIF's own unfiltered offset; de-dupes the merge by gbifID for the
+  // desync it from the route's own offset; de-dupes the merge by gbifID for the
   // same reason (a record already pulled in by a per-category load may reappear here).
   const loadMoreOverall = useCallback(() => {
     setLoadingMoreOverall(true);

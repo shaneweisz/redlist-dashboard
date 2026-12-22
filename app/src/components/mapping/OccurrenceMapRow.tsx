@@ -619,8 +619,7 @@ export default function OccurrenceMapRow({
   const nearbyShown = nearbyShownGroup[Math.min(nearbyShownIndex, nearbyShownGroup.length - 1)] ?? null;
   /** Whether the legend's nearby-species list is rolled up. */
   const [nearbyLegendOpen, setNearbyLegendOpen] = useState(true);
-  /** Whether the legend itself is showing, or rolled up to its title (as it
-   *  starts: the map first, its key a click away). */
+  /** Whether the legend is showing, or rolled up to its title. Set as each species' records land. */
   const [legendOpen, setLegendOpen] = useState(false);
   /**
    * The search whose ring is being dragged, and whether the pointer is over one.
@@ -1362,6 +1361,18 @@ export default function OccurrenceMapRow({
   const hasContext = (countedTaxa?.context.length ?? 0) > 0;
   /** One name and nothing beside it: every dot a circle, and no legend rows. */
   const showTaxonGroups = taxonGroupList.length > 1 || hasContext;
+  /**
+   * The legend starts rolled up only where it lists several names, drawn or on
+   * offer as context: that legend is tall enough to cover the map. With one
+   * marker it is a line or two, and saves nothing rolled up.
+   *
+   * Decided once per load, so not when showTaxonGroups changes: a second name
+   * arriving with "load more" would close a legend being read.
+   */
+  useEffect(() => {
+    if (!loadingOccurrences) setLegendOpen(!showTaxonGroups);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loadingOccurrences]);
   const shapeByGroup = useMemo(() => new Map(taxonGroupList.map((g) => [g.key, g.shape])), [taxonGroupList]);
   const otherTaxonGroups = useMemo(() => taxonGroupList.filter((g) => g.other), [taxonGroupList]);
   /** Show or hide names together: all shown if any were hidden, else all hidden. */
@@ -2831,7 +2842,7 @@ export default function OccurrenceMapRow({
               {isFullSample ? (
                 <>All <strong>{(georeferencedTotal ?? 0).toLocaleString()}</strong> GBIF records with coordinates loaded.</>
               ) : (
-                <>Loaded <strong>{georeferencedLoadedCount.toLocaleString()}</strong> of <strong>{(georeferencedTotal ?? 0).toLocaleString()}</strong> GBIF records with coordinates.</>
+                <>Loaded <strong>{georeferencedLoadedCount.toLocaleString()}</strong> of <strong>{(georeferencedTotal ?? 0).toLocaleString()}</strong> GBIF records with coordinates, human observations first.</>
               )}
               {!isFullSample && (
                 <>

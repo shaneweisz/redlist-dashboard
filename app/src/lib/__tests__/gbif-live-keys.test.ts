@@ -96,7 +96,9 @@ describe("liveGbifKeys", () => {
 
   it("falls back to our id when GBIF or ChecklistBank can't be reached, or our id isn't in our release", async () => {
     stub({ fail: true });
-    expect(await liveGbifKeys("3Y3C6", OURS)).toEqual(["3Y3C6"]);
+    const onFallback = vi.fn();
+    expect(await liveGbifKeys("3Y3C6", OURS, onFallback)).toEqual(["3Y3C6"]);
+    expect(onFallback).toHaveBeenCalledOnce();
     clearLiveKeyCache();
     stub({ release: LIVE, usages: {} });
     expect(await liveGbifKeys("B8TXJ", OURS)).toEqual(["B8TXJ"]);

@@ -127,17 +127,21 @@ export function taxaFromLinkRows(
   return { counted, context };
 }
 
-/** Cached per key for an hour; the key alone when the lookup fails. */
-export function occurrenceTaxa(gbifSpeciesKey: string): Promise<OccurrenceTaxa> {
-  const hit = cache.get(gbifSpeciesKey);
-  if (hit && Date.now() - hit.at < TTL) return hit.value;
-  const value = loadOccurrenceTaxa(gbifSpeciesKey).catch((e) => {
+/** Cached per key for an hour; the key alone when the lookup fails, which `onFallback` is told of. */
+export async function occurrenceTaxa(gbifSpeciesKey: string, onFallback?: () => void): Promise<OccurrenceTaxa> {
+  let entry = cache.get(gbifSpeciesKey);
+  if (!entry || Date.now() - entry.at >= TTL) {
+    entry = { at: Date.now(), value: loadOccurrenceTaxa(gbifSpeciesKey) };
+    cache.set(gbifSpeciesKey, entry);
+  }
+  try {
+    return await entry.value;
+  } catch (e) {
     console.error("occurrence-taxa: falling back to the species key", e);
-    cache.delete(gbifSpeciesKey);
-    return { counted: [{ key: gbifSpeciesKey, relation: "is" as const, speciesKey: gbifSpeciesKey }], context: [] };
-  });
-  cache.set(gbifSpeciesKey, { at: Date.now(), value });
-  return value;
+    if (cache.get(gbifSpeciesKey) === entry) cache.delete(gbifSpeciesKey);
+    onFallback?.();
+    return { counted: [{ key: gbifSpeciesKey, relation: "is", speciesKey: gbifSpeciesKey }], context: [] };
+  }
 }
 
 /**
@@ -180,7 +184,7 @@ export function creditToOwners(byKey: Map<string, number>, owners: Map<string, s
 }
 
 /** The live GBIF ids for every taxon a species' count claims: what a route asks GBIF for. */
-export async function countedGbifKeys(gbifSpeciesKey: string): Promise<string[]> {
-  const { counted } = await occurrenceTaxa(gbifSpeciesKey);
-  return [...new Set((await Promise.all(counted.map((t) => liveGbifKeys(t.key)))).flat())];
+export async function countedGbifKeys(gbifSpeciesKey: string, onFallback?: () => void): Promise<string[]> {
+  const { counted } = await occurrenceTaxa(gbifSpeciesKey, onFallback);
+  return [...new Set((await Promise.all(counted.map((t) => liveGbifKeys(t.key, undefined, onFallback)))).flat())];
 }

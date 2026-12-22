@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { CACHE_5M } from "@/lib/cache-headers";
+import { CACHE_1H, CACHE_5M } from "@/lib/cache-headers";
 import { gbifJson } from "@/lib/gbif-fetch";
 import { liveGbifKeys, setKeys } from "@/lib/gbif-live-keys";
 import { occurrenceTaxa } from "@/lib/data/occurrence-taxa";
 import { getQualityFlags } from "@/lib/mapping/coordinate-cleaning";
 import { GBIF_CHECKLIST_KEY, GBIF_COORDINATE_NOTES, GBIF_GEOSPATIAL_ISSUES } from "@/lib/gbif";
+import { BASIS_OF_RECORD } from "@/lib/mapping/record-filter";
 import { apiError, parseIntParam } from "@/lib/api-response";
 import type { CoordinateStatus, OccurrenceFeature, OccurrencesResponse } from "@/lib/mapping/occurrence-types";
 
@@ -254,11 +255,64 @@ async function countBucket(base: URLSearchParams, bucket: CoordinateStatus): Pro
   return (await gbifSearch(params)).count ?? 0;
 }
 
+const HUMAN_OBSERVATION = "HUMAN_OBSERVATION";
+/** Every other record type, spelt out: GBIF has no "not this one" filter. */
+const OTHER_BASES = BASIS_OF_RECORD.map((b) => b.gbif).filter((b) => b !== HUMAN_OBSERVATION);
+
+/**
+ * The mapped set, human observations first and every other record type after.
+ *
+ * GBIF returns newest first, so a zoo's recent specimens took places in the
+ * sample ahead of sightings in the wild: the cheetah's put three dots on
+ * Albuquerque. Nothing is left out, only moved later, and `offset` walks the
+ * two sets as one list.
+ *
+ * The first page asks for both sets at once. Waiting to learn whether the
+ * observations fill it would cost every species with few of them a second
+ * round trip.
+ */
+async function fetchMapped(
+  base: URLSearchParams,
+  limit: number,
+  offset: number
+): Promise<{ results: GbifRecord[]; totalCount: number }> {
+  const mapped = bucketParams(base, "mapped");
+  // One record type asked for by name: there is no order to impose.
+  if (mapped.has("basisOfRecord")) return fetchPaginated(mapped, limit, offset);
+
+  const human = new URLSearchParams(mapped);
+  human.set("basisOfRecord", HUMAN_OBSERVATION);
+  const others = new URLSearchParams(mapped);
+  for (const basis of OTHER_BASES) others.append("basisOfRecord", basis);
+
+  // One GBIF page of the others at most, so a large limit doesn't page through
+  // thousands that the observations turn out to leave no room for.
+  const ahead = offset === 0 ? Math.min(limit, GBIF_PAGE_LIMIT) : 0;
+  const [first, second] = await Promise.all([
+    fetchPaginated(human, limit, offset),
+    ahead > 0
+      ? fetchPaginated(others, ahead)
+      : countBucket(others, "mapped").then((totalCount) => ({ results: [] as GbifRecord[], totalCount })),
+  ]);
+  const totalCount = first.totalCount + second.totalCount;
+
+  const room = limit - first.results.length;
+  const rest = second.results.slice(0, room);
+  // Where the others go on from: past the ones in hand, and on a later page
+  // past the ones earlier pages gave.
+  const from = Math.max(0, offset - first.totalCount) + rest.length;
+  if (rest.length < room && from < second.totalCount) {
+    rest.push(...(await fetchPaginated(others, room - rest.length, from)).results);
+  }
+  return { results: [...first.results, ...rest], totalCount };
+}
+
 /**
  * Every record GBIF has coordinates for, as one list under one limit: the ones
- * it vouches for first, then the ones it flags a geospatial issue against.
+ * it vouches for first (human observations leading, see fetchMapped), then the
+ * ones it flags a geospatial issue against.
  *
- * Two queries, because GBIF has no single filter for "either" — but paged as
+ * Separate queries, because GBIF has no single filter for "either" — but paged as
  * though it were one list, with `offset` walking the concatenation. That is
  * what makes a sample of 300 come back as 300 records rather than 300 of each:
  * the flagged set is only reached once the trusted one is spent, so a species
@@ -276,7 +330,7 @@ async function fetchGeoreferenced(
   includeIssues: boolean
 ): Promise<{ results: GbifRecord[]; mappedTotal: number; issueTotal: number }> {
   const [mapped, issueTotal] = await Promise.all([
-    fetchPaginated(bucketParams(base, "mapped"), limit, offset),
+    fetchMapped(base, limit, offset),
     countBucket(base, "issue"),
   ]);
 
@@ -512,6 +566,12 @@ export async function GET(request: NextRequest) {
     );
   }
 
+  // An hour, unless something behind the answer failed and left it short of
+  // records or totals: that one is kept only for the five minutes a retry waits.
+  let fellBack = false;
+  const onFallback = () => { fellBack = true; };
+  const headers = () => (fellBack ? CACHE_5M : CACHE_1H);
+
   try {
     // Shared across all three record sets; each bucket adds its own
     // hasCoordinate/hasGeospatialIssue pair on top.
@@ -521,12 +581,12 @@ export async function GET(request: NextRequest) {
     // Every CoL taxon the count claims (occurrence-taxa.ts), each as the ids
     // GBIF's live index files its records under (gbif-live-keys.ts). GBIF ORs
     // repeated taxonKeys and files each record once, so nothing is fetched twice.
-    const taxa = await occurrenceTaxa(speciesKey);
+    const taxa = await occurrenceTaxa(speciesKey, onFallback);
     const asked = context ? taxa.context.map((t) => t.key) : taxa.counted.map((t) => t.key);
     if (asked.length === 0) {
-      return NextResponse.json({ type: "FeatureCollection", features: [], metadata: { speciesKey, count: 0, total: 0, totals: { mapped: 0, issue: 0, missing: 0 }, bbox: null, taxa } } satisfies OccurrencesResponse, { headers: CACHE_5M });
+      return NextResponse.json({ type: "FeatureCollection", features: [], metadata: { speciesKey, count: 0, total: 0, totals: { mapped: 0, issue: 0, missing: 0 }, bbox: null, taxa } } satisfies OccurrencesResponse, { headers: headers() });
     }
-    const liveKeys = [...new Set((await Promise.all(asked.map((k) => liveGbifKeys(k)))).flat())];
+    const liveKeys = [...new Set((await Promise.all(asked.map((k) => liveGbifKeys(k, undefined, onFallback)))).flat())];
     setKeys(baseParams, "taxonKey", liveKeys);
 
     if (country) {
@@ -542,7 +602,8 @@ export async function GET(request: NextRequest) {
     }
 
     // GBIF default order: year descending, then month ascending within each year,
-    // then by gbifID ascending. No custom sort is available via the API.
+    // then by gbifID ascending. No custom sort is available via the API; putting
+    // human observations first is done by asking for them separately (fetchMapped).
     //
     // By id: one query with the keys ORed together, and none of the bucket
     // machinery — which set a record belongs to is decided by what it carries,
@@ -557,7 +618,7 @@ export async function GET(request: NextRequest) {
           features: toFeatures(named.results),
           metadata: { speciesKey, count: named.results.length, requested: ids.length },
         } satisfies OccurrencesResponse,
-        { headers: CACHE_5M }
+        { headers: headers() }
       );
     }
 
@@ -593,8 +654,8 @@ export async function GET(request: NextRequest) {
     if (!context && offset === 0 && !onlyMissing && taxa.counted.length > 1) {
       await Promise.all(taxa.counted.map(async (t) => {
         const own = new URLSearchParams(baseParams);
-        setKeys(own, "taxonKey", await liveGbifKeys(t.key));
-        taxonTotals[t.key] = await countBucket(own, "mapped").catch(() => -1);
+        setKeys(own, "taxonKey", await liveGbifKeys(t.key, undefined, onFallback));
+        taxonTotals[t.key] = await countBucket(own, "mapped").catch(() => { onFallback(); return -1; });
       }));
     }
 
@@ -637,7 +698,7 @@ export async function GET(request: NextRequest) {
         taxa,
         taxonTotals,
       },
-    } satisfies OccurrencesResponse, { headers: CACHE_5M });
+    } satisfies OccurrencesResponse, { headers: headers() });
   } catch (error) {
     // Reported and answered without a cache header, so the next request asks again.
     return apiError("occurrences", error, { message: "Could not load occurrences from GBIF", status: 502 });
