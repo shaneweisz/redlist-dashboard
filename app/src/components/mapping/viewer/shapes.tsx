@@ -1,8 +1,14 @@
 "use client";
 
-import { shapeSdf, shapeSvgPath,
-  ALL_SHAPES, LEGEND_BOX, SHAPE_IMAGE_PREFIX, HOLLOW_IMAGE_PREFIX,
-  type ContextTaxon, type Shape,
+import {
+  shapeSdf,
+  shapeSvgPath,
+  ALL_SHAPES,
+  LEGEND_BOX,
+  SHAPE_IMAGE_PREFIX,
+  HOLLOW_IMAGE_PREFIX,
+  type ContextTaxon,
+  type Shape,
 } from "@/lib/mapping/occurrence-taxa-groups";
 
 /**

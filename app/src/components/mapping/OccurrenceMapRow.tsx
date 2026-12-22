@@ -5,13 +5,12 @@ import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import type { MapRef, ViewStateChangeEvent, MapLayerMouseEvent, MapTouchEvent } from "react-map-gl/maplibre";
-import { InatObservation, getThumbUrl } from "@/components/InatPhotoCard";
+import { InatObservation } from "@/components/InatPhotoCard";
 import {
   buildUncertaintyRings,
   dateToColor,
   hasPosition,
   dateExtent,
-  UNCERTAINTY_RING_COLOR,
   uncertaintyCoverage,
   uncertaintyNote,
 } from "@/lib/mapping/occurrence-style";
@@ -24,7 +23,6 @@ import { fetchInstitutionName, knownInstitutionName } from "@/lib/mapping/grscic
 
 
 import {
-  CHART_INPUT_CLASS,
   CHART_MENU_PANEL_CLASS,
   chartControlClass,
 } from "@/components/redlist/chart-controls";
@@ -33,32 +31,24 @@ import CompilerDialog from "@/components/mapping/CompilerDialog";
 import NearbySpeciesPanel from "@/components/mapping/NearbySpeciesPanel";
 import InatPhotoPanel from "./InatPhotoPanel";
 import PutAllBackDialog from "./PutAllBackDialog";
-import RangeMetricsPanel from "./RangeMetricsPanel";
 import RecordActions from "./RecordActions";
 import RestoreWorkDialog from "./RestoreWorkDialog";
 import {
-  NEARBY_SEARCH_COLOR,
   groupNearbyFeatures,
   type NearbyPoint,
 } from "@/lib/mapping/nearby-species";
-import { nearbyPointFields } from "@/lib/mapping/nearby-point-fields";
 import { BASEMAP_STYLES, type BasemapKey } from "@/lib/mapping/basemaps";
-import MapGeoreferenceEditor from "./MapGeoreferenceEditor";
 import { type OccurrenceFeature } from "@/lib/mapping/occurrence-types";
-import { isGeoreferenceable } from "./OccurrenceListTable";
-import { ELEVATION_ATTRIBUTION, elevationAt, formatElevation } from "@/lib/mapping/elevation";
+import { elevationAt } from "@/lib/mapping/elevation";
 import { effortGroupFor } from "@/lib/mapping/sampling-effort";
 import {
-  taxonGroups, groupKeyOf, groupNote, isClaimed, OTHER_SHAPE, SHAPE_IMAGE_PREFIX, HOLLOW_IMAGE_PREFIX, SHAPE_RADIUS, contextGroups, contextNote, type TaxonGroup,
+  taxonGroups, groupKeyOf, groupNote, isClaimed, OTHER_SHAPE, SHAPE_IMAGE_PREFIX, SHAPE_RADIUS, contextGroups, contextNote, type TaxonGroup,
 } from "@/lib/mapping/occurrence-taxa-groups";
-import { formatDistance, pathLengthMetres } from "@/lib/mapping/geo-distance";
 import {
   POINT_FILE_COLOR,
-  pointSummary,
   type PointFileComparison,
 } from "@/lib/mapping/iucn-point-file";
-import { Layer, MapGL, MapLayerSlots, MapLibreMarker, MapPopup, ScaleControl, Source } from "./map-gl";
-import { MyLocationMarker, NearbyPointsLayer, NearbyRingLayers } from "./NearbyLayers";
+import { MapGL, MapLayerSlots, ScaleControl } from "./map-gl";
 import { BasemapPicker, LocateButton, LocateNotice } from "./MapCornerControls";
 import { useLocate } from "@/hooks/mapping/useLocate";
 import { beginRadiusDrag } from "@/lib/mapping/radius-drag";
@@ -86,8 +76,7 @@ import { useDismissOnOutsideClick } from "@/hooks/mapping/useDismissOnOutsideCli
 import MapOverlayMenu from "./overlays/MapOverlayMenu";
 import MapOverlayLegend from "./overlays/MapOverlayLegend";
 import SourceCitation from "./overlays/SourceCitation";
-import { slotId } from "./overlays/layer-slots";
-import AllRecordsLayer, { ALL_RECORDS_COLOR, allRecordsSourceId } from "./AllRecordsLayer";
+import { ALL_RECORDS_COLOR, allRecordsSourceId } from "./AllRecordsLayer";
 import { gbifRecordTiles } from "@/lib/mapping/gbif-record-tiles";
 import { areaWithin, shownArea, type MapArea } from "@/lib/mapping/map-area";
 
@@ -107,20 +96,13 @@ import {
 import { type Place, type PinnedPlace } from "@/lib/mapping/geocode";
 import {
   uncertaintyCircle,
-  DEFAULT_GEOREFERENCE_RADIUS_M,
   type Georeference,
 } from "@/lib/mapping/georeferences";
 
-import GeoreferenceMarkerDot from "./viewer/GeoreferenceMarkerDot";
 import {
-  MapImageTooltip,
-  MapOccurrenceTooltip,
-  RangeMapLayer,
-  AohMapLayer,
   PointFileTable,
   OccurrenceListTable,
   ExclusionDialog,
-  MapToolsMenu,
   MapOverlayLayers,
   MapOverlayCallout,
   MapPlaceSearch,
@@ -130,6 +112,21 @@ import { contextLabel, registerShapeImages, ShapeGlyph } from "./viewer/shapes";
 import { useLayerToggles } from "@/hooks/mapping/useLayerToggles";
 import { useRangeMapLayers } from "@/hooks/mapping/useRangeMapLayers";
 import { useRecordHover } from "@/hooks/mapping/useRecordHover";
+import EditHistoryPanel from "./viewer/EditHistoryPanel";
+import MeasureNote from "./viewer/MeasureNote";
+import RestrictedRangeLayers from "./viewer/RestrictedRangeLayers";
+import PointQueryPopup from "./viewer/PointQueryPopup";
+import PointFilePopup from "./viewer/PointFilePopup";
+import MeasureLayers from "./viewer/MeasureLayers";
+import RangeMetricLayers from "./viewer/RangeMetricLayers";
+import PinMarkers from "./viewer/PinMarkers";
+import NearbyRecordPanel from "./viewer/NearbyRecordPanel";
+import RecordPanel from "./viewer/RecordPanel";
+import GeoreferenceMarkers from "./viewer/GeoreferenceMarkers";
+import NearbyLayers from "./viewer/NearbyLayers";
+import PointFileMarkers from "./viewer/PointFileMarkers";
+import RecordLayers from "./viewer/RecordLayers";
+import MapToolsControl from "./viewer/MapToolsControl";
 // Fixed page size for iNat photo grid (2 columns x 5 rows)
 const INAT_PAGE_SIZE = 10;
 
@@ -249,8 +246,6 @@ function OccurrenceViewer({
     setShowPowoRangeOverlay,
     showIucnRangeOverlay,
     setShowIucnRangeOverlay,
-    powoRangeGeoJson,
-    iucnRangeGeoJson,
   } = nativeRange;
   // The street map by default, though the other maps open on Hybrid: this one
   // opens on a species' whole range, in hundreds of small dots, which imagery's
@@ -410,8 +405,6 @@ function OccurrenceViewer({
     closeNearbySearch,
     setNearbyRadius,
     toggleNearbyPicked,
-    nearbyRingsGeoJson,
-    nearbyPointsGeoJson,
     nearbyParam,
   } = nearby;
   /**
@@ -604,8 +597,6 @@ function OccurrenceViewer({
   const {
     colorByDate,
     setColorByDate,
-    showUncertainty,
-    setShowUncertainty,
     showGbif,
     setShowGbif,
     showAllRecords,
@@ -647,24 +638,18 @@ function OccurrenceViewer({
     showRange,
     setShowRange,
     rangeLoading,
-    setRangeLoading,
     rangeNotFound,
-    setRangeNotFound,
     rangeCategories,
-    setRangeCategories,
     visibleCategories,
     setVisibleCategories,
     rangeCategoriesExpanded,
     setRangeCategoriesExpanded,
     rangeSimplification,
-    setRangeSimplification,
     rangePolygons,
-    setRangePolygons,
     isAohAvailable,
     showAoh,
     setShowAoh,
     aohLoading,
-    setAohLoading,
   } = rangeMap;
   // The Overlays popover closes on a press anywhere outside it, as the filter
   // menus beside it do for themselves.
@@ -683,13 +668,11 @@ function OccurrenceViewer({
 
   const hover = useRecordHover({ setRowMenu });
   const {
-    hoveredObs,
     setHoveredObs,
     hoveredFeature,
     setHoveredFeature,
     hoveredPanel,
     setHoveredPanel,
-    hoverSource,
     setHoverSource,
     hoverAnchor,
     setHoverAnchor,
@@ -698,7 +681,6 @@ function OccurrenceViewer({
     groupIndex,
     setGroupIndex,
     tooltipHeld,
-    setTooltipHeld,
     tooltipPinned,
     tooltipPinnedRef,
     pinTooltip,
@@ -1332,7 +1314,6 @@ function OccurrenceViewer({
     importPointFile,
     removePointFile,
     pointFileComparison,
-    pointFileGeoJson,
     pointFileByGbifId,
   } = pointFileState;
   // Read by the click handler, which is declared above this.
@@ -1492,16 +1473,6 @@ function OccurrenceViewer({
 
   const metrics = useRangeMetrics({ includedOccurrences, georeferences, showGbif, drawMyGeoreferences, drawPointFile, pointFile });
   const {
-    showRangeMetrics,
-    setShowRangeMetrics,
-    aooCellKm,
-    setAooCellKm,
-    aooCellOpen,
-    setAooCellOpen,
-    rangeMetricPoints,
-    rangeMetrics,
-    eooGeoJson,
-    aooGeoJson,
   } = metrics;
 
   // Where a hovered record sits on the map: the assessor's own coordinates
@@ -1840,895 +1811,126 @@ function OccurrenceViewer({
               {/* Inside the map, because it positions itself against a shape
                   the map has projected. */}
               {renderClickInfo(panelId)}
-              {/* The map's tools, behind one cog above its bottom-right
-                  controls: the EOO/AOO switch and its figures, measuring, and
-                  the GPS uncertainty rings. The first two were panels of their
-                  own in opposite corners, which is a lot of standing furniture
-                  for things used occasionally. */}
-              {panelId === "main" || !splitView ? (
-                <MapToolsMenu
-                  open={toolsOpen}
-                  onToggle={() => setToolsOpen((v) => !v)}
-                  measuring={!!measure}
-                  onMeasureToggle={() => setMeasure(measure ? null : [])}
-                  uncertainty={showUncertainty}
-                  onUncertaintyToggle={() => setShowUncertainty((v) => !v)}
-                  uncertaintyNote={uncertaintyNoteText}
-                >
-                  <RangeMetricsPanel
-                    loadingOccurrences={loadingOccurrences}
-                    showRangeMetrics={showRangeMetrics}
-                    setShowRangeMetrics={setShowRangeMetrics}
-                    setToolsOpen={setToolsOpen}
-                    rangeMetrics={rangeMetrics}
-                    rangeMetricPoints={rangeMetricPoints}
-                    aooCellKm={aooCellKm}
-                    setAooCellKm={setAooCellKm}
-                    aooCellOpen={aooCellOpen}
-                    setAooCellOpen={setAooCellOpen}
-                    isFullSample={isFullSample}
-                    showAllRecords={showAllRecords}
-                    allRecordsTiles={allRecordsTiles}
-                  />
-                </MapToolsMenu>
-              ) : null}
+              <MapToolsControl
+                panelId={panelId}
+                splitView={splitView}
+                toolsOpen={toolsOpen}
+                setToolsOpen={setToolsOpen}
+                measure={measure}
+                setMeasure={setMeasure}
+                uncertaintyNoteText={uncertaintyNoteText}
+                isFullSample={isFullSample}
+                allRecordsTiles={allRecordsTiles}
+                layers={layers}
+                data={data}
+                metrics={metrics}
+              />
               {/* The layer bands every layer below names with `beforeId`. */}
               <MapLayerSlots panelId={panelId} />
               <MapOverlayLayers overlays={overlays} panelId={panelId} />
-              {/* POWO / IUCN native-range overlays — shade the countries each
-                  source considers native, purely informational (independent of
-                  the "Native range only" occurrence filter). Distinct colors
-                  since both can be shown at once to compare them directly. */}
-              {showPowoRangeOverlay && powoRangeGeoJson && (
-                <Source id={`powo-range-${panelId}`} type="geojson" data={powoRangeGeoJson}>
-                  <Layer
-                    id={`powo-range-fill-${panelId}`}
-                    beforeId={slotId("ranges", panelId)}
-                    type="fill"
-                    paint={{ "fill-color": "#3b82f6", "fill-opacity": 0.25 }}
-                  />
-                  <Layer
-                    id={`powo-range-line-${panelId}`}
-                    beforeId={slotId("ranges", panelId)}
-                    type="line"
-                    paint={{ "line-color": "#2563eb", "line-width": 1 }}
-                  />
-                </Source>
-              )}
-              {showIucnRangeOverlay && iucnRangeGeoJson && (
-                <Source id={`iucn-range-${panelId}`} type="geojson" data={iucnRangeGeoJson}>
-                  <Layer
-                    id={`iucn-range-fill-${panelId}`}
-                    beforeId={slotId("ranges", panelId)}
-                    type="fill"
-                    paint={{ "fill-color": "#f59e0b", "fill-opacity": 0.25 }}
-                  />
-                  <Layer
-                    id={`iucn-range-line-${panelId}`}
-                    beforeId={slotId("ranges", panelId)}
-                    type="line"
-                    paint={{ "line-color": "#d97706", "line-width": 1 }}
-                  />
-                </Source>
-              )}
-              {/* Each record's GPS uncertainty, to scale, under the dot it
-                  belongs to — the ground the record actually claims rather than
-                  the pixel it is drawn at. Outline only, no fill: the basemap
-                  inside the ring is the whole question being asked of it (is
-                  that 35km of ocean or of forest?), and a wash over it — times
-                  however many rings overlap there — is exactly the thing you
-                  need to keep reading. Two layers, because a single dark ring
-                  disappears into the satellite basemap: a white casing, and the
-                  dashed ring itself. Dashed, like every other radius on this map
-                  (the nearby search, the assessor's own georeferences), so it
-                  reads as a stated tolerance and not as a mapped boundary. */}
-              {showGbif && showUncertainty && (
-                <Source
-                  id={`uncertainty-rings-${panelId}`}
-                  type="geojson"
-                  data={uncertaintyRingsFor(panelOccurrences)}
-                >
-                  <Layer
-                    id={`uncertainty-casing-${panelId}`}
-                    beforeId={slotId("uncertainty", panelId)}
-                    type="line"
-                    paint={{ "line-color": "#ffffff", "line-width": 3, "line-opacity": 0.5 }}
-                  />
-                  <Layer
-                    id={`uncertainty-line-${panelId}`}
-                    beforeId={slotId("uncertainty", panelId)}
-                    type="line"
-                    paint={{
-                      "line-color": UNCERTAINTY_RING_COLOR,
-                      "line-width": 1.25,
-                      "line-opacity": 0.8,
-                      "line-dasharray": [3, 2],
-                    }}
-                  />
-                </Source>
-              )}
-              <AllRecordsLayer panelId={panelId} tiles={showAllRecords ? allRecordsTiles : null} />
-              {/* Occurrence circles (GeoJSON source + circle layer) */}
-              {showGbif && (
-                <Source id={`occurrences-${panelId}`} type="geojson" data={styledGeoJson}>
-                  <Layer {...circleLayerStyle} beforeId={slotId("records", panelId)} />
-                  <Layer {...shapeLayerStyle} beforeId={slotId("records", panelId)} />
-                </Source>
-              )}
-              {/* Related CoL species, uncounted: the rest of the species a
-                  part-of name is filed under, and species CoL split from this
-                  one. Hollow and grey, a shape each, under the species' own
-                  records. They open a record panel like any other, but the
-                  list and the point file never hold them. */}
-              {showGbif && showContext && contextShown.length > 0 && (
-                <Source id={`occ-context-${panelId}`} type="geojson" data={contextGeoJson}>
-                  <Layer
-                    id={`occ-context-shapes-${panelId}`}
-                    type="symbol"
-                    beforeId={`occ-circles-${panelId}`}
-                    layout={{
-                      "icon-image": ["concat", HOLLOW_IMAGE_PREFIX, ["get", "_shape"]] as unknown as string,
-                      "icon-size": 0.9,
-                      "icon-allow-overlap": true,
-                      "icon-ignore-placement": true,
-                    }}
-                    paint={{ "icon-color": "#52525b", "icon-opacity": 0.85 }}
-                  />
-                </Source>
-              )}
-              {/* The IUCN point file, when one is loaded — the assessment's
-                  delivered answer, in a colour of its own. Drawn above GBIF's
-                  points and below the assessor's, which is the order they were
-                  produced in. A hollow ring rather than a filled dot so a point
-                  sitting exactly on top of the record it came from still shows
-                  the record underneath it. */}
-              {drawPointFile &&
-                pointFileGeoJson.features.map((feature) => {
-                  const [lng, lat] = (feature.geometry as GeoJSON.Point).coordinates as [number, number];
-                  const row = Number(feature.properties?.row);
-                  return (
-                    <MapLibreMarker key={`pointfile-${row}`} longitude={lng} latitude={lat} anchor="center">
-                      <span
-                        onClick={() => openPointFileRow(row, lng, lat, panelId)}
-                        title={`Point ${row - 1} of the imported file`}
-                        style={{ background: POINT_FILE_COLOR }}
-                        className="block w-[9px] h-[9px] rotate-45 border-[1.5px] border-white shadow-sm cursor-pointer"
-                      />
-                    </MapLibreMarker>
-                  );
-                })}
-                              {/* The radius the nearby panel is describing, drawn to scale.
-                    Under the record layers rather than over them: it is the
-                    question's boundary, not a thing to read. */}
-                {nearbySearches.length > 0 && (
-                  <NearbyRingLayers panelId={panelId} data={nearbyRingsGeoJson} />
-                )}
-              {/* The picked neighbour's own records. Above the radius they sit
-                  inside and below everything the assessor is deciding about —
-                  they are context for this map, not one of its own layers. */}
-              {nearbyPointsGeoJson.features.length > 0 && (
-                <NearbyPointsLayer panelId={panelId} data={nearbyPointsGeoJson} />
-              )}
-              {myLocation && <MyLocationMarker at={myLocation} />}
-              {/* The centre each radius is measured from. The ring alone says
-                  roughly where, and "roughly where" is what a reader is trying
-                  to pin down when they ask what is near a point. The pin for
-                  the tab being read is full size and full colour; the others
-                  are small and faded, and clicking one goes to its tab — which
-                  is the shortest way back to a question asked earlier. */}
-              {nearbySearches.map((search) => {
-                const active = search.id === nearbyActiveId;
-                return (
-                  <MapLibreMarker
-                    key={`nearby-pin-${search.id}`}
-                    longitude={search.lng}
-                    latitude={search.lat}
-                    anchor="bottom"
-                    // So the close button can be placed against the pin.
-                    className="relative"
-                  >
-                    <svg
-                      onClick={() => {
-                        setNearbyActiveId(search.id);
-                        setListTab(`nearby:${search.id}`);
-                      }}
-                      aria-label={
-                        active
-                          ? `Within ${search.radiusKm} km of ${search.lat.toFixed(4)}, ${search.lng.toFixed(4)}`
-                          : `Go to the search at ${search.lat.toFixed(4)}, ${search.lng.toFixed(4)}`
-                      }
-                      className={`cursor-pointer drop-shadow ${active ? "h-5 w-5" : "h-3.5 w-3.5 opacity-60 hover:opacity-100"}`}
-                      viewBox="0 0 24 24"
-                      fill={NEARBY_SEARCH_COLOR}
-                      stroke="#ffffff"
-                      strokeWidth={active ? 1.5 : 2.5}
-                    >
-                      <title>
-                        {active
-                          ? `Within ${search.radiusKm} km of ${search.lat.toFixed(4)}, ${search.lng.toFixed(4)}`
-                          : `Go to the search at ${search.lat.toFixed(4)}, ${search.lng.toFixed(4)}`}
-                      </title>
-                      <path d="M12 22s7-6.2 7-12a7 7 0 10-14 0c0 5.8 7 12 7 12z" />
-                      <circle cx="12" cy="10" r="2.4" fill="#ffffff" stroke="none" />
-                    </svg>
-                    {/* Closed from the map as well as from the tab: the pin is
-                        where the question is, and having to find its tab to
-                        put it away made a stray right-click a small chore. */}
-                    {active && (
-                      <button
-                        onClick={() => closeNearbySearch(search.id)}
-                        title="Close this search"
-                        aria-label="Close this search"
-                        className="absolute -right-3.5 -top-1 rounded-full border border-zinc-300 bg-white p-0.5 text-zinc-500 shadow hover:text-zinc-800 dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-100"
-                      >
-                        <svg className="h-2.5 w-2.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
-                          <path strokeLinecap="round" d="M6 18L18 6M6 6l12 12" />
-                        </svg>
-                      </button>
-                    )}
-                  </MapLibreMarker>
-                );
-              })}
-              {/* The assessor's own georeferences — drawn above the GBIF points
-                  in a colour used nowhere else, with the uncertainty radius to
-                  scale. They are never merged into the GBIF layer or into any
-                  GBIF count: one person's reading of a locality description
-                  shouldn't become indistinguishable from a published record. */}
-              {drawMyGeoreferences && visibleGeoreferences.length > 0 && (
-                <>
-                  <Source id={`georef-circles-${panelId}`} type="geojson" data={georeferenceCirclesGeoJson}>
-                    <Layer
-                      id={`georef-circle-fill-${panelId}`}
-                      beforeId={slotId("georeferences", panelId)}
-                      type="fill"
-                      paint={{ "fill-color": "#7c3aed", "fill-opacity": 0.12 }}
-                    />
-                    <Layer
-                      id={`georef-circle-line-${panelId}`}
-                      beforeId={slotId("georeferences", panelId)}
-                      type="line"
-                      paint={{ "line-color": "#7c3aed", "line-width": 1, "line-dasharray": [2, 2] }}
-                    />
-                  </Source>
-                  {visibleGeoreferences.map((g) => (
-                    <MapLibreMarker
-                      key={g.gbifID}
-                      longitude={g.decimalLongitude}
-                      latitude={g.decimalLatitude}
-                      anchor="center"
-                      draggable
-                      onDragEnd={(e) => handleGeoreferenceDragged(g.gbifID, e.lngLat.lat, e.lngLat.lng)}
-                    >
-                      {/* Clicking opens the record on GBIF, as clicking any
-                          other point on this map does — your own point is
-                          still a GBIF record, and behaving differently from
-                          its neighbours is its own small trap. Correcting the
-                          position is dragging it, or the tooltip's own edit. */}
-                      <GeoreferenceMarkerDot
-                        hovered={hoveredFeature?.properties.gbifID === g.gbifID}
-                        onClick={() => {
-                          handleMarkerHover(g.gbifID);
-                          pinTooltip();
-                        }}
-                        onEnter={() => handleMarkerHover(g.gbifID)}
-                        onLeave={() => handleHoverRow(null)}
-                      />
-                    </MapLibreMarker>
-                  ))}
-                </>
-              )}
-              {/* Highlighted dot when hovering an iNat thumbnail (only in the correct split panel) */}
-              {hoveredObs && hoveredObs.decimalLatitude != null && hoveredObs.decimalLongitude != null && (
-                !splitView || (
-                  panelId === "main" ||
-                  (panelId === "before" && (!hoveredObs.date || hoveredObs.date <= splitDate)) ||
-                  (panelId === "after" && hoveredObs.date && hoveredObs.date > splitDate)
-                )
-              ) && (
-                <>
-                  <MapLibreMarker
-                    longitude={hoveredObs.decimalLongitude}
-                    latitude={hoveredObs.decimalLatitude}
-                    anchor="center"
-                  >
-                    <div style={{
-                      width: 18, height: 18, borderRadius: "50%",
-                      background: "rgba(59, 130, 246, 0.5)",
-                      border: "2.5px solid #1d4ed8",
-                    }} />
-                  </MapLibreMarker>
-                  {hoveredObs.imageUrl && (
-                    <MapImageTooltip
-                      lat={hoveredObs.decimalLatitude!}
-                      lng={hoveredObs.decimalLongitude!}
-                      imageUrl={getThumbUrl(hoveredObs.imageUrl)}
-                    />
-                  )}
-                </>
-              )}
-              {/* Hover tooltip for map markers. A record you've georeferenced
-                  yourself gets one too, anchored to your point — it's on the
-                  map, so hovering its row should say something. Your
-                  coordinates win over GBIF's where you've supplied both (you
-                  only ever georeference a record GBIF got wrong or left
-                  blank). */}
-              {tooltipPinned && hoveredFeature && hoveredPosition && !hoveredObs && hoverSource === "map" && tooltipPanel === panelId && (() => {
-                const [hLon, hLat] = hoveredPosition;
-                const shown = hoveredGroup[Math.min(groupIndex, hoveredGroup.length - 1)] ?? hoveredFeature;
-                const hInat = inatPhotosByGbifId.get(shown.properties.gbifID);
-                const mine = georeferences[shown.properties.gbifID];
-                // Built here because this is where the assessor's own
-                // coordinates, the cleaning flags and the native-range check
-                // all live.
-                // A context record isn't this species': nothing to edit on it.
-                const editorBelow = fullscreen && !shown.properties.context && (isGeoreferenceable(shown.properties) || !!mine);
-                const { fields, notes } = recordFields(shown, mine, hInat, { editorBelow });
-                return (
-                  <MapOccurrenceTooltip
-                    lat={hLat}
-                    lng={hLon}
-                    fields={fields}
-                    notes={notes}
-                    mark={recordMarks(shown)}
-                    typeStatus={shown.properties.typeStatus}
-                    images={shown.properties.images}
-                    page={
-                      hoveredGroup.length > 1
-                        ? {
-                            index: Math.min(groupIndex, hoveredGroup.length - 1),
-                            total: hoveredGroup.length,
-                            onPrev: () => {
-                              pinTooltip();
-                              setGroupIndex((i) => (i - 1 + hoveredGroup.length) % hoveredGroup.length);
-                            },
-                            onNext: () => {
-                              pinTooltip();
-                              setGroupIndex((i) => (i + 1) % hoveredGroup.length);
-                            },
-                          }
-                        : undefined
-                    }
-                    onPointerEnter={() => {
-                      cancelHoverClear();
-                      setTooltipHeld(true);
-                    }}
-                    onPointerLeave={() => {
-                      setTooltipHeld(false);
-                      clearHoverSoon();
-                    }}
-                    // Always offered, not only once clicked: they're what the
-                    // panel is for, and hiding them behind a second gesture
-                    // meant hovering told you about a record and gave you no
-                    // way to act on it. Clicking only pins the panel, so the
-                    // buttons stay put while you reach for them.
-                    // Georeferencing without leaving the map: deciding where a
-                    // locality description points means reading the river, the
-                    // records around it and the boundary it falls inside, all
-                    // of which are under this panel.
-                    editor={
-                      editorBelow ? (
-                        <MapGeoreferenceEditor
-                          key={shown.properties.gbifID}
-                          initial={{
-                            lat: mine?.decimalLatitude,
-                            lon: mine?.decimalLongitude,
-                            radius: mine?.coordinateUncertaintyInMeters,
-                            // The note store is what's edited; a georeference
-                            // saved before it existed still carries its own.
-                            note:
-                              assessorNotes[shown.properties.gbifID]?.text ?? mine?.georeferenceRemarks,
-                          }}
-                          defaultRadius={DEFAULT_GEOREFERENCE_RADIUS_M}
-                          mine={!!mine}
-                          onSave={(edit) => saveGeoreferenceInline(shown, edit)}
-                          onSaveNote={(text) => saveAssessorNote(shown, text)}
-                          onClear={mine ? () => clearGeoreference(shown) : undefined}
-                        />
-                      ) : undefined
-                    }
-                    actions={shown.properties.context
-                      ? renderContextActions(shown.properties.gbifID)
-                      : renderRecordActions(shown.properties.gbifID, { showInTable: true })}
-                    // Always there, pinned or not. It used to appear only
-                    // once the panel was pinned, and since these controls are
-                    // right-aligned, it arrived exactly where the next-record
-                    // arrow had been — so paging to the second record put a
-                    // close button under a pointer that was mid-page.
-                    onClose={closeTooltip}
-                  />
-                );
-              })()}
-              {/* A picked neighbour's record, in the same panel the map's own
-                  records get. It is a GBIF occurrence like any other and the
-                  question you have about it is the same one — what is it, who
-                  collected it, where does it say it is — so it should not
-                  answer in some lesser tooltip of its own. Its fields come from
-                  nearbyPointFields rather than recordFields, which expects a
-                  record this map is deciding about: no georeference to edit, no
-                  cleaning flags of ours, no exclusion. */}
-              {nearbyShown && (
-                <MapOccurrenceTooltip
-                  lat={nearbyShown.lat}
-                  lng={nearbyShown.lng}
-                  // The same photographs the map's own records show. For a
-                  // great many records the image is the evidence — a herbarium
-                  // sheet, a camera-trap frame — and a neighbour's panel was
-                  // quietly poorer than the one beside it without them.
-                  images={nearbyShown.images}
-                  fields={nearbyPointFields(
-                    nearbyShown,
-                    (nearbyActive?.picked ?? []).find((p) =>
-                      nearbyPoints[nearbyLayerKey(nearbyActive!, p.key)]?.points.includes(nearbyShown)
-                    )?.name
-                  )}
-                  page={
-                    nearbyShownGroup.length > 1
-                      ? {
-                          index: Math.min(nearbyShownIndex, nearbyShownGroup.length - 1),
-                          total: nearbyShownGroup.length,
-                          onPrev: () =>
-                            setNearbyShownIndex(
-                              (i) => (i - 1 + nearbyShownGroup.length) % nearbyShownGroup.length
-                            ),
-                          onNext: () => setNearbyShownIndex((i) => (i + 1) % nearbyShownGroup.length),
-                        }
-                      : undefined
-                  }
-                  onClose={() => setNearbyShownGroup([])}
-                  actions={
-                    nearbyShown.gbifID ? (
-                      <a
-                        href={`https://www.gbif.org/occurrence/${nearbyShown.gbifID}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex w-full items-center gap-1.5 px-1 py-1 rounded hover:bg-zinc-100 dark:hover:bg-zinc-800"
-                      >
-                        <svg className="w-3 h-3 shrink-0 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M14 5h5v5m0-5L10 14M9 5H6a1 1 0 00-1 1v12a1 1 0 001 1h12a1 1 0 001-1v-3" />
-                        </svg>
-                        Open on GBIF
-                      </a>
-                    ) : undefined
-                  }
-                />
-              )}
-              {/* Where the search landed. Pinned rather than just flown to:
-                  the point of looking a locality up is to compare it against
-                  the records, which means both have to be on screen at once. */}
-              {previewPlace && !pinnedPlaces.some((p) => p.id === previewPlace.id) && (
-                <MapLibreMarker
-                  key={`preview-${previewPlace.id}`}
-                  longitude={previewPlace.lng}
-                  latitude={previewPlace.lat}
-                  anchor="bottom"
-                >
-                  <div className="flex flex-col items-center -mb-1 opacity-80">
-                    <span className="px-1.5 py-0.5 rounded bg-zinc-500/80 text-white text-[10px] whitespace-nowrap max-w-[14rem] truncate">
-                      {previewPlace.name}
-                    </span>
-                    <svg className="w-5 h-5 -mt-0.5 text-zinc-500" viewBox="0 0 24 24" fill="currentColor">
-                      <path d="M12 2a7 7 0 00-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 00-7-7zm0 9.5A2.5 2.5 0 1112 6.5a2.5 2.5 0 010 5z" />
-                    </svg>
-                  </div>
-                </MapLibreMarker>
-              )}
-              {/* Drawn in either mode. They were fullscreen-only on the
-                  reasoning that a pin is read against a locality description
-                  and there is none outside fullscreen — but a pin you dropped
-                  yourself is worth seeing wherever you dropped it, and the
-                  Records legend carries its toggle in both modes, so it can
-                  still be taken off. They keep their place in storage either
-                  way. */}
-              {showPins && pinnedPlaces.map((place) => (
-                <MapLibreMarker key={place.id} longitude={place.lng} latitude={place.lat} anchor="bottom">
-                  <div className="flex flex-col items-center -mb-1">
-                    {!place.nameHidden && (
-                    <span className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-zinc-900/80 text-white text-[10px] whitespace-nowrap">
-                      {renamingPin === place.id ? (
-                        // Keystrokes stop here: MapLibre listens for keys on
-                        // the container this marker is portalled into, so
-                        // typing "e" would otherwise pan the map east.
-                        <input
-                          autoFocus
-                          defaultValue={place.name}
-                          onKeyDown={(e) => {
-                            e.stopPropagation();
-                            if (e.key === "Enter") e.currentTarget.blur();
-                            if (e.key === "Escape") setRenamingPin(null);
-                          }}
-                          onBlur={(e) => {
-                            const name = e.currentTarget.value.trim();
-                            if (name) {
-                              setPinnedPlaces(
-                                (prev) => prev.map((p) => (p.id === place.id ? { ...p, name } : p)),
-                                `Rename pin to ${name}`
-                              );
-                            }
-                            setRenamingPin(null);
-                          }}
-                          className="w-28 bg-transparent border-b border-white/40 text-white text-[10px] focus:outline-none"
-                        />
-                      ) : (
-                        <button
-                          onClick={() => setRenamingPin(place.id)}
-                          title="Rename this pin"
-                          className="max-w-[12rem] truncate hover:underline decoration-dotted"
-                        >
-                          {place.name}
-                        </button>
-                      )}
-                      {/* Each pin is dismissed on its own, so several can stand
-                          at once and none goes away by accident. */}
-                      <button
-                        onClick={() =>
-                          setPinnedPlaces(
-                            (prev) => prev.filter((p) => p.id !== place.id),
-                            `Remove pin ${place.name}`
-                          )
-                        }
-                        title="Remove this pin"
-                        className="shrink-0 -mr-0.5 px-0.5 text-white/70 hover:text-white"
-                      >
-                        <svg className="w-2.5 h-2.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
-                          <path strokeLinecap="round" d="M6 18L18 6M6 6l12 12" />
-                        </svg>
-                      </button>
-                    </span>
-                    )}
-                    {/* The pin itself folds its own label away. Half a dozen
-                        pins around one locality description cover the records
-                        they were placed to be read against, and by then you
-                        know which pin is which. */}
-                    <button
-                      onClick={() =>
-                        setPinnedPlaces(
-                          (prev) =>
-                            prev.map((p) => (p.id === place.id ? { ...p, nameHidden: !p.nameHidden } : p)),
-                          place.nameHidden ? `Show pin ${place.name}` : `Hide pin ${place.name}`
-                        )
-                      }
-                      title={place.nameHidden ? `Show this pin's name — ${place.name}` : "Hide this pin's name"}
-                      aria-label={place.nameHidden ? "Show this pin's name" : "Hide this pin's name"}
-                      data-pin-toggle={place.id}
-                      className="-mt-0.5 cursor-pointer text-zinc-900 hover:text-zinc-700"
-                    >
-                      <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
-                        <path d="M12 2a7 7 0 00-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 00-7-7zm0 9.5A2.5 2.5 0 1112 6.5a2.5 2.5 0 010 5z" />
-                      </svg>
-                    </button>
-                  </div>
-                </MapLibreMarker>
-              ))}
-              {/* Extent of occurrence and area of occupancy, drawn so the
-                  numbers can be checked against the ground rather than taken on
-                  trust — a hull reaching across an ocean usually means an
-                  outlier that should have been struck out. */}
-              {eooGeoJson && (
-                <Source id={`eoo-${panelId}`} type="geojson" data={eooGeoJson}>
-                  <Layer
-                    id={`eoo-fill-${panelId}`}
-                    beforeId={slotId("tools", panelId)}
-                    type="fill"
-                    paint={{ "fill-color": "#0ea5e9", "fill-opacity": 0.12 }}
-                  />
-                  {/* A white casing under the hull, as the protected-area
-                      highlights use: a dark blue line on dark imagery was a
-                      line you had to know was there to find, and imagery is a
-                      click away whatever the map opens on. */}
-                  <Layer
-                    id={`eoo-casing-${panelId}`}
-                    beforeId={slotId("tools", panelId)}
-                    type="line"
-                    paint={{ "line-color": "#ffffff", "line-width": 4.5, "line-opacity": 0.85 }}
-                  />
-                  <Layer
-                    id={`eoo-line-${panelId}`}
-                    beforeId={slotId("tools", panelId)}
-                    type="line"
-                    paint={{ "line-color": "#0369a1", "line-width": 2.25, "line-dasharray": [3, 2] }}
-                  />
-                </Source>
-              )}
-              {aooGeoJson && (
-                <Source id={`aoo-${panelId}`} type="geojson" data={aooGeoJson}>
-                  {/* Brighter than the hull's navy and outlined in white:
-                      a 2 km cell is a few pixels across at range-wide zooms,
-                      and at 0.6px of dark navy over dark ground the grid that
-                      the AOO figure counts was invisible. */}
-                  <Layer
-                    id={`aoo-fill-${panelId}`}
-                    beforeId={slotId("tools", panelId)}
-                    type="fill"
-                    paint={{ "fill-color": "#0ea5e9", "fill-opacity": 0.45 }}
-                  />
-                  <Layer
-                    id={`aoo-line-${panelId}`}
-                    beforeId={slotId("tools", panelId)}
-                    type="line"
-                    paint={{ "line-color": "#ffffff", "line-width": 1.1, "line-opacity": 0.9 }}
-                  />
-                </Source>
-              )}
-              {/* The measured path. Drawn above everything so the line stays
-                  readable over the rasters it's being measured against. */}
-              {/* The distance on the line it measures. It used to be in a
-                  chip at the far corner of the map, which meant reading the
-                  answer somewhere other than where the question was drawn. */}
-              {measure && measure.length > 1 && (
-                <MapLibreMarker
-                  longitude={(measure[0][0] + measure[1][0]) / 2}
-                  latitude={(measure[0][1] + measure[1][1]) / 2}
-                  anchor="bottom"
-                >
-                  <div className="px-1.5 py-0.5 -translate-y-1 rounded bg-zinc-900/85 text-white text-[11px] font-medium tabular-nums whitespace-nowrap shadow">
-                    {formatDistance(pathLengthMetres(measure))}
-                  </div>
-                </MapLibreMarker>
-              )}
-              {measure && measure.length > 0 && (
-                <Source
-                  id={`measure-${panelId}`}
-                  type="geojson"
-                  data={{
-                    type: "FeatureCollection",
-                    features: [
-                      ...(measure.length > 1
-                        ? [{
-                            type: "Feature" as const,
-                            properties: {},
-                            geometry: { type: "LineString" as const, coordinates: measure },
-                          }]
-                        : []),
-                      ...measure.map((point, index) => ({
-                        type: "Feature" as const,
-                        // The origin is drawn larger, so which end is pinned is
-                        // visible rather than something you have to remember.
-                        properties: { anchor: index === 0 },
-                        geometry: { type: "Point" as const, coordinates: point },
-                      })),
-                    ],
-                  }}
-                >
-                  <Layer
-                    id={`measure-casing-${panelId}`}
-                    beforeId={slotId("tools", panelId)}
-                    type="line"
-                    filter={["==", ["geometry-type"], "LineString"]}
-                    paint={{ "line-color": "#ffffff", "line-width": 5, "line-opacity": 0.9 }}
-                  />
-                  <Layer
-                    id={`measure-line-${panelId}`}
-                    beforeId={slotId("tools", panelId)}
-                    type="line"
-                    filter={["==", ["geometry-type"], "LineString"]}
-                    paint={{ "line-color": "#111827", "line-width": 2, "line-dasharray": [2, 1.5] }}
-                  />
-                  <Layer
-                    id={`measure-points-${panelId}`}
-                    beforeId={slotId("tools", panelId)}
-                    type="circle"
-                    filter={["==", ["geometry-type"], "Point"]}
-                    paint={{
-                      "circle-radius": ["case", ["get", "anchor"], 6, 4],
-                      "circle-color": "#111827",
-                      "circle-stroke-color": "#ffffff",
-                      "circle-stroke-width": 2,
-                    }}
-                  />
-                </Source>
-              )}
-              {/* None of the popups below sets an anchor. MapLibre then picks
-                  the side with room, so one opened near the top of the map
-                  flips underneath its point instead of being cut off by the
-                  map's edge — which is where the answer was least readable. */}
-              {/* A hovered point from the loaded file. Its own popup because it
-                  is not a GBIF record: there is no row for it in the table, and
-                  the two distances are the only reason it's on the map. */}
-              {pointFileHover && pointFileHover.panelId === panelId && hoveredPointFileRow && (
-                <MapPopup
-                  longitude={pointFileHover.lng}
-                  latitude={pointFileHover.lat}
-                  offset={10}
-                  maxWidth="290px"
-                  // Its own close button, now that clicking off a panel
-                  // leaves it alone: this one is opened by a click like the
-                  // record panel, and needs the same way out.
-                  closeButton
-                  closeOnClick={false}
-                  onClose={closeTooltip}
-                  className="occurrence-popup"
-                >
-                  <div className="text-[11px] text-zinc-700 dark:text-zinc-200 space-y-1">
-                    <div className="flex items-center gap-1.5 font-medium">
-                      <span className="w-2 h-2 rotate-45 shrink-0" style={{ background: POINT_FILE_COLOR }} />
-                      Imported record
-                      {/* Counting the points, not the spreadsheet's lines:
-                          the table beneath the map numbers them the same way,
-                          and a header is not a point. */}
-                      <span className="font-normal text-zinc-400">point {hoveredPointFileRow.point.row - 1}</span>
-                    </div>
-                    {pointSummary(hoveredPointFileRow.point).slice(0, 5).map((s) => (
-                      <div key={s.label} className="flex gap-1.5">
-                        <span className="text-zinc-400 shrink-0">{s.label}</span>
-                        <span className="truncate">{s.value}</span>
-                      </div>
-                    ))}
-                    {(hoveredPointFileRow.fromGbif != null || hoveredPointFileRow.fromMine != null) && (
-                      <div className="pt-1 mt-1 border-t border-zinc-200 dark:border-zinc-700 space-y-0.5">
-                        {hoveredPointFileRow.fromGbif != null && (
-                          <div className="flex gap-1.5">
-                            <span className="text-zinc-400 shrink-0">From GBIF&apos;s coordinate</span>
-                            <span className="tabular-nums">{formatDistance(hoveredPointFileRow.fromGbif)}</span>
-                          </div>
-                        )}
-                        {hoveredPointFileRow.fromMine != null && (
-                          <div className="flex gap-1.5">
-                            <span className="text-zinc-400 shrink-0">From your georeference</span>
-                            <span className="tabular-nums font-medium">{formatDistance(hoveredPointFileRow.fromMine)}</span>
-                          </div>
-                        )}
-                      </div>
-                    )}
-                    {hoveredPointFileRow.matched && (
-                      <a
-                        href={`https://www.gbif.org/occurrence/${hoveredPointFileRow.matched.gbifID}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="block pt-0.5 text-blue-600 dark:text-blue-400 hover:underline"
-                      >
-                        Open this record on GBIF
-                      </a>
-                    )}
-                  </div>
-                </MapPopup>
-              )}
-              {/* What's here: the ground's height, and what protects it. */}
-              {pointQuery?.panelId === panelId && (
-                <MapPopup
-                  longitude={pointQuery.lng}
-                  latitude={pointQuery.lat}
-                  offset={10}
-                  maxWidth="290px"
-                  closeOnClick={false}
-                  onClose={() => setPointQuery(null)}
-                  className="occurrence-popup"
-                >
-                  <div className="text-[11px] text-zinc-700 dark:text-zinc-200 space-y-1.5">
-                    <div className="text-zinc-500 dark:text-zinc-400">
-                      {/* Click the coordinates to copy them — the reason you
-                          right-clicked a spot is usually to paste it somewhere
-                          else, so it shouldn't need selecting by hand. */}
-                      <button
-                        onClick={() => copyPoint(pointQuery.lat, pointQuery.lng)}
-                        title="Copy these coordinates"
-                        className="tabular-nums hover:text-zinc-800 dark:hover:text-zinc-100 hover:underline decoration-dotted"
-                      >
-                        {pointQuery.lat.toFixed(5)}, {pointQuery.lng.toFixed(5)}
-                      </button>
-                      {copiedPoint && <span className="ml-1 text-emerald-600 dark:text-emerald-400">copied</span>}
-                      {" · "}
-                      {pointQuery.elevationLoading ? (
-                        <span className="text-zinc-400">reading elevation…</span>
-                      ) : pointQuery.elevation == null ? (
-                        <span className="text-zinc-400">elevation unavailable</span>
-                      ) : (
-                        <span
-                          className="font-medium text-zinc-700 dark:text-zinc-200"
-                          title={ELEVATION_ATTRIBUTION}
-                        >
-                          {formatElevation(pointQuery.elevation)}
-                        </span>
-                      )}
-                    </div>
-                    {/* Silent when the point isn't protected: the overlay is
-                        already showing you that, and a line saying so on every
-                        click is noise on the answer you did ask for. */}
-                    {/* Offered on the dashboard's map as well as fullscreen.
-                        These were fullscreen-only because a pin dropped outside
-                        it was never drawn and had no legend row to take it off
-                        again — both of which now hold in either mode, so the
-                        tools travel with them. */}
-                    <div className="pt-1 border-t border-zinc-100 dark:border-zinc-800 flex items-center gap-1">
-                      <input
-                        value={newPinLabel}
-                        onChange={(e) => setNewPinLabel(e.target.value)}
-                        onKeyDown={(e) => {
-                          e.stopPropagation();
-                          if (e.key === "Enter") {
-                            addPin(pointQuery.lng, pointQuery.lat, newPinLabel);
-                            setNewPinLabel("");
-                            setPointQuery(null);
-                          }
-                        }}
-                        placeholder="Label a pin here"
-                        className={`flex-1 min-w-0 ${CHART_INPUT_CLASS}`}
-                      />
-                      <button
-                        onClick={() => {
-                          addPin(pointQuery.lng, pointQuery.lat, newPinLabel);
-                          setNewPinLabel("");
-                          setPointQuery(null);
-                        }}
-                        title="Drop a pin at this spot"
-                        className={`shrink-0 ${chartControlClass(false, "")}`}
-                      >
-                        Pin
-                      </button>
-                      {/* Measuring from the spot you just right-clicked, rather
-                          than from the tools menu and then hunting for it
-                          again. The first end is this point; the next click on
-                          the map is the far one. */}
-                      <button
-                        onClick={() => {
-                          setMeasure([[pointQuery.lng, pointQuery.lat]]);
-                          setPointQuery(null);
-                        }}
-                        title="Measure from here — click the map for the far end"
-                        className={`shrink-0 flex items-center gap-1 ${chartControlClass(false, "")}`}
-                      >
-                        <svg className="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
-                          <path strokeLinecap="round" d="M3 21L21 3M7 13l2 2M11 9l2 2M15 5l2 2" />
-                        </svg>
-                        Measure
-                      </button>
-                    </div>
-                    {/* The same search a record's panel offers, from bare
-                        ground. Anchored to a record it could only answer
-                        "what is near this specimen"; the question people
-                        actually arrive with is often "what is near here" —
-                        a valley, a proposed site, where they are standing. */}
-                    <div className="pt-1 border-t border-zinc-100 dark:border-zinc-800">
-                      <button
-                        onClick={() => {
-                          openNearbySearch({ lng: pointQuery.lng, lat: pointQuery.lat, recordName: "" });
-                          setPointQuery(null);
-                        }}
-                        title="Threatened species (CR, EN, VU) with GBIF records around this point"
-                        className={`w-full flex items-center gap-1 text-left ${chartControlClass(false, "")}`}
-                      >
-                        <svg className="w-2.5 h-2.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
-                          <circle cx="12" cy="12" r="3" />
-                          <circle cx="12" cy="12" r="9" strokeDasharray="3 3" />
-                        </svg>
-                        Find nearby threatened species
-                      </button>
-                    </div>
-                  </div>
-                </MapPopup>
-              )}
-              {/* IUCN Range Map layer */}
-              {showRange && assessmentId && canViewRangeMap && (
-                <RangeMapLayer
-                  assessmentId={assessmentId}
-                  visible={showRange}
-                  panelId={panelId}
-                  onLoadingChange={setRangeLoading}
-                  onCategoriesChange={(cats) => {
-                    setRangeCategories(cats);
-                    // Only Extant (Native) to begin with, where there is one —
-                    // and only to begin with: the layer reports its categories
-                    // again each time it loads (re-ticked, or once per panel in
-                    // split view), which must not undo a choice made since.
-                    if (cats.some((c) => c.key === "1-1")) {
-                      setVisibleCategories((prev) => prev ?? new Set(["1-1"]));
-                    }
-                  }}
-                  onNotFound={setRangeNotFound}
-                  onSimplificationChange={setRangeSimplification}
-                  onPolygonsChange={setRangePolygons}
-                  visibleCategories={visibleCategories}
-                />
-              )}
-              {/* AOH layer */}
-              {showAoh && sisTaxonId && taxonGroup && (
-                <AohMapLayer
-                  sisTaxonId={sisTaxonId}
-                  taxonGroup={taxonGroup}
-                  visible={showAoh}
-                  panelId={panelId}
-                  onLoadingChange={setAohLoading}
-                />
-              )}
+              <RecordLayers
+                panelId={panelId}
+                uncertaintyRingsFor={uncertaintyRingsFor}
+                panelOccurrences={panelOccurrences}
+                allRecordsTiles={allRecordsTiles}
+                styledGeoJson={styledGeoJson}
+                circleLayerStyle={circleLayerStyle}
+                shapeLayerStyle={shapeLayerStyle}
+                contextShown={contextShown}
+                contextGeoJson={contextGeoJson}
+                nativeRange={nativeRange}
+                layers={layers}
+              />
+              <PointFileMarkers
+                openPointFileRow={openPointFileRow}
+                panelId={panelId}
+                layers={layers}
+                pointFileState={pointFileState}
+                nearby={nearby}
+              />
+              <NearbyLayers
+                panelId={panelId}
+                myLocation={myLocation}
+                setListTab={setListTab}
+                nearby={nearby}
+              />
+              <GeoreferenceMarkers
+                visibleGeoreferences={visibleGeoreferences}
+                panelId={panelId}
+                georeferenceCirclesGeoJson={georeferenceCirclesGeoJson}
+                handleMarkerHover={handleMarkerHover}
+                handleHoverRow={handleHoverRow}
+                layers={layers}
+                actions={actions}
+                hover={hover}
+              />
+              <RecordPanel
+                splitView={splitView}
+                panelId={panelId}
+                splitDate={splitDate}
+                hoveredPosition={hoveredPosition}
+                tooltipPanel={tooltipPanel}
+                hoveredGroup={hoveredGroup}
+                georeferences={georeferences}
+                fullscreen={fullscreen}
+                recordFields={recordFields}
+                recordMarks={recordMarks}
+                assessorNotes={assessorNotes}
+                renderContextActions={renderContextActions}
+                renderRecordActions={renderRecordActions}
+                hover={hover}
+                inat={inat}
+                actions={actions}
+              />
+              <NearbyRecordPanel
+                nearbyShown={nearbyShown}
+                nearbyShownGroup={nearbyShownGroup}
+                nearbyShownIndex={nearbyShownIndex}
+                setNearbyShownIndex={setNearbyShownIndex}
+                setNearbyShownGroup={setNearbyShownGroup}
+                nearby={nearby}
+              />
+              <PinMarkers
+                previewPlace={previewPlace}
+                pinnedPlaces={pinnedPlaces}
+                renamingPin={renamingPin}
+                setRenamingPin={setRenamingPin}
+                setPinnedPlaces={setPinnedPlaces}
+                layers={layers}
+              />
+              <RangeMetricLayers
+                panelId={panelId}
+                metrics={metrics}
+              />
+              <MeasureLayers
+                measure={measure}
+                panelId={panelId}
+              />
+              <PointFilePopup
+                panelId={panelId}
+                hoveredPointFileRow={hoveredPointFileRow}
+                hover={hover}
+              />
+              <PointQueryPopup
+                pointQuery={pointQuery}
+                panelId={panelId}
+                setPointQuery={setPointQuery}
+                copyPoint={copyPoint}
+                copiedPoint={copiedPoint}
+                newPinLabel={newPinLabel}
+                setNewPinLabel={setNewPinLabel}
+                addPin={addPin}
+                setMeasure={setMeasure}
+                nearby={nearby}
+              />
+              <RestrictedRangeLayers
+                assessmentId={assessmentId}
+                canViewRangeMap={canViewRangeMap}
+                panelId={panelId}
+                sisTaxonId={sisTaxonId}
+                taxonGroup={taxonGroup}
+                rangeMap={rangeMap}
+              />
             </MapGL>
           ) : null}
           {/* Bottom-left stack: which records are drawn, what they measure,
@@ -2745,71 +1947,19 @@ function OccurrenceViewer({
               its own size (`shrink-0`); it's the column that scrolls. */}
           <div className="absolute bottom-2 left-2 z-[1000] flex flex-col items-start gap-1.5 max-w-[90%] max-h-[calc(100%-1rem)] overflow-y-auto overscroll-contain [&>*]:shrink-0">
           {!loadingOccurrences && mounted && renderRecordLayers(label)}
-          {/* The measuring tool's running total. First in the stack because
-              it's a live mode, not a legend. */}
-          {measure && (
-            <div className="bg-white dark:bg-zinc-800 px-2 py-1.5 rounded shadow text-[11px] text-zinc-700 dark:text-zinc-200 flex items-center gap-2">
-              {measure.length < 2 && (
-                <span className="text-zinc-400">
-                  {measure.length === 0 ? "click the first point" : "click the second point"}
-                </span>
-              )}
-              <button
-                onClick={() => setMeasure(null)}
-                title="Finish measuring (or press Escape)"
-                className="text-zinc-500 dark:text-zinc-400 hover:underline"
-              >
-                Done
-              </button>
-            </div>
-          )}
+          <MeasureNote
+            measure={measure}
+            setMeasure={setMeasure}
+          />
           {!loadingOccurrences && <MapOverlayLegend overlays={overlays} />}
           </div>
-          {/* This session's edits, newest first. Clicking one steps back to it,
-              which is undo applied until it's reached. */}
-          {historyOpen && editHistory.length > 0 && (
-            <div className="absolute top-2 right-2 z-[1001] w-72 max-h-[60%] overflow-y-auto rounded-lg bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 shadow-lg text-[11px]">
-              <div className="flex items-center gap-2 px-2 py-1.5 border-b border-zinc-100 dark:border-zinc-700 sticky top-0 bg-white dark:bg-zinc-800">
-                <span className="font-medium text-zinc-700 dark:text-zinc-200">This session</span>
-                <button
-                  onClick={() => setHistoryOpen(false)}
-                  className="ml-auto text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300"
-                >
-                  <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                    <path strokeLinecap="round" d="M6 18L18 6M6 6l12 12" />
-                  </svg>
-                </button>
-              </div>
-              {editHistory.map((line, i) => (
-                <button
-                  key={`${line.at}-${i}`}
-                  onClick={() => {
-                    if (line.undone) redoEdit();
-                    else if (line.stepsBack > 0) jumpBackEdits(line.stepsBack);
-                  }}
-                  disabled={line.stepsBack === 0}
-                  className={`flex w-full items-baseline gap-2 px-2 py-1 text-left hover:bg-zinc-50 dark:hover:bg-zinc-700 disabled:hover:bg-transparent ${
-                    line.undone ? "text-zinc-400 line-through" : "text-zinc-700 dark:text-zinc-200"
-                  }`}
-                  title={
-                    line.undone
-                      ? "Undone — click to put it back"
-                      : line.stepsBack === 0
-                        ? "Where you are now"
-                        : `Step back to just after this`
-                  }
-                >
-                  <span className="flex-1 min-w-0 truncate">{line.label}</span>
-                  {line.stepsBack === 0 && !line.undone && (
-                    <span className="shrink-0 text-[9px] text-emerald-600 dark:text-emerald-400">now</span>
-                  )}
-                  <span className="shrink-0 tabular-nums text-[9px] text-zinc-400">
-                    {line.at ? new Date(line.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : ""}
-                  </span>
-                </button>
-              ))}
-            </div>
-          )}
+          <EditHistoryPanel
+            historyOpen={historyOpen}
+            editHistory={editHistory}
+            setHistoryOpen={setHistoryOpen}
+            redoEdit={redoEdit}
+            jumpBackEdits={jumpBackEdits}
+          />
           {/* Top-left: the split-view label, then the place search — where a
               map's search box lives everywhere else. */}
           <div className="absolute top-2 left-2 z-[1000] flex flex-col items-start gap-1.5">
@@ -3103,7 +2253,6 @@ function OccurrenceViewer({
     setPendingExclusion,
     saveGeoreferenceInline,
     clearGeoreference,
-    handleGeoreferenceDragged,
     confirmExclusion,
     includeAgain,
     duplicatesByPrimary,
