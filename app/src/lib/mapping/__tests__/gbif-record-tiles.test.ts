@@ -21,6 +21,15 @@ describe("gbifRecordTiles", () => {
     expect(params(url).getAll("basisOfRecord")).not.toContain("PRESERVED_SPECIMEN");
   });
 
+  it("follows the dates, open at either end", () => {
+    const dated = (from: string | null, to: string | null) =>
+      params(gbifRecordTiles(["A"], defaultCheckedTypes(), { dates: { from, to } })).get("eventDate");
+    expect(dated("2020-01-01", "2021-06-30")).toBe("2020-01-01,2021-06-30");
+    expect(dated("2020-01-01", null)).toBe("2020-01-01,*");
+    expect(dated(null, "2021-06-30")).toBe("*,2021-06-30");
+    expect(dated(null, null)).toBeNull();
+  });
+
   it("asks for nothing with no taxon or no type ticked", () => {
     expect(gbifRecordTiles([], defaultCheckedTypes())).toBeNull();
     const none = Object.fromEntries(Object.keys(defaultCheckedTypes()).map((k) => [k, false])) as ReturnType<typeof defaultCheckedTypes>;

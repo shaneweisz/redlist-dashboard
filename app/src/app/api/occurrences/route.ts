@@ -6,7 +6,6 @@ import { occurrenceTaxa } from "@/lib/data/occurrence-taxa";
 import { getQualityFlags } from "@/lib/mapping/coordinate-cleaning";
 import { GBIF_CHECKLIST_KEY, GBIF_COORDINATE_NOTES, GBIF_GEOSPATIAL_ISSUES } from "@/lib/gbif";
 import { parseMapArea, setAreaParams } from "@/lib/mapping/map-area";
-import { recordsExtent } from "@/lib/mapping/records-extent";
 import { BASIS_OF_RECORD } from "@/lib/mapping/record-filter";
 import { apiError, parseIntParam } from "@/lib/api-response";
 import type { CoordinateStatus, OccurrenceFeature, OccurrencesResponse } from "@/lib/mapping/occurrence-types";
@@ -543,8 +542,6 @@ export async function GET(request: NextRequest) {
   // which the count leaves to that species (occurrence-taxa.ts). Drawn beside
   // the species' own records when asked for, never counted with them.
   const context = searchParams.get("scope") === "context";
-  // No records: only what GBIF files them under and roughly where they are.
-  const preview = searchParams.get("preview") === "true";
   /**
    * Named records, whatever page of the species they would otherwise fall on.
    *
@@ -599,15 +596,6 @@ export async function GET(request: NextRequest) {
     }
     const liveKeys = [...new Set((await Promise.all(asked.map((k) => liveGbifKeys(k, undefined, onFallback)))).flat())];
     setKeys(baseParams, "taxonKey", liveKeys);
-
-    // Enough to open the map and draw every record's dot, ahead of the records.
-    if (preview) {
-      return NextResponse.json({
-        type: "FeatureCollection",
-        features: [],
-        metadata: { speciesKey, count: 0, taxonKeys: liveKeys, bbox: await recordsExtent(liveKeys) },
-      } satisfies OccurrencesResponse, { headers: headers() });
-    }
 
     if (country) {
       baseParams.set("country", country.toUpperCase());

@@ -106,7 +106,7 @@ import SourceCitation from "./overlays/SourceCitation";
 import { slotId } from "./overlays/layer-slots";
 import AllRecordsLayer, { ALL_RECORDS_COLOR, allRecordsSourceId } from "./AllRecordsLayer";
 import { gbifRecordTiles } from "@/lib/mapping/gbif-record-tiles";
-import { alreadyFramed, areaWithin, shownArea, type MapArea } from "@/lib/mapping/map-area";
+import { areaWithin, shownArea, type MapArea } from "@/lib/mapping/map-area";
 import {
   b1Threshold,
   b2Threshold,
@@ -706,7 +706,6 @@ export default function OccurrenceMapRow({
     // anywhere else — doing it on arrival made one button do two things,
     // and the second was rarely the one being asked for.
     setMyLocation({ lat: at.lat, lng: at.lng });
-    movedByHandRef.current = true;
     mapRef.current?.flyTo({ center: [at.lng, at.lat], zoom: 11, duration: 900 });
   }, [locateMe]);
 
@@ -762,7 +761,6 @@ export default function OccurrenceMapRow({
     );
     const map = mapRef.current;
     if (!map) return;
-    movedByHandRef.current = true;
     // A named area gets its extent; a point gets a zoom close enough to read
     // the ground without losing the surroundings you're matching the label
     // against.
@@ -847,12 +845,6 @@ export default function OccurrenceMapRow({
   const [splitDate, setSplitDate] = useState<string>(assessmentDate?.split("T")[0] || "");
   const [sharedViewState, setSharedViewState] = useState({ longitude: 0, latitude: 20, zoom: 1.5 });
   const mapRef = useRef<MapRef>(null);
-  /**
-   * Whether the reader has moved this map, by hand or by asking to be taken
-   * somewhere: from then on where it looks is theirs, and the records landing
-   * don't move it.
-   */
-  const movedByHandRef = useRef(false);
 
   // GBIF points toggle (on by default)
   const [showGbif, setShowGbif] = useState(true);
@@ -1125,7 +1117,6 @@ export default function OccurrenceMapRow({
     occurrences,
     loadingOccurrences,
     loadingMissing,
-    preview,
     occurrencesError,
     retryOccurrences,
     totalOccurrences,
@@ -1924,7 +1915,6 @@ export default function OccurrenceMapRow({
   const fitMapToBbox = useCallback((bbox: [number, number, number, number]) => {
     const map = mapRef.current;
     if (!map) return false;
-    movedByHandRef.current = true;
     const [minLon, minLat, maxLon, maxLat] = bbox;
     if (minLon === maxLon && minLat === maxLat) {
       map.flyTo({ center: [minLon, minLat], zoom: 10, duration: 500 });
@@ -1977,21 +1967,6 @@ export default function OccurrenceMapRow({
     }
   }, [nearbyActive, fitMapToBbox]);
 
-  /**
-   * To the records, on a map that opened on the preview: one unhurried move,
-   * and none if they are already well framed or the reader has moved the map.
-   */
-  const settleOnBbox = useCallback((bbox: [number, number, number, number]) => {
-    const map = mapRef.current?.getMap();
-    if (!map) return false;
-    if (movedByHandRef.current) return true;
-    const point = bbox[0] === bbox[2] && bbox[1] === bbox[3];
-    const camera = map.cameraForBounds([[bbox[0], bbox[1]], [bbox[2], bbox[3]]], { padding: 40, maxZoom: point ? 10 : 14 });
-    if (!camera || alreadyFramed(shownArea(map), map.getZoom(), bbox, camera.zoom ?? 0)) return true;
-    map.easeTo({ ...camera, duration: 1000 });
-    return true;
-  }, []);
-
   // Track whether we've fitted bounds for the current bbox
   const fittedBboxRef = useRef<string | null>(null);
   const pendingBboxRef = useRef<[number, number, number, number] | null>(null);
@@ -2002,7 +1977,6 @@ export default function OccurrenceMapRow({
     if (prevSplitViewRef.current !== splitView) {
       prevSplitViewRef.current = splitView;
       fittedBboxRef.current = null;
-      movedByHandRef.current = false;
       if (bbox) {
         pendingBboxRef.current = bbox;
       }
@@ -2035,14 +2009,14 @@ export default function OccurrenceMapRow({
     if (!bbox) return;
     const key = bbox.join(",");
     if (fittedBboxRef.current === key) return;
-    if (settleOnBbox(bbox)) {
+    if (fitMapToBbox(bbox)) {
       fittedBboxRef.current = key;
       pendingBboxRef.current = null;
     } else {
       // Map not ready yet — store as pending for onLoad
       pendingBboxRef.current = bbox;
     }
-  }, [bbox, settleOnBbox]);
+  }, [bbox, fitMapToBbox]);
 
   // Called when the MapGL component finishes loading
   /**
@@ -2059,11 +2033,11 @@ export default function OccurrenceMapRow({
     if (map) setViewArea(shownArea(map));
     const target = pendingBboxRef.current ?? bbox;
     if (!target) return;
-    if (settleOnBbox(target)) {
+    if (fitMapToBbox(target)) {
       fittedBboxRef.current = target.join(",");
       pendingBboxRef.current = null;
     }
-  }, [bbox, settleOnBbox]);
+  }, [bbox, fitMapToBbox]);
 
   // Map event handlers
   /**
@@ -2839,7 +2813,6 @@ export default function OccurrenceMapRow({
       },
     };
 
-    const opensOn = bbox ?? preview?.bbox;
     const mapProps = splitView
       ? {
           longitude: sharedViewState.longitude,
@@ -2850,12 +2823,11 @@ export default function OccurrenceMapRow({
       : {
           // Opened on the records, as fitMapToBbox would frame them: opened on
           // the world and moved, the map fetched tiles for every zoom between.
-          // Before they are in, on where GBIF has any (`preview`).
-          initialViewState: !opensOn
+          initialViewState: !bbox
             ? { longitude: 0, latitude: 20, zoom: 1.5 }
-            : opensOn[0] === opensOn[2] && opensOn[1] === opensOn[3]
-              ? { longitude: opensOn[0], latitude: opensOn[1], zoom: 10 }
-              : { bounds: opensOn, fitBoundsOptions: { padding: 40, maxZoom: 14 } },
+            : bbox[0] === bbox[2] && bbox[1] === bbox[3]
+              ? { longitude: bbox[0], latitude: bbox[1], zoom: 10 }
+              : { bounds: bbox, fitBoundsOptions: { padding: 40, maxZoom: 14 } },
         };
 
     if (mapHidden) {
@@ -2893,34 +2865,12 @@ export default function OccurrenceMapRow({
             coordinates for are in the list either way, and a second count and
             a second link for a set this row's own number says nothing about
             made the line read as two facts about two things. */}
-        {mapBeforeRecords && (loadingOccurrences || occurrencesError) ? (
-          // The same row, at the same height, before there is anything to
-          // count: the map under it doesn't move when the records land.
-          <div role="status" className="shrink-0 flex items-center gap-x-2 whitespace-nowrap overflow-hidden px-2 py-1 border-b border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800/60 text-[11px] text-zinc-500 dark:text-zinc-400">
-            {occurrencesError ? (
-              <span>
-                Couldn&apos;t load this species&apos; GBIF records.{" "}
-                <button onClick={retryOccurrences} className="underline decoration-dotted hover:decoration-solid">Try again</button>
-              </span>
-            ) : (
-              <span className="flex items-center gap-1.5">
-                <svg className="w-3 h-3 animate-spin motion-reduce:animate-none" fill="none" viewBox="0 0 24 24" aria-hidden>
-                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                </svg>
-                Loading records…
-              </span>
-            )}
-            {showAllRecords && allRecordsTiles && (
-              <span className="text-cyan-700 dark:text-cyan-400">Small cyan dots: all of them.</span>
-            )}
-          </div>
-        ) : !loadingOccurrences && !splitView && totalOccurrences != null &&
+        {!loadingOccurrences && !splitView && totalOccurrences != null &&
           (countsOpen ? (
           <div className="shrink-0 flex items-center gap-x-3 px-2 py-1 border-b border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800/60 text-[11px]">
-            {/* One line, cut short where it doesn't fit, so the map under it
-                stays put as the records land. A line about filters is the
-                exception: it has to be read whole. */}
+            {/* One line, cut short where it doesn't fit: a second is a line of
+                the map. A line about filters is the exception: it has to be
+                read whole. */}
             <div className={`min-w-0 text-emerald-700 dark:text-emerald-400${georeferencedFilteredCount < georeferencedLoadedCount ? "" : " truncate"}`}>
               {isFullSample ? (
                 <>All <strong>{(georeferencedTotal ?? 0).toLocaleString()}</strong> GBIF records with coordinates loaded.</>
@@ -2933,13 +2883,14 @@ export default function OccurrenceMapRow({
                   only line saying that what the map draws is smaller than what
                   was loaded. */}
               {georeferencedFilteredCount < georeferencedLoadedCount && (
-                <> Showing <strong>{georeferencedFilteredCount.toLocaleString()}</strong> after filters{showAllRecords && allRecordsTiles ? "; the cyan dots ignore date and cleaning filters" : ""}.</>
+                <> Showing <strong>{georeferencedFilteredCount.toLocaleString()}</strong> after filters{showAllRecords && allRecordsTiles ? "; the cyan dots follow only the record type and date filters" : ""}.</>
               )}
               {/* Said here because the legend starts rolled up where there are
-                  several names, and these outnumber the sample's dots. Last,
-                  as it was read while the records loaded. */}
+                  several names, and these outnumber the sample's dots. "Grouped"
+                  because a dot is the middle of its records, not a record:
+                  zoomed out, a coast's can be drawn at sea. */}
               {showAllRecords && allRecordsTiles && (
-                <> <span className="text-cyan-700 dark:text-cyan-400">Small cyan dots: all of them.</span></>
+                <> <span className="text-cyan-700 dark:text-cyan-400">Cyan dots: all of them, grouped by area.</span></>
               )}
             </div>
             {!isFullSample && <div className="shrink-0 text-emerald-700 dark:text-emerald-400">{loadInView}</div>}
@@ -2979,7 +2930,7 @@ export default function OccurrenceMapRow({
               ? "h-[250px] sm:h-auto sm:min-h-[250px] @xl:min-h-[400px]"
               : "h-[300px] sm:h-auto sm:min-h-[450px]"
         } sm:flex-1 relative`}>
-          {loadingOccurrences && !mapBeforeRecords ? (
+          {loadingOccurrences ? (
             <div className="flex items-center justify-center h-full bg-zinc-100 dark:bg-zinc-800">
               <div className="flex items-center gap-2 text-zinc-400 text-sm">
                 <svg className="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
@@ -2989,7 +2940,7 @@ export default function OccurrenceMapRow({
                 Loading occurrences...
               </div>
             </div>
-          ) : occurrencesError && !mapBeforeRecords ? (
+          ) : occurrencesError ? (
             <div className="flex h-full flex-col items-center justify-center gap-2 bg-zinc-100 px-4 text-center text-sm text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400">
               <p>Couldn&apos;t load this species&apos; GBIF records.</p>
               <button onClick={retryOccurrences} className="underline decoration-dotted hover:decoration-solid">
@@ -3073,8 +3024,6 @@ export default function OccurrenceMapRow({
               }}
               // Split view's maps lag this event by a frame; an effect reads them.
               onMoveEnd={splitView ? undefined : (e) => setViewArea(shownArea(e.target))}
-              // Only a gesture carries the event it came from.
-              onMoveStart={(e) => { if (e.originalEvent) movedByHandRef.current = true; }}
               onDragStart={() => setPanning(true)}
               onDragEnd={() => setPanning(false)}
             >
@@ -4074,16 +4023,16 @@ export default function OccurrenceMapRow({
             className="absolute top-2 right-2 z-[1000] flex flex-col items-end gap-1.5 max-w-[85%]"
           >
             {/* The basemap, on the map it paints. */}
-            {(!loadingOccurrences || mapBeforeRecords) && mounted && (
+            {!loadingOccurrences && mounted && (
               <BasemapPicker basemap={basemap} onChange={setBasemap} open={basemapOpen} onOpenChange={setBasemapOpen} />
             )}
             {/* Back to the whole species, the way a map app's own button puts
                 you back. Fitting to the records is where the page started and
                 what every other view here is a departure from; getting back to
                 it was a reload. */}
-            {mounted && !splitView && opensOn && (
+            {mounted && !splitView && bbox && (
               <button
-                onClick={() => fitMapToBbox(opensOn)}
+                onClick={() => fitMapToBbox(bbox)}
                 title="Back to all this species' records"
                 aria-label="Back to all this species' records"
                 className="p-1.5 rounded-lg bg-white dark:bg-zinc-800 shadow-md border border-zinc-200 dark:border-zinc-700 text-zinc-500 dark:text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200"
@@ -4156,11 +4105,12 @@ export default function OccurrenceMapRow({
     </button>
   );
 
-  /**
-   * The map opens on the preview rather than waiting for the records, and
-   * stays if they fail. Not in split view, which has nothing to divide yet.
-   */
-  const mapBeforeRecords = preview != null && !splitView;
+  /** The date filter once its slider rests: every step of a drag would be a new set of tiles to ask GBIF for. */
+  const [tileDates, setTileDates] = useState({ from: dateRangeFrom, to: dateRangeTo });
+  useEffect(() => {
+    const timer = window.setTimeout(() => setTileDates({ from: dateRangeFrom, to: dateRangeTo }), 400);
+    return () => window.clearTimeout(timer);
+  }, [dateRangeFrom, dateRangeTo]);
 
   /**
    * All the records, behind the sample: only while the sample is one, and not
@@ -4168,12 +4118,8 @@ export default function OccurrenceMapRow({
    * don't carry.
    */
   const allRecordsTiles = useMemo(
-    () => {
-      if (splitView) return null;
-      if (mapBeforeRecords && (loadingOccurrences || occurrencesError)) return gbifRecordTiles(preview?.taxonKeys ?? [], checkedTypes, countryCode);
-      return isFullSample ? null : gbifRecordTiles(taxonKeys, checkedTypes, countryCode);
-    },
-    [mapBeforeRecords, loadingOccurrences, occurrencesError, preview, isFullSample, splitView, taxonKeys, checkedTypes, countryCode]
+    () => (splitView || isFullSample ? null : gbifRecordTiles(taxonKeys, checkedTypes, { country: countryCode, dates: tileDates })),
+    [isFullSample, splitView, taxonKeys, checkedTypes, countryCode, tileDates]
   );
 
   // GBIF holds no record of the species with coordinates: an empty world map
@@ -4322,7 +4268,7 @@ export default function OccurrenceMapRow({
                   {" "}· {rangeMetrics.ownCount.toLocaleString()} yours
                 </span>
               )}
-              {!isFullSample && <span className="text-amber-600 dark:text-amber-400"> · partial sample</span>}
+              {!isFullSample && <span className="text-amber-600 dark:text-amber-400"> · partial sample{showAllRecords && allRecordsTiles ? ", without the cyan dots" : ""}</span>}
             </div>
           </div>
         )}
@@ -4894,7 +4840,6 @@ export default function OccurrenceMapRow({
       if (!map || !position) return;
       const bounds = map.getBounds();
       if (bounds.contains(position)) return;
-      movedByHandRef.current = true;
       map.fitBounds(bounds.extend(position), {
         padding: 60,
         maxZoom: map.getZoom(),
@@ -5553,7 +5498,7 @@ export default function OccurrenceMapRow({
       </label>
       {allRecordsTiles && (
         <label
-          title="Every record GBIF has trusted coordinates for, grouped by place: the bigger the dot, the more records. Follows the Basis of Record filter, not the date or cleaning filters."
+          title="Every record GBIF has trusted coordinates for, grouped by area: the bigger the dot, the more records. A dot is the middle of its group, so its place is approximate until you zoom in. Follows the Basis of Record and date filters, not the others."
           className="flex items-center gap-1.5 px-2 py-0.5 hover:bg-zinc-50 dark:hover:bg-zinc-700 cursor-pointer text-[11px]"
         >
           <input
@@ -5570,7 +5515,8 @@ export default function OccurrenceMapRow({
           <span className="text-zinc-700 dark:text-zinc-200">All GBIF records</span>
           <span className="ml-auto tabular-nums text-[10px] text-zinc-400">
             {allRecordsFailed === allRecordsTiles && <span className="text-amber-600 dark:text-amber-400">some didn&apos;t load · </span>}
-            {breakdown && BASIS_OF_RECORD.reduce((n, b) => n + (checkedTypes[b.key] ? breakdown[b.key] : 0), 0).toLocaleString()}
+            {/* GBIF's totals are for every date. */}
+            {breakdown && tileDates.from == null && tileDates.to == null && BASIS_OF_RECORD.reduce((n, b) => n + (checkedTypes[b.key] ? breakdown[b.key] : 0), 0).toLocaleString()}
           </span>
         </label>
       )}

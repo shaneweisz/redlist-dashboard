@@ -98,14 +98,3 @@ describe("/api/occurrences in an area", () => {
     expect(searches().some((q) => q.get("hasCoordinate") === "false")).toBe(false);
   });
 });
-
-describe("/api/occurrences preview", () => {
-  it("answers with the ids and the extent alone, and asks for no records", async () => {
-    vi.mocked(gbifJson).mockResolvedValue({ minLng: 97, minLat: -9, maxLng: 112, maxLat: 13, total: 23 });
-    const res = await GET(new NextRequest("http://localhost/api/occurrences?speciesKey=K&preview=true"));
-    const body = await res.json();
-    expect(body.features).toEqual([]);
-    expect(body.metadata).toMatchObject({ taxonKeys: ["K"], bbox: [97, -9, 112, 13] });
-    expect(vi.mocked(gbifJson).mock.calls.map(([url]) => new URL(url).pathname)).toEqual(["/v2/map/occurrence/density/capabilities.json"]);
-  });
-});

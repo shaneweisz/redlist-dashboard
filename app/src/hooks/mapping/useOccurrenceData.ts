@@ -104,27 +104,6 @@ export function useOccurrenceData(
   const [occurrencesAttempt, setOccurrencesAttempt] = useState(0);
   const retryOccurrences = useCallback(() => setOccurrencesAttempt((n) => n + 1), []);
 
-  /**
-   * What the map opens with while the first sample is on its way: the ids for
-   * every record's dot, and where they are. Null until it lands, if it fails,
-   * or if GBIF maps no record, and the map then waits for the sample. Not asked
-   * for one country's records: GBIF gives the extent of all of them only.
-   */
-  const [preview, setPreview] = useState<{ taxonKeys: string[]; bbox: [number, number, number, number] } | null>(null);
-  useEffect(() => {
-    setPreview(null);
-    if (countryCode) return;
-    const controller = new AbortController();
-    fetchOccurrences({ speciesKey, preview: true }, controller.signal)
-      .then(({ metadata }) => {
-        if (metadata?.bbox && metadata.taxonKeys) setPreview({ taxonKeys: metadata.taxonKeys, bbox: metadata.bbox });
-      })
-      .catch((err) => {
-        if (!controller.signal.aborted) console.error(err);
-      });
-    return () => controller.abort();
-  }, [speciesKey, countryCode]);
-
   // The first sample, fetched again for another species or on a retry.
   useEffect(() => {
     const controller = new AbortController();
@@ -345,7 +324,6 @@ export function useOccurrenceData(
     occurrences,
     loadingOccurrences,
     loadingMissing,
-    preview,
     occurrencesError,
     retryOccurrences,
     totalOccurrences,
