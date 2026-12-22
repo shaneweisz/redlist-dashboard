@@ -80,9 +80,9 @@ describe("/api/occurrences order", () => {
 });
 
 describe("/api/occurrences caching", () => {
-  it("keeps an answer for a day, but one made with fallback ids for five minutes", async () => {
+  it("keeps an answer for an hour, but one made with fallback ids for five minutes", async () => {
     records = make(5, 1000, "HUMAN_OBSERVATION");
-    expect((await page("limit=300")).cache).toContain("s-maxage=86400");
+    expect((await page("limit=300")).cache).toContain("s-maxage=3600");
     vi.mocked(liveGbifKeys).mockImplementationOnce(async (k, _release, onFallback) => { onFallback?.(); return [k]; });
     expect((await page("limit=300")).cache).toContain("s-maxage=300,");
   });

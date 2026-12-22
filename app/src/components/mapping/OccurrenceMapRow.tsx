@@ -22,6 +22,7 @@ import {
 import {
   BASIS_OF_RECORD,
   formatBasis,
+  isMapped,
   isOutsideNativeRange,
   isVascularPlantTaxonGroup,
 } from "@/lib/mapping/record-filter";
@@ -2868,10 +2869,7 @@ export default function OccurrenceMapRow({
         {!loadingOccurrences && !splitView && totalOccurrences != null &&
           (countsOpen ? (
           <div className="shrink-0 flex items-center gap-x-3 px-2 py-1 border-b border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800/60 text-[11px]">
-            {/* One line, cut short where it doesn't fit: a second is a line of
-                the map. A line about filters is the exception: it has to be
-                read whole. */}
-            <div className={`min-w-0 text-emerald-700 dark:text-emerald-400${georeferencedFilteredCount < georeferencedLoadedCount ? "" : " truncate"}`}>
+            <div className="min-w-0 text-emerald-700 dark:text-emerald-400">
               {isFullSample ? (
                 <>All <strong>{(georeferencedTotal ?? 0).toLocaleString()}</strong> GBIF records with coordinates loaded.</>
               ) : (
@@ -2886,14 +2884,16 @@ export default function OccurrenceMapRow({
                 <> Showing <strong>{georeferencedFilteredCount.toLocaleString()}</strong> after filters{showAllRecords && allRecordsTiles ? "; the cyan dots follow only the record type and date filters" : ""}.</>
               )}
               {/* Said here because the legend starts rolled up where there are
-                  several names, and these outnumber the sample's dots. "Grouped"
+                  several names, and these outnumber the sample's dots. The
+                  total beside it counts the records GBIF flags; these don't.
+                  "Grouped"
                   because a dot is the middle of its records, not a record:
                   zoomed out, a coast's can be drawn at sea. */}
               {showAllRecords && allRecordsTiles && (
-                <> <span className="text-cyan-700 dark:text-cyan-400">Cyan dots: all of them, grouped by area.</span></>
+                <> <span className="text-cyan-700 dark:text-cyan-400">Cyan dots: all {(recordSetTotals?.issue ?? 0) > 0 ? "the unflagged ones" : "of them"}, grouped by area.</span></>
               )}
+              {!isFullSample && <> {loadInView}</>}
             </div>
-            {!isFullSample && <div className="shrink-0 text-emerald-700 dark:text-emerald-400">{loadInView}</div>}
             {/* Rolled away once it has been read. How much of a species is
                 loaded is a line you read at the start and then keep looking
                 past, and on a short map it was a line of the map. The chevron
@@ -4098,7 +4098,7 @@ export default function OccurrenceMapRow({
         if (map) void loadMoreInArea(shownArea(map));
       }}
       disabled={loadingArea}
-      title={`Up to ${SAMPLE_SIZE} of the newest records in the part of the map on screen, human observations first. Zoom in to load a place's older ones.`}
+      title={`Up to ${SAMPLE_SIZE} more of the records in the part of the map on screen, human observations first. Zoom in to load more of one place.`}
       className="underline decoration-dotted hover:decoration-solid disabled:opacity-50 disabled:cursor-not-allowed"
     >
       {loadingArea ? "Loading…" : "Load more in view"}
@@ -4112,14 +4112,17 @@ export default function OccurrenceMapRow({
     return () => window.clearTimeout(timer);
   }, [dateRangeFrom, dateRangeTo]);
 
+  const unflaggedLoadedCount = useMemo(() => occurrences.filter(isMapped).length, [occurrences]);
+  const allUnflaggedLoaded = isFullSample || (recordSetTotals != null && unflaggedLoadedCount >= recordSetTotals.mapped);
+
   /**
-   * All the records, behind the sample: only while the sample is one, and not
-   * in split view, whose two maps divide the records by a date these dots
+   * All the records, behind the sample: only while some that they show aren't
+   * loaded (they leave out the ones GBIF flags), and not in split view, whose two maps divide the records by a date these dots
    * don't carry.
    */
   const allRecordsTiles = useMemo(
-    () => (splitView || isFullSample ? null : gbifRecordTiles(taxonKeys, checkedTypes, { country: countryCode, dates: tileDates })),
-    [isFullSample, splitView, taxonKeys, checkedTypes, countryCode, tileDates]
+    () => (splitView || allUnflaggedLoaded ? null : gbifRecordTiles(taxonKeys, checkedTypes, { country: countryCode, dates: tileDates })),
+    [allUnflaggedLoaded, splitView, taxonKeys, checkedTypes, countryCode, tileDates]
   );
 
   // GBIF holds no record of the species with coordinates: an empty world map

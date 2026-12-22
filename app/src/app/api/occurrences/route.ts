@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { CACHE_1D_FRESH, CACHE_5M } from "@/lib/cache-headers";
+import { CACHE_1H, CACHE_5M } from "@/lib/cache-headers";
 import { gbifJson } from "@/lib/gbif-fetch";
 import { liveGbifKeys, setKeys } from "@/lib/gbif-live-keys";
 import { occurrenceTaxa } from "@/lib/data/occurrence-taxa";
@@ -574,11 +574,11 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "area must be west,south,east,north in degrees" }, { status: 400 });
   }
 
-  // A day, unless something behind the answer failed and left it short of
+  // An hour, unless something behind the answer failed and left it short of
   // records or totals: that one is kept only for the five minutes a retry waits.
   let fellBack = false;
   const onFallback = () => { fellBack = true; };
-  const headers = () => (fellBack ? CACHE_5M : CACHE_1D_FRESH);
+  const headers = () => (fellBack ? CACHE_5M : CACHE_1H);
 
   try {
     // Shared across all three record sets; each bucket adds its own

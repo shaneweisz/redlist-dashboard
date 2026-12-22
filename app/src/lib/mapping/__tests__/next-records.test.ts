@@ -23,6 +23,16 @@ describe("nextRecords", () => {
     expect(await load(have).next()).toEqual({ records: [0, 1], total: 100, complete: true });
   });
 
+  it("looks first where it is told to, so records from later in the list don't hide earlier ones", async () => {
+    // 0-29 came first, then 80-99 of a type listed later.
+    const have = new Set([...list.slice(0, 30), ...list.slice(80)]);
+    const { fetchPage } = load(have);
+    const next = (first: number) => nextRecords({ loaded: have.size, first, pageSize: 10, isNew: (r: number) => !have.has(r), fetchPage });
+    expect((await next(30)).records).toEqual(list.slice(30, 40));
+    // Nothing new there: on as usual.
+    expect((await next(10)).records).toEqual(list.slice(50, 60));
+  });
+
   it("reaches every record, whatever was loaded first", async () => {
     const have = new Set([3, 17, 18, 50, 51, 52, 99]);
     for (let clicks = 0; have.size < 100; clicks++) {

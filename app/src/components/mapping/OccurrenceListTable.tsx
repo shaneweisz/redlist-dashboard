@@ -1803,12 +1803,13 @@ function OccurrenceListTable({
   };
 
 
-  // After the row has been laid out, or there is nothing to scroll to yet.
+  // After the row has been laid out, or there is nothing to scroll to yet: a
+  // record picked on the map while the list loads is scrolled to once it's in.
   useEffect(() => {
-    if (focusGbifId == null) return;
+    if (focusGbifId == null || loading) return;
     const frame = requestAnimationFrame(() => scrollRowToTop(focusGbifId));
     return () => cancelAnimationFrame(frame);
-  }, [focusGbifId]);
+  }, [focusGbifId, loading]);
 
   const stepMatch = (delta: number) => {
     if (matches.length === 0) return;

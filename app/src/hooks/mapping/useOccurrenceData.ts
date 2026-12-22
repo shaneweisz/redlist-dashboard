@@ -302,9 +302,13 @@ export function useOccurrenceData(
   const loadMoreInArea = useCallback(async (area: MapArea) => {
     setLoadingArea(true);
     const loaded = new Set(occurrences.map((o) => o.properties.gbifID));
+    const here = occurrences.filter((o) => hasPosition(o) && inArea(area, o.geometry.coordinates[0], o.geometry.coordinates[1]));
     try {
       const { records, total, complete } = await nextRecords({
-        loaded: occurrences.filter((o) => hasPosition(o) && inArea(area, o.geometry.coordinates[0], o.geometry.coordinates[1])).length,
+        loaded: here.length,
+        // Human observations lead the list, so more specimens loaded on their
+        // own say nothing about how far into it we are.
+        first: here.filter((o) => isMapped(o) && classifyOccurrence(o) === "humanObservation").length,
         pageSize: SAMPLE_SIZE,
         isNew: (o: OccurrenceFeature) => !loaded.has(o.properties.gbifID),
         fetchPage: async (offset) => {
