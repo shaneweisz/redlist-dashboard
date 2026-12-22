@@ -27,10 +27,20 @@ describe("nextRecords", () => {
     // 0-29 came first, then 80-99 of a type listed later.
     const have = new Set([...list.slice(0, 30), ...list.slice(80)]);
     const { fetchPage } = load(have);
-    const next = (first: number) => nextRecords({ loaded: have.size, first, pageSize: 10, isNew: (r: number) => !have.has(r), fetchPage });
-    expect((await next(30)).records).toEqual(list.slice(30, 40));
-    // Nothing new there: on as usual.
-    expect((await next(10)).records).toEqual(list.slice(50, 60));
+    const { records } = await nextRecords({
+      loaded: have.size, first: { offset: 30, leads: (r) => r < 80 }, pageSize: 10, isNew: (r: number) => !have.has(r), fetchPage,
+    });
+    expect(records).toEqual(list.slice(30, 40));
+  });
+
+  it("gives a whole page once the leading records are all loaded", async () => {
+    // 4 leading records, and 26 of the others: a page from 4 on would be 26 old and few new.
+    const have = new Set(list.slice(0, 30));
+    const { fetchPage } = load(have, 30);
+    const { records } = await nextRecords({
+      loaded: 30, first: { offset: 4, leads: (r) => r < 4 }, pageSize: 30, isNew: (r: number) => !have.has(r), fetchPage,
+    });
+    expect(records).toEqual(list.slice(30, 60));
   });
 
   it("reaches every record, whatever was loaded first", async () => {

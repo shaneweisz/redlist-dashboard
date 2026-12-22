@@ -10,7 +10,7 @@ import {
 } from "@/lib/mapping/occurrence-types";
 import { nextRecords } from "@/lib/mapping/next-records";
 import { hasPosition } from "@/lib/mapping/occurrence-style";
-import { inArea, type MapArea } from "@/lib/mapping/map-area";
+import { areaWithin, inArea, WHOLE_WORLD, type MapArea } from "@/lib/mapping/map-area";
 import { classifyOccurrence, GBIF_BASIS_OF_RECORD, isMapped, type RecordTypeKey } from "@/lib/mapping/record-filter";
 
 // How many records the first sample of each record set asks for. More of one
@@ -22,6 +22,9 @@ export const BASIS_OF_RECORD_LOAD_MORE_BATCH = 200;
 
 /** How long after the sample the list waits for the records without coordinates, to show both at once. */
 const MISSING_PATIENCE_MS = 3000;
+
+/** The records that lead the route's list: human observations GBIF doesn't flag. */
+const leadsList = (o: OccurrenceFeature) => isMapped(o) && classifyOccurrence(o) === "humanObservation";
 
 /** How many edited records to ask back by id at once; the route caps at 100. */
 const EDITED_IDS_PER_REQUEST = 100;
@@ -77,6 +80,8 @@ export function useOccurrenceData(
   const [totalOccurrences, setTotalOccurrences] = useState<number | null>(null);
   // Bounding box from API: [minLon, minLat, maxLon, maxLat]
   const [bbox, setBbox] = useState<[number, number, number, number] | null>(null);
+  /** The last area whose list was read past its human observations, so none are left to load there. */
+  const humansDoneRef = useRef<MapArea | null>(null);
   /** The last area loaded to its end, and how many records are in it. */
   const [loadedArea, setLoadedArea] = useState<{ area: MapArea; total: number } | null>(null);
   const [recordSetTotals, setRecordSetTotals] = useState<RecordSetTotals | null>(null);
@@ -146,6 +151,7 @@ export function useOccurrenceData(
         setTaxonKeys(data.metadata?.taxonKeys ?? []);
         setTaxonTotals(data.metadata?.taxonTotals ?? {});
         setLoadedArea(null);
+        humansDoneRef.current = data.features?.some((o) => !leadsList(o)) ? WHOLE_WORLD : null;
         setLoadingOccurrences(false);
         addMissing();
       })
@@ -303,12 +309,13 @@ export function useOccurrenceData(
     setLoadingArea(true);
     const loaded = new Set(occurrences.map((o) => o.properties.gbifID));
     const here = occurrences.filter((o) => hasPosition(o) && inArea(area, o.geometry.coordinates[0], o.geometry.coordinates[1]));
+    const humansDone = humansDoneRef.current != null && areaWithin(area, humansDoneRef.current);
     try {
       const { records, total, complete } = await nextRecords({
         loaded: here.length,
-        // Human observations lead the list, so more specimens loaded on their
-        // own say nothing about how far into it we are.
-        first: here.filter((o) => isMapped(o) && classifyOccurrence(o) === "humanObservation").length,
+        // Until the human observations are all in, specimens loaded on their
+        // own say nothing about how far into the list we are.
+        first: humansDone ? undefined : { offset: here.filter(leadsList).length, leads: leadsList },
         pageSize: SAMPLE_SIZE,
         isNew: (o: OccurrenceFeature) => !loaded.has(o.properties.gbifID),
         fetchPage: async (offset) => {
@@ -316,7 +323,9 @@ export function useOccurrenceData(
           return { records: data.features ?? [], total: (data.metadata?.totals?.mapped ?? 0) + (data.metadata?.totals?.issue ?? 0) };
         },
       });
-      if (appendOccurrences(speciesKey, records) && complete) setLoadedArea({ area, total });
+      if (!appendOccurrences(speciesKey, records)) return;
+      if (!humansDone && records.some((o) => !leadsList(o))) humansDoneRef.current = area;
+      if (complete) setLoadedArea({ area, total });
     } catch (err) {
       console.error(err);
     } finally {
