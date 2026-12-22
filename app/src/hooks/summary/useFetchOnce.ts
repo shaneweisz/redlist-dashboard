@@ -27,7 +27,9 @@ export function useFetchOnce<T>(active: boolean, scope: SummaryScopeState, load:
     if (!active || answered || failed) return;
     let stale = false;
     load(scopeQs)
-      .then((data) => { if (!stale) setResult({ scopeKey, data }); })
+      // An answer also ends any failure on record: a scope that failed, was
+      // left, and is come back to is asked again rather than shown as failed.
+      .then((data) => { if (!stale) { setResult({ scopeKey, data }); setFailedKey(null); } })
       // A failure shows the table's "failed to load" row, whose Try again
       // lowers the flag, and this effect asks again.
       .catch(() => { if (!stale) setFailedKey(scopeKey); });
