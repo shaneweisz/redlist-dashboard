@@ -7,12 +7,12 @@ import PutAllBackDialog from "../PutAllBackDialog";
 import RestoreWorkDialog from "../RestoreWorkDialog";
 import { type OccurrenceFeature } from "@/lib/mapping/occurrence-types";
 import { ExclusionDialog, PointFileDialog } from "./lazy";
+import type { ViewerDialogsState } from "@/hooks/mapping/useViewerDialogs";
 import type { InatPhotosState } from "@/hooks/mapping/useInatPhotos";
 import type { PointFileState } from "@/hooks/mapping/usePointFile";
 import type { AssessorActionsState } from "@/hooks/mapping/useAssessorActions";
 import type { AssessorEditsState } from "@/hooks/mapping/useAssessorEdits";
 import type { ListTabsState } from "@/hooks/mapping/useListTabs";
-import type { Dispatch, SetStateAction } from "react";
 import type { RecordFieldsOf } from "@/lib/mapping/record-fields";
 
 /**
@@ -23,13 +23,9 @@ import type { RecordFieldsOf } from "@/lib/mapping/record-fields";
  */
 export default function ViewerDialogs({
   scientificName,
-  compilerPrompt,
-  setCompilerPrompt,
+  dialogs,
   occurrencesByGbifId,
   recordFields,
-  confirmPutAllBack,
-  setConfirmPutAllBack,
-  rowMenu,
   renderRecordActions,
   pointFileState,
   actions,
@@ -38,13 +34,9 @@ export default function ViewerDialogs({
   tabs,
 }: {
   scientificName: string | undefined;
-  compilerPrompt: boolean;
-  setCompilerPrompt: Dispatch<SetStateAction<boolean>>;
+  dialogs: ViewerDialogsState;
   occurrencesByGbifId: Map<number, OccurrenceFeature>;
   recordFields: RecordFieldsOf;
-  confirmPutAllBack: boolean;
-  setConfirmPutAllBack: Dispatch<SetStateAction<boolean>>;
-  rowMenu: { gbifID: number; x: number; y: number; } | null;
   renderRecordActions: (gbifID: number, opts?: { showOnMap?: boolean; showInTable?: boolean; }) => React.JSX.Element;
   pointFileState: PointFileState;
   actions: AssessorActionsState;
@@ -52,6 +44,7 @@ export default function ViewerDialogs({
   inat: InatPhotosState;
   tabs: ListTabsState;
 }) {
+  const { rowMenu, compilerOpen, closeCompiler, putAllBackOpen, closePutAllBack } = dialogs;
   const {
     pointFileOpen,
     pointFile,
@@ -87,15 +80,15 @@ export default function ViewerDialogs({
           onClose={() => setPointFileOpen(false)}
         />
       )}
-      {compilerPrompt && (
+      {compilerOpen && (
         <CompilerDialog
           count={exportablePoints.length}
           scientificName={scientificName}
           onSave={(compiler) => {
-            setCompilerPrompt(false);
+            closeCompiler();
             saveAsPointFile(compiler);
           }}
-          onClose={() => setCompilerPrompt(false)}
+          onClose={closeCompiler}
         />
       )}
       {pendingExclusion && (
@@ -124,14 +117,14 @@ export default function ViewerDialogs({
           onCancel={() => setPendingRestore(null)}
         />
       )}
-      {confirmPutAllBack && (
+      {putAllBackOpen && (
         <PutAllBackDialog
           count={excludedOccurrences.length}
           onConfirm={() => {
-            setConfirmPutAllBack(false);
+            closePutAllBack();
             putAllBack();
           }}
-          onCancel={() => setConfirmPutAllBack(false)}
+          onCancel={closePutAllBack}
         />
       )}
       {/* The record menu for a right-clicked row, drawn at the pointer.

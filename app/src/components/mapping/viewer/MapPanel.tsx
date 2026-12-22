@@ -1,5 +1,6 @@
 "use client";
 
+import type { ViewerDialogsState } from "@/hooks/mapping/useViewerDialogs";
 import type { MapRef, MapLayerMouseEvent, MapTouchEvent } from "react-map-gl/maplibre";
 import { BASEMAP_STYLES } from "@/lib/mapping/basemaps";
 import { type OccurrenceFeature } from "@/lib/mapping/occurrence-types";
@@ -81,8 +82,7 @@ export default function MapPanel({
   taxonGroup,
   renderLegend,
   label,
-  historyOpen,
-  setHistoryOpen,
+  dialogs,
   fitMapToBbox,
   recordStyle,
   hover,
@@ -128,8 +128,7 @@ export default function MapPanel({
   taxonGroup: string | undefined;
   renderLegend: (label: string | null) => React.JSX.Element;
   label: string | null;
-  historyOpen: boolean;
-  setHistoryOpen: Dispatch<SetStateAction<boolean>>;
+  dialogs: ViewerDialogsState;
   fitMapToBbox: (target: [number, number, number, number]) => boolean;
   recordStyle: RecordStyleState;
   hover: RecordHoverState;
@@ -614,9 +613,9 @@ export default function MapPanel({
         {!loadingOccurrences && <MapOverlayLegend overlays={overlays} />}
         </div>
         <EditHistoryPanel
-          historyOpen={historyOpen}
+          historyOpen={dialogs.historyOpen}
           editHistory={editHistory}
-          setHistoryOpen={setHistoryOpen}
+          closeHistory={dialogs.closeHistory}
           redoEdit={redoEdit}
           jumpBackEdits={jumpBackEdits}
         />

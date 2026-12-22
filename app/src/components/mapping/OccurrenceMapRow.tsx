@@ -45,6 +45,7 @@ import {
 } from "./viewer/lazy";
 import { useLayerToggles } from "@/hooks/mapping/useLayerToggles";
 import { useRangeMapLayers } from "@/hooks/mapping/useRangeMapLayers";
+import { useViewerDialogs } from "@/hooks/mapping/useViewerDialogs";
 import { useRecordHover } from "@/hooks/mapping/useRecordHover";
 import EditTools from "./viewer/EditTools";
 import MapLegend from "./viewer/MapLegend";
@@ -369,21 +370,10 @@ function OccurrenceViewer({
   useDismissOnOutsideClick(overlaysRef, overlaysOpen, () => setOverlaysOpen(false));
 
   const occurrencesByGbifIdRef = useRef<Map<number, OccurrenceFeature>>(new Map());
-  /**
-   * The record menu opened by right-clicking a row, at the pointer.
-   *
-   * The same buttons the map panel carries: a row and a point are the same
-   * record, and what you can do with one you can do with the other. The left
-   * click is spoken for — it shows the record on the map — so this takes the
-   * right, where a menu is expected anyway.
-   */
-  const [rowMenu, setRowMenu] = useState<{ gbifID: number; x: number; y: number } | null>(null);
-
-  const closeRowMenu = useCallback(() => setRowMenu(null), []);
+  const dialogs = useViewerDialogs({ listTab });
+  const { openRowMenu, closeRowMenu, toggleHistory, openCompiler, askPutAllBack } = dialogs;
   const hover = useRecordHover({ onClose: closeRowMenu });
   const { setHoveredObs, closePopup } = hover;
-  /** Whether the list of edits made so far is open. */
-  const [historyOpen, setHistoryOpen] = useState(false);
 
   /** The map asked for where there is nothing of the species to put on it. */
   const [mapWanted, setMapWanted] = useState(false);
@@ -589,27 +579,6 @@ function OccurrenceViewer({
     [pointFileByGbifId, institutionNames, assessorDates, assessorNotes, scientificName]
   );
 
-  useEffect(() => {
-    setConfirmPutAllBack(false);
-  }, [listTab]);
-
-  useEffect(() => {
-    if (!rowMenu) return;
-    const dismiss = (e: MouseEvent) => {
-      if ((e.target as HTMLElement).closest("[data-row-menu]")) return;
-      setRowMenu(null);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setRowMenu(null);
-    };
-    document.addEventListener("mousedown", dismiss);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", dismiss);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [rowMenu]);
-
   const actions = useAssessorActions({
     speciesKey,
     scientificName,
@@ -639,18 +608,10 @@ function OccurrenceViewer({
   } = actions;
 
 
-  /** Whether the "put all back" dialog is up. */
-  const [confirmPutAllBack, setConfirmPutAllBack] = useState(false);
   const tabs = useListTabs({ occurrences, exclusions, pointFile, pointFileComparison, nearbySearches, listTab, setListTab });
   const {
     showRecordInTable,
   } = tabs;
-
-  /**
-   * Open before writing, so the file's one un-derivable column gets filled.
-   * Everything else in it comes from the records; the compiler is a person.
-   */
-  const [compilerPrompt, setCompilerPrompt] = useState(false);
 
   /**
    * A context record's one action: it isn't this species' record, so it can't
@@ -686,7 +647,7 @@ function OccurrenceViewer({
       georeferences={georeferences}
       fullscreen={fullscreen}
       closePopup={closePopup}
-      setRowMenu={setRowMenu}
+      closeRowMenu={closeRowMenu}
       showRecordOnMap={showRecordOnMap}
       showRecordInTable={showRecordInTable}
       keepRecord={keepRecord}
@@ -780,10 +741,10 @@ function OccurrenceViewer({
         canRedo={canRedo}
         redoLabel={redoLabel}
         editHistory={editHistory}
-        setHistoryOpen={setHistoryOpen}
+        toggleHistory={toggleHistory}
         pointFile={pointFile}
         setPointFileOpen={setPointFileOpen}
-        setCompilerPrompt={setCompilerPrompt}
+        openCompiler={openCompiler}
         exportablePoints={exportablePoints}
         saveWork={saveWork}
         hasWorkToSave={hasWorkToSave}
@@ -794,6 +755,7 @@ function OccurrenceViewer({
     ),
     [
       undoEdit, canUndo, undoLabel, redoEdit, canRedo, redoLabel, editHistory, pointFile, setPointFileOpen, exportablePoints,
+      toggleHistory, openCompiler,
       saveWork, hasWorkToSave, savableSummary, lastSavedAt, readRestoreFile,
     ]
   );
@@ -804,7 +766,7 @@ function OccurrenceViewer({
       <>
         {listTab === "excluded" && (
           <button
-            onClick={() => setConfirmPutAllBack(true)}
+            onClick={askPutAllBack}
             title="Count every excluded record again, forgetting the reasons given"
             className={`inline-flex items-center gap-1 ${chartControlClass(false, "")}`}
           >
@@ -817,7 +779,7 @@ function OccurrenceViewer({
         {editTools}
       </>
     ),
-    [listTab, editTools, setConfirmPutAllBack]
+    [listTab, editTools, askPutAllBack]
   );
   /** Beside the list's count: the way to the records GBIF has no coordinates for. */
   const listFooterCount = useMemo(
@@ -839,12 +801,6 @@ function OccurrenceViewer({
       ) : undefined,
     [listTab, missingToLoad, missingLoadedCount, loadMoreMissing, loadingMoreMissing, recordSetTotals]
   );
-  const openRowMenu = useCallback(
-    (feature: OccurrenceFeature, at: { x: number; y: number }) =>
-      setRowMenu({ gbifID: feature.properties.gbifID, x: at.x, y: at.y }),
-    [setRowMenu]
-  );
-
   /**
    * The nearby-species panel, under the map and the iNat column both.
    *
@@ -927,8 +883,7 @@ function OccurrenceViewer({
         taxonGroup={taxonGroup}
         renderLegend={renderLegend}
         label={label}
-        historyOpen={historyOpen}
-        setHistoryOpen={setHistoryOpen}
+        dialogs={dialogs}
         fitMapToBbox={fitMapToBbox}
         recordStyle={recordStyle}
         hover={hover}
@@ -966,13 +921,9 @@ function OccurrenceViewer({
     >
       <ViewerDialogs
         scientificName={scientificName}
-        compilerPrompt={compilerPrompt}
-        setCompilerPrompt={setCompilerPrompt}
+        dialogs={dialogs}
         occurrencesByGbifId={occurrencesByGbifId}
         recordFields={recordFields}
-        confirmPutAllBack={confirmPutAllBack}
-        setConfirmPutAllBack={setConfirmPutAllBack}
-        rowMenu={rowMenu}
         renderRecordActions={renderRecordActions}
         pointFileState={pointFileState}
         actions={actions}

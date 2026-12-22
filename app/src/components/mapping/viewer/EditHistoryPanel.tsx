@@ -1,6 +1,5 @@
 "use client";
 
-import type { Dispatch, SetStateAction } from "react";
 import type { HistoryLine } from "@/lib/mapping/edit-history";
 
 /**
@@ -10,13 +9,13 @@ import type { HistoryLine } from "@/lib/mapping/edit-history";
 export default function EditHistoryPanel({
   historyOpen,
   editHistory,
-  setHistoryOpen,
+  closeHistory,
   redoEdit,
   jumpBackEdits,
 }: {
   historyOpen: boolean;
   editHistory: HistoryLine[];
-  setHistoryOpen: Dispatch<SetStateAction<boolean>>;
+  closeHistory: () => void;
   redoEdit: () => void;
   jumpBackEdits: (stepsBack: number) => void;
 }) {
@@ -29,7 +28,7 @@ export default function EditHistoryPanel({
           <div className="flex items-center gap-2 px-2 py-1.5 border-b border-zinc-100 dark:border-zinc-700 sticky top-0 bg-white dark:bg-zinc-800">
             <span className="font-medium text-zinc-700 dark:text-zinc-200">This session</span>
             <button
-              onClick={() => setHistoryOpen(false)}
+              onClick={closeHistory}
               className="ml-auto text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300"
             >
               <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>

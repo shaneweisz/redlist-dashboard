@@ -31,7 +31,7 @@ export default function RecordActions({
   georeferences,
   fullscreen,
   closePopup,
-  setRowMenu,
+  closeRowMenu,
   showRecordOnMap,
   showRecordInTable,
   keepRecord,
@@ -48,7 +48,7 @@ export default function RecordActions({
   georeferences: Record<number, Georeference>;
   fullscreen: boolean;
   closePopup: () => void;
-  setRowMenu: Dispatch<SetStateAction<{ gbifID: number; x: number; y: number } | null>>;
+  closeRowMenu: () => void;
   showRecordOnMap: (feature: OccurrenceFeature) => void;
   showRecordInTable: (gbifID: number) => void;
   keepRecord: (primaryGbifID: number, alsoDuplicates?: number[]) => void;
@@ -98,7 +98,7 @@ export default function RecordActions({
       {opts.showOnMap && record && (
         <button
           onClick={() => {
-            setRowMenu(null);
+            closeRowMenu();
             showRecordOnMap(record);
           }}
           title={
@@ -121,7 +121,7 @@ export default function RecordActions({
               {duplicateOf(exclusions[gbifID]) != null && (
                 <button
                   onClick={() => {
-                    setRowMenu(null);
+                    closeRowMenu();
                     keepRecord(gbifID);
                   }}
                   title="Count this record instead, and set the others in its group aside as duplicates of it"
@@ -145,7 +145,7 @@ export default function RecordActions({
               {record && position && (
                 <button
                   onClick={() => {
-                    setRowMenu(null);
+                    closeRowMenu();
                     close();
                     openNearbySearch({
                       // The record's own coordinates, so the radius is

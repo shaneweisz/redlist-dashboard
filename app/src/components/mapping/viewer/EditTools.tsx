@@ -23,10 +23,10 @@ export default function EditTools({
   canRedo,
   redoLabel,
   editHistory,
-  setHistoryOpen,
+  toggleHistory,
   pointFile,
   setPointFileOpen,
-  setCompilerPrompt,
+  openCompiler,
   exportablePoints,
   saveWork,
   hasWorkToSave,
@@ -41,10 +41,10 @@ export default function EditTools({
   canRedo: boolean;
   redoLabel: string | null;
   editHistory: HistoryLine[];
-  setHistoryOpen: Dispatch<SetStateAction<boolean>>;
+  toggleHistory: () => void;
   pointFile: PointFileImport | null;
   setPointFileOpen: Dispatch<SetStateAction<boolean>>;
-  setCompilerPrompt: Dispatch<SetStateAction<boolean>>;
+  openCompiler: () => void;
   exportablePoints: AssessorActionsState["exportablePoints"];
   saveWork: () => void;
   hasWorkToSave: boolean;
@@ -83,7 +83,7 @@ export default function EditTools({
         </button>
         {editHistory.length > 0 && (
           <button
-            onClick={() => setHistoryOpen((v) => !v)}
+            onClick={toggleHistory}
             title="Everything you've changed this session"
             className="px-1.5 py-0.5 tabular-nums text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 border-l border-zinc-200 dark:border-zinc-700"
           >
@@ -112,7 +112,7 @@ export default function EditTools({
           Import
         </button>
         <button
-          onClick={() => setCompilerPrompt(true)}
+          onClick={openCompiler}
           disabled={exportablePoints.length === 0}
           title={`Save the ${exportablePoints.length.toLocaleString()} counted records that have a position as an IUCN point file (CSV)`}
           className="px-1.5 py-0.5 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 border-l border-zinc-200 dark:border-zinc-700 disabled:opacity-40 disabled:hover:bg-transparent"
