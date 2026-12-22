@@ -31,7 +31,7 @@ export function useMapView({
    */
   const [basemapOpen, setBasemapOpen] = useState(false);
 
-  const [splitView, setSplitView] = useState(false);
+  const [splitView, setSplitViewState] = useState(false);
 
   const [splitDate, setSplitDate] = useState<string>(assessmentDate?.split("T")[0] || "");
 
@@ -39,6 +39,26 @@ export function useMapView({
 
   /** The part of the world on screen, once the map has moved. */
   const [viewArea, setViewArea] = useState<MapArea | null>(null);
+
+  /**
+   * Split view opens on what the single map was showing.
+   *
+   * Its two maps share one view, held here. Left at its starting value that
+   * view is the whole world, whatever the species' records cover. Each of the
+   * two is half as wide as the map it replaces, so the view is taken one zoom
+   * level out: the same ground stays in sight.
+   */
+  const setSplitView = useCallback(
+    (open: boolean) => {
+      const map = mapRef.current?.getMap();
+      if (open && map) {
+        const centre = map.getCenter();
+        setSharedViewState({ longitude: centre.lng, latitude: centre.lat, zoom: Math.max(0, map.getZoom() - 1) });
+      }
+      setSplitViewState(open);
+    },
+    [mapRef]
+  );
 
   // Handle view state change for split view sync
   const handleMoveForSync = useCallback((e: ViewStateChangeEvent) => {

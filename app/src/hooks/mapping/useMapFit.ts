@@ -149,13 +149,16 @@ export function useMapFit({
    * instance, and the species' records end up as specks somewhere off-centre.
    */
   const fitLoadedMap = useCallback(() => {
+    // Split view's maps are given their view (the one the single map had), so
+    // a map loading there is already where it should be.
+    if (splitView) return;
     const target = pendingBboxRef.current ?? bbox;
     if (!target) return;
     if (fitMapToBbox(target)) {
       fittedBboxRef.current = target.join(",");
       pendingBboxRef.current = null;
     }
-  }, [bbox, fitMapToBbox]);
+  }, [bbox, fitMapToBbox, splitView]);
 
   return { fitMapToBbox, fitLoadedMap };
 }
