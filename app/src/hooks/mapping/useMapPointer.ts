@@ -1,0 +1,357 @@
+"use client";
+
+import { useState, useRef, useCallback } from "react";
+import type { MapLayerMouseEvent, MapTouchEvent } from "react-map-gl/maplibre";
+import { groupNearbyFeatures } from "@/lib/mapping/nearby-species";
+import { type OccurrenceFeature } from "@/lib/mapping/occurrence-types";
+import { type PointFileComparison } from "@/lib/mapping/iucn-point-file";
+import type { RecordHoverState } from "@/hooks/mapping/useRecordHover";
+import type { MapToolsState } from "@/hooks/mapping/useMapTools";
+import type { NearbySearchesState } from "@/hooks/mapping/useNearbySearches";
+import type { NearbyOnMapState } from "@/hooks/mapping/useNearbyOnMap";
+import type { MapOverlays } from "@/hooks/mapping/useMapOverlays";
+import type { RefObject } from "react";
+
+/**
+ * What the pointer does on the map: a click opens a record's panel, adds a
+ * measuring vertex or picks a neighbour's record; a right-click or long press
+ * asks what is at a point; moving hovers a record, a ring or an imported
+ * point.
+ */
+export function useMapPointer({
+  pointFileComparisonRef,
+  occurrencesByGbifIdRef,
+  isTouchDevice,
+  occurrencesByGbifId,
+  hover,
+  tools,
+  nearby,
+  nearbyMap,
+  overlays,
+}: {
+  pointFileComparisonRef: RefObject<PointFileComparison | null>;
+  occurrencesByGbifIdRef: RefObject<Map<number, OccurrenceFeature>>;
+  isTouchDevice: boolean;
+  occurrencesByGbifId: Map<number, OccurrenceFeature>;
+  hover: RecordHoverState;
+  tools: MapToolsState;
+  nearby: NearbySearchesState;
+  nearbyMap: NearbyOnMapState;
+  overlays: MapOverlays;
+}) {
+  const {
+    tooltipPinned,
+    hoveredFeature,
+    closeTooltip,
+    setPointFileHover,
+    cancelHoverClear,
+    setHoverSource,
+    setHoverAnchor,
+    setGroupIndex,
+    setHoveredFeature,
+    setHoveredPanel,
+    pinTooltip,
+    pointFileHover,
+    tooltipPinnedRef,
+    tooltipHeld,
+    clearHoverSoon,
+  } = hover;
+  const {
+    measure,
+    setMeasure,
+    setPointQuery,
+    openPointQuery,
+  } = tools;
+  const {
+    nearbyPoints,
+  } = nearby;
+  const {
+    setNearbyShownGroup,
+    setNearbyShownIndex,
+    draggingRadius,
+    setHoveringRing,
+    draggingRadiusRef,
+  } = nearbyMap;
+  /** True while the map is being panned, so the cursor can say so. */
+  const [panning, setPanning] = useState(false);
+
+  /**
+   * True while the pointer is over a record — a GBIF point, one of the
+   * assessor's own, or a point-file row.
+   *
+   * The points are clickable (they open the record on GBIF) and nothing said
+   * so: the cursor stayed an arrow over them and only turned into a hand if
+   * the tooltip happened to slide under the pointer, so the hand came and went
+   * for reasons that had nothing to do with what was underneath it.
+   */
+  const [hoveringPoint, setHoveringPoint] = useState(false);
+
+  // Map event handlers
+  /**
+   * Opening a point from the imported file.
+   *
+   * Where it matched a record on the map, that record's panel opens — it
+   * carries the import folded into it, and says where the two disagree. Where
+   * it matched nothing, the row gets its own small popup: it has no line in
+   * the table to send you to. Called by the point's own marker, since the
+   * file's points are drawn as diamonds rather than as a map layer.
+   */
+  const openPointFileRow = useCallback(
+    (row: number, lng: number, lat: number, panelId: string) => {
+      const comparison = pointFileComparisonRef.current?.rows.find((r) => r.point.row === row);
+      const merged = comparison?.matched
+        ? occurrencesByGbifIdRef.current.get(comparison.matched.gbifID)
+        : undefined;
+      if (merged) {
+        if (tooltipPinned && hoveredFeature?.properties.gbifID === merged.properties.gbifID) {
+          closeTooltip();
+          return;
+        }
+        setPointFileHover(null);
+        cancelHoverClear();
+        setHoverSource("map");
+        // The imported point is where the panel hangs when the record has no
+        // position of its own, which is the usual case for a matched row: a
+        // coordinate GBIF never published is why the assessor georeferenced it
+        // into the file in the first place.
+        setHoverAnchor({ gbifID: merged.properties.gbifID, lng, lat });
+        setGroupIndex(0);
+        setHoveredFeature(merged);
+        setHoveredPanel(panelId);
+        pinTooltip();
+        return;
+      }
+      if (pointFileHover?.row === row) {
+        closeTooltip();
+        return;
+      }
+      setHoveredFeature(null);
+      setHoveredPanel(null);
+      setPointFileHover({ row, lat, lng, panelId });
+      pinTooltip();
+    },
+    [pointFileComparisonRef, occurrencesByGbifIdRef, pointFileHover?.row, setHoveredFeature, setHoveredPanel, setPointFileHover, pinTooltip, tooltipPinned, hoveredFeature?.properties.gbifID, cancelHoverClear, setHoverSource, setHoverAnchor, setGroupIndex, closeTooltip]
+  );
+
+  const handleMapClick = useCallback((e: MapLayerMouseEvent, panelId: string) => {
+    // A marker's own click is not the map's. MapLibre listens on the whole map
+    // container, so a click on an imported point's diamond — or on anything
+    // else drawn as a marker — reaches this handler too, still carrying
+    // whatever GBIF circle happens to lie under it. That made clicking a
+    // diamond sitting on a record open the record's panel and then close it
+    // again in the same click, so nothing appeared to happen.
+    if ((e.originalEvent?.target as HTMLElement | null)?.closest(".maplibregl-marker")) return;
+    // Measuring owns the left click while it's on. Two points, never more —
+    // and a third click doesn't move the far end, it becomes the new near one.
+    // Walking a coastline or a valley is a chain of hops, and pinning the
+    // origin made every hop after the first a measurement from the wrong place.
+    if (measure) {
+      const point: [number, number] = [e.lngLat.lng, e.lngLat.lat];
+      setMeasure(measure.length < 2 ? [...measure, point] : [measure[1], point]);
+      return;
+    }
+    // The ring is interactive so it can be dragged; a click that lands on it is
+    // a click on the map, not on a record.
+    const features = e.features?.filter(
+      (f) => !String(f.layer?.id ?? "").startsWith("nearby-radius-grab-")
+    );
+    // A neighbour's cross, before anything else: it is drawn above the map's
+    // own records, so a click that reaches one is aimed at it rather than at
+    // whatever green circle happens to lie underneath.
+    const crosses = (features ?? []).filter((f) =>
+      String(f.layer?.id ?? "").startsWith(`nearby-points-circle-`)
+    );
+    if (crosses.length > 0) {
+      const group = groupNearbyFeatures(crosses, nearbyPoints);
+      if (group.length > 0) {
+        // Clicking the same stack again closes it, the way a record's own panel
+        // behaves.
+        setNearbyShownGroup((prev) =>
+          prev.length === group.length && prev.every((p, n) => p.gbifID === group[n].gbifID) ? [] : group
+        );
+        setNearbyShownIndex(0);
+        closeTooltip();
+        return;
+      }
+    }
+    if (features && features.length > 0) {
+      const gbifID = Number(features[0].properties?.gbifID);
+      if (gbifID) {
+        // The same point again closes what it opened. A click is the gesture
+        // that opens a record, so it should be the one that puts it away —
+        // the close button is for when the panel has drifted from its point.
+        if (tooltipPinned && hoveredFeature?.properties.gbifID === gbifID) {
+          closeTooltip();
+          return;
+        }
+        const known = occurrencesByGbifIdRef.current.get(gbifID);
+        if (known) {
+          cancelHoverClear();
+          setHoverSource("map");
+          setHoveredFeature(known);
+          setHoveredPanel(panelId);
+          pinTooltip();
+        }
+        return;
+      }
+    }
+    setPointQuery(null);
+    // Everything else a left click on bare ground asks is what the overlays
+    // say about the spot — the protected areas covering it, its habitat class,
+    // its ecoregion, its sampling effort — answered in one callout beside it.
+    overlays.queryAt(e.target, e.lngLat.lng, e.lngLat.lat, panelId);
+  }, [measure, setPointQuery, overlays, setMeasure, nearbyPoints, setNearbyShownGroup, setNearbyShownIndex, closeTooltip, tooltipPinned, hoveredFeature?.properties.gbifID, occurrencesByGbifIdRef, cancelHoverClear, setHoverSource, setHoveredFeature, setHoveredPanel, pinTooltip]);
+
+  /**
+   * Right-click asks what this spot is: its coordinates, the ground elevation,
+   * and the way into measuring. What an overlay says of the spot — habitat,
+   * sampling effort, protected areas — answers a left click instead.
+   *
+   * On the right button because that's where a map's "what is this" lives —
+   * Google Maps put it there and everyone learned it — and because the left
+   * click is spoken for: a record opens on GBIF, a protected area names itself.
+   */
+  const handleMapContextMenu = useCallback(
+    (e: MapLayerMouseEvent, panelId: string) => {
+      e.originalEvent?.preventDefault();
+      openPointQuery(e.lngLat.lng, e.lngLat.lat, panelId);
+    },
+    [openPointQuery]
+  );
+
+  /**
+   * A held finger opens the same panel a right click does.
+   *
+   * Cancelled by movement, because a hold that drifts is a pan — MapLibre is
+   * already interpreting it as one, and answering "what is here" about wherever
+   * the finger started would be an answer to a question nobody asked.
+   */
+  const longPress = useRef<{ timer: number; x: number; y: number } | null>(null);
+
+  const cancelLongPress = useCallback(() => {
+    if (longPress.current) window.clearTimeout(longPress.current.timer);
+    longPress.current = null;
+  }, []);
+
+  const handleTouchStart = useCallback(
+    (e: MapTouchEvent, panelId: string) => {
+      if (e.points.length !== 1) return cancelLongPress();
+      const { lng, lat } = e.lngLat;
+      const [{ x, y }] = e.points;
+      cancelLongPress();
+      longPress.current = {
+        x,
+        y,
+        timer: window.setTimeout(() => {
+          longPress.current = null;
+          openPointQuery(lng, lat, panelId);
+        }, 550),
+      };
+    },
+    [cancelLongPress, openPointQuery]
+  );
+
+  const handleTouchMove = useCallback((e: MapTouchEvent) => {
+    const held = longPress.current;
+    if (!held || e.points.length !== 1) return;
+    const [{ x, y }] = e.points;
+    // A few pixels of wobble is a finger resting, not a pan.
+    if (Math.hypot(x - held.x, y - held.y) > 10) {
+      window.clearTimeout(held.timer);
+      longPress.current = null;
+    }
+  }, []);
+
+  const handleMapMouseMove = useCallback((e: MapLayerMouseEvent, panelId: string) => {
+    if (isTouchDevice) return;
+    // A ring being dragged owns the pointer, off window listeners of its own.
+    if (draggingRadius) return;
+    setHoveringRing(
+      !!e.features?.some((f) => String(f.layer?.id ?? "").startsWith("nearby-radius-grab-"))
+    );
+    // The ring is interactive so it can be dragged, but it is not a record:
+    // everything below is about what is under the pointer to *read*, and a
+    // polygon handed to it as one arrives with coordinates that are not a
+    // position at all.
+    const features = e.features?.filter(
+      (f) => !String(f.layer?.id ?? "").startsWith("nearby-radius-grab-")
+    );
+    // Set from the same hit test that drives the tooltip, so the cursor and
+    // the panel can never disagree about whether there's a record here.
+    setHoveringPoint(!!features && features.length > 0);
+    // A pinned panel is one you asked for. Hovering doesn't take it away and
+    // doesn't swap it for the next record the pointer crosses — it goes when
+    // you close it, or when you click somewhere else, which pins whatever you
+    // clicked on instead.
+    if (tooltipPinnedRef.current) return;
+    if (features && features.length > 0) {
+      const props = features[0].properties;
+      if (props) {
+        // Prefer the record we already hold: the occurrence layer's own
+        // properties arrive flattened (arrays stringified) through MapLibre.
+        const known = occurrencesByGbifId.get(Number(props.gbifID));
+        if (known) {
+          cancelHoverClear();
+          setHoverSource("map");
+              if (known.properties.gbifID !== hoveredFeature?.properties.gbifID) setGroupIndex(0);
+          setHoveredFeature(known);
+          setHoveredPanel(panelId);
+          return;
+        }
+        // Reconstruct the OccurrenceFeature from the queried feature
+        setHoverSource("map");
+        const coords = (features[0].geometry as GeoJSON.Point).coordinates as [number, number];
+        setHoveredFeature({
+          type: "Feature",
+          properties: {
+            gbifID: props.gbifID,
+            species: props.species,
+            eventDate: props.eventDate,
+            country: props.country,
+            countryCode: props.countryCode,
+            basisOfRecord: props.basisOfRecord,
+            datasetKey: props.datasetKey,
+            datasetName: props.datasetName,
+            publishingOrgKey: props.publishingOrgKey,
+            coordinateUncertaintyInMeters: props.coordinateUncertaintyInMeters,
+            year: props.year,
+            month: props.month,
+            institutionCode: props.institutionCode,
+            qualityFlags: typeof props.qualityFlags === "string" ? JSON.parse(props.qualityFlags) : props.qualityFlags,
+          },
+          geometry: { type: "Point", coordinates: coords },
+        });
+        setHoveredPanel(panelId);
+      }
+    } else if (!tooltipHeld) {
+      clearHoverSoon();
+    }
+  }, [isTouchDevice, draggingRadius, setHoveringRing, tooltipPinnedRef, tooltipHeld, occurrencesByGbifId, setHoverSource, setHoveredFeature, setHoveredPanel, cancelHoverClear, hoveredFeature?.properties.gbifID, setGroupIndex, clearHoverSoon]);
+
+  const handleMapMouseLeave = useCallback(() => {
+    setHoveringPoint(false);
+    // Not the ring's drag: that one is on the window and ends on pointerup,
+    // wherever the pointer happens to be. Ending it here meant a drag past the
+    // map's edge — the ordinary way to ask for a wider circle — let go of the
+    // ring and handed the map back to the fit, which then chased the pointer.
+    if (!draggingRadiusRef.current) setHoveringRing(false);
+    if (tooltipHeld) return;
+    clearHoverSoon();
+  }, [draggingRadiusRef, setHoveringRing, tooltipHeld, clearHoverSoon]);
+
+  return {
+    panning,
+    setPanning,
+    hoveringPoint,
+    openPointFileRow,
+    handleMapClick,
+    handleMapContextMenu,
+    cancelLongPress,
+    handleTouchStart,
+    handleTouchMove,
+    handleMapMouseMove,
+    handleMapMouseLeave,
+  };
+}
+
+export type MapPointerState = ReturnType<typeof useMapPointer>;

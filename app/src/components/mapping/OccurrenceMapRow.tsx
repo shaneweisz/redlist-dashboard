@@ -4,20 +4,13 @@ import { mergeParamsIntoSearch, taxaSelectionForToken } from "@/lib/filter-param
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
-import type { MapRef, ViewStateChangeEvent, MapLayerMouseEvent, MapTouchEvent } from "react-map-gl/maplibre";
+import type { MapRef, MapLayerMouseEvent, MapTouchEvent } from "react-map-gl/maplibre";
 import { InatObservation } from "@/components/InatPhotoCard";
 import {
-  buildUncertaintyRings,
   hasPosition,
-  dateExtent,
-  uncertaintyCoverage,
-  uncertaintyNote,
 } from "@/lib/mapping/occurrence-style";
-import { styleOccurrences } from "@/lib/mapping/occurrence-layer";
-import {
-  isMapped,
-} from "@/lib/mapping/record-filter";
-import { fetchInstitutionName, knownInstitutionName } from "@/lib/mapping/grscicoll";
+
+
 
 
 import {
@@ -31,24 +24,18 @@ import InatPhotoPanel from "./InatPhotoPanel";
 import PutAllBackDialog from "./PutAllBackDialog";
 import RecordActions from "./RecordActions";
 import RestoreWorkDialog from "./RestoreWorkDialog";
-import {
-  groupNearbyFeatures,
-  type NearbyPoint,
-} from "@/lib/mapping/nearby-species";
-import { BASEMAP_STYLES, type BasemapKey } from "@/lib/mapping/basemaps";
+
+
+import { BASEMAP_STYLES } from "@/lib/mapping/basemaps";
 import { type OccurrenceFeature } from "@/lib/mapping/occurrence-types";
-import { elevationAt } from "@/lib/mapping/elevation";
 import { effortGroupFor } from "@/lib/mapping/sampling-effort";
-import {
-  taxonGroups, groupKeyOf, isClaimed, SHAPE_IMAGE_PREFIX, SHAPE_RADIUS, contextGroups, type TaxonGroup,
+import { SHAPE_IMAGE_PREFIX, SHAPE_RADIUS,
 } from "@/lib/mapping/occurrence-taxa-groups";
 import {
-  POINT_FILE_COLOR,
   type PointFileComparison,
 } from "@/lib/mapping/iucn-point-file";
 import { MapGL, MapLayerSlots, ScaleControl } from "./map-gl";
 import { BasemapPicker, LocateButton, LocateNotice } from "./MapCornerControls";
-import { useLocate } from "@/hooks/mapping/useLocate";
 import { beginRadiusDrag } from "@/lib/mapping/radius-drag";
 import { useAssessorEdits } from "@/hooks/mapping/useAssessorEdits";
 import { useAssessorActions } from "@/hooks/mapping/useAssessorActions";
@@ -73,25 +60,16 @@ import { useMapOverlays } from "@/hooks/mapping/useMapOverlays";
 import { useDismissOnOutsideClick } from "@/hooks/mapping/useDismissOnOutsideClick";
 import MapOverlayLegend from "./overlays/MapOverlayLegend";
 import { allRecordsSourceId } from "./AllRecordsLayer";
-import { gbifRecordTiles } from "@/lib/mapping/gbif-record-tiles";
-import { areaWithin, shownArea, type MapArea } from "@/lib/mapping/map-area";
+import { shownArea } from "@/lib/mapping/map-area";
+
+
 
 
 import {
-  buildAssessmentMarkers,
-  rangeCoverage,
-  sliderDateBounds,
-  splitAtDate,
-} from "@/lib/mapping/assessment-split";
-import {
-  groupByPosition,
-  positionKey,
   buildRecordFields,
   buildRecordMarks,
 } from "@/lib/mapping/record-fields";
-import { type Place, type PinnedPlace } from "@/lib/mapping/geocode";
 import {
-  uncertaintyCircle,
   type Georeference,
 } from "@/lib/mapping/georeferences";
 
@@ -126,6 +104,17 @@ import MapToolsControl from "./viewer/MapToolsControl";
 import EditTools from "./viewer/EditTools";
 import MapLegend from "./viewer/MapLegend";
 import OverlayMenuContents from "./viewer/OverlayMenuContents";
+import { usePlaces } from "@/hooks/mapping/usePlaces";
+import { useNearbyOnMap } from "@/hooks/mapping/useNearbyOnMap";
+import { useMapView } from "@/hooks/mapping/useMapView";
+import { useMapTools } from "@/hooks/mapping/useMapTools";
+import { useDrawnRecords } from "@/hooks/mapping/useDrawnRecords";
+import { useAssessmentSplit } from "@/hooks/mapping/useAssessmentSplit";
+import { useRecordStyle } from "@/hooks/mapping/useRecordStyle";
+import { useRecordCounts } from "@/hooks/mapping/useRecordCounts";
+import { useHoveredRecord } from "@/hooks/mapping/useHoveredRecord";
+import { useMapPointer } from "@/hooks/mapping/useMapPointer";
+import { useListTabs } from "@/hooks/mapping/useListTabs";
 // Fixed page size for iNat photo grid (2 columns x 5 rows)
 const INAT_PAGE_SIZE = 10;
 
@@ -207,6 +196,8 @@ function OccurrenceViewer({
   dashboardTaxonToken,
   dashboardSpeciesKey,
 }: OccurrenceMapRowProps) {
+  /** The map the viewer steers: the only one, or in split view the first of the two. */
+  const mapRef = useRef<MapRef>(null);
   const inatPageSize = INAT_PAGE_SIZE;
   const [photosOpen, setPhotosOpen] = useState(false);
   const photosAsRail = photosRail && !photosOpen;
@@ -241,11 +232,21 @@ function OccurrenceViewer({
     showPowoRangeOverlay,
     showIucnRangeOverlay,
   } = nativeRange;
-  // The street map by default, though the other maps open on Hybrid: this one
-  // opens on a species' whole range, in hundreds of small dots, which imagery's
-  // own colours compete with. Zoomed in, it names parks and reserves. What is
-  // on the ground at one record is Hybrid's to answer, from the picker.
-  const [basemap, setBasemap] = useState<BasemapKey>("streets");
+  const view = useMapView({ assessmentDate, mapRef });
+  const {
+    basemap,
+    setBasemap,
+    basemapOpen,
+    setBasemapOpen,
+    splitView,
+    setSplitView,
+    splitDate,
+    setSplitDate,
+    sharedViewState,
+    viewArea,
+    setViewArea,
+    handleMoveForSync,
+  } = view;
   /**
    * The context overlays — protected areas, tree cover loss and its drivers,
    * habitat, ecoregions, sampling effort — shared with /mapping, which draws the
@@ -260,17 +261,19 @@ function OccurrenceViewer({
   /** Whether the Overlays panel is rolled up to its header. */
   const [overlaysOpen, setOverlaysOpen] = useState(false);
   const overlaysRef = useRef<HTMLDivElement>(null);
-  /**
-   * Whether the basemap list is showing, or just its icon.
-   *
-   * Folded to one button until asked for. Six basemap names down the side of
-   * the map is a lot of furniture for a choice most people make once, if ever.
-   */
-  const [basemapOpen, setBasemapOpen] = useState(false);
   /** Whether the row above the map saying what's loaded is showing. */
   const [countsOpen, setCountsOpen] = useState(true);
-  /** Whether the map's tools menu — EOO/AOO and measuring — is showing. */
-  const [toolsOpen, setToolsOpen] = useState(false);
+  const tools = useMapTools();
+  const {
+    toolsOpen,
+    setToolsOpen,
+    pointQuery,
+    setPointQuery,
+    copiedPoint,
+    measure,
+    setMeasure,
+    copyPoint,
+  } = tools;
   /**
    * Which list is under the map: GBIF's records, or the imported file's rows.
    *
@@ -286,45 +289,6 @@ function OccurrenceViewer({
   /** A nearby search's tab, or back to the records when the last one closes. */
   const showNearbyTab = useCallback((searchId: string | null) => setListTab(searchId ? `nearby:${searchId}` : "gbif"), []);
 
-  /**
-   * What's at the point last right-clicked: its coordinates and elevation.
-   *
-   * Elevation is here because it's the constraint a specimen label gives you
-   * that a locality description doesn't: "1900 m" is checkable against the
-   * ground before you place a point, and having to leave the map to check it is
-   * how it stops being checked. What an overlay says of the spot answers a left
-   * click instead — see useMapOverlays.
-   */
-  const [pointQuery, setPointQuery] = useState<{
-    panelId: string;
-    lng: number;
-    lat: number;
-    elevation: number | null;
-    elevationLoading: boolean;
-  } | null>(null);
-  const pointQueryId = useRef(0);
-  /** Copied-to-clipboard acknowledgement, cleared on a timer. */
-  const [copiedPoint, setCopiedPoint] = useState(false);
-  /**
-   * The measuring tool: the points clicked so far, along the ground.
-   *
-   * Started from the right-click menu, like Google Maps, because it's a mode —
-   * while it's on, a left click adds a vertex rather than doing what a left
-   * click normally does, and that needs to have been asked for.
-   */
-  const [measure, setMeasure] = useState<[number, number][] | null>(null);
-  /** True while the map is being panned, so the cursor can say so. */
-  const [panning, setPanning] = useState(false);
-  /**
-   * True while the pointer is over a record — a GBIF point, one of the
-   * assessor's own, or a point-file row.
-   *
-   * The points are clickable (they open the record on GBIF) and nothing said
-   * so: the cursor stayed an arrow over them and only turned into a hand if
-   * the tooltip happened to slide under the pointer, so the hand came and went
-   * for reasons that had nothing to do with what was underneath it.
-   */
-  const [hoveringPoint, setHoveringPoint] = useState(false);
   const [georefMessage, setGeorefMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   /** The whole viewer's element: what "this map" means to the undo shortcut. */
   const rootRef = useRef<HTMLDivElement>(null);
@@ -338,6 +302,14 @@ function OccurrenceViewer({
    * which is also the only thing that persists, so nothing can change the data
    * without becoming undoable.
    */
+  const edits = useAssessorEdits(speciesKey, {
+    scope: rootRef,
+    onStorageError: () =>
+      setGeorefMessage({
+        kind: "error",
+        text: "Couldn't save to this browser's storage — export before you close the tab.",
+      }),
+  });
   const {
     georeferences,
     exclusions,
@@ -353,37 +325,22 @@ function OccurrenceViewer({
     undoLabel,
     redoLabel,
     history: editHistory,
-  } = useAssessorEdits(speciesKey, {
-    scope: rootRef,
-    onStorageError: () =>
-      setGeorefMessage({
-        kind: "error",
-        text: "Couldn't save to this browser's storage — export before you close the tab.",
-      }),
-  });
-  /**
-   * Places pinned from the search, kept until each is dismissed by its own ×.
-   *
-   * They accumulate on purpose: a locality description names several places —
-   * "Carretera Hollín-Loreto-Coca, near Volcán Sumaco" — and pinning them all
-   * at once is how you see whether they agree with each other and with the
-   * records, which is the judgement being made.
-   *
-   * Pins go through the same commit every other edit does.
-   *
-   * They were their own state with their own effect writing them to storage,
-   * which meant the one edit undo couldn't reach was the one naming a place no
-   * gazetteer knows. Deleting a pin was as unrecoverable as deleting a
-   * georeference and had no way back.
-   */
-  const setPinnedPlaces = useCallback(
-    (update: (prev: PinnedPlace[]) => PinnedPlace[], label: string) => {
-      commitEdits({ pins: update(pinnedPlaces) }, label);
-    },
-    [commitEdits, pinnedPlaces]
-  );
-  /** The label being typed in the right-click panel, before the pin exists. */
-  const [newPinLabel, setNewPinLabel] = useState("");
+  } = edits;
+  const places = usePlaces({ commitEdits, pinnedPlaces, mapRef });
+  const {
+    setPinnedPlaces,
+    newPinLabel,
+    setNewPinLabel,
+    locator,
+    myLocation,
+    findMe,
+    renamingPin,
+    setRenamingPin,
+    addPin,
+    previewPlace,
+    setPreviewPlace,
+    goToPlace,
+  } = places;
   const nearby = useNearbySearches(showNearbyTab);
   const {
     nearbySearches,
@@ -399,144 +356,28 @@ function OccurrenceViewer({
     toggleNearbyPicked,
     nearbyParam,
   } = nearby;
-  /**
-   * The neighbours' records under the last click, and which of them is showing.
-   *
-   * A list rather than one record, because these stack: a locality collected
-   * from repeatedly puts several dots on the same pixel, and with only the top
-   * one clickable the ones underneath were unreachable — the same problem the
-   * map's own records solve by paging, so this pages the same way.
-   */
-  const [nearbyShownGroup, setNearbyShownGroup] = useState<NearbyPoint[]>([]);
-  const [nearbyShownIndex, setNearbyShownIndex] = useState(0);
-  const nearbyShown = nearbyShownGroup[Math.min(nearbyShownIndex, nearbyShownGroup.length - 1)] ?? null;
-  /** Whether the legend's nearby-species list is rolled up. */
-  const [nearbyLegendOpen, setNearbyLegendOpen] = useState(true);
+  const nearbyMap = useNearbyOnMap({ nearbyActiveId, nearbyActive });
+  const {
+    nearbyShownGroup,
+    setNearbyShownGroup,
+    nearbyShownIndex,
+    setNearbyShownIndex,
+    nearbyShown,
+    nearbyLegendOpen,
+    setNearbyLegendOpen,
+    draggingRadius,
+    setDraggingRadius,
+    draggingRadiusRef,
+    hoveringRing,
+  } = nearbyMap;
   /** Whether the legend is showing, or rolled up to its title. Set as each species' records land. */
   const [legendOpen, setLegendOpen] = useState(false);
-  /**
-   * The search whose ring is being dragged, and whether the pointer is over one.
-   *
-   * The circle is the radius made visible, so it is also the way to change it:
-   * a control that draws the answer and can't be pulled is asking to be pulled.
-   * The buttons stay as the distances people ask for most.
-   */
-  const [draggingRadius, setDraggingRadius] = useState<string | null>(null);
-  /**
-   * The same fact, in a ref.
-   *
-   * The fit-to-the-circle effect has to know that a drag is in progress the
-   * moment it starts, and state reaches an effect a render later — long enough
-   * for the first radius change to refit the map, which moves the ground under
-   * the pointer, which changes the radius again. The ring ran away to the
-   * widest setting every time.
-   */
-  const draggingRadiusRef = useRef<string | null>(null);
-  const [hoveringRing, setHoveringRing] = useState(false);
 
   const { legendSize, legendRef, startLegendResize } = useLegendResize();
-  /** Where the browser says the reader is, once they've asked — or why it won't. */
-  const locator = useLocate();
-  const locateMe = locator.locate;
-  /** Where the browser last said the reader was, marked on the map. */
-  const [myLocation, setMyLocation] = useState<{ lat: number; lng: number } | null>(null);
 
-  /**
-   * Fly to where the reader is.
-   *
-   * The panel's question — what is around this point — has an obvious first
-   * answer the map could not reach: where you are standing. The browser will
-   * not give it without a prompt, so this is a button rather than anything
-   * that happens on load.
-   */
-  const findMe = useCallback(async () => {
-    const at = await locateMe();
-    if (!at) return;
-    // Takes you there and stops. Listing what is threatened around you is a
-    // question you then ask of the spot, with the same right click as
-    // anywhere else — doing it on arrival made one button do two things,
-    // and the second was rarely the one being asked for.
-    setMyLocation({ lat: at.lat, lng: at.lng });
-    mapRef.current?.flyTo({ center: [at.lng, at.lat], zoom: 11, duration: 900 });
-  }, [locateMe]);
 
-  // The record panel opened from a neighbour's dot belongs to the search that
-  // drew it, so switching search or radius puts it away rather than leaving a
-  // point described that the map is no longer drawing.
-  const nearbyDrawnKey = `${nearbyActiveId},${nearbyActive?.radiusKm}`;
-  const lastNearbyDrawnKey = useRef(nearbyDrawnKey);
-  if (lastNearbyDrawnKey.current !== nearbyDrawnKey) {
-    lastNearbyDrawnKey.current = nearbyDrawnKey;
-    if (nearbyShownGroup.length) setNearbyShownGroup([]);
-  }
 
-  /** A pin whose label is being renamed in place. */
-  const [renamingPin, setRenamingPin] = useState<string | null>(null);
-  /**
-   * Drops a pin where you right-clicked.
-   *
-   * Somewhere worth remembering on a map rarely has a name a gazetteer knows —
-   * "the ridge the 1987 collections came from", "where the road crosses the
-   * river" — so the label is whatever you say it is, and blank falls back to
-   * the coordinates rather than to nothing.
-   */
-  const addPin = useCallback((lng: number, lat: number, label: string) => {
-    setPinnedPlaces((prev) => {
-      // Numbered from what's already there rather than from a counter, so a
-      // pin restored from the last session can't have its id taken by a new
-      // one.
-      const used = new Set(prev.map((place) => place.id));
-      let n = prev.length + 1;
-      while (used.has(`pin-${n}`)) n += 1;
-      return [
-        ...prev,
-        {
-          id: `pin-${n}`,
-          name: label.trim() || `${lat.toFixed(4)}, ${lng.toFixed(4)}`,
-          context: "",
-          lat,
-          lng,
-        },
-      ];
-    }, `Pin ${label.trim() || "a place"}`);
-  }, [setPinnedPlaces]);
-  /** The candidate under the pointer in the results list, marked but not flown
-   *  to — you're deciding which one to commit to, and moving the camera for
-   *  each one you glance at would lose the records you're comparing against. */
-  const [previewPlace, setPreviewPlace] = useState<Place | null>(null);
 
-  const goToPlace = useCallback((place: Place) => {
-    setPinnedPlaces(
-      (prev) => (prev.some((p) => p.id === place.id) ? prev : [...prev, place]),
-      `Pin ${place.name}`
-    );
-    const map = mapRef.current;
-    if (!map) return;
-    // A named area gets its extent; a point gets a zoom close enough to read
-    // the ground without losing the surroundings you're matching the label
-    // against.
-    if (place.bbox) {
-      map.fitBounds([[place.bbox[0], place.bbox[1]], [place.bbox[2], place.bbox[3]]], {
-        padding: 80,
-        maxZoom: 14,
-        duration: 900,
-      });
-    } else {
-      map.flyTo({ center: [place.lng, place.lat], zoom: Math.max(map.getZoom(), 11), duration: 900 });
-    }
-  }, [setPinnedPlaces]);
-
-  /*
-   * Fullscreen puts the list beside the map, always.
-   *
-   * It was a toggle in the list's footer, offering the list below the map
-   * instead. Nobody needs both: the map and the table are read together, and
-   * side by side is what makes that possible on a page this wide. A record has
-   * sixteen columns and a screen is wider than it is tall, so beneath the map
-   * the table showed four of them. The dashboard stacks them regardless,
-   * because there the panel goes under the map and the photo grid, and the
-   * divider is not drawn at all.
-   */
 
   /**
    * How much of the table's own size it's drawn at.
@@ -578,13 +419,7 @@ function OccurrenceViewer({
       tab: "gbif",
     });
   }, [scientificName, category, dashboardTaxonToken, dashboardSpeciesKey, nearbyParam]);
-  const [splitView, setSplitView] = useState(false);
-  const [splitDate, setSplitDate] = useState<string>(assessmentDate?.split("T")[0] || "");
-  const [sharedViewState, setSharedViewState] = useState({ longitude: 0, latitude: 20, zoom: 1.5 });
-  const mapRef = useRef<MapRef>(null);
 
-  /** The part of the world on screen, once the map has moved. */
-  const [viewArea, setViewArea] = useState<MapArea | null>(null);
   const layers = useLayerToggles({ fullscreen });
   const {
     colorByDate,
@@ -639,23 +474,12 @@ function OccurrenceViewer({
     setHoveredObs,
     hoveredFeature,
     setHoveredFeature,
-    hoveredPanel,
     setHoveredPanel,
     setHoverSource,
-    hoverAnchor,
-    setHoverAnchor,
-    pointFileHover,
-    setPointFileHover,
-    groupIndex,
     setGroupIndex,
-    tooltipHeld,
-    tooltipPinned,
-    tooltipPinnedRef,
     pinTooltip,
-    unpinTooltip,
     cancelHoverClear,
     closeTooltip,
-    clearHoverSoon,
   } = hover;
   // Touch-only device detection (no hover tooltips on touch-only devices)
   // Check for coarse pointer (phone/tablet) rather than maxTouchPoints which is true on Mac trackpads
@@ -709,49 +533,31 @@ function OccurrenceViewer({
     filteredOccurrences,
   } = recordFilters;
 
-  // What the map draws and the export writes: everything the filters allow,
-  // less anything struck out by hand. The list still shows all of it, greyed.
-  const includedOccurrences = useMemo(
-    () => filteredOccurrences.filter((o) => !exclusions[o.properties.gbifID]),
-    [filteredOccurrences, exclusions]
-  );
+  const drawn = useDrawnRecords({ filteredOccurrences, exclusions, showExcludedOnMap, occurrences, countedTaxa, setHiddenTaxonGroups, contextOccurrences, hiddenContextGroups, georeferences });
+  const {
+    includedOccurrences,
+    mappedOccurrences,
+    mappedPositionedCount,
+    taxonGroupList,
+    hasContext,
+    showTaxonGroups,
+    shapeByGroup,
+    otherTaxonGroups,
+    toggleTaxonGroups,
+    drawnByGroup,
+    contextShown,
+    contextGroupList,
+    restOfName,
+    contextGeoJson,
+    struckOutCount,
+    excludedIds,
+    georeferencedFilteredCount,
+    visibleGeoreferences,
+    georeferenceCirclesGeoJson,
+  } = drawn;
 
-  /**
-   * What the map draws: the records that survived the filters, kept and struck
-   * out alike. The struck-out ones are greyed rather than removed — a record
-   * you have judged and set aside is a different thing from a record nobody
-   * collected, and the map couldn't tell you which a gap was.
-   */
-  const mappedOccurrences = useMemo(
-    () => (showExcludedOnMap ? filteredOccurrences : includedOccurrences),
-    [showExcludedOnMap, filteredOccurrences, includedOccurrences]
-  );
 
-  /**
-   * How many of the records the map draws are struck out, and how many it
-   * draws at all.
-   *
-   * Both count only the records with a position. The legend is a key to what's
-   * on the map, and a record GBIF published without coordinates isn't on it —
-   * counting those made the legend claim twice as many points as the map had.
-   */
-  const mappedPositionedCount = useMemo(
-    () => mappedOccurrences.filter(hasPosition).length,
-    [mappedOccurrences]
-  );
 
-  /**
-   * The names the loaded records are filed under, each with a shape. Built
-   * from everything loaded, so a name keeps its shape while filters change;
-   * the legend's counts are what the map draws.
-   */
-  const taxonGroupList = useMemo(
-    () => taxonGroups(occurrences.filter(hasPosition).map((o) => o.properties), countedTaxa?.counted ?? []),
-    [occurrences, countedTaxa]
-  );
-  const hasContext = (countedTaxa?.context.length ?? 0) > 0;
-  /** One name and nothing beside it: every dot a circle, and no legend rows. */
-  const showTaxonGroups = taxonGroupList.length > 1 || hasContext;
   /**
    * The legend starts rolled up only where it lists several names, drawn or on
    * offer as context: that legend is tall enough to cover the map. With one
@@ -764,272 +570,44 @@ function OccurrenceViewer({
     if (!loadingOccurrences) setLegendOpen(!showTaxonGroups);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loadingOccurrences]);
-  const shapeByGroup = useMemo(() => new Map(taxonGroupList.map((g) => [g.key, g.shape])), [taxonGroupList]);
-  const otherTaxonGroups = useMemo(() => taxonGroupList.filter((g) => g.other), [taxonGroupList]);
-  /** Show or hide names together: all shown if any were hidden, else all hidden. */
-  const toggleTaxonGroups = useCallback((groups: TaxonGroup[]) => {
-    setHiddenTaxonGroups((prev) => {
-      const next = new Set(prev);
-      const anyShown = groups.some((g) => !prev.has(g.key));
-      for (const g of groups) {
-        if (anyShown) next.add(g.key);
-        else next.delete(g.key);
-      }
-      return next;
-    });
-  }, [setHiddenTaxonGroups]);
-  const drawnByGroup = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const o of mappedOccurrences) {
-      if (!hasPosition(o)) continue;
-      const k = groupKeyOf(o.properties);
-      counts.set(k, (counts.get(k) ?? 0) + 1);
-    }
-    return counts;
-  }, [mappedOccurrences]);
-  /**
-   * The context's records the map can draw: mapped, and not claimed by this
-   * species. Each says why it is there, which the record panel reads to offer
-   * nothing but GBIF for it: these aren't this species' records, so they can't
-   * be excluded, georeferenced or found in the list.
-   */
-  const contextShown = useMemo(() => {
-    const why = new Map((countedTaxa?.context ?? []).map((c) => [c.key, c.why]));
-    const first = countedTaxa?.context[0]?.why ?? "rest";
-    return (contextOccurrences ?? [])
-      .filter((o) => hasPosition(o) && o.properties.coordinateStatus === "mapped" && !isClaimed(o.properties, countedTaxa?.counted ?? []))
-      .map((o) => ({ ...o, properties: { ...o.properties, context: why.get(o.properties.colSpeciesKey ?? "") ?? first } }));
-  }, [contextOccurrences, countedTaxa]);
-  const contextGroupList = useMemo(
-    () => contextGroups(contextShown.map((o) => o.properties), countedTaxa?.context ?? []),
-    [contextShown, countedTaxa]
-  );
-  /** The part-of name's species, for the legend before the context has loaded. */
-  const restOfName = useMemo(
-    () => taxonGroupList.find((g) => g.relation === "part of")?.speciesName ?? null,
-    [taxonGroupList]
-  );
-  const contextGeoJson = useMemo<GeoJSON.FeatureCollection>(() => {
-    const shape = new Map(contextGroupList.map((g) => [g.key, g.shape]));
-    return {
-      type: "FeatureCollection",
-      features: contextShown
-        .filter((o) => !hiddenContextGroups.has(o.properties.colSpeciesKey ?? "?"))
-        .map((o) => ({
-          type: "Feature" as const,
-          properties: { gbifID: o.properties.gbifID, _shape: shape.get(o.properties.colSpeciesKey ?? "?") ?? "circle" },
-          geometry: o.geometry as GeoJSON.Point,
-        })),
-    };
-  }, [contextShown, contextGroupList, hiddenContextGroups]);
-  const struckOutCount = useMemo(
-    () => filteredOccurrences.filter((o) => hasPosition(o) && exclusions[o.properties.gbifID]).length,
-    [filteredOccurrences, exclusions]
-  );
-
-  // Records the filters have removed, for the list's Excluded column.
-  const excludedIds = useMemo(() => {
-    const kept = new Set(filteredOccurrences.map((o) => o.properties.gbifID));
-    return new Set(occurrences.filter((o) => !kept.has(o.properties.gbifID)).map((o) => o.properties.gbifID));
-  }, [occurrences, filteredOccurrences]);
-
-  // The subset the map actually draws — the list shows all of filteredOccurrences,
-  // including any fetched with no coordinates.
-  const georeferencedFilteredCount = useMemo(
-    () => includedOccurrences.filter(hasPosition).length,
-    [includedOccurrences]
-  );
-
-  // Georeferences for records currently passing the filters — what the map
-  // draws and what an export covers. A stored georeference whose record isn't
-  // in the loaded sample stays in storage untouched.
-  const visibleGeoreferences = useMemo(() => {
-    const shown = new Set(includedOccurrences.map((o) => o.properties.gbifID));
-    return Object.values(georeferences).filter((g) => shown.has(g.gbifID));
-  }, [georeferences, includedOccurrences]);
-
-  // The uncertainty radius, drawn to scale on the ground. A georeferenced
-  // locality is an area, not a pinpoint, and showing it as a bare dot would
-  // overstate it exactly the way the radius exists to prevent.
-  const georeferenceCirclesGeoJson = useMemo<GeoJSON.FeatureCollection>(
-    () => ({
-      type: "FeatureCollection",
-      features: visibleGeoreferences.map((g) => ({
-        type: "Feature" as const,
-        properties: { gbifID: g.gbifID },
-        geometry: uncertaintyCircle(
-          g.decimalLatitude,
-          g.decimalLongitude,
-          g.coordinateUncertaintyInMeters
-        ),
-      })),
-    }),
-    [visibleGeoreferences]
-  );
-
-  const handleMarkerHover = useCallback(
-    (gbifID: number) => {
-      const record = occurrences.find((o) => o.properties.gbifID === gbifID);
-      if (!record) return;
-      // The pointer reaches the marker across bare map, and that last mousemove
-      // — no feature under it — has already queued the hover to clear. Without
-      // cancelling it here the tooltip appears and is taken away again a beat
-      // later, which reads as the marker simply not having one.
-      cancelHoverClear();
-      setHoverSource("map");
-      setHoveredFeature(record);
-      setHoveredPanel(null);
-    },
-    [occurrences, cancelHoverClear, setHoverSource, setHoveredFeature, setHoveredPanel]
-  );
 
 
-  // Full date span of what's currently loaded and passing every filter except the
-  // date-range filter itself — shared as the track bounds for both the split-view
-  // before/after slider and the date-range filter slider below, so neither slider's
-  // own bounds shrink as the user drags it.
-  const { sliderMinDate, sliderMaxDate } = useMemo(
-    () => sliderDateBounds(dateFilterableOccurrences, splitDate),
-    [dateFilterableOccurrences, splitDate]
-  );
-
-  // Assessment dates to mark on the date-range timeline — the current assessment
-  // plus every past one (year-only entries fall back to Jan 1 of that year, same
-  // as elsewhere in this file), de-duped by date since previousAssessments may or
-  // may not already include the current assessment depending on the caller.
-  const assessmentMarkers = useMemo(
-    () => buildAssessmentMarkers({ assessmentDate, assessmentYear, category, criteria, previousAssessments }),
-    [assessmentDate, assessmentYear, category, criteria, previousAssessments]
-  );
-
-  // Partition occurrences by exact assessment date — computed regardless of
-  // split view so the Before/After rows of the range coverage table below stay
-  // populated even when the user isn't in split view.
-  const { preAssessmentOccs, postAssessmentOccs } = useMemo(
-    () => splitAtDate(filteredOccurrences, splitDate),
-    [splitDate, filteredOccurrences]
-  );
-
-  /**
-   * The map whose panel a record opens on.
-   *
-   * The map says which when the record was pointed at there. A record reached
-   * from the list or from its marker has no map of its own, so it opens on the
-   * one that draws it: the only map, or in split view the side of the date it
-   * falls on.
-   */
-  const tooltipPanel = useMemo(() => {
-    if (hoveredPanel) return hoveredPanel;
-    if (!splitView) return "main";
-    const id = hoveredFeature?.properties.gbifID;
-    return postAssessmentOccs.some((o) => o.properties.gbifID === id) ? "after" : "before";
-  }, [hoveredPanel, splitView, hoveredFeature, postAssessmentOccs]);
-
-  // In-range/out-of-range breakdown of the currently-filtered GBIF occurrences
-  // against the currently-visible IUCN range polygons — recomputed whenever the
-  // range layer's polygons or the filtered occurrence set change, so it tracks
-  // both the coordinate-cleaning/basis-of-record filters and the range category
-  // toggles automatically. Before/after rows use the same assessment-date split
-  // as split view, but are populated regardless of whether split view is open.
-  const rangeCoverageStats = useMemo(
-    () => rangeCoverage(rangePolygons, filteredOccurrences, splitDate, preAssessmentOccs, postAssessmentOccs),
-    [rangePolygons, filteredOccurrences, splitDate, preAssessmentOccs, postAssessmentOccs]
-  );
-
-  // Date range for color gradient (uses full eventDate for finer granularity)
-  const { minDateNum, maxDateNum, minDateLabel, maxDateLabel } = useMemo(
-    () => dateExtent(filteredOccurrences),
-    [filteredOccurrences]
-  );
-
-  // Filter definitions — plain GBIF basis-of-record terminology (iNaturalist is just
-  // part of "Human observation" here; it gets its own dedicated panel below anyway)
-  const pillDefs = useMemo(() => {
-    if (!breakdown) return [];
-    return [
-      { key: "humanObservation" as const, label: "Human observation (e.g. iNaturalist, eBird)", count: breakdown.humanObservation },
-      { key: "machineObservation" as const, label: "Machine observation (e.g. camera traps)", count: breakdown.machineObservation },
-      { key: "observation" as const, label: "Observation", count: breakdown.observation },
-      { key: "preservedSpecimen" as const, label: "Preserved specimen (e.g. herbaria, museums)", count: breakdown.preservedSpecimen },
-      { key: "fossilSpecimen" as const, label: "Fossil specimen", count: breakdown.fossilSpecimen },
-      { key: "livingSpecimen" as const, label: "Living specimen (e.g. zoos, botanical gardens)", count: breakdown.livingSpecimen },
-      { key: "materialSample" as const, label: "Material sample (e.g. eDNA)", count: breakdown.materialSample },
-      { key: "materialCitation" as const, label: "Material citation (literature records)", count: breakdown.materialCitation },
-      { key: "occurrence" as const, label: "Occurrence", count: breakdown.occurrence },
-    ];
-  }, [breakdown]);
 
 
-  // The records as the circle and shape layers draw them, each carrying its own
-  // colours and sizes. Which record is hovered is deliberately not in here: it
-  // is a paint expression on the layers (hoverAware, below), so pointing at a
-  // record restyles one feature instead of rebuilding and re-uploading them all.
-  const buildStyledFeatureCollection = useCallback(
-    (panelOccurrences: OccurrenceFeature[]): GeoJSON.FeatureCollection =>
-      styleOccurrences(panelOccurrences, {
-        colorByDate,
-        assessmentDate,
-        assessmentYear,
-        exclusions,
-        showTaxonGroups,
-        hiddenTaxonGroups,
-        shapeByGroup,
-      }),
-    [colorByDate, assessmentDate, assessmentYear, exclusions, showTaxonGroups, hiddenTaxonGroups, shapeByGroup]
-  );
 
-  // Built once per list of records and per styling, as the rings below are:
-  // the panel's JSX is a plain function that re-runs on every render, and a
-  // new collection each time is a full re-upload of the source to MapLibre.
-  // Every list that reaches it is a memo's result, so its identity holds until
-  // the filters change; the builder's identity changes with the styling.
-  const styledCache = useRef(
-    new WeakMap<OccurrenceFeature[], { build: typeof buildStyledFeatureCollection; data: GeoJSON.FeatureCollection }>()
-  );
-  const styledCollectionFor = useCallback(
-    (panelOccurrences: OccurrenceFeature[]) => {
-      const cached = styledCache.current.get(panelOccurrences);
-      if (cached && cached.build === buildStyledFeatureCollection) return cached.data;
-      const data = buildStyledFeatureCollection(panelOccurrences);
-      styledCache.current.set(panelOccurrences, { build: buildStyledFeatureCollection, data });
-      return data;
-    },
-    [buildStyledFeatureCollection]
-  );
 
-  /**
-   * The uncertainty rings for a panel's records, built once per set of records.
-   *
-   * Keyed on the array itself rather than recomputed per render: the panel's
-   * JSX is a plain function, so it re-runs on every hover — and unlike the
-   * styled dots, whose radius changes when a record is hovered, the rings don't
-   * depend on any of that. Every array that reaches it is a memo's result
-   * upstream, so identity is stable until the filters actually change, and a
-   * WeakMap lets the old collection go with the old array.
-   */
-  const uncertaintyRingsCache = useRef(
-    new WeakMap<OccurrenceFeature[], GeoJSON.FeatureCollection>()
-  );
-  const uncertaintyRingsFor = useCallback((panelOccurrences: OccurrenceFeature[]) => {
-    const cached = uncertaintyRingsCache.current.get(panelOccurrences);
-    if (cached) return cached;
-    const built = buildUncertaintyRings(panelOccurrences);
-    uncertaintyRingsCache.current.set(panelOccurrences, built);
-    return built;
-  }, []);
 
-  /** How many drawn records got a ring, and the note under the toggle saying so — see uncertaintyNote. */
-  const uncertaintyNoteText = useMemo(
-    () =>
-      showGbif
-        ? uncertaintyNote(
-            uncertaintyCoverage(
-              mappedOccurrences.filter(hasPosition).map((o) => o.properties.coordinateUncertaintyInMeters)
-            )
-          )
-        : "GBIF's records are hidden — tick them back on to see the rings.",
-    [showGbif, mappedOccurrences]
-  );
+  const split = useAssessmentSplit({ dateFilterableOccurrences, splitDate, assessmentDate, assessmentYear, category, criteria, previousAssessments, filteredOccurrences, rangePolygons, breakdown });
+  const {
+    sliderMinDate,
+    sliderMaxDate,
+    assessmentMarkers,
+    preAssessmentOccs,
+    postAssessmentOccs,
+    rangeCoverageStats,
+    pillDefs,
+  } = split;
+
+
+
+
+
+  const style = useRecordStyle({ filteredOccurrences, colorByDate, assessmentDate, assessmentYear, exclusions, showTaxonGroups, hiddenTaxonGroups, shapeByGroup, showGbif, mappedOccurrences });
+  const {
+    minDateNum,
+    maxDateNum,
+    minDateLabel,
+    maxDateLabel,
+    styledCollectionFor,
+    uncertaintyRingsFor,
+    uncertaintyNoteText,
+  } = style;
+
+
+
+
+
+
 
   // FitBounds helper using map ref
   const { fitMapToBbox, fitLoadedMap } = useMapFit({ mapRef, bbox, splitView, fullscreen, nearbyActive, draggingRadiusRef });
@@ -1037,228 +615,14 @@ function OccurrenceViewer({
     const map = mapRef.current?.getMap();
     if (map) setViewArea(shownArea(map));
     fitLoadedMap();
-  }, [fitLoadedMap]);
+  }, [fitLoadedMap, setViewArea]);
 
-  // Map event handlers
-  /**
-   * Opening a point from the imported file.
-   *
-   * Where it matched a record on the map, that record's panel opens — it
-   * carries the import folded into it, and says where the two disagree. Where
-   * it matched nothing, the row gets its own small popup: it has no line in
-   * the table to send you to. Called by the point's own marker, since the
-   * file's points are drawn as diamonds rather than as a map layer.
-   */
-  const openPointFileRow = useCallback(
-    (row: number, lng: number, lat: number, panelId: string) => {
-      const comparison = pointFileComparisonRef.current?.rows.find((r) => r.point.row === row);
-      const merged = comparison?.matched
-        ? occurrencesByGbifIdRef.current.get(comparison.matched.gbifID)
-        : undefined;
-      if (merged) {
-        if (tooltipPinned && hoveredFeature?.properties.gbifID === merged.properties.gbifID) {
-          closeTooltip();
-          return;
-        }
-        setPointFileHover(null);
-        cancelHoverClear();
-        setHoverSource("map");
-        // The imported point is where the panel hangs when the record has no
-        // position of its own, which is the usual case for a matched row: a
-        // coordinate GBIF never published is why the assessor georeferenced it
-        // into the file in the first place.
-        setHoverAnchor({ gbifID: merged.properties.gbifID, lng, lat });
-        setGroupIndex(0);
-        setHoveredFeature(merged);
-        setHoveredPanel(panelId);
-        pinTooltip();
-        return;
-      }
-      if (pointFileHover?.row === row) {
-        closeTooltip();
-        return;
-      }
-      setHoveredFeature(null);
-      setHoveredPanel(null);
-      setPointFileHover({ row, lat, lng, panelId });
-      pinTooltip();
-    },
-    [pointFileHover?.row, setHoveredFeature, setHoveredPanel, setPointFileHover, pinTooltip, tooltipPinned, hoveredFeature?.properties.gbifID, cancelHoverClear, setHoverSource, setHoverAnchor, setGroupIndex, closeTooltip]
-  );
 
-  const handleMapClick = useCallback((e: MapLayerMouseEvent, panelId: string) => {
-    // A marker's own click is not the map's. MapLibre listens on the whole map
-    // container, so a click on an imported point's diamond — or on anything
-    // else drawn as a marker — reaches this handler too, still carrying
-    // whatever GBIF circle happens to lie under it. That made clicking a
-    // diamond sitting on a record open the record's panel and then close it
-    // again in the same click, so nothing appeared to happen.
-    if ((e.originalEvent?.target as HTMLElement | null)?.closest(".maplibregl-marker")) return;
-    // Measuring owns the left click while it's on. Two points, never more —
-    // and a third click doesn't move the far end, it becomes the new near one.
-    // Walking a coastline or a valley is a chain of hops, and pinning the
-    // origin made every hop after the first a measurement from the wrong place.
-    if (measure) {
-      const point: [number, number] = [e.lngLat.lng, e.lngLat.lat];
-      setMeasure(measure.length < 2 ? [...measure, point] : [measure[1], point]);
-      return;
-    }
-    // The ring is interactive so it can be dragged; a click that lands on it is
-    // a click on the map, not on a record.
-    const features = e.features?.filter(
-      (f) => !String(f.layer?.id ?? "").startsWith("nearby-radius-grab-")
-    );
-    // A neighbour's cross, before anything else: it is drawn above the map's
-    // own records, so a click that reaches one is aimed at it rather than at
-    // whatever green circle happens to lie underneath.
-    const crosses = (features ?? []).filter((f) =>
-      String(f.layer?.id ?? "").startsWith(`nearby-points-circle-`)
-    );
-    if (crosses.length > 0) {
-      const group = groupNearbyFeatures(crosses, nearbyPoints);
-      if (group.length > 0) {
-        // Clicking the same stack again closes it, the way a record's own panel
-        // behaves.
-        setNearbyShownGroup((prev) =>
-          prev.length === group.length && prev.every((p, n) => p.gbifID === group[n].gbifID) ? [] : group
-        );
-        setNearbyShownIndex(0);
-        closeTooltip();
-        return;
-      }
-    }
-    if (features && features.length > 0) {
-      const gbifID = Number(features[0].properties?.gbifID);
-      if (gbifID) {
-        // The same point again closes what it opened. A click is the gesture
-        // that opens a record, so it should be the one that puts it away —
-        // the close button is for when the panel has drifted from its point.
-        if (tooltipPinned && hoveredFeature?.properties.gbifID === gbifID) {
-          closeTooltip();
-          return;
-        }
-        const known = occurrencesByGbifIdRef.current.get(gbifID);
-        if (known) {
-          cancelHoverClear();
-          setHoverSource("map");
-          setHoveredFeature(known);
-          setHoveredPanel(panelId);
-          pinTooltip();
-        }
-        return;
-      }
-    }
-    setPointQuery(null);
-    // Everything else a left click on bare ground asks is what the overlays
-    // say about the spot — the protected areas covering it, its habitat class,
-    // its ecoregion, its sampling effort — answered in one callout beside it.
-    overlays.queryAt(e.target, e.lngLat.lng, e.lngLat.lat, panelId);
-  }, [measure, overlays, nearbyPoints, closeTooltip, tooltipPinned, hoveredFeature?.properties.gbifID, cancelHoverClear, setHoverSource, setHoveredFeature, setHoveredPanel, pinTooltip]);
 
-  /**
-   * Ask what a spot is — from a right click, or from a long press.
-   *
-   * Split out from the right-click handler because a phone has no right button:
-   * holding a finger on the map is the gesture that means the same thing, and
-   * both need the identical query rather than a second, thinner one.
-   */
-  const openPointQuery = useCallback((lng: number, lat: number, panelId: string) => {
-    if (measure) return;
-    const query = ++pointQueryId.current;
-    // A second right-click while the first is in flight wins; without the guard
-    // a slow answer would overwrite the panel you're already reading.
-    const isCurrent = () => query === pointQueryId.current;
-    setCopiedPoint(false);
-    setPointQuery({ panelId, lng, lat, elevation: null, elevationLoading: true });
 
-    elevationAt(lng, lat)
-      .then((metres) => {
-        if (!isCurrent()) return;
-        setPointQuery((prev) => (prev ? { ...prev, elevation: metres, elevationLoading: false } : prev));
-      })
-      .catch(() => {
-        if (!isCurrent()) return;
-        setPointQuery((prev) => (prev ? { ...prev, elevation: null, elevationLoading: false } : prev));
-      });
 
-  }, [measure]);
 
-  /**
-   * Right-click asks what this spot is: its coordinates, the ground elevation,
-   * and the way into measuring. What an overlay says of the spot — habitat,
-   * sampling effort, protected areas — answers a left click instead.
-   *
-   * On the right button because that's where a map's "what is this" lives —
-   * Google Maps put it there and everyone learned it — and because the left
-   * click is spoken for: a record opens on GBIF, a protected area names itself.
-   */
-  const handleMapContextMenu = useCallback(
-    (e: MapLayerMouseEvent, panelId: string) => {
-      e.originalEvent?.preventDefault();
-      openPointQuery(e.lngLat.lng, e.lngLat.lat, panelId);
-    },
-    [openPointQuery]
-  );
 
-  /**
-   * A held finger opens the same panel a right click does.
-   *
-   * Cancelled by movement, because a hold that drifts is a pan — MapLibre is
-   * already interpreting it as one, and answering "what is here" about wherever
-   * the finger started would be an answer to a question nobody asked.
-   */
-  const longPress = useRef<{ timer: number; x: number; y: number } | null>(null);
-  const cancelLongPress = useCallback(() => {
-    if (longPress.current) window.clearTimeout(longPress.current.timer);
-    longPress.current = null;
-  }, []);
-  const handleTouchStart = useCallback(
-    (e: MapTouchEvent, panelId: string) => {
-      if (e.points.length !== 1) return cancelLongPress();
-      const { lng, lat } = e.lngLat;
-      const [{ x, y }] = e.points;
-      cancelLongPress();
-      longPress.current = {
-        x,
-        y,
-        timer: window.setTimeout(() => {
-          longPress.current = null;
-          openPointQuery(lng, lat, panelId);
-        }, 550),
-      };
-    },
-    [cancelLongPress, openPointQuery]
-  );
-  const handleTouchMove = useCallback((e: MapTouchEvent) => {
-    const held = longPress.current;
-    if (!held || e.points.length !== 1) return;
-    const [{ x, y }] = e.points;
-    // A few pixels of wobble is a finger resting, not a pan.
-    if (Math.hypot(x - held.x, y - held.y) > 10) {
-      window.clearTimeout(held.timer);
-      longPress.current = null;
-    }
-  }, []);
-
-  const copyPoint = useCallback((lat: number, lng: number) => {
-    navigator.clipboard?.writeText(`${lat.toFixed(5)}, ${lng.toFixed(5)}`).then(
-      () => {
-        setCopiedPoint(true);
-        window.setTimeout(() => setCopiedPoint(false), 1500);
-      },
-      () => setCopiedPoint(false)
-    );
-  }, []);
-
-  // Escape ends measuring, the way it dismisses every other mode here.
-  useEffect(() => {
-    if (!measure) return;
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setMeasure(null);
-    };
-    document.addEventListener("keydown", handler);
-    return () => document.removeEventListener("keydown", handler);
-  }, [measure]);
 
   // Loaded records by gbifID — the map hands back a feature's properties
   // flattened, so a hit is looked up here for the record itself.
@@ -1286,90 +650,22 @@ function OccurrenceViewer({
   const pointFileComparisonRef = useRef<PointFileComparison | null>(null);
   pointFileComparisonRef.current = pointFileComparison;
 
-  const hoveredPointFileRow = useMemo(
-    () =>
-      pointFileHover
-        ? (pointFileComparison?.rows.find((r) => r.point.row === pointFileHover.row) ?? null)
-        : null,
-    [pointFileHover, pointFileComparison]
-  );
 
-  const handleMapMouseMove = useCallback((e: MapLayerMouseEvent, panelId: string) => {
-    if (isTouchDevice) return;
-    // A ring being dragged owns the pointer, off window listeners of its own.
-    if (draggingRadius) return;
-    setHoveringRing(
-      !!e.features?.some((f) => String(f.layer?.id ?? "").startsWith("nearby-radius-grab-"))
-    );
-    // The ring is interactive so it can be dragged, but it is not a record:
-    // everything below is about what is under the pointer to *read*, and a
-    // polygon handed to it as one arrives with coordinates that are not a
-    // position at all.
-    const features = e.features?.filter(
-      (f) => !String(f.layer?.id ?? "").startsWith("nearby-radius-grab-")
-    );
-    // Set from the same hit test that drives the tooltip, so the cursor and
-    // the panel can never disagree about whether there's a record here.
-    setHoveringPoint(!!features && features.length > 0);
-    // A pinned panel is one you asked for. Hovering doesn't take it away and
-    // doesn't swap it for the next record the pointer crosses — it goes when
-    // you close it, or when you click somewhere else, which pins whatever you
-    // clicked on instead.
-    if (tooltipPinnedRef.current) return;
-    if (features && features.length > 0) {
-      const props = features[0].properties;
-      if (props) {
-        // Prefer the record we already hold: the occurrence layer's own
-        // properties arrive flattened (arrays stringified) through MapLibre.
-        const known = occurrencesByGbifId.get(Number(props.gbifID));
-        if (known) {
-          cancelHoverClear();
-          setHoverSource("map");
-              if (known.properties.gbifID !== hoveredFeature?.properties.gbifID) setGroupIndex(0);
-          setHoveredFeature(known);
-          setHoveredPanel(panelId);
-          return;
-        }
-        // Reconstruct the OccurrenceFeature from the queried feature
-        setHoverSource("map");
-        const coords = (features[0].geometry as GeoJSON.Point).coordinates as [number, number];
-        setHoveredFeature({
-          type: "Feature",
-          properties: {
-            gbifID: props.gbifID,
-            species: props.species,
-            eventDate: props.eventDate,
-            country: props.country,
-            countryCode: props.countryCode,
-            basisOfRecord: props.basisOfRecord,
-            datasetKey: props.datasetKey,
-            datasetName: props.datasetName,
-            publishingOrgKey: props.publishingOrgKey,
-            coordinateUncertaintyInMeters: props.coordinateUncertaintyInMeters,
-            year: props.year,
-            month: props.month,
-            institutionCode: props.institutionCode,
-            qualityFlags: typeof props.qualityFlags === "string" ? JSON.parse(props.qualityFlags) : props.qualityFlags,
-          },
-          geometry: { type: "Point", coordinates: coords },
-        });
-        setHoveredPanel(panelId);
-      }
-    } else if (!tooltipHeld) {
-      clearHoverSoon();
-    }
-  }, [isTouchDevice, draggingRadius, tooltipPinnedRef, tooltipHeld, occurrencesByGbifId, setHoverSource, setHoveredFeature, setHoveredPanel, cancelHoverClear, hoveredFeature?.properties.gbifID, setGroupIndex, clearHoverSoon]);
 
-  const handleMapMouseLeave = useCallback(() => {
-    setHoveringPoint(false);
-    // Not the ring's drag: that one is on the window and ends on pointerup,
-    // wherever the pointer happens to be. Ending it here meant a drag past the
-    // map's edge — the ordinary way to ask for a wider circle — let go of the
-    // ring and handed the map back to the fit, which then chased the pointer.
-    if (!draggingRadiusRef.current) setHoveringRing(false);
-    if (tooltipHeld) return;
-    clearHoverSoon();
-  }, [tooltipHeld, clearHoverSoon]);
+  const pointer = useMapPointer({ pointFileComparisonRef, occurrencesByGbifIdRef, isTouchDevice, occurrencesByGbifId, hover, tools, nearby, nearbyMap, overlays });
+  const {
+    panning,
+    setPanning,
+    hoveringPoint,
+    openPointFileRow,
+    handleMapClick,
+    handleMapContextMenu,
+    cancelLongPress,
+    handleTouchStart,
+    handleTouchMove,
+    handleMapMouseMove,
+    handleMapMouseLeave,
+  } = pointer;
 
   const resizeMap = useCallback(() => mapRef.current?.resize(), []);
   const {
@@ -1391,125 +687,28 @@ function OccurrenceViewer({
     handleListEdgeKeyDown,
   } = useListEdgeResize();
 
-  /**
-   * Hovering a row in the record list highlights that record on the map, using
-   * the same hoveredFeature the map's own hover sets — so the link works in
-   * both directions, and the map's tooltip appears for a row you're only
-   * pointing at in the table. Rows GBIF has no coordinates for still set it
-   * (the list highlights), there's simply nothing on the map to grow.
-   */
-  const handleHoverRow = useCallback(
-    (feature: OccurrenceFeature | null) => {
-      // A panel you opened is yours until you close it. Hovering the list used
-      // to unpin it, so picking a row and then moving towards the panel it
-      // opened took the panel away before you got there.
-      if (tooltipPinnedRef.current) return;
-      if (!feature) {
-        clearHoverSoon();
-        return;
-      }
-      cancelHoverClear();
-      unpinTooltip();
-      setGroupIndex(0);
-      setHoverSource("list");
-      setHoveredFeature(feature);
-      setHoveredPanel(null);
-    },
-    [tooltipPinnedRef, cancelHoverClear, unpinTooltip, setGroupIndex, setHoverSource, setHoveredFeature, setHoveredPanel, clearHoverSoon]
-  );
 
-  // Handle view state change for split view sync
-  const handleMoveForSync = useCallback((e: ViewStateChangeEvent) => {
-    setSharedViewState({
-      longitude: e.viewState.longitude,
-      latitude: e.viewState.latitude,
-      zoom: e.viewState.zoom,
-    });
-  }, []);
 
-  // What split view's maps show, once they have settled on the shared view.
-  useEffect(() => {
-    if (!splitView) return;
-    const timer = window.setTimeout(() => {
-      const map = mapRef.current?.getMap();
-      if (map) setViewArea(shownArea(map));
-    }, 150);
-    return () => window.clearTimeout(timer);
-  }, [splitView, sharedViewState]);
 
   const metrics = useRangeMetrics({ includedOccurrences, georeferences, showGbif, drawMyGeoreferences, drawPointFile, pointFile });
   const {
   } = metrics;
 
-  // Where a hovered record sits on the map: the assessor's own coordinates
-  // when they've supplied any, otherwise GBIF's. Null for a record with
-  // neither, which is the one case with nothing to point at.
-  const hoveredPosition = useMemo<[number, number] | null>(() => {
-    if (!hoveredFeature) return null;
-    const mine = georeferences[hoveredFeature.properties.gbifID];
-    if (mine) return [mine.decimalLongitude, mine.decimalLatitude];
-    if (hoveredFeature.geometry?.coordinates) return hoveredFeature.geometry.coordinates;
-    return hoverAnchor && hoverAnchor.gbifID === hoveredFeature.properties.gbifID
-      ? [hoverAnchor.lng, hoverAnchor.lat]
-      : null;
-  }, [hoveredFeature, georeferences, hoverAnchor]);
 
-  /**
-   * Records sharing a position, keyed by rounded coordinates.
-   *
-   * Duplicate sheets from one collection, or a series collected at one camp,
-   * land on the same pixel and hide each other. Grouping them lets the tooltip
-   * page through what's actually under the cursor instead of showing whichever
-   * one happened to be on top.
-   */
-  const coLocatedByPosition = useMemo(
-    () => groupByPosition(includedOccurrences, georeferences),
-    [includedOccurrences, georeferences]
-  );
 
-  const hoveredGroup = useMemo(() => {
-    if (!hoveredFeature || !hoveredPosition) return [];
-    const key = positionKey(hoveredPosition);
-    return coLocatedByPosition.get(key) ?? [hoveredFeature];
-  }, [hoveredFeature, hoveredPosition, coLocatedByPosition]);
 
-  /**
-   * Institution names from GrSciColl, for the records whose panel has been
-   * opened. Looked up one at a time, when a panel asks for one.
-   */
-  const [institutionNames, setInstitutionNames] = useState<Record<string, string>>({});
-  const shownRecord = hoveredGroup[Math.min(groupIndex, hoveredGroup.length - 1)] ?? hoveredFeature;
-  const shownInstitutionKey = shownRecord?.properties.institutionKey;
-  useEffect(() => {
-    if (!shownInstitutionKey || knownInstitutionName(shownInstitutionKey) !== undefined) return;
-    let live = true;
-    fetchInstitutionName(shownInstitutionKey).then((name) => {
-      // Stored by key rather than by record: one herbarium holds many of a
-      // species' sheets, and the panel for each of them wants the same name.
-      if (live && name) setInstitutionNames((prev) => ({ ...prev, [shownInstitutionKey]: name }));
-    });
-    return () => {
-      live = false;
-    };
-  }, [shownInstitutionKey]);
 
-  /**
-   * Escape closes an open panel; nothing else does but its own close button.
-   *
-   * Clicking off it used to close it too, which made every click on the map —
-   * to measure, to ask what a protected area is, to reach the record you were
-   * comparing this one against — take the panel away with it. Reading a record
-   * and using the map are the same activity, so the panel stays until it's
-   * dismissed, or until another record replaces it.
-   */
-  useEffect(() => {
-    if (!tooltipPinned) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") closeTooltip();
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [tooltipPinned, closeTooltip]);
+  const shown = useHoveredRecord({ occurrences, splitView, postAssessmentOccs, pointFileComparison, georeferences, includedOccurrences, hover });
+  const {
+    handleMarkerHover,
+    tooltipPanel,
+    hoveredPointFileRow,
+    handleHoverRow,
+    hoveredPosition,
+    coLocatedByPosition,
+    hoveredGroup,
+    institutionNames,
+  } = shown;
 
   // Reusable map panel renderer (used once in normal mode, twice in split view)
   const renderMapPanel = (
@@ -1998,38 +1197,28 @@ function OccurrenceViewer({
     );
   };
 
-  // Georeferenced records — the ones GBIF has coordinates for, whether or not
-  // it flags them. Counted apart from `occurrences.length`, which can also hold
-  // records fetched with no coordinates at all and would otherwise make a
-  // partial sample look complete.
-  const georeferencedLoadedCount = useMemo(
-    () => occurrences.filter(hasPosition).length,
-    [occurrences]
-  );
-  const missingLoadedCount = useMemo(
-    () => occurrences.filter((o) => o.properties.coordinateStatus === "missing").length,
-    [occurrences]
-  );
-  /** Records with no coordinates still to fetch. Named in the list's footer
-   *  only when there are some — "all N loaded" is a fact with nothing to do
-   *  about it, and they are in the table either way. */
-  const missingToLoad = Math.max(0, (recordSetTotals?.missing ?? 0) - missingLoadedCount);
-  const georeferencedTotal = recordSetTotals
-    ? recordSetTotals.mapped + recordSetTotals.issue
-    : totalOccurrences;
 
-  // Once every GBIF record for this species is loaded (no more to page in), the
-  // basis-of-record dropdown's "total" and "loaded" columns are always identical —
-  // collapse them into one column rather than showing the same number twice.
-  const isFullSample = georeferencedTotal == null || georeferencedTotal <= georeferencedLoadedCount;
 
-  /**
-   * Load the records in the part of the map on screen; zoomed right out, that
-   * is all of them. Says so instead once the area, or one around it, has no more.
-   */
-  const viewLoaded = loadedArea != null && (viewArea == null || areaWithin(viewArea, loadedArea.area));
+
+
+
+
+  const counts = useRecordCounts({ occurrences, recordSetTotals, totalOccurrences, loadedArea, viewArea, dateRangeFrom, dateRangeTo, splitView, taxonKeys, checkedTypes, countryCode, loadingOccurrences, occurrencesError });
+  const {
+    georeferencedLoadedCount,
+    missingLoadedCount,
+    missingToLoad,
+    georeferencedTotal,
+    isFullSample,
+    viewLoaded,
+    tileDates,
+    allRecordsTiles,
+    nothingToMap,
+  } = counts;
+
+  /** In the counts row: the way to load the records in the part of the map on screen, or word that they all are. */
   const loadInView = viewLoaded ? (
-    <span>{loadedArea.total > 0 ? "All records in view are loaded." : "GBIF has no records in view."}</span>
+    <span>{(loadedArea?.total ?? 0) > 0 ? "All records in view are loaded." : "GBIF has no records in view."}</span>
   ) : (
     <button
       onClick={() => {
@@ -2043,32 +1232,6 @@ function OccurrenceViewer({
       {loadingArea ? "Loading…" : "Load more in view"}
     </button>
   );
-
-  /** The date filter once its slider rests: every step of a drag would be a new set of tiles to ask GBIF for. */
-  const [tileDates, setTileDates] = useState({ from: dateRangeFrom, to: dateRangeTo });
-  useEffect(() => {
-    const timer = window.setTimeout(() => setTileDates({ from: dateRangeFrom, to: dateRangeTo }), 400);
-    return () => window.clearTimeout(timer);
-  }, [dateRangeFrom, dateRangeTo]);
-
-  const unflaggedLoadedCount = useMemo(() => occurrences.filter(isMapped).length, [occurrences]);
-  const allUnflaggedLoaded = isFullSample || (recordSetTotals != null && unflaggedLoadedCount >= recordSetTotals.mapped);
-
-  /**
-   * All the records, behind the sample: only while some that they show aren't
-   * loaded (they leave out the ones GBIF flags), and not in split view, whose two maps divide the records by a date these dots
-   * don't carry.
-   */
-  const allRecordsTiles = useMemo(
-    () => (splitView || allUnflaggedLoaded ? null : gbifRecordTiles(taxonKeys, checkedTypes, { country: countryCode, dates: tileDates })),
-    [allUnflaggedLoaded, splitView, taxonKeys, checkedTypes, countryCode, tileDates]
-  );
-
-  // GBIF holds no record of the species with coordinates: an empty world map
-  // reads as a map that failed, so a line says so in its place, and the
-  // record list (where the records without coordinates are) follows. The map
-  // comes back when it is asked for, or has something else to draw.
-  const nothingToMap = !loadingOccurrences && !occurrencesError && !splitView && totalOccurrences != null && georeferencedTotal === 0;
 
   // What's in the Overlays dropdown, for its "N of M" badge. Context layers
   // only now: the species' own records have their own panel on the map, and
@@ -2106,75 +1269,7 @@ function OccurrenceViewer({
     [pointFileByGbifId, institutionNames, assessorDates, assessorNotes, scientificName]
   );
 
-  /**
-   * The record lists under the map, and what each holds.
-   *
-   * Counted records, the ones set aside, and — when there is one — the
-   * imported file. Three lists because they are three different judgements
-   * about a record, not three filters on one table.
-   */
-  const countedOccurrences = useMemo(
-    () => occurrences.filter((o) => !exclusions[o.properties.gbifID]),
-    [occurrences, exclusions]
-  );
-  const excludedOccurrences = useMemo(
-    () => occurrences.filter((o) => exclusions[o.properties.gbifID]),
-    [occurrences, exclusions]
-  );
-  const listTabs = useMemo(() => {
-    const tabs: { key: string; label: string; count: number; title: string; dot?: string }[] = [
-      {
-        key: "gbif",
-        label: "GBIF records",
-        count: countedOccurrences.length,
-        title: "The records being counted",
-      },
-    ];
-    if (excludedOccurrences.length > 0) {
-      tabs.push({
-        key: "excluded",
-        label: "Excluded GBIF records",
-        count: excludedOccurrences.length,
-        title: "Records you've set aside, with the reason you gave — and a way to put them back",
-      });
-    }
-    if (pointFile && pointFileComparison) {
-      tabs.push({
-        key: "file",
-        label: "Imported records",
-        count: pointFile.points.length,
-        title: `The rows of ${pointFile.fileName}, as imported`,
-        dot: POINT_FILE_COLOR,
-      });
-    }
-    // The questions asked of the map go last, after the tables that are always
-    // there. They come and go as searches are opened and closed, and in the
-    // middle of the strip every new one shifted Excluded and Imported along
-    // under the pointer.
-    //
-    // Each is named for where it was asked, with as many decimals as it takes
-    // to tell them apart — two for points a kilometre or more apart, more for
-    // questions asked of the same hillside, since a pair of tabs both reading
-    // "Nearby 18.50, 84.00" is exactly the ambiguity coordinates are here to
-    // remove.
-    const places = (dp: number) => nearbySearches.map((s) => `${s.lat.toFixed(dp)}, ${s.lng.toFixed(dp)}`);
-    const dp = [2, 4].find((d) => new Set(places(d)).size === nearbySearches.length) ?? 4;
-    for (const search of nearbySearches) {
-      tabs.push({
-        key: `nearby:${search.id}`,
-        label: `Nearby ${search.lat.toFixed(dp)}, ${search.lng.toFixed(dp)}`,
-        count: 0,
-        title: `Threatened species within ${search.radiusKm} km of ${search.lat.toFixed(4)}, ${search.lng.toFixed(4)}`,
-      });
-    }
-    return tabs;
-  }, [countedOccurrences, excludedOccurrences, pointFile, pointFileComparison, nearbySearches]);
 
-  // A tab that empties — the last excluded record put back, the file removed —
-  // takes its list with it, so the reader is left on the one that's still there.
-  useEffect(() => {
-    if (!listTabs.some((t) => t.key === listTab)) setListTab("gbif");
-  }, [listTabs, listTab]);
 
   useEffect(() => {
     setConfirmPutAllBack(false);
@@ -2245,23 +1340,14 @@ function OccurrenceViewer({
 
   /** Whether the "put all back" dialog is up. */
   const [confirmPutAllBack, setConfirmPutAllBack] = useState(false);
-  /**
-   * A record the table should scroll to and pick out.
-   *
-   * Cleared before it's set so that asking twice takes you back to it: the
-   * table only scrolls when the id it's given changes.
-   */
-  const [focusRecord, setFocusRecord] = useState<number | null>(null);
-  const showRecordInTable = useCallback(
-    (gbifID: number) => {
-      // On whichever list holds it. A record you've set aside is in the other
-      // tab, and sending the table to a row that isn't in it does nothing.
-      setListTab(exclusions[gbifID] ? "excluded" : "gbif");
-      setFocusRecord(null);
-      window.setTimeout(() => setFocusRecord(gbifID), 0);
-    },
-    [exclusions]
-  );
+  const tabs = useListTabs({ occurrences, exclusions, pointFile, pointFileComparison, nearbySearches, listTab, setListTab });
+  const {
+    countedOccurrences,
+    excludedOccurrences,
+    listTabs,
+    focusRecord,
+    showRecordInTable,
+  } = tabs;
 
   /** Clicking a row shows that record on the map, if it has anywhere to be. */
   const showRecordOnMap = useCallback(
