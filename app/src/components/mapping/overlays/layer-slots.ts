@@ -43,6 +43,8 @@ export const MAP_LAYER_SLOTS = [
    * sharing "records" would have put the rings over the dots they belong to.
    */
   "uncertainty",
+  /** Every GBIF record as small dots, a cell's worth each, under the sampled ones' dots. */
+  "all-records",
   /** The species' own GBIF records. */
   "records",
   /** A picked neighbour's records, above this species' own. */

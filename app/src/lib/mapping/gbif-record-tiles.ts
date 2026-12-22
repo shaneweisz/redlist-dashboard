@@ -1,0 +1,45 @@
+/**
+ * All of a species' mapped GBIF records, as map tiles: a count for each small cell of
+ * the map, made by GBIF. Behind the sample's dots they show the range the sample misses
+ * (the cheetah's newest 300 records reach 8 of its 29 countries, and not Iran).
+ *
+ * GBIF's `adhoc` tiles rather than its faster `density` ones: these take
+ * several taxonKeys and any search filter, so they cover every name the species
+ * counts and follow the date filter. Fetched by the browser straight from GBIF,
+ * which allows it and has them cached for 20 minutes.
+ *
+ * Each cell comes as the centre of its records (`GEO_CENTROID`), to draw at a
+ * size of our choosing. The default is the box around them, which for a lone
+ * locality is too small to see. Squares of a set size (`bin=square`) don't line
+ * up with GBIF's cells, which leaves false gaps in stripes, and a tile with no
+ * records in it answers 400 rather than "empty".
+ *
+ * https://techdocs.gbif.org/en/openapi/v2/maps
+ */
+import { GBIF_CHECKLIST_KEY } from "@/lib/gbif";
+import { BASIS_OF_RECORD, type RecordTypeKey } from "./record-filter";
+
+/** The one layer inside each tile. */
+export const GBIF_TILE_LAYER = "occurrence";
+
+/** The tile URL template for these taxa, record types and dates, or null where there is nothing to ask for. */
+export function gbifRecordTiles(
+  taxonKeys: readonly string[],
+  checkedTypes: Record<RecordTypeKey, boolean>,
+  { country, dates }: { country?: string | null; dates?: { from: string | null; to: string | null } } = {},
+): string | null {
+  const bases = BASIS_OF_RECORD.filter((b) => checkedTypes[b.key]).map((b) => b.gbif);
+  if (taxonKeys.length === 0 || bases.length === 0) return null;
+  const params = new URLSearchParams({
+    srs: "EPSG:3857",
+    checklistKey: GBIF_CHECKLIST_KEY,
+    hasCoordinate: "true",
+    hasGeospatialIssue: "false",
+    mode: "GEO_CENTROID",
+  });
+  for (const key of taxonKeys) params.append("taxonKey", key);
+  if (bases.length < BASIS_OF_RECORD.length) for (const b of bases) params.append("basisOfRecord", b);
+  if (country) params.set("country", country.toUpperCase());
+  if (dates?.from || dates?.to) params.set("eventDate", `${dates.from ?? "*"},${dates.to ?? "*"}`);
+  return `https://api.gbif.org/v2/map/occurrence/adhoc/{z}/{x}/{y}.mvt?${params}`;
+}

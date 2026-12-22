@@ -19,6 +19,11 @@ describe("/api/occurrences parameters", () => {
     expect(occurrenceTaxa).not.toHaveBeenCalled();
   });
 
+  it("answers 400 for an area that is not one, rather than the whole species", async () => {
+    expect(await status("speciesKey=3Y3C6&area=1,2,3")).toBe(400);
+    expect(await status("speciesKey=3Y3C6&area=")).toBe(400);
+  });
+
   it("answers 400 for a species key that is not one", async () => {
     expect(await status("limit=10")).toBe(400);
     expect(await status("speciesKey=a%20b")).toBe(400);

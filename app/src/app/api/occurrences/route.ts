@@ -5,6 +5,7 @@ import { liveGbifKeys, setKeys } from "@/lib/gbif-live-keys";
 import { occurrenceTaxa } from "@/lib/data/occurrence-taxa";
 import { getQualityFlags } from "@/lib/mapping/coordinate-cleaning";
 import { GBIF_CHECKLIST_KEY, GBIF_COORDINATE_NOTES, GBIF_GEOSPATIAL_ISSUES } from "@/lib/gbif";
+import { parseMapArea, setAreaParams } from "@/lib/mapping/map-area";
 import { BASIS_OF_RECORD } from "@/lib/mapping/record-filter";
 import { apiError, parseIntParam } from "@/lib/api-response";
 import type { CoordinateStatus, OccurrenceFeature, OccurrencesResponse } from "@/lib/mapping/occurrence-types";
@@ -519,6 +520,10 @@ export async function GET(request: NextRequest) {
   const askedLimit = parseIntParam(searchParams.get("limit"), { def: 500, min: 1 });
   const limit = Math.min(askedLimit ?? 0, MAX_LIMIT);
   const maxUncertainty = searchParams.get("maxUncertainty");
+  // "Load more in view": only the records in this part of the map, as
+  // west,south,east,north. Its totals are the area's, not the species'.
+  const areaParam = searchParams.get("area");
+  const area = areaParam == null ? null : parseMapArea(areaParam);
   // Optional: fetch more records of just one basis-of-record category (e.g. "load
   // more Preserved specimen records" from the Basis of Record dropdown), starting
   // after the given offset within that category's own GBIF result set.
@@ -529,7 +534,6 @@ export async function GET(request: NextRequest) {
   // carry. Both are candidates for manual georeferencing, so they're fetchable.
   // Skipped for the per-basis-of-record top-up, which is only ever topping up
   // the mapped set the map is drawing.
-  const includeMissing = searchParams.get("includeMissing") === "true" && !basisOfRecord;
   const includeIssues = searchParams.get("includeIssues") === "true" && !basisOfRecord;
   // "Load more records without coordinates": pages that set alone, from its own
   // offset, so it can't disturb where the mapped set has got to.
@@ -566,6 +570,10 @@ export async function GET(request: NextRequest) {
     );
   }
 
+  if (areaParam != null && !area) {
+    return NextResponse.json({ error: "area must be west,south,east,north in degrees" }, { status: 400 });
+  }
+
   // An hour, unless something behind the answer failed and left it short of
   // records or totals: that one is kept only for the five minutes a retry waits.
   let fellBack = false;
@@ -592,6 +600,8 @@ export async function GET(request: NextRequest) {
     if (country) {
       baseParams.set("country", country.toUpperCase());
     }
+
+    if (area) setAreaParams(baseParams, area);
 
     if (maxUncertainty) {
       baseParams.set("coordinateUncertaintyInMeters", `*,${maxUncertainty}`);
@@ -628,22 +638,21 @@ export async function GET(request: NextRequest) {
     // the first, only the list can show the second — and a species with
     // thousands of mapped records would otherwise crowd the handful of
     // unlocalised ones out of the sample entirely, or the reverse.
-    const [georeferenced, missing] = await Promise.all([
+    const [georeferenced, missing, missingCount] = await Promise.all([
       onlyMissing
         // Paging the unmapped set alone. Its caller reads the features and none
         // of the totals, so the counts aren't worth two more requests here.
         ? Promise.resolve({ results: [] as GbifRecord[], mappedTotal: 0, issueTotal: 0 })
         : fetchGeoreferenced(baseParams, limit, offset, includeIssues),
-      includeMissing || onlyMissing
+      onlyMissing
         ? fetchPaginated(bucketParams(baseParams, "missing"), limit, offset)
         : Promise.resolve(null),
+      // Counted when it isn't fetched, so the UI knows how many there are.
+      // Records without coordinates are in no area.
+      onlyMissing || area ? 0 : countBucket(baseParams, "missing"),
     ]);
 
-    // Count for the set that wasn't fetched, so the UI can offer it by name
-    // ("Include 30 records without coordinates") before anyone opts in.
-    const missingTotal = missing
-      ? missing.totalCount
-      : await countBucket(baseParams, "missing");
+    const missingTotal = missing ? missing.totalCount : missingCount;
 
     const features = toFeatures([...georeferenced.results, ...(missing?.results ?? [])]);
 
@@ -651,7 +660,7 @@ export async function GET(request: NextRequest) {
     // union says little about a taxon with a few hundred records among millions.
     // Asked only with the first page, and only when there is more than one.
     const taxonTotals: Record<string, number> = {};
-    if (!context && offset === 0 && !onlyMissing && taxa.counted.length > 1) {
+    if (!context && !area && offset === 0 && !onlyMissing && taxa.counted.length > 1) {
       await Promise.all(taxa.counted.map(async (t) => {
         const own = new URLSearchParams(baseParams);
         setKeys(own, "taxonKey", await liveGbifKeys(t.key, undefined, onFallback));
@@ -696,6 +705,7 @@ export async function GET(request: NextRequest) {
         bbox: positionedCount > 0 ? [minLon, minLat, maxLon, maxLat] : null,
         // What was asked for: the taxa the count claims, and the context.
         taxa,
+        taxonKeys: liveKeys,
         taxonTotals,
       },
     } satisfies OccurrencesResponse, { headers: headers() });

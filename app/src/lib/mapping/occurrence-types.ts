@@ -7,6 +7,7 @@
  * coordinate-cleaning reference data, since the browser loads this module.
  */
 
+import type { MapArea } from "./map-area";
 import type { ContextTaxon, CountedTaxon } from "./occurrence-taxa-groups";
 
 /**
@@ -118,6 +119,8 @@ export interface OccurrencesResponse {
     /** Of the mapped records in this answer: [minLon, minLat, maxLon, maxLat]. */
     bbox?: [number, number, number, number] | null;
     taxa?: OccurrenceTaxa | null;
+    /** The ids GBIF was asked with, for the map to ask its tiles with the same (gbif-record-tiles.ts). */
+    taxonKeys?: string[];
     /** Each counted taxon's own mapped total; -1 where GBIF did not answer. */
     taxonTotals?: Record<string, number>;
   };
@@ -130,10 +133,10 @@ export interface OccurrenceQuery {
   offset?: number;
   /** ISO 3166-1 alpha-2, to keep to one country's records. */
   country?: string | null;
+  /** Only the records in this part of the map. */
+  area?: MapArea;
   /** One GBIF basisOfRecord value, to page a single kind of evidence. */
   basisOfRecord?: string;
-  /** With the mapped records: the ones GBIF has no coordinates for. */
-  includeMissing?: boolean;
   /** With the mapped records: the ones GBIF flags a geospatial issue on. */
   includeIssues?: boolean;
   /** The unmapped set alone, paged from its own offset. */
@@ -153,7 +156,7 @@ export function occurrenceParams(query: OccurrenceQuery): URLSearchParams {
   if (query.offset != null) params.set("offset", String(query.offset));
   if (query.onlyMissing) params.set("onlyMissing", "true");
   if (query.country) params.set("country", query.country);
-  if (query.includeMissing) params.set("includeMissing", "true");
+  if (query.area) params.set("area", query.area.join(","));
   if (query.includeIssues) params.set("includeIssues", "true");
   return params;
 }
@@ -162,8 +165,8 @@ export function occurrenceParams(query: OccurrenceQuery): URLSearchParams {
  * One request to /api/occurrences. Rejects on an error status: the route's
  * error body is JSON too, and read as an answer it is "no records".
  */
-export async function fetchOccurrences(query: OccurrenceQuery, signal?: AbortSignal): Promise<OccurrencesResponse> {
-  const res = await fetch(`/api/occurrences?${occurrenceParams(query)}`, { signal });
+export async function fetchOccurrences(query: OccurrenceQuery, signal?: AbortSignal, priority?: RequestPriority): Promise<OccurrencesResponse> {
+  const res = await fetch(`/api/occurrences?${occurrenceParams(query)}`, { signal, priority });
   if (!res.ok) throw new Error(`occurrences HTTP ${res.status}`);
   return res.json();
 }

@@ -67,8 +67,8 @@ describe("/api/occurrences order", () => {
 
   it("asks for the first sample in one round of requests", async () => {
     records = [...make(500, 1, "PRESERVED_SPECIMEN"), ...make(10, 1000, "HUMAN_OBSERVATION")];
-    await page("limit=300&includeMissing=true");
-    // Human, others, flagged count, missing: no follow-up for the 290 left over.
+    await page("limit=300");
+    // Human, others, flagged count, missing count: no follow-up for the 290 left over.
     expect(searches()).toHaveLength(4);
   });
 
@@ -85,5 +85,16 @@ describe("/api/occurrences caching", () => {
     expect((await page("limit=300")).cache).toContain("s-maxage=3600");
     vi.mocked(liveGbifKeys).mockImplementationOnce(async (k, _release, onFallback) => { onFallback?.(); return [k]; });
     expect((await page("limit=300")).cache).toContain("s-maxage=300,");
+  });
+});
+
+describe("/api/occurrences in an area", () => {
+  it("asks every query for the area, and not for records without coordinates", async () => {
+    records = make(5, 1000, "HUMAN_OBSERVATION");
+    const { ids, totals } = await page("limit=300&area=44,25,63,40");
+    expect(ids).toHaveLength(5);
+    expect(totals).toEqual({ mapped: 5, issue: 0, missing: 0 });
+    expect(searches().every((q) => q.get("decimalLongitude") === "44,63" && q.get("decimalLatitude") === "25,40")).toBe(true);
+    expect(searches().some((q) => q.get("hasCoordinate") === "false")).toBe(false);
   });
 });

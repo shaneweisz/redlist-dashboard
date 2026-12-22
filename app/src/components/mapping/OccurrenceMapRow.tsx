@@ -20,7 +20,9 @@ import {
   uncertaintyNote,
 } from "@/lib/mapping/occurrence-style";
 import {
+  BASIS_OF_RECORD,
   formatBasis,
+  isMapped,
   isOutsideNativeRange,
   isVascularPlantTaxonGroup,
 } from "@/lib/mapping/record-filter";
@@ -94,7 +96,6 @@ import { useRecordFilters } from "@/hooks/mapping/useRecordFilters";
 import { nearbyLayerKey, useNearbySearches } from "@/hooks/mapping/useNearbySearches";
 import {
   BASIS_OF_RECORD_LOAD_MORE_BATCH,
-  OVERALL_LOAD_MORE_BATCH,
   SAMPLE_SIZE,
   useOccurrenceData,
 } from "@/hooks/mapping/useOccurrenceData";
@@ -104,6 +105,9 @@ import MapOverlayMenu from "./overlays/MapOverlayMenu";
 import MapOverlayLegend from "./overlays/MapOverlayLegend";
 import SourceCitation from "./overlays/SourceCitation";
 import { slotId } from "./overlays/layer-slots";
+import AllRecordsLayer, { ALL_RECORDS_COLOR, allRecordsSourceId } from "./AllRecordsLayer";
+import { gbifRecordTiles } from "@/lib/mapping/gbif-record-tiles";
+import { areaWithin, shownArea, type MapArea } from "@/lib/mapping/map-area";
 import {
   b1Threshold,
   b2Threshold,
@@ -423,10 +427,11 @@ export default function OccurrenceMapRow({
   const [wcvpName, setWcvpName] = useState<string | null>(null);
   const [loadingWcvpRange, setLoadingWcvpRange] = useState(false);
   const [colorByDate, setColorByDate] = useState(true);
-  // Hybrid by default, as on every other map: imagery answers what is on the
-  // ground where a record sits, and its labels layer carries the coastlines,
-  // borders and place names that say where the records are across a range.
-  const [basemap, setBasemap] = useState<BasemapKey>("hybrid");
+  // The street map by default, though the other maps open on Hybrid: this one
+  // opens on a species' whole range, in hundreds of small dots, which imagery's
+  // own colours compete with. Zoomed in, it names parks and reserves. What is
+  // on the ground at one record is Hybrid's to answer, from the picker.
+  const [basemap, setBasemap] = useState<BasemapKey>("streets");
   /**
    * The context overlays — protected areas, tree cover loss and its drivers,
    * habitat, ecoregions, sampling effort — shared with /mapping, which draws the
@@ -845,6 +850,12 @@ export default function OccurrenceMapRow({
 
   // GBIF points toggle (on by default)
   const [showGbif, setShowGbif] = useState(true);
+  /** The part of the world on screen, once the map has moved. */
+  const [viewArea, setViewArea] = useState<MapArea | null>(null);
+  /** Every GBIF record as small dots, a cell's worth each, behind the sample. */
+  const [showAllRecords, setShowAllRecords] = useState(true);
+  /** The tile URL that failed to load, so its legend row says so instead of an empty map saying "none here". */
+  const [allRecordsFailed, setAllRecordsFailed] = useState<string | null>(null);
   /** Name groups switched off in the legend: the map only, like a neighbour's layer. */
   const [hiddenTaxonGroups, setHiddenTaxonGroups] = useState<Set<string>>(() => new Set());
   /**
@@ -1107,17 +1118,20 @@ export default function OccurrenceMapRow({
   const {
     occurrences,
     loadingOccurrences,
+    loadingMissing,
     occurrencesError,
     retryOccurrences,
     totalOccurrences,
     recordSetTotals,
     bbox,
     countedTaxa,
+    taxonKeys,
     taxonTotals,
     contextOccurrences,
     contextTotal,
-    loadMoreOverall,
-    loadingMoreOverall,
+    loadMoreInArea,
+    loadingArea,
+    loadedArea,
     loadMoreForCategory,
     loadingMoreCategory,
     loadMoreMissing,
@@ -2017,6 +2031,8 @@ export default function OccurrenceMapRow({
    * instance, and the species' records end up as specks somewhere off-centre.
    */
   const handleMapLoad = useCallback(() => {
+    const map = mapRef.current?.getMap();
+    if (map) setViewArea(shownArea(map));
     const target = pendingBboxRef.current ?? bbox;
     if (!target) return;
     if (fitMapToBbox(target)) {
@@ -2574,6 +2590,16 @@ export default function OccurrenceMapRow({
     });
   }, []);
 
+  // What split view's maps show, once they have settled on the shared view.
+  useEffect(() => {
+    if (!splitView) return;
+    const timer = window.setTimeout(() => {
+      const map = mapRef.current?.getMap();
+      if (map) setViewArea(shownArea(map));
+    }, 150);
+    return () => window.clearTimeout(timer);
+  }, [splitView, sharedViewState]);
+
   /**
    * The points EOO and AOO are measured over: whichever record layers are
    * switched on.
@@ -2797,7 +2823,13 @@ export default function OccurrenceMapRow({
           onMove: handleMoveForSync,
         }
       : {
-          initialViewState: { longitude: 0, latitude: 20, zoom: 1.5 },
+          // Opened on the records, as fitMapToBbox would frame them: opened on
+          // the world and moved, the map fetched tiles for every zoom between.
+          initialViewState: !bbox
+            ? { longitude: 0, latitude: 20, zoom: 1.5 }
+            : bbox[0] === bbox[2] && bbox[1] === bbox[3]
+              ? { longitude: bbox[0], latitude: bbox[1], zoom: 10 }
+              : { bounds: bbox, fitBoundsOptions: { padding: 40, maxZoom: 14 } },
         };
 
     if (mapHidden) {
@@ -2837,33 +2869,30 @@ export default function OccurrenceMapRow({
             made the line read as two facts about two things. */}
         {!loadingOccurrences && !splitView && totalOccurrences != null &&
           (countsOpen ? (
-          <div className="shrink-0 flex flex-wrap items-center gap-x-3 gap-y-0.5 px-2 py-1 border-b border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800/60 text-[11px]">
-            <div className="text-emerald-700 dark:text-emerald-400">
+          <div className="shrink-0 flex items-center gap-x-3 px-2 py-1 border-b border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800/60 text-[11px]">
+            <div className="min-w-0 text-emerald-700 dark:text-emerald-400">
               {isFullSample ? (
                 <>All <strong>{(georeferencedTotal ?? 0).toLocaleString()}</strong> GBIF records with coordinates loaded.</>
               ) : (
-                <>Loaded <strong>{georeferencedLoadedCount.toLocaleString()}</strong> of <strong>{(georeferencedTotal ?? 0).toLocaleString()}</strong> GBIF records with coordinates, human observations first.</>
+                <span title="GBIF's records with coordinates: human observations first, then the rest, newest first.">
+                  Loaded <strong>{georeferencedLoadedCount.toLocaleString()}</strong> of <strong>{(georeferencedTotal ?? 0).toLocaleString()}</strong> mapped GBIF records.
+                </span>
               )}
-              {!isFullSample && (
-                <>
-                  {" "}
-                  <button
-                    onClick={loadMoreOverall}
-                    disabled={loadingMoreOverall}
-                    className="underline decoration-dotted hover:decoration-solid disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    {loadingMoreOverall
-                      ? "Loading…"
-                      : `Click to load ${Math.min(OVERALL_LOAD_MORE_BATCH, (georeferencedTotal ?? 0) - georeferencedLoadedCount).toLocaleString()} more`}
-                  </button>
-                </>
-              )}
-              {/* Kept, and kept last: with the flagged records hidden by
-                  default this is often the only line saying that what the map
-                  draws is smaller than what was loaded. */}
+              {/* With the flagged records hidden by default this is often the
+                  only line saying that what the map draws is smaller than what
+                  was loaded. */}
               {georeferencedFilteredCount < georeferencedLoadedCount && (
-                <> Showing <strong>{georeferencedFilteredCount.toLocaleString()}</strong> after filters.</>
+                <> Showing <strong>{georeferencedFilteredCount.toLocaleString()}</strong> after filters{showAllRecords && allRecordsTiles ? "; the cyan dots follow only the record type and date filters" : ""}.</>
               )}
+              {/* Said here because the legend starts rolled up where there are
+                  several names, and these outnumber the sample's dots. What
+                  a dot is, and that flagged records are left out, is in the
+                  legend row's tooltip. */}
+              {showAllRecords && allRecordsTiles && (
+                <> <span className="text-cyan-700 dark:text-cyan-400">Cyan dots show where the rest are.</span></>
+              )}
+              {/* The cyan dots can't be clicked, so what to do about one is said here. */}
+              {!isFullSample && <> {loadInView}{showAllRecords && allRecordsTiles && !viewLoaded && " to open them."}</>}
             </div>
             {/* Rolled away once it has been read. How much of a species is
                 loaded is a line you read at the start and then keep looking
@@ -2922,6 +2951,9 @@ export default function OccurrenceMapRow({
             <MapGL
               ref={panelId === "main" || panelId === "before" || !splitView ? mapRef : undefined}
               {...mapProps}
+              // GBIF's tiles expire after 20 minutes, and by default an open
+              // map would ask for them again each time.
+              refreshExpiredTiles={false}
               // A tile that won't load is the earliest signal a source is down,
               // and the only one for a layer nobody has clicked yet. MapLibre
               // reports these per source, so it costs nothing to name the one
@@ -2929,6 +2961,7 @@ export default function OccurrenceMapRow({
               onError={(e) => {
                 const sourceId = (e as unknown as { sourceId?: string }).sourceId;
                 if (sourceId?.startsWith("wdpa-")) overlays.setProtectedAreasDown(true);
+                if (sourceId === allRecordsSourceId(panelId)) setAllRecordsFailed(allRecordsTiles);
               }}
               style={{ width: "100%", height: "100%" }}
               mapStyle={BASEMAP_STYLES[basemap].style}
@@ -2989,6 +3022,8 @@ export default function OccurrenceMapRow({
                   }
                 );
               }}
+              // Split view's maps lag this event by a frame; an effect reads them.
+              onMoveEnd={splitView ? undefined : (e) => setViewArea(shownArea(e.target))}
               onDragStart={() => setPanning(true)}
               onDragEnd={() => setPanning(false)}
             >
@@ -3089,6 +3124,7 @@ export default function OccurrenceMapRow({
                   />
                 </Source>
               )}
+              <AllRecordsLayer panelId={panelId} tiles={showAllRecords ? allRecordsTiles : null} />
               {/* Occurrence circles (GeoJSON source + circle layer) */}
               {showGbif && (
                 <Source id={`occurrences-${panelId}`} type="geojson" data={styledGeoJson}>
@@ -4048,6 +4084,47 @@ export default function OccurrenceMapRow({
   // collapse them into one column rather than showing the same number twice.
   const isFullSample = georeferencedTotal == null || georeferencedTotal <= georeferencedLoadedCount;
 
+  /**
+   * Load the records in the part of the map on screen; zoomed right out, that
+   * is all of them. Says so instead once the area, or one around it, has no more.
+   */
+  const viewLoaded = loadedArea != null && (viewArea == null || areaWithin(viewArea, loadedArea.area));
+  const loadInView = viewLoaded ? (
+    <span>{loadedArea.total > 0 ? "All records in view are loaded." : "GBIF has no records in view."}</span>
+  ) : (
+    <button
+      onClick={() => {
+        const map = mapRef.current?.getMap();
+        if (map) void loadMoreInArea(shownArea(map));
+      }}
+      disabled={loadingArea}
+      title={`Up to ${SAMPLE_SIZE} more of the records in the part of the map on screen, human observations first. Zoom in to load more of one place.`}
+      className="underline decoration-dotted hover:decoration-solid disabled:opacity-50 disabled:cursor-not-allowed"
+    >
+      {loadingArea ? "Loading…" : "Load more in view"}
+    </button>
+  );
+
+  /** The date filter once its slider rests: every step of a drag would be a new set of tiles to ask GBIF for. */
+  const [tileDates, setTileDates] = useState({ from: dateRangeFrom, to: dateRangeTo });
+  useEffect(() => {
+    const timer = window.setTimeout(() => setTileDates({ from: dateRangeFrom, to: dateRangeTo }), 400);
+    return () => window.clearTimeout(timer);
+  }, [dateRangeFrom, dateRangeTo]);
+
+  const unflaggedLoadedCount = useMemo(() => occurrences.filter(isMapped).length, [occurrences]);
+  const allUnflaggedLoaded = isFullSample || (recordSetTotals != null && unflaggedLoadedCount >= recordSetTotals.mapped);
+
+  /**
+   * All the records, behind the sample: only while some that they show aren't
+   * loaded (they leave out the ones GBIF flags), and not in split view, whose two maps divide the records by a date these dots
+   * don't carry.
+   */
+  const allRecordsTiles = useMemo(
+    () => (splitView || allUnflaggedLoaded ? null : gbifRecordTiles(taxonKeys, checkedTypes, { country: countryCode, dates: tileDates })),
+    [allUnflaggedLoaded, splitView, taxonKeys, checkedTypes, countryCode, tileDates]
+  );
+
   // GBIF holds no record of the species with coordinates: an empty world map
   // reads as a map that failed, so a line says so in its place, and the
   // record list (where the records without coordinates are) follows. The map
@@ -4194,7 +4271,7 @@ export default function OccurrenceMapRow({
                   {" "}· {rangeMetrics.ownCount.toLocaleString()} yours
                 </span>
               )}
-              {!isFullSample && <span className="text-amber-600 dark:text-amber-400"> · partial sample</span>}
+              {!isFullSample && <span className="text-amber-600 dark:text-amber-400"> · partial sample{showAllRecords && allRecordsTiles ? ", without the cyan dots" : ""}</span>}
             </div>
           </div>
         )}
@@ -5372,7 +5449,14 @@ export default function OccurrenceMapRow({
           className="w-2.5 h-2.5 rounded-full shrink-0"
           style={{ background: "#4ade80", border: "1.5px solid #16a34a" }}
         />
-        <span className="shrink-0 text-zinc-700 dark:text-zinc-200">GBIF records</span>
+        {/* "GBIF" on both of its rows: an imported file and the assessor's own
+            points can be listed under them. */}
+        <span
+          title={isFullSample ? undefined : "The GBIF records loaded so far, human observations first. Click a dot for its details."}
+          className="shrink-0 text-zinc-700 dark:text-zinc-200"
+        >
+          {isFullSample ? "GBIF records" : "GBIF: loaded"}
+        </span>
         {/* How the points are coloured, as one switch on the row it colours.
             It was a menu, with the split view in it: drawn inside the corner
             stack, which scrolls, the menu was cut off and neither entry could
@@ -5422,6 +5506,30 @@ export default function OccurrenceMapRow({
           {(mappedPositionedCount - struckOutCount).toLocaleString()}
         </span>
       </label>
+      {allRecordsTiles && (
+        <label
+          title="Every GBIF record with coordinates, except any GBIF flags as suspect, grouped by area: the bigger the dot, the more records. A dot is the middle of its group, so its place is approximate until you zoom in. Follows the Basis of Record and date filters, not the others."
+          className="flex items-center gap-1.5 px-2 py-0.5 hover:bg-zinc-50 dark:hover:bg-zinc-700 cursor-pointer text-[11px]"
+        >
+          <input
+            type="checkbox"
+            checked={showAllRecords}
+            onChange={() => {
+              // Ticking it again asks for the tiles again, so the last failure is no longer news.
+              setAllRecordsFailed(null);
+              setShowAllRecords((v) => !v);
+            }}
+            className="w-3 h-3 rounded accent-cyan-500 shrink-0"
+          />
+          <span className="w-2.5 h-2.5 shrink-0 rounded-full border border-cyan-950" style={{ background: ALL_RECORDS_COLOR }} />
+          <span className="text-zinc-700 dark:text-zinc-200">GBIF: all, by area</span>
+          <span className="ml-auto tabular-nums text-[10px] text-zinc-400">
+            {allRecordsFailed === allRecordsTiles && <span className="text-amber-600 dark:text-amber-400">some didn&apos;t load · </span>}
+            {/* GBIF's totals are for every date. */}
+            {breakdown && tileDates.from == null && tileDates.to == null && BASIS_OF_RECORD.reduce((n, b) => n + (checkedTypes[b.key] ? breakdown[b.key] : 0), 0).toLocaleString()}
+          </span>
+        </label>
+      )}
       {/* The names the records are filed under, where there is more than one:
           a shape each, what it is and why it counts, and a switch. The count is
           what the map draws; "of N" is GBIF's own total for a claimed taxon,
@@ -6870,9 +6978,7 @@ export default function OccurrenceMapRow({
                           <>All {(georeferencedTotal ?? 0).toLocaleString()} records with coordinates</>
                         ) : (
                           <>Loaded {georeferencedLoadedCount.toLocaleString()} of {(georeferencedTotal ?? 0).toLocaleString()} with coordinates ·{" "}
-                            <button onClick={loadMoreOverall} disabled={loadingMoreOverall} className="underline decoration-dotted hover:decoration-solid disabled:opacity-50">
-                              {loadingMoreOverall ? "Loading…" : "load more"}
-                            </button></>
+                            {loadInView}</>
                         )}
                       </span>
                       <button
@@ -7071,7 +7177,8 @@ export default function OccurrenceMapRow({
                 <OccurrenceListTable
                   occurrences={listTab === "excluded" ? excludedOccurrences : countedOccurrences}
                   variant={listTab === "excluded" ? "excluded" : "records"}
-                  loading={loadingOccurrences}
+                  // Shown once, whole: rows arriving into a sorted table move the ones being read.
+                  loading={loadingOccurrences || loadingMissing}
                   isOutsideNativeRange={isOutsideNativeRangeForList}
                   nativeRangeSourceLabel={nativeRangeSourceLabel}
                   georeferences={georeferences}
