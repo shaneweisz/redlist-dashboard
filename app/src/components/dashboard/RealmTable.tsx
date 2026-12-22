@@ -4,7 +4,7 @@ import { useMoreToTheRight } from "@/hooks/useMoreToTheRight";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { FaChevronRight, FaInfoCircle } from "react-icons/fa";
 import { REALM_CHIPS, Spinner } from "@/components/dashboard/parts";
-import { getAssessedBarColor, getOutdatedBarColor } from "@/components/redlist/TaxaSummary";
+import { getAssessedBarColor, getOutdatedBarColor } from "@/lib/summary/columns";
 import { HoverNote } from "@/components/redlist/HoverNote";
 import TaxaIcon from "@/components/TaxaIcon";
 import { REALMS, realmsQs, type Realm } from "@/lib/realms";

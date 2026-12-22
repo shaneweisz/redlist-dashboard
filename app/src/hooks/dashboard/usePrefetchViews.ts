@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { fetchJsonOnce } from "@/lib/fetch-once";
 import { countryStatsUrl } from "@/hooks/useCountryLandingStats";
 import { loadRealmStats } from "@/components/dashboard/RealmTable";
-import { sscGroupsUrl } from "@/components/redlist/TaxaSummary";
+import { sscGroupsUrl } from "@/lib/summary/ssc";
 
 let started = false;
 
