@@ -2805,7 +2805,13 @@ export default function OccurrenceMapRow({
           onMove: handleMoveForSync,
         }
       : {
-          initialViewState: { longitude: 0, latitude: 20, zoom: 1.5 },
+          // Opened on the records, as fitMapToBbox would frame them: opened on
+          // the world and moved, the map fetched tiles for every zoom between.
+          initialViewState: !bbox
+            ? { longitude: 0, latitude: 20, zoom: 1.5 }
+            : bbox[0] === bbox[2] && bbox[1] === bbox[3]
+              ? { longitude: bbox[0], latitude: bbox[1], zoom: 10 }
+              : { bounds: bbox, fitBoundsOptions: { padding: 40, maxZoom: 14 } },
         };
 
     if (mapHidden) {
@@ -2852,6 +2858,11 @@ export default function OccurrenceMapRow({
               ) : (
                 <>Loaded <strong>{georeferencedLoadedCount.toLocaleString()}</strong> of <strong>{(georeferencedTotal ?? 0).toLocaleString()}</strong> GBIF records with coordinates, human observations first.</>
               )}
+              {/* Said here because the legend starts rolled up where there are
+                  several names, and these outnumber the sample's dots. */}
+              {showAllRecords && allRecordsTiles && (
+                <> <span className="text-cyan-700 dark:text-cyan-400">Small cyan dots: all of them.</span></>
+              )}
               {!isFullSample && (
                 <>
                   {" "}
@@ -2870,7 +2881,7 @@ export default function OccurrenceMapRow({
                   default this is often the only line saying that what the map
                   draws is smaller than what was loaded. */}
               {georeferencedFilteredCount < georeferencedLoadedCount && (
-                <> Showing <strong>{georeferencedFilteredCount.toLocaleString()}</strong> after filters.</>
+                <> Showing <strong>{georeferencedFilteredCount.toLocaleString()}</strong> after filters{showAllRecords && allRecordsTiles ? "; the cyan dots ignore date and cleaning filters" : ""}.</>
               )}
             </div>
             {/* Rolled away once it has been read. How much of a species is
@@ -2930,6 +2941,9 @@ export default function OccurrenceMapRow({
             <MapGL
               ref={panelId === "main" || panelId === "before" || !splitView ? mapRef : undefined}
               {...mapProps}
+              // GBIF's tiles expire after 20 minutes, and by default an open
+              // map would ask for them again each time.
+              refreshExpiredTiles={false}
               // A tile that won't load is the earliest signal a source is down,
               // and the only one for a layer nobody has clicked yet. MapLibre
               // reports these per source, so it costs nothing to name the one
@@ -5450,15 +5464,18 @@ export default function OccurrenceMapRow({
           <input
             type="checkbox"
             checked={showAllRecords}
-            onChange={() => setShowAllRecords((v) => !v)}
+            onChange={() => {
+              // Ticking it again asks for the tiles again, so the last failure is no longer news.
+              setAllRecordsFailed(null);
+              setShowAllRecords((v) => !v);
+            }}
             className="w-3 h-3 rounded accent-cyan-500 shrink-0"
           />
           <span className="w-2.5 h-2.5 shrink-0 rounded-full border border-cyan-700" style={{ background: ALL_RECORDS_COLOR }} />
           <span className="text-zinc-700 dark:text-zinc-200">All GBIF records</span>
           <span className="ml-auto tabular-nums text-[10px] text-zinc-400">
-            {allRecordsFailed === allRecordsTiles
-              ? <span className="text-amber-600 dark:text-amber-400">some didn&apos;t load</span>
-              : breakdown && BASIS_OF_RECORD.reduce((n, b) => n + (checkedTypes[b.key] ? breakdown[b.key] : 0), 0).toLocaleString()}
+            {allRecordsFailed === allRecordsTiles && <span className="text-amber-600 dark:text-amber-400">some didn&apos;t load · </span>}
+            {breakdown && BASIS_OF_RECORD.reduce((n, b) => n + (checkedTypes[b.key] ? breakdown[b.key] : 0), 0).toLocaleString()}
           </span>
         </label>
       )}

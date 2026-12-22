@@ -65,7 +65,7 @@ An assessed species the rules link to no CoL species carries `count_note = 'unli
 | `/api/species/[key]/range-map`, `/aoh`, `/aoh/metadata` | R2 maps bucket; Supabase `user_roles` | the map's range and AOH layers, **admins only** |
 | `/api/overlays/[asset]` | R2 maps bucket | the ecoregion and sampling-effort overlays |
 
-One GBIF call skips our server: the map's "All GBIF records" layer, whose tiles the browser fetches from GBIF's map API (`src/lib/mapping/gbif-record-tiles.ts`), with the ids `/api/occurrences` resolved.
+The map's "All GBIF records" layer isn't in this table: the browser fetches its tiles straight from GBIF's map API (`src/lib/mapping/gbif-record-tiles.ts`), with the ids `/api/occurrences` resolved.
 
 ### Sign-in
 
