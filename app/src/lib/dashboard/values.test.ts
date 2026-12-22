@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type React from "react";
 import {
+  shortCount,
   assessedYearsAgo, chipSelection, compactCount, inGbifMode, knownCredits,
   priorityOf, roleFromLegacyTab, speciesRowFacts, visibleTab, yearRuns, SKIP_TRIAGE, type Species,
 } from "./values";
@@ -147,5 +148,13 @@ describe("speciesRowFacts", () => {
   it("describes the species' own lineage for the suggested assessors", () => {
     const s = sp({ taxon_group: "mammals", class_name: "MAMMALIA", order_name: "CARNIVORA", family: "FELIDAE", countries: ["KE"] });
     expect(speciesRowFacts(s).candidateSpecies).toEqual({ taxonGroup: "mammals", scientificName: "Aus bus", className: "MAMMALIA", orderName: "CARNIVORA", family: "FELIDAE", countries: ["KE"] });
+  });
+});
+
+describe("shortCount", () => {
+  it("is whole below 10,000, then thousands, then tenths of a million", () => {
+    expect([0, 999, 6060, 9999].map(shortCount)).toEqual(["0", "999", "6,060", "9,999"]);
+    expect([10_000, 268_576, 999_499].map(shortCount)).toEqual(["10K", "269K", "999K"]);
+    expect([999_500, 1_676_102].map(shortCount)).toEqual(["1.0M", "1.7M"]);
   });
 });

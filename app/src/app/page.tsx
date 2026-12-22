@@ -7,6 +7,7 @@ import { DATA_VERSIONS } from "@/lib/data/data-versions";
 import { parseParams, mergeParamsIntoSearch, type ViewMode } from "../hooks/useFilterParams";
 import { buildGeneralIssueUrl } from "../lib/github-issue";
 import { SpeciesCacheProvider } from "../contexts/SpeciesCacheContext";
+import { pushDashboardUrl } from "../lib/dashboard/overlay-entry";
 import { MoreTools } from "../components/MoreTools";
 
 // Dynamically import view component
@@ -82,7 +83,7 @@ export default function RedListPage() {
       tab: null,
     });
     if (replace) window.history.replaceState(window.history.state, "", `/${qs}`);
-    else window.history.pushState(null, "", `/${qs}`);
+    else pushDashboardUrl(`/${qs}`);
     window.dispatchEvent(new PopStateEvent("popstate"));
   };
 

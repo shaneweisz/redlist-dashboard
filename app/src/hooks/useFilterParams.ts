@@ -4,6 +4,7 @@ import { isFaoCode } from "@/lib/fao-areas";
 import { useState, useCallback, useEffect, useRef, useMemo } from "react";
 import { primeFilterBaseline, reportFilterUsage } from "@/lib/analytics/events";
 import { REALM_VIEW_OPEN } from "@/lib/realm-percent";
+import { endOverlay, overlayIsOpen, overlayMark } from "@/lib/dashboard/overlay-entry";
 import { LITERATURE_RANGE_KEYS, literatureKeyParts, type LiteratureRanges } from "@/lib/literature";
 import { DEFAULT_GBIF_RECORD_MODE, type GbifRecordMode, GBIF_RANGE_KEYS, DEFAULT_GBIF_CHART_KEY, gbifKeyParts, type GbifRangeKey, type GbifRanges } from "@/lib/gbif-records";
 import {
@@ -65,6 +66,10 @@ export function useFilterParams() {
   // Consumers can check this to avoid clearing URL-driven state.
   const fromPopstateRef = useRef(false);
 
+  // The state as an overlay that closes leaves it (lib/dashboard/overlay-entry).
+  const stateRef = useRef(state);
+  useEffect(() => { stateRef.current = state; });
+
   // Hydrate from URL on mount + sync on popstate (back/forward button)
   useEffect(() => {
     fromPopstateRef.current = true;
@@ -73,12 +78,20 @@ export function useFilterParams() {
     // user made — see primeFilterBaseline. Without this, opening a shared
     // filtered link would count every filter in it as freshly applied.
     primeFilterBaseline(window.location.search);
-    const onPopState = () => {
+    const onPopState = (e: PopStateEvent) => {
+      if (endOverlay(e.state)) {
+        // Before the page's other listeners, registered after this one, read
+        // the URL. With none of the entry's state passed on, Next's router
+        // takes the URL as its own (it skips a state it knows as its own, and
+        // would put back the URL it came from).
+        window.history.replaceState(null, "", window.location.pathname + mergeParamsIntoSearch(window.location.search, stateRef.current));
+        return;
+      }
       fromPopstateRef.current = true;
       setState(parseParams(window.location.search));
     };
     window.addEventListener("popstate", onPopState);
-    return () => window.removeEventListener("popstate", onPopState);
+    return () => { window.removeEventListener("popstate", onPopState); endOverlay(); };
   }, []);
 
   // Write URL silently (no Next.js navigation, no re-render loop). Merges this
@@ -88,9 +101,9 @@ export function useFilterParams() {
     const qs = mergeParamsIntoSearch(window.location.search, newState);
     const url = window.location.pathname + qs;
     if (push) {
-      window.history.pushState(null, "", url);
+      window.history.pushState(overlayMark(), "", url);
     } else {
-      window.history.replaceState(null, "", url);
+      window.history.replaceState(overlayMark(), "", url);
     }
     // Every filter change routes through here regardless of which setter caused
     // it, which makes this the one place that sees them all. It only emits on
@@ -463,7 +476,8 @@ export function useFilterParams() {
   );
 
   // `push` adds a history entry, for a clear that is the user's own click
-  // rather than part of a navigation that has already pushed one.
+  // rather than part of a navigation that has already pushed one. (In an
+  // overlay it is one of the picks written over the overlay's own entry.)
   // `keepSubgroups`: the sub-groups are where in the taxonomy the page is (a
   // family under its order), not a filter laid over it, for a caller whose
   // Clear all leaves the taxon alone.
@@ -477,7 +491,7 @@ export function useFilterParams() {
       ...(prev.originLayout === "country" ? { countries: prev.countries } : {}),
       // A realm a taxon was reached in from the Realm view is where it is too.
       ...(prev.originLayout === "realm" ? { systems: prev.systems } : {}),
-    }), !!opts?.push),
+    }), !!opts?.push && !overlayIsOpen()),
     [change]
   );
 

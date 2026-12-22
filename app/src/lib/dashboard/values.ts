@@ -329,3 +329,9 @@ export function speciesRowFacts(s: Species, gbifUrl?: string | null) {
   };
   return { assessmentYear, yearsSinceAssessment, gbifSpeciesKey, candidateSpecies };
 }
+
+/** A count for a tight spot: whole below 10,000, then to the thousand (269K) or a tenth of a million (1.7M). */
+export function shortCount(n: number): string {
+  if (n < 10_000) return n.toLocaleString("en");
+  return n < 999_500 ? `${Math.round(n / 1000)}K` : `${(n / 1e6).toFixed(1)}M`;
+}

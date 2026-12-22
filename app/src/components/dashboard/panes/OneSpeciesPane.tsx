@@ -51,10 +51,10 @@ export function OneSpeciesHeader() {
     return () => window.removeEventListener("keydown", onKey);
   });
   return (
-    // One line at any width, the same height as the list's header beside
-    // it: the common name gives way first (gone in a narrow pane), then the
-    // scientific name; in a narrow pane the position and the step buttons'
-    // words go too. The full names are the names' tooltip.
+    // As low as the list's header beside it, at any width: the names are on
+    // one line, the common name giving way first, or in a narrow pane
+    // (a phone) one under the other, as in the list's rows; there the position
+    // and the step buttons' words go too. The full names are the names' tooltip.
     <header className="@container shrink-0 flex items-center gap-2 min-h-11 px-3 py-1.5 border-b border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900">
       {s && (() => {
         const image = speciesDetails[s.species_key]?.inatDefaultImage;
@@ -72,9 +72,9 @@ export function OneSpeciesHeader() {
         );
       })()}
       {/* No narrower than the name's own minimum, so it never runs under the badge. */}
-      <div className="min-w-[6rem] flex items-baseline gap-2" title={s ? [s.scientific_name, s.common_name].filter(Boolean).join(" · ") : undefined}>
-        <h2 className="min-w-[6rem] shrink truncate text-sm font-semibold italic text-zinc-900 dark:text-zinc-100">{s?.scientific_name ?? "Species"}</h2>
-        {s?.common_name && <span className="hidden @[34rem]:inline min-w-0 shrink-[100] truncate text-xs text-zinc-500 dark:text-zinc-400">{s.common_name}</span>}
+      <div className="min-w-[6rem] flex flex-col @[34rem]:flex-row @[34rem]:items-baseline @[34rem]:gap-2" title={s ? [s.scientific_name, s.common_name].filter(Boolean).join(" · ") : undefined}>
+        <h2 className="min-w-[6rem] shrink truncate text-sm leading-tight font-semibold italic text-zinc-900 dark:text-zinc-100">{s?.scientific_name ?? "Species"}</h2>
+        {s?.common_name && <span className="min-w-0 shrink-[100] truncate text-xs leading-tight text-zinc-500 dark:text-zinc-400">{s.common_name}</span>}
       </div>
       {s && s.category !== "NE" && (
         <span className="shrink-0 px-2 py-0.5 text-xs font-medium rounded"

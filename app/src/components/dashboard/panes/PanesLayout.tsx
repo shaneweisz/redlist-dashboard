@@ -1,5 +1,6 @@
 "use client";
 
+import { useRef } from "react";
 import { LuChartBar, LuChevronsLeft, LuChevronsRight, LuList, LuPanelLeftClose, LuPanelLeftOpen } from "react-icons/lu";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { TaxonHeader } from "@/components/dashboard/TaxonHeader";
@@ -9,6 +10,7 @@ import { parseDynamicNodeId } from "@/lib/dynamic-taxon";
 import { findNode } from "@/lib/taxonomy-utils";
 import TaxaIcon from "@/components/TaxaIcon";
 import { PanesShell, type PaneSlot } from "@/components/dashboard/panes/PanesShell";
+import { ChartsBar, ChartsSheet } from "@/components/dashboard/panes/ChartsSheet";
 import { PanesBar } from "@/components/dashboard/panes/PanesBar";
 import { RailFilterPills, SpeciesPaneBody, SpeciesPaneHeader } from "@/components/dashboard/panes/SpeciesPane";
 import { OneSpeciesBody, OneSpeciesHeader } from "@/components/dashboard/panes/OneSpeciesPane";
@@ -57,15 +59,17 @@ function ChartsRailTaxon() {
  * narrow column, which folds to a rail (always the rail in a window without
  * the room), and the list folds to a rail of its own; a species given the
  * full width has both as rails. In a window too narrow for that there is one
- * pane at a time, the charts or the list by a switch at the window's
- * bottom edge.
+ * pane at a time: the list, with the charts a sheet over it, opened from the
+ * window's bottom edge.
  */
 export function PanesLayout() {
   const {
-    canNarrowCharts, chartsFoldable, chartsFolded, chartsNarrow, isNewAssessments, listFolded, neTooLarge, selectedSpeciesKey, setChartsFolded,
-    setChartsNarrow, setListFolded, setSelectedSpeciesKey, setSinglePane, singlePane, singleSpeciesPreview, speciesLoading, textPending, totalFiltered,
+    canNarrowCharts, chartsSheetOpen, chartsFoldable, chartsFolded, chartsNarrow, isNewAssessments, listFolded, neTooLarge, selectedSpeciesKey, setChartsFolded,
+    setChartsNarrow, setListFolded, setSelectedSpeciesKey, singlePane, singleSpeciesPreview, totalFiltered,
   } = useDashboard();
   const speciesOpen = selectedSpeciesKey != null;
+  const chartsButton = useRef<HTMLButtonElement>(null);
+  const sheetScrollTop = useRef(0);
   // Where the column can show, the rail brings it back beside the species;
   // where it cannot, the charts come back by closing the species.
   const railLabel = chartsFoldable ? "Show the charts" : "Close the species and show the charts";
@@ -156,33 +160,17 @@ export function PanesLayout() {
       </div>
     );
   }
-  // One pane at a time: which of the two, by a switch pinned at the window's
-  // bottom edge, in reach of a thumb. The list's tab says what it is, with
-  // how many species the filters leave beside its name. The open species has
-  // the window to itself, and its Close comes back here.
-  const foot = singlePane && !speciesOpen ? (
-    <div role="tablist" aria-label="Show" data-pane-switch
-      className="shrink-0 flex gap-1 px-2 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] bg-white dark:bg-zinc-900 border-t border-zinc-200 dark:border-zinc-800">
-      {([["charts", "Charts", LuChartBar], ["species", "Species list", LuList]] as const).map(([id, label, Icon]) => {
-        const selected = singlePane === id;
-        return (
-          <button key={id} type="button" role="tab" aria-selected={selected} onClick={() => setSinglePane(id)}
-            className={`flex-1 min-w-0 flex items-center justify-center gap-1.5 px-3 py-2 rounded-md text-sm font-medium ${selected
-              ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900"
-              : "text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800"}`}>
-            <Icon className="w-4 h-4 shrink-0" aria-hidden />
-            {label}
-            {id === "species" && !(speciesLoading && totalFiltered === 0) && !textPending && (
-              <span data-pane-switch-count className={`px-1.5 py-px rounded-full text-xs tabular-nums ${selected
-                ? "bg-white/20 dark:bg-zinc-900/15"
-                : "bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300"}`}>
-                {totalFiltered.toLocaleString()}
-              </span>
-            )}
-          </button>
-        );
-      })}
-    </div>
-  ) : null;
-  return <PanesShell bar={<PanesBar />} foot={foot} single={!!singlePane} sizes={paneSizes(speciesOpen, chartsFolded, listFolded, singlePane, chartsNarrow)} slots={slots} />;
+  // One pane at a time: the list, and the charts a sheet over it. The open
+  // species has the window to itself, and its Close comes back to the list.
+  const sheetOpen = singlePane && !speciesOpen && chartsSheetOpen;
+  return (
+    <>
+      {/* Under the sheet: seen, not used. */}
+      <div className="contents" inert={sheetOpen}>
+        <PanesShell bar={<PanesBar />} foot={singlePane && !speciesOpen ? <ChartsBar buttonRef={chartsButton} /> : null} single={singlePane}
+          sizes={paneSizes(speciesOpen, chartsFolded, listFolded, singlePane, chartsNarrow)} slots={slots} />
+      </div>
+      {sheetOpen && <ChartsSheet openerRef={chartsButton} scrollTopRef={sheetScrollTop} />}
+    </>
+  );
 }

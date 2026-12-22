@@ -6,9 +6,8 @@ import { type SortField } from "@/hooks/useFilterParams";
 import { defaultSortField } from "@/lib/species-sort";
 
 import { DebouncedSearchInput } from "@/components/redlist/DebouncedSearchInput";
-import {
-  GbifRecordModeToggle, Spinner,
-} from "@/components/dashboard/parts";
+import { Spinner } from "@/components/dashboard/parts";
+import { GbifCountsChoice, RowsChoice } from "@/components/dashboard/panes/ListOptions";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { SpeciesRow } from "@/components/dashboard/SpeciesRow";
 import { describedListOf } from "@/config/described-lists";
@@ -24,8 +23,8 @@ export function SpeciesTable() {
     textPending, snippetsPending, assessmentText,
     chartsLoading,
     pageStart, currentPage, sortedSpecies,
-    gbifRecordMode, handleSearch, handleSort, isNewAssessments, paginatedSpecies, rowsChoice, setFitRows,
-    searchFilter, setCurrentPage, setGbifRecordMode, setPageSize,
+    handleSearch, handleSort, isNewAssessments, paginatedSpecies, setFitRows, singlePane,
+    searchFilter, setCurrentPage,
     sortDirection, sortDirection2,
     sortField, sortField2, speciesLoading, totalFiltered, totalPages, byLump,
   } = useDashboard();
@@ -212,19 +211,13 @@ export function SpeciesTable() {
               </button>
             )}
           </nav>
-          <div className="flex items-center justify-between gap-3 px-2 py-1.5 border-t border-zinc-100 dark:border-zinc-800/70">
-            <label className="flex items-center gap-1">
-              Rows
-              <select value={rowsChoice} onChange={(e) => setPageSize(e.target.value === "fit" ? "fit" : Number(e.target.value))}
-                className="rounded border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-1 py-0.5 text-xs text-zinc-700 dark:text-zinc-200">
-                <option value="fit">Fit</option>
-                {[10, 25, 50, 100].map((n) => <option key={n} value={n}>{n}</option>)}
-              </select>
-            </label>
-            {setGbifRecordMode && (
-              <span className="ml-auto flex items-center gap-1.5 whitespace-nowrap"><span className="hidden min-[360px]:inline">GBIF counts</span> <GbifRecordModeToggle mode={gbifRecordMode} onChange={setGbifRecordMode} /></span>
-            )}
-          </div>
+          {/* With one pane at a time these are a menu in the list's header (ListOptionsMenu). */}
+          {!singlePane && (
+            <div className="flex items-center justify-between gap-3 px-2 py-1.5 border-t border-zinc-100 dark:border-zinc-800/70">
+              <RowsChoice />
+              <GbifCountsChoice />
+            </div>
+          )}
         </div>
       )}
     </div>

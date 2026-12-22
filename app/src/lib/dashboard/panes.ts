@@ -9,8 +9,8 @@
  * the charts and the list as rails.
  *
  * In a window too narrow for panes side by side there is one pane at a time:
- * the charts or the list, whichever is chosen, and the open species alone
- * while one is open.
+ * the list, with the charts as a sheet over it (ChartsSheet), and the open
+ * species alone while one is open.
  */
 
 export type PaneId = "charts" | "species" | "one";
@@ -30,12 +30,10 @@ export const PANES_COLUMN_QUERY = `(min-width: ${PANES_COLUMN_MIN_WIDTH}px)`;
 export const PANES_WIDE_LIST_MIN_WIDTH = 1400;
 export const PANES_WIDE_LIST_QUERY = `(min-width: ${PANES_WIDE_LIST_MIN_WIDTH}px)`;
 
-/** `single`: the window has room for one pane, and this is the one chosen
- *  while no species is open. */
-export function paneSizes(speciesOpen: boolean, chartsFolded = false, listFolded = false, single: "charts" | "species" | null = null, chartsNarrow = false): Record<PaneId, PaneSize> {
+/** `single`: the window has room for one pane. */
+export function paneSizes(speciesOpen: boolean, chartsFolded = false, listFolded = false, single = false, chartsNarrow = false): Record<PaneId, PaneSize> {
   if (single) {
-    if (speciesOpen) return { charts: "absent", species: "absent", one: "open" };
-    return { charts: single === "charts" ? "open" : "absent", species: single === "species" ? "open" : "absent", one: "absent" };
+    return { charts: "absent", species: speciesOpen ? "absent" : "open", one: speciesOpen ? "open" : "absent" };
   }
   if (!speciesOpen) return { charts: chartsNarrow ? "narrow" : "open", species: "open", one: "absent" };
   return { charts: chartsFolded ? "rail" : "narrow", species: listFolded ? "rail" : "open", one: "open" };

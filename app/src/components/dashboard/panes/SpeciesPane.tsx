@@ -7,6 +7,7 @@ import { useHeaderShowsFilters } from "@/components/dashboard/header-state";
 import { Spinner } from "@/components/dashboard/parts";
 import { CHART_SEGMENTED_CLASS, chartSegmentClass } from "@/components/redlist/chart-controls";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
+import { ListOptionsMenu } from "@/components/dashboard/panes/ListOptions";
 import { SpeciesTable } from "@/components/dashboard/SpeciesTable";
 import { SpeciesTree } from "@/components/dashboard/SpeciesTree";
 import { TriagePanel } from "@/components/dashboard/Triage";
@@ -47,17 +48,19 @@ function SpeciesViewSwitch() {
  *  taxon) after them. The name filter has a pill here too: its field is the
  *  table's, and the scatter has none. Nothing when no filter is in force. */
 export function PaneFilterChips() {
-  const { assessmentScope, breakdownFilter, clearFiltersKeepingTaxon, filtersBeyondTaxon, handleSearch, isNewAssessments, searchFilter, selectedSubgroups } = useDashboard();
+  const { assessmentScope, breakdownFilter, clearFiltersKeepingTaxon, filtersBeyondTaxon, handleSearch, isNewAssessments, searchFilter, selectedSubgroups, singlePane } = useDashboard();
   // Beside a header that shows them (and its Clear all), not twice.
   const inHeader = useHeaderShowsFilters();
   // A region scope and a breakdown's narrowing are chips too, though not
   // filters Clear all removes.
   const narrowed = !!assessmentScope || (!!breakdownFilter && selectedSubgroups.has(breakdownFilter.nodeId));
-  if (inHeader || (!filtersBeyondTaxon && !searchFilter && !isNewAssessments && !narrowed)) return null;
+  // The Awaiting view has a pill too, except where the switch under the list says it (ChartsBar).
+  const viewPill = isNewAssessments && !singlePane;
+  if (inHeader || (!filtersBeyondTaxon && !searchFilter && !viewPill && !narrowed)) return null;
   return (
     <div role="group" aria-label="Active filters" data-filter-strip
       className="basis-full min-w-0 flex flex-wrap items-center gap-1 [&_button]:whitespace-nowrap [&_button]:px-2 [&_button]:py-0.5 [&_button]:text-[11px] [&_button_span]:text-[11px]">
-      <ActiveFilterChips omitTaxon />
+      <ActiveFilterChips omitTaxon omitView={!viewPill} />
       {!!searchFilter && (
         <button type="button" onClick={() => handleSearch("")} title="Remove the name filter"
           className="font-medium rounded-full bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 flex items-center gap-1 hover:opacity-80">
@@ -94,7 +97,7 @@ export function RailFilterPills() {
  *  that folds the list to a rail; under them, those filters. (The name filter is in the
  *  table, beside its Name heading.) */
 export function SpeciesPaneHeader() {
-  const { selectedSpeciesKey, setListFolded, speciesLoading, textPending, totalFiltered } = useDashboard();
+  const { selectedSpeciesKey, setListFolded, singlePane, speciesLoading, speciesView, textPending, totalFiltered } = useDashboard();
   return (
     <div className="shrink-0 flex flex-wrap items-center gap-x-2 gap-y-1.5 min-h-11 px-3 py-1.5 bg-white dark:bg-zinc-900 border-b border-zinc-200 dark:border-zinc-800">
       <h2 data-species-count className="flex items-baseline gap-1.5 whitespace-nowrap text-zinc-900 dark:text-zinc-100">
@@ -105,6 +108,7 @@ export function SpeciesPaneHeader() {
       {/* The pane's controls, at its right: which view, and the fold. */}
       <div className="ml-auto flex items-center gap-2">
         <SpeciesViewSwitch />
+        {singlePane && speciesView === "table" && <ListOptionsMenu />}
         {selectedSpeciesKey != null && (
           <button type="button" data-species-fold onClick={() => setListFolded(true)}
             title="Fold the species list to a rail" aria-label="Fold the species list to a rail"
