@@ -72,7 +72,7 @@ export function useFlatSections({ table1aMode, sscMode, scope, gbifRecordMode }:
     retry: active.retry,
     groupFilter,
     groupFilterActive,
-    filterGroups: setGroupFilter as (query: string) => void,
+    filterGroups: (query: string) => setGroupFilter(query),
     shownGroupCount: countRows(sections),
     totalGroupCount: countRows(allSections),
     /** A section's groups show: it was opened, or a filter is on (every match shows). */

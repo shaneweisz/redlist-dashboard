@@ -23,5 +23,3 @@ export function useMultiSelectHold() {
   const hold = useCallback(() => setHeld(true), []);
   return { held, hold };
 }
-
-export type MultiSelectHoldState = ReturnType<typeof useMultiSelectHold>;

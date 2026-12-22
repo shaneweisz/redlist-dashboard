@@ -36,7 +36,7 @@ export const numericThWrapClasses = `${cellPad} text-right text-sm font-semibold
 export const INDENT_STEP = 18;
 
 /** What the cells need to know of the table's form: which columns show, and how the scoped ones are drawn. */
-export interface CellLayout {
+interface CellLayout {
   isVisible: (col: ColumnId) => boolean;
   /** Assessed is a bar under a scope too, for the rows with a % there. */
   realmBars: boolean;
@@ -179,7 +179,7 @@ export function ScopedOutdated({ outdated, percent, textClass }: { outdated: num
 // so only that column asks for it (AssessedBar), and its explanation is
 // written for it. Every row in an opted-in column reserves the icon's slot
 // whether or not it shows one, so the percentages stay aligned down the column.
-export function PercentBar({ percent, color, isAll = false, count, fontWeight, flagOver100 }: {
+function PercentBar({ percent, color, isAll = false, count, fontWeight, flagOver100 }: {
   percent: number; color: string; isAll?: boolean; count?: number; fontWeight?: string; flagOver100?: boolean;
 }) {
   const clampedPercent = Math.min(100, Math.max(0, percent));

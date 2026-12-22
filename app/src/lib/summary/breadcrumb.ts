@@ -67,7 +67,7 @@ export function summaryOrPlaceholder(subgroupData: Record<string, SubGroupSummar
  * parent is the right bucket for static and dynamic ids alike.
  */
 export function summaryPending(
-  id: string, subgroupData: Record<string, unknown>, failed: ReadonlySet<string>,
+  id: string, subgroupData: Record<string, SubGroupSummary[]>, failed: ReadonlySet<string>,
 ): boolean | "failed" {
   const parentId = getAncestors(id)[0];
   if (parentId == null || parentId in subgroupData) return false;

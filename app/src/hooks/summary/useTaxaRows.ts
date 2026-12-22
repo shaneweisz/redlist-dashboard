@@ -62,5 +62,3 @@ export function useTaxaRows(scope: SummaryScopeState, gbifRecordMode: GbifRecord
     error,
   };
 }
-
-export type TaxaRowsState = ReturnType<typeof useTaxaRows>;

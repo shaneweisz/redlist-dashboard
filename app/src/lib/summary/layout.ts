@@ -2,7 +2,7 @@ import { isScopeLayout } from "@/lib/filter-params";
 import type { LayoutMode } from "@/hooks/useFilterParams";
 import type { SubGroupSummary, TaxonSummary } from "./types";
 
-export interface SummaryLayoutInput {
+interface SummaryLayoutInput {
   layoutMode: LayoutMode;
   countryMapCompact: boolean;
   assessmentScope: string | null;

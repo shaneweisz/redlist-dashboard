@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import type { DescribedSource } from "@/lib/summary/types";
 
 /**
@@ -8,7 +8,8 @@ import type { DescribedSource } from "@/lib/summary/types";
  */
 export function useDescribedSource() {
   const [describedSource, setDescribedSource] = useState<DescribedSource>("iucn");
-  return { describedSource, chooseDescribedSource: setDescribedSource as (source: DescribedSource) => void };
+  const chooseDescribedSource = useCallback((source: DescribedSource) => setDescribedSource(source), []);
+  return { describedSource, chooseDescribedSource };
 }
 
 export type DescribedSourceState = ReturnType<typeof useDescribedSource>;

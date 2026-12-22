@@ -48,5 +48,3 @@ export function summaryScope({ layoutMode, placeScoped, countryScope, realmScope
   const realmOnly = !countryPart && !assessmentScope && realmScope?.size === 1 ? [...realmScope][0] : undefined;
   return { countryPart, realmPart, scoped, scopeKey, scopeQs, realmOnly };
 }
-
-export type SummaryScope = ReturnType<typeof summaryScope>;

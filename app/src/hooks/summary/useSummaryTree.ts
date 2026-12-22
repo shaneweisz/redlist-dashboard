@@ -20,7 +20,7 @@ export function useSummaryTree({ scope, gbifRecordMode, selectedTaxa, selectedSu
   selectedSubgroups: Set<string>;
   fullTable: boolean;
 }) {
-  const { scopeKey, scopeQs, countryPart, assessmentScope, realmScope, isCurrentScope } = scope;
+  const { scopeKey, scopeQs, countryPart, assessmentScope, realmScope, realmOnly, isCurrentScope } = scope;
   // Which rows are open to show their children (e.g., "reptiles", "fishes")
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   // Fetched children keyed by node id
@@ -64,7 +64,6 @@ export function useSummaryTree({ scope, gbifRecordMode, selectedTaxa, selectedSu
       // download per root, shared by every expand under it — lib/tree-children); the
       // route answers other scoped expands and anything the files can't.
       // Under one realm alone, that realm's files (tree/<root>.<realm>.json.br).
-      const realmOnly = !countryPart && !assessmentScope && realmScope?.size === 1 ? [...realmScope][0] : undefined;
       if (!scopeQs || realmOnly) {
         const prebuilt = await treeChildrenFromFiles(taxonId, realmOnly);
         if (prebuilt) {
@@ -95,7 +94,10 @@ export function useSummaryTree({ scope, gbifRecordMode, selectedTaxa, selectedSu
         return next;
       });
     }
-  }, [scopeKey, scopeQs, countryPart, assessmentScope, realmScope, isCurrentScope]);
+    // realmOnly is read; the three it is derived from stay listed so this
+    // callback changes exactly when it always has (the effects below run on it).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scopeKey, scopeQs, countryPart, assessmentScope, realmScope, realmOnly, isCurrentScope]);
 
   /** Whether a row's own counts are in, on their way, or failed (lib/summary/breadcrumb.ts's summaryPending). */
   const isSummaryPending = useCallback(
