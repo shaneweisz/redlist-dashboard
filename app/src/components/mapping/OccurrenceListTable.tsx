@@ -1,9 +1,10 @@
 "use client";
-import { memo, useMemo } from "react";
+import { memo } from "react";
 import { useCellBubbles } from "@/hooks/mapping/list/useCellBubbles";
 import { useCellEditing } from "@/hooks/mapping/list/useCellEditing";
 import { useDuplicateDrag } from "@/hooks/mapping/list/useDuplicateDrag";
 import { useColumnPicker } from "@/hooks/mapping/list/useColumnPicker";
+import { useRecordColumns } from "@/hooks/mapping/list/useRecordColumns";
 import { useRowScroll } from "@/hooks/mapping/list/useRowScroll";
 import { useColumnLayout } from "@/hooks/mapping/list/useColumnLayout";
 import { useRecordSort } from "@/hooks/mapping/list/useRecordSort";
@@ -13,8 +14,8 @@ import { useFindInTable } from "@/hooks/mapping/list/useFindInTable";
 import CellPopups from "./list/CellPopups";
 import ListFooter from "./list/ListFooter";
 import ColumnHeaderRow from "./list/ColumnHeaderRow";
-import { buildRecordColumns } from "./list/columns";
-import type { ColumnDef, OccurrenceListTableProps } from "./list/types";
+import RecordRow, { type RowHighlight } from "./list/RecordRow";
+import type { OccurrenceListTableProps } from "./list/types";
 import { duplicateOf } from "@/lib/mapping/georeferences";
 
 function OccurrenceListTable({
@@ -60,7 +61,7 @@ function OccurrenceListTable({
 
   const scroll = useRowScroll({ focusGbifId, loading });
   const {
-    rowRefs,
+    registerRow,
     scrollRef,
     scrollRowToTop,
   } = scroll;
@@ -82,40 +83,36 @@ function OccurrenceListTable({
     beginHold,
   } = drag;
 
-  const columns = useMemo<ColumnDef[]>(
-    () =>
-      buildRecordColumns({
-        isOutsideNativeRange,
-        nativeRangeSourceLabel,
-        georeferences,
-        localityNotes,
-        dates,
-        exclusions,
-        duplicates,
-        variant,
-        onSaveGeoreference,
-        onClearGeoreference,
-        onSaveLocalityNote,
-        onSaveDate,
-        onClearDate,
-        onExclude,
-        onInclude,
-        editingCoords,
-        editingRadius,
-        editingDate,
-        openCellEditor,
-        closeCellEditor,
-        openNoteEditor,
-        unfolded,
-        toggleUnfolded,
-        showPhoto,
-        hidePhoto,
-        showNote,
-        hideNoteSoon,
-        hideNote,
-      }),
-    [isOutsideNativeRange, nativeRangeSourceLabel, georeferences, localityNotes, dates, exclusions, duplicates, variant, onSaveGeoreference, onClearGeoreference, onSaveLocalityNote, onSaveDate, onClearDate, onExclude, onInclude, editingCoords, editingRadius, editingDate, openCellEditor, closeCellEditor, openNoteEditor, unfolded, toggleUnfolded, showPhoto, hidePhoto, showNote, hideNoteSoon, hideNote]
-  );
+  const columns = useRecordColumns({
+    isOutsideNativeRange,
+    nativeRangeSourceLabel,
+    georeferences,
+    localityNotes,
+    dates,
+    exclusions,
+    duplicates,
+    variant,
+    onSaveGeoreference,
+    onClearGeoreference,
+    onSaveLocalityNote,
+    onSaveDate,
+    onClearDate,
+    onExclude,
+    onInclude,
+    editingCoords,
+    editingRadius,
+    editingDate,
+    openCellEditor,
+    closeCellEditor,
+    openNoteEditor,
+    unfolded,
+    toggleUnfolded,
+    showPhoto,
+    hidePhoto,
+    showNote,
+    hideNoteSoon,
+    hideNote,
+  });
 
   const layout = useColumnLayout({ columns, scrollRef });
   const {
@@ -128,7 +125,7 @@ function OccurrenceListTable({
     sorted,
   } = sort;
 
-  const list = useListRows({ excludedIds, exclusions, sorted, duplicates, unfolded });
+  const list = useListRows({ excludedIds, variant, exclusions, sorted, duplicates, unfolded });
   const {
     isExcluded,
     rows,
@@ -180,96 +177,36 @@ function OccurrenceListTable({
           <tbody>
             {displayRows.map((f, rowIndex) => {
               const id = f.properties.gbifID;
-              const excluded = isExcluded(f);
+              const onRecords = variant === "records";
               const isDuplicate = duplicateOf(exclusions?.[id]) != null;
-              return (
-              <tr
-                key={id}
-                ref={(el) => {
-                  if (el) rowRefs.current.set(id, el);
-                  else rowRefs.current.delete(id);
-                }}
-                // What you can do with a record lives on the right button:
-                // show it on the map, open it on gbif.org, set it aside. A
-                // left click on a row does nothing — it used to select, and
-                // then to open the map panel, and both were a gesture spent
-                // on something a menu says better.
-                onContextMenu={(e) => {
-                  if (!onRowContextMenu) return;
-                  e.preventDefault();
-                  onRowContextMenu(f, { x: e.clientX, y: e.clientY });
-                }}
-                /**
-                 * Press, hold, then drag a record onto the one it duplicates.
-                 * The reason writes itself and names the record kept, which is
-                 * more than anyone would type by hand — and dropping onto a
-                 * duplicate hands the record to that duplicate's own primary,
-                 * since a duplicate of a duplicate is a duplicate of the same
-                 * record.
-                 *
-                 * Held rather than dragged outright, and by hand rather than
-                 * with the browser's own drag and drop: a draggable row can't
-                 * have its text selected, and these rows are read as much as
-                 * they're rearranged. Moving before the hold is up is taken as
-                 * the start of a selection and abandons the drag.
-                 */
-                data-gbif-id={id}
-                onMouseDown={(e) => {
-                  if (!onMarkDuplicate || e.button !== 0) return;
-                  if ((e.target as HTMLElement).closest("button, a, input, select, textarea")) return;
-                  beginHold(id, e.clientX, e.clientY);
-                }}
-                onMouseEnter={() => onHoverRow?.(f)}
-                onMouseLeave={() => onHoverRow?.(null)}
-                className={`border-b border-zinc-100 dark:border-zinc-800 ${
-                  focusGbifId === id
-                    ? "bg-blue-50 dark:bg-blue-950/40 ring-1 ring-inset ring-blue-400"
-                    : hoveredGbifId === id
-                    ? "bg-blue-50 dark:bg-blue-950/40"
+              const highlight: RowHighlight =
+                focusGbifId === id
+                  ? "focused"
+                  : hoveredGbifId === id
+                    ? "hovered"
                     : currentMatch === id
-                      ? "bg-amber-100 dark:bg-amber-900/40"
+                      ? "currentMatch"
                       : matchSet.has(id)
-                        ? "bg-amber-50 dark:bg-amber-950/30"
-                        : "hover:bg-zinc-50 dark:hover:bg-zinc-800/60"
-                } ${excluded && variant === "records" && !isDuplicate ? "opacity-40" : ""} ${
-                  isDuplicate && variant === "records"
-                    ? "bg-zinc-50/80 dark:bg-zinc-800/40 text-zinc-500 dark:text-zinc-400"
-                    : ""
-                } ${draggingId === id ? "opacity-50" : ""} ${
-                  dropTargetId === id
-                    ? "outline outline-2 -outline-offset-2 outline-amber-500 bg-amber-50 dark:bg-amber-950/40"
-                    : ""
-                }`}
-              >
-                {visibleColumns.map((col) => {
-                  const content = col.render
-                    ? col.render(f.properties, f, rowIndex)
-                    : col.value(f.properties, f);
-                  return (
-                    <td
-                      key={col.key}
-                      style={
-                        columnWidths[col.key]
-                          ? {
-                              width: columnWidths[col.key],
-                              minWidth: columnWidths[col.key],
-                              maxWidth: columnWidths[col.key],
-                            }
-                          : undefined
-                      }
-                      className={`${col.compact ? "px-1" : "px-2"} py-1.5 align-top text-zinc-600 dark:text-zinc-300 ${
-                        col.align === "right" ? "text-right" : "text-left"
-                      } ${col.className ?? ""}`}
-                    >
-                      {content === null || content === "" ? (
-                        <span className="text-zinc-300 dark:text-zinc-600">—</span>
-                      ) : (
-                        content
-                      )}
-                    </td>
-                  );
-                })}
-              </tr>
+                        ? "match"
+                        : null;
+              return (
+                <RecordRow
+                  key={id}
+                  feature={f}
+                  rowIndex={rowIndex}
+                  columns={visibleColumns}
+                  columnWidths={columnWidths}
+                  highlight={highlight}
+                  faded={onRecords && !isDuplicate && isExcluded(f)}
+                  duplicate={onRecords && isDuplicate}
+                  dragging={draggingId === id}
+                  dropTarget={dropTargetId === id}
+                  canMarkDuplicate={!!onMarkDuplicate}
+                  registerRow={registerRow}
+                  beginHold={beginHold}
+                  onHoverRow={onHoverRow}
+                  onRowContextMenu={onRowContextMenu}
+                />
               );
             })}
             {rows.length === 0 && (

@@ -1,6 +1,6 @@
 "use client";
 import type { OccurrenceListTableProps } from "@/components/mapping/list/types";
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 
 /**
  * The table's scroll box and its rows by record, for bringing a record to the
@@ -16,6 +16,12 @@ export function useRowScroll({
   const rowRefs = useRef(new Map<number, HTMLTableRowElement>());
 
   const scrollRef = useRef<HTMLDivElement>(null);
+
+  /** Each row says where it is as it mounts, and that it has gone as it leaves. */
+  const registerRow = useCallback((gbifID: number, row: HTMLTableRowElement | null) => {
+    if (row) rowRefs.current.set(gbifID, row);
+    else rowRefs.current.delete(gbifID);
+  }, []);
 
   /**
    * Bring a row to the top of the table rather than merely into view: you're
@@ -42,7 +48,7 @@ export function useRowScroll({
   }, [focusGbifId, loading]);
 
   return {
-    rowRefs,
+    registerRow,
     scrollRef,
     scrollRowToTop,
   };

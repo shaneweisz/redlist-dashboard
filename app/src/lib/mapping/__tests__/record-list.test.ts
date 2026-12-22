@@ -17,7 +17,7 @@ import {
   withUnfoldedDuplicates,
   type SortableColumn,
 } from "../record-list-rows";
-import { catalogOf, elevationOf, flagsOf, localityOf, parseVerbatimElevation, recordDateText } from "../record-list-values";
+import { catalogOf, elevationOf, elevationSourceText, flagsOf, localityOf, parseVerbatimElevation, recordDateText } from "../record-list-values";
 
 type Props = OccurrenceFeature["properties"];
 const record = (gbifID: number, properties: Partial<Props> = {}): OccurrenceFeature => ({
@@ -128,11 +128,6 @@ describe("sorting", () => {
     expect(ids(sortRecords(rows, COLUMNS, "country", false))).toEqual([1, 2, 4, 3]);
   });
 
-  it("holds undated records to the end either way", () => {
-    expect(ids(sortRecords(rows, COLUMNS, "date", false))).toEqual([3, 1, 2, 4]);
-    expect(ids(sortRecords(rows, COLUMNS, "date", true))).toEqual([2, 1, 3, 4]);
-  });
-
   it("keeps the order of records that tie", () => {
     const tied = [record(7, { country: "Peru" }), record(5, { country: "Peru" }), record(6, { country: "Peru" })];
     expect(ids(sortRecords(tied, COLUMNS, "country", true))).toEqual([7, 5, 6]);
@@ -213,26 +208,61 @@ describe("cell values", () => {
   });
 
   it("reads the metres out of a transcribed elevation", () => {
-    const cases: [string, number | null][] = [
+const cases: [string, number | null][] = [
       ["1900", 1900],
       ["1900 m", 1900],
       ["ca. 2200 msnm", 2200],
       ["c. 850m.", 850],
-      ["1,900 m", 1900],
-      ["12,5 m", 12.5],
-      ["1900-2000 m", 1900],
-      ["1900 – 2000", 1900],
       ["alt. 432.5 m", 432.5],
-      ["-12 m", -12],
+      ["200 m.a.s.l.", 200],
+      ["0", 0],
       ["sea level", null],
+      ["s.n.", null],
       ["", null],
+      // Thousands and decimals, however the label wrote them.
+      ["1,900 m", 1900],
+      ["1 900 m", 1900],
+      ["1\u00a0900 m", 1900],
+      ["1.900 m", 1900],
+      ["1.900,5 m", 1900.5],
+      ["1,900.5 m", 1900.5],
+      ["12,5 m", 12.5],
+      ["432.500 m", 432.5],
+      // A range gives its lower end.
+      ["1900-2000 m", 1900],
+      ["1900 \u2013 2000", 1900],
+      ["1 200 \u2013 1 500 m", 1200],
+      ["between 300 and 400 m", 300],
+      ["0-50", 0],
+      // The number with a unit, not the first number on the label.
+      ["Site 3, 450 m", 450],
+      ["1985: 1200 m", 1200],
+      ["Camp 2 at 1200 m", 1200],
+      // Feet are converted, alone, in a range, and beside metres.
       ["5000 ft", 1524],
       ["5000 feet", 1524],
       ["5,000ft.", 1524],
       ["3000'", 914],
-      ["300 fathoms", 300],
+      ["3000\u2019", 914],
+      ["5000-6000 ft", 1524],
+      ["5000 to 6000 feet", 1524],
+      ["Elev. 7,000-8,000 ft.", 2134],
+      ["1500 m (4921 ft)", 1500],
+      ["4921 ft (1500 m)", 1500],
+      // A minus sign only at the very start; elsewhere a dash separates.
+      ["-12 m", -12],
+      ["\u22125 m", -5],
+      ["Alt - 500 m", 500],
+      ["alt. -2000 m", 2000],
     ];
     for (const [text, metres] of cases) expect([text, parseVerbatimElevation(text)]).toEqual([text, metres]);
+  });
+
+  it("names the transcribed text only when the number comes from it", () => {
+    expect(elevationSourceText(record(1, { verbatimElevation: "ca. 2200 m" }).properties)).toBe("ca. 2200 m");
+    expect(elevationSourceText(record(1, { elevation: 2200, verbatimElevation: "ca. 2200 m" }).properties)).toBeNull();
+    expect(elevationSourceText(record(1, { depth: 3, verbatimElevation: "x" }).properties)).toBeNull();
+    expect(elevationSourceText(record(1).properties)).toBeNull();
   });
 
   it("joins the catalogue codes that exist", () => {

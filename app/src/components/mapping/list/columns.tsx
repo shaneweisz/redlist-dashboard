@@ -6,7 +6,7 @@ import { formatBasis } from "@/lib/mapping/record-filter";
 import { duplicateOf } from "@/lib/mapping/georeferences";
 import { chartControlClass } from "@/components/redlist/chart-controls";
 import type { OccurrenceFeature } from "@/lib/mapping/occurrence-types";
-import { catalogOf, elevationOf, EXTRA_COLUMNS, flagsOf, localityOf } from "@/lib/mapping/record-list-values";
+import { catalogOf, elevationOf, elevationSourceText, EXTRA_COLUMNS, flagsOf, localityOf } from "@/lib/mapping/record-list-values";
 
 
 /**
@@ -296,7 +296,10 @@ export function buildRecordColumns(ctx: RecordColumnsContext): ColumnDef[] {
       value: (p) => elevationOf(p),
       render: (p) => {
         const e = elevationOf(p);
-        return e == null ? null : `${e} m`;
+        if (e == null) return null;
+        // Read out of the label's own words, so those words are one hover away.
+        const transcribed = elevationSourceText(p);
+        return transcribed ? <span title={`Transcribed as: ${transcribed}`}>{`${e} m`}</span> : `${e} m`;
       },
     },
     {

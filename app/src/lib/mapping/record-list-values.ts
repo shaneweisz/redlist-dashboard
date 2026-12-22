@@ -92,22 +92,48 @@ export function localityOf(p: OccurrenceFeature["properties"]): string {
   return p.locality || p.verbatimLocality || "";
 }
 
+const FEET = String.raw`(?:ft|feet|foot|pies?)\b|['′’ʼ]`;
+const METRES = String.raw`(?:m|mts?|msnm|masl|meters?|metres?|metros?)\b`;
+/** After a number: an optional second number making it a range, then the unit. */
+const UNIT_AFTER = new RegExp(
+  String.raw`^\s*(?:(?:[-–—]|to|or|and|a|y|bis)\s*\d[\d.]*\s*)?(?:(${FEET})|${METRES})`,
+  "i"
+);
+/** Nothing on land is higher, so a larger reading means the separators were misread. */
+const HIGHEST_FEET = 30000;
+
 /**
  * The number of metres in a transcribed elevation ("1900", "ca. 2200 m",
- * "1,900 msnm", "5000 ft"), or null when there is no number in it. A range
- * gives its lower end, and feet are converted, since the column says metres.
+ * "1 900 msnm", "1.900 m", "5000 ft"), or null when there is no number in it.
+ *
+ * - The number read is the first one with a unit after it, else the first.
+ * - A range gives its lower end.
+ * - Feet are converted and rounded to the metre, since the column says
+ *   metres. Other units (km, fathoms) are not recognised.
+ * - A space, comma or full stop before exactly three digits groups thousands.
+ * - A minus sign counts only at the very start: elsewhere a dash separates.
  */
 export function parseVerbatimElevation(text: string): number | null {
-  // A comma before three digits groups thousands; before one or two it is a decimal point.
-  const plain = text.replace(/(\d),(?=\d{3}(?!\d))/g, "$1").replace(/(\d),(?=\d{1,2}(?!\d))/g, "$1.");
-  const match = /\d+(?:\.\d+)?/.exec(plain);
-  if (!match) return null;
-  // A minus sign only when it stands apart: the hyphen of "1900-2000" is not one.
-  const before = plain.slice(0, match.index);
-  const negative = /(?:^|\s)-\s*$/.test(before);
-  const feet = /^\s*(?:ft\b|feet\b|foot\b|pies\b|['′])/i.test(plain.slice(match.index + match[0].length));
-  const value = parseFloat(match[0]) * (negative ? -1 : 1);
-  return feet ? Math.round(value * 0.3048) : value;
+  const plain = text
+    .replace(/(?<![\d.,])(\d{1,3})[ \u00a0\u202f](?=\d{3}(?!\d))/g, "$1")
+    .replace(/(?<![\d.,])([1-9]\d{0,2})((?:\.\d{3})+)(?![\d.])/g, (whole, lead: string, groups: string) => {
+      const joined = lead + groups.replace(/\./g, "");
+      return Number(joined) <= HIGHEST_FEET ? joined : whole;
+    })
+    .replace(/(\d),(?=\d{3}(?!\d))/g, "$1")
+    .replace(/(\d),(?=\d{1,2}(?!\d))/g, "$1.");
+  const numbers = [...plain.matchAll(/\d+(?:\.\d+)?/g)];
+  if (numbers.length === 0) return null;
+  const after = (m: RegExpMatchArray) => UNIT_AFTER.exec(plain.slice(m.index! + m[0].length));
+  const chosen = numbers.find((m) => after(m)) ?? numbers[0];
+  const negative = /^\s*[-−]\s*$/.test(plain.slice(0, chosen.index!));
+  const value = parseFloat(chosen[0]) * (negative ? -1 : 1);
+  return after(chosen)?.[1] ? Math.round(value * 0.3048) : value;
+}
+
+/** The transcribed elevation, when that is where the Elevation column's number comes from. */
+export function elevationSourceText(p: OccurrenceFeature["properties"]): string | null {
+  return p.elevation == null && p.depth == null && p.verbatimElevation ? p.verbatimElevation : null;
 }
 
 /** Elevation, or depth shown as a negative when only depth is recorded. */
