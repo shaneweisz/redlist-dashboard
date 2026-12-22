@@ -1,15 +1,10 @@
 "use client";
-
 import type { ColumnDef, RecordColumnsContext } from "./types";
 import { cellHelpers } from "./cellHelpers";
 import { coordinatesColumn, dateColumn, uncertaintyColumn } from "./editableColumns";
 import { formatBasis } from "@/lib/mapping/record-filter";
-import {
-  duplicateOf,
-} from "@/lib/mapping/georeferences";
-import {
-  chartControlClass,
-} from "@/components/redlist/chart-controls";
+import { duplicateOf } from "@/lib/mapping/georeferences";
+import { chartControlClass } from "@/components/redlist/chart-controls";
 import type { OccurrenceFeature } from "@/lib/mapping/occurrence-types";
 import { catalogOf, elevationOf, EXTRA_COLUMNS, flagsOf, localityOf } from "@/lib/mapping/record-list-values";
 

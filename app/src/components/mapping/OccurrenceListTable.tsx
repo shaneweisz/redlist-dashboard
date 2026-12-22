@@ -1,5 +1,4 @@
 "use client";
-
 import { memo, useMemo } from "react";
 import { useCellBubbles } from "@/hooks/mapping/list/useCellBubbles";
 import { useCellEditing } from "@/hooks/mapping/list/useCellEditing";
@@ -16,9 +15,7 @@ import ListFooter from "./list/ListFooter";
 import ColumnHeaderRow from "./list/ColumnHeaderRow";
 import { buildRecordColumns } from "./list/columns";
 import type { ColumnDef, OccurrenceListTableProps } from "./list/types";
-import {
-  duplicateOf,
-} from "@/lib/mapping/georeferences";
+import { duplicateOf } from "@/lib/mapping/georeferences";
 
 function OccurrenceListTable({
   occurrences,

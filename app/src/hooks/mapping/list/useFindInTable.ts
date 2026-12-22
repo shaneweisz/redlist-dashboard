@@ -1,5 +1,4 @@
 "use client";
-
 import { findMatchingIds } from "@/lib/mapping/record-list-rows";
 import type { ColumnLayoutState } from "@/hooks/mapping/list/useColumnLayout";
 import type { ListRowsState } from "@/hooks/mapping/list/useListRows";

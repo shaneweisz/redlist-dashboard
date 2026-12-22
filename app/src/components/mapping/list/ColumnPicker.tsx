@@ -1,12 +1,8 @@
 "use client";
-
 import type { ColumnLayoutState } from "@/hooks/mapping/list/useColumnLayout";
 import type { ColumnPickerState } from "@/hooks/mapping/list/useColumnPicker";
 import { createPortal } from "react-dom";
-
-import {
-  CHART_MENU_PANEL_CLASS,
-} from "@/components/redlist/chart-controls";
+import { CHART_MENU_PANEL_CLASS } from "@/components/redlist/chart-controls";
 import { PINNED_COLUMNS } from "@/lib/mapping/record-list-layout";
 
 const RESET_LINK_CLASS = "text-[11px] text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300 underline decoration-dotted";

@@ -1,5 +1,4 @@
 "use client";
-
 import type { ColumnLayoutState } from "@/hooks/mapping/list/useColumnLayout";
 import type { RecordSortState } from "@/hooks/mapping/list/useRecordSort";
 

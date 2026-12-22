@@ -1,10 +1,8 @@
 "use client";
-
 import { firstSortAscending, sortRecords } from "@/lib/mapping/record-list-rows";
 import type { ColumnDef } from "@/components/mapping/list/types";
 import { useMemo, useState } from "react";
 import type { OccurrenceListTableProps } from "@/components/mapping/list/types";
-
 import { loadSortPrefs, saveSortPrefs } from "@/lib/mapping/record-list-prefs";
 
 /**

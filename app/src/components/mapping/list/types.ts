@@ -66,17 +66,8 @@ export interface OccurrenceListTableProps {
   onClearGeoreference?: (feature: OccurrenceFeature) => void;
   /** The record currently highlighted on the map, so its row can match. */
   hoveredGbifId?: number | null;
-  /**
-   * A record the table should scroll to and pick out — set by "View all GBIF
-   * fields" on the map. The map can only draw a position; every other field
-   * GBIF publishes is a column here, so that's where the answer lives.
-   */
   /** Pointer entered/left a row — the map highlights the matching record. */
   onHoverRow?: (feature: OccurrenceFeature | null) => void;
-  /**
-   * A row was clicked. The map pins that record's panel, the mirror of a click
-   * on a point scrolling the table to its row.
-   */
   /** Records the filters have excluded. They stay in the table, greyed, rather
    *  than vanishing — a record you can't see is a record you can't judge. */
   excludedIds?: Set<number>;
@@ -124,9 +115,6 @@ export interface OccurrenceListTableProps {
   onInclude?: (gbifIDs: number[]) => void;
   /** Fill the height of the column the table is in. */
   fillHeight?: boolean;
-  /** How the map and this table are arranged, when the caller offers a choice.
-   *  The control lives here, beside the column picker, because both are
-   *  questions about how you want to read the table. */
 }
 
 /** A photo shown large beside the pointer while its thumbnail is hovered. */
@@ -168,7 +156,7 @@ export interface RecordColumnsContext {
   onClearDate: OccurrenceListTableProps["onClearDate"];
   onExclude: OccurrenceListTableProps["onExclude"];
   onInclude: OccurrenceListTableProps["onInclude"];
-  /** The record whose coordinates, radius or date is being typed. */
+  /** The records whose coordinates, radius and date are being typed, if any. */
   editingCoords: CellEditingState["editingCoords"];
   editingRadius: CellEditingState["editingRadius"];
   editingDate: CellEditingState["editingDate"];

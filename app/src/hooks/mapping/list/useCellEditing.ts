@@ -1,5 +1,4 @@
 "use client";
-
 import type { OccurrenceListTableProps } from "@/components/mapping/list/types";
 import { useCallback, useState } from "react";
 import type { OccurrenceFeature } from "@/lib/mapping/occurrence-types";

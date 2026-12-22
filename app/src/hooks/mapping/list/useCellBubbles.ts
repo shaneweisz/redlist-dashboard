@@ -1,5 +1,4 @@
 "use client";
-
 import type { HoverBubble, MediaPreview } from "@/components/mapping/list/types";
 import { useCallback, useRef, useState } from "react";
 

@@ -2,10 +2,13 @@ import { QUALITY_FLAG_LABELS, type QualityFlag } from "@/lib/mapping/quality-fla
 import { formatGbifIssue } from "@/lib/gbif";
 import type { OccurrenceFeature } from "@/lib/mapping/occurrence-types";
 
+/** What a column sorts and is searched by; null is a blank. */
+export type SortValue = string | number | null;
+
 /**
  * The rest of the Darwin Core a GBIF occurrence carries, available from the
- * column picker and off by default. The visible set below is what an assessor
- * reads first; these are what they reach for when a particular question comes
+ * column picker and off by default. The default set (record-list-layout.ts) is what an
+ * assessor reads first; these are what they reach for when a particular question comes
  * up — a name's type status, an eDNA record's sampling protocol, somebody
  * else's georeferenceRemarks on the same locality.
  */
@@ -127,5 +130,3 @@ export function flagsOf(
 export function catalogOf(p: OccurrenceFeature["properties"]): string {
   return [p.institutionCode, p.collectionCode, p.catalogNumber].filter(Boolean).join(" · ");
 }
-
-export type SortValue = string | number | null;

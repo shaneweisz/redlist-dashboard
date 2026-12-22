@@ -1,12 +1,10 @@
 "use client";
-
 import type { ColumnLayoutState } from "@/hooks/mapping/list/useColumnLayout";
 import type { ColumnPickerState } from "@/hooks/mapping/list/useColumnPicker";
 import type { FindInTableState } from "@/hooks/mapping/list/useFindInTable";
 import type { ListRowsState } from "@/hooks/mapping/list/useListRows";
 import ColumnPicker from "./ColumnPicker";
 import type { OccurrenceListTableProps } from "./types";
-
 import {
   CHART_INPUT_CLASS,
   chartControlClass,

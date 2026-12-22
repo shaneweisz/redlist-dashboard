@@ -1,10 +1,8 @@
 "use client";
-
 import { withUnfoldedDuplicates } from "@/lib/mapping/record-list-rows";
 import type { RecordSortState } from "@/hooks/mapping/list/useRecordSort";
 import { useCallback, useMemo, useState } from "react";
 import type { OccurrenceListTableProps } from "@/components/mapping/list/types";
-
 import type { OccurrenceFeature } from "@/lib/mapping/occurrence-types";
 
 /**

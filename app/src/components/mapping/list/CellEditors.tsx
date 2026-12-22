@@ -1,5 +1,4 @@
 "use client";
-
 import { useState } from "react";
 import { parseAssessorDate, parseCoordinateEntry } from "@/lib/mapping/georeferences";
 import { CHART_INPUT_CLASS, FOCUS_RING } from "@/components/redlist/chart-controls";
@@ -8,7 +7,7 @@ import { CHART_INPUT_CLASS, FOCUS_RING } from "@/components/redlist/chart-contro
  * An inline cell editor's box: the compact control size, with the border
  * colour left to the caller, since it says whether what's typed is valid.
  */
-export const CELL_EDITOR_BOX = `text-[11px] leading-[14px] rounded-md border bg-white dark:bg-zinc-900 px-1.5 py-0.5 ${FOCUS_RING}`;
+const CELL_EDITOR_BOX = `text-[11px] leading-[14px] rounded-md border bg-white dark:bg-zinc-900 px-1.5 py-0.5 ${FOCUS_RING}`;
 
 /**
  * Typing a date into the Date cell.

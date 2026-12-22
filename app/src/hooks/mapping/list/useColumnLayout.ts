@@ -1,9 +1,7 @@
 "use client";
-
 import type { RowScrollState } from "@/hooks/mapping/list/useRowScroll";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ColumnDef } from "@/components/mapping/list/types";
-
 import { clearColumnPrefs, loadColumnPrefs, saveColumnPrefs, type ColumnPrefs } from "@/lib/mapping/record-list-prefs";
 import { PINNED_COLUMNS, DEFAULT_VISIBLE_COLUMNS, clampColumnWidth, layoutWithColumnMoved, layoutWithVisible, orderColumns } from "@/lib/mapping/record-list-layout";
 
@@ -11,6 +9,9 @@ import { PINNED_COLUMNS, DEFAULT_VISIBLE_COLUMNS, clampColumnWidth, layoutWithCo
  * Which columns are drawn, in what order and how wide: the reader's saved
  * layout applied to the catalogue of columns, and the gestures that change it
  * (the picker's ticks, dragging a header, dragging a column's edge).
+ *
+ * Its actions are plain closures over the current render, so a component that
+ * takes them must not be memoised on them.
  */
 export function useColumnLayout({
   columns,
@@ -49,9 +50,8 @@ export function useColumnLayout({
     [columnPrefs]
   );
 
-  // The excluded list's own two columns are always drawn: they aren't fields
-  // of the record but the tab's reason for existing, and a saved layout from
-  // before they existed doesn't know to ask for them.
+  // The pinned columns are always drawn: they aren't fields of the record,
+  // and a saved layout from before they existed doesn't know to ask for them.
   const visibleColumns = useMemo(
     () => orderedColumns.filter((c) => PINNED_COLUMNS.has(c.key) || visibleKeys.has(c.key)),
     [orderedColumns, visibleKeys]

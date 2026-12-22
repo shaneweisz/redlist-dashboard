@@ -1,9 +1,4 @@
 "use client";
-
-
-
-
-
 import type { CellHelpers, RecordColumnsContext } from "./types";
 import type { OccurrenceFeature } from "@/lib/mapping/occurrence-types";
 

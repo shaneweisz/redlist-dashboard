@@ -1,12 +1,7 @@
 "use client";
-
 import type { CellHelpers, ColumnDef, RecordColumnsContext } from "./types";
 import { CoordinateCellEditor, DateCellEditor, RadiusCellEditor } from "./CellEditors";
-import {
-  isGeoreferenceable,
-} from "@/lib/mapping/georeferences";
-
-
+import { isGeoreferenceable } from "@/lib/mapping/georeferences";
 import { recordDateText } from "@/lib/mapping/record-list-values";
 
 /** The Date column: the record's date, or the one the assessor typed over it. */

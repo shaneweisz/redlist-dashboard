@@ -1,10 +1,7 @@
 "use client";
-
 import type { OccurrenceListTableProps } from "@/components/mapping/list/types";
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  resolvePrimary,
-} from "@/lib/mapping/georeferences";
+import { resolvePrimary } from "@/lib/mapping/georeferences";
 
 /** How long the button is held, and how far it may stray, before it's a drag. */
 const HOLD_MS = 350;
@@ -105,9 +102,7 @@ export function useDuplicateDrag({
 
   return {
     draggingId,
-    setDraggingId,
     dropTargetId,
-    setDropTargetId,
     beginHold,
   };
 }

@@ -1,5 +1,4 @@
 "use client";
-
 import type { OccurrenceListTableProps } from "@/components/mapping/list/types";
 import { useEffect, useRef } from "react";
 

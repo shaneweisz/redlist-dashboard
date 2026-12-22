@@ -2,6 +2,8 @@
  * Which of the record list's columns are drawn, in what order and how wide.
  */
 
+import type { ColumnPrefs } from "@/lib/mapping/record-list-prefs";
+
 /**
  * Never hidden, never offered in the column picker, and always first: the
  * row's number and marks, and the excluded list's own columns.
@@ -18,13 +20,6 @@ export const DEFAULT_VISIBLE_COLUMNS = [
 /** Narrow enough to still show something, wide enough to be worth dragging to. */
 export const MIN_COLUMN_WIDTH = 60;
 export const MAX_COLUMN_WIDTH = 900;
-
-/** A saved layout: the order of every column, which are shown, and their widths. */
-export interface ColumnLayout {
-  order: string[];
-  visible: string[];
-  widths: Record<string, number>;
-}
 
 /**
  * The catalogue in the reader's own order. Unknown keys in a saved layout are
@@ -54,7 +49,7 @@ export function layoutWithVisible(
   orderedKeys: string[],
   shown: Iterable<string>,
   widths: Record<string, number>
-): ColumnLayout {
+): ColumnPrefs {
   const wanted = new Set(shown);
   return { order: orderedKeys, visible: orderedKeys.filter((k) => wanted.has(k)), widths };
 }
@@ -69,7 +64,7 @@ export function layoutWithColumnMoved(
   widths: Record<string, number>,
   dragged: string | null,
   target: string
-): ColumnLayout | null {
+): ColumnPrefs | null {
   if (!dragged || dragged === target) return null;
   const order = [...orderedKeys];
   const from = order.indexOf(dragged);

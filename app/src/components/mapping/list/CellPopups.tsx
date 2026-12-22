@@ -1,15 +1,11 @@
 "use client";
-
 import type { CellBubblesState } from "@/hooks/mapping/list/useCellBubbles";
 import type { CellEditingState } from "@/hooks/mapping/list/useCellEditing";
 import { createPortal } from "react-dom";
 import { browserLanguage, googleTranslateUrl, languageName } from "@/lib/mapping/translate";
 import LinkifiedText from "../LinkifiedText";
-
 import { gbifImageCredit } from "@/lib/image-credit";
-import {
-  CHART_INPUT_CLASS,
-} from "@/components/redlist/chart-controls";
+import { CHART_INPUT_CLASS } from "@/components/redlist/chart-controls";
 
 /** How wide the hover bubble is allowed to get, and what it's clamped by. */
 const HOVER_NOTE_MAX_WIDTH = 320;
