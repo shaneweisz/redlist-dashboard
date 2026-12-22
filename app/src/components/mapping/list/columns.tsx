@@ -290,16 +290,19 @@ export function buildRecordColumns(ctx: RecordColumnsContext): ColumnDef[] {
     {
       key: "elevation",
       label: "Elevation",
-      title: "elevation in metres — a negative value is a recorded depth",
+      title: "elevation in metres — a negative value is a recorded depth. Where GBIF has only the label's wording, that is shown as written.",
       className: "whitespace-nowrap tabular-nums",
       align: "right",
       value: (p) => elevationOf(p),
       render: (p) => {
         const e = elevationOf(p);
-        if (e == null) return null;
-        // Read out of the label's own words, so those words are one hover away.
+        // Herbarium sheets often carry only the transcribed string ("1900",
+        // "ca. 2200 m", "5000 ft"). It is shown as written: elevation is one of
+        // the strongest constraints when georeferencing a historical locality
+        // by hand, and reading a number out of it would be a guess at its unit.
         const transcribed = elevationSourceText(p);
-        return transcribed ? <span title={`Transcribed as: ${transcribed}`}>{`${e} m`}</span> : `${e} m`;
+        if (transcribed) return transcribed;
+        return e == null ? null : `${e} m`;
       },
     },
     {

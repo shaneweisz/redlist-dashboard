@@ -36,6 +36,16 @@ describe("the record list's columns", () => {
     expect(ids(sortRecords(rows, columns, "date", true))).toEqual([2, 3, 1, 4]);
   });
 
+  it("shows a transcribed elevation as written, and GBIF's own in metres", () => {
+    const elevation = buildRecordColumns(context()).find((c) => c.key === "elevation")!;
+    const cell = (properties: Partial<Props>) => { const f = record(1, properties); return elevation.render!(f.properties, f, 0); };
+    expect(cell({ verbatimElevation: "ca. 2200 m" })).toBe("ca. 2200 m");
+    expect(cell({ verbatimElevation: "5000 ft" })).toBe("5000 ft");
+    expect(cell({ elevation: 1200, verbatimElevation: "ca. 2200 m" })).toBe("1200 m");
+    expect(cell({ depth: 30 })).toBe("-30 m");
+    expect(cell({})).toBeNull();
+  });
+
   it("gives every column a key of its own", () => {
     const keys = buildRecordColumns(context({ variant: "excluded", duplicates: new Map([[1, [record(9)]]]) })).map((c) => c.key);
     expect(new Set(keys).size).toBe(keys.length);

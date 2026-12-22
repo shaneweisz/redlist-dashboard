@@ -92,64 +92,29 @@ export function localityOf(p: OccurrenceFeature["properties"]): string {
   return p.locality || p.verbatimLocality || "";
 }
 
-const FEET_WORD = String.raw`(?:ft|feet|foot|pies?|pieds?)\b`;
-const FEET_MARK = String.raw`['′’ʼ](?![\w\d])`;
-const METRES = String.raw`(?:m|mts?|msnm|masl|meters?|metres?|metros?)\b`;
-/** Between the two ends of a range: a dash or other mark, or a short joining word. */
-const RANGE_JOIN = String.raw`(?:\s*[-–—/~…]+\s*|\s+(?:to|or|and|a|y|bis|à|e|tot)\s+)`;
-const METRES_AFTER = new RegExp(String.raw`^\s*${METRES}`, "i");
-/** After a number: an optional upper end making it a range, then feet as a word, or as a mark. */
-const FEET_AFTER = new RegExp(String.raw`^(?:${RANGE_JOIN}\d[\d.]*)?\s*(?:(${FEET_WORD})|${FEET_MARK})`, "i");
-/** Nothing on land is higher, in feet or in metres. */
-const HIGHEST = 30000;
-
 /**
- * The number of metres in a transcribed elevation ("1900", "ca. 2200 m",
- * "1 900 msnm", "1.900 m", "5000 ft"), or null when there is no number in it.
- *
- * Deliberately plain, so what it gives is predictable:
- * - It reads the first number. A range gives its lower end, and a tolerance
- *   ("1500 ± 50 m") or a second unit ("1500 m (4921 ft)") is not looked at.
- * - One space, comma, full stop or apostrophe before exactly three digits
- *   groups thousands, where that gives 1,000 to 30,000. So "1.900 m" is 1900,
- *   and so is the rare "1.900" that meant a decimal.
- * - A comma before one or two digits is a decimal point.
- * - Feet are converted and rounded to the metre, since the column says
- *   metres. Other units (km, fathoms) are not recognised.
- * - A minus sign counts only at the very start: elsewhere a dash separates.
+ * Where a transcribed elevation ("ca. 2200 m", "1900-2000 m") falls when the
+ * column is sorted: its first number, or null without one. Only for ordering.
+ * The cell shows the label's own words, so nothing here is read as a value.
  */
-export function parseVerbatimElevation(text: string): number | null {
-  const plain = text
-    .replace(/(?<![\d.,'’ʼ])([1-9]\d{0,2})[ \u00a0\u202f.,'’ʼ](\d{3})(?![\d'’ʼ]|[.,]\d{3})/g, (whole, lead: string, rest: string) =>
-      Number(lead + rest) <= HIGHEST ? lead + rest : whole
-    )
-    .replace(/(\d),(?=\d{1,2}(?!\d))/g, "$1.");
-  const first = /\d+(?:\.\d+)?|\.\d+/.exec(plain);
-  if (!first) return null;
-  const negative = /^\s*[-−]\s*$/.test(plain.slice(0, first.index));
-  const value = parseFloat(first[0]) * (negative ? -1 : 1);
-  const after = plain.slice(first.index + first[0].length);
-  if (METRES_AFTER.test(after)) return value;
-  const feet = FEET_AFTER.exec(after);
-  // A bare mark is feet only when it is the one such mark and nothing says
-  // coordinates: "3°15'S" and a quoted "'1200'" are not heights in feet.
-  const isFeet = feet != null && (feet[1] != null || (!plain.includes("°") && (plain.match(/['′’ʼ]/g) ?? []).length === 1));
-  return isFeet ? Math.round(value * 0.3048) + 0 : value;
+export function transcribedElevationSortValue(text: string): number | null {
+  const first = /\d+(?:\.\d+)?/.exec(text);
+  return first ? parseFloat(first[0]) : null;
 }
 
-/** The transcribed elevation, when that is where the Elevation column's number comes from. */
+/** The elevation as the label has it, when GBIF gives no elevation or depth of its own. */
 export function elevationSourceText(p: OccurrenceFeature["properties"]): string | null {
   return p.elevation == null && p.depth == null && p.verbatimElevation ? p.verbatimElevation : null;
 }
 
-/** Elevation, or depth shown as a negative when only depth is recorded. */
+/**
+ * The number the Elevation column sorts by: elevation, or depth as a negative
+ * when only depth is recorded, or the first number of the transcribed text.
+ */
 export function elevationOf(p: OccurrenceFeature["properties"]): number | null {
   if (p.elevation != null) return p.elevation;
   if (p.depth != null) return -p.depth;
-  // Herbarium sheets often only have the transcribed string ("1900", "ca. 2200 m"),
-  // which is worth showing: elevation is one of the strongest constraints when
-  // georeferencing a historical locality by hand.
-  if (p.verbatimElevation) return parseVerbatimElevation(p.verbatimElevation);
+  if (p.verbatimElevation) return transcribedElevationSortValue(p.verbatimElevation);
   return null;
 }
 
