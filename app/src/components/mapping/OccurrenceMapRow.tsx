@@ -2885,12 +2885,11 @@ export default function OccurrenceMapRow({
                 <> Showing <strong>{georeferencedFilteredCount.toLocaleString()}</strong> after filters{showAllRecords && allRecordsTiles ? "; the cyan dots follow only the record type and date filters" : ""}.</>
               )}
               {/* Said here because the legend starts rolled up where there are
-                  several names, and these outnumber the sample's dots. The
-                  total beside it counts the records GBIF flags; these don't.
-                  "Roughly" because a dot is the middle of its records, not a record:
-                  zoomed out, a coast's can be drawn at sea. */}
+                  several names, and these outnumber the sample's dots. What
+                  a dot is, and that flagged records are left out, is in the
+                  legend row's tooltip. */}
               {showAllRecords && allRecordsTiles && (
-                <> <span className="text-cyan-700 dark:text-cyan-400">Cyan dots show roughly where all of them are{(recordSetTotals?.issue ?? 0) > 0 ? ", except any GBIF flags as suspect" : ""}.</span></>
+                <> <span className="text-cyan-700 dark:text-cyan-400">Cyan dots show where the rest are.</span></>
               )}
               {/* The cyan dots can't be clicked, so what to do about one is said here. */}
               {!isFullSample && <> {loadInView}{showAllRecords && allRecordsTiles && !viewLoaded && " to open them."}</>}
@@ -5509,7 +5508,7 @@ export default function OccurrenceMapRow({
       </label>
       {allRecordsTiles && (
         <label
-          title="Every record GBIF has trusted coordinates for, grouped by area: the bigger the dot, the more records. A dot is the middle of its group, so its place is approximate until you zoom in. Follows the Basis of Record and date filters, not the others."
+          title="Every GBIF record with coordinates, except any GBIF flags as suspect, grouped by area: the bigger the dot, the more records. A dot is the middle of its group, so its place is approximate until you zoom in. Follows the Basis of Record and date filters, not the others."
           className="flex items-center gap-1.5 px-2 py-0.5 hover:bg-zinc-50 dark:hover:bg-zinc-700 cursor-pointer text-[11px]"
         >
           <input
