@@ -8,6 +8,8 @@ import {
   type OccurrenceTaxa,
   type RecordSetTotals,
 } from "@/lib/mapping/occurrence-types";
+import { hasPosition } from "@/lib/mapping/occurrence-style";
+import { inArea, type MapArea } from "@/lib/mapping/map-area";
 import { classifyOccurrence, GBIF_BASIS_OF_RECORD, isMapped, type RecordTypeKey } from "@/lib/mapping/record-filter";
 
 // How many records the first sample of each record set asks for. More of one
@@ -17,9 +19,8 @@ export const SAMPLE_SIZE = 300;
 // How many additional records to fetch per "Load more" click on a Basis of Record row.
 export const BASIS_OF_RECORD_LOAD_MORE_BATCH = 200;
 
-// How many additional records to fetch per click of the general "Load N more" button
-// next to the "Loaded X of Y" badge (all basis-of-record categories together).
-export const OVERALL_LOAD_MORE_BATCH = 200;
+/** Requests one click of "load more in view" may make to find records not loaded yet. */
+const MAX_AREA_ROUNDS = 4;
 
 /** How many edited records to ask back by id at once; the route caps at 100. */
 const EDITED_IDS_PER_REQUEST = 100;
@@ -73,12 +74,12 @@ export function useOccurrenceData(
   const [totalOccurrences, setTotalOccurrences] = useState<number | null>(null);
   // Bounding box from API: [minLon, minLat, maxLon, maxLat]
   const [bbox, setBbox] = useState<[number, number, number, number] | null>(null);
-  // How far into the route's own (all-basis-of-record) list we've paged: human
-  // observations, then every other record type, then the flagged records, each
-  // newest year first (see api/occurrences/route.ts). Kept separate from
-  // occurrences.length, which also grows via loadMoreForCategory's per-category
-  // fetches and would desync from what that list considers "next" if reused here.
-  const [generalOffset, setGeneralOffset] = useState(0);
+  /** The first sample's records with a position: the start of the route's list, which loadMoreInArea goes on from. */
+  const sampleIdsRef = useRef<Set<number>>(new Set());
+  /** How far each area's own list has been paged, by the area. */
+  const areaOffsetsRef = useRef(new Map<string, number>());
+  /** The last area loaded to its end, and how many records are in it. */
+  const [loadedArea, setLoadedArea] = useState<{ area: MapArea; total: number } | null>(null);
   const [recordSetTotals, setRecordSetTotals] = useState<RecordSetTotals | null>(null);
 
   // The species the map is about now, for a response to check itself against
@@ -126,12 +127,9 @@ export function useOccurrenceData(
         setCountedTaxa(data.metadata?.taxa ?? null);
         setTaxonKeys(data.metadata?.taxonKeys ?? []);
         setTaxonTotals(data.metadata?.taxonTotals ?? {});
-        // How far the records-with-coordinates list has been paged, which is
-        // the sample size — not the number of records that came back. The
-        // unmapped set is fetched under its own limit and merged in, so
-        // the feature count covers both lists and, used as an offset,
-        // skipped everything between here and there on the next page.
-        setGeneralOffset(SAMPLE_SIZE);
+        sampleIdsRef.current = new Set((data.features ?? []).filter(hasPosition).map((o) => o.properties.gbifID));
+        areaOffsetsRef.current.clear();
+        setLoadedArea(null);
         setLoadingOccurrences(false);
       })
       .catch((err) => {
@@ -240,10 +238,8 @@ export function useOccurrenceData(
   // Basis-of-record category currently fetching more records, if any (drives the
   // per-row "Load more" spinner/disabled state in the dropdown).
   const [loadingMoreCategory, setLoadingMoreCategory] = useState<string | null>(null);
-  // True while the general "Load N more" button (next to the "Loaded X of Y" badge)
-  // is fetching the next unfiltered batch — separate from loadingMoreCategory since
-  // this isn't scoped to one basis-of-record category.
-  const [loadingMoreOverall, setLoadingMoreOverall] = useState(false);
+  /** Whether "load more in view" is fetching. */
+  const [loadingArea, setLoadingArea] = useState(false);
   const [loadingMoreMissing, setLoadingMoreMissing] = useState(false);
 
   // Records with no coordinates arrive as their own bounded sample, so a
@@ -281,43 +277,41 @@ export function useOccurrenceData(
       .finally(() => setLoadingMoreCategory(null));
   }, [occurrences, speciesKey, countryCode, appendOccurrences]);
 
-  // Load the next batch across all basis-of-record categories together — the general
-  // "Load N more" button next to the "Loaded X of Y" badge. Paginates via generalOffset
-  // rather than occurrences.length so per-category loads (loadMoreForCategory) don't
-  // desync it from the route's own offset; de-dupes the merge by gbifID for the
-  // same reason (a record already pulled in by a per-category load may reappear here).
-  const loadMoreOverall = useCallback(() => {
-    setLoadingMoreOverall(true);
-    // One batch, not one per record set: the route pages the mapped and flagged
-    // sets as a single list under a single limit (see fetchGeoreferenced), so
-    // asking for 200 brings back 200 however they divide. It used to bring back
-    // 400 — the southern elephant seal, whose records are mostly flagged,
-    // jumped by 400 on a button that said 200.
-    //
-    // includeIssues because the set this button's number is about is everything
-    // GBIF has coordinates for, flagged or not. Records without coordinates
-    // have their own clause and their own button, which pages them from their
-    // own offset — asking for them here moved a count this button says nothing
-    // about.
-    fetchOccurrences({
-      speciesKey,
-      limit: OVERALL_LOAD_MORE_BATCH,
-      offset: generalOffset,
-      country: countryCode,
-      includeIssues: true,
-    })
-      .then((data) => {
-        const newFeatures = data.features ?? [];
-        if (!appendOccurrences(speciesKey, newFeatures)) return;
-        // By what the route returned rather than by what was asked for: the
-        // last page of a species is short, and walking the cursor past its end
-        // would ask GBIF for records that aren't there.
-        setGeneralOffset((prev) => prev + newFeatures.length);
-        setTotalOccurrences(data.metadata?.total ?? null);
-      })
-      .catch(console.error)
-      .finally(() => setLoadingMoreOverall(false));
-  }, [generalOffset, speciesKey, countryCode, appendOccurrences]);
+  /**
+   * Load the next records in the part of the map on screen.
+   *
+   * The first sample is the start of the route's list for the whole species, so
+   * the part of it in this area is the start of the area's list: that many are
+   * skipped. Records other areas loaded can come back among the next ones, so
+   * it asks again until something new arrives or the area has no more.
+   */
+  const loadMoreInArea = useCallback(async (area: MapArea) => {
+    setLoadingArea(true);
+    const key = area.join(",");
+    const loaded = new Set(occurrences.map((o) => o.properties.gbifID));
+    let offset = areaOffsetsRef.current.get(key) ?? occurrences.filter((o) =>
+      sampleIdsRef.current.has(o.properties.gbifID) && hasPosition(o) &&
+      inArea(area, o.geometry.coordinates[0], o.geometry.coordinates[1])).length;
+    try {
+      for (let round = 0; round < MAX_AREA_ROUNDS; round++) {
+        const data = await fetchOccurrences({ speciesKey, area, limit: SAMPLE_SIZE, offset, country: countryCode, includeIssues: true });
+        const features = data.features ?? [];
+        if (!appendOccurrences(speciesKey, features)) return;
+        offset += features.length;
+        areaOffsetsRef.current.set(key, offset);
+        const total = (data.metadata?.totals?.mapped ?? 0) + (data.metadata?.totals?.issue ?? 0);
+        if (features.length === 0 || offset >= total) {
+          setLoadedArea({ area, total });
+          return;
+        }
+        if (features.some((f) => !loaded.has(f.properties.gbifID))) return;
+      }
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoadingArea(false);
+    }
+  }, [occurrences, speciesKey, countryCode, appendOccurrences]);
 
   return {
     occurrences,
@@ -332,8 +326,9 @@ export function useOccurrenceData(
     taxonTotals,
     contextOccurrences,
     contextTotal,
-    loadMoreOverall,
-    loadingMoreOverall,
+    loadMoreInArea,
+    loadingArea,
+    loadedArea,
     loadMoreForCategory,
     loadingMoreCategory,
     loadMoreMissing,

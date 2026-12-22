@@ -95,7 +95,6 @@ import { useRecordFilters } from "@/hooks/mapping/useRecordFilters";
 import { nearbyLayerKey, useNearbySearches } from "@/hooks/mapping/useNearbySearches";
 import {
   BASIS_OF_RECORD_LOAD_MORE_BATCH,
-  OVERALL_LOAD_MORE_BATCH,
   SAMPLE_SIZE,
   useOccurrenceData,
 } from "@/hooks/mapping/useOccurrenceData";
@@ -107,6 +106,7 @@ import SourceCitation from "./overlays/SourceCitation";
 import { slotId } from "./overlays/layer-slots";
 import AllRecordsLayer, { ALL_RECORDS_COLOR, allRecordsSourceId } from "./AllRecordsLayer";
 import { gbifRecordTiles } from "@/lib/mapping/gbif-record-tiles";
+import { areaWithin, mapArea, type MapArea } from "@/lib/mapping/map-area";
 import {
   b1Threshold,
   b2Threshold,
@@ -848,6 +848,8 @@ export default function OccurrenceMapRow({
 
   // GBIF points toggle (on by default)
   const [showGbif, setShowGbif] = useState(true);
+  /** The part of the world on screen, once the map has moved. */
+  const [viewArea, setViewArea] = useState<MapArea | null>(null);
   /** Every GBIF record as small dots, a cell's worth each, behind the sample. */
   const [showAllRecords, setShowAllRecords] = useState(true);
   /** The tile URL that failed to load, so its legend row says so instead of an empty map saying "none here". */
@@ -1124,8 +1126,9 @@ export default function OccurrenceMapRow({
     taxonTotals,
     contextOccurrences,
     contextTotal,
-    loadMoreOverall,
-    loadingMoreOverall,
+    loadMoreInArea,
+    loadingArea,
+    loadedArea,
     loadMoreForCategory,
     loadingMoreCategory,
     loadMoreMissing,
@@ -2865,16 +2868,7 @@ export default function OccurrenceMapRow({
               )}
               {!isFullSample && (
                 <>
-                  {" "}
-                  <button
-                    onClick={loadMoreOverall}
-                    disabled={loadingMoreOverall}
-                    className="underline decoration-dotted hover:decoration-solid disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    {loadingMoreOverall
-                      ? "Loading…"
-                      : `Click to load ${Math.min(OVERALL_LOAD_MORE_BATCH, (georeferencedTotal ?? 0) - georeferencedLoadedCount).toLocaleString()} more`}
-                  </button>
+                  {" "}{loadInView}
                 </>
               )}
               {/* Kept, and kept last: with the flagged records hidden by
@@ -3012,6 +3006,7 @@ export default function OccurrenceMapRow({
                   }
                 );
               }}
+              onMoveEnd={(e) => setViewArea(mapArea(e.target.getBounds()))}
               onDragStart={() => setPanning(true)}
               onDragEnd={() => setPanning(false)}
             >
@@ -4071,6 +4066,27 @@ export default function OccurrenceMapRow({
   // basis-of-record dropdown's "total" and "loaded" columns are always identical —
   // collapse them into one column rather than showing the same number twice.
   const isFullSample = georeferencedTotal == null || georeferencedTotal <= georeferencedLoadedCount;
+
+  /**
+   * Load the records in the part of the map on screen; zoomed right out, that
+   * is all of them. Says so instead once the area, or one around it, has no more.
+   */
+  const viewLoaded = loadedArea != null && (viewArea == null || areaWithin(viewArea, loadedArea.area));
+  const loadInView = viewLoaded ? (
+    <span>{loadedArea.total > 0 ? "All records in view are loaded." : "GBIF has no records in view."}</span>
+  ) : (
+    <button
+      onClick={() => {
+        const map = mapRef.current?.getMap();
+        if (map) void loadMoreInArea(mapArea(map.getBounds()));
+      }}
+      disabled={loadingArea}
+      title={`Up to ${SAMPLE_SIZE} of the newest records in the part of the map on screen, human observations first. Zoom in to load a place's older ones.`}
+      className="underline decoration-dotted hover:decoration-solid disabled:opacity-50 disabled:cursor-not-allowed"
+    >
+      {loadingArea ? "Loading…" : "Load more in view"}
+    </button>
+  );
 
   /**
    * All the records, behind the sample: only while the sample is one, and not
@@ -6927,9 +6943,7 @@ export default function OccurrenceMapRow({
                           <>All {(georeferencedTotal ?? 0).toLocaleString()} records with coordinates</>
                         ) : (
                           <>Loaded {georeferencedLoadedCount.toLocaleString()} of {(georeferencedTotal ?? 0).toLocaleString()} with coordinates ·{" "}
-                            <button onClick={loadMoreOverall} disabled={loadingMoreOverall} className="underline decoration-dotted hover:decoration-solid disabled:opacity-50">
-                              {loadingMoreOverall ? "Loading…" : "load more"}
-                            </button></>
+                            {loadInView}</>
                         )}
                       </span>
                       <button

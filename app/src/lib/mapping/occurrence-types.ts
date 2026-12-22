@@ -7,6 +7,7 @@
  * coordinate-cleaning reference data, since the browser loads this module.
  */
 
+import type { MapArea } from "./map-area";
 import type { ContextTaxon, CountedTaxon } from "./occurrence-taxa-groups";
 
 /**
@@ -132,6 +133,8 @@ export interface OccurrenceQuery {
   offset?: number;
   /** ISO 3166-1 alpha-2, to keep to one country's records. */
   country?: string | null;
+  /** Only the records in this part of the map. */
+  area?: MapArea;
   /** One GBIF basisOfRecord value, to page a single kind of evidence. */
   basisOfRecord?: string;
   /** With the mapped records: the ones GBIF has no coordinates for. */
@@ -155,6 +158,7 @@ export function occurrenceParams(query: OccurrenceQuery): URLSearchParams {
   if (query.offset != null) params.set("offset", String(query.offset));
   if (query.onlyMissing) params.set("onlyMissing", "true");
   if (query.country) params.set("country", query.country);
+  if (query.area) params.set("area", query.area.join(","));
   if (query.includeMissing) params.set("includeMissing", "true");
   if (query.includeIssues) params.set("includeIssues", "true");
   return params;
