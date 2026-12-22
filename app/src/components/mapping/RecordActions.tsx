@@ -30,7 +30,7 @@ export default function RecordActions({
   exclusions,
   georeferences,
   fullscreen,
-  closeTooltip,
+  closePopup,
   setRowMenu,
   showRecordOnMap,
   showRecordInTable,
@@ -47,7 +47,7 @@ export default function RecordActions({
   exclusions: Record<number, Exclusion>;
   georeferences: Record<number, Georeference>;
   fullscreen: boolean;
-  closeTooltip: () => void;
+  closePopup: () => void;
   setRowMenu: Dispatch<SetStateAction<{ gbifID: number; x: number; y: number } | null>>;
   showRecordOnMap: (feature: OccurrenceFeature) => void;
   showRecordInTable: (gbifID: number) => void;
@@ -90,7 +90,7 @@ export default function RecordActions({
         return !exclusion || duplicateOf(exclusion) != null;
       })
     : [];
-  const close = () => closeTooltip();
+  const close = () => closePopup();
   return (
     <>
       {/* Only from a row's menu: on the map panel you are already looking

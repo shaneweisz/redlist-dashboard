@@ -3,31 +3,38 @@
 import { useState, useRef, useCallback, useEffect } from "react";
 import { InatObservation } from "@/components/InatPhotoCard";
 import { type OccurrenceFeature } from "@/lib/mapping/occurrence-types";
-import type { Dispatch, SetStateAction } from "react";
 
 /**
- * The record under the pointer and the record panel that stays open: what is
- * hovered, where it was hovered from, whether its panel is pinned, and the
- * short delay that lets the pointer cross from a dot to its panel.
+ * The record under the pointer and the record popup that stays open: what is
+ * hovered, where it was hovered from, whether its popup is pinned, and the
+ * short delay that lets the pointer cross from a dot to its popup.
  *
- * @param setRowMenu closing a panel also closes the list's row menu.
+ * Everything that changes this state is an action here (hoverRecord,
+ * openRecord, openPointFilePoint, pageGroup, holdPopup, releasePopup,
+ * clearHoverSoon, closePopup), so the rules about a pinned popup are written
+ * once: hovering never replaces or removes one, opening another record does.
+ *
+ * @param onClose called when the popup closes (the list's row menu closes with it).
  */
-export function useRecordHover({
-  setRowMenu,
-}: {
-  setRowMenu: Dispatch<SetStateAction<{ gbifID: number; x: number; y: number; } | null>>;
-}) {
+export function useRecordHover({ onClose }: { onClose: () => void }) {
   // Hovered iNat observation (for map highlight)
   const [hoveredObs, setHoveredObs] = useState<InatObservation | null>(null);
 
-  // Hovered occurrence on map (for hover tooltip)
-  const [hoveredFeature, setHoveredFeature] = useState<OccurrenceFeature | null>(null);
-  const [hoveredPanel, setHoveredPanel] = useState<string | null>(null);
+  // Hovered occurrence on map (for hover popup)
+  const [hoveredFeature, setHoveredFeatureState] = useState<OccurrenceFeature | null>(null);
+  /** The hovered record's id as of the last action, for actions to compare against without depending on the render. */
+  const hoveredIdRef = useRef<number | null>(null);
+  const setHoveredFeature = useCallback((feature: OccurrenceFeature | null) => {
+    hoveredIdRef.current = feature ? feature.properties.gbifID : null;
+    setHoveredFeatureState(feature);
+  }, []);
+  /** The map the record was pointed at on, where there is more than one; null when it was reached from the list or a marker. */
+  const [hoveredMapId, setHoveredMapId] = useState<string | null>(null);
   /**
    * Where the current hover came from.
    *
    * Both the map and the list set the same hoveredFeature — that's what links
-   * them — but only a hover on the map itself opens the tooltip. Reading down
+   * them — but only a hover on the map itself opens the popup. Reading down
    * the table shouldn't have a panel following your pointer across the map;
    * seeing which point the row is is the whole of what's wanted there.
    */
@@ -45,14 +52,14 @@ export function useRecordHover({
     lng: number;
     panelId: string;
   } | null>(null);
-  // Which of the records sharing a point the tooltip is showing, and whether
-  // the pointer has moved onto the tooltip itself — without that, reaching for
+  // Which of the records sharing a point the popup is showing, and whether
+  // the pointer has moved onto the popup itself — without that, reaching for
   // the pager takes the pointer off the point and dismisses the thing.
   const [groupIndex, setGroupIndex] = useState(0);
-  const [tooltipHeld, setTooltipHeld] = useState(false);
+  const [popupHeld, setPopupHeld] = useState(false);
   /**
    * Clearing the hover is delayed by a beat so the pointer can travel from the
-   * point (or the row) onto the tooltip itself. Without the gap the tooltip
+   * point (or the row) onto the popup itself. Without the gap the popup
    * unmounts the instant you set off towards its pager, which makes paging
    * between co-located records impossible to actually reach.
    */
@@ -61,21 +68,21 @@ export function useRecordHover({
    * Set once you page through the records at a point, and only then.
    *
    * Hovering stays hovering — but the moment you click through the pager the
-   * tooltip has to stop being hover-driven, because it resizes as you go: step
+   * popup has to stop being hover-driven, because it resizes as you go: step
    * onto a record with no specimen image and it shrinks out from under the
    * pointer, which reads as "hovered away" and loses your place mid-sequence.
    * Kept in a ref as well as state so the pinning is in effect before the
    * mouseleave that same click provokes.
    */
-  const [tooltipPinned, setTooltipPinned] = useState(false);
-  const tooltipPinnedRef = useRef(false);
-  const pinTooltip = useCallback(() => {
-    tooltipPinnedRef.current = true;
-    setTooltipPinned(true);
+  const [popupPinned, setPopupPinned] = useState(false);
+  const popupPinnedRef = useRef(false);
+  const pinPopup = useCallback(() => {
+    popupPinnedRef.current = true;
+    setPopupPinned(true);
   }, []);
-  const unpinTooltip = useCallback(() => {
-    tooltipPinnedRef.current = false;
-    setTooltipPinned(false);
+  const unpinPopup = useCallback(() => {
+    popupPinnedRef.current = false;
+    setPopupPinned(false);
   }, []);
   const cancelHoverClear = useCallback(() => {
     if (hoverClearTimer.current != null) {
@@ -83,70 +90,140 @@ export function useRecordHover({
       hoverClearTimer.current = null;
     }
   }, []);
-  const closeTooltip = useCallback(() => {
-    setRowMenu(null);
+  const closePopup = useCallback(() => {
+    onClose();
     cancelHoverClear();
-    unpinTooltip();
-    setTooltipHeld(false);
+    unpinPopup();
+    setPopupHeld(false);
     setHoveredFeature(null);
-    setHoveredPanel(null);
+    setHoveredMapId(null);
     setPointFileHover(null);
-  }, [cancelHoverClear, setRowMenu, unpinTooltip]);
+  }, [cancelHoverClear, onClose, unpinPopup, setHoveredFeature]);
 
+  /** The pointer has left a record: the hover clears after a beat, unless a popup is pinned. */
   const clearHoverSoon = useCallback(() => {
-    // A pinned tooltip (several records at one point) ignores hover-out
-    // entirely; see tooltipPinned.
-    if (tooltipPinnedRef.current) return;
+    if (popupPinnedRef.current) return;
     cancelHoverClear();
     hoverClearTimer.current = window.setTimeout(() => {
       hoverClearTimer.current = null;
       setHoveredFeature(null);
-      setHoveredPanel(null);
+      setHoveredMapId(null);
     }, 220);
-  }, [cancelHoverClear]);
+  }, [cancelHoverClear, setHoveredFeature]);
 
   /**
-   * Escape closes an open panel; nothing else does but its own close button.
+   * The pointer is on a record: on the map (`source: "map"`, which shows its
+   * popup) or on its row in the list (`"list"`, which only highlights it).
+   *
+   * A pinned popup is one you asked for. Hovering doesn't take it away and
+   * doesn't swap it for the next record the pointer crosses: it goes when you
+   * close it, or when you open another record.
+   */
+  const hoverRecord = useCallback(
+    (feature: OccurrenceFeature, { source, mapId = null }: { source: "map" | "list"; mapId?: string | null }) => {
+      if (popupPinnedRef.current) return;
+      // The pointer reaches a record across bare map or another row, and that
+      // last move has already queued the hover to clear.
+      cancelHoverClear();
+      setHoverSource(source);
+      if (feature.properties.gbifID !== hoveredIdRef.current) setGroupIndex(0);
+      setHoveredFeature(feature);
+      setHoveredMapId(mapId);
+    },
+    [cancelHoverClear, setHoveredFeature]
+  );
+
+  /**
+   * Open a record's popup and keep it open: a click on its dot or marker, or
+   * "Show on map" from the list.
+   *
+   * @param anchor where the popup hangs for a record with no position of its
+   *   own (the imported point that matched it).
+   */
+  const openRecord = useCallback(
+    (
+      feature: OccurrenceFeature,
+      { mapId = null, anchor }: { mapId?: string | null; anchor?: { lng: number; lat: number } } = {}
+    ) => {
+      cancelHoverClear();
+      setPointFileHover(null);
+      setHoverSource("map");
+      if (anchor) setHoverAnchor({ gbifID: feature.properties.gbifID, ...anchor });
+      setGroupIndex(0);
+      setHoveredFeature(feature);
+      setHoveredMapId(mapId);
+      pinPopup();
+    },
+    [cancelHoverClear, pinPopup, setHoveredFeature]
+  );
+
+  /** Open the small popup of an imported point that matched no record. */
+  const openPointFilePoint = useCallback(
+    (point: { row: number; lat: number; lng: number; panelId: string }) => {
+      setHoveredFeature(null);
+      setHoveredMapId(null);
+      setPointFileHover(point);
+      pinPopup();
+    },
+    [pinPopup, setHoveredFeature]
+  );
+
+  /** Step through the records sharing a point. Paging pins the popup: see popupPinned. */
+  const pageGroup = useCallback(
+    (step: 1 | -1, total: number) => {
+      pinPopup();
+      setGroupIndex((i) => (i + step + total) % total);
+    },
+    [pinPopup]
+  );
+
+  /** The pointer is on the popup itself, which keeps it from clearing. */
+  const holdPopup = useCallback(() => {
+    cancelHoverClear();
+    setPopupHeld(true);
+  }, [cancelHoverClear]);
+  const releasePopup = useCallback(() => {
+    setPopupHeld(false);
+    clearHoverSoon();
+  }, [clearHoverSoon]);
+
+  /**
+   * Escape closes an open popup; nothing else does but its own close button.
    *
    * Clicking off it used to close it too, which made every click on the map —
    * to measure, to ask what a protected area is, to reach the record you were
-   * comparing this one against — take the panel away with it. Reading a record
-   * and using the map are the same activity, so the panel stays until it's
+   * comparing this one against — take the popup away with it. Reading a record
+   * and using the map are the same activity, so the popup stays until it's
    * dismissed, or until another record replaces it.
    */
   useEffect(() => {
-    if (!tooltipPinned) return;
+    if (!popupPinned) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") closeTooltip();
+      if (e.key === "Escape") closePopup();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [tooltipPinned, closeTooltip]);
+  }, [popupPinned, closePopup]);
 
   return {
     hoveredObs,
     setHoveredObs,
     hoveredFeature,
-    setHoveredFeature,
-    hoveredPanel,
-    setHoveredPanel,
+    hoveredMapId,
     hoverSource,
-    setHoverSource,
     hoverAnchor,
-    setHoverAnchor,
     pointFileHover,
-    setPointFileHover,
     groupIndex,
-    setGroupIndex,
-    tooltipHeld,
-    setTooltipHeld,
-    tooltipPinned,
-    tooltipPinnedRef,
-    pinTooltip,
-    unpinTooltip,
-    cancelHoverClear,
-    closeTooltip,
+    popupHeld,
+    popupPinned,
+    hoverRecord,
+    openRecord,
+    openPointFilePoint,
+    pageGroup,
+    holdPopup,
+    releasePopup,
     clearHoverSoon,
+    closePopup,
   };
 }
 

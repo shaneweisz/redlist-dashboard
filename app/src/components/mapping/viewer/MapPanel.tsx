@@ -234,9 +234,10 @@ export default function MapPanel({
   } = places;
   const {
     handleMarkerHover,
+    handleMarkerOpen,
     handleHoverRow,
     hoveredPosition,
-    tooltipPanel,
+    popupMapId,
     hoveredGroup,
     shownRecord,
     hoveredPointFileRow,
@@ -516,6 +517,7 @@ export default function MapPanel({
               panelId={panelId}
               georeferenceCirclesGeoJson={georeferenceCirclesGeoJson}
               handleMarkerHover={handleMarkerHover}
+              handleMarkerOpen={handleMarkerOpen}
               handleHoverRow={handleHoverRow}
               toggles={toggles}
               actions={actions}
@@ -526,7 +528,7 @@ export default function MapPanel({
               panelId={panelId}
               splitDate={splitDate}
               hoveredPosition={hoveredPosition}
-              tooltipPanel={tooltipPanel}
+              popupMapId={popupMapId}
               hoveredGroup={hoveredGroup}
               shownRecord={shownRecord}
               georeferences={georeferences}

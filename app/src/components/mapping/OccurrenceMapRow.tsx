@@ -379,17 +379,9 @@ function OccurrenceViewer({
    */
   const [rowMenu, setRowMenu] = useState<{ gbifID: number; x: number; y: number } | null>(null);
 
-  const hover = useRecordHover({ setRowMenu });
-  const {
-    setHoveredObs,
-    setHoveredFeature,
-    setHoveredPanel,
-    setHoverSource,
-    setGroupIndex,
-    pinTooltip,
-    cancelHoverClear,
-    closeTooltip,
-  } = hover;
+  const closeRowMenu = useCallback(() => setRowMenu(null), []);
+  const hover = useRecordHover({ onClose: closeRowMenu });
+  const { setHoveredObs, closePopup } = hover;
   /** Whether the list of edits made so far is open. */
   const [historyOpen, setHistoryOpen] = useState(false);
 
@@ -530,8 +522,8 @@ function OccurrenceViewer({
 
   const metrics = useRangeMetrics({ includedOccurrences, georeferences, showGbif, drawMyGeoreferences, drawPointFile, pointFile });
 
-  const hovered = useHoveredRecord({ occurrences, splitView, postAssessmentOccs, pointFileComparison, georeferences, coLocatedByPosition, hover });
-  const { institutionNames } = hovered;
+  const hovered = useHoveredRecord({ occurrences, splitView, postAssessmentOccs, pointFileComparison, georeferences, coLocatedByPosition, mapRef, hover });
+  const { institutionNames, showRecordOnMap } = hovered;
 
   const loaded = useRecordCounts({ occurrences, recordSetTotals, totalOccurrences, loadedArea, viewArea, dateRangeFrom, dateRangeTo, splitView, taxonKeys, checkedTypes, countryCode, loadingOccurrences, occurrencesError });
   const {
@@ -654,37 +646,6 @@ function OccurrenceViewer({
     showRecordInTable,
   } = tabs;
 
-  /** Clicking a row shows that record on the map, if it has anywhere to be. */
-  const showRecordOnMap = useCallback(
-    (feature: OccurrenceFeature) => {
-      cancelHoverClear();
-      setGroupIndex(0);
-      setHoverSource("map");
-      setHoveredFeature(feature);
-      setHoveredPanel(null);
-      pinTooltip();
-      // A record off the edge of the current view gets the view widened to
-      // reach it, rather than the panel opening for a point that isn't there.
-      // Widened rather than moved: what you were looking at is what you're
-      // comparing this record against, so it stays on screen — and the zoom
-      // only ever goes out, never in.
-      const map = mapRef.current?.getMap();
-      const mine = georeferences[feature.properties.gbifID];
-      const position = mine
-        ? ([mine.decimalLongitude, mine.decimalLatitude] as [number, number])
-        : feature.geometry?.coordinates;
-      if (!map || !position) return;
-      const bounds = map.getBounds();
-      if (bounds.contains(position)) return;
-      map.fitBounds(bounds.extend(position), {
-        padding: 60,
-        maxZoom: map.getZoom(),
-        duration: 700,
-      });
-    },
-    [cancelHoverClear, setGroupIndex, setHoverSource, setHoveredFeature, setHoveredPanel, pinTooltip, georeferences]
-  );
-
   /**
    * Open before writing, so the file's one un-derivable column gets filled.
    * Everything else in it comes from the records; the compiler is a person.
@@ -699,7 +660,7 @@ function OccurrenceViewer({
     <button
       onClick={() => {
         window.open(`https://www.gbif.org/occurrence/${gbifID}`, "_blank", "noopener,noreferrer");
-        closeTooltip();
+        closePopup();
       }}
       className="flex w-full items-center gap-1.5 px-1 py-1 rounded hover:bg-zinc-100 dark:hover:bg-zinc-800"
     >
@@ -724,7 +685,7 @@ function OccurrenceViewer({
       exclusions={exclusions}
       georeferences={georeferences}
       fullscreen={fullscreen}
-      closeTooltip={closeTooltip}
+      closePopup={closePopup}
       setRowMenu={setRowMenu}
       showRecordOnMap={showRecordOnMap}
       showRecordInTable={showRecordInTable}

@@ -44,23 +44,7 @@ export function useMapPointer({
     setIsTouchDevice(window.matchMedia("(pointer: coarse)").matches && !window.matchMedia("(pointer: fine)").matches);
   }, []);
 
-  const {
-    tooltipPinned,
-    hoveredFeature,
-    closeTooltip,
-    setPointFileHover,
-    cancelHoverClear,
-    setHoverSource,
-    setHoverAnchor,
-    setGroupIndex,
-    setHoveredFeature,
-    setHoveredPanel,
-    pinTooltip,
-    pointFileHover,
-    tooltipPinnedRef,
-    tooltipHeld,
-    clearHoverSoon,
-  } = hover;
+  const { popupPinned, hoveredFeature, pointFileHover, popupHeld, hoverRecord, openRecord, openPointFilePoint, clearHoverSoon, closePopup } = hover;
   const { measure, setMeasure, setPointQuery, openPointQuery } = tools;
   const { nearbyPoints } = nearby;
   const {
@@ -101,38 +85,26 @@ export function useMapPointer({
         ? occurrencesByGbifIdRef.current.get(comparison.matched.gbifID)
         : undefined;
       if (merged) {
-        if (tooltipPinned && hoveredFeature?.properties.gbifID === merged.properties.gbifID) {
-          closeTooltip();
+        if (popupPinned && hoveredFeature?.properties.gbifID === merged.properties.gbifID) {
+          closePopup();
           return;
         }
-        setPointFileHover(null);
-        cancelHoverClear();
-        setHoverSource("map");
-        // The imported point is where the panel hangs when the record has no
+        // The imported point is where the popup hangs when the record has no
         // position of its own, which is the usual case for a matched row: a
         // coordinate GBIF never published is why the assessor georeferenced it
         // into the file in the first place.
-        setHoverAnchor({ gbifID: merged.properties.gbifID, lng, lat });
-        setGroupIndex(0);
-        setHoveredFeature(merged);
-        setHoveredPanel(panelId);
-        pinTooltip();
+        openRecord(merged, { mapId: panelId, anchor: { lng, lat } });
         return;
       }
       if (pointFileHover?.row === row) {
-        closeTooltip();
+        closePopup();
         return;
       }
-      setHoveredFeature(null);
-      setHoveredPanel(null);
-      setPointFileHover({ row, lat, lng, panelId });
-      pinTooltip();
+      openPointFilePoint({ row, lat, lng, panelId });
     },
     [
-      pointFileComparisonRef, occurrencesByGbifIdRef, pointFileHover?.row, setHoveredFeature,
-      setHoveredPanel, setPointFileHover, pinTooltip, tooltipPinned,
-      hoveredFeature?.properties.gbifID, cancelHoverClear, setHoverSource, setHoverAnchor,
-      setGroupIndex, closeTooltip,
+      pointFileComparisonRef, occurrencesByGbifIdRef, pointFileHover?.row, popupPinned,
+      hoveredFeature?.properties.gbifID, openRecord, openPointFilePoint, closePopup,
     ]
   );
 
@@ -173,7 +145,7 @@ export function useMapPointer({
           prev.length === group.length && prev.every((p, n) => p.gbifID === group[n].gbifID) ? [] : group
         );
         setNearbyShownIndex(0);
-        closeTooltip();
+        closePopup();
         return;
       }
     }
@@ -183,18 +155,12 @@ export function useMapPointer({
         // The same point again closes what it opened. A click is the gesture
         // that opens a record, so it should be the one that puts it away —
         // the close button is for when the panel has drifted from its point.
-        if (tooltipPinned && hoveredFeature?.properties.gbifID === gbifID) {
-          closeTooltip();
+        if (popupPinned && hoveredFeature?.properties.gbifID === gbifID) {
+          closePopup();
           return;
         }
         const known = occurrencesByGbifIdRef.current.get(gbifID);
-        if (known) {
-          cancelHoverClear();
-          setHoverSource("map");
-          setHoveredFeature(known);
-          setHoveredPanel(panelId);
-          pinTooltip();
-        }
+        if (known) openRecord(known, { mapId: panelId });
         return;
       }
     }
@@ -205,9 +171,8 @@ export function useMapPointer({
     overlays.queryAt(e.target, e.lngLat.lng, e.lngLat.lat, panelId);
   }, [
     measure, setPointQuery, overlays, setMeasure, nearbyPoints, setNearbyShownGroup,
-    setNearbyShownIndex, closeTooltip, tooltipPinned, hoveredFeature?.properties.gbifID,
-    occurrencesByGbifIdRef, cancelHoverClear, setHoverSource, setHoveredFeature, setHoveredPanel,
-    pinTooltip,
+    setNearbyShownIndex, closePopup, popupPinned, hoveredFeature?.properties.gbifID,
+    occurrencesByGbifIdRef, openRecord,
   ]);
 
   /**
@@ -287,11 +252,6 @@ export function useMapPointer({
     // Set from the same hit test that drives the tooltip, so the cursor and
     // the panel can never disagree about whether there's a record here.
     setHoveringPoint(!!features && features.length > 0);
-    // A pinned panel is one you asked for. Hovering doesn't take it away and
-    // doesn't swap it for the next record the pointer crosses — it goes when
-    // you close it, or when you click somewhere else, which pins whatever you
-    // clicked on instead.
-    if (tooltipPinnedRef.current) return;
     if (features && features.length > 0) {
       const props = features[0].properties;
       if (props) {
@@ -299,17 +259,12 @@ export function useMapPointer({
         // properties arrive flattened (arrays stringified) through MapLibre.
         const known = occurrencesByGbifId.get(Number(props.gbifID));
         if (known) {
-          cancelHoverClear();
-          setHoverSource("map");
-          if (known.properties.gbifID !== hoveredFeature?.properties.gbifID) setGroupIndex(0);
-          setHoveredFeature(known);
-          setHoveredPanel(panelId);
+          hoverRecord(known, { source: "map", mapId: panelId });
           return;
         }
         // Reconstruct the OccurrenceFeature from the queried feature
-        setHoverSource("map");
         const coords = (features[0].geometry as GeoJSON.Point).coordinates as [number, number];
-        setHoveredFeature({
+        hoverRecord({
           type: "Feature",
           properties: {
             gbifID: props.gbifID,
@@ -328,16 +283,13 @@ export function useMapPointer({
             qualityFlags: typeof props.qualityFlags === "string" ? JSON.parse(props.qualityFlags) : props.qualityFlags,
           },
           geometry: { type: "Point", coordinates: coords },
-        });
-        setHoveredPanel(panelId);
+        }, { source: "map", mapId: panelId });
       }
-    } else if (!tooltipHeld) {
+    } else if (!popupHeld) {
       clearHoverSoon();
     }
   }, [
-    isTouchDevice, draggingRadius, setHoveringRing, tooltipPinnedRef, tooltipHeld,
-    occurrencesByGbifId, setHoverSource, setHoveredFeature, setHoveredPanel, cancelHoverClear,
-    hoveredFeature?.properties.gbifID, setGroupIndex, clearHoverSoon,
+    isTouchDevice, draggingRadius, setHoveringRing, popupHeld, occurrencesByGbifId, hoverRecord, clearHoverSoon,
   ]);
 
   const handleMapMouseLeave = useCallback(() => {
@@ -347,9 +299,9 @@ export function useMapPointer({
     // map's edge — the ordinary way to ask for a wider circle — let go of the
     // ring and handed the map back to the fit, which then chased the pointer.
     if (!draggingRadiusRef.current) setHoveringRing(false);
-    if (tooltipHeld) return;
+    if (popupHeld) return;
     clearHoverSoon();
-  }, [draggingRadiusRef, setHoveringRing, tooltipHeld, clearHoverSoon]);
+  }, [draggingRadiusRef, setHoveringRing, popupHeld, clearHoverSoon]);
 
   return {
     panning,
