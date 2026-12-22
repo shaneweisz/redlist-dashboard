@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { gbifRecordTiles } from "../gbif-record-tiles";
+import { gbifRecordTiles, groupingZoom } from "../gbif-record-tiles";
 import { defaultCheckedTypes } from "../record-filter";
 
 const params = (url: string | null) => new URL(url!).searchParams;
@@ -34,5 +34,11 @@ describe("gbifRecordTiles", () => {
     expect(gbifRecordTiles([], defaultCheckedTypes())).toBeNull();
     const none = Object.fromEntries(Object.keys(defaultCheckedTypes()).map((k) => [k, false])) as ReturnType<typeof defaultCheckedTypes>;
     expect(gbifRecordTiles(["A"], none)).toBeNull();
+  });
+});
+
+describe("groupingZoom", () => {
+  it("keeps one grouping until GBIF's next", () => {
+    expect([0, 1, 1.5, 3.9, 4.2, 4.4, 7.3, 7.5, 12, 19].map(groupingZoom)).toEqual([0, 0, 1, 1, 1, 4, 4, 7, 10, 13]);
   });
 });

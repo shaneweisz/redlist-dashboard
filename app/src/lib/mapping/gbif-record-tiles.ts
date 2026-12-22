@@ -22,6 +22,22 @@ import { BASIS_OF_RECORD, type RecordTypeKey } from "./record-filter";
 /** The one layer inside each tile. */
 export const GBIF_TILE_LAYER = "occurrence";
 
+/**
+ * The zooms GBIF regroups the records at. Between them its tiles hold the same
+ * dots in the same places (checked zoom by zoom on the cheetah, December 2026),
+ * so each of these is drawn on until the next: asking for every zoom's own
+ * tiles only swapped the dots for themselves, with a blink.
+ */
+export const GROUPING_ZOOMS = [0, 1, 4, 7, 10, 13] as const;
+
+/** How far past a grouping's zoom it takes over, so that on the way out its dots are still there to fade. */
+const TAKEOVER = 0.4;
+
+/** The grouping to draw at a map zoom. */
+export function groupingZoom(zoom: number): number {
+  return GROUPING_ZOOMS.findLast((z) => zoom >= z + TAKEOVER) ?? 0;
+}
+
 /** The tile URL template for these taxa, record types and dates, or null where there is nothing to ask for. */
 export function gbifRecordTiles(
   taxonKeys: readonly string[],

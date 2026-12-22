@@ -847,6 +847,8 @@ export default function OccurrenceMapRow({
   const [splitDate, setSplitDate] = useState<string>(assessmentDate?.split("T")[0] || "");
   const [sharedViewState, setSharedViewState] = useState({ longitude: 0, latitude: 20, zoom: 1.5 });
   const mapRef = useRef<MapRef>(null);
+  /** Dark ground under the dots, for a colour that shows on it. */
+  const onImagery = basemap === "hybrid" || basemap === "satellite" || basemap === "dark";
 
   // GBIF points toggle (on by default)
   const [showGbif, setShowGbif] = useState(true);
@@ -2882,16 +2884,16 @@ export default function OccurrenceMapRow({
                   only line saying that what the map draws is smaller than what
                   was loaded. */}
               {georeferencedFilteredCount < georeferencedLoadedCount && (
-                <> Showing <strong>{georeferencedFilteredCount.toLocaleString()}</strong> after filters{showAllRecords && allRecordsTiles ? "; the cyan dots follow only the record type and date filters" : ""}.</>
+                <> Showing <strong>{georeferencedFilteredCount.toLocaleString()}</strong> after filters{showAllRecords && allRecordsTiles ? "; the faint dots follow only the record type and date filters" : ""}.</>
               )}
               {/* Said here because the legend starts rolled up where there are
                   several names, and these outnumber the sample's dots. What
                   a dot is, and that flagged records are left out, is in the
                   legend row's tooltip. */}
               {showAllRecords && allRecordsTiles && (
-                <> <span className="text-cyan-700 dark:text-cyan-400">Cyan dots show where the rest are.</span></>
+                <> <span className="text-cyan-700 dark:text-cyan-400">Faint dots: more records.</span></>
               )}
-              {/* The cyan dots can't be clicked, so what to do about one is said here. */}
+              {/* The faint dots can't be clicked, so what to do about one is said here. */}
               {!isFullSample && <> {loadInView}{showAllRecords && allRecordsTiles && !viewLoaded && " to open them."}</>}
             </div>
             {/* Rolled away once it has been read. How much of a species is
@@ -2961,7 +2963,7 @@ export default function OccurrenceMapRow({
               onError={(e) => {
                 const sourceId = (e as unknown as { sourceId?: string }).sourceId;
                 if (sourceId?.startsWith("wdpa-")) overlays.setProtectedAreasDown(true);
-                if (sourceId === allRecordsSourceId(panelId)) setAllRecordsFailed(allRecordsTiles);
+                if (sourceId?.startsWith(allRecordsSourceId(panelId))) setAllRecordsFailed(allRecordsTiles);
               }}
               style={{ width: "100%", height: "100%" }}
               mapStyle={BASEMAP_STYLES[basemap].style}
@@ -3124,7 +3126,7 @@ export default function OccurrenceMapRow({
                   />
                 </Source>
               )}
-              <AllRecordsLayer panelId={panelId} tiles={showAllRecords ? allRecordsTiles : null} />
+              <AllRecordsLayer panelId={panelId} tiles={showAllRecords ? allRecordsTiles : null} onImagery={onImagery} />
               {/* Occurrence circles (GeoJSON source + circle layer) */}
               {showGbif && (
                 <Source id={`occurrences-${panelId}`} type="geojson" data={styledGeoJson}>
@@ -4271,7 +4273,7 @@ export default function OccurrenceMapRow({
                   {" "}· {rangeMetrics.ownCount.toLocaleString()} yours
                 </span>
               )}
-              {!isFullSample && <span className="text-amber-600 dark:text-amber-400"> · partial sample{showAllRecords && allRecordsTiles ? ", without the cyan dots" : ""}</span>}
+              {!isFullSample && <span className="text-amber-600 dark:text-amber-400"> · partial sample{showAllRecords && allRecordsTiles ? ", without the faint dots" : ""}</span>}
             </div>
           </div>
         )}
@@ -5521,7 +5523,7 @@ export default function OccurrenceMapRow({
             }}
             className="w-3 h-3 rounded accent-cyan-500 shrink-0"
           />
-          <span className="w-2.5 h-2.5 shrink-0 rounded-full border border-cyan-950" style={{ background: ALL_RECORDS_COLOR }} />
+          <span className="w-2.5 h-2.5 shrink-0 rounded-full" style={{ background: ALL_RECORDS_COLOR.onMap, opacity: 0.6 }} />
           <span className="text-zinc-700 dark:text-zinc-200">GBIF: all, by area</span>
           <span className="ml-auto tabular-nums text-[10px] text-zinc-400">
             {allRecordsFailed === allRecordsTiles && <span className="text-amber-600 dark:text-amber-400">some didn&apos;t load · </span>}
