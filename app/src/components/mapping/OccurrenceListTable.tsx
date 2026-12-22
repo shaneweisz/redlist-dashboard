@@ -276,7 +276,7 @@ function OccurrenceListTable({
               <tr>
                 <td colSpan={visibleColumns.length} className="px-3 py-8 text-center text-zinc-400 text-sm">
                   {sorted.length > 0
-                    ? "Every record here is excluded — show them again from the Included column."
+                    ? "Your filters remove every record here. Show them again with the eye beside the record count."
                     : "No occurrences match the current filters."}
                 </td>
               </tr>

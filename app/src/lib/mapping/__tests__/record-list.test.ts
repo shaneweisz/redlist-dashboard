@@ -17,7 +17,7 @@ import {
   withUnfoldedDuplicates,
   type SortableColumn,
 } from "../record-list-rows";
-import { catalogOf, elevationOf, flagsOf, localityOf, recordDateText } from "../record-list-values";
+import { catalogOf, elevationOf, flagsOf, localityOf, parseVerbatimElevation, recordDateText } from "../record-list-values";
 
 type Props = OccurrenceFeature["properties"];
 const record = (gbifID: number, properties: Partial<Props> = {}): OccurrenceFeature => ({
@@ -28,7 +28,7 @@ const record = (gbifID: number, properties: Partial<Props> = {}): OccurrenceFeat
 const ids = (rows: OccurrenceFeature[]) => rows.map((f) => f.properties.gbifID);
 
 const COLUMNS: SortableColumn[] = [
-  { key: "date", value: (p) => recordDateText(p) },
+  { key: "date", value: (p) => recordDateText(p) || null },
   { key: "elevation", value: (p) => elevationOf(p) },
   { key: "country", value: (p) => p.country ?? null },
 ];
@@ -128,11 +128,9 @@ describe("sorting", () => {
     expect(ids(sortRecords(rows, COLUMNS, "country", false))).toEqual([1, 2, 4, 3]);
   });
 
-  // An undated record's date is the empty string, not a blank, so it is not
-  // held to the end: it sorts as the earliest date.
-  it("sorts an undated record as the earliest date", () => {
+  it("holds undated records to the end either way", () => {
     expect(ids(sortRecords(rows, COLUMNS, "date", false))).toEqual([3, 1, 2, 4]);
-    expect(ids(sortRecords(rows, COLUMNS, "date", true))).toEqual([4, 2, 1, 3]);
+    expect(ids(sortRecords(rows, COLUMNS, "date", true))).toEqual([2, 1, 3, 4]);
   });
 
   it("keeps the order of records that tie", () => {
@@ -209,10 +207,32 @@ describe("cell values", () => {
     expect(elevationOf(record(1, { elevation: 0, depth: 5 }).properties)).toBe(0);
     expect(elevationOf(record(1, { depth: 12 }).properties)).toBe(-12);
     expect(elevationOf(record(1, { verbatimElevation: "2200 m" }).properties)).toBe(2200);
-    // As it behaves today: the full stop of "ca." is kept as a decimal point.
-    expect(elevationOf(record(1, { verbatimElevation: "ca. 2200 m" }).properties)).toBe(0.22);
+    expect(elevationOf(record(1, { verbatimElevation: "ca. 2200 m" }).properties)).toBe(2200);
     expect(elevationOf(record(1, { verbatimElevation: "unknown" }).properties)).toBeNull();
     expect(elevationOf(record(1).properties)).toBeNull();
+  });
+
+  it("reads the metres out of a transcribed elevation", () => {
+    const cases: [string, number | null][] = [
+      ["1900", 1900],
+      ["1900 m", 1900],
+      ["ca. 2200 msnm", 2200],
+      ["c. 850m.", 850],
+      ["1,900 m", 1900],
+      ["12,5 m", 12.5],
+      ["1900-2000 m", 1900],
+      ["1900 – 2000", 1900],
+      ["alt. 432.5 m", 432.5],
+      ["-12 m", -12],
+      ["sea level", null],
+      ["", null],
+      ["5000 ft", 1524],
+      ["5000 feet", 1524],
+      ["5,000ft.", 1524],
+      ["3000'", 914],
+      ["300 fathoms", 300],
+    ];
+    for (const [text, metres] of cases) expect([text, parseVerbatimElevation(text)]).toEqual([text, metres]);
   });
 
   it("joins the catalogue codes that exist", () => {

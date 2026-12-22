@@ -92,6 +92,24 @@ export function localityOf(p: OccurrenceFeature["properties"]): string {
   return p.locality || p.verbatimLocality || "";
 }
 
+/**
+ * The number of metres in a transcribed elevation ("1900", "ca. 2200 m",
+ * "1,900 msnm", "5000 ft"), or null when there is no number in it. A range
+ * gives its lower end, and feet are converted, since the column says metres.
+ */
+export function parseVerbatimElevation(text: string): number | null {
+  // A comma before three digits groups thousands; before one or two it is a decimal point.
+  const plain = text.replace(/(\d),(?=\d{3}(?!\d))/g, "$1").replace(/(\d),(?=\d{1,2}(?!\d))/g, "$1.");
+  const match = /\d+(?:\.\d+)?/.exec(plain);
+  if (!match) return null;
+  // A minus sign only when it stands apart: the hyphen of "1900-2000" is not one.
+  const before = plain.slice(0, match.index);
+  const negative = /(?:^|\s)-\s*$/.test(before);
+  const feet = /^\s*(?:ft\b|feet\b|foot\b|pies\b|['′])/i.test(plain.slice(match.index + match[0].length));
+  const value = parseFloat(match[0]) * (negative ? -1 : 1);
+  return feet ? Math.round(value * 0.3048) : value;
+}
+
 /** Elevation, or depth shown as a negative when only depth is recorded. */
 export function elevationOf(p: OccurrenceFeature["properties"]): number | null {
   if (p.elevation != null) return p.elevation;
@@ -99,10 +117,7 @@ export function elevationOf(p: OccurrenceFeature["properties"]): number | null {
   // Herbarium sheets often only have the transcribed string ("1900", "ca. 2200 m"),
   // which is worth showing: elevation is one of the strongest constraints when
   // georeferencing a historical locality by hand.
-  if (p.verbatimElevation) {
-    const n = parseFloat(p.verbatimElevation.replace(/[^0-9.\-]/g, ""));
-    if (!Number.isNaN(n)) return n;
-  }
+  if (p.verbatimElevation) return parseVerbatimElevation(p.verbatimElevation);
   return null;
 }
 
