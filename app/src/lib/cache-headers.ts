@@ -14,7 +14,8 @@
  * cache header at all.
  */
 
-/** 1 hour edge cache — for data that changes infrequently (species lists, stats, assessments). */
+/** 1 hour edge cache — for data that changes infrequently (species lists, stats, assessments),
+ *  and for a species' GBIF records: GBIF takes in new ones over days, and each miss is several calls to it. */
 export const CACHE_1H = {
   "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=60",
 };
@@ -28,7 +29,7 @@ export const CACHE_1D = {
   "Cache-Control": "public, s-maxage=86400, stale-while-revalidate=604800",
 };
 
-/** 5 minute edge cache — for data derived from live external APIs (search, occurrences). */
+/** 5 minute edge cache — for data derived from live external APIs (search, iNaturalist photos). */
 export const CACHE_5M = {
   "Cache-Control": "public, s-maxage=300, stale-while-revalidate=60",
 };

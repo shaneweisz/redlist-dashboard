@@ -8,6 +8,7 @@ vi.mock("@/lib/gbif-live-keys", () => ({ liveGbifKeys: vi.fn(async (k: string) =
 vi.mock("@/lib/gbif-fetch", () => ({ gbifJson: vi.fn() }));
 
 import { GET } from "../route";
+import { occurrenceTaxa } from "@/lib/data/occurrence-taxa";
 import { gbifJson } from "@/lib/gbif-fetch";
 
 type Rec = { key: number; basisOfRecord: string; decimalLatitude: number; decimalLongitude: number; issues: string[] };
@@ -69,6 +70,42 @@ describe("/api/occurrences order", () => {
     await page("limit=300&includeMissing=true");
     // Human, others, flagged count, missing: no follow-up for the 290 left over.
     expect(searches()).toHaveLength(4);
+  });
+
+  /** The species' count at the last sync, which decides how the first page is asked for. */
+  const synced = (syncedCount: number) =>
+    vi.mocked(occurrenceTaxa).mockResolvedValueOnce({ counted: [{ key: "K", relation: "is", speciesKey: "K" }], context: [], syncedCount });
+
+  it("asks once for a species small enough to load whole", async () => {
+    records = [...make(5, 1, "PRESERVED_SPECIMEN"), ...make(4, 1000, "HUMAN_OBSERVATION")];
+    synced(9);
+    const { ids, totals } = await page("limit=300");
+    expect(ids).toHaveLength(9);
+    expect(totals.mapped).toBe(9);
+    // The records and the flagged count, plus the missing count the page didn't ask for.
+    expect(searches()).toHaveLength(3);
+    expect(searches().some((q) => q.has("basisOfRecord"))).toBe(false);
+  });
+
+  it("still puts human observations first when a small species has outgrown its synced count", async () => {
+    records = [...make(200, 1, "PRESERVED_SPECIMEN"), ...make(250, 1000, "HUMAN_OBSERVATION")];
+    synced(290);
+    expect((await page("limit=300")).ids).toEqual([...range(1000, 250), ...range(1, 50)]);
+  });
+
+  it("only counts the other types for a species with many records", async () => {
+    records = [...make(3000, 10000, "PRESERVED_SPECIMEN"), ...make(400, 1000, "HUMAN_OBSERVATION")];
+    synced(3400);
+    const { ids, totals } = await page("limit=300");
+    expect(ids).toEqual(range(1000, 300));
+    expect(totals.mapped).toBe(3400);
+    expect(searches().filter((q) => q.get("limit") !== "0")).toHaveLength(1);
+  });
+
+  it("fetches the other types after all where that guess is wrong", async () => {
+    records = [...make(3500, 10000, "PRESERVED_SPECIMEN"), ...make(20, 1000, "HUMAN_OBSERVATION")];
+    synced(3520);
+    expect((await page("limit=300")).ids).toEqual([...range(1000, 20), ...range(10000, 280)]);
   });
 
   it("leaves one record type asked for by name alone", async () => {

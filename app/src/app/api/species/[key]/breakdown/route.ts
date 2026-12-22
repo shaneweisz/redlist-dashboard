@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { CACHE_5M } from "@/lib/cache-headers";
+import { CACHE_1H } from "@/lib/cache-headers";
 import { GBIF_CHECKLIST_KEY } from "@/lib/gbif";
 import { gbifJson } from "@/lib/gbif-fetch";
 import { setKeys } from "@/lib/gbif-live-keys";
@@ -102,7 +102,7 @@ export async function GET(
 
   // Return cached data if valid
   if (cache[cacheKey] && Date.now() - cache[cacheKey].timestamp < CACHE_DURATION) {
-    return NextResponse.json(cache[cacheKey].data, { headers: CACHE_5M });
+    return NextResponse.json(cache[cacheKey].data, { headers: CACHE_1H });
   }
 
   try {
@@ -242,7 +242,7 @@ export async function GET(
     // Cache the result
     cache[cacheKey] = { data: breakdown, timestamp: Date.now() };
 
-    return NextResponse.json(breakdown, { headers: CACHE_5M });
+    return NextResponse.json(breakdown, { headers: CACHE_1H });
   } catch (error) {
     // Reported and answered without a cache header, so the next request asks again.
     return apiError("breakdown", error, { message: "Could not load the record breakdown from GBIF", status: 502 });
