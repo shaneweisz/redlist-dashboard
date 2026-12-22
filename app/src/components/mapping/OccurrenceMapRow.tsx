@@ -2887,11 +2887,10 @@ export default function OccurrenceMapRow({
               {/* Said here because the legend starts rolled up where there are
                   several names, and these outnumber the sample's dots. The
                   total beside it counts the records GBIF flags; these don't.
-                  "Grouped"
-                  because a dot is the middle of its records, not a record:
+                  "By area" because a dot is the middle of its records, not a record:
                   zoomed out, a coast's can be drawn at sea. */}
               {showAllRecords && allRecordsTiles && (
-                <> <span className="text-cyan-700 dark:text-cyan-400">Cyan dots: all {(recordSetTotals?.issue ?? 0) > 0 ? "the unflagged ones" : "of them"}, grouped by area.</span></>
+                <> <span className="text-cyan-700 dark:text-cyan-400">Cyan dots show all of them by area{(recordSetTotals?.issue ?? 0) > 0 ? ", except any GBIF flags as suspect" : ""}.</span></>
               )}
               {!isFullSample && <> {loadInView}</>}
             </div>
@@ -5450,7 +5449,14 @@ export default function OccurrenceMapRow({
           className="w-2.5 h-2.5 rounded-full shrink-0"
           style={{ background: "#4ade80", border: "1.5px solid #16a34a" }}
         />
-        <span className="shrink-0 text-zinc-700 dark:text-zinc-200">GBIF records</span>
+        {/* "GBIF" on both of its rows: an imported file and the assessor's own
+            points can be listed under them. */}
+        <span
+          title={isFullSample ? undefined : "The GBIF records loaded so far, human observations first. Click a dot for its details."}
+          className="shrink-0 text-zinc-700 dark:text-zinc-200"
+        >
+          {isFullSample ? "GBIF records" : "GBIF: loaded"}
+        </span>
         {/* How the points are coloured, as one switch on the row it colours.
             It was a menu, with the split view in it: drawn inside the corner
             stack, which scrolls, the menu was cut off and neither entry could
@@ -5516,7 +5522,7 @@ export default function OccurrenceMapRow({
             className="w-3 h-3 rounded accent-cyan-500 shrink-0"
           />
           <span className="w-2.5 h-2.5 shrink-0 rounded-full border border-cyan-950" style={{ background: ALL_RECORDS_COLOR }} />
-          <span className="text-zinc-700 dark:text-zinc-200">All records, by area</span>
+          <span className="text-zinc-700 dark:text-zinc-200">GBIF: all, by area</span>
           <span className="ml-auto tabular-nums text-[10px] text-zinc-400">
             {allRecordsFailed === allRecordsTiles && <span className="text-amber-600 dark:text-amber-400">some didn&apos;t load · </span>}
             {/* GBIF's totals are for every date. */}
