@@ -106,7 +106,7 @@ import SourceCitation from "./overlays/SourceCitation";
 import { slotId } from "./overlays/layer-slots";
 import AllRecordsLayer, { ALL_RECORDS_COLOR, allRecordsSourceId } from "./AllRecordsLayer";
 import { gbifRecordTiles } from "@/lib/mapping/gbif-record-tiles";
-import { areaWithin, mapArea, type MapArea } from "@/lib/mapping/map-area";
+import { areaWithin, shownArea, type MapArea } from "@/lib/mapping/map-area";
 import {
   b1Threshold,
   b2Threshold,
@@ -2028,6 +2028,8 @@ export default function OccurrenceMapRow({
    * instance, and the species' records end up as specks somewhere off-centre.
    */
   const handleMapLoad = useCallback(() => {
+    const map = mapRef.current?.getMap();
+    if (map) setViewArea(shownArea(map));
     const target = pendingBboxRef.current ?? bbox;
     if (!target) return;
     if (fitMapToBbox(target)) {
@@ -2585,6 +2587,16 @@ export default function OccurrenceMapRow({
     });
   }, []);
 
+  // What split view's maps show, once they have settled on the shared view.
+  useEffect(() => {
+    if (!splitView) return;
+    const timer = window.setTimeout(() => {
+      const map = mapRef.current?.getMap();
+      if (map) setViewArea(shownArea(map));
+    }, 150);
+    return () => window.clearTimeout(timer);
+  }, [splitView, sharedViewState]);
+
   /**
    * The points EOO and AOO are measured over: whichever record layers are
    * switched on.
@@ -3006,7 +3018,8 @@ export default function OccurrenceMapRow({
                   }
                 );
               }}
-              onMoveEnd={(e) => setViewArea(mapArea(e.target.getBounds()))}
+              // Split view's maps lag this event by a frame; an effect reads them.
+              onMoveEnd={splitView ? undefined : (e) => setViewArea(shownArea(e.target))}
               onDragStart={() => setPanning(true)}
               onDragEnd={() => setPanning(false)}
             >
@@ -4078,7 +4091,7 @@ export default function OccurrenceMapRow({
     <button
       onClick={() => {
         const map = mapRef.current?.getMap();
-        if (map) void loadMoreInArea(mapArea(map.getBounds()));
+        if (map) void loadMoreInArea(shownArea(map));
       }}
       disabled={loadingArea}
       title={`Up to ${SAMPLE_SIZE} of the newest records in the part of the map on screen, human observations first. Zoom in to load a place's older ones.`}

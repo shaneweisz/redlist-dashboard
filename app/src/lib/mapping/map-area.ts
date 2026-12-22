@@ -12,12 +12,26 @@ const up = (n: number) => Math.ceil(n * 1000) / 1000;
 /** MapLibre's longitudes run on past 180 as the map is dragged round. */
 const wrap = (lon: number) => ((((lon + 180) % 360) + 360) % 360) - 180;
 
-export function mapArea(bounds: { getWest(): number; getSouth(): number; getEast(): number; getNorth(): number }): MapArea {
+interface Bounds { getWest(): number; getSouth(): number; getEast(): number; getNorth(): number }
+
+export function mapArea(bounds: Bounds): MapArea {
   const [w, e] = [bounds.getWest(), bounds.getEast()];
   const south = Math.max(-90, down(bounds.getSouth()));
   const north = Math.min(90, up(bounds.getNorth()));
   if (e - w >= 360) return [-180, south, 180, north];
   return [Math.max(-180, down(wrap(w))), south, Math.min(180, up(wrap(e))), north];
+}
+
+export const WHOLE_WORLD: MapArea = [-180, -90, 180, 90];
+
+/**
+ * What a map is showing; the whole world once it can zoom out no further. By
+ * then its sides may still be cut off, and the poles always are.
+ */
+export function shownArea(map: { getBounds(): Bounds; getZoom(): number; getMinZoom(): number }): MapArea {
+  const area = mapArea(map.getBounds());
+  const zoomedOut = map.getZoom() <= map.getMinZoom() + 0.01 || (area[1] <= -85 && area[3] >= 85);
+  return zoomedOut ? WHOLE_WORLD : area;
 }
 
 export function inArea([w, s, e, n]: MapArea, lon: number, lat: number): boolean {
@@ -26,8 +40,11 @@ export function inArea([w, s, e, n]: MapArea, lon: number, lat: number): boolean
 
 /** Whether one area lies inside another: zooming in on an area already loaded leaves nothing to load. */
 export function areaWithin(inner: MapArea, outer: MapArea): boolean {
-  const lons = (a: MapArea) => (a[0] <= a[2] ? a[2] - a[0] : a[2] - a[0] + 360);
-  return inArea(outer, inner[0], inner[1]) && inArea(outer, inner[2], inner[3]) && lons(inner) <= lons(outer);
+  if (inner[1] < outer[1] || inner[3] > outer[3]) return false;
+  const width = (a: MapArea) => (a[0] <= a[2] ? a[2] - a[0] : a[2] - a[0] + 360);
+  if (width(outer) >= 360) return true;
+  const start = (inner[0] - outer[0] + 360) % 360;
+  return start + width(inner) <= width(outer);
 }
 
 /** "w,s,e,n" back to an area, or null if it isn't one. */

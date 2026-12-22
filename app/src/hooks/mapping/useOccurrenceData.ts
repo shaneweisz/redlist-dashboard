@@ -8,6 +8,7 @@ import {
   type OccurrenceTaxa,
   type RecordSetTotals,
 } from "@/lib/mapping/occurrence-types";
+import { nextRecords } from "@/lib/mapping/next-records";
 import { hasPosition } from "@/lib/mapping/occurrence-style";
 import { inArea, type MapArea } from "@/lib/mapping/map-area";
 import { classifyOccurrence, GBIF_BASIS_OF_RECORD, isMapped, type RecordTypeKey } from "@/lib/mapping/record-filter";
@@ -18,9 +19,6 @@ export const SAMPLE_SIZE = 300;
 
 // How many additional records to fetch per "Load more" click on a Basis of Record row.
 export const BASIS_OF_RECORD_LOAD_MORE_BATCH = 200;
-
-/** Requests one click of "load more in view" may make to find records not loaded yet. */
-const MAX_AREA_ROUNDS = 4;
 
 /** How many edited records to ask back by id at once; the route caps at 100. */
 const EDITED_IDS_PER_REQUEST = 100;
@@ -74,10 +72,6 @@ export function useOccurrenceData(
   const [totalOccurrences, setTotalOccurrences] = useState<number | null>(null);
   // Bounding box from API: [minLon, minLat, maxLon, maxLat]
   const [bbox, setBbox] = useState<[number, number, number, number] | null>(null);
-  /** The first sample's records with a position: the start of the route's list, which loadMoreInArea goes on from. */
-  const sampleIdsRef = useRef<Set<number>>(new Set());
-  /** How far each area's own list has been paged, by the area. */
-  const areaOffsetsRef = useRef(new Map<string, number>());
   /** The last area loaded to its end, and how many records are in it. */
   const [loadedArea, setLoadedArea] = useState<{ area: MapArea; total: number } | null>(null);
   const [recordSetTotals, setRecordSetTotals] = useState<RecordSetTotals | null>(null);
@@ -127,8 +121,6 @@ export function useOccurrenceData(
         setCountedTaxa(data.metadata?.taxa ?? null);
         setTaxonKeys(data.metadata?.taxonKeys ?? []);
         setTaxonTotals(data.metadata?.taxonTotals ?? {});
-        sampleIdsRef.current = new Set((data.features ?? []).filter(hasPosition).map((o) => o.properties.gbifID));
-        areaOffsetsRef.current.clear();
         setLoadedArea(null);
         setLoadingOccurrences(false);
       })
@@ -258,54 +250,42 @@ export function useOccurrenceData(
   // Load another batch of just one basis-of-record category (e.g. "load 200 more
   // Preserved specimen records"), independent of the overall sample-size selector —
   // that reloads everything and is dominated by whichever category is most numerous.
-  // Offsets by how many mapped records of this category are already loaded (the
-  // route pages only those), and de-dupes the merge
-  // by gbifID since the untargeted main fetch and this filtered one aren't guaranteed
-  // to line up by offset alone.
+  // Which page to ask for is worked out by nextRecords, from the mapped records of
+  // this category already loaded (the route pages only those).
   const loadMoreForCategory = useCallback((key: RecordTypeKey) => {
     setLoadingMoreCategory(key);
-    const alreadyLoaded = occurrences.filter((o) => isMapped(o) && classifyOccurrence(o) === key).length;
-    fetchOccurrences({
-      speciesKey,
-      basisOfRecord: GBIF_BASIS_OF_RECORD[key],
-      limit: BASIS_OF_RECORD_LOAD_MORE_BATCH,
-      offset: alreadyLoaded,
-      country: countryCode,
+    const loaded = new Set(occurrences.map((o) => o.properties.gbifID));
+    nextRecords({
+      loaded: occurrences.filter((o) => isMapped(o) && classifyOccurrence(o) === key).length,
+      pageSize: BASIS_OF_RECORD_LOAD_MORE_BATCH,
+      isNew: (o: OccurrenceFeature) => !loaded.has(o.properties.gbifID),
+      fetchPage: async (offset) => {
+        const data = await fetchOccurrences({
+          speciesKey, basisOfRecord: GBIF_BASIS_OF_RECORD[key], limit: BASIS_OF_RECORD_LOAD_MORE_BATCH, offset, country: countryCode,
+        });
+        return { records: data.features ?? [], total: data.metadata?.total ?? 0 };
+      },
     })
-      .then((data) => appendOccurrences(speciesKey, data.features ?? []))
+      .then(({ records }) => appendOccurrences(speciesKey, records))
       .catch(console.error)
       .finally(() => setLoadingMoreCategory(null));
   }, [occurrences, speciesKey, countryCode, appendOccurrences]);
 
-  /**
-   * Load the next records in the part of the map on screen.
-   *
-   * The first sample is the start of the route's list for the whole species, so
-   * the part of it in this area is the start of the area's list: that many are
-   * skipped. Records other areas loaded can come back among the next ones, so
-   * it asks again until something new arrives or the area has no more.
-   */
+  /** Load the next records in the part of the map on screen (nextRecords works out which). */
   const loadMoreInArea = useCallback(async (area: MapArea) => {
     setLoadingArea(true);
-    const key = area.join(",");
     const loaded = new Set(occurrences.map((o) => o.properties.gbifID));
-    let offset = areaOffsetsRef.current.get(key) ?? occurrences.filter((o) =>
-      sampleIdsRef.current.has(o.properties.gbifID) && hasPosition(o) &&
-      inArea(area, o.geometry.coordinates[0], o.geometry.coordinates[1])).length;
     try {
-      for (let round = 0; round < MAX_AREA_ROUNDS; round++) {
-        const data = await fetchOccurrences({ speciesKey, area, limit: SAMPLE_SIZE, offset, country: countryCode, includeIssues: true });
-        const features = data.features ?? [];
-        if (!appendOccurrences(speciesKey, features)) return;
-        offset += features.length;
-        areaOffsetsRef.current.set(key, offset);
-        const total = (data.metadata?.totals?.mapped ?? 0) + (data.metadata?.totals?.issue ?? 0);
-        if (features.length === 0 || offset >= total) {
-          setLoadedArea({ area, total });
-          return;
-        }
-        if (features.some((f) => !loaded.has(f.properties.gbifID))) return;
-      }
+      const { records, total, complete } = await nextRecords({
+        loaded: occurrences.filter((o) => hasPosition(o) && inArea(area, o.geometry.coordinates[0], o.geometry.coordinates[1])).length,
+        pageSize: SAMPLE_SIZE,
+        isNew: (o: OccurrenceFeature) => !loaded.has(o.properties.gbifID),
+        fetchPage: async (offset) => {
+          const data = await fetchOccurrences({ speciesKey, area, limit: SAMPLE_SIZE, offset, country: countryCode, includeIssues: true });
+          return { records: data.features ?? [], total: (data.metadata?.totals?.mapped ?? 0) + (data.metadata?.totals?.issue ?? 0) };
+        },
+      });
+      if (appendOccurrences(speciesKey, records) && complete) setLoadedArea({ area, total });
     } catch (err) {
       console.error(err);
     } finally {
