@@ -174,11 +174,10 @@ describe("grandTotals", () => {
     expect(grandTotals(per, taxon("all", { estimatedDescribed: 150, colDescribed: 25, colNe: 9 }))).toMatchObject({ described: 150, colDescribed: 25, colNe: 9, assessed: 100 });
   });
 
-  // As it was: the percentages are not guarded, so an empty scope reads NaN%.
-  it("divides unguarded when nothing is assessed", () => {
-    const t = grandTotals([], undefined);
-    expect(t.percentAssessed).toBeNaN();
-    expect(t.percentOutdated).toBeNaN();
+  it("reads 0% when nothing is described or assessed", () => {
+    expect(grandTotals([], undefined)).toMatchObject({ percentAssessed: 0, percentOutdated: 0 });
+    const none = grandTotals([taxon("mammals", { totalAssessed: 0, outdated: 0 })], undefined);
+    expect(none).toMatchObject({ percentAssessed: 0, percentOutdated: 0 });
   });
 });
 
