@@ -1,3 +1,7 @@
+import type { ReactNode } from "react";
+import type { CellBubblesState } from "@/hooks/mapping/list/useCellBubbles";
+import type { CellEditingState } from "@/hooks/mapping/list/useCellEditing";
+import type { UnfoldedDuplicatesState } from "@/hooks/mapping/list/useUnfoldedDuplicates";
 import type { OccurrenceFeature } from "@/lib/mapping/occurrence-types";
 import type { DuplicateLink, Georeference, LocalityNote } from "@/lib/mapping/georeferences";
 import type { SortValue } from "@/lib/mapping/record-list-values";
@@ -145,4 +149,46 @@ export interface HoverBubble {
   above?: number;
   /** Whether this one is worth offering to translate: a locality is. */
   translate?: boolean;
+}
+
+/** What the columns read from the table: its props, what is being edited, and the actions cells call. */
+export interface RecordColumnsContext {
+  isOutsideNativeRange: OccurrenceListTableProps["isOutsideNativeRange"];
+  nativeRangeSourceLabel: OccurrenceListTableProps["nativeRangeSourceLabel"];
+  georeferences: OccurrenceListTableProps["georeferences"];
+  localityNotes: OccurrenceListTableProps["localityNotes"];
+  dates: OccurrenceListTableProps["dates"];
+  exclusions: OccurrenceListTableProps["exclusions"];
+  duplicates: OccurrenceListTableProps["duplicates"];
+  variant: OccurrenceListTableProps["variant"];
+  onSaveGeoreference: OccurrenceListTableProps["onSaveGeoreference"];
+  onClearGeoreference: OccurrenceListTableProps["onClearGeoreference"];
+  onSaveLocalityNote: OccurrenceListTableProps["onSaveLocalityNote"];
+  onSaveDate: OccurrenceListTableProps["onSaveDate"];
+  onClearDate: OccurrenceListTableProps["onClearDate"];
+  onExclude: OccurrenceListTableProps["onExclude"];
+  onInclude: OccurrenceListTableProps["onInclude"];
+  /** The record whose coordinates, radius or date is being typed. */
+  editingCoords: CellEditingState["editingCoords"];
+  editingRadius: CellEditingState["editingRadius"];
+  editingDate: CellEditingState["editingDate"];
+  openCellEditor: CellEditingState["openCellEditor"];
+  closeCellEditor: CellEditingState["closeCellEditor"];
+  openNoteEditor: CellEditingState["openNoteEditor"];
+  /** The primaries whose duplicates are shown under them. */
+  unfolded: UnfoldedDuplicatesState["unfolded"];
+  toggleUnfolded: UnfoldedDuplicatesState["toggleUnfolded"];
+  showPhoto: CellBubblesState["showPhoto"];
+  hidePhoto: CellBubblesState["hidePhoto"];
+  showNote: CellBubblesState["showNote"];
+  hideNoteSoon: CellBubblesState["hideNoteSoon"];
+  hideNote: CellBubblesState["hideNote"];
+}
+
+/** How a cell draws the two things several columns share. */
+export interface CellHelpers {
+  /** A cell's text, cut off where the column ends, with the whole of it on hover. */
+  full: (text: string, translate?: boolean) => ReactNode;
+  /** The mark that carries the assessor's reason: hover to read it, click to rewrite it. */
+  noteIcon: (feature: OccurrenceFeature, kind: "georeference" | "date", text: string | undefined) => ReactNode;
 }

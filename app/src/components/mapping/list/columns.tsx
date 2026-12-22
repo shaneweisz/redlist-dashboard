@@ -1,54 +1,18 @@
 "use client";
 
+import type { ColumnDef, RecordColumnsContext } from "./types";
+import { cellHelpers } from "./cellHelpers";
+import { coordinatesColumn, dateColumn, uncertaintyColumn } from "./editableColumns";
 import { formatBasis } from "@/lib/mapping/record-filter";
-import type { ColumnDef, OccurrenceListTableProps } from "./types";
-import type { CellBubblesState } from "@/hooks/mapping/list/useCellBubbles";
-import type { CellEditingState } from "@/hooks/mapping/list/useCellEditing";
-import type { UnfoldedDuplicatesState } from "@/hooks/mapping/list/useUnfoldedDuplicates";
-import { CoordinateCellEditor, DateCellEditor, RadiusCellEditor } from "./CellEditors";
 import {
   duplicateOf,
-  isGeoreferenceable,
 } from "@/lib/mapping/georeferences";
 import {
   chartControlClass,
 } from "@/components/redlist/chart-controls";
 import type { OccurrenceFeature } from "@/lib/mapping/occurrence-types";
-import { catalogOf, elevationOf, EXTRA_COLUMNS, flagsOf, recordDateText, localityOf } from "@/lib/mapping/record-list-values";
+import { catalogOf, elevationOf, EXTRA_COLUMNS, flagsOf, localityOf } from "@/lib/mapping/record-list-values";
 
-/** What the columns read from the table: its props, what is being edited, and the actions cells call. */
-export interface RecordColumnsContext {
-  isOutsideNativeRange: OccurrenceListTableProps["isOutsideNativeRange"];
-  nativeRangeSourceLabel: OccurrenceListTableProps["nativeRangeSourceLabel"];
-  georeferences: OccurrenceListTableProps["georeferences"];
-  localityNotes: OccurrenceListTableProps["localityNotes"];
-  dates: OccurrenceListTableProps["dates"];
-  exclusions: OccurrenceListTableProps["exclusions"];
-  duplicates: OccurrenceListTableProps["duplicates"];
-  variant: OccurrenceListTableProps["variant"];
-  onSaveGeoreference: OccurrenceListTableProps["onSaveGeoreference"];
-  onClearGeoreference: OccurrenceListTableProps["onClearGeoreference"];
-  onSaveLocalityNote: OccurrenceListTableProps["onSaveLocalityNote"];
-  onSaveDate: OccurrenceListTableProps["onSaveDate"];
-  onClearDate: OccurrenceListTableProps["onClearDate"];
-  onExclude: OccurrenceListTableProps["onExclude"];
-  onInclude: OccurrenceListTableProps["onInclude"];
-  /** The record whose coordinates, radius or date is being typed. */
-  editingCoords: CellEditingState["editingCoords"];
-  editingRadius: CellEditingState["editingRadius"];
-  editingDate: CellEditingState["editingDate"];
-  openCellEditor: CellEditingState["openCellEditor"];
-  closeCellEditor: CellEditingState["closeCellEditor"];
-  openNoteEditor: CellEditingState["openNoteEditor"];
-  /** The primaries whose duplicates are shown under them. */
-  unfolded: UnfoldedDuplicatesState["unfolded"];
-  toggleUnfolded: UnfoldedDuplicatesState["toggleUnfolded"];
-  showPhoto: CellBubblesState["showPhoto"];
-  hidePhoto: CellBubblesState["hidePhoto"];
-  showNote: CellBubblesState["showNote"];
-  hideNoteSoon: CellBubblesState["hideNoteSoon"];
-  hideNote: CellBubblesState["hideNote"];
-}
 
 /**
  * The record list's columns: each one's label, the value it sorts by, and how
@@ -59,89 +23,21 @@ export function buildRecordColumns(ctx: RecordColumnsContext): ColumnDef[] {
   const {
     isOutsideNativeRange,
     nativeRangeSourceLabel,
-    georeferences,
-    localityNotes,
-    dates,
     exclusions,
     duplicates,
     variant,
-    onSaveGeoreference,
-    onClearGeoreference,
-    onSaveLocalityNote,
-    onSaveDate,
-    onClearDate,
     onExclude,
     onInclude,
-    editingCoords,
-    editingRadius,
-    editingDate,
-    openCellEditor,
-    closeCellEditor,
-    openNoteEditor,
     unfolded,
     toggleUnfolded,
     showPhoto,
     hidePhoto,
     showNote,
     hideNoteSoon,
-    hideNote,
   } = ctx;
 
-  /**
-   * A cell too long for its column: one line, cut off, and the whole of it in
-   * the hover bubble. The same bubble the marks use, so a long string and a
-   * flag are read the same way — and immediately, which the browser's own
-   * tooltip is not.
-   */
-  const full =
-    // `translate` also means the bubble is worth opening for a value that
-    // isn't cut off: the button in it is the point, not the overflow.
-    (text: string, translate = false) => (
-      <span
-        onMouseEnter={(e) => {
-          const el = e.currentTarget;
-          if (!translate && el.scrollWidth <= el.clientWidth) return;
-          const box = el.getBoundingClientRect();
-          showNote({ text, x: box.left, y: box.bottom + 4, above: box.top - 4, translate });
-        }}
-        onMouseLeave={hideNoteSoon}
-        className="block truncate"
-      >
-        {text}
-      </span>
-    );
-
-  /** The ⓘ that carries a reason: hover to read it, click to rewrite it. */
-  const noteIcon =
-    (feature: OccurrenceFeature, kind: "georeference" | "date", text: string | undefined) => (
-      <span
-        onMouseEnter={(e) => {
-          const box = e.currentTarget.getBoundingClientRect();
-          showNote({
-            text: text || "No reason given — click to add one",
-            x: box.left,
-            y: box.bottom + 4,
-          });
-        }}
-        onMouseLeave={hideNoteSoon}
-        onClick={(e) => {
-          e.stopPropagation();
-          const box = e.currentTarget.getBoundingClientRect();
-          hideNote();
-          openNoteEditor({ feature, kind, text: text ?? "", x: box.left, y: box.bottom + 4 });
-        }}
-        title=""
-        className={`ml-1 inline-flex align-middle cursor-pointer ${
-          text ? "text-violet-500" : "text-zinc-300 dark:text-zinc-600 hover:text-violet-500"
-        }`}
-      >
-        <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
-          <circle cx="12" cy="12" r="9" />
-          <path strokeLinecap="round" d="M12 11v5" />
-          <circle cx="12" cy="7.75" r="0.6" fill="currentColor" stroke="none" />
-        </svg>
-      </span>
-    );
+  const cell = cellHelpers(ctx);
+  const { full } = cell;
 
   return [
     // Where you are in the list. Not a field of the record — a record has no
@@ -339,179 +235,8 @@ export function buildRecordColumns(ctx: RecordColumnsContext): ColumnDef[] {
           } as ColumnDef,
         ]
       : []),
-    {
-      key: "date",
-      label: "Date",
-      title:
-        "eventDate (or year/month when no full date was recorded). Click to type the date off the label yourself — yours shows in violet.",
-      // Without nowrap the browser breaks yyyy-mm-dd at its hyphens.
-      className: "whitespace-nowrap",
-      // Sorted by the date being shown, so a record you've dated sorts where
-      // you put it rather than at the end with the undated ones.
-      value: (p) => dates?.[p.gbifID]?.eventDate ?? recordDateText(p) ?? null,
-      render: (p, f) => {
-        const mine = dates?.[p.gbifID];
-        const published = recordDateText(p);
-        const editable = !!onSaveDate;
-        if (editable && editingDate === p.gbifID) {
-          return (
-            <DateCellEditor
-              initial={mine?.eventDate ?? published ?? ""}
-              initialNote={mine?.remarks ?? ""}
-              onCommit={(eventDate, note) => {
-                closeCellEditor("date");
-                if (eventDate) onSaveDate?.(f, eventDate, note);
-              }}
-              onClear={mine ? () => { closeCellEditor("date"); onClearDate?.(f); } : undefined}
-            />
-          );
-        }
-        const startEditing = (e: React.MouseEvent) => {
-          e.stopPropagation();
-          openCellEditor("date", p.gbifID);
-        };
-        if (mine) {
-          return (
-            <span className="flex items-center whitespace-nowrap">
-              <button
-                onClick={startEditing}
-                title={`Your date${published ? ` — GBIF published ${published}` : ""}. Click to retype it.`}
-                className="text-violet-600 dark:text-violet-400 hover:underline"
-              >
-                ◆ {mine.eventDate}
-              </button>
-              {noteIcon(f, "date", mine.remarks)}
-            </span>
-          );
-        }
-        if (published) {
-          return editable ? (
-            <button onClick={startEditing} title="Click to type the date off the label yourself" className="block text-left hover:underline decoration-dotted">
-              {published}
-            </button>
-          ) : (
-            published
-          );
-        }
-        // An empty cell you can click, rather than a cell asking to be
-        // clicked: the dash is what every other empty cell shows, and the
-        // invitation was louder than the record.
-        return editable ? (
-          <button
-            onClick={startEditing}
-            title="GBIF has no date for this record. Click here and type the one on the label."
-            className="block w-full text-left text-zinc-300 dark:text-zinc-600 hover:text-violet-500"
-          >
-            —
-          </button>
-        ) : null;
-      },
-    },
-    {
-      key: "coordinates",
-      label: "Coordinates",
-      title: "decimalLatitude, decimalLongitude — blank when GBIF has no coordinates for the record",
-      className: "whitespace-nowrap tabular-nums",
-      // Sorted by the position actually being shown, so a record you've
-      // georeferenced sorts where you put it, not where GBIF left a hole.
-      value: (p, f) => georeferences?.[p.gbifID]?.decimalLatitude ?? f.geometry?.coordinates[1] ?? null,
-      // One column for where the record is, whoever placed it there: GBIF's
-      // coordinates, yours in violet where you've supplied them, and the
-      // affordance to add or change them in the same cell rather than a
-      // separate one to hunt for.
-      render: (p, f) => {
-        const mine = georeferences?.[p.gbifID];
-        const editable = isGeoreferenceable(p) && !!onSaveGeoreference;
-        if (editable && editingCoords === p.gbifID) {
-          return (
-            <CoordinateCellEditor
-              initialNote={localityNotes?.[p.gbifID]?.text ?? mine?.georeferenceRemarks ?? ""}
-              initialRadius={String(
-                mine?.coordinateUncertaintyInMeters ?? p.coordinateUncertaintyInMeters ?? ""
-              )}
-              initial={
-                mine
-                  ? `${mine.decimalLatitude}, ${mine.decimalLongitude}`
-                  : f.geometry
-                    ? `${f.geometry.coordinates[1]}, ${f.geometry.coordinates[0]}`
-                    : ""
-              }
-              onCommit={(edit) => {
-                closeCellEditor("coordinates");
-                if (edit) onSaveGeoreference?.(f, edit);
-              }}
-              onCommitNote={(text) => onSaveLocalityNote?.(f, text)}
-              onClear={mine ? () => { closeCellEditor("coordinates"); onClearGeoreference?.(f); } : undefined}
-            />
-          );
-        }
-        const startEditing = (e: React.MouseEvent) => {
-          e.stopPropagation();
-          openCellEditor("coordinates", p.gbifID);
-        };
-        // The note store is what's read; a georeference saved before it
-        // existed still carries its own remarks.
-        const noteText = localityNotes?.[p.gbifID]?.text ?? mine?.georeferenceRemarks;
-        if (mine) {
-          return (
-            <span className="flex items-center whitespace-nowrap">
-              <button
-                onClick={startEditing}
-                title={`Your georeference: ${mine.decimalLatitude}, ${mine.decimalLongitude} ± ${mine.coordinateUncertaintyInMeters} m. Click to retype it, or drag the point on the map.`}
-                className="text-violet-600 dark:text-violet-400 hover:underline"
-              >
-                ◆ {mine.decimalLatitude.toFixed(4)}, {mine.decimalLongitude.toFixed(4)}
-              </button>
-              {noteIcon(f, "georeference", noteText)}
-            </span>
-          );
-        }
-        if (!f.geometry) {
-          // An empty cell you can click, rather than a cell asking to be
-          // clicked. The dash is what every other empty cell shows; the
-          // invitation was louder than the record it sat in.
-          return editable ? (
-            // The ⓘ appears once there is reasoning to read, which there can
-            // be before there is a position: a locality nobody can place is
-            // still worth recording as one, with why.
-            <span className="flex items-center whitespace-nowrap">
-              <button
-                onClick={startEditing}
-                title="GBIF has no coordinates for this record — only a locality description. Click here and type the position you read it as, as \u201clat, lon\u201d."
-                className="flex-1 text-left text-zinc-300 dark:text-zinc-600 hover:text-violet-500"
-              >
-                —
-              </button>
-              {noteText ? noteIcon(f, "georeference", noteText) : null}
-            </span>
-          ) : (
-            <span className="text-amber-600 dark:text-amber-400">Not georeferenced</span>
-          );
-        }
-        const [lon, lat] = f.geometry.coordinates;
-        const text = `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
-        // Flagged coordinates are shown, not hidden — seeing that a record
-        // sits at (0.0000, 0.0000) is the point — and typed over where you
-        // can do better. Drawn as GBIF's own, because they are: violet is
-        // for the coordinates you supplied, and marking a published position
-        // as though you had put it there said the opposite of the truth.
-        // The flag in the margin is what says it's questionable.
-        return editable ? (
-          <span className="flex items-center whitespace-nowrap">
-            <button
-              onClick={startEditing}
-              title="GBIF flags these coordinates. Click here and type your own."
-              className="text-left hover:underline decoration-dotted"
-            >
-              {text}
-            </button>
-            {noteText ? noteIcon(f, "georeference", noteText) : null}
-          </span>
-        ) : (
-          text
-        );
-      },
-    },
+    dateColumn(ctx, cell),
+    coordinatesColumn(ctx, cell),
     {
       key: "recordedBy",
       label: "Recorded by",
@@ -566,54 +291,7 @@ export function buildRecordColumns(ctx: RecordColumnsContext): ColumnDef[] {
       render: (p) =>
         p.country ? <span className="block truncate" title={p.country}>{p.country}</span> : null,
     },
-    {
-      key: "uncertainty",
-      label: "Uncertainty",
-      title: "coordinateUncertaintyInMeters",
-      className: "whitespace-nowrap tabular-nums",
-      align: "right",
-      // Yours where you've supplied a position, GBIF's otherwise — the same
-      // rule the Coordinates column follows, so the two always describe the
-      // same point.
-      value: (p) =>
-        georeferences?.[p.gbifID]?.coordinateUncertaintyInMeters ?? p.coordinateUncertaintyInMeters ?? null,
-      render: (p, f) => {
-        const mine = georeferences?.[p.gbifID];
-        const u = mine?.coordinateUncertaintyInMeters ?? p.coordinateUncertaintyInMeters;
-        const format = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${m} m`);
-        if (mine && onSaveGeoreference) {
-          if (editingRadius === p.gbifID) {
-            return (
-              <RadiusCellEditor
-                initial={String(mine.coordinateUncertaintyInMeters)}
-                onCommit={(metres) => {
-                  closeCellEditor("radius");
-                  if (metres != null)
-                    onSaveGeoreference(f, {
-                      lat: mine.decimalLatitude,
-                      lon: mine.decimalLongitude,
-                      uncertainty: metres,
-                    });
-                }}
-              />
-            );
-          }
-          // Editable in place, because typing coordinates alone leaves this
-          // at a default that has to be visible to be corrected.
-          return (
-            <button
-              onClick={(e) => { e.stopPropagation(); openCellEditor("radius", p.gbifID); }}
-              title="The radius around your point, in metres — how much ground the locality description actually covers. Click to change it."
-              className="text-violet-600 dark:text-violet-400 hover:underline decoration-dotted"
-            >
-              {format(mine.coordinateUncertaintyInMeters)}
-            </button>
-          );
-        }
-        if (u == null) return null;
-        return format(u);
-      },
-    },
+    uncertaintyColumn(ctx),
     {
       key: "elevation",
       label: "Elevation",
