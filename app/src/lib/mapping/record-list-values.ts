@@ -92,43 +92,49 @@ export function localityOf(p: OccurrenceFeature["properties"]): string {
   return p.locality || p.verbatimLocality || "";
 }
 
-const FEET = String.raw`(?:ft|feet|foot|pies?)\b|['′’ʼ]`;
+const FEET_WORD = String.raw`(?:ft|feet|foot|pies?|pieds?)\b`;
+const FEET_MARK = String.raw`['′’ʼ](?![\w\d])`;
 const METRES = String.raw`(?:m|mts?|msnm|masl|meters?|metres?|metros?)\b`;
-/** After a number: an optional second number making it a range, then the unit. */
-const UNIT_AFTER = new RegExp(
-  String.raw`^\s*(?:(?:[-–—]|to|or|and|a|y|bis)\s*\d[\d.]*\s*)?(?:(${FEET})|${METRES})`,
-  "i"
-);
-/** Nothing on land is higher, so a larger reading means the separators were misread. */
-const HIGHEST_FEET = 30000;
+/** Between the two ends of a range: a dash or other mark, or a short joining word. */
+const RANGE_JOIN = String.raw`(?:\s*[-–—/~…]+\s*|\s+(?:to|or|and|a|y|bis|à|e|tot)\s+)`;
+const METRES_AFTER = new RegExp(String.raw`^\s*${METRES}`, "i");
+/** After a number: an optional upper end making it a range, then feet as a word, or as a mark. */
+const FEET_AFTER = new RegExp(String.raw`^(?:${RANGE_JOIN}\d[\d.]*)?\s*(?:(${FEET_WORD})|${FEET_MARK})`, "i");
+/** Nothing on land is higher, in feet or in metres. */
+const HIGHEST = 30000;
 
 /**
  * The number of metres in a transcribed elevation ("1900", "ca. 2200 m",
  * "1 900 msnm", "1.900 m", "5000 ft"), or null when there is no number in it.
  *
- * - The number read is the first one with a unit after it, else the first.
- * - A range gives its lower end.
+ * Deliberately plain, so what it gives is predictable:
+ * - It reads the first number. A range gives its lower end, and a tolerance
+ *   ("1500 ± 50 m") or a second unit ("1500 m (4921 ft)") is not looked at.
+ * - One space, comma, full stop or apostrophe before exactly three digits
+ *   groups thousands, where that gives 1,000 to 30,000. So "1.900 m" is 1900,
+ *   and so is the rare "1.900" that meant a decimal.
+ * - A comma before one or two digits is a decimal point.
  * - Feet are converted and rounded to the metre, since the column says
  *   metres. Other units (km, fathoms) are not recognised.
- * - A space, comma or full stop before exactly three digits groups thousands.
  * - A minus sign counts only at the very start: elsewhere a dash separates.
  */
 export function parseVerbatimElevation(text: string): number | null {
   const plain = text
-    .replace(/(?<![\d.,])(\d{1,3})[ \u00a0\u202f](?=\d{3}(?!\d))/g, "$1")
-    .replace(/(?<![\d.,])([1-9]\d{0,2})((?:\.\d{3})+)(?![\d.])/g, (whole, lead: string, groups: string) => {
-      const joined = lead + groups.replace(/\./g, "");
-      return Number(joined) <= HIGHEST_FEET ? joined : whole;
-    })
-    .replace(/(\d),(?=\d{3}(?!\d))/g, "$1")
+    .replace(/(?<![\d.,'’ʼ])([1-9]\d{0,2})[ \u00a0\u202f.,'’ʼ](\d{3})(?![\d'’ʼ]|[.,]\d{3})/g, (whole, lead: string, rest: string) =>
+      Number(lead + rest) <= HIGHEST ? lead + rest : whole
+    )
     .replace(/(\d),(?=\d{1,2}(?!\d))/g, "$1.");
-  const numbers = [...plain.matchAll(/\d+(?:\.\d+)?/g)];
-  if (numbers.length === 0) return null;
-  const after = (m: RegExpMatchArray) => UNIT_AFTER.exec(plain.slice(m.index! + m[0].length));
-  const chosen = numbers.find((m) => after(m)) ?? numbers[0];
-  const negative = /^\s*[-−]\s*$/.test(plain.slice(0, chosen.index!));
-  const value = parseFloat(chosen[0]) * (negative ? -1 : 1);
-  return after(chosen)?.[1] ? Math.round(value * 0.3048) : value;
+  const first = /\d+(?:\.\d+)?|\.\d+/.exec(plain);
+  if (!first) return null;
+  const negative = /^\s*[-−]\s*$/.test(plain.slice(0, first.index));
+  const value = parseFloat(first[0]) * (negative ? -1 : 1);
+  const after = plain.slice(first.index + first[0].length);
+  if (METRES_AFTER.test(after)) return value;
+  const feet = FEET_AFTER.exec(after);
+  // A bare mark is feet only when it is the one such mark and nothing says
+  // coordinates: "3°15'S" and a quoted "'1200'" are not heights in feet.
+  const isFeet = feet != null && (feet[1] != null || (!plain.includes("°") && (plain.match(/['′’ʼ]/g) ?? []).length === 1));
+  return isFeet ? Math.round(value * 0.3048) + 0 : value;
 }
 
 /** The transcribed elevation, when that is where the Elevation column's number comes from. */

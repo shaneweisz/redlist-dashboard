@@ -214,6 +214,7 @@ const cases: [string, number | null][] = [
       ["ca. 2200 msnm", 2200],
       ["c. 850m.", 850],
       ["alt. 432.5 m", 432.5],
+      [".5 m", 0.5],
       ["200 m.a.s.l.", 200],
       ["0", 0],
       ["sea level", null],
@@ -224,36 +225,54 @@ const cases: [string, number | null][] = [
       ["1 900 m", 1900],
       ["1\u00a0900 m", 1900],
       ["1.900 m", 1900],
+      ["1'200 m", 1200],
+      ["1\u2019200 m", 1200],
       ["1.900,5 m", 1900.5],
       ["1,900.5 m", 1900.5],
       ["12,5 m", 12.5],
       ["432.500 m", 432.5],
-      // A range gives its lower end.
+      ["12,500 ft", 3810],
+      // Not thousands: the result would be higher than anywhere on land.
+      ["200 300 m", 200],
+      ["500,600 m", 500],
+      ["100 000", 100],
+      // The first number: the lower end of a range, never the tolerance.
       ["1900-2000 m", 1900],
       ["1900 \u2013 2000", 1900],
       ["1 200 \u2013 1 500 m", 1200],
       ["between 300 and 400 m", 300],
+      ["1200/1500 m", 1200],
+      ["1200, 1500 m", 1200],
+      ["1200,1500 m", 1200],
+      ["1200 \u00e0 1500 m", 1200],
+      ["2000 3000 m", 2000],
+      ["(1200-)1500 m", 1200],
       ["0-50", 0],
-      // The number with a unit, not the first number on the label.
-      ["Site 3, 450 m", 450],
-      ["1985: 1200 m", 1200],
-      ["Camp 2 at 1200 m", 1200],
-      // Feet are converted, alone, in a range, and beside metres.
+      ["1500 \u00b1 50 m", 1500],
+      ["1500 +/- 50 m", 1500],
+      ["1500 m (4921 ft)", 1500],
+      // Feet are converted, alone and in a range.
       ["5000 ft", 1524],
       ["5000 feet", 1524],
       ["5,000ft.", 1524],
+      ["4500 pieds", 1372],
       ["3000'", 914],
       ["3000\u2019", 914],
       ["5000-6000 ft", 1524],
       ["5000 to 6000 feet", 1524],
       ["Elev. 7,000-8,000 ft.", 2134],
-      ["1500 m (4921 ft)", 1500],
-      ["4921 ft (1500 m)", 1500],
+      ["2000 ft (600 m)", 610],
+      ["-1 ft", 0],
+      // A mark that isn't feet.
+      ["3\u00b015'S 1200 m", 3],
+      ["'1200'", 1200],
       // A minus sign only at the very start; elsewhere a dash separates.
       ["-12 m", -12],
       ["\u22125 m", -5],
       ["Alt - 500 m", 500],
       ["alt. -2000 m", 2000],
+      // Known limits: other units are read as metres.
+      ["1.5 km", 1.5],
     ];
     for (const [text, metres] of cases) expect([text, parseVerbatimElevation(text)]).toEqual([text, metres]);
   });

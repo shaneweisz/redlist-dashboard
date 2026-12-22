@@ -21,6 +21,9 @@ const HIGHLIGHT_CLASS: Record<NonNullable<RowHighlight>, string> = {
  * stepping through a search or dragging a duplicate redraws the rows that
  * change and not the whole list. Everything a cell reads comes through
  * `columns`, which the table rebuilds when any of it changes.
+ *
+ * It relies on a record being replaced, never changed in place: a feature
+ * whose properties were edited where they stand would not be redrawn.
  */
 function RecordRow({
   feature,
