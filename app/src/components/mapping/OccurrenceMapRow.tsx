@@ -10,7 +10,6 @@ import { InatObservation, getThumbUrl, InatPhotoWithPreview } from "@/components
 import {
   buildUncertaintyRings,
   dateToColor,
-  formatUncertainty,
   hasPosition,
   dateExtent,
   styleOccurrences,
@@ -33,13 +32,9 @@ import { CATEGORY_COLORS } from "@/config/taxa";
 import {
   CHART_INPUT_CLASS,
   CHART_MENU_PANEL_CLASS,
-  CHART_SEGMENTED_CLASS,
-  CHART_SELECT_CLASS,
   ChartPager,
   chartControlClass,
-  chartSegmentClass,
 } from "@/components/redlist/chart-controls";
-import { FaInfoCircle } from "react-icons/fa";
 import type { Feature } from "geojson";
 import ListZoomControl, { LIST_ZOOM_DEFAULT } from "@/components/mapping/ListZoomControl";
 import CompilerDialog from "@/components/mapping/CompilerDialog";
@@ -86,9 +81,11 @@ import { beginRadiusDrag } from "@/lib/mapping/radius-drag";
 import { useAssessorEdits } from "@/hooks/mapping/useAssessorEdits";
 import { useAssessorActions } from "@/hooks/mapping/useAssessorActions";
 import { useRecordFilters } from "@/hooks/mapping/useRecordFilters";
+import BasisOfRecordMenu from "./filters/BasisOfRecordMenu";
+import CoordinateCleaningMenu from "./filters/CoordinateCleaningMenu";
+import DateRangeMenu from "./filters/DateRangeMenu";
 import { nearbyLayerKey, useNearbySearches } from "@/hooks/mapping/useNearbySearches";
 import {
-  BASIS_OF_RECORD_LOAD_MORE_BATCH,
   SAMPLE_SIZE,
   useOccurrenceData,
 } from "@/hooks/mapping/useOccurrenceData";
@@ -257,17 +254,6 @@ function GeoreferenceMarkerDot({
     />
   );
 }
-
-// Uncertainty filter options (meters)
-const UNCERTAINTY_OPTIONS = [
-  { label: "Any", value: null },
-  { label: "\u2264 10m", value: 10 },
-  { label: "\u2264 100m", value: 100 },
-  { label: "\u2264 1km", value: 1000 },
-  { label: "\u2264 10km", value: 10000 },
-  { label: "\u2264 50km", value: 50000 },
-] as const;
-
 
 
 // An even split between the map and the list, and the bounds the divider can
@@ -961,22 +947,6 @@ export default function OccurrenceMapRow({
   const [showAoh, setShowAoh] = useState(false);
   const [aohLoading, setAohLoading] = useState(false);
 
-  // Filters dropdown state
-  const [filtersOpen, setFiltersOpen] = useState(false);
-  const filtersRef = useRef<HTMLDivElement>(null);
-
-  // Coordinate-cleaning checks dropdown state
-  const [cleaningFilterOpen, setCleaningFilterOpen] = useState(false);
-  const cleaningFilterRef = useRef<HTMLDivElement>(null);
-
-  // Date-range filter dropdown state
-  const [dateRangeOpen, setDateRangeOpen] = useState(false);
-  const dateRangeRef = useRef<HTMLDivElement>(null);
-  // Which of the two overlapping range-input handles was most recently grabbed —
-  // given the raise-on-interaction z-index below, so whichever the user is actively
-  // dragging always stays on top and stays grabbable even where the handles overlap.
-  const [activeDateHandle, setActiveDateHandle] = useState<"from" | "to" | null>(null);
-
   // iNat photos pagination
   const [inatPage, setInatPage] = useState(0);
   const [inatPhotos, setInatPhotos] = useState<InatObservation[]>([]);
@@ -988,11 +958,9 @@ export default function OccurrenceMapRow({
   // sees). Shown as a retry prompt — an empty column reads as "no photos exist".
   const [inatPhotosFailed, setInatPhotosFailed] = useState(false);
 
-  // Each toolbar popover closes on a press anywhere outside it.
-  useDismissOnOutsideClick(filtersRef, filtersOpen, () => setFiltersOpen(false));
-  useDismissOnOutsideClick(cleaningFilterRef, cleaningFilterOpen, () => setCleaningFilterOpen(false));
+  // The Overlays popover closes on a press anywhere outside it, as the filter
+  // menus beside it do for themselves.
   useDismissOnOutsideClick(overlaysRef, overlaysOpen, () => setOverlaysOpen(false));
-  useDismissOnOutsideClick(dateRangeRef, dateRangeOpen, () => setDateRangeOpen(false));
 
   // Hovered iNat observation (for map highlight)
   const [hoveredObs, setHoveredObs] = useState<InatObservation | null>(null);
@@ -1302,35 +1270,14 @@ export default function OccurrenceMapRow({
   const powoRangeGeoJson = useMemo(() => buildRangeGeoJson(nativeCountriesWcvp), [buildRangeGeoJson, nativeCountriesWcvp]);
   const iucnRangeGeoJson = useMemo(() => buildRangeGeoJson(nativeCountriesRedList), [buildRangeGeoJson, nativeCountriesRedList]);
 
+  const recordFilters = useRecordFilters(occurrences, effectiveNativeCountries);
   const {
     checkedTypes,
-    setCheckedTypes,
-    toggleType,
-    maxUncertainty,
-    setMaxUncertainty,
-    customUncertaintyMode,
-    setCustomUncertaintyMode,
-    customUncertaintyInput,
-    setCustomUncertaintyInput,
     dateRangeFrom,
-    setDateRangeFrom,
     dateRangeTo,
-    setDateRangeTo,
-    appliedChecks,
-    setAppliedChecks,
-    toggleCheck,
-    nativeRangeOnly,
-    setNativeRangeOnly,
-    hideGbifFlagged,
-    setHideGbifFlagged,
     dateFilterableOccurrences,
     filteredOccurrences,
-    flagDefs,
-    flagShownCounts,
-    gbifFlaggedCounts,
-    nativeRangeHiddenCount,
-    basisLoadedShownCounts,
-  } = useRecordFilters(occurrences, effectiveNativeCountries);
+  } = recordFilters;
 
   // What the map draws and the export writes: everything the filters allow,
   // less anything struck out by hand. The list still shows all of it, greyed.
@@ -5370,409 +5317,26 @@ export default function OccurrenceMapRow({
                 the `lg:relative` on each control's wrapper. */}
             <div className="relative flex flex-wrap items-center gap-2">
               {/* Basis of Record — dropdown checklist */}
-              <div className="lg:relative" ref={filtersRef}>
-                <button
-                  onClick={() => setFiltersOpen(!filtersOpen)}
-                  title="Basis of Record — which kinds of evidence to include"
-                  aria-label="Basis of Record"
-                  className={`inline-flex items-center gap-1 ${chartControlClass(filtersOpen, "bg-zinc-100 border-zinc-400 text-zinc-800 dark:bg-zinc-800 dark:border-zinc-500 dark:text-zinc-100")}`}
-                >
-                  <svg className="w-3.5 h-3.5 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
-                  </svg>
-                  <span className="hidden @lg:inline @[43rem]:hidden">Basis</span>
-                  <span className="hidden @[43rem]:inline">Basis of Record</span>
-                  {!loadingBreakdown && (
-                    <span className="hidden @lg:inline text-[10px] text-zinc-400 tabular-nums">
-                      {pillDefs.filter(p => checkedTypes[p.key]).length} of {pillDefs.length}
-                    </span>
-                  )}
-                  <svg className={`w-3 h-3 text-zinc-400 transition-transform ${filtersOpen ? "rotate-180" : ""}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-                  </svg>
-                </button>
-                {filtersOpen && !loadingBreakdown && (
-                  <div className={`absolute left-0 right-0 lg:right-auto top-full mt-1 z-50 lg:w-[25rem] max-w-[calc(100vw-1.5rem)] ${CHART_MENU_PANEL_CLASS} py-1`}>
-                    <div className="flex items-center gap-2 px-3 pb-1 text-[10px] font-medium text-zinc-400 dark:text-zinc-500">
-                      <span className="flex-1 min-w-0 flex items-center gap-2">
-                        <button
-                          onClick={() => setCheckedTypes((prev) => {
-                            const next = { ...prev };
-                            for (const p of pillDefs) next[p.key] = true;
-                            return next;
-                          })}
-                          className="hover:text-zinc-600 dark:hover:text-zinc-300 hover:underline"
-                        >
-                          Select all
-                        </button>
-                        <span className="text-zinc-300 dark:text-zinc-600">·</span>
-                        <button
-                          onClick={() => setCheckedTypes((prev) => {
-                            const next = { ...prev };
-                            for (const p of pillDefs) next[p.key] = false;
-                            return next;
-                          })}
-                          className="hover:text-zinc-600 dark:hover:text-zinc-300 hover:underline"
-                        >
-                          Deselect all
-                        </button>
-                      </span>
-                      {!isFullSample && <span className="w-14 text-right shrink-0">Total</span>}
-                      <span className="w-16 text-right shrink-0">{isFullSample ? "Total" : "Loaded"}</span>
-                      <span className="w-12 text-right shrink-0">Cleaned</span>
-                    </div>
-                    {pillDefs.map((pill) => {
-                      const active = checkedTypes[pill.key];
-                      const loadedShown = basisLoadedShownCounts[pill.key] ?? { loaded: 0, shown: 0 };
-                      const canLoadMore = pill.count > loadedShown.loaded;
-                      const isLoadingMore = loadingMoreCategory === pill.key;
-                      const loadMoreCount = Math.min(BASIS_OF_RECORD_LOAD_MORE_BATCH, pill.count - loadedShown.loaded);
-                      return (
-                        <div key={pill.key}>
-                        <label
-                          className="flex items-center gap-2 px-3 py-1.5 hover:bg-zinc-50 dark:hover:bg-zinc-800 cursor-pointer text-xs"
-                          title={`${pill.count.toLocaleString()} total across all of GBIF. ${loadedShown.loaded.toLocaleString()} loaded in your current sample. ${loadedShown.shown.toLocaleString()} of those also pass your other active filters (cleaned).`}
-                        >
-                          <input
-                            type="checkbox"
-                            checked={active}
-                            onChange={() => toggleType(pill.key)}
-                            className="w-3 h-3 rounded accent-emerald-500 shrink-0"
-                          />
-                          <span className={`flex-1 min-w-0 truncate ${active ? "text-zinc-700 dark:text-zinc-200" : "text-zinc-400 dark:text-zinc-500"}`}>
-                            {pill.label}
-                          </span>
-                          {!isFullSample && (
-                            <span className="w-14 text-right tabular-nums shrink-0 text-zinc-400 dark:text-zinc-500">
-                              {pill.count.toLocaleString()}
-                            </span>
-                          )}
-                          <span className="w-16 text-right tabular-nums shrink-0 text-zinc-400 dark:text-zinc-500">
-                            {(isFullSample ? pill.count : loadedShown.loaded).toLocaleString()}
-                          </span>
-                          <span className={`w-12 text-right tabular-nums shrink-0 ${active ? "text-emerald-500 dark:text-emerald-400" : "text-zinc-400 dark:text-zinc-500"}`}>
-                            {loadedShown.shown.toLocaleString()}
-                          </span>
-                        </label>
-                        {canLoadMore && (
-                          <button
-                            onClick={(e) => {
-                              e.preventDefault();
-                              e.stopPropagation();
-                              loadMoreForCategory(pill.key);
-                            }}
-                            disabled={loadingMoreCategory != null}
-                            className="block pl-8 pr-3 -mt-1 pb-1.5 text-[10px] text-zinc-400 dark:text-zinc-500 hover:text-zinc-600 dark:hover:text-zinc-300 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-                          >
-                            {isLoadingMore ? "(loading…)" : `(load ${loadMoreCount.toLocaleString()} more)`}
-                          </button>
-                        )}
-                        </div>
-                      );
-                    })}
-                    {(() => {
-                      const totalCount = pillDefs.reduce((sum, p) => sum + p.count, 0);
-                      const totalLoaded = pillDefs.reduce((sum, p) => sum + (basisLoadedShownCounts[p.key]?.loaded ?? 0), 0);
-                      const totalShown = pillDefs.reduce((sum, p) => sum + (basisLoadedShownCounts[p.key]?.shown ?? 0), 0);
-                      return (
-                        <div className="flex items-center gap-2 px-3 py-1.5 mt-1 border-t border-zinc-100 dark:border-zinc-800 text-xs font-medium">
-                          <span className="w-3 shrink-0" />
-                          <span className="flex-1 min-w-0 text-zinc-700 dark:text-zinc-200">Total</span>
-                          {!isFullSample && (
-                            <span className="w-14 text-right tabular-nums shrink-0 text-zinc-500 dark:text-zinc-400">
-                              {totalCount.toLocaleString()}
-                            </span>
-                          )}
-                          <span className="w-12 text-right tabular-nums shrink-0 text-zinc-500 dark:text-zinc-400">
-                            {(isFullSample ? totalCount : totalLoaded).toLocaleString()}
-                          </span>
-                          <span className="w-12 text-right tabular-nums shrink-0 text-emerald-600 dark:text-emerald-400">
-                            {totalShown.toLocaleString()}
-                          </span>
-                        </div>
-                      );
-                    })()}
-                  </div>
-                )}
-              </div>
+              <BasisOfRecordMenu
+                filters={recordFilters}
+                loadingBreakdown={loadingBreakdown}
+                pillDefs={pillDefs}
+                isFullSample={isFullSample}
+                loadingMoreCategory={loadingMoreCategory}
+                loadMoreForCategory={loadMoreForCategory}
+              />
               {/* Separator */}
               <div className="w-px h-5 bg-zinc-200 dark:bg-zinc-700 mx-0.5 hidden sm:block" />
               {/* Coordinate cleaning — dropdown: max GPS uncertainty + one checkbox per check */}
-              <div className="lg:relative" ref={cleaningFilterRef}>
-                <button
-                  onClick={() => setCleaningFilterOpen(!cleaningFilterOpen)}
-                  aria-label="Coordinate cleaning"
-                  className={`inline-flex items-center gap-1 ${chartControlClass(cleaningFilterOpen, "bg-zinc-100 border-zinc-400 text-zinc-800 dark:bg-zinc-800 dark:border-zinc-500 dark:text-zinc-100")}`}
-                  title="Filter by GPS uncertainty and hide records flagged by coordinate-cleaning checks (e.g. zero coordinates, GBIF headquarters, duplicates)"
-                >
-                  {/* A crosshair, not the funnel Basis of Record uses: with the
-                      labels hidden below lg the two would be indistinguishable. */}
-                  <svg className="w-3.5 h-3.5 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                    <circle cx="12" cy="12" r="7" strokeLinecap="round" strokeLinejoin="round" />
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 2v3M12 19v3M2 12h3M19 12h3" />
-                  </svg>
-                  <span className="hidden @lg:inline @[43rem]:hidden">Cleaning</span>
-                  <span className="hidden @[43rem]:inline">Coordinate cleaning</span>
-                  <span className="hidden @lg:inline text-[10px] text-zinc-400 tabular-nums">
-                    {/* Counts every row in the dropdown, GBIF's own verdict included */}
-                    {flagDefs.filter((d) => appliedChecks[d.key]).length + (hideGbifFlagged ? 1 : 0) + (hasNativeRangeData && nativeRangeOnly ? 1 : 0)} of {flagDefs.length + 1 + (hasNativeRangeData ? 1 : 0)}
-                    {maxUncertainty != null && ` · ≤ ${formatUncertainty(maxUncertainty)}`}
-                  </span>
-                  <svg className={`w-3 h-3 text-zinc-400 transition-transform ${cleaningFilterOpen ? "rotate-180" : ""}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-                  </svg>
-                </button>
-                {cleaningFilterOpen && (
-                  <div className={`absolute left-0 right-0 lg:right-auto top-full mt-1 z-50 lg:w-80 max-w-[calc(100vw-1.5rem)] ${CHART_MENU_PANEL_CLASS} py-1`}>
-                    <div className="flex items-center px-3 pb-1 text-[10px] font-medium text-zinc-400 dark:text-zinc-500">
-                      <button
-                        onClick={() => {
-                          setAppliedChecks((prev) => {
-                            const next = { ...prev };
-                            for (const d of flagDefs) next[d.key] = true;
-                            return next;
-                          });
-                          setHideGbifFlagged(true);
-                          if (hasNativeRangeData) setNativeRangeOnly(true);
-                        }}
-                        className="hover:text-zinc-600 dark:hover:text-zinc-300 hover:underline"
-                      >
-                        Select all
-                      </button>
-                      <span className="text-zinc-300 dark:text-zinc-600 mx-2">·</span>
-                      <button
-                        onClick={() => {
-                          setAppliedChecks((prev) => {
-                            const next = { ...prev };
-                            for (const d of flagDefs) next[d.key] = false;
-                            return next;
-                          });
-                          setHideGbifFlagged(false);
-                          if (hasNativeRangeData) setNativeRangeOnly(false);
-                        }}
-                        className="hover:text-zinc-600 dark:hover:text-zinc-300 hover:underline"
-                      >
-                        Deselect all
-                      </button>
-                    </div>
-                    {flagDefs.map((def) => {
-                      const active = appliedChecks[def.key]; // checked = currently hides matching records
-                      const impact = flagShownCounts[def.key] ?? 0; // how many would flip visibility if toggled
-                      const hasImpact = impact > 0;
-                      return (
-                        <label
-                          key={def.key}
-                          className="flex items-center gap-2 px-3 py-1.5 hover:bg-zinc-50 dark:hover:bg-zinc-800 cursor-pointer text-xs"
-                          title={def.description}
-                        >
-                          <input
-                            type="checkbox"
-                            checked={active}
-                            onChange={() => toggleCheck(def.key)}
-                            className="w-3 h-3 rounded accent-emerald-500 shrink-0"
-                          />
-                          <span className={`flex-1 min-w-0 ${hasImpact ? "text-zinc-700 dark:text-zinc-200" : "text-zinc-400 dark:text-zinc-500"}`}>
-                            {def.label}
-                          </span>
-                          {def.source && (
-                            <a
-                              href={def.source.url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              title={`Reference data source: ${def.source.label}`}
-                              onClick={(e) => {
-                                // Prevent the enclosing <label>'s native click-forwarding from
-                                // toggling the checkbox, without also losing the link's own
-                                // navigation (preventDefault suppresses both, so re-trigger it
-                                // manually).
-                                e.preventDefault();
-                                e.stopPropagation();
-                                window.open(def.source!.url, "_blank", "noopener,noreferrer");
-                              }}
-                              className="shrink-0 text-zinc-300 hover:text-zinc-500 dark:text-zinc-600 dark:hover:text-zinc-400"
-                            >
-                              <FaInfoCircle className="w-3 h-3" />
-                            </a>
-                          )}
-                          <span className={`ml-auto tabular-nums shrink-0 text-[11px] font-medium ${hasImpact ? "text-zinc-600 dark:text-zinc-300" : "text-zinc-300 dark:text-zinc-600"}`}>
-                            {!hasImpact
-                              ? "0 records"
-                              : active
-                                ? `${impact.toLocaleString()} record${impact === 1 ? "" : "s"} hidden`
-                                : `Hide ${impact.toLocaleString()} record${impact === 1 ? "" : "s"}`}
-                          </span>
-                        </label>
-                      );
-                    })}
-                    {/* GBIF's own verdict on a record's coordinates, sitting
-                        with the checks rather than apart from them: it's the
-                        same kind of judgement — this point looks wrong — just
-                        made upstream. Flagged records are always fetched, so
-                        this only ever hides or shows what's already loaded. */}
-                    <label
-                      className={`flex items-center gap-2 px-3 py-1.5 text-xs ${
-                        gbifFlaggedCounts.loaded > 0
-                          ? "hover:bg-zinc-50 dark:hover:bg-zinc-800 cursor-pointer"
-                          : "opacity-50 cursor-not-allowed"
-                      }`}
-                      title="GBIF flags these coordinates as suspect — zero coordinates, a country that doesn't match the position, swapped or negated latitude/longitude. Shown in amber on the map when not hidden."
-                    >
-                      <input
-                        type="checkbox"
-                        checked={hideGbifFlagged}
-                        disabled={gbifFlaggedCounts.loaded === 0}
-                        onChange={() => setHideGbifFlagged((v) => !v)}
-                        className="w-3 h-3 rounded accent-emerald-500 shrink-0"
-                      />
-                      <span className={`flex-1 min-w-0 ${gbifFlaggedCounts.shown > 0 ? "text-zinc-700 dark:text-zinc-200" : "text-zinc-400 dark:text-zinc-500"}`}>
-                        Flagged by GBIF
-                      </span>
-                      <a
-                        href="https://techdocs.gbif.org/en/openapi/"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        title="Reference: GBIF's own geospatial occurrence issues"
-                        onClick={(e) => {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          window.open("https://techdocs.gbif.org/en/openapi/", "_blank", "noopener,noreferrer");
-                        }}
-                        className="shrink-0 text-zinc-300 hover:text-zinc-500 dark:text-zinc-600 dark:hover:text-zinc-400"
-                      >
-                        <FaInfoCircle className="w-3 h-3" />
-                      </a>
-                      <span className={`ml-auto tabular-nums shrink-0 text-[11px] font-medium ${gbifFlaggedCounts.shown > 0 ? "text-zinc-600 dark:text-zinc-300" : "text-zinc-300 dark:text-zinc-600"}`}>
-                        {gbifFlaggedCounts.shown === 0
-                          ? "0 records"
-                          : hideGbifFlagged
-                            ? `${gbifFlaggedCounts.shown.toLocaleString()} record${gbifFlaggedCounts.shown === 1 ? "" : "s"} hidden`
-                            : `Hide ${gbifFlaggedCounts.shown.toLocaleString()} record${gbifFlaggedCounts.shown === 1 ? "" : "s"}`}
-                      </span>
-                    </label>
-                    {hasNativeRangeData && (
-                      <>
-                        <div className="my-1 border-t border-zinc-100 dark:border-zinc-800" />
-                        <label
-                          className="flex items-center gap-2 px-3 py-1.5 hover:bg-zinc-50 dark:hover:bg-zinc-800 cursor-pointer text-xs"
-                          title={
-                            nativeRangeSource === "wcvp"
-                              ? "Hide occurrences reported in a country outside this species' native range, per Kew's World Checklist of Vascular Plants / Plants of the World Online (POWO). Records with no reported country can't be checked."
-                              : "Hide occurrences reported in a country outside this species' native range, per its IUCN Red List assessment (e.g. cultivated botanical-garden specimens). Records with no reported country can't be checked."
-                          }
-                        >
-                          <input
-                            type="checkbox"
-                            checked={nativeRangeOnly}
-                            onChange={() => setNativeRangeOnly((v) => !v)}
-                            className="w-3 h-3 rounded accent-emerald-500 shrink-0"
-                          />
-                          <span className={`flex-1 min-w-0 ${nativeRangeOnly ? "text-zinc-700 dark:text-zinc-200" : "text-zinc-400 dark:text-zinc-500"}`}>
-                            Native range only
-                          </span>
-                          {/* Source picker — only when BOTH sources have real data for this
-                              species, since they can genuinely disagree (issue #82 follow-up:
-                              "we need the powo one for plants too and user can choose") */}
-                          {hasBothNativeRangeSources && (
-                            <div className={`${CHART_SEGMENTED_CLASS} shrink-0`}>
-                              <button
-                                onClick={(e) => {
-                                  e.preventDefault();
-                                  e.stopPropagation();
-                                  setNativeRangeSource("wcvp");
-                                }}
-                                title="Native range per Kew's World Checklist of Vascular Plants (POWO)"
-                                className={chartSegmentClass(nativeRangeSource === "wcvp")}
-                              >
-                                POWO
-                              </button>
-                              <button
-                                onClick={(e) => {
-                                  e.preventDefault();
-                                  e.stopPropagation();
-                                  setNativeRangeSource("redlist");
-                                }}
-                                title="Native range per the IUCN Red List assessment's locations"
-                                className={chartSegmentClass(nativeRangeSource === "redlist")}
-                              >
-                                IUCN
-                              </button>
-                            </div>
-                          )}
-                          <span className={`ml-auto tabular-nums shrink-0 text-[11px] font-medium ${nativeRangeHiddenCount > 0 ? "text-zinc-600 dark:text-zinc-300" : "text-zinc-300 dark:text-zinc-600"}`}>
-                            {nativeRangeHiddenCount === 0
-                              ? "0 records"
-                              : nativeRangeOnly
-                                ? `${nativeRangeHiddenCount.toLocaleString()} record${nativeRangeHiddenCount === 1 ? "" : "s"} hidden`
-                                : `Hide ${nativeRangeHiddenCount.toLocaleString()} record${nativeRangeHiddenCount === 1 ? "" : "s"}`}
-                          </span>
-                        </label>
-                        {loadingWcvpRange && isVascularPlantTaxonGroup(taxonGroup) && (
-                          <div className="px-3 pb-1 text-[10px] text-zinc-400">Checking POWO…</div>
-                        )}
-                      </>
-                    )}
-                    <div className="my-1 border-t border-zinc-100 dark:border-zinc-800" />
-                    <div className="flex items-center gap-2 px-3 py-1.5 text-xs" title="Only show records with a GPS uncertainty at or below this radius">
-                      <span className="w-3 shrink-0" />
-                      <span className="text-zinc-700 dark:text-zinc-200">Max GPS uncertainty</span>
-                      {customUncertaintyMode ? (
-                        <span className="ml-auto flex items-center gap-1">
-                          <input
-                            type="number"
-                            min={0}
-                            step={1}
-                            autoFocus
-                            value={customUncertaintyInput}
-                            placeholder="meters"
-                            onChange={(e) => {
-                              const raw = e.target.value;
-                              setCustomUncertaintyInput(raw);
-                              const n = raw === "" ? null : Math.max(0, parseInt(raw));
-                              setMaxUncertainty(n != null && !Number.isNaN(n) ? n : null);
-                            }}
-                            className={`w-16 ${CHART_INPUT_CLASS}`}
-                          />
-                          <span className="text-zinc-400">m</span>
-                          <button
-                            onClick={() => {
-                              setCustomUncertaintyMode(false);
-                              setCustomUncertaintyInput("");
-                              setMaxUncertainty(null);
-                            }}
-                            title="Back to preset options"
-                            className="text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300"
-                          >
-                            <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                              <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-                            </svg>
-                          </button>
-                        </span>
-                      ) : (
-                        <select
-                          value={maxUncertainty ?? ""}
-                          onChange={(e) => {
-                            if (e.target.value === "custom") {
-                              setCustomUncertaintyMode(true);
-                              setCustomUncertaintyInput("");
-                              setMaxUncertainty(null);
-                            } else {
-                              setMaxUncertainty(e.target.value ? parseInt(e.target.value) : null);
-                            }
-                          }}
-                          className={`ml-auto ${CHART_SELECT_CLASS}`}
-                        >
-                          {UNCERTAINTY_OPTIONS.map((opt) => (
-                            <option key={opt.label} value={opt.value ?? ""}>
-                              {opt.label}
-                            </option>
-                          ))}
-                          <option value="custom">Custom…</option>
-                        </select>
-                      )}
-                    </div>
-                  </div>
-                )}
-              </div>
+              <CoordinateCleaningMenu
+                filters={recordFilters}
+                hasNativeRangeData={hasNativeRangeData}
+                hasBothNativeRangeSources={hasBothNativeRangeSources}
+                nativeRangeSource={nativeRangeSource}
+                setNativeRangeSource={setNativeRangeSource}
+                loadingWcvpRange={loadingWcvpRange}
+                taxonGroup={taxonGroup}
+              />
               {/* Date range — client-side slider filtering the currently loaded sample
                   to an eventDate window. The track spans whatever the filters above
                   allow through (dateFilterableOccurrences), not the species' full GBIF
@@ -5780,222 +5344,12 @@ export default function OccurrenceMapRow({
                   badge is what extends that span. GBIF's search API has no server-side
                   date sort/filter of its own (see api/occurrences/route.ts), so this
                   operates entirely on what's already been paged in. */}
-              <div className="lg:relative" ref={dateRangeRef}>
-                <button
-                  onClick={() => setDateRangeOpen(!dateRangeOpen)}
-                  aria-label="Date range"
-                  className={`inline-flex items-center gap-1 ${chartControlClass(dateRangeOpen, "bg-zinc-100 border-zinc-400 text-zinc-800 dark:bg-zinc-800 dark:border-zinc-500 dark:text-zinc-100")}`}
-                  title="Filter the loaded sample to an observation date range"
-                >
-                  <svg className="w-3.5 h-3.5 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                    <rect x="3" y="4" width="18" height="17" rx="2" strokeLinecap="round" strokeLinejoin="round" />
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M3 9h18M8 2v4M16 2v4" />
-                  </svg>
-                  <span className="hidden @lg:inline @[43rem]:hidden">Date</span>
-                  <span className="hidden @[43rem]:inline">Date range</span>
-                  <span className="hidden @lg:inline text-[10px] text-zinc-400 tabular-nums">
-                    {dateRangeFrom == null && dateRangeTo == null
-                      ? "All dates"
-                      : `${dateRangeFrom ?? sliderMinDate} – ${dateRangeTo ?? sliderMaxDate}`}
-                  </span>
-                  <svg className={`w-3 h-3 text-zinc-400 transition-transform ${dateRangeOpen ? "rotate-180" : ""}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-                  </svg>
-                </button>
-                {dateRangeOpen && (
-                  <div className={`absolute left-0 right-0 lg:right-auto top-full mt-1 z-50 lg:w-80 max-w-[calc(100vw-1.5rem)] ${CHART_MENU_PANEL_CLASS} p-3`}>
-                    {sliderMinDate === sliderMaxDate ? (
-                      <p className="text-xs text-zinc-400 dark:text-zinc-500">Not enough dated records loaded to filter by range.</p>
-                    ) : (
-                      (() => {
-                        const totalDays = Math.max(1, Math.round((new Date(sliderMaxDate).getTime() - new Date(sliderMinDate).getTime()) / 86400000));
-                        const fromDays = dateRangeFrom != null
-                          ? Math.round((new Date(dateRangeFrom).getTime() - new Date(sliderMinDate).getTime()) / 86400000)
-                          : 0;
-                        const toDays = dateRangeTo != null
-                          ? Math.round((new Date(dateRangeTo).getTime() - new Date(sliderMinDate).getTime()) / 86400000)
-                          : totalDays;
-                        const dayOffsetToDate = (days: number) => {
-                          const d = new Date(sliderMinDate);
-                          d.setDate(d.getDate() + days);
-                          return d.toISOString().slice(0, 10);
-                        };
-                        const pct = (days: number) => Math.max(0, Math.min(100, (days / totalDays) * 100));
-
-                        // Assessment markers, positioned against this same track's day
-                        // offsets. Most assessments predate the currently-loaded GBIF
-                        // window (GBIF's own paging is recency-biased — see the comment
-                        // on the outer wrapper), so "before"/"after" the visible track
-                        // are the common case, not an edge case — collapse those into a
-                        // single count badge at the relevant edge rather than a pile of
-                        // off-track dots.
-                        const markerDays = assessmentMarkers.map((m) => ({
-                          ...m,
-                          days: Math.round((new Date(m.date).getTime() - new Date(sliderMinDate).getTime()) / 86400000),
-                        }));
-                        const inRangeMarkers = markerDays.filter((m) => m.days >= 0 && m.days <= totalDays);
-                        const beforeMarkers = markerDays.filter((m) => m.days < 0);
-                        const afterMarkers = markerDays.filter((m) => m.days > totalDays);
-                        const markerLabel = (m: (typeof markerDays)[number]) =>
-                          `${m.date}${m.category ? ` — ${m.category}${m.criteria ? ` (${m.criteria})` : ""}` : ""}${m.isCurrent ? " (current)" : ""}`;
-                        const titleFor = (list: typeof markerDays) => list.map(markerLabel).join("\n");
-
-                        // Snap a handle onto a nearby in-range assessment marker (within
-                        // ~1.5% of the track) so it's easy to trim exactly to "everything
-                        // since this assessment" rather than fighting day-by-day precision.
-                        // Returns the marker itself (not just its day offset) so callers can
-                        // use its exact date string — going back through dayOffsetToDate's
-                        // UTC-parsed-diff/local-reconstructed round trip can drift by a day.
-                        const snapThresholdDays = Math.max(1, Math.round(totalDays * 0.015));
-                        const snapToMarker = (days: number) => {
-                          let closest: (typeof inRangeMarkers)[number] | null = null;
-                          let closestDist = Infinity;
-                          for (const m of inRangeMarkers) {
-                            const dist = Math.abs(m.days - days);
-                            if (dist <= snapThresholdDays && dist < closestDist) {
-                              closest = m;
-                              closestDist = dist;
-                            }
-                          }
-                          return closest;
-                        };
-
-                        return (
-                          <div className="flex flex-col gap-1">
-                            <div className="flex items-center justify-between text-xs text-zinc-600 dark:text-zinc-300">
-                              <span className="font-medium">{dateRangeFrom ?? sliderMinDate}</span>
-                              <span className="text-zinc-400">to</span>
-                              <span className="font-medium">{dateRangeTo ?? sliderMaxDate}</span>
-                            </div>
-                            {/* Timeline: assessment markers above a single track with two
-                                overlapping trim handles — see the .dual-range-thumb rules
-                                in globals.css for how the inputs stack without one
-                                swallowing the other's clicks. Markers and track share the
-                                same relative coordinate space so their % positions line up. */}
-                            <div className={`relative ${assessmentMarkers.length > 0 ? "pt-4" : ""}`}>
-                              {assessmentMarkers.length > 0 && (
-                                <div className="absolute inset-x-0 top-0 h-4">
-                                  {inRangeMarkers.map((m) => {
-                                    const color = m.category ? CATEGORY_COLORS[m.category] : null;
-                                    const solidText = m.category === "EX" || m.category === "EW";
-                                    return (
-                                      <div
-                                        key={m.date}
-                                        className="absolute bottom-0"
-                                        style={{ left: `${pct(m.days)}%`, transform: "translateX(-50%)" }}
-                                        title={`Assessed ${markerLabel(m)}`}
-                                      >
-                                        {color ? (
-                                          <span
-                                            className={`block px-1 rounded-sm text-[8px] leading-[11px] font-semibold whitespace-nowrap ${
-                                              m.isCurrent ? "ring-1 ring-offset-1 ring-zinc-400 dark:ring-zinc-500 dark:ring-offset-zinc-900" : ""
-                                            }`}
-                                            style={
-                                              solidText
-                                                ? { backgroundColor: color, color: "#fff" }
-                                                : { backgroundColor: `${color}20`, color }
-                                            }
-                                          >
-                                            {m.category}
-                                          </span>
-                                        ) : (
-                                          <div className={`w-1.5 h-1.5 rounded-full mx-auto ${m.isCurrent ? "bg-amber-500" : "bg-amber-400/70 dark:bg-amber-500/60"}`} />
-                                        )}
-                                        <div className={`w-px h-1 mx-auto ${m.isCurrent ? "bg-amber-500" : "bg-zinc-300 dark:bg-zinc-600"}`} />
-                                      </div>
-                                    );
-                                  })}
-                                  {beforeMarkers.length > 0 && (
-                                    <div
-                                      className="absolute bottom-0 left-0 text-[9px] leading-none text-amber-600 dark:text-amber-400 cursor-default"
-                                      title={`Assessed before ${sliderMinDate}:\n${titleFor(beforeMarkers)}`}
-                                    >
-                                      ‹{beforeMarkers.length}
-                                    </div>
-                                  )}
-                                  {afterMarkers.length > 0 && (
-                                    <div
-                                      className="absolute bottom-0 right-0 text-[9px] leading-none text-amber-600 dark:text-amber-400 cursor-default"
-                                      title={`Assessed after ${sliderMaxDate}:\n${titleFor(afterMarkers)}`}
-                                    >
-                                      {afterMarkers.length}›
-                                    </div>
-                                  )}
-                                </div>
-                              )}
-                              <div className="relative h-5 flex items-center">
-                                <div className="absolute inset-x-0 h-1.5 rounded-full bg-zinc-200 dark:bg-zinc-700" />
-                                <div
-                                  className="absolute h-1.5 rounded-full bg-blue-500"
-                                  style={{
-                                    left: `${pct(Math.min(fromDays, toDays))}%`,
-                                    right: `${100 - pct(Math.max(fromDays, toDays))}%`,
-                                  }}
-                                />
-                                <input
-                                  type="range"
-                                  min={0}
-                                  max={totalDays}
-                                  value={Math.min(fromDays, toDays)}
-                                  onChange={(e) => {
-                                    const raw = Math.min(parseInt(e.target.value, 10), toDays);
-                                    const snapped = snapToMarker(raw);
-                                    if (snapped) {
-                                      setDateRangeFrom(snapped.days <= 0 ? null : snapped.date);
-                                    } else {
-                                      setDateRangeFrom(raw <= 0 ? null : dayOffsetToDate(raw));
-                                    }
-                                  }}
-                                  onPointerDown={() => setActiveDateHandle("from")}
-                                  style={{ zIndex: activeDateHandle === "from" ? 5 : 3 }}
-                                  className="dual-range-thumb"
-                                  aria-label="From date"
-                                />
-                                <input
-                                  type="range"
-                                  min={0}
-                                  max={totalDays}
-                                  value={Math.max(toDays, fromDays)}
-                                  onChange={(e) => {
-                                    const raw = Math.max(parseInt(e.target.value, 10), fromDays);
-                                    const snapped = snapToMarker(raw);
-                                    if (snapped) {
-                                      setDateRangeTo(snapped.days >= totalDays ? null : snapped.date);
-                                    } else {
-                                      setDateRangeTo(raw >= totalDays ? null : dayOffsetToDate(raw));
-                                    }
-                                  }}
-                                  onPointerDown={() => setActiveDateHandle("to")}
-                                  style={{ zIndex: activeDateHandle === "to" ? 5 : 4 }}
-                                  className="dual-range-thumb"
-                                  aria-label="To date"
-                                />
-                              </div>
-                              <div className="flex items-center justify-between text-[9px] text-zinc-400 dark:text-zinc-500 tabular-nums">
-                                <span>{sliderMinDate}</span>
-                                <span>{sliderMaxDate}</span>
-                              </div>
-                            </div>
-                            {assessmentMarkers.length > 0 && (
-                              <div className="text-[9px] text-zinc-400 dark:text-zinc-500">
-                                Marked dates are Red List assessments, colored by category — drag a handle near one to snap to it.
-                              </div>
-                            )}
-                            {(dateRangeFrom != null || dateRangeTo != null) && (
-                              <button
-                                onClick={() => { setDateRangeFrom(null); setDateRangeTo(null); }}
-                                className="self-start text-[11px] text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300 underline decoration-dotted"
-                              >
-                                Reset to all dates
-                              </button>
-                            )}
-                          </div>
-                        );
-                      })()
-                    )}
-                  </div>
-                )}
-              </div>
+              <DateRangeMenu
+                filters={recordFilters}
+                sliderMinDate={sliderMinDate}
+                sliderMaxDate={sliderMaxDate}
+                assessmentMarkers={assessmentMarkers}
+              />
               {/* Overlays — context layers, back in the toolbar with the
                   filters. On the map they were a panel covering the ground
                   they describe, which on the dashboard's half-width map was a
