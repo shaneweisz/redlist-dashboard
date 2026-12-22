@@ -1,7 +1,7 @@
 "use client";
 
 import { mergeParamsIntoSearch, taxaSelectionForToken } from "@/lib/filter-params";
-import { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import { useState, useRef, useCallback, useMemo } from "react";
 import type { MapRef } from "react-map-gl/maplibre";
 import {
   chartControlClass,
@@ -17,7 +17,8 @@ import {
 } from "@/lib/mapping/iucn-point-file";
 import { useAssessorEdits } from "@/hooks/mapping/useAssessorEdits";
 import { useAssessorActions } from "@/hooks/mapping/useAssessorActions";
-import { useLegendResize, useListEdgeResize, usePaneDivider } from "@/hooks/mapping/usePaneResize";
+import { useListEdgeResize, usePaneDivider } from "@/hooks/mapping/usePaneResize";
+import { useLegend } from "@/hooks/mapping/useLegend";
 import { useMapFit } from "@/hooks/mapping/useMapFit";
 import { usePointFile } from "@/hooks/mapping/usePointFile";
 import { useMe } from "@/components/MeProvider";
@@ -284,14 +285,9 @@ function OccurrenceViewer({
   } = nearby;
   const nearbyOnMap = useNearbyOnMap({ nearbyActiveId, nearbyActive });
   const {
-    nearbyLegendOpen,
-    setNearbyLegendOpen,
     draggingRadiusRef,
   } = nearbyOnMap;
-  /** Whether the legend is showing, or rolled up to its title. Set as each species' records land. */
-  const [legendOpen, setLegendOpen] = useState(false);
 
-  const { legendSize, legendRef, startLegendResize } = useLegendResize();
 
   /**
    * How much of the table's own size it's drawn at.
@@ -338,7 +334,6 @@ function OccurrenceViewer({
     colorByDate,
     showGbif,
     hiddenTaxonGroups,
-    toggleTaxonGroups,
     showContext,
     hideContext,
     hiddenContextGroups,
@@ -418,32 +413,12 @@ function OccurrenceViewer({
     includedOccurrences,
     coLocatedByPosition,
     mappedOccurrences,
-    mappedPositionedCount,
-    taxonGroupList,
-    hasContext,
     showTaxonGroups,
     shapeByGroup,
-    otherTaxonGroups,
-    drawnByGroup,
     contextShown,
-    contextGroupList,
-    restOfName,
-    struckOutCount,
-    visibleGeoreferences,
   } = drawn;
 
-  /**
-   * The legend starts rolled up only where it lists several names, drawn or on
-   * offer as context: that legend is tall enough to cover the map. With one
-   * marker it is a line or two, and saves nothing rolled up.
-   *
-   * Decided once per load, so not when showTaxonGroups changes: a second name
-   * arriving with "load more" would close a legend being read.
-   */
-  useEffect(() => {
-    if (!loadingOccurrences) setLegendOpen(!showTaxonGroups);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loadingOccurrences]);
+  const legend = useLegend({ loadingOccurrences, showTaxonGroups });
 
   const split = useAssessmentSplit({ dateFilterableOccurrences, splitDate, assessmentDate, assessmentYear, category, criteria, previousAssessments, filteredOccurrences, rangePolygons });
   const {
@@ -452,10 +427,6 @@ function OccurrenceViewer({
 
   const recordStyle = useRecordStyle({ filteredOccurrences, colorByDate, assessmentDate, assessmentYear, exclusions, showTaxonGroups, hiddenTaxonGroups, shapeByGroup, showGbif, mappedOccurrences });
   const {
-    minDateNum,
-    maxDateNum,
-    minDateLabel,
-    maxDateLabel,
   } = recordStyle;
 
   const { fitMapToBbox, fitLoadedMap } = useMapFit({ mapRef, bbox, splitView, fullscreen, nearbyActive, draggingRadiusRef });
@@ -519,10 +490,7 @@ function OccurrenceViewer({
   const {
     missingLoadedCount,
     missingToLoad,
-    isFullSample,
     viewLoaded,
-    tileDates,
-    allRecordsTiles,
     nothingToMap,
   } = loaded;
 
@@ -672,45 +640,24 @@ function OccurrenceViewer({
   /** The legend, for each map panel to place in its corner. */
   const renderLegend = (label: string | null) => (
     <MapLegend
-      legendRef={legendRef}
-      legendOpen={legendOpen}
-      legendSize={legendSize}
-      startLegendResize={startLegendResize}
-      setLegendOpen={setLegendOpen}
+      inSplitPanel={label != null}
       fullscreen={fullscreen}
-      visibleGeoreferences={visibleGeoreferences}
-      pinnedPlaces={pinnedPlaces}
-      isFullSample={isFullSample}
-      label={label}
-      assessmentYear={assessmentYear}
-      minDateNum={minDateNum}
-      minDateLabel={minDateLabel}
-      maxDateNum={maxDateNum}
-      maxDateLabel={maxDateLabel}
-      mappedPositionedCount={mappedPositionedCount}
-      struckOutCount={struckOutCount}
-      allRecordsTiles={allRecordsTiles}
-      breakdown={breakdown}
-      tileDates={tileDates}
-      checkedTypes={checkedTypes}
-      showTaxonGroups={showTaxonGroups}
-      onExplainCount={onExplainCount}
-      taxonGroupList={taxonGroupList}
-      toggleTaxonGroups={toggleTaxonGroups}
-      drawnByGroup={drawnByGroup}
-      otherTaxonGroups={otherTaxonGroups}
-      hasContext={hasContext}
-      restOfName={restOfName}
-      contextShown={contextShown}
-      contextGroupList={contextGroupList}
       scientificName={scientificName}
+      assessmentYear={assessmentYear}
       assessmentDate={assessmentDate}
-      setNearbyLegendOpen={setNearbyLegendOpen}
-      nearbyLegendOpen={nearbyLegendOpen}
+      breakdown={breakdown}
+      pinnedPlaces={pinnedPlaces}
+      onExplainCount={onExplainCount}
+      legend={legend}
+      drawn={drawn}
+      loaded={loaded}
+      recordStyle={recordStyle}
+      recordFilters={recordFilters}
       toggles={toggles}
       pointFileState={pointFileState}
       data={data}
       nearby={nearby}
+      nearbyOnMap={nearbyOnMap}
     />
   );
 

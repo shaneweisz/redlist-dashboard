@@ -2,22 +2,23 @@
 
 import { dateToColor } from "@/lib/mapping/occurrence-style";
 import { BASIS_OF_RECORD } from "@/lib/mapping/record-filter";
-import { groupNote, OTHER_SHAPE, contextNote, type TaxonGroup } from "@/lib/mapping/occurrence-taxa-groups";
+import { groupNote, OTHER_SHAPE, contextNote } from "@/lib/mapping/occurrence-taxa-groups";
 import { POINT_FILE_COLOR } from "@/lib/mapping/iucn-point-file";
 import { nearbyLayerKey } from "@/hooks/mapping/useNearbySearches";
 import { ALL_RECORDS_COLOR } from "../AllRecordsLayer";
 import { type PinnedPlace } from "@/lib/mapping/geocode";
-import { type Georeference } from "@/lib/mapping/georeferences";
 import { contextLabel, ShapeGlyph } from "./shapes";
 import type { NearbySearchesState } from "@/hooks/mapping/useNearbySearches";
+import type { NearbyOnMapState } from "@/hooks/mapping/useNearbyOnMap";
 import type { OccurrenceDataState } from "@/hooks/mapping/useOccurrenceData";
 import type { PointFileState } from "@/hooks/mapping/usePointFile";
 import type { LayerTogglesState } from "@/hooks/mapping/useLayerToggles";
-import type { Dispatch, RefObject, SetStateAction } from "react";
-import type { ContextOccurrence } from "@/lib/mapping/occurrence-types";
-import type { ContextGroup } from "@/lib/mapping/occurrence-taxa-groups";
+import type { LegendState } from "@/hooks/mapping/useLegend";
+import type { DrawnRecordsState } from "@/hooks/mapping/useDrawnRecords";
+import type { RecordCountsState } from "@/hooks/mapping/useRecordCounts";
+import type { RecordStyleState } from "@/hooks/mapping/useRecordStyle";
+import type { RecordFilterState } from "@/hooks/mapping/useRecordFilters";
 import type { RecordTypeBreakdown } from "@/hooks/mapping/useRecordBreakdown";
-import type { RecordTypeKey } from "@/lib/mapping/record-filter";
 
 /**
  * The legend in the map's bottom-left corner, which is also where each layer
@@ -32,86 +33,63 @@ import type { RecordTypeKey } from "@/lib/mapping/record-filter";
  * piece of context when they are the subject.
  */
 export default function MapLegend({
-  legendRef,
-  legendOpen,
-  legendSize,
-  startLegendResize,
-  setLegendOpen,
+  inSplitPanel,
   fullscreen,
-  visibleGeoreferences,
-  pinnedPlaces,
-  isFullSample,
-  label,
-  assessmentYear,
-  minDateNum,
-  minDateLabel,
-  maxDateNum,
-  maxDateLabel,
-  mappedPositionedCount,
-  struckOutCount,
-  allRecordsTiles,
-  breakdown,
-  tileDates,
-  checkedTypes,
-  showTaxonGroups,
-  onExplainCount,
-  taxonGroupList,
-  toggleTaxonGroups,
-  drawnByGroup,
-  otherTaxonGroups,
-  hasContext,
-  restOfName,
-  contextShown,
-  contextGroupList,
   scientificName,
+  assessmentYear,
   assessmentDate,
-  setNearbyLegendOpen,
-  nearbyLegendOpen,
+  breakdown,
+  pinnedPlaces,
+  onExplainCount,
+  legend,
+  drawn,
+  loaded,
+  recordStyle,
+  recordFilters,
   toggles,
   pointFileState,
   data,
   nearby,
+  nearbyOnMap,
 }: {
-  legendRef: RefObject<HTMLDivElement | null>;
-  legendOpen: boolean;
-  legendSize: { w: number; h: number; } | null;
-  startLegendResize: (e: React.PointerEvent<HTMLSpanElement>, corner: "nw" | "ne" | "sw" | "se") => void;
-  setLegendOpen: Dispatch<SetStateAction<boolean>>;
+  /** One of split view's two maps, which leaves the date colouring to the split itself. */
+  inSplitPanel: boolean;
   fullscreen: boolean;
-  visibleGeoreferences: Georeference[];
-  pinnedPlaces: PinnedPlace[];
-  isFullSample: boolean;
-  label: string | null;
-  assessmentYear: number | null | undefined;
-  minDateNum: number;
-  minDateLabel: string;
-  maxDateNum: number;
-  maxDateLabel: string;
-  mappedPositionedCount: number;
-  struckOutCount: number;
-  allRecordsTiles: string | null;
-  breakdown: RecordTypeBreakdown | null;
-  tileDates: { from: string | null; to: string | null; };
-  checkedTypes: Record<RecordTypeKey, boolean>;
-  showTaxonGroups: boolean;
-  onExplainCount: (() => void) | undefined;
-  taxonGroupList: TaxonGroup[];
-  toggleTaxonGroups: (groups: TaxonGroup[]) => void;
-  drawnByGroup: Map<string, number>;
-  otherTaxonGroups: TaxonGroup[];
-  hasContext: boolean;
-  restOfName: string | null;
-  contextShown: ContextOccurrence[];
-  contextGroupList: ContextGroup[];
   scientificName: string | undefined;
+  assessmentYear: number | null | undefined;
   assessmentDate: string | null | undefined;
-  setNearbyLegendOpen: Dispatch<SetStateAction<boolean>>;
-  nearbyLegendOpen: boolean;
+  breakdown: RecordTypeBreakdown | null;
+  pinnedPlaces: PinnedPlace[];
+  onExplainCount: (() => void) | undefined;
+  legend: LegendState;
+  drawn: DrawnRecordsState;
+  loaded: RecordCountsState;
+  recordStyle: RecordStyleState;
+  recordFilters: RecordFilterState;
   toggles: LayerTogglesState;
   pointFileState: PointFileState;
   data: OccurrenceDataState;
   nearby: NearbySearchesState;
+  nearbyOnMap: NearbyOnMapState;
 }) {
+  const { legendRef, legendOpen, legendSize, startLegendResize, toggleLegend } = legend;
+  const {
+    visibleGeoreferences,
+    mappedPositionedCount,
+    struckOutCount,
+    showTaxonGroups,
+    taxonGroupList,
+    drawnByGroup,
+    otherTaxonGroups,
+    hasContext,
+    restOfName,
+    contextShown,
+    contextGroupList,
+  } = drawn;
+  const { isFullSample, allRecordsTiles, tileDates } = loaded;
+  const { minDateNum, minDateLabel, maxDateNum, maxDateLabel } = recordStyle;
+  const { checkedTypes } = recordFilters;
+  const { nearbyLegendOpen, setNearbyLegendOpen } = nearbyOnMap;
   const {
     showMyGeoreferences,
     setShowMyGeoreferences,
@@ -128,6 +106,7 @@ export default function MapLegend({
     setShowAllRecords,
     allRecordsFailed,
     hiddenTaxonGroups,
+    toggleTaxonGroups,
     showContext,
     setShowContext,
     hiddenContextGroups,
@@ -193,7 +172,7 @@ export default function MapLegend({
           coastal range is where the records are — and every other panel on
           this map already rolls up from its own heading. */}
       <button
-        onClick={() => setLegendOpen((v) => !v)}
+        onClick={toggleLegend}
         title={legendOpen ? "Roll the legend up" : "Show the legend"}
         aria-expanded={legendOpen}
         className="flex shrink-0 items-center gap-1 px-2 pb-0.5 text-[9px] uppercase tracking-wide text-zinc-400 hover:text-zinc-600 dark:text-zinc-500 dark:hover:text-zinc-300"
@@ -303,7 +282,7 @@ export default function MapLegend({
             It was a menu, with the split view in it: drawn inside the corner
             stack, which scrolls, the menu was cut off and neither entry could
             be reached. The split view is a button in the toolbar now. */}
-        {!label && assessmentYear && (
+        {!inSplitPanel && assessmentYear && (
           <button
             type="button"
             data-colour-by-date
@@ -329,7 +308,7 @@ export default function MapLegend({
         )}
         {/* The colour key on the same row as the name it belongs to, which is
             what the panel was widened for. */}
-        {showGbif && !label && colorByDate && (
+        {showGbif && !inSplitPanel && colorByDate && (
           <span className="flex items-center gap-0.5 min-w-0 text-[9px] tabular-nums text-zinc-400">
             <span
               className="w-2 h-2 rounded-full shrink-0"
@@ -530,7 +509,7 @@ export default function MapLegend({
           switches between the two schemes belongs with the key it changes. */}
       {/* Only in the before/after scheme: the date ramp has its own key inline
           on the row above, where both ends can be labelled. */}
-      {showGbif && !label && assessmentYear && !colorByDate && (
+      {showGbif && !inSplitPanel && assessmentYear && !colorByDate && (
         <div className="px-2 pb-0.5 pl-6 text-[10px] text-zinc-500 dark:text-zinc-400">
 <div className="flex flex-col gap-0.5">
             <span className="flex items-center gap-1">
