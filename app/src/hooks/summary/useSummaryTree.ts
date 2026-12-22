@@ -88,11 +88,16 @@ export function useSummaryTree({ scope, gbifRecordMode, selectedTaxa, selectedSu
       // throw here was an unhandled rejection.
       failed();
     } finally {
-      setLoadingSubgroups((prev) => {
-        const next = new Set(prev);
-        next.delete(taxonId);
-        return next;
-      });
+      // Only this scope's own request ends the node's loading state: the
+      // scope change below has already cleared it for an older one, and the
+      // node may be loading again for the new scope.
+      if (isCurrentScope(requestScopeKey)) {
+        setLoadingSubgroups((prev) => {
+          const next = new Set(prev);
+          next.delete(taxonId);
+          return next;
+        });
+      }
     }
     // realmOnly is read; the three it is derived from stay listed so this
     // callback changes exactly when it always has (the effects below run on it).
@@ -142,6 +147,10 @@ export function useSummaryTree({ scope, gbifRecordMode, selectedTaxa, selectedSu
     prevScopeKeyRef.current = scopeKey;
     setSubgroupData({});
     setFailedSubgroups(new Set());
+    // Requests still out are the last scope's: their nodes are not loading in
+    // this one, so they can be asked again (a node left marked as loading was
+    // never asked again, and a selected row under it kept its spinner).
+    setLoadingSubgroups(new Set());
   }, [scopeKey, scopeQs]);
 
   // Collapse all when returning to landing page (no taxa selected)

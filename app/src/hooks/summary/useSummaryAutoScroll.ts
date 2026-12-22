@@ -14,11 +14,8 @@ export function useSummaryAutoScroll({ rowsIn, flatLoading, layoutMode }: {
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const { ref: rightFadeRef, fade: rightFade } = useMoreToTheRight();
-  const scrollBoxRef = useCallback((el: HTMLDivElement | null) => {
-    scrollRef.current = el;
-    const done = rightFadeRef(el);
-    return () => { done?.(); scrollRef.current = null; };
-  }, [rightFadeRef]);
+  // Where the scroll was last put, to tell it from where the reader has put it since.
+  const placedAtRef = useRef(0);
 
   // On a phone, scroll the table's horizontal overflow past # Described to
   // show the Assessed column. Wider than that, the table only overflows when a
@@ -34,8 +31,24 @@ export function useSummaryAutoScroll({ rowsIn, flatLoading, layoutMode }: {
     // its second column hid Assessed.
     const nameTh = el.querySelector('thead th:nth-child(1)') as HTMLElement | null;
     const assessedTh = el.querySelector('thead th[data-col="assessed"]') as HTMLElement | null;
-    if (nameTh && assessedTh) el.scrollLeft = Math.max(0, assessedTh.offsetLeft - nameTh.offsetWidth);
+    if (nameTh && assessedTh) {
+      el.scrollLeft = Math.max(0, assessedTh.offsetLeft - nameTh.offsetWidth);
+      placedAtRef.current = el.scrollLeft;
+    }
   }, []);
+
+  const scrollBoxRef = useCallback((el: HTMLDivElement | null) => {
+    scrollRef.current = el;
+    placedAtRef.current = 0;
+    const done = rightFadeRef(el);
+    // The columns can still be settling when the scroll is first placed (it
+    // then landed short of Assessed now and then). Place it again whenever the
+    // table's size changes, for as long as the reader has left it where it was put.
+    const table = el?.querySelector("table");
+    const resized = el && table ? new ResizeObserver(() => { if (el.scrollLeft === placedAtRef.current) autoScroll(el); }) : null;
+    if (table) resized?.observe(table);
+    return () => { resized?.disconnect(); done?.(); scrollRef.current = null; };
+  }, [rightFadeRef, autoScroll]);
 
   useEffect(() => {
     const el = scrollRef.current;

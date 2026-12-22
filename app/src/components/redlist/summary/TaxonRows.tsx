@@ -23,8 +23,8 @@ const TAXON_DASH = "text-sm md:text-base text-zinc-400";
 
 /**
  * The totals row: All Species at the head of the taxa table and the foot of
- * the Specialist Groups, TOTAL at the foot of Table 1a. A click goes to
- * `id` as a taxon — for Table 1a's "total" too, which is no taxon (as it was).
+ * the Specialist Groups, TOTAL at the foot of Table 1a. A click goes to All
+ * Species under whichever name (`id` is the row's icon alone).
  */
 export function TotalRow({ id, name, totals, realmDescribed, layout, nav }: {
   id: string; name: string; totals: GrandTotals; realmDescribed?: number; layout: RowLayout; nav: SummaryNav;
@@ -40,7 +40,7 @@ export function TotalRow({ id, name, totals, realmDescribed, layout, nav }: {
     <tr
       onClick={(e) => {
         if (allDisabled) return;
-        nav.onToggleTaxon(id, e);
+        nav.onToggleTaxon("all", e);
       }}
       className={`transition-colors ${rowBg} ${hoverClass}`}
     >

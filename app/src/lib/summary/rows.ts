@@ -90,8 +90,9 @@ export function grandTotals(perTaxa: TaxonSummary[], allTaxon: TaxonSummary | un
     assessed,
     outdated,
     described,
-    percentAssessed: (assessed / described) * 100,
-    percentOutdated: (outdated / assessed) * 100,
+    // 0, not a division by nothing: a scope with no assessments reads 0.0%.
+    percentAssessed: described > 0 ? (assessed / described) * 100 : 0,
+    percentOutdated: assessed > 0 ? (outdated / assessed) * 100 : 0,
     byCategory: sumByCategory(perTaxa),
     gbifObs: perTaxa.reduce((sum, t) => sum + (t.totalGbifObservations || 0), 0),
     gbifNeSpecies: perTaxa.reduce((sum, t) => sum + (t.gbifNeSpeciesCount || 0), 0),
