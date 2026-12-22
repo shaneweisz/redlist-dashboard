@@ -7,21 +7,19 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import type { MapRef, ViewStateChangeEvent, MapLayerMouseEvent, MapTouchEvent } from "react-map-gl/maplibre";
 import { InatObservation, getThumbUrl, InatPhotoWithPreview } from "@/components/InatPhotoCard";
-import { type QualityFlag, QUALITY_FLAG_LABELS } from "@/lib/mapping/quality-flags";
 import {
   buildUncertaintyRings,
   dateToColor,
-  dateToNumeric,
   formatUncertainty,
   hasPosition,
-  isAfterAssessment,
+  dateExtent,
+  styleOccurrences,
   UNCERTAINTY_RING_COLOR,
   uncertaintyCoverage,
   uncertaintyNote,
 } from "@/lib/mapping/occurrence-style";
 import {
   BASIS_OF_RECORD,
-  formatBasis,
   isMapped,
   isOutsideNativeRange,
   isVascularPlantTaxonGroup,
@@ -36,7 +34,7 @@ import {
   type EditsBackup,
 } from "@/lib/mapping/edits-backup";
 import { duplicatesByPrimary as groupDuplicates, keepRecord as keepRecordIn } from "@/lib/mapping/duplicates";
-import { CATEGORY_COLORS, normalizeCategory } from "@/config/taxa";
+import { CATEGORY_COLORS } from "@/config/taxa";
 import {
   CHART_INPUT_CLASS,
   CHART_MENU_PANEL_CLASS,
@@ -47,8 +45,7 @@ import {
   chartSegmentClass,
 } from "@/components/redlist/chart-controls";
 import { FaInfoCircle } from "react-icons/fa";
-import booleanPointInPolygon from "@turf/boolean-point-in-polygon";
-import type { Feature, Polygon, MultiPolygon } from "geojson";
+import type { Feature } from "geojson";
 import ListZoomControl, { LIST_ZOOM_DEFAULT } from "@/components/mapping/ListZoomControl";
 import CompilerDialog from "@/components/mapping/CompilerDialog";
 import NearbySpeciesPanel from "@/components/mapping/NearbySpeciesPanel";
@@ -81,8 +78,10 @@ import {
   savePointFile,
   type IucnPoint,
   type MatchedRecord,
-  type MatchVia,
   buildIucnPointFileCsv,
+  exportablePoints as buildExportablePoints,
+  indexByCatalogNumber,
+  matchPointToRecord as matchPoint,
   type PointFileComparison,
   type PointFileImport,
 } from "@/lib/mapping/iucn-point-file";
@@ -114,7 +113,20 @@ import {
   computeAoo,
   computeEoo,
   formatAreaKm2,
+  rangeMetricPoints as buildRangeMetricPoints,
 } from "@/lib/mapping/range-metrics";
+import {
+  assessmentMarkers as buildAssessmentMarkers,
+  rangeCoverage,
+  sliderDateBounds,
+  splitAtDate,
+} from "@/lib/mapping/assessment-split";
+import {
+  groupByPosition,
+  positionKey,
+  recordFields as buildRecordFields,
+  recordMarks as buildRecordMarks,
+} from "@/lib/mapping/record-fields";
 import { type Place, type PinnedPlace } from "@/lib/mapping/geocode";
 import {
   uncertaintyCircle,
@@ -1660,64 +1672,27 @@ export default function OccurrenceMapRow({
   // date-range filter itself — shared as the track bounds for both the split-view
   // before/after slider and the date-range filter slider below, so neither slider's
   // own bounds shrink as the user drags it.
-  const { sliderMinDate, sliderMaxDate } = useMemo(() => {
-    const dates = dateFilterableOccurrences
-      .map((o) => o.properties.eventDate)
-      .filter((d): d is string => d != null && d.length >= 10)
-      .map((d) => d.slice(0, 10));
-    if (dates.length === 0) return { sliderMinDate: splitDate, sliderMaxDate: splitDate };
-    dates.sort();
-    return { sliderMinDate: dates[0], sliderMaxDate: dates[dates.length - 1] };
-  }, [dateFilterableOccurrences, splitDate]);
+  const { sliderMinDate, sliderMaxDate } = useMemo(
+    () => sliderDateBounds(dateFilterableOccurrences, splitDate),
+    [dateFilterableOccurrences, splitDate]
+  );
 
   // Assessment dates to mark on the date-range timeline — the current assessment
   // plus every past one (year-only entries fall back to Jan 1 of that year, same
   // as elsewhere in this file), de-duped by date since previousAssessments may or
   // may not already include the current assessment depending on the caller.
-  const assessmentMarkers = useMemo(() => {
-    const seen = new Set<string>();
-    const markers: { date: string; category: string | null; criteria: string | null; isCurrent: boolean }[] = [];
-    const add = (
-      date: string | null | undefined,
-      year: string | number | null | undefined,
-      isCurrent: boolean,
-      cat?: string | null,
-      crit?: string | null,
-    ) => {
-      const d = date && date.length >= 10 ? date.slice(0, 10) : year != null ? `${year}-01-01` : null;
-      if (!d || seen.has(d)) return;
-      seen.add(d);
-      markers.push({ date: d, category: cat ? normalizeCategory(cat) : null, criteria: crit || null, isCurrent });
-    };
-    add(assessmentDate, assessmentYear, true, category, criteria);
-    for (const a of previousAssessments ?? []) {
-      add(a.date, a.year, false, a.category, a.criteria);
-    }
-    return markers.sort((a, b) => a.date.localeCompare(b.date));
-  }, [assessmentDate, assessmentYear, category, criteria, previousAssessments]);
+  const assessmentMarkers = useMemo(
+    () => buildAssessmentMarkers({ assessmentDate, assessmentYear, category, criteria, previousAssessments }),
+    [assessmentDate, assessmentYear, category, criteria, previousAssessments]
+  );
 
   // Partition occurrences by exact assessment date — computed regardless of
   // split view so the Before/After rows of the range coverage table below stay
   // populated even when the user isn't in split view.
-  const { preAssessmentOccs, postAssessmentOccs } = useMemo(() => {
-    if (!splitDate) {
-      return { preAssessmentOccs: [], postAssessmentOccs: [] };
-    }
-    const pre: OccurrenceFeature[] = [];
-    const post: OccurrenceFeature[] = [];
-    for (const o of filteredOccurrences) {
-      const d = o.properties.eventDate ?? (o.properties.year != null ? String(o.properties.year) : null);
-      if (d && d > splitDate) {
-        post.push(o);
-      } else {
-        pre.push(o);
-      }
-    }
-    return {
-      preAssessmentOccs: pre,
-      postAssessmentOccs: post,
-    };
-  }, [splitDate, filteredOccurrences]);
+  const { preAssessmentOccs, postAssessmentOccs } = useMemo(
+    () => splitAtDate(filteredOccurrences, splitDate),
+    [splitDate, filteredOccurrences]
+  );
 
   // In-range/out-of-range breakdown of the currently-filtered GBIF occurrences
   // against the currently-visible IUCN range polygons — recomputed whenever the
@@ -1725,50 +1700,16 @@ export default function OccurrenceMapRow({
   // both the coordinate-cleaning/basis-of-record filters and the range category
   // toggles automatically. Before/after rows use the same assessment-date split
   // as split view, but are populated regardless of whether split view is open.
-  const rangeCoverageStats = useMemo(() => {
-    if (!rangePolygons || rangePolygons.length === 0) return null;
-    const polygons = rangePolygons as Feature<Polygon | MultiPolygon>[];
-    const computeFor = (allOccs: OccurrenceFeature[]) => {
-      // In/out of the range polygons is only answerable for positioned records.
-      const occs = allOccs.filter(hasPosition);
-      let inRange = 0;
-      for (const o of occs) {
-        const point: Feature<GeoJSON.Point> = { type: "Feature", properties: {}, geometry: o.geometry };
-        const isInside = polygons.some((poly) => {
-          try {
-            return booleanPointInPolygon(point, poly);
-          } catch {
-            return false;
-          }
-        });
-        if (isInside) inRange++;
-      }
-      return { inRange, outRange: occs.length - inRange, total: occs.length };
-    };
-    return {
-      total: computeFor(filteredOccurrences),
-      before: splitDate ? computeFor(preAssessmentOccs) : null,
-      after: splitDate ? computeFor(postAssessmentOccs) : null,
-    };
-  }, [rangePolygons, filteredOccurrences, splitDate, preAssessmentOccs, postAssessmentOccs]);
+  const rangeCoverageStats = useMemo(
+    () => rangeCoverage(rangePolygons, filteredOccurrences, splitDate, preAssessmentOccs, postAssessmentOccs),
+    [rangePolygons, filteredOccurrences, splitDate, preAssessmentOccs, postAssessmentOccs]
+  );
 
   // Date range for color gradient (uses full eventDate for finer granularity)
-  const { minDateNum, maxDateNum, minDateLabel, maxDateLabel } = useMemo(() => {
-    const nums = filteredOccurrences
-      .map((o) => dateToNumeric(o.properties.eventDate, o.properties.year))
-      .filter((n): n is number => n != null);
-    if (nums.length === 0) return { minDateNum: 0, maxDateNum: 0, minDateLabel: "", maxDateLabel: "" };
-    const min = Math.min(...nums);
-    const max = Math.max(...nums);
-    const fmt = (ts: number) => {
-      const d = new Date(ts);
-      // Show just year if the range spans multiple years, otherwise show month/year
-      const rangeYears = new Date(max).getFullYear() - new Date(min).getFullYear();
-      if (rangeYears > 2) return String(d.getFullYear());
-      return d.toLocaleDateString("en-US", { month: "short", year: "numeric" });
-    };
-    return { minDateNum: min, maxDateNum: max, minDateLabel: fmt(min), maxDateLabel: fmt(max) };
-  }, [filteredOccurrences]);
+  const { minDateNum, maxDateNum, minDateLabel, maxDateLabel } = useMemo(
+    () => dateExtent(filteredOccurrences),
+    [filteredOccurrences]
+  );
 
   // Filter definitions — plain GBIF basis-of-record terminology (iNaturalist is just
   // part of "Human observation" here; it gets its own dedicated panel below anyway)
@@ -1792,73 +1733,19 @@ export default function OccurrenceMapRow({
   // colours and sizes. Which record is hovered is deliberately not in here: it
   // is a paint expression on the layers (hoverAware, below), so pointing at a
   // record restyles one feature instead of rebuilding and re-uploading them all.
-  const buildStyledFeatureCollection = useCallback((
-    panelOccurrences: OccurrenceFeature[],
-  ): GeoJSON.FeatureCollection => {
-    // Records with no coordinates can't be drawn — they're carried through the
-    // same filter pipeline so the list can show them, and dropped here.
-    const features = panelOccurrences.filter(hasPosition)
-      .filter((o) => !(showTaxonGroups && hiddenTaxonGroups.has(groupKeyOf(o.properties)))).map((feature) => {
-      const struckOut = !!exclusions[feature.properties.gbifID];
-
-      let strokeColor: string;
-      let fillColor: string;
-      if (struckOut) {
-        // Hollow and grey, whatever the colour mode would have made it: the
-        // point is still there and no longer counted, and an empty ring reads
-        // as an absence in a way a paler filled dot doesn't.
-        strokeColor = "#6b7280";
-        fillColor = "#d1d5db";
-      } else if (feature.properties.coordinateStatus === "issue") {
-        // Amber regardless of the colour mode: a record GBIF flags shouldn't be
-        // indistinguishable from one it vouches for just because it happens to
-        // be recent.
-        strokeColor = "#b45309";
-        fillColor = "#fbbf24";
-      } else if (colorByDate) {
-        const dNum = dateToNumeric(feature.properties.eventDate, feature.properties.year);
-        if (dNum != null) {
-          const colors = dateToColor(dNum);
-          strokeColor = colors.stroke;
-          fillColor = colors.fill;
-        } else {
-          strokeColor = "#6b7280";
-          fillColor = "#9ca3af";
-        }
-      } else {
-        // Color by before/after assessment date
-        const isNew = isAfterAssessment(feature.properties.eventDate, feature.properties.year, assessmentDate, assessmentYear);
-        strokeColor = isNew ? "#16a34a" : "#6b7280";
-        fillColor = isNew ? "#4ade80" : "#9ca3af";
-      }
-
-      // A struck-out record doesn't grow under the pointer: it is on the map
-      // to be seen, not to be picked out.
-      const radius = struckOut ? 4.5 : 5;
-      const strokeWidth = struckOut ? 1.75 : 2;
-
-      return {
-        type: "Feature" as const,
-        properties: {
-          ...feature.properties,
-          _fillColor: fillColor,
-          _strokeColor: strokeColor,
-          _radius: radius,
-          _strokeWidth: strokeWidth,
-          _hoverRadius: struckOut ? radius : 6,
-          _hoverStrokeWidth: struckOut ? strokeWidth : 3,
-          _fillOpacity: struckOut ? 0 : 1,
-          _strokeOpacity: struckOut ? 0.85 : 1,
-          // The CoL name it is filed under, as a marker shape. A struck-out
-          // record stays the hollow ring the legend keys: an SDF shape has one
-          // opacity for fill and outline, so it can't be drawn hollow.
-          _shape: showTaxonGroups && !struckOut ? shapeByGroup.get(groupKeyOf(feature.properties)) ?? "circle" : "circle",
-        },
-        geometry: feature.geometry,
-      };
-    });
-    return { type: "FeatureCollection", features };
-  }, [colorByDate, assessmentDate, assessmentYear, exclusions, showTaxonGroups, hiddenTaxonGroups, shapeByGroup]);
+  const buildStyledFeatureCollection = useCallback(
+    (panelOccurrences: OccurrenceFeature[]): GeoJSON.FeatureCollection =>
+      styleOccurrences(panelOccurrences, {
+        colorByDate,
+        assessmentDate,
+        assessmentYear,
+        exclusions,
+        showTaxonGroups,
+        hiddenTaxonGroups,
+        shapeByGroup,
+      }),
+    [colorByDate, assessmentDate, assessmentYear, exclusions, showTaxonGroups, hiddenTaxonGroups, shapeByGroup]
+  );
 
   // Built once per list of records and per styling, as the rings below are:
   // the panel's JSX is a plain function that re-runs on every render, and a
@@ -2288,16 +2175,7 @@ export default function OccurrenceMapRow({
   occurrencesByGbifIdRef.current = occurrencesByGbifId;
 
   /** Loaded records by catalogue number, for tying a point file row to one. */
-  const occurrencesByCatalogNo = useMemo(() => {
-    const index = new Map<string, OccurrenceFeature>();
-    for (const o of occurrences) {
-      const key = normaliseCatalogNumber(o.properties.catalogNumber as string | undefined);
-      // First wins: two records under one catalogue number can't be told apart
-      // by it, so guessing between them would be worse than the id match.
-      if (key && !index.has(key)) index.set(key, o);
-    }
-    return index;
-  }, [occurrences]);
+  const occurrencesByCatalogNo = useMemo(() => indexByCatalogNumber(occurrences), [occurrences]);
 
   /**
    * Tie a point in the file back to a record on the map.
@@ -2309,21 +2187,8 @@ export default function OccurrenceMapRow({
    * catalogue number — and the five were a subset of the seven.
    */
   const matchPointToRecord = useCallback(
-    (point: IucnPoint): MatchedRecord | null => {
-      const at = (o: OccurrenceFeature, via: MatchVia): MatchedRecord => {
-        const coords = o.geometry?.coordinates;
-        return {
-          gbifID: o.properties.gbifID,
-          lat: coords ? coords[1] : null,
-          lon: coords ? coords[0] : null,
-          via,
-        };
-      };
-      const byId = point.gbifID == null ? undefined : occurrencesByGbifId.get(point.gbifID);
-      if (byId) return at(byId, "gbif-id");
-      const byCatalog = occurrencesByCatalogNo.get(normaliseCatalogNumber(point.fields.catalog_no));
-      return byCatalog ? at(byCatalog, "catalog-no") : null;
-    },
+    (point: IucnPoint): MatchedRecord | null =>
+      matchPoint(point, occurrencesByGbifId, occurrencesByCatalogNo),
     [occurrencesByGbifId, occurrencesByCatalogNo]
   );
 
@@ -2611,35 +2476,11 @@ export default function OccurrenceMapRow({
    * because the uploaded file was never among the points. Turning GBIF's
    * records off and leaving the point file on now reproduces GeoCAT.
    */
-  const rangeMetricPoints = useMemo(() => {
-    const points: { lon: number; lat: number }[] = [];
-    let ownCount = 0;
-    if (showGbif || drawMyGeoreferences) {
-      for (const o of includedOccurrences) {
-        // The assessor's own coordinates first, and — the part that matters —
-        // whether or not GBIF has any. A record georeferenced by hand is
-        // precisely one GBIF couldn't place, so requiring GBIF geometry dropped
-        // exactly the points the georeferencing work exists to add.
-        const mine = georeferences[o.properties.gbifID];
-        if (mine) {
-          if (drawMyGeoreferences) {
-            points.push({ lon: mine.decimalLongitude, lat: mine.decimalLatitude });
-            ownCount += 1;
-          }
-          continue;
-        }
-        if (showGbif && o.geometry) {
-          points.push({ lon: o.geometry.coordinates[0], lat: o.geometry.coordinates[1] });
-        }
-      }
-    }
-    if (drawPointFile && pointFile) {
-      for (const point of pointFile.points) {
-        points.push({ lon: point.longitude, lat: point.latitude });
-      }
-    }
-    return { points, ownCount, fromPointFile: drawPointFile && pointFile ? pointFile.points.length : 0 };
-  }, [includedOccurrences, georeferences, showGbif, drawMyGeoreferences, drawPointFile, pointFile]);
+  const rangeMetricPoints = useMemo(
+    () =>
+      buildRangeMetricPoints({ includedOccurrences, georeferences, showGbif, drawMyGeoreferences, drawPointFile, pointFile }),
+    [includedOccurrences, georeferences, showGbif, drawMyGeoreferences, drawPointFile, pointFile]
+  );
 
   /**
    * EOO and AOO over the records the assessor has actually kept.
@@ -2706,24 +2547,14 @@ export default function OccurrenceMapRow({
    * page through what's actually under the cursor instead of showing whichever
    * one happened to be on top.
    */
-  const coLocatedByPosition = useMemo(() => {
-    const groups = new Map<string, OccurrenceFeature[]>();
-    for (const o of includedOccurrences) {
-      const position = georeferences[o.properties.gbifID]
-        ? [georeferences[o.properties.gbifID].decimalLongitude, georeferences[o.properties.gbifID].decimalLatitude]
-        : o.geometry?.coordinates;
-      if (!position) continue;
-      const key = `${position[0].toFixed(4)},${position[1].toFixed(4)}`;
-      const group = groups.get(key);
-      if (group) group.push(o);
-      else groups.set(key, [o]);
-    }
-    return groups;
-  }, [includedOccurrences, georeferences]);
+  const coLocatedByPosition = useMemo(
+    () => groupByPosition(includedOccurrences, georeferences),
+    [includedOccurrences, georeferences]
+  );
 
   const hoveredGroup = useMemo(() => {
     if (!hoveredFeature || !hoveredPosition) return [];
-    const key = `${hoveredPosition[0].toFixed(4)},${hoveredPosition[1].toFixed(4)}`;
+    const key = positionKey(hoveredPosition);
     return coLocatedByPosition.get(key) ?? [hoveredFeature];
   }, [hoveredFeature, hoveredPosition, coLocatedByPosition]);
 
@@ -4302,18 +4133,7 @@ export default function OccurrenceMapRow({
    * panel than the record's own fields.
    */
   const recordMarks = useCallback(
-    (feature: OccurrenceFeature) => {
-      const p = feature.properties;
-      const marks = (p.qualityFlags ?? []).map((f) => QUALITY_FLAG_LABELS[f as QualityFlag] || f);
-      if (isOutsideNativeRange(p.countryCode, effectiveNativeCountries)) {
-        // Named for the source, as in the table: POWO and the Red List can
-        // disagree about where a species is native.
-        marks.push(
-          `Outside ${nativeRangeSourceLabel} native range${p.country ? ` (recorded in ${p.country})` : ""}`
-        );
-      }
-      return marks.length ? marks.join(" · ") : null;
-    },
+    (feature: OccurrenceFeature) => buildRecordMarks(feature, effectiveNativeCountries, nativeRangeSourceLabel),
     [effectiveNativeCountries, nativeRangeSourceLabel]
   );
 
@@ -4334,127 +4154,14 @@ export default function OccurrenceMapRow({
       // the assessor supplied is in the boxes there, and repeating it in the
       // table above them made the panel say everything twice.
       opts: { editorBelow?: boolean } = {}
-    ) => {
-      const p = feature.properties;
-      const position = mine
-        ? [mine.decimalLongitude, mine.decimalLatitude]
-        : feature.geometry?.coordinates;
-      const uncertainty = mine?.coordinateUncertaintyInMeters ?? p.coordinateUncertaintyInMeters;
-      // What GBIF publishes about the record, and what this dashboard says
-      // about it, kept apart. Mixed together, "Outside native range" read as
-      // another field off the record rather than a call we made about it.
-      const rows: { label: string; value: string; link?: boolean }[] = [];
-      const notes: { label: string; value: string; flag?: boolean }[] = [];
-      const text = (value: unknown) =>
-        (Array.isArray(value) ? value.join(", ") : value == null ? "" : String(value)).trim();
-      const add = (label: string, value: unknown, link = false) => {
-        const t = text(value);
-        if (t) rows.push({ label, value: t, link });
-      };
-
-      add("Species", p.species);
-      // The CoL name it is filed under, where that isn't the species itself: a
-      // synonym or a subspecies, which the map's shapes tell apart.
-      if (p.colUsageName && p.colUsageName !== p.species) add("Filed as", p.colUsageName);
-      // First among the notes: everything else about the record is read
-      // differently once you know it isn't this species'.
-      if (p.context) notes.push({ label: "Not counted", value: contextNote(p.context, scientificName) });
-      add("Basis", formatBasis(p.basisOfRecord));
-      // The assessor's own reading of the label wins over GBIF's transcription,
-      // and says so — the same bargain as their coordinates.
-      const myDate = assessorDates[p.gbifID];
-      add("Date", myDate ? `${myDate.eventDate} · your date` : (p.eventDate ?? p.year));
-      if (myDate && (p.eventDate ?? p.year)) add("Date on GBIF", p.eventDate ?? p.year);
-      add("Type", p.typeStatus);
-      add("Locality", p.locality || p.verbatimLocality);
-      add("Country", p.country);
-      // With the editor below, this table goes back to being what GBIF
-      // published: its coordinates where it has any, its uncertainty, and
-      // nothing about the position you supplied.
-      const ownFields = opts.editorBelow && mine;
-      const shownPosition = ownFields ? feature.geometry?.coordinates : position;
-      const shownUncertainty = ownFields ? p.coordinateUncertaintyInMeters : uncertainty;
-      if (shownPosition) {
-        add("Coordinates", `${shownPosition[1].toFixed(4)}, ${shownPosition[0].toFixed(4)}`);
-      }
-      add(
-        mine && !ownFields ? "Radius" : "GPS uncertainty",
-        shownUncertainty == null
-          ? null
-          : shownUncertainty >= 1000
-            ? `${(shownUncertainty / 1000).toFixed(1)} km`
-            : `${shownUncertainty} m`
-      );
-      if (mine && !ownFields) {
-        add("Coordinates by", "You");
-        add("Method", mine.georeferenceProtocol);
-        // The reasoning is where an address gets written down — the GEOLocate
-        // result, the herbarium's page for the sheet — so it is the one field
-        // whose links are worth following from here.
-        add("Note", assessorNotes[p.gbifID]?.text ?? mine.georeferenceRemarks, true);
-      }
-      if (p.basisOfRecord === "PRESERVED_SPECIMEN") {
-        // Two fields, not one joined pair. A record can carry a collection
-        // without an institution code — GBIF names the holder through its
-        // GrSciColl key instead — and joining them labelled the collection as
-        // the institution: Naturalis's sheets read "Institution: Botany".
-        //
-        // The registry's name for the holder beats the code where we have it:
-        // "Naturalis Biodiversity Center" says who has the sheet, and "K"
-        // only says so to someone who already knows.
-        const holder = p.institutionKey
-          ? institutionNames[p.institutionKey] ?? knownInstitutionName(p.institutionKey) ?? undefined
-          : undefined;
-        add("Institution", holder ?? p.institutionCode);
-        add("Collection", p.collectionCode);
-      }
-      add("Catalogue no.", p.catalogNumber);
-      add("Recorded by", p.recordedBy ?? inat?.observer);
-      add("Identified by", p.identifiedBy);
-      add("Elevation", p.elevation ?? p.verbatimElevation);
-      add("Dataset", p.datasetName);
-      add("GBIF id", p.gbifID);
-
-      /*
-       * The imported point for this record, folded in rather than given a
-       * panel of its own.
-       *
-       * Two tooltips for one specimen — GBIF's and the assessment's — made you
-       * hold both in your head and diff them by eye, which is the whole task.
-       * Only what differs is listed, and nothing is said at all where the two
-       * agree: agreement is the expected case, and a row announcing it on
-       * every matched record buries the one line that matters.
-       */
-      const imported = pointFileByGbifId.get(p.gbifID);
-      if (imported) {
-        const point = imported.point;
-        const drift = imported.fromGbif;
-        if (drift != null && drift >= 100) {
-          notes.push({
-            label: "Imported position",
-            value: `${drift >= 1000 ? `${(drift / 1000).toFixed(1)} km` : `${Math.round(drift)} m`} from GBIF's`,
-            flag: true,
-          });
-        }
-        // Only a real disagreement is worth a row. The two sides spell the
-        // same value differently — "PreservedSpecimen" against GBIF's
-        // "PRESERVED_SPECIMEN", "J. Smith" against "J Smith" — so they're
-        // compared with case, spacing and punctuation taken out.
-        const same = (x: string, y: string) =>
-          x.toLowerCase().replace(/[^a-z0-9]/g, "") === y.toLowerCase().replace(/[^a-z0-9]/g, "");
-        const differs = (label: string, csv: unknown, gbif: unknown) => {
-          const a = String(csv ?? "").trim();
-          const b = String(gbif ?? "").trim();
-          if (!a || same(a, b)) return;
-          notes.push({ label: `Imported ${label}`, value: b ? `${a} — GBIF: ${b}` : a, flag: !!b });
-        };
-        differs("year", point.fields.event_year, p.year);
-        differs("catalogue no.", point.fields.catalog_no, p.catalogNumber);
-        differs("recorded by", point.fields.recordedby, p.recordedBy);
-        differs("basis", point.fields.basisofrec, p.basisOfRecord);
-      }
-      return { fields: rows, notes };
-    },
+    ) =>
+      buildRecordFields(
+        feature,
+        { scientificName, assessorDates, assessorNotes, institutionNames, pointFileByGbifId },
+        mine,
+        inat,
+        opts
+      ),
     [pointFileByGbifId, institutionNames, assessorDates, assessorNotes, scientificName]
   );
 
@@ -4860,31 +4567,7 @@ export default function OccurrenceMapRow({
    * gives no sign of which points a person placed.
    */
   const exportablePoints = useMemo(
-    () =>
-      includedOccurrences.flatMap((o) => {
-        const p = o.properties;
-        const mine = georeferences[p.gbifID];
-        const position = mine
-          ? ([mine.decimalLongitude, mine.decimalLatitude] as [number, number])
-          : o.geometry?.coordinates;
-        if (!position) return [];
-        return [{
-          gbifID: p.gbifID,
-          species: p.species,
-          latitude: position[1],
-          longitude: position[0],
-          // Their date if they gave one: a point file's event_year is the
-          // year the specimen was collected, not the year GBIF managed to
-          // transcribe.
-          year: assessorDates[p.gbifID] ? null : p.year,
-          eventDate: assessorDates[p.gbifID]?.eventDate ?? p.eventDate,
-          basisOfRecord: p.basisOfRecord,
-          catalogNumber: p.catalogNumber,
-          recordedBy: p.recordedBy,
-          recordNumber: (p as Record<string, unknown>).recordNumber as string | undefined,
-          georeferenced: !!mine,
-        }];
-      }),
+    () => buildExportablePoints(includedOccurrences, georeferences, assessorDates),
     [includedOccurrences, georeferences, assessorDates]
   );
 
@@ -4951,7 +4634,7 @@ export default function OccurrenceMapRow({
     const position = mine
       ? [mine.decimalLongitude, mine.decimalLatitude]
       : record?.geometry?.coordinates;
-    const key = position ? `${position[0].toFixed(4)},${position[1].toFixed(4)}` : null;
+    const key = position ? positionKey(position) : null;
     const stacked = (key && coLocatedByPosition.get(key)) || [];
     const others = stacked.filter((o) => o.properties.gbifID !== gbifID);
     /**
