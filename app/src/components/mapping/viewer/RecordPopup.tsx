@@ -22,7 +22,7 @@ export default function RecordPopup({
   panelId,
   splitDate,
   hoveredPosition,
-  tooltipPanel,
+  popupMapId,
   hoveredGroup,
   shownRecord,
   georeferences,
@@ -40,7 +40,7 @@ export default function RecordPopup({
   panelId: string;
   splitDate: string;
   hoveredPosition: [number, number] | null;
-  tooltipPanel: string;
+  popupMapId: string;
   hoveredGroup: OccurrenceFeature[];
   shownRecord: OccurrenceFeature | null;
   georeferences: Record<number, Georeference>;
@@ -56,16 +56,14 @@ export default function RecordPopup({
 }) {
   const {
     hoveredObs,
-    tooltipPinned,
+    popupPinned,
     hoveredFeature,
     hoverSource,
     groupIndex,
-    pinTooltip,
-    setGroupIndex,
-    cancelHoverClear,
-    setTooltipHeld,
-    clearHoverSoon,
-    closeTooltip,
+    pageGroup,
+    holdPopup,
+    releasePopup,
+    closePopup,
   } = hover;
   const { inatPhotosByGbifId } = inat;
   const { saveGeoreferenceInline, saveAssessorNote, clearGeoreference } = actions;
@@ -100,13 +98,13 @@ export default function RecordPopup({
           )}
         </>
       )}
-      {/* Hover tooltip for map markers. A record you've georeferenced
+      {/* The record popup. A record you've georeferenced
           yourself gets one too, anchored to your point — it's on the
           map, so hovering its row should say something. Your
           coordinates win over GBIF's where you've supplied both (you
           only ever georeference a record GBIF got wrong or left
           blank). */}
-      {tooltipPinned && hoveredFeature && shownRecord && hoveredPosition && !hoveredObs && hoverSource === "map" && tooltipPanel === panelId && (() => {
+      {popupPinned && hoveredFeature && shownRecord && hoveredPosition && !hoveredObs && hoverSource === "map" && popupMapId === panelId && (() => {
         const [hLon, hLat] = hoveredPosition;
         const shown = shownRecord;
         const hInat = inatPhotosByGbifId.get(shown.properties.gbifID);
@@ -128,25 +126,13 @@ export default function RecordPopup({
                 ? {
                     index: Math.min(groupIndex, hoveredGroup.length - 1),
                     total: hoveredGroup.length,
-                    onPrev: () => {
-                      pinTooltip();
-                      setGroupIndex((i) => (i - 1 + hoveredGroup.length) % hoveredGroup.length);
-                    },
-                    onNext: () => {
-                      pinTooltip();
-                      setGroupIndex((i) => (i + 1) % hoveredGroup.length);
-                    },
+                    onPrev: () => pageGroup(-1, hoveredGroup.length),
+                    onNext: () => pageGroup(1, hoveredGroup.length),
                   }
                 : undefined
             }
-            onPointerEnter={() => {
-              cancelHoverClear();
-              setTooltipHeld(true);
-            }}
-            onPointerLeave={() => {
-              setTooltipHeld(false);
-              clearHoverSoon();
-            }}
+            onPointerEnter={holdPopup}
+            onPointerLeave={releasePopup}
             // Always offered, not only once clicked: they're what the
             // panel is for, and hiding them behind a second gesture
             // meant hovering told you about a record and gave you no
@@ -185,7 +171,7 @@ export default function RecordPopup({
             // right-aligned, it arrived exactly where the next-record
             // arrow had been — so paging to the second record put a
             // close button under a pointer that was mid-page.
-            onClose={closeTooltip}
+            onClose={closePopup}
           />
         );
       })()}

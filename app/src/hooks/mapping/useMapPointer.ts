@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useRef, useCallback, useEffect } from "react";
-import type { MapLayerMouseEvent, MapTouchEvent } from "react-map-gl/maplibre";
+import type { MapLayerMouseEvent, MapRef, MapTouchEvent } from "react-map-gl/maplibre";
+import { beginRadiusDrag } from "@/lib/mapping/radius-drag";
 import { groupNearbyFeatures } from "@/lib/mapping/nearby-species";
 import { type OccurrenceFeature } from "@/lib/mapping/occurrence-types";
 import { type PointFileComparison } from "@/lib/mapping/iucn-point-file";
@@ -29,6 +30,7 @@ export function useMapPointer({
   nearby,
   nearbyOnMap,
   overlays,
+  mapRef,
   cells,
 }: {
   pointFileComparisonRef: RefObject<PointFileComparison | null>;
@@ -39,6 +41,7 @@ export function useMapPointer({
   nearby: NearbySearchesState;
   nearbyOnMap: NearbyOnMapState;
   overlays: MapOverlays;
+  mapRef: RefObject<MapRef | null>;
   cells: RecordCellsState;
 }) {
   // Touch-only device detection (no hover tooltips on touch-only devices)
@@ -48,29 +51,15 @@ export function useMapPointer({
     setIsTouchDevice(window.matchMedia("(pointer: coarse)").matches && !window.matchMedia("(pointer: fine)").matches);
   }, []);
 
-  const {
-    tooltipPinned,
-    hoveredFeature,
-    closeTooltip,
-    setPointFileHover,
-    cancelHoverClear,
-    setHoverSource,
-    setHoverAnchor,
-    setGroupIndex,
-    setHoveredFeature,
-    setHoveredPanel,
-    pinTooltip,
-    pointFileHover,
-    tooltipPinnedRef,
-    tooltipHeld,
-    clearHoverSoon,
-  } = hover;
+  const { popupPinned, hoveredFeature, pointFileHover, popupHeld, hoverRecord, openRecord, openPointFilePoint, clearHoverSoon, closePopup } = hover;
   const { measure, setMeasure, setPointQuery, openPointQuery } = tools;
-  const { nearbyPoints } = nearby;
+  const { nearbyPoints, nearbyActive, setNearbyRadius } = nearby;
   const {
     setNearbyShownGroup,
     setNearbyShownIndex,
     draggingRadius,
+    setDraggingRadius,
+    hoveringRing,
     setHoveringRing,
     draggingRadiusRef,
   } = nearbyOnMap;
@@ -106,38 +95,26 @@ export function useMapPointer({
         ? occurrencesByGbifIdRef.current.get(comparison.matched.gbifID)
         : undefined;
       if (merged) {
-        if (tooltipPinned && hoveredFeature?.properties.gbifID === merged.properties.gbifID) {
-          closeTooltip();
+        if (popupPinned && hoveredFeature?.properties.gbifID === merged.properties.gbifID) {
+          closePopup();
           return;
         }
-        setPointFileHover(null);
-        cancelHoverClear();
-        setHoverSource("map");
-        // The imported point is where the panel hangs when the record has no
+        // The imported point is where the popup hangs when the record has no
         // position of its own, which is the usual case for a matched row: a
         // coordinate GBIF never published is why the assessor georeferenced it
         // into the file in the first place.
-        setHoverAnchor({ gbifID: merged.properties.gbifID, lng, lat });
-        setGroupIndex(0);
-        setHoveredFeature(merged);
-        setHoveredPanel(panelId);
-        pinTooltip();
+        openRecord(merged, { mapId: panelId, anchor: { lng, lat } });
         return;
       }
       if (pointFileHover?.row === row) {
-        closeTooltip();
+        closePopup();
         return;
       }
-      setHoveredFeature(null);
-      setHoveredPanel(null);
-      setPointFileHover({ row, lat, lng, panelId });
-      pinTooltip();
+      openPointFilePoint({ row, lat, lng, panelId });
     },
     [
-      pointFileComparisonRef, occurrencesByGbifIdRef, pointFileHover?.row, setHoveredFeature,
-      setHoveredPanel, setPointFileHover, pinTooltip, tooltipPinned,
-      hoveredFeature?.properties.gbifID, cancelHoverClear, setHoverSource, setHoverAnchor,
-      setGroupIndex, closeTooltip,
+      pointFileComparisonRef, occurrencesByGbifIdRef, pointFileHover?.row, popupPinned,
+      hoveredFeature?.properties.gbifID, openRecord, openPointFilePoint, closePopup,
     ]
   );
 
@@ -189,7 +166,7 @@ export function useMapPointer({
           prev.length === group.length && prev.every((p, n) => p.gbifID === group[n].gbifID) ? [] : group
         );
         setNearbyShownIndex(0);
-        closeTooltip();
+        closePopup();
         return;
       }
     }
@@ -199,18 +176,12 @@ export function useMapPointer({
         // The same point again closes what it opened. A click is the gesture
         // that opens a record, so it should be the one that puts it away —
         // the close button is for when the panel has drifted from its point.
-        if (tooltipPinned && hoveredFeature?.properties.gbifID === gbifID) {
-          closeTooltip();
+        if (popupPinned && hoveredFeature?.properties.gbifID === gbifID) {
+          closePopup();
           return;
         }
         const known = occurrencesByGbifIdRef.current.get(gbifID);
-        if (known) {
-          cancelHoverClear();
-          setHoverSource("map");
-          setHoveredFeature(known);
-          setHoveredPanel(panelId);
-          pinTooltip();
-        }
+        if (known) openRecord(known, { mapId: panelId });
         return;
       }
     }
@@ -219,7 +190,7 @@ export function useMapPointer({
     if (cell) {
       setPointQuery(null);
       overlays.clearAnswers();
-      closeTooltip();
+      closePopup();
       showCell(cell);
       // The second click of a double-click is for the zoom.
       if (!isTouchDevice && e.originalEvent.detail < 2) loadCellOnClick(cell);
@@ -232,10 +203,9 @@ export function useMapPointer({
     overlays.queryAt(e.target, e.lngLat.lng, e.lngLat.lat, panelId);
   }, [
     measure, setPointQuery, overlays, setMeasure, nearbyPoints, setNearbyShownGroup,
-    setNearbyShownIndex, closeTooltip, tooltipPinned, hoveredFeature?.properties.gbifID,
-    occurrencesByGbifIdRef, cancelHoverClear, setHoverSource, setHoveredFeature, setHoveredPanel,
-    pinTooltip, isTouchDevice, showCell, dismissCell, loadCellOnClick, cancelCellLoad, cellsClickable,
-    moreOfCell,
+    setNearbyShownIndex, closePopup, popupPinned, hoveredFeature?.properties.gbifID,
+    occurrencesByGbifIdRef, openRecord, isTouchDevice, showCell, dismissCell, loadCellOnClick, cancelCellLoad,
+    cellsClickable, moreOfCell,
   ]);
 
   /**
@@ -318,11 +288,6 @@ export function useMapPointer({
     const cell = overRecord || measure || !cellsClickable ? null : recordCellAt(e.target, panelId, e.point, 4);
     setHoveringPoint(overRecord || cell != null);
     showCell(cell);
-    // A pinned panel is one you asked for. Hovering doesn't take it away and
-    // doesn't swap it for the next record the pointer crosses — it goes when
-    // you close it, or when you click somewhere else, which pins whatever you
-    // clicked on instead.
-    if (tooltipPinnedRef.current) return;
     if (features && features.length > 0) {
       const props = features[0].properties;
       if (props) {
@@ -330,17 +295,12 @@ export function useMapPointer({
         // properties arrive flattened (arrays stringified) through MapLibre.
         const known = occurrencesByGbifId.get(Number(props.gbifID));
         if (known) {
-          cancelHoverClear();
-          setHoverSource("map");
-          if (known.properties.gbifID !== hoveredFeature?.properties.gbifID) setGroupIndex(0);
-          setHoveredFeature(known);
-          setHoveredPanel(panelId);
+          hoverRecord(known, { source: "map", mapId: panelId });
           return;
         }
         // Reconstruct the OccurrenceFeature from the queried feature
-        setHoverSource("map");
         const coords = (features[0].geometry as GeoJSON.Point).coordinates as [number, number];
-        setHoveredFeature({
+        hoverRecord({
           type: "Feature",
           properties: {
             gbifID: props.gbifID,
@@ -359,16 +319,13 @@ export function useMapPointer({
             qualityFlags: typeof props.qualityFlags === "string" ? JSON.parse(props.qualityFlags) : props.qualityFlags,
           },
           geometry: { type: "Point", coordinates: coords },
-        });
-        setHoveredPanel(panelId);
+        }, { source: "map", mapId: panelId });
       }
-    } else if (!tooltipHeld) {
+    } else if (!popupHeld) {
       clearHoverSoon();
     }
   }, [
-    isTouchDevice, draggingRadius, setHoveringRing, tooltipPinnedRef, tooltipHeld,
-    occurrencesByGbifId, setHoverSource, setHoveredFeature, setHoveredPanel, cancelHoverClear,
-    hoveredFeature?.properties.gbifID, setGroupIndex, clearHoverSoon,
+    isTouchDevice, draggingRadius, setHoveringRing, popupHeld, occurrencesByGbifId, hoverRecord, clearHoverSoon,
     measure, cellsClickable, showCell,
   ]);
 
@@ -380,15 +337,62 @@ export function useMapPointer({
     // map's edge — the ordinary way to ask for a wider circle — let go of the
     // ring and handed the map back to the fit, which then chased the pointer.
     if (!draggingRadiusRef.current) setHoveringRing(false);
-    if (tooltipHeld) return;
+    if (popupHeld) return;
     clearHoverSoon();
-  }, [draggingRadiusRef, setHoveringRing, tooltipHeld, clearHoverSoon, isTouchDevice, showCell]);
+  }, [draggingRadiusRef, setHoveringRing, popupHeld, clearHoverSoon, isTouchDevice, showCell]);
+
+  const startPanning = useCallback(() => setPanning(true), []);
+  const stopPanning = useCallback(() => setPanning(false), []);
+
+  /**
+   * The ordinary arrow at rest, four-way arrows while panning and a crosshair
+   * while measuring: the map cursor everyone already knows from Google Maps.
+   * The hand it replaces claimed the map was one big button.
+   */
+  const cursor = measure
+    ? "crosshair"
+    : draggingRadius || hoveringRing
+      ? "ew-resize"
+      : panning
+        ? "move"
+        : hoveringPoint
+          ? "pointer"
+          : "default";
+
+  /** A press on a nearby search's ring starts dragging its radius. */
+  const handleMapMouseDown = useCallback(
+    (e: MapLayerMouseEvent) => {
+      // Whether the ring is under the pointer comes from the hover, not from
+      // this event: MapLibre hit-tests move and click but hands mousedown no
+      // features at all.
+      if (!nearbyActive || !hoveringRing) return;
+      // The map would otherwise pan under the drag, which is the one gesture
+      // this takes over from it.
+      e.preventDefault();
+      const map = mapRef.current?.getMap();
+      if (!map) return;
+      const search = nearbyActive;
+      draggingRadiusRef.current = search.id;
+      setDraggingRadius(search.id);
+      beginRadiusDrag(
+        map,
+        search,
+        (km) => setNearbyRadius(search.id, km),
+        () => {
+          draggingRadiusRef.current = null;
+          setDraggingRadius(null);
+        }
+      );
+    },
+    [nearbyActive, hoveringRing, mapRef, draggingRadiusRef, setDraggingRadius, setNearbyRadius]
+  );
 
   return {
     isTouchDevice,
-    panning,
-    setPanning,
-    hoveringPoint,
+    cursor,
+    startPanning,
+    stopPanning,
+    handleMapMouseDown,
     openPointFileRow,
     handleMapClick,
     handleMapContextMenu,

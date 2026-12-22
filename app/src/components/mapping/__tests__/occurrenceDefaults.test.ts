@@ -4,7 +4,7 @@
  * These defaults decide what an assessor sees first, so they are worth pinning
  * down: every record type on, for every taxon, and no cleaning check applied —
  * which records to trust is left to the assessor. (GBIF's own flagged-records
- * check is component state, off by default too; see OccurrenceMapRow.)
+ * check is component state, off by default too; see OccurrenceViewer.)
  */
 import { describe, it, expect } from "vitest";
 import { defaultCheckedTypes, defaultAppliedChecks } from "@/lib/mapping/record-filter";

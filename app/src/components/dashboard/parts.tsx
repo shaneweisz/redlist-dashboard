@@ -8,9 +8,9 @@ import { CHART_SELECT_CLASS, CHART_SEGMENTED_CLASS, chartSegmentClass } from "@/
 
 import { GBIF_METRICS } from "@/lib/dashboard/values";
 
-// Dynamically import OccurrenceMapRow to avoid SSR issues with Leaflet
-export const OccurrenceMapRow = dynamic(
-  () => import("@/components/mapping/OccurrenceMapRow"),
+// Loaded in the browser only: the map does not render on the server
+export const OccurrenceViewer = dynamic(
+  () => import("@/components/mapping/OccurrenceViewer"),
   { ssr: false }
 );
 

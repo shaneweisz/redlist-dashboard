@@ -30,8 +30,8 @@ export default function RecordActions({
   exclusions,
   georeferences,
   fullscreen,
-  closeTooltip,
-  setRowMenu,
+  closePopup,
+  closeRowMenu,
   showRecordOnMap,
   showRecordInTable,
   keepRecord,
@@ -47,8 +47,8 @@ export default function RecordActions({
   exclusions: Record<number, Exclusion>;
   georeferences: Record<number, Georeference>;
   fullscreen: boolean;
-  closeTooltip: () => void;
-  setRowMenu: Dispatch<SetStateAction<{ gbifID: number; x: number; y: number } | null>>;
+  closePopup: () => void;
+  closeRowMenu: () => void;
   showRecordOnMap: (feature: OccurrenceFeature) => void;
   showRecordInTable: (gbifID: number) => void;
   keepRecord: (primaryGbifID: number, alsoDuplicates?: number[]) => void;
@@ -90,7 +90,7 @@ export default function RecordActions({
         return !exclusion || duplicateOf(exclusion) != null;
       })
     : [];
-  const close = () => closeTooltip();
+  const close = () => closePopup();
   return (
     <>
       {/* Only from a row's menu: on the map panel you are already looking
@@ -98,7 +98,7 @@ export default function RecordActions({
       {opts.showOnMap && record && (
         <button
           onClick={() => {
-            setRowMenu(null);
+            closeRowMenu();
             showRecordOnMap(record);
           }}
           title={
@@ -121,7 +121,7 @@ export default function RecordActions({
               {duplicateOf(exclusions[gbifID]) != null && (
                 <button
                   onClick={() => {
-                    setRowMenu(null);
+                    closeRowMenu();
                     keepRecord(gbifID);
                   }}
                   title="Count this record instead, and set the others in its group aside as duplicates of it"
@@ -145,7 +145,7 @@ export default function RecordActions({
               {record && position && (
                 <button
                   onClick={() => {
-                    setRowMenu(null);
+                    closeRowMenu();
                     close();
                     openNearbySearch({
                       // The record's own coordinates, so the radius is

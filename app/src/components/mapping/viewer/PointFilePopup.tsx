@@ -19,7 +19,7 @@ export default function PointFilePopup({
   hoveredPointFileRow: PointComparison | null;
   hover: RecordHoverState;
 }) {
-  const { pointFileHover, closeTooltip } = hover;
+  const { pointFileHover, closePopup } = hover;
   return (
     <>
       {/* None of the popups below sets an anchor. MapLibre then picks
@@ -40,7 +40,7 @@ export default function PointFilePopup({
           // record panel, and needs the same way out.
           closeButton
           closeOnClick={false}
-          onClose={closeTooltip}
+          onClose={closePopup}
           className="occurrence-popup"
         >
           <div className="text-[11px] text-zinc-700 dark:text-zinc-200 space-y-1">

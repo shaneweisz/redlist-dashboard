@@ -43,7 +43,7 @@ export const GBIF_BACKBONE_CHECKLIST_KEY = "d7dddbf4-2cf0-4f39-9b2a-bb099caae36c
 export const GBIF_CHECKLIST_KEY = COL_XR_CHECKLIST_KEY;
 
 /**
- * The occurrence viewer's default record types for animals (OccurrenceMapRow):
+ * The occurrence viewer's default record types for animals (OccurrenceViewer):
  * an observation of a living organism in the wild. Excludes preserved, fossil
  * and living specimens (herbaria, museums, zoos) and material citations. The
  * counts no longer use this per-kingdom rule: see gbif-records.ts.
@@ -175,7 +175,7 @@ export function taxonGroupCountsPreservedSpecimens(taxonGroup: string | undefine
  * counts, so a number shown here and the search a user lands on describe the
  * same records: the record mode's filter (src/lib/gbif-records.ts), the same
  * for every kingdom. The maps keep their own record-type defaults
- * (OccurrenceMapRow's defaultCheckedTypes).
+ * (OccurrenceViewer's defaultCheckedTypes).
  */
 export function gbifOccurrenceParams(
   extra: Record<string, string> = {},

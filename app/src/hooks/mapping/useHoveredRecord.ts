@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, type RefObject } from "react";
+import type { MapRef } from "react-map-gl/maplibre";
 import { fetchInstitutionName, knownInstitutionName } from "@/lib/mapping/grscicoll";
 import { type OccurrenceFeature } from "@/lib/mapping/occurrence-types";
 import { type PointFileComparison } from "@/lib/mapping/iucn-point-file";
@@ -11,8 +12,8 @@ import type { RecordHoverState } from "@/hooks/mapping/useRecordHover";
 /**
  * The hovered record in terms of the data: where it sits, which records share
  * its position, which map its panel opens on, and its institution's name. Also
- * the two ways a record is pointed at from outside the map: its row in the
- * list and its marker.
+ * the ways a record is pointed at from outside the map layers: its row in the
+ * list, its marker, and "Show on map".
  */
 export function useHoveredRecord({
   occurrences,
@@ -21,6 +22,7 @@ export function useHoveredRecord({
   pointFileComparison,
   georeferences,
   coLocatedByPosition,
+  mapRef,
   hover,
 }: {
   occurrences: OccurrenceFeature[];
@@ -29,37 +31,25 @@ export function useHoveredRecord({
   pointFileComparison: PointFileComparison | null;
   georeferences: Record<number, Georeference>;
   coLocatedByPosition: Map<string, OccurrenceFeature[]>;
+  mapRef: RefObject<MapRef | null>;
   hover: RecordHoverState;
 }) {
-  const {
-    cancelHoverClear,
-    setHoverSource,
-    setHoveredFeature,
-    setHoveredPanel,
-    hoveredPanel,
-    hoveredFeature,
-    pointFileHover,
-    tooltipPinnedRef,
-    clearHoverSoon,
-    unpinTooltip,
-    setGroupIndex,
-    hoverAnchor,
-    groupIndex,
-  } = hover;
+  const { hoveredMapId, hoveredFeature, pointFileHover, hoverAnchor, groupIndex, hoverRecord, openRecord, clearHoverSoon } = hover;
+
+  /** A georeference marker pointed at: markers are not a map layer, so they report their own hovers. */
   const handleMarkerHover = useCallback(
     (gbifID: number) => {
       const record = occurrences.find((o) => o.properties.gbifID === gbifID);
-      if (!record) return;
-      // The pointer reaches the marker across bare map, and that last mousemove
-      // — no feature under it — has already queued the hover to clear. Without
-      // cancelling it here the tooltip appears and is taken away again a beat
-      // later, which reads as the marker simply not having one.
-      cancelHoverClear();
-      setHoverSource("map");
-      setHoveredFeature(record);
-      setHoveredPanel(null);
+      if (record) hoverRecord(record, { source: "map" });
     },
-    [occurrences, cancelHoverClear, setHoverSource, setHoveredFeature, setHoveredPanel]
+    [occurrences, hoverRecord]
+  );
+  const handleMarkerOpen = useCallback(
+    (gbifID: number) => {
+      const record = occurrences.find((o) => o.properties.gbifID === gbifID);
+      if (record) openRecord(record);
+    },
+    [occurrences, openRecord]
   );
 
   /**
@@ -70,12 +60,12 @@ export function useHoveredRecord({
    * one that draws it: the only map, or in split view the side of the date it
    * falls on.
    */
-  const tooltipPanel = useMemo(() => {
-    if (hoveredPanel) return hoveredPanel;
+  const popupMapId = useMemo(() => {
+    if (hoveredMapId) return hoveredMapId;
     if (!splitView) return "main";
     const id = hoveredFeature?.properties.gbifID;
     return postAssessmentOccs.some((o) => o.properties.gbifID === id) ? "after" : "before";
-  }, [hoveredPanel, splitView, hoveredFeature, postAssessmentOccs]);
+  }, [hoveredMapId, splitView, hoveredFeature, postAssessmentOccs]);
 
   const hoveredPointFileRow = useMemo(
     () =>
@@ -94,22 +84,36 @@ export function useHoveredRecord({
    */
   const handleHoverRow = useCallback(
     (feature: OccurrenceFeature | null) => {
-      // A panel you opened is yours until you close it. Hovering the list used
-      // to unpin it, so picking a row and then moving towards the panel it
-      // opened took the panel away before you got there.
-      if (tooltipPinnedRef.current) return;
-      if (!feature) {
-        clearHoverSoon();
-        return;
-      }
-      cancelHoverClear();
-      unpinTooltip();
-      setGroupIndex(0);
-      setHoverSource("list");
-      setHoveredFeature(feature);
-      setHoveredPanel(null);
+      if (feature) hoverRecord(feature, { source: "list" });
+      else clearHoverSoon();
     },
-    [tooltipPinnedRef, cancelHoverClear, unpinTooltip, setGroupIndex, setHoverSource, setHoveredFeature, setHoveredPanel, clearHoverSoon]
+    [hoverRecord, clearHoverSoon]
+  );
+
+  /** "Show on map" from the list: the record's popup opens, and the view widens to reach it. */
+  const showRecordOnMap = useCallback(
+    (feature: OccurrenceFeature) => {
+      openRecord(feature);
+      // A record off the edge of the current view gets the view widened to
+      // reach it, rather than the popup opening for a point that isn't there.
+      // Widened rather than moved: what you were looking at is what you're
+      // comparing this record against, so it stays on screen — and the zoom
+      // only ever goes out, never in.
+      const map = mapRef.current?.getMap();
+      const mine = georeferences[feature.properties.gbifID];
+      const position = mine
+        ? ([mine.decimalLongitude, mine.decimalLatitude] as [number, number])
+        : feature.geometry?.coordinates;
+      if (!map || !position) return;
+      const bounds = map.getBounds();
+      if (bounds.contains(position)) return;
+      map.fitBounds(bounds.extend(position), {
+        padding: 60,
+        maxZoom: map.getZoom(),
+        duration: 700,
+      });
+    },
+    [openRecord, georeferences, mapRef]
   );
 
   // Where a hovered record sits on the map: the assessor's own coordinates
@@ -165,7 +169,9 @@ export function useHoveredRecord({
 
   return {
     handleMarkerHover,
-    tooltipPanel,
+    handleMarkerOpen,
+    showRecordOnMap,
+    popupMapId,
     hoveredPointFileRow,
     handleHoverRow,
     hoveredPosition,

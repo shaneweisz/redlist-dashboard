@@ -38,7 +38,7 @@ export function useRecordCells({ data, loaded, checkedTypes, mappedOccurrences, 
   const { loadCell, loadingArea } = data;
   const { loadedForTiles, tileDates } = loaded;
   const { styledCollectionFor } = recordStyle;
-  const { cancelHoverClear, setHoverSource, setHoveredFeature, setHoveredPanel, pinTooltip, tooltipPinnedRef } = hover;
+  const { openRecord } = hover;
 
   const [card, setCard] = useState<RecordCellCardState | null>(null);
   const under = useRef<RecordCell | null>(null);
@@ -113,14 +113,9 @@ export function useRecordCells({ data, loaded, checkedTypes, mappedOccurrences, 
 
   // A dot for one record is that record: open it, as a click on one does.
   useEffect(() => {
-    if (card?.total !== 1 || card.added.length !== 1 || drawnAdded !== 1 || tooltipPinnedRef.current) return;
-    cancelHoverClear();
-    setHoverSource("map");
-    setHoveredFeature(card.added[0]);
-    setHoveredPanel("main");
-    pinTooltip();
-    dismiss();
-  }, [card, drawnAdded, cancelHoverClear, setHoverSource, setHoveredFeature, setHoveredPanel, pinTooltip, tooltipPinnedRef, dismiss]);
+    if (card?.total !== 1 || card.added.length !== 1 || drawnAdded !== 1) return;
+    if (openRecord(card.added[0], { mapId: "main", unlessPinned: true })) dismiss();
+  }, [card, drawnAdded, openRecord, dismiss]);
 
   return {
     card,

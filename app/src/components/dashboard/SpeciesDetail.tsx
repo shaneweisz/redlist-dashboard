@@ -8,7 +8,7 @@ import CitesSummary from "@/components/CitesSummary";
 
 import CandidatesTable from "@/components/CandidatesTable";
 import { SHOW_EOL_TAB, SHOW_WIKIPEDIA_TAB, speciesRowFacts } from "@/lib/dashboard/values";
-import { EolSummary, OccurrenceMapRow, WikipediaSummary } from "@/components/dashboard/parts";
+import { EolSummary, OccurrenceViewer, WikipediaSummary } from "@/components/dashboard/parts";
 import NoGbifMatch from "@/components/dashboard/NoGbifMatch";
 import { TaxonomyTab } from "@/components/dashboard/TaxonomyTab";
 import { LinksTab } from "@/components/dashboard/LinksTab";
@@ -125,7 +125,7 @@ export function SpeciesDetail({ speciesKey, fill = false }: { speciesKey: string
               occurrences themselves, and offering it as the
               "IUCN native range" would check the occurrence
               data against itself. */}
-          <OccurrenceMapRow
+          <OccurrenceViewer
             speciesKey={gbifSpeciesKey}
             mounted={mounted}
             assessmentYear={assessmentYear}

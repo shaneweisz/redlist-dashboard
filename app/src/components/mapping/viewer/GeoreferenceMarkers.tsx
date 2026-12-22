@@ -18,6 +18,7 @@ export default function GeoreferenceMarkers({
   panelId,
   georeferenceCirclesGeoJson,
   handleMarkerHover,
+  handleMarkerOpen,
   handleHoverRow,
   toggles,
   actions,
@@ -27,6 +28,7 @@ export default function GeoreferenceMarkers({
   panelId: string;
   georeferenceCirclesGeoJson: GeoJSON.FeatureCollection;
   handleMarkerHover: (gbifID: number) => void;
+  handleMarkerOpen: (gbifID: number) => void;
   handleHoverRow: (feature: OccurrenceFeature | null) => void;
   toggles: LayerTogglesState;
   actions: AssessorActionsState;
@@ -34,7 +36,7 @@ export default function GeoreferenceMarkers({
 }) {
   const { drawMyGeoreferences } = toggles;
   const { handleGeoreferenceDragged } = actions;
-  const { hoveredFeature, pinTooltip } = hover;
+  const { hoveredFeature } = hover;
   return (
     <>
       {/* The assessor's own georeferences — drawn above the GBIF points
@@ -74,10 +76,7 @@ export default function GeoreferenceMarkers({
                   position is dragging it, or the tooltip's own edit. */}
               <GeoreferenceMarkerDot
                 hovered={hoveredFeature?.properties.gbifID === g.gbifID}
-                onClick={() => {
-                  handleMarkerHover(g.gbifID);
-                  pinTooltip();
-                }}
+                onClick={() => handleMarkerOpen(g.gbifID)}
                 onEnter={() => handleMarkerHover(g.gbifID)}
                 onLeave={() => handleHoverRow(null)}
               />

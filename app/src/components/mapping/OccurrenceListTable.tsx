@@ -34,7 +34,7 @@ const RESET_LINK_CLASS = "text-[11px] text-zinc-500 hover:text-zinc-700 dark:hov
 
 /**
  * A single GBIF occurrence, as returned by /api/occurrences. Shared with
- * OccurrenceMapRow (which renders these as map circles) — the list view below
+ * OccurrenceViewer (which renders these as map circles) — the list view below
  * is the same records shown as rows, with the Darwin Core fields a map dot has
  * nowhere to put (locality, collector, catalogue number, …).
  */
@@ -2344,6 +2344,6 @@ function OccurrenceListTable({
 /**
  * Memoised: the map beside it re-renders its parent on every pointer move, and
  * a thousand rows of seventeen cells should not be re-rendered by that. Its
- * props are kept stable for this (see where OccurrenceMapRow builds them).
+ * props are kept stable for this (see where OccurrenceViewer builds them).
  */
 export default memo(OccurrenceListTable);

@@ -1,7 +1,7 @@
 "use client";
 
 import { mergeParamsIntoSearch, taxaSelectionForToken } from "@/lib/filter-params";
-import { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import { useState, useRef, useCallback, useMemo } from "react";
 import type { MapRef } from "react-map-gl/maplibre";
 import {
   chartControlClass,
@@ -17,7 +17,8 @@ import {
 } from "@/lib/mapping/iucn-point-file";
 import { useAssessorEdits } from "@/hooks/mapping/useAssessorEdits";
 import { useAssessorActions } from "@/hooks/mapping/useAssessorActions";
-import { useLegendResize, useListEdgeResize, usePaneDivider } from "@/hooks/mapping/usePaneResize";
+import { useListEdgeResize, usePaneDivider } from "@/hooks/mapping/usePaneResize";
+import { useLegend } from "@/hooks/mapping/useLegend";
 import { useMapFit } from "@/hooks/mapping/useMapFit";
 import { usePointFile } from "@/hooks/mapping/usePointFile";
 import { useMe } from "@/components/MeProvider";
@@ -45,6 +46,7 @@ import {
 } from "./viewer/lazy";
 import { useLayerToggles } from "@/hooks/mapping/useLayerToggles";
 import { useRangeMapLayers } from "@/hooks/mapping/useRangeMapLayers";
+import { useViewerDialogs } from "@/hooks/mapping/useViewerDialogs";
 import { useRecordHover } from "@/hooks/mapping/useRecordHover";
 import EditTools from "./viewer/EditTools";
 import MapLegend from "./viewer/MapLegend";
@@ -70,7 +72,7 @@ import ViewerDialogs from "./viewer/ViewerDialogs";
 // Fixed page size for iNat photo grid (2 columns x 5 rows)
 const INAT_PAGE_SIZE = 10;
 
-interface OccurrenceMapRowProps {
+interface OccurrenceViewerProps {
   speciesKey: string;
   countryCode?: string | null;
   mounted: boolean;
@@ -133,17 +135,22 @@ interface OccurrenceMapRowProps {
  * useMapFit, useMapOverlays, useNativeRange, useRangeMapLayers,
  * useRangeMetrics), what the pointer is doing (useRecordHover,
  * useHoveredRecord, useRecordCells, useMapPointer, useMapTools), and the rest of the page
- * (useNearbySearches, useNearbyOnMap, useListTabs, useInatPhotos).
+ * (useNearbySearches, useNearbyOnMap, useListTabs, useInatPhotos, useLegend,
+ * useViewerDialogs).
  *
  * What is drawn is in components under ./viewer: ViewerToolbar above, MapArea
  * holding one MapPanel (two in split view), RecordPane beside or below, and
  * ViewerDialogs. A MapPanel is the map with its layers, markers and popups as
  * children, and MapLegend in its corner.
  *
+ * State changes by named actions, not setters handed around: useRecordHover
+ * for the record popup (hoverRecord, openRecord, closePopup and so on) and
+ * useViewerDialogs for everything else that opens over the viewer.
+ *
  * Each hook's result is passed on whole to the components that read it, so a
  * new piece of state reaches the map by being added to one hook.
  */
-function OccurrenceViewer({
+function SpeciesViewer({
   speciesKey,
   countryCode,
   mounted,
@@ -163,7 +170,7 @@ function OccurrenceViewer({
   onExplainCount,
   dashboardTaxonToken,
   dashboardSpeciesKey,
-}: OccurrenceMapRowProps) {
+}: OccurrenceViewerProps) {
   /** The map the viewer steers: the only one, or in split view the first of the two. */
   const mapRef = useRef<MapRef>(null);
   const [photosOpen, setPhotosOpen] = useState(false);
@@ -284,14 +291,8 @@ function OccurrenceViewer({
   } = nearby;
   const nearbyOnMap = useNearbyOnMap({ nearbyActiveId, nearbyActive });
   const {
-    nearbyLegendOpen,
-    setNearbyLegendOpen,
     draggingRadiusRef,
   } = nearbyOnMap;
-  /** Whether the legend is showing, or rolled up to its title. Set as each species' records land. */
-  const [legendOpen, setLegendOpen] = useState(false);
-
-  const { legendSize, legendRef, startLegendResize } = useLegendResize();
 
   /**
    * How much of the table's own size it's drawn at.
@@ -338,7 +339,6 @@ function OccurrenceViewer({
     colorByDate,
     showGbif,
     hiddenTaxonGroups,
-    toggleTaxonGroups,
     showContext,
     hideContext,
     hiddenContextGroups,
@@ -370,29 +370,10 @@ function OccurrenceViewer({
   useDismissOnOutsideClick(overlaysRef, overlaysOpen, () => setOverlaysOpen(false));
 
   const occurrencesByGbifIdRef = useRef<Map<number, OccurrenceFeature>>(new Map());
-  /**
-   * The record menu opened by right-clicking a row, at the pointer.
-   *
-   * The same buttons the map panel carries: a row and a point are the same
-   * record, and what you can do with one you can do with the other. The left
-   * click is spoken for — it shows the record on the map — so this takes the
-   * right, where a menu is expected anyway.
-   */
-  const [rowMenu, setRowMenu] = useState<{ gbifID: number; x: number; y: number } | null>(null);
-
-  const hover = useRecordHover({ setRowMenu });
-  const {
-    setHoveredObs,
-    setHoveredFeature,
-    setHoveredPanel,
-    setHoverSource,
-    setGroupIndex,
-    pinTooltip,
-    cancelHoverClear,
-    closeTooltip,
-  } = hover;
-  /** Whether the list of edits made so far is open. */
-  const [historyOpen, setHistoryOpen] = useState(false);
+  const dialogs = useViewerDialogs({ listTab });
+  const { openRowMenu, closeRowMenu, toggleHistory, openCompiler, askPutAllBack } = dialogs;
+  const hover = useRecordHover({ onClose: closeRowMenu });
+  const { setHoveredObs, closePopup } = hover;
 
   /** The map asked for where there is nothing of the species to put on it. */
   const [mapWanted, setMapWanted] = useState(false);
@@ -437,32 +418,12 @@ function OccurrenceViewer({
     includedOccurrences,
     coLocatedByPosition,
     mappedOccurrences,
-    mappedPositionedCount,
-    taxonGroupList,
-    hasContext,
     showTaxonGroups,
     shapeByGroup,
-    otherTaxonGroups,
-    drawnByGroup,
     contextShown,
-    contextGroupList,
-    restOfName,
-    struckOutCount,
-    visibleGeoreferences,
   } = drawn;
 
-  /**
-   * The legend starts rolled up only where it lists several names, drawn or on
-   * offer as context: that legend is tall enough to cover the map. With one
-   * marker it is a line or two, and saves nothing rolled up.
-   *
-   * Decided once per load, so not when showTaxonGroups changes: a second name
-   * arriving with "load more" would close a legend being read.
-   */
-  useEffect(() => {
-    if (!loadingOccurrences) setLegendOpen(!showTaxonGroups);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loadingOccurrences]);
+  const legend = useLegend({ loadingOccurrences, showTaxonGroups });
 
   const split = useAssessmentSplit({ dateFilterableOccurrences, splitDate, assessmentDate, assessmentYear, category, criteria, previousAssessments, filteredOccurrences, rangePolygons });
   const {
@@ -470,12 +431,6 @@ function OccurrenceViewer({
   } = split;
 
   const recordStyle = useRecordStyle({ filteredOccurrences, colorByDate, assessmentDate, assessmentYear, exclusions, showTaxonGroups, hiddenTaxonGroups, shapeByGroup, showGbif, mappedOccurrences });
-  const {
-    minDateNum,
-    maxDateNum,
-    minDateLabel,
-    maxDateLabel,
-  } = recordStyle;
 
   const { fitMapToBbox, fitLoadedMap } = useMapFit({ mapRef, bbox, splitView, fullscreen, nearbyActive, draggingRadiusRef });
   const handleMapLoad = useCallback(() => {
@@ -509,7 +464,7 @@ function OccurrenceViewer({
 
   const loaded = useRecordCounts({ occurrences, recordSetTotals, totalOccurrences, loadedArea, viewArea, dateRangeFrom, dateRangeTo, splitView, taxonKeys, checkedTypes, countryCode, loadingOccurrences, occurrencesError });
   const cells = useRecordCells({ data, loaded, checkedTypes, mappedOccurrences, showGbif, recordStyle, hover, overlays });
-  const pointer = useMapPointer({ pointFileComparisonRef, occurrencesByGbifIdRef, occurrencesByGbifId, hover, tools, nearby, nearbyOnMap, overlays, cells });
+  const pointer = useMapPointer({ pointFileComparisonRef, occurrencesByGbifIdRef, occurrencesByGbifId, hover, tools, nearby, nearbyOnMap, overlays, cells, mapRef });
 
   const resizeMap = useCallback(() => mapRef.current?.resize(), []);
   const {
@@ -533,17 +488,13 @@ function OccurrenceViewer({
 
   const metrics = useRangeMetrics({ includedOccurrences, georeferences, showGbif, drawMyGeoreferences, drawPointFile, pointFile });
 
-  const hovered = useHoveredRecord({ occurrences, splitView, postAssessmentOccs, pointFileComparison, georeferences, coLocatedByPosition, hover });
-  const { institutionNames } = hovered;
+  const hovered = useHoveredRecord({ occurrences, splitView, postAssessmentOccs, pointFileComparison, georeferences, coLocatedByPosition, mapRef, hover });
+  const { institutionNames, showRecordOnMap } = hovered;
 
   const {
     missingLoadedCount,
     missingToLoad,
-    isFullSample,
     viewLoaded,
-    tileDates,
-    loadedForTiles,
-    allRecordsTiles,
     nothingToMap,
   } = loaded;
 
@@ -600,27 +551,6 @@ function OccurrenceViewer({
     [pointFileByGbifId, institutionNames, assessorDates, assessorNotes, scientificName]
   );
 
-  useEffect(() => {
-    setConfirmPutAllBack(false);
-  }, [listTab]);
-
-  useEffect(() => {
-    if (!rowMenu) return;
-    const dismiss = (e: MouseEvent) => {
-      if ((e.target as HTMLElement).closest("[data-row-menu]")) return;
-      setRowMenu(null);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setRowMenu(null);
-    };
-    document.addEventListener("mousedown", dismiss);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", dismiss);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [rowMenu]);
-
   const actions = useAssessorActions({
     speciesKey,
     scientificName,
@@ -649,50 +579,10 @@ function OccurrenceViewer({
     exportablePoints,
   } = actions;
 
-
-  /** Whether the "put all back" dialog is up. */
-  const [confirmPutAllBack, setConfirmPutAllBack] = useState(false);
   const tabs = useListTabs({ occurrences, exclusions, pointFile, pointFileComparison, nearbySearches, listTab, setListTab });
   const {
     showRecordInTable,
   } = tabs;
-
-  /** Clicking a row shows that record on the map, if it has anywhere to be. */
-  const showRecordOnMap = useCallback(
-    (feature: OccurrenceFeature) => {
-      cancelHoverClear();
-      setGroupIndex(0);
-      setHoverSource("map");
-      setHoveredFeature(feature);
-      setHoveredPanel(null);
-      pinTooltip();
-      // A record off the edge of the current view gets the view widened to
-      // reach it, rather than the panel opening for a point that isn't there.
-      // Widened rather than moved: what you were looking at is what you're
-      // comparing this record against, so it stays on screen — and the zoom
-      // only ever goes out, never in.
-      const map = mapRef.current?.getMap();
-      const mine = georeferences[feature.properties.gbifID];
-      const position = mine
-        ? ([mine.decimalLongitude, mine.decimalLatitude] as [number, number])
-        : feature.geometry?.coordinates;
-      if (!map || !position) return;
-      const bounds = map.getBounds();
-      if (bounds.contains(position)) return;
-      map.fitBounds(bounds.extend(position), {
-        padding: 60,
-        maxZoom: map.getZoom(),
-        duration: 700,
-      });
-    },
-    [cancelHoverClear, setGroupIndex, setHoverSource, setHoveredFeature, setHoveredPanel, pinTooltip, georeferences]
-  );
-
-  /**
-   * Open before writing, so the file's one un-derivable column gets filled.
-   * Everything else in it comes from the records; the compiler is a person.
-   */
-  const [compilerPrompt, setCompilerPrompt] = useState(false);
 
   /**
    * A context record's one action: it isn't this species' record, so it can't
@@ -702,7 +592,7 @@ function OccurrenceViewer({
     <button
       onClick={() => {
         window.open(`https://www.gbif.org/occurrence/${gbifID}`, "_blank", "noopener,noreferrer");
-        closeTooltip();
+        closePopup();
       }}
       className="flex w-full items-center gap-1.5 px-1 py-1 rounded hover:bg-zinc-100 dark:hover:bg-zinc-800"
     >
@@ -727,8 +617,8 @@ function OccurrenceViewer({
       exclusions={exclusions}
       georeferences={georeferences}
       fullscreen={fullscreen}
-      closeTooltip={closeTooltip}
-      setRowMenu={setRowMenu}
+      closePopup={closePopup}
+      closeRowMenu={closeRowMenu}
       showRecordOnMap={showRecordOnMap}
       showRecordInTable={showRecordInTable}
       keepRecord={keepRecord}
@@ -753,46 +643,24 @@ function OccurrenceViewer({
   /** The legend, for each map panel to place in its corner. */
   const renderLegend = (label: string | null) => (
     <MapLegend
-      legendRef={legendRef}
-      legendOpen={legendOpen}
-      legendSize={legendSize}
-      startLegendResize={startLegendResize}
-      setLegendOpen={setLegendOpen}
+      inSplitPanel={label != null}
       fullscreen={fullscreen}
-      visibleGeoreferences={visibleGeoreferences}
-      pinnedPlaces={pinnedPlaces}
-      isFullSample={isFullSample}
-      label={label}
-      assessmentYear={assessmentYear}
-      minDateNum={minDateNum}
-      minDateLabel={minDateLabel}
-      maxDateNum={maxDateNum}
-      maxDateLabel={maxDateLabel}
-      mappedPositionedCount={mappedPositionedCount}
-      struckOutCount={struckOutCount}
-      allRecordsTiles={allRecordsTiles}
-      breakdown={breakdown}
-      tileDates={tileDates}
-      loadedForTiles={loadedForTiles.length}
-      checkedTypes={checkedTypes}
-      showTaxonGroups={showTaxonGroups}
-      onExplainCount={onExplainCount}
-      taxonGroupList={taxonGroupList}
-      toggleTaxonGroups={toggleTaxonGroups}
-      drawnByGroup={drawnByGroup}
-      otherTaxonGroups={otherTaxonGroups}
-      hasContext={hasContext}
-      restOfName={restOfName}
-      contextShown={contextShown}
-      contextGroupList={contextGroupList}
       scientificName={scientificName}
+      assessmentYear={assessmentYear}
       assessmentDate={assessmentDate}
-      setNearbyLegendOpen={setNearbyLegendOpen}
-      nearbyLegendOpen={nearbyLegendOpen}
+      breakdown={breakdown}
+      pinnedPlaces={pinnedPlaces}
+      onExplainCount={onExplainCount}
+      legend={legend}
+      drawn={drawn}
+      loaded={loaded}
+      recordStyle={recordStyle}
+      recordFilters={recordFilters}
       toggles={toggles}
       pointFileState={pointFileState}
       data={data}
       nearby={nearby}
+      nearbyOnMap={nearbyOnMap}
     />
   );
 
@@ -823,10 +691,10 @@ function OccurrenceViewer({
         canRedo={canRedo}
         redoLabel={redoLabel}
         editHistory={editHistory}
-        setHistoryOpen={setHistoryOpen}
+        toggleHistory={toggleHistory}
         pointFile={pointFile}
         setPointFileOpen={setPointFileOpen}
-        setCompilerPrompt={setCompilerPrompt}
+        openCompiler={openCompiler}
         exportablePoints={exportablePoints}
         saveWork={saveWork}
         hasWorkToSave={hasWorkToSave}
@@ -837,6 +705,7 @@ function OccurrenceViewer({
     ),
     [
       undoEdit, canUndo, undoLabel, redoEdit, canRedo, redoLabel, editHistory, pointFile, setPointFileOpen, exportablePoints,
+      toggleHistory, openCompiler,
       saveWork, hasWorkToSave, savableSummary, lastSavedAt, readRestoreFile,
     ]
   );
@@ -847,7 +716,7 @@ function OccurrenceViewer({
       <>
         {listTab === "excluded" && (
           <button
-            onClick={() => setConfirmPutAllBack(true)}
+            onClick={askPutAllBack}
             title="Count every excluded record again, forgetting the reasons given"
             className={`inline-flex items-center gap-1 ${chartControlClass(false, "")}`}
           >
@@ -860,7 +729,7 @@ function OccurrenceViewer({
         {editTools}
       </>
     ),
-    [listTab, editTools, setConfirmPutAllBack]
+    [listTab, editTools, askPutAllBack]
   );
   /** Beside the list's count: the way to the records GBIF has no coordinates for. */
   const listFooterCount = useMemo(
@@ -882,12 +751,6 @@ function OccurrenceViewer({
       ) : undefined,
     [listTab, missingToLoad, missingLoadedCount, loadMoreMissing, loadingMoreMissing, recordSetTotals]
   );
-  const openRowMenu = useCallback(
-    (feature: OccurrenceFeature, at: { x: number; y: number }) =>
-      setRowMenu({ gbifID: feature.properties.gbifID, x: at.x, y: at.y }),
-    [setRowMenu]
-  );
-
   /**
    * The nearby-species panel, under the map and the iNat column both.
    *
@@ -970,8 +833,7 @@ function OccurrenceViewer({
         taxonGroup={taxonGroup}
         renderLegend={renderLegend}
         label={label}
-        historyOpen={historyOpen}
-        setHistoryOpen={setHistoryOpen}
+        dialogs={dialogs}
         fitMapToBbox={fitMapToBbox}
         recordStyle={recordStyle}
         hover={hover}
@@ -1010,13 +872,9 @@ function OccurrenceViewer({
     >
       <ViewerDialogs
         scientificName={scientificName}
-        compilerPrompt={compilerPrompt}
-        setCompilerPrompt={setCompilerPrompt}
+        dialogs={dialogs}
         occurrencesByGbifId={occurrencesByGbifId}
         recordFields={recordFields}
-        confirmPutAllBack={confirmPutAllBack}
-        setConfirmPutAllBack={setConfirmPutAllBack}
-        rowMenu={rowMenu}
         renderRecordActions={renderRecordActions}
         pointFileState={pointFileState}
         actions={actions}
@@ -1157,6 +1015,6 @@ function OccurrenceViewer({
  * last — its filters, its hidden names, its open panels, its imported file —
  * is carried onto a map of different records.
  */
-export default function OccurrenceMapRow(props: OccurrenceMapRowProps) {
-  return <OccurrenceViewer key={props.speciesKey} {...props} />;
+export default function OccurrenceViewer(props: OccurrenceViewerProps) {
+  return <SpeciesViewer key={props.speciesKey} {...props} />;
 }
