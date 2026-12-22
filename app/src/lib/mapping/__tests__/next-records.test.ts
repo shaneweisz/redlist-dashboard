@@ -1,54 +1,38 @@
 import { describe, expect, it, vi } from "vitest";
-import { nextRecords } from "../next-records";
+import { nextLeadingFirst, nextRecords } from "../next-records";
 
-const list = Array.from({ length: 100 }, (_, i) => i);
-function load(have: Set<number>, pageSize = 10) {
-  const fetchPage = vi.fn(async (offset: number) => ({ records: list.slice(offset, offset + pageSize), total: list.length }));
-  return { fetchPage, next: () => nextRecords({ loaded: have.size, pageSize, isNew: (r: number) => !have.has(r), fetchPage }) };
-}
+const range = (from: number, to: number) => Array.from({ length: to - from }, (_, i) => from + i);
+const idOf = (r: number) => r;
+const pages = (list: number[], pageSize: number) =>
+  vi.fn(async (offset: number) => ({ records: list.slice(offset, offset + pageSize), total: list.length }));
 
 describe("nextRecords", () => {
+  const list = range(0, 100);
+  const load = (have: Set<number>, pageSize = 10) => {
+    const fetchPage = pages(list, pageSize);
+    return { fetchPage, next: () => nextRecords({ loaded: have.size, pageSize, idOf, have, fetchPage }) };
+  };
+
   it("goes on from the start of a list in one request", async () => {
-    const { fetchPage, next } = load(new Set(list.slice(0, 30)));
-    expect(await next()).toEqual({ records: list.slice(30, 40), total: 100, complete: false });
+    const { fetchPage, next } = load(new Set(range(0, 30)));
+    expect(await next()).toEqual({ records: range(30, 40), total: 100, complete: false });
     expect(fetchPage).toHaveBeenCalledOnce();
   });
 
   it("finds the ones skipped when what is loaded came from elsewhere in the list", async () => {
-    // The last 8 came with an area: the 8 newest are what is left.
-    const have = new Set(list.slice(8));
-    const first = await load(have).next();
-    expect(first).toEqual({ records: list.slice(2, 8), total: 100, complete: false });
-    first.records.forEach((r) => have.add(r));
-    expect(await load(have).next()).toEqual({ records: [0, 1], total: 100, complete: true });
+    // All but the 8 newest came with an area.
+    const { records, complete } = await load(new Set(range(8, 100))).next();
+    expect(records.sort((a, b) => a - b)).toEqual(range(0, 8));
+    expect(complete).toBe(true);
   });
 
-  it("looks first where it is told to, so records from later in the list don't hide earlier ones", async () => {
-    // 0-29 came first, then 80-99 of a type listed later.
-    const have = new Set([...list.slice(0, 30), ...list.slice(80)]);
-    const { fetchPage } = load(have);
-    const { records } = await nextRecords({
-      loaded: have.size, first: { offset: 30, leads: (r) => r < 80 }, pageSize: 10, isNew: (r: number) => !have.has(r), fetchPage,
-    });
-    expect(records).toEqual(list.slice(30, 40));
-  });
-
-  it("gives a whole page once the leading records are all loaded", async () => {
-    // 4 leading records, and 26 of the others: a page from 4 on would be 26 old and few new.
-    const have = new Set(list.slice(0, 30));
-    const { fetchPage } = load(have, 30);
-    const { records } = await nextRecords({
-      loaded: 30, first: { offset: 4, leads: (r) => r < 4 }, pageSize: 30, isNew: (r: number) => !have.has(r), fetchPage,
-    });
-    expect(records).toEqual(list.slice(30, 60));
-  });
-
-  it("reaches every record, whatever was loaded first", async () => {
+  it("gives a whole page each time while there is one, whatever was loaded first", async () => {
     const have = new Set([3, 17, 18, 50, 51, 52, 99]);
-    for (let clicks = 0; have.size < 100; clicks++) {
-      expect(clicks).toBeLessThan(30);
-      const { records } = await load(have).next();
-      expect(records.length).toBeGreaterThan(0);
+    while (have.size < 100) {
+      const left = 100 - have.size;
+      const { records, complete } = await load(have).next();
+      expect(records).toHaveLength(Math.min(10, left));
+      expect(complete).toBe(left <= 10);
       records.forEach((r) => have.add(r));
     }
   });
@@ -57,7 +41,61 @@ describe("nextRecords", () => {
     const { fetchPage, next } = load(new Set(list));
     expect(await next()).toEqual({ records: [], total: 100, complete: true });
     expect(fetchPage).toHaveBeenCalledOnce();
-    expect(await nextRecords({ loaded: 0, pageSize: 10, isNew: () => true, fetchPage: async () => ({ records: [], total: 0 }) }))
+    expect(await nextRecords({ loaded: 0, pageSize: 10, idOf, have: new Set(), fetchPage: pages([], 10) }))
       .toEqual({ records: [], total: 0, complete: true });
+  });
+});
+
+describe("nextLeadingFirst", () => {
+  /** A list whose first `leads` records are the leading ones, clicked through from what is loaded. */
+  const click = async (leads: number, total: number, have: Set<number>, known = false) => {
+    const lead = pages(range(0, leads), 300), all = pages(range(0, total), 300);
+    const result = await nextLeadingFirst({
+      lead: known ? null : { loaded: [...have].filter((r) => r < leads).length, fetchPage: lead },
+      all: { loaded: have.size, fetchPage: all },
+      pageSize: 300, idOf, have,
+    });
+    result.records.forEach((r) => have.add(r));
+    return { ...result, requests: lead.mock.calls.length + all.mock.calls.length };
+  };
+
+  it("isn't put off by others loaded on their own", async () => {
+    const have = new Set([...range(0, 300), ...range(10_000, 10_200)]);
+    const { records, requests } = await click(10_000, 11_000, have);
+    expect(records).toEqual(range(300, 600));
+    expect(requests).toBe(1);
+  });
+
+  it("gives a whole page to a species with few leading records", async () => {
+    const { records, requests } = await click(122, 3500, new Set(range(0, 300)), true);
+    expect(records).toEqual(range(300, 600));
+    expect(requests).toBe(1);
+  });
+
+  it("finishes the leading records before any other, though an area's came from all along the list", async () => {
+    // 1,000 leading: the newest 300, then 300 of a region's, spread over the rest.
+    const have = new Set([...range(0, 300), ...range(300, 1000).filter((r) => r % 7 < 3)]);
+    while ([...have].filter((r) => r < 1000).length < 1000) {
+      const { records } = await click(1000, 6000, have);
+      expect(records).toHaveLength(300);
+      const missing = range(0, 1000).some((r) => !have.has(r));
+      if (missing) expect(records.every((r) => r < 1000)).toBe(true);
+    }
+    expect(have.size).toBeLessThanOrEqual(1200);
+  });
+
+  it("fills the page when only a few leading records are left", async () => {
+    // After a small pan: 2 leading ones to come, and 300 of the others loaded.
+    const { records, leadComplete, complete } = await click(12, 3012, new Set([...range(0, 10), ...range(12, 312)]));
+    expect(records).toHaveLength(300);
+    expect(records.slice(0, 2)).toEqual([10, 11]);
+    expect(new Set(records).size).toBe(300);
+    expect([leadComplete, complete]).toEqual([true, false]);
+  });
+
+  it("says when everything is loaded", async () => {
+    const have = new Set(range(0, 40));
+    expect(await click(50, 80, have)).toMatchObject({ complete: true, total: 80 });
+    expect(have.size).toBe(80);
   });
 });
