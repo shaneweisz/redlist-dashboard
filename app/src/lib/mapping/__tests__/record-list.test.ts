@@ -17,7 +17,7 @@ import {
   withUnfoldedDuplicates,
   type SortableColumn,
 } from "../record-list-rows";
-import { catalogOf, elevationOf, flagsOf, localityOf, recordDateText } from "../record-list-values";
+import { catalogOf, elevationOf, elevationSourceText, flagsOf, localityOf, recordDateText, transcribedElevationSortValue } from "../record-list-values";
 
 type Props = OccurrenceFeature["properties"];
 const record = (gbifID: number, properties: Partial<Props> = {}): OccurrenceFeature => ({
@@ -28,7 +28,7 @@ const record = (gbifID: number, properties: Partial<Props> = {}): OccurrenceFeat
 const ids = (rows: OccurrenceFeature[]) => rows.map((f) => f.properties.gbifID);
 
 const COLUMNS: SortableColumn[] = [
-  { key: "date", value: (p) => recordDateText(p) },
+  { key: "date", value: (p) => recordDateText(p) || null },
   { key: "elevation", value: (p) => elevationOf(p) },
   { key: "country", value: (p) => p.country ?? null },
 ];
@@ -128,13 +128,6 @@ describe("sorting", () => {
     expect(ids(sortRecords(rows, COLUMNS, "country", false))).toEqual([1, 2, 4, 3]);
   });
 
-  // An undated record's date is the empty string, not a blank, so it is not
-  // held to the end: it sorts as the earliest date.
-  it("sorts an undated record as the earliest date", () => {
-    expect(ids(sortRecords(rows, COLUMNS, "date", false))).toEqual([3, 1, 2, 4]);
-    expect(ids(sortRecords(rows, COLUMNS, "date", true))).toEqual([4, 2, 1, 3]);
-  });
-
   it("keeps the order of records that tie", () => {
     const tied = [record(7, { country: "Peru" }), record(5, { country: "Peru" }), record(6, { country: "Peru" })];
     expect(ids(sortRecords(tied, COLUMNS, "country", true))).toEqual([7, 5, 6]);
@@ -205,14 +198,33 @@ describe("cell values", () => {
     expect(localityOf(record(1).properties)).toBe("");
   });
 
-  it("reads elevation, then depth as a negative, then the transcribed text", () => {
+  it("sorts by elevation, then depth as a negative, then the transcribed text's first number", () => {
     expect(elevationOf(record(1, { elevation: 0, depth: 5 }).properties)).toBe(0);
     expect(elevationOf(record(1, { depth: 12 }).properties)).toBe(-12);
-    expect(elevationOf(record(1, { verbatimElevation: "2200 m" }).properties)).toBe(2200);
-    // As it behaves today: the full stop of "ca." is kept as a decimal point.
-    expect(elevationOf(record(1, { verbatimElevation: "ca. 2200 m" }).properties)).toBe(0.22);
+    expect(elevationOf(record(1, { verbatimElevation: "ca. 2200 m" }).properties)).toBe(2200);
     expect(elevationOf(record(1, { verbatimElevation: "unknown" }).properties)).toBeNull();
     expect(elevationOf(record(1).properties)).toBeNull();
+  });
+
+  it("orders a transcribed elevation by its first number", () => {
+    const cases: [string, number | null][] = [
+      ["1900", 1900],
+      ["ca. 2200 m", 2200],
+      ["1900-2000 m", 1900],
+      ["1500 \u00b1 50 m", 1500],
+      ["alt. 432.5 m", 432.5],
+      ["5000 ft", 5000],
+      ["sea level", null],
+      ["", null],
+    ];
+    for (const [text, n] of cases) expect([text, transcribedElevationSortValue(text)]).toEqual([text, n]);
+  });
+
+  it("names the transcribed text only when the number comes from it", () => {
+    expect(elevationSourceText(record(1, { verbatimElevation: "ca. 2200 m" }).properties)).toBe("ca. 2200 m");
+    expect(elevationSourceText(record(1, { elevation: 2200, verbatimElevation: "ca. 2200 m" }).properties)).toBeNull();
+    expect(elevationSourceText(record(1, { depth: 3, verbatimElevation: "x" }).properties)).toBeNull();
+    expect(elevationSourceText(record(1).properties)).toBeNull();
   });
 
   it("joins the catalogue codes that exist", () => {

@@ -6,7 +6,7 @@ import { formatBasis } from "@/lib/mapping/record-filter";
 import { duplicateOf } from "@/lib/mapping/georeferences";
 import { chartControlClass } from "@/components/redlist/chart-controls";
 import type { OccurrenceFeature } from "@/lib/mapping/occurrence-types";
-import { catalogOf, elevationOf, EXTRA_COLUMNS, flagsOf, localityOf } from "@/lib/mapping/record-list-values";
+import { catalogOf, elevationOf, elevationSourceText, EXTRA_COLUMNS, flagsOf, localityOf } from "@/lib/mapping/record-list-values";
 
 
 /**
@@ -290,12 +290,18 @@ export function buildRecordColumns(ctx: RecordColumnsContext): ColumnDef[] {
     {
       key: "elevation",
       label: "Elevation",
-      title: "elevation in metres — a negative value is a recorded depth",
+      title: "elevation in metres — a negative value is a recorded depth. Where GBIF has only the label's wording, that is shown as written.",
       className: "whitespace-nowrap tabular-nums",
       align: "right",
       value: (p) => elevationOf(p),
       render: (p) => {
         const e = elevationOf(p);
+        // Herbarium sheets often carry only the transcribed string ("1900",
+        // "ca. 2200 m", "5000 ft"). It is shown as written: elevation is one of
+        // the strongest constraints when georeferencing a historical locality
+        // by hand, and reading a number out of it would be a guess at its unit.
+        const transcribed = elevationSourceText(p);
+        if (transcribed) return transcribed;
         return e == null ? null : `${e} m`;
       },
     },

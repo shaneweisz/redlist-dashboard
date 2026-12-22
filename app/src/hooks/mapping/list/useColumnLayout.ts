@@ -5,6 +5,9 @@ import type { ColumnDef } from "@/components/mapping/list/types";
 import { clearColumnPrefs, loadColumnPrefs, saveColumnPrefs, type ColumnPrefs } from "@/lib/mapping/record-list-prefs";
 import { PINNED_COLUMNS, DEFAULT_VISIBLE_COLUMNS, clampColumnWidth, layoutWithColumnMoved, layoutWithVisible, orderColumns } from "@/lib/mapping/record-list-layout";
 
+/** The same object every render, so a row is not redrawn for widths that haven't changed. */
+const NO_WIDTHS: Record<string, number> = {};
+
 /**
  * Which columns are drawn, in what order and how wide: the reader's saved
  * layout applied to the catalogue of columns, and the gestures that change it
@@ -57,7 +60,7 @@ export function useColumnLayout({
     [orderedColumns, visibleKeys]
   );
 
-  const columnWidths = columnPrefs?.widths ?? {};
+  const columnWidths = columnPrefs?.widths ?? NO_WIDTHS;
 
   // Dragging the right edge of a header resizes that column. Tracked in a ref
   // rather than state: this fires on every mousemove, and a re-render per pixel

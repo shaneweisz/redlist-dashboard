@@ -11,12 +11,14 @@ import type { OccurrenceFeature } from "@/lib/mapping/occurrence-types";
  */
 export function useListRows({
   excludedIds,
+  variant,
   exclusions,
   sorted,
   duplicates,
   unfolded,
 }: {
   excludedIds: OccurrenceListTableProps["excludedIds"];
+  variant: OccurrenceListTableProps["variant"];
   exclusions: OccurrenceListTableProps["exclusions"];
   sorted: RecordSortState["sorted"];
   duplicates: OccurrenceListTableProps["duplicates"];
@@ -35,8 +37,10 @@ export function useListRows({
   const excludedCount = useMemo(() => sorted.filter(isExcluded).length, [sorted, isExcluded]);
 
   const rows = useMemo(
-    () => (showExcluded ? sorted : sorted.filter((f) => !isExcluded(f))),
-    [sorted, showExcluded, isExcluded]
+    // Only on the list of records: the excluded list is nothing but excluded
+    // records and has no toggle, so hiding them there would empty it for good.
+    () => (showExcluded || variant !== "records" ? sorted : sorted.filter((f) => !isExcluded(f))),
+    [sorted, showExcluded, isExcluded, variant]
   );
 
   /** The rows as drawn: each one, with its duplicates beneath it where they are unfolded. */

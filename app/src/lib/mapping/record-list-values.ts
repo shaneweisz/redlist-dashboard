@@ -92,17 +92,29 @@ export function localityOf(p: OccurrenceFeature["properties"]): string {
   return p.locality || p.verbatimLocality || "";
 }
 
-/** Elevation, or depth shown as a negative when only depth is recorded. */
+/**
+ * Where a transcribed elevation ("ca. 2200 m", "1900-2000 m") falls when the
+ * column is sorted: its first number, or null without one. Only for ordering.
+ * The cell shows the label's own words, so nothing here is read as a value.
+ */
+export function transcribedElevationSortValue(text: string): number | null {
+  const first = /\d+(?:\.\d+)?/.exec(text);
+  return first ? parseFloat(first[0]) : null;
+}
+
+/** The elevation as the label has it, when GBIF gives no elevation or depth of its own. */
+export function elevationSourceText(p: OccurrenceFeature["properties"]): string | null {
+  return p.elevation == null && p.depth == null && p.verbatimElevation ? p.verbatimElevation : null;
+}
+
+/**
+ * The number the Elevation column sorts by: elevation, or depth as a negative
+ * when only depth is recorded, or the first number of the transcribed text.
+ */
 export function elevationOf(p: OccurrenceFeature["properties"]): number | null {
   if (p.elevation != null) return p.elevation;
   if (p.depth != null) return -p.depth;
-  // Herbarium sheets often only have the transcribed string ("1900", "ca. 2200 m"),
-  // which is worth showing: elevation is one of the strongest constraints when
-  // georeferencing a historical locality by hand.
-  if (p.verbatimElevation) {
-    const n = parseFloat(p.verbatimElevation.replace(/[^0-9.\-]/g, ""));
-    if (!Number.isNaN(n)) return n;
-  }
+  if (p.verbatimElevation) return transcribedElevationSortValue(p.verbatimElevation);
   return null;
 }
 

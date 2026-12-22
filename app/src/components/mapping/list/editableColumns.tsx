@@ -24,7 +24,8 @@ export function dateColumn(ctx: RecordColumnsContext, cell: CellHelpers): Column
     className: "whitespace-nowrap",
     // Sorted by the date being shown, so a record you've dated sorts where
     // you put it rather than at the end with the undated ones.
-    value: (p) => dates?.[p.gbifID]?.eventDate ?? recordDateText(p) ?? null,
+    // Null when there is no date at all, so an undated record sorts last like any other blank.
+    value: (p) => dates?.[p.gbifID]?.eventDate || recordDateText(p) || null,
     render: (p, f) => {
       const mine = dates?.[p.gbifID];
       const published = recordDateText(p);
