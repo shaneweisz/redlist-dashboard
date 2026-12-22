@@ -1,12 +1,13 @@
 "use client";
 
+import NoMapNotice from "./NoMapNotice";
+import MapViewControls from "./MapViewControls";
+import LoadedCountsRow from "./LoadedCountsRow";
 import type { ViewerDialogsState } from "@/hooks/mapping/useViewerDialogs";
 import type { MapRef, MapLayerMouseEvent, MapTouchEvent } from "react-map-gl/maplibre";
 import { BASEMAP_STYLES } from "@/lib/mapping/basemaps";
 import { type OccurrenceFeature } from "@/lib/mapping/occurrence-types";
 import { MapGL, MapLayerSlots, ScaleControl } from "../map-gl";
-import { BasemapPicker, LocateButton, LocateNotice } from "../MapCornerControls";
-import { beginRadiusDrag } from "@/lib/mapping/radius-drag";
 import MapOverlayLegend from "../overlays/MapOverlayLegend";
 import { allRecordsSourceId } from "../AllRecordsLayer";
 import { shownArea } from "@/lib/mapping/map-area";
@@ -161,27 +162,22 @@ export default function MapPanel({
     basemap,
     setViewArea,
     splitDate,
-    setBasemap,
-    basemapOpen,
-    setBasemapOpen,
   } = view;
   const {
     bbox,
     recordSetTotals,
     loadingOccurrences,
-    totalOccurrences,
     occurrencesError,
     retryOccurrences,
   } = data;
-  const { isFullSample, georeferencedTotal, georeferencedLoadedCount, allRecordsTiles, viewLoaded } = loaded;
+  const { isFullSample, allRecordsTiles } = loaded;
   const {
-    georeferencedFilteredCount,
     contextShown,
     contextGeoJson,
     visibleGeoreferences,
     georeferenceCirclesGeoJson,
   } = drawn;
-  const { showAllRecords, setAllRecordsFailed } = toggles;
+  const { setAllRecordsFailed } = toggles;
   const {
     handleMapClick,
     handleMapContextMenu,
@@ -190,9 +186,10 @@ export default function MapPanel({
     cancelLongPress,
     handleMapMouseMove,
     handleMapMouseLeave,
-    panning,
-    hoveringPoint,
-    setPanning,
+    cursor,
+    handleMapMouseDown,
+    startPanning,
+    stopPanning,
     openPointFileRow,
   } = pointer;
   const {
@@ -206,17 +203,12 @@ export default function MapPanel({
     copiedPoint,
   } = tools;
   const {
-    draggingRadius,
-    hoveringRing,
-    draggingRadiusRef,
-    setDraggingRadius,
     nearbyShown,
     nearbyShownGroup,
     nearbyShownIndex,
     setNearbyShownIndex,
     setNearbyShownGroup,
   } = nearbyOnMap;
-  const { nearbyActive, setNearbyRadius } = nearby;
   const {
     myLocation,
     previewPlace,
@@ -228,8 +220,6 @@ export default function MapPanel({
     addPin,
     goToPlace,
     setPreviewPlace,
-    locator,
-    findMe,
   } = places;
   const {
     handleMarkerHover,
@@ -271,94 +261,21 @@ export default function MapPanel({
       };
 
   if (mapHidden) {
-    const unmapped = recordSetTotals?.missing ?? 0;
-    return (
-      <div data-no-map className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800/60 px-3 py-2.5 text-xs text-zinc-600 dark:text-zinc-300">
-        <svg className="h-4 w-4 shrink-0 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8} aria-hidden>
-          <path strokeLinecap="round" strokeLinejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
-          <path strokeLinecap="round" d="M4 4l16 16" />
-        </svg>
-        <p className="min-w-0 flex-1 basis-64">
-          {unmapped > 0 ? (
-            <><strong className="font-semibold text-zinc-800 dark:text-zinc-100">No map: {unmapped === 1 ? "the one GBIF record has" : <>none of the {unmapped.toLocaleString()} GBIF records has</>} coordinates.</strong>{" "}
-              {unmapped === 1 ? "It is" : "They are"} in the list below, with the locality each was given.</>
-          ) : (
-            <strong className="font-semibold text-zinc-800 dark:text-zinc-100">No map: GBIF has no records of this species.</strong>
-          )}
-        </p>
-        <button type="button" onClick={() => setMapWanted(true)} className="shrink-0 underline decoration-dotted hover:decoration-solid text-zinc-500 dark:text-zinc-400">
-          Show the map anyway
-        </button>
-      </div>
-    );
+    return <NoMapNotice unmapped={recordSetTotals?.missing ?? 0} onShowMap={() => setMapWanted(true)} />;
   }
 
   return (
     <div className={`occurrence-map flex-1 flex flex-col rounded-lg overflow-hidden border border-zinc-200 dark:border-zinc-700 relative isolate z-0${fullscreen ? " min-h-0" : ""}`}>
-      {/* What is loaded, in a thin row above the map rather than a badge
-          on top of it. It is a fact about the record set, not about any
-          place on the map — and as an overlay it covered whatever tiles it
-          landed on, in the same corner as the controls that do act on the
-          map.
-
-          The records the map can draw, and only those. The ones GBIF has no
-          coordinates for are in the list either way, and a second count and
-          a second link for a set this row's own number says nothing about
-          made the line read as two facts about two things. */}
-      {!loadingOccurrences && !splitView && totalOccurrences != null &&
-        (countsOpen ? (
-        <div className="shrink-0 flex items-center gap-x-3 px-2 py-1 border-b border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800/60 text-[11px]">
-          <div className="min-w-0 text-emerald-700 dark:text-emerald-400">
-            {isFullSample ? (
-              <>All <strong>{(georeferencedTotal ?? 0).toLocaleString()}</strong> GBIF records with coordinates loaded.</>
-            ) : (
-              <span title="GBIF's records with coordinates: human observations first, then the rest, newest first.">
-                Loaded <strong>{georeferencedLoadedCount.toLocaleString()}</strong> of <strong>{(georeferencedTotal ?? 0).toLocaleString()}</strong> mapped GBIF records.
-              </span>
-            )}
-            {/* With the flagged records hidden by default this is often the
-                only line saying that what the map draws is smaller than what
-                was loaded. */}
-            {georeferencedFilteredCount < georeferencedLoadedCount && (
-              <> Showing <strong>{georeferencedFilteredCount.toLocaleString()}</strong> after filters{showAllRecords && allRecordsTiles ? "; the cyan dots follow only the record type and date filters" : ""}.</>
-            )}
-            {/* Said here because the legend starts rolled up where there are
-                several names, and these outnumber the sample's dots. What
-                a dot is, and that flagged records are left out, is in the
-                legend row's tooltip. */}
-            {showAllRecords && allRecordsTiles && (
-              <> <span className="text-cyan-700 dark:text-cyan-400">Cyan dots show where the rest are.</span></>
-            )}
-            {/* The cyan dots can't be clicked, so what to do about one is said here. */}
-            {!isFullSample && <> {loadInView}{showAllRecords && allRecordsTiles && !viewLoaded && " to open them."}</>}
-          </div>
-          {/* Rolled away once it has been read. How much of a species is
-              loaded is a line you read at the start and then keep looking
-              past, and on a short map it was a line of the map. The chevron
-              it leaves behind brings it back. */}
-          <button
-            onClick={() => setCountsOpen(false)}
-            title="Hide what's loaded"
-            aria-label="Hide what's loaded"
-            className="ml-auto shrink-0 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300"
-          >
-            <svg className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M19 15l-7-7-7 7" />
-            </svg>
-          </button>
-        </div>
-        ) : (
-          <button
-            onClick={() => setCountsOpen(true)}
-            title="Show what's loaded"
-            aria-label="Show what's loaded"
-            className="shrink-0 flex w-full items-center px-2 py-0.5 border-b border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800/60 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300"
-          >
-            <svg className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M5 9l7 7 7-7" />
-            </svg>
-          </button>
-        ))}
+      <LoadedCountsRow
+        countsOpen={countsOpen}
+        loadInView={loadInView}
+        setCountsOpen={setCountsOpen}
+        view={view}
+        data={data}
+        loaded={loaded}
+        drawn={drawn}
+        toggles={toggles}
+      />
       <div className={`${
         fullscreen
           ? "flex-1 min-h-[240px]"
@@ -422,48 +339,12 @@ export default function MapPanel({
               registerShapeImages(e.target);
               if (panelId === "main" || panelId === "before" || !splitView) handleMapLoad();
             }}
-            // The ordinary arrow at rest, four-way arrows while panning and
-            // a crosshair while measuring — the map cursor everyone already
-            // knows from Google Maps. The hand it replaces claimed the map
-            // was one big button.
-            cursor={
-              measure
-                ? "crosshair"
-                : draggingRadius || hoveringRing
-                  ? "ew-resize"
-                  : panning
-                    ? "move"
-                    : hoveringPoint
-                      ? "pointer"
-                      : "default"
-            }
-            onMouseDown={(e: MapLayerMouseEvent) => {
-              // Whether the ring is under the pointer comes from the hover,
-              // not from this event: MapLibre hit-tests move and click but
-              // hands mousedown no features at all.
-              if (!nearbyActive || !hoveringRing) return;
-              // The map would otherwise pan under the drag, which is the one
-              // gesture this takes over from it.
-              e.preventDefault();
-              const map = mapRef.current?.getMap();
-              if (!map) return;
-              const search = nearbyActive;
-              draggingRadiusRef.current = search.id;
-              setDraggingRadius(search.id);
-              beginRadiusDrag(
-                map,
-                search,
-                (km) => setNearbyRadius(search.id, km),
-                () => {
-                  draggingRadiusRef.current = null;
-                  setDraggingRadius(null);
-                }
-              );
-            }}
+            cursor={cursor}
+            onMouseDown={handleMapMouseDown}
             // Split view's maps lag this event by a frame; an effect reads them.
             onMoveEnd={splitView ? undefined : (e) => setViewArea(shownArea(e.target))}
-            onDragStart={() => setPanning(true)}
-            onDragEnd={() => setPanning(false)}
+            onDragStart={startPanning}
+            onDragEnd={stopPanning}
           >
             <ScaleControl position="bottom-right" />
             {/* Inside the map, because it positions itself against a shape
@@ -646,46 +527,13 @@ export default function MapPanel({
             />
           )}
         </div>
-        {/* Top-right stack: the basemap choice, then the control that goes
-            to where the reader is. Both act on the map, so they sit on it —
-            unlike the record counts, which describe the data and have their
-            own row above it. */}
-        <div
-          data-map-corner="top-right"
-          className="absolute top-2 right-2 z-[1000] flex flex-col items-end gap-1.5 max-w-[85%]"
-        >
-          {/* The basemap, on the map it paints. */}
-          {!loadingOccurrences && mounted && (
-            <BasemapPicker basemap={basemap} onChange={setBasemap} open={basemapOpen} onOpenChange={setBasemapOpen} />
-          )}
-          {/* Back to the whole species, the way a map app's own button puts
-              you back. Fitting to the records is where the page started and
-              what every other view here is a departure from; getting back to
-              it was a reload. */}
-          {mounted && !splitView && bbox && (
-            <button
-              onClick={() => fitMapToBbox(bbox)}
-              title="Back to all this species' records"
-              aria-label="Back to all this species' records"
-              className="p-1.5 rounded-lg bg-white dark:bg-zinc-800 shadow-md border border-zinc-200 dark:border-zinc-700 text-zinc-500 dark:text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200"
-            >
-              {/* The four corners of a frame drawing in on a point: "fit
-                  this", which is what the button does. */}
-              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M4 9V5a1 1 0 011-1h4M15 4h4a1 1 0 011 1v4M20 15v4a1 1 0 01-1 1h-4M9 20H5a1 1 0 01-1-1v-4" />
-                <circle cx="12" cy="12" r="2.5" />
-              </svg>
-            </button>
-          )}
-          {/* Under the basemap button, in the stack of things that act on the
-              map rather than describe it. */}
-          {mounted && !splitView && <LocateButton locating={locator.state} onClick={findMe} />}
-          {mounted && !splitView && locator.message && (
-            <div className="w-72 max-w-full">
-              <LocateNotice message={locator.message} onRetry={findMe} onDismiss={locator.dismiss} />
-            </div>
-          )}
-        </div>
+        <MapViewControls
+          mounted={mounted}
+          fitMapToBbox={fitMapToBbox}
+          view={view}
+          data={data}
+          places={places}
+        />
       </div>
     </div>
   );

@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useRef, useCallback, useEffect } from "react";
-import type { MapLayerMouseEvent, MapTouchEvent } from "react-map-gl/maplibre";
+import type { MapLayerMouseEvent, MapRef, MapTouchEvent } from "react-map-gl/maplibre";
+import { beginRadiusDrag } from "@/lib/mapping/radius-drag";
 import { groupNearbyFeatures } from "@/lib/mapping/nearby-species";
 import { type OccurrenceFeature } from "@/lib/mapping/occurrence-types";
 import { type PointFileComparison } from "@/lib/mapping/iucn-point-file";
@@ -27,6 +28,7 @@ export function useMapPointer({
   nearby,
   nearbyOnMap,
   overlays,
+  mapRef,
 }: {
   pointFileComparisonRef: RefObject<PointFileComparison | null>;
   occurrencesByGbifIdRef: RefObject<Map<number, OccurrenceFeature>>;
@@ -36,6 +38,7 @@ export function useMapPointer({
   nearby: NearbySearchesState;
   nearbyOnMap: NearbyOnMapState;
   overlays: MapOverlays;
+  mapRef: RefObject<MapRef | null>;
 }) {
   // Touch-only device detection (no hover tooltips on touch-only devices)
   // Check for coarse pointer (phone/tablet) rather than maxTouchPoints which is true on Mac trackpads
@@ -46,11 +49,13 @@ export function useMapPointer({
 
   const { popupPinned, hoveredFeature, pointFileHover, popupHeld, hoverRecord, openRecord, openPointFilePoint, clearHoverSoon, closePopup } = hover;
   const { measure, setMeasure, setPointQuery, openPointQuery } = tools;
-  const { nearbyPoints } = nearby;
+  const { nearbyPoints, nearbyActive, setNearbyRadius } = nearby;
   const {
     setNearbyShownGroup,
     setNearbyShownIndex,
     draggingRadius,
+    setDraggingRadius,
+    hoveringRing,
     setHoveringRing,
     draggingRadiusRef,
   } = nearbyOnMap;
@@ -303,10 +308,57 @@ export function useMapPointer({
     clearHoverSoon();
   }, [draggingRadiusRef, setHoveringRing, popupHeld, clearHoverSoon]);
 
+  const startPanning = useCallback(() => setPanning(true), []);
+  const stopPanning = useCallback(() => setPanning(false), []);
+
+  /**
+   * The ordinary arrow at rest, four-way arrows while panning and a crosshair
+   * while measuring: the map cursor everyone already knows from Google Maps.
+   * The hand it replaces claimed the map was one big button.
+   */
+  const cursor = measure
+    ? "crosshair"
+    : draggingRadius || hoveringRing
+      ? "ew-resize"
+      : panning
+        ? "move"
+        : hoveringPoint
+          ? "pointer"
+          : "default";
+
+  /** A press on a nearby search's ring starts dragging its radius. */
+  const handleMapMouseDown = useCallback(
+    (e: MapLayerMouseEvent) => {
+      // Whether the ring is under the pointer comes from the hover, not from
+      // this event: MapLibre hit-tests move and click but hands mousedown no
+      // features at all.
+      if (!nearbyActive || !hoveringRing) return;
+      // The map would otherwise pan under the drag, which is the one gesture
+      // this takes over from it.
+      e.preventDefault();
+      const map = mapRef.current?.getMap();
+      if (!map) return;
+      const search = nearbyActive;
+      draggingRadiusRef.current = search.id;
+      setDraggingRadius(search.id);
+      beginRadiusDrag(
+        map,
+        search,
+        (km) => setNearbyRadius(search.id, km),
+        () => {
+          draggingRadiusRef.current = null;
+          setDraggingRadius(null);
+        }
+      );
+    },
+    [nearbyActive, hoveringRing, mapRef, draggingRadiusRef, setDraggingRadius, setNearbyRadius]
+  );
+
   return {
-    panning,
-    setPanning,
-    hoveringPoint,
+    cursor,
+    startPanning,
+    stopPanning,
+    handleMapMouseDown,
     openPointFileRow,
     handleMapClick,
     handleMapContextMenu,
