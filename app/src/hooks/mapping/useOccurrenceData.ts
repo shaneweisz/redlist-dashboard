@@ -10,6 +10,7 @@ import {
 } from "@/lib/mapping/occurrence-types";
 import { nextLeadingFirst, nextRecords } from "@/lib/mapping/next-records";
 import { hasPosition } from "@/lib/mapping/occurrence-style";
+import { geohashArea } from "@/lib/mapping/geohash";
 import { areaWithin, inArea, WHOLE_WORLD, type MapArea } from "@/lib/mapping/map-area";
 import { classifyOccurrence, GBIF_BASIS_OF_RECORD, isMapped, type RecordTypeKey } from "@/lib/mapping/record-filter";
 
@@ -342,6 +343,32 @@ export function useOccurrenceData(
     }
   }, [occurrences, speciesKey, countryCode, appendOccurrences]);
 
+  /**
+   * Load the next records of one of the faint dots, under the filters it is
+   * counted under. Gives what it loaded, or null if it couldn't.
+   */
+  const loadCell = useCallback(async (geohash: string, loaded: number, filters: { basisOfRecord?: string; eventDate?: string }) => {
+    setLoadingArea(true);
+    try {
+      const { records } = await nextRecords<OccurrenceFeature>({
+        loaded,
+        pageSize: SAMPLE_SIZE,
+        idOf,
+        have: new Set(occurrences.map(idOf)),
+        fetchPage: async (offset) => {
+          const data = await fetchOccurrences({ speciesKey, area: geohashArea(geohash), limit: SAMPLE_SIZE, offset, country: countryCode, ...filters });
+          return { records: data.features ?? [], total: data.metadata?.total ?? 0 };
+        },
+      });
+      return appendOccurrences(speciesKey, records) ? records : null;
+    } catch (err) {
+      console.error(err);
+      return null;
+    } finally {
+      setLoadingArea(false);
+    }
+  }, [occurrences, speciesKey, countryCode, appendOccurrences]);
+
   return {
     occurrences,
     loadingOccurrences,
@@ -357,6 +384,7 @@ export function useOccurrenceData(
     contextOccurrences,
     contextTotal,
     loadMoreInArea,
+    loadCell,
     loadingArea,
     loadedArea,
     loadMoreForCategory,

@@ -30,6 +30,18 @@ export const GBIF_TILE_LAYER = "occurrence";
  */
 export const GROUPING_ZOOMS = [0, 1, 4, 7, 10, 13] as const;
 
+/** How many geohash characters name a group's box, at each of those. */
+export const GEOHASH_LENGTH: Record<number, number> = { 0: 2, 1: 3, 4: 4, 7: 5, 10: 6, 13: 7 };
+
+/** One of GBIF's groups of records, as its tiles give it. */
+export interface RecordCell {
+  geohash: string;
+  total: number;
+  /** The middle of its records, where the dot is. */
+  lng: number;
+  lat: number;
+}
+
 /** How far past a grouping's zoom it takes over, so that on the way out its dots are still there to fade. */
 const TAKEOVER = 0.4;
 
@@ -37,6 +49,10 @@ const TAKEOVER = 0.4;
 export function groupingZoom(zoom: number): number {
   return GROUPING_ZOOMS.findLast((z) => zoom >= z + TAKEOVER) ?? 0;
 }
+
+/** The dates as GBIF's eventDate range, or null for every date. */
+export const eventDateRange = (dates?: { from: string | null; to: string | null }) =>
+  dates?.from || dates?.to ? `${dates.from ?? "*"},${dates.to ?? "*"}` : null;
 
 /** The tile URL template for these taxa, record types and dates, or null where there is nothing to ask for. */
 export function gbifRecordTiles(
@@ -56,6 +72,7 @@ export function gbifRecordTiles(
   for (const key of taxonKeys) params.append("taxonKey", key);
   if (bases.length < BASIS_OF_RECORD.length) for (const b of bases) params.append("basisOfRecord", b);
   if (country) params.set("country", country.toUpperCase());
-  if (dates?.from || dates?.to) params.set("eventDate", `${dates.from ?? "*"},${dates.to ?? "*"}`);
+  const eventDate = eventDateRange(dates);
+  if (eventDate) params.set("eventDate", eventDate);
   return `https://api.gbif.org/v2/map/occurrence/adhoc/{z}/{x}/{y}.mvt?${params}`;
 }

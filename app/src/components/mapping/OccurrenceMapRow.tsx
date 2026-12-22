@@ -22,6 +22,7 @@ import {
 import {
   BASIS_OF_RECORD,
   formatBasis,
+  classifyOccurrence,
   isMapped,
   isOutsideNativeRange,
   isVascularPlantTaxonGroup,
@@ -105,8 +106,11 @@ import MapOverlayMenu from "./overlays/MapOverlayMenu";
 import MapOverlayLegend from "./overlays/MapOverlayLegend";
 import SourceCitation from "./overlays/SourceCitation";
 import { slotId } from "./overlays/layer-slots";
-import AllRecordsLayer, { ALL_RECORDS_COLOR, allRecordsSourceId } from "./AllRecordsLayer";
-import { gbifRecordTiles } from "@/lib/mapping/gbif-record-tiles";
+import AllRecordsLayer, { ALL_RECORDS_COLOR, allRecordsSourceId, recordCellAt } from "./AllRecordsLayer";
+import RecordCellCard, { type RecordCellState } from "./RecordCellCard";
+import { occurrenceDateKey } from "@/lib/mapping/occurrence-style";
+import { geohashOf } from "@/lib/mapping/geohash";
+import { eventDateRange, gbifRecordTiles, type RecordCell } from "@/lib/mapping/gbif-record-tiles";
 import { areaWithin, shownArea, type MapArea } from "@/lib/mapping/map-area";
 import {
   b1Threshold,
@@ -1132,6 +1136,7 @@ export default function OccurrenceMapRow({
     contextOccurrences,
     contextTotal,
     loadMoreInArea,
+    loadCell,
     loadingArea,
     loadedArea,
     loadMoreForCategory,
@@ -2090,6 +2095,16 @@ export default function OccurrenceMapRow({
     [cancelHoverClear, closeTooltip, pinTooltip, tooltipPinned, hoveredFeature, pointFileHover]
   );
 
+  /** The faint dot under the pointer (or tapped), with its card open. */
+  const [recordCell, setRecordCell] = useState<(RecordCell & { state: RecordCellState }) | null>(null);
+  const cellLoadingRef = useRef(false);
+  const showCell = useCallback((cell: RecordCell | null) => {
+    // The one being loaded keeps its card, whatever the pointer does.
+    if (cellLoadingRef.current) return;
+    setRecordCell((prev) => (prev?.geohash === cell?.geohash ? prev : cell && { ...cell, state: "ready" }));
+  }, []);
+  const loadCellRef = useRef<(cell: RecordCell) => void>(() => {});
+
   const handleMapClick = useCallback((e: MapLayerMouseEvent, panelId: string) => {
     // A marker's own click is not the map's. MapLibre listens on the whole map
     // container, so a click on an imported point's diamond — or on anything
@@ -2152,6 +2167,13 @@ export default function OccurrenceMapRow({
         return;
       }
     }
+    // Then the records not loaded yet, with some room around the small dots.
+    const cell = recordCellAt(e.target, panelId, e.point, isTouchDevice ? 16 : 6);
+    showCell(cell);
+    if (cell) {
+      if (!isTouchDevice) loadCellRef.current(cell);
+      return;
+    }
     setPointQuery(null);
     // Everything else a left click on bare ground asks is what the overlays
     // say about the spot — the protected areas covering it, its habitat class,
@@ -2170,6 +2192,8 @@ export default function OccurrenceMapRow({
     tooltipPinned,
     hoveredFeature,
     nearbyPoints,
+    isTouchDevice,
+    showCell,
   ]);
 
   /**
@@ -2412,7 +2436,10 @@ export default function OccurrenceMapRow({
     );
     // Set from the same hit test that drives the tooltip, so the cursor and
     // the panel can never disagree about whether there's a record here.
-    setHoveringPoint(!!features && features.length > 0);
+    const overRecord = !!features && features.length > 0;
+    const cell = overRecord || measure ? null : recordCellAt(e.target, panelId, e.point, 4);
+    setHoveringPoint(overRecord || cell != null);
+    showCell(cell);
     // A pinned panel is one you asked for. Hovering doesn't take it away and
     // doesn't swap it for the next record the pointer crosses — it goes when
     // you close it, or when you click somewhere else, which pins whatever you
@@ -2468,10 +2495,13 @@ export default function OccurrenceMapRow({
     clearHoverSoon,
     cancelHoverClear,
     draggingRadius,
+    measure,
+    showCell,
   ]);
 
   const handleMapMouseLeave = useCallback(() => {
     setHoveringPoint(false);
+    if (!isTouchDevice) showCell(null);
     // Not the ring's drag: that one is on the window and ends on pointerup,
     // wherever the pointer happens to be. Ending it here meant a drag past the
     // map's edge — the ordinary way to ask for a wider circle — let go of the
@@ -2479,7 +2509,7 @@ export default function OccurrenceMapRow({
     if (!draggingRadiusRef.current) setHoveringRing(false);
     if (tooltipHeld) return;
     clearHoverSoon();
-  }, [tooltipHeld, clearHoverSoon]);
+  }, [tooltipHeld, clearHoverSoon, isTouchDevice, showCell]);
 
   // Dragging the divider between map and list. Pointer capture keeps the drag
   // alive when the pointer outruns the handle, which it will — the handle is
@@ -2891,10 +2921,9 @@ export default function OccurrenceMapRow({
                   a dot is, and that flagged records are left out, is in the
                   legend row's tooltip. */}
               {showAllRecords && allRecordsTiles && (
-                <> <span className="text-cyan-700 dark:text-cyan-400">Faint dots: more records.</span></>
+                <> <span className="text-cyan-700 dark:text-cyan-400">Faint dots: not loaded yet. {isTouchDevice ? "Tap" : "Click"} one to load it.</span></>
               )}
-              {/* The faint dots can't be clicked, so what to do about one is said here. */}
-              {!isFullSample && <> {loadInView}{showAllRecords && allRecordsTiles && !viewLoaded && " to open them."}</>}
+              {!isFullSample && <> {loadInView}</>}
             </div>
             {/* Rolled away once it has been read. How much of a species is
                 loaded is a line you read at the start and then keep looking
@@ -3126,7 +3155,19 @@ export default function OccurrenceMapRow({
                   />
                 </Source>
               )}
-              <AllRecordsLayer panelId={panelId} tiles={showAllRecords ? allRecordsTiles : null} onImagery={onImagery} />
+              <AllRecordsLayer panelId={panelId} tiles={showAllRecords ? allRecordsTiles : null} onImagery={onImagery} loaded={loadedForTiles} />
+              {recordCell && showAllRecords && allRecordsTiles && recordCell.total > loadedInCell(recordCell) && (
+                <RecordCellCard
+                  panelId={panelId}
+                  cell={recordCell}
+                  loaded={loadedInCell(recordCell)}
+                  pageSize={SAMPLE_SIZE}
+                  state={recordCell.state}
+                  touch={isTouchDevice}
+                  onImagery={onImagery}
+                  onLoad={() => loadCellRef.current(recordCell)}
+                />
+              )}
               {/* Occurrence circles (GeoJSON source + circle layer) */}
               {showGbif && (
                 <Source id={`occurrences-${panelId}`} type="geojson" data={styledGeoJson}>
@@ -4116,6 +4157,41 @@ export default function OccurrenceMapRow({
 
   const unflaggedLoadedCount = useMemo(() => occurrences.filter(isMapped).length, [occurrences]);
   const allUnflaggedLoaded = isFullSample || (recordSetTotals != null && unflaggedLoadedCount >= recordSetTotals.mapped);
+
+  /** Where the loaded records are that the faint dots count too: under the same record types and dates, and none GBIF flags. */
+  const loadedForTiles = useMemo(
+    () => occurrences.filter((o) => {
+      if (!isMapped(o) || !hasPosition(o) || !checkedTypes[classifyOccurrence(o)]) return false;
+      if (tileDates.from == null && tileDates.to == null) return true;
+      const date = occurrenceDateKey(o);
+      return !!date && (tileDates.from == null || date >= tileDates.from) && (tileDates.to == null || date <= tileDates.to);
+    }).map((o) => [o.geometry!.coordinates[0], o.geometry!.coordinates[1]] as const),
+    [occurrences, checkedTypes, tileDates]
+  );
+  const loadedInCell = (cell: RecordCell) =>
+    loadedForTiles.filter(([lng, lat]) => geohashOf(lng, lat, cell.geohash.length) === cell.geohash).length;
+  useEffect(() => {
+    loadCellRef.current = async (cell) => {
+      if (loadingArea || cellLoadingRef.current) return;
+      cellLoadingRef.current = true;
+      setRecordCell({ ...cell, state: "loading" });
+      const types = BASIS_OF_RECORD.filter((b) => checkedTypes[b.key]);
+      const records = await loadCell(cell.geohash, loadedInCell(cell), {
+        basisOfRecord: types.length < BASIS_OF_RECORD.length ? types.map((b) => b.gbif).join(",") : undefined,
+        eventDate: eventDateRange(tileDates) ?? undefined,
+      });
+      cellLoadingRef.current = false;
+      setRecordCell({ ...cell, state: !records ? "failed" : records.length === 0 ? "none" : "ready" });
+      // A dot for one record is that record: open it, as a click on one does.
+      if (records?.length === 1 && cell.total === 1) {
+        cancelHoverClear();
+        setHoverSource("map");
+        setHoveredFeature(records[0]);
+        setHoveredPanel("main");
+        pinTooltip();
+      }
+    };
+  });
 
   /**
    * All the records, behind the sample: only while some that they show aren't
@@ -5510,7 +5586,7 @@ export default function OccurrenceMapRow({
       </label>
       {allRecordsTiles && (
         <label
-          title="Every GBIF record with coordinates, except any GBIF flags as suspect, grouped by area: the bigger the dot, the more records. A dot is the middle of its group, so its place is approximate until you zoom in. Follows the Basis of Record and date filters, not the others."
+          title="The GBIF records with coordinates that aren't loaded, except any GBIF flags as suspect. Each dot is a group of them, bigger for more, drawn at the group's middle: click one to load its records. Follows the Basis of Record and date filters, not the others."
           className="flex items-center gap-1.5 px-2 py-0.5 hover:bg-zinc-50 dark:hover:bg-zinc-700 cursor-pointer text-[11px]"
         >
           <input
@@ -5524,11 +5600,11 @@ export default function OccurrenceMapRow({
             className="w-3 h-3 rounded accent-cyan-500 shrink-0"
           />
           <span className="w-2.5 h-2.5 shrink-0 rounded-full" style={{ background: ALL_RECORDS_COLOR.onMap, opacity: 0.6 }} />
-          <span className="text-zinc-700 dark:text-zinc-200">GBIF: all, by area</span>
+          <span className="text-zinc-700 dark:text-zinc-200">GBIF: not loaded yet</span>
           <span className="ml-auto tabular-nums text-[10px] text-zinc-400">
             {allRecordsFailed === allRecordsTiles && <span className="text-amber-600 dark:text-amber-400">some didn&apos;t load · </span>}
             {/* GBIF's totals are for every date. */}
-            {breakdown && tileDates.from == null && tileDates.to == null && BASIS_OF_RECORD.reduce((n, b) => n + (checkedTypes[b.key] ? breakdown[b.key] : 0), 0).toLocaleString()}
+            {breakdown && tileDates.from == null && tileDates.to == null && Math.max(0, BASIS_OF_RECORD.reduce((n, b) => n + (checkedTypes[b.key] ? breakdown[b.key] : 0), 0) - loadedForTiles.length).toLocaleString()}
           </span>
         </label>
       )}
