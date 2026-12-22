@@ -6,52 +6,40 @@ import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import type { MapRef, ViewStateChangeEvent, MapLayerMouseEvent, MapTouchEvent } from "react-map-gl/maplibre";
-import { InatObservation, getThumbUrl, InatPhotoWithPreview } from "@/components/InatPhotoCard";
-import { type QualityFlag, QUALITY_FLAG_LABELS } from "@/lib/mapping/quality-flags";
+import { InatObservation, getThumbUrl } from "@/components/InatPhotoCard";
 import {
   buildUncertaintyRings,
   dateToColor,
-  dateToNumeric,
-  formatUncertainty,
   hasPosition,
-  isAfterAssessment,
+  dateExtent,
   UNCERTAINTY_RING_COLOR,
   uncertaintyCoverage,
   uncertaintyNote,
 } from "@/lib/mapping/occurrence-style";
+import { styleOccurrences } from "@/lib/mapping/occurrence-layer";
 import {
   BASIS_OF_RECORD,
-  formatBasis,
   isMapped,
   isOutsideNativeRange,
   isVascularPlantTaxonGroup,
 } from "@/lib/mapping/record-filter";
 import { fetchInstitutionName, knownInstitutionName } from "@/lib/mapping/grscicoll";
-import { duplicateOf } from "@/lib/mapping/georeferences";
-import {
-  backupFileName,
-  buildEditsBackup,
-  readEditsBackup,
-  summariseBackup,
-  type EditsBackup,
-} from "@/lib/mapping/edits-backup";
-import { duplicatesByPrimary as groupDuplicates, keepRecord as keepRecordIn } from "@/lib/mapping/duplicates";
-import { CATEGORY_COLORS, normalizeCategory } from "@/config/taxa";
+
+
 import {
   CHART_INPUT_CLASS,
   CHART_MENU_PANEL_CLASS,
-  CHART_SEGMENTED_CLASS,
-  CHART_SELECT_CLASS,
-  ChartPager,
   chartControlClass,
-  chartSegmentClass,
 } from "@/components/redlist/chart-controls";
-import { FaInfoCircle } from "react-icons/fa";
-import booleanPointInPolygon from "@turf/boolean-point-in-polygon";
-import type { Feature, Polygon, MultiPolygon } from "geojson";
+import type { Feature } from "geojson";
 import ListZoomControl, { LIST_ZOOM_DEFAULT } from "@/components/mapping/ListZoomControl";
 import CompilerDialog from "@/components/mapping/CompilerDialog";
 import NearbySpeciesPanel from "@/components/mapping/NearbySpeciesPanel";
+import InatPhotoPanel from "./InatPhotoPanel";
+import PutAllBackDialog from "./PutAllBackDialog";
+import RangeMetricsPanel from "./RangeMetricsPanel";
+import RecordActions from "./RecordActions";
+import RestoreWorkDialog from "./RestoreWorkDialog";
 import {
   NEARBY_SEARCH_COLOR,
   groupNearbyFeatures,
@@ -75,14 +63,13 @@ import {
   comparePointFile,
   type PointComparison,
   loadPointFile,
-  normaliseCatalogNumber,
   POINT_FILE_COLOR,
   pointSummary,
   savePointFile,
   type IucnPoint,
   type MatchedRecord,
-  type MatchVia,
-  buildIucnPointFileCsv,
+  indexByCatalogNumber,
+  matchPoint,
   type PointFileComparison,
   type PointFileImport,
 } from "@/lib/mapping/iucn-point-file";
@@ -92,10 +79,13 @@ import { BasemapPicker, LocateButton, LocateNotice } from "./MapCornerControls";
 import { useLocate } from "@/hooks/mapping/useLocate";
 import { beginRadiusDrag } from "@/lib/mapping/radius-drag";
 import { useAssessorEdits } from "@/hooks/mapping/useAssessorEdits";
+import { useAssessorActions } from "@/hooks/mapping/useAssessorActions";
 import { useRecordFilters } from "@/hooks/mapping/useRecordFilters";
+import BasisOfRecordMenu from "./filters/BasisOfRecordMenu";
+import CoordinateCleaningMenu from "./filters/CoordinateCleaningMenu";
+import DateRangeMenu from "./filters/DateRangeMenu";
 import { nearbyLayerKey, useNearbySearches } from "@/hooks/mapping/useNearbySearches";
 import {
-  BASIS_OF_RECORD_LOAD_MORE_BATCH,
   SAMPLE_SIZE,
   useOccurrenceData,
 } from "@/hooks/mapping/useOccurrenceData";
@@ -109,12 +99,22 @@ import AllRecordsLayer, { ALL_RECORDS_COLOR, allRecordsSourceId } from "./AllRec
 import { gbifRecordTiles } from "@/lib/mapping/gbif-record-tiles";
 import { areaWithin, shownArea, type MapArea } from "@/lib/mapping/map-area";
 import {
-  b1Threshold,
-  b2Threshold,
   computeAoo,
   computeEoo,
-  formatAreaKm2,
+  buildRangeMetricPoints,
 } from "@/lib/mapping/range-metrics";
+import {
+  buildAssessmentMarkers,
+  rangeCoverage,
+  sliderDateBounds,
+  splitAtDate,
+} from "@/lib/mapping/assessment-split";
+import {
+  groupByPosition,
+  positionKey,
+  buildRecordFields,
+  buildRecordMarks,
+} from "@/lib/mapping/record-fields";
 import { type Place, type PinnedPlace } from "@/lib/mapping/geocode";
 import {
   uncertaintyCircle,
@@ -251,17 +251,6 @@ function GeoreferenceMarkerDot({
     />
   );
 }
-
-// Uncertainty filter options (meters)
-const UNCERTAINTY_OPTIONS = [
-  { label: "Any", value: null },
-  { label: "\u2264 10m", value: 10 },
-  { label: "\u2264 100m", value: 100 },
-  { label: "\u2264 1km", value: 1000 },
-  { label: "\u2264 10km", value: 10000 },
-  { label: "\u2264 50km", value: 50000 },
-] as const;
-
 
 
 // An even split between the map and the list, and the bounds the divider can
@@ -932,12 +921,6 @@ export default function OccurrenceMapRow({
     };
   }, []);
 
-  // Records struck out by hand, each with the reason given. Distinct from a
-  // filter: the filters answer "which records match these rules", this answers
-  // "I have looked at that one and it shouldn't count" — and the reason is the
-  // part worth keeping, so it's stored alongside the georeferences.
-  const [pendingExclusion, setPendingExclusion] = useState<number[] | null>(null);
-
   // Range map layer state
   const [showRange, setShowRange] = useState(false);
   const [rangeLoading, setRangeLoading] = useState(false);
@@ -961,22 +944,6 @@ export default function OccurrenceMapRow({
   const [showAoh, setShowAoh] = useState(false);
   const [aohLoading, setAohLoading] = useState(false);
 
-  // Filters dropdown state
-  const [filtersOpen, setFiltersOpen] = useState(false);
-  const filtersRef = useRef<HTMLDivElement>(null);
-
-  // Coordinate-cleaning checks dropdown state
-  const [cleaningFilterOpen, setCleaningFilterOpen] = useState(false);
-  const cleaningFilterRef = useRef<HTMLDivElement>(null);
-
-  // Date-range filter dropdown state
-  const [dateRangeOpen, setDateRangeOpen] = useState(false);
-  const dateRangeRef = useRef<HTMLDivElement>(null);
-  // Which of the two overlapping range-input handles was most recently grabbed —
-  // given the raise-on-interaction z-index below, so whichever the user is actively
-  // dragging always stays on top and stays grabbable even where the handles overlap.
-  const [activeDateHandle, setActiveDateHandle] = useState<"from" | "to" | null>(null);
-
   // iNat photos pagination
   const [inatPage, setInatPage] = useState(0);
   const [inatPhotos, setInatPhotos] = useState<InatObservation[]>([]);
@@ -988,11 +955,9 @@ export default function OccurrenceMapRow({
   // sees). Shown as a retry prompt — an empty column reads as "no photos exist".
   const [inatPhotosFailed, setInatPhotosFailed] = useState(false);
 
-  // Each toolbar popover closes on a press anywhere outside it.
-  useDismissOnOutsideClick(filtersRef, filtersOpen, () => setFiltersOpen(false));
-  useDismissOnOutsideClick(cleaningFilterRef, cleaningFilterOpen, () => setCleaningFilterOpen(false));
+  // The Overlays popover closes on a press anywhere outside it, as the filter
+  // menus beside it do for themselves.
   useDismissOnOutsideClick(overlaysRef, overlaysOpen, () => setOverlaysOpen(false));
-  useDismissOnOutsideClick(dateRangeRef, dateRangeOpen, () => setDateRangeOpen(false));
 
   // Hovered iNat observation (for map highlight)
   const [hoveredObs, setHoveredObs] = useState<InatObservation | null>(null);
@@ -1302,35 +1267,14 @@ export default function OccurrenceMapRow({
   const powoRangeGeoJson = useMemo(() => buildRangeGeoJson(nativeCountriesWcvp), [buildRangeGeoJson, nativeCountriesWcvp]);
   const iucnRangeGeoJson = useMemo(() => buildRangeGeoJson(nativeCountriesRedList), [buildRangeGeoJson, nativeCountriesRedList]);
 
+  const recordFilters = useRecordFilters(occurrences, effectiveNativeCountries);
   const {
     checkedTypes,
-    setCheckedTypes,
-    toggleType,
-    maxUncertainty,
-    setMaxUncertainty,
-    customUncertaintyMode,
-    setCustomUncertaintyMode,
-    customUncertaintyInput,
-    setCustomUncertaintyInput,
     dateRangeFrom,
-    setDateRangeFrom,
     dateRangeTo,
-    setDateRangeTo,
-    appliedChecks,
-    setAppliedChecks,
-    toggleCheck,
-    nativeRangeOnly,
-    setNativeRangeOnly,
-    hideGbifFlagged,
-    setHideGbifFlagged,
     dateFilterableOccurrences,
     filteredOccurrences,
-    flagDefs,
-    flagShownCounts,
-    gbifFlaggedCounts,
-    nativeRangeHiddenCount,
-    basisLoadedShownCounts,
-  } = useRecordFilters(occurrences, effectiveNativeCountries);
+  } = recordFilters;
 
   // What the map draws and the export writes: everything the filters allow,
   // less anything struck out by hand. The list still shows all of it, greyed.
@@ -1490,111 +1434,6 @@ export default function OccurrenceMapRow({
     [visibleGeoreferences]
   );
 
-  /**
-   * A position typed into the Coordinates cell.
-   *
-   * Everything the old editor asked for and this doesn't is carried over or
-   * defaulted: the radius keeps whatever it already had, or GBIF's own figure
-   * for the record where there is one, or DEFAULT_GEOREFERENCE_RADIUS_M — which
-   * is deliberately coarse, because a locality description resolved by eye is
-   * coarse, and the Uncertainty cell is right there to sharpen it.
-   */
-  const saveGeoreferenceInline = useCallback(
-    (
-      feature: OccurrenceFeature,
-      edit: { lat: number; lon: number; uncertainty?: number; note?: string }
-    ) => {
-      const p = feature.properties;
-      const existing = georeferences[p.gbifID];
-      const radius =
-        edit.uncertainty ??
-        existing?.coordinateUncertaintyInMeters ??
-        p.coordinateUncertaintyInMeters ??
-        DEFAULT_GEOREFERENCE_RADIUS_M;
-      // Empty means "no note", not "leave the old one": clearing the box is
-      // how you take a note back.
-      const note = edit.note === undefined ? undefined : edit.note.trim();
-      const georeference: Georeference = {
-        ...existing,
-        gbifID: p.gbifID,
-        occurrenceID: p.occurrenceID ?? existing?.occurrenceID,
-        scientificName: p.species ?? scientificName ?? existing?.scientificName,
-        verbatimLocality: p.locality ?? p.verbatimLocality ?? existing?.verbatimLocality,
-        decimalLatitude: edit.lat,
-        decimalLongitude: edit.lon,
-        coordinateUncertaintyInMeters: radius,
-        georeferencedBy: existing?.georeferencedBy || accountEmail || undefined,
-        georeferencedDate: new Date().toISOString(),
-        georeferenceProtocol: existing?.georeferenceProtocol ?? "Typed from the locality description",
-        georeferenceRemarks:
-          note === undefined ? existing?.georeferenceRemarks : note || undefined,
-      };
-      // The note goes to its own store as well as onto the georeference, so
-      // dropping the coordinates doesn't take the reasoning with them — why
-      // you placed a record where you did is often why you moved it, and it
-      // was the only copy.
-      const nextNotes = { ...assessorNotes };
-      if (note !== undefined) {
-        if (note) {
-          nextNotes[p.gbifID] = {
-            gbifID: p.gbifID,
-            text: note,
-            addedAt: new Date().toISOString(),
-            addedBy: accountEmail || undefined,
-          };
-        } else {
-          delete nextNotes[p.gbifID];
-        }
-      }
-      commitEdits(
-        { georeferences: { ...georeferences, [p.gbifID]: georeference }, notes: nextNotes },
-        existing ? "edit a georeference" : "add a georeference"
-      );
-    },
-    [georeferences, assessorNotes, accountEmail, scientificName, commitEdits]
-  );
-
-  const clearGeoreference = useCallback(
-    (feature: OccurrenceFeature) => {
-      // Only the coordinates. The reasoning stays: it is as often about why
-      // the record can't be placed as about where it was placed, and it lives
-      // in its own store precisely so this can't take it.
-      const next = { ...georeferences };
-      delete next[feature.properties.gbifID];
-      commitEdits({ georeferences: next }, "delete a georeference");
-    },
-    [georeferences, commitEdits]
-  );
-
-  /**
-   * Dragging a marker moves the point and leaves everything else — radius,
-   * notes, the record it belongs to — alone.
-   *
-   * It used to stop and ask, because a stray drag rewrote a coordinate someone
-   * had worked out from a locality description and the old position was gone
-   * the moment it moved. It goes through the edit history now, so the old
-   * position isn't gone — it's one ⌘Z away, labelled "move a georeference" —
-   * and a dialog on every drag was asking permission for something already
-   * reversible.
-   */
-  const handleGeoreferenceDragged = useCallback(
-    (gbifID: number, lat: number, lon: number) => {
-      const existing = georeferences[gbifID];
-      if (!existing) return;
-      commitEdits({ georeferences: {
-        ...georeferences,
-        [gbifID]: {
-          ...existing,
-          decimalLatitude: Number(lat.toFixed(5)),
-          decimalLongitude: Number(lon.toFixed(5)),
-          georeferencedDate: new Date().toISOString(),
-          georeferencedBy: existing.georeferencedBy || accountEmail || undefined,
-        },
-      } }, "move a georeference");
-    },
-    [georeferences, commitEdits, accountEmail]
-  );
-
   const handleMarkerHover = useCallback(
     (gbifID: number) => {
       const record = occurrences.find((o) => o.properties.gbifID === gbifID);
@@ -1611,113 +1450,32 @@ export default function OccurrenceMapRow({
     [occurrences, cancelHoverClear]
   );
 
-  const confirmExclusion = useCallback(
-    (justification: string) => {
-      if (!pendingExclusion) return;
-      const next = { ...exclusions };
-      for (const gbifID of pendingExclusion) {
-        // Rewording a duplicate's reason keeps it a duplicate: the link is
-        // what the gesture made, and the reason is free text about it. Which
-        // record is kept changes by keeping another; the link goes when the
-        // record is put back.
-        const linked = exclusions[gbifID]?.duplicateOf;
-        next[gbifID] = {
-          gbifID,
-          justification,
-          ...(linked != null ? { duplicateOf: linked } : {}),
-          excludedAt: new Date().toISOString(),
-          excludedBy: accountEmail || undefined,
-        };
-      }
-      commitEdits(
-        { exclusions: next },
-        `exclude ${pendingExclusion.length} record${pendingExclusion.length === 1 ? "" : "s"}`
-      );
-      setPendingExclusion(null);
-    },
-    [pendingExclusion, exclusions, commitEdits, accountEmail]
-  );
-
-  /**
-   * Takes a list, not one id. Called once per record, each call would build its
-   * replacement from the same render-time `exclusions` and the last would win —
-   * so putting five records back restored one and left four struck out.
-   */
-  const includeAgain = useCallback(
-    (gbifIDs: number[]) => {
-      const next = { ...exclusions };
-      for (const gbifID of gbifIDs) delete next[gbifID];
-      commitEdits(
-        { exclusions: next },
-        `put ${gbifIDs.length} record${gbifIDs.length === 1 ? "" : "s"} back`
-      );
-    },
-    [exclusions, commitEdits]
-  );
-
 
   // Full date span of what's currently loaded and passing every filter except the
   // date-range filter itself — shared as the track bounds for both the split-view
   // before/after slider and the date-range filter slider below, so neither slider's
   // own bounds shrink as the user drags it.
-  const { sliderMinDate, sliderMaxDate } = useMemo(() => {
-    const dates = dateFilterableOccurrences
-      .map((o) => o.properties.eventDate)
-      .filter((d): d is string => d != null && d.length >= 10)
-      .map((d) => d.slice(0, 10));
-    if (dates.length === 0) return { sliderMinDate: splitDate, sliderMaxDate: splitDate };
-    dates.sort();
-    return { sliderMinDate: dates[0], sliderMaxDate: dates[dates.length - 1] };
-  }, [dateFilterableOccurrences, splitDate]);
+  const { sliderMinDate, sliderMaxDate } = useMemo(
+    () => sliderDateBounds(dateFilterableOccurrences, splitDate),
+    [dateFilterableOccurrences, splitDate]
+  );
 
   // Assessment dates to mark on the date-range timeline — the current assessment
   // plus every past one (year-only entries fall back to Jan 1 of that year, same
   // as elsewhere in this file), de-duped by date since previousAssessments may or
   // may not already include the current assessment depending on the caller.
-  const assessmentMarkers = useMemo(() => {
-    const seen = new Set<string>();
-    const markers: { date: string; category: string | null; criteria: string | null; isCurrent: boolean }[] = [];
-    const add = (
-      date: string | null | undefined,
-      year: string | number | null | undefined,
-      isCurrent: boolean,
-      cat?: string | null,
-      crit?: string | null,
-    ) => {
-      const d = date && date.length >= 10 ? date.slice(0, 10) : year != null ? `${year}-01-01` : null;
-      if (!d || seen.has(d)) return;
-      seen.add(d);
-      markers.push({ date: d, category: cat ? normalizeCategory(cat) : null, criteria: crit || null, isCurrent });
-    };
-    add(assessmentDate, assessmentYear, true, category, criteria);
-    for (const a of previousAssessments ?? []) {
-      add(a.date, a.year, false, a.category, a.criteria);
-    }
-    return markers.sort((a, b) => a.date.localeCompare(b.date));
-  }, [assessmentDate, assessmentYear, category, criteria, previousAssessments]);
+  const assessmentMarkers = useMemo(
+    () => buildAssessmentMarkers({ assessmentDate, assessmentYear, category, criteria, previousAssessments }),
+    [assessmentDate, assessmentYear, category, criteria, previousAssessments]
+  );
 
   // Partition occurrences by exact assessment date — computed regardless of
   // split view so the Before/After rows of the range coverage table below stay
   // populated even when the user isn't in split view.
-  const { preAssessmentOccs, postAssessmentOccs } = useMemo(() => {
-    if (!splitDate) {
-      return { preAssessmentOccs: [], postAssessmentOccs: [] };
-    }
-    const pre: OccurrenceFeature[] = [];
-    const post: OccurrenceFeature[] = [];
-    for (const o of filteredOccurrences) {
-      const d = o.properties.eventDate ?? (o.properties.year != null ? String(o.properties.year) : null);
-      if (d && d > splitDate) {
-        post.push(o);
-      } else {
-        pre.push(o);
-      }
-    }
-    return {
-      preAssessmentOccs: pre,
-      postAssessmentOccs: post,
-    };
-  }, [splitDate, filteredOccurrences]);
+  const { preAssessmentOccs, postAssessmentOccs } = useMemo(
+    () => splitAtDate(filteredOccurrences, splitDate),
+    [splitDate, filteredOccurrences]
+  );
 
   // In-range/out-of-range breakdown of the currently-filtered GBIF occurrences
   // against the currently-visible IUCN range polygons — recomputed whenever the
@@ -1725,50 +1483,16 @@ export default function OccurrenceMapRow({
   // both the coordinate-cleaning/basis-of-record filters and the range category
   // toggles automatically. Before/after rows use the same assessment-date split
   // as split view, but are populated regardless of whether split view is open.
-  const rangeCoverageStats = useMemo(() => {
-    if (!rangePolygons || rangePolygons.length === 0) return null;
-    const polygons = rangePolygons as Feature<Polygon | MultiPolygon>[];
-    const computeFor = (allOccs: OccurrenceFeature[]) => {
-      // In/out of the range polygons is only answerable for positioned records.
-      const occs = allOccs.filter(hasPosition);
-      let inRange = 0;
-      for (const o of occs) {
-        const point: Feature<GeoJSON.Point> = { type: "Feature", properties: {}, geometry: o.geometry };
-        const isInside = polygons.some((poly) => {
-          try {
-            return booleanPointInPolygon(point, poly);
-          } catch {
-            return false;
-          }
-        });
-        if (isInside) inRange++;
-      }
-      return { inRange, outRange: occs.length - inRange, total: occs.length };
-    };
-    return {
-      total: computeFor(filteredOccurrences),
-      before: splitDate ? computeFor(preAssessmentOccs) : null,
-      after: splitDate ? computeFor(postAssessmentOccs) : null,
-    };
-  }, [rangePolygons, filteredOccurrences, splitDate, preAssessmentOccs, postAssessmentOccs]);
+  const rangeCoverageStats = useMemo(
+    () => rangeCoverage(rangePolygons, filteredOccurrences, splitDate, preAssessmentOccs, postAssessmentOccs),
+    [rangePolygons, filteredOccurrences, splitDate, preAssessmentOccs, postAssessmentOccs]
+  );
 
   // Date range for color gradient (uses full eventDate for finer granularity)
-  const { minDateNum, maxDateNum, minDateLabel, maxDateLabel } = useMemo(() => {
-    const nums = filteredOccurrences
-      .map((o) => dateToNumeric(o.properties.eventDate, o.properties.year))
-      .filter((n): n is number => n != null);
-    if (nums.length === 0) return { minDateNum: 0, maxDateNum: 0, minDateLabel: "", maxDateLabel: "" };
-    const min = Math.min(...nums);
-    const max = Math.max(...nums);
-    const fmt = (ts: number) => {
-      const d = new Date(ts);
-      // Show just year if the range spans multiple years, otherwise show month/year
-      const rangeYears = new Date(max).getFullYear() - new Date(min).getFullYear();
-      if (rangeYears > 2) return String(d.getFullYear());
-      return d.toLocaleDateString("en-US", { month: "short", year: "numeric" });
-    };
-    return { minDateNum: min, maxDateNum: max, minDateLabel: fmt(min), maxDateLabel: fmt(max) };
-  }, [filteredOccurrences]);
+  const { minDateNum, maxDateNum, minDateLabel, maxDateLabel } = useMemo(
+    () => dateExtent(filteredOccurrences),
+    [filteredOccurrences]
+  );
 
   // Filter definitions — plain GBIF basis-of-record terminology (iNaturalist is just
   // part of "Human observation" here; it gets its own dedicated panel below anyway)
@@ -1792,73 +1516,19 @@ export default function OccurrenceMapRow({
   // colours and sizes. Which record is hovered is deliberately not in here: it
   // is a paint expression on the layers (hoverAware, below), so pointing at a
   // record restyles one feature instead of rebuilding and re-uploading them all.
-  const buildStyledFeatureCollection = useCallback((
-    panelOccurrences: OccurrenceFeature[],
-  ): GeoJSON.FeatureCollection => {
-    // Records with no coordinates can't be drawn — they're carried through the
-    // same filter pipeline so the list can show them, and dropped here.
-    const features = panelOccurrences.filter(hasPosition)
-      .filter((o) => !(showTaxonGroups && hiddenTaxonGroups.has(groupKeyOf(o.properties)))).map((feature) => {
-      const struckOut = !!exclusions[feature.properties.gbifID];
-
-      let strokeColor: string;
-      let fillColor: string;
-      if (struckOut) {
-        // Hollow and grey, whatever the colour mode would have made it: the
-        // point is still there and no longer counted, and an empty ring reads
-        // as an absence in a way a paler filled dot doesn't.
-        strokeColor = "#6b7280";
-        fillColor = "#d1d5db";
-      } else if (feature.properties.coordinateStatus === "issue") {
-        // Amber regardless of the colour mode: a record GBIF flags shouldn't be
-        // indistinguishable from one it vouches for just because it happens to
-        // be recent.
-        strokeColor = "#b45309";
-        fillColor = "#fbbf24";
-      } else if (colorByDate) {
-        const dNum = dateToNumeric(feature.properties.eventDate, feature.properties.year);
-        if (dNum != null) {
-          const colors = dateToColor(dNum);
-          strokeColor = colors.stroke;
-          fillColor = colors.fill;
-        } else {
-          strokeColor = "#6b7280";
-          fillColor = "#9ca3af";
-        }
-      } else {
-        // Color by before/after assessment date
-        const isNew = isAfterAssessment(feature.properties.eventDate, feature.properties.year, assessmentDate, assessmentYear);
-        strokeColor = isNew ? "#16a34a" : "#6b7280";
-        fillColor = isNew ? "#4ade80" : "#9ca3af";
-      }
-
-      // A struck-out record doesn't grow under the pointer: it is on the map
-      // to be seen, not to be picked out.
-      const radius = struckOut ? 4.5 : 5;
-      const strokeWidth = struckOut ? 1.75 : 2;
-
-      return {
-        type: "Feature" as const,
-        properties: {
-          ...feature.properties,
-          _fillColor: fillColor,
-          _strokeColor: strokeColor,
-          _radius: radius,
-          _strokeWidth: strokeWidth,
-          _hoverRadius: struckOut ? radius : 6,
-          _hoverStrokeWidth: struckOut ? strokeWidth : 3,
-          _fillOpacity: struckOut ? 0 : 1,
-          _strokeOpacity: struckOut ? 0.85 : 1,
-          // The CoL name it is filed under, as a marker shape. A struck-out
-          // record stays the hollow ring the legend keys: an SDF shape has one
-          // opacity for fill and outline, so it can't be drawn hollow.
-          _shape: showTaxonGroups && !struckOut ? shapeByGroup.get(groupKeyOf(feature.properties)) ?? "circle" : "circle",
-        },
-        geometry: feature.geometry,
-      };
-    });
-    return { type: "FeatureCollection", features };
-  }, [colorByDate, assessmentDate, assessmentYear, exclusions, showTaxonGroups, hiddenTaxonGroups, shapeByGroup]);
+  const buildStyledFeatureCollection = useCallback(
+    (panelOccurrences: OccurrenceFeature[]): GeoJSON.FeatureCollection =>
+      styleOccurrences(panelOccurrences, {
+        colorByDate,
+        assessmentDate,
+        assessmentYear,
+        exclusions,
+        showTaxonGroups,
+        hiddenTaxonGroups,
+        shapeByGroup,
+      }),
+    [colorByDate, assessmentDate, assessmentYear, exclusions, showTaxonGroups, hiddenTaxonGroups, shapeByGroup]
+  );
 
   // Built once per list of records and per styling, as the rings below are:
   // the panel's JSX is a plain function that re-runs on every render, and a
@@ -2288,16 +1958,7 @@ export default function OccurrenceMapRow({
   occurrencesByGbifIdRef.current = occurrencesByGbifId;
 
   /** Loaded records by catalogue number, for tying a point file row to one. */
-  const occurrencesByCatalogNo = useMemo(() => {
-    const index = new Map<string, OccurrenceFeature>();
-    for (const o of occurrences) {
-      const key = normaliseCatalogNumber(o.properties.catalogNumber as string | undefined);
-      // First wins: two records under one catalogue number can't be told apart
-      // by it, so guessing between them would be worse than the id match.
-      if (key && !index.has(key)) index.set(key, o);
-    }
-    return index;
-  }, [occurrences]);
+  const occurrencesByCatalogNo = useMemo(() => indexByCatalogNumber(occurrences), [occurrences]);
 
   /**
    * Tie a point in the file back to a record on the map.
@@ -2309,21 +1970,8 @@ export default function OccurrenceMapRow({
    * catalogue number — and the five were a subset of the seven.
    */
   const matchPointToRecord = useCallback(
-    (point: IucnPoint): MatchedRecord | null => {
-      const at = (o: OccurrenceFeature, via: MatchVia): MatchedRecord => {
-        const coords = o.geometry?.coordinates;
-        return {
-          gbifID: o.properties.gbifID,
-          lat: coords ? coords[1] : null,
-          lon: coords ? coords[0] : null,
-          via,
-        };
-      };
-      const byId = point.gbifID == null ? undefined : occurrencesByGbifId.get(point.gbifID);
-      if (byId) return at(byId, "gbif-id");
-      const byCatalog = occurrencesByCatalogNo.get(normaliseCatalogNumber(point.fields.catalog_no));
-      return byCatalog ? at(byCatalog, "catalog-no") : null;
-    },
+    (point: IucnPoint): MatchedRecord | null =>
+      matchPoint(point, occurrencesByGbifId, occurrencesByCatalogNo),
     [occurrencesByGbifId, occurrencesByCatalogNo]
   );
 
@@ -2611,35 +2259,11 @@ export default function OccurrenceMapRow({
    * because the uploaded file was never among the points. Turning GBIF's
    * records off and leaving the point file on now reproduces GeoCAT.
    */
-  const rangeMetricPoints = useMemo(() => {
-    const points: { lon: number; lat: number }[] = [];
-    let ownCount = 0;
-    if (showGbif || drawMyGeoreferences) {
-      for (const o of includedOccurrences) {
-        // The assessor's own coordinates first, and — the part that matters —
-        // whether or not GBIF has any. A record georeferenced by hand is
-        // precisely one GBIF couldn't place, so requiring GBIF geometry dropped
-        // exactly the points the georeferencing work exists to add.
-        const mine = georeferences[o.properties.gbifID];
-        if (mine) {
-          if (drawMyGeoreferences) {
-            points.push({ lon: mine.decimalLongitude, lat: mine.decimalLatitude });
-            ownCount += 1;
-          }
-          continue;
-        }
-        if (showGbif && o.geometry) {
-          points.push({ lon: o.geometry.coordinates[0], lat: o.geometry.coordinates[1] });
-        }
-      }
-    }
-    if (drawPointFile && pointFile) {
-      for (const point of pointFile.points) {
-        points.push({ lon: point.longitude, lat: point.latitude });
-      }
-    }
-    return { points, ownCount, fromPointFile: drawPointFile && pointFile ? pointFile.points.length : 0 };
-  }, [includedOccurrences, georeferences, showGbif, drawMyGeoreferences, drawPointFile, pointFile]);
+  const rangeMetricPoints = useMemo(
+    () =>
+      buildRangeMetricPoints({ includedOccurrences, georeferences, showGbif, drawMyGeoreferences, drawPointFile, pointFile }),
+    [includedOccurrences, georeferences, showGbif, drawMyGeoreferences, drawPointFile, pointFile]
+  );
 
   /**
    * EOO and AOO over the records the assessor has actually kept.
@@ -2706,24 +2330,14 @@ export default function OccurrenceMapRow({
    * page through what's actually under the cursor instead of showing whichever
    * one happened to be on top.
    */
-  const coLocatedByPosition = useMemo(() => {
-    const groups = new Map<string, OccurrenceFeature[]>();
-    for (const o of includedOccurrences) {
-      const position = georeferences[o.properties.gbifID]
-        ? [georeferences[o.properties.gbifID].decimalLongitude, georeferences[o.properties.gbifID].decimalLatitude]
-        : o.geometry?.coordinates;
-      if (!position) continue;
-      const key = `${position[0].toFixed(4)},${position[1].toFixed(4)}`;
-      const group = groups.get(key);
-      if (group) group.push(o);
-      else groups.set(key, [o]);
-    }
-    return groups;
-  }, [includedOccurrences, georeferences]);
+  const coLocatedByPosition = useMemo(
+    () => groupByPosition(includedOccurrences, georeferences),
+    [includedOccurrences, georeferences]
+  );
 
   const hoveredGroup = useMemo(() => {
     if (!hoveredFeature || !hoveredPosition) return [];
-    const key = `${hoveredPosition[0].toFixed(4)},${hoveredPosition[1].toFixed(4)}`;
+    const key = positionKey(hoveredPosition);
     return coLocatedByPosition.get(key) ?? [hoveredFeature];
   }, [hoveredFeature, hoveredPosition, coLocatedByPosition]);
 
@@ -3046,7 +2660,21 @@ export default function OccurrenceMapRow({
                   onUncertaintyToggle={() => setShowUncertainty((v) => !v)}
                   uncertaintyNote={uncertaintyNoteText}
                 >
-                  {renderRangeMetrics()}
+                  <RangeMetricsPanel
+                    loadingOccurrences={loadingOccurrences}
+                    showRangeMetrics={showRangeMetrics}
+                    setShowRangeMetrics={setShowRangeMetrics}
+                    setToolsOpen={setToolsOpen}
+                    rangeMetrics={rangeMetrics}
+                    rangeMetricPoints={rangeMetricPoints}
+                    aooCellKm={aooCellKm}
+                    setAooCellKm={setAooCellKm}
+                    aooCellOpen={aooCellOpen}
+                    setAooCellOpen={setAooCellOpen}
+                    isFullSample={isFullSample}
+                    showAllRecords={showAllRecords}
+                    allRecordsTiles={allRecordsTiles}
+                  />
                 </MapToolsMenu>
               ) : null}
               {/* The layer bands every layer below names with `beforeId`. */}
@@ -4143,148 +3771,6 @@ export default function OccurrenceMapRow({
   ];
   const mapHidden = nothingToMap && !mapWanted && !showContext && !overlayToggleValues.some(Boolean);
 
-  /**
-   * EOO and AOO, and the switch that turns them on.
-   *
-   * In the same column as the record layers, directly under them, because
-   * that's what they measure: turn the point file off and the figures follow.
-   * They sat bottom-left before, diagonally opposite the toggles that decide
-   * what goes into them.
-   */
-  const renderRangeMetrics = () => (
-    <>
-    {/* EOO and AOO, laid out the way GeoCAT lays them out — the tool
-        an assessor will be checking these numbers against. Its switch
-        comes with it: the toggle used to live in the Overlays dropdown,
-        two clicks away from the figures it governs.
-
-        The badge is the threshold the area reaches, not a category.
-        Criterion B also requires at least two of (a) severe
-        fragmentation or few locations, (b) continuing decline, (c)
-        extreme fluctuations, and none of those come from points on a
-        map — so where GeoCAT shows a green LC, this shows nothing. */}
-    {!loadingOccurrences && (
-      <div className="text-[11px] text-zinc-700 dark:text-zinc-200">
-        <button
-          onClick={() => {
-            setShowRangeMetrics((v) => !v);
-            // Switching them off is the end of using them, so the menu folds
-            // back to its button rather than sitting open over the map.
-            if (showRangeMetrics) setToolsOpen(false);
-          }}
-          className={`flex items-center gap-1.5 w-full px-1.5 py-1 rounded-md text-[11px] leading-[14px] transition-colors ${
-            showRangeMetrics
-              ? "bg-blue-600 text-white"
-              : "text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-700"
-          }`}
-          title={
-            "Extent of occurrence (minimum convex polygon) and area of occupancy, computed from the record layers currently switched on \u2014 GeoCAT's method, so the two can be compared directly."
-          }
-        >
-          <svg className="w-3 h-3 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M3 7l7-4 4 2 7-3v15l-7 3-4-2-7 3V7z" />
-            <path strokeLinecap="round" strokeLinejoin="round" d="M10 3v15M14 5v15" />
-          </svg>
-          {showRangeMetrics ? "Hide EOO/AOO" : "Compute EOO/AOO"}
-        </button>
-        {rangeMetrics && (
-          <div className="mt-2 space-y-2">
-            {([
-              {
-                label: "Extent of Occurrence",
-                areaKm2: rangeMetrics.eoo.areaKm2,
-                threshold: b1Threshold(rangeMetrics.eoo.areaKm2),
-                criterion: "B1",
-              },
-              {
-                label: "Area of Occupancy",
-                areaKm2: rangeMetrics.aoo.areaKm2,
-                threshold: b2Threshold(rangeMetrics.aoo.areaKm2),
-                criterion: "B2",
-              },
-            ] as const).map((metric) => (
-              <div key={metric.label} className="flex items-start gap-2">
-                <div className="flex-1 min-w-0">
-                  <div className="text-zinc-500 dark:text-zinc-400">{metric.label}</div>
-                  <div
-                    className="font-semibold tabular-nums"
-                    title={`${metric.areaKm2.toLocaleString(undefined, { maximumFractionDigits: 3 })} km\u00b2`}
-                  >
-                    {formatAreaKm2(metric.areaKm2)}
-                  </div>
-                </div>
-                {metric.threshold && (
-                  <span
-                    className="shrink-0 w-7 h-7 rounded-full grid place-items-center text-[10px] font-bold text-white"
-                    style={{ background: CATEGORY_COLORS[metric.threshold] }}
-                    title={`Meets criterion ${metric.criterion}'s area threshold for ${metric.threshold}. On its own that is not a listing.`}
-                  >
-                    {metric.threshold}
-                  </span>
-                )}
-              </div>
-            ))}
-            <div className="text-[10px] text-zinc-400 leading-snug">
-              AOO based on user defined cell width ({aooCellKm} km),{" "}
-              <button
-                onClick={() => setAooCellOpen((v) => !v)}
-                className="underline text-amber-600 dark:text-amber-500 hover:text-amber-700"
-              >
-                change
-              </button>
-              {aooCellOpen && (
-                <span className="flex items-center gap-1 pt-1">
-                  <input
-                    type="number"
-                    min={0.1}
-                    step={0.5}
-                    value={aooCellKm}
-                    onChange={(e) => {
-                      const next = Number(e.target.value);
-                      if (Number.isFinite(next) && next > 0) setAooCellKm(next);
-                    }}
-                    className={`w-14 tabular-nums ${CHART_INPUT_CLASS}`}
-                  />
-                  <span>km</span>
-                  {aooCellKm !== 2 && (
-                    <button
-                      onClick={() => setAooCellKm(2)}
-                      className="underline hover:text-zinc-600 dark:hover:text-zinc-300"
-                      title="2 km is the Red List standard \u2014 the only width comparable with a published assessment"
-                    >
-                      reset to 2 km
-                    </button>
-                  )}
-                </span>
-              )}
-            </div>
-            <div className="text-[10px] text-zinc-400 leading-snug">
-              {rangeMetrics.aoo.cellCount.toLocaleString()} cells ·{" "}
-              {rangeMetrics.eoo.pointCount.toLocaleString()} records
-              {rangeMetricPoints.fromPointFile > 0 && (
-                <span style={{ color: POINT_FILE_COLOR }}>
-                  {" "}· {rangeMetricPoints.fromPointFile.toLocaleString()} imported
-                </span>
-              )}
-              {rangeMetrics.ownCount > 0 && (
-                <span className="text-violet-600 dark:text-violet-400">
-                  {" "}· {rangeMetrics.ownCount.toLocaleString()} yours
-                </span>
-              )}
-              {!isFullSample && <span className="text-amber-600 dark:text-amber-400"> · partial sample{showAllRecords && allRecordsTiles ? ", without the cyan dots" : ""}</span>}
-            </div>
-          </div>
-        )}
-        {showRangeMetrics && !rangeMetrics && (
-          <div className="mt-1.5 text-[10px] text-zinc-400">
-            No records on the map to measure.
-          </div>
-        )}
-      </div>
-    )}
-    </>
-  );
-
   const pointFileByGbifId = useMemo(() => {
     const map = new Map<number, PointComparison>();
     for (const row of pointFileComparison?.rows ?? []) {
@@ -4293,168 +3779,27 @@ export default function OccurrenceMapRow({
     return map;
   }, [pointFileComparison]);
 
-  /**
-   * What this dashboard has to say about a record, as one line of hover text
-   * for the flag in the corner of its panel.
-   *
-   * A mark rather than rows of prose: that a record is questioned is worth
-   * seeing at a glance, and six cleaning tests spelled out cost more of the
-   * panel than the record's own fields.
-   */
+  /** The hover text for the flag in the corner of a record's panel: see buildRecordMarks. */
   const recordMarks = useCallback(
-    (feature: OccurrenceFeature) => {
-      const p = feature.properties;
-      const marks = (p.qualityFlags ?? []).map((f) => QUALITY_FLAG_LABELS[f as QualityFlag] || f);
-      if (isOutsideNativeRange(p.countryCode, effectiveNativeCountries)) {
-        // Named for the source, as in the table: POWO and the Red List can
-        // disagree about where a species is native.
-        marks.push(
-          `Outside ${nativeRangeSourceLabel} native range${p.country ? ` (recorded in ${p.country})` : ""}`
-        );
-      }
-      return marks.length ? marks.join(" · ") : null;
-    },
+    (feature: OccurrenceFeature) => buildRecordMarks(feature, effectiveNativeCountries, nativeRangeSourceLabel),
     [effectiveNativeCountries, nativeRangeSourceLabel]
   );
 
-  /**
-   * A record's fields as label/value pairs, in the order an assessor reads
-   * them: what it is, where and when, who says so, then the caveats.
-   *
-   * What GBIF publishes, and nothing else: the cleaning flags and the
-   * native-range check are marks on the map beside the point they concern,
-   * where they can be seen without opening anything.
-   */
+  /** A record's fields for its panel, read against the assessor's edits and the point file: see buildRecordFields. */
   const recordFields = useCallback(
     (
       feature: OccurrenceFeature,
       mine?: Georeference,
       inat?: InatObservation,
-      // Set where the georeference editor is drawn under these fields: what
-      // the assessor supplied is in the boxes there, and repeating it in the
-      // table above them made the panel say everything twice.
       opts: { editorBelow?: boolean } = {}
-    ) => {
-      const p = feature.properties;
-      const position = mine
-        ? [mine.decimalLongitude, mine.decimalLatitude]
-        : feature.geometry?.coordinates;
-      const uncertainty = mine?.coordinateUncertaintyInMeters ?? p.coordinateUncertaintyInMeters;
-      // What GBIF publishes about the record, and what this dashboard says
-      // about it, kept apart. Mixed together, "Outside native range" read as
-      // another field off the record rather than a call we made about it.
-      const rows: { label: string; value: string; link?: boolean }[] = [];
-      const notes: { label: string; value: string; flag?: boolean }[] = [];
-      const text = (value: unknown) =>
-        (Array.isArray(value) ? value.join(", ") : value == null ? "" : String(value)).trim();
-      const add = (label: string, value: unknown, link = false) => {
-        const t = text(value);
-        if (t) rows.push({ label, value: t, link });
-      };
-
-      add("Species", p.species);
-      // The CoL name it is filed under, where that isn't the species itself: a
-      // synonym or a subspecies, which the map's shapes tell apart.
-      if (p.colUsageName && p.colUsageName !== p.species) add("Filed as", p.colUsageName);
-      // First among the notes: everything else about the record is read
-      // differently once you know it isn't this species'.
-      if (p.context) notes.push({ label: "Not counted", value: contextNote(p.context, scientificName) });
-      add("Basis", formatBasis(p.basisOfRecord));
-      // The assessor's own reading of the label wins over GBIF's transcription,
-      // and says so — the same bargain as their coordinates.
-      const myDate = assessorDates[p.gbifID];
-      add("Date", myDate ? `${myDate.eventDate} · your date` : (p.eventDate ?? p.year));
-      if (myDate && (p.eventDate ?? p.year)) add("Date on GBIF", p.eventDate ?? p.year);
-      add("Type", p.typeStatus);
-      add("Locality", p.locality || p.verbatimLocality);
-      add("Country", p.country);
-      // With the editor below, this table goes back to being what GBIF
-      // published: its coordinates where it has any, its uncertainty, and
-      // nothing about the position you supplied.
-      const ownFields = opts.editorBelow && mine;
-      const shownPosition = ownFields ? feature.geometry?.coordinates : position;
-      const shownUncertainty = ownFields ? p.coordinateUncertaintyInMeters : uncertainty;
-      if (shownPosition) {
-        add("Coordinates", `${shownPosition[1].toFixed(4)}, ${shownPosition[0].toFixed(4)}`);
-      }
-      add(
-        mine && !ownFields ? "Radius" : "GPS uncertainty",
-        shownUncertainty == null
-          ? null
-          : shownUncertainty >= 1000
-            ? `${(shownUncertainty / 1000).toFixed(1)} km`
-            : `${shownUncertainty} m`
-      );
-      if (mine && !ownFields) {
-        add("Coordinates by", "You");
-        add("Method", mine.georeferenceProtocol);
-        // The reasoning is where an address gets written down — the GEOLocate
-        // result, the herbarium's page for the sheet — so it is the one field
-        // whose links are worth following from here.
-        add("Note", assessorNotes[p.gbifID]?.text ?? mine.georeferenceRemarks, true);
-      }
-      if (p.basisOfRecord === "PRESERVED_SPECIMEN") {
-        // Two fields, not one joined pair. A record can carry a collection
-        // without an institution code — GBIF names the holder through its
-        // GrSciColl key instead — and joining them labelled the collection as
-        // the institution: Naturalis's sheets read "Institution: Botany".
-        //
-        // The registry's name for the holder beats the code where we have it:
-        // "Naturalis Biodiversity Center" says who has the sheet, and "K"
-        // only says so to someone who already knows.
-        const holder = p.institutionKey
-          ? institutionNames[p.institutionKey] ?? knownInstitutionName(p.institutionKey) ?? undefined
-          : undefined;
-        add("Institution", holder ?? p.institutionCode);
-        add("Collection", p.collectionCode);
-      }
-      add("Catalogue no.", p.catalogNumber);
-      add("Recorded by", p.recordedBy ?? inat?.observer);
-      add("Identified by", p.identifiedBy);
-      add("Elevation", p.elevation ?? p.verbatimElevation);
-      add("Dataset", p.datasetName);
-      add("GBIF id", p.gbifID);
-
-      /*
-       * The imported point for this record, folded in rather than given a
-       * panel of its own.
-       *
-       * Two tooltips for one specimen — GBIF's and the assessment's — made you
-       * hold both in your head and diff them by eye, which is the whole task.
-       * Only what differs is listed, and nothing is said at all where the two
-       * agree: agreement is the expected case, and a row announcing it on
-       * every matched record buries the one line that matters.
-       */
-      const imported = pointFileByGbifId.get(p.gbifID);
-      if (imported) {
-        const point = imported.point;
-        const drift = imported.fromGbif;
-        if (drift != null && drift >= 100) {
-          notes.push({
-            label: "Imported position",
-            value: `${drift >= 1000 ? `${(drift / 1000).toFixed(1)} km` : `${Math.round(drift)} m`} from GBIF's`,
-            flag: true,
-          });
-        }
-        // Only a real disagreement is worth a row. The two sides spell the
-        // same value differently — "PreservedSpecimen" against GBIF's
-        // "PRESERVED_SPECIMEN", "J. Smith" against "J Smith" — so they're
-        // compared with case, spacing and punctuation taken out.
-        const same = (x: string, y: string) =>
-          x.toLowerCase().replace(/[^a-z0-9]/g, "") === y.toLowerCase().replace(/[^a-z0-9]/g, "");
-        const differs = (label: string, csv: unknown, gbif: unknown) => {
-          const a = String(csv ?? "").trim();
-          const b = String(gbif ?? "").trim();
-          if (!a || same(a, b)) return;
-          notes.push({ label: `Imported ${label}`, value: b ? `${a} — GBIF: ${b}` : a, flag: !!b });
-        };
-        differs("year", point.fields.event_year, p.year);
-        differs("catalogue no.", point.fields.catalog_no, p.catalogNumber);
-        differs("recorded by", point.fields.recordedby, p.recordedBy);
-        differs("basis", point.fields.basisofrec, p.basisOfRecord);
-      }
-      return { fields: rows, notes };
-    },
+    ) =>
+      buildRecordFields(
+        feature,
+        { scientificName, assessorDates, assessorNotes, institutionNames, pointFileByGbifId },
+        mine,
+        inat,
+        opts
+      ),
     [pointFileByGbifId, institutionNames, assessorDates, assessorNotes, scientificName]
   );
 
@@ -4559,171 +3904,53 @@ export default function OccurrenceMapRow({
     };
   }, [rowMenu]);
 
-  /**
-   * The records set aside as duplicates, by the record each was kept in
-   * favour of.
-   *
-   * Read back out of the exclusions rather than stored: a duplicate is an
-   * excluded record whose reason names the one kept, so there is nothing to
-   * keep in step and nothing to migrate.
-   */
-  const duplicatesByPrimary = useMemo(
-    () => groupDuplicates(occurrences, (o) => o.properties.gbifID, exclusions),
-    [occurrences, exclusions]
-  );
+  const {
+    pendingExclusion,
+    setPendingExclusion,
+    saveGeoreferenceInline,
+    clearGeoreference,
+    handleGeoreferenceDragged,
+    confirmExclusion,
+    includeAgain,
+    duplicatesByPrimary,
+    keepRecord,
+    markDuplicates,
+    saveWork,
+    lastSavedAt,
+    editCount,
+    savableSummary,
+    hasWorkToSave,
+    pendingRestore,
+    setPendingRestore,
+    readRestoreFile,
+    applyRestore,
+    putAllBack,
+    saveAssessorDate,
+    saveAssessorNote,
+    clearAssessorDate,
+    exportablePoints,
+    saveAsPointFile,
+  } = useAssessorActions({
+    speciesKey,
+    scientificName,
+    accountEmail,
+    occurrences,
+    includedOccurrences,
+    georeferences,
+    exclusions,
+    assessorDates,
+    assessorNotes,
+    pinnedPlaces,
+    commitEdits,
+    pointFile,
+    importPointFile,
+    setGeorefMessage,
+  });
 
-  /**
-   * Keeps one record of a group and sets the others aside as duplicates of it.
-   *
-   * The one gesture behind all three ways of saying it: dragging a row onto
-   * another, "keep this one of N" on a point with records stacked under it,
-   * and handing primacy to a record that was itself a duplicate. Each is the
-   * same statement — this is the sheet, those are copies of it.
-   *
-   * Whatever the record kept was before, it is counted afterwards. Without
-   * that, using "keep this one" on a record that was itself a duplicate left
-   * every record in the group excluded and the whole locality vanished from
-   * the list. And where it was a duplicate, the group it belonged to comes
-   * with it: its siblings are re-pointed at it rather than left pointing at a
-   * record that is now a duplicate itself.
-   */
-  const keepRecord = useCallback(
-    (primaryGbifID: number, alsoDuplicates: number[] = []) => {
-      const next = keepRecordIn({
-        exclusions,
-        gbifIDs: occurrences.map((o) => o.properties.gbifID),
-        primaryGbifID,
-        alsoDuplicates,
-        stamp: { excludedAt: new Date().toISOString(), excludedBy: accountEmail || undefined },
-      });
-      const setAside = Object.values(next).filter(
-        (e) => duplicateOf(e) === primaryGbifID
-      ).length;
-      commitEdits(
-        { exclusions: next },
-        `keep GBIF ${primaryGbifID}, set ${setAside} aside as duplicate${setAside === 1 ? "" : "s"}`
-      );
-    },
-    [exclusions, occurrences, accountEmail, commitEdits]
-  );
-
-  const markDuplicates = useCallback(
-    (gbifIDs: number[], primaryGbifID: number) => keepRecord(primaryGbifID, gbifIDs),
-    [keepRecord]
-  );
-
-  /**
-   * Saving the work to a file, and reading one back.
-   *
-   * The edits live in this browser and nowhere else, which is the right
-   * default for one person's interpretation and a bad single point of failure:
-   * clearing site data takes a fortnight of georeferencing with it and no undo
-   * reaches across a reload. This is the way out — one file, written by hand,
-   * read back by hand.
-   */
-  const saveWork = useCallback(() => {
-    const savedAt = new Date().toISOString();
-    const backup = buildEditsBackup({
-      speciesKey,
-      scientificName,
-      savedAt,
-      georeferences,
-      exclusions,
-      dates: assessorDates,
-      notes: assessorNotes,
-      pointFile,
-      pins: pinnedPlaces,
-    });
-    const url = URL.createObjectURL(
-      new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" })
-    );
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = backupFileName(scientificName, savedAt);
-    link.click();
-    URL.revokeObjectURL(url);
-    setLastSavedAt(savedAt);
-  }, [speciesKey, scientificName, georeferences, exclusions, assessorDates, assessorNotes, pointFile, pinnedPlaces]);
-
-  const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
-  /** How many records the assessor has touched. */
-  const editCount = useMemo(
-    () =>
-      new Set([
-        ...Object.keys(georeferences),
-        ...Object.keys(exclusions),
-        ...Object.keys(assessorDates),
-        ...Object.keys(assessorNotes),
-      ]).size,
-    [georeferences, exclusions, assessorDates, assessorNotes]
-  );
-  /**
-   * Everything the file would carry, not just the edited records.
-   *
-   * A morning spent pinning the places a locality description might mean, or
-   * an imported point file, is work in exactly the sense this button exists
-   * for — and both were leaving it greyed out.
-   */
-  const savableSummary = useMemo(() => {
-    const parts: string[] = [];
-    if (editCount > 0) parts.push(`${editCount} record${editCount === 1 ? "" : "s"} edited`);
-    if (pinnedPlaces.length > 0)
-      parts.push(`${pinnedPlaces.length} pin${pinnedPlaces.length === 1 ? "" : "s"}`);
-    if (pointFile) parts.push("an imported point file");
-    return parts.join(", ");
-  }, [editCount, pinnedPlaces.length, pointFile]);
-  const hasWorkToSave = savableSummary !== "";
-  const [pendingRestore, setPendingRestore] = useState<EditsBackup | null>(null);
   const restoreInputRef = useRef<HTMLInputElement | null>(null);
-
-  const readRestoreFile = useCallback(
-    async (file: File) => {
-      const result = readEditsBackup(await file.text(), speciesKey);
-      if ("error" in result) {
-        setGeorefMessage({ kind: "error", text: result.error });
-        return;
-      }
-      setPendingRestore(result.backup);
-    },
-    [speciesKey]
-  );
-
-  /**
-   * Puts a file back, as one undoable edit.
-   *
-   * Restoring is itself an edit — if the file turns out to be the wrong one,
-   * or older than you thought, undo takes you back to what was here. The pins
-   * ride in the same commit as the rest, since they are part of the document
-   * now. The point file is still set separately: it isn't in the document the
-   * history is kept over, so undo doesn't reach it. The dialog counts it
-   * before it asks, so nothing goes quietly.
-   */
-  const applyRestore = useCallback(
-    (backup: EditsBackup) => {
-      commitEdits(
-        {
-          georeferences: backup.georeferences,
-          exclusions: backup.exclusions,
-          dates: backup.dates,
-          notes: backup.notes ?? {},
-          pins: backup.pins ?? [],
-        },
-        `restore the work saved ${backup.savedAt.slice(0, 10)}`
-      );
-      if (backup.pointFile) importPointFile(backup.pointFile);
-      setPendingRestore(null);
-    },
-    [commitEdits, importPointFile]
-  );
 
   /** Whether the "put all back" dialog is up. */
   const [confirmPutAllBack, setConfirmPutAllBack] = useState(false);
-  const putAllBack = useCallback(() => {
-    const count = Object.keys(exclusions).length;
-    if (count === 0) return;
-    commitEdits({ exclusions: {} }, `put all ${count} record${count === 1 ? "" : "s"} back`);
-  }, [exclusions, commitEdits]);
-
   /**
    * A record the table should scroll to and pick out.
    *
@@ -4731,85 +3958,6 @@ export default function OccurrenceMapRow({
    * table only scrolls when the id it's given changes.
    */
   const [focusRecord, setFocusRecord] = useState<number | null>(null);
-  /**
-   * A date the assessor read off the label, and taking it back.
-   *
-   * Held with the georeferences and the exclusions, so one undo covers it and
-   * one export carries it: it is the same kind of thing — the assessor's own
-   * reading of a specimen, kept apart from what GBIF published.
-   */
-  const saveAssessorDate = useCallback(
-    (feature: OccurrenceFeature, eventDate: string, note?: string) => {
-      const gbifID = feature.properties.gbifID;
-      commitEdits(
-        {
-          dates: {
-            ...assessorDates,
-            [gbifID]: {
-              gbifID,
-              eventDate,
-              remarks: note || undefined,
-              addedAt: new Date().toISOString(),
-              addedBy: accountEmail || undefined,
-            },
-          },
-        },
-        `date GBIF ${gbifID} as ${eventDate}`
-      );
-    },
-    [assessorDates, accountEmail, commitEdits]
-  );
-
-  /**
-   * The reasoning about a locality, saved whether or not it has been placed.
-   *
-   * Often it is written first — "two villages of this name; the collector's
-   * route says the eastern one" is how you arrive at the coordinates — and
-   * sometimes it is all there is to say: a locality nobody can place is still
-   * worth recording as one, with why.
-   *
-   * Copied onto the georeference as its remarks where there is one, so an
-   * exported row carries the reasoning to whoever reads it outside this
-   * dashboard. This store is the copy that gets edited.
-   */
-  const saveAssessorNote = useCallback(
-    (feature: OccurrenceFeature, text: string) => {
-      const gbifID = feature.properties.gbifID;
-      const note = text.trim();
-      const nextNotes = { ...assessorNotes };
-      if (note) {
-        nextNotes[gbifID] = {
-          gbifID,
-          text: note,
-          addedAt: new Date().toISOString(),
-          addedBy: accountEmail || undefined,
-        };
-      } else {
-        delete nextNotes[gbifID];
-      }
-      const mine = georeferences[gbifID];
-      commitEdits(
-        {
-          notes: nextNotes,
-          ...(mine
-            ? { georeferences: { ...georeferences, [gbifID]: { ...mine, georeferenceRemarks: note || undefined } } }
-            : {}),
-        },
-        note ? `note how you read GBIF ${gbifID}` : `drop your note on GBIF ${gbifID}`
-      );
-    },
-    [assessorNotes, georeferences, accountEmail, commitEdits]
-  );
-
-  const clearAssessorDate = useCallback(
-    (feature: OccurrenceFeature) => {
-      const next = { ...assessorDates };
-      delete next[feature.properties.gbifID];
-      commitEdits({ dates: next }, `drop your date for GBIF ${feature.properties.gbifID}`);
-    },
-    [assessorDates, commitEdits]
-  );
-
   const showRecordInTable = useCallback(
     (gbifID: number) => {
       // On whichever list holds it. A record you've set aside is in the other
@@ -4853,61 +4001,10 @@ export default function OccurrenceMapRow({
   );
 
   /**
-   * The counted records with a position, as IUCN point rows.
-   *
-   * The assessor's own georeference wins over GBIF's coordinate, which is the
-   * point of having made it — and the row says so, since the file otherwise
-   * gives no sign of which points a person placed.
-   */
-  const exportablePoints = useMemo(
-    () =>
-      includedOccurrences.flatMap((o) => {
-        const p = o.properties;
-        const mine = georeferences[p.gbifID];
-        const position = mine
-          ? ([mine.decimalLongitude, mine.decimalLatitude] as [number, number])
-          : o.geometry?.coordinates;
-        if (!position) return [];
-        return [{
-          gbifID: p.gbifID,
-          species: p.species,
-          latitude: position[1],
-          longitude: position[0],
-          // Their date if they gave one: a point file's event_year is the
-          // year the specimen was collected, not the year GBIF managed to
-          // transcribe.
-          year: assessorDates[p.gbifID] ? null : p.year,
-          eventDate: assessorDates[p.gbifID]?.eventDate ?? p.eventDate,
-          basisOfRecord: p.basisOfRecord,
-          catalogNumber: p.catalogNumber,
-          recordedBy: p.recordedBy,
-          recordNumber: (p as Record<string, unknown>).recordNumber as string | undefined,
-          georeferenced: !!mine,
-        }];
-      }),
-    [includedOccurrences, georeferences, assessorDates]
-  );
-
-  /**
    * Open before writing, so the file's one un-derivable column gets filled.
    * Everything else in it comes from the records; the compiler is a person.
    */
   const [compilerPrompt, setCompilerPrompt] = useState(false);
-
-  const saveAsPointFile = useCallback((compiler: string) => {
-    if (exportablePoints.length === 0) return;
-    const csv = buildIucnPointFileCsv(exportablePoints, {
-      compiler,
-      yearCompiled: new Date().getFullYear(),
-    });
-    const name = (scientificName || "records").replace(/[^A-Za-z0-9]+/g, "_").toLowerCase();
-    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `${name}_IUCN_point_file.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
-  }, [exportablePoints, scientificName]);
 
   /**
    * A context record's one action: it isn't this species' record, so it can't
@@ -4928,206 +4025,30 @@ export default function OccurrenceMapRow({
     </button>
   );
 
-  /**
-   * What you can do with a record you've clicked, drawn at the foot of its
-   * tooltip.
-   *
-   * A click used to open gbif.org outright — one of four things you might
-   * want, and the only one that leaves the page. The rest have no other way in
-   * from the map: reading every field means finding the row in the table,
-   * striking a record out means finding it there too, and settling which of a
-   * stack of duplicate sheets is the real one had no single gesture at all.
-   */
+  /** A record's action buttons, for its panel on the map and for its row's menu. */
   const renderRecordActions = (
     gbifID: number,
     opts: { showOnMap?: boolean; showInTable?: boolean } = {}
-  ) => {
-    const record = occurrencesByGbifId.get(gbifID);
-    const excluded = !!exclusions[gbifID];
-    // Keyed off the record's own coordinates rather than the clicked feature's:
-    // MapLibre hands back geometry that has been through its tile encoding, and
-    // the rounding no longer lands on the key the grouping was built with.
-    const mine = georeferences[gbifID];
-    const position = mine
-      ? [mine.decimalLongitude, mine.decimalLatitude]
-      : record?.geometry?.coordinates;
-    const key = position ? `${position[0].toFixed(4)},${position[1].toFixed(4)}` : null;
-    const stacked = (key && coLocatedByPosition.get(key)) || [];
-    const others = stacked.filter((o) => o.properties.gbifID !== gbifID);
-    /**
-     * The other records carrying this collector's number.
-     *
-     * The same gathering split between herbaria is the commonest duplicate
-     * there is, and the sheets rarely agree on anything else: the institutions
-     * differ by definition, the collector's name is written five ways, and
-     * only some of them were ever georeferenced. The number on the label is
-     * what they do agree on.
-     *
-     * Records already set aside for a reason of their own are left out — that
-     * reason is someone's judgement, and this shouldn't overwrite it.
-     */
-    const recordNo = normaliseCatalogNumber(record?.properties.recordNumber);
-    const sameNumber = recordNo
-      ? occurrences.filter((o) => {
-          const id = o.properties.gbifID;
-          if (id === gbifID) return false;
-          if (normaliseCatalogNumber(o.properties.recordNumber) !== recordNo) return false;
-          const exclusion = exclusions[id];
-          return !exclusion || duplicateOf(exclusion) != null;
-        })
-      : [];
-    const close = () => closeTooltip();
-    return (
-      <>
-        {/* Only from a row's menu: on the map panel you are already looking
-            at the point this would take you to. */}
-        {opts.showOnMap && record && (
-          <button
-            onClick={() => {
-              setRowMenu(null);
-              showRecordOnMap(record);
-            }}
-            title={
-              position
-                ? "Open this record's panel on the map, widening the view to reach it if it's off the edge"
-                : "GBIF gave this record no coordinates, so there is nowhere on the map to show it"
-            }
-            disabled={!position}
-            className="flex w-full items-center gap-1.5 px-1 py-1 rounded hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-40 disabled:hover:bg-transparent"
-          >
-            <svg className="w-3 h-3 shrink-0 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M9 20l-5.5 2V6L9 4m0 16l6-2m-6 2V4m6 14l5.5 2V4L15 6m0 12V6m0 0L9 4" />
-            </svg>
-            Show on map
-          </button>
-        )}
-                {/* Only on a record that is already a duplicate of another:
-                    this is how the group changes its mind about which sheet is
-                    the one to keep. */}
-                {duplicateOf(exclusions[gbifID]) != null && (
-                  <button
-                    onClick={() => {
-                      setRowMenu(null);
-                      keepRecord(gbifID);
-                    }}
-                    title="Count this record instead, and set the others in its group aside as duplicates of it"
-                    className="flex w-full items-start gap-1.5 px-1 py-1 rounded text-left hover:bg-zinc-100 dark:hover:bg-zinc-800"
-                  >
-                    <svg className="w-3 h-3 mt-0.5 shrink-0 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M12 3l2.4 5.3 5.6.6-4.2 3.9 1.2 5.7L12 15.6 6.99 18.5l1.2-5.7L4 8.9l5.6-.6z" />
-                    </svg>
-                    Make this the record kept
-                  </button>
-                )}
-                {/* The mirror of the row menu's "Show on map": the panel says
-                    where a record is, the table says everything else about it.
-                    Not offered from a row's own menu, where you are already on
-                    the row it would scroll to. */}
-                {/* What else has been assessed around this record. On the
-                    record's own panel because that is what a click opens, and
-                    a click is the gesture for "tell me about this one" — the
-                    right-click answers about the ground, which is a different
-                    question and was the wrong home for this. */}
-                {record && position && (
-                  <button
-                    onClick={() => {
-                      setRowMenu(null);
-                      close();
-                      openNearbySearch({
-                        // The record's own coordinates, so the radius is
-                        // centred on the collection locality itself.
-                        lng: position[0],
-                        lat: position[1],
-                        recordName: String(record.properties.species || "this record"),
-                      });
-                    }}
-                    title="Threatened species (CR, EN, VU) with GBIF records around this one, and the threats their assessments cite"
-                    className="flex w-full items-center gap-1.5 px-1 py-1 rounded text-left hover:bg-zinc-100 dark:hover:bg-zinc-800"
-                  >
-                    <svg className="w-3 h-3 shrink-0 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                      <circle cx="12" cy="12" r="3" />
-                      <circle cx="12" cy="12" r="9" strokeDasharray="3 3" />
-                    </svg>
-                    Find nearby threatened species
-                  </button>
-                )}
-                {opts.showInTable && fullscreen && (
-                  <button
-                    onClick={() => showRecordInTable(gbifID)}
-                    title="Scroll the table to this record and pick it out"
-                    className="flex w-full items-center gap-1.5 px-1 py-1 rounded hover:bg-zinc-100 dark:hover:bg-zinc-800"
-                  >
-                    <svg className="w-3 h-3 shrink-0 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                      <rect x="3" y="4" width="18" height="16" rx="1.5" />
-                      <path strokeLinecap="round" d="M3 9h18M9 9v11" />
-                    </svg>
-                    Show in table
-                  </button>
-                )}
-                <button
-                  onClick={() => {
-                    window.open(`https://www.gbif.org/occurrence/${gbifID}`, "_blank", "noopener,noreferrer");
-                    close();
-                  }}
-                  className="flex w-full items-center gap-1.5 px-1 py-1 rounded hover:bg-zinc-100 dark:hover:bg-zinc-800"
-                >
-                  <svg className="w-3 h-3 shrink-0 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M14 3h7v7M10 14L21 3M21 14v7h-7M3 10V3h7" />
-                  </svg>
-                  Open on GBIF
-                </button>
-                <button
-                  onClick={() => {
-                    if (excluded) includeAgain([gbifID]);
-                    else setPendingExclusion([gbifID]);
-                    close();
-                  }}
-                  className="flex w-full items-center gap-1.5 px-1 py-1 rounded hover:bg-zinc-100 dark:hover:bg-zinc-800"
-                >
-                  <svg className="w-3 h-3 shrink-0 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d={excluded ? "M5 13l4 4L19 7" : "M6 18L18 6M6 6l12 12"} />
-                  </svg>
-                  {excluded ? "Put this record back" : "Exclude this record"}
-                </button>
-                {/* Not offered on a record that is already a duplicate: its
-                    menu has "Make this the record kept", which says the same
-                    thing about the group it belongs to, and two ways to say it
-                    on one menu only invited the question of how they differed. */}
-                {others.length > 0 && duplicateOf(exclusions[gbifID]) == null && (
-                  <button
-                    onClick={() => {
-                      keepRecord(gbifID, others.map((o) => o.properties.gbifID));
-                      close();
-                    }}
-                    title="Everything else at this exact position is struck out as a duplicate of this one, with the reason recorded and undoable"
-                    className="flex w-full items-start gap-1.5 px-1 py-1 rounded text-left hover:bg-zinc-100 dark:hover:bg-zinc-800"
-                  >
-                    <svg className="w-3 h-3 mt-0.5 shrink-0 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                      <rect x="9" y="9" width="12" height="12" rx="2" />
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M5 15V5a2 2 0 012-2h10" />
-                    </svg>
-                    Keep this one of {stacked.length} at this point, mark the rest as duplicates
-                  </button>
-                )}
-                {sameNumber.length > 0 && duplicateOf(exclusions[gbifID]) == null && (
-                  <button
-                    onClick={() => {
-                      keepRecord(gbifID, sameNumber.map((o) => o.properties.gbifID));
-                      close();
-                    }}
-                    title={`Every other loaded record carrying record no. ${record?.properties.recordNumber} is struck out as a duplicate of this one, with the reason recorded and undoable`}
-                    className="flex w-full items-start gap-1.5 px-1 py-1 rounded text-left hover:bg-zinc-100 dark:hover:bg-zinc-800"
-                  >
-                    <svg className="w-3 h-3 mt-0.5 shrink-0 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M4 7h16M4 12h16M4 17h10" />
-                    </svg>
-                    Keep this one of {sameNumber.length + 1} with record no.{" "}
-                    {record?.properties.recordNumber}, mark the rest as duplicates
-                  </button>
-                )}
-      </>
-    );
-  };
+  ) => (
+    <RecordActions
+      gbifID={gbifID}
+      opts={opts}
+      occurrences={occurrences}
+      occurrencesByGbifId={occurrencesByGbifId}
+      coLocatedByPosition={coLocatedByPosition}
+      exclusions={exclusions}
+      georeferences={georeferences}
+      fullscreen={fullscreen}
+      closeTooltip={closeTooltip}
+      setRowMenu={setRowMenu}
+      showRecordOnMap={showRecordOnMap}
+      showRecordInTable={showRecordInTable}
+      keepRecord={keepRecord}
+      includeAgain={includeAgain}
+      setPendingExclusion={setPendingExclusion}
+      openNearbySearch={openNearbySearch}
+    />
+  );
 
   const renderClickInfo = (panelId: string) => <MapOverlayCallout overlays={overlays} panelId={panelId} />;
 
@@ -6072,409 +4993,26 @@ export default function OccurrenceMapRow({
                 the `lg:relative` on each control's wrapper. */}
             <div className="relative flex flex-wrap items-center gap-2">
               {/* Basis of Record — dropdown checklist */}
-              <div className="lg:relative" ref={filtersRef}>
-                <button
-                  onClick={() => setFiltersOpen(!filtersOpen)}
-                  title="Basis of Record — which kinds of evidence to include"
-                  aria-label="Basis of Record"
-                  className={`inline-flex items-center gap-1 ${chartControlClass(filtersOpen, "bg-zinc-100 border-zinc-400 text-zinc-800 dark:bg-zinc-800 dark:border-zinc-500 dark:text-zinc-100")}`}
-                >
-                  <svg className="w-3.5 h-3.5 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
-                  </svg>
-                  <span className="hidden @lg:inline @[43rem]:hidden">Basis</span>
-                  <span className="hidden @[43rem]:inline">Basis of Record</span>
-                  {!loadingBreakdown && (
-                    <span className="hidden @lg:inline text-[10px] text-zinc-400 tabular-nums">
-                      {pillDefs.filter(p => checkedTypes[p.key]).length} of {pillDefs.length}
-                    </span>
-                  )}
-                  <svg className={`w-3 h-3 text-zinc-400 transition-transform ${filtersOpen ? "rotate-180" : ""}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-                  </svg>
-                </button>
-                {filtersOpen && !loadingBreakdown && (
-                  <div className={`absolute left-0 right-0 lg:right-auto top-full mt-1 z-50 lg:w-[25rem] max-w-[calc(100vw-1.5rem)] ${CHART_MENU_PANEL_CLASS} py-1`}>
-                    <div className="flex items-center gap-2 px-3 pb-1 text-[10px] font-medium text-zinc-400 dark:text-zinc-500">
-                      <span className="flex-1 min-w-0 flex items-center gap-2">
-                        <button
-                          onClick={() => setCheckedTypes((prev) => {
-                            const next = { ...prev };
-                            for (const p of pillDefs) next[p.key] = true;
-                            return next;
-                          })}
-                          className="hover:text-zinc-600 dark:hover:text-zinc-300 hover:underline"
-                        >
-                          Select all
-                        </button>
-                        <span className="text-zinc-300 dark:text-zinc-600">·</span>
-                        <button
-                          onClick={() => setCheckedTypes((prev) => {
-                            const next = { ...prev };
-                            for (const p of pillDefs) next[p.key] = false;
-                            return next;
-                          })}
-                          className="hover:text-zinc-600 dark:hover:text-zinc-300 hover:underline"
-                        >
-                          Deselect all
-                        </button>
-                      </span>
-                      {!isFullSample && <span className="w-14 text-right shrink-0">Total</span>}
-                      <span className="w-16 text-right shrink-0">{isFullSample ? "Total" : "Loaded"}</span>
-                      <span className="w-12 text-right shrink-0">Cleaned</span>
-                    </div>
-                    {pillDefs.map((pill) => {
-                      const active = checkedTypes[pill.key];
-                      const loadedShown = basisLoadedShownCounts[pill.key] ?? { loaded: 0, shown: 0 };
-                      const canLoadMore = pill.count > loadedShown.loaded;
-                      const isLoadingMore = loadingMoreCategory === pill.key;
-                      const loadMoreCount = Math.min(BASIS_OF_RECORD_LOAD_MORE_BATCH, pill.count - loadedShown.loaded);
-                      return (
-                        <div key={pill.key}>
-                        <label
-                          className="flex items-center gap-2 px-3 py-1.5 hover:bg-zinc-50 dark:hover:bg-zinc-800 cursor-pointer text-xs"
-                          title={`${pill.count.toLocaleString()} total across all of GBIF. ${loadedShown.loaded.toLocaleString()} loaded in your current sample. ${loadedShown.shown.toLocaleString()} of those also pass your other active filters (cleaned).`}
-                        >
-                          <input
-                            type="checkbox"
-                            checked={active}
-                            onChange={() => toggleType(pill.key)}
-                            className="w-3 h-3 rounded accent-emerald-500 shrink-0"
-                          />
-                          <span className={`flex-1 min-w-0 truncate ${active ? "text-zinc-700 dark:text-zinc-200" : "text-zinc-400 dark:text-zinc-500"}`}>
-                            {pill.label}
-                          </span>
-                          {!isFullSample && (
-                            <span className="w-14 text-right tabular-nums shrink-0 text-zinc-400 dark:text-zinc-500">
-                              {pill.count.toLocaleString()}
-                            </span>
-                          )}
-                          <span className="w-16 text-right tabular-nums shrink-0 text-zinc-400 dark:text-zinc-500">
-                            {(isFullSample ? pill.count : loadedShown.loaded).toLocaleString()}
-                          </span>
-                          <span className={`w-12 text-right tabular-nums shrink-0 ${active ? "text-emerald-500 dark:text-emerald-400" : "text-zinc-400 dark:text-zinc-500"}`}>
-                            {loadedShown.shown.toLocaleString()}
-                          </span>
-                        </label>
-                        {canLoadMore && (
-                          <button
-                            onClick={(e) => {
-                              e.preventDefault();
-                              e.stopPropagation();
-                              loadMoreForCategory(pill.key);
-                            }}
-                            disabled={loadingMoreCategory != null}
-                            className="block pl-8 pr-3 -mt-1 pb-1.5 text-[10px] text-zinc-400 dark:text-zinc-500 hover:text-zinc-600 dark:hover:text-zinc-300 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-                          >
-                            {isLoadingMore ? "(loading…)" : `(load ${loadMoreCount.toLocaleString()} more)`}
-                          </button>
-                        )}
-                        </div>
-                      );
-                    })}
-                    {(() => {
-                      const totalCount = pillDefs.reduce((sum, p) => sum + p.count, 0);
-                      const totalLoaded = pillDefs.reduce((sum, p) => sum + (basisLoadedShownCounts[p.key]?.loaded ?? 0), 0);
-                      const totalShown = pillDefs.reduce((sum, p) => sum + (basisLoadedShownCounts[p.key]?.shown ?? 0), 0);
-                      return (
-                        <div className="flex items-center gap-2 px-3 py-1.5 mt-1 border-t border-zinc-100 dark:border-zinc-800 text-xs font-medium">
-                          <span className="w-3 shrink-0" />
-                          <span className="flex-1 min-w-0 text-zinc-700 dark:text-zinc-200">Total</span>
-                          {!isFullSample && (
-                            <span className="w-14 text-right tabular-nums shrink-0 text-zinc-500 dark:text-zinc-400">
-                              {totalCount.toLocaleString()}
-                            </span>
-                          )}
-                          <span className="w-12 text-right tabular-nums shrink-0 text-zinc-500 dark:text-zinc-400">
-                            {(isFullSample ? totalCount : totalLoaded).toLocaleString()}
-                          </span>
-                          <span className="w-12 text-right tabular-nums shrink-0 text-emerald-600 dark:text-emerald-400">
-                            {totalShown.toLocaleString()}
-                          </span>
-                        </div>
-                      );
-                    })()}
-                  </div>
-                )}
-              </div>
+              <BasisOfRecordMenu
+                filters={recordFilters}
+                loadingBreakdown={loadingBreakdown}
+                pillDefs={pillDefs}
+                isFullSample={isFullSample}
+                loadingMoreCategory={loadingMoreCategory}
+                loadMoreForCategory={loadMoreForCategory}
+              />
               {/* Separator */}
               <div className="w-px h-5 bg-zinc-200 dark:bg-zinc-700 mx-0.5 hidden sm:block" />
               {/* Coordinate cleaning — dropdown: max GPS uncertainty + one checkbox per check */}
-              <div className="lg:relative" ref={cleaningFilterRef}>
-                <button
-                  onClick={() => setCleaningFilterOpen(!cleaningFilterOpen)}
-                  aria-label="Coordinate cleaning"
-                  className={`inline-flex items-center gap-1 ${chartControlClass(cleaningFilterOpen, "bg-zinc-100 border-zinc-400 text-zinc-800 dark:bg-zinc-800 dark:border-zinc-500 dark:text-zinc-100")}`}
-                  title="Filter by GPS uncertainty and hide records flagged by coordinate-cleaning checks (e.g. zero coordinates, GBIF headquarters, duplicates)"
-                >
-                  {/* A crosshair, not the funnel Basis of Record uses: with the
-                      labels hidden below lg the two would be indistinguishable. */}
-                  <svg className="w-3.5 h-3.5 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                    <circle cx="12" cy="12" r="7" strokeLinecap="round" strokeLinejoin="round" />
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 2v3M12 19v3M2 12h3M19 12h3" />
-                  </svg>
-                  <span className="hidden @lg:inline @[43rem]:hidden">Cleaning</span>
-                  <span className="hidden @[43rem]:inline">Coordinate cleaning</span>
-                  <span className="hidden @lg:inline text-[10px] text-zinc-400 tabular-nums">
-                    {/* Counts every row in the dropdown, GBIF's own verdict included */}
-                    {flagDefs.filter((d) => appliedChecks[d.key]).length + (hideGbifFlagged ? 1 : 0) + (hasNativeRangeData && nativeRangeOnly ? 1 : 0)} of {flagDefs.length + 1 + (hasNativeRangeData ? 1 : 0)}
-                    {maxUncertainty != null && ` · ≤ ${formatUncertainty(maxUncertainty)}`}
-                  </span>
-                  <svg className={`w-3 h-3 text-zinc-400 transition-transform ${cleaningFilterOpen ? "rotate-180" : ""}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-                  </svg>
-                </button>
-                {cleaningFilterOpen && (
-                  <div className={`absolute left-0 right-0 lg:right-auto top-full mt-1 z-50 lg:w-80 max-w-[calc(100vw-1.5rem)] ${CHART_MENU_PANEL_CLASS} py-1`}>
-                    <div className="flex items-center px-3 pb-1 text-[10px] font-medium text-zinc-400 dark:text-zinc-500">
-                      <button
-                        onClick={() => {
-                          setAppliedChecks((prev) => {
-                            const next = { ...prev };
-                            for (const d of flagDefs) next[d.key] = true;
-                            return next;
-                          });
-                          setHideGbifFlagged(true);
-                          if (hasNativeRangeData) setNativeRangeOnly(true);
-                        }}
-                        className="hover:text-zinc-600 dark:hover:text-zinc-300 hover:underline"
-                      >
-                        Select all
-                      </button>
-                      <span className="text-zinc-300 dark:text-zinc-600 mx-2">·</span>
-                      <button
-                        onClick={() => {
-                          setAppliedChecks((prev) => {
-                            const next = { ...prev };
-                            for (const d of flagDefs) next[d.key] = false;
-                            return next;
-                          });
-                          setHideGbifFlagged(false);
-                          if (hasNativeRangeData) setNativeRangeOnly(false);
-                        }}
-                        className="hover:text-zinc-600 dark:hover:text-zinc-300 hover:underline"
-                      >
-                        Deselect all
-                      </button>
-                    </div>
-                    {flagDefs.map((def) => {
-                      const active = appliedChecks[def.key]; // checked = currently hides matching records
-                      const impact = flagShownCounts[def.key] ?? 0; // how many would flip visibility if toggled
-                      const hasImpact = impact > 0;
-                      return (
-                        <label
-                          key={def.key}
-                          className="flex items-center gap-2 px-3 py-1.5 hover:bg-zinc-50 dark:hover:bg-zinc-800 cursor-pointer text-xs"
-                          title={def.description}
-                        >
-                          <input
-                            type="checkbox"
-                            checked={active}
-                            onChange={() => toggleCheck(def.key)}
-                            className="w-3 h-3 rounded accent-emerald-500 shrink-0"
-                          />
-                          <span className={`flex-1 min-w-0 ${hasImpact ? "text-zinc-700 dark:text-zinc-200" : "text-zinc-400 dark:text-zinc-500"}`}>
-                            {def.label}
-                          </span>
-                          {def.source && (
-                            <a
-                              href={def.source.url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              title={`Reference data source: ${def.source.label}`}
-                              onClick={(e) => {
-                                // Prevent the enclosing <label>'s native click-forwarding from
-                                // toggling the checkbox, without also losing the link's own
-                                // navigation (preventDefault suppresses both, so re-trigger it
-                                // manually).
-                                e.preventDefault();
-                                e.stopPropagation();
-                                window.open(def.source!.url, "_blank", "noopener,noreferrer");
-                              }}
-                              className="shrink-0 text-zinc-300 hover:text-zinc-500 dark:text-zinc-600 dark:hover:text-zinc-400"
-                            >
-                              <FaInfoCircle className="w-3 h-3" />
-                            </a>
-                          )}
-                          <span className={`ml-auto tabular-nums shrink-0 text-[11px] font-medium ${hasImpact ? "text-zinc-600 dark:text-zinc-300" : "text-zinc-300 dark:text-zinc-600"}`}>
-                            {!hasImpact
-                              ? "0 records"
-                              : active
-                                ? `${impact.toLocaleString()} record${impact === 1 ? "" : "s"} hidden`
-                                : `Hide ${impact.toLocaleString()} record${impact === 1 ? "" : "s"}`}
-                          </span>
-                        </label>
-                      );
-                    })}
-                    {/* GBIF's own verdict on a record's coordinates, sitting
-                        with the checks rather than apart from them: it's the
-                        same kind of judgement — this point looks wrong — just
-                        made upstream. Flagged records are always fetched, so
-                        this only ever hides or shows what's already loaded. */}
-                    <label
-                      className={`flex items-center gap-2 px-3 py-1.5 text-xs ${
-                        gbifFlaggedCounts.loaded > 0
-                          ? "hover:bg-zinc-50 dark:hover:bg-zinc-800 cursor-pointer"
-                          : "opacity-50 cursor-not-allowed"
-                      }`}
-                      title="GBIF flags these coordinates as suspect — zero coordinates, a country that doesn't match the position, swapped or negated latitude/longitude. Shown in amber on the map when not hidden."
-                    >
-                      <input
-                        type="checkbox"
-                        checked={hideGbifFlagged}
-                        disabled={gbifFlaggedCounts.loaded === 0}
-                        onChange={() => setHideGbifFlagged((v) => !v)}
-                        className="w-3 h-3 rounded accent-emerald-500 shrink-0"
-                      />
-                      <span className={`flex-1 min-w-0 ${gbifFlaggedCounts.shown > 0 ? "text-zinc-700 dark:text-zinc-200" : "text-zinc-400 dark:text-zinc-500"}`}>
-                        Flagged by GBIF
-                      </span>
-                      <a
-                        href="https://techdocs.gbif.org/en/openapi/"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        title="Reference: GBIF's own geospatial occurrence issues"
-                        onClick={(e) => {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          window.open("https://techdocs.gbif.org/en/openapi/", "_blank", "noopener,noreferrer");
-                        }}
-                        className="shrink-0 text-zinc-300 hover:text-zinc-500 dark:text-zinc-600 dark:hover:text-zinc-400"
-                      >
-                        <FaInfoCircle className="w-3 h-3" />
-                      </a>
-                      <span className={`ml-auto tabular-nums shrink-0 text-[11px] font-medium ${gbifFlaggedCounts.shown > 0 ? "text-zinc-600 dark:text-zinc-300" : "text-zinc-300 dark:text-zinc-600"}`}>
-                        {gbifFlaggedCounts.shown === 0
-                          ? "0 records"
-                          : hideGbifFlagged
-                            ? `${gbifFlaggedCounts.shown.toLocaleString()} record${gbifFlaggedCounts.shown === 1 ? "" : "s"} hidden`
-                            : `Hide ${gbifFlaggedCounts.shown.toLocaleString()} record${gbifFlaggedCounts.shown === 1 ? "" : "s"}`}
-                      </span>
-                    </label>
-                    {hasNativeRangeData && (
-                      <>
-                        <div className="my-1 border-t border-zinc-100 dark:border-zinc-800" />
-                        <label
-                          className="flex items-center gap-2 px-3 py-1.5 hover:bg-zinc-50 dark:hover:bg-zinc-800 cursor-pointer text-xs"
-                          title={
-                            nativeRangeSource === "wcvp"
-                              ? "Hide occurrences reported in a country outside this species' native range, per Kew's World Checklist of Vascular Plants / Plants of the World Online (POWO). Records with no reported country can't be checked."
-                              : "Hide occurrences reported in a country outside this species' native range, per its IUCN Red List assessment (e.g. cultivated botanical-garden specimens). Records with no reported country can't be checked."
-                          }
-                        >
-                          <input
-                            type="checkbox"
-                            checked={nativeRangeOnly}
-                            onChange={() => setNativeRangeOnly((v) => !v)}
-                            className="w-3 h-3 rounded accent-emerald-500 shrink-0"
-                          />
-                          <span className={`flex-1 min-w-0 ${nativeRangeOnly ? "text-zinc-700 dark:text-zinc-200" : "text-zinc-400 dark:text-zinc-500"}`}>
-                            Native range only
-                          </span>
-                          {/* Source picker — only when BOTH sources have real data for this
-                              species, since they can genuinely disagree (issue #82 follow-up:
-                              "we need the powo one for plants too and user can choose") */}
-                          {hasBothNativeRangeSources && (
-                            <div className={`${CHART_SEGMENTED_CLASS} shrink-0`}>
-                              <button
-                                onClick={(e) => {
-                                  e.preventDefault();
-                                  e.stopPropagation();
-                                  setNativeRangeSource("wcvp");
-                                }}
-                                title="Native range per Kew's World Checklist of Vascular Plants (POWO)"
-                                className={chartSegmentClass(nativeRangeSource === "wcvp")}
-                              >
-                                POWO
-                              </button>
-                              <button
-                                onClick={(e) => {
-                                  e.preventDefault();
-                                  e.stopPropagation();
-                                  setNativeRangeSource("redlist");
-                                }}
-                                title="Native range per the IUCN Red List assessment's locations"
-                                className={chartSegmentClass(nativeRangeSource === "redlist")}
-                              >
-                                IUCN
-                              </button>
-                            </div>
-                          )}
-                          <span className={`ml-auto tabular-nums shrink-0 text-[11px] font-medium ${nativeRangeHiddenCount > 0 ? "text-zinc-600 dark:text-zinc-300" : "text-zinc-300 dark:text-zinc-600"}`}>
-                            {nativeRangeHiddenCount === 0
-                              ? "0 records"
-                              : nativeRangeOnly
-                                ? `${nativeRangeHiddenCount.toLocaleString()} record${nativeRangeHiddenCount === 1 ? "" : "s"} hidden`
-                                : `Hide ${nativeRangeHiddenCount.toLocaleString()} record${nativeRangeHiddenCount === 1 ? "" : "s"}`}
-                          </span>
-                        </label>
-                        {loadingWcvpRange && isVascularPlantTaxonGroup(taxonGroup) && (
-                          <div className="px-3 pb-1 text-[10px] text-zinc-400">Checking POWO…</div>
-                        )}
-                      </>
-                    )}
-                    <div className="my-1 border-t border-zinc-100 dark:border-zinc-800" />
-                    <div className="flex items-center gap-2 px-3 py-1.5 text-xs" title="Only show records with a GPS uncertainty at or below this radius">
-                      <span className="w-3 shrink-0" />
-                      <span className="text-zinc-700 dark:text-zinc-200">Max GPS uncertainty</span>
-                      {customUncertaintyMode ? (
-                        <span className="ml-auto flex items-center gap-1">
-                          <input
-                            type="number"
-                            min={0}
-                            step={1}
-                            autoFocus
-                            value={customUncertaintyInput}
-                            placeholder="meters"
-                            onChange={(e) => {
-                              const raw = e.target.value;
-                              setCustomUncertaintyInput(raw);
-                              const n = raw === "" ? null : Math.max(0, parseInt(raw));
-                              setMaxUncertainty(n != null && !Number.isNaN(n) ? n : null);
-                            }}
-                            className={`w-16 ${CHART_INPUT_CLASS}`}
-                          />
-                          <span className="text-zinc-400">m</span>
-                          <button
-                            onClick={() => {
-                              setCustomUncertaintyMode(false);
-                              setCustomUncertaintyInput("");
-                              setMaxUncertainty(null);
-                            }}
-                            title="Back to preset options"
-                            className="text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300"
-                          >
-                            <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                              <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-                            </svg>
-                          </button>
-                        </span>
-                      ) : (
-                        <select
-                          value={maxUncertainty ?? ""}
-                          onChange={(e) => {
-                            if (e.target.value === "custom") {
-                              setCustomUncertaintyMode(true);
-                              setCustomUncertaintyInput("");
-                              setMaxUncertainty(null);
-                            } else {
-                              setMaxUncertainty(e.target.value ? parseInt(e.target.value) : null);
-                            }
-                          }}
-                          className={`ml-auto ${CHART_SELECT_CLASS}`}
-                        >
-                          {UNCERTAINTY_OPTIONS.map((opt) => (
-                            <option key={opt.label} value={opt.value ?? ""}>
-                              {opt.label}
-                            </option>
-                          ))}
-                          <option value="custom">Custom…</option>
-                        </select>
-                      )}
-                    </div>
-                  </div>
-                )}
-              </div>
+              <CoordinateCleaningMenu
+                filters={recordFilters}
+                hasNativeRangeData={hasNativeRangeData}
+                hasBothNativeRangeSources={hasBothNativeRangeSources}
+                nativeRangeSource={nativeRangeSource}
+                setNativeRangeSource={setNativeRangeSource}
+                loadingWcvpRange={loadingWcvpRange}
+                taxonGroup={taxonGroup}
+              />
               {/* Date range — client-side slider filtering the currently loaded sample
                   to an eventDate window. The track spans whatever the filters above
                   allow through (dateFilterableOccurrences), not the species' full GBIF
@@ -6482,222 +5020,12 @@ export default function OccurrenceMapRow({
                   badge is what extends that span. GBIF's search API has no server-side
                   date sort/filter of its own (see api/occurrences/route.ts), so this
                   operates entirely on what's already been paged in. */}
-              <div className="lg:relative" ref={dateRangeRef}>
-                <button
-                  onClick={() => setDateRangeOpen(!dateRangeOpen)}
-                  aria-label="Date range"
-                  className={`inline-flex items-center gap-1 ${chartControlClass(dateRangeOpen, "bg-zinc-100 border-zinc-400 text-zinc-800 dark:bg-zinc-800 dark:border-zinc-500 dark:text-zinc-100")}`}
-                  title="Filter the loaded sample to an observation date range"
-                >
-                  <svg className="w-3.5 h-3.5 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                    <rect x="3" y="4" width="18" height="17" rx="2" strokeLinecap="round" strokeLinejoin="round" />
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M3 9h18M8 2v4M16 2v4" />
-                  </svg>
-                  <span className="hidden @lg:inline @[43rem]:hidden">Date</span>
-                  <span className="hidden @[43rem]:inline">Date range</span>
-                  <span className="hidden @lg:inline text-[10px] text-zinc-400 tabular-nums">
-                    {dateRangeFrom == null && dateRangeTo == null
-                      ? "All dates"
-                      : `${dateRangeFrom ?? sliderMinDate} – ${dateRangeTo ?? sliderMaxDate}`}
-                  </span>
-                  <svg className={`w-3 h-3 text-zinc-400 transition-transform ${dateRangeOpen ? "rotate-180" : ""}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-                  </svg>
-                </button>
-                {dateRangeOpen && (
-                  <div className={`absolute left-0 right-0 lg:right-auto top-full mt-1 z-50 lg:w-80 max-w-[calc(100vw-1.5rem)] ${CHART_MENU_PANEL_CLASS} p-3`}>
-                    {sliderMinDate === sliderMaxDate ? (
-                      <p className="text-xs text-zinc-400 dark:text-zinc-500">Not enough dated records loaded to filter by range.</p>
-                    ) : (
-                      (() => {
-                        const totalDays = Math.max(1, Math.round((new Date(sliderMaxDate).getTime() - new Date(sliderMinDate).getTime()) / 86400000));
-                        const fromDays = dateRangeFrom != null
-                          ? Math.round((new Date(dateRangeFrom).getTime() - new Date(sliderMinDate).getTime()) / 86400000)
-                          : 0;
-                        const toDays = dateRangeTo != null
-                          ? Math.round((new Date(dateRangeTo).getTime() - new Date(sliderMinDate).getTime()) / 86400000)
-                          : totalDays;
-                        const dayOffsetToDate = (days: number) => {
-                          const d = new Date(sliderMinDate);
-                          d.setDate(d.getDate() + days);
-                          return d.toISOString().slice(0, 10);
-                        };
-                        const pct = (days: number) => Math.max(0, Math.min(100, (days / totalDays) * 100));
-
-                        // Assessment markers, positioned against this same track's day
-                        // offsets. Most assessments predate the currently-loaded GBIF
-                        // window (GBIF's own paging is recency-biased — see the comment
-                        // on the outer wrapper), so "before"/"after" the visible track
-                        // are the common case, not an edge case — collapse those into a
-                        // single count badge at the relevant edge rather than a pile of
-                        // off-track dots.
-                        const markerDays = assessmentMarkers.map((m) => ({
-                          ...m,
-                          days: Math.round((new Date(m.date).getTime() - new Date(sliderMinDate).getTime()) / 86400000),
-                        }));
-                        const inRangeMarkers = markerDays.filter((m) => m.days >= 0 && m.days <= totalDays);
-                        const beforeMarkers = markerDays.filter((m) => m.days < 0);
-                        const afterMarkers = markerDays.filter((m) => m.days > totalDays);
-                        const markerLabel = (m: (typeof markerDays)[number]) =>
-                          `${m.date}${m.category ? ` — ${m.category}${m.criteria ? ` (${m.criteria})` : ""}` : ""}${m.isCurrent ? " (current)" : ""}`;
-                        const titleFor = (list: typeof markerDays) => list.map(markerLabel).join("\n");
-
-                        // Snap a handle onto a nearby in-range assessment marker (within
-                        // ~1.5% of the track) so it's easy to trim exactly to "everything
-                        // since this assessment" rather than fighting day-by-day precision.
-                        // Returns the marker itself (not just its day offset) so callers can
-                        // use its exact date string — going back through dayOffsetToDate's
-                        // UTC-parsed-diff/local-reconstructed round trip can drift by a day.
-                        const snapThresholdDays = Math.max(1, Math.round(totalDays * 0.015));
-                        const snapToMarker = (days: number) => {
-                          let closest: (typeof inRangeMarkers)[number] | null = null;
-                          let closestDist = Infinity;
-                          for (const m of inRangeMarkers) {
-                            const dist = Math.abs(m.days - days);
-                            if (dist <= snapThresholdDays && dist < closestDist) {
-                              closest = m;
-                              closestDist = dist;
-                            }
-                          }
-                          return closest;
-                        };
-
-                        return (
-                          <div className="flex flex-col gap-1">
-                            <div className="flex items-center justify-between text-xs text-zinc-600 dark:text-zinc-300">
-                              <span className="font-medium">{dateRangeFrom ?? sliderMinDate}</span>
-                              <span className="text-zinc-400">to</span>
-                              <span className="font-medium">{dateRangeTo ?? sliderMaxDate}</span>
-                            </div>
-                            {/* Timeline: assessment markers above a single track with two
-                                overlapping trim handles — see the .dual-range-thumb rules
-                                in globals.css for how the inputs stack without one
-                                swallowing the other's clicks. Markers and track share the
-                                same relative coordinate space so their % positions line up. */}
-                            <div className={`relative ${assessmentMarkers.length > 0 ? "pt-4" : ""}`}>
-                              {assessmentMarkers.length > 0 && (
-                                <div className="absolute inset-x-0 top-0 h-4">
-                                  {inRangeMarkers.map((m) => {
-                                    const color = m.category ? CATEGORY_COLORS[m.category] : null;
-                                    const solidText = m.category === "EX" || m.category === "EW";
-                                    return (
-                                      <div
-                                        key={m.date}
-                                        className="absolute bottom-0"
-                                        style={{ left: `${pct(m.days)}%`, transform: "translateX(-50%)" }}
-                                        title={`Assessed ${markerLabel(m)}`}
-                                      >
-                                        {color ? (
-                                          <span
-                                            className={`block px-1 rounded-sm text-[8px] leading-[11px] font-semibold whitespace-nowrap ${
-                                              m.isCurrent ? "ring-1 ring-offset-1 ring-zinc-400 dark:ring-zinc-500 dark:ring-offset-zinc-900" : ""
-                                            }`}
-                                            style={
-                                              solidText
-                                                ? { backgroundColor: color, color: "#fff" }
-                                                : { backgroundColor: `${color}20`, color }
-                                            }
-                                          >
-                                            {m.category}
-                                          </span>
-                                        ) : (
-                                          <div className={`w-1.5 h-1.5 rounded-full mx-auto ${m.isCurrent ? "bg-amber-500" : "bg-amber-400/70 dark:bg-amber-500/60"}`} />
-                                        )}
-                                        <div className={`w-px h-1 mx-auto ${m.isCurrent ? "bg-amber-500" : "bg-zinc-300 dark:bg-zinc-600"}`} />
-                                      </div>
-                                    );
-                                  })}
-                                  {beforeMarkers.length > 0 && (
-                                    <div
-                                      className="absolute bottom-0 left-0 text-[9px] leading-none text-amber-600 dark:text-amber-400 cursor-default"
-                                      title={`Assessed before ${sliderMinDate}:\n${titleFor(beforeMarkers)}`}
-                                    >
-                                      ‹{beforeMarkers.length}
-                                    </div>
-                                  )}
-                                  {afterMarkers.length > 0 && (
-                                    <div
-                                      className="absolute bottom-0 right-0 text-[9px] leading-none text-amber-600 dark:text-amber-400 cursor-default"
-                                      title={`Assessed after ${sliderMaxDate}:\n${titleFor(afterMarkers)}`}
-                                    >
-                                      {afterMarkers.length}›
-                                    </div>
-                                  )}
-                                </div>
-                              )}
-                              <div className="relative h-5 flex items-center">
-                                <div className="absolute inset-x-0 h-1.5 rounded-full bg-zinc-200 dark:bg-zinc-700" />
-                                <div
-                                  className="absolute h-1.5 rounded-full bg-blue-500"
-                                  style={{
-                                    left: `${pct(Math.min(fromDays, toDays))}%`,
-                                    right: `${100 - pct(Math.max(fromDays, toDays))}%`,
-                                  }}
-                                />
-                                <input
-                                  type="range"
-                                  min={0}
-                                  max={totalDays}
-                                  value={Math.min(fromDays, toDays)}
-                                  onChange={(e) => {
-                                    const raw = Math.min(parseInt(e.target.value, 10), toDays);
-                                    const snapped = snapToMarker(raw);
-                                    if (snapped) {
-                                      setDateRangeFrom(snapped.days <= 0 ? null : snapped.date);
-                                    } else {
-                                      setDateRangeFrom(raw <= 0 ? null : dayOffsetToDate(raw));
-                                    }
-                                  }}
-                                  onPointerDown={() => setActiveDateHandle("from")}
-                                  style={{ zIndex: activeDateHandle === "from" ? 5 : 3 }}
-                                  className="dual-range-thumb"
-                                  aria-label="From date"
-                                />
-                                <input
-                                  type="range"
-                                  min={0}
-                                  max={totalDays}
-                                  value={Math.max(toDays, fromDays)}
-                                  onChange={(e) => {
-                                    const raw = Math.max(parseInt(e.target.value, 10), fromDays);
-                                    const snapped = snapToMarker(raw);
-                                    if (snapped) {
-                                      setDateRangeTo(snapped.days >= totalDays ? null : snapped.date);
-                                    } else {
-                                      setDateRangeTo(raw >= totalDays ? null : dayOffsetToDate(raw));
-                                    }
-                                  }}
-                                  onPointerDown={() => setActiveDateHandle("to")}
-                                  style={{ zIndex: activeDateHandle === "to" ? 5 : 4 }}
-                                  className="dual-range-thumb"
-                                  aria-label="To date"
-                                />
-                              </div>
-                              <div className="flex items-center justify-between text-[9px] text-zinc-400 dark:text-zinc-500 tabular-nums">
-                                <span>{sliderMinDate}</span>
-                                <span>{sliderMaxDate}</span>
-                              </div>
-                            </div>
-                            {assessmentMarkers.length > 0 && (
-                              <div className="text-[9px] text-zinc-400 dark:text-zinc-500">
-                                Marked dates are Red List assessments, colored by category — drag a handle near one to snap to it.
-                              </div>
-                            )}
-                            {(dateRangeFrom != null || dateRangeTo != null) && (
-                              <button
-                                onClick={() => { setDateRangeFrom(null); setDateRangeTo(null); }}
-                                className="self-start text-[11px] text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300 underline decoration-dotted"
-                              >
-                                Reset to all dates
-                              </button>
-                            )}
-                          </div>
-                        );
-                      })()
-                    )}
-                  </div>
-                )}
-              </div>
+              <DateRangeMenu
+                filters={recordFilters}
+                sliderMinDate={sliderMinDate}
+                sliderMaxDate={sliderMaxDate}
+                assessmentMarkers={assessmentMarkers}
+              />
               {/* Overlays — context layers, back in the toolbar with the
                   filters. On the map they were a panel covering the ground
                   they describe, which on the dashboard's half-width map was a
@@ -6831,105 +5159,20 @@ export default function OccurrenceMapRow({
                 and nothing else, and the photo grid plays the same
                 hover-to-highlight role the list does there. */}
             {!fullscreen && (!breakdown || breakdown.iNaturalist > 0) && (
-            <div className={`order-2 shrink-0 flex flex-col gap-2 sm:order-none ${photosAsRail ? "sm:w-9" : "sm:w-44"}`}>
-              {/* The rail: the panel's name up its side, opening the grid. */}
-              {photosAsRail && (inatPhotos.length > 0 || loadingInatPhotos || inatPhotosFailed) && (
-                <button
-                  type="button"
-                  data-inat-rail
-                  aria-expanded={false}
-                  title="Show iNaturalist photos"
-                  onClick={() => setPhotosOpen(true)}
-                  className="flex-1 flex sm:flex-col items-center gap-2 px-2 py-2 bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-800 hover:text-zinc-800 dark:hover:text-zinc-100"
-                >
-                  <svg className="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
-                    <rect x="3" y="5" width="18" height="14" rx="2" strokeLinecap="round" strokeLinejoin="round" />
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M3 16l5-5 4 4 3-3 6 6" />
-                  </svg>
-                  <span className="text-[11px] font-medium whitespace-nowrap sm:[writing-mode:vertical-rl] sm:rotate-180">
-                    iNaturalist photos{inatTotalCount > 0 ? ` · ${inatTotalCount.toLocaleString()}` : ""}
-                  </span>
-                </button>
-              )}
-              {/* iNat photo grid — only shown when photos exist or loading */}
-              {!photosAsRail && (inatPhotos.length > 0 || loadingInatPhotos || inatPhotosFailed) && (
-                <div className="flex flex-col bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800 overflow-hidden relative z-10">
-                  {/* Header */}
-                  <div className="relative px-2 py-1.5 text-xs sm:text-[10px] font-medium text-zinc-500 dark:text-zinc-400 text-center border-b border-zinc-100 dark:border-zinc-800">
-                    iNaturalist Observations
-                    {photosRail && (
-                      <button
-                        type="button"
-                        aria-label="Hide iNaturalist photos"
-                        title="Hide iNaturalist photos"
-                        onClick={() => setPhotosOpen(false)}
-                        className="absolute right-0.5 top-1/2 -translate-y-1/2 p-1 rounded hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-800 dark:hover:text-zinc-100"
-                      >
-                        <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
-                        </svg>
-                      </button>
-                    )}
-                  </div>
-                  {inatPhotos.length > 0 ? (
-                    <>
-                      {/* Photos — 5-col x 2-row grid on mobile (full-width column there),
-                          2-col x 5-row once the sidebar narrows to w-44 at sm+ */}
-                      <div className={`grid grid-cols-5 sm:grid-cols-2 gap-1 p-1.5 ${loadingInatPhotos ? "opacity-50" : ""}`}>
-                        {inatPhotos.slice(0, inatPageSize).map((obs, idx) => (
-                          <div key={`${inatPage}-${idx}`} className="aspect-square">
-                            <InatPhotoWithPreview
-                              obs={obs}
-                              idx={idx}
-                              onHover={() => setHoveredObs(obs)}
-                              onLeave={() => setHoveredObs(null)}
-                            />
-                          </div>
-                        ))}
-                      </div>
-                      {/* Pagination */}
-                      {inatTotalCount > inatPageSize && (
-                        <div className="flex items-center justify-center px-1.5 py-1 border-t border-zinc-100 dark:border-zinc-800">
-                          <ChartPager
-                            label={`${inatPage + 1}/${Math.ceil(inatTotalCount / inatPageSize)}`}
-                            canPrev={inatPage > 0 && !loadingInatPhotos}
-                            canNext={(inatPage + 1) * inatPageSize < inatTotalCount && !loadingInatPhotos}
-                            onPrev={() => {
-                              const newPage = inatPage - 1;
-                              setInatPage(newPage);
-                              fetchInatPhotos(newPage, inatPageSize);
-                            }}
-                            onNext={() => {
-                              const newPage = inatPage + 1;
-                              setInatPage(newPage);
-                              fetchInatPhotos(newPage, inatPageSize);
-                            }}
-                          />
-                        </div>
-                      )}
-                    </>
-                  ) : inatPhotosFailed && !loadingInatPhotos ? (
-                    <div className="flex flex-col items-center gap-1.5 px-2 py-4 text-center text-xs sm:text-[10px] text-zinc-500 dark:text-zinc-400">
-                      <span>Couldn&apos;t load iNaturalist observations.</span>
-                      <button
-                        type="button"
-                        className="text-blue-600 dark:text-blue-400 hover:underline"
-                        onClick={() => fetchInatPhotos(inatPage, inatPageSize)}
-                      >
-                        Try again
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="flex items-center justify-center py-6">
-                      <svg className="w-4 h-4 animate-spin text-zinc-400" fill="none" viewBox="0 0 24 24">
-                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
-                      </svg>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
+            <InatPhotoPanel
+              photosRail={photosRail}
+              photosAsRail={photosAsRail}
+              setPhotosOpen={setPhotosOpen}
+              inatPhotos={inatPhotos}
+              inatTotalCount={inatTotalCount}
+              inatPage={inatPage}
+              setInatPage={setInatPage}
+              inatPageSize={inatPageSize}
+              loadingInatPhotos={loadingInatPhotos}
+              inatPhotosFailed={inatPhotosFailed}
+              fetchInatPhotos={fetchInatPhotos}
+              setHoveredObs={setHoveredObs}
+            />
             )}
 
             {/* Map(s) — takes remaining width, stretches to match left column */}
@@ -7237,102 +5480,24 @@ export default function OccurrenceMapRow({
                   </div>
                 )}
               </div>
-            {/* A restore replaces what's here, so it says what it holds and what
-                it would replace before it does. Undoable either way — but a
-                dialog is cheaper than finding the undo button afterwards. */}
-            {pendingRestore && createPortal(
-              <div
-                className="fixed inset-0 z-[10001] flex items-center justify-center p-4 bg-black/40"
-                onClick={() => setPendingRestore(null)}
-              >
-                <div
-                  className="w-full max-w-md rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 shadow-xl"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <div className="px-4 py-3 border-b border-zinc-200 dark:border-zinc-700">
-                    <h2 className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
-                      Put back the work saved on {pendingRestore.savedAt.slice(0, 10)}?
-                    </h2>
-                  </div>
-                  <div className="px-4 py-3 text-xs text-zinc-600 dark:text-zinc-300 space-y-1.5">
-                    <p>
-                      The file holds {summariseBackup(pendingRestore)}.
-                    </p>
-                    <p>
-                      {editCount === 0
-                        ? "There is nothing here to replace."
-                        : `It replaces what this browser holds for ${scientificName ?? "this species"} — ${editCount} record${
-                            editCount === 1 ? "" : "s"
-                          } edited. Undo puts that back.`}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2 px-4 py-3 border-t border-zinc-200 dark:border-zinc-700">
-                    <button
-                      onClick={() => setPendingRestore(null)}
-                      className={`ml-auto ${chartControlClass(false, "")}`}
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      onClick={() => applyRestore(pendingRestore)}
-                      className="text-[11px] leading-[14px] px-2 py-0.5 rounded-md border border-zinc-800 bg-zinc-800 text-white hover:bg-zinc-700 dark:bg-zinc-200 dark:text-zinc-900 dark:border-zinc-200 dark:hover:bg-zinc-300 font-medium transition-colors"
-                    >
-                      Restore
-                    </button>
-                  </div>
-                </div>
-              </div>,
-              document.body
+            {pendingRestore && (
+              <RestoreWorkDialog
+                backup={pendingRestore}
+                editCount={editCount}
+                scientificName={scientificName}
+                onRestore={applyRestore}
+                onCancel={() => setPendingRestore(null)}
+              />
             )}
-            {/* Asked in a dialog rather than in the footer, because this undoes
-                every judgement on the list at once and one of them may have
-                taken a paragraph of reasoning to arrive at. Undo brings them
-                back, but only for as long as this session lasts. */}
-            {confirmPutAllBack && createPortal(
-              <div
-                className="fixed inset-0 z-[10001] flex items-center justify-center p-4 bg-black/40"
-                onClick={() => setConfirmPutAllBack(false)}
-              >
-                <div
-                  className="w-full max-w-md rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 shadow-xl"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <div className="px-4 py-3 border-b border-zinc-200 dark:border-zinc-700">
-                    <h2 className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
-                      Put all {excludedOccurrences.length.toLocaleString()} record
-                      {excludedOccurrences.length === 1 ? "" : "s"} back?
-                    </h2>
-                  </div>
-                  <div className="px-4 py-3 text-xs text-zinc-600 dark:text-zinc-300 space-y-1.5">
-                    <p>
-                      Every record you&apos;ve set aside is counted again, and the reasons you gave
-                      go with them — including the ones that record which of a stack of duplicates
-                      you kept.
-                    </p>
-                    <p className="text-zinc-400">
-                      Undo will bring them back for as long as this tab stays open.
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2 px-4 py-3 border-t border-zinc-200 dark:border-zinc-700">
-                    <button
-                      onClick={() => setConfirmPutAllBack(false)}
-                      className={`ml-auto ${chartControlClass(false, "")}`}
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      onClick={() => {
-                        setConfirmPutAllBack(false);
-                        putAllBack();
-                      }}
-                      className="text-[11px] leading-[14px] px-2 py-0.5 rounded-md border border-zinc-800 bg-zinc-800 text-white hover:bg-zinc-700 dark:bg-zinc-200 dark:text-zinc-900 dark:border-zinc-200 dark:hover:bg-zinc-300 font-medium transition-colors"
-                    >
-                      Put all back
-                    </button>
-                  </div>
-                </div>
-              </div>,
-              document.body
+            {confirmPutAllBack && (
+              <PutAllBackDialog
+                count={excludedOccurrences.length}
+                onConfirm={() => {
+                  setConfirmPutAllBack(false);
+                  putAllBack();
+                }}
+                onCancel={() => setConfirmPutAllBack(false)}
+              />
             )}
             {/* The record menu for a right-clicked row, drawn at the pointer.
                 Kept out of the table so it can carry the same buttons the map

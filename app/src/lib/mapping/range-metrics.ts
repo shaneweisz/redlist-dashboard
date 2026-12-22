@@ -204,3 +204,55 @@ export function formatAreaKm2(km2: number): string {
   if (km2 < 1000) return `${km2.toFixed(1)} km²`;
   return `${Math.round(km2).toLocaleString()} km²`;
 }
+
+/**
+ * The points EOO and AOO are measured over: whichever record layers are
+ * switched on. The assessor's own coordinates win over GBIF's for a record,
+ * whether or not GBIF has any.
+ */
+export function buildRangeMetricPoints({
+  includedOccurrences,
+  georeferences,
+  showGbif,
+  drawMyGeoreferences,
+  drawPointFile,
+  pointFile,
+}: {
+  includedOccurrences: { properties: { gbifID: number }; geometry: { coordinates: [number, number] } | null }[];
+  georeferences: Record<number, { decimalLongitude: number; decimalLatitude: number }>;
+  showGbif: boolean;
+  drawMyGeoreferences: boolean;
+  drawPointFile: boolean;
+  pointFile: { points: { longitude: number; latitude: number }[] } | null;
+}) {
+  const points: { lon: number; lat: number }[] = [];
+  let ownCount = 0;
+  if (showGbif || drawMyGeoreferences) {
+    for (const o of includedOccurrences) {
+      // The assessor's own coordinates first, and — the part that matters —
+      // whether or not GBIF has any. A record georeferenced by hand is
+      // precisely one GBIF couldn't place, so requiring GBIF geometry dropped
+      // exactly the points the georeferencing work exists to add.
+      const mine = georeferences[o.properties.gbifID];
+      if (mine) {
+        if (drawMyGeoreferences) {
+          points.push({ lon: mine.decimalLongitude, lat: mine.decimalLatitude });
+          ownCount += 1;
+        }
+        continue;
+      }
+      if (showGbif && o.geometry) {
+        points.push({ lon: o.geometry.coordinates[0], lat: o.geometry.coordinates[1] });
+      }
+    }
+  }
+  if (drawPointFile && pointFile) {
+    for (const point of pointFile.points) {
+      points.push({ lon: point.longitude, lat: point.latitude });
+    }
+  }
+  return { points, ownCount, fromPointFile: drawPointFile && pointFile ? pointFile.points.length : 0 };
+}
+
+/** The points EOO and AOO are measured over, and how many of them are whose. */
+export type RangeMetricPoints = ReturnType<typeof buildRangeMetricPoints>;

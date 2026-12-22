@@ -18,9 +18,14 @@
  * The 24 columns are IUCN's, in the workbook's order. Parsing keys off the
  * header row rather than position, so a file with columns reordered, renamed in
  * case, or carrying extras still reads.
+ *
+ * The other direction is here too: tying a file's points back to the loaded
+ * records (matchPoint), and the map's own records as rows to write a point
+ * file from (buildExportablePoints, buildIucnPointFileCsv).
  */
 
 import { haversineMetres, type LngLat } from "@/lib/mapping/geo-distance";
+import type { OccurrenceFeature } from "./occurrence-types";
 
 /** The columns IUCN's point file specification defines, in the workbook's order. */
 /**
@@ -615,4 +620,81 @@ export function buildIucnPointFileCsv(
     lines.push(IUCN_POINT_FILE_COLUMNS.map((key) => csvField(values[key] ?? "")).join(","));
   }
   return lines.join("\n") + "\n";
+}
+
+type MatchableRecord = {
+  properties: { gbifID: number; catalogNumber?: unknown };
+  geometry: { coordinates: [number, number] } | null;
+};
+
+/** Loaded records by catalogue number, for tying a point file row to one. */
+export function indexByCatalogNumber<T extends MatchableRecord>(occurrences: T[]): Map<string, T> {
+  const index = new Map<string, T>();
+  for (const o of occurrences) {
+    const key = normaliseCatalogNumber(o.properties.catalogNumber as string | undefined);
+    // First wins: two records under one catalogue number can't be told apart
+    // by it, so guessing between them would be worse than the id match.
+    if (key && !index.has(key)) index.set(key, o);
+  }
+  return index;
+}
+
+/**
+ * Tie a point in the file back to a loaded record: by occurrence id first,
+ * then by catalogue number, since GBIF reissues ids when a dataset is
+ * re-indexed.
+ */
+export function matchPoint(
+  point: IucnPoint,
+  occurrencesByGbifId: ReadonlyMap<number, MatchableRecord>,
+  occurrencesByCatalogNo: ReadonlyMap<string, MatchableRecord>
+): MatchedRecord | null {
+  const at = (o: MatchableRecord, via: MatchVia): MatchedRecord => {
+    const coords = o.geometry?.coordinates;
+    return {
+      gbifID: o.properties.gbifID,
+      lat: coords ? coords[1] : null,
+      lon: coords ? coords[0] : null,
+      via,
+    };
+  };
+  const byId = point.gbifID == null ? undefined : occurrencesByGbifId.get(point.gbifID);
+  if (byId) return at(byId, "gbif-id");
+  const byCatalog = occurrencesByCatalogNo.get(normaliseCatalogNumber(point.fields.catalog_no));
+  return byCatalog ? at(byCatalog, "catalog-no") : null;
+}
+
+/**
+ * The records with a position, as IUCN point rows. The assessor's own
+ * georeference wins over GBIF's coordinate, and their date over GBIF's.
+ */
+export function buildExportablePoints(
+  includedOccurrences: OccurrenceFeature[],
+  georeferences: Record<number, { decimalLongitude: number; decimalLatitude: number }>,
+  assessorDates: Record<number, { eventDate: string }>
+) {
+  return includedOccurrences.flatMap((o) => {
+    const p = o.properties;
+    const mine = georeferences[p.gbifID];
+    const position = mine
+      ? ([mine.decimalLongitude, mine.decimalLatitude] as [number, number])
+      : o.geometry?.coordinates;
+    if (!position) return [];
+    return [{
+      gbifID: p.gbifID,
+      species: p.species,
+      latitude: position[1],
+      longitude: position[0],
+      // Their date if they gave one: a point file's event_year is the
+      // year the specimen was collected, not the year GBIF managed to
+      // transcribe.
+      year: assessorDates[p.gbifID] ? null : p.year,
+      eventDate: assessorDates[p.gbifID]?.eventDate ?? p.eventDate,
+      basisOfRecord: p.basisOfRecord,
+      catalogNumber: p.catalogNumber,
+      recordedBy: p.recordedBy,
+      recordNumber: p.recordNumber,
+      georeferenced: !!mine,
+    }];
+  });
 }
