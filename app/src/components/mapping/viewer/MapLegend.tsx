@@ -24,6 +24,12 @@ import type { RecordTypeKey } from "@/lib/mapping/record-filter";
  * is switched on and off: GBIF's records and their colour ramp, the names
  * counted and the related species not counted, the assessor's own layers, and
  * the species drawn by a nearby search.
+ *
+ * These are the species' own data (GBIF's points, the assessor's own
+ * coordinates, an uploaded point file) and switching between them is the
+ * actual work, done while looking at the map. They used to sit in Overlays
+ * alongside protected areas and habitat classes, which made them one more
+ * piece of context when they are the subject.
  */
 export default function MapLegend({
   legendRef,

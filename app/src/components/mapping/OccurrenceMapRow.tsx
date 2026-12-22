@@ -3,12 +3,6 @@
 import { mergeParamsIntoSearch, taxaSelectionForToken } from "@/lib/filter-params";
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import type { MapRef } from "react-map-gl/maplibre";
-
-
-
-
-
-
 import {
   chartControlClass,
 } from "@/components/redlist/chart-controls";
@@ -16,11 +10,8 @@ import { LIST_ZOOM_DEFAULT } from "@/components/mapping/ListZoomControl";
 import NearbySpeciesPanel from "@/components/mapping/NearbySpeciesPanel";
 import InatPhotoPanel from "./InatPhotoPanel";
 import RecordActions from "./RecordActions";
-
-
 import { type OccurrenceFeature } from "@/lib/mapping/occurrence-types";
 import { effortGroupFor } from "@/lib/mapping/sampling-effort";
-
 import {
   type PointFileComparison,
 } from "@/lib/mapping/iucn-point-file";
@@ -43,10 +34,6 @@ import {
 import { useMapOverlays } from "@/hooks/mapping/useMapOverlays";
 import { useDismissOnOutsideClick } from "@/hooks/mapping/useDismissOnOutsideClick";
 import { shownArea } from "@/lib/mapping/map-area";
-
-
-
-
 import {
   buildRecordFields,
   buildRecordMarks,
@@ -54,7 +41,6 @@ import {
 import {
   type Georeference,
 } from "@/lib/mapping/georeferences";
-
 import {
   MapOverlayCallout,
 } from "./viewer/lazy";
@@ -141,6 +127,26 @@ interface OccurrenceMapRowProps {
   onExplainCount?: () => void;
 }
 
+/**
+ * The viewer for one species: this function is the wiring, and little else.
+ *
+ * State and logic are in hooks under hooks/mapping, one concern each: the
+ * records (useOccurrenceData, useRecordFilters, useDrawnRecords, useRecordStyle,
+ * useRecordCounts), the assessor's work (useAssessorEdits, useAssessorActions,
+ * usePointFile, usePlaces), what the map shows (useLayerToggles, useMapView,
+ * useMapFit, useMapOverlays, useNativeRange, useRangeMapLayers,
+ * useRangeMetrics), what the pointer is doing (useRecordHover,
+ * useHoveredRecord, useMapPointer, useMapTools), and the rest of the page
+ * (useNearbySearches, useNearbyOnMap, useListTabs, useInatPhotos).
+ *
+ * What is drawn is in components under ./viewer: ViewerToolbar above, MapArea
+ * holding one MapPanel (two in split view), RecordPane beside or below, and
+ * ViewerDialogs. A MapPanel is the map with its layers, markers and popups as
+ * children, and MapLegend in its corner.
+ *
+ * Each hook's result is passed on whole to the components that read it, so a
+ * new piece of state reaches the map by being added to one hook.
+ */
 function OccurrenceViewer({
   speciesKey,
   countryCode,
@@ -296,10 +302,6 @@ function OccurrenceViewer({
 
   const { legendSize, legendRef, startLegendResize } = useLegendResize();
 
-
-
-
-
   /**
    * How much of the table's own size it's drawn at.
    *
@@ -326,7 +328,6 @@ function OccurrenceViewer({
   // The taxon token matters as much as the search text: the Not Evaluated view
   // won't list anything until the tree is narrowed (there are 1.8M unassessed
   // species), so `search=` on its own arrives at an empty dashboard.
-
 
   const dashboardHref = useMemo(() => {
     if (!scientificName) return "/";
@@ -466,8 +467,6 @@ function OccurrenceViewer({
     visibleGeoreferences,
   } = drawn;
 
-
-
   /**
    * The legend starts rolled up only where it lists several names, drawn or on
    * offer as context: that legend is tall enough to cover the map. With one
@@ -481,20 +480,10 @@ function OccurrenceViewer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loadingOccurrences]);
 
-
-
-
-
-
-
   const split = useAssessmentSplit({ dateFilterableOccurrences, splitDate, assessmentDate, assessmentYear, category, criteria, previousAssessments, filteredOccurrences, rangePolygons, breakdown });
   const {
     postAssessmentOccs,
   } = split;
-
-
-
-
 
   const style = useRecordStyle({ filteredOccurrences, colorByDate, assessmentDate, assessmentYear, exclusions, showTaxonGroups, hiddenTaxonGroups, shapeByGroup, showGbif, mappedOccurrences });
   const {
@@ -504,12 +493,6 @@ function OccurrenceViewer({
     maxDateLabel,
   } = style;
 
-
-
-
-
-
-
   // FitBounds helper using map ref
   const { fitMapToBbox, fitLoadedMap } = useMapFit({ mapRef, bbox, splitView, fullscreen, nearbyActive, draggingRadiusRef });
   const handleMapLoad = useCallback(() => {
@@ -517,13 +500,6 @@ function OccurrenceViewer({
     if (map) setViewArea(shownArea(map));
     fitLoadedMap();
   }, [fitLoadedMap, setViewArea]);
-
-
-
-
-
-
-
 
   // Loaded records by gbifID — the map hands back a feature's properties
   // flattened, so a hit is looked up here for the record itself.
@@ -549,8 +525,6 @@ function OccurrenceViewer({
   const pointFileComparisonRef = useRef<PointFileComparison | null>(null);
   pointFileComparisonRef.current = pointFileComparison;
 
-
-
   const pointer = useMapPointer({ pointFileComparisonRef, occurrencesByGbifIdRef, isTouchDevice, occurrencesByGbifId, hover, tools, nearby, nearbyMap, overlays });
   const {
   } = pointer;
@@ -575,16 +549,9 @@ function OccurrenceViewer({
     handleListEdgeKeyDown,
   } = useListEdgeResize();
 
-
-
-
   const metrics = useRangeMetrics({ includedOccurrences, georeferences, showGbif, drawMyGeoreferences, drawPointFile, pointFile });
   const {
   } = metrics;
-
-
-
-
 
   const shown = useHoveredRecord({ occurrences, splitView, postAssessmentOccs, pointFileComparison, georeferences, includedOccurrences, hover });
   const {
@@ -592,7 +559,7 @@ function OccurrenceViewer({
     institutionNames,
   } = shown;
 
-  // Reusable map panel renderer (used once in normal mode, twice in split view)
+  /** One map panel: called once normally, twice in split view. */
   const renderMapPanel = (
     panelOccurrences: OccurrenceFeature[],
     panelBbox: [number, number, number, number] | null,
@@ -651,12 +618,6 @@ function OccurrenceViewer({
       />
     );
   };
-
-
-
-
-
-
 
   const counts = useRecordCounts({ occurrences, recordSetTotals, totalOccurrences, loadedArea, viewArea, dateRangeFrom, dateRangeTo, splitView, taxonKeys, checkedTypes, countryCode, loadingOccurrences, occurrencesError });
   const {
@@ -722,12 +683,9 @@ function OccurrenceViewer({
     [pointFileByGbifId, institutionNames, assessorDates, assessorNotes, scientificName]
   );
 
-
-
   useEffect(() => {
     setConfirmPutAllBack(false);
   }, [listTab]);
-
 
   useEffect(() => {
     if (!rowMenu) return;
@@ -878,18 +836,7 @@ function OccurrenceViewer({
     />
   );
 
-  /**
-   * The record layers, shown on the map rather than in a dropdown.
-   *
-   * These are the species' own data — GBIF's points, the assessor's own
-   * coordinates, an uploaded point file, the published range — and switching
-   * between them is the actual work, done while looking at the map. They used
-   * to sit in Overlays alongside protected areas and habitat classes, which
-   * made them one more piece of context rather than the subject.
-   *
-   * A function rather than a const so it can be called from renderMapPanel without
-   * caring which of the values below it are declared by then.
-   */
+  /** The legend, for each map panel to place in its corner. */
   const renderRecordLayers = (label: string | null) => (
     <MapLegend
       legendRef={legendRef}
