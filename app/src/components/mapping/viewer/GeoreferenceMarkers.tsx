@@ -32,16 +32,9 @@ export default function GeoreferenceMarkers({
   actions: AssessorActionsState;
   hover: RecordHoverState;
 }) {
-  const {
-    drawMyGeoreferences,
-  } = layers;
-  const {
-    handleGeoreferenceDragged,
-  } = actions;
-  const {
-    hoveredFeature,
-    pinTooltip,
-  } = hover;
+  const { drawMyGeoreferences } = layers;
+  const { handleGeoreferenceDragged } = actions;
+  const { hoveredFeature, pinTooltip } = hover;
   return (
     <>
       {/* The assessor's own georeferences — drawn above the GBIF points

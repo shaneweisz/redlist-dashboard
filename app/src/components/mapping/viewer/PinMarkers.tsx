@@ -23,9 +23,7 @@ export default function PinMarkers({
   setPinnedPlaces: (update: (prev: PinnedPlace[]) => PinnedPlace[], label: string) => void;
   layers: LayerTogglesState;
 }) {
-  const {
-    showPins,
-  } = layers;
+  const { showPins } = layers;
   return (
     <>
       {/* Where the search landed. Pinned rather than just flown to:

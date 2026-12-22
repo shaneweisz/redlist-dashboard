@@ -15,10 +15,7 @@ export default function RangeMetricLayers({
   panelId: string;
   metrics: RangeMetricsState;
 }) {
-  const {
-    eooGeoJson,
-    aooGeoJson,
-  } = metrics;
+  const { eooGeoJson, aooGeoJson } = metrics;
   return (
     <>
       {/* Extent of occurrence and area of occupancy, drawn so the

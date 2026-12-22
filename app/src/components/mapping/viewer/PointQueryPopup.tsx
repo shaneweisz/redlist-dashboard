@@ -33,9 +33,7 @@ export default function PointQueryPopup({
   setMeasure: Dispatch<SetStateAction<[number, number][] | null>>;
   nearby: NearbySearchesState;
 }) {
-  const {
-    openNearbySearch,
-  } = nearby;
+  const { openNearbySearch } = nearby;
   return (
     <>
       {/* What's here: the ground's height, and what protects it. */}

@@ -23,16 +23,9 @@ export default function PointFileMarkers({
   pointFileState: PointFileState;
   nearby: NearbySearchesState;
 }) {
-  const {
-    drawPointFile,
-  } = layers;
-  const {
-    pointFileGeoJson,
-  } = pointFileState;
-  const {
-    nearbySearches,
-    nearbyRingsGeoJson,
-  } = nearby;
+  const { drawPointFile } = layers;
+  const { pointFileGeoJson } = pointFileState;
+  const { nearbySearches, nearbyRingsGeoJson } = nearby;
   return (
     <>
       {/* The IUCN point file, when one is loaded — the assessment's

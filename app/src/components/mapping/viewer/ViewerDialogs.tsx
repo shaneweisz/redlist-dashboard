@@ -1,13 +1,11 @@
 "use client";
 
 import { createPortal } from "react-dom";
-import { InatObservation } from "@/components/InatPhotoCard";
 import { CHART_MENU_PANEL_CLASS } from "@/components/redlist/chart-controls";
 import CompilerDialog from "@/components/mapping/CompilerDialog";
 import PutAllBackDialog from "../PutAllBackDialog";
 import RestoreWorkDialog from "../RestoreWorkDialog";
 import { type OccurrenceFeature } from "@/lib/mapping/occurrence-types";
-import { type Georeference } from "@/lib/mapping/georeferences";
 import { ExclusionDialog, PointFileDialog } from "./lazy";
 import type { InatPhotosState } from "@/hooks/mapping/useInatPhotos";
 import type { PointFileState } from "@/hooks/mapping/usePointFile";
@@ -15,6 +13,7 @@ import type { AssessorActionsState } from "@/hooks/mapping/useAssessorActions";
 import type { AssessorEditsState } from "@/hooks/mapping/useAssessorEdits";
 import type { ListTabsState } from "@/hooks/mapping/useListTabs";
 import type { Dispatch, SetStateAction } from "react";
+import type { RecordFieldsOf } from "@/lib/mapping/record-fields";
 
 /**
  * The viewer's dialogs and the list's row menu: importing a point file, naming
@@ -42,7 +41,7 @@ export default function ViewerDialogs({
   compilerPrompt: boolean;
   setCompilerPrompt: Dispatch<SetStateAction<boolean>>;
   occurrencesByGbifId: Map<number, OccurrenceFeature>;
-  recordFields: (feature: OccurrenceFeature, mine?: Georeference, inat?: InatObservation, opts?: { editorBelow?: boolean; }) => { fields: { label: string; value: string; link?: boolean; }[]; notes: { label: string; value: string; flag?: boolean; }[]; };
+  recordFields: RecordFieldsOf;
   confirmPutAllBack: boolean;
   setConfirmPutAllBack: Dispatch<SetStateAction<boolean>>;
   rowMenu: { gbifID: number; x: number; y: number; } | null;
@@ -73,16 +72,9 @@ export default function ViewerDialogs({
     setPendingRestore,
     putAllBack,
   } = actions;
-  const {
-    georeferences,
-    exclusions,
-  } = edits;
-  const {
-    inatPhotosByGbifId,
-  } = inat;
-  const {
-    excludedOccurrences,
-  } = tabs;
+  const { georeferences, exclusions } = edits;
+  const { inatPhotosByGbifId } = inat;
+  const { excludedOccurrences } = tabs;
   return (
     <>
       {pointFileOpen && (

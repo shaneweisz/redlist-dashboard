@@ -1,6 +1,6 @@
 "use client";
 
-import { InatObservation, getThumbUrl } from "@/components/InatPhotoCard";
+import { getThumbUrl } from "@/components/InatPhotoCard";
 import MapGeoreferenceEditor from "../MapGeoreferenceEditor";
 import { type OccurrenceFeature } from "@/lib/mapping/occurrence-types";
 import { isGeoreferenceable } from "../OccurrenceListTable";
@@ -11,6 +11,7 @@ import type { InatPhotosState } from "@/hooks/mapping/useInatPhotos";
 import type { AssessorActionsState } from "@/hooks/mapping/useAssessorActions";
 import type { RecordHoverState } from "@/hooks/mapping/useRecordHover";
 import type { LocalityNote } from "@/lib/mapping/georeferences";
+import type { RecordFieldsOf } from "@/lib/mapping/record-fields";
 
 /**
  * The record panel that opens on the map for a GBIF record, and the highlight
@@ -42,7 +43,7 @@ export default function RecordPanel({
   hoveredGroup: OccurrenceFeature[];
   georeferences: Record<number, Georeference>;
   fullscreen: boolean;
-  recordFields: (feature: OccurrenceFeature, mine?: Georeference, inat?: InatObservation, opts?: { editorBelow?: boolean; }) => { fields: { label: string; value: string; link?: boolean; }[]; notes: { label: string; value: string; flag?: boolean; }[]; };
+  recordFields: RecordFieldsOf;
   recordMarks: (feature: OccurrenceFeature) => string | null;
   assessorNotes: Record<number, LocalityNote>;
   renderContextActions: (gbifID: number) => React.JSX.Element;
@@ -64,14 +65,8 @@ export default function RecordPanel({
     clearHoverSoon,
     closeTooltip,
   } = hover;
-  const {
-    inatPhotosByGbifId,
-  } = inat;
-  const {
-    saveGeoreferenceInline,
-    saveAssessorNote,
-    clearGeoreference,
-  } = actions;
+  const { inatPhotosByGbifId } = inat;
+  const { saveGeoreferenceInline, saveAssessorNote, clearGeoreference } = actions;
   return (
     <>
       {/* Highlighted dot when hovering an iNat thumbnail (only in the correct split panel) */}

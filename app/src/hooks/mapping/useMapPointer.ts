@@ -56,15 +56,8 @@ export function useMapPointer({
     tooltipHeld,
     clearHoverSoon,
   } = hover;
-  const {
-    measure,
-    setMeasure,
-    setPointQuery,
-    openPointQuery,
-  } = tools;
-  const {
-    nearbyPoints,
-  } = nearby;
+  const { measure, setMeasure, setPointQuery, openPointQuery } = tools;
+  const { nearbyPoints } = nearby;
   const {
     setNearbyShownGroup,
     setNearbyShownIndex,
@@ -130,7 +123,12 @@ export function useMapPointer({
       setPointFileHover({ row, lat, lng, panelId });
       pinTooltip();
     },
-    [pointFileComparisonRef, occurrencesByGbifIdRef, pointFileHover?.row, setHoveredFeature, setHoveredPanel, setPointFileHover, pinTooltip, tooltipPinned, hoveredFeature?.properties.gbifID, cancelHoverClear, setHoverSource, setHoverAnchor, setGroupIndex, closeTooltip]
+    [
+      pointFileComparisonRef, occurrencesByGbifIdRef, pointFileHover?.row, setHoveredFeature,
+      setHoveredPanel, setPointFileHover, pinTooltip, tooltipPinned,
+      hoveredFeature?.properties.gbifID, cancelHoverClear, setHoverSource, setHoverAnchor,
+      setGroupIndex, closeTooltip,
+    ]
   );
 
   const handleMapClick = useCallback((e: MapLayerMouseEvent, panelId: string) => {
@@ -200,7 +198,12 @@ export function useMapPointer({
     // say about the spot — the protected areas covering it, its habitat class,
     // its ecoregion, its sampling effort — answered in one callout beside it.
     overlays.queryAt(e.target, e.lngLat.lng, e.lngLat.lat, panelId);
-  }, [measure, setPointQuery, overlays, setMeasure, nearbyPoints, setNearbyShownGroup, setNearbyShownIndex, closeTooltip, tooltipPinned, hoveredFeature?.properties.gbifID, occurrencesByGbifIdRef, cancelHoverClear, setHoverSource, setHoveredFeature, setHoveredPanel, pinTooltip]);
+  }, [
+    measure, setPointQuery, overlays, setMeasure, nearbyPoints, setNearbyShownGroup,
+    setNearbyShownIndex, closeTooltip, tooltipPinned, hoveredFeature?.properties.gbifID,
+    occurrencesByGbifIdRef, cancelHoverClear, setHoverSource, setHoveredFeature, setHoveredPanel,
+    pinTooltip,
+  ]);
 
   /**
    * Right-click asks what this spot is: its coordinates, the ground elevation,
@@ -326,7 +329,11 @@ export function useMapPointer({
     } else if (!tooltipHeld) {
       clearHoverSoon();
     }
-  }, [isTouchDevice, draggingRadius, setHoveringRing, tooltipPinnedRef, tooltipHeld, occurrencesByGbifId, setHoverSource, setHoveredFeature, setHoveredPanel, cancelHoverClear, hoveredFeature?.properties.gbifID, setGroupIndex, clearHoverSoon]);
+  }, [
+    isTouchDevice, draggingRadius, setHoveringRing, tooltipPinnedRef, tooltipHeld,
+    occurrencesByGbifId, setHoverSource, setHoveredFeature, setHoveredPanel, cancelHoverClear,
+    hoveredFeature?.properties.gbifID, setGroupIndex, clearHoverSoon,
+  ]);
 
   const handleMapMouseLeave = useCallback(() => {
     setHoveringPoint(false);

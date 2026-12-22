@@ -8,6 +8,7 @@ import { gbifRecordTiles } from "@/lib/mapping/gbif-record-tiles";
 import { areaWithin } from "@/lib/mapping/map-area";
 import type { RecordSetTotals } from "@/lib/mapping/occurrence-types";
 import type { MapArea } from "@/lib/mapping/map-area";
+import type { RecordTypeKey } from "@/lib/mapping/record-filter";
 
 /**
  * How much of the species is loaded, for the counts row and the legend:
@@ -39,7 +40,7 @@ export function useRecordCounts({
   dateRangeTo: string | null;
   splitView: boolean;
   taxonKeys: string[];
-  checkedTypes: Record<"humanObservation" | "machineObservation" | "observation" | "preservedSpecimen" | "fossilSpecimen" | "livingSpecimen" | "materialSample" | "materialCitation" | "occurrence", boolean>;
+  checkedTypes: Record<RecordTypeKey, boolean>;
   countryCode: string | null | undefined;
   loadingOccurrences: boolean;
   occurrencesError: boolean;

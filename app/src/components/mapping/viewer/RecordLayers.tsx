@@ -2,7 +2,7 @@
 
 import { UNCERTAINTY_RING_COLOR } from "@/lib/mapping/occurrence-style";
 import { type OccurrenceFeature } from "@/lib/mapping/occurrence-types";
-import { HOLLOW_IMAGE_PREFIX } from "@/lib/mapping/occurrence-taxa-groups";
+import { HOLLOW_IMAGE_PREFIX, SHAPE_IMAGE_PREFIX, SHAPE_RADIUS } from "@/lib/mapping/occurrence-taxa-groups";
 import { Layer, Source } from "../map-gl";
 import { slotId } from "../overlays/layer-slots";
 import AllRecordsLayer from "../AllRecordsLayer";
@@ -21,8 +21,7 @@ export default function RecordLayers({
   panelOccurrences,
   allRecordsTiles,
   styledGeoJson,
-  circleLayerStyle,
-  shapeLayerStyle,
+  hoveredId,
   contextShown,
   contextGeoJson,
   nativeRange,
@@ -33,25 +32,56 @@ export default function RecordLayers({
   panelOccurrences: OccurrenceFeature[];
   allRecordsTiles: string | null;
   styledGeoJson: GeoJSON.FeatureCollection;
-  circleLayerStyle: { id: string; type: "circle"; paint: { "circle-radius": number; "circle-color": string; "circle-opacity": number; "circle-stroke-color": string; "circle-stroke-width": number; "circle-stroke-opacity": number; }; filter: boolean; };
-  shapeLayerStyle: { id: string; type: "symbol"; filter: boolean; layout: { "icon-image": string; "icon-size": number; "icon-allow-overlap": boolean; "icon-ignore-placement": boolean; }; paint: { "icon-color": string; "icon-opacity": number; "icon-halo-color": string; "icon-halo-width": number; }; };
+  /** The record under the pointer or pointed at in the list, drawn larger; -1 for none. */
+  hoveredId: number;
   contextShown: ContextOccurrence[];
   contextGeoJson: GeoJSON.FeatureCollection;
   nativeRange: NativeRangeState;
   layers: LayerTogglesState;
 }) {
-  const {
-    showPowoRangeOverlay,
-    powoRangeGeoJson,
-    showIucnRangeOverlay,
-    iucnRangeGeoJson,
-  } = nativeRange;
-  const {
-    showGbif,
-    showUncertainty,
-    showAllRecords,
-    showContext,
-  } = layers;
+  const { showPowoRangeOverlay, powoRangeGeoJson, showIucnRangeOverlay, iucnRangeGeoJson } = nativeRange;
+  const { showGbif, showUncertainty, showAllRecords, showContext } = layers;
+  // The hovered record's size, picked per feature by the layer: a feature's
+  // hover value when it is the one under the pointer (or the row being
+  // pointed at in the list), its resting value otherwise.
+  const hoverAware = (resting: string, hovered: string) =>
+    ["case", ["==", ["get", "gbifID"], hoveredId], ["get", hovered], ["get", resting]];
+
+  // Circle layer paint properties (data-driven from feature properties)
+  const circleLayerStyle = {
+    id: `occ-circles-${panelId}`,
+    type: "circle" as const,
+    paint: {
+      "circle-radius": hoverAware("_radius", "_hoverRadius") as unknown as number,
+      "circle-color": ["get", "_fillColor"] as unknown as string,
+      "circle-opacity": ["get", "_fillOpacity"] as unknown as number,
+      "circle-stroke-color": ["get", "_strokeColor"] as unknown as string,
+      "circle-stroke-width": hoverAware("_strokeWidth", "_hoverStrokeWidth") as unknown as number,
+      "circle-stroke-opacity": ["get", "_strokeOpacity"] as unknown as number,
+    },
+    filter: ["==", ["get", "_shape"], "circle"] as unknown as boolean,
+  };
+  // Every other shape: the same fill and outline, from a distance-field image
+  // (registerShapeImages) tinted per feature. Radius as the circle's, the
+  // outline outside it as the circle's stroke is.
+  const shapeLayerStyle = {
+    id: `occ-shapes-${panelId}`,
+    type: "symbol" as const,
+    filter: ["!=", ["get", "_shape"], "circle"] as unknown as boolean,
+    layout: {
+      "icon-image": ["concat", SHAPE_IMAGE_PREFIX, ["get", "_shape"]] as unknown as string,
+      "icon-size": ["/", hoverAware("_radius", "_hoverRadius"), SHAPE_RADIUS] as unknown as number,
+      "icon-allow-overlap": true,
+      "icon-ignore-placement": true,
+    },
+    paint: {
+      "icon-color": ["get", "_fillColor"] as unknown as string,
+      "icon-opacity": ["max", ["get", "_fillOpacity"], ["get", "_strokeOpacity"]] as unknown as number,
+      "icon-halo-color": ["get", "_strokeColor"] as unknown as string,
+      "icon-halo-width": hoverAware("_strokeWidth", "_hoverStrokeWidth") as unknown as number,
+    },
+  };
+
   return (
     <>
       {/* POWO / IUCN native-range overlays — shade the countries each

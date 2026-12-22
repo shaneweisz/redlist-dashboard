@@ -17,6 +17,7 @@ import type { Dispatch, RefObject, SetStateAction } from "react";
 import type { ContextOccurrence } from "@/lib/mapping/occurrence-types";
 import type { ContextGroup } from "@/lib/mapping/occurrence-taxa-groups";
 import type { RecordTypeBreakdown } from "@/hooks/mapping/useRecordBreakdown";
+import type { RecordTypeKey } from "@/lib/mapping/record-filter";
 
 /**
  * The legend in the map's bottom-left corner, which is also where each layer
@@ -85,7 +86,7 @@ export default function MapLegend({
   allRecordsTiles: string | null;
   breakdown: RecordTypeBreakdown | null;
   tileDates: { from: string | null; to: string | null; };
-  checkedTypes: Record<"humanObservation" | "machineObservation" | "observation" | "preservedSpecimen" | "fossilSpecimen" | "livingSpecimen" | "materialSample" | "materialCitation" | "occurrence", boolean>;
+  checkedTypes: Record<RecordTypeKey, boolean>;
   showTaxonGroups: boolean;
   onExplainCount: (() => void) | undefined;
   taxonGroupList: TaxonGroup[];
@@ -128,16 +129,8 @@ export default function MapLegend({
     showExcludedOnMap,
     setShowExcludedOnMap,
   } = layers;
-  const {
-    pointFile,
-  } = pointFileState;
-  const {
-    taxonTotals,
-    countedTaxa,
-    contextOccurrences,
-    contextTotal,
-    recordSetTotals,
-  } = data;
+  const { pointFile } = pointFileState;
+  const { taxonTotals, countedTaxa, contextOccurrences, contextTotal, recordSetTotals } = data;
   const {
     nearbyActive,
     nearbyHidden,

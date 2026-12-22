@@ -58,20 +58,9 @@ export default function ViewerToolbar({
   nativeRange: NativeRangeState;
   view: MapViewState;
 }) {
-  const {
-    pillDefs,
-    sliderMinDate,
-    sliderMaxDate,
-    assessmentMarkers,
-  } = split;
-  const {
-    isFullSample,
-    nothingToMap,
-  } = counts;
-  const {
-    loadingMoreCategory,
-    loadMoreForCategory,
-  } = data;
+  const { pillDefs, sliderMinDate, sliderMaxDate, assessmentMarkers } = split;
+  const { isFullSample, nothingToMap } = counts;
+  const { loadingMoreCategory, loadMoreForCategory } = data;
   const {
     hasNativeRangeData,
     hasBothNativeRangeSources,
@@ -79,12 +68,7 @@ export default function ViewerToolbar({
     setNativeRangeSource,
     loadingWcvpRange,
   } = nativeRange;
-  const {
-    splitView,
-    splitDate,
-    setSplitDate,
-    setSplitView,
-  } = view;
+  const { splitView, splitDate, setSplitDate, setSplitView } = view;
   return (
     
       <div className="@container p-2 bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800">

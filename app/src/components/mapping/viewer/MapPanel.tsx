@@ -1,17 +1,14 @@
 "use client";
 
 import type { MapRef, MapLayerMouseEvent, MapTouchEvent } from "react-map-gl/maplibre";
-import { InatObservation } from "@/components/InatPhotoCard";
 import { BASEMAP_STYLES } from "@/lib/mapping/basemaps";
 import { type OccurrenceFeature } from "@/lib/mapping/occurrence-types";
-import { SHAPE_IMAGE_PREFIX, SHAPE_RADIUS } from "@/lib/mapping/occurrence-taxa-groups";
 import { MapGL, MapLayerSlots, ScaleControl } from "../map-gl";
 import { BasemapPicker, LocateButton, LocateNotice } from "../MapCornerControls";
 import { beginRadiusDrag } from "@/lib/mapping/radius-drag";
 import MapOverlayLegend from "../overlays/MapOverlayLegend";
 import { allRecordsSourceId } from "../AllRecordsLayer";
 import { shownArea } from "@/lib/mapping/map-area";
-import { type Georeference } from "@/lib/mapping/georeferences";
 import { MapOverlayLayers, MapPlaceSearch } from "./lazy";
 import { registerShapeImages } from "./shapes";
 import EditHistoryPanel from "./EditHistoryPanel";
@@ -51,6 +48,7 @@ import type { RecordCountsState } from "@/hooks/mapping/useRecordCounts";
 import type { HoveredRecordState } from "@/hooks/mapping/useHoveredRecord";
 import type { MapPointerState } from "@/hooks/mapping/useMapPointer";
 import type { Dispatch, RefObject, SetStateAction } from "react";
+import type { RecordFieldsOf } from "@/lib/mapping/record-fields";
 
 /**
  * One map with everything drawn on it and around it: the counts row above, the
@@ -122,7 +120,7 @@ export default function MapPanel({
   handleMapLoad: () => void;
   renderClickInfo: (panelId: string) => React.JSX.Element;
   setListTab: Dispatch<SetStateAction<string>>;
-  recordFields: (feature: OccurrenceFeature, mine?: Georeference, inat?: InatObservation, opts?: { editorBelow?: boolean; }) => { fields: { label: string; value: string; link?: boolean; }[]; notes: { label: string; value: string; flag?: boolean; }[]; };
+  recordFields: RecordFieldsOf;
   recordMarks: (feature: OccurrenceFeature) => string | null;
   renderContextActions: (gbifID: number) => React.JSX.Element;
   renderRecordActions: (gbifID: number, opts?: { showOnMap?: boolean; showInTable?: boolean; }) => React.JSX.Element;
@@ -157,14 +155,8 @@ export default function MapPanel({
   inat: InatPhotosState;
   rangeMap: RangeMapLayersState;
 }) {
-  const {
-    styledCollectionFor,
-    uncertaintyNoteText,
-    uncertaintyRingsFor,
-  } = style;
-  const {
-    hoveredFeature,
-  } = hover;
+  const { styledCollectionFor, uncertaintyNoteText, uncertaintyRingsFor } = style;
+  const { hoveredFeature } = hover;
   const {
     splitView,
     sharedViewState,
@@ -184,13 +176,7 @@ export default function MapPanel({
     occurrencesError,
     retryOccurrences,
   } = data;
-  const {
-    isFullSample,
-    georeferencedTotal,
-    georeferencedLoadedCount,
-    allRecordsTiles,
-    viewLoaded,
-  } = counts;
+  const { isFullSample, georeferencedTotal, georeferencedLoadedCount, allRecordsTiles, viewLoaded } = counts;
   const {
     georeferencedFilteredCount,
     contextShown,
@@ -198,10 +184,7 @@ export default function MapPanel({
     visibleGeoreferences,
     georeferenceCirclesGeoJson,
   } = drawn;
-  const {
-    showAllRecords,
-    setAllRecordsFailed,
-  } = layers;
+  const { showAllRecords, setAllRecordsFailed } = layers;
   const {
     handleMapClick,
     handleMapContextMenu,
@@ -236,10 +219,7 @@ export default function MapPanel({
     setNearbyShownIndex,
     setNearbyShownGroup,
   } = nearbyMap;
-  const {
-    nearbyActive,
-    setNearbyRadius,
-  } = nearby;
+  const { nearbyActive, setNearbyRadius } = nearby;
   const {
     myLocation,
     previewPlace,
@@ -271,47 +251,8 @@ export default function MapPanel({
     jumpBack: jumpBackEdits,
   } = edits;
   const styledGeoJson = styledCollectionFor(panelOccurrences);
-  // The hovered record's size, picked per feature by the layer: a feature's
-  // hover value when it is the one under the pointer (or the row being
-  // pointed at in the list), its resting value otherwise. -1 is no record.
+  // -1 is no record.
   const hoveredId = hoveredFeature?.properties.gbifID ?? -1;
-  const hoverAware = (resting: string, hovered: string) =>
-    ["case", ["==", ["get", "gbifID"], hoveredId], ["get", hovered], ["get", resting]];
-
-  // Circle layer paint properties (data-driven from feature properties)
-  const circleLayerStyle = {
-    id: `occ-circles-${panelId}`,
-    type: "circle" as const,
-    paint: {
-      "circle-radius": hoverAware("_radius", "_hoverRadius") as unknown as number,
-      "circle-color": ["get", "_fillColor"] as unknown as string,
-      "circle-opacity": ["get", "_fillOpacity"] as unknown as number,
-      "circle-stroke-color": ["get", "_strokeColor"] as unknown as string,
-      "circle-stroke-width": hoverAware("_strokeWidth", "_hoverStrokeWidth") as unknown as number,
-      "circle-stroke-opacity": ["get", "_strokeOpacity"] as unknown as number,
-    },
-    filter: ["==", ["get", "_shape"], "circle"] as unknown as boolean,
-  };
-  // Every other shape: the same fill and outline, from a distance-field image
-  // (registerShapeImages) tinted per feature. Radius as the circle's, the
-  // outline outside it as the circle's stroke is.
-  const shapeLayerStyle = {
-    id: `occ-shapes-${panelId}`,
-    type: "symbol" as const,
-    filter: ["!=", ["get", "_shape"], "circle"] as unknown as boolean,
-    layout: {
-      "icon-image": ["concat", SHAPE_IMAGE_PREFIX, ["get", "_shape"]] as unknown as string,
-      "icon-size": ["/", hoverAware("_radius", "_hoverRadius"), SHAPE_RADIUS] as unknown as number,
-      "icon-allow-overlap": true,
-      "icon-ignore-placement": true,
-    },
-    paint: {
-      "icon-color": ["get", "_fillColor"] as unknown as string,
-      "icon-opacity": ["max", ["get", "_fillOpacity"], ["get", "_strokeOpacity"]] as unknown as number,
-      "icon-halo-color": ["get", "_strokeColor"] as unknown as string,
-      "icon-halo-width": hoverAware("_strokeWidth", "_hoverStrokeWidth") as unknown as number,
-    },
-  };
 
   const mapProps = splitView
     ? {
@@ -552,8 +493,7 @@ export default function MapPanel({
               panelOccurrences={panelOccurrences}
               allRecordsTiles={allRecordsTiles}
               styledGeoJson={styledGeoJson}
-              circleLayerStyle={circleLayerStyle}
-              shapeLayerStyle={shapeLayerStyle}
+              hoveredId={hoveredId}
               contextShown={contextShown}
               contextGeoJson={contextGeoJson}
               nativeRange={nativeRange}

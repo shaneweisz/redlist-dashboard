@@ -3,7 +3,6 @@
 import { mergeParamsIntoSearch, taxaSelectionForToken } from "@/lib/filter-params";
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import type { MapRef } from "react-map-gl/maplibre";
-import { InatObservation } from "@/components/InatPhotoCard";
 
 
 
@@ -710,7 +709,7 @@ function OccurrenceViewer({
     (
       feature: OccurrenceFeature,
       mine?: Georeference,
-      inat?: InatObservation,
+      inat?: { observer: string | null },
       opts: { editorBelow?: boolean } = {}
     ) =>
       buildRecordFields(

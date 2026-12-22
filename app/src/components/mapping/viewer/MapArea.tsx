@@ -42,33 +42,12 @@ export default function MapArea({
   drawn: DrawnRecordsState;
   rangeMap: RangeMapLayersState;
 }) {
-  const {
-    splitView,
-    splitDate,
-    setSplitDate,
-    setSplitView,
-  } = view;
-  const {
-    sliderMaxDate,
-    sliderMinDate,
-    preAssessmentOccs,
-    postAssessmentOccs,
-    rangeCoverageStats,
-  } = split;
-  const {
-    isFullSample,
-    georeferencedTotal,
-    georeferencedLoadedCount,
-  } = counts;
-  const {
-    bbox,
-  } = data;
-  const {
-    mappedOccurrences,
-  } = drawn;
-  const {
-    showRange,
-  } = rangeMap;
+  const { splitView, splitDate, setSplitDate, setSplitView } = view;
+  const { sliderMaxDate, sliderMinDate, preAssessmentOccs, postAssessmentOccs, rangeCoverageStats } = split;
+  const { isFullSample, georeferencedTotal, georeferencedLoadedCount } = counts;
+  const { bbox } = data;
+  const { mappedOccurrences } = drawn;
+  const { showRange } = rangeMap;
   return (
     
       <div

@@ -4,6 +4,7 @@ import { POINT_FILE_COLOR } from "@/lib/mapping/iucn-point-file";
 import type { Dispatch, RefObject, SetStateAction } from "react";
 import type { HistoryLine } from "@/lib/mapping/edit-history";
 import type { PointFileImport } from "@/lib/mapping/iucn-point-file";
+import type { AssessorActionsState } from "@/hooks/mapping/useAssessorActions";
 
 /**
  * The assessor's tools in the list's footer: undo and redo with the edit
@@ -45,7 +46,7 @@ export default function EditTools({
   pointFile: PointFileImport | null;
   setPointFileOpen: Dispatch<SetStateAction<boolean>>;
   setCompilerPrompt: Dispatch<SetStateAction<boolean>>;
-  exportablePoints: { gbifID: number; species: string | undefined; latitude: number; longitude: number; year: number | null | undefined; eventDate: string; basisOfRecord: string | undefined; catalogNumber: string | undefined; recordedBy: string | undefined; recordNumber: string | undefined; georeferenced: boolean; }[];
+  exportablePoints: AssessorActionsState["exportablePoints"];
   saveWork: () => void;
   hasWorkToSave: boolean;
   savableSummary: string;

@@ -25,10 +25,7 @@ export default function NearbyRecordPanel({
   setNearbyShownGroup: Dispatch<SetStateAction<NearbyPoint[]>>;
   nearby: NearbySearchesState;
 }) {
-  const {
-    nearbyActive,
-    nearbyPoints,
-  } = nearby;
+  const { nearbyActive, nearbyPoints } = nearby;
   return (
     <>
       {/* A picked neighbour's record, in the same panel the map's own

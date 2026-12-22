@@ -19,10 +19,7 @@ export default function PointFilePopup({
   hoveredPointFileRow: PointComparison | null;
   hover: RecordHoverState;
 }) {
-  const {
-    pointFileHover,
-    closeTooltip,
-  } = hover;
+  const { pointFileHover, closeTooltip } = hover;
   return (
     <>
       {/* None of the popups below sets an anchor. MapLibre then picks

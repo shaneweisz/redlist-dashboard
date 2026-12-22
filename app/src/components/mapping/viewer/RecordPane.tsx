@@ -75,34 +75,12 @@ export default function RecordPane({
   shown: HoveredRecordState;
   drawn: DrawnRecordsState;
 }) {
-  const {
-    listTabs,
-    excludedOccurrences,
-    countedOccurrences,
-    focusRecord,
-  } = tabs;
-  const {
-    setNearbyActiveId,
-    closeNearbySearch,
-  } = nearby;
-  const {
-    pointFile,
-    pointFileComparison,
-  } = pointFileState;
-  const {
-    loadingOccurrences,
-    loadingMissing,
-  } = data;
-  const {
-    isOutsideNativeRangeForList,
-    nativeRangeSourceLabel,
-  } = nativeRange;
-  const {
-    georeferences,
-    notes: assessorNotes,
-    dates: assessorDates,
-    exclusions,
-  } = edits;
+  const { listTabs, excludedOccurrences, countedOccurrences, focusRecord } = tabs;
+  const { setNearbyActiveId, closeNearbySearch } = nearby;
+  const { pointFile, pointFileComparison } = pointFileState;
+  const { loadingOccurrences, loadingMissing } = data;
+  const { isOutsideNativeRangeForList, nativeRangeSourceLabel } = nativeRange;
+  const { georeferences, notes: assessorNotes, dates: assessorDates, exclusions } = edits;
   const {
     saveGeoreferenceInline,
     clearGeoreference,
@@ -114,15 +92,9 @@ export default function RecordPane({
     setPendingExclusion,
     includeAgain,
   } = actions;
-  const {
-    hoveredFeature,
-  } = hover;
-  const {
-    handleHoverRow,
-  } = shown;
-  const {
-    excludedIds,
-  } = drawn;
+  const { hoveredFeature } = hover;
+  const { handleHoverRow } = shown;
+  const { excludedIds } = drawn;
   return (
     
       <div

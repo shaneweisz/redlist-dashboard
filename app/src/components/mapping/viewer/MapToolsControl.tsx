@@ -38,14 +38,8 @@ export default function MapToolsControl({
   data: OccurrenceDataState;
   metrics: RangeMetricsState;
 }) {
-  const {
-    showUncertainty,
-    setShowUncertainty,
-    showAllRecords,
-  } = layers;
-  const {
-    loadingOccurrences,
-  } = data;
+  const { showUncertainty, setShowUncertainty, showAllRecords } = layers;
+  const { loadingOccurrences } = data;
   const {
     showRangeMetrics,
     setShowRangeMetrics,
