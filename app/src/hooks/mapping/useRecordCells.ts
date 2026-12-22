@@ -78,12 +78,15 @@ export function useRecordCells({ data, loaded, checkedTypes, mappedOccurrences, 
     stopLingering();
     setCard({ ...cell, state: "loading", added: [] });
     const types = BASIS_OF_RECORD.filter((b) => checkedTypes[b.key]);
-    const added = await loadCell(cell.geohash, loadedIn(cell), {
+    const before = loadedIn(cell);
+    const added = await loadCell(cell.geohash, before, {
       basisOfRecord: types.length < BASIS_OF_RECORD.length ? types.map((b) => b.gbif).join(",") : undefined,
       eventDate: eventDateRange(tileDates) ?? undefined,
     });
     loading.current = false;
     setCard({ ...cell, state: !added ? "failed" : added.length === 0 ? "none" : "ready", added: added ?? [] });
+    // With all of them in, its dot is gone: nothing is under the pointer or was tapped.
+    if (before + (added?.length ?? 0) >= cell.total) under.current = null;
     linger.current = window.setTimeout(() => {
       linger.current = 0;
       if (under.current?.geohash !== cell.geohash) show(under.current);
@@ -95,6 +98,12 @@ export function useRecordCells({ data, loaded, checkedTypes, mappedOccurrences, 
     if (loadingArea) return;
     pending.current = window.setTimeout(() => void loadNow(cell), DOUBLE_CLICK_MS);
   }, [loadNow, loadingArea]);
+
+  // A dot's count is for the filters it was drawn under.
+  useEffect(() => dismiss(), [checkedTypes, tileDates, dismiss]);
+
+  /** The dot just clicked, if there is more of it to load: the records that came lie over it, and would take the next click. */
+  const more = card && card.state === "ready" && card.added.length > 0 && card.total > loadedIn(card) ? card : null;
 
   const drawnAdded = useMemo(() => {
     const added = new Set(card?.added.map((o) => o.properties.gbifID));
@@ -120,6 +129,7 @@ export function useRecordCells({ data, loaded, checkedTypes, mappedOccurrences, 
     /** A click with an overlay on asks it about the spot, so the dots leave it the clicks. */
     clickable: !overlays.toggleValues.some(Boolean),
     loadedIn,
+    more,
     show,
     dismiss,
     loadNow,

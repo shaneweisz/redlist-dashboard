@@ -74,7 +74,7 @@ export function useMapPointer({
     setHoveringRing,
     draggingRadiusRef,
   } = nearbyOnMap;
-  const { show: showCell, dismiss: dismissCell, loadOnClick: loadCellOnClick, cancelLoad: cancelCellLoad, clickable: cellsClickable } = cells;
+  const { show: showCell, dismiss: dismissCell, loadOnClick: loadCellOnClick, cancelLoad: cancelCellLoad, more: moreOfCell, clickable: cellsClickable } = cells;
   /** True while the map is being panned, so the cursor can say so. */
   const [panning, setPanning] = useState(false);
 
@@ -160,6 +160,15 @@ export function useMapPointer({
       setMeasure(measure.length < 2 ? [...measure, point] : [measure[1], point]);
       return;
     }
+    // Its card is open and says a click loads more.
+    if (moreOfCell && cellsClickable && !isTouchDevice) {
+      const at = e.target.project([moreOfCell.lng, moreOfCell.lat]);
+      if (Math.hypot(at.x - e.point.x, at.y - e.point.y) <= 6) {
+        showCell(moreOfCell);
+        if (e.originalEvent.detail < 2) loadCellOnClick(moreOfCell);
+        return;
+      }
+    }
     // The ring is interactive so it can be dragged; a click that lands on it is
     // a click on the map, not on a record.
     const features = e.features?.filter(
@@ -226,6 +235,7 @@ export function useMapPointer({
     setNearbyShownIndex, closeTooltip, tooltipPinned, hoveredFeature?.properties.gbifID,
     occurrencesByGbifIdRef, cancelHoverClear, setHoverSource, setHoveredFeature, setHoveredPanel,
     pinTooltip, isTouchDevice, showCell, dismissCell, loadCellOnClick, cancelCellLoad, cellsClickable,
+    moreOfCell,
   ]);
 
   /**
