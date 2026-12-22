@@ -47,7 +47,7 @@ export function PanesBar({ nav = <TaxonBreadcrumb />, sticky = false, search = t
       )}
       {/* On a phone the page's tools can give way (a region's long name is cut
           short, see ScopePicker) rather than push the bar past the screen. */}
-      <div className={`flex items-center gap-3 ${tools ? "max-sm:gap-1 max-sm:min-w-0 sm:shrink-0" : "shrink-0"} ${search ? "max-sm:order-1 max-sm:ml-auto" : "ml-auto"}`}>
+      <div className={`flex items-center gap-3 max-sm:gap-1 ${tools ? "max-sm:min-w-0 sm:shrink-0" : "shrink-0"} ${search ? "max-sm:order-1 max-sm:ml-auto" : "ml-auto"}`}>
         {tools}
         <ThemeToggle />
         <div className="shrink-0"><AuthStatus /></div>
