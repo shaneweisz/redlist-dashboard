@@ -1,6 +1,6 @@
-import LegendRow from "./LegendRow";
 "use client";
 
+import LegendRow from "./LegendRow";
 import { dateToColor } from "@/lib/mapping/occurrence-style";
 import { BASIS_OF_RECORD } from "@/lib/mapping/record-filter";
 import { POINT_FILE_COLOR } from "@/lib/mapping/iucn-point-file";
