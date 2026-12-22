@@ -58,6 +58,7 @@ import { useAssessmentSplit } from "@/hooks/mapping/useAssessmentSplit";
 import { useRecordStyle } from "@/hooks/mapping/useRecordStyle";
 import { useRecordCounts } from "@/hooks/mapping/useRecordCounts";
 import { useHoveredRecord } from "@/hooks/mapping/useHoveredRecord";
+import { useRecordCells } from "@/hooks/mapping/useRecordCells";
 import { useMapPointer } from "@/hooks/mapping/useMapPointer";
 import { useListTabs } from "@/hooks/mapping/useListTabs";
 import RecordPane from "./viewer/RecordPane";
@@ -131,7 +132,7 @@ interface OccurrenceMapRowProps {
  * usePointFile, usePlaces), what the map shows (useLayerToggles, useMapView,
  * useMapFit, useMapOverlays, useNativeRange, useRangeMapLayers,
  * useRangeMetrics), what the pointer is doing (useRecordHover,
- * useHoveredRecord, useMapPointer, useMapTools), and the rest of the page
+ * useHoveredRecord, useRecordCells, useMapPointer, useMapTools), and the rest of the page
  * (useNearbySearches, useNearbyOnMap, useListTabs, useInatPhotos).
  *
  * What is drawn is in components under ./viewer: ViewerToolbar above, MapArea
@@ -506,7 +507,9 @@ function OccurrenceViewer({
   const pointFileComparisonRef = useRef<PointFileComparison | null>(null);
   pointFileComparisonRef.current = pointFileComparison;
 
-  const pointer = useMapPointer({ pointFileComparisonRef, occurrencesByGbifIdRef, occurrencesByGbifId, hover, tools, nearby, nearbyOnMap, overlays });
+  const loaded = useRecordCounts({ occurrences, recordSetTotals, totalOccurrences, loadedArea, viewArea, dateRangeFrom, dateRangeTo, splitView, taxonKeys, checkedTypes, countryCode, loadingOccurrences, occurrencesError });
+  const cells = useRecordCells({ data, loaded, checkedTypes, mappedOccurrences, showGbif, recordStyle, hover, overlays });
+  const pointer = useMapPointer({ pointFileComparisonRef, occurrencesByGbifIdRef, occurrencesByGbifId, hover, tools, nearby, nearbyOnMap, overlays, cells });
 
   const resizeMap = useCallback(() => mapRef.current?.resize(), []);
   const {
@@ -533,13 +536,13 @@ function OccurrenceViewer({
   const hovered = useHoveredRecord({ occurrences, splitView, postAssessmentOccs, pointFileComparison, georeferences, coLocatedByPosition, hover });
   const { institutionNames } = hovered;
 
-  const loaded = useRecordCounts({ occurrences, recordSetTotals, totalOccurrences, loadedArea, viewArea, dateRangeFrom, dateRangeTo, splitView, taxonKeys, checkedTypes, countryCode, loadingOccurrences, occurrencesError });
   const {
     missingLoadedCount,
     missingToLoad,
     isFullSample,
     viewLoaded,
     tileDates,
+    loadedForTiles,
     allRecordsTiles,
     nothingToMap,
   } = loaded;
@@ -770,6 +773,7 @@ function OccurrenceViewer({
       allRecordsTiles={allRecordsTiles}
       breakdown={breakdown}
       tileDates={tileDates}
+      loadedForTiles={loadedForTiles.length}
       checkedTypes={checkedTypes}
       showTaxonGroups={showTaxonGroups}
       onExplainCount={onExplainCount}
@@ -977,6 +981,7 @@ function OccurrenceViewer({
         drawn={drawn}
         toggles={toggles}
         overlays={overlays}
+        cells={cells}
         pointer={pointer}
         tools={tools}
         nearbyOnMap={nearbyOnMap}

@@ -9,6 +9,8 @@ import type { RecordHoverState } from "@/hooks/mapping/useRecordHover";
 import type { MapToolsState } from "@/hooks/mapping/useMapTools";
 import type { NearbySearchesState } from "@/hooks/mapping/useNearbySearches";
 import type { NearbyOnMapState } from "@/hooks/mapping/useNearbyOnMap";
+import { recordCellAt } from "@/components/mapping/AllRecordsLayer";
+import type { RecordCellsState } from "@/hooks/mapping/useRecordCells";
 import type { MapOverlays } from "@/hooks/mapping/useMapOverlays";
 import type { RefObject } from "react";
 
@@ -27,6 +29,7 @@ export function useMapPointer({
   nearby,
   nearbyOnMap,
   overlays,
+  cells,
 }: {
   pointFileComparisonRef: RefObject<PointFileComparison | null>;
   occurrencesByGbifIdRef: RefObject<Map<number, OccurrenceFeature>>;
@@ -36,6 +39,7 @@ export function useMapPointer({
   nearby: NearbySearchesState;
   nearbyOnMap: NearbyOnMapState;
   overlays: MapOverlays;
+  cells: RecordCellsState;
 }) {
   // Touch-only device detection (no hover tooltips on touch-only devices)
   // Check for coarse pointer (phone/tablet) rather than maxTouchPoints which is true on Mac trackpads
@@ -70,6 +74,7 @@ export function useMapPointer({
     setHoveringRing,
     draggingRadiusRef,
   } = nearbyOnMap;
+  const { show: showCell, dismiss: dismissCell, loadOnClick: loadCellOnClick, cancelLoad: cancelCellLoad, more: moreOfCell, clickable: cellsClickable } = cells;
   /** True while the map is being panned, so the cursor can say so. */
   const [panning, setPanning] = useState(false);
 
@@ -144,6 +149,8 @@ export function useMapPointer({
     // diamond sitting on a record open the record's panel and then close it
     // again in the same click, so nothing appeared to happen.
     if ((e.originalEvent?.target as HTMLElement | null)?.closest(".maplibregl-marker")) return;
+    cancelCellLoad();
+    dismissCell();
     // Measuring owns the left click while it's on. Two points, never more —
     // and a third click doesn't move the far end, it becomes the new near one.
     // Walking a coastline or a valley is a chain of hops, and pinning the
@@ -152,6 +159,15 @@ export function useMapPointer({
       const point: [number, number] = [e.lngLat.lng, e.lngLat.lat];
       setMeasure(measure.length < 2 ? [...measure, point] : [measure[1], point]);
       return;
+    }
+    // Its card is open and says a click loads more.
+    if (moreOfCell && cellsClickable && !isTouchDevice) {
+      const at = e.target.project([moreOfCell.lng, moreOfCell.lat]);
+      if (Math.hypot(at.x - e.point.x, at.y - e.point.y) <= 6) {
+        showCell(moreOfCell);
+        if (e.originalEvent.detail < 2) loadCellOnClick(moreOfCell);
+        return;
+      }
     }
     // The ring is interactive so it can be dragged; a click that lands on it is
     // a click on the map, not on a record.
@@ -198,6 +214,17 @@ export function useMapPointer({
         return;
       }
     }
+    // Then the records not loaded yet, with some room around the small dots.
+    const cell = cellsClickable ? recordCellAt(e.target, panelId, e.point, isTouchDevice ? 10 : 6) : null;
+    if (cell) {
+      setPointQuery(null);
+      overlays.clearAnswers();
+      closeTooltip();
+      showCell(cell);
+      // The second click of a double-click is for the zoom.
+      if (!isTouchDevice && e.originalEvent.detail < 2) loadCellOnClick(cell);
+      return;
+    }
     setPointQuery(null);
     // Everything else a left click on bare ground asks is what the overlays
     // say about the spot — the protected areas covering it, its habitat class,
@@ -207,7 +234,8 @@ export function useMapPointer({
     measure, setPointQuery, overlays, setMeasure, nearbyPoints, setNearbyShownGroup,
     setNearbyShownIndex, closeTooltip, tooltipPinned, hoveredFeature?.properties.gbifID,
     occurrencesByGbifIdRef, cancelHoverClear, setHoverSource, setHoveredFeature, setHoveredPanel,
-    pinTooltip,
+    pinTooltip, isTouchDevice, showCell, dismissCell, loadCellOnClick, cancelCellLoad, cellsClickable,
+    moreOfCell,
   ]);
 
   /**
@@ -286,7 +314,10 @@ export function useMapPointer({
     );
     // Set from the same hit test that drives the tooltip, so the cursor and
     // the panel can never disagree about whether there's a record here.
-    setHoveringPoint(!!features && features.length > 0);
+    const overRecord = !!features && features.length > 0;
+    const cell = overRecord || measure || !cellsClickable ? null : recordCellAt(e.target, panelId, e.point, 4);
+    setHoveringPoint(overRecord || cell != null);
+    showCell(cell);
     // A pinned panel is one you asked for. Hovering doesn't take it away and
     // doesn't swap it for the next record the pointer crosses — it goes when
     // you close it, or when you click somewhere else, which pins whatever you
@@ -338,10 +369,12 @@ export function useMapPointer({
     isTouchDevice, draggingRadius, setHoveringRing, tooltipPinnedRef, tooltipHeld,
     occurrencesByGbifId, setHoverSource, setHoveredFeature, setHoveredPanel, cancelHoverClear,
     hoveredFeature?.properties.gbifID, setGroupIndex, clearHoverSoon,
+    measure, cellsClickable, showCell,
   ]);
 
   const handleMapMouseLeave = useCallback(() => {
     setHoveringPoint(false);
+    if (!isTouchDevice) showCell(null);
     // Not the ring's drag: that one is on the window and ends on pointerup,
     // wherever the pointer happens to be. Ending it here meant a drag past the
     // map's edge — the ordinary way to ask for a wider circle — let go of the
@@ -349,9 +382,10 @@ export function useMapPointer({
     if (!draggingRadiusRef.current) setHoveringRing(false);
     if (tooltipHeld) return;
     clearHoverSoon();
-  }, [draggingRadiusRef, setHoveringRing, tooltipHeld, clearHoverSoon]);
+  }, [draggingRadiusRef, setHoveringRing, tooltipHeld, clearHoverSoon, isTouchDevice, showCell]);
 
   return {
+    isTouchDevice,
     panning,
     setPanning,
     hoveringPoint,

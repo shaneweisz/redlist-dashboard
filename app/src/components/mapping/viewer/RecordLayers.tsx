@@ -8,11 +8,12 @@ import { slotId } from "../overlays/layer-slots";
 import AllRecordsLayer from "../AllRecordsLayer";
 import type { NativeRangeState } from "@/hooks/mapping/useNativeRange";
 import type { LayerTogglesState } from "@/hooks/mapping/useLayerToggles";
+import type { RecordCountsState } from "@/hooks/mapping/useRecordCounts";
 import type { ContextOccurrence } from "@/lib/mapping/occurrence-types";
 
 /**
  * The records themselves as map layers: the native-range shading, GPS
- * uncertainty rings, every GBIF record as small dots, the loaded sample, and
+ * uncertainty rings, the records not loaded yet as faint dots, the loaded sample, and
  * the uncounted related species.
  */
 export default function RecordLayers({
@@ -20,6 +21,8 @@ export default function RecordLayers({
   uncertaintyRingsFor,
   panelOccurrences,
   allRecordsTiles,
+  loadedForTiles,
+  onImagery,
   styledGeoJson,
   hoveredId,
   contextShown,
@@ -31,6 +34,9 @@ export default function RecordLayers({
   uncertaintyRingsFor: (panelOccurrences: OccurrenceFeature[]) => GeoJSON.FeatureCollection;
   panelOccurrences: OccurrenceFeature[];
   allRecordsTiles: string | null;
+  /** Where the records the faint dots count are loaded. */
+  loadedForTiles: RecordCountsState["loadedForTiles"];
+  onImagery: boolean;
   styledGeoJson: GeoJSON.FeatureCollection;
   /** The record under the pointer or pointed at in the list, drawn larger; -1 for none. */
   hoveredId: number;
@@ -156,7 +162,7 @@ export default function RecordLayers({
           />
         </Source>
       )}
-      <AllRecordsLayer panelId={panelId} tiles={showAllRecords ? allRecordsTiles : null} />
+      <AllRecordsLayer panelId={panelId} tiles={showAllRecords ? allRecordsTiles : null} onImagery={onImagery} loaded={loadedForTiles} />
       {/* Occurrence circles (GeoJSON source + circle layer) */}
       {showGbif && (
         <Source id={`occurrences-${panelId}`} type="geojson" data={styledGeoJson}>

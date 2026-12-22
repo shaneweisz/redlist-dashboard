@@ -8,6 +8,8 @@ import { BasemapPicker, LocateButton, LocateNotice } from "../MapCornerControls"
 import { beginRadiusDrag } from "@/lib/mapping/radius-drag";
 import MapOverlayLegend from "../overlays/MapOverlayLegend";
 import { allRecordsSourceId } from "../AllRecordsLayer";
+import RecordCellCard from "../RecordCellCard";
+import { SAMPLE_SIZE } from "@/hooks/mapping/useOccurrenceData";
 import { shownArea } from "@/lib/mapping/map-area";
 import { MapOverlayCallout, MapOverlayLayers, MapPlaceSearch } from "./lazy";
 import { registerShapeImages } from "./shapes";
@@ -46,6 +48,7 @@ import type { DrawnRecordsState } from "@/hooks/mapping/useDrawnRecords";
 import type { RecordStyleState } from "@/hooks/mapping/useRecordStyle";
 import type { RecordCountsState } from "@/hooks/mapping/useRecordCounts";
 import type { HoveredRecordState } from "@/hooks/mapping/useHoveredRecord";
+import type { RecordCellsState } from "@/hooks/mapping/useRecordCells";
 import type { MapPointerState } from "@/hooks/mapping/useMapPointer";
 import type { Dispatch, RefObject, SetStateAction } from "react";
 import type { RecordFieldsOf } from "@/lib/mapping/record-fields";
@@ -92,6 +95,7 @@ export default function MapPanel({
   drawn,
   toggles,
   overlays,
+  cells,
   pointer,
   tools,
   nearbyOnMap,
@@ -139,6 +143,7 @@ export default function MapPanel({
   drawn: DrawnRecordsState;
   toggles: LayerTogglesState;
   overlays: MapOverlays;
+  cells: RecordCellsState;
   pointer: MapPointerState;
   tools: MapToolsState;
   nearbyOnMap: NearbyOnMapState;
@@ -170,11 +175,15 @@ export default function MapPanel({
     bbox,
     recordSetTotals,
     loadingOccurrences,
+    loadingArea,
     totalOccurrences,
     occurrencesError,
     retryOccurrences,
   } = data;
-  const { isFullSample, georeferencedTotal, georeferencedLoadedCount, allRecordsTiles, viewLoaded } = loaded;
+  const { isFullSample, georeferencedTotal, georeferencedLoadedCount, allRecordsTiles, loadedForTiles } = loaded;
+  const { card: recordCell, hiddenAdded, loadedIn, loadNow, clickable: cellsClickable } = cells;
+  /** Dark ground under the dots, for a colour that shows on it. */
+  const onImagery = basemap === "hybrid" || basemap === "satellite" || basemap === "dark";
   const {
     georeferencedFilteredCount,
     contextShown,
@@ -195,6 +204,7 @@ export default function MapPanel({
     hoveringPoint,
     setPanning,
     openPointFileRow,
+    isTouchDevice,
   } = pointer;
   const {
     measure,
@@ -320,17 +330,16 @@ export default function MapPanel({
                 only line saying that what the map draws is smaller than what
                 was loaded. */}
             {georeferencedFilteredCount < georeferencedLoadedCount && (
-              <> Showing <strong>{georeferencedFilteredCount.toLocaleString()}</strong> after filters{showAllRecords && allRecordsTiles ? "; the cyan dots follow only the record type and date filters" : ""}.</>
+              <> Showing <strong>{georeferencedFilteredCount.toLocaleString()}</strong> after filters{showAllRecords && allRecordsTiles ? "; the faint dots follow only the record type and date filters" : ""}.</>
             )}
             {/* Said here because the legend starts rolled up where there are
                 several names, and these outnumber the sample's dots. What
                 a dot is, and that flagged records are left out, is in the
                 legend row's tooltip. */}
             {showAllRecords && allRecordsTiles && (
-              <> <span className="text-cyan-700 dark:text-cyan-400">Cyan dots show where the rest are.</span></>
+              <> <span className="text-cyan-700 dark:text-cyan-400">Faint dots: not loaded yet.{cellsClickable && ` ${isTouchDevice ? "Tap" : "Click"} one to load it.`}</span></>
             )}
-            {/* The cyan dots can't be clicked, so what to do about one is said here. */}
-            {!isFullSample && <> {loadInView}{showAllRecords && allRecordsTiles && !viewLoaded && " to open them."}</>}
+            {!isFullSample && <> {loadInView}</>}
           </div>
           {/* Rolled away once it has been read. How much of a species is
               loaded is a line you read at the start and then keep looking
@@ -399,7 +408,7 @@ export default function MapPanel({
             onError={(e) => {
               const sourceId = (e as unknown as { sourceId?: string }).sourceId;
               if (sourceId?.startsWith("wdpa-")) overlays.setProtectedAreasDown(true);
-              if (sourceId === allRecordsSourceId(panelId)) setAllRecordsFailed(allRecordsTiles);
+              if (sourceId?.startsWith(allRecordsSourceId(panelId))) setAllRecordsFailed(allRecordsTiles);
             }}
             style={{ width: "100%", height: "100%" }}
             mapStyle={BASEMAP_STYLES[basemap].style}
@@ -491,6 +500,8 @@ export default function MapPanel({
               uncertaintyRingsFor={uncertaintyRingsFor}
               panelOccurrences={panelOccurrences}
               allRecordsTiles={allRecordsTiles}
+              loadedForTiles={loadedForTiles}
+              onImagery={onImagery}
               styledGeoJson={styledGeoJson}
               hoveredId={hoveredId}
               contextShown={contextShown}
@@ -498,6 +509,19 @@ export default function MapPanel({
               nativeRange={nativeRange}
               toggles={toggles}
             />
+            {recordCell && showAllRecords && allRecordsTiles && (recordCell.total > loadedIn(recordCell) || hiddenAdded > 0) && (
+              <RecordCellCard
+                panelId={panelId}
+                cell={recordCell}
+                loaded={loadedIn(recordCell)}
+                hidden={hiddenAdded}
+                pageSize={SAMPLE_SIZE}
+                busy={loadingArea}
+                touch={isTouchDevice}
+                onImagery={onImagery}
+                onLoad={() => void loadNow(recordCell)}
+              />
+            )}
             <PointFileMarkers
               openPointFileRow={openPointFileRow}
               panelId={panelId}
