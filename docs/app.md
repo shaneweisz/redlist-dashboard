@@ -88,6 +88,5 @@ Found while mapping the routes, checked against the code. Nothing here is change
 **The same thing written several times.**
 - Four routes build their own R2 client (`overlays/[asset]`, `range-map`, `aoh`, `aoh/metadata`); `aoh` and `aoh/metadata` repeat the same key lookup ("Mirror of findAohPngKey") and admin check.
 - `/api/wcvp-native-range` opens its own DuckDB instance; `/api/occurrences` has its own GBIF retry loop instead of `gbifJson`.
-- `/api/auth/me` is fetched by both `MeProvider` and `OccurrenceMapRow`.
 
 **Names that mislead.** `/api/country/stats` (GBIF counts) beside `/api/redlist/country-stats` (assessment totals). Under `/api/species/[key]/`, `[key]` is an assessment id (`range-map`), a SIS id (`aoh`), or a GBIF/CoL key (`breakdown`, `inat-photos`).

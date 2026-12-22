@@ -20,8 +20,6 @@ import { styleOccurrences } from "@/lib/mapping/occurrence-layer";
 import {
   BASIS_OF_RECORD,
   isMapped,
-  isOutsideNativeRange,
-  isVascularPlantTaxonGroup,
 } from "@/lib/mapping/record-filter";
 import { fetchInstitutionName, knownInstitutionName } from "@/lib/mapping/grscicoll";
 
@@ -59,19 +57,9 @@ import {
 } from "@/lib/mapping/occurrence-taxa-groups";
 import { formatDistance, pathLengthMetres } from "@/lib/mapping/geo-distance";
 import {
-  clearPointFile,
-  comparePointFile,
-  type PointComparison,
-  loadPointFile,
   POINT_FILE_COLOR,
   pointSummary,
-  savePointFile,
-  type IucnPoint,
-  type MatchedRecord,
-  indexByCatalogNumber,
-  matchPoint,
   type PointFileComparison,
-  type PointFileImport,
 } from "@/lib/mapping/iucn-point-file";
 import { Layer, MapGL, MapLayerSlots, MapLibreMarker, MapPopup, ScaleControl, Source } from "./map-gl";
 import { MyLocationMarker, NearbyPointsLayer, NearbyRingLayers } from "./NearbyLayers";
@@ -80,6 +68,13 @@ import { useLocate } from "@/hooks/mapping/useLocate";
 import { beginRadiusDrag } from "@/lib/mapping/radius-drag";
 import { useAssessorEdits } from "@/hooks/mapping/useAssessorEdits";
 import { useAssessorActions } from "@/hooks/mapping/useAssessorActions";
+import { FULLSCREEN_MAX_MAP_PCT, FULLSCREEN_MIN_MAP_PCT, useLegendResize, useListEdgeResize, useSplitDivider } from "@/hooks/mapping/usePaneResize";
+import { usePointFile } from "@/hooks/mapping/usePointFile";
+import { useMe } from "@/components/MeProvider";
+import { useInatPhotos } from "@/hooks/mapping/useInatPhotos";
+import { useNativeRange } from "@/hooks/mapping/useNativeRange";
+import { useRangeMetrics } from "@/hooks/mapping/useRangeMetrics";
+import { useRecordBreakdown } from "@/hooks/mapping/useRecordBreakdown";
 import { useRecordFilters } from "@/hooks/mapping/useRecordFilters";
 import BasisOfRecordMenu from "./filters/BasisOfRecordMenu";
 import CoordinateCleaningMenu from "./filters/CoordinateCleaningMenu";
@@ -98,11 +93,8 @@ import { slotId } from "./overlays/layer-slots";
 import AllRecordsLayer, { ALL_RECORDS_COLOR, allRecordsSourceId } from "./AllRecordsLayer";
 import { gbifRecordTiles } from "@/lib/mapping/gbif-record-tiles";
 import { areaWithin, shownArea, type MapArea } from "@/lib/mapping/map-area";
-import {
-  computeAoo,
-  computeEoo,
-  buildRangeMetricPoints,
-} from "@/lib/mapping/range-metrics";
+
+
 import {
   buildAssessmentMarkers,
   rangeCoverage,
@@ -171,14 +163,6 @@ const PointFileDialog = dynamic(
   { ssr: false }
 );
 
-
-// Shape of coordinate-cleaning-refdata/countries.json (Natural Earth admin-0
-// country polygons, keyed by ISO 3166-1 alpha-2), dynamically imported for the
-// POWO/IUCN native-range overlays.
-interface CountryPolygon {
-  iso_a2: string;
-  polygon: GeoJSON.Polygon;
-}
 
 // The occurrence record shape is shared with the list view (which renders the
 // same records as table rows, including the Darwin Core fields a map dot has
@@ -252,30 +236,6 @@ function GeoreferenceMarkerDot({
   );
 }
 
-
-// An even split between the map and the list, and the bounds the divider can
-// be dragged between — enough map to stay a map, enough list to stay a list.
-// Even rather than map-weighted: side by side, the list is a sixteen-column
-// reference table, and the half it was getting cut it off mid-record.
-const FULLSCREEN_DEFAULT_MAP_PCT = 50;
-const FULLSCREEN_MIN_MAP_PCT = 20;
-const FULLSCREEN_MAX_MAP_PCT = 85;
-
-interface RecordTypeBreakdown {
-  humanObservation: number;
-  machineObservation: number;
-  observation: number;
-  preservedSpecimen: number;
-  fossilSpecimen: number;
-  livingSpecimen: number;
-  materialSample: number;
-  materialCitation: number;
-  occurrence: number;
-  iNaturalist: number;
-  recentInatObservations?: InatObservation[];
-  inatTotalCount?: number;
-  total?: number;
-}
 
 interface OccurrenceMapRowProps {
   speciesKey: string;
@@ -373,7 +333,7 @@ function contextLabel(context: ContextTaxon[], restOf: string | null) {
   return <>Related CoL species ({context.length}), not counted</>;
 }
 
-export default function OccurrenceMapRow({
+function OccurrenceViewer({
   speciesKey,
   countryCode,
   mounted,
@@ -397,24 +357,42 @@ export default function OccurrenceMapRow({
   const inatPageSize = INAT_PAGE_SIZE;
   const [photosOpen, setPhotosOpen] = useState(false);
   const photosAsRail = photosRail && !photosOpen;
-  const [breakdown, setBreakdown] = useState<RecordTypeBreakdown | null>(null);
-  const [loadingBreakdown, setLoadingBreakdown] = useState(true);
+  const { breakdown, loadingBreakdown } = useRecordBreakdown(speciesKey, countryCode);
+  const {
+    inatPage,
+    setInatPage,
+    inatPhotos,
+    inatTotalCount,
+    loadingInatPhotos,
+    inatPhotosFailed,
+    fetchInatPhotos,
+    inatPhotosByGbifId,
+  } = useInatPhotos(speciesKey, countryCode, {
+    pageSize: inatPageSize,
+    // GBIF's own count of them, until a page of photos says how many there are.
+    fallbackTotal: breakdown ? breakdown.inatTotalCount || breakdown.iNaturalist || 0 : 0,
+  });
 
-  // Which native-range source backs the "Native range only" check. Defaults to "wcvp" (POWO)
-  // — the source issue #82 originally asked for by name — falling back to the
-  // Red List assessment's own locations when this species has no WCVP match.
-  // The two sources can genuinely disagree (e.g. Acorus calamus: WCVP treats it
-  // as native only to Kazakhstan, everywhere else — including the Red List
-  // assessment's own 26-country list — as introduced), which is why both are
-  // offered rather than picking one as canonical.
-  const [nativeRangeSource, setNativeRangeSource] = useState<"redlist" | "wcvp">("wcvp");
-  const [nativeCountriesWcvp, setNativeCountriesWcvp] = useState<string[] | null>(null);
-  // This species' accepted-taxon POWO/IPNI id (from the WCVP fetch), for linking
-  // out to its real POWO page — see the "POWO native range" overlay's info icon.
-  const [wcvpPowoId, setWcvpPowoId] = useState<string | null>(null);
-  // The WCVP species those countries are of: another name where Kew files this one under it.
-  const [wcvpName, setWcvpName] = useState<string | null>(null);
-  const [loadingWcvpRange, setLoadingWcvpRange] = useState(false);
+  const {
+    nativeRangeSource,
+    setNativeRangeSource,
+    nativeCountriesWcvp,
+    wcvpPowoId,
+    wcvpName,
+    loadingWcvpRange,
+    effectiveNativeCountries,
+    nativeRangeSourceLabel,
+    hasIucnNativeRange,
+    hasNativeRangeData,
+    hasBothNativeRangeSources,
+    isOutsideNativeRangeForList,
+    showPowoRangeOverlay,
+    setShowPowoRangeOverlay,
+    showIucnRangeOverlay,
+    setShowIucnRangeOverlay,
+    powoRangeGeoJson,
+    iucnRangeGeoJson,
+  } = useNativeRange({ taxonGroup, scientificName, sisTaxonId, nativeCountriesRedList });
   const [colorByDate, setColorByDate] = useState(true);
   // The street map by default, though the other maps open on Hybrid: this one
   // opens on a species' whole range, in hundreds of small dots, which imagery's
@@ -461,18 +439,6 @@ export default function OccurrenceMapRow({
   /** A nearby search's tab, or back to the records when the last one closes. */
   const showNearbyTab = useCallback((searchId: string | null) => setListTab(searchId ? `nearby:${searchId}` : "gbif"), []);
 
-  const [showRangeMetrics, setShowRangeMetrics] = useState(false);
-  /**
-   * The AOO grid's cell width, in kilometres.
-   *
-   * 2 km is the Red List standard (Guidelines §4.10) and the only width whose
-   * result is comparable with a published assessment — but AOO is scale
-   * dependent, so it's a parameter of the measurement rather than a constant,
-   * and GeoCAT lets an assessor set it. Changing it is deliberately a step
-   * away from the default rather than a field sitting open.
-   */
-  const [aooCellKm, setAooCellKm] = useState(2);
-  const [aooCellOpen, setAooCellOpen] = useState(false);
   /**
    * What's at the point last right-clicked: its coordinates and elevation.
    *
@@ -635,46 +601,7 @@ export default function OccurrenceMapRow({
   const draggingRadiusRef = useRef<string | null>(null);
   const [hoveringRing, setHoveringRing] = useState(false);
 
-  /** The size it has been dragged to, or null for "as big as its contents". */
-  const [legendSize, setLegendSize] = useState<{ w: number; h: number } | null>(null);
-  const legendRef = useRef<HTMLDivElement>(null);
-
-  /**
-   * Drag a corner to resize the legend.
-   *
-   * Measured from the box and the pointer as they were when the drag started,
-   * rather than from the live box, which resizes underneath the pointer and
-   * chases itself. The panel is anchored to the map's bottom-left corner, so
-   * growing it moves its top and right edges; the signs here are what makes
-   * pulling away from the panel's middle mean "bigger" at every corner.
-   */
-  const startLegendResize = useCallback(
-    (e: React.PointerEvent<HTMLSpanElement>, corner: "nw" | "ne" | "sw" | "se") => {
-      e.preventDefault();
-      e.stopPropagation();
-      const box = legendRef.current?.getBoundingClientRect();
-      if (!box) return;
-      const handle = e.currentTarget;
-      handle.setPointerCapture(e.pointerId);
-      const from = { x: e.clientX, y: e.clientY, w: box.width, h: box.height };
-      const onMove = (ev: PointerEvent) => {
-        const dx = ev.clientX - from.x;
-        const dy = ev.clientY - from.y;
-        setLegendSize({
-          w: Math.max(150, Math.min(640, from.w + (corner.endsWith("e") ? dx : -dx))),
-          h: Math.max(60, Math.min(720, from.h + (corner.startsWith("s") ? dy : -dy))),
-        });
-      };
-      const onUp = (ev: PointerEvent) => {
-        handle.releasePointerCapture?.(ev.pointerId);
-        handle.removeEventListener("pointermove", onMove);
-        handle.removeEventListener("pointerup", onUp);
-      };
-      handle.addEventListener("pointermove", onMove);
-      handle.addEventListener("pointerup", onUp);
-    },
-    []
-  );
+  const { legendSize, legendRef, startLegendResize } = useLegendResize();
   /** Where the browser says the reader is, once they've asked — or why it won't. */
   const locator = useLocate();
   const locateMe = locator.locate;
@@ -765,8 +692,6 @@ export default function OccurrenceMapRow({
       map.flyTo({ center: [place.lng, place.lat], zoom: Math.max(map.getZoom(), 11), duration: 900 });
     }
   }, [setPinnedPlaces]);
-  const [showPowoRangeOverlay, setShowPowoRangeOverlay] = useState(false);
-  const [showIucnRangeOverlay, setShowIucnRangeOverlay] = useState(false);
 
   /*
    * Fullscreen puts the list beside the map, always.
@@ -820,18 +745,6 @@ export default function OccurrenceMapRow({
       tab: "gbif",
     });
   }, [scientificName, category, dashboardTaxonToken, dashboardSpeciesKey, nearbyParam]);
-  // Share of the fullscreen width given to the map, as a percentage, dragged
-  // from the divider between the map and the list beside it.
-  const [splitPct, setSplitPct] = useState(FULLSCREEN_DEFAULT_MAP_PCT);
-  /**
-   * How tall the record panel is on the dashboard, in pixels.
-   *
-   * Not a percentage like fullscreen's: the dashboard's container grows with
-   * its content, so a share of it has nothing to be a share of.
-   */
-  const [listHeightPx, setListHeightPx] = useState(448);
-  const [draggingDivider, setDraggingDivider] = useState(false);
-  const splitRef = useRef<HTMLDivElement>(null);
   const [splitView, setSplitView] = useState(false);
   const [splitDate, setSplitDate] = useState<string>(assessmentDate?.split("T")[0] || "");
   const [sharedViewState, setSharedViewState] = useState({ longitude: 0, latitude: 20, zoom: 1.5 });
@@ -863,6 +776,8 @@ export default function OccurrenceMapRow({
    */
   const [showMyGeoreferences, setShowMyGeoreferences] = useState(true);
   const [showPointFile, setShowPointFile] = useState(true);
+  /** A file just imported is drawn, whatever its layer was set to. */
+  const showImportedPoints = useCallback(() => setShowPointFile(true), []);
   /** Whether the hand-dropped pins are drawn. They are notes to yourself, and
    *  a map you are reading the records off is sometimes better without them. */
   const [showPins, setShowPins] = useState(true);
@@ -881,45 +796,16 @@ export default function OccurrenceMapRow({
   const drawMyGeoreferences = showMyGeoreferences && fullscreen;
   const drawPointFile = showPointFile && fullscreen;
 
-  /**
-   * The IUCN point file loaded for this species, if any.
-   *
-   * Read from its own store, and adjusted during render when the species
-   * changes rather than in an effect — an effect would paint one frame of the
-   * previous species' points over the new species' map.
-   */
-  const [pointFile, setPointFile] = useState<PointFileImport | null>(() => loadPointFile(speciesKey));
-  const [pointFileOpen, setPointFileOpen] = useState(false);
-  const [pointFileLoadedFor, setPointFileLoadedFor] = useState(speciesKey);
-  if (pointFileLoadedFor !== speciesKey) {
-    setPointFileLoadedFor(speciesKey);
-    setPointFile(loadPointFile(speciesKey));
-  }
-
   // Range maps and AOH are both restricted for now — hide their toggles
   // unless the signed-in user is an admin. The real enforcement is
   // server-side (the /range-map and /aoh API routes themselves 403); this is
   // just so unauthorized users don't see a toggle for a layer they can't
-  // actually load. Triggered on either assessmentId or sisTaxonId since AOH
-  // availability keys off sisTaxonId, not assessmentId.
-  const [canViewRangeMap, setCanViewRangeMap] = useState(false);
+  // actually load.
+  const { me } = useMe();
+  const canViewRangeMap = me.canViewRangeMap;
   // The signed-in account, if any — used to fill georeferencedBy on a saved
   // georeference. Nothing here is gated on it.
-  const [accountEmail, setAccountEmail] = useState<string | null>(null);
-  useEffect(() => {
-    let cancelled = false;
-    fetch("/api/auth/me")
-      .then((res) => (res.ok ? res.json() : { canViewRangeMap: false, email: null }))
-      .then((data: { canViewRangeMap?: boolean; email?: string | null }) => {
-        if (cancelled) return;
-        setCanViewRangeMap(!!data.canViewRangeMap);
-        setAccountEmail(data.email ?? null);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  const accountEmail = me.email;
 
   // Range map layer state
   const [showRange, setShowRange] = useState(false);
@@ -943,17 +829,6 @@ export default function OccurrenceMapRow({
     ["mammals", "birds", "reptiles", "amphibians"].includes(taxonGroup.toLowerCase()));
   const [showAoh, setShowAoh] = useState(false);
   const [aohLoading, setAohLoading] = useState(false);
-
-  // iNat photos pagination
-  const [inatPage, setInatPage] = useState(0);
-  const [inatPhotos, setInatPhotos] = useState<InatObservation[]>([]);
-  const [inatTotalCount, setInatTotalCount] = useState(0);
-  const [loadingInatPhotos, setLoadingInatPhotos] = useState(false);
-  // The last photo fetch failed (GBIF error even after the server's retries —
-  // the list comes from GBIF's copy of the iNaturalist dataset, though the
-  // images are iNat's, so the prompt names iNaturalist, which is what the user
-  // sees). Shown as a retry prompt — an empty column reads as "no photos exist".
-  const [inatPhotosFailed, setInatPhotosFailed] = useState(false);
 
   // The Overlays popover closes on a press anywhere outside it, as the filter
   // menus beside it do for themselves.
@@ -1055,30 +930,11 @@ export default function OccurrenceMapRow({
     setIsTouchDevice(window.matchMedia("(pointer: coarse)").matches && !window.matchMedia("(pointer: fine)").matches);
   }, []);
 
-  // Lookup: gbifID → InatObservation (for showing photos in map popups)
-  const inatPhotosByGbifId = useMemo(() => {
-    const m = new Map<number, InatObservation>();
-    for (const obs of inatPhotos) {
-      if (obs.gbifID) m.set(obs.gbifID, obs);
-    }
-    return m;
-  }, [inatPhotos]);
-
   /** Whether the list of edits made so far is open. */
   const [historyOpen, setHistoryOpen] = useState(false);
 
-  // Another species starts with every name shown and the context off: reset
-  // while rendering, as the point file is, not in an effect a frame late.
-  const [taxaShownFor, setTaxaShownFor] = useState(speciesKey);
   /** The map asked for where there is nothing of the species to put on it. */
   const [mapWanted, setMapWanted] = useState(false);
-  if (taxaShownFor !== speciesKey) {
-    setMapWanted(false);
-    setTaxaShownFor(speciesKey);
-    setHiddenTaxonGroups(new Set());
-    setShowContext(false);
-    setHiddenContextGroups(new Set());
-  }
 
   const {
     occurrences,
@@ -1110,162 +966,6 @@ export default function OccurrenceMapRow({
     showContext,
     onContextFailed: hideContext,
   });
-
-  // Fetch breakdown data
-  useEffect(() => {
-    setLoadingBreakdown(true);
-    const params = new URLSearchParams();
-    if (countryCode) {
-      params.set("country", countryCode);
-    }
-    let live = true;
-    fetch(`/api/species/${speciesKey}/breakdown?${params}`)
-      .then((res) => {
-        // A failed breakdown is "unknown", not "zero of everything": an error
-        // body stored as the breakdown read as iNaturalist 0 and hid the iNat
-        // panel. Leaving it null keeps the panel (gated on !breakdown) visible.
-        if (!res.ok) throw new Error(`breakdown HTTP ${res.status}`);
-        return res.json();
-      })
-      .then((data) => {
-        if (!live) return;
-        setBreakdown(data);
-        setInatTotalCount(data.inatTotalCount || data.iNaturalist || 0);
-      })
-      .catch((err) => {
-        if (!live) return;
-        console.error(err);
-        setBreakdown(null);
-      })
-      .finally(() => {
-        if (live) setLoadingBreakdown(false);
-      });
-    return () => {
-      live = false;
-    };
-  }, [speciesKey, countryCode]);
-
-  // Fetch this species' POWO/WCVP native range (only meaningful for vascular
-  // plants — WCVP doesn't cover mosses/algae/fungi/animals).
-  useEffect(() => {
-    if (!isVascularPlantTaxonGroup(taxonGroup) || !scientificName) {
-      setNativeCountriesWcvp(null);
-      setWcvpPowoId(null);
-      setWcvpName(null);
-      return;
-    }
-    // The range drives a filter that takes records off the map, so an answer
-    // for the last species must never land on this one, and an error body must
-    // never be read as "no native range": either leaves the range unknown.
-    let live = true;
-    setLoadingWcvpRange(true);
-    setNativeCountriesWcvp(null);
-    setWcvpPowoId(null);
-    setWcvpName(null);
-    // An assessed species by its assessment's match to WCVP, one awaiting assessment by its name there.
-    fetch(`/api/wcvp-native-range?${sisTaxonId ? `sis=${sisTaxonId}&` : ""}name=${encodeURIComponent(scientificName)}`)
-      .then((res) => {
-        if (!res.ok) throw new Error(`wcvp-native-range HTTP ${res.status}`);
-        return res.json();
-      })
-      .then((data: { countries?: string[] | null; powoId?: string | null; name?: string | null }) => {
-        if (!live) return;
-        setNativeCountriesWcvp(data.countries ?? null);
-        setWcvpPowoId(data.powoId ?? null);
-        setWcvpName(data.name ?? null);
-      })
-      .catch((err) => {
-        if (live) console.error(err);
-      })
-      .finally(() => {
-        if (live) setLoadingWcvpRange(false);
-      });
-    return () => {
-      live = false;
-    };
-  }, [taxonGroup, scientificName, sisTaxonId]);
-
-  // Fetch iNat photos for a given page
-  const fetchInatPhotos = useCallback((page: number, limit: number) => {
-    setLoadingInatPhotos(true);
-    const params = new URLSearchParams({
-      offset: (page * limit).toString(),
-      limit: limit.toString(),
-    });
-    if (countryCode) {
-      params.set("country", countryCode);
-    }
-    setInatPhotosFailed(false);
-    fetch(`/api/species/${speciesKey}/inat-photos?${params}`)
-      .then((res) => {
-        if (!res.ok) throw new Error(`inat-photos HTTP ${res.status}`);
-        return res.json();
-      })
-      .then((data) => {
-        if (data.observations) {
-          setInatPhotos(data.observations);
-          if (data.totalCount) setInatTotalCount(data.totalCount);
-        }
-      })
-      .catch((err) => {
-        console.error(err);
-        setInatPhotosFailed(true);
-      })
-      .finally(() => setLoadingInatPhotos(false));
-  }, [speciesKey, countryCode]);
-
-  // The first page of photos, and again from the first page when the species
-  // (and with it the fetch) changes.
-  useEffect(() => {
-    setInatPage(0);
-    fetchInatPhotos(0, inatPageSize);
-  }, [fetchInatPhotos, inatPageSize]);
-
-  // Which native-country list actually backs the filter right now, per the
-  // selected source. Only "wcvp" when this species has a real WCVP match —
-  // there's nothing to fall back to silently, since the source picker itself
-  // (below) is only ever shown once nativeCountriesWcvp is known to be non-empty.
-  const effectiveNativeCountries = nativeRangeSource === "wcvp" ? (nativeCountriesWcvp ?? undefined) : nativeCountriesRedList;
-  /** The name of the source the native-range check is currently running on. */
-  const nativeRangeSourceLabel = nativeRangeSource === "wcvp" ? "POWO" : "IUCN";
-  // Only a species with a Red List assessment has an IUCN native range. An
-  // unassessed species arrives here with no list at all (the dashboard withholds
-  // its GBIF-derived countries), and an overlay offered but permanently disabled
-  // reads as "we couldn't load it" rather than "there is no such thing".
-  const hasIucnNativeRange = (nativeCountriesRedList?.length ?? 0) > 0;
-  const hasNativeRangeData = hasIucnNativeRange || (nativeCountriesWcvp?.length ?? 0) > 0;
-  // Same "outside native range" signal the map tooltip shows, bound to the
-  // currently selected source, for the list view's Flags column.
-  const isOutsideNativeRangeForList = useCallback(
-    (countryCode: string | null | undefined) => isOutsideNativeRange(countryCode, effectiveNativeCountries),
-    [effectiveNativeCountries]
-  );
-  const hasBothNativeRangeSources = (nativeCountriesRedList?.length ?? 0) > 0 && (nativeCountriesWcvp?.length ?? 0) > 0;
-
-  // Country border polygons for the POWO/IUCN native-range overlays — a
-  // ~1.7MB Natural Earth dataset, imported only once one of those overlays is
-  // turned on. That only holds while nothing the browser loads imports
-  // coordinate-cleaning.ts, which pulls the same file in statically: the
-  // checks' names and labels come from quality-flags.ts for that reason.
-  const [countryPolygons, setCountryPolygons] = useState<CountryPolygon[] | null>(null);
-  useEffect(() => {
-    if (!(showPowoRangeOverlay || showIucnRangeOverlay) || countryPolygons) return;
-    import("@/lib/mapping/coordinate-cleaning-refdata/countries.json").then((mod) => {
-      setCountryPolygons(mod.default as unknown as CountryPolygon[]);
-    });
-  }, [showPowoRangeOverlay, showIucnRangeOverlay, countryPolygons]);
-
-  const buildRangeGeoJson = useCallback((countries: string[] | null | undefined): GeoJSON.FeatureCollection | null => {
-    if (!countryPolygons || !countries || countries.length === 0) return null;
-    const codes = new Set(countries.map((c) => c.toUpperCase()));
-    const features = countryPolygons
-      .filter((p) => codes.has(p.iso_a2))
-      .map((p) => ({ type: "Feature" as const, properties: {}, geometry: p.polygon }));
-    return { type: "FeatureCollection", features };
-  }, [countryPolygons]);
-
-  const powoRangeGeoJson = useMemo(() => buildRangeGeoJson(nativeCountriesWcvp), [buildRangeGeoJson, nativeCountriesWcvp]);
-  const iucnRangeGeoJson = useMemo(() => buildRangeGeoJson(nativeCountriesRedList), [buildRangeGeoJson, nativeCountriesRedList]);
 
   const recordFilters = useRecordFilters(occurrences, effectiveNativeCountries);
   const {
@@ -1957,61 +1657,19 @@ export default function OccurrenceMapRow({
   // the map itself as a dependency.
   occurrencesByGbifIdRef.current = occurrencesByGbifId;
 
-  /** Loaded records by catalogue number, for tying a point file row to one. */
-  const occurrencesByCatalogNo = useMemo(() => indexByCatalogNumber(occurrences), [occurrences]);
-
-  /**
-   * Tie a point in the file back to a record on the map.
-   *
-   * The occurrence id is tried first and is not enough on its own: GBIF
-   * reissues ids when a dataset is re-indexed, so a file compiled a few months
-   * earlier cites ids that no longer resolve. On the Dioscorea biplicata file
-   * five of twelve points still matched by id, where seven matched on
-   * catalogue number — and the five were a subset of the seven.
-   */
-  const matchPointToRecord = useCallback(
-    (point: IucnPoint): MatchedRecord | null =>
-      matchPoint(point, occurrencesByGbifId, occurrencesByCatalogNo),
-    [occurrencesByGbifId, occurrencesByCatalogNo]
-  );
-
-  /**
-   * Where each point in the file sits relative to what's on the map — against
-   * GBIF's published coordinate, and against the assessor's own georeference
-   * for the same record.
-   */
-  const pointFileComparisonRef = useRef<PointFileComparison | null>(null);
-  const pointFileComparison = useMemo(
-    () => (pointFile ? comparePointFile(pointFile.points, matchPointToRecord, georeferences) : null),
-    [pointFile, matchPointToRecord, georeferences]
-  );
+  const {
+    pointFile,
+    pointFileOpen,
+    setPointFileOpen,
+    importPointFile,
+    removePointFile,
+    pointFileComparison,
+    pointFileGeoJson,
+    pointFileByGbifId,
+  } = usePointFile({ speciesKey, occurrences, occurrencesByGbifId, georeferences, onImported: showImportedPoints, setGeorefMessage });
   // Read by the click handler, which is declared above this.
+  const pointFileComparisonRef = useRef<PointFileComparison | null>(null);
   pointFileComparisonRef.current = pointFileComparison;
-
-  /**
-   * The point file as a map layer.
-   *
-   * Every point in the file is drawn, including the ones whose GBIF record
-   * isn't in the loaded sample and the ones with no GBIF record at all —
-   * filtering it to what the map already knows would quietly hide the parts of
-   * the assessment that came from somewhere else.
-   */
-  const pointFileGeoJson = useMemo<GeoJSON.FeatureCollection>(
-    () => ({
-      type: "FeatureCollection",
-      features: (pointFileComparison?.rows ?? []).map((r) => ({
-        type: "Feature" as const,
-        // The matched record's id, not the file's: a row that matched on
-        // catalogue number cites an id GBIF has since retired, and opening
-        // that would land on a missing record. Falls back to the cited id when
-        // nothing matched, since that is still where the assessor got it.
-        properties: { row: r.point.row, gbifID: r.matched?.gbifID ?? r.point.gbifID ?? null },
-        geometry: { type: "Point" as const, coordinates: [r.point.longitude, r.point.latitude] },
-      })),
-    }),
-    [pointFileComparison]
-  );
-
 
   const hoveredPointFileRow = useMemo(
     () =>
@@ -2020,27 +1678,6 @@ export default function OccurrenceMapRow({
         : null,
     [pointFileHover, pointFileComparison]
   );
-
-  const importPointFile = useCallback(
-    (imported: PointFileImport) => {
-      setPointFile(imported);
-      setShowPointFile(true);
-      if (!savePointFile(speciesKey, imported)) {
-        setGeorefMessage({
-          kind: "error",
-          text: "The point file is on the map but couldn't be saved to this browser's storage — it won't survive a reload.",
-        });
-        return;
-      }
-    },
-    [speciesKey]
-  );
-
-  const removePointFile = useCallback(() => {
-    setPointFile(null);
-    clearPointFile(speciesKey);
-    setPointFileOpen(false);
-  }, [speciesKey]);
 
   const handleMapMouseMove = useCallback((e: MapLayerMouseEvent, panelId: string) => {
     if (isTouchDevice) return;
@@ -2127,80 +1764,25 @@ export default function OccurrenceMapRow({
     clearHoverSoon();
   }, [tooltipHeld, clearHoverSoon]);
 
-  // Dragging the divider between map and list. Pointer capture keeps the drag
-  // alive when the pointer outruns the handle, which it will — the handle is
-  // only a few pixels tall.
-  const handleDividerPointerDown = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    e.currentTarget.setPointerCapture(e.pointerId);
-    setDraggingDivider(true);
-  }, []);
-
-  const handleDividerPointerMove = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
-    if (!draggingDivider) return;
-    const container = splitRef.current;
-    if (!container) return;
-    const rect = container.getBoundingClientRect();
-    // The divider is fullscreen's, and fullscreen is side by side: what it
-    // moves is the boundary between two columns.
-    if (rect.width === 0) return;
-    const pct = ((e.clientX - rect.left) / rect.width) * 100;
-    setSplitPct(Math.min(FULLSCREEN_MAX_MAP_PCT, Math.max(FULLSCREEN_MIN_MAP_PCT, pct)));
-  }, [draggingDivider]);
-
-  const handleDividerPointerUp = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-      e.currentTarget.releasePointerCapture(e.pointerId);
-    }
-    setDraggingDivider(false);
-    // MapLibre tracks its container's size itself, but ask once at the end so
-    // the final frame is definitely drawn at the size it settled on.
-    mapRef.current?.resize();
-  }, []);
-
-  // Arrow keys move the divider too, so it isn't mouse-only. Left and right,
-  // the way it moves: the divider is a vertical line between two columns.
-  const handleDividerKeyDown = useCallback((e: React.KeyboardEvent<HTMLDivElement>) => {
-    const step = e.key === "ArrowLeft" ? -5 : e.key === "ArrowRight" ? 5 : 0;
-    if (step === 0) return;
-    e.preventDefault();
-    setSplitPct((pct) =>
-      Math.min(FULLSCREEN_MAX_MAP_PCT, Math.max(FULLSCREEN_MIN_MAP_PCT, pct + step))
-    );
-  }, []);
-
-  /**
-   * The dashboard resizes the record panel from its own bottom edge.
-   *
-   * Stacked vertically there is nothing between the map and the panel to drag:
-   * a handle in the gap looked like it belonged to both and moved the boundary
-   * between them, which on a page that scrolls is not the thing anyone wants
-   * moved. Growing the panel downwards is, and it is where every resizable
-   * pane on the web puts its grip.
-   */
-  const listPanelRef = useRef<HTMLDivElement>(null);
-  const [draggingListEdge, setDraggingListEdge] = useState(false);
-  const handleListEdgeDown = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    e.currentTarget.setPointerCapture(e.pointerId);
-    setDraggingListEdge(true);
-  }, []);
-  const handleListEdgeMove = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
-    if (!draggingListEdge) return;
-    const rect = listPanelRef.current?.getBoundingClientRect();
-    if (!rect) return;
-    setListHeightPx(Math.min(1200, Math.max(160, e.clientY - rect.top)));
-  }, [draggingListEdge]);
-  const handleListEdgeUp = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
-    setDraggingListEdge(false);
-  }, []);
-  const handleListEdgeKeyDown = useCallback((e: React.KeyboardEvent<HTMLDivElement>) => {
-    const step = e.key === "ArrowUp" ? -40 : e.key === "ArrowDown" ? 40 : 0;
-    if (step === 0) return;
-    e.preventDefault();
-    setListHeightPx((px) => Math.min(1200, Math.max(160, px + step)));
-  }, []);
+  const resizeMap = useCallback(() => mapRef.current?.resize(), []);
+  const {
+    splitPct,
+    splitRef,
+    draggingDivider,
+    handleDividerPointerDown,
+    handleDividerPointerMove,
+    handleDividerPointerUp,
+    handleDividerKeyDown,
+  } = useSplitDivider(resizeMap);
+  const {
+    listHeightPx,
+    listPanelRef,
+    draggingListEdge,
+    handleListEdgeDown,
+    handleListEdgeMove,
+    handleListEdgeUp,
+    handleListEdgeKeyDown,
+  } = useListEdgeResize();
 
   /**
    * Hovering a row in the record list highlights that record on the map, using
@@ -2248,66 +1830,18 @@ export default function OccurrenceMapRow({
     return () => window.clearTimeout(timer);
   }, [splitView, sharedViewState]);
 
-  /**
-   * The points EOO and AOO are measured over: whichever record layers are
-   * switched on.
-   *
-   * Following the layers rather than always using GBIF's is what makes the
-   * figures checkable. Compared against GeoCAT on the same thirteen-point file
-   * this read 839,266 km² and 32 km² where GeoCAT gave 839,580.502 and 48 —
-   * not because the maths differed (fed the same points it agrees exactly) but
-   * because the uploaded file was never among the points. Turning GBIF's
-   * records off and leaving the point file on now reproduces GeoCAT.
-   */
-  const rangeMetricPoints = useMemo(
-    () =>
-      buildRangeMetricPoints({ includedOccurrences, georeferences, showGbif, drawMyGeoreferences, drawPointFile, pointFile }),
-    [includedOccurrences, georeferences, showGbif, drawMyGeoreferences, drawPointFile, pointFile]
-  );
-
-  /**
-   * EOO and AOO over the records the assessor has actually kept.
-   *
-   * That's the difference from running the same numbers in GeoCAT: the
-   * coordinate-cleaning checks, the hand-struck records and their reasons, the
-   * native-range restriction, the date window and any georeferences the
-   * assessor placed have all already been applied — which is what the
-   * Guidelines ask for when using aggregated data (§12.1.12.1) and what nobody
-   * wants to redo in a second tool.
-   */
-  const rangeMetrics = useMemo(() => {
-    if (!showRangeMetrics || rangeMetricPoints.points.length === 0) return null;
-    return {
-      eoo: computeEoo(rangeMetricPoints.points),
-      aoo: computeAoo(rangeMetricPoints.points, aooCellKm * 1000),
-      ownCount: rangeMetricPoints.ownCount,
-    };
-  }, [showRangeMetrics, rangeMetricPoints, aooCellKm]);
-
-  // The hull and the grid as the map's sources take them, built when the
-  // figures change rather than on every render: written inline they were new
-  // objects each time, and the AOO grid alone can be thousands of cells to
-  // hand MapLibre again for a hover.
-  const eooGeoJson = useMemo<GeoJSON.Feature | null>(
-    () =>
-      rangeMetrics?.eoo.hull ? { type: "Feature", properties: {}, geometry: rangeMetrics.eoo.hull } : null,
-    [rangeMetrics]
-  );
-  const aooGeoJson = useMemo<GeoJSON.FeatureCollection | null>(
-    () =>
-      rangeMetrics && rangeMetrics.aoo.cells.length > 0
-        ? {
-            type: "FeatureCollection",
-            features: rangeMetrics.aoo.cells.map((cell) => ({
-              type: "Feature" as const,
-              properties: {},
-              geometry: cell,
-            })),
-          }
-        : null,
-    [rangeMetrics]
-  );
-
+  const {
+    showRangeMetrics,
+    setShowRangeMetrics,
+    aooCellKm,
+    setAooCellKm,
+    aooCellOpen,
+    setAooCellOpen,
+    rangeMetricPoints,
+    rangeMetrics,
+    eooGeoJson,
+    aooGeoJson,
+  } = useRangeMetrics({ includedOccurrences, georeferences, showGbif, drawMyGeoreferences, drawPointFile, pointFile });
 
   // Where a hovered record sits on the map: the assessor's own coordinates
   // when they've supplied any, otherwise GBIF's. Null for a record with
@@ -3771,14 +3305,6 @@ export default function OccurrenceMapRow({
   ];
   const mapHidden = nothingToMap && !mapWanted && !showContext && !overlayToggleValues.some(Boolean);
 
-  const pointFileByGbifId = useMemo(() => {
-    const map = new Map<number, PointComparison>();
-    for (const row of pointFileComparison?.rows ?? []) {
-      if (row.matched) map.set(row.matched.gbifID, row);
-    }
-    return map;
-  }, [pointFileComparison]);
-
   /** The hover text for the flag in the corner of a record's panel: see buildRecordMarks. */
   const recordMarks = useCallback(
     (feature: OccurrenceFeature) => buildRecordMarks(feature, effectiveNativeCountries, nativeRangeSourceLabel),
@@ -4837,7 +4363,7 @@ export default function OccurrenceMapRow({
       </>
     ),
     [
-      undoEdit, canUndo, undoLabel, redoEdit, canRedo, redoLabel, editHistory, pointFile, exportablePoints,
+      undoEdit, canUndo, undoLabel, redoEdit, canRedo, redoLabel, editHistory, pointFile, setPointFileOpen, exportablePoints,
       saveWork, hasWorkToSave, savableSummary, lastSavedAt, readRestoreFile,
     ]
   );
@@ -5522,4 +5048,15 @@ export default function OccurrenceMapRow({
       </div>
     </div>
   );
+}
+
+/**
+ * The occurrence map and record list for one species.
+ *
+ * A viewer per species: another species gets a fresh one, so nothing of the
+ * last — its filters, its hidden names, its open panels, its imported file —
+ * is carried onto a map of different records.
+ */
+export default function OccurrenceMapRow(props: OccurrenceMapRowProps) {
+  return <OccurrenceViewer key={props.speciesKey} {...props} />;
 }

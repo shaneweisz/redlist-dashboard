@@ -7,12 +7,15 @@ export type Me = {
   id: string | null;
   email: string | null;
   avatarUrl: string | null;
+  /** An admin, who may be shown the range map and AOH layers. The routes enforce it. */
+  canViewRangeMap: boolean;
 };
 
 const SIGNED_OUT: Me = {
   id: null,
   email: null,
   avatarUrl: null,
+  canViewRangeMap: false,
 };
 
 type MeContextValue = {
@@ -32,12 +35,9 @@ const MeContext = createContext<MeContextValue>({
  *
  * Introduced for analytics consent, which had two consumers in different parts
  * of the tree that could not be allowed to disagree. That went away with #537;
- * the account menu is the remaining consumer, and this stays as the one place
- * that asks who is signed in.
- *
- * Note that mapping/OccurrenceMapRow.tsx still fetches /api/auth/me itself for
- * its canViewRangeMap check; it is left alone deliberately (rewiring a
- * 6,000-line component is not this change's business).
+ * the account menu and the occurrence map (who to credit a georeference to,
+ * and whether to offer the admin-only layers) read it, and this stays as the
+ * one place that asks who is signed in.
  */
 export function MeProvider({ children }: { children: React.ReactNode }) {
   const [me, setMe] = useState<Me>(SIGNED_OUT);
@@ -52,7 +52,7 @@ export function MeProvider({ children }: { children: React.ReactNode }) {
         // The dashboard's own maintainer: mark their traffic so usage analysis
         // can exclude it (see INTERNAL_EMAIL in /api/auth/me).
         if (data.internal) markInternalTraffic();
-        setMe(data);
+        setMe({ ...data, canViewRangeMap: !!data.canViewRangeMap });
         setLoaded(true);
       })
       .catch(() => {
