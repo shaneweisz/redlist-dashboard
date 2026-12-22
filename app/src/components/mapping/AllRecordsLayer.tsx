@@ -6,7 +6,7 @@ import { useMap } from "react-map-gl/maplibre";
 import { Layer, Source } from "./map-gl";
 import { slotId } from "./overlays/layer-slots";
 import { geohashOf } from "@/lib/mapping/geohash";
-import { GBIF_TILE_LAYER, GEOHASH_LENGTH, groupingZoom, type RecordCell } from "@/lib/mapping/gbif-record-tiles";
+import { GBIF_TILE_LAYER, GEOHASH_LENGTH, GROUPING_ZOOMS, groupingZoom, type RecordCell } from "@/lib/mapping/gbif-record-tiles";
 
 /** Faint, so only the loaded records read as records; and apart from their red-to-green dates and undated grey. */
 export const ALL_RECORDS_COLOR = { onMap: "#0e7490", onImagery: "#cffafe" };
@@ -70,13 +70,17 @@ export default function AllRecordsLayer({ tiles, ...props }: AllRecordsProps & {
 function Groupings({ panelId, version, tiles, visible, onImagery, loaded }: AllRecordsProps & { version: number; tiles: string; visible: boolean }) {
   const sourceId = `${allRecordsSourceId(panelId)}${version}-`;
   const { current: map } = useMap();
-  const [wanted, setWanted] = useState(() => groupingZoom(map?.getZoom() ?? 0));
-  // `before` stays mounted, unseen: it fades out, and is there to go back to.
-  const [{ shown, before }, setShown] = useState({ shown: wanted, before: wanted });
+  const [{ wanted, shown, finest }, setGrouping] = useState(() => {
+    const zoom = groupingZoom(map?.getZoom() ?? 0);
+    return { wanted: zoom, shown: zoom, finest: zoom };
+  });
 
   useEffect(() => {
     if (!map) return;
-    const follow = () => setWanted(groupingZoom(map.getZoom()));
+    const follow = () => {
+      const zoom = groupingZoom(map.getZoom());
+      setGrouping((prev) => (zoom === prev.wanted ? prev : { ...prev, wanted: zoom, finest: Math.max(prev.finest, zoom) }));
+    };
     follow();
     map.on("zoom", follow);
     return () => { map.off("zoom", follow); };
@@ -84,30 +88,43 @@ function Groupings({ panelId, version, tiles, visible, onImagery, loaded }: AllR
 
   useEffect(() => {
     if (!map || wanted === shown) return;
-    const id = sourceId + wanted;
-    const showIfLoaded = () => {
-      if (map.getSource(id) && map.isSourceLoaded(id)) setShown({ shown: wanted, before: shown });
+    // Several map events can come before the next render: the first to change it is right.
+    const show = (zoom: number) => setGrouping((prev) => (prev.shown === shown ? { ...prev, shown: zoom } : prev));
+    const isIn = (zoom: number) => !!map.getSource(sourceId + zoom) && map.isSourceLoaded(sourceId + zoom);
+    // Zooming out, the coarser ones were in range all along, so are mostly in
+    // already; and past where the finer ones end, any of them is better than none.
+    const coarser = () => {
+      const zoom = map.getZoom() < shown ? GROUPING_ZOOMS.findLast((z) => z <= wanted && isIn(z)) : isIn(wanted) ? wanted : undefined;
+      if (zoom != null && zoom !== shown) show(zoom);
     };
-    // "idle" is the source done with the view; before that a source with no
-    // tiles asked for yet also calls itself loaded.
+    // Zooming in, "idle" is the source done with the view; before that a source
+    // with no tiles asked for yet also calls itself loaded.
+    const finer = () => { if (isIn(wanted)) show(wanted); };
+    const check = wanted < shown ? coarser : finer;
     const onData = (e: MapSourceDataEvent) => {
-      if (e.sourceId === id && e.sourceDataType === "idle") showIfLoaded();
+      if (e.sourceId === sourceId + wanted && e.sourceDataType === "idle") check();
     };
-    if (wanted === before) showIfLoaded();
+    if (wanted < shown) {
+      coarser();
+      map.on("zoom", coarser);
+    }
     map.on("sourcedata", onData);
-    map.on("idle", showIfLoaded);
+    map.on("idle", check);
     return () => {
+      map.off("zoom", coarser);
       map.off("sourcedata", onData);
-      map.off("idle", showIfLoaded);
+      map.off("idle", check);
     };
-  }, [map, sourceId, wanted, shown, before]);
+  }, [map, sourceId, wanted, shown]);
 
+  // Every grouping up to the finest reached, not only the one drawn: each is a
+  // few small tiles, and having the coarser ones is what leaves no gap on zooming out.
   const filters = useMemo(
-    () => new Map([...new Set([before, shown, wanted])].map((zoom) => [zoom, notAllLoaded(loaded, GEOHASH_LENGTH[zoom])])),
-    [before, shown, wanted, loaded]
+    () => GROUPING_ZOOMS.filter((zoom) => zoom <= finest).map((zoom) => [zoom, notAllLoaded(loaded, GEOHASH_LENGTH[zoom])] as const),
+    [finest, loaded]
   );
 
-  return [...filters].map(([zoom, filter]) => {
+  return filters.map(([zoom, filter]) => {
     const opacity = visible && zoom === shown ? OPACITY : 0;
     return (
       <Source key={zoom} id={sourceId + zoom} type="vector" tiles={[tiles]} minzoom={zoom} maxzoom={zoom} attribution="GBIF">
