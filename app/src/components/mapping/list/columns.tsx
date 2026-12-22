@@ -14,10 +14,6 @@ import {
 import type { OccurrenceFeature } from "@/lib/mapping/occurrence-types";
 import { catalogOf, elevationOf, EXTRA_COLUMNS, flagsOf, formatDate, localityOf } from "@/lib/mapping/record-list-values";
 
-const RESET_LINK_CLASS = "text-[11px] text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300 underline decoration-dotted";
-
-/** How wide the hover bubble is allowed to get, and what it's clamped by. */
-const HOVER_NOTE_MAX_WIDTH = 320;
 /** What the columns read from the table: its props, what is being edited, and the actions cells call. */
 export interface RecordColumnsContext {
   isOutsideNativeRange: OccurrenceListTableProps["isOutsideNativeRange"];
