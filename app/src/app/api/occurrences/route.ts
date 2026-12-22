@@ -696,6 +696,7 @@ export async function GET(request: NextRequest) {
         bbox: positionedCount > 0 ? [minLon, minLat, maxLon, maxLat] : null,
         // What was asked for: the taxa the count claims, and the context.
         taxa,
+        taxonKeys: liveKeys,
         taxonTotals,
       },
     } satisfies OccurrencesResponse, { headers: headers() });

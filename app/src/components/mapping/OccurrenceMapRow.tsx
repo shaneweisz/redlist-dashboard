@@ -20,6 +20,7 @@ import {
   uncertaintyNote,
 } from "@/lib/mapping/occurrence-style";
 import {
+  BASIS_OF_RECORD,
   formatBasis,
   isOutsideNativeRange,
   isVascularPlantTaxonGroup,
@@ -104,6 +105,8 @@ import MapOverlayMenu from "./overlays/MapOverlayMenu";
 import MapOverlayLegend from "./overlays/MapOverlayLegend";
 import SourceCitation from "./overlays/SourceCitation";
 import { slotId } from "./overlays/layer-slots";
+import AllRecordsLayer, { ALL_RECORDS_COLOR, allRecordsSourceId } from "./AllRecordsLayer";
+import { gbifRecordTiles } from "@/lib/mapping/gbif-record-tiles";
 import {
   b1Threshold,
   b2Threshold,
@@ -845,6 +848,10 @@ export default function OccurrenceMapRow({
 
   // GBIF points toggle (on by default)
   const [showGbif, setShowGbif] = useState(true);
+  /** Every GBIF record as small dots, a cell's worth each, behind the sample. */
+  const [showAllRecords, setShowAllRecords] = useState(true);
+  /** The tile URL that failed to load, so its legend row says so instead of an empty map saying "none here". */
+  const [allRecordsFailed, setAllRecordsFailed] = useState<string | null>(null);
   /** Name groups switched off in the legend: the map only, like a neighbour's layer. */
   const [hiddenTaxonGroups, setHiddenTaxonGroups] = useState<Set<string>>(() => new Set());
   /**
@@ -1113,6 +1120,7 @@ export default function OccurrenceMapRow({
     recordSetTotals,
     bbox,
     countedTaxa,
+    taxonKeys,
     taxonTotals,
     contextOccurrences,
     contextTotal,
@@ -2929,6 +2937,7 @@ export default function OccurrenceMapRow({
               onError={(e) => {
                 const sourceId = (e as unknown as { sourceId?: string }).sourceId;
                 if (sourceId?.startsWith("wdpa-")) overlays.setProtectedAreasDown(true);
+                if (sourceId === allRecordsSourceId(panelId)) setAllRecordsFailed(allRecordsTiles);
               }}
               style={{ width: "100%", height: "100%" }}
               mapStyle={BASEMAP_STYLES[basemap].style}
@@ -3089,6 +3098,7 @@ export default function OccurrenceMapRow({
                   />
                 </Source>
               )}
+              {showAllRecords && allRecordsTiles && <AllRecordsLayer panelId={panelId} tiles={allRecordsTiles} />}
               {/* Occurrence circles (GeoJSON source + circle layer) */}
               {showGbif && (
                 <Source id={`occurrences-${panelId}`} type="geojson" data={styledGeoJson}>
@@ -4047,6 +4057,16 @@ export default function OccurrenceMapRow({
   // basis-of-record dropdown's "total" and "loaded" columns are always identical —
   // collapse them into one column rather than showing the same number twice.
   const isFullSample = georeferencedTotal == null || georeferencedTotal <= georeferencedLoadedCount;
+
+  /**
+   * All the records, behind the sample: only while the sample is one, and not
+   * in split view, whose two maps divide the records by a date these dots
+   * don't carry.
+   */
+  const allRecordsTiles = useMemo(
+    () => (isFullSample || splitView ? null : gbifRecordTiles(taxonKeys, checkedTypes, countryCode)),
+    [isFullSample, splitView, taxonKeys, checkedTypes, countryCode]
+  );
 
   // GBIF holds no record of the species with coordinates: an empty world map
   // reads as a map that failed, so a line says so in its place, and the
@@ -5422,6 +5442,26 @@ export default function OccurrenceMapRow({
           {(mappedPositionedCount - struckOutCount).toLocaleString()}
         </span>
       </label>
+      {allRecordsTiles && (
+        <label
+          title="Every record GBIF has trusted coordinates for, grouped by place: the bigger the dot, the more records. Follows the Basis of Record filter, not the date or cleaning filters."
+          className="flex items-center gap-1.5 px-2 py-0.5 hover:bg-zinc-50 dark:hover:bg-zinc-700 cursor-pointer text-[11px]"
+        >
+          <input
+            type="checkbox"
+            checked={showAllRecords}
+            onChange={() => setShowAllRecords((v) => !v)}
+            className="w-3 h-3 rounded accent-cyan-500 shrink-0"
+          />
+          <span className="w-2.5 h-2.5 shrink-0 rounded-full border border-cyan-700" style={{ background: ALL_RECORDS_COLOR }} />
+          <span className="text-zinc-700 dark:text-zinc-200">All GBIF records</span>
+          <span className="ml-auto tabular-nums text-[10px] text-zinc-400">
+            {allRecordsFailed === allRecordsTiles
+              ? <span className="text-amber-600 dark:text-amber-400">some didn&apos;t load</span>
+              : breakdown && BASIS_OF_RECORD.reduce((n, b) => n + (checkedTypes[b.key] ? breakdown[b.key] : 0), 0).toLocaleString()}
+          </span>
+        </label>
+      )}
       {/* The names the records are filed under, where there is more than one:
           a shape each, what it is and why it counts, and a switch. The count is
           what the map draws; "of N" is GBIF's own total for a claimed taxon,

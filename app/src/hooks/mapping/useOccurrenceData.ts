@@ -62,6 +62,8 @@ export function useOccurrenceData(
    * row (lib/mapping/occurrence-taxa-groups.ts).
    */
   const [countedTaxa, setCountedTaxa] = useState<OccurrenceTaxa | null>(null);
+  /** The ids GBIF files the counted records under, for asking it for tiles of them all. */
+  const [taxonKeys, setTaxonKeys] = useState<string[]>([]);
   /** Each claimed taxon's own mapped total, by its key. */
   const [taxonTotals, setTaxonTotals] = useState<Record<string, number>>({});
   const [contextOccurrences, setContextOccurrences] = useState<OccurrenceFeature[] | null>(null);
@@ -122,6 +124,7 @@ export function useOccurrenceData(
         setBbox(data.metadata?.bbox ?? null);
         setRecordSetTotals(data.metadata?.totals ?? null);
         setCountedTaxa(data.metadata?.taxa ?? null);
+        setTaxonKeys(data.metadata?.taxonKeys ?? []);
         setTaxonTotals(data.metadata?.taxonTotals ?? {});
         // How far the records-with-coordinates list has been paged, which is
         // the sample size — not the number of records that came back. The
@@ -141,6 +144,7 @@ export function useOccurrenceData(
         setBbox(null);
         setRecordSetTotals(null);
         setCountedTaxa(null);
+        setTaxonKeys([]);
         setTaxonTotals({});
         setOccurrencesError(true);
         setLoadingOccurrences(false);
@@ -324,6 +328,7 @@ export function useOccurrenceData(
     recordSetTotals,
     bbox,
     countedTaxa,
+    taxonKeys,
     taxonTotals,
     contextOccurrences,
     contextTotal,

@@ -118,6 +118,8 @@ export interface OccurrencesResponse {
     /** Of the mapped records in this answer: [minLon, minLat, maxLon, maxLat]. */
     bbox?: [number, number, number, number] | null;
     taxa?: OccurrenceTaxa | null;
+    /** The ids GBIF was asked with, for the map to ask its tiles with the same (gbif-record-tiles.ts). */
+    taxonKeys?: string[];
     /** Each counted taxon's own mapped total; -1 where GBIF did not answer. */
     taxonTotals?: Record<string, number>;
   };
