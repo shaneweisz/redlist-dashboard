@@ -2,129 +2,30 @@
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { QUALITY_FLAG_LABELS, type QualityFlag } from "@/lib/mapping/quality-flags";
 import { formatBasis } from "@/lib/mapping/record-filter";
 import { browserLanguage, googleTranslateUrl, languageName } from "@/lib/mapping/translate";
 import LinkifiedText from "./LinkifiedText";
-import { formatGbifIssue } from "@/lib/gbif";
+import { CoordinateCellEditor, DateCellEditor, RadiusCellEditor } from "./list/CellEditors";
 import {
   duplicateOf,
   type DuplicateLink,
-  parseAssessorDate,
-  parseCoordinateEntry,
   resolvePrimary,
   type Georeference,
   type LocalityNote,
+  isGeoreferenceable,
 } from "@/lib/mapping/georeferences";
 import { gbifImageCredit } from "@/lib/image-credit";
 import {
   CHART_INPUT_CLASS,
   CHART_MENU_PANEL_CLASS,
   chartControlClass,
-  FOCUS_RING,
 } from "@/components/redlist/chart-controls";
 import type { OccurrenceFeature } from "@/lib/mapping/occurrence-types";
+import { clearColumnPrefs, loadColumnPrefs, loadSortPrefs, saveColumnPrefs, saveSortPrefs, type ColumnPrefs } from "@/lib/mapping/record-list-prefs";
+import { ALWAYS_VISIBLE_COLUMNS, DEFAULT_VISIBLE_COLUMNS, MAX_COLUMN_WIDTH, MIN_COLUMN_WIDTH } from "@/lib/mapping/record-list-layout";
+import { catalogOf, elevationOf, EXTRA_COLUMNS, flagsOf, formatDate, localityOf, type SortValue } from "@/lib/mapping/record-list-values";
 
-/**
- * An inline cell editor's box: the compact control size, with the border
- * colour left to the caller, since it says whether what's typed is valid.
- */
-const CELL_EDITOR_BOX = `text-[11px] leading-[14px] rounded-md border bg-white dark:bg-zinc-900 px-1.5 py-0.5 ${FOCUS_RING}`;
 const RESET_LINK_CLASS = "text-[11px] text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300 underline decoration-dotted";
-
-/**
- * A single GBIF occurrence, as returned by /api/occurrences. Shared with
- * OccurrenceViewer (which renders these as map circles) — the list view below
- * is the same records shown as rows, with the Darwin Core fields a map dot has
- * nowhere to put (locality, collector, catalogue number, …).
- */
-
-/**
- * The rest of the Darwin Core a GBIF occurrence carries, available from the
- * column picker and off by default. The visible set below is what an assessor
- * reads first; these are what they reach for when a particular question comes
- * up — a name's type status, an eDNA record's sampling protocol, somebody
- * else's georeferenceRemarks on the same locality.
- */
-const EXTRA_COLUMNS: { key: string; label: string; title: string; numeric?: boolean }[] = [
-  // Taxonomy
-  { key: "acceptedScientificName", label: "Accepted name", title: "acceptedScientificName" },
-  { key: "scientificNameAuthorship", label: "Authorship", title: "scientificNameAuthorship" },
-  { key: "verbatimScientificName", label: "Verbatim name", title: "verbatimScientificName — the name as the publisher wrote it" },
-  { key: "taxonRank", label: "Rank", title: "taxonRank" },
-  { key: "taxonomicStatus", label: "Taxonomic status", title: "taxonomicStatus" },
-  { key: "iucnRedListCategory", label: "IUCN category", title: "iucnRedListCategory, as GBIF holds it" },
-  { key: "kingdom", label: "Kingdom", title: "kingdom" },
-  { key: "phylum", label: "Phylum", title: "phylum" },
-  { key: "class", label: "Class", title: "class" },
-  { key: "order", label: "Order", title: "order" },
-  { key: "family", label: "Family", title: "family" },
-  { key: "genus", label: "Genus", title: "genus" },
-  // The record
-  { key: "occurrenceStatus", label: "Occurrence status", title: "occurrenceStatus — present or absent" },
-  { key: "individualCount", label: "Individuals", title: "individualCount", numeric: true },
-  { key: "organismQuantity", label: "Quantity", title: "organismQuantity", numeric: true },
-  { key: "organismQuantityType", label: "Quantity type", title: "organismQuantityType" },
-  { key: "sex", label: "Sex", title: "sex" },
-  { key: "lifeStage", label: "Life stage", title: "lifeStage" },
-  { key: "behavior", label: "Behaviour", title: "behavior" },
-  { key: "degreeOfEstablishment", label: "Degree of establishment", title: "degreeOfEstablishment" },
-  { key: "pathway", label: "Pathway", title: "pathway — how it got there, for introductions" },
-  { key: "typeStatus", label: "Type status", title: "typeStatus — holotype, paratype, …" },
-  { key: "preparations", label: "Preparations", title: "preparations — how the specimen is preserved" },
-  { key: "fieldNumber", label: "Field number", title: "fieldNumber" },
-  { key: "occurrenceRemarks", label: "Occurrence remarks", title: "occurrenceRemarks" },
-  { key: "occurrenceID", label: "Occurrence ID", title: "occurrenceID — the publisher's own identifier" },
-  // The event
-  { key: "day", label: "Day", title: "day", numeric: true },
-  { key: "eventTime", label: "Time", title: "eventTime" },
-  { key: "verbatimEventDate", label: "Verbatim date", title: "verbatimEventDate — the date as written on the label" },
-  { key: "dateIdentified", label: "Date identified", title: "dateIdentified" },
-  { key: "identificationRemarks", label: "Identification remarks", title: "identificationRemarks" },
-  { key: "samplingProtocol", label: "Sampling protocol", title: "samplingProtocol" },
-  { key: "samplingEffort", label: "Sampling effort", title: "samplingEffort" },
-  { key: "habitat", label: "Habitat", title: "habitat" },
-  // The place
-  { key: "continent", label: "Continent", title: "continent" },
-  { key: "county", label: "County", title: "county" },
-  { key: "municipality", label: "Municipality", title: "municipality" },
-  { key: "waterBody", label: "Water body", title: "waterBody" },
-  { key: "island", label: "Island", title: "island" },
-  { key: "islandGroup", label: "Island group", title: "islandGroup" },
-  { key: "higherGeography", label: "Higher geography", title: "higherGeography" },
-  { key: "verbatimLocality", label: "Verbatim locality", title: "verbatimLocality — the locality as written on the label" },
-  { key: "locationRemarks", label: "Location remarks", title: "locationRemarks" },
-  { key: "coordinatePrecision", label: "Coordinate precision", title: "coordinatePrecision", numeric: true },
-  { key: "geodeticDatum", label: "Datum", title: "geodeticDatum" },
-  { key: "elevationAccuracy", label: "Elevation accuracy", title: "elevationAccuracy", numeric: true },
-  { key: "depth", label: "Depth", title: "depth in metres", numeric: true },
-  { key: "depthAccuracy", label: "Depth accuracy", title: "depthAccuracy", numeric: true },
-  { key: "georeferencedBy", label: "Georeferenced by", title: "georeferencedBy — who placed the published coordinates" },
-  { key: "georeferenceProtocol", label: "Georeference protocol", title: "georeferenceProtocol" },
-  { key: "georeferenceSources", label: "Georeference sources", title: "georeferenceSources" },
-  { key: "georeferenceRemarks", label: "Georeference remarks", title: "georeferenceRemarks" },
-  // Dataset and rights
-  { key: "publishingCountry", label: "Publishing country", title: "publishingCountry" },
-  { key: "protocol", label: "Protocol", title: "protocol — how GBIF ingested the record" },
-  { key: "license", label: "Licence", title: "license" },
-  { key: "rightsHolder", label: "Rights holder", title: "rightsHolder" },
-  { key: "references", label: "References", title: "references — the publisher's page for this record" },
-  { key: "lastInterpreted", label: "Last interpreted", title: "lastInterpreted — when GBIF last processed it" },
-  { key: "isSequenced", label: "Sequenced", title: "isSequenced — has associated sequence data" },
-  { key: "isInCluster", label: "In cluster", title: "isInCluster — GBIF thinks this duplicates another record" },
-];
-
-/** Never hidden, and never offered in the column picker. */
-const ALWAYS_VISIBLE_COLUMNS = new Set(["rowNumber", "putBack", "reason", "duplicates", "marks"]);
-
-/** Shown until someone changes it: the fields an assessor reads first. */
-const DEFAULT_VISIBLE_COLUMNS = [
-  "date", "coordinates", "recordedBy", "recordNumber", "locality", "stateProvince", "country",
-  "uncertainty", "elevation", "identifiedBy", "basisOfRecord", "dataset", "catalog",
-  "establishmentMeans", "gbifID",
-];
-
-const COLUMN_PREFS_KEY = "redlist-occurrence-columns:v1";
 
 /** How wide the hover bubble is allowed to get, and what it's clamped by. */
 const HOVER_NOTE_MAX_WIDTH = 320;
@@ -133,141 +34,6 @@ const HOVER_NOTE_MAX_WIDTH = 320;
  * Roughly a bubble with a locality and its translation in it.
  */
 const HOVER_NOTE_FLIP_MARGIN = 150;
-
-interface ColumnPrefs {
-  /** Column ids in display order; anything unknown is ignored on read. */
-  order: string[];
-  visible: string[];
-  /** Pixel widths, for columns whose edge has been dragged. */
-  widths?: Record<string, number>;
-}
-
-/**
- * How the table is sorted, remembered per browser.
- *
- * Its own key rather than a field of the column layout: sorting by date
- * ascending shouldn't freeze today's shipped column order into storage, which
- * is what writing a layout out to record it would do — and the column
- * picker's reset is about columns, not about how you left the table sorted.
- */
-const SORT_PREFS_KEY = "redlist-occurrence-sort:v1";
-
-interface SortPrefs {
-  key: string;
-  asc: boolean;
-}
-
-function loadSortPrefs(): SortPrefs | null {
-  if (typeof window === "undefined") return null;
-  try {
-    const raw = window.localStorage.getItem(SORT_PREFS_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    if (typeof parsed?.key !== "string" || typeof parsed?.asc !== "boolean") return null;
-    return parsed as SortPrefs;
-  } catch {
-    return null;
-  }
-}
-
-function saveSortPrefs(prefs: SortPrefs) {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(SORT_PREFS_KEY, JSON.stringify(prefs));
-  } catch {
-    // A browser refusing storage shouldn't cost you the table.
-  }
-}
-
-/** Narrow enough to still show something, wide enough to be worth dragging to. */
-const MIN_COLUMN_WIDTH = 60;
-const MAX_COLUMN_WIDTH = 900;
-
-function loadColumnPrefs(): ColumnPrefs | null {
-  if (typeof window === "undefined") return null;
-  try {
-    const raw = window.localStorage.getItem(COLUMN_PREFS_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed?.order) || !Array.isArray(parsed?.visible)) return null;
-    return parsed as ColumnPrefs;
-  } catch {
-    return null;
-  }
-}
-
-/** Forget a saved layout entirely, so the defaults apply again. */
-function clearColumnPrefs() {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.removeItem(COLUMN_PREFS_KEY);
-  } catch {
-    // The in-memory reset has already happened; nothing else to do.
-  }
-}
-
-function saveColumnPrefs(prefs: ColumnPrefs) {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(COLUMN_PREFS_KEY, JSON.stringify(prefs));
-  } catch {
-    // A browser refusing storage shouldn't cost you the table.
-  }
-}
-
-
-/** Date part only — GBIF eventDates carry a time component we never show. */
-function formatDate(p: OccurrenceFeature["properties"]): string {
-  if (p.eventDate) return p.eventDate.slice(0, 10);
-  if (p.year != null) return p.month != null ? `${p.year}-${String(p.month).padStart(2, "0")}` : String(p.year);
-  return "";
-}
-
-/** Locality, falling back to verbatimLocality (all iNaturalist records have). */
-function localityOf(p: OccurrenceFeature["properties"]): string {
-  return p.locality || p.verbatimLocality || "";
-}
-
-/** Elevation, or depth shown as a negative when only depth is recorded. */
-function elevationOf(p: OccurrenceFeature["properties"]): number | null {
-  if (p.elevation != null) return p.elevation;
-  if (p.depth != null) return -p.depth;
-  // Herbarium sheets often only have the transcribed string ("1900", "ca. 2200 m"),
-  // which is worth showing: elevation is one of the strongest constraints when
-  // georeferencing a historical locality by hand.
-  if (p.verbatimElevation) {
-    const n = parseFloat(p.verbatimElevation.replace(/[^0-9.\-]/g, ""));
-    if (!Number.isNaN(n)) return n;
-  }
-  return null;
-}
-
-/**
- * Everything this dashboard has to say against a record: GBIF's own geospatial
- * issues, the coordinate-cleaning checks it trips, and whether it falls outside
- * the native range. One list, so the flag in the margin and the Flags column
- * can never disagree about whether a record is questioned.
- */
-function flagsOf(
-  p: OccurrenceFeature["properties"],
-  isOutsideNativeRange: (countryCode: string | null | undefined) => boolean,
-  nativeRangeSourceLabel: string
-): string[] {
-  const flags = (p.gbifIssues ?? []).map((i) => `GBIF: ${formatGbifIssue(i)}`);
-  flags.push(...(p.qualityFlags ?? []).map((f) => QUALITY_FLAG_LABELS[f as QualityFlag] ?? f));
-  // Named for the source it came from: POWO and the Red List can disagree
-  // about where a species is native, and which of them called this record
-  // out is the first thing you need to know to judge it.
-  if (isOutsideNativeRange(p.countryCode)) flags.push(`Outside ${nativeRangeSourceLabel} native range`);
-  return flags;
-}
-
-/** institutionCode / collectionCode / catalogNumber, compacted into one cell. */
-function catalogOf(p: OccurrenceFeature["properties"]): string {
-  return [p.institutionCode, p.collectionCode, p.catalogNumber].filter(Boolean).join(" · ");
-}
-
-type SortValue = string | number | null;
 
 interface ColumnDef {
   key: string;
@@ -296,275 +62,6 @@ interface ColumnDef {
    *  and the word beside it was spending a column's width on saying it twice.
    *  The label is still what the column picker lists. */
   headerIconOnly?: boolean;
-}
-
-/**
- * Typing a position straight into the Coordinates cell.
- *
- * This is the whole georeferencing gesture now: click the cell, type where the
- * locality description puts the record, press Enter. It replaced a modal — and
- * before that a docked side panel — that asked for latitude, longitude, radius
- * and a note in four separate boxes before it would accept anything.
- *
- * It takes what a gazetteer, GEOLocate or Google Earth actually puts on the
- * clipboard: "1.1958, -76.9256". A third number is read as the uncertainty
- * radius in metres, for when it's known at the time of typing; the radius is
- * otherwise edited in its own cell, where it's shown.
- */
-/**
- * Typing a date into the Date cell.
- *
- * The same gesture as the coordinates beside it, and the same reason for it: a
- * herbarium label carries a date that GBIF's transcription often doesn't, and
- * the assessor reading the sheet is the person who can supply it. As precise as
- * the label is — a year alone is an answer.
- */
-function DateCellEditor({
-  initial,
-  initialNote,
-  onCommit,
-  onClear,
-}: {
-  initial: string;
-  initialNote: string;
-  onCommit: (eventDate: string | null, note: string) => void;
-  onClear?: () => void;
-}) {
-  const [text, setText] = useState(initial);
-  const [note, setNote] = useState(initialNote);
-  const parsed = parseAssessorDate(text);
-  const ok = "eventDate" in parsed;
-  const empty = text.trim() === "";
-  const commit = () => onCommit(ok ? parsed.eventDate : null, note.trim());
-  return (
-    <div className="flex flex-col gap-0.5" onClick={(e) => e.stopPropagation()} data-cell-editor>
-      <div className="flex items-center gap-1">
-      <input
-        autoFocus
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") {
-            e.preventDefault();
-            commit();
-          }
-          if (e.key === "Escape") {
-            e.preventDefault();
-            onCommit(null, note);
-          }
-        }}
-        onBlur={(e) => {
-          // Moving between the two boxes isn't leaving the cell.
-          if ((e.relatedTarget as HTMLElement | null)?.closest("[data-cell-editor]")) return;
-          commit();
-        }}
-        placeholder="yyyy-mm-dd"
-        title={
-          ok || empty
-            ? "The date as the label gives it: yyyy, yyyy-mm or yyyy-mm-dd. Enter to keep, Escape to cancel."
-            : (parsed as { error: string }).error
-        }
-        className={`w-24 ${CELL_EDITOR_BOX} tabular-nums ${
-          ok || empty
-            ? "border-violet-400 text-violet-700 dark:text-violet-300"
-            : "border-red-400 text-red-600 dark:text-red-400"
-        }`}
-      />
-      {onClear && (
-        <button
-          onMouseDown={(e) => { e.preventDefault(); onClear(); }}
-          title="Drop your date and go back to what GBIF published"
-          className="text-[10px] text-zinc-400 hover:text-red-600"
-        >
-          clear
-        </button>
-      )}
-      </div>
-      <input
-        value={note}
-        onChange={(e) => setNote(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") { e.preventDefault(); commit(); }
-          if (e.key === "Escape") { e.preventDefault(); onCommit(null, note); }
-        }}
-        onBlur={(e) => {
-          if ((e.relatedTarget as HTMLElement | null)?.closest("[data-cell-editor]")) return;
-          commit();
-        }}
-        placeholder="why — the label, a note, a paper"
-        title="Where this date comes from, in your words. Kept with the date."
-        className={`w-40 ${CHART_INPUT_CLASS}`}
-      />
-    </div>
-  );
-}
-
-function CoordinateCellEditor({
-  initial,
-  initialRadius,
-  initialNote,
-  onCommit,
-  onCommitNote,
-  onClear,
-}: {
-  initial: string;
-  /**
-   * The uncertainty radius, edited here rather than only in its own column.
-   *
-   * A position and how far it could be out are one answer given in two parts —
-   * you settle them together, looking at the same locality text — so having to
-   * commit the coordinates, find the next cell along and open that too made a
-   * single decision into two errands.
-   */
-  initialRadius: string;
-  initialNote: string;
-  onCommit: (
-    edit: { lat: number; lon: number; uncertainty?: number; note?: string } | null
-  ) => void;
-  /**
-   * Keeps the reasoning where there is no position to hang it on.
-   *
-   * Without this the note went in the bin: an empty coordinate box means
-   * there is no georeference to write, and everything typed beside it left
-   * with the editor — which is exactly the case where the reasoning is worth
-   * most, because it is why you couldn't place it.
-   */
-  onCommitNote: (text: string) => void;
-  onClear?: () => void;
-}) {
-  const [text, setText] = useState(initial);
-  const [radius, setRadius] = useState(initialRadius);
-  const [note, setNote] = useState(initialNote);
-  const parsed = parseCoordinateEntry(text);
-  const empty = text.trim() === "";
-  const typedRadius = radius.trim() === "" ? null : Number(radius);
-  const radiusValid = typedRadius == null || (Number.isFinite(typedRadius) && typedRadius > 0);
-  const commit = () => {
-    if (parsed) {
-      onCommit({
-        ...parsed,
-        // A third number in the position box still wins, as it does in the
-        // map's own editor: typing it there is the more deliberate act.
-        uncertainty: parsed.uncertainty ?? (radiusValid ? (typedRadius ?? undefined) : undefined),
-        note: note.trim(),
-      });
-      return;
-    }
-    if (note.trim() !== initialNote.trim()) onCommitNote(note);
-    onCommit(null);
-  };
-  return (
-    <div className="flex flex-col gap-0.5" onClick={(e) => e.stopPropagation()} data-cell-editor>
-      <div className="flex items-center gap-1">
-      <input
-        autoFocus
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") { e.preventDefault(); commit(); }
-          if (e.key === "Escape") { e.preventDefault(); onCommit(null); }
-        }}
-        // Committing on blur as well as Enter: clicking away from a cell you
-        // have typed into should keep what you typed, not discard it. Moving
-        // to the note box beside it isn't leaving the cell.
-        onBlur={(e) => {
-          if ((e.relatedTarget as HTMLElement | null)?.closest("[data-cell-editor]")) return;
-          commit();
-        }}
-        placeholder="lat, lon"
-        title="Latitude, longitude in decimal degrees. A third number is read as the uncertainty radius in metres. Enter to keep, Escape to cancel."
-        className={`w-32 ${CELL_EDITOR_BOX} tabular-nums ${
-          parsed || empty
-            ? "border-violet-400 text-violet-700 dark:text-violet-300"
-            : "border-red-400 text-red-600 dark:text-red-400"
-        }`}
-      />
-      {onClear && (
-        <button
-          onMouseDown={(e) => { e.preventDefault(); onClear(); }}
-          title="Drop your coordinates and go back to what GBIF published"
-          className="text-[10px] text-zinc-400 hover:text-red-600"
-        >
-          clear
-        </button>
-      )}
-      </div>
-      {/* Below the position, in the order the two are settled. */}
-      <div className="flex items-center gap-1">
-        <span className="text-[10px] text-zinc-400 dark:text-zinc-500">±</span>
-        <input
-          value={radius}
-          onChange={(e) => setRadius(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") { e.preventDefault(); commit(); }
-            if (e.key === "Escape") { e.preventDefault(); onCommit(null); }
-          }}
-          onBlur={(e) => {
-            if ((e.relatedTarget as HTMLElement | null)?.closest("[data-cell-editor]")) return;
-            commit();
-          }}
-          placeholder="metres"
-          title="How far the true position could be from this one, in metres. A locality is an area; the radius is what says how big."
-          aria-label="Uncertainty radius in metres"
-          className={`w-16 ${CELL_EDITOR_BOX} text-right tabular-nums ${
-            radiusValid
-              ? "border-zinc-300 dark:border-zinc-600 text-zinc-700 dark:text-zinc-200"
-              : "border-red-400 text-red-600 dark:text-red-400"
-          }`}
-        />
-        <span className="text-[10px] text-zinc-400 dark:text-zinc-500">m</span>
-      </div>
-      {/* How you read the locality, in your words. A georeference is an
-          interpretation, and the next person to open this — including you in
-          six months — needs the reasoning, not just the point. */}
-      <input
-        value={note}
-        onChange={(e) => setNote(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") { e.preventDefault(); commit(); }
-          if (e.key === "Escape") { e.preventDefault(); onCommit(null); }
-        }}
-        onBlur={(e) => {
-          if ((e.relatedTarget as HTMLElement | null)?.closest("[data-cell-editor]")) return;
-          commit();
-        }}
-        placeholder="why — how you read the locality"
-        title="How you arrived at this position, in your words. Saved as the georeference's remarks."
-        className={`w-40 ${CHART_INPUT_CLASS}`}
-      />
-    </div>
-  );
-}
-
-/** The uncertainty radius, typed in metres straight into its own cell. */
-function RadiusCellEditor({
-  initial,
-  onCommit,
-}: {
-  initial: string;
-  onCommit: (metres: number | null) => void;
-}) {
-  const [text, setText] = useState(initial);
-  const value = Number(text.trim());
-  const valid = text.trim() !== "" && Number.isFinite(value) && value > 0;
-  return (
-    <input
-      autoFocus
-      value={text}
-      onChange={(e) => setText(e.target.value)}
-      onClick={(e) => e.stopPropagation()}
-      onKeyDown={(e) => {
-        if (e.key === "Enter") { e.preventDefault(); onCommit(valid ? value : null); }
-        if (e.key === "Escape") { e.preventDefault(); onCommit(null); }
-      }}
-      onBlur={() => onCommit(valid ? value : null)}
-      placeholder="metres"
-      title="Radius in metres. Enter to keep, Escape to cancel."
-      className={`w-16 ${CELL_EDITOR_BOX} text-right tabular-nums ${
-        valid ? "border-violet-400 text-violet-700 dark:text-violet-300" : "border-red-400 text-red-600"
-      }`}
-    />
-  );
 }
 
 interface OccurrenceListTableProps {
@@ -666,16 +163,6 @@ interface OccurrenceListTableProps {
   /** How the map and this table are arranged, when the caller offers a choice.
    *  The control lives here, beside the column picker, because both are
    *  questions about how you want to read the table. */
-}
-
-/**
- * Which records offer a georeference affordance: those GBIF has no coordinates
- * for, and those whose coordinates GBIF flags. Records GBIF is happy with are
- * left alone — overriding a good coordinate is a different act from supplying a
- * missing one, and inviting it here would quietly fork the source data.
- */
-export function isGeoreferenceable(p: OccurrenceFeature["properties"]): boolean {
-  return p.coordinateStatus === "missing" || p.coordinateStatus === "issue";
 }
 
 function OccurrenceListTable({
@@ -1801,7 +1288,6 @@ function OccurrenceListTable({
     const delta = row.getBoundingClientRect().top - container.getBoundingClientRect().top - headerHeight;
     container.scrollBy({ top: delta, behavior: "smooth" });
   };
-
 
   // After the row has been laid out, or there is nothing to scroll to yet: a
   // record picked on the map while the list loads is scrolled to once it's in.

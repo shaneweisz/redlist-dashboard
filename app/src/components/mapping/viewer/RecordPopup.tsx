@@ -3,7 +3,7 @@
 import { getThumbUrl } from "@/components/InatPhotoCard";
 import MapGeoreferenceEditor from "../MapGeoreferenceEditor";
 import { type OccurrenceFeature } from "@/lib/mapping/occurrence-types";
-import { isGeoreferenceable } from "../OccurrenceListTable";
+import { isGeoreferenceable } from "@/lib/mapping/georeferences";
 import { MapLibreMarker } from "../map-gl";
 import { DEFAULT_GEOREFERENCE_RADIUS_M, type Georeference } from "@/lib/mapping/georeferences";
 import { MapImageTooltip, MapOccurrenceTooltip } from "./lazy";
