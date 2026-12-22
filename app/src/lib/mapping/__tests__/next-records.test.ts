@@ -37,6 +37,18 @@ describe("nextRecords", () => {
     }
   });
 
+  it("doesn't take more requests with every click after an area was loaded", async () => {
+    const long = range(0, 5000);
+    const have = new Set([...range(0, 300), ...range(300, 1300).filter((r) => r % 10 < 3)]);
+    for (let i = 0; i < 10; i++) {
+      const fetchPage = pages(long, 300);
+      const { records } = await nextRecords({ loaded: have.size, pageSize: 300, idOf, have, fetchPage });
+      expect(records).toHaveLength(300);
+      expect(fetchPage.mock.calls.length).toBeLessThanOrEqual(3);
+      records.forEach((r) => have.add(r));
+    }
+  });
+
   it("says when there is nothing left, or nothing at all", async () => {
     const { fetchPage, next } = load(new Set(list));
     expect(await next()).toEqual({ records: [], total: 100, complete: true });

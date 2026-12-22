@@ -21,19 +21,25 @@ interface Asked<T> {
  * type, an edited record by id), so it isn't the first so-many of any one list,
  * and there is no offset to remember. Instead: with `loaded` of the list's
  * records in hand, either something from there on is new, or a gap is before it.
- * So start there, and step back a page at a time until there are enough.
+ * So start there and go on until there are enough, and only at the list's end
+ * step back for the gaps: stepping back first would go through the pages already
+ * loaded again on every click.
  */
 export async function nextRecords<T>({ loaded, fetchPage, pageSize, idOf, have, want = pageSize }: PagedList<T> & Asked<T> & {
   want?: number;
 }): Promise<{ records: T[]; total: number; complete: boolean }> {
   const found = new Map<number, T>();
-  for (let offset = loaded; ; offset = Math.max(0, offset - pageSize)) {
+  let back = false;
+  for (let offset = loaded; ; ) {
     const page = await fetchPage(offset);
     for (const r of page.records) if (!have.has(idOf(r))) found.set(idOf(r), r);
-    if (found.size >= want || loaded + found.size >= page.total || offset === 0) {
+    back ||= offset + pageSize >= page.total;
+    if (found.size >= want || loaded + found.size >= page.total || (back && offset === 0)) {
       const records = [...found.values()].slice(0, want);
       return { records, total: page.total, complete: found.size === 0 || loaded + records.length >= page.total };
     }
+    // The first step back is from where this started, not from the list's end.
+    offset = back ? Math.max(0, Math.min(offset, loaded) - pageSize) : offset + pageSize;
   }
 }
 
