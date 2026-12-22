@@ -170,3 +170,12 @@ export async function fetchOccurrences(query: OccurrenceQuery, signal?: AbortSig
   if (!res.ok) throw new Error(`occurrences HTTP ${res.status}`);
   return res.json();
 }
+
+/**
+ * A record of a related CoL species drawn for context and not counted: the rest
+ * of the species a part-of name is filed under ("rest"), or a species split
+ * from it ("split").
+ */
+export type ContextOccurrence = OccurrenceFeature & {
+  properties: OccurrenceFeature["properties"] & { context: "rest" | "split" };
+};

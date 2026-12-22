@@ -365,3 +365,5 @@ export function useOccurrenceData(
     loadingMoreMissing,
   };
 }
+
+export type OccurrenceDataState = ReturnType<typeof useOccurrenceData>;

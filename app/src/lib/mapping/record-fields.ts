@@ -216,3 +216,11 @@ export function buildRecordFields(
   }
   return { fields: rows, notes };
 }
+
+/** A record's panel fields, with the viewer's own context already bound: see buildRecordFields. */
+export type RecordFieldsOf = (
+  feature: OccurrenceFeature,
+  mine?: Georeference,
+  inat?: { observer: string | null },
+  opts?: { editorBelow?: boolean }
+) => ReturnType<typeof buildRecordFields>;

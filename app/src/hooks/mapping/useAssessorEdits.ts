@@ -225,3 +225,5 @@ export function useAssessorEdits(
     history: lines,
   };
 }
+
+export type AssessorEditsState = ReturnType<typeof useAssessorEdits>;
