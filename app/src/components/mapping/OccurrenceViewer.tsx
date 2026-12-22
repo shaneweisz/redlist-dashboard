@@ -293,7 +293,6 @@ function SpeciesViewer({
     draggingRadiusRef,
   } = nearbyOnMap;
 
-
   /**
    * How much of the table's own size it's drawn at.
    *
@@ -431,8 +430,6 @@ function SpeciesViewer({
   } = split;
 
   const recordStyle = useRecordStyle({ filteredOccurrences, colorByDate, assessmentDate, assessmentYear, exclusions, showTaxonGroups, hiddenTaxonGroups, shapeByGroup, showGbif, mappedOccurrences });
-  const {
-  } = recordStyle;
 
   const { fitMapToBbox, fitLoadedMap } = useMapFit({ mapRef, bbox, splitView, fullscreen, nearbyActive, draggingRadiusRef });
   const handleMapLoad = useCallback(() => {
@@ -579,7 +576,6 @@ function SpeciesViewer({
     readRestoreFile,
     exportablePoints,
   } = actions;
-
 
   const tabs = useListTabs({ occurrences, exclusions, pointFile, pointFileComparison, nearbySearches, listTab, setListTab });
   const {
