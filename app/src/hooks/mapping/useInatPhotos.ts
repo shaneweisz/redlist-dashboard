@@ -61,6 +61,7 @@ export function useInatPhotos(
   // (and with it the fetch) changes.
   useEffect(() => {
     setInatPage(0);
+    setPhotosTotal(null);
     fetchInatPhotos(0, pageSize);
   }, [fetchInatPhotos, pageSize]);
 

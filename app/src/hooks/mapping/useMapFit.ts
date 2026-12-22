@@ -98,7 +98,9 @@ export function useMapFit({
     if (prevSplitViewRef.current !== splitView) {
       prevSplitViewRef.current = splitView;
       fittedBboxRef.current = null;
-      if (bbox) {
+      // Back to one map: it is a new instance, to be fitted when it loads.
+      // Into split view there is nothing to fit, the two maps are given a view.
+      if (bbox && !splitView) {
         pendingBboxRef.current = bbox;
       }
     }
@@ -150,9 +152,9 @@ export function useMapFit({
    */
   const fitLoadedMap = useCallback(() => {
     // Split view's maps are given their view (the one the single map had), so
-    // a map loading there is already where it should be.
-    if (splitView) return;
-    const target = pendingBboxRef.current ?? bbox;
+    // a map loading there is already where it should be, unless new records
+    // arrived while it was away and left a fit pending.
+    const target = splitView ? pendingBboxRef.current : (pendingBboxRef.current ?? bbox);
     if (!target) return;
     if (fitMapToBbox(target)) {
       fittedBboxRef.current = target.join(",");
