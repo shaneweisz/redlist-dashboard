@@ -2,27 +2,21 @@
 
 import { mergeParamsIntoSearch, taxaSelectionForToken } from "@/lib/filter-params";
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
-import { createPortal } from "react-dom";
 import type { MapRef } from "react-map-gl/maplibre";
 import { InatObservation } from "@/components/InatPhotoCard";
+
+
+
+
+
+
 import {
-  hasPosition,
-} from "@/lib/mapping/occurrence-style";
-
-
-
-
-import {
-  CHART_MENU_PANEL_CLASS,
   chartControlClass,
 } from "@/components/redlist/chart-controls";
 import { LIST_ZOOM_DEFAULT } from "@/components/mapping/ListZoomControl";
-import CompilerDialog from "@/components/mapping/CompilerDialog";
 import NearbySpeciesPanel from "@/components/mapping/NearbySpeciesPanel";
 import InatPhotoPanel from "./InatPhotoPanel";
-import PutAllBackDialog from "./PutAllBackDialog";
 import RecordActions from "./RecordActions";
-import RestoreWorkDialog from "./RestoreWorkDialog";
 
 
 import { type OccurrenceFeature } from "@/lib/mapping/occurrence-types";
@@ -33,7 +27,7 @@ import {
 } from "@/lib/mapping/iucn-point-file";
 import { useAssessorEdits } from "@/hooks/mapping/useAssessorEdits";
 import { useAssessorActions } from "@/hooks/mapping/useAssessorActions";
-import { FULLSCREEN_MAX_MAP_PCT, FULLSCREEN_MIN_MAP_PCT, useLegendResize, useListEdgeResize, useSplitDivider } from "@/hooks/mapping/usePaneResize";
+import { useLegendResize, useListEdgeResize, useSplitDivider } from "@/hooks/mapping/usePaneResize";
 import { useMapFit } from "@/hooks/mapping/useMapFit";
 import { usePointFile } from "@/hooks/mapping/usePointFile";
 import { useMe } from "@/components/MeProvider";
@@ -63,9 +57,7 @@ import {
 } from "@/lib/mapping/georeferences";
 
 import {
-  ExclusionDialog,
   MapOverlayCallout,
-  PointFileDialog,
 } from "./viewer/lazy";
 import { useLayerToggles } from "@/hooks/mapping/useLayerToggles";
 import { useRangeMapLayers } from "@/hooks/mapping/useRangeMapLayers";
@@ -87,6 +79,9 @@ import { useListTabs } from "@/hooks/mapping/useListTabs";
 import RecordPane from "./viewer/RecordPane";
 import ViewerToolbar from "./viewer/ViewerToolbar";
 import MapPanel from "./viewer/MapPanel";
+import PaneDivider from "./viewer/PaneDivider";
+import MapArea from "./viewer/MapArea";
+import ViewerDialogs from "./viewer/ViewerDialogs";
 // Fixed page size for iNat photo grid (2 columns x 5 rows)
 const INAT_PAGE_SIZE = 10;
 
@@ -187,7 +182,6 @@ function OccurrenceViewer({
     loadingInatPhotos,
     inatPhotosFailed,
     fetchInatPhotos,
-    inatPhotosByGbifId,
   } = inat;
 
   const nativeRange = useNativeRange({ taxonGroup, scientificName, sisTaxonId, nativeCountriesRedList });
@@ -201,9 +195,7 @@ function OccurrenceViewer({
   const view = useMapView({ assessmentDate, mapRef });
   const {
     splitView,
-    setSplitView,
     splitDate,
-    setSplitDate,
     viewArea,
     setViewArea,
   } = view;
@@ -498,11 +490,7 @@ function OccurrenceViewer({
 
   const split = useAssessmentSplit({ dateFilterableOccurrences, splitDate, assessmentDate, assessmentYear, category, criteria, previousAssessments, filteredOccurrences, rangePolygons, breakdown });
   const {
-    sliderMinDate,
-    sliderMaxDate,
-    preAssessmentOccs,
     postAssessmentOccs,
-    rangeCoverageStats,
   } = split;
 
 
@@ -553,10 +541,8 @@ function OccurrenceViewer({
   const pointFileState = usePointFile({ speciesKey, occurrences, occurrencesByGbifId, georeferences, onImported: showImportedPoints, setGeorefMessage });
   const {
     pointFile,
-    pointFileOpen,
     setPointFileOpen,
     importPointFile,
-    removePointFile,
     pointFileComparison,
     pointFileByGbifId,
   } = pointFileState;
@@ -675,10 +661,8 @@ function OccurrenceViewer({
 
   const counts = useRecordCounts({ occurrences, recordSetTotals, totalOccurrences, loadedArea, viewArea, dateRangeFrom, dateRangeTo, splitView, taxonKeys, checkedTypes, countryCode, loadingOccurrences, occurrencesError });
   const {
-    georeferencedLoadedCount,
     missingLoadedCount,
     missingToLoad,
-    georeferencedTotal,
     isFullSample,
     viewLoaded,
     tileDates,
@@ -780,23 +764,15 @@ function OccurrenceViewer({
     setGeorefMessage,
   });
   const {
-    pendingExclusion,
     setPendingExclusion,
-    confirmExclusion,
     includeAgain,
     keepRecord,
     saveWork,
     lastSavedAt,
-    editCount,
     savableSummary,
     hasWorkToSave,
-    pendingRestore,
-    setPendingRestore,
     readRestoreFile,
-    applyRestore,
-    putAllBack,
     exportablePoints,
-    saveAsPointFile,
   } = actions;
 
   const restoreInputRef = useRef<HTMLInputElement | null>(null);
@@ -805,7 +781,6 @@ function OccurrenceViewer({
   const [confirmPutAllBack, setConfirmPutAllBack] = useState(false);
   const tabs = useListTabs({ occurrences, exclusions, pointFile, pointFileComparison, nearbySearches, listTab, setListTab });
   const {
-    excludedOccurrences,
     showRecordInTable,
   } = tabs;
 
@@ -1104,44 +1079,22 @@ function OccurrenceViewer({
           : "bg-zinc-50 dark:bg-zinc-800/50"
       }
     >
-      {pointFileOpen && (
-        <PointFileDialog
-          imported={pointFile}
-          comparison={pointFileComparison}
-          onImported={importPointFile}
-          onRemove={removePointFile}
-          scientificName={scientificName}
-          onClose={() => setPointFileOpen(false)}
-        />
-      )}
-      {compilerPrompt && (
-        <CompilerDialog
-          count={exportablePoints.length}
-          scientificName={scientificName}
-          onSave={(compiler) => {
-            setCompilerPrompt(false);
-            saveAsPointFile(compiler);
-          }}
-          onClose={() => setCompilerPrompt(false)}
-        />
-      )}
-      {pendingExclusion && (
-        <ExclusionDialog
-          gbifIDs={pendingExclusion}
-          {...(pendingExclusion.length === 1 && occurrencesByGbifId.get(pendingExclusion[0])
-            ? recordFields(
-                occurrencesByGbifId.get(pendingExclusion[0])!,
-                georeferences[pendingExclusion[0]],
-                inatPhotosByGbifId.get(pendingExclusion[0])
-              )
-            : {})}
-          existingJustification={
-            pendingExclusion.length === 1 ? exclusions[pendingExclusion[0]]?.justification : undefined
-          }
-          onConfirm={confirmExclusion}
-          onCancel={() => setPendingExclusion(null)}
-        />
-      )}
+      <ViewerDialogs
+        scientificName={scientificName}
+        compilerPrompt={compilerPrompt}
+        setCompilerPrompt={setCompilerPrompt}
+        occurrencesByGbifId={occurrencesByGbifId}
+        recordFields={recordFields}
+        confirmPutAllBack={confirmPutAllBack}
+        setConfirmPutAllBack={setConfirmPutAllBack}
+        rowMenu={rowMenu}
+        renderRecordActions={renderRecordActions}
+        pointFileState={pointFileState}
+        actions={actions}
+        edits={edits}
+        inat={inat}
+        tabs={tabs}
+      />
       {/* The modal is the fallback for a viewport with nowhere to dock; the
           docked panel is rendered beside the map further down. */}
       <div className={fullscreen ? "p-2 flex-1 min-h-0 flex flex-col" : "p-2"}>
@@ -1215,162 +1168,31 @@ function OccurrenceViewer({
             )}
 
             {/* Map(s) — takes remaining width, stretches to match left column */}
-            <div
-              className={`order-1 sm:order-none ${fullscreen && mapHidden ? "flex-none" : "flex-1"} min-w-0 flex flex-col gap-2${fullscreen ? " min-h-0" : ""}`}
-              // Fullscreen shares its width (or height) with the record
-              // panel: two thirds by default, and whatever the divider has been
-              // dragged to after that. On the dashboard the panel sits below
-              // the map, so the map keeps the whole row — a share of it left
-              // dead space to the right of the canvas.
-              style={fullscreen && !mapHidden ? { flex: `0 0 ${splitPct}%` } : undefined}
-            >
-                {splitView && splitDate ? (
-                  <div className={`@container flex flex-col gap-2${fullscreen ? " flex-1 min-h-0" : ""}`}>
-                    {/* Split view control bar */}
-                    <div className="flex flex-wrap items-center gap-2 px-2 py-1.5 bg-zinc-100 dark:bg-zinc-800 rounded-lg text-xs text-zinc-600 dark:text-zinc-300">
-                      <span className="font-medium">Split view</span>
-                      <span className="text-zinc-400">|</span>
-                      <span className="text-zinc-500 dark:text-zinc-400 whitespace-nowrap">Date: <span className="font-medium text-zinc-700 dark:text-zinc-200">{splitDate}</span></span>
-                      <input
-                        type="range"
-                        min={0}
-                        max={Math.max(0, Math.round((new Date(sliderMaxDate).getTime() - new Date(sliderMinDate).getTime()) / 86400000))}
-                        value={Math.max(0, Math.round((new Date(splitDate).getTime() - new Date(sliderMinDate).getTime()) / 86400000))}
-                        onChange={(e) => {
-                          const days = parseInt(e.target.value, 10);
-                          const d = new Date(sliderMinDate);
-                          d.setDate(d.getDate() + days);
-                          setSplitDate(d.toISOString().slice(0, 10));
-                        }}
-                        className="flex-1 min-w-[100px] h-2.5 sm:h-1.5 accent-blue-500"
-                      />
-                      {assessmentDate && splitDate !== assessmentDate.split("T")[0] && (
-                        <button
-                          onClick={() => setSplitDate(assessmentDate.split("T")[0])}
-                          className={`whitespace-nowrap max-sm:px-2 max-sm:py-1 ${chartControlClass(false, "")}`}
-                        >
-                          Reset to assessment date
-                        </button>
-                      )}
-                      {/* What is loaded, which the single map says above itself:
-                          the two maps divide a sample, and one of them empty
-                          may only mean its records are not loaded yet. */}
-                      <span className="whitespace-nowrap text-[11px] text-zinc-500 dark:text-zinc-400">
-                        {isFullSample ? (
-                          <>All {(georeferencedTotal ?? 0).toLocaleString()} records with coordinates</>
-                        ) : (
-                          <>Loaded {georeferencedLoadedCount.toLocaleString()} of {(georeferencedTotal ?? 0).toLocaleString()} with coordinates ·{" "}
-                            {loadInView}</>
-                        )}
-                      </span>
-                      <button
-                        onClick={() => setSplitView(false)}
-                        className="ml-auto p-1.5 sm:p-0.5 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors"
-                        title="Close split view"
-                      >
-                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-                        </svg>
-                      </button>
-                    </div>
-                    {/* Side by side where each map has the width for it (the
-                        container's, not the window's: in a pane the window
-                        says nothing), one over the other where not. The
-                        counts are of what each map draws. */}
-                    <div className={`flex flex-col @xl:flex-row gap-2${fullscreen ? " flex-1 min-h-0" : ""}`}>
-                      {renderMapPanel(preAssessmentOccs, bbox, `Before ${splitDate} (${preAssessmentOccs.filter(hasPosition).length.toLocaleString()})`, "before")}
-                      {renderMapPanel(postAssessmentOccs, bbox, `After ${splitDate} (${postAssessmentOccs.filter(hasPosition).length.toLocaleString()})`, "after")}
-                    </div>
-                  </div>
-                ) : (
-                  renderMapPanel(mappedOccurrences, bbox, null)
-                )}
-                {/* In-range/out-of-range breakdown vs. the currently-visible IUCN
-                    range polygons — one table covering Total plus (when a split
-                    date is available — defaults to the assessment date, but
-                    tracks wherever the split view slider is dragged to) Before/
-                    After rows, regardless of whether split view is open.
-                    Auto-updates with every occurrence filter and every range
-                    category toggle. Rendered in-flow below the map(s) (not
-                    floated over them) — it collides with the bottom legend/
-                    toolbar row when floated, since that row can grow wide
-                    enough to reach the corner. */}
-                {showRange && rangeCoverageStats && rangeCoverageStats.total.total > 0 && (
-                  <div className="w-full px-3 py-2 rounded-lg shadow-md bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-xs text-zinc-600 dark:text-zinc-300">
-                    <table className="w-full border-collapse">
-                      <thead>
-                        <tr>
-                          <th className="text-left font-medium text-zinc-700 dark:text-zinc-200 pr-3 pb-1 w-2/5">GBIF vs. range map</th>
-                          <th className="text-right font-medium text-zinc-400 dark:text-zinc-500 px-2 pb-1 w-[15%]"># Total</th>
-                          <th className="text-right font-medium text-zinc-400 dark:text-zinc-500 px-2 pb-1 w-[15%]"># In range</th>
-                          <th className="text-right font-medium text-zinc-400 dark:text-zinc-500 px-2 pb-1 w-[15%]"># Out range</th>
-                          <th className="text-right font-medium text-zinc-400 dark:text-zinc-500 pl-2 pb-1 w-[15%]">% In range</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {(
-                          [
-                            ["Total", rangeCoverageStats.total, true],
-                            ...(rangeCoverageStats.before ? [[`Before ${splitDate}`, rangeCoverageStats.before, false] as const] : []),
-                            ...(rangeCoverageStats.after ? [[`After ${splitDate}`, rangeCoverageStats.after, false] as const] : []),
-                          ] as [string, { inRange: number; outRange: number; total: number }, boolean][]
-                        ).map(([rowLabel, stats, isTotal]) => (
-                          <tr
-                            key={rowLabel}
-                            className={
-                              isTotal
-                                ? "border-t border-b-2 border-zinc-200 dark:border-zinc-600 bg-zinc-50 dark:bg-zinc-900/40 font-semibold text-zinc-800 dark:text-zinc-100"
-                                : "border-t border-zinc-100 dark:border-zinc-700"
-                            }
-                          >
-                            <td className="text-left pr-3 py-1">{rowLabel}</td>
-                            <td className="text-right px-2 py-1">{stats.total.toLocaleString()}</td>
-                            <td className="text-right px-2 py-1">{stats.inRange.toLocaleString()}</td>
-                            <td className="text-right px-2 py-1">{stats.outRange.toLocaleString()}</td>
-                            <td className="text-right pl-2 py-1">
-                              {stats.total > 0 ? `${Math.round((stats.inRange / stats.total) * 100)}%` : "—"}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-            </div>
+            <MapArea
+              fullscreen={fullscreen}
+              mapHidden={mapHidden}
+              splitPct={splitPct}
+              assessmentDate={assessmentDate}
+              loadInView={loadInView}
+              renderMapPanel={renderMapPanel}
+              view={view}
+              split={split}
+              counts={counts}
+              data={data}
+              drawn={drawn}
+              rangeMap={rangeMap}
+            />
 
-            {/* The map/list boundary, dragged. Fullscreen only: there the two
-                share a fixed page and moving the line between them is the whole
-                question. On the dashboard they are stacked in a page that
-                scrolls, and the panel is resized from its own bottom edge
-                instead. */}
-              {fullscreen && !mapHidden && (
-              <div
-                role="separator"
-                aria-orientation="vertical"
-                aria-label="Resize map and record list"
-                aria-valuenow={Math.round(splitPct)}
-                aria-valuemin={FULLSCREEN_MIN_MAP_PCT}
-                aria-valuemax={FULLSCREEN_MAX_MAP_PCT}
-                tabIndex={0}
-                onPointerDown={handleDividerPointerDown}
-                onPointerMove={handleDividerPointerMove}
-                onPointerUp={handleDividerPointerUp}
-                onPointerCancel={handleDividerPointerUp}
-                onKeyDown={handleDividerKeyDown}
-                title="Drag to resize the map and the list"
-                className={`order-2 sm:order-none group relative shrink-0 touch-none flex h-full w-3 cursor-col-resize items-center justify-center ${
-                  draggingDivider ? "bg-blue-100 dark:bg-blue-900/40" : "hover:bg-zinc-100 dark:hover:bg-zinc-800"
-                } focus:outline-none focus-visible:ring-1 focus-visible:ring-blue-500 rounded`}
-              >
-                <div
-                  className={`h-10 w-0.5 rounded-full transition-colors ${
-                    draggingDivider
-                      ? "bg-blue-500"
-                      : "bg-zinc-300 dark:bg-zinc-600 group-hover:bg-zinc-400 dark:group-hover:bg-zinc-500"
-                  }`}
-                />
-              </div>
-              )}
+            <PaneDivider
+              fullscreen={fullscreen}
+              mapHidden={mapHidden}
+              splitPct={splitPct}
+              handleDividerPointerDown={handleDividerPointerDown}
+              handleDividerPointerMove={handleDividerPointerMove}
+              handleDividerPointerUp={handleDividerPointerUp}
+              handleDividerKeyDown={handleDividerKeyDown}
+              draggingDivider={draggingDivider}
+            />
             {/* The record panel — GBIF records, what you've set aside, an
                 imported file, and the nearby search — in both modes. Which
                 tables exist should not depend on which page you opened. */}
@@ -1402,43 +1224,6 @@ function OccurrenceViewer({
               shown={shown}
               drawn={drawn}
             />
-            {pendingRestore && (
-              <RestoreWorkDialog
-                backup={pendingRestore}
-                editCount={editCount}
-                scientificName={scientificName}
-                onRestore={applyRestore}
-                onCancel={() => setPendingRestore(null)}
-              />
-            )}
-            {confirmPutAllBack && (
-              <PutAllBackDialog
-                count={excludedOccurrences.length}
-                onConfirm={() => {
-                  setConfirmPutAllBack(false);
-                  putAllBack();
-                }}
-                onCancel={() => setConfirmPutAllBack(false)}
-              />
-            )}
-            {/* The record menu for a right-clicked row, drawn at the pointer.
-                Kept out of the table so it can carry the same buttons the map
-                panel does, which are built here. */}
-            {rowMenu && createPortal(
-              <div
-                data-row-menu
-                style={{
-                  position: "fixed",
-                  left: Math.min(rowMenu.x, window.innerWidth - 220),
-                  top: Math.min(rowMenu.y, window.innerHeight - 140),
-                  zIndex: 10002,
-                }}
-                className={`w-52 ${CHART_MENU_PANEL_CLASS} p-1 space-y-0.5 text-[11px] text-zinc-700 dark:text-zinc-200`}
-              >
-                {renderRecordActions(rowMenu.gbifID, { showOnMap: true })}
-              </div>,
-              document.body
-            )}
           </div>
         </div>
       </div>
