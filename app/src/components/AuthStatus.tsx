@@ -28,7 +28,9 @@ export function AuthStatus() {
   }, [open]);
 
   if (!loaded) {
-    return <span className="w-8 h-8" aria-hidden="true" />;
+    // A block, so it holds the icon's room whatever it is put in: inline, it
+    // has no width, and the icons beside it move when who is signed in arrives.
+    return <span className="block w-8 h-8" aria-hidden="true" />;
   }
 
   if (!me?.email) {

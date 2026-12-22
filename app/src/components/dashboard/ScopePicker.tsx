@@ -42,17 +42,17 @@ export function ScopePicker() {
   const options = assessmentScope && !regions.includes(assessmentScope) ? [assessmentScope, ...regions] : regions;
   return (
     <span data-scope-picker title={`Assessment scope: ${assessmentScope ?? "Global"}. ${TITLE}`}
-      className={`relative inline-flex items-center gap-1 rounded-lg transition-colors focus-within:ring-1 focus-within:ring-zinc-400 ${assessmentScope
+      className={`relative inline-flex min-w-0 items-center gap-1 rounded-lg transition-colors focus-within:ring-1 focus-within:ring-zinc-400 ${assessmentScope
         ? "h-8 pl-2 pr-1.5 text-sm font-medium bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200 dark:hover:bg-zinc-700"
         : "p-2 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300"}`}>
-      <svg aria-hidden className={assessmentScope ? "w-4 h-4" : "w-5 h-5"} fill="none" stroke="currentColor" strokeWidth={1.6} viewBox="0 0 24 24">
+      <svg aria-hidden className={`shrink-0 ${assessmentScope ? "w-4 h-4" : "w-5 h-5"}`} fill="none" stroke="currentColor" strokeWidth={1.6} viewBox="0 0 24 24">
         <circle cx="12" cy="12" r="9" />
         <path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z" />
       </svg>
       {assessmentScope && (
         <>
           <span className="whitespace-nowrap max-w-[10rem] truncate">{assessmentScope}</span>
-          <svg aria-hidden className="w-3.5 h-3.5 text-zinc-400" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" /></svg>
+          <svg aria-hidden className="shrink-0 w-3.5 h-3.5 text-zinc-400" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" /></svg>
         </>
       )}
       <select
