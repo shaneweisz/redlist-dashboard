@@ -35,7 +35,9 @@ const PLACE_DESCRIBED_NOTE =
  *  header describes. */
 /** The view cards sit under the title; with `row` (a pane with the width),
  *  larger and beside the title once the card's `@container` is 40rem wide. */
-export function TaxonHeader({ row = false, views = true }: { row?: boolean; /** Off where the view switch is elsewhere (the charts' sheet). */ views?: boolean } = {}) {
+export function TaxonHeader({ row = false, views = true }: { row?: boolean; /** Off in the charts' sheet, where the view switch and
+ *  the filters' count are elsewhere: the taxon's own facts only, so the card
+ *  keeps its height and the charts under it stay put as they are tapped. */ views?: boolean } = {}) {
   const {
     assessmentScope, placeCountries, placeRealms, realmAwaiting, layoutMode, neNoteOpen, neNoteRef, onViewModeChange,
     handleOutdatedClick, isOutdatedSelected,
@@ -51,7 +53,7 @@ export function TaxonHeader({ row = false, views = true }: { row?: boolean; /** 
   // One credited person as the filter: the page is theirs (PersonHeader).
   const { person, matches: taxaMatches } = useHeaderState();
   const hasAwaiting = useHasAwaiting();
-  const matches = taxaMatches?.narrowed ? taxaMatches : null;
+  const matches = views && taxaMatches?.narrowed ? taxaMatches : null;
   if (!(onViewModeChange && selectedTaxa.size > 0 && !isScopeLayout(layoutMode))) return null;
   // One taxon selected but its row not reported yet (fresh load): hold
   // the header card's place with a placeholder rather than showing the

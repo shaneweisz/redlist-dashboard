@@ -5,7 +5,7 @@ import { LuSlidersHorizontal, LuX } from "react-icons/lu";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { FilterCharts } from "@/components/dashboard/FilterCharts";
 import { TaxonHeader } from "@/components/dashboard/TaxonHeader";
-import { useHasAwaiting, useHeaderState, usePerson } from "@/components/dashboard/header-state";
+import { useHasAwaiting, useHeaderState } from "@/components/dashboard/header-state";
 import { shortCount } from "@/lib/dashboard/values";
 
 const FOOT = "shrink-0 px-2 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] bg-white dark:bg-zinc-900 border-t border-zinc-200 dark:border-zinc-800";
@@ -46,7 +46,17 @@ function ViewTabs() {
 
 /** Pinned under the list, in reach of a thumb: the view, and the way to the charts. */
 export function ChartsBar({ buttonRef }: { buttonRef: RefObject<HTMLButtonElement | null> }) {
-  const { openChartsSheet } = useDashboard();
+  const { openChartsSheet, speciesLoading } = useDashboard();
+  // The charts' code, once the list is in: fetched when the sheet is first
+  // drawn, its cards are empty until it comes, which a phone can wait for.
+  useEffect(() => {
+    if (speciesLoading) return;
+    const t = setTimeout(() => {
+      void import("@/components/redlist/FilterBarChart").catch(() => {});
+      void import("@/components/redlist/YearBarChart").catch(() => {});
+    }, 500);
+    return () => clearTimeout(t);
+  }, [speciesLoading]);
   return (
     <div className={`${FOOT} flex gap-2`}>
       <ViewTabs />
@@ -73,7 +83,6 @@ export function ChartsSheet({ openerRef, scrollTopRef }: {
   scrollTopRef: RefObject<number>;
 }) {
   const { clearFiltersKeepingTaxon, closeChartsSheet, filtersBeyondTaxon, previewOnTriage, searchFilter, speciesLoading, textPending, totalFiltered } = useDashboard();
-  const person = usePerson();
   const sheet = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -104,7 +113,6 @@ export function ChartsSheet({ openerRef, scrollTopRef }: {
     setDrag({ from: e.clientY, by: 0 });
   };
   const counting = (speciesLoading && totalFiltered === 0) || textPending;
-  const header = <TaxonHeader row views={false} />;
   return (
     <div className="fixed inset-0 z-40 flex flex-col justify-end text-zinc-900 dark:text-zinc-100">
       <div aria-hidden data-sheet-scrim onClick={closeChartsSheet} className="absolute inset-0 bg-zinc-950/40" />
@@ -130,13 +138,10 @@ export function ChartsSheet({ openerRef, scrollTopRef }: {
         </div>
         <div ref={scroller} data-sheet-scroll onScroll={(e) => { scrollTopRef.current = e.currentTarget.scrollTop; }}
           className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain">
-          {/* The charts first: what the sheet is opened for. The taxon's own
-              card (its shares, how they add up) is after them; a person's
-              page is theirs, so their card leads. */}
+          {/* Whose charts these are: the sheet covers the breadcrumb. */}
           <div className="@container relative p-2 space-y-2">
-            {person && header}
+            <TaxonHeader row views={false} />
             <FilterCharts rows />
-            {!person && header}
           </div>
         </div>
         <div className={FOOT}>
