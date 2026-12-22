@@ -1,14 +1,22 @@
 "use client";
 
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { browserLanguage, googleTranslateUrl, languageName } from "@/lib/mapping/translate";
+import { useCellBubbles } from "@/hooks/mapping/list/useCellBubbles";
+import { useCellEditing } from "@/hooks/mapping/list/useCellEditing";
+import { useDuplicateDrag } from "@/hooks/mapping/list/useDuplicateDrag";
+import { useColumnPicker } from "@/hooks/mapping/list/useColumnPicker";
+import { useRowScroll } from "@/hooks/mapping/list/useRowScroll";
+import { useColumnLayout } from "@/hooks/mapping/list/useColumnLayout";
+import { useRecordSort } from "@/hooks/mapping/list/useRecordSort";
+import { useListRows } from "@/hooks/mapping/list/useListRows";
+import { useFindInTable } from "@/hooks/mapping/list/useFindInTable";
 import LinkifiedText from "./LinkifiedText";
 import { buildRecordColumns } from "./list/columns";
 import type { ColumnDef, OccurrenceListTableProps } from "./list/types";
 import {
   duplicateOf,
-  resolvePrimary,
 } from "@/lib/mapping/georeferences";
 import { gbifImageCredit } from "@/lib/image-credit";
 import {
@@ -17,8 +25,7 @@ import {
   chartControlClass,
 } from "@/components/redlist/chart-controls";
 import type { OccurrenceFeature } from "@/lib/mapping/occurrence-types";
-import { clearColumnPrefs, loadColumnPrefs, loadSortPrefs, saveColumnPrefs, saveSortPrefs, type ColumnPrefs } from "@/lib/mapping/record-list-prefs";
-import { ALWAYS_VISIBLE_COLUMNS, DEFAULT_VISIBLE_COLUMNS, MAX_COLUMN_WIDTH, MIN_COLUMN_WIDTH } from "@/lib/mapping/record-list-layout";
+import { ALWAYS_VISIBLE_COLUMNS } from "@/lib/mapping/record-list-layout";
 
 const RESET_LINK_CLASS = "text-[11px] text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300 underline decoration-dotted";
 
@@ -61,229 +68,54 @@ function OccurrenceListTable({
   onInclude,
   fillHeight = false,
 }: OccurrenceListTableProps) {
-  // Default sort: newest first, matching GBIF's own default result order.
-  /** The record whose Coordinates cell is open for typing, if any. */
-  const [editingCoords, setEditingCoords] = useState<number | null>(null);
-  /** The record whose Uncertainty cell is open for typing, if any. */
-  const [editingRadius, setEditingRadius] = useState<number | null>(null);
-  // Newest first by default, matching GBIF's own result order — and whatever
-  // you last sorted by after that. Read lazily so the first paint is already
-  // sorted your way rather than the default flashing past.
-  const [sortKey, setSortKey] = useState<string>(() => loadSortPrefs()?.key ?? "date");
-  const [sortAsc, setSortAsc] = useState(() => loadSortPrefs()?.asc ?? false);
+  const editing = useCellEditing({ localityNotes, georeferences, onSaveLocalityNote, dates, onSaveDate });
+  const {
+    editingCoords,
+    setEditingCoords,
+    editingRadius,
+    setEditingRadius,
+    editingDate,
+    setEditingDate,
+    noteEditor,
+    setNoteEditor,
+    saveNote,
+  } = editing;
 
-  // Which columns are shown and in what order, remembered per browser. Read
-  // lazily so the first paint is already the reader's own layout rather than
-  // the default flashing past.
-  const [columnPrefs, setColumnPrefs] = useState<ColumnPrefs | null>(() => loadColumnPrefs());
-  const [columnPickerOpen, setColumnPickerOpen] = useState(false);
-  const columnPickerRef = useRef<HTMLDivElement>(null);
-  const columnButtonRef = useRef<HTMLButtonElement>(null);
-  // The picker is portalled and positioned from the button: the list panel
-  // clips its own overflow (it has to — the table scrolls inside it), so an
-  // absolutely-positioned dropdown gets cut off at the panel's edge.
-  const [pickerAnchor, setPickerAnchor] = useState<{ right: number; bottom: number } | null>(null);
+  const picker = useColumnPicker();
+  const {
+    columnPickerOpen,
+    setColumnPickerOpen,
+    pickerAnchor,
+    columnPickerRef,
+    columnButtonRef,
+  } = picker;
 
-  useEffect(() => {
-    if (!columnPickerOpen) return;
-    const place = () => {
-      const rect = columnButtonRef.current?.getBoundingClientRect();
-      if (rect) setPickerAnchor({ right: window.innerWidth - rect.right, bottom: window.innerHeight - rect.top + 6 });
-    };
-    place();
-    const handler = (e: MouseEvent) => {
-      const target = e.target as Node;
-      if (columnPickerRef.current?.contains(target) || columnButtonRef.current?.contains(target)) return;
-      setColumnPickerOpen(false);
-    };
-    document.addEventListener("mousedown", handler);
-    window.addEventListener("resize", place);
-    return () => {
-      document.removeEventListener("mousedown", handler);
-      window.removeEventListener("resize", place);
-    };
-  }, [columnPickerOpen]);
+  const scroll = useRowScroll({ focusGbifId, loading });
+  const {
+    rowRefs,
+    scrollRef,
+    scrollRowToTop,
+  } = scroll;
 
-  // Find-in-table: highlights every hit and steps through them, rather than
-  // filtering. Same reasoning as the Excluded column — you want to see the
-  // record in its context, not have the table rearrange itself under you.
-  const [search, setSearch] = useState("");
-  const [matchIndex, setMatchIndex] = useState(0);
-  const rowRefs = useRef(new Map<number, HTMLTableRowElement>());
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const [dragColumn, setDragColumn] = useState<string | null>(null);
-  const [showExcluded, setShowExcluded] = useState(true);
   /** Primaries whose duplicates are showing beneath them. */
   const [unfolded, setUnfolded] = useState<Set<number>>(new Set());
-  /**
-   * The row being dragged, and the row it is over.
-   *
-   * Duplicates are the commonest reason to set a record aside, and the
-   * duplicate-of relationship is between two specific records — so saying it
-   * by dragging one onto the other is both quicker than typing a reason and
-   * more precise than the reason anyone would type.
-   */
-  /**
-   * The photograph under the pointer, and where to put it.
-   *
-   * Drawn from a portal at the icon's own position: a preview big enough to
-   * be worth showing is bigger than the row it belongs to, and a cell can't
-   * overflow a scrolling table.
-   */
-  const [mediaPreview, setMediaPreview] = useState<{
-    image: NonNullable<OccurrenceFeature["properties"]["images"]>[number];
-    x: number;
-    y: number;
-  } | null>(null);
-  /**
-   * A line of hover text and where to put it — the flag's reasons, at the
-   * flag. Its own bubble rather than a `title`, which the browser holds back
-   * for about a second: long enough that the mark reads as unexplained.
-   */
-  const [hoverNote, setHoverNote] = useState<{
-    text: string;
-    x: number;
-    y: number;
-    /** Where the bubble's bottom edge goes when there's no room below. */
-    above?: number;
-    /** Whether this one is worth offering to translate — a locality is. */
-    translate?: boolean;
-  } | null>(null);
-  /**
-   * The bubble outlives the pointer leaving the cell, long enough to reach it.
-   *
-   * What's in it is a locality description or a collecting team — the things
-   * you copy into a georeferencing note or a search box — so it has to be
-   * possible to put the cursor in it. That means surviving the four pixels
-   * between the cell and the bubble, and staying while the pointer is inside.
-   */
-  const noteTimer = useRef<number | null>(null);
-  const showNote = useCallback((note: {
-    text: string;
-    x: number;
-    y: number;
-    above?: number;
-    translate?: boolean;
-  }) => {
-    if (noteTimer.current != null) window.clearTimeout(noteTimer.current);
-    noteTimer.current = null;
-    setHoverNote(note);
-  }, []);
-  const hideNoteSoon = useCallback(() => {
-    if (noteTimer.current != null) window.clearTimeout(noteTimer.current);
-    noteTimer.current = window.setTimeout(() => {
-      noteTimer.current = null;
-      setHoverNote(null);
-    }, 180);
-  }, []);
-  const keepNote = useCallback(() => {
-    if (noteTimer.current != null) window.clearTimeout(noteTimer.current);
-    noteTimer.current = null;
-  }, []);
-  /** The record whose date is being typed. */
-  const [editingDate, setEditingDate] = useState<number | null>(null);
-  /**
-   * The reason being read or rewritten, and where its icon is.
-   *
-   * A georeference and a hand-written date are both interpretations, and the
-   * reasoning is the part of them worth keeping — but it is not what you scan
-   * a table for. It lives behind an ⓘ beside the value: hovering reads it,
-   * clicking rewrites it, and the column stays one line either way.
-   */
-  const [noteEditor, setNoteEditor] = useState<{
-    feature: OccurrenceFeature;
-    kind: "georeference" | "date";
-    text: string;
-    x: number;
-    y: number;
-  } | null>(null);
-  const [draggingId, setDraggingId] = useState<number | null>(null);
-  const [dropTargetId, setDropTargetId] = useState<number | null>(null);
-  const holdRef = useRef<{ id: number; x: number; y: number; timer: number } | null>(null);
-  const dropRef = useRef<number | null>(null);
-  dropRef.current = dropTargetId;
+  const bubbles = useCellBubbles();
+  const {
+    mediaPreview,
+    setMediaPreview,
+    hoverNote,
+    setHoverNote,
+    showNote,
+    hideNoteSoon,
+    keepNote,
+  } = bubbles;
 
-  /** How long the button is held, and how far it may stray, before it's a drag. */
-  const HOLD_MS = 350;
-  const HOLD_SLOP = 6;
-
-  const cancelHold = useCallback(() => {
-    if (holdRef.current) window.clearTimeout(holdRef.current.timer);
-    holdRef.current = null;
-  }, []);
-
-  const beginHold = useCallback(
-    (id: number, x: number, y: number) => {
-      cancelHold();
-      const timer = window.setTimeout(() => {
-        holdRef.current = null;
-        setDraggingId(id);
-      }, HOLD_MS);
-      holdRef.current = { id, x, y, timer };
-    },
-    [cancelHold]
-  );
-
-  // The drag itself, once a hold has become one: the row under the pointer is
-  // the drop target, and letting go on it says the dragged record duplicates
-  // it. Done on the document so the pointer can leave the row it started on.
-  useEffect(() => {
-    const onMove = (e: MouseEvent) => {
-      const hold = holdRef.current;
-      if (hold) {
-        // Moving before the hold is up is someone selecting text.
-        if (Math.abs(e.clientX - hold.x) > HOLD_SLOP || Math.abs(e.clientY - hold.y) > HOLD_SLOP) cancelHold();
-        return;
-      }
-      if (draggingId == null) return;
-      e.preventDefault();
-      const over = (document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null)?.closest<HTMLElement>(
-        "tr[data-gbif-id]"
-      );
-      const id = over ? Number(over.dataset.gbifId) : null;
-      setDropTargetId(id != null && id !== draggingId ? id : null);
-    };
-    const onUp = () => {
-      cancelHold();
-      const dragged = draggingId;
-      const target = dropRef.current;
-      setDraggingId(null);
-      setDropTargetId(null);
-      if (dragged == null || target == null || target === dragged) return;
-      // Dropping onto a duplicate hands the record to the group's own head.
-      const primary = resolvePrimary(target, exclusions ?? {});
-      if (primary !== dragged) onMarkDuplicate?.([dragged], primary);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      cancelHold();
-      setDraggingId(null);
-      setDropTargetId(null);
-    };
-    document.addEventListener("mousemove", onMove);
-    document.addEventListener("mouseup", onUp);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousemove", onMove);
-      document.removeEventListener("mouseup", onUp);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [draggingId, cancelHold, exclusions, onMarkDuplicate]);
-
-  const updatePrefs = (next: ColumnPrefs) => {
-    setColumnPrefs(next);
-    saveColumnPrefs(next);
-  };
-
-  /**
-   * Back to the shipped layout — order, visibility and widths together.
-   * Resetting only the visible set left a reordered table looking unreset,
-   * which is the one thing a reset button must not do.
-   */
-  const resetPrefs = () => {
-    setColumnPrefs(null);
-    clearColumnPrefs();
-  };
+  const drag = useDuplicateDrag({ exclusions, onMarkDuplicate });
+  const {
+    draggingId,
+    dropTargetId,
+    beginHold,
+  } = drag;
 
   /**
    * A cell too long for its column: one line, cut off, and the whole of it in
@@ -310,33 +142,6 @@ function OccurrenceListTable({
     ),
     [showNote, hideNoteSoon]
   );
-
-  /**
-   * Keeps what's in the note box, against the value it belongs to.
-   *
-   * A georeference is re-saved at its own coordinates, a date at its own date:
-   * the note is a field of the thing, and there is no separate store to write
-   * it to — which also means one undo covers the whole edit.
-   */
-  const saveNote = useCallback(() => {
-    // Read the editor and close it, then save. Doing the saving inside a state
-    // updater meant asking a parent to change while this component was mid-
-    // update, and React was within its rights to drop it — which it did: the
-    // reason you typed came back as the one you had replaced.
-    if (!noteEditor) return;
-    setNoteEditor(null);
-    const note = noteEditor.text.trim();
-    const p = noteEditor.feature.properties;
-    if (noteEditor.kind === "georeference") {
-      // Its own store, so it can be written for a record that has no position
-      // yet — the caller copies it onto the georeference where there is one.
-      const current = localityNotes?.[p.gbifID]?.text ?? georeferences?.[p.gbifID]?.georeferenceRemarks ?? "";
-      if (note !== current) onSaveLocalityNote?.(noteEditor.feature, note);
-    } else {
-      const mine = dates?.[p.gbifID];
-      if (mine && note !== (mine.remarks ?? "")) onSaveDate?.(noteEditor.feature, mine.eventDate, note);
-    }
-  }, [noteEditor, georeferences, localityNotes, dates, onSaveLocalityNote, onSaveDate]);
 
   /** The ⓘ that carries a reason: hover to read it, click to rewrite it. */
   const noteIcon = useCallback(
@@ -369,7 +174,7 @@ function OccurrenceListTable({
         </svg>
       </span>
     ),
-    [showNote, hideNoteSoon]
+    [hideNoteSoon, showNote, setHoverNote, setNoteEditor]
   );
 
   const columns = useMemo<ColumnDef[]>(
@@ -404,220 +209,53 @@ function OccurrenceListTable({
         showNote,
         hideNoteSoon,
       }),
-    [isOutsideNativeRange, nativeRangeSourceLabel, georeferences, localityNotes, onSaveGeoreference, onSaveLocalityNote, onClearGeoreference, editingCoords, editingRadius, exclusions, variant, onExclude, onInclude, duplicates, unfolded, dates, onSaveDate, onClearDate, editingDate, full, showNote, hideNoteSoon, noteIcon]
+    [isOutsideNativeRange, nativeRangeSourceLabel, georeferences, localityNotes, dates, exclusions, duplicates, variant, onSaveGeoreference, onClearGeoreference, onSaveLocalityNote, onSaveDate, onClearDate, onExclude, onInclude, editingCoords, editingRadius, editingDate, setEditingCoords, setEditingRadius, setEditingDate, unfolded, setMediaPreview, full, noteIcon, showNote, hideNoteSoon]
   );
 
-  // The catalogue in the reader's own order, then the subset actually drawn.
-  // Unknown ids in stored prefs are ignored and new columns fall in at the end,
-  // so a saved layout survives this table gaining fields.
-  const orderedColumns = useMemo(() => {
-    // The unfold chevron and the excluded list's own columns lead, whatever
-    // the reader's saved order says. They're not fields of the record but
-    // handles on the row, and a saved layout from before they existed would
-    // otherwise leave them at the far right, past sixteen columns of fields.
-    const pinned = columns.filter((c) => ALWAYS_VISIBLE_COLUMNS.has(c.key));
-    const rest = columns.filter((c) => !ALWAYS_VISIBLE_COLUMNS.has(c.key));
-    if (!columnPrefs) return [...pinned, ...rest];
-    const byKey = new Map(rest.map((c) => [c.key, c]));
-    const ordered = columnPrefs.order.map((key) => byKey.get(key)).filter((c): c is ColumnDef => !!c);
-    const seen = new Set(ordered.map((c) => c.key));
-    return [...pinned, ...ordered, ...rest.filter((c) => !seen.has(c.key))];
-  }, [columns, columnPrefs]);
+  const layout = useColumnLayout({ columns, scrollRef });
+  const {
+    dragColumn,
+    setDragColumn,
+    resizingColumn,
+    startResize,
+    resetPrefs,
+    orderedColumns,
+    visibleKeys,
+    visibleColumns,
+    columnWidths,
+    setVisible,
+    moveColumnBefore,
+  } = layout;
 
-  const visibleKeys = useMemo(
-    () => new Set(columnPrefs ? columnPrefs.visible : DEFAULT_VISIBLE_COLUMNS),
-    [columnPrefs]
-  );
-  // The excluded list's own two columns are always drawn: they aren't fields
-  // of the record but the tab's reason for existing, and a saved layout from
-  // before they existed doesn't know to ask for them.
-  const visibleColumns = useMemo(
-    () => orderedColumns.filter((c) => ALWAYS_VISIBLE_COLUMNS.has(c.key) || visibleKeys.has(c.key)),
-    [orderedColumns, visibleKeys]
-  );
+  const sort = useRecordSort({ columns, occurrences });
+  const {
+    sortKey,
+    sortAsc,
+    sorted,
+    toggleSort,
+  } = sort;
 
-  const columnWidths = columnPrefs?.widths ?? {};
+  const list = useListRows({ excludedIds, exclusions, sorted, duplicates, unfolded });
+  const {
+    showExcluded,
+    setShowExcluded,
+    isExcluded,
+    excludedCount,
+    rows,
+    displayRows,
+  } = list;
 
-  // Dragging the right edge of a header resizes that column. Tracked in a ref
-  // rather than state: this fires on every mousemove, and a re-render per pixel
-  // would make the drag feel like treacle on a long table.
-  const resizeRef = useRef<{ key: string; startX: number; startWidth: number } | null>(null);
-  const [resizingColumn, setResizingColumn] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!resizingColumn) return;
-    const onMove = (e: MouseEvent) => {
-      const drag = resizeRef.current;
-      if (!drag) return;
-      const width = Math.min(
-        MAX_COLUMN_WIDTH,
-        Math.max(MIN_COLUMN_WIDTH, drag.startWidth + (e.clientX - drag.startX))
-      );
-      const th = scrollRef.current?.querySelector<HTMLElement>(`th[data-column="${drag.key}"]`);
-      if (th) {
-        th.style.width = `${width}px`;
-        th.style.minWidth = `${width}px`;
-        th.style.maxWidth = `${width}px`;
-      }
-    };
-    const onUp = () => {
-      const drag = resizeRef.current;
-      resizeRef.current = null;
-      setResizingColumn(null);
-      if (!drag) return;
-      const th = scrollRef.current?.querySelector<HTMLElement>(`th[data-column="${drag.key}"]`);
-      const width = th ? parseInt(th.style.width, 10) : drag.startWidth;
-      if (!Number.isFinite(width)) return;
-      updatePrefs({
-        order: orderedColumns.map((c) => c.key),
-        visible: orderedColumns.filter((c) => visibleKeys.has(c.key)).map((c) => c.key),
-        widths: { ...columnWidths, [drag.key]: width },
-      });
-    };
-    window.addEventListener("mousemove", onMove);
-    window.addEventListener("mouseup", onUp);
-    return () => {
-      window.removeEventListener("mousemove", onMove);
-      window.removeEventListener("mouseup", onUp);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [resizingColumn]);
-
-  const setVisible = (keys: string[]) => {
-    // Store in catalogue order so the visible list can't imply an order that
-    // contradicts the column order itself.
-    const wanted = new Set(keys);
-    updatePrefs({
-      order: orderedColumns.map((c) => c.key),
-      visible: orderedColumns.filter((c) => wanted.has(c.key)).map((c) => c.key),
-      widths: columnWidths,
-    });
-  };
-
-  /** Drops the dragged column into the position of the one it was dropped on. */
-  const moveColumnBefore = (dragged: string | null, target: string) => {
-    if (!dragged || dragged === target) return;
-    const order = orderedColumns.map((c) => c.key);
-    const from = order.indexOf(dragged);
-    const to = order.indexOf(target);
-    if (from < 0 || to < 0) return;
-    order.splice(to, 0, ...order.splice(from, 1));
-    updatePrefs({
-      order,
-      visible: order.filter((k) => visibleKeys.has(k)),
-      widths: columnWidths,
-    });
-  };
-
-  const sorted = useMemo(() => {
-    const col = columns.find((c) => c.key === sortKey);
-    if (!col) return occurrences;
-    const dir = sortAsc ? 1 : -1;
-    return [...occurrences].sort((a, b) => {
-      const av = col.value(a.properties, a);
-      const bv = col.value(b.properties, b);
-      // Blanks always sort last, whichever direction the column is sorted in —
-      // a page of empty cells at the top is never what you asked for.
-      if (av == null && bv == null) return 0;
-      if (av == null) return 1;
-      if (bv == null) return -1;
-      if (typeof av === "number" && typeof bv === "number") return (av - bv) * dir;
-      return String(av).localeCompare(String(bv)) * dir;
-    });
-  }, [occurrences, columns, sortKey, sortAsc]);
-
-  /** Excluded either way — by a filter, or by hand with a reason. */
-  const isExcluded = useCallback(
-    (f: OccurrenceFeature) =>
-      (excludedIds?.has(f.properties.gbifID) ?? false) || !!exclusions?.[f.properties.gbifID],
-    [excludedIds, exclusions]
-  );
-
-  const excludedCount = useMemo(() => sorted.filter(isExcluded).length, [sorted, isExcluded]);
-  const rows = useMemo(
-    () => (showExcluded ? sorted : sorted.filter((f) => !isExcluded(f))),
-    [sorted, showExcluded, isExcluded]
-  );
-
-  // Which rows match the find box, in display order.
-  const matches = useMemo(() => {
-    const needle = search.trim().toLowerCase();
-    if (!needle) return [];
-    return rows
-      .filter((f) =>
-        visibleColumns.some((col) => {
-          const v = col.value(f.properties, f);
-          return v != null && String(v).toLowerCase().includes(needle);
-        })
-      )
-      .map((f) => f.properties.gbifID);
-  }, [rows, visibleColumns, search]);
-
-  const matchSet = useMemo(() => new Set(matches), [matches]);
-
-  /**
-   * The rows as drawn: each one, and — where its duplicates are unfolded —
-   * those beneath it. The duplicates are excluded records, so they are in no
-   * list of their own here; they are borrowed from the other tab to be read
-   * against the record they were set aside for.
-   */
-  const displayRows = useMemo(() => {
-    if (!duplicates || duplicates.size === 0) return rows;
-    const out: OccurrenceFeature[] = [];
-    for (const f of rows) {
-      out.push(f);
-      if (unfolded.has(f.properties.gbifID)) out.push(...(duplicates.get(f.properties.gbifID) ?? []));
-    }
-    return out;
-  }, [rows, duplicates, unfolded]);
-
-  const currentMatch = matches.length > 0 ? matches[Math.min(matchIndex, matches.length - 1)] : null;
-
-  /**
-   * Bring a row to the top of the table rather than merely into view: you're
-   * reading down from the record you just picked, so it wants to be where the
-   * reading starts. Offset by the sticky header, which would otherwise sit on
-   * top of it — scrollIntoView has no way to account for that.
-   */
-  const scrollRowToTop = (gbifID: number | null) => {
-    if (gbifID == null) return;
-    const container = scrollRef.current;
-    const row = rowRefs.current.get(gbifID);
-    if (!container || !row) return;
-    const headerHeight = container.querySelector("thead")?.getBoundingClientRect().height ?? 0;
-    const delta = row.getBoundingClientRect().top - container.getBoundingClientRect().top - headerHeight;
-    container.scrollBy({ top: delta, behavior: "smooth" });
-  };
-
-  // After the row has been laid out, or there is nothing to scroll to yet: a
-  // record picked on the map while the list loads is scrolled to once it's in.
-  useEffect(() => {
-    if (focusGbifId == null || loading) return;
-    const frame = requestAnimationFrame(() => scrollRowToTop(focusGbifId));
-    return () => cancelAnimationFrame(frame);
-  }, [focusGbifId, loading]);
-
-  const stepMatch = (delta: number) => {
-    if (matches.length === 0) return;
-    const next = (matchIndex + delta + matches.length) % matches.length;
-    setMatchIndex(next);
-    scrollRowToTop(matches[next]);
-  };
-
-  const toggleSort = (key: string) => {
-    // Text columns read best A→Z first; dates and counts most-recent/largest
-    // first.
-    const asc =
-      key === sortKey
-        ? !sortAsc
-        : !["date", "uncertainty", "elevation", "gbifID", "flags", "coordinates"].includes(key);
-    setSortKey(key);
-    setSortAsc(asc);
-    // Kept, because it is a way of reading rather than a passing choice: an
-    // assessor working through a species by collection date was re-sorting the
-    // table on every reload.
-    saveSortPrefs({ key, asc });
-  };
+  const find = useFindInTable({ rows, visibleColumns, scrollRowToTop });
+  const {
+    search,
+    setSearch,
+    matchIndex,
+    setMatchIndex,
+    matches,
+    matchSet,
+    currentMatch,
+    stepMatch,
+  } = find;
 
   if (loading) {
     return (
@@ -701,12 +339,7 @@ function OccurrenceListTable({
                         e.preventDefault();
                         e.stopPropagation();
                         const th = e.currentTarget.parentElement as HTMLElement;
-                        resizeRef.current = {
-                          key: col.key,
-                          startX: e.clientX,
-                          startWidth: th.getBoundingClientRect().width,
-                        };
-                        setResizingColumn(col.key);
+                        startResize(col.key, e.clientX, th.getBoundingClientRect().width);
                       }}
                       onClick={(e) => e.stopPropagation()}
                       onDragStart={(e) => e.preventDefault()}
