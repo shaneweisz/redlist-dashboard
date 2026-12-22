@@ -12,11 +12,11 @@ import {
   dateToColor,
   hasPosition,
   dateExtent,
-  styleOccurrences,
   UNCERTAINTY_RING_COLOR,
   uncertaintyCoverage,
   uncertaintyNote,
 } from "@/lib/mapping/occurrence-style";
+import { styleOccurrences } from "@/lib/mapping/occurrence-layer";
 import {
   BASIS_OF_RECORD,
   isMapped,
@@ -69,7 +69,7 @@ import {
   type IucnPoint,
   type MatchedRecord,
   indexByCatalogNumber,
-  matchPointToRecord as matchPoint,
+  matchPoint,
   type PointFileComparison,
   type PointFileImport,
 } from "@/lib/mapping/iucn-point-file";
@@ -101,10 +101,10 @@ import { areaWithin, shownArea, type MapArea } from "@/lib/mapping/map-area";
 import {
   computeAoo,
   computeEoo,
-  rangeMetricPoints as buildRangeMetricPoints,
+  buildRangeMetricPoints,
 } from "@/lib/mapping/range-metrics";
 import {
-  assessmentMarkers as buildAssessmentMarkers,
+  buildAssessmentMarkers,
   rangeCoverage,
   sliderDateBounds,
   splitAtDate,
@@ -112,8 +112,8 @@ import {
 import {
   groupByPosition,
   positionKey,
-  recordFields as buildRecordFields,
-  recordMarks as buildRecordMarks,
+  buildRecordFields,
+  buildRecordMarks,
 } from "@/lib/mapping/record-fields";
 import { type Place, type PinnedPlace } from "@/lib/mapping/geocode";
 import {
@@ -2660,7 +2660,21 @@ export default function OccurrenceMapRow({
                   onUncertaintyToggle={() => setShowUncertainty((v) => !v)}
                   uncertaintyNote={uncertaintyNoteText}
                 >
-                  {renderRangeMetrics()}
+                  <RangeMetricsPanel
+                    loadingOccurrences={loadingOccurrences}
+                    showRangeMetrics={showRangeMetrics}
+                    setShowRangeMetrics={setShowRangeMetrics}
+                    setToolsOpen={setToolsOpen}
+                    rangeMetrics={rangeMetrics}
+                    rangeMetricPoints={rangeMetricPoints}
+                    aooCellKm={aooCellKm}
+                    setAooCellKm={setAooCellKm}
+                    aooCellOpen={aooCellOpen}
+                    setAooCellOpen={setAooCellOpen}
+                    isFullSample={isFullSample}
+                    showAllRecords={showAllRecords}
+                    allRecordsTiles={allRecordsTiles}
+                  />
                 </MapToolsMenu>
               ) : null}
               {/* The layer bands every layer below names with `beforeId`. */}
@@ -3757,32 +3771,6 @@ export default function OccurrenceMapRow({
   ];
   const mapHidden = nothingToMap && !mapWanted && !showContext && !overlayToggleValues.some(Boolean);
 
-  /**
-   * EOO and AOO, and the switch that turns them on.
-   *
-   * In the same column as the record layers, directly under them, because
-   * that's what they measure: turn the point file off and the figures follow.
-   * They sat bottom-left before, diagonally opposite the toggles that decide
-   * what goes into them.
-   */
-  const renderRangeMetrics = () => (
-    <RangeMetricsPanel
-      loadingOccurrences={loadingOccurrences}
-      showRangeMetrics={showRangeMetrics}
-      setShowRangeMetrics={setShowRangeMetrics}
-      setToolsOpen={setToolsOpen}
-      rangeMetrics={rangeMetrics}
-      rangeMetricPoints={rangeMetricPoints}
-      aooCellKm={aooCellKm}
-      setAooCellKm={setAooCellKm}
-      aooCellOpen={aooCellOpen}
-      setAooCellOpen={setAooCellOpen}
-      isFullSample={isFullSample}
-      showAllRecords={showAllRecords}
-      allRecordsTiles={allRecordsTiles}
-    />
-  );
-
   const pointFileByGbifId = useMemo(() => {
     const map = new Map<number, PointComparison>();
     for (const row of pointFileComparison?.rows ?? []) {
@@ -3791,35 +3779,18 @@ export default function OccurrenceMapRow({
     return map;
   }, [pointFileComparison]);
 
-  /**
-   * What this dashboard has to say about a record, as one line of hover text
-   * for the flag in the corner of its panel.
-   *
-   * A mark rather than rows of prose: that a record is questioned is worth
-   * seeing at a glance, and six cleaning tests spelled out cost more of the
-   * panel than the record's own fields.
-   */
+  /** The hover text for the flag in the corner of a record's panel: see buildRecordMarks. */
   const recordMarks = useCallback(
     (feature: OccurrenceFeature) => buildRecordMarks(feature, effectiveNativeCountries, nativeRangeSourceLabel),
     [effectiveNativeCountries, nativeRangeSourceLabel]
   );
 
-  /**
-   * A record's fields as label/value pairs, in the order an assessor reads
-   * them: what it is, where and when, who says so, then the caveats.
-   *
-   * What GBIF publishes, and nothing else: the cleaning flags and the
-   * native-range check are marks on the map beside the point they concern,
-   * where they can be seen without opening anything.
-   */
+  /** A record's fields for its panel, read against the assessor's edits and the point file: see buildRecordFields. */
   const recordFields = useCallback(
     (
       feature: OccurrenceFeature,
       mine?: Georeference,
       inat?: InatObservation,
-      // Set where the georeference editor is drawn under these fields: what
-      // the assessor supplied is in the boxes there, and repeating it in the
-      // table above them made the panel say everything twice.
       opts: { editorBelow?: boolean } = {}
     ) =>
       buildRecordFields(
@@ -4054,16 +4025,7 @@ export default function OccurrenceMapRow({
     </button>
   );
 
-  /**
-   * What you can do with a record you've clicked, drawn at the foot of its
-   * tooltip.
-   *
-   * A click used to open gbif.org outright — one of four things you might
-   * want, and the only one that leaves the page. The rest have no other way in
-   * from the map: reading every field means finding the row in the table,
-   * striking a record out means finding it there too, and settling which of a
-   * stack of duplicate sheets is the real one had no single gesture at all.
-   */
+  /** A record's action buttons, for its panel on the map and for its row's menu. */
   const renderRecordActions = (
     gbifID: number,
     opts: { showOnMap?: boolean; showInTable?: boolean } = {}
@@ -5518,9 +5480,6 @@ export default function OccurrenceMapRow({
                   </div>
                 )}
               </div>
-            {/* A restore replaces what's here, so it says what it holds and what
-                it would replace before it does. Undoable either way — but a
-                dialog is cheaper than finding the undo button afterwards. */}
             {pendingRestore && (
               <RestoreWorkDialog
                 backup={pendingRestore}
@@ -5530,10 +5489,6 @@ export default function OccurrenceMapRow({
                 onCancel={() => setPendingRestore(null)}
               />
             )}
-            {/* Asked in a dialog rather than in the footer, because this undoes
-                every judgement on the list at once and one of them may have
-                taken a paragraph of reasoning to arrive at. Undo brings them
-                back, but only for as long as this session lasts. */}
             {confirmPutAllBack && (
               <PutAllBackDialog
                 count={excludedOccurrences.length}

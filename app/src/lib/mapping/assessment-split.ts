@@ -25,7 +25,7 @@ export interface AssessmentMarker {
  * de-duped by date since previousAssessments may or may not already include
  * the current assessment depending on the caller.
  */
-export function assessmentMarkers({
+export function buildAssessmentMarkers({
   assessmentDate,
   assessmentYear,
   category,

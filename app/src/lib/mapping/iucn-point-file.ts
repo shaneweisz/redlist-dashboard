@@ -18,6 +18,10 @@
  * The 24 columns are IUCN's, in the workbook's order. Parsing keys off the
  * header row rather than position, so a file with columns reordered, renamed in
  * case, or carrying extras still reads.
+ *
+ * The other direction is here too: tying a file's points back to the loaded
+ * records (matchPoint), and the map's own records as rows to write a point
+ * file from (buildExportablePoints, buildIucnPointFileCsv).
  */
 
 import { haversineMetres, type LngLat } from "@/lib/mapping/geo-distance";
@@ -640,7 +644,7 @@ export function indexByCatalogNumber<T extends MatchableRecord>(occurrences: T[]
  * then by catalogue number, since GBIF reissues ids when a dataset is
  * re-indexed.
  */
-export function matchPointToRecord(
+export function matchPoint(
   point: IucnPoint,
   occurrencesByGbifId: ReadonlyMap<number, MatchableRecord>,
   occurrencesByCatalogNo: ReadonlyMap<string, MatchableRecord>
@@ -664,7 +668,7 @@ export function matchPointToRecord(
  * The records with a position, as IUCN point rows. The assessor's own
  * georeference wins over GBIF's coordinate, and their date over GBIF's.
  */
-export function exportablePoints(
+export function buildExportablePoints(
   includedOccurrences: OccurrenceFeature[],
   georeferences: Record<number, { decimalLongitude: number; decimalLatitude: number }>,
   assessorDates: Record<number, { eventDate: string }>
@@ -689,7 +693,7 @@ export function exportablePoints(
       basisOfRecord: p.basisOfRecord,
       catalogNumber: p.catalogNumber,
       recordedBy: p.recordedBy,
-      recordNumber: (p as Record<string, unknown>).recordNumber as string | undefined,
+      recordNumber: p.recordNumber,
       georeferenced: !!mine,
     }];
   });

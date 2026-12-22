@@ -9,7 +9,7 @@ import {
   formatAreaKm2,
   sphericalAreaM2,
   type MetricPoint,
-  rangeMetricPoints,
+  buildRangeMetricPoints,
 } from "../range-metrics";
 
 const point = (lon: number, lat: number): MetricPoint => ({ lon, lat });
@@ -159,7 +159,7 @@ describe("formatAreaKm2", () => {
   });
 });
 
-describe("rangeMetricPoints", () => {
+describe("buildRangeMetricPoints", () => {
   const occurrence = (gbifID: number, at: [number, number] | null) => ({ properties: { gbifID }, geometry: at ? { coordinates: at } : null });
   const includedOccurrences = [occurrence(1, [10, 1]), occurrence(2, [20, 2]), occurrence(3, null), occurrence(4, null)];
   const georeferences = { 2: { decimalLongitude: 21, decimalLatitude: 2.5 }, 3: { decimalLongitude: 30, decimalLatitude: 3 } };
@@ -167,7 +167,7 @@ describe("rangeMetricPoints", () => {
   const all = { includedOccurrences, georeferences, showGbif: true, drawMyGeoreferences: true, drawPointFile: true, pointFile };
 
   it("takes the assessor's position over GBIF's, placed by GBIF or not, and adds the point file", () => {
-    expect(rangeMetricPoints(all)).toEqual({
+    expect(buildRangeMetricPoints(all)).toEqual({
       points: [{ lon: 10, lat: 1 }, { lon: 21, lat: 2.5 }, { lon: 30, lat: 3 }, { lon: 40, lat: 4 }],
       ownCount: 2,
       fromPointFile: 1,
@@ -176,10 +176,10 @@ describe("rangeMetricPoints", () => {
 
   it("follows the layers switched on", () => {
     // A georeferenced record is the assessor's point, not GBIF's: off with their layer.
-    expect(rangeMetricPoints({ ...all, drawMyGeoreferences: false, drawPointFile: false })).toEqual({ points: [{ lon: 10, lat: 1 }], ownCount: 0, fromPointFile: 0 });
-    expect(rangeMetricPoints({ ...all, showGbif: false, drawPointFile: false }).points).toEqual([{ lon: 21, lat: 2.5 }, { lon: 30, lat: 3 }]);
+    expect(buildRangeMetricPoints({ ...all, drawMyGeoreferences: false, drawPointFile: false })).toEqual({ points: [{ lon: 10, lat: 1 }], ownCount: 0, fromPointFile: 0 });
+    expect(buildRangeMetricPoints({ ...all, showGbif: false, drawPointFile: false }).points).toEqual([{ lon: 21, lat: 2.5 }, { lon: 30, lat: 3 }]);
     // GBIF's records off and the file on: the file alone, as GeoCAT reads it.
-    expect(rangeMetricPoints({ ...all, showGbif: false, drawMyGeoreferences: false })).toEqual({ points: [{ lon: 40, lat: 4 }], ownCount: 0, fromPointFile: 1 });
-    expect(rangeMetricPoints({ ...all, pointFile: null }).fromPointFile).toBe(0);
+    expect(buildRangeMetricPoints({ ...all, showGbif: false, drawMyGeoreferences: false })).toEqual({ points: [{ lon: 40, lat: 4 }], ownCount: 0, fromPointFile: 1 });
+    expect(buildRangeMetricPoints({ ...all, pointFile: null }).fromPointFile).toBe(0);
   });
 });

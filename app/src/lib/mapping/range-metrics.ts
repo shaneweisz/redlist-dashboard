@@ -210,7 +210,7 @@ export function formatAreaKm2(km2: number): string {
  * switched on. The assessor's own coordinates win over GBIF's for a record,
  * whether or not GBIF has any.
  */
-export function rangeMetricPoints({
+export function buildRangeMetricPoints({
   includedOccurrences,
   georeferences,
   showGbif,
@@ -253,3 +253,6 @@ export function rangeMetricPoints({
   }
   return { points, ownCount, fromPointFile: drawPointFile && pointFile ? pointFile.points.length : 0 };
 }
+
+/** The points EOO and AOO are measured over, and how many of them are whose. */
+export type RangeMetricPoints = ReturnType<typeof buildRangeMetricPoints>;

@@ -12,9 +12,9 @@ import {
   parseIucnPointFile,
   pointSummary,
   splitDelimited,
-  exportablePoints,
+  buildExportablePoints,
   indexByCatalogNumber,
-  matchPointToRecord,
+  matchPoint,
   type IucnPoint,
 } from "../iucn-point-file";
 import type { OccurrenceFeature } from "../occurrence-types";
@@ -508,7 +508,7 @@ describe("buildIucnPointFileCsv", () => {
   });
 });
 
-describe("matchPointToRecord", () => {
+describe("matchPoint", () => {
   const occurrence = (gbifID: number, catalogNumber: string | undefined, at: [number, number] | null = [30, -2]) => ({
     properties: { gbifID, catalogNumber },
     geometry: at ? { coordinates: at } : null,
@@ -525,20 +525,24 @@ describe("matchPointToRecord", () => {
   });
 
   it("matches on the GBIF id first, then on the catalogue number", () => {
-    expect(matchPointToRecord(point(2, "K000123"), byId, byCatalog)).toEqual({ gbifID: 2, lat: -2, lon: 30, via: "gbif-id" });
-    expect(matchPointToRecord(point(999, "k-000123"), byId, byCatalog)).toEqual({ gbifID: 1, lat: -2, lon: 30, via: "catalog-no" });
-    expect(matchPointToRecord(point(3), byId, byCatalog)).toEqual({ gbifID: 3, lat: null, lon: null, via: "gbif-id" });
-    expect(matchPointToRecord(point(null, "nothing"), byId, byCatalog)).toBeNull();
+    expect(matchPoint(point(2, "K000123"), byId, byCatalog)).toEqual({ gbifID: 2, lat: -2, lon: 30, via: "gbif-id" });
+    expect(matchPoint(point(999, "k-000123"), byId, byCatalog)).toEqual({ gbifID: 1, lat: -2, lon: 30, via: "catalog-no" });
+    expect(matchPoint(point(3), byId, byCatalog)).toEqual({ gbifID: 3, lat: null, lon: null, via: "gbif-id" });
+    expect(matchPoint(point(null, "nothing"), byId, byCatalog)).toBeNull();
   });
 });
 
-describe("exportablePoints", () => {
+describe("buildExportablePoints", () => {
   const record = (gbifID: number, at: [number, number] | null, properties = {}) =>
     ({ type: "Feature", properties: { gbifID, ...properties }, geometry: at ? { type: "Point", coordinates: at } : null }) as OccurrenceFeature;
 
   it("writes the assessor's position and date over GBIF's, and skips the unplaced", () => {
-    const rows = exportablePoints(
-      [record(1, [30, -2], { species: "Aus bus", year: 1999, eventDate: "1999-04-05" }), record(2, null, { year: 1950 }), record(3, null)],
+    const rows = buildExportablePoints(
+      [
+        record(1, [30, -2], { species: "Aus bus", year: 1999, eventDate: "1999-04-05", basisOfRecord: "PRESERVED_SPECIMEN", catalogNumber: "K1", recordedBy: "J. Smith", recordNumber: "412" }),
+        record(2, null, { year: 1950 }),
+        record(3, null),
+      ],
       { 2: { decimalLongitude: 31, decimalLatitude: -3 } },
       { 2: { eventDate: "1949-12-30" } }
     );
@@ -546,5 +550,6 @@ describe("exportablePoints", () => {
       [1, -2, 30, 1999, "1999-04-05", false],
       [2, -3, 31, null, "1949-12-30", true],
     ]);
+    expect(rows[0]).toMatchObject({ species: "Aus bus", basisOfRecord: "PRESERVED_SPECIMEN", catalogNumber: "K1", recordedBy: "J. Smith", recordNumber: "412" });
   });
 });

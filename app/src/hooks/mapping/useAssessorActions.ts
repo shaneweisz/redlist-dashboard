@@ -16,7 +16,7 @@ import {
 import { duplicatesByPrimary as groupDuplicates, keepRecord as keepRecordIn } from "@/lib/mapping/duplicates";
 import {
   buildIucnPointFileCsv,
-  exportablePoints as buildExportablePoints,
+  buildExportablePoints,
   type PointFileImport,
 } from "@/lib/mapping/iucn-point-file";
 import type { AssessorEdits, useAssessorEdits } from "./useAssessorEdits";

@@ -44,22 +44,26 @@ export function groupByPosition(
 /**
  * What this dashboard has to say about a record, as one line of hover text
  * for the flag in the corner of its panel.
+ *
+ * A mark rather than rows of prose: that a record is questioned is worth
+ * seeing at a glance, and six cleaning tests spelled out cost more of the
+ * panel than the record's own fields.
  */
-export function recordMarks(
+export function buildRecordMarks(
   feature: OccurrenceFeature,
   effectiveNativeCountries: string[] | undefined,
   nativeRangeSourceLabel: string
 ): string | null {
-    const p = feature.properties;
-    const marks = (p.qualityFlags ?? []).map((f) => QUALITY_FLAG_LABELS[f as QualityFlag] || f);
-    if (isOutsideNativeRange(p.countryCode, effectiveNativeCountries)) {
-      // Named for the source, as in the table: POWO and the Red List can
-      // disagree about where a species is native.
-      marks.push(
-        `Outside ${nativeRangeSourceLabel} native range${p.country ? ` (recorded in ${p.country})` : ""}`
-      );
-    }
-    return marks.length ? marks.join(" · ") : null;
+  const p = feature.properties;
+  const marks = (p.qualityFlags ?? []).map((f) => QUALITY_FLAG_LABELS[f as QualityFlag] || f);
+  if (isOutsideNativeRange(p.countryCode, effectiveNativeCountries)) {
+    // Named for the source, as in the table: POWO and the Red List can
+    // disagree about where a species is native.
+    marks.push(
+      `Outside ${nativeRangeSourceLabel} native range${p.country ? ` (recorded in ${p.country})` : ""}`
+    );
+  }
+  return marks.length ? marks.join(" · ") : null;
 }
 
 /** What a record's fields are read against. */
@@ -77,8 +81,12 @@ export interface RecordFieldsContext {
 /**
  * A record's fields as label/value pairs, in the order an assessor reads
  * them: what it is, where and when, who says so, then the caveats.
+ *
+ * What GBIF publishes, and nothing else: the cleaning flags and the
+ * native-range check are marks on the map beside the point they concern,
+ * where they can be seen without opening anything.
  */
-export function recordFields(
+export function buildRecordFields(
   feature: OccurrenceFeature,
   { scientificName, assessorDates, assessorNotes, institutionNames, pointFileByGbifId }: RecordFieldsContext,
   mine?: Georeference,

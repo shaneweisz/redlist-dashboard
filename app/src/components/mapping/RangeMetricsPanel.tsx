@@ -10,7 +10,7 @@ import {
   formatAreaKm2,
   type AooResult,
   type EooResult,
-  type rangeMetricPoints as buildRangeMetricPoints,
+  type RangeMetricPoints,
 } from "@/lib/mapping/range-metrics";
 
 /**
@@ -45,7 +45,7 @@ export default function RangeMetricsPanel({
   setShowRangeMetrics: Dispatch<SetStateAction<boolean>>;
   setToolsOpen: Dispatch<SetStateAction<boolean>>;
   rangeMetrics: { eoo: EooResult; aoo: AooResult; ownCount: number } | null;
-  rangeMetricPoints: ReturnType<typeof buildRangeMetricPoints>;
+  rangeMetricPoints: RangeMetricPoints;
   aooCellKm: number;
   setAooCellKm: Dispatch<SetStateAction<number>>;
   aooCellOpen: boolean;

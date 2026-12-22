@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Feature } from "geojson";
-import { assessmentMarkers, rangeCoverage, sliderDateBounds, splitAtDate } from "../assessment-split";
+import { buildAssessmentMarkers, rangeCoverage, sliderDateBounds, splitAtDate } from "../assessment-split";
 import type { OccurrenceFeature } from "../occurrence-types";
 
 const record = (gbifID: number, properties: Partial<OccurrenceFeature["properties"]> = {}, at: [number, number] | null = [0.5, 0.5]): OccurrenceFeature => ({
@@ -9,10 +9,10 @@ const record = (gbifID: number, properties: Partial<OccurrenceFeature["propertie
   geometry: at ? { type: "Point", coordinates: at } : null,
 });
 
-describe("assessmentMarkers", () => {
+describe("buildAssessmentMarkers", () => {
   it("marks the current assessment and the past ones, oldest first, once per date", () => {
     expect(
-      assessmentMarkers({
+      buildAssessmentMarkers({
         assessmentDate: "2020-05-06T00:00:00Z",
         assessmentYear: 2020,
         category: "LR/cd",
@@ -29,8 +29,8 @@ describe("assessmentMarkers", () => {
   });
 
   it("falls back to the year, and is empty with neither", () => {
-    expect(assessmentMarkers({ assessmentYear: 2011 })).toEqual([{ date: "2011-01-01", category: null, criteria: null, isCurrent: true }]);
-    expect(assessmentMarkers({})).toEqual([]);
+    expect(buildAssessmentMarkers({ assessmentYear: 2011 })).toEqual([{ date: "2011-01-01", category: null, criteria: null, isCurrent: true }]);
+    expect(buildAssessmentMarkers({})).toEqual([]);
   });
 });
 
@@ -55,8 +55,14 @@ describe("splitAtDate", () => {
     expect(ids(postAssessmentOccs)).toEqual([3, 4]);
   });
 
+  it("puts a year-only record of the split's own year before it", () => {
+    const { preAssessmentOccs, postAssessmentOccs } = splitAtDate([record(1, { year: 2015 }), record(2, { eventDate: "2015" })], "2015-06-01");
+    expect([ids(preAssessmentOccs), ids(postAssessmentOccs)]).toEqual([[1, 2], []]);
+  });
+
   it("is two empty lists with no date to split at", () => {
     expect(splitAtDate(occurrences, "")).toEqual({ preAssessmentOccs: [], postAssessmentOccs: [] });
+    expect(splitAtDate(occurrences, null)).toEqual({ preAssessmentOccs: [], postAssessmentOccs: [] });
   });
 });
 
@@ -65,6 +71,15 @@ describe("rangeCoverage", () => {
   const inside = record(1);
   const outside = record(2, {}, [5, 5]);
   const unplaced = record(3, {}, null);
+
+  it("counts a record inside any part of a multipolygon", () => {
+    const two: Feature = {
+      type: "Feature",
+      properties: {},
+      geometry: { type: "MultiPolygon", coordinates: [[[[0, 0], [1, 0], [1, 1], [0, 1], [0, 0]]], [[[4, 4], [6, 4], [6, 6], [4, 6], [4, 4]]]] },
+    };
+    expect(rangeCoverage([two], [inside, outside, record(4, {}, [9, 9])], "", [], [])?.total).toEqual({ inRange: 2, outRange: 1, total: 3 });
+  });
 
   it("is null without polygons", () => {
     expect(rangeCoverage(null, [inside], "", [], [])).toBeNull();
