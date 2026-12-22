@@ -1,13 +1,13 @@
+import LegendRow from "./LegendRow";
 "use client";
 
 import { dateToColor } from "@/lib/mapping/occurrence-style";
 import { BASIS_OF_RECORD } from "@/lib/mapping/record-filter";
-import { groupNote, OTHER_SHAPE, contextNote } from "@/lib/mapping/occurrence-taxa-groups";
 import { POINT_FILE_COLOR } from "@/lib/mapping/iucn-point-file";
-import { nearbyLayerKey } from "@/hooks/mapping/useNearbySearches";
 import { ALL_RECORDS_COLOR } from "../AllRecordsLayer";
 import { type PinnedPlace } from "@/lib/mapping/geocode";
-import { contextLabel, ShapeGlyph } from "./shapes";
+import LegendNearbySpecies from "./LegendNearbySpecies";
+import LegendTaxonGroups from "./LegendTaxonGroups";
 import type { NearbySearchesState } from "@/hooks/mapping/useNearbySearches";
 import type { NearbyOnMapState } from "@/hooks/mapping/useNearbyOnMap";
 import type { OccurrenceDataState } from "@/hooks/mapping/useOccurrenceData";
@@ -77,19 +77,10 @@ export default function MapLegend({
     visibleGeoreferences,
     mappedPositionedCount,
     struckOutCount,
-    showTaxonGroups,
-    taxonGroupList,
-    drawnByGroup,
-    otherTaxonGroups,
-    hasContext,
-    restOfName,
-    contextShown,
-    contextGroupList,
   } = drawn;
   const { isFullSample, allRecordsTiles, tileDates } = loaded;
   const { minDateNum, minDateLabel, maxDateNum, maxDateLabel } = recordStyle;
   const { checkedTypes } = recordFilters;
-  const { nearbyLegendOpen, setNearbyLegendOpen } = nearbyOnMap;
   const {
     showMyGeoreferences,
     setShowMyGeoreferences,
@@ -105,26 +96,10 @@ export default function MapLegend({
     setAllRecordsFailed,
     setShowAllRecords,
     allRecordsFailed,
-    hiddenTaxonGroups,
-    toggleTaxonGroups,
-    showContext,
-    setShowContext,
-    hiddenContextGroups,
-    setHiddenContextGroups,
     showExcludedOnMap,
     setShowExcludedOnMap,
   } = toggles;
   const { pointFile } = pointFileState;
-  const { taxonTotals, countedTaxa, contextOccurrences, contextTotal, recordSetTotals } = data;
-  const {
-    nearbyActive,
-    nearbyHidden,
-    setNearbyHidden,
-    nearbyColors,
-    nearbyPoints,
-    nearbyFailed,
-    toggleNearbyPicked,
-  } = nearby;
   return (
     // Wide enough for the GBIF row to carry its name, its colour ramp and its
     // count on one line, which is what that row is: one layer, described.
@@ -192,68 +167,42 @@ export default function MapLegend({
           against, and they carry the most explanation, so they anchor the
           bottom rather than pushing everything else down. */}
       {fullscreen && visibleGeoreferences.length > 0 && (
-        <label className="flex items-center gap-1.5 px-2 py-0.5 hover:bg-zinc-50 dark:hover:bg-zinc-700 cursor-pointer text-[11px]">
-          <input
-            type="checkbox"
-            checked={showMyGeoreferences}
-            onChange={() => setShowMyGeoreferences((v) => !v)}
-            className="w-3 h-3 rounded accent-violet-600 shrink-0"
-          />
-          {/* The colour the markers are actually drawn in, so the row is a key
-              rather than a label. */}
-          <span
-            className="w-2.5 h-2.5 rounded-full shrink-0 border-[1.5px] border-white shadow-sm"
-            style={{ background: "#7c3aed" }}
-          />
-          <span className="flex-1 min-w-0 text-zinc-700 dark:text-zinc-200 truncate">
-            Your georeferences
-          </span>
-          <span className="tabular-nums text-[10px] text-zinc-400">
-            {visibleGeoreferences.length.toLocaleString()}
-          </span>
-        </label>
+        <LegendRow
+          checked={showMyGeoreferences}
+          onToggle={() => setShowMyGeoreferences((v) => !v)}
+          accent="accent-violet-600"
+          // The colour the markers are actually drawn in.
+          mark={<span className="w-2.5 h-2.5 rounded-full shrink-0 border-[1.5px] border-white shadow-sm" style={{ background: "#7c3aed" }} />}
+          name="Your georeferences"
+          count={visibleGeoreferences.length}
+        />
       )}
       {pinnedPlaces.length > 0 && (
-        <label className="flex items-center gap-1.5 px-2 py-0.5 hover:bg-zinc-50 dark:hover:bg-zinc-700 cursor-pointer text-[11px]">
-          <input
-            type="checkbox"
-            checked={showPins}
-            onChange={() => setShowPins((v) => !v)}
-            className="w-3 h-3 rounded accent-zinc-700 shrink-0"
-          />
-          {/* The glyph they're drawn as, so the row names what's on the map. */}
-          <svg className="w-3 h-3 shrink-0 text-zinc-900 dark:text-zinc-200" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5A2.5 2.5 0 1 1 12 6a2.5 2.5 0 0 1 0 5.5z" />
-          </svg>
-          <span className="flex-1 min-w-0 text-zinc-700 dark:text-zinc-200 truncate">
-            Pinned localities
-          </span>
-          <span className="tabular-nums text-[10px] text-zinc-400">
-            {pinnedPlaces.length.toLocaleString()}
-          </span>
-        </label>
+        <LegendRow
+          checked={showPins}
+          onToggle={() => setShowPins((v) => !v)}
+          accent="accent-zinc-700"
+          // The glyph they're drawn as.
+          mark={
+            <svg className="w-3 h-3 shrink-0 text-zinc-900 dark:text-zinc-200" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5A2.5 2.5 0 1 1 12 6a2.5 2.5 0 0 1 0 5.5z" />
+            </svg>
+          }
+          name="Pinned localities"
+          count={pinnedPlaces.length}
+        />
       )}
       {fullscreen && pointFile && (
-        <label className="flex items-center gap-1.5 px-2 py-0.5 hover:bg-zinc-50 dark:hover:bg-zinc-700 cursor-pointer text-[11px]">
-          <input
-            type="checkbox"
-            checked={showPointFile}
-            onChange={() => setShowPointFile((v) => !v)}
-            className="w-3 h-3 rounded accent-blue-600 shrink-0"
-          />
-          {/* The shape they're drawn in, so the legend names what's on the
-              map rather than what colour it is. */}
-          <span className="w-2 h-2 rotate-45 shrink-0" style={{ background: POINT_FILE_COLOR }} />
-          <span
-            title={pointFile.fileName}
-            className="flex-1 min-w-0 text-zinc-700 dark:text-zinc-200 truncate"
-          >
-            Imported records
-          </span>
-          <span className="tabular-nums text-[10px] text-zinc-400">
-            {pointFile.points.length.toLocaleString()}
-          </span>
-        </label>
+        <LegendRow
+          checked={showPointFile}
+          onToggle={() => setShowPointFile((v) => !v)}
+          accent="accent-blue-600"
+          // The shape they're drawn in.
+          mark={<span className="w-2 h-2 rotate-45 shrink-0" style={{ background: POINT_FILE_COLOR }} />}
+          name="Imported records"
+          nameTitle={pointFile.fileName}
+          count={pointFile.points.length}
+        />
       )}
       <label className="flex items-center gap-1.5 px-2 py-0.5 hover:bg-zinc-50 dark:hover:bg-zinc-700 cursor-pointer text-[11px]">
         <input
@@ -351,154 +300,31 @@ export default function MapLegend({
           </span>
         </label>
       )}
-      {/* The names the records are filed under, where there is more than one:
-          a shape each, what it is and why it counts, and a switch. The count is
-          what the map draws; "of N" is GBIF's own total for a claimed taxon,
-          because a sample of the whole says little about a small part of it. */}
-      {showGbif && showTaxonGroups && (
-        <div className="pl-6 pr-2 pb-0.5">
-          <div className="pb-0.5 flex items-baseline justify-between gap-2">
-            <span className="text-[9px] uppercase tracking-wide text-zinc-400">Filed in CoL under</span>
-            {onExplainCount && (
-              <button type="button" onClick={onExplainCount}
-                className="text-[10px] text-zinc-500 underline decoration-dotted underline-offset-2 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200">
-                How the count is made
-              </button>
-            )}
-          </div>
-          {taxonGroupList.filter((g) => !g.other).map((g) => {
-            const total = g.taxonKey != null ? taxonTotals[g.taxonKey] : undefined;
-            return (
-              <label
-                key={g.key}
-                title={`${g.name}: ${groupNote(g)}`}
-                className="flex items-start gap-1.5 py-0.5 hover:bg-zinc-50 dark:hover:bg-zinc-700 cursor-pointer text-[11px] rounded"
-              >
-                <input
-                  type="checkbox"
-                  checked={!hiddenTaxonGroups.has(g.key)}
-                  onChange={() => toggleTaxonGroups([g])}
-                  className="w-3 h-3 rounded accent-blue-500 shrink-0 mt-0.5"
-                />
-                <ShapeGlyph shape={g.shape} fill="#4ade80" stroke="#16a34a" className="mt-px" />
-                <span className="min-w-0 flex-1 text-zinc-700 dark:text-zinc-200">
-                  <span className="italic">{g.name}</span>
-                  <span className="text-zinc-400">
-                    {" "}
-                    {g.speciesName ? (
-                      // The species it leads to in italics, like every name here.
-                      <>{groupNote(g).split(g.speciesName)[0]}<span className="italic">{g.speciesName}</span>{groupNote(g).split(g.speciesName).slice(1).join(g.speciesName)}</>
-                    ) : groupNote(g)}
-                  </span>
-                </span>
-                <span className="shrink-0 tabular-nums text-[10px] text-zinc-400">
-                  {(drawnByGroup.get(g.key) ?? 0).toLocaleString()}
-                  {total != null && total >= 0 && <> of {total.toLocaleString()}</>}
-                </span>
-              </label>
-            );
-          })}
-          {/* Past the fifth name, one row and one shape: more shapes than a
-              reader can hold send them back and forth to the legend. The
-              names are in the tooltip, and each record's panel says its own. */}
-          {otherTaxonGroups.length > 0 && (
-            <label
-              title={otherTaxonGroups.map((g) => `${g.name}: ${groupNote(g)}`).join("\n")}
-              className="flex items-start gap-1.5 py-0.5 hover:bg-zinc-50 dark:hover:bg-zinc-700 cursor-pointer text-[11px] rounded"
-            >
-              <input
-                type="checkbox"
-                checked={otherTaxonGroups.some((g) => !hiddenTaxonGroups.has(g.key))}
-                onChange={() => toggleTaxonGroups(otherTaxonGroups)}
-                className="w-3 h-3 rounded accent-blue-500 shrink-0 mt-0.5"
-              />
-              <ShapeGlyph shape={OTHER_SHAPE} fill="#4ade80" stroke="#16a34a" className="mt-px" />
-              <span className="min-w-0 flex-1 text-zinc-700 dark:text-zinc-200">
-                {otherTaxonGroups.length} other names
-                <span className="text-zinc-400"> (hover to list)</span>
-              </span>
-              <span className="shrink-0 tabular-nums text-[10px] text-zinc-400">
-                {otherTaxonGroups.reduce((n, g) => n + (drawnByGroup.get(g.key) ?? 0), 0).toLocaleString()}
-              </span>
-            </label>
-          )}
-          {hasContext && (
-            <>
-              <label
-                title="CoL species beside this one that its count doesn't take: the rest of the species its name is filed under, or species CoL split from it, which may need their own assessments. Drawn for context; never in the list or the point file."
-                className="flex items-start gap-1.5 py-0.5 hover:bg-zinc-50 dark:hover:bg-zinc-700 cursor-pointer text-[11px] rounded"
-              >
-                <input
-                  type="checkbox"
-                  checked={showContext}
-                  onChange={() => setShowContext((v) => !v)}
-                  className="w-3 h-3 rounded accent-zinc-500 shrink-0 mt-0.5"
-                />
-                <ShapeGlyph shape="circle" fill="none" stroke="#52525b" className="mt-px" />
-                <span className="min-w-0 flex-1 text-zinc-500 dark:text-zinc-400">
-                  {contextLabel(countedTaxa?.context ?? [], restOfName)}
-                </span>
-                <span className="shrink-0 tabular-nums text-[10px] text-zinc-400">
-                  {showContext ? (contextOccurrences ? <>{contextShown.length.toLocaleString()}{contextTotal != null && <> of {Math.max(0, contextTotal - ((countedTaxa?.context ?? []).some((c) => c.why === "rest") ? recordSetTotals?.mapped ?? 0 : 0)).toLocaleString()}</>}</> : (
-                    <svg className="w-3 h-3 animate-spin text-zinc-400" fill="none" viewBox="0 0 24 24" aria-label="Loading">
-                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
-                    </svg>
-                  )) : ""}
-                </span>
-              </label>
-              {/* Once loaded, a row per species, with its hollow shape. */}
-              {showContext && contextGroupList.length > 0 && contextGroupList.map((g) => (
-                <label
-                  key={g.key}
-                  title={`${g.name}: ${contextNote(g.why, scientificName)}`}
-                  className="flex items-start gap-1.5 py-0.5 pl-4 hover:bg-zinc-50 dark:hover:bg-zinc-700 cursor-pointer text-[11px] rounded"
-                >
-                  <input
-                    type="checkbox"
-                    checked={!hiddenContextGroups.has(g.key)}
-                    onChange={() =>
-                      setHiddenContextGroups((prev) => {
-                        const next = new Set(prev);
-                        if (next.has(g.key)) next.delete(g.key);
-                        else next.add(g.key);
-                        return next;
-                      })
-                    }
-                    className="w-3 h-3 rounded accent-zinc-500 shrink-0 mt-0.5"
-                  />
-                  <ShapeGlyph shape={g.shape} fill="none" stroke="#52525b" className="mt-px" />
-                  <span className="min-w-0 flex-1 text-zinc-500 dark:text-zinc-400">
-                    <span className="italic">{g.name}</span>
-                    {g.why === "split" ? " split from it in CoL" : g.why === "rest" ? ", the rest of the species" : ""}
-                  </span>
-                  <span className="shrink-0 tabular-nums text-[10px] text-zinc-400">{g.loaded.toLocaleString()}</span>
-                </label>
-              ))}
-            </>
-          )}
-        </div>
-      )}
+      <LegendTaxonGroups
+        scientificName={scientificName}
+        onExplainCount={onExplainCount}
+        drawn={drawn}
+        toggles={toggles}
+        data={data}
+      />
         {/* Struck-out records get their own row rather than being folded into
           the one above: the count that matters is what's still counted, and
           the greyed points need a key of their own to be read as deliberate. */}
       {showGbif && struckOutCount > 0 && (
-        <label className="flex items-center gap-1.5 px-2 py-0.5 hover:bg-zinc-50 dark:hover:bg-zinc-700 cursor-pointer text-[11px]">
-          <input
-            type="checkbox"
-            checked={showExcludedOnMap}
-            onChange={() => setShowExcludedOnMap((v) => !v)}
-            className="w-3 h-3 rounded accent-zinc-400 shrink-0"
-          />
-          <span
-            className="w-2.5 h-2.5 rounded-full shrink-0 border-[1.5px]"
-            style={{ background: "transparent", borderColor: "#6b7280", opacity: 0.85 }}
-          />
-          <span className="flex-1 min-w-0 text-zinc-500 dark:text-zinc-400 truncate">Excluded GBIF records</span>
-          <span className="tabular-nums text-[10px] text-zinc-400">
-            {struckOutCount.toLocaleString()}
-          </span>
-        </label>
+        <LegendRow
+          checked={showExcludedOnMap}
+          onToggle={() => setShowExcludedOnMap((v) => !v)}
+          accent="accent-zinc-400"
+          mark={
+            <span
+              className="w-2.5 h-2.5 rounded-full shrink-0 border-[1.5px]"
+              style={{ background: "transparent", borderColor: "#6b7280", opacity: 0.85 }}
+            />
+          }
+          name="Excluded GBIF records"
+          muted
+          count={struckOutCount}
+        />
       )}
       {/* What the GBIF points' colours mean, under the row that draws them —
           for every species, assessed or not.
@@ -523,82 +349,10 @@ export default function MapLegend({
           </div>
         </div>
       )}
-      {/* The neighbours currently drawn — last, under GBIF's own points.
-          Sitting above them it read as a heading over the whole legend, so
-          "Records / Recorded nearby / <a species> / GBIF points" left it
-          genuinely unclear which rows the heading spoke for. These are the
-          outermost layer here — not this species, not this map's own data — so
-          the bottom is where they belong. */}
-      {nearbyActive && nearbyActive.picked.length > 0 && (
-        <div className="px-2 pt-1 pb-0.5 border-t border-zinc-100 dark:border-zinc-700">
-          {/* Rolled up when the list gets long: opening six neighbours puts six
-              rows in a legend that also has to show the map's own layers. */}
-          <button
-            onClick={() => setNearbyLegendOpen((v) => !v)}
-            className="flex w-full items-center gap-1 pb-0.5 text-[9px] uppercase tracking-wide text-zinc-400 hover:text-zinc-600 dark:text-zinc-500 dark:hover:text-zinc-300"
-          >
-            <svg
-              className={`w-2.5 h-2.5 shrink-0 transition-transform ${nearbyLegendOpen ? "rotate-90" : ""}`}
-              fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}
-            >
-              <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
-            </svg>
-            Other species nearby
-            <span className="ml-auto tabular-nums">{nearbyActive.picked.length}</span>
-          </button>
-          {nearbyLegendOpen && nearbyActive.picked.map((p) => {
-            const layer = nearbyLayerKey(nearbyActive, p.key);
-            return (
-            <label
-              key={p.key}
-              className="flex items-start gap-1.5 px-0 py-0.5 hover:bg-zinc-50 dark:hover:bg-zinc-700 cursor-pointer text-[11px] rounded"
-            >
-              <input
-                type="checkbox"
-                checked={!nearbyHidden.has(layer)}
-                onChange={() =>
-                  setNearbyHidden((prev) => {
-                    const next = new Set(prev);
-                    if (next.has(layer)) next.delete(layer);
-                    else next.add(layer);
-                    return next;
-                  })
-                }
-                className="w-3 h-3 rounded shrink-0 mt-0.5"
-                style={{ accentColor: nearbyColors[p.key] }}
-              />
-              <span
-                className="shrink-0 w-2 h-2 rounded-full border border-white mt-1"
-                style={{ backgroundColor: nearbyColors[p.key] }}
-              />
-              <span className="min-w-0 flex-1 text-zinc-700 dark:text-zinc-200">
-                <span className="italic">{p.name}</span>
-                {p.commonName && <span className="text-zinc-400"> ({p.commonName})</span>}
-              </span>
-              <span className="shrink-0 tabular-nums text-zinc-400">
-                {nearbyPoints[layer] ? nearbyPoints[layer].points.length : nearbyFailed.has(layer) ? "not loaded" : "…"}
-              </span>
-              {/* The checkbox hides a layer; this takes it off the map for
-                  good. Two different things, and a legend that only offered the
-                  first left the list growing with every species opened. */}
-              <button
-                onClick={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  toggleNearbyPicked(nearbyActive.id, p);
-                }}
-                title={`Remove ${p.name} from the map`}
-                className="shrink-0 text-zinc-300 hover:text-red-600 dark:text-zinc-600 dark:hover:text-red-400"
-              >
-                <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 7h12M9 7V5h6v2m-7 0v12h8V7" />
-                </svg>
-              </button>
-            </label>
-            );
-          })}
-        </div>
-      )}
+      <LegendNearbySpecies
+        nearby={nearby}
+        nearbyOnMap={nearbyOnMap}
+      />
       </div>
       )}
     </div>
