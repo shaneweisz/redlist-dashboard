@@ -55,7 +55,7 @@ An assessed species the rules link to no CoL species carries `count_note = 'unli
 | `/api/species/[key]/breakdown` | GBIF | the map's record-type breakdown and iNat count |
 | `/api/species/[key]/inat-photos` | GBIF (iNat dataset) | the map's photo strip |
 | `/api/country/stats` | GBIF | the world map's GBIF layer |
-| `/api/nearby-species`, `/points` | GBIF, then parquet (assessed, ne) | the nearby-species panel and map |
+| `/api/nearby-species`, `/points` | GBIF, then parquet (assessed, ne) | the species map's nearby-species panel, the checklists, and (`keys=1`: species keys alone, parquet read only to credit records) the dashboard's Place filter |
 | `/api/inat/thumbnail` | iNaturalist | table thumbnails; the no-GBIF-match note's observation count |
 | `/api/inat/research-grade-count` | iNaturalist | the no-GBIF-match note's research-grade count |
 | `/api/redlist/assessment/[id]` | IUCN Red List API v4 | the Red List tab, nearby panel |

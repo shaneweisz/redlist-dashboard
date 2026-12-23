@@ -13,10 +13,12 @@ const GROUPS: { id: GroupId; label: string; short?: string; title: string }[] = 
   { id: "country", label: "Country", title: "Species by country or ocean area" },
   { id: "realm", label: "Realm", title: "Species by realm: on land, in freshwater, in the sea" },
   { id: "ssc", label: "Specialist Group", short: "SSC Group", title: "Species by IUCN SSC Specialist Group" },
+  { id: "place", label: "Place", title: "Species GBIF has records of in a place: around a point, or in a protected area" },
 ];
 
 /**
- * The summary's layouts: the same species, grouped four ways. A switch
+ * The summary's layouts: the same species, grouped five ways (Place is a map
+ * to pick a place on, not a table: docs/specs/place.md, R11). A switch
  * above the table it changes rather than tabs in the site's bar, since it
  * changes only the table (the bar is for the site; the pages of their own
  * are linked from the footer, see MoreTools).

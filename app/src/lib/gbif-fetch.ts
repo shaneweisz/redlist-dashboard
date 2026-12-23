@@ -33,3 +33,11 @@ const TIMEOUT_MS = 25_000;
 export function gbifJson(url: string): Promise<unknown> {
   return externalJson("GBIF", url, { retries: MAX_RETRIES, backoffMs: BACKOFF_MS, timeoutMs: TIMEOUT_MS });
 }
+
+/**
+ * One of many GBIF requests made for one answer (a large place's list, in
+ * parts): tried twice, not four times, and ended with the answer's own time.
+ */
+export function gbifJsonOnce(url: string, signal: AbortSignal): Promise<unknown> {
+  return externalJson("GBIF", url, { retries: 1, backoffMs: BACKOFF_MS, timeoutMs: 15_000, signal });
+}

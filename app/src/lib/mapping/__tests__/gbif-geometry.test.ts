@@ -248,7 +248,7 @@ describe("live GBIF", () => {
       imageDisplay: "1400,520,96",
       layers: "all",
       returnGeometry: "true",
-      // The same fixed offset NearbyMapView asks for, so this exercises the
+      // The same fixed offset parksAt asks for, so this exercises the
       // boundaries the app actually prepares rather than pixel-derived ones.
       maxAllowableOffset: "0.0002",
       f: "json",

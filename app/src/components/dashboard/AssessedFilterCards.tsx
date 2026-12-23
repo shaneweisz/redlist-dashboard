@@ -14,6 +14,7 @@ import { HabitatCard } from "@/components/dashboard/HabitatCard";
 import { ThreatsCard } from "@/components/dashboard/ThreatsCard";
 import { GbifMatchCard } from "@/components/dashboard/GbifMatchCard";
 import { AssessmentTextCard } from "@/components/dashboard/AssessmentTextCard";
+import { PlaceCard } from "@/components/dashboard/PlaceCard";
 import { LiteratureCard } from "@/components/dashboard/LiteratureCard";
 
 /** The further filter cards of assessed species, below the first rows:
@@ -22,7 +23,7 @@ import { LiteratureCard } from "@/components/dashboard/LiteratureCard";
  *  literature, and the assessment text. */
 export function AssessedFilterCards({ rows = false }: { rows?: boolean } = {}) {
   const {
-    textPending,
+    answerPending,
     chartsLoading,
     assessmentCountData, barHover, growthFormCounts, handleAssessmentCountClick,
     handleReassessedClick, hoverEnter, hoverLeave, isNewAssessments, isReassessedSelected,
@@ -38,7 +39,7 @@ export function AssessedFilterCards({ rows = false }: { rows?: boolean } = {}) {
         {(() => {
           // A group with no growth forms (any animal) has no card to wait for:
           // only the first load, before that is known, holds its place.
-          if (chartsLoading && (!textPending || growthFormCounts.length > 0)) {
+          if (chartsLoading && (!answerPending || growthFormCounts.length > 0)) {
             return (
               <div className="flex items-center gap-2 bg-zinc-50 dark:bg-zinc-800/50 border border-zinc-200 dark:border-zinc-700 rounded-lg px-3 py-2">
                 <span className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 shrink-0 w-20">Growth</span>
@@ -155,8 +156,12 @@ export function AssessedFilterCards({ rows = false }: { rows?: boolean } = {}) {
         {/* What the assessors wrote: a threat with no code, a habitat named
             the way a field biologist names it, a place. A row of its own,
             above the criteria: one of the most asked-of filters, so not left
-            under the rest. */}
-        <AssessmentTextCard />
+            under the rest. Beside it, where they are: the species recorded
+            in a place (docs/specs/place.md). */}
+        <div className={`grid grid-cols-1 ${rows ? COMPACT_ROW[2] : ""} gap-2`}>
+          <AssessmentTextCard />
+          <PlaceCard />
+        </div>
 
         {/* Assessment Criteria alongside Number of Assessments. */}
         <div className={`grid grid-cols-1 ${rows ? COMPACT_ROW[2] : ""} gap-2`}>

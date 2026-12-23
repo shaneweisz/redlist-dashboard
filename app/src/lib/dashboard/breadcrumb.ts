@@ -23,7 +23,11 @@ export type Crumb =
   /** The Realm view's table, above a realm. */
   | { kind: "realms" }
   /** The realms the taxon is looked at in (from the Realm view): in place of All species. */
-  | { kind: "realm"; realms: string[] };
+  | { kind: "realm"; realms: string[] }
+  /** The Place view's map, above a place picked on it. */
+  | { kind: "places" }
+  /** The place the taxon is looked at in (picked in the Place view): a circle or a protected area. */
+  | { kind: "here"; name: string };
 
 export function breadcrumbPath(
   taxa: Iterable<string>,
@@ -37,8 +41,13 @@ export function breadcrumbPath(
   /** The realms the taxon is looked at in (a taxon reached from the Realm
    *  view): the path then starts at the Realm view and the realm. */
   realms: Iterable<string> | null = null,
+  /** The name of the place the taxon is looked at in (picked in the Place
+   *  view): the path then starts at the Place view and the place. All species
+   *  stays as a level: every taxon recorded there. */
+  here: string | null = null,
 ): Crumb[] {
   const top = taxonPath(taxa, subgroups, ancestorsOf);
+  if (here) return [{ kind: "places" }, { kind: "here", name: here }, ...(top.length > 1 ? top.slice(1) : top)];
   const picked = realms ? [...realms] : [];
   if (picked.length > 0) return [{ kind: "realms" }, { kind: "realm", realms: picked }, ...top.slice(1)];
   const codes = place ? [...place] : [];

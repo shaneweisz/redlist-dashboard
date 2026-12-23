@@ -8,6 +8,9 @@ vi.mock("@/lib/data/species-duckdb", () => ({
   getUnassessedByGbifKeys: async (keys: string[]) =>
     keys.map((k) => ({ gbif_species_key: k, scientific_name: `Sp ${k}`, common_name: null, taxon_group: "Aves", class_name: null })),
 }));
+vi.mock("@/lib/data/place-summary", () => ({
+  placeSummary: async (keys: string[]) => ({ groups: { mammals: [keys.length, 0, 0] }, listed: keys.length }),
+}));
 vi.mock("@/lib/data/occurrence-taxa", () => ({
   ownersOfSpeciesKeys: async () => new Map(),
   creditToOwners: (byKey: Map<string, number>) => byKey,
@@ -102,4 +105,32 @@ describe("/api/nearby-species checklist paging", () => {
     expect(whole).toHaveProperty("threat_tags");
     expect(whole).toHaveProperty("assessment_id");
   });
+
+  const keysUrl = "http://localhost/api/nearby-species?lat=0&lng=0&radiusKm=10&keys=1";
+
+  it("answers keys=1 with keys and counts alone, most recorded first, in one request for a small place", async () => {
+    const asked = gbif({ 0: 3 });
+    const res = await GET(new NextRequest(keysUrl));
+    expect(await res.json()).toEqual({
+      truncated: false,
+      minRecords: null,
+      keys: [["K0", 10_000], ["K1", 9999], ["K2", 9998]],
+      summary: { groups: { mammals: [3, 0, 0] }, listed: 3 },
+    });
+    expect(res.headers.get("Cache-Control")).not.toBeNull();
+    // No count of the place's records is asked for: nothing shows it.
+    expect(asked).toEqual(["0"]);
+    expect(vi.mocked(fetch)).toHaveBeenCalledTimes(1);
+  });
+
+  it("marks a keys answer with a failed page as incomplete, and does not cache it", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    gbif({ 0: 1000, 1000: 1000, 2000: 300, 3000: 0 }, [2000]);
+    const res = await GET(new NextRequest(keysUrl));
+    const body = await res.json();
+    expect(body.keys).toHaveLength(2000);
+    expect(body).toMatchObject({ truncated: true, minRecords: null });
+    expect(res.headers.get("Cache-Control")).toBeNull();
+  }, 20_000);
 });

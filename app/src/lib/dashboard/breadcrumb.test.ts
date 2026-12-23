@@ -6,6 +6,13 @@ const tree: Record<string, string[]> = { genus: ["family", "order", "mammals", "
 const ancestorsOf = (id: string) => tree[id] ?? [];
 
 describe("breadcrumbPath", () => {
+  it("starts at the Place view and the place for a taxon looked at in a place picked there, All species included", () => {
+    expect(breadcrumbPath(["mammals"], [], ancestorsOf, null, null, "Kruger National Park"))
+      .toEqual([{ kind: "places" }, { kind: "here", name: "Kruger National Park" }, { kind: "taxon", id: "mammals" }]);
+    expect(breadcrumbPath(["all"], [], ancestorsOf, null, null, "Kruger National Park"))
+      .toEqual([{ kind: "places" }, { kind: "here", name: "Kruger National Park" }, { kind: "all" }]);
+  });
+
   it("goes up from a Specialist Group to the Specialist Groups table, not through its taxon", () => {
     expect(breadcrumbPath(["mammals"], ["ssc-bat"], ancestorsOf)).toEqual([{ kind: "specialistGroups" }, { kind: "group", id: "ssc-bat" }]);
   });

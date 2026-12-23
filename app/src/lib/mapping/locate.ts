@@ -59,22 +59,6 @@ export async function locate(env: {
   return { ok: false, reason: "unavailable" };
 }
 
-/**
- * Whether the browser has already been told yes for this site, so the map can
- * go there on load without putting a prompt in front of someone who hasn't
- * asked for one. `prompt`, `denied` and "can't tell" (older Safari, in-app
- * browsers) are all "don't".
- */
-export async function locationAlreadyGranted(): Promise<boolean> {
-  try {
-    if (typeof navigator === "undefined" || !navigator.permissions?.query) return false;
-    const status = await navigator.permissions.query({ name: "geolocation" as PermissionName });
-    return status.state === "granted";
-  } catch {
-    return false;
-  }
-}
-
 type Platform = "ios" | "android" | "desktop";
 
 export function platformOf(userAgent: string, maxTouchPoints = 0): Platform {

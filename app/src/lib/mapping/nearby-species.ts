@@ -30,6 +30,7 @@
  * trade and NEARBY_STALENESS_NOTE says so in the UI.
  */
 
+import type { PlaceSummary } from "@/lib/place-summary";
 import { COL_XR_CHECKLIST_KEY } from "@/lib/gbif";
 
 /**
@@ -521,6 +522,21 @@ export interface NearbyResult<S = NearbySpecies> {
   unmatched: number;
   /** The facet hit its limit, so the list is the commonest, not all of them. */
   truncated: boolean;
+}
+
+/**
+ * The route's answer to `keys=1`: the species recorded in a place as keys
+ * alone, for the dashboard's Place filter (docs/specs/place.md, R5).
+ */
+export interface NearbyKeysResult {
+  /** The list is not whole: the place has more species than GBIF lists (minRecords), or part of the answer is missing. */
+  truncated: boolean;
+  /** The place has more than 10,000 species: the 10,000th has this many records, so one with as many or fewer may be left out. */
+  minRecords: number | null;
+  /** Each species' key (a dashboard row's gbif_species_key) and its records here, most recorded first. */
+  keys: [string, number][];
+  /** What those species are by the dashboard's lists; null if that could not be counted. */
+  summary: PlaceSummary | null;
 }
 
 /**

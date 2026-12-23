@@ -1,6 +1,8 @@
 "use client";
 
 import { useAssessmentText } from "@/hooks/dashboard/useAssessmentText";
+import { usePlace } from "@/hooks/dashboard/usePlace";
+import { loadPlaceAwaiting, placeListAddress } from "@/lib/species-lists/place-awaiting";
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { matchesGbifRanges, type GbifRangeKey } from "@/lib/gbif-records";
 import { matchesMatchFilter } from "@/lib/gbif-match";
@@ -29,19 +31,33 @@ export function useDashboardSpecies(input: DashboardFiltersState) {
     searchFilter, selectedAssessmentYears, selectedAssessors,
     selectedContributors, selectedDescribedYears, selectedFacilitators,
     selectedInstitutions, selectedMatch, selectedReviewers, selectedRow, selectedSubgroups, selectedTaxa,
-    setSpeciesParam, setTabParam, speciesApiUrl, taxonRank,
-    urlSpecies, urlTab, assessmentTextQuery, textFuzzy, assessmentScope,
+    setSpeciesParam, setTabParam, speciesApiUrl, taxonRank, placeHere,
+    urlSpecies, urlTab, assessmentTextQuery, textFuzzy, assessmentScope, filters,
   } = input;
+  // The Place filter's species, the "place" axis of speciesFilter.
+  const { placeState, matchesPlace } = usePlace(filters.place);
+  /**
+   * In a place, the awaiting list is the place's own (docs/specs/place.md, R22):
+   * its species' rows asked for by key, kept under the answer they were asked
+   * for. Only where the reader is in the place: a place that is a filter on
+   * another view's taxon narrows that taxon's whole list, as any filter does.
+   */
+  const placeList = isNewAssessments && !assessmentScope && placeHere ? placeState : null;
+  const placeAnswer = placeList?.answer ?? null;
+  const listUrl = useCallback((taxonId: string, categoryParam: string) => {
+    const url = speciesApiUrl(taxonId, categoryParam);
+    return placeList ? placeListAddress(url, placeAnswer?.id ?? null) : url;
+  }, [speciesApiUrl, placeList, placeAnswer]);
   const error = useMemo(() => {
     if (selectedTaxa.size === 0) return null;
     const fetchSet = speciesSourceIds(selectedTaxa, selectedSubgroups, isNewAssessments);
     const categoryParam = isNewAssessments ? "&category=NE" : "";
     for (const t of fetchSet) {
-      const err = cache.errors[speciesApiUrl(t, categoryParam)];
+      const err = cache.errors[listUrl(t, categoryParam)];
       if (err) return err;
     }
     return null;
-  }, [selectedTaxa, selectedSubgroups, isNewAssessments, cache.errors, speciesApiUrl]);
+  }, [selectedTaxa, selectedSubgroups, isNewAssessments, cache.errors, listUrl]);
 
   // Determine which taxa need fetching, and request them from the shared cache
   useEffect(() => {
@@ -56,11 +72,14 @@ export function useDashboardSpecies(input: DashboardFiltersState) {
 
     // If "all" is already cached, no individual fetches needed — "all" data covers everything.
     // Not a tooLarge "all" (new-assessments): that has no rows, so each taxon is still fetched.
-    const allCached = cache.entries[speciesApiUrl("all", categoryParam)];
+    const allCached = cache.entries[listUrl("all", categoryParam)];
     if (allCached && !allCached.tooLarge && !selectedTaxa.has("all")) return;
 
+    // A place's awaiting list waits for the place's answer, which names its species.
+    if (placeList && !placeAnswer) return;
+    const keys = placeAnswer ? [...placeAnswer.records.keys()] : null;
     for (const taxonId of fetchSet) {
-      cache.request(speciesApiUrl(taxonId, categoryParam));
+      cache.request(listUrl(taxonId, categoryParam), keys ? (signal) => loadPlaceAwaiting(taxonId, keys, signal) : undefined);
     }
   // cache.entries (for the "all" fast-path check above) + cache.request
   // specifically, not the whole cache object: the linter conservatively wants
@@ -68,7 +87,7 @@ export function useDashboardSpecies(input: DashboardFiltersState) {
   // cache.request's identity only ever changes together with cache.entries (see
   // SpeciesCacheContext) — depending on the whole object would additionally
   // re-run this on every loadingUrls/errors-only update.
-  }, [selectedTaxa, selectedSubgroups, isNewAssessments, cache.entries, cache.request, speciesApiUrl]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [selectedTaxa, selectedSubgroups, isNewAssessments, cache.entries, cache.request, listUrl, placeList, placeAnswer]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // "Loading" means one of the currently-relevant URLs is still in flight —
   // deliberately not "is anything in the shared cache loading", which can include
@@ -77,8 +96,8 @@ export function useDashboardSpecies(input: DashboardFiltersState) {
     if (selectedTaxa.size === 0) return false;
     const fetchSet = speciesSourceIds(selectedTaxa, selectedSubgroups, isNewAssessments);
     const categoryParam = isNewAssessments ? "&category=NE" : "";
-    return fetchSet.some(t => cache.loadingUrls.has(speciesApiUrl(t, categoryParam)));
-  }, [selectedTaxa, selectedSubgroups, isNewAssessments, cache.loadingUrls, speciesApiUrl]);
+    return fetchSet.some(t => cache.loadingUrls.has(listUrl(t, categoryParam)));
+  }, [selectedTaxa, selectedSubgroups, isNewAssessments, cache.loadingUrls, listUrl]);
 
   // Merge species from all fetched taxa relevant to current selection
   const assessedSpecies = useMemo(() => {
@@ -86,18 +105,18 @@ export function useDashboardSpecies(input: DashboardFiltersState) {
     const categoryParam = isNewAssessments ? "&category=NE" : "";
     // If "all" is cached for this mode, use it directly (unless it's a tooLarge "all",
     // which has no rows and so covers nothing).
-    const allEntry = cache.entries[speciesApiUrl("all", categoryParam)];
+    const allEntry = cache.entries[listUrl("all", categoryParam)];
     if (allEntry && !allEntry.tooLarge) return allEntry.species;
     // In new-assessments mode a drill-down is fetched per sub-group, so merge those caches
     // when sub-groups are selected; otherwise merge the per-taxon caches.
     const sourceIds = speciesSourceIds(selectedTaxa, selectedSubgroups, isNewAssessments);
     let merged: RedListSpecies[] = [];
     for (const taxonId of sourceIds) {
-      const entry = cache.entries[speciesApiUrl(taxonId, categoryParam)];
+      const entry = cache.entries[listUrl(taxonId, categoryParam)];
       if (entry) merged = merged.concat(entry.species);
     }
     return sourceIds.length > 1 ? uniqueSpecies(merged) : merged;
-  }, [selectedTaxa, selectedSubgroups, cache.entries, isNewAssessments, speciesApiUrl]);
+  }, [selectedTaxa, selectedSubgroups, cache.entries, isNewAssessments, listUrl]);
 
   // assessedSpecies already contains NE species in new-assessments mode (the
   // main fetch above handles that); in Assessed mode it's assessed-only.
@@ -161,18 +180,18 @@ export function useDashboardSpecies(input: DashboardFiltersState) {
     return filtered.map((s) => inGbifMode(s, gbifRecordMode));
   }, [assessedSpecies, gbifRecordMode, selectedTaxa, selectedSubgroups, isNewAssessments, breakdownFilter]);
 
-  const resolvePhoto = useTaxonPhoto(taxaFilteredSpeciesBase, selectedRow, taxonRank);
+  const resolvePhoto = useTaxonPhoto(taxaFilteredSpeciesBase, selectedRow, taxonRank, !placeList);
   // Whether the current selection's species list has been fetched at all —
   // speciesLoading alone is also false in the render before the fetch starts,
   // which would otherwise read as "no species, show the icon".
   const speciesListFetched = useMemo(() => {
     if (selectedTaxa.size === 0) return false;
     const categoryParam = isNewAssessments ? "&category=NE" : "";
-    const allEntry = cache.entries[speciesApiUrl("all", categoryParam)];
+    const allEntry = cache.entries[listUrl("all", categoryParam)];
     if (allEntry && !allEntry.tooLarge) return true;
     const ids = speciesSourceIds(selectedTaxa, selectedSubgroups, isNewAssessments);
-    return ids.every((t) => cache.entries[speciesApiUrl(t, categoryParam)]);
-  }, [selectedTaxa, selectedSubgroups, isNewAssessments, cache.entries, speciesApiUrl]);
+    return ids.every((t) => cache.entries[listUrl(t, categoryParam)]);
+  }, [selectedTaxa, selectedSubgroups, isNewAssessments, cache.entries, listUrl]);
 
   // Outdated is left out of taxaFilteredSpeciesBase (above) so the
   // Range/Year chart (which shares this same "when was this species assessed"
@@ -264,11 +283,12 @@ export function useDashboardSpecies(input: DashboardFiltersState) {
   const { assessmentText, matchesText } = useAssessmentText(assessmentTextQuery, textFuzzy, assessmentScope);
   /**
    * Whether the charts and the list have what they need to draw: the species,
-   * and the answer to a text search. Each shows its spinner until both are in,
-   * rather than drawing the unfiltered group and then jumping to the matches.
+   * and the answers the server gives (a text search's matches, a place's
+   * species). Each shows its spinner until all are in, rather than drawing the
+   * unfiltered group and then jumping to the matches.
    */
-  const textPending = assessmentText.loading;
-  const chartsLoading = (speciesLoading && assessedSpecies.length === 0) || textPending;
+  const answerPending = assessmentText.loading || placeState.loading;
+  const chartsLoading = (speciesLoading && assessedSpecies.length === 0) || answerPending;
 
 
   // Lazy assessment-history cache, keyed by sis_taxon_id. The species list no
@@ -344,7 +364,7 @@ export function useDashboardSpecies(input: DashboardFiltersState) {
     }
     // Skip if species is already in bulk-loaded data
     const bulkTaxon = selectedTaxa.size === 1 ? [...selectedTaxa][0] : "all";
-    const bulkUrl = speciesApiUrl(bulkTaxon, isNewAssessments ? "&category=NE" : "");
+    const bulkUrl = listUrl(bulkTaxon, isNewAssessments ? "&category=NE" : "");
     const allSpecies = cache.entries[bulkUrl]?.species ?? [];
     if (allSpecies.some(s => s.species_key === urlSpecies)) {
       setSingleSpeciesPreview(null);
@@ -430,12 +450,12 @@ export function useDashboardSpecies(input: DashboardFiltersState) {
 
   return {
     error, speciesLoading,
-    assessedSpecies, taxaFilteredSpeciesBase, resolvePhoto, speciesListFetched,
+    assessedSpecies, taxaFilteredSpeciesBase, resolvePhoto, speciesListFetched, listUrl,
     taxaFilteredSpeciesNoPreview, matchesYearRangeFilter, matchesAssessmentYearFilter, matchesGbifFilters,
     describedYearBucket, matchesDescribedYearFilter, getSpeciesAssessors, getSpeciesReviewers,
     getSpeciesFacilitators, getSpeciesContributors, getSpeciesInstitutions,
     assessorTest, reviewerTest,
-    facilitatorTest, institutionTest, creditTests, matchesGbifMatch, assessmentText, matchesText, textPending, chartsLoading,
+    facilitatorTest, institutionTest, creditTests, matchesGbifMatch, assessmentText, matchesText, placeState, matchesPlace, answerPending, chartsLoading,
     assessmentHistory, setAssessmentHistory, synonymsBySpecies, setSynonymsBySpecies, selectedSpeciesKey,
     activeDetailTab, visitedTabs, urlSpeciesHandledRef, setSelectedSpeciesKey, setActiveDetailTab,
     singleSpeciesPreview, sumAssessedRows, sumAwaitingRows, requestSumRows, sumError,

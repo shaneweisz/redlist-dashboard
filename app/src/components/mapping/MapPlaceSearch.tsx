@@ -9,6 +9,7 @@ import {
   type Place,
 } from "@/lib/mapping/geocode";
 import { parseCoordinatePair } from "@/lib/mapping/georeferences";
+import { useSearchResults } from "@/hooks/mapping/useSearchResults";
 
 interface MapPlaceSearchProps {
   /** Where the map is looking, so results near it rank first. Read at search
@@ -61,9 +62,6 @@ export default function MapPlaceSearch({
   /** Whether the field is showing, or just the magnifier that opens it. */
   const [opened, setOpen] = useState(false);
   const open = wide || opened;
-  const [results, setResults] = useState<Place[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [failed, setFailed] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   // Held as a bare element, because it is the button when the field is
   // closed and the field's wrapper when it is open — the outside-click handler
@@ -72,56 +70,16 @@ export default function MapPlaceSearch({
 
   const coordinates = parseCoordinatePair(query);
 
-  // Debounced, and never per-keystroke: Photon is a free service and a search
-  // on every letter is both rude and slower than the typing.
-  useEffect(() => {
-    const trimmed = query.trim();
-    if (trimmed.length < 2 || coordinates) {
-      setResults([]);
-      setFailed(false);
-      setLoading(false);
-      return;
-    }
-    const controller = new AbortController();
-    // Given up on after a while: on a weak signal the request can hang for
-    // minutes, and "Searching…" for ever reads as broken rather than slow.
-    let timedOut = false;
-    let giveUp: number | undefined;
-    const timer = window.setTimeout(() => {
-      giveUp = window.setTimeout(() => {
-        timedOut = true;
-        controller.abort();
-      }, SEARCH_TIMEOUT_MS);
-      setLoading(true);
-      setFailed(false);
-      const centre = getCentre?.();
-      searchPlaces(trimmed, {
-        lat: centre?.lat,
-        lng: centre?.lng,
-        zoom: centre?.zoom,
-        signal: controller.signal,
-      })
-        .then((places) => {
-          window.clearTimeout(giveUp);
-          setResults(places);
-          setLoading(false);
-        })
-        .catch((error) => {
-          window.clearTimeout(giveUp);
-          if (error?.name === "AbortError" && !timedOut) return;
-          setResults([]);
-          setFailed(true);
-          setLoading(false);
-        });
-    }, 350);
-    return () => {
-      window.clearTimeout(timer);
-      window.clearTimeout(giveUp);
-      controller.abort();
-    };
-    // The map moves constantly; re-searching because it did would be noise.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query]);
+  // After a pause in the typing, never per keystroke: Photon is a free service
+  // and a search on every letter is both rude and slower than the typing.
+  // The map moves constantly; where it looks is read when the search is made.
+  const searched = coordinates ? "" : query;
+  const found = useSearchResults(searched, (q, signal) => {
+    const centre = getCentre?.();
+    return searchPlaces(q, { lat: centre?.lat, lng: centre?.lng, zoom: centre?.zoom, signal });
+  }, { timeoutMs: SEARCH_TIMEOUT_MS });
+  const results = found.results ?? [];
+  const { loading, failed } = found;
 
   /**
    * Clicking away puts the results list away, and the field with it when

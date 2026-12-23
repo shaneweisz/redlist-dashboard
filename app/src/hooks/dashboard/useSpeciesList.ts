@@ -33,12 +33,14 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
     selectedTaxa, setAssessmentHistory, setCurrentPage, setSelectedCountries,
     setSelectedSpeciesKey, setSort, setSort2, setSynonymsBySpecies, setTriageSelection,
     searchedSpeciesRow, sortDirection, sortDirection2, sortField, sortField2,
-    speciesApiUrl, synonymsBySpecies, taxaFilteredSpecies,
+    listUrl, synonymsBySpecies, taxaFilteredSpecies,
     urlSpeciesHandledRef, error, resolvePhoto, speciesListFetched, assessmentText,
   } = input;
   // ── Client-side filtering and sorting ──────────────────────────────
   const textRank = assessmentText.rank;
-  const defaultField = defaultSortField(isNewAssessments, !!assessmentText.answer);
+  // GBIF records in the place, for the list's sort by them.
+  const placeRecords = input.placeState.answer?.records;
+  const defaultField = defaultSortField(isNewAssessments, !!assessmentText.answer, !!placeRecords);
   const { filteredSpecies, sortedSpecies, byLump } = useMemo(() => {
     // Every filter (matchesFilters, skipping nothing), plus one the charts
     // don't apply: the Year Described selection, on NE rows only (the only
@@ -65,12 +67,12 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
       // a text search to its best matches first, and everything else to
       // assessment date desc.
       const primaryField: SortField = sortField ?? defaultField;
-      const primaryCmp = compareBy(primaryField, a, b, textRank);
+      const primaryCmp = compareBy(primaryField, a, b, textRank, placeRecords);
       const primary = sortDirection === "asc" ? primaryCmp : -primaryCmp;
       if (primary !== 0) return primary;
 
       if (sortField2 && sortField2 !== primaryField) {
-        const secondaryCmp = compareBy(sortField2, a, b, textRank);
+        const secondaryCmp = compareBy(sortField2, a, b, textRank, placeRecords);
         const secondary = sortDirection2 === "asc" ? secondaryCmp : -secondaryCmp;
         if (secondary !== 0) return secondary;
       }
@@ -85,7 +87,7 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
     });
 
     return { filteredSpecies: filtered, sortedSpecies: sorted, byLump };
-  }, [taxaFilteredSpecies, matchesFilters, matchesDescribedYearFilter, sortField, sortDirection, sortField2, sortDirection2, defaultField, textRank]);
+  }, [taxaFilteredSpecies, matchesFilters, matchesDescribedYearFilter, sortField, sortDirection, sortField2, sortDirection2, defaultField, textRank, placeRecords]);
 
   // Giant aggregates (insects, invertebrates…) are capped at 400k server-side; surface
   // a banner so the list reads as "showing N of M — drill into a sub-group for the rest".
@@ -93,11 +95,11 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
     if (!isNewAssessments) return null;
     let truncated = false; let neTotal = 0; let shown = 0;
     for (const t of selectedTaxa) {
-      const info = cache.entries[speciesApiUrl(t, "&category=NE")];
+      const info = cache.entries[listUrl(t, "&category=NE")];
       if (info?.truncated) { truncated = true; neTotal += info.neTotal ?? 0; shown += info.species.length; }
     }
     return truncated ? { neTotal, shown } : null;
-  }, [isNewAssessments, selectedTaxa, cache.entries, speciesApiUrl]);
+  }, [isNewAssessments, selectedTaxa, cache.entries, listUrl]);
 
   // A giant aggregate (insects, invertebrates) exceeds the cap — the API returns no rows
   // and flags tooLarge. Don't render the charts/list; prompt a drill-down into a sub-group.
@@ -111,11 +113,11 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
     const names: string[] = [];
     let neTotal = 0;
     for (const t of targets) {
-      const info = cache.entries[speciesApiUrl(t, "&category=NE")];
+      const info = cache.entries[listUrl(t, "&category=NE")];
       if (info?.tooLarge) { names.push(findNode(t)?.name ?? t); neTotal += info.neTotal ?? 0; }
     }
     return names.length > 0 ? { names, neTotal } : null;
-  }, [isNewAssessments, selectedTaxa, selectedSubgroups, cache.entries, speciesApiUrl]);
+  }, [isNewAssessments, selectedTaxa, selectedSubgroups, cache.entries, listUrl]);
   // The taxon header's photo, once there is a list (or there never will be one) to pick it from.
   const resolveTaxonPhoto = () => resolvePhoto(!!(speciesListFetched || neTooLarge || error));
 

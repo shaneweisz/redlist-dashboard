@@ -182,7 +182,7 @@ export function creditPredicate(
 export type FilterAxis =
   | "search" | "categories" | "countries" | "years" | "assessmentYears" | "obs"
   | "assessmentCounts" | "systems" | "trends" | "movement" | "threats" | "criteria"
-  | "habitat" | "endemics" | "growthForms" | "specialistGroups" | CreditAxis | "revision" | "checklist" | "priority" | "text" | "literature"
+  | "habitat" | "endemics" | "growthForms" | "specialistGroups" | CreditAxis | "revision" | "checklist" | "priority" | "text" | "place" | "literature"
   // The GBIF selection the reassessment triage plots (its own y axis).
   | "triageGbif";
 
@@ -212,6 +212,11 @@ export interface SpeciesFilterContext {
    * among those its query matched — server-answered, so the view passes it in.
    */
   matchesText?: (s: RedListSpecies) => boolean;
+  /**
+   * The Place filter ("place"): whether GBIF has records of the species in the
+   * place picked (docs/specs/place.md), likewise server-answered.
+   */
+  matchesPlace?: (s: RedListSpecies) => boolean;
 }
 
 export interface SpeciesFilter {
@@ -253,6 +258,7 @@ export function speciesFilter(f: SpeciesFilters, ctx: SpeciesFilterContext): Spe
   };
   const matchesTriage = ctx.matchesTriage;
   const matchesText = ctx.matchesText;
+  const matchesPlace = ctx.matchesPlace;
 
   const matches = (s: RedListSpecies, skip: ReadonlySet<FilterAxis>): boolean => {
     if (!skip.has("search") && !matchesSearch(s)) return false;
@@ -293,6 +299,7 @@ export function speciesFilter(f: SpeciesFilters, ctx: SpeciesFilterContext): Spe
     if (!skip.has("checklist") && s.category === "NE" && f.checklists.size > 0 && !f.checklists.has(checklistOf(s) ?? "")) return false;
     if (!skip.has("priority") && matchesTriage && !matchesTriage(s)) return false;
     if (!skip.has("text") && matchesText && !matchesText(s)) return false;
+    if (!skip.has("place") && matchesPlace && !matchesPlace(s)) return false;
     return true;
   };
 

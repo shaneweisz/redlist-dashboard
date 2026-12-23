@@ -2,9 +2,45 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 import { NextRequest } from "next/server";
 
 const querySpecies = vi.fn(async (_opts: unknown) => ({ species: [{ category: "LC" }], truncated: false, tooLarge: false, neTotal: null }));
-vi.mock("@/lib/data/species-duckdb", () => ({ querySpecies: (opts: unknown) => querySpecies(opts) }));
+const queryAwaitingByKeys = vi.fn(async (_taxon: string, keys: string[]) => keys.map((k) => ({ gbif_species_key: k })));
+vi.mock("@/lib/data/species-duckdb", () => ({
+  querySpecies: (opts: unknown) => querySpecies(opts),
+  queryAwaitingByKeys: (taxon: string, keys: string[]) => queryAwaitingByKeys(taxon, keys),
+}));
 
-import { GET } from "../route";
+import { GET, POST } from "../route";
+
+const post = async (body: unknown) => {
+  const res = await POST(new NextRequest("http://localhost/api/redlist/species", {
+    method: "POST", body: typeof body === "string" ? body : JSON.stringify(body),
+  }));
+  return { status: res.status, body: await res.json(), cache: res.headers.get("cache-control") };
+};
+
+describe("POST /api/redlist/species: a place's awaiting list by key", () => {
+  beforeEach(() => { queryAwaitingByKeys.mockClear(); });
+
+  it("answers any taxon, all included, with the rows of the keys, uncached", async () => {
+    const { status, body, cache } = await post({ taxon: "all", keys: ["4QHKG", "abc"] });
+    expect(status).toBe(200);
+    expect(body).toEqual({ species: [{ gbif_species_key: "4QHKG" }, { gbif_species_key: "abc" }], total: 2, truncated: false, tooLarge: false, neTotal: null });
+    expect(queryAwaitingByKeys).toHaveBeenCalledWith("all", ["4QHKG", "abc"]);
+    expect(cache).toBeNull();
+  });
+
+  it("leaves malformed keys out of the query", async () => {
+    await post({ taxon: "mammals", keys: ["ok1", "x' OR 1=1", 7, "a,b"] });
+    expect(queryAwaitingByKeys).toHaveBeenCalledWith("mammals", ["ok1"]);
+  });
+
+  it("refuses what is not a list of at most 10,000 keys", async () => {
+    for (const body of [{ taxon: "all" }, { taxon: "all", keys: "abc" }, { keys: ["a"] }, { taxon: 5, keys: ["a"] }, { taxon: "all", keys: new Array(10_001).fill("a") }, "not json", { taxon: "x".repeat(301), keys: [] }]) {
+      expect((await post(body)).status).toBe(400);
+    }
+    expect((await post({ taxon: "all", keys: [], pad: "x".repeat(200_001) })).status).toBe(413);
+    expect(queryAwaitingByKeys).not.toHaveBeenCalled();
+  });
+});
 
 const get = async (qs: string) => {
   const res = await GET(new NextRequest(`http://localhost/api/redlist/species${qs}`));

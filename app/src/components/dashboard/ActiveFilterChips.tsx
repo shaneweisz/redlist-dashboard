@@ -17,6 +17,7 @@ import { HABITAT_CATEGORIES } from "@/lib/habitat-classification";
 import {
   HABITAT_IMPORTANCE_OPTIONS, HABITAT_SEASON_OPTIONS, HABITAT_SUITABILITY_OPTIONS, yearRuns,
 } from "@/lib/dashboard/values";
+import { placeLabel } from "@/lib/place";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { useColSourceNames } from "@/hooks/useColSourceNames";
 import { NO_REALM } from "@/lib/realms";
@@ -49,6 +50,7 @@ export function ActiveFilterChips({ omitTaxon = false, omitCredits = false, omit
     setSelectedTaxa, setSelectedThreats, setSelectedYearRanges, setThreatsScope, threatsScope,
     triageRectLabel, triageSelection, triageTitle,
     assessmentText, assessmentTextQuery, setAssessmentText, setTextFuzzy, textFuzzy,
+    placeHere, placeState,
   } = useDashboard();
   const { checklistName } = useColSourceNames();
   return (
@@ -270,6 +272,17 @@ export function ActiveFilterChips({ omitTaxon = false, omitCredits = false, omit
         className={`px-3 py-1.5 text-sm font-medium rounded-full bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-300 flex items-center gap-1 hover:opacity-80 max-w-[20rem] ${assessmentText.error ? "opacity-60" : ""}`}
       >
         <span className={`truncate ${assessmentText.error ? "line-through" : ""}`}>Text: {assessmentTextQuery}{textFuzzy && " (close spellings)"}</span>
+        <span className="text-sm">×</span>
+      </button>
+    )}
+    {/* In the breadcrumb when it is where the reader is; here all the same when it failed, to say so. */}
+    {filters.place && (!placeHere || placeState.error) && (
+      <button
+        onClick={() => setFilter("place", null)}
+        title={placeState.error ? "The place could not be loaded, so no species are listed" : "The species GBIF has records of in this place"}
+        className={`px-3 py-1.5 text-sm font-medium rounded-full bg-sky-100 text-sky-700 dark:bg-sky-900/30 dark:text-sky-300 flex items-center gap-1 hover:opacity-80 max-w-[20rem] ${placeState.error ? "opacity-60" : ""}`}
+      >
+        <span className={`truncate ${placeState.error ? "line-through" : ""}`}>Place: {placeLabel(filters.place.place, filters.place.name ?? placeState.answer?.siteName)}</span>
         <span className="text-sm">×</span>
       </button>
     )}

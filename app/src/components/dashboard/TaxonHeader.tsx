@@ -1,5 +1,6 @@
 "use client";
 
+import { placeCountsOf } from "@/lib/place-summary";
 import React from "react";
 import { parseDynamicNodeId } from "@/lib/dynamic-taxon";
 import TaxaIcon from "@/components/TaxaIcon";
@@ -9,6 +10,7 @@ import { HoverNote } from "@/components/redlist/HoverNote";
 import { OVER_100_ASSESSED_NOTE, getAssessedBarColor, getOutdatedBarColor } from "@/lib/summary/columns";
 import { findNode, isSpecialistGroup } from "@/lib/taxonomy-utils";
 import { placeLabel } from "@/lib/dashboard/breadcrumb";
+import { placeLabel as gbifPlaceLabel } from "@/lib/place";
 import { placeName } from "@/lib/fao-areas";
 import { ALPHA2_TO_NAME } from "@/lib/countries";
 import { isScopeLayout } from "@/hooks/useFilterParams";
@@ -39,7 +41,7 @@ export function TaxonHeader({ row = false, views = true }: { row?: boolean; /** 
  *  the filters' count are elsewhere: the taxon's own facts only, so the card
  *  keeps its height and the charts under it stay put as they are tapped. */ views?: boolean } = {}) {
   const {
-    assessmentScope, placeCountries, placeRealms, realmAwaiting, layoutMode, neNoteOpen, neNoteRef, onViewModeChange,
+    assessmentScope, placeCountries, placeHere, placeRealms, placeState, realmAwaiting, layoutMode, neNoteOpen, neNoteRef, onViewModeChange,
     handleOutdatedClick, isOutdatedSelected,
     resolveTaxonPhoto, selectedRow, selectedSubgroups, selectedTaxa, setNeNoteOpen, speciesListFetched,
     taxonRank, viewMode,
@@ -75,18 +77,31 @@ export function TaxonHeader({ row = false, views = true }: { row?: boolean; /** 
   }))];
   const neNote = neCountNote(groups, realmAwaiting);
   // Where the two counts are the taxon's own, a chip beside the name opens how # Described adds up from them.
-  const described = !(assessmentScope || placeCountries || placeRealms) && selectedRow && !selectedRow.pending
+  const described = !(assessmentScope || placeCountries || placeRealms || placeHere) && selectedRow && !selectedRow.pending
     && selectedRow.notEvaluated != null ? selectedRow.described : null;
   const canExplain = described != null;
   // The breakdown is of the group's global counts, as the sum is.
   const remit = canExplain && isSpecialistGroup(selectedRow!.id) ? selectedRow!.breakdown : undefined;
+  // The global lists' counts: under a regional scope the lists are others.
+  const placeOther = placeHere && !assessmentScope && selectedRow && placeState.answer?.summary
+    ? placeCountsOf(placeState.answer.summary, selectedRow.id) : null;
+  /** In a place: its name, and how many species of every group GBIF has records of there. */
+  const herePlace = placeHere ? gbifPlaceLabel(placeHere.place, placeHere.name ?? placeState.answer?.siteName) : null;
+  const hereAnswer = placeHere ? placeState.answer : null;
+  const hereTotal = hereAnswer ? (hereAnswer.minRecords != null ? "more than 10,000" : hereAnswer.records.size.toLocaleString()) : null;
   const toggle = (
     // A raised card on a recessed track: the chosen view is a white card,
     // the other sinks into the grey track. At this size an inverted
     // (solid black) fill outweighed the page, so selection is elevation,
     // border and full-contrast text instead. Small switches keep the fill.
     <div role="tablist" aria-label="View" className={`flex gap-1 p-1 rounded-xl bg-zinc-100 dark:bg-zinc-800/70 text-sm ${inCard ? (row ? "w-full @[40rem]:w-[26rem] @[52rem]:w-[33rem] shrink-0" : "w-full") : ""}`}>
-      {([
+      {(placeHere ? [
+        // In a place the counts are the place's: the view shown is counted
+        // from its list, and the other from the place's summary (R21) where
+        // the taxon is whole groups; elsewhere it has none until it is shown.
+        ["reassessments", "Species Assessed", viewMode === "reassessments" ? taxaMatches?.here ?? undefined : placeOther?.assessed],
+        ["new-assessments", "Awaiting 1st Assessment", viewMode === "new-assessments" ? taxaMatches?.here ?? undefined : placeOther?.awaiting],
+      ] as const : [
         ["reassessments", "Species Assessed", selectedRow?.assessed],
         ["new-assessments", "Awaiting 1st Assessment", selectedRow?.notEvaluated],
       ] as const).filter(([mode]) => hasAwaiting || mode === "reassessments").map(([mode, label, count]) => {
@@ -156,7 +171,8 @@ export function TaxonHeader({ row = false, views = true }: { row?: boolean; /** 
   );
   const switcher = matches ? (
     <TaxaMatches total={matches.total}
-      of={(viewMode === "new-assessments" ? selectedRow?.notEvaluated : selectedRow?.assessed) != null
+      of={placeHere ? (matches.here != null ? `of ${matches.here.toLocaleString()} ${viewMode === "new-assessments" ? "awaiting 1st assessment" : "assessed"} with GBIF records here` : null)
+        : (viewMode === "new-assessments" ? selectedRow?.notEvaluated : selectedRow?.assessed) != null
         ? `of ${(viewMode === "new-assessments" ? selectedRow!.notEvaluated! : selectedRow!.assessed!).toLocaleString()} ${viewMode === "new-assessments" ? "awaiting 1st assessment" : "assessed"}`
         : null}
       filters={<MatchFilters className="flex" />}
@@ -200,7 +216,8 @@ export function TaxonHeader({ row = false, views = true }: { row?: boolean; /** 
       <span className="block h-full rounded-full" style={{ width: `${Math.min(100, Math.max(0, percent))}%`, backgroundColor: color }} />
     </span>
   );
-  const bars = (placement: string) => (ofDescribed != null || pctOutdated != null) && (
+  // (Not in a place picked in the Place view: both shares are the taxon's everywhere.)
+  const bars = (placement: string) => !placeHere && (ofDescribed != null || pctOutdated != null) && (
     // While another place's counts are on their way the bars keep their room, unseen.
     <div data-taxon-bars className={`${placement} grid-cols-[minmax(2.5rem,1fr)_minmax(0,max-content)] items-center gap-x-2 gap-y-1 text-xs text-zinc-600 dark:text-zinc-300 ${selectedRow.pending ? "invisible" : ""}`}>
       {canExplain && (
@@ -300,7 +317,8 @@ export function TaxonHeader({ row = false, views = true }: { row?: boolean; /** 
           {/* Wraps: a long place ("in Democratic Republic of the Congo")
               goes under the name rather than cutting it to "Fung…". */}
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
-            <span className="font-semibold text-lg text-zinc-900 dark:text-zinc-100 min-w-0 break-words">{selectedRow.name}</span>
+            {/* In a place the page is the place's: it is the title, and the taxon the line under it (R15). */}
+            <span data-header-title className="font-semibold text-lg text-zinc-900 dark:text-zinc-100 min-w-0 break-words">{herePlace ?? selectedRow.name}</span>
             {remit && (
               <button type="button" aria-expanded={remitOpen} onClick={() => setRemitOpen((o) => !o)}
                 title={`${remitOpen ? "Hide" : "See"} what the group covers, and the species it holds by ${remit.rank}`}
@@ -335,7 +353,13 @@ export function TaxonHeader({ row = false, views = true }: { row?: boolean; /** 
               );
             })()}
           </div>
-          {rankLine && <div className="text-sm text-zinc-500 dark:text-zinc-400 truncate">{rankLine}</div>}
+          {herePlace ? (
+            <div data-header-place-line className="text-sm text-zinc-500 dark:text-zinc-400"
+              title="The species listed and counted are those with at least one GBIF record in this place">
+              <span className="font-medium text-zinc-700 dark:text-zinc-200">{selectedRow.name}</span> with GBIF records here
+              {hereTotal != null && selectedRow.id !== "all" && <> · {hereTotal} species across all taxa</>}
+            </div>
+          ) : rankLine && <div className="text-sm text-zinc-500 dark:text-zinc-400 truncate">{rankLine}</div>}
           {/* A Specialist Group's own page at IUCN (the groups table's rows used to carry it as an ⓘ). */}
           {sourceUrl && (
             <a href={sourceUrl} target="_blank" rel="noopener noreferrer"

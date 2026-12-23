@@ -96,13 +96,14 @@ describe("activeFilters", () => {
       assessors: "assessor", reviewers: "reviewer", facilitators: "facilitator",
       contributors: "contributor", institutions: "institution", outdated: "outdated",
       text: "assessment_text",
+      place: "place",
     });
     const withheld = Object.keys(FILTER_PARAMS).filter((param) => {
       const [value] = Object.values(activeFilters(`?${param}=1`));
       return value === null;
     });
     expect(withheld.sort()).toEqual([
-      "assessors", "contributors", "facilitators", "institutions", "reviewers", "subgroups", "text",
+      "assessors", "contributors", "facilitators", "institutions", "place", "reviewers", "subgroups", "text",
     ]);
   });
 

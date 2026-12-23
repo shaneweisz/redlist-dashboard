@@ -4,7 +4,26 @@ import type { RedListSpecies } from "@/hooks/useRedListSpeciesQuery";
 
 const sp = (over: Partial<RedListSpecies>) => over as RedListSpecies;
 
+describe("defaultSortField in a place", () => {
+  it("is the records there, whichever view and whatever the search", () => {
+    expect(defaultSortField(false, false, true)).toBe("placeGbif");
+    expect(defaultSortField(true, false, true)).toBe("placeGbif");
+    // A text search's best match leads, in a place too.
+    expect(defaultSortField(false, true, true)).toBe("relevance");
+    expect(defaultSortField(false, false)).toBe("year");
+  });
+});
+
 describe("compareBy", () => {
+  it("orders by GBIF records in the place, a species with none there last", () => {
+    const here = new Map([["A", 12], ["B", 3]]);
+    const a = sp({ gbif_species_key: "A" }), b = sp({ gbif_species_key: "B" }), none = sp({ gbif_species_key: "C" });
+    expect(compareBy("placeGbif", a, b, undefined, here)).toBeGreaterThan(0);
+    expect(compareBy("placeGbif", none, b, undefined, here)).toBeLessThan(0);
+    // With no place set it orders nothing.
+    expect(compareBy("placeGbif", a, b)).toBe(0);
+  });
+
   it("ranks a text search's better match higher, and a species it didn't match last", () => {
     const rank = new Map([[11, 0], [22, 5]]);
     const best = sp({ assessment_id: 11 }), worse = sp({ assessment_id: 22 }), none = sp({ assessment_id: 33 });

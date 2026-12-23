@@ -35,6 +35,7 @@ import {
 import { useMapOverlays } from "@/hooks/mapping/useMapOverlays";
 import { useDismissOnOutsideClick } from "@/hooks/mapping/useDismissOnOutsideClick";
 import { shownArea } from "@/lib/mapping/map-area";
+import type { PlaceOnMap } from "@/lib/mapping/place-on-map";
 import {
   buildRecordFields,
   buildRecordMarks,
@@ -75,6 +76,8 @@ const INAT_PAGE_SIZE = 10;
 interface OccurrenceViewerProps {
   speciesKey: string;
   countryCode?: string | null;
+  /** The dashboard's place: its records are the first sample, and it is framed and outlined (place.md, R18). */
+  place?: PlaceOnMap | null;
   mounted: boolean;
   assessmentYear?: number | null;
   assessmentDate?: string | null;
@@ -153,6 +156,7 @@ interface OccurrenceViewerProps {
 function SpeciesViewer({
   speciesKey,
   countryCode,
+  place,
   mounted,
   assessmentYear,
   assessmentDate,
@@ -384,6 +388,7 @@ function SpeciesViewer({
     exclusions,
     assessorDates,
     assessorNotes,
+    startArea: place?.area,
     showContext,
     onContextFailed: hideContext,
   });
@@ -813,6 +818,7 @@ function SpeciesViewer({
       <MapPanel
         panelOccurrences={panelOccurrences}
         panelId={panelId}
+        placeOutline={place?.outline}
         mapHidden={mapHidden}
         setMapWanted={setMapWanted}
         fullscreen={fullscreen}

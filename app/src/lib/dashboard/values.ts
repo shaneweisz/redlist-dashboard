@@ -123,6 +123,9 @@ export const SKIP_PRIORITY = skipSet("priority");
 // The Assessment text card counts what its query leaves of everything else.
 export const SKIP_TEXT = skipSet("text");
 
+// The Place card likewise: how many of everything else's species its place holds.
+export const SKIP_PLACE = skipSet("place");
+
 // The reassessment triage skips the filters on its own axes, so it can show
 // (dimmed) what they leave out: a box there sets the Assessment Year filter
 // and, on the GBIF y axis, the GBIF selection it plots.

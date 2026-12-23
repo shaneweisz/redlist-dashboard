@@ -29,7 +29,7 @@ export function useChartData(input: DashboardFiltersState & DashboardSpeciesStat
     getSpeciesFacilitators, getSpeciesInstitutions, getSpeciesReviewers, habitatBreadth,
     habitatImportanceActive, habitatSeasonsActive, habitatSuitabilityActive, isNewAssessments,
     matchesAssessorsFilter, matchesContributorsFilter, matchesFacilitatorsFilter, matchesFilters,
-    filters, matchesGbifFilters, matchesInstitutionsFilter, matchesPriorityBox,
+    filters, matchesGbifFilters, matchesInstitutionsFilter, matchesPriorityBox, matchesPlace,
     matchesReviewersFilter, matchesSearch, selectedCountries, selectedSystems, selectedChecklists, selectedMatch, matchesDescribedYearFilter,
     selectedHabitatImportance, selectedHabitatSeasons, selectedHabitatSuitability, setSelectedCountries,
     taxaFilteredSpecies, taxaFilteredSpeciesBase, threatsScope,
@@ -76,6 +76,8 @@ export function useChartData(input: DashboardFiltersState & DashboardSpeciesStat
       if (!matchesGbifFilters(s)) return;
       if (!matchesLiteratureRanges(s, filters.literatureRanges)) return;
       if (!matchesPriorityBox(s)) return;
+      // A place: the list and the cards beside this one hold only the species recorded there.
+      if (matchesPlace && !matchesPlace(s)) return;
       // The Source checklist card's selection, so the two cards beside each other count the same species.
       if (selectedChecklists.size > 0 && !selectedChecklists.has(checklistOf(s) ?? "")) return;
       counts[describedYearBucket(s.described_year)]++;
@@ -89,7 +91,7 @@ export function useChartData(input: DashboardFiltersState & DashboardSpeciesStat
         label: `${counts[b].toLocaleString()} (${total > 0 ? Math.round((counts[b] / total) * 100) : 0}%)`,
       }))
       .filter(d => d.count > 0);
-  }, [taxaFilteredSpecies, selectedCountries, selectedSystems, selectedChecklists, matchesSearch, matchesGbifFilters, filters.literatureRanges, describedYearBucket, matchesPriorityBox]);
+  }, [taxaFilteredSpecies, selectedCountries, selectedSystems, selectedChecklists, matchesSearch, matchesGbifFilters, filters.literatureRanges, describedYearBucket, matchesPriorityBox, matchesPlace]);
 
   // Country chart: apply all filters EXCEPT country
   const { countryStatsForMap } = useMemo(() => {

@@ -77,6 +77,7 @@ function usePhone(): boolean {
 const PHONE_COLUMNS: { key: string; rem: number; heading?: string }[] = [
   { key: "category", rem: 2.75 },
   { key: "date", rem: 3.25 },
+  { key: "gbifHere", rem: 4, heading: "GBIF here" },
   { key: "gbif", rem: 3.5, heading: "GBIF" },
   { key: "gbifNew", rem: 4.5, heading: "New GBIF" },
   { key: "openalex", rem: 5, heading: "OpenAlex" },
@@ -89,7 +90,7 @@ const PHONE_COLUMNS: { key: string; rem: number; heading?: string }[] = [
   { key: "realm", rem: 4 },
 ];
 /** The columns a phone shows before any scrolling. */
-const PHONE_FIRST_REM = PHONE_COLUMNS.slice(0, 3).reduce((n, c) => n + c.rem, 0);
+const PHONE_FIRST_REM = PHONE_COLUMNS.filter((c) => c.key !== "gbifHere").slice(0, 3).reduce((n, c) => n + c.rem, 0);
 /** How much of the next column shows at the edge, as a sign there is more. */
 const PHONE_PEEK_REM = 1.75;
 /** The name column's width when the list scrolls sideways. The assessed
@@ -117,7 +118,9 @@ export function CategoryBadge({ s, criteria }: { s: Species; criteria: string | 
 }
 
 export function useSpeciesColumns(): { columns: SpeciesColumn[]; wide: boolean; grouped: boolean; scroll: boolean; nameWidth: string | undefined } {
-  const { GBIF_FILTERS, assessmentScope, getCountryName, isNE, isNewAssessments, listWide, speciesDetails } = useDashboard();
+  const { GBIF_FILTERS, assessmentScope, getCountryName, isNE, isNewAssessments, listWide, placeState, speciesDetails } = useDashboard();
+  // GBIF records in the place, once it has answered (docs/specs/place.md, R16).
+  const placeRecords = placeState.answer?.records;
   const wide = listWide;
   const phone = usePhone() && !wide;
   /** Every column the list has: with the charts narrowed, or by scrolling on a phone. */
@@ -181,9 +184,19 @@ export function useSpeciesColumns(): { columns: SpeciesColumn[]; wide: boolean; 
       },
     },
     {
+      // Beside the total: how many of a species' records are in the place.
+      key: "gbifHere", show: !!placeRecords, heading: grouped ? "Here" : "GBIF here", group: grouped ? "GBIF records" : undefined,
+      title: "GBIF records of the species in the place, of those with coordinates: sort", rem: grouped ? 3.5 : 4.5, align: "right", sort: "placeGbif",
+      cell: (s) => {
+        const n = s.gbif_species_key != null ? placeRecords?.get(s.gbif_species_key) : undefined;
+        if (n == null) return DASH;
+        return <span title={`${n.toLocaleString()} GBIF records with coordinates in this place`}>{compactCount(n)}</span>;
+      },
+    },
+    {
       // Abbreviated (20.3K), exact in the tooltip, linking to the records on GBIF.
-      key: "gbif", show: true, heading: grouped ? "Total" : "GBIF", group: grouped ? "GBIF records" : undefined,
-      title: "GBIF records in all: sort", rem: grouped ? 3.5 : 4, align: "right", sort: "totalGbif",
+      key: "gbif", show: true, heading: grouped ? "Total" : placeRecords ? "GBIF all" : "GBIF", group: grouped ? "GBIF records" : undefined,
+      title: placeRecords ? "GBIF records of the species worldwide: sort" : "GBIF records in all: sort", rem: grouped ? 3.5 : 4, align: "right", sort: "totalGbif",
       cell: (s) => {
         if (s.gbif_records == null || s.count_note === "unlinked") return DASH;
         const label = `${s.gbif_records.toLocaleString()} GBIF records`;

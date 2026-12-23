@@ -32,8 +32,8 @@ export interface Person {
  * species their counts, made from the page's whole list, would not be.
  */
 export function usePerson(): Person | null {
-  const { filters, isNewAssessments, placeCountries, placeRealms, taxaFilteredSpeciesBase, dataAsOf, chartsLoading, speciesListFetched } = useDashboard();
-  const inPlace = !!(placeCountries || placeRealms);
+  const { filters, isNewAssessments, placeCountries, placeHere, placeRealms, taxaFilteredSpeciesBase, dataAsOf, chartsLoading, speciesListFetched } = useDashboard();
+  const inPlace = !!(placeCountries || placeRealms || placeHere);
   const one = useMemo(() => (isNewAssessments || inPlace ? null : singlePerson(filters)), [filters, isNewAssessments, inPlace]);
   const summary = useMemo(
     // The page's species before any filter (the Outdated one is applied in
@@ -61,6 +61,13 @@ export function useHasAwaiting(): boolean {
 export interface Matches {
   total: number;
   /**
+   * In a place picked in the Place view: the page's species with GBIF records
+   * there, which the header counts in place of the taxon's own (it has no
+   * count of them until the list is in). Null elsewhere, and until the place
+   * has answered.
+   */
+  here: number | null;
+  /**
    * A filter beyond what the header is about leaves fewer species listed
    * than it counts, none included: its own counts (the Assessed / Awaiting
    * switch, a person's cards, the bars) no longer describe the list, so it
@@ -79,7 +86,11 @@ export interface HeaderState {
 }
 
 export function useHeaderState(): HeaderState {
-  const { filtersBeyondTaxon, searchFilter, sortedSpecies, taxaFilteredSpeciesBase, chartsLoading } = useDashboard();
+  const { filtersBeyondTaxon, matchesPlace, placeHere, searchFilter, sortedSpecies, taxaFilteredSpeciesBase, chartsLoading } = useDashboard();
+  const here = useMemo(
+    () => (placeHere && matchesPlace ? taxaFilteredSpeciesBase.filter(matchesPlace).length : null),
+    [placeHere, matchesPlace, taxaFilteredSpeciesBase],
+  );
   const person = usePerson();
   const personCount = person ? person.summary.roles.find((r) => r.role === person.role)?.count ?? 0 : 0;
   // The list's name filter counts as any filter: the count is the list's.
@@ -88,9 +99,9 @@ export function useHeaderState(): HeaderState {
   // view) narrows nothing.
   const narrowed = person
     ? !person.loading && sortedSpecies.length < personCount
-    : (!!filtersBeyondTaxon || !!searchFilter) && sortedSpecies.length < taxaFilteredSpeciesBase.length;
+    : (!!filtersBeyondTaxon || !!searchFilter) && sortedSpecies.length < (here ?? taxaFilteredSpeciesBase.length);
   const total = sortedSpecies.length;
-  const matches = useMemo(() => (chartsLoading ? null : { total, narrowed }), [chartsLoading, narrowed, total]);
+  const matches = useMemo(() => (chartsLoading ? null : { total, narrowed, here }), [chartsLoading, narrowed, total, here]);
   return { person, matches };
 }
 

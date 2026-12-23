@@ -29,10 +29,13 @@ function dateMs(date: string | null | undefined): number {
 /** New as a share of the total, -1 where there is none to take. */
 const share = (n: number | null | undefined, total: number | null | undefined) =>
   total && total > 0 && n != null ? n / total : -1;
-/** The sort with none chosen: total GBIF on the New Assessments list, best
- *  match while a text search has an answer, otherwise the assessment date. */
-export function defaultSortField(isNewAssessments: boolean, textSearch: boolean): SortField {
-  return isNewAssessments ? "totalGbif" : textSearch ? "relevance" : "year";
+/** The sort with none chosen: best match while a text search has an answer;
+ *  else records in the place while one is set and answered (the species best
+ *  evidenced there first, a stray record last); else total GBIF on the New
+ *  Assessments list, otherwise the assessment date. */
+export function defaultSortField(isNewAssessments: boolean, textSearch: boolean, place = false): SortField {
+  if (isNewAssessments) return place ? "placeGbif" : "totalGbif";
+  return textSearch ? "relevance" : place ? "placeGbif" : "year";
 }
 
 const UNRANKED = Number.MAX_SAFE_INTEGER;
@@ -41,7 +44,11 @@ const UNRANKED = Number.MAX_SAFE_INTEGER;
  * which "relevance" sorts on: a better match is the greater, so it leads
  * under the desc default.
  */
-export function compareBy(field: SortField, a: Species, b: Species, rank?: ReadonlyMap<number, number>): number {
+export function compareBy(
+  field: SortField, a: Species, b: Species, rank?: ReadonlyMap<number, number>,
+  /** GBIF records in the place, by species key, which "placeGbif" sorts on. */
+  here?: ReadonlyMap<string, number>,
+): number {
   switch (field) {
     case "relevance": {
       const r = (s: Species) => (s.assessment_id != null ? rank?.get(s.assessment_id) : undefined) ?? UNRANKED;
@@ -53,6 +60,10 @@ export function compareBy(field: SortField, a: Species, b: Species, rank?: Reado
       return (CATEGORY_ORDER[a.category] ?? 99) - (CATEGORY_ORDER[b.category] ?? 99);
     case "totalGbif":
       return (a.gbif_records ?? -1) - (b.gbif_records ?? -1);
+    case "placeGbif": {
+      const n = (s: Species) => (s.gbif_species_key != null ? here?.get(s.gbif_species_key) : undefined) ?? -1;
+      return n(a) - n(b);
+    }
     case "newGbif":
       return (a.gbif_records_since_assessment ?? -1) - (b.gbif_records_since_assessment ?? -1);
     case "pctNewGbif":

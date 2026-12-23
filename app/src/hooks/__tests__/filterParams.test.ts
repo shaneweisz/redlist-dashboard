@@ -1,6 +1,8 @@
 import { emptyGbifRanges } from "@/lib/gbif-records";
 import { emptyLiteratureRanges } from "@/lib/literature";
 import { describe, it, expect } from "vitest";
+import { clearAllStep, openPlaceStep, placeRule, placeViewStep } from "@/lib/filter-params";
+import type { PlaceFilter } from "@/lib/place";
 import { parseParams, buildQs, mergeParamsIntoSearch, OWN_PARAM_NAMES, SPECIES_SCOPED_RESET, scopeAppliesTo, clearedFilters, viewSwitchReset, VIEW_SWITCH_KEEPS, filterKey, FILTER_SCHEMA, dashboardHref, serializeBreakdown, taxaSelectionForNode, taxaSelectionForToken, type FilterState } from "../useFilterParams";
 import { ALL_HABITAT_SEASONS, ALL_HABITAT_IMPORTANCE, ALL_HABITAT_SUITABILITY } from "../../lib/habitat-filter";
 
@@ -1383,6 +1385,8 @@ const SCHEMA_SAMPLES: { [K in keyof FilterState]: Partial<FilterState> & Pick<Fi
   movementPatterns: { movementPatterns: new Set(["Full Migrant"]) },
   text: { text: "limestone quarr*" },
   textFuzzy: { text: "limestone", textFuzzy: true },
+  // With a taxon: a landing page's address carries no place.
+  place: { place: { place: { kind: "park", lat: -24.995, lng: 31.592, siteId: "873" }, name: "Kruger National Park" }, taxa: new Set(["mammals"]), originLayout: "place" },
   threats: { threats: new Set(["5"]) },
   threatsScope: { threatsScope: "all" },
   criteria: { criteria: new Set(["B1"]) },
@@ -1423,6 +1427,91 @@ const SCHEMA_SAMPLES: { [K in keyof FilterState]: Partial<FilterState> & Pick<Fi
   triageNeMode: { triageNeMode: "georeferenced" },
   triageGroup: { triageGroup: "countries" },
 };
+
+describe("place", () => {
+  it("is read with a taxon or in the Place view, and not on any other landing page", () => {
+    expect(parseParams("taxa=mammals&place=1,2,10").place).not.toBeNull();
+    expect(parseParams("layout=place&place=1,2,10").place).not.toBeNull();
+    expect(parseParams("place=1,2,10&placeName=Home").place).toBeNull();
+    expect(parseParams("layout=country&place=1,2,10").place).toBeNull();
+  });
+
+  it("is where the reader is only while there is one", () => {
+    expect(parseParams("taxa=all&origin=place&place=1,2,10").originLayout).toBe("place");
+    expect(parseParams("taxa=all&origin=place").originLayout).toBeNull();
+    expect(parseParams("taxa=all&origin=place&place=nowhere").originLayout).toBeNull();
+  });
+
+  it("is where the reader is however it was set: an address without origin= reads the same", () => {
+    expect(parseParams("taxa=fungi&place=1,2,10").originLayout).toBe("place");
+    // A taxon reached in a country stays there: the place is a filter of it.
+    expect(parseParams("taxa=fungi&origin=country&countries=ZA&place=1,2,10").originLayout).toBe("country");
+    // The Place view is on a place, not in one.
+    expect(parseParams("layout=place&place=1,2,10").originLayout).toBeNull();
+  });
+});
+
+describe("the place through the dashboard's steps", () => {
+  const kruger: PlaceFilter = { place: { kind: "park", lat: -24, lng: 31.5, siteId: "873" }, name: "Kruger National Park" };
+  const at = (qs: string) => parseParams(qs);
+
+  it("a filter card's place puts the taxon in the place, and clearing it takes it out", () => {
+    const set = placeRule({ ...at("taxa=fungi&categories=EN"), place: kruger });
+    expect(set.originLayout).toBe("place");
+    expect([...set.categories]).toEqual(["EN"]);
+    expect(placeRule({ ...set, place: null }).originLayout).toBeNull();
+  });
+
+  it("the map's pick opens All Species in the place with no other filter", () => {
+    const next = openPlaceStep(at("layout=place&categories=EN"), kruger);
+    expect(buildQs(next)).toBe(buildQs(at("taxa=all&origin=place&place=-24,31.5,wdpa873&placeName=Kruger+National+Park")));
+  });
+
+  it("Clear all keeps the place and drops the rest", () => {
+    const next = clearAllStep(at("taxa=fungi&place=1,2,10&categories=EN&countries=ZA"));
+    expect(next.place).not.toBeNull();
+    expect(next.originLayout).toBe("place");
+    expect(next.categories.size).toBe(0);
+    expect(next.countries.size).toBe(0);
+  });
+
+  it("Clear all still keeps the countries of the Country view, and their taxon's subgroups when asked", () => {
+    const next = clearAllStep(at("taxa=fungi&origin=country&countries=ZA&categories=EN"), true);
+    expect([...next.countries]).toEqual(["ZA"]);
+    expect(next.categories.size).toBe(0);
+  });
+
+  it("a taxon change keeps the place; the way home drops it", () => {
+    const inPlace = at("taxa=fungi&place=1,2,10");
+    expect(placeRule({ ...inPlace, taxa: new Set(["mammals"]) }).place).not.toBeNull();
+    const home = placeRule({ ...clearAllStep(inPlace), taxa: new Set<string>() });
+    expect(home.place).toBeNull();
+    expect(home.originLayout).toBeNull();
+  });
+
+  it("the Place view opens on the place a taxon was in, without the taxon or its filters", () => {
+    const next = placeViewStep(at("taxa=fungi&place=1,2,10&categories=EN"));
+    expect(next.layoutMode).toBe("place");
+    expect(next.place).not.toBeNull();
+    expect(next.originLayout).toBeNull();
+    expect(next.taxa.size).toBe(0);
+    expect(next.categories.size).toBe(0);
+  });
+
+  it("in a country the place is a filter: Clear all drops it and keeps the country, and clearing it changes nothing else", () => {
+    const inCountry = at("taxa=fungi&origin=country&countries=ZA&place=1,2,10&categories=EN");
+    const cleared = clearAllStep(inCountry);
+    expect(cleared.place).toBeNull();
+    expect(cleared.originLayout).toBe("country");
+    expect([...cleared.countries]).toEqual(["ZA"]);
+    expect(placeRule({ ...inCountry, place: null }).originLayout).toBe("country");
+  });
+
+  it("changes nothing where no rule applies", () => {
+    const plain = at("taxa=fungi&categories=EN");
+    expect(placeRule(plain)).toBe(plain);
+  });
+});
 
 describe("every schema field", () => {
   const fields = Object.keys(FILTER_SCHEMA) as (keyof FilterState)[];

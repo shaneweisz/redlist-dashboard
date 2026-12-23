@@ -70,7 +70,7 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
     layoutMode, setLayoutMode,
     originLayout,
     navigateToTaxonSubgroup,
-    openRealmTaxon,
+    openRealmTaxon, openPlace, goToPlaceView,
     exitLayoutModeForTaxon,
     returnToLayoutMode,
     enterCountryDrilldown,
@@ -280,6 +280,13 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
     // - Only select "all" when clicking from the landing page itself (nothing selected)
     if (taxonId === "all") {
       if (selectedTaxa.size > 0 || selectedSubgroups.size > 0) {
+        if (originLayout === "place" && filters.place) {
+          // In a place, All Species is the place's: every taxon there. From
+          // All Species itself, the level above is the Place view's map.
+          if (selectedTaxa.has("all") && selectedSubgroups.size === 0) goToPlaceView();
+          else openPlace(filters.place);
+          return;
+        }
         if (isScopeLayout(originLayout)) {
           // Came from Country View's landing page via a taxon drill-down
           // (exitLayoutModeForTaxon) — return there instead of the generic
@@ -341,7 +348,7 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
       setSelectedSubgroups(new Set());
       return new Set([taxonId]);
     });
-  }, [setSelectedTaxa, setSelectedSubgroups, selectedTaxa, selectedSubgroups, isNewAssessments, searchFilter, urlSpecies, clearAllFilters, clearAllFiltersAndTaxa, layoutMode, exitLayoutModeForTaxon, originLayout, returnToLayoutMode, fromPopstateRef]);
+  }, [setSelectedTaxa, setSelectedSubgroups, selectedTaxa, selectedSubgroups, isNewAssessments, searchFilter, urlSpecies, clearAllFilters, clearAllFiltersAndTaxa, layoutMode, exitLayoutModeForTaxon, originLayout, filters.place, openPlace, goToPlaceView, returnToLayoutMode, fromPopstateRef]);
 
   // Reset all other filters when taxa selection changes
   const prevTaxaRef = useRef(selectedTaxa);
@@ -375,6 +382,8 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
     // URL hydration (useFilterParams starts empty then populates from URL) and
     // there are no taxa-specific filters to reset when nothing was selected before.
     if (prev.size === 0) return;
+    // A place is kept from one taxon to the next, and dropped with the rest on
+    // the way back to a landing page (docs/specs/place.md, R12).
     clearAllFilters();
   }, [selectedTaxa, clearAllFilters, fromPopstateRef]);
 
@@ -394,6 +403,11 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
   // The same for a realm: a taxon reached from the Realm view is looked at in
   // its realm (breadcrumb Realm / Freshwater / taxon), not filtered by it.
   const placeRealms = panesActive && originLayout === "realm" && selectedSystems.size > 0 ? selectedSystems : null;
+  // And for a place (docs/specs/place.md, R15), picked on the Place view's map
+  // or set from the Place card: the breadcrumb is Place / its name / taxon,
+  // and Clear all keeps it. In a taxon reached from another view (a country,
+  // a realm) the place is a filter with a chip instead.
+  const placeHere = panesActive && originLayout === "place" ? filters.place : null;
   // A realm has an Awaiting 1st Assessment list where it has a % assessed (an
   // unassessed species' realm is CoL's, and REALM_PERCENT_GROUPS lists where
   // CoL gives one for nearly every species): one taxon, under realms listed for it.
@@ -608,7 +622,8 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
   // The Country view (its map, or a country's summary table, before a taxon
   // is picked) has it too, the same way: All Species' rows, narrowed to the
   // selected countries. It has no other filters, and no Awaiting view.
-  const onHome = selectedTaxa.size === 0 && !isScopeLayout(layoutMode) && urlSpecies == null;
+  // Not the Place view either: it is a map, with no summary to put triage beside.
+  const onHome = selectedTaxa.size === 0 && !isScopeLayout(layoutMode) && layoutMode !== "place" && urlSpecies == null;
   const onCountryView = selectedTaxa.size === 0 && layoutMode === "country" && urlSpecies == null;
 
   /** A summary-table row below the top level, or a breadcrumb level: go to it. */
@@ -652,7 +667,7 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
   };
 
   return {
-    panesActive, panesSingle, placeCountries, placeRealms, realmAwaiting, placeAwaiting, goToCountries, goToRealms, leaveRealm, changeRealms, leavePlace, changePlace, originLayout, toggleSubgroup, clearAllFilters,
+    panesActive, panesSingle, placeCountries, placeRealms, placeHere, realmAwaiting, placeAwaiting, goToCountries, goToRealms, leaveRealm, changeRealms, leavePlace, changePlace, originLayout, toggleSubgroup, clearAllFilters,
     viewMode, onViewModeChange, switchViewWithMatch, switchViewWithBreakdown, isNewAssessments, selectedRow, setSelectedRow, neNoteOpen, setNeNoteOpen,
     neNoteRef, taxonRank, dataAsOf, layoutMode, setLayoutMode, navigateToTaxonSubgroup, openRealmTaxon,
     exitLayoutModeForTaxon, returnToLayoutMode, enterCountryDrilldown, selectedTaxa, setSelectedTaxa,
@@ -686,6 +701,7 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
     habitatImportanceMenuRef, habitatSeasonMenuRef, habitatSuitabilityMenuRef, handleSearch, currentPage,
     setCurrentPage, pageSize, setPageSize, rowsChoice, setFitRows, PAGE_SIZE, onHome, onCountryView,
     assessmentTextQuery, setAssessmentText, textFuzzy, setTextFuzzy,
+    openPlace, goToPlaceView,
   };
 }
 
