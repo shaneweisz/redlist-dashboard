@@ -198,7 +198,7 @@ export function PlaceCard() {
           <p>
             {answer.minRecords != null
               // More species than GBIF lists (R7): the total is not known, so none is given.
-              ? <>Across all taxa, more than 10,000 species have GBIF records here. GBIF lists the 10,000 most recorded and no more, so some with {leftOutRecords(answer.minRecords)} here are left out; a smaller place lists them all.{byList ? <> Of those listed: <span data-place-breakdown>{byList.text}</span>.</> : null}</>
+              ? <>Across all taxa, more than 10,000 species have GBIF records here. GBIF lists the 10,000 most recorded and no more, so some with {leftOutRecords(answer.minRecords)} here are left out; a smaller place lists them all.{byList ? <> Of the {answer.records.size.toLocaleString()} listed (names the Red List treats as one are merged): <span data-place-breakdown>{byList.text}</span>.</> : null}</>
               : <>Across all taxa, {answer.records.size.toLocaleString()} species have GBIF records here{byList ? <>: <span data-place-breakdown>{byList.text}</span></> : null}.</>}
             {answer.truncated && answer.minRecords == null && <> Part of the answer did not load, so some are not listed. Try again, or a smaller place.</>}
           </p>

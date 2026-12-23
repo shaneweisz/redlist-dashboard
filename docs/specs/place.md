@@ -249,7 +249,9 @@ With a place set:
   what is picked, with one button that opens it. Nothing is picked at first:
   the panel says to search or click.
 - The search is the Place card's (R19): one box, searched as it is typed
-  (after a pause of 0.4 s; "Search" or Enter asks the same words again),
+  (after a pause of 0.4 s). There is no Search button: Enter takes the first
+  result (or, with none, asks the same words again), Down moves into the
+  results and Up and Down through them,
   answered as protected areas and places; a pasted pair of coordinates is a
   point, on Enter.
 - A protected area found by name on the landing, with no map open, opens
@@ -486,7 +488,10 @@ cached.
   order, a family, a Specialist Group) has the other's count once it is
   shown, as before. Not under a regional scope, whose lists are others, nor
   on a phone, whose view tabs carry no counts in a place.
-- **The map panel** counts a pick before it is opened: "5,366 species: 1,317
+- **The map panel** counts a pick before it is opened, above its button
+  (after any protected areas at the point). A pick with no records says "No
+  GBIF records here. Try a larger distance, or another place." and its
+  button is off. The count reads: "5,366 species: 1,317
   assessed (113 threatened), 3,839 awaiting a first assessment, 210 not in
   the lists." It is the place's own answer, asked 1.5 s after the pick
   rests (so stepping through distances or dragging the circle asks once),

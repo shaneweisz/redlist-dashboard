@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { PLACE_SEARCH_EVENT, takePlaceSearch } from "@/lib/place-search-handoff";
 import { PlaceSearchSections } from "@/components/mapping/PlaceSearchSections";
 import { chartControlClass } from "@/components/redlist/chart-controls";
@@ -73,14 +73,30 @@ export function PlaceFinder({
       setDraft("");
       return onCoordinates(pair.lat, pair.lon);
     }
+    // Enter takes the first result, as in the search bar; with none, the words are asked again.
+    const first = rows()[0];
+    if (first) return first.click();
     setNonce((n) => n + 1);
+  };
+  const results = useRef<HTMLDivElement>(null);
+  const rows = () => [...(results.current?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ?? [])];
+  /** Up and down move through the results; up from the first returns to the box. */
+  const moveInResults = (e: React.KeyboardEvent) => {
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    const all = rows();
+    const at = all.indexOf(document.activeElement as HTMLButtonElement);
+    if (at < 0) return;
+    e.preventDefault();
+    const next = all[at + (e.key === "ArrowDown" ? 1 : -1)];
+    if (next) next.focus();
+    else if (e.key === "ArrowUp") results.current?.parentElement?.querySelector("input")?.focus();
   };
   /** A result was taken: the list has done its work. */
   const taken = () => { setDraft(""); onPreviewPlace?.(null); };
 
   return (
     <div data-place-finder className="flex flex-col gap-2">
-      <form onSubmit={(e) => { e.preventDefault(); search(); }} className="flex items-center gap-1.5">
+      <form onSubmit={(e) => { e.preventDefault(); search(); }}>
         <input
           type="search"
           value={draft}
@@ -90,23 +106,18 @@ export function PlaceFinder({
             onSearch?.();
             if (!e.target.value) onPreviewPlace?.(null);
           }}
+          // Down goes into the results; Enter takes the first of them (or asks again).
+          onKeyDown={(e) => { if (e.key === "ArrowDown" && rows()[0]) { e.preventDefault(); rows()[0].focus(); } }}
           placeholder="A protected area or place"
-          aria-label="Search for a place or protected area"
-          className="min-w-0 flex-1 px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-zinc-400 dark:focus:ring-zinc-500 text-sm"
+          aria-label="Search for a place or protected area. Results appear as you type; the arrow keys move through them."
+          className="w-full px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-zinc-400 dark:focus:ring-zinc-500 text-sm"
         />
-        <button
-          type="submit"
-          disabled={draft.trim().length < 2}
-          className="px-2.5 py-1.5 rounded-lg text-sm font-medium bg-zinc-800 text-white hover:bg-zinc-900 dark:bg-zinc-200 dark:text-zinc-900 dark:hover:bg-white disabled:opacity-40 disabled:cursor-default transition-colors"
-        >
-          Search
-        </button>
       </form>
       {query.length > 0 && query.length < AREA_SEARCH_MIN && (
         <p className="text-xs text-zinc-500 dark:text-zinc-400">Protected areas are searched from {AREA_SEARCH_MIN} letters.</p>
       )}
       {query.length >= 2 && (
-        <div className="rounded-lg border border-zinc-200 dark:border-zinc-700 text-xs overflow-hidden empty:hidden">
+        <div ref={results} onKeyDown={moveInResults} className="rounded-lg border border-zinc-200 dark:border-zinc-700 text-xs overflow-hidden empty:hidden">
           <PlaceSearchSections
             areas={areas}
             places={places}

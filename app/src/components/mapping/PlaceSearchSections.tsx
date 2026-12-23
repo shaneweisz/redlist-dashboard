@@ -4,10 +4,10 @@ import type { SearchResults } from "@/hooks/mapping/useSearchResults";
 import { GEOCODER_ATTRIBUTION, formatKind, isParkKind, type Place } from "@/lib/mapping/geocode";
 import { foldName, type ProtectedAreaHit } from "@/lib/mapping/protected-area-search";
 
-const HEADING = "px-2 pt-1.5 pb-0.5 text-[10px] font-medium uppercase tracking-wide text-zinc-400";
+const HEADING = "px-2 pt-1.5 pb-0.5 text-[10px] font-medium uppercase tracking-wide text-zinc-500 dark:text-zinc-400";
 const SUB = "font-normal normal-case tracking-normal";
 const ROW = "block w-full px-2 py-1.5 text-left hover:bg-zinc-50 dark:hover:bg-zinc-700 disabled:opacity-50";
-const NOTE = "px-2 py-1.5 text-zinc-400";
+const NOTE = "px-2 py-1.5 text-zinc-500 dark:text-zinc-400";
 const FAILED = "px-2 py-1.5 text-amber-600 dark:text-amber-400";
 
 /**
@@ -52,13 +52,13 @@ export function PlaceSearchSections({
     <div data-place-results>
       {areasShown && (
         <section data-place-results-areas aria-label="Protected areas">
-          <h3 className={HEADING}>Protected areas <span className={SUB}>· species recorded inside the boundary</span></h3>
+          <h3 className={HEADING}>Protected areas <span className={SUB}>· the whole boundary</span></h3>
           {areas.loading ? (
-            <div className={NOTE}>Searching WDPA…</div>
+            <div className={NOTE}>Searching protected areas…</div>
           ) : areas.failed ? (
             <div className={FAILED}>The protected area search (WDPA) could not be reached.</div>
           ) : areasListed.length === 0 ? (
-            <div className={NOTE}>No protected area of that name. Try its official or local name, or pick a place below.</div>
+            <div className={NOTE}>No protected area of that name. Try its official or local name.</div>
           ) : (
             areasListed.map((hit) => (
               <button key={hit.siteId} type="button" disabled={disabled} onClick={() => onPickArea(hit)} className={ROW}>
