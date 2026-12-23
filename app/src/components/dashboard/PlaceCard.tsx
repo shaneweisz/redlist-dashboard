@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { HoverTooltip } from "@/components/redlist/tooltips";
 import { chartControlClass } from "@/components/redlist/chart-controls";
@@ -8,6 +9,7 @@ import { Spinner } from "@/components/dashboard/parts";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { SKIP_PLACE } from "@/lib/dashboard/values";
 import { PlaceSearchSections } from "@/components/mapping/PlaceSearchSections";
+import { placeOnMap } from "@/lib/mapping/place-on-map";
 import { useSearchResults } from "@/hooks/mapping/useSearchResults";
 import { PARK_BOUNDARY_OFFSET, areaFilter, placeFilterChecklistHref, placeFilterFromSearch } from "@/lib/checklist/from-place";
 import { searchPlaces } from "@/lib/mapping/geocode";
@@ -16,6 +18,8 @@ import { parseCoordinatePair } from "@/lib/mapping/georeferences";
 import { locate, locateFailureMessage, platformOf } from "@/lib/mapping/locate";
 import { NEARBY_CHECKLIST_LIMIT, NEARBY_RADII_KM, NEARBY_RADIUS_DEFAULT } from "@/lib/mapping/nearby-species";
 import { circlePlace, placeLabel, type PlaceFilter } from "@/lib/place";
+
+const PlaceSnippet = dynamic(() => import("./PlaceSnippet"), { ssr: false });
 
 const LINK = "underline decoration-dotted hover:text-zinc-700 dark:hover:text-zinc-200";
 
@@ -120,6 +124,10 @@ export function PlaceCard() {
     return { within, matched, unlinked };
   }, [answer, taxaFilteredSpecies, matchesFilters, chartsLoading]);
 
+  // Where it is, once that is known: a circle at once, a protected area when its boundary has loaded.
+  const boundary = answer?.boundary ?? null;
+  const onMap = useMemo(() => (filter ? placeOnMap(filter.place, boundary) : null), [filter, boundary]);
+
   const title = (
     <span className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
       Place
@@ -217,6 +225,10 @@ export function PlaceCard() {
       </div>
 
       <p className="text-sm text-zinc-800 dark:text-zinc-100">{placeLabel(place, name ?? answer?.siteName)}</p>
+
+      {onMap && (
+        <PlaceSnippet place={onMap} label={placeLabel(place, name ?? answer?.siteName)} onOpen={isNewAssessments ? undefined : goToPlaceView} />
+      )}
 
       {place.kind === "circle" && (
         <div role="group" aria-label="Distance from the point" className="flex flex-wrap items-center gap-1">

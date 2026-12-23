@@ -384,7 +384,7 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
     if (prev.size === 0) return;
     // A place is kept from one taxon to the next, and dropped with the rest on
     // the way back to a landing page (docs/specs/place.md, R12).
-    clearAllFilters({ keepPlace: selectedTaxa.size > 0 });
+    clearAllFilters();
   }, [selectedTaxa, clearAllFilters, fromPopstateRef]);
 
   // The panes layout: where a taxon's charts and species show.

@@ -177,6 +177,10 @@ With no place set:
 With a place set:
 
 - The name (R9), and "Clear", which removes the place.
+- A small map of where it is: the circle or the boundary on a street map
+  that does not move, shown once the shape is known (a protected area's when
+  its boundary has loaded; none for a site across the date line). Under
+  Species Assessed, pressing it opens the Place view on the place.
 - For a circle, the radius chips. Picking one sets the same centre and name
   with that radius.
 - The count: "**412** of the 1,932 species selected have GBIF records here".
@@ -218,11 +222,10 @@ With a place set:
   overlays are on. Pointing at a site's offer draws its boundary.
   Pressing one opens All Species under Species Assessed in that place (R15),
   with no other filter, in one history entry.
-- The view remembers how it was when a place was last opened from it: where
-  it looked, the point, the radius and a protected area searched for (the basemap and overlays start again).
-  It opens that way whenever it is next opened at the same address, which is
-  what Back does, and also Group by → Place later in the same visit. A reload
-  forgets it.
+- A place opened from the view is kept in the view's own address
+  (`layout=place&place=`), so Back returns to the map on that place: framed,
+  with its ring or boundary. The point's callout, the basemap and the
+  overlays start again.
 - Opened with a place already set (the card's "Map"), the map frames it and
   draws its ring or boundary. Entering this way drops the taxon and every
   other filter.
@@ -237,8 +240,9 @@ The landing page is always Species Assessed, so the view is too.
   Assessed, Awaiting 1st Assessment), of any other filter, and of regional
   scope. (With a filter on, the header shows the match count where the view
   tabs are, so the view changes by clearing filters or by address.)
-- Cleared: the chip's ×, the card's "Clear", "Clear all filters" (for a place
-  set from the card; one the reader is in stays, R15), returning to
+- Kept too by "Clear all filters": the place is where the reader is (R15),
+  not one of the filters.
+- Cleared: the breadcrumb's ×, the card's "Clear", returning to
   a landing page (by a breadcrumb, Home, or deselecting the last taxon),
   switching Group by away from Place, and a jump from the search bar, which
   opens its result with no filters, this one included.
@@ -268,10 +272,14 @@ reader is standing.
 
 ### R15. A place the reader is in
 
-A place picked in the Place view is where the reader is, as a country picked
-in Group by Country is; a place set from the Place card is a filter. The
-address tells them apart: `origin=place` beside `place=`. `origin=place` with
-no place is dropped.
+A taxon looked at in a place is in it, as one reached from Group by Country
+is in a country, however the place was set: picked in the Place view, or
+searched for in the Place card of a taxon already open (the fungi, then
+Kruger: the page becomes the fungi in Kruger, with the other filters as they
+were). The address says so with `origin=place` beside `place=`; it is implied
+by a place with a taxon, so an address without it reads the same, and
+`origin=place` with no place is dropped. A place takes over from the country
+or realm a taxon was reached in: those stay as filters.
 
 In a place the reader is in:
 
@@ -291,10 +299,8 @@ In a place the reader is in:
   load, when the struck-through chip says so (R8).
 - "Clear all filters" keeps it. The All Species row of the taxon picker opens
   All species in the place; from All species, it opens the Place view.
-- The Place card is as for a filter. Its "Clear" leaves the place.
+- The Place card's "Clear" leaves the place.
 - Home returns to the Place view.
-
-The same place becomes a filter again when it is set from the card.
 
 ### R16. Records in the place, in the list
 

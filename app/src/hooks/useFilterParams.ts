@@ -8,7 +8,7 @@ import { endOverlay, overlayIsOpen, overlayMark } from "@/lib/dashboard/overlay-
 import { LITERATURE_RANGE_KEYS, literatureKeyParts, type LiteratureRanges } from "@/lib/literature";
 import { DEFAULT_GBIF_RECORD_MODE, type GbifRecordMode, GBIF_RANGE_KEYS, DEFAULT_GBIF_CHART_KEY, gbifKeyParts, type GbifRangeKey, type GbifRanges } from "@/lib/gbif-records";
 import {
-  parseParams, mergeParamsIntoSearch, clearedFilters, viewSwitchReset, filterKey, scopeAppliesTo, SPECIES_SCOPED_RESET,
+  parseParams, mergeParamsIntoSearch, clearedFilters, placeRule, openPlaceStep, placeViewStep, clearAllStep, viewSwitchReset, filterKey, scopeAppliesTo, SPECIES_SCOPED_RESET,
   type FilterState, type ViewMode, type LayoutMode, type DetailTabParam, DEFAULT_DETAIL_TAB, type MapSortKey, type ExactFilters,
   type SortField, type TriageGroup,
 } from "@/lib/filter-params";
@@ -123,9 +123,9 @@ export function useFilterParams() {
     setState(prev => {
       const stepped = step(prev);
       if (stepped === prev) return prev;
-      // A place opened from the Place view is where the reader is (origin=place)
-      // only while there is one: cleared, it leaves no way back behind.
-      const next = stepped.originLayout === "place" && !stepped.place ? { ...stepped, originLayout: null } : stepped;
+      // What holds of a place in every state (a taxon in a place is in it, a
+      // landing page has none), whichever setter stepped here.
+      const next = placeRule(stepped);
       queueMicrotask(() => syncUrl(next, push));
       return next;
     });
@@ -265,10 +265,9 @@ export function useFilterParams() {
   const openPlace = useCallback(
     (place: PlaceFilter) => {
       fromPopstateRef.current = true;
-      change((prev) => ({
-        ...prev, ...clearedFilters(), place,
-        taxa: new Set(["all"]), subgroups: new Set<string>(), layoutMode: null, originLayout: "place", ...SPECIES_SCOPED_RESET,
-      }), true);
+      // The map's own entry keeps the pick, so Back returns to the map on it.
+      change((prev) => (prev.layoutMode === "place" ? { ...prev, place } : prev), false);
+      change((prev) => openPlaceStep(prev, place), true);
     },
     [change]
   );
@@ -278,10 +277,7 @@ export function useFilterParams() {
   const goToPlaceView = useCallback(
     () => {
       fromPopstateRef.current = true;
-      change((prev) => ({
-        ...prev, ...clearedFilters(), place: prev.place,
-        taxa: new Set<string>(), subgroups: new Set<string>(), layoutMode: "place", originLayout: null, ...SPECIES_SCOPED_RESET,
-      }), true);
+      change(placeViewStep, true);
     },
     [change]
   );
@@ -521,16 +517,8 @@ export function useFilterParams() {
   // breadcrumb's place, see inPlace), not a filter of the taxon: clearing the
   // filters, or the reset on a taxon change, keeps them.
   const clearAllFilters = useCallback(
-    (opts?: { push?: boolean; keepSubgroups?: boolean; keepPlace?: boolean }) => change((prev) => ({
-      ...prev, ...clearedFilters(),
-      ...(opts?.keepSubgroups ? { subgroups: prev.subgroups } : {}),
-      // The reset on a taxon change keeps the Place filter: a place is not a
-      // property of a taxon (docs/specs/place.md, R12).
-      ...(opts?.keepPlace || prev.originLayout === "place" ? { place: prev.place } : {}),
-      ...(prev.originLayout === "country" ? { countries: prev.countries } : {}),
-      // A realm a taxon was reached in from the Realm view is where it is too.
-      ...(prev.originLayout === "realm" ? { systems: prev.systems } : {}),
-    }), !!opts?.push && !overlayIsOpen()),
+    (opts?: { push?: boolean; keepSubgroups?: boolean }) =>
+      change((prev) => clearAllStep(prev, opts?.keepSubgroups), !!opts?.push && !overlayIsOpen()),
     [change]
   );
 

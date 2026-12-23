@@ -812,11 +812,54 @@ export const TRACKED_FILTER_PARAMS: TrackedParam[] = FIELDS.flatMap((f) => param
 export function parseParams(search: string): FilterState {
   const p = new URLSearchParams(search);
   const state = Object.fromEntries(FIELDS.map((f) => [f, param(f).parse(p)])) as FilterState;
-  // A place filters a taxon's species, or is what the Place view opened on: a
-  // landing page shows neither, so its address carries none (docs/specs/place.md, R12).
-  if (state.place && state.taxa.size === 0 && state.layoutMode !== "place") state.place = null;
-  if (state.originLayout === "place" && !state.place) state.originLayout = null;
-  return state;
+  return placeRule(state);
+}
+
+/**
+ * What holds of a place in every state, read from an address or stepped to
+ * (docs/specs/place.md, R12, R15):
+ *
+ * - a place is of a taxon's species, or is what the Place view opened on: a
+ *   landing page shows neither, so it carries none;
+ * - a taxon looked at in a place is in it (`origin=place`: the breadcrumb's
+ *   place, kept by Clear all), however the place was set;
+ * - with no place there is no place to be in.
+ */
+export function placeRule(state: FilterState): FilterState {
+  const place = state.place && state.taxa.size === 0 && state.layoutMode !== "place" ? null : state.place;
+  const originLayout = place && state.taxa.size > 0 ? "place" : state.originLayout === "place" ? null : state.originLayout;
+  return place === state.place && originLayout === state.originLayout ? state : { ...state, place, originLayout };
+}
+
+/** The Place view's pick: All Species in the place, with no other filter (R11). */
+export function openPlaceStep(prev: FilterState, place: PlaceFilter): FilterState {
+  return placeRule({
+    ...prev, ...clearedFilters(), place,
+    taxa: new Set(["all"]), subgroups: new Set<string>(), layoutMode: null, originLayout: "place", ...SPECIES_SCOPED_RESET,
+  });
+}
+
+/** The Place view on the place a taxon was looked at in: the place stays, the taxon and filters go (R11). */
+export function placeViewStep(prev: FilterState): FilterState {
+  return placeRule({
+    ...prev, ...clearedFilters(), place: prev.place,
+    taxa: new Set<string>(), subgroups: new Set<string>(), layoutMode: "place", originLayout: null, ...SPECIES_SCOPED_RESET,
+  });
+}
+
+/**
+ * Clear all, and the reset on a taxon change: every filter goes, and where
+ * the reader is stays (a place, the countries of the Country view, the realm
+ * of the Realm view).
+ */
+export function clearAllStep(prev: FilterState, keepSubgroups = false): FilterState {
+  return placeRule({
+    ...prev, ...clearedFilters(),
+    ...(keepSubgroups ? { subgroups: prev.subgroups } : {}),
+    ...(prev.originLayout === "place" ? { place: prev.place } : {}),
+    ...(prev.originLayout === "country" ? { countries: prev.countries } : {}),
+    ...(prev.originLayout === "realm" ? { systems: prev.systems } : {}),
+  });
 }
 
 /**

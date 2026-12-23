@@ -44,7 +44,7 @@ import {
   type NearbyRadiusKm,
 } from "@/lib/mapping/nearby-species";
 import { boundsOf, circleBounds } from "@/lib/mapping/place-on-map";
-import { circlePlace, formatPlace, PLACE_NAME_MAX, type PlaceFilter } from "@/lib/place";
+import { circlePlace, PLACE_NAME_MAX, type PlaceFilter } from "@/lib/place";
 
 const MapPlaceSearch = dynamic(() => import("./MapPlaceSearch"), { ssr: false });
 const MapOverlayLayers = dynamic(() => import("./overlays/MapOverlayLayers"), { ssr: false });
@@ -56,16 +56,6 @@ const RING_LAYER = nearbyRingGrabLayerId(PANEL);
 
 /** Where the map looks before it knows anything: the whole world, once. */
 const WORLD_VIEW = { longitude: 10, latitude: 25, zoom: 1.4 };
-
-/**
- * The map as it was when a place was last opened from it: where it looked, the
- * point chosen and the radius. Back from All Species mounts this view afresh
- * (the panes take its place), and it should come back as it was left (R11).
- * `from` is the place the view was on then ("" for none): Back returns to that
- * address, and only the view of that address is the one that was left.
- * Kept for the page's life, not in the address: it is the reader's own view.
- */
-let left: { from: string; view: typeof WORLD_VIEW; point: { lng: number; lat: number; name: string | null }; radiusKm: NearbyRadiusKm; site: ProtectedSite | null } | null = null;
 
 /** The point last clicked, and what is known about it so far. */
 type Clicked = {
@@ -112,12 +102,8 @@ export default function PlaceMapView({
   useDismissOnOutsideClick(overlaysRef, overlaysOpen, () => setOverlaysOpen(false));
 
   /** The radius the ring is drawn at and a circle is opened with. */
-  // The address the view is at, as `left` keeps it.
-  const [openedOn] = useState(() => (place ? formatPlace(place.place) : ""));
-  // Back at the address it was left at, the map is as it was left.
-  const [resumed] = useState(() => (left?.from === openedOn ? left : null));
   const [radiusKm, setRadiusKm] = useState<NearbyRadiusKm>(
-    resumed?.radiusKm ?? (place?.place.kind === "circle" ? place.place.radiusKm : NEARBY_RADIUS_DEFAULT)
+    place?.place.kind === "circle" ? place.place.radiusKm : NEARBY_RADIUS_DEFAULT
   );
   /** Touch screens are tapped, not clicked, and the help line should say so. */
   const [coarse] = useState(() => window.matchMedia("(pointer: coarse)").matches);
@@ -130,21 +116,17 @@ export default function PlaceMapView({
   /** The point the callout and the ring are about. */
   // Opened on a circle (the card's Map link): its centre is the point, from the start.
   const [clicked, setClicked] = useState<Clicked | null>(() =>
-    resumed
-      ? { ...resumed.point, elevation: null, elevationLoading: true }
-      : place?.place.kind === "circle"
-        ? { lng: place.place.lng, lat: place.place.lat, name: place.name, elevation: null, elevationLoading: true }
-        : null
+    place?.place.kind === "circle"
+      ? { lng: place.place.lng, lat: place.place.lat, name: place.name, elevation: null, elevationLoading: true }
+      : null
   );
   const elevationQueryId = useRef(0);
   /** The protected areas the clicked point is inside, each with a boundary GBIF takes. */
   const [parksHere, setParksHere] = useState<{ at: string; parks: ParkHere[] } | null>(null);
   /** The boundary of the protected area the view opened on. */
-  const [openedArea, setOpenedArea] = useState<GeoJSON.MultiPolygon | null>(resumed?.site?.geometry ?? null);
+  const [openedArea, setOpenedArea] = useState<GeoJSON.MultiPolygon | null>(null);
   /** A protected area picked in the search: offered at the point its callout opened on. */
-  const [searchedSite, setSearchedSite] = useState<{ at: string; site: ProtectedSite } | null>(
-    resumed?.site ? { at: `${resumed.point.lat},${resumed.point.lng}`, site: resumed.site } : null
-  );
+  const [searchedSite, setSearchedSite] = useState<{ at: string; site: ProtectedSite } | null>(null);
   /** What a protected area picked in the search is waiting on, or why it came to nothing. */
   const [siteNote, setSiteNote] = useState<string | null>(null);
   /** The pick on its way: a newer one, or a point chosen meanwhile, drops it. */
@@ -217,14 +199,14 @@ export default function PlaceMapView({
     return () => controller.abort();
   }, [clickedAt]); // eslint-disable-line react-hooks/exhaustive-deps -- the point, not the callout's other fields
 
-  /** The view opened on a place, or as it was left: frame it, and read what its ring or boundary needs. */
+  /** The view opened on a place: frame it, and read what its ring or boundary needs. */
   const opened = useRef(false);
   useEffect(() => {
-    if (opened.current || (!place && !resumed)) return;
+    if (opened.current || !place) return;
     opened.current = true;
-    const p = resumed ? { kind: "circle" as const, ...resumed.point } : place!.place;
+    const p = place.place;
     if (p.kind === "circle") {
-      if (!resumed && place?.place.kind === "circle") fit(circleBounds(p.lat, p.lng, place.place.radiusKm), 0);
+      fit(circleBounds(p.lat, p.lng, p.radiusKm), 0);
       const query = ++elevationQueryId.current;
       elevationAt(p.lng, p.lat)
         .catch(() => null)
@@ -243,7 +225,7 @@ export default function PlaceMapView({
         if (bounds) fit(bounds, 0);
       })
       .catch(() => {});
-  }, [place, resumed, fit]);
+  }, [place, fit]);
 
   /** Takes the map to where the reader is, and offers the species there. */
   const goToMe = useCallback(async () => {
@@ -316,22 +298,8 @@ export default function PlaceMapView({
     [clicked, radiusKm]
   );
 
-  /** A place was picked: the map is remembered as it is, and the dashboard opens the place. */
-  const open = (filter: PlaceFilter) => {
-    const map = mapRef.current?.getMap();
-    if (map && clicked) {
-      const centre = map.getCenter();
-      left = {
-        from: openedOn,
-        view: { longitude: centre.lng, latitude: centre.lat, zoom: map.getZoom() },
-        point: { lng: clicked.lng, lat: clicked.lat, name: clicked.name },
-        radiusKm,
-        // A protected area searched for comes back drawn and on offer.
-        site: searchedSite && searchedSite.at === clickedAt ? searchedSite.site : null,
-      };
-    }
-    onOpen(filter);
-  };
+  /** A place was picked: the dashboard opens it. */
+  const open = onOpen;
   const parks = clicked && parksHere?.at === clickedAt ? parksHere.parks : [];
   // The site searched for, while the callout is still where it opened.
   const searched = searchedSite && searchedSite.at === clickedAt ? searchedSite.site : null;
@@ -475,7 +443,7 @@ export default function PlaceMapView({
           // The search's credit with the imagery's, in MapLibre's own.
           attributionControl={{ compact: true, customAttribution: GEOCODER_ATTRIBUTION }}
           ref={mapRef}
-          initialViewState={resumed?.view ?? WORLD_VIEW}
+          initialViewState={WORLD_VIEW}
           mapStyle={BASEMAP_STYLES[basemap].style}
           style={{ width: "100%", height: "100%" }}
           interactiveLayerIds={[RING_LAYER]}
