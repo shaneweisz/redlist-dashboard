@@ -21,7 +21,7 @@ function gbif(species: { key: string; n: number; kingdom?: string; phylum?: stri
     const offset = Number(p.get("facetOffset") ?? 0);
     if (offset > 10_000) throw new Error("facetOffset must not be greater than 10000");
     const counts = [...rows].sort((a, b) => b[1] - a[1]).slice(offset, offset + Number(p.get("facetLimit"))).map(([name, count]) => ({ name, count }));
-    return { facets: [{ counts }] };
+    return { count: within.reduce((sum, x) => sum + x.n, 0), facets: [{ counts }] };
   };
   return { ask, asked };
 }
@@ -60,6 +60,15 @@ describe("wholeSpeciesList", () => {
     expect(list.counts.get("x8999")).toBe(1);
     expect(asked.some((q) => q.includes("facet=phylumKey") && q.includes("kingdomKey=N"))).toBe(true);
     expect(asked.some((q) => q.includes("facet=phylumKey") && q.includes("kingdomKey=P"))).toBe(false);
+  });
+
+  it("does not page a part again when the next rank down names all of its records", async () => {
+    const species = [...many("x", 9_000, { kingdom: "N" }), ...many("p", 4_000, { kingdom: "P" })];
+    const { ask, asked } = gbif(species);
+    const list = await wholeSpeciesList(where, ask);
+    expect(list.counts.size).toBe(13_000);
+    // The root: its first page, the look past the stop, its kingdoms; no pages two to ten.
+    expect(asked.filter((q) => !q.includes("kingdomKey=")).length).toBe(3);
   });
 
   it("keeps a species the next rank down does not name, from the part's own list", async () => {

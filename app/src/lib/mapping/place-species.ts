@@ -16,7 +16,7 @@ export const GBIF_FACET_MAX_OFFSET = 10_000;
 /** The ranks a list is split by, in turn, in the checklist's own keys. */
 export const SPLIT_RANKS = ["kingdomKey", "phylumKey", "classKey", "orderKey", "familyKey"] as const;
 
-interface FacetResponse { facets?: { counts?: { name: string; count: number }[] }[] }
+interface FacetResponse { count?: number; facets?: { counts?: { name: string; count: number }[] }[] }
 type Ask = (url: string) => Promise<unknown>;
 
 export interface WholeSpeciesList {
@@ -59,6 +59,11 @@ export async function wholeSpeciesList(
     const json = (await get(nearbyFacetUrl({ ...where, categories: null, facet: field, filter, facetOffset, facetLimit }))) as FacetResponse;
     return json?.facets?.[0]?.counts ?? [];
   };
+  /** A part's next rank down, with the part's records to check the rank names them all. */
+  const ranked = async (filter: Record<string, string>, rank: string) => {
+    const json = (await get(nearbyFacetUrl({ ...where, categories: null, facet: rank, filter, facetLimit: GBIF_FACET_PAGE }))) as FacetResponse;
+    return { counts: json?.facets?.[0]?.counts ?? [], total: json?.count ?? Infinity };
+  };
   const add = (rows: { name: string; count: number }[]) => {
     for (const row of rows) counts.set(String(row.name), row.count);
   };
@@ -82,12 +87,17 @@ export async function wholeSpeciesList(
     if (first.length < GBIF_FACET_PAGE) return;
     // A full page: is there more than the paging reaches?
     const beyond = await facet(filter, "speciesKey", GBIF_FACET_MAX_OFFSET, 1);
-    // Its own most recorded 10,000 either way: all of it when that is all,
-    // and otherwise what holds any species the next rank down does not name.
-    const least = await rest(filter);
-    if (beyond.length === 0) return;
+    if (beyond.length === 0) {
+      await rest(filter);
+      return;
+    }
     const rank = SPLIT_RANKS[depth];
-    const children = rank && now() - started < deadlineMs ? await facet(filter, rank, 0, GBIF_FACET_PAGE) : [];
+    const below = rank && now() - started < deadlineMs ? await ranked(filter, rank) : null;
+    const children = below?.counts ?? [];
+    // Its own most recorded 10,000 as well, unless the next rank down names
+    // every record of it: they hold any species that rank does not place.
+    const whole = below != null && children.reduce((sum, child) => sum + child.count, 0) >= below.total;
+    const least = children.length > 0 && whole ? Infinity : await rest(filter);
     if (children.length === 0) {
       // Not split further: what is past the stop stays out, and is said.
       if (Number.isFinite(least)) minRecords = Math.max(minRecords ?? 0, least);

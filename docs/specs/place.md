@@ -129,8 +129,9 @@ GBIF lists the species of one question most recorded first and stops at the
 10,000th. A list that reaches the stop is asked for again in parts: by
 kingdom, then an overflowing kingdom's phyla, then classes, orders and
 families (in the checklist's own keys, as GBIF's facets give them), until
-every part is whole. Each overflowing part's own 10,000 are kept too, for
-any species the next rank down does not name. A small place costs one
+every part is whole. An overflowing part's own 10,000 are kept too, for any
+species the next rank down does not place, unless that rank's parts add up
+to all of its records. A small place costs one
 request; a 50 km circle around a large city some tens.
 
 A part is left unsplit when there is no rank left to split by, or 40 seconds
