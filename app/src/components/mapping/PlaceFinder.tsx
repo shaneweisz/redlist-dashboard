@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { PLACE_SEARCH_EVENT, takePlaceSearch } from "@/lib/place-search-handoff";
 import { PlaceSearchSections } from "@/components/mapping/PlaceSearchSections";
 import { chartControlClass } from "@/components/redlist/chart-controls";
@@ -11,9 +11,12 @@ import type { NearbyRadiusKm } from "@/lib/mapping/nearby-species";
 import { PLACE_RADII_KM } from "@/lib/place";
 import { AREA_SEARCH_MIN, searchProtectedAreas, type ProtectedAreaHit } from "@/lib/mapping/protected-area-search";
 
+/** How long the typing rests before the two services are asked. */
+const TYPING_PAUSE_MS = 400;
+
 /**
- * Finding a place by name (docs/specs/place.md, R19): one box, searched when
- * asked, answered as protected areas and places. The Place card and the Place
+ * Finding a place by name (docs/specs/place.md, R19): one box, searched as
+ * it is typed, answered as protected areas and places. The Place card and the Place
  * view's panel are both this, so a place is found the same way in each.
  */
 export function PlaceFinder({
@@ -42,41 +45,38 @@ export function PlaceFinder({
 }) {
   const [handed] = useState(() => (handoff ? takePlaceSearch() : null));
   const [draft, setDraft] = useState(handed ?? "");
-  /** What Search was last pressed on; `n` asks the same words again. */
-  const [asked, setAsked] = useState<{ q: string; n: number } | null>(handed ? { q: handed, n: 0 } : null);
-  const asks = useRef(0);
+  /** Bumped by Search: the same words are asked again, as after a failure. */
+  const [nonce, setNonce] = useState(0);
   // The search bar used again while this is open.
   useEffect(() => {
     if (!handoff) return;
     const take = () => {
       const q = takePlaceSearch();
-      if (!q) return;
-      asks.current += 1;
-      setDraft(q);
-      setAsked({ q, n: asks.current });
+      if (q) setDraft(q);
     };
     window.addEventListener(PLACE_SEARCH_EVENT, take);
     return () => window.removeEventListener(PLACE_SEARCH_EVENT, take);
   }, [handoff]);
-  const at = { debounceMs: 0, nonce: asked?.n ?? 0 };
-  const places = useSearchResults(asked?.q ?? "", (q, signal) => searchPlaces(q, { ...bias?.(), signal }), at);
-  const areas = useSearchResults(asked?.q ?? "", searchProtectedAreas, { ...at, minLength: AREA_SEARCH_MIN });
+
+  // Searched as it is typed, after a pause; a pair of coordinates is not a name.
+  const typed = draft.trim();
+  const query = parseCoordinatePair(typed) ? "" : typed;
+  const at = { debounceMs: TYPING_PAUSE_MS, nonce };
+  const places = useSearchResults(query, (q, signal) => searchPlaces(q, { ...bias?.(), signal }), at);
+  const areas = useSearchResults(query, searchProtectedAreas, { ...at, minLength: AREA_SEARCH_MIN });
 
   const search = () => {
-    const q = draft.trim();
-    if (q.length < 2) return;
+    if (typed.length < 2) return;
     onSearch?.();
-    const pair = parseCoordinatePair(q);
+    const pair = parseCoordinatePair(typed);
     if (pair) {
-      setAsked(null);
+      setDraft("");
       return onCoordinates(pair.lat, pair.lon);
     }
-    // Each press is its own ask, so one that failed is asked again, not shown again.
-    asks.current += 1;
-    setAsked({ q, n: asks.current });
+    setNonce((n) => n + 1);
   };
   /** A result was taken: the list has done its work. */
-  const taken = () => { setAsked(null); onPreviewPlace?.(null); };
+  const taken = () => { setDraft(""); onPreviewPlace?.(null); };
 
   return (
     <div data-place-finder className="flex flex-col gap-2">
@@ -86,7 +86,9 @@ export function PlaceFinder({
           value={draft}
           onChange={(e) => {
             setDraft(e.target.value);
-            if (!e.target.value) { onSearch?.(); taken(); }
+            // What was on its way belongs to the words before.
+            onSearch?.();
+            if (!e.target.value) onPreviewPlace?.(null);
           }}
           placeholder="A protected area or place"
           aria-label="Search for a place or protected area"
@@ -100,14 +102,17 @@ export function PlaceFinder({
           Search
         </button>
       </form>
-      {asked && (
+      {query.length > 0 && query.length < AREA_SEARCH_MIN && (
+        <p className="text-xs text-zinc-500 dark:text-zinc-400">Protected areas are searched from {AREA_SEARCH_MIN} letters.</p>
+      )}
+      {query.length >= 2 && (
         <div className="rounded-lg border border-zinc-200 dark:border-zinc-700 text-xs overflow-hidden empty:hidden">
           <PlaceSearchSections
             areas={areas}
             places={places}
             disabled={busy}
-            onPickArea={(hit) => { taken(); setDraft(""); onPickArea(hit); }}
-            onPickPlace={(place) => { taken(); setDraft(""); onPickPlace(place); }}
+            onPickArea={(hit) => { taken(); onPickArea(hit); }}
+            onPickPlace={(place) => { taken(); onPickPlace(place); }}
             onPreviewPlace={onPreviewPlace}
           />
         </div>

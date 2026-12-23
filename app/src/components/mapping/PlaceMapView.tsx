@@ -321,7 +321,8 @@ export default function PlaceMapView({
   const parksListed = clicked
     ? [...new Set(parks.map((x) => x.site.siteId))].map((siteId) => parkOfSite(parks, siteId)!).flatMap((park) => {
         const filter = parkFilter(park, clicked);
-        return filter ? [{ park, filter }] : [];
+        // The one a click took the place of has its own way back, above.
+        return filter && park.site.siteId !== (replaced?.filter.place.kind === "park" ? replaced.filter.place.siteId : null) ? [{ park, filter }] : [];
       })
     : [];
   const shownArea = previewArea ?? picked?.geometry ?? null;
@@ -379,7 +380,7 @@ export default function PlaceMapView({
             {" · "}
             {clicked.elevationLoading ? "reading elevation…"
               : clicked.elevation == null ? "elevation unavailable"
-              : <span title={ELEVATION_ATTRIBUTION}>{formatElevation(clicked.elevation)}</span>}
+              : <span title={ELEVATION_ATTRIBUTION}>{formatElevation(clicked.elevation)} elevation</span>}
           </p>
           {replaced && (
             <button type="button" data-place-undo className={PANEL_ROW}
@@ -399,7 +400,8 @@ export default function PlaceMapView({
               <span className="text-zinc-500 dark:text-zinc-400">The protected area picked before this point</span>
             </button>
           )}
-          <RadiusChips value={radiusKm} onChange={setRadiusKm} />
+          {/* A new distance is framed: the circle stays whole and in view. */}
+          <RadiusChips value={radiusKm} onChange={(km) => { setRadiusKm(km); fit(circleBounds(clicked.lat, clicked.lng, km), 400); }} />
           {!coarse && <p className="text-xs text-zinc-500 dark:text-zinc-400">Or drag the circle&rsquo;s edge on the map. Click elsewhere to move the point.</p>}
           <button type="button" data-open-place="circle"
             onClick={() => onOpen({ place: circlePlace(clicked.lat, clicked.lng, radiusKm), name: circleName })} className={PRIMARY}>

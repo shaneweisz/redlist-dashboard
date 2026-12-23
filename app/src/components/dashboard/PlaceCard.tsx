@@ -31,7 +31,7 @@ const LINK = "underline decoration-dotted hover:text-zinc-700 dark:hover:text-zi
  */
 export function PlaceCard() {
   const {
-    chartsLoading, filters, goToPlaceView, isNewAssessments, matchesFilters, placeHere, placeState, setFilter, taxaFilteredSpecies,
+    chartsLoading, filters, goToPlaceView, isNewAssessments, matchesFilters, placeState, setFilter, taxaFilteredSpecies,
   } = useDashboard();
   const filter = filters.place;
   const { answer, loading, error, retry } = placeState;
@@ -148,12 +148,12 @@ export function PlaceCard() {
 
         <div className="flex flex-wrap items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400">
           <button type="button" disabled={busy} onClick={() => void nearMe()} className={chartControlClass(false, "")}>
-            Near me
+            Use my location
           </button>
           {/* The map is a landing page, which is always of the species assessed. */}
           {!isNewAssessments && (
             <button type="button" onClick={goToPlaceView} className={chartControlClass(false, "")}>
-              Choose on a map
+              Pick on a map
             </button>
           )}
           {busy && <Spinner className="h-3 w-3" />}
@@ -181,8 +181,7 @@ export function PlaceCard() {
 
       <p className="text-sm text-zinc-800 dark:text-zinc-100">{placeLabel(place, name ?? answer?.siteName)}</p>
 
-      {/* In a place the header has the map; here only where the place is a filter. */}
-      {onMap && !placeHere && (
+      {onMap && (
         <PlaceSnippet place={onMap} label={placeLabel(place, name ?? answer?.siteName)} onOpen={isNewAssessments ? undefined : goToPlaceView} />
       )}
 

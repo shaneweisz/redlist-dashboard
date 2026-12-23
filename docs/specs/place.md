@@ -205,8 +205,11 @@ With no place set:
 With a place set:
 
 - The name (R9), and "Clear", which removes the place.
-- Where the place is a filter (R15: a taxon reached in a country or realm),
-  a small map of where it is, as the header has in a place.
+- A small map of where it is: the circle or the boundary on a street map
+  that does not move, credited "© OpenStreetMap", shown once the shape is
+  known (a protected area's when its boundary has loaded; none for a site
+  across the date line). Under Species Assessed, pressing it opens the Place
+  view on the place.
 - For a circle, the radius chips. Picking one sets the same centre and name
   with that radius.
 - "Across all taxa, 7,514 species have GBIF records here." (the number
@@ -242,9 +245,10 @@ With a place set:
   narrow screen), not in a popup over it. The panel holds the search and, under it,
   what is picked, with one button that opens it. Nothing is picked at first:
   the panel says to search or click.
-- The search is the Place card's (R19): one box, searched on Enter or
-  "Search", answered as protected areas and places; a pasted pair of
-  coordinates is a point.
+- The search is the Place card's (R19): one box, searched as it is typed
+  (after a pause of 0.4 s; "Search" or Enter asks the same words again),
+  answered as protected areas and places; a pasted pair of coordinates is a
+  point, on Enter.
 - A protected area found by name is picked whole: the map frames it and
   draws its boundary, and the panel names it with "Species with GBIF records
   inside the boundary" and the button "Open species recorded here".
@@ -343,11 +347,6 @@ In a place the reader is in:
 - The taxon picker's table is captioned "Counts in this table are worldwide,
   not the place's." (R6: it is not narrowed).
 - There is no Place chip (the breadcrumb says it).
-- Where the taxon's photo is, the header has a small map of the place: its
-  circle or boundary on a street map that does not move, credited
-  "© OpenStreetMap" (a grey box while a protected area's boundary loads, or
-  for a site across the date line). Under Species Assessed, pressing it
-  opens the Place view on the place.
 - A species' map has a line above it naming the place beside a dash of its
   outline, with the species' records there: "Kruger National Park · 450 GBIF
   records here".

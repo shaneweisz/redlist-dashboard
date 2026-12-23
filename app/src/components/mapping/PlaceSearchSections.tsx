@@ -97,7 +97,8 @@ export function PlaceSearchSections({
                 >
                   <span className="font-medium text-zinc-800 dark:text-zinc-100">{place.name}</span>
                   <span className="text-zinc-500 dark:text-zinc-400">
-                    {place.kind && <> · {formatKind(place.kind)}</>}
+                    {/* OpenStreetMap's "yes" says only that it is something. */}
+                    {place.kind && place.kind !== "yes" && <> · {formatKind(place.kind)}</>}
                     {place.context && <> · {place.context}</>}
                   </span>
                 </button>
