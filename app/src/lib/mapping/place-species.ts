@@ -30,15 +30,19 @@ export interface PlaceSpeciesList {
 export async function placeSpeciesList(
   where: NearbyWhere,
   ask: Ask,
-  { deadlineMs = 40_000, now = Date.now }: {
+  { deadlineMs = 40_000, now = Date.now, signal }: {
     /** After this nothing more is asked and what is on its way is ended: the answer is what is held, marked. */
     deadlineMs?: number;
     now?: () => number;
+    /** The reader's own request: when it ends, so does the asking. */
+    signal?: AbortSignal;
   } = {},
 ): Promise<PlaceSpeciesList> {
   const started = now();
   const out = new AbortController();
   const timer = setTimeout(() => out.abort(), deadlineMs);
+  const gone = () => out.abort();
+  signal?.addEventListener("abort", gone);
   const counts = new Map<string, number>();
   let failed = false;
   let least = Infinity;
@@ -79,18 +83,6 @@ export async function placeSpeciesList(
     return { counts, failed, minRecords: beyond && Number.isFinite(least) ? least : null };
   } finally {
     clearTimeout(timer);
+    signal?.removeEventListener("abort", gone);
   }
-}
-
-/** The asks on their way, by place: a second reader of the same place waits on the first's. */
-const onTheirWay = new Map<string, Promise<PlaceSpeciesList>>();
-
-/** `placeSpeciesList`, shared between the requests that ask for the same place at once. */
-export function placeSpeciesListOnce(where: NearbyWhere, ask: Ask): Promise<PlaceSpeciesList> {
-  const key = JSON.stringify(where);
-  const going = onTheirWay.get(key);
-  if (going) return going;
-  const mine = placeSpeciesList(where, ask).finally(() => onTheirWay.delete(key));
-  onTheirWay.set(key, mine);
-  return mine;
 }

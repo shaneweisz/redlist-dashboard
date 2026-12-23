@@ -83,7 +83,7 @@ export function parkPlace(lat: number, lng: number, siteId: string): ParkPlace {
 /**
  * `place=` read: `<lat>,<lng>,<km>` or `<lat>,<lng>,wdpa<siteId>`. Anything
  * else is no place (null): three parts, a position on the globe, a radius on
- * offer or a site id of letters and digits.
+ * offer or a site id of digits.
  */
 export function parsePlace(raw: string | null | undefined): DashboardPlace | null {
   if (!raw) return null;

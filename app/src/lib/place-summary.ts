@@ -53,3 +53,8 @@ export function placeBreakdown(summary: PlaceSummary, species: number): string {
     ...(unlisted > 0 ? [`${n(unlisted)} not in the lists`] : []),
   ].join(", ");
 }
+
+/** What the species past GBIF's 10,000th have at most: "a single GBIF record", "21 or fewer GBIF records". */
+export function leftOutRecords(minRecords: number): string {
+  return minRecords <= 1 ? "a single GBIF record" : `${minRecords.toLocaleString("en-US")} or fewer GBIF records`;
+}

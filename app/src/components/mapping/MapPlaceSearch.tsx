@@ -9,9 +9,7 @@ import {
   type Place,
 } from "@/lib/mapping/geocode";
 import { parseCoordinatePair } from "@/lib/mapping/georeferences";
-import { AREA_SEARCH_MIN, searchProtectedAreas, type ProtectedAreaHit } from "@/lib/mapping/protected-area-search";
 import { useSearchResults } from "@/hooks/mapping/useSearchResults";
-import { PlaceSearchSections } from "./PlaceSearchSections";
 
 interface MapPlaceSearchProps {
   /** Where the map is looking, so results near it rank first. Read at search
@@ -30,11 +28,6 @@ interface MapPlaceSearchProps {
   placeholder?: string;
   /** Offered on each result: straight to a checklist of that place. */
   onChecklist?: (place: Place) => Promise<void> | void;
-  /**
-   * Given, protected areas are searched for by name as well (WDPA), and
-   * listed under their own heading above the places.
-   */
-  onSelectArea?: (hit: ProtectedAreaHit) => void;
 }
 
 /** How long a place search is waited for before saying it couldn't be reached. */
@@ -62,7 +55,6 @@ export default function MapPlaceSearch({
   wide = false,
   placeholder = "Search for a locality",
   onChecklist,
-  onSelectArea,
 }: MapPlaceSearchProps) {
   /** The result whose checklist is being made — a park's boundary is looked up first. */
   const [making, setMaking] = useState<string | null>(null);
@@ -86,8 +78,6 @@ export default function MapPlaceSearch({
     const centre = getCentre?.();
     return searchPlaces(q, { lat: centre?.lat, lng: centre?.lng, zoom: centre?.zoom, signal });
   }, { timeoutMs: SEARCH_TIMEOUT_MS });
-  // Protected areas by name, where the map opens them (docs/specs/place.md, R19).
-  const areas = useSearchResults(onSelectArea ? searched : "", searchProtectedAreas, { minLength: AREA_SEARCH_MIN, timeoutMs: SEARCH_TIMEOUT_MS });
   const results = found.results ?? [];
   const { loading, failed } = found;
 
@@ -116,12 +106,6 @@ export default function MapPlaceSearch({
   const choose = (place: Place) => {
     onPreview(null);
     onSelect(place);
-    setShowResults(false);
-  };
-
-  const chooseArea = (hit: ProtectedAreaHit) => {
-    onPreview(null);
-    onSelectArea?.(hit);
     setShowResults(false);
   };
 
@@ -174,10 +158,7 @@ export default function MapPlaceSearch({
                   lat: coordinates.lat,
                   lng: coordinates.lon,
                 });
-              } else if (onSelectArea && areas.results?.[0]) {
-                // A protected area is what this box is mostly asked for.
-                chooseArea(areas.results[0]);
-              } else if (results[0] && !areas.loading) {
+              } else if (results[0]) {
                 choose(results[0]);
               }
             }
@@ -240,8 +221,6 @@ export default function MapPlaceSearch({
               </span>
               <span className="block text-[10px] text-zinc-400">Go to these coordinates</span>
             </button>
-          ) : onSelectArea ? (
-            <PlaceSearchSections areas={areas} places={found} onPickArea={chooseArea} onPickPlace={choose} onPreviewPlace={onPreview} />
           ) : loading ? (
             <div className="px-2 py-1.5 text-zinc-400">Searching…</div>
           ) : failed ? (

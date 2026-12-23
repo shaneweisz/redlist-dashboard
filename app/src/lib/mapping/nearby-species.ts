@@ -529,11 +529,9 @@ export interface NearbyResult<S = NearbySpecies> {
  * alone, for the dashboard's Place filter (docs/specs/place.md, R5).
  */
 export interface NearbyKeysResult {
-  /** Records in the place across all taxa. */
-  totalRecords: number;
-  /** The place holds more species than were asked for, or a later page failed. */
+  /** The list is not whole: the place has more species than GBIF lists (minRecords), or part of the answer is missing. */
   truncated: boolean;
-  /** At the limit: the fewest records any species returned has. Species with fewer here are left out. Null below the limit. */
+  /** The place has more than 10,000 species: the 10,000th has this many records, so one with as many or fewer may be left out. */
   minRecords: number | null;
   /** Each species' key (a dashboard row's gbif_species_key) and its records here, most recorded first. */
   keys: [string, number][];

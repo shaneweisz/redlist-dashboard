@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { RedListSpecies } from "@/hooks/useRedListSpeciesQuery";
 import { siteReady } from "@/lib/checklist/from-place";
-import { NEARBY_CHECKLIST_LIMIT, type NearbyKeysResult } from "@/lib/mapping/nearby-species";
+import { type NearbyKeysResult } from "@/lib/mapping/nearby-species";
 import { formatPlace, type DashboardPlace, type PlaceFilter } from "@/lib/place";
 import type { PlaceSummary } from "@/lib/place-summary";
 
@@ -11,8 +11,6 @@ import type { PlaceSummary } from "@/lib/place-summary";
 export interface PlaceAnswer {
   /** Each species' key (a row's gbif_species_key) and its records in the place. */
   records: ReadonlyMap<string, number>;
-  /** Records in the place across all taxa. */
-  totalRecords: number;
   /** The place holds more species than a request returns: these are its most recorded. */
   truncated: boolean;
   /** When GBIF's limit on species was reached: the fewest records a listed species has here. */
@@ -90,8 +88,6 @@ async function fetchPlace(place: DashboardPlace, signal: AbortSignal): Promise<P
     wkt = park.ready.wkt;
     boundary = park.ready.geometry;
   }
-  params.set("scope", "all");
-  params.set("limit", String(NEARBY_CHECKLIST_LIMIT));
   params.set("keys", "1");
   const r = await fetch(`/api/nearby-species?${params}`, { signal }).catch((e: unknown) => {
     if (signal.aborted) throw e;
@@ -104,7 +100,6 @@ async function fetchPlace(place: DashboardPlace, signal: AbortSignal): Promise<P
   const result = body as NearbyKeysResult;
   return {
     records: new Map(result.keys),
-    totalRecords: result.totalRecords,
     truncated: result.truncated,
     minRecords: result.minRecords ?? null,
     summary: result.summary ?? null,
@@ -122,7 +117,7 @@ async function fetchPlace(place: DashboardPlace, signal: AbortSignal): Promise<P
  * browser like any other filter, by a row's gbif_species_key, so every chart,
  * the map and the list count the same species. Only the current place's answer
  * ever applies: while it is on its way the charts and list show spinners, and
- * if it fails no species are listed and the list, the chip and the card say why (R8).
+ * if it fails no species are listed and one panel says why (R8).
  */
 export function usePlace(filter: PlaceFilter | null) {
   const place = filter?.place ?? null;
@@ -200,4 +195,4 @@ export function usePlacePreview(place: DashboardPlace | null): { answer: PlaceAn
   const current = result?.key === key ? result : null;
   return { answer: current?.answer ?? null, loading: !!place && current == null };
 }
-const PREVIEW_REST_MS = 600;
+const PREVIEW_REST_MS = 1500;

@@ -240,6 +240,23 @@ export function parseSiteBoundary(json: unknown, siteId: string): ProtectedSite 
  */
 export async function protectedSite(siteId: string, maxAllowableOffset: number, signal?: AbortSignal): Promise<ProtectedSite | null> {
   if (!isSiteNumber(siteId)) return null;
+  // A site picked, previewed, opened and come back to is read from WDPA once.
+  const key = `${siteId}@${maxAllowableOffset}`;
+  const held = sitesRead.get(key);
+  if (held) return held;
+  const site = await readSite(siteId, maxAllowableOffset, signal);
+  if (site) {
+    sitesRead.set(key, site);
+    if (sitesRead.size > SITES_KEPT) sitesRead.delete(sitesRead.keys().next().value!);
+  }
+  return site;
+}
+
+/** The last few boundaries read, by site and precision. */
+const sitesRead = new Map<string, ProtectedSite>();
+const SITES_KEPT = 8;
+
+async function readSite(siteId: string, maxAllowableOffset: number, signal?: AbortSignal): Promise<ProtectedSite | null> {
   // Given up on after a while: a pick that never answers would leave its "Reading the boundary…" up for ever.
   // (A controller and a timer, not AbortSignal.timeout: older Safari hasn't got it.)
   const giveUp = new AbortController();

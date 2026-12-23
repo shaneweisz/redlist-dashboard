@@ -78,14 +78,15 @@ Setting a place replaces the one before.
 ### R5. What is asked
 
 `GET /api/nearby-species` with the place (`lat`, `lng` and `radiusKm`, or
-`geometry` and the point), `scope=all` (the route's own parameter: every
-Red List category and species awaiting assessment; not the regional scope),
-`limit=10000` and `keys=1`.
+`geometry` and the point) and `keys=1`. The answer is of every species, of
+any category and awaiting assessment: it takes no `scope` or `limit`. The
+reader's request ending (a preview moved on from, a page left) ends the
+asking.
 
 With `keys=1` the route answers:
 
 ```json
-{ "totalRecords": 1195439, "truncated": false, "minRecords": null, "keys": [["4QHKG", 812], ["6T8N2", 3]] }
+{ "truncated": false, "minRecords": null, "keys": [["4QHKG", 812], ["6T8N2", 3]] }
 ```
 
 - `keys`: each species key with its records in the place, most recorded first.
@@ -98,11 +99,12 @@ With `keys=1` the route answers:
 - Records counted: GBIF's with coordinates and without geospatial issues.
 - `truncated`: the list may not be whole (R7): a part of it could not be
   split, a request failed, or the time ran out.
-- `minRecords`: when a part could not be made whole, the fewest records
-  among that part's 10,000: a species with fewer there may be missing. Null
-  otherwise.
-- Cached at the edge for an hour, unless it is `truncated` or the crediting
-  lookup failed.
+- `minRecords`: when the place has more species than GBIF lists (R7), the
+  records of the 10,000th: a species with as many or fewer may be left out.
+  Null otherwise.
+- Cached at the edge for an hour when it would be the same answer next
+  time: not when a page or the crediting lookup failed (both `truncated`
+  with no `minRecords`), nor without its summary (R21).
 
 ### R6. Which species pass
 
@@ -128,7 +130,8 @@ GBIF lists the species of one question most recorded first, a thousand to a
 page, and stops at the 10,000th. The route reads no further: a place costs
 GBIF at most eleven requests (one for a place of under a thousand species,
 four for one of a few thousand), each tried twice, ended together at 40
-seconds, and two readers asking for the same place at once share one ask. A
+seconds or when the reader's request ends. No count of the place's records
+is asked for: nothing shows one. A
 larger list is not asked for again in parts by rank: that was tried, and a
 city cost a hundred requests or more.
 
@@ -140,11 +143,14 @@ The answer is `truncated`, and says what is missing, when:
   left out (London at 50 km: 21; Rome: 1). Cities
   reach this even at 10 km. This answer is the same each time, and is
   cached;
-- a request failed, or 40 seconds passed: what is held is the answer, with
-  no `minRecords`. Not cached.
+- a request or the crediting lookup failed, or 40 seconds passed: what is
+  held is the answer, with no `minRecords`. Not cached, at the edge or in
+  the browser. The list says so beside its count, with "Try again": "Part
+  of this place's answer did not load, so some species are not listed."
 
 The list says the first beside its count: "Some species with 21 or fewer GBIF
-records here are not listed". If not even the first page comes, the place
+records here are not listed" ("a single GBIF record" where the 10,000th has
+one). If not even the first page comes, the place
 fails (R8). The browser does not ask the route again by itself after a
 failure of the route's. Crediting (R5) can merge two of GBIF's species into
 one key, so the keys can number fewer than GBIF's species.
@@ -194,9 +200,9 @@ With no place set:
   WDPA's name; picking a place sets a circle of the radius that fits it, and no smaller than 5 km unless it is an address
   (`radiusForPlace`) under its name. A pair of coordinates typed in the box
   sets a 10 km circle there.
-- "Near me": a 10 km circle at the reader's position. If the browser refuses
+- "Use my location": a 10 km circle at the reader's position. If the browser refuses
   or cannot say, the card shows why and no place is set.
-- "Choose on a map": opens the Place view (R11). Under Species Assessed only.
+- "Pick on a map": opens the Place view (R11). Under Species Assessed only.
 
 With a place set:
 
@@ -209,10 +215,11 @@ With a place set:
 - For a circle, the radius chips. Picking one sets the same centre and name
   with that radius.
 - "Across all taxa, 7,514 species have GBIF records here." (the number
-  of keys in the answer). With `minRecords` (R7): "Across all taxa, at least
-  10,000 species have GBIF records here. These are the 10,000 most recorded:
-  GBIF lists no more for one place, so some with 21 or fewer records here
-  are left out. A smaller place lists them all." When a request
+  of keys in the answer). With `minRecords` (R7) no total is given, since it
+  is not known: "Across all taxa, more than 10,000 species have GBIF records
+  here. GBIF lists the 10,000 most recorded and no more, so some with 21 or
+  fewer GBIF records here are left out; a smaller place lists them all. Of
+  those listed: …" and the three parts (R21). When a request
   failed: "Part of the answer did not load, so some are not listed. Try
   again, or a smaller place."
 - In the card's ⓘ, after how the records are counted: when some of the
@@ -468,17 +475,20 @@ cached.
 - **The card** ends its total with the three parts: "Across all taxa, 7,742
   species have GBIF records here: 2,376 assessed (69 threatened), 5,095
   awaiting a first assessment, 271 not in the lists." Not in the lists:
-  names GBIF's records use that the checklists the dashboard counts species
-  by do not hold (most are in the Catalogue of Life's extended release only).
-  The ⓘ says so.
+  species GBIF files records under that neither list counts, such as
+  hybrids, species outside a group's checklist, and a few the Red List
+  assesses under a narrower name (R6). The ⓘ says so. A key both lists hold
+  is counted in both, so in a large place the parts can pass the total by
+  one or two.
 - **The header's two views** both have a count where the taxon is whole
   groups (All species, Mammals, Invertebrates, Beetles): the view shown from
   its list, the other from the summary. A taxon cut within a group (an
   order, a family, a Specialist Group) has the other's count once it is
-  shown, as before. Not under a regional scope, whose lists are others.
+  shown, as before. Not under a regional scope, whose lists are others, nor
+  on a phone, whose view tabs carry no counts in a place.
 - **The map panel** counts a pick before it is opened: "5,366 species: 1,317
   assessed (113 threatened), 3,839 awaiting a first assessment, 210 not in
-  the lists." It is the place's own answer, asked 0.6 s after the pick
+  the lists." It is the place's own answer, asked 1.5 s after the pick
   rests (so stepping through distances or dragging the circle asks once),
   and the browser keeps the last six answers: opening a previewed place, or
   coming back to one, asks nothing. A preview that fails says nothing.
@@ -489,9 +499,15 @@ cached.
 
 - The species map's own nearby panel (right-click a record) and `/checklist`
   stay as they are.
-- Places in the main search bar.
+- Places looked up as the main search bar is typed in (R20 hands the words
+  to the Place view).
 - A taxa table narrowed to the place.
 - IUCN range maps as a second answer to which species are in a place.
 - A cut-off by date ("since 1950", "since the assessment").
 - Marking a species recorded in a country its assessment does not list.
-- Both views' counts at once in a place: the view not shown has no number.
+- Both views' counts at once in a place for a taxon cut within a group (R21).
+- The awaiting rows of a place fetched by key: All species, Awaiting 1st
+  Assessment in a place loads every group's awaiting list, as it does
+  without a place.
+- A name index of protected areas built at sync, in place of asking WDPA as
+  the reader types: its terms on redistribution are not checked.

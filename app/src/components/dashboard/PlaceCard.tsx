@@ -15,7 +15,7 @@ import { protectedSite, type ProtectedAreaHit } from "@/lib/mapping/protected-ar
 import { locate, locateFailureMessage, platformOf } from "@/lib/mapping/locate";
 import { NEARBY_RADIUS_DEFAULT } from "@/lib/mapping/nearby-species";
 import { circlePlace, placeLabel, type PlaceFilter } from "@/lib/place";
-import { placeBreakdown } from "@/lib/place-summary";
+import { leftOutRecords, placeBreakdown } from "@/lib/place-summary";
 
 const PlaceSnippet = dynamic(() => import("./PlaceSnippet"), { ssr: false });
 
@@ -26,16 +26,14 @@ const LINK = "underline decoration-dotted hover:text-zinc-700 dark:hover:text-zi
  * in a place, as a filter like any other card's. A place is searched for, or
  * is where the reader is, or is picked on the Place view's map; every chart,
  * the map and the list then count the species recorded there.
- *
- * The count reads like the Assessment text card's: how many of the species the
- * other filters select are recorded in the place.
+
  */
 export function PlaceCard() {
   const {
     assessmentScope, chartsLoading, filters, goToPlaceView, isNewAssessments, matchesFilters, placeState, setFilter, taxaFilteredSpecies,
   } = useDashboard();
   const filter = filters.place;
-  const { answer, loading, error, retry } = placeState;
+  const { answer, loading } = placeState;
 
   /** What the card is waiting on, or why the last ask came to nothing. */
   const [note, setNote] = useState<string | null>(null);
@@ -107,7 +105,8 @@ export function PlaceCard() {
       )}
       {byList && byList.unlisted > 0 && (
         <span className="mt-1 block">
-          Not in the lists: names GBIF&rsquo;s records use that the checklists the dashboard counts species by do not hold.
+          Not in the lists: species GBIF files records under that neither list counts, such as hybrids, species
+          outside a group&rsquo;s checklist, and a few the Red List assesses under a narrower name.
         </span>
       )}
       {answer?.simplified && <span className="mt-1 block">This protected area was searched on a simplified boundary.</span>}
@@ -190,23 +189,17 @@ export function PlaceCard() {
         <RadiusChips value={place.radiusKm} onChange={(km) => setFilter("place", { place: circlePlace(place.lat, place.lng, km), name })} />
       )}
 
-      {error ? (
-        <p className="text-xs text-amber-600 dark:text-amber-400">
-          {error}.{" "}
-          <button type="button" onClick={retry} className="underline">Try again</button>
-        </p>
-      ) : loading || !answer ? (
+      {loading || !answer ? (
         <p className="flex items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
           <Spinner className="h-3 w-3" /> {place.kind === "park" ? "Reading the boundary and GBIF’s records…" : "Reading GBIF’s records…"}
         </p>
       ) : (
         <div className="space-y-1 text-xs text-zinc-500 dark:text-zinc-400">
           <p>
-            Across all taxa,{" "}
-            {answer.minRecords != null ? "at least " : ""}{answer.records.size.toLocaleString()} species have GBIF records here{byList ? <>: <span data-place-breakdown>{byList.text}</span></> : null}.
-            {answer.minRecords != null && (
-              <> These are the 10,000 most recorded: GBIF lists no more for one place, so some with {answer.minRecords.toLocaleString()} or fewer records here are left out. A smaller place lists them all.</>
-            )}
+            {answer.minRecords != null
+              // More species than GBIF lists (R7): the total is not known, so none is given.
+              ? <>Across all taxa, more than 10,000 species have GBIF records here. GBIF lists the 10,000 most recorded and no more, so some with {leftOutRecords(answer.minRecords)} here are left out; a smaller place lists them all.{byList ? <> Of those listed: <span data-place-breakdown>{byList.text}</span>.</> : null}</>
+              : <>Across all taxa, {answer.records.size.toLocaleString()} species have GBIF records here{byList ? <>: <span data-place-breakdown>{byList.text}</span></> : null}.</>}
             {answer.truncated && answer.minRecords == null && <> Part of the answer did not load, so some are not listed. Try again, or a smaller place.</>}
           </p>
         </div>

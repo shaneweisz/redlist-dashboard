@@ -1,5 +1,6 @@
 "use client";
 
+import { leftOutRecords } from "@/lib/place-summary";
 import { useEffect, useRef } from "react";
 import { LuChartScatter, LuListTree, LuPanelLeftClose, LuTable } from "react-icons/lu";
 import { ActiveFilterChips } from "@/components/dashboard/ActiveFilterChips";
@@ -100,6 +101,8 @@ export function SpeciesPaneHeader() {
   const { selectedSpeciesKey, setListFolded, singlePane, speciesLoading, speciesView, answerPending, totalFiltered, placeState } = useDashboard();
   // GBIF's limit on a place's species was reached: the count is of those it listed (place.md, R7).
   const leftOut = placeState.answer?.minRecords ?? null;
+  // A page or the crediting failed: the list is short of what GBIF has, and the next ask may not be.
+  const incomplete = !!placeState.answer?.truncated && leftOut == null;
   return (
     <div className="shrink-0 flex flex-wrap items-center gap-x-2 gap-y-1.5 min-h-11 px-3 py-1.5 bg-white dark:bg-zinc-900 border-b border-zinc-200 dark:border-zinc-800">
       <h2 data-species-count className="flex items-baseline gap-1.5 whitespace-nowrap text-zinc-900 dark:text-zinc-100">
@@ -112,9 +115,15 @@ export function SpeciesPaneHeader() {
           Reading GBIF&rsquo;s records of this place. This can take a few seconds.
         </span>
       )}
+      {incomplete && !answerPending && (
+        <span data-place-incomplete className="text-xs text-amber-600 dark:text-amber-400">
+          Part of this place&rsquo;s answer did not load, so some species are not listed.{" "}
+          <button type="button" onClick={placeState.retry} className="underline">Try again</button>
+        </span>
+      )}
       {leftOut != null && !answerPending && (
         <span data-place-cap className="text-xs text-zinc-500 dark:text-zinc-400" title="GBIF lists at most the 10,000 most recorded species of a place. A smaller place lists them all.">
-          Some species with {leftOut.toLocaleString()} or fewer GBIF records here are not listed
+          Some species with {leftOutRecords(leftOut)} here are not listed
         </span>
       )}
       {/* The pane's controls, at its right: which view, and the fold. */}

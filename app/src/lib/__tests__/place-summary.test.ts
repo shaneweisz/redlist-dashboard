@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { placeBreakdown, placeCounts, placeCountsOf, type PlaceSummary } from "../place-summary";
+import { leftOutRecords, placeBreakdown, placeCounts, placeCountsOf, type PlaceSummary } from "../place-summary";
 
 const summary: PlaceSummary = { groups: { mammals: [143, 13, 4], birds: [641, 29, 0], beetles: [12, 0, 900] }, listed: 1_700 };
 
@@ -29,5 +29,12 @@ describe("placeCountsOf", () => {
   it("has none for a taxon cut within a group, or unknown", () => {
     expect(placeCountsOf(withLoose, "mammals-carnivora")).toBeNull();
     expect(placeCountsOf(withLoose, "no-such-taxon")).toBeNull();
+  });
+});
+
+describe("leftOutRecords", () => {
+  it("says a single record where the 10,000th has one", () => {
+    expect(leftOutRecords(1)).toBe("a single GBIF record");
+    expect(leftOutRecords(21)).toBe("21 or fewer GBIF records");
   });
 });

@@ -17,7 +17,9 @@
  * `keys=1` answers with the species' keys and record counts alone
  * (NearbyKeysResult): the dashboard's Place filter, which already holds the
  * rows and only needs to know which of them are recorded here
- * (docs/specs/place.md, R5). Nothing is read from the sync's species tables.
+ * (docs/specs/place.md, R5). It takes neither `limit` nor `scope`: it is every
+ * species GBIF lists for the place, up to its stop at 10,000 (R7), with the
+ * place by the dashboard's lists (R21).
  *
  * `exclude` is the GBIF key of the species whose map this is: it is trivially
  * its own neighbour, and its own threats would dominate the summary it is meant
@@ -26,7 +28,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { CACHE_1H } from "@/lib/cache-headers";
 import { gbifJson, gbifJsonOnce } from "@/lib/gbif-fetch";
-import { placeSpeciesListOnce } from "@/lib/mapping/place-species";
+import { placeSpeciesList } from "@/lib/mapping/place-species";
 import { normalizeCategory } from "@/config/taxa";
 import { threatTags } from "@/lib/mapping/nearby-threats";
 import { getAssessedByGbifKeys, getHigherTaxonNames, getTreeGenera, getUnassessedByGbifKeys } from "@/lib/data/species-duckdb";
@@ -106,21 +108,18 @@ export async function GET(request: NextRequest) {
     where = { lat, lng, radiusKm: radiusKm as number };
   }
 
+  // The Place filter's answer is its own path: the species list alone, no
+  // count of the place's records and none of the panels' rows.
+  if (keysOnly) return placeKeys(where, exclude, request.signal);
+
   try {
     // Two counts, one purpose: the threatened facet is the panel, and the
     // unfiltered total is the denominator that says how hard anyone has looked
     // here at all. A radius with 40 threatened records out of 40 total is a
     // different claim from 40 out of 400,000.
     const [first, ...rest] = nearbyFacetUrls({ ...where, categories: NEARBY_SCOPE_CATEGORIES[scope], limit });
-    // The Place filter's list is the whole of it, asked in parts where GBIF's
-    // paging stops short (place-species.ts); the panels' is the top of it.
-    // Caught here and thrown where it is awaited: a rejection while the count
-    // is still on its way has a listener.
-    const whole = keysOnly
-      ? placeSpeciesListOnce(where, gbifJsonOnce).then((list) => ({ list }), (error: unknown) => ({ error }))
-      : null;
     const [faceted, all] = (await Promise.all([
-      whole ? null : gbifJson(first),
+      gbifJson(first),
       gbifJson(
         `https://api.gbif.org/v1/occurrence/search?${new URLSearchParams({
           ...whereParams(where),
@@ -146,54 +145,20 @@ export async function GET(request: NextRequest) {
       if (r.status === "rejected") tailFailed = true;
       return r.status === "fulfilled" ? (r.value?.facets?.[0]?.counts ?? []) : [];
     });
-    const answered = await whole;
-    if (answered && "error" in answered) throw answered.error;
-    const wholeList = answered?.list ?? null;
-    if (wholeList?.failed) tailFailed = true;
-    const counts: GbifFacetCount[] = wholeList
-      ? [...wholeList.counts].map(([name, count]) => ({ name, count }))
-      : [...firstCounts, ...laterCounts];
+    const counts: GbifFacetCount[] = [...firstCounts, ...laterCounts];
     // GBIF facets by CoL species; a Red List species can count several (a
     // split's other species), so each key's records go to the assessed species
     // that counts it whole (occurrence-taxa.ts), and its points route asks for
     // the same taxa. A key nothing counts stays as itself.
     const facetKeys = counts.map((c) => String(c.name));
-    let ownersFailed = false;
     const byKey = creditToOwners(
       new Map(counts.map((c) => [String(c.name), c.count])),
       await ownersOfSpeciesKeys(facetKeys).catch((error) => {
         reportDegraded("nearby-species owners", error);
-        ownersFailed = true;
         return new Map<string, string>();
       }),
     );
     if (exclude) byKey.delete(exclude);
-
-    // The Place filter's answer: which species, and how many records each. The
-    // facet came back most recorded first, but crediting moves counts between
-    // keys, so the order is made again.
-    if (keysOnly) {
-      const capMin = wholeList?.minRecords ?? null;
-      const truncated = capMin != null || tailFailed;
-      const keys = [...byKey].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-      // The place by the lists (R21). Without it the place still opens; it is not kept for an hour so.
-      const summary = await placeSummary(keys.map(([key]) => key)).catch((error) => {
-        reportDegraded("nearby-species summary", error);
-        return null;
-      });
-      const result: NearbyKeysResult = {
-        totalRecords: all?.count ?? 0,
-        truncated,
-        // Set only where a part of the list could not be made whole: a species
-        // with fewer records here than this may be one of those left out.
-        minRecords: capMin,
-        keys,
-        summary,
-      };
-      // Not kept at the edge when part of it is missing: a later page, or the
-      // crediting, without which a split's species would fail the filter for an hour.
-      return NextResponse.json(result, tailFailed || ownersFailed || !summary ? undefined : { headers: CACHE_1H });
-    }
 
     // The tree genera alongside, not after: on a cold container they're a scan of their own.
     // Without them a plant with no growth form is simply not known.
@@ -296,6 +261,51 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(result, tailFailed ? undefined : { headers: CACHE_1H });
   } catch (error) {
     // Reported and answered without a cache header, so the next request asks again.
+    return apiError("nearby-species", error, { message: "Nearby species lookup failed", status: 502 });
+  }
+}
+
+/**
+ * The Place filter's answer (docs/specs/place.md, R5): which species GBIF has
+ * records of in the place, and how many each, with the place by the lists.
+ * At most eleven requests to GBIF (R7), ended if the reader has gone.
+ */
+async function placeKeys(where: NearbyWhere, exclude: string | null, signal: AbortSignal) {
+  try {
+    const list = await placeSpeciesList(where, gbifJsonOnce, { signal });
+    // GBIF facets by CoL species; each key's records go to the assessed
+    // species that counts it whole, as for the panels above.
+    let ownersFailed = false;
+    const byKey = creditToOwners(
+      list.counts,
+      await ownersOfSpeciesKeys([...list.counts.keys()]).catch((error) => {
+        reportDegraded("nearby-species owners", error);
+        ownersFailed = true;
+        return new Map<string, string>();
+      }),
+    );
+    if (exclude) byKey.delete(exclude);
+    // Crediting moves counts between keys, so the order is made again.
+    const keys = [...byKey].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    // The place by the lists (R21). Without it the place still opens.
+    const summary = await placeSummary(keys.map(([key]) => key)).catch((error) => {
+      reportDegraded("nearby-species summary", error);
+      return null;
+    });
+    // Part of it missing: a page, or the crediting, without which a split's species fail the filter.
+    const incomplete = list.failed || ownersFailed;
+    const result: NearbyKeysResult = {
+      truncated: list.minRecords != null || incomplete,
+      // Set only where the place has more species than GBIF lists (R7).
+      minRecords: list.minRecords,
+      keys,
+      summary,
+    };
+    // Kept at the edge only when it would be the same answer next time.
+    return NextResponse.json(result, incomplete || !summary ? undefined : { headers: CACHE_1H });
+  } catch (error) {
+    // The reader left: nobody to answer, nothing to report.
+    if (signal.aborted) return new NextResponse(null, { status: 499 });
     return apiError("nearby-species", error, { message: "Nearby species lookup failed", status: 502 });
   }
 }

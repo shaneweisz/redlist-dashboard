@@ -106,16 +106,31 @@ describe("/api/nearby-species checklist paging", () => {
     expect(whole).toHaveProperty("assessment_id");
   });
 
-  it("answers keys=1 with keys and counts alone, most recorded first", async () => {
-    gbif({ 0: 3 });
-    const res = await GET(new NextRequest("http://localhost/api/nearby-species?lat=0&lng=0&radiusKm=10&scope=all&limit=10000&keys=1"));
+  const keysUrl = "http://localhost/api/nearby-species?lat=0&lng=0&radiusKm=10&keys=1";
+
+  it("answers keys=1 with keys and counts alone, most recorded first, in one request for a small place", async () => {
+    const asked = gbif({ 0: 3 });
+    const res = await GET(new NextRequest(keysUrl));
     expect(await res.json()).toEqual({
-      totalRecords: 123,
       truncated: false,
       minRecords: null,
       keys: [["K0", 10_000], ["K1", 9999], ["K2", 9998]],
       summary: { groups: { mammals: [3, 0, 0] }, listed: 3 },
     });
     expect(res.headers.get("Cache-Control")).not.toBeNull();
+    // No count of the place's records is asked for: nothing shows it.
+    expect(asked).toEqual(["0"]);
+    expect(vi.mocked(fetch)).toHaveBeenCalledTimes(1);
   });
+
+  it("marks a keys answer with a failed page as incomplete, and does not cache it", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    gbif({ 0: 1000, 1000: 1000, 2000: 300, 3000: 0 }, [2000]);
+    const res = await GET(new NextRequest(keysUrl));
+    const body = await res.json();
+    expect(body.keys).toHaveLength(2000);
+    expect(body).toMatchObject({ truncated: true, minRecords: null });
+    expect(res.headers.get("Cache-Control")).toBeNull();
+  }, 20_000);
 });
