@@ -20,7 +20,7 @@ Issue: #840.
   `PLACE_RADII_KM` (1, 2, 5, 10, 25, 50 km); the default is
   `NEARBY_RADIUS_DEFAULT` (10 km). An address of 100 km, which was once
   offered, opens at 50: 100 km around a city is tens of thousands of
-  species, most of a minute and a hundred requests to GBIF (R7).
+  species, far more than GBIF lists for one place (R7).
 - **A protected area**: one site of the World Database on Protected Areas
   (WDPA), searched by its own boundary.
 
@@ -122,36 +122,32 @@ and under a regional scope. It narrows the list the dashboard has loaded, and
 with it the charts, the country map and the list. It does not narrow the
 taxon picker's summary table, whose counts are precomputed.
 
-### R7. The whole list
+### R7. At most 10,000 species
 
-GBIF lists the species of one question most recorded first and stops at the
-10,000th. A list that reaches the stop is asked for again in parts: by
-kingdom, then an overflowing kingdom's phyla, then classes, orders and
-families (in the checklist's own keys, as GBIF's facets give them), until
-every part is whole. A small place costs one request; a part of 1,000 to
-10,000 species five or eleven; a 50 km circle around a large city a hundred
-or more. Four are made at a time, each tried twice, and two readers asking
-for the same place at once share one ask.
+GBIF lists the species of one question most recorded first, a thousand to a
+page, and stops at the 10,000th. The route reads no further: a place costs
+GBIF at most eleven requests (one for a place of under a thousand species,
+four for one of a few thousand), each tried twice, ended together at 40
+seconds, and two readers asking for the same place at once share one ask. A
+larger list is not asked for again in parts by rank: that was tried, and a
+city cost a hundred requests or more.
 
-The answer is `truncated`, and says what may be missing, when:
+The answer is `truncated`, and says what is missing, when:
 
-- a part past the stop has no rank left to split by, or the next rank down
-  leaves some of its species unplaced: its parts add up to fewer records
-  than it has, and its own 10,000 (kept as well) include a species none of
-  its parts returned. `minRecords` is the fewest records among those
-  10,000: a species with fewer may be missing. Large cities do have such
-  species, with `minRecords` of 2 to 4. This answer is the same each time,
-  and is cached;
-- a request failed, or 40 seconds passed: nothing more is asked, what is on
-  its way is ended, and what is held is the answer, with no `minRecords`.
-  Not cached.
+- the place has more than 10,000 species (all ten pages full, and one more
+  at the stop). The keys are its 10,000 most recorded, and `minRecords` is
+  the fewest records among them: a species with as many or fewer may be
+  left out (London at 50 km: 21; Rome: 1). Cities
+  reach this even at 10 km. This answer is the same each time, and is
+  cached;
+- a request failed, or 40 seconds passed: what is held is the answer, with
+  no `minRecords`. Not cached.
 
-The list says the first beside its count: "A few species with fewer than 4
-GBIF records here may be missing". If not even the first page comes, the
-place fails (R8). The browser does not ask the route again by itself after a
-failure of the route's: that would be the same requests again. Crediting
-(R5) can merge two of GBIF's species into one key, so the keys can number
-fewer than GBIF's species.
+The list says the first beside its count: "Some species with 21 or fewer GBIF
+records here are not listed". If not even the first page comes, the place
+fails (R8). The browser does not ask the route again by itself after a
+failure of the route's. Crediting (R5) can merge two of GBIF's species into
+one key, so the keys can number fewer than GBIF's species.
 
 ### R8. While it loads, and when it fails
 
@@ -214,9 +210,9 @@ With a place set:
   with that radius.
 - "Across all taxa, 7,514 species have GBIF records here." (the number
   of keys in the answer). With `minRecords` (R7): "Across all taxa, at least
-  17,454 species have GBIF records here. A few with fewer than 2 records
-  here may be missing: GBIF gives the list of a place this large in parts,
-  and some species fall outside them." When a request
+  10,000 species have GBIF records here. These are the 10,000 most recorded:
+  GBIF lists no more for one place, so some with 21 or fewer records here
+  are left out. A smaller place lists them all." When a request
   failed: "Part of the answer did not load, so some are not listed. Try
   again, or a smaller place."
 - In the card's ⓘ, after how the records are counted: when some of the

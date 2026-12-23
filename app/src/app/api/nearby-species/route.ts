@@ -26,7 +26,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { CACHE_1H } from "@/lib/cache-headers";
 import { gbifJson, gbifJsonOnce } from "@/lib/gbif-fetch";
-import { wholeSpeciesListOnce } from "@/lib/mapping/place-species";
+import { placeSpeciesListOnce } from "@/lib/mapping/place-species";
 import { normalizeCategory } from "@/config/taxa";
 import { threatTags } from "@/lib/mapping/nearby-threats";
 import { getAssessedByGbifKeys, getHigherTaxonNames, getTreeGenera, getUnassessedByGbifKeys } from "@/lib/data/species-duckdb";
@@ -117,7 +117,7 @@ export async function GET(request: NextRequest) {
     // Caught here and thrown where it is awaited: a rejection while the count
     // is still on its way has a listener.
     const whole = keysOnly
-      ? wholeSpeciesListOnce(where, gbifJsonOnce).then((list) => ({ list }), (error: unknown) => ({ error }))
+      ? placeSpeciesListOnce(where, gbifJsonOnce).then((list) => ({ list }), (error: unknown) => ({ error }))
       : null;
     const [faceted, all] = (await Promise.all([
       whole ? null : gbifJson(first),

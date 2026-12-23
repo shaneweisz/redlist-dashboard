@@ -578,22 +578,17 @@ export function nearbyFacetUrl(
     facetLimit?: number;
     /** Where in the facet to start: GBIF pages it 1,000 species at a time. */
     facetOffset?: number;
-    /** What is counted: species, or a higher rank's keys (place-species.ts). */
-    facet?: string;
-    /** Higher-rank keys the search is within, in the same checklist. */
-    filter?: Record<string, string>;
   }
 ): string {
   const params = new URLSearchParams({
     ...whereParams(opts),
-    ...opts.filter,
     checklistKey: COL_XR_CHECKLIST_KEY,
     hasCoordinate: "true",
     // Records GBIF itself flags as positionally suspect would put species in a
     // radius they may have no business in, and this panel is entirely about
     // where things are.
     hasGeospatialIssue: "false",
-    facet: opts.facet ?? "speciesKey",
+    facet: "speciesKey",
     facetLimit: String(opts.facetLimit ?? NEARBY_FACET_LIMIT),
     ...(opts.facetOffset ? { facetOffset: String(opts.facetOffset) } : {}),
     // Only the facet is wanted; the records themselves are never read.

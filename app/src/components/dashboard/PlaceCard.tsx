@@ -205,7 +205,7 @@ export function PlaceCard() {
             Across all taxa,{" "}
             {answer.minRecords != null ? "at least " : ""}{answer.records.size.toLocaleString()} species have GBIF records here{byList ? <>: <span data-place-breakdown>{byList.text}</span></> : null}.
             {answer.minRecords != null && (
-              <> A few with fewer than {answer.minRecords.toLocaleString()} records here may be missing: GBIF gives the list of a place this large in parts, and some species fall outside them.</>
+              <> These are the 10,000 most recorded: GBIF lists no more for one place, so some with {answer.minRecords.toLocaleString()} or fewer records here are left out. A smaller place lists them all.</>
             )}
             {answer.truncated && answer.minRecords == null && <> Part of the answer did not load, so some are not listed. Try again, or a smaller place.</>}
           </p>
