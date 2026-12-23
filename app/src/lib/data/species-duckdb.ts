@@ -68,6 +68,11 @@ export async function getConn(): Promise<DuckDBConnection> {
           SET s3_access_key_id='${process.env.R2_ACCESS_KEY_ID}';
           SET s3_secret_access_key='${process.env.R2_SECRET_ACCESS_KEY}';
         `);
+        // A read from R2 is a wait on the network, not work for a core, and DuckDB
+        // runs one per thread: with a thread per core, the files of a query over
+        // many (a place's awaiting list reads up to 30 of species/) are read one
+        // after another. More threads than cores read them together.
+        await conn.run("SET threads = 16");
       }
       return conn;
       // Forgotten on failure (as the helper tables below are), so one failed
