@@ -106,6 +106,11 @@ export function usePlace(filter: PlaceFilter | null) {
     if (!place || !key) return;
     const controller = new AbortController();
     fetchPlace(place, controller.signal)
+      // Asked once more before saying so: GBIF and WDPA both drop the odd request.
+      .catch((e: unknown) => {
+        if (controller.signal.aborted) throw e;
+        return fetchPlace(place, controller.signal);
+      })
       .then((answer) => setResult({ key, answer }))
       .catch((e: unknown) => {
         if (controller.signal.aborted) return;

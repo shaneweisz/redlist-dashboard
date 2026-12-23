@@ -822,12 +822,17 @@ export function parseParams(search: string): FilterState {
  * - a place is of a taxon's species, or is what the Place view opened on: a
  *   landing page shows neither, so it carries none;
  * - a taxon looked at in a place is in it (`origin=place`: the breadcrumb's
- *   place, kept by Clear all), however the place was set;
+ *   place, kept by Clear all), however the place was set. Not one reached
+ *   from another view (a country, a realm, a Specialist Group's table):
+ *   that is where it is, and the place is a filter there, with a chip;
  * - with no place there is no place to be in.
  */
 export function placeRule(state: FilterState): FilterState {
   const place = state.place && state.taxa.size === 0 && state.layoutMode !== "place" ? null : state.place;
-  const originLayout = place && state.taxa.size > 0 ? "place" : state.originLayout === "place" ? null : state.originLayout;
+  const originLayout =
+    place && state.taxa.size > 0 && (state.originLayout == null || state.originLayout === "place") ? "place"
+    : state.originLayout === "place" ? null
+    : state.originLayout;
   return place === state.place && originLayout === state.originLayout ? state : { ...state, place, originLayout };
 }
 

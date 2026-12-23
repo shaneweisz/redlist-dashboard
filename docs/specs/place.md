@@ -2,13 +2,13 @@
 
 A place is a circle around a point or the boundary of a protected area. The
 dashboard can narrow any species list to the species GBIF holds records of in
-that place. It is a filter like any other, so it combines with the taxon, the
-category, the assessment text and every other filter.
+that place. It combines with the taxon, the category, the assessment text
+and every other filter.
 
-Example: Group by Place, search "Kruger National Park", press "Species in
-Kruger National Park". All Species opens with the chip "Place: Kruger National
-Park". Picking Amphibians and the category Endangered then lists the Endangered
-amphibians recorded in the park.
+Example: Group by Place, search "Kruger National Park", press "Species
+recorded in Kruger National Park". All Species opens in the park (breadcrumb
+"Place / Kruger National Park / All species"). Picking Amphibians and the
+category Endangered then lists the Endangered amphibians recorded in the park.
 
 Issue: #840.
 
@@ -134,15 +134,18 @@ can merge two of GBIF's species into one key, so the keys can number fewer.
 
 - While the answer is on its way, the charts and the list show their spinners.
   No earlier place's answer stands in.
-- If it fails, no species are listed: the page is under the place's name,
-  and the world's species there would read as the place's. The list shows the
-  reason, "so no species are listed" and "Try again"; the chip is struck
-  through with the title "The place could not be loaded, so no species are
-  listed"; the card shows the reason and "Try again", which asks again. The reasons: "The protected area's
-  boundary could not be loaded from WDPA"; "WDPA has no boundary for this
-  protected area, or it cannot be searched" (no polygon under that id, or a
-  boundary GBIF cannot take); the route's own reason when it gives
-  one; otherwise "The species recorded here could not be loaded".
+- A failed ask is made once more by itself before anything is said, "Try
+  again" included.
+- If it fails again, the charts and the list give way to one panel: "<name>
+  could not be loaded", the reason with "so no species are shown", and
+  three ways on: "Try again", "Leave the
+  place" (the same taxon, everywhere) and, under Species Assessed, "Back to
+  the map". No species pass the place meanwhile: the page is under its name,
+  and the world's species there would read as the place's. The reasons: "The
+  protected area's boundary could not be loaded from WDPA"; "WDPA has no
+  boundary for this protected area, or it cannot be searched" (no polygon
+  under that id, or a boundary GBIF cannot take); the route's own reason when
+  it gives one; otherwise "The species recorded here could not be loaded".
 
 ## On screen
 
@@ -179,7 +182,8 @@ With a place set:
 - The name (R9), and "Clear", which removes the place.
 - A small map of where it is: the circle or the boundary on a street map
   that does not move, shown once the shape is known (a protected area's when
-  its boundary has loaded; none for a site across the date line). Under
+  its boundary has loaded; none for a site across the date line), credited
+  "© OpenStreetMap". Under
   Species Assessed, pressing it opens the Place view on the place.
 - For a circle, the radius chips. Picking one sets the same centre and name
   with that radius.
@@ -278,8 +282,12 @@ searched for in the Place card of a taxon already open (the fungi, then
 Kruger: the page becomes the fungi in Kruger, with the other filters as they
 were). The address says so with `origin=place` beside `place=`; it is implied
 by a place with a taxon, so an address without it reads the same, and
-`origin=place` with no place is dropped. A place takes over from the country
-or realm a taxon was reached in: those stay as filters.
+`origin=place` with no place is dropped.
+
+A taxon reached from another view (a country from Group by Country, a realm,
+a Specialist Group's table) stays where it is: a place set from its Place
+card is a filter there, with the chip "Place: <name>" and cleared by "Clear
+all filters", and none of the rest of this section applies.
 
 In a place the reader is in:
 
@@ -295,8 +303,7 @@ In a place the reader is in:
   GBIF records here": 40 the taxon's species with records in the place.
 - The taxon picker's table is captioned "Counts in this table are worldwide,
   not the place's." (R6: it is not narrowed).
-- There is no Place chip (the breadcrumb says it), unless the place failed to
-  load, when the struck-through chip says so (R8).
+- There is no Place chip (the breadcrumb says it).
 - "Clear all filters" keeps it. The All Species row of the taxon picker opens
   All species in the place; from All species, it opens the Place view.
 - The Place card's "Clear" leaves the place.
@@ -395,7 +402,6 @@ The species map's own search and the checklist's are places only.
 - The species map's own nearby panel (right-click a record) and `/checklist`
   stay as they are.
 - Places in the main search bar.
-- A locator map inside the card.
 - A taxa table narrowed to the place.
 - IUCN range maps as a second answer to which species are in a place.
 - Asking GBIF group by group to get past the 10,000 limit (the dashboard's

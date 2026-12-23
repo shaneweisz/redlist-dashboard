@@ -335,7 +335,8 @@ export function TaxonHeader({ row = false, views = true }: { row?: boolean; /** 
               </span>
             )}
             {placeHere && (() => {
-              const label = `With GBIF records in: ${gbifPlaceLabel(placeHere.place, placeHere.name ?? placeState.answer?.siteName)}`;
+              const name = gbifPlaceLabel(placeHere.place, placeHere.name ?? placeState.answer?.siteName);
+              const label = `With GBIF records in: ${name}`;
               return (
                 <span title={`${label}. The species listed and counted are those with at least one GBIF record there`} className="max-w-full truncate px-2 py-0.5 text-xs font-medium rounded-full bg-sky-100 text-sky-700 dark:bg-sky-900/30 dark:text-sky-300">
                   {label}

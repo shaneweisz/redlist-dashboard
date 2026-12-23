@@ -403,9 +403,10 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
   // The same for a realm: a taxon reached from the Realm view is looked at in
   // its realm (breadcrumb Realm / Freshwater / taxon), not filtered by it.
   const placeRealms = panesActive && originLayout === "realm" && selectedSystems.size > 0 ? selectedSystems : null;
-  // And for a place opened from the Place view (docs/specs/place.md, R15):
-  // the breadcrumb is Place / its name / taxon, and Clear all keeps it. Set
-  // from the Place card instead, the same place is a filter with a chip.
+  // And for a place (docs/specs/place.md, R15), picked on the Place view's map
+  // or set from the Place card: the breadcrumb is Place / its name / taxon,
+  // and Clear all keeps it. In a taxon reached from another view (a country,
+  // a realm) the place is a filter with a chip instead.
   const placeHere = panesActive && originLayout === "place" ? filters.place : null;
   // A realm has an Awaiting 1st Assessment list where it has a % assessed (an
   // unassessed species' realm is CoL's, and REALM_PERCENT_GROUPS lists where

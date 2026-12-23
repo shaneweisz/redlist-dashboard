@@ -218,7 +218,7 @@ export function PlaceCard() {
           type="button"
           onClick={() => setPlace(null)}
           className={chartControlClass(false, "")}
-          title="Remove the place filter"
+          title="Leave the place"
         >
           Clear
         </button>

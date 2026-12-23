@@ -1444,8 +1444,8 @@ describe("place", () => {
 
   it("is where the reader is however it was set: an address without origin= reads the same", () => {
     expect(parseParams("taxa=fungi&place=1,2,10").originLayout).toBe("place");
-    // A place takes over from the country a taxon was reached in.
-    expect(parseParams("taxa=fungi&origin=country&countries=ZA&place=1,2,10").originLayout).toBe("place");
+    // A taxon reached in a country stays there: the place is a filter of it.
+    expect(parseParams("taxa=fungi&origin=country&countries=ZA&place=1,2,10").originLayout).toBe("country");
     // The Place view is on a place, not in one.
     expect(parseParams("layout=place&place=1,2,10").originLayout).toBeNull();
   });
@@ -1496,6 +1496,15 @@ describe("the place through the dashboard's steps", () => {
     expect(next.originLayout).toBeNull();
     expect(next.taxa.size).toBe(0);
     expect(next.categories.size).toBe(0);
+  });
+
+  it("in a country the place is a filter: Clear all drops it and keeps the country, and clearing it changes nothing else", () => {
+    const inCountry = at("taxa=fungi&origin=country&countries=ZA&place=1,2,10&categories=EN");
+    const cleared = clearAllStep(inCountry);
+    expect(cleared.place).toBeNull();
+    expect(cleared.originLayout).toBe("country");
+    expect([...cleared.countries]).toEqual(["ZA"]);
+    expect(placeRule({ ...inCountry, place: null }).originLayout).toBe("country");
   });
 
   it("changes nothing where no rule applies", () => {

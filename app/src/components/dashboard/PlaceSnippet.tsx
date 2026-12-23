@@ -28,15 +28,19 @@ export default function PlaceSnippet({ place, label, onOpen }: { place: PlaceOnM
       </Source>
     </MapGL>
   );
+  // The control is off (it is a button, inside a button): the credit is said here.
+  const credit = <span className="pointer-events-none absolute bottom-0 right-0 rounded-tl bg-white/80 px-1 text-[9px] leading-4 text-zinc-600">© OpenStreetMap</span>;
   const frame = "relative block h-28 w-full overflow-hidden rounded-lg border border-zinc-200 dark:border-zinc-700";
   return onOpen ? (
     <button type="button" data-place-snippet onClick={onOpen} title="Open the map on this place" aria-label={`Map of ${label}: open the map on this place`} className={`${frame} cursor-pointer`}>
       {/* The map takes no pointer: the press is the button's. */}
       <span className="pointer-events-none absolute inset-0">{map}</span>
+      {credit}
     </button>
   ) : (
     <div data-place-snippet role="img" aria-label={`Map of ${label}`} className={frame}>
       <span className="pointer-events-none absolute inset-0">{map}</span>
+      {credit}
     </div>
   );
 }
