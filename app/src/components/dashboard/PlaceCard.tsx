@@ -31,7 +31,7 @@ const LINK = "underline decoration-dotted hover:text-zinc-700 dark:hover:text-zi
  */
 export function PlaceCard() {
   const {
-    chartsLoading, filters, goToPlaceView, isNewAssessments, matchesFilters, placeState, setFilter, taxaFilteredSpecies,
+    chartsLoading, filters, goToPlaceView, isNewAssessments, matchesFilters, placeHere, placeState, setFilter, taxaFilteredSpecies,
   } = useDashboard();
   const filter = filters.place;
   const { answer, loading, error, retry } = placeState;
@@ -100,6 +100,19 @@ export function PlaceCard() {
   const boundary = answer?.boundary ?? null;
   const onMap = useMemo(() => (filter ? placeOnMap(filter.place, boundary) : null), [filter, boundary]);
 
+  // What the answer could not cover, for those who ask how it was made.
+  const extra = (
+    <>
+      {counts && counts.unlinked > 0 && (
+        <span className="mt-1 block">
+          {counts.unlinked.toLocaleString()} of the species the other filters select {counts.unlinked === 1 ? "has" : "have"} no link
+          to GBIF&rsquo;s records, so {counts.unlinked === 1 ? "it" : "they"} cannot be matched to a place.
+        </span>
+      )}
+      {answer?.simplified && <span className="mt-1 block">This protected area was searched on a simplified boundary.</span>}
+    </>
+  );
+
   const title = (
     <span className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
       Place
@@ -112,6 +125,7 @@ export function PlaceCard() {
             observations, specimens, DNA samples, and animals and plants in zoos and gardens. One
             record is enough to list a species. A record says the species was reported there, and
             a species with none may still be there.
+            {extra}
           </span>
         }
       >
@@ -167,7 +181,8 @@ export function PlaceCard() {
 
       <p className="text-sm text-zinc-800 dark:text-zinc-100">{placeLabel(place, name ?? answer?.siteName)}</p>
 
-      {onMap && (
+      {/* In a place the header has the map; here only where the place is a filter. */}
+      {onMap && !placeHere && (
         <PlaceSnippet place={onMap} label={placeLabel(place, name ?? answer?.siteName)} onOpen={isNewAssessments ? undefined : goToPlaceView} />
       )}
 
@@ -187,18 +202,6 @@ export function PlaceCard() {
       ) : (
         <div className="space-y-1 text-xs text-zinc-500 dark:text-zinc-400">
           <p>
-            {counts.within > 0 ? (
-              <>
-                <span className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-                  {counts.matched.toLocaleString()}
-                </span>{" "}
-                of the {counts.within.toLocaleString()} species selected {counts.matched === 1 ? "has" : "have"} GBIF records here
-              </>
-            ) : (
-              <>No species are selected</>
-            )}
-          </p>
-          <p>
             Across all taxa,{" "}
             {answer.minRecords != null ? "at least " : ""}{answer.records.size.toLocaleString()} species have GBIF records here.
             {answer.minRecords != null && (
@@ -206,10 +209,6 @@ export function PlaceCard() {
             )}
             {answer.truncated && answer.minRecords == null && <> Part of the answer did not load, so some are not listed.</>}
           </p>
-          {counts.unlinked > 0 && (
-            <p>{counts.unlinked.toLocaleString()} of the species selected {counts.unlinked === 1 ? "has" : "have"} no link to GBIF&rsquo;s records, so {counts.unlinked === 1 ? "it" : "they"} cannot be matched to a place.</p>
-          )}
-          {answer.simplified && <p>Searched on a simplified boundary.</p>}
         </div>
       )}
 

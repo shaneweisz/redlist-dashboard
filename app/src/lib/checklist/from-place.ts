@@ -5,7 +5,7 @@
  */
 import { checklistHref } from "@/lib/checklist/checklist";
 import { geometryForGbif, type GbifGeometry } from "@/lib/mapping/gbif-geometry";
-import { isParkKind, radiusForPlace, type Place } from "@/lib/mapping/geocode";
+import { isParkKind, radiusForPlace, type Place, ADDRESS_KINDS } from "@/lib/mapping/geocode";
 import { boundsOf } from "@/lib/mapping/place-on-map";
 import { protectedSite, type ProtectedSite } from "@/lib/mapping/protected-area-search";
 import { identifyProtectedAreas, type ProtectedArea } from "@/lib/mapping/protected-areas";
@@ -123,7 +123,16 @@ export async function placeChecklistHref(place: Place, opts: { fallbackKm: Nearb
  * protected area is found by its own search (R19) and is areaFilter's.
  */
 export function placeFilterFromSearch(place: Place, fallbackKm: NearbyRadiusKm): PlaceFilter {
-  return { place: circlePlace(place.lat, place.lng, radiusForPlace(place, NEARBY_RADII_KM, fallbackKm)), name: place.name.slice(0, PLACE_NAME_MAX) };
+  return { place: circlePlace(place.lat, place.lng, placeRadius(place, fallbackKm)), name: place.name.slice(0, PLACE_NAME_MAX) };
+}
+
+/** The least a named place's circle is: a town's own extent is its centre, with few records. */
+export const PLACE_RADIUS_MIN: NearbyRadiusKm = 5;
+
+/** The circle a place found by name opens with: one that covers it, and no smaller than 5 km unless it is an address. */
+export function placeRadius(place: Pick<Place, "lat" | "lng" | "kind" | "bbox">, fallbackKm: NearbyRadiusKm): NearbyRadiusKm {
+  const km = radiusForPlace(place, NEARBY_RADII_KM, fallbackKm);
+  return (place.kind && ADDRESS_KINDS.has(place.kind)) || km >= PLACE_RADIUS_MIN ? km : PLACE_RADIUS_MIN;
 }
 
 /** A protected area by its id, with its whole boundary ready to send to GBIF (R3). */

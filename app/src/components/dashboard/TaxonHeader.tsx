@@ -1,6 +1,8 @@
 "use client";
 
-import React from "react";
+import React, { useMemo } from "react";
+import dynamic from "next/dynamic";
+import { placeOnMap } from "@/lib/mapping/place-on-map";
 import { parseDynamicNodeId } from "@/lib/dynamic-taxon";
 import TaxaIcon from "@/components/TaxaIcon";
 import PhotoCredit from "@/components/PhotoCredit";
@@ -24,6 +26,21 @@ import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { MatchFilters, STICKY_HEADER, TaxaMatches, taxaMatchesWidth } from "@/components/dashboard/TaxaBreakdown";
 import { PersonHeader } from "@/components/dashboard/PersonHeader";
 import { useHasAwaiting, useHeaderState } from "@/components/dashboard/header-state";
+
+const PlaceSnippet = dynamic(() => import("@/components/dashboard/PlaceSnippet"), { ssr: false, loading: () => <div className="h-20 w-32 shrink-0 rounded bg-zinc-100 dark:bg-zinc-800" /> });
+
+/** In a place, where it is has the photo's corner: the page is the place's (place.md, R15). */
+function HeaderPlaceMap() {
+  const { goToPlaceView, isNewAssessments, placeHere, placeState } = useDashboard();
+  const boundary = placeState.answer?.boundary ?? null;
+  const onMap = useMemo(() => (placeHere ? placeOnMap(placeHere.place, boundary) : null), [placeHere, boundary]);
+  // A protected area's boundary is on its way, or crosses the date line: the corner is held.
+  if (!placeHere || !onMap) return <div className="h-20 w-32 shrink-0 rounded bg-zinc-100 dark:bg-zinc-800" />;
+  return (
+    <PlaceSnippet size="header" place={onMap} label={gbifPlaceLabel(placeHere.place, placeHere.name ?? placeState.answer?.siteName)}
+      onOpen={isNewAssessments ? undefined : goToPlaceView} />
+  );
+}
 
 // What a vascular plant group's % in a country is counted against (placeDescribed).
 const PLACE_DESCRIBED_NOTE =
@@ -286,7 +303,9 @@ export function TaxonHeader({ row = false, views = true }: { row?: boolean; /** 
     <div className={`bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl flex flex-col gap-2 px-3 py-3 ${matches && !remitOpen ? STICKY_HEADER : ""}`}>
     <div className={`flex flex-col gap-3 ${row ? "@[40rem]:flex-row @[40rem]:items-center" : ""}`}>
       <div className="flex items-center gap-3 min-w-0 flex-1">
-        {taxonPhoto ? (
+        {placeHere && !placeState.error ? (
+          <HeaderPlaceMap />
+        ) : taxonPhoto ? (
           <PhotoCredit
             credit={taxonPhoto.credit}
             className="flex-shrink-0"

@@ -33,12 +33,11 @@ import { CHART_MENU_PANEL_CLASS, chartControlClass } from "@/components/redlist/
 import { BASEMAP_STYLES, type BasemapKey } from "@/lib/mapping/basemaps";
 import { uncertaintyCircle } from "@/lib/mapping/georeferences";
 import { ELEVATION_ATTRIBUTION, elevationAt, formatElevation } from "@/lib/mapping/elevation";
-import { GEOCODER_ATTRIBUTION, radiusForPlace, type Place } from "@/lib/mapping/geocode";
-import { PARK_BOUNDARY_OFFSET, areaFilter, parkFilter, parkOfSite, parksAt, type ParkHere } from "@/lib/checklist/from-place";
+import { GEOCODER_ATTRIBUTION, type Place } from "@/lib/mapping/geocode";
+import { PARK_BOUNDARY_OFFSET, areaFilter, parkFilter, parkOfSite, parksAt, placeRadius, type ParkHere } from "@/lib/checklist/from-place";
 import { protectedSite, siteLabel, type ProtectedAreaHit } from "@/lib/mapping/protected-area-search";
 import {
   NEARBY_RADIUS_DEFAULT,
-  NEARBY_RADII_KM,
   NEARBY_SEARCH_COLOR,
   type NearbyRadiusKm,
 } from "@/lib/mapping/nearby-species";
@@ -70,6 +69,7 @@ type Picked = { name: string; designation: string | null; geometry: GeoJSON.Mult
 
 const PRIMARY = "w-full rounded-lg bg-sky-600 px-3 py-2 text-sm font-medium text-white hover:bg-sky-700 transition-colors";
 const PANEL_ROW = "block w-full rounded-lg border border-zinc-200 dark:border-zinc-700 px-2.5 py-1.5 text-left text-xs hover:bg-zinc-50 dark:hover:bg-zinc-800";
+const LANDING_BUTTON = "rounded-lg border border-zinc-300 bg-white px-3 py-1.5 font-medium text-zinc-800 hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-600 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800";
 const PANEL_HEADING = "text-[10px] font-medium uppercase tracking-wide text-zinc-500 dark:text-zinc-400";
 
 export default function PlaceMapView({
@@ -100,6 +100,11 @@ export default function PlaceMapView({
   const [radiusKm, setRadiusKm] = useState<NearbyRadiusKm>(
     place?.place.kind === "circle" ? place.place.radiusKm : NEARBY_RADIUS_DEFAULT
   );
+  /**
+   * The view opens as a search, not a map: finding a place by name is the
+   * common way in. The map is there once a place is picked or it is asked for.
+   */
+  const [mapOpen, setMapOpen] = useState(() => !!place);
   /** Touch screens are tapped, not clicked, and the help line should say so. */
   const [coarse] = useState(() => window.matchMedia("(pointer: coarse)").matches);
 
@@ -162,6 +167,7 @@ export default function PlaceMapView({
       if (picked) setReplaced(picked);
       setPicked(null);
       setPreviewArea(null);
+      setMapOpen(true);
       setClicked({ lng, lat, name, elevation: null, elevationLoading: true });
       if (map) overlays.queryAt(map, lng, lat, PANEL);
       elevationAt(lng, lat)
@@ -238,7 +244,7 @@ export default function PlaceMapView({
   /** A place searched for by name: the map goes there, with the circle that fits it. */
   const goToPlace = useCallback(
     (found: Place) => {
-      const km = radiusForPlace(found, NEARBY_RADII_KM, radiusKm);
+      const km = placeRadius(found, radiusKm);
       setPreviewPlace(null);
       setRadiusKm(km);
       fit(circleBounds(found.lat, found.lng, km));
@@ -271,6 +277,7 @@ export default function PlaceMapView({
       overlays.clearAnswers();
       setSiteNote(null);
       setReplaced(null);
+      setMapOpen(true);
       setPicked({ name: site.name, designation: site.designation ?? null, geometry: site.geometry, filter });
     },
     [fit, overlays]
@@ -316,8 +323,7 @@ export default function PlaceMapView({
     : [];
   const shownArea = previewArea ?? picked?.geometry ?? null;
 
-  const panel = (
-    <aside data-place-panel className="flex shrink-0 flex-col gap-3 overflow-y-auto rounded-lg border border-zinc-200 bg-white p-3 max-lg:max-h-[45%] lg:w-80 dark:border-zinc-700 dark:bg-zinc-900">
+  const finder = (
       <PlaceFinder
         handoff
         bias={() => {
@@ -332,6 +338,11 @@ export default function PlaceMapView({
         onPickPlace={goToPlace}
         onPreviewPlace={setPreviewPlace}
       />
+  );
+
+  const panel = (
+    <aside data-place-panel className="flex shrink-0 flex-col gap-3 overflow-y-auto rounded-lg border border-zinc-200 bg-white p-3 max-lg:max-h-[45%] lg:w-80 dark:border-zinc-700 dark:bg-zinc-900">
+      {finder}
       {siteNote && <p data-place-site-note className="text-xs text-zinc-600 dark:text-zinc-300">{siteNote}</p>}
 
       {!picked && !clicked && !siteNote && (
@@ -417,6 +428,28 @@ export default function PlaceMapView({
       )}
     </aside>
   );
+
+  if (!mapOpen) {
+    return (
+      <div data-place-map data-place-landing className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-3 px-1 py-10">
+        <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">Species recorded in a place</h2>
+        <p className="text-sm text-zinc-600 dark:text-zinc-400">
+          Find a protected area or a place by name. The species GBIF has records of there open as a list, with every filter beside it.
+        </p>
+        {finder}
+        {siteNote && <p data-place-site-note className="text-xs text-zinc-600 dark:text-zinc-300">{siteNote}</p>}
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <button type="button" onClick={() => void goToMe()} disabled={locator.state === "asking"} className={LANDING_BUTTON}>
+            {locator.state === "asking" ? "Finding you…" : "Use my location"}
+          </button>
+          <button type="button" data-place-open-map onClick={() => setMapOpen(true)} className={LANDING_BUTTON}>
+            Pick on a map
+          </button>
+        </div>
+        {locator.message && <LocateNotice message={locator.message} onRetry={goToMe} onDismiss={locator.dismiss} />}
+      </div>
+    );
+  }
 
   return (
     <div data-place-map className="flex h-full min-h-[26rem] flex-1 flex-col gap-2 lg:flex-row">

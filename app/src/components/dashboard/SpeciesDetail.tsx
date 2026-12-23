@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { placeLabel } from "@/lib/place";
 import { placeOnMap } from "@/lib/mapping/place-on-map";
 import LiteratureTimeline from "@/components/LiteratureTimeline";
 import RedListAssessments from "@/components/RedListAssessments";
@@ -130,6 +131,16 @@ export function SpeciesDetail({ speciesKey, fill = false }: { speciesKey: string
               occurrences themselves, and offering it as the
               "IUCN native range" would check the occurrence
               data against itself. */}
+          {mapPlace && placeState.filter && (() => {
+            const placeRecords = placeState.answer?.records.get(String(gbifSpeciesKey)) ?? null;
+            return (
+            <p data-place-map-note className="mb-1 text-xs text-zinc-500 dark:text-zinc-400">
+              <span className="mr-1.5 inline-block h-0 w-4 border-t-2 border-dashed border-sky-600 align-middle" aria-hidden />
+              {placeLabel(placeState.filter.place, placeState.filter.name ?? placeState.answer?.siteName)}
+              {placeRecords != null && <> · {placeRecords.toLocaleString()} GBIF {placeRecords === 1 ? "record" : "records"} here</>}
+            </p>
+            );
+          })()}
           <OccurrenceViewer
             speciesKey={gbifSpeciesKey}
             place={mapPlace}

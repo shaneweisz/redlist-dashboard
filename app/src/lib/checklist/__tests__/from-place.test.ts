@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { areaFilter, parkFilter, parkNamed, parkOfSite, placeFilterChecklistHref, placeFilterFromSearch, type ParkHere } from "@/lib/checklist/from-place";
+import { areaFilter, parkFilter, parkNamed, parkOfSite, placeFilterChecklistHref, placeFilterFromSearch, placeRadius, type ParkHere } from "@/lib/checklist/from-place";
 
 const park = (siteId: string, name: string): ParkHere => ({
   site: { siteId, sitePid: siteId, name, details: [] },
@@ -94,5 +94,19 @@ describe("placeFilterFromSearch", () => {
     const filter = placeFilterFromSearch({ id: "1", name: "Kruger National Park", context: "", lat: -24, lng: 31.5, kind: "national_park" }, 10);
     expect(filter.place.kind).toBe("circle");
     expect(filter.name).toBe("Kruger National Park");
+  });
+});
+
+describe("placeRadius", () => {
+  const at = { lat: -33.93, lng: 18.87 };
+  it("is no smaller than 5 km for a town whose own extent is smaller", () => {
+    expect(placeRadius({ ...at, kind: "town", bbox: [18.865, -33.935, 18.875, -33.925] }, 10)).toBe(5);
+  });
+  it("keeps the smallest circle for an address", () => {
+    expect(placeRadius({ ...at, kind: "house", bbox: [18.865, -33.935, 18.875, -33.925] }, 10)).toBe(1);
+  });
+  it("covers a place larger than that, and falls back for one with no extent", () => {
+    expect(placeRadius({ ...at, kind: "city", bbox: [18.6, -34.1, 19.1, -33.7] }, 10)).toBe(25);
+    expect(placeRadius({ ...at, kind: "town" }, 10)).toBe(10);
   });
 });

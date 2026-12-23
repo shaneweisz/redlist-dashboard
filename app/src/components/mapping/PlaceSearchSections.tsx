@@ -36,7 +36,16 @@ export function PlaceSearchSections({
   // A park the protected areas already list is not listed again as a place:
   // the two would be one name with two different answers.
   const listed = new Set((areas.results ?? []).map((hit) => foldName(hit.name)));
-  const placesListed = (places.results ?? []).filter((place) => !(isParkKind(place.kind) && listed.has(foldName(place.name))));
+  // Rows that read the same are one row: the first, which ranks highest.
+  const once = <T,>(rows: T[], line: (row: T) => string) => {
+    const seen = new Set<string>();
+    return rows.filter((row) => !seen.has(line(row)) && !!seen.add(line(row)));
+  };
+  const areasListed = once(areas.results ?? [], (hit) => `${hit.name}|${hit.designation}|${hit.country}`);
+  const placesListed = once(
+    (places.results ?? []).filter((place) => !(isParkKind(place.kind) && listed.has(foldName(place.name)))),
+    (place) => `${place.name}|${place.kind}|${place.context}`,
+  );
   if (!areasShown && !placesShown) return null;
   return (
     <div data-place-results>
@@ -47,10 +56,10 @@ export function PlaceSearchSections({
             <div className={NOTE}>Searching WDPA…</div>
           ) : areas.failed ? (
             <div className={FAILED}>The protected area search (WDPA) could not be reached.</div>
-          ) : areas.results!.length === 0 ? (
+          ) : areasListed.length === 0 ? (
             <div className={NOTE}>No protected area of that name. Try its official or local name, or pick a place below.</div>
           ) : (
-            areas.results!.map((hit) => (
+            areasListed.map((hit) => (
               <button key={hit.siteId} type="button" disabled={disabled} onClick={() => onPickArea(hit)} className={ROW}>
                 <span className="font-medium text-zinc-800 dark:text-zinc-100">{hit.name}</span>
                 <span className="text-zinc-500 dark:text-zinc-400">

@@ -179,7 +179,7 @@ With no place set:
 
 - A search box and a Search button. The results are the two searches of R19,
   each under its heading. Picking a protected area sets it as the place under
-  WDPA's name; picking a place sets a circle of the radius that fits it
+  WDPA's name; picking a place sets a circle of the radius that fits it, and no smaller than 5 km unless it is an address
   (`radiusForPlace`) under its name. A pair of coordinates typed in the box
   sets a 10 km circle there.
 - "Near me": a 10 km circle at the reader's position. If the browser refuses
@@ -189,27 +189,25 @@ With no place set:
 With a place set:
 
 - The name (R9), and "Clear", which removes the place.
-- A small map of where it is: the circle or the boundary on a street map
-  that does not move, shown once the shape is known (a protected area's when
-  its boundary has loaded; none for a site across the date line), credited
-  "© OpenStreetMap". Under
-  Species Assessed, pressing it opens the Place view on the place.
+- Where the place is a filter (R15: a taxon reached in a country or realm),
+  a small map of where it is, as the header has in a place.
 - For a circle, the radius chips. Picking one sets the same centre and name
   with that radius.
-- The count: "**412** of the 1,932 species selected have GBIF records here".
-  1,932 is the species every other filter selects; 412 those that also pass
-  this one. When the other filters select nothing: "No species are selected".
-- Under it: "Across all taxa, 7,514 species have GBIF records here." (the number
+- "Across all taxa, 7,514 species have GBIF records here." (the number
   of keys in the answer). When a part of the list could not be made whole
   (R7): "Across all taxa, at least 34,614 species have GBIF records here. The
   whole list could not be read: species with fewer than 4 records here may
   be missing. Try again, or a smaller place." (4 is `minRecords`). When a
   request
   failed: "Part of the answer did not load, so some are not listed."
-- When some of the species selected have no `gbif_species_key`, or a count
-  marked unlinked: "37 of the species selected have no link to GBIF's records,
-  so they cannot be matched to a place."
-- When the boundary was cut down: "Searched on a simplified boundary."
+- In the card's ⓘ, after how the records are counted: when some of the
+  species the other filters select have no `gbif_species_key`, or a count
+  marked unlinked, "37 of the species the other filters select have no link
+  to GBIF's records, so they cannot be matched to a place."; when the
+  boundary was cut down, "This protected area was searched on a simplified
+  boundary."
+- How many of the species selected are recorded in the place is the
+  header's and the list's to say, not the card's.
 - "Map": opens the Place view on this place (R11). Under Species Assessed
   only. "Checklist": opens `/checklist` for this place; for a protected area
   it is shown once the boundary has loaded, and names the checklist `placeName`
@@ -220,8 +218,12 @@ With a place set:
 "Place" is a fifth choice in Group by, after Specialist Group
 (`layout=place`). It is a map in place of the summary table:
 
-- The choice is made in a panel beside the map (above it on a narrow
-  screen), not in a popup over it. The panel holds the search and, under it,
+- The view opens as a search, not a map: the heading "Species recorded in a
+  place", the search, and the buttons "Use my location" and "Pick on a map".
+  The map and its panel take its place once a place is picked or "Pick on a
+  map" is pressed, and when the view opens on a place.
+- With the map open, the choice is made in a panel beside it (above it on a
+  narrow screen), not in a popup over it. The panel holds the search and, under it,
   what is picked, with one button that opens it. Nothing is picked at first:
   the panel says to search or click.
 - The search is the Place card's (R19): one box, searched on Enter or
@@ -325,6 +327,14 @@ In a place the reader is in:
 - The taxon picker's table is captioned "Counts in this table are worldwide,
   not the place's." (R6: it is not narrowed).
 - There is no Place chip (the breadcrumb says it).
+- Where the taxon's photo is, the header has a small map of the place: its
+  circle or boundary on a street map that does not move, credited
+  "© OpenStreetMap" (a grey box while a protected area's boundary loads, or
+  for a site across the date line). Under Species Assessed, pressing it
+  opens the Place view on the place.
+- A species' map has a line above it naming the place beside a dash of its
+  outline, with the species' records there: "Kruger National Park · 450 GBIF
+  records here".
 - "Clear all filters" keeps it. The All Species row of the taxon picker opens
   All species in the place; from All species, it opens the Place view.
 - The Place card's "Clear" leaves the place.

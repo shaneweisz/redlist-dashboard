@@ -217,7 +217,7 @@ export function savePins(speciesKey: string, places: PinnedPlace[]): boolean {
 }
 
 /** OSM kinds that are a single address or building: a garden's worth of circle. */
-const ADDRESS_KINDS = new Set(["house", "building", "residential", "street", "road", "yes", "apartments", "detached", "terrace"]);
+export const ADDRESS_KINDS = new Set(["house", "building", "residential", "street", "road", "yes", "apartments", "detached", "terrace"]);
 /** OSM kinds that are a protected area, whose boundary is the place. */
 const PARK_KINDS = new Set(["protected_area", "national_park", "nature_reserve"]);
 
