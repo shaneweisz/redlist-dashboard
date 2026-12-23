@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { placeOnMap } from "@/lib/mapping/place-on-map";
 import LiteratureTimeline from "@/components/LiteratureTimeline";
 import RedListAssessments from "@/components/RedListAssessments";
 import ScopedRedListAssessments from "@/components/redlist/ScopedRedListAssessments";
@@ -26,8 +27,12 @@ export function SpeciesDetail({ speciesKey, fill = false }: { speciesKey: string
   const {
     activeDetailTab, assessmentHistory, assessmentScope, candidateRole,
     findSpecies, isNewAssessments, mounted, setActiveDetailTab, setCandidateRole,
-    speciesDetails, synonymsBySpecies, visitedTabs, assessmentText, textSnippets,
+    speciesDetails, synonymsBySpecies, visitedTabs, assessmentText, textSnippets, placeState,
   } = useDashboard();
+  // In a place, the species' map is of its records there.
+  const placeFilter = placeState.filter?.place ?? null;
+  const placeBoundary = placeState.answer?.boundary ?? null;
+  const mapPlace = React.useMemo(() => (placeFilter ? placeOnMap(placeFilter, placeBoundary) : null), [placeFilter, placeBoundary]);
   const s = findSpecies(speciesKey);
   if (!s) return null;
   const details = speciesDetails[s.species_key];
@@ -127,6 +132,7 @@ export function SpeciesDetail({ speciesKey, fill = false }: { speciesKey: string
               data against itself. */}
           <OccurrenceViewer
             speciesKey={gbifSpeciesKey}
+            place={mapPlace}
             mounted={mounted}
             assessmentYear={assessmentYear}
             assessmentDate={s.assessment_date}

@@ -14,12 +14,6 @@ import { locate, locateFailureMessage, platformOf } from "@/lib/mapping/locate";
 import { NEARBY_CHECKLIST_LIMIT, NEARBY_RADII_KM, NEARBY_RADIUS_DEFAULT } from "@/lib/mapping/nearby-species";
 import { circlePlace, placeLabel, type PlaceFilter } from "@/lib/place";
 
-/** "21%"; "<1%" for a share that rounds to nothing but isn't. */
-const percentOf = (part: number, whole: number) => {
-  const pct = Math.round((part / whole) * 100);
-  return part > 0 && pct === 0 ? "<1%" : `${pct}%`;
-};
-
 const LINK = "underline decoration-dotted hover:text-zinc-700 dark:hover:text-zinc-200";
 
 /**
@@ -105,12 +99,15 @@ export function PlaceCard() {
     if (!answer || chartsLoading) return null;
     let within = 0;
     let matched = 0;
+    // Species GBIF's records are not linked to: no place can match them.
+    let unlinked = 0;
     for (const s of taxaFilteredSpecies) {
       if (!matchesFilters(s, SKIP_PLACE)) continue;
       within += 1;
-      if (s.gbif_species_key != null && answer.records.has(s.gbif_species_key)) matched += 1;
+      if (s.gbif_species_key == null || s.count_note === "unlinked") unlinked += 1;
+      else if (answer.records.has(s.gbif_species_key)) matched += 1;
     }
-    return { within, matched };
+    return { within, matched, unlinked };
   }, [answer, taxaFilteredSpecies, matchesFilters, chartsLoading]);
 
   const title = (
@@ -121,8 +118,9 @@ export function PlaceCard() {
           <span className="block max-w-xs text-left">
             The species GBIF has records of in a place: within a distance of a point, or inside a
             protected area&rsquo;s boundary (World Database on Protected Areas). Counted: records
-            with coordinates that GBIF flags no geospatial issue on, of every kind (observations,
-            specimens and others) and any date. A record says the species was reported there, and
+            with coordinates that GBIF flags no geospatial issue on, of every kind and any date:
+            observations, specimens, DNA samples, and animals and plants in zoos and gardens. One
+            record is enough to list a species. A record says the species was reported there, and
             a species with none may still be there.
           </span>
         }
@@ -253,17 +251,23 @@ export function PlaceCard() {
                   {counts.matched.toLocaleString()}
                 </span>{" "}
                 of the {counts.within.toLocaleString()} species selected have GBIF records here
-                {" "}({percentOf(counts.matched, counts.within)})
               </>
             ) : (
               <>No species are selected</>
             )}
-            <span className="pl-1.5 text-zinc-400 dark:text-zinc-500">
-              · {answer.records.size.toLocaleString()} species recorded here
-            </span>
           </p>
-          {answer.truncated && (
-            <p>Only the {NEARBY_CHECKLIST_LIMIT.toLocaleString()} most recorded species here are counted.</p>
+          <p>
+            Every group:{" "}
+            {answer.minRecords != null
+              ? <>more than {NEARBY_CHECKLIST_LIMIT.toLocaleString()} species have GBIF records here.</>
+              : <>{answer.records.size.toLocaleString()} species have GBIF records here.</>}
+            {answer.minRecords != null && (
+              <> Those with fewer than {answer.minRecords.toLocaleString()} records here are not listed: a smaller place lists them.</>
+            )}
+            {answer.truncated && answer.minRecords == null && <> Part of the answer did not load, so some are not listed.</>}
+          </p>
+          {counts.unlinked > 0 && (
+            <p>{counts.unlinked.toLocaleString()} of the species selected have no link to GBIF&rsquo;s records, so no place lists them.</p>
           )}
           {answer.simplified && <p>Searched on a simplified boundary.</p>}
         </div>

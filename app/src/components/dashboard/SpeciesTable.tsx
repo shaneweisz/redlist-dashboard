@@ -23,7 +23,7 @@ export function SpeciesTable() {
     answerPending, snippetsPending, assessmentText,
     chartsLoading,
     pageStart, currentPage, sortedSpecies,
-    handleSearch, handleSort, isNewAssessments, paginatedSpecies, setFitRows, singlePane,
+    handleSearch, handleSort, placeState, isNewAssessments, paginatedSpecies, setFitRows, singlePane,
     searchFilter, setCurrentPage,
     sortDirection, sortDirection2,
     sortField, sortField2, speciesLoading, totalFiltered, totalPages, byLump,
@@ -39,7 +39,7 @@ export function SpeciesTable() {
   // secondary sort is active — with only one sort running the badge is noise, so
   // it appears only when there is actually an order to disambiguate.
   const SortIndicator = ({ field }: { field: SortField }) => {
-    const effectivePrimary: SortField = sortField ?? defaultSortField(isNewAssessments, !!assessmentText.answer);
+    const effectivePrimary: SortField = sortField ?? defaultSortField(isNewAssessments, !!assessmentText.answer, !!placeState.answer);
     // Lumped rows listed by lump (useSpeciesList): no column orders them.
     const isPrimary = field === effectivePrimary && !byLump;
     const isSecondary = !isPrimary && sortField2 === field;

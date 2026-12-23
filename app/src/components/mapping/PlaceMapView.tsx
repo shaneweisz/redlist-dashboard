@@ -42,6 +42,7 @@ import {
   NEARBY_SEARCH_COLOR,
   type NearbyRadiusKm,
 } from "@/lib/mapping/nearby-species";
+import { boundsOf, circleBounds } from "@/lib/mapping/place-on-map";
 import { circlePlace, formatPlace, PLACE_NAME_MAX, type PlaceFilter } from "@/lib/place";
 
 const MapPlaceSearch = dynamic(() => import("./MapPlaceSearch"), { ssr: false });
@@ -74,25 +75,6 @@ type Clicked = {
   elevation: number | null;
   elevationLoading: boolean;
 };
-
-/** West/south/east/north of a boundary, for framing it. */
-function boundsOf(geometry: GeoJSON.MultiPolygon): [[number, number], [number, number]] | null {
-  let [w, s, e, n] = [180, 90, -180, -90];
-  for (const polygon of geometry.coordinates) {
-    for (const [x, y] of polygon[0] ?? []) {
-      w = Math.min(w, x); e = Math.max(e, x);
-      s = Math.min(s, y); n = Math.max(n, y);
-    }
-  }
-  return w <= e && s <= n ? [[w, s], [e, n]] : null;
-}
-
-/** The box a circle of `km` around a point fits in. */
-function circleBounds(lat: number, lng: number, km: number): [[number, number], [number, number]] {
-  const dLat = km / 111.32;
-  const dLng = km / (111.32 * Math.max(Math.cos((lat * Math.PI) / 180), 0.01));
-  return [[lng - dLng, lat - dLat], [lng + dLng, lat + dLat]];
-}
 
 /** The search mark: a dashed ring around a dot, as the species map uses. */
 const SearchIcon = () => (
@@ -158,6 +140,8 @@ export default function PlaceMapView({
   const [parksHere, setParksHere] = useState<{ at: string; parks: ParkHere[] } | null>(null);
   /** The boundary of the protected area the view opened on. */
   const [openedArea, setOpenedArea] = useState<GeoJSON.MultiPolygon | null>(null);
+  /** The boundary of a protected area whose offer in the callout is pointed at. */
+  const [previewArea, setPreviewArea] = useState<GeoJSON.MultiPolygon | null>(null);
 
   const [hoveringRing, setHoveringRing] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -350,7 +334,7 @@ export default function PlaceMapView({
           className={`mt-1 ${ACTION_ROW}`}
         >
           <SearchIcon />
-          <span className="flex-1">Species within {radiusKm} km</span>
+          <span className="flex-1">Species recorded within {radiusKm} km</span>
         </button>
         {/* One offer a site, however many of its parcels the point is in: the address names the site. */}
         {[...new Set(parks.map((x) => x.site.siteId))].map((siteId) => parkOfSite(parks, siteId)!).map((park) => {
@@ -359,12 +343,17 @@ export default function PlaceMapView({
             <button
               key={park.site.sitePid}
               data-open-place="park"
+              // Pointed at, its boundary is drawn: what "in" the site covers.
+              onMouseEnter={() => setPreviewArea(park.ready.geometry)}
+              onMouseLeave={() => setPreviewArea(null)}
+              onFocus={() => setPreviewArea(park.ready.geometry)}
+              onBlur={() => setPreviewArea(null)}
               onClick={() => open(filter)}
               title={`Open the species with GBIF records inside this protected area's boundary`}
               className={ACTION_ROW}
             >
               <SearchIcon />
-              <span className="flex-1">Species in {park.site.name}</span>
+              <span className="flex-1">Species recorded in {park.site.name}</span>
             </button>
           );
         })}
@@ -471,8 +460,8 @@ export default function PlaceMapView({
           <MapOverlayLayers overlays={overlays} panelId={PANEL} />
 
           {/* The protected area the view opened on, in the search colour. */}
-          {openedArea && (
-            <Source id="place-area" type="geojson" data={openedArea}>
+          {(previewArea ?? openedArea) && (
+            <Source id="place-area" type="geojson" data={(previewArea ?? openedArea)!}>
               <Layer id="place-area-fill" beforeId={slotId("nearby-radius", PANEL)} type="fill" paint={{ "fill-color": NEARBY_SEARCH_COLOR, "fill-opacity": 0.18 }} />
               <Layer id="place-area-casing" beforeId={slotId("nearby-radius", PANEL)} type="line" paint={{ "line-color": "#ffffff", "line-width": 5, "line-opacity": 0.9 }} />
               <Layer id="place-area-line" beforeId={slotId("nearby-radius", PANEL)} type="line" paint={{ "line-color": NEARBY_SEARCH_COLOR, "line-width": 2.5 }} />

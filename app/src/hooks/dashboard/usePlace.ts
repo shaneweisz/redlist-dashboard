@@ -14,12 +14,16 @@ export interface PlaceAnswer {
   totalRecords: number;
   /** The place holds more species than a request returns: these are its most recorded. */
   truncated: boolean;
+  /** When GBIF's limit on species was reached: the fewest records a listed species has here. */
+  minRecords: number | null;
   /** A protected area searched on a boundary cut down to what GBIF accepts. */
   simplified: boolean;
   /** A protected area's own name, as WDPA has it. */
   siteName: string | null;
   /** A protected area's boundary as it was searched (WKT), for a link to its checklist. */
   wkt: string | null;
+  /** The same boundary as GeoJSON, for a map to draw. */
+  boundary: GeoJSON.MultiPolygon | null;
 }
 
 export interface PlaceState {
@@ -42,6 +46,7 @@ async function fetchPlace(place: DashboardPlace, signal: AbortSignal): Promise<P
   let simplified = false;
   let siteName: string | null = null;
   let wkt: string | null = null;
+  let boundary: GeoJSON.MultiPolygon | null = null;
   if (place.kind === "circle") {
     params.set("radiusKm", String(place.radiusKm));
   } else {
@@ -67,6 +72,7 @@ async function fetchPlace(place: DashboardPlace, signal: AbortSignal): Promise<P
     simplified = park.ready.simplified;
     siteName = park.site.name;
     wkt = park.ready.wkt;
+    boundary = park.ready.geometry;
   }
   params.set("scope", "all");
   params.set("limit", String(NEARBY_CHECKLIST_LIMIT));
@@ -83,9 +89,11 @@ async function fetchPlace(place: DashboardPlace, signal: AbortSignal): Promise<P
     records: new Map(result.keys),
     totalRecords: result.totalRecords,
     truncated: result.truncated,
+    minRecords: result.minRecords ?? null,
     simplified,
     siteName,
     wkt,
+    boundary,
   };
 }
 

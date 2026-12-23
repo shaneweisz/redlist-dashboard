@@ -271,6 +271,9 @@ export function TaxonBreadcrumb() {
               openRealmTaxon(realm, root, nodeId == null || root === nodeId ? null : nodeId);
             }} />
         )}
+        {placeHere && open && !inSpecialistGroups && (
+          <p className="px-3 pt-2 text-xs text-zinc-500 dark:text-zinc-400">Counts in this table are worldwide, not the place&rsquo;s.</p>
+        )}
         <div hidden={inSpecialistGroups || !!placeRealms}><DashboardTaxaSummary fullTable onReselect={() => setOpenFor(null)} /></div>
       </div>
     </div>

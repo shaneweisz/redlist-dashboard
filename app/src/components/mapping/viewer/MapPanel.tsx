@@ -7,7 +7,9 @@ import type { ViewerDialogsState } from "@/hooks/mapping/useViewerDialogs";
 import type { MapRef, MapLayerMouseEvent, MapTouchEvent } from "react-map-gl/maplibre";
 import { BASEMAP_STYLES } from "@/lib/mapping/basemaps";
 import { type OccurrenceFeature } from "@/lib/mapping/occurrence-types";
-import { MapGL, MapLayerSlots, ScaleControl } from "../map-gl";
+import { Layer, MapGL, MapLayerSlots, ScaleControl, Source } from "../map-gl";
+import { slotId } from "../overlays/layer-slots";
+import { NEARBY_SEARCH_COLOR } from "@/lib/mapping/nearby-species";
 import MapOverlayLegend from "../overlays/MapOverlayLegend";
 import { allRecordsSourceId } from "../AllRecordsLayer";
 import RecordCellCard from "../RecordCellCard";
@@ -101,6 +103,7 @@ export default function MapPanel({
   tools,
   nearbyOnMap,
   nearby,
+  placeOutline,
   metrics,
   nativeRange,
   pointFileState,
@@ -148,6 +151,8 @@ export default function MapPanel({
   tools: MapToolsState;
   nearbyOnMap: NearbyOnMapState;
   nearby: NearbySearchesState;
+  /** The dashboard's place, outlined: the records loaded first are the ones in its box. */
+  placeOutline?: GeoJSON.Polygon | GeoJSON.MultiPolygon | null;
   metrics: RangeMetricsState;
   nativeRange: NativeRangeState;
   pointFileState: PointFileState;
@@ -413,6 +418,12 @@ export default function MapPanel({
               pointFileState={pointFileState}
               nearby={nearby}
             />
+            {placeOutline && (
+              <Source id={`place-outline-${panelId}`} type="geojson" data={placeOutline}>
+                <Layer id={`place-outline-casing-${panelId}`} beforeId={slotId("nearby-radius", panelId)} type="line" paint={{ "line-color": "#ffffff", "line-width": 4, "line-opacity": 0.8 }} />
+                <Layer id={`place-outline-line-${panelId}`} beforeId={slotId("nearby-radius", panelId)} type="line" paint={{ "line-color": NEARBY_SEARCH_COLOR, "line-width": 2, "line-dasharray": [3, 2] }} />
+              </Source>
+            )}
             <NearbyLayers
               panelId={panelId}
               myLocation={myLocation}

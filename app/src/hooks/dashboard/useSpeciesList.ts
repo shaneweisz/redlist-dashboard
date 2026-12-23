@@ -40,7 +40,7 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
   const textRank = assessmentText.rank;
   // GBIF records in the place, for the list's sort by them.
   const placeRecords = input.placeState.answer?.records;
-  const defaultField = defaultSortField(isNewAssessments, !!assessmentText.answer);
+  const defaultField = defaultSortField(isNewAssessments, !!assessmentText.answer, !!placeRecords);
   const { filteredSpecies, sortedSpecies, byLump } = useMemo(() => {
     // Every filter (matchesFilters, skipping nothing), plus one the charts
     // don't apply: the Year Described selection, on NE rows only (the only

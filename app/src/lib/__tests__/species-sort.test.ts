@@ -4,6 +4,14 @@ import type { RedListSpecies } from "@/hooks/useRedListSpeciesQuery";
 
 const sp = (over: Partial<RedListSpecies>) => over as RedListSpecies;
 
+describe("defaultSortField in a place", () => {
+  it("is the records there, whichever view and whatever the search", () => {
+    expect(defaultSortField(false, false, true)).toBe("placeGbif");
+    expect(defaultSortField(true, true, true)).toBe("placeGbif");
+    expect(defaultSortField(false, false)).toBe("year");
+  });
+});
+
 describe("compareBy", () => {
   it("orders by GBIF records in the place, a species with none there last", () => {
     const here = new Map([["A", 12], ["B", 3]]);

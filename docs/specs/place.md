@@ -79,7 +79,7 @@ Red List category and species awaiting assessment; not the regional scope),
 With `keys=1` the route answers:
 
 ```json
-{ "totalRecords": 1195439, "truncated": false, "keys": [["4QHKG", 812], ["6T8N2", 3]] }
+{ "totalRecords": 1195439, "truncated": false, "minRecords": null, "keys": [["4QHKG", 812], ["6T8N2", 3]] }
 ```
 
 - `keys`: each species key with its records in the place, most recorded first.
@@ -93,6 +93,9 @@ With `keys=1` the route answers:
 - `truncated`: GBIF returned as many species as the limit, so there may be
   more, or a later page of the answer failed. Either way the keys are the most
   recorded species and not all of them.
+- `minRecords`: when GBIF returned as many species as the limit, the fewest
+  records any of them has in the place: a species with fewer there is one of
+  those left out. Null below the limit.
 - Cached at the edge for an hour, unless a later page failed or the crediting
   lookup failed.
 
@@ -116,8 +119,10 @@ taxon picker's summary table, whose counts are precomputed.
 
 ### R7. The limit
 
-GBIF is asked for at most 10,000 species: the most recorded. An answer that
-reaches the limit is `truncated`, and the card says so (R10). Crediting (R5)
+GBIF is asked for at most 10,000 species: the most recorded. It gives no
+more for any one question. An answer that reaches the limit is `truncated`,
+and the card says which species are left out (R10): those with the fewest
+records in the place. Crediting (R5)
 can merge two of GBIF's species into one key, so the keys can number fewer.
 
 ### R8. While it loads, and when it fails
@@ -170,13 +175,17 @@ With a place set:
 - The name (R9), and "Clear", which removes the place.
 - For a circle, the radius chips. Picking one sets the same centre and name
   with that radius.
-- The count: "**412** of the 1,932 species selected have GBIF records here
-  (21%) · 7,514 species recorded here". 1,932 is the species every other
-  filter selects; 412 those that also pass this one; 7,514 the number of keys
-  in the answer. A share that rounds to nothing reads "<1%". When the other
-  filters select nothing: "No species are selected · 7,514 species recorded
-  here".
-- When `truncated`: "Only the 10,000 most recorded species here are counted."
+- The count: "**412** of the 1,932 species selected have GBIF records here".
+  1,932 is the species every other filter selects; 412 those that also pass
+  this one. When the other filters select nothing: "No species are selected".
+- Under it: "Every group: 7,514 species have GBIF records here." (the number
+  of keys in the answer). At the limit (R7): "Every group: more than 10,000
+  species have GBIF records here. Those with fewer than 4 records here are not
+  listed: a smaller place lists them." (4 is `minRecords`). When a later page
+  failed: "Part of the answer did not load, so some are not listed."
+- When some of the species selected have no `gbif_species_key`, or a count
+  marked unlinked: "37 of the species selected have no link to GBIF's records,
+  so no place lists them."
 - When the boundary was cut down: "Searched on a simplified boundary."
 - "Map": opens the Place view on this place (R11). Under Species Assessed
   only. "Checklist": opens `/checklist` for this place; for a protected area
@@ -192,9 +201,10 @@ With a place set:
   snapping to the offered radii), the basemaps, and the overlays (protected
   areas, habitat, forest loss, ecoregions, sampling effort) with their
   callouts.
-- A chosen point offers "Species within N km" and, for each protected area
-  WDPA places it inside, "Species in <site name>" (once a site, however many
-  of its parcels the point is in), whichever overlays are on.
+- A chosen point offers "Species recorded within N km" and, for each
+  protected area WDPA places it inside, "Species recorded in <site name>"
+  (once a site, however many of its parcels the point is in), whichever
+  overlays are on. Pointing at a site's offer draws its boundary.
   Pressing one opens All Species under Species Assessed in that place (R15),
   with no other filter, in one history entry.
 - The view remembers how it was when a place was last opened from it: where
@@ -257,13 +267,15 @@ In a place the reader is in:
 - The breadcrumb reads "Place / <name> × / <taxon>", with All species as a
   taxon like any other. "Place" and the name open the Place view on the place;
   × leaves it: the same taxon, everywhere.
-- The header names it beside the taxon: "GBIF records in: <name>".
+- The header names it beside the taxon: "With GBIF records in: <name>".
 - The header's view cards count the place: the view shown has the number of
   the taxon's species with GBIF records there, the other view has no number
   until it is the one shown. The taxon's shares (% of described, % need
   updating) are not shown: they are the taxon's everywhere.
-- With another filter on, the header's count reads "12 of 40 assessed here":
-  40 the taxon's species with records in the place.
+- With another filter on, the header's count reads "12 of 40 assessed with
+  GBIF records here": 40 the taxon's species with records in the place.
+- The taxon picker's table is captioned "Counts in this table are worldwide,
+  not the place's." (R6: it is not narrowed).
 - There is no Place chip (the breadcrumb says it), unless the place failed to
   load, when the struck-through chip says so (R8).
 - "Clear all filters" keeps it. The All Species row of the taxon picker opens
@@ -275,12 +287,18 @@ The same place becomes a filter again when it is set from the card.
 
 ### R16. Records in the place, in the list
 
-With a place set and answered, the list has a column "Here" before the GBIF
-total: the species' GBIF records in the place, abbreviated as the total is,
-with the exact number in its title. It sorts (`sort=placeGbif`); a species
-with none there, which the filter leaves out, would show a dash. The number
-is of records with coordinates whichever of All records and Georeferenced the
-total beside it shows.
+With a place set and answered:
+
+- The list has a column "GBIF here" before the GBIF total, which is then
+  headed "GBIF all" (in the wide list: "Here" and "Total" under "GBIF
+  records"). It is the species' GBIF records in the place, abbreviated as the
+  total is, with the exact number in its title. It is of records with
+  coordinates whichever of All records and Georeferenced the total shows.
+- It sorts (`sort=placeGbif`), and it is the list's order when none is
+  chosen, most records first, in both views: the species best evidenced in
+  the place lead, and one known there from a single record comes last.
+- The Year Described card (Awaiting 1st Assessment) counts only the place's
+  species, as the cards beside it do.
 
 ### R17. What a record is taken to mean
 
@@ -288,11 +306,34 @@ A record says the species was reported in the place. The card, the chip and
 the header say "has GBIF records here" and never that a species occurs,
 lives or is present there, and no wording treats a species without records
 as absent. The card's ⓘ says what is counted: records with coordinates that
-GBIF flags no geospatial issue on, of every kind and any date.
+GBIF flags no geospatial issue on, of every kind and any date (observations,
+specimens, DNA samples, and animals and plants in zoos and gardens), and that
+one record is enough to list a species.
+
+Every kind of record counts, as in the dashboard's GBIF totals, so the two
+numbers beside each other in the list are of the same records. GBIF has no
+dependable mark for a captive or cultivated individual: a zoo's animals and a
+botanic garden's plants are listed in the place they are kept.
 
 The species map's stricter coordinate checks (centroids, institutions, sea,
 urban areas) are made on records one by one and cannot be asked of GBIF's
 count of species in a place; they are not applied here.
+
+### R18. A species' map, in a place
+
+With a place set, a species opened from the list has its map on the place:
+
+- The first records loaded are the species' records in the box the place
+  fits in (a circle's square; a protected area's bounding box), up to the
+  usual sample of 300, in place of a sample of its whole range. Records
+  without coordinates are not loaded.
+- The map opens framed on that box, with the place outlined (a dashed ring
+  or boundary). Records in the box but outside the outline are loaded too.
+- The rest of the range is there as the all-records dots, and loads as ever
+  with "Load more in view" once the map is zoomed out.
+- A protected area's box is known once its boundary has loaded; a species
+  opened before then has the usual sample.
+- The full-page species map (`/mapping/<key>`) has no place.
 
 ## Not in this change
 
@@ -302,3 +343,8 @@ count of species in a place; they are not applied here.
 - A locator map inside the card.
 - A taxa table narrowed to the place.
 - IUCN range maps as a second answer to which species are in a place.
+- Asking GBIF group by group to get past the 10,000 limit (the dashboard's
+  taxa have no GBIF taxon keys to ask with).
+- A cut-off by date ("since 1950", "since the assessment").
+- Marking a species recorded in a country its assessment does not list.
+- Both views' counts at once in a place: the view not shown has no number.

@@ -29,10 +29,12 @@ function dateMs(date: string | null | undefined): number {
 /** New as a share of the total, -1 where there is none to take. */
 const share = (n: number | null | undefined, total: number | null | undefined) =>
   total && total > 0 && n != null ? n / total : -1;
-/** The sort with none chosen: total GBIF on the New Assessments list, best
- *  match while a text search has an answer, otherwise the assessment date. */
-export function defaultSortField(isNewAssessments: boolean, textSearch: boolean): SortField {
-  return isNewAssessments ? "totalGbif" : textSearch ? "relevance" : "year";
+/** The sort with none chosen: records in the place while one is set and
+ *  answered (the species best evidenced there first, a stray record last),
+ *  else total GBIF on the New Assessments list, best match while a text search
+ *  has an answer, otherwise the assessment date. */
+export function defaultSortField(isNewAssessments: boolean, textSearch: boolean, place = false): SortField {
+  return place ? "placeGbif" : isNewAssessments ? "totalGbif" : textSearch ? "relevance" : "year";
 }
 
 const UNRANKED = Number.MAX_SAFE_INTEGER;

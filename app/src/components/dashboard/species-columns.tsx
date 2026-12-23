@@ -159,8 +159,8 @@ export function useSpeciesColumns(): { columns: SpeciesColumn[]; wide: boolean; 
     },
     {
       // Beside the total: how many of a species' records are in the place.
-      key: "gbifHere", show: !!placeRecords, heading: "Here", group: grouped ? "GBIF records" : undefined,
-      title: "GBIF records in the place, of those with coordinates: sort", rem: 3.5, align: "right", sort: "placeGbif",
+      key: "gbifHere", show: !!placeRecords, heading: grouped ? "Here" : "GBIF here", group: grouped ? "GBIF records" : undefined,
+      title: "GBIF records of the species in the place, of those with coordinates: sort", rem: grouped ? 3.5 : 4.5, align: "right", sort: "placeGbif",
       cell: (s) => {
         const n = s.gbif_species_key != null ? placeRecords?.get(s.gbif_species_key) : undefined;
         if (n == null) return DASH;
@@ -169,8 +169,8 @@ export function useSpeciesColumns(): { columns: SpeciesColumn[]; wide: boolean; 
     },
     {
       // Abbreviated (20.3K), exact in the tooltip, linking to the records on GBIF.
-      key: "gbif", show: true, heading: grouped ? "Total" : "GBIF", group: grouped ? "GBIF records" : undefined,
-      title: "GBIF records in all: sort", rem: grouped ? 3.5 : 4, align: "right", sort: "totalGbif",
+      key: "gbif", show: true, heading: grouped ? "Total" : placeRecords ? "GBIF all" : "GBIF", group: grouped ? "GBIF records" : undefined,
+      title: placeRecords ? "GBIF records of the species worldwide: sort" : "GBIF records in all: sort", rem: grouped ? 3.5 : 4, align: "right", sort: "totalGbif",
       cell: (s) => {
         if (s.gbif_records == null || s.count_note === "unlinked") return DASH;
         const label = `${s.gbif_records.toLocaleString()} GBIF records`;

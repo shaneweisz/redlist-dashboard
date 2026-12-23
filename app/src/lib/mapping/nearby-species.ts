@@ -532,6 +532,8 @@ export interface NearbyKeysResult {
   totalRecords: number;
   /** The place holds more species than were asked for, or a later page failed. */
   truncated: boolean;
+  /** At the limit: the fewest records any species returned has. Species with fewer here are left out. Null below the limit. */
+  minRecords: number | null;
   /** Each species' key (a dashboard row's gbif_species_key) and its records here, most recorded first. */
   keys: [string, number][];
 }

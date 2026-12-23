@@ -159,6 +159,9 @@ export async function GET(request: NextRequest) {
       const result: NearbyKeysResult = {
         totalRecords: all?.count ?? 0,
         truncated,
+        // The fewest records of any species GBIF returned: at the limit, a
+        // species with fewer here than this is one of those left out.
+        minRecords: counts.length >= limit ? counts.reduce((least, c) => Math.min(least, c.count), Infinity) : null,
         keys: [...byKey].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])),
       };
       // Not kept at the edge when part of it is missing: a later page, or the

@@ -109,6 +109,7 @@ describe("/api/nearby-species checklist paging", () => {
     expect(await res.json()).toEqual({
       totalRecords: 123,
       truncated: false,
+      minRecords: null,
       keys: [["K0", 10_000], ["K1", 9999], ["K2", 9998]],
     });
     expect(res.headers.get("Cache-Control")).not.toBeNull();

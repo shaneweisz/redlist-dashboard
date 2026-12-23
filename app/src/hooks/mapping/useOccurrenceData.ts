@@ -46,6 +46,12 @@ interface UseOccurrenceDataOptions {
   exclusions: EditStore;
   assessorDates: EditStore;
   assessorNotes: EditStore;
+  /**
+   * The dashboard's place (docs/specs/place.md, R18): the first sample is then
+   * the species' records in this box, not of its whole range, and the map
+   * opens on it. The rest are loaded as ever, by "load more in view".
+   */
+  startArea?: MapArea | null;
   /** Whether the context sample (the rest of a part-of name's species) is wanted. */
   showContext: boolean;
   /** The context sample did not load: untick it, since ticking it is the retry. */
@@ -59,8 +65,10 @@ interface UseOccurrenceDataOptions {
  */
 export function useOccurrenceData(
   speciesKey: string,
-  { countryCode, georeferences, exclusions, assessorDates, assessorNotes, showContext, onContextFailed }: UseOccurrenceDataOptions
+  { countryCode, georeferences, exclusions, assessorDates, assessorNotes, startArea, showContext, onContextFailed }: UseOccurrenceDataOptions
 ) {
+  // By value: the box is made anew on each render of what passes it.
+  const startKey = startArea ? startArea.join(",") : "";
   const [occurrences, setOccurrences] = useState<OccurrenceFeature[]>([]);
   const [loadingOccurrences, setLoadingOccurrences] = useState(true);
   /** Whether the first records without coordinates are still to come, after the sample. */
@@ -117,6 +125,48 @@ export function useOccurrenceData(
     const controller = new AbortController();
     setLoadingOccurrences(true);
     setOccurrencesError(false);
+    if (startKey) {
+      // In a place: its records are the sample. The species' own totals, taxa
+      // and tile keys come from a request for one record of its whole range,
+      // and the records without coordinates, which are in no place, are left.
+      const area = startKey.split(",").map(Number) as MapArea;
+      setLoadingMissing(false);
+      Promise.all([
+        fetchOccurrences({ speciesKey, limit: 1, country: countryCode, includeIssues: true }, controller.signal),
+        fetchOccurrences({ speciesKey, area, limit: SAMPLE_SIZE, country: countryCode, includeIssues: true }, controller.signal),
+      ])
+        .then(([whole, here]) => {
+          const records = here.features ?? [];
+          const total = (here.metadata?.totals?.mapped ?? 0) + (here.metadata?.totals?.issue ?? 0);
+          setOccurrences(records);
+          setTotalOccurrences(whole.metadata?.total ?? null);
+          // The place is what the map frames, not the species' range.
+          setBbox(area);
+          setRecordSetTotals(whole.metadata?.totals ?? null);
+          setCountedTaxa(whole.metadata?.taxa ?? null);
+          setTaxonKeys(whole.metadata?.taxonKeys ?? []);
+          setTaxonTotals(whole.metadata?.taxonTotals ?? {});
+          setLoadedArea(records.length >= total ? { area, total } : null);
+          humansDoneRef.current = null;
+          setLoadingOccurrences(false);
+        })
+        .catch((err) => {
+          if (controller.signal.aborted) return;
+          console.error(err);
+          setOccurrences([]);
+          setTotalOccurrences(null);
+          setBbox(null);
+          setRecordSetTotals(null);
+          setCountedTaxa(null);
+          setTaxonKeys([]);
+          setTaxonTotals({});
+          setOccurrencesError(true);
+          setLoadingOccurrences(false);
+        });
+      setContextOccurrences(null);
+      setContextTotal(null);
+      return () => controller.abort();
+    }
     setLoadingMissing(true);
     // The records GBIF has no coordinates for are asked for at the same time
     // but on their own: they are half the download and only the list shows
@@ -177,7 +227,7 @@ export function useOccurrenceData(
     setContextOccurrences(null);
     setContextTotal(null);
     return () => controller.abort();
-  }, [speciesKey, countryCode, occurrencesAttempt, appendOccurrences]);
+  }, [speciesKey, countryCode, startKey, occurrencesAttempt, appendOccurrences]);
 
   const onContextFailedRef = useRef(onContextFailed);
   useEffect(() => {
