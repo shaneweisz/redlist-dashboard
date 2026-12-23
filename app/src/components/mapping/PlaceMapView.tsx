@@ -120,6 +120,8 @@ export default function PlaceMapView({
   const [parksHere, setParksHere] = useState<{ at: string; parks: ParkHere[] } | null>(null);
   /** The protected area picked whole: by name, from those at a point, or the one the view opened on. */
   const [picked, setPicked] = useState<Picked | null>(null);
+  /** The protected area a click on the map took the place of: one press brings it back. */
+  const [replaced, setReplaced] = useState<Picked | null>(null);
   /** What a protected area picked in the search is waiting on, or why it came to nothing. */
   const [siteNote, setSiteNote] = useState<string | null>(null);
   /** The pick on its way: a newer one, or a point chosen meanwhile, drops it. */
@@ -157,6 +159,7 @@ export default function PlaceMapView({
       // A point chosen is what the reader wants now: a protected area still loading is dropped.
       ++siteAsk.current;
       setSiteNote(null);
+      if (picked) setReplaced(picked);
       setPicked(null);
       setPreviewArea(null);
       setClicked({ lng, lat, name, elevation: null, elevationLoading: true });
@@ -168,7 +171,7 @@ export default function PlaceMapView({
           setClicked((prev) => (prev ? { ...prev, elevation, elevationLoading: false } : prev));
         });
     },
-    [overlays]
+    [overlays, picked]
   );
 
   const clearPick = useCallback(() => {
@@ -177,6 +180,7 @@ export default function PlaceMapView({
     setSiteNote(null);
     setClicked(null);
     setPicked(null);
+    setReplaced(null);
     setPreviewArea(null);
     overlays.clearAnswers();
   }, [overlays]);
@@ -266,6 +270,7 @@ export default function PlaceMapView({
       setClicked(null);
       overlays.clearAnswers();
       setSiteNote(null);
+      setReplaced(null);
       setPicked({ name: site.name, designation: site.designation ?? null, geometry: site.geometry, filter });
     },
     [fit, overlays]
@@ -275,9 +280,15 @@ export default function PlaceMapView({
     (e: MapLayerMouseEvent) => {
       // A marker's own click is not the map's: MapLibre listens on the whole container.
       if ((e.originalEvent?.target as HTMLElement | null)?.closest(".maplibregl-marker")) return;
-      openAt(e.lngLat.lng, e.lngLat.lat);
+      const { lng, lat } = e.lngLat;
+      openAt(lng, lat);
+      // A circle too small to see from here is framed: what would open is shown.
+      const map = mapRef.current;
+      if (!map) return;
+      const [[w], [east]] = circleBounds(lat, lng, radiusKm);
+      if (Math.abs(map.project([east, lat]).x - map.project([w, lat]).x) < 48) fit(circleBounds(lat, lng, radiusKm));
     },
-    [openAt]
+    [openAt, fit, radiusKm]
   );
 
   const ringGeoJson = useMemo<GeoJSON.FeatureCollection>(
@@ -355,6 +366,21 @@ export default function PlaceMapView({
               : clicked.elevation == null ? "elevation unavailable"
               : <span title={ELEVATION_ATTRIBUTION}>{formatElevation(clicked.elevation)}</span>}
           </p>
+          {replaced && (
+            <button type="button" data-place-undo className={PANEL_ROW}
+              onClick={() => {
+                ++elevationQueryId.current;
+                setClicked(null);
+                overlays.clearAnswers();
+                setPicked(replaced);
+                setReplaced(null);
+                const bounds = boundsOf(replaced.geometry);
+                if (bounds) fit(bounds);
+              }}>
+              <span className="block text-zinc-800 dark:text-zinc-100">Back to {replaced.name}</span>
+              <span className="text-zinc-500 dark:text-zinc-400">The protected area picked before this point</span>
+            </button>
+          )}
           <RadiusChips value={radiusKm} onChange={setRadiusKm} />
           {!coarse && <p className="text-xs text-zinc-500 dark:text-zinc-400">Or drag the circle&rsquo;s edge on the map. Click elsewhere to move the point.</p>}
           <button type="button" data-open-place="circle"

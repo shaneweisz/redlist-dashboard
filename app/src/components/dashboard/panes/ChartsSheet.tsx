@@ -15,7 +15,7 @@ const MAIN_BUTTON = "flex items-center justify-center gap-2 rounded-md text-sm f
  *  above it, so only the other view, the one to go to, has its number; and
  *  not while filtered, as it is the whole taxon's. */
 function ViewTabs() {
-  const { onViewModeChange, selectedRow, viewMode } = useDashboard();
+  const { onViewModeChange, placeHere, selectedRow, viewMode } = useDashboard();
   // A person's species are assessed ones: their header has no such switch either.
   const { person, matches } = useHeaderState();
   const hasAwaiting = useHasAwaiting();
@@ -27,8 +27,9 @@ function ViewTabs() {
         ["new-assessments", "Awaiting", "Awaiting 1st Assessment", selectedRow?.notEvaluated],
       ] as const).map(([mode, label, name, n]) => {
         const selected = viewMode === mode;
-        const empty = !selected && n === 0 && !selectedRow?.pending;
-        const count = selected || n == null || selectedRow?.pending || matches?.narrowed ? null : n;
+        // In a place the taxon's numbers are not the place's (R15): no number, and never "none".
+        const empty = !placeHere && !selected && n === 0 && !selectedRow?.pending;
+        const count = selected || n == null || selectedRow?.pending || matches?.narrowed || placeHere ? null : n;
         return (
           <button key={mode} type="button" role="tab" aria-selected={selected} disabled={empty}
             aria-label={count == null ? name : `${name}: ${count.toLocaleString()}`}

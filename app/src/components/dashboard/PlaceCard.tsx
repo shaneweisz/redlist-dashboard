@@ -192,7 +192,7 @@ export function PlaceCard() {
                 <span className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
                   {counts.matched.toLocaleString()}
                 </span>{" "}
-                of the {counts.within.toLocaleString()} species selected have GBIF records here
+                of the {counts.within.toLocaleString()} species selected {counts.matched === 1 ? "has" : "have"} GBIF records here
               </>
             ) : (
               <>No species are selected</>
@@ -209,7 +209,7 @@ export function PlaceCard() {
             {answer.truncated && answer.minRecords == null && <> Part of the answer did not load, so some are not listed.</>}
           </p>
           {counts.unlinked > 0 && (
-            <p>{counts.unlinked.toLocaleString()} of the species selected have no link to GBIF&rsquo;s records, so they cannot be matched to a place.</p>
+            <p>{counts.unlinked.toLocaleString()} of the species selected {counts.unlinked === 1 ? "has" : "have"} no link to GBIF&rsquo;s records, so {counts.unlinked === 1 ? "it" : "they"} cannot be matched to a place.</p>
           )}
           {answer.simplified && <p>Searched on a simplified boundary.</p>}
         </div>

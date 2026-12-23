@@ -227,6 +227,9 @@ With a place set:
   point" lists each site WDPA places the point inside (once a site, however
   many of its parcels the point is in); pointing at one draws its boundary
   and pressing it picks that site whole in place of the circle.
+- A click made at a zoom where the circle would be too small to see frames
+  the circle. A click that takes the place of a picked protected area leaves
+  "Back to <site name>" in the panel, which picks it again.
 - "Clear" in the panel unpicks. A newer pick drops one still loading.
 - The button opens All Species under Species Assessed in that place (R15),
   with no other filter, in one history entry.
