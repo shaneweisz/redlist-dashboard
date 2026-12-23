@@ -23,6 +23,7 @@ function ExampleLink({ href, children }: { href: string; children: React.ReactNo
     </a>
   );
 }
+// Each is worded as the filters it sets, taxon first, as they are picked.
 // Each example shows a filter worth knowing exists: Data Deficient sorted by
 // new GBIF records (the sort shows in the list it opens; the chip leaves it
 // out so all three fit a row), assessment text, a country's endemics.
@@ -69,9 +70,9 @@ export default function RedListView(props: RedListViewProps = {}) {
     <div data-example-chips className="flex max-sm:flex-col items-start gap-x-2 gap-y-1.5 min-w-0">
       <span className="shrink-0 text-sm leading-[26px] text-zinc-500 dark:text-zinc-400 whitespace-nowrap">Example filters</span>
       <div className="min-w-0 flex flex-wrap gap-1.5 text-xs [&>*]:max-w-full">
-        <ExampleLink href={DD_TURTLES_HREF}>Data Deficient turtles, assessed 10+ years ago</ExampleLink>
-        <ExampleLink href={CHYTRID_AMPHIBIANS_HREF}>Threatened amphibians, &ldquo;chytrid&rdquo; in assessment</ExampleLink>
-        <ExampleLink href={MADAGASCAR_ENDEMICS_HREF}>Madagascar&apos;s endemic plants, not yet assessed</ExampleLink>
+        <ExampleLink href={DD_TURTLES_HREF}>Turtles, Data Deficient, assessed 10+ years ago</ExampleLink>
+        <ExampleLink href={CHYTRID_AMPHIBIANS_HREF}>Amphibians, threatened, &ldquo;chytrid&rdquo; in assessment</ExampleLink>
+        <ExampleLink href={MADAGASCAR_ENDEMICS_HREF}>Plants, endemic to Madagascar, not yet assessed</ExampleLink>
       </div>
     </div>
   );
