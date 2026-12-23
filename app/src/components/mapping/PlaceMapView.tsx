@@ -69,7 +69,6 @@ type Picked = { name: string; designation: string | null; geometry: GeoJSON.Mult
 
 const PRIMARY = "w-full rounded-lg bg-sky-600 px-3 py-2 text-sm font-medium text-white hover:bg-sky-700 transition-colors";
 const PANEL_ROW = "block w-full rounded-lg border border-zinc-200 dark:border-zinc-700 px-2.5 py-1.5 text-left text-xs hover:bg-zinc-50 dark:hover:bg-zinc-800";
-const LANDING_BUTTON = "rounded-lg border border-zinc-300 bg-white px-3 py-1.5 font-medium text-zinc-800 hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-600 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800";
 const PANEL_HEADING = "text-[10px] font-medium uppercase tracking-wide text-zinc-500 dark:text-zinc-400";
 
 export default function PlaceMapView({
@@ -444,18 +443,15 @@ export default function PlaceMapView({
 
   if (!mapOpen) {
     return (
-      <div data-place-map data-place-landing className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-3 px-1 py-10">
-        <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">Species recorded in a place</h2>
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">
-          Find a protected area or a place by name. The species GBIF has records of there open as a list, with every filter beside it.
-        </p>
-        {finder}
+      // A card in the column's width, as the other groupings' tables are: the tab is its title.
+      <div data-place-map data-place-landing className="flex flex-col gap-2 rounded-xl border border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-900">
+        <div className="w-full max-w-xl">{finder}</div>
         {siteNote && <p data-place-site-note className="text-xs text-zinc-600 dark:text-zinc-300">{siteNote}</p>}
-        <div className="flex flex-wrap items-center gap-2 text-sm">
-          <button type="button" onClick={() => void goToMe()} disabled={locator.state === "asking"} className={LANDING_BUTTON}>
+        <div className="flex flex-wrap items-center gap-1.5 text-xs">
+          <button type="button" onClick={() => void goToMe()} disabled={locator.state === "asking"} className={chartControlClass(false, "")}>
             {locator.state === "asking" ? "Finding you…" : "Use my location"}
           </button>
-          <button type="button" data-place-open-map onClick={() => setMapOpen(true)} className={LANDING_BUTTON}>
+          <button type="button" data-place-open-map onClick={() => setMapOpen(true)} className={chartControlClass(false, "")}>
             Pick on a map
           </button>
         </div>

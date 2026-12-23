@@ -195,7 +195,7 @@ Source checklist card.
 
 With no place set:
 
-- A search box and a Search button. The results are the two searches of R19,
+- A search box (R19). The results are the two searches of R19,
   each under its heading. Picking a protected area sets it as the place under
   WDPA's name; picking a place sets a circle of the radius that fits it, and no smaller than 5 km unless it is an address
   (`radiusForPlace`) under its name. A pair of coordinates typed in the box
@@ -206,7 +206,9 @@ With no place set:
 
 With a place set:
 
-- The name (R9), and "Clear", which removes the place.
+- The search box, naming the place (R9) until another is typed: a result
+  picked there replaces the place, with no clearing first. And "Clear",
+  which removes the place.
 - A small map of where it is: the circle or the boundary on a street map
   that does not move, credited "© OpenStreetMap", shown once the shape is
   known (a protected area's when its boundary has loaded; none for a site
@@ -214,15 +216,16 @@ With a place set:
   view on the place.
 - For a circle, the radius chips. Picking one sets the same centre and name
   with that radius.
-- "Across all taxa, 7,514 species have GBIF records here." (the number
-  of keys in the answer). With `minRecords` (R7) no total is given, since it
-  is not known: "Across all taxa, more than 10,000 species have GBIF records
-  here. GBIF lists the 10,000 most recorded and no more, so some with 21 or
-  fewer GBIF records here are left out; a smaller place lists them all. Of
-  those listed: …" and the three parts (R21). When a request
-  failed: "Part of the answer did not load, so some are not listed. Try
-  again, or a smaller place."
-- In the card's ⓘ, after how the records are counted: when some of the
+- No text under the map: the card is a filter like the others, and how
+  many species the place holds is the header's and the list's to say (R15,
+  R7). The place's own numbers are in the ⓘ.
+- In the card's ⓘ, after how the records are counted: "Here, across all
+  taxa: 7,742 species" and the three parts (R21), or with `minRecords`
+  (R7), where no total is known, "Here, across all taxa: more than 10,000
+  species. GBIF lists the 10,000 most recorded and no more, so some with 21
+  or fewer GBIF records here are left out; a smaller place lists them all.
+  Of the 9,971 listed (names the Red List treats as one are merged): …";
+  when some of the
   species the other filters select have no `gbif_species_key`, or a count
   marked unlinked, "37 of the species the other filters select have no link
   to GBIF's records, so they cannot be matched to a place."; when the
@@ -240,8 +243,10 @@ With a place set:
 "Place" is a fifth choice in Group by, after Specialist Group
 (`layout=place`). It is a map in place of the summary table:
 
-- The view opens as a search, not a map: the heading "Species recorded in a
-  place", the search, and the buttons "Use my location" and "Pick on a map".
+- The view opens as a search, not a map: a card in the column's width, as
+  the other groupings' tables are, holding the search and the buttons "Use
+  my location" and "Pick on a map". No heading and no introduction: the
+  tab is its title.
   The map and its panel take its place once a place is picked or "Pick on a
   map" is pressed, and when the view opens on a place.
 - With the map open, the choice is made in a panel beside it (above it on a
@@ -473,12 +478,12 @@ row with no link to GBIF's records matches no place). If it cannot be
 counted the place still opens, without what follows, and the answer is not
 cached.
 
-- **The card** ends its total with the three parts: "Across all taxa, 7,742
-  species have GBIF records here: 2,376 assessed (69 threatened), 5,095
-  awaiting a first assessment, 271 not in the lists." Not in the lists:
+- **The card's ⓘ** gives the total with the three parts: "Here, across all
+  taxa: 7,742 species: 2,376 assessed (69 threatened), 5,095 awaiting a
+  first assessment, 271 not in the lists." Not in the lists:
   species GBIF files records under that neither list counts, such as
   hybrids, species outside a group's checklist, and a few the Red List
-  assesses under a narrower name (R6). The ⓘ says so. A key both lists hold
+  assesses under a narrower name (R6). A key both lists hold
   is counted in both, so in a large place the parts can pass the total by
   one or two.
 - **The header's two views** both have a count where the taxon is whole

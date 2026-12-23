@@ -20,6 +20,7 @@ const TYPING_PAUSE_MS = 400;
  */
 export function PlaceFinder({
   busy = false,
+  current,
   bias,
   onSearch,
   onCoordinates,
@@ -27,6 +28,8 @@ export function PlaceFinder({
   onPickPlace,
   onPreviewPlace,
 }: {
+  /** The place in force, shown in the box until another is typed: a pick replaces it. */
+  current?: string;
   /** A pick is on its way: the results wait. */
   busy?: boolean;
   /** Where a map is looking, to rank places near it first. */
@@ -93,9 +96,10 @@ export function PlaceFinder({
           }}
           // Down goes into the results; Enter takes the first of them (or asks again).
           onKeyDown={(e) => { if (e.key === "ArrowDown" && rows()[0]) { e.preventDefault(); rows()[0].focus(); } }}
-          placeholder="A protected area or place"
+          placeholder={current ?? "Search a protected area or place"}
+          title={current ? "Type to search for another place" : undefined}
           aria-label="Search for a place or protected area. Results appear as you type; the arrow keys move through them."
-          className="w-full px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-zinc-400 dark:focus:ring-zinc-500 text-sm"
+          className={`w-full px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 ${current ? "placeholder-zinc-800 dark:placeholder-zinc-100 focus:placeholder-zinc-400" : "placeholder-zinc-400"} focus:outline-none focus:ring-2 focus:ring-zinc-400 dark:focus:ring-zinc-500 text-sm`}
         />
       </form>
       {query.length > 0 && query.length < AREA_SEARCH_MIN && (

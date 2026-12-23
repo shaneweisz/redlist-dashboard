@@ -97,6 +97,14 @@ export function PlaceCard() {
   // What the answer could not cover, for those who ask how it was made.
   const extra = (
     <>
+      {answer && (
+        <span className="mt-1 block" data-place-breakdown>
+          {answer.minRecords != null
+            // More species than GBIF lists (R7): the total is not known, so none is given.
+            ? <>Here, across all taxa: more than 10,000 species. GBIF lists the 10,000 most recorded and no more, so some with {leftOutRecords(answer.minRecords)} here are left out; a smaller place lists them all.{byList ? <> Of the {answer.records.size.toLocaleString()} listed (names the Red List treats as one are merged): {byList.text}.</> : null}</>
+            : <>Here, across all taxa: {answer.records.size.toLocaleString()} species{byList ? <>: {byList.text}</> : null}.</>}
+        </span>
+      )}
       {unlinked > 0 && (
         <span className="mt-1 block">
           {unlinked.toLocaleString()} of the species the other filters select {unlinked === 1 ? "has" : "have"} no link
@@ -179,7 +187,18 @@ export function PlaceCard() {
         </button>
       </div>
 
-      <p className="text-sm text-zinc-800 dark:text-zinc-100">{placeLabel(place, name ?? answer?.siteName)}</p>
+      {/* The box names the place in force; a search from it picks another, with no clearing first. */}
+      <PlaceFinder
+        busy={busy}
+        current={placeLabel(place, name ?? answer?.siteName)}
+        onSearch={dropPending}
+        onCoordinates={(lat, lng) => setPlace({ place: circlePlace(lat, lng, NEARBY_RADIUS_DEFAULT), name: null })}
+        onPickArea={(hit) => void pickArea(hit)}
+        onPickPlace={(found) => setPlace(placeFilterFromSearch(found, NEARBY_RADIUS_DEFAULT))}
+      />
+      {(busy || note) && (
+        <p className="flex items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">{busy && <Spinner className="h-3 w-3" />}{note}</p>
+      )}
 
       {onMap && (
         <PlaceSnippet place={onMap} label={placeLabel(place, name ?? answer?.siteName)} onOpen={isNewAssessments ? undefined : goToPlaceView} />
@@ -189,20 +208,10 @@ export function PlaceCard() {
         <RadiusChips value={place.radiusKm} onChange={(km) => setFilter("place", { place: circlePlace(place.lat, place.lng, km), name })} />
       )}
 
-      {loading || !answer ? (
+      {(loading || !answer) && (
         <p className="flex items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
           <Spinner className="h-3 w-3" /> {place.kind === "park" ? "Reading the boundary and GBIF’s records…" : "Reading GBIF’s records…"}
         </p>
-      ) : (
-        <div className="space-y-1 text-xs text-zinc-500 dark:text-zinc-400">
-          <p>
-            {answer.minRecords != null
-              // More species than GBIF lists (R7): the total is not known, so none is given.
-              ? <>Across all taxa, more than 10,000 species have GBIF records here. GBIF lists the 10,000 most recorded and no more, so some with {leftOutRecords(answer.minRecords)} here are left out; a smaller place lists them all.{byList ? <> Of the {answer.records.size.toLocaleString()} listed (names the Red List treats as one are merged): <span data-place-breakdown>{byList.text}</span>.</> : null}</>
-              : <>Across all taxa, {answer.records.size.toLocaleString()} species have GBIF records here{byList ? <>: <span data-place-breakdown>{byList.text}</span></> : null}.</>}
-            {answer.truncated && answer.minRecords == null && <> Part of the answer did not load, so some are not listed. Try again, or a smaller place.</>}
-          </p>
-        </div>
       )}
 
       <p className="flex flex-wrap gap-x-3 text-xs text-zinc-500 dark:text-zinc-400">
