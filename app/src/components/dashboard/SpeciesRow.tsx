@@ -36,7 +36,7 @@ export function SpeciesRow({ s }: { s: Species }) {
         else setSelectedSpeciesKey(speciesKey, textHit ? { tab: "redlist" } : undefined);
       }}
     >
-      {/* Scrolling sideways (a phone's Not Evaluated list), the name stays put. */}
+      {/* Scrolling sideways (on a phone), the name stays put. */}
       <td className={`w-full max-w-0 px-2 py-1.5 ${scroll ? "sticky left-0 z-10" : ""} ${selectedSpeciesKey === speciesKey ? "bg-zinc-100 dark:bg-zinc-800" : "bg-white dark:bg-zinc-900"}`}>
         <div className="flex items-center gap-2">
           {/* iNat profile pic */}

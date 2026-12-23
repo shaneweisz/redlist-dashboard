@@ -12,7 +12,7 @@ import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { SpeciesRow } from "@/components/dashboard/SpeciesRow";
 import { describedListOf } from "@/config/described-lists";
 import { type Species } from "@/lib/dashboard/values";
-import { COLUMN_GROUPS, SCROLL_NAME_REM, useSpeciesColumns, type SpeciesColumn } from "@/components/dashboard/species-columns";
+import { COLUMN_GROUPS, useSpeciesColumns, type SpeciesColumn } from "@/components/dashboard/species-columns";
 
 /** The species list, filling the species pane: a list's columns (the
  *  columns species-columns.tsx lists) under sortable headings, the name filter beside its
@@ -57,11 +57,11 @@ export function SpeciesTable() {
     );
   };
   // The columns after the name: one list, which each row reads too
-  // (species-columns.tsx). On a phone's Not Evaluated list the table is as
+  // (species-columns.tsx). On a phone the table is as
   // wide as its columns and scrolls sideways, the name column staying put, a
   // fade at the right edge while there is more to see.
-  const { columns: cols, wide, grouped, scroll } = useSpeciesColumns();
-  const tableRem = SCROLL_NAME_REM + cols.reduce((n, c) => n + parseFloat(c.width), 0);
+  const { columns: cols, wide, grouped, scroll, nameWidth } = useSpeciesColumns();
+  const tableWidth = scroll ? `calc(${nameWidth} + ${cols.reduce((n, c) => n + parseFloat(c.width), 0)}rem)` : undefined;
   const [moreRight, setMoreRight] = useState(false);
   // Rows: Fit counts the whole rows the list's pane shows under its heading,
   // again whenever the pane or its heading (the wide list's has two rows)
@@ -113,12 +113,12 @@ export function SpeciesTable() {
       {scroll && moreRight && (
         <div aria-hidden className="pointer-events-none absolute right-0 top-0 bottom-0 z-30 w-6 bg-gradient-to-l from-white/90 dark:from-zinc-900/90 to-transparent" />
       )}
-      <div ref={scrollRef} data-species-scroll className={`flex-1 min-h-0 overflow-y-auto ${scroll ? "overflow-x-auto" : ""} transition-opacity duration-150 ${speciesLoading ? "opacity-50" : ""}`}>
+      <div ref={scrollRef} data-species-scroll className={`flex-1 min-h-0 overflow-y-auto ${scroll ? "@container overflow-x-auto" : ""} transition-opacity duration-150 ${speciesLoading ? "opacity-50" : ""}`}>
         {/* The table stays up while a list loads: its heading holds the
             name filter, which must keep its focus. */}
-          <table className={`${scroll ? "" : "w-full"} table-fixed text-sm`} style={scroll ? { width: `${tableRem}rem`, minWidth: "100%" } : undefined}>
+          <table className={`${scroll ? "" : "w-full"} table-fixed text-sm`} style={scroll ? { width: tableWidth, minWidth: "100%" } : undefined}>
             <colgroup>
-              <col style={scroll ? { width: `${SCROLL_NAME_REM}rem` } : undefined} />
+              <col style={nameWidth ? { width: nameWidth } : undefined} />
               {cols.map((c) => <col key={c.key} style={{ width: c.width }} />)}
             </colgroup>
             <thead className="sticky top-0 z-20 bg-zinc-50 dark:bg-zinc-800 text-xs font-semibold text-zinc-500 dark:text-zinc-400 select-none">
