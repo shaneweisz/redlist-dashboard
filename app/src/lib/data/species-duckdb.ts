@@ -90,7 +90,7 @@ export function ensureNeHelpers(conn: DuckDBConnection): Promise<void> {
       // match_records: the CoL species a count takes beside its own (a sync before it had none).
       const cols = (await conn.runAndReadAll(`DESCRIBE SELECT * FROM read_parquet('${neUri}')`)).getRowObjects().map((r) => String(r.column_name));
       await conn.run(`CREATE TEMP TABLE ne_gbif_by_col AS
-        SELECT col_id, gbif_species_key, gbif_georeferenced_records_count, gbif_all_records_count,
+        SELECT col_id, taxon_group, gbif_species_key, gbif_georeferenced_records_count, gbif_all_records_count,
                countries, gbif_all_records_countries, common_name, ${cols.includes("match_records") ? "match_records" : "NULL::VARCHAR AS match_records"}
         FROM read_parquet('${neUri}')`);
     })().catch((e) => { neHelpersPromise = null; throw e; });
@@ -325,6 +325,130 @@ function neByGroup(): Map<string, number> {
 
 // ─── Public API ─────────────────────────────────────────────────────────────
 
+type SpeciesRow = ReturnType<typeof toSpeciesRow>;
+
+/** species/'s rows under `filterSql` (a WHERE over its columns), each with its GBIF overlay. */
+async function awaitingRows(conn: DuckDBConnection, univFilter: string, params: Record<string, string>) {
+  const speciesUri = parquetUri("species/**/*.parquet");
+  const [systemsCol, nativeCol] = await Promise.all([speciesCol("systems"), speciesCol("native_countries")]);
+  const univSql = `
+    SELECT u.row_key, u.list, u.list_id, u.col_match, u.extinct, u.col_id, u.scientific_name, u.class_name, u.order_name, u.family, u.taxon_group,
+           u.described_year, u.specialist_group, u.may_be_assessed, u.assessed_here, u.systems, u.source_id, u.native_countries,
+           g.gbif_species_key, g.gbif_georeferenced_records_count, g.gbif_all_records_count,
+           g.countries, g.gbif_all_records_countries, g.common_name, g.match_records, u.openalex_works, u.bhl_works
+    FROM (
+      SELECT row_key, list, list_id, col_match, extinct, col_id, scientific_name, class_name, order_name, family, taxon_group, described_year,
+             specialist_group, may_be_assessed, assessed_here,
+             openalex_works, bhl_works, source_id, ${nativeCol}, ${systemsCol}
+      FROM read_parquet('${speciesUri}', hive_partitioning=true) ${univFilter}
+    ) u
+    LEFT JOIN ne_gbif_by_col g ON g.col_id = u.col_id`;
+  return (await conn.runAndReadAll(univSql, params)).getRowObjects();
+}
+
+/** An awaiting species' row of the list, from one of awaitingRows'. */
+function neRow(r: Record<string, unknown>, taxonId: string): SpeciesRow {
+  // Slim NE row: only its own fields (its realm is CoL's, below). The assessment-only ones (
+  // assessment_id/date, trend, criteria, threats, assessors, …) are always
+  // null/empty/false for NE, so omitting them ~halves the payload + server
+  // serialization (beetles ~262k rows: 178MB → ~90MB). The client handles their
+  // absence exactly as the nulls it receives today (audited: every access is
+  // optional-chained, falsy-checked, or NE-skipped).
+  //
+  // The row key is species/'s own (`col-…` for a CoL species, `mdd-…` for a
+  // described list's species CoL doesn't hold): one per row by construction,
+  // so it identifies the same species no matter which query produced the row. That last property is load-bearing and used not to hold:
+  // when the key was a per-query decrementing counter, a species fetched once
+  // under "Mammals" and again scoped to "Rodentia" got a different key each time
+  // (every query restarted from -2,000,000,000) while two unrelated species could
+  // collide on one — and RedListView's speciesDetails cache, keyed on it and never
+  // revalidated, then rendered the second species under the first's cached photo
+  // and common name (a Giraffe thumbnail on Fictidomys parvidens, after drilling
+  // from Mammals into Rodentia). Hashing col_id fixed that; using col_id directly
+  // makes it true by construction.
+  //
+  // taxon_group is the REAL CoL group (sub-group filter), taxon_id forced to the
+  // requested taxon (top-level filter); GBIF key/count/countries/common_name
+  // overlaid when the species is GBIF-observed.
+  return {
+    species_key: String(r.row_key),
+    sis_taxon_id: null,
+    col_id: (r.col_id as string) ?? null,
+    scientific_name: r.scientific_name ?? "",
+    common_name: r.common_name ?? null,
+    family: r.family ?? null,
+    category: "NE",
+    // A vascular plant's are WCVP's native range and nothing else (none where
+    // WCVP gives none), the same in either GBIF record mode. Other groups' are GBIF's.
+    countries: splitList(r.list === "wcvp" ? r.native_countries : r.countries),
+    class_name: r.class_name ?? null,
+    order_name: r.order_name ?? null,
+    taxon_group: String(r.taxon_group),
+    taxon_id: taxonId,
+    described_year: num(r.described_year),
+    specialist_group: str(r.specialist_group),
+    gbif_species_key: str(r.gbif_species_key),
+    gbif_georeferenced_records_count: num(r.gbif_georeferenced_records_count),
+    gbif_all_records_count: num(r.gbif_all_records_count),
+    ...(r.list === "wcvp" ? {} : { gbif_all_records_countries: splitList(r.gbif_all_records_countries) }),
+    ...(r.match_records ? { match_records: JSON.parse(String(r.match_records)) } : {}),
+    openalex_works: num(r.openalex_works),
+    bhl_works: num(r.bhl_works),
+    // The realms CoL's environment gives it (species/'s `systems`), so a
+    // realm's Awaiting list filters it as the assessed list is filtered by
+    // IUCN's: only those listed for its group (REALM_PERCENT_GROUPS), as
+    // elsewhere CoL places too few species for a realm filter to mean
+    // anything (a Realm card's Freshwater over insects). On every row, null
+    // where none is kept: a key missing on most rows costs the list files
+    // an index per row.
+    systems: neRealms(r.systems, String(r.taxon_group)),
+    // The CoL checklist it comes from, for the Source checklist card (every NE row has one).
+    col_source: str(r.source_id),
+    // A described list's species (src/config/described-lists.ts): which list and its id there.
+    ...(r.list && r.list !== "col" ? { list: String(r.list), list_id: str(r.list_id) } : {}),
+    ...(r.col_match ? { col_match: String(r.col_match) } : {}),
+    // Extinct, awaiting an EX assessment: only a described list's (MDD's are all after 1500 CE).
+    ...(r.extinct === true && r.list && r.list !== "col" ? { extinct: true } : {}),
+    // Only on the few it applies to (src/lib/gbif-match.ts), to keep the row slim.
+    ...(r.may_be_assessed ? { may_be_assessed: splitList(r.may_be_assessed) } : {}),
+    ...(r.assessed_here ? { assessed_here: splitList(r.assessed_here) } : {}),
+  } as unknown as SpeciesRow;
+}
+
+/**
+ * The awaiting species under `taxon` whose GBIF key is one of `keys`: a place's
+ * awaiting list (docs/specs/place.md, R22), without loading the taxon's.
+ *
+ * In two steps. The keys are found in the overlay (ne.parquet, held in memory),
+ * which says which species they are and in which groups; none found reads
+ * nothing more. Then only those groups' files of species/ are read, for those
+ * species. Each row is the one the group's list file holds: stamped with its
+ * own group's display taxon, whatever taxon was asked.
+ */
+export async function queryAwaitingByKeys(taxon: string, keys: readonly string[]): Promise<SpeciesRow[]> {
+  if (!keys.length) return [];
+  const conn = await getConn();
+  await ensureNeHelpers(conn);
+  // Every value is bound, and split in SQL (DuckDB can't bind a JS array).
+  const found = (await conn.runAndReadAll(
+    `SELECT col_id, taxon_group FROM ne_gbif_by_col WHERE gbif_species_key IN (SELECT unnest(string_split($pk, ',')))`,
+    { pk: keys.join(",") })).getRowObjects();
+  if (!found.length) return [];
+  const where = resolveWhere(taxon);
+  const groups = [...new Set(found.map((r) => String(r.taxon_group)))];
+  const clauses = [
+    ...where.clauses,
+    "taxon_group = ANY(string_split($pg, '|'))",
+    "col_id IN (SELECT unnest(string_split($pc, ',')))",
+    "awaiting",
+  ];
+  const rows = await awaitingRows(conn, `WHERE ${clauses.join(" AND ")}`, {
+    ...where.params, pg: groups.join("|"), pc: found.map((r) => String(r.col_id)).join(","),
+  });
+  return rows.map((r) => neRow(r, mapTaxonId(String(r.taxon_group))));
+}
+
+
 export async function querySpecies(opts: {
   taxon: string;
   includeNE?: boolean;
@@ -420,87 +544,8 @@ export async function querySpecies(opts: {
       // GBIF orphans (species GBIF knows but CoL's Base universe doesn't) were dropped: the
       // NE list equals the col_ne count exactly and excludes fossils CoL keeps out of the
       // universe (woolly mammoth in_base=false; American mastodon CoL-unmatched).
-      const [systemsCol, nativeCol] = await Promise.all([speciesCol("systems"), speciesCol("native_countries")]);
-      const univSql = `
-        SELECT u.row_key, u.list, u.list_id, u.col_match, u.extinct, u.col_id, u.scientific_name, u.class_name, u.order_name, u.family, u.taxon_group,
-               u.described_year, u.specialist_group, u.may_be_assessed, u.assessed_here, u.systems, u.source_id, u.native_countries,
-               g.gbif_species_key, g.gbif_georeferenced_records_count, g.gbif_all_records_count,
-               g.countries, g.gbif_all_records_countries, g.common_name, g.match_records, u.openalex_works, u.bhl_works
-        FROM (
-          SELECT row_key, list, list_id, col_match, extinct, col_id, scientific_name, class_name, order_name, family, taxon_group, described_year,
-                 specialist_group, may_be_assessed, assessed_here,
-                 openalex_works, bhl_works, source_id, ${nativeCol}, ${systemsCol}
-          FROM read_parquet('${speciesUri}', hive_partitioning=true) ${univFilter}
-        ) u
-        LEFT JOIN ne_gbif_by_col g ON g.col_id = u.col_id`;
-      const univRows = (await conn.runAndReadAll(univSql, where.params)).getRowObjects();
-      for (const r of univRows) {
-        // Slim NE row: only its own fields (its realm is CoL's, below). The assessment-only ones (
-        // assessment_id/date, trend, criteria, threats, assessors, …) are always
-        // null/empty/false for NE, so omitting them ~halves the payload + server
-        // serialization (beetles ~262k rows: 178MB → ~90MB). The client handles their
-        // absence exactly as the nulls it receives today (audited: every access is
-        // optional-chained, falsy-checked, or NE-skipped).
-        //
-        // The row key is species/'s own (`col-…` for a CoL species, `mdd-…` for a
-        // described list's species CoL doesn't hold): one per row by construction,
-        // so it identifies the same species no matter which query produced the row. That last property is load-bearing and used not to hold:
-        // when the key was a per-query decrementing counter, a species fetched once
-        // under "Mammals" and again scoped to "Rodentia" got a different key each time
-        // (every query restarted from -2,000,000,000) while two unrelated species could
-        // collide on one — and RedListView's speciesDetails cache, keyed on it and never
-        // revalidated, then rendered the second species under the first's cached photo
-        // and common name (a Giraffe thumbnail on Fictidomys parvidens, after drilling
-        // from Mammals into Rodentia). Hashing col_id fixed that; using col_id directly
-        // makes it true by construction.
-        //
-        // taxon_group is the REAL CoL group (sub-group filter), taxon_id forced to the
-        // requested taxon (top-level filter); GBIF key/count/countries/common_name
-        // overlaid when the species is GBIF-observed.
-        result.push({
-          species_key: String(r.row_key),
-          sis_taxon_id: null,
-          col_id: (r.col_id as string) ?? null,
-          scientific_name: r.scientific_name ?? "",
-          common_name: r.common_name ?? null,
-          family: r.family ?? null,
-          category: "NE",
-          // A vascular plant's are WCVP's native range and nothing else (none where
-          // WCVP gives none), the same in either GBIF record mode. Other groups' are GBIF's.
-          countries: splitList(r.list === "wcvp" ? r.native_countries : r.countries),
-          class_name: r.class_name ?? null,
-          order_name: r.order_name ?? null,
-          taxon_group: String(r.taxon_group),
-          taxon_id: taxonId,
-          described_year: num(r.described_year),
-          specialist_group: str(r.specialist_group),
-          gbif_species_key: str(r.gbif_species_key),
-          gbif_georeferenced_records_count: num(r.gbif_georeferenced_records_count),
-          gbif_all_records_count: num(r.gbif_all_records_count),
-          ...(r.list === "wcvp" ? {} : { gbif_all_records_countries: splitList(r.gbif_all_records_countries) }),
-          ...(r.match_records ? { match_records: JSON.parse(String(r.match_records)) } : {}),
-          openalex_works: num(r.openalex_works),
-          bhl_works: num(r.bhl_works),
-          // The realms CoL's environment gives it (species/'s `systems`), so a
-          // realm's Awaiting list filters it as the assessed list is filtered by
-          // IUCN's: only those listed for its group (REALM_PERCENT_GROUPS), as
-          // elsewhere CoL places too few species for a realm filter to mean
-          // anything (a Realm card's Freshwater over insects). On every row, null
-          // where none is kept: a key missing on most rows costs the list files
-          // an index per row.
-          systems: neRealms(r.systems, String(r.taxon_group)),
-          // The CoL checklist it comes from, for the Source checklist card (every NE row has one).
-          col_source: str(r.source_id),
-          // A described list's species (src/config/described-lists.ts): which list and its id there.
-          ...(r.list && r.list !== "col" ? { list: String(r.list), list_id: str(r.list_id) } : {}),
-          ...(r.col_match ? { col_match: String(r.col_match) } : {}),
-          // Extinct, awaiting an EX assessment: only a described list's (MDD's are all after 1500 CE).
-          ...(r.extinct === true && r.list && r.list !== "col" ? { extinct: true } : {}),
-          // Only on the few it applies to (src/lib/gbif-match.ts), to keep the row slim.
-          ...(r.may_be_assessed ? { may_be_assessed: splitList(r.may_be_assessed) } : {}),
-          ...(r.assessed_here ? { assessed_here: splitList(r.assessed_here) } : {}),
-        } as unknown as ReturnType<typeof toSpeciesRow>);
-      }
+      const univRows = await awaitingRows(conn, univFilter, where.params);
+      for (const r of univRows) result.push(neRow(r, taxonId));
     }
   }
 

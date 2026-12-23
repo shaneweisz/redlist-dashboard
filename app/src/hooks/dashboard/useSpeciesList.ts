@@ -33,7 +33,7 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
     selectedTaxa, setAssessmentHistory, setCurrentPage, setSelectedCountries,
     setSelectedSpeciesKey, setSort, setSort2, setSynonymsBySpecies, setTriageSelection,
     searchedSpeciesRow, sortDirection, sortDirection2, sortField, sortField2,
-    speciesApiUrl, synonymsBySpecies, taxaFilteredSpecies,
+    listUrl, synonymsBySpecies, taxaFilteredSpecies,
     urlSpeciesHandledRef, error, resolvePhoto, speciesListFetched, assessmentText,
   } = input;
   // ── Client-side filtering and sorting ──────────────────────────────
@@ -95,11 +95,11 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
     if (!isNewAssessments) return null;
     let truncated = false; let neTotal = 0; let shown = 0;
     for (const t of selectedTaxa) {
-      const info = cache.entries[speciesApiUrl(t, "&category=NE")];
+      const info = cache.entries[listUrl(t, "&category=NE")];
       if (info?.truncated) { truncated = true; neTotal += info.neTotal ?? 0; shown += info.species.length; }
     }
     return truncated ? { neTotal, shown } : null;
-  }, [isNewAssessments, selectedTaxa, cache.entries, speciesApiUrl]);
+  }, [isNewAssessments, selectedTaxa, cache.entries, listUrl]);
 
   // A giant aggregate (insects, invertebrates) exceeds the cap — the API returns no rows
   // and flags tooLarge. Don't render the charts/list; prompt a drill-down into a sub-group.
@@ -113,11 +113,11 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
     const names: string[] = [];
     let neTotal = 0;
     for (const t of targets) {
-      const info = cache.entries[speciesApiUrl(t, "&category=NE")];
+      const info = cache.entries[listUrl(t, "&category=NE")];
       if (info?.tooLarge) { names.push(findNode(t)?.name ?? t); neTotal += info.neTotal ?? 0; }
     }
     return names.length > 0 ? { names, neTotal } : null;
-  }, [isNewAssessments, selectedTaxa, selectedSubgroups, cache.entries, speciesApiUrl]);
+  }, [isNewAssessments, selectedTaxa, selectedSubgroups, cache.entries, listUrl]);
   // The taxon header's photo, once there is a list (or there never will be one) to pick it from.
   const resolveTaxonPhoto = () => resolvePhoto(!!(speciesListFetched || neTooLarge || error));
 

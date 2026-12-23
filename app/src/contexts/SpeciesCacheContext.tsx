@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import * as Sentry from "@sentry/nextjs";
 import { shouldSkipRequest, toCacheEntry, withoutError, type SpeciesCacheEntry } from "./species-cache-logic";
 import { speciesEntryFromFiles } from "@/lib/species-lists/loader";
+import { withListEntry } from "@/lib/species-lists/place-awaiting";
 
 export type { SpeciesCacheEntry };
 
@@ -14,7 +15,9 @@ interface SpeciesCacheValue {
   // Idempotent: fetches `url` at most once, no matter how many callers request it
   // concurrently (e.g. a re-render while the first fetch is in flight) — later
   // callers for an already-cached or in-flight url are a no-op.
-  request: (url: string) => void;
+  // With `load`, the entry is what it returns, and `url` is only the entry's
+  // name: neither the files nor the route are asked (a place's awaiting list).
+  request: (url: string, load?: (signal: AbortSignal) => Promise<SpeciesCacheEntry>) => void;
 }
 
 const SpeciesCacheContext = createContext<SpeciesCacheValue | null>(null);
@@ -45,7 +48,7 @@ export function SpeciesCacheProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const request = useCallback((url: string) => {
+  const request = useCallback((url: string, load?: (signal: AbortSignal) => Promise<SpeciesCacheEntry>) => {
     if (shouldSkipRequest(url, entries, inFlightRef.current)) return;
     inFlightRef.current.add(url);
     const controller = new AbortController();
@@ -63,15 +66,16 @@ export function SpeciesCacheProvider({ children }: { children: ReactNode }) {
     // The pre-built per-group files answer almost every request (lib/species-lists);
     // null means they can't (no files for this deployment, or an arbitrary-rank taxon)
     // and a failed file load falls back too — reported, since no server log sees it.
-    speciesEntryFromFiles(url)
+    const asked = load ? load(controller.signal) : speciesEntryFromFiles(url)
       .catch(err => {
         Sentry.captureException(err, { tags: { feature: "species-lists" }, extra: { url } });
         return null;
       })
-      .then(entry => entry ?? fromRoute())
+      .then(entry => entry ?? fromRoute());
+    asked
       .then(entry => {
         if (controller.signal.aborted) return; // provider unmounted; nothing left to update
-        setEntries(prev => ({ ...prev, [url]: entry }));
+        setEntries(prev => withListEntry(prev, url, entry));
       })
       .catch(err => {
         if (controller.signal.aborted) return; // provider unmounted; nothing left to update

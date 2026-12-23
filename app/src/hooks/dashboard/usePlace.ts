@@ -9,6 +9,8 @@ import type { PlaceSummary } from "@/lib/place-summary";
 
 /** What a place holds: every species GBIF has records of there (docs/specs/place.md, R5). */
 export interface PlaceAnswer {
+  /** This answer's own number: what is fetched for it is kept under it, not under the place. */
+  id: number;
   /** Each species' key (a row's gbif_species_key) and its records in the place. */
   records: ReadonlyMap<string, number>;
   /** The place holds more species than a request returns: these are its most recorded. */
@@ -49,6 +51,7 @@ class FinalError extends Error {}
  */
 const answered = new Map<string, PlaceAnswer>();
 const ANSWERS_KEPT = 6;
+let answersGiven = 0;
 
 /** The species recorded in a place: from those just answered, or asked of /api/nearby-species. */
 export async function askPlace(place: DashboardPlace, signal: AbortSignal): Promise<PlaceAnswer> {
@@ -99,6 +102,7 @@ async function fetchPlace(place: DashboardPlace, signal: AbortSignal): Promise<P
   if (!r.ok || !body) throw new FinalError(body?.error ?? "The species recorded here could not be loaded");
   const result = body as NearbyKeysResult;
   return {
+    id: ++answersGiven,
     records: new Map(result.keys),
     truncated: result.truncated,
     minRecords: result.minRecords ?? null,

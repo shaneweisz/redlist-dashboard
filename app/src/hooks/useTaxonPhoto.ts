@@ -17,6 +17,8 @@ export function useTaxonPhoto(
   taxaFilteredSpeciesBase: RedListSpecies[],
   selectedRow: { id: string } | null,
   taxonRank: { name: string } | null,
+  /** False when the list is a place's and not the taxon's: its pick shows, and is not kept for the taxon. */
+  remember = true,
 ) {
   const [repSpeciesByTaxon, setRepSpeciesByTaxon] = useState<Record<string, string>>({});
   // Picked in the same render the list arrives (an effect would leave one
@@ -33,9 +35,9 @@ export function useTaxonPhoto(
   }, [taxaFilteredSpeciesBase]);
   const repSpecies = selectedRow ? repSpeciesByTaxon[selectedRow.id] ?? pickedSpecies : null;
   useEffect(() => {
-    if (!selectedRow || !pickedSpecies || repSpeciesByTaxon[selectedRow.id]) return;
+    if (!remember || !selectedRow || !pickedSpecies || repSpeciesByTaxon[selectedRow.id]) return;
     setRepSpeciesByTaxon((prev) => ({ ...prev, [selectedRow.id]: pickedSpecies }));
-  }, [selectedRow, pickedSpecies, repSpeciesByTaxon]);
+  }, [remember, selectedRow, pickedSpecies, repSpeciesByTaxon]);
   // Lookups cached by what was asked ("any:Primates", "sp:Macaca fascicularis"),
   // so a stale result never shows for a new taxon and a photo already showing
   // never flips back to the spinner. undefined = not answered yet, null = none.

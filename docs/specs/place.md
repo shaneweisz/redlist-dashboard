@@ -490,6 +490,82 @@ cached.
 - **While a place is read** the list says so beside its count: "Reading
   GBIF's records of this place. This can take a few seconds."
 
+### R22. The awaiting list of a place, by key
+
+Without this, Awaiting 1st Assessment in a place loads the taxon's whole
+awaiting list and narrows it in the browser: for All species that is every
+group's file, to show Kruger's 5,095. The place's answer already says which
+species those are, so only they are asked for.
+
+**The request.** `POST /api/redlist/species` with a JSON body
+`{ "taxon": "<id>", "keys": ["4QHKG", …] }`.
+
+- `taxon`: any id the route's `taxon` parameter takes; `all` is allowed
+  here (the GET refuses it: its answer is too big). No region.
+- `keys`: GBIF species keys, as the place's answer gives them (R5): a list
+  of at most 10,000 (R7's stop), or a 400. A key that is not letters and
+  digits, at most 12, is left out. The body is at most 200,000 characters
+  (413). Keys reach SQL only as one bound value.
+- The answer has the GET's shape, `{ species, total, truncated: false,
+  tooLarge: false, neTotal: null }`, and holds only awaiting rows: those
+  under the taxon whose GBIF key is one of `keys`. Each row is exactly the
+  row the group's list file holds for that species, `taxon_id` included:
+  its own group's display taxon, whatever taxon was asked.
+- A key both lists hold (52 do) gives its awaiting row, as the filter did.
+- An awaiting species with no GBIF key has no records anywhere, so it is in
+  no place and in no answer.
+- Not cached at the edge (a POST); the browser keeps it (below).
+
+**How it is read** (`queryAwaitingByKeys`, apart from `querySpecies`: no
+assessed rows, no count, no 400,000 cap). In two steps: the keys are found
+in the GBIF overlay (`ne_gbif_by_col`, `ne.parquet` in memory), which gives
+their species and groups; none found reads nothing more. Then only those
+groups' files of `species/` are read, for those species, with the taxon's
+own filter. Rows are built by the one function both queries use.
+
+**In the browser.** Only where the reader is in the place (R15) and
+Awaiting 1st Assessment is shown, with no regional scope. A place that is a
+filter on another view's taxon narrows that taxon's whole list as before:
+there the header and the # Described panel count the taxon.
+
+- The list is kept in the species cache under the list's own address and
+  the number of the place's answer (`…&category=NE&placeAnswer=7`). Each
+  answer fetched has its own number, so a place asked again (after a
+  failure, or an answer that was incomplete) never shows the rows of the
+  answer before. The address holds no coordinates and is never fetched: it
+  is a name, and the rows come from the POST (R14).
+- Nothing is asked until the place's answer is in; a place that failed asks
+  nothing (R8's panel shows); a place of no species has an empty list
+  without a request.
+- One request per list the view needs (one per sub-group where several are
+  selected; none for a taxon when All species of that answer is held).
+- The cache holds one answer's lists: another's go when a new one's arrive.
+- Everything downstream reads the rows as before: the place filter (all
+  pass), the charts, the list, the tree, the scatter, the header's count.
+  The too-large prompt never shows: no place has more than 10,000 species.
+- The # Described panel's own rows are still asked for by the taxon's
+  address (it is not shown in a place).
+- The header's fallback photo (a group that is not one clade) is the
+  most-recorded species of the list shown; one picked from a place's list
+  is not remembered for the taxon.
+
+**What changes for the reader.** The awaiting list of a place opens with
+one request for any taxon, All species and Invertebrates included (locally,
+Kruger's 4,085 keys: 2,372 rows, 1.7 MB, 1.0 s on a cold server and 0.1 s
+after). In a place the country map's "of N total" and the scatter's axes
+are the place's, where they were the taxon's. The card's ⓘ line "N of the
+species the other filters select have no link to GBIF's records" no longer
+shows under Awaiting in a place: the rows it counted are not loaded.
+
+**Checked by.** Unit tests: the body's validation; the address; the cache
+keeping one answer's lists; the POST and its failure. A test against the
+local sync where there is one: for keys of two groups and three taxa
+(`all`, a group, an order), the rows equal the group lists' rows for those
+keys, field for field. In a browser, Kruger: All species 5,095, Mammals 4,
+Invertebrates 3,231, each with one POST and no list file; Species Assessed
+unchanged; the place cleared loads the taxon's list; a place as a filter on
+a country's taxon loads the taxon's list and narrows it.
+
 ## Not in this change
 
 - The species map's own nearby panel (right-click a record) and `/checklist`
@@ -503,8 +579,5 @@ cached.
 - A cut-off by date ("since 1950", "since the assessment").
 - Marking a species recorded in a country its assessment does not list.
 - Both views' counts at once in a place for a taxon cut within a group (R21).
-- The awaiting rows of a place fetched by key: All species, Awaiting 1st
-  Assessment in a place loads every group's awaiting list, as it does
-  without a place.
 - A name index of protected areas built at sync, in place of asking WDPA as
   the reader types: its terms on redistribution are not checked.
