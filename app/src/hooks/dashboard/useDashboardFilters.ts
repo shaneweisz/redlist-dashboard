@@ -375,7 +375,9 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
     // URL hydration (useFilterParams starts empty then populates from URL) and
     // there are no taxa-specific filters to reset when nothing was selected before.
     if (prev.size === 0) return;
-    clearAllFilters({ keepPlace: true });
+    // A place is kept from one taxon to the next, and dropped with the rest on
+    // the way back to a landing page (docs/specs/place.md, R12).
+    clearAllFilters({ keepPlace: selectedTaxa.size > 0 });
   }, [selectedTaxa, clearAllFilters, fromPopstateRef]);
 
   // The panes layout: where a taxon's charts and species show.

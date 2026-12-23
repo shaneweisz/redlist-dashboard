@@ -35,8 +35,7 @@ import { BASEMAP_STYLES, type BasemapKey } from "@/lib/mapping/basemaps";
 import { uncertaintyCircle } from "@/lib/mapping/georeferences";
 import { ELEVATION_ATTRIBUTION, elevationAt, formatElevation } from "@/lib/mapping/elevation";
 import { GEOCODER_ATTRIBUTION, radiusForPlace, type Place } from "@/lib/mapping/geocode";
-import { PARK_BOUNDARY_OFFSET, parkFilter, parksAt, type ParkHere } from "@/lib/checklist/from-place";
-import { geometryForGbif } from "@/lib/mapping/gbif-geometry";
+import { PARK_BOUNDARY_OFFSET, parkFilter, parkOfSite, parksAt, type ParkHere } from "@/lib/checklist/from-place";
 import {
   NEARBY_RADIUS_DEFAULT,
   NEARBY_RADII_KM,
@@ -55,6 +54,14 @@ const RING_LAYER = nearbyRingGrabLayerId(PANEL);
 
 /** Where the map looks before it knows anything: the whole world, once. */
 const WORLD_VIEW = { longitude: 10, latitude: 25, zoom: 1.4 };
+
+/**
+ * The map as it was when a place was last opened from it: where it looked, the
+ * point chosen and the radius. Back from All Species mounts this view afresh
+ * (the panes take its place), and it should come back as it was left (R11).
+ * Kept for the page's life, not in the address: it is the reader's own view.
+ */
+let left: { view: typeof WORLD_VIEW; point: { lng: number; lat: number; name: string | null }; radiusKm: NearbyRadiusKm } | null = null;
 
 /** The point last clicked, and what is known about it so far. */
 type Clicked = {
@@ -120,8 +127,10 @@ export default function PlaceMapView({
   useDismissOnOutsideClick(overlaysRef, overlaysOpen, () => setOverlaysOpen(false));
 
   /** The radius the ring is drawn at and a circle is opened with. */
+  // Opened with no place, the map is as it was left; a place it opens on wins.
+  const [resumed] = useState(() => (place ? null : left));
   const [radiusKm, setRadiusKm] = useState<NearbyRadiusKm>(
-    place?.place.kind === "circle" ? place.place.radiusKm : NEARBY_RADIUS_DEFAULT
+    place?.place.kind === "circle" ? place.place.radiusKm : resumed?.radiusKm ?? NEARBY_RADIUS_DEFAULT
   );
   /** Touch screens are tapped, not clicked, and the help line should say so. */
   const [coarse] = useState(() => window.matchMedia("(pointer: coarse)").matches);
@@ -136,7 +145,9 @@ export default function PlaceMapView({
   const [clicked, setClicked] = useState<Clicked | null>(() =>
     place?.place.kind === "circle"
       ? { lng: place.place.lng, lat: place.place.lat, name: place.name, elevation: null, elevationLoading: true }
-      : null
+      : resumed
+        ? { ...resumed.point, elevation: null, elevationLoading: true }
+        : null
   );
   const elevationQueryId = useRef(0);
   /** The protected areas the clicked point is inside, each with a boundary GBIF takes. */
@@ -204,14 +215,14 @@ export default function PlaceMapView({
     return () => controller.abort();
   }, [clickedAt]); // eslint-disable-line react-hooks/exhaustive-deps -- the point, not the callout's other fields
 
-  /** The view opened on a place: frame it, and read what its ring or boundary needs. */
+  /** The view opened on a place, or as it was left: frame it, and read what its ring or boundary needs. */
   const opened = useRef(false);
   useEffect(() => {
-    if (opened.current || !place) return;
+    if (opened.current || (!place && !resumed)) return;
     opened.current = true;
-    const p = place.place;
+    const p = place?.place ?? { kind: "circle" as const, ...resumed!.point };
     if (p.kind === "circle") {
-      fit(circleBounds(p.lat, p.lng, p.radiusKm), 0);
+      if (place?.place.kind === "circle") fit(circleBounds(p.lat, p.lng, place.place.radiusKm), 0);
       const query = ++elevationQueryId.current;
       elevationAt(p.lng, p.lat)
         .catch(() => null)
@@ -224,14 +235,14 @@ export default function PlaceMapView({
     // Asked once and left to finish: the view opens on one place for its whole life.
     parksAt(p.lat, p.lng)
       .then((parks) => {
-        const park = parks.find((x) => x.site.siteId === p.siteId);
+        const park = parkOfSite(parks, p.siteId);
         if (!park) return;
         setOpenedArea(park.ready.geometry);
         const bounds = boundsOf(park.ready.geometry);
         if (bounds) fit(bounds, 0);
       })
       .catch(() => {});
-  }, [place, fit]);
+  }, [place, resumed, fit]);
 
   /** Takes the map to where the reader is, and offers the species there. */
   const goToMe = useCallback(async () => {
@@ -277,29 +288,29 @@ export default function PlaceMapView({
     [clicked, radiusKm]
   );
 
-  /** Each protected area the overlay named at the click, with its boundary prepared for GBIF. */
-  const readyAreas = useMemo(() => {
-    const out = new Map<string, ParkHere | null>();
-    const clickedAreas = overlays.clickedAreas;
-    if (!clickedAreas) return out;
-    for (const site of clickedAreas.areas) {
-      const ready = site.geometry && geometryForGbif(site.geometry, { baseUrlBytes: 400, focus: [clickedAreas.lng, clickedAreas.lat] });
-      out.set(site.sitePid, ready ? { site, ready } : null);
+  /** A place was picked: the map is remembered as it is, and the dashboard opens the place. */
+  const open = (filter: PlaceFilter) => {
+    const map = mapRef.current?.getMap();
+    if (map && clicked) {
+      const centre = map.getCenter();
+      left = {
+        view: { longitude: centre.lng, latitude: centre.lat, zoom: map.getZoom() },
+        point: { lng: clicked.lng, lat: clicked.lat, name: clicked.name },
+        radiusKm,
+      };
     }
-    return out;
-  }, [overlays.clickedAreas]);
-
-  /**
-   * Whether the click landed in a protected area the overlay is showing, or
-   * might have, while WDPA is still being asked. Then the callout is about the
-   * area, and offers the species inside it under its name.
-   */
-  const aboutArea = overlays.areasPending || overlays.clickedAreas != null;
+    onOpen(filter);
+  };
   const parks = clicked && parksHere?.at === clickedAt ? parksHere.parks : [];
   const circleName = clicked?.name && clicked.name !== "Your location" ? clicked.name.slice(0, PLACE_NAME_MAX) : null;
 
-  /** The callout's own part: the point, and the species recorded around it or in the parks it is in. */
-  const calloutHeader = clicked && !aboutArea ? {
+  /**
+   * The callout's own part: the point, and the species recorded around it or
+   * in the parks it is in. The same whatever the overlays show, so a park is
+   * only ever offered from a point WDPA places inside it: the point is what
+   * the address keeps and the boundary is found again from (R3).
+   */
+  const calloutHeader = clicked ? {
     lng: clicked.lng,
     lat: clicked.lat,
     content: (
@@ -329,7 +340,7 @@ export default function PlaceMapView({
         </div>
         <button
           data-open-place="circle"
-          onClick={() => onOpen({ place: circlePlace(clicked.lat, clicked.lng, radiusKm), name: circleName })}
+          onClick={() => open({ place: circlePlace(clicked.lat, clicked.lng, radiusKm), name: circleName })}
           title={`Open the species with GBIF records within ${radiusKm} km of this point`}
           className={`mt-1 ${ACTION_ROW}`}
         >
@@ -342,7 +353,7 @@ export default function PlaceMapView({
             <button
               key={park.site.sitePid}
               data-open-place="park"
-              onClick={() => onOpen(filter)}
+              onClick={() => open(filter)}
               title={`Open the species with GBIF records inside this protected area's boundary`}
               className={ACTION_ROW}
             >
@@ -413,7 +424,7 @@ export default function PlaceMapView({
           // The search's credit with the imagery's, in MapLibre's own.
           attributionControl={{ compact: true, customAttribution: GEOCODER_ATTRIBUTION }}
           ref={mapRef}
-          initialViewState={WORLD_VIEW}
+          initialViewState={resumed?.view ?? WORLD_VIEW}
           mapStyle={BASEMAP_STYLES[basemap].style}
           style={{ width: "100%", height: "100%" }}
           interactiveLayerIds={[RING_LAYER]}
@@ -486,29 +497,6 @@ export default function PlaceMapView({
             panelId={PANEL}
             header={calloutHeader}
             width={300}
-            areaAction={(site) => {
-              const at = overlays.clickedAreas;
-              if (!at) return null;
-              const park = readyAreas.get(site.sitePid);
-              const filter = park && parkFilter(park, at);
-              return filter ? (
-                <button
-                  data-open-place="park"
-                  onClick={() => onOpen(filter)}
-                  title="Open the species with GBIF records inside this site's boundary"
-                  className="mt-0.5 -mx-1 flex items-center gap-1.5 rounded px-1 py-0.5 text-left text-zinc-700 hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-700"
-                >
-                  <SearchIcon />
-                  Species in here
-                </button>
-              ) : (
-                <span className="block text-[10px] text-zinc-400">
-                  {site.geometry
-                    ? "Boundary too complex for GBIF to search: use a distance from a point"
-                    : "No boundary published: use a distance from a point"}
-                </span>
-              );
-            }}
           />
         </MapGL>
         </div>

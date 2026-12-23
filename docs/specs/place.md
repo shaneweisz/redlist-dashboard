@@ -176,10 +176,11 @@ With a place set:
   snapping to the offered radii), the basemaps, and the overlays (protected
   areas, habitat, forest loss, ecoregions, sampling effort) with their
   callouts.
-- A chosen point offers "Species within N km" and, for each protected area it
-  is inside, "Species in <site name>". Pressing one opens All Species under
-  Species Assessed with that place as its only filter, in one history entry.
-  Back returns to the map as it was.
+- A chosen point offers "Species within N km" and, for each protected area
+  WDPA places it inside, "Species in <site name>", whichever overlays are on.
+  Pressing one opens All Species under Species Assessed with that place as its
+  only filter, in one history entry. Back returns to the map as it was: where
+  it looked, the point and the radius (the basemap and overlays start again).
 - Opened with a place already set (the card's "Map"), the map frames it and
   draws its ring or boundary. Entering this way drops the taxon and every
   other filter.
@@ -194,10 +195,13 @@ build adds one.
 
 ### R12. What keeps and what clears the place
 
-- Kept: a change of taxon, of view (Species Assessed, Awaiting 1st
-  Assessment), of any other filter, and of scope.
+- Kept: a change of taxon made from the taxon picker or the list.s
+  tree, of view (Species Assessed, Awaiting 1st Assessment), of any other
+  filter, and of scope.
 - Cleared: the chip's ×, the card's "Clear", "Clear all filters", returning to
-  the landing page, and switching Group by away from Place.
+  a landing page (by a breadcrumb, Home, or deselecting the last taxon),
+  switching Group by away from Place, and a jump from the search bar, which
+  opens its result with no filters, this one included.
 
 Reason for keeping it across a taxon change, which resets every other filter:
 a place is not a property of a taxon, and the first thing done with a place is
@@ -215,9 +219,16 @@ to pick a group in it.
 
 ### R14. Analytics
 
-That the filter was used is recorded; where is not. `place` and `placeName`
-are removed from every URL sent to PostHog, and from the query parameters
-Sentry collects. A place can be where the reader is standing.
+That the filter was used is recorded; where is not. A place can be where the
+reader is standing.
+
+- PostHog: `place` and `placeName`, and the `lat`, `lng` and `area` the
+  checklist's address carries, are removed from every URL of every event: the
+  page's, the referrer's, and a clicked link's.
+- Sentry: query parameters whose name contains `place`, `lat`, `lng`, `area`,
+  `geometry`, `geodistance` or `mapextent` are not collected. These cover the
+  dashboard's address, the routes it asks, and the requests made on to GBIF
+  and WDPA.
 
 ## Not in this change
 

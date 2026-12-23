@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { circlePlace, formatPlace, nearbyAddressPlace, parkPlace, parsePlace, placeLabel, samePlace } from "@/lib/place";
+import { circlePlace, formatPlace, nearbyAddressPlace, parkPlace, parsePlace, placeLabel } from "@/lib/place";
 
 describe("parsePlace", () => {
   it("reads a circle", () => {
@@ -42,16 +42,6 @@ describe("formatPlace", () => {
 
   it("snaps a point straight from a click", () => {
     expect(formatPlace(circlePlace(-33.92490000000001, 18.4, 5))).toBe("-33.925,18.4,5");
-  });
-});
-
-describe("samePlace", () => {
-  it("compares by address", () => {
-    expect(samePlace(circlePlace(1.00001, 2, 10), circlePlace(1, 2, 10))).toBe(true);
-    expect(samePlace(circlePlace(1, 2, 10), circlePlace(1, 2, 25))).toBe(false);
-    expect(samePlace(circlePlace(1, 2, 10), parkPlace(1, 2, "10"))).toBe(false);
-    expect(samePlace(null, null)).toBe(true);
-    expect(samePlace(null, circlePlace(1, 2, 10))).toBe(false);
   });
 });
 

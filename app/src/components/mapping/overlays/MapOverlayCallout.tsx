@@ -8,9 +8,8 @@
  * effort — each closeable on its own. Placed by MapShapeCallout, so it sits
  * beside the boundaries it names rather than over them.
  *
- * A map can put something of its own above the sections (`header`), and an
- * action under each protected area (`areaAction`): /mapping uses both to offer the
- * nearby-species search, of the point and of the area.
+ * A map can put something of its own above the sections (`header`): the Place
+ * view offers there the species recorded around the point and in its parks.
  *
  * Rendered inside the map, and imported with `ssr: false`.
  */
@@ -19,7 +18,7 @@ import { useState, type ReactNode } from "react";
 import MapShapeCallout from "@/components/mapping/MapShapeCallout";
 import type { MapOverlays } from "@/hooks/mapping/useMapOverlays";
 import { effortAt } from "@/hooks/mapping/useSamplingEffort";
-import { highlightColour, protectedPlanetUrl, type ProtectedArea } from "@/lib/mapping/protected-areas";
+import { highlightColour, protectedPlanetUrl } from "@/lib/mapping/protected-areas";
 import ProtectedAreaDetails, { ProtectedAreaDetailsToggle } from "@/components/mapping/overlays/ProtectedAreaDetails";
 import { HABITAT_SCHEME_URL } from "@/lib/mapping/habitat-map";
 import { hasForestAnswer } from "@/lib/mapping/forest-point-query";
@@ -69,15 +68,12 @@ export default function MapOverlayCallout({
   overlays,
   panelId,
   header,
-  areaAction,
   width,
 }: {
   overlays: MapOverlays;
   panelId: string;
   /** Above the overlays' sections, anchored at its own point. */
   header?: { lng: number; lat: number; content: ReactNode } | null;
-  /** Under each protected area listed — what the map can do with it. */
-  areaAction?: (area: ProtectedArea, index: number) => ReactNode;
   /** The panel's width in pixels, when its contents want more than the default. */
   width?: number;
 }) {
@@ -192,7 +188,6 @@ export default function MapOverlayCallout({
                       onToggle={() => toggleExpanded(area.sitePid)}
                     />
                     {expanded.has(area.sitePid) && <ProtectedAreaDetails details={area.details} />}
-                    {areaAction?.(area, index)}
                   </div>
                 </div>
               ))}

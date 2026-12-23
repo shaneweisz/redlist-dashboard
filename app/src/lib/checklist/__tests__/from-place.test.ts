@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parkFilter, parkNamed, placeFilterChecklistHref, type ParkHere } from "@/lib/checklist/from-place";
+import { parkFilter, parkNamed, parkOfSite, placeFilterChecklistHref, type ParkHere } from "@/lib/checklist/from-place";
 
 const park = (siteId: string, name: string): ParkHere => ({
   site: { siteId, sitePid: siteId, name, details: [] },
@@ -24,6 +24,14 @@ describe("parkNamed", () => {
   it("takes the first when none has the name", () => {
     expect(parkNamed(parks, "Kirstenbosch")?.site.siteId).toBe("902347");
     expect(parkNamed([], "Kirstenbosch")).toBeUndefined();
+  });
+});
+
+describe("parkOfSite", () => {
+  it("takes the site's lowest parcel, read as a number", () => {
+    const parcel = (pid: string) => ({ ...park("873", "Kruger"), site: { ...park("873", "Kruger").site, sitePid: pid } });
+    expect(parkOfSite([parcel("873_10"), parcel("873_9"), park("5", "Other")], "873")?.site.sitePid).toBe("873_9");
+    expect(parkOfSite([park("5", "Other")], "873")).toBeUndefined();
   });
 });
 

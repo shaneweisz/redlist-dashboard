@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { RedListSpecies } from "@/hooks/useRedListSpeciesQuery";
-import { parksAt } from "@/lib/checklist/from-place";
+import { parkOfSite, parksAt } from "@/lib/checklist/from-place";
 import { NEARBY_CHECKLIST_LIMIT, type NearbyKeysResult } from "@/lib/mapping/nearby-species";
 import { formatPlace, type DashboardPlace, type PlaceFilter } from "@/lib/place";
 
@@ -61,11 +61,7 @@ async function fetchPlace(place: DashboardPlace, signal: AbortSignal): Promise<P
       clearTimeout(timer);
       signal.removeEventListener("abort", abort);
     }
-    // A site with several parcels at the point: the lowest parcel id, so the
-    // same address is always the same boundary.
-    const park = parks
-      .filter((p) => p.site.siteId === place.siteId)
-      .sort((a, b) => a.site.sitePid.localeCompare(b.site.sitePid, undefined, { numeric: true }))[0];
+    const park = parkOfSite(parks, place.siteId);
     if (!park) throw new Error("No protected area with this id was found at this point");
     params.set("geometry", park.ready.wkt);
     simplified = park.ready.simplified;
@@ -113,7 +109,12 @@ export function usePlace(filter: PlaceFilter | null) {
         if (controller.signal.aborted) return;
         setResult({ key, error: e instanceof Error ? e.message : "The place could not be loaded" });
       });
-    return () => controller.abort();
+    // The answer goes with the place: one cleared and picked again is asked
+    // again, not shown its old answer (or its old failure) while it loads.
+    return () => {
+      controller.abort();
+      setResult(null);
+    };
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps -- key is the place, as its address
 
   const current = result?.key === key ? result : null;

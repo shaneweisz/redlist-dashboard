@@ -31,9 +31,6 @@ export interface PlaceFilter {
   name: string | null;
 }
 
-export const samePlaceFilter = (a: PlaceFilter | null, b: PlaceFilter | null) =>
-  a === b || (!!a && !!b && samePlace(a.place, b.place) && a.name === b.name);
-
 /**
  * The grid a circle's centre is kept on: 3 decimals, about 110 m, so nearby
  * asks share one cached answer.
@@ -95,9 +92,6 @@ export function formatPlace(place: DashboardPlace): string {
   if (place.kind === "park") return `${snapParkDegrees(place.lat)},${snapParkDegrees(place.lng)},${PARK_PREFIX}${place.siteId}`;
   return `${snapPlaceDegrees(place.lat)},${snapPlaceDegrees(place.lng)},${place.radiusKm}`;
 }
-
-export const samePlace = (a: DashboardPlace | null, b: DashboardPlace | null) =>
-  a === b || (!!a && !!b && formatPlace(a) === formatPlace(b));
 
 /** "33.988° S, 18.432° E". */
 export function coordinatesLabel(lat: number, lng: number): string {

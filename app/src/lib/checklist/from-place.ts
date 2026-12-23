@@ -54,6 +54,17 @@ export async function parksAt(lat: number, lng: number, signal?: AbortSignal): P
 }
 
 /**
+ * A site's boundary among those at a point. A site with several parcels there:
+ * the lowest parcel id, so the same address is always the same boundary
+ * (docs/specs/place.md, R3).
+ */
+export function parkOfSite(parks: ParkHere[], siteId: string): ParkHere | undefined {
+  return parks
+    .filter((p) => p.site.siteId === siteId)
+    .sort((a, b) => a.site.sitePid.localeCompare(b.site.sitePid, undefined, { numeric: true }))[0];
+}
+
+/**
  * The site a search result means, of those at its point: the one of its name,
  * else the first. A point is often inside several (Table Mountain National
  * Park lies within the Cape Floral Region Protected Areas, a World Heritage

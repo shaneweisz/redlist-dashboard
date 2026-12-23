@@ -247,7 +247,7 @@ export function useFilterParams() {
   // left by exitLayoutModeForTaxon and land back on that view properly.
   const returnToLayoutMode = useCallback(
     (mode: LayoutMode) => change((prev) => ({
-      ...prev, taxa: new Set<string>(), subgroups: new Set<string>(), layoutMode: mode, originLayout: null, ...SPECIES_SCOPED_RESET,
+      ...prev, taxa: new Set<string>(), subgroups: new Set<string>(), layoutMode: mode, originLayout: null, place: null, ...SPECIES_SCOPED_RESET,
       assessmentScope: scopeAppliesTo(mode) ? prev.assessmentScope : null,
     }), true),
     [change]
