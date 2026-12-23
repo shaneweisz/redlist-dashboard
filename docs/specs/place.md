@@ -36,7 +36,7 @@ Issue: #840.
 - A protected area's point is one inside the site, rounded to 5 decimals
   (about 1 m). Rounded further, a point near the edge could fall outside the
   site, and the link would never load.
-- A site id is letters, digits and underscores. A site whose id is anything
+- A site id is a whole number, as WDPA's are. A site whose id is anything
   else cannot be a place; its point is offered as a circle.
 - `placeName=` is display only, at most 80 characters. It is written when the
   place came from a search result or a protected area.
@@ -51,17 +51,21 @@ Issue: #840.
 
 ### R3. A protected area's boundary
 
-The boundary is fetched from WDPA when the filter is applied: the sites at the
-address's point (`parksAt`), each with a boundary prepared for GBIF
-(`geometryForGbif`, at the fixed `PARK_BOUNDARY_OFFSET`).
+The boundary is fetched from WDPA by the address's site id when the filter is
+applied (`protectedSite`), and prepared for GBIF (`geometryForGbif`, at the
+fixed `PARK_BOUNDARY_OFFSET`).
 
-- The place is the site with the address's id. Where a site has several
-  parcels at the point, the one with the lowest parcel id.
+- The place is the whole site: every parcel WDPA holds under the id.
+- The address's point is not used to find the site. It is where a map of the
+  place is centred, and it says which part to keep when the site is too
+  detailed (next).
 - A site too detailed for GBIF is searched on a cut-down boundary that keeps
-  the parcel the point is in. The card then says "Searched on a simplified
-  boundary" (R10). The same address always gives the same boundary.
-- WDPA is waited on for 20 seconds. If it cannot be reached, or no site at the
-  point has the id, or its boundary cannot be prepared, the filter fails (R8).
+  the part the address's point is in, or its largest parts when the point is
+  in none. The card then says "Searched on a
+  simplified boundary" (R10). The same address always gives the same boundary.
+- WDPA is waited on for 20 seconds. If it cannot be reached, or holds no
+  boundary under the id (a site it holds only as a point has none), or the
+  boundary cannot be prepared, the filter fails (R8).
 
 ### R4. One place at a time
 
@@ -122,19 +126,22 @@ taxon picker's summary table, whose counts are precomputed.
 GBIF is asked for at most 10,000 species: the most recorded. It gives no
 more for any one question. An answer that reaches the limit is `truncated`,
 and the card says which species are left out (R10): those with the fewest
-records in the place. Crediting (R5)
+records in the place. The list says so too, beside its count: "Species with
+fewer than 4 GBIF records here are not listed". Crediting (R5)
 can merge two of GBIF's species into one key, so the keys can number fewer.
 
 ### R8. While it loads, and when it fails
 
 - While the answer is on its way, the charts and the list show their spinners.
   No earlier place's answer stands in.
-- If it fails, nothing is filtered. The chip is struck through with the title
-  "Not applied: the place could not be loaded", and the card shows the reason
-  and "Try again", which asks again. The reasons: "The protected area's
-  boundary could not be loaded from WDPA"; "This protected area was not found
-  at this point, or its boundary cannot be searched" (no site of that id
-  there, or a boundary GBIF cannot take); the route's own reason when it gives
+- If it fails, no species are listed: the page is under the place's name,
+  and the world's species there would read as the place's. The list shows the
+  reason, "so no species are listed" and "Try again"; the chip is struck
+  through with the title "The place could not be loaded, so no species are
+  listed"; the card shows the reason and "Try again", which asks again. The reasons: "The protected area's
+  boundary could not be loaded from WDPA"; "WDPA has no boundary for this
+  protected area, or it cannot be searched" (no polygon under that id, or a
+  boundary GBIF cannot take); the route's own reason when it gives
   one; otherwise "The species recorded here could not be loaded".
 
 ## On screen
@@ -158,14 +165,11 @@ Source checklist card.
 
 With no place set:
 
-- A search box and a Search button (Photon). Results list under the box.
-  Picking a result sets the place: when the result is a park and WDPA has a
-  site at its point, that site under WDPA's name (of several sites there, the
-  one whose name is the result's, ignoring case, else the first WDPA
-  returns). When WDPA has no site there, or has not answered in 15 seconds:
-  a circle of the radius that fits the result (`radiusForPlace`)
-  under the result's name, as for any result that is not a park. A pair of coordinates typed in the box sets a 10 km
-  circle there.
+- A search box and a Search button. The results are the two searches of R19,
+  each under its heading. Picking a protected area sets it as the place under
+  WDPA's name; picking a place sets a circle of the radius that fits it
+  (`radiusForPlace`) under its name. A pair of coordinates typed in the box
+  sets a 10 km circle there.
 - "Near me": a 10 km circle at the reader's position. If the browser refuses
   or cannot say, the card shows why and no place is set.
 - "Choose on a map": opens the Place view (R11). Under Species Assessed only.
@@ -178,14 +182,14 @@ With a place set:
 - The count: "**412** of the 1,932 species selected have GBIF records here".
   1,932 is the species every other filter selects; 412 those that also pass
   this one. When the other filters select nothing: "No species are selected".
-- Under it: "Every group: 7,514 species have GBIF records here." (the number
-  of keys in the answer). At the limit (R7): "Every group: more than 10,000
+- Under it: "Across all taxa, 7,514 species have GBIF records here." (the number
+  of keys in the answer). At the limit (R7): "Across all taxa, more than 10,000
   species have GBIF records here. Those with fewer than 4 records here are not
   listed: a smaller place lists them." (4 is `minRecords`). When a later page
   failed: "Part of the answer did not load, so some are not listed."
 - When some of the species selected have no `gbif_species_key`, or a count
   marked unlinked: "37 of the species selected have no link to GBIF's records,
-  so no place lists them."
+  so they cannot be matched to a place."
 - When the boundary was cut down: "Searched on a simplified boundary."
 - "Map": opens the Place view on this place (R11). Under Species Assessed
   only. "Checklist": opens `/checklist` for this place; for a protected area
@@ -201,6 +205,13 @@ With a place set:
   snapping to the offered radii), the basemaps, and the overlays (protected
   areas, habitat, forest loss, ecoregions, sampling effort) with their
   callouts.
+- The search box runs the two searches of R19 as the reader types. Picking a
+  place takes the map there with the circle that fits it. Picking a protected
+  area frames it, draws its boundary and opens the callout at the middle of
+  its box with "Species recorded in <site name>" first among the offers.
+  Choosing another point meanwhile drops a protected area still loading.
+  Enter picks the first protected area, or the first place when there is
+  none.
 - A chosen point offers "Species recorded within N km" and, for each
   protected area WDPA places it inside, "Species recorded in <site name>"
   (once a site, however many of its parcels the point is in), whichever
@@ -208,7 +219,7 @@ With a place set:
   Pressing one opens All Species under Species Assessed in that place (R15),
   with no other filter, in one history entry.
 - The view remembers how it was when a place was last opened from it: where
-  it looked, the point and the radius (the basemap and overlays start again).
+  it looked, the point, the radius and a protected area searched for (the basemap and overlays start again).
   It opens that way whenever it is next opened at the same address, which is
   what Back does, and also Group by → Place later in the same visit. A reload
   forgets it.
@@ -295,7 +306,8 @@ With a place set and answered:
   total is, with the exact number in its title. It is of records with
   coordinates whichever of All records and Georeferenced the total shows.
 - It sorts (`sort=placeGbif`), and it is the list's order when none is
-  chosen, most records first, in both views: the species best evidenced in
+  chosen (but under a text search, whose best match leads), most records
+  first, in both views: the species best evidenced in
   the place lead, and one known there from a single record comes last.
 - The Year Described card (Awaiting 1st Assessment) counts only the place's
   species, as the cards beside it do.
@@ -333,7 +345,44 @@ With a place set, a species opened from the list has its map on the place:
   with "Load more in view" once the map is zoomed out.
 - A protected area's box is known once its boundary has loaded; a species
   opened before then has the usual sample.
+- A protected area across the date line has no one box: its species open on
+  the usual sample.
 - The full-page species map (`/mapping/<key>`) has no place.
+
+### R19. Two searches
+
+The card and the Place view search for a place in two ways at once, each
+its own request, shown under its own heading:
+
+- **Protected areas** (WDPA, by name). Sites whose name or English name
+  contains what was typed, ignoring case, hyphens, accents on vowels and a
+  mark on one consonant ("Galapagos" finds Galápagos, "Donana" Doñana,
+  "Sumava" Šumava). A name with marks on two consonants is found when typed
+  with them, or by its English name. One row a site, however many parcels it has: the English name,
+  the designation and the country code as WDPA gives them ("Kruger National
+  Park · National Park · ZAF"). A name that is exactly what was typed comes
+  first, then names that start with it; among those a national designation
+  before an international one, then the largest by reported area. At
+  most 8 are listed. WDPA returns the 500 largest sites of a name; when there
+  are more, the sites named exactly what was typed are asked for as well, so
+  a small site is found by its whole name. A name with fewer than two plain
+  consonants or digits (and one in another script: WDPA's names are in Latin
+  letters) is searched only that way. WDPA knows a site by its official names: a park's name
+  in another language finds nothing.
+- **Places** (Photon): towns, addresses and other named places, as before.
+  A place is always a circle, park or not.
+
+Each heading says what picking under it gives ("species recorded inside the
+boundary", "species recorded within a distance of the point"). A park the
+protected areas list is not listed again as a place. In the Place view's
+callout a site is named with its designation where its name does not say it
+("Species recorded in Galápagos (National Park)").
+
+Each says for itself that it is searching, that it found nothing, or that it
+could not be reached, so one being down leaves the other working. Nothing is
+searched for under two characters (three for protected areas).
+
+The species map's own search and the checklist's are places only.
 
 ## Not in this change
 

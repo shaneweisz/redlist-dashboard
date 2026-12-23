@@ -22,16 +22,27 @@ export function circleBounds(lat: number, lng: number, km: number): Corners {
   return [[lng - dLng, lat - dLat], [lng + dLng, lat + dLat]];
 }
 
-/** The box a boundary fits in; null for one with no rings. */
+/**
+ * The box a boundary fits in; null for one with no rings. A site across the
+ * date line (rings on both sides of ±180) is boxed across it, its east past
+ * 180: not as the whole world, which is what its plain extremes would say.
+ */
 export function boundsOf(geometry: GeoJSON.MultiPolygon): Corners | null {
-  let [w, s, e, n] = [180, 90, -180, -90];
-  for (const polygon of geometry.coordinates) {
-    for (const [x, y] of polygon[0] ?? []) {
-      w = Math.min(w, x); e = Math.max(e, x);
-      s = Math.min(s, y); n = Math.max(n, y);
+  const box = (shift: boolean): Corners | null => {
+    let [w, s, e, n] = [Infinity, 90, -Infinity, -90];
+    for (const polygon of geometry.coordinates) {
+      for (const [lng, y] of polygon[0] ?? []) {
+        const x = shift && lng < 0 ? lng + 360 : lng;
+        w = Math.min(w, x); e = Math.max(e, x);
+        s = Math.min(s, y); n = Math.max(n, y);
+      }
     }
-  }
-  return w <= e && s <= n ? [[w, s], [e, n]] : null;
+    return w <= e && s <= n ? [[w, s], [e, n]] : null;
+  };
+  const plain = box(false);
+  if (!plain || plain[1][0] - plain[0][0] <= 180) return plain;
+  const across = box(true);
+  return across && across[1][0] - across[0][0] < plain[1][0] - plain[0][0] ? across : plain;
 }
 
 /** Three decimals outward and inside the globe, as a MapArea wants. */
@@ -54,5 +65,6 @@ export function placeOnMap(place: DashboardPlace, boundary: GeoJSON.MultiPolygon
     };
   }
   const bounds = boundary && boundsOf(boundary);
-  return bounds ? { area: areaOf(bounds), outline: boundary! } : null;
+  // A site across the date line has no one box to ask for records in: its species open on their usual sample.
+  return bounds && bounds[1][0] <= 180 ? { area: areaOf(bounds), outline: boundary! } : null;
 }

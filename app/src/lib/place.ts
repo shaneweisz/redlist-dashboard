@@ -15,7 +15,7 @@ export interface CirclePlace {
   radiusKm: NearbyRadiusKm;
 }
 
-/** A WDPA site, found at a point inside it and searched by its own boundary. */
+/** A WDPA site, searched by its whole boundary. The point is where a map of it centres (R3). */
 export interface ParkPlace {
   kind: "park";
   lat: number;
@@ -43,8 +43,8 @@ export const snapPlaceDegrees = (degrees: number) => Number(degrees.toFixed(3));
  */
 const snapParkDegrees = (degrees: number) => Number(degrees.toFixed(5));
 
-/** A site id `place=` can carry: letters, digits and underscores (a comma would split the address). */
-export const isPlaceSiteId = (siteId: string) => /^[A-Za-z0-9_]+$/.test(siteId);
+/** A site id `place=` can carry: a whole number, as WDPA's are. */
+export const isPlaceSiteId = (siteId: string) => /^\d{1,12}$/.test(siteId);
 
 /** The longest name `placeName=` is read to. */
 export const PLACE_NAME_MAX = 80;

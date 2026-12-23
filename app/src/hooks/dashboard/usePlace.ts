@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { RedListSpecies } from "@/hooks/useRedListSpeciesQuery";
-import { parkOfSite, parksAt } from "@/lib/checklist/from-place";
+import { siteReady } from "@/lib/checklist/from-place";
 import { NEARBY_CHECKLIST_LIMIT, type NearbyKeysResult } from "@/lib/mapping/nearby-species";
 import { formatPlace, type DashboardPlace, type PlaceFilter } from "@/lib/place";
 
@@ -37,8 +37,7 @@ export interface PlaceState {
   retry: () => void;
 }
 
-/** How long a protected area's boundary is waited for: WDPA is slow at the best of times. */
-const BOUNDARY_TIMEOUT_MS = 20_000;
+const NO_SPECIES = () => false;
 
 /** The species recorded in a place, asked of /api/nearby-species once. */
 async function fetchPlace(place: DashboardPlace, signal: AbortSignal): Promise<PlaceAnswer> {
@@ -50,24 +49,15 @@ async function fetchPlace(place: DashboardPlace, signal: AbortSignal): Promise<P
   if (place.kind === "circle") {
     params.set("radiusKm", String(place.radiusKm));
   } else {
-    // The site's boundary, found again at the point the address keeps (R3).
-    // (A controller and a timer, not AbortSignal.timeout: older Safari hasn't got it.)
-    const giveUp = new AbortController();
-    const abort = () => giveUp.abort();
-    signal.addEventListener("abort", abort);
-    const timer = setTimeout(abort, BOUNDARY_TIMEOUT_MS);
-    let parks;
+    // The site's whole boundary, by its id (R3); waited on for 20 seconds.
+    let park;
     try {
-      parks = await parksAt(place.lat, place.lng, giveUp.signal);
+      park = await siteReady(place.siteId, place, signal);
     } catch (e) {
       if (signal.aborted) throw e;
       throw new Error("The protected area's boundary could not be loaded from WDPA");
-    } finally {
-      clearTimeout(timer);
-      signal.removeEventListener("abort", abort);
     }
-    const park = parkOfSite(parks, place.siteId);
-    if (!park) throw new Error("This protected area was not found at this point, or its boundary cannot be searched");
+    if (!park) throw new Error("WDPA has no boundary for this protected area, or it cannot be searched");
     params.set("geometry", park.ready.wkt);
     simplified = park.ready.simplified;
     siteName = park.site.name;
@@ -104,7 +94,7 @@ async function fetchPlace(place: DashboardPlace, signal: AbortSignal): Promise<P
  * browser like any other filter, by a row's gbif_species_key, so every chart,
  * the map and the list count the same species. Only the current place's answer
  * ever applies: while it is on its way the charts and list show spinners, and
- * if it fails nothing is filtered and the chip and the card say so (R8).
+ * if it fails no species are listed and the list, the chip and the card say why (R8).
  */
 export function usePlace(filter: PlaceFilter | null) {
   const place = filter?.place ?? null;
@@ -131,14 +121,18 @@ export function usePlace(filter: PlaceFilter | null) {
 
   const current = result?.key === key ? result : null;
   const answer = current?.answer ?? null;
+  const failed = !!current?.error;
   /**
    * The predicate speciesFilter applies ("place" axis), or undefined while the
-   * filter is off, its answer is on the way, or it failed (which filters
-   * nothing, as the chip and the card say).
+   * filter is off or its answer is on the way. A place that failed passes no
+   * species: the page is under the place's name, and a list of the world's
+   * species there would read as the place's (R8).
    */
   const matchesPlace = useMemo(
-    () => (answer ? (s: RedListSpecies) => s.gbif_species_key != null && answer.records.has(s.gbif_species_key) : undefined),
-    [answer]
+    () => (answer
+      ? (s: RedListSpecies) => s.gbif_species_key != null && answer.records.has(s.gbif_species_key)
+      : failed ? NO_SPECIES : undefined),
+    [answer, failed]
   );
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
 

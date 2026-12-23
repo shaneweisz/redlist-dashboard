@@ -29,6 +29,7 @@ describe("parsePlace", () => {
     ["no radius", "-33.988,18.432,"],
     ["an empty site id", "-33.988,18.432,wdpa"],
     ["a site id with punctuation", "-33.988,18.432,wdpa8;73"],
+    ["a site id that is not a number", "-33.988,18.432,wdpa555_B"],
     ["words", "kruger"],
   ])("reads %s as no place", (_, raw) => {
     expect(parsePlace(raw)).toBeNull();
@@ -36,7 +37,7 @@ describe("parsePlace", () => {
 });
 
 describe("formatPlace", () => {
-  it.each(["-33.988,18.432,10", "-24.995,31.592,wdpa873", "-24.99512,31.59184,wdpa555_B", "0,0,1", "51.5,-0.12,100"])("round-trips %s", (raw) => {
+  it.each(["-33.988,18.432,10", "-24.995,31.592,wdpa873", "-24.99512,31.59184,wdpa555612", "0,0,1", "51.5,-0.12,100"])("round-trips %s", (raw) => {
     expect(formatPlace(parsePlace(raw)!)).toBe(raw);
   });
 

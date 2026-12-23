@@ -17,6 +17,14 @@ describe("placeOnMap", () => {
     expect(placeOnMap(park, square)).toEqual({ area: [30.5, -25, 32, -24], outline: square });
   });
 
+  it("boxes a site across the date line across it, not as the whole world", () => {
+    const ring = (w: number, e: number): GeoJSON.Position[][] => [[[w, 20], [e, 20], [e, 30], [w, 20]]];
+    const across: GeoJSON.MultiPolygon = { type: "MultiPolygon", coordinates: [ring(170, 180), ring(-180, -160)] };
+    expect(boundsOf(across)).toEqual([[170, 20], [200, 30]]);
+    // No one box to ask for records in.
+    expect(placeOnMap({ kind: "park", lat: 25, lng: -175, siteId: "220201" }, across)).toBeNull();
+  });
+
   it("has no box for a boundary without rings", () => {
     expect(boundsOf({ type: "MultiPolygon", coordinates: [] })).toBeNull();
   });

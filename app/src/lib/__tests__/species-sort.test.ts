@@ -7,7 +7,9 @@ const sp = (over: Partial<RedListSpecies>) => over as RedListSpecies;
 describe("defaultSortField in a place", () => {
   it("is the records there, whichever view and whatever the search", () => {
     expect(defaultSortField(false, false, true)).toBe("placeGbif");
-    expect(defaultSortField(true, true, true)).toBe("placeGbif");
+    expect(defaultSortField(true, false, true)).toBe("placeGbif");
+    // A text search's best match leads, in a place too.
+    expect(defaultSortField(false, true, true)).toBe("relevance");
     expect(defaultSortField(false, false)).toBe("year");
   });
 });

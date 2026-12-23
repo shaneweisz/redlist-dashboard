@@ -279,7 +279,7 @@ export function ActiveFilterChips({ omitTaxon = false, omitCredits = false, omit
     {filters.place && (!placeHere || placeState.error) && (
       <button
         onClick={() => setFilter("place", null)}
-        title={placeState.error ? "Not applied: the place could not be loaded" : "The species GBIF has records of in this place"}
+        title={placeState.error ? "The place could not be loaded, so no species are listed" : "The species GBIF has records of in this place"}
         className={`px-3 py-1.5 text-sm font-medium rounded-full bg-sky-100 text-sky-700 dark:bg-sky-900/30 dark:text-sky-300 flex items-center gap-1 hover:opacity-80 max-w-[20rem] ${placeState.error ? "opacity-60" : ""}`}
       >
         <span className={`truncate ${placeState.error ? "line-through" : ""}`}>Place: {placeLabel(filters.place.place, filters.place.name ?? placeState.answer?.siteName)}</span>

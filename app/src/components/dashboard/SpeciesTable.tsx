@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { PlaceFailed } from "./PlaceFailed";
 import { LuChevronLeft, LuChevronRight } from "react-icons/lu";
 import { type SortField } from "@/hooks/useFilterParams";
 import { defaultSortField } from "@/lib/species-sort";
@@ -181,7 +182,7 @@ export function SpeciesTable() {
                 <tr><td colSpan={columns} className="py-12"><span className="flex justify-center"><Spinner className="h-6 w-6" /></span></td></tr>
               )}
               {totalFiltered === 0 && !speciesLoading && !answerPending && (
-                <tr><td colSpan={columns} className="px-4 py-8 text-center text-zinc-500">No species found</td></tr>
+                <tr><td colSpan={columns} className="px-4 py-8 text-center text-zinc-500">{placeState.error ? <PlaceFailed /> : "No species found"}</td></tr>
               )}
             </tbody>
           </table>

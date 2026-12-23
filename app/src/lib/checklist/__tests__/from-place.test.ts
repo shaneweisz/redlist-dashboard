@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parkFilter, parkNamed, parkOfSite, placeFilterChecklistHref, type ParkHere } from "@/lib/checklist/from-place";
+import { areaFilter, parkFilter, parkNamed, parkOfSite, placeFilterChecklistHref, placeFilterFromSearch, type ParkHere } from "@/lib/checklist/from-place";
 
 const park = (siteId: string, name: string): ParkHere => ({
   site: { siteId, sitePid: siteId, name, details: [] },
@@ -65,5 +65,34 @@ describe("placeFilterChecklistHref", () => {
   it("names an unnamed protected area's checklist after the site", () => {
     const filter = { place: { kind: "park" as const, lat: -24.995, lng: 31.592, siteId: "873" }, name: null };
     expect(new URL(placeFilterChecklistHref(filter, "POLYGON((0 0,1 0,1 1,0 0))", "Kruger National Park")!, "http://x").searchParams.get("name")).toBe("Kruger National Park");
+  });
+});
+
+describe("areaFilter", () => {
+  const square: GeoJSON.MultiPolygon = { type: "MultiPolygon", coordinates: [[[[31, -25], [32, -25], [32, -23], [31, -23], [31, -25]]]] };
+
+  it("is the site, addressed at the middle of its box", () => {
+    expect(areaFilter({ siteId: "873", name: "Kruger National Park", designation: "National Park", geometry: square })).toEqual({
+      place: { kind: "park", lat: -24, lng: 31.5, siteId: "873" },
+      name: "Kruger National Park",
+    });
+  });
+
+  it("addresses a site across the date line in the middle of it, not on the far side of the world", () => {
+    const ring = (w: number, e: number): GeoJSON.Position[][] => [[[w, 20], [e, 20], [e, 30], [w, 20]]];
+    const filter = areaFilter({ siteId: "220201", name: "Monument", designation: null, geometry: { type: "MultiPolygon", coordinates: [ring(170, 180), ring(-180, -160)] } });
+    expect(filter?.place).toMatchObject({ lat: 25, lng: -175 });
+  });
+
+  it("is null for a site with no rings", () => {
+    expect(areaFilter({ siteId: "873", name: "Kruger", designation: null, geometry: { type: "MultiPolygon", coordinates: [] } })).toBeNull();
+  });
+});
+
+describe("placeFilterFromSearch", () => {
+  it("is a circle, even for a place the gazetteer calls a park", () => {
+    const filter = placeFilterFromSearch({ id: "1", name: "Kruger National Park", context: "", lat: -24, lng: 31.5, kind: "national_park" }, 10);
+    expect(filter.place.kind).toBe("circle");
+    expect(filter.name).toBe("Kruger National Park");
   });
 });

@@ -35,7 +35,8 @@ import { BASEMAP_STYLES, type BasemapKey } from "@/lib/mapping/basemaps";
 import { uncertaintyCircle } from "@/lib/mapping/georeferences";
 import { ELEVATION_ATTRIBUTION, elevationAt, formatElevation } from "@/lib/mapping/elevation";
 import { GEOCODER_ATTRIBUTION, radiusForPlace, type Place } from "@/lib/mapping/geocode";
-import { PARK_BOUNDARY_OFFSET, parkFilter, parkOfSite, parksAt, type ParkHere } from "@/lib/checklist/from-place";
+import { PARK_BOUNDARY_OFFSET, areaFilter, parkFilter, parkOfSite, parksAt, type ParkHere } from "@/lib/checklist/from-place";
+import { protectedSite, siteLabel, type ProtectedAreaHit, type ProtectedSite } from "@/lib/mapping/protected-area-search";
 import {
   NEARBY_RADIUS_DEFAULT,
   NEARBY_RADII_KM,
@@ -64,7 +65,7 @@ const WORLD_VIEW = { longitude: 10, latitude: 25, zoom: 1.4 };
  * address, and only the view of that address is the one that was left.
  * Kept for the page's life, not in the address: it is the reader's own view.
  */
-let left: { from: string; view: typeof WORLD_VIEW; point: { lng: number; lat: number; name: string | null }; radiusKm: NearbyRadiusKm } | null = null;
+let left: { from: string; view: typeof WORLD_VIEW; point: { lng: number; lat: number; name: string | null }; radiusKm: NearbyRadiusKm; site: ProtectedSite | null } | null = null;
 
 /** The point last clicked, and what is known about it so far. */
 type Clicked = {
@@ -139,7 +140,15 @@ export default function PlaceMapView({
   /** The protected areas the clicked point is inside, each with a boundary GBIF takes. */
   const [parksHere, setParksHere] = useState<{ at: string; parks: ParkHere[] } | null>(null);
   /** The boundary of the protected area the view opened on. */
-  const [openedArea, setOpenedArea] = useState<GeoJSON.MultiPolygon | null>(null);
+  const [openedArea, setOpenedArea] = useState<GeoJSON.MultiPolygon | null>(resumed?.site?.geometry ?? null);
+  /** A protected area picked in the search: offered at the point its callout opened on. */
+  const [searchedSite, setSearchedSite] = useState<{ at: string; site: ProtectedSite } | null>(
+    resumed?.site ? { at: `${resumed.point.lat},${resumed.point.lng}`, site: resumed.site } : null
+  );
+  /** What a protected area picked in the search is waiting on, or why it came to nothing. */
+  const [siteNote, setSiteNote] = useState<string | null>(null);
+  /** The pick on its way: a newer one, or a point chosen meanwhile, drops it. */
+  const siteAsk = useRef(0);
   /** The boundary of a protected area whose offer in the callout is pointed at. */
   const [previewArea, setPreviewArea] = useState<GeoJSON.MultiPolygon | null>(null);
 
@@ -171,6 +180,9 @@ export default function PlaceMapView({
     (lng: number, lat: number, name: string | null = null) => {
       const map = mapRef.current?.getMap();
       const query = ++elevationQueryId.current;
+      // A point chosen is what the reader wants now: a protected area still loading is dropped.
+      ++siteAsk.current;
+      setSiteNote(null);
       setOpenedArea(null);
       setClicked({ lng, lat, name, elevation: null, elevationLoading: true });
       if (map) overlays.queryAt(map, lng, lat, PANEL);
@@ -186,6 +198,8 @@ export default function PlaceMapView({
 
   const closeCallout = useCallback(() => {
     ++elevationQueryId.current;
+    ++siteAsk.current;
+    setSiteNote(null);
     setClicked(null);
     overlays.clearAnswers();
   }, [overlays]);
@@ -221,12 +235,11 @@ export default function PlaceMapView({
       return;
     }
     // Asked once and left to finish: the view opens on one place for its whole life.
-    parksAt(p.lat, p.lng)
-      .then((parks) => {
-        const park = parkOfSite(parks, p.siteId);
-        if (!park) return;
-        setOpenedArea(park.ready.geometry);
-        const bounds = boundsOf(park.ready.geometry);
+    protectedSite(p.siteId, PARK_BOUNDARY_OFFSET)
+      .then((site) => {
+        if (!site) return;
+        setOpenedArea(site.geometry);
+        const bounds = boundsOf(site.geometry);
         if (bounds) fit(bounds, 0);
       })
       .catch(() => {});
@@ -251,6 +264,33 @@ export default function PlaceMapView({
       openAt(found.lng, found.lat, found.name);
     },
     [fit, openAt, radiusKm]
+  );
+
+  /**
+   * A protected area searched for by name: the map frames it and draws its
+   * boundary, and the callout opens at the middle of its box, offering it.
+   */
+  const goToSite = useCallback(
+    async (hit: ProtectedAreaHit) => {
+      const mine = ++siteAsk.current;
+      setPreviewPlace(null);
+      setSiteNote(`Reading the boundary of ${hit.name}…`);
+      const site = await protectedSite(hit.siteId, PARK_BOUNDARY_OFFSET).catch(() => undefined);
+      if (siteAsk.current !== mine) return;
+      const filter = site && areaFilter(site);
+      const bounds = site && boundsOf(site.geometry);
+      if (!site || !filter || !bounds) {
+        return setSiteNote(site === undefined
+          ? `The boundary of ${hit.name} could not be loaded from WDPA. Try again in a moment.`
+          : `${hit.name} has no boundary that can be searched.`);
+      }
+      const { lat, lng } = filter.place;
+      fit(bounds);
+      openAt(lng, lat, site.name);
+      setOpenedArea(site.geometry);
+      setSearchedSite({ at: `${lat},${lng}`, site });
+    },
+    [fit, openAt]
   );
 
   const onMapClick = useCallback(
@@ -286,18 +326,22 @@ export default function PlaceMapView({
         view: { longitude: centre.lng, latitude: centre.lat, zoom: map.getZoom() },
         point: { lng: clicked.lng, lat: clicked.lat, name: clicked.name },
         radiusKm,
+        // A protected area searched for comes back drawn and on offer.
+        site: searchedSite && searchedSite.at === clickedAt ? searchedSite.site : null,
       };
     }
     onOpen(filter);
   };
   const parks = clicked && parksHere?.at === clickedAt ? parksHere.parks : [];
+  // The site searched for, while the callout is still where it opened.
+  const searched = searchedSite && searchedSite.at === clickedAt ? searchedSite.site : null;
+  const searchedFilter = searched && areaFilter(searched);
   const circleName = clicked?.name && clicked.name !== "Your location" ? clicked.name.slice(0, PLACE_NAME_MAX) : null;
 
   /**
    * The callout's own part: the point, and the species recorded around it or
-   * in the parks it is in. The same whatever the overlays show, so a park is
-   * only ever offered from a point WDPA places inside it: the point is what
-   * the address keeps and the boundary is found again from (R3).
+   * in the protected areas it is in (and the one searched for, when that is
+   * how the point was chosen). The same whatever the overlays show.
    */
   const calloutHeader = clicked ? {
     lng: clicked.lng,
@@ -327,17 +371,29 @@ export default function PlaceMapView({
             </span>
           )}
         </div>
+        {/* The site searched for, first: it is what was asked for. */}
+        {searched && searchedFilter && (
+          <button
+            data-open-place="park"
+            onClick={() => open(searchedFilter)}
+            title="Open the species with GBIF records inside this protected area's boundary"
+            className={`mt-1 ${ACTION_ROW}`}
+          >
+            <SearchIcon />
+            <span className="flex-1">Species recorded in {siteLabel(searched.name, searched.designation)}</span>
+          </button>
+        )}
         <button
           data-open-place="circle"
           onClick={() => open({ place: circlePlace(clicked.lat, clicked.lng, radiusKm), name: circleName })}
           title={`Open the species with GBIF records within ${radiusKm} km of this point`}
-          className={`mt-1 ${ACTION_ROW}`}
+          className={searched && searchedFilter ? ACTION_ROW : `mt-1 ${ACTION_ROW}`}
         >
           <SearchIcon />
           <span className="flex-1">Species recorded within {radiusKm} km</span>
         </button>
         {/* One offer a site, however many of its parcels the point is in: the address names the site. */}
-        {[...new Set(parks.map((x) => x.site.siteId))].map((siteId) => parkOfSite(parks, siteId)!).map((park) => {
+        {[...new Set(parks.map((x) => x.site.siteId))].filter((siteId) => siteId !== searched?.siteId).map((siteId) => parkOfSite(parks, siteId)!).map((park) => {
           const filter = parkFilter(park, clicked);
           return filter && (
             <button
@@ -353,7 +409,7 @@ export default function PlaceMapView({
               className={ACTION_ROW}
             >
               <SearchIcon />
-              <span className="flex-1">Species recorded in {park.site.name}</span>
+              <span className="flex-1">Species recorded in {siteLabel(park.site.name, park.site.designation)}</span>
             </button>
           );
         })}
@@ -499,7 +555,7 @@ export default function PlaceMapView({
         <div className="absolute left-2 right-14 top-2 z-[1000] flex flex-col items-start gap-1.5">
           <MapPlaceSearch
             wide
-            placeholder="Search a place, park or address"
+            placeholder="Search a protected area or place"
             getCentre={() => {
               const map = mapRef.current;
               if (!map) return undefined;
@@ -508,7 +564,11 @@ export default function PlaceMapView({
             }}
             onSelect={goToPlace}
             onPreview={setPreviewPlace}
+            onSelectArea={(hit) => void goToSite(hit)}
           />
+          {siteNote && (
+            <p data-place-site-note className="rounded-lg bg-white/95 dark:bg-zinc-800/95 px-2.5 py-1 text-xs text-zinc-600 dark:text-zinc-300 shadow">{siteNote}</p>
+          )}
         </div>
 
         <div data-map-corner="top-right" className="absolute right-2 top-2 z-[1000] flex flex-col items-end gap-1.5 max-w-[85%]">

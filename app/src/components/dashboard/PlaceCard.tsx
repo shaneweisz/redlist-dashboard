@@ -7,8 +7,11 @@ import { chartControlClass } from "@/components/redlist/chart-controls";
 import { Spinner } from "@/components/dashboard/parts";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { SKIP_PLACE } from "@/lib/dashboard/values";
-import { placeFilterChecklistHref, placeFilterFromSearch } from "@/lib/checklist/from-place";
-import { GEOCODER_ATTRIBUTION, formatKind, isParkKind, searchPlaces, type Place } from "@/lib/mapping/geocode";
+import { PlaceSearchSections } from "@/components/mapping/PlaceSearchSections";
+import { useSearchResults } from "@/hooks/mapping/useSearchResults";
+import { PARK_BOUNDARY_OFFSET, areaFilter, placeFilterChecklistHref, placeFilterFromSearch } from "@/lib/checklist/from-place";
+import { searchPlaces } from "@/lib/mapping/geocode";
+import { AREA_SEARCH_MIN, protectedSite, searchProtectedAreas, type ProtectedAreaHit } from "@/lib/mapping/protected-area-search";
 import { parseCoordinatePair } from "@/lib/mapping/georeferences";
 import { locate, locateFailureMessage, platformOf } from "@/lib/mapping/locate";
 import { NEARBY_CHECKLIST_LIMIT, NEARBY_RADII_KM, NEARBY_RADIUS_DEFAULT } from "@/lib/mapping/nearby-species";
@@ -33,59 +36,66 @@ export function PlaceCard() {
   const { answer, loading, error, retry } = placeState;
 
   const [draft, setDraft] = useState("");
-  const [results, setResults] = useState<Place[] | null>(null);
+  /** What Search was last pressed on; `n` asks the same words again. */
+  const [asked, setAsked] = useState<{ q: string; n: number } | null>(null);
+  // The two searches (R19), each its own request.
+  const at = { debounceMs: 0, nonce: asked?.n ?? 0 };
+  const places = useSearchResults(asked?.q ?? "", (q, signal) => searchPlaces(q, { signal }), at);
+  const areas = useSearchResults(asked?.q ?? "", searchProtectedAreas, { ...at, minLength: AREA_SEARCH_MIN });
   /** What the card is waiting on, or why the last ask came to nothing. */
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   /** The ask on its way: a newer one, or a place set meanwhile, drops it. */
-  const asked = useRef(0);
+  const pending = useRef(0);
+  /** Counts the presses of Search. */
+  const asks = useRef(0);
 
   const setPlace = (next: PlaceFilter | null) => {
-    asked.current += 1;
+    pending.current += 1;
     setBusy(false);
     setNote(null);
-    setResults(null);
+    setAsked(null);
     setDraft("");
     setFilter("place", next);
   };
 
-  const search = async () => {
+  const search = () => {
     const q = draft.trim();
     if (q.length < 2) return;
     // A pasted pair of coordinates is a place already.
     const pair = parseCoordinatePair(q);
     if (pair) return setPlace({ place: circlePlace(pair.lat, pair.lon, NEARBY_RADIUS_DEFAULT), name: null });
-    const mine = ++asked.current;
-    setBusy(true);
+    // A search drops a pick still on its way.
+    pending.current += 1;
+    setBusy(false);
     setNote(null);
-    setResults(null);
-    try {
-      const found = await searchPlaces(q);
-      if (asked.current !== mine) return;
-      setResults(found);
-      if (found.length === 0) setNote("No place by that name was found.");
-    } catch {
-      if (asked.current === mine) setNote("The place search could not be reached. Try again in a moment.");
-    } finally {
-      if (asked.current === mine) setBusy(false);
-    }
+    // Each press is its own ask, so one that failed is asked again, not shown again.
+    asks.current += 1;
+    setAsked({ q, n: asks.current });
   };
 
-  const pick = async (place: Place) => {
-    const mine = ++asked.current;
+  /** A protected area: its boundary is read once here, for the point its address keeps (R3). */
+  const pickArea = async (hit: ProtectedAreaHit) => {
+    const mine = ++pending.current;
     setBusy(true);
-    setNote(isParkKind(place.kind) ? `Finding the boundary of ${place.name}…` : null);
-    const next = await placeFilterFromSearch(place, NEARBY_RADIUS_DEFAULT);
-    if (asked.current === mine) setPlace(next);
+    setNote(`Reading the boundary of ${hit.name}…`);
+    const site = await protectedSite(hit.siteId, PARK_BOUNDARY_OFFSET).catch(() => undefined);
+    if (pending.current !== mine) return;
+    const next = site && areaFilter(site);
+    if (next) return setPlace(next);
+    setBusy(false);
+    setNote(site === undefined
+      ? `The boundary of ${hit.name} could not be loaded from WDPA. Try again in a moment.`
+      : `${hit.name} has no boundary that can be searched.`);
   };
 
   const nearMe = async () => {
-    const mine = ++asked.current;
+    const mine = ++pending.current;
     setBusy(true);
-    setResults(null);
+    setAsked(null);
     setNote("Finding you…");
     const fix = await locate();
-    if (asked.current !== mine) return;
+    if (pending.current !== mine) return;
     if (!fix.ok) {
       setBusy(false);
       return setNote(locateFailureMessage(fix.reason, platformOf(navigator.userAgent, navigator.maxTouchPoints)));
@@ -146,40 +156,31 @@ export function PlaceCard() {
             value={draft}
             onChange={(e) => {
               setDraft(e.target.value);
-              if (!e.target.value) { setResults(null); setNote(null); }
+              if (!e.target.value) { pending.current += 1; setBusy(false); setAsked(null); setNote(null); }
             }}
-            placeholder="A place or protected area"
+            placeholder="A protected area or place"
             aria-label="Search for a place or protected area"
             className="min-w-0 flex-1 px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-zinc-400 dark:focus:ring-zinc-500 text-sm"
           />
           <button
             type="submit"
-            disabled={busy || draft.trim().length < 2}
+            disabled={draft.trim().length < 2}
             className="px-2.5 py-1.5 rounded-lg text-sm font-medium bg-zinc-800 text-white hover:bg-zinc-900 dark:bg-zinc-200 dark:text-zinc-900 dark:hover:bg-white disabled:opacity-40 disabled:cursor-default transition-colors"
           >
             Search
           </button>
         </form>
 
-        {results && results.length > 0 && (
-          <ul data-place-results className="flex flex-col divide-y divide-zinc-100 dark:divide-zinc-800 rounded-lg border border-zinc-200 dark:border-zinc-700 text-xs" title={GEOCODER_ATTRIBUTION}>
-            {results.map((place) => (
-              <li key={place.id}>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void pick(place)}
-                  className="w-full px-2 py-1 text-left hover:bg-zinc-50 dark:hover:bg-zinc-800 disabled:opacity-50"
-                >
-                  <span className="font-medium text-zinc-800 dark:text-zinc-100">{place.name}</span>
-                  <span className="text-zinc-500 dark:text-zinc-400">
-                    {place.kind && <> · {formatKind(place.kind)}</>}
-                    {place.context && <> · {place.context}</>}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
+        {asked && (
+          <div className="rounded-lg border border-zinc-200 dark:border-zinc-700 text-xs overflow-hidden empty:hidden">
+            <PlaceSearchSections
+              areas={areas}
+              places={places}
+              disabled={busy}
+              onPickArea={(hit) => void pickArea(hit)}
+              onPickPlace={(place) => setPlace(placeFilterFromSearch(place, NEARBY_RADIUS_DEFAULT))}
+            />
+          </div>
         )}
 
         <div className="flex flex-wrap items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400">
@@ -257,7 +258,7 @@ export function PlaceCard() {
             )}
           </p>
           <p>
-            Every group:{" "}
+            Across all taxa,{" "}
             {answer.minRecords != null
               ? <>more than {NEARBY_CHECKLIST_LIMIT.toLocaleString()} species have GBIF records here.</>
               : <>{answer.records.size.toLocaleString()} species have GBIF records here.</>}
@@ -267,7 +268,7 @@ export function PlaceCard() {
             {answer.truncated && answer.minRecords == null && <> Part of the answer did not load, so some are not listed.</>}
           </p>
           {counts.unlinked > 0 && (
-            <p>{counts.unlinked.toLocaleString()} of the species selected have no link to GBIF&rsquo;s records, so no place lists them.</p>
+            <p>{counts.unlinked.toLocaleString()} of the species selected have no link to GBIF&rsquo;s records, so they cannot be matched to a place.</p>
           )}
           {answer.simplified && <p>Searched on a simplified boundary.</p>}
         </div>

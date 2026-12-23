@@ -1,5 +1,6 @@
 "use client";
 
+import { PlaceFailed } from "./PlaceFailed";
 import React, { useMemo, useState } from "react";
 import { LuArrowUpRight, LuChevronRight } from "react-icons/lu";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
@@ -30,7 +31,8 @@ const INDENT_REM = 1;
  * with the filters kept, from the arrow at its row's end.
  */
 export function SpeciesTree() {
-  const { chartsLoading, isNewAssessments, selectedSubgroups, selectedTaxa, sortedSpecies, speciesLoading, answerPending } = useDashboard();
+  const { chartsLoading, isNewAssessments, placeState, selectedSubgroups, selectedTaxa, sortedSpecies, speciesLoading, answerPending } = useDashboard();
+  const placeFailed = !!placeState.error;
   const root = useMemo(() => treeRoot(selectedTaxa, selectedSubgroups, sortedSpecies), [selectedTaxa, selectedSubgroups, sortedSpecies]);
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const toggle = (id: string) => setOpen((prev) => {
@@ -43,7 +45,7 @@ export function SpeciesTree() {
     return <div className="py-12 flex justify-center"><Spinner className="h-6 w-6" /></div>;
   }
   if (sortedSpecies.length === 0) {
-    return <p className="px-4 py-8 text-center text-sm text-zinc-500">No species found</p>;
+    return <p className="px-4 py-8 text-center text-sm text-zinc-500">{placeFailed ? <PlaceFailed /> : "No species found"}</p>;
   }
   const scale = Math.max(1, ...root.children.map((c) => (c.kind === "taxon" ? c.rows.length : 1)));
   const rows: React.ReactNode[] = [];

@@ -13,7 +13,7 @@
  * request, and its terms exclude commercial use.
  */
 
-const MAP_SERVER =
+export const MAP_SERVER =
   "https://data-gis.unep-wcmc.org/server/rest/services/ProtectedSites/The_World_Database_of_Protected_Areas/MapServer";
 
 /**

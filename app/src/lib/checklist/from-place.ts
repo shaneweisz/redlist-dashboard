@@ -6,6 +6,8 @@
 import { checklistHref } from "@/lib/checklist/checklist";
 import { geometryForGbif, type GbifGeometry } from "@/lib/mapping/gbif-geometry";
 import { isParkKind, radiusForPlace, type Place } from "@/lib/mapping/geocode";
+import { boundsOf } from "@/lib/mapping/place-on-map";
+import { protectedSite, type ProtectedSite } from "@/lib/mapping/protected-area-search";
 import { identifyProtectedAreas, type ProtectedArea } from "@/lib/mapping/protected-areas";
 import { NEARBY_RADII_KM, type NearbyRadiusKm, type NearbyScope } from "@/lib/mapping/nearby-species";
 import { circlePlace, isPlaceSiteId, parkPlace, PLACE_NAME_MAX, type PlaceFilter } from "@/lib/place";
@@ -116,27 +118,43 @@ export async function placeChecklistHref(place: Place, opts: { fallbackKm: Nearb
 }
 
 /**
- * A search result as the dashboard's Place filter (docs/specs/place.md, R10):
- * a park's own boundary when WDPA has a site at its point, else the circle
- * that fits the place. The same choice placeChecklistHref makes for a checklist.
+ * A place found by the place search as the dashboard's Place filter
+ * (docs/specs/place.md, R10): the circle that fits it, park or not. A
+ * protected area is found by its own search (R19) and is areaFilter's.
  */
-export async function placeFilterFromSearch(place: Place, fallbackKm: NearbyRadiusKm, signal?: AbortSignal): Promise<PlaceFilter> {
-  if (isParkKind(place.kind)) {
-    const giveUp = new AbortController();
-    const abort = () => giveUp.abort();
-    signal?.addEventListener("abort", abort);
-    const timer = setTimeout(abort, 15_000);
-    const parks = await parksAt(place.lat, place.lng, giveUp.signal)
-      .catch(() => [])
-      .finally(() => {
-        clearTimeout(timer);
-        signal?.removeEventListener("abort", abort);
-      });
-    const found = parkNamed(parks, place.name);
-    const park = found && parkFilter(found, place);
-    if (park) return park;
-  }
+export function placeFilterFromSearch(place: Place, fallbackKm: NearbyRadiusKm): PlaceFilter {
   return { place: circlePlace(place.lat, place.lng, radiusForPlace(place, NEARBY_RADII_KM, fallbackKm)), name: place.name.slice(0, PLACE_NAME_MAX) };
+}
+
+/** A protected area by its id, with its whole boundary ready to send to GBIF (R3). */
+export interface SiteReady {
+  site: ProtectedSite;
+  ready: GbifGeometry;
+}
+
+/**
+ * A site's whole boundary, by its id. `at` is the part to keep when the site
+ * is too detailed for GBIF. Null when WDPA holds no boundary under the id, or
+ * it can't be sent; throws when WDPA can't be reached.
+ */
+export async function siteReady(siteId: string, at: { lat: number; lng: number } | null, signal?: AbortSignal): Promise<SiteReady | null> {
+  const site = await protectedSite(siteId, PARK_BOUNDARY_OFFSET, signal);
+  const ready = site && geometryForGbif(site.geometry, { baseUrlBytes: 400, focus: at ? [at.lng, at.lat] : undefined });
+  return site && ready ? { site, ready } : null;
+}
+
+/**
+ * A protected area found by name as the Place filter: the site, with the
+ * middle of its box as the address's point (R3: where a map of it centres).
+ * Null for a site with no boundary, or an id an address can't carry.
+ */
+export function areaFilter(site: ProtectedSite): PlaceFilter | null {
+  const bounds = boundsOf(site.geometry);
+  if (!bounds || !isPlaceSiteId(site.siteId)) return null;
+  const [[w, s], [e, n]] = bounds;
+  // A box across the date line runs east past 180: its middle is brought back onto the globe.
+  const lng = (w + e) / 2;
+  return { place: parkPlace((s + n) / 2, lng > 180 ? lng - 360 : lng, site.siteId), name: site.name.slice(0, PLACE_NAME_MAX) };
 }
 
 /** A protected area found at a point, as the Place filter; null for a site whose id an address can't carry. */
