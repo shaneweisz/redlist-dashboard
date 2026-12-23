@@ -42,7 +42,7 @@ import {
   NEARBY_SEARCH_COLOR,
   type NearbyRadiusKm,
 } from "@/lib/mapping/nearby-species";
-import { circlePlace, PLACE_NAME_MAX, type PlaceFilter } from "@/lib/place";
+import { circlePlace, formatPlace, PLACE_NAME_MAX, type PlaceFilter } from "@/lib/place";
 
 const MapPlaceSearch = dynamic(() => import("./MapPlaceSearch"), { ssr: false });
 const MapOverlayLayers = dynamic(() => import("./overlays/MapOverlayLayers"), { ssr: false });
@@ -59,9 +59,11 @@ const WORLD_VIEW = { longitude: 10, latitude: 25, zoom: 1.4 };
  * The map as it was when a place was last opened from it: where it looked, the
  * point chosen and the radius. Back from All Species mounts this view afresh
  * (the panes take its place), and it should come back as it was left (R11).
+ * `from` is the place the view was on then ("" for none): Back returns to that
+ * address, and only the view of that address is the one that was left.
  * Kept for the page's life, not in the address: it is the reader's own view.
  */
-let left: { view: typeof WORLD_VIEW; point: { lng: number; lat: number; name: string | null }; radiusKm: NearbyRadiusKm } | null = null;
+let left: { from: string; view: typeof WORLD_VIEW; point: { lng: number; lat: number; name: string | null }; radiusKm: NearbyRadiusKm } | null = null;
 
 /** The point last clicked, and what is known about it so far. */
 type Clicked = {
@@ -127,10 +129,12 @@ export default function PlaceMapView({
   useDismissOnOutsideClick(overlaysRef, overlaysOpen, () => setOverlaysOpen(false));
 
   /** The radius the ring is drawn at and a circle is opened with. */
-  // Opened with no place, the map is as it was left; a place it opens on wins.
-  const [resumed] = useState(() => (place ? null : left));
+  // The address the view is at, as `left` keeps it.
+  const [openedOn] = useState(() => (place ? formatPlace(place.place) : ""));
+  // Back at the address it was left at, the map is as it was left.
+  const [resumed] = useState(() => (left?.from === openedOn ? left : null));
   const [radiusKm, setRadiusKm] = useState<NearbyRadiusKm>(
-    place?.place.kind === "circle" ? place.place.radiusKm : resumed?.radiusKm ?? NEARBY_RADIUS_DEFAULT
+    resumed?.radiusKm ?? (place?.place.kind === "circle" ? place.place.radiusKm : NEARBY_RADIUS_DEFAULT)
   );
   /** Touch screens are tapped, not clicked, and the help line should say so. */
   const [coarse] = useState(() => window.matchMedia("(pointer: coarse)").matches);
@@ -143,10 +147,10 @@ export default function PlaceMapView({
   /** The point the callout and the ring are about. */
   // Opened on a circle (the card's Map link): its centre is the point, from the start.
   const [clicked, setClicked] = useState<Clicked | null>(() =>
-    place?.place.kind === "circle"
-      ? { lng: place.place.lng, lat: place.place.lat, name: place.name, elevation: null, elevationLoading: true }
-      : resumed
-        ? { ...resumed.point, elevation: null, elevationLoading: true }
+    resumed
+      ? { ...resumed.point, elevation: null, elevationLoading: true }
+      : place?.place.kind === "circle"
+        ? { lng: place.place.lng, lat: place.place.lat, name: place.name, elevation: null, elevationLoading: true }
         : null
   );
   const elevationQueryId = useRef(0);
@@ -220,9 +224,9 @@ export default function PlaceMapView({
   useEffect(() => {
     if (opened.current || (!place && !resumed)) return;
     opened.current = true;
-    const p = place?.place ?? { kind: "circle" as const, ...resumed!.point };
+    const p = resumed ? { kind: "circle" as const, ...resumed.point } : place!.place;
     if (p.kind === "circle") {
-      if (place?.place.kind === "circle") fit(circleBounds(p.lat, p.lng, place.place.radiusKm), 0);
+      if (!resumed && place?.place.kind === "circle") fit(circleBounds(p.lat, p.lng, place.place.radiusKm), 0);
       const query = ++elevationQueryId.current;
       elevationAt(p.lng, p.lat)
         .catch(() => null)
@@ -294,6 +298,7 @@ export default function PlaceMapView({
     if (map && clicked) {
       const centre = map.getCenter();
       left = {
+        from: openedOn,
         view: { longitude: centre.lng, latitude: centre.lat, zoom: map.getZoom() },
         point: { lng: clicked.lng, lat: clicked.lat, name: clicked.name },
         radiusKm,
@@ -347,7 +352,8 @@ export default function PlaceMapView({
           <SearchIcon />
           <span className="flex-1">Species within {radiusKm} km</span>
         </button>
-        {parks.map((park) => {
+        {/* One offer a site, however many of its parcels the point is in: the address names the site. */}
+        {[...new Set(parks.map((x) => x.site.siteId))].map((siteId) => parkOfSite(parks, siteId)!).map((park) => {
           const filter = parkFilter(park, clicked);
           return filter && (
             <button

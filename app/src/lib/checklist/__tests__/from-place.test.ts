@@ -51,14 +51,19 @@ describe("parkFilter", () => {
 describe("placeFilterChecklistHref", () => {
   it("links a circle's checklist", () => {
     const href = placeFilterChecklistHref({ place: { kind: "circle", lat: -33.988, lng: 18.432, radiusKm: 25 }, name: "Kirstenbosch" }, null);
-    const p = new URL(href, "http://x").searchParams;
+    const p = new URL(href!, "http://x").searchParams;
     expect([p.get("lat"), p.get("lng"), p.get("r"), p.get("name")]).toEqual(["-33.988", "18.432", "25", "Kirstenbosch"]);
   });
 
   it("links a protected area's checklist by the boundary searched, once it is known", () => {
     const filter = { place: { kind: "park" as const, lat: -24.995, lng: 31.592, siteId: "873" }, name: "Kruger National Park" };
-    expect(placeFilterChecklistHref(filter, null)).toBe("/checklist");
-    const p = new URL(placeFilterChecklistHref(filter, "POLYGON((0 0,1 0,1 1,0 0))"), "http://x").searchParams;
+    expect(placeFilterChecklistHref(filter, null)).toBeNull();
+    const p = new URL(placeFilterChecklistHref(filter, "POLYGON((0 0,1 0,1 1,0 0))")!, "http://x").searchParams;
     expect([p.get("area"), p.get("name")]).toEqual(["POLYGON((0 0,1 0,1 1,0 0))", "Kruger National Park"]);
+  });
+
+  it("names an unnamed protected area's checklist after the site", () => {
+    const filter = { place: { kind: "park" as const, lat: -24.995, lng: 31.592, siteId: "873" }, name: null };
+    expect(new URL(placeFilterChecklistHref(filter, "POLYGON((0 0,1 0,1 1,0 0))", "Kruger National Park")!, "http://x").searchParams.get("name")).toBe("Kruger National Park");
   });
 });

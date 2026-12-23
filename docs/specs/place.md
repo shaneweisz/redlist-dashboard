@@ -42,10 +42,12 @@ Issue: #840.
   place came from a search result or a protected area.
 - A `place=` that cannot be read (not three parts, a position off the globe, a
   radius not on offer, an empty site id) is no place: nothing is filtered and
-  both parameters are dropped at the next write. `placeName=` alone is dropped.
-
-Reason for the site id over the boundary itself: a boundary is up to 3,400
-bytes of coordinates, and dashboard links are read and shared by people.
+  both parameters leave the address as the page loads. `placeName=` alone is
+  dropped the same way, and a longer name is cut to 80 characters.
+- A place is read with a taxon selected or in the Place view. On any other
+  landing page a `place=` in the address is not read: nothing shows it, the
+  next taxon picked opens without it, and it leaves the address at the next
+  change.
 
 ### R3. A protected area's boundary
 
@@ -70,9 +72,11 @@ Setting a place replaces the one before.
 ### R5. What is asked
 
 `GET /api/nearby-species` with the place (`lat`, `lng` and `radiusKm`, or
-`geometry` and the point), `scope=all`, `limit=10000` and `keys=1`.
+`geometry` and the point), `scope=all` (the route's own parameter: every
+Red List category and species awaiting assessment; not the regional scope),
+`limit=10000` and `keys=1`.
 
-With `keys=1` (new) the route answers:
+With `keys=1` the route answers:
 
 ```json
 { "totalRecords": 1195439, "truncated": false, "keys": [["4QHKG", 812], ["6T8N2", 3]] }
@@ -86,8 +90,9 @@ With `keys=1` (new) the route answers:
 - The species' own rows (names, categories) are not read: the browser holds
   them.
 - Records counted: GBIF's with coordinates and without geospatial issues.
-- `truncated`: the place holds more species than the limit, or a later page of
-  the answer failed.
+- `truncated`: GBIF returned as many species as the limit, so there may be
+  more, or a later page of the answer failed. Either way the keys are the most
+  recorded species and not all of them.
 - Cached at the edge for an hour, unless a later page failed or the crediting
   lookup failed.
 
@@ -101,7 +106,8 @@ These never pass:
 - An assessed species whose only link is to *part of* a Catalogue of Life
   species (about 3,900). GBIF files those records under the whole species,
   and a record there cannot be told from one of the species' other parts.
-- A species GBIF has renumbered since the sync. The keys are the sync's.
+- A species GBIF has renumbered since the sync: the rows' keys are the sync's,
+  the answer's are GBIF's of today.
 
 The filter applies in both views (Species Assessed, Awaiting 1st Assessment)
 and under a regional scope. It narrows the list the dashboard has loaded, and
@@ -110,8 +116,9 @@ taxon picker's summary table, whose counts are precomputed.
 
 ### R7. The limit
 
-At most 10,000 species are returned: the most recorded. A place holding more
-is `truncated`, and the card says so (R10).
+GBIF is asked for at most 10,000 species: the most recorded. An answer that
+reaches the limit is `truncated`, and the card says so (R10). Crediting (R5)
+can merge two of GBIF's species into one key, so the keys can number fewer.
 
 ### R8. While it loads, and when it fails
 
@@ -119,14 +126,19 @@ is `truncated`, and the card says so (R10).
   No earlier place's answer stands in.
 - If it fails, nothing is filtered. The chip is struck through with the title
   "Not applied: the place could not be loaded", and the card shows the reason
-  and "Try again", which asks again.
+  and "Try again", which asks again. The reasons: "The protected area's
+  boundary could not be loaded from WDPA"; "This protected area was not found
+  at this point, or its boundary cannot be searched" (no site of that id
+  there, or a boundary GBIF cannot take); the route's own reason when it gives
+  one; otherwise "The species recorded here could not be loaded".
 
 ## On screen
 
 ### R9. The place's name
 
 - A protected area: `placeName`, else WDPA's name once loaded, else
-  "Protected area at 24.995° S, 31.592° E".
+  "Protected area at 24.995° S, 31.592° E". `placeName` is shown as written:
+  it is not checked against WDPA's name.
 - A circle with a name: "Within 10 km of Kirstenbosch". A change of radius
   keeps the name.
 - A circle without: "Within 10 km of 33.988° S, 18.432° E".
@@ -144,9 +156,10 @@ With no place set:
 - A search box and a Search button (Photon). Results list under the box.
   Picking a result sets the place: when the result is a park and WDPA has a
   site at its point, that site under WDPA's name (of several sites there, the
-  one with the result's name, else the first WDPA returns);
-  otherwise a circle of the radius that fits the result (`radiusForPlace`)
-  under the result's name. A pair of coordinates typed in the box sets a 10 km
+  one whose name is the result's, ignoring case, else the first WDPA
+  returns). When WDPA has no site there, or has not answered in 15 seconds:
+  a circle of the radius that fits the result (`radiusForPlace`)
+  under the result's name, as for any result that is not a park. A pair of coordinates typed in the box sets a 10 km
   circle there.
 - "Near me": a 10 km circle at the reader's position. If the browser refuses
   or cannot say, the card shows why and no place is set.
@@ -158,14 +171,17 @@ With a place set:
 - For a circle, the radius chips. Picking one sets the same centre and name
   with that radius.
 - The count: "**412** of the 1,932 species selected have GBIF records here
-  (21%) · 7,514 species recorded here in all". 1,932 is the species every
-  other filter selects; 412 those that also pass this one; 7,514 the number of
-  keys in the answer.
-- When `truncated`: "This place holds more species than are counted: the
-  10,000 most recorded."
+  (21%) · 7,514 species recorded here". 1,932 is the species every other
+  filter selects; 412 those that also pass this one; 7,514 the number of keys
+  in the answer. A share that rounds to nothing reads "<1%". When the other
+  filters select nothing: "No species are selected · 7,514 species recorded
+  here".
+- When `truncated`: "Only the 10,000 most recorded species here are counted."
 - When the boundary was cut down: "Searched on a simplified boundary."
 - "Map": opens the Place view on this place (R11). Under Species Assessed
-  only. "Checklist": opens `/checklist` for this place.
+  only. "Checklist": opens `/checklist` for this place; for a protected area
+  it is shown once the boundary has loaded, and names the checklist `placeName`
+  or else WDPA's name.
 
 ### R11. The Place view
 
@@ -177,10 +193,15 @@ With a place set:
   areas, habitat, forest loss, ecoregions, sampling effort) with their
   callouts.
 - A chosen point offers "Species within N km" and, for each protected area
-  WDPA places it inside, "Species in <site name>", whichever overlays are on.
+  WDPA places it inside, "Species in <site name>" (once a site, however many
+  of its parcels the point is in), whichever overlays are on.
   Pressing one opens All Species under Species Assessed with that place as its
-  only filter, in one history entry. Back returns to the map as it was: where
+  only filter, in one history entry.
+- The view remembers how it was when a place was last opened from it: where
   it looked, the point and the radius (the basemap and overlays start again).
+  It opens that way whenever it is next opened at the same address, which is
+  what Back does, and also Group by → Place later in the same visit. A reload
+  forgets it.
 - Opened with a place already set (the card's "Map"), the map frames it and
   draws its ring or boundary. Entering this way drops the taxon and every
   other filter.
@@ -189,28 +210,21 @@ With a place set:
 
 The landing page is always Species Assessed, so the view is too.
 
-In development React runs a state change twice, so opening a place adds two
-history entries there, as every navigation of the dashboard does; a deployed
-build adds one.
-
 ### R12. What keeps and what clears the place
 
-- Kept: a change of taxon made from the taxon picker or the list.s
-  tree, of view (Species Assessed, Awaiting 1st Assessment), of any other
-  filter, and of scope.
+- Kept: a change of taxon made from the taxon picker, of view (Species
+  Assessed, Awaiting 1st Assessment), of any other filter, and of regional
+  scope. (With a filter on, the header shows the match count where the view
+  tabs are, so the view changes by clearing filters or by address.)
 - Cleared: the chip's ×, the card's "Clear", "Clear all filters", returning to
   a landing page (by a breadcrumb, Home, or deselecting the last taxon),
   switching Group by away from Place, and a jump from the search bar, which
   opens its result with no filters, this one included.
 
-Reason for keeping it across a taxon change, which resets every other filter:
-a place is not a property of a taxon, and the first thing done with a place is
-to pick a group in it.
-
 ### R13. The old addresses
 
-- `/nearby` redirects to `/?layout=place`; `/near-me` and `/mapping`, which
-  redirected to `/nearby`, follow it there.
+- `/nearby` redirects to `/?layout=place`, and so do `/near-me` and
+  `/mapping`, by way of `/nearby`.
 - With `lat`, `lng` and `r`, to `/?layout=place&place=<lat>,<lng>,<r>`: the
   point rounded and the radius snapped to the nearest on offer (10 km when
   absent). `scope=` and `near=` are dropped.
@@ -222,8 +236,8 @@ to pick a group in it.
 That the filter was used is recorded; where is not. A place can be where the
 reader is standing.
 
-- PostHog: `place` and `placeName`, and the `lat`, `lng` and `area` the
-  checklist's address carries, are removed from every URL of every event: the
+- PostHog: `place` and `placeName`, and the `lat`, `lng`, `area` and `name`
+  the checklist's address carries, are removed from every URL of every event: the
   page's, the referrer's, and a clicked link's.
 - Sentry: query parameters whose name contains `place`, `lat`, `lng`, `area`,
   `geometry`, `geodistance` or `mapextent` are not collected. These cover the

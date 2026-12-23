@@ -810,7 +810,11 @@ export const TRACKED_FILTER_PARAMS: TrackedParam[] = FIELDS.flatMap((f) => param
 
 export function parseParams(search: string): FilterState {
   const p = new URLSearchParams(search);
-  return Object.fromEntries(FIELDS.map((f) => [f, param(f).parse(p)])) as FilterState;
+  const state = Object.fromEntries(FIELDS.map((f) => [f, param(f).parse(p)])) as FilterState;
+  // A place filters a taxon's species, or is what the Place view opened on: a
+  // landing page shows neither, so its address carries none (docs/specs/place.md, R12).
+  if (state.place && state.taxa.size === 0 && state.layoutMode !== "place") state.place = null;
+  return state;
 }
 
 /**

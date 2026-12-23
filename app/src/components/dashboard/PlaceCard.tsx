@@ -200,6 +200,7 @@ export function PlaceCard() {
   }
 
   const { place, name } = filter;
+  const checklistHref = placeFilterChecklistHref(filter, answer?.wkt ?? null, answer?.siteName ?? null);
   return (
     <div data-place-card className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3 flex flex-col gap-2">
       <div className="flex items-center justify-between gap-2">
@@ -244,17 +245,23 @@ export function PlaceCard() {
       ) : (
         <div className="space-y-1 text-xs text-zinc-500 dark:text-zinc-400">
           <p>
-            <span className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-              {counts.matched.toLocaleString()}
-            </span>{" "}
-            of the {counts.within.toLocaleString()} species selected have GBIF records here
-            {counts.within > 0 && <> ({percentOf(counts.matched, counts.within)})</>}
+            {counts.within > 0 ? (
+              <>
+                <span className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                  {counts.matched.toLocaleString()}
+                </span>{" "}
+                of the {counts.within.toLocaleString()} species selected have GBIF records here
+                {" "}({percentOf(counts.matched, counts.within)})
+              </>
+            ) : (
+              <>No species are selected</>
+            )}
             <span className="pl-1.5 text-zinc-400 dark:text-zinc-500">
-              · {answer.records.size.toLocaleString()} species recorded here in all
+              · {answer.records.size.toLocaleString()} species recorded here
             </span>
           </p>
           {answer.truncated && (
-            <p>This place holds more species than are counted: the {NEARBY_CHECKLIST_LIMIT.toLocaleString()} most recorded.</p>
+            <p>Only the {NEARBY_CHECKLIST_LIMIT.toLocaleString()} most recorded species here are counted.</p>
           )}
           {answer.simplified && <p>Searched on a simplified boundary.</p>}
         </div>
@@ -262,7 +269,7 @@ export function PlaceCard() {
 
       <p className="flex flex-wrap gap-x-3 text-xs text-zinc-500 dark:text-zinc-400">
         {!isNewAssessments && <button type="button" onClick={goToPlaceView} className={LINK}>Map</button>}
-        <Link href={placeFilterChecklistHref(filter, answer?.wkt ?? null)} className={LINK}>Checklist</Link>
+        {checklistHref && <Link href={checklistHref} className={LINK}>Checklist</Link>}
       </p>
     </div>
   );

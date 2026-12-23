@@ -18,8 +18,8 @@ describe("scrubLocation", () => {
   });
 
   it("takes the checklist's point out too", () => {
-    expect(scrubLocation("/checklist?lat=-33.988&lng=18.432&r=10&name=Home")).toBe("/checklist?r=10&name=Home");
-    expect(scrubLocation("/checklist?area=POLYGON((0%200,1%200,1%201,0%200))&name=Kruger")).toBe("/checklist?name=Kruger");
+    expect(scrubLocation("/checklist?lat=-33.988&lng=18.432&r=10&name=Home")).toBe("/checklist?r=10");
+    expect(scrubLocation("/checklist?area=POLYGON((0%200,1%200,1%201,0%200))&name=Kruger&made=2026-12")).toBe("/checklist?made=2026-12");
   });
 
   it("reads a name that isn't valid percent-encoding as written", () => {

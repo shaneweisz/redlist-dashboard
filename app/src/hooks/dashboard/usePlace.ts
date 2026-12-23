@@ -62,7 +62,7 @@ async function fetchPlace(place: DashboardPlace, signal: AbortSignal): Promise<P
       signal.removeEventListener("abort", abort);
     }
     const park = parkOfSite(parks, place.siteId);
-    if (!park) throw new Error("No protected area with this id was found at this point");
+    if (!park) throw new Error("This protected area was not found at this point, or its boundary cannot be searched");
     params.set("geometry", park.ready.wkt);
     simplified = park.ready.simplified;
     siteName = park.site.name;
@@ -71,9 +71,13 @@ async function fetchPlace(place: DashboardPlace, signal: AbortSignal): Promise<P
   params.set("scope", "all");
   params.set("limit", String(NEARBY_CHECKLIST_LIMIT));
   params.set("keys", "1");
-  const r = await fetch(`/api/nearby-species?${params}`, { signal });
+  const r = await fetch(`/api/nearby-species?${params}`, { signal }).catch((e: unknown) => {
+    if (signal.aborted) throw e;
+    throw new Error("The species recorded here could not be loaded");
+  });
   const body = await r.json().catch(() => null);
-  if (!r.ok || !body) throw new Error(body?.error ?? `Request failed (${r.status})`);
+  // The route's own reason when it gives one ("geometry is too long for GBIF to accept").
+  if (!r.ok || !body) throw new Error(body?.error ?? "The species recorded here could not be loaded");
   const result = body as NearbyKeysResult;
   return {
     records: new Map(result.keys),

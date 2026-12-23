@@ -3,10 +3,10 @@
  * R14): a place can be where the reader is standing, so analytics records that
  * the Place filter was used (lib/analytics/events.ts) and never where. The
  * dashboard's address carries `place=`, and the checklist it links to carries
- * the same point as `lat`, `lng` and `area`. Applied to every URL of every
+ * the same point as `lat`, `lng` and `area`, under the place's `name`. Applied to every URL of every
  * PostHog event: the page's, the referrer's, and a clicked link's.
  */
-const LOCATION_PARAMS = ["place", "placeName", "lat", "lng", "area"];
+const LOCATION_PARAMS = ["place", "placeName", "lat", "lng", "area", "name"];
 
 /** A query parameter's name; as written when it isn't valid percent-encoding. */
 function paramName(part: string): string {

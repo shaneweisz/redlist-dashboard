@@ -1383,7 +1383,8 @@ const SCHEMA_SAMPLES: { [K in keyof FilterState]: Partial<FilterState> & Pick<Fi
   movementPatterns: { movementPatterns: new Set(["Full Migrant"]) },
   text: { text: "limestone quarr*" },
   textFuzzy: { text: "limestone", textFuzzy: true },
-  place: { place: { place: { kind: "park", lat: -24.995, lng: 31.592, siteId: "873" }, name: "Kruger National Park" } },
+  // With a taxon: a landing page's address carries no place.
+  place: { place: { place: { kind: "park", lat: -24.995, lng: 31.592, siteId: "873" }, name: "Kruger National Park" }, taxa: new Set(["mammals"]) },
   threats: { threats: new Set(["5"]) },
   threatsScope: { threatsScope: "all" },
   criteria: { criteria: new Set(["B1"]) },
@@ -1424,6 +1425,15 @@ const SCHEMA_SAMPLES: { [K in keyof FilterState]: Partial<FilterState> & Pick<Fi
   triageNeMode: { triageNeMode: "georeferenced" },
   triageGroup: { triageGroup: "countries" },
 };
+
+describe("place", () => {
+  it("is read with a taxon or in the Place view, and not on any other landing page", () => {
+    expect(parseParams("taxa=mammals&place=1,2,10").place).not.toBeNull();
+    expect(parseParams("layout=place&place=1,2,10").place).not.toBeNull();
+    expect(parseParams("place=1,2,10&placeName=Home").place).toBeNull();
+    expect(parseParams("layout=country&place=1,2,10").place).toBeNull();
+  });
+});
 
 describe("every schema field", () => {
   const fields = Object.keys(FILTER_SCHEMA) as (keyof FilterState)[];
