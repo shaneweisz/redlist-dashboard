@@ -47,7 +47,7 @@ function limited(ask: Ask, n: number): Ask {
 export async function wholeSpeciesList(
   where: NearbyWhere,
   ask: Ask,
-  { deadlineMs = 40_000, concurrency = 8, now = Date.now }: { deadlineMs?: number; concurrency?: number; now?: () => number } = {},
+  { deadlineMs = 40_000, concurrency = 6, now = Date.now }: { deadlineMs?: number; concurrency?: number; now?: () => number } = {},
 ): Promise<WholeSpeciesList> {
   const get = limited(ask, concurrency);
   const started = now();
