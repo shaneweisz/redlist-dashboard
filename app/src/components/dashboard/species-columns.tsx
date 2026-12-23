@@ -26,10 +26,11 @@ import { useDashboard } from "@/components/dashboard/DashboardContext";
  * region scope drops every New, as it would be measured from the global
  * assessment's date, and with it the groups: the totals stand alone.
  *
- * On a phone the name keeps room enough to be read: the assessed list's
- * number columns are pared down (PHONE_REM); the Not Evaluated list, with
- * four of them, gives the name a set width (SCROLL_NAME_REM) and scrolls
- * sideways to the rest, the name staying put (`scroll`).
+ * On a phone either list gives the name a set width (`nameWidth`) and
+ * scrolls sideways to the rest, the name staying put (`scroll`). The
+ * assessed list has the wide list's columns there in an order of its own
+ * (PHONE_COLUMNS): the standard list's three first, narrow enough to show
+ * unscrolled, and one heading row rather than groups.
  *
  * Spacing follows from the order: a column before another group (or none)
  * has a gap after it, and the room for it; the last column has the list's
@@ -71,10 +72,32 @@ function usePhone(): boolean {
     () => false,
   );
 }
-/** The narrow lists' columns on a phone: room for their headings and numbers, no more. */
-const PHONE_REM: Record<string, number> = { category: 2.75, date: 3.25, gbif: 3.5, gbifHere: 3, openalex: 4, bhl: 3 };
-/** The name column's width in rem when the list scrolls sideways. */
-export const SCROLL_NAME_REM = 14;
+/** The assessed list's columns on a phone, in order: room for their headings
+ *  and numbers, no more. A heading here has its group's name in it. */
+const PHONE_COLUMNS: { key: string; rem: number; heading?: string }[] = [
+  { key: "category", rem: 2.75 },
+  { key: "date", rem: 3.25 },
+  { key: "gbifHere", rem: 4, heading: "GBIF here" },
+  { key: "gbif", rem: 3.5, heading: "GBIF" },
+  { key: "gbifNew", rem: 4.5, heading: "New GBIF" },
+  { key: "openalex", rem: 5, heading: "OpenAlex" },
+  { key: "openalexNew", rem: 6.5, heading: "New OpenAlex" },
+  { key: "bhl", rem: 3.5, heading: "BHL" },
+  { key: "bhlNew", rem: 4.5, heading: "New BHL" },
+  { key: "criteria", rem: 6 },
+  { key: "assessments", rem: 6.5 },
+  { key: "countries", rem: 5 },
+  { key: "realm", rem: 4 },
+];
+/** The columns a phone shows before any scrolling. */
+const PHONE_FIRST_REM = PHONE_COLUMNS.filter((c) => c.key !== "gbifHere").slice(0, 3).reduce((n, c) => n + c.rem, 0);
+/** How much of the next column shows at the edge, as a sign there is more. */
+const PHONE_PEEK_REM = 1.75;
+/** The name column's width when the list scrolls sideways. The assessed
+ *  list's leaves room for the first columns and the start of the next, in the
+ *  list's own width (cqw: the list's scroll box is the container). */
+const SCROLL_NAME_WIDTH = "14rem";
+const PHONE_NAME_WIDTH = `clamp(10rem, calc(100cqw - ${PHONE_FIRST_REM + PHONE_PEEK_REM}rem), ${SCROLL_NAME_WIDTH})`;
 
 const DASH = <span className="text-zinc-400">—</span>;
 
@@ -94,15 +117,18 @@ export function CategoryBadge({ s, criteria }: { s: Species; criteria: string | 
   return note ? <HoverTooltip text={note}>{badge}</HoverTooltip> : badge;
 }
 
-export function useSpeciesColumns(): { columns: SpeciesColumn[]; wide: boolean; grouped: boolean; scroll: boolean } {
+export function useSpeciesColumns(): { columns: SpeciesColumn[]; wide: boolean; grouped: boolean; scroll: boolean; nameWidth: string | undefined } {
   const { GBIF_FILTERS, assessmentScope, getCountryName, isNE, isNewAssessments, listWide, placeState, speciesDetails } = useDashboard();
   // GBIF records in the place, once it has answered (docs/specs/place.md, R16).
   const placeRecords = placeState.answer?.records;
   const wide = listWide;
-  const showNew = wide && !assessmentScope && !isNewAssessments;
+  const phone = usePhone() && !wide;
+  /** Every column the list has: with the charts narrowed, or by scrolling on a phone. */
+  const full = wide || phone;
+  const showNew = full && !assessmentScope && !isNewAssessments;
   // Groups only where they have two columns: Total and New. Under a region
   // scope the wide list has the totals alone, as plain columns.
-  const grouped = showNew;
+  const grouped = showNew && !phone;
   const gbifNew = (s: Species) => (isNE(s) || s.count_note === "unlinked" ? null : s.gbif_records_since_assessment);
   type Def = Omit<SpeciesColumn, "pad" | "width"> & { show: boolean };
   const defs: Def[] = [
@@ -115,7 +141,7 @@ export function useSpeciesColumns(): { columns: SpeciesColumn[]; wide: boolean; 
       },
     },
     {
-      key: "criteria", show: wide && !isNewAssessments, heading: "Criteria", title: "The Red List criteria the category was assessed under",
+      key: "criteria", show: full && !isNewAssessments, heading: "Criteria", title: "The Red List criteria the category was assessed under",
       rem: 6, align: "left", text: true,
       cell: (s) => s.criteria ? <span title={`${s.criteria}${explainCriteria(s.criteria)}`}>{s.criteria}</span> : null,
     },
@@ -132,12 +158,12 @@ export function useSpeciesColumns(): { columns: SpeciesColumn[]; wide: boolean; 
       },
     },
     {
-      key: "assessments", show: wide && !isNewAssessments, heading: "Times assessed", title: "Times assessed for the Red List: sort",
+      key: "assessments", show: full && !isNewAssessments, heading: "Times assessed", title: "Times assessed for the Red List: sort",
       rem: 4.5, align: "right", sort: "assessmentCount", wrap: true,
       cell: (s) => s.assessment_count ?? DASH,
     },
     {
-      key: "realm", show: wide && !isNewAssessments, heading: "Realm", title: "Terrestrial, freshwater or marine, as the assessment records it",
+      key: "realm", show: full && !isNewAssessments, heading: "Realm", title: "Terrestrial, freshwater or marine, as the assessment records it",
       rem: 3.5, align: "center",
       cell: (s) => {
         const realms = REALM_CHIPS.filter((r) => s.systems?.includes(r.value));
@@ -147,7 +173,7 @@ export function useSpeciesColumns(): { columns: SpeciesColumn[]; wide: boolean; 
       },
     },
     {
-      key: "countries", show: wide, heading: "Countries",
+      key: "countries", show: wide || (phone && !isNewAssessments), heading: "Countries",
       title: isNewAssessments ? "Vascular plants: countries it is native to, by WCVP. Other groups: countries its GBIF records are in. Sort by how many" : "Countries the assessment records it in: sort by how many",
       rem: 4, align: "right", sort: "countryCount",
       cell: (s) => {
@@ -195,7 +221,7 @@ export function useSpeciesColumns(): { columns: SpeciesColumn[]; wide: boolean; 
       },
     },
     {
-      key: "openalex", show: wide || isNewAssessments, heading: grouped ? "Total" : "OpenAlex", group: grouped ? "OpenAlex papers" : undefined,
+      key: "openalex", show: full || isNewAssessments, heading: grouped ? "Total" : "OpenAlex", group: grouped ? "OpenAlex papers" : undefined,
       title: `${literatureColumnNote("openalex", DATA_VERSIONS.openalex)} Sort`, rem: grouped ? 3.5 : 5, align: "right", sort: "openalexWorks",
       cell: (s) => <LiteratureCount n={s.openalex_works} title={LITERATURE_LINK_NOTE.openalex} href={literatureLinkHref(s)} />,
     },
@@ -206,7 +232,7 @@ export function useSpeciesColumns(): { columns: SpeciesColumn[]; wide: boolean; 
         href={literatureLinkHref(s, sinceAssessmentStart(s.assessment_date))} />,
     },
     {
-      key: "bhl", show: wide || isNewAssessments, heading: grouped ? "Total" : "BHL", group: grouped ? "BHL works" : undefined,
+      key: "bhl", show: full || isNewAssessments, heading: grouped ? "Total" : "BHL", group: grouped ? "BHL works" : undefined,
       title: `${literatureColumnNote("bhl", DATA_VERSIONS.bhl)} Sort`, rem: grouped ? 3.5 : 4, align: "right", sort: "bhlWorks",
       cell: (s) => <LiteratureCount n={s.bhl_works} title={LITERATURE_LINK_NOTE.bhl} href={literatureSearchUrl("bhl", s.scientific_name)} />,
     },
@@ -217,9 +243,13 @@ export function useSpeciesColumns(): { columns: SpeciesColumn[]; wide: boolean; 
       cell: (s) => <LiteratureCount n={s.bhl_works_since_assessment} title="" href={null} />,
     },
   ];
-  const phone = usePhone() && !wide;
-  const scroll = phone && isNewAssessments;
-  const shown = defs.filter((d) => d.show).map((d) => (phone && !scroll && PHONE_REM[d.key] ? { ...d, rem: PHONE_REM[d.key] } : d));
+  const visible = defs.filter((d) => d.show);
+  const shown = phone && !isNewAssessments
+    ? PHONE_COLUMNS.flatMap((p) => {
+        const d = visible.find((v) => v.key === p.key);
+        return d ? [{ ...d, ...p, group: undefined, wrap: false }] : [];
+      })
+    : visible;
   const columns = shown.map(({ show: _show, ...d }, i): SpeciesColumn => {
     const next = shown[i + 1];
     const last = !next;
@@ -231,5 +261,6 @@ export function useSpeciesColumns(): { columns: SpeciesColumn[]; wide: boolean; 
       width: `${d.rem + (gap ? 1 : 0)}rem`,
     };
   });
-  return { columns, wide, grouped, scroll };
+  const nameWidth = !phone ? undefined : isNewAssessments ? SCROLL_NAME_WIDTH : PHONE_NAME_WIDTH;
+  return { columns, wide, grouped, scroll: phone, nameWidth };
 }
