@@ -85,6 +85,10 @@ export function TaxonHeader({ row = false, views = true }: { row?: boolean; /** 
   // The global lists' counts: under a regional scope the lists are others.
   const placeOther = placeHere && !assessmentScope && selectedRow && placeState.answer?.summary
     ? placeCountsOf(placeState.answer.summary, selectedRow.id) : null;
+  /** In a place: its name, and how many species of every group GBIF has records of there. */
+  const herePlace = placeHere ? gbifPlaceLabel(placeHere.place, placeHere.name ?? placeState.answer?.siteName) : null;
+  const hereAnswer = placeHere ? placeState.answer : null;
+  const hereTotal = hereAnswer ? (hereAnswer.minRecords != null ? "more than 10,000" : hereAnswer.records.size.toLocaleString()) : null;
   const toggle = (
     // A raised card on a recessed track: the chosen view is a white card,
     // the other sinks into the grey track. At this size an inverted
@@ -313,7 +317,8 @@ export function TaxonHeader({ row = false, views = true }: { row?: boolean; /** 
           {/* Wraps: a long place ("in Democratic Republic of the Congo")
               goes under the name rather than cutting it to "Fung…". */}
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
-            <span className="font-semibold text-lg text-zinc-900 dark:text-zinc-100 min-w-0 break-words">{selectedRow.name}</span>
+            {/* In a place the page is the place's: it is the title, and the taxon the line under it (R15). */}
+            <span data-header-title className="font-semibold text-lg text-zinc-900 dark:text-zinc-100 min-w-0 break-words">{herePlace ?? selectedRow.name}</span>
             {remit && (
               <button type="button" aria-expanded={remitOpen} onClick={() => setRemitOpen((o) => !o)}
                 title={`${remitOpen ? "Hide" : "See"} what the group covers, and the species it holds by ${remit.rank}`}
@@ -339,15 +344,6 @@ export function TaxonHeader({ row = false, views = true }: { row?: boolean; /** 
                 {REALMS.filter((r) => placeRealms.has(r)).join(" & ")} species
               </span>
             )}
-            {placeHere && (() => {
-              const name = gbifPlaceLabel(placeHere.place, placeHere.name ?? placeState.answer?.siteName);
-              const label = `With GBIF records in: ${name}`;
-              return (
-                <span title={`${label}. The species listed and counted are those with at least one GBIF record there`} className="max-w-full truncate px-2 py-0.5 text-xs font-medium rounded-full bg-sky-100 text-sky-700 dark:bg-sky-900/30 dark:text-sky-300">
-                  {label}
-                </span>
-              );
-            })()}
             {placeCountries && (() => {
               const label = `in ${placeLabel([...placeCountries], (code) => placeName(code, ALPHA2_TO_NAME))}`;
               return (
@@ -357,7 +353,13 @@ export function TaxonHeader({ row = false, views = true }: { row?: boolean; /** 
               );
             })()}
           </div>
-          {rankLine && <div className="text-sm text-zinc-500 dark:text-zinc-400 truncate">{rankLine}</div>}
+          {herePlace ? (
+            <div data-header-place-line className="text-sm text-zinc-500 dark:text-zinc-400"
+              title="The species listed and counted are those with at least one GBIF record in this place">
+              <span className="font-medium text-zinc-700 dark:text-zinc-200">{selectedRow.name}</span> with GBIF records here
+              {hereTotal != null && selectedRow.id !== "all" && <> · {hereTotal} species across all taxa</>}
+            </div>
+          ) : rankLine && <div className="text-sm text-zinc-500 dark:text-zinc-400 truncate">{rankLine}</div>}
           {/* A Specialist Group's own page at IUCN (the groups table's rows used to carry it as an ⓘ). */}
           {sourceUrl && (
             <a href={sourceUrl} target="_blank" rel="noopener noreferrer"

@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { PLACE_SEARCH_EVENT, takePlaceSearch } from "@/lib/place-search-handoff";
+import { useRef, useState } from "react";
 import { PlaceSearchSections } from "@/components/mapping/PlaceSearchSections";
 import { chartControlClass } from "@/components/redlist/chart-controls";
 import { useSearchResults } from "@/hooks/mapping/useSearchResults";
@@ -21,7 +20,6 @@ const TYPING_PAUSE_MS = 400;
  */
 export function PlaceFinder({
   busy = false,
-  handoff = false,
   bias,
   onSearch,
   onCoordinates,
@@ -31,8 +29,6 @@ export function PlaceFinder({
 }: {
   /** A pick is on its way: the results wait. */
   busy?: boolean;
-  /** Takes a place searched for in the dashboard's search bar (R20). */
-  handoff?: boolean;
   /** Where a map is looking, to rank places near it first. */
   bias?: () => { lat: number; lng: number; zoom: number } | undefined;
   /** The box was searched or emptied: whatever was on its way is dropped. */
@@ -43,20 +39,9 @@ export function PlaceFinder({
   onPickPlace: (place: Place) => void;
   onPreviewPlace?: (place: Place | null) => void;
 }) {
-  const [handed] = useState(() => (handoff ? takePlaceSearch() : null));
-  const [draft, setDraft] = useState(handed ?? "");
-  /** Bumped by Search: the same words are asked again, as after a failure. */
+  const [draft, setDraft] = useState("");
+  /** Bumped by Enter with no results: the same words are asked again, as after a failure. */
   const [nonce, setNonce] = useState(0);
-  // The search bar used again while this is open.
-  useEffect(() => {
-    if (!handoff) return;
-    const take = () => {
-      const q = takePlaceSearch();
-      if (q) setDraft(q);
-    };
-    window.addEventListener(PLACE_SEARCH_EVENT, take);
-    return () => window.removeEventListener(PLACE_SEARCH_EVENT, take);
-  }, [handoff]);
 
   // Searched as it is typed, after a pause; a pair of coordinates is not a name.
   const typed = draft.trim();

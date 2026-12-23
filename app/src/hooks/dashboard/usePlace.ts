@@ -44,8 +44,8 @@ const NO_SPECIES = () => false;
 class FinalError extends Error {}
 
 /**
- * The last few places answered: one previewed on the map and then opened, or
- * come back to, is not asked for twice.
+ * The last few places answered: one come back to (from the map, from a
+ * species, by Back) is not asked for twice.
  */
 const answered = new Map<string, PlaceAnswer>();
 const ANSWERS_KEPT = 6;
@@ -173,26 +173,3 @@ export function usePlace(filter: PlaceFilter | null) {
   }), [filter, place, current, answer, retry]);
   return { placeState: state, matchesPlace };
 }
-
-/**
- * A place not opened yet, counted for the map's panel (R21): asked once the
- * pick has rested, so dragging a circle or clicking about asks once.
- */
-export function usePlacePreview(place: DashboardPlace | null): { answer: PlaceAnswer | null; loading: boolean } {
-  const key = place ? formatPlace(place) : "";
-  const [result, setResult] = useState<{ key: string; answer: PlaceAnswer | null } | null>(null);
-  useEffect(() => {
-    if (!place || !key) return;
-    const controller = new AbortController();
-    const timer = setTimeout(() => {
-      askPlace(place, controller.signal)
-        .then((answer) => setResult({ key, answer }))
-        // A preview that fails says nothing: opening the place says why.
-        .catch(() => { if (!controller.signal.aborted) setResult({ key, answer: null }); });
-    }, PREVIEW_REST_MS);
-    return () => { clearTimeout(timer); controller.abort(); };
-  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps -- key is the place, as its address
-  const current = result?.key === key ? result : null;
-  return { answer: current?.answer ?? null, loading: !!place && current == null };
-}
-const PREVIEW_REST_MS = 1500;

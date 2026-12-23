@@ -181,7 +181,7 @@ export function captureSearchResultSelected(params: {
    * credit line); "text" searches assessment text. The last two are recorded
    * without the query or the name.
    */
-  resultType: "species" | "taxon" | "specialist_group" | "person" | "text" | "place";
+  resultType: "species" | "taxon" | "specialist_group" | "person" | "text";
   resultCategory: string | null;
   rank: number;
 }): void {
@@ -190,7 +190,7 @@ export function captureSearchResultSelected(params: {
   // recorded: only that the suggestion was used (as the credit and text filters
   // themselves are counted). Kept out of $current_url too, where the SDK's own
   // guess is the page before the search, with no name in it.
-  const withheld = params.resultType === "person" || params.resultType === "text" || params.resultType === "place";
+  const withheld = params.resultType === "person" || params.resultType === "text";
   const currentUrl = withheld ? undefined : searchCurrentUrl(params.query);
   posthog.capture("search_result_selected", {
     ...(currentUrl ? { $current_url: currentUrl } : {}),

@@ -80,7 +80,7 @@ Setting a place replaces the one before.
 `GET /api/nearby-species` with the place (`lat`, `lng` and `radiusKm`, or
 `geometry` and the point) and `keys=1`. The answer is of every species, of
 any category and awaiting assessment: it takes no `scope` or `limit`. The
-reader's request ending (a preview moved on from, a page left) ends the
+reader's request ending (a page left, a place changed) ends the
 asking.
 
 With `keys=1` the route answers:
@@ -344,7 +344,11 @@ In a place the reader is in:
 - The breadcrumb reads "Place / <name> × / <taxon>", with All species as a
   taxon like any other. "Place" and the name open the Place view on the place;
   × leaves it: the same taxon, everywhere.
-- The header names it beside the taxon: "With GBIF records in: <name>".
+- The header's title is the place ("Kruger National Park", "Within 10 km
+  of Stellenbosch"), and the taxon is the line under it: "Mammals with GBIF
+  records here · 7,742 species across all taxa" (the total left off for All
+  species, whose own counts are beside it; "more than 10,000" at GBIF's
+  stop). The taxon's photo stays.
 - The header's view cards count the place: the view shown has the number of
   the taxon's species with GBIF records there, the other view has its number
   from the place's summary where the taxon is whole groups (R21), and none
@@ -453,15 +457,10 @@ searched for under two characters (three for protected areas).
 
 The species map's own search and the checklist's are places only.
 
-### R20. A place from the search bar
+### R20. (Withdrawn) A place from the search bar
 
-With three or more characters typed, the dashboard's search bar ends its
-suggestions with one row under "Protected areas and places": "Species
-recorded in “<typed>”". Pressing it opens the Place view with that searched
-in the panel (R19), from where a protected area or place is picked. The bar
-itself asks no place service as the reader types: what is typed there is
-mostly not a place. The typed words go to the panel outside the address, and
-the analytics event withholds them, as for the assessment-text row.
+The dashboard's search bar has no row for places: a place is looked for in
+Group by Place and in the Place card, as a country is in Group by Country.
 
 ### R21. The place by the lists
 
@@ -488,15 +487,6 @@ cached.
   order, a family, a Specialist Group) has the other's count once it is
   shown, as before. Not under a regional scope, whose lists are others, nor
   on a phone, whose view tabs carry no counts in a place.
-- **The map panel** counts a pick before it is opened, above its button
-  (after any protected areas at the point). A pick with no records says "No
-  GBIF records here. Try a larger distance, or another place." and its
-  button is off. The count reads: "5,366 species: 1,317
-  assessed (113 threatened), 3,839 awaiting a first assessment, 210 not in
-  the lists." It is the place's own answer, asked 1.5 s after the pick
-  rests (so stepping through distances or dragging the circle asks once),
-  and the browser keeps the last six answers: opening a previewed place, or
-  coming back to one, asks nothing. A preview that fails says nothing.
 - **While a place is read** the list says so beside its count: "Reading
   GBIF's records of this place. This can take a few seconds."
 
@@ -504,8 +494,10 @@ cached.
 
 - The species map's own nearby panel (right-click a record) and `/checklist`
   stay as they are.
-- Places looked up as the main search bar is typed in (R20 hands the words
-  to the Place view).
+- Places in the main search bar (R20).
+- A count of a pick's species in the map's panel before it is opened: built
+  and taken out. Without the species themselves it was not worth an ask of
+  GBIF for every pick.
 - A taxa table narrowed to the place.
 - IUCN range maps as a second answer to which species are in a place.
 - A cut-off by date ("since 1950", "since the assessment").
