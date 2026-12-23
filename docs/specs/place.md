@@ -209,26 +209,33 @@ With a place set:
 "Place" is a fifth choice in Group by, after Specialist Group
 (`layout=place`). It is a map in place of the summary table:
 
-- Place search, near me, clicking a point, the radius ring (drag to resize,
-  snapping to the offered radii), the basemaps, and the overlays (protected
-  areas, habitat, forest loss, ecoregions, sampling effort) with their
-  callouts.
-- The search box runs the two searches of R19 as the reader types. Picking a
-  place takes the map there with the circle that fits it. Picking a protected
-  area frames it, draws its boundary and opens the callout at the middle of
-  its box with "Species recorded in <site name>" first among the offers.
-  Choosing another point meanwhile drops a protected area still loading.
-  Enter picks the first protected area, or the first place when there is
-  none.
-- A chosen point offers "Species recorded within N km" and, for each
-  protected area WDPA places it inside, "Species recorded in <site name>"
-  (once a site, however many of its parcels the point is in), whichever
-  overlays are on. Pointing at a site's offer draws its boundary.
-  Pressing one opens All Species under Species Assessed in that place (R15),
+- The choice is made in a panel beside the map (above it on a narrow
+  screen), not in a popup over it. The panel holds the search and, under it,
+  what is picked, with one button that opens it. Nothing is picked at first:
+  the panel says to search or click.
+- The search is the Place card's (R19): one box, searched on Enter or
+  "Search", answered as protected areas and places; a pasted pair of
+  coordinates is a point.
+- A protected area found by name is picked whole: the map frames it and
+  draws its boundary, and the panel names it with "Species with GBIF records
+  inside the boundary" and the button "Open species recorded here".
+- A click on the map, a place found by name, coordinates or "near me" picks
+  a circle around that point, drawn at once. The panel shows the point's
+  name or "Circle around a point", its coordinates and elevation, the
+  offered distances (also set by dragging the ring, which snaps to them) and
+  the button "Open species within N km". Under it, "Protected areas at this
+  point" lists each site WDPA places the point inside (once a site, however
+  many of its parcels the point is in); pointing at one draws its boundary
+  and pressing it picks that site whole in place of the circle.
+- "Clear" in the panel unpicks. A newer pick drops one still loading.
+- The button opens All Species under Species Assessed in that place (R15),
   with no other filter, in one history entry.
+- The basemaps and the overlays (protected areas, habitat, forest loss,
+  ecoregions, sampling effort) are the species map's; with an overlay on, a
+  click also opens its callout at the point.
 - A place opened from the view is kept in the view's own address
   (`layout=place&place=`), so Back returns to the map on that place: framed,
-  with its ring or boundary. The point's callout, the basemap and the
+  with its ring or boundary, picked in the panel. The basemap and the
   overlays start again.
 - Opened with a place already set (the card's "Map"), the map frames it and
   draws its ring or boundary. Entering this way drops the taxon and every

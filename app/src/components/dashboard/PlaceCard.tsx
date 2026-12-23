@@ -8,15 +8,12 @@ import { chartControlClass } from "@/components/redlist/chart-controls";
 import { Spinner } from "@/components/dashboard/parts";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { SKIP_PLACE } from "@/lib/dashboard/values";
-import { PlaceSearchSections } from "@/components/mapping/PlaceSearchSections";
+import { PlaceFinder, RadiusChips } from "@/components/mapping/PlaceFinder";
 import { placeOnMap } from "@/lib/mapping/place-on-map";
-import { useSearchResults } from "@/hooks/mapping/useSearchResults";
 import { PARK_BOUNDARY_OFFSET, areaFilter, placeFilterChecklistHref, placeFilterFromSearch } from "@/lib/checklist/from-place";
-import { searchPlaces } from "@/lib/mapping/geocode";
-import { AREA_SEARCH_MIN, protectedSite, searchProtectedAreas, type ProtectedAreaHit } from "@/lib/mapping/protected-area-search";
-import { parseCoordinatePair } from "@/lib/mapping/georeferences";
+import { protectedSite, type ProtectedAreaHit } from "@/lib/mapping/protected-area-search";
 import { locate, locateFailureMessage, platformOf } from "@/lib/mapping/locate";
-import { NEARBY_CHECKLIST_LIMIT, NEARBY_RADII_KM, NEARBY_RADIUS_DEFAULT } from "@/lib/mapping/nearby-species";
+import { NEARBY_CHECKLIST_LIMIT, NEARBY_RADIUS_DEFAULT } from "@/lib/mapping/nearby-species";
 import { circlePlace, placeLabel, type PlaceFilter } from "@/lib/place";
 
 const PlaceSnippet = dynamic(() => import("./PlaceSnippet"), { ssr: false });
@@ -39,44 +36,20 @@ export function PlaceCard() {
   const filter = filters.place;
   const { answer, loading, error, retry } = placeState;
 
-  const [draft, setDraft] = useState("");
-  /** What Search was last pressed on; `n` asks the same words again. */
-  const [asked, setAsked] = useState<{ q: string; n: number } | null>(null);
-  // The two searches (R19), each its own request.
-  const at = { debounceMs: 0, nonce: asked?.n ?? 0 };
-  const places = useSearchResults(asked?.q ?? "", (q, signal) => searchPlaces(q, { signal }), at);
-  const areas = useSearchResults(asked?.q ?? "", searchProtectedAreas, { ...at, minLength: AREA_SEARCH_MIN });
   /** What the card is waiting on, or why the last ask came to nothing. */
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   /** The ask on its way: a newer one, or a place set meanwhile, drops it. */
   const pending = useRef(0);
-  /** Counts the presses of Search. */
-  const asks = useRef(0);
-
   const setPlace = (next: PlaceFilter | null) => {
     pending.current += 1;
     setBusy(false);
     setNote(null);
-    setAsked(null);
-    setDraft("");
     setFilter("place", next);
   };
 
-  const search = () => {
-    const q = draft.trim();
-    if (q.length < 2) return;
-    // A pasted pair of coordinates is a place already.
-    const pair = parseCoordinatePair(q);
-    if (pair) return setPlace({ place: circlePlace(pair.lat, pair.lon, NEARBY_RADIUS_DEFAULT), name: null });
-    // A search drops a pick still on its way.
-    pending.current += 1;
-    setBusy(false);
-    setNote(null);
-    // Each press is its own ask, so one that failed is asked again, not shown again.
-    asks.current += 1;
-    setAsked({ q, n: asks.current });
-  };
+  /** A search drops a pick still on its way. */
+  const dropPending = () => { pending.current += 1; setBusy(false); setNote(null); };
 
   /** A protected area: its boundary is read once here, for the point its address keeps (R3). */
   const pickArea = async (hit: ProtectedAreaHit) => {
@@ -96,7 +69,6 @@ export function PlaceCard() {
   const nearMe = async () => {
     const mine = ++pending.current;
     setBusy(true);
-    setAsked(null);
     setNote("Finding you…");
     const fix = await locate();
     if (pending.current !== mine) return;
@@ -152,44 +124,13 @@ export function PlaceCard() {
     return (
       <div data-place-card className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3 flex flex-col gap-2">
         <div className="flex items-center justify-between gap-2">{title}</div>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            void search();
-          }}
-          className="flex items-center gap-1.5"
-        >
-          <input
-            type="search"
-            value={draft}
-            onChange={(e) => {
-              setDraft(e.target.value);
-              if (!e.target.value) { pending.current += 1; setBusy(false); setAsked(null); setNote(null); }
-            }}
-            placeholder="A protected area or place"
-            aria-label="Search for a place or protected area"
-            className="min-w-0 flex-1 px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-zinc-400 dark:focus:ring-zinc-500 text-sm"
-          />
-          <button
-            type="submit"
-            disabled={draft.trim().length < 2}
-            className="px-2.5 py-1.5 rounded-lg text-sm font-medium bg-zinc-800 text-white hover:bg-zinc-900 dark:bg-zinc-200 dark:text-zinc-900 dark:hover:bg-white disabled:opacity-40 disabled:cursor-default transition-colors"
-          >
-            Search
-          </button>
-        </form>
-
-        {asked && (
-          <div className="rounded-lg border border-zinc-200 dark:border-zinc-700 text-xs overflow-hidden empty:hidden">
-            <PlaceSearchSections
-              areas={areas}
-              places={places}
-              disabled={busy}
-              onPickArea={(hit) => void pickArea(hit)}
-              onPickPlace={(place) => setPlace(placeFilterFromSearch(place, NEARBY_RADIUS_DEFAULT))}
-            />
-          </div>
-        )}
+        <PlaceFinder
+          busy={busy}
+          onSearch={dropPending}
+          onCoordinates={(lat, lng) => setPlace({ place: circlePlace(lat, lng, NEARBY_RADIUS_DEFAULT), name: null })}
+          onPickArea={(hit) => void pickArea(hit)}
+          onPickPlace={(place) => setPlace(placeFilterFromSearch(place, NEARBY_RADIUS_DEFAULT))}
+        />
 
         <div className="flex flex-wrap items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400">
           <button type="button" disabled={busy} onClick={() => void nearMe()} className={chartControlClass(false, "")}>
@@ -231,19 +172,7 @@ export function PlaceCard() {
       )}
 
       {place.kind === "circle" && (
-        <div role="group" aria-label="Distance from the point" className="flex flex-wrap items-center gap-1">
-          {NEARBY_RADII_KM.map((km) => (
-            <button
-              key={km}
-              type="button"
-              aria-pressed={km === place.radiusKm}
-              onClick={() => { if (km !== place.radiusKm) setFilter("place", { place: circlePlace(place.lat, place.lng, km), name }); }}
-              className={chartControlClass(km === place.radiusKm, "bg-sky-600 text-white border-sky-600")}
-            >
-              {km} km
-            </button>
-          ))}
-        </div>
+        <RadiusChips value={place.radiusKm} onChange={(km) => setFilter("place", { place: circlePlace(place.lat, place.lng, km), name })} />
       )}
 
       {error ? (
