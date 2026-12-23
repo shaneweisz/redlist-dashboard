@@ -76,17 +76,24 @@ export async function wholeSpeciesList(
     const json = (await get(nearbyFacetUrl({ ...where, categories: null, facet: field, filter, facetOffset, facetLimit }), out.signal)) as FacetResponse;
     return { counts: json?.facets?.[0]?.counts ?? [], total: json?.count ?? Infinity };
   };
-  const add = (rows: Row[]) => {
-    for (const row of rows) counts.set(String(row.name), row.count);
+  /** How many answers have named each species: a part's own, then its parts'. */
+  const named = new Map<string, number>();
+  const add = (rows: Row[], mine?: Set<string>) => {
+    for (const row of rows) {
+      const key = String(row.name);
+      counts.set(key, row.count);
+      named.set(key, (named.get(key) ?? 0) + 1);
+      mine?.add(key);
+    }
   };
   /** The pages at these offsets; the fewest records on them, and whether the last came back full. */
-  const pages = async (filter: Record<string, string>, offsets: number[]) => {
+  const pages = async (filter: Record<string, string>, offsets: number[], mine?: Set<string>) => {
     const got = await Promise.allSettled(offsets.map((offset) => facet(filter, "speciesKey", offset, GBIF_FACET_PAGE)));
     let least = Infinity;
     let full = false;
     got.forEach((page, i) => {
       if (page.status === "rejected") { failed = true; return; }
-      add(page.value.counts);
+      add(page.value.counts, mine);
       for (const row of page.value.counts) least = Math.min(least, row.count);
       if (i === got.length - 1) full = page.value.counts.length >= GBIF_FACET_PAGE;
     });
@@ -98,14 +105,16 @@ export async function wholeSpeciesList(
     return offsets;
   };
   /** A part's most recorded 10,000, all GBIF pages of it; the fewest records among them. */
-  const top = async (filter: Record<string, string>) => {
-    const { least } = await pages(filter, offsetsFrom(1, GBIF_FACET_MAX_OFFSET / GBIF_FACET_PAGE));
+  const top = async (filter: Record<string, string>, mine?: Set<string>) => {
+    const { least } = await pages(filter, offsetsFrom(1, GBIF_FACET_MAX_OFFSET / GBIF_FACET_PAGE), mine);
     return least;
   };
 
   const part = async (filter: Record<string, string>, depth: number): Promise<void> => {
+    /** The species this part's own pages named. */
+    const mine = new Set<string>();
     const first = (await facet(filter, "speciesKey", 0, GBIF_FACET_PAGE)).counts;
-    add(first);
+    add(first, mine);
     if (first.length < GBIF_FACET_PAGE) return;
     // A full page: is there more than the paging reaches?
     const beyond = (await facet(filter, "speciesKey", GBIF_FACET_MAX_OFFSET, 1)).counts;
@@ -123,12 +132,18 @@ export async function wholeSpeciesList(
       lacking(await top(filter));
       return;
     }
-    // Records the next rank down does not place are in none of its parts:
-    // the part's own most recorded 10,000 hold those of them that are there,
-    // and one with fewer records than the last of those may be missing.
-    if (children.reduce((sum, child) => sum + child.count, 0) < below!.total) lacking(await top(filter));
+    // Records the next rank down does not place are in none of its parts.
+    // Most are records of no species at all; where they are a species', the
+    // part's own most recorded 10,000 hold it if it is recorded enough.
+    const unplaced = children.reduce((sum, child) => sum + child.count, 0) < below!.total;
+    const least = unplaced ? await top(filter, mine) : Infinity;
+    const own = unplaced ? new Map([...mine].map((key) => [key, named.get(key)!])) : null;
     const done = await Promise.allSettled(children.map((child) => part({ ...filter, [rank]: String(child.name) }, depth + 1)));
-    if (done.some((d) => d.status === "rejected")) failed = true;
+    if (done.some((d) => d.status === "rejected")) { failed = true; return; }
+    // A species of the part's own list that none of its parts named is one
+    // the rank does not place: there are such species here, and one with
+    // fewer records than the last of the 10,000 may be missing.
+    if (own && [...own].some(([key, times]) => named.get(key) === times)) lacking(least);
   };
 
   try {

@@ -86,12 +86,36 @@ describe("wholeSpeciesList", () => {
     expect(list.minRecords).toBe(2_001);
   });
 
-  it("says so when a species the next rank down does not place may be missing", async () => {
-    const species = [...many("x", 6_000, { kingdom: "N", phylum: "RT" }), ...many("y", 5_000, { kingdom: "N", phylum: "CH" }), { key: "thin", n: 1, kingdom: "N" }];
+  it("says so when the next rank down leaves species unplaced: a thinner one may be missing", async () => {
+    const species = [
+      ...many("x", 6_000, { kingdom: "N", phylum: "RT" }), ...many("y", 5_000, { kingdom: "N", phylum: "CH" }),
+      { key: "loose", n: 99_999, kingdom: "N" }, { key: "thin", n: 1, kingdom: "N" },
+    ];
     const { ask } = gbif(species);
     const list = await wholeSpeciesList(where, ask);
+    expect(list.counts.has("loose")).toBe(true);
     expect(list.counts.has("thin")).toBe(false);
     expect(list.minRecords).not.toBeNull();
+  });
+
+  it("does not take another part's species for unplaced ones", async () => {
+    const species = [
+      ...many("x", 6_000, { kingdom: "N", phylum: "RT" }), ...many("y", 5_000, { kingdom: "N", phylum: "CH" }), { key: "", n: 500, kingdom: "N" },
+      ...many("p", 3_000, { kingdom: "P", phylum: "T" }), { key: "", n: 7 },
+    ];
+    const { ask } = gbif(species);
+    const list = await wholeSpeciesList(where, ask);
+    expect(list.counts.size).toBe(14_000);
+    expect(list.minRecords).toBeNull();
+  });
+
+  it("does not say so for records of no species that the next rank down does not place", async () => {
+    const species = [...many("x", 6_000, { kingdom: "N", phylum: "RT" }), ...many("y", 5_000, { kingdom: "N", phylum: "CH" }), { key: "", n: 500, kingdom: "N" }];
+    const { ask } = gbif(species);
+    const list = await wholeSpeciesList(where, ask);
+    expect(list.counts.size).toBe(11_000);
+    expect(list.minRecords).toBeNull();
+    expect(list.failed).toBe(false);
   });
 
   it("asks nothing more once its time is up, and gives what it holds as incomplete", async () => {
