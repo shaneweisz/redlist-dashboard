@@ -15,6 +15,9 @@
  * dashboard's list does that, with every other filter beside it.
  */
 
+import { usePlacePreview } from "@/hooks/dashboard/usePlace";
+import { placeBreakdown } from "@/lib/place-summary";
+import { Spinner } from "@/components/dashboard/parts";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import type { MapRef, MapLayerMouseEvent } from "react-map-gl/maplibre";
@@ -42,7 +45,7 @@ import {
   type NearbyRadiusKm,
 } from "@/lib/mapping/nearby-species";
 import { boundsOf, circleBounds } from "@/lib/mapping/place-on-map";
-import { circlePlace, placeKm, PLACE_NAME_MAX, type PlaceFilter } from "@/lib/place";
+import { circlePlace, placeKm, PLACE_NAME_MAX, type DashboardPlace, type PlaceFilter } from "@/lib/place";
 
 const MapOverlayLayers = dynamic(() => import("./overlays/MapOverlayLayers"), { ssr: false });
 const MapOverlayCallout = dynamic(() => import("./overlays/MapOverlayCallout"), { ssr: false });
@@ -71,6 +74,21 @@ const PRIMARY = "w-full rounded-lg bg-sky-600 px-3 py-2 text-sm font-medium text
 const PANEL_ROW = "block w-full rounded-lg border border-zinc-200 dark:border-zinc-700 px-2.5 py-1.5 text-left text-xs hover:bg-zinc-50 dark:hover:bg-zinc-800";
 const LANDING_BUTTON = "rounded-lg border border-zinc-300 bg-white px-3 py-1.5 font-medium text-zinc-800 hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-600 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800";
 const PANEL_HEADING = "text-[10px] font-medium uppercase tracking-wide text-zinc-500 dark:text-zinc-400";
+
+/** What opening the pick would give, counted while it is looked at (R21). */
+function PlacePreview({ place }: { place: DashboardPlace }) {
+  const { answer, loading } = usePlacePreview(place);
+  if (loading) {
+    return <p data-place-preview className="flex items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400"><Spinner className="h-3 w-3" /> Counting the species recorded here…</p>;
+  }
+  if (!answer) return null;
+  return (
+    <p data-place-preview className="text-xs text-zinc-600 dark:text-zinc-300">
+      <span className="font-semibold text-zinc-900 dark:text-zinc-100">{answer.minRecords != null ? "At least " : ""}{answer.records.size.toLocaleString()} species</span>
+      {answer.summary ? <>: {placeBreakdown(answer.summary, answer.records.size)}.</> : " recorded here."}
+    </p>
+  );
+}
 
 export default function PlaceMapView({
   place,
@@ -107,6 +125,8 @@ export default function PlaceMapView({
    * common way in. The map is there once a place is picked or it is asked for.
    */
   const [mapOpen, setMapOpen] = useState(() => !!place);
+  const mapOpenRef = useRef(mapOpen);
+  useEffect(() => { mapOpenRef.current = mapOpen; }, [mapOpen]);
   /** Touch screens are tapped, not clicked, and the help line should say so. */
   const [coarse] = useState(() => window.matchMedia("(pointer: coarse)").matches);
 
@@ -273,6 +293,8 @@ export default function PlaceMapView({
           ? `The boundary of ${hit.name} could not be loaded from WDPA. Try again in a moment.`
           : `${hit.name} has no boundary that can be searched.`);
       }
+      // Found by name with no map open: the name was the choice, and its species open.
+      if (!mapOpenRef.current) return onOpen(filter);
       fit(bounds);
       ++elevationQueryId.current;
       setClicked(null);
@@ -282,7 +304,7 @@ export default function PlaceMapView({
       setMapOpen(true);
       setPicked({ name: site.name, designation: site.designation ?? null, geometry: site.geometry, filter });
     },
-    [fit, overlays]
+    [fit, overlays, onOpen]
   );
 
   const onMapClick = useCallback(
@@ -363,6 +385,7 @@ export default function PlaceMapView({
             <button type="button" onClick={clearPick} className={chartControlClass(false, "")}>Clear</button>
           </div>
           <p className="text-xs text-zinc-500 dark:text-zinc-400">Species with GBIF records inside the boundary.</p>
+          <PlacePreview place={picked.filter.place} />
           <button type="button" data-open-place="park" onClick={() => onOpen(picked.filter)} className={PRIMARY}>
             Open species recorded here
           </button>
@@ -403,6 +426,7 @@ export default function PlaceMapView({
           {/* A new distance is framed: the circle stays whole and in view. */}
           <RadiusChips value={radiusKm} onChange={(km) => { setRadiusKm(km); fit(circleBounds(clicked.lat, clicked.lng, km), 400); }} />
           {!coarse && <p className="text-xs text-zinc-500 dark:text-zinc-400">Or drag the circle&rsquo;s edge on the map. Click elsewhere to move the point.</p>}
+          <PlacePreview place={circlePlace(clicked.lat, clicked.lng, radiusKm)} />
           <button type="button" data-open-place="circle"
             onClick={() => onOpen({ place: circlePlace(clicked.lat, clicked.lng, radiusKm), name: circleName })} className={PRIMARY}>
             Open species within {radiusKm} km

@@ -8,6 +8,9 @@ vi.mock("@/lib/data/species-duckdb", () => ({
   getUnassessedByGbifKeys: async (keys: string[]) =>
     keys.map((k) => ({ gbif_species_key: k, scientific_name: `Sp ${k}`, common_name: null, taxon_group: "Aves", class_name: null })),
 }));
+vi.mock("@/lib/data/place-summary", () => ({
+  placeSummary: async (keys: string[]) => ({ groups: { mammals: [keys.length, 0, 0] }, listed: keys.length }),
+}));
 vi.mock("@/lib/data/occurrence-taxa", () => ({
   ownersOfSpeciesKeys: async () => new Map(),
   creditToOwners: (byKey: Map<string, number>) => byKey,
@@ -111,6 +114,7 @@ describe("/api/nearby-species checklist paging", () => {
       truncated: false,
       minRecords: null,
       keys: [["K0", 10_000], ["K1", 9999], ["K2", 9998]],
+      summary: { groups: { mammals: [3, 0, 0] }, listed: 3 },
     });
     expect(res.headers.get("Cache-Control")).not.toBeNull();
   });

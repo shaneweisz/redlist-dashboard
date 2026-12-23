@@ -107,6 +107,11 @@ export function SpeciesPaneHeader() {
           ? <><Spinner className="h-3.5 w-3.5 self-center" /><span className="text-sm font-semibold">Species</span></>
           : <><span className="text-base font-bold tabular-nums">{totalFiltered.toLocaleString()}</span><span className="text-sm font-semibold">species</span></>}
       </h2>
+      {placeState.loading && (
+        <span data-place-reading className="text-xs text-zinc-500 dark:text-zinc-400">
+          Reading GBIF&rsquo;s records of this place. A large one can take half a minute.
+        </span>
+      )}
       {leftOut != null && !answerPending && (
         <span data-place-cap className="text-xs text-zinc-500 dark:text-zinc-400" title="GBIF gives the list of a place this large in parts, and some species fall outside them. A smaller place lists them all.">
           A few species with fewer than {leftOut.toLocaleString()} GBIF records here may be missing

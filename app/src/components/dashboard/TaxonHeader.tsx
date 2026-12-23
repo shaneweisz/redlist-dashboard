@@ -1,5 +1,6 @@
 "use client";
 
+import { placeCountsOf } from "@/lib/place-summary";
 import React from "react";
 import { parseDynamicNodeId } from "@/lib/dynamic-taxon";
 import TaxaIcon from "@/components/TaxaIcon";
@@ -81,6 +82,9 @@ export function TaxonHeader({ row = false, views = true }: { row?: boolean; /** 
   const canExplain = described != null;
   // The breakdown is of the group's global counts, as the sum is.
   const remit = canExplain && isSpecialistGroup(selectedRow!.id) ? selectedRow!.breakdown : undefined;
+  // The global lists' counts: under a regional scope the lists are others.
+  const placeOther = placeHere && !assessmentScope && selectedRow && placeState.answer?.summary
+    ? placeCountsOf(placeState.answer.summary, selectedRow.id) : null;
   const toggle = (
     // A raised card on a recessed track: the chosen view is a white card,
     // the other sinks into the grey track. At this size an inverted
@@ -89,9 +93,10 @@ export function TaxonHeader({ row = false, views = true }: { row?: boolean; /** 
     <div role="tablist" aria-label="View" className={`flex gap-1 p-1 rounded-xl bg-zinc-100 dark:bg-zinc-800/70 text-sm ${inCard ? (row ? "w-full @[40rem]:w-[26rem] @[52rem]:w-[33rem] shrink-0" : "w-full") : ""}`}>
       {(placeHere ? [
         // In a place the counts are the place's: the view shown is counted
-        // from its list, and the other has none until it is the one shown.
-        ["reassessments", "Species Assessed", viewMode === "reassessments" ? taxaMatches?.here ?? undefined : undefined],
-        ["new-assessments", "Awaiting 1st Assessment", viewMode === "new-assessments" ? taxaMatches?.here ?? undefined : undefined],
+        // from its list, and the other from the place's summary (R21) where
+        // the taxon is whole groups; elsewhere it has none until it is shown.
+        ["reassessments", "Species Assessed", viewMode === "reassessments" ? taxaMatches?.here ?? undefined : placeOther?.assessed],
+        ["new-assessments", "Awaiting 1st Assessment", viewMode === "new-assessments" ? taxaMatches?.here ?? undefined : placeOther?.awaiting],
       ] as const : [
         ["reassessments", "Species Assessed", selectedRow?.assessed],
         ["new-assessments", "Awaiting 1st Assessment", selectedRow?.notEvaluated],

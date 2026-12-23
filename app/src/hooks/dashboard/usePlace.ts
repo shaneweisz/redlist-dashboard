@@ -5,6 +5,7 @@ import type { RedListSpecies } from "@/hooks/useRedListSpeciesQuery";
 import { siteReady } from "@/lib/checklist/from-place";
 import { NEARBY_CHECKLIST_LIMIT, type NearbyKeysResult } from "@/lib/mapping/nearby-species";
 import { formatPlace, type DashboardPlace, type PlaceFilter } from "@/lib/place";
+import type { PlaceSummary } from "@/lib/place-summary";
 
 /** What a place holds: every species GBIF has records of there (docs/specs/place.md, R5). */
 export interface PlaceAnswer {
@@ -16,6 +17,8 @@ export interface PlaceAnswer {
   truncated: boolean;
   /** When GBIF's limit on species was reached: the fewest records a listed species has here. */
   minRecords: number | null;
+  /** The place's species by the dashboard's lists (R21); null if that could not be counted. */
+  summary: PlaceSummary | null;
   /** A protected area searched on a boundary cut down to what GBIF accepts. */
   simplified: boolean;
   /** A protected area's own name, as WDPA has it. */
@@ -42,7 +45,27 @@ const NO_SPECIES = () => false;
 /** A failure a second ask would only repeat. */
 class FinalError extends Error {}
 
-/** The species recorded in a place, asked of /api/nearby-species once. */
+/**
+ * The last few places answered: one previewed on the map and then opened, or
+ * come back to, is not asked for twice.
+ */
+const answered = new Map<string, PlaceAnswer>();
+const ANSWERS_KEPT = 6;
+
+/** The species recorded in a place: from those just answered, or asked of /api/nearby-species. */
+export async function askPlace(place: DashboardPlace, signal: AbortSignal): Promise<PlaceAnswer> {
+  const key = formatPlace(place);
+  const held = answered.get(key);
+  if (held) return held;
+  const answer = await fetchPlace(place, signal);
+  // An answer with a part missing is asked for again.
+  if (!answer.truncated || answer.minRecords != null) {
+    answered.set(key, answer);
+    if (answered.size > ANSWERS_KEPT) answered.delete(answered.keys().next().value!);
+  }
+  return answer;
+}
+
 async function fetchPlace(place: DashboardPlace, signal: AbortSignal): Promise<PlaceAnswer> {
   const params = new URLSearchParams({ lat: String(place.lat), lng: String(place.lng) });
   let simplified = false;
@@ -84,6 +107,7 @@ async function fetchPlace(place: DashboardPlace, signal: AbortSignal): Promise<P
     totalRecords: result.totalRecords,
     truncated: result.truncated,
     minRecords: result.minRecords ?? null,
+    summary: result.summary ?? null,
     simplified,
     siteName,
     wkt,
@@ -109,11 +133,11 @@ export function usePlace(filter: PlaceFilter | null) {
   useEffect(() => {
     if (!place || !key) return;
     const controller = new AbortController();
-    fetchPlace(place, controller.signal)
+    askPlace(place, controller.signal)
       // Asked once more before saying so, where that could help: a dropped connection, or WDPA's.
       .catch((e: unknown) => {
         if (controller.signal.aborted || e instanceof FinalError) throw e;
-        return fetchPlace(place, controller.signal);
+        return askPlace(place, controller.signal);
       })
       .then((answer) => setResult({ key, answer }))
       .catch((e: unknown) => {
@@ -154,3 +178,26 @@ export function usePlace(filter: PlaceFilter | null) {
   }), [filter, place, current, answer, retry]);
   return { placeState: state, matchesPlace };
 }
+
+/**
+ * A place not opened yet, counted for the map's panel (R21): asked once the
+ * pick has rested, so dragging a circle or clicking about asks once.
+ */
+export function usePlacePreview(place: DashboardPlace | null): { answer: PlaceAnswer | null; loading: boolean } {
+  const key = place ? formatPlace(place) : "";
+  const [result, setResult] = useState<{ key: string; answer: PlaceAnswer | null } | null>(null);
+  useEffect(() => {
+    if (!place || !key) return;
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      askPlace(place, controller.signal)
+        .then((answer) => setResult({ key, answer }))
+        // A preview that fails says nothing: opening the place says why.
+        .catch(() => { if (!controller.signal.aborted) setResult({ key, answer: null }); });
+    }, PREVIEW_REST_MS);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps -- key is the place, as its address
+  const current = result?.key === key ? result : null;
+  return { answer: current?.answer ?? null, loading: !!place && current == null };
+}
+const PREVIEW_REST_MS = 600;

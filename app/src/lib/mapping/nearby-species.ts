@@ -30,6 +30,7 @@
  * trade and NEARBY_STALENESS_NOTE says so in the UI.
  */
 
+import type { PlaceSummary } from "@/lib/place-summary";
 import { COL_XR_CHECKLIST_KEY } from "@/lib/gbif";
 
 /**
@@ -536,6 +537,8 @@ export interface NearbyKeysResult {
   minRecords: number | null;
   /** Each species' key (a dashboard row's gbif_species_key) and its records here, most recorded first. */
   keys: [string, number][];
+  /** What those species are by the dashboard's lists; null if that could not be counted. */
+  summary: PlaceSummary | null;
 }
 
 /**

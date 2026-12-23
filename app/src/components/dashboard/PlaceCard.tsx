@@ -15,6 +15,7 @@ import { protectedSite, type ProtectedAreaHit } from "@/lib/mapping/protected-ar
 import { locate, locateFailureMessage, platformOf } from "@/lib/mapping/locate";
 import { NEARBY_RADIUS_DEFAULT } from "@/lib/mapping/nearby-species";
 import { circlePlace, placeLabel, type PlaceFilter } from "@/lib/place";
+import { placeBreakdown } from "@/lib/place-summary";
 
 const PlaceSnippet = dynamic(() => import("./PlaceSnippet"), { ssr: false });
 
@@ -31,7 +32,7 @@ const LINK = "underline decoration-dotted hover:text-zinc-700 dark:hover:text-zi
  */
 export function PlaceCard() {
   const {
-    chartsLoading, filters, goToPlaceView, isNewAssessments, matchesFilters, placeState, setFilter, taxaFilteredSpecies,
+    assessmentScope, chartsLoading, filters, goToPlaceView, isNewAssessments, matchesFilters, placeState, setFilter, taxaFilteredSpecies,
   } = useDashboard();
   const filter = filters.place;
   const { answer, loading, error, retry } = placeState;
@@ -79,22 +80,17 @@ export function PlaceCard() {
     setPlace({ place: circlePlace(fix.lat, fix.lng, NEARBY_RADIUS_DEFAULT), name: null });
   };
 
-  /** The species every other filter selects, and how many of them are recorded in the place. */
-  const counts = useMemo(() => {
-    // Not counted against a list that hasn't arrived: that reads "0 of 0".
-    if (!answer || chartsLoading) return null;
-    let within = 0;
-    let matched = 0;
-    // Species GBIF's records are not linked to: no place can match them.
-    let unlinked = 0;
+  /** Species the other filters select that GBIF's records are not linked to: no place can match them. */
+  const unlinked = useMemo(() => {
+    if (!answer || chartsLoading) return 0;
+    let n = 0;
     for (const s of taxaFilteredSpecies) {
-      if (!matchesFilters(s, SKIP_PLACE)) continue;
-      within += 1;
-      if (s.gbif_species_key == null || s.count_note === "unlinked") unlinked += 1;
-      else if (answer.records.has(s.gbif_species_key)) matched += 1;
+      if (matchesFilters(s, SKIP_PLACE) && (s.gbif_species_key == null || s.count_note === "unlinked")) n += 1;
     }
-    return { within, matched, unlinked };
+    return n;
   }, [answer, taxaFilteredSpecies, matchesFilters, chartsLoading]);
+  /** The place by the global lists (R21); under a regional scope the lists are others. */
+  const byList = answer?.summary && !assessmentScope ? { text: placeBreakdown(answer.summary, answer.records.size), unlisted: answer.records.size - answer.summary.listed } : null;
 
   // Where it is, once that is known: a circle at once, a protected area when its boundary has loaded.
   const boundary = answer?.boundary ?? null;
@@ -103,10 +99,15 @@ export function PlaceCard() {
   // What the answer could not cover, for those who ask how it was made.
   const extra = (
     <>
-      {counts && counts.unlinked > 0 && (
+      {unlinked > 0 && (
         <span className="mt-1 block">
-          {counts.unlinked.toLocaleString()} of the species the other filters select {counts.unlinked === 1 ? "has" : "have"} no link
-          to GBIF&rsquo;s records, so {counts.unlinked === 1 ? "it" : "they"} cannot be matched to a place.
+          {unlinked.toLocaleString()} of the species the other filters select {unlinked === 1 ? "has" : "have"} no link
+          to GBIF&rsquo;s records, so {unlinked === 1 ? "it" : "they"} cannot be matched to a place.
+        </span>
+      )}
+      {byList && byList.unlisted > 0 && (
+        <span className="mt-1 block">
+          Not in the lists: names GBIF&rsquo;s records use that the checklists the dashboard counts species by do not hold.
         </span>
       )}
       {answer?.simplified && <span className="mt-1 block">This protected area was searched on a simplified boundary.</span>}
@@ -194,7 +195,7 @@ export function PlaceCard() {
           {error}.{" "}
           <button type="button" onClick={retry} className="underline">Try again</button>
         </p>
-      ) : loading || !answer || !counts ? (
+      ) : loading || !answer ? (
         <p className="flex items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
           <Spinner className="h-3 w-3" /> {place.kind === "park" ? "Reading the boundary and GBIF’s records…" : "Reading GBIF’s records…"}
         </p>
@@ -202,7 +203,7 @@ export function PlaceCard() {
         <div className="space-y-1 text-xs text-zinc-500 dark:text-zinc-400">
           <p>
             Across all taxa,{" "}
-            {answer.minRecords != null ? "at least " : ""}{answer.records.size.toLocaleString()} species have GBIF records here.
+            {answer.minRecords != null ? "at least " : ""}{answer.records.size.toLocaleString()} species have GBIF records here{byList ? <>: <span data-place-breakdown>{byList.text}</span></> : null}.
             {answer.minRecords != null && (
               <> A few with fewer than {answer.minRecords.toLocaleString()} records here may be missing: GBIF gives the list of a place this large in parts, and some species fall outside them.</>
             )}

@@ -249,7 +249,9 @@ With a place set:
   (after a pause of 0.4 s; "Search" or Enter asks the same words again),
   answered as protected areas and places; a pasted pair of coordinates is a
   point, on Enter.
-- A protected area found by name is picked whole: the map frames it and
+- A protected area found by name on the landing, with no map open, opens
+  its species at once: the name was the choice. With the map open, a
+  protected area found by name is picked whole: the map frames it and
   draws its boundary, and the panel names it with "Species with GBIF records
   inside the boundary" and the button "Open species recorded here".
 - A click on the map, a place found by name, coordinates or "near me" picks
@@ -339,8 +341,9 @@ In a place the reader is in:
   × leaves it: the same taxon, everywhere.
 - The header names it beside the taxon: "With GBIF records in: <name>".
 - The header's view cards count the place: the view shown has the number of
-  the taxon's species with GBIF records there, the other view has no number
-  until it is the one shown. The taxon's shares (% of described, % need
+  the taxon's species with GBIF records there, the other view has its number
+  from the place's summary where the taxon is whole groups (R21), and none
+  until it is the one shown otherwise. The taxon's shares (% of described, % need
   updating) are not shown: they are the taxon's everywhere.
 - With another filter on, the header's count reads "12 of 40 assessed with
   GBIF records here": 40 the taxon's species with records in the place.
@@ -454,6 +457,37 @@ in the panel (R19), from where a protected area or place is picked. The bar
 itself asks no place service as the reader types: what is typed there is
 mostly not a place. The typed words go to the panel outside the address, and
 the analytics event withholds them, as for the assessment-text row.
+
+### R21. The place by the lists
+
+The answer (R5) carries a `summary`: for each of the lists' groups, how many
+of the place's species are assessed, how many of those are threatened (CR,
+EN, VU), and how many await a first assessment; and `listed`, how many of
+the keys either list holds. Counted on the server in one query over the
+global assessed and awaiting lists, by the same rule the browser applies (a
+row with no link to GBIF's records matches no place). If it cannot be
+counted the place still opens, without what follows, and the answer is not
+cached.
+
+- **The card** ends its total with the three parts: "Across all taxa, 7,742
+  species have GBIF records here: 2,376 assessed (69 threatened), 5,095
+  awaiting a first assessment, 271 not in the lists." Not in the lists:
+  names GBIF's records use that the checklists the dashboard counts species
+  by do not hold (most are in the Catalogue of Life's extended release only).
+  The ⓘ says so.
+- **The header's two views** both have a count where the taxon is whole
+  groups (All species, Mammals, Invertebrates, Beetles): the view shown from
+  its list, the other from the summary. A taxon cut within a group (an
+  order, a family, a Specialist Group) has the other's count once it is
+  shown, as before. Not under a regional scope, whose lists are others.
+- **The map panel** counts a pick before it is opened: "5,366 species: 1,317
+  assessed (113 threatened), 3,839 awaiting a first assessment, 210 not in
+  the lists." It is the place's own answer, asked 0.6 s after the pick
+  rests (so stepping through distances or dragging the circle asks once),
+  and the browser keeps the last six answers: opening a previewed place, or
+  coming back to one, asks nothing. A preview that fails says nothing.
+- **While a place is read** the list says so beside its count: "Reading
+  GBIF's records of this place. A large one can take half a minute."
 
 ## Not in this change
 

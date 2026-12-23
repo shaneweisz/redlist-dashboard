@@ -33,6 +33,7 @@ import { getAssessedByGbifKeys, getHigherTaxonNames, getTreeGenera, getUnassesse
 import { topLevelGroupOf } from "@/lib/mapping/explore-species";
 import type { PlantForm } from "@/lib/mapping/nearby-species";
 import { creditToOwners, ownersOfSpeciesKeys } from "@/lib/data/occurrence-taxa";
+import { placeSummary } from "@/lib/data/place-summary";
 import { isPolygonWkt, GBIF_URL_BUDGET } from "@/lib/mapping/gbif-geometry";
 import {
   NEARBY_CATEGORIES,
@@ -174,17 +175,24 @@ export async function GET(request: NextRequest) {
     if (keysOnly) {
       const capMin = wholeList?.minRecords ?? null;
       const truncated = capMin != null || tailFailed;
+      const keys = [...byKey].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+      // The place by the lists (R21). Without it the place still opens; it is not kept for an hour so.
+      const summary = await placeSummary(keys.map(([key]) => key)).catch((error) => {
+        reportDegraded("nearby-species summary", error);
+        return null;
+      });
       const result: NearbyKeysResult = {
         totalRecords: all?.count ?? 0,
         truncated,
         // Set only where a part of the list could not be made whole: a species
         // with fewer records here than this may be one of those left out.
         minRecords: capMin,
-        keys: [...byKey].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])),
+        keys,
+        summary,
       };
       // Not kept at the edge when part of it is missing: a later page, or the
       // crediting, without which a split's species would fail the filter for an hour.
-      return NextResponse.json(result, tailFailed || ownersFailed ? undefined : { headers: CACHE_1H });
+      return NextResponse.json(result, tailFailed || ownersFailed || !summary ? undefined : { headers: CACHE_1H });
     }
 
     // The tree genera alongside, not after: on a cold container they're a scan of their own.
