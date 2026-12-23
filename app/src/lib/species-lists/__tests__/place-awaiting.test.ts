@@ -33,6 +33,10 @@ describe("withListEntry", () => {
     held = withListEntry(held, placeListAddress(NE, 2), entry(3));
     expect(Object.keys(held)).toEqual([NE, placeListAddress(NE, 2)]);
   });
+  it("does not let an earlier answer's list, arriving late, put out a later answer's", () => {
+    const held = withListEntry({}, placeListAddress(NE, 2), entry(2));
+    expect(withListEntry(held, placeListAddress(NE, 1), entry(1))).toBe(held);
+  });
 });
 
 describe("loadPlaceAwaiting", () => {

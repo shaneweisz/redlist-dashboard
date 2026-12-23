@@ -34,10 +34,10 @@ describe("POST /api/redlist/species: a place's awaiting list by key", () => {
   });
 
   it("refuses what is not a list of at most 10,000 keys", async () => {
-    for (const body of [{ taxon: "all" }, { keys: "abc" }, { keys: new Array(10_001).fill("a") }, "not json", { taxon: "x".repeat(301), keys: [] }]) {
+    for (const body of [{ taxon: "all" }, { taxon: "all", keys: "abc" }, { keys: ["a"] }, { taxon: 5, keys: ["a"] }, { taxon: "all", keys: new Array(10_001).fill("a") }, "not json", { taxon: "x".repeat(301), keys: [] }]) {
       expect((await post(body)).status).toBe(400);
     }
-    expect((await post({ keys: [], pad: "x".repeat(200_001) })).status).toBe(413);
+    expect((await post({ taxon: "all", keys: [], pad: "x".repeat(200_001) })).status).toBe(413);
     expect(queryAwaitingByKeys).not.toHaveBeenCalled();
   });
 });

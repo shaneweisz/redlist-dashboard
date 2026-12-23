@@ -500,8 +500,9 @@ species those are, so only they are asked for.
 **The request.** `POST /api/redlist/species` with a JSON body
 `{ "taxon": "<id>", "keys": ["4QHKG", …] }`.
 
-- `taxon`: any id the route's `taxon` parameter takes; `all` is allowed
-  here (the GET refuses it: its answer is too big). No region.
+- `taxon`: any id the route's `taxon` parameter takes, required (a 400
+  without); `all` is allowed here (the GET refuses it: its answer is too
+  big). No region.
 - `keys`: GBIF species keys, as the place's answer gives them (R5): a list
   of at most 10,000 (R7's stop), or a 400. A key that is not letters and
   digits, at most 12, is left out. The body is at most 200,000 characters
@@ -539,7 +540,10 @@ there the header and the # Described panel count the taxon.
   without a request.
 - One request per list the view needs (one per sub-group where several are
   selected; none for a taxon when All species of that answer is held).
-- The cache holds one answer's lists: another's go when a new one's arrive.
+- The cache holds one answer's lists, the newest's: an earlier answer's go
+  when a later one's arrive, and an earlier one's arriving late is not kept.
+- A list request that fails shows the list's own "Failed to load", as a
+  taxon's list does.
 - Everything downstream reads the rows as before: the place filter (all
   pass), the charts, the list, the tree, the scatter, the header's count.
   The too-large prompt never shows: no place has more than 10,000 species.
@@ -550,9 +554,10 @@ there the header and the # Described panel count the taxon.
   is not remembered for the taxon.
 
 **What changes for the reader.** The awaiting list of a place opens with
-one request for any taxon, All species and Invertebrates included (locally,
-Kruger's 4,085 keys: 2,372 rows, 1.7 MB, 1.0 s on a cold server and 0.1 s
-after). In a place the country map's "of N total" and the scatter's axes
+one request for any taxon, All species and Invertebrates included. Measured
+locally: Kruger sends its 7,742 keys (61 KB) and gets 5,095 rows; the most a
+place can ask, 10,000 keys all awaiting, is 8.7 MB of rows (0.95 MB
+compressed) in 0.2 s on a warm server, about 1 s on a cold one. In a place the country map's "of N total" and the scatter's axes
 are the place's, where they were the taxon's. The card's ⓘ line "N of the
 species the other filters select have no link to GBIF's records" no longer
 shows under Awaiting in a place: the rows it counted are not loaded.

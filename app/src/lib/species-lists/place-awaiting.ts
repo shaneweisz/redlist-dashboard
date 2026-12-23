@@ -36,7 +36,8 @@ export function placeListAddress(listUrl: string, answerId: number | null): stri
 
 /**
  * The cache's entries with `url`'s added. Only one place answer's lists are
- * kept: an address of another answer goes when one of a new answer arrives.
+ * kept, the newest answer's: an earlier answer's go when one of a later
+ * answer arrives, and one of an earlier answer arriving late is not kept.
  */
 export function withListEntry(
   entries: Record<string, SpeciesCacheEntry>, url: string, entry: SpeciesCacheEntry,
@@ -44,9 +45,11 @@ export function withListEntry(
   const at = url.indexOf(MARK);
   if (at < 0) return { ...entries, [url]: entry };
   const answer = url.slice(at);
+  const idOf = (mark: string) => Number(mark.slice(MARK.length));
   const next: Record<string, SpeciesCacheEntry> = {};
   for (const [u, e] of Object.entries(entries)) {
     const i = u.indexOf(MARK);
+    if (i >= 0 && idOf(u.slice(i)) > idOf(answer)) return entries;
     if (i < 0 || u.slice(i) === answer) next[u] = e;
   }
   next[url] = entry;

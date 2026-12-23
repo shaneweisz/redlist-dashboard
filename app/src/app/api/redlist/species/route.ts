@@ -15,9 +15,7 @@ import { canonicalizeTaxonId } from "@/lib/data/taxonomy-constants";
 /** Longer than any node id, drilldown id or rank name. */
 const MAX_TAXON_LENGTH = 300;
 /** Room for 10,000 keys of 12 characters, quoted and separated. */
-const MAX_BODY_BYTES = 200_000;
-
-export const maxDuration = 60;
+const MAX_BODY_LENGTH = 200_000;
 
 /**
  * A place's awaiting list (docs/specs/place.md, R22): the awaiting species
@@ -26,16 +24,19 @@ export const maxDuration = 60;
  * Any taxon, `all` included: the answer is at most as long as the keys.
  */
 export async function POST(request: NextRequest) {
+  if (Number(request.headers.get("content-length")) > MAX_BODY_LENGTH) return NextResponse.json({ error: "body is too large" }, { status: 413 });
   const text = await request.text().catch(() => "");
-  if (text.length > MAX_BODY_BYTES) return NextResponse.json({ error: "body is too large" }, { status: 413 });
+  if (text.length > MAX_BODY_LENGTH) return NextResponse.json({ error: "body is too large" }, { status: 413 });
   let body: { taxon?: unknown; keys?: unknown };
   try {
     body = JSON.parse(text);
   } catch {
     return NextResponse.json({ error: "body is not JSON" }, { status: 400 });
   }
-  const taxon = typeof body?.taxon === "string" && body.taxon ? body.taxon : "all";
-  if (taxon.length > MAX_TAXON_LENGTH) return NextResponse.json({ error: "taxon is too long" }, { status: 400 });
+  const taxon = body?.taxon;
+  if (typeof taxon !== "string" || !taxon || taxon.length > MAX_TAXON_LENGTH) {
+    return NextResponse.json({ error: "taxon must be a taxon id" }, { status: 400 });
+  }
   if (!Array.isArray(body?.keys) || body.keys.length > PLACE_KEYS_MAX) {
     return NextResponse.json({ error: `keys must be a list of at most ${PLACE_KEYS_MAX}` }, { status: 400 });
   }
