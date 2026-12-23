@@ -120,8 +120,10 @@ export function PlaceCard() {
         text={
           <span className="block max-w-xs text-left">
             The species GBIF has records of in a place: within a distance of a point, or inside a
-            protected area&rsquo;s boundary (World Database on Protected Areas). Records with
-            coordinates, without geospatial issues.
+            protected area&rsquo;s boundary (World Database on Protected Areas). Counted: records
+            with coordinates that GBIF flags no geospatial issue on, of every kind (observations,
+            specimens and others) and any date. A record says the species was reported there, and
+            a species with none may still be there.
           </span>
         }
       >

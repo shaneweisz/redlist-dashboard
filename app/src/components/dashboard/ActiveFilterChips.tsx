@@ -50,7 +50,7 @@ export function ActiveFilterChips({ omitTaxon = false, omitCredits = false, omit
     setSelectedTaxa, setSelectedThreats, setSelectedYearRanges, setThreatsScope, threatsScope,
     triageRectLabel, triageSelection, triageTitle,
     assessmentText, assessmentTextQuery, setAssessmentText, setTextFuzzy, textFuzzy,
-    placeState,
+    placeHere, placeState,
   } = useDashboard();
   const { checklistName } = useColSourceNames();
   return (
@@ -275,7 +275,8 @@ export function ActiveFilterChips({ omitTaxon = false, omitCredits = false, omit
         <span className="text-sm">×</span>
       </button>
     )}
-    {filters.place && (
+    {/* In the breadcrumb when it is where the reader is; here all the same when it failed, to say so. */}
+    {filters.place && (!placeHere || placeState.error) && (
       <button
         onClick={() => setFilter("place", null)}
         title={placeState.error ? "Not applied: the place could not be loaded" : "The species GBIF has records of in this place"}

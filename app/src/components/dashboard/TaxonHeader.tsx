@@ -9,6 +9,7 @@ import { HoverNote } from "@/components/redlist/HoverNote";
 import { OVER_100_ASSESSED_NOTE, getAssessedBarColor, getOutdatedBarColor } from "@/lib/summary/columns";
 import { findNode, isSpecialistGroup } from "@/lib/taxonomy-utils";
 import { placeLabel } from "@/lib/dashboard/breadcrumb";
+import { placeLabel as gbifPlaceLabel } from "@/lib/place";
 import { placeName } from "@/lib/fao-areas";
 import { ALPHA2_TO_NAME } from "@/lib/countries";
 import { isScopeLayout } from "@/hooks/useFilterParams";
@@ -39,7 +40,7 @@ export function TaxonHeader({ row = false, views = true }: { row?: boolean; /** 
  *  the filters' count are elsewhere: the taxon's own facts only, so the card
  *  keeps its height and the charts under it stay put as they are tapped. */ views?: boolean } = {}) {
   const {
-    assessmentScope, placeCountries, placeRealms, realmAwaiting, layoutMode, neNoteOpen, neNoteRef, onViewModeChange,
+    assessmentScope, placeCountries, placeHere, placeRealms, placeState, realmAwaiting, layoutMode, neNoteOpen, neNoteRef, onViewModeChange,
     handleOutdatedClick, isOutdatedSelected,
     resolveTaxonPhoto, selectedRow, selectedSubgroups, selectedTaxa, setNeNoteOpen, speciesListFetched,
     taxonRank, viewMode,
@@ -75,7 +76,7 @@ export function TaxonHeader({ row = false, views = true }: { row?: boolean; /** 
   }))];
   const neNote = neCountNote(groups, realmAwaiting);
   // Where the two counts are the taxon's own, a chip beside the name opens how # Described adds up from them.
-  const described = !(assessmentScope || placeCountries || placeRealms) && selectedRow && !selectedRow.pending
+  const described = !(assessmentScope || placeCountries || placeRealms || placeHere) && selectedRow && !selectedRow.pending
     && selectedRow.notEvaluated != null ? selectedRow.described : null;
   const canExplain = described != null;
   // The breakdown is of the group's global counts, as the sum is.
@@ -86,7 +87,12 @@ export function TaxonHeader({ row = false, views = true }: { row?: boolean; /** 
     // (solid black) fill outweighed the page, so selection is elevation,
     // border and full-contrast text instead. Small switches keep the fill.
     <div role="tablist" aria-label="View" className={`flex gap-1 p-1 rounded-xl bg-zinc-100 dark:bg-zinc-800/70 text-sm ${inCard ? (row ? "w-full @[40rem]:w-[26rem] @[52rem]:w-[33rem] shrink-0" : "w-full") : ""}`}>
-      {([
+      {(placeHere ? [
+        // In a place the counts are the place's: the view shown is counted
+        // from its list, and the other has none until it is the one shown.
+        ["reassessments", "Species Assessed", viewMode === "reassessments" ? taxaMatches?.here ?? undefined : undefined],
+        ["new-assessments", "Awaiting 1st Assessment", viewMode === "new-assessments" ? taxaMatches?.here ?? undefined : undefined],
+      ] as const : [
         ["reassessments", "Species Assessed", selectedRow?.assessed],
         ["new-assessments", "Awaiting 1st Assessment", selectedRow?.notEvaluated],
       ] as const).filter(([mode]) => hasAwaiting || mode === "reassessments").map(([mode, label, count]) => {
@@ -156,7 +162,8 @@ export function TaxonHeader({ row = false, views = true }: { row?: boolean; /** 
   );
   const switcher = matches ? (
     <TaxaMatches total={matches.total}
-      of={(viewMode === "new-assessments" ? selectedRow?.notEvaluated : selectedRow?.assessed) != null
+      of={placeHere ? (matches.here != null ? `of ${matches.here.toLocaleString()} ${viewMode === "new-assessments" ? "awaiting 1st assessment" : "assessed"} here` : null)
+        : (viewMode === "new-assessments" ? selectedRow?.notEvaluated : selectedRow?.assessed) != null
         ? `of ${(viewMode === "new-assessments" ? selectedRow!.notEvaluated! : selectedRow!.assessed!).toLocaleString()} ${viewMode === "new-assessments" ? "awaiting 1st assessment" : "assessed"}`
         : null}
       filters={<MatchFilters className="flex" />}
@@ -200,7 +207,8 @@ export function TaxonHeader({ row = false, views = true }: { row?: boolean; /** 
       <span className="block h-full rounded-full" style={{ width: `${Math.min(100, Math.max(0, percent))}%`, backgroundColor: color }} />
     </span>
   );
-  const bars = (placement: string) => (ofDescribed != null || pctOutdated != null) && (
+  // (Not in a place picked in the Place view: both shares are the taxon's everywhere.)
+  const bars = (placement: string) => !placeHere && (ofDescribed != null || pctOutdated != null) && (
     // While another place's counts are on their way the bars keep their room, unseen.
     <div data-taxon-bars className={`${placement} grid-cols-[minmax(2.5rem,1fr)_minmax(0,max-content)] items-center gap-x-2 gap-y-1 text-xs text-zinc-600 dark:text-zinc-300 ${selectedRow.pending ? "invisible" : ""}`}>
       {canExplain && (
@@ -326,6 +334,14 @@ export function TaxonHeader({ row = false, views = true }: { row?: boolean; /** 
                 {REALMS.filter((r) => placeRealms.has(r)).join(" & ")} species
               </span>
             )}
+            {placeHere && (() => {
+              const label = `GBIF records in: ${gbifPlaceLabel(placeHere.place, placeHere.name ?? placeState.answer?.siteName)}`;
+              return (
+                <span title={`${label}. The species listed are those GBIF has records of there`} className="max-w-full truncate px-2 py-0.5 text-xs font-medium rounded-full bg-sky-100 text-sky-700 dark:bg-sky-900/30 dark:text-sky-300">
+                  {label}
+                </span>
+              );
+            })()}
             {placeCountries && (() => {
               const label = `in ${placeLabel([...placeCountries], (code) => placeName(code, ALPHA2_TO_NAME))}`;
               return (

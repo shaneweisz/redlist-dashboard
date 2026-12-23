@@ -121,8 +121,11 @@ export function useFilterParams() {
   // nothing.
   const change = useCallback<Change>((step, push) => {
     setState(prev => {
-      const next = step(prev);
-      if (next === prev) return prev;
+      const stepped = step(prev);
+      if (stepped === prev) return prev;
+      // A place opened from the Place view is where the reader is (origin=place)
+      // only while there is one: cleared, it leaves no way back behind.
+      const next = stepped.originLayout === "place" && !stepped.place ? { ...stepped, originLayout: null } : stepped;
       queueMicrotask(() => syncUrl(next, push));
       return next;
     });
@@ -253,8 +256,9 @@ export function useFilterParams() {
     [change]
   );
 
-  // The Place view's pick (docs/specs/place.md, R11): All Species with the
-  // place as its only filter, in one step (one history push), as
+  // The Place view's pick (docs/specs/place.md, R11, R15): All Species in the
+  // place, which is then where the reader is (origin=place: the breadcrumb's,
+  // kept by Clear all), not a filter. In one step (one history push), as
   // openRealmTaxon opens a taxon under a realm. fromPopstateRef for the reason
   // enterCountryDrilldown gives: the taxa change must not reset the place it
   // arrives with.
@@ -263,7 +267,7 @@ export function useFilterParams() {
       fromPopstateRef.current = true;
       change((prev) => ({
         ...prev, ...clearedFilters(), place,
-        taxa: new Set(["all"]), subgroups: new Set<string>(), layoutMode: null, originLayout: null, ...SPECIES_SCOPED_RESET,
+        taxa: new Set(["all"]), subgroups: new Set<string>(), layoutMode: null, originLayout: "place", ...SPECIES_SCOPED_RESET,
       }), true);
     },
     [change]
@@ -522,7 +526,7 @@ export function useFilterParams() {
       ...(opts?.keepSubgroups ? { subgroups: prev.subgroups } : {}),
       // The reset on a taxon change keeps the Place filter: a place is not a
       // property of a taxon (docs/specs/place.md, R12).
-      ...(opts?.keepPlace ? { place: prev.place } : {}),
+      ...(opts?.keepPlace || prev.originLayout === "place" ? { place: prev.place } : {}),
       ...(prev.originLayout === "country" ? { countries: prev.countries } : {}),
       // A realm a taxon was reached in from the Realm view is where it is too.
       ...(prev.originLayout === "realm" ? { systems: prev.systems } : {}),

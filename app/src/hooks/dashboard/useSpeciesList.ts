@@ -38,6 +38,8 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
   } = input;
   // ── Client-side filtering and sorting ──────────────────────────────
   const textRank = assessmentText.rank;
+  // GBIF records in the place, for the list's sort by them.
+  const placeRecords = input.placeState.answer?.records;
   const defaultField = defaultSortField(isNewAssessments, !!assessmentText.answer);
   const { filteredSpecies, sortedSpecies, byLump } = useMemo(() => {
     // Every filter (matchesFilters, skipping nothing), plus one the charts
@@ -65,12 +67,12 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
       // a text search to its best matches first, and everything else to
       // assessment date desc.
       const primaryField: SortField = sortField ?? defaultField;
-      const primaryCmp = compareBy(primaryField, a, b, textRank);
+      const primaryCmp = compareBy(primaryField, a, b, textRank, placeRecords);
       const primary = sortDirection === "asc" ? primaryCmp : -primaryCmp;
       if (primary !== 0) return primary;
 
       if (sortField2 && sortField2 !== primaryField) {
-        const secondaryCmp = compareBy(sortField2, a, b, textRank);
+        const secondaryCmp = compareBy(sortField2, a, b, textRank, placeRecords);
         const secondary = sortDirection2 === "asc" ? secondaryCmp : -secondaryCmp;
         if (secondary !== 0) return secondary;
       }
@@ -85,7 +87,7 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
     });
 
     return { filteredSpecies: filtered, sortedSpecies: sorted, byLump };
-  }, [taxaFilteredSpecies, matchesFilters, matchesDescribedYearFilter, sortField, sortDirection, sortField2, sortDirection2, defaultField, textRank]);
+  }, [taxaFilteredSpecies, matchesFilters, matchesDescribedYearFilter, sortField, sortDirection, sortField2, sortDirection2, defaultField, textRank, placeRecords]);
 
   // Giant aggregates (insects, invertebrates…) are capped at 400k server-side; surface
   // a banner so the list reads as "showing N of M — drill into a sub-group for the rest".

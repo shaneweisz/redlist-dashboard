@@ -41,7 +41,11 @@ const UNRANKED = Number.MAX_SAFE_INTEGER;
  * which "relevance" sorts on: a better match is the greater, so it leads
  * under the desc default.
  */
-export function compareBy(field: SortField, a: Species, b: Species, rank?: ReadonlyMap<number, number>): number {
+export function compareBy(
+  field: SortField, a: Species, b: Species, rank?: ReadonlyMap<number, number>,
+  /** GBIF records in the place, by species key, which "placeGbif" sorts on. */
+  here?: ReadonlyMap<string, number>,
+): number {
   switch (field) {
     case "relevance": {
       const r = (s: Species) => (s.assessment_id != null ? rank?.get(s.assessment_id) : undefined) ?? UNRANKED;
@@ -53,6 +57,10 @@ export function compareBy(field: SortField, a: Species, b: Species, rank?: Reado
       return (CATEGORY_ORDER[a.category] ?? 99) - (CATEGORY_ORDER[b.category] ?? 99);
     case "totalGbif":
       return (a.gbif_records ?? -1) - (b.gbif_records ?? -1);
+    case "placeGbif": {
+      const n = (s: Species) => (s.gbif_species_key != null ? here?.get(s.gbif_species_key) : undefined) ?? -1;
+      return n(a) - n(b);
+    }
     case "newGbif":
       return (a.gbif_records_since_assessment ?? -1) - (b.gbif_records_since_assessment ?? -1);
     case "pctNewGbif":

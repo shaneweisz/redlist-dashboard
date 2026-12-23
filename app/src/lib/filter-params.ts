@@ -161,11 +161,12 @@ export type ThreatsScope = "threatened" | "all";
 // relevance: the order of an assessment text search's matches, best first.
 // Never in the URL: it is the default sort while a search is on (sortField
 // null), so a link with a search opens in that order.
-export type SortField = "year" | "category" | "totalGbif" | "newGbif" | "pctNewGbif" | "describedYear"
+// placeGbif: GBIF records in the place (docs/specs/place.md, R16); with no place set it orders nothing.
+export type SortField = "year" | "category" | "totalGbif" | "placeGbif" | "newGbif" | "pctNewGbif" | "describedYear"
   | "openalexWorks" | "bhlWorks" | "newOpenalex" | "newBhl"
   | "assessmentCount" | "countryCount" | "relevance";
 
-const SORT_FIELDS: SortField[] = ["year", "category", "totalGbif", "newGbif", "pctNewGbif", "describedYear",
+const SORT_FIELDS: SortField[] = ["year", "category", "totalGbif", "placeGbif", "newGbif", "pctNewGbif", "describedYear",
   "openalexWorks", "bhlWorks", "newOpenalex", "newBhl", "assessmentCount", "countryCount"];
 
 /** Narrow a raw `sort=`/`sort2=` param to a SortField, or null if unrecognised. */
@@ -814,6 +815,7 @@ export function parseParams(search: string): FilterState {
   // A place filters a taxon's species, or is what the Place view opened on: a
   // landing page shows neither, so its address carries none (docs/specs/place.md, R12).
   if (state.place && state.taxa.size === 0 && state.layoutMode !== "place") state.place = null;
+  if (state.originLayout === "place" && !state.place) state.originLayout = null;
   return state;
 }
 

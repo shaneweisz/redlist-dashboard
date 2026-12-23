@@ -1433,6 +1433,12 @@ describe("place", () => {
     expect(parseParams("place=1,2,10&placeName=Home").place).toBeNull();
     expect(parseParams("layout=country&place=1,2,10").place).toBeNull();
   });
+
+  it("is where the reader is only while there is one", () => {
+    expect(parseParams("taxa=all&origin=place&place=1,2,10").originLayout).toBe("place");
+    expect(parseParams("taxa=all&origin=place").originLayout).toBeNull();
+    expect(parseParams("taxa=all&origin=place&place=nowhere").originLayout).toBeNull();
+  });
 });
 
 describe("every schema field", () => {

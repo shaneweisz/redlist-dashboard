@@ -72,7 +72,7 @@ function usePhone(): boolean {
   );
 }
 /** The narrow lists' columns on a phone: room for their headings and numbers, no more. */
-const PHONE_REM: Record<string, number> = { category: 2.75, date: 3.25, gbif: 3.5, openalex: 4, bhl: 3 };
+const PHONE_REM: Record<string, number> = { category: 2.75, date: 3.25, gbif: 3.5, gbifHere: 3, openalex: 4, bhl: 3 };
 /** The name column's width in rem when the list scrolls sideways. */
 export const SCROLL_NAME_REM = 14;
 
@@ -95,7 +95,9 @@ export function CategoryBadge({ s, criteria }: { s: Species; criteria: string | 
 }
 
 export function useSpeciesColumns(): { columns: SpeciesColumn[]; wide: boolean; grouped: boolean; scroll: boolean } {
-  const { GBIF_FILTERS, assessmentScope, getCountryName, isNE, isNewAssessments, listWide, speciesDetails } = useDashboard();
+  const { GBIF_FILTERS, assessmentScope, getCountryName, isNE, isNewAssessments, listWide, placeState, speciesDetails } = useDashboard();
+  // GBIF records in the place, once it has answered (docs/specs/place.md, R16).
+  const placeRecords = placeState.answer?.records;
   const wide = listWide;
   const showNew = wide && !assessmentScope && !isNewAssessments;
   // Groups only where they have two columns: Total and New. Under a region
@@ -153,6 +155,16 @@ export function useSpeciesColumns(): { columns: SpeciesColumn[]; wide: boolean; 
         return codes.length
           ? <span title={`${codes.length} ${codes.length === 1 ? "country" : "countries"}: ${codes.map(getCountryName).join(", ")}`}>{codes.length}</span>
           : DASH;
+      },
+    },
+    {
+      // Beside the total: how many of a species' records are in the place.
+      key: "gbifHere", show: !!placeRecords, heading: "Here", group: grouped ? "GBIF records" : undefined,
+      title: "GBIF records in the place, of those with coordinates: sort", rem: 3.5, align: "right", sort: "placeGbif",
+      cell: (s) => {
+        const n = s.gbif_species_key != null ? placeRecords?.get(s.gbif_species_key) : undefined;
+        if (n == null) return DASH;
+        return <span title={`${n.toLocaleString()} GBIF records with coordinates in this place`}>{compactCount(n)}</span>;
       },
     },
     {

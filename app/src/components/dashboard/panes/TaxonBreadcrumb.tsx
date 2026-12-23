@@ -5,6 +5,7 @@ import { TAXA_BY_ID } from "@/config/taxa";
 import { findNode, getViewRootForNode } from "@/lib/taxonomy-utils";
 import { dynamicNodeDisplayName } from "@/lib/dynamic-taxon";
 import { breadcrumbPath, placeLabel, type Crumb } from "@/lib/dashboard/breadcrumb";
+import { placeLabel as gbifPlaceLabel } from "@/lib/place";
 import { REALMS } from "@/lib/realms";
 import { ALPHA2_TO_NAME } from "@/lib/countries";
 import { pickPlace, placeName } from "@/lib/fao-areas";
@@ -27,6 +28,8 @@ const crumbLabel = (crumb: Crumb, rowName?: string): string => {
     case "realms": return "Realm";
     case "realm": return REALMS.filter((r) => crumb.realms.includes(r)).join(" & ");
     case "place": return placeLabel(crumb.codes, (code) => placeName(code, ALPHA2_TO_NAME));
+    case "places": return "Place";
+    case "here": return crumb.name;
   }
 };
 
@@ -41,9 +44,12 @@ export function TaxonBreadcrumb() {
     assessmentScope, openRealmTaxon, skipClearOnTaxaChangeRef, changePlace, changeRealms, countryLandingStats, realmCounts, goToCountries, goToRealms, handleToggleTaxon, isNewAssessments, leavePlace, leaveRealm, placeCountries, placeRealms,
     returnToLayoutMode, selectedRow, selectedSubgroups, selectedTaxa, singlePane, toggleSubgroup,
   } = useDashboard();
+  const { goToPlaceView, placeHere, placeState, setFilter } = useDashboard();
+  // A place picked in the Place view, by the name the card and the header give it.
+  const hereName = placeHere ? gbifPlaceLabel(placeHere.place, placeHere.name ?? placeState.answer?.siteName) : null;
   const path = useMemo(
-    () => breadcrumbPath(selectedTaxa, selectedSubgroups, undefined, placeCountries, placeRealms),
-    [selectedTaxa, selectedSubgroups, placeCountries, placeRealms]);
+    () => breadcrumbPath(selectedTaxa, selectedSubgroups, undefined, placeCountries, placeRealms, hereName),
+    [selectedTaxa, selectedSubgroups, placeCountries, placeRealms, hereName]);
   // A Specialist Group's picker is the Specialist Groups table: its siblings.
   const inSpecialistGroups = path[0]?.kind === "specialistGroups";
   // Open for one selection: picking a row changes the selection, which closes it.
@@ -93,6 +99,8 @@ export function TaxonBreadcrumb() {
     else if (crumb.kind === "realms") goToRealms(new Set());
     // A realm goes back to its taxa table in the Realm view.
     else if (crumb.kind === "realm") goToRealms(new Set(crumb.realms));
+    // The Place view's map, on the place (and as it was left, R11).
+    else if (crumb.kind === "places" || crumb.kind === "here") goToPlaceView();
   };
   const last = path.length - 1;
   return (
@@ -118,6 +126,20 @@ export function TaxonBreadcrumb() {
                 {/* The place's way out: the same taxon, everywhere. */}
                 <button type="button" onClick={leavePlace} aria-label={`Show ${crumbLabel(path[last], selectedRow?.name)} everywhere, not only in ${crumbLabel(crumb)}`}
                   title={`Everywhere, not only in ${crumbLabel(crumb)}`}
+                  className="-ml-1 px-1 py-1 rounded-md text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-200/70 dark:hover:bg-zinc-700">
+                  ×
+                </button>
+              </>
+            ) : i < last && crumb.kind === "here" ? (
+              <>
+                {/* The place's name goes to its map, where another is picked. */}
+                <button type="button" onClick={(e) => go(crumb, e)} title="Choose another place on the map"
+                  className="max-w-[16rem] truncate px-2 py-1 rounded-md whitespace-nowrap text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200/70 dark:hover:bg-zinc-700">
+                  {crumbLabel(crumb)}
+                </button>
+                {/* The place's way out: the same taxon, everywhere. */}
+                <button type="button" onClick={() => setFilter("place", null)} aria-label={`Show ${crumbLabel(path[last], selectedRow?.name)} everywhere, not only in this place`}
+                  title="Everywhere, not only in this place"
                   className="-ml-1 px-1 py-1 rounded-md text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-200/70 dark:hover:bg-zinc-700">
                   ×
                 </button>
@@ -155,7 +177,8 @@ export function TaxonBreadcrumb() {
                 {crumbLabel(crumb, selectedRow?.name)}
                 {selectedRow?.pending ? (
                   <span className="inline-block animate-spin h-3 w-3 border-2 border-zinc-400 border-t-transparent rounded-full" aria-label="Loading" />
-                ) : selectedRow && !singlePane && (
+                ) : selectedRow && !singlePane && !placeHere && (
+                  // (Nor in a place picked in the Place view: the count is the taxon's everywhere.)
                   // (One pane at a time, the list right under the bar says it.)
                   <span className="font-normal tabular-nums text-zinc-500 dark:text-zinc-400">
                     {(isNewAssessments ? selectedRow.notEvaluated ?? selectedRow.assessed : selectedRow.assessed).toLocaleString()}

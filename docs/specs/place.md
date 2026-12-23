@@ -195,8 +195,8 @@ With a place set:
 - A chosen point offers "Species within N km" and, for each protected area
   WDPA places it inside, "Species in <site name>" (once a site, however many
   of its parcels the point is in), whichever overlays are on.
-  Pressing one opens All Species under Species Assessed with that place as its
-  only filter, in one history entry.
+  Pressing one opens All Species under Species Assessed in that place (R15),
+  with no other filter, in one history entry.
 - The view remembers how it was when a place was last opened from it: where
   it looked, the point and the radius (the basemap and overlays start again).
   It opens that way whenever it is next opened at the same address, which is
@@ -216,7 +216,8 @@ The landing page is always Species Assessed, so the view is too.
   Assessed, Awaiting 1st Assessment), of any other filter, and of regional
   scope. (With a filter on, the header shows the match count where the view
   tabs are, so the view changes by clearing filters or by address.)
-- Cleared: the chip's ×, the card's "Clear", "Clear all filters", returning to
+- Cleared: the chip's ×, the card's "Clear", "Clear all filters" (for a place
+  set from the card; one the reader is in stays, R15), returning to
   a landing page (by a breadcrumb, Home, or deselecting the last taxon),
   switching Group by away from Place, and a jump from the search bar, which
   opens its result with no filters, this one included.
@@ -244,11 +245,60 @@ reader is standing.
   dashboard's address, the routes it asks, and the requests made on to GBIF
   and WDPA.
 
+### R15. A place the reader is in
+
+A place picked in the Place view is where the reader is, as a country picked
+in Group by Country is; a place set from the Place card is a filter. The
+address tells them apart: `origin=place` beside `place=`. `origin=place` with
+no place is dropped.
+
+In a place the reader is in:
+
+- The breadcrumb reads "Place / <name> × / <taxon>", with All species as a
+  taxon like any other. "Place" and the name open the Place view on the place;
+  × leaves it: the same taxon, everywhere.
+- The header names it beside the taxon: "GBIF records in: <name>".
+- The header's view cards count the place: the view shown has the number of
+  the taxon's species with GBIF records there, the other view has no number
+  until it is the one shown. The taxon's shares (% of described, % need
+  updating) are not shown: they are the taxon's everywhere.
+- With another filter on, the header's count reads "12 of 40 assessed here":
+  40 the taxon's species with records in the place.
+- There is no Place chip (the breadcrumb says it), unless the place failed to
+  load, when the struck-through chip says so (R8).
+- "Clear all filters" keeps it. The All Species row of the taxon picker opens
+  All species in the place; from All species, it opens the Place view.
+- The Place card is as for a filter. Its "Clear" leaves the place.
+- Home returns to the Place view.
+
+The same place becomes a filter again when it is set from the card.
+
+### R16. Records in the place, in the list
+
+With a place set and answered, the list has a column "Here" before the GBIF
+total: the species' GBIF records in the place, abbreviated as the total is,
+with the exact number in its title. It sorts (`sort=placeGbif`); a species
+with none there, which the filter leaves out, would show a dash. The number
+is of records with coordinates whichever of All records and Georeferenced the
+total beside it shows.
+
+### R17. What a record is taken to mean
+
+A record says the species was reported in the place. The card, the chip and
+the header say "has GBIF records here" and never that a species occurs,
+lives or is present there, and no wording treats a species without records
+as absent. The card's ⓘ says what is counted: records with coordinates that
+GBIF flags no geospatial issue on, of every kind and any date.
+
+The species map's stricter coordinate checks (centroids, institutions, sea,
+urban areas) are made on records one by one and cannot be asked of GBIF's
+count of species in a place; they are not applied here.
+
 ## Not in this change
 
 - The species map's own nearby panel (right-click a record) and `/checklist`
   stay as they are.
 - Places in the main search bar.
-- A column of records in the place, or sorting by it.
 - A locator map inside the card.
 - A taxa table narrowed to the place.
+- IUCN range maps as a second answer to which species are in a place.
