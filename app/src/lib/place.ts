@@ -58,8 +58,22 @@ const onGlobe = (lat: number, lng: number) =>
 /** A number written out in full ("-33.988"), not "" or " 5" or "1e2". */
 const asNumber = (raw: string) => (/^-?\d+(\.\d+)?$/.test(raw) ? Number(raw) : NaN);
 
+/**
+ * The widest circle a place is (docs/specs/place.md, R2). The dashboard's
+ * place is the whole list of what is recorded there (R7), and 100 km around a
+ * city is tens of thousands of species: a hundred requests to GBIF and most
+ * of a minute, for something that is hardly one place.
+ */
+export const PLACE_RADIUS_MAX = 50;
+/** The distances a place's circle is offered at. */
+export const PLACE_RADII_KM = NEARBY_RADII_KM.filter((km) => km <= PLACE_RADIUS_MAX);
+/** A distance as a place's: the widest when wider. */
+export function placeKm(km: NearbyRadiusKm): NearbyRadiusKm {
+  return km > PLACE_RADIUS_MAX ? PLACE_RADIUS_MAX : km;
+}
+
 export function circlePlace(lat: number, lng: number, radiusKm: NearbyRadiusKm = NEARBY_RADIUS_DEFAULT): CirclePlace {
-  return { kind: "circle", lat: snapPlaceDegrees(lat), lng: snapPlaceDegrees(lng), radiusKm };
+  return { kind: "circle", lat: snapPlaceDegrees(lat), lng: snapPlaceDegrees(lng), radiusKm: placeKm(radiusKm) };
 }
 
 export function parkPlace(lat: number, lng: number, siteId: string): ParkPlace {

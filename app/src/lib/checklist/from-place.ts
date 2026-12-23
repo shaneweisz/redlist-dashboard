@@ -10,7 +10,7 @@ import { boundsOf } from "@/lib/mapping/place-on-map";
 import { protectedSite, type ProtectedSite } from "@/lib/mapping/protected-area-search";
 import { identifyProtectedAreas, type ProtectedArea } from "@/lib/mapping/protected-areas";
 import { NEARBY_RADII_KM, type NearbyRadiusKm, type NearbyScope } from "@/lib/mapping/nearby-species";
-import { circlePlace, isPlaceSiteId, parkPlace, PLACE_NAME_MAX, type PlaceFilter } from "@/lib/place";
+import { circlePlace, isPlaceSiteId, parkPlace, PLACE_NAME_MAX, type PlaceFilter, placeKm } from "@/lib/place";
 
 /**
  * How coarsely WDPA may hand back a boundary that's going to be searched, in
@@ -131,7 +131,7 @@ export const PLACE_RADIUS_MIN: NearbyRadiusKm = 5;
 
 /** The circle a place found by name opens with: one that covers it, and no smaller than 5 km unless it is an address. */
 export function placeRadius(place: Pick<Place, "lat" | "lng" | "kind" | "bbox">, fallbackKm: NearbyRadiusKm): NearbyRadiusKm {
-  const km = radiusForPlace(place, NEARBY_RADII_KM, fallbackKm);
+  const km = placeKm(radiusForPlace(place, NEARBY_RADII_KM, fallbackKm));
   return (place.kind && ADDRESS_KINDS.has(place.kind)) || km >= PLACE_RADIUS_MIN ? km : PLACE_RADIUS_MIN;
 }
 

@@ -17,8 +17,10 @@ Issue: #840.
 ### R1. Two kinds of place
 
 - **A circle**: a centre and a radius. The radius is one of
-  `NEARBY_RADII_KM` (1, 2, 5, 10, 25, 50, 100 km); the default is
-  `NEARBY_RADIUS_DEFAULT` (10 km).
+  `PLACE_RADII_KM` (1, 2, 5, 10, 25, 50 km); the default is
+  `NEARBY_RADIUS_DEFAULT` (10 km). An address of 100 km, which was once
+  offered, opens at 50: 100 km around a city is tens of thousands of
+  species, most of a minute and a hundred requests to GBIF (R7).
 - **A protected area**: one site of the World Database on Protected Areas
   (WDPA), searched by its own boundary.
 
@@ -129,7 +131,7 @@ kingdom, then an overflowing kingdom's phyla, then classes, orders and
 families (in the checklist's own keys, as GBIF's facets give them), until
 every part is whole. Each overflowing part's own 10,000 are kept too, for
 any species the next rank down does not name. A small place costs one
-request; 100 km around London (41,000 species) about a hundred.
+request; a 50 km circle around a large city some tens.
 
 A part is left unsplit when there is no rank left to split by, or 40 seconds
 have passed. The answer is then `truncated` with `minRecords`, the fewest

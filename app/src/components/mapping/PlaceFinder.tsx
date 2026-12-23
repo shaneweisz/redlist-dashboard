@@ -7,7 +7,8 @@ import { chartControlClass } from "@/components/redlist/chart-controls";
 import { useSearchResults } from "@/hooks/mapping/useSearchResults";
 import { searchPlaces, type Place } from "@/lib/mapping/geocode";
 import { parseCoordinatePair } from "@/lib/mapping/georeferences";
-import { NEARBY_RADII_KM, type NearbyRadiusKm } from "@/lib/mapping/nearby-species";
+import type { NearbyRadiusKm } from "@/lib/mapping/nearby-species";
+import { PLACE_RADII_KM } from "@/lib/place";
 import { AREA_SEARCH_MIN, searchProtectedAreas, type ProtectedAreaHit } from "@/lib/mapping/protected-area-search";
 
 /**
@@ -119,7 +120,7 @@ export function PlaceFinder({
 export function RadiusChips({ value, onChange }: { value: number; onChange: (km: NearbyRadiusKm) => void }) {
   return (
     <div role="group" aria-label="Distance from the point" className="flex flex-wrap items-center gap-1">
-      {NEARBY_RADII_KM.map((km) => (
+      {PLACE_RADII_KM.map((km) => (
         <button key={km} type="button" aria-pressed={km === value} onClick={() => { if (km !== value) onChange(km); }}
           className={chartControlClass(km === value, "bg-sky-600 text-white border-sky-600")}>
           {km} km

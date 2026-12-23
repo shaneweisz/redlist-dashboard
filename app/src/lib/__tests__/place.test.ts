@@ -37,7 +37,11 @@ describe("parsePlace", () => {
 });
 
 describe("formatPlace", () => {
-  it.each(["-33.988,18.432,10", "-24.995,31.592,wdpa873", "-24.99512,31.59184,wdpa555612", "0,0,1", "51.5,-0.12,100"])("round-trips %s", (raw) => {
+  it("opens an address of 100 km, which is no longer offered, at the widest that is", () => {
+    expect(formatPlace(parsePlace("51.5,-0.12,100")!)).toBe("51.5,-0.12,50");
+  });
+
+  it.each(["-33.988,18.432,10", "-24.995,31.592,wdpa873", "-24.99512,31.59184,wdpa555612", "0,0,1", "51.5,-0.12,50"])("round-trips %s", (raw) => {
     expect(formatPlace(parsePlace(raw)!)).toBe(raw);
   });
 

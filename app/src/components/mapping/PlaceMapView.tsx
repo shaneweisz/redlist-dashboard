@@ -9,7 +9,7 @@
  * search, and under it what is picked, with one button that hands the place
  * to the dashboard. A protected area found by name is picked whole, its
  * boundary drawn. A click picks a circle around that point, drawn at once;
- * its radius is the offered distances (NEARBY_RADII_KM), by the panel's chips
+ * its radius is the offered distances (PLACE_RADII_KM), by the panel's chips
  * or by dragging the ring, and the protected areas the point is inside are
  * listed to pick in its place. The map lists no species of its own: the
  * dashboard's list does that, with every other filter beside it.
@@ -42,7 +42,7 @@ import {
   type NearbyRadiusKm,
 } from "@/lib/mapping/nearby-species";
 import { boundsOf, circleBounds } from "@/lib/mapping/place-on-map";
-import { circlePlace, PLACE_NAME_MAX, type PlaceFilter } from "@/lib/place";
+import { circlePlace, placeKm, PLACE_NAME_MAX, type PlaceFilter } from "@/lib/place";
 
 const MapOverlayLayers = dynamic(() => import("./overlays/MapOverlayLayers"), { ssr: false });
 const MapOverlayCallout = dynamic(() => import("./overlays/MapOverlayCallout"), { ssr: false });
@@ -97,9 +97,11 @@ export default function PlaceMapView({
   useDismissOnOutsideClick(overlaysRef, overlaysOpen, () => setOverlaysOpen(false));
 
   /** The radius the ring is drawn at and a circle is opened with. */
-  const [radiusKm, setRadiusKm] = useState<NearbyRadiusKm>(
+  const [radiusKm, setRadiusKmRaw] = useState<NearbyRadiusKm>(
     place?.place.kind === "circle" ? place.place.radiusKm : NEARBY_RADIUS_DEFAULT
   );
+  /** By chip or by the ring dragged: never wider than a place is. */
+  const setRadiusKm = useCallback((km: NearbyRadiusKm) => setRadiusKmRaw(placeKm(km)), []);
   /**
    * The view opens as a search, not a map: finding a place by name is the
    * common way in. The map is there once a place is picked or it is asked for.
