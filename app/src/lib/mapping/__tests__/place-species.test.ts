@@ -86,11 +86,49 @@ describe("wholeSpeciesList", () => {
     expect(list.minRecords).toBe(2_001);
   });
 
-  it("stops splitting at the deadline, and says what may be missing", async () => {
-    const { ask } = gbif([...many("x", 9_000, { kingdom: "N" }), ...many("p", 4_000, { kingdom: "P" })]);
-    let t = 0;
-    const list = await wholeSpeciesList(where, ask, { deadlineMs: 5, now: () => (t += 10) });
+  it("says so when a species the next rank down does not place may be missing", async () => {
+    const species = [...many("x", 6_000, { kingdom: "N", phylum: "RT" }), ...many("y", 5_000, { kingdom: "N", phylum: "CH" }), { key: "thin", n: 1, kingdom: "N" }];
+    const { ask } = gbif(species);
+    const list = await wholeSpeciesList(where, ask);
+    expect(list.counts.has("thin")).toBe(false);
     expect(list.minRecords).not.toBeNull();
+  });
+
+  it("asks nothing more once its time is up, and gives what it holds as incomplete", async () => {
+    const { ask, asked } = gbif([...many("x", 9_000, { kingdom: "N" }), ...many("p", 4_000, { kingdom: "P" })]);
+    let t = 0;
+    const list = await wholeSpeciesList(where, ask, { deadlineMs: 45, now: () => (t += 10) });
+    expect(list.failed).toBe(true);
+    expect(list.counts.size).toBeGreaterThan(0);
+    expect(list.counts.size).toBeLessThan(13_000);
+    expect(asked.length).toBeLessThan(6);
+  });
+
+  it("fails when not even the first page comes", async () => {
+    const { ask } = gbif(many("a", 40, {}), () => true);
+    await expect(wholeSpeciesList(where, ask)).rejects.toThrow();
+  });
+
+  it("asks five times for a list just over a page, not eleven", async () => {
+    const { ask, asked } = gbif(many("a", 1_001, { kingdom: "N" }));
+    const list = await wholeSpeciesList(where, ask);
+    expect(list.counts.size).toBe(1_001);
+    expect(asked).toHaveLength(5);
+  });
+
+  it("asks no more than four at a time", async () => {
+    const { ask } = gbif([...many("x", 9_000, { kingdom: "N" }), ...many("p", 4_000, { kingdom: "P" })]);
+    let running = 0;
+    let most = 0;
+    const slow = async (url: string) => {
+      most = Math.max(most, ++running);
+      await new Promise((r) => setTimeout(r, 1));
+      running -= 1;
+      return ask(url);
+    };
+    await wholeSpeciesList(where, slow);
+    expect(most).toBeLessThanOrEqual(4);
+    expect(most).toBeGreaterThan(1);
   });
 
   it("marks a list with a failed part", async () => {

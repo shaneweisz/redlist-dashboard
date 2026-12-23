@@ -108,7 +108,7 @@ export function SpeciesPaneHeader() {
           : <><span className="text-base font-bold tabular-nums">{totalFiltered.toLocaleString()}</span><span className="text-sm font-semibold">species</span></>}
       </h2>
       {leftOut != null && !answerPending && (
-        <span data-place-cap className="text-xs text-zinc-500 dark:text-zinc-400" title="GBIF lists at most 10,000 species for a place, the most recorded. A smaller place lists them all.">
+        <span data-place-cap className="text-xs text-zinc-500 dark:text-zinc-400" title="GBIF's whole list for this place could not be read in the time allowed. Try again, or a smaller place.">
           Species with fewer than {leftOut.toLocaleString()} GBIF records here may be missing
         </span>
       )}

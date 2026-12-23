@@ -25,8 +25,8 @@
  */
 import { NextRequest, NextResponse } from "next/server";
 import { CACHE_1H } from "@/lib/cache-headers";
-import { gbifJson } from "@/lib/gbif-fetch";
-import { wholeSpeciesList } from "@/lib/mapping/place-species";
+import { gbifJson, gbifJsonOnce } from "@/lib/gbif-fetch";
+import { wholeSpeciesListOnce } from "@/lib/mapping/place-species";
 import { normalizeCategory } from "@/config/taxa";
 import { threatTags } from "@/lib/mapping/nearby-threats";
 import { getAssessedByGbifKeys, getHigherTaxonNames, getTreeGenera, getUnassessedByGbifKeys } from "@/lib/data/species-duckdb";
@@ -113,7 +113,11 @@ export async function GET(request: NextRequest) {
     const [first, ...rest] = nearbyFacetUrls({ ...where, categories: NEARBY_SCOPE_CATEGORIES[scope], limit });
     // The Place filter's list is the whole of it, asked in parts where GBIF's
     // paging stops short (place-species.ts); the panels' is the top of it.
-    const whole = keysOnly ? wholeSpeciesList(where, (url) => gbifJson(url)) : null;
+    // Caught here and thrown where it is awaited: a rejection while the count
+    // is still on its way has a listener.
+    const whole = keysOnly
+      ? wholeSpeciesListOnce(where, gbifJsonOnce).then((list) => ({ list }), (error: unknown) => ({ error }))
+      : null;
     const [faceted, all] = (await Promise.all([
       whole ? null : gbifJson(first),
       gbifJson(
@@ -141,7 +145,9 @@ export async function GET(request: NextRequest) {
       if (r.status === "rejected") tailFailed = true;
       return r.status === "fulfilled" ? (r.value?.facets?.[0]?.counts ?? []) : [];
     });
-    const wholeList = await whole;
+    const answered = await whole;
+    if (answered && "error" in answered) throw answered.error;
+    const wholeList = answered?.list ?? null;
     if (wholeList?.failed) tailFailed = true;
     const counts: GbifFacetCount[] = wholeList
       ? [...wholeList.counts].map(([name, count]) => ({ name, count }))

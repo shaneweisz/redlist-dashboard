@@ -291,11 +291,12 @@ export default function PlaceMapView({
       if ((e.originalEvent?.target as HTMLElement | null)?.closest(".maplibregl-marker")) return;
       const { lng, lat } = e.lngLat;
       openAt(lng, lat);
-      // A circle too small to see from here is framed: what would open is shown.
+      // A circle too small to see from here (a dot) is framed: what would open
+      // is shown. One that can be seen is left where the reader was looking.
       const map = mapRef.current;
       if (!map) return;
       const [[w], [east]] = circleBounds(lat, lng, radiusKm);
-      if (Math.abs(map.project([east, lat]).x - map.project([w, lat]).x) < 48) fit(circleBounds(lat, lng, radiusKm));
+      if (Math.abs(map.project([east, lat]).x - map.project([w, lat]).x) < 16) fit(circleBounds(lat, lng, radiusKm));
     },
     [openAt, fit, radiusKm]
   );
@@ -384,6 +385,9 @@ export default function PlaceMapView({
             <button type="button" data-place-undo className={PANEL_ROW}
               onClick={() => {
                 ++elevationQueryId.current;
+                // A boundary still on its way from a search is not what is wanted now.
+                ++siteAsk.current;
+                setSiteNote(null);
                 setClicked(null);
                 overlays.clearAnswers();
                 setPicked(replaced);
@@ -413,6 +417,8 @@ export default function PlaceMapView({
                   onBlur={() => setPreviewArea(null)}
                   onClick={() => {
                     ++elevationQueryId.current;
+                    ++siteAsk.current;
+                    setSiteNote(null);
                     setPreviewArea(null);
                     setPicked({ name: park.site.name, designation: park.site.designation ?? null, geometry: park.ready.geometry, filter });
                     const bounds = boundsOf(park.ready.geometry);

@@ -41,7 +41,8 @@ export function PlaceSearchSections({
     const seen = new Set<string>();
     return rows.filter((row) => !seen.has(line(row)) && !!seen.add(line(row)));
   };
-  const areasListed = once(areas.results ?? [], (hit) => `${hit.name}|${hit.designation}|${hit.country}`);
+  // Protected areas are one row a site already; two of one name are told apart by their size.
+  const areasListed = areas.results ?? [];
   const placesListed = once(
     (places.results ?? []).filter((place) => !(isParkKind(place.kind) && listed.has(foldName(place.name)))),
     (place) => `${place.name}|${place.kind}|${place.context}`,
@@ -65,6 +66,7 @@ export function PlaceSearchSections({
                 <span className="text-zinc-500 dark:text-zinc-400">
                   {hit.designation && <> · {hit.designation}</>}
                   {hit.country && <> · {hit.country}</>}
+                  {hit.areaKm2 > 0 && <> · {hit.areaKm2 >= 10 ? Math.round(hit.areaKm2).toLocaleString() : hit.areaKm2.toPrecision(2)} km²</>}
                 </span>
               </button>
             ))

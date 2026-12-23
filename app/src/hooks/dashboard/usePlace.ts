@@ -39,6 +39,9 @@ export interface PlaceState {
 
 const NO_SPECIES = () => false;
 
+/** A failure a second ask would only repeat. */
+class FinalError extends Error {}
+
 /** The species recorded in a place, asked of /api/nearby-species once. */
 async function fetchPlace(place: DashboardPlace, signal: AbortSignal): Promise<PlaceAnswer> {
   const params = new URLSearchParams({ lat: String(place.lat), lng: String(place.lng) });
@@ -57,7 +60,7 @@ async function fetchPlace(place: DashboardPlace, signal: AbortSignal): Promise<P
       if (signal.aborted) throw e;
       throw new Error("The protected area's boundary could not be loaded from WDPA");
     }
-    if (!park) throw new Error("WDPA has no boundary for this protected area, or it cannot be searched");
+    if (!park) throw new FinalError("WDPA has no boundary for this protected area, or it cannot be searched");
     params.set("geometry", park.ready.wkt);
     simplified = park.ready.simplified;
     siteName = park.site.name;
@@ -73,7 +76,8 @@ async function fetchPlace(place: DashboardPlace, signal: AbortSignal): Promise<P
   });
   const body = await r.json().catch(() => null);
   // The route's own reason when it gives one ("geometry is too long for GBIF to accept").
-  if (!r.ok || !body) throw new Error(body?.error ?? "The species recorded here could not be loaded");
+  // The route asked GBIF in full, with its own second tries: asking again is that much again.
+  if (!r.ok || !body) throw new FinalError(body?.error ?? "The species recorded here could not be loaded");
   const result = body as NearbyKeysResult;
   return {
     records: new Map(result.keys),
@@ -106,9 +110,9 @@ export function usePlace(filter: PlaceFilter | null) {
     if (!place || !key) return;
     const controller = new AbortController();
     fetchPlace(place, controller.signal)
-      // Asked once more before saying so: GBIF and WDPA both drop the odd request.
+      // Asked once more before saying so, where that could help: a dropped connection, or WDPA's.
       .catch((e: unknown) => {
-        if (controller.signal.aborted) throw e;
+        if (controller.signal.aborted || e instanceof FinalError) throw e;
         return fetchPlace(place, controller.signal);
       })
       .then((answer) => setResult({ key, answer }))

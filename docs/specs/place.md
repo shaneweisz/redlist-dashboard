@@ -96,13 +96,12 @@ With `keys=1` the route answers:
 - The species' own rows (names, categories) are not read: the browser holds
   them.
 - Records counted: GBIF's with coordinates and without geospatial issues.
-- `truncated`: GBIF returned as many species as the limit, so there may be
-  more, or a later page of the answer failed. Either way the keys are the most
-  recorded species and not all of them.
-- `minRecords`: when GBIF returned as many species as the limit, the fewest
-  records any of them has in the place: a species with fewer there is one of
-  those left out. Null below the limit.
-- Cached at the edge for an hour, unless a later page failed or the crediting
+- `truncated`: the list may not be whole (R7): a part of it could not be
+  split, a request failed, or the time ran out.
+- `minRecords`: when a part could not be made whole, the fewest records
+  among that part's 10,000: a species with fewer there may be missing. Null
+  otherwise.
+- Cached at the edge for an hour, unless it is `truncated` or the crediting
   lookup failed.
 
 ### R6. Which species pass
@@ -129,17 +128,26 @@ GBIF lists the species of one question most recorded first and stops at the
 10,000th. A list that reaches the stop is asked for again in parts: by
 kingdom, then an overflowing kingdom's phyla, then classes, orders and
 families (in the checklist's own keys, as GBIF's facets give them), until
-every part is whole. An overflowing part's own 10,000 are kept too, for any
-species the next rank down does not place, unless that rank's parts add up
-to all of its records. A small place costs one
-request; a 50 km circle around a large city some tens.
+every part is whole. A small place costs one request; a part of 1,000 to
+10,000 species five or eleven; a 50 km circle around a large city a hundred
+or more. Four are made at a time, each tried twice, and two readers asking
+for the same place at once share one ask.
 
-A part is left unsplit when there is no rank left to split by, or 40 seconds
-have passed. The answer is then `truncated` with `minRecords`, the fewest
-records among that part's 10,000: a species with fewer may be missing. The
-card says so (R10) and the list beside its count: "Species with fewer than
-4 GBIF records here may be missing". Such an answer is not cached, nor one
-with a failed request. Crediting (R5) can merge two of GBIF's species into
+The answer is `truncated`, and says what may be missing, when:
+
+- a part past the stop has no rank left to split by, or the next rank down
+  does not place all of its records (the parts add up to fewer than it
+  has). Its own 10,000 are kept, and `minRecords` is the fewest records
+  among them: a species with fewer may be missing;
+- a request failed, or 40 seconds passed: nothing more is asked, what is on
+  its way is ended, and what is held is the answer.
+
+The card says so (R10) and the list beside its count: "Species with fewer
+than 4 GBIF records here may be missing". Such an answer is not cached. If
+not even the first page comes, the place fails (R8). The browser does not
+ask the route again by itself after a failure of the route's: that would be
+the same requests again.
+Crediting (R5) can merge two of GBIF's species into
 one key, so the keys can number fewer than GBIF's species.
 
 ### R8. While it loads, and when it fails
@@ -147,7 +155,9 @@ one key, so the keys can number fewer than GBIF's species.
 - While the answer is on its way, the charts and the list show their spinners.
   No earlier place's answer stands in.
 - A failed ask is made once more by itself before anything is said, "Try
-  again" included.
+  again" included, where a second ask could differ: a dropped connection or
+  WDPA's boundary. Not after the route's own failure, nor for a site with no
+  boundary.
 - If it fails again, the charts and the list give way to one panel: "<name>
   could not be loaded", the reason with "so no species are shown", and
   three ways on: "Try again", "Leave the
@@ -421,9 +431,11 @@ its own request, shown under its own heading:
 
 Each heading says what picking under it gives ("species recorded inside the
 boundary", "species recorded within a distance of the point"). A park the
-protected areas list is not listed again as a place. In the Place view's
-callout a site is named with its designation where its name does not say it
-("Species recorded in Galápagos (National Park)").
+protected areas list is not listed again as a place, and places that read
+the same are listed once. A protected area's row ends with its size, which
+tells two of one name apart. In the Place view's panel a site is named with
+its designation where its name does not say it ("Galápagos (National
+Park)").
 
 Each says for itself that it is searching, that it found nothing, or that it
 could not be reached, so one being down leaves the other working. Nothing is
