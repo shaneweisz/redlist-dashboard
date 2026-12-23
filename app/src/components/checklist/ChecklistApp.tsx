@@ -11,6 +11,7 @@
  */
 import { Component, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal, flushSync } from "react-dom";
+import { circlePlace, formatPlace } from "@/lib/place";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import TaxaIcon from "@/components/TaxaIcon";
@@ -1243,7 +1244,7 @@ function ChecklistPage({
               <>
                 Try a wider radius on the{" "}
                 <Link
-                  href={`/nearby?${placeParams({ ...place, wkt: undefined })}`}
+                  href={`/?layout=place&place=${formatPlace(circlePlace(place.lat, place.lng, place.radiusKm))}`}
                   className="text-emerald-700 hover:underline dark:text-emerald-400"
                 >
                   map

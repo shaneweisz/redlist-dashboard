@@ -97,11 +97,11 @@ export function RailFilterPills() {
  *  that folds the list to a rail; under them, those filters. (The name filter is in the
  *  table, beside its Name heading.) */
 export function SpeciesPaneHeader() {
-  const { selectedSpeciesKey, setListFolded, singlePane, speciesLoading, speciesView, textPending, totalFiltered } = useDashboard();
+  const { selectedSpeciesKey, setListFolded, singlePane, speciesLoading, speciesView, answerPending, totalFiltered } = useDashboard();
   return (
     <div className="shrink-0 flex flex-wrap items-center gap-x-2 gap-y-1.5 min-h-11 px-3 py-1.5 bg-white dark:bg-zinc-900 border-b border-zinc-200 dark:border-zinc-800">
       <h2 data-species-count className="flex items-baseline gap-1.5 whitespace-nowrap text-zinc-900 dark:text-zinc-100">
-        {(speciesLoading && totalFiltered === 0) || textPending
+        {(speciesLoading && totalFiltered === 0) || answerPending
           ? <><Spinner className="h-3.5 w-3.5 self-center" /><span className="text-sm font-semibold">Species</span></>
           : <><span className="text-base font-bold tabular-nums">{totalFiltered.toLocaleString()}</span><span className="text-sm font-semibold">species</span></>}
       </h2>

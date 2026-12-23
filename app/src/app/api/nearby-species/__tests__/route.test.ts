@@ -102,4 +102,15 @@ describe("/api/nearby-species checklist paging", () => {
     expect(whole).toHaveProperty("threat_tags");
     expect(whole).toHaveProperty("assessment_id");
   });
+
+  it("answers keys=1 with keys and counts alone, most recorded first", async () => {
+    gbif({ 0: 3 });
+    const res = await GET(new NextRequest("http://localhost/api/nearby-species?lat=0&lng=0&radiusKm=10&scope=all&limit=10000&keys=1"));
+    expect(await res.json()).toEqual({
+      totalRecords: 123,
+      truncated: false,
+      keys: [["K0", 10_000], ["K1", 9999], ["K2", 9998]],
+    });
+    expect(res.headers.get("Cache-Control")).not.toBeNull();
+  });
 });

@@ -8,6 +8,7 @@ import { geometryForGbif, type GbifGeometry } from "@/lib/mapping/gbif-geometry"
 import { isParkKind, radiusForPlace, type Place } from "@/lib/mapping/geocode";
 import { identifyProtectedAreas, type ProtectedArea } from "@/lib/mapping/protected-areas";
 import { NEARBY_RADII_KM, type NearbyRadiusKm, type NearbyScope } from "@/lib/mapping/nearby-species";
+import { circlePlace, isPlaceSiteId, parkPlace, PLACE_NAME_MAX, type PlaceFilter } from "@/lib/place";
 
 /**
  * How coarsely WDPA may hand back a boundary that's going to be searched, in
@@ -52,6 +53,17 @@ export async function parksAt(lat: number, lng: number, signal?: AbortSignal): P
   return out;
 }
 
+/**
+ * The site a search result means, of those at its point: the one of its name,
+ * else the first. A point is often inside several (Table Mountain National
+ * Park lies within the Cape Floral Region Protected Areas, a World Heritage
+ * site WDPA lists first), and the one searched for is the one wanted.
+ */
+export function parkNamed(parks: ParkHere[], name: string): ParkHere | undefined {
+  const wanted = name.trim().toLowerCase();
+  return parks.find((p) => p.site.name.trim().toLowerCase() === wanted) ?? parks[0];
+}
+
 /** A park's checklist: its own boundary, named after it. */
 export function parkChecklistHref(park: ParkHere, at: { lat: number; lng: number }, scope: NearbyScope = "all"): string {
   const lat = snapToGrid(at.lat);
@@ -86,7 +98,45 @@ export async function placeChecklistHref(place: Place, opts: { fallbackKm: Nearb
     const parks = await parksAt(at.lat, at.lng, giveUp.signal)
       .catch(() => [])
       .finally(() => clearTimeout(timer));
-    if (parks[0]) return parkChecklistHref(parks[0], at, scope);
+    const park = parkNamed(parks, place.name);
+    if (park) return parkChecklistHref(park, at, scope);
   }
   return circleChecklistHref(at, km, place.name, scope);
+}
+
+/**
+ * A search result as the dashboard's Place filter (docs/specs/place.md, R10):
+ * a park's own boundary when WDPA has a site at its point, else the circle
+ * that fits the place. The same choice placeChecklistHref makes for a checklist.
+ */
+export async function placeFilterFromSearch(place: Place, fallbackKm: NearbyRadiusKm, signal?: AbortSignal): Promise<PlaceFilter> {
+  if (isParkKind(place.kind)) {
+    const giveUp = new AbortController();
+    const abort = () => giveUp.abort();
+    signal?.addEventListener("abort", abort);
+    const timer = setTimeout(abort, 15_000);
+    const parks = await parksAt(place.lat, place.lng, giveUp.signal)
+      .catch(() => [])
+      .finally(() => {
+        clearTimeout(timer);
+        signal?.removeEventListener("abort", abort);
+      });
+    const found = parkNamed(parks, place.name);
+    const park = found && parkFilter(found, place);
+    if (park) return park;
+  }
+  return { place: circlePlace(place.lat, place.lng, radiusForPlace(place, NEARBY_RADII_KM, fallbackKm)), name: place.name.slice(0, PLACE_NAME_MAX) };
+}
+
+/** A protected area found at a point, as the Place filter; null for a site whose id an address can't carry. */
+export function parkFilter(park: ParkHere, at: { lat: number; lng: number }): PlaceFilter | null {
+  if (!isPlaceSiteId(park.site.siteId)) return null;
+  return { place: parkPlace(at.lat, at.lng, park.site.siteId), name: park.site.name.slice(0, PLACE_NAME_MAX) };
+}
+
+/** The checklist of the dashboard's place: its boundary as it was searched (`wkt`), or its circle. */
+export function placeFilterChecklistHref(filter: PlaceFilter, wkt: string | null): string {
+  const { place, name } = filter;
+  if (place.kind === "park") return wkt ? checklistHref({ lat: place.lat, lng: place.lng, radiusKm: 10, wkt, scope: "all" }, name) : "/checklist";
+  return circleChecklistHref(place, place.radiusKm, name);
 }

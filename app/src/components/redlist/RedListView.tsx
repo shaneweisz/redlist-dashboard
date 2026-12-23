@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import dynamic from "next/dynamic";
 import { useDashboardState } from "@/hooks/dashboard/useDashboardState";
 import { DashboardContext } from "@/components/dashboard/DashboardContext";
 
@@ -41,10 +42,14 @@ interface RedListViewProps {
   viewModeFromUrl?: boolean;
 }
 
+// MapLibre reaches for `window` and a WebGL context on mount, so the Place
+// view's map is loaded in the browser only, and only when that view is opened.
+const PlaceMapView = dynamic(() => import("@/components/mapping/PlaceMapView"), { ssr: false });
+
 export default function RedListView(props: RedListViewProps = {}) {
   const dashboard = useDashboardState(props);
   const brand = useBrand();
-  const { assessmentScope, countryScope, error, isNewAssessments, layoutMode, panesActive } = dashboard;
+  const { assessmentScope, countryScope, error, filters, isNewAssessments, layoutMode, openPlace, panesActive } = dashboard;
 
   // A taxon's charts and species are the panes (see panesActive); what is
   // left for this page is the way into one: the summary tables, and the
@@ -117,12 +122,16 @@ export default function RedListView(props: RedListViewProps = {}) {
           picked the map lives in a 2-col grid whose height comes from the
           table beside it, and in every non-country layout this wrapper holds
           the full taxa table, which should keep sizing to its own content. */}
-      <div className={layoutMode === "country" && !countryScope ? "flex-1 min-h-0 flex flex-col" : undefined}>
+      <div className={(layoutMode === "country" && !countryScope) || layoutMode === "place" ? "flex-1 min-h-0 flex flex-col" : undefined}>
       {/* Only on the Taxa landing: the examples are filters on taxa, and the
           other groupings' rows (countries, realms, groups) are not where they
           lead. And only under the Global scope: they open global assessments,
           so from a region's they would quietly switch the scope back. */}
-      <DashboardTaxaSummary footerStart={layoutMode === null && !assessmentScope ? examples : undefined} />
+      {/* Group by Place is a map to pick a place on, in the summary table's
+          place: what is picked opens All Species narrowed to it. */}
+      {layoutMode === "place"
+        ? <PlaceMapView place={filters.place} onOpen={openPlace} />
+        : <DashboardTaxaSummary footerStart={layoutMode === null && !assessmentScope ? examples : undefined} />}
       </div>
       {/* Error state */}
       {error && (

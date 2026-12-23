@@ -2,6 +2,7 @@
 
 import posthog from "posthog-js";
 import { PostHogProvider as PHProvider } from "posthog-js/react";
+import { scrubLocationProperties } from "@/lib/analytics/scrub-location";
 
 if (
   typeof window !== "undefined" &&
@@ -28,6 +29,16 @@ if (
     // answered were not worth asking people for that. Turning it back on is a
     // consent question again, not a one-line config change — see #537.
     disable_session_recording: true,
+    // The Place filter's value never leaves the browser: a place can be where
+    // the reader is standing, and the page's address carries it.
+    before_send: (event) => {
+      if (event) {
+        scrubLocationProperties(event.properties);
+        scrubLocationProperties(event.$set);
+        scrubLocationProperties(event.$set_once);
+      }
+      return event;
+    },
   });
 }
 

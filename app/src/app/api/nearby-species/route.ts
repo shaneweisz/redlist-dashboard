@@ -14,6 +14,11 @@
  * come without the assessment detail (NEARBY_CHECKLIST_FIELDS): a list that long
  * is ticked off, not read into.
  *
+ * `keys=1` answers with the species' keys and record counts alone
+ * (NearbyKeysResult): the dashboard's Place filter, which already holds the
+ * rows and only needs to know which of them are recorded here
+ * (docs/specs/place.md, R5). Nothing is read from the sync's species tables.
+ *
  * `exclude` is the GBIF key of the species whose map this is: it is trivially
  * its own neighbour, and its own threats would dominate the summary it is meant
  * to be compared against.
@@ -41,6 +46,7 @@ import {
   snapRadiusKm,
   nearbyFacetUrls,
   GBIF_FACET_PAGE,
+  type NearbyKeysResult,
   type NearbyResult,
   type NearbySpecies,
 } from "@/lib/mapping/nearby-species";
@@ -64,6 +70,7 @@ export async function GET(request: NextRequest) {
   const geometry = sp.get("geometry");
   const scope = parseScope(sp.get("scope"));
   const limit = parseListLimit(sp.get("limit"));
+  const keysOnly = sp.get("keys") === "1";
 
   let where: NearbyWhere;
   let lat = Number(sp.get("lat"));
@@ -133,14 +140,31 @@ export async function GET(request: NextRequest) {
     // that counts it whole (occurrence-taxa.ts), and its points route asks for
     // the same taxa. A key nothing counts stays as itself.
     const facetKeys = counts.map((c) => String(c.name));
+    let ownersFailed = false;
     const byKey = creditToOwners(
       new Map(counts.map((c) => [String(c.name), c.count])),
       await ownersOfSpeciesKeys(facetKeys).catch((error) => {
         reportDegraded("nearby-species owners", error);
+        ownersFailed = true;
         return new Map<string, string>();
       }),
     );
     if (exclude) byKey.delete(exclude);
+
+    // The Place filter's answer: which species, and how many records each. The
+    // facet came back most recorded first, but crediting moves counts between
+    // keys, so the order is made again.
+    if (keysOnly) {
+      const truncated = counts.length >= limit || tailFailed;
+      const result: NearbyKeysResult = {
+        totalRecords: all?.count ?? 0,
+        truncated,
+        keys: [...byKey].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])),
+      };
+      // Not kept at the edge when part of it is missing: a later page, or the
+      // crediting, without which a split's species would fail the filter for an hour.
+      return NextResponse.json(result, tailFailed || ownersFailed ? undefined : { headers: CACHE_1H });
+    }
 
     // The tree genera alongside, not after: on a cold container they're a scan of their own.
     // Without them a plant with no growth form is simply not known.

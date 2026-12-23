@@ -1,15 +1,15 @@
 import Link from "next/link";
 
 const TOOLS = [
-  { href: "/nearby", label: "Species near a place" },
   { href: "/checklist", label: "Checklists" },
 ];
 
 /**
  * The pages of their own, linked from the footer: each asks from another
- * end than the dashboard's (a place, a place's species to tick off), so
- * they sit beside it rather than in its bar (but for the checklists' icon
- * on the home page, ChecklistLink).
+ * end than the dashboard's (a place's species to tick off), so they sit
+ * beside it rather than in its bar (but for the checklists' icon on the home
+ * page, ChecklistLink). The species recorded at a place are the dashboard's
+ * own now: its Place filter, and Group by Place.
  * Plain links, so they open in a new tab like any other.
  */
 export function MoreTools({ current, className = "" }: { current?: string; className?: string }) {

@@ -1,0 +1,269 @@
+"use client";
+
+import React, { useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { HoverTooltip } from "@/components/redlist/tooltips";
+import { chartControlClass } from "@/components/redlist/chart-controls";
+import { Spinner } from "@/components/dashboard/parts";
+import { useDashboard } from "@/components/dashboard/DashboardContext";
+import { SKIP_PLACE } from "@/lib/dashboard/values";
+import { placeFilterChecklistHref, placeFilterFromSearch } from "@/lib/checklist/from-place";
+import { GEOCODER_ATTRIBUTION, formatKind, isParkKind, searchPlaces, type Place } from "@/lib/mapping/geocode";
+import { parseCoordinatePair } from "@/lib/mapping/georeferences";
+import { locate, locateFailureMessage, platformOf } from "@/lib/mapping/locate";
+import { NEARBY_CHECKLIST_LIMIT, NEARBY_RADII_KM, NEARBY_RADIUS_DEFAULT } from "@/lib/mapping/nearby-species";
+import { circlePlace, placeLabel, type PlaceFilter } from "@/lib/place";
+
+/** "21%"; "<1%" for a share that rounds to nothing but isn't. */
+const percentOf = (part: number, whole: number) => {
+  const pct = Math.round((part / whole) * 100);
+  return part > 0 && pct === 0 ? "<1%" : `${pct}%`;
+};
+
+const LINK = "underline decoration-dotted hover:text-zinc-700 dark:hover:text-zinc-200";
+
+/**
+ * The Place filter (docs/specs/place.md, R10): the species GBIF has records of
+ * in a place, as a filter like any other card's. A place is searched for, or
+ * is where the reader is, or is picked on the Place view's map; every chart,
+ * the map and the list then count the species recorded there.
+ *
+ * The count reads like the Assessment text card's: how many of the species the
+ * other filters select are recorded in the place.
+ */
+export function PlaceCard() {
+  const {
+    chartsLoading, filters, goToPlaceView, isNewAssessments, matchesFilters, placeState, setFilter, taxaFilteredSpecies,
+  } = useDashboard();
+  const filter = filters.place;
+  const { answer, loading, error, retry } = placeState;
+
+  const [draft, setDraft] = useState("");
+  const [results, setResults] = useState<Place[] | null>(null);
+  /** What the card is waiting on, or why the last ask came to nothing. */
+  const [note, setNote] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  /** The ask on its way: a newer one, or a place set meanwhile, drops it. */
+  const asked = useRef(0);
+
+  const setPlace = (next: PlaceFilter | null) => {
+    asked.current += 1;
+    setBusy(false);
+    setNote(null);
+    setResults(null);
+    setDraft("");
+    setFilter("place", next);
+  };
+
+  const search = async () => {
+    const q = draft.trim();
+    if (q.length < 2) return;
+    // A pasted pair of coordinates is a place already.
+    const pair = parseCoordinatePair(q);
+    if (pair) return setPlace({ place: circlePlace(pair.lat, pair.lon, NEARBY_RADIUS_DEFAULT), name: null });
+    const mine = ++asked.current;
+    setBusy(true);
+    setNote(null);
+    setResults(null);
+    try {
+      const found = await searchPlaces(q);
+      if (asked.current !== mine) return;
+      setResults(found);
+      if (found.length === 0) setNote("No place by that name was found.");
+    } catch {
+      if (asked.current === mine) setNote("The place search could not be reached. Try again in a moment.");
+    } finally {
+      if (asked.current === mine) setBusy(false);
+    }
+  };
+
+  const pick = async (place: Place) => {
+    const mine = ++asked.current;
+    setBusy(true);
+    setNote(isParkKind(place.kind) ? `Finding the boundary of ${place.name}…` : null);
+    const next = await placeFilterFromSearch(place, NEARBY_RADIUS_DEFAULT);
+    if (asked.current === mine) setPlace(next);
+  };
+
+  const nearMe = async () => {
+    const mine = ++asked.current;
+    setBusy(true);
+    setResults(null);
+    setNote("Finding you…");
+    const fix = await locate();
+    if (asked.current !== mine) return;
+    if (!fix.ok) {
+      setBusy(false);
+      return setNote(locateFailureMessage(fix.reason, platformOf(navigator.userAgent, navigator.maxTouchPoints)));
+    }
+    setPlace({ place: circlePlace(fix.lat, fix.lng, NEARBY_RADIUS_DEFAULT), name: null });
+  };
+
+  /** The species every other filter selects, and how many of them are recorded in the place. */
+  const counts = useMemo(() => {
+    // Not counted against a list that hasn't arrived: that reads "0 of 0".
+    if (!answer || chartsLoading) return null;
+    let within = 0;
+    let matched = 0;
+    for (const s of taxaFilteredSpecies) {
+      if (!matchesFilters(s, SKIP_PLACE)) continue;
+      within += 1;
+      if (s.gbif_species_key != null && answer.records.has(s.gbif_species_key)) matched += 1;
+    }
+    return { within, matched };
+  }, [answer, taxaFilteredSpecies, matchesFilters, chartsLoading]);
+
+  const title = (
+    <span className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+      Place
+      <HoverTooltip
+        text={
+          <span className="block max-w-xs text-left">
+            The species GBIF has records of in a place: within a distance of a point, or inside a
+            protected area&rsquo;s boundary (World Database on Protected Areas). Records with
+            coordinates, without geospatial issues.
+          </span>
+        }
+      >
+        <span tabIndex={0} className="ml-1 cursor-help text-xs font-normal text-zinc-400">ⓘ</span>
+      </HoverTooltip>
+    </span>
+  );
+
+  if (!filter) {
+    return (
+      <div data-place-card className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3 flex flex-col gap-2">
+        <div className="flex items-center justify-between gap-2">{title}</div>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void search();
+          }}
+          className="flex items-center gap-1.5"
+        >
+          <input
+            type="search"
+            value={draft}
+            onChange={(e) => {
+              setDraft(e.target.value);
+              if (!e.target.value) { setResults(null); setNote(null); }
+            }}
+            placeholder="A place or protected area"
+            aria-label="Search for a place or protected area"
+            className="min-w-0 flex-1 px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-zinc-400 dark:focus:ring-zinc-500 text-sm"
+          />
+          <button
+            type="submit"
+            disabled={busy || draft.trim().length < 2}
+            className="px-2.5 py-1.5 rounded-lg text-sm font-medium bg-zinc-800 text-white hover:bg-zinc-900 dark:bg-zinc-200 dark:text-zinc-900 dark:hover:bg-white disabled:opacity-40 disabled:cursor-default transition-colors"
+          >
+            Search
+          </button>
+        </form>
+
+        {results && results.length > 0 && (
+          <ul data-place-results className="flex flex-col divide-y divide-zinc-100 dark:divide-zinc-800 rounded-lg border border-zinc-200 dark:border-zinc-700 text-xs" title={GEOCODER_ATTRIBUTION}>
+            {results.map((place) => (
+              <li key={place.id}>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void pick(place)}
+                  className="w-full px-2 py-1 text-left hover:bg-zinc-50 dark:hover:bg-zinc-800 disabled:opacity-50"
+                >
+                  <span className="font-medium text-zinc-800 dark:text-zinc-100">{place.name}</span>
+                  <span className="text-zinc-500 dark:text-zinc-400">
+                    {place.kind && <> · {formatKind(place.kind)}</>}
+                    {place.context && <> · {place.context}</>}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <div className="flex flex-wrap items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400">
+          <button type="button" disabled={busy} onClick={() => void nearMe()} className={chartControlClass(false, "")}>
+            Near me
+          </button>
+          {/* The map is a landing page, which is always of the species assessed. */}
+          {!isNewAssessments && (
+            <button type="button" onClick={goToPlaceView} className={chartControlClass(false, "")}>
+              Choose on a map
+            </button>
+          )}
+          {busy && <Spinner className="h-3 w-3" />}
+          {note && <span>{note}</span>}
+        </div>
+      </div>
+    );
+  }
+
+  const { place, name } = filter;
+  return (
+    <div data-place-card className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3 flex flex-col gap-2">
+      <div className="flex items-center justify-between gap-2">
+        {title}
+        <button
+          type="button"
+          onClick={() => setPlace(null)}
+          className={chartControlClass(false, "")}
+          title="Remove the place filter"
+        >
+          Clear
+        </button>
+      </div>
+
+      <p className="text-sm text-zinc-800 dark:text-zinc-100">{placeLabel(place, name ?? answer?.siteName)}</p>
+
+      {place.kind === "circle" && (
+        <div role="group" aria-label="Distance from the point" className="flex flex-wrap items-center gap-1">
+          {NEARBY_RADII_KM.map((km) => (
+            <button
+              key={km}
+              type="button"
+              aria-pressed={km === place.radiusKm}
+              onClick={() => { if (km !== place.radiusKm) setFilter("place", { place: circlePlace(place.lat, place.lng, km), name }); }}
+              className={chartControlClass(km === place.radiusKm, "bg-sky-600 text-white border-sky-600")}
+            >
+              {km} km
+            </button>
+          ))}
+        </div>
+      )}
+
+      {error ? (
+        <p className="text-xs text-amber-600 dark:text-amber-400">
+          {error}.{" "}
+          <button type="button" onClick={retry} className="underline">Try again</button>
+        </p>
+      ) : loading || !answer || !counts ? (
+        <p className="flex items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
+          <Spinner className="h-3 w-3" /> {place.kind === "park" ? "Reading the boundary and GBIF’s records…" : "Reading GBIF’s records…"}
+        </p>
+      ) : (
+        <div className="space-y-1 text-xs text-zinc-500 dark:text-zinc-400">
+          <p>
+            <span className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+              {counts.matched.toLocaleString()}
+            </span>{" "}
+            of the {counts.within.toLocaleString()} species selected have GBIF records here
+            {counts.within > 0 && <> ({percentOf(counts.matched, counts.within)})</>}
+            <span className="pl-1.5 text-zinc-400 dark:text-zinc-500">
+              · {answer.records.size.toLocaleString()} species recorded here in all
+            </span>
+          </p>
+          {answer.truncated && (
+            <p>This place holds more species than are counted: the {NEARBY_CHECKLIST_LIMIT.toLocaleString()} most recorded.</p>
+          )}
+          {answer.simplified && <p>Searched on a simplified boundary.</p>}
+        </div>
+      )}
+
+      <p className="flex flex-wrap gap-x-3 text-xs text-zinc-500 dark:text-zinc-400">
+        {!isNewAssessments && <button type="button" onClick={goToPlaceView} className={LINK}>Map</button>}
+        <Link href={placeFilterChecklistHref(filter, answer?.wkt ?? null)} className={LINK}>Checklist</Link>
+      </p>
+    </div>
+  );
+}

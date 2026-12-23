@@ -111,7 +111,7 @@ const peopleCache = new Map<string, PersonSuggestion[]>();
  * The taxon the dashboard is showing, which the assessment-text suggestion
  * keeps: "chytrid" typed while looking at Amphibians searches
  * amphibian assessments. Null on the landing page, on All species, and off the
- * dashboard (/nearby, /checklist), where there is no taxon to keep.
+ * dashboard (/checklist), where there is no taxon to keep.
  */
 function currentScope(): { taxa: Set<string>; subgroups: Set<string>; label: string } | null {
   if (window.location.pathname !== "/") return null;

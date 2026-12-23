@@ -14,6 +14,13 @@ import type * as Sentry from "@sentry/nextjs";
  */
 const SENSITIVE_KEYS = ["forwarded", "-ip", "remote-", "via", "-user"];
 
+/**
+ * Query parameters that say where the reader is: the dashboard's Place filter
+ * (`place`, `placeName`; docs/specs/place.md, R14) and the coordinates the
+ * nearby-species routes and the checklist take.
+ */
+const LOCATION_PARAMS = ["place", "lat", "lng", "geometry"];
+
 export const SENTRY_DATA_COLLECTION = {
   userInfo: false,
   cookies: false,
@@ -22,7 +29,7 @@ export const SENTRY_DATA_COLLECTION = {
     response: { deny: SENSITIVE_KEYS },
   },
   httpBodies: [],
-  urlQueryParams: { deny: SENSITIVE_KEYS },
+  urlQueryParams: { deny: [...SENSITIVE_KEYS, ...LOCATION_PARAMS] },
   genAI: { inputs: false, outputs: false },
   mcp: { inputs: false, outputs: false },
   databaseQueryData: false,

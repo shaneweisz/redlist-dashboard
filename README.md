@@ -70,7 +70,7 @@ Records **with no coordinates** and records **GBIF flags** are fetched too, rath
 ### Nearby threatened species
 From a record, a right-click anywhere on the occurrence map, or the locate control: the CR/EN/VU species GBIF holds records for inside a radius, with what their assessments blame beside them. Several searches can be open at once, each a tab named for where it was asked and each pinned on the map.
 
-**`/mapping`** (formerly `/near-me`, which redirects; `/mapping/<species key>` is the species map) asks the same question of a place rather than a species, reached from the Location tab in the dashboard's bar. It carries the occurrence map's overlays, toolbar and callouts — the two share `useMapOverlays` and `components/mapping/overlays/` — and a click anywhere opens a callout with what the overlays say about the spot and **Show nearby threatened species**; a protected area named there offers to search **inside its boundary** instead, sending GBIF the real outline. The point can also come from a place search or the browser's location; the radius runs 1–100 km or is dragged on the ground; and three scopes (Threatened, Assessed, All species) ride in the URL alongside `?lat=&lng=&r=`.
+**Group by Place** (`/?layout=place`; `/nearby`, `/mapping` and `/near-me` redirect to it; `/mapping/<species key>` is the species map) asks the same question of a place rather than a species. It is a map with the occurrence map's overlays, toolbar and callouts — the two share `useMapOverlays` and `components/mapping/overlays/` — where a click, a place search or the browser's location picks a point; the callout offers the species recorded within 1–100 km of it (the ring drags on the ground) and, inside a protected area, the species recorded **inside its boundary**. Picking one sets the dashboard's **Place filter** (`place=`, also set from the Place card among the charts) and opens All Species narrowed to the species GBIF has records of there, to combine with every other filter. See [docs/specs/place.md](docs/specs/place.md).
 
 ### Narrative search
 The **Assessment text** filter card searches what the assessors actually wrote — every current assessment, 195,108 of them: the global ones, and under a regional scope (`?scope=Europe`) that region's — over a purpose-built term index. A query (`"cave roost"`, `guano OR dung`, `drought AND fire`, `caves NOT bats`, `quarr*`) narrows the species like any other filter, so every chart, the map and the list count the matches; each row in the list shows the sentence it matched, and an opened species starts on the section of its assessment that matched, with the words marked. Published once per Red List release under `narratives/<release>/` in the `dashboard-data` bucket rather than once per monthly sync, since the prose only changes when the Red List publishes.
@@ -119,7 +119,7 @@ Live external APIs:
   Tropicos          → the floras and checklists that treat a plant name
                       (plants only; optional, enabled by its key)
   EOL TraitBank     → trait data for the EOL tab (hidden behind a flag)
-  Photon / OSM      → place search on the occurrence map and /nearby
+  Photon / OSM      → place search on the occurrence map, the Place view and the Place card
 ```
 
 ## How the Data Works

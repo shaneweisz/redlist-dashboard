@@ -524,6 +524,19 @@ export interface NearbyResult<S = NearbySpecies> {
 }
 
 /**
+ * The route's answer to `keys=1`: the species recorded in a place as keys
+ * alone, for the dashboard's Place filter (docs/specs/place.md, R5).
+ */
+export interface NearbyKeysResult {
+  /** Records in the place across all taxa. */
+  totalRecords: number;
+  /** The place holds more species than were asked for, or a later page failed. */
+  truncated: boolean;
+  /** Each species' key (a dashboard row's gbif_species_key) and its records here, most recorded first. */
+  keys: [string, number][];
+}
+
+/**
  * The ground a search covers: a circle, or a boundary drawn on the map.
  *
  * GBIF takes these as two different parameters — `geoDistance` and `geometry` —

@@ -12,6 +12,7 @@ import {
   type FilterState, type ViewMode, type LayoutMode, type DetailTabParam, DEFAULT_DETAIL_TAB, type MapSortKey, type ExactFilters,
   type SortField, type TriageGroup,
 } from "@/lib/filter-params";
+import type { PlaceFilter } from "@/lib/place";
 
 // The URL format itself (the schema of fields, parseParams, buildQs and what
 // each reset clears) is lib/filter-params.ts; importers get it from here.
@@ -183,6 +184,8 @@ export function useFilterParams() {
       // a realm is already picked (the Taxa view's Realm card).
       ...(prev.layoutMode !== "realm" && mode === "realm" && prev.systems.size === 0 ? { systems: new Set<string>(REALM_VIEW_OPEN) } : {}),
       ...(prev.layoutMode === "country" && mode !== "country" ? { countries: new Set<string>() } : {}),
+      // The place picked in the Place view goes with it, as a country does (docs/specs/place.md, R12).
+      ...(prev.layoutMode === "place" && mode !== "place" ? { place: null } : {}),
     }), true), // push so back button exits the mode
     [change]
   );
@@ -247,6 +250,35 @@ export function useFilterParams() {
       ...prev, taxa: new Set<string>(), subgroups: new Set<string>(), layoutMode: mode, originLayout: null, ...SPECIES_SCOPED_RESET,
       assessmentScope: scopeAppliesTo(mode) ? prev.assessmentScope : null,
     }), true),
+    [change]
+  );
+
+  // The Place view's pick (docs/specs/place.md, R11): All Species with the
+  // place as its only filter, in one step (one history push), as
+  // openRealmTaxon opens a taxon under a realm. fromPopstateRef for the reason
+  // enterCountryDrilldown gives: the taxa change must not reset the place it
+  // arrives with.
+  const openPlace = useCallback(
+    (place: PlaceFilter) => {
+      fromPopstateRef.current = true;
+      change((prev) => ({
+        ...prev, ...clearedFilters(), place,
+        taxa: new Set(["all"]), subgroups: new Set<string>(), layoutMode: null, originLayout: null, ...SPECIES_SCOPED_RESET,
+      }), true);
+    },
+    [change]
+  );
+
+  // The Place view, from a taxon looked at in a place (the Place card's Map
+  // link): the map on the place, which stays set. One history push.
+  const goToPlaceView = useCallback(
+    () => {
+      fromPopstateRef.current = true;
+      change((prev) => ({
+        ...prev, ...clearedFilters(), place: prev.place,
+        taxa: new Set<string>(), subgroups: new Set<string>(), layoutMode: "place", originLayout: null, ...SPECIES_SCOPED_RESET,
+      }), true);
+    },
     [change]
   );
 
@@ -485,9 +517,12 @@ export function useFilterParams() {
   // breadcrumb's place, see inPlace), not a filter of the taxon: clearing the
   // filters, or the reset on a taxon change, keeps them.
   const clearAllFilters = useCallback(
-    (opts?: { push?: boolean; keepSubgroups?: boolean }) => change((prev) => ({
+    (opts?: { push?: boolean; keepSubgroups?: boolean; keepPlace?: boolean }) => change((prev) => ({
       ...prev, ...clearedFilters(),
       ...(opts?.keepSubgroups ? { subgroups: prev.subgroups } : {}),
+      // The reset on a taxon change keeps the Place filter: a place is not a
+      // property of a taxon (docs/specs/place.md, R12).
+      ...(opts?.keepPlace ? { place: prev.place } : {}),
       ...(prev.originLayout === "country" ? { countries: prev.countries } : {}),
       // A realm a taxon was reached in from the Realm view is where it is too.
       ...(prev.originLayout === "realm" ? { systems: prev.systems } : {}),
@@ -587,6 +622,8 @@ export function useFilterParams() {
     setLayoutMode,
     navigateToTaxonSubgroup,
     openRealmTaxon,
+    openPlace,
+    goToPlaceView,
     exitLayoutModeForTaxon,
     returnToLayoutMode,
     enterCountryDrilldown,

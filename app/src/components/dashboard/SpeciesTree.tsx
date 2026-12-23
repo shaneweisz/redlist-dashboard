@@ -30,7 +30,7 @@ const INDENT_REM = 1;
  * with the filters kept, from the arrow at its row's end.
  */
 export function SpeciesTree() {
-  const { chartsLoading, isNewAssessments, selectedSubgroups, selectedTaxa, sortedSpecies, speciesLoading, textPending } = useDashboard();
+  const { chartsLoading, isNewAssessments, selectedSubgroups, selectedTaxa, sortedSpecies, speciesLoading, answerPending } = useDashboard();
   const root = useMemo(() => treeRoot(selectedTaxa, selectedSubgroups, sortedSpecies), [selectedTaxa, selectedSubgroups, sortedSpecies]);
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const toggle = (id: string) => setOpen((prev) => {
@@ -39,7 +39,7 @@ export function SpeciesTree() {
     return next;
   });
 
-  if (chartsLoading || textPending || (speciesLoading && sortedSpecies.length === 0)) {
+  if (chartsLoading || answerPending || (speciesLoading && sortedSpecies.length === 0)) {
     return <div className="py-12 flex justify-center"><Spinner className="h-6 w-6" /></div>;
   }
   if (sortedSpecies.length === 0) {

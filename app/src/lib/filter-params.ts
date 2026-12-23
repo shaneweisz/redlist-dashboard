@@ -20,6 +20,7 @@ import { parseSpeciesParam, isNotEvaluatedRowKey } from "@/lib/species-row-key";
 import { prettifyQs } from "@/lib/query-string";
 import { DEFAULT_GBIF_RECORD_MODE, GBIF_RECORDS_PARAM, parseGbifRecordMode, type GbifRecordMode, GBIF_RANGE_KEYS, GBIF_RANGE_PARAM, GBIF_CHART_PARAM, DEFAULT_GBIF_CHART_KEY, parseGbifChartKey, type GbifRangeKey, type GbifRanges } from "@/lib/gbif-records";
 import { migrateMatchKeys } from "@/lib/gbif-match";
+import { formatPlace, parsePlace, PLACE_NAME_MAX, type PlaceFilter } from "@/lib/place";
 import { LITERATURE_RANGE_KEYS, LITERATURE_RANGE_PARAM, LITERATURE_CHART_PARAM, DEFAULT_LITERATURE_CHART_KEY, parseLiteratureChartKey, type LiteratureRangeKey, type LiteratureRanges } from "@/lib/literature";
 
 // --- Types ---
@@ -33,12 +34,15 @@ export type ViewMode = "reassessments" | "new-assessments";
 // useFilterParams' navigateToTaxonSubgroup) or a country (enterCountryDrilldown).
 // "realm" is the same kind of view as "country" for a realm (lib/realms.ts):
 // a chooser, then the taxa table narrowed to the pick (the systems= filter).
-export type LayoutMode = "table1a" | "ssc" | "country" | "realm" | null;
+// "place" is a chooser too, a map of its own (components/mapping/PlaceMapView):
+// what is picked there is the place= filter, and All Species opens with it
+// (docs/specs/place.md, R11).
+export type LayoutMode = "table1a" | "ssc" | "country" | "realm" | "place" | null;
 
 // Every layout mode that isn't the default taxonomic table. Kept as one list so
 // adding a mode doesn't mean remembering to widen two separate parse sites
 // (layout= and origin=) that would otherwise silently drop the new value.
-const LAYOUT_MODES = ["table1a", "ssc", "country", "realm"] as const;
+const LAYOUT_MODES = ["table1a", "ssc", "country", "realm", "place"] as const;
 
 function parseLayoutMode(value: string | null): LayoutMode {
   return value && (LAYOUT_MODES as readonly string[]).includes(value) ? (value as LayoutMode) : null;
@@ -53,7 +57,8 @@ function parseLayoutMode(value: string | null): LayoutMode {
  * wrong. Elsewhere the Scope picker is hidden and a scope= in the URL is ignored.
  */
 export function scopeAppliesTo(mode: LayoutMode): boolean {
-  return mode === null || mode === "realm";
+  // The Place view opens the taxon view with a place set, in whatever scope the page is in.
+  return mode === null || mode === "realm" || mode === "place";
 }
 
 // The layout modes that scope the taxa tree to a subset of species (as opposed
@@ -627,6 +632,27 @@ export const FILTER_SCHEMA = {
     role: "filter",
     parse: (p) => p.get("textFuzzy") === "1",
     write: (p, value, state) => { if (value && state.text) p.set("textFuzzy", "1"); },
+  }),
+  // The Place filter (docs/specs/place.md): a circle or a protected area, and
+  // the name it is shown by. One field, so the two parameters are set and
+  // cleared together and a name never outlives its place. Kept across the view
+  // switch: a place holds assessed species and species awaiting assessment
+  // alike. A place can be where the reader is standing, so only its use is
+  // counted, never where.
+  place: custom<PlaceFilter | null>({
+    names: ["place", "placeName"],
+    role: "filter",
+    keptOnViewSwitch: true,
+    tracked: [{ param: "place", event: "place", values: "withheld" }],
+    parse: (p) => {
+      const place = parsePlace(p.get("place"));
+      return place ? { place, name: p.get("placeName")?.trim().slice(0, PLACE_NAME_MAX) || null } : null;
+    },
+    write: (p, value) => {
+      if (!value) return;
+      p.set("place", formatPlace(value.place));
+      if (value.name) p.set("placeName", value.name);
+    },
   }),
   // The Outdated toggle (see ExactFilters).
   outdated: choice("outdated", ["yes", "no"], null, { role: "filter", tracked: ["outdated", "recorded"] }),

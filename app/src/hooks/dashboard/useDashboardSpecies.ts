@@ -1,6 +1,7 @@
 "use client";
 
 import { useAssessmentText } from "@/hooks/dashboard/useAssessmentText";
+import { usePlace } from "@/hooks/dashboard/usePlace";
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { matchesGbifRanges, type GbifRangeKey } from "@/lib/gbif-records";
 import { matchesMatchFilter } from "@/lib/gbif-match";
@@ -30,7 +31,7 @@ export function useDashboardSpecies(input: DashboardFiltersState) {
     selectedContributors, selectedDescribedYears, selectedFacilitators,
     selectedInstitutions, selectedMatch, selectedReviewers, selectedRow, selectedSubgroups, selectedTaxa,
     setSpeciesParam, setTabParam, speciesApiUrl, taxonRank,
-    urlSpecies, urlTab, assessmentTextQuery, textFuzzy, assessmentScope,
+    urlSpecies, urlTab, assessmentTextQuery, textFuzzy, assessmentScope, filters,
   } = input;
   const error = useMemo(() => {
     if (selectedTaxa.size === 0) return null;
@@ -262,13 +263,16 @@ export function useDashboardSpecies(input: DashboardFiltersState) {
 
   // The Assessment text filter's matches, the "text" axis of speciesFilter.
   const { assessmentText, matchesText } = useAssessmentText(assessmentTextQuery, textFuzzy, assessmentScope);
+  // The Place filter's species, the "place" axis of speciesFilter.
+  const { placeState, matchesPlace } = usePlace(filters.place);
   /**
    * Whether the charts and the list have what they need to draw: the species,
-   * and the answer to a text search. Each shows its spinner until both are in,
-   * rather than drawing the unfiltered group and then jumping to the matches.
+   * and the answers the server gives (a text search's matches, a place's
+   * species). Each shows its spinner until all are in, rather than drawing the
+   * unfiltered group and then jumping to the matches.
    */
-  const textPending = assessmentText.loading;
-  const chartsLoading = (speciesLoading && assessedSpecies.length === 0) || textPending;
+  const answerPending = assessmentText.loading || placeState.loading;
+  const chartsLoading = (speciesLoading && assessedSpecies.length === 0) || answerPending;
 
 
   // Lazy assessment-history cache, keyed by sis_taxon_id. The species list no
@@ -435,7 +439,7 @@ export function useDashboardSpecies(input: DashboardFiltersState) {
     describedYearBucket, matchesDescribedYearFilter, getSpeciesAssessors, getSpeciesReviewers,
     getSpeciesFacilitators, getSpeciesContributors, getSpeciesInstitutions,
     assessorTest, reviewerTest,
-    facilitatorTest, institutionTest, creditTests, matchesGbifMatch, assessmentText, matchesText, textPending, chartsLoading,
+    facilitatorTest, institutionTest, creditTests, matchesGbifMatch, assessmentText, matchesText, placeState, matchesPlace, answerPending, chartsLoading,
     assessmentHistory, setAssessmentHistory, synonymsBySpecies, setSynonymsBySpecies, selectedSpeciesKey,
     activeDetailTab, visitedTabs, urlSpeciesHandledRef, setSelectedSpeciesKey, setActiveDetailTab,
     singleSpeciesPreview, sumAssessedRows, sumAwaitingRows, requestSumRows, sumError,

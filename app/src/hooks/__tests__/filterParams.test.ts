@@ -1383,6 +1383,7 @@ const SCHEMA_SAMPLES: { [K in keyof FilterState]: Partial<FilterState> & Pick<Fi
   movementPatterns: { movementPatterns: new Set(["Full Migrant"]) },
   text: { text: "limestone quarr*" },
   textFuzzy: { text: "limestone", textFuzzy: true },
+  place: { place: { place: { kind: "park", lat: -24.995, lng: 31.592, siteId: "873" }, name: "Kruger National Park" } },
   threats: { threats: new Set(["5"]) },
   threatsScope: { threatsScope: "all" },
   criteria: { criteria: new Set(["B1"]) },

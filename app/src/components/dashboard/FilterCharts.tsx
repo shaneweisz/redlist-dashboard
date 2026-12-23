@@ -15,6 +15,7 @@ import { CountryMapCard, gbifSnapshotInfo } from "@/components/dashboard/Country
 import { AssessedFilterCards } from "@/components/dashboard/AssessedFilterCards";
 import { LiteratureCard } from "@/components/dashboard/LiteratureCard";
 import { ChecklistCard } from "@/components/dashboard/ChecklistCard";
+import { PlaceCard } from "@/components/dashboard/PlaceCard";
 import { AwaitingRealmCard } from "@/components/dashboard/AwaitingRealmCard";
 
 /** The charts of a selected taxon, each a filter: the cards of the current
@@ -225,6 +226,7 @@ export function FilterCharts({ rows = false }: { rows?: boolean } = {}) {
 
       <LiteratureCard />
       <ChecklistCard />
+      <PlaceCard />
       <AwaitingRealmCard />
     </div>
     )}

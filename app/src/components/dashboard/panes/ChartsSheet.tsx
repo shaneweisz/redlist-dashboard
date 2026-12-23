@@ -82,7 +82,7 @@ export function ChartsSheet({ openerRef, scrollTopRef }: {
   /** Where its charts were scrolled to, for when it opens again. */
   scrollTopRef: RefObject<number>;
 }) {
-  const { clearFiltersKeepingTaxon, closeChartsSheet, filtersBeyondTaxon, previewOnTriage, searchFilter, speciesLoading, textPending, totalFiltered } = useDashboard();
+  const { clearFiltersKeepingTaxon, closeChartsSheet, filtersBeyondTaxon, previewOnTriage, searchFilter, speciesLoading, answerPending, totalFiltered } = useDashboard();
   const sheet = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -116,7 +116,7 @@ export function ChartsSheet({ openerRef, scrollTopRef }: {
     e.currentTarget.setPointerCapture(e.pointerId);
     dragFrom.current = e.clientY;
   };
-  const counting = (speciesLoading && totalFiltered === 0) || textPending;
+  const counting = (speciesLoading && totalFiltered === 0) || answerPending;
   return (
     <div className="fixed inset-0 z-40 flex flex-col justify-end text-zinc-900 dark:text-zinc-100">
       <div aria-hidden data-sheet-scrim onClick={closeChartsSheet} className="absolute inset-0 bg-zinc-950/40" />

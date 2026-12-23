@@ -20,7 +20,7 @@ import { COLUMN_GROUPS, SCROLL_NAME_REM, useSpeciesColumns, type SpeciesColumn }
  *  in the list and shown in a pane of its own. */
 export function SpeciesTable() {
   const {
-    textPending, snippetsPending, assessmentText,
+    answerPending, snippetsPending, assessmentText,
     chartsLoading,
     pageStart, currentPage, sortedSpecies,
     handleSearch, handleSort, isNewAssessments, paginatedSpecies, setFitRows, singlePane,
@@ -71,7 +71,7 @@ export function SpeciesTable() {
   // sentences are in, and makes every row taller by the two lines it keeps
   // for them.
   const pageHasRows = paginatedSpecies.length > 0;
-  const hasRows = pageHasRows && !textPending && !snippetsPending;
+  const hasRows = pageHasRows && !answerPending && !snippetsPending;
   const textRows = !!assessmentText.answer;
   useEffect(() => {
     const el = scrollRef.current;
@@ -169,7 +169,7 @@ export function SpeciesTable() {
               )}
             </thead>
             <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
-              {!textPending && !snippetsPending && paginatedSpecies.map((s, i) => (
+              {!answerPending && !snippetsPending && paginatedSpecies.map((s, i) => (
                 <React.Fragment key={s.species_key}>
                   {byLump && (i === 0 || paginatedSpecies[i - 1].described_lumps![0] !== s.described_lumps![0]) && (
                     <LumpHeading s={s} size={lumpSizes.get(s.described_lumps![0]) ?? 1} columns={columns} />
@@ -180,14 +180,14 @@ export function SpeciesTable() {
               {(chartsLoading || snippetsPending) && (
                 <tr><td colSpan={columns} className="py-12"><span className="flex justify-center"><Spinner className="h-6 w-6" /></span></td></tr>
               )}
-              {totalFiltered === 0 && !speciesLoading && !textPending && (
+              {totalFiltered === 0 && !speciesLoading && !answerPending && (
                 <tr><td colSpan={columns} className="px-4 py-8 text-center text-zinc-500">No species found</td></tr>
               )}
             </tbody>
           </table>
       </div>
       </div>
-      {totalFiltered > 0 && !textPending && (
+      {totalFiltered > 0 && !answerPending && (
         <div className="shrink-0 border-t border-zinc-200 dark:border-zinc-800 text-xs text-zinc-500 dark:text-zinc-400">
           {/* The pages, first and largest: Previous and Next at the list's
               edges, where it is between them. */}

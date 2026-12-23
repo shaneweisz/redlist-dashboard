@@ -70,7 +70,7 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
     layoutMode, setLayoutMode,
     originLayout,
     navigateToTaxonSubgroup,
-    openRealmTaxon,
+    openRealmTaxon, openPlace, goToPlaceView,
     exitLayoutModeForTaxon,
     returnToLayoutMode,
     enterCountryDrilldown,
@@ -375,7 +375,7 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
     // URL hydration (useFilterParams starts empty then populates from URL) and
     // there are no taxa-specific filters to reset when nothing was selected before.
     if (prev.size === 0) return;
-    clearAllFilters();
+    clearAllFilters({ keepPlace: true });
   }, [selectedTaxa, clearAllFilters, fromPopstateRef]);
 
   // The panes layout: where a taxon's charts and species show.
@@ -608,7 +608,8 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
   // The Country view (its map, or a country's summary table, before a taxon
   // is picked) has it too, the same way: All Species' rows, narrowed to the
   // selected countries. It has no other filters, and no Awaiting view.
-  const onHome = selectedTaxa.size === 0 && !isScopeLayout(layoutMode) && urlSpecies == null;
+  // Not the Place view either: it is a map, with no summary to put triage beside.
+  const onHome = selectedTaxa.size === 0 && !isScopeLayout(layoutMode) && layoutMode !== "place" && urlSpecies == null;
   const onCountryView = selectedTaxa.size === 0 && layoutMode === "country" && urlSpecies == null;
 
   /** A summary-table row below the top level, or a breadcrumb level: go to it. */
@@ -686,6 +687,7 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
     habitatImportanceMenuRef, habitatSeasonMenuRef, habitatSuitabilityMenuRef, handleSearch, currentPage,
     setCurrentPage, pageSize, setPageSize, rowsChoice, setFitRows, PAGE_SIZE, onHome, onCountryView,
     assessmentTextQuery, setAssessmentText, textFuzzy, setTextFuzzy,
+    openPlace, goToPlaceView,
   };
 }
 

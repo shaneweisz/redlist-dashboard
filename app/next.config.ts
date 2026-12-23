@@ -91,9 +91,10 @@ const nextConfig: NextConfig = {
   },
   // /near-me became /mapping when it took on the species map's overlays — the
   // same map as /mapping/<species key>, with no species in the address — and then
-  // /nearby, a name for what it's for. /mapping/<species key> stays. Permanent,
-  // so a link someone saved or sent keeps working and search engines move with
-  // it; the query string (a shared search's ?lat=&lng=&r=) is carried across.
+  // /nearby, which is now the dashboard's Place view: /nearby's own page sends
+  // an address on to it, its point (?lat=&lng=&r=) as the place
+  // (docs/specs/place.md, R13). /mapping/<species key> stays. Permanent,
+  // so a link someone saved or sent keeps working and search engines move with it.
   async redirects() {
     return [
       // dashforlife.org is the one canonical domain; every other host the

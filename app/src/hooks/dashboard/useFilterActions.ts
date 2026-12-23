@@ -303,7 +303,8 @@ export function useFilterActions(input: DashboardFiltersState & DashboardSpecies
     && selectedInstitutions.size === 0
     && !endemicsOnly
     && !searchFilter
-    && !assessmentTextQuery;
+    && !assessmentTextQuery
+    && !filters.place;
 
   // Any countries selected anywhere (not just via the Country view landing
   // page) scope TaxaSummary's own fetches too — clicking a country on the
