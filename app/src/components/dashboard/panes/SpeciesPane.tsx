@@ -109,7 +109,7 @@ export function SpeciesPaneHeader() {
       </h2>
       {placeState.loading && (
         <span data-place-reading className="text-xs text-zinc-500 dark:text-zinc-400">
-          Reading GBIF&rsquo;s records of this place. A large one can take half a minute.
+          Reading GBIF&rsquo;s records of this place. This can take a few seconds.
         </span>
       )}
       {leftOut != null && !answerPending && (

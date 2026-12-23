@@ -483,7 +483,7 @@ cached.
   and the browser keeps the last six answers: opening a previewed place, or
   coming back to one, asks nothing. A preview that fails says nothing.
 - **While a place is read** the list says so beside its count: "Reading
-  GBIF's records of this place. A large one can take half a minute."
+  GBIF's records of this place. This can take a few seconds."
 
 ## Not in this change
 
