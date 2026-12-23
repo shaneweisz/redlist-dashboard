@@ -557,7 +557,13 @@ there the header and the # Described panel count the taxon.
 one request for any taxon, All species and Invertebrates included. Measured
 locally: Kruger sends its 7,742 keys (61 KB) and gets 5,095 rows; the most a
 place can ask, 10,000 keys all awaiting, is 8.7 MB of rows (0.95 MB
-compressed) in 0.2 s on a warm server, about 1 s on a cold one. In a place the country map's "of N total" and the scatter's axes
+compressed) in 0.2 s. On a Vercel preview, where the files are read from
+R2: 1.5 s for a place of 4,085 keys (2,372 rows, 18 groups) and 2.4 s for
+the most, on a warm server; on a cold one about 4 s to open the data and
+6.5 s more the first time the groups' files are read. That first read was
+34 s with DuckDB's default of a thread per core, the files read one after
+another; the connection over R2 now has 16 threads (`getConn`), which every
+query over R2 uses. In a place the country map's "of N total" and the scatter's axes
 are the place's, where they were the taxon's. The card's ⓘ line "N of the
 species the other filters select have no link to GBIF's records" no longer
 shows under Awaiting in a place: the rows it counted are not loaded.
