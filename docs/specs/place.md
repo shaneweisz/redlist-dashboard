@@ -407,6 +407,16 @@ searched for under two characters (three for protected areas).
 
 The species map's own search and the checklist's are places only.
 
+### R20. A place from the search bar
+
+With three or more characters typed, the dashboard's search bar ends its
+suggestions with one row under "Protected areas and places": "Species
+recorded in “<typed>”". Pressing it opens the Place view with that searched
+in the panel (R19), from where a protected area or place is picked. The bar
+itself asks no place service as the reader types: what is typed there is
+mostly not a place. The typed words go to the panel outside the address, and
+the analytics event withholds them, as for the assessment-text row.
+
 ## Not in this change
 
 - The species map's own nearby panel (right-click a record) and `/checklist`

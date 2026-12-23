@@ -2,6 +2,8 @@
 
 import { useState, useEffect, useRef, useCallback } from "react";
 import { dashboardHref, parseParams, type ViewMode } from "../hooks/useFilterParams";
+import { handPlaceSearch } from "@/lib/place-search-handoff";
+import { AREA_SEARCH_MIN as PLACE_QUERY_MIN } from "@/lib/mapping/protected-area-search";
 import { taxaSelectionForNode, taxaSelectionForToken } from "../lib/filter-params";
 import { CATEGORY_COLORS } from "../config/taxa";
 import { findNode, getViewRootForNode } from "../lib/taxonomy-utils";
@@ -93,7 +95,8 @@ type Item =
   | { kind: "group"; id: string; name: string }
   | { kind: "species"; r: SearchResult }
   | { kind: "person"; p: PersonSuggestion }
-  | { kind: "text"; q: string };
+  | { kind: "text"; q: string }
+  | { kind: "place"; q: string };
 
 const GROUP_LABEL: Record<Item["kind"], string | null> = {
   taxon: "Taxa",
@@ -101,6 +104,7 @@ const GROUP_LABEL: Record<Item["kind"], string | null> = {
   species: "Species",
   person: "Assessors",
   text: null,
+  place: "Protected areas and places",
 };
 
 // People suggestions by query, for the life of the page: retyping a name, or
@@ -197,8 +201,10 @@ export function SpeciesSearchBar() {
     ...shownSpecies.map((r): Item => ({ kind: "species", r })),
     ...shownPeople.map((p): Item => ({ kind: "person", p })),
     ...(trimmed.length >= 2 ? [{ kind: "text", q: trimmed } as Item] : []),
+    // A place is looked for where places are: the Place view, with this searched.
+    ...(trimmed.length >= PLACE_QUERY_MIN ? [{ kind: "place", q: trimmed } as Item] : []),
   ];
-  const found = items.length - (trimmed.length >= 2 ? 1 : 0);
+  const found = items.filter((item) => item.kind !== "text" && item.kind !== "place").length;
 
   // The query and the list as they are RIGHT NOW, for the analytics call in
   // the select handler below, which keeps an empty dep array — taking `query`
@@ -422,6 +428,12 @@ export function SpeciesSearchBar() {
         captureSearchResultSelected({ query: q, resultName: item.q, resultType: "text", resultCategory: null, rank });
         openDashboard(dashboardHref({ viewMode: "reassessments", ...scoped, text: item.q }));
         break;
+      case "place":
+        // Typed text again: withheld, and handed over outside the address.
+        captureSearchResultSelected({ query: q, resultName: item.q, resultType: "place", resultCategory: null, rank });
+        handPlaceSearch(item.q);
+        openDashboard(dashboardHref({ layoutMode: "place" }));
+        break;
     }
     reset();
   }, [reset]);
@@ -579,6 +591,18 @@ export function SpeciesSearchBar() {
             <span className="flex-1 min-w-0 text-zinc-900 dark:text-zinc-100">
               Assessments that mention <span className="font-medium">“{item.q}”</span>
               {scope && <span className="text-zinc-500 dark:text-zinc-400"> in {scope.label}</span>}
+            </span>
+          </button>
+        );
+      case "place":
+        return (
+          <button key="place" data-search-place onClick={() => select(item)} onMouseEnter={hover} className={rowClass(i)}>
+            <svg className="h-4 w-4 shrink-0 text-zinc-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 21s7-6.2 7-11.5A7 7 0 005 9.500C5 14.800 12 21 12 21z" />
+              <circle cx="12" cy="9.500" r="2.500" strokeWidth={2} />
+            </svg>
+            <span className="flex-1 min-w-0 text-zinc-900 dark:text-zinc-100">
+              Species recorded in <span className="font-medium">“{item.q}”</span>
             </span>
           </button>
         );

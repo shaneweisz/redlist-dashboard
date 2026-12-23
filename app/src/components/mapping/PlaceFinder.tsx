@@ -1,6 +1,7 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { PLACE_SEARCH_EVENT, takePlaceSearch } from "@/lib/place-search-handoff";
 import { PlaceSearchSections } from "@/components/mapping/PlaceSearchSections";
 import { chartControlClass } from "@/components/redlist/chart-controls";
 import { useSearchResults } from "@/hooks/mapping/useSearchResults";
@@ -16,6 +17,7 @@ import { AREA_SEARCH_MIN, searchProtectedAreas, type ProtectedAreaHit } from "@/
  */
 export function PlaceFinder({
   busy = false,
+  handoff = false,
   bias,
   onSearch,
   onCoordinates,
@@ -25,6 +27,8 @@ export function PlaceFinder({
 }: {
   /** A pick is on its way: the results wait. */
   busy?: boolean;
+  /** Takes a place searched for in the dashboard's search bar (R20). */
+  handoff?: boolean;
   /** Where a map is looking, to rank places near it first. */
   bias?: () => { lat: number; lng: number; zoom: number } | undefined;
   /** The box was searched or emptied: whatever was on its way is dropped. */
@@ -35,10 +39,24 @@ export function PlaceFinder({
   onPickPlace: (place: Place) => void;
   onPreviewPlace?: (place: Place | null) => void;
 }) {
-  const [draft, setDraft] = useState("");
+  const [handed] = useState(() => (handoff ? takePlaceSearch() : null));
+  const [draft, setDraft] = useState(handed ?? "");
   /** What Search was last pressed on; `n` asks the same words again. */
-  const [asked, setAsked] = useState<{ q: string; n: number } | null>(null);
+  const [asked, setAsked] = useState<{ q: string; n: number } | null>(handed ? { q: handed, n: 0 } : null);
   const asks = useRef(0);
+  // The search bar used again while this is open.
+  useEffect(() => {
+    if (!handoff) return;
+    const take = () => {
+      const q = takePlaceSearch();
+      if (!q) return;
+      asks.current += 1;
+      setDraft(q);
+      setAsked({ q, n: asks.current });
+    };
+    window.addEventListener(PLACE_SEARCH_EVENT, take);
+    return () => window.removeEventListener(PLACE_SEARCH_EVENT, take);
+  }, [handoff]);
   const at = { debounceMs: 0, nonce: asked?.n ?? 0 };
   const places = useSearchResults(asked?.q ?? "", (q, signal) => searchPlaces(q, { ...bias?.(), signal }), at);
   const areas = useSearchResults(asked?.q ?? "", searchProtectedAreas, { ...at, minLength: AREA_SEARCH_MIN });

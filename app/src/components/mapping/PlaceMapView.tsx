@@ -319,6 +319,7 @@ export default function PlaceMapView({
   const panel = (
     <aside data-place-panel className="flex shrink-0 flex-col gap-3 overflow-y-auto rounded-lg border border-zinc-200 bg-white p-3 max-lg:max-h-[45%] lg:w-80 dark:border-zinc-700 dark:bg-zinc-900">
       <PlaceFinder
+        handoff
         bias={() => {
           const map = mapRef.current;
           if (!map) return undefined;
