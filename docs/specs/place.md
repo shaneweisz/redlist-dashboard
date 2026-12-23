@@ -136,19 +136,22 @@ for the same place at once share one ask.
 The answer is `truncated`, and says what may be missing, when:
 
 - a part past the stop has no rank left to split by, or the next rank down
-  does not place all of its records (the parts add up to fewer than it
-  has). Its own 10,000 are kept, and `minRecords` is the fewest records
-  among them: a species with fewer may be missing;
+  leaves some of its species unplaced: its parts add up to fewer records
+  than it has, and its own 10,000 (kept as well) include a species none of
+  its parts returned. `minRecords` is the fewest records among those
+  10,000: a species with fewer may be missing. Large cities do have such
+  species, with `minRecords` of 2 to 4. This answer is the same each time,
+  and is cached;
 - a request failed, or 40 seconds passed: nothing more is asked, what is on
-  its way is ended, and what is held is the answer.
+  its way is ended, and what is held is the answer, with no `minRecords`.
+  Not cached.
 
-The card says so (R10) and the list beside its count: "Species with fewer
-than 4 GBIF records here may be missing". Such an answer is not cached. If
-not even the first page comes, the place fails (R8). The browser does not
-ask the route again by itself after a failure of the route's: that would be
-the same requests again.
-Crediting (R5) can merge two of GBIF's species into
-one key, so the keys can number fewer than GBIF's species.
+The list says the first beside its count: "A few species with fewer than 4
+GBIF records here may be missing". If not even the first page comes, the
+place fails (R8). The browser does not ask the route again by itself after a
+failure of the route's: that would be the same requests again. Crediting
+(R5) can merge two of GBIF's species into one key, so the keys can number
+fewer than GBIF's species.
 
 ### R8. While it loads, and when it fails
 
@@ -207,12 +210,12 @@ With a place set:
 - For a circle, the radius chips. Picking one sets the same centre and name
   with that radius.
 - "Across all taxa, 7,514 species have GBIF records here." (the number
-  of keys in the answer). When a part of the list could not be made whole
-  (R7): "Across all taxa, at least 34,614 species have GBIF records here. The
-  whole list could not be read: species with fewer than 4 records here may
-  be missing. Try again, or a smaller place." (4 is `minRecords`). When a
-  request
-  failed: "Part of the answer did not load, so some are not listed."
+  of keys in the answer). With `minRecords` (R7): "Across all taxa, at least
+  17,454 species have GBIF records here. A few with fewer than 2 records
+  here may be missing: GBIF gives the list of a place this large in parts,
+  and some species fall outside them." When a request
+  failed: "Part of the answer did not load, so some are not listed. Try
+  again, or a smaller place."
 - In the card's ⓘ, after how the records are counted: when some of the
   species the other filters select have no `gbif_species_key`, or a count
   marked unlinked, "37 of the species the other filters select have no link

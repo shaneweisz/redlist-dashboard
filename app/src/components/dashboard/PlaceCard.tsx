@@ -205,9 +205,9 @@ export function PlaceCard() {
             Across all taxa,{" "}
             {answer.minRecords != null ? "at least " : ""}{answer.records.size.toLocaleString()} species have GBIF records here.
             {answer.minRecords != null && (
-              <> The whole list could not be read: species with fewer than {answer.minRecords.toLocaleString()} records here may be missing. Try again, or a smaller place.</>
+              <> A few with fewer than {answer.minRecords.toLocaleString()} records here may be missing: GBIF gives the list of a place this large in parts, and some species fall outside them.</>
             )}
-            {answer.truncated && answer.minRecords == null && <> Part of the answer did not load, so some are not listed.</>}
+            {answer.truncated && answer.minRecords == null && <> Part of the answer did not load, so some are not listed. Try again, or a smaller place.</>}
           </p>
         </div>
       )}

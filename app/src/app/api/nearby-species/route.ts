@@ -184,8 +184,7 @@ export async function GET(request: NextRequest) {
       };
       // Not kept at the edge when part of it is missing: a later page, or the
       // crediting, without which a split's species would fail the filter for an hour.
-      return NextResponse.json(result, // Nor when a part was left unsplit: mostly for want of time, which the next ask may have.
-      tailFailed || ownersFailed || capMin != null ? undefined : { headers: CACHE_1H });
+      return NextResponse.json(result, tailFailed || ownersFailed ? undefined : { headers: CACHE_1H });
     }
 
     // The tree genera alongside, not after: on a cold container they're a scan of their own.
