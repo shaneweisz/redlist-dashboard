@@ -121,14 +121,23 @@ and under a regional scope. It narrows the list the dashboard has loaded, and
 with it the charts, the country map and the list. It does not narrow the
 taxon picker's summary table, whose counts are precomputed.
 
-### R7. The limit
+### R7. The whole list
 
-GBIF is asked for at most 10,000 species: the most recorded. It gives no
-more for any one question. An answer that reaches the limit is `truncated`,
-and the card says which species are left out (R10): those with the fewest
-records in the place. The list says so too, beside its count: "Species with
-fewer than 4 GBIF records here are not listed". Crediting (R5)
-can merge two of GBIF's species into one key, so the keys can number fewer.
+GBIF lists the species of one question most recorded first and stops at the
+10,000th. A list that reaches the stop is asked for again in parts: by
+kingdom, then an overflowing kingdom's phyla, then classes, orders and
+families (in the checklist's own keys, as GBIF's facets give them), until
+every part is whole. Each overflowing part's own 10,000 are kept too, for
+any species the next rank down does not name. A small place costs one
+request; 100 km around London (41,000 species) about a hundred.
+
+A part is left unsplit when there is no rank left to split by, or 40 seconds
+have passed. The answer is then `truncated` with `minRecords`, the fewest
+records among that part's 10,000: a species with fewer may be missing. The
+card says so (R10) and the list beside its count: "Species with fewer than
+4 GBIF records here may be missing". Such an answer is not cached, nor one
+with a failed request. Crediting (R5) can merge two of GBIF's species into
+one key, so the keys can number fewer than GBIF's species.
 
 ### R8. While it loads, and when it fails
 
@@ -191,9 +200,11 @@ With a place set:
   1,932 is the species every other filter selects; 412 those that also pass
   this one. When the other filters select nothing: "No species are selected".
 - Under it: "Across all taxa, 7,514 species have GBIF records here." (the number
-  of keys in the answer). At the limit (R7): "Across all taxa, more than 10,000
-  species have GBIF records here. Those with fewer than 4 records here are not
-  listed: a smaller place lists them." (4 is `minRecords`). When a later page
+  of keys in the answer). When a part of the list could not be made whole
+  (R7): "Across all taxa, at least 34,614 species have GBIF records here. The
+  whole list could not be read: species with fewer than 4 records here may
+  be missing. Try again, or a smaller place." (4 is `minRecords`). When a
+  request
   failed: "Part of the answer did not load, so some are not listed."
 - When some of the species selected have no `gbif_species_key`, or a count
   marked unlinked: "37 of the species selected have no link to GBIF's records,
@@ -424,8 +435,6 @@ the analytics event withholds them, as for the assessment-text row.
 - Places in the main search bar.
 - A taxa table narrowed to the place.
 - IUCN range maps as a second answer to which species are in a place.
-- Asking GBIF group by group to get past the 10,000 limit (the dashboard's
-  taxa have no GBIF taxon keys to ask with).
 - A cut-off by date ("since 1950", "since the assessment").
 - Marking a species recorded in a country its assessment does not list.
 - Both views' counts at once in a place: the view not shown has no number.

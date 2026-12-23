@@ -26,6 +26,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { CACHE_1H } from "@/lib/cache-headers";
 import { gbifJson } from "@/lib/gbif-fetch";
+import { wholeSpeciesList } from "@/lib/mapping/place-species";
 import { normalizeCategory } from "@/config/taxa";
 import { threatTags } from "@/lib/mapping/nearby-threats";
 import { getAssessedByGbifKeys, getHigherTaxonNames, getTreeGenera, getUnassessedByGbifKeys } from "@/lib/data/species-duckdb";
@@ -63,6 +64,9 @@ interface GbifSearchResponse {
   count?: number;
   facets?: { counts?: GbifFacetCount[] }[];
 }
+
+/** A large place is asked for in parts: longer than a route's default. */
+export const maxDuration = 60;
 
 export async function GET(request: NextRequest) {
   const sp = request.nextUrl.searchParams;
@@ -107,8 +111,11 @@ export async function GET(request: NextRequest) {
     // here at all. A radius with 40 threatened records out of 40 total is a
     // different claim from 40 out of 400,000.
     const [first, ...rest] = nearbyFacetUrls({ ...where, categories: NEARBY_SCOPE_CATEGORIES[scope], limit });
+    // The Place filter's list is the whole of it, asked in parts where GBIF's
+    // paging stops short (place-species.ts); the panels' is the top of it.
+    const whole = keysOnly ? wholeSpeciesList(where, (url) => gbifJson(url)) : null;
     const [faceted, all] = (await Promise.all([
-      gbifJson(first),
+      whole ? null : gbifJson(first),
       gbifJson(
         `https://api.gbif.org/v1/occurrence/search?${new URLSearchParams({
           ...whereParams(where),
@@ -134,7 +141,11 @@ export async function GET(request: NextRequest) {
       if (r.status === "rejected") tailFailed = true;
       return r.status === "fulfilled" ? (r.value?.facets?.[0]?.counts ?? []) : [];
     });
-    const counts: GbifFacetCount[] = [...firstCounts, ...laterCounts];
+    const wholeList = await whole;
+    if (wholeList?.failed) tailFailed = true;
+    const counts: GbifFacetCount[] = wholeList
+      ? [...wholeList.counts].map(([name, count]) => ({ name, count }))
+      : [...firstCounts, ...laterCounts];
     // GBIF facets by CoL species; a Red List species can count several (a
     // split's other species), so each key's records go to the assessed species
     // that counts it whole (occurrence-taxa.ts), and its points route asks for
@@ -155,18 +166,20 @@ export async function GET(request: NextRequest) {
     // facet came back most recorded first, but crediting moves counts between
     // keys, so the order is made again.
     if (keysOnly) {
-      const truncated = counts.length >= limit || tailFailed;
+      const capMin = wholeList?.minRecords ?? null;
+      const truncated = capMin != null || tailFailed;
       const result: NearbyKeysResult = {
         totalRecords: all?.count ?? 0,
         truncated,
-        // The fewest records of any species GBIF returned: at the limit, a
-        // species with fewer here than this is one of those left out.
-        minRecords: counts.length >= limit ? counts.reduce((least, c) => Math.min(least, c.count), Infinity) : null,
+        // Set only where a part of the list could not be made whole: a species
+        // with fewer records here than this may be one of those left out.
+        minRecords: capMin,
         keys: [...byKey].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])),
       };
       // Not kept at the edge when part of it is missing: a later page, or the
       // crediting, without which a split's species would fail the filter for an hour.
-      return NextResponse.json(result, tailFailed || ownersFailed ? undefined : { headers: CACHE_1H });
+      return NextResponse.json(result, // Nor when a part was left unsplit: mostly for want of time, which the next ask may have.
+      tailFailed || ownersFailed || capMin != null ? undefined : { headers: CACHE_1H });
     }
 
     // The tree genera alongside, not after: on a cold container they're a scan of their own.

@@ -109,7 +109,7 @@ export function SpeciesPaneHeader() {
       </h2>
       {leftOut != null && !answerPending && (
         <span data-place-cap className="text-xs text-zinc-500 dark:text-zinc-400" title="GBIF lists at most 10,000 species for a place, the most recorded. A smaller place lists them all.">
-          Species with fewer than {leftOut.toLocaleString()} GBIF records here are not listed
+          Species with fewer than {leftOut.toLocaleString()} GBIF records here may be missing
         </span>
       )}
       {/* The pane's controls, at its right: which view, and the fold. */}

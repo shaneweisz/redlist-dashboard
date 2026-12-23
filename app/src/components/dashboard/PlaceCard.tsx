@@ -13,7 +13,7 @@ import { placeOnMap } from "@/lib/mapping/place-on-map";
 import { PARK_BOUNDARY_OFFSET, areaFilter, placeFilterChecklistHref, placeFilterFromSearch } from "@/lib/checklist/from-place";
 import { protectedSite, type ProtectedAreaHit } from "@/lib/mapping/protected-area-search";
 import { locate, locateFailureMessage, platformOf } from "@/lib/mapping/locate";
-import { NEARBY_CHECKLIST_LIMIT, NEARBY_RADIUS_DEFAULT } from "@/lib/mapping/nearby-species";
+import { NEARBY_RADIUS_DEFAULT } from "@/lib/mapping/nearby-species";
 import { circlePlace, placeLabel, type PlaceFilter } from "@/lib/place";
 
 const PlaceSnippet = dynamic(() => import("./PlaceSnippet"), { ssr: false });
@@ -200,11 +200,9 @@ export function PlaceCard() {
           </p>
           <p>
             Across all taxa,{" "}
-            {answer.minRecords != null
-              ? <>more than {NEARBY_CHECKLIST_LIMIT.toLocaleString()} species have GBIF records here.</>
-              : <>{answer.records.size.toLocaleString()} species have GBIF records here.</>}
+            {answer.minRecords != null ? "at least " : ""}{answer.records.size.toLocaleString()} species have GBIF records here.
             {answer.minRecords != null && (
-              <> Those with fewer than {answer.minRecords.toLocaleString()} records here are not listed: a smaller place lists them.</>
+              <> The whole list could not be read: species with fewer than {answer.minRecords.toLocaleString()} records here may be missing. Try again, or a smaller place.</>
             )}
             {answer.truncated && answer.minRecords == null && <> Part of the answer did not load, so some are not listed.</>}
           </p>
