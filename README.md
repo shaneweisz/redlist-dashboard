@@ -49,7 +49,7 @@ The app's footer names the releases in use. Species maps, literature and trade d
 | **Occasional publishes** | when their source changes | the maintainer's machine | assessment text, range maps, map overlays | [app/scripts/README.md](app/scripts/README.md) |
 | **Live requests** | as you browse | Vercel | API routes over the sync and external sources | [docs/app.md](docs/app.md) |
 
-A new sync goes live only when its one-line change to `app/latest-sync.txt` is merged to `main`. Reverting that line rolls it back.
+A new sync goes live only when its one-line change to `app/latest-sync.txt` is merged to `main`. Reverting that pull request rolls it back ([how](docs/sync.md#rolling-back)).
 
 ## Running it locally
 
