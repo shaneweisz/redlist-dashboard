@@ -1,554 +1,627 @@
 # Matching and counting: which CoL records and GBIF occurrences represent a Red List species
 
-*   **Status:** Implemented (2026-11-23, `link/select.ts`); on 2026-11-26 an
-    agent given only this spec rebuilt the same selection (the rebuild check,
-    removed in #716 with the AI reviewers' other tooling)
-*   **Releases:** Red List 2026-1, CoL COL26.6 XR (ChecklistBank 315557),
-    GBIF snapshot 2026-11-01
+*   **Status:** implemented. The selection is `link/select.ts`, the counting
+    `dbt/models/count/usage_owner.sql` (both under `app/scripts/sync/`).
+*   **Examples and figures:** from sync `2026-12-24T09-35-23Z` (Red List 2026-2,
+    CoL COL26.10 XR, GBIF snapshot 2026-12-01), unless a line says otherwise.
 
-This spec states the rules and why each exists. The code is the truth about
-behaviour, this is the truth about intent, and the examples, each a fixture
-case (`checks/fixtures/matching.ts`), tie the two together.
+The code is the truth about behaviour; this spec is the truth about intent, and
+gives the reason for each rule.
 
-## How matching works, in brief
+| To learn | Read |
+|---|---|
+| how it works, in a page | [In brief](#in-brief) |
+| what a label or flag on the dashboard means | [Cases](#cases), [Doubts](#doubts) |
+| whose count a GBIF record goes to | [Counting and the NE list](#counting-and-the-ne-list) |
+| why a count looks wrong | [Known risks](#known-risks), then `npm run sync:trace -- "<name or SIS id>"` |
+| the exact rules | everything from [Inputs](#inputs) on, in order |
+
+## In brief
 
 GBIF files every occurrence under a Catalogue of Life (CoL) name. To count a
-Red List species' occurrences, we find the CoL records that are that species
-and count what GBIF files under them:
+Red List species' occurrences, we find the CoL records that are that species,
+then count what GBIF files under them.
 
-1. **Its name.** GBIF's name matcher says where GBIF files the Red List
-   name. If CoL has the same name by other authors (a homonym), the Red
+1. **Look up its name.** GBIF's name matcher says where GBIF files the Red
+   List name. If CoL has the same name by other authors (a homonym), the Red
    List's author citation picks between them.
-2. **Its synonyms.** The Red List's synonyms are looked up in CoL too, and
-   their records count where they are the same species.
-3. **Whole or part.** Where CoL has split the species into several, each of
-   them counts for it. Where CoL files its name as part of a broader species,
-   it counts only what GBIF files under its own name; the rest stays with the
-   broader species.
-
-For example, the Red List's *Sorbus greenii* is a synonym of *Aria greenii*
-in CoL, so it counts *Aria greenii*'s records.
+2. **Look up its other names.** The Red List's synonyms, and for some groups
+   the names a published checklist files under the species, add the CoL records
+   that are the same species or part of it.
+3. **Count the whole CoL species, or part of it.**
+   - CoL has the species, perhaps under another name: all of it counts, less
+     what point 4 gives another species. *Sorbus greenii* is CoL's *Aria
+     greenii*, and counts its records.
+   - CoL has split it into several species: each of them counts.
+   - CoL files its name inside a broader species: only the records under its
+     own name count, and the rest stay with the broader species.
+4. **Count each record once**, for at most one species, by the name it is filed
+   under. Where one assessed species' name sits inside another species, its
+   records count for it and not for the broader one, and the dashboard says how
+   many went elsewhere. A species that CoL holds only under the name of another
+   assessed species counts nothing: that species counts the records.
+5. **The rest is Not Evaluated.** What no assessed species counts stays with its
+   CoL species.
 
 **Doubts are flagged, not hidden.** Where the names leave real doubt, such as a
-homonym the citation can't settle, we still show a count, and flag the match
-(the GBIF matching card lists why). The rules alone decide the count, with
-no exceptions for single species.
+homonym the citation can't settle, the count is still shown, with a flag (⚑)
+saying why. The rules alone decide, with no exceptions for single species.
 
-**Its limits.** It works by names, not by how each group's experts draw the
-species, because for most groups CoL follows another checklist than the Red
-List. One known risk is a synonym meant only in part (some plants once
-called B are our species, not all of B), which the Red List seldom marks and
-the rules then count whole ([Known risks](#known-risks)).
-
-The rest of this spec gives each rule exactly, with the reason for it.
+**The main limit.** The rules compare names and citations, not how each group's
+experts draw the species. For 84 % of groups CoL follows another source than
+the Red List Authority ([Garnett et al.
+2026](https://doi.org/10.1111/cobi.70306)), and GBIF files by name. See
+[Known risks](#known-risks).
 
 ## Words
 
-Four words are what a reader of the dashboard meets, and the code, docs and
-app use them in one sense each:
+| Word | Means |
+|---|---|
+| **case** | how CoL holds an assessed species: same name, different genus, renamed, lumped, split, another assessment, no match ([Cases](#cases); `match_case`) |
+| **relation** | what one CoL record is to the species (below) |
+| **doubt** | why a match may be wrong; the count is still shown, flagged ⚑ ([Doubts](#doubts)) |
+| **owner** | the one species a CoL record's occurrences count for ([Counting](#counting-and-the-ne-list); `usage_owner`) |
 
-- **case**: how CoL holds an assessed species, one of seven: same name,
-  different genus, renamed, lumped, split, another assessment, no match
-  (`match_case`; the match card's bars). See [Cases](#cases).
-- **relation**: what one CoL record is to the species: **is**, **part of**,
-  **split into**, or **refused** (the link table also writes `none`, nothing
-  taken, and `duplicate`, a record another species owns).
-- **doubt**: why a match may be wrong. The count is still shown, flagged ⚑.
-- **owner**: the one species a CoL usage's GBIF records count for
-  (`usage_owner`). See [Counting and the NE list](#counting-and-the-ne-list).
+A **CoL record** (or usage) is a name with its authorship and status. Its
+**CoL species**, `speciesOf` in the rules, is the accepted or provisionally
+accepted species it leads to; for a species' own record, that is itself. The
+relation of a record says what counts:
 
-For reviewing links only, in `assessment_link` and `.sync/review/links.parquet`:
-**basis** (how a record was reached), **step** (which step took it),
-`match_reason` (the rule's label; every one has a fixture), `col_treatment`
-(what CoL makes of the record), `counts` (the whole CoL species, only records
-under its own name, or nothing) and **role** (`primary`, the first record the
-steps took; `covered`, the rest: synonym records and candidate rows). In
-`match_records`, the JSON the app shows, each record's `role` is instead its
-part in the count: `counted`, `also` (another name whose records count too) or
-`not` (named, not counted).
+| Relation | The Red List species… | Counts |
+|---|---|---|
+| **is** | is the record's CoL species | the whole CoL species |
+| **split into** | includes that CoL species, and others | the whole CoL species |
+| **part of** | is one name inside that CoL species | the records under that name |
+| **refused** | isn't it, or another assessed species has it | nothing |
 
-*Backbone* means only GBIF's own taxonomy, frozen in 2023 (GBIF has indexed by
-the CoL XR since October 2026); CoL is never "the backbone". CoL's curated
-release is "the curated release", not "Base".
+In this repo *backbone* means only GBIF's own taxonomy, frozen in 2023, never
+CoL, and CoL's curated release is "the curated release", not "Base".
 
-## What it decides
-
-GBIF files each occurrence under a Catalogue of Life (CoL) record: a name, its
-authorship and status. For one assessed species, the rule returns 0 to n CoL
-records, each with:
-
-- a **relation** to its CoL species (`speciesOf`, the accepted or provisional
-  species it leads to): the Red List species **is** it, is **part of** it, is
-  **split into** it and others, or the record is **refused** (taken, counts
-  nothing);
-- a **basis**: `matcher` for the answer record itself, `citation` for every
-  other record the steps take (copies in the answer's group too), `synonym`
-  for a Red List synonym's record;
-
-and for the species, its **doubts**, or the **reason** nothing was taken.
-
-It works by names and citations, not taxon concepts: for 84 % of groups CoL
-follows another source than the Red List Authority ([Garnett et al.
-2026](https://doi.org/10.1111/cobi.70306)), and GBIF files by name.
-
-**Principles.** Use what GBIF uses (candidates come from GBIF's matcher,
-matching-ws, asked with kingdom to family as hints and no authority). Show,
-with doubts, rather than hide. No rule for one case, and no exceptions: a
-species the rules can't settle stays flagged.
-Deterministic, fast on the saved matcher answers, and traceable (`npm run
-sync:trace -- "<name or SIS id>"`).
+The words only a reviewer of links meets are under [Output](#output).
 
 ## Inputs
 
-Per species: its Red List `name`, `authority`, kingdom, phylum, and synonyms
-in the Red List's order, each with its distinct non-empty authors. The
-matcher's response for `name`: `match_type`, the answer, and the alternatives
-in its order, each with a `classification` (its points against the hints).
-For any CoL record: name, authorship, rank, status, `speciesOf` with that
-species' name, authorship, class, kingdom and phylum, and the occurrences
-GBIF files under it and the records below it. Statuses use the
-matcher's forms (`SYNONYM`, `AMBIGUOUS_SYNONYM`, `MISAPPLIED`). Ids are
-strings, ordered by code unit (an arbitrary but fixed order). The
-**assessed names** are every species' `name`.
+**Per assessed species**, from the Red List: its `name`, `authority`, kingdom,
+phylum, and synonyms (by name, alphabetically), each with its distinct non-empty
+authors. A name that more than one current Red List species claims, assessed or
+not, as a synonym or as its own name, is dropped before this, as are
+infraspecific synonyms (`sources/assessments.ts`). The **assessed names** are
+every species' `name`.
 
-For a group whose described list has a published checklist (birds:
-BirdLife's, `src/config/described-lists.ts`), a species also has its
-**checklist names**: each subspecies the checklist files under it, as the
-species it would be (*Corvus corone cornix* → *Corvus cornix*), and each
-synonym it lists, as written. The species' own name is left out, and so is a
-name two species yield. They come before the Red List's synonyms, so a
-synonym of the same name doesn't take the record first as *part of*. The
-sync stops unless the checklist's species are exactly the Red List's for the
-group, by id and name.
+**From GBIF's matcher** (matching-ws), asked for `name` with kingdom to family
+as hints and no authority: `match_type`, the **answer**, and the
+**alternatives** in its order, each with a `classification` (its points against
+the hints).
 
-Vascular plants have them too, from WCVP (`link/lists/wcvp.ts`,
-`writeWcvpChecklist`): each CoL species WCVP files under the WCVP species an
-assessment matches, as a synonym of it or of a subspecies or variety of it
-(*Quercus crispula* under *Q. mongolica*). WCVP has no Red List ids, so the
-names are made at the start of the link stage from the Red List → WCVP match
-(`docs/specs/described-lists.md`, "Matching: WCVP"), by CoL's authors: only
-a CoL name that leads to one WCVP species, one assessment matches that
-species, and one CoL plant species has the name.
+**For any CoL record**: name, authorship, rank, status, `speciesOf` (with its
+name, authorship, class, kingdom, phylum and family), and the occurrences GBIF
+files under it and the records below it. Statuses are in the matcher's forms
+(`SYNONYM`, `AMBIGUOUS_SYNONYM`, `MISAPPLIED`). Ids are strings, ordered by code
+unit: an arbitrary but fixed order.
+
+**Checklist names**, for groups whose described list has a published checklist
+(`src/config/described-lists.ts`): the names it files under the species. The
+species' own name is left out, and so is a name two species yield.
+
+| Checklist | Names taken |
+|---|---|
+| BirdLife (birds) | each subspecies, as the species it would be (*Corvus corone cornix* → *Corvus cornix*), and each synonym, as written |
+| MDD (mammals), the Reptile Database (reptiles), WCVP (vascular plants) | the name of each CoL species it files under the listed species an assessment matches (*Quercus crispula* under *Q. mongolica*) |
+
+BirdLife's species must be exactly the Red List's, by id and name, or the sync
+stops. The others have no Red List ids, so their names are made first, from the
+match of Red List to checklist, and only where one assessment matches the listed
+species ([described-lists.md](described-lists.md)). Which CoL species qualify is
+in `writeListChecklist` (`link/lists/named.ts`) and `writeWcvpChecklist`
+(`link/lists/wcvp.ts`).
+
+Checklist names come before the Red List's synonyms, so that a synonym of the
+same name doesn't take the record first as *part of*.
 
 ## Name tests
 
-The rules use these, all in `link/name-rules.ts` (the one library an
-implementer may use; it holds the code's spelling rules):
+The rules compare names only with these tests, all in `link/name-rules.ts`,
+which also holds the codes' spelling rules:
 
-- **`compareAuthors(a, b)`** → `same`, `other` or `unclear` (either missing,
-  mixed evidence, or a bare initial such as "L.").
+- **`compareAuthors(a, b)`**, of two citations:
+  - `same`: written alike, or sharing an author's name, with no conflict of year
+    or of the author in brackets;
+  - `other`: no author in common, even abbreviated or misspelt, and no year in
+    common;
+  - `unclear`: anything between; either one missing; or a bare initial ("L.")
+    against a different citation.
+
+  To compare a citation with a record or a CoL species is to compare it with its
+  authorship.
+- **The same name**: equal in lower case, without ×, whitespace collapsed.
+  "**Another assessed name**" is the same name as another species' `name`.
 - **`orthographicallySame(a, b)`**: one name under the codes' spelling rules
   (*pallasii* / *pallasi*).
-- **`sameOrganism(a, b)`**: the same name; or the same epithet; or different
-  genera and a gender ending; or the same non-empty authorship and a
-  respelling.
+- **A respelling**: epithets that are `orthographicallySame`, or differ only in
+  - a gender ending (*niger* / *nigrum*, *simulator* / *simulatrix*), or
+  - a genitive ending: -i, -ii, -ae, -iae, -orum, -arum, -iorum, -iarum, the
+    longest that fits (*jamesi* / *jamesorum*), or
+  - **at most 2 letters** (Levenshtein).
+- **`sameOrganism(a, b)`**: any of
+  - the same name;
+  - the same epithet;
+  - different genera, and epithets that differ only in a gender ending;
+  - the same non-empty authorship, and a respelling.
 - **`isCoLRespelling(synonym, accepted)`**: one genus, the same citation, and
-  epithets that are a respelling.
+  different epithets that are a respelling.
 
-Defined here, as they carry choices:
+*Why 2 letters*: a respelling is only ever asked of names with the same
+citation, which is the evidence. The limit is the one tuned number. 3 merged
+different words from one paper (*Drimys confertifolia* / *confertiflora*), and
+Taxamatch's limit, which grows with length, merged a snake with a king cobra
+(*Hoplocephalus bungaroides* / *Ophiophagus bungarus*).
 
-- **The same name**: equal lower-cased, without ×, whitespace collapsed.
-  "Another assessed name" is the same name as another species' `name`.
-- **A respelling**: epithets `orthographicallySame`, or differing only in a
-  gender ending (*niger* / *nigrum*, *simulator* / *simulatrix*), or a
-  genitive ending (-i, -ii, -ae, -iae, -orum, -arum, -iorum, -iarum, the
-  longest that fits: *jamesi* / *jamesorum*), or by **at most 2 letters**
-  (Levenshtein). It is only ever asked of names with the same citation, which
-  is the evidence. The limit is the one tuned number: 3 merged different words
-  from one paper (*Drimys confertifolia* / *confertiflora*), and Taxamatch's
-  length-scaled limit merged a snake with a king cobra (*Hoplocephalus
-  bungaroides* / *Ophiophagus bungarus*).
-- **Red List citation**: `authority` without "ined." (and a comma before it);
-  none if empty.
+Three tests of a citation or a place:
+
+- **The Red List citation** (below, "the citation") is `authority` without
+  "ined." and a comma before it; none if empty.
 - **Informal or qualified**: a name matching
   `/\b(aff|cf|sp|spp|nov|indet)\.|\[|\bsp\b/i`, or a citation matching
-  `/\bauct\b\.?|\bnon\b|\bsensu\b/i`. A synonym author is **qualified** by that
-  citation pattern or by `/\bpro parte\b|(^|[\s,(])p\.\s?p\./` (case-sensitive,
-  so "P.P.J. Herman" isn't).
+  `/\bauct\b\.?|\bnon\b|\bsensu\b/i`. A synonym's author is **qualified** by
+  that citation pattern, or by `/\bpro parte\b|(^|[\s,(])p\.\s?p\./`
+  (case-sensitive, so "P.P.J. Herman" isn't).
 - **Agrees with the lineage**: `speciesOf` exists, and its kingdom and phylum
-  each equal the Red List's, ignoring case, where either side's value is
-  missing counting as equal. The one equivalence is Heterokontophyta =
-  Ochrophyta. Without this, a homonym in another phylum would count. Class
-  isn't checked, as classifications disagree on classes far more often than
-  on phyla.
+  each equal the Red List's, ignoring case. A value missing on either side
+  counts as equal, and so do Heterokontophyta and Ochrophyta. *Why*: without
+  this, a homonym in another phylum would count. Class isn't checked, as
+  classifications disagree on classes far more often than on phyla.
 
 ## Candidates and groups
 
-**Candidates**: the answer and the alternatives, once each, at species rank,
-not `MISAPPLIED` (a misapplied name is by definition another organism),
-agreeing with the lineage, and with the same name as `name` or the answer, or
-`orthographicallySame` as `name`.
+**Candidates** are the matcher's answer and alternatives, once each, that
 
-**Copies**: two records with the same or `orthographicallySame` names, and
-either their authorships compare `same`, or both are accepted or provisional,
-their `speciesOf` have the same non-empty class, and their authorships don't
-compare `other`.
+- are at species rank,
+- aren't `MISAPPLIED` (a misapplied name is by definition another organism),
+- agree with the lineage, and
+- have the same name as `name` or as the answer, or are `orthographicallySame`
+  as `name`.
 
-**Groups**: candidates with the same `speciesOf`. Groups join (transitively)
-when a record of one and a record of the other are copies and the citation
-contradicts neither (compares `other` with neither). *Why*: CoL often holds a duplicate with
-no authorship or a year off (*Harpia harpyja*), and GBIF files under both. A
-contradicted record joins nothing (*Hoplocephalus bungaroides*'s Wagler
-record under *Ophiophagus bungarus*, in COL26.6 XR).
+**Groups** are candidates with the same `speciesOf`: one group, one possible
+organism. CoL often holds a species twice, and GBIF files under both (*Miconia
+ramboi*, once accepted and once provisional), so groups also join, transitively,
+where a record of one and a record of the other are copies and the citation
+compares `other` with neither.
 
-A group **matches** when one of its records compares `same` with the
-citation. The answer is **contradicted** when it compares `other`. *A* is the
-answer's group, *M* the matching groups.
+Two records are **copies** when their names are the same or
+`orthographicallySame`, and either
+
+- their authorships compare `same`, or
+- both are accepted or provisional, their `speciesOf` have the same non-empty
+  class, and their authorships don't compare `other`.
+
+A group **matches** when the citation compares `same` with one of its records.
+The answer is **contradicted** when the citation compares `other` with it.
 
 ## Steps
 
-The first that applies:
+The steps choose groups. *A* is the answer's group (none, if the answer isn't a
+candidate), and *M* the groups that match. The first that applies:
 
-1. The name or citation is informal or qualified → nothing; reason `informal or qualified name`.
-2. No candidates → nothing; reason `no candidate`.
-3. The union of *M* and (unless the answer is contradicted) *A*, if that
-   union isn't empty.
-4. *A*, which is then contradicted and nothing matches.
-5. (No answer among the candidates and nothing matches.) The groups with a
-   record the citation doesn't compare `other` with; if none, every group.
+| Step | When | Taken |
+|---|---|---|
+| 1 | the name or citation is informal or qualified | nothing; reason `informal or qualified name` |
+| 2 | there are no candidates | nothing; reason `no candidate` |
+| 3 | a group matches, or there is an *A* that isn't contradicted | every group in *M*, and *A* if the answer isn't contradicted |
+| 4 | there is an *A* (so it is contradicted, and nothing matches) | *A* |
+| 5 | otherwise (no *A*, and nothing matches) | the groups with a record the citation doesn't compare `other` with; if none, every group |
 
-Every record of a chosen group is taken, the answer first, then in the
-matcher's order.
+At step 1 no candidates are looked for, so there are no untaken groups either.
 
-*Why this order*: the matcher's answer is where GBIF files occurrences of the
-bare name, so it stays unless the citation contradicts it (step 3). Even
-contradicted, it is kept when nothing else matches (step 4), since GBIF still
-files the bare name there, and the doubt `other authors` says so. A homonym where the citation settles
-it takes only its own group; one where the citation matches several takes
-them all and doubts it. Trying author-first (*M*, else *A*) was never more
-accurate on the 28 species where it differs, and drops where the bare name is
-filed (*Sambucus nigra*: 1,166,917 occurrences). Taking every group of a
-homonym counts groups no evidence points to, so only step 5 does it, where
-every citation is contradicted.
+Every record of a taken group is taken: the answer first, then in the matcher's
+order. A contradicted answer is still taken at step 3 if its group is in *M*.
+
+*Why this order*:
+
+- The matcher's answer is where GBIF files occurrences of the bare name, so it
+  stays unless the citation contradicts it (3). Even then it is kept when
+  nothing else matches (4), since GBIF still files the bare name there. If every
+  record taken is by other authors, the doubt `other authors` says so.
+- A homonym the citation settles takes only its own group. One where it matches
+  several takes them all, with a doubt.
+- Taking the answer only when no group matches was no more accurate on the 28
+  species where it differed when tested, and can lose the bare name's records.
+  The Red List cites *Sambucus nigra* as "Lour.", so the elder's 1.17M records
+  would be lost to a Lour. record with none.
+- Taking every group counts some that no evidence points to, so only step 5
+  can.
 
 ## Relations of the steps' records
 
-For each record *r*, with *s* = `speciesOf(r)`, the first that applies:
+For each record *r* the steps take, with *s* = `speciesOf(r)`, the first that
+applies:
 
-1. *r* is `AMBIGUOUS_SYNONYM` → **part of**.
-2. *r* is a `SYNONYM`, `isCoLRespelling(r, s)`, and *s*'s name isn't another
-   assessed name → **is** (*Lepilemur jamesorum* → *L. jamesi*). This compares
-   CoL's two citations, so it holds where the Red List writes its own
-   differently.
-3. `sameOrganism({name, citation}, s)`, or (when `name` and *r*'s name are
-   `orthographicallySame`) `sameOrganism(r, s)` → **is** (*Sorbus greenii* →
-   *Aria greenii*); **refused** if *s*'s name is another assessed name, as that
-   species counts it.
-4. `sameOrganism({name, citation}, r)`, or `name` and *r*'s name are
-   `orthographicallySame` → **part of** (*Pleurobema furvum* → *P. furva*,
-   under *P. rubellum*).
-5. Otherwise → **refused**.
+| | When | Relation | Example |
+|---|---|---|---|
+| 1 | *r* is `AMBIGUOUS_SYNONYM` | **part of** | *Polygonum punctatum*, under *Persicaria punctata* |
+| 2 | *r* is a `SYNONYM`, `isCoLRespelling(r, s)`, and *s* isn't another assessed name | **is** | *Lepilemur jamesorum* → *L. jamesi* |
+| 3 | `sameOrganism({name, citation}, s)`; or `name` and *r*'s name are `orthographicallySame` and `sameOrganism(r, s)` | **is**, or **refused** if *s* is another assessed name | *Sorbus greenii* → *Aria greenii* |
+| 4 | `sameOrganism({name, citation}, r)`, or `name` and *r*'s name are `orthographicallySame` | **part of** | *Dasypus mexicanus*, under *D. novemcinctus* |
+| 5 | otherwise | **refused** | |
 
-*Why*: a record leads to a species that is either this organism under another
-name (*is*), or another species that holds this one's name among its synonyms
-(*part of*: count only what GBIF filed under this name, and the rest stays
-with that species).
+*Why*: a record leads to a species that is either
+
+- this organism under another name: *is*, or *refused* where that name is
+  assessed itself, as its own assessment counts it; or
+- another species that holds this one's name among its synonyms: *part of*,
+  whether or not that species is assessed.
+
+Rule 2 compares CoL's two citations with each other, so it holds where the Red
+List writes its own differently.
 
 ## Synonym records
 
-For a species at steps 2 to 5, each Red List synonym in order adds CoL
-records. Here `name` and the citation are still the species' own, not the
-synonym's. *Why*: CoL may hold as separate species what the Red List treats as
-one (*Butorides striata* includes the green heron *B. virescens*), or file
+For a species at steps 2 to 5, its checklist names and then its Red List
+synonyms, each in order, add CoL records. `name` and "the citation" are still
+the species' own, not the synonym's.
+
+*Why*: CoL may hold as separate species what the Red List treats as one
+(*Butorides striata* includes the green heron, CoL's *B. virescens*), or file
 under another species what the Red List lists as a synonym.
 
-**Which records.** Species rank, with the synonym's name (or
-`orthographicallySame`), not `MISAPPLIED`, agreeing with the lineage, not
-already taken, not under a CoL species this species already counts whole,
-and with an authorship at least one unqualified author of the synonym
-doesn't compare `other` with (any authorship, if the synonym has no authors
-at all). Accepted and provisional first, then by `id`; the order matters
-only for which copy gets in. Then, if any record that passed all of these
-filters compares `same` with an unqualified author, only those records and
-the records that are a copy of one of them (directly, not transitively; by
-the test above, with no citation condition) are added, as the steps prefer
-matching records (*Pogostemon crassicaulis*'s synonym *Mentha verticillata* D.Don
-takes the D.Don record, not the hybrid *Mentha × verticillata* L.).
+A synonym that has authors, all of them qualified, adds nothing: it names part
+of a taxon, or a misapplied name (*Alchemilla xanthochlora*'s synonym *A.
+vulgaris* "auct.").
 
-"Counted whole" is checked again as each record is added: by the steps, or by
-any record added before it, of this synonym or an earlier one (*Mycteroperca
-radiatus*'s synonym *Epinephelus doderleinii* adds *E. doederleinii*, which is
-*E. radiatus*, and not its copy *E. döderleinii*).
+### Which records
 
-A synonym whose every author is qualified adds nothing: it names part of a
-taxon or a misapplied name (*Alchemilla vulgaris* "auct."; *Goggia rupicola*
-"[pro parte]"). A synonym the Red List files under two species is dropped
-before this (`sources/assessments.ts`).
+Those with the synonym's name, or one `orthographicallySame`, that
 
-**Relation**, for each record *r* with *s* = `speciesOf(r)`, the first that
-applies:
+- are at species rank, not `MISAPPLIED`, and agree with the lineage,
+- aren't already added, by the steps or an earlier name,
+- don't lead to a CoL species this species already counts whole, and
+- have an authorship that at least one unqualified author of the synonym
+  doesn't compare `other` with (any authorship, if the synonym has no authors).
 
-1. `sameOrganism({name, citation}, s)`, and either *r* is *s* and the citation
-   doesn't compare `other` with *s*, or *r* is a `SYNONYM` of *s* and the
-   citation compares `same` with *s* → **is** (*Cephalorhynchus australis* →
-   *Lagenorhynchus australis*). A synonym needs `same` to keep out an epithet
-   shared by chance: *Chiococca alba* (L.) Hitchc. and the snowberry
-   *Symphoricarpos albus* (L.) K.Koch compare only `unclear`.
-2. *r* is *s* → **split into**.
-3. Otherwise *s* is another species. If any of the steps' records (a
-   *refused* one too) leads to *s* → **part of**. Else if *s* is another assessed name, or another assessed
-   species' steps count it whole, the record isn't added.
-   Otherwise → **part of**, with the doubt `synonym filed elsewhere` if it has
-   occurrences (*Elymus farctus*'s synonym *E. junceiformis*, under
-   *Thinopyrum junceiforme*).
+If an unqualified author compares `same` with any of them, only the records that
+compare `same`, and the [copies](#candidates-and-groups) of those among them
+(direct copies, whatever the Red List citation says), are kept. This comes
+before the relation rules below, and counts records they then don't add. So
+*Pogostemon crassicaulis*'s synonym *Mentha verticillata* D.Don takes the D.Don
+record, not the hybrid *Mentha × verticillata* L.
 
-In 1 and 2, *s* being another assessed name makes the record **refused**.
+They are added accepted and provisional first, then by `id`. Whether a record is
+already added, or leads to a CoL species already counted whole, is checked again
+before each one, so once a record makes this species count a CoL species whole,
+no later record leading to it is added.
 
-**A checklist name** adds less, and with more confidence. Of the records
-above, only one that is the CoL species the name stands for: *r* is *s*, or
-*r* is a synonym of an *s* in the checklist's family that keeps the name's
-epithet under another genus (*Bubulcus coromandus*, a CoL synonym of *Ardea
-coromanda*; not *Curruca rubicola*, the whitethroat's subspecies, which CoL
-holds as a synonym of the stonechat *Saxicola rubicola*, of another family).
-With no doubt: the checklist says outright that the Red List's species
-includes it, which a synonym only suggests.
+### A Red List synonym
 
-1. *s* is `name`'s organism under another name (`sameOrganism`, its
-   authorship not `other` to the citation) → **is** (*Aquila fasciata*'s
-   checklist synonym *Hieraaetus fasciatus*, a second CoL record of it).
-2. Otherwise → **split into** (a subspecies; or a synonym that is a species
-   the checklist lumps, the green heron under *Butorides striata*).
+For each record *r*, with *s* = `speciesOf(r)`, the first that applies:
 
-It is skipped, not refused, where *s* is another assessed name or another
-species' steps count *s* whole; and a CoL species two species' checklist
-names reach goes to neither. A split-into record from a checklist name
-doesn't make its species the GBIF key over the species' own *part of*
-record: of those, the one with more records. *Why*: CoL holds 262 species
-that BirdLife files under an assessed bird, 966 that WCVP files under
-821 assessed plants, and 176 that MDD files under 87 assessed mammals (the hooded crow under *Corvus
-corone*, *Zosterops capensis* under the Cape white-eye *Z. virens*); their
-22 million GBIF records counted for no one.
+| | When | Relation |
+|---|---|---|
+| 1 | `sameOrganism({name, citation}, s)`, and either *r* is *s* and the citation doesn't compare `other` with *s*, or *r* is a `SYNONYM` and the citation compares `same` with *s* | **is** (*Isoaeschna isoceles*'s synonym *Aeshna isoceles* → *Anaciaeschna isoceles*) |
+| 2 | *r* is *s* | **split into** (*Vicia sepium*'s synonym *V. dumetorum*) |
+| 3s | a record the steps took, even a *refused* one, leads to *s* | **part of** |
+| 3 | otherwise | **part of**, with the doubt `synonym filed elsewhere` if it has occurrences (*Salvelinus alpinus*'s synonym *Salmo umbla*, under *Salvelinus umbla*); but not added if *s* is another assessed name, or another assessed species' steps count it whole |
+
+In 1 and 2, the record is **refused** instead if *s* is another assessed name.
+They don't ask whether another assessed species' steps count *s* whole (its
+steps, before any synonyms, have an *is* record leading to it). If they do,
+[one of the two claims](#when-two-species-claim-one-col-taxon) wins, normally
+the steps'.
+
+*Why 1 asks a synonym for `same`*: to keep out an epithet shared by chance. The
+snowberry *Symphoricarpos albus* (L.) K.Koch and *Chiococca alba* (L.) Hitchc.
+compare only `unclear`.
+
+### A checklist name
+
+It adds less, and with more confidence. The record must be the CoL species the
+name stands for: *r* is *s*, or *s* is in the checklist's family for the species
+and keeps the name's epithet (`orthographicallySame`, whatever the genus). Only
+BirdLife's names carry a family, so only a bird can take the second way:
+*Bubulcus coromandus* is *Ardea coromanda*, but *Curruca rubicola*, a
+whitethroat's subspecies, isn't the stonechat *Saxicola rubicola*, of another
+family.
+
+| | When | Relation |
+|---|---|---|
+| 1 | `sameOrganism({name, citation}, s)`, and the citation doesn't compare `other` with *s* | **is** (*Aquila fasciata*'s checklist synonym *Hieraaetus fasciatus*, a second CoL record of it) |
+| 2 | otherwise | **split into** (the hooded crow *Corvus cornix*, under *C. corone*) |
+
+- It is skipped, not refused, where *s* is another assessed name or another
+  assessed species' steps count *s* whole.
+- Once every species is selected, a CoL species that two species' checklist names
+  added is removed from both. Nothing skipped because of it is reconsidered.
+- It never brings a doubt.
+
+*Why no doubt*: the checklist says outright that the species includes it, which
+a synonym only suggests. *Why at all*: CoL holds as species of their own what
+the checklists file under an assessed one: 321 names for 243 birds, 966 for 821
+plants, 176 for 87 mammals and 18 for 18 reptiles. They bring 27M GBIF records,
+nearly all of them birds'.
 
 ## Doubts
 
-A doubt marks a species whose records may be wrong; it never changes which
-records are taken. The first seven are computed on the steps' records (steps
-3 to 5), and the last two on synonym records (steps 2 to 5), listed in this order:
+A doubt marks a species whose records may be wrong. It never changes which
+records are taken. The first seven are read from the steps' records (steps 3 to
+5), the last two from Red List synonyms' records (steps 2 to 5). A species lists
+them in this order:
 
 | Doubt | Holds when | Why it's a doubt |
 |---|---|---|
-| `chosen by the citation` | the answer isn't taken (or there is none) | the records aren't where GBIF's matcher files the name |
-| `homonym` | more than one group, unless exactly one matches and only it is taken | several organisms share the name |
+| `chosen by the citation` | the answer isn't taken, or isn't a candidate | the records aren't where GBIF's matcher files the name |
+| `homonym` | there is more than one group, unless exactly one matches and only it is taken | several organisms share the name |
 | `other authors` | the citation compares `other` with every taken record | nothing taken is the Red List's name |
 | `other spelling` | the answer is taken, `match_type` isn't `EXACT`, and its name isn't `orthographicallySame` as `name` | the matcher guessed a spelling |
 | `ambiguous synonym` | a taken record is `AMBIGUOUS_SYNONYM` | CoL itself isn't sure |
-| `placed elsewhere` | a taken record's `classification` is below 0 | the matcher scores its family to class against the hints, and below 0 they disagree more than they agree |
+| `placed elsewhere` | a taken record's `classification` is below 0 | its family to class disagree with the matcher's hints more than they agree |
 | `counts nothing` | every one of the steps' records is *refused* (synonym records may still count) | the Red List's own name counts nothing |
-| `split, authors unclear` | a *split into* record (not made *refused*) that no unqualified author of its synonym compares `same` with | a bare "L." can't rule out another author's species (*Vicia sepium* would count *V. dumetorum* L. for the Red List's *V. dumetorum* Thuill.) |
-| `synonym filed elsewhere` | a relation-3 synonym record with occurrences | part of another species' records count here |
+| `split, authors unclear` | a synonym's *split into* record that none of its unqualified authors compares `same` with (so always, if it has no authors) | a bare "L." can't rule out another author's species: *Vicia sepium* counts *V. dumetorum* L. for the Red List's *V. dumetorum* Thuill. |
+| `synonym filed elsewhere` | a synonym's *part of* record by [rule 3](#a-red-list-synonym) (not 3s) has occurrences | part of another species' records count here |
 
-A doubt is shown with the count; it doesn't stop the count. A homonym the citation settles has no doubt; its other groups
-stay on the NE list with a note, since the citation says they're other
+A homonym the citation settles doesn't get the doubt `homonym`, though it may
+get `chosen by the citation`. Its other groups stay on the NE list with a note
+(a flag, if the species has any doubt), since the citation says they are other
 organisms.
-
-## Cases
-
-Each assessed species is in one **case**: how CoL holds it, which decides what
-its count includes. The link decides it from the relations of its records, the
-first that applies (`caseOf` in `link/assessment-link.ts`), and publishes it on
-the primary row as `match_case`:
-
-| Case | When | Counts | Example |
-|---|---|---|---|
-| `no match` | no record is *is*, *part of* or *split into*, and none is *refused* or a duplicate another species owns | nothing | *Galaxias* sp. nov. 'Verlorenvlei' |
-| `another assessment` | likewise, but a record was *refused* or is owned by another assessed species: CoL's species is assessed separately | nothing | *Lycaena clarki* |
-| `split` | a *split into* record | every species it is split into\* | *Butorides striata* |
-| `lumped` | no *is* record: only *part of* | the records under its own name | *Zosterops simplex* |
-| `same name` | the first *is* record's species has the Red List's name under the codes' spelling rules, or the record is a spelling variant CoL holds as accepted or as a spelling of the name | the whole CoL species\* | *Panthera leo* |
-| `different genus` | that species has the same epithet (by its stem, so *wattsi* is *wattsii*) under another genus | the whole CoL species\* | *Sorbus greenii* (*Aria greenii*) |
-| `renamed` | that species has another epithet | the whole CoL species\* | *Dovyalis caffra* (*Dovyalis afra*) |
-
-\* Less any records [counted for another species](#what-the-dashboard-shows-of-a-count).
-
-The first *is* record that counts decides the name: the primary's, unless
-another species owns its record, so a covered duplicate's name never overrides
-the primary's.
-
-`renamed` is rare (33 species in December 2026): a Red List name CoL holds as a
-synonym of a species with another epithet is usually *part of* it, so `lumped`,
-since only the records under its own name count.
-
-The case says what is counted; the doubts say whether that may be wrong. A
-species with doubts is **flagged** whatever its case.
-
-Beside the cases, the dashboard shows one signal that is not about the count:
-**species split off in CoL**, Not Evaluated species CoL has raised out of an
-assessed one (an old infraspecific name of it, now a synonym, resolves to them;
-`col_split_candidates`). Their records are not in the assessed species' count,
-whatever its case: *Giraffa camelopardalis* is `same name`, and *Giraffa
-tippelskirchi* is split off it.
 
 ## Counting and the NE list
 
-A CoL species is **counted whole** by an assessed species with an *is* or
-*split into* record leading to it. Each CoL record's occurrences have one
-owner (`count/usage_owner.sql`), the first that applies:
+### When two species claim one CoL taxon
 
-1. **Part of**: a *part of* record owns its occurrences and those of the
-   records CoL files beneath it (by parent), down to three levels. Its count
-   starts at the record, except a record of status `synonym` (not an
-   ambiguous one) whose parent is a non-nominate infraspecific of the same
-   CoL species (the parent leads to the species the synonym leads to, is not
-   that species' record, is not of rank species, and its own name's last word
-   is not its second, as in *F. teydea teydea*), which starts at that parent
-   (*Fringilla polatzeki* → *F. teydea polatzeki*). A synonym leading to no
-   species starts at itself. Roots can nest; a record
-   goes to the nearest root claiming it, then the lower SIS id, then the
-   lower root id (*Zosterops simplex* owns the synonym *Z. simplex* filed
-   under *Z. japonicus simplex*: its root is the nearer).
-2. **Whole species**: otherwise a record counts for the assessed species that
-   counts its CoL species whole, if one does.
-3. **Unassessed**: otherwise, for the CoL species itself.
+Settled first. Each species claims taxa through rows, made from its selected
+records in order. A row is one CoL taxon: the CoL species for *is* and *split
+into*, and [where the count starts](#where-a-part-of-count-starts) for *part of*.
+The first record to reach a taxon makes its row, with that record's relation. A
+*refused* record claims nothing.
 
-*Why*: a *part of* or *refused* record never takes the rest of its species.
-*Pararge xiphioides* (assessed) owns what GBIF filed under its own name, and
-*P. aegeria*, which no assessed species counts whole, keeps the rest (3.5M)
-and is on the NE list.
+The row of its first step record is its **primary** row, and the rest are
+**covered**. A species the steps take nothing for has a primary row that names
+no record, and any synonym records' rows are covered.
 
-Each species claims records through rows, made from its selected records in
-order: one per CoL taxon it counts from (the CoL species for *is* and *split
-into*, or the record itself where it leads to none; the root above for
-*part of*), from the first record that names that taxon, with that record's
-relation; a *refused* record claims nothing. The row of its first step record
-(never a synonym record) is its **primary** row, and the rest are
-**covered**; a species with no step record has no primary row. Where two
-assessed species claim one CoL taxon, the stronger claim wins, first by:
-primary row before covered; no doubts before
-doubts; *is*, *split into*, *part of*; the species
-whose primary row's record has its Red List name as written; the lower SIS id. The
-loser's row counts nothing. (This is the one place a doubt affects
-counting.)
+Where two assessed species claim one taxon, the stronger claim wins and the
+other row, a duplicate, counts nothing. In order:
 
-The species' **GBIF key** is the record it counts from with the best
-relation (*is*, then *split into*, then *part of*), then the most
-georeferenced occurrences, then the most occurrences, then the lowest id:
-*Butorides striata* keeps its own, not the green heron's.
+1. primary row before covered;
+2. a species with no doubts before one with (the one place a doubt affects a
+   count);
+3. *is*, then *split into*, then *part of*;
+4. the species whose first record has its Red List name exactly as written;
+5. the lower SIS id.
 
-The **Not Evaluated list** is every described species (`lists/species/`'s
-`described`) no assessed species counts whole. Two notes ride on it:
-`may_be_assessed` (flagged), a candidate's CoL species not taken for a species
-with a doubt; and `assessed_here` (a note, not a flag), an assessed species
-whose *part of* records lie under it or whose name it holds but whose citation
-settled elsewhere.
+### Who owns each record
 
-The build stops if a record has two owners, or a described species is
-neither counted whole nor on the NE list.
+A CoL species is **counted whole** by the assessed species with an *is* or
+*split into* row for it. Then each CoL record's occurrences have at most one
+owner, the first that applies:
+
+1. **Part of**: the assessed species whose *part of* count starts at the record,
+   or up to three levels above it (the deepest there is in this release).
+2. **Whole species**: the assessed species that counts its CoL species whole.
+3. **Unassessed**: its CoL species itself.
+
+A record that leads to no species, and that no *part of* count reaches, has no
+owner.
+
+*Why*: a *part of* or *refused* record never takes the rest of its CoL species.
+*Pararge xiphioides* (assessed) owns what GBIF files under its own name.
+*P. aegeria*, which no assessed species counts whole, keeps the rest (3.5M) and
+is on the NE list.
+
+### Where a part-of count starts
+
+At the *part of* record itself, with one exception: a plain `synonym` (not an
+ambiguous one) filed under a subspecies or other infraspecific starts at that
+infraspecific. *Fringilla polatzeki* starts at *F. teydea polatzeki*. The
+exception needs the synonym's parent to
+
+- lead to the same CoL species as the synonym (so a synonym that leads to no
+  species starts at itself),
+- not be that species' own record, nor of rank species, and
+- not be the nominate infraspecific, whose last word repeats the second
+  (*F. teydea teydea*).
+
+Starting points can nest, and a record goes to the nearest one. *Acer
+flabellatum*'s record, an ambiguous synonym, starts at itself, inside *A.
+campbellii* subsp. *flabellatum*, where *A. heptaphlebium*'s count starts: *A.
+flabellatum* keeps it.
+
+### The GBIF key
+
+The CoL taxon a species' GBIF link opens. Of its rows with occurrences, the
+first by:
+
+1. relation: *is*, then *split into*, then *part of*;
+2. most georeferenced occurrences, then most occurrences, then lowest id.
+
+*Butorides striata* (*is*) keeps its own, not the green heron's (*split into*).
+A *split into* from a checklist name ranks with *part of*, so it outranks the
+species' own name only with more records (*Weinmannia heterophylla* has 10, and
+opens *W. cordata*, with 133).
+
+### The Not Evaluated list
+
+Every described species that no assessment claims (`awaiting` in
+`lists/species/`), with or without records; `lists/ne` holds those with some.
+What claims a species ([species-claims.md](species-claims.md)) depends on its
+group's described list:
+
+- **The list is CoL's**: an assessment claims the CoL species it counts whole.
+- **The group has its own list** (BirdLife, MDD, the Reptile Database, WCVP): an
+  assessment claims the listed species it matches. So a listed species can be
+  Not Evaluated though an assessment counts its CoL species as *split into*. It
+  then shows those records too (*Homonota horrida*, under [Known
+  risks](#known-risks)).
+
+Two notes ride on it:
+
+- `may_be_assessed` (flagged; CoL's list only): it is an untaken candidate of an
+  assessed species that has a doubt.
+- `assessed_here` (a note, not a flag): an assessed species' *part of* records
+  lie under it; or, on CoL's list, it has an assessed species' name but the
+  citation settled elsewhere.
+
+The build stops if a CoL record has two owners, or if a species on the NE list
+doesn't own its own CoL record, unless it is that *split into* case.
 
 ### What the dashboard shows of a count
-
-Rule 1 takes records from the species rule 2 or 3 would have given them to.
-That is right where the Red List has split a species CoL still holds as one
-(*Cistothorus stellaris*, in CoL's *C. platensis*), and wrong where both names
-are one species, assessed twice (*Polygonum punctatum* in 2015 and *Persicaria
-punctata* in 2020: CoL marks the first an ambiguous synonym, so it is *part of*
-the second). Neither names nor an assessment's age reliably tell the two apart.
-So the rule treats both alike, and the dashboard says what it did:
 
 > Each GBIF record is counted for at most one assessed species, by the name it
 > is filed under.
 
-**Counted for another species**: the records under the CoL species a count is
-made of that another assessed species owns through a *part of* record. For an
-assessed species, those are the CoL species it counts whole; for a Not
-Evaluated species, its own and any others its list files under it. A species
-counted only by *part of* records has none, as its count never claimed the
-rest of the CoL species. For any other, its count from those CoL species plus
-these records is every record GBIF files under them, misapplied names aside.
+So a *part of* record takes its occurrences from the species that would have had
+them. That is right where the Red List has split a species CoL still holds as
+one (*Cistothorus stellaris*, in CoL's *C. platensis*). It is wrong where one
+species is assessed under two names (*Polygonum punctatum* in 2015 and
+*Persicaria punctata* in 2020). Neither names nor an assessment's age reliably
+tell the two apart, so the rule treats both alike, and the dashboard says what
+it did.
 
-`counted_elsewhere` holds them, computed from `usage_owner` so they can't
-disagree with the counts: JSON `[{name, year, records}]`, one entry per owner
-with records there, by records (most first), then name; NULL when there are
-none. `year` is the assessment date's, not the publication's, and is null where
-the date is. Records are always all records, whichever the page's toggle
-shows, as the tab's other counts are. An assessed species has it in
-`lists/assessed`; a Not Evaluated one in `lists/species`, not `lists/ne`, which
-leaves out a species with no records of its own, the very one that lost them
-all (*Aides namaqua*, whose 46 are all under a name *Alenia namaqua* owns).
+**Counted for another species** are the records under the CoL species a count is
+made of that another assessed species owns by *part of*. Those CoL species are
+the ones an assessed species counts whole, or a Not Evaluated species' own and
+any others its list files under it. The count from them plus these records is
+every record GBIF files under them, misapplied names aside. An assessed species
+counted only by *part of* has none, as it never claimed the rest.
+
+**Stored** as `counted_elsewhere`, computed from `usage_owner` so it can't
+disagree with the counts: JSON `[{name, year, records}]`, one entry per owner,
+most records first, then by name; NULL when there are none. `year` is the
+assessment date's, not the publication's. The records are all records, whichever
+the page's toggle shows. It is in `lists/assessed`, and for a Not Evaluated
+species in `lists/species`, not `lists/ne`, which has no row for the very species
+that lost them all (*Aides namaqua*, whose 46 are all under a name *Alenia
+namaqua* owns).
 
 **Shown** in the Taxonomy tab's Catalogue of Life section, and nowhere else:
 
 - Closed, on its line: "17,443 GBIF records · 11,457 counted for another
   species" (or "0 GBIF records · …").
-- Open, under the GBIF records counted and outside their total: a row per
-  owner, with its name (which opens that species), "assessed 2015", and its
-  records.
+- Open, under the GBIF records counted and outside their total: a row per owner,
+  with its name (which opens that species), "assessed 2015", and its records.
 - With none, or from a sync without the column, nothing.
 
 It is no label, flag, filter or doubt: many are real splits.
 
+## Cases
+
+Each assessed species has one **case**: how CoL holds it, and so what its count
+includes. It is read from the species' rows after
+[the contest between species](#when-two-species-claim-one-col-taxon), where a
+row that lost is a duplicate, and no longer *is*, *part of* or *split into*
+(`caseOf` in `link/assessment-link.ts`). The first that applies:
+
+| Case | When | Counts | Example |
+|---|---|---|---|
+| `another assessment` | no record is *is*, *part of* or *split into*, but one is *refused* or a duplicate | nothing | *Lycaena clarki* |
+| `no match` | no record is any of these | nothing | *Galaxias* sp. nov. 'Verlorenvlei' |
+| `split` | a record is *split into* | every CoL species it is or is split into\*, and any *part of* record | *Butorides striata* |
+| `lumped` | no record is *is*: only *part of* | the records under its own names | *Pararge xiphioides* |
+| `same name` | CoL's species has the Red List's name, under the codes' spelling rules; or the primary row is *is*, and CoL accepts the variant spelling the matcher found (*Synima cordierorum*), or holds the name as a respelling of its species ([relation rule 2](#relations-of-the-steps-records): *Lepilemur jamesorum*) | the whole CoL species\* | *Panthera leo* |
+| `different genus` | CoL's species has the same epithet, under the same spelling rules, in another genus | the whole CoL species\* | *Sorbus greenii* (*Aria greenii*) |
+| `renamed` | CoL's species has another epithet | the whole CoL species\* | *Candidiopotamon rathbunae* (*C. rathbuni*) |
+
+\* Less any records [counted for another species](#what-the-dashboard-shows-of-a-count).
+The last three also count any *part of* record beside the whole species.
+
+In the last three, "CoL's species" is the primary row's if that is a counted
+*is*, else that of the first covered *is* row.
+
+`renamed` is rare (29 species). A Red List name that CoL holds as a synonym of a
+species with another epithet is usually *part of* it, so `lumped`.
+
+The case says what is counted, and the doubts whether that may be wrong. A
+species with doubts is **flagged**, whatever its case.
+
+**Species split off in CoL** is a separate signal, not about the count: Not
+Evaluated species that CoL has likely raised out of an assessed one, found where
+an old infraspecific name of it, now a synonym, leads to them
+(`col_split_candidates`). Their records aren't in the assessed species' count:
+*Giraffa camelopardalis* is `same name`, and *G. tippelskirchi* is split off it.
+
 ## Output
 
-`npm run sync:select` writes, per species, `{sis_taxon_id, step, reason,
-doubts, selected: [{id, relation, relation_step, basis}]}`. `relation_step` is
-the relation rule that applied: 1 to 5 for the steps' records; for synonym
-records 1, 2, `3` (*s* not reached by the steps) or `3s` (*s* reached by the
-steps). `link/assessment_link.parquet` writes the
-same as one row per record (the first of the steps' records `primary`, the
-rest `covered`, a duplicate `col_taxon_id` once), plus one candidate row per
-untaken group's species for the NE list's notes.
+`npm run sync:select` writes, per species, `{sis_taxon_id, step, reason, doubts,
+selected: [{id, relation, relation_step, basis}]}`. `relation_step` is the
+number of the relation rule that applied, in the table for that kind of record.
+
+`link/assessment_link.parquet` has the same as one row per CoL taxon
+([above](#when-two-species-claim-one-col-taxon)), plus a candidate row for each
+untaken group's species that has no row yet, for the NE list's notes. It and
+`.sync/review/links.parquet` are for reviewing links. Their words:
+
+| Column | Holds |
+|---|---|
+| `relation` | as above, and `none` (nothing taken, or a candidate row) or `duplicate` (another species owns the taxon) |
+| `role` | `primary` or `covered`; candidate rows are covered |
+| `basis` | how a record was reached: `matcher`, the answer itself; `citation`, any other record the steps take, copies too; `synonym`, a Red List synonym's; `list`, a checklist name's |
+| `counts` | the whole CoL species, only records under its own name, or nothing |
+| `match_reason` | the rule's label |
+| `match_case` | the [case](#cases) (primary row only), as `step` and `doubts` are |
+
+In `match_records`, the JSON the app shows, a record's `role` is instead its part
+in the count: `counted`, `also` (another name whose records count too) or `not`
+(named, not counted).
 
 ## Examples
 
-Each is a fixture case, as CoL holds it in COL26.10 XR. "Taken" is the records and the step.
+Each is a fixture case, as CoL COL26.10 XR holds it. "Taken" is the steps'
+records and the step, then any others.
 
-| Red List | Answer | Other candidates | Taken (step) | Doubts |
+| Red List | The matcher's answer | Other candidates | Taken (step) | Doubts |
 |---|---|---|---|---|
-| *Panthera leo* (Linnaeus, 1758) | accepted | — | answer (3) | — |
-| *Sorbus greenii* T.C.G.Rich | synonym of *Aria greenii* | — | answer, *is* (3) | — |
-| *Miconia ramboi* Brade | accepted | provisional, Brade (copy) | both (3) | — |
-| *Weinmannia heterophylla* Ruiz & Pav. | Kunth (contradicted) | "Ruiz & Pav. ex López" (matches) | López (3) | chosen by the citation, ambiguous synonym |
-| *Rubus fruticosus* L. | HIGHERRANK | L. under *Dasiphora fruticosa* (matches; a CoL error); G.N.Jones; Lour. | L. (3) | chosen by the citation |
-| *Galium palustre* L. | M.Bieb. | L. (matches); Pourr. ex Willk. & Lange | answer, L. (3) | homonym, ambiguous synonym |
-| *Vireo chivi* (Vieillot, 1817) | synonym under *V. olivaceus chivi* | — | answer, *part of* (3) | — |
-| *Lycaena clarki* Clark & Dickson, 1971 | synonym of *Aloeides clarki*, also assessed | — | answer, *refused* (3) | counts nothing |
-| *Turdus rubrocanus* Hodgson, 1846 | Gray & Gray, 1847 (contradicted) | "Hodgson, BH, 1844" under *Philepitta castanea* | answer (4) | homonym, other authors |
-| *Synima cordieri* (F.Muell.) Radlk. | VARIANT *S. cordierorum* | — | answer (3) | other spelling |
-| *Palaina martensi* (Adams, 1866) | HIGHERRANK | (H. Adams, 1867); (Andreae, 1902) | H. Adams (5) | chosen by the citation, homonym |
-| *Amygdalus ledebouriana* Schlecht. | "Schltdl." synonym of *Prunus ledebouriana* | — | answer (4) | other authors |
-| *Kuhlia rubens* (Spinola, 1807) | synonym of *Apogon imberbis*, −20 | — | answer (3) | placed elsewhere |
-| *Galaxias* sp. nov. 'Verlorenvlei' | HIGHERRANK | — | nothing (1) | — |
-| *Ampedus karpathicus* (Buysson, 1885) | misapplied | — | nothing (2), and *A. suecicus* Palm, 1976, *split into* | — |
-| *Lepilemur jamesorum* Louis Jr. et al., 2006 | synonym of *L. jamesi*, same citation | — | answer, *is* (3) | — |
-| *Butorides striata* (Linnaeus, 1758) | accepted | — | answer (3), and *B. virescens*, *split into* | — |
-| *Hoplocephalus bungaroides* (Schlegel, 1837) | accepted | Wagler, 1830 synonym under it | answer (3) | — |
+| *Panthera leo* (Linnaeus, 1758) | accepted | none | answer, *is* (3) | none |
+| *Lepilemur jamesorum* Louis Jr. et al., 2006 | synonym of *L. jamesi*, same citation | none | answer, *is* (3) | none |
+| *Miconia ramboi* Brade | accepted | provisional, Brade (a copy) | both, *is* (3) | none |
+| *Hoplocephalus bungaroides* (Schlegel, 1837) | accepted | a synonym under it, Wagler, 1830 | both, *is* (3) | none |
+| *Vireo chivi* (Vieillot, 1817) | synonym under *V. olivaceus chivi* | none | answer, *part of* (3) | none |
+| *Butorides striata* (Linnaeus, 1758) | accepted | a synonym under it, *B. striatus* | both, *is* (3); three checklist names, *B. virescens* one, *split into* | none |
+| *Lycaena clarki* Clark & Dickson, 1971 | synonym of *Aloeides clarki*, also assessed | none | answer, *refused* (3) | counts nothing |
+| *Weinmannia heterophylla* Ruiz & Pav. | Kunth (contradicted) | "Ruiz & Pav. ex López", under *W. cordata* (matches) | López, *part of* (3); *W. cordata*, a checklist name, *split into* | chosen by the citation, ambiguous synonym |
+| *Rubus fruticosus* L. | a higher rank | L., under *Dasiphora fruticosa* (matches; a CoL error); G.N.Jones; Lour. | L., *is* (3); *R. plicatus*, a checklist name, *split into* | chosen by the citation |
+| *Galium palustre* L. | M.Bieb. | L. (matches); Pourr. ex Willk. & Lange | answer and L., *part of* (3); a synonym, *part of* | homonym, ambiguous synonym |
+| *Synima cordieri* (F.Muell.) Radlk. | spelled *S. cordierorum* | none | answer, *is* (3) | other spelling |
+| *Kuhlia rubens* (Spinola, 1807) | synonym of *Apogon imberbis*, `classification` below 0 | none | answer, *part of* (3); a synonym, *part of* | placed elsewhere |
+| *Turdus rubrocanus* Hodgson, 1846 | Gray & Gray, 1847 (contradicted) | "Hodgson, BH, 1844", under *Philepitta castanea* | answer, *is* (4) | homonym, other authors |
+| *Amygdalus ledebouriana* Schlecht. | "Schltdl.", synonym of *Prunus ledebouriana* | none | answer, *is* (4) | other authors |
+| *Palaina martensi* (Adams, 1866) | a higher rank | (H. Adams, 1867); (Andreae, 1902) | H. Adams, *is* (5) | chosen by the citation, homonym |
+| *Ampedus karpathicus* (Buysson, 1885) | misapplied | none | nothing (2); a synonym, *A. suecicus* Palm, 1976, *split into* | none |
+| *Galaxias* sp. nov. 'Verlorenvlei' | a higher rank | none | nothing (1) | none |
 
 ## Not done, and why
 
 - **One record per species** (#639): a homonym forces a choice. *Galium
-  palustre* would count its 126,131 bare-name or its 229,826 Linnaeus-cited
-  occurrences, not both.
-- **Asking the matcher with the author, or with each synonym**: with the
-  author it prefers a provisional duplicate (301 species lost 42.6M
-  occurrences, #593); the synonyms' answers are mostly hybrids and other
-  authors' homonyms (*Ulmus major* → *U. × hollandica*), which looking up the
-  names directly avoids.
+  palustre* would count its 126,322 records by the matcher's answer or its
+  232,781 by the Red List's author, not both.
+- **Asking the matcher with the author**: it then prefers a provisional
+  duplicate (301 species lost 42.6M occurrences when tried, #593).
+- **Asking the matcher for each synonym**: the answers are mostly hybrids and
+  other authors' homonyms (*Ulmus major* → *U. × hollandica*). Looking the names
+  up directly avoids that.
 - **Matching concepts through each Red List Authority's checklist**: not
   machine-readable for most groups.
 
 ## Known risks
 
-- **A union or split counts another organism**, where a synonym is meant only
-  in part without saying so (*Catapodium borgesii*, VU, counts 20,886
-  records of *C. marinum*, and no doubt flags it).
+- **A split counts another organism**, where the Red List means a synonym only
+  in part without saying so. *Catapodium borgesii* (VU) has 3 records of its
+  own and counts 23,421 of *C. marinum*, and no doubt flags it.
 - **One species assessed under two names shares out its records**, and neither
   count is the total: *Polygonum punctatum* and *Persicaria punctata*
   ([above](#what-the-dashboard-shows-of-a-count)).
 - **CoL's name for an assessed species is Not Evaluated.** *Sorbus aria* counts
-  what is filed under its own name, and *Aria edulis*, CoL's name for the same
+  what is filed under its own names, and *Aria edulis*, CoL's name for the same
   tree, keeps the rest and is on the NE list. By name this looks the same as
   *Pararge xiphioides* in *P. aegeria*, two real species.
 - **A list's species split off an assessment shows records the assessment
-  counts.** *Homonota horrida* (Not Evaluated on the Reptile Database's list)
-  shows the 660 records under its CoL species, which *H. fasciata*'s
-  assessment, *split into* both, counts whole. Its 6 more under a name
-  *H. fasciata* owns by a *part of* record are listed as
-  [counted for it](#what-the-dashboard-shows-of-a-count), so the tab reads
-  "660 GBIF records · 6 counted for another species" though all 666 are in
-  *H. fasciata*'s count. 69 list species read this way.
-- **A synonym under a subspecies takes the whole subspecies** (rule 1), also
-  where the subspecies has another epithet: *Prunus bokhariensis* has 47 records
-  under its name and counts 18,344, mostly *P. domestica* subsp. *insititia*'s.
-- **A name test misreads a name.** The largest is "L.", which
+  counts.** *Homonota horrida* (Not Evaluated, on the Reptile Database's list)
+  reads "660 GBIF records · 6 counted for another species", though *H.
+  fasciata*'s count includes all 666: it is *split into* both species, and owns
+  the 6 by a *part of* record. 69 list species read this way.
+- **A synonym under a subspecies takes the whole subspecies**
+  ([where a count starts](#where-a-part-of-count-starts)), even one with another
+  epithet. *Prunus bokhariensis* has 47 records under its name and counts
+  18,344, mostly *P. domestica* subsp. *insititia*'s.
+- **A contradicted answer can count with no doubt**, where its group also holds
+  a record with no authorship: the citation then doesn't compare `other` with
+  every taken record, so `other authors` doesn't hold.
+- **A name test misreads a name.** The commonest is "L.", which
   `compareAuthors` reads as a bare initial, though in botany it is Linnaeus.
 
 ## Changing a rule
@@ -560,11 +633,18 @@ to follow, and tends to move errors rather than remove them.
 1. It removes a rule or an exception, or corrects a class of species rather
    than the examples that prompted it.
 2. The sync's comparison with the last one (`.sync/review/changes/report.md`)
-   shows what gets worse over every assessed species, as well as what gets better.
+   shows what gets worse over every assessed species, as well as what gets
+   better.
+
+No rule is for one species. The spec, the code and a fixture change together.
 
 ## How it's checked
 
-- **Tests and fixtures**: every example and every doubt is a fixture case,
-  run on every build. A fixture states what the rules do.
-- **The counting rule** is `usage_owner.sql`, once: its dbt unit tests hold
-  the rule's cases, and the build refuses a usage with two owners.
+- **Fixtures** (`checks/fixtures/matching.ts`), on every sync: every species
+  under [Examples](#examples), and at least one for every doubt and every
+  `match_reason`. The sync stops if one fails. A fixture states what the rules
+  do, not that they are right.
+- **Unit tests**: `link-select` (steps, relations, synonym records), `link-case`
+  (cases), `link-rules` (two claims on one taxon) and `name-rules`.
+- **The counting rule** is `usage_owner.sql`, once: its dbt unit tests hold the
+  rule's cases, and the build refuses a record with two owners.
