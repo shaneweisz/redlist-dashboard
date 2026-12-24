@@ -427,7 +427,9 @@ export const MATCHING_CASES: MatchCase[] = [
     why: "Lumped into Pararge aegeria; its own usage sat outside every facet and it showed 0. Update (2026-11, COL26.6 XR, matching spec): its part-of row hid P. aegeria (3.5M records, unassessed) from every list and counted them for no one; only a row counting a species whole hides it now.",
     source: "dbt/models/count/usage_owner.sql",
     confirmed: NOVEMBER_2026,
-    expect: { linkedTo: "Pararge aegeria", linkedAuthorship: "(Linnaeus, 1758)", gbifKeyName: "Pararge xiphioides", hasRecords: true, neListed: { "Pararge aegeria": true }, selected: [{ name: "Pararge xiphioides", relation: "part of" }] },
+    expect: { linkedTo: "Pararge aegeria", linkedAuthorship: "(Linnaeus, 1758)", gbifKeyName: "Pararge xiphioides", hasRecords: true, neListed: { "Pararge aegeria": true }, selected: [{ name: "Pararge xiphioides", relation: "part of" }],
+      // P. aegeria names both assessed species with records under it, most records first.
+      countedElsewhere: [], neCountedElsewhere: { "Pararge aegeria": ["Pararge xiphioides", "Pararge xiphia"] } },
   },
   {
     name: "Fringilla polatzeki",
@@ -859,7 +861,9 @@ export const MATCHING_CASES: MatchCase[] = [
     why: "The wood warbler: CoL accepts it as Phylloscopus sibillatrix (Bechstein, 1792) and holds the Red List's spelling as its synonym. The respelled accepted record is a copy of the same bird, so both count. It shows the rule since COL26.10 XR dropped Pica nuttalli, the case before.",
     source: "link/select.ts (copies); link/name-rules.ts",
     confirmed: DECEMBER_2026,
-    expect: { linkedTo: "Phylloscopus sibillatrix", minRecords: 100_000, doubts: [], neListed: { "Phylloscopus sibillatrix": false }, rules: ["CoL duplicate, respelled"] },
+    expect: { linkedTo: "Phylloscopus sibillatrix", minRecords: 100_000, doubts: [], neListed: { "Phylloscopus sibillatrix": false }, rules: ["CoL duplicate, respelled"],
+      // Its own part-of record (the Red List's spelling, under the species it counts whole) is in its count, not another's.
+      countedElsewhere: [] },
   },
   {
     name: "Persicaria glabrum",

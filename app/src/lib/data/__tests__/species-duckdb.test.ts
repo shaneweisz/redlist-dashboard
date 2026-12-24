@@ -248,6 +248,7 @@ describe("toSpeciesRow", () => {
     // None, and a sync from before the column (read as NULL): the key is left off the row.
     expect("counted_elsewhere" in toSpeciesRow({ ...base, counted_elsewhere: null })).toBe(false);
     expect("counted_elsewhere" in toSpeciesRow(base)).toBe(false);
+    expect("counted_elsewhere" in toSpeciesRow({ ...base, counted_elsewhere: "not json" })).toBe(false);
   });
 });
 

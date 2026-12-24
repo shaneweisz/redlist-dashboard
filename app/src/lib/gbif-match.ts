@@ -167,7 +167,7 @@ export interface SpeciesMatch extends ListMatchFields, DescribedSumFields {
   assessed_here?: string[];
   /** A match that isn't plain: the CoL records it is about. */
   match_records?: NoteRecord[];
-  /** Records under its CoL species counted for another assessed species (an NE row's; an assessed species' are in its taxonomy fields). */
+  /** Records under its CoL species counted for another assessed species (on an NE row, and on an assessed row the live API built; else in its taxonomy fields). */
   counted_elsewhere?: CountedElsewhere[] | null;
   /** The species CoL split off it, not counted here (col-revisions.json). */
   col_revision?: { splitInto?: readonly { name: string; colId?: string; previousName?: string; previousColId?: string }[] } | null;

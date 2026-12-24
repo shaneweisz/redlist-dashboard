@@ -383,11 +383,13 @@ function Elsewhere({ owners, h }: { owners: CountedElsewhere[]; h: Hover }) {
   return (
     <table className="w-full table-fixed text-sm">
       <colgroup><col className="w-[55%]" /><col /><col className="w-24" /></colgroup>
+      {/* The columns are the records table's above; named here for a screen reader only. */}
+      <thead className="sr-only"><tr><th>Species</th><th>Assessed</th><th>Records</th></tr></thead>
       <tbody>
         {owners.map((o, i) => (
           <tr key={`${o.name}-${i}`}>
             <td className="py-1 pr-4 align-top"><span {...hoverProps(h, o.name)}><SpeciesNameLink name={o.name} className={LINK} /></span></td>
-            <td className={`py-1 pr-4 align-top ${MUTED}`}>{o.year != null ? `assessed ${o.year}` : ""}</td>
+            <td className={`py-1 pr-4 align-top whitespace-nowrap ${MUTED}`}>{o.year != null ? `assessed ${o.year}` : ""}</td>
             <td className="py-1 text-right align-top tabular-nums whitespace-nowrap">{o.records.toLocaleString()}</td>
           </tr>
         ))}

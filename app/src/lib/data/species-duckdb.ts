@@ -209,6 +209,11 @@ export function parseRedListSynonyms(v: unknown): { name: string; authority: str
       .map((x) => ({ name: String(x.name), authority: typeof x.authority === "string" && x.authority ? x.authority : null }));
   } catch { return []; }
 }
+/** A row's counted_elsewhere key, only where there are some to list (none, an older sync, or unreadable JSON: no key). */
+function countedElsewhere(v: unknown): { counted_elsewhere?: NonNullable<ReturnType<typeof parseCountedElsewhere>> } {
+  const owners = parseCountedElsewhere(v);
+  return owners ? { counted_elsewhere: owners } : {};
+}
 const num = (v: unknown): number | null => (v == null ? null : Number(v));
 const str = (v: unknown): string | null => (v == null ? null : String(v));
 
@@ -281,7 +286,7 @@ export function toSpeciesRow(r: Record<string, unknown>) {
     ...(r.col_authorship ? { col_authorship: String(r.col_authorship) } : {}),
     ...(r.col_record_id ? { col_record_id: String(r.col_record_id) } : {}),
     // Records under the CoL species it counts whole that are counted for another assessed species (the tab's; few have any).
-    ...(r.counted_elsewhere ? { counted_elsewhere: parseCountedElsewhere(r.counted_elsewhere) } : {}),
+    ...countedElsewhere(r.counted_elsewhere),
     // Its group's described list, where it is matched to the Red List (MDD): how, and the species it matches (src/lib/list-match.ts).
     ...(r.list_match ? { list_match: String(r.list_match) } : {}),
     ...(r.list_id ? { list_id: String(r.list_id) } : {}),
@@ -434,7 +439,7 @@ function neRow(r: Record<string, unknown>, taxonId: string): SpeciesRow {
     ...(r.may_be_assessed ? { may_be_assessed: splitList(r.may_be_assessed) } : {}),
     ...(r.assessed_here ? { assessed_here: splitList(r.assessed_here) } : {}),
     // Records under its CoL species counted for an assessed species instead (the Taxonomy tab's).
-    ...(r.counted_elsewhere ? { counted_elsewhere: parseCountedElsewhere(r.counted_elsewhere) } : {}),
+    ...countedElsewhere(r.counted_elsewhere),
   } as unknown as SpeciesRow;
 }
 
