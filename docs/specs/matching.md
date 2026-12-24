@@ -454,8 +454,9 @@ Two notes ride on it:
 - `may_be_assessed` (flagged; CoL's list only): it is an untaken candidate of an
   assessed species that has a doubt.
 - `assessed_here` (a note, not a flag): an assessed species' *part of* records
-  lie under it; or, on CoL's list, it has an assessed species' name but the
-  citation settled elsewhere.
+  lie under it (in a group with a matched list, only if no listed species
+  matches that assessment); or, on CoL's list, it has an assessed species' name
+  but the citation settled elsewhere.
 
 The build stops if a CoL record has two owners, or if a species on the NE list
 doesn't own its own CoL record, unless it is that *split into* case.
