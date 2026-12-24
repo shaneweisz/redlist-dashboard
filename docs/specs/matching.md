@@ -537,6 +537,14 @@ Each is a fixture case, as CoL holds it in COL26.10 XR. "Taken" is the records a
   what is filed under its own name, and *Aria edulis*, CoL's name for the same
   tree, keeps the rest and is on the NE list. By name this looks the same as
   *Pararge xiphioides* in *P. aegeria*, two real species.
+- **A list's species split off an assessment shows records the assessment
+  counts.** *Homonota horrida* (Not Evaluated on the Reptile Database's list)
+  shows the 660 records under its CoL species, which *H. fasciata*'s
+  assessment, *split into* both, counts whole. Its 6 more under a name
+  *H. fasciata* owns by a *part of* record are listed as
+  [counted for it](#what-the-dashboard-shows-of-a-count), so the tab reads
+  "660 GBIF records · 6 counted for another species" though all 666 are in
+  *H. fasciata*'s count. 69 list species read this way.
 - **A synonym under a subspecies takes the whole subspecies** (rule 1), also
   where the subspecies has another epithet: *Prunus bokhariensis* has 47 records
   under its name and counts 18,344, mostly *P. domestica* subsp. *insititia*'s.
