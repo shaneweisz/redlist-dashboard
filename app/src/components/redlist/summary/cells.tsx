@@ -90,8 +90,8 @@ export function RowSpinner() {
 export const Dash = ({ className = "text-sm text-zinc-400" }: { className?: string }) => <span className={className}>—</span>;
 
 // Info icon for the "Needs updating" header. This column's counts come from the
-// static data/taxa-summary.json build artifact (see README § Data Sync
-// Pipeline), computed as of the last data sync — not live, unlike the rest
+// static data/taxa-summary.json build artifact (see
+// docs/sync.md), computed as of the last data sync — not live, unlike the rest
 // of the dashboard — so the tooltip states that sync date directly rather
 // than a cutoff derived from "today", which would drift from the date
 // actually used to compute the count next to it the longer it's been since

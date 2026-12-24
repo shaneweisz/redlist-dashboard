@@ -71,12 +71,53 @@ The map's "GBIF: all, by area" layer isn't in this table: the browser fetches it
 
 `/api/auth/me` (who is signed in, and whether they're an admin) and `/auth/callback` (the OAuth return). Both use Supabase.
 
+Sign-in is OAuth through Supabase; `src/config/oauth-providers.ts` lists the providers and which have a button. Roles are in the `user_roles` table and checked on the server (`src/lib/auth/roles.ts`). The only role is `admin`, which opens the range map and Area of Habitat layers. The schema is in `app/supabase/migrations/`, applied by a workflow when a change to it reaches `main`.
+
+`src/proxy.ts` refreshes the session on every page, so the app needs `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` set even when nobody signs in: without them every page is a 500. Placeholder values are enough to run it locally signed out.
+
+## Live sources
+
+| Source | Used for | Key |
+|---|---|---|
+| GBIF | occurrence records, record-type breakdowns, iNaturalist photos | none |
+| iNaturalist | thumbnails and observation counts | none |
+| IUCN Red List API | assessment detail, and the assessment's reference list | `RED_LIST_API_KEY` |
+| Species+, trade.cites.org | CITES listings, and trade data | `SPECIES_PLUS_API_KEY` (Species+) |
+| OpenAlex, Zenodo | literature | none |
+| BHL, CORE, Google Books | more literature: historical scans, theses and reports, printed floras | one each, optional |
+| Tropicos | floras and checklists that treat a plant name | `TROPICOS_API_KEY`, optional |
+| ChecklistBank | a CoL id's name, to find the species when GBIF has moved to a newer CoL release | none |
+| Photon (OpenStreetMap) | place search | none |
+| EOL TraitBank | the hidden EOL tab | `EOL_TOKEN` |
+
+`app/.env.example` describes each key. Errors go to Sentry, and usage to PostHog (through `/ingest`) and Vercel Analytics.
+
+## Why some views work as they do
+
+### The occurrence map
+
+- **It opens on every record type, with no coordinate cleaning.** Which records count as evidence is the assessor's call, and the cleaning checks (a port of R's CoordinateCleaner) are heuristics with real false positives, so both are opt-in (`src/lib/mapping/record-filter.ts`).
+- **Records without coordinates, or with a GBIF geospatial issue, are fetched too.** The map can't draw the first and marks the second; the record list shows both. For a poorly collected species they can be most of what is known.
+- **"Native range only" has two sources for vascular plants**, POWO/WCVP (the default) and the Red List assessment's own locations, because they can disagree. Other species have only the assessment's.
+- **The mapping tool**, `/mapping/<gbif key>`, is the same map and record list on a page of its own, for turning GBIF's records into an IUCN point file.
+
+### Assessment text search
+
+The query syntax is in `src/lib/redlist/narrative-query.ts`: `"cave roost"`, `guano OR dung`, `drought AND fire`, `caves NOT bats`, `quarr*`. It searches every current assessment, or a region's own under a regional scope.
+
+Its files belong to a Red List release, not a sync, because the text only changes when the Red List publishes. They are under `narratives/<release>/` in the data bucket, and `fetch-data-from-r2` doesn't download them. With a sync on disk the app doesn't set up its R2 connection either, so searching locally needs the release's files copied from the bucket into `app/data/narratives/<release>/`, for the release `src/lib/redlist/narrative-release.ts` names.
+
+### Filters
+
+- **Threats** counts only threatened species (CR, EN, VU) unless changed, because IUCN advises that threat coding on other assessments isn't reliable enough to chart.
+- **Credits** opens on Facilitators for birds: every bird assessment is credited to BirdLife International, and the facilitators are the people named.
+
 ## What could be simpler
 
 Found while mapping the routes, checked against the code. Nothing here is changed yet.
 
 **Nothing calls these.**
-- `/api/eol` and `/api/eol/traits`: the EOL tab is switched off (`SHOW_EOL_TAB = false` in `RedListView.tsx`).
+- `/api/eol` and `/api/eol/traits`: the EOL tab is switched off (`SHOW_EOL_TAB = false` in `src/lib/dashboard/values.ts`).
 
 **Work nobody reads.**
 - `/api/species/[key]/breakdown` makes a third GBIF request for recent iNat observations (`recentInatObservations`), which no component reads.
