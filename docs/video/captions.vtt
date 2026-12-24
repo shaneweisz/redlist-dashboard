@@ -1,0 +1,149 @@
+WEBVTT
+
+00:00:00.230 --> 00:00:06.630
+Dash for Life is a free dashboard for the IUCN Red List community.
+
+00:00:06.690 --> 00:00:12.320
+About 2.37 million described species.
+180,090 have a Red List assessment.
+
+00:00:12.320 --> 00:00:17.570
+57,974 of those assessments are more than ten years old.
+
+00:00:17.570 --> 00:00:23.590
+The table breaks this down by group.
+Three example filters sit underneath.
+
+00:00:26.410 --> 00:00:31.270
+Threatened amphibians whose assessment text mentions chytrid: 719 species.
+
+00:00:31.280 --> 00:00:38.830
+Each row shows the passage that matched,
+and the section of the assessment it comes from.
+
+00:00:42.720 --> 00:00:49.500
+Click a chart to filter further.
+Last assessed over ten years ago: 88 species.
+
+00:00:49.500 --> 00:00:56.280
+Category, year, country, threats, habitat, trend
+and assessor all filter in the same way.
+
+00:01:00.253 --> 00:01:04.343
+Mammals listed as Data Deficient: 770 species.
+
+00:01:10.063 --> 00:01:15.693
+The New column counts GBIF records
+dated after each species’ assessment.
+
+00:01:15.703 --> 00:01:22.873
+Lesser Capybara: Data Deficient, assessed in 2016.
+About 1,800 records, about 1,600 of them since.
+
+00:01:26.413 --> 00:01:33.193
+Its assessment gives the reason: no information
+on population or on extent of occurrence.
+
+00:01:37.993 --> 00:01:42.853
+The records since then span Panama, Colombia and Venezuela.
+
+00:01:42.853 --> 00:01:52.713
+The count shows how much there is to check.
+Where and when each record was made is for the assessor to weigh.
+
+00:01:53.693 --> 00:01:59.713
+The same page lists literature, taxonomy
+and CITES trade for the species.
+
+00:02:00.817 --> 00:02:09.527
+A different kind of list: Near Threatened mammals with a decreasing trend,
+last assessed more than ten years ago…
+
+00:02:09.527 --> 00:02:19.387
+…whose text says they are close to qualifying, or almost qualify,
+for a threatened category: 70 species, among them the Plains Zebra.
+
+00:02:19.397 --> 00:02:27.337
+By their own assessments, these species were near a threshold
+and declining more than ten years ago.
+
+00:02:29.263 --> 00:02:35.663
+The landing table can be grouped by country,
+realm, Specialist Group or place.
+
+00:02:39.333 --> 00:02:47.273
+Each Specialist Group sees its own counts: species described,
+assessed, and assessed more than ten years ago.
+
+00:02:50.033 --> 00:02:56.053
+Open a group. Here: Australasian marsupials and monotremes,
+with 270 assessed species.
+
+00:02:59.033 --> 00:03:06.583
+The scatter view plots every species in the group:
+year of latest assessment against GBIF records.
+
+00:03:06.593 --> 00:03:14.143
+Colour is the Red List category. The shaded band
+marks assessments more than ten years old.
+
+00:03:14.153 --> 00:03:18.633
+Drag across a cluster to select those species.
+
+00:03:23.633 --> 00:03:30.413
+One species from this group: the Koala.
+Vulnerable, assessed in 2014, population trend decreasing.
+
+00:03:28.373 --> 00:03:34.393
+Its assessment describes the status as borderline
+between Near Threatened and Vulnerable.
+
+00:03:34.393 --> 00:03:46.413
+Since then, in 2022, Australia listed its eastern koala populations as Endangered.
+(That listing is a national one and is not shown on the dashboard.)
+
+00:03:48.397 --> 00:03:54.027
+Search a protected area or any place.
+Here: Kruger National Park.
+
+00:03:57.707 --> 00:04:05.257
+2,376 assessed species have GBIF records inside the park.
+The tree view splits them by group.
+
+00:04:05.267 --> 00:04:09.357
+Open a branch: 143 mammals, by order.
+
+00:04:13.137 --> 00:04:22.997
+A further 5,095 species recorded in the park have no assessment yet.
+The same tree shows the split: mostly invertebrates and plants.
+
+00:04:23.657 --> 00:04:30.827
+For each species the list gives the records inside the park
+beside its worldwide total.
+
+00:04:34.777 --> 00:04:41.557
+The third example: flowering plants endemic to Madagascar
+that have no assessment. 5,181 species.
+
+00:04:41.577 --> 00:04:48.357
+Charts show when the species were described
+and how many GBIF records each has.
+
+00:04:48.397 --> 00:04:57.107
+Each species carries its literature count and the checklist it comes from:
+here, the World Checklist of Vascular Plants.
+
+00:05:00.727 --> 00:05:05.587
+The tree view groups them by order, then family.
+
+00:05:07.563 --> 00:05:14.343
+Sources: the IUCN Red List, a monthly GBIF snapshot
+and the Catalogue of Life.
+
+00:05:14.353 --> 00:05:19.603
+GBIF records are unverified.
+Some are captive, cultivated or misidentified.
+
+00:05:19.603 --> 00:05:26.773
+Filters are kept in the URL,
+so any list can be shared as a link.
