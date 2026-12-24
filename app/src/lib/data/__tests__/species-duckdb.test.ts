@@ -240,6 +240,16 @@ describe("toSpeciesRow", () => {
     expect(row.taxon_id).toBe("invertebrates"); // mapTaxonId("beetles")
     expect(row.gbif_georeferenced_records_since_assessment).toBeNull();
   });
+
+  it("carries the records counted for another species, only where there are some", () => {
+    const base = { id: BigInt(7), scientific_name: "Persicaria punctata", category: "LC", taxon_group: "flowering_plants" };
+    const row = toSpeciesRow({ ...base, counted_elsewhere: '[{"name":"Polygonum punctatum","year":2015,"records":11457}]' }) as Record<string, unknown>;
+    expect(row.counted_elsewhere).toEqual([{ name: "Polygonum punctatum", year: 2015, records: 11457 }]);
+    // None, and a sync from before the column (read as NULL): the key is left off the row.
+    expect("counted_elsewhere" in toSpeciesRow({ ...base, counted_elsewhere: null })).toBe(false);
+    expect("counted_elsewhere" in toSpeciesRow(base)).toBe(false);
+    expect("counted_elsewhere" in toSpeciesRow({ ...base, counted_elsewhere: "not json" })).toBe(false);
+  });
 });
 
 describe("nodeIdForSpecies", () => {

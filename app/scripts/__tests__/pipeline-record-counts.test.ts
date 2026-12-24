@@ -8,7 +8,7 @@ import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
 import { DuckDBInstance, type DuckDBConnection } from "@duckdb/node-api";
-import { tables, output } from "../sync/paths";
+import { tables, output, parquet } from "../sync/paths";
 import { runDbt, exportDbtTables } from "../sync/dbt";
 import { buildRankAliases } from "../sync/sources/rank-aliases";
 
@@ -16,6 +16,7 @@ let tmp: string;
 let conn: DuckDBConnection;
 const rows: Record<string, Record<string, unknown>> = {};
 const ne: Record<string, Record<string, unknown>> = {};
+const species: Record<string, Record<string, unknown>> = {};
 
 beforeAll(async () => {
   // Fixture rows for every table count and lists read, then dbt over them.
@@ -24,8 +25,14 @@ beforeAll(async () => {
   conn = await (await DuckDBInstance.create(":memory:")).connect();
   const copy = (sql: string, file: string) => conn.run(`COPY (${sql}) TO '${output(file)}' (FORMAT parquet)`);
 
-  // Two assessed birds and one Not Evaluated one. Accipiter two has a synonym (S2)
-  // and a subspecies (Q2) in CoL.
+  // Assessed birds and Not Evaluated ones. Accipiter two has a synonym (S2)
+  // and a subspecies (Q2) in CoL. Two more assessed birds are only part of a CoL
+  // species: Accipiter five is CoL's synonym P2 of Accipiter two; Accipiter six
+  // is the synonym PN of Accipiter three (Not Evaluated) and, by a second
+  // record, all of Accipiter seven (N2, Not Evaluated, left with nothing).
+  // Accipiter eight counts A8 whole and also owns a part-of record under it
+  // (O8, its own); the other two each own a synonym there (P8, R8), and
+  // Accipiter five owns a second synonym of Accipiter three (PM).
   await copy(`SELECT col_id, parent_id, coalesce(parent_id, col_id) AS species_id, 'animalia' AS kingdom, 'species' AS rank,
       status, false AS demoted, true AS in_base, NULL::VARCHAR AS source_id, false AS extinct, NULL::VARCHAR AS systems, NULL::VARCHAR AS ne_excluded,
       'birds' AS taxon_group, name AS scientific_name, NULL::VARCHAR AS authorship, NULL::INTEGER AS described_year,
@@ -35,7 +42,10 @@ beforeAll(async () => {
       -- CoL files Accipiter two in another family than the Red List does, and gives Accipiter one no family.
       CASE col_id WHEN 'A2' THEN 'PANDIONIDAE' WHEN 'A1' THEN NULL ELSE 'ACCIPITRIDAE' END AS family, 'Accipiter' AS genus
     FROM (VALUES ('A1', 'Accipiter one', NULL, 'accepted'), ('A2', 'Accipiter two', NULL, 'accepted'), ('N1', 'Accipiter three', NULL, 'accepted'),
-      ('S2', 'Astur two', 'A2', 'synonym'), ('Q2', 'Accipiter two minor', 'A2', 'accepted')) t(col_id, name, parent_id, status)`, T.taxa);
+      ('S2', 'Astur two', 'A2', 'synonym'), ('Q2', 'Accipiter two minor', 'A2', 'accepted'),
+      ('P2', 'Accipiter five', 'A2', 'synonym'), ('PN', 'Accipiter six', 'N1', 'synonym'), ('N2', 'Accipiter seven', NULL, 'accepted'),
+      ('A8', 'Accipiter eight', NULL, 'accepted'), ('O8', 'Astur eight', 'A8', 'synonym'), ('P8', 'Nisus eight', 'A8', 'synonym'),
+      ('R8', 'Falco eight', 'A8', 'synonym'), ('PM', 'Nisus three', 'N1', 'synonym')) t(col_id, name, parent_id, status)`, T.taxa);
   await copy(`SELECT sis::BIGINT AS sis_taxon_id, col_taxon_id, 'the whole CoL species' AS counts, 'primary' AS role, true AS counted,
       col_taxon_id AS col_species_id, CASE WHEN col_taxon_id IS NULL THEN 'unmatched' ELSE 'exact' END AS method,
       'matcher' AS basis,
@@ -46,7 +56,13 @@ beforeAll(async () => {
         || '{"id":"Z9","name":"Astur two","authorship":"Other","status":"synonym","species":"Accipiter nine","role":"not"}]' END AS match_records,
       CASE WHEN col_taxon_id IS NOT NULL THEN 'accepted' END AS col_treatment,
       CASE WHEN col_taxon_id IS NULL THEN 'no match' ELSE 'same name' END AS match_case
-    FROM (VALUES (1, 'A1'), (2, 'A2'), (3, NULL)) t(sis, col_taxon_id)`, T.link);
+    FROM (VALUES (1, 'A1'), (2, 'A2'), (3, NULL), (6, 'A8')) t(sis, col_taxon_id)
+    UNION ALL
+    -- The part-of rows: each owns the records under its own record, not the rest of the CoL species.
+    SELECT sis::BIGINT, col_taxon_id, 'only records under its own name', role, true, col_species_id, 'exact', 'matcher', 'exact, unique',
+      'part of', NULL, NULL, NULL, 'synonym', 'lumped'
+    FROM (VALUES (4, 'P2', 'A2', 'primary'), (5, 'PN', 'N1', 'primary'), (5, 'N2', 'N2', 'covered'),
+      (6, 'O8', 'A8', 'covered'), (4, 'P8', 'A8', 'covered'), (5, 'R8', 'A8', 'covered'), (4, 'PM', 'N1', 'covered')) t(sis, col_taxon_id, col_species_id, role)`, T.link);
   await copy(`SELECT sis::BIGINT AS sis_taxon_id, sis::BIGINT * 10 AS assessment_id, true AS is_latest, '2025' AS year_published,
       d::DATE AS assessment_date, 'VU' AS category, NULL::VARCHAR AS criteria, false AS possibly_extinct,
       false AS possibly_extinct_in_the_wild, NULL::VARCHAR AS population_trend, ['CU']::VARCHAR[] AS countries, ['31']::VARCHAR[] AS fao_areas,
@@ -56,7 +72,9 @@ beforeAll(async () => {
       NULL::VARCHAR AS common_name, 'ANIMALIA' AS kingdom_name, 'CHORDATA' AS phylum_name, 'AVES' AS class_name,
       'ACCIPITRIFORMES' AS order_name, 'ACCIPITRIDAE' AS family, 'birds' AS taxon_group,
       []::STRUCT(name VARCHAR, status VARCHAR, authors VARCHAR[])[] AS synonyms, NULL::VARCHAR AS taxonomic_notes
-    FROM (VALUES (1, '2025-04-15', 'Accipiter one'), (2, '2026-12-02', 'Accipiter two'), (3, '2025-01-01', 'Accipiter four'))
+    -- Accipiter five's assessment has no date.
+    FROM (VALUES (1, '2025-04-15', 'Accipiter one'), (2, '2026-12-02', 'Accipiter two'), (3, '2025-01-01', 'Accipiter four'),
+      (4, NULL, 'Accipiter five'), (5, '2019-07-01', 'Accipiter six'), (6, '2020-01-01', 'Accipiter eight'))
       t(sis, d, name)`, T.assessments);
 
   // A1, assessed 15 April 2025:
@@ -76,7 +94,15 @@ beforeAll(async () => {
       ('A2', '2026-11-01', true, 8::BIGINT),
       ('S2', '2026-11-01', true, 3::BIGINT),
       ('Q2', '2026-11-01', false, 2::BIGINT),
-      ('N1', '2020-01-01', false, 5::BIGINT)) t(usage_key, d, georef, n)
+      ('N1', '2020-01-01', false, 5::BIGINT),
+      ('P2', '2020-01-01', true, 4::BIGINT),
+      ('PN', '2020-01-01', true, 7::BIGINT),
+      ('N2', '2020-01-01', false, 9::BIGINT),
+      ('A8', '2019-01-01', true, 10::BIGINT),
+      ('O8', '2019-01-01', true, 3::BIGINT),
+      ('P8', '2019-01-01', true, 5::BIGINT),
+      ('R8', '2019-01-01', true, 8::BIGINT),
+      ('PM', '2019-01-01', true, 7::BIGINT)) t(usage_key, d, georef, n)
     UNION ALL
     SELECT 'A1', 2025::SMALLINT, m::TINYINT, NULL::DATE, true, n::BIGINT FROM (VALUES (4, 5), (7, 7)) t(m, n)
     UNION ALL
@@ -114,6 +140,9 @@ beforeAll(async () => {
   for (const r of (await conn.runAndReadAll(`SELECT * FROM read_parquet('${tables(tmp).ne}')`)).getRowObjects()) {
     ne[String(r.col_id)] = r;
   }
+  for (const r of (await conn.runAndReadAll(`SELECT * FROM ${parquet(tables(tmp).species)}`)).getRowObjects()) {
+    species[String(r.col_id)] = r;
+  }
 }, 120_000);
 
 afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }));
@@ -147,6 +176,29 @@ describe("GBIF counts in the lists", () => {
     // S2 holds its own 3; A2 isn't listed, so it and its subspecies Q2 (8 + 2) are added under its name.
     expect(recs.map((r) => [r.id, r.role, r.records])).toEqual([["S2", "counted", 3], ["Z9", "not", null], ["A2", "also", 10]]);
     expect(recs[2].name).toBe("Accipiter two");
+  });
+
+  it("lists the records under a species' CoL species that are counted for another assessed species", () => {
+    const elsewhere = (r: Record<string, unknown>) => (r.counted_elsewhere == null ? null : JSON.parse(String(r.counted_elsewhere)));
+    // Accipiter two counts A2 whole, but for the 4 under P2: Accipiter five's, whose assessment has no date.
+    expect(Number(rows["2"].gbif_all_records_count)).toBe(13);
+    expect(elsewhere(rows["2"])).toEqual([{ name: "Accipiter five", year: null, records: 4 }]);
+    // One counted only by part-of records never claimed the rest of the CoL species: none, though others count there.
+    expect([Number(rows["4"].gbif_all_records_count), Number(rows["5"].gbif_all_records_count)]).toEqual([16, 24]);
+    expect([elsewhere(rows["4"]), elsewhere(rows["5"]), elsewhere(rows["1"])]).toEqual([null, null, null]);
+    // A Not Evaluated species keeps what is under its own name (5) and names who has the rest, by its assessment date's year.
+    expect(Number(ne.N1.gbif_all_records_count)).toBe(5);
+    // Two own 7 each there: equal records are listed by name.
+    expect(elsewhere(species.N1)).toEqual([{ name: "Accipiter five", year: null, records: 7 }, { name: "Accipiter six", year: 2019, records: 7 }]);
+    // Accipiter eight's own part-of record (3) is in its count, not another's; the others are listed, most records first.
+    expect(Number(rows["6"].gbif_all_records_count)).toBe(13);
+    expect(elsewhere(rows["6"])).toEqual([{ name: "Accipiter six", year: 2019, records: 8 }, { name: "Accipiter five", year: null, records: 5 }]);
+    // One that lost every record isn't on lists/ne, so species/ carries it.
+    expect(ne.N2).toBeUndefined();
+    expect(species.N2.awaiting).toBe(true);
+    expect(elsewhere(species.N2)).toEqual([{ name: "Accipiter six", year: 2019, records: 9 }]);
+    // A species an assessment claims has none here: its assessment's row does.
+    expect([species.A2.awaiting, elsewhere(species.A2)]).toEqual([false, null]);
   });
 
   it("says when a species is linked to no CoL species, so nothing is counted", () => {

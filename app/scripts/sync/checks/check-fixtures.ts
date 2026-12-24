@@ -5,7 +5,8 @@
  * number, or a rule written for one. This checks what a sync actually
  * published for it: which CoL species an assessed species is linked to, which
  * GBIF key the app uses, whether it has records, and whether given CoL species
- * appear in the Not Evaluated list, and which link rules its rows show. It
+ * appear in the Not Evaluated list, which link rules its rows show, and whose
+ * its uncounted records are (counted_elsewhere). It
  * reads the same facts as the comparison (compare/facts.ts). The sync stops if
  * any case fails, or if a build gives some species a rule no case shows: every
  * rule has a real species to read it by.
@@ -46,6 +47,10 @@ export interface Observed {
   doubts: string[];
   /** The CoL records its rows count from, with their relations: the species for is and split into, the record for part of. */
   selected: { name: string; authorship: string | null; relation: string }[];
+  /** The assessed species its counted_elsewhere names, most records first; null from a sync without the column. */
+  countedElsewhere: string[] | null;
+  /** The same for each awaiting species a case asks after, by name. */
+  neCountedElsewhere: Record<string, string[] | null>;
 }
 
 /** The rule labels (match_reason) and doubts the build in `dir` gives at least one species; doubts as "doubt: <name>". */
@@ -84,6 +89,16 @@ export async function observe(conn: DuckDBConnection, dir: string, cases: MatchC
            CASE WHEN a.rank <> 'species' AND sp.rank = 'species' THEN sp.authorship ELSE a.authorship END AS species_authorship
     FROM s1 LEFT JOIN t a ON a.col_id = s1.acc LEFT JOIN t sp ON sp.col_id = a.parent_id`);
 
+  // counted_elsewhere's owners, in its order, for the rows `where` picks; null from a sync without the column.
+  const ownersIn = async (from: string, where: string): Promise<string[] | null> => {
+    const has = (await conn.runAndReadAll(`DESCRIBE SELECT * FROM ${from}`)).getRowObjects().some((r) => r.column_name === "counted_elsewhere");
+    if (!has) return null;
+    const rows = (await conn.runAndReadAll(`SELECT counted_elsewhere AS e FROM ${from} WHERE ${where}`)).getRowObjects();
+    return rows.flatMap((r) => (r.e == null ? [] : (JSON.parse(String(r.e)) as { name: string }[]).map((x) => x.name)));
+  };
+  const assessedList = `read_parquet(${lit(inSync(dir, "assessed.parquet"))})`;
+  const speciesList = `read_parquet(${lit(inSync(dir, "species/**/*.parquet"))}, hive_partitioning=true)`;
+
   const out = new Map<string, Observed>();
   for (const c of cases) {
     const [row] = (await conn.runAndReadAll(`
@@ -98,6 +113,10 @@ export async function observe(conn: DuckDBConnection, dir: string, cases: MatchC
       const [r] = (await conn.runAndReadAll(`
         SELECT count(*) AS c FROM f.ne WHERE scientific_name = ${lit(n)}`)).getRowObjects();
       neListed[n] = Number(r.c) > 0;
+    }
+    const neCountedElsewhere: Record<string, string[] | null> = {};
+    for (const n of Object.keys(c.expect.neCountedElsewhere ?? {})) {
+      neCountedElsewhere[n] = await ownersIn(speciesList, `awaiting AND scientific_name = ${lit(n)}`);
     }
     const link = (await conn.runAndReadAll(`SELECT l.role, l.match_reason, l.doubts, l.relation, t.scientific_name AS name, t.authorship
       FROM read_parquet(${lit(inSync(dir, "assessment_link.parquet"))}) l LEFT JOIN ${tax} t ON t.col_id = l.col_taxon_id
@@ -119,6 +138,8 @@ export async function observe(conn: DuckDBConnection, dir: string, cases: MatchC
       rules,
       doubts,
       selected,
+      countedElsewhere: c.expect.countedElsewhere === undefined ? null : await ownersIn(assessedList, `scientific_name = ${lit(c.name)}`),
+      neCountedElsewhere,
     });
   }
   return out;
@@ -189,6 +210,10 @@ export function mismatches(c: MatchCase, o: Observed): string[] {
   }
   if (e.doubts !== undefined && [...e.doubts].sort().join(";") !== [...o.doubts].sort().join(";")) {
     miss.push(`doubts: expected ${JSON.stringify(e.doubts)}, got ${JSON.stringify(o.doubts)}`);
+  }
+  if (e.countedElsewhere !== undefined) want("counted elsewhere", e.countedElsewhere.join("; "), o.countedElsewhere?.join("; ") ?? "no counted_elsewhere column");
+  for (const [n, owners] of Object.entries(e.neCountedElsewhere ?? {})) {
+    want(`${n} counted elsewhere`, owners.join("; "), o.neCountedElsewhere[n]?.join("; ") ?? "no counted_elsewhere column");
   }
   for (const x of e.selected ?? []) {
     const hit = o.selected.some((y) => y.name === x.name && y.relation === x.relation

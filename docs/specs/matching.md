@@ -352,11 +352,13 @@ the primary row as `match_case`:
 |---|---|---|---|
 | `no match` | no record is *is*, *part of* or *split into*, and none is *refused* or a duplicate another species owns | nothing | *Galaxias* sp. nov. 'Verlorenvlei' |
 | `another assessment` | likewise, but a record was *refused* or is owned by another assessed species: CoL's species is assessed separately | nothing | *Lycaena clarki* |
-| `split` | a *split into* record | every species it is split into | *Butorides striata* |
+| `split` | a *split into* record | every species it is split into\* | *Butorides striata* |
 | `lumped` | no *is* record: only *part of* | the records under its own name | *Zosterops simplex* |
-| `same name` | the first *is* record's species has the Red List's name under the codes' spelling rules, or the record is a spelling variant CoL holds as accepted or as a spelling of the name | the whole CoL species | *Panthera leo* |
-| `different genus` | that species has the same epithet (by its stem, so *wattsi* is *wattsii*) under another genus | the whole CoL species | *Sorbus greenii* (*Aria greenii*) |
-| `renamed` | that species has another epithet | the whole CoL species | *Dovyalis caffra* (*Dovyalis afra*) |
+| `same name` | the first *is* record's species has the Red List's name under the codes' spelling rules, or the record is a spelling variant CoL holds as accepted or as a spelling of the name | the whole CoL species\* | *Panthera leo* |
+| `different genus` | that species has the same epithet (by its stem, so *wattsi* is *wattsii*) under another genus | the whole CoL species\* | *Sorbus greenii* (*Aria greenii*) |
+| `renamed` | that species has another epithet | the whole CoL species\* | *Dovyalis caffra* (*Dovyalis afra*) |
+
+\* Less any records [counted for another species](#what-the-dashboard-shows-of-a-count).
 
 The first *is* record that counts decides the name: the primary's, unless
 another species owns its record, so a covered duplicate's name never overrides
@@ -432,6 +434,48 @@ settled elsewhere.
 The build stops if a record has two owners, or a described species is
 neither counted whole nor on the NE list.
 
+### What the dashboard shows of a count
+
+Rule 1 takes records from the species rule 2 or 3 would have given them to.
+That is right where the Red List has split a species CoL still holds as one
+(*Cistothorus stellaris*, in CoL's *C. platensis*), and wrong where both names
+are one species, assessed twice (*Polygonum punctatum* in 2015 and *Persicaria
+punctata* in 2020: CoL marks the first an ambiguous synonym, so it is *part of*
+the second). Neither names nor an assessment's age reliably tell the two apart.
+So the rule treats both alike, and the dashboard says what it did:
+
+> Each GBIF record is counted for at most one assessed species, by the name it
+> is filed under.
+
+**Counted for another species**: the records under the CoL species a count is
+made of that another assessed species owns through a *part of* record. For an
+assessed species, those are the CoL species it counts whole; for a Not
+Evaluated species, its own and any others its list files under it. A species
+counted only by *part of* records has none, as its count never claimed the
+rest of the CoL species. For any other, its count from those CoL species plus
+these records is every record GBIF files under them, misapplied names aside.
+
+`counted_elsewhere` holds them, computed from `usage_owner` so they can't
+disagree with the counts: JSON `[{name, year, records}]`, one entry per owner
+with records there, by records (most first), then name; NULL when there are
+none. `year` is the assessment date's, not the publication's, and is null where
+the date is. Records are always all records, whichever the page's toggle
+shows, as the tab's other counts are. An assessed species has it in
+`lists/assessed`; a Not Evaluated one in `lists/species`, not `lists/ne`, which
+leaves out a species with no records of its own, the very one that lost them
+all (*Aides namaqua*, whose 46 are all under a name *Alenia namaqua* owns).
+
+**Shown** in the Taxonomy tab's Catalogue of Life section, and nowhere else:
+
+- Closed, on its line: "17,443 GBIF records · 11,457 counted for another
+  species" (or "0 GBIF records · …").
+- Open, under the GBIF records counted and outside their total: a row per
+  owner, with its name (which opens that species), "assessed 2015", and its
+  records.
+- With none, or from a sync without the column, nothing.
+
+It is no label, flag, filter or doubt: many are real splits.
+
 ## Output
 
 `npm run sync:select` writes, per species, `{sis_taxon_id, step, reason,
@@ -486,8 +530,37 @@ Each is a fixture case, as CoL holds it in COL26.10 XR. "Taken" is the records a
 - **A union or split counts another organism**, where a synonym is meant only
   in part without saying so (*Catapodium borgesii*, VU, counts 20,886
   records of *C. marinum*, and no doubt flags it).
+- **One species assessed under two names shares out its records**, and neither
+  count is the total: *Polygonum punctatum* and *Persicaria punctata*
+  ([above](#what-the-dashboard-shows-of-a-count)).
+- **CoL's name for an assessed species is Not Evaluated.** *Sorbus aria* counts
+  what is filed under its own name, and *Aria edulis*, CoL's name for the same
+  tree, keeps the rest and is on the NE list. By name this looks the same as
+  *Pararge xiphioides* in *P. aegeria*, two real species.
+- **A list's species split off an assessment shows records the assessment
+  counts.** *Homonota horrida* (Not Evaluated on the Reptile Database's list)
+  shows the 660 records under its CoL species, which *H. fasciata*'s
+  assessment, *split into* both, counts whole. Its 6 more under a name
+  *H. fasciata* owns by a *part of* record are listed as
+  [counted for it](#what-the-dashboard-shows-of-a-count), so the tab reads
+  "660 GBIF records · 6 counted for another species" though all 666 are in
+  *H. fasciata*'s count. 69 list species read this way.
+- **A synonym under a subspecies takes the whole subspecies** (rule 1), also
+  where the subspecies has another epithet: *Prunus bokhariensis* has 47 records
+  under its name and counts 18,344, mostly *P. domestica* subsp. *insititia*'s.
 - **A name test misreads a name.** The largest is "L.", which
   `compareAuthors` reads as a bare initial, though in botany it is Linnaeus.
+
+## Changing a rule
+
+A rule changes only if both hold; otherwise the case goes under
+[Known risks](#known-risks). Fixing species one at a time makes the rules harder
+to follow, and tends to move errors rather than remove them.
+
+1. It removes a rule or an exception, or corrects a class of species rather
+   than the examples that prompted it.
+2. The sync's comparison with the last one (`.sync/review/changes/report.md`)
+   shows what gets worse over every assessed species, as well as what gets better.
 
 ## How it's checked
 

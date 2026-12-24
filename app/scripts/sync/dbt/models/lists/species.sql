@@ -5,7 +5,8 @@
  * Awaiting 1st Assessment count, list and search tier is drawn from.
  *
  * Built from: taxa, list_species (link/list-species.ts), described_lists,
- * assessment_link, assessments (latest categories), paper_counts.
+ * assessment_link, assessments (latest categories), paper_counts, usage_owner
+ * and occurrences (the records counted elsewhere).
  *
  * Columns:
  *   row_key        the species' key: col-<col_id> for a CoL species (and a
@@ -35,6 +36,16 @@
  *   assessed_here  assessed species whose part-of records lie under it, or whose
  *                  name it holds though their citation points elsewhere:
  *                  "<name> (part of | same name)", ';'-joined; NULL when none
+ *   counted_elsewhere  for an awaiting species: the records under its CoL
+ *                  species, and any others its list files under it, that an
+ *                  assessed species owns through a part-of record, so they
+ *                  aren't in its count (JSON: name, year, records, one entry per
+ *                  owner, most records first; year is that owner's assessment
+ *                  date's). All records. NULL when none, and for a species an
+ *                  assessment claims (assessed has that one's). Here and not
+ *                  on lists/ne, which leaves out a species with no records of
+ *                  its own: the one that lost them all (Aides namaqua)
+ *                  (macros/counted_elsewhere.sql)
  *   openalex_works, bhl_works
  *                  literature works mentioning it, for a species no assessment
  *                  links (paper_counts; 0 otherwise: an assessed species' counts
@@ -111,17 +122,30 @@ list_rows AS (
          NULL::VARCHAR AS may_be_assessed, n.assessed_here, col_match, native_countries, taxon_group
   FROM {{ source('link', 'list_species') }} ls
   LEFT JOIN list_notes n ON n.col_id = ls.col_id
+),
+-- The CoL species a row's count is made of: its own, and any others its list files under it (lists/ne counts the same).
+count_species AS (
+  SELECT row_key AS holder, NULL::BIGINT AS sis, col_id AS species_id FROM col_rows
+  UNION
+  SELECT row_key, NULL::BIGINT, col_id FROM list_rows WHERE col_id IS NOT NULL
+  UNION
+  SELECT row_key, NULL::BIGINT, unnest(string_split(also_col_ids, ';')) FROM {{ source('link', 'list_species') }}
+  WHERE also_col_ids IS NOT NULL AND col_id IS NOT NULL
 )
 SELECT u.row_key, u.list, u.list_id, u.col_id, u.scientific_name, u.authorship, u.described_year, u.kingdom, u.phylum, u.class_name, u.order_name,
        u.family, lower(split_part(u.scientific_name, ' ', 1)) AS genus, u.extinct, u.in_base, u.source_id, u.systems, u.described,
-       u.described AND NOT EXISTS (SELECT 1 FROM {{ ref('species_claims') }} c WHERE c.row_key = u.row_key) AS awaiting,
+       u.described AND claimed.row_key IS NULL AS awaiting,
        g.group_id AS specialist_group,
        u.may_be_assessed, u.assessed_here,
+       -- An awaiting species' only: a claimed one's records are its assessment's, which has its own.
+       CASE WHEN awaiting THEN elsewhere.counted_elsewhere END AS counted_elsewhere,
        coalesce(papers.openalex_works, 0)::BIGINT AS openalex_works, coalesce(papers.bhl_works, 0)::BIGINT AS bhl_works,
        u.col_match, u.native_countries, u.taxon_group
 FROM (SELECT *, NULL::VARCHAR AS col_match, NULL::VARCHAR AS native_countries FROM col_rows UNION ALL BY NAME SELECT * FROM list_rows) u
 LEFT JOIN {{ ref('specialist_group_species') }} g USING (row_key)
+LEFT JOIN (SELECT DISTINCT row_key FROM {{ ref('species_claims') }}) claimed ON claimed.row_key = u.row_key
 LEFT JOIN (
   SELECT col_id AS paper_col_id, sum(works) FILTER (source = 'openalex') AS openalex_works, sum(works) FILTER (source = 'bhl') AS bhl_works
   FROM {{ ref('paper_counts') }} WHERE col_id IS NOT NULL GROUP BY 1
 ) papers ON papers.paper_col_id = u.col_id
+LEFT JOIN {{ counted_elsewhere('count_species') }} elsewhere ON elsewhere.holder = u.row_key

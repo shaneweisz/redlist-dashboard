@@ -11,9 +11,21 @@ const seen: Observed = {
   assessed: true, category: "VU", linkedTo: "Malus domestica", linkedAuthorship: "Borkh.", gbifKey: "9Y3S3", gbifKeyName: "Malus sieversii",
   records: 8_413, neListed: { "Malus domestica": false }, rules: ["exact, unique"], doubts: [],
   selected: [{ name: "Malus sieversii", authorship: "M.Roem.", relation: "part of" }],
+  countedElsewhere: [], neCountedElsewhere: { "Malus domestica": ["Malus sieversii"] },
 };
 const confirmed = { redlist: "2026-1", col: "COL26.6 XR", snapshot: "2026-11-01" };
 const c = (expect: MatchCase["expect"]): MatchCase => ({ name: "Malus sieversii", why: "", source: "", confirmed, expect });
+
+describe("counted elsewhere", () => {
+  it("holds a species to the assessed species its uncounted records are counted for", () => {
+    expect(mismatches(c({ countedElsewhere: [], neCountedElsewhere: { "Malus domestica": ["Malus sieversii"] } }), seen)).toEqual([]);
+    expect(mismatches(c({ countedElsewhere: ["Malus niedzwetzkyana"] }), seen)).toEqual(['counted elsewhere: expected "Malus niedzwetzkyana", got ""']);
+    expect(mismatches(c({ neCountedElsewhere: { "Malus domestica": [] } }), seen)).toEqual(['Malus domestica counted elsewhere: expected "", got "Malus sieversii"']);
+  });
+  it("fails on a sync from before the column, rather than passing unread", () => {
+    expect(mismatches(c({ countedElsewhere: [] }), { ...seen, countedElsewhere: null })).toEqual(['counted elsewhere: expected "", got "no counted_elsewhere column"']);
+  });
+});
 
 describe("rules", () => {
   it("fails a case whose rows don't show its rule", () => {

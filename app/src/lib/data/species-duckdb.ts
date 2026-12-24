@@ -11,7 +11,7 @@
  * opens. Search / summaries land in later steps.
  */
 import { faoPlaceCode } from "@/lib/fao-areas";
-import { matchCase, doubtKeys } from "@/lib/gbif-match";
+import { matchCase, doubtKeys, parseCountedElsewhere } from "@/lib/gbif-match";
 import { isCountNote } from "@/lib/count-note";
 import * as fs from "fs";
 import * as path from "path";
@@ -183,6 +183,20 @@ export const speciesHasNativeCountries = async (): Promise<boolean> => (await sp
 /** species/ of a sync before a column existed: the column as NULL, so the Awaiting list still loads. */
 const speciesCol = async (name: string) => ((await speciesColumns()).has(name) ? name : `NULL::VARCHAR AS ${name}`);
 
+// assessed.parquet's columns, likewise: ASSESSED_SELECT names its columns, so one
+// a sync from before it lacks is read as NULL (a region's file has the same
+// columns: the sync stops otherwise). Asked once per process.
+let assessedColumnsPromise: Promise<Set<string>> | null = null;
+function assessedColumns(): Promise<Set<string>> {
+  assessedColumnsPromise ??= getConn()
+    .then((conn) => conn.runAndReadAll(`DESCRIBE SELECT * FROM read_parquet('${parquetUri("assessed.parquet")}')`))
+    .then((r) => new Set(r.getRowObjects().map((c) => String(c.column_name))))
+    .catch(() => { assessedColumnsPromise = null; return new Set<string>(); });
+  return assessedColumnsPromise;
+}
+/** The assessed columns newer than the oldest sync the app still reads, each NULL where the sync lacks it. */
+const assessedNewerCols = async () => ((await assessedColumns()).has("counted_elsewhere") ? "counted_elsewhere" : "NULL::VARCHAR AS counted_elsewhere");
+
 const splitList = (s: unknown): string[] => (typeof s === "string" && s ? s.split(";").filter(Boolean) : []);
 
 /** assessed.parquet's redlist_synonyms: JSON [{name, authority}]; a sync before it carried authorities, ';'-joined names. */
@@ -194,6 +208,11 @@ export function parseRedListSynonyms(v: unknown): { name: string; authority: str
       .filter((x) => typeof x.name === "string" && x.name)
       .map((x) => ({ name: String(x.name), authority: typeof x.authority === "string" && x.authority ? x.authority : null }));
   } catch { return []; }
+}
+/** A row's counted_elsewhere key, only where there are some to list (none, an older sync, or unreadable JSON: no key). */
+function countedElsewhere(v: unknown): { counted_elsewhere?: NonNullable<ReturnType<typeof parseCountedElsewhere>> } {
+  const owners = parseCountedElsewhere(v);
+  return owners ? { counted_elsewhere: owners } : {};
 }
 const num = (v: unknown): number | null => (v == null ? null : Number(v));
 const str = (v: unknown): string | null => (v == null ? null : String(v));
@@ -266,6 +285,8 @@ export function toSpeciesRow(r: Record<string, unknown>) {
     ...(r.col_name ? { col_name: String(r.col_name) } : {}),
     ...(r.col_authorship ? { col_authorship: String(r.col_authorship) } : {}),
     ...(r.col_record_id ? { col_record_id: String(r.col_record_id) } : {}),
+    // Records under the CoL species it counts whole that are counted for another assessed species (the tab's; few have any).
+    ...countedElsewhere(r.counted_elsewhere),
     // Its group's described list, where it is matched to the Red List (MDD): how, and the species it matches (src/lib/list-match.ts).
     ...(r.list_match ? { list_match: String(r.list_match) } : {}),
     ...(r.list_id ? { list_id: String(r.list_id) } : {}),
@@ -335,16 +356,16 @@ type SpeciesRow = ReturnType<typeof toSpeciesRow>;
 /** species/'s rows under `filterSql` (a WHERE over its columns), each with its GBIF overlay. */
 async function awaitingRows(conn: DuckDBConnection, univFilter: string, params: Record<string, string>) {
   const speciesUri = parquetUri("species/**/*.parquet");
-  const [systemsCol, nativeCol] = await Promise.all([speciesCol("systems"), speciesCol("native_countries")]);
+  const [systemsCol, nativeCol, elsewhereCol] = await Promise.all([speciesCol("systems"), speciesCol("native_countries"), speciesCol("counted_elsewhere")]);
   const univSql = `
     SELECT u.row_key, u.list, u.list_id, u.col_match, u.extinct, u.col_id, u.scientific_name, u.class_name, u.order_name, u.family, u.taxon_group,
-           u.described_year, u.specialist_group, u.may_be_assessed, u.assessed_here, u.systems, u.source_id, u.native_countries,
+           u.described_year, u.specialist_group, u.may_be_assessed, u.assessed_here, u.counted_elsewhere, u.systems, u.source_id, u.native_countries,
            g.gbif_species_key, g.gbif_georeferenced_records_count, g.gbif_all_records_count,
            g.countries, g.gbif_all_records_countries, g.common_name, g.match_records, u.openalex_works, u.bhl_works
     FROM (
       SELECT row_key, list, list_id, col_match, extinct, col_id, scientific_name, class_name, order_name, family, taxon_group, described_year,
              specialist_group, may_be_assessed, assessed_here,
-             openalex_works, bhl_works, source_id, ${nativeCol}, ${systemsCol}
+             openalex_works, bhl_works, source_id, ${nativeCol}, ${systemsCol}, ${elsewhereCol}
       FROM read_parquet('${speciesUri}', hive_partitioning=true) ${univFilter}
     ) u
     LEFT JOIN ne_gbif_by_col g ON g.col_id = u.col_id`;
@@ -417,6 +438,8 @@ function neRow(r: Record<string, unknown>, taxonId: string): SpeciesRow {
     // Only on the few it applies to (src/lib/gbif-match.ts), to keep the row slim.
     ...(r.may_be_assessed ? { may_be_assessed: splitList(r.may_be_assessed) } : {}),
     ...(r.assessed_here ? { assessed_here: splitList(r.assessed_here) } : {}),
+    // Records under its CoL species counted for an assessed species instead (the Taxonomy tab's).
+    ...countedElsewhere(r.counted_elsewhere),
   } as unknown as SpeciesRow;
 }
 
@@ -512,7 +535,7 @@ export async function querySpecies(opts: {
   // (denormalized columns). The full per-species history array is fetched lazily
   // via getAssessmentHistory when a detail panel opens. This reads a single file
   // and drops ≈40% of the payload (history was ~half the bytes for large taxa).
-  const assessedSql = `SELECT ${ASSESSED_SELECT} FROM ${assessedFrom} a ${whereSql}`;
+  const assessedSql = `SELECT ${ASSESSED_SELECT}, ${await assessedNewerCols()} FROM ${assessedFrom} a ${whereSql}`;
   const rows = (await conn.runAndReadAll(assessedSql, where.params)).getRowObjects();
 
   let result = rows.map(toSpeciesRow);
