@@ -83,6 +83,14 @@ export interface MatchCase {
     rules?: string[];
     /** Its doubts, exactly (docs/specs/matching.md, "Doubts"); [] for none. Every doubt a build gives needs a case. */
     doubts?: string[];
+    /**
+     * The assessed species other than itself that records under the CoL species
+     * it counts whole are counted for (lists/assessed's counted_elsewhere), exactly,
+     * most records first; [] for none.
+     */
+    countedElsewhere?: string[];
+    /** The same for a species awaiting assessment (lists/species'), by its name. */
+    neCountedElsewhere?: Record<string, string[]>;
     /** CoL records it must count from, with their relations (each present; authorship compared as authors). */
     selected?: { name: string; authorship?: string; relation: "is" | "part of" | "split into" | "refused" }[];
   };
@@ -96,7 +104,7 @@ export const MATCHING_CASES: MatchCase[] = [
     why: "The plain case: the matcher's answer is the accepted species, once in CoL.",
     source: SPEC_SOURCE,
     confirmed: MATCHING_SPEC,
-    expect: { doubts: [], selected: [{ name: "Panthera leo", relation: "is" }], rules: ["exact, unique"] },
+    expect: { doubts: [], selected: [{ name: "Panthera leo", relation: "is" }], rules: ["exact, unique"], countedElsewhere: [] },
   },
   {
     name: "Sorbus greenii",
@@ -868,5 +876,56 @@ export const MATCHING_CASES: MatchCase[] = [
     source: "docs/specs/matching.md; link/select.ts",
     confirmed: DECEMBER_2026,
     expect: { linkedTo: "Synima cordierorum", hasRecords: true, doubts: ["other spelling"] },
+  },
+  // ── The records counted for another species (docs/specs/matching.md, "What the dashboard shows of a count") ──
+  {
+    name: "Persicaria punctata",
+    authority: "(Elliott) Small",
+    why: "One species assessed under two names: CoL holds Polygonum punctatum Elliott as an ambiguous synonym of it, so that assessment (2015) owns the records under its name, and this one counts the rest. Its row names the other, with the records.",
+    source: "docs/specs/matching.md; dbt/macros/counted_elsewhere.sql",
+    confirmed: REDLIST_2026_2,
+    expect: { linkedTo: "Persicaria punctata", hasRecords: true, doubts: [], selected: [{ name: "Persicaria punctata", relation: "is" }], countedElsewhere: ["Polygonum punctatum"] },
+  },
+  {
+    name: "Polygonum punctatum",
+    authority: "Ell.",
+    why: "The other name of that pair: counted only by a part-of record, it never claimed the rest of Persicaria punctata, so nothing of its is counted elsewhere.",
+    source: "docs/specs/matching.md; dbt/macros/counted_elsewhere.sql",
+    confirmed: REDLIST_2026_2,
+    expect: { linkedTo: "Persicaria punctata", hasRecords: true, selected: [{ name: "Polygonum punctatum", relation: "part of" }], countedElsewhere: [] },
+  },
+  {
+    name: "Cistothorus platensis",
+    authority: "(Latham, 1790)",
+    why: "A real split: the Red List assesses Cistothorus stellaris apart, CoL holds it as the subspecies C. platensis stellaris, and most of the CoL species' records are that subspecies'. The same rule as Persicaria punctata, and the same line in the tab: no rule tells the two apart.",
+    source: "docs/specs/matching.md; dbt/macros/counted_elsewhere.sql",
+    confirmed: REDLIST_2026_2,
+    expect: { linkedTo: "Cistothorus platensis", hasRecords: true, doubts: [], countedElsewhere: ["Cistothorus stellaris"] },
+  },
+  {
+    name: "Sorbus aria",
+    authority: "(L.) Crantz",
+    why: "CoL's name for it, Aria edulis, is Not Evaluated: Sorbus aria counts what is filed under its own names, and Aria edulis keeps the rest and says whose the others are. Sorbus aria itself has none elsewhere.",
+    source: "docs/specs/matching.md; dbt/macros/counted_elsewhere.sql",
+    confirmed: REDLIST_2026_2,
+    expect: { linkedTo: "Aria edulis", hasRecords: true, selected: [{ name: "Sorbus aria", relation: "part of" }], neListed: { "Aria edulis": true },
+      countedElsewhere: [], neCountedElsewhere: { "Aria edulis": ["Sorbus aria"] } },
+  },
+  {
+    name: "Alenia namaqua",
+    authority: "Vári, 1974",
+    why: "CoL also holds the name as an ambiguous synonym of Aides namaqua, which is Not Evaluated and has no other records: all of them are counted here. Aides namaqua stays on the Not Evaluated list with no records of its own (so it has no row in lists/ne), and species/ says where they went.",
+    source: "docs/specs/matching.md; dbt/models/lists/species.sql",
+    confirmed: REDLIST_2026_2,
+    expect: { linkedTo: "Alenia namaqua", hasRecords: true, selected: [{ name: "Alenia namaqua", relation: "is" }, { name: "Alenia namaqua", relation: "part of" }],
+      neListed: { "Aides namaqua": true }, countedElsewhere: [], neCountedElsewhere: { "Aides namaqua": ["Alenia namaqua"] } },
+  },
+  {
+    name: "Prunus bokhariensis",
+    authority: "Royle ex C.K.Schneid.",
+    why: "A synonym under a subspecies takes the whole subspecies (Prunus domestica subsp. insititia): a part-of count, so none of it is counted elsewhere, whatever it takes from P. domestica.",
+    source: "docs/specs/matching.md; dbt/macros/counted_elsewhere.sql",
+    confirmed: REDLIST_2026_2,
+    expect: { hasRecords: true, selected: [{ name: "Prunus domestica subsp. insititia", relation: "part of" }], countedElsewhere: [] },
   },
 ];

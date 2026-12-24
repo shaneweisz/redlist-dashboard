@@ -436,8 +436,6 @@ neither counted whole nor on the NE list.
 
 ### What the dashboard shows of a count
 
-*Status: specified, not built yet.*
-
 Rule 1 takes records from the species rule 2 or 3 would have given them to.
 That is right where the Red List has split a species CoL still holds as one
 (*Cistothorus stellaris*, in CoL's *C. platensis*), and wrong where both names
@@ -465,7 +463,7 @@ the date is. Records are always all records, whichever the page's toggle
 shows, as the tab's other counts are. An assessed species has it in
 `lists/assessed`; a Not Evaluated one in `lists/species`, not `lists/ne`, which
 leaves out a species with no records of its own, the very one that lost them
-all (*Ameles soror*).
+all (*Aides namaqua*, whose 46 are all under a name *Alenia namaqua* owns).
 
 **Shown** in the Taxonomy tab's Catalogue of Life section, and nowhere else:
 

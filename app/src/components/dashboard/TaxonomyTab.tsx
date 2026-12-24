@@ -2,7 +2,7 @@
 
 import React from "react";
 import COL_RELEASE from "@/config/col-release.json";
-import { assessedHere, checklistBankUrl, colKeysOf, matchHint, matchLabel, type NoteRecord } from "@/lib/gbif-match";
+import { assessedHere, checklistBankUrl, colKeysOf, matchHint, matchLabel, type CountedElsewhere, type NoteRecord } from "@/lib/gbif-match";
 import { HoverTooltip } from "@/components/redlist/tooltips";
 import { STATIC_TAG } from "@/components/dashboard/parts";
 import { type Species } from "@/lib/dashboard/values";
@@ -26,7 +26,8 @@ import type { SourceSpecies, SourceSynonym } from "@/lib/data/species-duckdb";
  *   authorship, and what opening it shows; its date on hover. Open, everything
  *   from that source: the name's synonyms (a synonym only means something under
  *   the species a source accepts), the Red List's taxonomic notes, CoL's GBIF
- *   records counted, by name, and the related CoL names that aren't counted.
+ *   records counted, by name, those under the same CoL species counted for
+ *   another assessed species, and the related CoL names that aren't counted.
  *   All start closed, and close again on stepping to another species.
  *
  * Hovering a name lights up the same name everywhere in the tab.
@@ -55,7 +56,8 @@ export function TaxonomyTab({ s, syn }: { s: Species; syn: SynInfo | undefined }
       <div key={s.species_key} className="border-t border-zinc-100 dark:border-zinc-800">
         <RedListSection s={s} tax={tax} h={h} {...section("rl")} />
         {list && <ListSection list={list} s={s} tax={tax} syn={syn} sources={sources} listId={listId} h={h} loading={loading} {...section("list")} />}
-        <ColSection s={s} records={counted} related={records.filter((r) => r.role === "not")} sources={sources} h={h} loading={loading} {...section("col")} />
+        <ColSection s={s} records={counted} related={records.filter((r) => r.role === "not")} elsewhere={tax?.counted_elsewhere ?? []}
+          sources={sources} h={h} loading={loading} {...section("col")} />
       </div>
     </div>
   );
@@ -102,8 +104,12 @@ function Tag({ flag, hint, children }: { flag?: boolean; hint?: string; children
   return hint ? <HoverTooltip text={hint}>{tag}</HoverTooltip> : tag;
 }
 
-/** A section's columns: the source, its name(s) for the species, and what opening it shows. */
-const SECTION_GRID = "grid grid-cols-[9.5rem_minmax(0,1fr)_auto] gap-x-3 items-baseline";
+/**
+ * A section's columns: the source, its name(s) for the species, and what opening it shows.
+ * The last is as wide as it needs up to 45% of the row, then wraps between its
+ * parts, so a long one ("… GBIF records · … counted for another species") leaves the name its room.
+ */
+const SECTION_GRID = "grid grid-cols-[9.5rem_minmax(0,1fr)_fit-content(45%)] gap-x-3 items-baseline";
 
 /**
  * A source's section. Closed, one line: the source (its date on hover), its
@@ -129,7 +135,9 @@ function Section({ source, date, head, summary, open, onToggle, children }: {
         </div>
         <div className="min-w-0 text-zinc-900 dark:text-zinc-100">{head}</div>
         {canOpen && summary
-          ? <button type="button" aria-expanded={open} onClick={onToggle} className={`text-xs ${MUTED} whitespace-nowrap hover:text-zinc-800 dark:hover:text-zinc-200`}>{summary}</button>
+          ? <button type="button" aria-expanded={open} onClick={onToggle} className={`text-xs ${MUTED} text-right hover:text-zinc-800 dark:hover:text-zinc-200`}>
+              {summary.split(SUMMARY_SEP).map((part, i) => <React.Fragment key={i}>{i > 0 ? SUMMARY_SEP : ""}<span className="whitespace-nowrap">{part}</span></React.Fragment>)}
+            </button>
           : <span />}
       </div>
       {open && canOpen && (
@@ -148,7 +156,8 @@ function Part({ title, children }: { title: React.ReactNode; children: React.Rea
 }
 
 /** "N synonyms", "notes": what opening a section shows, as its closed line says. */
-const summaryOf = (bits: (string | null | false | undefined)[]) => bits.filter(Boolean).join(" · ") || null;
+const SUMMARY_SEP = " · ";
+const summaryOf = (bits: (string | null | false | undefined)[]) => bits.filter(Boolean).join(SUMMARY_SEP) || null;
 const synonymCount = (n: number) => n ? `${n} synonym${n === 1 ? "" : "s"}` : null;
 
 /** Names, each opening its species' Taxonomy tab. */
@@ -291,24 +300,34 @@ function NoListSpecies({ list, note, related, ids }: { list: MatchedList; note?:
  * named; one with its authorship). Open, their synonyms (each species' under
  * its name and authorship when there are several), the GBIF records counted,
  * by name, and the related CoL names that aren't counted.
+ *
+ * Where records under those species are counted for another assessed species
+ * (the sync's counted_elsewhere, docs/specs/matching.md), the closed line says
+ * how many, and the open section lists them by that species, under the records
+ * counted and outside their total. It is a fact about the count, not a doubt:
+ * no label, and nothing where there are none.
  */
-function ColSection({ s, records, related, sources, h, loading, open, onToggle }: {
-  s: Species; records: NoteRecord[]; related: NoteRecord[]; sources: Sources; h: Hover; loading: boolean;
+function ColSection({ s, records, related, elsewhere, sources, h, loading, open, onToggle }: {
+  s: Species; records: NoteRecord[]; related: NoteRecord[]; elsewhere: CountedElsewhere[]; sources: Sources; h: Hover; loading: boolean;
   open: boolean; onToggle: () => void;
 }) {
   const source = `CoL ${COL_RELEASE.alias.replace(/^COL/, "")}`;
   const date = `${COL_RELEASE.alias}, released ${monthYear(COL_RELEASE.issued)}: the release the GBIF count was made from`;
   const splitOff = s.col_revision?.splitInto ?? [];
   const relatedPart = (related.length || splitOff.length) ? <Part title="Related in CoL"><Related records={related} splitOff={splitOff} h={h} /></Part> : null;
+  const taken = elsewhere.reduce((t, e) => t + e.records, 0);
+  const elsewhereSummary = taken > 0 && `${taken.toLocaleString()} counted for another species`;
+  const elsewherePart = taken > 0 ? <Part title="Counted for another species"><Elsewhere owners={elsewhere} h={h} /></Part> : null;
   if (loading && records.length === 0) return <Section source={source} date={date} head={<span className={MUTED}>Loading…</span>} open={false} onToggle={onToggle} />;
   if (records.length === 0) {
     return (
       <Section source={source} date={date} open={open} onToggle={onToggle}
-        summary={related.length ? `${related.length} related name${related.length === 1 ? "" : "s"}` : null}
+        summary={summaryOf([elsewhereSummary && "0 GBIF records", elsewhereSummary, related.length > 0 && `${related.length} related name${related.length === 1 ? "" : "s"}`])}
         head={<span className={MUTED}>{s.match_records?.length ? "No records counted"
           : s.list ? "Not matched to a CoL species: no GBIF records counted"
           : "No CoL record has this name"}</span>}>
-        {relatedPart}
+        {/* One child or none: a section with nothing to show doesn't open. */}
+        {elsewherePart || relatedPart ? <>{elsewherePart}{relatedPart}</> : null}
       </Section>
     );
   }
@@ -329,7 +348,7 @@ function ColSection({ s, records, related, sources, h, loading, open, onToggle }
     : <span className={MUTED}>{groups.length} CoL species</span>;
   return (
     <Section source={source} date={date} head={head} open={open} onToggle={onToggle}
-      summary={summaryOf([groups.length > 1 && `${groups.length} species`, synonymCount(nSyn), `${total.toLocaleString()} GBIF records`])}>
+      summary={summaryOf([groups.length > 1 && `${groups.length} species`, synonymCount(nSyn), `${total.toLocaleString()} GBIF records`, elsewhereSummary])}>
       {groups.map((g) => {
         const sp = got?.[groupId(g)];
         return <SpeciesDetailLine key={g.species} name={g.species} authorship={authorshipOf(g)} hideName={one}
@@ -349,8 +368,31 @@ function ColSection({ s, records, related, sources, h, loading, open, onToggle }
           )}
         </table>
       </Part>
+      {elsewherePart}
       {relatedPart}
     </Section>
+  );
+}
+
+/**
+ * The records counted for another assessed species: a row per species, its name
+ * (which opens that species), the year it was assessed, and its records. In the
+ * counted records' columns, so the numbers line up under theirs.
+ */
+function Elsewhere({ owners, h }: { owners: CountedElsewhere[]; h: Hover }) {
+  return (
+    <table className="w-full table-fixed text-sm">
+      <colgroup><col className="w-[55%]" /><col /><col className="w-24" /></colgroup>
+      <tbody>
+        {owners.map((o, i) => (
+          <tr key={`${o.name}-${i}`}>
+            <td className="py-1 pr-4 align-top"><span {...hoverProps(h, o.name)}><SpeciesNameLink name={o.name} className={LINK} /></span></td>
+            <td className={`py-1 pr-4 align-top ${MUTED}`}>{o.year != null ? `assessed ${o.year}` : ""}</td>
+            <td className="py-1 text-right align-top tabular-nums whitespace-nowrap">{o.records.toLocaleString()}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 
@@ -583,7 +625,8 @@ function colRecords(s: Species, tax: TaxonomyFields | null, syn: SynInfo | undef
   const looked = syn?.col_id === colId ? syn : null;
   return [{ id: colId, name: tax?.col_name ?? looked?.accepted_name ?? s.scientific_name,
     authorship: tax?.col_authorship ?? looked?.accepted_authorship ?? null, status: "", species: null, role: "counted",
-    records: s.gbif_all_records_count ?? null }];
+    // A Not Evaluated species with no row in lists/ne has no records of its own: 0, not unknown.
+    records: s.gbif_all_records_count ?? (s.category === "NE" ? 0 : null) }];
 }
 
 /** The match card's tag, amber for a doubt. */

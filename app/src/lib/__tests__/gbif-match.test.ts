@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { matchCase, doubtKeys, matchLabel, matchesMatchFilter, newMatchTally, tallyMatch, isFlagged, assessedHere, migrateMatchKeys, colKeysOf } from "../gbif-match";
+import { matchCase, doubtKeys, matchLabel, matchHint, matchesMatchFilter, newMatchTally, tallyMatch, isFlagged, assessedHere, migrateMatchKeys, colKeysOf, parseCountedElsewhere } from "../gbif-match";
 import { listKeysOf } from "../list-match";
 import { parseParams } from "../filter-params";
 
@@ -29,6 +29,21 @@ describe("matchCase and doubtKeys", () => {
     expect(matchLabel("lumped")).toBe("Lumped in CoL");
     expect(matchLabel("f_author_pick")).toBe("Homonym resolved by author, not GBIF");
     expect(matchLabel("ne_candidate")).toBe("Not Evaluated, may be assessed");
+  });
+});
+
+describe("records counted for another species", () => {
+  it("reads the sync's counted_elsewhere, in its order", () => {
+    expect(parseCountedElsewhere('[{"name":"Pararge xiphioides","year":2023,"records":4909},{"name":"Pararge xiphia","year":null,"records":54}]'))
+      .toEqual([{ name: "Pararge xiphioides", year: 2023, records: 4909 }, { name: "Pararge xiphia", year: null, records: 54 }]);
+  });
+  it("is null with none, on a sync from before the column, or for text that isn't its JSON", () => {
+    for (const v of [null, undefined, "", "[]", "not json", '[{"name":"","records":3}]', '[{"name":"X y","records":0}]']) expect(parseCountedElsewhere(v)).toBeNull();
+  });
+  it("says so in the hint of every case that counts a CoL species whole, and in no other", () => {
+    const less = "less any records counted for another assessed species";
+    for (const k of ["same", "genus", "renamed", "split"]) expect(matchHint(k)).toContain(less);
+    for (const k of ["lumped", "elsewhere", "none"]) expect(matchHint(k)).not.toContain(less);
   });
 });
 

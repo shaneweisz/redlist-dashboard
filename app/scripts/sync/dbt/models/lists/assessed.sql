@@ -3,7 +3,8 @@
  * key and counts, its latest credits.
  *
  * Built from: assessments (latest), rank_aliases, record_counts, paper_counts, lists/assessments (how many
- * years it was assessed in), common_names, assessment_link.
+ * years it was assessed in), common_names, assessment_link, usage_owner and occurrences (the
+ * match records' shares, and the records counted elsewhere).
  *
  * Columns:
  *   id                       the SIS taxon id
@@ -54,6 +55,13 @@
  *                            row (docs/specs/matching.md, "Cases"): same name |
  *                            different genus | renamed | lumped | split |
  *                            another assessment | no match
+ *   counted_elsewhere        the records under the CoL species it counts whole that
+ *                            another assessed species owns through a part-of
+ *                            record, so they aren't in its count (JSON: name,
+ *                            year, records, one entry per owner, most records
+ *                            first; year is that owner's assessment date's). All
+ *                            records. NULL when none: one counted only by part-of
+ *                            records has none (macros/counted_elsewhere.sql)
  *   gbif_georeferenced_records_count, gbif_all_records_count
  *   gbif_georeferenced_records_since_assessment, gbif_all_records_since_assessment
  *   openalex_works, openalex_works_since_assessment, bhl_works, bhl_works_since_assessment
@@ -165,6 +173,11 @@ filed AS (
   WHERE s.taxon_group = a.taxon_group
   GROUP BY 1
 ),
+-- The CoL species each assessment counts whole (usage_owner's rule 2 reads the same rows).
+whole AS (
+  SELECT DISTINCT sis_taxon_id AS holder, sis_taxon_id AS sis, col_taxon_id AS species_id
+  FROM {{ source('link', 'assessment_link') }} WHERE counts = 'the whole CoL species' AND col_taxon_id IS NOT NULL
+),
 match_records AS (
   -- listed_as is written only where a record has one (a checklist's name).
   SELECT note.sis, replace(to_json(list_concat(
@@ -206,6 +219,7 @@ SELECT latest.sis_taxon_id AS id, latest.scientific_name,
          'authority': nullif(array_to_string(x.authors, '; '), '')} FOR x IN latest.synonyms])::VARCHAR END AS redlist_synonyms,
        coalesce(other.n, 0)::INTEGER AS match_other_names,
        link.match_case,
+       elsewhere.counted_elsewhere,
        coalesce(gbif.georef, 0) AS gbif_georeferenced_records_count,
        coalesce(gbif.all_records, 0) AS gbif_all_records_count,
        CASE WHEN gbif.sis_taxon_id IS NOT NULL THEN gbif.georef_since
@@ -243,6 +257,7 @@ LEFT JOIN {{ ref('paper_counts') }} {{ src }} ON {{ src }}.source = '{{ src }}' 
 {%- endfor %}
 LEFT JOIN {{ source('link', 'assessment_link') }} link ON link.sis_taxon_id = latest.sis_taxon_id AND link.role = 'primary'
 LEFT JOIN match_records mr ON mr.sis = latest.sis_taxon_id
+LEFT JOIN {{ counted_elsewhere('whole') }} elsewhere ON elsewhere.holder = latest.sis_taxon_id
 LEFT JOIN {{ source('sources', 'taxa') }} colrec ON colrec.col_id = coalesce(gbif.gbif_species_key, link.col_taxon_id, link.col_species_id)
 LEFT JOIN (SELECT sis_taxon_id, count(*) AS n FROM {{ source('link', 'assessment_link') }} WHERE role = 'covered' AND counted GROUP BY 1) other
   ON other.sis_taxon_id = latest.sis_taxon_id

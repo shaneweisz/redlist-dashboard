@@ -35,11 +35,11 @@ export function matchCase(r: { match_case?: unknown }): MatchCase | null {
 
 /** The cases, in the card's order, each with what its count is. */
 export const MATCH_CASES: { key: MatchCase; label: string; counts: string }[] = [
-  { key: "same", label: "Same name in CoL", counts: "CoL holds the Red List name as a species (also when it holds it twice, or the author citation picks among namesakes): the whole CoL species counts." },
-  { key: "genus", label: "Different genus in CoL", counts: "CoL holds the name as a synonym of the same epithet in another genus: that whole species counts." },
-  { key: "renamed", label: "Renamed in CoL", counts: "CoL holds the name as a synonym of a species with another epithet: that whole species counts." },
+  { key: "same", label: "Same name in CoL", counts: "CoL holds the Red List name as a species (also when it holds it twice, or the author citation picks among namesakes): the whole CoL species counts, less any records counted for another assessed species." },
+  { key: "genus", label: "Different genus in CoL", counts: "CoL holds the name as a synonym of the same epithet in another genus: that whole species counts, less any records counted for another assessed species." },
+  { key: "renamed", label: "Renamed in CoL", counts: "CoL holds the name as a synonym of a species with another epithet: that whole species counts, less any records counted for another assessed species." },
   { key: "lumped", label: "Lumped in CoL", counts: "CoL holds it inside a broader species: only the records under its own name count." },
-  { key: "split", label: "Split in CoL", counts: "CoL holds as species what the Red List includes in it: all of them count." },
+  { key: "split", label: "Split in CoL", counts: "CoL holds as species what the Red List includes in it: all of them count, less any records counted for another assessed species." },
   { key: "elsewhere", label: "Counted for another assessment", counts: "CoL's record leads to a species the Red List assesses separately: nothing counts here." },
   { key: "none", label: "No match", counts: "No CoL record has the name: no count is shown." },
 ];
@@ -121,6 +121,24 @@ export interface NoteRecord {
   listed_as?: string | null;
 }
 
+/**
+ * Records under the CoL species a count is made of that are counted for another
+ * assessed species instead (the sync's counted_elsewhere, docs/specs/matching.md,
+ * "What the dashboard shows of a count"): that species, the year it was assessed, and how many.
+ */
+export interface CountedElsewhere { name: string; year: number | null; records: number }
+
+/** The sync's counted_elsewhere (JSON, most records first), or null: none, or a sync from before the column. */
+export function parseCountedElsewhere(v: unknown): CountedElsewhere[] | null {
+  if (typeof v !== "string" || !v) return null;
+  try {
+    const out = (JSON.parse(v) as { name?: unknown; year?: unknown; records?: unknown }[])
+      .filter((x) => typeof x.name === "string" && x.name && Number(x.records) > 0)
+      .map((x) => ({ name: String(x.name), year: x.year == null ? null : Number(x.year), records: Number(x.records) }));
+    return out.length ? out : null;
+  } catch { return null; }
+}
+
 /** The species' match facts as the list carries them. */
 export interface SpeciesMatch extends ListMatchFields, DescribedSumFields {
   match_case?: MatchCase | null;
@@ -149,6 +167,8 @@ export interface SpeciesMatch extends ListMatchFields, DescribedSumFields {
   assessed_here?: string[];
   /** A match that isn't plain: the CoL records it is about. */
   match_records?: NoteRecord[];
+  /** Records under its CoL species counted for another assessed species (an NE row's; an assessed species' are in its taxonomy fields). */
+  counted_elsewhere?: CountedElsewhere[] | null;
   /** The species CoL split off it, not counted here (col-revisions.json). */
   col_revision?: { splitInto?: readonly { name: string; colId?: string; previousName?: string; previousColId?: string }[] } | null;
 }
