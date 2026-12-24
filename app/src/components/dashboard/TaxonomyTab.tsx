@@ -334,6 +334,8 @@ function ColSection({ s, records, related, elsewhere, sources, h, loading, open,
   const got = sources.state === "done" ? sources.data.col : null;
   const groups = bySpecies(records);
   const total = records.reduce((t, r) => t + (r.records ?? 0), 0);
+  // A species opened from the search shows before its list has loaded, without its count: unknown, not 0.
+  const known = records.some((r) => r.records != null);
   const nSyn = got ? groups.reduce((t, g) => t + (got[groupId(g)]?.synonyms.length ?? 0), 0) : 0;
   const authorshipOf = (g: Group) => g.records.find((r) => r.name === g.species)?.authorship ?? got?.[groupId(g)]?.authorship;
   // One species: its authority on this line, so the open section needn't repeat its name.
@@ -348,7 +350,7 @@ function ColSection({ s, records, related, elsewhere, sources, h, loading, open,
     : <span className={MUTED}>{groups.length} CoL species</span>;
   return (
     <Section source={source} date={date} head={head} open={open} onToggle={onToggle}
-      summary={summaryOf([groups.length > 1 && `${groups.length} species`, synonymCount(nSyn), `${total.toLocaleString()} GBIF records`, elsewhereSummary])}>
+      summary={summaryOf([groups.length > 1 && `${groups.length} species`, synonymCount(nSyn), known && `${total.toLocaleString()} GBIF records`, elsewhereSummary])}>
       {groups.map((g) => {
         const sp = got?.[groupId(g)];
         return <SpeciesDetailLine key={g.species} name={g.species} authorship={authorshipOf(g)} hideName={one}
@@ -362,7 +364,7 @@ function ColSection({ s, records, related, elsewhere, sources, h, loading, open,
           ))}
           {records.length > 1 && (
             <tbody className="border-t border-zinc-200 dark:border-zinc-700">
-              <tr><td colSpan={2} className="pt-1.5 pr-4 text-xs text-zinc-500 dark:text-zinc-400">Total</td>
+              <tr><td className="pt-1.5 pr-4 text-xs text-zinc-500 dark:text-zinc-400">Total</td><td className="hidden sm:table-cell" />
                 <td className="pt-1.5 text-right tabular-nums whitespace-nowrap">{total.toLocaleString()}</td></tr>
             </tbody>
           )}
@@ -382,7 +384,7 @@ function ColSection({ s, records, related, elsewhere, sources, h, loading, open,
 function Elsewhere({ owners, h }: { owners: CountedElsewhere[]; h: Hover }) {
   return (
     <table className="w-full table-fixed text-sm">
-      <colgroup><col className="w-[55%]" /><col className="hidden sm:table-column" /><col className="w-24" /></colgroup>
+      <colgroup><col className="sm:w-[55%]" /><col className="hidden sm:table-column" /><col className="w-24" /></colgroup>
       {/* The columns are the records table's above; named here for a screen reader only. On a phone the year sits under the name. */}
       <thead className="sr-only"><tr><th>Species</th><th className="hidden sm:table-cell">Assessed</th><th>Records</th></tr></thead>
       <tbody>
@@ -627,8 +629,9 @@ function colRecords(s: Species, tax: TaxonomyFields | null, syn: SynInfo | undef
   const looked = syn?.col_id === colId ? syn : null;
   return [{ id: colId, name: tax?.col_name ?? looked?.accepted_name ?? s.scientific_name,
     authorship: tax?.col_authorship ?? looked?.accepted_authorship ?? null, status: "", species: null, role: "counted",
-    // A Not Evaluated species with no row in lists/ne has no records of its own: 0, not unknown.
-    records: s.gbif_all_records_count ?? (s.category === "NE" ? 0 : null) }];
+    // A Not Evaluated species with no row in lists/ne (null) has no records of its own: 0. With no
+    // count at all (undefined, a search hit before its list has loaded) it is unknown.
+    records: s.category === "NE" && s.gbif_all_records_count === null ? 0 : s.gbif_all_records_count ?? null }];
 }
 
 /** The match card's tag, amber for a doubt. */
@@ -673,9 +676,9 @@ function RecordsHead({ counts }: { counts: boolean }) {
   // Fixed widths, so every section's tables line up (their names in the same column as the synonyms').
   return (
     <>
-    <colgroup><col className="w-[55%]" /><col />{counts && <col className="w-24" />}</colgroup>
+    <colgroup><col className={counts ? "sm:w-[55%]" : "w-[55%]"} /><col className={counts ? "hidden sm:table-column" : ""} />{counts && <col className="w-24" />}</colgroup>
     <thead><tr className="text-left text-[11px] text-zinc-400 dark:text-zinc-500">
-      <th className="font-normal pr-4 pb-0.5">Name</th><th className="font-normal pr-4 pb-0.5">Authority</th>
+      <th className="font-normal pr-4 pb-0.5">Name</th><th className={`${counts ? "hidden sm:table-cell " : ""}font-normal pr-4 pb-0.5`}>Authority</th>
       {counts && <th className="font-normal pb-0.5 text-right">Records</th>}
     </tr></thead>
     </>
@@ -699,20 +702,23 @@ function GroupRows({ g, h, counts, unit = false }: { g: Group; h: Hover; counts:
     : <a className={LINK} href={`/api/gbif-link?key=${encodeURIComponent(r.id)}`} target="_blank" rel="noopener noreferrer" title="Its records on GBIF">
         {v != null ? `${v.toLocaleString()}${unit ? ` record${v === 1 ? "" : "s"}` : ""}` : "counted"} ↗</a>;
   const auth = (r: NoteRecord) => <span className={MUTED}>{r.authorship ?? ""}</span>;
+  // Beside the records, a phone has no room for the authority's column: it sits under the name.
+  const authCell = counts ? "hidden sm:table-cell " : "";
+  const authUnder = (r: NoteRecord) => counts && r.authorship ? <span className="block sm:hidden text-xs">{auth(r)}</span> : null;
   if (g.records.length === 1 && g.records[0].name === g.species) {
     const r = g.records[0];
-    return <tr><td className="py-1 pr-4 align-top"><RecordName r={r} h={h} /></td><td className="py-1 pr-4 align-top">{auth(r)}</td>
+    return <tr><td className="py-1 pr-4 align-top"><RecordName r={r} h={h} />{authUnder(r)}</td><td className={`${authCell}py-1 pr-4 align-top`}>{auth(r)}</td>
       {counts && <td className="py-1 text-right align-top tabular-nums whitespace-nowrap">{n(r.records, r)}</td>}</tr>;
   }
   return (
     <>
       <tr>
-        <td colSpan={counts ? 3 : 2} className="pt-1.5 pr-4 align-top"><span {...hoverProps(h, g.species)}><i>{g.species}</i></span></td>
+        <td colSpan={2} className="pt-1.5 pr-4 align-top"><span {...hoverProps(h, g.species)}><i>{g.species}</i></span></td>
       </tr>
       {g.records.map((r) => (
         <tr key={r.id} className="border-0">
-          <td className="py-0.5 pl-4 pr-4 align-top"><RecordName r={r} h={h} /></td>
-          <td className="py-0.5 pr-4 align-top">{auth(r)}</td>
+          <td className="py-0.5 pl-4 pr-4 align-top"><RecordName r={r} h={h} />{authUnder(r)}</td>
+          <td className={`${authCell}py-0.5 pr-4 align-top`}>{auth(r)}</td>
           {counts && <td className="py-0.5 text-right align-top tabular-nums whitespace-nowrap">{n(r.records, r)}</td>}
         </tr>
       ))}
