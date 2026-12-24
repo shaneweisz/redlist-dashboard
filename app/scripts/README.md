@@ -5,14 +5,46 @@ Everything here runs outside the web app, and each folder is one answer to *when
 | Folder | Runs | Where | Writes | Docs |
 |---|---|---|---|---|
 | [`sync/`](sync) | monthly, by hand (`npm run sync`) | your machine: needs the GBIF mirror, Docker, the Red List database | a new `syncs/<timestamp>/` in R2 | [docs/sync.md](../../docs/sync.md) |
-| [`build/`](build) | every deploy (`prebuild`), and locally on `npm run build` | Vercel | `app/data/sync/` from R2, then static files in `app/public/prebuilt/<sync>/` | [docs/build.md](../../docs/build.md) |
-| [`narratives/`](narratives) | each Red List release (twice a year) | your machine: the Red List database | `narratives/<release>/` in R2 | [README](../../README.md#narrative-search) |
+| [`build/`](build) | every deploy (`prebuild`), and locally on `npm run build` | GitHub Actions | `app/data/sync/` from R2, then static files in `app/public/prebuilt/<sync>/` | [docs/build.md](../../docs/build.md) |
+| [`narratives/`](narratives) | each Red List release (twice a year) | your machine: the Red List database | `narratives/<release>/` in R2 | [docs/app.md](../../docs/app.md#assessment-text-search) |
 | [`maps/`](maps) | when a map source changes | your machine | rasters and overlays in the maps bucket, reference data in `src/lib/` | each script's header |
 | [`config/`](config) | by hand, when CoL moves | your machine | committed config in `src/config/` | the script's header |
 | [`lib/`](lib) | (shared) | | | |
 | [`ci/`](ci) | on every pull request | GitHub Actions | the coverage comment | |
 
 Tests for all of them are in [`__tests__/`](__tests__).
+
+## npm commands
+
+Run from `app/`. A script without a command here runs with `npx tsx scripts/<folder>/<script>.ts`.
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | start the development server |
+| `npm run build` / `npm run start` | production build (runs `prebuild` first) / serve it |
+| `npm run lint` | ESLint |
+| `npm test` / `npm run test:watch` | Vitest, once / watching |
+| `npm run test:coverage` | tests with a coverage report of the `src` logic layer, in `coverage/` |
+| **Build** | |
+| `npm run fetch-data-from-r2` | download the sync `latest-sync.txt` names into `data/sync/` |
+| `npm run fetch-duckdb-ext` | vendor DuckDB's `httpfs` extension for Vercel's runtime |
+| `npm run build-prebuilt` | the pre-built static files, reused from the build cache when nothing they depend on has changed |
+| `npm run build-species-lists` / `build-search-shards` / `build-people-shards` / `build-tree-children` | each pre-built set on its own |
+| **Sync** | |
+| `npm run sync` | build and check a data release |
+| `npm run sync:publish` | copy the build into `data/sync/`, upload it, bump `latest-sync.txt` |
+| `npm run sync:preflight` | check this machine has what a sync needs (`npm run sync` does this first) |
+| `npm run sync:pins` | print the variables that pin a sync's inputs to an earlier sync's |
+| `npm run sync:compare` | compare a data directory with the sync production serves |
+| `npm run sync:trace -- "<species>"` | why one species is linked as it is, and what its count is made of |
+| `npm run sync:select` | print every species' selection from the build |
+| `npm run sync:lineage` | serve dbt's docs for the build |
+| `npm run sync:openalex` | read a new OpenAlex release in full (days; once per release) |
+| `npm run seeds:json` | write the Specialist Group seeds as the JSON the app reads |
+| `npm run upload-data-to-r2` | upload `data/sync/` as a new sync (`sync:publish` runs it) |
+| `npm run prune-syncs` | list old syncs in R2 that were never live (`-- --delete` removes them) |
+| **Publish** | |
+| `npm run build-narratives` / `upload-narratives-to-r2` | the assessment text search files, once per Red List release |
 
 ## sync/
 

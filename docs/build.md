@@ -43,6 +43,8 @@ Vercel's system environment variables (`VERCEL_URL`, `VERCEL_GIT_COMMIT_SHA` and
 
 The workflow also stops before building if a variable the build reads came back empty (any `NEXT_PUBLIC_*`, `SENTRY_AUTH_TOKEN`, `R2_ACCOUNT_ID`): such a build would succeed and ship with analytics off or without source maps.
 
+The site has one domain, `dashforlife.org`. Its earlier ones, and the `www.` variants, redirect there permanently with the path and query intact (`redirects()` in `app/next.config.ts`).
+
 ## Where things are
 
 ```
@@ -89,7 +91,7 @@ Run them after changing the route, the row format, or the taxonomy code.
 
 ## At runtime
 
-API routes query the sync's parquets with DuckDB: the local `app/data/sync/` copy when it's there (development), otherwise R2 over `httpfs`, since the deployed functions leave the large parquets out of their bundle (`next.config.ts`; `species-duckdb.ts` picks the source). Smaller files, the JSON summaries among them, are read from the deployment's own `app/data/sync/`. Everything else on a page comes from live APIs (GBIF, Species+, OpenAlex and the others in the README).
+API routes query the sync's parquets with DuckDB: the local `app/data/sync/` copy when it's there (development), otherwise R2 over `httpfs`, since the deployed functions leave the large parquets out of their bundle (`next.config.ts`; `species-duckdb.ts` picks the source). Smaller files, the JSON summaries among them, are read from the deployment's own `app/data/sync/`. Everything else on a page comes from live APIs ([app.md](app.md#live-sources) lists them).
 
 ## What git holds
 
