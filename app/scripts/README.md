@@ -103,7 +103,7 @@ The data tests the checks stage runs (`DATA_TESTS` in `sync.ts`) are ordinary vi
 
 ## config/
 
-`derive-gbif-taxon-keys.ts`: by hand, when CoL moves ([docs/sync.md](../../docs/sync.md#running-it-each-month), "When CoL moves"): the group root keys `/api/country/stats` queries GBIF with (`src/config/gbif-taxon-keys.json`). Without `--write` it only reports; it asks GBIF's live API, so run it once GBIF indexes the new release.
+`derive-gbif-taxon-keys.ts`: by hand, when CoL moves ([docs/sync.md](../../docs/sync.md#when-col-moves)): the group root keys `/api/country/stats` queries GBIF with (`src/config/gbif-taxon-keys.json`). Without `--write` it only reports; it asks GBIF's live API, so run it once GBIF indexes the new release.
 
 ## build/
 
@@ -112,13 +112,14 @@ Run in this order by `prebuild` (`app/package.json`):
 | | |
 |---|---|
 | `fetch-data-from-r2.ts` | downloads the sync `app/latest-sync.txt` names into `app/data/sync/` |
+| `check-specialist-group-seeds.ts` | stops the build if the sync applied other Specialist Group rules than the repo's |
 | `fetch-duckdb-ext.ts` | vendors DuckDB's `httpfs` extension for Vercel's runtime |
 | `build-species-lists.ts`, `build-search-shards.ts`, `build-people-shards.ts`, `build-tree-children.ts` | pre-built species lists, search dropdown, its People suggestions and taxonomy tree in `app/public/prebuilt/<sync>/` |
 | `check-species-lists.ts`, `check-search-shards.ts`, `check-tree-children.ts` | by hand: prove each pre-built file answers like the live route it replaces |
 
 ## narratives/
 
-`build-narratives.ts` reads every assessment's narrative text from the Red List database into four search parquets in `app/data/narratives/`; `upload-narratives-to-r2.ts` publishes them under `narratives/<release>/`. Run once per Red List release.
+`build-narratives.ts` reads every assessment's narrative text from the Red List database into four search parquets in `app/data/narratives/<release>/`; `upload-narratives-to-r2.ts` publishes them under `narratives/<release>/`. Run once per Red List release.
 
 ## maps/
 
