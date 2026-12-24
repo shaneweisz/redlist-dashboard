@@ -135,8 +135,8 @@ function Section({ source, date, head, summary, open, onToggle, children }: {
         </div>
         <div className="min-w-0 text-zinc-900 dark:text-zinc-100">{head}</div>
         {canOpen && summary
-          ? <button type="button" aria-expanded={open} onClick={onToggle} className={`text-xs ${MUTED} text-right hover:text-zinc-800 dark:hover:text-zinc-200`}>
-              {summary.split(SUMMARY_SEP).map((part, i) => <React.Fragment key={i}>{i > 0 ? SUMMARY_SEP : ""}<span className="whitespace-nowrap">{part}</span></React.Fragment>)}
+          ? <button type="button" aria-expanded={open} onClick={onToggle} className={`text-xs ${MUTED} text-right max-sm:col-start-2 max-sm:text-left hover:text-zinc-800 dark:hover:text-zinc-200`}>
+              {summary.split(SUMMARY_SEP).map((part, i) => <React.Fragment key={i}>{i > 0 ? SUMMARY_SEP : ""}<span className="sm:whitespace-nowrap">{part}</span></React.Fragment>)}
             </button>
           : <span />}
       </div>
@@ -382,14 +382,14 @@ function ColSection({ s, records, related, elsewhere, sources, h, loading, open,
 function Elsewhere({ owners, h }: { owners: CountedElsewhere[]; h: Hover }) {
   return (
     <table className="w-full table-fixed text-sm">
-      <colgroup><col className="w-[55%]" /><col /><col className="w-24" /></colgroup>
-      {/* The columns are the records table's above; named here for a screen reader only. */}
-      <thead className="sr-only"><tr><th>Species</th><th>Assessed</th><th>Records</th></tr></thead>
+      <colgroup><col className="w-[55%]" /><col className="hidden sm:table-column" /><col className="w-24" /></colgroup>
+      {/* The columns are the records table's above; named here for a screen reader only. On a phone the year sits under the name. */}
+      <thead className="sr-only"><tr><th>Species</th><th className="hidden sm:table-cell">Assessed</th><th>Records</th></tr></thead>
       <tbody>
         {owners.map((o, i) => (
           <tr key={`${o.name}-${i}`}>
-            <td className="py-1 pr-4 align-top"><span {...hoverProps(h, o.name)}><SpeciesNameLink name={o.name} className={LINK} /></span></td>
-            <td className={`py-1 pr-4 align-top whitespace-nowrap ${MUTED}`}>{o.year != null ? `assessed ${o.year}` : ""}</td>
+            <td className="py-1 pr-4 align-top"><span {...hoverProps(h, o.name)}><SpeciesNameLink name={o.name} className={LINK} /></span>{o.year != null ? <span className={`block sm:hidden text-xs ${MUTED}`}>assessed {o.year}</span> : null}</td>
+            <td className={`hidden sm:table-cell py-1 pr-4 align-top whitespace-nowrap ${MUTED}`}>{o.year != null ? `assessed ${o.year}` : ""}</td>
             <td className="py-1 text-right align-top tabular-nums whitespace-nowrap">{o.records.toLocaleString()}</td>
           </tr>
         ))}
