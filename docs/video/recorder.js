@@ -25,9 +25,9 @@ const OVERLAY = () => {
       <svg id="__cur" viewBox="0 0 24 24"><path d="M3 2l7.5 18 2.4-7.1L20 10.5z" fill="#fff" stroke="#000" stroke-width="1.6" stroke-linejoin="round"/></svg>`;
     document.documentElement.appendChild(root);
     const cur = root.querySelector('#__cur');
-    const pos = JSON.parse(sessionStorage.__cur || '[720,400]');
+    let pos = [720, 400]; try { pos = JSON.parse(sessionStorage.__cur || '[720,400]'); } catch (e) {}
     cur.style.left = pos[0] + 'px'; cur.style.top = pos[1] + 'px';
-    window.addEventListener('mousemove', e => { cur.style.left = e.clientX + 'px'; cur.style.top = e.clientY + 'px'; sessionStorage.__cur = JSON.stringify([e.clientX, e.clientY]); }, true);
+    window.addEventListener('mousemove', e => { cur.style.left = e.clientX + 'px'; cur.style.top = e.clientY + 'px'; try { sessionStorage.__cur = JSON.stringify([e.clientX, e.clientY]); } catch (x) {} }, true);
     window.addEventListener('mousedown', e => { const r = document.createElement('div'); r.className = '__rip'; r.style.left = e.clientX + 'px'; r.style.top = e.clientY + 'px'; root.appendChild(r); setTimeout(() => r.remove(), 600); }, true);
     window.__cap = (t, ch) => { const b = root.querySelector('#__band'), w = root.querySelector('#__wrap'); if (!t) { b.classList.remove('on'); return; } w.style.opacity = 0; setTimeout(() => { root.querySelector('#__cap').textContent = t; root.querySelector('#__chap').textContent = ch || ''; w.style.opacity = 1; b.classList.add('on'); }, 200); };
     window.__ring = r => { const g = root.querySelector('#__ring'); if (!r) { g.classList.remove('on'); return; } Object.assign(g.style, { left: r.x - 5 + 'px', top: r.y - 5 + 'px', width: r.width + 10 + 'px', height: r.height + 10 + 'px' }); g.classList.add('on'); };
@@ -50,7 +50,6 @@ exports.start = async (outDir, { overlay = true } = {}) => {
   outDir = path.resolve(outDir); fs.rmSync(outDir, { recursive: true, force: true }); fs.mkdirSync(outDir, { recursive: true });
   const b = await chromium.launch();
   const ctx = await b.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: DSF, colorScheme: 'dark' });
-  await ctx.route('https://cdn.jsdelivr.net/npm/world-atlas@2/*', r => r.fulfill({ body: fs.readFileSync(path.join(__dirname, 'package', r.request().url().split('/').pop())), contentType: 'application/json', headers: { 'access-control-allow-origin': '*' } }));
   if (overlay) await ctx.addInitScript(OVERLAY);
   const p = await ctx.newPage();
   const cdp = await ctx.newCDPSession(p);
@@ -72,7 +71,7 @@ exports.start = async (outDir, { overlay = true } = {}) => {
     // start a narration line: caption + mark; returns a promise that resolves when the line (plus a breath) is over
     chapter: '',
     // show a caption for long enough to read; returns a function that waits out the remainder
-    say(text, extra = 0) { const words = text.split(/\s+/).length; const dur = Math.max(3.4, words / 2.6 + 1.4) + extra; A.marks.push({ t: now(), text, chapter: A.chapter, dur }); p.evaluate(([t, c]) => window.__cap && window.__cap(t, c), [text, A.chapter]).catch(() => {}); const end = Date.now() + dur * 1000; return () => p.waitForTimeout(Math.max(0, end - Date.now())); },
+    say(text, extra = 0) { const words = text.split(/\s+/).length; const dur = Math.max(2.8, words / 2.9 + 1.0) + extra; A.marks.push({ t: now(), text, chapter: A.chapter, dur }); p.evaluate(([t, c]) => window.__cap && window.__cap(t, c), [text, A.chapter]).catch(() => {}); const end = Date.now() + dur * 1000; return () => p.waitForTimeout(Math.max(0, end - Date.now())); },
     cap: t => p.evaluate(t => window.__cap(t), t || ''),
     cut: async fn => { A.cutStart(); try { await fn(); } finally { A.cutEnd(); } },
     async ring(loc) { if (!loc) return p.evaluate(() => window.__ring(null)); const r = loc.boundingBox ? await loc.boundingBox() : loc; await p.evaluate(r => window.__ring(r), r); },
