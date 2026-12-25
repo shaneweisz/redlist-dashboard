@@ -161,3 +161,25 @@ export function normalizeCategory(code: string): string {
   if (code === "R") return "VU";
   return code;
 }
+
+/** The names of codes the Red List no longer uses, and of its non-listings, for showing an old assessment as it was. */
+const LEGACY_CATEGORY_NAMES: Record<string, string> = {
+  Ex: "Extinct",
+  E: "Endangered",
+  V: "Vulnerable",
+  R: "Rare",
+  I: "Indeterminate",
+  K: "Insufficiently Known",
+  nt: "Not Threatened",
+  NR: "Not Recognized",
+  "Ex?": "Possibly Extinct",
+  "Ex/E": "Extinct/Endangered",
+  "LR/cd": "Lower Risk/conservation dependent",
+  "LR/nt": "Lower Risk/near threatened",
+  "LR/lc": "Lower Risk/least concern",
+};
+
+/** A category's name as it was given: an old code's own name, not its modern equivalent's. */
+export function categoryName(code: string): string {
+  return LEGACY_CATEGORY_NAMES[code] ?? CATEGORY_NAMES[code] ?? code;
+}

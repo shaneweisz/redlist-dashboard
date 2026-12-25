@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect } from "react";
 import { LuChevronDown, LuChevronUp, LuMaximize2, LuMinimize2 } from "react-icons/lu";
-import { CATEGORY_COLORS, categoryInk } from "@/config/taxa";
+import { CategoryBadge } from "@/components/redlist/CategoryBadge";
 import { speciesStep, tabForStep } from "@/lib/dashboard/species-step";
 import { speciesRowFacts } from "@/lib/dashboard/values";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
@@ -77,12 +77,7 @@ export function OneSpeciesHeader() {
         {s?.common_name && <span className="min-w-0 shrink-[100] truncate text-xs leading-tight text-zinc-500 dark:text-zinc-400">{s.common_name}</span>}
       </div>
       {s && s.category !== "NE" && (
-        <span className="shrink-0 px-2 py-0.5 text-xs font-medium rounded"
-          style={s.category === "EX" || s.category === "EW"
-            ? { backgroundColor: CATEGORY_COLORS[s.category], color: "#fff" }
-            : { backgroundColor: CATEGORY_COLORS[s.category] + "20", color: categoryInk(s.category) }}>
-          {s.category}
-        </span>
+        <CategoryBadge code={s.category} />
       )}
       <div className="ml-auto flex items-center gap-1.5 shrink-0">
         {index >= 0 && <span className="hidden @[36rem]:inline mr-1 whitespace-nowrap text-xs tabular-nums text-zinc-500 dark:text-zinc-400">{(index + 1).toLocaleString()} of {total.toLocaleString()}</span>}

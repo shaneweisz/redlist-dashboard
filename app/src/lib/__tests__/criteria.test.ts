@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { CRITERIA_CATEGORIES, findCriteriaNode, parseCriteriaCodes, explainCriteria, type CriteriaNode } from "@/lib/criteria";
+import { describeCriteria, CRITERIA_CATEGORIES, findCriteriaNode, parseCriteriaCodes, explainCriteria, type CriteriaNode } from "@/lib/criteria";
 
 describe("parseCriteriaCodes", () => {
   it("gives every code a criteria string satisfies, at every level", () => {
@@ -73,5 +73,20 @@ describe("explainCriteria", () => {
   it("is empty for no criteria or none it recognises", () => {
     expect(explainCriteria("")).toBe("");
     expect(explainCriteria("xyz")).toBe("");
+  });
+});
+
+describe("describeCriteria", () => {
+  it("says each criterion met, with what a reduction was measured from", () => {
+    expect(describeCriteria("A2c", "2025-05-06")).toEqual([
+      "A2: Past population reduction whose causes may be ongoing, not understood or not reversible (from decline in range or habitat quality)",
+    ]);
+    expect(describeCriteria("B1ab(iii)+2ab(iii); D", "2015-01-01")).toEqual([
+      "B1: Small extent of occurrence", "B2: Small area of occupancy", "D: Very small population",
+    ]);
+  });
+  it("leaves criteria from before 2001 alone: the codes meant other things", () => {
+    expect(describeCriteria("A1ce+2ce", "2000-06-01")).toEqual([]);
+    expect(describeCriteria("A2c", null)).toEqual([]);
   });
 });

@@ -3,6 +3,9 @@
 import type { ReactNode } from "react";
 import type { RedListAssessment } from "@/lib/redlist/assessment";
 import type { AssessmentSection } from "@/components/redlist/AssessmentSections";
+import {
+  CHANGE_PERIODS, HABITAT_FIELDS, POPULATION_FIELDS, RANGE_FIELDS, formatValue, populationChange, trendName,
+} from "@/lib/redlist/assessment-fields";
 import { THREAT_SUB_LEVEL, THREAT_TOP_LEVEL, compareThreatCodes } from "@/lib/mapping/nearby-species";
 
 type Assessment = Partial<RedListAssessment>;
@@ -10,23 +13,23 @@ type Assessment = Partial<RedListAssessment>;
 /*
  * The structured half of an assessment: the cards and tables the Red List
  * website shows beside each narrative (habitats, countries, uses, parameters).
- * One component per tab, each returning null when the assessment has nothing
- * for it, so a tab with neither facts nor text can say it records nothing.
+ * One component per section, each returning null when the assessment has nothing
+ * for it, so a section with neither facts nor text can be left out.
  */
 
-/** Whether a tab has anything structured to show. */
+/** Whether a section has anything structured to show. */
 export function hasFacts(a: Assessment, section: AssessmentSection): boolean {
   const si = a.supplementary_info ?? {};
-  const any = (keys: string[]) => keys.some((k) => si[k] != null);
+  const any = (keys: readonly string[]) => keys.some((k) => si[k] != null);
   switch (section) {
     case "taxonomy":
       return !!a.taxonomy;
     case "range":
-      return !!a.locations?.length || !!a.realms?.length || any(RANGE_KEYS.map(([k]) => k));
+      return !!a.locations?.length || !!a.realms?.length || any(RANGE_FIELDS.map(([k]) => k));
     case "population":
-      return any(POPULATION_KEYS.map(([k]) => k)) || !!a.population_trend || CHANGE_PERIODS.some((p) => si[`${p}_percent_change`] != null);
+      return any(POPULATION_FIELDS.map(([k]) => k)) || !!a.population_trend || CHANGE_PERIODS.some((p) => si[`${p}_percent_change`] != null);
     case "habitat":
-      return !!a.habitats?.length || !!a.systems?.length || any(HABITAT_KEYS.map(([k]) => k));
+      return !!a.habitats?.length || !!a.systems?.length || any(HABITAT_FIELDS.map(([k]) => k));
     case "threats":
       return !!a.threat_classification?.length;
     case "use_trade":
@@ -67,8 +70,8 @@ function factsFor(assessment: Assessment, section: AssessmentSection) {
 // ── Pieces ──────────────────────────────────────────────────────────────────
 
 const FACTS = "text-xs leading-snug text-zinc-600 dark:text-zinc-400";
-const HEAD = "mb-1 text-[11px] font-medium uppercase tracking-wide text-zinc-400";
-const TH = "py-0.5 pr-3 text-left align-bottom font-normal text-zinc-400 dark:text-zinc-500";
+const HEAD = "mb-1 text-xs font-medium text-zinc-500 dark:text-zinc-400";
+const TH = "py-0.5 pr-3 text-left align-bottom font-normal text-zinc-500 dark:text-zinc-400";
 const TD = "py-0.5 pr-3 align-top";
 
 export function Block({ title, children }: { title?: string; children: ReactNode }) {
@@ -88,7 +91,7 @@ export function Pairs({ rows, narrow }: { rows: [string, ReactNode][]; narrow?: 
     <dl className={`grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 ${narrow ? "" : "sm:grid-cols-[auto_1fr_auto_1fr]"}`}>
       {shown.map(([k, v]) => (
         <div key={k} className="contents">
-          <dt className="text-zinc-400">{k}</dt>
+          <dt className="text-zinc-500 dark:text-zinc-400">{k}</dt>
           <dd className="text-zinc-700 dark:text-zinc-300">{v}</dd>
         </div>
       ))}
@@ -96,19 +99,10 @@ export function Pairs({ rows, narrow }: { rows: [string, ReactNode][]; narrow?: 
   );
 }
 
-/** "179136" → "179,136"; ranges and words are left as written. */
-function num(v: unknown, unit?: string): string | null {
-  if (v == null || v === "") return null;
-  const s = String(v);
-  const n = Number(s);
-  const shown = Number.isFinite(n) && /^-?\d+(\.\d+)?$/.test(s.trim()) ? n.toLocaleString("en") : s;
-  return unit ? `${shown} ${unit}` : shown;
-}
-
 function range(lo: unknown, hi: unknown, unit: string): string | null {
   if (lo == null && hi == null) return null;
-  if (lo != null && hi != null) return `${num(lo)}–${num(hi)} ${unit}`;
-  return lo != null ? `from ${num(lo, unit)}` : `up to ${num(hi, unit)}`;
+  if (lo != null && hi != null) return `${formatValue(lo)}–${formatValue(hi)} ${unit}`;
+  return lo != null ? `from ${formatValue(lo, unit)}` : `up to ${formatValue(hi, unit)}`;
 }
 
 const tick = (v: boolean | null) => (v ? "✓" : <span className="text-zinc-300 dark:text-zinc-600">—</span>);
@@ -192,20 +186,6 @@ function TaxonomyFacts({ a }: { a: Assessment }) {
 
 // ── Geographic range ────────────────────────────────────────────────────────
 
-const RANGE_KEYS: [string, string, string?][] = [
-  ["estimated_extent_of_occurence", "Extent of occurrence (EOO)", "km²"],
-  ["estimated_area_of_occupancy", "Area of occupancy (AOO)", "km²"],
-  ["number_of_locations", "Number of locations"],
-  ["continuing_decline_in_area", "Continuing decline in area"],
-  ["continuing_decline_in_extent_of_occurence", "Continuing decline in EOO"],
-  ["continuing_decline_in_area_of_occupancy", "Continuing decline in AOO"],
-  ["continuing_decline_in_number_of_locations", "Continuing decline in locations"],
-  ["extreme_fluctuations_in_extent_of_occurence", "Extreme fluctuations in EOO"],
-  ["extreme_fluctuations_in_area_of_occupancy", "Extreme fluctuations in AOO"],
-  ["extreme_fluctuations_in_number_of_locations", "Extreme fluctuations in locations"],
-  ["area_restricted_is_restricted", "Restricted area"],
-];
-
 function RangeFacts({ a }: { a: Assessment }) {
   const si = a.supplementary_info ?? {};
   // As the website groups them: "Native: Extant", "Native: Extinct Post-1500", "Reintroduced: Extant".
@@ -221,10 +201,10 @@ function RangeFacts({ a }: { a: Assessment }) {
       <Block>
         <Pairs
           rows={[
-            ...RANGE_KEYS.map(([k, label, unit]) => [label, num(si[k], unit)] as [string, ReactNode]),
+            ...RANGE_FIELDS.map(([k, label, unit]) => [label, formatValue(si[k], unit)] as [string, ReactNode]),
             ["Elevation", range(si.lower_elevation_limit, si.upper_elevation_limit, "m")],
             ["Depth", range(si.upper_depth_limit, si.lower_depth_limit, "m")],
-            ["Biogeographic realms", a.realms?.length ? a.realms.join(", ") : null],
+            ["Biogeographic realms", a.realms?.length ? [...new Set(a.realms)].join(", ") : null],
           ]}
         />
       </Block>
@@ -239,22 +219,9 @@ function RangeFacts({ a }: { a: Assessment }) {
 
 // ── Population ──────────────────────────────────────────────────────────────
 
-const POPULATION_KEYS: [string, string][] = [
-  ["population_size", "Mature individuals"],
-  ["population_continuing_decline", "Continuing decline of mature individuals"],
-  ["population_severely_fragmented", "Severely fragmented"],
-  ["extreme_fluctuations", "Extreme fluctuations"],
-  ["no_of_subpopulations", "Subpopulations"],
-  ["no_of_individuals_in_largest_subpopulation", "Individuals in largest subpopulation"],
-  ["all_individuals_in_one_subpopulation", "All in one subpopulation"],
-  ["continuing_decline_in_subpopulations", "Continuing decline in subpopulations"],
-  ["extreme_fluctuations_in_subpopulations", "Extreme fluctuations in subpopulations"],
-];
-const CHANGE_PERIODS = ["past", "ongoing", "future"] as const;
-
 function PopulationFacts({ a }: { a: Assessment }) {
   const si = a.supplementary_info ?? {};
-  const trend = typeof a.population_trend === "string" ? a.population_trend : a.population_trend?.description;
+  const trend = trendName(a.population_trend);
   const changes = CHANGE_PERIODS.filter((p) => si[`${p}_percent_change`] != null);
   return (
     <div className="space-y-3">
@@ -266,14 +233,14 @@ function PopulationFacts({ a }: { a: Assessment }) {
               trend ? (
                 <span
                   className={
-                    /decreasing/i.test(trend) ? "text-red-500" : /increasing/i.test(trend) ? "text-green-600" : undefined
+                    /decreasing/i.test(trend) ? "text-red-600 dark:text-red-400" : /increasing/i.test(trend) ? "text-green-700 dark:text-green-400" : undefined
                   }
                 >
                   {trend}
                 </span>
               ) : null,
             ],
-            ...POPULATION_KEYS.map(([k, label]) => [label, num(si[k])] as [string, ReactNode]),
+            ...POPULATION_FIELDS.map(([k, label]) => [label, formatValue(si[k])] as [string, ReactNode]),
           ]}
         />
       </Block>
@@ -293,7 +260,7 @@ function PopulationFacts({ a }: { a: Assessment }) {
                 <tr key={p} className="border-t border-zinc-50 dark:border-zinc-800/60">
                   <td className={`${TD} capitalize`}>{p}</td>
                   <td className={`${TD} whitespace-nowrap`}>
-                    {si[`${p}_reduction_or_increase`] ?? "Change"} of {si[`${p}_percent_change`]}%
+                    {populationChange(si, p)}
                   </td>
                   <td className={TD}>{si[`${p}_population_reduction_basis`] ?? "—"}</td>
                   <td className={TD}>{si[`${p}_causes_of_reduction`] ?? "—"}</td>
@@ -308,12 +275,6 @@ function PopulationFacts({ a }: { a: Assessment }) {
 }
 
 // ── Habitat & ecology ───────────────────────────────────────────────────────
-
-const HABITAT_KEYS: [string, string, string?][] = [
-  ["generational_length", "Generation length", "years"],
-  ["movement_patterns", "Movement patterns"],
-  ["congregatory", "Congregatory"],
-];
 
 function HabitatFacts({ a }: { a: Assessment }) {
   const si = a.supplementary_info ?? {};
@@ -332,9 +293,9 @@ function HabitatFacts({ a }: { a: Assessment }) {
               }`}
             >
               <div className="text-zinc-700 dark:text-zinc-200">
-                <span className="tabular-nums text-zinc-400">{h.code.replace(/_/g, ".")}.</span> {h.name}
+                <span className="tabular-nums text-zinc-500 dark:text-zinc-400">{h.code.replace(/_/g, ".")}.</span> {h.name}
               </div>
-              <div className="text-[11px] text-zinc-400">
+              <div className="text-[11px] text-zinc-500 dark:text-zinc-400">
                 {[h.suitability, h.season, h.major_importance ? "Major importance" : null].filter(Boolean).join(" · ")}
               </div>
             </div>
@@ -345,7 +306,7 @@ function HabitatFacts({ a }: { a: Assessment }) {
         <Pairs
           rows={[
             ["Systems", systems.length ? systems.join(", ") : null],
-            ...HABITAT_KEYS.map(([k, label, unit]) => [label, num(si[k], unit)] as [string, ReactNode]),
+            ...HABITAT_FIELDS.map(([k, label, unit]) => [label, formatValue(si[k], unit)] as [string, ReactNode]),
           ]}
         />
       </Block>
@@ -399,19 +360,19 @@ function ThreatCards({ a }: { a: Assessment }) {
                 : "border-zinc-100 dark:border-zinc-800"
             }`}
           >
-            {path.length > 0 && <div className="text-[11px] text-zinc-400">{path.join(" › ")}</div>}
+            {path.length > 0 && <div className="text-[11px] text-zinc-500 dark:text-zinc-400">{path.join(" › ")}</div>}
             <div className="text-zinc-700 dark:text-zinc-200">
-              <span className="tabular-nums text-zinc-400">{parts.join(".")}.</span>{" "}
+              <span className="tabular-nums text-zinc-500 dark:text-zinc-400">{parts.join(".")}.</span>{" "}
               {parts.length === 1 ? THREAT_TOP_LEVEL[top] ?? t.name : t.name}
             </div>
             {t.named && <div className="italic text-zinc-500 dark:text-zinc-400">{t.named}</div>}
-            <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-zinc-400">
+            <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">
               {t.score && <span className={`rounded px-1 ${band ? IMPACT_CHIP[band] : IMPACT_CHIP.low}`}>{t.score}</span>}
               {scoring.length > 0 && <span>{scoring.join(" · ")}</span>}
             </div>
             {!!t.stresses?.length && (
               <div className="mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">
-                <span className="text-zinc-400">Stresses:</span> {t.stresses.join(", ")}
+                <span className="text-zinc-500 dark:text-zinc-400">Stresses:</span> {t.stresses.join(", ")}
               </div>
             )}
           </div>
@@ -458,7 +419,7 @@ function CodedList({ items }: { items: { code: string; name: string }[] }) {
     <ul className="space-y-0.5">
       {items.map((c, i) => (
         <li key={`${c.code}-${i}`}>
-          <span className="tabular-nums text-zinc-400">{c.code.replace(/_/g, ".")}.</span> {c.name}
+          <span className="tabular-nums text-zinc-500 dark:text-zinc-400">{c.code.replace(/_/g, ".")}.</span> {c.name}
         </li>
       ))}
     </ul>
