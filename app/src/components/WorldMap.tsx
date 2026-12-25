@@ -15,6 +15,7 @@ import { FAO_AREA_CODES, faoAreaLabel, faoPlaceCode, isFaoCode, placeKindOf, typ
 import CountryStatsList from "./CountryStatsList";
 import type { MapViewMode, MapSortKey } from "@/hooks/useFilterParams";
 import { DEFAULT_GBIF_RECORD_MODE, GBIF_RECORDS_PARAM, type GbifRecordMode } from "@/lib/gbif-records";
+import { LuList, LuMap } from "react-icons/lu";
 import { CHART_SEARCH_CLASS, CHART_SEARCH_INPUT_CLASS, CHART_SEGMENTED_CLASS, CHART_SELECT_CLASS, chartControlClass, chartSegmentClass, CHART_MENU_PANEL_CLASS } from "@/components/redlist/chart-controls";
 
 // Using the recommended TopoJSON from react-simple-maps
@@ -1056,14 +1057,14 @@ function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomput
           overlaying whichever of the two is currently showing (see the shared
           relative wrapper above), mirroring the zoom controls' bottom-right spot. */}
       {!compact && !hideStats && <div className={`absolute bottom-2 left-2 z-10 shadow-sm ${CHART_SEGMENTED_CLASS}`}>
-        {(["map", "list"] as const).map((mode) => (
+        {([["map", LuMap], ["list", LuList]] as const).map(([mode, Icon]) => (
           <button
             key={mode}
             onClick={() => setViewMode(mode)}
             aria-pressed={viewMode === mode}
-            className={`capitalize ${chartSegmentClass(viewMode === mode)}`}
+            className={`inline-flex items-center gap-1 capitalize ${chartSegmentClass(viewMode === mode)}`}
           >
-            {mode}
+            <Icon aria-hidden className="size-3 shrink-0" />{mode}
           </button>
         ))}
       </div>}

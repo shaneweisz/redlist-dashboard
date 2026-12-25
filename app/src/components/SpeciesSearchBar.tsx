@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { dashboardHref, parseParams, type ViewMode } from "../hooks/useFilterParams";
 import { taxaSelectionForNode, taxaSelectionForToken } from "../lib/filter-params";
-import { CATEGORY_COLORS } from "../config/taxa";
+import { CATEGORY_COLORS, textOnCategory } from "../config/taxa";
 import { findNode, getViewRootForNode } from "../lib/taxonomy-utils";
 import { searchFast, searchRoute, type SearchResponse } from "../lib/search-shards/client";
 import { arrangeItems, highlightedIndex, itemKey, startsAName, type Item, type PeopleAt } from "../lib/search-dropdown";
@@ -583,7 +583,7 @@ export function SpeciesSearchBar() {
               className="shrink-0 text-xs font-medium px-1.5 py-0.5 rounded"
               style={{
                 backgroundColor: CATEGORY_COLORS[result.category] ?? "#6b7280",
-                color: ["VU", "NT", "LC", "NE"].includes(result.category) ? "#18181b" : "#ffffff",
+                color: textOnCategory(result.category),
               }}
             >
               {result.category}

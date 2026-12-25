@@ -16,7 +16,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CATEGORY_COLORS, normalizeCategory } from "@/config/taxa";
+import { CATEGORY_COLORS, normalizeCategory, textOnCategory } from "@/config/taxa";
 import { findNode } from "@/lib/taxonomy-utils";
 import { TAXON_GROUP_NAMES } from "@/config/taxonomy-groups";
 import { AssessmentSections } from "@/components/redlist/AssessmentSections";
@@ -874,8 +874,8 @@ export default function NearbySpeciesPanel({
 
                             <span>
                               <span
-                                className="rounded px-1 text-center text-[9px] font-medium tabular-nums text-white"
-                                style={{ backgroundColor: CATEGORY_COLORS[normalizeCategory(s.category)] ?? "#6b7280" }}
+                                className="rounded px-1 text-center text-[9px] font-medium tabular-nums"
+                                style={{ backgroundColor: CATEGORY_COLORS[normalizeCategory(s.category)] ?? "#6b7280", color: textOnCategory(normalizeCategory(s.category)) }}
                                 title={s.criteria ? `Assessed ${s.category} under ${s.criteria}` : `Assessed ${s.category}`}
                               >
                                 {s.category}

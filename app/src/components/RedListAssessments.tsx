@@ -8,7 +8,7 @@ import {
   type RedListAssessment,
 } from "@/lib/redlist/assessment";
 import { useState, useEffect, useCallback, useMemo } from "react";
-import { CATEGORY_COLORS, CATEGORY_NAMES, normalizeCategory } from "@/config/taxa";
+import { CATEGORY_COLORS, CATEGORY_NAMES, categoryInk, normalizeCategory } from "@/config/taxa";
 import { stripHtml } from "@/lib/html-text";
 import { AssessmentSections, type AssessmentSection } from "@/components/redlist/AssessmentSections";
 import { Block, Pairs } from "@/components/redlist/AssessmentFacts";
@@ -69,7 +69,7 @@ function CategoryBadge({ code, small }: { code: string; small?: boolean }) {
   return (
     <span
       className={`inline-flex items-center gap-1 font-semibold rounded ${small ? "text-xs px-1.5 py-0.5" : "text-sm px-2 py-1"}`}
-      style={{ backgroundColor: color + "20", color }}
+      style={{ backgroundColor: color + "20", color: categoryInk(normalized) }}
       title={isLegacy ? `${code} (legacy) -> ${name}` : name}
     >
       {code}
@@ -364,7 +364,6 @@ export default function RedListAssessments({
       <div className="flex items-center gap-1 overflow-x-auto pb-1">
         {allAssessments.map((a, i) => {
           const normalized = normalizeCategory(a.category);
-          const color = CATEGORY_COLORS[normalized] || "#6b7280";
           const isSelected = i === selectedIndex;
           const isCompareTarget = compareMode && i === selectedIndex - 1;
 
@@ -383,7 +382,7 @@ export default function RedListAssessments({
             >
               <span
                 className="font-semibold"
-                style={{ color }}
+                style={{ color: categoryInk(normalized) }}
               >
                 {a.category}
               </span>
