@@ -3,7 +3,6 @@
 import { useRef, useState } from "react";
 import { LuMapPin } from "react-icons/lu";
 import { PlaceSearchSections } from "@/components/mapping/PlaceSearchSections";
-import { chartControlClass } from "@/components/redlist/chart-controls";
 import { useSearchResults } from "@/hooks/mapping/useSearchResults";
 import { searchPlaces, type Place } from "@/lib/mapping/geocode";
 import { parseCoordinatePair } from "@/lib/mapping/georeferences";
@@ -22,7 +21,6 @@ const TYPING_PAUSE_MS = 400;
 export function PlaceFinder({
   busy = false,
   large = false,
-  current,
   bias,
   onSearch,
   onCoordinates,
@@ -32,8 +30,6 @@ export function PlaceFinder({
 }: {
   /** The Place view's way in: as tall as the page's search. */
   large?: boolean;
-  /** The place in force, shown in the box until another is typed: a pick replaces it. */
-  current?: string;
   /** A pick is on its way: the results wait. */
   busy?: boolean;
   /** Where a map is looking, to rank places near it first. */
@@ -101,10 +97,11 @@ export function PlaceFinder({
           }}
           // Down goes into the results; Enter takes the first of them (or asks again).
           onKeyDown={(e) => { if (e.key === "ArrowDown" && rows()[0]) { e.preventDefault(); rows()[0].focus(); } }}
-          placeholder={current ?? "Search protected areas or places"}
-          title={current ? "Type to search for another place" : "A town, park or address, or a pair of coordinates (52.205, 0.119)"}
+          // 16px on a phone: iOS zooms the page on a smaller field.
+          placeholder="Search protected areas or places"
+          title="A town, park or address, or a pair of coordinates (52.205, 0.119)"
           aria-label="Search for a place or protected area. Results appear as you type; the arrow keys move through them."
-          className={`w-full ${large ? "h-10 pl-10 pr-3 text-base placeholder-shown:text-ellipsis max-sm:placeholder:text-sm" : "py-1.5 pl-8 pr-2.5 text-sm"} rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 ${current ? "placeholder-zinc-800 dark:placeholder-zinc-100 focus:placeholder-zinc-400" : "placeholder-zinc-400"} focus:outline-none focus:ring-2 focus:ring-zinc-400 dark:focus:ring-zinc-500`}
+          className={`w-full ${large ? "h-10 pl-10 pr-3 text-base placeholder-shown:text-ellipsis max-sm:placeholder:text-sm" : "py-1.5 pl-8 pr-2.5 text-sm max-sm:text-base max-sm:placeholder:text-sm"} rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-zinc-400 dark:focus:ring-zinc-500`}
         />
       </form>
       {query.length > 0 && query.length < AREA_SEARCH_MIN && (
@@ -126,13 +123,16 @@ export function PlaceFinder({
   );
 }
 
-/** The distances a circle is offered at, the one in use pressed. */
-export function RadiusChips({ value, onChange }: { value: number; onChange: (km: NearbyRadiusKm) => void }) {
+/** The distances a circle is offered at: one of six, so a switch, in the look of the page's others (GroupBy). */
+export function RadiusSwitch({ value, onChange }: { value: number; onChange: (km: NearbyRadiusKm) => void }) {
   return (
-    <div role="group" aria-label="Distance from the point" className="flex flex-wrap items-center gap-1">
+    <div role="group" aria-label="Distance from the point" data-radius-switch
+      className="flex gap-0.5 rounded-lg border border-zinc-200 bg-zinc-100/70 p-0.5 text-xs dark:border-zinc-700 dark:bg-zinc-800/60">
       {PLACE_RADII_KM.map((km) => (
         <button key={km} type="button" aria-pressed={km === value} onClick={() => { if (km !== value) onChange(km); }}
-          className={chartControlClass(km === value, "bg-sky-600 text-white border-sky-600")}>
+          className={`flex-1 whitespace-nowrap rounded-md py-1 tabular-nums max-sm:py-2 ${km === value
+            ? "bg-white font-semibold text-zinc-900 shadow-sm ring-1 ring-zinc-200 dark:bg-zinc-900 dark:text-zinc-100 dark:ring-zinc-700"
+            : "text-zinc-600 hover:bg-zinc-200/70 dark:text-zinc-300 dark:hover:bg-zinc-700"}`}>
           {km} km
         </button>
       ))}

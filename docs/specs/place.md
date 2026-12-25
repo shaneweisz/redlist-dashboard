@@ -252,25 +252,27 @@ Source checklist card.
   there are few records. Coordinates typed in the box set a 10 km circle there.
 - "Use my location": a 10 km circle at the reader's position. If the browser
   refuses or cannot say, the card shows why and no place is set.
-- "Pick on a map": opens the Place view (R11).
+- "Pick on a map": opens the map dialog, below.
 
 **With a place set:**
 
-- The search box, showing the place's name until another is typed. A result
-  picked there replaces the place, with no clearing first.
+- The search box, still saying it is a search. A result picked there replaces the
+  place, with no clearing first. *Why the place's name is not in the box:* it
+  read as the place's label, and that another could be typed was missed.
+- The place's name.
 - "Clear", which removes the place.
 - A small, still map of the circle or boundary, credited "© OpenStreetMap", once
-  the shape is known. Pressing it opens the Place view on the place. A site
-  across the date line has none.
-- For a circle, the radii of R1.
-- "Map": opens the Place view on the place. "Checklist": opens `/checklist` for
-  the place, under its name, once a protected area's boundary has loaded.
+  the shape is known, marked "Edit". Pressing it opens the map dialog on the
+  place. A site across the date line has none.
+- For a circle, the radii of R1, as a switch.
 - No counts: how many species are recorded there is the header's and the list's
   to say (R15, R7).
 
-"Pick on a map", "Map" and pressing the small map are under Species Assessed
-only: the Place view is a landing page, and those are always of assessed
-species.
+**The map dialog** is the Place view's map and panel (R11) over the dashboard,
+the whole screen on a phone. Its button reads "Apply": the pick becomes the
+place, and the view, the taxon and every other filter stay. Nothing changes until
+then; ×, Escape or a press outside leaves the place as it was. *Why not the Place
+view itself:* it is a landing page, so going there drops the filters set so far.
 
 **The card's ⓘ** says how records are counted (R17), then what the answer
 covers:
@@ -335,19 +337,19 @@ panel says to search, paste coordinates or click.
 - A click where the circle would be too small to see frames it.
 - A click that takes the place of a picked site leaves "Back to *name*", which
   picks it again. "Clear" unpicks. A newer pick drops one still loading.
-- The basemaps and overlays (protected areas, habitat, forest loss, ecoregions,
-  sampling effort) are the species map's. With an overlay on, a click also opens
-  its callout at the point.
+- The basemaps are the species map's. Of its overlays there is one, a switch on
+  the map: protected areas. *Why not the others:* they are for judging records;
+  here a place is only being picked, and areas are what can be.
 
 **Opening a pick** goes to All Species, Species Assessed, in the place (R15),
 with no other filter, in one history entry. The place is kept in the view's own
 address (`layout=place&place=`), so Back returns to the map with it picked and
-framed. The basemap and overlays start again.
+framed. The basemap and the switch start again.
 
-**Opened on a place** (from the card, the breadcrumb, the panel of R8, or a link
+**Opened on a place** (from the breadcrumb, the panel of R8, or a link
 with `layout=place&place=`), the map frames and draws it. GBIF is not asked for
 its species until they are opened. Opening the Place view from a taxon's page,
-with a place or without ("Pick on a map"), drops the taxon and every other
+with a place or without, drops the taxon and every other
 filter.
 
 ### R12. What keeps and what clears the place

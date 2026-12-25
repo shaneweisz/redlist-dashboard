@@ -2,8 +2,8 @@
 
 /**
  * The Place view's map (docs/specs/place.md, R11): where a place is picked for
- * the dashboard's Place filter, with the species map's overlays to look around
- * by first.
+ * the dashboard's Place filter. Also in a dialog over the dashboard, from the
+ * Place card (R10), where the pick is applied to the page underneath.
  *
  * The choice is made in a panel beside the map, not in a popup over it: the
  * search, and under it what is picked, with one button that hands the place
@@ -21,17 +21,14 @@ import { LuLocateFixed, LuMap } from "react-icons/lu";
 import type { MapRef, MapLayerMouseEvent } from "react-map-gl/maplibre";
 import { Layer, MapGL, MapLayerSlots, MapLibreMarker, ScaleControl, Source } from "./map-gl";
 import { MyLocationMarker, NearbyRingLayers, nearbyRingGrabLayerId } from "./NearbyLayers";
-import { BasemapPicker, LocateButton, LocateNotice } from "./MapCornerControls";
+import { BasemapPicker, LocateButton, LocateNotice, MAP_BUTTON_CLASS } from "./MapCornerControls";
 import { useLocate } from "@/hooks/mapping/useLocate";
 import { beginRadiusDrag } from "@/lib/mapping/radius-drag";
-import MapOverlayMenu from "@/components/mapping/overlays/MapOverlayMenu";
-import MapOverlayLegend from "@/components/mapping/overlays/MapOverlayLegend";
 import { slotId } from "@/components/mapping/overlays/layer-slots";
 import { useMapOverlays } from "@/hooks/mapping/useMapOverlays";
-import { useDismissOnOutsideClick } from "@/hooks/mapping/useDismissOnOutsideClick";
-import { PlaceFinder, RadiusChips } from "./PlaceFinder";
+import { PlaceFinder, RadiusSwitch } from "./PlaceFinder";
 import { PlaceExamples } from "./PlaceExamples";
-import { CHART_MENU_PANEL_CLASS, chartControlClass } from "@/components/redlist/chart-controls";
+import { chartControlClass } from "@/components/redlist/chart-controls";
 import { BASEMAP_STYLES, type BasemapKey } from "@/lib/mapping/basemaps";
 import { uncertaintyCircle } from "@/lib/mapping/georeferences";
 import { ELEVATION_ATTRIBUTION, elevationAt, formatElevation } from "@/lib/mapping/elevation";
@@ -47,7 +44,6 @@ import { boundsOf, circleBounds } from "@/lib/mapping/place-on-map";
 import { circlePlace, placeKm, PLACE_NAME_MAX, type PlaceFilter } from "@/lib/place";
 
 const MapOverlayLayers = dynamic(() => import("./overlays/MapOverlayLayers"), { ssr: false });
-const MapOverlayCallout = dynamic(() => import("./overlays/MapOverlayCallout"), { ssr: false });
 
 /** One map, so one set of layer ids. */
 const PANEL = "main";
@@ -78,11 +74,14 @@ const PANEL_HEADING = "text-[10px] font-medium uppercase tracking-wide text-zinc
 export default function PlaceMapView({
   place,
   onOpen,
+  inDialog = false,
 }: {
   /** The dashboard's place when the view opens on one (the card's Map link): framed and drawn. */
   place: PlaceFilter | null;
   /** A place was picked: the dashboard opens All Species narrowed to it. */
   onOpen: (place: PlaceFilter) => void;
+  /** Over the dashboard, from the Place card: always the map, and its button applies the pick. */
+  inDialog?: boolean;
 }) {
   const mapRef = useRef<MapRef | null>(null);
   // Satellite with place names: what is actually on the ground is the point
@@ -90,14 +89,8 @@ export default function PlaceMapView({
   const [basemap, setBasemap] = useState<BasemapKey>("hybrid");
   const [basemapOpen, setBasemapOpen] = useState(false);
 
-  /**
-   * The same overlays the species map has. Sampling effort opens on all taxa:
-   * with no species here there is no group to match.
-   */
-  const overlays = useMapOverlays({ defaultEffortGroup: "all", areaBoundaryOffset: PARK_BOUNDARY_OFFSET });
-  const [overlaysOpen, setOverlaysOpen] = useState(false);
-  const overlaysRef = useRef<HTMLDivElement>(null);
-  useDismissOnOutsideClick(overlaysRef, overlaysOpen, () => setOverlaysOpen(false));
+  /** Of the species map's overlays, only the protected areas: they are what can be picked here. */
+  const overlays = useMapOverlays({ defaultEffortGroup: null });
 
   /** The radius the ring is drawn at and a circle is opened with. */
   const [radiusKm, setRadiusKmRaw] = useState<NearbyRadiusKm>(
@@ -109,7 +102,7 @@ export default function PlaceMapView({
    * The view opens as a search, not a map: finding a place by name is the
    * common way in. The map is there once a place is picked or it is asked for.
    */
-  const [mapOpen, setMapOpen] = useState(() => !!place);
+  const [mapOpen, setMapOpen] = useState(() => inDialog || !!place);
   /** Touch screens are tapped, not clicked, and the help line should say so. */
   const [coarse] = useState(() => window.matchMedia("(pointer: coarse)").matches);
 
@@ -159,12 +152,11 @@ export default function PlaceMapView({
   }, []);
 
   /**
-   * Picks the circle around a point: its coordinates and elevation, what the
-   * overlays say about it, and the protected areas it is inside.
+   * Picks the circle around a point: its coordinates and elevation, and the
+   * protected areas it is inside.
    */
   const openAt = useCallback(
     (lng: number, lat: number, name: string | null = null) => {
-      const map = mapRef.current?.getMap();
       const query = ++elevationQueryId.current;
       // A point chosen is what the reader wants now: a protected area still loading is dropped.
       ++siteAsk.current;
@@ -174,7 +166,6 @@ export default function PlaceMapView({
       setPreviewArea(null);
       setMapOpen(true);
       setClicked({ lng, lat, name, elevation: null, elevationLoading: true });
-      if (map) overlays.queryAt(map, lng, lat, PANEL);
       elevationAt(lng, lat)
         .catch(() => null)
         .then((elevation) => {
@@ -182,7 +173,7 @@ export default function PlaceMapView({
           setClicked((prev) => (prev ? { ...prev, elevation, elevationLoading: false } : prev));
         });
     },
-    [overlays, picked]
+    [picked]
   );
 
   const clearPick = useCallback(() => {
@@ -193,8 +184,7 @@ export default function PlaceMapView({
     setPicked(null);
     setReplaced(null);
     setPreviewArea(null);
-    overlays.clearAnswers();
-  }, [overlays]);
+  }, []);
 
   // The protected areas at the clicked point, asked of WDPA whatever the
   // overlay shows: a search inside a park is offered to someone who never
@@ -280,13 +270,12 @@ export default function PlaceMapView({
       fit(bounds);
       ++elevationQueryId.current;
       setClicked(null);
-      overlays.clearAnswers();
       setSiteNote(null);
       setReplaced(null);
       setMapOpen(true);
       setPicked({ name: site.name, designation: site.designation ?? null, geometry: site.geometry, filter });
     },
-    [fit, overlays]
+    [fit]
   );
 
   const onMapClick = useCallback(
@@ -355,17 +344,17 @@ export default function PlaceMapView({
    */
   const openButton = (where: string) => picked ? (
     <button type="button" data-open-place="park" onClick={() => onOpen(picked.filter)} className={`${PRIMARY} ${where}`}>
-      Show species recorded here
+      {inDialog ? "Apply" : "Show species recorded here"}
     </button>
   ) : clicked ? (
     <button type="button" data-open-place="circle"
       onClick={() => onOpen({ place: circlePlace(clicked.lat, clicked.lng, radiusKm), name: circleName })} className={`${PRIMARY} ${where}`}>
-      Show species recorded within {radiusKm} km
+      {inDialog ? "Apply" : `Show species recorded within ${radiusKm} km`}
     </button>
   ) : null;
 
   const panel = (
-    <aside data-place-panel className="flex shrink-0 flex-col gap-3 overflow-y-auto rounded-lg border border-zinc-200 bg-white p-3 max-lg:max-h-[45%] lg:w-80 dark:border-zinc-700 dark:bg-zinc-900">
+    <aside data-place-panel className="flex shrink-0 flex-col gap-3 rounded-lg border border-zinc-200 bg-white p-3 lg:w-80 lg:overflow-y-auto dark:border-zinc-700 dark:bg-zinc-900">
       {finder}
       {siteNote && <p data-place-site-note className="text-xs text-zinc-600 dark:text-zinc-300">{siteNote}</p>}
 
@@ -407,7 +396,6 @@ export default function PlaceMapView({
                 ++siteAsk.current;
                 setSiteNote(null);
                 setClicked(null);
-                overlays.clearAnswers();
                 setPicked(replaced);
                 setReplaced(null);
                 const bounds = boundsOf(replaced.geometry);
@@ -418,8 +406,10 @@ export default function PlaceMapView({
             </button>
           )}
           {/* A new distance is framed: the circle stays whole and in view. */}
-          <RadiusChips value={radiusKm} onChange={(km) => { setRadiusKm(km); fit(circleBounds(clicked.lat, clicked.lng, km), 400); }} />
-          {!coarse && <p className="text-xs text-zinc-500 dark:text-zinc-400">Drag the circle&rsquo;s edge to resize it, or click the map to move it.</p>}
+          <RadiusSwitch value={radiusKm} onChange={(km) => { setRadiusKm(km); fit(circleBounds(clicked.lat, clicked.lng, km), 400); }} />
+          <p className="text-xs text-zinc-500 dark:text-zinc-400">
+            {coarse ? "Tap the map to move the circle." : <>Drag the circle&rsquo;s edge to resize it, or click the map to move it.</>}
+          </p>
           {openButton("max-lg:hidden")}
           {parksListed.length > 0 && (
             <div className="mt-1 flex flex-col gap-1">
@@ -485,42 +475,9 @@ export default function PlaceMapView({
   }
 
   return (
-    <div data-place-map className="flex h-full min-h-[26rem] flex-1 flex-col gap-2 lg:flex-row">
+    <div data-place-map className="flex flex-1 flex-col gap-2 lg:h-full lg:min-h-[26rem] lg:flex-row">
       {panel}
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2">
-      {/* The toolbar above the map, as on the species map: the overlays live
-          here rather than as buttons on the map they describe. */}
-      <div className="relative flex flex-wrap items-center gap-2">
-        <div className="lg:relative" ref={overlaysRef}>
-          <button
-            onClick={() => setOverlaysOpen(!overlaysOpen)}
-            aria-label="Overlays"
-            className={`inline-flex items-center gap-1 ${chartControlClass(overlaysOpen, "bg-zinc-100 border-zinc-400 text-zinc-800 dark:bg-zinc-800 dark:border-zinc-500 dark:text-zinc-100")}`}
-            title="Context layers: protected areas, tree cover loss, IUCN habitat types, terrestrial ecoregions, GBIF sampling effort"
-          >
-            <svg className="w-3.5 h-3.5 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M12 3l9 5-9 5-9-5 9-5z" />
-              <path strokeLinecap="round" strokeLinejoin="round" d="M3 13l9 5 9-5" />
-            </svg>
-            <span>Overlays</span>
-            <span className="text-[10px] text-zinc-400 tabular-nums">
-              {overlays.toggleValues.filter(Boolean).length} of {overlays.toggleValues.length}
-            </span>
-            <svg className={`w-3 h-3 text-zinc-400 transition-transform ${overlaysOpen ? "rotate-180" : ""}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-            </svg>
-          </button>
-          {overlaysOpen && (
-            <div className={`absolute left-0 right-0 lg:right-auto top-full mt-1 z-50 max-w-[calc(100vw-1.5rem)] ${CHART_MENU_PANEL_CLASS}`}>
-              <div className="flex flex-col py-1 w-[20rem] max-w-full">
-                <MapOverlayMenu overlays={overlays} />
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-
-      <div className="relative isolate z-0 min-h-0 min-w-0 flex-1 overflow-hidden rounded-lg border border-zinc-200 dark:border-zinc-700">
+      <div className="relative isolate z-0 min-w-0 flex-1 overflow-hidden max-lg:min-h-72 rounded-lg border border-zinc-200 dark:border-zinc-700">
         {/* Laid over the box, not sized as a share of it: the box's height comes
             from the page's flex chain, which a percentage height can't read. */}
         <div className="absolute inset-0">
@@ -595,11 +552,6 @@ export default function PlaceMapView({
               <span className="block h-3 w-3 -translate-y-1 rotate-45 rounded-sm border-2 border-white bg-emerald-400/70 shadow" title={previewPlace.name} />
             </MapLibreMarker>
           )}
-
-          <MapOverlayCallout
-            overlays={overlays}
-            panelId={PANEL}
-          />
         </MapGL>
         </div>
 
@@ -608,18 +560,21 @@ export default function PlaceMapView({
           <LocateButton locating={locator.state} onClick={goToMe} />
         </div>
 
+        <label title="The World Database on Protected Areas (UNEP-WCMC and IUCN). Click inside one to list it beside the map."
+          className={`absolute left-2 top-2 z-[1000] flex cursor-pointer items-center gap-1.5 px-2 text-xs text-zinc-700 dark:text-zinc-200 ${MAP_BUTTON_CLASS}`}>
+          <input type="checkbox" checked={overlays.showProtectedAreas} onChange={overlays.toggleProtectedAreas} className="h-3.5 w-3.5 accent-emerald-600" />
+          Protected areas
+          {/* A blank map would read as "nothing here is protected". */}
+          {overlays.protectedAreasDown && <span className="text-amber-600 dark:text-amber-400">unavailable</span>}
+        </label>
+
         {locator.message && (
           <div className="absolute left-2 right-14 top-2 z-[1001]">
             <LocateNotice message={locator.message} onRetry={goToMe} onDismiss={locator.dismiss} />
           </div>
         )}
-
-        <div className="absolute bottom-2 left-2 z-[1000] flex flex-col items-start gap-1.5 max-w-[90%] max-h-[calc(100%-1rem)] overflow-y-auto overscroll-contain [&>*]:shrink-0">
-          <MapOverlayLegend overlays={overlays} />
-        </div>
       </div>
-      </div>
-      {openButton("shrink-0 lg:hidden")}
+      {openButton("sticky bottom-2 z-10 shrink-0 lg:hidden")}
     </div>
   );
 }

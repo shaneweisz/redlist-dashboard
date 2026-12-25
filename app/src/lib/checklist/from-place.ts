@@ -171,14 +171,3 @@ export function parkFilter(park: ParkHere, at: { lat: number; lng: number }): Pl
   if (!isPlaceSiteId(park.site.siteId)) return null;
   return { place: parkPlace(at.lat, at.lng, park.site.siteId), name: park.site.name.slice(0, PLACE_NAME_MAX) };
 }
-
-/**
- * The checklist of the dashboard's place: its circle, or its boundary as it
- * was searched (`wkt`). Null for a protected area whose boundary isn't known
- * (still loading, or it failed): there is no checklist of it to link to.
- */
-export function placeFilterChecklistHref(filter: PlaceFilter, wkt: string | null, siteName: string | null = null): string | null {
-  const { place, name } = filter;
-  if (place.kind === "circle") return circleChecklistHref(place, place.radiusKm, name);
-  return wkt ? checklistHref({ lat: place.lat, lng: place.lng, radiusKm: 10, wkt, scope: "all" }, name ?? siteName) : null;
-}
