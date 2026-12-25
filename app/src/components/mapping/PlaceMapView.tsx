@@ -71,7 +71,7 @@ type Picked = { name: string; designation: string | null; geometry: GeoJSON.Mult
 
 /** The landing's two other ways in: the search box's height, side by side on a phone. */
 const WAY_IN = "inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-zinc-200 bg-white px-3 text-sm text-zinc-700 transition-colors hover:bg-zinc-50 disabled:cursor-default disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800";
-const PRIMARY = "w-full rounded-lg bg-zinc-800 px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-zinc-900 dark:bg-zinc-200 dark:text-zinc-900 dark:hover:bg-white";
+const PRIMARY = "w-full rounded-lg border border-zinc-300 bg-zinc-100 px-3 py-2 text-sm font-medium text-zinc-800 transition-colors hover:bg-zinc-200 dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700";
 const PANEL_ROW = "block w-full rounded-lg border border-zinc-200 dark:border-zinc-700 px-2.5 py-1.5 text-left text-xs hover:bg-zinc-50 dark:hover:bg-zinc-800";
 const PANEL_HEADING = "text-[10px] font-medium uppercase tracking-wide text-zinc-500 dark:text-zinc-400";
 
