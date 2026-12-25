@@ -77,7 +77,7 @@ export default function PlaceMapView({
   place: PlaceFilter | null;
   /** A place was picked: the dashboard opens All Species narrowed to it. */
   onOpen: (place: PlaceFilter) => void;
-  /** Over the dashboard, from the Place card: always the map, and its button applies the pick. */
+  /** Over the dashboard, from the Place card: always the map, never the search landing. */
   inDialog?: boolean;
 }) {
   const mapRef = useRef<MapRef | null>(null);
@@ -182,7 +182,8 @@ export default function PlaceMapView({
     const controller = new AbortController();
     parksAt(clicked.lat, clicked.lng, controller.signal)
       .then((parks) => setParksHere({ at: clickedAt, parks }))
-      .catch(() => {});
+      // None listed would read as none there: the switch says WDPA is down.
+      .catch(() => { if (!controller.signal.aborted) overlays.setProtectedAreasDown(true); });
     return () => controller.abort();
   }, [clickedAt]); // eslint-disable-line react-hooks/exhaustive-deps -- the point, not the callout's other fields
 
@@ -323,12 +324,12 @@ export default function PlaceMapView({
   /** The one button that opens the pick. */
   const openButton = picked ? (
     <button type="button" data-open-place="park" onClick={() => onOpen(picked.filter)} className={PRIMARY}>
-      {inDialog ? "Apply" : "Show species recorded here"}
+      Show species recorded here
     </button>
   ) : clicked ? (
     <button type="button" data-open-place="circle"
       onClick={() => onOpen({ place: circlePlace(clicked.lat, clicked.lng, radiusKm), name: circleName })} className={PRIMARY}>
-      {inDialog ? "Apply" : `Show species recorded within ${radiusKm} km`}
+      Show species recorded within {radiusKm} km
     </button>
   ) : null;
 

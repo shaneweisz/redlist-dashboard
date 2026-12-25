@@ -20,16 +20,24 @@ export function PlaceMapDialog({ place, onApply, onClose }: {
   onClose: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  /** The press began on the backdrop: a drag of the ring let go out there is not a press on it. */
+  const pressedOutside = useRef(false);
   useEffect(() => {
     const el = dialog.current;
+    const opener = document.activeElement as HTMLElement | null;
     el?.showModal();
-    return () => el?.close();
+    return () => {
+      el?.close();
+      // Taken off the page already, so the browser does not give the focus back itself.
+      opener?.focus({ preventScroll: true });
+    };
   }, []);
   return createPortal(
     <dialog ref={dialog} data-place-dialog aria-label="Pick a place on the map"
       onCancel={(e) => { e.preventDefault(); onClose(); }}
       // The backdrop is the dialog's own box outside its content.
-      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+      onPointerDown={(e) => { pressedOutside.current = e.target === e.currentTarget; }}
+      onClick={(e) => { if (pressedOutside.current && e.target === e.currentTarget) onClose(); }}
       className="m-auto h-dvh max-h-none w-full max-w-none overflow-hidden bg-zinc-50 text-zinc-900 backdrop:bg-zinc-950/40 sm:h-[min(44rem,calc(100dvh-3rem))] sm:w-[min(64rem,calc(100vw-3rem))] sm:rounded-xl sm:border sm:border-zinc-200 dark:bg-zinc-950 dark:text-zinc-100 dark:sm:border-zinc-700">
       <div className="flex h-full flex-col">
         <div className="flex shrink-0 items-center gap-2 border-b border-zinc-200 bg-white py-1 pl-4 pr-2 dark:border-zinc-800 dark:bg-zinc-900">

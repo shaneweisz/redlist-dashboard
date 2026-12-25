@@ -263,14 +263,15 @@ Source checklist card.
 - "Clear", which removes the place.
 - A small, still map of the circle or boundary, credited "© OpenStreetMap", once
   the shape is known, marked "Edit". Pressing it opens the map dialog on the
-  place. A site across the date line has none.
+  place. A site across the date line has none, and has
+  "Pick on a map" instead.
 - For a circle, the radii of R1, as a switch.
 - No counts: how many species are recorded there is the header's and the list's
   to say (R15, R7).
 
 **The map dialog** is the Place view's map and panel (R11) over the dashboard,
-the whole screen on a phone. Its button reads "Apply": the pick becomes the
-place, and the view, the taxon and every other filter stay. Nothing changes until
+the whole screen on a phone. Its button, worded as there, makes the pick the
+place; the view, the taxon and every other filter stay. Nothing changes until
 then; ×, Escape or a press outside leaves the place as it was. *Why not the Place
 view itself:* it is a landing page, so going there drops the filters set so far.
 

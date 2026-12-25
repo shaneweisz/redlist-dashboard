@@ -155,8 +155,17 @@ export function PlaceCard() {
     </span>
   );
 
+  /** What was on its way is dropped: it would land under the map being picked on. */
+  const openMap = () => { dropPending(); setMapOpen(true); };
+  // aria-expanded also tells the charts' sheet that Escape is the dialog's.
+  const mapButton = (
+    <button type="button" aria-haspopup="dialog" aria-expanded={mapOpen} onClick={openMap} className={`inline-flex items-center gap-1 ${chartControlClass(false, "")}`}>
+      <LuMap aria-hidden className="h-3 w-3 shrink-0 text-zinc-400" />
+      Pick on a map
+    </button>
+  );
   const mapDialog = mapOpen && (
-    <PlaceMapDialog place={filter} onClose={() => setMapOpen(false)} onApply={(next) => { setMapOpen(false); setPlace(next); }} />
+    <PlaceMapDialog key="map" place={filter} onClose={() => setMapOpen(false)} onApply={(next) => { setMapOpen(false); setPlace(next); }} />
   );
 
   if (!filter) {
@@ -176,11 +185,7 @@ export function PlaceCard() {
             <LuLocateFixed aria-hidden className="h-3 w-3 shrink-0 text-zinc-400" />
             Use my location
           </button>
-          {/* aria-expanded also tells the charts' sheet that Escape is the dialog's. */}
-          <button type="button" aria-haspopup="dialog" aria-expanded={mapOpen} onClick={() => setMapOpen(true)} className={`inline-flex items-center gap-1 ${chartControlClass(false, "")}`}>
-            <LuMap aria-hidden className="h-3 w-3 shrink-0 text-zinc-400" />
-            Pick on a map
-          </button>
+          {mapButton}
           {busy && <Spinner className="h-3 w-3" />}
           {note && <span>{note}</span>}
         </div>
@@ -219,8 +224,10 @@ export function PlaceCard() {
       <p data-place-current className="text-sm font-medium text-zinc-900 dark:text-zinc-100">{placeLabel(place, name ?? answer?.siteName)}</p>
 
       {onMap && (
-        <PlaceSnippet place={onMap} label={placeLabel(place, name ?? answer?.siteName)} onOpen={() => setMapOpen(true)} opened={mapOpen} />
+        <PlaceSnippet place={onMap} label={placeLabel(place, name ?? answer?.siteName)} onOpen={openMap} opened={mapOpen} />
       )}
+      {/* A site across the date line has no small map to press. */}
+      {answer && !onMap && <div className="flex">{mapButton}</div>}
 
       {place.kind === "circle" && (
         <RadiusSwitch value={place.radiusKm} onChange={(km) => setFilter("place", { place: circlePlace(place.lat, place.lng, km), name })} />
