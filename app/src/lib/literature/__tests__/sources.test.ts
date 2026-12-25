@@ -9,6 +9,10 @@ import { zenodoSource } from "../sources/zenodo";
 import { USER_AGENT } from "../sources/http";
 import type { SourceQuery } from "../types";
 
+/** The stored assessment the Red List source reads; there is no bucket in a test. */
+const readAssessment = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/redlist/assessment-store", () => ({ readAssessment }));
+
 const QUERY: SourceQuery = {
   scientificName: "Panthera leo",
   nameVariants: ["Panthera leo"],
@@ -47,7 +51,7 @@ beforeEach(() => {
   delete process.env.CORE_API_KEY;
   delete process.env.GOOGLE_BOOKS_API_KEY;
   delete process.env.TROPICOS_API_KEY;
-  process.env.RED_LIST_API_KEY = "test-redlist-key";
+  readAssessment.mockReset();
 });
 
 afterEach(() => {
@@ -229,7 +233,6 @@ describe("redListSource", () => {
         year: "1986",
         title: "Focus on <i>Encephalartos woodii</i>",
         author: "Osborne, R.",
-        citation_short: null,
       },
       // Some references carry only the formatted citation.
       { citation: "IUCN. 2020. Guidelines.", year: "2020", title: null, author: null },
@@ -244,31 +247,19 @@ describe("redListSource", () => {
     ],
   };
 
-  it("contributes nothing, and makes no request, without an assessment", async () => {
-    const spy = mockFetch({});
+  it("contributes nothing, and reads nothing, without an assessment", async () => {
     const result = await redListSource.fetch(QUERY);
     expect(result).toMatchObject({ status: "ok", works: [], upstreamTotal: 0 });
     expect(result.note).toContain("No assessment");
-    expect(spy).not.toHaveBeenCalled();
-  });
-
-  it("reports itself unconfigured without an API key", async () => {
-    delete process.env.RED_LIST_API_KEY;
-    const spy = mockFetch({});
-    expect(await redListSource.fetch({ ...QUERY, assessmentId: "243434007" })).toMatchObject({
-      status: "unconfigured",
-      note: "Set RED_LIST_API_KEY to enable this source",
-    });
-    expect(spy).not.toHaveBeenCalled();
+    expect(readAssessment).not.toHaveBeenCalled();
   });
 
   it("maps the assessment's reference list, stripping citation markup", async () => {
-    mockFetch(ASSESSMENT);
+    readAssessment.mockResolvedValue(ASSESSMENT);
 
     const result = await redListSource.fetch({ ...QUERY, assessmentId: "243434007" });
 
-    expect(lastUrl).toContain("/api/v4/assessment/243434007");
-    expect((lastInit?.headers as Record<string, string>).Authorization).toBe("Bearer test-redlist-key");
+    expect(readAssessment).toHaveBeenCalledWith("243434007", QUERY.signal);
     expect(result.upstreamTotal).toBe(2);
     // The Red List's citation of itself is boilerplate, not species evidence.
     expect(result.works.map((w) => w.title)).not.toContain(
@@ -296,24 +287,33 @@ describe("redListSource", () => {
   });
 
   it("falls back to the citation when a reference has no title", async () => {
-    mockFetch(ASSESSMENT);
+    readAssessment.mockResolvedValue(ASSESSMENT);
     const result = await redListSource.fetch({ ...QUERY, assessmentId: "243434007" });
     expect(result.works[1]).toMatchObject({ title: "IUCN. 2020. Guidelines.", year: 2020 });
     // Citation and title are the same string here, so it isn't repeated.
     expect(result.works[1].abstract).toBeNull();
   });
 
-  it("falls back to an unqualified label when the API gives no date", async () => {
-    mockFetch({ url: null, references: [{ title: "A work", year: "1990" }] });
+  it("falls back to an unqualified label when the assessment has no date", async () => {
+    readAssessment.mockResolvedValue({ url: null, references: [{ title: "A work", year: "1990" }] });
     const result = await redListSource.fetch({ ...QUERY, assessmentId: "1" });
     expect(result.works[0].sources[0].label).toBe("Cited by assessment");
   });
 
-  it("degrades rather than throwing when the Red List API fails", async () => {
-    mockFetch({}, 503);
+  it("degrades rather than throwing when the assessment can't be read", async () => {
+    readAssessment.mockRejectedValue(new Error("Missing R2 credentials"));
     expect(await redListSource.fetch({ ...QUERY, assessmentId: "1" })).toMatchObject({
-      status: "rate_limited",
+      status: "error",
       works: [],
+    });
+  });
+
+  it("reports an assessment the release doesn't hold as an error", async () => {
+    readAssessment.mockResolvedValue(null);
+    expect(await redListSource.fetch({ ...QUERY, assessmentId: "1" })).toMatchObject({
+      status: "error",
+      works: [],
+      note: "Assessment not found",
     });
   });
 });

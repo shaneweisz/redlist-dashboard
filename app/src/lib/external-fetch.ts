@@ -2,7 +2,7 @@
  * One way to call somebody else's API from the server.
  *
  * Every service this app reads (GBIF, iNaturalist, ChecklistBank, Species+,
- * the IUCN API, EOL) is free or keyed to us, and reached from Vercel's shared
+ * EOL) is free or keyed to us, and reached from Vercel's shared
  * egress addresses. So each request says who it is, gives up after a bounded
  * wait (a hung upstream otherwise holds the function until the platform kills
  * it), and backs off when told to. What differs per caller is passed in: how

@@ -13,17 +13,17 @@
 
 import { cleanText, formatAuthors, parseDate, toSortStamp } from "../normalize";
 import type { LiteratureWork, SourceAdapter, SourceQuery, SourceResult } from "../types";
-import { fetchIucnAssessment, iucnApiKey } from "@/lib/redlist/iucn-api";
-import { failed, SourceHttpError, unconfigured } from "./http";
+import { readAssessment } from "@/lib/redlist/assessment-store";
+import { failed, SourceHttpError } from "./http";
 
 interface RedListReference {
   author?: string | null;
   citation?: string | null;
-  citation_short?: string | null;
   title?: string | null;
   year?: string | null;
 }
 
+/** What this source reads of a stored assessment (lib/redlist/assessment.ts). */
 interface RedListAssessment {
   url?: string | null;
   year_published?: string | number | null;
@@ -34,7 +34,7 @@ interface RedListAssessment {
 /**
  * "Cited by 2020 assessment" rather than a bare "Cited by assessment": a
  * species can have been assessed several times, and which one cited the work is
- * the point. Falls back to the unqualified wording when the API gives no year.
+ * the point. Falls back to the unqualified wording when it has no year.
  */
 function provenanceLabel(assessment: RedListAssessment): string {
   // The assessment *date* is what the rest of the dashboard shows for a
@@ -81,15 +81,9 @@ export const redListSource: SourceAdapter = {
       };
     }
 
-    if (!iucnApiKey()) return unconfigured("RED_LIST_API_KEY");
-
     try {
-      const response = await fetchIucnAssessment(assessmentId, signal);
-      if (response.status === 429 || response.status === 503) {
-        throw new SourceHttpError("rate_limited", `HTTP ${response.status}`);
-      }
-      if (!response.ok) throw new SourceHttpError("error", `HTTP ${response.status}`);
-      const data = (await response.json()) as RedListAssessment;
+      const data: RedListAssessment | null = await readAssessment(assessmentId, signal);
+      if (!data) throw new SourceHttpError("error", "Assessment not found");
       const references = (data.references ?? []).filter((r) => !isSelfCitation(r));
       const label = provenanceLabel(data);
       const works = references

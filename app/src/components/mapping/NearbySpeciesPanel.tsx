@@ -107,7 +107,7 @@ interface Props {
  * One assessment's prose, threats and bibliography come from
  * `lib/redlist/assessment` — the same module the dashboard's Red List
  * Assessments tab reads, so the response's shape, the names of its narrative
- * fields and the cache in front of the IUCN API are settled in one place. What
+ * fields and the cache in front of the route are settled in one place. What
  * each of them does with it is their own business, and differs.
  */
 

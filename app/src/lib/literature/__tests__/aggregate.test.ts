@@ -1,6 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { clearLiteratureCache, getLiteraturePool, SOURCES } from "../aggregate";
 
+/** The stored assessment the Red List source reads; there is no bucket in a test. */
+const readAssessment = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/redlist/assessment-store", () => ({ readAssessment }));
+
 /**
  * These exercise the fan-out end to end with a routed `fetch` mock: the real
  * adapters run, so this covers the parts that only show up once several sources
@@ -60,9 +64,6 @@ function routedFetch(options: RouteOptions = {}) {
       if (options.zenodoStatus) return respond({}, options.zenodoStatus);
       return respond({ hits: { total: 12, hits: [ZENODO_SHARED, ZENODO_UNIQUE] } });
     }
-    if (url.includes("api.iucnredlist.org")) {
-      return respond({ url: "https://www.iucnredlist.org/species/1/2", references: [] });
-    }
     throw new Error(`Unexpected fetch: ${url}`);
   });
 }
@@ -74,7 +75,8 @@ beforeEach(() => {
   delete process.env.CORE_API_KEY;
   delete process.env.GOOGLE_BOOKS_API_KEY;
   delete process.env.TROPICOS_API_KEY;
-  process.env.RED_LIST_API_KEY = "test-redlist-key";
+  readAssessment.mockReset();
+  readAssessment.mockResolvedValue({ url: "https://www.iucnredlist.org/species/1/2", references: [] });
 });
 
 afterEach(() => {
@@ -120,22 +122,21 @@ describe("getLiteraturePool", () => {
       vi.fn(async (url: string) => {
         const respond = (data: unknown) =>
           ({ ok: true, status: 200, json: async () => data }) as unknown as Response;
-        if (url.includes("api.iucnredlist.org")) {
-          return respond({
-            url: "https://www.iucnredlist.org/species/1/2",
-            references: [
-              // Same work OpenAlex returned: it must merge, not duplicate.
-              { title: "Lions of the Serengeti", year: "2021", author: "A One" },
-              { title: "A 1994 field study", year: "1994", author: "B Two" },
-            ],
-          });
-        }
         if (url.includes("api.openalex.org")) {
           return respond({ meta: { count: 40 }, results: [OPENALEX_WORK] });
         }
         return respond({ hits: { total: 0, hits: [] } });
       }),
     );
+
+    readAssessment.mockResolvedValue({
+      url: "https://www.iucnredlist.org/species/1/2",
+      references: [
+        // Same work OpenAlex returned: it must merge, not duplicate.
+        { title: "Lions of the Serengeti", year: "2021", author: "A One" },
+        { title: "A 1994 field study", year: "1994", author: "B Two" },
+      ],
+    });
 
     const { pool } = await getLiteraturePool("Panthera leo", "12345");
 
