@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect } from "react";
 import { LuChevronDown, LuChevronUp, LuMaximize2, LuMinimize2 } from "react-icons/lu";
-import { CATEGORY_COLORS } from "@/config/taxa";
+import { CATEGORY_COLORS, categoryInk } from "@/config/taxa";
 import { speciesStep, tabForStep } from "@/lib/dashboard/species-step";
 import { speciesRowFacts } from "@/lib/dashboard/values";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
@@ -80,7 +80,7 @@ export function OneSpeciesHeader() {
         <span className="shrink-0 px-2 py-0.5 text-xs font-medium rounded"
           style={s.category === "EX" || s.category === "EW"
             ? { backgroundColor: CATEGORY_COLORS[s.category], color: "#fff" }
-            : { backgroundColor: CATEGORY_COLORS[s.category] + "20", color: CATEGORY_COLORS[s.category] }}>
+            : { backgroundColor: CATEGORY_COLORS[s.category] + "20", color: categoryInk(s.category) }}>
           {s.category}
         </span>
       )}

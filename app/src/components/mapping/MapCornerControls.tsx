@@ -1,5 +1,6 @@
 "use client";
 
+import { LuMap } from "react-icons/lu";
 import { BASEMAP_STYLES, type BasemapKey } from "@/lib/mapping/basemaps";
 
 /** The small white square every control sitting on a map's corner is drawn as. */
@@ -31,11 +32,8 @@ export function BasemapPicker({
         aria-label="Choose a basemap"
         className={`${MAP_BUTTON_CLASS} text-zinc-500 dark:text-zinc-400`}
       >
-        {/* The stacked-sheets mark every map uses for this. */}
-        <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-          <path strokeLinecap="round" strokeLinejoin="round" d="M12 3l9 5-9 5-9-5 9-5z" />
-          <path strokeLinecap="round" strokeLinejoin="round" d="M3 13l9 5 9-5" />
-        </svg>
+        {/* A map, not the stacked sheets: those are the Overlays menu's, beside this. */}
+        <LuMap aria-hidden className="h-3.5 w-3.5" />
       </button>
     );
   }

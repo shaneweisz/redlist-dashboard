@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { CHART_MENU_PANEL_CLASS, chartControlClass } from "@/components/redlist/chart-controls";
-import { CATEGORY_COLORS } from "@/config/taxa";
+import { CATEGORY_COLORS, categoryInk } from "@/config/taxa";
 import { useDismissOnOutsideClick } from "@/hooks/mapping/useDismissOnOutsideClick";
 import type { RecordFilterState } from "@/hooks/mapping/useRecordFilters";
 import type { AssessmentMarker } from "@/lib/mapping/assessment-split";
@@ -147,7 +147,7 @@ export default function DateRangeMenu({
                                   style={
                                     solidText
                                       ? { backgroundColor: color, color: "#fff" }
-                                      : { backgroundColor: `${color}20`, color }
+                                      : { backgroundColor: `${color}20`, color: categoryInk(m.category!) }
                                   }
                                 >
                                   {m.category}

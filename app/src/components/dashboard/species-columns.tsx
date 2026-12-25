@@ -3,7 +3,7 @@
 import React, { type ReactNode, useSyncExternalStore } from "react";
 import { literatureColumnNote, literatureLinkHref, literatureSearchUrl, LITERATURE_LINK_NOTE } from "@/lib/literature";
 import { DATA_VERSIONS } from "@/lib/data/data-versions";
-import { CATEGORY_COLORS, CATEGORY_NAMES } from "@/config/taxa";
+import { CATEGORY_COLORS, CATEGORY_NAMES, categoryInk } from "@/config/taxa";
 import { explainCriteria } from "@/lib/criteria";
 import { HoverTooltip } from "@/components/redlist/tooltips";
 import { compactCount, type Species } from "@/lib/dashboard/values";
@@ -109,7 +109,7 @@ export function CategoryBadge({ s, criteria }: { s: Species; criteria: string | 
   const name = CATEGORY_NAMES[s.category];
   const badge = (
     <span aria-label={name} className={`px-2 py-0.5 text-xs font-medium rounded ${name || criteria ? "cursor-help" : ""}`}
-      style={{ backgroundColor: CATEGORY_COLORS[s.category] + (extinct ? "" : "20"), color: extinct ? "#fff" : CATEGORY_COLORS[s.category] }}>
+      style={{ backgroundColor: CATEGORY_COLORS[s.category] + (extinct ? "" : "20"), color: extinct ? "#fff" : categoryInk(s.category) }}>
       {s.category}
     </span>
   );

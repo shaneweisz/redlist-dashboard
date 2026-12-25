@@ -2,7 +2,7 @@
 
 import type { Dispatch, SetStateAction } from "react";
 import { CHART_INPUT_CLASS } from "@/components/redlist/chart-controls";
-import { CATEGORY_COLORS } from "@/config/taxa";
+import { CATEGORY_COLORS, textOnCategory } from "@/config/taxa";
 import { POINT_FILE_COLOR } from "@/lib/mapping/iucn-point-file";
 import {
   b1Threshold,
@@ -118,8 +118,8 @@ export default function RangeMetricsPanel({
                 </div>
                 {metric.threshold && (
                   <span
-                    className="shrink-0 w-7 h-7 rounded-full grid place-items-center text-[10px] font-bold text-white"
-                    style={{ background: CATEGORY_COLORS[metric.threshold] }}
+                    className="shrink-0 w-7 h-7 rounded-full grid place-items-center text-[10px] font-bold"
+                    style={{ background: CATEGORY_COLORS[metric.threshold], color: textOnCategory(metric.threshold) }}
                     title={`Meets criterion ${metric.criterion}'s area threshold for ${metric.threshold}. On its own that is not a listing.`}
                   >
                     {metric.threshold}
