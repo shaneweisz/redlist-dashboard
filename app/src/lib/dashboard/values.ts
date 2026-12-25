@@ -155,27 +155,21 @@ export const SKIP_GROWTH_FORMS = skipSet("growthForms");
 
 export const SKIP_NONE = skipSet();
 
-// Threats, Criteria and Habitat additionally ignore the endemics and growth-form
-// toggles. That is inherited behaviour, not a principle — preserved here so this
-// refactor changes no number, and now at least visible rather than buried in
-// three separately-drifting copies of the clause list.
-export const SKIP_THREATS = skipSet("threats", "endemics", "growthForms");
+export const SKIP_THREATS = skipSet("threats");
 
 // CR/EN/VU as a Set, for the Threats chart's "threatened only" scope.
 export const THREATENED_SET = new Set<string>(THREATENED_CATEGORIES);
 
-export const SKIP_CRITERIA = skipSet("criteria", "endemics", "growthForms");
+export const SKIP_CRITERIA = skipSet("criteria");
 
-export const SKIP_HABITAT = skipSet("habitat", "endemics", "growthForms");
+export const SKIP_HABITAT = skipSet("habitat");
 
 // The credits chart cross-filters against the OTHER credit types itself (see
 // buildCreditChart), so it skips all five here.
 export const SKIP_CREDITS = skipSet("assessors", "reviewers", "facilitators", "contributors", "institutions");
 
-// The revision chart's own two axes are one filter (matchesColFilter). It
-// inherits the same endemics/growth-form blind spot as the three above, having
-// been written from the Criteria chart's clause list.
-export const SKIP_REVISION = skipSet("revision", "endemics", "growthForms");
+// The revision chart's own two axes are one filter (matchesColFilter).
+export const SKIP_REVISION = skipSet("revision");
 
 // yearsSince per assessment date, for today: ~175k species share a few thousand
 // dates, and the triage scatter asks for every one on each metric switch.

@@ -3,7 +3,7 @@ import type React from "react";
 import {
   shortCount,
   assessedYearsAgo, chipSelection, compactCount, inGbifMode, knownCredits,
-  priorityOf, roleFromLegacyTab, speciesRowFacts, visibleTab, yearRuns, SKIP_TRIAGE, type Species,
+  priorityOf, roleFromLegacyTab, speciesRowFacts, visibleTab, yearRuns, SKIP_CRITERIA, SKIP_HABITAT, SKIP_REVISION, SKIP_THREATS, SKIP_TRIAGE, type Species,
 } from "./values";
 
 const sp = (over: Partial<Species>): Species => ({ species_key: "k", scientific_name: "Aus bus", category: "VU", ...over }) as Species;
@@ -27,6 +27,15 @@ describe("detail tabs", () => {
     expect(visibleTab("wikipedia")).toBe("gbif");
     expect(visibleTab("eol")).toBe("gbif");
     for (const t of ["col", "literature", "redlist", "cites", "candidates"] as const) expect(visibleTab(t)).toBe(t);
+  });
+});
+
+describe("a chart's skipped filters", () => {
+  it("are only its own, so its bars count the species listed (Endemics and Growth form included)", () => {
+    expect([...SKIP_THREATS]).toEqual(["threats"]);
+    expect([...SKIP_CRITERIA]).toEqual(["criteria"]);
+    expect([...SKIP_HABITAT]).toEqual(["habitat"]);
+    expect([...SKIP_REVISION]).toEqual(["revision"]);
   });
 });
 

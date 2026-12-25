@@ -4,7 +4,6 @@ import { useAssessmentText } from "@/hooks/dashboard/useAssessmentText";
 import { usePlace } from "@/hooks/dashboard/usePlace";
 import { loadPlaceAwaiting, placeListAddress } from "@/lib/species-lists/place-awaiting";
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
-import { matchesGbifRanges, type GbifRangeKey } from "@/lib/gbif-records";
 import { matchesMatchFilter } from "@/lib/gbif-match";
 import { creditMatcher } from "@/lib/credit-match";
 import { matchesYearRanges, matchesAssessmentYears, creditNames as creditNamesOf } from "@/lib/species-filters";
@@ -27,7 +26,7 @@ import { type SynInfo } from "@/hooks/dashboard/types";
  *  the charts and table share, and which species is open on which tab. */
 export function useDashboardSpecies(input: DashboardFiltersState) {
   const {
-    breakdownFilter, cache, dataAsOf, exactFilters, gbifRanges, gbifRecordMode, isNewAssessments,
+    breakdownFilter, cache, dataAsOf, exactFilters, gbifRecordMode, isNewAssessments,
     searchFilter, selectedAssessmentYears, selectedAssessors,
     selectedContributors, selectedDescribedYears, selectedFacilitators,
     selectedInstitutions, selectedMatch, selectedReviewers, selectedRow, selectedSubgroups, selectedTaxa,
@@ -215,13 +214,6 @@ export function useDashboardSpecies(input: DashboardFiltersState) {
   const matchesAssessmentYearFilter = useCallback(
     (assessmentDate: string | null, years: Set<string> = selectedAssessmentYears): boolean => matchesAssessmentYears(assessmentDate, years),
     [selectedAssessmentYears]);
-
-  // Helper to check if species matches GBIF observation range filter
-  // Every GBIF Records selection (six: Total / New / % New, each all records or
-  // georeferenced) must hold, the way assessors and reviewers combine. `skip`
-  // is the chart's own key, so its bars keep showing what clicking would select.
-  const matchesGbifFilters = useCallback((s: Species, skip?: GbifRangeKey): boolean =>
-    matchesGbifRanges(s, gbifRanges, skip), [gbifRanges]);
 
   // CoL description-year range bucket for a species (NE/new-assessments only).
   // "Unknown" covers names CoL has no datable source for (chiefly plants/fungi,
@@ -451,7 +443,7 @@ export function useDashboardSpecies(input: DashboardFiltersState) {
   return {
     error, speciesLoading,
     assessedSpecies, taxaFilteredSpeciesBase, resolvePhoto, speciesListFetched, listUrl,
-    taxaFilteredSpeciesNoPreview, matchesYearRangeFilter, matchesAssessmentYearFilter, matchesGbifFilters,
+    taxaFilteredSpeciesNoPreview, matchesYearRangeFilter, matchesAssessmentYearFilter,
     describedYearBucket, matchesDescribedYearFilter, getSpeciesAssessors, getSpeciesReviewers,
     getSpeciesFacilitators, getSpeciesContributors, getSpeciesInstitutions,
     assessorTest, reviewerTest,
