@@ -10,7 +10,6 @@
  */
 import type { Metadata } from "next";
 import { BarTitle, PanesBar } from "@/components/dashboard/panes/PanesBar";
-import { MoreTools } from "@/components/MoreTools";
 import ChecklistView from "@/components/checklist/ChecklistView";
 
 export const metadata: Metadata = {
@@ -27,7 +26,6 @@ export default function ChecklistPage() {
     <div className="flex min-h-screen flex-col bg-white dark:bg-zinc-900">
       <PanesBar nav={<BarTitle>Checklists</BarTitle>} search={false} />
       <ChecklistView />
-      <MoreTools current="/checklist" className="mt-auto py-6" />
     </div>
   );
 }

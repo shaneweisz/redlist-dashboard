@@ -4,7 +4,7 @@ A web dashboard for **IUCN Red List assessment triage**: which species need reas
 
 **Use it at [dashforlife.org](https://dashforlife.org).** No account needed.
 
-![The landing page: described species, how many are assessed and how many need updating, for each taxonomic group](https://f005.backblazeb2.com/file/dashboard-pr-screenshots/readme/01-landing-v2.png)
+![The landing page: described species, how many are assessed and how many need updating, for each taxonomic group](https://f005.backblazeb2.com/file/dashboard-pr-screenshots/readme/01-landing-v4.png)
 
 It helps answer questions like:
 

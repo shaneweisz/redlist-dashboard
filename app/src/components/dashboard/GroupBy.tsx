@@ -21,8 +21,7 @@ const GROUPS: { id: GroupId; label: string; short?: string; title: string }[] = 
  * The summary's layouts: the same species, grouped five ways (Place is a map
  * to pick a place on, not a table: docs/specs/place.md, R11). A switch
  * above the table it changes rather than tabs in the site's bar, since it
- * changes only the table (the bar is for the site; the pages of their own
- * are linked from the footer, see MoreTools).
+ * changes only the table (the bar is for the site).
  */
 export function GroupBy() {
   const { assessmentScope, isNewAssessments, layoutMode, setLayoutMode } = useDashboard();
