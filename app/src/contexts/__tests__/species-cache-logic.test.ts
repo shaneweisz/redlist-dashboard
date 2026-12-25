@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { shouldSkipRequest, toCacheEntry, withoutError, type SpeciesCacheEntry } from "../species-cache-logic";
+import { routeEntry, shouldSkipRequest, toCacheEntry, withoutError, type SpeciesCacheEntry } from "../species-cache-logic";
 import { type RedListSpecies } from "@/hooks/useRedListSpeciesQuery";
 
 const emptyEntry: SpeciesCacheEntry = { species: [], truncated: false, tooLarge: false, neTotal: null };
@@ -77,5 +77,21 @@ describe("withoutError", () => {
   it("returns the same object when the url has no error, so nothing re-renders", () => {
     const errors = { "/api/species?taxon=mammals": "boom" };
     expect(withoutError(errors, "/api/species?taxon=birds")).toBe(errors);
+  });
+});
+
+describe("routeEntry", () => {
+  const tooLarge: SpeciesCacheEntry = { ...emptyEntry, tooLarge: true };
+
+  it("is an error for every assessed species, which the route has no rows for (not an empty list)", () => {
+    expect(() => routeEntry("/api/redlist/species?taxon=all", tooLarge)).toThrow(/did not load/);
+  });
+
+  it("keeps an awaiting list too large to send, which the view has a prompt for", () => {
+    expect(routeEntry("/api/redlist/species?taxon=insects&category=NE", tooLarge)).toBe(tooLarge);
+  });
+
+  it("keeps a list that is truly empty", () => {
+    expect(routeEntry("/api/redlist/species?taxon=turdidae", emptyEntry)).toBe(emptyEntry);
   });
 });

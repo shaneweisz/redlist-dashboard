@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import * as Sentry from "@sentry/nextjs";
-import { shouldSkipRequest, toCacheEntry, withoutError, type SpeciesCacheEntry } from "./species-cache-logic";
+import { routeEntry, shouldSkipRequest, toCacheEntry, withoutError, type SpeciesCacheEntry } from "./species-cache-logic";
 import { speciesEntryFromFiles } from "@/lib/species-lists/loader";
 import { withListEntry } from "@/lib/species-lists/place-awaiting";
 
@@ -61,7 +61,7 @@ export function SpeciesCacheProvider({ children }: { children: ReactNode }) {
           const body = await res.json().catch(() => ({}));
           throw new Error(body.error || `Species API returned ${res.status}`);
         }
-        return toCacheEntry(await res.json());
+        return routeEntry(url, toCacheEntry(await res.json()));
       });
     // The pre-built per-group files answer almost every request (lib/species-lists);
     // null means they can't (no files for this deployment, or an arbitrary-rank taxon)

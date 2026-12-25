@@ -26,7 +26,7 @@ export function SpeciesTable() {
     handleSearch, handleSort, placeState, isNewAssessments, paginatedSpecies, setFitRows, singlePane,
     searchFilter, setCurrentPage,
     sortDirection, sortDirection2,
-    sortField, sortField2, speciesLoading, totalFiltered, totalPages, byLump,
+    error, sortField, sortField2, speciesLoading, totalFiltered, totalPages, byLump,
   } = useDashboard();
   // Listed by lump: how many of the list's rows each lump has, for its heading.
   const lumpSizes = useMemo(() => {
@@ -180,7 +180,7 @@ export function SpeciesTable() {
               {(chartsLoading || snippetsPending) && (
                 <tr><td colSpan={columns} className="py-12"><span className="flex justify-center"><Spinner className="h-6 w-6" /></span></td></tr>
               )}
-              {totalFiltered === 0 && !speciesLoading && !answerPending && (
+              {totalFiltered === 0 && !error && !speciesLoading && !answerPending && (
                 <tr><td colSpan={columns} className="px-4 py-8 text-center text-zinc-500">No species found</td></tr>
               )}
             </tbody>

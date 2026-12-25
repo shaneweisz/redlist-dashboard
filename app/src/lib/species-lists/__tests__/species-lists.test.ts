@@ -147,6 +147,40 @@ describe("group downloads", () => {
   });
 });
 
+describe("a dropped request", () => {
+  /** Fails the first request for `name` as `fail` does, then answers as stubFetch does. */
+  function failFirst(name: string, fail: () => Promise<Response>) {
+    const answer = globalThis.fetch;
+    let failed = false;
+    vi.stubGlobal("fetch", vi.fn((url: string) => {
+      if (!failed && url.endsWith(name)) { failed = true; return fail(); }
+      return answer(url);
+    }));
+  }
+  const dropped = () => Promise.reject(new TypeError("Failed to fetch"));
+  const retried = () => new Promise((r) => setTimeout(r, loader.FILE_RETRY_MS + 50));
+
+  it("is asked for once more, for a group's file", async () => {
+    failFirst("mammals.assessed.json.br", dropped);
+    const p = loader.speciesEntryFromFiles("/api/redlist/species?taxon=mammals");
+    await retried();
+    await release("mammals.assessed.json.br");
+    expect((await p)?.species).toHaveLength(1);
+  });
+
+  it("is asked for once more when the server failed, for the manifest", async () => {
+    failFirst("manifest.json", () => Promise.resolve(new Response("", { status: 503 })));
+    expect(await loader.loadManifest()).toEqual(MANIFEST);
+  });
+
+  it("does not leave the page without its files when the manifest failed twice", async () => {
+    vi.stubGlobal("fetch", vi.fn(dropped));
+    expect(await loader.loadManifest()).toBeNull();
+    stubFetch();
+    expect(await loader.loadManifest()).toEqual(MANIFEST);
+  });
+});
+
 describe("taxonomy files", () => {
   it("loads a group's Taxonomy-tab fields by sis_taxon_id, once", async () => {
     const manifest = { ...MANIFEST, groups: { ...MANIFEST.groups, mammals: { ...MANIFEST.groups.mammals, taxonomy: { rows: 1, bytes: 1 } } } };

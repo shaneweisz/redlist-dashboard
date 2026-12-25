@@ -40,16 +40,32 @@ import {
 const SYNC = process.env.NEXT_PUBLIC_SPECIES_LISTS_SYNC ?? "";
 const base = () => `/prebuilt/${SYNC}/species-lists`;
 
+/** How long after a file fails it is asked for once more. */
+export const FILE_RETRY_MS = 500;
+
+/**
+ * One of the files, asked for a second time when the connection or the server
+ * failed: "all" needs every group's, so one dropped request would lose it.
+ * A file that isn't there (404) is not asked for again.
+ */
+async function fetchFile(url: string): Promise<Response> {
+  const first = await fetch(url).catch(() => null);
+  if (first && first.status < 500) return first;
+  await new Promise((r) => setTimeout(r, FILE_RETRY_MS));
+  return fetch(url);
+}
+
 // ─── Manifest ─────────────────────────────────────────────────────────────
 
 let manifestPromise: Promise<SpeciesListManifest | null> | null = null;
 
 export function loadManifest(): Promise<SpeciesListManifest | null> {
   if (!SYNC) return Promise.resolve(null);
-  manifestPromise ??= fetch(`${base()}/manifest.json`)
+  manifestPromise ??= fetchFile(`${base()}/manifest.json`)
     .then((res) => (res.ok ? (res.json() as Promise<SpeciesListManifest>) : null))
     .then((m) => (m && m.v === 1 && m.sync === SYNC ? m : null))
-    .catch(() => null);
+    // Not kept: a later request asks again, where a missing manifest (null above) is this deployment's answer.
+    .catch(() => { manifestPromise = null; return null; });
   return manifestPromise;
 }
 
@@ -93,7 +109,7 @@ export function loadGroup(group: string, kind: SpeciesListKind): Promise<RedList
   const key = `${group}.${kind}`;
   let load = groupLoads.get(key);
   if (!load) {
-    load = fetch(`${base()}/${speciesListFileName(group, kind)}`)
+    load = fetchFile(`${base()}/${speciesListFileName(group, kind)}`)
       .then((res) => {
         if (!res.ok) throw new Error(`species-list ${group}.${kind} returned ${res.status}`);
         return res.json() as Promise<ColumnarSpeciesList>;

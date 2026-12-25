@@ -35,6 +35,18 @@ export function toCacheEntry(data: {
   };
 }
 
+/**
+ * The route's answer for `url`, or an error where it is no answer. The route
+ * holds no assessed list of every species: it returns no rows and `tooLarge`,
+ * which only the awaiting view has a prompt for. Kept as an entry, it read as
+ * "0 species" for as long as the page was open.
+ */
+export function routeEntry(url: string, entry: SpeciesCacheEntry): SpeciesCacheEntry {
+  const awaiting = new URLSearchParams(url.slice(url.indexOf("?") + 1)).get("category") === "NE";
+  if (entry.tooLarge && !awaiting) throw new Error("The species list did not load. The connection may have dropped, or the data been updated since this page was opened.");
+  return entry;
+}
+
 // The errors map without `url`'s entry (the same object when there is none, so
 // no re-render). Applied when a request for `url` starts: an error belongs to
 // the attempt that failed, and without this a retry that then succeeded still
