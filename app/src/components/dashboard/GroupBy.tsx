@@ -14,7 +14,7 @@ const GROUPS: { id: GroupId; label: string; short?: string; title: string }[] = 
   { id: "country", label: "Country", title: "Species by country or ocean area" },
   { id: "realm", label: "Realm", title: "Species by realm: on land, in freshwater, in the sea" },
   { id: "place", label: "Place", title: "Species GBIF has records of in a place: around a point, or in a protected area" },
-  { id: "ssc", label: "Specialist Group", short: "SSC Group", title: "Species by IUCN SSC Specialist Group" },
+  { id: "ssc", label: "SSC Specialist Group", short: "SSC Group", title: "Species by IUCN SSC Specialist Group" },
 ];
 
 /**
@@ -62,10 +62,11 @@ export function GroupBy() {
                   : disabled
                     ? "text-zinc-400 dark:text-zinc-600 cursor-not-allowed"
                     : "text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200/70 dark:hover:bg-zinc-700"}`}>
+                {/* Short below a desktop, where the whole name would push the switch under the search. */}
                 {short ? (
                   <>
-                    <span className="sm:hidden">{text(short)}</span>
-                    <span className="max-sm:hidden">{text(label)}</span>
+                    <span className="lg:hidden">{text(short)}</span>
+                    <span className="max-lg:hidden">{text(label)}</span>
                   </>
                 ) : text(label)}
               </button>
