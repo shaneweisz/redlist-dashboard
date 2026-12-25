@@ -301,10 +301,12 @@ describe("redListSource", () => {
   });
 
   it("degrades rather than throwing when the assessment can't be read", async () => {
-    readAssessment.mockRejectedValue(new Error("Missing R2 credentials"));
+    // A storage error names the bucket's host, so its text is not passed on.
+    readAssessment.mockRejectedValue(new Error("getaddrinfo ENOTFOUND account.r2.cloudflarestorage.com"));
     expect(await redListSource.fetch({ ...QUERY, assessmentId: "1" })).toMatchObject({
       status: "error",
       works: [],
+      note: "Could not read the assessment",
     });
   });
 

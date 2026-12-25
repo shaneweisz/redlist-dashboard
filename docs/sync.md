@@ -344,7 +344,7 @@ The release is named once, `REDLIST_RELEASE` in `app/src/config/redlist-release.
 4. Save the BirdLife checklist the new release follows ([Inputs](#inputs)) and update its entry in `src/config/described-lists.ts`. The link stage stops if any bird's id or name differs.
 5. Run the sync and read the comparison: this month it is mostly the Red List.
 6. Bump `NARRATIVE_RELEASE` (`src/lib/redlist/narrative-release.ts`), then rebuild and upload the narratives (`npm run build-narratives`, `npm run upload-narratives-to-r2`), in the same PR. The build writes to `data/narratives/<release>/`, the folder the dev server reads. Files left directly in `data/narratives/` are ignored.
-7. Upload the assessments (`npm run upload-assessments-to-r2`, about 378,000 small files) before the PR merges. The Red List tab and the literature timeline read each assessment from `assessments/<release>/` in the data bucket, a folder that follows `REDLIST_RELEASE`: until the upload, the new release has no assessment text. A run that stopped can be run again; it skips what is already there.
+7. Upload the assessments (`npm run upload-assessments-to-r2`, about 378,000 small files) before the PR merges. The Red List tab and the literature timeline read each assessment from `assessments/<release>/` in the data bucket, a folder that follows `REDLIST_RELEASE`: until the upload, the new release has no assessment text, so the build refuses to deploy it (`scripts/build/check-assessments-uploaded.ts`). A run that stopped can be run again; it skips what is already there. It refuses any database but `redlist_<release>`.
 8. Upload the range maps of the release's new assessments ([below](#range-maps-for-a-release)).
 
 ### When the Red List and CoL both move

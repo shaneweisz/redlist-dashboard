@@ -25,6 +25,16 @@ export function assessmentKey(assessmentId: number | string): string {
   return `${ASSESSMENTS_PREFIX}/${assessmentId}.json.gz`;
 }
 
+/**
+ * Written last by the upload, once every assessment is in the folder. The
+ * build looks for it (scripts/build/check-assessments-uploaded.ts), so a
+ * release can't deploy before its assessments are there.
+ */
+export const ASSESSMENTS_COMPLETE_KEY = `${ASSESSMENTS_PREFIX}/complete.json`;
+
+/** How long to wait for the bucket before giving up on a read. */
+const TIMEOUT_MS = 10_000;
+
 let client: S3Client | null = null;
 
 function r2(): S3Client {
@@ -41,14 +51,17 @@ function r2(): S3Client {
   return client;
 }
 
-/** One assessment, or null if the release has none with this id. */
+/** One assessment, or null if the release has none with this id (or it is no id at all). */
 export async function readAssessment(assessmentId: number | string, signal?: AbortSignal): Promise<RedListAssessment | null> {
+  // The id becomes part of an object key, and can come straight from a URL.
+  if (!/^\d+$/.test(String(assessmentId))) return null;
   const bucket = process.env.R2_DATA_BUCKET_NAME;
   if (!bucket) throw new Error("R2_DATA_BUCKET_NAME environment variable not set");
+  const timeout = AbortSignal.timeout(TIMEOUT_MS);
   try {
     const response = await r2().send(
       new GetObjectCommand({ Bucket: bucket, Key: assessmentKey(assessmentId) }),
-      { abortSignal: signal },
+      { abortSignal: signal ? AbortSignal.any([signal, timeout]) : timeout },
     );
     const body = await response.Body?.transformToByteArray();
     if (!body) return null;

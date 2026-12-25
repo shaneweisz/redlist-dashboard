@@ -91,7 +91,9 @@ export const redListSource: SourceAdapter = {
         .filter((w): w is LiteratureWork => w !== null);
       return { status: "ok", works, upstreamTotal: references.length, note: null };
     } catch (error) {
-      return failed(error);
+      // A storage error names the bucket's host; the note is shown to readers.
+      const known = error instanceof SourceHttpError || (error instanceof Error && error.name === "AbortError");
+      return failed(known ? error : new SourceHttpError("error", "Could not read the assessment"));
     }
   },
 };

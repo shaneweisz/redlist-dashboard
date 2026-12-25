@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "prebuild": "npm run fetch-data-from-r2 && npx tsx scripts/build/check-specialist-group-seeds.ts && npm run fetch-duckdb-ext && npm run build-prebuilt",
+    "prebuild": "npm run fetch-data-from-r2 && npx tsx scripts/build/check-specialist-group-seeds.ts && npx tsx scripts/build/check-assessments-uploaded.ts && npm run fetch-duckdb-ext && npm run build-prebuilt",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
