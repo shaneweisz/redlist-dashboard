@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { LuLocateFixed, LuMap } from "react-icons/lu";
 import Link from "next/link";
@@ -13,6 +13,7 @@ import { PlaceFinder, RadiusChips } from "@/components/mapping/PlaceFinder";
 import { placeOnMap } from "@/lib/mapping/place-on-map";
 import { PARK_BOUNDARY_OFFSET, areaFilter, placeFilterChecklistHref, placeFilterFromSearch } from "@/lib/checklist/from-place";
 import { protectedSite, type ProtectedAreaHit } from "@/lib/mapping/protected-area-search";
+import { protectedAreasCitation } from "@/lib/mapping/protected-areas";
 import { locate, locateFailureMessage, platformOf } from "@/lib/mapping/locate";
 import { NEARBY_RADIUS_DEFAULT } from "@/lib/mapping/nearby-species";
 import { circlePlace, placeLabel, type PlaceFilter } from "@/lib/place";
@@ -95,6 +96,16 @@ export function PlaceCard() {
   const boundary = answer?.boundary ?? null;
   const onMap = useMemo(() => (filter ? placeOnMap(filter.place, boundary) : null), [filter, boundary]);
 
+  // A protected area's boundary is Protected Planet's: cited as its terms ask, with the release it came from.
+  const isPark = filter?.place.kind === "park";
+  const [citation, setCitation] = useState<string | null>(null);
+  useEffect(() => {
+    if (!isPark) return;
+    let current = true;
+    protectedAreasCitation().then((text) => { if (current) setCitation(text); });
+    return () => { current = false; };
+  }, [isPark]);
+
   // What the answer could not cover, for those who ask how it was made.
   const extra = (
     <>
@@ -119,6 +130,7 @@ export function PlaceCard() {
         </span>
       )}
       {answer?.simplified && <span className="mt-1 block">This protected area was searched on a simplified boundary.</span>}
+      {isPark && citation && <span className="mt-1 block" data-place-citation>Boundary: {citation}</span>}
     </>
   );
 

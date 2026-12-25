@@ -17,6 +17,31 @@ export const MAP_SERVER =
   "https://data-gis.unep-wcmc.org/server/rest/services/ProtectedSites/The_World_Database_of_Protected_Areas/MapServer";
 
 /**
+ * How Protected Planet asks to be cited, without the release: its terms want
+ * the month and year of the release too, which only the service knows.
+ */
+export const PROTECTED_AREAS_CITATION =
+  "UNEP-WCMC and IUCN, Protected Planet: The World Database on Protected and Conserved Areas (WDPCA) [On-line], Cambridge, UK: UNEP-WCMC and IUCN. Available at: https://www.protectedplanet.net/.";
+
+let citation: Promise<string> | null = null;
+
+/**
+ * The citation for the release the service is serving now, as the service
+ * words it (it names the month). Asked once a page; if the service doesn't
+ * answer, the citation without the release, and it is asked again next time.
+ */
+export function protectedAreasCitation(): Promise<string> {
+  citation ??= fetch(`${MAP_SERVER}?f=json`)
+    .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`WDPA service failed: ${r.status}`))))
+    .then((service: { copyrightText?: string }) => service.copyrightText?.trim() || Promise.reject(new Error("WDPA service gave no citation")))
+    .catch(() => {
+      citation = null;
+      return PROTECTED_AREAS_CITATION;
+    });
+  return citation;
+}
+
+/**
  * The overlay's own symbology, applied to the service's own tiles.
  *
  * WDPA renders as green fills — near-invisible over the terrain basemap, which

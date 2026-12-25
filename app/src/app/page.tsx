@@ -243,6 +243,15 @@ export default function RedListPage() {
           >
             Species+
           </a>
+          ,{" "}
+          <a
+            href="https://www.protectedplanet.net"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline hover:text-zinc-600 dark:hover:text-zinc-300"
+          >
+            Protected Planet
+          </a>
           , and{" "}
           <a
             href="https://www.catalogueoflife.org"
