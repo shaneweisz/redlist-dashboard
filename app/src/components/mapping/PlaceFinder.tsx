@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { LuMapPin } from "react-icons/lu";
 import { PlaceSearchSections } from "@/components/mapping/PlaceSearchSections";
 import { chartControlClass } from "@/components/redlist/chart-controls";
 import { useSearchResults } from "@/hooks/mapping/useSearchResults";
@@ -20,6 +21,7 @@ const TYPING_PAUSE_MS = 400;
  */
 export function PlaceFinder({
   busy = false,
+  large = false,
   current,
   bias,
   onSearch,
@@ -28,6 +30,8 @@ export function PlaceFinder({
   onPickPlace,
   onPreviewPlace,
 }: {
+  /** The Place view's way in: as tall as the page's search. */
+  large?: boolean;
   /** The place in force, shown in the box until another is typed: a pick replaces it. */
   current?: string;
   /** A pick is on its way: the results wait. */
@@ -84,7 +88,8 @@ export function PlaceFinder({
 
   return (
     <div data-place-finder className="flex flex-col gap-2">
-      <form onSubmit={(e) => { e.preventDefault(); search(); }}>
+      <form className="relative" onSubmit={(e) => { e.preventDefault(); search(); }}>
+        <LuMapPin aria-hidden className={`pointer-events-none absolute top-1/2 -translate-y-1/2 text-zinc-400 ${large ? "left-3 h-4 w-4" : "left-2.5 h-3.5 w-3.5"}`} />
         <input
           type="search"
           value={draft}
@@ -96,10 +101,10 @@ export function PlaceFinder({
           }}
           // Down goes into the results; Enter takes the first of them (or asks again).
           onKeyDown={(e) => { if (e.key === "ArrowDown" && rows()[0]) { e.preventDefault(); rows()[0].focus(); } }}
-          placeholder={current ?? "Search a protected area or place"}
+          placeholder={current ?? (large ? "Protected area, town or coordinates" : "Search a protected area or place")}
           title={current ? "Type to search for another place" : undefined}
           aria-label="Search for a place or protected area. Results appear as you type; the arrow keys move through them."
-          className={`w-full px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 ${current ? "placeholder-zinc-800 dark:placeholder-zinc-100 focus:placeholder-zinc-400" : "placeholder-zinc-400"} focus:outline-none focus:ring-2 focus:ring-zinc-400 dark:focus:ring-zinc-500 text-sm`}
+          className={`w-full ${large ? "h-10 pl-10 pr-3 text-base placeholder-shown:text-ellipsis" : "py-1.5 pl-8 pr-2.5 text-sm"} rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 ${current ? "placeholder-zinc-800 dark:placeholder-zinc-100 focus:placeholder-zinc-400" : "placeholder-zinc-400"} focus:outline-none focus:ring-2 focus:ring-zinc-400 dark:focus:ring-zinc-500`}
         />
       </form>
       {query.length > 0 && query.length < AREA_SEARCH_MIN && (

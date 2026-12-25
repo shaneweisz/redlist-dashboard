@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import { LuSearch } from "react-icons/lu";
 import { HoverTooltip } from "@/components/redlist/tooltips";
 import { chartControlClass } from "@/components/redlist/chart-controls";
 import { Spinner } from "@/components/dashboard/parts";
@@ -106,6 +107,8 @@ export function AssessmentTextCard() {
         }}
         className="flex items-center gap-1.5"
       >
+        <div className="relative min-w-0 flex-1">
+        <LuSearch aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400" />
         <input
           type="search"
           value={draft}
@@ -115,8 +118,9 @@ export function AssessmentTextCard() {
             if (!e.target.value && assessmentTextQuery) apply("");
           }}
           aria-label="Search the assessment text"
-          className="min-w-0 flex-1 px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-zinc-400 dark:focus:ring-zinc-500 text-sm disabled:opacity-50"
+          className="w-full py-1.5 pl-8 pr-2.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-zinc-400 dark:focus:ring-zinc-500 text-sm disabled:opacity-50"
         />
+        </div>
         <button
           type="submit"
           disabled={draft.trim().length < 2 || draft.trim() === assessmentTextQuery}

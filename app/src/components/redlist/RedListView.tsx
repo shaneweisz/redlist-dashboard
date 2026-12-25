@@ -10,20 +10,11 @@ import { PanesLayout } from "@/components/dashboard/panes/PanesLayout";
 import { PanesBar } from "@/components/dashboard/panes/PanesBar";
 import { ScopePicker } from "@/components/dashboard/ScopePicker";
 import { GroupBy } from "@/components/dashboard/GroupBy";
+import { ExampleLink, Examples } from "@/components/dashboard/Examples";
 import { ChecklistLink } from "@/components/ChecklistLink";
 import { SpeciesSearchBar } from "@/components/SpeciesSearchBar";
 import { useBrand } from "@/components/BrandProvider";
 
-/** One of the example views above the search, as a chip: a plain link, so
- *  it can also be opened in a new tab or copied. */
-function ExampleLink({ href, children }: { href: string; children: React.ReactNode }) {
-  return (
-    <a href={href}
-      className="inline-flex items-center whitespace-nowrap max-sm:whitespace-normal rounded-full max-sm:rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2.5 py-1 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 hover:border-zinc-300 dark:hover:bg-zinc-800 dark:hover:border-zinc-600 transition-colors">
-      {children}
-    </a>
-  );
-}
 // Each is worded as the filters it sets, taxon first, as they are picked.
 // Each example shows a filter worth knowing exists: Data Deficient sorted by
 // new GBIF records (the sort shows in the list it opens; the chip leaves it
@@ -62,24 +53,16 @@ export default function RedListView(props: RedListViewProps = {}) {
       </DashboardContext.Provider>
     );
   }
-  // Ready-made views: what the site finds, shown rather than described. They
-  // set filters (they don't search), so they sit under the table whose views
-  // they open: the table comes first for those who know the site, and the
-  // examples are there once a newcomer has read it. One row on a desktop,
-  // wrapping when narrower, each row starting at the same edge (not back
-  // under the label); on a phone they
-  // stack under the label, their text wrapping if it must. The label
-  // ("Example filters": says they set filters, so a newcomer learns there are
-  // filters to set) is in Group by's type, so the page's labels read as one set.
+  // The examples set filters (they don't search), so they sit under the table
+  // whose views they open: the table comes first for those who know the site,
+  // and the examples are there once a newcomer has read it. "Example filters"
+  // says they set filters, so a newcomer learns there are filters to set.
   const examples = (
-    <div data-example-chips className="flex max-sm:flex-col items-start gap-x-2 gap-y-1.5 min-w-0">
-      <span className="shrink-0 text-sm leading-[26px] text-zinc-500 dark:text-zinc-400 whitespace-nowrap">Example filters</span>
-      <div className="min-w-0 flex flex-wrap gap-1.5 text-xs [&>*]:max-w-full">
-        <ExampleLink href={DD_TURTLES_HREF}>Turtles, Data Deficient, assessed 10+ years ago</ExampleLink>
-        <ExampleLink href={CHYTRID_AMPHIBIANS_HREF}>Amphibians, threatened, &ldquo;chytrid&rdquo; in assessment</ExampleLink>
-        <ExampleLink href={MADAGASCAR_ENDEMICS_HREF}>Plants, endemic to Madagascar, not yet assessed</ExampleLink>
-      </div>
-    </div>
+    <Examples label="Example filters">
+      <ExampleLink href={DD_TURTLES_HREF}>Turtles, Data Deficient, assessed 10+ years ago</ExampleLink>
+      <ExampleLink href={CHYTRID_AMPHIBIANS_HREF}>Amphibians, threatened, &ldquo;chytrid&rdquo; in assessment</ExampleLink>
+      <ExampleLink href={MADAGASCAR_ENDEMICS_HREF}>Plants, endemic to Madagascar, not yet assessed</ExampleLink>
+    </Examples>
   );
   // Before a taxon is picked: the panes' bar (where a taxon's has the
   // breadcrumb, nothing), so going in and out of a taxon keeps the page's

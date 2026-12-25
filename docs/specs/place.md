@@ -291,15 +291,23 @@ covers:
 
 ### R11. The Place view
 
-"Place" is the fifth choice in Group by, after Specialist Group
-(`layout=place`). It is where a place is picked, with a map where the other
-groupings have a table. It has no species list, category scope or per-species
-records: the dashboard it opens has those.
+"Place" is the fourth choice in Group by, after Country and Realm, the other two
+by where a species is, and before SSC Specialist Group (`layout=place`). It is
+where a place is picked, with a map where the other groupings have a table. It
+has no species list, category scope or per-species records: the dashboard it
+opens has those.
 
 **It opens as a search, not a map**, unless it opens on a place: the search
 (R19), "Use my location" and "Pick on a map". A protected area found here opens
 its species at once: the name was the choice. Anything else picked, or "Pick on
 a map", opens the map.
+
+Above them one line says what a place's species are: "Find the species with GBIF
+records in a place". Under them are three examples, links to one of each thing a
+place can be: a protected area, a circle around a town, and a place with filters
+on it. There are no filters to set here: they are on the page a place opens. On
+a desktop each is a card with the place on a small map; on a phone, a chip. They
+are hidden while something is typed.
 
 **With the map open**, a panel beside it (above it on a narrow screen) holds the
 search and what is picked, with one button that opens it. At first nothing is

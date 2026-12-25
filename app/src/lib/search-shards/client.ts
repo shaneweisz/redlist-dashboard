@@ -34,7 +34,8 @@ function loadManifest(): Promise<SearchShardManifest | null> {
   manifestPromise ??= fetch(`${base()}/manifest.json`)
     .then((res) => (res.ok ? (res.json() as Promise<SearchShardManifest>) : null))
     .then((m) => (m && m.v === 1 && m.sync === SYNC ? m : null))
-    .catch(() => null);
+    // A network error, not a deployment without shards: the next search asks again.
+    .catch(() => { manifestPromise = null; return null; });
   return manifestPromise;
 }
 
@@ -87,17 +88,32 @@ export async function searchFromShards(query: string, limit = 10): Promise<Searc
   return { results, taxa };
 }
 
-/** The search the dropdown runs: shards first, the live route for whatever they can't answer. */
-export async function search(query: string, limit = 10, signal?: AbortSignal): Promise<SearchResponse> {
+/**
+ * searchFromShards, telling its two empty answers apart: null when no name starts with
+ * the query, "unavailable" when there are no shards here or one fails to load.
+ */
+export async function searchFast(query: string, limit = 10): Promise<SearchResponse | null | "unavailable"> {
   try {
-    const fromShards = await searchFromShards(query, limit);
-    if (fromShards) return fromShards;
+    // First and once: asked again after, a manifest that failed and then loads would
+    // pass for "no match" though no shard was read.
+    if (query.length >= 2 && !(await loadManifest())) return "unavailable";
+    return await searchFromShards(query, limit);
   } catch {
-    // A shard failed to load — the route still answers.
+    return "unavailable";
   }
+}
+
+/** The live route: slower (~20 s cold), and finds what starts no name. */
+export async function searchRoute(query: string, limit = 10, signal?: AbortSignal): Promise<SearchResponse> {
   signal?.throwIfAborted();
   const res = await fetch(`/api/search?q=${encodeURIComponent(query)}&limit=${limit}`, { signal });
   if (!res.ok) throw new Error("Search failed");
   const data = await res.json();
   return { results: data.results ?? [], taxa: data.taxa ?? [] };
+}
+
+/** Shards first, the live route for whatever they can't answer. */
+export async function search(query: string, limit = 10, signal?: AbortSignal): Promise<SearchResponse> {
+  const fast = await searchFast(query, limit);
+  return fast && fast !== "unavailable" ? fast : searchRoute(query, limit, signal);
 }

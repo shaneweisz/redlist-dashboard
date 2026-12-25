@@ -2,6 +2,7 @@
 
 import React, { useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
+import { LuLocateFixed, LuMap } from "react-icons/lu";
 import Link from "next/link";
 import { HoverTooltip } from "@/components/redlist/tooltips";
 import { chartControlClass } from "@/components/redlist/chart-controls";
@@ -155,12 +156,14 @@ export function PlaceCard() {
         />
 
         <div className="flex flex-wrap items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400">
-          <button type="button" disabled={busy} onClick={() => void nearMe()} className={chartControlClass(false, "")}>
+          <button type="button" disabled={busy} onClick={() => void nearMe()} className={`inline-flex items-center gap-1 ${chartControlClass(false, "")}`}>
+            <LuLocateFixed aria-hidden className="h-3 w-3 shrink-0 text-zinc-400" />
             Use my location
           </button>
           {/* The map is a landing page, which is always of the species assessed. */}
           {!isNewAssessments && (
-            <button type="button" onClick={goToPlaceView} className={chartControlClass(false, "")}>
+            <button type="button" onClick={goToPlaceView} className={`inline-flex items-center gap-1 ${chartControlClass(false, "")}`}>
+              <LuMap aria-hidden className="h-3 w-3 shrink-0 text-zinc-400" />
               Pick on a map
             </button>
           )}

@@ -98,6 +98,18 @@ export const CATEGORY_COLORS: Record<string, string> = {
   T: "#ea580c",
 };
 
+/**
+ * A category's colour for text on its own tint or on the page. The pale ones
+ * (EN orange, VU yellow, NT lime, LC green) are hard to read on white, so in light mode
+ * globals.css darkens them (--category-ink-*); on dark they are as they are.
+ */
+export const categoryInk = (category: string): string =>
+  `var(--category-ink-${category}, ${CATEGORY_COLORS[category] ?? CATEGORY_COLORS.NE})`;
+
+/** Text on a category's solid colour: dark on the pale ones, white on the rest. */
+export const textOnCategory = (category: string): string =>
+  ["VU", "NT", "LC", "NE"].includes(category) ? "#18181b" : "#ffffff";
+
 // Category order for sorting (most threatened first)
 export const CATEGORY_ORDER: Record<string, number> = {
   EX: 0,

@@ -1,11 +1,9 @@
-import type { CSSProperties } from "react";
-import { CATEGORY_COLORS, categoryName, normalizeCategory } from "@/config/taxa";
+import { CATEGORY_COLORS, categoryInk, categoryName, normalizeCategory } from "@/config/taxa";
 
-/**
- * A Red List category on a tint of its colour, the text a dark shade of it (a
- * light one in dark mode): the colour itself doesn't read on its tint, yellow
- * least of all.
- */
+/** Dark enough to be hard to read on their own tint in dark mode: white on the colour itself, as in the species list. */
+const SOLID = ["EX", "EW", "RE"];
+
+/** A Red List category, in the species list's colours. */
 export function CategoryBadge({ code, named = false, className = "px-1.5 py-0.5 text-xs" }: {
   code: string;
   /** The name after the code, for the one badge a view is about. */
@@ -13,10 +11,12 @@ export function CategoryBadge({ code, named = false, className = "px-1.5 py-0.5 
   className?: string;
 }) {
   const name = categoryName(code);
+  const category = normalizeCategory(code);
+  const color = CATEGORY_COLORS[category] ?? CATEGORY_COLORS.NE;
   return (
     <span
-      className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded bg-[color-mix(in_srgb,var(--category)_22%,white)] font-semibold text-[color-mix(in_srgb,var(--category)_40%,black)] dark:bg-[color-mix(in_srgb,var(--category)_30%,#18181b)] dark:text-[color-mix(in_srgb,var(--category)_45%,white)] ${className}`}
-      style={{ "--category": CATEGORY_COLORS[normalizeCategory(code)] ?? "#6b7280" } as CSSProperties}
+      className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded font-semibold ${className}`}
+      style={SOLID.includes(category) ? { backgroundColor: color, color: "#fff" } : { backgroundColor: color + "20", color: categoryInk(category) }}
       title={name}
     >
       {code}

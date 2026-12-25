@@ -3,7 +3,7 @@
 /** One species on the checklist: its tick box, photo, names and records. */
 import { useEffect, useRef, useState } from "react";
 import TaxaIcon from "@/components/TaxaIcon";
-import { CATEGORY_COLORS, normalizeCategory } from "@/config/taxa";
+import { CATEGORY_COLORS, categoryInk, normalizeCategory } from "@/config/taxa";
 import { useSettledInView } from "@/hooks/useSettledInView";
 import { categoryLabel, compactCount, topLevelGroupOf } from "@/lib/mapping/explore-species";
 import { cachedThumbnail, loadThumbnail, type InatThumbnail } from "@/lib/redlist/inat-thumbnail";
@@ -76,10 +76,8 @@ export function ChecklistPhoto({ s, size = 44, large = false }: { s: ChecklistSp
  * The Red List category as the site shows it — the code, tinted in its
  * colour — on every row, Not Evaluated included: whether a species has been
  * assessed at all is part of what this dashboard is about. Threatened ones
- * still stand out by colour. The pale colours (VU yellow, NT lime) are
- * darkened for the text alone, which they're unreadable as on white.
+ * still stand out by colour.
  */
-const TAG_TEXT: Record<string, string> = { VU: "#a16207", NT: "#4d7c0f", LC: "#15803d", NE: "#71717a", DD: "#52525b" };
 function CategoryTag({ category }: { category: string }) {
   const c = normalizeCategory(category);
   const colour = CATEGORY_COLORS[c] ?? CATEGORY_COLORS.NE;
@@ -87,7 +85,7 @@ function CategoryTag({ category }: { category: string }) {
     <span
       title={categoryLabel(category)}
       className="ml-1.5 inline-block shrink-0 rounded px-1 text-[10px] font-semibold"
-      style={{ color: TAG_TEXT[c] ?? colour, backgroundColor: `${colour}26` }}
+      style={{ color: categoryInk(c), backgroundColor: `${colour}26` }}
     >
       {c}
     </span>
