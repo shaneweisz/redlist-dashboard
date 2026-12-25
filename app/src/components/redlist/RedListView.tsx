@@ -55,10 +55,10 @@ export default function RedListView(props: RedListViewProps = {}) {
   }
   // The examples set filters (they don't search), so they sit under the table
   // whose views they open: the table comes first for those who know the site,
-  // and the examples are there once a newcomer has read it. "Example filters"
+  // and the examples are there once a newcomer has read it. "Try these filters"
   // says they set filters, so a newcomer learns there are filters to set.
   const examples = (
-    <Examples label="Example filters">
+    <Examples label="Try these filters">
       <ExampleLink href={DD_TURTLES_HREF}>Turtles, Data Deficient, assessed 10+ years ago</ExampleLink>
       <ExampleLink href={CHYTRID_AMPHIBIANS_HREF}>Amphibians, threatened, &ldquo;chytrid&rdquo; in assessment</ExampleLink>
       <ExampleLink href={MADAGASCAR_ENDEMICS_HREF}>Plants, endemic to Madagascar, not yet assessed</ExampleLink>
@@ -76,7 +76,7 @@ export default function RedListView(props: RedListViewProps = {}) {
     {/* The scope (global or a region's assessments) is a setting of the
         whole page, rarely changed, so it is an icon in the bar (ScopePicker).
         On a phone a region's name takes the checklist icon's place: it says
-        what every number is of, and the footer links the checklists too. */}
+        what every number is of. */}
     <PanesBar sticky search={false} tools={<><span className={assessmentScope ? "max-sm:hidden sm:contents" : "contents"}><ChecklistLink /></span><ScopePicker /></>} nav={brand.subtitle ? (
       <h1 className="max-sm:sr-only flex items-center gap-3 min-w-0 text-sm font-medium text-zinc-700 dark:text-zinc-200">
         <span aria-hidden className="text-zinc-300 dark:text-zinc-600">|</span>
