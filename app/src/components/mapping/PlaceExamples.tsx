@@ -14,11 +14,11 @@ import { parsePlace } from "@/lib/place";
  */
 const EXAMPLES = [
   { place: "-23.92917,31.46091,wdpa873", name: "Kruger National Park", filters: "taxa=all",
-    shows: "Species with GBIF records inside its boundary" },
+    shows: "Whole park" },
   { place: "52.205,0.119,10", name: "Cambridge, UK", filters: "taxa=all",
-    shows: "Species with GBIF records within 10 km" },
+    shows: "Within 10 km" },
   { place: "-21.22027,47.46641,wdpa20287", name: "Ranomafana National Park", filters: "taxa=amphibians&categories=CR,EN,VU",
-    shows: "Threatened amphibians with GBIF records inside" },
+    shows: "Threatened amphibians" },
 ];
 type Example = (typeof EXAMPLES)[number];
 
@@ -38,9 +38,9 @@ function ExampleCard({ example }: { example: Example }) {
   const onMap = useMemo(() => placeOnMap(place, boundary), [place, boundary]);
   return (
     <a href={hrefOf(example)} data-place-example
-      className="flex min-w-0 gap-3 rounded-lg border max-sm:items-center sm:flex-col sm:gap-2 border-zinc-200 p-2 transition-colors hover:border-zinc-300 hover:bg-zinc-50 dark:border-zinc-700 dark:hover:border-zinc-600 dark:hover:bg-zinc-800">
-      <span className="block h-20 rounded-lg bg-zinc-100 max-sm:w-28 max-sm:shrink-0 sm:h-52 dark:bg-zinc-800">
-        {onMap && <PlaceSnippet place={onMap} label={example.name} height="h-20 sm:h-52" creditClass="max-sm:hidden" />}
+      className="flex min-w-0 gap-3 rounded-lg border-zinc-200 transition-colors max-sm:items-center sm:flex-col sm:gap-2 sm:border sm:p-2 hover:border-zinc-300 hover:bg-zinc-50 dark:border-zinc-700 dark:hover:border-zinc-600 dark:hover:bg-zinc-800">
+      <span className="block h-16 rounded-lg bg-zinc-100 max-sm:w-24 max-sm:shrink-0 sm:h-52 dark:bg-zinc-800">
+        {onMap && <PlaceSnippet place={onMap} label={example.name} height="h-16 sm:h-52" creditClass="max-sm:hidden" />}
       </span>
       <span className="min-w-0 sm:px-1 sm:pb-0.5">
         <span className="block text-sm font-medium sm:truncate text-zinc-900 dark:text-zinc-100">{example.name}</span>
