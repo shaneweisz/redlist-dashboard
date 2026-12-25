@@ -120,8 +120,10 @@ export function SpeciesDetail({ speciesKey, fill = false }: { speciesKey: string
               </button>
             )}
       </div>
-      {/* Content — overflow-hidden so child components don't extend past viewport */}
-      <div style={{ overflow: 'hidden', width: '100%' }} className={fill ? "flex-1 min-h-0" : undefined}>
+      {/* Content — clipped so child components don't extend past the viewport.
+          Clip, not hidden: hidden makes this a scroll container, and the Red
+          List tab's section links could not stick to the top of the pane. */}
+      <div style={{ overflow: 'clip', width: '100%' }} className={fill ? "flex-1 min-h-0" : undefined}>
       {gbifSpeciesKey ? (
         (visitedTabs.has("gbif")) && (
         <div className={fill ? "h-full" : undefined} style={{ display: activeDetailTab === "gbif" ? undefined : "none" }}>
@@ -212,7 +214,7 @@ export function SpeciesDetail({ speciesKey, fill = false }: { speciesKey: string
             currentAssessmentId={s.assessment_id ?? 0}
             currentCategory={s.category}
             currentAssessmentDate={s.assessment_date}
-            previousAssessments={((s.sis_taxon_id ? assessmentHistory[s.sis_taxon_id] : null) ?? s.previous_assessments ?? []).map((a) => ({ year: a.year, assessment_id: a.id, category: a.category, assessors: a.assessors, reviewers: a.reviewers, facilitators: a.facilitators, contributors: a.contributors, institutions: a.institutions }))}
+            previousAssessments={((s.sis_taxon_id ? assessmentHistory[s.sis_taxon_id] : null) ?? s.previous_assessments ?? []).map((a) => ({ year: a.year, assessment_id: a.id, category: a.category, date: a.date, assessors: a.assessors, reviewers: a.reviewers, facilitators: a.facilitators, contributors: a.contributors, institutions: a.institutions }))}
             speciesUrl={`https://www.iucnredlist.org/species/${s.sis_taxon_id}/${s.assessment_id}`}
           />
           )}

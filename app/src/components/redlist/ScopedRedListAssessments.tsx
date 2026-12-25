@@ -19,6 +19,7 @@ interface HistoryRow {
   id: number;
   year: string;
   category: string;
+  date?: string | null;
   assessors?: string | null;
   reviewers?: string | null;
   facilitators?: string | null;
@@ -63,7 +64,7 @@ export function loadScopeHistory(sisTaxonId: number, scope: string): Promise<His
 }
 
 const toTimeline = (rows: HistoryRow[]) => rows.map((a) => ({
-  year: a.year, assessment_id: a.id, category: a.category, assessors: a.assessors, reviewers: a.reviewers,
+  year: a.year, assessment_id: a.id, category: a.category, date: a.date, assessors: a.assessors, reviewers: a.reviewers,
   facilitators: a.facilitators, contributors: a.contributors, institutions: a.institutions,
 }));
 

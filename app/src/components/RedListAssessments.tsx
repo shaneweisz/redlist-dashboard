@@ -1,24 +1,27 @@
 "use client";
 
-import {
-  ASSESSMENT_NARRATIVES,
-  loadAssessment,
-  type LoadedAssessment,
-  type NarrativeField,
-  type RedListAssessment,
-} from "@/lib/redlist/assessment";
-import { useState, useEffect, useCallback, useMemo } from "react";
-import { CATEGORY_COLORS, CATEGORY_NAMES, normalizeCategory } from "@/config/taxa";
-import { stripHtml } from "@/lib/html-text";
-import { AssessmentSections, type AssessmentSection } from "@/components/redlist/AssessmentSections";
-import { Block, Pairs } from "@/components/redlist/AssessmentFacts";
-import { chartControlClass } from "@/components/redlist/chart-controls";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { LuArrowRight, LuExternalLink, LuTrendingDown, LuTrendingUp } from "react-icons/lu";
+import { loadAssessment, type LoadedAssessment, type RedListAssessment } from "@/lib/redlist/assessment";
+import { sameAssessmentDate } from "@/lib/redlist/assessment-changes";
+import { CHANGE_PERIODS, formatValue, populationChange, trendName } from "@/lib/redlist/assessment-fields";
+import { describeCriteria } from "@/lib/criteria";
+import { isOutdated, yearsMonthsSince } from "@/lib/outdated";
+import { categoryName } from "@/config/taxa";
 import { REDLIST_RELEASE } from "@/config/redlist-release";
+import { AssessmentChanges } from "@/components/redlist/AssessmentChanges";
+import { AssessmentDocument } from "@/components/redlist/AssessmentDocument";
+import { Block, Pairs } from "@/components/redlist/AssessmentFacts";
+import { CategoryBadge } from "@/components/redlist/CategoryBadge";
+import { CHART_SEGMENTED_CLASS, CHART_SELECT_CLASS, chartSegmentClass } from "@/components/redlist/chart-controls";
 
 interface PreviousAssessment {
+  /** The year it was published, which can be years after it was made. */
   year: string;
   assessment_id: number;
   category: string;
+  /** When it was made. Absent from a history that doesn't carry it. */
+  date?: string | null;
   assessors?: string | null;
   reviewers?: string | null;
   /**
@@ -43,165 +46,29 @@ interface RedListAssessmentsProps {
   speciesUrl: string;
 }
 
-// Format ISO date string to human-readable form (e.g. "25 July 2022")
+const LINK = "text-blue-600 hover:underline dark:text-blue-400";
+const MUTED = "text-zinc-500 dark:text-zinc-400";
+
+/** "25 July 2022". By the date as written: a time zone must not move it a day. */
 function formatDate(iso: string): string {
-  try {
-    const d = new Date(iso);
-    if (isNaN(d.getTime())) return iso;
-    return d.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
-  } catch {
-    return iso;
-  }
+  const d = new Date(`${iso.slice(0, 10)}T00:00:00Z`);
+  return isNaN(d.getTime()) ? iso : d.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 }
 
-// Safely extract category code from red_list_category (can be string or object)
-function getCategoryCode(cat: RedListAssessment["red_list_category"]): string {
-  if (!cat) return "?";
-  if (typeof cat === "string") return cat;
-  return cat.code || "?";
+function age(iso: string): string {
+  const { years, months } = yearsMonthsSince(iso.slice(0, 10));
+  const [n, unit] = years > 0 ? [years, "year"] : [months, "month"];
+  return n === 0 ? "this month" : `${n} ${unit}${n === 1 ? "" : "s"} ago`;
 }
 
-function CategoryBadge({ code, small }: { code: string; small?: boolean }) {
-  const normalized = normalizeCategory(code);
-  const color = CATEGORY_COLORS[normalized] || "#6b7280";
-  const name = CATEGORY_NAMES[normalized] || code;
-  const isLegacy = code !== normalized && !CATEGORY_NAMES[code];
-  return (
-    <span
-      className={`inline-flex items-center gap-1 font-semibold rounded ${small ? "text-xs px-1.5 py-0.5" : "text-sm px-2 py-1"}`}
-      style={{ backgroundColor: color + "20", color }}
-      title={isLegacy ? `${code} (legacy) -> ${name}` : name}
-    >
-      {code}
-      {!small && <span className="font-normal opacity-75">{name}</span>}
-    </span>
-  );
-}
-
-/**
- * The tabs, in the Red List website's order and under its names, Assessment
- * Information first: the rationale is the assessors' own summary of why the
- * species is in its category, and the credits go with it. Each tab carries the
- * website's structured data for it (habitats, countries, uses, parameters)
- * above the narrative. The website's External Data is left out; the species
- * row has GBIF, CITES and Taxonomy tabs of its own.
- */
-const NARRATIVE_FIELDS = [
-  "rationale",
-  "range",
-  "population",
-  "habitat",
-  "threats",
-  "use_trade",
-  "conservation_actions",
-] as const satisfies readonly NarrativeField[];
-const SECTIONS: readonly AssessmentSection[] = ["rationale", "taxonomy", ...NARRATIVE_FIELDS.slice(1), "bibliography"];
-const SECTION_LABELS: Partial<Record<AssessmentSection, string>> = {
-  ...Object.fromEntries(ASSESSMENT_NARRATIVES.map((n) => [n.field, n.title])),
-  rationale: "Assessment Information",
-};
-
-// Comparison view showing diff between two assessments
-function AssessmentComparison({
-  older,
-  newer,
-}: {
-  older: RedListAssessment;
-  newer: RedListAssessment;
-}) {
-  const olderCat = getCategoryCode(older.red_list_category);
-  const newerCat = getCategoryCode(newer.red_list_category);
-  const olderNorm = normalizeCategory(olderCat);
-  const newerNorm = normalizeCategory(newerCat);
-
-  const categoryChanged = olderNorm !== newerNorm;
-  const olderOrder = getCategoryThreatLevel(olderNorm);
-  const newerOrder = getCategoryThreatLevel(newerNorm);
-  const improved = newerOrder > olderOrder; // higher order = less threatened
-  const worsened = newerOrder < olderOrder;
-
-  const yearOf = (a: RedListAssessment) => a.year_published || a.assessment_date?.split("-")[0] || "?";
-  const unchanged = NARRATIVE_FIELDS.every(
-    (f) => (older[f] ? stripHtml(String(older[f])) : "") === (newer[f] ? stripHtml(String(newer[f])) : "")
-  );
-
-  return (
-    <div className="space-y-4">
-      {/* Category change header */}
-      {categoryChanged && (
-        <div
-          className={`flex items-center gap-3 p-3 rounded-lg text-sm ${
-            improved
-              ? "bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400"
-              : worsened
-              ? "bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400"
-              : "bg-zinc-50 dark:bg-zinc-800/50 text-zinc-600 dark:text-zinc-400"
-          }`}
-        >
-          <CategoryBadge code={olderCat} small />
-          <svg className="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14 5l7 7m0 0l-7 7m7-7H3" />
-          </svg>
-          <CategoryBadge code={newerCat} small />
-          <span className="ml-1">
-            {improved ? "Status improved" : worsened ? "Status worsened" : "Category changed"}
-          </span>
-        </div>
-      )}
-      {!categoryChanged && (
-        <div className="flex items-center gap-2 p-3 rounded-lg bg-zinc-50 dark:bg-zinc-800/50 text-sm text-zinc-500">
-          <CategoryBadge code={newerCat} small />
-          <span>Category unchanged between assessments</span>
-        </div>
-      )}
-
-      {/* Criteria change */}
-      {older.criteria !== newer.criteria && (older.criteria || newer.criteria) && (
-        <div className="text-sm space-y-1">
-          <div className="font-medium text-zinc-700 dark:text-zinc-300">Criteria</div>
-          <div className="flex gap-4 text-xs">
-            {older.criteria && (
-              <span className="text-zinc-400 line-through">{older.criteria}</span>
-            )}
-            {newer.criteria && (
-              <span className="text-zinc-600 dark:text-zinc-300">{newer.criteria}</span>
-            )}
-          </div>
-        </div>
-      )}
-
-      {unchanged ? (
-        <div className="text-sm text-zinc-400 italic py-2">
-          No changes in narrative text between these assessments.
-        </div>
-      ) : (
-        <div className="text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed">
-          <AssessmentSections
-            assessment={newer}
-            sections={SECTIONS}
-            labels={SECTION_LABELS}
-            compare={{
-              older: { assessment: older, label: `${yearOf(older)} assessment` },
-              newer: { assessment: newer, label: `${yearOf(newer)} assessment` },
-            }}
-          />
-        </div>
-      )}
-    </div>
-  );
-}
-
-function getCategoryThreatLevel(code: string): number {
-  const order: Record<string, number> = {
-    EX: 0, EW: 1, CR: 2, EN: 3, VU: 4, NT: 5, LC: 6, DD: 7, NE: 8,
-  };
-  return order[code] ?? 5;
+function getCategoryCode(cat: RedListAssessment["red_list_category"]): string | null {
+  return (typeof cat === "string" ? cat : cat?.code) || null;
 }
 
 // Loading spinner
 function Spinner({ text }: { text: string }) {
   return (
-    <div className="flex items-center gap-2 text-sm text-zinc-400 py-4">
+    <div className="flex items-center gap-2 text-sm text-zinc-500 dark:text-zinc-400 py-4">
       <svg className="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
         <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
         <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
@@ -211,6 +78,10 @@ function Spinner({ text }: { text: string }) {
   );
 }
 
+/**
+ * A species' Red List assessments: the one being read (the newest, until
+ * another is picked) as one page, or what changed in it since an earlier one.
+ */
 export default function RedListAssessments({
   currentAssessmentId,
   currentCategory,
@@ -218,218 +89,134 @@ export default function RedListAssessments({
   previousAssessments,
   speciesUrl,
 }: RedListAssessmentsProps) {
-  // All assessments timeline, sorted oldest-first (left to right).
-  // If previousAssessments includes the current one, use it directly;
-  // otherwise fall back to constructing from current* props.
-  const hasCurrentInHistory = previousAssessments.some((a) => a.assessment_id === currentAssessmentId);
-  const allAssessments = hasCurrentInHistory
-    ? [...previousAssessments].sort((a, b) => (a.year || "0").localeCompare(b.year || "0"))
-    : [
-        {
+  // Oldest first. The history usually includes the current assessment; until
+  // it has loaded, the current one stands alone.
+  const timeline = useMemo(() => {
+    const all: PreviousAssessment[] = previousAssessments.some((a) => a.assessment_id === currentAssessmentId)
+      ? [...previousAssessments]
+      : [...previousAssessments, {
           year: currentAssessmentDate?.split("-")[0] || "Current",
           assessment_id: currentAssessmentId,
           category: currentCategory,
-        },
-        ...previousAssessments,
-      ].sort((a, b) => (a.year || "0").localeCompare(b.year || "0"));
+          date: currentAssessmentDate,
+        }];
+    // The current one last whatever its year says: two can share a year.
+    const last = (a: PreviousAssessment) => (a.assessment_id === currentAssessmentId ? 1 : 0);
+    return all.sort((a, b) =>
+      last(a) - last(b) || (a.year || "0").localeCompare(b.year || "0") || (a.date ?? "").localeCompare(b.date ?? ""));
+  }, [previousAssessments, currentAssessmentId, currentCategory, currentAssessmentDate]);
 
-  /**
-   * Which assessment is being read: the newest, or the one clicked.
-   *
-   * History is fetched lazily, so allAssessments grows from 1 → N after mount
-   * and changes again when the species does. The selection is therefore derived
-   * rather than corrected afterwards — a click is remembered along with the
-   * size of the set it was made in, and stops counting when that set changes.
-   * As an effect that reset it, this raced the render that had already drawn
-   * the old index.
-   */
-  const [picked, setPicked] = useState<{ size: number; index: number } | null>(null);
-  const selectedIndex =
-    picked && picked.size === allAssessments.length ? picked.index : allAssessments.length - 1;
-  const setSelectedIndex = useCallback(
-    (index: number) => setPicked({ size: allAssessments.length, index }),
-    [allAssessments.length]
-  );
-  const [compareMode, setCompareMode] = useState(false);
-  /**
-   * What has been read, keyed by assessment id.
-   *
-   * One map rather than a map plus a loading set plus an error set plus a ref
-   * mirroring each: whether an assessment is loading is not state of its own,
-   * it is "what I hold does not include the one being asked for". The three
-   * sets had to be kept in step with each other by hand, and were written to
-   * from inside an effect, which is what made a stale render show a spinner
-   * over an assessment it already had.
-   */
+  // Picks are by id, and count only while the timeline has it: the history
+  // arrives after the first render.
+  const [picked, setPicked] = useState<number | null>(null);
+  const [baseline, setBaseline] = useState<number | null>(null);
+  const [comparing, setComparing] = useState(false);
+  const pickedIndex = timeline.findIndex((a) => a.assessment_id === picked);
+  const selectedIndex = pickedIndex >= 0 ? pickedIndex : timeline.length - 1;
+  const selected = timeline[selectedIndex];
+  const isCurrent = selectedIndex === timeline.length - 1;
+  const earlier = timeline.slice(0, selectedIndex);
+  // Compared with the last one made on another day: a reissue says little new.
+  const compared = earlier.find((a) => a.assessment_id === baseline)
+    ?? earlier.findLast((a) => !sameAssessmentDate(a.date, selected.date)) ?? earlier.at(-1);
+  const showChanges = comparing && !!compared;
+
+  /** What has been read, by assessment id. Loading is not state of its own: it is "wanted and not held". */
   const [held, setHeld] = useState<Record<number, LoadedAssessment>>({});
-
-  /** The assessments this view needs: the selected one, and its predecessor
-      when the two are being compared. */
-  const wanted = useMemo(() => {
-    const ids: number[] = [];
-    const selected = allAssessments[selectedIndex];
-    if (selected) ids.push(selected.assessment_id);
-    if (compareMode && selectedIndex > 0) ids.push(allAssessments[selectedIndex - 1].assessment_id);
-    return ids;
-  }, [allAssessments, selectedIndex, compareMode]);
-  const wantedKey = wanted.join(",");
-
-  /**
-   * Fetch what is wanted and not yet held.
-   *
-   * Keyed on the ids rather than on what is held, so arriving results don't
-   * restart it; the shared loader caches and de-dupes, so a re-run of this
-   * effect costs a map lookup rather than a request.
-   */
+  const load = useCallback((id: number) =>
+    loadAssessment(id).then((next) => setHeld((prev) => (prev[id]?.assessment ? prev : { ...prev, [id]: next }))), []);
+  const wantedKey = [selected.assessment_id, ...(showChanges ? [compared.assessment_id] : [])].join(",");
   useEffect(() => {
-    let live = true;
-    for (const id of wantedKey ? wantedKey.split(",").map(Number) : []) {
-      loadAssessment(id).then((next) => {
-        if (live) setHeld((prev) => (prev[id] ? prev : { ...prev, [id]: next }));
-      });
-    }
-    return () => {
-      live = false;
-    };
-  }, [wantedKey]);
-
+    for (const id of wantedKey.split(",").map(Number)) load(id);
+  }, [wantedKey, load]);
   /** Ask again for one that failed — a failure is usually the network. */
-  const retry = useCallback((assessmentId: number) => {
-    setHeld((prev) => {
-      const next = { ...prev };
-      delete next[assessmentId];
-      return next;
-    });
-    loadAssessment(assessmentId).then((next) => setHeld((prev) => ({ ...prev, [assessmentId]: next })));
-  }, []);
+  const retry = (id: number) => {
+    setHeld(({ [id]: _failed, ...rest }) => rest);
+    load(id);
+  };
 
-  const selectedAssessment = allAssessments[selectedIndex];
-  const selectedDetail = selectedAssessment ? held[selectedAssessment.assessment_id]?.assessment ?? null : null;
-  const olderAssessment = selectedIndex > 0 ? allAssessments[selectedIndex - 1] : null;
-  const olderDetail = olderAssessment ? held[olderAssessment.assessment_id]?.assessment ?? null : null;
+  // While another year loads, the one on screen stays, dimmed, so the page
+  // doesn't collapse and lose the reader's place.
+  const loaded = held[selected.assessment_id];
+  const [lastRead, setLastRead] = useState<number | null>(null);
+  if (loaded?.assessment && lastRead !== selected.assessment_id) setLastRead(selected.assessment_id);
+  const loading = !loaded;
+  const shown = loaded ? selected : timeline.find((a) => a.assessment_id === lastRead) ?? selected;
+  const detail = held[shown.assessment_id]?.assessment ?? null;
+  const base = compared ? held[compared.assessment_id] : undefined;
 
-  // Loading is what is wanted and not yet held; an error is what came back
-  // instead of an assessment.
-  const isLoading = !!selectedAssessment && !held[selectedAssessment.assessment_id];
-  const hasError = !!selectedAssessment && !!held[selectedAssessment.assessment_id]?.error;
-  // The assessment being read, not just the species: an older one in the
-  // timeline opens as that assessment on the website.
-  const selectedUrl = selectedDetail
-    ? selectedDetail.url || `https://www.iucnredlist.org/species/${selectedDetail.sis_taxon_id}/${selectedDetail.assessment_id}`
-    : speciesUrl;
-  const isCompareLoading = !!olderAssessment && !held[olderAssessment.assessment_id];
+  const failure = (a: PreviousAssessment) => (
+    <p role="alert" className="py-2 text-sm text-red-600 dark:text-red-400">
+      The {a.year} assessment did not load.{" "}
+      <button type="button" className="underline" onClick={() => retry(a.assessment_id)}>Try again</button>
+    </p>
+  );
+  const url = detail?.url
+    || (detail ? `https://www.iucnredlist.org/species/${detail.sis_taxon_id}/${detail.assessment_id}` : speciesUrl);
 
   return (
-    <div className="p-4 space-y-4">
-      {/* Header with timeline and controls */}
-      <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-        <div className="flex items-center gap-2">
-          <h3 className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
-            Red List Assessments
-          </h3>
-          <span className="text-xs text-zinc-400">
-            {allAssessments.length} assessment{allAssessments.length !== 1 ? "s" : ""}
-          </span>
-        </div>
+    <div className="@container space-y-4 p-4">
+      <AssessmentHeader detail={detail} assessment={shown} isCurrent={shown === timeline.at(-1)} url={url} />
 
-        <div className="flex items-center gap-2 sm:ml-auto">
-          {/* Compare toggle */}
-          {allAssessments.length >= 2 && (
-            <button
-              type="button"
-              aria-pressed={compareMode}
-              className={chartControlClass(compareMode, "bg-blue-600 text-white border-blue-600")}
-              onClick={() => setCompareMode(!compareMode)}
-            >
-              {compareMode ? "Exit comparison" : "Compare"}
+      {timeline.length > 1 && (
+        <History timeline={timeline} selected={selected} compared={showChanges ? compared : null} onSelect={setPicked}>
+          <div role="group" aria-label="Show" className={CHART_SEGMENTED_CLASS}>
+            <button type="button" aria-pressed={!showChanges} className={`${chartSegmentClass(!showChanges)} px-2`} onClick={() => setComparing(false)}>
+              Assessment
             </button>
+            <button type="button" aria-pressed={showChanges} disabled={!compared} title={compared ? undefined : "This is the earliest assessment"}
+              className={`${chartSegmentClass(showChanges)} px-2 disabled:cursor-not-allowed disabled:opacity-50`} onClick={() => setComparing(true)}>
+              What changed
+            </button>
+          </div>
+          {showChanges && (
+            <label className={`flex items-center gap-1 text-xs ${MUTED}`}>
+              since
+              <select value={compared.assessment_id} onChange={(e) => setBaseline(Number(e.target.value))} className={CHART_SELECT_CLASS}>
+                {[...earlier].reverse().map((a) => (
+                  <option key={a.assessment_id} value={a.assessment_id}>
+                    {a.year} · {a.category}{sameAssessmentDate(a.date, selected.date) ? " (same assessment date)" : ""}
+                  </option>
+                ))}
+              </select>
+            </label>
           )}
-
-          {/* IUCN link */}
-          <a
-            href={selectedUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-xs text-blue-500 hover:underline flex items-center gap-1"
-          >
-            View on IUCN Red List website
-            <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
-            </svg>
-          </a>
-        </div>
-      </div>
-
-      {/* Assessment timeline navigation */}
-      <div className="flex items-center gap-1 overflow-x-auto pb-1">
-        {allAssessments.map((a, i) => {
-          const normalized = normalizeCategory(a.category);
-          const color = CATEGORY_COLORS[normalized] || "#6b7280";
-          const isSelected = i === selectedIndex;
-          const isCompareTarget = compareMode && i === selectedIndex - 1;
-
-          return (
-            <button
-              key={a.assessment_id}
-              className={`flex flex-col items-center px-3 py-1.5 rounded-lg text-xs transition-colors flex-shrink-0 ${
-                isSelected
-                  ? "bg-zinc-100 dark:bg-zinc-800 ring-1 ring-zinc-300 dark:ring-zinc-600"
-                  : isCompareTarget
-                  ? "bg-blue-50 dark:bg-blue-900/20 ring-1 ring-blue-200 dark:ring-blue-800"
-                  : "hover:bg-zinc-50 dark:hover:bg-zinc-800/50"
-              }`}
-              onClick={() => setSelectedIndex(i)}
-              title={`${a.year} - ${a.category}`}
-            >
-              <span
-                className="font-semibold"
-                style={{ color }}
-              >
-                {a.category}
-              </span>
-              <span className="text-zinc-400 text-[10px]">{a.year}</span>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Content */}
-      {isLoading && <Spinner text="Loading assessment..." />}
-
-      {hasError && (
-        <div className="text-sm text-red-500 py-2">
-          Failed to load assessment details.{" "}
-          <button
-            className="underline hover:text-red-600"
-            onClick={() => selectedAssessment && retry(selectedAssessment.assessment_id)}
-          >
-            Retry
-          </button>
-        </div>
+        </History>
       )}
 
-      {/* Single assessment view */}
-      {!compareMode && selectedDetail && !isLoading && (
-        <AssessmentDetailView detail={selectedDetail} assessment={selectedAssessment} />
+      {!isCurrent && (
+        <p className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-700/50 dark:bg-amber-900/20 dark:text-amber-200">
+          The {selected.year} assessment has been superseded.{" "}
+          <button type="button" className="font-medium underline" onClick={() => setPicked(null)}>Read the current one ({timeline.at(-1)!.year})</button>
+        </p>
       )}
 
-      {/* Comparison view */}
-      {compareMode && !isLoading && !isCompareLoading && selectedDetail && olderDetail && (
-        <AssessmentComparison older={olderDetail} newer={selectedDetail} />
-      )}
+      {loaded?.error && failure(selected)}
+      {loading && !detail && <Spinner text="Loading assessment..." />}
 
-      {compareMode && !isLoading && isCompareLoading && (
-        <Spinner text="Loading comparison assessment..." />
-      )}
-
-      {compareMode && !olderAssessment && (
-        <div className="text-sm text-zinc-400 py-2 italic">
-          No previous assessment to compare with. This is the earliest assessment.
+      {showChanges ? (
+        base?.error ? failure(compared)
+          : loaded?.assessment && base?.assessment ? (
+            <AssessmentChanges
+              older={{ assessment: base.assessment, label: compared.year, category: compared.category }}
+              newer={{ assessment: loaded.assessment, label: selected.year, category: selected.category }}
+              reissue={sameAssessmentDate(base.assessment.assessment_date, loaded.assessment.assessment_date)}
+            />
+          ) : !loaded?.error && detail && <Spinner text="Loading both assessments..." />
+      ) : detail && !loaded?.error && (
+        <div aria-busy={loading} className={`transition-opacity ${loading ? "opacity-50" : ""}`}>
+          <AssessmentDocument
+            assessment={detail}
+            credits={creditsOf(detail, shown)}
+            years={[...timeline].reverse().map((a) => ({ id: a.assessment_id, label: `${a.year} · ${a.category}` }))}
+            selectedId={selected.assessment_id}
+            onSelect={setPicked}
+          />
         </div>
       )}
 
       {/* Footer attribution — required by IUCN Red List Terms of Use */}
-      <div className="text-[10px] text-zinc-400 dark:text-zinc-500 pt-2 space-y-1">
+      <div className="pt-2 text-[11px] text-zinc-500 dark:text-zinc-400">
         <p>
           IUCN ({new Date().getFullYear()}).{" "}
           <em>The IUCN Red List of Threatened Species.</em> Version {REDLIST_RELEASE}.{" "}
@@ -457,93 +244,127 @@ export default function RedListAssessments({
   );
 }
 
-function AssessmentDetailView({
-  detail,
-  assessment,
-}: {
-  detail: RedListAssessment;
+/** What it is listed as, on what grounds, how old that is, and the figures behind it. */
+function AssessmentHeader({ detail, assessment, isCurrent, url }: {
+  detail: RedListAssessment | null;
   assessment: PreviousAssessment;
+  isCurrent: boolean;
+  url: string;
 }) {
-  const catCode = getCategoryCode(detail.red_list_category) !== "?" ? getCategoryCode(detail.red_list_category) : assessment.category;
-  const assessmentUrl =
-    detail.url || `https://www.iucnredlist.org/species/${detail.sis_taxon_id}/${detail.assessment_id}`;
-  // Assessment credits, in the Red List's own billing order: who made the call,
-  // who checked it, then who else was involved. Filed under Assessment
-  // Information, as on the website. Each line is dropped when empty rather than
-  // shown as blank: contributors and institutions are absent on most
-  // assessments (67% and 81%).
-  const scope = (detail.scopes ?? []).map((x) => (typeof x === "string" ? x : x.description || x.code)).join(", ");
-  const credits = (
-    <div className="mb-3 space-y-3">
-      <Block>
-        <Pairs
-          narrow
-          rows={[
-            ["Assessors", assessment.assessors],
-            ["Reviewers", assessment.reviewers],
-            ["Facilitators", assessment.facilitators],
-            ["Contributors", assessment.contributors],
-            ["Institutions", assessment.institutions],
-            ["Scope", scope || null],
-          ]}
-        />
-      </Block>
-      {detail.rationale && <div className="text-[11px] font-medium uppercase tracking-wide text-zinc-400">Rationale</div>}
-    </div>
-  );
-  const hasNarrative = NARRATIVE_FIELDS.some((f) => !!detail[f]) || !!detail.references?.length || !!detail.taxonomy;
-
+  const category = getCategoryCode(detail?.red_list_category ?? null) ?? assessment.category;
+  const date = detail?.assessment_date ?? assessment.date ?? null;
+  const published = detail?.year_published ?? assessment.year;
+  const extinct = detail?.possibly_extinct ? "Possibly Extinct" : detail?.possibly_extinct_in_the_wild ? "Possibly Extinct in the Wild" : null;
+  const figures = detail ? keyFigures(detail) : [];
   return (
-    <div className="space-y-3">
-      {/* Assessment header */}
-      <div className="flex flex-wrap items-center gap-3">
-        <CategoryBadge code={catCode} />
-        {detail.criteria && (
-          <span className="text-sm text-zinc-500 font-mono">
-            Criteria: {detail.criteria}
-          </span>
-        )}
-        {detail.possibly_extinct && (
-          <span className="text-xs px-2 py-0.5 bg-black/10 dark:bg-white/10 text-red-600 dark:text-red-400 rounded font-medium">
-            Possibly Extinct
-          </span>
-        )}
-        {detail.possibly_extinct_in_the_wild && (
-          <span className="text-xs px-2 py-0.5 bg-black/10 dark:bg-white/10 text-red-600 dark:text-red-400 rounded font-medium">
-            Possibly Extinct in the Wild
-          </span>
-        )}
-      </div>
-
-      {/* Dates */}
-      <div className="flex flex-wrap items-center gap-3 text-xs text-zinc-400">
-        {detail.assessment_date && (
-          <span>Assessed: {formatDate(detail.assessment_date)}</span>
-        )}
-        {detail.year_published && (
-          <span>Published: {detail.year_published}</span>
-        )}
-      </div>
-
-      {hasNarrative ? (
-        <div className="space-y-2 text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed">
-          <AssessmentSections
-            assessment={detail}
-            sections={SECTIONS}
-            labels={SECTION_LABELS}
-            lead={{ rationale: credits }}
-            facts
-          />
-        </div>
-      ) : (
-        <div className="text-sm text-zinc-400 py-2 italic">
-          No detailed narrative data available for this assessment. View the full assessment on{" "}
-          <a href={assessmentUrl} target="_blank" rel="noopener noreferrer" className="text-blue-500 hover:underline">
-            IUCN Red List
+    <header className="space-y-3">
+      <div className="space-y-1.5">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          <CategoryBadge code={category} named className="px-2 py-1 text-sm" />
+          {detail?.criteria && <span className="text-sm font-medium text-zinc-900 dark:text-zinc-100">{detail.criteria}</span>}
+          {extinct && <span className="text-xs font-medium text-red-700 dark:text-red-400">{extinct}</span>}
+          <a href={url} target="_blank" rel="noopener noreferrer" className={`ml-auto inline-flex items-center gap-1 text-xs ${LINK}`}>
+            IUCN Red List website <LuExternalLink aria-hidden className="h-3 w-3" />
           </a>
-          .
         </div>
+        {describeCriteria(detail?.criteria, date).map((line) => (
+          <p key={line} className="text-xs text-zinc-600 dark:text-zinc-400">{line}</p>
+        ))}
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-zinc-600 dark:text-zinc-400">
+          {date && <span>Assessed {formatDate(date)} ({age(date)})</span>}
+          {/* The dashboard's own rule, which is about the assessment that stands. */}
+          {isCurrent && date && isOutdated(date) && (
+            <span title="Assessed more than 10 years ago" className="rounded bg-red-100 px-1.5 py-0.5 font-medium text-red-800 dark:bg-red-900/40 dark:text-red-200">
+              Needs updating
+            </span>
+          )}
+          {published && <span>Published {published}</span>}
+        </p>
+      </div>
+      {figures.length > 0 && (
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-2 border-y border-zinc-200 py-2.5 @xl:flex @xl:flex-wrap @xl:gap-x-8 dark:border-zinc-700/60">
+          {figures.map(({ label, value }) => (
+            <div key={label}>
+              <dt className={`text-xs ${MUTED}`}>{label}</dt>
+              <dd className="text-sm font-medium text-zinc-900 dark:text-zinc-100">{value}</dd>
+            </div>
+          ))}
+        </dl>
       )}
-    </div>
+    </header>
   );
+}
+
+/** The figures the criteria turn on, those recorded. The rest are in their sections. */
+function keyFigures(a: RedListAssessment): { label: string; value: ReactNode }[] {
+  const info = a.supplementary_info ?? {};
+  const trend = trendName(a.population_trend);
+  const TrendIcon = !trend ? null : /decreas/i.test(trend) ? LuTrendingDown : /increas/i.test(trend) ? LuTrendingUp : /stable/i.test(trend) ? LuArrowRight : null;
+  const period = CHANGE_PERIODS.find((p) => populationChange(info, p));
+  return [
+    { label: "Population trend", value: trend && <span className="inline-flex items-center gap-1">{TrendIcon && <TrendIcon aria-hidden className="h-3.5 w-3.5" />}{trend}</span> },
+    { label: `Population change (${period})`, value: period && populationChange(info, period) },
+    { label: "Mature individuals", value: formatValue(info.population_size) },
+    { label: "Extent of occurrence", value: formatValue(info.estimated_extent_of_occurence, "km²") },
+    { label: "Area of occupancy", value: formatValue(info.estimated_area_of_occupancy, "km²") },
+  ].filter((f) => f.value);
+}
+
+/** Every assessment, oldest first, scrolled to the one being read, with the view's controls (children) after them. */
+function History({ timeline, selected, compared, onSelect, children }: {
+  timeline: PreviousAssessment[];
+  selected: PreviousAssessment;
+  compared: PreviousAssessment | null;
+  onSelect: (id: number) => void;
+  children: ReactNode;
+}) {
+  const row = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = row.current;
+    const chip = el?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (el && chip) el.scrollLeft = chip.offsetLeft - (el.clientWidth - chip.offsetWidth) / 2;
+  }, [selected.assessment_id, timeline.length]);
+  return (
+    <section aria-label="Assessment history" className="space-y-2">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+        <h3 className="mr-auto text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+          History <span className={`font-normal ${MUTED}`}>{timeline.length} assessments</span>
+        </h3>
+        {children}
+      </div>
+      <div ref={row} className="relative flex gap-1 overflow-x-auto p-0.5">
+        {timeline.map((a, i) => {
+          const isSelected = a === selected;
+          const reissue = i > 0 && sameAssessmentDate(timeline[i - 1].date, a.date);
+          return (
+            <button key={a.assessment_id} type="button" aria-pressed={isSelected} onClick={() => onSelect(a.assessment_id)}
+              title={[
+                categoryName(a.category), `published ${a.year}`, a.date && `assessed ${formatDate(a.date)}`,
+                reissue && `same assessment date as ${timeline[i - 1].year}, so probably a reissue`,
+              ].filter(Boolean).join(", ")}
+              className={`flex shrink-0 flex-col items-center gap-1 rounded-md px-2.5 py-1.5 transition-colors ${isSelected
+                ? "bg-white ring-2 ring-zinc-800 dark:bg-zinc-800 dark:ring-zinc-200"
+                : a === compared ? "outline-2 outline-dashed outline-zinc-400" : "hover:bg-zinc-100 dark:hover:bg-zinc-800"}`}>
+              <CategoryBadge code={a.category} />
+              <span className="text-xs tabular-nums text-zinc-600 dark:text-zinc-400">{a.year}</span>
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+/** Who made it, in the Red List's own order; null when nobody is credited. */
+function creditsOf(detail: RedListAssessment, assessment: PreviousAssessment): ReactNode | null {
+  const scope = (detail.scopes ?? []).map((x) => (typeof x === "string" ? x : x.description || x.code)).join(", ");
+  const rows: [string, string | null | undefined][] = [
+    ["Assessors", assessment.assessors],
+    ["Reviewers", assessment.reviewers],
+    ["Facilitators", assessment.facilitators],
+    ["Contributors", assessment.contributors],
+    ["Institutions", assessment.institutions],
+    ["Scope", scope],
+  ];
+  return rows.some(([, v]) => v) ? <Block><Pairs narrow rows={rows} /></Block> : null;
 }

@@ -187,3 +187,43 @@ export function explainCriteria(criteria: string): string {
 
   return explanations.length > 0 ? ` (${explanations.join("; ")})` : "";
 }
+
+/** What each criterion means in the 2001 Categories and Criteria (v3.1), in a phrase. */
+const CRITERION_PHRASES: Record<string, string> = {
+  A1: "Past population reduction whose causes are reversible, understood and have ceased",
+  A2: "Past population reduction whose causes may be ongoing, not understood or not reversible",
+  A3: "Future population reduction",
+  A4: "Population reduction spanning past and future",
+  B1: "Small extent of occurrence",
+  B2: "Small area of occupancy",
+  C1: "Small population, declining at a set rate",
+  C2: "Small, declining population",
+  D: "Very small population",
+  D1: "Very small population",
+  D2: "Very restricted area of occupancy or few locations",
+  E: "Quantitative analysis of extinction risk",
+};
+const REDUCTION_BASES: Record<string, string> = {
+  a: "direct observation",
+  b: "an index of abundance",
+  c: "decline in range or habitat quality",
+  d: "levels of exploitation",
+  e: "introduced species, disease, hybridization or pollution",
+};
+
+/**
+ * An assessment's criteria in plain words, one phrase per criterion met.
+ *
+ * Only for assessments made since 2001, under v3.1: before it the same codes
+ * meant other things (A2 was a future reduction), so those get none.
+ */
+export function describeCriteria(criteria: string | null | undefined, assessed: string | null | undefined): string[] {
+  if (!criteria || !assessed || !(Number(assessed.slice(0, 4)) >= 2001)) return [];
+  const codes = parseCriteriaCodes(criteria);
+  return codes.filter((c) => CRITERION_PHRASES[c]).map((code) => {
+    const bases = code.startsWith("A")
+      ? Object.entries(REDUCTION_BASES).filter(([letter]) => codes.includes(code + letter)).map(([, words]) => words)
+      : [];
+    return `${code}: ${CRITERION_PHRASES[code]}${bases.length ? ` (from ${bases.join("; ")})` : ""}`;
+  });
+}
