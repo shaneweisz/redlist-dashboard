@@ -301,10 +301,11 @@ records: the dashboard it opens has those.
 its species at once: the name was the choice. Anything else picked, or "Pick on
 a map", opens the map.
 
-Under them are three examples, links to one of each thing a place can be: a
-protected area, a circle around a town, and a place with filters on it. There
-are no filters to set here: they are on the page a place opens. On a
-desktop each is a card with the place on a small map; on a phone, a chip. They
+Above them one line says what a place's species are: "Find the species with GBIF
+records in a place". Under them are three examples, links to one of each thing a
+place can be: a protected area, a circle around a town, and a place with filters
+on it. There are no filters to set here: they are on the page a place opens. On
+a desktop each is a card with the place on a small map; on a phone, a chip. They
 are hidden while something is typed.
 
 **With the map open**, a panel beside it (above it on a narrow screen) holds the

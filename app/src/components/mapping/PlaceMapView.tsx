@@ -450,6 +450,10 @@ export default function PlaceMapView({
     return (
       // A card in the column's width, as the other groupings' tables are: the tab is its title.
       <div data-place-map data-place-landing className="group flex flex-col gap-3 rounded-xl border border-zinc-200 bg-white p-3 sm:p-4 dark:border-zinc-800 dark:bg-zinc-900">
+        {/* What a place's species are, said before one is picked: recorded there, not known to live there. */}
+        <p data-place-lead className="text-sm text-zinc-600 dark:text-zinc-300">
+          Find the species with <strong className="font-semibold text-zinc-900 dark:text-zinc-100">GBIF records</strong> in a place
+        </p>
         <div className="flex gap-2 max-sm:flex-col sm:items-start">
           <div className="min-w-0 flex-1">{finder}</div>
           <div className="grid grid-cols-2 gap-2 sm:flex">

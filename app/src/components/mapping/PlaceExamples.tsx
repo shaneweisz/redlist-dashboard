@@ -15,11 +15,11 @@ import { parsePlace } from "@/lib/place";
  */
 const EXAMPLES = [
   { place: "-23.92917,31.46091,wdpa873", name: "Kruger National Park", filters: "taxa=all",
-    shows: "All species inside its boundary", chip: "Kruger National Park" },
+    shows: "Species with GBIF records inside its boundary", chip: "Kruger National Park" },
   { place: "52.205,0.119,10", name: "Cambridge, UK", filters: "taxa=all",
-    shows: "All species within 10 km", chip: "Within 10 km of Cambridge, UK" },
+    shows: "Species with GBIF records within 10 km", chip: "Within 10 km of Cambridge, UK" },
   { place: "-21.22027,47.46641,wdpa20287", name: "Ranomafana National Park", filters: "taxa=amphibians&categories=CR,EN,VU",
-    shows: "Threatened amphibians inside its boundary", chip: "Amphibians, threatened, in Ranomafana National Park" },
+    shows: "Threatened amphibians with GBIF records inside", chip: "Amphibians, threatened, in Ranomafana National Park" },
 ];
 type Example = (typeof EXAMPLES)[number];
 
