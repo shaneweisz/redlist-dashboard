@@ -88,8 +88,18 @@ export function AssessmentDocument({ assessment, credits, years, selectedId, onS
     scroller.scrollTop += el.getBoundingClientRect().top - scroller.getBoundingClientRect().top - offset;
   }, []);
 
-  // Which section is being read, from the scroll position.
-  useEffect(() => {
+  // Another year opens on the section being read in this one.
+  const readId = useRef(assessment.assessment_id);
+  useLayoutEffect(() => {
+    if (readId.current === assessment.assessment_id) return;
+    readId.current = assessment.assessment_id;
+    const el = sectionEl(active);
+    if (stuck && el) scrollTo(el, NAV_OFFSET);
+  }, [assessment, active, stuck, scrollTo]);
+
+  // Which section is being read, from the scroll position. Measured before the
+  // first paint, or the links would push the text down just after it shows.
+  useLayoutEffect(() => {
     const el = root.current;
     if (!el) return;
     const scroller = scrollerOf(el);
@@ -123,15 +133,6 @@ export function AssessmentDocument({ assessment, credits, years, selectedId, onS
     if (!row || !link) return;
     row.scrollLeft = link.offsetLeft - (row.clientWidth - link.offsetWidth) / 2;
   }, [active, long, stuck]);
-
-  // Another year opens on the section being read in this one.
-  const readId = useRef(assessment.assessment_id);
-  useLayoutEffect(() => {
-    if (readId.current === assessment.assessment_id) return;
-    readId.current = assessment.assessment_id;
-    const el = sectionEl(active);
-    if (stuck && el) scrollTo(el, NAV_OFFSET);
-  }, [assessment, active, stuck, scrollTo]);
 
   // A text search opens on the words it matched, once per answer.
   useEffect(() => {

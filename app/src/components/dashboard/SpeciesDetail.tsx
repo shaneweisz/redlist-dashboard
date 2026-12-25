@@ -4,7 +4,7 @@ import React from "react";
 import { placeLabel } from "@/lib/place";
 import { placeOnMap } from "@/lib/mapping/place-on-map";
 import LiteratureTimeline from "@/components/LiteratureTimeline";
-import RedListAssessments from "@/components/RedListAssessments";
+import RedListAssessments, { type CurrentAssessment } from "@/components/RedListAssessments";
 import ScopedRedListAssessments from "@/components/redlist/ScopedRedListAssessments";
 import CitesSummary from "@/components/CitesSummary";
 
@@ -44,6 +44,15 @@ export function SpeciesDetail({ speciesKey, fill = false }: { speciesKey: string
   const highlight = answer && s.assessment_id != null && assessmentText.rank.has(s.assessment_id)
     ? { terms: answer.terms, prefixes: answer.prefixes, field: textSnippets.get(s.assessment_id)?.field ?? null }
     : null;
+  // What the row knows of its assessment, for the Red List tab to open on while the rest loads.
+  const currentAssessment: CurrentAssessment = {
+    assessment_id: s.assessment_id ?? 0, category: s.category, date: s.assessment_date,
+    year: s.year_published ?? s.assessment_date?.slice(0, 4) ?? "Current",
+    criteria: s.criteria, count: s.assessment_count,
+    possiblyExtinct: s.possibly_extinct, possiblyExtinctInTheWild: s.possibly_extinct_in_the_wild,
+    assessors: s.latest_assessors, reviewers: s.latest_reviewers, facilitators: s.latest_facilitators,
+    contributors: s.latest_contributors, institutions: s.latest_institutions,
+  };
   return (
     <>
       {/* Tab bar */}
@@ -205,18 +214,12 @@ export function SpeciesDetail({ speciesKey, fill = false }: { speciesKey: string
           <ScopedRedListAssessments
             sisTaxonId={s.sis_taxon_id}
             pageScope={assessmentScope}
-            current={{ assessmentId: s.assessment_id ?? 0, category: s.category, date: s.assessment_date ?? null }}
+            current={currentAssessment}
             globalHistory={assessmentScope ? null : (assessmentHistory[s.sis_taxon_id] ?? null)}
           />
           ) : (
-          <RedListAssessments
-            sisTaxonId={s.sis_taxon_id ?? undefined}
-            currentAssessmentId={s.assessment_id ?? 0}
-            currentCategory={s.category}
-            currentAssessmentDate={s.assessment_date}
-            previousAssessments={((s.sis_taxon_id ? assessmentHistory[s.sis_taxon_id] : null) ?? s.previous_assessments ?? []).map((a) => ({ year: a.year, assessment_id: a.id, category: a.category, date: a.date, assessors: a.assessors, reviewers: a.reviewers, facilitators: a.facilitators, contributors: a.contributors, institutions: a.institutions }))}
-            speciesUrl={`https://www.iucnredlist.org/species/${s.sis_taxon_id}/${s.assessment_id}`}
-          />
+          // No taxon id to ask a history by.
+          <RedListAssessments current={currentAssessment} previousAssessments={[]} history="ready" speciesUrl="https://www.iucnredlist.org" />
           )}
           </TextHighlightContext.Provider>
         </div>

@@ -171,14 +171,3 @@ const LEGACY_CATEGORY_NAMES: Record<string, string> = {
 export function categoryName(code: string): string {
   return LEGACY_CATEGORY_NAMES[code] ?? CATEGORY_NAMES[code] ?? code;
 }
-
-/** The text colour that reads on a category's solid colour: the light ones (VU, NT, LC, EN) need black. */
-export function categoryTextColor(code: string): "#000000" | "#ffffff" {
-  const hex = CATEGORY_COLORS[normalizeCategory(code)] ?? "#6b7280";
-  const [r, g, b] = [1, 3, 5].map((i) => {
-    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
-    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  });
-  // WCAG relative luminance; 0.179 is where black and white contrast equally.
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.179 ? "#000000" : "#ffffff";
-}

@@ -6,6 +6,7 @@ import { loadAssessment, type LoadedAssessment, type RedListAssessment } from "@
 import { sameAssessmentDate } from "@/lib/redlist/assessment-changes";
 import { CHANGE_PERIODS, formatValue, populationChange, trendName } from "@/lib/redlist/assessment-fields";
 import { describeCriteria } from "@/lib/criteria";
+import { parseAssessors } from "@/lib/parseAssessors";
 import { isOutdated, yearsMonthsSince } from "@/lib/outdated";
 import { categoryName } from "@/config/taxa";
 import { REDLIST_RELEASE } from "@/config/redlist-release";
@@ -15,13 +16,14 @@ import { Block, Pairs } from "@/components/redlist/AssessmentFacts";
 import { CategoryBadge } from "@/components/redlist/CategoryBadge";
 import { CHART_SEGMENTED_CLASS, CHART_SELECT_CLASS, chartSegmentClass } from "@/components/redlist/chart-controls";
 
-interface PreviousAssessment {
+export interface PreviousAssessment {
   /** The year it was published, which can be years after it was made. */
   year: string;
   assessment_id: number;
   category: string;
   /** When it was made. Absent from a history that doesn't carry it. */
   date?: string | null;
+  criteria?: string | null;
   assessors?: string | null;
   reviewers?: string | null;
   /**
@@ -37,16 +39,24 @@ interface PreviousAssessment {
   institutions?: string | null;
 }
 
+/** The current assessment as the species list already has it, so the tab has something true to show at once. */
+export interface CurrentAssessment extends PreviousAssessment {
+  possiblyExtinct?: boolean;
+  possiblyExtinctInTheWild?: boolean;
+  /** How many assessments there are, to keep room for them before they load; null when not known. */
+  count: number | null;
+}
+
 interface RedListAssessmentsProps {
-  sisTaxonId?: number;
-  currentAssessmentId: number;
-  currentCategory: string;
-  currentAssessmentDate: string | null;
+  current: CurrentAssessment;
   previousAssessments: PreviousAssessment[];
+  /** Whether previousAssessments has arrived. */
+  history: "loading" | "ready" | "failed";
+  onRetryHistory?: () => void;
   speciesUrl: string;
 }
 
-const LINK = "text-blue-600 hover:underline dark:text-blue-400";
+
 const MUTED = "text-zinc-500 dark:text-zinc-400";
 
 /** "25 July 2022". By the date as written: a time zone must not move it a day. */
@@ -83,28 +93,23 @@ function Spinner({ text }: { text: string }) {
  * another is picked) as one page, or what changed in it since an earlier one.
  */
 export default function RedListAssessments({
-  currentAssessmentId,
-  currentCategory,
-  currentAssessmentDate,
+  current,
   previousAssessments,
+  history,
+  onRetryHistory,
   speciesUrl,
 }: RedListAssessmentsProps) {
   // Oldest first. The history usually includes the current assessment; until
   // it has loaded, the current one stands alone.
   const timeline = useMemo(() => {
-    const all: PreviousAssessment[] = previousAssessments.some((a) => a.assessment_id === currentAssessmentId)
+    const all = previousAssessments.some((a) => a.assessment_id === current.assessment_id)
       ? [...previousAssessments]
-      : [...previousAssessments, {
-          year: currentAssessmentDate?.split("-")[0] || "Current",
-          assessment_id: currentAssessmentId,
-          category: currentCategory,
-          date: currentAssessmentDate,
-        }];
+      : [...previousAssessments, current];
     // The current one last whatever its year says: two can share a year.
-    const last = (a: PreviousAssessment) => (a.assessment_id === currentAssessmentId ? 1 : 0);
+    const last = (a: PreviousAssessment) => (a.assessment_id === current.assessment_id ? 1 : 0);
     return all.sort((a, b) =>
       last(a) - last(b) || (a.year || "0").localeCompare(b.year || "0") || (a.date ?? "").localeCompare(b.date ?? ""));
-  }, [previousAssessments, currentAssessmentId, currentCategory, currentAssessmentDate]);
+  }, [previousAssessments, current]);
 
   // Picks are by id, and count only while the timeline has it: the history
   // arrives after the first render.
@@ -165,13 +170,17 @@ export default function RedListAssessments({
     return () => clearTimeout(timer);
   }, [loading, selected.assessment_id]);
 
+  // The page waits only where it can't tell whether a history will push it down.
+  const roomKnown = history !== "loading" || current.count != null;
+
   const url = detail?.url
     || (detail ? `https://www.iucnredlist.org/species/${detail.sis_taxon_id}/${detail.assessment_id}` : speciesUrl);
 
   return (
     <div ref={root} className="@container space-y-4 p-4">
       <div aria-busy={loading} className={`transition-opacity ${loading && detail ? "opacity-50" : ""}`}>
-        <AssessmentHeader detail={detail} assessment={shown} isCurrent={shown === timeline.at(-1)} url={url} />
+        <AssessmentHeader detail={detail} assessment={shown} current={shown === timeline.at(-1) ? current : null}
+          pending={history === "loading" || loading} url={url} />
       </div>
 
       {timeline.length > 1 && (
@@ -199,6 +208,13 @@ export default function RedListAssessments({
           )}
         </History>
       )}
+      {timeline.length === 1 && history === "loading" && (current.count ?? 1) > 1 && <HistoryPlaceholder count={current.count!} />}
+      {history === "failed" && timeline.length === 1 && current.count !== 1 && (
+        <p role="alert" className="text-xs text-red-600 dark:text-red-400">
+          Earlier assessments did not load.{" "}
+          <button type="button" className="underline" onClick={onRetryHistory}>Try again</button>
+        </p>
+      )}
 
       {!isCurrent && (
         <p className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-700/50 dark:bg-amber-900/20 dark:text-amber-200">
@@ -208,7 +224,7 @@ export default function RedListAssessments({
       )}
 
       {loaded?.error && <LoadFailure year={selected.year} onRetry={() => retry(selected.assessment_id)} />}
-      {loading && !detail && <Spinner text="Loading assessment..." />}
+      {!loaded?.error && (!detail || !roomKnown) && <Spinner text="Loading assessment..." />}
 
       {showChanges ? (
         base?.error ? <LoadFailure year={compared.year} onRetry={() => retry(compared.assessment_id)} />
@@ -219,8 +235,9 @@ export default function RedListAssessments({
               reissue={sameAssessmentDate(base.assessment.assessment_date, loaded.assessment.assessment_date)}
             />
           ) : !loaded?.error && detail && <Spinner text="Loading both assessments..." />
-      ) : detail && !loaded?.error && (
+      ) : detail && roomKnown && !loaded?.error && (
         <div aria-busy={loading} className={`transition-opacity ${loading ? "opacity-50" : ""}`}>
+          <KeyFigures assessment={detail} />
           <AssessmentDocument
             assessment={detail}
             credits={creditsOf(detail, shown)}
@@ -270,54 +287,80 @@ function LoadFailure({ year, onRetry }: { year: string; onRetry: () => void }) {
   );
 }
 
-/** What it is listed as, on what grounds, how old that is, and the figures behind it. */
-function AssessmentHeader({ detail, assessment, isCurrent, url }: {
+/** What it is listed as, on what grounds, how old that is, and who says so. All but a past one is known from the species list. */
+function AssessmentHeader({ detail, assessment, current, pending, url }: {
   detail: RedListAssessment | null;
   assessment: PreviousAssessment;
-  isCurrent: boolean;
+  /** Set when this is the assessment that stands. */
+  current: CurrentAssessment | null;
+  /** More is on its way: a line not known yet keeps its place. */
+  pending: boolean;
   url: string;
 }) {
   const category = getCategoryCode(detail?.red_list_category ?? null) ?? assessment.category;
   const date = detail?.assessment_date ?? assessment.date ?? null;
   const published = detail?.year_published ?? assessment.year;
-  const extinct = detail?.possibly_extinct ? "Possibly Extinct" : detail?.possibly_extinct_in_the_wild ? "Possibly Extinct in the Wild" : null;
-  const figures = detail ? keyFigures(detail) : [];
+  // The history has them; the list row does before that.
+  const assessors = assessment.assessors ?? current?.assessors;
+  const facilitators = assessment.facilitators ?? current?.facilitators;
+  const criteria = detail ? detail.criteria : assessment.criteria ?? current?.criteria;
+  const extinct = (detail?.possibly_extinct ?? current?.possiblyExtinct) ? "Possibly Extinct"
+    : (detail?.possibly_extinct_in_the_wild ?? current?.possiblyExtinctInTheWild) ? "Possibly Extinct in the Wild" : null;
   return (
     <header className="space-y-3">
       <div className="space-y-1.5">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
           <CategoryBadge code={category} named className="px-2 py-1 text-sm" />
-          {detail?.criteria && <span className="text-sm font-medium text-zinc-900 dark:text-zinc-100">{detail.criteria}</span>}
+          {criteria && <span className="text-sm font-medium text-zinc-900 dark:text-zinc-100">{criteria}</span>}
           {extinct && <span className="text-xs font-medium text-red-700 dark:text-red-400">{extinct}</span>}
-          <a href={url} target="_blank" rel="noopener noreferrer" className={`ml-auto inline-flex items-center gap-1 text-xs ${LINK}`}>
+          <a href={url} target="_blank" rel="noopener noreferrer" className={`ml-auto inline-flex items-center gap-1 text-xs hover:underline ${MUTED}`}>
             IUCN Red List website <LuExternalLink aria-hidden className="h-3 w-3" />
           </a>
         </div>
-        {describeCriteria(detail?.criteria, date).map((line) => (
+        {describeCriteria(criteria, date).map((line) => (
           <p key={line} className="text-xs text-zinc-600 dark:text-zinc-400">{line}</p>
         ))}
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-zinc-600 dark:text-zinc-400">
           {date && <span>Assessed {formatDate(date)} ({age(date)})</span>}
           {/* The dashboard's own rule, which is about the assessment that stands. */}
-          {isCurrent && date && isOutdated(date) && (
+          {current && date && isOutdated(date) && (
             <span title="Assessed more than 10 years ago" className="rounded bg-red-100 px-1.5 py-0.5 font-medium text-red-800 dark:bg-red-900/40 dark:text-red-200">
               Needs updating
             </span>
           )}
           {published && <span>Published {published}</span>}
         </p>
+        {assessors ? <AssessorLine assessors={assessors} facilitators={facilitators} />
+          : pending && <p aria-hidden className="h-4 w-64 max-w-full animate-pulse rounded bg-zinc-200/70 dark:bg-zinc-800" />}
       </div>
-      {figures.length > 0 && (
-        <dl className="grid grid-cols-2 gap-x-4 gap-y-2 border-y border-zinc-200 py-2.5 @xl:flex @xl:flex-wrap @xl:gap-x-8 dark:border-zinc-700/60">
-          {figures.map(({ label, value }) => (
-            <div key={label}>
-              <dt className={`text-xs ${MUTED}`}>{label}</dt>
-              <dd className="text-sm font-medium text-zinc-900 dark:text-zinc-100">{value}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
     </header>
+  );
+}
+
+/**
+ * Who assessed it. Where only organisations are credited (every bird is
+ * BirdLife International's), who facilitated it too: those are the people who
+ * did it. A very long list is cut at two lines; the Credits section has it all.
+ */
+function AssessorLine({ assessors, facilitators }: { assessors: string; facilitators?: string | null }) {
+  const people = parseAssessors(assessors).some((n) => n.includes(", "));
+  const line = `Assessed by ${assessors}${!people && facilitators ? `, facilitated by ${facilitators}` : ""}`;
+  return <p data-assessors title={line} className="line-clamp-2 text-xs text-zinc-600 dark:text-zinc-400">{line}</p>;
+}
+
+/** With the page, not the header: how many there are isn't known before it loads, and they would push the history down. */
+function KeyFigures({ assessment }: { assessment: RedListAssessment }) {
+  const figures = keyFigures(assessment);
+  if (figures.length === 0) return null;
+  return (
+    <dl className="mb-4 grid grid-cols-2 gap-x-4 gap-y-2 border-y border-zinc-200 py-2.5 @xl:flex @xl:flex-wrap @xl:gap-x-8 dark:border-zinc-700/60">
+      {figures.map(({ label, value }) => (
+        <div key={label}>
+          <dt className={`text-xs ${MUTED}`}>{label}</dt>
+          <dd className="text-sm font-medium text-zinc-900 dark:text-zinc-100">{value}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
@@ -334,6 +377,23 @@ function keyFigures(a: RedListAssessment): { label: string; value: ReactNode }[]
     { label: "Extent of occurrence", value: formatValue(info.estimated_extent_of_occurence, "km²") },
     { label: "Area of occupancy", value: formatValue(info.estimated_area_of_occupancy, "km²") },
   ].filter((f) => f.value);
+}
+
+/** The history's place while it loads, at the height it will have, so nothing below moves when it comes. */
+function HistoryPlaceholder({ count }: { count: number }) {
+  return (
+    <div aria-hidden data-history-placeholder className="space-y-2">
+      <div className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">History</div>
+      <div className="flex gap-1 overflow-hidden p-0.5">
+        {Array.from({ length: count }, (_, i) => (
+          <div key={i} className="flex shrink-0 animate-pulse flex-col items-center gap-1 rounded-md bg-zinc-200/60 px-2.5 py-1.5 dark:bg-zinc-800">
+            <span className="px-1.5 py-0.5 text-xs opacity-0">LC</span>
+            <span className="text-xs opacity-0">2000</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
 }
 
 /** Every assessment, oldest first, scrolled to the one being read, with the view's controls (children) after them. */
