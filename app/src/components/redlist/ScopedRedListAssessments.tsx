@@ -81,14 +81,17 @@ export default function ScopedRedListAssessments({ sisTaxonId, pageScope, curren
   const ready = done.get(sisTaxonId);
   const [loaded, setLoaded] = useState<ScopesAnswer | null>(ready ?? null);
   const [picked, setPicked] = useState<string | null | undefined>(undefined);
+  /** The history that failed to load ("" for the global one), and how often it has been asked for. */
+  const [failed, setFailed] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [scopeHistories, setScopeHistories] = useState<Record<string, HistoryRow[]>>({});
 
   useEffect(() => {
     if (loaded) return;
     let live = true;
-    loadAssessmentScopes(sisTaxonId).then((d) => { if (live && d) setLoaded(d); });
+    loadAssessmentScopes(sisTaxonId).then((d) => { if (!live) return; if (d) setLoaded(d); else setFailed(""); });
     return () => { live = false; };
-  }, [sisTaxonId, loaded]);
+  }, [sisTaxonId, loaded, attempt]);
   const scopes = loaded?.scopes ?? null;
 
   // One button per assessment, not per scope: IUCN often files one assessment
@@ -112,9 +115,9 @@ export default function ScopedRedListAssessments({ sisTaxonId, pageScope, curren
   useEffect(() => {
     if (!scope || scopeHistories[scope]) return;
     let live = true;
-    loadScopeHistory(sisTaxonId, scope).then((rows) => { if (live && rows) setScopeHistories((prev) => ({ ...prev, [scope]: rows })); });
+    loadScopeHistory(sisTaxonId, scope).then((rows) => { if (!live) return; if (rows) setScopeHistories((prev) => ({ ...prev, [scope]: rows })); else setFailed(scope); });
     return () => { live = false; };
-  }, [scope, sisTaxonId, scopeHistories]);
+  }, [scope, sisTaxonId, scopeHistories, attempt]);
 
   const info = available.find((s) => s.scope === scope);
   // Before the scopes arrive, the row's own assessment (whatever scope the page is in).
@@ -145,6 +148,12 @@ export default function ScopedRedListAssessments({ sisTaxonId, pageScope, curren
             })}
           </div>
         </div>
+      )}
+      {failed === key && history.length === 0 && (
+        <p role="alert" className="px-4 pt-3 text-xs text-red-600 dark:text-red-400">
+          Earlier assessments and credits did not load.{" "}
+          <button type="button" className="underline" onClick={() => { setFailed(null); setAttempt((n) => n + 1); }}>Try again</button>
+        </p>
       )}
       <RedListAssessments
         key={key}

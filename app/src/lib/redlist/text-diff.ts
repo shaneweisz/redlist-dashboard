@@ -19,7 +19,7 @@ const EDIT_SIMILARITY = 0.6;
 const MAX_CELLS = 12_000_000;
 
 /** A word without its case or the punctuation around it. Signs that change a figure (<, ~, -, %) stay. */
-const wordKey = (w: string) => w.toLowerCase().replace(/^[\s"'“”‘’([{.,;:]+|[\s"'“”‘’)\]}.,;:!?]+$/g, "");
+const wordKey = (w: string) => w.toLowerCase().replace(/^(?:["'“”‘’([{,;:]|\.(?!\d))+|["'“”‘’)\]}.,;:!]+$/g, "");
 const wordsOf = (text: string) => text.split(/\s+/).filter(Boolean);
 
 /** Index pairs of a longest common subsequence, in order. */
@@ -159,6 +159,77 @@ function pairParagraphs(older: string[], newer: string[]): { i: number; j: numbe
 const paragraphsOf = (text: string) => text.split(/\n+/).map((p) => p.trim()).filter(Boolean);
 const paragraphKey = (text: string) => wordsOf(text).map(wordKey).filter(Boolean).join(" ");
 
+/** A sentence this long found in the other text too was moved, not written: shorter ones can recur by chance. */
+const MOVED_WORDS = 8;
+/** Split before a capital, so not inside "et al. 2009)", and not after an initial ("S. Mahood"). */
+const sentencesOf = (text: string) => text.split(/(?<=[.!?]["”’)]*)(?<!\b\p{Lu}\.)\s+(?=["“‘(]?\p{Lu})/u);
+/** Text as one string of word keys, to look a sentence up in. */
+const searchable = (text: string) => ` ${paragraphKey(text)} `;
+function isIn(sentence: string, haystack: string): boolean {
+  const key = paragraphKey(sentence);
+  return key.split(" ").length >= MOVED_WORDS && haystack.includes(` ${key} `);
+}
+
+/** Consecutive parts of a kind as one. */
+function joined(parts: DiffPart[]): DiffPart[] {
+  const out: DiffPart[] = [];
+  for (const p of parts) {
+    const last = out.at(-1);
+    if (last?.kind === p.kind) last.text += ` ${p.text}`;
+    else out.push({ ...p });
+  }
+  return out;
+}
+
+/**
+ * The same comparison with sentences that only moved left unmarked: a
+ * paragraph split in two, or merged with the next, repeats its text on both
+ * sides. They are shown once, where the newer text has them.
+ */
+function withoutMoves(blocks: DiffBlock[], older: string, newer: string): DiffBlock[] {
+  const inOlder = searchable(older);
+  const inNewer = searchable(newer);
+  const written = (text: string): DiffPart[] =>
+    sentencesOf(text).map((t) => ({ kind: isIn(t, inOlder) ? "same" : "added", text: t }));
+  const dropped = (text: string) => sentencesOf(text).filter((t) => !isIn(t, inNewer)).join(" ");
+  const out: DiffBlock[] = [];
+  const edited = (parts: DiffPart[]) => {
+    const merged = joined(parts);
+    if (merged.every((p) => p.kind === "same")) out.push({ kind: "same", text: merged.map((p) => p.text).join(" ") });
+    else out.push({ kind: "edited", parts: merged });
+  };
+  for (const block of blocks) {
+    if (block.kind === "same") {
+      out.push(block);
+    } else if (block.kind === "edited") {
+      edited(block.parts.flatMap((p): DiffPart[] => {
+        if (p.kind === "added") return written(p.text);
+        const left = p.kind === "removed" ? dropped(p.text) : p.text;
+        return left ? [{ kind: p.kind, text: left }] : [];
+      }));
+    } else {
+      let from = block.older.map(dropped).filter(Boolean);
+      let to: string[] = [];
+      const flush = () => {
+        if (from.length || to.length) out.push({ kind: "replaced", older: from, newer: to });
+        from = [];
+        to = [];
+      };
+      for (const paragraph of block.newer) {
+        const parts = written(paragraph);
+        if (parts.every((p) => p.kind === "added")) {
+          to.push(paragraph);
+        } else {
+          flush();
+          edited(parts);
+        }
+      }
+      flush();
+    }
+  }
+  return out;
+}
+
 /** Two plain texts (see stripHtml) compared, in the newer one's order. */
 export function diffText(older: string, newer: string): DiffBlock[] {
   const a = paragraphsOf(older);
@@ -186,7 +257,7 @@ export function diffText(older: string, newer: string): DiffBlock[] {
     i = x + 1;
     j = y + 1;
   }
-  return blocks;
+  return withoutMoves(blocks, older, newer);
 }
 
 /** Whether two texts say the same, but for case, punctuation and layout. */

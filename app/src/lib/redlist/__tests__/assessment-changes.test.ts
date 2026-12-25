@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assessmentChanges, sameAssessmentDate } from "@/lib/redlist/assessment-changes";
+import { assessmentChanges, differentCategorySystems, sameAssessmentDate } from "@/lib/redlist/assessment-changes";
 import { formatValue, populationChange } from "@/lib/redlist/assessment-fields";
 
 const country = (code: string, name: string, presence = "Extant") => ({ code, name, presence, origin: "Native", seasonality: null });
@@ -41,6 +41,17 @@ describe("assessmentChanges", () => {
     expect(list).toMatchObject({ only: { side: "newer", count: 2 }, added: [] });
   });
 
+  it("reports a species becoming possibly extinct", () => {
+    expect(assessmentChanges({ possibly_extinct: false }, { possibly_extinct: true }).values)
+      .toEqual([{ label: "Possibly extinct", older: "No", newer: "Yes" }]);
+  });
+
+  it("tells apart threats that share a code by the species they name", () => {
+    const threat = (named: string) => ({ code: "8_1_2", name: "Named species", named, timing: null, scope: null, severity: null, score: null });
+    const [list] = assessmentChanges({ threat_classification: [threat("Felis catus")] }, { threat_classification: [threat("Felis catus"), threat("Rattus rattus")] }).lists;
+    expect(list.added).toEqual([expect.stringContaining("Named species (Rattus rattus)")]);
+  });
+
   it("finds nothing between an assessment and itself", () => {
     const a = { supplementary_info: { population_size: "10" }, locations: [country("KE", "Kenya"), country("KE", "Kenya", "Possibly Extinct")] };
     expect(assessmentChanges(a, a)).toEqual({ values: [], newlyRecorded: [], noLongerRecorded: [], lists: [] });
@@ -51,6 +62,13 @@ it("sameAssessmentDate compares days, and is false without both", () => {
   expect(sameAssessmentDate("2023-02-01T00:00:00.000+00:00", "2023-02-01")).toBe(true);
   expect(sameAssessmentDate("2023-02-01", "2023-02-02")).toBe(false);
   expect(sameAssessmentDate(null, null)).toBe(false);
+});
+
+it("differentCategorySystems: before 1994, 1994 and 2001", () => {
+  const at = (category: string, date: string) => ({ category, date });
+  expect(differentCategorySystems(at("E", "1994-01-01"), at("EN", "1996-01-01"))).toBe(true);
+  expect(differentCategorySystems(at("EN", "1996-01-01"), at("CR", "2002-01-01"))).toBe(true);
+  expect(differentCategorySystems(at("CR", "2002-01-01"), at("EN", "2015-01-01"))).toBe(false);
 });
 
 it("formats values: areas to the whole km², small ones and ranges as given", () => {

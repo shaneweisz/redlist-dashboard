@@ -111,6 +111,14 @@ export default function RedListAssessments({
   const [picked, setPicked] = useState<number | null>(null);
   const [baseline, setBaseline] = useState<number | null>(null);
   const [comparing, setComparing] = useState(false);
+  const openedOnRef = useRef<string | null>(null);
+  const root = useRef<HTMLDivElement>(null);
+  /** The control just used may go with the change it makes; the focus then belongs on the history. */
+  const refocus = useRef(false);
+  const pick = (id: number | null) => {
+    refocus.current = true;
+    setPicked(id);
+  };
   const pickedIndex = timeline.findIndex((a) => a.assessment_id === picked);
   const selectedIndex = pickedIndex >= 0 ? pickedIndex : timeline.length - 1;
   const selected = timeline[selectedIndex];
@@ -131,6 +139,7 @@ export default function RedListAssessments({
   }, [wantedKey, load]);
   /** Ask again for one that failed — a failure is usually the network. */
   const retry = (id: number) => {
+    refocus.current = true;
     setHeld(({ [id]: _failed, ...rest }) => rest);
     load(id);
   };
@@ -145,18 +154,25 @@ export default function RedListAssessments({
   const detail = held[shown.assessment_id]?.assessment ?? null;
   const base = compared ? held[compared.assessment_id] : undefined;
 
-  const failure = (a: PreviousAssessment) => (
-    <p role="alert" className="py-2 text-sm text-red-600 dark:text-red-400">
-      The {a.year} assessment did not load.{" "}
-      <button type="button" className="underline" onClick={() => retry(a.assessment_id)}>Try again</button>
-    </p>
-  );
+  useEffect(() => {
+    if (loading || !refocus.current) return;
+    // After the page has settled: the row of section links goes a frame or two later.
+    const timer = setTimeout(() => {
+      refocus.current = false;
+      if (document.activeElement !== document.body) return;
+      root.current?.querySelector<HTMLElement>("[data-history] [aria-pressed=true]")?.focus({ preventScroll: true });
+    }, 100);
+    return () => clearTimeout(timer);
+  }, [loading, selected.assessment_id]);
+
   const url = detail?.url
     || (detail ? `https://www.iucnredlist.org/species/${detail.sis_taxon_id}/${detail.assessment_id}` : speciesUrl);
 
   return (
-    <div className="@container space-y-4 p-4">
-      <AssessmentHeader detail={detail} assessment={shown} isCurrent={shown === timeline.at(-1)} url={url} />
+    <div ref={root} className="@container space-y-4 p-4">
+      <div aria-busy={loading} className={`transition-opacity ${loading && detail ? "opacity-50" : ""}`}>
+        <AssessmentHeader detail={detail} assessment={shown} isCurrent={shown === timeline.at(-1)} url={url} />
+      </div>
 
       {timeline.length > 1 && (
         <History timeline={timeline} selected={selected} compared={showChanges ? compared : null} onSelect={setPicked}>
@@ -187,15 +203,15 @@ export default function RedListAssessments({
       {!isCurrent && (
         <p className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-700/50 dark:bg-amber-900/20 dark:text-amber-200">
           The {selected.year} assessment has been superseded.{" "}
-          <button type="button" className="font-medium underline" onClick={() => setPicked(null)}>Read the current one ({timeline.at(-1)!.year})</button>
+          <button type="button" className="font-medium underline" onClick={() => pick(null)}>Read the current one ({timeline.at(-1)!.year})</button>
         </p>
       )}
 
-      {loaded?.error && failure(selected)}
+      {loaded?.error && <LoadFailure year={selected.year} onRetry={() => retry(selected.assessment_id)} />}
       {loading && !detail && <Spinner text="Loading assessment..." />}
 
       {showChanges ? (
-        base?.error ? failure(compared)
+        base?.error ? <LoadFailure year={compared.year} onRetry={() => retry(compared.assessment_id)} />
           : loaded?.assessment && base?.assessment ? (
             <AssessmentChanges
               older={{ assessment: base.assessment, label: compared.year, category: compared.category }}
@@ -210,7 +226,8 @@ export default function RedListAssessments({
             credits={creditsOf(detail, shown)}
             years={[...timeline].reverse().map((a) => ({ id: a.assessment_id, label: `${a.year} · ${a.category}` }))}
             selectedId={selected.assessment_id}
-            onSelect={setPicked}
+            onSelect={pick}
+            openedOnRef={openedOnRef}
           />
         </div>
       )}
@@ -241,6 +258,15 @@ export default function RedListAssessments({
         </p>
       </div>
     </div>
+  );
+}
+
+function LoadFailure({ year, onRetry }: { year: string; onRetry: () => void }) {
+  return (
+    <p role="alert" className="py-2 text-sm text-red-600 dark:text-red-400">
+      The {year} assessment did not load.{" "}
+      <button type="button" className="underline" onClick={onRetry}>Try again</button>
+    </p>
   );
 }
 
@@ -332,7 +358,7 @@ function History({ timeline, selected, compared, onSelect, children }: {
         </h3>
         {children}
       </div>
-      <div ref={row} className="relative flex gap-1 overflow-x-auto p-0.5">
+      <div ref={row} data-history className="relative flex gap-1 overflow-x-auto p-0.5">
         {timeline.map((a, i) => {
           const isSelected = a === selected;
           const reissue = i > 0 && sameAssessmentDate(timeline[i - 1].date, a.date);

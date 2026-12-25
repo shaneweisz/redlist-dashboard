@@ -9,7 +9,7 @@
  * named in one line at the end. The credits and bibliography come last: they
  * are looked up, not read through.
  */
-import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import type { RedListAssessment } from "@/lib/redlist/assessment";
 import { AssessmentFacts, hasFacts } from "@/components/redlist/AssessmentFacts";
 import { SEARCH_FIELD_SECTION, SectionBody, sectionText, type AssessmentSection } from "@/components/redlist/AssessmentSections";
@@ -43,7 +43,7 @@ function scrollerOf(el: HTMLElement): HTMLElement {
   return document.documentElement;
 }
 
-export function AssessmentDocument({ assessment, credits, years, selectedId, onSelect }: {
+export function AssessmentDocument({ assessment, credits, years, selectedId, onSelect, openedOnRef }: {
   assessment: RedListAssessment;
   /** Who made it; null when nobody is credited. */
   credits: ReactNode | null;
@@ -51,6 +51,8 @@ export function AssessmentDocument({ assessment, credits, years, selectedId, onS
   years: { id: number; label: string }[];
   selectedId: number;
   onSelect: (id: number) => void;
+  /** The text search already scrolled to. The caller's, to outlast this page being swapped for another view. */
+  openedOnRef: RefObject<string | null>;
 }) {
   const highlight = useContext(TextHighlightContext);
   const root = useRef<HTMLDivElement>(null);
@@ -131,18 +133,18 @@ export function AssessmentDocument({ assessment, credits, years, selectedId, onS
     if (stuck && el) scrollTo(el, NAV_OFFSET);
   }, [assessment, active, stuck, scrollTo]);
 
-  // A text search opens on the words it matched, once per search.
-  const openedOn = useRef<string | null>(null);
+  // A text search opens on the words it matched, once per answer.
   useEffect(() => {
     if (!highlight || root.current?.offsetParent == null) return;
-    const search = [...highlight.terms, ...highlight.prefixes].join(" ");
-    if (openedOn.current === search) return;
+    // With its section: which one matched best arrives after the search itself.
+    const search = [...highlight.terms, ...highlight.prefixes, highlight.field].join(" ");
+    if (openedOnRef.current === search) return;
     const field = highlight.field ? SEARCH_FIELD_SECTION[highlight.field] : null;
     const mark = (field && sectionEl(field)?.querySelector<HTMLElement>("mark")) || root.current.querySelector<HTMLElement>("mark");
     if (!mark) return;
-    openedOn.current = search;
+    openedOnRef.current = search;
     scrollTo(mark, NAV_OFFSET + 72);
-  }, [highlight, assessment, scrollTo]);
+  }, [highlight, assessment, scrollTo, openedOnRef]);
 
   return (
     <div ref={root}>
@@ -164,6 +166,8 @@ export function AssessmentDocument({ assessment, credits, years, selectedId, onS
                   pressed.current = id;
                   setActive(id);
                   scrollTo(el, NAV_OFFSET);
+                  // So the next Tab goes on from here, not along the links.
+                  el.focus({ preventScroll: true });
                 }}
                 className={`shrink-0 whitespace-nowrap rounded-md px-1.5 py-1 text-xs transition-colors ${active === id
                   ? "bg-zinc-200 font-medium text-zinc-900 dark:bg-zinc-700 dark:text-zinc-100"
@@ -181,7 +185,7 @@ export function AssessmentDocument({ assessment, credits, years, selectedId, onS
 
       <div className="divide-y divide-zinc-200 dark:divide-zinc-700/60">
         {shown.map(({ id, title }) => (
-          <section key={id} data-section={id} aria-label={title} className="py-4">
+          <section key={id} data-section={id} aria-label={title} tabIndex={-1} className="py-4 outline-none">
             {id === "bibliography" ? (
               <details>
                 <summary className="cursor-pointer text-sm font-semibold text-zinc-900 dark:text-zinc-100">

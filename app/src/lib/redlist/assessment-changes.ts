@@ -39,6 +39,9 @@ function valuesOf(a: Assessment): Map<string, string | null> {
   const info = a.supplementary_info ?? {};
   const out = new Map<string, string | null>();
   const elevation = (key: string) => formatValue(info[key], "m");
+  // Always recorded, so a flag dropped is a change too, not a blank.
+  out.set("Possibly extinct", a.possibly_extinct ? "Yes" : "No");
+  out.set("Possibly extinct in the wild", a.possibly_extinct_in_the_wild ? "Yes" : "No");
   out.set("Population trend", trendName(a.population_trend));
   for (const p of CHANGE_PERIODS) {
     const name = p[0].toUpperCase() + p.slice(1);
@@ -80,14 +83,14 @@ function listChange(label: string, older: Map<string, Item>, newer: Map<string, 
   return out.added.length || out.removed.length || out.changed.length ? out : null;
 }
 
-/** A list by its codes; an entry given twice (a country with two seasons) is one, with both details. */
-function byCode<T extends { code: string }>(rows: T[] | null | undefined, item: (row: T) => Item): Map<string, Item> {
+/** A list by its codes (or `id`, where a code is not enough: two invasive species share one); an entry given twice (a country with two seasons) is one, with both details. */
+function byCode<T extends { code: string; id?: string }>(rows: T[] | null | undefined, item: (row: T) => Item): Map<string, Item> {
   const out = new Map<string, Item>();
   for (const row of [...(rows ?? [])].sort((x, y) => compareThreatCodes(x.code, y.code))) {
     const { name, detail } = item(row);
-    const held = out.get(row.code);
+    const held = out.get(row.id ?? row.code);
     const details = new Set([...(held?.detail.split(", ") ?? []), detail].filter(Boolean));
-    out.set(row.code, { name, detail: [...details].sort().join(", ") });
+    out.set(row.id ?? row.code, { name, detail: [...details].sort().join(", ") });
   }
   return out;
 }
@@ -105,12 +108,16 @@ export function assessmentChanges(older: Assessment, newer: Assessment): Assessm
   }
 
   const plain = (x: { code: string; name: string }) => ({ name: x.name, detail: "" });
+  const names = (values: (string | null | undefined)[] | null | undefined) =>
+    byCode([...new Set(values ?? [])].filter((x) => !!x).map((x) => ({ code: x!, name: x! })), plain);
   const lists = (a: Assessment): [string, Map<string, Item>][] => [
     ["Countries and areas", byCode([...(a.locations ?? [])].sort((x, y) => x.name.localeCompare(y.name)), (l) => ({ name: l.name, detail: [l.origin, l.presence].filter(Boolean).join(": ") }))],
+    ["Realms", names(a.realms)],
+    ["Systems", names(a.systems?.map((x) => (typeof x === "string" ? x : x.description ?? x.code)))],
     ["Habitats", byCode(a.habitats, plain)],
-    ["Threats", byCode(a.threat_classification, (t) => ({
+    ["Threats", byCode(a.threat_classification?.map((t) => ({ ...t, id: t.named ? `${t.code} ${t.named}` : t.code })), (t) => ({
       // "Unintentional effects" alone doesn't say of what: its top-level threat goes first.
-      name: [t.code.includes("_") ? THREAT_TOP_LEVEL[t.code.split("_")[0]] : null, t.name].filter(Boolean).join(" › "),
+      name: [t.code.includes("_") ? THREAT_TOP_LEVEL[t.code.split("_")[0]] : null, t.named ? `${t.name} (${t.named})` : t.name].filter(Boolean).join(" › "),
       detail: t.score && t.score !== "Unknown" ? t.score : "",
     }))],
     ["Uses", byCode(a.use_trade_classification, plain)],
@@ -123,6 +130,22 @@ export function assessmentChanges(older: Assessment, newer: Assessment): Assessm
     if (change) out.lists.push(change);
   });
   return out;
+}
+
+/** The letters used before the 1994 criteria: assessed on judgement, with no lettered criteria. */
+const PRE_1994 = new Set(["Ex", "Ex?", "Ex/E", "E", "V", "R", "I", "K", "T", "CT", "O", "nt"]);
+
+/**
+ * Whether two assessments used different versions of the categories and
+ * criteria (before 1994, 1994, 2001), so that their categories don't compare.
+ */
+export function differentCategorySystems(
+  a: { category: string; date: string | null | undefined },
+  b: { category: string; date: string | null | undefined },
+): boolean {
+  const system = (x: { category: string; date: string | null | undefined }) =>
+    PRE_1994.has(x.category) ? 0 : x.category.startsWith("LR/") || (x.date && Number(x.date.slice(0, 4)) < 2001) ? 1 : 2;
+  return system(a) !== system(b);
 }
 
 /** Whether two assessments were made on the same day: the later is a reissue (an amendment, say), not a reassessment. */

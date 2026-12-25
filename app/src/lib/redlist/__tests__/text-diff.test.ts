@@ -24,6 +24,7 @@ describe("diffText", () => {
 
   it("ignores case, quotes and punctuation, but not signs that change a figure", () => {
     expect(sameText("The Lion, in “Africa”.", "the lion in Africa")).toBe(true);
+    expect(sameText("found at .5 km", "found at 5 km")).toBe(false);
     expect(sameText("2,000 individuals", "<2,000 individuals")).toBe(false);
     expect(diffText("The Lion.", "the lion")).toEqual([{ kind: "same", text: "the lion" }]);
   });
@@ -48,6 +49,21 @@ describe("diffText", () => {
     const [block] = diffText(`${shared} one two three four five six Riggio 2013 seven eight nine ten eleven twelve`,
       `${shared} uno dos tres cuatro cinco seis Riggio 2013 siete ocho nueve diez once doce`);
     expect(block).toMatchObject({ kind: "edited", parts: [{ kind: "same" }, { kind: "removed" }, { kind: "added" }] });
+  });
+
+  it("doesn't mark a sentence that only moved to another paragraph", () => {
+    const a = "Diclofenac used to treat livestock is the main cause of the collapse.";
+    const b = "Changes in the processing of dead livestock may also be a factor.";
+    expect(diffText(`${a} ${b}`, `${a}\n\n${b}`).map((x) => x.kind)).toEqual(["same", "same"]);
+    expect(diffText(`${a} ${b}`, `${a}\n\n${b} It is new here.`).at(-1)).toEqual({
+      kind: "edited", parts: [{ kind: "same", text: b }, { kind: "added", text: "It is new here." }],
+    });
+  });
+
+  it("keeps a citation whole when its sentence moved", () => {
+    const a = "The drug has been identified as the cause of mortality (Green et al. 2004, S. Mahood in litt. 2012).";
+    const b = "Changes in the processing of dead livestock may also be a factor (Arshad et al. 2009).";
+    expect(diffText(`${a} ${b}`, `${b}\n\n${a}`).map((x) => x.kind)).toEqual(["same", "same"]);
   });
 
   it("loses no words of either text", () => {

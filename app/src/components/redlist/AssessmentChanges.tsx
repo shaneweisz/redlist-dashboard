@@ -10,7 +10,7 @@
  */
 import { useContext, useMemo, useState, type ReactNode } from "react";
 import type { RedListAssessment } from "@/lib/redlist/assessment";
-import { assessmentChanges, type ListChange, type RecordedValue } from "@/lib/redlist/assessment-changes";
+import { assessmentChanges, differentCategorySystems, type ListChange, type RecordedValue } from "@/lib/redlist/assessment-changes";
 import { diffText, sameText, type DiffBlock } from "@/lib/redlist/text-diff";
 import { sectionText, type AssessmentSection } from "@/components/redlist/AssessmentSections";
 import { DOCUMENT_SECTIONS } from "@/components/redlist/AssessmentDocument";
@@ -45,7 +45,9 @@ export function AssessmentChanges({ older, newer, reissue }: {
     const from = sectionText(older.assessment, id as AssessmentSection);
     const to = sectionText(newer.assessment, id as AssessmentSection);
     const only = from && !to ? "older" : to && !from ? "newer" : null;
-    return { id, title, only, empty: !from && !to, blocks: only || sameText(from, to) ? null : diffText(from, to) };
+    const blocks = only || sameText(from, to) ? null : diffText(from, to);
+    // Only reordered, or split into other paragraphs: nothing to mark.
+    return { id, title, only, empty: !from && !to, blocks: blocks?.some((b) => b.kind !== "same") ? blocks : null };
   }), [older.assessment, newer.assessment]);
   const edited = texts.filter((t) => t.blocks);
   const oneSided = (side: "older" | "newer") => texts.filter((t) => t.only === side).map((t) => t.title);
@@ -58,6 +60,10 @@ export function AssessmentChanges({ older, newer, reissue }: {
     ...(wasCriteria !== nowCriteria ? [{ label: "Criteria", older: wasCriteria ?? "None", newer: nowCriteria ?? "None" }] : []),
     ...changes.values,
   ];
+  const otherSystem = differentCategorySystems(
+    { category: older.category, date: older.assessment.assessment_date },
+    { category: newer.category, date: newer.assessment.assessment_date },
+  );
   const nothing = rows.length === 0 && changes.lists.length === 0 && edited.length === 0
     && changes.newlyRecorded.length === 0 && changes.noLongerRecorded.length === 0 && !texts.some((t) => t.only);
 
@@ -68,7 +74,7 @@ export function AssessmentChanges({ older, newer, reissue }: {
           Both have the same assessment date, so {newer.label} looks like a reissue of {older.label} rather than a new assessment.
         </p>
       )}
-      {nothing && <p>Nothing recorded differs between the {older.label} and {newer.label} assessments.</p>}
+      {nothing && <p>The {older.label} and {newer.label} assessments have the same category, criteria, figures, lists and text.</p>}
 
       {rows.length > 0 && (
         <section aria-label="Changed values">
@@ -91,6 +97,7 @@ export function AssessmentChanges({ older, newer, reissue }: {
             </tbody>
           </table>
           <p className={`mt-2 text-xs ${MUTED}`}>
+            {otherSystem && <>The two used different versions of the Red List categories and criteria, so those don&rsquo;t compare directly. </>}
             These are the values each assessment recorded. A different value, or category, can come from better
             information or a revised method as well as a real change in the species.
           </p>
@@ -108,7 +115,7 @@ export function AssessmentChanges({ older, newer, reissue }: {
 
       {edited.length > 0 && (
         <p className={`border-t border-zinc-200 pt-4 text-xs dark:border-zinc-700/60 ${MUTED}`}>
-          Text: <del className={REMOVED}>only in {older.label}</del> · <ins className={ADDED}>only in {newer.label}</ins>
+          Text: <del className={REMOVED}>only in {older.label}</del> · <ins className={ADDED}>only in {newer.label}</ins>. Sentences that only moved are not marked.
         </p>
       )}
       {edited.map((t) => (
