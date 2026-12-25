@@ -75,7 +75,7 @@ type Picked = { name: string; designation: string | null; geometry: GeoJSON.Mult
  * themselves are on the page a place opens.)
  */
 const KRUGER_HREF = "/?taxa=all&origin=place&place=-23.92917,31.46091,wdpa873&placeName=Kruger+National+Park";
-const CAMBRIDGE_HREF = "/?taxa=all&origin=place&place=52.205,0.119,10&placeName=Cambridge";
+const CAMBRIDGE_HREF = "/?taxa=all&origin=place&place=52.205,0.119,10&placeName=Cambridge,+UK";
 const RANOMAFANA_AMPHIBIANS_HREF = "/?taxa=amphibians&origin=place&categories=CR,EN,VU&place=-21.22027,47.46641,wdpa20287&placeName=Ranomafana+National+Park";
 
 /** The landing's two other ways in: the search box's height, side by side on a phone. */
@@ -458,7 +458,7 @@ export default function PlaceMapView({
   if (!mapOpen) {
     return (
       // A card in the column's width, as the other groupings' tables are: the tab is its title.
-      <div data-place-map data-place-landing className="flex flex-col gap-3 rounded-xl border border-zinc-200 bg-white p-3 sm:p-4 dark:border-zinc-800 dark:bg-zinc-900">
+      <div data-place-map data-place-landing className="group flex flex-col gap-3 rounded-xl border border-zinc-200 bg-white p-3 sm:p-4 dark:border-zinc-800 dark:bg-zinc-900">
         <div className="flex gap-2 max-sm:flex-col sm:items-start">
           <div className="min-w-0 flex-1">{finder}</div>
           <div className="grid grid-cols-2 gap-2 sm:flex">
@@ -474,11 +474,14 @@ export default function PlaceMapView({
         </div>
         {siteNote && <p data-place-site-note className="text-xs text-zinc-600 dark:text-zinc-300">{siteNote}</p>}
         {locator.message && <LocateNotice message={locator.message} onRetry={goToMe} onDismiss={locator.dismiss} />}
+        {/* Gone once something is typed: the results take their place. */}
+        <div className="group-has-[input:not(:placeholder-shown)]:hidden">
         <Examples label="Examples">
           <ExampleLink href={KRUGER_HREF}>Kruger National Park</ExampleLink>
-          <ExampleLink href={CAMBRIDGE_HREF}>Within 10 km of Cambridge</ExampleLink>
+          <ExampleLink href={CAMBRIDGE_HREF}>Within 10 km of Cambridge, UK</ExampleLink>
           <ExampleLink href={RANOMAFANA_AMPHIBIANS_HREF}>Amphibians, threatened, in Ranomafana National Park</ExampleLink>
         </Examples>
+        </div>
       </div>
     );
   }
