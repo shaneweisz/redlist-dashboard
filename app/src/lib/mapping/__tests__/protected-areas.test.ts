@@ -1,10 +1,12 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import {
   esriRingsToMultiPolygon,
   identifyUrl,
   parseIdentifyResponse,
   siteDetails,
   protectedPlanetUrl,
+  protectedAreasCitation,
+  PROTECTED_AREAS_CITATION,
   PROTECTED_AREAS_COLOR,
   PROTECTED_AREAS_HUE_ROTATION,
   PROTECTED_AREAS_MAX_ZOOM,
@@ -342,5 +344,28 @@ describe("siteDetails", () => {
   it("is attached to each parsed site", () => {
     const [area] = parseIdentifyResponse({ results: [{ attributes: kruger }] });
     expect(area.details.map((d) => d.label)).toContain("Management Authority");
+  });
+});
+
+describe("protectedAreasCitation", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const respond = (body: unknown, ok = true) => vi.fn(async () => ({ ok, status: ok ? 200 : 503, json: async () => body }) as Response);
+
+  // In this order: a failure is not kept, so the next ask reaches the service; an answer is.
+  it("falls back to the citation without a release when the service doesn't answer", async () => {
+    vi.stubGlobal("fetch", respond({}, false));
+    expect(await protectedAreasCitation()).toBe(PROTECTED_AREAS_CITATION);
+    vi.stubGlobal("fetch", respond({ copyrightText: " " }));
+    expect(await protectedAreasCitation()).toBe(PROTECTED_AREAS_CITATION);
+  });
+
+  it("gives the service's own citation, which names the release, and asks once", async () => {
+    const text = "UNEP-WCMC and IUCN (2026), Protected Planet: The World Database on Protected and Conserved Areas (WDPCA) [On-line], [December 2026], Cambridge, UK: UNEP-WCMC and IUCN. Available at: https://www.protectedplanet.net/.";
+    const fetched = respond({ copyrightText: text });
+    vi.stubGlobal("fetch", fetched);
+    expect(await protectedAreasCitation()).toBe(text);
+    expect(await protectedAreasCitation()).toBe(text);
+    expect(fetched).toHaveBeenCalledTimes(1);
+    expect(String(fetched.mock.calls[0])).toMatch(/MapServer\?f=json$/);
   });
 });

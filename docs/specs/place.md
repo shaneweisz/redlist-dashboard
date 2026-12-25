@@ -287,7 +287,14 @@ covers:
   (It counts those with no key, not the *part of* species. It never shows under
   Awaiting in a place, where only species with a key are loaded.);
 - what "not in the lists" means (R21), when there are any;
-- "This protected area was searched on a simplified boundary." (R3).
+- "This protected area was searched on a simplified boundary." (R3);
+- for a protected area, the boundary's source, as Protected Planet's terms ask
+  it to be cited, with the month of the release: "Boundary: UNEP-WCMC and IUCN
+  (2026), Protected Planet: The World Database on Protected and Conserved Areas
+  (WDPCA) [On-line], [December 2026], Cambridge, UK: UNEP-WCMC and IUCN.
+  Available at: https://www.protectedplanet.net/." The wording is the
+  service's own, read with the page; if it can't be read, the same without the
+  release.
 
 ### R11. The Place view
 
