@@ -17,6 +17,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
+import { LuLocateFixed, LuMap } from "react-icons/lu";
 import type { MapRef, MapLayerMouseEvent } from "react-map-gl/maplibre";
 import { Layer, MapGL, MapLayerSlots, MapLibreMarker, ScaleControl, Source } from "./map-gl";
 import { MyLocationMarker, NearbyRingLayers, nearbyRingGrabLayerId } from "./NearbyLayers";
@@ -29,6 +30,7 @@ import { slotId } from "@/components/mapping/overlays/layer-slots";
 import { useMapOverlays } from "@/hooks/mapping/useMapOverlays";
 import { useDismissOnOutsideClick } from "@/hooks/mapping/useDismissOnOutsideClick";
 import { PlaceFinder, RadiusChips } from "./PlaceFinder";
+import { PlaceExamples } from "./PlaceExamples";
 import { CHART_MENU_PANEL_CLASS, chartControlClass } from "@/components/redlist/chart-controls";
 import { BASEMAP_STYLES, type BasemapKey } from "@/lib/mapping/basemaps";
 import { uncertaintyCircle } from "@/lib/mapping/georeferences";
@@ -67,6 +69,8 @@ type Clicked = {
 /** A protected area picked whole: what the panel names and the map draws. */
 type Picked = { name: string; designation: string | null; geometry: GeoJSON.MultiPolygon; filter: PlaceFilter };
 
+/** The landing's two other ways in: the search box's height, side by side on a phone. */
+const WAY_IN = "inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-zinc-200 bg-white px-3 text-sm text-zinc-700 transition-colors hover:bg-zinc-50 disabled:cursor-default disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800";
 const PRIMARY = "w-full rounded-lg bg-sky-600 px-3 py-2 text-sm font-medium text-white hover:bg-sky-700 transition-colors";
 const PANEL_ROW = "block w-full rounded-lg border border-zinc-200 dark:border-zinc-700 px-2.5 py-1.5 text-left text-xs hover:bg-zinc-50 dark:hover:bg-zinc-800";
 const PANEL_HEADING = "text-[10px] font-medium uppercase tracking-wide text-zinc-500 dark:text-zinc-400";
@@ -333,6 +337,7 @@ export default function PlaceMapView({
 
   const finder = (
       <PlaceFinder
+        large={!mapOpen}
         bias={() => {
           const map = mapRef.current;
           if (!map) return undefined;
@@ -444,18 +449,30 @@ export default function PlaceMapView({
   if (!mapOpen) {
     return (
       // A card in the column's width, as the other groupings' tables are: the tab is its title.
-      <div data-place-map data-place-landing className="flex flex-col gap-2 rounded-xl border border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-900">
-        <div className="w-full max-w-xl">{finder}</div>
-        {siteNote && <p data-place-site-note className="text-xs text-zinc-600 dark:text-zinc-300">{siteNote}</p>}
-        <div className="flex flex-wrap items-center gap-1.5 text-xs">
-          <button type="button" onClick={() => void goToMe()} disabled={locator.state === "asking"} className={chartControlClass(false, "")}>
-            {locator.state === "asking" ? "Finding you…" : "Use my location"}
-          </button>
-          <button type="button" data-place-open-map onClick={() => setMapOpen(true)} className={chartControlClass(false, "")}>
-            Pick on a map
-          </button>
+      <div data-place-map data-place-landing className="group flex flex-col gap-3 rounded-xl border border-zinc-200 bg-white p-3 sm:p-4 dark:border-zinc-800 dark:bg-zinc-900">
+        {/* What a place's species are, said before one is picked: recorded there, not known to live there. */}
+        <p data-place-lead className="text-sm text-zinc-600 dark:text-zinc-300">
+          Find the species with <strong className="font-semibold text-zinc-900 dark:text-zinc-100">GBIF records</strong> in a place
+        </p>
+        <div className="flex gap-2 max-sm:flex-col sm:items-start">
+          <div className="min-w-0 flex-1">{finder}</div>
+          <div className="grid grid-cols-2 gap-2 sm:flex">
+            <button type="button" onClick={() => void goToMe()} disabled={locator.state === "asking"} className={WAY_IN}>
+              <LuLocateFixed aria-hidden className={`h-4 w-4 shrink-0 text-zinc-400 ${locator.state === "asking" ? "animate-pulse" : ""}`} />
+              {locator.state === "asking" ? "Finding you…" : "Use my location"}
+            </button>
+            <button type="button" data-place-open-map onClick={() => setMapOpen(true)} className={WAY_IN}>
+              <LuMap aria-hidden className="h-4 w-4 shrink-0 text-zinc-400" />
+              Pick on a map
+            </button>
+          </div>
         </div>
+        {siteNote && <p data-place-site-note className="text-xs text-zinc-600 dark:text-zinc-300">{siteNote}</p>}
         {locator.message && <LocateNotice message={locator.message} onRetry={goToMe} onDismiss={locator.dismiss} />}
+        {/* Gone once something is typed: the results take their place. */}
+        <div className="group-has-[input:not(:placeholder-shown)]:hidden">
+          <PlaceExamples />
+        </div>
       </div>
     );
   }
