@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback } from "react";
+import { Fragment, useState, useEffect, useRef, useCallback } from "react";
 import { dashboardHref, parseParams, type ViewMode } from "../hooks/useFilterParams";
 import { taxaSelectionForNode, taxaSelectionForToken } from "../lib/filter-params";
 import { CATEGORY_COLORS } from "../config/taxa";
@@ -95,13 +95,24 @@ type Item =
   | { kind: "person"; p: PersonSuggestion }
   | { kind: "text"; q: string };
 
-const GROUP_LABEL: Record<Item["kind"], string | null> = {
+const GROUP_LABEL: Record<Item["kind"], string> = {
   taxon: "Taxa",
   group: "Specialist Groups",
   species: "Species",
   person: "Assessors",
-  text: null,
+  text: "Assessment text",
 };
+
+/** Which row an item is, whatever its place in the list. */
+function itemKey(item: Item): string {
+  switch (item.kind) {
+    case "taxon": return `taxon-${item.t.rank}-${item.t.taxon}`;
+    case "group": return `group-${item.id}`;
+    case "species": return `species-${item.r.species_key ?? item.r.scientific_name}-${item.r.taxon_group}`;
+    case "person": return `person-${item.p.name}`;
+    case "text": return "text";
+  }
+}
 
 // People suggestions by query, for the life of the page: retyping a name, or
 // backspacing over one, asks again for nothing.
@@ -150,16 +161,52 @@ const HINTS: { what: string; example: string }[] = [
 const PLACEHOLDER_WIDE = "Search species, taxa, assessors…";
 const PLACEHOLDER_NARROW = "Species, taxa, assessors…";
 
+/** Pause after a keystroke before searching. */
+const DEBOUNCE_MS = 60;
+/**
+ * How long after a keystroke the dropdown waits for every section, so they
+ * appear together. Past it, what has arrived shows and the rest has its place
+ * held: a search answered by the route can take ~20 s cold.
+ */
+const HOLD_MS = 200;
+
+/**
+ * What the dropdown shows. `q` is the query it is for; a part whose own `q`
+ * differs is still on its way, and holds the last answer meanwhile.
+ */
+interface Answer {
+  q: string;
+  species: { q: string; results: SearchResult[]; taxa: TaxonSuggestion[] };
+  people: { q: string; list: PersonSuggestion[] };
+}
+const NO_ANSWER: Answer = {
+  q: "",
+  species: { q: "", results: [], taxa: [] },
+  people: { q: "", list: [] },
+};
+
+const HEADING_CLASS = "px-3 pt-2 pb-0.5 text-[11px] font-medium uppercase tracking-wide text-zinc-400 dark:text-zinc-500";
+
+/** A section still on its way, with nothing to show yet: its heading and grey rows, holding its place. */
+function SkeletonSection({ kind, widths }: { kind: "species" | "person"; widths: string[] }) {
+  return (
+    <div aria-hidden data-search-skeleton={kind}>
+      <div className={HEADING_CLASS}>{GROUP_LABEL[kind]}</div>
+      {widths.map((w) => (
+        <div key={w} className="px-3 py-2 h-9 flex items-center gap-2 animate-pulse motion-reduce:animate-none">
+          <span className={`h-3.5 rounded bg-zinc-100 dark:bg-zinc-700 ${w}`} />
+          <span className="ml-auto h-3.5 w-7 rounded bg-zinc-100 dark:bg-zinc-700" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 const fmt = (n: number) => n.toLocaleString("en-US");
 
 export function SpeciesSearchBar() {
   const [query, setQuery] = useState("");
-  const [results, setResults] = useState<SearchResult[]>([]);
-  const [taxaResults, setTaxaResults] = useState<TaxonSuggestion[]>([]);
-  // People, with the query they answer: until that is the query in the box,
-  // the slot shows the last answer (usually the same people, a letter ago), or
-  // "Searching assessors…" when there is none, so rows never pop in below the rest.
-  const [people, setPeople] = useState<{ q: string; list: PersonSuggestion[] }>({ q: "", list: [] });
+  const [answer, setAnswer] = useState<Answer>(NO_ANSWER);
   const [isOpen, setIsOpen] = useState(false);
   const [focused, setFocused] = useState(false);
   // sm and up (Tailwind's 640px), where the long placeholder fits.
@@ -171,26 +218,33 @@ export function SpeciesSearchBar() {
     mq.addEventListener("change", update);
     return () => mq.removeEventListener("change", update);
   }, []);
-  const [highlightIndex, setHighlightIndex] = useState(0);
+  // By row, not place: a section arriving late moves the rows below it. Null, or a
+  // row no longer listed, is the top one.
+  const [highlighted, setHighlighted] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  // The query the species and taxa above answer. Until it is the one in the
-  // box they are the last query's, so Enter waits for the new ones (below).
-  const [speciesQuery, setSpeciesQuery] = useState("");
   // Read when the dropdown opens, so the labels name the taxon on screen.
   const [scope, setScope] = useState<ReturnType<typeof currentScope>>(null);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const abortRef = useRef<AbortController | null>(null);
-  const peopleAbortRef = useRef<AbortController | null>(null);
+  // The query whose dropdown was closed (Escape, a click elsewhere): results
+  // still on their way for it must not open it again.
+  const dismissedRef = useRef<string | null>(null);
 
   const trimmed = query.trim();
-  const peopleQuery = trimmed.toLowerCase();
-  const shownPeople = trimmed.length >= 2 ? people.list : [];
-  const peoplePending = trimmed.length >= 2 && people.q !== peopleQuery;
-  const groups = trimmed.length >= 2 ? suggestSpecialistGroups(trimmed) : [];
+  // Every section but the assessment-text row is for the answer's query, not the
+  // box's, so while the next answer is awaited nothing moves.
+  const { results, taxa: taxaResults } = answer.species;
+  const shownPeople = answer.people.list;
+  const speciesPending = answer.species.q !== answer.q;
+  const peoplePending = answer.people.q !== answer.q;
+  const answeredQuery = answer.q.trim();
+  const groups = answeredQuery.length >= 2 ? suggestSpecialistGroups(answeredQuery) : [];
   const others = taxaResults.length + groups.length + shownPeople.length;
-  const shownSpecies = others > 0 ? results.slice(0, SPECIES_WITH_OTHERS) : results;
+  // People still on their way count as others, or the list would shrink when they arrive.
+  const shownSpecies = others > 0 || peoplePending ? results.slice(0, SPECIES_WITH_OTHERS) : results;
+  const speciesSkeleton = speciesPending && results.length === 0;
+  const peopleSkeleton = peoplePending && shownPeople.length === 0;
   const items: Item[] = [
     ...taxaResults.map((t): Item => ({ kind: "taxon", t })),
     ...groups.map((g): Item => ({ kind: "group", ...g })),
@@ -198,7 +252,9 @@ export function SpeciesSearchBar() {
     ...shownPeople.map((p): Item => ({ kind: "person", p })),
     ...(trimmed.length >= 2 ? [{ kind: "text", q: trimmed } as Item] : []),
   ];
+  const highlightIndex = Math.max(0, items.findIndex((it) => itemKey(it) === highlighted));
   const found = items.length - (trimmed.length >= 2 ? 1 : 0);
+  const settled = answer.q === query && !speciesPending && !peoplePending;
 
   // The query and the list as they are RIGHT NOW, for the analytics call in
   // the select handler below, which keeps an empty dep array — taking `query`
@@ -211,89 +267,83 @@ export function SpeciesSearchBar() {
   // user tabbing away and back) doesn't report the same dead end twice.
   const reportedNoResultsRef = useRef<string | null>(null);
 
-  // Debounced fetch
+  // Species and taxa in one request, people in another; shown together if both
+  // answer within HOLD_MS, else each as it arrives.
   useEffect(() => {
     if (query.length < 2) {
-      setResults([]);
-      setTaxaResults([]);
+      setAnswer(NO_ANSWER);
       setIsOpen(false);
+      setLoading(false);
       return;
     }
 
-    const timeout = setTimeout(async () => {
-      abortRef.current?.abort();
-      const controller = new AbortController();
-      abortRef.current = controller;
+    const controller = new AbortController();
+    const { signal } = controller;
+    let species: Answer["species"] | null = null;
+    let people: Answer["people"] | null = null;
+    let shown = false;
 
-      setLoading(true);
-      // Open now: the Specialist Group, people and assessment-text rows need
-      // no request, and a query no species or taxon name starts with (a
-      // hint's "Shark Specialist Group", "BirdLife", "chytrid", pasted or
-      // clicked into an empty box) waits on the route, up to ~20 s cold.
-      // The species join the list when they arrive.
+    const show = () => {
+      setAnswer((prev) => ({ q: query, species: species ?? prev.species, people: people ?? prev.people }));
+      if (shown) return;
+      shown = true;
       setScope(currentScope());
-      setIsOpen(true);
+      setHighlighted(null);
+      if (dismissedRef.current !== query) setIsOpen(true);
+    };
+    const arrived = () => {
+      const all = species !== null && people !== null;
+      if (all) setLoading(false);
+      if (all || shown) show();
+    };
+
+    const fetchSpecies = async () => {
+      let found: Pick<Answer["species"], "results" | "taxa"> = { results: [], taxa: [] };
       try {
         // Static prefix shards first (instant once a prefix's shard is loaded), the live
         // route only for what they can't answer — see lib/search-shards/client.
-        const data = await search(query, 10, controller.signal);
-        if (controller.signal.aborted) return;
-        setResults(data.results);
-        setTaxaResults(data.taxa ?? []);
-        setSpeciesQuery(query);
-        setScope(currentScope());
-        setIsOpen(true);
-        setHighlightIndex(0);
-      } catch (e) {
-        if (e instanceof DOMException && e.name === "AbortError") return;
-        setResults([]);
-        setTaxaResults([]);
-        setSpeciesQuery(query);
-        // Still open: the people and assessment-text rows don't need it.
-        setScope(currentScope());
-        setIsOpen(true);
-      } finally {
-        setLoading(false);
+        found = await search(query, 10, signal);
+      } catch {
+        // Nothing found: the people and assessment-text rows don't need it.
       }
+      if (signal.aborted) return;
+      species = { q: query, results: found.results, taxa: found.taxa ?? [] };
+      // They go in above the rows already there, so the highlight returns to the top.
+      if (shown) setHighlighted(null);
+      arrived();
+    };
+
+    // From the pre-built shards of everyone credited (lib/people-search-client;
+    // /api/people without them).
+    const fetchPeople = async () => {
+      const q = query.trim().toLowerCase();
+      let list = q.length < 2 ? [] : peopleCache.get(q);
+      if (!list) {
+        try {
+          list = await searchPeople(q, signal);
+          peopleCache.set(q, list);
+        } catch {
+          list = [];
+        }
+      }
+      if (signal.aborted) return;
+      people = { q: query, list };
+      arrived();
+    };
+
     // Short: a keystroke under an already-loaded shard is a local filter, and a new
     // prefix is one small CDN file. (Was 250ms when every keystroke hit the server.)
-    }, 60);
+    const debounce = setTimeout(() => {
+      setLoading(true);
+      void fetchSpecies();
+      void fetchPeople();
+    }, DEBOUNCE_MS);
+    const hold = setTimeout(() => { if (!shown) show(); }, HOLD_MS);
 
     return () => {
-      clearTimeout(timeout);
-      abortRef.current?.abort();
-    };
-  }, [query]);
-
-  // People, from the pre-built shards of everyone credited (lib/people-search-client;
-  // /api/people without them). Their own request, so species never wait on it.
-  useEffect(() => {
-    const q = query.trim().toLowerCase();
-    if (q.length < 2) return; // nothing to show: `items` leaves people out below two letters
-    const timeout = setTimeout(async () => {
-      const cached = peopleCache.get(q);
-      if (cached) {
-        peopleAbortRef.current?.abort(); // an earlier query's request, still out
-        setPeople({ q, list: cached });
-        return;
-      }
-      peopleAbortRef.current?.abort();
-      const controller = new AbortController();
-      peopleAbortRef.current = controller;
-      try {
-        const list = await searchPeople(q, controller.signal);
-        if (controller.signal.aborted) return;
-        peopleCache.set(q, list);
-        setPeople({ q, list });
-      } catch (e) {
-        if (e instanceof DOMException && e.name === "AbortError") return;
-        setPeople({ q, list: [] });
-      }
-    // As short as the species search's: a keystroke under a loaded shard is a local rank.
-    }, 60);
-    return () => {
-      clearTimeout(timeout);
-      peopleAbortRef.current?.abort();
+      clearTimeout(debounce);
+      clearTimeout(hold);
+      controller.abort();
     };
   }, [query]);
 
@@ -305,7 +355,7 @@ export function SpeciesSearchBar() {
   // searches" list with prefixes of successful ones. 1.2s idle is roughly the
   // point where someone has stopped typing and is looking at an empty dropdown.
   useEffect(() => {
-    if (loading || peoplePending || query.trim().length < 2) return;
+    if (!settled || query.trim().length < 2) return;
     if (found > 0) return;
     if (reportedNoResultsRef.current === query) return;
 
@@ -314,7 +364,7 @@ export function SpeciesSearchBar() {
       captureSearchNoResults(query);
     }, 1200);
     return () => clearTimeout(timeout);
-  }, [query, loading, peoplePending, found]);
+  }, [query, settled, found]);
 
   // "/" focuses the search from anywhere on the page, as on GitHub and most
   // sites with one main search, unless a field already has the keys.
@@ -334,6 +384,7 @@ export function SpeciesSearchBar() {
   useEffect(() => {
     const handleClick = (e: MouseEvent) => {
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        dismissedRef.current = queryRef.current;
         setIsOpen(false);
         setFocused(false);
       }
@@ -344,9 +395,7 @@ export function SpeciesSearchBar() {
 
   const reset = useCallback(() => {
     setQuery("");
-    setResults([]);
-    setTaxaResults([]);
-    setPeople({ q: "", list: [] });
+    setAnswer(NO_ANSWER);
     setIsOpen(false);
     setFocused(false);
     inputRef.current?.blur();
@@ -433,7 +482,7 @@ export function SpeciesSearchBar() {
   // the query Enter was pressed on: typing on, Escape or leaving the box
   // drops it, so the box never navigates on its own.
   const enterPendingRef = useRef<string | null>(null);
-  const speciesFresh = speciesQuery === query;
+  const speciesFresh = answer.species.q === query;
   useEffect(() => {
     const pending = enterPendingRef.current;
     if (pending === null) return;
@@ -441,12 +490,13 @@ export function SpeciesSearchBar() {
     if (!speciesFresh) return;
     enterPendingRef.current = null;
     const list = itemsRef.current;
-    if (list.length > 0) select(list[Math.min(Math.max(highlightIndex, 0), list.length - 1)]);
+    if (list.length > 0) select(list[highlightIndex]);
   }, [query, speciesFresh, highlightIndex, select]);
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "Escape") {
       enterPendingRef.current = null;
+      dismissedRef.current = query;
       setIsOpen(false);
       setFocused(false);
       inputRef.current?.blur();
@@ -461,15 +511,15 @@ export function SpeciesSearchBar() {
 
     if (e.key === "ArrowDown") {
       e.preventDefault();
-      setHighlightIndex((i) => (i < items.length - 1 ? i + 1 : 0));
+      setHighlighted(itemKey(items[(highlightIndex + 1) % items.length]));
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
-      setHighlightIndex((i) => (i > 0 ? i - 1 : items.length - 1));
+      setHighlighted(itemKey(items[(highlightIndex - 1 + items.length) % items.length]));
     } else if (e.key === "Enter") {
       // The highlighted row, which is the first until the arrows move it: Enter
       // takes the top suggestion, as in any search box.
       e.preventDefault();
-      select(items[Math.min(Math.max(highlightIndex, 0), items.length - 1)]);
+      select(items[highlightIndex]);
     }
   };
 
@@ -484,7 +534,7 @@ export function SpeciesSearchBar() {
     }`;
 
   function renderItem(item: Item, i: number) {
-    const hover = () => setHighlightIndex(i);
+    const hover = () => setHighlighted(itemKey(item));
     switch (item.kind) {
       case "taxon": {
         const t = item.t;
@@ -585,6 +635,8 @@ export function SpeciesSearchBar() {
     }
   }
 
+  // The species skeleton goes where species would: before the first person or, with none, the text row.
+  const speciesSkeletonAt = items.findIndex((it) => it.kind === "person" || it.kind === "text");
   const showHints = focused && !query;
 
   return (
@@ -608,11 +660,16 @@ export function SpeciesSearchBar() {
           ref={inputRef}
           type="text"
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => {
+            dismissedRef.current = null;
+            setQuery(e.target.value);
+          }}
           onFocus={() => {
             setFocused(true);
             preloadPeople();
-            if (query.length >= 2) setIsOpen(true);
+            dismissedRef.current = null;
+            // Nothing to open before the first answer; it opens itself.
+            if (answer.q) setIsOpen(true);
           }}
           // Tabbing away closes the hints; a hint's own click keeps the focus (see HINTS' buttons).
           onBlur={() => { enterPendingRef.current = null; setFocused(false); }}
@@ -631,9 +688,7 @@ export function SpeciesSearchBar() {
           <button
             onClick={() => {
               setQuery("");
-              setResults([]);
-              setTaxaResults([]);
-              setPeople({ q: "", list: [] });
+              setAnswer(NO_ANSWER);
               setIsOpen(false);
               inputRef.current?.focus();
             }}
@@ -676,37 +731,27 @@ export function SpeciesSearchBar() {
         </div>
       )}
 
+      <span role="status" className="sr-only">{isOpen && (speciesSkeleton || peopleSkeleton) ? "Searching…" : ""}</span>
+
       {/* Dropdown */}
       {isOpen && !showHints && (
         <div className="absolute z-50 w-full mt-1 max-h-[min(34rem,calc(100dvh-10rem))] overflow-y-auto rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 shadow-lg">
           {items.map((item, i) => {
-            const heading = GROUP_LABEL[item.kind];
             const first = i === 0 || items[i - 1].kind !== item.kind;
+            // The last query's rows, kept until this one's arrive.
+            const stale = item.kind === "person" ? peoplePending : (item.kind === "species" || item.kind === "taxon") && speciesPending;
             return (
-              <div key={`${item.kind}-${i}`}>
-                {first && heading && (
-                  <div className="px-3 pt-2 pb-0.5 text-[11px] font-medium uppercase tracking-wide text-zinc-400 dark:text-zinc-500">{heading}</div>
-                )}
-                {/* People still on their way, with none to show yet: their slot, held. */}
-                {item.kind === "text" && peoplePending && shownPeople.length === 0 && (
-                  <div aria-live="polite">
-                    <div className="px-3 pt-2 pb-0.5 text-[11px] font-medium uppercase tracking-wide text-zinc-400 dark:text-zinc-500">People</div>
-                    <div className="px-3 py-2 text-sm flex items-center gap-2 text-zinc-400 dark:text-zinc-500">
-                      <span className="h-3.5 w-3.5 shrink-0 rounded-full animate-spin border-2 border-zinc-300 dark:border-zinc-600" style={{ borderTopColor: "transparent" }} />
-                      Searching assessors…
-                    </div>
-                  </div>
-                )}
-                {item.kind === "text" && found === 0 && !loading && !peoplePending && (
+              <Fragment key={`${item.kind}-${i}`}>
+                {speciesSkeleton && i === speciesSkeletonAt && <SkeletonSection kind="species" widths={["w-3/5", "w-2/5", "w-1/2"]} />}
+                {item.kind === "text" && peopleSkeleton && <SkeletonSection kind="person" widths={["w-1/3"]} />}
+                {item.kind === "text" && found === 0 && !speciesPending && !peoplePending && (
                   <div className="px-3 py-2 text-sm text-zinc-500 dark:text-zinc-400">No species, taxa or assessors match</div>
                 )}
-                {/* The assessment-text row's own section, as the others have,
-                    after the lines above (which are about the sections before it). */}
-                {item.kind === "text" && (
-                  <div className="px-3 pt-2 pb-0.5 text-[11px] font-medium uppercase tracking-wide text-zinc-400 dark:text-zinc-500">Assessment text</div>
-                )}
-                {renderItem(item, i)}
-              </div>
+                <div className={stale ? "opacity-50" : undefined}>
+                  {first && <div className={HEADING_CLASS}>{GROUP_LABEL[item.kind]}</div>}
+                  {renderItem(item, i)}
+                </div>
+              </Fragment>
             );
           })}
         </div>
