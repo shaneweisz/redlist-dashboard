@@ -135,4 +135,26 @@ describe("search (shards first, route fallback)", () => {
     expect(await client.search("p")).toEqual({ results: [], taxa: [] });
     expect(fetched).toEqual([]);
   });
+
+  it("tells no match from no shards", async () => {
+    expect(await client.searchFast("zzz")).toBeNull();
+    vi.stubGlobal("fetch", async () => new Response(null, { status: 404 }));
+    vi.resetModules();
+    const bare = await import("../client");
+    expect(await bare.searchFast("panthera")).toBe("unavailable");
+  });
+
+  it("asks for the manifest again after a network error", async () => {
+    const working = globalThis.fetch;
+    vi.resetModules();
+    const fresh = await import("../client");
+    // Only the first request fails: that search still read no shard.
+    let failed = false;
+    vi.stubGlobal("fetch", async (url: string) => {
+      if (!failed) { failed = true; throw new TypeError("offline"); }
+      return working(url);
+    });
+    expect(await fresh.searchFast("zzz")).toBe("unavailable");
+    expect(await fresh.searchFast("zzz")).toBeNull();
+  });
 });
