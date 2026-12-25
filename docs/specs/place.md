@@ -320,18 +320,18 @@ are hidden while something is typed.
 
 **With the map open**, a panel beside it (above it on a narrow screen) holds the
 search and what is picked, with one button that opens it. On a narrow screen the
-button is under the map, always in view. At first nothing is picked, and the
+button, and a circle's radii above it, are under the map and stay in view. At first nothing is picked, and the
 panel says to search, paste coordinates or click.
 
 | Picked by | Picks | The panel shows | The button |
 |---|---|---|---|
-| A protected area's name, or its row under "Protected areas at this point" | the whole site, framed, its boundary drawn | its name, and "Species with GBIF records inside its boundary." | "Show species recorded here" |
-| A click on the map, a place's name, coordinates, or the reader's location | a circle around the point, drawn at once | the point's name or "Circle around a point", its coordinates and elevation, and the radii | "Show species recorded within N km" |
+| A protected area's name, or its row under "Or use a protected area here" | the whole site, framed, its boundary drawn | its name | "Show species recorded here" |
+| A click on the map, a place's name, coordinates, or the reader's location | a circle around the point, drawn at once | the point's name or its coordinates, and the radii | "Show species recorded within N km" |
 
 - **The circle's radius** can also be set by dragging its edge, which snaps to
   the radii of R1. The radius chosen stays for the next point. A place found by
   name widens it to cover the place, and never narrows it.
-- **"Protected areas at this point"** lists each site the circle's centre is in,
+- **"Or use a protected area here"** lists each site the circle's centre is in,
   once, however many of the site's parcels it is in. Pointing at a row draws its
   boundary.
 - A click where the circle would be too small to see frames it.
@@ -480,7 +480,7 @@ two services at once, each under its own heading, which says what picking gives:
 | Heading | Service | Finds | Picking gives |
 |---|---|---|---|
 | "Protected areas · the whole boundary" | WDPA | sites by name | the site |
-| "Places · species recorded within a distance of the point" | Photon | towns, addresses and other named places | a circle, even for a park |
+| "Places · a circle around the point" | Photon | towns, addresses and other named places | a circle, even for a park |
 
 - **It searches as the reader types**, 0.4 seconds after the last key, from two
   characters (three for protected areas). Enter takes the first result or, with

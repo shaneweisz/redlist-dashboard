@@ -75,7 +75,7 @@ export function PlaceSearchSections({
       )}
       {placesShown && (
         <section data-place-results-places aria-label="Places" className={areasShown ? "border-t border-zinc-100 dark:border-zinc-700" : ""} title={GEOCODER_ATTRIBUTION}>
-          <h3 className={HEADING}>Places <span className={SUB}>· species recorded within a distance of the point</span></h3>
+          <h3 className={HEADING}>Places <span className={SUB}>· a circle around the point</span></h3>
           {places.loading ? (
             <div className={NOTE}>Searching…</div>
           ) : places.failed ? (
