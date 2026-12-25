@@ -100,7 +100,7 @@ export default function PlaceMapView({
    * common way in. The map is there once a place is picked or it is asked for.
    */
   const [mapOpen, setMapOpen] = useState(() => inDialog || !!place);
-  /** Touch screens are tapped, not clicked, and the help line should say so. */
+  /** Touch screens are tapped, not clicked, and the panel's first line should say so. */
   const [coarse] = useState(() => window.matchMedia("(pointer: coarse)").matches);
 
   const locator = useLocate();
@@ -376,9 +376,6 @@ export default function PlaceMapView({
             </button>
           )}
           {radius && <div className="max-lg:hidden">{radius}</div>}
-          <p className="text-xs text-zinc-500 dark:text-zinc-400">
-            {coarse ? "Tap the map to move the circle" : "Click the map to move, drag the edge to resize"}
-          </p>
           <div className="max-lg:hidden">{openButton}</div>
           {parksListed.length > 0 && (
             <div className="mt-1 flex flex-col gap-1">
@@ -541,9 +538,10 @@ export default function PlaceMapView({
           </div>
         )}
       </div>
-      {/* Stacked on a narrow screen: under the map they change, and in view as it scrolls. */}
+      {/* Stacked on a narrow screen: under the map they change, and in view as it scrolls.
+          Not quite opaque: under a solid bar Chromium leaves a strip of the map unpainted. */}
       {openButton && (
-        <div data-place-actions className="sticky bottom-0 z-10 flex shrink-0 flex-col gap-2 bg-zinc-50 py-2 lg:hidden dark:bg-zinc-950">
+        <div data-place-actions className="sticky bottom-0 z-10 flex shrink-0 flex-col gap-2 bg-zinc-50/95 py-2 lg:hidden dark:bg-zinc-950/95">
           {radius}
           {openButton}
         </div>

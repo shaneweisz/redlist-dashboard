@@ -124,10 +124,8 @@ const HINTS: { what: string; example: string }[] = [
 ];
 
 // The box's placeholder: what people come to it for (assessment text is the
-// hints' last row, and its own row in the dropdown); assessors only where
-// there is the width.
-const PLACEHOLDER_WIDE = "Search species, taxa, assessors…";
-const PLACEHOLDER_NARROW = "Search species, taxa…";
+// hints' last row, and its own row in the dropdown).
+const PLACEHOLDER = "Search species, taxa, assessors…";
 
 /** Pause after a keystroke before searching. */
 const DEBOUNCE_MS = 60;
@@ -181,15 +179,6 @@ export function SpeciesSearchBar() {
   const [answer, setAnswer] = useState<Answer>(NO_ANSWER);
   const [isOpen, setIsOpen] = useState(false);
   const [focused, setFocused] = useState(false);
-  // sm and up (Tailwind's 640px), where the long placeholder fits.
-  const [wide, setWide] = useState(false);
-  useEffect(() => {
-    const mq = window.matchMedia("(min-width: 640px)");
-    const update = () => setWide(mq.matches);
-    update();
-    mq.addEventListener("change", update);
-    return () => mq.removeEventListener("change", update);
-  }, []);
   // The row chosen by arrow or pointer since the last keystroke (see highlightedIndex).
   const [chosen, setChosen] = useState<string | null>(null);
   // The query whose answer has taken longer than HOLD_MS.
@@ -679,9 +668,10 @@ export function SpeciesSearchBar() {
           // Tabbing away closes the hints; a hint's own click keeps the focus (see HINTS' buttons).
           onBlur={() => { enterPendingRef.current = null; setFocused(false); }}
           onKeyDown={handleKeyDown}
-          placeholder={wide ? PLACEHOLDER_WIDE : PLACEHOLDER_NARROW}
+          // On a phone the hint is a size smaller, and has the room the clear button takes once typing, to fit.
+          placeholder={PLACEHOLDER}
           aria-keyshortcuts="/"
-          className="peer w-full pl-10 pr-8 py-1.5 text-base rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-zinc-400 dark:focus:ring-zinc-500"
+          className="peer w-full pl-10 pr-8 py-1.5 text-base placeholder-shown:text-ellipsis max-sm:placeholder-shown:pr-3 max-sm:placeholder:text-sm rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-zinc-400 dark:focus:ring-zinc-500"
         />
         {/* The shortcut, while the box is empty and not in use. Keyboards only:
             hidden below sm, where there is rarely one. */}
