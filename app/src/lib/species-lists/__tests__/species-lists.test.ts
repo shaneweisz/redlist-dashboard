@@ -173,8 +173,19 @@ describe("a dropped request", () => {
     expect(await loader.loadManifest()).toEqual(MANIFEST);
   });
 
-  it("does not leave the page without its files when the manifest failed twice", async () => {
-    vi.stubGlobal("fetch", vi.fn(dropped));
+  it("is asked for once more when it stopped part-way through the file", async () => {
+    failFirst("mammals.assessed.json.br", () => Promise.resolve(new Response('{"v":1,"colu')));
+    const p = loader.speciesEntryFromFiles("/api/redlist/species?taxon=mammals");
+    await retried();
+    await release("mammals.assessed.json.br");
+    expect((await p)?.species).toHaveLength(1);
+  });
+
+  it.each([
+    ["the connection dropped", dropped],
+    ["the server failed", () => Promise.resolve(new Response("", { status: 503 }))],
+  ])("does not leave the page without its files when the manifest failed twice: %s", async (_, fail) => {
+    vi.stubGlobal("fetch", vi.fn(fail));
     expect(await loader.loadManifest()).toBeNull();
     stubFetch();
     expect(await loader.loadManifest()).toEqual(MANIFEST);

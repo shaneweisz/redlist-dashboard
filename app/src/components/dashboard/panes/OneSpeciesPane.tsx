@@ -40,6 +40,8 @@ export function OneSpeciesHeader() {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
       if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      // The place's map is open over the page: the keys are its own.
+      if (document.querySelector("dialog[open]")) return;
       const target = e.target instanceof HTMLElement ? e.target : null;
       if (target?.closest("input, textarea, select, [contenteditable], [role=listbox], [role=menu], .maplibregl-map")) return;
       const key = e.key === "ArrowUp" ? previous : next;

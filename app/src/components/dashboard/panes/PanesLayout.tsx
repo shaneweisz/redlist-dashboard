@@ -67,6 +67,7 @@ export function PanesLayout() {
   const {
     canNarrowCharts, chartsSheetOpen, chartsFoldable, chartsFolded, chartsNarrow, isNewAssessments, listFolded, neTooLarge, selectedSpeciesKey, setChartsFolded,
     setChartsNarrow, setListFolded, setSelectedSpeciesKey, singlePane, singleSpeciesPreview, totalFiltered, placeState,
+    error,
   } = useDashboard();
   const speciesOpen = selectedSpeciesKey != null;
   const chartsButton = useRef<HTMLButtonElement>(null);
@@ -131,7 +132,7 @@ export function PanesLayout() {
       rail: (
         <Rail data-species-rail label="Show the species list" onClick={() => setListFolded(false)}>
           <LuList className="w-4 h-4 shrink-0" aria-hidden />
-          <span className={`${RAIL_NAME} text-zinc-800 dark:text-zinc-200`}>{totalFiltered.toLocaleString()} species</span>
+          <span className={`${RAIL_NAME} text-zinc-800 dark:text-zinc-200`}>{error && totalFiltered === 0 ? "Species" : `${totalFiltered.toLocaleString()} species`}</span>
           <RailFilterPills />
         </Rail>
       ),

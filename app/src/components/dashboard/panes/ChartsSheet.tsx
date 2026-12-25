@@ -98,6 +98,8 @@ export function ChartsSheet({ openerRef, scrollTopRef }: {
     // still open.
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || (e.target as Element).closest?.("input, select, textarea")) return;
+      // Nor for the place's map, open over the sheet.
+      if (document.querySelector("dialog[open]")) return;
       if (!sheet.current?.querySelector("[aria-expanded=true]")) closeChartsSheet();
     };
     window.addEventListener("keydown", onKey, true);

@@ -30,7 +30,7 @@ const INDENT_REM = 1;
  * with the filters kept, from the arrow at its row's end.
  */
 export function SpeciesTree() {
-  const { chartsLoading, isNewAssessments, selectedSubgroups, selectedTaxa, sortedSpecies, speciesLoading, answerPending } = useDashboard();
+  const { chartsLoading, error, isNewAssessments, selectedSubgroups, selectedTaxa, sortedSpecies, speciesLoading, answerPending } = useDashboard();
   const root = useMemo(() => treeRoot(selectedTaxa, selectedSubgroups, sortedSpecies), [selectedTaxa, selectedSubgroups, sortedSpecies]);
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const toggle = (id: string) => setOpen((prev) => {
@@ -43,6 +43,8 @@ export function SpeciesTree() {
     return <div className="py-12 flex justify-center"><Spinner className="h-6 w-6" /></div>;
   }
   if (sortedSpecies.length === 0) {
+    // Not loaded is not none: the notice above says what happened.
+    if (error) return null;
     return <p className="px-4 py-8 text-center text-sm text-zinc-500">No species found</p>;
   }
   const scale = Math.max(1, ...root.children.map((c) => (c.kind === "taxon" ? c.rows.length : 1)));

@@ -116,13 +116,14 @@ export default function PlaceMapView({
       : null
   );
   /** The protected areas the clicked point is inside, each with a boundary GBIF takes. */
-  const [parksHere, setParksHere] = useState<{ at: string; parks: ParkHere[] } | null>(null);
+  const [parksHere, setParksHere] = useState<{ at: string; parks: ParkHere[]; failed?: boolean } | null>(null);
   /** The protected area picked whole: by name, from those at a point, or the one the view opened on. */
   const [picked, setPicked] = useState<Picked | null>(null);
   /** The protected area a click on the map took the place of: one press brings it back. */
   const [replaced, setReplaced] = useState<Picked | null>(null);
   /** What a protected area picked in the search is waiting on, or why it came to nothing. */
-  const [siteNote, setSiteNote] = useState<string | null>(null);
+  const [siteNote, setSiteNote] = useState<string | null>(() =>
+    place?.place.kind === "park" ? `Reading the boundary of ${place.name ?? "the protected area"}…` : null);
   /** The pick on its way: a newer one, or a point chosen meanwhile, drops it. */
   const siteAsk = useRef(0);
   /** The boundary of a protected area whose row in the panel is pointed at. */
@@ -183,9 +184,10 @@ export default function PlaceMapView({
     parksAt(clicked.lat, clicked.lng, controller.signal)
       .then((parks) => setParksHere({ at: clickedAt, parks }))
       // None listed would read as none there: the switch says WDPA is down.
-      .catch(() => { if (!controller.signal.aborted) overlays.setProtectedAreasDown(true); });
+      .catch(() => { if (!controller.signal.aborted) setParksHere({ at: clickedAt, parks: [], failed: true }); });
     return () => controller.abort();
   }, [clickedAt]); // eslint-disable-line react-hooks/exhaustive-deps -- the point, not the callout's other fields
+  const protectedAreasDown = overlays.protectedAreasDown || (!!clickedAt && parksHere?.at === clickedAt && !!parksHere.failed);
 
   /** The view opened on a place: frame it, and read what its ring or boundary needs. */
   const opened = useRef(false);
@@ -197,22 +199,31 @@ export default function PlaceMapView({
       fit(circleBounds(p.lat, p.lng, p.radiusKm), 0);
       return;
     }
-    // Asked once and left to finish: the view opens on one place for its whole life.
+    // Asked once: the view opens on one place for its whole life. Anything picked or searched for meanwhile drops it.
+    const mine = siteAsk.current;
+    const name = place.name ?? "The protected area";
     protectedSite(p.siteId, PARK_BOUNDARY_OFFSET)
       .then((site) => {
-        if (!site) return;
+        if (siteAsk.current !== mine) return;
+        if (!site) return setSiteNote(`${name} has no boundary that can be drawn.`);
+        setSiteNote(null);
         setPicked({ name: place.name ?? site.name, designation: site.designation ?? null, geometry: site.geometry, filter: place });
         const bounds = boundsOf(site.geometry);
         if (bounds) fit(bounds, 0);
       })
-      .catch(() => {});
+      .catch(() => {
+        if (siteAsk.current === mine) setSiteNote(`The boundary of ${place.name ?? "the protected area"} could not be loaded from WDPA. Try again in a moment.`);
+      });
   }, [place, fit]);
 
   /** Takes the map to where the reader is, and offers the species there. */
   const goToMe = useCallback(async () => {
+    const asked = siteAsk.current;
     const at = await locateMe();
     if (!at) return;
     setMyLocation({ lat: at.lat, lng: at.lng });
+    // Something was picked or searched for while the browser was finding them: that is what they want now.
+    if (siteAsk.current !== asked) return;
     fit(circleBounds(at.lat, at.lng, radiusKm));
     openAt(at.lng, at.lat, "Your location");
   }, [fit, openAt, locateMe, radiusKm]);
@@ -529,7 +540,7 @@ export default function PlaceMapView({
           <input type="checkbox" checked={overlays.showProtectedAreas} onChange={overlays.toggleProtectedAreas} className="h-3.5 w-3.5 accent-emerald-600" />
           Protected areas
           {/* A blank map would read as "nothing here is protected". */}
-          {overlays.protectedAreasDown && <span className="text-amber-600 dark:text-amber-400">unavailable</span>}
+          {protectedAreasDown && <span className="text-amber-600 dark:text-amber-400">unavailable</span>}
         </label>
 
         {locator.message && (
