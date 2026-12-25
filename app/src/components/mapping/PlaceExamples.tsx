@@ -40,7 +40,7 @@ function ExampleCard({ example }: { example: Example }) {
     <a href={hrefOf(example)} data-place-example
       className="flex min-w-0 gap-3 rounded-lg border max-sm:items-center sm:flex-col sm:gap-2 border-zinc-200 p-2 transition-colors hover:border-zinc-300 hover:bg-zinc-50 dark:border-zinc-700 dark:hover:border-zinc-600 dark:hover:bg-zinc-800">
       <span className="block h-20 rounded-lg bg-zinc-100 max-sm:w-28 max-sm:shrink-0 sm:h-52 dark:bg-zinc-800">
-        {onMap && <PlaceSnippet place={onMap} label={example.name} height="h-20 sm:h-52" />}
+        {onMap && <PlaceSnippet place={onMap} label={example.name} height="h-20 sm:h-52" creditClass="max-sm:hidden" />}
       </span>
       <span className="min-w-0 sm:px-1 sm:pb-0.5">
         <span className="block text-sm font-medium sm:truncate text-zinc-900 dark:text-zinc-100">{example.name}</span>
@@ -55,6 +55,10 @@ export function PlaceExamples() {
     <div data-example-cards className="flex flex-col gap-2">
       <span className="text-sm text-zinc-500 dark:text-zinc-400">Examples</span>
       <div className="grid gap-2 sm:grid-cols-3 sm:gap-3">{EXAMPLES.map((e) => <ExampleCard key={e.place} example={e} />)}</div>
+      {/* Once for the three: on a map this small it would cover the place. */}
+      <p data-examples-credit className="text-[11px] text-zinc-500 sm:hidden dark:text-zinc-400">
+        Maps © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" className="underline decoration-dotted">OpenStreetMap</a>
+      </p>
     </div>
   );
 }

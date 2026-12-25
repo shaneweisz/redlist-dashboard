@@ -10,12 +10,14 @@ import type { PlaceOnMap } from "@/lib/mapping/place-on-map";
  * Where the place is: its ring or boundary on a small map that does not move
  * (docs/specs/place.md, R10). Pressed, it opens on a map the place can be changed on.
  */
-export default function PlaceSnippet({ place, label, onOpen, opened = false, height = "h-28" }: {
+export default function PlaceSnippet({ place, label, onOpen, opened = false, height = "h-28", creditClass = "" }: {
   place: PlaceOnMap; label: string; onOpen?: () => void;
   /** The dialog it opens is open. */
   opened?: boolean;
   /** The frame's height, as a class. */
   height?: string;
+  /** On the credit, for a caller that gives it elsewhere at some width. */
+  creditClass?: string;
 }) {
   const [w, s, e, n] = place.area;
   const bounds: [[number, number], [number, number]] = [[w, s], [e, n]];
@@ -36,7 +38,7 @@ export default function PlaceSnippet({ place, label, onOpen, opened = false, hei
     </MapGL>
   );
   // The control is off (it is a button, inside a button): the credit is said here.
-  const credit = <span className="pointer-events-none absolute bottom-0 right-0 rounded-tl bg-white/80 px-1 text-[9px] leading-4 text-zinc-600">© OpenStreetMap</span>;
+  const credit = <span className={`pointer-events-none absolute bottom-0 right-0 rounded-tl bg-white/80 px-1 text-[9px] leading-4 text-zinc-600 ${creditClass}`}>© OpenStreetMap</span>;
   const frame = `relative block ${height} w-full overflow-hidden rounded-lg border border-zinc-200 dark:border-zinc-700`;
   return onOpen ? (
     <button type="button" data-place-snippet aria-haspopup="dialog" aria-expanded={opened} onClick={onOpen} title="Change the place on a map" aria-label={`Map of ${label}: change the place on a map`} className={`${frame} cursor-pointer`}>
