@@ -577,7 +577,7 @@ export const FILTER_SCHEMA = {
     parse: (p) => parseBreakdownParam(p, "bd"),
     write: (p, value) => { if (value) p.set("bd", serializeBreakdown(value)); },
   }),
-  // Endemics-only: restrict to species occurring in exactly one country.
+  // Endemics-only: restrict to species of one country, or one shared area (isEndemic).
   // A flag: present-but-"0" is off.
   endemicsOnly: custom<boolean>({
     names: ["endemics"],

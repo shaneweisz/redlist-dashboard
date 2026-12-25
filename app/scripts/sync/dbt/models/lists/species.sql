@@ -56,6 +56,9 @@
  *                  codes ';'-joined (list_species; WCVP's distribution). A
  *                  WCVP species awaiting assessment has these as its countries
  *                  and no others; other lists' have GBIF's (lists/ne)
+ *   native_one_area  whether that range is a single WCVP area, which may span
+ *                  countries (Borneo): endemic, though to no one country
+ *                  (list_species). NULL for other lists
  *   taxon_group    the partition
  *
  * Decisions:
@@ -119,7 +122,7 @@ col_rows AS (
 list_rows AS (
   SELECT row_key, list, list_id, ls.col_id, scientific_name, authorship, described_year, kingdom, phylum, class_name, order_name, family, genus,
          extinct, NULL::BOOLEAN AS in_base, NULL::VARCHAR AS source_id, systems, described,
-         NULL::VARCHAR AS may_be_assessed, n.assessed_here, col_match, native_countries, taxon_group
+         NULL::VARCHAR AS may_be_assessed, n.assessed_here, col_match, native_countries, native_one_area, taxon_group
   FROM {{ source('link', 'list_species') }} ls
   LEFT JOIN list_notes n ON n.col_id = ls.col_id
 ),
@@ -140,8 +143,8 @@ SELECT u.row_key, u.list, u.list_id, u.col_id, u.scientific_name, u.authorship, 
        -- An awaiting species' only: a claimed one's records are its assessment's, which has its own.
        CASE WHEN awaiting THEN elsewhere.counted_elsewhere END AS counted_elsewhere,
        coalesce(papers.openalex_works, 0)::BIGINT AS openalex_works, coalesce(papers.bhl_works, 0)::BIGINT AS bhl_works,
-       u.col_match, u.native_countries, u.taxon_group
-FROM (SELECT *, NULL::VARCHAR AS col_match, NULL::VARCHAR AS native_countries FROM col_rows UNION ALL BY NAME SELECT * FROM list_rows) u
+       u.col_match, u.native_countries, u.native_one_area, u.taxon_group
+FROM (SELECT *, NULL::VARCHAR AS col_match, NULL::VARCHAR AS native_countries, NULL::BOOLEAN AS native_one_area FROM col_rows UNION ALL BY NAME SELECT * FROM list_rows) u
 LEFT JOIN {{ ref('specialist_group_species') }} g USING (row_key)
 LEFT JOIN (SELECT DISTINCT row_key FROM {{ ref('species_claims') }}) claimed ON claimed.row_key = u.row_key
 LEFT JOIN (

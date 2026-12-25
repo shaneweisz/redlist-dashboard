@@ -25,6 +25,8 @@ export interface RedListSpecies {
   year_published: string | null;
   population_trend: string | null;
   countries: string[];
+  /** Awaiting vascular plants: whether its native range is one WCVP area, which may span countries (Borneo). */
+  native_one_area?: boolean;
   /** Its FAO major fishing areas, as place codes (FAO27; lib/fao-areas.ts). Assessed species only. */
   fao_areas?: string[];
   class_name: string | null;

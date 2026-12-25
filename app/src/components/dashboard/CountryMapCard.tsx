@@ -32,7 +32,7 @@ export const countryGbifInfo = (
   </HoverTooltip>
 );
 
-const AWAITING_ENDEMICS_TITLE = "Show only species native to a single country, by Kew's WCVP. Misses endemics where WCVP's areas span countries: Malaysia shows none (its areas include Singapore, Brunei and Indonesia), mainland France's are left out (Monaco).";
+const AWAITING_ENDEMICS_TITLE = "Show only species native to a single country, or to a single area Kew's WCVP shares between countries, such as Borneo or New Guinea. It doesn't say which of them, so those show under each.";
 
 export function CountryMapCard() {
   const {

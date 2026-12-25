@@ -359,6 +359,14 @@ are a country that holds only an exclave or islets of an area (Spain for Ceuta
 and Melilla, Taiwan for Kinmen and Matsu), Clipperton, and the South China Sea's
 islands.
 
+**Endemic is native to one country, or to one WCVP area** (`native_one_area`,
+`isEndemic`). *Why the area*: by country alone Malaysia would have no endemics,
+as both its areas span countries (Malaya with Singapore; Borneo). A species of a
+shared area shows under each of its countries, as WCVP doesn't say which it is
+in. The countries can't stand in for the area: Borneo alone, and Borneo with
+Java, are both Brunei, Indonesia and Malaysia. The Assessed view's endemics are
+of one country, as IUCN lists each.
+
 **So a country has an Awaiting list for the vascular plant groups.** A taxon
 opened from the Country view shows only its assessed species, as an unassessed
 species has no country. Flowering Plants, Gymnosperms and Ferns & Allies keep
