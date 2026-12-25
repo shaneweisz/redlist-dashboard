@@ -127,14 +127,6 @@ export function matchesThreats(
 }
 
 /**
- * Endemic: in one country or, for a plant awaiting assessment, in one WCVP area
- * shared between countries (Borneo), which doesn't say which of them it is in.
- */
-export function isEndemic(s: Pick<RedListSpecies, "countries" | "native_one_area">): boolean {
-  return s.countries.length === 1 || !!s.native_one_area;
-}
-
-/**
  * The criteria filter: a species matches a selected code when its criteria
  * string satisfies it or anything beneath it ("B1" matches "B1ab(iii)").
  */
@@ -290,7 +282,7 @@ export function speciesFilter(f: SpeciesFilters, ctx: SpeciesFilterContext): Spe
     if (!skip.has("movement") && f.movementPatterns.size > 0 && (!s.movement_pattern || !f.movementPatterns.has(s.movement_pattern))) return false;
     if (!skip.has("threats") && !matchesThreats(s, f.threats, f.threatsScope)) return false;
     if (!skip.has("criteria") && !matchesCriteria(s.criteria, f.criteria)) return false;
-    if (!skip.has("endemics") && f.endemicsOnly && !isEndemic(s)) return false;
+    if (!skip.has("endemics") && f.endemicsOnly && s.countries.length !== 1) return false;
     if (!skip.has("growthForms") && f.growthForms.size > 0 && !s.growth_forms?.some(gf => f.growthForms.has(gf))) return false;
     if (!skip.has("specialistGroups") && f.specialistGroups.size > 0 && !f.specialistGroups.has(s.specialist_group ?? "")) return false;
     if (!skip.has("assessors") && !credit.assessors(s)) return false;

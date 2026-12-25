@@ -356,16 +356,16 @@ type SpeciesRow = ReturnType<typeof toSpeciesRow>;
 /** species/'s rows under `filterSql` (a WHERE over its columns), each with its GBIF overlay. */
 async function awaitingRows(conn: DuckDBConnection, univFilter: string, params: Record<string, string>) {
   const speciesUri = parquetUri("species/**/*.parquet");
-  const [systemsCol, nativeCol, oneAreaCol, elsewhereCol] = await Promise.all([speciesCol("systems"), speciesCol("native_countries"), speciesCol("native_one_area"), speciesCol("counted_elsewhere")]);
+  const [systemsCol, nativeCol, elsewhereCol] = await Promise.all([speciesCol("systems"), speciesCol("native_countries"), speciesCol("counted_elsewhere")]);
   const univSql = `
     SELECT u.row_key, u.list, u.list_id, u.col_match, u.extinct, u.col_id, u.scientific_name, u.class_name, u.order_name, u.family, u.taxon_group,
-           u.described_year, u.specialist_group, u.may_be_assessed, u.assessed_here, u.counted_elsewhere, u.systems, u.source_id, u.native_countries, u.native_one_area,
+           u.described_year, u.specialist_group, u.may_be_assessed, u.assessed_here, u.counted_elsewhere, u.systems, u.source_id, u.native_countries,
            g.gbif_species_key, g.gbif_georeferenced_records_count, g.gbif_all_records_count,
            g.countries, g.gbif_all_records_countries, g.common_name, g.match_records, u.openalex_works, u.bhl_works
     FROM (
       SELECT row_key, list, list_id, col_match, extinct, col_id, scientific_name, class_name, order_name, family, taxon_group, described_year,
              specialist_group, may_be_assessed, assessed_here,
-             openalex_works, bhl_works, source_id, ${nativeCol}, ${oneAreaCol}, ${systemsCol}, ${elsewhereCol}
+             openalex_works, bhl_works, source_id, ${nativeCol}, ${systemsCol}, ${elsewhereCol}
       FROM read_parquet('${speciesUri}', hive_partitioning=true) ${univFilter}
     ) u
     LEFT JOIN ne_gbif_by_col g ON g.col_id = u.col_id`;
@@ -416,7 +416,7 @@ function neRow(r: Record<string, unknown>, taxonId: string): SpeciesRow {
     gbif_species_key: str(r.gbif_species_key),
     gbif_georeferenced_records_count: num(r.gbif_georeferenced_records_count),
     gbif_all_records_count: num(r.gbif_all_records_count),
-    ...(r.list === "wcvp" ? { native_one_area: r.native_one_area === true } : { gbif_all_records_countries: splitList(r.gbif_all_records_countries) }),
+    ...(r.list === "wcvp" ? {} : { gbif_all_records_countries: splitList(r.gbif_all_records_countries) }),
     ...(r.match_records ? { match_records: JSON.parse(String(r.match_records)) } : {}),
     openalex_works: num(r.openalex_works),
     bhl_works: num(r.bhl_works),

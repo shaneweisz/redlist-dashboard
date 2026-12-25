@@ -1,7 +1,6 @@
 "use client";
 
 import { tallyGrowthForms, tallyRealms, tallyValue } from "@/lib/dashboard/tallies";
-import { hasNativeRange } from "@/config/described-lists";
 import { awaitingRealms } from "@/lib/realms";
 import { useMemo, useCallback } from "react";
 import { newMatchTally, tallyMatch } from "@/lib/gbif-match";
@@ -80,14 +79,6 @@ export function useChartData(input: DashboardFiltersState & DashboardSpeciesStat
       }))
       .filter(d => d.count > 0);
   }, [taxaFilteredSpecies, matchesFilters, describedYearBucket]);
-
-  // Whether the Awaiting view's country map can offer Endemics: only where every
-  // species' countries are a native range (WCVP's). Other groups' are those of
-  // their GBIF records, so one country often means only recorded in one so far.
-  const awaitingEndemics = useMemo(
-    () => isNewAssessments && hasNativeRange([...new Set(taxaFilteredSpecies.map((s) => s.taxon_group ?? ""))]),
-    [isNewAssessments, taxaFilteredSpecies],
-  );
 
   // Country chart: apply all filters EXCEPT country
   const { countryStatsForMap } = useMemo(() => {
@@ -391,7 +382,7 @@ export function useChartData(input: DashboardFiltersState & DashboardSpeciesStat
       matchesAssessorsFilter, matchesReviewersFilter, matchesFacilitatorsFilter, matchesContributorsFilter, matchesInstitutionsFilter]);
 
   return {
-    assessmentCountData, describedYearData, countryStatsForMap, countryStatsForMapTotal, realmCounts, awaitingRealmTally, awaitingEndemics,
+    assessmentCountData, describedYearData, countryStatsForMap, countryStatsForMapTotal, realmCounts, awaitingRealmTally,
     populationTrendCounts, movementPatternCounts, checklistCounts, growthFormCounts, threatCounts, threatTotal,
     criteriaCounts, criteriaTotal, matchTally, habitatCounts, habitatTotal, handleRegionsChange,
     creditChartData,

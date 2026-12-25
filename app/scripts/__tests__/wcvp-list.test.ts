@@ -92,12 +92,9 @@ beforeAll(async () => {
     "1|1|1|EUROPE|12|Middle Europe|FRA|France|0|0|0", "2|1|1|EUROPE|10|Northern Europe|GRB|Great Britain|0|0|0", "3|1|1|EUROPE|10|Northern Europe|NOR|Norway|0|0|0",
     "4|1|7|N. AMERICA|75|NE U.S.A.|NWY|New York|1|0|0", "5|1|1|EUROPE|10|Northern Europe|SWE|Sweden|0|1|0", "6|14|1|EUROPE|10|Northern Europe|NOR|Norway|0|0|0",
     "7|2|1|EUROPE|10|Northern Europe|NOR|Norway|0|0|0",
-    // Aster awaiting: Borneo alone (introduced elsewhere). Aster twofold: Borneo's countries, from two areas.
-    "8|20|4|ASIA-TROPICAL|42|Malesia|BOR|Borneo|0|0|0", "9|20|1|EUROPE|10|Northern Europe|NOR|Norway|1|0|0",
-    "10|38|4|ASIA-TROPICAL|42|Malesia|BOR|Borneo|0|0|0", "11|38|4|ASIA-TROPICAL|42|Malesia|JAW|Jawa|0|0|0",
   ].join("\n") + "\n");
   fs.writeFileSync(path.join(tmp, "areas.txt"), ["L3 code*L3 area*L2 code*L3 ISOcode*Ed2status*Notes", "FRA*France*12**", "GRB*Great Britain*10*UK*", "NOR*Norway*10*NO*",
-    "NWY*New York*75*US*", "SWE*Sweden*10*SE*", "BOR*Borneo*42**", "JAW*Jawa*42*ID*"].join("\n") + "\n", "latin1");
+    "NWY*New York*75*US*", "SWE*Sweden*10*SE*"].join("\n") + "\n", "latin1");
 
   await copy(`SELECT sis::BIGINT AS sis_taxon_id, name AS scientific_name, 'LC' AS category, 'flowering_plants' AS taxon_group, auth AS authority,
       'PLANTAE' AS kingdom_name, 'TRACHEOPHYTA' AS phylum_name, 'MAGNOLIOPSIDA' AS class_name, 'X' AS order_name, fam AS family,
@@ -152,13 +149,6 @@ describe("WCVP's species", () => {
       "Ilex malayana", "Parartocarpus venenosus", "Picrorhiza kurrooa", "Poa alpina", "Quercus robur", "Rhododendron novum", "Rosa arabica", "Sambucus nigra", "Taraxacum campylodes", "Turpinia montana"]);
     expect(rows.get("Quercus robur")).toMatchObject({ list: "wcvp", list_id: "p1", row_key: "col-C1", col_match: "same name", authorship: "L.", described_year: 1900, native_countries: "FR;GB;GG;IM;JE;MC;NO",
       family: "fagaceae", genus: "quercus", described: true, extinct: false, systems: "terrestrial" });
-  });
-
-  it("say whether their native range is one area, which their countries can't: Borneo alone, and Borneo with Java, are both Brunei, Indonesia and Malaysia", () => {
-    expect(rows.get("Aster awaiting")).toMatchObject({ native_countries: "BN;ID;MY", native_one_area: true });
-    expect(rows.get("Aster twofold")).toMatchObject({ native_countries: "BN;ID;MY", native_one_area: false });
-    expect(rows.get("Quercus robur")).toMatchObject({ native_one_area: false });
-    expect(rows.get("Carex nova")).toMatchObject({ native_countries: null, native_one_area: null });
   });
 
   it("take CoL's classification of the family, else of the genus", () => {

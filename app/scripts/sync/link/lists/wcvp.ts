@@ -269,11 +269,9 @@ export async function buildWcvp(
 
   // Each accepted taxon's native countries, by its POWO id, with its name (list_id, name, countries):
   // a species' for its row (the Awaiting list's countries), every taxon's for the occurrence map.
-  // one_area: all of its range is one level-3 area, which may span countries (Borneo), so its countries alone can't say so.
   await writeTable(conn, "area_countries", { area: "VARCHAR", iso: "VARCHAR" }, areaCountries(wcvp.areas).map(([area, iso]) => ({ area, iso })));
   await conn.run(`CREATE TEMP TABLE wcvp_native AS
-    SELECT a.powo_id AS list_id, any_value(a.name) AS name, list_sort(list(DISTINCT x.iso)) AS countries,
-           count(DISTINCT x.area) = 1 AS one_area
+    SELECT a.powo_id AS list_id, any_value(a.name) AS name, list_sort(list(DISTINCT x.iso)) AS countries
     FROM ${csv(wcvp.distribution)} d JOIN area_countries x ON x.area = d.area_code_l3 JOIN wn a ON a.pid = d.plant_name_id
     WHERE d.introduced = '0' AND d.extinct = '0' AND coalesce(d.location_doubtful, '0') = '0' AND a.status = 'Accepted' AND a.powo_id IS NOT NULL
     GROUP BY 1`);
@@ -305,7 +303,7 @@ export async function buildWcvp(
            NULL::VARCHAR AS notes,
            -- Only for a species awaiting assessment with a CoL species of its own: an assessed one's records are the link's.
            CASE WHEN m.n_assessments = 0 AND m.col_id IS NOT NULL THEN x.ids END AS also_col_ids,
-           array_to_string(nc.countries, ';') AS native_countries, nc.one_area AS native_one_area
+           array_to_string(nc.countries, ';') AS native_countries
     FROM r m
     LEFT JOIN wcvp_native nc ON nc.list_id = m.id
     LEFT JOIN ${parquet(files.taxa)} t ON t.col_id = m.col_id
@@ -336,7 +334,7 @@ export async function buildWcvp(
       x.how AS list_match, x.note AS list_note, x.related AS list_related, x.related_ids AS list_related_ids
     FROM rl_wcvp x LEFT JOIN wcvp_rows m ON m.list_id = x.id`];
 
-  await conn.run(`COPY (SELECT list_id, name, countries FROM wcvp_native ORDER BY 1) TO ${lit(output(files.nativeCountries))} (FORMAT parquet, COMPRESSION zstd, ROW_GROUP_SIZE 10000)`);
+  await conn.run(`COPY (SELECT * FROM wcvp_native ORDER BY 1) TO ${lit(output(files.nativeCountries))} (FORMAT parquet, COMPRESSION zstd, ROW_GROUP_SIZE 10000)`);
   const [{ native }] = await rows<{ native: number }>(conn, `SELECT count(*)::INTEGER AS native FROM ${parquet(files.nativeCountries)}`);
 
   const by = async (sql: string) => Object.fromEntries((await rows<{ k: string; n: number }>(conn, sql)).map((r) => [r.k ?? "none", r.n]));

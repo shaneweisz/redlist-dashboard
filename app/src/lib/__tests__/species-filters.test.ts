@@ -262,14 +262,6 @@ describe("speciesFilter", () => {
     // "checklist" has its own test below: it applies to Not Evaluated species only, and the lion is assessed.
   });
 
-  it("endemics: one country, or one area shared between countries, but not the same countries from several areas", () => {
-    const f = filter("?endemics=1");
-    expect(f.matches(species({ countries: ["MG"] }), none)).toBe(true);
-    expect(f.matches(species({ countries: ["BN", "ID", "MY"], native_one_area: true }), none)).toBe(true);
-    expect(f.matches(species({ countries: ["BN", "ID", "MY"], native_one_area: false }), none)).toBe(false);
-    expect(f.matches(species({ countries: [] }), none)).toBe(false);
-  });
-
   it("specialistGroups: a species with no group matches no pick", () => {
     expect(filter("?specialistGroups=ssc-cat").matches(species({ specialist_group: null }), none)).toBe(false);
   });

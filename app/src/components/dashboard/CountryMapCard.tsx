@@ -4,6 +4,7 @@ import React from "react";
 import { DATA_VERSIONS } from "@/lib/data/data-versions";
 
 import { HoverTooltip } from "@/components/redlist/tooltips";
+import {  } from "@/lib/dashboard/values";
 import { Spinner, WorldMap } from "@/components/dashboard/parts";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 
@@ -32,11 +33,9 @@ export const countryGbifInfo = (
   </HoverTooltip>
 );
 
-const AWAITING_ENDEMICS_TITLE = "Show only species native to a single country, or to a single area Kew's WCVP shares between countries, such as Borneo or New Guinea. It doesn't say which of them, so those show under each.";
-
 export function CountryMapCard() {
   const {
-    awaitingEndemics, chartsLoading,
+    chartsLoading,
     countryStatsForMap, countryStatsForMapTotal, endemicsOnly, gbifRecordMode,
     handleCountrySelect, handleRegionsChange, hoverCountry, isNewAssessments, mapSortDirection, mapSortKey,
     mapViewMode, selectedCountries, selectedTaxa, setEndemicsOnly, setMapSort, setMapViewMode,
@@ -89,8 +88,7 @@ export function CountryMapCard() {
           showColorModeDropdown={!isNewAssessments}
           onRegionsChange={handleRegionsChange}
           endemicsOnly={endemicsOnly}
-          onEndemicsToggle={isNewAssessments && !awaitingEndemics ? undefined : () => setEndemicsOnly(!endemicsOnly)}
-          endemicsTitle={isNewAssessments ? AWAITING_ENDEMICS_TITLE : undefined}
+          onEndemicsToggle={isNewAssessments ? undefined : () => setEndemicsOnly(!endemicsOnly)}
           showGbifToggle={showGbifToggle}
           mapViewMode={mapViewMode}
           onMapViewModeChange={setMapViewMode}

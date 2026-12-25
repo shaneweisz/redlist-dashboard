@@ -28,8 +28,6 @@
  *                   (lists/ne). WCVP only; NULL elsewhere
  *   native_countries  the countries it is native to by its list's distribution,
  *                   ISO codes ';'-joined. WCVP only; NULL elsewhere, or with none
- *   native_one_area  whether that range is a single area of the distribution
- *                   (TDWG level 3), which may span countries: Borneo. NULL as above
  *   described       not domestic or human (MDD's own flag, and
  *                   seeds/domesticated-and-humans.tsv). Extinct species count: MDD
  *                   holds only those extinct after 1500 CE, the Red List's cutoff
@@ -188,7 +186,7 @@ export async function buildListSpecies(
     NULL::VARCHAR AS scientific_name, NULL::VARCHAR AS authorship, NULL::INTEGER AS described_year, NULL::VARCHAR AS kingdom, NULL::VARCHAR AS phylum,
     NULL::VARCHAR AS class_name, NULL::VARCHAR AS order_name, NULL::VARCHAR AS family, NULL::VARCHAR AS genus, NULL::BOOLEAN AS extinct,
     NULL::VARCHAR AS systems, NULL::VARCHAR AS taxon_group, NULL::BOOLEAN AS described,
-    NULL::VARCHAR AS notes, NULL::VARCHAR AS also_col_ids, NULL::VARCHAR AS native_countries, NULL::BOOLEAN AS native_one_area WHERE FALSE`;
+    NULL::VARCHAR AS notes, NULL::VARCHAR AS also_col_ids, NULL::VARCHAR AS native_countries WHERE FALSE`;
   await conn.run(`COPY (${[empty, ...unions].join(" UNION ALL BY NAME ")} ORDER BY taxon_group, scientific_name, list_id)
     TO ${lit(output(out.listSpecies))} (FORMAT parquet)`);
   const noMatches = `SELECT NULL::BIGINT AS sis_taxon_id, NULL::VARCHAR AS list, NULL::VARCHAR AS list_id, NULL::VARCHAR AS list_name,

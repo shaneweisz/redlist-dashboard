@@ -577,7 +577,7 @@ export const FILTER_SCHEMA = {
     parse: (p) => parseBreakdownParam(p, "bd"),
     write: (p, value) => { if (value) p.set("bd", serializeBreakdown(value)); },
   }),
-  // Endemics-only: restrict to species of one country, or one shared area (isEndemic).
+  // Endemics-only: restrict to species occurring in exactly one country.
   // A flag: present-but-"0" is off.
   endemicsOnly: custom<boolean>({
     names: ["endemics"],
@@ -916,8 +916,8 @@ export function clearedFilters(): Partial<FilterState> {
  * beside those awaiting (not an ocean area, which only an assessment has: the
  * switch drops those); and the species the search bar opened (`search`,
  * `species`, `tab`), so a search-bar jump survives the switch. Endemics and
- * realm reset: the Awaiting view has each only for some groups, and endemic
- * there is by WCVP's native range, not the assessment's.
+ * realm reset: the Awaiting view has no toggle for the first, and a realm
+ * only for some groups.
  */
 export const VIEW_SWITCH_KEEPS: readonly FilterField[] = FIELDS.filter((f) => param(f).keptOnViewSwitch);
 
