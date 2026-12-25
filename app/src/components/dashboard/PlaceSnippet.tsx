@@ -9,7 +9,11 @@ import type { PlaceOnMap } from "@/lib/mapping/place-on-map";
  * Where the place is: its ring or boundary on a small map that does not move
  * (docs/specs/place.md, R10). Pressed, it opens the Place view on the place.
  */
-export default function PlaceSnippet({ place, label, onOpen }: { place: PlaceOnMap; label: string; onOpen?: () => void }) {
+export default function PlaceSnippet({ place, label, onOpen, height = "h-28" }: {
+  place: PlaceOnMap; label: string; onOpen?: () => void;
+  /** The frame's height, as a class. */
+  height?: string;
+}) {
   const [w, s, e, n] = place.area;
   const bounds: [[number, number], [number, number]] = [[w, s], [e, n]];
   const map = (
@@ -30,7 +34,7 @@ export default function PlaceSnippet({ place, label, onOpen }: { place: PlaceOnM
   );
   // The control is off (it is a button, inside a button): the credit is said here.
   const credit = <span className="pointer-events-none absolute bottom-0 right-0 rounded-tl bg-white/80 px-1 text-[9px] leading-4 text-zinc-600">© OpenStreetMap</span>;
-  const frame = "relative block h-28 w-full overflow-hidden rounded-lg border border-zinc-200 dark:border-zinc-700";
+  const frame = `relative block ${height} w-full overflow-hidden rounded-lg border border-zinc-200 dark:border-zinc-700`;
   return onOpen ? (
     <button type="button" data-place-snippet onClick={onOpen} title="Open the map on this place" aria-label={`Map of ${label}: open the map on this place`} className={`${frame} cursor-pointer`}>
       {/* The map takes no pointer: the press is the button's. */}

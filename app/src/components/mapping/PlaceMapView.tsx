@@ -30,7 +30,7 @@ import { slotId } from "@/components/mapping/overlays/layer-slots";
 import { useMapOverlays } from "@/hooks/mapping/useMapOverlays";
 import { useDismissOnOutsideClick } from "@/hooks/mapping/useDismissOnOutsideClick";
 import { PlaceFinder, RadiusChips } from "./PlaceFinder";
-import { ExampleLink, Examples } from "@/components/dashboard/Examples";
+import { PlaceExamples } from "./PlaceExamples";
 import { CHART_MENU_PANEL_CLASS, chartControlClass } from "@/components/redlist/chart-controls";
 import { BASEMAP_STYLES, type BasemapKey } from "@/lib/mapping/basemaps";
 import { uncertaintyCircle } from "@/lib/mapping/georeferences";
@@ -68,15 +68,6 @@ type Clicked = {
 
 /** A protected area picked whole: what the panel names and the map draws. */
 type Picked = { name: string; designation: string | null; geometry: GeoJSON.MultiPolygon; filter: PlaceFilter };
-
-/**
- * Places to try, one of each thing the view can do: a protected area whole, a
- * circle around a town, and a place with filters on it. (The filters
- * themselves are on the page a place opens.)
- */
-const KRUGER_HREF = "/?taxa=all&origin=place&place=-23.92917,31.46091,wdpa873&placeName=Kruger+National+Park";
-const CAMBRIDGE_HREF = "/?taxa=all&origin=place&place=52.205,0.119,10&placeName=Cambridge,+UK";
-const RANOMAFANA_AMPHIBIANS_HREF = "/?taxa=amphibians&origin=place&categories=CR,EN,VU&place=-21.22027,47.46641,wdpa20287&placeName=Ranomafana+National+Park";
 
 /** The landing's two other ways in: the search box's height, side by side on a phone. */
 const WAY_IN = "inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-zinc-200 bg-white px-3 text-sm text-zinc-700 transition-colors hover:bg-zinc-50 disabled:cursor-default disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800";
@@ -476,11 +467,7 @@ export default function PlaceMapView({
         {locator.message && <LocateNotice message={locator.message} onRetry={goToMe} onDismiss={locator.dismiss} />}
         {/* Gone once something is typed: the results take their place. */}
         <div className="group-has-[input:not(:placeholder-shown)]:hidden">
-        <Examples label="Examples">
-          <ExampleLink href={KRUGER_HREF}>Kruger National Park</ExampleLink>
-          <ExampleLink href={CAMBRIDGE_HREF}>Within 10 km of Cambridge, UK</ExampleLink>
-          <ExampleLink href={RANOMAFANA_AMPHIBIANS_HREF}>Amphibians, threatened, in Ranomafana National Park</ExampleLink>
-        </Examples>
+          <PlaceExamples />
         </div>
       </div>
     );
