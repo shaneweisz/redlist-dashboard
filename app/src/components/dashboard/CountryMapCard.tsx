@@ -4,7 +4,6 @@ import React from "react";
 import { DATA_VERSIONS } from "@/lib/data/data-versions";
 
 import { HoverTooltip } from "@/components/redlist/tooltips";
-import {  } from "@/lib/dashboard/values";
 import { Spinner, WorldMap } from "@/components/dashboard/parts";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 
@@ -33,9 +32,11 @@ export const countryGbifInfo = (
   </HoverTooltip>
 );
 
+const AWAITING_ENDEMICS_TITLE = "Show only species native to a single country, by Kew's WCVP. Misses endemics where WCVP's areas span countries: Malaysia shows none (its areas include Singapore, Brunei and Indonesia), mainland France's are left out (Monaco).";
+
 export function CountryMapCard() {
   const {
-    chartsLoading,
+    awaitingEndemics, chartsLoading,
     countryStatsForMap, countryStatsForMapTotal, endemicsOnly, gbifRecordMode,
     handleCountrySelect, handleRegionsChange, hoverCountry, isNewAssessments, mapSortDirection, mapSortKey,
     mapViewMode, selectedCountries, selectedTaxa, setEndemicsOnly, setMapSort, setMapViewMode,
@@ -88,7 +89,8 @@ export function CountryMapCard() {
           showColorModeDropdown={!isNewAssessments}
           onRegionsChange={handleRegionsChange}
           endemicsOnly={endemicsOnly}
-          onEndemicsToggle={isNewAssessments ? undefined : () => setEndemicsOnly(!endemicsOnly)}
+          onEndemicsToggle={isNewAssessments && !awaitingEndemics ? undefined : () => setEndemicsOnly(!endemicsOnly)}
+          endemicsTitle={isNewAssessments ? AWAITING_ENDEMICS_TITLE : undefined}
           showGbifToggle={showGbifToggle}
           mapViewMode={mapViewMode}
           onMapViewModeChange={setMapViewMode}

@@ -1,19 +1,19 @@
 "use client";
 
 import { tallyGrowthForms, tallyRealms, tallyValue } from "@/lib/dashboard/tallies";
-import { awaitingRealms, inRealms } from "@/lib/realms";
+import { hasNativeRange } from "@/config/described-lists";
+import { awaitingRealms } from "@/lib/realms";
 import { useMemo, useCallback } from "react";
 import { newMatchTally, tallyMatch } from "@/lib/gbif-match";
-import { inPlaces, placesOf } from "@/lib/fao-areas";
+import { placesOf } from "@/lib/fao-areas";
 import { assessmentCountBucket } from "@/lib/species-filters";
 import { parseCriteriaCodes } from "@/lib/criteria";
 import { checklistOf } from "@/lib/col-sources";
 import { parseHabitatEntries, coarseKnownCategories } from "@/lib/habitat-filter";
 import { isOutdated } from "@/lib/outdated";
-import { matchesLiteratureRanges } from "@/lib/literature";
 
 import {
-  SKIP_ASSESSMENT_COUNTS, SKIP_COUNTRIES, SKIP_CREDITS, SKIP_CRITERIA, SKIP_GROWTH_FORMS, SKIP_HABITAT,
+  SKIP_ASSESSMENT_COUNTS, SKIP_COUNTRIES, SKIP_CREDITS, SKIP_CRITERIA, SKIP_GROWTH_FORMS, SKIP_HABITAT, SKIP_NONE,
   SKIP_CHECKLIST, SKIP_MOVEMENT, SKIP_REVISION, SKIP_SYSTEMS, SKIP_THREATS, SKIP_TRENDS, THREATENED_SET, type Species,
 } from "@/lib/dashboard/values";
 import {  } from "@/components/dashboard/parts";
@@ -29,8 +29,8 @@ export function useChartData(input: DashboardFiltersState & DashboardSpeciesStat
     getSpeciesFacilitators, getSpeciesInstitutions, getSpeciesReviewers, habitatBreadth,
     habitatImportanceActive, habitatSeasonsActive, habitatSuitabilityActive, isNewAssessments,
     matchesAssessorsFilter, matchesContributorsFilter, matchesFacilitatorsFilter, matchesFilters,
-    filters, matchesGbifFilters, matchesInstitutionsFilter, matchesPriorityBox, matchesPlace,
-    matchesReviewersFilter, matchesSearch, selectedCountries, selectedSystems, selectedChecklists, selectedMatch, matchesDescribedYearFilter,
+    matchesInstitutionsFilter,
+    matchesReviewersFilter, selectedMatch, matchesDescribedYearFilter,
     selectedHabitatImportance, selectedHabitatSeasons, selectedHabitatSuitability, setSelectedCountries,
     taxaFilteredSpecies, taxaFilteredSpeciesBase, threatsScope,
   } = input;
@@ -59,27 +59,15 @@ export function useChartData(input: DashboardFiltersState & DashboardSpeciesStat
     }));
   }, [taxaFilteredSpecies, matchesFilters]);
 
-  // Year Described chart (NE / new-assessments only): per-bucket counts, cross-filtered
-  // by search, country, GBIF records, literature and the triage selection but NOT the described-year
-  // selection itself. Its own short list on purpose, not matchesFilters: left as it was
-  // so no count moves, though the other filters an NE row can carry would narrow it too. Only NE rows carry described_year; in new-assessments all rows are NE.
+  // Year Described chart (new-assessments only: only NE rows carry described_year):
+  // every filter but the described-year selection itself, which isn't one of
+  // matchesFilters' axes.
   const describedYearData = useMemo(() => {
     const buckets = ["pre-1900", "1900-1949", "1950-1999", "2000-2009", "2010-2019", "2020+", "Unknown"];
     const counts: Record<string, number> = Object.fromEntries(buckets.map(b => [b, 0]));
     taxaFilteredSpecies.forEach(s => {
       if (s.category !== "NE") return;
-      if (!matchesSearch(s)) return;
-      if (selectedCountries.size > 0 && !inPlaces(s, selectedCountries)) return;
-      // A realm's Awaiting list (CoL's realm, lib/realms.ts): the list and the
-      // other charts hold only its species, so this chart does too.
-      if (!inRealms(s.systems, selectedSystems)) return;
-      if (!matchesGbifFilters(s)) return;
-      if (!matchesLiteratureRanges(s, filters.literatureRanges)) return;
-      if (!matchesPriorityBox(s)) return;
-      // A place: the list and the cards beside this one hold only the species recorded there.
-      if (matchesPlace && !matchesPlace(s)) return;
-      // The Source checklist card's selection, so the two cards beside each other count the same species.
-      if (selectedChecklists.size > 0 && !selectedChecklists.has(checklistOf(s) ?? "")) return;
+      if (!matchesFilters(s, SKIP_NONE)) return;
       counts[describedYearBucket(s.described_year)]++;
     });
     const total = buckets.reduce((sum, b) => sum + counts[b], 0);
@@ -91,7 +79,15 @@ export function useChartData(input: DashboardFiltersState & DashboardSpeciesStat
         label: `${counts[b].toLocaleString()} (${total > 0 ? Math.round((counts[b] / total) * 100) : 0}%)`,
       }))
       .filter(d => d.count > 0);
-  }, [taxaFilteredSpecies, selectedCountries, selectedSystems, selectedChecklists, matchesSearch, matchesGbifFilters, filters.literatureRanges, describedYearBucket, matchesPriorityBox, matchesPlace]);
+  }, [taxaFilteredSpecies, matchesFilters, describedYearBucket]);
+
+  // Whether the Awaiting view's country map can offer Endemics: only where every
+  // species' countries are a native range (WCVP's). Other groups' are those of
+  // their GBIF records, so one country often means only recorded in one so far.
+  const awaitingEndemics = useMemo(
+    () => isNewAssessments && hasNativeRange([...new Set(taxaFilteredSpecies.map((s) => s.taxon_group ?? ""))]),
+    [isNewAssessments, taxaFilteredSpecies],
+  );
 
   // Country chart: apply all filters EXCEPT country
   const { countryStatsForMap } = useMemo(() => {
@@ -395,7 +391,7 @@ export function useChartData(input: DashboardFiltersState & DashboardSpeciesStat
       matchesAssessorsFilter, matchesReviewersFilter, matchesFacilitatorsFilter, matchesContributorsFilter, matchesInstitutionsFilter]);
 
   return {
-    assessmentCountData, describedYearData, countryStatsForMap, countryStatsForMapTotal, realmCounts, awaitingRealmTally,
+    assessmentCountData, describedYearData, countryStatsForMap, countryStatsForMapTotal, realmCounts, awaitingRealmTally, awaitingEndemics,
     populationTrendCounts, movementPatternCounts, checklistCounts, growthFormCounts, threatCounts, threatTotal,
     criteriaCounts, criteriaTotal, matchTally, habitatCounts, habitatTotal, handleRegionsChange,
     creditChartData,

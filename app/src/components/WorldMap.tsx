@@ -186,6 +186,8 @@ interface WorldMapProps {
   endemicsOnly?: boolean;
   // Callback to toggle the endemics-only filter
   onEndemicsToggle?: () => void;
+  // The endemics button's tooltip, where "endemic" needs a caveat
+  endemicsTitle?: string;
   // Optional footer content rendered inside the panel below the map
   footer?: React.ReactNode;
   // Whether to show the Species/GBIF color mode toggle (only accurate for top-level taxa)
@@ -248,7 +250,7 @@ const ZOOM_EVENT_FILTER = (e: Event) => {
 const MIN_ZOOM = 1.0;
 const MAX_ZOOM = 8.0;
 
-function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomputedStats, precomputedStatsTotal, selectedTaxa, speciesLabel = "Assessed", titleInfo, onRegionsChange, endemicsOnly = false, onEndemicsToggle, footer, showGbifToggle = true, showOutdatedMode = true, showColorModeDropdown = true, mapViewMode, onMapViewModeChange, mapSortKey, mapSortDirection, onMapSortChange, selectOnHover = false, onCountryHover, gbifRecordMode = DEFAULT_GBIF_RECORD_MODE, compact = false, onCompactToggle, hideStats = false, preferOcean = false }: WorldMapProps) {
+function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomputedStats, precomputedStatsTotal, selectedTaxa, speciesLabel = "Assessed", titleInfo, onRegionsChange, endemicsOnly = false, onEndemicsToggle, endemicsTitle = "Show only species endemic to a single country", footer, showGbifToggle = true, showOutdatedMode = true, showColorModeDropdown = true, mapViewMode, onMapViewModeChange, mapSortKey, mapSortDirection, onMapSortChange, selectOnHover = false, onCountryHover, gbifRecordMode = DEFAULT_GBIF_RECORD_MODE, compact = false, onCompactToggle, hideStats = false, preferOcean = false }: WorldMapProps) {
   const [hoveredCountry, setHoveredCountry] = useState<string | null>(null);
   const [hoveredCountryCode, setHoveredCountryCode] = useState<string | null>(null);
   const [speciesStats, setSpeciesStats] = useState<CountryStats>(precomputedStats || {});
@@ -687,7 +689,7 @@ function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomput
           {onEndemicsToggle && !ocean && !compact && (
             <button
               onClick={onEndemicsToggle}
-              title="Show only species endemic to a single country"
+              title={endemicsTitle}
               aria-pressed={endemicsOnly}
               className={chartControlClass(endemicsOnly, "bg-teal-500 text-white border-teal-500")}
             >

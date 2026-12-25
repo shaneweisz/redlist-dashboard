@@ -916,8 +916,8 @@ export function clearedFilters(): Partial<FilterState> {
  * beside those awaiting (not an ocean area, which only an assessment has: the
  * switch drops those); and the species the search bar opened (`search`,
  * `species`, `tab`), so a search-bar jump survives the switch. Endemics and
- * realm reset: the Awaiting view has no toggle for the first, and a realm
- * only for some groups.
+ * realm reset: the Awaiting view has each only for some groups, and endemic
+ * there is by WCVP's native range, not the assessment's.
  */
 export const VIEW_SWITCH_KEEPS: readonly FilterField[] = FIELDS.filter((f) => param(f).keptOnViewSwitch);
 
