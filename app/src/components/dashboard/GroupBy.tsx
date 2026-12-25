@@ -8,12 +8,13 @@ import { useDashboard } from "@/components/dashboard/DashboardContext";
 // Table 1a is cited (DescribedSourceInfoIcon).
 type GroupId = "taxonomic" | Exclude<LayoutMode, null | "table1a">;
 
+// Country, Realm and Place, the three by where a species is, stand together.
 const GROUPS: { id: GroupId; label: string; short?: string; title: string }[] = [
   { id: "taxonomic", label: "Taxa", title: "Species by taxonomic group" },
   { id: "country", label: "Country", title: "Species by country or ocean area" },
   { id: "realm", label: "Realm", title: "Species by realm: on land, in freshwater, in the sea" },
-  { id: "ssc", label: "Specialist Group", short: "SSC Group", title: "Species by IUCN SSC Specialist Group" },
   { id: "place", label: "Place", title: "Species GBIF has records of in a place: around a point, or in a protected area" },
+  { id: "ssc", label: "Specialist Group", short: "SSC Group", title: "Species by IUCN SSC Specialist Group" },
 ];
 
 /**
@@ -28,7 +29,7 @@ export function GroupBy() {
   const current: GroupId = !layoutMode || layoutMode === "table1a" ? "taxonomic" : layoutMode;
   return (
     <div role="group" aria-label="Group species by" data-group-by className="flex items-center gap-1.5 sm:gap-2 min-w-0 max-sm:basis-full">
-      {/* On a phone the four are the row, as wide as the search above and the
+      {/* On a phone the five are the row, as wide as the search above and the
           table below, a size smaller and without the label (the group's name
           still says it to a screen reader). */}
       <span className="max-sm:hidden text-sm text-zinc-500 dark:text-zinc-400 whitespace-nowrap">Group by</span>
