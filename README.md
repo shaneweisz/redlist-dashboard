@@ -78,7 +78,7 @@ npm run fetch-data-from-r2   # downloads the current sync into app/data/sync/
 npm run dev                  # http://localhost:3000
 ```
 
-Other keys are optional: `RED_LIST_API_KEY` fills in the Red List assessments tab, `SPECIES_PLUS_API_KEY` the CITES tab, and most of the rest add literature sources. [`app/.env.example`](app/.env.example) describes them all. Searching the assessment text also needs [its own files](docs/app.md#assessment-text-search).
+Other keys are optional: `SPECIES_PLUS_API_KEY` fills in the CITES tab, and most of the rest add literature sources. [`app/.env.example`](app/.env.example) describes them all. Searching the assessment text also needs [its own files](docs/app.md#assessment-text-search).
 
 Before opening a pull request, run the checks CI runs:
 

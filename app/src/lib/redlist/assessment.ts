@@ -8,12 +8,12 @@
  * history with a comparison view, the other is six tabs beside a map.
  *
  * What they have no business disagreeing about is the shape of the response,
- * what the narrative fields are called, and how many times the IUCN API gets
- * asked for the same paragraph. That is what lives here.
+ * what the narrative fields are called, and how many times the same
+ * assessment gets fetched. That is what lives here.
  */
 import type { AssessmentReference } from "@/lib/mapping/nearby-citations";
 
-/** The response, as `app/api/redlist/assessment/[id]/route.ts` builds it. */
+/** An assessment, as scripts/assessments/build-assessments.ts builds it and the route serves it. */
 export interface RedListAssessment {
   assessment_id: number;
   sis_taxon_id: number;
@@ -57,8 +57,7 @@ export interface RedListAssessment {
     | null;
   /*
    * The structured half of the assessment, the cards and tables the Red List
-   * website shows beside each narrative. Optional because a response cached
-   * before the route returned them has none.
+   * website shows beside each narrative.
    */
   habitats?: {
     code: string;
@@ -86,7 +85,7 @@ export interface RedListAssessment {
     seasonality: string | null;
   }[] | null;
   realms?: string[] | null;
-  /** EOO, AOO, population size, generation length, ...: flat strings keyed by the API's names. */
+  /** EOO, AOO, population size, generation length, ...: flat values keyed by the IUCN API's names. */
   supplementary_info?: Record<string, string | number | boolean> | null;
   trend_justification?: string | null;
   taxonomy?: {
@@ -139,9 +138,8 @@ export type LoadedAssessment = { assessment?: RedListAssessment; error?: string 
 /**
  * Assessments already fetched, for the life of the page.
  *
- * The route caches for an hour and sets cache headers, but that is a
- * serverless function's memory and it is short. This is the cache that stops
- * the IUCN API being asked twice for the same paragraph because a row was
+ * The route sets cache headers, but those are for the edge. This is the cache
+ * that stops the same assessment being fetched twice because a row was
  * closed and opened again — which, in a panel built for comparing neighbours
  * and a tab built for stepping through a history, is exactly what people do.
  */

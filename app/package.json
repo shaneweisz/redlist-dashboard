@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "prebuild": "npm run fetch-data-from-r2 && npx tsx scripts/build/check-specialist-group-seeds.ts && npm run fetch-duckdb-ext && npm run build-prebuilt",
+    "prebuild": "npm run fetch-data-from-r2 && npx tsx scripts/build/check-specialist-group-seeds.ts && npx tsx scripts/build/check-assessments-uploaded.ts && npm run fetch-duckdb-ext && npm run build-prebuilt",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
@@ -31,7 +31,8 @@
     "build-people-shards": "npx tsx scripts/build/build-people-shards.ts",
     "build-tree-children": "npx tsx scripts/build/build-tree-children.ts",
     "build-narratives": "npx tsx scripts/narratives/build-narratives.ts",
-    "upload-narratives-to-r2": "npx tsx scripts/narratives/upload-narratives-to-r2.ts"
+    "upload-narratives-to-r2": "npx tsx scripts/narratives/upload-narratives-to-r2.ts",
+    "upload-assessments-to-r2": "npx tsx scripts/assessments/upload-assessments-to-r2.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1020.0",

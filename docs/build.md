@@ -62,11 +62,12 @@ The pre-built files must be under `public/`: that is what Next serves as static 
 
 1. **`fetch-data-from-r2.ts`** reads `app/latest-sync.txt` and downloads every file under `syncs/<timestamp>/` beside `app/data/sync/`, then swaps them in, so that folder holds exactly that sync, and a failed download leaves the old one. Needs the R2 credentials (`R2_*` in `.env.local`; a deploy gets the account and bucket from Vercel through `vercel pull`, and the two keys from the repository's secrets).
 2. **`check-specialist-group-seeds.ts`** stops the build if the sync applied other Specialist Group rules than the repo's: a change to them must carry its own sync ([sync.md](sync.md#seeds)).
-3. **`fetch-duckdb-ext.ts`** vendors DuckDB's `httpfs` extension for Linux into `app/duckdb-ext/`, so a cold function never downloads it at request time.
-4. **`build-species-lists.ts`** writes the rows `/api/redlist/species` would return, per taxon group, as brotli-compressed column files in `app/public/prebuilt/<sync>/species-lists/`. The browser filters deeper drilldowns locally.
-5. **`build-search-shards.ts`** writes the search dropdown's results, sharded by prefix, to `app/public/prebuilt/<sync>/search-shards/`.
-6. **`build-people-shards.ts`** writes the search box's People suggestions (everyone credited on an assessment, by credit line), sharded by the first two letters of each word of their name, to `app/public/prebuilt/<sync>/people/` (about 400 files, 360KB in all). Without them, `/api/people` answers.
-7. **`build-tree-children.ts`** writes every expand of the taxonomy tree, unscoped and under each realm, to `app/public/prebuilt/<sync>/tree/`.
+3. **`check-assessments-uploaded.ts`** stops the build if the Red List release's assessments are not in R2 (`assessments/<release>/complete.json`): the Red List tab reads them there ([sync.md](sync.md#when-iucn-publishes-a-release)).
+4. **`fetch-duckdb-ext.ts`** vendors DuckDB's `httpfs` extension for Linux into `app/duckdb-ext/`, so a cold function never downloads it at request time.
+5. **`build-species-lists.ts`** writes the rows `/api/redlist/species` would return, per taxon group, as brotli-compressed column files in `app/public/prebuilt/<sync>/species-lists/`. The browser filters deeper drilldowns locally.
+6. **`build-search-shards.ts`** writes the search dropdown's results, sharded by prefix, to `app/public/prebuilt/<sync>/search-shards/`.
+7. **`build-people-shards.ts`** writes the search box's People suggestions (everyone credited on an assessment, by credit line), sharded by the first two letters of each word of their name, to `app/public/prebuilt/<sync>/people/` (about 400 files, 360KB in all). Without them, `/api/people` answers.
+8. **`build-tree-children.ts`** writes every expand of the taxonomy tree, unscoped and under each realm, to `app/public/prebuilt/<sync>/tree/`.
 
 Steps 4 to 7 run through **`build-prebuilt.ts`**, which reuses them between deploys (below).
 

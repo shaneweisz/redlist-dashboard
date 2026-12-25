@@ -7,7 +7,7 @@ How the running dashboard reads its data: the API routes, what each reads, and w
 1. **Prebuilt files from the CDN.** The species lists, the search dropdown's first answers, its People suggestions and the taxonomy tree's expands are static files under `public/prebuilt/<sync>/`, fetched straight by the browser (`src/lib/species-lists`, `search-shards`, `people-search-client.ts`, `tree-children`). No function runs. See [build.md](build.md).
 2. **API routes over the sync's parquets.** A route queries the sync with DuckDB (`src/lib/data/species-duckdb.ts`). Locally that is `app/data/sync/`; on Vercel the parquets aren't bundled, so `parquetUri()` points DuckDB at `syncs/<latest-sync.txt>/` in R2 over httpfs.
 3. **API routes over the sync's JSON.** The small summaries (`summaries/*.json`, `col-revisions.json`, `vernacular-names.json`) are bundled into the functions that need them and read from disk (`src/lib/data/species-store.ts`).
-4. **API routes over a live external API.** GBIF, iNaturalist, the IUCN Red List API, CITES, ChecklistBank and the literature sources, each behind a route so the key stays server-side and the answer is cached at the edge (`s-maxage`, usually an hour).
+4. **API routes over a live external API.** GBIF, iNaturalist, CITES, ChecklistBank and the literature sources, each behind a route so the key stays server-side and the answer is cached at the edge (`s-maxage`, usually an hour).
 
 No route reads the Red List database: that only happens in the sync. Supabase holds sign-in and the `user_roles` table behind the admin-only map layers.
 
@@ -56,8 +56,8 @@ An assessed species the rules link to no CoL species carries `count_note = 'unli
 | `/api/inat/thumbnail` | iNaturalist | table thumbnails; the no-GBIF-match note's observation count |
 | `/api/inat/photos` | iNaturalist | the checklist's species sheet |
 | `/api/inat/research-grade-count` | iNaturalist | the no-GBIF-match note's research-grade count |
-| `/api/redlist/assessment/[id]` | IUCN Red List API v4 | the Red List tab, nearby panel |
-| `/api/literature` | OpenAlex, Zenodo, CORE, BHL, Google Books, Tropicos, IUCN API | the literature timeline |
+| `/api/redlist/assessment/[id]` | the assessment's stored document (R2 `assessments/<release>/`, per Red List release) | the Red List tab, nearby panel |
+| `/api/literature` | OpenAlex, Zenodo, CORE, BHL, Google Books, Tropicos, and the assessment's stored reference list | the literature timeline |
 | `/api/cites`, `/api/cites/trade` | CITES Species+, trade.cites.org | the CITES tab |
 | `/api/wcvp-native-range` | parquet: native-countries (WCVP), assessed | the map's native-range layer (plants) |
 | `/api/species/[key]/range-map`, `/aoh`, `/aoh/metadata` | R2 maps bucket; Supabase `user_roles` | the map's range and AOH layers, **admins only** |
@@ -80,7 +80,6 @@ Sign-in is OAuth through Supabase; `src/config/oauth-providers.ts` lists the pro
 |---|---|---|
 | GBIF | occurrence records, record-type breakdowns, iNaturalist photos | none |
 | iNaturalist | thumbnails and observation counts | none |
-| IUCN Red List API | assessment detail, and the assessment's reference list | `RED_LIST_API_KEY` |
 | Species+, trade.cites.org | CITES listings, and trade data | `SPECIES_PLUS_API_KEY` (Species+) |
 | OpenAlex, Zenodo | literature | none |
 | BHL, CORE, Google Books | more literature: historical scans, theses and reports, printed floras | one each, optional |

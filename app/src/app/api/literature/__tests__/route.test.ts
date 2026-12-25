@@ -4,6 +4,9 @@ import { NextRequest } from "next/server";
 // ---------------------------------------------------------------------------
 // Mocks
 // ---------------------------------------------------------------------------
+/** The stored assessment the Red List source reads; there is no bucket in a test. */
+const readAssessment = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/redlist/assessment-store", () => ({ readAssessment }));
 
 vi.mock("next/server", () => {
   class MockNextRequest {
@@ -64,7 +67,6 @@ function stubSources({ openAlexStatus = 200 }: { openAlexStatus?: number } = {})
         return respond({ meta: { count: 200 }, results: OPENALEX_RESULTS });
       }
       if (url.includes("zenodo.org")) return respond({ hits: { total: 0, hits: [] } });
-      if (url.includes("api.iucnredlist.org")) return respond({ references: [] });
       throw new Error(`Unexpected fetch: ${url}`);
     }),
   );
@@ -96,7 +98,8 @@ beforeEach(() => {
   clearLiteratureCache();
   delete process.env.BHL_API_KEY;
   delete process.env.GOOGLE_BOOKS_API_KEY;
-  process.env.RED_LIST_API_KEY = "test-redlist-key";
+  readAssessment.mockReset();
+  readAssessment.mockResolvedValue({ references: [] });
 });
 
 afterEach(() => {
@@ -219,18 +222,17 @@ describe("GET /api/literature", () => {
           ({ ok: true, status: 200, json: async () => data }) as unknown as Response;
         if (url.includes("api.openalex.org")) return respond({ meta: { count: 0 }, results: [] });
         if (url.includes("zenodo.org")) return respond({ hits: { total: 0, hits: [] } });
-        if (url.includes("api.iucnredlist.org/api/v4/assessment/98765")) {
-          return respond({
-            url: "https://www.iucnredlist.org/species/1/2",
-            references: [{ title: "A cited field study", year: "1994", author: "B Two" }],
-          });
-        }
         throw new Error(`Unexpected fetch: ${url}`);
       }),
     );
+    readAssessment.mockResolvedValue({
+      url: "https://www.iucnredlist.org/species/1/2",
+      references: [{ title: "A cited field study", year: "1994", author: "B Two" }],
+    });
 
     const { body } = await get("scientificName=Panthera%20leo&assessmentId=98765");
 
+    expect(readAssessment.mock.calls[0][0]).toBe("98765");
     expect(body.total).toBe(1);
     expect(body.items[0].title).toBe("A cited field study");
     expect(body.sources.find((s) => s.id === "redlist")?.status).toBe("ok");
