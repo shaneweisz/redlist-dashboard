@@ -314,7 +314,7 @@ name, and its boundary shows it is the one meant before its species are opened.
 
 Above them one line says what a place's species are: "Find the species with GBIF
 records in a place". Under them are three examples, links to one of each thing a
-place can be: a protected area, a circle around a town, and a place with filters
+place can be: a protected area, a circle around a building, and a place with filters
 on it. There are no filters to set here: they are on the page a place opens. Each
 is a card with the place on a small map: three across, or on a phone one under
 another with the map at the side, and the maps' credit once under the three. They are hidden while something is typed.

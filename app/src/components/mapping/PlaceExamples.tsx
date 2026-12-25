@@ -9,14 +9,14 @@ import { parsePlace } from "@/lib/place";
 
 /**
  * Places to try, one of each thing the Place view can do (docs/specs/place.md,
- * R11): a protected area whole, a circle around a town, and a place with
+ * R11): a protected area whole, a circle around a point, and a place with
  * filters on it. (The filters themselves are on the page a place opens.)
  */
 const EXAMPLES = [
   { place: "-23.92917,31.46091,wdpa873", name: "Kruger National Park", filters: "taxa=all",
     shows: "Whole park" },
-  { place: "52.205,0.119,10", name: "Cambridge, UK", filters: "taxa=all",
-    shows: "Within 10 km" },
+  { place: "52.203,0.12,5", name: "David Attenborough Building, Cambridge", filters: "taxa=all",
+    shows: "Within 5 km" },
   { place: "-21.22027,47.46641,wdpa20287", name: "Ranomafana National Park", filters: "taxa=amphibians&categories=CR,EN,VU",
     shows: "Threatened amphibians" },
 ];
