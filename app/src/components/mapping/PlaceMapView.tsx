@@ -71,7 +71,7 @@ type Picked = { name: string; designation: string | null; geometry: GeoJSON.Mult
 
 /** The landing's two other ways in: the search box's height, side by side on a phone. */
 const WAY_IN = "inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-zinc-200 bg-white px-3 text-sm text-zinc-700 transition-colors hover:bg-zinc-50 disabled:cursor-default disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800";
-const PRIMARY = "w-full rounded-lg bg-sky-600 px-3 py-2 text-sm font-medium text-white hover:bg-sky-700 transition-colors";
+const PRIMARY = "w-full rounded-lg bg-zinc-800 px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-zinc-900 dark:bg-zinc-200 dark:text-zinc-900 dark:hover:bg-white";
 const PANEL_ROW = "block w-full rounded-lg border border-zinc-200 dark:border-zinc-700 px-2.5 py-1.5 text-left text-xs hover:bg-zinc-50 dark:hover:bg-zinc-800";
 const PANEL_HEADING = "text-[10px] font-medium uppercase tracking-wide text-zinc-500 dark:text-zinc-400";
 
@@ -110,8 +110,6 @@ export default function PlaceMapView({
    * common way in. The map is there once a place is picked or it is asked for.
    */
   const [mapOpen, setMapOpen] = useState(() => !!place);
-  const mapOpenRef = useRef(mapOpen);
-  useEffect(() => { mapOpenRef.current = mapOpen; }, [mapOpen]);
   /** Touch screens are tapped, not clicked, and the help line should say so. */
   const [coarse] = useState(() => window.matchMedia("(pointer: coarse)").matches);
 
@@ -263,7 +261,7 @@ export default function PlaceMapView({
 
   /**
    * A protected area searched for by name is picked whole: the map frames it
-   * and draws its boundary.
+   * and draws its boundary, to be checked before its species are asked for.
    */
   const goToSite = useCallback(
     async (hit: ProtectedAreaHit) => {
@@ -279,8 +277,6 @@ export default function PlaceMapView({
           ? `The boundary of ${hit.name} could not be loaded from WDPA. Try again in a moment.`
           : `${hit.name} has no boundary that can be searched.`);
       }
-      // Found by name with no map open: the name was the choice, and its species open.
-      if (!mapOpenRef.current) return onOpen(filter);
       fit(bounds);
       ++elevationQueryId.current;
       setClicked(null);
@@ -290,7 +286,7 @@ export default function PlaceMapView({
       setMapOpen(true);
       setPicked({ name: site.name, designation: site.designation ?? null, geometry: site.geometry, filter });
     },
-    [fit, overlays, onOpen]
+    [fit, overlays]
   );
 
   const onMapClick = useCallback(
@@ -352,6 +348,22 @@ export default function PlaceMapView({
       />
   );
 
+  /**
+   * The one button that opens the pick: under what it opens. Beside the map
+   * that is the panel; stacked on a narrow screen it is under the map, out of
+   * the panel's scroll.
+   */
+  const openButton = (where: string) => picked ? (
+    <button type="button" data-open-place="park" onClick={() => onOpen(picked.filter)} className={`${PRIMARY} ${where}`}>
+      Show species recorded here
+    </button>
+  ) : clicked ? (
+    <button type="button" data-open-place="circle"
+      onClick={() => onOpen({ place: circlePlace(clicked.lat, clicked.lng, radiusKm), name: circleName })} className={`${PRIMARY} ${where}`}>
+      Show species recorded within {radiusKm} km
+    </button>
+  ) : null;
+
   const panel = (
     <aside data-place-panel className="flex shrink-0 flex-col gap-3 overflow-y-auto rounded-lg border border-zinc-200 bg-white p-3 max-lg:max-h-[45%] lg:w-80 dark:border-zinc-700 dark:bg-zinc-900">
       {finder}
@@ -359,7 +371,7 @@ export default function PlaceMapView({
 
       {!picked && !clicked && !siteNote && (
         <p className="text-xs text-zinc-500 dark:text-zinc-400">
-          Search for a place, or {coarse ? "tap" : "click"} the map to draw a circle around a point.
+          Search for a place, paste coordinates, or {coarse ? "tap" : "click"} the map to draw a circle around a point.
         </p>
       )}
 
@@ -370,9 +382,7 @@ export default function PlaceMapView({
             <button type="button" onClick={clearPick} className={chartControlClass(false, "")}>Clear</button>
           </div>
           <p className="text-xs text-zinc-500 dark:text-zinc-400">Species with GBIF records inside its boundary.</p>
-          <button type="button" data-open-place="park" onClick={() => onOpen(picked.filter)} className={PRIMARY}>
-            Open species recorded here
-          </button>
+          {openButton("max-lg:hidden")}
         </section>
       )}
 
@@ -410,6 +420,7 @@ export default function PlaceMapView({
           {/* A new distance is framed: the circle stays whole and in view. */}
           <RadiusChips value={radiusKm} onChange={(km) => { setRadiusKm(km); fit(circleBounds(clicked.lat, clicked.lng, km), 400); }} />
           {!coarse && <p className="text-xs text-zinc-500 dark:text-zinc-400">Drag the circle&rsquo;s edge to resize it, or click the map to move it.</p>}
+          {openButton("max-lg:hidden")}
           {parksListed.length > 0 && (
             <div className="mt-1 flex flex-col gap-1">
               <h3 className={PANEL_HEADING}>Protected areas at this point</h3>
@@ -437,10 +448,6 @@ export default function PlaceMapView({
               ))}
             </div>
           )}
-          <button type="button" data-open-place="circle"
-            onClick={() => onOpen({ place: circlePlace(clicked.lat, clicked.lng, radiusKm), name: circleName })} className={PRIMARY}>
-            Open species within {radiusKm} km
-          </button>
         </section>
       )}
     </aside>
@@ -612,6 +619,7 @@ export default function PlaceMapView({
         </div>
       </div>
       </div>
+      {openButton("shrink-0 lg:hidden")}
     </div>
   );
 }

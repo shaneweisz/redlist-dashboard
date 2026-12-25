@@ -101,10 +101,10 @@ export function PlaceFinder({
           }}
           // Down goes into the results; Enter takes the first of them (or asks again).
           onKeyDown={(e) => { if (e.key === "ArrowDown" && rows()[0]) { e.preventDefault(); rows()[0].focus(); } }}
-          placeholder={current ?? (large ? "Protected area, town or coordinates" : "Search a protected area or place")}
-          title={current ? "Type to search for another place" : undefined}
+          placeholder={current ?? "Search protected areas or places"}
+          title={current ? "Type to search for another place" : "A town, park or address, or a pair of coordinates (52.205, 0.119)"}
           aria-label="Search for a place or protected area. Results appear as you type; the arrow keys move through them."
-          className={`w-full ${large ? "h-10 pl-10 pr-3 text-base placeholder-shown:text-ellipsis" : "py-1.5 pl-8 pr-2.5 text-sm"} rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 ${current ? "placeholder-zinc-800 dark:placeholder-zinc-100 focus:placeholder-zinc-400" : "placeholder-zinc-400"} focus:outline-none focus:ring-2 focus:ring-zinc-400 dark:focus:ring-zinc-500`}
+          className={`w-full ${large ? "h-10 pl-10 pr-3 text-base placeholder-shown:text-ellipsis max-sm:placeholder:text-sm" : "py-1.5 pl-8 pr-2.5 text-sm"} rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 ${current ? "placeholder-zinc-800 dark:placeholder-zinc-100 focus:placeholder-zinc-400" : "placeholder-zinc-400"} focus:outline-none focus:ring-2 focus:ring-zinc-400 dark:focus:ring-zinc-500`}
         />
       </form>
       {query.length > 0 && query.length < AREA_SEARCH_MIN && (

@@ -124,10 +124,10 @@ const HINTS: { what: string; example: string }[] = [
 ];
 
 // The box's placeholder: what people come to it for (assessment text is the
-// hints' last row, and its own row in the dropdown); "Search" only where there
-// is the width.
+// hints' last row, and its own row in the dropdown); assessors only where
+// there is the width.
 const PLACEHOLDER_WIDE = "Search species, taxa, assessors…";
-const PLACEHOLDER_NARROW = "Species, taxa, assessors…";
+const PLACEHOLDER_NARROW = "Search species, taxa…";
 
 /** Pause after a keystroke before searching. */
 const DEBOUNCE_MS = 60;

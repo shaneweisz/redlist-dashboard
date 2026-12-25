@@ -305,9 +305,9 @@ has no species list, category scope or per-species records: the dashboard it
 opens has those.
 
 **It opens as a search, not a map**, unless it opens on a place: the search
-(R19), "Use my location" and "Pick on a map". A protected area found here opens
-its species at once: the name was the choice. Anything else picked, or "Pick on
-a map", opens the map.
+(R19), "Use my location" and "Pick on a map". Anything picked, or "Pick on a
+map", opens the map. *Why a protected area found by name does too:* many share a
+name, and its boundary shows it is the one meant before its species are opened.
 
 Above them one line says what a place's species are: "Find the species with GBIF
 records in a place". Under them are three examples, links to one of each thing a
@@ -317,13 +317,14 @@ a desktop each is a card with the place on a small map; on a phone, a chip. They
 are hidden while something is typed.
 
 **With the map open**, a panel beside it (above it on a narrow screen) holds the
-search and what is picked, with one button that opens it. At first nothing is
-picked, and the panel says to search or click.
+search and what is picked, with one button that opens it. On a narrow screen the
+button is under the map, always in view. At first nothing is picked, and the
+panel says to search, paste coordinates or click.
 
 | Picked by | Picks | The panel shows | The button |
 |---|---|---|---|
-| A protected area's name, or its row under "Protected areas at this point" | the whole site, framed, its boundary drawn | its name, and "Species with GBIF records inside its boundary." | "Open species recorded here" |
-| A click on the map, a place's name, coordinates, or the reader's location | a circle around the point, drawn at once | the point's name or "Circle around a point", its coordinates and elevation, and the radii | "Open species within N km" |
+| A protected area's name, or its row under "Protected areas at this point" | the whole site, framed, its boundary drawn | its name, and "Species with GBIF records inside its boundary." | "Show species recorded here" |
+| A click on the map, a place's name, coordinates, or the reader's location | a circle around the point, drawn at once | the point's name or "Circle around a point", its coordinates and elevation, and the radii | "Show species recorded within N km" |
 
 - **The circle's radius** can also be set by dragging its edge, which snaps to
   the radii of R1. The radius chosen stays for the next point. A place found by
