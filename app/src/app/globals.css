@@ -16,7 +16,7 @@
 }
 
 /* A Red List category's colour as text, where its own is too pale to read on
-   white (categoryInk in config/taxa.ts). Unset in dark mode, where it is not. */
+   white, or too dark to read on black (categoryInk in config/taxa.ts). */
 :root:not(.dark) {
   --category-ink-EN: #c2410c;
   --category-ink-VU: #a16207;
@@ -24,6 +24,13 @@
   --category-ink-LC: #15803d;
   --category-ink-DD: #52525b;
   --category-ink-NE: #71717a;
+}
+.dark {
+  --category-ink-EX: #d4d4d8;
+  --category-ink-EW: #d08bb0;
+  --category-ink-RE: #e07aa0;
+  --category-ink-CR: #f87171;
+  --category-ink-DD: #a1a1aa;
 }
 
 /* Support both class-based and system preference dark mode */

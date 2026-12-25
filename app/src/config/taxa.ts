@@ -99,9 +99,10 @@ export const CATEGORY_COLORS: Record<string, string> = {
 };
 
 /**
- * A category's colour for text on its own tint or on the page. The pale ones
- * (EN orange, VU yellow, NT lime, LC green) are hard to read on white, so in light mode
- * globals.css darkens them (--category-ink-*); on dark they are as they are.
+ * A category's colour for text on its own tint or on the page. Some can't be
+ * read there: the pale ones (EN, VU, NT, LC) on white, the dark ones (EX, EW,
+ * RE, CR, DD) on black. globals.css has a shade that can, for each theme
+ * (--category-ink-*); the rest are as they are.
  */
 export const categoryInk = (category: string): string =>
   `var(--category-ink-${category}, ${CATEGORY_COLORS[category] ?? CATEGORY_COLORS.NE})`;
