@@ -347,7 +347,7 @@ with no other filter, in one history entry. The place is kept in the view's own
 address (`layout=place&place=`), so Back returns to the map with it picked and
 framed. The basemap and the switch start again.
 
-**Opened on a place** (from the breadcrumb, the panel of R8, or a link
+**Opened on a place** (from the breadcrumb's "Place", the panel of R8, or a link
 with `layout=place&place=`), the map frames and draws it. GBIF is not asked for
 its species until they are opened. Opening the Place view from a taxon's page,
 with a place or without, drops the taxon and every other
@@ -411,8 +411,9 @@ neither set.
 **In a place:**
 
 - **Breadcrumb:** "Place / *name* × / *taxon*", with All species as a taxon like
-  any other. "Place" and the name open the Place view on the place; × leaves it:
-  the same taxon, everywhere. There is no Place chip.
+  any other. "Place" opens the Place view on the place. The name opens the map
+  dialog (R10), which changes the place and keeps the rest. × leaves it: the same
+  taxon, everywhere. There is no Place chip.
 - **Header:** the title is the place. The taxon is the line under it: "Mammals
   with GBIF records here · 7,742 species across all taxa". The total is "more
   than 10,000" at GBIF's limit, and left off for All species, whose counts are

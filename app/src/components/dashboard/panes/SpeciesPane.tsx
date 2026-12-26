@@ -160,7 +160,7 @@ export function SpeciesPaneBody() {
         <div role="alert" data-species-error className="rounded-lg bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 px-3 py-2 text-xs">
           <p className="font-medium">Failed to load {isNewAssessments ? "" : "Red List "}data</p>
           <p className="mt-0.5">{error}</p>
-          <button type="button" onClick={() => window.location.reload()} className="mt-1 font-medium underline">Reload the page</button>
+          <button type="button" onClick={() => window.location.reload()} className="mt-1 font-medium underline">Try again</button>
         </div>
       )}
       {neTruncation && (

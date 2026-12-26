@@ -43,7 +43,7 @@ export function toCacheEntry(data: {
  */
 export function routeEntry(url: string, entry: SpeciesCacheEntry): SpeciesCacheEntry {
   const awaiting = new URLSearchParams(url.slice(url.indexOf("?") + 1)).get("category") === "NE";
-  if (entry.tooLarge && !awaiting) throw new Error("The species list did not load. The connection may have dropped, or the data been updated since this page was opened.");
+  if (entry.tooLarge && !awaiting) throw new Error("The connection may have dropped, or the data been updated since this page was opened.");
   return entry;
 }
 

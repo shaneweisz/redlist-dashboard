@@ -12,6 +12,7 @@ import { pickPlace, placeName } from "@/lib/fao-areas";
 import { REALM_CHIPS, WorldMap } from "@/components/dashboard/parts";
 import { chipSelection } from "@/lib/dashboard/values";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
+import { PlaceMapDialog } from "@/components/dashboard/PlaceMapDialog";
 import { DashboardTaxaSummary } from "@/components/dashboard/DashboardTaxaSummary";
 import { RealmTable } from "@/components/dashboard/RealmTable";
 
@@ -59,6 +60,8 @@ export function TaxonBreadcrumb() {
   const [openFor, setOpenFor] = useState<string | null>(null);
   const open = openFor === selectionKey;
   const placeOpen = openFor === `place|${selectionKey}`;
+  // A place picked in the Place view: its name opens the Place card's map.
+  const [hereMapOpen, setHereMapOpen] = useState(false);
   // The realm crumb's picker, the same way: other realms for the same taxon.
   const realmOpen = openFor === `realm|${selectionKey}`;
   const anyOpen = open || placeOpen || realmOpen;
@@ -72,7 +75,7 @@ export function TaxonBreadcrumb() {
   // In a narrow window the crumbs scroll sideways: the current taxon (the
   // last crumb, and the picker's button) stays in view.
   const navRef = useRef<HTMLElement>(null);
-  useEffect(() => { const el = navRef.current; if (el) el.scrollLeft = el.scrollWidth; }, [selectionKey]);
+  useEffect(() => { const el = navRef.current; if (el) el.scrollLeft = el.scrollWidth; }, [selectionKey, hereName]);
   useEffect(() => {
     if (!anyOpen) return;
     // The table's Columns menu is drawn in the body, outside this wrapper,
@@ -100,7 +103,7 @@ export function TaxonBreadcrumb() {
     // A realm goes back to its taxa table in the Realm view.
     else if (crumb.kind === "realm") goToRealms(new Set(crumb.realms));
     // The Place view's map, on the place (and as it was left, R11).
-    else if (crumb.kind === "places" || crumb.kind === "here") goToPlaceView();
+    else if (crumb.kind === "places") goToPlaceView();
   };
   const last = path.length - 1;
   return (
@@ -132,10 +135,15 @@ export function TaxonBreadcrumb() {
               </>
             ) : i < last && crumb.kind === "here" ? (
               <>
-                {/* The place's name goes to its map, where another is picked. */}
-                <button type="button" onClick={(e) => go(crumb, e)} title="Choose another place on the map"
-                  className="max-w-[16rem] truncate px-2 py-1 rounded-md whitespace-nowrap text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200/70 dark:hover:bg-zinc-700">
-                  {crumbLabel(crumb)}
+                {/* The place's name opens its map over the page: another
+                    place, or another distance, with the filters kept. */}
+                <button type="button" data-crumb-here onClick={() => setHereMapOpen(true)}
+                  aria-haspopup="dialog" aria-expanded={hereMapOpen} title="Change the place on the map"
+                  className="flex max-w-[16rem] items-center gap-1 px-2 py-1 rounded-md whitespace-nowrap text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200/70 dark:hover:bg-zinc-700">
+                  <span className="truncate">{crumbLabel(crumb)}</span>
+                  <svg aria-hidden className="w-3 h-3 shrink-0 text-zinc-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                  </svg>
                 </button>
                 {/* The place's way out: the same taxon, everywhere. */}
                 <button type="button" onClick={() => setFilter("place", null)} aria-label={`Show ${crumbLabel(path[last], selectedRow?.name)} everywhere, not only in this place`}
@@ -192,6 +200,10 @@ export function TaxonBreadcrumb() {
           </span>
         ))}
       </nav>
+      {hereMapOpen && placeHere && (
+        <PlaceMapDialog place={placeHere} onClose={() => setHereMapOpen(false)}
+          onApply={(next) => { setHereMapOpen(false); setFilter("place", next); }} />
+      )}
       {placeOpen && placeCountries && (
         <div role="dialog" aria-label="Choose countries"
           className="absolute left-2 right-2 min-[1100px]:left-0 min-[1100px]:right-auto top-full mt-1.5 z-50 min-[1100px]:w-[min(44rem,calc(100vw-2rem))] h-[24rem] flex flex-col rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 shadow-2xl p-3">

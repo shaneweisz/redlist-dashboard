@@ -84,7 +84,7 @@ describe("routeEntry", () => {
   const tooLarge: SpeciesCacheEntry = { ...emptyEntry, tooLarge: true };
 
   it("is an error for every assessed species, which the route has no rows for (not an empty list)", () => {
-    expect(() => routeEntry("/api/redlist/species?taxon=all", tooLarge)).toThrow(/did not load/);
+    expect(() => routeEntry("/api/redlist/species?taxon=all", tooLarge)).toThrow(/connection may have dropped/);
   });
 
   it("keeps an awaiting list too large to send, which the view has a prompt for", () => {
