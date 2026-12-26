@@ -160,7 +160,7 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
   // "Awaiting 1st Assessment" is every described species minus the assessed
   // ones, a global idea: a region scope has only its assessed species.
   useEffect(() => {
-    if (assessmentScope && isNewAssessments) onViewModeChange?.("reassessments");
+    if (assessmentScope && isNewAssessments) onViewModeChange?.("reassessments", { replace: true });
   }, [assessmentScope, isNewAssessments, onViewModeChange]);
 
   // The landing pages (home, Countries, Specialist Groups, Table 1a) are the
@@ -332,23 +332,25 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
       return;
     }
 
+    // Another taxon: its sub-groups cleared and any layout (Table 1a) left
+    // with it, in one history push.
+    if (!isMulti || layoutMode) {
+      exitLayoutModeForTaxon(taxonId, originLayout);
+      return;
+    }
+
     setSelectedTaxa(prev => {
-      if (isMulti) {
-        // Remove "all" if present when multi-selecting specific taxa
-        const next = new Set(prev);
-        next.delete("all");
-        if (next.has(taxonId)) {
-          next.delete(taxonId);
-        } else {
-          next.add(taxonId);
-        }
-        return next;
+      // Remove "all" if present when multi-selecting specific taxa
+      const next = new Set(prev);
+      next.delete("all");
+      if (next.has(taxonId)) {
+        next.delete(taxonId);
+      } else {
+        next.add(taxonId);
       }
-      // Switching to a different taxon — clear subgroups
-      setSelectedSubgroups(new Set());
-      return new Set([taxonId]);
+      return next;
     });
-  }, [setSelectedTaxa, setSelectedSubgroups, selectedTaxa, selectedSubgroups, isNewAssessments, searchFilter, urlSpecies, clearAllFilters, clearAllFiltersAndTaxa, layoutMode, exitLayoutModeForTaxon, originLayout, filters.place, openPlace, goToPlaceView, returnToLayoutMode, fromPopstateRef]);
+  }, [setSelectedTaxa, selectedTaxa, selectedSubgroups, isNewAssessments, searchFilter, urlSpecies, clearAllFilters, clearAllFiltersAndTaxa, layoutMode, exitLayoutModeForTaxon, originLayout, filters.place, openPlace, goToPlaceView, returnToLayoutMode, fromPopstateRef]);
 
   // Reset all other filters when taxa selection changes
   const prevTaxaRef = useRef(selectedTaxa);
@@ -645,24 +647,15 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
       // Already selected — no-op (TaxaSummary handles expand/collapse,
       // ancestors handle navigation)
       return;
-    } else if (layoutMode && isScopeLayout(layoutMode)) {
-      // A sub-group row on a scope view's table (Country, Realm): open it in that place,
-      // leaving the view in one step as a top-level row does
-      // (exitLayoutModeForTaxon). Setting only the taxa and sub-group left
-      // the page on the Country view, showing a broken half-table.
+    } else {
+      // Exactly this one sub-group, under the view root its species are
+      // fetched by, in one history push. From a scope view's table (Country,
+      // Realm) it opens in that place, leaving the view as a top-level row
+      // does (exitLayoutModeForTaxon).
       const viewRoot = getViewRootForNode(sgId);
       if (!viewRoot) return;
       skipClearOnTaxaChangeRef.current = true;
-      navigateToTaxonSubgroup(viewRoot, sgId, layoutMode);
-    } else {
-      // Selecting: set exactly this one subgroup
-      setSelectedSubgroups(new Set([sgId]));
-      // Ensure the correct view root is selected for species fetching
-      const viewRoot = getViewRootForNode(sgId);
-      if (viewRoot && (!selectedTaxa.has(viewRoot) || selectedTaxa.size !== 1)) {
-        skipClearOnTaxaChangeRef.current = true;
-        setSelectedTaxa(new Set([viewRoot]));
-      }
+      navigateToTaxonSubgroup(viewRoot, sgId, isScopeLayout(layoutMode) ? layoutMode : originLayout);
     }
   };
 

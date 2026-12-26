@@ -10,7 +10,11 @@ beforeEach(() => {
   entries = [{ url: "/?taxa=mammals", state: null }];
   at = 0;
   vi.stubGlobal("window", {
-    location: { get href() { return entries[at].url; } },
+    location: {
+      get href() { return entries[at].url; },
+      get pathname() { return entries[at].url.split("?")[0]; },
+      get search() { return entries[at].url.replace(/^[^?]*/, ""); },
+    },
     history: {
       pushState: (state: unknown, _: string, url: string) => { entries = [...entries.slice(0, at + 1), { url, state }]; at++; },
       replaceState: (state: unknown, _: string, url: string) => { entries[at] = { url, state }; },
@@ -50,6 +54,11 @@ describe("an overlay's history entry", () => {
     window.history.replaceState(overlayMark(), "", "/?taxa=mammals&categories=EN");
     pushDashboardUrl("/?taxa=birds");
     expect(urls()).toEqual(["/?taxa=mammals", "/?taxa=mammals&categories=EN", "/?taxa=birds"]);
+  });
+
+  it("adds no entry for the URL already shown", () => {
+    pushDashboardUrl("/?taxa=mammals");
+    expect(urls()).toEqual(["/?taxa=mammals"]);
   });
 
   it("leaves a push alone with no overlay open", () => {
