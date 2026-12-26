@@ -36,6 +36,10 @@ vi.mock("@/lib/cache-headers", () => ({
   CACHE_1H: { "Cache-Control": "public, s-maxage=3600" },
 }));
 
+/** The tab's first list, left out of this one when the request names the species. */
+const getSpeciesPapers = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/literature/papers", async (original) => ({ ...(await original<object>()), getSpeciesPapers }));
+
 import { GET } from "../route";
 import { clearLiteratureCache } from "@/lib/literature/aggregate";
 
@@ -64,6 +68,8 @@ function stubSources({ openAlexStatus = 200 }: { openAlexStatus?: number } = {})
         ({ ok: status >= 200 && status < 300, status, json: async () => data }) as unknown as Response;
       if (url.includes("api.openalex.org")) {
         if (openAlexStatus !== 200) return respond({}, openAlexStatus);
+        // Its second request, for records of the types that aren't papers, finds none.
+        if (decodeURIComponent(url).includes("type:!dataset|")) return respond({ meta: { count: 0 }, results: [] });
         return respond({ meta: { count: 200 }, results: OPENALEX_RESULTS });
       }
       if (url.includes("zenodo.org")) return respond({ hits: { total: 0, hits: [] } });
@@ -78,7 +84,6 @@ type Body = {
   perPage: number;
   total: number;
   totalPages: number;
-  markerIndex: number | null;
   counts: { afterAssessment: number; beforeAssessment: number; undated: number };
   sources: { id: string; status: string; note: string | null }[];
   upstreamTotal: number | null;
@@ -128,37 +133,34 @@ describe("GET /api/literature", () => {
     expect(body.items[9].title).toBe("Panthera leo paper 2010");
   });
 
-  it("places the assessment marker between the works either side of it", async () => {
+  it("counts the works either side of the assessment", async () => {
     stubSources();
     const { body } = await get("scientificName=Panthera%20leo&assessmentDate=2015-06-30");
 
-    // Five works postdate the assessment, so the marker renders before the sixth.
-    expect(body.markerIndex).toBe(5);
     expect(body.items[4].title).toBe("Panthera leo paper 2020");
     expect(body.items[5].title).toBe("Panthera leo paper 2014");
     expect(body.counts).toEqual({ afterAssessment: 5, beforeAssessment: 7, undated: 0 });
   });
 
-  it("keeps the marker off pages it does not fall on", async () => {
+  it("counts the whole list on every page", async () => {
     stubSources();
     const { body } = await get("scientificName=Panthera%20leo&assessmentDate=2015-06-30&page=2");
     expect(body.page).toBe(2);
     expect(body.items).toHaveLength(2);
-    expect(body.markerIndex).toBeNull();
+    expect(body.counts).toEqual({ afterAssessment: 5, beforeAssessment: 7, undated: 0 });
   });
 
   it("accepts a bare assessment year and places it mid-year", async () => {
     stubSources();
     const { body } = await get("scientificName=Panthera%20leo&assessmentYear=2015");
     expect(body.assessmentStamp).toBe("2015-07-01");
-    expect(body.markerIndex).toBe(5);
+    expect(body.counts.afterAssessment).toBe(5);
   });
 
-  it("omits the marker entirely when there is no assessment (Not Evaluated)", async () => {
+  it("puts nothing before an assessment when there is no assessment (Not Evaluated)", async () => {
     stubSources();
     const { body } = await get("scientificName=Panthera%20leo");
     expect(body.assessmentStamp).toBeNull();
-    expect(body.markerIndex).toBeNull();
     expect(body.counts.beforeAssessment).toBe(0);
   });
 
@@ -253,13 +255,35 @@ describe("GET /api/literature", () => {
   });
 
   it("leaves the edge cache header off a timeline a source failed to contribute to", async () => {
-    // The pool is kept ten minutes in memory when degraded; an hour at the edge
+    // The pool is kept a minute in memory when degraded; an hour at the edge
     // would serve the gap to everyone long after the source recovered.
     stubSources({ openAlexStatus: 500 });
     const response = await GET(
       new NextRequest("http://localhost/api/literature?scientificName=Panthera%20leo"),
     );
     expect(response.status).toBe(200);
+    expect(response.headers.get("Cache-Control")).toBeUndefined();
+  });
+
+  it("leaves out the papers of the first list, when told the species", async () => {
+    stubSources();
+    getSpeciesPapers.mockResolvedValue({
+      works: [{
+        key: "listed", title: "Panthera leo paper 2024", doi: "10.1234/w0", year: 2024, date: "2024-06-01",
+        datePrecision: "day", sortStamp: "2024-06-01", type: "article", sources: [{ id: "openalex", label: "OpenAlex", url: null }],
+      }],
+      more: false, incomplete: false,
+    });
+    const { body } = await get("scientificName=Panthera%20leo&sis=15951");
+    expect(body.total).toBe(11);
+    expect(body.items[0].title).toBe("Panthera leo paper 2023");
+  });
+
+  it("still answers, uncached, when the first list can't be read", async () => {
+    stubSources();
+    getSpeciesPapers.mockRejectedValue(new Error("no such file"));
+    const response = await GET(new NextRequest("http://localhost/api/literature?scientificName=Panthera%20leo&sis=15951"));
+    expect(((await response.json()) as Body).total).toBe(12);
     expect(response.headers.get("Cache-Control")).toBeUndefined();
   });
 

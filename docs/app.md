@@ -57,7 +57,8 @@ An assessed species the rules link to no CoL species carries `count_note = 'unli
 | `/api/inat/photos` | iNaturalist | the checklist's species sheet |
 | `/api/inat/research-grade-count` | iNaturalist | the no-GBIF-match note's research-grade count |
 | `/api/redlist/assessment/[id]` | the assessment's stored document (R2 `assessments/<release>/`, per Red List release) | the Red List tab, nearby panel |
-| `/api/literature` | OpenAlex, Zenodo, CORE, BHL, Google Books, Tropicos, and the assessment's stored reference list | the literature timeline |
+| `/api/literature/papers` | parquet: literature-works; OpenAlex; the assessment's stored reference list | the Literature tab's papers: those naming the species in their title or abstract |
+| `/api/literature` | OpenAlex, Zenodo, CORE, BHL, Google Books, Tropicos, and the assessment's stored reference list, less the papers above | the Literature tab's "Other mentions", when opened |
 | `/api/cites`, `/api/cites/trade` | CITES Species+, trade.cites.org | the CITES tab |
 | `/api/wcvp-native-range` | parquet: native-countries (WCVP), assessed | the map's native-range layer (plants) |
 | `/api/species/[key]/range-map`, `/aoh`, `/aoh/metadata` | R2 maps bucket; Supabase `user_roles` | the map's range and AOH layers, **admins only** |
@@ -98,6 +99,13 @@ Sign-in is OAuth through Supabase; `src/config/oauth-providers.ts` lists the pro
 - **Records without coordinates, or with a GBIF geospatial issue, are fetched too.** The map can't draw the first and marks the second; the record list shows both. For a poorly collected species they can be most of what is known.
 - **"Native range only" has two sources for vascular plants**, POWO/WCVP (the default) and the Red List assessment's own locations, because they can disagree. Other species have only the assessment's.
 - **The mapping tool**, `/mapping/<gbif key>`, is the same map and record list on a page of its own, for turning GBIF's records into an IUCN point file.
+
+### The Literature tab
+
+- **Its papers are the ones the species list counts.** The sync's `literature-works.parquet` holds the ids behind each OpenAlex count, and the tab fetches those from OpenAlex. The headings count the list, which can differ from the species list: OpenAlex merges and removes records between syncs, and the search below adds some.
+- **A search for the name adds what the count lacks**: papers since the snapshot, and older ones it missed. The search uses the name and its gender variants, not synonyms, and can't tell homonyms apart as the count does. A name of one word repeated (*Tor tor*, *Bison bison*) must be written that way, as in the count: OpenAlex ignores case and punctuation, and "tor-tor" is also a Batak dance.
+- **At most the newest 100 counted papers are listed**, the most ids OpenAlex takes in one request; about 6,000 assessed species have more.
+- **Everything else is a second list, closed until opened where the first has over five papers**: works that mention the species only in their full text, often in passing, and the other sources. Mixed into one list of the newest matches, those pushed out the papers about the species.
 
 ### How a species' match is shown
 

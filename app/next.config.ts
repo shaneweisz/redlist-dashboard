@@ -142,6 +142,10 @@ const nextConfig: NextConfig = {
     "/api/redlist/species": DUCKDB_TRACE,
     "/api/redlist/species/history": DUCKDB_TRACE,
     "/api/literature-link": DUCKDB_TRACE,
+    // The Literature tab: the works counted, from literature-works.parquet in R2
+    // (/api/literature reads them too, to leave them out of the second list).
+    "/api/literature": DUCKDB_TRACE,
+    "/api/literature/papers": DUCKDB_TRACE,
     "/api/search": DUCKDB_TRACE,
     // The search box's People: every credit name, from assessed.parquet in R2.
     "/api/people": DUCKDB_TRACE,
@@ -209,6 +213,8 @@ const nextConfig: NextConfig = {
     "/api/redlist/species/history": ["**/data/**"],
     // Reads literature-works.parquet in R2 (httpfs) — no local data.
     "/api/literature-link": ["**/data/**"],
+    "/api/literature": ["**/data/**"],
+    "/api/literature/papers": ["**/data/**"],
     // Queries taxa.parquet + assessment_link in R2 (httpfs) — no local data.
     "/api/redlist/synonyms": ["**/data/**"],
     // Reads regional-assessed.parquet in R2 (httpfs) — no local data.

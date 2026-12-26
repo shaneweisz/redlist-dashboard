@@ -99,7 +99,8 @@ describe("openAlexSource", () => {
     const result = await openAlexSource.fetch(QUERY);
 
     expect(result.status).toBe("ok");
-    expect(result.upstreamTotal).toBe(312);
+    // The full-text matches and the records of other types, 312 each here.
+    expect(result.upstreamTotal).toBe(624);
     expect(result.works[0]).toMatchObject({
       title: "Lions of the Serengeti",
       doi: "10.1234/abc",
@@ -117,12 +118,15 @@ describe("openAlexSource", () => {
   });
 
   it("asks for exact phrases, excludes datasets and joins the polite pool", async () => {
-    mockFetch({ meta: { count: 0 }, results: [] });
+    const spy = mockFetch({ meta: { count: 0 }, results: [] });
     await openAlexSource.fetch({ ...QUERY, nameVariants: ["Aloe vera", "Aloe verum"] });
 
-    const filter = decodeURIComponent(new URL(lastUrl).searchParams.get("filter")!);
-    expect(filter).toContain('"Aloe vera"|"Aloe verum"');
-    expect(filter).toContain("type:!dataset");
+    // What the tab's first list leaves: full text only, or not one of the types counted as papers.
+    const filters = spy.mock.calls.map(([url]) => new URL(String(url)).searchParams.get("filter")!);
+    expect(filters).toEqual([
+      'default.search:"Aloe vera"|"Aloe verum",title_and_abstract.search:!"Aloe vera"|"Aloe verum",type:!dataset,primary_location.source.id:!S4363604055',
+      expect.stringMatching(/^title_and_abstract\.search:"Aloe vera"\|"Aloe verum",type:!dataset\|article\|review/),
+    ]);
     expect(lastUrl).toContain("mailto=");
     expect((lastInit?.headers as Record<string, string>)["User-Agent"]).toBe(USER_AGENT);
   });

@@ -6,31 +6,33 @@ import {
   isDegraded,
 } from "@/lib/literature/aggregate";
 import {
-  assessmentSortStamp,
   countAroundAssessment,
-  findMarkerPosition,
   paginate,
 } from "@/lib/literature/timeline";
+import { sinceStamp } from "@/lib/literature/tab";
+import { withoutListed } from "@/lib/literature/merge";
+import { getSpeciesPapers } from "@/lib/literature/papers";
+import { parseSpeciesParams } from "@/lib/literature/species-params";
 import { apiError } from "@/lib/api-response";
 
 /**
- * Literature timeline API
+ * Everything else that mentions a species: the Literature tab's second list.
  *
- * One chronological list of everything published about a species, newest
- * first, paginated, with the position of the species' last assessment marked
- * in it — replacing the old pre-/post-assessment split, which forced a reader
- * to switch modes to answer "what has appeared since we last looked?".
+ * The first (`/api/literature/papers`) is the papers naming it in their title
+ * or abstract. This one is what a wider net brings in: works whose full text
+ * mentions it, often in passing; scanned books and floras; theses and reports;
+ * and the rest of the last assessment's own references. One list, newest first,
+ * paginated, with how many are since the last assessment.
  *
  * Sources are merged and deduplicated (see `lib/literature/`): OpenAlex and
- * Zenodo need no credentials; BHL and Google Books activate when their API keys
- * are configured; and the assessment's own reference list comes from the Red
- * List API, so a row can show that the last assessment cited it. Every source's
- * outcome is reported in `sources` so an absent one is visible rather than
- * silently narrowing the results.
+ * Zenodo need no credentials; BHL, CORE, Google Books and Tropicos activate when
+ * their API keys are configured. Every source's outcome is reported in `sources`
+ * so an absent one is visible rather than silently narrowing the results.
  *
  * Query parameters:
  *   scientificName  (required) accepted binomial; Latin gender variants are added
- *   assessmentDate  ISO date of the last assessment — where the marker goes
+ *   sis | col       the species, to leave out the papers of the first list
+ *   assessmentDate  ISO date of the last assessment — what "since the assessment" counts from
  *   assessmentYear  fallback when only the year is known (placed mid-year)
  *   assessmentId    the latest assessment, whose reference list is one of the sources
  *   taxonGroup      the species' Red List group; plant groups add Tropicos
@@ -58,15 +60,16 @@ export async function GET(request: NextRequest) {
     );
   }
 
+  const species = parseSpeciesParams(searchParams);
   const page = Math.max(1, parseInt(searchParams.get("page") || "1", 10) || 1);
   const perPage = Math.min(
     MAX_PER_PAGE,
     Math.max(1, parseInt(searchParams.get("perPage") || String(DEFAULT_PER_PAGE), 10) || DEFAULT_PER_PAGE),
   );
 
-  // A full date puts the marker on the right day; a bare year is placed
-  // mid-year, the same convention imprecise publication dates use.
-  const markerStamp = assessmentSortStamp(assessmentDate) ?? assessmentSortStamp(assessmentYear);
+  // As in the first list and the counts: since the assessment is from the day
+  // after it. A bare year is placed mid-year, as imprecise publication dates are.
+  const assessmentStamp = sinceStamp(assessmentDate, assessmentYear);
 
   try {
     const { pool, cached } = await getLiteraturePool(
@@ -76,9 +79,14 @@ export async function GET(request: NextRequest) {
       taxonGroup,
     );
 
-    const markerPosition = findMarkerPosition(pool.works, markerStamp);
-    const timeline = paginate(pool.works, page, perPage, markerPosition);
-    const counts = countAroundAssessment(pool.works, markerStamp);
+    // A failure here only leaves repeats in the list.
+    const listed = species
+      ? await getSpeciesPapers({ ...species, scientificName, assessmentId }).catch(() => null)
+      : null;
+    const works = listed ? withoutListed(pool.works, listed.works) : pool.works;
+
+    const timeline = paginate(works, page, perPage);
+    const counts = countAroundAssessment(works, assessmentStamp);
 
     // The biggest single-source total is the closest honest answer to "how much
     // is out there?" — the sources overlap heavily, so summing would inflate it.
@@ -93,7 +101,7 @@ export async function GET(request: NextRequest) {
         assessmentId: pool.assessmentId,
         nameVariants: pool.nameVariants,
         assessmentDate: assessmentDate || (assessmentYear ? String(assessmentYear) : null),
-        assessmentStamp: markerStamp,
+        assessmentStamp,
         ...timeline,
         counts,
         upstreamTotal,
@@ -104,9 +112,9 @@ export async function GET(request: NextRequest) {
         sources: pool.sources,
         cached,
       },
-      // A pool missing a source is kept ten minutes in memory (aggregate.ts);
+      // A pool missing a source is kept a minute in memory (aggregate.ts);
       // an hour at the edge would undo that.
-      isDegraded(pool) ? undefined : { headers: CACHE_1H },
+      isDegraded(pool) || listed?.incomplete || (species && !listed) ? undefined : { headers: CACHE_1H },
     );
   } catch (error) {
     // Reported and answered without a cache header, so the next request asks again.

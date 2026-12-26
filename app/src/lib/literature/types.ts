@@ -132,3 +132,13 @@ export interface SourceAdapter {
   appliesTo?(query: Pick<SourceQuery, "taxonGroup">): boolean;
   fetch(query: SourceQuery): Promise<SourceResult>;
 }
+
+/** The papers naming a species in their title or abstract (lib/literature/papers.ts). */
+export interface SpeciesPapers {
+  /** Newest first. */
+  works: LiteratureWork[];
+  /** There are more than these, all older. */
+  more: boolean;
+  /** Something could not be read: papers, or which of them the assessment cites. */
+  incomplete: boolean;
+}
