@@ -2,6 +2,9 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObje
 import { columnInView } from "@/lib/summary/columnScroll";
 import type { ColumnId } from "@/lib/summary/types";
 
+/** A sideways-scrolling table's headings, kept in view by a copy of them (StuckHead). */
+export const STUCK_HEAD_HEIGHT = 34;
+
 /** Where the page was when a group was opened from it: outlives the page, which unmounts under a group. */
 let left: { y: number; column: ColumnId | null } | null = null;
 /** The page is showing again by the browser's Back (or Forward), not by a link to it, which starts at the top. */
@@ -31,7 +34,7 @@ function takePlace() {
  *
  * `fits` is whether the table needs no sideways scrolling. A sideways-scrolling
  * box holds its own sticky rows, so only a table that fits can keep its
- * headings at the top of the window.
+ * own headings at the top of the window; another's are copied there (StuckHead).
  */
 export function useSectionNav({ on, boxRef, startAtColumn }: {
   on: boolean;
@@ -46,7 +49,7 @@ export function useSectionNav({ on, boxRef, startAtColumn }: {
   /** The link last pressed: near the end of the page, its section can't reach the top to be found there. */
   const pressed = useRef<string | null>(null);
 
-  const offset = heights.site + heights.bar + (fits ? heights.head : 0);
+  const offset = heights.site + heights.bar + (fits ? heights.head : STUCK_HEAD_HEIGHT);
   const sectionEl = (id: string) => boxRef.current?.querySelector<HTMLElement>(`[data-ssc-section="${id}"]`) ?? null;
 
   useLayoutEffect(() => {

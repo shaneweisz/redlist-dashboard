@@ -49,9 +49,8 @@ function GroupRow({ row, catchAll, layout, nav }: { row: ResolvedFlatRow; catchA
       <td className={`${stickyClasses} ${taxonCellPad} whitespace-nowrap w-0 max-w-[160px] sm:max-w-[240px] lg:max-w-[300px] bg-white dark:bg-zinc-900`}>
         <span className={`flex items-center gap-1.5 ${layout.sscPage ? "sm:pl-7" : sscMode ? "pl-9" : "pl-4"} min-w-0`}>
           {sscMode ? (
-            // A button, so the keyboard reaches it; its click is the row's. Tabbed
-            // to, it scrolls clear of what is stuck above it (TaxaSummary's --ssc-stuck).
-            <button type="button" title={row.name} className={`scroll-mt-[var(--ssc-stuck)] text-sm text-left cursor-pointer truncate max-sm:whitespace-normal hover:underline ${catchAll ? "text-zinc-500 dark:text-zinc-400" : "text-zinc-900 dark:text-zinc-100"}`}>
+            // A button, so the keyboard reaches it; its click is the row's.
+            <button type="button" title={row.name} className={`text-sm text-left cursor-pointer truncate max-sm:whitespace-normal hover:underline ${catchAll ? "text-zinc-500 dark:text-zinc-400" : "text-zinc-900 dark:text-zinc-100"}`}>
               {shortGroupName(row.name)}
             </button>
           ) : (

@@ -1,17 +1,18 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type RefObject } from "react";
 import TaxaIcon from "@/components/TaxaIcon";
 import type { FlatSectionsState } from "@/hooks/summary/useFlatSections";
 import type { SectionNavState } from "@/hooks/summary/useSectionNav";
 import { SSC_SECTIONS } from "@/lib/summary/ssc";
 import { findNode } from "@/lib/taxonomy-utils";
+import { StuckHead } from "./StuckHead";
 
 /**
  * Above the Specialist Groups, and in view as they scroll: a link to each
  * taxon's groups, the one being read marked. A taxon whose groups didn't come
  * keeps its place, off.
  */
-export function SectionBar({ flat, sections }: { flat: FlatSectionsState; sections: SectionNavState }) {
-  const { active, barRef, goTo, heights } = sections;
+export function SectionBar({ flat, sections, boxRef }: { flat: FlatSectionsState; sections: SectionNavState; boxRef: RefObject<HTMLDivElement | null> }) {
+  const { active, barRef, fits, goTo, heights } = sections;
   const nav = useRef<HTMLElement>(null);
   const shown = new Set(flat.sections?.map((s) => s.title));
 
@@ -38,6 +39,7 @@ export function SectionBar({ flat, sections }: { flat: FlatSectionsState; sectio
           );
         })}
       </nav>
+      {!fits && <StuckHead boxRef={boxRef} />}
     </div>
   );
 }

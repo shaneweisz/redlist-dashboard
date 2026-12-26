@@ -241,7 +241,8 @@ export default function TaxaSummary({ footerStart, onToggleTaxon, selectedTaxa, 
             Country mode already gets its gap from the real grid box's own
             mb-4 (see the ternary a few lines up), so skip it here to avoid
             doubling up. */}
-        {sscPage && !flat.failed && <SectionBar flat={flat} sections={sectionNav} />}
+        {sscPage && !flat.failed && <SectionBar flat={flat} sections={sectionNav} boxRef={boxRef} />}
+        {/* --ssc-stuck: what is stuck above the groups, which one tabbed to scrolls clear of. */}
         <div ref={setBox} data-summary-table className={`relative bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl ${stuck ? "overflow-clip" : "overflow-x-auto"} ${countryMode ? (countryTableSmall ? "flex-1 [zoom:.75]" : "flex-1") : "mb-4"}`} style={{ ...rightFade, ...(sscPage ? { "--ssc-stuck": `${sectionNav.offset + (stuck ? 44 : 8)}px` } : {}) } as React.CSSProperties}>
           {/* Country view's table is a column beside the map: a deep
               sub-group's long name ("Eulipotyphla (Hedgehogs, Shrews and
@@ -251,7 +252,7 @@ export default function TaxaSummary({ footerStart, onToggleTaxon, selectedTaxa, 
               width there instead, and a longer name wraps onto a second line
               (cut short, "Eulipotyphla (Hedgehogs…" hid what the group is;
               with no set width, every name wrapped at its first space). */}
-          <table className={countryMode ? `w-full [&_tbody_td:first-child]:whitespace-normal ${countryTableSmall ? "[&_tbody_td:first-child>div]:w-[11.5rem]" : "[&_tbody_td:first-child>div]:w-[10rem] sm:[&_tbody_td:first-child>div]:w-[15rem]"} [&_tbody_td:first-child>div>span]:min-w-0 [&_tbody_td:first-child>div>span]:break-words` : sscPage ? "w-full max-sm:[&_:is(th,td):first-child]:min-w-[44vw] max-sm:[&_:is(th,td):first-child]:max-w-[44vw] sm:[&_tbody_td]:py-1.5 sm:[&_[data-percent-bar]]:min-w-[160px] sm:max-lg:[&_:is(th,td)]:px-2" : "w-full"}>
+          <table className={countryMode ? `w-full [&_tbody_td:first-child]:whitespace-normal ${countryTableSmall ? "[&_tbody_td:first-child>div]:w-[11.5rem]" : "[&_tbody_td:first-child>div]:w-[10rem] sm:[&_tbody_td:first-child>div]:w-[15rem]"} [&_tbody_td:first-child>div>span]:min-w-0 [&_tbody_td:first-child>div>span]:break-words` : sscPage ? "w-full [&_tbody_:is(button,[tabindex])]:scroll-mt-[var(--ssc-stuck)] max-sm:[&_:is(th,td):first-child]:min-w-[44vw] max-sm:[&_:is(th,td):first-child]:max-w-[44vw] sm:[&_tbody_td]:py-1.5 sm:[&_[data-percent-bar]]:min-w-[160px] sm:max-lg:[&_:is(th,td)]:px-2" : "w-full"}>
             <SummaryHead layout={layout} columns={columns} menuButtonRef={menuButtonRef} flat={flat} described={described}
               onViewTable1a={!layoutMode && !fullTable && selectedTaxa.size === 0 ? () => onLayoutModeChange("table1a") : undefined} />
         <tbody className="transition-opacity duration-200">
