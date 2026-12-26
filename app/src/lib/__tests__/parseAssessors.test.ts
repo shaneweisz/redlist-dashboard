@@ -110,6 +110,24 @@ describe("parseAssessors", () => {
   });
 });
 
+describe("organisations with an ampersand in their name", () => {
+  it("keeps each in one piece, alone or among other credits", () => {
+    for (const org of [
+      "Tortoise & Freshwater Turtle Specialist Group",
+      "Eastern Arc Mountains & Coastal Forests CEPF Plant Assessment Project Participants",
+    ]) {
+      expect(parseAssessors(org)).toEqual([org]);
+      expect(parseAssessors(`O'Sullivan, R.J. & ${org}`)).toEqual(["O'Sullivan, R.J.", org]);
+      expect(parseAssessors(`${org}, Kalema, J. & Beentje, H.J.`)).toEqual([org, "Kalema, J.", "Beentje, H.J."]);
+      expect(parseAssessors(`Kalema, J., ${org} & Beentje, H.J.`)).toEqual(["Kalema, J.", org, "Beentje, H.J."]);
+    }
+  });
+
+  it("still splits two organisations", () => {
+    expect(parseAssessors("NatureServe & IUCN SSC Amphibian Specialist Group")).toEqual(["NatureServe", "IUCN SSC Amphibian Specialist Group"]);
+  });
+});
+
 describe("affiliations", () => {
   it("merges a person credited with and without their role", () => {
     expect(parseAssessors("Hilton-Taylor, C. (Southern African Plants Red List Authority)")).toEqual(["Hilton-Taylor, C."]);

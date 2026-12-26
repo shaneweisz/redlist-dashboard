@@ -66,7 +66,7 @@ export function ChartValueLabel(props: {
   const x = Number(props.x ?? 0), y = Number(props.y ?? 0), w = Number(props.width ?? 0), h = Number(props.height ?? 0);
   if (props.value == null || props.value === "") return null;
   return (
-    <text x={x + w + 4} y={y + h / 2} dy="0.35em" fontSize={11} fill="#a1a1aa" style={{ fontVariantNumeric: "tabular-nums" }}>
+    <text x={x + w + 4} y={y + h / 2} dy="0.35em" fontSize={11} fill="var(--chart-label)" style={{ fontVariantNumeric: "tabular-nums" }}>
       {formatCountLabel(String(props.value))}
     </text>
   );

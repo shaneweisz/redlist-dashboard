@@ -430,12 +430,12 @@ function TrendLineChart({
             type="number"
             domain={[minYear, maxYear]}
             allowDecimals={false}
-            tick={{ fontSize: 11, fill: "#a1a1aa" }}
+            tick={{ fontSize: 11, fill: "var(--chart-label)" }}
             tickLine={false}
             axisLine={false}
           />
           <YAxis
-            tick={{ fontSize: 11, fill: "#a1a1aa" }}
+            tick={{ fontSize: 11, fill: "var(--chart-label)" }}
             tickLine={false}
             axisLine={false}
             width={PLOT_LEFT}

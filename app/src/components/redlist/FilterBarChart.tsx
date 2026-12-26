@@ -208,7 +208,7 @@ export default function FilterBarChart({
             tick={tickLines ? (props) => (
               <WrappedTick x={Number(props.x)} y={Number(props.y)} label={(tickLabel ?? String)(String(props.payload?.value ?? ""))}
                 lines={tickLines} width={yAxisWidth + Math.min(0, leftMargin) - 8} />
-            ) : { fontSize: 11, fill: "#a1a1aa" }}
+            ) : { fontSize: 11, fill: "var(--chart-label)" }}
             tickLine={false}
             axisLine={false}
             width={yAxisWidth}
@@ -280,7 +280,7 @@ function WrappedTick({ x, y, label, lines, width }: { x: number; y: number; labe
   }
   const lh = 11;
   return (
-    <text x={x} y={y} textAnchor="end" fill="#a1a1aa" style={{ font: TICK_FONT }}>
+    <text x={x} y={y} textAnchor="end" fill="var(--chart-label)" style={{ font: TICK_FONT }}>
       <title>{label}</title>
       {out.map((line, i) => (
         <tspan key={i} x={x} dy={i === 0 ? `${-((out.length - 1) * lh) / 2 + 3.5}px` : `${lh}px`}>{line}</tspan>

@@ -154,7 +154,7 @@ export function normalizeCategory(code: string): string {
     const sub = code.split("/")[1];
     if (sub === "lc") return "LC";
     if (sub === "nt") return "NT";
-    if (sub === "cd") return "VU"; // Conservation Dependent -> treat as VU-adjacent
+    if (sub === "cd") return "NT"; // Conservation Dependent: folded into NT by the 2001 categories
     return code;
   }
   if (code === "V") return "VU";

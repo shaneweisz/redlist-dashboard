@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { GBIF_RECORD_MODES, type GbifRecordMode, gbifKeyParts, type GbifMetric } from "@/lib/gbif-records";
 import { LuZoomIn, LuZoomOut } from "react-icons/lu";
-import { CATEGORY_COLORS } from "@/config/taxa";
+import { CATEGORY_COLORS, normalizeCategory } from "@/config/taxa";
 import PriorityScatter from "@/components/redlist/PriorityScatter";
 import { CHART_SELECT_CLASS } from "@/components/redlist/chart-controls";
 import { TRIAGE_GROUPS, type TriageGroup } from "@/hooks/useFilterParams";
@@ -186,7 +186,7 @@ function useTriageParts() {
             return (
               <button key={c} type="button" aria-pressed={active}
                 onClick={(e) => { handleCategoryClick({ payload: { code: c } }, e); }}
-                onMouseEnter={() => { cancelLegendPreviewClear(); previewOnTriage(`category:${c}`, (s) => s.category === c); }}
+                onMouseEnter={() => { cancelLegendPreviewClear(); previewOnTriage(`category:${c}`, (s) => normalizeCategory(s.category) === c); }}
                 title={`Show only ${c} · ⌘/Ctrl-click to add or remove`}
                 // Pills, so they read as the buttons (filters) they are, not a key.
                 className={`inline-flex items-center gap-1 px-1 py-px rounded-full border cursor-pointer transition-colors hover:bg-zinc-100 dark:hover:bg-zinc-800 ${active ? "border-zinc-400 dark:border-zinc-500 bg-zinc-100 dark:bg-zinc-800 font-semibold text-zinc-900 dark:text-zinc-100" : "border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-400"} ${dimmed ? "opacity-40" : ""}`}>

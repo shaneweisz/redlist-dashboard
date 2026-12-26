@@ -1,7 +1,13 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { BRAND } from "@/config/brand";
 import { safeRedirectPath } from "@/config/public-origin";
 import { createClient } from "@/lib/supabase/server";
 import { SignInForm } from "./SignInForm";
+
+export const metadata: Metadata = {
+  title: `Sign in · ${BRAND.title}`,
+};
 
 const ERROR_MESSAGES: Record<string, string> = {
   oauth_init_failed: "Couldn't start the sign-in flow. Please try again.",

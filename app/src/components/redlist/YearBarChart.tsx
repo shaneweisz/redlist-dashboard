@@ -249,7 +249,7 @@ export default function YearBarChart({
           <XAxis
             dataKey="code"
             type="category"
-            tick={{ fontSize: 10, fill: "#a1a1aa" }}
+            tick={{ fontSize: 10, fill: "var(--chart-label)" }}
             tickLine={false}
             axisLine={{ stroke: "#3f3f46" }}
             // Level labels on round years, at most ~7 of them
@@ -260,7 +260,7 @@ export default function YearBarChart({
           />
           <YAxis
             type="number"
-            tick={{ fontSize: 10, fill: "#a1a1aa" }}
+            tick={{ fontSize: 10, fill: "var(--chart-label)" }}
             tickLine={false}
             axisLine={false}
             width={Y_AXIS_WIDTH}

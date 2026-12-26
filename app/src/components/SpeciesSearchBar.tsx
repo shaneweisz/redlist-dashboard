@@ -152,9 +152,11 @@ interface Answer {
   /** Taxa and species are still being looked for. */
   morePending: boolean;
   peopleAt: PeopleAt;
+  /** A lookup failed, so finding nothing says nothing. */
+  failed: boolean;
 }
 const NOTHING: SearchResponse = { results: [], taxa: [] };
-const NO_ANSWER: Answer = { q: "", startsName: true, namesFirst: true, found: NOTHING, people: [], morePending: false, peopleAt: "place" };
+const NO_ANSWER: Answer = { q: "", startsName: true, namesFirst: true, found: NOTHING, people: [], morePending: false, peopleAt: "place", failed: false };
 
 const HEADING_CLASS = "px-3 pt-2 pb-0.5 text-[11px] font-medium uppercase tracking-wide text-zinc-400 dark:text-zinc-500";
 
@@ -184,6 +186,8 @@ export function SpeciesSearchBar() {
   // The query whose answer has taken longer than HOLD_MS.
   const [overdue, setOverdue] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  // Counts the presses of "Try again", each of which searches the same query anew.
+  const [retry, setRetry] = useState(0);
   // Read when the dropdown opens, so the labels name the taxon on screen.
   const [scope, setScope] = useState<ReturnType<typeof currentScope>>(null);
 
@@ -251,6 +255,7 @@ export function SpeciesSearchBar() {
 
     // From the pre-built shards of everyone credited (lib/people-search-client;
     // /api/people without them).
+    let failed = false;
     const findPeople = async (): Promise<PersonSuggestion[]> => {
       const q = trimmed.toLowerCase();
       const cached = peopleCache.get(q);
@@ -260,6 +265,7 @@ export function SpeciesSearchBar() {
         peopleCache.set(q, list);
         return list;
       } catch {
+        failed = true;
         return []; // the other rows don't need them
       }
     };
@@ -278,7 +284,7 @@ export function SpeciesSearchBar() {
           routeCache.set(trimmed.toLowerCase(), more);
           return more;
         })
-        .catch(() => NOTHING);
+        .catch(() => { failed = true; return NOTHING; });
       // Without shards, only the route's answer can say whether the query starts a name.
       const startsIn = fastIn.then(async (fast) =>
         fast === "unavailable" ? startsAName(trimmed, await foundIn) : fast !== null);
@@ -290,16 +296,16 @@ export function SpeciesSearchBar() {
       setAnswer({
         q: trimmed, startsName: starts === true, namesFirst: starts ?? null,
         found: found ?? NOTHING, morePending: !found,
-        people: people ?? [], peopleAt: people ? "place" : "pending",
+        people: people ?? [], peopleAt: people ? "place" : "pending", failed,
       });
       open();
 
       await Promise.all([
         !found && Promise.all([foundIn, startsIn]).then(([more, namesFirst]) => {
-          if (!signal.aborted) setAnswer((prev) => ({ ...prev, found: more, namesFirst, morePending: false }));
+          if (!signal.aborted) setAnswer((prev) => ({ ...prev, found: more, namesFirst, morePending: false, failed }));
         }),
         !people && peopleIn.then((list) => {
-          if (!signal.aborted) setAnswer((prev) => ({ ...prev, people: list, peopleAt: prev.morePending ? "afterText" : "end" }));
+          if (!signal.aborted) setAnswer((prev) => ({ ...prev, people: list, peopleAt: prev.morePending ? "afterText" : "end", failed }));
         }),
       ]);
       if (!signal.aborted) setLoading(false);
@@ -320,7 +326,7 @@ export function SpeciesSearchBar() {
       controller.abort();
       setOverdue(null);
     };
-  }, [trimmed]);
+  }, [trimmed, retry]);
 
   // A query that settled and found nothing (#524).
   //
@@ -331,7 +337,7 @@ export function SpeciesSearchBar() {
   // point where someone has stopped typing and is looking at an empty dropdown.
   useEffect(() => {
     if (!settled || trimmed.length < 2) return;
-    if (matched) return;
+    if (matched || answer.failed) return;
     if (reportedNoResultsRef.current === trimmed) return;
 
     const timeout = setTimeout(() => {
@@ -339,7 +345,7 @@ export function SpeciesSearchBar() {
       captureSearchNoResults(trimmed);
     }, 1200);
     return () => clearTimeout(timeout);
-  }, [trimmed, settled, matched]);
+  }, [trimmed, settled, matched, answer.failed]);
 
   // "/" focuses the search from anywhere on the page, as on GitHub and most
   // sites with one main search, unless a field already has the keys.
@@ -748,7 +754,13 @@ export function SpeciesSearchBar() {
           )}
           {answer.q && !answer.startsName && !pending && !matchedName && (
             <div className="px-3 py-2 text-sm text-zinc-500 dark:text-zinc-400">
-              {matched ? "No species or taxa match" : "No species, taxa or assessors match"}
+              {answer.failed ? (
+                <>
+                  {"Couldn't finish the search. "}
+                  <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => { inputRef.current?.focus(); setRetry((n) => n + 1); }}
+                    className="underline hover:text-zinc-900 dark:hover:text-zinc-100">Try again</button>
+                </>
+              ) : matched ? "No species or taxa match" : "No species, taxa or assessors match"}
             </div>
           )}
         </div>

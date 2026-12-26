@@ -16,7 +16,7 @@ import {
 import { assessmentValueYearsAgo } from "@/lib/assessment-date-range";
 import { ALPHA2_TO_NAME } from "@/lib/countries";
 import { faoAreaLabel, placesOf } from "@/lib/fao-areas";
-import { CATEGORY_COLORS, TAXA } from "@/config/taxa";
+import { CATEGORY_COLORS, TAXA, normalizeCategory } from "@/config/taxa";
 import { nameSearchPredicate, speciesFilter, type FilterAxis } from "@/lib/species-filters";
 import { specialistGroupLabel, speciesMatchesNode } from "@/lib/taxonomy-utils";
 import { inTriageRowSelection, toPlotY, triageXExtent, inTriageSelection, rowY, triageTest, type PriorityBox, type PriorityPoint, type TriageRect, type TriageRow, type TriageZoom, type YScale } from "@/components/redlist/PriorityScatter";
@@ -228,7 +228,9 @@ export function useTriageData(input: DashboardFiltersState & DashboardSpeciesSta
     taxaFilteredSpecies.forEach(s => {
       if (s.category === "NE") return;
       if (!matchesFilters(s, SKIP_CATEGORIES)) return;
-      counts[s.category] = (counts[s.category] || 0) + 1;
+      // An old code counts as its modern category, as it filters (LR/nt is NT).
+      const category = normalizeCategory(s.category);
+      counts[category] = (counts[category] || 0) + 1;
     });
     // RE and NA exist only in regional assessments (lib/region-scope.ts): shown when present.
     const DISPLAY_ORDER = ["EX", "EW", "RE", "CR", "EN", "VU", "NT", "LC", "DD", "NA"]
@@ -422,7 +424,7 @@ export function useTriageData(input: DashboardFiltersState & DashboardSpeciesSta
           const i = index.get(k);
           if (i === undefined) continue;
           const p: PriorityPoint = {
-            key: s.species_key, name: s.scientific_name, commonName: s.common_name, category: s.category,
+            key: s.species_key, name: s.scientific_name, commonName: s.common_name, category: normalizeCategory(s.category),
             taxon: s.taxon_id, total: gbifRecordCount(s, mode), newRecords: gbifRecordsSinceAssessment(s, mode),
             assessmentDate: s.assessment_date!, years, value: rowY(i, triageRowSlots), row: k,
           };
@@ -441,7 +443,7 @@ export function useTriageData(input: DashboardFiltersState & DashboardSpeciesSta
       const p = priorityOf(s, priorityKey);
       if (!p || !matchesFilters(s, SKIP_TRIAGE)) continue;
       out.push({
-        key: s.species_key, name: s.scientific_name, commonName: s.common_name, category: s.category,
+        key: s.species_key, name: s.scientific_name, commonName: s.common_name, category: normalizeCategory(s.category),
         taxon: s.taxon_id, total: gbifRecordCount(s, mode), newRecords: gbifRecordsSinceAssessment(s, mode),
         assessmentDate: s.assessment_date!, ...p,
       });

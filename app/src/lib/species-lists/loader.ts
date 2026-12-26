@@ -10,7 +10,7 @@
  *
  * Group files are cached here at module level, so every URL, every compare-mode panel
  * and the TaxaSummary species popover share one download per group. The only background
- * fetch is a loaded group's Taxonomy-tab fields (loadTaxonomy), in idle time. No other
+ * fetch is the loaded groups' Taxonomy-tab fields (loadTaxonomy), in idle time. No other
  * prefetch: a cold click costs ~0.3-2.6s (plants, the largest), and loading
  * every group up front would cost hundreds of MB of browser memory and bandwidth nobody
  * asked for.
@@ -122,8 +122,6 @@ export function loadGroup(group: string, kind: SpeciesListKind): Promise<RedList
         if (!data) throw new Error(`species-list ${group}.${kind} returned ${status}`);
         return decodeColumns<RedListSpecies>(data);
       });
-    // Once the list is in, its Taxonomy-tab fields, when the browser is idle: ready before a tab opens.
-    if (kind === "assessed") load.then(() => whenIdle(() => { prefetchTaxonomy(group); }), () => {});
     load.catch(() => groupLoads.delete(key)); // a later request retries
     groupLoads.set(key, load);
   }
@@ -154,10 +152,6 @@ export function loadTaxonomy(group: string): Promise<Map<number, TaxonomyFields>
   return load;
 }
 
-function prefetchTaxonomy(group: string) {
-  loadTaxonomy(group).catch(() => {});
-}
-
 // ─── A species-list request, answered from the files ──────────────────────
 
 function parseSpeciesUrl(url: string): { taxon: string; ne: boolean } | null {
@@ -186,6 +180,9 @@ export async function speciesEntryFromFiles(url: string): Promise<SpeciesCacheEn
   // bigger response), but the files load any group in full — all 1.3M NE invertebrates
   // open in ~3.6s and use ~470MB in a desktop browser, with charts drawn ~2s later.
   const parts = await Promise.all(groups.map((g) => loadGroup(g, kind)));
+  // Their Taxonomy-tab fields, when the browser is idle: ready before a tab opens. Only once every
+  // list is in, or for "all" they would take the connection from the lists its rows still wait for.
+  if (!req.ne) whenIdle(() => { for (const g of groups) loadTaxonomy(g).catch(() => {}); });
   const species = parts.length === 1 ? parts[0] : parts.flat();
   return { species, truncated: false, tooLarge: false, neTotal: null };
 }

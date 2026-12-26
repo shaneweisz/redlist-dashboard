@@ -95,6 +95,20 @@ function splitPeopleOnAnd(part: string): string[] {
   return out;
 }
 
+/**
+ * Names with an " & " of their own: the "Tortoise & Freshwater Turtle Specialist
+ * Group" is one body, not a "Tortoise" and a "Freshwater Turtle Specialist Group".
+ * Every one in the credits as of the 2026-12 sync; listed, as no pattern tells them
+ * from two bodies ("NatureServe & IUCN SSC Amphibian Specialist Group").
+ */
+const AMPERSAND_NAMES = [
+  "Eastern Arc Mountains & Coastal Forests",
+  "Marsupial & Monotreme",
+  "Reptile & Amphibian",
+  "Standards & Petitions",
+  "Tortoise & Freshwater Turtle",
+];
+
 export function parseAssessors(raw: string | null | undefined): string[] {
   if (!raw || !raw.trim()) return [];
 
@@ -102,7 +116,9 @@ export function parseAssessors(raw: string | null | undefined): string[] {
   // …but not an " & " inside brackets: "Sadovy, Y. (Grouper & Wrasse
   // Specialist Group)" is one person, not "Sadovy, Y. (Grouper" and a
   // "Wrasse Specialist Group)".
-  const ampersandParts = splitOutsideBrackets(raw, " & ").flatMap(splitPeopleOnAnd);
+  // …nor one in a name of its own (AMPERSAND_NAMES), held out of the split's way.
+  const held = AMPERSAND_NAMES.reduce((s, name) => s.replaceAll(name, name.replace(" & ", "\0")), raw);
+  const ampersandParts = splitOutsideBrackets(held, " & ").map((p) => p.replaceAll("\0", " & ")).flatMap(splitPeopleOnAnd);
   const names: string[] = [];
 
   for (const part of ampersandParts) {

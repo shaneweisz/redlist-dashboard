@@ -3,7 +3,7 @@
 import React, { type ReactNode, useSyncExternalStore } from "react";
 import { literatureColumnNote, literatureLinkHref, literatureSearchUrl, LITERATURE_LINK_NOTE } from "@/lib/literature";
 import { DATA_VERSIONS } from "@/lib/data/data-versions";
-import { CATEGORY_COLORS, CATEGORY_NAMES, categoryInk } from "@/config/taxa";
+import { CATEGORY_COLORS, categoryInk, categoryName, normalizeCategory } from "@/config/taxa";
 import { explainCriteria } from "@/lib/criteria";
 import { HoverTooltip } from "@/components/redlist/tooltips";
 import { compactCount, type Species } from "@/lib/dashboard/values";
@@ -25,6 +25,8 @@ import { useDashboard } from "@/components/dashboard/DashboardContext";
  * assessment, so no facts and no New). A
  * region scope drops every New, as it would be measured from the global
  * assessment's date, and with it the groups: the totals stand alone.
+ * The standard list also shows the column it is sorted by, when that is one of
+ * the wide list's.
  *
  * On a phone either list gives the name a set width (`nameWidth`) and
  * scrolls sideways to the rest, the name staying put (`scroll`). The
@@ -106,10 +108,12 @@ const DASH = <span className="text-zinc-400">—</span>;
  *  for the threatened. */
 export function CategoryBadge({ s, criteria }: { s: Species; criteria: string | null | undefined }) {
   const extinct = s.category === "EX" || s.category === "EW";
-  const name = CATEGORY_NAMES[s.category];
+  // An old code (LR/nt) is shown as it was given, in its modern category's colour.
+  const modern = normalizeCategory(s.category);
+  const name = categoryName(s.category);
   const badge = (
     <span aria-label={name} className={`px-2 py-0.5 text-xs font-medium rounded ${name || criteria ? "cursor-help" : ""}`}
-      style={{ backgroundColor: CATEGORY_COLORS[s.category] + (extinct ? "" : "20"), color: extinct ? "#fff" : categoryInk(s.category) }}>
+      style={{ backgroundColor: CATEGORY_COLORS[modern] + (extinct ? "" : "20"), color: extinct ? "#fff" : categoryInk(modern) }}>
       {s.category}
     </span>
   );
@@ -118,14 +122,19 @@ export function CategoryBadge({ s, criteria }: { s: Species; criteria: string | 
 }
 
 export function useSpeciesColumns(): { columns: SpeciesColumn[]; wide: boolean; grouped: boolean; scroll: boolean; nameWidth: string | undefined } {
-  const { GBIF_FILTERS, assessmentScope, getCountryName, isNE, isNewAssessments, listWide, placeState, speciesDetails } = useDashboard();
+  const { GBIF_FILTERS, assessmentScope, getCountryName, isNE, isNewAssessments, listWide, placeState, sortField, speciesDetails } = useDashboard();
   // GBIF records in the place, once it has answered (docs/specs/place.md, R16).
   const placeRecords = placeState.answer?.records;
   const wide = listWide;
   const phone = usePhone() && !wide;
   /** Every column the list has: with the charts narrowed, or by scrolling on a phone. */
   const full = wide || phone;
-  const showNew = full && !assessmentScope && !isNewAssessments;
+  // The list can be sorted by a column it has no room for (chosen in the wide
+  // list, or by a link): that one shows too, so its order can be read and
+  // changed.
+  const fullOrSort = (field: SortField) => full || sortField === field;
+  const hasNew = !assessmentScope && !isNewAssessments;
+  const showNew = full && hasNew;
   // Groups only where they have two columns: Total and New. Under a region
   // scope the wide list has the totals alone, as plain columns.
   const grouped = showNew && !phone;
@@ -158,7 +167,7 @@ export function useSpeciesColumns(): { columns: SpeciesColumn[]; wide: boolean; 
       },
     },
     {
-      key: "assessments", show: full && !isNewAssessments, heading: "Times assessed", title: "Times assessed for the Red List: sort",
+      key: "assessments", show: fullOrSort("assessmentCount") && !isNewAssessments, heading: "Times assessed", title: "Times assessed for the Red List: sort",
       rem: 4.5, align: "right", sort: "assessmentCount", wrap: true,
       cell: (s) => s.assessment_count ?? DASH,
     },
@@ -173,9 +182,9 @@ export function useSpeciesColumns(): { columns: SpeciesColumn[]; wide: boolean; 
       },
     },
     {
-      key: "countries", show: wide || (phone && !isNewAssessments), heading: "Countries",
+      key: "countries", show: wide || (phone && !isNewAssessments) || sortField === "countryCount", heading: "Countries",
       title: isNewAssessments ? "Vascular plants: countries it is native to, by WCVP. Other groups: countries its GBIF records are in. Sort by how many" : "Countries the assessment records it in: sort by how many",
-      rem: 4, align: "right", sort: "countryCount",
+      rem: full ? 4 : 5, align: "right", sort: "countryCount",
       cell: (s) => {
         const codes = s.countries ?? [];
         return codes.length
@@ -207,8 +216,8 @@ export function useSpeciesColumns(): { columns: SpeciesColumn[]; wide: boolean; 
       },
     },
     {
-      key: "gbifNew", show: showNew, heading: "New", group: "GBIF records",
-      title: "GBIF records dated after the assessment date: sort", rem: 3.5, align: "right", sort: "newGbif",
+      key: "gbifNew", show: hasNew && fullOrSort("newGbif"), heading: grouped ? "New" : "New GBIF", group: grouped ? "GBIF records" : undefined, wrap: !grouped,
+      title: "GBIF records dated after the assessment date: sort", rem: grouped ? 3.5 : 4.5, align: "right", sort: "newGbif",
       cell: (s) => {
         const n = gbifNew(s);
         if (n == null) return DASH;
@@ -221,25 +230,25 @@ export function useSpeciesColumns(): { columns: SpeciesColumn[]; wide: boolean; 
       },
     },
     {
-      key: "openalex", show: full || isNewAssessments, heading: grouped ? "Total" : "OpenAlex", group: grouped ? "OpenAlex papers" : undefined,
+      key: "openalex", show: fullOrSort("openalexWorks") || isNewAssessments, heading: grouped ? "Total" : "OpenAlex", group: grouped ? "OpenAlex papers" : undefined,
       title: `${literatureColumnNote("openalex", DATA_VERSIONS.openalex)} Sort`, rem: grouped ? 3.5 : 5, align: "right", sort: "openalexWorks",
       cell: (s) => <LiteratureCount n={s.openalex_works} title={LITERATURE_LINK_NOTE.openalex} href={literatureLinkHref(s)} />,
     },
     {
-      key: "openalexNew", show: showNew, heading: "New", group: "OpenAlex papers",
-      title: "OpenAlex papers since the assessment date: sort", rem: 3.5, align: "right", sort: "newOpenalex",
+      key: "openalexNew", show: hasNew && fullOrSort("newOpenalex"), heading: grouped ? "New" : "New OpenAlex", group: grouped ? "OpenAlex papers" : undefined, wrap: !grouped,
+      title: "OpenAlex papers since the assessment date: sort", rem: grouped ? 3.5 : 5.5, align: "right", sort: "newOpenalex",
       cell: (s) => <LiteratureCount n={s.openalex_works_since_assessment} title={`${LITERATURE_LINK_NOTE.openalex} Since the assessment.`}
         href={literatureLinkHref(s, sinceAssessmentStart(s.assessment_date))} />,
     },
     {
-      key: "bhl", show: full || isNewAssessments, heading: grouped ? "Total" : "BHL", group: grouped ? "BHL works" : undefined,
+      key: "bhl", show: fullOrSort("bhlWorks") || isNewAssessments, heading: grouped ? "Total" : "BHL", group: grouped ? "BHL works" : undefined,
       title: `${literatureColumnNote("bhl", DATA_VERSIONS.bhl)} Sort`, rem: grouped ? 3.5 : 4, align: "right", sort: "bhlWorks",
       cell: (s) => <LiteratureCount n={s.bhl_works} title={LITERATURE_LINK_NOTE.bhl} href={literatureSearchUrl("bhl", s.scientific_name)} />,
     },
     {
       // BHL has no search by date to link to.
-      key: "bhlNew", show: showNew, heading: "New", group: "BHL works",
-      title: "BHL works since the assessment date: sort", rem: 3.5, align: "right", sort: "newBhl",
+      key: "bhlNew", show: hasNew && fullOrSort("newBhl"), heading: grouped ? "New" : "New BHL", group: grouped ? "BHL works" : undefined, wrap: !grouped,
+      title: "BHL works since the assessment date: sort", rem: grouped ? 3.5 : 4.5, align: "right", sort: "newBhl",
       cell: (s) => <LiteratureCount n={s.bhl_works_since_assessment} title="" href={null} />,
     },
   ];

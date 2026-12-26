@@ -562,6 +562,8 @@ function TradeFlowMap({
                     <Geography
                       key={geo.rsmKey}
                       geography={geo}
+                      // Out of the tab order: no shape has a key handler, so each was a dead stop.
+                      tabIndex={-1}
                       fill={fill}
                       stroke={isSuspended ? (dark ? "#f87171" : "#dc2626") : colors.stroke}
                       strokeWidth={isSuspended ? 1 : 0.4}

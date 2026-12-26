@@ -103,7 +103,7 @@ export function ChecklistCard() {
               xAxisMax={maxCount}
               yAxisWidth={118}
               tickLines={2}
-              rightMargin={52}
+              rightMargin={78}
               labelFormatter={(label: string) => {
                 const k = keyFor.get(label);
                 const v = k ? versionOf(k) : undefined;

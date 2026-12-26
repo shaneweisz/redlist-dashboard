@@ -8,7 +8,7 @@ import { isOutdated, outdatedCutoffDate } from "@/lib/outdated";
 
 import { HoverTooltip } from "@/components/redlist/tooltips";
 import { THREATENED_SET, type Species } from "@/lib/dashboard/values";
-import { CATEGORY_NAMES } from "@/config/taxa";
+import { CATEGORY_NAMES, normalizeCategory } from "@/config/taxa";
 import { COMPACT_ROW, FilterBarChart, GbifChartControls, Spinner, YearBarChart } from "@/components/dashboard/parts";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { CountryMapCard, gbifSnapshotInfo } from "@/components/dashboard/CountryMapCard";
@@ -67,13 +67,13 @@ export function FilterCharts({ rows = false }: { rows?: boolean } = {}) {
               selectedItems={selectedCategories}
               onBarClick={handleCategoryClick}
               onRangeSelect={rangeSelectCategories}
-              onBarHover={barHover("category", (c) => (s: Species) => s.category === c)}
+              onBarHover={barHover("category", (c) => (s: Species) => normalizeCategory(s.category) === c)}
               // Full names on the axis, read without hovering (codes had to
               // be explained to people looking on, #821); the code, IUCN's own
               // shorthand, in the hover's heading.
               yAxisWidth={116}
               tickLines={1}
-              rightMargin={64}
+              rightMargin={70}
               tickLabel={(code) => CATEGORY_NAMES[code] ?? code}
               labelFormatter={(code) => CATEGORY_NAMES[code] ? `${CATEGORY_NAMES[code]} (${code})` : code}
             />

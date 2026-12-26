@@ -1,7 +1,7 @@
 /** The species table's column sort. */
 import type { RedListSpecies } from "@/hooks/useRedListSpeciesQuery";
 import type { SortField } from "@/lib/filter-params";
-import { CATEGORY_ORDER } from "@/config/taxa";
+import { CATEGORY_ORDER, normalizeCategory } from "@/config/taxa";
 
 // The table calls its rows Species.
 type Species = RedListSpecies;
@@ -57,7 +57,7 @@ export function compareBy(
     case "year":
       return dateMs(a.assessment_date) - dateMs(b.assessment_date);
     case "category":
-      return (CATEGORY_ORDER[a.category] ?? 99) - (CATEGORY_ORDER[b.category] ?? 99);
+      return (CATEGORY_ORDER[normalizeCategory(a.category)] ?? 99) - (CATEGORY_ORDER[normalizeCategory(b.category)] ?? 99);
     case "totalGbif":
       return (a.gbif_records ?? -1) - (b.gbif_records ?? -1);
     case "placeGbif": {

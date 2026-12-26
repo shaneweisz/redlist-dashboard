@@ -3,6 +3,7 @@ import TaxaIcon from "@/components/TaxaIcon";
 import type { SummaryTreeState } from "@/hooks/summary/useSummaryTree";
 import { hasChildren } from "@/lib/taxonomy-utils";
 import { isLiveDrilldownNode, nextDynamicRank } from "@/lib/dynamic-taxon";
+import { KEY_BUTTON, KEY_BUTTON_RING } from "@/lib/key-button";
 import { subgroupFigures, type GrandTotals } from "@/lib/summary/rows";
 import type { SubGroupSummary, TaxonSummary } from "@/lib/summary/types";
 import { DescribedInfoIcon } from "../DescribedInfoIcon";
@@ -48,7 +49,7 @@ export function TotalRow({ id, name, totals, realmDescribed, layout, nav }: {
         <div className="flex items-center gap-2">
           <ChevronSpacer />
           <TaxaIcon taxonId={id} size={22} className="flex-shrink-0" style={{ color: "#22c55e" }} />
-          <span className="font-medium text-sm md:text-base text-zinc-900 dark:text-zinc-100">{name}</span>
+          <span {...(allDisabled ? {} : KEY_BUTTON)} className={`font-medium text-sm md:text-base text-zinc-900 dark:text-zinc-100 ${KEY_BUTTON_RING}`}>{name}</span>
         </div>
       </td>
       {isVisible("described") && (
@@ -156,7 +157,7 @@ export function TaxonRow({ taxon, isSelected, layout, tree, nav }: {
                 of them chosen, straight from the landing table. */}
             <ExpandToggle expandable={hasSubgroups && taxon.available} expanded={isExpanded} onToggle={() => tree.toggleExpand(taxon.id)} />
             <TaxaIcon taxonId={taxon.id} size={22} className="flex-shrink-0" style={{ color: taxon.color }} />
-            <span title={taxon.name} className="font-medium text-sm md:text-base text-zinc-900 dark:text-zinc-100">{taxon.name}</span>
+            <span {...(taxon.available ? KEY_BUTTON : {})} title={taxon.name} className={`font-medium text-sm md:text-base text-zinc-900 dark:text-zinc-100 ${KEY_BUTTON_RING}`}>{taxon.name}</span>
             {isLoadingSubs && <RowSpinner />}
           </div>
         </td>
@@ -264,7 +265,7 @@ export function SubgroupRow({ sg, color, depth, layout, tree, nav }: {
           <div className="flex items-center gap-2" style={{ marginLeft: `${depth * INDENT_STEP}px` }}>
             <ExpandToggle expandable={sgHasChildren} expanded={isSgExpanded} onToggle={() => tree.toggleExpand(sg.id)} />
             <TaxaIcon taxonId={sg.id} size={depth === 1 ? 16 : 14} className="flex-shrink-0" style={{ color, opacity: isSgSelected ? 1 : 0.6 }} />
-            <span title={sg.name} className={`text-sm ${isSgSelected ? "font-medium text-violet-700 dark:text-violet-300" : "text-zinc-700 dark:text-zinc-300"}`}>{sg.name}</span>
+            <span {...KEY_BUTTON} title={sg.name} className={`text-sm ${KEY_BUTTON_RING} ${isSgSelected ? "font-medium text-violet-700 dark:text-violet-300" : "text-zinc-700 dark:text-zinc-300"}`}>{sg.name}</span>
             {isLoadingSgSubs && <RowSpinner />}
           </div>
         </td>

@@ -12,6 +12,7 @@ import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { SpeciesRow } from "@/components/dashboard/SpeciesRow";
 import { describedListOf } from "@/config/described-lists";
 import { type Species } from "@/lib/dashboard/values";
+import { KEY_BUTTON, KEY_BUTTON_RING } from "@/lib/key-button";
 import { COLUMN_GROUPS, useSpeciesColumns, type SpeciesColumn } from "@/components/dashboard/species-columns";
 
 /** The species list, filling the species pane: a list's columns (the
@@ -34,14 +35,15 @@ export function SpeciesTable() {
     if (byLump) for (const s of sortedSpecies) n.set(s.described_lumps![0], (n.get(s.described_lumps![0]) ?? 0) + 1);
     return n;
   }, [byLump, sortedSpecies]);
+  const effectivePrimary: SortField = sortField ?? defaultSortField(isNewAssessments, !!assessmentText.answer, !!placeState.answer);
+  // Lumped rows listed by lump (useSpeciesList): no column orders them.
+  const isPrimarySort = (field: SortField) => field === effectivePrimary && !byLump;
   // Handle sort toggle
   // The ↓/↑ arrow in a sortable column header, plus a ①/② rank badge once a
   // secondary sort is active — with only one sort running the badge is noise, so
   // it appears only when there is actually an order to disambiguate.
   const SortIndicator = ({ field }: { field: SortField }) => {
-    const effectivePrimary: SortField = sortField ?? defaultSortField(isNewAssessments, !!assessmentText.answer, !!placeState.answer);
-    // Lumped rows listed by lump (useSpeciesList): no column orders them.
-    const isPrimary = field === effectivePrimary && !byLump;
+    const isPrimary = isPrimarySort(field);
     const isSecondary = !isPrimary && sortField2 === field;
     if (!isPrimary && !isSecondary) return null;
 
@@ -62,6 +64,9 @@ export function SpeciesTable() {
   // fade at the right edge while there is more to see.
   const { columns: cols, wide, grouped, scroll, nameWidth } = useSpeciesColumns();
   const tableWidth = scroll ? `calc(${nameWidth} + ${cols.reduce((n, c) => n + parseFloat(c.width), 0)}rem)` : undefined;
+  // What stands in for the rows is centred in the part of the table in view,
+  // not in the table, whose middle can be off the screen's edge.
+  const inView = scroll ? "sticky left-0 w-[100cqw]" : "";
   const [moreRight, setMoreRight] = useState(false);
   // Rows: Fit counts the whole rows the list's pane shows under its heading,
   // again whenever the pane or its heading (the wide list's has two rows)
@@ -100,9 +105,13 @@ export function SpeciesTable() {
   // In a grouped heading (two rows) a column outside the groups spans both rows.
   const span = grouped ? 2 : undefined;
   const heading = (c: SpeciesColumn, rowSpan?: number) => (
-    <th key={c.key} rowSpan={rowSpan} title={c.title} onClick={c.sort ? (e) => handleSort(c.sort!, e) : undefined}
+    <th key={c.key} rowSpan={rowSpan} title={c.title}
+      aria-sort={c.sort && isPrimarySort(c.sort) ? (sortDirection === "desc" ? "descending" : "ascending") : undefined}
+      onClick={c.sort ? (e) => handleSort(c.sort!, e) : undefined}
       className={`${c.pad} py-1.5 text-${c.align} ${c.sort ? TH : "whitespace-nowrap"} ${c.wrap ? "!whitespace-normal leading-tight" : ""}`}>
-      {c.heading}{c.sort && <> <SortIndicator field={c.sort} /></>}
+      {c.sort
+        ? <span {...KEY_BUTTON} className={KEY_BUTTON_RING}>{c.heading} <SortIndicator field={c.sort} /></span>
+        : c.heading}
     </th>
   );
   const PAGE_BUTTON = "inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md border border-zinc-300 dark:border-zinc-600 bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-40 disabled:hover:bg-white dark:disabled:hover:bg-zinc-900";
@@ -178,10 +187,10 @@ export function SpeciesTable() {
                 </React.Fragment>
               ))}
               {(chartsLoading || snippetsPending) && (
-                <tr><td colSpan={columns} className="py-12"><span className="flex justify-center"><Spinner className="h-6 w-6" /></span></td></tr>
+                <tr><td colSpan={columns} className="p-0"><div className={`flex justify-center py-12 ${inView}`}><Spinner className="h-6 w-6" /></div></td></tr>
               )}
               {totalFiltered === 0 && !error && !speciesLoading && !answerPending && (
-                <tr><td colSpan={columns} className="px-4 py-8 text-center text-zinc-500">No species found</td></tr>
+                <tr><td colSpan={columns} className="p-0"><div className={`px-4 py-8 text-center text-zinc-500 ${inView}`}>No species found</div></td></tr>
               )}
             </tbody>
           </table>

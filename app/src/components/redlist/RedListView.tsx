@@ -6,6 +6,7 @@ import { useDashboardState } from "@/hooks/dashboard/useDashboardState";
 import { DashboardContext } from "@/components/dashboard/DashboardContext";
 
 import { DashboardTaxaSummary } from "@/components/dashboard/DashboardTaxaSummary";
+import { PageTitle } from "@/components/dashboard/PageTitle";
 import { PanesLayout } from "@/components/dashboard/panes/PanesLayout";
 import { PanesBar } from "@/components/dashboard/panes/PanesBar";
 import { ScopePicker } from "@/components/dashboard/ScopePicker";
@@ -49,6 +50,7 @@ export default function RedListView(props: RedListViewProps = {}) {
   if (panesActive) {
     return (
       <DashboardContext.Provider value={dashboard}>
+        <PageTitle />
         <PanesLayout />
       </DashboardContext.Provider>
     );
@@ -69,6 +71,7 @@ export default function RedListView(props: RedListViewProps = {}) {
   // frame; below it, the way in, under a switch of how it is grouped.
   return (
     <DashboardContext.Provider value={dashboard}>
+    <PageTitle />
     {/* The tagline is the bar's "where you are" here (a taxon's bar has the
         breadcrumb); it is the page's heading, read out but not shown on a
         phone, where the bar has no room for it (it is a caption in the page there). The search is in the page

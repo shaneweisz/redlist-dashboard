@@ -216,3 +216,20 @@ describe("taxonomy files", () => {
     expect(requested).toEqual([]);
   });
 });
+
+describe("taxonomy files fetched ahead", () => {
+  it("wait until every list asked for is in", async () => {
+    vi.stubGlobal("requestIdleCallback", (f: () => void) => setTimeout(f, 0));
+    const groups = Object.fromEntries(Object.entries(MANIFEST.groups).map(([g, v]) => [g, { ...v, taxonomy: { rows: 1, bytes: 1 } }]));
+    stubFetch({ manifest: { ...MANIFEST, groups } });
+    const asked = () => requested.filter((n) => n.includes(".taxonomy.")).map((n) => n.split(".")[0]).sort();
+    const p = loader.speciesEntryFromFiles("/api/redlist/species?taxon=insects");
+    await flush();
+    await release("beetles.assessed.json.br");
+    expect(asked()).toEqual([]);
+    await release("butterflies_and_moths.assessed.json.br");
+    await p;
+    await flush();
+    expect(asked()).toEqual(["beetles", "butterflies_and_moths"]);
+  });
+});
