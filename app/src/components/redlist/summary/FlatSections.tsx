@@ -69,13 +69,13 @@ function GroupRow({ row, catchAll, layout, nav }: { row: ResolvedFlatRow; catchA
       <ColDescribedCell layout={layout} value={row.colDescribed} />
       {isVisible("assessed") && (
         <td className={flexTdClasses}>
-          <AssessedBar percent={row.percentAssessed} count={row.totalAssessed} neutral={sscMode} />
+          <AssessedBar percent={row.percentAssessed} count={row.totalAssessed} />
         </td>
       )}
       {isVisible("outdated") && (
         <td className={flexTdClasses}>
           {row.totalAssessed > 0
-            ? <OutdatedBar percent={row.percentOutdated} count={row.outdated} neutral={sscMode} />
+            ? <OutdatedBar percent={row.percentOutdated} count={row.outdated} />
             : <Dash />}
         </td>
       )}
@@ -164,12 +164,12 @@ function Section({ section, flat, layout, nav }: { section: FlatSection; flat: F
         <ColDescribedCell layout={layout} value={sub.colDescribed} bold />
         {isVisible("assessed") && (
           <td className={flexTdClasses}>
-            <AssessedBar percent={sub.percentAssessed} count={sub.assessed} fontWeight={subWeight} neutral={sscMode} />
+            <AssessedBar percent={sub.percentAssessed} count={sub.assessed} fontWeight={subWeight} />
           </td>
         )}
         {isVisible("outdated") && (
           <td className={flexTdClasses}>
-            {sub.assessed > 0 ? <OutdatedBar percent={sub.percentOutdated} count={sub.outdated} fontWeight={subWeight} neutral={sscMode} /> : <Dash />}
+            {sub.assessed > 0 ? <OutdatedBar percent={sub.percentOutdated} count={sub.outdated} fontWeight={subWeight} /> : <Dash />}
           </td>
         )}
         {isVisible("gbifUnassessed") && (
