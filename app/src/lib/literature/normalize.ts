@@ -41,7 +41,8 @@ export function normalizeTitle(raw: string | null | undefined): string {
     // HTML/JATS markup leaks into Crossref- and CORE-sourced titles.
     .replace(/<[^>]*>/g, " ")
     .replace(/&[a-z]+;/g, " ")
-    .replace(/[^a-z0-9]+/g, " ")
+    // Any script's letters: a title in Chinese or Cyrillic is as much a title.
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
 }
 

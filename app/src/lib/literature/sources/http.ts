@@ -71,31 +71,52 @@ export class SourceHttpError extends Error {
   constructor(
     readonly status: SourceStatus,
     message: string,
+    /** The HTTP status, where there was one. */
+    readonly code?: number,
   ) {
     super(message);
     this.name = "SourceHttpError";
   }
 }
 
+/** The longest a retry waits: a reader is watching a spinner. */
+const MAX_RETRY_WAIT_MS = 2_000;
+
 /**
  * GET some JSON, mapping transport-level outcomes onto `SourceStatus`.
  * Throws `SourceHttpError` so each adapter's `catch` can report a status
  * without re-deriving it.
+ *
+ * `retryBusy`: asked to back off, wait as long as the source says (a second if
+ * it doesn't) and ask once more. For OpenAlex, whose limit is per second, so a
+ * few readers at once can pass it. Off by default: the others are optional
+ * sources, reported as busy instead.
  */
 export async function fetchJson<T>(
   url: string,
-  init: { signal: AbortSignal; headers?: Record<string, string> },
+  init: { signal: AbortSignal; headers?: Record<string, string>; retryBusy?: boolean },
 ): Promise<T> {
-  const response = await fetch(url, {
+  const ask = () => fetch(url, {
     signal: init.signal,
     headers: { "User-Agent": USER_AGENT, Accept: "application/json", ...init.headers },
   });
 
+  let response = await ask();
+  if (init.retryBusy && response.status === 429) {
+    const after = Number(response.headers?.get("Retry-After")) * 1000 || 1_000;
+    // A longer wait than a reader has isn't worth asking again for.
+    if (after <= MAX_RETRY_WAIT_MS) {
+      await new Promise((resolve) => setTimeout(resolve, after));
+      init.signal.throwIfAborted();
+      response = await ask();
+    }
+  }
+
   if (response.status === 429 || response.status === 503) {
-    throw new SourceHttpError("rate_limited", `HTTP ${response.status}`);
+    throw new SourceHttpError("rate_limited", `HTTP ${response.status}`, response.status);
   }
   if (!response.ok) {
-    throw new SourceHttpError("error", `HTTP ${response.status}`);
+    throw new SourceHttpError("error", `HTTP ${response.status}`, response.status);
   }
   return (await response.json()) as T;
 }

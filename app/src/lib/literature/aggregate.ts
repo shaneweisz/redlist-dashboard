@@ -43,8 +43,10 @@ export const DEFAULT_PER_SOURCE_LIMIT = 50;
 
 /** Literature accrues slowly; a long TTL is both cheap and polite. */
 const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
-/** When a source failed or was throttled, retry sooner. */
+/** When a source failed or was throttled, retry sooner: some are slow, and can be down for hours. */
 const DEGRADED_TTL_MS = 10 * 60 * 1000;
+/** Sooner still for OpenAlex, which has most of the list and is only ever busy for a moment. */
+const NO_OPENALEX_TTL_MS = 60 * 1000;
 /** Bound the cache so a long-lived instance can't grow without limit. */
 const MAX_CACHE_ENTRIES = 300;
 
@@ -94,6 +96,11 @@ export function isDegraded(pool: LiteraturePool): boolean {
   return pool.sources.some((s) => s.status === "error" || s.status === "rate_limited");
 }
 
+function ttl(pool: LiteraturePool): number {
+  if (!isDegraded(pool)) return CACHE_TTL_MS;
+  return pool.sources.some((s) => s.id === "openalex" && s.status !== "ok") ? NO_OPENALEX_TTL_MS : DEGRADED_TTL_MS;
+}
+
 export async function getLiteraturePool(
   scientificName: string,
   assessmentId: string | null = null,
@@ -112,7 +119,7 @@ export async function getLiteraturePool(
     .then((pool) => {
       poolCache.set(key, {
         pool,
-        expiresAt: Date.now() + (isDegraded(pool) ? DEGRADED_TTL_MS : CACHE_TTL_MS),
+        expiresAt: Date.now() + ttl(pool),
       });
       evictOldest();
       return pool;

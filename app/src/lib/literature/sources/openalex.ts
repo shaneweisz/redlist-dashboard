@@ -1,7 +1,13 @@
 /**
- * OpenAlex — the broadest of the sources, and the only one that was wired up
- * before this timeline existed. Fully open (CC0), no key, and it honours exact
- * phrase search, so the Latin gender variants can be OR'd into one query.
+ * OpenAlex — the broadest of the sources. Fully open (CC0), no key, and it
+ * honours exact phrase search, so the Latin gender variants can be OR'd into
+ * one query.
+ *
+ * Two questions are asked of it, for the Literature tab's two lists:
+ *   searchPapers     papers naming the species in their title or abstract, of
+ *                    the types the monthly count counts (lib/literature/papers.ts)
+ *   openAlexSource   everything else that mentions it: full text only, or a
+ *                    record of another type
  */
 
 import {
@@ -14,9 +20,10 @@ import {
   toSortStamp,
 } from "../normalize";
 import type { LiteratureWork, SourceAdapter, SourceQuery, SourceResult } from "../types";
+import { OPENALEX_LITERATURE_TYPES } from "@/lib/literature";
 import { CONTACT_EMAIL, failed, fetchJson } from "./http";
 
-interface OpenAlexWork {
+export interface OpenAlexWork {
   id: string;
   doi: string | null;
   title: string | null;
@@ -42,6 +49,7 @@ interface OpenAlexResponse {
  */
 export function reconstructAbstract(
   invertedIndex: Record<string, number[]> | null | undefined,
+  maxChars?: number,
 ): string | null {
   if (!invertedIndex) return null;
   const words: [number, string][] = [];
@@ -50,7 +58,48 @@ export function reconstructAbstract(
   }
   if (words.length === 0) return null;
   words.sort((a, b) => a[0] - b[0]);
-  return cleanAbstract(words.map(([, word]) => word).join(" "));
+  return cleanAbstract(words.map(([, word]) => word).join(" "), maxChars);
+}
+
+/** The fields toWork reads: a full record is many times the size. */
+export const OPENALEX_WORK_FIELDS =
+  "id,doi,title,publication_year,publication_date,cited_by_count,type,primary_location,best_oa_location,abstract_inverted_index,authorships";
+
+/** `"a"|"b"`: exact phrases, OR'd. The characters OpenAlex's filter syntax uses can't be part of a name. */
+const phrases = (names: string[]) => names.map((n) => `"${n.replace(/["|,]/g, " ").trim()}"`).join("|");
+
+/** The Red List itself: its assessments are records in OpenAlex, of late as articles, and would be news of themselves. */
+const NOT_RED_LIST = "primary_location.source.id:!S4363604055";
+
+async function search(filters: string[], limit: number, signal: AbortSignal): Promise<{ records: OpenAlexWork[]; works: LiteratureWork[]; total: number }> {
+  const data = await fetchJson<OpenAlexResponse>(
+    `https://api.openalex.org/works?filter=${encodeURIComponent([...filters, NOT_RED_LIST].join(","))}` +
+      `&sort=publication_date:desc&per_page=${Math.max(1, limit)}&select=${OPENALEX_WORK_FIELDS}&mailto=${CONTACT_EMAIL}`,
+    { signal, retryBusy: true },
+  );
+  const records = data.results ?? [];
+  const works = records.map(toWork).filter((w): w is LiteratureWork => w !== null);
+  return { records, works, total: data.meta?.count ?? works.length };
+}
+
+/**
+ * The newest papers naming the species in their title or abstract, as the
+ * monthly count defines a paper.
+ *
+ * OpenAlex ignores case and punctuation, so a name that is one word repeated
+ * (Tor tor, Bison bison) also finds "tari tor-tor" and "European bison. Bison
+ * were…": these must have it as written, as the count does. What is left out
+ * for that isn't a paper missing from the list, so it is never cut off.
+ */
+export async function searchPapers(names: string[], limit: number, signal: AbortSignal): Promise<{ works: LiteratureWork[]; cutOff: boolean }> {
+  const { records, works, total } = await search(
+    [`title_and_abstract.search:${phrases(names)}`, `type:${OPENALEX_LITERATURE_TYPES.join("|")}`, "is_retracted:false"],
+    limit, signal,
+  );
+  const [genus, epithet] = names[0].split(" ");
+  if (genus.toLowerCase() !== epithet) return { works, cutOff: total > records.length };
+  const written = records.filter((r) => `${cleanAbstract(r.title, Infinity)} ${reconstructAbstract(r.abstract_inverted_index, Infinity)}`.includes(names[0]));
+  return { works: written.map(toWork).filter((w): w is LiteratureWork => w !== null), cutOff: false };
 }
 
 export const openAlexSource: SourceAdapter = {
@@ -59,23 +108,19 @@ export const openAlexSource: SourceAdapter = {
   homepage: "https://openalex.org",
 
   async fetch({ nameVariants, limit, signal }: SourceQuery): Promise<SourceResult> {
-    // Quoted terms give exact phrase matching; `type:!dataset` drops the GBIF
-    // occurrence downloads that would otherwise dominate a species search.
-    const searchTerms = nameVariants.map((v) => `"${v}"`).join("|");
-    const filter = encodeURIComponent(
-      `default.search:${searchTerms},type:!dataset`,
-    );
-    const url =
-      `https://api.openalex.org/works?filter=${filter}` +
-      `&sort=publication_date:desc&per_page=${Math.max(1, limit)}&mailto=${CONTACT_EMAIL}`;
-
+    const names = phrases(nameVariants);
     try {
-      const data = await fetchJson<OpenAlexResponse>(url, { signal });
-      const works = (data.results ?? []).map(toWork).filter((w): w is LiteratureWork => w !== null);
+      // Without the negation the newest papers naming the species, listed
+      // above already, would fill the window. `type:!dataset` drops the GBIF
+      // occurrence downloads that would otherwise dominate a species search.
+      const [fullText, otherTypes] = await Promise.all([
+        search([`default.search:${names}`, `title_and_abstract.search:!${names}`, "type:!dataset"], limit, signal),
+        search([`title_and_abstract.search:${names}`, `type:!${["dataset", ...OPENALEX_LITERATURE_TYPES].join("|")}`], limit, signal),
+      ]);
       return {
         status: "ok",
-        works,
-        upstreamTotal: data.meta?.count ?? null,
+        works: [...fullText.works, ...otherTypes.works],
+        upstreamTotal: fullText.total + otherTypes.total,
         note: null,
       };
     } catch (error) {
@@ -84,7 +129,7 @@ export const openAlexSource: SourceAdapter = {
   },
 };
 
-function toWork(raw: OpenAlexWork): LiteratureWork | null {
+export function toWork(raw: OpenAlexWork): LiteratureWork | null {
   const title = cleanText(raw.title ?? raw.display_name);
   if (!title) return null;
 

@@ -6,7 +6,10 @@
  * duplicates" is the whole job here. Two records are the same work when either
  *   - they share a normalised DOI, or
  *   - they share a normalised title and their years are within one of each
- *     other (sources disagree on print vs online year all the time).
+ *     other (sources disagree on print vs online year all the time). Between
+ *     two records of one source the title must be MIN_TITLE_WORDS long: a short
+ *     one ("Juncus dudleyi", "Book reviews") is shared by different works.
+ *     (One assessment's reference list doesn't repeat itself that way.)
  *
  * Merging is field-by-field rather than "pick a winner", because each source is
  * good at something different: OpenAlex has citation counts and clean metadata,
@@ -35,6 +38,32 @@ const FIELD_PRIORITY: SourceId[] = [
   // provenance tag, which survives regardless of this ordering.
   "redlist",
 ];
+
+/** The fewest words a title needs to say, on its own, that two records are one paper: the sync's rule (sources/literature.ts). */
+const MIN_TITLE_WORDS = 5;
+const isShortTitle = (title: string) => title.trim().split(/\s+/).length < MIN_TITLE_WORDS;
+
+/**
+ * Each paper once, by the rule the monthly count uses, so a list of the counted
+ * works is as long as the count: the same title if it is long enough, whatever
+ * the year or DOI (a preprint, a repository copy); else the same DOI; else the
+ * same record. Dated by its earliest record. For OpenAlex's works only: dedupeWorks compares across sources.
+ */
+export function foldPapers(works: LiteratureWork[]): LiteratureWork[] {
+  const papers = new Map<string, LiteratureWork>();
+  for (const work of works) {
+    const title = isShortTitle(work.title) ? "" : work.title.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+    const paper = title ? `title:${title}` : work.doi ? `doi:${work.doi}` : work.key;
+    const seen = papers.get(paper);
+    if (!seen) { papers.set(paper, work); continue; }
+    const first = work.sortStamp !== null && (seen.sortStamp === null || work.sortStamp < seen.sortStamp) ? work : seen;
+    papers.set(paper, { ...mergeWorks(seen, work), ...dateOf(first) });
+  }
+  return [...papers.values()];
+}
+
+/** A work's date, in the four fields that carry it. */
+export const dateOf = ({ date, datePrecision, year, sortStamp }: LiteratureWork) => ({ date, datePrecision, year, sortStamp });
 
 function priorityOf(work: LiteratureWork): number {
   const best = work.sources.reduce((acc, s) => {
@@ -167,6 +196,7 @@ export function dedupeWorks(pools: LiteratureWork[][]): LiteratureWork[] {
       if (matchIndex === undefined && titleKey) {
         for (const candidate of byTitle.get(titleKey) ?? []) {
           const existing = merged[candidate];
+          if (isShortTitle(work.title) && !isPreprintPair(existing, work) && existing.sources.some((s) => s.id !== "redlist" && work.sources.some((t) => t.id === s.id))) continue;
           // A DOI mismatch is usually real evidence of two different works (an
           // article and its erratum can share a title) — except for a preprint
           // and its published version, which are one work with two DOIs.
@@ -203,6 +233,14 @@ export function dedupeWorks(pools: LiteratureWork[][]): LiteratureWork[] {
   }
 
   return sortNewestFirst(merged);
+}
+
+/** The works of `pool` that aren't in `listed`, by the same test of sameness. */
+export function withoutListed(pool: LiteratureWork[], listed: LiteratureWork[]): LiteratureWork[] {
+  if (listed.length === 0) return pool;
+  // A merged work keeps the key of the record seen first, so what matched a listed work carries its key.
+  const keys = new Set(listed.map((w) => w.key));
+  return dedupeWorks([listed, pool]).filter((w) => !keys.has(w.key));
 }
 
 /** Two records describe the same work only if their years are within one. */
