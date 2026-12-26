@@ -31,11 +31,11 @@ beforeAll(async () => {
     ].join(",\n")}
   ) t(name_lo, matched_name, name_kind, rank_name, id, scientific_name, common_name, assessed, col_id, taxon_group, category, class_name, order_name, family, gbif_georeferenced_records_count)) TO '${uri("name-index.parquet")}'`);
   await conn.run(`COPY (SELECT * FROM (VALUES
-    ('Felis concolorix', 2::BIGINT, NULL), ('Vetus xena', NULL, 'C1'), ('Vetus xena var. minor', NULL, 'C1'), ('Bursa bursa-pastoris', NULL, 'C1'),
+    ('Felis concolorix', 2::BIGINT, NULL), ('Vetus xena', NULL, 'C1'), ('Vetus xena var. minor', NULL, 'C1'), ('Bursa bursa-pastoris', NULL, 'C1'), ('Hepatitis Z virus', NULL, 'C1'), ('Nova × mixta', NULL, 'C1'),
     -- Only varieties: the nominate one's species comes first.
     ('Solus tantum var. minor', 2, NULL), ('Solus tantum var. tantum', NULL, 'C1'),
-    -- One old name of three: the one that kept the epithet, then the assessed one.
-    ('Prior communis', NULL, 'C1'), ('Prior communis', 2, NULL), ('Prior communis', 3, NULL)
+    -- One old name of several: the one that kept the epithet, then an assessed one.
+    ('Prior communis', NULL, 'C1'), ('Prior communis', 2, NULL), ('Prior commune', 3, NULL), ('Prior commune', 2, NULL)
   ) t(synonym_name, sis_id, accepted_col_id)) TO '${uri("synonym-index.parquet")}'`);
   fs.mkdirSync(uri("species"));
   await conn.run(`COPY (SELECT * FROM (VALUES
@@ -62,11 +62,16 @@ describe("other_names", () => {
     const got = await rows("SELECT n, coalesce(row_key, 'sis-' || id) AS key, matched_synonym FROM other_names ORDER BY n, o");
     expect(got.map((r) => [r.n, r.key, r.matched_synonym])).toEqual([
       ["bursa bursa pastoris", "col-C1", "Bursa bursa-pastoris"],
+      ["commune", "sis-3", "Prior commune"],
+      ["commune", "sis-2", "Prior commune"],
       ["concolorix", "sis-2", "Felis concolorix"],
       ["felis concolorix", "sis-2", "Felis concolorix"],
+      ["hepatitis z virus", "col-C1", "Hepatitis Z virus"],
+      ["nova mixta", "col-C1", "Nova × mixta"],
       // Not by "rara": "rarae", an epithet the index has, starts with it.
       ["novus rara", "mdd-9", null],
-      ["prior communis", "sis-3", "Prior communis"],
+      ["prior commune", "sis-3", "Prior commune"], // Sola communis kept it, in another gender
+      ["prior commune", "sis-2", "Prior commune"],
       ["prior communis", "sis-2", "Prior communis"],
       ["prior communis", "col-C1", "Prior communis"],
       ["solus tantum", "col-C1", "Solus tantum"],

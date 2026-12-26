@@ -34,8 +34,8 @@ export const SEARCH_SHARDS_DIR = "search-shards-2";
 // Regular expressions both JavaScript and DuckDB read (scripts/build/search-names.ts).
 /** Apostrophes, the ʻokina, quotes and brackets: left out, so "grevys zebra" and "iliahi" find Grevy's and 'Iliahi. */
 export const DROPPED = "['\u2018\u2019\u02bb\u02bc`\u00b4\"\u201c\u201d()\\[\\]]";
-/** What separates words: hyphens and dashes too. */
-export const SPACES = "[ \t\n\r\u00a0\u2010-\u2015-]+";
+/** What separates words: hyphens and dashes too, and a hybrid's ×, so "mentha piperita" finds Mentha × piperita. */
+export const SPACES = "[ \t\n\r\u00a0\u2010-\u2015\u00d7-]+";
 const DROPPED_RE = new RegExp(DROPPED, "g");
 const SPACES_RE = new RegExp(SPACES, "g");
 

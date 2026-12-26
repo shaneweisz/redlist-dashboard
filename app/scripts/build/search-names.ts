@@ -53,6 +53,9 @@ export async function createSearchNames(conn: DuckDBConnection, uri = parquetUri
     ORDER BY n`);
 }
 
+/** The epithet without its gender: "mitis" and "mite" are one. */
+const epithetSql = (sql: string) => `regexp_replace(split_part(${foldSql(sql)}, ' ', 2), '(us|um|a|is|e|er|ra|rum)$', '')`;
+
 /**
  * other_names: scientific names that lead to a species but are in no list's name index,
  * searched only when search_names has nothing: old names, and the species awaiting
@@ -64,6 +67,8 @@ export async function createSearchNames(conn: DuckDBConnection, uri = parquetUri
  *   otherwise left out. The rest are found by their epithet too, where no current name
  *   starts with that (it would never be read).
  *
+ * A virus's name can have any number of words, and is always whole.
+ *
  * o orders the species one name leads to: its own; the one whose nominate variety it is
  * ("var. cuspidatum"); one that kept the epithet; an assessed one; the most recorded.
  */
@@ -73,9 +78,10 @@ export async function createOtherNames(conn: DuckDBConnection, uri = parquetUri)
     WITH current AS (SELECT * FROM search_names WHERE name_kind = 0),
     old AS (
       -- words: of the name as written ("bursa-pastoris" is one), less a subgenus and a hybrid's ×.
-      SELECT *, ${foldSql("synonym_name")} AS n, synonym_name AS matched_synonym, string_split(trim(regexp_replace(
+      SELECT *, len(words) > 2 AND NOT regexp_matches(matched_synonym, '(?i)(virus|viroid|satellite|phage)( |$)') AS below_species
+      FROM (SELECT *, ${foldSql("synonym_name")} AS n, synonym_name AS matched_synonym, string_split(trim(regexp_replace(
                regexp_replace(synonym_name, '\\([^)]*\\)|×', ' ', 'g'), '\\s+', ' ', 'g')), ' ') AS words
-      FROM read_parquet('${uri("synonym-index.parquet")}')
+      FROM read_parquet('${uri("synonym-index.parquet")}'))
     ),
     awaiting AS (
       SELECT ${foldSql("scientific_name")} AS n, row_key, col_id, scientific_name, taxon_group, class_name, order_name, family
@@ -83,17 +89,17 @@ export async function createOtherNames(conn: DuckDBConnection, uri = parquetUri)
       WHERE described AND awaiting
     ),
     binomials AS (
-      SELECT ${foldSql("array_to_string(words, ' ')")} AS n FROM old WHERE len(words) = 2
+      SELECT ${foldSql("array_to_string(words, ' ')")} AS n FROM old WHERE NOT below_species
       UNION SELECT n FROM current UNION SELECT n FROM awaiting
     ),
     bare AS (
       SELECT * REPLACE (${foldSql("matched_synonym")} AS n), words[-1] = words[2] AS nominate
-      FROM (SELECT * REPLACE (array_to_string(words[:2], ' ') AS matched_synonym) FROM old WHERE len(words) > 2)
+      FROM (SELECT * REPLACE (array_to_string(words[:2], ' ') AS matched_synonym) FROM old WHERE below_species)
       WHERE ${foldSql("matched_synonym")} NOT IN (FROM binomials)
     ),
     leads AS (
       SELECT n, matched_synonym, sis_id, accepted_col_id, false AS nominate, sis_id IS NOT NULL AS by_epithet
-      FROM old WHERE sis_id IS NOT NULL OR len(words) <= 2
+      FROM old WHERE sis_id IS NOT NULL OR NOT below_species
       UNION ALL BY NAME
       SELECT n, matched_synonym, sis_id, accepted_col_id, nominate, false AS by_epithet FROM bare
     ),
@@ -128,7 +134,7 @@ export async function createOtherNames(conn: DuckDBConnection, uri = parquetUri)
     )
     SELECT * EXCLUDE (nominate, by_epithet, records), row_number() OVER (PARTITION BY n ORDER BY
         matched_synonym IS NOT NULL, nominate DESC,
-        split_part(lower(scientific_name), ' ', 2) = split_part(lower(matched_synonym), ' ', 2) DESC,
+        ${epithetSql("scientific_name")} = ${epithetSql("matched_synonym")} DESC,
         assessed DESC, coalesce(records, 0) DESC, id, row_key) AS o
     FROM names ORDER BY n, o`);
 }

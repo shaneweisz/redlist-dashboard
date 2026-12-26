@@ -99,6 +99,7 @@ describe("foldName", () => {
     expect(foldName("Adder’s-tongue")).toBe("adders tongue");
     expect(foldName("ground- ")).toBe("ground");
     expect(foldName(" - ")).toBe("");
+    expect(foldName("Mentha × piperita")).toBe("mentha piperita");
   });
 });
 
