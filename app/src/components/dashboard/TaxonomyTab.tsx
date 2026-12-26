@@ -30,6 +30,11 @@ import type { SourceSpecies, SourceSynonym } from "@/lib/data/species-duckdb";
  *   another assessed species, and the related CoL names that aren't counted.
  *   All start closed, and close again on stepping to another species.
  *
+ * It appears in one go, once every source has answered (a skeleton until
+ * then): filled in as each arrived, a late label or a longer line moved the
+ * rows under the reader. It is mounted, hidden, as soon as a species opens
+ * (SpeciesDetail), so it is usually ready by the time the tab is.
+ *
  * Hovering a name lights up the same name everywhere in the tab.
  *
  * The Red List names, the notes and a plain match's CoL record come from the
@@ -42,6 +47,11 @@ export function TaxonomyTab({ s, syn }: { s: Species; syn: SynInfo | undefined }
   const [hover, setHover] = React.useState<string | null>(null);
   const { tax, loading, records, counted, list, listId, sources } = useTabData(s, syn);
   const [open, toggle] = useOpenSections(s.species_key);
+  // Once shown it stays shown for this species, even if its row is replaced by a fuller one (its list loading) and asks again.
+  const ready = !loading && sources.state !== "loading";
+  const [shownKey, setShownKey] = React.useState<string | null>(null);
+  if (ready && shownKey !== s.species_key) setShownKey(s.species_key);
+  if (!ready && shownKey !== s.species_key) return <TabSkeleton rows={list ? 3 : 2} />;
   const h: Hover = { key: hover, set: setHover };
   const labels = loading ? [] : [...redListLabels(s), ...(list ? listLabels(s) : []), ...lumpedLabels(s, sources, list, listId), ...colLabels(s), ...familyLabels(s, sources, list, listId)]
     .sort((a, b) => Number(!!b.flag) - Number(!!a.flag));
@@ -58,6 +68,24 @@ export function TaxonomyTab({ s, syn }: { s: Species; syn: SynInfo | undefined }
         {list && <ListSection list={list} s={s} tax={tax} syn={syn} sources={sources} listId={listId} h={h} loading={loading} {...section("list")} />}
         <ColSection s={s} records={counted} related={records.filter((r) => r.role === "not")} elsewhere={tax?.counted_elsewhere ?? []}
           sources={sources} h={h} loading={loading} {...section("col")} />
+      </div>
+    </div>
+  );
+}
+
+/** The tab while its sources are asked: a bar per source and its name, in the closed sections' places. */
+function TabSkeleton({ rows }: { rows: number }) {
+  return (
+    <div role="status" aria-label="Loading the taxonomy" className="p-4 text-sm max-w-3xl">
+      <div className="border-t border-zinc-100 dark:border-zinc-800">
+        {Array.from({ length: rows }, (_, i) => (
+          <div key={i} className="border-b border-zinc-100 dark:border-zinc-800">
+            <div className={`${SECTION_GRID} py-2 px-1 animate-pulse motion-reduce:animate-none`}>
+              <div className="h-5 flex items-center"><span className="ml-3.5 h-3 w-20 rounded bg-zinc-100 dark:bg-zinc-800" /></div>
+              <div className="h-5 flex items-center"><span className="h-3 w-48 max-w-full rounded bg-zinc-100 dark:bg-zinc-800" /></div>
+            </div>
+          </div>
+        ))}
       </div>
     </div>
   );
@@ -91,7 +119,8 @@ function useTabData(s: Species, syn: SynInfo | undefined) {
   const records = loading ? [] : colRecords(s, tax, syn);
   const counted = records.filter((r) => r.role !== "not");
   const listId = list ? (ne ? s.list_id : tax?.list_id) ?? null : null;
-  const sources = useSourceSpecies(loading ? null : counted, listId);
+  // Asked without waiting on `syn`: it gives a record its authorship, not its id.
+  const sources = useSourceSpecies(tax === null ? null : colRecords(s, tax, undefined).filter((r) => r.role !== "not"), listId);
   return { tax, loading, records, counted, list, listId, sources };
 }
 
@@ -505,6 +534,8 @@ function familyLabels(s: Species, sources: Sources, list: MatchedList | null, li
 
 type SourcesData = { col: Record<string, SourceSpecies>; list: Record<string, SourceSpecies> };
 type Sources = { state: "none" } | { state: "loading" } | { state: "failed" } | { state: "done"; data: SourcesData };
+/** The tab waits on this lookup: one that hangs counts as failed, so the names still show. */
+const LOOKUP_TIMEOUT_MS = 15_000;
 const sourcesCache = new Map<string, Promise<SourcesData>>();
 
 /**
@@ -522,7 +553,7 @@ function useSourceSpecies(counted: NoteRecord[] | null, listId: string | null): 
     let live = true;
     let p = sourcesCache.get(qs);
     if (!p) {
-      p = fetch(`/api/redlist/synonyms?${qs}`).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json() as Promise<SourcesData>; });
+      p = fetch(`/api/redlist/synonyms?${qs}`, { signal: AbortSignal.timeout(LOOKUP_TIMEOUT_MS) }).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json() as Promise<SourcesData>; });
       p.catch(() => sourcesCache.delete(qs));
       sourcesCache.set(qs, p);
     }
