@@ -132,6 +132,17 @@ describe("speciesEntryFromFiles", () => {
     expect(most).toBe(3);
   });
 
+  it("reads a group asked for again before the others waiting", async () => {
+    const groups = Object.fromEntries(["a", "b", "c", "d", "e"].map((g) => [g, MANIFEST.groups.mammals]));
+    stubFetch({ manifest: { ...MANIFEST, groups } });
+    void loader.speciesEntryFromFiles("/api/redlist/species?taxon=all&category=NE");
+    await flush();
+    void loader.loadGroup("e", "ne");
+    await release("a.ne.json.br");
+    await flush();
+    expect(requested).toEqual(["a", "b", "c", "e"].map((g) => `${g}.ne.json.br`));
+  });
+
   it("returns null (route fallback) when this deployment has no files", async () => {
     stubFetch({ manifest: null });
     expect(await loader.speciesEntryFromFiles("/api/redlist/species?taxon=mammals")).toBeNull();

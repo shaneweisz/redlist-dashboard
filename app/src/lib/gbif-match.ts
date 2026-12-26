@@ -208,6 +208,7 @@ const familyOf = (k: string): MatchFamily => (isListKey(k) ? "list" : "col");
  * for that card's own counts.
  */
 export function matchesMatchFilter(s: SpeciesMatch, selected: ReadonlySet<string>, skip?: MatchFamily): boolean {
+  if (selected.size === 0) return true; // most calls: spares working out every species' keys
   if (skip !== "col" && selected.has("flagged") && !isFlagged(s)) return false;
   const keys = new Set<string>(keysOf(s));
   const asked = { col: false, list: false };

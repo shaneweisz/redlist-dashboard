@@ -26,7 +26,7 @@ import { dynamicNodeFilter, isDynamicNodeId } from "@/lib/dynamic-taxon";
 import { canonicalizeTaxonId } from "@/lib/data/taxonomy-constants";
 import type { RedListSpecies } from "@/hooks/useRedListSpeciesQuery";
 import type { SpeciesCacheEntry } from "@/contexts/species-cache-logic";
-import { awaitingRows } from "./compact";
+import { packedRows } from "./packed";
 import {
   decodeColumns,
   speciesListFileName,
@@ -115,17 +115,23 @@ export function groupsForTaxon(taxon: string, manifest: SpeciesListManifest): st
  *  rows, so reading all 30 together would need far more memory than keeping them does. */
 const AWAITING_AT_ONCE = 3;
 let awaitingReads = 0;
-const awaitingQueue: (() => void)[] = [];
+let awaitingQueue: { group: string; go: () => void }[] = [];
 
-async function inAwaitingTurn<T>(read: () => Promise<T>): Promise<T> {
+async function inAwaitingTurn<T>(group: string, read: () => Promise<T>): Promise<T> {
   if (awaitingReads < AWAITING_AT_ONCE) awaitingReads++;
-  else await new Promise<void>((r) => awaitingQueue.push(r)); // handed the turn of the one that finishes
+  else await new Promise<void>((go) => awaitingQueue.push({ group, go })); // handed the turn of the one that finishes
   try {
     return await read();
   } finally {
     const next = awaitingQueue.shift();
-    if (next) next(); else awaitingReads--;
+    if (next) next.go(); else awaitingReads--;
   }
+}
+
+/** A group asked for again while it waits goes first: opened from All Species, it isn't kept behind the rest. */
+function awaitingNext(group: string) {
+  const waiting = awaitingQueue.filter((q) => q.group === group);
+  if (waiting.length) awaitingQueue = [...waiting, ...awaitingQueue.filter((q) => q.group !== group)];
 }
 
 const groupLoads = new Map<string, Promise<RedListSpecies[]>>();
@@ -138,12 +144,12 @@ export function loadGroup(group: string, kind: SpeciesListKind): Promise<RedList
     const read = () => readFile<ColumnarSpeciesList>(`${base()}/${speciesListFileName(group, kind)}`)
       .then(({ status, data }) => {
         if (!data) throw new Error(`species-list ${group}.${kind} returned ${status}`);
-        return kind === "ne" ? awaitingRows<RedListSpecies>(data) : decodeColumns<RedListSpecies>(data);
+        return packedRows<RedListSpecies>(data);
       });
-    load = kind === "ne" ? inAwaitingTurn(read) : read();
+    load = kind === "ne" ? inAwaitingTurn(group, read) : read();
     load.catch(() => groupLoads.delete(key)); // a later request retries
     groupLoads.set(key, load);
-  }
+  } else if (kind === "ne") awaitingNext(group);
   return load;
 }
 
@@ -196,11 +202,11 @@ export async function speciesEntryFromFiles(url: string): Promise<SpeciesCacheEn
   const kind: SpeciesListKind = req.ne ? "ne" : "assessed";
 
   // No size cap: the live route caps Not Evaluated lists at 400k rows (it can't build a
-  // bigger response), but the files load any group in full, held in columns (compact.ts).
+  // bigger response), but the files load any group in full, held in columns (packed.ts).
   const parts = await Promise.all(groups.map((g) => loadGroup(g, kind)));
   // Their Taxonomy-tab fields, when the browser is idle: ready before a tab opens. Only once every
-  // list is in, or for "all" they would take the connection from the lists its rows still wait for.
-  if (!req.ne) whenIdle(() => { for (const g of groups) loadTaxonomy(g).catch(() => {}); });
+  // list is in, and not for "all", where they are 7MB of which a species' tab needs one group's (it asks).
+  if (!req.ne && canonicalizeTaxonId(req.taxon) !== "all") whenIdle(() => { for (const g of groups) loadTaxonomy(g).catch(() => {}); });
   const species = parts.length === 1 ? parts[0] : parts.flat();
   return { species, truncated: false, tooLarge: false, neTotal: null };
 }

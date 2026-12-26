@@ -10,7 +10,7 @@ import { findNode } from "@/lib/taxonomy-utils";
 import { type SortField } from "@/hooks/useFilterParams";
 import { useSpeciesRowDetails } from "@/hooks/useSpeciesRowDetails";
 
-import { compareBy, defaultSortField } from "@/lib/species-sort";
+import { compareBy, defaultSortField, inTieOrder } from "@/lib/species-sort";
 import { lumpPageStarts, pageOfStarts } from "@/lib/dashboard/species-step";
 import { SKIP_NONE, type Species } from "@/lib/dashboard/values";
 import {  } from "@/components/dashboard/parts";
@@ -41,11 +41,12 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
   // GBIF records in the place, for the list's sort by them.
   const placeRecords = input.placeState.answer?.records;
   const defaultField = defaultSortField(isNewAssessments, !!assessmentText.answer, !!placeRecords);
+  const tieOrdered = useMemo(() => inTieOrder(taxaFilteredSpecies), [taxaFilteredSpecies]);
   const { filteredSpecies, sortedSpecies, byLump } = useMemo(() => {
     // Every filter (matchesFilters, skipping nothing), plus one the charts
     // don't apply: the Year Described selection, on NE rows only (the only
     // ones carrying described_year; the triage scatter applies it too).
-    const filtered = taxaFilteredSpecies.filter((s) =>
+    const filtered = tieOrdered.filter((s) =>
       matchesFilters(s, SKIP_NONE)
       && (s.category !== "NE" || matchesDescribedYearFilter(s.described_year)));
 
@@ -54,6 +55,11 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
     // that name.
     const byLump = !sortField && filtered.length > 0 && filtered.every((s) => s.described_lumps?.length);
     const lumpName = (s: Species) => s.described_lump_names?.[0] ?? s.scientific_name;
+    const primaryField: SortField = sortField ?? defaultField;
+    // The awaiting list's default: the order the rows are already in.
+    if (!byLump && primaryField === "totalGbif" && sortDirection === "desc" && !sortField2) {
+      return { filteredSpecies: filtered, sortedSpecies: filtered, byLump };
+    }
     const sorted = [...filtered].sort((a, b) => {
       if (byLump) {
         const lump = lumpName(a).localeCompare(lumpName(b)) || a.described_lumps![0].localeCompare(b.described_lumps![0]);
@@ -61,12 +67,11 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
         return a.scientific_name.localeCompare(b.scientific_name);
       }
       // Primary, then the user's chosen secondary (shift/cmd-click a second
-      // header), then total GBIF desc, then row key. compareBy is shared by the
+      // header), then the order they are in (inTieOrder). compareBy is shared by the
       // first two so "sort by X then Y" means the same thing at either level.
       // With no explicit sort, new-assessments defaults to total GBIF desc,
       // a text search to its best matches first, and everything else to
       // assessment date desc.
-      const primaryField: SortField = sortField ?? defaultField;
       const primaryCmp = compareBy(primaryField, a, b, textRank, placeRecords);
       const primary = sortDirection === "asc" ? primaryCmp : -primaryCmp;
       if (primary !== 0) return primary;
@@ -74,20 +79,13 @@ export function useSpeciesList(input: DashboardFiltersState & DashboardSpeciesSt
       if (sortField2 && sortField2 !== primaryField) {
         const secondaryCmp = compareBy(sortField2, a, b, textRank, placeRecords);
         const secondary = sortDirection2 === "asc" ? secondaryCmp : -secondaryCmp;
-        if (secondary !== 0) return secondary;
+        return secondary;
       }
-
-      // Implicit tiebreaker: total GBIF desc, then stable row-key order. Kept
-      // below the explicit secondary so the old behaviour still applies once
-      // the user's own columns have run out of discriminating power.
-      const gbifCmp = (b.gbif_records ?? -1) - (a.gbif_records ?? -1);
-      if (gbifCmp !== 0) return gbifCmp;
-
-      return a.species_key.localeCompare(b.species_key);
+      return 0;
     });
 
     return { filteredSpecies: filtered, sortedSpecies: sorted, byLump };
-  }, [taxaFilteredSpecies, matchesFilters, matchesDescribedYearFilter, sortField, sortDirection, sortField2, sortDirection2, defaultField, textRank, placeRecords]);
+  }, [tieOrdered, matchesFilters, matchesDescribedYearFilter, sortField, sortDirection, sortField2, sortDirection2, defaultField, textRank, placeRecords]);
 
   // Giant aggregates (insects, invertebrates…) are capped at 400k server-side; surface
   // a banner so the list reads as "showing N of M — drill into a sub-group for the rest".

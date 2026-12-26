@@ -148,9 +148,11 @@ export function useChartData(input: DashboardFiltersState & DashboardSpeciesStat
   // the card shows does not flicker as the filters narrow it.
   const awaitingRealmTally = useMemo(() => {
     if (!isNewAssessments) return null;
-    const ne = taxaFilteredSpecies.filter((s) => s.category === "NE");
-    const realms = awaitingRealms([...new Set(ne.map((s) => s.taxon_group).filter((g): g is string => !!g))]);
+    const groups = new Set<string>();
+    for (const s of taxaFilteredSpecies) if (s.category === "NE" && s.taxon_group) groups.add(s.taxon_group);
+    const realms = awaitingRealms([...groups]);
     if (realms.length < 2) return null;
+    const ne = taxaFilteredSpecies.filter((s) => s.category === "NE");
     // No realm at all, as the NO_REALM selection reads it, so the chip lists what it counts.
     const placed = (s: Species) => !!s.systems?.length;
     const keep = (s: Species) => matchesFilters(s, SKIP_SYSTEMS) && matchesDescribedYearFilter(s.described_year);

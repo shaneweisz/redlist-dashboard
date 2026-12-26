@@ -1,9 +1,9 @@
 /**
- * The awaiting list's rows, held in columns.
+ * A species list's rows, held in columns.
  *
- * All Species awaiting is 1.9M rows of 25 fields. As an object each (and a
- * second for the GBIF record mode) they took 2.6GB of heap, which a phone's
- * browser ends the tab for. Here a group's file stays in columns packed by what
+ * All Species awaiting is 1.9M rows of 25 fields, and assessed 180k of 55. As
+ * an object each (and a second for the GBIF record mode) the first took 2.6GB
+ * of heap, which a phone's browser ends the tab for. Here a group's file stays in columns packed by what
  * they hold, and a row is a small object that reads its fields from them, so
  * everything written against a row (`s.family`) works on it unchanged.
  *
@@ -112,33 +112,35 @@ function packColumn(col: unknown[], absent: number[] | undefined): Column {
 type Columns = Record<string, Column | undefined>;
 
 /** A row in the default GBIF record mode, "all": its records, and the countries they come from. */
-class AwaitingRow {
+class PackedRow {
   constructor(readonly columns: Columns, readonly index: number) {}
   get gbif_records() { return this.columns.gbif_all_records_count?.at(this.index) ?? null; }
-  get gbif_records_since_assessment() { return null; } // never assessed
+  get gbif_records_since_assessment() { return this.columns.gbif_all_records_since_assessment?.at(this.index) ?? null; }
+  // Only an awaiting species has these: an assessed one's countries are its Red List range.
   get countries() { return this.columns.gbif_all_records_countries?.at(this.index) ?? this.columns.countries?.at(this.index); }
 }
 
 /** The same row counting georeferenced records only. */
-class GeoreferencedAwaitingRow extends AwaitingRow {
+class GeoreferencedRow extends PackedRow {
   override get gbif_records() { return this.columns.gbif_georeferenced_records_count?.at(this.index) ?? null; }
+  override get gbif_records_since_assessment() { return this.columns.gbif_georeferenced_records_since_assessment?.at(this.index) ?? null; }
   override get countries() { return this.columns.countries?.at(this.index); }
 }
 
 /** A getter for each field a file has, but those the classes work out. */
 function addField(key: string) {
-  if (key in AwaitingRow.prototype) return;
-  Object.defineProperty(AwaitingRow.prototype, key, {
-    get(this: AwaitingRow) { return this.columns[key]?.at(this.index); },
+  if (key in PackedRow.prototype) return;
+  Object.defineProperty(PackedRow.prototype, key, {
+    get(this: PackedRow) { return this.columns[key]?.at(this.index); },
     configurable: true,
   });
 }
 
 /**
- * An awaiting list's file as rows. Takes `data` apart as it goes, so each
+ * A list's file as rows. Takes `data` apart as it goes, so each
  * column as parsed is let go once packed: it can't be used again.
  */
-export function awaitingRows<T>(data: ColumnarSpeciesList): T[] {
+export function packedRows<T>(data: ColumnarSpeciesList): T[] {
   if (data.v !== 1) throw new Error(`Unsupported species-list format v${data.v}`);
   const { n, keys, cols, sparse } = data;
   const columns: Columns = {};
@@ -150,13 +152,13 @@ export function awaitingRows<T>(data: ColumnarSpeciesList): T[] {
     cols[j] = [];
   }
   const rows = new Array<unknown>(n);
-  for (let i = 0; i < n; i++) rows[i] = new AwaitingRow(columns, i);
+  for (let i = 0; i < n; i++) rows[i] = new PackedRow(columns, i);
   return rows as T[];
 }
 
 /** The row in `mode`, for one held in columns; null for any other. */
-export function awaitingRowInMode(row: object, mode: GbifRecordMode): object | null {
-  if (!(row instanceof AwaitingRow)) return null;
-  if (mode === "georeferenced") return row instanceof GeoreferencedAwaitingRow ? row : new GeoreferencedAwaitingRow(row.columns, row.index);
-  return row instanceof GeoreferencedAwaitingRow ? new AwaitingRow(row.columns, row.index) : row;
+export function packedRowInMode(row: object, mode: GbifRecordMode): object | null {
+  if (!(row instanceof PackedRow)) return null;
+  if (mode === "georeferenced") return row instanceof GeoreferencedRow ? row : new GeoreferencedRow(row.columns, row.index);
+  return row instanceof GeoreferencedRow ? new PackedRow(row.columns, row.index) : row;
 }

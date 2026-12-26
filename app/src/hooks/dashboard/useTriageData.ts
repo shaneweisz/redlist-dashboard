@@ -349,7 +349,7 @@ export function useTriageData(input: DashboardFiltersState & DashboardSpeciesSta
     () => (triageFacet ? skipSet("priority", "assessmentYears", triageFacet.axis) : SKIP_TRIAGE_ROWS),
     [triageFacet]);
   const triageRowData = useMemo(() => {
-    if (isNewAssessments || !triageFacet) return null;
+    if (isNewAssessments || !triageFacet || !panesTriageVisible) return null;
     const source = taxaFilteredSpecies;
     const counts = new Map<string, number>();
     const eligible: { s: Species; years: number; keys: string[] }[] = [];
@@ -367,7 +367,7 @@ export function useTriageData(input: DashboardFiltersState & DashboardSpeciesSta
       .map(([key, count]) => ({ key, label: triageFacet.label(key), count }))
       .sort((a, b) => rank(a.key) - rank(b.key) || b.count - a.count || a.label.localeCompare(b.label));
     return { rows, eligible };
-  }, [isNewAssessments, triageFacet, taxaFilteredSpecies, matchesFilters, triageRowsSkip]);
+  }, [isNewAssessments, panesTriageVisible, triageFacet, taxaFilteredSpecies, matchesFilters, triageRowsSkip]);
   // Zoom: the axes narrowed to a box (its button, triageZoomIn), for room to
   // tell dense dots apart and draw a finer box; on a categorical axis, to the
   // rows picked too (zoom.rows). A view, not in the URL; it resets when the
@@ -409,7 +409,7 @@ export function useTriageData(input: DashboardFiltersState & DashboardSpeciesSta
 
   // Triage scatter: every assessed species passing every filter but its own box.
   const priorityPoints = useMemo((): PriorityPoint[] => {
-    if (isNewAssessments) return [];
+    if (isNewAssessments || !panesTriageVisible) return []; // made only while the scatter shows
     const out: PriorityPoint[] = [];
     const { mode } = gbifKeyParts(priorityKey);
     const source = taxaFilteredSpecies;
@@ -450,7 +450,7 @@ export function useTriageData(input: DashboardFiltersState & DashboardSpeciesSta
       });
     }
     return out;
-  }, [taxaFilteredSpecies, matchesFilters, isNewAssessments, priorityKey, triageRowData, triagePageRows, triageRowSlots]);
+  }, [taxaFilteredSpecies, matchesFilters, isNewAssessments, panesTriageVisible, priorityKey, triageRowData, triagePageRows, triageRowSlots]);
   const triageLegend = useMemo(() => {
     const plotted = new Set(priorityPoints.map((p) => p.category));
     return TRIAGE_LEGEND.filter((c) => !REGIONAL_ONLY_CATEGORIES.has(c) || plotted.has(c));
@@ -465,8 +465,8 @@ export function useTriageData(input: DashboardFiltersState & DashboardSpeciesSta
   const priorityExtent = useMemo(() => {
     let maxValue = 0;
     const ages: number[] = [];
-    // Unused in the awaiting view (neExtent).
-    if (!isNewAssessments) for (const s of taxaFilteredSpeciesBase) {
+    // The awaiting view's is neExtent.
+    if (!isNewAssessments && panesTriageVisible) for (const s of taxaFilteredSpeciesBase) {
       const years = assessedYearsAgo(s);
       if (years == null) continue;
       ages.push(years);
@@ -477,7 +477,7 @@ export function useTriageData(input: DashboardFiltersState & DashboardSpeciesSta
     const x = triageXExtent(ages);
     // A categorical axis: one unit per row slot. Widened ("+N older"): to the oldest.
     return { maxYears: triageAllYears ? x.full : x.axis, fullMaxYears: x.full, trimmed: x.axis < x.full, maxValue: triageFacet ? triageRowSlots : maxValue };
-  }, [taxaFilteredSpeciesBase, isNewAssessments, priorityKey, triageFacet, triageRowSlots, triageAllYears]);
+  }, [taxaFilteredSpeciesBase, isNewAssessments, panesTriageVisible, priorityKey, triageFacet, triageRowSlots, triageAllYears]);
   // First-assessment triage (Awaiting 1st Assessment): every not-evaluated
   // species with a year described, passing every filter but its own box (the
   // Year Described selection included), years since described across and its
