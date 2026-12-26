@@ -434,7 +434,8 @@ Once the place has answered, in the place or with it as a filter:
 
 - The list has a column "GBIF here" before the GBIF total, which becomes "GBIF
   all". Where the wide list also has New, under the heading "GBIF records", the
-  two are "Here" and "Total".
+  two are "Here" and "Total". The standard list, which has New elsewhere,
+  leaves it out in a place unless sorted by it.
 - It counts the records of R5, so only those with coordinates, whichever of All
   records and Georeferenced the total shows. It is abbreviated as the total is,
   with the exact number on hover.
