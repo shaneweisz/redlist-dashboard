@@ -186,6 +186,9 @@ describe("getSpeciesPapers", () => {
     const titles = async (scientificName: string) => (await getSpeciesPapers({ ...LION, scientificName })).works.map((w) => w.title);
     expect(await titles("Tor tor")).toEqual(["Growth of Tor tor in ponds", "Fishes of the Narmada", "Growth of <i>Tor tor</i>"]);
     expect(await titles("Tor putitora")).toHaveLength(4);
+    clearPapersCache();
+    openAlex({ search, total: 900 });
+    expect((await getSpeciesPapers({ ...LION, scientificName: "Tor tor" })).more).toBe(false);
   });
 
   it("searches titles and abstracts only, for papers of the types counted", async () => {
@@ -195,6 +198,8 @@ describe("getSpeciesPapers", () => {
     expect(calls).toHaveLength(1);
     expect(calls[0]).toContain('title_and_abstract.search:"Panthera leo"');
     expect(calls[0]).toContain("type:article|review");
+    // The Red List's own assessments.
+    expect(calls[0]).toContain("primary_location.source.id:!S4363604055");
   });
 });
 

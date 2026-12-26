@@ -136,9 +136,11 @@ export interface WorkGroup {
   count: string;
   /** Show this many, and a button for the rest. */
   limit?: number;
+  /** What the heading says is said above the table. */
+  unheaded?: boolean;
 }
 
-function GroupRows({ group: { id, works, count, limit = Infinity }, assessmentDate, showSource, inAbstract }: {
+function GroupRows({ group: { id, works, count, limit = Infinity, unheaded = false }, assessmentDate, showSource, inAbstract }: {
   group: WorkGroup; assessmentDate: string | null; showSource: boolean; inAbstract?: ReadonlySet<string>;
 }) {
   const [all, setAll] = useState(false);
@@ -154,7 +156,7 @@ function GroupRows({ group: { id, works, count, limit = Infinity }, assessmentDa
   const shown = all || works.length <= limit + 2 ? works : works.slice(0, limit);
   return (
     <tbody ref={body}>
-      {id !== "all" && (
+      {id !== "all" && !unheaded && (
         <tr className="border-b border-zinc-200 bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800">
           <th scope="rowgroup" colSpan={COLUMNS} className="px-2 py-1.5 text-left text-xs font-normal text-zinc-700 dark:text-zinc-300">
             <span className="font-semibold">{GROUP_LABELS[id]}</span>
@@ -180,29 +182,31 @@ function GroupRows({ group: { id, works, count, limit = Infinity }, assessmentDa
   );
 }
 
-function ColumnHead({ label, value, sort, onSort, className }: {
-  label: string; value: WorkSort; sort?: WorkSort; onSort?: (sort: WorkSort) => void; className: string;
+function ColumnHead({ label, value, sort, onSort, className = "" }: {
+  label: string; value: WorkSort; sort?: WorkSort; onSort?: (sort: WorkSort) => void; className?: string;
 }) {
   const active = sort === value;
   return (
-    <th scope="col" aria-sort={active ? "descending" : undefined} className={`font-medium ${className}`}>
+    <th scope="col" aria-sort={active ? "descending" : undefined} className={`pr-2 font-medium ${className}`}>
       {onSort
         ? (
           <button type="button" onClick={() => onSort(value)} className="cursor-pointer py-1.5 hover:text-zinc-900 max-sm:py-3 dark:hover:text-zinc-100">
             {label}{active && <span aria-hidden className="ml-0.5 text-red-500">↓</span>}
           </button>
         )
-        : label}
+        : <span className="block py-1.5">{label}</span>}
     </th>
   );
 }
 
-export default function WorksTable({ groups, assessmentDate, sort, onSort, showSource = true, inAbstract, busy = false }: {
+export default function WorksTable({ groups, assessmentDate, sort, onSort, headings = true, showSource = true, inAbstract, busy = false }: {
   groups: WorkGroup[];
   assessmentDate: string | null;
   sort?: WorkSort;
   /** Given where the whole list is here to be sorted. */
   onSort?: (sort: WorkSort) => void;
+  /** Off under a table with the same columns: then only a screen reader has them. */
+  headings?: boolean;
   /** Off where every work comes from the same place. */
   showSource?: boolean;
   /** The works a filter matched only in the abstract, which is closed. */
@@ -213,12 +217,18 @@ export default function WorksTable({ groups, assessmentDate, sort, onSort, showS
   return (
     <div aria-busy={busy} className={`mt-2 overflow-hidden rounded-lg border border-zinc-200 transition-opacity dark:border-zinc-700 ${busy ? "pointer-events-none opacity-50" : ""}`}>
       <table className="w-full table-fixed text-left">
-        <thead>
+        <colgroup>
+          <col className="w-8" />
+          <col />
+          <col className="w-24 max-sm:w-16" />
+          <col className="w-[84px] max-sm:w-[76px]" />
+        </colgroup>
+        <thead className={headings ? "" : "sr-only"}>
           <tr className="border-b border-zinc-200 text-xs text-zinc-600 dark:border-zinc-700 dark:text-zinc-400">
-            <th className="w-8 p-0"><span className="sr-only">Abstract</span></th>
+            <th scope="col" className="p-0"><span className="sr-only">Abstract</span></th>
             <th scope="col" className="py-1.5 pr-2 font-medium">Title</th>
-            <ColumnHead label="Date" value="newest" sort={sort} onSort={onSort} className="w-[88px] pr-2 max-sm:w-14" />
-            <ColumnHead label="Citations" value="cited" sort={sort} onSort={onSort} className="w-20 pr-2 text-right max-sm:w-[68px]" />
+            <ColumnHead label="Date" value="newest" sort={sort} onSort={onSort} />
+            <ColumnHead label="Citations" value="cited" sort={sort} onSort={onSort} className="text-right" />
           </tr>
         </thead>
         {groups.map((group) => (

@@ -58,7 +58,7 @@ An assessed species the rules link to no CoL species carries `count_note = 'unli
 | `/api/inat/research-grade-count` | iNaturalist | the no-GBIF-match note's research-grade count |
 | `/api/redlist/assessment/[id]` | the assessment's stored document (R2 `assessments/<release>/`, per Red List release) | the Red List tab, nearby panel |
 | `/api/literature/papers` | parquet: literature-works; OpenAlex; the assessment's stored reference list | the Literature tab's papers: those naming the species in their title or abstract |
-| `/api/literature` | OpenAlex, Zenodo, CORE, BHL, Google Books, Tropicos, and the assessment's stored reference list, less the papers above | the Literature tab's "Other mentions and sources", when opened |
+| `/api/literature` | OpenAlex, Zenodo, CORE, BHL, Google Books, Tropicos, and the assessment's stored reference list, less the papers above | the Literature tab's "Other mentions", when opened |
 | `/api/cites`, `/api/cites/trade` | CITES Species+, trade.cites.org | the CITES tab |
 | `/api/wcvp-native-range` | parquet: native-countries (WCVP), assessed | the map's native-range layer (plants) |
 | `/api/species/[key]/range-map`, `/aoh`, `/aoh/metadata` | R2 maps bucket; Supabase `user_roles` | the map's range and AOH layers, **admins only** |

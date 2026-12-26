@@ -68,9 +68,12 @@ export const OPENALEX_WORK_FIELDS =
 /** `"a"|"b"`: exact phrases, OR'd. The characters OpenAlex's filter syntax uses can't be part of a name. */
 const phrases = (names: string[]) => names.map((n) => `"${n.replace(/["|,]/g, " ").trim()}"`).join("|");
 
+/** The Red List itself: its assessments are records in OpenAlex, of late as articles, and would be news of themselves. */
+const NOT_RED_LIST = "primary_location.source.id:!S4363604055";
+
 async function search(filters: string[], limit: number, signal: AbortSignal): Promise<{ records: OpenAlexWork[]; works: LiteratureWork[]; total: number }> {
   const data = await fetchJson<OpenAlexResponse>(
-    `https://api.openalex.org/works?filter=${encodeURIComponent(filters.join(","))}` +
+    `https://api.openalex.org/works?filter=${encodeURIComponent([...filters, NOT_RED_LIST].join(","))}` +
       `&sort=publication_date:desc&per_page=${Math.max(1, limit)}&select=${OPENALEX_WORK_FIELDS}&mailto=${CONTACT_EMAIL}`,
     { signal, retryBusy: true },
   );
@@ -85,18 +88,18 @@ async function search(filters: string[], limit: number, signal: AbortSignal): Pr
  *
  * OpenAlex ignores case and punctuation, so a name that is one word repeated
  * (Tor tor, Bison bison) also finds "tari tor-tor" and "European bison. Bison
- * were…": these must have it as written, as the count does.
+ * were…": these must have it as written, as the count does. What is left out
+ * for that isn't a paper missing from the list, so it is never cut off.
  */
 export async function searchPapers(names: string[], limit: number, signal: AbortSignal): Promise<{ works: LiteratureWork[]; cutOff: boolean }> {
   const { records, works, total } = await search(
     [`title_and_abstract.search:${phrases(names)}`, `type:${OPENALEX_LITERATURE_TYPES.join("|")}`, "is_retracted:false"],
     limit, signal,
   );
-  const cutOff = total > records.length;
   const [genus, epithet] = names[0].split(" ");
-  if (genus.toLowerCase() !== epithet) return { works, cutOff };
+  if (genus.toLowerCase() !== epithet) return { works, cutOff: total > records.length };
   const written = records.filter((r) => `${cleanAbstract(r.title, Infinity)} ${reconstructAbstract(r.abstract_inverted_index, Infinity)}`.includes(names[0]));
-  return { works: written.map(toWork).filter((w): w is LiteratureWork => w !== null), cutOff };
+  return { works: written.map(toWork).filter((w): w is LiteratureWork => w !== null), cutOff: false };
 }
 
 export const openAlexSource: SourceAdapter = {

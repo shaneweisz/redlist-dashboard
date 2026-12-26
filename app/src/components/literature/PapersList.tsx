@@ -26,6 +26,8 @@ export default function PapersList({ works, more, since, assessmentDate }: {
     id, works: group,
     // The papers not listed belong to the oldest group.
     count: `${group.length}${more && !filtering && id !== "undated" && !all.slice(i + 1).some((g) => g.id === "before") ? "+" : ""}`,
+    // The tab's heading says there are none since the assessment.
+    unheaded: !filtering && id === "before" && all.length === 1,
     limit: filtering ? Infinity : id === "before" && all[0].id === "since" ? FIRST_BEFORE : FIRST,
   }));
   return (

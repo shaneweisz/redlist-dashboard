@@ -30,8 +30,10 @@ interface TimelineResponse {
 
 const PER_PAGE = 10;
 
-export default function OtherWorks({ species, assessmentYear, initiallyOpen }: {
+export default function OtherWorks({ species, assessmentYear, initiallyOpen, underPapers }: {
   species: LiteratureSpecies; assessmentYear?: string | number | null; initiallyOpen: boolean;
+  /** The papers' table is above, with the same columns. */
+  underPapers: boolean;
 }) {
   const [open, setOpen] = useState(initiallyOpen);
   const name = species.scientific_name;
@@ -39,30 +41,26 @@ export default function OtherWorks({ species, assessmentYear, initiallyOpen }: {
   const bhlUrl = literatureSearchUrl("bhl", name);
   return (
     <section className="mt-5 border-t border-zinc-200 pt-3 dark:border-zinc-700">
-      <h3>
-        <button type="button" onClick={() => setOpen(!open)} aria-expanded={open}
-          className="flex cursor-pointer items-center gap-1 py-1 text-left text-sm font-semibold text-zinc-900 hover:underline max-sm:py-2.5 dark:text-zinc-100">
-          <LuChevronRight aria-hidden className={`h-3.5 w-3.5 shrink-0 transition-transform ${open ? "rotate-90" : ""}`} />
-          Other mentions and sources
-        </button>
-      </h3>
-      <p className={`text-xs ${MUTED}`}>
-        Passing mentions, floras, reports{species.assessment_id ? ", the assessment’s other references" : ""}
+      <div className="flex flex-wrap items-center justify-between gap-x-3">
+        <h3>
+          <button type="button" onClick={() => setOpen(!open)} aria-expanded={open}
+            className="flex cursor-pointer items-center gap-1 py-1 text-left text-sm font-semibold text-zinc-900 hover:underline max-sm:py-2.5 dark:text-zinc-100">
+            <LuChevronRight aria-hidden className={`h-3.5 w-3.5 shrink-0 transition-transform ${open ? "rotate-90" : ""}`} />
+            Other mentions
+          </button>
+        </h3>
         {bhl > 0 && bhlUrl && (
-          <>
-            {" · "}
-            <a href={bhlUrl} target="_blank" rel="noopener noreferrer" className={LINK}>
-              {bhl.toLocaleString()} scanned work{bhl === 1 ? "" : "s"} in BHL
-            </a>
-          </>
+          <a href={bhlUrl} target="_blank" rel="noopener noreferrer" className={`text-xs ${MUTED} ${LINK}`}>
+            {bhl.toLocaleString()} scanned work{bhl === 1 ? "" : "s"} in BHL
+          </a>
         )}
-      </p>
-      {open && <OtherWorksList species={species} assessmentYear={assessmentYear} />}
+      </div>
+      {open && <OtherWorksList species={species} assessmentYear={assessmentYear} headings={!underPapers} />}
     </section>
   );
 }
 
-function OtherWorksList({ species, assessmentYear }: { species: LiteratureSpecies; assessmentYear?: string | number | null }) {
+function OtherWorksList({ species, assessmentYear, headings }: { species: LiteratureSpecies; assessmentYear?: string | number | null; headings: boolean }) {
   const [page, setPage] = useState(1);
   // The last page to arrive, kept in view while the next loads, and the request it (or its failure) answers.
   const [data, setData] = useState<TimelineResponse | null>(null);
@@ -115,7 +113,7 @@ function OtherWorksList({ species, assessmentYear }: { species: LiteratureSpecie
     <div className="mt-2">
       {data.items.length === 0 && <p className={`py-2 text-sm ${MUTED}`}>Nothing else found.</p>}
       {data.items.length > 0 && (
-        <WorksTable key={data.page} assessmentDate={data.assessmentDate} busy={loading}
+        <WorksTable key={data.page} assessmentDate={data.assessmentDate} headings={headings} busy={loading}
           // The number is the group's on every page, not this one's.
           groups={groupWorks(data.items, data.assessmentStamp).map((g) => ({ ...g, count: inGroup[g.id].toLocaleString() }))} />
       )}

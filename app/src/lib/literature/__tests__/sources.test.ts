@@ -124,7 +124,7 @@ describe("openAlexSource", () => {
     // What the tab's first list leaves: full text only, or not one of the types counted as papers.
     const filters = spy.mock.calls.map(([url]) => new URL(String(url)).searchParams.get("filter")!);
     expect(filters).toEqual([
-      'default.search:"Aloe vera"|"Aloe verum",title_and_abstract.search:!"Aloe vera"|"Aloe verum",type:!dataset',
+      'default.search:"Aloe vera"|"Aloe verum",title_and_abstract.search:!"Aloe vera"|"Aloe verum",type:!dataset,primary_location.source.id:!S4363604055',
       expect.stringMatching(/^title_and_abstract\.search:"Aloe vera"\|"Aloe verum",type:!dataset\|article\|review/),
     ]);
     expect(lastUrl).toContain("mailto=");

@@ -47,11 +47,9 @@ export async function getSpeciesPapers(q: PapersQuery): Promise<SpeciesPapers> {
   const hit = cache.get(key);
   if (hit && hit.expiresAt > Date.now()) return hit.papers;
   const papers = await load(q);
-  if (papers.works.length > 0 || !papers.incomplete) {
-    cache.delete(key);
-    cache.set(key, { papers, expiresAt: Date.now() + (papers.incomplete ? INCOMPLETE_TTL_MS : CACHE_TTL_MS) });
-    if (cache.size > MAX_CACHE_ENTRIES) cache.delete(cache.keys().next().value!);
-  }
+  cache.delete(key);
+  cache.set(key, { papers, expiresAt: Date.now() + (papers.incomplete ? INCOMPLETE_TTL_MS : CACHE_TTL_MS) });
+  if (cache.size > MAX_CACHE_ENTRIES) cache.delete(cache.keys().next().value!);
   return papers;
 }
 

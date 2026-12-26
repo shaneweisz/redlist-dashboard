@@ -286,6 +286,22 @@ describe("getLiteraturePool", () => {
     expect(byId.openalex.timeoutMs).toBeUndefined();
   });
 
+  it("retries OpenAlex after a minute, as it has most of the list", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.stubGlobal("fetch", routedFetch({ openAlexStatus: 429 }));
+      const first = getLiteraturePool("Panthera leo");
+      await vi.advanceTimersByTimeAsync(3_000);
+      await first;
+      expect((await getLiteraturePool("Panthera leo")).cached).toBe(true);
+      vi.stubGlobal("fetch", routedFetch({}));
+      await vi.advanceTimersByTimeAsync(61_000);
+      expect((await getLiteraturePool("Panthera leo")).cached).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("retries a throttled source sooner than a healthy one", async () => {
     // A rate limit shortens the TTL, so the gap doesn't stick for six hours.
     vi.useFakeTimers();
