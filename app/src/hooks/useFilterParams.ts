@@ -67,14 +67,17 @@ export function useFilterParams() {
   // Consumers can check this to avoid clearing URL-driven state.
   const fromPopstateRef = useRef(false);
 
-  // The state as an overlay that closes leaves it (lib/dashboard/overlay-entry).
+  // The latest state, ahead of the render: `setCurrent` is the only way either is set.
   const stateRef = useRef(state);
-  useEffect(() => { stateRef.current = state; });
+  const setCurrent = useCallback((next: FilterState) => {
+    stateRef.current = next;
+    setState(next);
+  }, []);
 
   // Hydrate from URL on mount + sync on popstate (back/forward button)
   useEffect(() => {
     fromPopstateRef.current = true;
-    setState(parseParams(window.location.search)); // eslint-disable-line react-hooks/set-state-in-effect -- hydrate from URL on mount
+    setCurrent(parseParams(window.location.search)); // eslint-disable-line react-hooks/set-state-in-effect -- hydrate from URL on mount
     // Whatever filters arrived in the URL are the baseline, not a choice this
     // user made — see primeFilterBaseline. Without this, opening a shared
     // filtered link would count every filter in it as freshly applied.
@@ -89,11 +92,11 @@ export function useFilterParams() {
         return;
       }
       fromPopstateRef.current = true;
-      setState(parseParams(window.location.search));
+      setCurrent(parseParams(window.location.search));
     };
     window.addEventListener("popstate", onPopState);
     return () => { window.removeEventListener("popstate", onPopState); endOverlay(); };
-  }, []);
+  }, [setCurrent]);
 
   // Write URL silently (no Next.js navigation, no re-render loop). Merges this
   // hook's params into whatever's currently in the URL rather than replacing the
@@ -118,18 +121,18 @@ export function useFilterParams() {
   // The one way the state changes: `step` gives the next state, and the URL
   // follows it in a microtask, as a new history entry (`push`) or over the
   // current one. A step that returns `prev` itself changes nothing and writes
-  // nothing.
+  // nothing. The step is run here, once, and not in a setState updater: React
+  // may run an updater more than once, and each run would write an entry.
   const change = useCallback<Change>((step, push) => {
-    setState(prev => {
-      const stepped = step(prev);
-      if (stepped === prev) return prev;
-      // What holds of a place in every state (a taxon in a place is in it, a
-      // landing page has none), whichever setter stepped here.
-      const next = placeRule(stepped);
-      queueMicrotask(() => syncUrl(next, push));
-      return next;
-    });
-  }, [syncUrl]);
+    const prev = stateRef.current;
+    const stepped = step(prev);
+    if (stepped === prev) return;
+    // What holds of a place in every state (a taxon in a place is in it, a
+    // landing page has none), whichever setter stepped here.
+    const next = placeRule(stepped);
+    setCurrent(next);
+    queueMicrotask(() => syncUrl(next, push));
+  }, [syncUrl, setCurrent]);
 
   /** Sets one plain field (see PlainField), in place: what a new filter's control calls. */
   const setFilter = useCallback(
