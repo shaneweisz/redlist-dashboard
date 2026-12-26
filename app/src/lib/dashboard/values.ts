@@ -12,6 +12,7 @@ import { describedListsFor, isMatchedList, listOfKind } from "@/config/described
 import { TAXON_GROUP_NAMES } from "@/config/taxonomy-groups";
 import { type TriageGroup } from "@/hooks/useFilterParams";
 import { type RedListSpecies } from "@/hooks/useRedListSpeciesQuery";
+import { packedRowInMode } from "@/lib/species-lists/packed";
 import { yearsSince } from "@/lib/outdated";
 import { DEFAULT_DETAIL_TAB } from "@/lib/filter-params";
 
@@ -62,8 +63,10 @@ export type Species = RedListSpecies;
  * switching mode re-derives from them.
  */
 export function inGbifMode(s: Species, mode: GbifRecordMode): Species {
-  // Kept per cached row and mode: copying ~175k rows (All Species) took
-  // seconds, and a row's copy never changes, so each is made once.
+  // A row held in columns (lib/species-lists/packed) has nothing to copy, so nothing to keep.
+  const packed = packedRowInMode(s, mode);
+  if (packed) return packed as Species;
+  // Kept per cached row and mode: a row's copy never changes, so each is made once.
   const memo = inGbifModeMemo[mode];
   let out = memo.get(s);
   if (!out) {

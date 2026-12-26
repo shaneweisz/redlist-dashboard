@@ -421,8 +421,6 @@ export function useDashboardSpecies(input: DashboardFiltersState) {
       && (bySubgroup || selectedTaxa.has("all") || (s.taxon_id != null && selectedTaxa.has(s.taxon_id)) || (ne && roots.some((t) => speciesMatchesNode(s, t))))
       && (selectedSubgroups.size === 0 || [...selectedSubgroups].some((sg) => speciesMatchesNode(s, sg))));
   }, [selectedTaxa, selectedSubgroups, cache.entries, speciesApiUrl]);
-  const sumAssessedRows = useMemo(() => sumRowsOf(""), [sumRowsOf]);
-  const sumAwaitingRows = useMemo(() => sumRowsOf("&category=NE"), [sumRowsOf]);
   // A failed request for them: the panel says so, and asking again retries.
   const sumError = useMemo(() => speciesSourceIds(selectedTaxa, selectedSubgroups, false).some((t) => cache.errors[speciesApiUrl(t, "")])
     || speciesSourceIds(selectedTaxa, selectedSubgroups, true).some((t) => cache.errors[speciesApiUrl(t, "&category=NE")]),
@@ -450,7 +448,7 @@ export function useDashboardSpecies(input: DashboardFiltersState) {
     facilitatorTest, institutionTest, creditTests, matchesGbifMatch, assessmentText, matchesText, placeState, matchesPlace, answerPending, chartsLoading,
     assessmentHistory, setAssessmentHistory, synonymsBySpecies, setSynonymsBySpecies, selectedSpeciesKey,
     activeDetailTab, visitedTabs, urlSpeciesHandledRef, setSelectedSpeciesKey, setActiveDetailTab,
-    singleSpeciesPreview, sumAssessedRows, sumAwaitingRows, requestSumRows, sumError,
+    singleSpeciesPreview, sumRowsOf, requestSumRows, sumError,
   };
 }
 

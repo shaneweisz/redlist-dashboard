@@ -38,6 +38,20 @@ export function defaultSortField(isNewAssessments: boolean, textSearch: boolean,
   return textSearch ? "relevance" : place ? "placeGbif" : "year";
 }
 
+/**
+ * The order rows fall in where the columns sorted on tie: most GBIF records
+ * first, then by row key. Worked out once per list, for every sort (stable) to
+ * start from, rather than compared again in each: over All Species awaiting's
+ * 1.9M rows, half of them with no records, those ties were most of a sort.
+ */
+export function inTieOrder(rows: readonly Species[]): Species[] {
+  const counts = Float64Array.from(rows, (s) => s.gbif_records ?? -1);
+  const keys = rows.map((s) => s.species_key);
+  return Array.from(rows, (_, i) => i)
+    .sort((a, b) => counts[b] - counts[a] || (keys[a] < keys[b] ? -1 : keys[a] > keys[b] ? 1 : 0))
+    .map((i) => rows[i]);
+}
+
 const UNRANKED = Number.MAX_SAFE_INTEGER;
 /**
  * `rank`: a text search's place for each matched assessment id (0 the best),

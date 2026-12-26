@@ -88,9 +88,12 @@ const bare = (label: string) => {
  */
 export function DescribedExplanation({ groups, row }: { groups: string[]; row: boolean }) {
   const {
-    selectedRow, sumAssessedRows, sumAwaitingRows, requestSumRows, sumError, viewMode, switchViewWithMatch, selectedMatch, setMatch,
+    selectedRow, sumRowsOf, requestSumRows, sumError, viewMode, switchViewWithMatch, selectedMatch, setMatch,
   } = useDashboard();
   const { abbr, all, matched: listMatched, one } = useDescribedList(groups);
+  // Worked out here, so only while the panel is open: each walks every species of the selection.
+  const sumAssessedRows = React.useMemo(() => sumRowsOf(""), [sumRowsOf]);
+  const sumAwaitingRows = React.useMemo(() => (listMatched ? sumRowsOf("&category=NE") : null), [sumRowsOf, listMatched]);
   const ready = !!sumAssessedRows && (!listMatched || !!sumAwaitingRows);
   React.useEffect(() => { if (!ready && !sumError) requestSumRows(listMatched); }, [ready, sumError, requestSumRows, listMatched]);
   const described = selectedRow?.described;

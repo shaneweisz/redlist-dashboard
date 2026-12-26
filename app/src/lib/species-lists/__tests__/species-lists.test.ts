@@ -115,6 +115,34 @@ describe("speciesEntryFromFiles", () => {
     expect(entry?.species.map((s) => s.species_key).sort()).toEqual(["beetles-ne-1", "butterflies_and_moths-ne-1"]);
   });
 
+  it("reads the awaiting files three at a time, a failed one giving up its turn", async () => {
+    const groups = Object.fromEntries(["a", "b", "c", "d", "e"].map((g) => [g, MANIFEST.groups.mammals]));
+    let reading = 0, most = 0;
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (url.endsWith("manifest.json")) return new Response(JSON.stringify({ ...MANIFEST, groups }));
+      most = Math.max(most, ++reading);
+      await new Promise((r) => setTimeout(r, 5));
+      reading--;
+      const group = url.split("/").pop()!.split(".")[0];
+      return group === "a" ? new Response("", { status: 404 }) : new Response(JSON.stringify(encodeColumns([{ species_key: group }])));
+    }));
+    await expect(loader.speciesEntryFromFiles("/api/redlist/species?taxon=all&category=NE")).rejects.toThrow(/404/);
+    const rest = await Promise.all(["b", "c", "d", "e"].map((g) => loader.loadGroup(g, "ne")));
+    expect(rest.flat().map((s) => s.species_key)).toEqual(["b", "c", "d", "e"]);
+    expect(most).toBe(3);
+  });
+
+  it("reads a group asked for again before the others waiting", async () => {
+    const groups = Object.fromEntries(["a", "b", "c", "d", "e"].map((g) => [g, MANIFEST.groups.mammals]));
+    stubFetch({ manifest: { ...MANIFEST, groups } });
+    void loader.speciesEntryFromFiles("/api/redlist/species?taxon=all&category=NE");
+    await flush();
+    void loader.loadGroup("e", "ne");
+    await release("a.ne.json.br");
+    await flush();
+    expect(requested).toEqual(["a", "b", "c", "e"].map((g) => `${g}.ne.json.br`));
+  });
+
   it("returns null (route fallback) when this deployment has no files", async () => {
     stubFetch({ manifest: null });
     expect(await loader.speciesEntryFromFiles("/api/redlist/species?taxon=mammals")).toBeNull();

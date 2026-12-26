@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { compareBy, defaultSortField } from "../species-sort";
+import { compareBy, inTieOrder, defaultSortField } from "../species-sort";
 import type { RedListSpecies } from "@/hooks/useRedListSpeciesQuery";
 
 const sp = (over: Partial<RedListSpecies>) => over as RedListSpecies;
@@ -65,5 +65,14 @@ describe("compareBy", () => {
     const empty = sp({ gbif_records: 0, gbif_records_since_assessment: 0 });
     expect(compareBy("pctNewGbif", tenth, half)).toBeLessThan(0);
     expect(compareBy("pctNewGbif", empty, tenth)).toBeLessThan(0);
+  });
+});
+
+describe("inTieOrder", () => {
+  const row = (species_key: string, gbif_records: number | null) => ({ species_key, gbif_records }) as Parameters<typeof inTieOrder>[0][number];
+  it("puts most GBIF records first, then row key, a species with no count last", () => {
+    const rows = [row("col-B", 0), row("col-C", null), row("col-A", 0), row("sis-9", 12), row("col-A2", null)];
+    expect(inTieOrder(rows).map((s) => s.species_key)).toEqual(["sis-9", "col-A", "col-B", "col-A2", "col-C"]);
+    expect(rows[0].species_key).toBe("col-B"); // the list given is left as it was
   });
 });
