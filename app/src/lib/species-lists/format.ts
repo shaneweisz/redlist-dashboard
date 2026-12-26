@@ -26,9 +26,27 @@ export interface ColumnarSpeciesList {
   cols: unknown[][];
   /** Keys absent (not merely null) on some rows; their missing slots hold `undefined`→null in JSON, so track which. */
   sparse?: Record<string, number[]>;
+  /** Columns that mostly repeat another: their SAME cells hold `prefix` and that column's value on the row. */
+  repeats?: Record<string, Repeat>;
 }
 
-export function encodeColumns(rows: readonly Record<string, unknown>[]): ColumnarSpeciesList {
+export interface Repeat { of: string; prefix: string }
+/** A cell of a repeating column that repeats. Those columns hold text, so no value of theirs is it. */
+export const SAME = 0;
+/** The awaiting lists' one id, in three columns: a fifth of their size, written once. */
+export const AWAITING_REPEATS: Record<string, Repeat> = {
+  species_key: { of: "col_id", prefix: "col-" },
+  gbif_species_key: { of: "col_id", prefix: "" },
+};
+
+/**
+ * The files' folder under public/prebuilt/<sync>/. Browsers keep a file for a
+ * year by its address, so change this name whenever the format changes: a page
+ * then never reads files written in the other one.
+ */
+export const SPECIES_LISTS_DIR = "species-lists-2";
+
+export function encodeColumns(rows: readonly Record<string, unknown>[], repeats?: Record<string, Repeat>): ColumnarSpeciesList {
   const keys: string[] = [];
   const seen = new Set<string>();
   for (const r of rows) for (const k of Object.keys(r)) if (!seen.has(k)) { seen.add(k); keys.push(k); }
@@ -37,17 +55,24 @@ export function encodeColumns(rows: readonly Record<string, unknown>[]): Columna
     const col = new Array<unknown>(rows.length);
     for (let i = 0; i < rows.length; i++) {
       const r = rows[i];
-      if (k in r) col[i] = r[k] ?? null;
+      const rep = repeats?.[k];
+      if (rep && r[k] != null && r[k] === `${rep.prefix}${r[rep.of]}`) col[i] = SAME;
+      else if (k in r) col[i] = r[k] ?? null;
       else { col[i] = null; (sparse[k] ??= []).push(i); }
     }
     return col;
   });
-  return Object.keys(sparse).length ? { v: 1, n: rows.length, keys, cols, sparse } : { v: 1, n: rows.length, keys, cols };
+  return { v: 1, n: rows.length, keys, cols, ...(Object.keys(sparse).length ? { sparse } : {}), ...(repeats ? { repeats } : {}) };
 }
 
 export function decodeColumns<T = Record<string, unknown>>(data: ColumnarSpeciesList): T[] {
   if (data.v !== 1) throw new Error(`Unsupported species-list format v${data.v}`);
-  const { n, keys, cols } = data;
+  const { n, keys } = data;
+  const cols = data.cols.map((col, j) => {
+    const rep = data.repeats?.[keys[j]];
+    const of = rep && data.cols[keys.indexOf(rep.of)];
+    return of ? col.map((v, i) => (v === SAME ? `${rep.prefix}${of[i]}` : v)) : col;
+  });
   if (!data.sparse) {
     // Build each row as ONE object literal from a generated constructor. V8 then lays
     // the row out with all fields in-object, as JSON.parse would; adding the same fields

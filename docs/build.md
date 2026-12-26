@@ -51,7 +51,7 @@ The site has one domain, `dashforlife.org`. Its earlier ones, and the `www.` var
 app/data/sync/              what the build reads: one sync, as src/lib/data/sync-layout.ts lays it out
 app/data/narratives/<rel>/  the searchable narratives, per Red List release (local copy; production reads R2)
 app/data/overlays/          map layers (local copy; production reads the maps bucket)
-app/public/prebuilt/<sync>/ what the build writes: species-lists/, search-shards/, people/, tree/
+app/public/prebuilt/<sync>/ what the build writes: species-lists-2/, search-shards/, people/, tree/
 ```
 
 The pre-built files must be under `public/`: that is what Next serves as static files, from the CDN. The sync timestamp in their path makes every URL immutable, so a new sync is new URLs.
@@ -64,7 +64,7 @@ The pre-built files must be under `public/`: that is what Next serves as static 
 2. **`check-specialist-group-seeds.ts`** stops the build if the sync applied other Specialist Group rules than the repo's: a change to them must carry its own sync ([sync.md](sync.md#seeds)).
 3. **`check-assessments-uploaded.ts`** stops the build if the Red List release's assessments are not in R2 (`assessments/<release>/complete.json`): the Red List tab reads them there ([sync.md](sync.md#when-iucn-publishes-a-release)).
 4. **`fetch-duckdb-ext.ts`** vendors DuckDB's `httpfs` extension for Linux into `app/duckdb-ext/`, so a cold function never downloads it at request time.
-5. **`build-species-lists.ts`** writes the rows `/api/redlist/species` would return, per taxon group, as brotli-compressed column files in `app/public/prebuilt/<sync>/species-lists/`. The browser filters deeper drilldowns locally.
+5. **`build-species-lists.ts`** writes the rows `/api/redlist/species` would return, per taxon group, as brotli-compressed column files in `app/public/prebuilt/<sync>/species-lists-2/` (the number is the format's: `SPECIES_LISTS_DIR`). The browser filters deeper drilldowns locally.
 6. **`build-search-shards.ts`** writes the search dropdown's results, sharded by prefix, to `app/public/prebuilt/<sync>/search-shards/`.
 7. **`build-people-shards.ts`** writes the search box's People suggestions (everyone credited on an assessment, by credit line), sharded by the first two letters of each word of their name, to `app/public/prebuilt/<sync>/people/` (about 400 files, 360KB in all). Without them, `/api/people` answers.
 8. **`build-tree-children.ts`** writes every expand of the taxonomy tree, unscoped and under each realm, to `app/public/prebuilt/<sync>/tree/`.

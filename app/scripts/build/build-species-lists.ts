@@ -3,7 +3,7 @@
  *
  * Writes, for every taxon_group partition, the exact rows /api/redlist/species would
  * return for it — `<group>.assessed.json.br` and `<group>.ne.json.br` — plus a small
- * `manifest.json`, into public/prebuilt/<sync>/species-lists/. The browser (lib/species-lists)
+ * `manifest.json`, into public/prebuilt/<sync>/ (SPECIES_LISTS_DIR). The browser (lib/species-lists)
  * fetches the groups a view needs and filters every deeper drilldown locally, so no
  * species-list request waits on a DuckDB query over R2 (4-23s cold in production).
  *
@@ -13,9 +13,9 @@
  * building here keeps the files in step with the deployed code. Rows come from the same
  * querySpecies the live route runs, so the two cannot disagree on what a row contains.
  *
- * Files are column-encoded (lib/species-lists/format.ts) and brotli-compressed at q9:
- * every group compresses in a few seconds total, where q11 on row JSON took minutes per
- * file for a larger result. next.config serves *.json.br with Content-Encoding: br.
+ * Files are column-encoded (lib/species-lists/format.ts) and brotli-compressed at q9: q11 is
+ * about 15% smaller, but takes minutes more of every deploy that rebuilds these (a third of them).
+ * next.config serves *.json.br with Content-Encoding: br.
  * The sync timestamp in the path makes each URL immutable — a new sync is new URLs.
  *
  * Usage: npx tsx scripts/build/build-species-lists.ts
@@ -25,7 +25,7 @@ import path from "node:path";
 import zlib from "node:zlib";
 import { promisify } from "node:util";
 import { getConn, parquetUri, querySpecies } from "../../src/lib/data/species-duckdb";
-import { encodeColumns, speciesListFileName, TAXONOMY_FIELDS, taxonomyFileName, type SpeciesListKind, type SpeciesListManifest } from "../../src/lib/species-lists/format";
+import { AWAITING_REPEATS, encodeColumns, SPECIES_LISTS_DIR, speciesListFileName, TAXONOMY_FIELDS, taxonomyFileName, type SpeciesListKind, type SpeciesListManifest } from "../../src/lib/species-lists/format";
 import { syncPath } from "../../src/lib/data/sync-layout";
 
 const brotli = promisify(zlib.brotliCompress);
@@ -49,7 +49,7 @@ async function main() {
   if (!fs.existsSync(path.join(APP_DIR, "data", "sync", syncPath("assessed.parquet")))) {
     throw new Error("data/sync/" + syncPath("assessed.parquet") + " missing — run fetch-data-from-r2 first (this builds from local data, never from R2)");
   }
-  const outDir = path.join(PREBUILT, sync, "species-lists");
+  const outDir = path.join(PREBUILT, sync, SPECIES_LISTS_DIR);
   // The first prebuild step after the fetch: drop every previous sync's pre-built files.
   fs.rmSync(PREBUILT, { recursive: true, force: true });
   fs.mkdirSync(outDir, { recursive: true });
@@ -95,7 +95,7 @@ async function main() {
         const taxFile = path.join(outDir, taxonomyFileName(group));
         writes.push(compress(taxJson).then((buf) => { taxSlot.bytes = buf.length; fs.writeFileSync(taxFile, buf); }));
       }
-      const json = JSON.stringify(encodeColumns(rows as unknown as Record<string, unknown>[]));
+      const json = JSON.stringify(encodeColumns(rows as unknown as Record<string, unknown>[], kind === "ne" ? AWAITING_REPEATS : undefined));
       rawBytes += json.length;
       const file = path.join(outDir, speciesListFileName(group, kind));
       const slot = { rows: rows.length, bytes: 0 };
@@ -112,7 +112,7 @@ async function main() {
   const total = Object.values(manifest.groups).reduce((s, g) => s + g.assessed.bytes + g.ne.bytes + (g.taxonomy?.bytes ?? 0), 0);
   const rows = Object.values(manifest.groups).reduce((s, g) => s + g.assessed.rows + g.ne.rows, 0);
   console.log(`species-lists: ${groups.length} groups, ${rows.toLocaleString()} rows, ` +
-    `${(rawBytes / 1e6).toFixed(0)}MB → ${(total / 1e6).toFixed(1)}MB brotli in ${((Date.now() - t0) / 1000).toFixed(1)}s → public/prebuilt/${sync}/species-lists/`);
+    `${(rawBytes / 1e6).toFixed(0)}MB → ${(total / 1e6).toFixed(1)}MB brotli in ${((Date.now() - t0) / 1000).toFixed(1)}s → public/prebuilt/${sync}/${SPECIES_LISTS_DIR}/`);
   process.exit(0); // DuckDB keeps the event loop alive
 }
 

@@ -1,6 +1,6 @@
 /**
  * Browser loader for the pre-built per-group species-list files
- * (scripts/build/build-species-lists.ts → public/species-lists/<sync>/).
+ * (scripts/build/build-species-lists.ts → public/prebuilt/<sync>/<SPECIES_LISTS_DIR>/).
  *
  * A species-list request (the same `/api/redlist/species?taxon=…[&category=NE]` URL the
  * cache has always been keyed on) is answered by fetching the static files for the
@@ -29,6 +29,7 @@ import type { SpeciesCacheEntry } from "@/contexts/species-cache-logic";
 import { packedRows } from "./packed";
 import {
   decodeColumns,
+  SPECIES_LISTS_DIR,
   speciesListFileName,
   taxonomyFileName,
   type TaxonomyFields,
@@ -39,7 +40,7 @@ import {
 
 
 const SYNC = process.env.NEXT_PUBLIC_SPECIES_LISTS_SYNC ?? "";
-const base = () => `/prebuilt/${SYNC}/species-lists`;
+const base = () => `/prebuilt/${SYNC}/${SPECIES_LISTS_DIR}`;
 
 /** How long after a file fails it is asked for once more. */
 export const FILE_RETRY_MS = 500;
