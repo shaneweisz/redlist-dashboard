@@ -11,7 +11,7 @@ import { StuckHead } from "./StuckHead";
  * taxon's groups, the one being read marked. A taxon whose groups didn't come
  * keeps its place, off.
  */
-export function SectionBar({ flat, sections, boxRef }: { flat: FlatSectionsState; sections: SectionNavState; boxRef: RefObject<HTMLDivElement | null> }) {
+export function SectionBar({ flat, sections, boxRef, table }: { flat: FlatSectionsState; sections: SectionNavState; boxRef: RefObject<HTMLDivElement | null>; /** The groups are in the table, not the directory. */ table: boolean }) {
   const { active, barRef, fits, goTo, heights } = sections;
   const nav = useRef<HTMLElement>(null);
   const shown = new Set(flat.sections?.map((s) => s.title));
@@ -39,7 +39,7 @@ export function SectionBar({ flat, sections, boxRef }: { flat: FlatSectionsState
           );
         })}
       </nav>
-      {!fits && <StuckHead boxRef={boxRef} />}
+      {table && !fits && <StuckHead boxRef={boxRef} />}
     </div>
   );
 }

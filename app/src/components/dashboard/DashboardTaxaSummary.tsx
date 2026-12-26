@@ -22,11 +22,11 @@ export function DashboardTaxaSummary({ fullTable = false, onReselect, layoutOver
 } = {}) {
   const {
     assessmentScope, placeCountries, placeRealms, countryLandingError, countryLandingStats, countryScope, enterCountryDrilldown,
-    gbifRecordMode, handleCountryDrilldown, handleCountryRemove, handleRegionsChange, handleToggleTaxon,
+    filters, gbifRecordMode, handleCountryDrilldown, handleCountryRemove, handleRegionsChange, handleToggleTaxon,
     hoverCountry, hoverTaxon, isNewAssessments, layoutMode, mapSortDirection, mapSortKey, mapViewMode,
     navigateToTaxonSubgroup, openRealmTaxon, selectedCountries, selectedSubgroups, selectedTaxa,
     setCountryLandingFailed, setLayoutMode, setMapSort, setMapViewMode, setSelectedRow,
-    selectedSystems, setSelectedSystems, skipClearOnTaxaChangeRef, toggleSubgroup, triageHoverOn,
+    selectedSystems, setFilter, setSelectedSystems, skipClearOnTaxaChangeRef, toggleSubgroup, triageHoverOn,
   } = useDashboard();
 
   // Once a country is picked the map shrinks to a locator beside a full-size
@@ -140,6 +140,8 @@ export function DashboardTaxaSummary({ fullTable = false, onReselect, layoutOver
       selectedSubgroups={selectedSubgroups}
       disableAllSpecies={isNewAssessments}
       layoutMode={layoutOverride ?? layoutMode}
+      groupsView={filters.groupsView}
+      onGroupsViewChange={(view) => setFilter("groupsView", view)}
       onLayoutModeChange={setLayoutMode}
       countryModeContent={countryModeContent}
       countryPillsContent={countryPillsContent}

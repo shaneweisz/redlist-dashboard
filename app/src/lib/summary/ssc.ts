@@ -40,8 +40,8 @@ export type SscGroupsResponse = { subgroupsByNode?: Record<string, SubGroupSumma
  * The Specialist Group view's sections from its one response: a section per
  * taxon whose groups came back, each group a flat row.
  *
- * By name: a group's members look for their own, and an order by any count
- * reads as a ranking of the (volunteer) groups. The remainder/catch-all row is
+ * By name: a group's members look for their own. (The directory can also list
+ * them most assessed first: directoryRows.) The remainder/catch-all row is
  * pinned to the bottom — it reads as an appendix, not one of the named groups.
  */
 export function sscSectionsFrom(data: SscGroupsResponse): FlatSection[] {
@@ -91,6 +91,17 @@ export function filterSections(sections: FlatSection[], query: string): FlatSect
     const rows = section.rows.filter((r) => r.name.toLowerCase().includes(q));
     return rows.length ? [{ ...section, rows }] : [];
   });
+}
+
+/** How many of the rows are Specialist Groups, the catch-alls aside. */
+export const countNamedGroups = (sections: FlatSection[]) =>
+  sections.reduce((n, s) => n + s.rows.filter((r) => r.group !== s.catchAllId).length, 0);
+
+/** A section as the directory lists it: its groups A to Z (as they come) or most assessed first, and its catch-all apart. */
+export function directoryRows(section: FlatSection, byAssessed: boolean): { groups: FlatRow[]; catchAll: FlatRow | undefined } {
+  const groups = section.rows.filter((r) => r.group !== section.catchAllId);
+  if (byAssessed) groups.sort((a, b) => b.totalAssessed - a.totalAssessed);
+  return { groups, catchAll: section.rows.find((r) => r.group === section.catchAllId) };
 }
 
 export const countRows = (sections: FlatSection[] | null) => sections?.reduce((n, s) => n + s.rows.length, 0) ?? 0;

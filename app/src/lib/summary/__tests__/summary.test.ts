@@ -7,7 +7,7 @@ import {
   soleSelectionId, subgroupFigures, withGbifMode, withNeCount,
 } from "../rows";
 import { summaryScope } from "../scope";
-import { countRows, filterSections, flatRowTargetId, sectionLabel, shortGroupName, sscGroupsUrl, sscSectionsFrom, table1aTarget } from "../ssc";
+import { countNamedGroups, countRows, directoryRows, filterSections, flatRowTargetId, sectionLabel, shortGroupName, sscGroupsUrl, sscSectionsFrom, table1aTarget } from "../ssc";
 import type { FlatRow, FlatSection, SubGroupSummary, TaxonSummary } from "../types";
 
 const sub = (id: string, over: Partial<SubGroupSummary> = {}): SubGroupSummary => ({
@@ -251,6 +251,17 @@ describe("Specialist Group sections", () => {
   it("matches a section by its taxon's name", () => {
     const fishes: FlatSection = { title: "FISH SPECIALIST GROUPS", rows: [flatRow("e", { name: "Shark SG", parentTaxon: "fishes" })] };
     expect(filterSections([...sections, fishes], "fishes")).toEqual([fishes]);
+  });
+
+  it("lists a section for the directory: A to Z as it comes, or most assessed first, the catch-all apart", () => {
+    const section: FlatSection = { title: "BIRD SPECIALIST GROUPS", catchAllId: "other", rows: [
+      flatRow("a", { totalAssessed: 5 }), flatRow("b", { totalAssessed: 9 }), flatRow("c", { totalAssessed: 5 }), flatRow("other", { totalAssessed: 99 }),
+    ] };
+    const ids = (byAssessed: boolean) => directoryRows(section, byAssessed).groups.map((r) => r.group);
+    expect(ids(true)).toEqual(["b", "a", "c"]);
+    expect(ids(false)).toEqual(["a", "b", "c"]);
+    expect(directoryRows(section, true).catchAll?.group).toBe("other");
+    expect(countNamedGroups([section, sections[0]])).toBe(5);
   });
 
   it("shortens a group's name for a list of groups", () => {
