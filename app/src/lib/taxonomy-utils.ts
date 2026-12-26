@@ -728,8 +728,8 @@ export function alsoSpeciesText(filter: SpeciesFilter): string {
 
 /**
  * What a table of a group's species by `rank` can't show of its remit: the
- * finer taxa it holds without the rest of their row (`only`), and those left
- * out of a row (`excludes`). Polar Bear SG's one genus is Ursus, but it holds
+ * finer taxa it holds by name rather than as a whole row (`only`), and those
+ * left out of a row (`excludes`). Polar Bear SG's one genus is Ursus, but it holds
  * only Ursus maritimus, which Bear SG's Ursus is without.
  */
 export function remitExceptions(filter: SpeciesFilter, rank: FilterRank): { only: string[]; excludes: string[] } {
