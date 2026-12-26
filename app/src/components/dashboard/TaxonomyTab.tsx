@@ -135,9 +135,10 @@ function useTabData(s: Species, syn: SynInfo | undefined) {
 /** A label at the top of the tab: what it says, ⚑ for a doubt, and its meaning on hover. */
 type Label = { key: string; flag?: boolean; hint?: string; body: React.ReactNode };
 
-/** A label, amber with ⚑ for a doubt, its meaning on hover. */
+/** A label, amber with ⚑ for a doubt, its meaning on hover. Its words are in one
+ *  span: in the tag's flex row each name of several would be a column of its own. */
 function Tag({ flag, hint, children }: { flag?: boolean; hint?: string; children: React.ReactNode }) {
-  const tag = <span tabIndex={0} className={`${flag ? FLAG_TAG : STATIC_TAG} cursor-help focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-400`}>{flag ? "⚑ " : ""}{children}</span>;
+  const tag = <span tabIndex={0} className={`${flag ? FLAG_TAG : STATIC_TAG} cursor-help focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-400`}>{flag ? "⚑ " : ""}<span>{children}</span></span>;
   return hint ? <HoverTooltip text={hint}>{tag}</HoverTooltip> : tag;
 }
 

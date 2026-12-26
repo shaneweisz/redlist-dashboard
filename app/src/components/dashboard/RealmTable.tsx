@@ -8,6 +8,7 @@ import { getAssessedBarColor, getOutdatedBarColor } from "@/lib/summary/columns"
 import { HoverNote } from "@/components/redlist/HoverNote";
 import TaxaIcon from "@/components/TaxaIcon";
 import { REALMS, realmsQs, type Realm } from "@/lib/realms";
+import { KEY_BUTTON, KEY_BUTTON_RING } from "@/lib/key-button";
 import { fetchJsonOnce } from "@/lib/fetch-once";
 import { withRegion } from "@/lib/region-scope";
 import { findNode, getViewRootForNode, hasChildren } from "@/lib/taxonomy-utils";
@@ -180,7 +181,7 @@ export function RealmTable({ selected, onSelectedChange, onOpen, scope = null }:
               </button>
             ) : <span className="w-2.5 shrink-0" aria-hidden />}
             <TaxaIcon taxonId={row.id} size={depth === 1 ? 20 : 16} className="flex-shrink-0" style={{ color }} />
-            <span className={`${depth === 1 ? "text-sm md:text-base" : "text-sm"} text-zinc-900 dark:text-zinc-100 leading-snug max-sm:max-w-[8.5rem]`}>{row.name}</span>
+            <span {...KEY_BUTTON} className={`${depth === 1 ? "text-sm md:text-base" : "text-sm"} ${KEY_BUTTON_RING} text-zinc-900 dark:text-zinc-100 leading-snug max-sm:max-w-[8.5rem]`}>{row.name}</span>
           </span>
         </td>
         <td className={`px-3 sm:px-4 py-2 text-right ${NUM}`}>{row.realmDescribed != null ? row.realmDescribed.toLocaleString() : <NotGiven />}</td>
@@ -255,7 +256,7 @@ export function RealmTable({ selected, onSelectedChange, onOpen, scope = null }:
                       ) : <span className="w-2.5 shrink-0" aria-hidden />}
                       {/* The realm's icon on its colour, as on its chip in the Realm filter card. */}
                       <span className={`inline-flex items-center justify-center w-6 h-6 rounded-full ${badge}`}><Icon aria-hidden className="w-3.5 h-3.5" /></span>
-                      <span>{realm}</span>
+                      <span {...KEY_BUTTON} className={KEY_BUTTON_RING}>{realm}</span>
                     </span>
                   </td>
                   <td className={`px-3 sm:px-4 py-2.5 text-right ${NUM}`}><NotGiven /></td>

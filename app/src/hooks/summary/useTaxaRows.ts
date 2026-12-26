@@ -12,6 +12,9 @@ export function useTaxaRows(scope: SummaryScopeState, gbifRecordMode: GbifRecord
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  // Counts the presses of Try again: each asks again for the same scope.
+  const [attempt, setAttempt] = useState(0);
+
   // Aborts the in-flight request whenever the scope changes again before it
   // resolves — without this, rapid country hovering could fire many quick
   // requests whose responses race each other, and whichever happened to
@@ -41,7 +44,7 @@ export function useTaxaRows(scope: SummaryScopeState, gbifRecordMode: GbifRecord
     }
     fetchTaxa();
     return () => controller.abort();
-  }, [scopeKey, scopeQs]);
+  }, [scopeKey, scopeQs, attempt]);
 
   // The "all" row apart from the per-taxon rows, each read from the described source in force.
   const allTaxon = useMemo(() => {
@@ -60,5 +63,7 @@ export function useTaxaRows(scope: SummaryScopeState, gbifRecordMode: GbifRecord
     /** A request is out. With rows already in (another scope's), they stay until it answers. */
     loading,
     error,
+    /** After a failure: ask again. */
+    retry: () => setAttempt((n) => n + 1),
   };
 }

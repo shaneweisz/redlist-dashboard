@@ -24,6 +24,9 @@
   --category-ink-LC: #15803d;
   --category-ink-DD: #52525b;
   --category-ink-NE: #71717a;
+  --category-ink-LR-cd: #7a5f12;
+  --category-ink-LR-nt: #5c6a1c;
+  --category-ink-LR-lc: #3f6b3c;
 }
 .dark {
   --category-ink-EX: #d4d4d8;
@@ -31,6 +34,14 @@
   --category-ink-RE: #e07aa0;
   --category-ink-CR: #f87171;
   --category-ink-DD: #a1a1aa;
+}
+
+/* The bar charts' axis and value labels, readable on the card in each theme. */
+:root:not(.dark) {
+  --chart-label: #71717a;
+}
+.dark {
+  --chart-label: #a1a1aa;
 }
 
 /* Support both class-based and system preference dark mode */
@@ -307,9 +318,9 @@ input[type="range"].dual-range-thumb:focus-visible::-moz-range-thumb {
  * v5 dropped Geography's { default, hover, pressed } style states, so the
  * per-state styling lives here. The base fill/stroke are SVG attributes on
  * the <path>, which these rules override; each shape's dynamic hover colour
- * arrives as --geo-hover-fill. :focus-visible, not :focus — the paths are
- * focusable, and :focus would leave a clicked country lit after the mouse
- * leaves. Plain CSS rather than Tailwind's hover: variant, which is wrapped
+ * arrives as --geo-hover-fill. :focus-visible, not :focus — a click
+ * still focuses a path (they are only out of the tab order), and :focus would
+ * leave a clicked country lit after the mouse leaves. Plain CSS rather than Tailwind's hover: variant, which is wrapped
  * in @media (hover: hover) and would drop the tap highlight on touch screens.
  */
 .wm-geo,

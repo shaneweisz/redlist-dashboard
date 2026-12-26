@@ -3,6 +3,7 @@
 import React from "react";
 import dynamic from "next/dynamic";
 import { useDashboardState } from "@/hooks/dashboard/useDashboardState";
+import { usePageTitle } from "@/hooks/dashboard/usePageTitle";
 import { DashboardContext } from "@/components/dashboard/DashboardContext";
 
 import { DashboardTaxaSummary } from "@/components/dashboard/DashboardTaxaSummary";
@@ -39,6 +40,7 @@ const PlaceMapView = dynamic(() => import("@/components/mapping/PlaceMapView"), 
 
 export default function RedListView(props: RedListViewProps = {}) {
   const dashboard = useDashboardState(props);
+  usePageTitle(dashboard);
   const brand = useBrand();
   const { assessmentScope, countryScope, error, filters, isNewAssessments, layoutMode, openPlace, panesActive } = dashboard;
 

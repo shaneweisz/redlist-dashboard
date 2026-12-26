@@ -220,7 +220,7 @@ export default function AssessorChart({
             barColor={activeColor}
             yAxisWidth={yAxisWidth}
             leftMargin={-30}
-            rightMargin={55}
+            rightMargin={70}
             xAxisMax={globalMax}
             labelFormatter={(name) => name}
             yAxisTickMaxLength={yAxisTickMaxLength}

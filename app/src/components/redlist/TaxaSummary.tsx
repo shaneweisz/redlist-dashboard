@@ -97,7 +97,7 @@ export default function TaxaSummary({ footerStart, onToggleTaxon, selectedTaxa, 
   const scope = useSummaryScope({ layoutMode, placeScoped, countryScope, realmScope, assessmentScope });
   const { countryPart } = scope;
   const described = useDescribedSource();
-  const { taxa, allTaxon, perTaxa, loading, error } = useTaxaRows(scope, gbifRecordMode, described.describedSource);
+  const { taxa, allTaxon, perTaxa, loading, error, retry } = useTaxaRows(scope, gbifRecordMode, described.describedSource);
   const multiSelect = useMultiSelectHold();
   const tree = useSummaryTree({ scope, gbifRecordMode, selectedTaxa, selectedSubgroups, fullTable });
   useReportSelectedRow({ onSelectedRow, selectedTaxa, selectedSubgroups, subgroupData: tree.subgroupData, taxa, loading });
@@ -155,8 +155,9 @@ export default function TaxaSummary({ footerStart, onToggleTaxon, selectedTaxa, 
 
   if (error) {
     return (
-      <div className="bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 px-4 py-3 rounded-lg">
-        {error}
+      <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl px-4 py-6 text-center text-sm text-zinc-600 dark:text-zinc-400" role="alert">
+        The taxa table failed to load.{" "}
+        <button type="button" onClick={retry} className="underline decoration-dotted hover:text-zinc-900 dark:hover:text-zinc-100">Try again</button>
       </div>
     );
   }

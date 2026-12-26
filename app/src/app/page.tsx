@@ -13,8 +13,9 @@ import { pushDashboardUrl } from "../lib/dashboard/overlay-entry";
 const RedListView = dynamic(
   () => import("../components/redlist/RedListView"),
   {
+    // flex-1: it fills the window as the view will, so the footer doesn't move when that arrives.
     loading: () => (
-      <div className="flex flex-col items-center justify-center py-20">
+      <div className="flex-1 flex flex-col items-center justify-center py-20">
         <div className="animate-spin h-10 w-10 border-4 border-zinc-400 border-t-transparent rounded-full" />
         <p className="mt-4 text-zinc-500 dark:text-zinc-400">
           Loading view...

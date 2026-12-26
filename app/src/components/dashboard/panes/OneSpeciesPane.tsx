@@ -75,7 +75,7 @@ export function OneSpeciesHeader() {
       })()}
       {/* No narrower than the name's own minimum, so it never runs under the badge. */}
       <div className="min-w-[6rem] flex flex-col @[34rem]:flex-row @[34rem]:items-baseline @[34rem]:gap-2" title={s ? [s.scientific_name, s.common_name].filter(Boolean).join(" · ") : undefined}>
-        <h2 className="min-w-[6rem] shrink truncate text-sm leading-tight font-semibold italic text-zinc-900 dark:text-zinc-100">{s?.scientific_name ?? "Species"}</h2>
+        <h2 className="min-w-[6rem] max-w-full shrink-0 truncate text-sm leading-tight font-semibold italic text-zinc-900 dark:text-zinc-100">{s?.scientific_name ?? "Species"}</h2>
         {s?.common_name && <span className="min-w-0 shrink-[100] truncate text-xs leading-tight text-zinc-500 dark:text-zinc-400">{s.common_name}</span>}
       </div>
       {s && s.category !== "NE" && (

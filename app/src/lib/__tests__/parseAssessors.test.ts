@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import fs from "fs";
 import path from "path";
-import { parseAssessors, parseInstitutions, withoutAffiliation, COMMA_BEARING_INSTITUTIONS } from "../parseAssessors";
+import { parseAssessors, parseInstitutions, withoutAffiliation, AMPERSAND_BEARING_ORGANISATIONS, COMMA_BEARING_INSTITUTIONS } from "../parseAssessors";
 
 describe("parseAssessors", () => {
   it("returns empty array for null/undefined/empty", () => {
@@ -108,6 +108,53 @@ describe("parseAssessors", () => {
       "Stuart, S.N.",
     ]);
   });
+});
+
+describe("organisations with an ampersand in their name", () => {
+  it("keeps each in one piece, alone or among other credits", () => {
+    for (const org of AMPERSAND_BEARING_ORGANISATIONS) {
+      expect(parseAssessors(org)).toEqual([org]);
+      expect(parseAssessors(`O'Sullivan, R.J. & ${org}`)).toEqual(["O'Sullivan, R.J.", org]);
+      expect(parseAssessors(`${org}, Kalema, J. & Beentje, H.J.`)).toEqual([org, "Kalema, J.", "Beentje, H.J."]);
+      expect(parseAssessors(`Kalema, J., ${org} & Beentje, H.J.`)).toEqual(["Kalema, J.", org, "Beentje, H.J."]);
+    }
+  });
+
+  it("still splits two organisations", () => {
+    expect(parseAssessors("NatureServe & IUCN SSC Amphibian Specialist Group")).toEqual(["NatureServe", "IUCN SSC Amphibian Specialist Group"]);
+  });
+
+  // The list has to stay true to the data. A name broken by its own " & "
+  // leaves a first half that is credited nowhere without the second ("Tortoise"),
+  // where a real body is ("NatureServe"), and a second half that ends as a
+  // group's name does.
+  const ASSESSED = path.join(process.cwd(), "data", "sync", "lists", "assessed.parquet");
+  const dataIt = fs.existsSync(ASSESSED) ? it : it.skip;
+  dataIt("AMPERSAND_BEARING_ORGANISATIONS still matches what the data contains", async () => {
+    const { DuckDBInstance } = await import("@duckdb/node-api");
+    const conn = await (await DuckDBInstance.create(":memory:")).connect();
+    const rows = (await conn.runAndReadAll(
+      ["assessors", "reviewers", "facilitators", "contributors"]
+        .map((c) => `SELECT latest_${c} AS s FROM '${ASSESSED}' WHERE latest_${c} IS NOT NULL`).join(" UNION "),
+    )).getRowObjects();
+
+    const GROUP = /\b(?:Group|Authority|(?:Sub)?[Cc]ommittee|Project|Programme|Participants|Team|Unit|Network|Workshop)$/;
+    const pairs = new Map<string, Set<string>>();
+    const alone = new Set<string>();
+    for (const r of rows) {
+      // Brackets hold a role, never a credit of their own.
+      const parts = String(r.s).replace(/\([^()]*\)?/g, "").split(" & ").map((p) => p.split(", ").map((x) => x.trim()));
+      parts.forEach((credits, i) => {
+        const last = credits[credits.length - 1];
+        const next = parts[i + 1]?.[0];
+        credits.slice(0, -1).forEach((c) => alone.add(c));
+        if (next && GROUP.test(next) && /\p{L}{3}/u.test(last)) pairs.set(last, (pairs.get(last) ?? new Set()).add(next));
+        else alone.add(last);
+      });
+    }
+    const derived = [...pairs].filter(([left]) => !alone.has(left)).flatMap(([left, rights]) => [...rights].map((r) => `${left} & ${r}`)).sort();
+    expect(derived).toEqual([...AMPERSAND_BEARING_ORGANISATIONS].sort());
+  }, 60_000);
 });
 
 describe("affiliations", () => {

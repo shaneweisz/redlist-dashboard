@@ -8,6 +8,7 @@ import { MarkedText, focusSnippet } from "@/components/redlist/MarkedText";
 import { HoverTooltip } from "@/components/redlist/tooltips";
 import { NARRATIVE_LABELS } from "@/lib/redlist/narrative-fields";
 import { type Species } from "@/lib/dashboard/values";
+import { KEY_BUTTON, KEY_BUTTON_RING } from "@/lib/key-button";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { useSpeciesColumns } from "@/components/dashboard/species-columns";
 
@@ -63,10 +64,11 @@ export function SpeciesRow({ s }: { s: Species }) {
             </div>
           )}
           <div className="min-w-0">
-            {/* The name alone: a match's doubts and a list's lumps are found
+            {/* The name is the row's button for the keyboard, its text still
+                there to select. The name alone: a match's doubts and a list's lumps are found
                 with the filters and read in the species' Taxonomy tab. */}
             <span className="flex items-center min-w-0">
-              <span className="italic font-medium text-zinc-900 dark:text-zinc-100 text-xs md:text-sm truncate">{s.scientific_name}</span>
+              <span {...KEY_BUTTON} className={`italic font-medium text-zinc-900 dark:text-zinc-100 text-xs md:text-sm truncate ${KEY_BUTTON_RING}`}>{s.scientific_name}</span>
             </span>
             {/* With a text search on, the line is kept even without a common
                 name, so every row is one height (see the sentence below). */}

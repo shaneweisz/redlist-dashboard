@@ -7,7 +7,7 @@ import { chartControlClass } from "@/components/redlist/chart-controls";
 import { isOutdated, outdatedCutoffDate } from "@/lib/outdated";
 
 import { HoverTooltip } from "@/components/redlist/tooltips";
-import { THREATENED_SET, type Species } from "@/lib/dashboard/values";
+import { categoryAxisLabel, THREATENED_SET, type Species } from "@/lib/dashboard/values";
 import { CATEGORY_NAMES } from "@/config/taxa";
 import { COMPACT_ROW, FilterBarChart, GbifChartControls, Spinner, YearBarChart } from "@/components/dashboard/parts";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
@@ -57,7 +57,9 @@ export function FilterCharts({ rows = false }: { rows?: boolean } = {}) {
               Threatened
             </button>
         </div>
-        <div className="flex-1 min-h-[150px] flex items-center justify-center">
+        {/* Taller past ten bars (RE, NA and the LR/ ones), so the names never touch. */}
+        <div className="flex-1 flex items-center justify-center"
+          style={{ minHeight: Math.max(150, categoryDataWithPercent.length * 14 + 10) }}>
           {chartsLoading ? (
             <Spinner />
           ) : categoryDataWithPercent.length > 0 ? (
@@ -73,8 +75,8 @@ export function FilterCharts({ rows = false }: { rows?: boolean } = {}) {
               // shorthand, in the hover's heading.
               yAxisWidth={116}
               tickLines={1}
-              rightMargin={64}
-              tickLabel={(code) => CATEGORY_NAMES[code] ?? code}
+              rightMargin={70}
+              tickLabel={categoryAxisLabel}
               labelFormatter={(code) => CATEGORY_NAMES[code] ? `${CATEGORY_NAMES[code]} (${code})` : code}
             />
           ) : null}

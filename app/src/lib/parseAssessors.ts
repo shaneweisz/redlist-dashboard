@@ -95,6 +95,40 @@ function splitPeopleOnAnd(part: string): string[] {
   return out;
 }
 
+/**
+ * Organisation names that genuinely contain an " & ".
+ *
+ * An " & " separates two credits, but in these it is part of the name: without
+ * protecting them, the "Tortoise & Freshwater Turtle Specialist Group" was
+ * counted, charted and searched as a "Tortoise" and a "Freshwater Turtle
+ * Specialist Group" that don't exist.
+ *
+ * Found by reading every credit line in the data, not guessed, and explicit
+ * because no pattern tells them apart: "NatureServe & IUCN SSC Amphibian
+ * Specialist Group" is two bodies. parseAssessors.test.ts looks for others in
+ * assessed.parquet and fails if a later sync brings one.
+ */
+export const AMPERSAND_BEARING_ORGANISATIONS: readonly string[] = [
+  "Australasian Marsupial & Monotreme Specialist Group",
+  "Australasian Reptile & Amphibian Specialist Group",
+  "Eastern Arc Mountains & Coastal Forests CEPF Plant Assessment Project",
+  "Eastern Arc Mountains & Coastal Forests CEPF Plant Assessment Project Participants",
+  "Red List Standards & Petitions Subcommittee",
+  "Tortoise & Freshwater Turtle Specialist Group",
+];
+const AMPERSAND_HALVES = AMPERSAND_BEARING_ORGANISATIONS.map((n) => n.split(" & "));
+
+/** The parts of a line split on " & ", with each protected name's two halves back together. */
+function rejoinOrganisations(parts: string[]): string[] {
+  const out = parts.slice(0, 1);
+  for (const part of parts.slice(1)) {
+    const last = out[out.length - 1];
+    if (AMPERSAND_HALVES.some(([l, r]) => last.endsWith(l) && part.startsWith(r))) out[out.length - 1] = `${last} & ${part}`;
+    else out.push(part);
+  }
+  return out;
+}
+
 export function parseAssessors(raw: string | null | undefined): string[] {
   if (!raw || !raw.trim()) return [];
 
@@ -102,7 +136,7 @@ export function parseAssessors(raw: string | null | undefined): string[] {
   // …but not an " & " inside brackets: "Sadovy, Y. (Grouper & Wrasse
   // Specialist Group)" is one person, not "Sadovy, Y. (Grouper" and a
   // "Wrasse Specialist Group)".
-  const ampersandParts = splitOutsideBrackets(raw, " & ").flatMap(splitPeopleOnAnd);
+  const ampersandParts = rejoinOrganisations(splitOutsideBrackets(raw, " & ")).flatMap(splitPeopleOnAnd);
   const names: string[] = [];
 
   for (const part of ampersandParts) {

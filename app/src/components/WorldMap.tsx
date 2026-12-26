@@ -905,6 +905,8 @@ function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomput
                     <Geography
                       key={geo.rsmKey}
                       geography={geo}
+                      // Out of the tab order: no shape has a key handler, so each was a dead stop.
+                      tabIndex={-1}
                       onMouseEnter={() => {
                         setHoveredCountry(`${name} (FAO ${code.slice(3)})`);
                         setHoveredCountryCode(code);
@@ -965,6 +967,7 @@ function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomput
                       <Geography
                         key={geo.rsmKey}
                         geography={geo}
+                        tabIndex={-1}
                         fill="#e4e4e7"
                         stroke="#d4d4d8"
                         strokeWidth={0.4}
@@ -979,6 +982,7 @@ function WorldMap({ selectedCountries, onCountrySelect, selectedTaxon, precomput
                     <Geography
                       key={geo.rsmKey}
                       geography={geo}
+                      tabIndex={-1}
                       onMouseEnter={() => {
                         // The shape's own label is abbreviated ("Dem. Rep.
                         // Congo"); ALPHA2_TO_NAME has the full name.

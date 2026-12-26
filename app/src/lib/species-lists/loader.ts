@@ -10,7 +10,8 @@
  *
  * Group files are cached here at module level, so every URL, every compare-mode panel
  * and the TaxaSummary species popover share one download per group. The only background
- * fetch is a loaded group's Taxonomy-tab fields (loadTaxonomy), in idle time. No other
+ * fetch is a loaded group's Taxonomy-tab fields (loadTaxonomy), in idle time once no
+ * list is downloading. No other
  * prefetch: a cold click costs ~0.3-2.6s (plants, the largest), and loading
  * every group up front would cost hundreds of MB of browser memory and bandwidth nobody
  * asked for.
@@ -111,6 +112,8 @@ export function groupsForTaxon(taxon: string, manifest: SpeciesListManifest): st
 // ─── Group files ──────────────────────────────────────────────────────────
 
 const groupLoads = new Map<string, Promise<RedListSpecies[]>>();
+/** Lists asked for and not yet in (or failed). */
+let listsDownloading = 0;
 
 /** Load one group file, sharing any download already started for it. */
 export function loadGroup(group: string, kind: SpeciesListKind): Promise<RedListSpecies[]> {
@@ -122,8 +125,11 @@ export function loadGroup(group: string, kind: SpeciesListKind): Promise<RedList
         if (!data) throw new Error(`species-list ${group}.${kind} returned ${status}`);
         return decodeColumns<RedListSpecies>(data);
       });
-    // Once the list is in, its Taxonomy-tab fields, when the browser is idle: ready before a tab opens.
-    if (kind === "assessed") load.then(() => whenIdle(() => { prefetchTaxonomy(group); }), () => {});
+    // Once the lists are in, their Taxonomy-tab fields, when the browser is idle: ready before a tab opens.
+    listsDownloading++;
+    load.then(() => { if (kind === "assessed") taxonomyDue.add(group); }, () => {}).then(() => {
+      if (--listsDownloading === 0) whenIdle(prefetchTaxonomy);
+    });
     load.catch(() => groupLoads.delete(key)); // a later request retries
     groupLoads.set(key, load);
   }
@@ -154,8 +160,18 @@ export function loadTaxonomy(group: string): Promise<Map<number, TaxonomyFields>
   return load;
 }
 
-function prefetchTaxonomy(group: string) {
-  loadTaxonomy(group).catch(() => {});
+/** Groups whose list is in and whose Taxonomy-tab fields have not been asked for ahead of time. */
+const taxonomyDue = new Set<string>();
+
+/**
+ * Not while a list is downloading: "all" is every group's list, and these files, asked for
+ * as each came in, took the connection from the ones its rows still waited for.
+ * The last list to finish, or to fail, asks again.
+ */
+function prefetchTaxonomy() {
+  if (listsDownloading > 0) return;
+  for (const group of taxonomyDue) loadTaxonomy(group).catch(() => {});
+  taxonomyDue.clear();
 }
 
 // ─── A species-list request, answered from the files ──────────────────────

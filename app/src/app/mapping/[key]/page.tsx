@@ -21,7 +21,9 @@ export async function generateMetadata({
   params: Promise<{ key: string }>;
 }): Promise<Metadata> {
   const { key } = await params;
-  const species = await getSpeciesByGbifKey(key).catch(() => null);
+  const species = await getSpeciesByGbifKey(key).catch(() => undefined);
+  // So a dead link's tab has the not-found page's title.
+  if (species === null) notFound();
   return {
     title: species ? `${species.scientific_name} — GBIF occurrences` : "GBIF occurrences",
     description: species

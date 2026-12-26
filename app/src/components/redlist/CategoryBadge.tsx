@@ -11,7 +11,8 @@ export function CategoryBadge({ code, named = false, className = "px-1.5 py-0.5 
   className?: string;
 }) {
   const name = categoryName(code);
-  const category = normalizeCategory(code);
+  // An old code with a colour of its own (LR/nt) keeps it, as in the species list.
+  const category = code in CATEGORY_COLORS ? code : normalizeCategory(code);
   const color = CATEGORY_COLORS[category] ?? CATEGORY_COLORS.NE;
   return (
     <span
