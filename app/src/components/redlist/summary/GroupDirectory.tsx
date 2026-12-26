@@ -1,7 +1,7 @@
 import type { MouseEvent, Ref } from "react";
 import TaxaIcon from "@/components/TaxaIcon";
 import { rememberPlace } from "@/hooks/summary/useSectionNav";
-import { dashboardHref, type GroupsView } from "@/lib/filter-params";
+import type { GroupsView } from "@/lib/filter-params";
 import { countNamedGroups, directoryRows, shortGroupName } from "@/lib/summary/ssc";
 import type { FlatRow, FlatSection } from "@/lib/summary/types";
 import { findNode } from "@/lib/taxonomy-utils";
@@ -46,7 +46,7 @@ function GroupLink({ row, catchAll = false, nav }: { row: FlatRow; catchAll?: bo
     nav.onNavigateToSubgroup?.(taxon, row.group);
   };
   return (
-    <a href={dashboardHref({ taxa: new Set([taxon]), subgroups: new Set([row.group]) })} title={row.name} onClick={open}
+    <a href={nav.subgroupHref?.(taxon, row.group)} title={row.name} onClick={open}
       onMouseEnter={() => nav.onHoverTaxon?.(row.group)} onMouseLeave={() => nav.onHoverTaxon?.(null)}
       className={`group flex min-h-7 max-sm:min-h-11 items-center gap-3 rounded-md px-2 py-1 leading-tight break-inside-avoid scroll-mt-[var(--ssc-stuck)] hover:bg-zinc-200/60 dark:hover:bg-zinc-800 ${catchAll
         ? "mt-1 text-[13px] text-zinc-500 dark:text-zinc-400 max-sm:justify-between"

@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import TaxaSummary from "@/components/redlist/TaxaSummary";
-import type { LayoutMode } from "@/hooks/useFilterParams";
+import { dashboardHref, openSubgroupStep, type LayoutMode } from "@/hooks/useFilterParams";
 import { ALPHA2_TO_NAME } from "@/lib/countries";
 import { placeName } from "@/lib/fao-areas";
 import { Spinner, WorldMap } from "@/components/dashboard/parts";
@@ -163,6 +163,7 @@ export function DashboardTaxaSummary({ fullTable = false, onReselect, layoutOver
       onSelectedRow={setSelectedRow}
       onHoverTaxon={hoverTaxon}
       onToggleSubgroup={toggleSubgroup}
+      subgroupHref={(taxonId, subgroupId) => dashboardHref(openSubgroupStep(filters, taxonId, subgroupId))}
       onNavigateToSubgroup={(taxonId, subgroupId) => {
         // Navigate directly to a taxon + subgroup atomically (avoids clearAllFilters race,
         // and pushes a single history entry so one back-press undoes the whole navigation —

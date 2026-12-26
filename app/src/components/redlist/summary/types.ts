@@ -26,6 +26,8 @@ export interface SummaryNav {
   onToggleTaxon: (taxonId: string, event: MouseEvent) => void;
   onToggleSubgroup: (subgroupId: string) => void;
   onNavigateToSubgroup?: (taxonId: string, subgroupId: string) => void;
+  /** The address onNavigateToSubgroup goes to, for a link that opens in a new tab too. */
+  subgroupHref?: (taxonId: string, subgroupId: string) => string;
   onLayoutModeChange: (mode: LayoutMode) => void;
   onReselect?: () => void;
   onHoverTaxon?: (id: string | null) => void;

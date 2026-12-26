@@ -7,6 +7,7 @@ import {
   soleSelectionId, subgroupFigures, withGbifMode, withNeCount,
 } from "../rows";
 import { summaryScope } from "../scope";
+import { dashboardHref, openSubgroupStep, parseParams } from "@/lib/filter-params";
 import { countNamedGroups, countRows, directoryRows, filterSections, flatRowTargetId, sectionLabel, shortGroupName, sscGroupsUrl, sscSectionsFrom, table1aTarget } from "../ssc";
 import type { FlatRow, FlatSection, SubGroupSummary, TaxonSummary } from "../types";
 
@@ -262,6 +263,11 @@ describe("Specialist Group sections", () => {
     expect(ids(false)).toEqual(["a", "b", "c"]);
     expect(directoryRows(section, true).catchAll?.group).toBe("other");
     expect(countNamedGroups([section, sections[0]])).toBe(5);
+  });
+
+  it("opens a group from the directory with the record mode kept, in its link as in its click", () => {
+    const href = dashboardHref(openSubgroupStep(parseParams("?layout=ssc&groups=table&records=georeferenced"), "mammals", "ssc-bat"));
+    expect(href).toBe("/?taxa=ssc-bat&records=georeferenced");
   });
 
   it("shortens a group's name for a list of groups", () => {

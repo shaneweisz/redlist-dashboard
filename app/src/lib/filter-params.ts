@@ -856,6 +856,14 @@ export function placeViewStep(prev: FilterState): FilterState {
   });
 }
 
+/** A sub-group opened from a flat table or the Specialist Groups, all else as it was. `origin`: the view it stays in the place of. */
+export function openSubgroupStep(prev: FilterState, taxonId: string, subgroupId: string, origin: LayoutMode = null): FilterState {
+  return {
+    ...prev, taxa: new Set([taxonId]), subgroups: new Set([subgroupId]),
+    layoutMode: null, originLayout: origin, groupsView: "name", ...SPECIES_SCOPED_RESET,
+  };
+}
+
 /**
  * Clear all, and the reset on a taxon change: every filter goes, and where
  * the reader is stays (a place, the countries of the Country view, the realm

@@ -36,6 +36,8 @@ interface Props {
   onToggleSubgroup: (subgroupId: string) => void;
   /** Navigate directly to a taxon + subgroup (used by Table 1a click-through) */
   onNavigateToSubgroup?: (taxonId: string, subgroupId: string) => void;
+  /** The address that goes to. */
+  subgroupHref?: (taxonId: string, subgroupId: string) => string;
   /** Always every taxon's row, whatever is selected, the selected one
    *  marked: the table as a picker to change taxon with, not the page's
    *  record of where it is. */
@@ -97,7 +99,7 @@ interface Props {
  * flat views' sections and the columns each have a hook (hooks/summary/); the
  * arithmetic is in lib/summary/; the rows are in ./summary/.
  */
-export default function TaxaSummary({ footerStart, onToggleTaxon, selectedTaxa, selectedSubgroups, onToggleSubgroup, onNavigateToSubgroup, fullTable = false, onReselect, disableAllSpecies, layoutMode, onLayoutModeChange, groupsView = "name", onGroupsViewChange, countryModeContent, countryPillsContent, countryMapCompact = false, countryScope, realmScope, realmModeContent, placeScoped = false, onSelectedRow, onHoverTaxon, gbifRecordMode = DEFAULT_GBIF_RECORD_MODE, assessmentScope = null }: Props) {
+export default function TaxaSummary({ footerStart, onToggleTaxon, selectedTaxa, selectedSubgroups, onToggleSubgroup, onNavigateToSubgroup, subgroupHref, fullTable = false, onReselect, disableAllSpecies, layoutMode, onLayoutModeChange, groupsView = "name", onGroupsViewChange, countryModeContent, countryPillsContent, countryMapCompact = false, countryScope, realmScope, realmModeContent, placeScoped = false, onSelectedRow, onHoverTaxon, gbifRecordMode = DEFAULT_GBIF_RECORD_MODE, assessmentScope = null }: Props) {
   const scope = useSummaryScope({ layoutMode, placeScoped, countryScope, realmScope, assessmentScope });
   const { countryPart } = scope;
   const described = useDescribedSource();
@@ -184,7 +186,7 @@ export default function TaxaSummary({ footerStart, onToggleTaxon, selectedTaxa, 
   };
   const nav: SummaryNav = {
     selectedTaxa, selectedSubgroups, fullTable, disableAllSpecies,
-    onToggleTaxon, onToggleSubgroup, onNavigateToSubgroup, onLayoutModeChange, onReselect, onHoverTaxon,
+    onToggleTaxon, onToggleSubgroup, onNavigateToSubgroup, subgroupHref, onLayoutModeChange, onReselect, onHoverTaxon,
     holdMultiSelect: multiSelect.hold,
   };
   // Every taxon's row shows: as a picker, or while a multi-select is under way.
