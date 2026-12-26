@@ -17,7 +17,7 @@ import type { RowLayout, SummaryNav } from "./types";
 const ROW_TEXT = "text-sm md:text-base text-zinc-700 dark:text-zinc-300";
 
 /** One group's row: a Specialist Group, or a row of Table 1a. */
-function GroupRow({ row, catchAll, layout, nav }: { row: ResolvedFlatRow; catchAll: boolean; layout: RowLayout; nav: SummaryNav }) {
+function GroupRow({ row, catchAll, groupFilter, layout, nav }: { row: ResolvedFlatRow; catchAll: boolean; groupFilter: string; layout: RowLayout; nav: SummaryNav }) {
   const { isVisible, sscMode, taxonCellPad } = layout;
   return (
     <tr
@@ -32,7 +32,7 @@ function GroupRow({ row, catchAll, layout, nav }: { row: ResolvedFlatRow; catchA
           // onNavigateToSubgroup clears the layout atomically as part of the
           // same history push — don't also clear it here, or the navigation
           // splits into two separate back-button steps.
-          if (layout.sscPage) rememberPlace();
+          if (layout.sscPage) rememberPlace(groupFilter);
           nav.onNavigateToSubgroup?.(row.parentTaxon ?? "mammals", row.group);
           return;
         }
@@ -50,8 +50,9 @@ function GroupRow({ row, catchAll, layout, nav }: { row: ResolvedFlatRow; catchA
       <td className={`${stickyClasses} ${taxonCellPad} whitespace-nowrap w-0 max-w-[160px] sm:max-w-[240px] lg:max-w-[300px] bg-white dark:bg-zinc-900`}>
         <span className={`flex items-center gap-1.5 ${layout.sscPage ? "sm:pl-7" : sscMode ? "pl-9" : "pl-4"} min-w-0`}>
           {sscMode ? (
-            // A button, so the keyboard reaches it; its click is the row's.
-            <button type="button" title={row.name} className={`text-sm text-left cursor-pointer truncate max-sm:whitespace-normal hover:underline ${catchAll ? "text-zinc-500 dark:text-zinc-400" : "text-zinc-900 dark:text-zinc-100"}`}>
+            // A button, so the keyboard reaches it; its click is the row's. Tabbed
+            // to, it scrolls clear of what is stuck above it (TaxaSummary's --ssc-stuck).
+            <button type="button" title={row.name} className={`scroll-mt-[var(--ssc-stuck)] text-sm text-left cursor-pointer truncate max-sm:whitespace-normal hover:underline ${catchAll ? "text-zinc-500 dark:text-zinc-400" : "text-zinc-900 dark:text-zinc-100"}`}>
               {shortGroupName(row.name)}
             </button>
           ) : (
@@ -192,7 +193,7 @@ function Section({ section, flat, layout, nav }: { section: FlatSection; flat: F
       </tr>
       {/* The section's rows, its catch-all row (if it has one) last. An SSC
           section shows its groups once opened; Table 1a's always. */}
-      {(!sscMode || sectionOpen) && catchAllLast(rows, section.catchAllId).map((row) => <GroupRow key={row.group} row={row} catchAll={row.group === section.catchAllId} layout={layout} nav={nav} />)}
+      {(!sscMode || sectionOpen) && catchAllLast(rows, section.catchAllId).map((row) => <GroupRow key={row.group} row={row} catchAll={row.group === section.catchAllId} groupFilter={flat.groupFilter} layout={layout} nav={nav} />)}
     </>
   );
 }

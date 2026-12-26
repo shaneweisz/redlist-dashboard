@@ -135,7 +135,7 @@ export function SummaryHead({ layout, columns, menuButtonRef, flat, described, o
  * when the column shows, so one hidden by a scope reads as unticked whatever
  * the reader chose for it.
  */
-export function ColumnMenu({ columns, menuRef }: { columns: SummaryColumnsState; menuRef: RefObject<HTMLDivElement | null> }) {
+export function ColumnMenu({ columns, menuRef, sscPage }: { columns: SummaryColumnsState; menuRef: RefObject<HTMLDivElement | null>; sscPage: boolean }) {
   if (!columns.menuOpen) return null;
   return createPortal(
     <div
@@ -148,7 +148,8 @@ export function ColumnMenu({ columns, menuRef }: { columns: SummaryColumnsState;
       {COLUMN_IDS.map((col) => (
         <label
           key={col}
-          className="flex items-center gap-2 px-3 py-1.5 text-xs text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-700/50 cursor-pointer"
+          // The Specialist Group page leaves Described out on a phone, whatever is ticked.
+          className={`flex items-center gap-2 px-3 py-1.5 text-xs text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-700/50 cursor-pointer ${sscPage && col === "described" ? "max-sm:hidden" : ""}`}
         >
           <input
             type="checkbox"

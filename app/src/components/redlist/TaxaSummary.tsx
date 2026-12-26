@@ -119,7 +119,7 @@ export default function TaxaSummary({ footerStart, onToggleTaxon, selectedTaxa, 
     const done = scrollBoxRef(el);
     return () => { boxRef.current = null; done?.(); };
   }, [scrollBoxRef]);
-  const sectionNav = useSectionNav({ on: sscPage && !flat.loading && !(loading && taxa.length === 0) && !!flat.sections, boxRef });
+  const sectionNav = useSectionNav({ on: sscPage && !flat.loading && !(loading && taxa.length === 0) && !!flat.sections, boxRef, sections: flat.sections, filterGroups: flat.filterGroups });
   const stuck = sscPage && sectionNav.fits;
 
   // Only the very first load (no data at all yet, in any mode) blanks the
@@ -189,7 +189,7 @@ export default function TaxaSummary({ footerStart, onToggleTaxon, selectedTaxa, 
         wrapper below) rather than the map replacing the whole component —
         clicking a country narrows the map/table together; only clicking a
         taxon row exits the layout to reveal the full charts view. */}
-    {!countryMode && <ColumnMenu columns={columns} menuRef={menuRef} />}
+    {!countryMode && <ColumnMenu columns={columns} menuRef={menuRef} sscPage={sscPage} />}
     {/* Country view: map-only landing until a country's actually picked,
         THEN side-by-side map/table. Uses `contents` to no-op the table
         wrapper entirely outside country mode, rather than branching (and
@@ -242,7 +242,7 @@ export default function TaxaSummary({ footerStart, onToggleTaxon, selectedTaxa, 
             mb-4 (see the ternary a few lines up), so skip it here to avoid
             doubling up. */}
         {sscPage && !flat.failed && <SectionBar flat={flat} sections={sectionNav} />}
-        <div ref={setBox} data-summary-table className={`relative bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl ${stuck ? "overflow-clip" : "overflow-x-auto"} ${countryMode ? (countryTableSmall ? "flex-1 [zoom:.75]" : "flex-1") : "mb-4"}`} style={rightFade}>
+        <div ref={setBox} data-summary-table className={`relative bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl ${stuck ? "overflow-clip" : "overflow-x-auto"} ${countryMode ? (countryTableSmall ? "flex-1 [zoom:.75]" : "flex-1") : "mb-4"}`} style={{ ...rightFade, ...(sscPage ? { "--ssc-stuck": `${sectionNav.offset + (stuck ? 44 : 8)}px` } : {}) } as React.CSSProperties}>
           {/* Country view's table is a column beside the map: a deep
               sub-group's long name ("Eulipotyphla (Hedgehogs, Shrews and
               Relatives)") widened the sticky name column until the table
