@@ -189,7 +189,7 @@ export default function TaxaSummary({ footerStart, onToggleTaxon, selectedTaxa, 
         wrapper below) rather than the map replacing the whole component —
         clicking a country narrows the map/table together; only clicking a
         taxon row exits the layout to reveal the full charts view. */}
-    {!countryMode && <ColumnMenu columns={columns} menuRef={menuRef} sscPage={sscPage} />}
+    {!countryMode && <ColumnMenu columns={columns} menuRef={menuRef} />}
     {/* Country view: map-only landing until a country's actually picked,
         THEN side-by-side map/table. Uses `contents` to no-op the table
         wrapper entirely outside country mode, rather than branching (and
@@ -251,7 +251,7 @@ export default function TaxaSummary({ footerStart, onToggleTaxon, selectedTaxa, 
               width there instead, and a longer name wraps onto a second line
               (cut short, "Eulipotyphla (Hedgehogs…" hid what the group is;
               with no set width, every name wrapped at its first space). */}
-          <table className={countryMode ? `w-full [&_tbody_td:first-child]:whitespace-normal ${countryTableSmall ? "[&_tbody_td:first-child>div]:w-[11.5rem]" : "[&_tbody_td:first-child>div]:w-[10rem] sm:[&_tbody_td:first-child>div]:w-[15rem]"} [&_tbody_td:first-child>div>span]:min-w-0 [&_tbody_td:first-child>div>span]:break-words` : sscPage ? "w-full [&_tbody_td]:py-1.5 [&_[data-percent-bar]]:min-w-0 sm:[&_[data-percent-bar]]:min-w-[160px] max-lg:[&_:is(th,td)]:px-2 max-sm:[&_:is(th,td)]:px-1.5 max-sm:[&_[data-bar-track]]:hidden max-sm:[&_[data-bar-percent]]:hidden" : "w-full"}>
+          <table className={countryMode ? `w-full [&_tbody_td:first-child]:whitespace-normal ${countryTableSmall ? "[&_tbody_td:first-child>div]:w-[11.5rem]" : "[&_tbody_td:first-child>div]:w-[10rem] sm:[&_tbody_td:first-child>div]:w-[15rem]"} [&_tbody_td:first-child>div>span]:min-w-0 [&_tbody_td:first-child>div>span]:break-words` : sscPage ? "w-full sm:[&_tbody_td]:py-1.5 sm:[&_[data-percent-bar]]:min-w-[160px] sm:max-lg:[&_:is(th,td)]:px-2" : "w-full"}>
             <SummaryHead layout={layout} columns={columns} menuButtonRef={menuButtonRef} flat={flat} described={described}
               onViewTable1a={!layoutMode && !fullTable && selectedTaxa.size === 0 ? () => onLayoutModeChange("table1a") : undefined} />
         <tbody className="transition-opacity duration-200">

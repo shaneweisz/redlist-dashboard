@@ -195,13 +195,13 @@ function PercentBar({ percent, color, isAll = false, count, fontWeight, flagOver
           {count.toLocaleString()}
         </span>
       )}
-      <div data-bar-track className="flex-1 min-w-[40px] h-3.5 sm:h-2.5 rounded-full bg-zinc-200 dark:bg-zinc-700 overflow-hidden">
+      <div className="flex-1 min-w-[40px] h-3.5 sm:h-2.5 rounded-full bg-zinc-200 dark:bg-zinc-700 overflow-hidden">
         <div
           className={`h-full rounded-full transition-all ${neutral ? "bg-zinc-500 dark:bg-zinc-400" : ""}`}
           style={{ width: `${clampedPercent}%`, backgroundColor: neutral ? undefined : fillColor }}
         />
       </div>
-      <span data-bar-percent className="text-xs md:text-sm tabular-nums text-zinc-500 dark:text-zinc-400 w-[44px] sm:w-[52px] text-right flex-shrink-0">
+      <span className="text-xs md:text-sm tabular-nums text-zinc-500 dark:text-zinc-400 w-[44px] sm:w-[52px] text-right flex-shrink-0">
         {percent.toFixed(1)}%
       </span>
       {flagOver100 && (

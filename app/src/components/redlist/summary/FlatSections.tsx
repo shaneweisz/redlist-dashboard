@@ -61,7 +61,7 @@ function GroupRow({ row, catchAll, groupFilter, layout, nav }: { row: ResolvedFl
         </span>
       </td>
       {isVisible("described") && (
-        <td className={`${numericTdNoDividerClasses} ${layout.sscPage ? "max-sm:hidden" : ""}`}>
+        <td className={numericTdNoDividerClasses}>
           <span className={`${ROW_TEXT} tabular-nums inline-flex items-center gap-1`}>
             {row.estimatedDescribed.toLocaleString()}
             <DescribedInfoIcon nodeId={row.group} source={row.describedSource} />
@@ -159,7 +159,7 @@ function Section({ section, flat, layout, nav }: { section: FlatSection; flat: F
         </td>
         )}
         {isVisible("described") && (
-          <td className={`${numericTdNoDividerClasses} ${layout.sscPage ? "max-sm:hidden" : ""}`}>
+          <td className={numericTdNoDividerClasses}>
             <span className={`${sscMode ? "text-sm md:text-base" : "text-sm font-semibold"} text-zinc-700 dark:text-zinc-300 tabular-nums`}>{sub.described.toLocaleString()}</span>
           </td>
         )}
