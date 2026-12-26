@@ -115,7 +115,7 @@ export function ChecklistCard() {
             <p className="mt-1 text-[11px] text-zinc-500 dark:text-zinc-400">
               {oneUrl ? (
                 <a href={oneUrl} target="_blank" rel="noopener noreferrer" className="underline decoration-dotted underline-offset-2 hover:text-zinc-700 dark:hover:text-zinc-200">
-                  {checklistName(one)}{oneInfo?.version ? `, ${oneInfo.version}` : ""} ↗
+                  {checklistName(one)}{oneInfo?.version ? `, ${oneInfo.version}` : ""}
                 </a>
               ) : <>{checklistName(one)}{oneInfo?.version ? `, ${oneInfo.version}` : ""}</>}
             </p>

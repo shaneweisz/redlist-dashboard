@@ -152,7 +152,7 @@ function TraitsTable({ traits, dataUrl }: { traits: EolTraitGroup[]; dataUrl: st
                   <td className="py-1 align-top text-right">
                     {t.source && (
                       <a href={t.source} target="_blank" rel="noopener noreferrer" className="text-zinc-400 hover:text-blue-600 dark:hover:text-blue-400" title={`Source: ${t.source}`}>
-                        ↗
+                        Source
                       </a>
                     )}
                   </td>
@@ -163,7 +163,7 @@ function TraitsTable({ traits, dataUrl }: { traits: EolTraitGroup[]; dataUrl: st
         </table>
       </div>
       <a href={dataUrl} target="_blank" rel="noopener noreferrer" className="text-xs text-blue-600 dark:text-blue-400 hover:underline mt-1.5 inline-block">
-        View full trait data on EOL ↗
+        View full trait data on EOL
       </a>
     </div>
   );
@@ -225,7 +225,7 @@ export default function EolSummary({ scientificName }: { scientificName: string 
         </svg>
         {pageUrl ? (
           <a href={pageUrl} target="_blank" rel="noopener noreferrer" className="text-sm font-medium text-blue-600 dark:text-blue-400 hover:underline">
-            {data.scientificName} — Encyclopedia of Life ↗
+            {data.scientificName} — Encyclopedia of Life
           </a>
         ) : (
           <span className="text-sm font-medium text-zinc-700 dark:text-zinc-300">{data.scientificName}</span>
