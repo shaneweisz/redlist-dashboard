@@ -60,7 +60,69 @@ function resolveRouteDirs(route: string): string[] {
   return dirs;
 }
 
+/** The route keys of one of the two maps. */
+function keysOf(map: "outputFileTracingIncludes" | "outputFileTracingExcludes"): string[] {
+  const src = fs.readFileSync(CONFIG_PATH, "utf-8");
+  const body = src.slice(src.indexOf(`${map}: {`));
+  return [...body.slice(0, body.indexOf("\n  },")).matchAll(/^\s*"(\/[^"]*)":/gm)].map((m) => m[1]);
+}
+
+const SRC_DIR = path.join(APP_DIR, "..");
+const DUCKDB_MODULE = path.join(SRC_DIR, "lib", "data", "species-duckdb.ts");
+
+/** The file an import names, if it is one of ours. */
+function resolveImport(from: string, spec: string): string | null {
+  const base = spec.startsWith("@/") ? path.join(SRC_DIR, spec.slice(2)) : spec.startsWith(".") ? path.join(path.dirname(from), spec) : null;
+  if (!base) return null;
+  return [base, `${base}.ts`, `${base}.tsx`, path.join(base, "index.ts")].find((f) => fs.existsSync(f) && fs.statSync(f).isFile()) ?? null;
+}
+
+const importsOf = new Map<string, string[]>();
+function imports(file: string): string[] {
+  let found = importsOf.get(file);
+  if (!found) {
+    const src = fs.readFileSync(file, "utf-8");
+    // Types are gone by the time the build traces files.
+    found = [...src.matchAll(/(?:^|\n)\s*(?:import|export)\s+(?!type\b)(?:[^"';]*?\sfrom\s+)?["']([^"']+)["']|\bimport\(\s*["']([^"']+)["']\s*\)/g)]
+      .map((m) => resolveImport(file, m[1] ?? m[2])).filter((f): f is string => f !== null);
+    importsOf.set(file, found);
+  }
+  return found;
+}
+
+function reaches(file: string, target: string): boolean {
+  const seen = new Set<string>(), queue = [file];
+  for (let f = queue.pop(); f; f = queue.pop()) {
+    if (f === target) return true;
+    if (seen.has(f)) continue;
+    seen.add(f);
+    queue.push(...imports(f));
+  }
+  return false;
+}
+
+/** Every route or page that queries the sync through DuckDB, by its directory. */
+const duckdbRouteDirs = (fs.readdirSync(APP_DIR, { recursive: true }) as string[])
+  .filter((f) => ROUTE_FILES.includes(path.basename(f)) && !f.includes("__tests__"))
+  .map((f) => path.join(APP_DIR, f))
+  .filter((f) => reaches(f, DUCKDB_MODULE))
+  .map((f) => path.dirname(f));
+
 describe("next.config.ts file tracing", () => {
+  it("finds the routes that use DuckDB (guards the import walk itself)", () => {
+    expect(duckdbRouteDirs).toContain(path.join(APP_DIR, "api", "literature-link"));
+    expect(duckdbRouteDirs.length).toBeGreaterThan(15);
+  });
+
+  // A route that comes to use DuckDB, often through a shared module, and isn't
+  // listed fails only on Vercel: without the exclude the whole sync is bundled
+  // and the deploy is refused; without the include libduckdb.so is missing and
+  // every request to it fails.
+  it.each(["outputFileTracingIncludes", "outputFileTracingExcludes"] as const)("%s lists every route that uses DuckDB", (map) => {
+    const listed = new Set(keysOf(map).flatMap(resolveRouteDirs));
+    expect(duckdbRouteDirs.filter((d) => !listed.has(d)).map((d) => path.relative(APP_DIR, d))).toEqual([]);
+  });
+
   it("finds the tracing keys at all (guards the parser itself)", () => {
     const keys = tracingRouteKeys();
     expect(keys.length).toBeGreaterThan(10);
