@@ -19,6 +19,7 @@
 import {
   cleanAbstract,
   cleanText,
+  cleanTitle,
   formatAuthors,
   mapWorkType,
   mentionsAnyVariant,
@@ -38,6 +39,7 @@ interface CoreWork {
   yearPublished?: number | null;
   publisher?: string | null;
   documentType?: string | null;
+  fieldOfStudy?: string | null;
   downloadUrl?: string | null;
   authors?: Array<{ name?: string | null }> | null;
   links?: Array<{ type?: string | null; url?: string | null }> | null;
@@ -47,6 +49,14 @@ interface CoreResponse {
   totalHits?: number;
   results?: CoreWork[];
 }
+
+/**
+ * What CORE's `fieldOfStudy` says of a figure or table deposited on its own
+ * (figshare's copies of a PLOS paper's: "Survival curves of Atelopus zeteki…",
+ * DOI …pone.0093356.g001). They have no document type, and aren't works: five
+ * of the 29 records kept for Atelopus zeteki.
+ */
+const NOT_WORKS = new Set(["image", "figure", "dataset"]);
 
 export const coreSource: SourceAdapter = {
   id: "core",
@@ -71,6 +81,7 @@ export const coreSource: SourceAdapter = {
         headers: { Authorization: `Bearer ${apiKey}` },
       });
       const works = (data.results ?? [])
+        .filter((r) => !NOT_WORKS.has((r.fieldOfStudy ?? "").toLowerCase()))
         .map(toWork)
         .filter((w): w is LiteratureWork => w !== null)
         // CORE's query matches tokens, so an "Encephalartos woodii" search
@@ -84,7 +95,7 @@ export const coreSource: SourceAdapter = {
 };
 
 function toWork(raw: CoreWork): LiteratureWork | null {
-  const title = cleanText(raw.title);
+  const title = cleanTitle(raw.title);
   if (!title) return null;
 
   const doi = normalizeDoi(raw.doi);

@@ -192,8 +192,23 @@ describe("zenodoSource", () => {
   it("sends the variants as an OR of quoted phrases, newest first", async () => {
     mockFetch({ hits: { total: 0, hits: [] } });
     await zenodoSource.fetch({ ...QUERY, nameVariants: ["Aloe vera", "Aloe verum"] });
-    expect(decodeURIComponent(lastUrl)).toContain('q="Aloe vera" OR "Aloe verum"');
+    expect(decodeURIComponent(lastUrl)).toContain('q=("Aloe vera" OR "Aloe verum") AND ');
     expect(lastUrl).toContain("sort=newest");
+  });
+
+  it("asks for works, not the figures and datasets deposited beside them", async () => {
+    mockFetch({ hits: { total: 0, hits: [] } });
+    await zenodoSource.fetch(QUERY);
+    expect(new URL(lastUrl).searchParams.get("q")).toBe('("Panthera leo") AND NOT resource_type.type:(image OR dataset)');
+  });
+
+  it("shows a title's italics as text, not as markup", async () => {
+    mockFetch({ hits: { total: 1, hits: [{ id: 2, metadata: { title: "<i>Panthera leo</i> skin secretions and CO<sub>2</sub> where n < 5 and p > 0.05" } }] } });
+    expect((await zenodoSource.fetch(QUERY)).works[0].title).toBe("Panthera leo skin secretions and CO2 where n < 5 and p > 0.05");
+  });
+
+  it("declares a longer budget than the default", () => {
+    expect(zenodoSource.timeoutMs).toBeGreaterThan(8_000);
   });
 
   it("never asks for more than the anonymous page-size cap", async () => {
@@ -458,6 +473,23 @@ describe("coreSource", () => {
     });
     const result = await coreSource.fetch(QUERY);
     expect(result.works.map((w) => w.title)).toEqual(["Diet of Panthera leo in Kenya"]);
+  });
+
+  it("leaves out a paper's figures and tables deposited on their own", async () => {
+    mockFetch({
+      totalHits: 3,
+      results: [
+        { id: 1, title: "Fungal infection intensity of Panthera leo", documentType: "research article", fieldOfStudy: "Biology" },
+        { id: 2, title: "Survival curves of <i>Panthera leo</i>", doi: "10.1371/journal.pone.0093356.g001", fieldOfStudy: "Image" },
+        { id: 3, title: "Summary of <i>Panthera leo</i> infection intensity", doi: "10.1371/journal.pone.0093356.t001", fieldOfStudy: "Dataset" },
+      ],
+    });
+    expect((await coreSource.fetch(QUERY)).works.map((w) => w.title)).toEqual(["Fungal infection intensity of Panthera leo"]);
+  });
+
+  it("shows a title's italics as text, not as markup", async () => {
+    mockFetch({ totalHits: 1, results: [{ id: 1, title: "When defenses fail: <i>Panthera leo</i> skin secretions" }] });
+    expect((await coreSource.fetch(QUERY)).works[0].title).toBe("When defenses fail: Panthera leo skin secretions");
   });
 
   it("declares a longer budget than the default", () => {
