@@ -3,7 +3,7 @@
 import React from "react";
 import { placeLabel } from "@/lib/place";
 import { placeOnMap } from "@/lib/mapping/place-on-map";
-import LiteratureTimeline from "@/components/LiteratureTimeline";
+import LiteratureTab from "@/components/literature/LiteratureTab";
 import RedListAssessments, { type CurrentAssessment } from "@/components/RedListAssessments";
 import ScopedRedListAssessments from "@/components/redlist/ScopedRedListAssessments";
 import CitesSummary from "@/components/CitesSummary";
@@ -27,7 +27,7 @@ import { TextHighlightContext } from "@/components/redlist/MarkedText";
 export function SpeciesDetail({ speciesKey, fill = false }: { speciesKey: string; fill?: boolean }) {
   const {
     activeDetailTab, assessmentHistory, assessmentScope, candidateRole,
-    findSpecies, isNewAssessments, mounted, setActiveDetailTab, setCandidateRole,
+    findSpecies, mounted, setActiveDetailTab, setCandidateRole,
     speciesDetails, synonymsBySpecies, visitedTabs, assessmentText, textSnippets, placeState,
   } = useDashboard();
   // In a place, the species' map is of its records there.
@@ -181,14 +181,7 @@ export function SpeciesDetail({ speciesKey, fill = false }: { speciesKey: string
       )}
       {(assessmentYear || s.category === "NE") && (visitedTabs.has("literature")) && (
         <div className="p-4" style={{ display: activeDetailTab === "literature" ? undefined : "none" }}>
-          <LiteratureTimeline
-            scientificName={s.scientific_name}
-            assessmentDate={s.assessment_date ?? null}
-            assessmentId={s.assessment_id ? String(s.assessment_id) : null}
-            assessmentYear={assessmentYear}
-            taxonGroup={s.taxon_group}
-            syncedCounts={isNewAssessments ? { openalex: s.openalex_works ?? null, bhl: s.bhl_works ?? null } : undefined}
-          />
+          <LiteratureTab species={s} assessmentYear={assessmentYear} />
         </div>
       )}
       {visitedTabs.has("col") && (

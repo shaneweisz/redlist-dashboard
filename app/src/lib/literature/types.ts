@@ -132,3 +132,21 @@ export interface SourceAdapter {
   appliesTo?(query: Pick<SourceQuery, "taxonGroup">): boolean;
   fetch(query: SourceQuery): Promise<SourceResult>;
 }
+
+/** A paper naming the species in its title or abstract (lib/literature/papers.ts). */
+export interface SpeciesPaper extends LiteratureWork {
+  /** In the monthly count. False: found only by today's search for the name. */
+  counted: boolean;
+}
+
+export interface SpeciesPapers {
+  /** Newest first. */
+  works: SpeciesPaper[];
+  /** There are more than are listed: these are the most recent. */
+  truncated: boolean;
+  /** Whether the counted works could be read (`partial`: some couldn't be looked up), and the search made. */
+  counted: "ok" | "partial" | "error";
+  searched: "ok" | "error";
+  /** Whether the assessment's references could be read, to mark the papers it cites. */
+  cited: "ok" | "error";
+}

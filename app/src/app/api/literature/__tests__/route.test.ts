@@ -36,6 +36,10 @@ vi.mock("@/lib/cache-headers", () => ({
   CACHE_1H: { "Cache-Control": "public, s-maxage=3600" },
 }));
 
+/** The tab's first list, left out of this one when the request names the species. */
+const getSpeciesPapers = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/literature/papers", async (original) => ({ ...(await original<object>()), getSpeciesPapers }));
+
 import { GET } from "../route";
 import { clearLiteratureCache } from "@/lib/literature/aggregate";
 
@@ -64,6 +68,8 @@ function stubSources({ openAlexStatus = 200 }: { openAlexStatus?: number } = {})
         ({ ok: status >= 200 && status < 300, status, json: async () => data }) as unknown as Response;
       if (url.includes("api.openalex.org")) {
         if (openAlexStatus !== 200) return respond({}, openAlexStatus);
+        // Its second request, for records of the types that aren't papers, finds none.
+        if (decodeURIComponent(url).includes("type:!dataset|")) return respond({ meta: { count: 0 }, results: [] });
         return respond({ meta: { count: 200 }, results: OPENALEX_RESULTS });
       }
       if (url.includes("zenodo.org")) return respond({ hits: { total: 0, hits: [] } });
@@ -260,6 +266,28 @@ describe("GET /api/literature", () => {
       new NextRequest("http://localhost/api/literature?scientificName=Panthera%20leo"),
     );
     expect(response.status).toBe(200);
+    expect(response.headers.get("Cache-Control")).toBeUndefined();
+  });
+
+  it("leaves out the papers of the first list, when told the species", async () => {
+    stubSources();
+    getSpeciesPapers.mockResolvedValue({
+      works: [{
+        key: "listed", title: "Panthera leo paper 2024", doi: "10.1234/w0", year: 2024, date: "2024-06-01",
+        datePrecision: "day", sortStamp: "2024-06-01", type: "article", sources: [{ id: "openalex", label: "OpenAlex", url: null }],
+      }],
+      truncated: false, counted: "ok", searched: "ok", cited: "ok",
+    });
+    const { body } = await get("scientificName=Panthera%20leo&sis=15951");
+    expect(body.total).toBe(11);
+    expect(body.items[0].title).toBe("Panthera leo paper 2023");
+  });
+
+  it("still answers, uncached, when the first list can't be read", async () => {
+    stubSources();
+    getSpeciesPapers.mockRejectedValue(new Error("no such file"));
+    const response = await GET(new NextRequest("http://localhost/api/literature?scientificName=Panthera%20leo&sis=15951"));
+    expect(((await response.json()) as Body).total).toBe(12);
     expect(response.headers.get("Cache-Control")).toBeUndefined();
   });
 

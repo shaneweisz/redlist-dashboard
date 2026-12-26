@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { MinIntervalLimiter, failed, unconfigured, quotedOrQuery } from "../sources/http";
+import { MinIntervalLimiter, failed, fetchJson, unconfigured, quotedOrQuery } from "../sources/http";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -94,5 +94,33 @@ describe("quotedOrQuery", () => {
   it("builds a phrase-OR query", () => {
     expect(quotedOrQuery(["Aloe vera", "Aloe verum"])).toBe('"Aloe vera" OR "Aloe verum"');
     expect(quotedOrQuery(["Panthera leo"])).toBe('"Panthera leo"');
+  });
+});
+
+describe("fetchJson told to back off", () => {
+  afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
+  const answers = (...responses: Response[]) => {
+    const spy = vi.fn(async () => responses.shift()!);
+    vi.stubGlobal("fetch", spy);
+    return spy;
+  };
+  const busy = (after?: string) => new Response("{}", { status: 429, headers: after ? { "Retry-After": after } : {} });
+  const signal = new AbortController().signal;
+
+  it("asks once more with retryBusy, after a wait", async () => {
+    vi.useFakeTimers();
+    const spy = answers(busy(), new Response('{"a":1}'));
+    const result = fetchJson("https://x.test", { signal, retryBusy: true });
+    await vi.advanceTimersByTimeAsync(999);
+    expect(spy).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await result).toEqual({ a: 1 });
+  });
+
+  it("doesn't without it, or when told to wait longer than a reader would", async () => {
+    const spy = answers(busy(), busy("60"));
+    await expect(fetchJson("https://x.test", { signal })).rejects.toMatchObject({ status: "rate_limited" });
+    await expect(fetchJson("https://x.test", { signal, retryBusy: true })).rejects.toMatchObject({ status: "rate_limited" });
+    expect(spy).toHaveBeenCalledTimes(2);
   });
 });

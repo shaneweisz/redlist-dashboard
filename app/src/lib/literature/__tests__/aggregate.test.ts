@@ -58,6 +58,8 @@ function routedFetch(options: RouteOptions = {}) {
 
     if (url.includes("api.openalex.org")) {
       if (options.openAlexStatus) return respond({}, options.openAlexStatus);
+      // Its second request, for records of the types that aren't papers, finds none.
+      if (decodeURIComponent(url).includes("type:!dataset|")) return respond({ meta: { count: 0 }, results: [] });
       return respond({ meta: { count: 40 }, results: [OPENALEX_WORK] });
     }
     if (url.includes("zenodo.org")) {
@@ -203,9 +205,9 @@ describe("getLiteraturePool", () => {
       getLiteraturePool("Panthera leo"),
     ]);
 
-    // Two keyless searches, queried once between the three callers. (The Red
-    // List source makes no request without an assessment id.)
-    expect(fetchSpy.mock.calls.length).toBe(2);
+    // Two keyless sources, OpenAlex with two requests, queried once between the
+    // three callers. (The Red List source makes none without an assessment id.)
+    expect(fetchSpy.mock.calls.length).toBe(3);
     expect(a.pool.works).toBe(b.pool.works);
     expect(b.pool.works).toBe(c.pool.works);
   });

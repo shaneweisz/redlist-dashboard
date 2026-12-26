@@ -205,6 +205,14 @@ export function dedupeWorks(pools: LiteratureWork[][]): LiteratureWork[] {
   return sortNewestFirst(merged);
 }
 
+/** The works of `pool` that aren't in `listed`, by the same test of sameness. */
+export function withoutListed(pool: LiteratureWork[], listed: LiteratureWork[]): LiteratureWork[] {
+  if (listed.length === 0) return pool;
+  // A merged work keeps the key of the record seen first, so what matched a listed work carries its key.
+  const keys = new Set(listed.map((w) => w.key));
+  return dedupeWorks([listed, pool]).filter((w) => !keys.has(w.key));
+}
+
 /** Two records describe the same work only if their years are within one. */
 function yearsCompatible(a: number | null, b: number | null): boolean {
   if (a === null || b === null) return true;
