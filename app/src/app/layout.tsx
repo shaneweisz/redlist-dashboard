@@ -26,7 +26,7 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: BRAND.tabTitle ?? BRAND.title,
+  // No title: each page has its own, the dashboard's changing with what it shows (PageTitle).
   description: BRAND.description,
 };
 
