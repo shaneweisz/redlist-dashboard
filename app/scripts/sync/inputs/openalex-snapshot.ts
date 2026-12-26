@@ -48,6 +48,14 @@ const BUCKET = "https://openalex.s3.amazonaws.com";
 const PREFIX = "data/parquet/works/";
 /** What the reduced files hold; a change here rebuilds them rather than reusing them. */
 const GRAIN = "works-v1";
+/**
+ * The Red List's own records in OpenAlex (source S4363604055), by the name the
+ * reduced files keep. Its assessments, long "reference-entry", are "article"
+ * since December 2026, and an assessment is not a paper about its species. The
+ * Literature tab leaves them out of its searches too (NOT_RED_LIST in
+ * src/lib/literature/sources/openalex.ts).
+ */
+export const RED_LIST_SOURCE = "IUCN Red List of Threatened Species";
 /** OpenAlex fields a work is kept for whatever its text says. */
 const KEPT_FIELDS = ["Agricultural and Biological Sciences", "Environmental Science"];
 
@@ -129,7 +137,8 @@ export async function reduceFile(conn: DuckDBConnection, file: string, out: stri
 }
 
 /**
- * The binomials each kept work of a literature type (not retracted) mentions, one row per work and name:
+ * The binomials each kept work of a literature type (not retracted, not the Red List's own record) mentions,
+ * one row per work and name:
  * work_id, publication_date, publication_year, doi, title, name, in_title, in_abstract.
  *
  * Written as one parquet file per works file into `mentionsDir` (read it as
@@ -156,7 +165,9 @@ export async function openAlexMentions(inputs: { works: string[]; taxa: string }
           SELECT work_id, publication_date, publication_year, doi, title,
                  string_split(coalesce(title, ''), ' ') AS t, string_split(coalesce(abstract, ''), ' ') AS a
           FROM read_parquet(${lit(file)})
-          WHERE type IN (${OPENALEX_LITERATURE_TYPES.map(lit).join(", ")}) AND NOT coalesce(is_retracted, false)),
+          WHERE type IN (${OPENALEX_LITERATURE_TYPES.map(lit).join(", ")}) AND NOT coalesce(is_retracted, false)
+            -- IS DISTINCT FROM, so a work with no source is kept.
+            AND source IS DISTINCT FROM ${lit(RED_LIST_SOURCE)}),
         raw AS (
           SELECT work_id, 'title' AS part, unnest(${pairs("t")}) AS pr FROM w
           UNION ALL
