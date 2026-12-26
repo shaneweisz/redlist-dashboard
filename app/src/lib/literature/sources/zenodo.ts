@@ -51,17 +51,19 @@ const MAX_PAGE_SIZE = 25;
 /**
  * Not works: the figures of a paper are each a record of their own ("FIGURE 7
  * in Garra jiulongi, a new labeonine species…", five of the 25 newest for Tor
- * tor), and so are datasets. Leaving them out is what OpenAlex's `type:!dataset`
- * does for it, and keeps the page for publications, taxonomic treatments included.
+ * tor), and so are datasets, a paper's supplementary videos, software and
+ * models. Leaving them out is what OpenAlex's `type:!dataset` does for it, and
+ * keeps the page for publications (taxonomic treatments included),
+ * presentations and posters.
  */
-const WORKS_ONLY = "NOT resource_type.type:(image OR dataset)";
+const WORKS_ONLY = "NOT resource_type.type:(image OR dataset OR video OR software OR model)";
 
 export const zenodoSource: SourceAdapter = {
   id: "zenodo",
   label: "Zenodo",
   homepage: "https://zenodo.org",
-  // Answers in under 3 s as a rule, but measured at up to 30 s, and at the 8 s
-  // default it was cut off for three species of six.
+  // Answers in under 3 s as a rule, but some answers took 19 to 51 s, and at
+  // the 8 s default it was cut off for three species of six.
   timeoutMs: 20_000,
 
   async fetch({ nameVariants, limit, signal }: SourceQuery): Promise<SourceResult> {

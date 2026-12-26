@@ -61,10 +61,11 @@ export function cleanAbstract(raw: string | null | undefined, maxChars = 1200): 
  * A title as text. CORE and Zenodo pass on a publisher's markup, a name in
  * italics above all ("<i>Atelopus zeteki</i> skin secretions", "CO<sub>2</sub>"),
  * which would show as written; OpenAlex's titles arrive without it. Only tags
- * are removed, so "n < 5 and p > 0.05" stays.
+ * are removed, bare or with attributes, so "n < 5 and p > 0.05" and
+ * "a <b and c> d" stay.
  */
 export function cleanTitle(raw: string | null | undefined): string | null {
-  return cleanText(raw?.replace(/<\/?(?:i|em|b|strong|u|sub|sup|scp|span|italic|bold|inf|mml:[a-z]+)\b[^>]*>/gi, ""));
+  return cleanText(raw?.replace(/<\/?(?:jats:)?(?:i|em|b|strong|u|sub|sup|scp|sc|span|italic|bold|inf)(?:\s+[\w:-]+="[^"]*")*\s*\/?>/gi, ""));
 }
 
 /** Collapse whitespace; `null` for empty/whitespace-only input. */

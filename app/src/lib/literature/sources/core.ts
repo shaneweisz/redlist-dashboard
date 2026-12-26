@@ -51,12 +51,18 @@ interface CoreResponse {
 }
 
 /**
- * What CORE's `fieldOfStudy` says of a figure or table deposited on its own
- * (figshare's copies of a PLOS paper's: "Survival curves of Atelopus zeteki…",
- * DOI …pone.0093356.g001). They have no document type, and aren't works: five
- * of the 29 records kept for Atelopus zeteki.
+ * What CORE calls a record that isn't a work, in either of two fields:
+ *  - `fieldOfStudy` "Image" or "Dataset", with no document type: figshare's
+ *    copies of a paper's figures and tables ("Survival curves of Atelopus
+ *    zeteki…", DOI …pone.0093356.g001), five of the 29 kept for Atelopus zeteki;
+ *    or "info:eu-repo/semantics/dataset";
+ *  - `documentType` "image" or "dataset", with no field of study: a
+ *    repository's photographs ("Panthera leo Cub Close-Up") and data deposits,
+ *    18 of the 47 kept for Panthera leo.
  */
 const NOT_WORKS = new Set(["image", "figure", "dataset"]);
+const isWork = (r: CoreWork) =>
+  ![r.documentType, r.fieldOfStudy].some((v) => NOT_WORKS.has((v ?? "").toLowerCase().split("/").pop()!));
 
 export const coreSource: SourceAdapter = {
   id: "core",
@@ -81,7 +87,7 @@ export const coreSource: SourceAdapter = {
         headers: { Authorization: `Bearer ${apiKey}` },
       });
       const works = (data.results ?? [])
-        .filter((r) => !NOT_WORKS.has((r.fieldOfStudy ?? "").toLowerCase()))
+        .filter(isWork)
         .map(toWork)
         .filter((w): w is LiteratureWork => w !== null)
         // CORE's query matches tokens, so an "Encephalartos woodii" search

@@ -199,12 +199,12 @@ describe("zenodoSource", () => {
   it("asks for works, not the figures and datasets deposited beside them", async () => {
     mockFetch({ hits: { total: 0, hits: [] } });
     await zenodoSource.fetch(QUERY);
-    expect(new URL(lastUrl).searchParams.get("q")).toBe('("Panthera leo") AND NOT resource_type.type:(image OR dataset)');
+    expect(new URL(lastUrl).searchParams.get("q")).toBe('("Panthera leo") AND NOT resource_type.type:(image OR dataset OR video OR software OR model)');
   });
 
   it("shows a title's italics as text, not as markup", async () => {
-    mockFetch({ hits: { total: 1, hits: [{ id: 2, metadata: { title: "<i>Panthera leo</i> skin secretions and CO<sub>2</sub> where n < 5 and p > 0.05" } }] } });
-    expect((await zenodoSource.fetch(QUERY)).works[0].title).toBe("Panthera leo skin secretions and CO2 where n < 5 and p > 0.05");
+    mockFetch({ hits: { total: 1, hits: [{ id: 2, metadata: { title: '<i>Panthera leo</i> <span class="x">skin</span> secretions and CO<sub>2</sub> where n < 5 and p > 0.05 and a <b and c> d' } }] } });
+    expect((await zenodoSource.fetch(QUERY)).works[0].title).toBe("Panthera leo skin secretions and CO2 where n < 5 and p > 0.05 and a <b and c> d");
   });
 
   it("declares a longer budget than the default", () => {
@@ -477,11 +477,14 @@ describe("coreSource", () => {
 
   it("leaves out a paper's figures and tables deposited on their own", async () => {
     mockFetch({
-      totalHits: 3,
+      totalHits: 6,
       results: [
         { id: 1, title: "Fungal infection intensity of Panthera leo", documentType: "research article", fieldOfStudy: "Biology" },
         { id: 2, title: "Survival curves of <i>Panthera leo</i>", doi: "10.1371/journal.pone.0093356.g001", fieldOfStudy: "Image" },
         { id: 3, title: "Summary of <i>Panthera leo</i> infection intensity", doi: "10.1371/journal.pone.0093356.t001", fieldOfStudy: "Dataset" },
+        { id: 4, title: "Panthera leo Cub Close-Up", documentType: "image" },
+        { id: 5, title: "African lions (Panthera leo) SECR - 2020", documentType: "dataset" },
+        { id: 6, title: "Panthera leo 93", fieldOfStudy: "info:eu-repo/semantics/dataset" },
       ],
     });
     expect((await coreSource.fetch(QUERY)).works.map((w) => w.title)).toEqual(["Fungal infection intensity of Panthera leo"]);
