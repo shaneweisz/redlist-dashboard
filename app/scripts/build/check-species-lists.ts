@@ -5,7 +5,8 @@
  * For each taxonomy node (plus "all" and a sample of dynamic drilldown ids), in both the
  * Assessed and Not Evaluated modes, takes
  *   - the route's rows (querySpecies — what the route returns), and
- *   - the files' rows (the groups lib/species-lists/loader picks, decoded),
+ *   - the files' rows (the groups lib/species-lists/loader picks, decoded, the assessed
+ *     ones with their Taxonomy-tab fields put back from the group's taxonomy file),
  * narrows both with the client's own speciesMatchesNode (what RedListView shows), and
  * compares species keys and every field. Above the route's 400k NE cap (insects,
  * invertebrates) the route returns only a count, which the files' row total must match.
@@ -20,7 +21,7 @@ import path from "node:path";
 import zlib from "node:zlib";
 import { querySpecies } from "../../src/lib/data/species-duckdb";
 import { NODE_INDEX, speciesMatchesNode } from "../../src/lib/taxonomy-utils";
-import { decodeColumns, SPECIES_LISTS_DIR, speciesListFileName, type SpeciesListManifest } from "../../src/lib/species-lists/format";
+import { decodeColumns, SPECIES_LISTS_DIR, speciesListFileName, taxonomyFileName, type SpeciesListManifest } from "../../src/lib/species-lists/format";
 import { groupsForTaxon } from "../../src/lib/species-lists/loader";
 
 const APP_DIR = path.join(__dirname, "..", "..");
@@ -29,12 +30,18 @@ const dir = path.join(APP_DIR, "public", "prebuilt", sync, SPECIES_LISTS_DIR);
 const manifest: SpeciesListManifest = JSON.parse(fs.readFileSync(path.join(dir, "manifest.json"), "utf-8"));
 
 type Row = Record<string, unknown>;
+const readRows = (file: string): Row[] =>
+  decodeColumns(JSON.parse(zlib.brotliDecompressSync(fs.readFileSync(path.join(dir, file))).toString("utf-8")));
 const fileCache = new Map<string, Row[]>();
 function groupRows(group: string, kind: "assessed" | "ne"): Row[] {
   const key = `${group}.${kind}`;
   if (!fileCache.has(key)) {
-    const buf = zlib.brotliDecompressSync(fs.readFileSync(path.join(dir, speciesListFileName(group, kind))));
-    fileCache.set(key, decodeColumns(JSON.parse(buf.toString("utf-8"))));
+    const rows = readRows(speciesListFileName(group, kind));
+    if (kind === "assessed") {
+      const taxonomy = new Map(readRows(taxonomyFileName(group)).map((t) => [t.sis_taxon_id, t]));
+      for (const r of rows) Object.assign(r, taxonomy.get(r.sis_taxon_id));
+    }
+    fileCache.set(key, rows);
   }
   return fileCache.get(key)!;
 }
