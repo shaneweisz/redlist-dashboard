@@ -3,8 +3,9 @@
  * build step that pre-ranks the two-letter shards (scripts/build/build-search-shards.ts), and
  * the browser (lib/search-shards/client.ts) — one implementation, so all three agree.
  *
- * rankSpecies / rankTaxa reproduce, row for row, the ORDER BY + LIMIT of prefixSearch
- * and suggestTaxa's SQL; scripts/build/check-search-shards.ts proves it against that SQL.
+ * rankSpecies / rankTaxa reproduce the ORDER BY + LIMIT of prefixSearch and suggestTaxa's
+ * SQL; scripts/build/check-search-shards.ts proves it against that SQL. The names are the
+ * shards' own: they match more than the server's (scripts/build/search-names.ts).
  */
 import type { SearchResult, TaxonSuggestion } from "@/lib/data/species-duckdb";
 
@@ -32,16 +33,16 @@ export function dedupeByRowKey<T extends Pick<SearchResult, "species_key" | "gbi
 
 /** A name-index row as shipped in a shard: the finished SearchResult plus its sort keys. */
 export interface ShardSpeciesRow extends SearchResult {
-  /** The searchable name, lowercased (name-index.parquet's name_lo). */
+  /** The searchable name, folded (foldName). */
   n: string;
-  /** lower(common_name) / lower(scientific_name), as DuckDB lowercases them. */
+  /** The common name it ranks by, and the scientific name, folded. */
   cl: string | null;
   sl: string;
 }
 
 /** A rank-index row as shipped in a shard: the finished suggestion plus its sort keys. */
 export interface ShardTaxonRow {
-  /** The searchable name: the taxon's own (lowercased), or one of its common names. */
+  /** The searchable name: the taxon's own or one of its common names; folded in the shards. */
   name: string;
   rp: number;
   rank: TaxonSuggestion["rank"];
@@ -85,6 +86,22 @@ export function rankSpecies(rows: readonly ShardSpeciesRow[], q: string, limit: 
   const lim = Math.min(Math.max(limit, 1), 50);
   const top = rankSpeciesRows(rows, q, lim * 3 + 5).map(({ n: _n, cl: _cl, sl: _sl, ...result }) => result as SearchResult);
   return dedupeByRowKey(top).slice(0, lim);
+}
+
+/** Another name (scripts/build/search-names.ts) as shipped: the species it leads to, and the name, folded. */
+export interface ShardOtherRow extends SearchResult {
+  n: string;
+}
+
+/** The other names that start with q: an exact match first, then alphabetical, each species once. */
+export function rankOther(rows: readonly ShardOtherRow[], q: string, limit: number): SearchResult[] {
+  const seen = new Set<string>();
+  return rows
+    .filter((r) => r.n.startsWith(q))
+    .sort((x, y) => Number(y.n === q) - Number(x.n === q) || cmpStr(x.n, y.n) || cmpStr(x.species_key ?? "", y.species_key ?? ""))
+    .filter((r) => !r.species_key || (!seen.has(r.species_key) && seen.add(r.species_key)))
+    .slice(0, limit)
+    .map(({ n: _n, ...result }) => result);
 }
 
 const GENUS_RP = 3; // SUGGEST_RANKS.indexOf("genus") — class, order, family, genus

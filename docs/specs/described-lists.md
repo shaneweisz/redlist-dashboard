@@ -636,8 +636,8 @@ yulongense*, and counts CoL's *D. jiulongense* whole for that. The fix is the
 link's, not the list's.
 
 **Search.** An awaiting species with no GBIF records is found by its own name
-only when nothing else matches the search. One with no CoL species is never
-found by an old name.
+only when nothing else matches the search. No awaiting species is found by an
+old name in the search box.
 
 **CoL's splits of a listed species.** The match card's note of species that CoL
 splits off an assessed one names only species awaiting assessment that CoL

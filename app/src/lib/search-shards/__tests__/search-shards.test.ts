@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { encodeColumns } from "@/lib/species-lists/format";
-import { hexKey, prefixKey, type SearchShard, type SearchShardManifest } from "../format";
-import { dedupeByRowKey, rankSpecies, rankTaxa, type ShardSpeciesRow, type ShardTaxonRow } from "../rank";
+import { foldName, hexKey, prefixKey, type SearchShard, type SearchShardManifest } from "../format";
+import { dedupeByRowKey, rankOther, rankSpecies, rankTaxa, type ShardSpeciesRow, type ShardTaxonRow } from "../rank";
 
 const row = (n: string, sci: string, common: string | null, key: string, gbif = 0): ShardSpeciesRow => ({
   n, sl: sci.toLowerCase(), cl: common?.toLowerCase() ?? null,
@@ -63,6 +63,29 @@ describe("rankTaxa (suggestTaxa's tiers and slots)", () => {
   });
 });
 
+describe("rankOther", () => {
+  it("puts an exact match first, then by name, each species once", () => {
+    const rows = [
+      row("panthera uncia baikalensis", "Panthera uncia", null, "sis-1"),
+      row("panthera uncia abc", "Panthera uncia", null, "sis-1"),
+      row("panthera uncia", "Panthera other", null, "sis-2"),
+      row("panthea", "Panthea x", null, "col-X"),
+    ];
+    expect(rankOther(rows, "panthera uncia", 10).map((r) => r.species_key)).toEqual(["sis-2", "sis-1"]);
+    expect(rankOther(rows, "panth", 1).map((r) => r.species_key)).toEqual(["col-X"]);
+    expect(rankOther(rows, "panth", 1)[0]).not.toHaveProperty("n");
+  });
+});
+
+describe("foldName", () => {
+  it("reads hyphens as spaces and any apostrophe as a straight one", () => {
+    expect(foldName("Northern Ground-hornbill")).toBe("northern ground hornbill");
+    expect(foldName("Adder’s-tongue")).toBe("adder's tongue");
+    expect(foldName("ground- ")).toBe("ground");
+    expect(foldName(" - ")).toBe("");
+  });
+});
+
 describe("prefix keys", () => {
   it("counts code points, as DuckDB does, and hex-encodes UTF-8", () => {
     expect(prefixKey("panthera", 2)).toBe("pa");
@@ -76,15 +99,17 @@ describe("prefix keys", () => {
 
 const SYNC = "2026-11-02T09-47-21Z";
 const shardFile = (complete: boolean, species: ShardSpeciesRow[], taxa: ShardTaxonRow[] = [], p3?: string[]): SearchShard =>
-  ({ v: 1, complete, ...(p3 ? { p3 } : {}), species: encodeColumns(species as never), taxa: encodeColumns(taxa as never) });
+  ({ v: 2, complete, ...(p3 ? { p3 } : {}), species: encodeColumns(species as never), taxa: encodeColumns(taxa as never) });
 const files: Record<string, unknown> = {
-  "manifest.json": { v: 1, sync: SYNC, p2: { li: true, pa: false, te: true } } satisfies SearchShardManifest,
+  "manifest.json": { v: 2, sync: SYNC, p2: { li: true, pa: false, te: true }, other: { fe: "", bu: "f", zu: "" } } satisfies SearchShardManifest,
   // A family no species name starts with.
   [`p2/${hexKey("te")}.json.br`]: shardFile(true, [row("testudo", "Testudo graeca", null, "sis-2")],
     [{ name: "testudinidae", rp: 2, rank: "family", nodeId: "n-testudinidae", taxon: "testudinidae", common: null }]),
   [`p2/${hexKey("li")}.json.br`]: shardFile(true, [row("lion", "Panthera leo", "Lion", "sis-1")]),
   [`p2/${hexKey("pa")}.json.br`]: shardFile(false, [row("pa", "Pa x", null, "sis-9")], [], ["pan"]),
   [`p3/${hexKey("pan")}.json.br`]: shardFile(true, [row("panthera", "Panthera leo", "Lion", "sis-1")]),
+  [`other2/${hexKey("fe")}.json.br`]: shardFile(true, [row("felis leo", "Panthera leo", "Lion", "sis-1")]),
+  [`other3/${hexKey("buf")}.json.br`]: shardFile(true, [row("bufo marinus", "Rhinella marina", null, "sis-3")]),
 };
 let fetched: string[];
 let client: typeof import("../client");
@@ -95,7 +120,7 @@ beforeEach(async () => {
   fetched = [];
   vi.stubGlobal("fetch", vi.fn(async (url: string) => {
     fetched.push(url);
-    const name = url.replace(`/prebuilt/${SYNC}/search-shards/`, "");
+    const name = url.replace(`/prebuilt/${SYNC}/search-shards-2/`, "");
     if (url.startsWith("/api/search")) return new Response(JSON.stringify({ results: [{ species_key: "route" }], taxa: [] }));
     return name in files ? new Response(JSON.stringify(files[name])) : new Response("", { status: 404 });
   }));
@@ -134,6 +159,21 @@ describe("search (shards first, route fallback)", () => {
   it("answers a one-character query with nothing, like the route", async () => {
     expect(await client.search("p")).toEqual({ results: [], taxa: [] });
     expect(fetched).toEqual([]);
+  });
+
+  it("finds an old name only through searchOther, in either kind of file", async () => {
+    expect((await client.searchOther("Felis-leo"))?.results.map((r) => r.species_key)).toEqual(["sis-1"]);
+    expect((await client.searchOther("bufo m"))?.results.map((r) => r.species_key)).toEqual(["sis-3"]);
+    // Everything else that searches asks the route instead: a link must not open another species.
+    expect((await client.search("felis leo")).results).toEqual([{ species_key: "route" }]);
+  });
+
+  it("finds no other name without a request where the manifest has none, and throws when a file fails", async () => {
+    await client.searchOther("fel");
+    const before = fetched.length;
+    for (const q of ["xyz", "bux", "fe", "a-"]) expect((await client.searchOther(q))?.results).toEqual([]);
+    expect(fetched.length).toBe(before);
+    await expect(client.searchOther("zulu")).rejects.toThrow();
   });
 
   it("tells no match from no shards", async () => {

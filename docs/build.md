@@ -51,7 +51,7 @@ The site has one domain, `dashforlife.org`. Its earlier ones, and the `www.` var
 app/data/sync/              what the build reads: one sync, as src/lib/data/sync-layout.ts lays it out
 app/data/narratives/<rel>/  the searchable narratives, per Red List release (local copy; production reads R2)
 app/data/overlays/          map layers (local copy; production reads the maps bucket)
-app/public/prebuilt/<sync>/ what the build writes: species-lists-2/, search-shards/, people/, tree/
+app/public/prebuilt/<sync>/ what the build writes: species-lists-2/, search-shards-2/, people/, tree/
 ```
 
 The pre-built files must be under `public/`: that is what Next serves as static files, from the CDN. The sync timestamp in their path makes every URL immutable, so a new sync is new URLs.
@@ -65,7 +65,7 @@ The pre-built files must be under `public/`: that is what Next serves as static 
 3. **`check-assessments-uploaded.ts`** stops the build if the Red List release's assessments are not in R2 (`assessments/<release>/complete.json`): the Red List tab reads them there ([sync.md](sync.md#when-iucn-publishes-a-release)).
 4. **`fetch-duckdb-ext.ts`** vendors DuckDB's `httpfs` extension for Linux into `app/duckdb-ext/`, so a cold function never downloads it at request time.
 5. **`build-species-lists.ts`** writes the rows `/api/redlist/species` would return, per taxon group, as brotli-compressed column files in `app/public/prebuilt/<sync>/species-lists-2/` (the number is the format's: `SPECIES_LISTS_DIR`). The browser filters deeper drilldowns locally.
-6. **`build-search-shards.ts`** writes the search dropdown's results, sharded by prefix, to `app/public/prebuilt/<sync>/search-shards/`.
+6. **`build-search-shards.ts`** writes the search dropdown's results, sharded by prefix, to `app/public/prebuilt/<sync>/search-shards-2/` (the number is the format's: `SEARCH_SHARDS_DIR`). The names come from `search-names.ts`: the sync's name index, with a common name found from any of its words on ("ground hornbill" in Northern Ground-hornbill) and hyphens read as spaces; and, in files of their own, the other names, read when no current name matches (old names of assessed species, and species awaiting assessment that GBIF has no records for: about 20MB of the 164MB).
 7. **`build-people-shards.ts`** writes the search box's People suggestions (everyone credited on an assessment, by credit line), sharded by the first two letters of each word of their name, to `app/public/prebuilt/<sync>/people/` (about 400 files, 360KB in all). Without them, `/api/people` answers.
 8. **`build-tree-children.ts`** writes every expand of the taxonomy tree, unscoped and under each realm, to `app/public/prebuilt/<sync>/tree/`.
 
@@ -81,7 +81,7 @@ They were three-quarters of a deploy (3.6 of 4.8 minutes on 3 cores; search shar
 
 ## Checking the pre-built files
 
-Each pre-built file replaces a live route. All but the people files have a check that proves the two still agree, run by hand after the matching build step:
+Each pre-built file replaces a live route. All but the people files have a check, run by hand after the matching build step:
 
 ```bash
 npx tsx scripts/build/check-species-lists.ts [--quick]
@@ -89,7 +89,7 @@ npx tsx scripts/build/check-search-shards.ts
 npx tsx scripts/build/check-tree-children.ts [--quick]
 ```
 
-Run them after changing the route, the row format, or the taxonomy code.
+They prove the files still agree with the route, except the search's: it finds more names than its route, so its species are checked against the same search in SQL over the names it was built from. Run them after changing the route, the row format, or the taxonomy code.
 
 ## At runtime
 

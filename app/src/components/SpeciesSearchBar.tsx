@@ -5,7 +5,7 @@ import { dashboardHref, parseParams, type ViewMode } from "../hooks/useFilterPar
 import { taxaSelectionForNode, taxaSelectionForToken } from "../lib/filter-params";
 import { CATEGORY_COLORS, textOnCategory } from "../config/taxa";
 import { findNode, getViewRootForNode } from "../lib/taxonomy-utils";
-import { searchFast, searchRoute, type SearchResponse } from "../lib/search-shards/client";
+import { searchFast, searchOther, searchRoute, type SearchResponse } from "../lib/search-shards/client";
 import { arrangeItems, highlightedIndex, itemKey, startsAName, type Item, type PeopleAt } from "../lib/search-dropdown";
 import { openDashboard } from "../lib/dashboard/go-home";
 import { speciesHref } from "../lib/dashboard/species-href";
@@ -83,7 +83,7 @@ const GROUP_LABEL: Record<Item["kind"], string> = {
 // People suggestions by query, for the life of the page: retyping a name, or
 // backspacing over one, asks again for nothing.
 const peopleCache = new Map<string, PersonSuggestion[]>();
-// The route's answers, likewise: they are the slow ones.
+// The route's answers, likewise: they are the slow ones, asked for only when a shard fails or there are none.
 const routeCache = new Map<string, SearchResponse>();
 
 /**
@@ -145,6 +145,8 @@ interface Answer {
   q: string;
   /** Taxa and species are listed first: `q` starts a name, known in time (lib/search-dropdown). */
   startsName: boolean;
+  /** Taxa and species missed the first showing, so go under it (lib/search-dropdown). */
+  speciesLate: boolean;
   /** `q` starts a name, whenever that was known; null until it is. */
   namesFirst: boolean | null;
   found: SearchResponse;
@@ -156,7 +158,7 @@ interface Answer {
   failed: boolean;
 }
 const NOTHING: SearchResponse = { results: [], taxa: [] };
-const NO_ANSWER: Answer = { q: "", startsName: true, namesFirst: true, found: NOTHING, people: [], morePending: false, peopleAt: "place", failed: false };
+const NO_ANSWER: Answer = { q: "", startsName: true, speciesLate: false, namesFirst: true, found: NOTHING, people: [], morePending: false, peopleAt: "place", failed: false };
 
 const HEADING_CLASS = "px-3 pt-2 pb-0.5 text-[11px] font-medium uppercase tracking-wide text-zinc-400 dark:text-zinc-500";
 
@@ -205,6 +207,7 @@ export function SpeciesSearchBar() {
   const late = !answered && overdue === trimmed;
   const items = arrangeItems({
     startsName: answer.startsName,
+    speciesLate: answer.speciesLate,
     taxa: answer.found.taxa,
     groups: answer.q ? suggestSpecialistGroups(answer.q) : [],
     species: answer.found.results,
@@ -233,9 +236,9 @@ export function SpeciesSearchBar() {
   // user tabbing away and back) doesn't report the same dead end twice.
   const reportedNoResultsRef = useRef<string | null>(null);
 
-  // The shards say whether the query starts a name, and so the order; they and the
-  // people, both small static files, show together. The route, asked only when it
-  // starts none, adds its rows at the end when it answers.
+  // The shards say whether the query starts a name, and so the order; when it starts
+  // none, another set of them has the other names. They and the people, all small static
+  // files, show together. The route is asked only in place of a shard that isn't there.
   useEffect(() => {
     if (trimmed.length < 2) {
       setAnswer(NO_ANSWER);
@@ -274,11 +277,15 @@ export function SpeciesSearchBar() {
       setLoading(true);
       const peopleIn = findPeople();
       const fastIn = searchFast(trimmed, 10);
-      // Taxa and species: the shards', or the route's, asked as soon as they have none.
+      // Taxa and species: the shards', by a current name or else by another; the route's without them.
       const routed = routeCache.get(trimmed.toLowerCase());
       const foundIn = fastIn
         .then(async (fast) => {
           if (fast && fast !== "unavailable") return fast;
+          if (fast === null) {
+            const other = await searchOther(trimmed, 10).catch(() => null);
+            if (other) return other;
+          }
           if (routed) return routed;
           const more = await searchRoute(trimmed, 10, signal);
           routeCache.set(trimmed.toLowerCase(), more);
@@ -291,10 +298,10 @@ export function SpeciesSearchBar() {
 
       const starts = await Promise.race([startsIn, outOfPatience]);
       const people = await Promise.race([peopleIn, outOfPatience]);
-      const found = starts || (routed && starts !== undefined) ? await foundIn : undefined;
+      const found = await Promise.race([foundIn, outOfPatience]);
       if (signal.aborted) return;
       setAnswer({
-        q: trimmed, startsName: starts === true, namesFirst: starts ?? null,
+        q: trimmed, startsName: starts === true, speciesLate: !found, namesFirst: starts ?? null,
         found: found ?? NOTHING, morePending: !found,
         people: people ?? [], peopleAt: people ? "place" : "pending", failed,
       });
@@ -467,7 +474,7 @@ export function SpeciesSearchBar() {
 
   // Enter pressed before there is a row to take: the box's query unanswered (the
   // rows are the last one's: type "snow", then another name, and Enter would open a
-  // Snow… species), or nothing but the assessment-text row while the route still
+  // Snow… species), or nothing but the assessment-text row while a stalled lookup still
   // looks. It is acted on once there is one, and only for the query it was pressed
   // on: typing on, moving to a row, Escape or leaving the box drops it, so the box
   // never navigates on its own.
@@ -747,11 +754,11 @@ export function SpeciesSearchBar() {
               {renderItem(item, i)}
             </div>
           ))}
-          {/* The route's rows go here, at the end (lib/search-dropdown). */}
+          {/* A lookup stalled for over a second: its rows go here, at the end (lib/search-dropdown). */}
           {pending && (
             <div data-search-more className="px-3 py-2 text-sm flex items-center gap-2 text-zinc-500 dark:text-zinc-400">
               <span className="h-3.5 w-3.5 shrink-0 rounded-full animate-spin border-2 border-zinc-300 dark:border-zinc-600" style={{ borderTopColor: "transparent" }} />
-              {answer.morePending ? "Searching more species and taxa…" : "Searching assessors…"}
+              Still searching…
             </div>
           )}
           {answer.q && !answer.startsName && !pending && !matchedName && (
