@@ -251,7 +251,7 @@ export default function TaxaSummary({ footerStart, onToggleTaxon, selectedTaxa, 
               width there instead, and a longer name wraps onto a second line
               (cut short, "Eulipotyphla (Hedgehogs…" hid what the group is;
               with no set width, every name wrapped at its first space). */}
-          <table className={countryMode ? `w-full [&_tbody_td:first-child]:whitespace-normal ${countryTableSmall ? "[&_tbody_td:first-child>div]:w-[11.5rem]" : "[&_tbody_td:first-child>div]:w-[10rem] sm:[&_tbody_td:first-child>div]:w-[15rem]"} [&_tbody_td:first-child>div>span]:min-w-0 [&_tbody_td:first-child>div>span]:break-words` : sscPage ? "w-full sm:[&_tbody_td]:py-1.5 sm:[&_[data-percent-bar]]:min-w-[160px] sm:max-lg:[&_:is(th,td)]:px-2" : "w-full"}>
+          <table className={countryMode ? `w-full [&_tbody_td:first-child]:whitespace-normal ${countryTableSmall ? "[&_tbody_td:first-child>div]:w-[11.5rem]" : "[&_tbody_td:first-child>div]:w-[10rem] sm:[&_tbody_td:first-child>div]:w-[15rem]"} [&_tbody_td:first-child>div>span]:min-w-0 [&_tbody_td:first-child>div>span]:break-words` : sscPage ? "w-full max-sm:[&_:is(th,td):first-child]:min-w-[44vw] max-sm:[&_:is(th,td):first-child]:max-w-[44vw] sm:[&_tbody_td]:py-1.5 sm:[&_[data-percent-bar]]:min-w-[160px] sm:max-lg:[&_:is(th,td)]:px-2" : "w-full"}>
             <SummaryHead layout={layout} columns={columns} menuButtonRef={menuButtonRef} flat={flat} described={described}
               onViewTable1a={!layoutMode && !fullTable && selectedTaxa.size === 0 ? () => onLayoutModeChange("table1a") : undefined} />
         <tbody className="transition-opacity duration-200">
