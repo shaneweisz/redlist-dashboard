@@ -20,12 +20,12 @@ import path from "node:path";
 import zlib from "node:zlib";
 import { querySpecies } from "../../src/lib/data/species-duckdb";
 import { NODE_INDEX, speciesMatchesNode } from "../../src/lib/taxonomy-utils";
-import { decodeColumns, speciesListFileName, type SpeciesListManifest } from "../../src/lib/species-lists/format";
+import { decodeColumns, SPECIES_LISTS_DIR, speciesListFileName, type SpeciesListManifest } from "../../src/lib/species-lists/format";
 import { groupsForTaxon } from "../../src/lib/species-lists/loader";
 
 const APP_DIR = path.join(__dirname, "..", "..");
 const sync = fs.readFileSync(path.join(APP_DIR, "latest-sync.txt"), "utf-8").trim();
-const dir = path.join(APP_DIR, "public", "prebuilt", sync, "species-lists");
+const dir = path.join(APP_DIR, "public", "prebuilt", sync, SPECIES_LISTS_DIR);
 const manifest: SpeciesListManifest = JSON.parse(fs.readFileSync(path.join(dir, "manifest.json"), "utf-8"));
 
 type Row = Record<string, unknown>;

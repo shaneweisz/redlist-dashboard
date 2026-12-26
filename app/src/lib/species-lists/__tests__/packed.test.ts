@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { packedRowInMode, packedRows } from "../packed";
-import { decodeColumns, encodeColumns } from "../format";
+import { AWAITING_REPEATS, decodeColumns, encodeColumns } from "../format";
 import { inGbifMode, type Species } from "@/lib/dashboard/values";
 
 type Row = Record<string, unknown>;
@@ -31,6 +31,17 @@ describe("packedRows", () => {
     expect(packed).toHaveLength(plain.length);
     const keys = [...new Set(plain.flatMap((r) => Object.keys(r)))];
     packed.forEach((r, i) => { for (const k of keys) expect(r[k], `${k} of row ${i}`).toEqual(plain[i][k]); });
+  });
+
+  it("reads a column written as repeating another as it was, exceptions and gaps too", () => {
+    const rows: Row[] = Array.from({ length: 200 }, (_, i) => ({
+      species_key: i % 40 ? `col-K${i}` : `mdd-${i}`, col_id: i === 7 ? null : `K${i}`, gbif_species_key: i % 3 ? `K${i}` : null,
+    }));
+    const written = encodeColumns(rows, AWAITING_REPEATS);
+    expect(written.cols[0].slice(0, 2)).toEqual(["mdd-0", 0]);
+    const text = JSON.stringify(written);
+    expect(decodeColumns(JSON.parse(text))).toEqual(rows);
+    expect(packedRows<Row>(JSON.parse(text)).map((r) => ({ species_key: r.species_key, col_id: r.col_id, gbif_species_key: r.gbif_species_key }))).toEqual(rows);
   });
 
   it("tells a value a row lacks from an empty one", () => {

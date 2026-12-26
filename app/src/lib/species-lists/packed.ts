@@ -12,7 +12,7 @@
  * written to. Equal values are shared between rows, arrays included: never
  * change one in place.
  */
-import type { ColumnarSpeciesList } from "./format";
+import { SAME, type ColumnarSpeciesList } from "./format";
 import type { GbifRecordMode } from "@/lib/gbif-records";
 
 interface Column { at(i: number): unknown }
@@ -40,6 +40,12 @@ class NumberColumn implements Column {
 class TextColumn implements Column {
   constructor(private readonly text: string, private readonly starts: Uint32Array, private readonly none: Uint8Array | null) {}
   at(i: number) { return this.none?.[i] ? null : this.text.slice(this.starts[i], this.starts[i + 1]); }
+}
+
+/** A column that mostly repeats another (format.ts): what it holds itself, else the other's value. */
+class RepeatColumn implements Column {
+  constructor(private readonly own: Column, private readonly of: Column, private readonly prefix: string) {}
+  at(i: number) { const v = this.own.at(i); return v === SAME ? `${this.prefix}${this.of.at(i)}` : v; }
 }
 
 /** What fits none of the above, as it came. */
@@ -150,6 +156,9 @@ export function packedRows<T>(data: ColumnarSpeciesList): T[] {
     addField(key);
     columns[key] = packColumn(cols[j], sparse?.[key]);
     cols[j] = [];
+  }
+  for (const [key, { of, prefix }] of Object.entries(data.repeats ?? {})) {
+    if (columns[key] && columns[of]) columns[key] = new RepeatColumn(columns[key], columns[of], prefix);
   }
   const rows = new Array<unknown>(n);
   for (let i = 0; i < n; i++) rows[i] = new PackedRow(columns, i);
