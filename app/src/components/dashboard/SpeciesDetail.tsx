@@ -191,11 +191,10 @@ export function SpeciesDetail({ speciesKey, fill = false }: { speciesKey: string
           />
         </div>
       )}
-      {visitedTabs.has("col") && (
-        <div style={{ display: activeDetailTab === "col" ? undefined : "none" }}>
-          <TaxonomyTab s={s} syn={synonymsBySpecies[s.species_key]} />
-        </div>
-      )}
+      {/* Mounted before it is visited, unlike the others: its lookup takes a second or two, and is one small read of our own data. */}
+      <div style={{ display: activeDetailTab === "col" ? undefined : "none" }}>
+        <TaxonomyTab s={s} syn={synonymsBySpecies[s.species_key]} />
+      </div>
       {hasLinks(s.taxon_group) && visitedTabs.has("links") && (
         <div style={{ display: activeDetailTab === "links" ? undefined : "none" }}>
           <LinksTab scientificName={s.scientific_name} />

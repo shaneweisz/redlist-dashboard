@@ -442,7 +442,10 @@ match card's applies as well.
 
 ### The Taxonomy tab
 
-It says the same per species, in one column (`TaxonomyTab.tsx`).
+It says the same per species, in one column (`TaxonomyTab.tsx`). It appears in
+one go, once every source has answered, with a skeleton until then: a label or
+synonym count arriving late would move the rows. Its lookups start when the
+species opens, not when the tab does.
 
 **Labels first**, only those that change what counts or need a look, doubts (⚑)
 first, each explained on hover:
