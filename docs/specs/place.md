@@ -489,7 +489,8 @@ two services at once, each under its own heading, which says what picking gives:
   none, asks again. Down and Up move through the results. Coordinates are taken
   as a point, on Enter.
 - **Each service speaks for itself**: searching, nothing found, or could not be
-  reached (12 seconds with no answer counts). One being down leaves the other
+  reached (12 seconds with no answer counts). It then offers
+  "Try again", which asks that service alone. One being down leaves the other
   working.
 - A park listed under Protected areas is not listed again as a place, and places
   that read the same are listed once.

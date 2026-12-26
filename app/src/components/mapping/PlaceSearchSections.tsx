@@ -8,7 +8,16 @@ const HEADING = "px-2 pt-1.5 pb-0.5 text-[10px] font-medium uppercase tracking-w
 const SUB = "font-normal normal-case tracking-normal";
 const ROW = "block w-full px-2 py-1.5 text-left hover:bg-zinc-50 dark:hover:bg-zinc-700 disabled:opacity-50";
 const NOTE = "px-2 py-1.5 text-zinc-500 dark:text-zinc-400";
-const FAILED = "px-2 py-1.5 text-amber-600 dark:text-amber-400";
+
+/** One search is down: said as quietly as "none found", as nothing is lost and the other still answers. */
+function Failed({ what, onRetry }: { what: string; onRetry: () => void }) {
+  return (
+    <div role="status" className={NOTE}>
+      {what} is unavailable right now.{" "}
+      <button type="button" data-search-again onClick={onRetry} className="underline hover:text-zinc-900 dark:hover:text-zinc-100">Try again</button>
+    </div>
+  );
+}
 
 /**
  * What a place search found, as its two searches (docs/specs/place.md, R19):
@@ -21,6 +30,8 @@ export function PlaceSearchSections({
   onPickArea,
   onPickPlace,
   onPreviewPlace,
+  onRetryAreas,
+  onRetryPlaces,
   disabled = false,
 }: {
   areas: SearchResults<ProtectedAreaHit>;
@@ -29,6 +40,9 @@ export function PlaceSearchSections({
   onPickPlace: (place: Place) => void;
   /** Pointing at a place marks it on a map. */
   onPreviewPlace?: (place: Place | null) => void;
+  /** Asks one search again, after it failed. */
+  onRetryAreas: () => void;
+  onRetryPlaces: () => void;
   disabled?: boolean;
 }) {
   const areasShown = areas.loading || areas.failed || areas.results != null;
@@ -56,7 +70,7 @@ export function PlaceSearchSections({
           {areas.loading ? (
             <div className={NOTE}>Searching protected areas…</div>
           ) : areas.failed ? (
-            <div className={FAILED}>The protected area search (WDPA) could not be reached.</div>
+            <Failed what="Protected area search" onRetry={onRetryAreas} />
           ) : areasListed.length === 0 ? (
             <div className={NOTE}>No protected area of that name. Try its official or local name.</div>
           ) : (
@@ -79,7 +93,7 @@ export function PlaceSearchSections({
           {places.loading ? (
             <div className={NOTE}>Searching…</div>
           ) : places.failed ? (
-            <div className={FAILED}>The place search could not be reached.</div>
+            <Failed what="Place search" onRetry={onRetryPlaces} />
           ) : placesListed.length === 0 ? (
             <div className={NOTE}>No places found.</div>
           ) : (

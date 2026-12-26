@@ -44,14 +44,15 @@ export function PlaceFinder({
 }) {
   const [draft, setDraft] = useState("");
   /** Bumped by Enter with no results: the same words are asked again, as after a failure. */
-  const [nonce, setNonce] = useState(0);
+  const [nonce, setNonce] = useState({ areas: 0, places: 0 });
+  const askAgain = (...which: ("areas" | "places")[]) =>
+    setNonce((n) => ({ areas: n.areas + +which.includes("areas"), places: n.places + +which.includes("places") }));
 
   // Searched as it is typed, after a pause; a pair of coordinates is not a name.
   const typed = draft.trim();
   const query = parseCoordinatePair(typed) ? "" : typed;
-  const at = { debounceMs: TYPING_PAUSE_MS, nonce };
-  const places = useSearchResults(query, (q, signal) => searchPlaces(q, { ...bias?.(), signal }), at);
-  const areas = useSearchResults(query, searchProtectedAreas, { ...at, minLength: AREA_SEARCH_MIN });
+  const places = useSearchResults(query, (q, signal) => searchPlaces(q, { ...bias?.(), signal }), { debounceMs: TYPING_PAUSE_MS, nonce: nonce.places });
+  const areas = useSearchResults(query, searchProtectedAreas, { debounceMs: TYPING_PAUSE_MS, nonce: nonce.areas, minLength: AREA_SEARCH_MIN });
 
   const search = () => {
     if (typed.length < 2) return;
@@ -64,10 +65,10 @@ export function PlaceFinder({
     // Enter takes the first result, as in the search bar; with none, the words are asked again.
     const first = rows()[0];
     if (first) return first.click();
-    setNonce((n) => n + 1);
+    askAgain("areas", "places");
   };
   const results = useRef<HTMLDivElement>(null);
-  const rows = () => [...(results.current?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ?? [])];
+  const rows = () => [...(results.current?.querySelectorAll<HTMLButtonElement>("button:not(:disabled):not([data-search-again])") ?? [])];
   /** Up and down move through the results; up from the first returns to the box. */
   const moveInResults = (e: React.KeyboardEvent) => {
     if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
@@ -116,6 +117,8 @@ export function PlaceFinder({
             onPickArea={(hit) => { taken(); onPickArea(hit); }}
             onPickPlace={(place) => { taken(); onPickPlace(place); }}
             onPreviewPlace={onPreviewPlace}
+            onRetryAreas={() => askAgain("areas")}
+            onRetryPlaces={() => askAgain("places")}
           />
         </div>
       )}

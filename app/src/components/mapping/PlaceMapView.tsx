@@ -540,7 +540,7 @@ export default function PlaceMapView({
           <input type="checkbox" checked={overlays.showProtectedAreas} onChange={overlays.toggleProtectedAreas} className="h-3.5 w-3.5 accent-emerald-600" />
           Protected areas
           {/* A blank map would read as "nothing here is protected". */}
-          {protectedAreasDown && <span className="text-amber-600 dark:text-amber-400">unavailable</span>}
+          {protectedAreasDown && <span className="text-zinc-500 dark:text-zinc-400">unavailable</span>}
         </label>
 
         {locator.message && (
