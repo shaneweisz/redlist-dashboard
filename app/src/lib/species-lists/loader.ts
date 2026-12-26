@@ -26,6 +26,7 @@ import { dynamicNodeFilter, isDynamicNodeId } from "@/lib/dynamic-taxon";
 import { canonicalizeTaxonId } from "@/lib/data/taxonomy-constants";
 import type { RedListSpecies } from "@/hooks/useRedListSpeciesQuery";
 import type { SpeciesCacheEntry } from "@/contexts/species-cache-logic";
+import { awaitingRows } from "./compact";
 import {
   decodeColumns,
   speciesListFileName,
@@ -110,6 +111,23 @@ export function groupsForTaxon(taxon: string, manifest: SpeciesListManifest): st
 
 // ─── Group files ──────────────────────────────────────────────────────────
 
+/** How many awaiting files are read at once. A file as parsed takes several times the room of its packed
+ *  rows, so reading all 30 together would need far more memory than keeping them does. */
+const AWAITING_AT_ONCE = 3;
+let awaitingReads = 0;
+const awaitingQueue: (() => void)[] = [];
+
+async function inAwaitingTurn<T>(read: () => Promise<T>): Promise<T> {
+  if (awaitingReads < AWAITING_AT_ONCE) awaitingReads++;
+  else await new Promise<void>((r) => awaitingQueue.push(r)); // handed the turn of the one that finishes
+  try {
+    return await read();
+  } finally {
+    const next = awaitingQueue.shift();
+    if (next) next(); else awaitingReads--;
+  }
+}
+
 const groupLoads = new Map<string, Promise<RedListSpecies[]>>();
 
 /** Load one group file, sharing any download already started for it. */
@@ -117,11 +135,12 @@ export function loadGroup(group: string, kind: SpeciesListKind): Promise<RedList
   const key = `${group}.${kind}`;
   let load = groupLoads.get(key);
   if (!load) {
-    load = readFile<ColumnarSpeciesList>(`${base()}/${speciesListFileName(group, kind)}`)
+    const read = () => readFile<ColumnarSpeciesList>(`${base()}/${speciesListFileName(group, kind)}`)
       .then(({ status, data }) => {
         if (!data) throw new Error(`species-list ${group}.${kind} returned ${status}`);
-        return decodeColumns<RedListSpecies>(data);
+        return kind === "ne" ? awaitingRows<RedListSpecies>(data) : decodeColumns<RedListSpecies>(data);
       });
+    load = kind === "ne" ? inAwaitingTurn(read) : read();
     load.catch(() => groupLoads.delete(key)); // a later request retries
     groupLoads.set(key, load);
   }
@@ -177,8 +196,7 @@ export async function speciesEntryFromFiles(url: string): Promise<SpeciesCacheEn
   const kind: SpeciesListKind = req.ne ? "ne" : "assessed";
 
   // No size cap: the live route caps Not Evaluated lists at 400k rows (it can't build a
-  // bigger response), but the files load any group in full — all 1.3M NE invertebrates
-  // open in ~3.6s and use ~470MB in a desktop browser, with charts drawn ~2s later.
+  // bigger response), but the files load any group in full, held in columns (compact.ts).
   const parts = await Promise.all(groups.map((g) => loadGroup(g, kind)));
   // Their Taxonomy-tab fields, when the browser is idle: ready before a tab opens. Only once every
   // list is in, or for "all" they would take the connection from the lists its rows still wait for.

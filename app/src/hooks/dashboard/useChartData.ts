@@ -20,6 +20,8 @@ import type { DashboardFiltersState } from "@/hooks/dashboard/useDashboardFilter
 import type { DashboardSpeciesState } from "@/hooks/dashboard/useDashboardSpecies";
 import type { TriageDataState } from "@/hooks/dashboard/useTriageData";
 
+const NO_SPECIES: Species[] = [];
+
 /** The tallies behind each filter chart, each counted over the species every
  *  other filter leaves. */
 export function useChartData(input: DashboardFiltersState & DashboardSpeciesState & TriageDataState) {
@@ -33,6 +35,9 @@ export function useChartData(input: DashboardFiltersState & DashboardSpeciesStat
     selectedHabitatImportance, selectedHabitatSeasons, selectedHabitatSuitability, setSelectedCountries,
     taxaFilteredSpecies, taxaFilteredSpeciesBase, threatsScope,
   } = input;
+  // What the assessed view's own charts count: nothing in the awaiting view,
+  // which shows none of them and would walk its 1.9M rows once for each.
+  const assessedOnlySpecies = isNewAssessments ? NO_SPECIES : taxaFilteredSpecies;
   // Number of Assessments chart (#423 item 1): apply all filters EXCEPT the
   // assessment-count selection itself. NE species have no assessment history
   // (assessment_count is null) so they're excluded, same as other
@@ -46,7 +51,7 @@ export function useChartData(input: DashboardFiltersState & DashboardSpeciesStat
       { range: "5+", shortRange: "5+", count: 0 },
     ];
     const byBucket: Record<string, number> = { "1": 0, "2": 1, "3": 2, "4": 3, "5+": 4 };
-    taxaFilteredSpecies.forEach(s => {
+    assessedOnlySpecies.forEach(s => {
       if (!matchesFilters(s, SKIP_ASSESSMENT_COUNTS)) return;
       if (s.category === "NE") return;
       buckets[byBucket[assessmentCountBucket(s.assessment_count)]].count++;
@@ -56,7 +61,7 @@ export function useChartData(input: DashboardFiltersState & DashboardSpeciesStat
       ...r,
       label: `${r.count.toLocaleString()} (${total > 0 ? Math.round((r.count / total) * 100) : 0}%)`,
     }));
-  }, [taxaFilteredSpecies, matchesFilters]);
+  }, [assessedOnlySpecies, matchesFilters]);
 
   // Year Described chart (new-assessments only: only NE rows carry described_year):
   // every filter but the described-year selection itself, which isn't one of
@@ -158,14 +163,14 @@ export function useChartData(input: DashboardFiltersState & DashboardSpeciesStat
 
   // Population trend counts: apply all filters EXCEPT population trend
   const populationTrendCounts = useMemo(
-    () => tallyValue(taxaFilteredSpecies, (s) => s.population_trend, (s) => matchesFilters(s, SKIP_TRENDS)),
-    [taxaFilteredSpecies, matchesFilters],
+    () => tallyValue(assessedOnlySpecies, (s) => s.population_trend, (s) => matchesFilters(s, SKIP_TRENDS)),
+    [assessedOnlySpecies, matchesFilters],
   );
 
   // Movement pattern counts: apply all filters EXCEPT movement pattern
   const movementPatternCounts = useMemo(
-    () => tallyValue(taxaFilteredSpecies, (s) => s.movement_pattern, (s) => matchesFilters(s, SKIP_MOVEMENT)),
-    [taxaFilteredSpecies, matchesFilters],
+    () => tallyValue(assessedOnlySpecies, (s) => s.movement_pattern, (s) => matchesFilters(s, SKIP_MOVEMENT)),
+    [assessedOnlySpecies, matchesFilters],
   );
 
   // Source checklist counts (Not Evaluated species): apply all filters EXCEPT the
@@ -200,7 +205,7 @@ export function useChartData(input: DashboardFiltersState & DashboardSpeciesStat
   const { threatCounts, threatTotal } = useMemo(() => {
     const counts: Record<string, number> = {};
     let total = 0;
-    taxaFilteredSpecies.forEach(s => {
+    assessedOnlySpecies.forEach(s => {
       if (!matchesFilters(s, SKIP_THREATS)) return;
       if (threatsScope === "threatened" && !THREATENED_SET.has(s.category)) return;
       total++;
@@ -219,7 +224,7 @@ export function useChartData(input: DashboardFiltersState & DashboardSpeciesStat
       }
     });
     return { threatCounts: counts, threatTotal: total };
-  }, [taxaFilteredSpecies, matchesFilters, threatsScope]);
+  }, [assessedOnlySpecies, matchesFilters, threatsScope]);
 
   // Criteria counts: apply all filters EXCEPT criteria (count species per code — at every
   // depth: letter, number, sub-clause, roman numeral — deduplicated per species) — mirrors
@@ -236,7 +241,7 @@ export function useChartData(input: DashboardFiltersState & DashboardSpeciesStat
   const { criteriaCounts, criteriaTotal } = useMemo(() => {
     const counts: Record<string, number> = {};
     let total = 0;
-    taxaFilteredSpecies.forEach(s => {
+    assessedOnlySpecies.forEach(s => {
       if (!matchesFilters(s, SKIP_CRITERIA)) return;
       const codes = parseCriteriaCodes(s.criteria);
       if (codes.length === 0) return;
@@ -248,17 +253,17 @@ export function useChartData(input: DashboardFiltersState & DashboardSpeciesStat
       for (const letter of letters) counts[letter] = (counts[letter] || 0) + 1;
     });
     return { criteriaCounts: counts, criteriaTotal: total };
-  }, [taxaFilteredSpecies, matchesFilters]);
+  }, [assessedOnlySpecies, matchesFilters]);
 
   // GBIF matching reconciliation counts: every filter except the card's own.
   const matchTally = useMemo(() => {
     const tally = newMatchTally();
-    taxaFilteredSpecies.forEach(s => {
+    assessedOnlySpecies.forEach(s => {
       if (!matchesFilters(s, SKIP_REVISION)) return;
       tallyMatch(tally, s, selectedMatch);
     });
     return tally;
-  }, [taxaFilteredSpecies, matchesFilters, selectedMatch]);
+  }, [assessedOnlySpecies, matchesFilters, selectedMatch]);
 
   // Habitat counts: apply all filters EXCEPT habitat (all 4 dimensions — code
   // selection, specialists/major/resident toggles — so the drill-down counts and
@@ -273,7 +278,7 @@ export function useChartData(input: DashboardFiltersState & DashboardSpeciesStat
   const { habitatCounts, habitatTotal } = useMemo(() => {
     const counts: Record<string, number> = {};
     let total = 0;
-    taxaFilteredSpecies.forEach(s => {
+    assessedOnlySpecies.forEach(s => {
       if (!matchesFilters(s, SKIP_HABITAT)) return;
       // selectedHabitat itself is excluded from this cross-filter (so every bar
       // stays visible to compare against, even once one is picked) but Breadth/
@@ -310,7 +315,7 @@ export function useChartData(input: DashboardFiltersState & DashboardSpeciesStat
       }
     });
     return { habitatCounts: counts, habitatTotal: total };
-  }, [taxaFilteredSpecies, habitatBreadth, selectedHabitatImportance, selectedHabitatSeasons, selectedHabitatSuitability, habitatImportanceActive, habitatSeasonsActive, habitatSuitabilityActive, matchesFilters]);
+  }, [assessedOnlySpecies, habitatBreadth, selectedHabitatImportance, selectedHabitatSeasons, selectedHabitatSuitability, habitatImportanceActive, habitatSeasonsActive, habitatSuitabilityActive, matchesFilters]);
 
   // Handle region filter — select all countries in the chosen region
   // The region picker hands back a whole country set (a union of the regions
@@ -341,7 +346,7 @@ export function useChartData(input: DashboardFiltersState & DashboardSpeciesStat
   ) => {
     const counts: Record<string, number> = {};
     let total = 0;
-    taxaFilteredSpecies.forEach(s => {
+    assessedOnlySpecies.forEach(s => {
       if (!matchesNonCreditFilters(s)) return;
       if (!otherCreditFilters.every(f => f(s))) return;
       const names = getNames(s);
@@ -356,7 +361,7 @@ export function useChartData(input: DashboardFiltersState & DashboardSpeciesStat
         count,
         label: `${count.toLocaleString()} (${total > 0 ? Math.round((count / total) * 100) : 0}%)`,
       }));
-  }, [taxaFilteredSpecies, matchesNonCreditFilters]);
+  }, [assessedOnlySpecies, matchesNonCreditFilters]);
 
   // Only the SELECTED credit type is counted. Each pass walks every filtered
   // species and parses every name on the line, and contributors alone average
