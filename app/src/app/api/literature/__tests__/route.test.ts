@@ -84,7 +84,6 @@ type Body = {
   perPage: number;
   total: number;
   totalPages: number;
-  markerIndex: number | null;
   counts: { afterAssessment: number; beforeAssessment: number; undated: number };
   sources: { id: string; status: string; note: string | null }[];
   upstreamTotal: number | null;
@@ -134,37 +133,34 @@ describe("GET /api/literature", () => {
     expect(body.items[9].title).toBe("Panthera leo paper 2010");
   });
 
-  it("places the assessment marker between the works either side of it", async () => {
+  it("counts the works either side of the assessment", async () => {
     stubSources();
     const { body } = await get("scientificName=Panthera%20leo&assessmentDate=2015-06-30");
 
-    // Five works postdate the assessment, so the marker renders before the sixth.
-    expect(body.markerIndex).toBe(5);
     expect(body.items[4].title).toBe("Panthera leo paper 2020");
     expect(body.items[5].title).toBe("Panthera leo paper 2014");
     expect(body.counts).toEqual({ afterAssessment: 5, beforeAssessment: 7, undated: 0 });
   });
 
-  it("keeps the marker off pages it does not fall on", async () => {
+  it("counts the whole list on every page", async () => {
     stubSources();
     const { body } = await get("scientificName=Panthera%20leo&assessmentDate=2015-06-30&page=2");
     expect(body.page).toBe(2);
     expect(body.items).toHaveLength(2);
-    expect(body.markerIndex).toBeNull();
+    expect(body.counts).toEqual({ afterAssessment: 5, beforeAssessment: 7, undated: 0 });
   });
 
   it("accepts a bare assessment year and places it mid-year", async () => {
     stubSources();
     const { body } = await get("scientificName=Panthera%20leo&assessmentYear=2015");
     expect(body.assessmentStamp).toBe("2015-07-01");
-    expect(body.markerIndex).toBe(5);
+    expect(body.counts.afterAssessment).toBe(5);
   });
 
-  it("omits the marker entirely when there is no assessment (Not Evaluated)", async () => {
+  it("puts nothing before an assessment when there is no assessment (Not Evaluated)", async () => {
     stubSources();
     const { body } = await get("scientificName=Panthera%20leo");
     expect(body.assessmentStamp).toBeNull();
-    expect(body.markerIndex).toBeNull();
     expect(body.counts.beforeAssessment).toBe(0);
   });
 

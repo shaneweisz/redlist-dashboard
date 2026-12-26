@@ -7,7 +7,7 @@ vi.mock("@/lib/redlist/assessment-store", () => ({ readAssessment }));
 vi.mock("@/lib/api-response", () => ({ reportDegraded: vi.fn() }));
 
 import { clearPapersCache, getSpeciesPapers, isComplete } from "../papers";
-import { datedSinceAssessment, foundToday, goneSinceCount, papersMarker, sinceStamp } from "../tab";
+import { datedAfterCount, datedSinceAssessment, filterWorks, foundToday, goneSinceCount, groupWorks, papersSummary, sinceStamp, sortWorks } from "../tab";
 
 const record = (id: number, title: string, date: string) =>
   ({ id: `https://openalex.org/W${id}`, title, publication_date: date, type: "article" });
@@ -104,8 +104,8 @@ describe("getSpeciesPapers", () => {
     openAlex({ records: [record(1, "Newly dated", "2024-01-01"), record(2, "Old", "2010-01-01")] });
     const papers = await getSpeciesPapers(LION);
     expect(papers.works.map((w) => [w.date, w.datedSinceCount])).toEqual([["2024-01-01", true], ["2010-01-01", false]]);
-    expect(datedSinceAssessment(papers, "2018-05-24", "2026-12-26")).toBe(1);
-    expect(datedSinceAssessment(papers, null, "2026-12-26")).toBe(0);
+    expect(datedSinceAssessment(papers, "2018-05-24")).toBe(1);
+    expect(datedSinceAssessment(papers, null)).toBe(0);
   });
 
   it("doesn't call a dated paper newly dated because an undated copy merged into it", async () => {
@@ -183,8 +183,8 @@ describe("getSpeciesPapers", () => {
 });
 
 describe("what the tab says of them", () => {
-  const paper = (sortStamp: string | null, counted = true) => ({ sortStamp, counted });
-  const papers = (works: unknown[], truncated = false) => ({ works, truncated }) as never;
+  const paper = (sortStamp: string | null, counted = true) => ({ sortStamp, counted, year: sortStamp ? Number(sortStamp.slice(0, 4)) : null });
+  const papers = (works: unknown[], truncated = false) => ({ works, truncated, counted: "ok" }) as never;
 
   it("starts 'since' the day after the assessment, or mid-year when only its year is known", () => {
     expect(sinceStamp("2018-05-23", "2018")).toBe("2018-05-24");
@@ -192,10 +192,11 @@ describe("what the tab says of them", () => {
     expect(sinceStamp(null, null)).toBeNull();
   });
 
-  it("counts what only the search found, leaving papers dated ahead of today out of 'since'", () => {
+  it("counts what only the search found, unless the counted papers could not be read", () => {
     const list = papers([paper("2027-01-01", false), paper("2026-11-01", false), paper("2020-01-01"), paper("2001-01-01", false)]);
-    expect(foundToday(list, "2018-05-24", "2026-12-26")).toEqual({ total: 3, since: 1 });
-    expect(foundToday(list, null, "2026-12-26")).toEqual({ total: 3, since: 0 });
+    expect(foundToday(list, "2018-05-24")).toEqual({ total: 3, since: 2 });
+    expect(foundToday({ ...list as object, counted: "error" } as never, "2018-05-24")).toEqual({ total: 0, since: 0 });
+    expect(foundToday(list, null)).toEqual({ total: 3, since: 0 });
   });
 
   it("says how many counted papers are gone, only of a list that should have them all", () => {
@@ -206,11 +207,77 @@ describe("what the tab says of them", () => {
     expect(goneSinceCount({ ...list, counted: "partial" } as never, 3)).toBe(0);
   });
 
-  it("puts the marker between the papers either side, but not at the end of a list that stops short of it", () => {
-    const since = "2018-05-24";
-    expect(papersMarker(papers([paper("2020-01-01"), paper("2018-05-23")]), since)).toBe(1);
-    expect(papersMarker(papers([paper("2020-01-01")]), since)).toBe(1);
-    expect(papersMarker(papers([paper("2020-01-01")], true), since)).toBeNull();
-    expect(papersMarker({ ...papers([paper("2020-01-01")]) as object, searchCutOff: true } as never, since)).toBeNull();
+  const since = "2018-05-24", countedOn = "2026-12-24";
+  const undatedPaper = { ...paper("2020-01-01"), date: null, year: null, sortStamp: null } as never;
+
+  it("groups papers either side of the assessment, with undated ones as neither", () => {
+    const works = [paper("2018-05-24"), paper("2018-05-23"), undatedPaper] as never[];
+    expect(groupWorks(works, since).map((g) => [g.id, g.works.length])).toEqual([["since", 1], ["before", 1], ["undated", 1]]);
+    expect(groupWorks([paper("2018-05-23")] as never[], since).map((g) => g.id)).toEqual(["before"]);
+    expect(groupWorks(works, null).map((g) => [g.id, g.works.length])).toEqual([["all", 3]]);
+    expect(groupWorks([], null)).toEqual([]);
+  });
+
+  it("heads a complete list with its own numbers, whatever was counted", () => {
+    const list = papers([paper("2020-01-01"), paper("2019-01-01", false), paper("2018-05-23"), undatedPaper]);
+    expect(papersSummary(list, { total: 9, since: 1 }, since, countedOn)).toMatchObject({ all: 4, groups: { since: 2, before: 1, undated: 1 } });
+  });
+
+  it("heads a list cut off with the count, and what the search added", () => {
+    const counts = { total: 400, since: 300 };
+    const recent = papers([paper("2026-12-01", false), paper("2020-01-01")], true);
+    expect(papersSummary(recent, counts, since, countedOn)).toMatchObject({ all: 401, groups: { since: 301, before: 0 }, years: null });
+    // Every one since is listed once an earlier one is.
+    const reaches = papers([paper("2020-01-01"), paper("2018-05-23")], true);
+    expect(papersSummary(reaches, counts, since, countedOn)).toMatchObject({ all: 400, groups: { since: 1, before: 399 } });
+    expect(papersSummary(recent, { total: 400, since: null }, null, countedOn).groups.all).toBe(401);
+  });
+
+  it("doesn't count papers twice when only the search could be made", () => {
+    const list = { ...papers([paper("2026-12-01", false), paper("2020-01-01", false)], true) as object, counted: "error" } as never;
+    expect(papersSummary(list, { total: 400, since: 300 }, since, countedOn)).toMatchObject({ all: 400, groups: { since: 300 } });
+  });
+
+  it("says a list is open-ended when only the search is cut off", () => {
+    const cut = (...works: unknown[]) => ({ ...papers(works) as object, searchCutOff: true }) as never;
+    const counts = { total: 0, since: 0 };
+    expect(papersSummary(cut(paper("2020-01-01", false)), counts, since, countedOn)).toMatchObject({ all: 1, openEnded: "since", years: null });
+    expect(papersSummary(cut(paper("2020-01-01", false), paper("2001-01-01", false)), counts, since, countedOn).openEnded).toBe("before");
+    expect(papersSummary(cut(paper("2020-01-01", false)), counts, null, countedOn).openEnded).toBe("all");
+    const uncounted = { ...papers([paper("2020-01-01", false)], true) as object, counted: "error", searchCutOff: true } as never;
+    expect(papersSummary(uncounted, counts, since, countedOn)).toMatchObject({ all: 1, openEnded: "since" });
+  });
+
+  it("knows the counted papers dated after the count, which it left out of 'since'", () => {
+    const list = papers([paper("2027-01-01"), paper("2027-01-01", false), paper("2020-01-01")]);
+    expect(datedAfterCount(list, since, countedOn)).toBe(1);
+    expect(datedAfterCount(list, null, countedOn)).toBe(0);
+  });
+
+  it("gives the years of a complete list only", () => {
+    const list = [paper("2020-01-01"), paper("1978-01-01"), undatedPaper], none = { total: null, since: null };
+    expect(papersSummary(papers(list), none, null, countedOn).years).toBe("1978–2020");
+    expect(papersSummary(papers([paper("2020-01-01")]), none, null, countedOn).years).toBe("2020");
+    expect(papersSummary(papers([undatedPaper]), none, null, countedOn).years).toBeNull();
+    expect(papersSummary(papers(list, true), none, null, countedOn).years).toBeNull();
+  });
+
+  it("filters by every word, accents and case aside, saying which matched only in the abstract", () => {
+    const works = [
+      { key: "a", title: "Frogs of Panamá", authors: "R. Ibáñez", venue: "Herpetologica", year: 2019, abstract: null },
+      { key: "b", title: "Chytrid decline", authors: null, venue: null, year: null, abstract: "Surveys in Panama found none." },
+    ] as never[];
+    const keys = (q: string) => (filterWorks(works, q).works as { key: string }[]).map((w) => w.key);
+    expect(keys("panama")).toEqual(["a", "b"]);
+    expect([...filterWorks(works, "panama").inAbstract]).toEqual(["b"]);
+    expect(keys("IBANEZ 2019")).toEqual(["a"]);
+    expect(keys("decline ibanez")).toEqual([]);
+    expect(filterWorks(works, "  ")).toMatchObject({ filtering: false, works });
+  });
+
+  it("sorts by citations without changing the list it is given", () => {
+    const works = [{ key: "a", citations: null }, { key: "b", citations: 2 }, { key: "c", citations: 9 }] as never[];
+    expect((sortWorks(works, "cited") as { key: string }[]).map((w) => w.key)).toEqual(["c", "b", "a"]);
+    expect(sortWorks(works, "newest")).toBe(works);
   });
 });

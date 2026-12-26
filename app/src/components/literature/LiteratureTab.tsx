@@ -1,31 +1,30 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ChartPager } from "@/components/redlist/chart-controls";
 import { DATA_VERSIONS } from "@/lib/data/data-versions";
 import { literatureLinkHref, literatureSearchUrl, LITERATURE_LINK_NOTE, type LiteratureCounts } from "@/lib/literature";
-import { datedSinceAssessment, foundToday, goneSinceCount, papersMarker, sinceStamp } from "@/lib/literature/tab";
-import { paginate } from "@/lib/literature/timeline";
+import { datedAfterCount, datedSinceAssessment, foundToday, goneSinceCount, papersSummary, sinceStamp, type PapersSummary } from "@/lib/literature/tab";
 import type { SpeciesPapers } from "@/lib/literature/types";
 import { sinceAssessmentStart } from "@/lib/gbif-records";
 import OtherWorks from "./OtherWorks";
-import WorksTable, { formatAssessmentDate, Spinner } from "./WorksTable";
+import PapersList from "./PapersList";
+import { LINK, MUTED, Spinner } from "./WorksTable";
+
+/** The day of the monthly count, which leaves out papers dated later. */
+const COUNTED_ON = (process.env.NEXT_PUBLIC_SPECIES_LISTS_SYNC ?? "").slice(0, 10) || null;
 
 /**
  * The Literature tab, in two lists.
  *
  * First the papers that name the species in their title or abstract, which are
- * the papers the species list counts, and any newer. Their number, and how many
- * are since the last assessment, are the list's own, so the two always agree.
+ * the papers the species list counts, and any newer. The heading counts the
+ * list; "About these numbers" says how that differs from the species list's.
  *
  * Then, on request, everything else that mentions it (OtherWorks). The two
  * used to be one list of each source's 50 most recent matches: passing mentions
  * pushed the papers about the species out of it, and "50 since the assessment"
  * was only the size of the fetch.
  */
-
-const PER_PAGE = 10;
-const LINK = "text-blue-600 hover:underline dark:text-blue-400";
 
 export interface LiteratureSpecies extends LiteratureCounts {
   scientific_name: string;
@@ -50,12 +49,11 @@ export default function LiteratureTab({ species, assessmentYear }: {
 
   // The answer is kept with the request it answers, so another species' is never shown.
   const [answer, setAnswer] = useState<{ url: string; papers: SpeciesPapers | null } | null>(null);
-  const [page, setPage] = useState(1);
   useEffect(() => {
     const controller = new AbortController();
     fetch(url, { signal: controller.signal })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
-      .then((papers: SpeciesPapers) => { setAnswer({ url, papers }); setPage(1); })
+      .then((papers: SpeciesPapers) => setAnswer({ url, papers }))
       .catch(() => { if (!controller.signal.aborted) setAnswer({ url, papers: null }); });
     return () => controller.abort();
   }, [url]);
@@ -67,138 +65,108 @@ export default function LiteratureTab({ species, assessmentYear }: {
 
   const assessmentDate = species.assessment_date ?? (assessmentYear ? String(assessmentYear) : null);
   const since = sinceStamp(species.assessment_date, assessmentYear);
-  const shown = papers ? paginate(works, page, PER_PAGE, papersMarker(papers, since)) : null;
-
   const total = species.openalex_works ?? null;
   const sinceCount = species.openalex_works_since_assessment ?? null;
   const searchUrl = literatureSearchUrl("openalex", name);
-  const today = new Date().toISOString().slice(0, 10);
+  const summary = papers && !failed ? papersSummary(papers, { total, since: sinceCount }, since, COUNTED_ON) : null;
+  const empty = summary !== null && works.length === 0;
+  const complete = papers?.counted === "ok" && papers.searched === "ok";
 
   return (
     // The tab sits inside the species row, whose click collapses it.
     <div onClick={(e) => e.stopPropagation()}>
-      <Headline
-        total={total} since={sinceCount} othersListed={works.length > 0} assessmentDate={assessmentDate}
-        totalHref={literatureLinkHref(species)}
-        sinceHref={literatureLinkHref(species, sinceAssessmentStart(species.assessment_date))}
-      />
-      <p className="mb-3 mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
-        Papers with the species&rsquo; name, or a synonym&rsquo;s, in the title or abstract
-        {total !== null && <>, counted in OpenAlex{DATA_VERSIONS.openalex ? ` as of ${DATA_VERSIONS.openalex}` : ""}</>}.
-        {/* The count credits an ambiguous name to no species; the search can't tell. */}
-        {total === 0 && works.length > 0 && <>{" "}A name more than one species has had is counted for none of them, so check that these are about this one.</>}
-        {papers && !failed && <FoundToday {...foundToday(papers, since, today)} />}
-      </p>
+      <div role="status">
+        <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+          {summary && (!empty || complete) ? <Headline summary={summary} assessed={since !== null} /> : "Papers"}
+        </h3>
+        {!current && (
+          <p className={`flex items-center gap-2 py-4 text-sm ${MUTED}`}>
+            <Spinner />
+            Loading the papers…
+          </p>
+        )}
+        {failed && (
+          <p className={`py-2 text-sm ${MUTED}`}>
+            The papers could not be loaded.
+            {searchUrl && <> <a href={searchUrl} target="_blank" rel="noopener noreferrer" className={LINK}>Search OpenAlex for the name</a>.</>}
+          </p>
+        )}
+        {empty && !complete && <p className={`py-2 text-sm ${MUTED}`}>Part of the search failed, and the rest found no papers.</p>}
+      </div>
 
-      {!current && (
-        <div className="flex items-center gap-2 py-4 text-sm text-zinc-500">
-          <Spinner />
-          Loading the papers…
-        </div>
+      {papers && summary && (
+        <>
+          {!empty && <Warnings papers={papers} ambiguous={total === 0} searchUrl={searchUrl} />}
+          {!empty && <PapersList key={url} works={works} since={since} assessmentDate={assessmentDate} summary={summary} />}
+          <AboutNumbers species={species} papers={papers} since={since} />
+        </>
       )}
-
-      {failed && (
-        <p className="py-2 text-sm text-zinc-500">
-          The papers could not be loaded.
-          {searchUrl && <> <a href={searchUrl} target="_blank" rel="noopener noreferrer" className={LINK}>Search OpenAlex for the name</a>.</>}
-        </p>
-      )}
-
-      {papers && !failed && works.length === 0 && (
-        <p className="py-2 text-sm text-zinc-500">
-          {papers.counted === "ok" && papers.searched === "ok"
-            ? <>No paper found with <span className="italic">{name}</span> in its title or abstract.</>
-            : "Part of the search failed, and the rest found no papers."}
-        </p>
-      )}
-
-      {shown && shown.items.length > 0 && (
-        <WorksTable
-          // A page turn closes the row that was open.
-          key={`${url}#${shown.page}`}
-          works={shown.items} markerIndex={shown.markerIndex} assessmentDate={assessmentDate} showSource={false}
-        />
-      )}
-      {shown && shown.totalPages > 1 && (
-        <div className="mt-2 flex justify-center">
-          <ChartPager
-            label={`Page ${shown.page} of ${shown.totalPages}`}
-            canPrev={shown.page > 1} canNext={shown.page < shown.totalPages}
-            onPrev={() => setPage(shown.page - 1)} onNext={() => setPage(shown.page + 1)}
-            prevLabel="Newer" nextLabel="Older"
-          />
-        </div>
-      )}
-      {papers && works.length > 0 && <Gaps papers={papers} gone={goneSinceCount(papers, total)} dated={datedSinceAssessment(papers, since, today)} searchUrl={searchUrl} />}
 
       <OtherWorks
         // Starts closed for each species, except where there is nothing above it.
-        key={`${url}#${current !== null && !failed && works.length === 0}`}
+        key={`${url}#${empty}`}
         species={species} assessmentYear={assessmentYear}
-        initiallyOpen={papers !== null && !failed && works.length === 0}
+        initiallyOpen={empty}
       />
     </div>
   );
 }
 
-/** "17 papers since the assessment (23 May 2018) · 52 in all", from the species list's counts. */
-function Headline({ total, since, othersListed, assessmentDate, totalHref, sinceHref }: {
-  total: number | null; since: number | null;
-  /** The list has papers the count doesn't, so "No papers" would be wrong. */
-  othersListed: boolean;
-  assessmentDate: string | null;
-  totalHref: string | null; sinceHref: string | null;
-}) {
-  if (total === null) return <h3 className="text-sm font-medium text-zinc-800 dark:text-zinc-200">Papers</h3>;
-  const count = (n: number, href: string | null, text: string) => (n > 0 && href
-    ? <a href={href} target="_blank" rel="noopener noreferrer" title={LITERATURE_LINK_NOTE.openalex} className="hover:underline">{text}</a>
-    : text);
-  const papers = (n: number) => `${n === 0 ? "No" : n.toLocaleString()} paper${n === 1 ? "" : "s"}`;
-  if (since === null || total === 0) {
-    return <h3 className="text-sm font-medium text-zinc-800 dark:text-zinc-200">{count(total, totalHref, papers(total))}{total === 0 && othersListed && " counted"}</h3>;
-  }
-  return (
-    <h3 className="text-sm font-medium text-zinc-800 dark:text-zinc-200">
-      {count(since, sinceHref, `${papers(since)} since the assessment`)}
-      <span className="font-normal text-zinc-500 dark:text-zinc-400">
-        {assessmentDate && ` (${formatAssessmentDate(assessmentDate)})`} · {count(total, totalHref, `${total.toLocaleString()} in all`)}
-      </span>
-    </h3>
-  );
+/** "63 papers", or with no assessment "63 papers, 1978–2026". The groups say how many are since it. */
+function Headline({ summary: { all, groups, years, openEnded }, assessed }: { summary: PapersSummary; assessed: boolean }) {
+  if (all === 0) return <>No papers found</>;
+  const more = !assessed ? years : groups.since === 0 ? "none since the assessment" : null;
+  return <>{all.toLocaleString()}{openEnded && "+"} paper{all === 1 ? "" : "s"}{more && <span className={`font-normal ${MUTED}`}>, {more}</span>}</>;
 }
 
-/** What the list holds beyond the count, so the two numbers explain each other. */
-function FoundToday({ total, since }: { total: number; since: number }) {
-  if (total === 0) return null;
-  return (
-    <>
-      {" "}Also listed: {total.toLocaleString()} found by searching OpenAlex for the name today
-      {since > 0 && (since === total ? `${total > 1 ? ", all" : ","} since the assessment` : `, ${since.toLocaleString()} of them since the assessment`)}.
-    </>
-  );
-}
-
-/** What the list is missing, if anything. */
-function Gaps({ papers, gone, dated, searchUrl }: { papers: SpeciesPapers; gone: number; dated: number; searchUrl: string | null }) {
+/** What limits what the list can be taken to show, so said above it. */
+function Warnings({ papers, ambiguous, searchUrl }: { papers: SpeciesPapers; ambiguous: boolean; searchUrl: string | null }) {
+  const onOpenAlex = (text: string) => searchUrl && <> <a href={searchUrl} target="_blank" rel="noopener noreferrer" className={LINK}>{text}</a>.</>;
   const lines = [
-    papers.truncated && (
-      <>
-        These are the {papers.works.length.toLocaleString()} most recent.
-        {searchUrl && <> <a href={searchUrl} target="_blank" rel="noopener noreferrer" className={LINK}>Search OpenAlex for the rest</a>.</>}
-      </>
-    ),
-    !papers.truncated && papers.searchCutOff && (
-      <>
-        The search for the name found more than are listed.
-        {searchUrl && <> <a href={searchUrl} target="_blank" rel="noopener noreferrer" className={LINK}>See them on OpenAlex</a>.</>}
-      </>
-    ),
-    dated > 0 && `${dated.toLocaleString()} more of the papers counted ${dated === 1 ? "is" : "are"} since the assessment: OpenAlex had no date for ${dated === 1 ? "it" : "them"} at the count.`,
-    gone > 0 && `The list has ${gone.toLocaleString()} fewer than were counted: OpenAlex has changed some of its records since.`,
-    papers.counted === "partial" && "Some of the papers counted could not be loaded.",
-    papers.counted === "error" && "The counted papers could not be loaded: these are from searching OpenAlex for the name alone.",
-    papers.searched === "error" && "Papers newer than the count could not be searched for.",
-    papers.cited === "error" && "The assessment’s references could not be read, so papers it cites are not marked.",
+    // The count credits an ambiguous name to no species; the search can't tell.
+    ambiguous && "Another species may share this name: check these are about this one.",
+    papers.truncated && <>Only the newest {papers.works.length.toLocaleString()} are listed.{onOpenAlex("See all on OpenAlex")}</>,
+    !papers.truncated && papers.searchCutOff && <>Some are not listed.{onOpenAlex("See all on OpenAlex")}</>,
+    papers.counted === "partial" && "Some papers could not be loaded.",
+    papers.counted === "error" && "Some papers may be missing: synonyms could not be searched.",
+    papers.searched === "error" && "The newest papers may be missing.",
+    papers.cited === "error" && "Papers cited by the assessment could not be marked.",
   ].filter(Boolean);
-  return lines.map((line, i) => <p key={i} className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">{line}</p>);
+  return lines.map((line, i) => (
+    <p key={i} className="mt-2 border-l-2 border-amber-400 pl-2 text-xs text-zinc-700 dark:border-amber-600 dark:text-zinc-300">{line}</p>
+  ));
+}
+
+/** How the list's numbers and the species list's explain each other. */
+function AboutNumbers({ species, papers, since }: {
+  species: LiteratureSpecies; papers: SpeciesPapers; since: string | null;
+}) {
+  const total = species.openalex_works ?? null;
+  const sinceCount = species.openalex_works_since_assessment ?? null;
+  if (total === null || (total === 0 && papers.works.length === 0)) return null;
+  const link = (n: number, href: string | null) => (n > 0 && href
+    ? <a href={href} target="_blank" rel="noopener noreferrer" title={LITERATURE_LINK_NOTE.openalex} className={LINK}>{n.toLocaleString()}</a>
+    : n.toLocaleString());
+  const found = foundToday(papers, since);
+  const dated = datedSinceAssessment(papers, since);
+  const later = datedAfterCount(papers, since, COUNTED_ON);
+  const gone = goneSinceCount(papers, total);
+  const lines = [
+    "Papers in OpenAlex with the species’ name, or a synonym, in the title or abstract.",
+    <>
+      The species list shows {link(total, literatureLinkHref(species))}
+      {sinceCount !== null && total > 0 && <>, {link(sinceCount, literatureLinkHref(species, sinceAssessmentStart(species.assessment_date)))} since the assessment</>}
+      {DATA_VERSIONS.openalex && `, as of ${DATA_VERSIONS.openalex}`}.
+    </>,
+    found.total > 0 && `Searching today found ${found.total.toLocaleString()} more${found.since > 0 ? `, ${found.since.toLocaleString()} since the assessment` : ""}.`,
+    dated > 0 && `${dated.toLocaleString()} counted without a date ${dated === 1 ? "is" : "are"} now dated since the assessment.`,
+    later > 0 && `${later.toLocaleString()} counted ${later === 1 ? "is" : "are"} dated later than the count, so only here since the assessment.`,
+    gone > 0 && `${gone.toLocaleString()} counted ${gone === 1 ? "is" : "are"} no longer in OpenAlex as ${gone === 1 ? "a separate record" : "separate records"}.`,
+  ].filter(Boolean);
+  return (
+    <details className={`mt-3 text-xs ${MUTED}`}>
+      <summary className="w-fit cursor-pointer py-1 hover:underline max-sm:py-2.5">About these numbers</summary>
+      <div className="max-w-prose space-y-1 pl-3">{lines.map((line, i) => <p key={i}>{line}</p>)}</div>
+    </details>
+  );
 }

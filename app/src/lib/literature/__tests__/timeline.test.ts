@@ -2,7 +2,6 @@ import { describe, it, expect } from "vitest";
 import {
   assessmentSortStamp,
   countAroundAssessment,
-  findMarkerPosition,
   paginate,
 } from "../timeline";
 import { toSortStamp } from "../normalize";
@@ -61,39 +60,6 @@ describe("assessmentSortStamp", () => {
   });
 });
 
-describe("findMarkerPosition", () => {
-  it("points at the first work published before the assessment", () => {
-    expect(findMarkerPosition(POOL, assessmentSortStamp("2021-03-14"))).toBe(3);
-  });
-
-  it("puts the marker at the top when every work postdates the assessment", () => {
-    expect(findMarkerPosition(POOL, assessmentSortStamp("2005-01-01"))).toBe(5);
-  });
-
-  it("puts the marker at the very start when every work predates it", () => {
-    expect(findMarkerPosition(POOL, assessmentSortStamp("2025-01-01"))).toBe(0);
-  });
-
-  it("places it before the undated tail, not after it", () => {
-    const pool = [work("dated", "2024-01-01"), work("undated", null)];
-    // Nothing dated predates the assessment, so the marker closes the dated
-    // run — an undated work has no timeline position to sit after.
-    expect(findMarkerPosition(pool, assessmentSortStamp("2000-01-01"))).toBe(1);
-  });
-
-  it("is null when there is no assessment date", () => {
-    expect(findMarkerPosition(POOL, null)).toBeNull();
-  });
-
-  it("counts a work dated in the assessment year as after it", () => {
-    // A year-only 2021 work sorts mid-2021, so a January 2021 assessment
-    // precedes it.
-    const pool = [work("year only", "2021")];
-    expect(findMarkerPosition(pool, assessmentSortStamp("2021-01-05"))).toBe(1);
-    expect(findMarkerPosition(pool, assessmentSortStamp("2021-12-05"))).toBe(0);
-  });
-});
-
 describe("countAroundAssessment", () => {
   it("splits the pool at the assessment date", () => {
     expect(countAroundAssessment(POOL, assessmentSortStamp("2021-03-14"))).toEqual({
@@ -112,6 +78,12 @@ describe("countAroundAssessment", () => {
     });
   });
 
+  it("places a work with only a year mid-year", () => {
+    const pool = [work("year only", "2021")];
+    expect(countAroundAssessment(pool, assessmentSortStamp("2021-01-05")).afterAssessment).toBe(1);
+    expect(countAroundAssessment(pool, assessmentSortStamp("2021-12-05")).beforeAssessment).toBe(1);
+  });
+
   it("treats everything dated as 'after' when there is no assessment", () => {
     expect(countAroundAssessment(POOL, null)).toEqual({
       afterAssessment: 5,
@@ -123,42 +95,19 @@ describe("countAroundAssessment", () => {
 
 describe("paginate", () => {
   it("slices the requested page", () => {
-    const page = paginate(POOL, 2, 2, null);
+    const page = paginate(POOL, 2, 2);
     expect(page.items.map((w) => w.title)).toEqual(["2022 paper", "2019 paper"]);
     expect(page).toMatchObject({ page: 2, perPage: 2, total: 5, totalPages: 3 });
   });
 
   it("clamps an out-of-range page instead of returning nothing", () => {
-    expect(paginate(POOL, 99, 2, null).page).toBe(3);
-    expect(paginate(POOL, 0, 2, null).page).toBe(1);
-    expect(paginate(POOL, NaN, 2, null).page).toBe(1);
-  });
-
-  it("puts the marker on exactly the page it falls on", () => {
-    const marker = findMarkerPosition(POOL, assessmentSortStamp("2021-03-14")); // 3
-    expect(paginate(POOL, 1, 2, marker).markerIndex).toBeNull();
-    // Page 2 holds pool indices 2 and 3, so the marker renders before the second row.
-    expect(paginate(POOL, 2, 2, marker).markerIndex).toBe(1);
-    expect(paginate(POOL, 3, 2, marker).markerIndex).toBeNull();
-  });
-
-  it("renders a marker that falls past the end on the last page", () => {
-    const marker = findMarkerPosition(POOL, assessmentSortStamp("2005-01-01")); // 5
-    expect(paginate(POOL, 1, 2, marker).markerIndex).toBeNull();
-    const last = paginate(POOL, 3, 2, marker);
-    expect(last.markerIndex).toBe(last.items.length);
-  });
-
-  it("does not render a boundary marker twice", () => {
-    // Marker at pool index 2 with two rows per page: it belongs at the top of
-    // page 2, and must not also close page 1.
-    const marker = 2;
-    expect(paginate(POOL, 1, 2, marker).markerIndex).toBeNull();
-    expect(paginate(POOL, 2, 2, marker).markerIndex).toBe(0);
+    expect(paginate(POOL, 99, 2).page).toBe(3);
+    expect(paginate(POOL, 0, 2).page).toBe(1);
+    expect(paginate(POOL, NaN, 2).page).toBe(1);
   });
 
   it("survives an empty pool", () => {
-    const page = paginate([], 1, 10, null);
-    expect(page).toMatchObject({ items: [], page: 1, total: 0, totalPages: 1, markerIndex: null });
+    const page = paginate([], 1, 10);
+    expect(page).toMatchObject({ items: [], page: 1, total: 0, totalPages: 1 });
   });
 });

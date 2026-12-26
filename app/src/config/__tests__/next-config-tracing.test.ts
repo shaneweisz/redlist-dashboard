@@ -1,5 +1,6 @@
 import fs from "fs";
 import path from "path";
+import ts from "typescript";
 import { describe, it, expect } from "vitest";
 
 /**
@@ -74,17 +75,19 @@ const DUCKDB_MODULE = path.join(SRC_DIR, "lib", "data", "species-duckdb.ts");
 function resolveImport(from: string, spec: string): string | null {
   const base = spec.startsWith("@/") ? path.join(SRC_DIR, spec.slice(2)) : spec.startsWith(".") ? path.join(path.dirname(from), spec) : null;
   if (!base) return null;
-  return [base, `${base}.ts`, `${base}.tsx`, path.join(base, "index.ts")].find((f) => fs.existsSync(f) && fs.statSync(f).isFile()) ?? null;
+  return [base, `${base}.ts`, `${base}.tsx`, path.join(base, "index.ts"), path.join(base, "index.tsx")].find((f) => fs.existsSync(f) && fs.statSync(f).isFile()) ?? null;
 }
 
 const importsOf = new Map<string, string[]>();
 function imports(file: string): string[] {
+  if (!/\.tsx?$/.test(file)) return [];
   let found = importsOf.get(file);
   if (!found) {
     const src = fs.readFileSync(file, "utf-8");
-    // Types are gone by the time the build traces files.
-    found = [...src.matchAll(/(?:^|\n)\s*(?:import|export)\s+(?!type\b)(?:[^"';]*?\sfrom\s+)?["']([^"']+)["']|\bimport\(\s*["']([^"']+)["']\s*\)/g)]
-      .map((m) => resolveImport(file, m[1] ?? m[2])).filter((f): f is string => f !== null);
+    // Compiled first: imports used only for their types are gone by the time the build traces files.
+    const js = ts.transpileModule(src, { fileName: file, compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ESNext, jsx: ts.JsxEmit.ReactJSX } }).outputText;
+    found = ts.preProcessFile(js, true, true).importedFiles
+      .map((m) => resolveImport(file, m.fileName)).filter((f): f is string => f !== null);
     importsOf.set(file, found);
   }
   return found;

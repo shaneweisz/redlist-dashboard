@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { LuChevronRight } from "react-icons/lu";
 import { ChartPager } from "@/components/redlist/chart-controls";
 import { literatureSearchUrl } from "@/lib/literature";
+import { groupWorks } from "@/lib/literature/tab";
 import type { LiteratureWork, SourceReport } from "@/lib/literature/types";
 import type { LiteratureSpecies } from "./LiteratureTab";
-import WorksTable, { Spinner } from "./WorksTable";
+import WorksTable, { LINK, MUTED, Spinner } from "./WorksTable";
 
 /**
  * The Literature tab's second list: works that mention the species without
@@ -20,8 +21,9 @@ interface TimelineResponse {
   page: number;
   total: number;
   totalPages: number;
-  markerIndex: number | null;
   assessmentDate: string | null;
+  assessmentStamp: string | null;
+  counts: { afterAssessment: number; beforeAssessment: number; undated: number };
   poolTruncated: boolean;
   sources: SourceReport[];
 }
@@ -39,21 +41,19 @@ export default function OtherWorks({ species, assessmentYear, initiallyOpen }: {
     <section className="mt-5 border-t border-zinc-200 pt-3 dark:border-zinc-700">
       <h3>
         <button type="button" onClick={() => setOpen(!open)} aria-expanded={open}
-          className="flex items-center gap-1 text-left text-sm font-medium text-zinc-800 hover:underline dark:text-zinc-200">
+          className="flex cursor-pointer items-center gap-1 py-1 text-left text-sm font-semibold text-zinc-900 hover:underline max-sm:py-2.5 dark:text-zinc-100">
           <LuChevronRight aria-hidden className={`h-3.5 w-3.5 shrink-0 transition-transform ${open ? "rotate-90" : ""}`} />
           Other mentions and sources
         </button>
       </h3>
-      <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
-        Works that mention it in their full text, often only in passing; floras, reports and scanned books
-        {species.assessment_id ? "; and the assessment’s other references" : ""}.
+      <p className={`text-xs ${MUTED}`}>
+        Passing mentions, floras, reports{species.assessment_id ? ", the assessment’s other references" : ""}
         {bhl > 0 && bhlUrl && (
           <>
-            {" "}The Biodiversity Heritage Library has{" "}
-            <a href={bhlUrl} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline dark:text-blue-400">
-              {bhl.toLocaleString()} scanned work{bhl === 1 ? "" : "s"}
-            </a>{" "}
-            naming it.
+            {" · "}
+            <a href={bhlUrl} target="_blank" rel="noopener noreferrer" className={LINK}>
+              {bhl.toLocaleString()} scanned work{bhl === 1 ? "" : "s"} in BHL
+            </a>
           </>
         )}
       </p>
@@ -79,7 +79,7 @@ function OtherWorksList({ species, assessmentYear }: { species: LiteratureSpecie
 
   const [attempt, setAttempt] = useState(0);
   /** A page that failed is asked for again when turned to again. */
-  const turnTo = (next: number) => { setPage(next); setAnswered(null); setAttempt((n) => n + 1); };
+  const turnTo = (next: number) => { turned.current = true; setPage(next); setAnswered(null); setAttempt((n) => n + 1); };
 
   useEffect(() => {
     const controller = new AbortController();
@@ -90,24 +90,37 @@ function OtherWorksList({ species, assessmentYear }: { species: LiteratureSpecie
     return () => controller.abort();
   }, [url, attempt]);
 
+  // On the first or last page the button just pressed is disabled, which drops the keyboard's focus: the other takes it.
+  const pager = useRef<HTMLDivElement>(null);
+  const turned = useRef(false);
+  useEffect(() => {
+    if (turned.current && document.activeElement?.matches("body, button:disabled")) pager.current?.querySelector<HTMLElement>("button:enabled")?.focus();
+    turned.current = false;
+  }, [data]);
+
   const failed = answered?.url === url && !answered.ok;
-  if (failed && !data) return <p className="py-3 text-sm text-zinc-500">These could not be loaded.</p>;
+  if (failed && !data) return <p role="status" className={`py-3 text-sm ${MUTED}`}>These could not be loaded.</p>;
   if (!data) {
     return (
-      <div className="flex items-center gap-2 py-3 text-sm text-zinc-500">
+      <div role="status" className={`flex items-center gap-2 py-3 text-sm ${MUTED}`}>
         <Spinner />
         Searching the other sources…
       </div>
     );
   }
   const loading = answered?.url !== url;
+  const { afterAssessment, beforeAssessment, undated } = data.counts;
+  const inGroup = { since: afterAssessment, before: beforeAssessment, undated, all: data.total };
   return (
     <div className="mt-2">
-      {data.items.length === 0
-        ? <p className="py-2 text-sm text-zinc-500">Nothing else found.</p>
-        : <WorksTable key={data.page} works={data.items} markerIndex={data.markerIndex} assessmentDate={data.assessmentDate} busy={loading} />}
+      {data.items.length === 0 && <p className={`py-2 text-sm ${MUTED}`}>Nothing else found.</p>}
+      {data.items.length > 0 && (
+        <WorksTable key={data.page} assessmentDate={data.assessmentDate} busy={loading}
+          // The number is the group's on every page, not this one's.
+          groups={groupWorks(data.items, data.assessmentStamp).map((g) => ({ ...g, count: inGroup[g.id].toLocaleString() }))} />
+      )}
       {data.totalPages > 1 && (
-        <div className="mt-2 flex justify-center">
+        <div ref={pager} className="mt-2 flex justify-center">
           <ChartPager
             label={
               <span className="inline-flex items-center gap-1.5">
@@ -115,16 +128,17 @@ function OtherWorksList({ species, assessmentYear }: { species: LiteratureSpecie
                 Page {data.page} of {data.totalPages}
               </span>
             }
-            canPrev={data.page > 1 && !loading} canNext={data.page < data.totalPages && !loading}
-            onPrev={() => turnTo(data.page - 1)} onNext={() => turnTo(data.page + 1)}
+            canPrev={data.page > 1} canNext={data.page < data.totalPages}
+            // Not disabled while a page loads: that would drop the keyboard's focus.
+            onPrev={() => { if (!loading) turnTo(data.page - 1); }} onNext={() => { if (!loading) turnTo(data.page + 1); }}
             prevLabel="Newer" nextLabel="Older"
           />
         </div>
       )}
-      {failed && <p className="mt-2 text-center text-xs text-zinc-500">That page could not be loaded.</p>}
+      {failed && <p role="status" className={`mt-2 text-center text-xs ${MUTED}`}>That page could not be loaded.</p>}
       {data.poolTruncated && (
-        <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">
-          Only the most recent from each source are listed; at least one has more.
+        <p className={`mt-2 text-xs ${MUTED}`}>
+          Only the most recent from each source.
         </p>
       )}
       <SourceLegend sources={data.sources} />
@@ -132,29 +146,9 @@ function OtherWorksList({ species, assessmentYear }: { species: LiteratureSpecie
   );
 }
 
-/** Which sources answered and which didn't. */
+/** The sources with nothing in the list because they gave no answer, or aren't set up here. */
 function SourceLegend({ sources }: { sources: SourceReport[] }) {
-  const answered = sources.filter((s) => s.status === "ok");
   const missing = sources.filter((s) => s.status !== "ok");
-  return (
-    <div className="mt-2 space-y-1 text-xs text-zinc-500 dark:text-zinc-400">
-      {answered.length > 0 && (
-        <p>
-          Searched{" "}
-          {answered.map((source, index) => (
-            <span key={source.id}>
-              {index > 0 && ", "}
-              <a href={source.homepage} target="_blank" rel="noopener noreferrer" className="hover:text-blue-500 hover:underline">
-                {source.label}
-              </a>
-            </span>
-          ))}
-          .
-        </p>
-      )}
-      {missing.length > 0 && (
-        <p>Not included: {missing.map((s) => `${s.label}${s.note ? ` (${s.note})` : ""}`).join("; ")}.</p>
-      )}
-    </div>
-  );
+  if (missing.length === 0) return null;
+  return <p className={`mt-2 text-xs ${MUTED}`}>Not searched: {missing.map((s) => s.label).join(", ")}</p>;
 }

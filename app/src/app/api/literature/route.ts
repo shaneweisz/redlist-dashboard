@@ -7,7 +7,6 @@ import {
 } from "@/lib/literature/aggregate";
 import {
   countAroundAssessment,
-  findMarkerPosition,
   paginate,
 } from "@/lib/literature/timeline";
 import { sinceStamp } from "@/lib/literature/tab";
@@ -23,7 +22,7 @@ import { apiError } from "@/lib/api-response";
  * or abstract. This one is what a wider net brings in: works whose full text
  * mentions it, often in passing; scanned books and floras; theses and reports;
  * and the rest of the last assessment's own references. One list, newest first,
- * paginated, with the position of the last assessment marked in it.
+ * paginated, with how many are since the last assessment.
  *
  * Sources are merged and deduplicated (see `lib/literature/`): OpenAlex and
  * Zenodo need no credentials; BHL, CORE, Google Books and Tropicos activate when
@@ -33,7 +32,7 @@ import { apiError } from "@/lib/api-response";
  * Query parameters:
  *   scientificName  (required) accepted binomial; Latin gender variants are added
  *   sis | col       the species, to leave out the papers of the first list
- *   assessmentDate  ISO date of the last assessment — where the marker goes
+ *   assessmentDate  ISO date of the last assessment — what "since the assessment" counts from
  *   assessmentYear  fallback when only the year is known (placed mid-year)
  *   assessmentId    the latest assessment, whose reference list is one of the sources
  *   taxonGroup      the species' Red List group; plant groups add Tropicos
@@ -70,7 +69,7 @@ export async function GET(request: NextRequest) {
 
   // As in the first list and the counts: since the assessment is from the day
   // after it. A bare year is placed mid-year, as imprecise publication dates are.
-  const markerStamp = sinceStamp(assessmentDate, assessmentYear);
+  const assessmentStamp = sinceStamp(assessmentDate, assessmentYear);
 
   try {
     const { pool, cached } = await getLiteraturePool(
@@ -86,9 +85,8 @@ export async function GET(request: NextRequest) {
       : null;
     const works = listed ? withoutListed(pool.works, listed.works) : pool.works;
 
-    const markerPosition = findMarkerPosition(works, markerStamp);
-    const timeline = paginate(works, page, perPage, markerPosition);
-    const counts = countAroundAssessment(works, markerStamp);
+    const timeline = paginate(works, page, perPage);
+    const counts = countAroundAssessment(works, assessmentStamp);
 
     // The biggest single-source total is the closest honest answer to "how much
     // is out there?" — the sources overlap heavily, so summing would inflate it.
@@ -103,7 +101,7 @@ export async function GET(request: NextRequest) {
         assessmentId: pool.assessmentId,
         nameVariants: pool.nameVariants,
         assessmentDate: assessmentDate || (assessmentYear ? String(assessmentYear) : null),
-        assessmentStamp: markerStamp,
+        assessmentStamp,
         ...timeline,
         counts,
         upstreamTotal,
