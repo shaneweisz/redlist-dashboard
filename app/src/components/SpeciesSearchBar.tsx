@@ -354,8 +354,10 @@ export function SpeciesSearchBar() {
       if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return;
       const t = e.target as HTMLElement | null;
       if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      // The landing page has a box for a phone and one for wider windows: the hidden one leaves the key to the other.
+      if (!inputRef.current?.getClientRects().length) return;
       e.preventDefault();
-      inputRef.current?.focus();
+      inputRef.current.focus();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
