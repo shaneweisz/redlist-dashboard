@@ -50,6 +50,11 @@ export function TaxonomyTab({ s, syn }: { s: Species; syn: SynInfo | undefined }
   // Once shown it stays shown for this species, even if its row is replaced by a fuller one (its list loading) and asks again.
   const ready = !loading && sources.state !== "loading";
   const [shownKey, setShownKey] = React.useState<string | null>(null);
+  // A lookup that hangs doesn't hide the others for good: after a while the tab shows what it has.
+  React.useEffect(() => {
+    const timer = setTimeout(() => setShownKey(s.species_key), SKELETON_MAX_MS);
+    return () => clearTimeout(timer);
+  }, [s.species_key]);
   if (ready && shownKey !== s.species_key) setShownKey(s.species_key);
   if (!ready && shownKey !== s.species_key) return <TabSkeleton rows={list ? 3 : 2} />;
   const h: Hover = { key: hover, set: setHover };
@@ -72,6 +77,9 @@ export function TaxonomyTab({ s, syn }: { s: Species; syn: SynInfo | undefined }
     </div>
   );
 }
+
+/** How long the tab waits for every source before showing those it has. */
+const SKELETON_MAX_MS = 10_000;
 
 /** The tab while its sources are asked: a bar per source and its name, in the closed sections' places. */
 function TabSkeleton({ rows }: { rows: number }) {
@@ -534,8 +542,6 @@ function familyLabels(s: Species, sources: Sources, list: MatchedList | null, li
 
 type SourcesData = { col: Record<string, SourceSpecies>; list: Record<string, SourceSpecies> };
 type Sources = { state: "none" } | { state: "loading" } | { state: "failed" } | { state: "done"; data: SourcesData };
-/** The tab waits on this lookup: one that hangs counts as failed, so the names still show. */
-const LOOKUP_TIMEOUT_MS = 15_000;
 const sourcesCache = new Map<string, Promise<SourcesData>>();
 
 /**
@@ -553,7 +559,7 @@ function useSourceSpecies(counted: NoteRecord[] | null, listId: string | null): 
     let live = true;
     let p = sourcesCache.get(qs);
     if (!p) {
-      p = fetch(`/api/redlist/synonyms?${qs}`, { signal: AbortSignal.timeout(LOOKUP_TIMEOUT_MS) }).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json() as Promise<SourcesData>; });
+      p = fetch(`/api/redlist/synonyms?${qs}`).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json() as Promise<SourcesData>; });
       p.catch(() => sourcesCache.delete(qs));
       sourcesCache.set(qs, p);
     }
