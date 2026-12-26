@@ -179,8 +179,11 @@ export function ScopedOutdated({ outdated, percent, textClass }: { outdated: num
 // so only that column asks for it (AssessedBar), and its explanation is
 // written for it. Every row in an opted-in column reserves the icon's slot
 // whether or not it shows one, so the percentages stay aligned down the column.
-function PercentBar({ percent, color, isAll = false, count, fontWeight, flagOver100 }: {
-  percent: number; color: string; isAll?: boolean; count?: number; fontWeight?: string; flagOver100?: boolean;
+//
+// `neutral` draws the bar grey whatever its percentage: for the Specialist
+// Groups, where red and green would read as a verdict on a group of volunteers.
+function PercentBar({ percent, color, isAll = false, count, fontWeight, flagOver100, neutral = false }: {
+  percent: number; color: string; isAll?: boolean; count?: number; fontWeight?: string; flagOver100?: boolean; neutral?: boolean;
 }) {
   const clampedPercent = Math.min(100, Math.max(0, percent));
   const fillColor = isAll ? "rgba(255,255,255,0.25)" : color;
@@ -194,8 +197,8 @@ function PercentBar({ percent, color, isAll = false, count, fontWeight, flagOver
       )}
       <div data-bar-track className="flex-1 min-w-[40px] h-3.5 sm:h-2.5 rounded-full bg-zinc-200 dark:bg-zinc-700 overflow-hidden">
         <div
-          className="h-full rounded-full transition-all"
-          style={{ width: `${clampedPercent}%`, backgroundColor: fillColor }}
+          className={`h-full rounded-full transition-all ${neutral ? "bg-zinc-500 dark:bg-zinc-400" : ""}`}
+          style={{ width: `${clampedPercent}%`, backgroundColor: neutral ? undefined : fillColor }}
         />
       </div>
       <span data-bar-percent className="text-xs md:text-sm tabular-nums text-zinc-500 dark:text-zinc-400 w-[44px] sm:w-[52px] text-right flex-shrink-0">
@@ -223,13 +226,13 @@ function PercentBar({ percent, color, isAll = false, count, fontWeight, flagOver
 // sites and missed the ones that draw drilldown rows, which is where the
 // over-100 rows actually are (genus Sorbus: 251 assessed, 171 described).
 // One entry point, so the next bar added cannot be inconsistent either.
-export function AssessedBar({ percent, count, isAll = false, fontWeight }: { percent: number; count: number; isAll?: boolean; fontWeight?: string }) {
-  return <PercentBar percent={percent} color={getAssessedBarColor(percent)} isAll={isAll} count={count} fontWeight={fontWeight} flagOver100 />;
+export function AssessedBar({ percent, count, isAll = false, fontWeight, neutral }: { percent: number; count: number; isAll?: boolean; fontWeight?: string; neutral?: boolean }) {
+  return <PercentBar percent={percent} color={getAssessedBarColor(percent)} isAll={isAll} count={count} fontWeight={fontWeight} neutral={neutral} flagOver100 />;
 }
 
 /** Needs updating, as the plain table draws it: the count and its share of the assessed. */
-export function OutdatedBar({ percent, count, isAll = false, fontWeight }: { percent: number; count: number; isAll?: boolean; fontWeight?: string }) {
-  return <PercentBar percent={percent} color={getOutdatedBarColor(percent)} isAll={isAll} count={count} fontWeight={fontWeight} />;
+export function OutdatedBar({ percent, count, isAll = false, fontWeight, neutral }: { percent: number; count: number; isAll?: boolean; fontWeight?: string; neutral?: boolean }) {
+  return <PercentBar percent={percent} color={getOutdatedBarColor(percent)} isAll={isAll} count={count} fontWeight={fontWeight} neutral={neutral} />;
 }
 
 /** Not Evaluated with GBIF records: the count and its share of the described. */
