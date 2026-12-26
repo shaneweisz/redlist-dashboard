@@ -84,7 +84,7 @@ export function GbifMatchCard() {
             })}
             barColor={CASE_COLOR}
             yAxisWidth={132}
-            rightMargin={64}
+            rightMargin={88}
             // A bar's hover says what its case means for the count.
             labelFormatter={(short: string) => { const k = keyFor.get(short); const def = k === SPLIT_OFF.key ? SPLIT_OFF.counts : MATCH_CASES.find(c => c.key === k)?.counts; return def ? `${short}: ${def}` : short; }}
           />

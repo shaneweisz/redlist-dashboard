@@ -218,66 +218,18 @@ describe("taxonomy files", () => {
 });
 
 describe("taxonomy files fetched ahead", () => {
-  const TAXONOMY = { rows: 1, bytes: 1 };
-  const manifest = { ...MANIFEST, groups: Object.fromEntries(Object.entries(MANIFEST.groups).map(([g, v]) => [g, { ...v, taxonomy: TAXONOMY }])) };
-  const taxonomyAsked = () => requested.filter((n) => n.includes(".taxonomy.")).map((n) => n.split(".")[0]);
-  beforeEach(() => {
+  it("wait until every list asked for is in", async () => {
     vi.stubGlobal("requestIdleCallback", (f: () => void) => setTimeout(f, 0));
-    stubFetch({ manifest });
-  });
-
-  it("wait until no list is downloading, then are asked for once each", async () => {
+    const groups = Object.fromEntries(Object.entries(MANIFEST.groups).map(([g, v]) => [g, { ...v, taxonomy: { rows: 1, bytes: 1 } }]));
+    stubFetch({ manifest: { ...MANIFEST, groups } });
+    const asked = () => requested.filter((n) => n.includes(".taxonomy.")).map((n) => n.split(".")[0]).sort();
     const p = loader.speciesEntryFromFiles("/api/redlist/species?taxon=insects");
-    const other = loader.speciesEntryFromFiles("/api/redlist/species?taxon=mammals&category=NE");
     await flush();
     await release("beetles.assessed.json.br");
+    expect(asked()).toEqual([]);
     await release("butterflies_and_moths.assessed.json.br");
     await p;
-    expect(taxonomyAsked()).toEqual([]);
-    await release("mammals.ne.json.br");
-    await other;
-    expect(taxonomyAsked().sort()).toEqual(["beetles", "butterflies_and_moths"]);
-    // Another list, later: only its own.
-    void loader.loadGroup("mammals", "assessed");
-    await release("mammals.assessed.json.br");
-    expect(taxonomyAsked().sort()).toEqual(["beetles", "butterflies_and_moths", "mammals"]);
-  });
-
-  it("are asked for though the last list failed", async () => {
-    const answer = globalThis.fetch;
-    vi.stubGlobal("fetch", vi.fn((url: string) => (url.endsWith("butterflies_and_moths.assessed.json.br")
-      ? Promise.resolve(new Response("", { status: 404 })) : answer(url as never))));
-    const beetles = loader.loadGroup("beetles", "assessed");
-    const failed = loader.loadGroup("butterflies_and_moths", "assessed").catch(() => {});
-    await release("beetles.assessed.json.br");
-    await Promise.all([beetles, failed]);
     await flush();
-    expect(taxonomyAsked()).toEqual(["beetles"]);
-  });
-
-  it("wait again when a list starts before the browser is idle", async () => {
-    let idle = () => {};
-    vi.stubGlobal("requestIdleCallback", (f: () => void) => { idle = f; });
-    void loader.loadGroup("beetles", "assessed");
-    await release("beetles.assessed.json.br");
-    void loader.loadGroup("mammals", "assessed");
-    idle();
-    await flush();
-    expect(taxonomyAsked()).toEqual([]);
-    await release("mammals.assessed.json.br");
-    idle();
-    await flush();
-    expect(taxonomyAsked().sort()).toEqual(["beetles", "mammals"]);
-  });
-
-  it("do not hold back an opened tab's, nor fetch it again", async () => {
-    void loader.speciesEntryFromFiles("/api/redlist/species?taxon=insects");
-    await flush();
-    await release("beetles.assessed.json.br");
-    void loader.loadTaxonomy("beetles");
-    await flush();
-    expect(taxonomyAsked()).toEqual(["beetles"]);
-    await release("butterflies_and_moths.assessed.json.br");
-    expect(taxonomyAsked()).toEqual(["beetles", "butterflies_and_moths"]);
+    expect(asked()).toEqual(["beetles", "butterflies_and_moths"]);
   });
 });

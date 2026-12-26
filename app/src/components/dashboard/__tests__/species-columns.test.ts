@@ -55,16 +55,6 @@ describe("the narrow list's columns", () => {
     expect(keys({ sortField: "countryCount", isNewAssessments: true })).toEqual(["date", "countries", "gbif", "openalex", "bhl"]);
     expect(keys({ sortField: "assessmentCount", isNewAssessments: true })).toEqual(["date", "gbif", "openalex", "bhl"]);
   });
-
-  it("swap the worldwide GBIF total for it in a place, which has a GBIF column of its own", () => {
-    const placeState = { answer: { records: new Map() } };
-    expect(keys({ placeState })).toEqual(["category", "date", "gbifHere", "gbif"]);
-    expect(keys({ placeState, sortField: "totalGbif" })).toEqual(["category", "date", "gbifHere", "gbif"]);
-    expect(keys({ placeState, sortField: "newOpenalex" })).toEqual(["category", "date", "gbifHere", "openalexNew"]);
-    // Nothing is added here, so nothing gives way.
-    expect(keys({ placeState, sortField: "newGbif", assessmentScope: "Europe" })).toEqual(["category", "date", "gbifHere", "gbif"]);
-    expect(keys({ placeState, sortField: "bhlWorks", isNewAssessments: true })).toEqual(["date", "gbifHere", "gbif", "openalex", "bhl"]);
-  });
 });
 
 describe("the wide list's columns", () => {

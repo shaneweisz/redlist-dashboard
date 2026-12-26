@@ -133,13 +133,6 @@ export function useSpeciesColumns(): { columns: SpeciesColumn[]; wide: boolean; 
   const fullOrSort = (field: SortField) => full || sortField === field;
   const hasNew = !assessmentScope && !isNewAssessments;
   const showNew = full && hasNew;
-  // In a place the narrow list has GBIF twice, and one column more would leave
-  // names a few letters: the worldwide total gives way to it.
-  const totalGivesWay = !full && !!placeRecords && (
-    sortField === "countryCount"
-    || (!isNewAssessments && (sortField === "assessmentCount" || sortField === "openalexWorks" || sortField === "bhlWorks"))
-    || (hasNew && (sortField === "newGbif" || sortField === "newOpenalex" || sortField === "newBhl"))
-  );
   // Groups only where they have two columns: Total and New. Under a region
   // scope the wide list has the totals alone, as plain columns.
   const grouped = showNew && !phone;
@@ -209,7 +202,7 @@ export function useSpeciesColumns(): { columns: SpeciesColumn[]; wide: boolean; 
     },
     {
       // Abbreviated (20.3K), exact in the tooltip, linking to the records on GBIF.
-      key: "gbif", show: !totalGivesWay, heading: grouped ? "Total" : placeRecords ? "GBIF all" : "GBIF", group: grouped ? "GBIF records" : undefined,
+      key: "gbif", show: true, heading: grouped ? "Total" : placeRecords ? "GBIF all" : "GBIF", group: grouped ? "GBIF records" : undefined,
       title: placeRecords ? "GBIF records of the species worldwide: sort" : "GBIF records in all: sort", rem: grouped ? 3.5 : 4, align: "right", sort: "totalGbif",
       cell: (s) => {
         if (s.gbif_records == null || s.count_note === "unlinked") return DASH;
