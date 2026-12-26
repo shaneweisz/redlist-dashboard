@@ -37,9 +37,8 @@ function GroupRow({ row, catchAll, groupFilter, layout, nav }: { row: ResolvedFl
           return;
         }
         if (isViewRoot(row.group)) {
-          // Direct view root (e.g. mammals, birds) — select it. This path
-          // doesn't go through onNavigateToSubgroup, so exit the mode here.
-          nav.onLayoutModeChange(null);
+          // Direct view root (e.g. mammals, birds) — select it, which
+          // leaves the layout too.
           nav.onToggleTaxon(row.group, e);
         } else if (nav.onNavigateToSubgroup) {
           const target = table1aTarget(row.group);

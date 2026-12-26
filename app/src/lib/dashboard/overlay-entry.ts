@@ -43,8 +43,9 @@ export function endOverlay(state: unknown = null): boolean {
 
 /** Go to another view of the dashboard, as a new history entry. From an
  *  overlay nothing was changed in, in place of its own entry: left behind,
- *  that is the entry under it again, and a Back that shows nothing new. */
+ *  that is the entry under it again, and a Back that shows nothing new. Nor
+ *  is the URL already shown (the logo, at home) an entry of its own. */
 export function pushDashboardUrl(url: string): void {
   if (open && window.location.href === open.under) window.history.replaceState(null, "", url);
-  else window.history.pushState(null, "", url);
+  else if (url !== window.location.pathname + window.location.search) window.history.pushState(null, "", url);
 }
