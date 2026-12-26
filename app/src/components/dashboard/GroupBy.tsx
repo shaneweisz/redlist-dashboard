@@ -27,7 +27,7 @@ export function GroupBy() {
   const { assessmentScope, isNewAssessments, layoutMode, setLayoutMode } = useDashboard();
   const current: GroupId = !layoutMode || layoutMode === "table1a" ? "taxonomic" : layoutMode;
   return (
-    <div role="group" aria-label="Group species by" data-group-by className="flex items-center gap-1.5 sm:gap-2 min-w-0 max-sm:basis-full">
+    <div role="group" aria-label="Group species by" data-group-by className="flex items-center gap-1.5 sm:gap-2 min-w-0 max-w-full max-sm:w-full">
       {/* On a phone the five are the row, as wide as the search above and the
           table below, a size smaller and without the label (the group's name
           still says it to a screen reader). */}

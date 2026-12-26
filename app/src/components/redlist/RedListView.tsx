@@ -73,31 +73,32 @@ export default function RedListView(props: RedListViewProps = {}) {
     <DashboardContext.Provider value={dashboard}>
     <PageTitle />
     {/* The tagline is the bar's "where you are" here (a taxon's bar has the
-        breadcrumb); it is the page's heading, read out but not shown on a
-        phone, where the bar has no room for it (it is a caption in the page there). The search is in the page
-        below rather than the bar: on this page it is a way in, not a shortcut. */}
+        breadcrumb); it is the page's heading, read out but not shown below lg,
+        where the bar has no room for it beside the search (it is a caption in
+        the page there). The search is in the bar, where a taxon's page has it;
+        on a phone it is in the page below, so the bar that stays in view is
+        one row. */}
     {/* The scope (global or a region's assessments) is a setting of the
         whole page, rarely changed, so it is an icon in the bar (ScopePicker).
         On a phone a region's name takes the checklist icon's place: it says
         what every number is of. */}
-    <PanesBar sticky search={false} tools={<><span className={assessmentScope ? "max-sm:hidden sm:contents" : "contents"}><ChecklistLink /></span><ScopePicker /></>} nav={brand.subtitle ? (
-      <h1 className="max-sm:sr-only flex items-center gap-3 min-w-0 text-sm font-medium text-zinc-700 dark:text-zinc-200">
+    <PanesBar sticky search="sm" tools={<><span className={assessmentScope ? "max-sm:hidden sm:contents" : "contents"}><ChecklistLink /></span><ScopePicker /></>} nav={brand.subtitle ? (
+      <h1 className="max-lg:sr-only flex items-center gap-3 min-w-0 text-sm font-medium text-zinc-700 dark:text-zinc-200">
         <span aria-hidden className="text-zinc-300 dark:text-zinc-600">|</span>
         <span className="truncate">{brand.subtitle}</span>
       </h1>
     ) : null} />
     <main className="max-w-5xl w-full min-w-0 mx-auto flex-1 flex flex-col min-h-0 px-4 sm:px-6 pt-4 md:pt-6">
-    {/* On a phone, where the bar has no room for the tagline, it is a caption
-        above the search: the one line that says what the site is. Not read
-        out a second time (the bar's h1 already is). */}
+    {/* Below lg, where the bar has no room for the tagline, it is a caption
+        at the head of the page: the one line that says what the site is. Not
+        read out a second time (the bar's h1 already is). */}
     {brand.subtitle && (
-      <p aria-hidden data-tagline-caption className="sm:hidden mb-4 text-sm font-medium leading-snug text-zinc-700 dark:text-zinc-200">{brand.subtitle}</p>
+      <p aria-hidden data-tagline-caption className="lg:hidden mb-4 text-sm font-medium leading-snug text-zinc-700 dark:text-zinc-200">{brand.subtitle}</p>
     )}
-    {/* The two ways in, on one line above the summary, as a toolbar has
-        them: the search first, as wide as the bar's (PanesBar), then the
-        switch of how the summary is grouped (under the search on a phone). */}
-    <div className="mb-3 md:mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-      <div className="flex-1 min-w-0 basis-full sm:basis-64 sm:max-w-[28rem]"><SpeciesSearchBar /></div>
+    {/* The switch of how the summary is grouped, at its left edge as the
+        heading of the table it changes; on a phone, under the search. */}
+    <div className="mb-3 md:mb-4 flex flex-col items-start gap-y-2">
+      <div className="sm:hidden w-full"><SpeciesSearchBar /></div>
       <GroupBy />
     </div>
     <div className="space-y-1 min-w-0 flex-1 flex flex-col min-h-0">
