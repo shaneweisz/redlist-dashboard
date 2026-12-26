@@ -7,7 +7,7 @@ vi.mock("@/lib/redlist/assessment-store", () => ({ readAssessment }));
 vi.mock("@/lib/api-response", () => ({ reportDegraded: vi.fn() }));
 
 import { clearPapersCache, getSpeciesPapers, isComplete } from "../papers";
-import { foundToday, goneSinceCount, papersMarker, sinceStamp } from "../tab";
+import { datedSinceAssessment, foundToday, goneSinceCount, papersMarker, sinceStamp } from "../tab";
 
 const record = (id: number, title: string, date: string) =>
   ({ id: `https://openalex.org/W${id}`, title, publication_date: date, type: "article" });
@@ -65,10 +65,47 @@ describe("getSpeciesPapers", () => {
     expect((await getSpeciesPapers(LION)).works.map((w) => w.title)).toEqual(["One paper", "Another"]);
   });
 
+  it("lists a record once when the count and the search both have it, whatever its title or date", async () => {
+    // No letters the old title key kept, and a date years from the count's.
+    getLiteratureWorks.mockResolvedValue(dated([1, "2020-10-30"], [2, "2015-01-01"]));
+    const now = [record(1, "蛇", "2024-05-01"), record(2, "Tasmannia piperita", "2019-01-01")];
+    openAlex({ records: now, search: now });
+    const { works } = await getSpeciesPapers(LION);
+    expect(works.map((w) => [w.date, w.counted])).toEqual([["2020-10-30", true], ["2015-01-01", true]]);
+  });
+
+  it("counts papers as the sync does: one long title is one paper, a short one says nothing", async () => {
+    getLiteratureWorks.mockResolvedValue(dated([1, "2020-01-01"], [2, "2020-01-01"], [3, "2010-01-01"], [4, "2010-01-01"]));
+    openAlex({ records: [
+      record(1, "Juncus dudleyi", "2020-01-01"), record(2, "Juncus dudleyi", "2020-01-01"),
+      { ...record(3, "The rushes of a northern lake shore", "2010-01-01"), doi: "https://doi.org/10.1234/a" },
+      { ...record(4, "The rushes of a northern lake shore.", "2014-01-01"), doi: "https://doi.org/10.1234/b" },
+    ] });
+    expect((await getSpeciesPapers(LION)).works.map((w) => w.title)).toEqual([
+      "Juncus dudleyi", "Juncus dudleyi", "The rushes of a northern lake shore.",
+    ]);
+  });
+
+  it("looks up every merged record, however many", async () => {
+    const rows = Array.from({ length: 40 }, (_, i): [number, string] => [i + 1, "2010-01-01"]);
+    getLiteratureWorks.mockResolvedValue(dated(...rows));
+    openAlex({ merged: Object.fromEntries(rows.map(([w, d]) => [w, record(w + 1000, `Paper ${w}`, d)])) });
+    expect(await getSpeciesPapers(LION)).toMatchObject({ counted: "ok", works: { length: 40 } });
+  });
+
   it("dates a paper as the count does, so both put it on the same side of the assessment", async () => {
     getLiteratureWorks.mockResolvedValue(dated([1, "2017-12-01"]));
     openAlex({ records: [record(1, "Early online", "2019-02-01")] });
     expect((await getSpeciesPapers(LION)).works[0].sortStamp).toBe("2017-12-01");
+  });
+
+  it("gives a paper the count had no date for its date now, and says so", async () => {
+    getLiteratureWorks.mockResolvedValue({ works: [], dated: [{ work: BigInt(1), date: null }, { work: BigInt(2), date: "2010-01-01" }] });
+    openAlex({ records: [record(1, "Newly dated", "2024-01-01"), record(2, "Old", "2010-01-01")] });
+    const papers = await getSpeciesPapers(LION);
+    expect(papers.works.map((w) => [w.date, w.datedSinceCount])).toEqual([["2024-01-01", true], ["2010-01-01", false]]);
+    expect(datedSinceAssessment(papers, "2018-05-24", "2026-12-26")).toBe(1);
+    expect(datedSinceAssessment(papers, null, "2026-12-26")).toBe(0);
   });
 
   it("marks the papers the assessment cites, and leaves its other references out", async () => {
@@ -95,15 +132,13 @@ describe("getSpeciesPapers", () => {
     expect(papers.works).toHaveLength(100);
   });
 
-  it("says what failed, still lists the rest, and asks again next time", async () => {
+  it("says what failed, still lists the rest, and doesn't call it complete", async () => {
     getLiteratureWorks.mockResolvedValue(dated([1, "2010-01-01"]));
     openAlex({ records: [record(1, "Lions of old", "2010-01-01")], search: null });
     const papers = await getSpeciesPapers(LION);
     expect(papers.works).toHaveLength(1);
     expect(papers).toMatchObject({ counted: "ok", searched: "error" });
     expect(isComplete(papers)).toBe(false);
-    await getSpeciesPapers(LION);
-    expect(getLiteratureWorks).toHaveBeenCalledTimes(2);
   });
 
   it("tells a counted paper that's gone from one that couldn't be looked up", async () => {

@@ -1,7 +1,7 @@
 /** What the Literature tab says of its papers, worked out from the list (components/literature/LiteratureTab.tsx). */
 import { sinceAssessmentStart } from "@/lib/gbif-records";
 import { assessmentSortStamp, findMarkerPosition } from "./timeline";
-import type { SpeciesPapers } from "./types";
+import type { SpeciesPaper, SpeciesPapers } from "./types";
 
 /**
  * The first day that counts as since the assessment: the day after it, as in
@@ -18,15 +18,20 @@ export function sinceStamp(assessmentDate: string | null | undefined, assessment
  */
 export function foundToday(papers: SpeciesPapers, since: string | null, today: string): { total: number; since: number } {
   const found = papers.works.filter((w) => !w.counted);
-  return {
-    total: found.length,
-    since: since === null ? 0 : found.filter((w) => w.sortStamp !== null && w.sortStamp >= since && w.sortStamp <= today).length,
-  };
+  return { total: found.length, since: found.filter(isSince(since, today)).length };
+}
+
+const isSince = (since: string | null, today: string) => (w: SpeciesPaper) =>
+  since !== null && w.sortStamp !== null && w.sortStamp >= since && w.sortStamp <= today;
+
+/** How many counted papers are since the assessment by a date they have only been given since the count. */
+export function datedSinceAssessment(papers: SpeciesPapers, since: string | null, today: string): number {
+  return papers.works.filter((w) => w.datedSinceCount).filter(isSince(since, today)).length;
 }
 
 /**
- * How many of the papers counted are missing from a list that should have them
- * all: OpenAlex has removed them since, or merged them into another.
+ * How many fewer papers are listed than were counted, in a list that should
+ * have them all: OpenAlex has removed or merged records since.
  */
 export function goneSinceCount(papers: SpeciesPapers, total: number | null): number {
   if (total === null || papers.truncated || papers.counted !== "ok") return 0;

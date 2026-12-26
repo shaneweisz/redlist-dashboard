@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { ChartPager } from "@/components/redlist/chart-controls";
 import { DATA_VERSIONS } from "@/lib/data/data-versions";
 import { literatureLinkHref, literatureSearchUrl, LITERATURE_LINK_NOTE, type LiteratureCounts } from "@/lib/literature";
-import { foundToday, goneSinceCount, papersMarker, sinceStamp } from "@/lib/literature/tab";
+import { datedSinceAssessment, foundToday, goneSinceCount, papersMarker, sinceStamp } from "@/lib/literature/tab";
 import { paginate } from "@/lib/literature/timeline";
 import type { SpeciesPapers } from "@/lib/literature/types";
 import { sinceAssessmentStart } from "@/lib/gbif-records";
@@ -72,19 +72,22 @@ export default function LiteratureTab({ species, assessmentYear }: {
   const total = species.openalex_works ?? null;
   const sinceCount = species.openalex_works_since_assessment ?? null;
   const searchUrl = literatureSearchUrl("openalex", name);
+  const today = new Date().toISOString().slice(0, 10);
 
   return (
     // The tab sits inside the species row, whose click collapses it.
     <div onClick={(e) => e.stopPropagation()}>
       <Headline
-        total={total} since={sinceCount} assessmentDate={assessmentDate}
+        total={total} since={sinceCount} othersListed={works.length > 0} assessmentDate={assessmentDate}
         totalHref={literatureLinkHref(species)}
         sinceHref={literatureLinkHref(species, sinceAssessmentStart(species.assessment_date))}
       />
       <p className="mb-3 mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
         Papers with the species&rsquo; name, or a synonym&rsquo;s, in the title or abstract
         {total !== null && <>, counted in OpenAlex{DATA_VERSIONS.openalex ? ` as of ${DATA_VERSIONS.openalex}` : ""}</>}.
-        {papers && !failed && <FoundToday {...foundToday(papers, since, new Date().toISOString().slice(0, 10))} />}
+        {/* The count credits an ambiguous name to no species; the search can't tell. */}
+        {total === 0 && works.length > 0 && <>{" "}A name more than one species has had is counted for none of them, so check that these are about this one.</>}
+        {papers && !failed && <FoundToday {...foundToday(papers, since, today)} />}
       </p>
 
       {!current && (
@@ -126,7 +129,7 @@ export default function LiteratureTab({ species, assessmentYear }: {
           />
         </div>
       )}
-      {papers && works.length > 0 && <Gaps papers={papers} gone={goneSinceCount(papers, total)} searchUrl={searchUrl} />}
+      {papers && works.length > 0 && <Gaps papers={papers} gone={goneSinceCount(papers, total)} dated={datedSinceAssessment(papers, since, today)} searchUrl={searchUrl} />}
 
       <OtherWorks
         // Starts closed for each species, except where there is nothing above it.
@@ -139,8 +142,11 @@ export default function LiteratureTab({ species, assessmentYear }: {
 }
 
 /** "17 papers since the assessment (23 May 2018) · 52 in all", from the species list's counts. */
-function Headline({ total, since, assessmentDate, totalHref, sinceHref }: {
-  total: number | null; since: number | null; assessmentDate: string | null;
+function Headline({ total, since, othersListed, assessmentDate, totalHref, sinceHref }: {
+  total: number | null; since: number | null;
+  /** The list has papers the count doesn't, so "No papers" would be wrong. */
+  othersListed: boolean;
+  assessmentDate: string | null;
   totalHref: string | null; sinceHref: string | null;
 }) {
   if (total === null) return <h3 className="text-sm font-medium text-zinc-800 dark:text-zinc-200">Papers</h3>;
@@ -149,7 +155,7 @@ function Headline({ total, since, assessmentDate, totalHref, sinceHref }: {
     : text);
   const papers = (n: number) => `${n === 0 ? "No" : n.toLocaleString()} paper${n === 1 ? "" : "s"}`;
   if (since === null || total === 0) {
-    return <h3 className="text-sm font-medium text-zinc-800 dark:text-zinc-200">{count(total, totalHref, papers(total))}</h3>;
+    return <h3 className="text-sm font-medium text-zinc-800 dark:text-zinc-200">{count(total, totalHref, papers(total))}{total === 0 && othersListed && " counted"}</h3>;
   }
   return (
     <h3 className="text-sm font-medium text-zinc-800 dark:text-zinc-200">
@@ -173,7 +179,7 @@ function FoundToday({ total, since }: { total: number; since: number }) {
 }
 
 /** What the list is missing, if anything. */
-function Gaps({ papers, gone, searchUrl }: { papers: SpeciesPapers; gone: number; searchUrl: string | null }) {
+function Gaps({ papers, gone, dated, searchUrl }: { papers: SpeciesPapers; gone: number; dated: number; searchUrl: string | null }) {
   const lines = [
     papers.truncated && (
       <>
@@ -181,7 +187,14 @@ function Gaps({ papers, gone, searchUrl }: { papers: SpeciesPapers; gone: number
         {searchUrl && <> <a href={searchUrl} target="_blank" rel="noopener noreferrer" className={LINK}>Search OpenAlex for the rest</a>.</>}
       </>
     ),
-    gone > 0 && `${gone.toLocaleString()} of the papers counted ${gone === 1 ? "is" : "are"} not listed: OpenAlex has since removed or merged ${gone === 1 ? "it" : "them"}.`,
+    !papers.truncated && papers.searchCutOff && (
+      <>
+        The search for the name found more than are listed.
+        {searchUrl && <> <a href={searchUrl} target="_blank" rel="noopener noreferrer" className={LINK}>See them on OpenAlex</a>.</>}
+      </>
+    ),
+    dated > 0 && `${dated.toLocaleString()} more of the papers counted ${dated === 1 ? "is" : "are"} since the assessment: OpenAlex had no date for ${dated === 1 ? "it" : "them"} at the count.`,
+    gone > 0 && `The list has ${gone.toLocaleString()} fewer than were counted: OpenAlex has changed some of its records since.`,
     papers.counted === "partial" && "Some of the papers counted could not be loaded.",
     papers.counted === "error" && "The counted papers could not be loaded: these are from searching OpenAlex for the name alone.",
     papers.searched === "error" && "Papers newer than the count could not be searched for.",

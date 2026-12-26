@@ -123,7 +123,6 @@ function WorkRow({
           e.stopPropagation();
           onToggle();
         }}
-        aria-expanded={isExpanded}
         className={`cursor-pointer border-b border-zinc-100 hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-800/50 ${
           isExpanded ? "bg-zinc-50 dark:bg-zinc-800/30" : ""
         }`}
@@ -144,12 +143,15 @@ function WorkRow({
                 lines keeps every row a predictable height. The full string is
                 on hover, and in the expanded row. */}
             <span className="min-w-0">
-              <span
-                className="line-clamp-2 text-xs leading-snug text-zinc-800 dark:text-zinc-200"
+              {/* A button for the keyboard; a click on it reaches the row, which toggles. */}
+              <button
+                type="button"
+                aria-expanded={isExpanded}
+                className="line-clamp-2 cursor-pointer text-left text-xs leading-snug text-zinc-800 dark:text-zinc-200"
                 title={work.title}
               >
                 {work.title}
-              </span>
+              </button>
               {/* Here, not only in the Source column, which a narrow table drops. */}
               {cited && <span className="block text-[11px] text-zinc-500 dark:text-zinc-400">{cited.label}</span>}
             </span>

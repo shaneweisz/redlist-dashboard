@@ -137,13 +137,17 @@ export interface SourceAdapter {
 export interface SpeciesPaper extends LiteratureWork {
   /** In the monthly count. False: found only by today's search for the name. */
   counted: boolean;
+  /** Counted, but without a date then, so never as since the assessment. The date is OpenAlex's now. */
+  datedSinceCount: boolean;
 }
 
 export interface SpeciesPapers {
   /** Newest first. */
   works: SpeciesPaper[];
-  /** There are more than are listed: these are the most recent. */
+  /** There are more counted papers than are listed: these are the most recent. */
   truncated: boolean;
+  /** The search for the name found more than are listed. */
+  searchCutOff: boolean;
   /** Whether the counted works could be read (`partial`: some couldn't be looked up), and the search made. */
   counted: "ok" | "partial" | "error";
   searched: "ok" | "error";

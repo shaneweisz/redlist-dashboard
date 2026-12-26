@@ -8,8 +8,8 @@
 import { CONTACT_EMAIL, fetchJson, SourceHttpError } from "./sources/http";
 
 const API = "https://api.openalex.org/works";
-/** Merged records looked up per call at most; beyond it they're left out of the answer. */
-const MAX_LOOKUPS = 20;
+/** Merged records looked up at once: OpenAlex limits requests per second. */
+const LOOKUPS_AT_ONCE = 5;
 /** The most ids OpenAlex takes in one filter. */
 export const MAX_WORKS_PER_REQUEST = 100;
 const num = (id: string): bigint | null => {
@@ -37,12 +37,14 @@ export async function currentRecords<T extends { id: string }>(
     if (id != null) out.set(id.toString(), r);
   }
   const missing = works.filter((w) => !out.has(w.toString()));
-  await Promise.all(missing.slice(0, MAX_LOOKUPS).map(async (w) => {
-    try {
-      // Fetching a merged id answers with the record it became.
-      out.set(w.toString(), await fetchJson<T>(`${API}/W${w}?select=${select}&mailto=${CONTACT_EMAIL}`, { signal }));
-    } catch (error) {
-      if (error instanceof SourceHttpError && error.code === 404) out.set(w.toString(), null);
+  await Promise.all(Array.from({ length: LOOKUPS_AT_ONCE }, async () => {
+    for (let w = missing.pop(); w !== undefined && !signal.aborted; w = missing.pop()) {
+      try {
+        // Fetching a merged id answers with the record it became.
+        out.set(w.toString(), await fetchJson<T>(`${API}/W${w}?select=${select}&mailto=${CONTACT_EMAIL}`, { signal, retryBusy: true }));
+      } catch (error) {
+        if (error instanceof SourceHttpError && error.code === 404) out.set(w.toString(), null);
+      }
     }
   }));
   return out;

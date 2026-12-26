@@ -16,7 +16,7 @@ import { generateNameVariants } from "@/lib/nameVariants";
 import { getLiteratureWorks } from "@/lib/data/literature-works";
 import { reportDegraded } from "@/lib/api-response";
 import { currentRecords, MAX_WORKS_PER_REQUEST } from "./current-works";
-import { dedupeWorks } from "./merge";
+import { dedupeWorks, foldPapers } from "./merge";
 import { parseDate, toSortStamp } from "./normalize";
 import { SOURCE_TIMEOUT_MS } from "./sources/http";
 import { OPENALEX_WORK_FIELDS, searchPapers, toWork, type OpenAlexWork } from "./sources/openalex";
@@ -32,11 +32,13 @@ export interface PapersQuery {
 }
 
 const CACHE_TTL_MS = 60 * 60 * 1000;
+/** An answer with something missing is asked for again sooner, but not on every page turn. */
+const DEGRADED_TTL_MS = 5 * 60 * 1000;
 const MAX_CACHE_ENTRIES = 300;
 /** Paging the tab's second list asks for these again each time, to leave them out of it. */
 const cache = new Map<string, { papers: SpeciesPapers; expiresAt: number }>();
 
-/** Everything asked for was read. Anything less mustn't be cached: the next request should try again. */
+/** Everything asked for was read. Anything less mustn't be cached at the edge. */
 export const isComplete = (p: SpeciesPapers) => p.counted === "ok" && p.searched === "ok" && p.cited === "ok";
 
 export function clearPapersCache(): void {
@@ -48,9 +50,10 @@ export async function getSpeciesPapers(q: PapersQuery): Promise<SpeciesPapers> {
   const hit = cache.get(key);
   if (hit && hit.expiresAt > Date.now()) return hit.papers;
   const papers = await load(q);
-  if (isComplete(papers)) {
+  // With neither list there is nothing worth keeping.
+  if (papers.counted !== "error" || papers.searched !== "error") {
     cache.delete(key);
-    cache.set(key, { papers, expiresAt: Date.now() + CACHE_TTL_MS });
+    cache.set(key, { papers, expiresAt: Date.now() + (isComplete(papers) ? CACHE_TTL_MS : DEGRADED_TTL_MS) });
     if (cache.size > MAX_CACHE_ENTRIES) cache.delete(cache.keys().next().value!);
   }
   return papers;
@@ -60,11 +63,8 @@ async function load({ scientificName, sisTaxonId, colId, assessmentId }: PapersQ
   const signal = AbortSignal.timeout(SOURCE_TIMEOUT_MS);
   const names = generateNameVariants(scientificName);
   const [counted, searched, cited] = await Promise.all([
-    countedWorks({ sisTaxonId, colId }, signal).catch((error) => {
-      reportDegraded("literature-papers", error);
-      return null;
-    }),
     // OpenAlex being down or busy isn't an error of ours to report; the reader is told.
+    countedWorks({ sisTaxonId, colId }, signal).catch(() => null),
     searchPapers(names, MAX_WORKS_PER_REQUEST, signal).catch(() => null),
     assessmentId
       ? redListSource.fetch({ scientificName, nameVariants: names, assessmentId, taxonGroup: null, limit: 0, signal })
@@ -80,16 +80,19 @@ async function load({ scientificName, sisTaxonId, colId, assessmentId }: PapersQ
     if (oldest !== null) found = found.filter((w) => w.sortStamp !== null && w.sortStamp >= oldest);
   }
 
-  const countedWorksList = dedupeWorks([counted?.works ?? []]);
-  const countedKeys = new Set(countedWorksList.map((w) => w.key));
-  const works: SpeciesPaper[] = dedupeWorks([countedWorksList, found, cited?.works ?? []])
+  // A merged paper keeps the key of its first record, so the counted works go first.
+  const countedKeys = new Set(counted?.works.map((w) => w.key));
+  const undated = counted?.undated ?? new Set<string>();
+  const works: SpeciesPaper[] = dedupeWorks([foldPapers([...(counted?.works ?? []), ...found]), cited?.works ?? []])
     // What the assessment cites and neither list holds.
     .filter((w) => w.sources.some((s) => s.id !== "redlist"))
-    .map((w) => ({ ...w, counted: countedKeys.has(w.key) }));
+    .map((w) => ({ ...w, counted: countedKeys.has(w.key), datedSinceCount: undated.has(w.key) }));
 
+  const searchCutOff = searched !== null && searched.total > searched.works.length;
   return {
     works,
-    truncated: Boolean(counted?.truncated) || (searched !== null && searched.total > searched.works.length),
+    truncated: counted ? counted.truncated : searchCutOff,
+    searchCutOff,
     counted: !counted ? "error" : counted.partial ? "partial" : "ok",
     searched: searched ? "ok" : "error",
     cited: cited && cited.status !== "ok" ? "error" : "ok",
@@ -99,11 +102,15 @@ async function load({ scientificName, sisTaxonId, colId, assessmentId }: PapersQ
 /** The newest works the sync counted for the species, as OpenAlex has them now. */
 async function countedWorks(
   species: { sisTaxonId?: number; colId?: string }, signal: AbortSignal,
-): Promise<{ works: LiteratureWork[]; truncated: boolean; partial: boolean }> {
-  const { dated } = await getLiteratureWorks({ ...species, limit: MAX_WORKS_PER_REQUEST + 1 });
+): Promise<{ works: LiteratureWork[]; truncated: boolean; partial: boolean; undated: Set<string> }> {
+  const { dated } = await getLiteratureWorks({ ...species, limit: MAX_WORKS_PER_REQUEST + 1 }).catch((error) => {
+    reportDegraded("literature-papers", error);
+    throw error;
+  });
   const listed = dated.slice(0, MAX_WORKS_PER_REQUEST);
   const records = await currentRecords<OpenAlexWork>(listed.map((d) => d.work), OPENALEX_WORK_FIELDS, signal);
   const works: LiteratureWork[] = [];
+  const undated = new Set<string>();
   for (const { work, date } of listed) {
     const record = records.get(work.toString());
     const now = record ? toWork(record) : null;
@@ -111,9 +118,10 @@ async function countedWorks(
     // The count's date, a paper's earliest, so a paper falls on the same side
     // of the assessment here as in the count.
     const parsed = parseDate(date);
+    if (!parsed) undated.add(now.key);
     works.push(parsed
       ? { ...now, date: parsed.date, datePrecision: parsed.precision, year: parsed.year, sortStamp: toSortStamp(parsed.date, parsed.precision) }
       : now);
   }
-  return { works, truncated: dated.length > listed.length, partial: listed.some((d) => !records.has(d.work.toString())) };
+  return { works, undated, truncated: dated.length > listed.length, partial: listed.some((d) => !records.has(d.work.toString())) };
 }

@@ -77,6 +77,10 @@ function OtherWorksList({ species, assessmentYear }: { species: LiteratureSpecie
   if (species.taxon_group) params.set("taxonGroup", species.taxon_group);
   const url = `/api/literature?${params}`;
 
+  const [attempt, setAttempt] = useState(0);
+  /** A page that failed is asked for again when turned to again. */
+  const turnTo = (next: number) => { setPage(next); setAnswered(null); setAttempt((n) => n + 1); };
+
   useEffect(() => {
     const controller = new AbortController();
     fetch(url, { signal: controller.signal })
@@ -84,9 +88,10 @@ function OtherWorksList({ species, assessmentYear }: { species: LiteratureSpecie
       .then((result: TimelineResponse) => { setData(result); setAnswered({ url, ok: true }); })
       .catch(() => { if (!controller.signal.aborted) setAnswered({ url, ok: false }); });
     return () => controller.abort();
-  }, [url]);
+  }, [url, attempt]);
 
-  if (answered?.url === url && !answered.ok) return <p className="py-3 text-sm text-zinc-500">These could not be loaded.</p>;
+  const failed = answered?.url === url && !answered.ok;
+  if (failed && !data) return <p className="py-3 text-sm text-zinc-500">These could not be loaded.</p>;
   if (!data) {
     return (
       <div className="flex items-center gap-2 py-3 text-sm text-zinc-500">
@@ -111,11 +116,12 @@ function OtherWorksList({ species, assessmentYear }: { species: LiteratureSpecie
               </span>
             }
             canPrev={data.page > 1 && !loading} canNext={data.page < data.totalPages && !loading}
-            onPrev={() => setPage(data.page - 1)} onNext={() => setPage(data.page + 1)}
+            onPrev={() => turnTo(data.page - 1)} onNext={() => turnTo(data.page + 1)}
             prevLabel="Newer" nextLabel="Older"
           />
         </div>
       )}
+      {failed && <p className="mt-2 text-center text-xs text-zinc-500">That page could not be loaded.</p>}
       {data.poolTruncated && (
         <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">
           Only the most recent from each source are listed; at least one has more.
