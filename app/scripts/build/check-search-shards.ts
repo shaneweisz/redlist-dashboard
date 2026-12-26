@@ -3,7 +3,7 @@
  *
  * Runs the browser's own search (lib/search-shards/client, with fetch reading the built
  * files from public/) and the same search in SQL over the whole table of names
- * (search-names.ts), with the live route's ORDER BY, over thousands of queries — every
+ * (search-names.ts), with the live route's ORDER BY (and names after a hyphen lower), over thousands of queries — every
  * prefix length of a deterministic sample of names, plus a hand-picked list — and
  * compares them result for result. Taxon suggestions are compared with the route's own
  * (suggestTaxa), where folding hyphens and apostrophes makes no difference.
@@ -53,7 +53,7 @@ async function main() {
   /** prefixSearch (species-duckdb), over the shards' names. */
   const inSql = async (q: string, lim: number): Promise<SearchResult[]> => [...q].length < 2 ? [] : dedupeByRowKey((await conn.runAndReadAll(
     `SELECT * FROM search_names WHERE n >= $q AND n < $q || chr(1114111)
-     ORDER BY (cl = $q) DESC, starts_with(cl, $q) DESC, starts_with(sl, $q) DESC, sl LIMIT ${lim * 3 + 5}`, { q },
+     ORDER BY (cl = $q) DESC, starts_with(cl, $q) DESC, starts_with(sl, $q) DESC, hy, sl LIMIT ${lim * 3 + 5}`, { q },
   )).getRowObjects().map((r) => toSearchResult(r, r.col_id == null ? null : String(r.col_id)))).slice(0, lim);
   const sample = async (sql: string) => (await conn.runAndReadAll(sql)).getRowObjects().map((r) => String(r.v));
   const names = [
@@ -63,7 +63,7 @@ async function main() {
   const queries = new Set<string>([
     "pa", "ca", "co", "ma", "an", "par", "tri", "lion", "oak", "red fox", "panthera", "panthera leo", "quercus rob",
     "bombus", "sorbus", "acacia", "elephant", "chi", "urs", "fel", "felidae", "Lion", "QUERCUS", "zz", "zzqx", "ab",
-    "ground hornbill", "Ground-hornbill", "ground-", "a-", "pit viper", "white eye", "white tailed eagle", "adder’s tongue",
+    "ground hornbill", "Ground-hornbill", "ground-", "a-", "pit viper", "white eye", "white tailed eagle", "adder’s tongue", "grevys zebra", "iliahi", "nightjar",
   ]);
   for (const n of names) {
     const cps = [...n];

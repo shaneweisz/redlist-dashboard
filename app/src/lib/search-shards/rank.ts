@@ -38,6 +38,8 @@ export interface ShardSpeciesRow extends SearchResult {
   /** The common name it ranks by, and the scientific name, folded. */
   cl: string | null;
   sl: string;
+  /** It starts after a hyphen in the common name ("nightjar" in Owlet-nightjar). */
+  hy: boolean;
 }
 
 /** A rank-index row as shipped in a shard: the finished suggestion plus its sort keys. */
@@ -66,7 +68,8 @@ const cmpStr = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 /**
  * prefixSearch's ORDER BY over the rows whose name starts with q, cut to its LIMIT
  * (`lim * 3 + 5`, before the de-dup): (cl = q) DESC, (cl LIKE q%) DESC,
- * (sl LIKE q%) DESC, sl. The SQL leaves ties beyond that unordered; this breaks them
+ * (sl LIKE q%) DESC, sl, with names found after a hyphen (which the route's index
+ * doesn't have) below the others before that last key. The SQL leaves ties beyond that unordered; this breaks them
  * by the matched name, then the row key, so the browser is at least deterministic.
  */
 export function rankSpeciesRows<T extends ShardSpeciesRow>(rows: readonly T[], q: string, take: number): T[] {
@@ -76,7 +79,7 @@ export function rankSpeciesRows<T extends ShardSpeciesRow>(rows: readonly T[], q
     keyed.push({ r, a: tri(r.cl, (s) => s === q), b: tri(r.cl, (s) => s.startsWith(q)), c: r.sl.startsWith(q) ? 2 : 1 });
   }
   keyed.sort((x, y) =>
-    y.a - x.a || y.b - x.b || y.c - x.c || cmpStr(x.r.sl, y.r.sl) || cmpStr(x.r.n, y.r.n) ||
+    y.a - x.a || y.b - x.b || y.c - x.c || Number(x.r.hy) - Number(y.r.hy) || cmpStr(x.r.sl, y.r.sl) || cmpStr(x.r.n, y.r.n) ||
     cmpStr(x.r.species_key ?? "", y.r.species_key ?? ""));
   return keyed.slice(0, take).map((k) => k.r);
 }
@@ -84,7 +87,7 @@ export function rankSpeciesRows<T extends ShardSpeciesRow>(rows: readonly T[], q
 /** The finished species half of a search: ranked, de-duplicated, internal keys dropped. */
 export function rankSpecies(rows: readonly ShardSpeciesRow[], q: string, limit: number): SearchResult[] {
   const lim = Math.min(Math.max(limit, 1), 50);
-  const top = rankSpeciesRows(rows, q, lim * 3 + 5).map(({ n: _n, cl: _cl, sl: _sl, ...result }) => result as SearchResult);
+  const top = rankSpeciesRows(rows, q, lim * 3 + 5).map(({ n: _n, cl: _cl, sl: _sl, hy: _hy, ...result }) => result as SearchResult);
   return dedupeByRowKey(top).slice(0, lim);
 }
 

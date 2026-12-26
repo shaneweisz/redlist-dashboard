@@ -769,7 +769,7 @@ export function SpeciesSearchBar() {
                   <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => { inputRef.current?.focus(); setRetry((n) => n + 1); }}
                     className="underline hover:text-zinc-900 dark:hover:text-zinc-100">Try again</button>
                 </>
-              ) : matched ? "No species or taxa match" : "No species, taxa or assessors match"}
+              ) : matched ? "No species or taxa match" : "No species, taxa or assessors match. Old names of Not Evaluated species aren’t searched."}
             </div>
           )}
         </div>

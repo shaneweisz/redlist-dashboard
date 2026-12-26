@@ -32,16 +32,16 @@ import type { ColumnarSpeciesList } from "@/lib/species-lists/format";
 export const SEARCH_SHARDS_DIR = "search-shards-2";
 
 // Regular expressions both JavaScript and DuckDB read (scripts/build/search-names.ts).
-/** Curly apostrophes, the ʻokina and the like. */
-export const APOSTROPHES = "[\u2018\u2019\u02bb\u02bc`\u00b4]";
+/** Apostrophes, the ʻokina, quotes and brackets: left out, so "grevys zebra" and "iliahi" find Grevy's and 'Iliahi. */
+export const DROPPED = "['\u2018\u2019\u02bb\u02bc`\u00b4\"\u201c\u201d()\\[\\]]";
 /** What separates words: hyphens and dashes too. */
 export const SPACES = "[ \t\n\r\u00a0\u2010-\u2015-]+";
-const APOSTROPHES_RE = new RegExp(APOSTROPHES, "g");
+const DROPPED_RE = new RegExp(DROPPED, "g");
 const SPACES_RE = new RegExp(SPACES, "g");
 
 /** A name as it is searched, on both sides: "Ground-hornbill" and "ground hornbill" are one. */
 export function foldName(s: string): string {
-  return s.toLowerCase().replace(APOSTROPHES_RE, "'").replace(SPACES_RE, " ").trim();
+  return s.toLowerCase().replace(DROPPED_RE, "").replace(SPACES_RE, " ").trim();
 }
 
 /** A two-letter prefix with at most this many species names ships complete in one file. */

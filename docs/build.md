@@ -65,15 +65,15 @@ The pre-built files must be under `public/`: that is what Next serves as static 
 3. **`check-assessments-uploaded.ts`** stops the build if the Red List release's assessments are not in R2 (`assessments/<release>/complete.json`): the Red List tab reads them there ([sync.md](sync.md#when-iucn-publishes-a-release)).
 4. **`fetch-duckdb-ext.ts`** vendors DuckDB's `httpfs` extension for Linux into `app/duckdb-ext/`, so a cold function never downloads it at request time.
 5. **`build-species-lists.ts`** writes the rows `/api/redlist/species` would return, per taxon group, as brotli-compressed column files in `app/public/prebuilt/<sync>/species-lists-2/` (the number is the format's: `SPECIES_LISTS_DIR`). The browser filters deeper drilldowns locally.
-6. **`build-search-shards.ts`** writes the search dropdown's results, sharded by prefix, to `app/public/prebuilt/<sync>/search-shards-2/` (the number is the format's: `SEARCH_SHARDS_DIR`). The names come from `search-names.ts`: the sync's name index, with a common name found from any of its words on ("ground hornbill" in Northern Ground-hornbill) and hyphens read as spaces; and, in files of their own, the other names, read when no current name matches (old names of assessed species, and species awaiting assessment that GBIF has no records for: about 20MB of the 164MB).
+6. **`build-search-shards.ts`** writes the search dropdown's results, sharded by prefix, to `app/public/prebuilt/<sync>/search-shards-2/` (the number is the format's: `SEARCH_SHARDS_DIR`). The names come from `search-names.ts`: the sync's name index, with a common name found from any of its words on ("ground hornbill" in Northern Ground-hornbill) hyphens read as spaces, and apostrophes, quotes and brackets left out; and, in files of their own, the other names, read when no current name matches (old names of assessed species, and species awaiting assessment that GBIF has no records for: about 27MB of the 172MB).
 7. **`build-people-shards.ts`** writes the search box's People suggestions (everyone credited on an assessment, by credit line), sharded by the first two letters of each word of their name, to `app/public/prebuilt/<sync>/people/` (about 400 files, 360KB in all). Without them, `/api/people` answers.
 8. **`build-tree-children.ts`** writes every expand of the taxonomy tree, unscoped and under each realm, to `app/public/prebuilt/<sync>/tree/`.
 
-Steps 4 to 7 run through **`build-prebuilt.ts`**, which reuses them between deploys (below).
+Steps 5 to 8 run through **`build-prebuilt.ts`**, which reuses them between deploys (below).
 
 Then `next build`. It doesn't type-check (`typescript.ignoreBuildErrors` in `next.config.ts`); CI's `typecheck` job does, on every PR.
 
-Steps 4 to 7 run at build time rather than in the sync because some of what they write comes from the repo, not the sync: display names, taxonomy constants, the CoL-revision overrides. Building them with the deployed code keeps the two in step. `outdated` is as of the sync's date, not the build's. Each file is produced by the same function the live API route uses, and the sync timestamp in the path makes every URL immutable.
+Steps 5 to 8 run at build time rather than in the sync because some of what they write comes from the repo, not the sync: display names, taxonomy constants, the CoL-revision overrides. Building them with the deployed code keeps the two in step. `outdated` is as of the sync's date, not the build's. Each row is produced by the same function the live API route uses, and the sync timestamp in the path makes every URL immutable.
 
 ### Reusing them between deploys
 

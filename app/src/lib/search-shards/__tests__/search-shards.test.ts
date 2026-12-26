@@ -4,7 +4,7 @@ import { foldName, hexKey, prefixKey, type SearchShard, type SearchShardManifest
 import { dedupeByRowKey, rankOther, rankSpecies, rankTaxa, type ShardSpeciesRow, type ShardTaxonRow } from "../rank";
 
 const row = (n: string, sci: string, common: string | null, key: string, gbif = 0): ShardSpeciesRow => ({
-  n, sl: sci.toLowerCase(), cl: common?.toLowerCase() ?? null,
+  n, sl: sci.toLowerCase(), cl: common?.toLowerCase() ?? null, hy: false,
   species_key: key as ShardSpeciesRow["species_key"], sis_taxon_id: null, col_id: null,
   scientific_name: sci, common_name: common, taxon_id: "mammals", taxon_group: "mammals", category: "LC",
   gbif_species_key: null, gbif_georeferenced_records_count: gbif, assessment_id: null, assessment_date: null, countries: [],
@@ -26,6 +26,14 @@ describe("rankSpecies (the route's tier-0 ORDER BY)", () => {
     const rows = [row("ab", "Abx", null, "sis-1"), row("ab", "Aby", "Zebra", "sis-2")];
     // Both fail (cl LIKE 'ab%'); NULL ranks below false, so the named one leads despite its later name.
     expect(rankSpecies(rows, "ab", 10).map((r) => r.species_key)).toEqual(["sis-2", "sis-1"]);
+  });
+
+  it("puts a name after a hyphen below one after a space", () => {
+    const rows = [
+      { ...row("nightjar", "Aegotheles a", "Barred Owlet-nightjar", "sis-1"), hy: true },
+      row("nightjar", "Caprimulgus b", "Cuban Nightjar", "sis-2"),
+    ];
+    expect(rankSpecies(rows, "nightjar", 10).map((r) => r.species_key)).toEqual(["sis-2", "sis-1"]);
   });
 
   it("collapses one species reached by several names, keeping the best-observed row", () => {
@@ -78,9 +86,9 @@ describe("rankOther", () => {
 });
 
 describe("foldName", () => {
-  it("reads hyphens as spaces and any apostrophe as a straight one", () => {
+  it("reads hyphens as spaces, and leaves out apostrophes, quotes and brackets", () => {
     expect(foldName("Northern Ground-hornbill")).toBe("northern ground hornbill");
-    expect(foldName("Adder’s-tongue")).toBe("adder's tongue");
+    expect(foldName("Adder’s-tongue")).toBe("adders tongue");
     expect(foldName("ground- ")).toBe("ground");
     expect(foldName(" - ")).toBe("");
   });

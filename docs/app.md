@@ -138,7 +138,7 @@ Found while mapping the routes, checked against the code. Nothing here is change
 **Work nobody reads.**
 - `/api/species/[key]/breakdown` makes a third GBIF request for recent iNat observations (`recentInatObservations`), which no component reads.
 
-**Fallbacks the prebuilt files now mostly answer.** `/api/redlist/species`, `/api/search`, `/api/people` and unscoped `/api/redlist/taxa-subgroups` sit behind the prebuilt files. They are still needed for what the files don't cover (arbitrary ranks, substring search, country scopes).
+**Fallbacks the prebuilt files now mostly answer.** `/api/redlist/species`, `/api/search`, `/api/people` and unscoped `/api/redlist/taxa-subgroups` sit behind the prebuilt files. They are still needed for what the files don't cover (arbitrary ranks, species links and the checklist by a name the search files don't start with, country scopes).
 
 **Thin wrappers.** `/api/data-sync-date` returns `latest-sync.txt`, which the client bundle already carries (`NEXT_PUBLIC_SPECIES_LISTS_SYNC`). `/api/redlist/country-stats` returns a static JSON file, except under a region scope.
 

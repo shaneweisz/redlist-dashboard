@@ -96,6 +96,7 @@ async function main() {
       n: String(r.n),
       cl: str(r.cl),
       sl: String(r.sl ?? ""),
+      hy: r.hy === true,
     }));
     const taxa = taxaByP2.get(k) ?? [];
     const complete = species.length <= COMPLETE_MAX;
